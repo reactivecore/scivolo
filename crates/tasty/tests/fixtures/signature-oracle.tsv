@@ -1,0 +1,26 @@
+oracle.Sigs.type	byName	(scala.Function0)scala.Int
+oracle.Sigs.type	varargs	(scala.collection.immutable.Seq)scala.Unit
+oracle.Sigs.type	vc	(scala.Double, java.lang.String)scala.Double
+oracle.Sigs.type	opq	(scala.Long, java.lang.String, scala.Int)scala.Long
+oracle.Sigs.type	gen	(1, oracle.Coll, oracle.Coll[])oracle.Coll
+oracle.Sigs.type	genArr	(1, java.lang.Object, java.lang.Object[])java.lang.Object
+oracle.Sigs.type	inter	(oracle.Coll, oracle.Dog)oracle.Coll
+oracle.Sigs.type	union	(java.lang.Object, oracle.Shape, java.lang.Object)oracle.Animal
+oracle.Sigs.type	matchy	(1, java.lang.Object, oracle.Coll, scala.Int)scala.Int
+oracle.Sigs.type	javaTypes	(java.util.List, java.lang.Comparable)java.lang.Integer
+oracle.Sigs.type	fun	(scala.Function1, scala.Function2)scala.Function0
+oracle.Sigs.type	unit	()scala.Unit
+oracle.Sigs.type	nothing	()scala.Nothing
+oracle.Sigs.type	nul	(scala.Null)scala.Null
+oracle.Sigs.type	unitByName	(scala.Function0, scala.runtime.BoxedUnit[])scala.Nothing[]
+oracle.Sigs.type	arrays	(scala.Double[], scala.Long[], oracle.Animal[], scala.Int[])java.lang.Object[]
+oracle.Sigs.type	tup	(scala.Tuple2, scala.Tuple$package$.EmptyTuple$, scala.Product)scala.Product
+oracle.Sigs.type	path	(oracle.Graph.Node, java.lang.Object, oracle.O$)oracle.Coll
+oracle.Sigs.type	strs	(java.lang.String, java.lang.CharSequence, java.lang.Object, java.lang.Object)java.lang.Object
+oracle.Coll[scala.Int]	get	(scala.Int)java.lang.Object
+oracle.Mapped[java.lang.String, scala.Int]	key	(java.lang.Object)scala.Option
+oracle.Sink[scala.Int]	put	(java.lang.Object)scala.Unit
+scala.Option[scala.Int]	getOrElse	(1, scala.Function0)java.lang.Object
+scala.collection.immutable.List[scala.Int]	map	(1, scala.Function1)scala.collection.immutable.List
+java.util.ArrayList[java.lang.String]	get	(scala.Int)java.lang.Object
+java.util.ArrayList[java.lang.String]	subList	(scala.Int, scala.Int)java.util.List

@@ -118,7 +118,7 @@ impl Expansion<'_, '_> {
         let (rhs, tpt_span) = match pure_ref {
             Some(r) => (r, point),
             None => {
-                let mut m = super::copy::TreeTypeMap {
+                let mut m = crate::tpd::TreeTypeMap {
                     old_owner: Some(self.owner),
                     new_owner: Some(proxy),
                     ..Default::default()
@@ -180,7 +180,7 @@ impl Inlining<'_> {
 /// reference.
 pub fn replace_this(
     i: &mut Inlining<'_>,
-    m: &super::copy::TreeTypeMap,
+    m: &crate::tpd::TreeTypeMap,
     (cls, proxy): (SymbolId, SymbolId),
     call: Span,
     t: TNodeId,

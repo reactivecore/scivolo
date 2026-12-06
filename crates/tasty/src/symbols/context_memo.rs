@@ -87,8 +87,7 @@ pub fn remembered<K: Hash + Eq + Clone, V: Clone>(
 
     let (before, reads) = (effects(u), u.owner_reads);
     let value = compute(u);
-    let exhausted = u.reductions_exhausted || u.aliases_exhausted || u.subtypes_exhausted;
-    if effects(u) == before && !exhausted && !u.gadt.is_narrowing() {
+    if effects(u) == before && !u.budgets.refused() && !u.gadt.is_narrowing() {
         let by_owner = (u.owner_reads != reads).then_some(owner);
         let m = memo(u);
         if m.context != Some(context) {
@@ -131,8 +130,8 @@ fn effects(u: &Universe) -> MemoEffects {
         context: context(u),
         owner: u.comparison_owner,
         binders: u.binders,
-        opaque_lifts: u.opaque_lifts,
-        base_type_cuts: u.base_type_cuts,
-        reductions: (u.reductions_left, u.reductions_exhausted),
+        opaque_lifts: u.budgets.opaque_lifts,
+        base_type_cuts: u.budgets.base_type_cuts,
+        reductions: (u.budgets.reductions_left, u.budgets.reductions_exhausted),
     }
 }

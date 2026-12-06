@@ -1,0 +1,1368 @@
+scala.Nothing	scala.Any	scala.Any
+scala.Nothing	scala.Int	<none>
+scala.Nothing	java.lang.Comparable	<none>
+scala.Nothing	java.io.Serializable	<none>
+scala.Nothing	scala.Product	<none>
+scala.Nothing	scala.Option	<none>
+scala.Nothing	scala.collection.immutable.Seq	<none>
+scala.Nothing	scala.collection.Iterable	<none>
+scala.Nothing	scala.collection.Map	<none>
+scala.Nothing	scala.Function1	<none>
+scala.Nothing	scala.Tuple2	<none>
+scala.Nothing	oracle.Animal	<none>
+scala.Nothing	oracle.Box	<none>
+scala.Nothing	oracle.Structural	<none>
+scala.Nothing	oracle.Coll	<none>
+scala.Nothing	oracle.Sink	<none>
+scala.Nothing	oracle.Mapped	<none>
+scala.Nothing	oracle.Sorted	<none>
+scala.Nothing	oracle.Pipe	<none>
+scala.Nothing	oracle.Ord	<none>
+scala.Nothing	oracle.g1.Node	<none>
+scala.Nothing	oracle.outer1.Inner	<none>
+scala.Nothing	java.util.List	<none>
+scala.Nothing	java.lang.Iterable	<none>
+scala.Null	scala.Any	scala.Any
+scala.Null	scala.Int	<none>
+scala.Null	java.lang.Comparable	<none>
+scala.Null	java.io.Serializable	<none>
+scala.Null	scala.Product	<none>
+scala.Null	scala.Option	<none>
+scala.Null	scala.collection.immutable.Seq	<none>
+scala.Null	scala.collection.Iterable	<none>
+scala.Null	scala.collection.Map	<none>
+scala.Null	scala.Function1	<none>
+scala.Null	scala.Tuple2	<none>
+scala.Null	oracle.Animal	<none>
+scala.Null	oracle.Box	<none>
+scala.Null	oracle.Structural	<none>
+scala.Null	oracle.Coll	<none>
+scala.Null	oracle.Sink	<none>
+scala.Null	oracle.Mapped	<none>
+scala.Null	oracle.Sorted	<none>
+scala.Null	oracle.Pipe	<none>
+scala.Null	oracle.Ord	<none>
+scala.Null	oracle.g1.Node	<none>
+scala.Null	oracle.outer1.Inner	<none>
+scala.Null	java.util.List	<none>
+scala.Null	java.lang.Iterable	<none>
+scala.Int	scala.Any	scala.Any
+scala.Int	scala.Int	scala.Int
+scala.Int	java.lang.Comparable	<none>
+scala.Int	java.io.Serializable	<none>
+scala.Int	scala.Product	<none>
+scala.Int	scala.Option	<none>
+scala.Int	scala.collection.immutable.Seq	<none>
+scala.Int	scala.collection.Iterable	<none>
+scala.Int	scala.collection.Map	<none>
+scala.Int	scala.Function1	<none>
+scala.Int	scala.Tuple2	<none>
+scala.Int	oracle.Animal	<none>
+scala.Int	oracle.Box	<none>
+scala.Int	oracle.Structural	<none>
+scala.Int	oracle.Coll	<none>
+scala.Int	oracle.Sink	<none>
+scala.Int	oracle.Mapped	<none>
+scala.Int	oracle.Sorted	<none>
+scala.Int	oracle.Pipe	<none>
+scala.Int	oracle.Ord	<none>
+scala.Int	oracle.g1.Node	<none>
+scala.Int	oracle.outer1.Inner	<none>
+scala.Int	java.util.List	<none>
+scala.Int	java.lang.Iterable	<none>
+1	scala.Any	scala.Any
+1	scala.Int	scala.Int
+1	java.lang.Comparable	<none>
+1	java.io.Serializable	<none>
+1	scala.Product	<none>
+1	scala.Option	<none>
+1	scala.collection.immutable.Seq	<none>
+1	scala.collection.Iterable	<none>
+1	scala.collection.Map	<none>
+1	scala.Function1	<none>
+1	scala.Tuple2	<none>
+1	oracle.Animal	<none>
+1	oracle.Box	<none>
+1	oracle.Structural	<none>
+1	oracle.Coll	<none>
+1	oracle.Sink	<none>
+1	oracle.Mapped	<none>
+1	oracle.Sorted	<none>
+1	oracle.Pipe	<none>
+1	oracle.Ord	<none>
+1	oracle.g1.Node	<none>
+1	oracle.outer1.Inner	<none>
+1	java.util.List	<none>
+1	java.lang.Iterable	<none>
+"a"	scala.Any	scala.Any
+"a"	scala.Int	<none>
+"a"	java.lang.Comparable	java.lang.Comparable[java.lang.String]
+"a"	java.io.Serializable	java.io.Serializable
+"a"	scala.Product	<none>
+"a"	scala.Option	<none>
+"a"	scala.collection.immutable.Seq	<none>
+"a"	scala.collection.Iterable	<none>
+"a"	scala.collection.Map	<none>
+"a"	scala.Function1	<none>
+"a"	scala.Tuple2	<none>
+"a"	oracle.Animal	<none>
+"a"	oracle.Box	<none>
+"a"	oracle.Structural	<none>
+"a"	oracle.Coll	<none>
+"a"	oracle.Sink	<none>
+"a"	oracle.Mapped	<none>
+"a"	oracle.Sorted	<none>
+"a"	oracle.Pipe	<none>
+"a"	oracle.Ord	<none>
+"a"	oracle.g1.Node	<none>
+"a"	oracle.outer1.Inner	<none>
+"a"	java.util.List	<none>
+"a"	java.lang.Iterable	<none>
+java.lang.String	scala.Any	scala.Any
+java.lang.String	scala.Int	<none>
+java.lang.String	java.lang.Comparable	java.lang.Comparable[java.lang.String]
+java.lang.String	java.io.Serializable	java.io.Serializable
+java.lang.String	scala.Product	<none>
+java.lang.String	scala.Option	<none>
+java.lang.String	scala.collection.immutable.Seq	<none>
+java.lang.String	scala.collection.Iterable	<none>
+java.lang.String	scala.collection.Map	<none>
+java.lang.String	scala.Function1	<none>
+java.lang.String	scala.Tuple2	<none>
+java.lang.String	oracle.Animal	<none>
+java.lang.String	oracle.Box	<none>
+java.lang.String	oracle.Structural	<none>
+java.lang.String	oracle.Coll	<none>
+java.lang.String	oracle.Sink	<none>
+java.lang.String	oracle.Mapped	<none>
+java.lang.String	oracle.Sorted	<none>
+java.lang.String	oracle.Pipe	<none>
+java.lang.String	oracle.Ord	<none>
+java.lang.String	oracle.g1.Node	<none>
+java.lang.String	oracle.outer1.Inner	<none>
+java.lang.String	java.util.List	<none>
+java.lang.String	java.lang.Iterable	<none>
+scala.Some[scala.Int]	scala.Any	scala.Any
+scala.Some[scala.Int]	scala.Int	<none>
+scala.Some[scala.Int]	java.lang.Comparable	<none>
+scala.Some[scala.Int]	java.io.Serializable	java.io.Serializable
+scala.Some[scala.Int]	scala.Product	scala.Product
+scala.Some[scala.Int]	scala.Option	scala.Option[scala.Int]
+scala.Some[scala.Int]	scala.collection.immutable.Seq	<none>
+scala.Some[scala.Int]	scala.collection.Iterable	<none>
+scala.Some[scala.Int]	scala.collection.Map	<none>
+scala.Some[scala.Int]	scala.Function1	<none>
+scala.Some[scala.Int]	scala.Tuple2	<none>
+scala.Some[scala.Int]	oracle.Animal	<none>
+scala.Some[scala.Int]	oracle.Box	<none>
+scala.Some[scala.Int]	oracle.Structural	<none>
+scala.Some[scala.Int]	oracle.Coll	<none>
+scala.Some[scala.Int]	oracle.Sink	<none>
+scala.Some[scala.Int]	oracle.Mapped	<none>
+scala.Some[scala.Int]	oracle.Sorted	<none>
+scala.Some[scala.Int]	oracle.Pipe	<none>
+scala.Some[scala.Int]	oracle.Ord	<none>
+scala.Some[scala.Int]	oracle.g1.Node	<none>
+scala.Some[scala.Int]	oracle.outer1.Inner	<none>
+scala.Some[scala.Int]	java.util.List	<none>
+scala.Some[scala.Int]	java.lang.Iterable	<none>
+scala.None.type	scala.Any	scala.Any
+scala.None.type	scala.Int	<none>
+scala.None.type	java.lang.Comparable	<none>
+scala.None.type	java.io.Serializable	java.io.Serializable
+scala.None.type	scala.Product	scala.Product
+scala.None.type	scala.Option	scala.Option[scala.Nothing]
+scala.None.type	scala.collection.immutable.Seq	<none>
+scala.None.type	scala.collection.Iterable	<none>
+scala.None.type	scala.collection.Map	<none>
+scala.None.type	scala.Function1	<none>
+scala.None.type	scala.Tuple2	<none>
+scala.None.type	oracle.Animal	<none>
+scala.None.type	oracle.Box	<none>
+scala.None.type	oracle.Structural	<none>
+scala.None.type	oracle.Coll	<none>
+scala.None.type	oracle.Sink	<none>
+scala.None.type	oracle.Mapped	<none>
+scala.None.type	oracle.Sorted	<none>
+scala.None.type	oracle.Pipe	<none>
+scala.None.type	oracle.Ord	<none>
+scala.None.type	oracle.g1.Node	<none>
+scala.None.type	oracle.outer1.Inner	<none>
+scala.None.type	java.util.List	<none>
+scala.None.type	java.lang.Iterable	<none>
+scala.Some[scala.Int] | scala.None.type	scala.Any	scala.Any
+scala.Some[scala.Int] | scala.None.type	scala.Int	<none>
+scala.Some[scala.Int] | scala.None.type	java.lang.Comparable	<none>
+scala.Some[scala.Int] | scala.None.type	java.io.Serializable	java.io.Serializable
+scala.Some[scala.Int] | scala.None.type	scala.Product	scala.Product
+scala.Some[scala.Int] | scala.None.type	scala.Option	scala.Option[scala.Int]
+scala.Some[scala.Int] | scala.None.type	scala.collection.immutable.Seq	<none>
+scala.Some[scala.Int] | scala.None.type	scala.collection.Iterable	<none>
+scala.Some[scala.Int] | scala.None.type	scala.collection.Map	<none>
+scala.Some[scala.Int] | scala.None.type	scala.Function1	<none>
+scala.Some[scala.Int] | scala.None.type	scala.Tuple2	<none>
+scala.Some[scala.Int] | scala.None.type	oracle.Animal	<none>
+scala.Some[scala.Int] | scala.None.type	oracle.Box	<none>
+scala.Some[scala.Int] | scala.None.type	oracle.Structural	<none>
+scala.Some[scala.Int] | scala.None.type	oracle.Coll	<none>
+scala.Some[scala.Int] | scala.None.type	oracle.Sink	<none>
+scala.Some[scala.Int] | scala.None.type	oracle.Mapped	<none>
+scala.Some[scala.Int] | scala.None.type	oracle.Sorted	<none>
+scala.Some[scala.Int] | scala.None.type	oracle.Pipe	<none>
+scala.Some[scala.Int] | scala.None.type	oracle.Ord	<none>
+scala.Some[scala.Int] | scala.None.type	oracle.g1.Node	<none>
+scala.Some[scala.Int] | scala.None.type	oracle.outer1.Inner	<none>
+scala.Some[scala.Int] | scala.None.type	java.util.List	<none>
+scala.Some[scala.Int] | scala.None.type	java.lang.Iterable	<none>
+scala.collection.immutable.List[scala.Int]	scala.Any	scala.Any
+scala.collection.immutable.List[scala.Int]	scala.Int	<none>
+scala.collection.immutable.List[scala.Int]	java.lang.Comparable	<none>
+scala.collection.immutable.List[scala.Int]	java.io.Serializable	java.io.Serializable
+scala.collection.immutable.List[scala.Int]	scala.Product	<none>
+scala.collection.immutable.List[scala.Int]	scala.Option	<none>
+scala.collection.immutable.List[scala.Int]	scala.collection.immutable.Seq	scala.collection.immutable.Seq[scala.Int]
+scala.collection.immutable.List[scala.Int]	scala.collection.Iterable	scala.collection.Iterable[scala.Int]
+scala.collection.immutable.List[scala.Int]	scala.collection.Map	<none>
+scala.collection.immutable.List[scala.Int]	scala.Function1	scala.Function1[scala.Int, scala.Int]
+scala.collection.immutable.List[scala.Int]	scala.Tuple2	<none>
+scala.collection.immutable.List[scala.Int]	oracle.Animal	<none>
+scala.collection.immutable.List[scala.Int]	oracle.Box	<none>
+scala.collection.immutable.List[scala.Int]	oracle.Structural	<none>
+scala.collection.immutable.List[scala.Int]	oracle.Coll	<none>
+scala.collection.immutable.List[scala.Int]	oracle.Sink	<none>
+scala.collection.immutable.List[scala.Int]	oracle.Mapped	<none>
+scala.collection.immutable.List[scala.Int]	oracle.Sorted	<none>
+scala.collection.immutable.List[scala.Int]	oracle.Pipe	<none>
+scala.collection.immutable.List[scala.Int]	oracle.Ord	<none>
+scala.collection.immutable.List[scala.Int]	oracle.g1.Node	<none>
+scala.collection.immutable.List[scala.Int]	oracle.outer1.Inner	<none>
+scala.collection.immutable.List[scala.Int]	java.util.List	<none>
+scala.collection.immutable.List[scala.Int]	java.lang.Iterable	<none>
+scala.collection.immutable.::[java.lang.String]	scala.Any	scala.Any
+scala.collection.immutable.::[java.lang.String]	scala.Int	<none>
+scala.collection.immutable.::[java.lang.String]	java.lang.Comparable	<none>
+scala.collection.immutable.::[java.lang.String]	java.io.Serializable	java.io.Serializable
+scala.collection.immutable.::[java.lang.String]	scala.Product	scala.Product
+scala.collection.immutable.::[java.lang.String]	scala.Option	<none>
+scala.collection.immutable.::[java.lang.String]	scala.collection.immutable.Seq	scala.collection.immutable.Seq[java.lang.String]
+scala.collection.immutable.::[java.lang.String]	scala.collection.Iterable	scala.collection.Iterable[java.lang.String]
+scala.collection.immutable.::[java.lang.String]	scala.collection.Map	<none>
+scala.collection.immutable.::[java.lang.String]	scala.Function1	scala.Function1[scala.Int, java.lang.String]
+scala.collection.immutable.::[java.lang.String]	scala.Tuple2	<none>
+scala.collection.immutable.::[java.lang.String]	oracle.Animal	<none>
+scala.collection.immutable.::[java.lang.String]	oracle.Box	<none>
+scala.collection.immutable.::[java.lang.String]	oracle.Structural	<none>
+scala.collection.immutable.::[java.lang.String]	oracle.Coll	<none>
+scala.collection.immutable.::[java.lang.String]	oracle.Sink	<none>
+scala.collection.immutable.::[java.lang.String]	oracle.Mapped	<none>
+scala.collection.immutable.::[java.lang.String]	oracle.Sorted	<none>
+scala.collection.immutable.::[java.lang.String]	oracle.Pipe	<none>
+scala.collection.immutable.::[java.lang.String]	oracle.Ord	<none>
+scala.collection.immutable.::[java.lang.String]	oracle.g1.Node	<none>
+scala.collection.immutable.::[java.lang.String]	oracle.outer1.Inner	<none>
+scala.collection.immutable.::[java.lang.String]	java.util.List	<none>
+scala.collection.immutable.::[java.lang.String]	java.lang.Iterable	<none>
+scala.collection.immutable.Nil.type	scala.Any	scala.Any
+scala.collection.immutable.Nil.type	scala.Int	<none>
+scala.collection.immutable.Nil.type	java.lang.Comparable	<none>
+scala.collection.immutable.Nil.type	java.io.Serializable	java.io.Serializable
+scala.collection.immutable.Nil.type	scala.Product	scala.Product
+scala.collection.immutable.Nil.type	scala.Option	<none>
+scala.collection.immutable.Nil.type	scala.collection.immutable.Seq	scala.collection.immutable.Seq[scala.Nothing]
+scala.collection.immutable.Nil.type	scala.collection.Iterable	scala.collection.Iterable[scala.Nothing]
+scala.collection.immutable.Nil.type	scala.collection.Map	<none>
+scala.collection.immutable.Nil.type	scala.Function1	scala.Function1[scala.Int, scala.Nothing]
+scala.collection.immutable.Nil.type	scala.Tuple2	<none>
+scala.collection.immutable.Nil.type	oracle.Animal	<none>
+scala.collection.immutable.Nil.type	oracle.Box	<none>
+scala.collection.immutable.Nil.type	oracle.Structural	<none>
+scala.collection.immutable.Nil.type	oracle.Coll	<none>
+scala.collection.immutable.Nil.type	oracle.Sink	<none>
+scala.collection.immutable.Nil.type	oracle.Mapped	<none>
+scala.collection.immutable.Nil.type	oracle.Sorted	<none>
+scala.collection.immutable.Nil.type	oracle.Pipe	<none>
+scala.collection.immutable.Nil.type	oracle.Ord	<none>
+scala.collection.immutable.Nil.type	oracle.g1.Node	<none>
+scala.collection.immutable.Nil.type	oracle.outer1.Inner	<none>
+scala.collection.immutable.Nil.type	java.util.List	<none>
+scala.collection.immutable.Nil.type	java.lang.Iterable	<none>
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	scala.Any	scala.Any
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	scala.Int	<none>
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	java.lang.Comparable	<none>
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	java.io.Serializable	java.io.Serializable
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	scala.Product	<none>
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	scala.Option	<none>
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	scala.collection.immutable.Seq	scala.collection.immutable.Seq[scala.Int] | scala.collection.immutable.Seq[java.lang.String]
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	scala.collection.Iterable	scala.collection.Iterable[scala.Int] | scala.collection.Iterable[java.lang.String]
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	scala.collection.Map	<none>
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	scala.Function1	scala.Function1[scala.Int, scala.Int] | scala.Function1[scala.Int, java.lang.String]
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	scala.Tuple2	<none>
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	oracle.Animal	<none>
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	oracle.Box	<none>
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	oracle.Structural	<none>
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	oracle.Coll	<none>
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	oracle.Sink	<none>
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	oracle.Mapped	<none>
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	oracle.Sorted	<none>
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	oracle.Pipe	<none>
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	oracle.Ord	<none>
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	oracle.g1.Node	<none>
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	oracle.outer1.Inner	<none>
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	java.util.List	<none>
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]	java.lang.Iterable	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	scala.Any	scala.Any
+scala.collection.immutable.Map[java.lang.String, scala.Int]	scala.Int	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	java.lang.Comparable	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	java.io.Serializable	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	scala.Product	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	scala.Option	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	scala.collection.immutable.Seq	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	scala.collection.Iterable	scala.collection.Iterable[scala.Tuple2[java.lang.String, scala.Int]]
+scala.collection.immutable.Map[java.lang.String, scala.Int]	scala.collection.Map	scala.collection.Map[java.lang.String, scala.Int]
+scala.collection.immutable.Map[java.lang.String, scala.Int]	scala.Function1	scala.Function1[java.lang.String, scala.Int]
+scala.collection.immutable.Map[java.lang.String, scala.Int]	scala.Tuple2	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.Animal	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.Box	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.Structural	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.Coll	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.Sink	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.Mapped	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.Sorted	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.Pipe	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.Ord	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.g1.Node	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.outer1.Inner	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	java.util.List	<none>
+scala.collection.immutable.Map[java.lang.String, scala.Int]	java.lang.Iterable	<none>
+scala.Tuple2[scala.Int, java.lang.String]	scala.Any	scala.Any
+scala.Tuple2[scala.Int, java.lang.String]	scala.Int	<none>
+scala.Tuple2[scala.Int, java.lang.String]	java.lang.Comparable	<none>
+scala.Tuple2[scala.Int, java.lang.String]	java.io.Serializable	java.io.Serializable
+scala.Tuple2[scala.Int, java.lang.String]	scala.Product	scala.Product
+scala.Tuple2[scala.Int, java.lang.String]	scala.Option	<none>
+scala.Tuple2[scala.Int, java.lang.String]	scala.collection.immutable.Seq	<none>
+scala.Tuple2[scala.Int, java.lang.String]	scala.collection.Iterable	<none>
+scala.Tuple2[scala.Int, java.lang.String]	scala.collection.Map	<none>
+scala.Tuple2[scala.Int, java.lang.String]	scala.Function1	<none>
+scala.Tuple2[scala.Int, java.lang.String]	scala.Tuple2	scala.Tuple2[scala.Int, java.lang.String]
+scala.Tuple2[scala.Int, java.lang.String]	oracle.Animal	<none>
+scala.Tuple2[scala.Int, java.lang.String]	oracle.Box	<none>
+scala.Tuple2[scala.Int, java.lang.String]	oracle.Structural	<none>
+scala.Tuple2[scala.Int, java.lang.String]	oracle.Coll	<none>
+scala.Tuple2[scala.Int, java.lang.String]	oracle.Sink	<none>
+scala.Tuple2[scala.Int, java.lang.String]	oracle.Mapped	<none>
+scala.Tuple2[scala.Int, java.lang.String]	oracle.Sorted	<none>
+scala.Tuple2[scala.Int, java.lang.String]	oracle.Pipe	<none>
+scala.Tuple2[scala.Int, java.lang.String]	oracle.Ord	<none>
+scala.Tuple2[scala.Int, java.lang.String]	oracle.g1.Node	<none>
+scala.Tuple2[scala.Int, java.lang.String]	oracle.outer1.Inner	<none>
+scala.Tuple2[scala.Int, java.lang.String]	java.util.List	<none>
+scala.Tuple2[scala.Int, java.lang.String]	java.lang.Iterable	<none>
+scala.Function1[scala.Any, scala.Int]	scala.Any	scala.Any
+scala.Function1[scala.Any, scala.Int]	scala.Int	<none>
+scala.Function1[scala.Any, scala.Int]	java.lang.Comparable	<none>
+scala.Function1[scala.Any, scala.Int]	java.io.Serializable	<none>
+scala.Function1[scala.Any, scala.Int]	scala.Product	<none>
+scala.Function1[scala.Any, scala.Int]	scala.Option	<none>
+scala.Function1[scala.Any, scala.Int]	scala.collection.immutable.Seq	<none>
+scala.Function1[scala.Any, scala.Int]	scala.collection.Iterable	<none>
+scala.Function1[scala.Any, scala.Int]	scala.collection.Map	<none>
+scala.Function1[scala.Any, scala.Int]	scala.Function1	scala.Function1[scala.Any, scala.Int]
+scala.Function1[scala.Any, scala.Int]	scala.Tuple2	<none>
+scala.Function1[scala.Any, scala.Int]	oracle.Animal	<none>
+scala.Function1[scala.Any, scala.Int]	oracle.Box	<none>
+scala.Function1[scala.Any, scala.Int]	oracle.Structural	<none>
+scala.Function1[scala.Any, scala.Int]	oracle.Coll	<none>
+scala.Function1[scala.Any, scala.Int]	oracle.Sink	<none>
+scala.Function1[scala.Any, scala.Int]	oracle.Mapped	<none>
+scala.Function1[scala.Any, scala.Int]	oracle.Sorted	<none>
+scala.Function1[scala.Any, scala.Int]	oracle.Pipe	<none>
+scala.Function1[scala.Any, scala.Int]	oracle.Ord	<none>
+scala.Function1[scala.Any, scala.Int]	oracle.g1.Node	<none>
+scala.Function1[scala.Any, scala.Int]	oracle.outer1.Inner	<none>
+scala.Function1[scala.Any, scala.Int]	java.util.List	<none>
+scala.Function1[scala.Any, scala.Int]	java.lang.Iterable	<none>
+oracle.Dog	scala.Any	scala.Any
+oracle.Dog	scala.Int	<none>
+oracle.Dog	java.lang.Comparable	<none>
+oracle.Dog	java.io.Serializable	<none>
+oracle.Dog	scala.Product	<none>
+oracle.Dog	scala.Option	<none>
+oracle.Dog	scala.collection.immutable.Seq	<none>
+oracle.Dog	scala.collection.Iterable	<none>
+oracle.Dog	scala.collection.Map	<none>
+oracle.Dog	scala.Function1	<none>
+oracle.Dog	scala.Tuple2	<none>
+oracle.Dog	oracle.Animal	oracle.Animal
+oracle.Dog	oracle.Box	<none>
+oracle.Dog	oracle.Structural	<none>
+oracle.Dog	oracle.Coll	<none>
+oracle.Dog	oracle.Sink	<none>
+oracle.Dog	oracle.Mapped	<none>
+oracle.Dog	oracle.Sorted	<none>
+oracle.Dog	oracle.Pipe	<none>
+oracle.Dog	oracle.Ord	<none>
+oracle.Dog	oracle.g1.Node	<none>
+oracle.Dog	oracle.outer1.Inner	<none>
+oracle.Dog	java.util.List	<none>
+oracle.Dog	java.lang.Iterable	<none>
+oracle.Cov[oracle.Dog]	scala.Any	scala.Any
+oracle.Cov[oracle.Dog]	scala.Int	<none>
+oracle.Cov[oracle.Dog]	java.lang.Comparable	<none>
+oracle.Cov[oracle.Dog]	java.io.Serializable	<none>
+oracle.Cov[oracle.Dog]	scala.Product	<none>
+oracle.Cov[oracle.Dog]	scala.Option	<none>
+oracle.Cov[oracle.Dog]	scala.collection.immutable.Seq	<none>
+oracle.Cov[oracle.Dog]	scala.collection.Iterable	<none>
+oracle.Cov[oracle.Dog]	scala.collection.Map	<none>
+oracle.Cov[oracle.Dog]	scala.Function1	<none>
+oracle.Cov[oracle.Dog]	scala.Tuple2	<none>
+oracle.Cov[oracle.Dog]	oracle.Animal	<none>
+oracle.Cov[oracle.Dog]	oracle.Box	<none>
+oracle.Cov[oracle.Dog]	oracle.Structural	<none>
+oracle.Cov[oracle.Dog]	oracle.Coll	<none>
+oracle.Cov[oracle.Dog]	oracle.Sink	<none>
+oracle.Cov[oracle.Dog]	oracle.Mapped	<none>
+oracle.Cov[oracle.Dog]	oracle.Sorted	<none>
+oracle.Cov[oracle.Dog]	oracle.Pipe	<none>
+oracle.Cov[oracle.Dog]	oracle.Ord	<none>
+oracle.Cov[oracle.Dog]	oracle.g1.Node	<none>
+oracle.Cov[oracle.Dog]	oracle.outer1.Inner	<none>
+oracle.Cov[oracle.Dog]	java.util.List	<none>
+oracle.Cov[oracle.Dog]	java.lang.Iterable	<none>
+oracle.Pos	scala.Any	scala.Any
+oracle.Pos	scala.Int	scala.Int
+oracle.Pos	java.lang.Comparable	<none>
+oracle.Pos	java.io.Serializable	<none>
+oracle.Pos	scala.Product	<none>
+oracle.Pos	scala.Option	<none>
+oracle.Pos	scala.collection.immutable.Seq	<none>
+oracle.Pos	scala.collection.Iterable	<none>
+oracle.Pos	scala.collection.Map	<none>
+oracle.Pos	scala.Function1	<none>
+oracle.Pos	scala.Tuple2	<none>
+oracle.Pos	oracle.Animal	<none>
+oracle.Pos	oracle.Box	<none>
+oracle.Pos	oracle.Structural	<none>
+oracle.Pos	oracle.Coll	<none>
+oracle.Pos	oracle.Sink	<none>
+oracle.Pos	oracle.Mapped	<none>
+oracle.Pos	oracle.Sorted	<none>
+oracle.Pos	oracle.Pipe	<none>
+oracle.Pos	oracle.Ord	<none>
+oracle.Pos	oracle.g1.Node	<none>
+oracle.Pos	oracle.outer1.Inner	<none>
+oracle.Pos	java.util.List	<none>
+oracle.Pos	java.lang.Iterable	<none>
+oracle.Pair[scala.Int]	scala.Any	scala.Any
+oracle.Pair[scala.Int]	scala.Int	<none>
+oracle.Pair[scala.Int]	java.lang.Comparable	<none>
+oracle.Pair[scala.Int]	java.io.Serializable	java.io.Serializable
+oracle.Pair[scala.Int]	scala.Product	scala.Product
+oracle.Pair[scala.Int]	scala.Option	<none>
+oracle.Pair[scala.Int]	scala.collection.immutable.Seq	<none>
+oracle.Pair[scala.Int]	scala.collection.Iterable	<none>
+oracle.Pair[scala.Int]	scala.collection.Map	<none>
+oracle.Pair[scala.Int]	scala.Function1	<none>
+oracle.Pair[scala.Int]	scala.Tuple2	scala.Tuple2[scala.Int, scala.Int]
+oracle.Pair[scala.Int]	oracle.Animal	<none>
+oracle.Pair[scala.Int]	oracle.Box	<none>
+oracle.Pair[scala.Int]	oracle.Structural	<none>
+oracle.Pair[scala.Int]	oracle.Coll	<none>
+oracle.Pair[scala.Int]	oracle.Sink	<none>
+oracle.Pair[scala.Int]	oracle.Mapped	<none>
+oracle.Pair[scala.Int]	oracle.Sorted	<none>
+oracle.Pair[scala.Int]	oracle.Pipe	<none>
+oracle.Pair[scala.Int]	oracle.Ord	<none>
+oracle.Pair[scala.Int]	oracle.g1.Node	<none>
+oracle.Pair[scala.Int]	oracle.outer1.Inner	<none>
+oracle.Pair[scala.Int]	java.util.List	<none>
+oracle.Pair[scala.Int]	java.lang.Iterable	<none>
+oracle.L1[scala.Int]	scala.Any	scala.Any
+oracle.L1[scala.Int]	scala.Int	<none>
+oracle.L1[scala.Int]	java.lang.Comparable	<none>
+oracle.L1[scala.Int]	java.io.Serializable	java.io.Serializable
+oracle.L1[scala.Int]	scala.Product	<none>
+oracle.L1[scala.Int]	scala.Option	<none>
+oracle.L1[scala.Int]	scala.collection.immutable.Seq	scala.collection.immutable.Seq[scala.Int]
+oracle.L1[scala.Int]	scala.collection.Iterable	scala.collection.Iterable[scala.Int]
+oracle.L1[scala.Int]	scala.collection.Map	<none>
+oracle.L1[scala.Int]	scala.Function1	scala.Function1[scala.Int, scala.Int]
+oracle.L1[scala.Int]	scala.Tuple2	<none>
+oracle.L1[scala.Int]	oracle.Animal	<none>
+oracle.L1[scala.Int]	oracle.Box	<none>
+oracle.L1[scala.Int]	oracle.Structural	<none>
+oracle.L1[scala.Int]	oracle.Coll	<none>
+oracle.L1[scala.Int]	oracle.Sink	<none>
+oracle.L1[scala.Int]	oracle.Mapped	<none>
+oracle.L1[scala.Int]	oracle.Sorted	<none>
+oracle.L1[scala.Int]	oracle.Pipe	<none>
+oracle.L1[scala.Int]	oracle.Ord	<none>
+oracle.L1[scala.Int]	oracle.g1.Node	<none>
+oracle.L1[scala.Int]	oracle.outer1.Inner	<none>
+oracle.L1[scala.Int]	java.util.List	<none>
+oracle.L1[scala.Int]	java.lang.Iterable	<none>
+oracle.BoxInt	scala.Any	scala.Any
+oracle.BoxInt	scala.Int	<none>
+oracle.BoxInt	java.lang.Comparable	<none>
+oracle.BoxInt	java.io.Serializable	<none>
+oracle.BoxInt	scala.Product	<none>
+oracle.BoxInt	scala.Option	<none>
+oracle.BoxInt	scala.collection.immutable.Seq	<none>
+oracle.BoxInt	scala.collection.Iterable	<none>
+oracle.BoxInt	scala.collection.Map	<none>
+oracle.BoxInt	scala.Function1	<none>
+oracle.BoxInt	scala.Tuple2	<none>
+oracle.BoxInt	oracle.Animal	<none>
+oracle.BoxInt	oracle.Box	oracle.Box
+oracle.BoxInt	oracle.Structural	<none>
+oracle.BoxInt	oracle.Coll	<none>
+oracle.BoxInt	oracle.Sink	<none>
+oracle.BoxInt	oracle.Mapped	<none>
+oracle.BoxInt	oracle.Sorted	<none>
+oracle.BoxInt	oracle.Pipe	<none>
+oracle.BoxInt	oracle.Ord	<none>
+oracle.BoxInt	oracle.g1.Node	<none>
+oracle.BoxInt	oracle.outer1.Inner	<none>
+oracle.BoxInt	java.util.List	<none>
+oracle.BoxInt	java.lang.Iterable	<none>
+oracle.AB	scala.Any	scala.Any
+oracle.AB	scala.Int	<none>
+oracle.AB	java.lang.Comparable	<none>
+oracle.AB	java.io.Serializable	<none>
+oracle.AB	scala.Product	<none>
+oracle.AB	scala.Option	<none>
+oracle.AB	scala.collection.immutable.Seq	<none>
+oracle.AB	scala.collection.Iterable	<none>
+oracle.AB	scala.collection.Map	<none>
+oracle.AB	scala.Function1	<none>
+oracle.AB	scala.Tuple2	<none>
+oracle.AB	oracle.Animal	<none>
+oracle.AB	oracle.Box	oracle.Box
+oracle.AB	oracle.Structural	oracle.Structural
+oracle.AB	oracle.Coll	<none>
+oracle.AB	oracle.Sink	<none>
+oracle.AB	oracle.Mapped	<none>
+oracle.AB	oracle.Sorted	<none>
+oracle.AB	oracle.Pipe	<none>
+oracle.AB	oracle.Ord	<none>
+oracle.AB	oracle.g1.Node	<none>
+oracle.AB	oracle.outer1.Inner	<none>
+oracle.AB	java.util.List	<none>
+oracle.AB	java.lang.Iterable	<none>
+oracle.Coll[scala.Int]	scala.Any	scala.Any
+oracle.Coll[scala.Int]	scala.Int	<none>
+oracle.Coll[scala.Int]	java.lang.Comparable	<none>
+oracle.Coll[scala.Int]	java.io.Serializable	<none>
+oracle.Coll[scala.Int]	scala.Product	<none>
+oracle.Coll[scala.Int]	scala.Option	<none>
+oracle.Coll[scala.Int]	scala.collection.immutable.Seq	<none>
+oracle.Coll[scala.Int]	scala.collection.Iterable	<none>
+oracle.Coll[scala.Int]	scala.collection.Map	<none>
+oracle.Coll[scala.Int]	scala.Function1	<none>
+oracle.Coll[scala.Int]	scala.Tuple2	<none>
+oracle.Coll[scala.Int]	oracle.Animal	<none>
+oracle.Coll[scala.Int]	oracle.Box	<none>
+oracle.Coll[scala.Int]	oracle.Structural	<none>
+oracle.Coll[scala.Int]	oracle.Coll	oracle.Coll[scala.Int]
+oracle.Coll[scala.Int]	oracle.Sink	<none>
+oracle.Coll[scala.Int]	oracle.Mapped	<none>
+oracle.Coll[scala.Int]	oracle.Sorted	<none>
+oracle.Coll[scala.Int]	oracle.Pipe	<none>
+oracle.Coll[scala.Int]	oracle.Ord	<none>
+oracle.Coll[scala.Int]	oracle.g1.Node	<none>
+oracle.Coll[scala.Int]	oracle.outer1.Inner	<none>
+oracle.Coll[scala.Int]	java.util.List	<none>
+oracle.Coll[scala.Int]	java.lang.Iterable	<none>
+oracle.Coll[? <: oracle.Animal]	scala.Any	scala.Any
+oracle.Coll[? <: oracle.Animal]	scala.Int	<none>
+oracle.Coll[? <: oracle.Animal]	java.lang.Comparable	<none>
+oracle.Coll[? <: oracle.Animal]	java.io.Serializable	<none>
+oracle.Coll[? <: oracle.Animal]	scala.Product	<none>
+oracle.Coll[? <: oracle.Animal]	scala.Option	<none>
+oracle.Coll[? <: oracle.Animal]	scala.collection.immutable.Seq	<none>
+oracle.Coll[? <: oracle.Animal]	scala.collection.Iterable	<none>
+oracle.Coll[? <: oracle.Animal]	scala.collection.Map	<none>
+oracle.Coll[? <: oracle.Animal]	scala.Function1	<none>
+oracle.Coll[? <: oracle.Animal]	scala.Tuple2	<none>
+oracle.Coll[? <: oracle.Animal]	oracle.Animal	<none>
+oracle.Coll[? <: oracle.Animal]	oracle.Box	<none>
+oracle.Coll[? <: oracle.Animal]	oracle.Structural	<none>
+oracle.Coll[? <: oracle.Animal]	oracle.Coll	oracle.Coll[? <: oracle.Animal]
+oracle.Coll[? <: oracle.Animal]	oracle.Sink	<none>
+oracle.Coll[? <: oracle.Animal]	oracle.Mapped	<none>
+oracle.Coll[? <: oracle.Animal]	oracle.Sorted	<none>
+oracle.Coll[? <: oracle.Animal]	oracle.Pipe	<none>
+oracle.Coll[? <: oracle.Animal]	oracle.Ord	<none>
+oracle.Coll[? <: oracle.Animal]	oracle.g1.Node	<none>
+oracle.Coll[? <: oracle.Animal]	oracle.outer1.Inner	<none>
+oracle.Coll[? <: oracle.Animal]	java.util.List	<none>
+oracle.Coll[? <: oracle.Animal]	java.lang.Iterable	<none>
+oracle.Sink[? >: oracle.Dog]	scala.Any	scala.Any
+oracle.Sink[? >: oracle.Dog]	scala.Int	<none>
+oracle.Sink[? >: oracle.Dog]	java.lang.Comparable	<none>
+oracle.Sink[? >: oracle.Dog]	java.io.Serializable	<none>
+oracle.Sink[? >: oracle.Dog]	scala.Product	<none>
+oracle.Sink[? >: oracle.Dog]	scala.Option	<none>
+oracle.Sink[? >: oracle.Dog]	scala.collection.immutable.Seq	<none>
+oracle.Sink[? >: oracle.Dog]	scala.collection.Iterable	<none>
+oracle.Sink[? >: oracle.Dog]	scala.collection.Map	<none>
+oracle.Sink[? >: oracle.Dog]	scala.Function1	<none>
+oracle.Sink[? >: oracle.Dog]	scala.Tuple2	<none>
+oracle.Sink[? >: oracle.Dog]	oracle.Animal	<none>
+oracle.Sink[? >: oracle.Dog]	oracle.Box	<none>
+oracle.Sink[? >: oracle.Dog]	oracle.Structural	<none>
+oracle.Sink[? >: oracle.Dog]	oracle.Coll	<none>
+oracle.Sink[? >: oracle.Dog]	oracle.Sink	oracle.Sink[? >: oracle.Dog]
+oracle.Sink[? >: oracle.Dog]	oracle.Mapped	<none>
+oracle.Sink[? >: oracle.Dog]	oracle.Sorted	<none>
+oracle.Sink[? >: oracle.Dog]	oracle.Pipe	<none>
+oracle.Sink[? >: oracle.Dog]	oracle.Ord	<none>
+oracle.Sink[? >: oracle.Dog]	oracle.g1.Node	<none>
+oracle.Sink[? >: oracle.Dog]	oracle.outer1.Inner	<none>
+oracle.Sink[? >: oracle.Dog]	java.util.List	<none>
+oracle.Sink[? >: oracle.Dog]	java.lang.Iterable	<none>
+oracle.Mapped[java.lang.String, scala.Int]	scala.Any	scala.Any
+oracle.Mapped[java.lang.String, scala.Int]	scala.Int	<none>
+oracle.Mapped[java.lang.String, scala.Int]	java.lang.Comparable	<none>
+oracle.Mapped[java.lang.String, scala.Int]	java.io.Serializable	<none>
+oracle.Mapped[java.lang.String, scala.Int]	scala.Product	<none>
+oracle.Mapped[java.lang.String, scala.Int]	scala.Option	<none>
+oracle.Mapped[java.lang.String, scala.Int]	scala.collection.immutable.Seq	<none>
+oracle.Mapped[java.lang.String, scala.Int]	scala.collection.Iterable	<none>
+oracle.Mapped[java.lang.String, scala.Int]	scala.collection.Map	<none>
+oracle.Mapped[java.lang.String, scala.Int]	scala.Function1	<none>
+oracle.Mapped[java.lang.String, scala.Int]	scala.Tuple2	<none>
+oracle.Mapped[java.lang.String, scala.Int]	oracle.Animal	<none>
+oracle.Mapped[java.lang.String, scala.Int]	oracle.Box	<none>
+oracle.Mapped[java.lang.String, scala.Int]	oracle.Structural	<none>
+oracle.Mapped[java.lang.String, scala.Int]	oracle.Coll	oracle.Coll[scala.Tuple2[java.lang.String, scala.Int]]
+oracle.Mapped[java.lang.String, scala.Int]	oracle.Sink	<none>
+oracle.Mapped[java.lang.String, scala.Int]	oracle.Mapped	oracle.Mapped[java.lang.String, scala.Int]
+oracle.Mapped[java.lang.String, scala.Int]	oracle.Sorted	<none>
+oracle.Mapped[java.lang.String, scala.Int]	oracle.Pipe	<none>
+oracle.Mapped[java.lang.String, scala.Int]	oracle.Ord	<none>
+oracle.Mapped[java.lang.String, scala.Int]	oracle.g1.Node	<none>
+oracle.Mapped[java.lang.String, scala.Int]	oracle.outer1.Inner	<none>
+oracle.Mapped[java.lang.String, scala.Int]	java.util.List	<none>
+oracle.Mapped[java.lang.String, scala.Int]	java.lang.Iterable	<none>
+oracle.Sorted[scala.Int]	scala.Any	scala.Any
+oracle.Sorted[scala.Int]	scala.Int	<none>
+oracle.Sorted[scala.Int]	java.lang.Comparable	<none>
+oracle.Sorted[scala.Int]	java.io.Serializable	<none>
+oracle.Sorted[scala.Int]	scala.Product	<none>
+oracle.Sorted[scala.Int]	scala.Option	<none>
+oracle.Sorted[scala.Int]	scala.collection.immutable.Seq	<none>
+oracle.Sorted[scala.Int]	scala.collection.Iterable	<none>
+oracle.Sorted[scala.Int]	scala.collection.Map	<none>
+oracle.Sorted[scala.Int]	scala.Function1	<none>
+oracle.Sorted[scala.Int]	scala.Tuple2	<none>
+oracle.Sorted[scala.Int]	oracle.Animal	<none>
+oracle.Sorted[scala.Int]	oracle.Box	<none>
+oracle.Sorted[scala.Int]	oracle.Structural	<none>
+oracle.Sorted[scala.Int]	oracle.Coll	oracle.Coll[scala.Int]
+oracle.Sorted[scala.Int]	oracle.Sink	<none>
+oracle.Sorted[scala.Int]	oracle.Mapped	<none>
+oracle.Sorted[scala.Int]	oracle.Sorted	oracle.Sorted[scala.Int]
+oracle.Sorted[scala.Int]	oracle.Pipe	<none>
+oracle.Sorted[scala.Int]	oracle.Ord	<none>
+oracle.Sorted[scala.Int]	oracle.g1.Node	<none>
+oracle.Sorted[scala.Int]	oracle.outer1.Inner	<none>
+oracle.Sorted[scala.Int]	java.util.List	<none>
+oracle.Sorted[scala.Int]	java.lang.Iterable	<none>
+oracle.Table[java.lang.String, scala.Int]	scala.Any	scala.Any
+oracle.Table[java.lang.String, scala.Int]	scala.Int	<none>
+oracle.Table[java.lang.String, scala.Int]	java.lang.Comparable	<none>
+oracle.Table[java.lang.String, scala.Int]	java.io.Serializable	<none>
+oracle.Table[java.lang.String, scala.Int]	scala.Product	<none>
+oracle.Table[java.lang.String, scala.Int]	scala.Option	<none>
+oracle.Table[java.lang.String, scala.Int]	scala.collection.immutable.Seq	<none>
+oracle.Table[java.lang.String, scala.Int]	scala.collection.Iterable	<none>
+oracle.Table[java.lang.String, scala.Int]	scala.collection.Map	<none>
+oracle.Table[java.lang.String, scala.Int]	scala.Function1	<none>
+oracle.Table[java.lang.String, scala.Int]	scala.Tuple2	<none>
+oracle.Table[java.lang.String, scala.Int]	oracle.Animal	<none>
+oracle.Table[java.lang.String, scala.Int]	oracle.Box	<none>
+oracle.Table[java.lang.String, scala.Int]	oracle.Structural	<none>
+oracle.Table[java.lang.String, scala.Int]	oracle.Coll	oracle.Coll[scala.Tuple2[java.lang.String, scala.Int]]
+oracle.Table[java.lang.String, scala.Int]	oracle.Sink	<none>
+oracle.Table[java.lang.String, scala.Int]	oracle.Mapped	oracle.Mapped[java.lang.String, scala.Int]
+oracle.Table[java.lang.String, scala.Int]	oracle.Sorted	oracle.Sorted[scala.Tuple2[java.lang.String, scala.Int]]
+oracle.Table[java.lang.String, scala.Int]	oracle.Pipe	<none>
+oracle.Table[java.lang.String, scala.Int]	oracle.Ord	<none>
+oracle.Table[java.lang.String, scala.Int]	oracle.g1.Node	<none>
+oracle.Table[java.lang.String, scala.Int]	oracle.outer1.Inner	<none>
+oracle.Table[java.lang.String, scala.Int]	java.util.List	<none>
+oracle.Table[java.lang.String, scala.Int]	java.lang.Iterable	<none>
+oracle.Pipe[scala.Int, java.lang.String]	scala.Any	scala.Any
+oracle.Pipe[scala.Int, java.lang.String]	scala.Int	<none>
+oracle.Pipe[scala.Int, java.lang.String]	java.lang.Comparable	<none>
+oracle.Pipe[scala.Int, java.lang.String]	java.io.Serializable	<none>
+oracle.Pipe[scala.Int, java.lang.String]	scala.Product	<none>
+oracle.Pipe[scala.Int, java.lang.String]	scala.Option	<none>
+oracle.Pipe[scala.Int, java.lang.String]	scala.collection.immutable.Seq	<none>
+oracle.Pipe[scala.Int, java.lang.String]	scala.collection.Iterable	<none>
+oracle.Pipe[scala.Int, java.lang.String]	scala.collection.Map	<none>
+oracle.Pipe[scala.Int, java.lang.String]	scala.Function1	<none>
+oracle.Pipe[scala.Int, java.lang.String]	scala.Tuple2	<none>
+oracle.Pipe[scala.Int, java.lang.String]	oracle.Animal	<none>
+oracle.Pipe[scala.Int, java.lang.String]	oracle.Box	<none>
+oracle.Pipe[scala.Int, java.lang.String]	oracle.Structural	<none>
+oracle.Pipe[scala.Int, java.lang.String]	oracle.Coll	oracle.Coll[java.lang.String]
+oracle.Pipe[scala.Int, java.lang.String]	oracle.Sink	oracle.Sink[scala.Int]
+oracle.Pipe[scala.Int, java.lang.String]	oracle.Mapped	<none>
+oracle.Pipe[scala.Int, java.lang.String]	oracle.Sorted	<none>
+oracle.Pipe[scala.Int, java.lang.String]	oracle.Pipe	oracle.Pipe[scala.Int, java.lang.String]
+oracle.Pipe[scala.Int, java.lang.String]	oracle.Ord	<none>
+oracle.Pipe[scala.Int, java.lang.String]	oracle.g1.Node	<none>
+oracle.Pipe[scala.Int, java.lang.String]	oracle.outer1.Inner	<none>
+oracle.Pipe[scala.Int, java.lang.String]	java.util.List	<none>
+oracle.Pipe[scala.Int, java.lang.String]	java.lang.Iterable	<none>
+oracle.IntPipe	scala.Any	scala.Any
+oracle.IntPipe	scala.Int	<none>
+oracle.IntPipe	java.lang.Comparable	<none>
+oracle.IntPipe	java.io.Serializable	<none>
+oracle.IntPipe	scala.Product	<none>
+oracle.IntPipe	scala.Option	<none>
+oracle.IntPipe	scala.collection.immutable.Seq	<none>
+oracle.IntPipe	scala.collection.Iterable	<none>
+oracle.IntPipe	scala.collection.Map	<none>
+oracle.IntPipe	scala.Function1	<none>
+oracle.IntPipe	scala.Tuple2	<none>
+oracle.IntPipe	oracle.Animal	<none>
+oracle.IntPipe	oracle.Box	<none>
+oracle.IntPipe	oracle.Structural	<none>
+oracle.IntPipe	oracle.Coll	oracle.Coll[scala.Int]
+oracle.IntPipe	oracle.Sink	oracle.Sink[scala.Any]
+oracle.IntPipe	oracle.Mapped	<none>
+oracle.IntPipe	oracle.Sorted	<none>
+oracle.IntPipe	oracle.Pipe	oracle.Pipe[scala.Any, scala.Int]
+oracle.IntPipe	oracle.Ord	<none>
+oracle.IntPipe	oracle.g1.Node	<none>
+oracle.IntPipe	oracle.outer1.Inner	<none>
+oracle.IntPipe	java.util.List	<none>
+oracle.IntPipe	java.lang.Iterable	<none>
+oracle.Names	scala.Any	scala.Any
+oracle.Names	scala.Int	<none>
+oracle.Names	java.lang.Comparable	<none>
+oracle.Names	java.io.Serializable	<none>
+oracle.Names	scala.Product	<none>
+oracle.Names	scala.Option	<none>
+oracle.Names	scala.collection.immutable.Seq	<none>
+oracle.Names	scala.collection.Iterable	<none>
+oracle.Names	scala.collection.Map	<none>
+oracle.Names	scala.Function1	<none>
+oracle.Names	scala.Tuple2	<none>
+oracle.Names	oracle.Animal	<none>
+oracle.Names	oracle.Box	<none>
+oracle.Names	oracle.Structural	<none>
+oracle.Names	oracle.Coll	oracle.Coll[scala.Tuple2[scala.Predef.String, scala.Int]]
+oracle.Names	oracle.Sink	oracle.Sink[java.lang.CharSequence]
+oracle.Names	oracle.Mapped	oracle.Mapped[scala.Predef.String, scala.Int]
+oracle.Names	oracle.Sorted	oracle.Sorted[scala.Tuple2[scala.Predef.String, scala.Int]]
+oracle.Names	oracle.Pipe	<none>
+oracle.Names	oracle.Ord	<none>
+oracle.Names	oracle.g1.Node	<none>
+oracle.Names	oracle.outer1.Inner	<none>
+oracle.Names	java.util.List	<none>
+oracle.Names	java.lang.Iterable	<none>
+oracle.StrColl	scala.Any	scala.Any
+oracle.StrColl	scala.Int	<none>
+oracle.StrColl	java.lang.Comparable	<none>
+oracle.StrColl	java.io.Serializable	<none>
+oracle.StrColl	scala.Product	<none>
+oracle.StrColl	scala.Option	<none>
+oracle.StrColl	scala.collection.immutable.Seq	<none>
+oracle.StrColl	scala.collection.Iterable	<none>
+oracle.StrColl	scala.collection.Map	<none>
+oracle.StrColl	scala.Function1	<none>
+oracle.StrColl	scala.Tuple2	<none>
+oracle.StrColl	oracle.Animal	<none>
+oracle.StrColl	oracle.Box	<none>
+oracle.StrColl	oracle.Structural	<none>
+oracle.StrColl	oracle.Coll	oracle.Coll[scala.Predef.String]
+oracle.StrColl	oracle.Sink	<none>
+oracle.StrColl	oracle.Mapped	<none>
+oracle.StrColl	oracle.Sorted	<none>
+oracle.StrColl	oracle.Pipe	<none>
+oracle.StrColl	oracle.Ord	<none>
+oracle.StrColl	oracle.g1.Node	<none>
+oracle.StrColl	oracle.outer1.Inner	<none>
+oracle.StrColl	java.util.List	<none>
+oracle.StrColl	java.lang.Iterable	<none>
+oracle.Swap[scala.Int, java.lang.String]	scala.Any	scala.Any
+oracle.Swap[scala.Int, java.lang.String]	scala.Int	<none>
+oracle.Swap[scala.Int, java.lang.String]	java.lang.Comparable	<none>
+oracle.Swap[scala.Int, java.lang.String]	java.io.Serializable	<none>
+oracle.Swap[scala.Int, java.lang.String]	scala.Product	<none>
+oracle.Swap[scala.Int, java.lang.String]	scala.Option	<none>
+oracle.Swap[scala.Int, java.lang.String]	scala.collection.immutable.Seq	<none>
+oracle.Swap[scala.Int, java.lang.String]	scala.collection.Iterable	<none>
+oracle.Swap[scala.Int, java.lang.String]	scala.collection.Map	<none>
+oracle.Swap[scala.Int, java.lang.String]	scala.Function1	<none>
+oracle.Swap[scala.Int, java.lang.String]	scala.Tuple2	<none>
+oracle.Swap[scala.Int, java.lang.String]	oracle.Animal	<none>
+oracle.Swap[scala.Int, java.lang.String]	oracle.Box	<none>
+oracle.Swap[scala.Int, java.lang.String]	oracle.Structural	<none>
+oracle.Swap[scala.Int, java.lang.String]	oracle.Coll	oracle.Coll[scala.Tuple2[java.lang.String, scala.Int]]
+oracle.Swap[scala.Int, java.lang.String]	oracle.Sink	<none>
+oracle.Swap[scala.Int, java.lang.String]	oracle.Mapped	oracle.Mapped[java.lang.String, scala.Int]
+oracle.Swap[scala.Int, java.lang.String]	oracle.Sorted	<none>
+oracle.Swap[scala.Int, java.lang.String]	oracle.Pipe	<none>
+oracle.Swap[scala.Int, java.lang.String]	oracle.Ord	<none>
+oracle.Swap[scala.Int, java.lang.String]	oracle.g1.Node	<none>
+oracle.Swap[scala.Int, java.lang.String]	oracle.outer1.Inner	<none>
+oracle.Swap[scala.Int, java.lang.String]	java.util.List	<none>
+oracle.Swap[scala.Int, java.lang.String]	java.lang.Iterable	<none>
+oracle.CollR	scala.Any	scala.Any
+oracle.CollR	scala.Int	<none>
+oracle.CollR	java.lang.Comparable	<none>
+oracle.CollR	java.io.Serializable	<none>
+oracle.CollR	scala.Product	<none>
+oracle.CollR	scala.Option	<none>
+oracle.CollR	scala.collection.immutable.Seq	<none>
+oracle.CollR	scala.collection.Iterable	<none>
+oracle.CollR	scala.collection.Map	<none>
+oracle.CollR	scala.Function1	<none>
+oracle.CollR	scala.Tuple2	<none>
+oracle.CollR	oracle.Animal	<none>
+oracle.CollR	oracle.Box	<none>
+oracle.CollR	oracle.Structural	<none>
+oracle.CollR	oracle.Coll	oracle.Coll[scala.Int]
+oracle.CollR	oracle.Sink	<none>
+oracle.CollR	oracle.Mapped	<none>
+oracle.CollR	oracle.Sorted	<none>
+oracle.CollR	oracle.Pipe	<none>
+oracle.CollR	oracle.Ord	<none>
+oracle.CollR	oracle.g1.Node	<none>
+oracle.CollR	oracle.outer1.Inner	<none>
+oracle.CollR	java.util.List	<none>
+oracle.CollR	java.lang.Iterable	<none>
+oracle.CollHead	scala.Any	scala.Any
+oracle.CollHead	scala.Int	<none>
+oracle.CollHead	java.lang.Comparable	<none>
+oracle.CollHead	java.io.Serializable	<none>
+oracle.CollHead	scala.Product	<none>
+oracle.CollHead	scala.Option	<none>
+oracle.CollHead	scala.collection.immutable.Seq	<none>
+oracle.CollHead	scala.collection.Iterable	<none>
+oracle.CollHead	scala.collection.Map	<none>
+oracle.CollHead	scala.Function1	<none>
+oracle.CollHead	scala.Tuple2	<none>
+oracle.CollHead	oracle.Animal	<none>
+oracle.CollHead	oracle.Box	<none>
+oracle.CollHead	oracle.Structural	<none>
+oracle.CollHead	oracle.Coll	oracle.Coll[scala.Any]
+oracle.CollHead	oracle.Sink	<none>
+oracle.CollHead	oracle.Mapped	<none>
+oracle.CollHead	oracle.Sorted	<none>
+oracle.CollHead	oracle.Pipe	<none>
+oracle.CollHead	oracle.Ord	<none>
+oracle.CollHead	oracle.g1.Node	<none>
+oracle.CollHead	oracle.outer1.Inner	<none>
+oracle.CollHead	java.util.List	<none>
+oracle.CollHead	java.lang.Iterable	<none>
+oracle.Ver	scala.Any	scala.Any
+oracle.Ver	scala.Int	<none>
+oracle.Ver	java.lang.Comparable	<none>
+oracle.Ver	java.io.Serializable	<none>
+oracle.Ver	scala.Product	<none>
+oracle.Ver	scala.Option	<none>
+oracle.Ver	scala.collection.immutable.Seq	<none>
+oracle.Ver	scala.collection.Iterable	<none>
+oracle.Ver	scala.collection.Map	<none>
+oracle.Ver	scala.Function1	<none>
+oracle.Ver	scala.Tuple2	<none>
+oracle.Ver	oracle.Animal	<none>
+oracle.Ver	oracle.Box	<none>
+oracle.Ver	oracle.Structural	<none>
+oracle.Ver	oracle.Coll	<none>
+oracle.Ver	oracle.Sink	<none>
+oracle.Ver	oracle.Mapped	<none>
+oracle.Ver	oracle.Sorted	<none>
+oracle.Ver	oracle.Pipe	<none>
+oracle.Ver	oracle.Ord	oracle.Ord[oracle.Ver]
+oracle.Ver	oracle.g1.Node	<none>
+oracle.Ver	oracle.outer1.Inner	<none>
+oracle.Ver	java.util.List	<none>
+oracle.Ver	java.lang.Iterable	<none>
+oracle.g1.Edge	scala.Any	scala.Any
+oracle.g1.Edge	scala.Int	<none>
+oracle.g1.Edge	java.lang.Comparable	<none>
+oracle.g1.Edge	java.io.Serializable	<none>
+oracle.g1.Edge	scala.Product	<none>
+oracle.g1.Edge	scala.Option	<none>
+oracle.g1.Edge	scala.collection.immutable.Seq	<none>
+oracle.g1.Edge	scala.collection.Iterable	<none>
+oracle.g1.Edge	scala.collection.Map	<none>
+oracle.g1.Edge	scala.Function1	<none>
+oracle.g1.Edge	scala.Tuple2	<none>
+oracle.g1.Edge	oracle.Animal	<none>
+oracle.g1.Edge	oracle.Box	<none>
+oracle.g1.Edge	oracle.Structural	<none>
+oracle.g1.Edge	oracle.Coll	oracle.Coll[oracle.g1.Node]
+oracle.g1.Edge	oracle.Sink	<none>
+oracle.g1.Edge	oracle.Mapped	<none>
+oracle.g1.Edge	oracle.Sorted	<none>
+oracle.g1.Edge	oracle.Pipe	<none>
+oracle.g1.Edge	oracle.Ord	<none>
+oracle.g1.Edge	oracle.g1.Node	<none>
+oracle.g1.Edge	oracle.outer1.Inner	<none>
+oracle.g1.Edge	java.util.List	<none>
+oracle.g1.Edge	java.lang.Iterable	<none>
+oracle.g1.N	scala.Any	scala.Any
+oracle.g1.N	scala.Int	<none>
+oracle.g1.N	java.lang.Comparable	<none>
+oracle.g1.N	java.io.Serializable	<none>
+oracle.g1.N	scala.Product	<none>
+oracle.g1.N	scala.Option	<none>
+oracle.g1.N	scala.collection.immutable.Seq	<none>
+oracle.g1.N	scala.collection.Iterable	<none>
+oracle.g1.N	scala.collection.Map	<none>
+oracle.g1.N	scala.Function1	<none>
+oracle.g1.N	scala.Tuple2	<none>
+oracle.g1.N	oracle.Animal	<none>
+oracle.g1.N	oracle.Box	<none>
+oracle.g1.N	oracle.Structural	<none>
+oracle.g1.N	oracle.Coll	<none>
+oracle.g1.N	oracle.Sink	<none>
+oracle.g1.N	oracle.Mapped	<none>
+oracle.g1.N	oracle.Sorted	<none>
+oracle.g1.N	oracle.Pipe	<none>
+oracle.g1.N	oracle.Ord	<none>
+oracle.g1.N	oracle.g1.Node	oracle.g1.Node
+oracle.g1.N	oracle.outer1.Inner	<none>
+oracle.g1.N	java.util.List	<none>
+oracle.g1.N	java.lang.Iterable	<none>
+oracle.g1.first.type	scala.Any	scala.Any
+oracle.g1.first.type	scala.Int	<none>
+oracle.g1.first.type	java.lang.Comparable	<none>
+oracle.g1.first.type	java.io.Serializable	<none>
+oracle.g1.first.type	scala.Product	<none>
+oracle.g1.first.type	scala.Option	<none>
+oracle.g1.first.type	scala.collection.immutable.Seq	<none>
+oracle.g1.first.type	scala.collection.Iterable	<none>
+oracle.g1.first.type	scala.collection.Map	<none>
+oracle.g1.first.type	scala.Function1	<none>
+oracle.g1.first.type	scala.Tuple2	<none>
+oracle.g1.first.type	oracle.Animal	<none>
+oracle.g1.first.type	oracle.Box	<none>
+oracle.g1.first.type	oracle.Structural	<none>
+oracle.g1.first.type	oracle.Coll	<none>
+oracle.g1.first.type	oracle.Sink	<none>
+oracle.g1.first.type	oracle.Mapped	<none>
+oracle.g1.first.type	oracle.Sorted	<none>
+oracle.g1.first.type	oracle.Pipe	<none>
+oracle.g1.first.type	oracle.Ord	<none>
+oracle.g1.first.type	oracle.g1.Node	oracle.g1.Node
+oracle.g1.first.type	oracle.outer1.Inner	<none>
+oracle.g1.first.type	java.util.List	<none>
+oracle.g1.first.type	java.lang.Iterable	<none>
+oracle.h.In	scala.Any	scala.Any
+oracle.h.In	scala.Int	<none>
+oracle.h.In	java.lang.Comparable	<none>
+oracle.h.In	java.io.Serializable	<none>
+oracle.h.In	scala.Product	<none>
+oracle.h.In	scala.Option	<none>
+oracle.h.In	scala.collection.immutable.Seq	<none>
+oracle.h.In	scala.collection.Iterable	<none>
+oracle.h.In	scala.collection.Map	<none>
+oracle.h.In	scala.Function1	<none>
+oracle.h.In	scala.Tuple2	<none>
+oracle.h.In	oracle.Animal	<none>
+oracle.h.In	oracle.Box	<none>
+oracle.h.In	oracle.Structural	<none>
+oracle.h.In	oracle.Coll	oracle.Coll[scala.Int]
+oracle.h.In	oracle.Sink	<none>
+oracle.h.In	oracle.Mapped	<none>
+oracle.h.In	oracle.Sorted	<none>
+oracle.h.In	oracle.Pipe	<none>
+oracle.h.In	oracle.Ord	<none>
+oracle.h.In	oracle.g1.Node	<none>
+oracle.h.In	oracle.outer1.Inner	<none>
+oracle.h.In	java.util.List	<none>
+oracle.h.In	java.lang.Iterable	<none>
+oracle.h.Out	scala.Any	scala.Any
+oracle.h.Out	scala.Int	<none>
+oracle.h.Out	java.lang.Comparable	<none>
+oracle.h.Out	java.io.Serializable	<none>
+oracle.h.Out	scala.Product	<none>
+oracle.h.Out	scala.Option	<none>
+oracle.h.Out	scala.collection.immutable.Seq	<none>
+oracle.h.Out	scala.collection.Iterable	<none>
+oracle.h.Out	scala.collection.Map	<none>
+oracle.h.Out	scala.Function1	<none>
+oracle.h.Out	scala.Tuple2	<none>
+oracle.h.Out	oracle.Animal	<none>
+oracle.h.Out	oracle.Box	<none>
+oracle.h.Out	oracle.Structural	<none>
+oracle.h.Out	oracle.Coll	<none>
+oracle.h.Out	oracle.Sink	<none>
+oracle.h.Out	oracle.Mapped	<none>
+oracle.h.Out	oracle.Sorted	<none>
+oracle.h.Out	oracle.Pipe	<none>
+oracle.h.Out	oracle.Ord	<none>
+oracle.h.Out	oracle.g1.Node	<none>
+oracle.h.Out	oracle.outer1.Inner	<none>
+oracle.h.Out	java.util.List	<none>
+oracle.h.Out	java.lang.Iterable	<none>
+oracle.HS.In	scala.Any	scala.Any
+oracle.HS.In	scala.Int	<none>
+oracle.HS.In	java.lang.Comparable	<none>
+oracle.HS.In	java.io.Serializable	<none>
+oracle.HS.In	scala.Product	<none>
+oracle.HS.In	scala.Option	<none>
+oracle.HS.In	scala.collection.immutable.Seq	<none>
+oracle.HS.In	scala.collection.Iterable	<none>
+oracle.HS.In	scala.collection.Map	<none>
+oracle.HS.In	scala.Function1	<none>
+oracle.HS.In	scala.Tuple2	<none>
+oracle.HS.In	oracle.Animal	<none>
+oracle.HS.In	oracle.Box	<none>
+oracle.HS.In	oracle.Structural	<none>
+oracle.HS.In	oracle.Coll	oracle.Coll[scala.Predef.String]
+oracle.HS.In	oracle.Sink	<none>
+oracle.HS.In	oracle.Mapped	<none>
+oracle.HS.In	oracle.Sorted	<none>
+oracle.HS.In	oracle.Pipe	<none>
+oracle.HS.In	oracle.Ord	<none>
+oracle.HS.In	oracle.g1.Node	<none>
+oracle.HS.In	oracle.outer1.Inner	<none>
+oracle.HS.In	java.util.List	<none>
+oracle.HS.In	java.lang.Iterable	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	scala.Any	scala.Any
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	scala.Int	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	java.lang.Comparable	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	java.io.Serializable	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	scala.Product	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	scala.Option	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	scala.collection.immutable.Seq	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	scala.collection.Iterable	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	scala.collection.Map	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	scala.Function1	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	scala.Tuple2	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	oracle.Animal	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	oracle.Box	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	oracle.Structural	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	oracle.Coll	oracle.Coll[scala.Int]
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	oracle.Sink	oracle.Sink[java.lang.String]
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	oracle.Mapped	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	oracle.Sorted	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	oracle.Pipe	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	oracle.Ord	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	oracle.g1.Node	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	oracle.outer1.Inner	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	java.util.List	<none>
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	java.lang.Iterable	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	scala.Any	scala.Any
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	scala.Int	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	java.lang.Comparable	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	java.io.Serializable	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	scala.Product	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	scala.Option	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	scala.collection.immutable.Seq	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	scala.collection.Iterable	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	scala.collection.Map	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	scala.Function1	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	scala.Tuple2	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	oracle.Animal	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	oracle.Box	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	oracle.Structural	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	oracle.Coll	oracle.Coll[scala.Int] | oracle.Coll[scala.Tuple2[scala.Int, scala.Int]]
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	oracle.Sink	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	oracle.Mapped	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	oracle.Sorted	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	oracle.Pipe	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	oracle.Ord	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	oracle.g1.Node	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	oracle.outer1.Inner	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	java.util.List	<none>
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	java.lang.Iterable	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	scala.Any	scala.Any
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	scala.Int	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	java.lang.Comparable	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	java.io.Serializable	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	scala.Product	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	scala.Option	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	scala.collection.immutable.Seq	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	scala.collection.Iterable	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	scala.collection.Map	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	scala.Function1	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	scala.Tuple2	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	oracle.Animal	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	oracle.Box	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	oracle.Structural	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	oracle.Coll	oracle.Coll[scala.Tuple2[java.lang.String, scala.Int]] | oracle.Coll[scala.Int]
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	oracle.Sink	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	oracle.Mapped	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	oracle.Sorted	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	oracle.Pipe	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	oracle.Ord	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	oracle.g1.Node	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	oracle.outer1.Inner	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	java.util.List	<none>
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	java.lang.Iterable	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	scala.Any	scala.Any
+oracle.Coll[oracle.Coll[scala.Int]]	scala.Int	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	java.lang.Comparable	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	java.io.Serializable	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	scala.Product	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	scala.Option	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	scala.collection.immutable.Seq	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	scala.collection.Iterable	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	scala.collection.Map	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	scala.Function1	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	scala.Tuple2	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	oracle.Animal	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	oracle.Box	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	oracle.Structural	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	oracle.Coll	oracle.Coll[oracle.Coll[scala.Int]]
+oracle.Coll[oracle.Coll[scala.Int]]	oracle.Sink	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	oracle.Mapped	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	oracle.Sorted	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	oracle.Pipe	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	oracle.Ord	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	oracle.g1.Node	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	oracle.outer1.Inner	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	java.util.List	<none>
+oracle.Coll[oracle.Coll[scala.Int]]	java.lang.Iterable	<none>
+oracle.SelfColl[scala.Int]	scala.Any	scala.Any
+oracle.SelfColl[scala.Int]	scala.Int	<none>
+oracle.SelfColl[scala.Int]	java.lang.Comparable	<none>
+oracle.SelfColl[scala.Int]	java.io.Serializable	<none>
+oracle.SelfColl[scala.Int]	scala.Product	<none>
+oracle.SelfColl[scala.Int]	scala.Option	<none>
+oracle.SelfColl[scala.Int]	scala.collection.immutable.Seq	<none>
+oracle.SelfColl[scala.Int]	scala.collection.Iterable	<none>
+oracle.SelfColl[scala.Int]	scala.collection.Map	<none>
+oracle.SelfColl[scala.Int]	scala.Function1	<none>
+oracle.SelfColl[scala.Int]	scala.Tuple2	<none>
+oracle.SelfColl[scala.Int]	oracle.Animal	<none>
+oracle.SelfColl[scala.Int]	oracle.Box	<none>
+oracle.SelfColl[scala.Int]	oracle.Structural	<none>
+oracle.SelfColl[scala.Int]	oracle.Coll	<none>
+oracle.SelfColl[scala.Int]	oracle.Sink	<none>
+oracle.SelfColl[scala.Int]	oracle.Mapped	<none>
+oracle.SelfColl[scala.Int]	oracle.Sorted	<none>
+oracle.SelfColl[scala.Int]	oracle.Pipe	<none>
+oracle.SelfColl[scala.Int]	oracle.Ord	<none>
+oracle.SelfColl[scala.Int]	oracle.g1.Node	<none>
+oracle.SelfColl[scala.Int]	oracle.outer1.Inner	<none>
+oracle.SelfColl[scala.Int]	java.util.List	<none>
+oracle.SelfColl[scala.Int]	java.lang.Iterable	<none>
+oracle.bd.E	scala.Any	scala.Any
+oracle.bd.E	scala.Int	<none>
+oracle.bd.E	java.lang.Comparable	<none>
+oracle.bd.E	java.io.Serializable	<none>
+oracle.bd.E	scala.Product	<none>
+oracle.bd.E	scala.Option	<none>
+oracle.bd.E	scala.collection.immutable.Seq	<none>
+oracle.bd.E	scala.collection.Iterable	<none>
+oracle.bd.E	scala.collection.Map	<none>
+oracle.bd.E	scala.Function1	<none>
+oracle.bd.E	scala.Tuple2	<none>
+oracle.bd.E	oracle.Animal	<none>
+oracle.bd.E	oracle.Box	<none>
+oracle.bd.E	oracle.Structural	<none>
+oracle.bd.E	oracle.Coll	oracle.Coll[scala.Predef.String]
+oracle.bd.E	oracle.Sink	<none>
+oracle.bd.E	oracle.Mapped	<none>
+oracle.bd.E	oracle.Sorted	<none>
+oracle.bd.E	oracle.Pipe	<none>
+oracle.bd.E	oracle.Ord	<none>
+oracle.bd.E	oracle.g1.Node	<none>
+oracle.bd.E	oracle.outer1.Inner	<none>
+oracle.bd.E	java.util.List	<none>
+oracle.bd.E	java.lang.Iterable	<none>
+oracle.M[scala.Int]	scala.Any	scala.Any
+oracle.M[scala.Int]	scala.Int	<none>
+oracle.M[scala.Int]	java.lang.Comparable	<none>
+oracle.M[scala.Int]	java.io.Serializable	<none>
+oracle.M[scala.Int]	scala.Product	<none>
+oracle.M[scala.Int]	scala.Option	<none>
+oracle.M[scala.Int]	scala.collection.immutable.Seq	<none>
+oracle.M[scala.Int]	scala.collection.Iterable	<none>
+oracle.M[scala.Int]	scala.collection.Map	<none>
+oracle.M[scala.Int]	scala.Function1	<none>
+oracle.M[scala.Int]	scala.Tuple2	<none>
+oracle.M[scala.Int]	oracle.Animal	<none>
+oracle.M[scala.Int]	oracle.Box	<none>
+oracle.M[scala.Int]	oracle.Structural	<none>
+oracle.M[scala.Int]	oracle.Coll	oracle.Coll[scala.Int]
+oracle.M[scala.Int]	oracle.Sink	<none>
+oracle.M[scala.Int]	oracle.Mapped	<none>
+oracle.M[scala.Int]	oracle.Sorted	<none>
+oracle.M[scala.Int]	oracle.Pipe	<none>
+oracle.M[scala.Int]	oracle.Ord	<none>
+oracle.M[scala.Int]	oracle.g1.Node	<none>
+oracle.M[scala.Int]	oracle.outer1.Inner	<none>
+oracle.M[scala.Int]	java.util.List	<none>
+oracle.M[scala.Int]	java.lang.Iterable	<none>
+oracle.M[java.lang.String]	scala.Any	scala.Any
+oracle.M[java.lang.String]	scala.Int	<none>
+oracle.M[java.lang.String]	java.lang.Comparable	<none>
+oracle.M[java.lang.String]	java.io.Serializable	<none>
+oracle.M[java.lang.String]	scala.Product	<none>
+oracle.M[java.lang.String]	scala.Option	<none>
+oracle.M[java.lang.String]	scala.collection.immutable.Seq	<none>
+oracle.M[java.lang.String]	scala.collection.Iterable	<none>
+oracle.M[java.lang.String]	scala.collection.Map	<none>
+oracle.M[java.lang.String]	scala.Function1	<none>
+oracle.M[java.lang.String]	scala.Tuple2	<none>
+oracle.M[java.lang.String]	oracle.Animal	<none>
+oracle.M[java.lang.String]	oracle.Box	<none>
+oracle.M[java.lang.String]	oracle.Structural	<none>
+oracle.M[java.lang.String]	oracle.Coll	<none>
+oracle.M[java.lang.String]	oracle.Sink	oracle.Sink[scala.Predef.String]
+oracle.M[java.lang.String]	oracle.Mapped	<none>
+oracle.M[java.lang.String]	oracle.Sorted	<none>
+oracle.M[java.lang.String]	oracle.Pipe	<none>
+oracle.M[java.lang.String]	oracle.Ord	<none>
+oracle.M[java.lang.String]	oracle.g1.Node	<none>
+oracle.M[java.lang.String]	oracle.outer1.Inner	<none>
+oracle.M[java.lang.String]	java.util.List	<none>
+oracle.M[java.lang.String]	java.lang.Iterable	<none>
+oracle.Deep	scala.Any	scala.Any
+oracle.Deep	scala.Int	<none>
+oracle.Deep	java.lang.Comparable	<none>
+oracle.Deep	java.io.Serializable	<none>
+oracle.Deep	scala.Product	<none>
+oracle.Deep	scala.Option	<none>
+oracle.Deep	scala.collection.immutable.Seq	<none>
+oracle.Deep	scala.collection.Iterable	<none>
+oracle.Deep	scala.collection.Map	<none>
+oracle.Deep	scala.Function1	<none>
+oracle.Deep	scala.Tuple2	<none>
+oracle.Deep	oracle.Animal	<none>
+oracle.Deep	oracle.Box	<none>
+oracle.Deep	oracle.Structural	<none>
+oracle.Deep	oracle.Coll	oracle.Coll[scala.Int]
+oracle.Deep	oracle.Sink	oracle.Sink[scala.Any]
+oracle.Deep	oracle.Mapped	<none>
+oracle.Deep	oracle.Sorted	oracle.Sorted[scala.Int]
+oracle.Deep	oracle.Pipe	oracle.Pipe[scala.Any, scala.Int]
+oracle.Deep	oracle.Ord	<none>
+oracle.Deep	oracle.g1.Node	<none>
+oracle.Deep	oracle.outer1.Inner	<none>
+oracle.Deep	java.util.List	<none>
+oracle.Deep	java.lang.Iterable	<none>
+oracle.O.type	scala.Any	scala.Any
+oracle.O.type	scala.Int	<none>
+oracle.O.type	java.lang.Comparable	<none>
+oracle.O.type	java.io.Serializable	<none>
+oracle.O.type	scala.Product	<none>
+oracle.O.type	scala.Option	<none>
+oracle.O.type	scala.collection.immutable.Seq	<none>
+oracle.O.type	scala.collection.Iterable	<none>
+oracle.O.type	scala.collection.Map	<none>
+oracle.O.type	scala.Function1	<none>
+oracle.O.type	scala.Tuple2	<none>
+oracle.O.type	oracle.Animal	<none>
+oracle.O.type	oracle.Box	oracle.Box
+oracle.O.type	oracle.Structural	<none>
+oracle.O.type	oracle.Coll	<none>
+oracle.O.type	oracle.Sink	<none>
+oracle.O.type	oracle.Mapped	<none>
+oracle.O.type	oracle.Sorted	<none>
+oracle.O.type	oracle.Pipe	<none>
+oracle.O.type	oracle.Ord	<none>
+oracle.O.type	oracle.g1.Node	<none>
+oracle.O.type	oracle.outer1.Inner	<none>
+oracle.O.type	java.util.List	<none>
+oracle.O.type	java.lang.Iterable	<none>
+oracle.a.T	scala.Any	scala.Any
+oracle.a.T	scala.Int	<none>
+oracle.a.T	java.lang.Comparable	<none>
+oracle.a.T	java.io.Serializable	<none>
+oracle.a.T	scala.Product	<none>
+oracle.a.T	scala.Option	<none>
+oracle.a.T	scala.collection.immutable.Seq	<none>
+oracle.a.T	scala.collection.Iterable	<none>
+oracle.a.T	scala.collection.Map	<none>
+oracle.a.T	scala.Function1	<none>
+oracle.a.T	scala.Tuple2	<none>
+oracle.a.T	oracle.Animal	<none>
+oracle.a.T	oracle.Box	<none>
+oracle.a.T	oracle.Structural	<none>
+oracle.a.T	oracle.Coll	<none>
+oracle.a.T	oracle.Sink	<none>
+oracle.a.T	oracle.Mapped	<none>
+oracle.a.T	oracle.Sorted	<none>
+oracle.a.T	oracle.Pipe	<none>
+oracle.a.T	oracle.Ord	<none>
+oracle.a.T	oracle.g1.Node	<none>
+oracle.a.T	oracle.outer1.Inner	<none>
+oracle.a.T	java.util.List	<none>
+oracle.a.T	java.lang.Iterable	<none>
+oracle.outer1.Sub	scala.Any	scala.Any
+oracle.outer1.Sub	scala.Int	<none>
+oracle.outer1.Sub	java.lang.Comparable	<none>
+oracle.outer1.Sub	java.io.Serializable	<none>
+oracle.outer1.Sub	scala.Product	<none>
+oracle.outer1.Sub	scala.Option	<none>
+oracle.outer1.Sub	scala.collection.immutable.Seq	<none>
+oracle.outer1.Sub	scala.collection.Iterable	<none>
+oracle.outer1.Sub	scala.collection.Map	<none>
+oracle.outer1.Sub	scala.Function1	<none>
+oracle.outer1.Sub	scala.Tuple2	<none>
+oracle.outer1.Sub	oracle.Animal	<none>
+oracle.outer1.Sub	oracle.Box	<none>
+oracle.outer1.Sub	oracle.Structural	<none>
+oracle.outer1.Sub	oracle.Coll	<none>
+oracle.outer1.Sub	oracle.Sink	<none>
+oracle.outer1.Sub	oracle.Mapped	<none>
+oracle.outer1.Sub	oracle.Sorted	<none>
+oracle.outer1.Sub	oracle.Pipe	<none>
+oracle.outer1.Sub	oracle.Ord	<none>
+oracle.outer1.Sub	oracle.g1.Node	<none>
+oracle.outer1.Sub	oracle.outer1.Inner	oracle.outer1.Inner
+oracle.outer1.Sub	java.util.List	<none>
+oracle.outer1.Sub	java.lang.Iterable	<none>
+oracle.outer2.Sub	scala.Any	scala.Any
+oracle.outer2.Sub	scala.Int	<none>
+oracle.outer2.Sub	java.lang.Comparable	<none>
+oracle.outer2.Sub	java.io.Serializable	<none>
+oracle.outer2.Sub	scala.Product	<none>
+oracle.outer2.Sub	scala.Option	<none>
+oracle.outer2.Sub	scala.collection.immutable.Seq	<none>
+oracle.outer2.Sub	scala.collection.Iterable	<none>
+oracle.outer2.Sub	scala.collection.Map	<none>
+oracle.outer2.Sub	scala.Function1	<none>
+oracle.outer2.Sub	scala.Tuple2	<none>
+oracle.outer2.Sub	oracle.Animal	<none>
+oracle.outer2.Sub	oracle.Box	<none>
+oracle.outer2.Sub	oracle.Structural	<none>
+oracle.outer2.Sub	oracle.Coll	<none>
+oracle.outer2.Sub	oracle.Sink	<none>
+oracle.outer2.Sub	oracle.Mapped	<none>
+oracle.outer2.Sub	oracle.Sorted	<none>
+oracle.outer2.Sub	oracle.Pipe	<none>
+oracle.outer2.Sub	oracle.Ord	<none>
+oracle.outer2.Sub	oracle.g1.Node	<none>
+oracle.outer2.Sub	oracle.outer1.Inner	oracle.outer2.Inner
+oracle.outer2.Sub	java.util.List	<none>
+oracle.outer2.Sub	java.lang.Iterable	<none>
+java.util.ArrayList[java.lang.String]	scala.Any	scala.Any
+java.util.ArrayList[java.lang.String]	scala.Int	<none>
+java.util.ArrayList[java.lang.String]	java.lang.Comparable	<none>
+java.util.ArrayList[java.lang.String]	java.io.Serializable	java.io.Serializable
+java.util.ArrayList[java.lang.String]	scala.Product	<none>
+java.util.ArrayList[java.lang.String]	scala.Option	<none>
+java.util.ArrayList[java.lang.String]	scala.collection.immutable.Seq	<none>
+java.util.ArrayList[java.lang.String]	scala.collection.Iterable	<none>
+java.util.ArrayList[java.lang.String]	scala.collection.Map	<none>
+java.util.ArrayList[java.lang.String]	scala.Function1	<none>
+java.util.ArrayList[java.lang.String]	scala.Tuple2	<none>
+java.util.ArrayList[java.lang.String]	oracle.Animal	<none>
+java.util.ArrayList[java.lang.String]	oracle.Box	<none>
+java.util.ArrayList[java.lang.String]	oracle.Structural	<none>
+java.util.ArrayList[java.lang.String]	oracle.Coll	<none>
+java.util.ArrayList[java.lang.String]	oracle.Sink	<none>
+java.util.ArrayList[java.lang.String]	oracle.Mapped	<none>
+java.util.ArrayList[java.lang.String]	oracle.Sorted	<none>
+java.util.ArrayList[java.lang.String]	oracle.Pipe	<none>
+java.util.ArrayList[java.lang.String]	oracle.Ord	<none>
+java.util.ArrayList[java.lang.String]	oracle.g1.Node	<none>
+java.util.ArrayList[java.lang.String]	oracle.outer1.Inner	<none>
+java.util.ArrayList[java.lang.String]	java.util.List	java.util.List[java.lang.String]
+java.util.ArrayList[java.lang.String]	java.lang.Iterable	java.lang.Iterable[java.lang.String]

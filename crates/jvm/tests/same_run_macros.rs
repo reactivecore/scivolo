@@ -223,3 +223,27 @@ object Macros:
     assert!(stderrs[0].1.contains("Closures must refer to anonymous functions"), "{}", stderrs[0].1);
     assert!(stderrs[1].0, "{}", stderrs[1].1);
 }
+
+/// A macro recursing without end in `typeCheckErrors` is refused for its stack overflow, on every
+/// platform, where dotty fails on the stack trace in its message (`tests/neg/stackoverflowmacro`).
+#[test]
+fn macros_overflowing_the_stack_are_refused() {
+    let dir = root().join("tmp/jvm-test/samerunmacro-overflow");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a test directory");
+    let mac = "import scala.quoted.*
+transparent inline def stackOverflowMacro: Int = ${ StackOverflowMacro.impl }
+object StackOverflowMacro:
+  def impl(using Quotes): Expr[Int] = '{ ${impl} + ${impl} }
+";
+    let code =
+        "object Use:\n  def Test = scala.compiletime.testing.typeCheckErrors(\"stackOverflowMacro\")\n";
+    let (mac_file, use_file) = (dir.join("Mac.scala"), dir.join("Use.scala"));
+    std::fs::write(&mac_file, mac).expect("Mac.scala");
+    std::fs::write(&use_file, code).expect("Use.scala");
+    let run =
+        compile(&dir.join("out"), &[mac_file.to_str().expect("a path"), use_file.to_str().expect("a path")]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success(), "{stderr}");
+    assert!(stderr.contains("a macro implementation that overflows the stack"), "{stderr}");
+}

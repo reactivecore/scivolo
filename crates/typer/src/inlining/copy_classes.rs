@@ -4,8 +4,9 @@
 //! Fresh copies of local classes and type aliases in copied trees: the class with its members,
 //! its parents and self type mapped (dotty's `mapSymbols` for classes).
 
-use super::copy::{Hook, TreeTypeMap};
+use super::copy::Hook;
 use super::{Inlining, Unsupported};
+use crate::tpd::TreeTypeMap;
 use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::FxHashMap;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};

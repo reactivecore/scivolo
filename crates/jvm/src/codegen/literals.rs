@@ -8,13 +8,30 @@ use super::{Gen, unsupported};
 use classfile::{FieldOp, Invoke};
 use lower::Result;
 use names::nme;
+use syntax::ast::Span;
 use syntax::ast::constant::Constant;
 use tasty::Erased;
 use typer::tpd::{TNodeId, Tree};
 
+/// The error dotty reports for a string literal a class file cannot hold.
+const STRING_TOO_LONG: &str = "String constant is too long for the JVM";
+
+/// The text dotty loads in place of a string literal a class file cannot hold.
+const STRING_TOO_LONG_STAND_IN: &str = "<string too long>";
+
 impl Gen<'_, '_> {
-    /// Literal `value`; returns its slots.
-    pub fn literal(&mut self, b: &mut Body, value: &Constant) -> i32 {
+    /// Determines the text of string literal `s` at `at` in a class file: `s`, or a stand-in after
+    /// reporting dotty's error where `s` is over 65,535 bytes of modified UTF-8.
+    pub fn string_constant(&mut self, s: &[u16], at: Span) -> Vec<u16> {
+        if classfile::fits_constant(s) {
+            return s.to_vec();
+        }
+        self.l.report_error(at, STRING_TOO_LONG);
+        STRING_TOO_LONG_STAND_IN.encode_utf16().collect()
+    }
+
+    /// Literal `value` at `at`; returns its slots.
+    pub fn literal(&mut self, b: &mut Body, value: &Constant, at: Span) -> i32 {
         match *value {
             Constant::Boolean(v) => b.code.int(b.pool, i32::from(v)),
             Constant::Byte(v) => b.code.int(b.pool, i32::from(v)),
@@ -33,7 +50,8 @@ impl Gen<'_, '_> {
             Constant::Unit => return 0,
             Constant::Null => b.code.aconst_null(),
             Constant::String(ref s) => {
-                let index = b.pool.string(s);
+                let s = self.string_constant(s, at);
+                let index = b.pool.string(&s);
                 b.code.ldc(index);
             }
         }

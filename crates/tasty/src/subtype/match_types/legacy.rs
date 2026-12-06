@@ -44,7 +44,7 @@ impl Cmp<'_> {
     /// constraint (dotty's `matchLegacyPatMat`).
     pub fn match_legacy(&mut self, scrut: TypeId, case: &Legacy) -> Outcome {
         if self.u.reducing >= MAX_REDUCTIONS {
-            self.u.reductions_exhausted = true;
+            self.u.budgets.reductions_exhausted = true;
             return Outcome::Stuck;
         }
         let base = self.vars.free_var_ids();
@@ -137,7 +137,7 @@ impl Cmp<'_> {
             };
         }
         if instances.iter().flatten().any(|&t| self.mentions_captures(t)) {
-            self.u.reductions_exhausted = true;
+            self.u.budgets.reductions_exhausted = true;
             return None;
         }
 
@@ -151,7 +151,7 @@ impl Cmp<'_> {
             Some(instances[i].unwrap_or(t))
         });
         if refused {
-            self.u.reductions_exhausted = true;
+            self.u.budgets.reductions_exhausted = true;
             return None;
         }
         Some(reduced)

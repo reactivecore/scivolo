@@ -428,16 +428,16 @@ fn lower_with_rules<R>(
     phases::recache_given_aliases(&mut l);
     warnings.items.append(&mut l.warnings.items);
     l.u.elide_opaques(false);
-    if std::mem::take(&mut l.u.erasure_exhausted) {
+    if std::mem::take(&mut l.u.budgets.erasure_exhausted) {
         return unsupported(Span::NONE, tasty::ARRAY_OF_ITSELF);
     }
-    if std::mem::take(&mut l.u.aliases_exhausted) {
+    if std::mem::take(&mut l.u.budgets.aliases_exhausted) {
         return unsupported(Span::NONE, tasty::ALIASES_TOO_DEEP);
     }
-    if std::mem::take(&mut l.u.subtypes_exhausted) {
+    if std::mem::take(&mut l.u.budgets.subtypes_exhausted) {
         return unsupported(Span::NONE, tasty::SUBTYPES_TOO_DEEP);
     }
-    match std::mem::take(&mut l.u.reductions_exhausted) {
+    match std::mem::take(&mut l.u.budgets.reductions_exhausted) {
         true => unsupported(Span::NONE, "match type reduction over the reduction budget"),
         false => out,
     }

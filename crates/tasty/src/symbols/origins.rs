@@ -30,7 +30,7 @@ impl Universe {
     /// class of a jar whose class files are not read (javalib's TASTy, the JDK's declarations)
     /// is the JDK's.
     pub fn class_origin(&self, c: SymbolId) -> Option<ClassOrigin> {
-        let classes = self.java_classes.as_ref();
+        let classes = self.loaders.java_classes.as_ref();
         if let Some((file, _)) = self.symbol(c).tree {
             let path = &self.loaded(file).path;
             let entry = self.library.jar_of(path)?;

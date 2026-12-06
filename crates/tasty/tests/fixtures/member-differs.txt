@@ -1,0 +1,15 @@
+differs	member	oracle.BoxInt	type T
+differs	member	oracle.CollR	type Repr
+differs	member	oracle.HasX	x
+differs	memberInfo	oracle.CollHead	head
+differs	memberInfo	oracle.HasX	x
+unread	member	oracle.Coll[? <: oracle.Animal]	head
+unread	member	oracle.Coll[? <: oracle.Animal]	type Elem
+unread	member	oracle.HK	type F
+unread	member	oracle.Sink[? >: oracle.Dog]	put
+unread	member	oracle.Sorted[? <: oracle.Animal]	type Key
+unread	memberInfo	oracle.Coll[? <: oracle.Animal]	head
+unread	memberInfo	oracle.Coll[? <: oracle.Animal]	type Elem
+unread	memberInfo	oracle.HK	type F
+unread	memberInfo	oracle.Sink[? >: oracle.Dog]	put
+unread	memberInfo	oracle.Sorted[? <: oracle.Animal]	type Key

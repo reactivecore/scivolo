@@ -48,12 +48,12 @@ impl Universe {
 
     /// How many comparisons succeeded through a lifted reference (dotty's `opaquesUsed`).
     pub fn opaque_lifts(&self) -> u64 {
-        self.opaque_lifts
+        self.budgets.opaque_lifts
     }
 
     /// Counts a comparison that succeeded through a lifted reference.
     pub fn count_opaque_lift(&mut self) {
-        self.opaque_lifts += 1;
+        self.budgets.opaque_lifts += 1;
     }
 
     /// The object class with opaque types that encloses the comparisons and whose object
