@@ -70,10 +70,10 @@ object Decide:
     val sig = TypeRepr.of[A].asInstanceOf[Type].member(termName(name.valueOrAbort)).symbol.signature
     Expr(s"(${sig.paramsSig.mkString(", ")})${sig.resSig}")
 
-  /** Shows an erased type: a class by its full name, an array as its element and `[]`. */
+  /** Shows an erased type: a class by its binary name, an array as its element and `[]`. */
   def showErased(t: Type)(using Context): String = t match
     case JavaArrayType(elem) => s"${showErased(elem)}[]"
-    case t: TypeRef if t.symbol.isClass => t.symbol.fullName.toString
+    case t: TypeRef if t.symbol.isClass => t.symbol.binaryClassName
     case t => s"<unsupported ${t.show}>"
 
   def decide[A: scala.quoted.Type, B: scala.quoted.Type](using q: Quotes): Expr[String] =

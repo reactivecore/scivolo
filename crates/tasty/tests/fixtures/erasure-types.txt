@@ -1,5 +1,6 @@
 scala.Int
 scala.Unit
+scala.Array[scala.Unit]
 scala.Boolean
 scala.Nothing
 scala.Null

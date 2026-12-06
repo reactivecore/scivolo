@@ -1,5 +1,6 @@
 scala.Int	scala.Int	scala.Int
 scala.Unit	scala.runtime.BoxedUnit	scala.runtime.BoxedUnit
+scala.Array[scala.Unit]	scala.runtime.BoxedUnit[]	scala.runtime.BoxedUnit[]
 scala.Boolean	scala.Boolean	scala.Boolean
 scala.Nothing	scala.Nothing	scala.Nothing
 scala.Null	scala.Null	scala.Null
@@ -54,16 +55,16 @@ oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	oracle.Coll	oracle.Co
 scala.Function1[scala.Int, scala.Int]	scala.Function1	scala.Function1
 scala.Function0[scala.Int]	scala.Function0	scala.Function0
 scala.Tuple2[scala.Int, java.lang.String]	scala.Tuple2	scala.Tuple2
-scala.EmptyTuple	scala.Tuple$package$.EmptyTuple$	scala.Tuple$package$.EmptyTuple$
+scala.EmptyTuple	scala.Tuple$package$EmptyTuple$	scala.Tuple$package$.EmptyTuple$
 scala.*:[scala.Int, scala.EmptyTuple]	scala.Product	scala.Product
 java.util.ArrayList[java.lang.String]	java.util.ArrayList	java.util.ArrayList
 java.lang.Comparable[scala.Int]	java.lang.Comparable	java.lang.Comparable
 java.lang.Integer	java.lang.Integer	java.lang.Integer
 oracle.a.T	java.lang.Object	java.lang.Object
 oracle.bd.E	oracle.Coll	oracle.Coll
-oracle.g1.Node	oracle.Graph.Node	oracle.Graph.Node
-oracle.h.In	oracle.Holder.In	oracle.Holder.In
-oracle.HS.In	oracle.Holder.In	oracle.Holder.In
+oracle.g1.Node	oracle.Graph$Node	oracle.Graph.Node
+oracle.h.In	oracle.Holder$In	oracle.Holder.In
+oracle.HS.In	oracle.Holder$In	oracle.Holder.In
 oracle.M[scala.Int]	oracle.Coll	oracle.Coll
 oracle.Elem[oracle.Coll[scala.Int]]	scala.Int	scala.Int
 oracle.Elem[oracle.a.T]	java.lang.Object	java.lang.Object

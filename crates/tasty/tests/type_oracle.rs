@@ -13,7 +13,7 @@ mod support;
 use std::collections::BTreeSet;
 
 use support::{parse, universe};
-use tasty::{Erased, Kind, Type, TypeId, Universe, tags};
+use tasty::{Erased, ErasedParamSig, Kind, Type, TypeId, Universe, tags};
 
 #[test]
 fn lub_and_glb_match_dotc_but_for_the_listed_differences() {
@@ -127,10 +127,11 @@ fn erasures_match_dotc_but_for_the_listed_differences() {
         let boxed = u.erase_boxed(ty).boxing_unit();
         let value = u.erase_value(ty).boxing_unit();
 
-        for (op, ours, dotc) in [("erasure", boxed, erasure), ("sigName", value, sig_name)] {
-            if flat(&erased_name(&ours)) != flat(dotc) {
-                differs.insert(format!("differs\t{op}\t{t}"));
-            }
+        if erased_name(&boxed) != erasure {
+            differs.insert(format!("differs\terasure\t{t}"));
+        }
+        if flat(&erased_name(&value)) != flat(sig_name) {
+            differs.insert(format!("differs\tsigName\t{t}"));
         }
     }
     assert_listed(&differs, include_str!("fixtures/erasure-differs.txt"), "erasure-differs.txt");
@@ -153,7 +154,7 @@ fn signatures_match_dotc_but_for_the_listed_differences() {
         let scala2 = u.erased_as_scala2(m);
         let (params, result) = u.info_signature(info, scala2).expect(name);
 
-        let params: Vec<_> = params.iter().map(|p| flat(&param_sig_name(&format!("{p:?}")))).collect();
+        let params: Vec<_> = params.iter().map(|p| flat(&param_sig_name(p))).collect();
         let (dotc_params, dotc_result) = method_parts(dotc).expect(dotc);
         let dotc_params: Vec<_> = dotc_params.iter().map(|p| flat(p)).collect();
         if params != dotc_params || flat(&erased_name(&result)) != flat(dotc_result) {
@@ -208,33 +209,13 @@ fn erased_name(e: &Erased) -> String {
     }
 }
 
-/// Names a part of a signature, given as its `Debug` text (the crate does not export its type):
-/// a type parameter clause by its length, a parameter as `erased_name` does.
-fn param_sig_name(debug: &str) -> String {
-    if let Some(n) = debug.strip_prefix("TypeParams(").and_then(|r| r.strip_suffix(')')) {
-        return n.to_string();
+/// Names a part of a signature: a type parameter clause by its length, a parameter as
+/// `erased_name` does.
+fn param_sig_name(p: &ErasedParamSig) -> String {
+    match p {
+        ErasedParamSig::TypeParams(n) => n.to_string(),
+        ErasedParamSig::Param(e) => erased_name(e),
     }
-    let erased = debug.strip_prefix("Param(").and_then(|r| r.strip_suffix(')')).expect(debug);
-    erased_debug_name(erased)
-}
-
-/// Names an `Erased` given as its `Debug` text as `erased_name` does.
-fn erased_debug_name(debug: &str) -> String {
-    let inner = |prefix: &str| debug.strip_prefix(prefix).and_then(|r| r.strip_suffix(')'));
-    if let Some(c) = inner("Prim('").and_then(|r| r.strip_suffix('\'')) {
-        return erased_name(&Erased::Prim(c.chars().next().unwrap()));
-    }
-    if let Some(name) = inner("Class(\"").and_then(|r| r.strip_suffix('"')) {
-        return name.to_string();
-    }
-    if let Some(elem) = inner("Array(") {
-        return format!("{}[]", erased_debug_name(elem));
-    }
-    if let Some(value) = inner("Value(") {
-        let (_, underlying) = value.split_once(", ").expect(debug);
-        return erased_debug_name(underlying);
-    }
-    format!("scala.{debug}")
 }
 
 /// The primitives by their mangled letter.
@@ -249,8 +230,9 @@ const PRIMITIVES: [(char, &str); 8] = [
     ('d', "Double"),
 ];
 
-/// Writes class name `name` with `$` between all its parts, so that dotty's full names (`a.B.C`,
-/// `a.O$.C`) and binary names (`a.B$C`, `a.O$C`) of a class compare equal.
+/// Writes class name `name` with `$` between all its parts, so that dotty's `sigName`s, full names
+/// (`a.B.C`, `a.O$.C`), and our binary names (`a.B$C`, `a.O$C`) of a class compare equal; the
+/// erasure column compares our binary names exactly with dotty's `binaryClassName`.
 fn flat(name: &str) -> String {
     name.replace("$.", "$").replace('.', "$")
 }
