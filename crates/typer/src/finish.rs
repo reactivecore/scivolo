@@ -132,8 +132,8 @@ impl Units {
         }
         if let Some(root) = self.kept_root(typer, typed, files) {
             let lent = (&mut *typer.u, &mut typer.tpd, &mut *typer.names, &mut *typer.fresh);
-            let files =
-                UnitFiles { starts: &typer.file_starts, cfgs: &typer.file_cfgs, sources: &typer.sources };
+            let unit = &typer.files;
+            let files = UnitFiles { starts: &unit.starts, cfgs: &unit.cfgs, sources: &unit.sources };
             match self.synthetic_members.map_or(Ok(None), |add| add(lent, root, files)) {
                 Ok(diags) => self.export_diags = diags,
                 Err((at, what)) => {
@@ -179,7 +179,7 @@ impl Units {
             |&(at, _): &(Span, String)| (at.exists() && !at.is_in_other_source()).then(|| typer.file_of(at));
         let mut refused = self.refused.iter().map(in_file).collect::<Option<Vec<usize>>>()?;
         let errors = typer.diags.items.iter().filter(|d| d.level == Level::Error);
-        let error_file = |d: &Diagnostic| d.offset.map(|o| typer.file_starts.partition_point(|&s| s <= o));
+        let error_file = |d: &Diagnostic| d.offset.map(|o| typer.files.starts.partition_point(|&s| s <= o));
         refused.extend(errors.map(error_file).collect::<Option<Vec<usize>>>()?);
         let kept: Vec<TNodeId> =
             files.iter().copied().filter(|&f| !refused.contains(&typer.file_of(typer.tpd.span(f)))).collect();

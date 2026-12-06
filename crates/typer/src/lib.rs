@@ -159,7 +159,7 @@ impl Units {
             .map_err(|what| Fallback::Unsupported { at: Span::NONE, what })?;
         typer.macros = macros.map(|m| m as &mut dyn Macros);
         typer.late.refusals = self.late_refusals.then(Vec::new);
-        typer.sources = std::mem::take(&mut self.sources);
+        typer.files.sources = std::mem::take(&mut self.sources);
         let ctx = Ctx::root(&mut typer);
         let typed = typer.typed(root, typer::Pt::Any, ctx);
         self.finish(typer, typed, &[typed])

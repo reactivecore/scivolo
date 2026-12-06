@@ -81,7 +81,7 @@ impl Host for Typer<'_> {
     }
 
     fn check_macros(&self, at: Span) -> bool {
-        self.file_cfgs.get(Typer::file_of(self, at)).is_some_and(|c| c.check_macros)
+        self.files.cfgs.get(Typer::file_of(self, at)).is_some_and(|c| c.check_macros)
     }
 
     fn call_ctx(&self, call: TNodeId) -> Option<Ctx> {
@@ -227,7 +227,7 @@ impl Host for Typer<'_> {
             return None;
         }
         let point = at.without_inlined_call().point();
-        let (file, base) = self.sources.iter().rev().find(|&&(_, base)| base <= point)?;
+        let (file, base) = self.files.sources.iter().rev().find(|&&(_, base)| base <= point)?;
         let offset = point - base;
         let start = file.line_to_offset(file.offset_to_line(offset)) as usize;
         let line = file.text.get(start..)?.lines().next().unwrap_or("");

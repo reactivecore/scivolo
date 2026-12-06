@@ -69,10 +69,10 @@ impl Units {
         let cfg = first.map_or_else(|| syntax::config::Config::from_options(&[]), |unit| unit.cfg);
         let mut typer =
             Typer::new(u, (ast, unit), (names, fresh), cfg, &mut self.syms).map_err(unsupported)?;
-        typer.file_starts = units.iter().skip(1).map(|unit| unit.start).collect();
-        typer.file_cfgs = units.iter().map(|unit| unit.cfg).collect();
-        typer.file_names = self.source_names.clone();
-        typer.sources = std::mem::take(&mut self.sources);
+        typer.files.starts = units.iter().skip(1).map(|unit| unit.start).collect();
+        typer.files.cfgs = units.iter().map(|unit| unit.cfg).collect();
+        typer.files.names = self.source_names.clone();
+        typer.files.sources = std::mem::take(&mut self.sources);
         typer.macros = macros.map(|m| m as &mut dyn Macros);
         typer.late.refusals = self.late_refusals.then(Vec::new);
         let ctx = Ctx::root(&mut typer);

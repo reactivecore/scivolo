@@ -10,7 +10,7 @@ impl Typer<'_> {
     // Temporary until #115 (companions across files): `Universe` links companions by name, not
     // by file, so such a pair would count as companions.
     pub fn check_split_companions(&mut self) {
-        if self.file_starts.is_empty() {
+        if self.files.starts.is_empty() {
             return;
         }
         let mut defs: Vec<(SymbolId, NodeId)> = self.syms.def_trees.iter().map(|(&s, &t)| (s, t)).collect();

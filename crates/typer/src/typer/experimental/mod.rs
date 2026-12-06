@@ -191,7 +191,7 @@ impl CrossVersionChecks {
         if !at.span.exists() || self.in_scope(t, owner, mark) {
             return true;
         }
-        let cfg = t.file_cfgs.get(t.file_of(at.span));
+        let cfg = t.files.cfgs.get(t.file_of(at.span));
         match (cfg, mark) {
             (_, Mark::Experimental) if at.after_import => true,
             (Some(cfg), Mark::Experimental) => cfg.experimental.is_some(),

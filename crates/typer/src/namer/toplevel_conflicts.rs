@@ -153,7 +153,7 @@ impl Typer<'_> {
             false => self.syms.described(self.u, conflicting),
         };
         let tree = self.syms.def_trees.get(&conflicting).copied();
-        let file = tree.and_then(|t| self.file_names.get(self.file_of(self.ast.span(t))));
+        let file = tree.and_then(|t| self.files.names.get(self.file_of(self.ast.span(t))));
         let place = match local_owner {
             Some(_) => String::new(),
             None => file.map_or(String::new(), |f| format!(" in {f}")),

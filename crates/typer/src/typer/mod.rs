@@ -254,6 +254,7 @@ mod shown_types;
 mod signature_polymorphic;
 pub(crate) mod simplify;
 mod small_tuples;
+mod source_files;
 mod source_splices;
 mod splice_patterns;
 mod spliced_args;
@@ -527,20 +528,12 @@ pub struct Typer<'a> {
     pub mirrors: Vec<crate::sbt::MirrorUse>,
     /// How many `typed` calls are in progress, one inside another.
     depth: u32,
-    /// The offset each source file of the unit starts at, after the first, which starts at 0.
-    pub file_starts: Vec<syntax::source::Offset>,
-    /// The settings of each source file of a unit of several, none for a unit of one.
-    pub file_cfgs: Vec<Config>,
-    /// The path of each source file of the unit, if known.
-    pub file_names: Vec<String>,
-    /// The source files of the unit, each at its offset among the sources, if known.
-    pub sources: Vec<(syntax::source::SourceFile, syntax::source::Offset)>,
+    /// The source files of the unit.
+    pub files: source_files::SourceFiles,
     /// The well-known symbols a definition of the unit replaces, not yet defined.
     pub replaced_well_known: Vec<SymbolId>,
     /// The well-known symbols a definition of the unit replaced.
     pub replaced_by: Vec<SymbolId>,
-    /// The index of the source file whose settings are in use.
-    pub file: usize,
     /// What runs macro implementations; without it, macro calls are refused.
     pub macros: Option<&'a mut dyn crate::inlining::Macros>,
 }
@@ -674,13 +667,9 @@ impl<'a> Typer<'a> {
             quote_pattern: None,
             mirrors: Vec::new(),
             depth: 0,
-            file_starts: Vec::new(),
+            files: Default::default(),
             replaced_well_known: Vec::new(),
             replaced_by: Vec::new(),
-            file_cfgs: Vec::new(),
-            file_names: Vec::new(),
-            sources: Vec::new(),
-            file: 0,
             macros: None,
         };
         typer.enter_and_or();
@@ -690,7 +679,7 @@ impl<'a> Typer<'a> {
 
     /// The index of the source file of the unit that `span` is in.
     pub fn file_of(&self, span: Span) -> usize {
-        self.file_starts.partition_point(|&s| s <= span.in_own_source().without_inlined_call().start())
+        self.files.starts.partition_point(|&s| s <= span.in_own_source().without_inlined_call().start())
     }
 
     pub fn typed(&mut self, id: NodeId, pt: Pt, ctx: Ctx) -> TNodeId {
