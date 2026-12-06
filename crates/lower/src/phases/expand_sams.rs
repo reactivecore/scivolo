@@ -11,7 +11,7 @@ use super::lambda_lift::lambda;
 use super::nested_partial_functions::{copy_tests, moved};
 use super::sam::is_platform_sam;
 use super::sam_classes::to_anon_class;
-use super::tree_copy::{Copier, copy};
+use super::tree_copy::copy;
 use super::walk::subtrees;
 use crate::definitions::{PartialFunctions, applied, symbol, type_ref};
 use crate::{Lower, Result, unsupported};
@@ -21,7 +21,7 @@ use syntax::ast::constant::Constant;
 use syntax::ast::tree::MatchKind;
 use tasty::tags::{CASE, SYNTHETIC};
 use tasty::{Flags, Kind, SymbolId, Type, TypeId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{TNodeId, Tree, TreeTypeMap};
 
 /// A closure of a `PartialFunction` type: its block, its method's definition and symbol, and its
 /// type.
@@ -192,7 +192,7 @@ fn translate_match(
     defined: bool,
 ) -> Result<TNodeId> {
     let syms = std::iter::once((x.param, pf_param)).collect();
-    let mut copier = Copier { syms, from: x.anon, to: method };
+    let mut copier = TreeTypeMap { syms, ..TreeTypeMap::changing_owner(x.anon, method) };
     let nested = subtrees(l.tpd, x.rhs).into_iter().any(|s| matches!(l.tpd.tree(s), Tree::TypeDef { .. }));
     let copied = match (nested, defined) {
         (false, _) => copy(l, &mut copier, x.rhs)?,

@@ -3,16 +3,16 @@
 //! The match of a partial function whose cases hold expanded partial functions, made into the
 //! bodies of `isDefinedAt` and `applyOrElse` without copying their classes.
 
-use super::tree_copy::{Copier, copy};
+use super::tree_copy::copy;
 use super::walk::subtrees;
 use crate::{Lower, Result};
 use syntax::ast::tree::MatchKind;
 use tasty::SymbolId;
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{TNodeId, Tree, TreeTypeMap};
 
 /// Match `m` with its selector, patterns and guards copied through `copier`, its sub-matches the
 /// same, its other case bodies kept, as `isDefinedAt` replaces them with `true`.
-pub fn copy_tests(l: &mut Lower, copier: &mut Copier, m: TNodeId) -> Result<TNodeId> {
+pub fn copy_tests(l: &mut Lower, copier: &mut TreeTypeMap, m: TNodeId) -> Result<TNodeId> {
     let Tree::Match { selector: Some(selector), cases, kind } = *l.tpd.tree(m) else {
         unreachable!("a match")
     };

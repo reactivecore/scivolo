@@ -7,7 +7,7 @@
 
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T, TreeTypeMap, try_map_children};
-use tasty::{Kind, Symbol, SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// What replaces a tree instead of its copy, if anything (dotty's `treeMap`).
 pub type Hook<'h, 'a> = dyn FnMut(&mut Inlining<'a>, &TreeTypeMap, TNodeId) -> Option<TNodeId> + 'h;
@@ -26,10 +26,7 @@ impl<'a> Inlining<'a> {
                 return Some(seen);
             }
             match *u.ty(part) {
-                Type::Sym(None, s) => match m.refs.get(&s) {
-                    Some(&r) => Some(r),
-                    None => m.syms.get(&s).map(|&n| u.intern_type(Type::Sym(None, n))),
-                },
+                Type::Sym(None, s) => m.refs.get(&s).copied().or_else(|| m.renamed_ref(u, part)),
                 Type::This(c) => {
                     let c = u.class_symbol(c);
                     m.this.iter().find(|&&(cls, _)| c == Some(cls)).map(|&(_, to)| to)
@@ -144,27 +141,7 @@ impl<'a> Inlining<'a> {
 
     /// A fresh symbol of `s` recorded in `m`, its type not yet set.
     pub fn declared_fresh(&mut self, m: &mut TreeTypeMap, s: SymbolId) -> SymbolId {
-        let old = self.u.symbol(s);
-        let owner = old.owner.map(|o| match m.syms.get(&o) {
-            Some(&n) => n,
-            None if Some(o) == m.old_owner => m.new_owner.unwrap_or(o),
-            None => o,
-        });
-        let fresh = Symbol {
-            name: old.name.clone(),
-            kind: old.kind,
-            owner,
-            flags: old.flags,
-            target: None,
-            is_extern: false,
-            derived: old.derived,
-            decls: Vec::new(),
-            tree: None,
-        };
-        let n = self.u.define(fresh);
-        m.syms.insert(s, n);
-        let within = self.u.access_qualifier(s).map(|q| m.syms.get(&q).copied().unwrap_or(q));
-        self.u.set_access_qualifier(n, within);
+        let n = m.declared_fresh(self.u, s);
         self.host.copied_symbol(s, n);
         n
     }

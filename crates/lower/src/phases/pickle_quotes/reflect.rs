@@ -2,12 +2,12 @@
 //   compiler/src/dotty/tools/dotc/transform/ReifiedReflect.scala
 //! Calls of `Quotes.reflect` on a quote's `Quotes` (dotty's `ReifiedReflect`).
 
-use crate::phases::tree_copy::{Copier, copy};
+use crate::phases::tree_copy::copy;
 use crate::{Lower, Result};
 use names::nme;
 use syntax::ast::Span;
 use tasty::{SymbolId, TypeId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{TNodeId, Tree, TreeTypeMap};
 
 /// A `Quotes` tree, copied at each use, in its owner.
 #[derive(Clone, Copy)]
@@ -19,7 +19,7 @@ pub struct Reflect {
 impl Reflect {
     /// A copy of `quotes`.
     pub fn copy(self, l: &mut Lower) -> Result<TNodeId> {
-        copy(l, &mut Copier { syms: Default::default(), from: self.owner, to: self.owner }, self.quotes)
+        copy(l, &mut TreeTypeMap::changing_owner(self.owner, self.owner), self.quotes)
     }
 
     /// `quotes.reflect`.
