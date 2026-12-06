@@ -2,17 +2,18 @@ package decide
 
 import scala.quoted.{Expr, Quotes}
 
-import dotty.tools.dotc.core.Constants.{IntTag, StringTag}
+import dotty.tools.dotc.core.Constants.{BooleanTag, IntTag, StringTag}
 import dotty.tools.dotc.core.Contexts.Context
 import dotty.tools.dotc.core.Flags.{ModuleClass, Package}
 import dotty.tools.dotc.core.Names.{termName, typeName}
 import dotty.tools.dotc.core.Symbols.*
-import dotty.tools.dotc.core.{TypeComparer, TypeOps}
+import dotty.tools.dotc.core.{SourceLanguage, TypeComparer, TypeErasure, TypeOps}
 import dotty.tools.dotc.core.Types.*
 import scala.quoted.runtime.impl.QuotesImpl
 
 /** Calls dotc's type operations at compile time: `TypeComparer.lub`, `TypeOps.orDominator`,
-  * `TypeComparer.glb`, `Type.baseType`, `Type.member` and `Type.memberInfo`.
+  * `TypeComparer.glb`, `Type.baseType`, `Type.member`, `Type.memberInfo`, `TypeErasure.erasure`,
+  * `TypeErasure.sigName`, `Type.tryNormalize` and `Symbol.signature`.
   */
 object Decide:
   /** Shows `lub(A, B)`, its join (`orDominator` of a union, else itself) and `glb(A, B)`,
@@ -29,6 +30,51 @@ object Decide:
     * only a refinement declares.
     */
   inline def member[A](inline name: String): String = ${ memberOf[A]('name) }
+
+  /** Shows `TypeErasure.erasure` of `A` and its `sigName` (value classes semi-erased),
+    * separated by a tab.
+    */
+  inline def erasure[A]: String = ${ erasureOf[A] }
+
+  /** Shows `A` normalized (`tryNormalize`: a match type reduced), `<irreducible>` for a match
+    * type that does not reduce. The typer already normalizes a type argument it can reduce, so
+    * `A` itself is shown when it is no longer a match type.
+    */
+  inline def reduce[A]: String = ${ reduceOf[A] }
+
+  /** Shows the signature of the symbol of method `name` of `A` (as declared, not as seen from `A`)
+    * as `(P1, P2)R` of its `sigName`s, a number for a type parameter clause.
+    */
+  inline def signature[A](inline name: String): String = ${ signatureOf[A]('name) }
+
+  def erasureOf[A: scala.quoted.Type](using q: Quotes): Expr[String] =
+    import q.reflect.TypeRepr
+    given Context = q.asInstanceOf[QuotesImpl].ctx
+    val a = TypeRepr.of[A].asInstanceOf[Type]
+    Expr(s"${showErased(TypeErasure.erasure(a))}\t${TypeErasure.sigName(a, SourceLanguage.Scala3)}")
+
+  def reduceOf[A: scala.quoted.Type](using q: Quotes): Expr[String] =
+    import q.reflect.TypeRepr
+    given Context = q.asInstanceOf[QuotesImpl].ctx
+    val a = TypeRepr.of[A].asInstanceOf[Type]
+    val reduced = a.tryNormalize
+    Expr(
+      if reduced.exists then show(reduced)
+      else if a.isMatchAlias || a.isMatch then "<irreducible>"
+      else show(a)
+    )
+
+  def signatureOf[A: scala.quoted.Type](name: Expr[String])(using q: Quotes): Expr[String] =
+    import q.reflect.TypeRepr
+    given Context = q.asInstanceOf[QuotesImpl].ctx
+    val sig = TypeRepr.of[A].asInstanceOf[Type].member(termName(name.valueOrAbort)).symbol.signature
+    Expr(s"(${sig.paramsSig.mkString(", ")})${sig.resSig}")
+
+  /** Shows an erased type: a class by its full name, an array as its element and `[]`. */
+  def showErased(t: Type)(using Context): String = t match
+    case JavaArrayType(elem) => s"${showErased(elem)}[]"
+    case t: TypeRef if t.symbol.isClass => t.symbol.fullName.toString
+    case t => s"<unsupported ${t.show}>"
 
   def decide[A: scala.quoted.Type, B: scala.quoted.Type](using q: Quotes): Expr[String] =
     import q.reflect.TypeRepr
@@ -87,6 +133,7 @@ object Decide:
       else if !(lo =:= defn.NothingType) then s"? >: ${show(lo)}"
       else "?"
     case ConstantType(c) if c.tag == IntTag => c.intValue.toString
+    case ConstantType(c) if c.tag == BooleanTag => c.booleanValue.toString
     case ConstantType(c) if c.tag == StringTag => s"\"${c.stringValue}\""
     case t: TermRef => s"${path(t)}.type"
     case t: TypeRef if t.symbol.is(ModuleClass) => s"${path(t.symbol.sourceModule.termRef)}.type"

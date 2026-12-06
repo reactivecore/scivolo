@@ -1,0 +1,71 @@
+scala.Int	scala.Int	scala.Int
+scala.Unit	scala.runtime.BoxedUnit	scala.runtime.BoxedUnit
+scala.Boolean	scala.Boolean	scala.Boolean
+scala.Nothing	scala.Nothing	scala.Nothing
+scala.Null	scala.Null	scala.Null
+scala.Any	java.lang.Object	java.lang.Object
+scala.AnyVal	java.lang.Object	java.lang.Object
+scala.AnyRef	java.lang.Object	java.lang.Object
+java.lang.String	java.lang.String	java.lang.String
+scala.Predef.String	java.lang.String	java.lang.String
+1	scala.Int	scala.Int
+"a"	java.lang.String	java.lang.String
+oracle.a.v.type	java.lang.Object	java.lang.Object
+scala.None.type	scala.None$	scala.None$
+oracle.O.type	oracle.O$	oracle.O$
+oracle.Meters	oracle.Meters	scala.Double
+oracle.Wrap[scala.Int]	oracle.Wrap	java.lang.Integer
+oracle.Wrap[java.lang.String]	oracle.Wrap	java.lang.String
+oracle.Id	scala.Long	scala.Long
+oracle.Name	java.lang.String	java.lang.String
+oracle.Pos	scala.Int	scala.Int
+scala.Array[scala.Int]	scala.Int[]	scala.Int[]
+scala.Array[java.lang.String]	java.lang.String[]	java.lang.String[]
+scala.Array[scala.Array[scala.Int]]	scala.Int[][]	scala.Int[][]
+scala.Array[oracle.Meters]	oracle.Meters[]	scala.Double[]
+scala.Array[oracle.Id]	scala.Long[]	scala.Long[]
+scala.Array[oracle.Pos]	scala.Int[]	scala.Int[]
+scala.Array[oracle.Coll[scala.Int]]	oracle.Coll[]	oracle.Coll[]
+scala.Array[? <: oracle.Animal]	oracle.Animal[]	oracle.Animal[]
+scala.Array[scala.Any]	java.lang.Object[]	java.lang.Object[]
+scala.Array[scala.Int | java.lang.String]	java.lang.Object[]	java.lang.Object[]
+oracle.Coll[scala.Int]	oracle.Coll	oracle.Coll
+oracle.StrColl	oracle.Coll	oracle.Coll
+oracle.Pair[scala.Int]	scala.Tuple2	scala.Tuple2
+oracle.L1[scala.Int]	scala.collection.immutable.List	scala.collection.immutable.List
+oracle.CollR	oracle.Coll	oracle.Coll
+oracle.BoxInt	oracle.Box	oracle.Box
+oracle.AB	oracle.Box	oracle.Box
+oracle.HasX	java.lang.Object	java.lang.Object
+scala.Int | java.lang.String	java.lang.Object	java.lang.Object
+scala.Int | scala.Long	java.lang.Object	java.lang.Object
+oracle.Dog | oracle.Animal	oracle.Animal	oracle.Animal
+oracle.Sq | oracle.Ci	oracle.Shape	oracle.Shape
+java.lang.String | scala.Null	java.lang.String	java.lang.String
+scala.Array[scala.Int] | scala.Array[scala.Long]	java.lang.Object	java.lang.Object
+scala.Some[scala.Int] | scala.None.type	scala.Option	scala.Option
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	oracle.Coll	oracle.Coll
+oracle.Sink[java.lang.String] & oracle.Coll[scala.Int]	oracle.Coll	oracle.Coll
+oracle.Dog & oracle.Animal	oracle.Dog	oracle.Dog
+oracle.Animal & oracle.Dog	oracle.Dog	oracle.Dog
+scala.Product & java.io.Serializable	java.io.Serializable	java.io.Serializable
+java.io.Serializable & scala.Product	java.io.Serializable	java.io.Serializable
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe	oracle.Coll	oracle.Coll
+scala.Function1[scala.Int, scala.Int]	scala.Function1	scala.Function1
+scala.Function0[scala.Int]	scala.Function0	scala.Function0
+scala.Tuple2[scala.Int, java.lang.String]	scala.Tuple2	scala.Tuple2
+scala.EmptyTuple	scala.Tuple$package$.EmptyTuple$	scala.Tuple$package$.EmptyTuple$
+scala.*:[scala.Int, scala.EmptyTuple]	scala.Product	scala.Product
+java.util.ArrayList[java.lang.String]	java.util.ArrayList	java.util.ArrayList
+java.lang.Comparable[scala.Int]	java.lang.Comparable	java.lang.Comparable
+java.lang.Integer	java.lang.Integer	java.lang.Integer
+oracle.a.T	java.lang.Object	java.lang.Object
+oracle.bd.E	oracle.Coll	oracle.Coll
+oracle.g1.Node	oracle.Graph.Node	oracle.Graph.Node
+oracle.h.In	oracle.Holder.In	oracle.Holder.In
+oracle.HS.In	oracle.Holder.In	oracle.Holder.In
+oracle.M[scala.Int]	oracle.Coll	oracle.Coll
+oracle.Elem[oracle.Coll[scala.Int]]	scala.Int	scala.Int
+oracle.Elem[oracle.a.T]	java.lang.Object	java.lang.Object
+oracle.Area[oracle.Sq]	scala.Int	scala.Int
+oracle.Bnd[oracle.Coll[scala.Int]]	oracle.Inv	oracle.Inv

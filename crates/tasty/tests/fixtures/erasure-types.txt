@@ -1,0 +1,71 @@
+scala.Int
+scala.Unit
+scala.Boolean
+scala.Nothing
+scala.Null
+scala.Any
+scala.AnyVal
+scala.AnyRef
+java.lang.String
+scala.Predef.String
+1
+"a"
+oracle.a.v.type
+scala.None.type
+oracle.O.type
+oracle.Meters
+oracle.Wrap[scala.Int]
+oracle.Wrap[java.lang.String]
+oracle.Id
+oracle.Name
+oracle.Pos
+scala.Array[scala.Int]
+scala.Array[java.lang.String]
+scala.Array[scala.Array[scala.Int]]
+scala.Array[oracle.Meters]
+scala.Array[oracle.Id]
+scala.Array[oracle.Pos]
+scala.Array[oracle.Coll[scala.Int]]
+scala.Array[? <: oracle.Animal]
+scala.Array[scala.Any]
+scala.Array[scala.Int | java.lang.String]
+oracle.Coll[scala.Int]
+oracle.StrColl
+oracle.Pair[scala.Int]
+oracle.L1[scala.Int]
+oracle.CollR
+oracle.BoxInt
+oracle.AB
+oracle.HasX
+scala.Int | java.lang.String
+scala.Int | scala.Long
+oracle.Dog | oracle.Animal
+oracle.Sq | oracle.Ci
+java.lang.String | scala.Null
+scala.Array[scala.Int] | scala.Array[scala.Long]
+scala.Some[scala.Int] | scala.None.type
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]
+oracle.Sink[java.lang.String] & oracle.Coll[scala.Int]
+oracle.Dog & oracle.Animal
+oracle.Animal & oracle.Dog
+scala.Product & java.io.Serializable
+java.io.Serializable & scala.Product
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe
+scala.Function1[scala.Int, scala.Int]
+scala.Function0[scala.Int]
+scala.Tuple2[scala.Int, java.lang.String]
+scala.EmptyTuple
+scala.*:[scala.Int, scala.EmptyTuple]
+java.util.ArrayList[java.lang.String]
+java.lang.Comparable[scala.Int]
+java.lang.Integer
+oracle.a.T
+oracle.bd.E
+oracle.g1.Node
+oracle.h.In
+oracle.HS.In
+oracle.M[scala.Int]
+oracle.Elem[oracle.Coll[scala.Int]]
+oracle.Elem[oracle.a.T]
+oracle.Area[oracle.Sq]
+oracle.Bnd[oracle.Coll[scala.Int]]
