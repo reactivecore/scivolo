@@ -6,7 +6,7 @@ use super::{Refusal, Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
     AnnotationCall, Annotations, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector,
-    Inlining, Lent, MacroCall, MacroError, Macros,
+    Inlining, Lent, MacroCall, MacroError, MacroRefusal, Macros,
 };
 use crate::tpd::{TNodeId, Tree as T};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
@@ -280,7 +280,7 @@ impl Host for Typer<'_> {
         if defined_here && !lent.0.compiles_scala_library() {
             let at = if call.expansion.exists() { call.expansion } else { call.span };
             self.unsupported_at(at, crate::inlining::SUSPENDED);
-            return Err(MacroError::Unsupported(crate::inlining::SUSPENDED.into()));
+            return Err(MacroError::Unsupported(MacroRefusal::gap(crate::inlining::SUSPENDED)));
         }
         let at = match call.span.is_in_other_source() && call.expansion.exists() {
             true => call.expansion,
@@ -320,15 +320,15 @@ impl Typer<'_> {
         }
         let mut expanded = match self.macros.as_deref_mut() {
             Some(macros) => run(macros, (u, tpd, names, fresh), &self.syms.annotations),
-            None => Err(MacroError::Unsupported("macro call".into())),
+            None => Err(MacroError::Unsupported(MacroRefusal::gap("macro call"))),
         };
         if let Ok(e) = &mut expanded {
             for (cls, annots) in std::mem::take(&mut e.annotations) {
                 self.syms.annotations.entry(cls).or_default().extend(annots);
             }
         }
-        if let Err(MacroError::Unsupported(what)) = &expanded {
-            self.unsupported_at(span, what);
+        if let Err(MacroError::Unsupported(refusal)) = &expanded {
+            self.record_refusal(refusal.at(span));
         }
         expanded
     }

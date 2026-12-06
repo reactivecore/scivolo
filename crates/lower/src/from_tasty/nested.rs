@@ -2,7 +2,9 @@
 
 use syntax::diag::Level;
 use syntax::source::SourceFile;
-use typer::inlining::{AnnotationCall, Annotations, Expanded, Lent, MacroCall, MacroError, Macros, Quoted};
+use typer::inlining::{
+    AnnotationCall, Annotations, Expanded, Lent, MacroCall, MacroError, MacroRefusal, Macros, Quoted,
+};
 
 /// The refusal of a macro call in a file read from TASTy.
 const NESTED_MACRO: &str = "a macro call in a macro implementation read from TASTy";
@@ -62,7 +64,7 @@ impl Macros for Nested<'_> {
             MacroCalls::Throw => NESTED_MACRO.to_owned(),
             MacroCalls::Defer => {
                 self.deferred = true;
-                return Err(MacroError::Unsupported(NESTED_MACRO.into()));
+                return Err(MacroError::Unsupported(MacroRefusal::gap(NESTED_MACRO)));
             }
             MacroCalls::Run(macros) => {
                 let lent = (&mut *u, &mut *tpd, &mut *names, &mut *fresh);
@@ -75,7 +77,7 @@ impl Macros for Nested<'_> {
         };
         let reason = format!("{why} ({})", u.full_name(call.method));
         let throw = typer::unpickle::throw_unsupported(u, tpd, names, &reason)
-            .map_err(|what| MacroError::Unsupported(what.into()))?;
+            .map_err(|what| MacroError::Unsupported(MacroRefusal::gap(what)))?;
         Ok(Expanded {
             exprs: vec![Quoted::Tree(throw)],
             results: vec![0],
@@ -92,16 +94,19 @@ impl Macros for Nested<'_> {
         annotations: &Annotations,
     ) -> Result<Expanded, MacroError> {
         match &mut self.calls {
-            MacroCalls::Throw => Err(MacroError::Unsupported(NESTED_MACRO.into())),
+            MacroCalls::Throw => Err(MacroError::Unsupported(MacroRefusal::gap(NESTED_MACRO))),
             MacroCalls::Defer => {
                 self.deferred = true;
-                Err(MacroError::Unsupported(NESTED_MACRO.into()))
+                Err(MacroError::Unsupported(MacroRefusal::gap(NESTED_MACRO)))
             }
             MacroCalls::Run(macros) => {
                 let expand = |m: &mut dyn SourcedMacros| m.expand_annotation(lent, call, annotations);
                 match Nested::in_source(&mut **macros, &self.source, expand) {
                     Err(MacroError::Search(search, run)) => Err(MacroError::Search(search, run)),
-                    Err(e) => Err(MacroError::Unsupported(format!("{NESTED_MACRO}: {}", failure(e)))),
+                    Err(e) => Err(MacroError::Unsupported(MacroRefusal::gap(format!(
+                        "{NESTED_MACRO}: {}",
+                        failure(e)
+                    )))),
                     expanded => expanded,
                 }
             }
@@ -112,7 +117,7 @@ impl Macros for Nested<'_> {
 /// Why macro error `e` failed the expansion: the refusal, the failure, the first error reported.
 fn failure(e: MacroError) -> String {
     match e {
-        MacroError::Unsupported(why) => why,
+        MacroError::Unsupported(why) => why.text,
         MacroError::Failed(_, msg) => msg.lines().next().unwrap_or_default().to_owned(),
         MacroError::Reported(reports) => {
             let first = reports.into_iter().find(|r| r.0 == Level::Error);

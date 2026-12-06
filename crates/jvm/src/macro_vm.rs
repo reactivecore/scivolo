@@ -4,7 +4,7 @@ use lower::{Compiled, MacroCalls, SourcedMacros, TastyFiles};
 use macros::{Macros, Settings, VmMacros};
 use std::path::PathBuf;
 use syntax::source::SourceFile;
-use typer::inlining::{AnnotationCall, Annotations, Expanded, Lent, MacroCall, MacroError};
+use typer::inlining::{AnnotationCall, Annotations, Expanded, Lent, MacroCall, MacroError, MacroRefusal};
 use vm::{Classpath, Vm};
 
 /// The most files lowered at once that run macros, each inside the lowering of the one before:
@@ -49,7 +49,7 @@ impl LazyVm {
         mut expand: impl FnMut(&mut VmMacros<'_>) -> Result<T, MacroError>,
     ) -> Result<T, MacroError> {
         if self.vm.is_none() {
-            let (vm, files) = self.start().map_err(MacroError::Unsupported)?;
+            let (vm, files) = self.start().map_err(|e| MacroError::Unsupported(MacroRefusal::gap(e)))?;
             (self.vm, self.files) = (Some(vm), Some(files));
         }
         loop {

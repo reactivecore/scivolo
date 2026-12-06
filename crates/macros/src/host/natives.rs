@@ -1,36 +1,28 @@
 //! The host as the VM's natives of `QuoteHost` reach it.
 
 use super::{Expr, Host, Unpickled};
+use crate::reflect::Fallible;
+use typer::Refusal;
+use typer::inlining::MacroRefusal;
 use typer::unpickle::{Quote, QuotedType, quote, quoted_type};
 
-/// The refusals of the natives become `Unsupported` exceptions with their text, which record
-/// them through `refuse`.
+/// The refusals of the natives become `Unsupported` exceptions with their text, which hand them
+/// to `refuse`.
 impl vm::QuoteHost for Host {
     fn unpickle_expr(&mut self, pickled: &str, types: &[u32]) -> Result<u32, &'static str> {
-        let (bytes, types) = self.decoded(pickled, types)?;
-        let lent = (&mut self.u, &mut self.tpd, &mut self.names);
-        let Quote { root, spliced, holes } = match quote(lent, bytes, self.owner, &types)? {
-            typer::unpickle::Unpickled::Quote(q) => q,
-            typer::unpickle::Unpickled::Pattern(p) => return Ok(self.add_pattern(p)),
-        };
-        let holes = holes
-            .into_iter()
-            .map(|h| {
-                let args = h.args.into_iter().map(|a| self.add_hole_arg(a)).collect();
-                super::Hole { placeholder: h.node, index: h.index, args, filled: None }
-            })
-            .collect();
-        self.exprs.push(Expr::Quote(Unpickled { root, spliced, holes }));
-        Ok(self.exprs.len() as u32 - 1)
+        let answer = self.unpickled_expr(pickled, types);
+        self.as_native(answer)
     }
 
     fn unpickle_type(&mut self, pickled: &str, types: &[u32]) -> Result<u32, &'static str> {
-        let (bytes, types) = self.decoded(pickled, types)?;
-        let lent = (&mut self.u, &mut self.tpd, &mut self.names);
-        Ok(match quoted_type(lent, bytes, self.owner, &types)? {
-            Ok(QuotedType { tpe, span }) => self.add_spanned_type(tpe, span),
-            Err(p) => self.add_pattern(p),
-        })
+        let answer = self.decoded(pickled, types).and_then(|(bytes, types)| {
+            let lent = (&mut self.u, &mut self.tpd, &mut self.names);
+            Ok(match quoted_type(lent, bytes, self.owner, &types)? {
+                Ok(QuotedType { tpe, span }) => self.add_spanned_type(tpe, span),
+                Err(p) => self.add_pattern(p),
+            })
+        });
+        self.as_native(answer)
     }
 
     fn hole_count(&self, quote: u32) -> u32 {
@@ -55,13 +47,14 @@ impl vm::QuoteHost for Host {
             if let Some(tpe) = fill_tpe {
                 self.retype_around(root, placeholder, tpe);
             }
-            return Ok(());
+            return self.as_native(Ok(()));
         }
-        Err("a quote hole filled with an unknown expression")
+        self.as_native(Err(Refusal::gap("a quote hole filled with an unknown expression")))
     }
 
     fn match_pattern(&mut self, scrutinee: u32, pattern: u32) -> Result<u32, &'static str> {
-        self.match_expr(scrutinee, pattern).map_err(Into::into)
+        let answer = self.match_expr(scrutinee, pattern);
+        self.as_native(answer)
     }
 
     fn matched(&self, i: u32) -> Option<Result<u32, u32>> {
@@ -69,7 +62,8 @@ impl vm::QuoteHost for Host {
     }
 
     fn reflect(&mut self, op: &str, args: &[i32], text: &[u16]) -> Result<vm::Reflected, &'static str> {
-        self.run_reflect(op, args, text).map_err(Into::into)
+        let answer = self.run_reflect(op, args, text);
+        self.as_native(answer)
     }
 
     fn wants_answer(&self) -> bool {
@@ -77,6 +71,35 @@ impl vm::QuoteHost for Host {
     }
 
     fn refuse(&mut self, what: &str) {
-        self.refusal.get_or_insert_with(|| what.to_owned());
+        let failed = self.failed.take();
+        debug_assert!(failed.is_none_or(|r| r.text == what), "the refusal a native answered");
+        self.refusal.get_or_insert_with(|| failed.map_or_else(|| MacroRefusal::gap(what), Into::into));
+    }
+}
+
+impl Host {
+    /// `answer` as a native answers it, its refusal kept for `refuse`.
+    fn as_native<T>(&mut self, answer: Fallible<T>) -> Result<T, &'static str> {
+        self.failed = answer.as_ref().err().copied();
+        answer.map_err(|r| r.text)
+    }
+
+    /// The expression pickled as `pickled`, its type holes filled with types `types`.
+    fn unpickled_expr(&mut self, pickled: &str, types: &[u32]) -> Fallible<u32> {
+        let (bytes, types) = self.decoded(pickled, types)?;
+        let lent = (&mut self.u, &mut self.tpd, &mut self.names);
+        let Quote { root, spliced, holes } = match quote(lent, bytes, self.owner, &types)? {
+            typer::unpickle::Unpickled::Quote(q) => q,
+            typer::unpickle::Unpickled::Pattern(p) => return Ok(self.add_pattern(p)),
+        };
+        let holes = holes
+            .into_iter()
+            .map(|h| {
+                let args = h.args.into_iter().map(|a| self.add_hole_arg(a)).collect();
+                super::Hole { placeholder: h.node, index: h.index, args, filled: None }
+            })
+            .collect();
+        self.exprs.push(Expr::Quote(Unpickled { root, spliced, holes }));
+        Ok(self.exprs.len() as u32 - 1)
     }
 }

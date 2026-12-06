@@ -1,7 +1,7 @@
 //! What an expansion that the VM ended with an exception or a missing class reports.
 
 use super::VmMacros;
-use typer::inlining::{MacroError, Reports};
+use typer::inlining::{MacroError, MacroRefusal, Reports};
 use vm::{Thrown, VmError};
 
 /// The class of the exception that aborts a macro expansion.
@@ -33,7 +33,9 @@ pub fn failure(thrown: &Thrown, warnings: Reports) -> MacroError {
     if let Some(what) = message.strip_prefix(typer::unpickle::UNSUPPORTED_PREFIX)
         && class == "java.lang.InternalError"
     {
-        return MacroError::Unsupported(format!("a macro implementation the VM cannot run: {what}"));
+        return MacroError::Unsupported(MacroRefusal::gap(format!(
+            "a macro implementation the VM cannot run: {what}"
+        )));
     }
     let mut msg = format!("Failed to evaluate macro.\n  Caused by class {class}: {message}");
     for f in thrown.frames.iter().skip(1) {

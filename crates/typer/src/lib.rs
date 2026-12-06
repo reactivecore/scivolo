@@ -44,7 +44,8 @@ pub use defn::selected_package_object;
 pub use finish::{SyntheticMembers, UnitFiles};
 pub use source_units::SourceUnit;
 pub use typer::{
-    RETAINED_BODY, Refusal, Typer, approx, fold_binop, fold_unop, fully_simplified, match_type_rules,
+    RETAINED_BODY, Refusal, RefusalKind, Typer, approx, fold_binop, fold_unop, fully_simplified,
+    match_type_rules,
 };
 
 /// Why a unit is not typed.

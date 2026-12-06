@@ -14,7 +14,7 @@ use syntax::names::{FreshNames, Names};
 use syntax::source::SourceFile;
 use tasty::{SymbolId, TypeId, Universe};
 use typer::Refusal;
-use typer::inlining::{Quoted, Reports};
+use typer::inlining::{MacroRefusal, Quoted, Reports};
 use typer::tpd::{TNodeId, Tpd};
 use typer::unpickle::QuotePattern;
 
@@ -61,7 +61,10 @@ pub struct Host {
     /// What the last quote pattern matched: expressions `Ok`, types `Err`.
     pub matched: Vec<Result<u32, u32>>,
     /// Why the expansion is refused, if it is.
-    pub refusal: Option<String>,
+    pub refusal: Option<MacroRefusal>,
+    /// The refusal the last native of `QuoteHost` answered, which its `Unsupported` exception
+    /// hands to `refuse`.
+    failed: Option<Refusal>,
     pub made: crate::reflect::Made,
     /// The errors and warnings the macro reported, with their spans.
     pub reported: Reports,
@@ -103,6 +106,7 @@ impl Host {
             patterns: Vec::new(),
             matched: Vec::new(),
             refusal: None,
+            failed: None,
             made: Default::default(),
             reported: Vec::new(),
             definitions: None,

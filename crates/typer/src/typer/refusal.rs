@@ -19,6 +19,8 @@ pub enum RefusalKind {
     FailedTrial,
     /// The typer reached a state it does not expect.
     Internal,
+    /// A macro needs an implicit search the typer makes; its run is repeated with the answer.
+    Search,
 }
 
 /// A refusal: its text, as the user sees it after `unsupported`, and its kind.
@@ -52,6 +54,11 @@ impl Refusal {
     /// Creates the refusal of an error dotty reports too, failing a call it tries.
     pub const fn failed_trial(text: &'static str) -> Self {
         Refusal { text, kind: RefusalKind::FailedTrial }
+    }
+
+    /// Creates the refusal that stops a macro's run for an implicit search the typer makes.
+    pub const fn search(text: &'static str) -> Self {
+        Refusal { text, kind: RefusalKind::Search }
     }
 
     /// Tells whether the refusal only means that an implicit candidate does not fit.
