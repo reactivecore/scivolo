@@ -3,13 +3,15 @@
 //! What a mirrored type reduces to (dotty's `MirrorSource.reduce`): a class with its prefix, a
 //! singleton, or the elements of a generic tuple.
 
-use crate::typer::Typer;
 use crate::typer::type_ops::TypeOps;
+use crate::typer::{Refusal, Typer};
 use tasty::tags::{CASE, ENUM};
 use tasty::{SymbolId, Type, TypeId, Universe};
 
 /// How many steps reducing a mirrored type may take.
 const MAX_STEPS: u32 = 32;
+/// The refusal of a mirrored type that refers to no symbol.
+const UNRESOLVED: Refusal = Refusal::gap("Mirror of an unresolved type");
 
 #[derive(Clone, PartialEq)]
 pub enum MirrorSource {
@@ -27,7 +29,7 @@ impl MirrorSource {
     /// Finds what mirrored type `tpe` stands for: a class, a case object or enum case, or a
     /// (named) tuple, looking through aliases, upper bounds, refinements and intersections.
     /// `None` for a type without a mirror, such as a union; refuses a type still to be inferred.
-    pub fn of(t: &mut Typer<'_>, tpe: TypeId) -> Result<Option<MirrorSource>, &'static str> {
+    pub fn of(t: &mut Typer<'_>, tpe: TypeId) -> Result<Option<MirrorSource>, Refusal> {
         reduced_source(t, tpe, MAX_STEPS)
     }
 
@@ -48,25 +50,28 @@ impl MirrorSource {
     }
 }
 
-fn reduced_source(t: &mut Typer<'_>, tpe: TypeId, depth: u32) -> Result<Option<MirrorSource>, &'static str> {
-    let Some(depth) = depth.checked_sub(1) else { return Err("Mirror of a type too deep to reduce") };
+fn reduced_source(t: &mut Typer<'_>, tpe: TypeId, depth: u32) -> Result<Option<MirrorSource>, Refusal> {
+    let Some(depth) = depth.checked_sub(1) else {
+        return Err(Refusal::gap("Mirror of a type too deep to reduce"));
+    };
     let node = *t.u.ty(tpe);
     let next = match node {
         Type::TypeRef(p, n) if t.referenced(tpe).is_none() => {
             match t.u.refinement_named(p, n).map(|i| *t.u.ty(i)) {
                 Some(Type::Alias(a) | Type::Bounds(_, a)) => Some(a),
-                _ => return Err("Mirror of an unresolved type"),
+                _ => return Err(UNRESOLVED),
             }
         }
         Type::Sym(..) | Type::TypeRef(..) | Type::TermRef(..) => {
-            let Some(s) = t.referenced(tpe) else { return Err("Mirror of an unresolved type") };
+            let Some(s) = t.referenced(tpe) else { return Err(UNRESOLVED) };
             let sym = t.u.symbol(s);
             let (kind, flags) = (sym.kind, sym.flags);
             if kind == tasty::Kind::Class {
                 if !t.u.is_module_class(s) || !flags.has(CASE) {
                     return Ok(Some(MirrorSource::Class(prefix_of(t.u, tpe), s)));
                 }
-                let module = t.u.source_module(s).ok_or("Mirror of an object without its value")?;
+                let module = t.u.source_module(s);
+                let module = module.ok_or(Refusal::gap("Mirror of an object without its value"))?;
                 let path = t.u.intern_type(Type::Sym(prefix_of(t.u, tpe), module));
                 return Ok(Some(MirrorSource::Singleton(module, path)));
             }
@@ -84,7 +89,8 @@ fn reduced_source(t: &mut Typer<'_>, tpe: TypeId, depth: u32) -> Result<Option<M
                 return Ok(Some(MirrorSource::Tuple(elems)));
             }
             if is_named_tuple(&mut t.types(), tycon) {
-                let (names, values) = t.named_tuple_parts(tpe).ok_or("Mirror of a named tuple")?;
+                let parts = t.named_tuple_parts(tpe);
+                let (names, values) = parts.ok_or(Refusal::gap("Mirror of a named tuple"))?;
                 return Ok(Some(MirrorSource::NamedTuple(names, values)));
             }
             match t.u.dealias(tpe) {
@@ -105,7 +111,7 @@ fn reduced_source(t: &mut Typer<'_>, tpe: TypeId, depth: u32) -> Result<Option<M
         Type::And(l, r) => return and_source(t, l, r, depth),
         Type::Or(..) => return Ok(None),
         Type::Var(_) | Type::Wildcard(_) | Type::Other(_) => {
-            return Err("Mirror of a type outside the subset");
+            return Err(Refusal::gap("Mirror of a type outside the subset"));
         }
         _ => return Ok(None),
     };
@@ -117,12 +123,7 @@ fn reduced_source(t: &mut Typer<'_>, tpe: TypeId, depth: u32) -> Result<Option<M
 
 /// The more specific source of the two sides of `l & r` (dotty's `isSub`); `None` if they are
 /// unrelated.
-fn and_source(
-    t: &mut Typer<'_>,
-    l: TypeId,
-    r: TypeId,
-    depth: u32,
-) -> Result<Option<MirrorSource>, &'static str> {
+fn and_source(t: &mut Typer<'_>, l: TypeId, r: TypeId, depth: u32) -> Result<Option<MirrorSource>, Refusal> {
     let (Some(ls), Some(rs)) = (reduced_source(t, l, depth)?, reduced_source(t, r, depth)?) else {
         return Ok(None);
     };
@@ -152,14 +153,14 @@ fn upper_type(ops: &mut TypeOps<'_>, t: TypeId) -> Option<TypeId> {
 
 /// The elements of `t` if it is an application of `*:` (`tycon`); refused for one that is no
 /// generic tuple.
-fn pair_elements(t: &mut Typer<'_>, tpe: TypeId, tycon: TypeId) -> Result<Option<Vec<TypeId>>, &'static str> {
+fn pair_elements(t: &mut Typer<'_>, tpe: TypeId, tycon: TypeId) -> Result<Option<Vec<TypeId>>, Refusal> {
     let pair = t.resolve_full_name("scala.*:", true);
     if pair.is_none() || t.u.class_symbol(tycon) != pair {
         return Ok(None);
     }
     match t.tuple_elements_within(tpe, usize::MAX).filter(|e| !e.is_empty()) {
         Some(elems) => Ok(Some(elems)),
-        None => Err("Mirror of a generic tuple outside the subset"),
+        None => Err(Refusal::gap("Mirror of a generic tuple outside the subset")),
     }
 }
 

@@ -5,17 +5,20 @@
 
 use super::{MISSING, MirrorSynthesis};
 use crate::tpd::{AnonMirror, TNodeId, Tree as T};
-use crate::typer::{Pt, Typer};
+use crate::typer::{Pt, Refusal, Typer};
 use names::nme;
 use syntax::ast::flags as f;
 use syntax::ast::modifiers::Modifiers;
 use syntax::ast::{NodeId, TName, Tree};
 use tasty::TypeId;
 
+/// The refusal of an anonymous mirror class the typer does not type as a class definition.
+const OUTSIDE: Refusal = Refusal::gap("anonymous Mirror outside the subset");
+
 impl MirrorSynthesis {
     /// Types an anonymous class as the sum (`sum`) or product mirror of `mono`, for a class whose
     /// companion cannot serve as its mirror.
-    pub fn anonymous(self, t: &mut Typer<'_>, mono: TypeId, sum: bool) -> Result<TNodeId, &'static str> {
+    pub fn anonymous(self, t: &mut Typer<'_>, mono: TypeId, sum: bool) -> Result<TNodeId, Refusal> {
         let object = crate::defn::type_ref(t.u, t.u.defn().object);
         let serializable = t.resolve_full_name("java.io.Serializable", true).ok_or(MISSING)?;
         let serializable = crate::defn::type_ref(t.u, serializable);
@@ -38,10 +41,10 @@ impl MirrorSynthesis {
         let new = self.node(t, Tree::New { tpt: template });
         let typed = t.typed(new, Pt::Any, self.ctx);
         let T::Block { stats, .. } = *t.tpd.tree(typed) else {
-            return Err("anonymous Mirror outside the subset");
+            return Err(OUTSIDE);
         };
         let class = t.tpd.items(stats).first().and_then(|&d| t.tpd.sym(d));
-        let class = class.ok_or("anonymous Mirror outside the subset")?;
+        let class = class.ok_or(OUTSIDE)?;
         let kind = if sum { AnonMirror::Sum } else { AnonMirror::Product };
         t.tpd.mark_anon_mirror(class, kind);
         Ok(typed)

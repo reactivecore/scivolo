@@ -19,9 +19,9 @@ use crate::defn::{
     TYPE_TEST, VALUE_OF,
 };
 use crate::tpd::{TNodeId, Tree as T};
-use crate::typer::Typer;
 use crate::typer::constants::of_type;
 use crate::typer::paths::MAX_PATH_DEPTH;
+use crate::typer::{Refusal, Typer};
 pub use class_tag_erasure::class_through_opaque;
 use manifests::ManifestKind;
 use names::nme;
@@ -69,13 +69,13 @@ impl Typer<'_> {
         at: Span,
         ctx: Ctx,
         depth: u32,
-    ) -> Result<Option<TNodeId>, &'static str> {
+    ) -> Result<Option<TNodeId>, Refusal> {
         Synthesizer { at, ctx, depth }.run(self, pt)
     }
 }
 
 impl Synthesizer {
-    fn run(self, t: &mut Typer<'_>, pt: TypeId) -> Result<Option<TNodeId>, &'static str> {
+    fn run(self, t: &mut Typer<'_>, pt: TypeId) -> Result<Option<TNodeId>, Refusal> {
         if self.depth == 0 && self.ctx.mode.is(Mode::NO_SYNTHESIS) {
             return Ok(None);
         }
@@ -101,12 +101,7 @@ impl Synthesizer {
 
     /// `new ValueOf[t](v)` for the value `v` of singleton type `t`, `t` made fully defined (dotty's
     /// `synthesizedValueOf`).
-    fn value_of(
-        self,
-        t: &mut Typer<'_>,
-        class: SymbolId,
-        tpe: TypeId,
-    ) -> Result<Option<TNodeId>, &'static str> {
+    fn value_of(self, t: &mut Typer<'_>, class: SymbolId, tpe: TypeId) -> Result<Option<TNodeId>, Refusal> {
         let at = self.at;
         let tpe = t.fully_defined_as(tpe, true)?;
         let normalized = t.u.normalized(tpe);
@@ -123,10 +118,10 @@ impl Synthesizer {
             Type::TermRef(..) | Type::Skolem(..) => None,
             _ => return Ok(None),
         };
-        let value = value.ok_or("ValueOf of a path outside the subset")?;
+        let value = value.ok_or(Refusal::gap("ValueOf of a path outside the subset"))?;
         let tpe = t.tpd.tpe(value);
-        let ctor =
-            t.u.decl(class, nme::CONSTRUCTOR).ok().and_then(|d| d.first().copied()).ok_or("ValueOf")?;
+        let ctor = t.u.decl(class, nme::CONSTRUCTOR).ok().and_then(|d| d.first().copied());
+        let ctor = ctor.ok_or(Refusal::gap("ValueOf"))?;
         let raw = crate::defn::type_ref(t.u, class);
         let tpt = t.tpd.node(T::TypeTree { inferred: false }, at, Some(raw), None);
         let new = t.tpd.node(T::New { tpt }, at, Some(raw), None);

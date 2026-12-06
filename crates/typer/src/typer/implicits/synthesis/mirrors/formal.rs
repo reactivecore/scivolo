@@ -5,8 +5,8 @@
 
 use super::{MISSING, MirrorSynthesis};
 use crate::defn::{MIRROR, MIRROR_PRODUCT, MIRROR_SUM};
-use crate::typer::Typer;
 use crate::typer::type_ops::TypeOps;
+use crate::typer::{Refusal, Typer};
 use tasty::{NameId, Type, TypeId, Universe};
 
 /// The mirrors an expected type admits.
@@ -78,12 +78,7 @@ impl MirrorFormal {
     /// Refuses a mirror whose expected type asks for other element types or labels than `types`
     /// and `labels`, e.g. `Mirror.ProductOf[P] { type MirroredElemTypes = (Int, Int) }` for a
     /// `case class P(s: String)`.
-    pub fn check_elems(
-        &self,
-        ops: &mut TypeOps<'_>,
-        types: TypeId,
-        labels: TypeId,
-    ) -> Result<(), &'static str> {
+    pub fn check_elems(&self, ops: &mut TypeOps<'_>, types: TypeId, labels: TypeId) -> Result<(), Refusal> {
         check_refinement(ops, self.pt, "MirroredElemTypes", types)?;
         check_refinement(ops, self.pt, "MirroredElemLabels", labels)
     }
@@ -93,7 +88,7 @@ impl MirrorSynthesis {
     /// Builds the type the synthesized mirror is cast to: the mirror class of `core` with its
     /// mirrored type, mono type, label and, for a product or sum, its element types and labels,
     /// combined with the expected type. Refuses an expected type that asks for other elements.
-    pub fn mirror_type(self, t: &mut Typer<'_>, core: MirrorCore) -> Result<TypeId, &'static str> {
+    pub fn mirror_type(self, t: &mut Typer<'_>, core: MirrorCore) -> Result<TypeId, Refusal> {
         let formal = self.formal;
         let parent = t.resolve_full_name(core.parent, true).ok_or(MISSING)?;
         let label = t.u.str_type(core.label);
@@ -124,12 +119,7 @@ impl MirrorSynthesis {
 
 /// Refuses a mirror whose expected type `pt` asks for a type member `name` that `expected` does
 /// not fit (dotty reports it).
-fn check_refinement(
-    ops: &mut TypeOps<'_>,
-    pt: TypeId,
-    name: &str,
-    expected: TypeId,
-) -> Result<(), &'static str> {
+fn check_refinement(ops: &mut TypeOps<'_>, pt: TypeId, name: &str, expected: TypeId) -> Result<(), Refusal> {
     let name = ops.u.intern_name(name);
     let Some(info) = ops.u.refinement_named(pt, name) else { return Ok(()) };
     let (lo, hi) = match *ops.u.ty(info) {
@@ -139,6 +129,6 @@ fn check_refinement(
     };
     match ops.conforms(lo, expected) && ops.conforms(expected, hi) {
         true => Ok(()),
-        false => Err("Mirror whose element types or labels mismatch the expected ones"),
+        false => Err(Refusal::gap("Mirror whose element types or labels mismatch the expected ones")),
     }
 }

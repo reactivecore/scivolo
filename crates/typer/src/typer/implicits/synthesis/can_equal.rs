@@ -8,17 +8,19 @@ use super::Synthesizer;
 use crate::ctx::Mode;
 use crate::defn::{BOXED, CAN_EQUAL};
 use crate::tpd::TNodeId;
-use crate::typer::Typer;
+use crate::typer::{Refusal, Typer};
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 const NUMERIC: [&str; 7] = ["Byte", "Short", "Char", "Int", "Long", "Float", "Double"];
+/// Why a `CanEqual` is not synthesized when its type or module is missing.
+const NO_CAN_EQUAL: Refusal = Refusal::gap("CanEqual");
 
 impl Synthesizer {
     /// Synthesizes `CanEqual.canEqualAny[l, r]` for a comparison of `l` with `r` that needs no
     /// given instance: of two numbers, a value class and its box, `null` and a reference, or,
     /// without `strictEquality`, of types that always compare or of which neither has a
     /// `CanEqual` with itself.
-    pub fn can_equal(self, t: &mut Typer<'_>, l: TypeId, r: TypeId) -> Result<Option<TNodeId>, &'static str> {
+    pub fn can_equal(self, t: &mut Typer<'_>, l: TypeId, r: TypeId) -> Result<Option<TNodeId>, Refusal> {
         let at = self.at;
         let (l, r) = (t.fully_defined_as(l, true)?, t.fully_defined_as(r, true)?);
         let strict = t.is_strict_equality(self.ctx);
@@ -27,10 +29,13 @@ impl Synthesizer {
         if !assumed {
             return Ok(None);
         }
-        let module = t.resolve_full_name(CAN_EQUAL, false).ok_or("CanEqual")?;
-        let module_class = t.u.module_class(module).ok_or("CanEqual")?;
+        let module = t.resolve_full_name(CAN_EQUAL, false).ok_or(NO_CAN_EQUAL)?;
+        let module_class = t.u.module_class(module).ok_or(NO_CAN_EQUAL)?;
         let any = t.u.decls_named(module_class, names::nme::CAN_EQUAL_ANY);
-        let any = any.into_iter().find(|&d| t.u.symbol(d).kind == Kind::Def).ok_or("CanEqual.canEqualAny")?;
+        let any = any
+            .into_iter()
+            .find(|&d| t.u.symbol(d).kind == Kind::Def)
+            .ok_or(Refusal::gap("CanEqual.canEqualAny"))?;
         let select = t.member_ref(any, at);
         let targs = [t.type_tree(l, at, false), t.type_tree(r, at, false)];
         let tpe = t.instantiated(select, &[l, r])?;
@@ -38,10 +43,10 @@ impl Synthesizer {
     }
 
     /// Whether a `CanEqual[tpe, tpe]` instance exists under `strictEquality`.
-    fn has_eq(self, t: &mut Typer<'_>, tpe: TypeId) -> Result<bool, &'static str> {
-        let pt = t.can_equal_type(tpe, tpe).ok_or("CanEqual")?;
+    fn has_eq(self, t: &mut Typer<'_>, tpe: TypeId) -> Result<bool, Refusal> {
+        let pt = t.can_equal_type(tpe, tpe).ok_or(NO_CAN_EQUAL)?;
         let ctx = self.ctx.with_mode(Mode::STRICT_EQUALITY.with(Mode::EXISTENCE));
-        Ok(t.implicit_exists(pt, self.at, ctx, self.depth + 1)?)
+        t.implicit_exists(pt, self.at, ctx, self.depth + 1).map_err(|r| Refusal::from(r.text))
     }
 }
 
