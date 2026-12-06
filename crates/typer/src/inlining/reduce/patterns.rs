@@ -159,7 +159,7 @@ impl Reducer<'_, '_> {
         for (&pat, selector) in pats.iter().zip(selectors) {
             let tpe = self.i.tpd.tpe(selector);
             let info = self.widen_inline_scrutinee(tpe);
-            let elem = self.new_val("$proxy", info);
+            let elem = self.new_val(names::name_kinds::INLINE_BINDER, info);
             self.adjust_erased(elem, selector);
             let rhs = self.i.const_to_literal(selector);
             self.rhs_of.insert(elem, rhs);
