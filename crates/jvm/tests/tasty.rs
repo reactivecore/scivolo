@@ -247,7 +247,8 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// right-hand side is a context closure is annotated `ContextResultCount` before its other
 /// annotations (contextresults.scala), a method with a `throws` result a context closure whose
 /// parameter has the unique name `x$1` of separator `contextual$` and a type whose `@ErasedParam`
-/// has no position, and a `try` its `canThrow$1` capability at the body's span as written, also an infix one, and the body's
+/// has no position, or of a context function result written in the file, also in an alias, the
+/// position of its parameter there, and a `try` its `canThrow$1` capability at the body's span as written, also an infix one, and the body's
 /// `apply` signed (canthrow.scala), and the `@uncheckedVariance` of a default getter's type
 /// sits at the getter, also in a value lifted from its call, the `@RuntimeChecked` of a pattern
 /// definition's selector over the selector as written, `x op= (e)` and `xs(i) = (e)` with the
@@ -628,6 +629,22 @@ fn library_inline_bodies_pickle_as_dotty_s() {
         std::fs::read(root().join("tests/jvm/tastylib/libinlines/dotty-Use.tasty")).expect("dotty's");
     assert!(trees_and_flags(&ours) == trees_and_flags(&theirs), "Use.tasty differs from dotty's");
     assert!(output.as_deref().is_none_or(|o| o == "9\n"), "{output:?}");
+}
+
+/// The closures of tests/jvm/tastylib/erasedlib/use.scala passed for context function parameters
+/// read from lib.scala's TASTy have the `@ErasedParam` of their parameters without position, as
+/// dotty's: dotty-Use.tasty from `scala-cli --power compile -S 3.9.0 -O -sourceroot -O $PWD` of
+/// lib.scala, then use.scala against it, at the repository's root (#686).
+#[test]
+fn library_erased_context_params_pickle_as_dotty_s() {
+    let out = root().join("tmp/jvm-test/erasedlib");
+    let _ = std::fs::remove_dir_all(&out);
+    let (lib, user) = (out.join("lib"), out.join("use"));
+    compile_fixture("erasedlib", &lib, &[], "lib");
+    compile_fixture("erasedlib", &user, &["--cp", lib.to_str().expect("a path")], "use");
+    let ours = std::fs::read(user.join("Use.tasty")).expect("our TASTy");
+    let theirs = std::fs::read(root().join("tests/jvm/tastylib/erasedlib/dotty-Use.tasty")).expect("dotty's");
+    assert!(trees_and_flags(&ours) == trees_and_flags(&theirs), "Use.tasty differs from dotty's");
 }
 
 /// The macros of tests/jvm/tastylib/macrodefs/lib.scala pickle their splices and quotes as

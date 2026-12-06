@@ -490,6 +490,9 @@ pub struct Typer<'a> {
     /// The parameters of context closures named after an expected `apply`'s, not in scope, with
     /// their unique numbers.
     pub hidden_params: FxHashMap<NodeId, u32>,
+    /// The positions of the parameters of the erased function types written in the source, by
+    /// the binder of their `apply`.
+    pub written_params: FxHashMap<tasty::Binder, Vec<Span>>,
     /// The override checks of the classes with macro annotations, which check for unimplemented
     /// members once the annotations expanded.
     pub macro_annotated: Vec<overrides::OverrideChecks>,
@@ -621,6 +624,7 @@ impl<'a> Typer<'a> {
             opaque_ascriptions: FxHashSet::default(),
             poly_closures: FxHashMap::default(),
             hidden_params: FxHashMap::default(),
+            written_params: FxHashMap::default(),
             macro_annotated: Vec::new(),
             val_param_checks: Vec::new(),
             quote_pattern: None,

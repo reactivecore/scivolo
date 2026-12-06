@@ -25,7 +25,8 @@ impl Typer<'_> {
 
     /// `id` typed against context function type `pt` as `(contextual$1: A, …) ?=> id` (dotty's
     /// `makeContextualFunction`, the check of `typedUnadapted` with `isApplyProto`), the annotations of
-    /// parameter types an alias gives without positions; `None` where dotty types `id` as it is.
+    /// parameter types at the parameters of the function type as written, without positions for
+    /// one from elsewhere; `None` where dotty types `id` as it is.
     pub fn contextual_function(&mut self, id: NodeId, pt: Pt, ctx: Ctx) -> Option<TNodeId> {
         let Pt::Type(p) = pt else { return None };
         if ctx.mode.is(Mode::PATTERN)
@@ -45,7 +46,6 @@ impl Typer<'_> {
         let applied = self.dependent_context_function(ifpt).or_else(|| self.erased_context_names(ifpt));
         let mut names = applied.into_iter().flat_map(|(ps, _)| ps).map(|(n, _)| n);
         let erased = self.erased_context_function(ifpt).map(|(_, _, e)| e).unwrap_or_default();
-        let aliased = self.var_upper(p) != ifpt;
         let mut params = Vec::new();
         for (i, formal) in formals.into_iter().enumerate() {
             let tpt = self.ast.node(Tree::TypeTree);
@@ -53,9 +53,8 @@ impl Typer<'_> {
             if !wildcard {
                 let formal = self.u.bounds(formal).map_or(formal, |(lo, _)| lo);
                 let typed = self.type_tree(formal, at, true);
-                if aliased {
-                    self.tpd.set_annotation_span(typed, syntax::ast::Span::NONE);
-                }
+                let written = self.written_param_pos(ifpt, i);
+                self.tpd.set_annotation_span(typed, written.unwrap_or(syntax::ast::Span::NONE));
                 self.splices.insert(tpt, typed);
             }
             let named = names.next().map(|n| self.u.name(n).to_owned());
