@@ -10,7 +10,7 @@ use crate::tags::{NULLconst, OBJECT};
 use crate::types::{Type, TypeId};
 
 /// How comparisons treat `Null`.
-#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Default, Debug)]
 pub struct NullMode {
     /// `-Yexplicit-nulls` (dotty's `ctx.explicitNulls`).
     pub explicit: bool,

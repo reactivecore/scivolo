@@ -32,7 +32,7 @@ impl Typer<'_> {
             return;
         }
         if !self.is_sensical_test(p, tpe) {
-            self.erasure_diags.error_at(at, at, at, unreachable_case());
+            self.late.erasure.error_at(at, at, at, unreachable_case());
         }
     }
 

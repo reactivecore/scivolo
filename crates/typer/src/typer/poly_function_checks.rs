@@ -49,7 +49,7 @@ impl Typer<'_> {
             let text = format!("{class} cannot extend a context function class");
             let id =
                 MessageId { code: ErrorMessageId::CannotExtendFunction, kind: "Syntax", explained: false };
-            self.refchecks_errors.push((span, Message { text, id: Some(id) }));
+            self.refchecks_error(span, Message { text, id: Some(id) });
         }
     }
 

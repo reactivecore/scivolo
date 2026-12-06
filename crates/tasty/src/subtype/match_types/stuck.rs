@@ -25,7 +25,7 @@ impl Universe {
 
 impl Cmp<'_> {
     fn certainly_stuck(&mut self, t: TypeId) -> bool {
-        if self.u.match_type_rules != MatchTypeRules::Spec {
+        if self.u.modes.match_type_rules != MatchTypeRules::Spec {
             return false;
         }
         let Some(m) = self.underlying_normalizable(t) else { return false };

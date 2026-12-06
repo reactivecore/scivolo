@@ -47,7 +47,7 @@ impl Typer<'_> {
                 let (own_s, s) = (self.u.show_user(own), self.u.show_user(s));
                 let (c, p) = (self.syms.described(self.u, cls), self.syms.described(self.u, pc));
                 let msg = super::errors::illegal_self_inheritance(&own_s, &c, &s, &p);
-                self.refchecks_errors.push((at, msg));
+                self.refchecks_error(at, msg);
             }
         }
         Ok(())

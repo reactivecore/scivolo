@@ -79,7 +79,7 @@ impl Typer<'_> {
     /// type with the self type's capture set.
     pub fn widened_selector(&mut self, t: TypeId) -> TypeId {
         let stripped = self.stripped(t);
-        if let (true, &Type::This(c)) = (self.u.keeps_captures, self.u.ty(stripped)) {
+        if let (true, &Type::This(c)) = (self.u.modes.keeps_captures, self.u.ty(stripped)) {
             return self.widened_this(stripped, c);
         }
         if self.u.is_singleton(stripped) { self.u.widen(stripped) } else { t }

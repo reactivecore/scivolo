@@ -87,7 +87,7 @@ impl Typer<'_> {
 
     /// The span of the definition of each closure symbol, in a unit of several files.
     fn closure_spans(&self) -> FxHashMap<SymbolId, Span> {
-        if self.file_cfgs.len() < 2 {
+        if self.files.cfgs.len() < 2 {
             return FxHashMap::default();
         }
         let closures: FxHashSet<SymbolId> = self.syms.closure_syms.iter().copied().collect();

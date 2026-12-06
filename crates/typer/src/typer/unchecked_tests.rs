@@ -31,7 +31,7 @@ impl Typer<'_> {
         let id =
             MessageId { code: ErrorMessageId::UncheckedTypePattern, kind: "Pattern Match", explained: true };
         let message = Message { text, id: Some(id) };
-        self.erasure_diags.warning_at(span.start(), span.end(), span.point(), message);
+        self.late.erasure.warning_at(span.start(), span.end(), span.point(), message);
     }
 
     /// Why a value of type `x` cannot be tested for `p` at runtime (dotty's `whyUncheckable`,

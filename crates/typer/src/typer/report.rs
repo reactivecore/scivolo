@@ -2,7 +2,7 @@
 
 use super::implicits::{CANDIDATE_OUTSIDE, NESTED_OUTSIDE};
 use super::overloads::{NO_APPLICABLE, NO_SIZE};
-use super::{Recorded, Refusal, Typer};
+use super::{Recorded, Refusal, Typer, deferred_errors::NotedText};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, Span, TName};
 use syntax::config::{Migration, Severity};
@@ -95,10 +95,10 @@ impl Typer<'_> {
 
     /// Records as `unsupported_at` a refusal of a check dotty makes in `RefChecks`, after
     /// `PrepJSInterop`, as for `class B extends A` leaving an abstract member of `A` unimplemented;
-    /// into `late_refusals` if they wait, outside `typeChecks` code.
+    /// into `late.refusals` if they wait, outside `typeChecks` code.
     pub fn unsupported_after_prep(&mut self, span: Span, what: &str) {
-        match &mut self.late_refusals {
-            Some(late) if self.checked_code.is_none() => late.push((span, what.to_owned())),
+        match &mut self.late.refusals {
+            Some(late) if self.checked_code.is_none() => late.push(NotedText { at: span, text: what.into() }),
             _ => self.unsupported_at(span, what),
         }
     }

@@ -103,7 +103,9 @@ impl Typer<'_> {
     /// Class type `applied` of class `k`, in a capture-checked file with the capture set of `k`'s
     /// self type `S^{cs}` as `(S & applied)^{cs}` (dotty's `ClassInfo.selfType`).
     fn with_self_captures(&mut self, k: SymbolId, applied: TypeId) -> TypeId {
-        let Some(&s) = self.syms.selves.get(&k).filter(|_| self.u.keeps_captures) else { return applied };
+        let Some(&s) = self.syms.selves.get(&k).filter(|_| self.u.modes.keeps_captures) else {
+            return applied;
+        };
         let info = self.u.info(s);
         let Some((given, annot)) = self.u.annotated(info).filter(|&(_, a)| is_retains_like(self.u, a)) else {
             return applied;

@@ -38,7 +38,7 @@ impl Typer<'_> {
         let object_val = self.is_module_val(sym);
         let import_path_objects = if object_val { None } else { self.import_path_objects.take() };
         let span = self.ast.span(tree);
-        let outer_file = if span.exists() { self.enter_file(self.file_of(span)) } else { self.file };
+        let outer_file = if span.exists() { self.enter_file(self.file_of(span)) } else { self.files.current };
         let reported = self.start_completion_reports();
         self.set_provisional_info(sym, tree, ctx);
         let open = std::mem::take(&mut self.history.open);

@@ -83,7 +83,7 @@ impl Cmp<'_> {
     /// type, its parent's with the other type, `(A & B)` of `A @x & B` and `B @x & A` (dotty's
     /// `distributeAnd` both ways, the applications merged only where `distributes_and`).
     pub fn and_type(&mut self, a: TypeId, b: TypeId) -> TypeId {
-        if self.u.distributes_and
+        if self.u.modes.distributes_and
             && let (Some((c1, args1)), Some((c2, args2))) = (self.u.applied(a), self.u.applied(b))
             && let (args1, args2) = (args1.to_vec(), args2.to_vec())
             && args1.len() == args2.len()

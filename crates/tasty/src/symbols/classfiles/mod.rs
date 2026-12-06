@@ -44,23 +44,23 @@ impl Universe {
 
     /// Makes the JVM the target of the compilation.
     pub fn set_jvm_target(&mut self) {
-        self.jvm_target = true;
+        self.modes.jvm_target = true;
     }
 
     /// Tells whether the compilation targets the JVM.
     pub fn targets_jvm(&self) -> bool {
-        self.jvm_target
+        self.modes.jvm_target
     }
 
     /// Makes the TASTy of the sources all that is written, so that what dotty checks after
     /// erasure is not checked.
     pub fn set_tasty_only(&mut self) {
-        self.tasty_only = true;
+        self.modes.tasty_only = true;
     }
 
     /// Tells whether only the TASTy of the sources is written.
     pub fn is_tasty_only(&self) -> bool {
-        self.tasty_only
+        self.modes.tasty_only
     }
 
     /// Tells whether `set_jdk` gave a JDK.

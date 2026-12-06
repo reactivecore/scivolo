@@ -125,7 +125,7 @@ impl Universe {
 
     /// Makes opaque types defined outside TASTy seen through every prefix if `elided`, else from `this`.
     pub fn elide_opaques(&mut self, elided: bool) {
-        if std::mem::replace(&mut self.opaques_elided, elided) != elided {
+        if std::mem::replace(&mut self.modes.opaques_elided, elided) != elided {
             self.changed();
         }
     }
