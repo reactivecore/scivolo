@@ -1,0 +1,26 @@
+oracle.Sigs.type	byName
+oracle.Sigs.type	varargs
+oracle.Sigs.type	vc
+oracle.Sigs.type	opq
+oracle.Sigs.type	gen
+oracle.Sigs.type	genArr
+oracle.Sigs.type	inter
+oracle.Sigs.type	union
+oracle.Sigs.type	matchy
+oracle.Sigs.type	javaTypes
+oracle.Sigs.type	fun
+oracle.Sigs.type	unit
+oracle.Sigs.type	nothing
+oracle.Sigs.type	nul
+oracle.Sigs.type	unitByName
+oracle.Sigs.type	arrays
+oracle.Sigs.type	tup
+oracle.Sigs.type	path
+oracle.Sigs.type	strs
+oracle.Coll[scala.Int]	get
+oracle.Mapped[java.lang.String, scala.Int]	key
+oracle.Sink[scala.Int]	put
+scala.Option[scala.Int]	getOrElse
+scala.collection.immutable.List[scala.Int]	map
+java.util.ArrayList[java.lang.String]	get
+java.util.ArrayList[java.lang.String]	subList
