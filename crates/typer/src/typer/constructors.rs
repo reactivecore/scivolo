@@ -122,14 +122,10 @@ impl Typer<'_> {
                 };
                 own.then(|| u.intern_type(Type::Param(binder, i as u32)))
             });
-            let mut dependent = false;
-            self.u.map_type(info, &mut |u, part| {
-                dependent |= match *u.ty(part) {
-                    Type::Sym(_, s) => tparams.contains(&s),
-                    Type::This(t) => prefix.is_some() && u.class_symbol(t) == Some(c),
-                    _ => false,
-                };
-                None
+            let dependent = self.u.any_part_mut(info, &mut |u, part| match *u.ty(part) {
+                Type::Sym(_, s) => tparams.contains(&s),
+                Type::This(t) => prefix.is_some() && u.class_symbol(t) == Some(c),
+                _ => false,
             });
             if dependent {
                 return Err("type parameter bounds referring to type parameters");

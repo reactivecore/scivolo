@@ -84,11 +84,11 @@ impl Typer<'_> {
             return t;
         }
         let mut aliases = Vec::new();
-        self.u.map_type(t, &mut |u, part| {
+        self.u.any_part_mut(t, &mut |u, part| {
             if u.applied(part).is_some() && u.underlying_match(part).is_some() {
                 aliases.push(part);
             }
-            None
+            false
         });
         for part in aliases {
             if self.types().has_type_var(part) {
@@ -106,17 +106,14 @@ impl Typer<'_> {
         let Some(m) = self.u.underlying_match(t) else { return false };
         let Type::Match { scrutinee, .. } = *self.u.ty(m) else { return false };
         let (bound, in_case) = (&self.gadt.bound, self.gadt.cases > 0);
-        let mut found = false;
-        self.u.map_type(scrutinee, &mut |u, part| {
-            found |= u.sym_of(part).is_some_and(|s| {
+        self.u.any_part_mut(scrutinee, &mut |u, part| {
+            u.sym_of(part).is_some_and(|s| {
                 let param = u.symbol(s).kind == Kind::TypeParam;
                 bound.contains(&s) && !u.gadt().contains(s)
                     || param && u.gadt_bounds(s).is_some()
                     || param && in_case && is_class_hk_param(u, s)
-            });
-            None
-        });
-        found
+            })
+        })
     }
 }
 
@@ -128,11 +125,6 @@ fn is_class_hk_param(u: &mut tasty::Universe, s: SymbolId) -> bool {
 }
 
 /// Whether `t` contains a match type.
-fn has_match_type(u: &mut tasty::Universe, t: TypeId) -> bool {
-    let mut found = false;
-    u.map_type(t, &mut |u, part| {
-        found |= matches!(u.ty(part), Type::Match { .. });
-        None
-    });
-    found
+fn has_match_type(u: &tasty::Universe, t: TypeId) -> bool {
+    u.any_part(t, &mut |u, part| matches!(u.ty(part), Type::Match { .. }))
 }

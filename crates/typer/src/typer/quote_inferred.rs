@@ -48,14 +48,9 @@ impl Typer<'_> {
             }
             let Some(s) = self.tpd.sym(t).filter(|&s| self.u.symbol(s).kind.is_term()) else { continue };
             let info = self.u.info(s);
-            let mut found = false;
-            self.u.map_type(info, &mut |u, x| {
-                if let Some((_, a)) = u.annotated(x) {
-                    found |= u
-                        .class_symbol(a)
-                        .is_some_and(|c| u.full_name(c).starts_with("scala.annotation.retains"));
-                }
-                None
+            let found = self.u.any_part_mut(info, &mut |u, x| {
+                let Some((_, a)) = u.annotated(x) else { return false };
+                u.class_symbol(a).is_some_and(|c| u.full_name(c).starts_with("scala.annotation.retains"))
             });
             if found {
                 return true;
