@@ -20,7 +20,7 @@ impl Typer<'_> {
                 self.parent_tpt(qualifier)
             }
             Tree::New { tpt } => {
-                self.unchecked_news.insert(parent);
+                self.news.unchecked.insert(parent);
                 tpt
             }
             _ => parent,

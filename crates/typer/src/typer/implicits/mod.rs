@@ -37,7 +37,7 @@ mod views;
 pub use attempts::{CANDIDATE_OUTSIDE, NESTED_OUTSIDE};
 pub use clauses::{SelectionProto, summoned_not_found_text};
 pub use false_deps::method_without_false_deps;
-pub use fit_memos::FitMemos;
+pub use fit_memos::ImplicitMemos;
 pub use history::{History, Snapshot};
 pub use misfits::{MISFITS, NOT_FOUND, OUTSIDE_BOUNDS};
 pub use not_given::not_given_arg;

@@ -131,7 +131,7 @@ impl Typer<'_> {
         self.splices.insert(splice, parent);
         let new = self.ast.node(Tree::New { tpt: splice });
         self.ast.with_span(new, synthetic);
-        self.unchecked_news.insert(new);
+        self.news.unchecked.insert(new);
         let init = TName { name: self.name(nme::CONSTRUCTOR), is_type: false };
         let select = self.ast.node(Tree::Select { qualifier: new, name: init });
         self.ast.with_span(select, synthetic);

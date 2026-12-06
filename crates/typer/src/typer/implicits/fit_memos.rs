@@ -1,16 +1,27 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Implicits.scala
-//! Which implicits cannot fit an expected type, remembered per run by what `cannot_fit` reads of
-//! it (dotty's `eligibleCache` of `ContextualImplicits` and `eligible` of `OfTypeImplicits`).
+//! The implicits remembered per run: which cannot fit an expected type, by what `cannot_fit`
+//! reads of it (dotty's `eligibleCache` of `ContextualImplicits` and `eligible` of
+//! `OfTypeImplicits`), and those of packages, imports and views.
 
 use super::super::Typer;
+use super::candidates::Candidate;
 use super::prefilter::cannot_fit;
 use rustc_hash::FxHashMap;
 use tasty::{SymbolId, TypeId, TypeVars};
 
-/// The answers of `cannot_fit` by implicit and expected type.
+/// The implicits found per package, import and view, and which cannot fit expected types.
 #[derive(Default)]
-pub struct FitMemos {
+pub struct ImplicitMemos {
+    /// The implicit members of the unit's package objects in each package, once asked for.
+    pub packages: FxHashMap<SymbolId, Vec<(SymbolId, SymbolId)>>,
+    /// The implicits each import makes visible, by import index, once seen from classes whose
+    /// completion has ended (dotty's `ImportInfo.importedImplicits`).
+    pub imported: FxHashMap<usize, Vec<(Candidate, String)>>,
+    /// Whether conversion method `.0` cannot take an argument of type `.1` by their classes, once
+    /// asked for (dotty's `eligibleCache` of a view).
+    pub view_params: FxHashMap<(SymbolId, TypeId), bool>,
+    /// The answers of `cannot_fit` by implicit and expected type.
     misfits: FxHashMap<(SymbolId, FitKey), bool>,
 }
 
@@ -36,11 +47,11 @@ enum FitArg {
 /// unless the type constructor of `pt` is a type variable.
 pub fn cannot_fit_memoized(t: &mut Typer<'_>, sym: SymbolId, pt: TypeId) -> bool {
     let Some(key) = fit_key(t, pt).map(|k| (sym, k)) else { return cannot_fit(t, sym, pt) };
-    if let Some(&misfit) = t.fit_memos.misfits.get(&key) {
+    if let Some(&misfit) = t.implicit_memos.misfits.get(&key) {
         return misfit;
     }
     let misfit = cannot_fit(t, sym, pt);
-    t.fit_memos.misfits.insert(key, misfit);
+    t.implicit_memos.misfits.insert(key, misfit);
     misfit
 }
 

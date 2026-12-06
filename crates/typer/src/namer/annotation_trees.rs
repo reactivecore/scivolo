@@ -114,7 +114,7 @@ impl Typer<'_> {
     /// Java annotation unchecked.
     pub fn typed_annotation(&mut self, annot: NodeId, ctx: Ctx) -> TNodeId {
         let new = self.annotation_new(annot);
-        self.annotation_news.insert(new, annot);
+        self.news.of_annotations.insert(new, annot);
         let mode = ctx.mode.without(Mode::PATTERN).without(Mode::PATTERN_TYPE);
         self.typed(annot, Pt::Any, ctx.with_mode(mode))
     }
@@ -123,7 +123,7 @@ impl Typer<'_> {
     /// (dotty's `PostTyper.inJavaAnnot`).
     pub fn uncheck_java_annotation_news(&mut self, annot: NodeId) {
         let news = self.ast.subtrees(annot, &|a, n| matches!(a.tree(n), S::New { .. }));
-        self.java_annotation_news.extend(news);
+        self.news.in_java_annotations.extend(news);
     }
 
     /// The `new` of annotation tree `annot`, the tree itself if it has none.

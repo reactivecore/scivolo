@@ -44,15 +44,15 @@ impl Typer<'_> {
         }
         if let Some(c) = self.u.class_symbol(tpe)
             && !self.is_abstract_type(tpe)
-            && !self.unchecked_news.contains(&id)
+            && !self.news.unchecked.contains(&id)
         {
             let flags = self.u.symbol(c).flags;
-            if let Some(&annot) = self.annotation_news.get(&id)
+            if let Some(&annot) = self.news.of_annotations.get(&id)
                 && self.u.classfile_retention(c).is_some()
             {
                 self.uncheck_java_annotation_news(annot);
             }
-            if (flags.has(TRAIT) || flags.has(ABSTRACT)) && !self.java_annotation_news.contains(&id) {
+            if (flags.has(TRAIT) || flags.has(ABSTRACT)) && !self.news.in_java_annotations.contains(&id) {
                 let name = self.u.symbol(c).name.clone();
                 let span = self.tpd.span(tpt);
                 self.post_typer_error(span, super::errors::cannot_instantiate(&name, flags.has(TRAIT)));
