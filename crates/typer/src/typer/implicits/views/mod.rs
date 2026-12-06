@@ -31,7 +31,7 @@ pub use open_views::ViewProto;
 pub use plain_args::is_plain_arg;
 pub use qualifier::QualifierView;
 
-use super::super::Typer;
+use super::super::{Refusal, Typer};
 use super::candidates::Candidate;
 use super::rank::fitting;
 use super::ranking::{compare, most_specific};
@@ -39,6 +39,12 @@ use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use view_kinds::{ViewKind, offers_extension, view_kind};
 use widened::{beats_widened, best_widened};
+
+/// The refusal of a view search that finds an implicit value with an extension method where it
+/// takes only a conversion.
+const VALUE_EXTENSION: Refusal = Refusal::gap("extension method of an implicit value");
+/// The refusal of a view search with several conversions none of which is most specific.
+const AMBIGUOUS_VIEWS: Refusal = Refusal::gap("ambiguous implicit conversions");
 
 /// What a view search found: a converted tree, or an implicit value with the extension method a
 /// selection names.
@@ -65,22 +71,17 @@ pub struct ViewSearch<'a> {
 impl Typer<'_> {
     /// Converts `tree` to fit `goal` by the implicit conversion the search selects, as `1` to
     /// `BigInt(1)` for an expected `BigInt`; `None` if none applies.
-    pub fn converted(
-        &mut self,
-        tree: TNodeId,
-        goal: Goal,
-        ctx: Ctx,
-    ) -> Result<Option<TNodeId>, &'static str> {
+    pub fn converted(&mut self, tree: TNodeId, goal: Goal, ctx: Ctx) -> Result<Option<TNodeId>, Refusal> {
         match self.viewed(tree, goal, ctx)? {
             Some(Viewed::Converted(t)) => Ok(Some(t)),
-            Some(Viewed::Extension(_)) => Err("extension method of an implicit value"),
+            Some(Viewed::Extension(_)) => Err(VALUE_EXTENSION),
             None => Ok(None),
         }
     }
 
     /// Converts `tree` to fit `goal` by the implicit conversion the search selects, or finds the
     /// implicit value with the extension method a member goal names; `None` if neither applies.
-    pub fn viewed(&mut self, tree: TNodeId, goal: Goal, ctx: Ctx) -> Result<Option<Viewed>, &'static str> {
+    pub fn viewed(&mut self, tree: TNodeId, goal: Goal, ctx: Ctx) -> Result<Option<Viewed>, Refusal> {
         ViewSearch::new(tree, goal, ctx).run(self)
     }
 }
@@ -93,7 +94,7 @@ impl<'a> ViewSearch<'a> {
     /// Finds the conversion or extension container of the first group of candidates that gives
     /// one; within a group the only one, else the most specific, a conversion of the constant
     /// tree's own type above one of its widened type.
-    fn run(self, t: &mut Typer<'_>) -> Result<Option<Viewed>, &'static str> {
+    fn run(self, t: &mut Typer<'_>) -> Result<Option<Viewed>, Refusal> {
         let (goal, ctx) = (self.goal, self.ctx);
         let from = t.zonk(t.tpd.tpe(self.tree));
         if let Goal::Conform(pt) = goal
@@ -146,19 +147,20 @@ impl<'a> ViewSearch<'a> {
                         return Ok(Some(Viewed::Extension(c)));
                     }
                     if !found.iter().chain(&widened).any(|&v| compare(t, v, c, ctx) == Some(1)) {
-                        return Err("implicit conversion beside an extension method of an implicit value");
+                        return Err(Refusal::gap(
+                            "implicit conversion beside an extension method of an implicit value",
+                        ));
                     }
                 }
             }
-            let ambiguous = "ambiguous implicit conversions";
             let winner = match (&found[..], &widened[..]) {
                 ([], []) => continue,
                 ([c], _) | ([], [c]) => *c,
-                ([], _) => best_widened(t, &widened).ok_or(ambiguous)?,
-                _ => most_specific(t, &found, ctx).ok_or(ambiguous)?,
+                ([], _) => best_widened(t, &widened).ok_or(AMBIGUOUS_VIEWS)?,
+                _ => most_specific(t, &found, ctx).ok_or(AMBIGUOUS_VIEWS)?,
             };
             if found.contains(&winner) && !beats_widened(t, winner, &widened) {
-                return Err(ambiguous);
+                return Err(AMBIGUOUS_VIEWS);
             }
             let widen = widened.contains(&winner);
             let after = t.fresh.counters();

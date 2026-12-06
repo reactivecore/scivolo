@@ -3,12 +3,13 @@
 //! The size of a type and the symbols it is built from, which the divergence check compares
 //! (dotty's `typeSize`, `coveringSet`, their `TypeSizeAccumulator` and `CoveringSetAccumulator`).
 
+use super::super::Refusal;
 use super::super::type_ops::TypeOps;
 use super::covering::cover;
 use tasty::{Binder, ParamList, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 
 /// The refusal of a divergence check of a type the measures do not cover.
-pub const OUTSIDE: &str = "divergence check of a type outside the subset";
+pub const OUTSIDE: Refusal = Refusal::gap("divergence check of a type outside the subset");
 
 /// dotty's `typeSize` and `coveringSet`.
 #[derive(Clone, PartialEq)]
@@ -18,7 +19,7 @@ pub struct Measure {
 }
 
 impl Measure {
-    pub fn of(ty: &mut TypeOps<'_>, tpe: TypeId) -> Result<Measure, &'static str> {
+    pub fn of(ty: &mut TypeOps<'_>, tpe: TypeId) -> Result<Measure, Refusal> {
         let tpe = ty.zonk(tpe);
         let size = type_size(ty, 0, tpe, &mut Walk::default())?;
         let mut covering = Vec::new();
@@ -68,7 +69,7 @@ impl Walk {
 /// prefix, arguments and operands, the parameter types or bounds of a method, polymorphic type or
 /// type lambda and its result, a match type's bound, scrutinee and cases, a skolem's type, a
 /// flexible `T?` as `T | Null`.
-pub fn parts(u: &mut Universe, t: TypeId) -> Result<Vec<TypeId>, &'static str> {
+pub fn parts(u: &mut Universe, t: TypeId) -> Result<Vec<TypeId>, Refusal> {
     if u.package_of(t).is_some() {
         return Ok(Vec::new());
     }
@@ -129,7 +130,7 @@ pub fn reduced_bounds(ty: &mut TypeOps<'_>, v: VarId) -> [TypeId; 2] {
     })
 }
 
-fn type_size(ty: &mut TypeOps<'_>, n: u32, tpe: TypeId, walk: &mut Walk) -> Result<u32, &'static str> {
+fn type_size(ty: &mut TypeOps<'_>, n: u32, tpe: TypeId, walk: &mut Walk) -> Result<u32, Refusal> {
     if let Some(d) = alias_of(ty.u, tpe) {
         return type_size(ty, n, d, walk);
     }

@@ -126,7 +126,7 @@ impl Typer<'_> {
             let meth = self.tpd.sym(self.tpd.meth_part(f));
             let _ = self.constrain_applied_result(meth, info, pt);
         }
-        self.with_using_args(f, false, ctx)
+        Ok(self.with_using_args(f, false, ctx)?)
     }
 
     /// The span of the name of selection `id` from `qual` (dotty's `Select.nameSpan`).

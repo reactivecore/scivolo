@@ -116,7 +116,7 @@ impl Typer<'_> {
         } else {
             call
         };
-        self.cast_to_captured(boxed, tpe).unwrap_or_else(|what| self.unsupported_tree(at, what))
+        self.cast_to_captured(boxed, tpe).unwrap_or_else(|what| self.unsupported_tree(at, what.text))
     }
 
     /// Tells whether `t` mentions a `this` or the `this` of a recursive type, as a path-dependent

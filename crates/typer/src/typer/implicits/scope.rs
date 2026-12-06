@@ -4,7 +4,7 @@
 //! the companions of the classes of its parts and of their base classes, and of the values on
 //! their prefix paths.
 
-use super::super::Typer;
+use super::super::{Refusal, Typer};
 use super::candidates::{Candidate, implicit_members};
 use super::parts::Parts;
 use tasty::{SymbolId, Type, TypeId, Universe};
@@ -26,7 +26,7 @@ impl Typer<'_> {
     /// The implicits of the companions of the classes `t` refers to, those of the objects it
     /// refers to, those of their base classes, and those of the stable values their prefixes go
     /// through.
-    pub fn implicit_scope(&mut self, t: TypeId) -> Result<Vec<Candidate>, &'static str> {
+    pub fn implicit_scope(&mut self, t: TypeId) -> Result<Vec<Candidate>, Refusal> {
         Ok(ImplicitScope::of(self, t)?.implicits)
     }
 }
@@ -34,7 +34,7 @@ impl Typer<'_> {
 impl ImplicitScope {
     /// `implicit_scope` of `tpe` with the containers; `Err` if a companion with implicits or
     /// extension methods cannot be referenced.
-    pub fn of(t: &mut Typer<'_>, tpe: TypeId) -> Result<ImplicitScope, &'static str> {
+    pub fn of(t: &mut Typer<'_>, tpe: TypeId) -> Result<ImplicitScope, Refusal> {
         let mut ty = t.types();
         let tpe = ty.zonk(tpe);
         let parts = Parts::of(&mut ty, tpe);
@@ -50,12 +50,7 @@ impl ImplicitScope {
 
     /// Adds the implicits of the companions of class `c` and its base classes, of Scala.js's
     /// `UnitOps` for `Unit` where the library has it, and of `prefix`.
-    fn add_class(
-        &mut self,
-        t: &mut Typer<'_>,
-        c: SymbolId,
-        prefix: Option<TypeId>,
-    ) -> Result<(), &'static str> {
+    fn add_class(&mut self, t: &mut Typer<'_>, c: SymbolId, prefix: Option<TypeId>) -> Result<(), Refusal> {
         let class_ref = match prefix {
             Some(p) => t.u.intern_type(Type::Sym(Some(p), c)),
             None => crate::defn::type_ref(t.u, c),
@@ -93,7 +88,7 @@ impl ImplicitScope {
                     match path {
                         Some(p) => (module, t.u.intern_type(Type::Sym(Some(p), module))),
                         None if holds_implicits(t, module) => {
-                            return Err("implicit scope with an inner companion out of reach");
+                            return Err(Refusal::gap("implicit scope with an inner companion out of reach"));
                         }
                         None => continue,
                     }
@@ -118,12 +113,7 @@ impl ImplicitScope {
     }
 
     /// Adds the implicits of abstract or opaque type `s`'s companion, and of `prefix`.
-    fn add_anchor(
-        &mut self,
-        t: &mut Typer<'_>,
-        s: SymbolId,
-        prefix: Option<TypeId>,
-    ) -> Result<(), &'static str> {
+    fn add_anchor(&mut self, t: &mut Typer<'_>, s: SymbolId, prefix: Option<TypeId>) -> Result<(), Refusal> {
         if let Some(p) = prefix {
             self.add_static_module(t, p);
             self.add_path(t, p)?;
@@ -138,7 +128,7 @@ impl ImplicitScope {
                 _ => None,
             });
             let (Some(p), Some(class)) = (path, t.u.module_class(m)) else {
-                return Err("implicit scope of an abstract or opaque type with a companion");
+                return Err(Refusal::gap("implicit scope of an abstract or opaque type with a companion"));
             };
             let module_ref = t.u.intern_type(Type::Sym(Some(p), m));
             self.add_members(t, class, module_ref);

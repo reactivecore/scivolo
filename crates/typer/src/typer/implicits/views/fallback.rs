@@ -5,7 +5,7 @@
 
 use super::super::super::extension_calls::extension_ctx;
 use super::super::super::idents::Found;
-use super::super::super::{Pt, Typer};
+use super::super::super::{Pt, Refusal, Typer};
 use super::{Goal, Viewed};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
@@ -74,7 +74,7 @@ impl Typer<'_> {
         name: TName,
         pt: Pt,
         ctx: Ctx,
-    ) -> Result<Option<TNodeId>, &'static str> {
+    ) -> Result<Option<TNodeId>, Refusal> {
         let text = self.text(name.name).to_owned();
         if text == nme::CONSTRUCTOR {
             return Ok(None);
