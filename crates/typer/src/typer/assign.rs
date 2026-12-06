@@ -88,9 +88,9 @@ impl Typer<'_> {
             return self.typed_apply(update, select, args, Pt::Any, ctx);
         }
         let lhs_tree = lhs;
-        let outer = self.dynamic_lhs.replace(lhs);
+        let outer = self.dynamic.lhs.replace(lhs);
         let lhs = self.typed(lhs, Pt::Any, ctx.with_mode(ctx.mode.with(Mode::ASSIGNMENT_LHS)));
-        self.dynamic_lhs = outer;
+        self.dynamic.lhs = outer;
         if self.is_pending_dynamic(lhs) {
             return self.typed_dynamic_assign(lhs, rhs, pt, ctx);
         }

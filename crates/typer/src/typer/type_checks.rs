@@ -63,8 +63,8 @@ impl Typer<'_> {
         });
         self.u.set_owner(dummy, ctx.owner);
         self.u.set_info(dummy, tasty::ANY);
-        let (mark, erasure_mark) = (self.diags.items.len(), self.erasure_diags.items.len());
-        let (expansion_mark, deferred_mark) = (self.expansion_errors.len(), self.deferred_marks());
+        let (mark, erasure_mark) = (self.diags.items.len(), self.late.erasure.items.len());
+        let (expansion_mark, deferred_mark) = (self.late.expansions.len(), self.deferred_marks());
         let outer = (self.unsupported.take(), self.checked_code.replace((block, None)));
         let typed = self.typed(block, Pt::Any, ctx.with_owner(dummy));
         self.report_deferred_errors_since(typed, deferred_mark, mark);
@@ -76,7 +76,7 @@ impl Typer<'_> {
             None => code_errors(&self.diags.items[mark..], ErrorKind::Typer),
             Some(_) => None,
         };
-        self.expansion_errors.truncate(expansion_mark);
+        self.late.expansions.truncate(expansion_mark);
         let undone = refused.is_none() && self.diags.items[end..].iter().any(|d| d.level == Level::Error);
         if errors == 0 && self.unsupported.is_none() {
             let span = self.ast.span(block);
@@ -87,7 +87,7 @@ impl Typer<'_> {
             *first = Some(first.unwrap_or(mark).min(f).min(mark));
         }
         self.retract_checked_code_diags(mark);
-        self.erasure_diags.items.truncate(erasure_mark);
+        self.late.erasure.items.truncate(erasure_mark);
         if errors > 0 {
             return Err(listed);
         }

@@ -86,7 +86,7 @@ pub fn report_override_error(
         Span::new(point, point, point)
     });
     let id = MessageId { code: ErrorMessageId::OverrideError, kind: "Declaration", explained: false };
-    t.refchecks_errors.push((at, Message { text, id: Some(id) }));
+    t.refchecks_error(at, Message { text, id: Some(id) });
 }
 
 /// Why member `d` may not override member `m` of a base class, if it may not: `m` is an

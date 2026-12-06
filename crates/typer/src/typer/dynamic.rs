@@ -9,9 +9,24 @@ use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
+use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::constant::Constant;
 use syntax::ast::{List, NodeId, Span, TName, Tree};
 use syntax::config::Features;
+
+/// The dynamic and structural selections pending while a unit is typed.
+#[derive(Default)]
+pub struct Selections {
+    /// The pending dynamic calls, by their placeholder trees.
+    pub calls: FxHashMap<TNodeId, DynamicCall>,
+    /// The selections written in the source that the `qual.selectDynamic` and like selections of
+    /// dynamic calls stand for, by the latter.
+    pub origins: FxHashMap<NodeId, NodeId>,
+    /// The selections of structural methods not rewritten to `applyDynamic` calls yet.
+    pub structural: FxHashSet<TNodeId>,
+    /// The left-hand side of the assignment being typed.
+    pub lhs: Option<NodeId>,
+}
 
 /// A selection over `Dynamic` left for the application or assignment around it (dotty's
 /// `TryDynamicCallType`).
@@ -52,7 +67,7 @@ impl Typer<'_> {
         }
         let call =
             DynamicCall { qual, name: text, span: self.ast.span(id), targs: Vec::new(), origin: Some(id) };
-        if matches!(pt, Pt::Fun(_) | Pt::PolyFun(_)) || self.dynamic_lhs == Some(id) {
+        if matches!(pt, Pt::Fun(_) | Pt::PolyFun(_)) || self.dynamic.lhs == Some(id) {
             return Some(self.pending_dynamic(call));
         }
         Some(self.typed_dynamic_select(call, pt, ctx))
@@ -79,7 +94,7 @@ impl Typer<'_> {
     /// and is not itself a dynamic call; an error where an extension method or an implicit
     /// conversion may supply `apply` (dotty's `tryExt` before `tryDynamic`).
     pub fn dynamic_apply_insertion(&mut self, f: TNodeId, ctx: Ctx) -> Result<Option<TNodeId>, &'static str> {
-        if self.is_dynamic_call(f) || !self.derives_dynamic(f) {
+        if self.is_dynamic_expansion(f, true) || !self.derives_dynamic(f) {
             return Ok(None);
         }
         if self.supplied_otherwise(f, nme::APPLY, ctx)? {
@@ -91,12 +106,7 @@ impl Typer<'_> {
     }
 
     /// Whether `f` is a dynamic call, possibly applied to the implicit arguments of the context
-    /// functions it results in, the innermost `apply` inserted (dotty's `isDynamicExpansion`).
-    fn is_dynamic_call(&self, f: TNodeId) -> bool {
-        self.is_dynamic_expansion(f, true)
-    }
-
-    /// `is_dynamic_call` for `f` whose `apply` is `synthetic`.
+    /// functions it results in, the innermost `apply` `synthetic` (dotty's `isDynamicExpansion`).
     fn is_dynamic_expansion(&self, f: TNodeId, synthetic: bool) -> bool {
         let callee = self.tpd.meth_part(f);
         let Some(m) = self.tpd.sym(callee) else { return false };
@@ -154,20 +164,20 @@ impl Typer<'_> {
         let name = TName { name: self.name(&call.name), is_type: false };
         let tpe = self.u.intern_type(tasty::Type::Error);
         let tree = self.tpd.node(T::Select { qualifier: call.qual, name }, call.span, Some(tpe), None);
-        self.dynamic_calls.insert(tree, call);
+        self.dynamic.calls.insert(tree, call);
         tree
     }
 
     /// Whether `f` is a pending dynamic call.
     pub fn is_pending_dynamic(&self, f: TNodeId) -> bool {
-        self.dynamic_calls.contains_key(&f)
+        self.dynamic.calls.contains_key(&f)
     }
 
     /// Refuses the pending dynamic calls no application or assignment took, at the smallest, and
     /// the structural methods no application rewrote.
     pub fn check_dynamic_calls(&mut self) {
         let smallest =
-            self.dynamic_calls.values().map(|c| c.span).min_by_key(|s| (s.end() - s.start(), s.start()));
+            self.dynamic.calls.values().map(|c| c.span).min_by_key(|s| (s.end() - s.start(), s.start()));
         if let Some(span) = smallest {
             self.unsupported_at(span, "Dynamic member applied through another tree");
         }
@@ -177,10 +187,10 @@ impl Typer<'_> {
     /// Pending call `f` applied to type arguments `targs`: still pending under an application,
     /// `qual.selectDynamic[targs]("name")` otherwise.
     pub fn dynamic_type_apply(&mut self, f: TNodeId, targs: Vec<NodeId>, pt: Pt, ctx: Ctx) -> TNodeId {
-        let mut call = self.dynamic_calls.remove(&f).expect("pending dynamic call");
+        let mut call = self.dynamic.calls.remove(&f).expect("pending dynamic call");
         call.targs = targs;
         if matches!(pt, Pt::Fun(_)) {
-            self.dynamic_calls.insert(f, call);
+            self.dynamic.calls.insert(f, call);
             return f;
         }
         self.typed_dynamic_select(call, pt, ctx)
@@ -199,7 +209,7 @@ impl Typer<'_> {
     /// `typedDynamicApply`): `qual.applyDynamic("name")(args)`, or with named arguments
     /// `qual.applyDynamicNamed("name")(("x", a), ("", b))`.
     pub fn dynamic_apply(&mut self, id: NodeId, f: TNodeId, proto: usize, pt: Pt, ctx: Ctx) -> TNodeId {
-        let call = self.dynamic_calls.remove(&f).expect("pending dynamic call");
+        let call = self.dynamic.calls.remove(&f).expect("pending dynamic call");
         let args = self.protos[proto].args.clone();
         let named = args.iter().any(|&a| matches!(self.ast.tree(a), Tree::NamedArg { .. }));
         if !named {
@@ -232,7 +242,7 @@ impl Typer<'_> {
     /// Pending call `lhs` assigned `rhs`, typed for `pt` (dotty's `typedDynamicAssign`):
     /// `qual.updateDynamic("name")(rhs)`.
     pub fn typed_dynamic_assign(&mut self, lhs: TNodeId, rhs: NodeId, pt: Pt, ctx: Ctx) -> TNodeId {
-        let call = self.dynamic_calls.remove(&lhs).expect("pending dynamic call");
+        let call = self.dynamic.calls.remove(&lhs).expect("pending dynamic call");
         let fun = self.core_dynamic(&call, nme::UPDATE_DYNAMIC);
         self.typed_dynamic_call(fun, &[rhs], pt, ctx)
     }
@@ -265,7 +275,7 @@ impl Typer<'_> {
         let mut fun = self.ast.node(Tree::Select { qualifier, name });
         self.ast.with_span(fun, call.span);
         if let Some(origin) = call.origin {
-            self.dynamic_origins.insert(fun, origin);
+            self.dynamic.origins.insert(fun, origin);
         }
         if !call.targs.is_empty() {
             let span = self.envelope(call.span, &call.targs);

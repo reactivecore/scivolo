@@ -41,7 +41,7 @@ impl OverrideChecks {
             let at = member_point(t, d).unwrap_or(self.span);
             let msg = format!("cannot override val parameter {}", located(t, m));
             match severity {
-                Severity::Error => t.refchecks_errors.push((at, msg.into())),
+                Severity::Error => t.refchecks_error(at, msg),
                 Severity::Warning => t.warning_at(at, msg),
             }
         }

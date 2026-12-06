@@ -9,16 +9,16 @@ use syntax::ast::Span;
 use tasty::SymbolId;
 
 impl Units {
-    /// Pickles the top-level classes of typed source files `files` of `typer.sources` into `out` if
+    /// Pickles the top-level classes of typed source files `files` of `typer.files` into `out` if
     /// `pickles_tasty`; a refusal at each file refused, or in `unpickled` if set, none for an error
     /// type while another file is refused or has type errors.
     pub fn pickle_files(&mut self, typer: &mut Typer, files: &[TNodeId], out: &mut Vec<Pickled>) {
         if !self.pickles_tasty {
             return;
         }
-        let sources = std::mem::take(&mut typer.sources);
+        let sources = std::mem::take(&mut typer.files.sources);
         self.pickle_sources(typer, &sources, files, out);
-        typer.sources = sources;
+        typer.files.sources = sources;
     }
 
     fn pickle_sources(
@@ -60,7 +60,7 @@ fn pickle_one(
     let Some((file, base)) = sources.get(index) else {
         return Err((at, "a file without its source"));
     };
-    let cfg = typer.file_cfgs.get(index);
+    let cfg = typer.files.cfgs.get(index);
     let scala2 = cfg.map_or(typer.scala2, |c| c.source_version.is_scala2());
     let compact_annotations = cfg.map_or(!scala2, |c| c.source_version.enables_compact_annotation());
     let features = cfg.map_or(typer.features, |c| c.features);

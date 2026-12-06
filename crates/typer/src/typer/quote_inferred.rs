@@ -17,7 +17,7 @@ impl Typer<'_> {
         self.ast.exists_subtree(self.unit, &|a, n| {
             let in_file = |n| {
                 let span = a.span(n);
-                !span.exists() || self.file_of(span) == self.file
+                !span.exists() || self.file_of(span) == self.files.current
             };
             match *a.tree(n) {
                 Tree::CapturesAndResult { .. } | Tree::UseRef { .. } => in_file(n),
