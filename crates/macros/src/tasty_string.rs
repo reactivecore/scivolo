@@ -3,15 +3,16 @@
 //! The TASTy of a pickled quote from its string form (dotty's `TastyString.unpickle`): Base64.
 
 use crate::host::Host;
-use crate::reflect::{Fallible, internal};
+use crate::reflect::Fallible;
 use tasty::TypeId;
+use typer::Refusal;
 
 impl Host {
     /// The bytes of `pickled` and the types numbered `types`.
     pub fn decoded(&self, pickled: &str, types: &[u32]) -> Fallible<(Vec<u8>, Vec<TypeId>)> {
-        let bytes = decode(pickled).ok_or(internal("a quote not in Base64"))?;
+        let bytes = decode(pickled).ok_or(Refusal::internal("a quote not in Base64"))?;
         let types: Result<Vec<TypeId>, _> = types.iter().map(|&t| self.type_of(t)).collect();
-        Ok((bytes, types.map_err(|_| internal("a quote of an unknown type"))?))
+        Ok((bytes, types.map_err(|_| Refusal::internal("a quote of an unknown type"))?))
     }
 }
 

@@ -27,7 +27,7 @@ impl<'a> Args<'a> {
 }
 
 /// The refusal of an operation with fewer numbers than it takes.
-pub const NO_ARGUMENTS: Refusal = super::internal("a quotes.reflect operation without its arguments");
+pub const NO_ARGUMENTS: Refusal = Refusal::internal("a quotes.reflect operation without its arguments");
 
 /// A kind of argument and how to decode it.
 pub trait Decode {

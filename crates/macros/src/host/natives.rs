@@ -1,7 +1,6 @@
 //! The host as the VM's natives of `QuoteHost` reach it.
 
 use super::{Expr, Host, Unpickled};
-use crate::reflect::internal;
 use typer::unpickle::{Quote, QuotedType, quote, quoted_type};
 
 /// The refusals of the natives become `Unsupported` exceptions with their text, which record
@@ -58,7 +57,7 @@ impl vm::QuoteHost for Host {
             }
             return Ok(());
         }
-        Err(internal("a quote hole filled with an unknown expression").text)
+        Err("a quote hole filled with an unknown expression")
     }
 
     fn match_pattern(&mut self, scrutinee: u32, pattern: u32) -> Result<u32, &'static str> {

@@ -7,7 +7,7 @@ mod settings;
 mod type_numbers;
 
 use crate::Tables;
-use crate::reflect::{Fallible, internal};
+use crate::reflect::Fallible;
 pub use settings::Settings;
 use syntax::ast::Span;
 use syntax::names::{FreshNames, Names};
@@ -137,7 +137,7 @@ impl Host {
 
     /// The tree of expression `expr`, a quote's with its holes open.
     pub fn tree(&self, expr: u32) -> Fallible<TNodeId> {
-        match self.exprs.get(expr as usize).ok_or(internal("an Expr the frontend did not make"))? {
+        match self.exprs.get(expr as usize).ok_or(Refusal::internal("an Expr the frontend did not make"))? {
             Expr::Tree(t) | Expr::Quote(Unpickled { root: t, .. }) => Ok(*t),
         }
     }

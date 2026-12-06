@@ -1,7 +1,8 @@
 //! The holes of the macro's quotes that implicit searches run in.
 
 use super::{Expr, Host};
-use crate::reflect::{Fallible, internal};
+use crate::reflect::Fallible;
+use typer::Refusal;
 use typer::tpd::TNodeId;
 
 impl Host {
@@ -20,6 +21,6 @@ impl Host {
             Some(Expr::Quote(q)) => q.holes.get(hole as u32 as usize).map(|h| (q.root, h.placeholder)),
             _ => None,
         };
-        found.ok_or(internal("an implicit search in a hole the frontend did not make"))
+        found.ok_or(Refusal::internal("an implicit search in a hole the frontend did not make"))
     }
 }

@@ -2,9 +2,10 @@
 //! that leaves a type as it is answers the `TypeRepr` it was given.
 
 use super::Host;
-use crate::reflect::{Fallible, internal};
+use crate::reflect::Fallible;
 use syntax::ast::Span;
 use tasty::TypeId;
+use typer::Refusal;
 
 impl Host {
     /// Numbers type `t`, with the number it already has if it has one.
@@ -42,7 +43,7 @@ impl Host {
         if self.class_term_refs.contains_key(&id) {
             return Err(crate::reflect::CLASS_TERM_REF);
         }
-        self.types.get(id as usize).copied().ok_or(internal("a Type the frontend did not make"))
+        self.types.get(id as usize).copied().ok_or(Refusal::internal("a Type the frontend did not make"))
     }
 
     fn push_type(&mut self, t: TypeId) -> u32 {
