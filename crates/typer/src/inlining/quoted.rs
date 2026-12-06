@@ -4,9 +4,9 @@
 //! and `spliceTypes` after unpickling): each quote copied with its holes filled and its spliced
 //! types replaced, also where a tree the macro built holds it.
 
-use super::copy::TreeTypeMap;
 use super::macros::{Expanded, Quoted};
 use super::{Inlining, Unsupported};
+use crate::tpd::TreeTypeMap;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;

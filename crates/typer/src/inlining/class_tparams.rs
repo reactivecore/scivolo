@@ -4,7 +4,7 @@
 //! expansion (dotty's `paramProxy` entries of `registerType`).
 
 use super::Inlining;
-use super::copy::TreeTypeMap;
+use crate::tpd::TreeTypeMap;
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::SymbolId;
 

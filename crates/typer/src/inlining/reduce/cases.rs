@@ -5,7 +5,7 @@
 
 use super::Reducer;
 use crate::inlining::Unsupported;
-use crate::inlining::copy::TreeTypeMap;
+use crate::tpd::TreeTypeMap;
 use crate::tpd::{MatchKind, TNodeId, Tree as T};
 use syntax::ast::constant::Constant as C;
 use tasty::{SymbolId, Type, TypeId};
