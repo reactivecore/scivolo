@@ -32,14 +32,14 @@ impl Typer<'_> {
     }
 
     /// Whether dotty's `I found:` note for the failed search of `summonInline[formal]` in `ctx`
-    /// cannot be rebuilt and its message has no other addendum: an inline method is among the
-    /// implicits dotty tries, as Tapir's `derivedEnumerationValue[T <: Enumeration#Value]`, whose
-    /// failure dotty sizes by its expansion, and dotty suggests no import.
+    /// cannot be rebuilt and its message has no other addendum: an inline method that fits but for
+    /// its bounds is among the implicits dotty tries, as Tapir's
+    /// `derivedEnumerationValue[T <: Enumeration#Value]`, whose failure dotty sizes by its
+    /// expansion, and dotty suggests no import.
     pub fn found_note_unknown(&mut self, formal: TypeId, ctx: Ctx) -> bool {
         let Some(c) = self.searched_class(formal) else { return false };
         let Some(suppliers) = self.suppliers(formal, c, ctx) else { return false };
-        let mut tried = suppliers.found.iter().map(|&(s, _)| s).chain(suppliers.bounded.iter().copied());
-        !suppliers.suggested && tried.any(|s| self.u.symbol(s).flags.has(INLINE))
+        !suppliers.suggested && suppliers.bounded.iter().any(|&s| self.u.symbol(s).flags.has(INLINE))
     }
 
     /// Whether the search of implicit argument `arg`, fully defined, fails at `at` in `ctx`: no

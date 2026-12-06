@@ -53,6 +53,14 @@ const CASES: &[(&str, &str)] = &[
         "typeCheckErrors of code with errors it cannot list",
     ),
     (
+        "trait D[T]; @annotation.implicitNotFound(\"No Sc for ${T}\") trait Sc[T]; \
+         object Sc { implicit inline def va[T](implicit d: D[Sc[T]]): Sc[T] = null; \
+         implicit def un[T](implicit d: D[Sc[T]]): Sc[T] = null; \
+         inline def derived[T]: Sc[T] = summonInline[Sc[T]] }; \
+         object O { def g = testing.typeCheckErrors(\"Sc.derived[Int]\") }",
+        "typeCheckErrors of code with errors it cannot list",
+    ),
+    (
         "@annotation.implicitNotFound(\"No Sh for ${T}\") trait Sh[T]; \
          object O { def f(using Sh[Int]) = 1; def g = testing.typeCheckErrors(\"f\") }",
         "typeCheckErrors of code with errors it cannot list",
