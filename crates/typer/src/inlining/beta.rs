@@ -196,7 +196,7 @@ impl Inlining<'_> {
             flags: Flags::default(),
             target: None,
             is_extern: false,
-            derived: false,
+            name_kind: self.u.symbol(p).name_kind,
             decls: Vec::new(),
             tree: None,
         });
@@ -241,7 +241,7 @@ impl Inlining<'_> {
             flags: Flags::default().with(SYNTHETIC),
             target: None,
             is_extern: false,
-            derived: false,
+            name_kind: self.u.symbol(p).name_kind,
             decls: Vec::new(),
             tree: None,
         });

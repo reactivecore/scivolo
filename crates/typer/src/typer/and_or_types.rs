@@ -15,8 +15,14 @@ impl Typer<'_> {
             if entered(self.u, self.defn.scala, name, Kind::Type).is_some() {
                 continue;
             }
-            let s =
-                self.syms.define(self.u, name, Kind::Type, self.defn.scala, syntax::ast::flags::SYNTHETIC);
+            let s = self.syms.define(
+                self.u,
+                self.names,
+                name,
+                Kind::Type,
+                self.defn.scala,
+                syntax::ast::flags::SYNTHETIC,
+            );
             let alias = crate::special::and_or_alias(self.u, and);
             self.u.set_info(s, alias);
         }

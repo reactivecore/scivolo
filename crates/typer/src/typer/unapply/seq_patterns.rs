@@ -76,7 +76,7 @@ impl UnapplyPattern {
         }
 
         let flags = syntax::ast::flags::CASE.to_term_flags();
-        let sym = t.syms.define(t.u, &text, Kind::Val, self.ctx.owner, flags);
+        let sym = t.syms.define(t.u, t.names, &text, Kind::Val, self.ctx.owner, flags);
         t.u.set_info(sym, seq);
         t.levels.enter(self.ctx.level, &text, sym);
         let tpe = t.u.intern_type(Type::Sym(None, sym));

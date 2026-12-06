@@ -184,7 +184,7 @@ fn mapped_alternative(t: &mut Typer, alt: SymbolId, info: TypeId, skipped: usize
         flags: s.flags,
         target: s.target.clone(),
         is_extern: s.is_extern,
-        derived: s.derived,
+        name_kind: s.name_kind,
         decls: Vec::new(),
         tree: None,
     });

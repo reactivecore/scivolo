@@ -46,7 +46,7 @@ fn load_all(u: &mut Universe) -> Vec<SymbolId> {
 }
 
 /// Every symbol of `u`, with its owner, name, kind, flags, run-time name, tree and whether it is
-/// extern and its name derived, in declaration order.
+/// extern and the kind of its name, in declaration order.
 fn symbols(u: &mut Universe) -> Vec<String> {
     let mut stack = load_all(u);
     let mut out = Vec::new();
@@ -55,14 +55,14 @@ fn symbols(u: &mut Universe) -> Vec<String> {
             let t = u.symbol(d);
             let owner = u.full_name(s);
             out.push(format!(
-                "{owner} {} {:?} {:?} {:?} {:?} {} {} {}",
+                "{owner} {} {:?} {:?} {:?} {:?} {} {:?} {}",
                 t.name,
                 t.kind,
                 t.flags,
                 t.target,
                 t.tree,
                 t.is_extern,
-                t.derived,
+                t.name_kind,
                 u.is_scala2(d)
             ));
             if t.kind != Kind::Package {

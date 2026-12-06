@@ -27,7 +27,7 @@ pub fn poly_instance(t: &mut Typer, info: TypeId, owner: SymbolId, rigid: bool) 
     for &n in &names {
         args.push(if rigid {
             let n = t.u.name(n).to_owned();
-            let s = t.syms.define(t.u, &n, Kind::TypeParam, owner, syntax::ast::flags::TYPE_PARAM);
+            let s = t.syms.define(t.u, t.names, &n, Kind::TypeParam, owner, syntax::ast::flags::TYPE_PARAM);
             t.u.unenter(s);
             t.u.intern_type(Type::Sym(None, s))
         } else {

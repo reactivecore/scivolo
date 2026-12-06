@@ -112,7 +112,7 @@ impl Typer<'_> {
                 |(v, _)| v.name,
             );
             let text = self.text(name).to_owned();
-            let sym = self.syms.define(self.u, &text, Kind::Type, ctx.owner, CASE);
+            let sym = self.syms.define(self.u, self.names, &text, Kind::Type, ctx.owner, CASE);
             if var.is_some() {
                 self.levels.enter(ctx.level, &text, sym);
             }

@@ -110,7 +110,7 @@ fn class_sig_name(u: &Universe, names: &Names, c: SymbolId) -> Name {
     let module = sym.kind == Kind::Class && sym.flags.has(OBJECT);
     let name = match sym.name.strip_suffix('$') {
         Some(n) if module => Name::utf8(n),
-        _ if sym.derived => local_name(u, names, c),
+        _ if sym.name_kind.is_derived() => local_name(u, names, c),
         _ => Name::utf8(&sym.name),
     };
     let mut fill = String::new();
@@ -219,7 +219,7 @@ mod tests {
             flags,
             target,
             is_extern: false,
-            derived: false,
+            name_kind: tasty::NameKind::Simple,
             decls,
             tree,
         })

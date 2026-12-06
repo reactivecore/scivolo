@@ -8,7 +8,7 @@ use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::{NodeId, Span};
 use syntax::names::Name;
-use tasty::SymbolId;
+use tasty::{NameKind, SymbolId};
 
 /// The `$N$` names met, in order, with their files, and the symbols defined with them.
 #[derive(Clone, Default)]
@@ -50,8 +50,10 @@ impl Typer<'_> {
     /// (dotty's `ContextFunctionParamName.fresh(name)`).
     pub fn context_param_number(&mut self, span: Span, name: &str) -> u32 {
         let fresh = self.fresh_name(span, name, names::name_kinds::CONTEXT_FUNCTION_PARAM);
-        let made = self.names.made_unique(self.text(fresh)).expect("a fresh name is made unique");
-        made.num
+        let NameKind::Unique { num, .. } = self.names.name_kind(self.text(fresh)) else {
+            unreachable!("a context closure parameter's fresh name is a unique name")
+        };
+        num
     }
 
     /// Meets the names of the pattern definition the namer enters at `stat`, if any.
@@ -97,16 +99,16 @@ impl Typer<'_> {
     pub fn renumber_uniques(&mut self) {
         let order = std::mem::take(&mut self.syms.uniques);
         let mut counts: FxHashMap<usize, usize> = FxHashMap::default();
-        let mut renamed: FxHashMap<(usize, Name), Name> = FxHashMap::default();
+        let mut renamed: FxHashMap<(usize, Name), (Name, u32)> = FxHashMap::default();
         for &(file, n) in &order.met {
             let count = counts.entry(file).or_default();
             *count += 1;
             let new = self.name(&format!("${count}$"));
             if new != n {
-                renamed.insert((file, n), new);
+                renamed.insert((file, n), (new, *count as u32));
             }
         }
-        let mut syms: FxHashMap<SymbolId, Name> = FxHashMap::default();
+        let mut syms: FxHashMap<SymbolId, (Name, u32)> = FxHashMap::default();
         for (s, file) in order.syms {
             let old = self.name(&self.u.symbol(s).name.clone());
             if let Some(&new) = renamed.get(&(file, old)) {
@@ -116,13 +118,15 @@ impl Typer<'_> {
         if syms.is_empty() {
             return;
         }
-        for (&s, &new) in &syms {
+        for (&s, &(new, num)) in &syms {
             let text = self.text(new).to_owned();
+            let kind = NameKind::unique(names::name_kinds::UNIQUE, num).unwrap_or_default();
             self.u.rename(s, &text);
+            self.u.set_name_kind(s, kind);
         }
         for i in 0..self.tpd.len() {
             let t = TNodeId::new(i);
-            let Some(&new) = self.tpd.sym(t).and_then(|s| syms.get(&s)) else { continue };
+            let Some(&(new, _)) = self.tpd.sym(t).and_then(|s| syms.get(&s)) else { continue };
             if let T::Ident { name }
             | T::Select { name, .. }
             | T::Bind { name, .. }

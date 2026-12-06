@@ -36,7 +36,7 @@ impl Unpickler<'_> {
             flags,
             target: None,
             is_extern: false,
-            derived: false,
+            name_kind: self.name_kind(id),
             decls: Vec::new(),
             tree: Some((self.file, id)),
         });
@@ -67,7 +67,7 @@ impl Unpickler<'_> {
                 flags: Flags::default(),
                 target: None,
                 is_extern: false,
-                derived: false,
+                name_kind: tasty::NameKind::Simple,
                 decls: Vec::new(),
                 tree: None,
             })

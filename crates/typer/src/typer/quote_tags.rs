@@ -73,7 +73,7 @@ impl Typer<'_> {
             let under = self.u.symbol(t).name.clone();
             let name = self.fresh_name(self.tpd.span(b), &under, names::name_kinds::PAT_MAT_GIVEN_VAR);
             let name = self.names.text(name).to_owned();
-            let given = self.syms.define(self.u, &name, Kind::Val, ctx.owner, GIVEN.or(CASE));
+            let given = self.syms.define(self.u, self.names, &name, Kind::Val, ctx.owner, GIVEN.or(CASE));
             let arg = self.u.intern_type(Type::Sym(None, t));
             let tycon = type_ref(self.u, class);
             let info = self.u.intern_applied(tycon, &[arg]);

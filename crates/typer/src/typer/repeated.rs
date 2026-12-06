@@ -97,6 +97,7 @@ impl Typer<'_> {
         }
         let c = self.syms.define(
             self.u,
+            self.names,
             names::nme::REPEATED_PARAM_CLASS,
             Kind::Class,
             self.defn.scala,

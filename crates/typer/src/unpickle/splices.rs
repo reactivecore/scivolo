@@ -70,6 +70,7 @@ impl Unpickler<'_> {
         let numbered = |n: &str| n.strip_prefix(&stem).is_some_and(|d| d.parse::<u32>().is_ok());
         let before = self.tpd.pattern_givens().filter(|&g| numbered(&self.u.symbol(g).name)).count();
         let name = format!("{stem}{}", before + 1);
+        let name_kind = tasty::NameKind::unique(names::name_kinds::PAT_MAT_GIVEN_VAR, before as u32 + 1);
         let given = self.u.define(Symbol {
             name,
             kind: Kind::Val,
@@ -77,7 +78,7 @@ impl Unpickler<'_> {
             flags: Flags::default().with(GIVEN).with(CASE),
             target: None,
             is_extern: false,
-            derived: false,
+            name_kind: name_kind.unwrap_or_default(),
             decls: Vec::new(),
             tree: None,
         });

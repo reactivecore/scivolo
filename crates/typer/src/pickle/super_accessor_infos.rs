@@ -78,7 +78,7 @@ mod tests {
             flags,
             target,
             is_extern: false,
-            derived: false,
+            name_kind: tasty::NameKind::Simple,
             decls,
             tree,
         })

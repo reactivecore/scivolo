@@ -27,7 +27,7 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> Option<TNodeId> {
         let refinement = self.refinement_class(ctx);
-        let owner = self.syms.define(self.u, nme::APPLY, Kind::Def, refinement, f::METHOD);
+        let owner = self.syms.define(self.u, self.names, nme::APPLY, Kind::Def, refinement, f::METHOD);
         let level = self.levels.push(Some(ctx.level), Level::Scope(Vec::new()));
         let lctx = Ctx { level, ..ctx };
         let (mut syms, mut trees, mut any_erased) = (Vec::new(), Vec::new(), false);
@@ -56,7 +56,7 @@ impl Typer<'_> {
             if synthetic {
                 flags = flags.or(f::SYNTHETIC);
             }
-            let s = self.syms.define(self.u, &name, Kind::Param, owner, flags.to_term_flags());
+            let s = self.syms.define(self.u, self.names, &name, Kind::Param, owner, flags.to_term_flags());
             self.u.set_info(s, tpe);
             self.levels.enter(level, &name, s);
             syms.push(s);

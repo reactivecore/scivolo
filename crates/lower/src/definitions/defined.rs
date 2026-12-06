@@ -39,7 +39,7 @@ pub fn java_static(u: &mut Universe, class: SymbolId, name: &str, kind: Kind, in
     s
 }
 
-/// A symbol defined outside TASTy.
+/// A symbol defined outside TASTy, the kind of its name as its spelling suggests.
 pub fn symbol(name: &str, kind: Kind, owner: SymbolId, flags: Flags) -> Symbol {
     Symbol {
         name: name.into(),
@@ -48,7 +48,7 @@ pub fn symbol(name: &str, kind: Kind, owner: SymbolId, flags: Flags) -> Symbol {
         flags,
         target: None,
         is_extern: false,
-        derived: false,
+        name_kind: syntax::names::spelled_name_kind(name),
         decls: Vec::new(),
         tree: None,
     }

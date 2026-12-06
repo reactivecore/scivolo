@@ -61,7 +61,7 @@ impl Universe {
                 flags: e.flags,
                 target: e.target,
                 is_extern: e.is_extern,
-                derived: e.derived,
+                name_kind: e.name_kind,
                 decls: Vec::new(),
                 tree: Some((file, e.tree)),
             });

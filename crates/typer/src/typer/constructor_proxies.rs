@@ -30,8 +30,9 @@ pub fn proxy_module(u: &mut Universe, c: SymbolId) -> Option<SymbolId> {
         let (name, owner) = (u.symbol(c).name.clone(), u.symbol(c).owner);
         let mut define = |name: String, kind| {
             let flags = Flags::default().with(OBJECT).with(SYNTHETIC);
-            let (target, decls, tree, is_extern, derived) = (None, Vec::new(), None, false, false);
-            let s = u.define(Symbol { name, kind, owner, flags, target, is_extern, derived, decls, tree });
+            let (target, decls, tree, is_extern) = (None, Vec::new(), None, false);
+            let name_kind = tasty::NameKind::Simple;
+            let s = u.define(Symbol { name, kind, owner, flags, target, is_extern, name_kind, decls, tree });
             u.unenter(s);
             s
         };

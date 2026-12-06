@@ -33,7 +33,8 @@ impl Typer<'_> {
         let class = self.refinement_class(ctx);
         let parent = self.u.class_ref(crate::defn::POLY_FUNCTION);
         self.u.set_parents(class, vec![parent]);
-        let owner = self.syms.define(self.u, nme::APPLY, Kind::Def, class, f::METHOD.or(f::SYNTHETIC));
+        let owner =
+            self.syms.define(self.u, self.names, nme::APPLY, Kind::Def, class, f::METHOD.or(f::SYNTHETIC));
         let (tparams, lctx) = match self.poly_type_params(targs, owner, ctx) {
             Ok(entered) => entered,
             Err(refused) => return refused,
@@ -54,7 +55,7 @@ impl Typer<'_> {
             if self.is_error(typed) {
                 return typed;
             }
-            let p = self.syms.define(self.u, &name, Kind::Param, owner, flags.to_term_flags());
+            let p = self.syms.define(self.u, self.names, &name, Kind::Param, owner, flags.to_term_flags());
             let tpe = self.tpd.tpe(typed);
             self.u.set_info(p, tpe);
             self.levels.enter(lctx.level, &name, p);
@@ -158,7 +159,7 @@ impl Typer<'_> {
             }
             let text = self.text(name.name).to_owned();
             let flags = self.ast.modifiers(mods).flags.or(f::TYPE_PARAM).to_type_flags();
-            let s = self.syms.define(self.u, &text, Kind::TypeParam, owner, flags);
+            let s = self.syms.define(self.u, self.names, &text, Kind::TypeParam, owner, flags);
             self.syms.by_tree.insert(p, s);
             self.levels.enter(level, &text, s);
             syms.push(s);
@@ -177,7 +178,14 @@ impl Typer<'_> {
     /// A synthetic method outside its owner's declarations, the owner of the parameters of a
     /// polymorphic function until its closure method exists.
     pub fn poly_apply_owner(&mut self, ctx: Ctx) -> SymbolId {
-        let owner = self.syms.define(self.u, nme::APPLY, Kind::Def, ctx.owner, f::METHOD.or(f::SYNTHETIC));
+        let owner = self.syms.define(
+            self.u,
+            self.names,
+            nme::APPLY,
+            Kind::Def,
+            ctx.owner,
+            f::METHOD.or(f::SYNTHETIC),
+        );
         self.u.unenter(owner);
         self.gadt.poly_owners.insert(owner);
         owner

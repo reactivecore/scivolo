@@ -754,7 +754,7 @@ fn opaque_aliases_through_this_are_remembered_per_comparison_owner() {
             flags,
             target: None,
             is_extern: false,
-            derived: false,
+            name_kind: tasty::NameKind::Simple,
             decls,
             tree: None,
         };

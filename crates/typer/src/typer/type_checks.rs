@@ -57,7 +57,7 @@ impl Typer<'_> {
             flags: Flags(1 << SYNTHETIC),
             target: None,
             is_extern: false,
-            derived: false,
+            name_kind: tasty::NameKind::Simple,
             decls: Vec::new(),
             tree: None,
         });

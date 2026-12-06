@@ -1,4 +1,5 @@
 use super::{Name, Names};
+use names::name_kinds::UNIQUE;
 use std::sync::Arc;
 
 /// The counters of the fresh names of each file of a unit, one per prefix (dotty's
@@ -21,26 +22,7 @@ pub struct UniqueName {
 }
 
 impl Names {
-    /// Determines how the name spelled `text` was made, if `FreshNames::next_unique` made it, only
-    /// so.
-    pub fn made_unique(&self, text: &str) -> Option<UniqueName> {
-        self.made.get(&self.find(text)?).copied().flatten()
-    }
-
-    /// Tells whether the name spelled `text`, with a `$`, is spelled so in the source and never
-    /// made by `FreshNames`.
-    pub fn is_written(&self, text: &str) -> bool {
-        self.find(text).is_some_and(|name| self.written.contains(&name) && !self.made.contains_key(&name))
-    }
-
-    /// Notes that `name` is spelled so in the source.
-    pub fn written(&mut self, name: Name) {
-        if self.text(name).contains('$') {
-            self.written.insert(name);
-        }
-    }
-
-    /// Records that `name` was made, not by `FreshNames::next_unique`.
+    /// Records that `name` was made, not as a unique name.
     fn record_made_plain(&mut self, name: Name) {
         self.made.insert(name, None);
     }
@@ -137,11 +119,12 @@ impl FreshNames {
         }
     }
 
-    /// Makes the next `$N$` (dotty's `UniqueName`).
+    /// Makes the next `$N$` (dotty's `UniqueName` of the empty name).
     pub fn unique(&mut self, names: &mut Names) -> Name {
         self.unique_count += 1;
         let name = names.intern(&format!("${}$", self.unique_count));
-        names.record_made_plain(name);
+        let under = names.intern("");
+        names.record_made(name, UniqueName { under, sep: UNIQUE, num: self.unique_count });
         self.uniques.push(name);
         name
     }
@@ -190,9 +173,11 @@ mod tests {
     }
 
     #[test]
-    fn names_made_and_written_are_made_and_those_made_in_two_ways_not_recorded() {
+    fn names_made_and_written_are_made_and_those_made_in_two_ways_spelled() {
         use crate::{config::Config, parse::Parser, source::SourceFile};
+        use names::name_kind::NameKind;
         use names::name_kinds::{CAN_THROW_EVIDENCE, INLINE_SCRUTINEE, UNIQUE};
+        let unique = |sep, num| NameKind::unique(sep, num).unwrap();
         let source = SourceFile::new("t", "object A { val `$scrutinee1` = 1; val `_$1` = 2; val `y$9` = 3 }");
         let mut names = Names::default();
         let mut p = Parser::new(&source, &mut names, Config::default());
@@ -203,11 +188,14 @@ mod tests {
         let again = fresh.next_unique(1, &mut names, "canThrow", UNIQUE);
         fresh.next_in(0, &mut names, "_$");
 
+        let tmp = fresh.unique(&mut names);
+
         assert_eq!(names.text(scrutinee), "$scrutinee1");
-        assert!(names.made_unique("$scrutinee1").is_some());
+        assert_eq!(names.name_kind("$scrutinee1"), unique(INLINE_SCRUTINEE, 1));
         assert_eq!((made, names.text(again)), (again, "canThrow$1"));
-        assert_eq!(names.made_unique("canThrow$1"), None);
-        assert!(!names.is_written("$scrutinee1") && !names.is_written("_$1"));
-        assert!(names.is_written("y$9"));
+        assert_eq!(names.name_kind("canThrow$1"), unique(UNIQUE, 1));
+        assert_eq!(names.name_kind("_$1"), unique("_$", 1));
+        assert_eq!(names.name_kind("y$9"), NameKind::Simple);
+        assert_eq!((names.text(tmp), names.name_kind("$1$")), ("$1$", unique(UNIQUE, 1)));
     }
 }

@@ -96,8 +96,11 @@ impl Typer<'_> {
         let setter = flags.has(MUTABLE) && flags.has(FIELDaccessor) && sym.name.ends_with("_=");
         let hidden =
             sym.owner == Some(self.defn.object) && !OBJECT_MEMBERS.split_whitespace().any(|m| m == sym.name);
-        let valid =
-            sym.name != nme::CONSTRUCTOR && !sym.derived && !setter && !flags.has(ARTIFACT) && !hidden;
+        let valid = sym.name != nme::CONSTRUCTOR
+            && !sym.name_kind.is_derived()
+            && !setter
+            && !flags.has(ARTIFACT)
+            && !hidden;
         let native = sym.kind == Kind::Package && self.u.full_name(s).starts_with(tasty::defn::SCALA_NATIVE);
         let valid = valid && !native;
         let package_object = self.u.module_class(s).is_some_and(|c| self.is_named_package_object(c));
@@ -125,7 +128,7 @@ impl Typer<'_> {
             || flags.has(PROTECTEDqualified)
             || self.syms.private_within.contains_key(&class);
         let protected = flags.has(PROTECTED) && !(this && self.is_accessible(class, ctx));
-        let source = !self.is_lowered(class) && !self.u.symbol(class).derived;
+        let source = !self.is_lowered(class) && !self.u.symbol(class).name_kind.is_derived();
         source && self.needs_constructor_proxies(class) && !term_exists && !within && !protected
     }
 

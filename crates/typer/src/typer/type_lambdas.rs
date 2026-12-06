@@ -32,6 +32,7 @@ impl Typer<'_> {
             let text = self.text(name.name).to_owned();
             let s = self.syms.define(
                 self.u,
+                self.names,
                 &text,
                 Kind::TypeParam,
                 owner,

@@ -75,7 +75,7 @@ fn define(u: &mut Universe, name: &str, kind: Kind, owner: Option<SymbolId>) -> 
         flags,
         target,
         is_extern: false,
-        derived: false,
+        name_kind: tasty::NameKind::Simple,
         decls,
         tree,
     })

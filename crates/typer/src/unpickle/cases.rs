@@ -112,7 +112,7 @@ impl Unpickler<'_> {
             flags,
             target: None,
             is_extern: false,
-            derived: self.is_derived_name(id),
+            name_kind: self.name_kind(id),
             decls: Vec::new(),
             tree: Some((self.file, id)),
         });

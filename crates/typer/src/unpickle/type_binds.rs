@@ -41,7 +41,7 @@ impl Unpickler<'_> {
             flags: Flags::default().with(CASE),
             target: None,
             is_extern: false,
-            derived: self.is_derived_name(pat),
+            name_kind: self.name_kind(pat),
             decls: Vec::new(),
             tree: Some((self.file, pat)),
         });

@@ -96,7 +96,7 @@ impl Typer<'_> {
             return Err(self.unsupported(first, "context function type of that many parameters"));
         };
         let refinement = self.refinement_class(ctx);
-        let apply = self.syms.define(self.u, nme::APPLY, Kind::Def, refinement, f::METHOD);
+        let apply = self.syms.define(self.u, self.names, nme::APPLY, Kind::Def, refinement, f::METHOD);
         let (mut params, mut param_trees, mut args) = (Vec::new(), Vec::new(), Vec::new());
         for &(name, bound) in evidence {
             let typed = self.typed_type(bound, ctx);
@@ -105,7 +105,7 @@ impl Typer<'_> {
             }
             let (text, tpe) = (self.text(name.name).to_owned(), self.tpd.tpe(typed));
             let flags = f::GIVEN.or(f::TERM_PARAM).to_term_flags();
-            let p = self.syms.define(self.u, &text, Kind::Param, apply, flags);
+            let p = self.syms.define(self.u, self.names, &text, Kind::Param, apply, flags);
             self.u.set_info(p, tpe);
             let span = self.ast.span(bound).to_synthetic();
             param_trees.push(self.build().val_def(p, typed, None, span));

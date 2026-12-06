@@ -130,7 +130,7 @@ impl Typer<'_> {
                 let original = if poly { types.pop() } else { terms.pop() };
                 let kind = if poly { Kind::TypeParam } else { Kind::Param };
                 let name = fresh(self.u.name(n));
-                let s = self.syms.define(self.u, &name, kind, fwd, flags);
+                let s = self.syms.define(self.u, self.names, &name, kind, fwd, flags);
                 pairs.extend(original.map(|o| (o, s)));
                 syms.push((s, p));
             }
