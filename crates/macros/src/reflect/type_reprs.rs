@@ -2,7 +2,7 @@
 //   compiler/src/scala/quoted/runtime/impl/QuotesImpl.scala
 //! The operations over `TypeRepr`s: names, printing, construction and member types.
 
-use super::Fallible;
+use super::{Fallible, unsupported};
 use crate::host::Host;
 use crate::show_code::printed::Printed;
 use names::nme;
@@ -15,15 +15,15 @@ const DEALIAS_STEPS: u32 = 100;
 
 impl Host {
     pub fn show_type(&mut self, t: TypeId) -> Fallible<String> {
-        self.u.show_source(t, true, false)
+        Ok(self.u.show_source(t, true, false)?)
     }
 
     pub fn show_type_ansi(&mut self, t: TypeId) -> Fallible<String> {
-        self.u.show_source(t, true, true)
+        Ok(self.u.show_source(t, true, true)?)
     }
 
     pub fn show_type_short(&mut self, t: TypeId) -> Fallible<String> {
-        self.u.show_source(t, false, false)
+        Ok(self.u.show_source(t, false, false)?)
     }
 
     pub fn show_type_structure(&mut self, t: TypeId) -> Fallible<Printed> {
@@ -36,7 +36,7 @@ impl Host {
             Type::TypeRef(_, n) | Type::TermRef(_, n) | Type::Refined(_, n, _) => {
                 Ok(self.u.name(n).to_owned())
             }
-            _ => Err("the name of an unnamed type"),
+            _ => unsupported("the name of an unnamed type"),
         }
     }
 
@@ -80,7 +80,7 @@ impl Host {
         let simplified = typer::fully_simplified(&mut self.u, t);
         let refused = std::mem::replace(&mut self.u.reductions_exhausted, exhausted);
         match refused {
-            true => Err("TypeRepr.simplified of a match type whose reduction is refused"),
+            true => unsupported("TypeRepr.simplified of a match type whose reduction is refused"),
             false => Ok(simplified),
         }
     }
@@ -126,13 +126,13 @@ impl Host {
     }
 
     pub fn term_ref(&mut self, qual: TypeId, name: String) -> Fallible<TypeId> {
-        self.reflect().term_ref(qual, &name)
+        Ok(self.reflect().term_ref(qual, &name)?)
     }
 
     /// The annotation of annotated type `t` as a `new` of its type.
     pub fn annotation(&mut self, t: TypeId) -> Fallible<TNodeId> {
         let Some((_, annot)) = self.u.annotated(t) else {
-            return Err("AnnotatedType.annotation of another type");
+            return unsupported("AnnotatedType.annotation of another type");
         };
         let span = self.expansion;
         let tpt = self.tpd.node(T::TypeTree { inferred: false }, span, Some(annot), None);
@@ -152,7 +152,7 @@ impl Host {
     /// The qualifier of a reference to `s` without a prefix (dotty's `owner.thisType`): the `this`
     /// of its package or static owner, no prefix for a package's own type or a local; `Err` for a
     /// member of another class.
-    pub fn qualifier(&mut self, s: SymbolId) -> Result<TypeId, &'static str> {
+    pub fn qualifier(&mut self, s: SymbolId) -> Fallible<TypeId> {
         let package = |h: &Host, s| h.u.symbol(s).kind == Kind::Package;
         let t = match self.u.symbol(s).owner {
             _ if package(self, s) => Type::NoPrefix,
@@ -161,7 +161,7 @@ impl Host {
                 Type::This(self.u.intern_type(Type::Sym(None, o)))
             }
             Some(o) if self.u.is_class(o) => {
-                return Err("the qualifier of a class member without its prefix");
+                return unsupported("the qualifier of a class member without its prefix");
             }
             _ => Type::NoPrefix,
         };
@@ -171,7 +171,7 @@ impl Host {
     /// The type `<repeated>[T]` of `s` if it is a repeated parameter of a method, as its
     /// method's type states it (dotty's info of a repeated parameter); `Err` for one of a
     /// polymorphic method.
-    fn repeated_param(&mut self, s: SymbolId) -> Result<Option<TypeId>, &'static str> {
+    fn repeated_param(&mut self, s: SymbolId) -> Fallible<Option<TypeId>> {
         let sym = self.u.symbol(s);
         let (name, Some(owner)) = (sym.name.clone(), sym.owner) else { return Ok(None) };
         if sym.kind != Kind::Param || self.u.symbol(owner).kind != Kind::Def {
@@ -187,7 +187,7 @@ impl Host {
                     .class_symbol(p)
                     .is_some_and(|c| self.u.symbol(c).name == nme::REPEATED_PARAM_CLASS);
                 return match (repeated, poly) {
-                    (true, true) => Err("memberType of a repeated parameter of a polymorphic method"),
+                    (true, true) => unsupported("memberType of a repeated parameter of a polymorphic method"),
                     _ => Ok(repeated.then_some(p)),
                 };
             }

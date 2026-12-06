@@ -6,7 +6,7 @@
 //! 14 `ByNameType`, 15 `ParamRef`, 16 `SuperType`, 17 `MatchType`, 18 `RecursiveType`,
 //! 19 `RecursiveThis`, 20 `MatchCase`, 0 other) and its parts.
 
-use super::{Answer, Fallible};
+use super::{Answer, Fallible, Refusal, unsupported};
 use crate::host::Host;
 use tasty::{SymbolId, Type, TypeId};
 
@@ -32,7 +32,7 @@ impl Host {
             Type::Match { bound, scrutinee, cases } => {
                 [bound, scrutinee].into_iter().chain(self.u.types_of(cases).iter().copied()).collect()
             }
-            _ => return Err("the parts of a type of another kind"),
+            _ => return unsupported("the parts of a type of another kind"),
         })
     }
 
@@ -49,13 +49,13 @@ impl Host {
                 Type::Match { bound, scrutinee, cases: self.u.intern_types(cases) }
             }
             (20, &[pattern, body]) => Type::MatchCase(pattern, body),
-            _ => return Err("a type of another kind or number of parts"),
+            _ => return unsupported("a type of another kind or number of parts"),
         };
         Ok(self.u.intern_type(t))
     }
 
     pub fn param_num(&self, t: TypeId) -> Fallible<i32> {
-        self.u.param_ref(t).map(|(_, i)| i as i32).ok_or("ParamRef.paramNum of another type")
+        self.u.param_ref(t).map(|(_, i)| i as i32).ok_or(Refusal::gap("ParamRef.paramNum of another type"))
     }
 
     /// Whether lambda type `t` is implicit and contextual, its number of parameters, their types
@@ -68,7 +68,11 @@ impl Host {
             Type::Poly { params, result, .. } | Type::Lambda { params, result, .. } => {
                 ([false, false], params, result)
             }
-            _ => return Err("the parts of a type other than a method, polymorphic type or type lambda"),
+            _ => {
+                return unsupported(
+                    "the parts of a type other than a method, polymorphic type or type lambda",
+                );
+            }
         };
         let n = self.u.params_of(params).len();
         let mut parts: Vec<i32> = flags.iter().map(|&f| f as i32).chain([n as i32]).collect();

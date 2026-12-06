@@ -3,8 +3,8 @@
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 //! `Term.etaExpand`: a method term as a closure, curried over its later clauses.
 
-use super::Fallible;
 use super::decode::Expr;
+use super::{Fallible, unsupported};
 use crate::host::Host;
 use names::nme;
 use tasty::{Binder, Kind, SymbolId, Type, TypeId};
@@ -71,7 +71,7 @@ impl Host {
             return Ok(m);
         };
         if self.refers_to(result, binder) {
-            return Err("Term.etaExpand of a method with a dependent later clause");
+            return unsupported("Term.etaExpand of a method with a dependent later clause");
         }
         let result = self.function_type(result)?;
         let context = if contextual { "Context" } else { "" };
