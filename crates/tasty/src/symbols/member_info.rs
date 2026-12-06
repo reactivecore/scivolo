@@ -12,7 +12,8 @@ impl Universe {
     }
 
     /// The type of member `m` of `prefix` that `m` declares; the `apply` of a dependent function
-    /// type, or a term member a refinement narrows, the one its refinement gives.
+    /// type, or a term member a refinement narrows, the one its refinement gives; a type member,
+    /// its info met with a refinement's.
     pub fn own_member_info(&mut self, prefix: TypeId, m: SymbolId) -> TypeId {
         let compute = |u: &mut Self| u.seen_member_info(prefix, m);
         super::context_memo::remembered(self, |u| &mut u.member_infos, (prefix, m), compute)
@@ -32,11 +33,27 @@ impl Universe {
                     return refined;
                 }
                 match self.symbol(m).kind {
-                    Kind::Type => self.alias_info_seen_from_unstable(seen, prefix),
+                    Kind::Type => {
+                        let own = self.alias_info_seen_from_unstable(seen, prefix);
+                        self.refined_unless_cyclic(prefix, m, own)
+                    }
                     _ => seen,
                 }
             }
             _ => info,
         }
+    }
+
+    /// `own`, the info of type member `m` seen from `prefix`, met with a refinement's; `own`
+    /// where finding the refinement needs this member of this prefix again (a cyclic reference).
+    fn refined_unless_cyclic(&mut self, prefix: TypeId, m: SymbolId, own: TypeId) -> TypeId {
+        if self.refining.contains(&(prefix, m)) {
+            self.budgets.refinement_cuts += 1;
+            return own;
+        }
+        self.refining.push((prefix, m));
+        let met = self.refinement_met(prefix, m, own);
+        self.refining.pop();
+        met
     }
 }

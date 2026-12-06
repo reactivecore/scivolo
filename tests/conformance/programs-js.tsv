@@ -285,7 +285,8 @@ quotemembers	passed
 quoteshapes	passed		
 quotetrees	passed		
 realpaths	link failed as dotty		
-refinedendpoints	passed		
+refinedendpoints	passed
+refinedjoin	passed
 refinedmembers	passed		
 reflectiveinstantiation	type errors		imports scala.scalanative; dotty rejects it (E008)
 refs	passed		

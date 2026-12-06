@@ -95,6 +95,7 @@ impl Universe {
             unions: Default::default(),
             joint_members: Default::default(),
             reducing: 0,
+            refining: Vec::new(),
             wildcard_aliasing: Vec::new(),
         };
         let root = u.define(Symbol {

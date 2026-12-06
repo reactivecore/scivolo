@@ -33,7 +33,7 @@ impl Universe {
         }
         if self.symbol(s).kind == Kind::Type {
             if self.refinement_info(prefix, s).is_some() {
-                let info = self.refined_member_info(prefix, s);
+                let info = self.member_info(prefix, s);
                 return self.erase(info);
             }
             if let Some(a) = self.overriding_alias(prefix, s) {

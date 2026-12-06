@@ -76,6 +76,7 @@ impl Universe {
             unions: Default::default(),
             joint_members: self.joint_members.clone(),
             reducing: self.reducing,
+            refining: self.refining.clone(),
             wildcard_aliasing: self.wildcard_aliasing.clone(),
         }
     }

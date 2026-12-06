@@ -22,6 +22,9 @@ pub struct Budgets {
     /// How many base type computations were cut short: by the same merge in progress or by
     /// `base_types::MAX_DEPTH`.
     pub base_type_cuts: u64,
+    /// How many type member infos were taken without their refinement, the refinement's lookup
+    /// needing the same member of the same prefix again.
+    pub refinement_cuts: u64,
     /// How many comparisons succeeded through a reference lifted to an object's `this`.
     pub opaque_lifts: u64,
 }

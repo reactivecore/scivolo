@@ -147,6 +147,8 @@ pub struct Universe {
     base_types: context_memo::ContextMemo<(TypeId, SymbolId), Option<TypeId>>,
     /// The types of members as seen from prefixes, by prefix and member.
     member_infos: context_memo::ContextMemo<(TypeId, SymbolId), TypeId>,
+    /// The prefixes and type members whose refinements `member_info` is looking up.
+    refining: Vec<(TypeId, SymbolId)>,
     /// What type symbols stand for through prefixes, by symbol and prefix.
     meanings: context_memo::ContextMemo<(SymbolId, Option<TypeId>), crate::subtype::Meaning>,
     /// The type parameters of each class and method that declares some, in order.
