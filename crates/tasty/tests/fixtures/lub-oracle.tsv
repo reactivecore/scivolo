@@ -40,8 +40,8 @@ scala.Any	oracle.Cov[oracle.Animal]	scala.Any	scala.Any	oracle.Cov[oracle.Animal
 scala.Any	oracle.Contra[oracle.Dog]	scala.Any	scala.Any	oracle.Contra[oracle.Dog]
 scala.Any	oracle.Contra[oracle.Animal]	scala.Any	scala.Any	oracle.Contra[oracle.Animal]
 scala.Any	oracle.Inv[oracle.Dog]	scala.Any	scala.Any	oracle.Inv[oracle.Dog]
-scala.Any	oracle.a.v.type	scala.Any	scala.Any	oracle.Prelude$package.a.v.type
-scala.Any	oracle.b.v.type	scala.Any	scala.Any	oracle.Prelude$package.b.v.type
+scala.Any	oracle.a.v.type	scala.Any	scala.Any	oracle.a.v.type
+scala.Any	oracle.b.v.type	scala.Any	scala.Any	oracle.b.v.type
 scala.AnyVal	scala.Any	scala.Any	scala.Any	scala.AnyVal
 scala.AnyVal	scala.AnyVal	scala.AnyVal	scala.AnyVal	scala.AnyVal
 scala.AnyVal	scala.Nothing	scala.AnyVal	scala.AnyVal	scala.Nothing
@@ -84,8 +84,8 @@ scala.AnyVal	oracle.Cov[oracle.Animal]	scala.AnyVal | oracle.Cov[oracle.Animal]	
 scala.AnyVal	oracle.Contra[oracle.Dog]	scala.AnyVal | oracle.Contra[oracle.Dog]	scala.Matchable	scala.AnyVal & oracle.Contra[oracle.Dog]
 scala.AnyVal	oracle.Contra[oracle.Animal]	scala.AnyVal | oracle.Contra[oracle.Animal]	scala.Matchable	scala.AnyVal & oracle.Contra[oracle.Animal]
 scala.AnyVal	oracle.Inv[oracle.Dog]	scala.AnyVal | oracle.Inv[oracle.Dog]	scala.Matchable	scala.AnyVal & oracle.Inv[oracle.Dog]
-scala.AnyVal	oracle.a.v.type	scala.AnyVal | oracle.Prelude$package.a.v.type	scala.Matchable	scala.AnyVal & oracle.Prelude$package.a.v.type
-scala.AnyVal	oracle.b.v.type	scala.AnyVal | oracle.Prelude$package.b.v.type	scala.Matchable	scala.AnyVal & oracle.Prelude$package.b.v.type
+scala.AnyVal	oracle.a.v.type	scala.AnyVal | oracle.a.v.type	scala.Matchable	scala.AnyVal & oracle.a.v.type
+scala.AnyVal	oracle.b.v.type	scala.AnyVal | oracle.b.v.type	scala.Matchable	scala.AnyVal & oracle.b.v.type
 scala.Nothing	scala.Any	scala.Any	scala.Any	scala.Nothing
 scala.Nothing	scala.AnyVal	scala.AnyVal	scala.AnyVal	scala.Nothing
 scala.Nothing	scala.Nothing	scala.Nothing	scala.Nothing	scala.Nothing
@@ -128,8 +128,8 @@ scala.Nothing	oracle.Cov[oracle.Animal]	oracle.Cov[oracle.Animal]	oracle.Cov[ora
 scala.Nothing	oracle.Contra[oracle.Dog]	oracle.Contra[oracle.Dog]	oracle.Contra[oracle.Dog]	scala.Nothing
 scala.Nothing	oracle.Contra[oracle.Animal]	oracle.Contra[oracle.Animal]	oracle.Contra[oracle.Animal]	scala.Nothing
 scala.Nothing	oracle.Inv[oracle.Dog]	oracle.Inv[oracle.Dog]	oracle.Inv[oracle.Dog]	scala.Nothing
-scala.Nothing	oracle.a.v.type	oracle.Prelude$package.a.v.type	oracle.Prelude$package.a.v.type	scala.Nothing
-scala.Nothing	oracle.b.v.type	oracle.Prelude$package.b.v.type	oracle.Prelude$package.b.v.type	scala.Nothing
+scala.Nothing	oracle.a.v.type	oracle.a.v.type	oracle.a.v.type	scala.Nothing
+scala.Nothing	oracle.b.v.type	oracle.b.v.type	oracle.b.v.type	scala.Nothing
 scala.Null	scala.Any	scala.Any	scala.Any	scala.Null
 scala.Null	scala.AnyVal	scala.Null | scala.AnyVal	scala.Matchable	scala.Null & scala.AnyVal
 scala.Null	scala.Nothing	scala.Null	scala.Null	scala.Nothing
@@ -172,8 +172,8 @@ scala.Null	oracle.Cov[oracle.Animal]	oracle.Cov[oracle.Animal]	oracle.Cov[oracle
 scala.Null	oracle.Contra[oracle.Dog]	oracle.Contra[oracle.Dog]	oracle.Contra[oracle.Dog]	scala.Null
 scala.Null	oracle.Contra[oracle.Animal]	oracle.Contra[oracle.Animal]	oracle.Contra[oracle.Animal]	scala.Null
 scala.Null	oracle.Inv[oracle.Dog]	oracle.Inv[oracle.Dog]	oracle.Inv[oracle.Dog]	scala.Null
-scala.Null	oracle.a.v.type	oracle.Prelude$package.a.v.type	oracle.Prelude$package.a.v.type	scala.Null
-scala.Null	oracle.b.v.type	oracle.Prelude$package.b.v.type	oracle.Prelude$package.b.v.type	scala.Null
+scala.Null	oracle.a.v.type	oracle.a.v.type	oracle.a.v.type	scala.Null
+scala.Null	oracle.b.v.type	oracle.b.v.type	oracle.b.v.type	scala.Null
 scala.Int	scala.Any	scala.Any	scala.Any	scala.Int
 scala.Int	scala.AnyVal	scala.AnyVal	scala.AnyVal	scala.Int
 scala.Int	scala.Nothing	scala.Int	scala.Int	scala.Nothing
@@ -216,8 +216,8 @@ scala.Int	oracle.Cov[oracle.Animal]	scala.Int | oracle.Cov[oracle.Animal]	scala.
 scala.Int	oracle.Contra[oracle.Dog]	scala.Int | oracle.Contra[oracle.Dog]	scala.Matchable	scala.Int & oracle.Contra[oracle.Dog]
 scala.Int	oracle.Contra[oracle.Animal]	scala.Int | oracle.Contra[oracle.Animal]	scala.Matchable	scala.Int & oracle.Contra[oracle.Animal]
 scala.Int	oracle.Inv[oracle.Dog]	scala.Int | oracle.Inv[oracle.Dog]	scala.Matchable	scala.Int & oracle.Inv[oracle.Dog]
-scala.Int	oracle.a.v.type	scala.Int | oracle.Prelude$package.a.v.type	scala.Matchable	scala.Int & oracle.Prelude$package.a.v.type
-scala.Int	oracle.b.v.type	scala.Int | oracle.Prelude$package.b.v.type	scala.Matchable	scala.Int & oracle.Prelude$package.b.v.type
+scala.Int	oracle.a.v.type	scala.Int | oracle.a.v.type	scala.Matchable	scala.Int & oracle.a.v.type
+scala.Int	oracle.b.v.type	scala.Int | oracle.b.v.type	scala.Matchable	scala.Int & oracle.b.v.type
 scala.Long	scala.Any	scala.Any	scala.Any	scala.Long
 scala.Long	scala.AnyVal	scala.AnyVal	scala.AnyVal	scala.Long
 scala.Long	scala.Nothing	scala.Long	scala.Long	scala.Nothing
@@ -260,8 +260,8 @@ scala.Long	oracle.Cov[oracle.Animal]	scala.Long | oracle.Cov[oracle.Animal]	scal
 scala.Long	oracle.Contra[oracle.Dog]	scala.Long | oracle.Contra[oracle.Dog]	scala.Matchable	scala.Long & oracle.Contra[oracle.Dog]
 scala.Long	oracle.Contra[oracle.Animal]	scala.Long | oracle.Contra[oracle.Animal]	scala.Matchable	scala.Long & oracle.Contra[oracle.Animal]
 scala.Long	oracle.Inv[oracle.Dog]	scala.Long | oracle.Inv[oracle.Dog]	scala.Matchable	scala.Long & oracle.Inv[oracle.Dog]
-scala.Long	oracle.a.v.type	scala.Long | oracle.Prelude$package.a.v.type	scala.Matchable	scala.Long & oracle.Prelude$package.a.v.type
-scala.Long	oracle.b.v.type	scala.Long | oracle.Prelude$package.b.v.type	scala.Matchable	scala.Long & oracle.Prelude$package.b.v.type
+scala.Long	oracle.a.v.type	scala.Long | oracle.a.v.type	scala.Matchable	scala.Long & oracle.a.v.type
+scala.Long	oracle.b.v.type	scala.Long | oracle.b.v.type	scala.Matchable	scala.Long & oracle.b.v.type
 scala.Boolean	scala.Any	scala.Any	scala.Any	scala.Boolean
 scala.Boolean	scala.AnyVal	scala.AnyVal	scala.AnyVal	scala.Boolean
 scala.Boolean	scala.Nothing	scala.Boolean	scala.Boolean	scala.Nothing
@@ -304,8 +304,8 @@ scala.Boolean	oracle.Cov[oracle.Animal]	scala.Boolean | oracle.Cov[oracle.Animal
 scala.Boolean	oracle.Contra[oracle.Dog]	scala.Boolean | oracle.Contra[oracle.Dog]	scala.Matchable	scala.Boolean & oracle.Contra[oracle.Dog]
 scala.Boolean	oracle.Contra[oracle.Animal]	scala.Boolean | oracle.Contra[oracle.Animal]	scala.Matchable	scala.Boolean & oracle.Contra[oracle.Animal]
 scala.Boolean	oracle.Inv[oracle.Dog]	scala.Boolean | oracle.Inv[oracle.Dog]	scala.Matchable	scala.Boolean & oracle.Inv[oracle.Dog]
-scala.Boolean	oracle.a.v.type	scala.Boolean | oracle.Prelude$package.a.v.type	scala.Matchable	scala.Boolean & oracle.Prelude$package.a.v.type
-scala.Boolean	oracle.b.v.type	scala.Boolean | oracle.Prelude$package.b.v.type	scala.Matchable	scala.Boolean & oracle.Prelude$package.b.v.type
+scala.Boolean	oracle.a.v.type	scala.Boolean | oracle.a.v.type	scala.Matchable	scala.Boolean & oracle.a.v.type
+scala.Boolean	oracle.b.v.type	scala.Boolean | oracle.b.v.type	scala.Matchable	scala.Boolean & oracle.b.v.type
 java.lang.String	scala.Any	scala.Any	scala.Any	java.lang.String
 java.lang.String	scala.AnyVal	java.lang.String | scala.AnyVal	scala.Matchable	java.lang.String & scala.AnyVal
 java.lang.String	scala.Nothing	java.lang.String	java.lang.String	scala.Nothing
@@ -348,8 +348,8 @@ java.lang.String	oracle.Cov[oracle.Animal]	java.lang.String | oracle.Cov[oracle.
 java.lang.String	oracle.Contra[oracle.Dog]	java.lang.String | oracle.Contra[oracle.Dog]	java.lang.Object	java.lang.String & oracle.Contra[oracle.Dog]
 java.lang.String	oracle.Contra[oracle.Animal]	java.lang.String | oracle.Contra[oracle.Animal]	java.lang.Object	java.lang.String & oracle.Contra[oracle.Animal]
 java.lang.String	oracle.Inv[oracle.Dog]	java.lang.String | oracle.Inv[oracle.Dog]	java.lang.Object	java.lang.String & oracle.Inv[oracle.Dog]
-java.lang.String	oracle.a.v.type	java.lang.String | oracle.Prelude$package.a.v.type	scala.AnyRef	java.lang.String & oracle.Prelude$package.a.v.type
-java.lang.String	oracle.b.v.type	java.lang.String | oracle.Prelude$package.b.v.type	scala.AnyRef	java.lang.String & oracle.Prelude$package.b.v.type
+java.lang.String	oracle.a.v.type	java.lang.String | oracle.a.v.type	scala.AnyRef	java.lang.String & oracle.a.v.type
+java.lang.String	oracle.b.v.type	java.lang.String | oracle.b.v.type	scala.AnyRef	java.lang.String & oracle.b.v.type
 java.lang.CharSequence	scala.Any	scala.Any	scala.Any	java.lang.CharSequence
 java.lang.CharSequence	scala.AnyVal	java.lang.CharSequence | scala.AnyVal	scala.Matchable	java.lang.CharSequence & scala.AnyVal
 java.lang.CharSequence	scala.Nothing	java.lang.CharSequence	java.lang.CharSequence	scala.Nothing
@@ -392,8 +392,8 @@ java.lang.CharSequence	oracle.Cov[oracle.Animal]	java.lang.CharSequence | oracle
 java.lang.CharSequence	oracle.Contra[oracle.Dog]	java.lang.CharSequence | oracle.Contra[oracle.Dog]	java.lang.Object	java.lang.CharSequence & oracle.Contra[oracle.Dog]
 java.lang.CharSequence	oracle.Contra[oracle.Animal]	java.lang.CharSequence | oracle.Contra[oracle.Animal]	java.lang.Object	java.lang.CharSequence & oracle.Contra[oracle.Animal]
 java.lang.CharSequence	oracle.Inv[oracle.Dog]	java.lang.CharSequence | oracle.Inv[oracle.Dog]	java.lang.Object	java.lang.CharSequence & oracle.Inv[oracle.Dog]
-java.lang.CharSequence	oracle.a.v.type	java.lang.CharSequence | oracle.Prelude$package.a.v.type	scala.AnyRef	java.lang.CharSequence & oracle.Prelude$package.a.v.type
-java.lang.CharSequence	oracle.b.v.type	java.lang.CharSequence | oracle.Prelude$package.b.v.type	scala.AnyRef	java.lang.CharSequence & oracle.Prelude$package.b.v.type
+java.lang.CharSequence	oracle.a.v.type	java.lang.CharSequence | oracle.a.v.type	scala.AnyRef	java.lang.CharSequence & oracle.a.v.type
+java.lang.CharSequence	oracle.b.v.type	java.lang.CharSequence | oracle.b.v.type	scala.AnyRef	java.lang.CharSequence & oracle.b.v.type
 java.io.Serializable	scala.Any	scala.Any	scala.Any	java.io.Serializable
 java.io.Serializable	scala.AnyVal	java.io.Serializable | scala.AnyVal	scala.Any	java.io.Serializable & scala.AnyVal
 java.io.Serializable	scala.Nothing	java.io.Serializable	java.io.Serializable	scala.Nothing
@@ -436,8 +436,8 @@ java.io.Serializable	oracle.Cov[oracle.Animal]	java.io.Serializable | oracle.Cov
 java.io.Serializable	oracle.Contra[oracle.Dog]	java.io.Serializable | oracle.Contra[oracle.Dog]	scala.Any	java.io.Serializable & oracle.Contra[oracle.Dog]
 java.io.Serializable	oracle.Contra[oracle.Animal]	java.io.Serializable | oracle.Contra[oracle.Animal]	scala.Any	java.io.Serializable & oracle.Contra[oracle.Animal]
 java.io.Serializable	oracle.Inv[oracle.Dog]	java.io.Serializable | oracle.Inv[oracle.Dog]	scala.Any	java.io.Serializable & oracle.Inv[oracle.Dog]
-java.io.Serializable	oracle.a.v.type	java.io.Serializable | oracle.Prelude$package.a.v.type	scala.Any	java.io.Serializable & oracle.Prelude$package.a.v.type
-java.io.Serializable	oracle.b.v.type	java.io.Serializable | oracle.Prelude$package.b.v.type	scala.Any	java.io.Serializable & oracle.Prelude$package.b.v.type
+java.io.Serializable	oracle.a.v.type	java.io.Serializable | oracle.a.v.type	scala.Any	java.io.Serializable & oracle.a.v.type
+java.io.Serializable	oracle.b.v.type	java.io.Serializable | oracle.b.v.type	scala.Any	java.io.Serializable & oracle.b.v.type
 scala.Product	scala.Any	scala.Any	scala.Any	scala.Product
 scala.Product	scala.AnyVal	scala.Product | scala.AnyVal	scala.Any	scala.Product & scala.AnyVal
 scala.Product	scala.Nothing	scala.Product	scala.Product	scala.Nothing
@@ -480,8 +480,8 @@ scala.Product	oracle.Cov[oracle.Animal]	scala.Product | oracle.Cov[oracle.Animal
 scala.Product	oracle.Contra[oracle.Dog]	scala.Product | oracle.Contra[oracle.Dog]	scala.Any	scala.Product & oracle.Contra[oracle.Dog]
 scala.Product	oracle.Contra[oracle.Animal]	scala.Product | oracle.Contra[oracle.Animal]	scala.Any	scala.Product & oracle.Contra[oracle.Animal]
 scala.Product	oracle.Inv[oracle.Dog]	scala.Product | oracle.Inv[oracle.Dog]	scala.Any	scala.Product & oracle.Inv[oracle.Dog]
-scala.Product	oracle.a.v.type	scala.Product | oracle.Prelude$package.a.v.type	scala.Any	scala.Product & oracle.Prelude$package.a.v.type
-scala.Product	oracle.b.v.type	scala.Product | oracle.Prelude$package.b.v.type	scala.Any	scala.Product & oracle.Prelude$package.b.v.type
+scala.Product	oracle.a.v.type	scala.Product | oracle.a.v.type	scala.Any	scala.Product & oracle.a.v.type
+scala.Product	oracle.b.v.type	scala.Product | oracle.b.v.type	scala.Any	scala.Product & oracle.b.v.type
 scala.None.type	scala.Any	scala.Any	scala.Any	scala.None.type
 scala.None.type	scala.AnyVal	scala.None.type | scala.AnyVal	scala.Matchable	scala.None.type & scala.AnyVal
 scala.None.type	scala.Nothing	scala.None.type	scala.None.type	scala.Nothing
@@ -524,8 +524,8 @@ scala.None.type	oracle.Cov[oracle.Animal]	scala.None.type | oracle.Cov[oracle.An
 scala.None.type	oracle.Contra[oracle.Dog]	scala.None.type | oracle.Contra[oracle.Dog]	java.lang.Object	scala.None.type & oracle.Contra[oracle.Dog]
 scala.None.type	oracle.Contra[oracle.Animal]	scala.None.type | oracle.Contra[oracle.Animal]	java.lang.Object	scala.None.type & oracle.Contra[oracle.Animal]
 scala.None.type	oracle.Inv[oracle.Dog]	scala.None.type | oracle.Inv[oracle.Dog]	java.lang.Object	scala.None.type & oracle.Inv[oracle.Dog]
-scala.None.type	oracle.a.v.type	scala.None.type | oracle.Prelude$package.a.v.type	scala.AnyRef	scala.None.type & oracle.Prelude$package.a.v.type
-scala.None.type	oracle.b.v.type	scala.None.type | oracle.Prelude$package.b.v.type	scala.AnyRef	scala.None.type & oracle.Prelude$package.b.v.type
+scala.None.type	oracle.a.v.type	scala.None.type | oracle.a.v.type	scala.AnyRef	scala.None.type & oracle.a.v.type
+scala.None.type	oracle.b.v.type	scala.None.type | oracle.b.v.type	scala.AnyRef	scala.None.type & oracle.b.v.type
 scala.Option[scala.Int]	scala.Any	scala.Any	scala.Any	scala.Option[scala.Int]
 scala.Option[scala.Int]	scala.AnyVal	scala.Option[scala.Int] | scala.AnyVal	scala.Matchable	scala.Option[scala.Int] & scala.AnyVal
 scala.Option[scala.Int]	scala.Nothing	scala.Option[scala.Int]	scala.Option[scala.Int]	scala.Nothing
@@ -568,8 +568,8 @@ scala.Option[scala.Int]	oracle.Cov[oracle.Animal]	scala.Option[scala.Int] | orac
 scala.Option[scala.Int]	oracle.Contra[oracle.Dog]	scala.Option[scala.Int] | oracle.Contra[oracle.Dog]	java.lang.Object	scala.Option[scala.Int] & oracle.Contra[oracle.Dog]
 scala.Option[scala.Int]	oracle.Contra[oracle.Animal]	scala.Option[scala.Int] | oracle.Contra[oracle.Animal]	java.lang.Object	scala.Option[scala.Int] & oracle.Contra[oracle.Animal]
 scala.Option[scala.Int]	oracle.Inv[oracle.Dog]	scala.Option[scala.Int] | oracle.Inv[oracle.Dog]	java.lang.Object	scala.Option[scala.Int] & oracle.Inv[oracle.Dog]
-scala.Option[scala.Int]	oracle.a.v.type	scala.Option[scala.Int] | oracle.Prelude$package.a.v.type	scala.AnyRef	scala.Option[scala.Int] & oracle.Prelude$package.a.v.type
-scala.Option[scala.Int]	oracle.b.v.type	scala.Option[scala.Int] | oracle.Prelude$package.b.v.type	scala.AnyRef	scala.Option[scala.Int] & oracle.Prelude$package.b.v.type
+scala.Option[scala.Int]	oracle.a.v.type	scala.Option[scala.Int] | oracle.a.v.type	scala.AnyRef	scala.Option[scala.Int] & oracle.a.v.type
+scala.Option[scala.Int]	oracle.b.v.type	scala.Option[scala.Int] | oracle.b.v.type	scala.AnyRef	scala.Option[scala.Int] & oracle.b.v.type
 scala.Some[scala.Int]	scala.Any	scala.Any	scala.Any	scala.Some[scala.Int]
 scala.Some[scala.Int]	scala.AnyVal	scala.Some[scala.Int] | scala.AnyVal	scala.Matchable	scala.Some[scala.Int] & scala.AnyVal
 scala.Some[scala.Int]	scala.Nothing	scala.Some[scala.Int]	scala.Some[scala.Int]	scala.Nothing
@@ -612,8 +612,8 @@ scala.Some[scala.Int]	oracle.Cov[oracle.Animal]	scala.Some[scala.Int] | oracle.C
 scala.Some[scala.Int]	oracle.Contra[oracle.Dog]	scala.Some[scala.Int] | oracle.Contra[oracle.Dog]	java.lang.Object	scala.Some[scala.Int] & oracle.Contra[oracle.Dog]
 scala.Some[scala.Int]	oracle.Contra[oracle.Animal]	scala.Some[scala.Int] | oracle.Contra[oracle.Animal]	java.lang.Object	scala.Some[scala.Int] & oracle.Contra[oracle.Animal]
 scala.Some[scala.Int]	oracle.Inv[oracle.Dog]	scala.Some[scala.Int] | oracle.Inv[oracle.Dog]	java.lang.Object	scala.Some[scala.Int] & oracle.Inv[oracle.Dog]
-scala.Some[scala.Int]	oracle.a.v.type	scala.Some[scala.Int] | oracle.Prelude$package.a.v.type	scala.AnyRef	scala.Some[scala.Int] & oracle.Prelude$package.a.v.type
-scala.Some[scala.Int]	oracle.b.v.type	scala.Some[scala.Int] | oracle.Prelude$package.b.v.type	scala.AnyRef	scala.Some[scala.Int] & oracle.Prelude$package.b.v.type
+scala.Some[scala.Int]	oracle.a.v.type	scala.Some[scala.Int] | oracle.a.v.type	scala.AnyRef	scala.Some[scala.Int] & oracle.a.v.type
+scala.Some[scala.Int]	oracle.b.v.type	scala.Some[scala.Int] | oracle.b.v.type	scala.AnyRef	scala.Some[scala.Int] & oracle.b.v.type
 scala.Some[java.lang.String]	scala.Any	scala.Any	scala.Any	scala.Some[java.lang.String]
 scala.Some[java.lang.String]	scala.AnyVal	scala.Some[java.lang.String] | scala.AnyVal	scala.Matchable	scala.Some[java.lang.String] & scala.AnyVal
 scala.Some[java.lang.String]	scala.Nothing	scala.Some[java.lang.String]	scala.Some[java.lang.String]	scala.Nothing
@@ -656,8 +656,8 @@ scala.Some[java.lang.String]	oracle.Cov[oracle.Animal]	scala.Some[java.lang.Stri
 scala.Some[java.lang.String]	oracle.Contra[oracle.Dog]	scala.Some[java.lang.String] | oracle.Contra[oracle.Dog]	java.lang.Object	scala.Some[java.lang.String] & oracle.Contra[oracle.Dog]
 scala.Some[java.lang.String]	oracle.Contra[oracle.Animal]	scala.Some[java.lang.String] | oracle.Contra[oracle.Animal]	java.lang.Object	scala.Some[java.lang.String] & oracle.Contra[oracle.Animal]
 scala.Some[java.lang.String]	oracle.Inv[oracle.Dog]	scala.Some[java.lang.String] | oracle.Inv[oracle.Dog]	java.lang.Object	scala.Some[java.lang.String] & oracle.Inv[oracle.Dog]
-scala.Some[java.lang.String]	oracle.a.v.type	scala.Some[java.lang.String] | oracle.Prelude$package.a.v.type	scala.AnyRef	scala.Some[java.lang.String] & oracle.Prelude$package.a.v.type
-scala.Some[java.lang.String]	oracle.b.v.type	scala.Some[java.lang.String] | oracle.Prelude$package.b.v.type	scala.AnyRef	scala.Some[java.lang.String] & oracle.Prelude$package.b.v.type
+scala.Some[java.lang.String]	oracle.a.v.type	scala.Some[java.lang.String] | oracle.a.v.type	scala.AnyRef	scala.Some[java.lang.String] & oracle.a.v.type
+scala.Some[java.lang.String]	oracle.b.v.type	scala.Some[java.lang.String] | oracle.b.v.type	scala.AnyRef	scala.Some[java.lang.String] & oracle.b.v.type
 scala.collection.immutable.List[scala.Int]	scala.Any	scala.Any	scala.Any	scala.collection.immutable.List[scala.Int]
 scala.collection.immutable.List[scala.Int]	scala.AnyVal	scala.collection.immutable.List[scala.Int] | scala.AnyVal	scala.Matchable	scala.collection.immutable.List[scala.Int] & scala.AnyVal
 scala.collection.immutable.List[scala.Int]	scala.Nothing	scala.collection.immutable.List[scala.Int]	scala.collection.immutable.List[scala.Int]	scala.Nothing
@@ -700,8 +700,8 @@ scala.collection.immutable.List[scala.Int]	oracle.Cov[oracle.Animal]	scala.colle
 scala.collection.immutable.List[scala.Int]	oracle.Contra[oracle.Dog]	scala.collection.immutable.List[scala.Int] | oracle.Contra[oracle.Dog]	java.lang.Object	scala.collection.immutable.List[scala.Int] & oracle.Contra[oracle.Dog]
 scala.collection.immutable.List[scala.Int]	oracle.Contra[oracle.Animal]	scala.collection.immutable.List[scala.Int] | oracle.Contra[oracle.Animal]	java.lang.Object	scala.collection.immutable.List[scala.Int] & oracle.Contra[oracle.Animal]
 scala.collection.immutable.List[scala.Int]	oracle.Inv[oracle.Dog]	scala.collection.immutable.List[scala.Int] | oracle.Inv[oracle.Dog]	java.lang.Object	scala.collection.immutable.List[scala.Int] & oracle.Inv[oracle.Dog]
-scala.collection.immutable.List[scala.Int]	oracle.a.v.type	scala.collection.immutable.List[scala.Int] | oracle.Prelude$package.a.v.type	scala.AnyRef	scala.collection.immutable.List[scala.Int] & oracle.Prelude$package.a.v.type
-scala.collection.immutable.List[scala.Int]	oracle.b.v.type	scala.collection.immutable.List[scala.Int] | oracle.Prelude$package.b.v.type	scala.AnyRef	scala.collection.immutable.List[scala.Int] & oracle.Prelude$package.b.v.type
+scala.collection.immutable.List[scala.Int]	oracle.a.v.type	scala.collection.immutable.List[scala.Int] | oracle.a.v.type	scala.AnyRef	scala.collection.immutable.List[scala.Int] & oracle.a.v.type
+scala.collection.immutable.List[scala.Int]	oracle.b.v.type	scala.collection.immutable.List[scala.Int] | oracle.b.v.type	scala.AnyRef	scala.collection.immutable.List[scala.Int] & oracle.b.v.type
 scala.collection.immutable.List[java.lang.String]	scala.Any	scala.Any	scala.Any	scala.collection.immutable.List[java.lang.String]
 scala.collection.immutable.List[java.lang.String]	scala.AnyVal	scala.collection.immutable.List[java.lang.String] | scala.AnyVal	scala.Matchable	scala.collection.immutable.List[java.lang.String] & scala.AnyVal
 scala.collection.immutable.List[java.lang.String]	scala.Nothing	scala.collection.immutable.List[java.lang.String]	scala.collection.immutable.List[java.lang.String]	scala.Nothing
@@ -744,8 +744,8 @@ scala.collection.immutable.List[java.lang.String]	oracle.Cov[oracle.Animal]	scal
 scala.collection.immutable.List[java.lang.String]	oracle.Contra[oracle.Dog]	scala.collection.immutable.List[java.lang.String] | oracle.Contra[oracle.Dog]	java.lang.Object	scala.collection.immutable.List[java.lang.String] & oracle.Contra[oracle.Dog]
 scala.collection.immutable.List[java.lang.String]	oracle.Contra[oracle.Animal]	scala.collection.immutable.List[java.lang.String] | oracle.Contra[oracle.Animal]	java.lang.Object	scala.collection.immutable.List[java.lang.String] & oracle.Contra[oracle.Animal]
 scala.collection.immutable.List[java.lang.String]	oracle.Inv[oracle.Dog]	scala.collection.immutable.List[java.lang.String] | oracle.Inv[oracle.Dog]	java.lang.Object	scala.collection.immutable.List[java.lang.String] & oracle.Inv[oracle.Dog]
-scala.collection.immutable.List[java.lang.String]	oracle.a.v.type	scala.collection.immutable.List[java.lang.String] | oracle.Prelude$package.a.v.type	scala.AnyRef	scala.collection.immutable.List[java.lang.String] & oracle.Prelude$package.a.v.type
-scala.collection.immutable.List[java.lang.String]	oracle.b.v.type	scala.collection.immutable.List[java.lang.String] | oracle.Prelude$package.b.v.type	scala.AnyRef	scala.collection.immutable.List[java.lang.String] & oracle.Prelude$package.b.v.type
+scala.collection.immutable.List[java.lang.String]	oracle.a.v.type	scala.collection.immutable.List[java.lang.String] | oracle.a.v.type	scala.AnyRef	scala.collection.immutable.List[java.lang.String] & oracle.a.v.type
+scala.collection.immutable.List[java.lang.String]	oracle.b.v.type	scala.collection.immutable.List[java.lang.String] | oracle.b.v.type	scala.AnyRef	scala.collection.immutable.List[java.lang.String] & oracle.b.v.type
 scala.collection.immutable.Nil.type	scala.Any	scala.Any	scala.Any	scala.collection.immutable.Nil.type
 scala.collection.immutable.Nil.type	scala.AnyVal	scala.collection.immutable.Nil.type | scala.AnyVal	scala.Matchable	scala.collection.immutable.Nil.type & scala.AnyVal
 scala.collection.immutable.Nil.type	scala.Nothing	scala.collection.immutable.Nil.type	scala.collection.immutable.Nil.type	scala.Nothing
@@ -788,8 +788,8 @@ scala.collection.immutable.Nil.type	oracle.Cov[oracle.Animal]	scala.collection.i
 scala.collection.immutable.Nil.type	oracle.Contra[oracle.Dog]	scala.collection.immutable.Nil.type | oracle.Contra[oracle.Dog]	java.lang.Object	scala.collection.immutable.Nil.type & oracle.Contra[oracle.Dog]
 scala.collection.immutable.Nil.type	oracle.Contra[oracle.Animal]	scala.collection.immutable.Nil.type | oracle.Contra[oracle.Animal]	java.lang.Object	scala.collection.immutable.Nil.type & oracle.Contra[oracle.Animal]
 scala.collection.immutable.Nil.type	oracle.Inv[oracle.Dog]	scala.collection.immutable.Nil.type | oracle.Inv[oracle.Dog]	java.lang.Object	scala.collection.immutable.Nil.type & oracle.Inv[oracle.Dog]
-scala.collection.immutable.Nil.type	oracle.a.v.type	scala.collection.immutable.Nil.type | oracle.Prelude$package.a.v.type	scala.AnyRef	scala.collection.immutable.Nil.type & oracle.Prelude$package.a.v.type
-scala.collection.immutable.Nil.type	oracle.b.v.type	scala.collection.immutable.Nil.type | oracle.Prelude$package.b.v.type	scala.AnyRef	scala.collection.immutable.Nil.type & oracle.Prelude$package.b.v.type
+scala.collection.immutable.Nil.type	oracle.a.v.type	scala.collection.immutable.Nil.type | oracle.a.v.type	scala.AnyRef	scala.collection.immutable.Nil.type & oracle.a.v.type
+scala.collection.immutable.Nil.type	oracle.b.v.type	scala.collection.immutable.Nil.type | oracle.b.v.type	scala.AnyRef	scala.collection.immutable.Nil.type & oracle.b.v.type
 scala.collection.immutable.::[scala.Int]	scala.Any	scala.Any	scala.Any	scala.collection.immutable.::[scala.Int]
 scala.collection.immutable.::[scala.Int]	scala.AnyVal	scala.collection.immutable.::[scala.Int] | scala.AnyVal	scala.Matchable	scala.collection.immutable.::[scala.Int] & scala.AnyVal
 scala.collection.immutable.::[scala.Int]	scala.Nothing	scala.collection.immutable.::[scala.Int]	scala.collection.immutable.::[scala.Int]	scala.Nothing
@@ -832,8 +832,8 @@ scala.collection.immutable.::[scala.Int]	oracle.Cov[oracle.Animal]	scala.collect
 scala.collection.immutable.::[scala.Int]	oracle.Contra[oracle.Dog]	scala.collection.immutable.::[scala.Int] | oracle.Contra[oracle.Dog]	java.lang.Object	scala.collection.immutable.::[scala.Int] & oracle.Contra[oracle.Dog]
 scala.collection.immutable.::[scala.Int]	oracle.Contra[oracle.Animal]	scala.collection.immutable.::[scala.Int] | oracle.Contra[oracle.Animal]	java.lang.Object	scala.collection.immutable.::[scala.Int] & oracle.Contra[oracle.Animal]
 scala.collection.immutable.::[scala.Int]	oracle.Inv[oracle.Dog]	scala.collection.immutable.::[scala.Int] | oracle.Inv[oracle.Dog]	java.lang.Object	scala.collection.immutable.::[scala.Int] & oracle.Inv[oracle.Dog]
-scala.collection.immutable.::[scala.Int]	oracle.a.v.type	scala.collection.immutable.::[scala.Int] | oracle.Prelude$package.a.v.type	scala.AnyRef	scala.collection.immutable.::[scala.Int] & oracle.Prelude$package.a.v.type
-scala.collection.immutable.::[scala.Int]	oracle.b.v.type	scala.collection.immutable.::[scala.Int] | oracle.Prelude$package.b.v.type	scala.AnyRef	scala.collection.immutable.::[scala.Int] & oracle.Prelude$package.b.v.type
+scala.collection.immutable.::[scala.Int]	oracle.a.v.type	scala.collection.immutable.::[scala.Int] | oracle.a.v.type	scala.AnyRef	scala.collection.immutable.::[scala.Int] & oracle.a.v.type
+scala.collection.immutable.::[scala.Int]	oracle.b.v.type	scala.collection.immutable.::[scala.Int] | oracle.b.v.type	scala.AnyRef	scala.collection.immutable.::[scala.Int] & oracle.b.v.type
 scala.collection.immutable.Vector[scala.Int]	scala.Any	scala.Any	scala.Any	scala.collection.immutable.Vector[scala.Int]
 scala.collection.immutable.Vector[scala.Int]	scala.AnyVal	scala.collection.immutable.Vector[scala.Int] | scala.AnyVal	scala.Matchable	scala.collection.immutable.Vector[scala.Int] & scala.AnyVal
 scala.collection.immutable.Vector[scala.Int]	scala.Nothing	scala.collection.immutable.Vector[scala.Int]	scala.collection.immutable.Vector[scala.Int]	scala.Nothing
@@ -876,8 +876,8 @@ scala.collection.immutable.Vector[scala.Int]	oracle.Cov[oracle.Animal]	scala.col
 scala.collection.immutable.Vector[scala.Int]	oracle.Contra[oracle.Dog]	scala.collection.immutable.Vector[scala.Int] | oracle.Contra[oracle.Dog]	java.lang.Object	scala.collection.immutable.Vector[scala.Int] & oracle.Contra[oracle.Dog]
 scala.collection.immutable.Vector[scala.Int]	oracle.Contra[oracle.Animal]	scala.collection.immutable.Vector[scala.Int] | oracle.Contra[oracle.Animal]	java.lang.Object	scala.collection.immutable.Vector[scala.Int] & oracle.Contra[oracle.Animal]
 scala.collection.immutable.Vector[scala.Int]	oracle.Inv[oracle.Dog]	scala.collection.immutable.Vector[scala.Int] | oracle.Inv[oracle.Dog]	java.lang.Object	scala.collection.immutable.Vector[scala.Int] & oracle.Inv[oracle.Dog]
-scala.collection.immutable.Vector[scala.Int]	oracle.a.v.type	scala.collection.immutable.Vector[scala.Int] | oracle.Prelude$package.a.v.type	scala.AnyRef	scala.collection.immutable.Vector[scala.Int] & oracle.Prelude$package.a.v.type
-scala.collection.immutable.Vector[scala.Int]	oracle.b.v.type	scala.collection.immutable.Vector[scala.Int] | oracle.Prelude$package.b.v.type	scala.AnyRef	scala.collection.immutable.Vector[scala.Int] & oracle.Prelude$package.b.v.type
+scala.collection.immutable.Vector[scala.Int]	oracle.a.v.type	scala.collection.immutable.Vector[scala.Int] | oracle.a.v.type	scala.AnyRef	scala.collection.immutable.Vector[scala.Int] & oracle.a.v.type
+scala.collection.immutable.Vector[scala.Int]	oracle.b.v.type	scala.collection.immutable.Vector[scala.Int] | oracle.b.v.type	scala.AnyRef	scala.collection.immutable.Vector[scala.Int] & oracle.b.v.type
 scala.collection.immutable.Seq[scala.Int]	scala.Any	scala.Any	scala.Any	scala.collection.immutable.Seq[scala.Int]
 scala.collection.immutable.Seq[scala.Int]	scala.AnyVal	scala.collection.immutable.Seq[scala.Int] | scala.AnyVal	scala.Matchable	scala.collection.immutable.Seq[scala.Int] & scala.AnyVal
 scala.collection.immutable.Seq[scala.Int]	scala.Nothing	scala.collection.immutable.Seq[scala.Int]	scala.collection.immutable.Seq[scala.Int]	scala.Nothing
@@ -920,8 +920,8 @@ scala.collection.immutable.Seq[scala.Int]	oracle.Cov[oracle.Animal]	scala.collec
 scala.collection.immutable.Seq[scala.Int]	oracle.Contra[oracle.Dog]	scala.collection.immutable.Seq[scala.Int] | oracle.Contra[oracle.Dog]	java.lang.Object	scala.collection.immutable.Seq[scala.Int] & oracle.Contra[oracle.Dog]
 scala.collection.immutable.Seq[scala.Int]	oracle.Contra[oracle.Animal]	scala.collection.immutable.Seq[scala.Int] | oracle.Contra[oracle.Animal]	java.lang.Object	scala.collection.immutable.Seq[scala.Int] & oracle.Contra[oracle.Animal]
 scala.collection.immutable.Seq[scala.Int]	oracle.Inv[oracle.Dog]	scala.collection.immutable.Seq[scala.Int] | oracle.Inv[oracle.Dog]	java.lang.Object	scala.collection.immutable.Seq[scala.Int] & oracle.Inv[oracle.Dog]
-scala.collection.immutable.Seq[scala.Int]	oracle.a.v.type	scala.collection.immutable.Seq[scala.Int] | oracle.Prelude$package.a.v.type	scala.AnyRef	scala.collection.immutable.Seq[scala.Int] & oracle.Prelude$package.a.v.type
-scala.collection.immutable.Seq[scala.Int]	oracle.b.v.type	scala.collection.immutable.Seq[scala.Int] | oracle.Prelude$package.b.v.type	scala.AnyRef	scala.collection.immutable.Seq[scala.Int] & oracle.Prelude$package.b.v.type
+scala.collection.immutable.Seq[scala.Int]	oracle.a.v.type	scala.collection.immutable.Seq[scala.Int] | oracle.a.v.type	scala.AnyRef	scala.collection.immutable.Seq[scala.Int] & oracle.a.v.type
+scala.collection.immutable.Seq[scala.Int]	oracle.b.v.type	scala.collection.immutable.Seq[scala.Int] | oracle.b.v.type	scala.AnyRef	scala.collection.immutable.Seq[scala.Int] & oracle.b.v.type
 scala.collection.immutable.Map[java.lang.String, scala.Int]	scala.Any	scala.Any	scala.Any	scala.collection.immutable.Map[java.lang.String, scala.Int]
 scala.collection.immutable.Map[java.lang.String, scala.Int]	scala.AnyVal	scala.collection.immutable.Map[java.lang.String, scala.Int] | scala.AnyVal	scala.Matchable	scala.collection.immutable.Map[java.lang.String, scala.Int] & scala.AnyVal
 scala.collection.immutable.Map[java.lang.String, scala.Int]	scala.Nothing	scala.collection.immutable.Map[java.lang.String, scala.Int]	scala.collection.immutable.Map[java.lang.String, scala.Int]	scala.Nothing
@@ -964,8 +964,8 @@ scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.Cov[oracle.An
 scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.Contra[oracle.Dog]	scala.collection.immutable.Map[java.lang.String, scala.Int] | oracle.Contra[oracle.Dog]	java.lang.Object	scala.collection.immutable.Map[java.lang.String, scala.Int] & oracle.Contra[oracle.Dog]
 scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.Contra[oracle.Animal]	scala.collection.immutable.Map[java.lang.String, scala.Int] | oracle.Contra[oracle.Animal]	java.lang.Object	scala.collection.immutable.Map[java.lang.String, scala.Int] & oracle.Contra[oracle.Animal]
 scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.Inv[oracle.Dog]	scala.collection.immutable.Map[java.lang.String, scala.Int] | oracle.Inv[oracle.Dog]	java.lang.Object	scala.collection.immutable.Map[java.lang.String, scala.Int] & oracle.Inv[oracle.Dog]
-scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.a.v.type	scala.collection.immutable.Map[java.lang.String, scala.Int] | oracle.Prelude$package.a.v.type	scala.AnyRef	scala.collection.immutable.Map[java.lang.String, scala.Int] & oracle.Prelude$package.a.v.type
-scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.b.v.type	scala.collection.immutable.Map[java.lang.String, scala.Int] | oracle.Prelude$package.b.v.type	scala.AnyRef	scala.collection.immutable.Map[java.lang.String, scala.Int] & oracle.Prelude$package.b.v.type
+scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.a.v.type	scala.collection.immutable.Map[java.lang.String, scala.Int] | oracle.a.v.type	scala.AnyRef	scala.collection.immutable.Map[java.lang.String, scala.Int] & oracle.a.v.type
+scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.b.v.type	scala.collection.immutable.Map[java.lang.String, scala.Int] | oracle.b.v.type	scala.AnyRef	scala.collection.immutable.Map[java.lang.String, scala.Int] & oracle.b.v.type
 scala.Function1[scala.Any, scala.Int]	scala.Any	scala.Any	scala.Any	scala.Function1[scala.Any, scala.Int]
 scala.Function1[scala.Any, scala.Int]	scala.AnyVal	scala.Function1[scala.Any, scala.Int] | scala.AnyVal	scala.Matchable	scala.Function1[scala.Any, scala.Int] & scala.AnyVal
 scala.Function1[scala.Any, scala.Int]	scala.Nothing	scala.Function1[scala.Any, scala.Int]	scala.Function1[scala.Any, scala.Int]	scala.Nothing
@@ -1008,8 +1008,8 @@ scala.Function1[scala.Any, scala.Int]	oracle.Cov[oracle.Animal]	scala.Function1[
 scala.Function1[scala.Any, scala.Int]	oracle.Contra[oracle.Dog]	scala.Function1[scala.Any, scala.Int] | oracle.Contra[oracle.Dog]	java.lang.Object	scala.Function1[scala.Any, scala.Int] & oracle.Contra[oracle.Dog]
 scala.Function1[scala.Any, scala.Int]	oracle.Contra[oracle.Animal]	scala.Function1[scala.Any, scala.Int] | oracle.Contra[oracle.Animal]	java.lang.Object	scala.Function1[scala.Any, scala.Int] & oracle.Contra[oracle.Animal]
 scala.Function1[scala.Any, scala.Int]	oracle.Inv[oracle.Dog]	scala.Function1[scala.Any, scala.Int] | oracle.Inv[oracle.Dog]	java.lang.Object	scala.Function1[scala.Any, scala.Int] & oracle.Inv[oracle.Dog]
-scala.Function1[scala.Any, scala.Int]	oracle.a.v.type	scala.Function1[scala.Any, scala.Int] | oracle.Prelude$package.a.v.type	scala.AnyRef	scala.Function1[scala.Any, scala.Int] & oracle.Prelude$package.a.v.type
-scala.Function1[scala.Any, scala.Int]	oracle.b.v.type	scala.Function1[scala.Any, scala.Int] | oracle.Prelude$package.b.v.type	scala.AnyRef	scala.Function1[scala.Any, scala.Int] & oracle.Prelude$package.b.v.type
+scala.Function1[scala.Any, scala.Int]	oracle.a.v.type	scala.Function1[scala.Any, scala.Int] | oracle.a.v.type	scala.AnyRef	scala.Function1[scala.Any, scala.Int] & oracle.a.v.type
+scala.Function1[scala.Any, scala.Int]	oracle.b.v.type	scala.Function1[scala.Any, scala.Int] | oracle.b.v.type	scala.AnyRef	scala.Function1[scala.Any, scala.Int] & oracle.b.v.type
 scala.Function1[scala.Int, scala.Any]	scala.Any	scala.Any	scala.Any	scala.Function1[scala.Int, scala.Any]
 scala.Function1[scala.Int, scala.Any]	scala.AnyVal	scala.Function1[scala.Int, scala.Any] | scala.AnyVal	scala.Matchable	scala.Function1[scala.Int, scala.Any] & scala.AnyVal
 scala.Function1[scala.Int, scala.Any]	scala.Nothing	scala.Function1[scala.Int, scala.Any]	scala.Function1[scala.Int, scala.Any]	scala.Nothing
@@ -1052,8 +1052,8 @@ scala.Function1[scala.Int, scala.Any]	oracle.Cov[oracle.Animal]	scala.Function1[
 scala.Function1[scala.Int, scala.Any]	oracle.Contra[oracle.Dog]	scala.Function1[scala.Int, scala.Any] | oracle.Contra[oracle.Dog]	java.lang.Object	scala.Function1[scala.Int, scala.Any] & oracle.Contra[oracle.Dog]
 scala.Function1[scala.Int, scala.Any]	oracle.Contra[oracle.Animal]	scala.Function1[scala.Int, scala.Any] | oracle.Contra[oracle.Animal]	java.lang.Object	scala.Function1[scala.Int, scala.Any] & oracle.Contra[oracle.Animal]
 scala.Function1[scala.Int, scala.Any]	oracle.Inv[oracle.Dog]	scala.Function1[scala.Int, scala.Any] | oracle.Inv[oracle.Dog]	java.lang.Object	scala.Function1[scala.Int, scala.Any] & oracle.Inv[oracle.Dog]
-scala.Function1[scala.Int, scala.Any]	oracle.a.v.type	scala.Function1[scala.Int, scala.Any] | oracle.Prelude$package.a.v.type	scala.AnyRef	scala.Function1[scala.Int, scala.Any] & oracle.Prelude$package.a.v.type
-scala.Function1[scala.Int, scala.Any]	oracle.b.v.type	scala.Function1[scala.Int, scala.Any] | oracle.Prelude$package.b.v.type	scala.AnyRef	scala.Function1[scala.Int, scala.Any] & oracle.Prelude$package.b.v.type
+scala.Function1[scala.Int, scala.Any]	oracle.a.v.type	scala.Function1[scala.Int, scala.Any] | oracle.a.v.type	scala.AnyRef	scala.Function1[scala.Int, scala.Any] & oracle.a.v.type
+scala.Function1[scala.Int, scala.Any]	oracle.b.v.type	scala.Function1[scala.Int, scala.Any] | oracle.b.v.type	scala.AnyRef	scala.Function1[scala.Int, scala.Any] & oracle.b.v.type
 scala.Tuple2[scala.Int, java.lang.String]	scala.Any	scala.Any	scala.Any	scala.Tuple2[scala.Int, java.lang.String]
 scala.Tuple2[scala.Int, java.lang.String]	scala.AnyVal	scala.Tuple2[scala.Int, java.lang.String] | scala.AnyVal	scala.Matchable	scala.Tuple2[scala.Int, java.lang.String] & scala.AnyVal
 scala.Tuple2[scala.Int, java.lang.String]	scala.Nothing	scala.Tuple2[scala.Int, java.lang.String]	scala.Tuple2[scala.Int, java.lang.String]	scala.Nothing
@@ -1096,8 +1096,8 @@ scala.Tuple2[scala.Int, java.lang.String]	oracle.Cov[oracle.Animal]	scala.Tuple2
 scala.Tuple2[scala.Int, java.lang.String]	oracle.Contra[oracle.Dog]	scala.Tuple2[scala.Int, java.lang.String] | oracle.Contra[oracle.Dog]	java.lang.Object	scala.Tuple2[scala.Int, java.lang.String] & oracle.Contra[oracle.Dog]
 scala.Tuple2[scala.Int, java.lang.String]	oracle.Contra[oracle.Animal]	scala.Tuple2[scala.Int, java.lang.String] | oracle.Contra[oracle.Animal]	java.lang.Object	scala.Tuple2[scala.Int, java.lang.String] & oracle.Contra[oracle.Animal]
 scala.Tuple2[scala.Int, java.lang.String]	oracle.Inv[oracle.Dog]	scala.Tuple2[scala.Int, java.lang.String] | oracle.Inv[oracle.Dog]	java.lang.Object	scala.Tuple2[scala.Int, java.lang.String] & oracle.Inv[oracle.Dog]
-scala.Tuple2[scala.Int, java.lang.String]	oracle.a.v.type	scala.Tuple2[scala.Int, java.lang.String] | oracle.Prelude$package.a.v.type	scala.AnyRef	scala.Tuple2[scala.Int, java.lang.String] & oracle.Prelude$package.a.v.type
-scala.Tuple2[scala.Int, java.lang.String]	oracle.b.v.type	scala.Tuple2[scala.Int, java.lang.String] | oracle.Prelude$package.b.v.type	scala.AnyRef	scala.Tuple2[scala.Int, java.lang.String] & oracle.Prelude$package.b.v.type
+scala.Tuple2[scala.Int, java.lang.String]	oracle.a.v.type	scala.Tuple2[scala.Int, java.lang.String] | oracle.a.v.type	scala.AnyRef	scala.Tuple2[scala.Int, java.lang.String] & oracle.a.v.type
+scala.Tuple2[scala.Int, java.lang.String]	oracle.b.v.type	scala.Tuple2[scala.Int, java.lang.String] | oracle.b.v.type	scala.AnyRef	scala.Tuple2[scala.Int, java.lang.String] & oracle.b.v.type
 scala.Tuple2[scala.Any, scala.Any]	scala.Any	scala.Any	scala.Any	scala.Tuple2[scala.Any, scala.Any]
 scala.Tuple2[scala.Any, scala.Any]	scala.AnyVal	scala.Tuple2[scala.Any, scala.Any] | scala.AnyVal	scala.Matchable	scala.Tuple2[scala.Any, scala.Any] & scala.AnyVal
 scala.Tuple2[scala.Any, scala.Any]	scala.Nothing	scala.Tuple2[scala.Any, scala.Any]	scala.Tuple2[scala.Any, scala.Any]	scala.Nothing
@@ -1140,8 +1140,8 @@ scala.Tuple2[scala.Any, scala.Any]	oracle.Cov[oracle.Animal]	scala.Tuple2[scala.
 scala.Tuple2[scala.Any, scala.Any]	oracle.Contra[oracle.Dog]	scala.Tuple2[scala.Any, scala.Any] | oracle.Contra[oracle.Dog]	java.lang.Object	scala.Tuple2[scala.Any, scala.Any] & oracle.Contra[oracle.Dog]
 scala.Tuple2[scala.Any, scala.Any]	oracle.Contra[oracle.Animal]	scala.Tuple2[scala.Any, scala.Any] | oracle.Contra[oracle.Animal]	java.lang.Object	scala.Tuple2[scala.Any, scala.Any] & oracle.Contra[oracle.Animal]
 scala.Tuple2[scala.Any, scala.Any]	oracle.Inv[oracle.Dog]	scala.Tuple2[scala.Any, scala.Any] | oracle.Inv[oracle.Dog]	java.lang.Object	scala.Tuple2[scala.Any, scala.Any] & oracle.Inv[oracle.Dog]
-scala.Tuple2[scala.Any, scala.Any]	oracle.a.v.type	scala.Tuple2[scala.Any, scala.Any] | oracle.Prelude$package.a.v.type	scala.AnyRef	scala.Tuple2[scala.Any, scala.Any] & oracle.Prelude$package.a.v.type
-scala.Tuple2[scala.Any, scala.Any]	oracle.b.v.type	scala.Tuple2[scala.Any, scala.Any] | oracle.Prelude$package.b.v.type	scala.AnyRef	scala.Tuple2[scala.Any, scala.Any] & oracle.Prelude$package.b.v.type
+scala.Tuple2[scala.Any, scala.Any]	oracle.a.v.type	scala.Tuple2[scala.Any, scala.Any] | oracle.a.v.type	scala.AnyRef	scala.Tuple2[scala.Any, scala.Any] & oracle.a.v.type
+scala.Tuple2[scala.Any, scala.Any]	oracle.b.v.type	scala.Tuple2[scala.Any, scala.Any] | oracle.b.v.type	scala.AnyRef	scala.Tuple2[scala.Any, scala.Any] & oracle.b.v.type
 scala.util.Either[java.lang.String, scala.Int]	scala.Any	scala.Any	scala.Any	scala.util.Either[java.lang.String, scala.Int]
 scala.util.Either[java.lang.String, scala.Int]	scala.AnyVal	scala.util.Either[java.lang.String, scala.Int] | scala.AnyVal	scala.Matchable	scala.util.Either[java.lang.String, scala.Int] & scala.AnyVal
 scala.util.Either[java.lang.String, scala.Int]	scala.Nothing	scala.util.Either[java.lang.String, scala.Int]	scala.util.Either[java.lang.String, scala.Int]	scala.Nothing
@@ -1184,8 +1184,8 @@ scala.util.Either[java.lang.String, scala.Int]	oracle.Cov[oracle.Animal]	scala.u
 scala.util.Either[java.lang.String, scala.Int]	oracle.Contra[oracle.Dog]	scala.util.Either[java.lang.String, scala.Int] | oracle.Contra[oracle.Dog]	java.lang.Object	scala.util.Either[java.lang.String, scala.Int] & oracle.Contra[oracle.Dog]
 scala.util.Either[java.lang.String, scala.Int]	oracle.Contra[oracle.Animal]	scala.util.Either[java.lang.String, scala.Int] | oracle.Contra[oracle.Animal]	java.lang.Object	scala.util.Either[java.lang.String, scala.Int] & oracle.Contra[oracle.Animal]
 scala.util.Either[java.lang.String, scala.Int]	oracle.Inv[oracle.Dog]	scala.util.Either[java.lang.String, scala.Int] | oracle.Inv[oracle.Dog]	java.lang.Object	scala.util.Either[java.lang.String, scala.Int] & oracle.Inv[oracle.Dog]
-scala.util.Either[java.lang.String, scala.Int]	oracle.a.v.type	scala.util.Either[java.lang.String, scala.Int] | oracle.Prelude$package.a.v.type	scala.AnyRef	scala.util.Either[java.lang.String, scala.Int] & oracle.Prelude$package.a.v.type
-scala.util.Either[java.lang.String, scala.Int]	oracle.b.v.type	scala.util.Either[java.lang.String, scala.Int] | oracle.Prelude$package.b.v.type	scala.AnyRef	scala.util.Either[java.lang.String, scala.Int] & oracle.Prelude$package.b.v.type
+scala.util.Either[java.lang.String, scala.Int]	oracle.a.v.type	scala.util.Either[java.lang.String, scala.Int] | oracle.a.v.type	scala.AnyRef	scala.util.Either[java.lang.String, scala.Int] & oracle.a.v.type
+scala.util.Either[java.lang.String, scala.Int]	oracle.b.v.type	scala.util.Either[java.lang.String, scala.Int] | oracle.b.v.type	scala.AnyRef	scala.util.Either[java.lang.String, scala.Int] & oracle.b.v.type
 scala.util.Right[scala.Nothing, scala.Int]	scala.Any	scala.Any	scala.Any	scala.util.Right[scala.Nothing, scala.Int]
 scala.util.Right[scala.Nothing, scala.Int]	scala.AnyVal	scala.util.Right[scala.Nothing, scala.Int] | scala.AnyVal	scala.Matchable	scala.util.Right[scala.Nothing, scala.Int] & scala.AnyVal
 scala.util.Right[scala.Nothing, scala.Int]	scala.Nothing	scala.util.Right[scala.Nothing, scala.Int]	scala.util.Right[scala.Nothing, scala.Int]	scala.Nothing
@@ -1228,8 +1228,8 @@ scala.util.Right[scala.Nothing, scala.Int]	oracle.Cov[oracle.Animal]	scala.util.
 scala.util.Right[scala.Nothing, scala.Int]	oracle.Contra[oracle.Dog]	scala.util.Right[scala.Nothing, scala.Int] | oracle.Contra[oracle.Dog]	java.lang.Object	scala.util.Right[scala.Nothing, scala.Int] & oracle.Contra[oracle.Dog]
 scala.util.Right[scala.Nothing, scala.Int]	oracle.Contra[oracle.Animal]	scala.util.Right[scala.Nothing, scala.Int] | oracle.Contra[oracle.Animal]	java.lang.Object	scala.util.Right[scala.Nothing, scala.Int] & oracle.Contra[oracle.Animal]
 scala.util.Right[scala.Nothing, scala.Int]	oracle.Inv[oracle.Dog]	scala.util.Right[scala.Nothing, scala.Int] | oracle.Inv[oracle.Dog]	java.lang.Object	scala.util.Right[scala.Nothing, scala.Int] & oracle.Inv[oracle.Dog]
-scala.util.Right[scala.Nothing, scala.Int]	oracle.a.v.type	scala.util.Right[scala.Nothing, scala.Int] | oracle.Prelude$package.a.v.type	scala.AnyRef	scala.util.Right[scala.Nothing, scala.Int] & oracle.Prelude$package.a.v.type
-scala.util.Right[scala.Nothing, scala.Int]	oracle.b.v.type	scala.util.Right[scala.Nothing, scala.Int] | oracle.Prelude$package.b.v.type	scala.AnyRef	scala.util.Right[scala.Nothing, scala.Int] & oracle.Prelude$package.b.v.type
+scala.util.Right[scala.Nothing, scala.Int]	oracle.a.v.type	scala.util.Right[scala.Nothing, scala.Int] | oracle.a.v.type	scala.AnyRef	scala.util.Right[scala.Nothing, scala.Int] & oracle.a.v.type
+scala.util.Right[scala.Nothing, scala.Int]	oracle.b.v.type	scala.util.Right[scala.Nothing, scala.Int] | oracle.b.v.type	scala.AnyRef	scala.util.Right[scala.Nothing, scala.Int] & oracle.b.v.type
 scala.util.Left[java.lang.String, scala.Nothing]	scala.Any	scala.Any	scala.Any	scala.util.Left[java.lang.String, scala.Nothing]
 scala.util.Left[java.lang.String, scala.Nothing]	scala.AnyVal	scala.util.Left[java.lang.String, scala.Nothing] | scala.AnyVal	scala.Matchable	scala.util.Left[java.lang.String, scala.Nothing] & scala.AnyVal
 scala.util.Left[java.lang.String, scala.Nothing]	scala.Nothing	scala.util.Left[java.lang.String, scala.Nothing]	scala.util.Left[java.lang.String, scala.Nothing]	scala.Nothing
@@ -1272,8 +1272,8 @@ scala.util.Left[java.lang.String, scala.Nothing]	oracle.Cov[oracle.Animal]	scala
 scala.util.Left[java.lang.String, scala.Nothing]	oracle.Contra[oracle.Dog]	scala.util.Left[java.lang.String, scala.Nothing] | oracle.Contra[oracle.Dog]	java.lang.Object	scala.util.Left[java.lang.String, scala.Nothing] & oracle.Contra[oracle.Dog]
 scala.util.Left[java.lang.String, scala.Nothing]	oracle.Contra[oracle.Animal]	scala.util.Left[java.lang.String, scala.Nothing] | oracle.Contra[oracle.Animal]	java.lang.Object	scala.util.Left[java.lang.String, scala.Nothing] & oracle.Contra[oracle.Animal]
 scala.util.Left[java.lang.String, scala.Nothing]	oracle.Inv[oracle.Dog]	scala.util.Left[java.lang.String, scala.Nothing] | oracle.Inv[oracle.Dog]	java.lang.Object	scala.util.Left[java.lang.String, scala.Nothing] & oracle.Inv[oracle.Dog]
-scala.util.Left[java.lang.String, scala.Nothing]	oracle.a.v.type	scala.util.Left[java.lang.String, scala.Nothing] | oracle.Prelude$package.a.v.type	scala.AnyRef	scala.util.Left[java.lang.String, scala.Nothing] & oracle.Prelude$package.a.v.type
-scala.util.Left[java.lang.String, scala.Nothing]	oracle.b.v.type	scala.util.Left[java.lang.String, scala.Nothing] | oracle.Prelude$package.b.v.type	scala.AnyRef	scala.util.Left[java.lang.String, scala.Nothing] & oracle.Prelude$package.b.v.type
+scala.util.Left[java.lang.String, scala.Nothing]	oracle.a.v.type	scala.util.Left[java.lang.String, scala.Nothing] | oracle.a.v.type	scala.AnyRef	scala.util.Left[java.lang.String, scala.Nothing] & oracle.a.v.type
+scala.util.Left[java.lang.String, scala.Nothing]	oracle.b.v.type	scala.util.Left[java.lang.String, scala.Nothing] | oracle.b.v.type	scala.AnyRef	scala.util.Left[java.lang.String, scala.Nothing] & oracle.b.v.type
 scala.Array[scala.Int]	scala.Any	scala.Any	scala.Any	scala.Array[scala.Int]
 scala.Array[scala.Int]	scala.AnyVal	scala.Array[scala.Int] | scala.AnyVal	scala.Matchable	scala.Array[scala.Int] & scala.AnyVal
 scala.Array[scala.Int]	scala.Nothing	scala.Array[scala.Int]	scala.Array[scala.Int]	scala.Nothing
@@ -1316,8 +1316,8 @@ scala.Array[scala.Int]	oracle.Cov[oracle.Animal]	scala.Array[scala.Int] | oracle
 scala.Array[scala.Int]	oracle.Contra[oracle.Dog]	scala.Array[scala.Int] | oracle.Contra[oracle.Dog]	java.lang.Object	scala.Array[scala.Int] & oracle.Contra[oracle.Dog]
 scala.Array[scala.Int]	oracle.Contra[oracle.Animal]	scala.Array[scala.Int] | oracle.Contra[oracle.Animal]	java.lang.Object	scala.Array[scala.Int] & oracle.Contra[oracle.Animal]
 scala.Array[scala.Int]	oracle.Inv[oracle.Dog]	scala.Array[scala.Int] | oracle.Inv[oracle.Dog]	java.lang.Object	scala.Array[scala.Int] & oracle.Inv[oracle.Dog]
-scala.Array[scala.Int]	oracle.a.v.type	scala.Array[scala.Int] | oracle.Prelude$package.a.v.type	scala.AnyRef	scala.Array[scala.Int] & oracle.Prelude$package.a.v.type
-scala.Array[scala.Int]	oracle.b.v.type	scala.Array[scala.Int] | oracle.Prelude$package.b.v.type	scala.AnyRef	scala.Array[scala.Int] & oracle.Prelude$package.b.v.type
+scala.Array[scala.Int]	oracle.a.v.type	scala.Array[scala.Int] | oracle.a.v.type	scala.AnyRef	scala.Array[scala.Int] & oracle.a.v.type
+scala.Array[scala.Int]	oracle.b.v.type	scala.Array[scala.Int] | oracle.b.v.type	scala.AnyRef	scala.Array[scala.Int] & oracle.b.v.type
 1	scala.Any	scala.Any	scala.Any	1
 1	scala.AnyVal	scala.AnyVal	scala.AnyVal	1
 1	scala.Nothing	1	1	scala.Nothing
@@ -1360,8 +1360,8 @@ scala.Array[scala.Int]	oracle.b.v.type	scala.Array[scala.Int] | oracle.Prelude$p
 1	oracle.Contra[oracle.Dog]	1 | oracle.Contra[oracle.Dog]	scala.Matchable	1 & oracle.Contra[oracle.Dog]
 1	oracle.Contra[oracle.Animal]	1 | oracle.Contra[oracle.Animal]	scala.Matchable	1 & oracle.Contra[oracle.Animal]
 1	oracle.Inv[oracle.Dog]	1 | oracle.Inv[oracle.Dog]	scala.Matchable	1 & oracle.Inv[oracle.Dog]
-1	oracle.a.v.type	1 | oracle.Prelude$package.a.v.type	scala.Matchable	1 & oracle.Prelude$package.a.v.type
-1	oracle.b.v.type	1 | oracle.Prelude$package.b.v.type	scala.Matchable	1 & oracle.Prelude$package.b.v.type
+1	oracle.a.v.type	1 | oracle.a.v.type	scala.Matchable	1 & oracle.a.v.type
+1	oracle.b.v.type	1 | oracle.b.v.type	scala.Matchable	1 & oracle.b.v.type
 2	scala.Any	scala.Any	scala.Any	2
 2	scala.AnyVal	scala.AnyVal	scala.AnyVal	2
 2	scala.Nothing	2	2	scala.Nothing
@@ -1404,8 +1404,8 @@ scala.Array[scala.Int]	oracle.b.v.type	scala.Array[scala.Int] | oracle.Prelude$p
 2	oracle.Contra[oracle.Dog]	2 | oracle.Contra[oracle.Dog]	scala.Matchable	2 & oracle.Contra[oracle.Dog]
 2	oracle.Contra[oracle.Animal]	2 | oracle.Contra[oracle.Animal]	scala.Matchable	2 & oracle.Contra[oracle.Animal]
 2	oracle.Inv[oracle.Dog]	2 | oracle.Inv[oracle.Dog]	scala.Matchable	2 & oracle.Inv[oracle.Dog]
-2	oracle.a.v.type	2 | oracle.Prelude$package.a.v.type	scala.Matchable	2 & oracle.Prelude$package.a.v.type
-2	oracle.b.v.type	2 | oracle.Prelude$package.b.v.type	scala.Matchable	2 & oracle.Prelude$package.b.v.type
+2	oracle.a.v.type	2 | oracle.a.v.type	scala.Matchable	2 & oracle.a.v.type
+2	oracle.b.v.type	2 | oracle.b.v.type	scala.Matchable	2 & oracle.b.v.type
 "a"	scala.Any	scala.Any	scala.Any	"a"
 "a"	scala.AnyVal	"a" | scala.AnyVal	scala.Matchable	"a" & scala.AnyVal
 "a"	scala.Nothing	"a"	"a"	scala.Nothing
@@ -1448,8 +1448,8 @@ scala.Array[scala.Int]	oracle.b.v.type	scala.Array[scala.Int] | oracle.Prelude$p
 "a"	oracle.Contra[oracle.Dog]	"a" | oracle.Contra[oracle.Dog]	java.lang.Object	"a" & oracle.Contra[oracle.Dog]
 "a"	oracle.Contra[oracle.Animal]	"a" | oracle.Contra[oracle.Animal]	java.lang.Object	"a" & oracle.Contra[oracle.Animal]
 "a"	oracle.Inv[oracle.Dog]	"a" | oracle.Inv[oracle.Dog]	java.lang.Object	"a" & oracle.Inv[oracle.Dog]
-"a"	oracle.a.v.type	"a" | oracle.Prelude$package.a.v.type	scala.AnyRef	"a" & oracle.Prelude$package.a.v.type
-"a"	oracle.b.v.type	"a" | oracle.Prelude$package.b.v.type	scala.AnyRef	"a" & oracle.Prelude$package.b.v.type
+"a"	oracle.a.v.type	"a" | oracle.a.v.type	scala.AnyRef	"a" & oracle.a.v.type
+"a"	oracle.b.v.type	"a" | oracle.b.v.type	scala.AnyRef	"a" & oracle.b.v.type
 scala.Int | java.lang.String	scala.Any	scala.Any	scala.Any	scala.Int | java.lang.String
 scala.Int | java.lang.String	scala.AnyVal	java.lang.String | scala.AnyVal	scala.Matchable	scala.Int | java.lang.String & scala.AnyVal
 scala.Int | java.lang.String	scala.Nothing	scala.Int | java.lang.String	scala.Matchable	scala.Nothing
@@ -1492,8 +1492,8 @@ scala.Int | java.lang.String	oracle.Cov[oracle.Animal]	scala.Int | java.lang.Str
 scala.Int | java.lang.String	oracle.Contra[oracle.Dog]	scala.Int | java.lang.String | oracle.Contra[oracle.Dog]	scala.Matchable	scala.Int & oracle.Contra[oracle.Dog] | java.lang.String & oracle.Contra[oracle.Dog]
 scala.Int | java.lang.String	oracle.Contra[oracle.Animal]	scala.Int | java.lang.String | oracle.Contra[oracle.Animal]	scala.Matchable	scala.Int & oracle.Contra[oracle.Animal] | java.lang.String & oracle.Contra[oracle.Animal]
 scala.Int | java.lang.String	oracle.Inv[oracle.Dog]	scala.Int | java.lang.String | oracle.Inv[oracle.Dog]	scala.Matchable	scala.Int & oracle.Inv[oracle.Dog] | java.lang.String & oracle.Inv[oracle.Dog]
-scala.Int | java.lang.String	oracle.a.v.type	scala.Int | java.lang.String | oracle.Prelude$package.a.v.type	scala.Matchable	scala.Int & oracle.Prelude$package.a.v.type | java.lang.String & oracle.Prelude$package.a.v.type
-scala.Int | java.lang.String	oracle.b.v.type	scala.Int | java.lang.String | oracle.Prelude$package.b.v.type	scala.Matchable	scala.Int & oracle.Prelude$package.b.v.type | java.lang.String & oracle.Prelude$package.b.v.type
+scala.Int | java.lang.String	oracle.a.v.type	scala.Int | java.lang.String | oracle.a.v.type	scala.Matchable	scala.Int & oracle.a.v.type | java.lang.String & oracle.a.v.type
+scala.Int | java.lang.String	oracle.b.v.type	scala.Int | java.lang.String | oracle.b.v.type	scala.Matchable	scala.Int & oracle.b.v.type | java.lang.String & oracle.b.v.type
 scala.Product & java.io.Serializable	scala.Any	scala.Any	scala.Any	scala.Product & java.io.Serializable
 scala.Product & java.io.Serializable	scala.AnyVal	scala.Product & java.io.Serializable | scala.AnyVal	scala.Any	scala.Product & java.io.Serializable & scala.AnyVal
 scala.Product & java.io.Serializable	scala.Nothing	scala.Product & java.io.Serializable	scala.Product & java.io.Serializable	scala.Nothing
@@ -1536,8 +1536,8 @@ scala.Product & java.io.Serializable	oracle.Cov[oracle.Animal]	scala.Product & j
 scala.Product & java.io.Serializable	oracle.Contra[oracle.Dog]	scala.Product & java.io.Serializable | oracle.Contra[oracle.Dog]	scala.Any	scala.Product & java.io.Serializable & oracle.Contra[oracle.Dog]
 scala.Product & java.io.Serializable	oracle.Contra[oracle.Animal]	scala.Product & java.io.Serializable | oracle.Contra[oracle.Animal]	scala.Any	scala.Product & java.io.Serializable & oracle.Contra[oracle.Animal]
 scala.Product & java.io.Serializable	oracle.Inv[oracle.Dog]	scala.Product & java.io.Serializable | oracle.Inv[oracle.Dog]	scala.Any	scala.Product & java.io.Serializable & oracle.Inv[oracle.Dog]
-scala.Product & java.io.Serializable	oracle.a.v.type	scala.Product & java.io.Serializable | oracle.Prelude$package.a.v.type	scala.Any	scala.Product & java.io.Serializable & oracle.Prelude$package.a.v.type
-scala.Product & java.io.Serializable	oracle.b.v.type	scala.Product & java.io.Serializable | oracle.Prelude$package.b.v.type	scala.Any	scala.Product & java.io.Serializable & oracle.Prelude$package.b.v.type
+scala.Product & java.io.Serializable	oracle.a.v.type	scala.Product & java.io.Serializable | oracle.a.v.type	scala.Any	scala.Product & java.io.Serializable & oracle.a.v.type
+scala.Product & java.io.Serializable	oracle.b.v.type	scala.Product & java.io.Serializable | oracle.b.v.type	scala.Any	scala.Product & java.io.Serializable & oracle.b.v.type
 oracle.Dog	scala.Any	scala.Any	scala.Any	oracle.Dog
 oracle.Dog	scala.AnyVal	oracle.Dog | scala.AnyVal	scala.Matchable	oracle.Dog & scala.AnyVal
 oracle.Dog	scala.Nothing	oracle.Dog	oracle.Dog	scala.Nothing
@@ -1580,8 +1580,8 @@ oracle.Dog	oracle.Cov[oracle.Animal]	oracle.Dog | oracle.Cov[oracle.Animal]	java
 oracle.Dog	oracle.Contra[oracle.Dog]	oracle.Dog | oracle.Contra[oracle.Dog]	java.lang.Object	oracle.Dog & oracle.Contra[oracle.Dog]
 oracle.Dog	oracle.Contra[oracle.Animal]	oracle.Dog | oracle.Contra[oracle.Animal]	java.lang.Object	oracle.Dog & oracle.Contra[oracle.Animal]
 oracle.Dog	oracle.Inv[oracle.Dog]	oracle.Dog | oracle.Inv[oracle.Dog]	java.lang.Object	oracle.Dog & oracle.Inv[oracle.Dog]
-oracle.Dog	oracle.a.v.type	oracle.Dog | oracle.Prelude$package.a.v.type	scala.AnyRef	oracle.Dog & oracle.Prelude$package.a.v.type
-oracle.Dog	oracle.b.v.type	oracle.Dog | oracle.Prelude$package.b.v.type	scala.AnyRef	oracle.Dog & oracle.Prelude$package.b.v.type
+oracle.Dog	oracle.a.v.type	oracle.Dog | oracle.a.v.type	scala.AnyRef	oracle.Dog & oracle.a.v.type
+oracle.Dog	oracle.b.v.type	oracle.Dog | oracle.b.v.type	scala.AnyRef	oracle.Dog & oracle.b.v.type
 oracle.Animal	scala.Any	scala.Any	scala.Any	oracle.Animal
 oracle.Animal	scala.AnyVal	oracle.Animal | scala.AnyVal	scala.Matchable	oracle.Animal & scala.AnyVal
 oracle.Animal	scala.Nothing	oracle.Animal	oracle.Animal	scala.Nothing
@@ -1624,8 +1624,8 @@ oracle.Animal	oracle.Cov[oracle.Animal]	oracle.Animal | oracle.Cov[oracle.Animal
 oracle.Animal	oracle.Contra[oracle.Dog]	oracle.Animal | oracle.Contra[oracle.Dog]	java.lang.Object	oracle.Animal & oracle.Contra[oracle.Dog]
 oracle.Animal	oracle.Contra[oracle.Animal]	oracle.Animal | oracle.Contra[oracle.Animal]	java.lang.Object	oracle.Animal & oracle.Contra[oracle.Animal]
 oracle.Animal	oracle.Inv[oracle.Dog]	oracle.Animal | oracle.Inv[oracle.Dog]	java.lang.Object	oracle.Animal & oracle.Inv[oracle.Dog]
-oracle.Animal	oracle.a.v.type	oracle.Animal | oracle.Prelude$package.a.v.type	scala.AnyRef	oracle.Animal & oracle.Prelude$package.a.v.type
-oracle.Animal	oracle.b.v.type	oracle.Animal | oracle.Prelude$package.b.v.type	scala.AnyRef	oracle.Animal & oracle.Prelude$package.b.v.type
+oracle.Animal	oracle.a.v.type	oracle.Animal | oracle.a.v.type	scala.AnyRef	oracle.Animal & oracle.a.v.type
+oracle.Animal	oracle.b.v.type	oracle.Animal | oracle.b.v.type	scala.AnyRef	oracle.Animal & oracle.b.v.type
 oracle.Cov[oracle.Dog]	scala.Any	scala.Any	scala.Any	oracle.Cov[oracle.Dog]
 oracle.Cov[oracle.Dog]	scala.AnyVal	oracle.Cov[oracle.Dog] | scala.AnyVal	scala.Matchable	oracle.Cov[oracle.Dog] & scala.AnyVal
 oracle.Cov[oracle.Dog]	scala.Nothing	oracle.Cov[oracle.Dog]	oracle.Cov[oracle.Dog]	scala.Nothing
@@ -1668,8 +1668,8 @@ oracle.Cov[oracle.Dog]	oracle.Cov[oracle.Animal]	oracle.Cov[oracle.Animal]	oracl
 oracle.Cov[oracle.Dog]	oracle.Contra[oracle.Dog]	oracle.Cov[oracle.Dog] | oracle.Contra[oracle.Dog]	java.lang.Object	oracle.Cov[oracle.Dog] & oracle.Contra[oracle.Dog]
 oracle.Cov[oracle.Dog]	oracle.Contra[oracle.Animal]	oracle.Cov[oracle.Dog] | oracle.Contra[oracle.Animal]	java.lang.Object	oracle.Cov[oracle.Dog] & oracle.Contra[oracle.Animal]
 oracle.Cov[oracle.Dog]	oracle.Inv[oracle.Dog]	oracle.Cov[oracle.Dog] | oracle.Inv[oracle.Dog]	java.lang.Object	oracle.Cov[oracle.Dog] & oracle.Inv[oracle.Dog]
-oracle.Cov[oracle.Dog]	oracle.a.v.type	oracle.Cov[oracle.Dog] | oracle.Prelude$package.a.v.type	scala.AnyRef	oracle.Cov[oracle.Dog] & oracle.Prelude$package.a.v.type
-oracle.Cov[oracle.Dog]	oracle.b.v.type	oracle.Cov[oracle.Dog] | oracle.Prelude$package.b.v.type	scala.AnyRef	oracle.Cov[oracle.Dog] & oracle.Prelude$package.b.v.type
+oracle.Cov[oracle.Dog]	oracle.a.v.type	oracle.Cov[oracle.Dog] | oracle.a.v.type	scala.AnyRef	oracle.Cov[oracle.Dog] & oracle.a.v.type
+oracle.Cov[oracle.Dog]	oracle.b.v.type	oracle.Cov[oracle.Dog] | oracle.b.v.type	scala.AnyRef	oracle.Cov[oracle.Dog] & oracle.b.v.type
 oracle.Cov[oracle.Animal]	scala.Any	scala.Any	scala.Any	oracle.Cov[oracle.Animal]
 oracle.Cov[oracle.Animal]	scala.AnyVal	oracle.Cov[oracle.Animal] | scala.AnyVal	scala.Matchable	oracle.Cov[oracle.Animal] & scala.AnyVal
 oracle.Cov[oracle.Animal]	scala.Nothing	oracle.Cov[oracle.Animal]	oracle.Cov[oracle.Animal]	scala.Nothing
@@ -1712,8 +1712,8 @@ oracle.Cov[oracle.Animal]	oracle.Cov[oracle.Animal]	oracle.Cov[oracle.Animal]	or
 oracle.Cov[oracle.Animal]	oracle.Contra[oracle.Dog]	oracle.Cov[oracle.Animal] | oracle.Contra[oracle.Dog]	java.lang.Object	oracle.Cov[oracle.Animal] & oracle.Contra[oracle.Dog]
 oracle.Cov[oracle.Animal]	oracle.Contra[oracle.Animal]	oracle.Cov[oracle.Animal] | oracle.Contra[oracle.Animal]	java.lang.Object	oracle.Cov[oracle.Animal] & oracle.Contra[oracle.Animal]
 oracle.Cov[oracle.Animal]	oracle.Inv[oracle.Dog]	oracle.Cov[oracle.Animal] | oracle.Inv[oracle.Dog]	java.lang.Object	oracle.Cov[oracle.Animal] & oracle.Inv[oracle.Dog]
-oracle.Cov[oracle.Animal]	oracle.a.v.type	oracle.Cov[oracle.Animal] | oracle.Prelude$package.a.v.type	scala.AnyRef	oracle.Cov[oracle.Animal] & oracle.Prelude$package.a.v.type
-oracle.Cov[oracle.Animal]	oracle.b.v.type	oracle.Cov[oracle.Animal] | oracle.Prelude$package.b.v.type	scala.AnyRef	oracle.Cov[oracle.Animal] & oracle.Prelude$package.b.v.type
+oracle.Cov[oracle.Animal]	oracle.a.v.type	oracle.Cov[oracle.Animal] | oracle.a.v.type	scala.AnyRef	oracle.Cov[oracle.Animal] & oracle.a.v.type
+oracle.Cov[oracle.Animal]	oracle.b.v.type	oracle.Cov[oracle.Animal] | oracle.b.v.type	scala.AnyRef	oracle.Cov[oracle.Animal] & oracle.b.v.type
 oracle.Contra[oracle.Dog]	scala.Any	scala.Any	scala.Any	oracle.Contra[oracle.Dog]
 oracle.Contra[oracle.Dog]	scala.AnyVal	oracle.Contra[oracle.Dog] | scala.AnyVal	scala.Matchable	oracle.Contra[oracle.Dog] & scala.AnyVal
 oracle.Contra[oracle.Dog]	scala.Nothing	oracle.Contra[oracle.Dog]	oracle.Contra[oracle.Dog]	scala.Nothing
@@ -1756,8 +1756,8 @@ oracle.Contra[oracle.Dog]	oracle.Cov[oracle.Animal]	oracle.Contra[oracle.Dog] | 
 oracle.Contra[oracle.Dog]	oracle.Contra[oracle.Dog]	oracle.Contra[oracle.Dog]	oracle.Contra[oracle.Dog]	oracle.Contra[oracle.Dog]
 oracle.Contra[oracle.Dog]	oracle.Contra[oracle.Animal]	oracle.Contra[oracle.Dog]	oracle.Contra[oracle.Dog]	oracle.Contra[oracle.Animal]
 oracle.Contra[oracle.Dog]	oracle.Inv[oracle.Dog]	oracle.Contra[oracle.Dog] | oracle.Inv[oracle.Dog]	java.lang.Object	oracle.Contra[oracle.Dog] & oracle.Inv[oracle.Dog]
-oracle.Contra[oracle.Dog]	oracle.a.v.type	oracle.Contra[oracle.Dog] | oracle.Prelude$package.a.v.type	scala.AnyRef	oracle.Contra[oracle.Dog] & oracle.Prelude$package.a.v.type
-oracle.Contra[oracle.Dog]	oracle.b.v.type	oracle.Contra[oracle.Dog] | oracle.Prelude$package.b.v.type	scala.AnyRef	oracle.Contra[oracle.Dog] & oracle.Prelude$package.b.v.type
+oracle.Contra[oracle.Dog]	oracle.a.v.type	oracle.Contra[oracle.Dog] | oracle.a.v.type	scala.AnyRef	oracle.Contra[oracle.Dog] & oracle.a.v.type
+oracle.Contra[oracle.Dog]	oracle.b.v.type	oracle.Contra[oracle.Dog] | oracle.b.v.type	scala.AnyRef	oracle.Contra[oracle.Dog] & oracle.b.v.type
 oracle.Contra[oracle.Animal]	scala.Any	scala.Any	scala.Any	oracle.Contra[oracle.Animal]
 oracle.Contra[oracle.Animal]	scala.AnyVal	oracle.Contra[oracle.Animal] | scala.AnyVal	scala.Matchable	oracle.Contra[oracle.Animal] & scala.AnyVal
 oracle.Contra[oracle.Animal]	scala.Nothing	oracle.Contra[oracle.Animal]	oracle.Contra[oracle.Animal]	scala.Nothing
@@ -1800,8 +1800,8 @@ oracle.Contra[oracle.Animal]	oracle.Cov[oracle.Animal]	oracle.Contra[oracle.Anim
 oracle.Contra[oracle.Animal]	oracle.Contra[oracle.Dog]	oracle.Contra[oracle.Dog]	oracle.Contra[oracle.Dog]	oracle.Contra[oracle.Animal]
 oracle.Contra[oracle.Animal]	oracle.Contra[oracle.Animal]	oracle.Contra[oracle.Animal]	oracle.Contra[oracle.Animal]	oracle.Contra[oracle.Animal]
 oracle.Contra[oracle.Animal]	oracle.Inv[oracle.Dog]	oracle.Contra[oracle.Animal] | oracle.Inv[oracle.Dog]	java.lang.Object	oracle.Contra[oracle.Animal] & oracle.Inv[oracle.Dog]
-oracle.Contra[oracle.Animal]	oracle.a.v.type	oracle.Contra[oracle.Animal] | oracle.Prelude$package.a.v.type	scala.AnyRef	oracle.Contra[oracle.Animal] & oracle.Prelude$package.a.v.type
-oracle.Contra[oracle.Animal]	oracle.b.v.type	oracle.Contra[oracle.Animal] | oracle.Prelude$package.b.v.type	scala.AnyRef	oracle.Contra[oracle.Animal] & oracle.Prelude$package.b.v.type
+oracle.Contra[oracle.Animal]	oracle.a.v.type	oracle.Contra[oracle.Animal] | oracle.a.v.type	scala.AnyRef	oracle.Contra[oracle.Animal] & oracle.a.v.type
+oracle.Contra[oracle.Animal]	oracle.b.v.type	oracle.Contra[oracle.Animal] | oracle.b.v.type	scala.AnyRef	oracle.Contra[oracle.Animal] & oracle.b.v.type
 oracle.Inv[oracle.Dog]	scala.Any	scala.Any	scala.Any	oracle.Inv[oracle.Dog]
 oracle.Inv[oracle.Dog]	scala.AnyVal	oracle.Inv[oracle.Dog] | scala.AnyVal	scala.Matchable	oracle.Inv[oracle.Dog] & scala.AnyVal
 oracle.Inv[oracle.Dog]	scala.Nothing	oracle.Inv[oracle.Dog]	oracle.Inv[oracle.Dog]	scala.Nothing
@@ -1844,93 +1844,93 @@ oracle.Inv[oracle.Dog]	oracle.Cov[oracle.Animal]	oracle.Inv[oracle.Dog] | oracle
 oracle.Inv[oracle.Dog]	oracle.Contra[oracle.Dog]	oracle.Inv[oracle.Dog] | oracle.Contra[oracle.Dog]	java.lang.Object	oracle.Inv[oracle.Dog] & oracle.Contra[oracle.Dog]
 oracle.Inv[oracle.Dog]	oracle.Contra[oracle.Animal]	oracle.Inv[oracle.Dog] | oracle.Contra[oracle.Animal]	java.lang.Object	oracle.Inv[oracle.Dog] & oracle.Contra[oracle.Animal]
 oracle.Inv[oracle.Dog]	oracle.Inv[oracle.Dog]	oracle.Inv[oracle.Dog]	oracle.Inv[oracle.Dog]	oracle.Inv[oracle.Dog]
-oracle.Inv[oracle.Dog]	oracle.a.v.type	oracle.Inv[oracle.Dog] | oracle.Prelude$package.a.v.type	scala.AnyRef	oracle.Inv[oracle.Dog] & oracle.Prelude$package.a.v.type
-oracle.Inv[oracle.Dog]	oracle.b.v.type	oracle.Inv[oracle.Dog] | oracle.Prelude$package.b.v.type	scala.AnyRef	oracle.Inv[oracle.Dog] & oracle.Prelude$package.b.v.type
-oracle.a.v.type	scala.Any	scala.Any	scala.Any	oracle.Prelude$package.a.v.type
-oracle.a.v.type	scala.AnyVal	oracle.Prelude$package.a.v.type | scala.AnyVal	scala.Matchable	oracle.Prelude$package.a.v.type & scala.AnyVal
-oracle.a.v.type	scala.Nothing	oracle.Prelude$package.a.v.type	oracle.Prelude$package.a.v.type	scala.Nothing
-oracle.a.v.type	scala.Null	oracle.Prelude$package.a.v.type	oracle.Prelude$package.a.v.type	scala.Null
-oracle.a.v.type	scala.Int	oracle.Prelude$package.a.v.type | scala.Int	scala.Matchable	oracle.Prelude$package.a.v.type & scala.Int
-oracle.a.v.type	scala.Long	oracle.Prelude$package.a.v.type | scala.Long	scala.Matchable	oracle.Prelude$package.a.v.type & scala.Long
-oracle.a.v.type	scala.Boolean	oracle.Prelude$package.a.v.type | scala.Boolean	scala.Matchable	oracle.Prelude$package.a.v.type & scala.Boolean
-oracle.a.v.type	java.lang.String	oracle.Prelude$package.a.v.type | java.lang.String	scala.AnyRef	oracle.Prelude$package.a.v.type & java.lang.String
-oracle.a.v.type	java.lang.CharSequence	oracle.Prelude$package.a.v.type | java.lang.CharSequence	scala.AnyRef	oracle.Prelude$package.a.v.type & java.lang.CharSequence
-oracle.a.v.type	java.io.Serializable	oracle.Prelude$package.a.v.type | java.io.Serializable	scala.Any	oracle.Prelude$package.a.v.type & java.io.Serializable
-oracle.a.v.type	scala.Product	oracle.Prelude$package.a.v.type | scala.Product	scala.Any	oracle.Prelude$package.a.v.type & scala.Product
-oracle.a.v.type	scala.None.type	oracle.Prelude$package.a.v.type | scala.None.type	scala.AnyRef	oracle.Prelude$package.a.v.type & scala.None.type
-oracle.a.v.type	scala.Option[scala.Int]	oracle.Prelude$package.a.v.type | scala.Option[scala.Int]	scala.AnyRef	oracle.Prelude$package.a.v.type & scala.Option[scala.Int]
-oracle.a.v.type	scala.Some[scala.Int]	oracle.Prelude$package.a.v.type | scala.Some[scala.Int]	scala.AnyRef	oracle.Prelude$package.a.v.type & scala.Some[scala.Int]
-oracle.a.v.type	scala.Some[java.lang.String]	oracle.Prelude$package.a.v.type | scala.Some[java.lang.String]	scala.AnyRef	oracle.Prelude$package.a.v.type & scala.Some[java.lang.String]
-oracle.a.v.type	scala.collection.immutable.List[scala.Int]	oracle.Prelude$package.a.v.type | scala.collection.immutable.List[scala.Int]	scala.AnyRef	oracle.Prelude$package.a.v.type & scala.collection.immutable.List[scala.Int]
-oracle.a.v.type	scala.collection.immutable.List[java.lang.String]	oracle.Prelude$package.a.v.type | scala.collection.immutable.List[java.lang.String]	scala.AnyRef	oracle.Prelude$package.a.v.type & scala.collection.immutable.List[java.lang.String]
-oracle.a.v.type	scala.collection.immutable.Nil.type	oracle.Prelude$package.a.v.type | scala.collection.immutable.Nil.type	scala.AnyRef	oracle.Prelude$package.a.v.type & scala.collection.immutable.Nil.type
-oracle.a.v.type	scala.collection.immutable.::[scala.Int]	oracle.Prelude$package.a.v.type | scala.collection.immutable.::[scala.Int]	scala.AnyRef	oracle.Prelude$package.a.v.type & scala.collection.immutable.::[scala.Int]
-oracle.a.v.type	scala.collection.immutable.Vector[scala.Int]	oracle.Prelude$package.a.v.type | scala.collection.immutable.Vector[scala.Int]	scala.AnyRef	oracle.Prelude$package.a.v.type & scala.collection.immutable.Vector[scala.Int]
-oracle.a.v.type	scala.collection.immutable.Seq[scala.Int]	oracle.Prelude$package.a.v.type | scala.collection.immutable.Seq[scala.Int]	scala.AnyRef	oracle.Prelude$package.a.v.type & scala.collection.immutable.Seq[scala.Int]
-oracle.a.v.type	scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.Prelude$package.a.v.type | scala.collection.immutable.Map[java.lang.String, scala.Int]	scala.AnyRef	oracle.Prelude$package.a.v.type & scala.collection.immutable.Map[java.lang.String, scala.Int]
-oracle.a.v.type	scala.Function1[scala.Any, scala.Int]	oracle.Prelude$package.a.v.type | scala.Function1[scala.Any, scala.Int]	scala.AnyRef	oracle.Prelude$package.a.v.type & scala.Function1[scala.Any, scala.Int]
-oracle.a.v.type	scala.Function1[scala.Int, scala.Any]	oracle.Prelude$package.a.v.type | scala.Function1[scala.Int, scala.Any]	scala.AnyRef	oracle.Prelude$package.a.v.type & scala.Function1[scala.Int, scala.Any]
-oracle.a.v.type	scala.Tuple2[scala.Int, java.lang.String]	oracle.Prelude$package.a.v.type | scala.Tuple2[scala.Int, java.lang.String]	scala.AnyRef	oracle.Prelude$package.a.v.type & scala.Tuple2[scala.Int, java.lang.String]
-oracle.a.v.type	scala.Tuple2[scala.Any, scala.Any]	oracle.Prelude$package.a.v.type | scala.Tuple2[scala.Any, scala.Any]	scala.AnyRef	oracle.Prelude$package.a.v.type & scala.Tuple2[scala.Any, scala.Any]
-oracle.a.v.type	scala.util.Either[java.lang.String, scala.Int]	oracle.Prelude$package.a.v.type | scala.util.Either[java.lang.String, scala.Int]	scala.AnyRef	oracle.Prelude$package.a.v.type & scala.util.Either[java.lang.String, scala.Int]
-oracle.a.v.type	scala.util.Right[scala.Nothing, scala.Int]	oracle.Prelude$package.a.v.type | scala.util.Right[scala.Nothing, scala.Int]	scala.AnyRef	oracle.Prelude$package.a.v.type & scala.util.Right[scala.Nothing, scala.Int]
-oracle.a.v.type	scala.util.Left[java.lang.String, scala.Nothing]	oracle.Prelude$package.a.v.type | scala.util.Left[java.lang.String, scala.Nothing]	scala.AnyRef	oracle.Prelude$package.a.v.type & scala.util.Left[java.lang.String, scala.Nothing]
-oracle.a.v.type	scala.Array[scala.Int]	oracle.Prelude$package.a.v.type | scala.Array[scala.Int]	scala.AnyRef	oracle.Prelude$package.a.v.type & scala.Array[scala.Int]
-oracle.a.v.type	1	oracle.Prelude$package.a.v.type | 1	scala.Matchable	oracle.Prelude$package.a.v.type & 1
-oracle.a.v.type	2	oracle.Prelude$package.a.v.type | 2	scala.Matchable	oracle.Prelude$package.a.v.type & 2
-oracle.a.v.type	"a"	oracle.Prelude$package.a.v.type | "a"	scala.AnyRef	oracle.Prelude$package.a.v.type & "a"
-oracle.a.v.type	scala.Int | java.lang.String	oracle.Prelude$package.a.v.type | scala.Int | java.lang.String	scala.Matchable	oracle.Prelude$package.a.v.type & scala.Int | oracle.Prelude$package.a.v.type & java.lang.String
-oracle.a.v.type	scala.Product & java.io.Serializable	oracle.Prelude$package.a.v.type | scala.Product & java.io.Serializable	scala.Any	oracle.Prelude$package.a.v.type & scala.Product & java.io.Serializable
-oracle.a.v.type	oracle.Dog	oracle.Prelude$package.a.v.type | oracle.Dog	scala.AnyRef	oracle.Prelude$package.a.v.type & oracle.Dog
-oracle.a.v.type	oracle.Animal	oracle.Prelude$package.a.v.type | oracle.Animal	scala.AnyRef	oracle.Prelude$package.a.v.type & oracle.Animal
-oracle.a.v.type	oracle.Cov[oracle.Dog]	oracle.Prelude$package.a.v.type | oracle.Cov[oracle.Dog]	scala.AnyRef	oracle.Prelude$package.a.v.type & oracle.Cov[oracle.Dog]
-oracle.a.v.type	oracle.Cov[oracle.Animal]	oracle.Prelude$package.a.v.type | oracle.Cov[oracle.Animal]	scala.AnyRef	oracle.Prelude$package.a.v.type & oracle.Cov[oracle.Animal]
-oracle.a.v.type	oracle.Contra[oracle.Dog]	oracle.Prelude$package.a.v.type | oracle.Contra[oracle.Dog]	scala.AnyRef	oracle.Prelude$package.a.v.type & oracle.Contra[oracle.Dog]
-oracle.a.v.type	oracle.Contra[oracle.Animal]	oracle.Prelude$package.a.v.type | oracle.Contra[oracle.Animal]	scala.AnyRef	oracle.Prelude$package.a.v.type & oracle.Contra[oracle.Animal]
-oracle.a.v.type	oracle.Inv[oracle.Dog]	oracle.Prelude$package.a.v.type | oracle.Inv[oracle.Dog]	scala.AnyRef	oracle.Prelude$package.a.v.type & oracle.Inv[oracle.Dog]
-oracle.a.v.type	oracle.a.v.type	oracle.Prelude$package.a.v.type	oracle.Prelude$package.a.v.type	oracle.Prelude$package.a.v.type
-oracle.a.v.type	oracle.b.v.type	oracle.Prelude$package.a.v.type | oracle.Prelude$package.b.v.type	scala.AnyRef	oracle.Prelude$package.a.v.type & oracle.Prelude$package.b.v.type
-oracle.b.v.type	scala.Any	scala.Any	scala.Any	oracle.Prelude$package.b.v.type
-oracle.b.v.type	scala.AnyVal	oracle.Prelude$package.b.v.type | scala.AnyVal	scala.Matchable	oracle.Prelude$package.b.v.type & scala.AnyVal
-oracle.b.v.type	scala.Nothing	oracle.Prelude$package.b.v.type	oracle.Prelude$package.b.v.type	scala.Nothing
-oracle.b.v.type	scala.Null	oracle.Prelude$package.b.v.type	oracle.Prelude$package.b.v.type	scala.Null
-oracle.b.v.type	scala.Int	oracle.Prelude$package.b.v.type | scala.Int	scala.Matchable	oracle.Prelude$package.b.v.type & scala.Int
-oracle.b.v.type	scala.Long	oracle.Prelude$package.b.v.type | scala.Long	scala.Matchable	oracle.Prelude$package.b.v.type & scala.Long
-oracle.b.v.type	scala.Boolean	oracle.Prelude$package.b.v.type | scala.Boolean	scala.Matchable	oracle.Prelude$package.b.v.type & scala.Boolean
-oracle.b.v.type	java.lang.String	oracle.Prelude$package.b.v.type | java.lang.String	scala.AnyRef	oracle.Prelude$package.b.v.type & java.lang.String
-oracle.b.v.type	java.lang.CharSequence	oracle.Prelude$package.b.v.type | java.lang.CharSequence	scala.AnyRef	oracle.Prelude$package.b.v.type & java.lang.CharSequence
-oracle.b.v.type	java.io.Serializable	oracle.Prelude$package.b.v.type | java.io.Serializable	scala.Any	oracle.Prelude$package.b.v.type & java.io.Serializable
-oracle.b.v.type	scala.Product	oracle.Prelude$package.b.v.type | scala.Product	scala.Any	oracle.Prelude$package.b.v.type & scala.Product
-oracle.b.v.type	scala.None.type	oracle.Prelude$package.b.v.type | scala.None.type	scala.AnyRef	oracle.Prelude$package.b.v.type & scala.None.type
-oracle.b.v.type	scala.Option[scala.Int]	oracle.Prelude$package.b.v.type | scala.Option[scala.Int]	scala.AnyRef	oracle.Prelude$package.b.v.type & scala.Option[scala.Int]
-oracle.b.v.type	scala.Some[scala.Int]	oracle.Prelude$package.b.v.type | scala.Some[scala.Int]	scala.AnyRef	oracle.Prelude$package.b.v.type & scala.Some[scala.Int]
-oracle.b.v.type	scala.Some[java.lang.String]	oracle.Prelude$package.b.v.type | scala.Some[java.lang.String]	scala.AnyRef	oracle.Prelude$package.b.v.type & scala.Some[java.lang.String]
-oracle.b.v.type	scala.collection.immutable.List[scala.Int]	oracle.Prelude$package.b.v.type | scala.collection.immutable.List[scala.Int]	scala.AnyRef	oracle.Prelude$package.b.v.type & scala.collection.immutable.List[scala.Int]
-oracle.b.v.type	scala.collection.immutable.List[java.lang.String]	oracle.Prelude$package.b.v.type | scala.collection.immutable.List[java.lang.String]	scala.AnyRef	oracle.Prelude$package.b.v.type & scala.collection.immutable.List[java.lang.String]
-oracle.b.v.type	scala.collection.immutable.Nil.type	oracle.Prelude$package.b.v.type | scala.collection.immutable.Nil.type	scala.AnyRef	oracle.Prelude$package.b.v.type & scala.collection.immutable.Nil.type
-oracle.b.v.type	scala.collection.immutable.::[scala.Int]	oracle.Prelude$package.b.v.type | scala.collection.immutable.::[scala.Int]	scala.AnyRef	oracle.Prelude$package.b.v.type & scala.collection.immutable.::[scala.Int]
-oracle.b.v.type	scala.collection.immutable.Vector[scala.Int]	oracle.Prelude$package.b.v.type | scala.collection.immutable.Vector[scala.Int]	scala.AnyRef	oracle.Prelude$package.b.v.type & scala.collection.immutable.Vector[scala.Int]
-oracle.b.v.type	scala.collection.immutable.Seq[scala.Int]	oracle.Prelude$package.b.v.type | scala.collection.immutable.Seq[scala.Int]	scala.AnyRef	oracle.Prelude$package.b.v.type & scala.collection.immutable.Seq[scala.Int]
-oracle.b.v.type	scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.Prelude$package.b.v.type | scala.collection.immutable.Map[java.lang.String, scala.Int]	scala.AnyRef	oracle.Prelude$package.b.v.type & scala.collection.immutable.Map[java.lang.String, scala.Int]
-oracle.b.v.type	scala.Function1[scala.Any, scala.Int]	oracle.Prelude$package.b.v.type | scala.Function1[scala.Any, scala.Int]	scala.AnyRef	oracle.Prelude$package.b.v.type & scala.Function1[scala.Any, scala.Int]
-oracle.b.v.type	scala.Function1[scala.Int, scala.Any]	oracle.Prelude$package.b.v.type | scala.Function1[scala.Int, scala.Any]	scala.AnyRef	oracle.Prelude$package.b.v.type & scala.Function1[scala.Int, scala.Any]
-oracle.b.v.type	scala.Tuple2[scala.Int, java.lang.String]	oracle.Prelude$package.b.v.type | scala.Tuple2[scala.Int, java.lang.String]	scala.AnyRef	oracle.Prelude$package.b.v.type & scala.Tuple2[scala.Int, java.lang.String]
-oracle.b.v.type	scala.Tuple2[scala.Any, scala.Any]	oracle.Prelude$package.b.v.type | scala.Tuple2[scala.Any, scala.Any]	scala.AnyRef	oracle.Prelude$package.b.v.type & scala.Tuple2[scala.Any, scala.Any]
-oracle.b.v.type	scala.util.Either[java.lang.String, scala.Int]	oracle.Prelude$package.b.v.type | scala.util.Either[java.lang.String, scala.Int]	scala.AnyRef	oracle.Prelude$package.b.v.type & scala.util.Either[java.lang.String, scala.Int]
-oracle.b.v.type	scala.util.Right[scala.Nothing, scala.Int]	oracle.Prelude$package.b.v.type | scala.util.Right[scala.Nothing, scala.Int]	scala.AnyRef	oracle.Prelude$package.b.v.type & scala.util.Right[scala.Nothing, scala.Int]
-oracle.b.v.type	scala.util.Left[java.lang.String, scala.Nothing]	oracle.Prelude$package.b.v.type | scala.util.Left[java.lang.String, scala.Nothing]	scala.AnyRef	oracle.Prelude$package.b.v.type & scala.util.Left[java.lang.String, scala.Nothing]
-oracle.b.v.type	scala.Array[scala.Int]	oracle.Prelude$package.b.v.type | scala.Array[scala.Int]	scala.AnyRef	oracle.Prelude$package.b.v.type & scala.Array[scala.Int]
-oracle.b.v.type	1	oracle.Prelude$package.b.v.type | 1	scala.Matchable	oracle.Prelude$package.b.v.type & 1
-oracle.b.v.type	2	oracle.Prelude$package.b.v.type | 2	scala.Matchable	oracle.Prelude$package.b.v.type & 2
-oracle.b.v.type	"a"	oracle.Prelude$package.b.v.type | "a"	scala.AnyRef	oracle.Prelude$package.b.v.type & "a"
-oracle.b.v.type	scala.Int | java.lang.String	oracle.Prelude$package.b.v.type | scala.Int | java.lang.String	scala.Matchable	oracle.Prelude$package.b.v.type & scala.Int | oracle.Prelude$package.b.v.type & java.lang.String
-oracle.b.v.type	scala.Product & java.io.Serializable	oracle.Prelude$package.b.v.type | scala.Product & java.io.Serializable	scala.Any	oracle.Prelude$package.b.v.type & scala.Product & java.io.Serializable
-oracle.b.v.type	oracle.Dog	oracle.Prelude$package.b.v.type | oracle.Dog	scala.AnyRef	oracle.Prelude$package.b.v.type & oracle.Dog
-oracle.b.v.type	oracle.Animal	oracle.Prelude$package.b.v.type | oracle.Animal	scala.AnyRef	oracle.Prelude$package.b.v.type & oracle.Animal
-oracle.b.v.type	oracle.Cov[oracle.Dog]	oracle.Prelude$package.b.v.type | oracle.Cov[oracle.Dog]	scala.AnyRef	oracle.Prelude$package.b.v.type & oracle.Cov[oracle.Dog]
-oracle.b.v.type	oracle.Cov[oracle.Animal]	oracle.Prelude$package.b.v.type | oracle.Cov[oracle.Animal]	scala.AnyRef	oracle.Prelude$package.b.v.type & oracle.Cov[oracle.Animal]
-oracle.b.v.type	oracle.Contra[oracle.Dog]	oracle.Prelude$package.b.v.type | oracle.Contra[oracle.Dog]	scala.AnyRef	oracle.Prelude$package.b.v.type & oracle.Contra[oracle.Dog]
-oracle.b.v.type	oracle.Contra[oracle.Animal]	oracle.Prelude$package.b.v.type | oracle.Contra[oracle.Animal]	scala.AnyRef	oracle.Prelude$package.b.v.type & oracle.Contra[oracle.Animal]
-oracle.b.v.type	oracle.Inv[oracle.Dog]	oracle.Prelude$package.b.v.type | oracle.Inv[oracle.Dog]	scala.AnyRef	oracle.Prelude$package.b.v.type & oracle.Inv[oracle.Dog]
-oracle.b.v.type	oracle.a.v.type	oracle.Prelude$package.b.v.type | oracle.Prelude$package.a.v.type	scala.AnyRef	oracle.Prelude$package.b.v.type & oracle.Prelude$package.a.v.type
-oracle.b.v.type	oracle.b.v.type	oracle.Prelude$package.b.v.type	oracle.Prelude$package.b.v.type	oracle.Prelude$package.b.v.type
+oracle.Inv[oracle.Dog]	oracle.a.v.type	oracle.Inv[oracle.Dog] | oracle.a.v.type	scala.AnyRef	oracle.Inv[oracle.Dog] & oracle.a.v.type
+oracle.Inv[oracle.Dog]	oracle.b.v.type	oracle.Inv[oracle.Dog] | oracle.b.v.type	scala.AnyRef	oracle.Inv[oracle.Dog] & oracle.b.v.type
+oracle.a.v.type	scala.Any	scala.Any	scala.Any	oracle.a.v.type
+oracle.a.v.type	scala.AnyVal	oracle.a.v.type | scala.AnyVal	scala.Matchable	oracle.a.v.type & scala.AnyVal
+oracle.a.v.type	scala.Nothing	oracle.a.v.type	oracle.a.v.type	scala.Nothing
+oracle.a.v.type	scala.Null	oracle.a.v.type	oracle.a.v.type	scala.Null
+oracle.a.v.type	scala.Int	oracle.a.v.type | scala.Int	scala.Matchable	oracle.a.v.type & scala.Int
+oracle.a.v.type	scala.Long	oracle.a.v.type | scala.Long	scala.Matchable	oracle.a.v.type & scala.Long
+oracle.a.v.type	scala.Boolean	oracle.a.v.type | scala.Boolean	scala.Matchable	oracle.a.v.type & scala.Boolean
+oracle.a.v.type	java.lang.String	oracle.a.v.type | java.lang.String	scala.AnyRef	oracle.a.v.type & java.lang.String
+oracle.a.v.type	java.lang.CharSequence	oracle.a.v.type | java.lang.CharSequence	scala.AnyRef	oracle.a.v.type & java.lang.CharSequence
+oracle.a.v.type	java.io.Serializable	oracle.a.v.type | java.io.Serializable	scala.Any	oracle.a.v.type & java.io.Serializable
+oracle.a.v.type	scala.Product	oracle.a.v.type | scala.Product	scala.Any	oracle.a.v.type & scala.Product
+oracle.a.v.type	scala.None.type	oracle.a.v.type | scala.None.type	scala.AnyRef	oracle.a.v.type & scala.None.type
+oracle.a.v.type	scala.Option[scala.Int]	oracle.a.v.type | scala.Option[scala.Int]	scala.AnyRef	oracle.a.v.type & scala.Option[scala.Int]
+oracle.a.v.type	scala.Some[scala.Int]	oracle.a.v.type | scala.Some[scala.Int]	scala.AnyRef	oracle.a.v.type & scala.Some[scala.Int]
+oracle.a.v.type	scala.Some[java.lang.String]	oracle.a.v.type | scala.Some[java.lang.String]	scala.AnyRef	oracle.a.v.type & scala.Some[java.lang.String]
+oracle.a.v.type	scala.collection.immutable.List[scala.Int]	oracle.a.v.type | scala.collection.immutable.List[scala.Int]	scala.AnyRef	oracle.a.v.type & scala.collection.immutable.List[scala.Int]
+oracle.a.v.type	scala.collection.immutable.List[java.lang.String]	oracle.a.v.type | scala.collection.immutable.List[java.lang.String]	scala.AnyRef	oracle.a.v.type & scala.collection.immutable.List[java.lang.String]
+oracle.a.v.type	scala.collection.immutable.Nil.type	oracle.a.v.type | scala.collection.immutable.Nil.type	scala.AnyRef	oracle.a.v.type & scala.collection.immutable.Nil.type
+oracle.a.v.type	scala.collection.immutable.::[scala.Int]	oracle.a.v.type | scala.collection.immutable.::[scala.Int]	scala.AnyRef	oracle.a.v.type & scala.collection.immutable.::[scala.Int]
+oracle.a.v.type	scala.collection.immutable.Vector[scala.Int]	oracle.a.v.type | scala.collection.immutable.Vector[scala.Int]	scala.AnyRef	oracle.a.v.type & scala.collection.immutable.Vector[scala.Int]
+oracle.a.v.type	scala.collection.immutable.Seq[scala.Int]	oracle.a.v.type | scala.collection.immutable.Seq[scala.Int]	scala.AnyRef	oracle.a.v.type & scala.collection.immutable.Seq[scala.Int]
+oracle.a.v.type	scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.a.v.type | scala.collection.immutable.Map[java.lang.String, scala.Int]	scala.AnyRef	oracle.a.v.type & scala.collection.immutable.Map[java.lang.String, scala.Int]
+oracle.a.v.type	scala.Function1[scala.Any, scala.Int]	oracle.a.v.type | scala.Function1[scala.Any, scala.Int]	scala.AnyRef	oracle.a.v.type & scala.Function1[scala.Any, scala.Int]
+oracle.a.v.type	scala.Function1[scala.Int, scala.Any]	oracle.a.v.type | scala.Function1[scala.Int, scala.Any]	scala.AnyRef	oracle.a.v.type & scala.Function1[scala.Int, scala.Any]
+oracle.a.v.type	scala.Tuple2[scala.Int, java.lang.String]	oracle.a.v.type | scala.Tuple2[scala.Int, java.lang.String]	scala.AnyRef	oracle.a.v.type & scala.Tuple2[scala.Int, java.lang.String]
+oracle.a.v.type	scala.Tuple2[scala.Any, scala.Any]	oracle.a.v.type | scala.Tuple2[scala.Any, scala.Any]	scala.AnyRef	oracle.a.v.type & scala.Tuple2[scala.Any, scala.Any]
+oracle.a.v.type	scala.util.Either[java.lang.String, scala.Int]	oracle.a.v.type | scala.util.Either[java.lang.String, scala.Int]	scala.AnyRef	oracle.a.v.type & scala.util.Either[java.lang.String, scala.Int]
+oracle.a.v.type	scala.util.Right[scala.Nothing, scala.Int]	oracle.a.v.type | scala.util.Right[scala.Nothing, scala.Int]	scala.AnyRef	oracle.a.v.type & scala.util.Right[scala.Nothing, scala.Int]
+oracle.a.v.type	scala.util.Left[java.lang.String, scala.Nothing]	oracle.a.v.type | scala.util.Left[java.lang.String, scala.Nothing]	scala.AnyRef	oracle.a.v.type & scala.util.Left[java.lang.String, scala.Nothing]
+oracle.a.v.type	scala.Array[scala.Int]	oracle.a.v.type | scala.Array[scala.Int]	scala.AnyRef	oracle.a.v.type & scala.Array[scala.Int]
+oracle.a.v.type	1	oracle.a.v.type | 1	scala.Matchable	oracle.a.v.type & 1
+oracle.a.v.type	2	oracle.a.v.type | 2	scala.Matchable	oracle.a.v.type & 2
+oracle.a.v.type	"a"	oracle.a.v.type | "a"	scala.AnyRef	oracle.a.v.type & "a"
+oracle.a.v.type	scala.Int | java.lang.String	oracle.a.v.type | scala.Int | java.lang.String	scala.Matchable	oracle.a.v.type & scala.Int | oracle.a.v.type & java.lang.String
+oracle.a.v.type	scala.Product & java.io.Serializable	oracle.a.v.type | scala.Product & java.io.Serializable	scala.Any	oracle.a.v.type & scala.Product & java.io.Serializable
+oracle.a.v.type	oracle.Dog	oracle.a.v.type | oracle.Dog	scala.AnyRef	oracle.a.v.type & oracle.Dog
+oracle.a.v.type	oracle.Animal	oracle.a.v.type | oracle.Animal	scala.AnyRef	oracle.a.v.type & oracle.Animal
+oracle.a.v.type	oracle.Cov[oracle.Dog]	oracle.a.v.type | oracle.Cov[oracle.Dog]	scala.AnyRef	oracle.a.v.type & oracle.Cov[oracle.Dog]
+oracle.a.v.type	oracle.Cov[oracle.Animal]	oracle.a.v.type | oracle.Cov[oracle.Animal]	scala.AnyRef	oracle.a.v.type & oracle.Cov[oracle.Animal]
+oracle.a.v.type	oracle.Contra[oracle.Dog]	oracle.a.v.type | oracle.Contra[oracle.Dog]	scala.AnyRef	oracle.a.v.type & oracle.Contra[oracle.Dog]
+oracle.a.v.type	oracle.Contra[oracle.Animal]	oracle.a.v.type | oracle.Contra[oracle.Animal]	scala.AnyRef	oracle.a.v.type & oracle.Contra[oracle.Animal]
+oracle.a.v.type	oracle.Inv[oracle.Dog]	oracle.a.v.type | oracle.Inv[oracle.Dog]	scala.AnyRef	oracle.a.v.type & oracle.Inv[oracle.Dog]
+oracle.a.v.type	oracle.a.v.type	oracle.a.v.type	oracle.a.v.type	oracle.a.v.type
+oracle.a.v.type	oracle.b.v.type	oracle.a.v.type | oracle.b.v.type	scala.AnyRef	oracle.a.v.type & oracle.b.v.type
+oracle.b.v.type	scala.Any	scala.Any	scala.Any	oracle.b.v.type
+oracle.b.v.type	scala.AnyVal	oracle.b.v.type | scala.AnyVal	scala.Matchable	oracle.b.v.type & scala.AnyVal
+oracle.b.v.type	scala.Nothing	oracle.b.v.type	oracle.b.v.type	scala.Nothing
+oracle.b.v.type	scala.Null	oracle.b.v.type	oracle.b.v.type	scala.Null
+oracle.b.v.type	scala.Int	oracle.b.v.type | scala.Int	scala.Matchable	oracle.b.v.type & scala.Int
+oracle.b.v.type	scala.Long	oracle.b.v.type | scala.Long	scala.Matchable	oracle.b.v.type & scala.Long
+oracle.b.v.type	scala.Boolean	oracle.b.v.type | scala.Boolean	scala.Matchable	oracle.b.v.type & scala.Boolean
+oracle.b.v.type	java.lang.String	oracle.b.v.type | java.lang.String	scala.AnyRef	oracle.b.v.type & java.lang.String
+oracle.b.v.type	java.lang.CharSequence	oracle.b.v.type | java.lang.CharSequence	scala.AnyRef	oracle.b.v.type & java.lang.CharSequence
+oracle.b.v.type	java.io.Serializable	oracle.b.v.type | java.io.Serializable	scala.Any	oracle.b.v.type & java.io.Serializable
+oracle.b.v.type	scala.Product	oracle.b.v.type | scala.Product	scala.Any	oracle.b.v.type & scala.Product
+oracle.b.v.type	scala.None.type	oracle.b.v.type | scala.None.type	scala.AnyRef	oracle.b.v.type & scala.None.type
+oracle.b.v.type	scala.Option[scala.Int]	oracle.b.v.type | scala.Option[scala.Int]	scala.AnyRef	oracle.b.v.type & scala.Option[scala.Int]
+oracle.b.v.type	scala.Some[scala.Int]	oracle.b.v.type | scala.Some[scala.Int]	scala.AnyRef	oracle.b.v.type & scala.Some[scala.Int]
+oracle.b.v.type	scala.Some[java.lang.String]	oracle.b.v.type | scala.Some[java.lang.String]	scala.AnyRef	oracle.b.v.type & scala.Some[java.lang.String]
+oracle.b.v.type	scala.collection.immutable.List[scala.Int]	oracle.b.v.type | scala.collection.immutable.List[scala.Int]	scala.AnyRef	oracle.b.v.type & scala.collection.immutable.List[scala.Int]
+oracle.b.v.type	scala.collection.immutable.List[java.lang.String]	oracle.b.v.type | scala.collection.immutable.List[java.lang.String]	scala.AnyRef	oracle.b.v.type & scala.collection.immutable.List[java.lang.String]
+oracle.b.v.type	scala.collection.immutable.Nil.type	oracle.b.v.type | scala.collection.immutable.Nil.type	scala.AnyRef	oracle.b.v.type & scala.collection.immutable.Nil.type
+oracle.b.v.type	scala.collection.immutable.::[scala.Int]	oracle.b.v.type | scala.collection.immutable.::[scala.Int]	scala.AnyRef	oracle.b.v.type & scala.collection.immutable.::[scala.Int]
+oracle.b.v.type	scala.collection.immutable.Vector[scala.Int]	oracle.b.v.type | scala.collection.immutable.Vector[scala.Int]	scala.AnyRef	oracle.b.v.type & scala.collection.immutable.Vector[scala.Int]
+oracle.b.v.type	scala.collection.immutable.Seq[scala.Int]	oracle.b.v.type | scala.collection.immutable.Seq[scala.Int]	scala.AnyRef	oracle.b.v.type & scala.collection.immutable.Seq[scala.Int]
+oracle.b.v.type	scala.collection.immutable.Map[java.lang.String, scala.Int]	oracle.b.v.type | scala.collection.immutable.Map[java.lang.String, scala.Int]	scala.AnyRef	oracle.b.v.type & scala.collection.immutable.Map[java.lang.String, scala.Int]
+oracle.b.v.type	scala.Function1[scala.Any, scala.Int]	oracle.b.v.type | scala.Function1[scala.Any, scala.Int]	scala.AnyRef	oracle.b.v.type & scala.Function1[scala.Any, scala.Int]
+oracle.b.v.type	scala.Function1[scala.Int, scala.Any]	oracle.b.v.type | scala.Function1[scala.Int, scala.Any]	scala.AnyRef	oracle.b.v.type & scala.Function1[scala.Int, scala.Any]
+oracle.b.v.type	scala.Tuple2[scala.Int, java.lang.String]	oracle.b.v.type | scala.Tuple2[scala.Int, java.lang.String]	scala.AnyRef	oracle.b.v.type & scala.Tuple2[scala.Int, java.lang.String]
+oracle.b.v.type	scala.Tuple2[scala.Any, scala.Any]	oracle.b.v.type | scala.Tuple2[scala.Any, scala.Any]	scala.AnyRef	oracle.b.v.type & scala.Tuple2[scala.Any, scala.Any]
+oracle.b.v.type	scala.util.Either[java.lang.String, scala.Int]	oracle.b.v.type | scala.util.Either[java.lang.String, scala.Int]	scala.AnyRef	oracle.b.v.type & scala.util.Either[java.lang.String, scala.Int]
+oracle.b.v.type	scala.util.Right[scala.Nothing, scala.Int]	oracle.b.v.type | scala.util.Right[scala.Nothing, scala.Int]	scala.AnyRef	oracle.b.v.type & scala.util.Right[scala.Nothing, scala.Int]
+oracle.b.v.type	scala.util.Left[java.lang.String, scala.Nothing]	oracle.b.v.type | scala.util.Left[java.lang.String, scala.Nothing]	scala.AnyRef	oracle.b.v.type & scala.util.Left[java.lang.String, scala.Nothing]
+oracle.b.v.type	scala.Array[scala.Int]	oracle.b.v.type | scala.Array[scala.Int]	scala.AnyRef	oracle.b.v.type & scala.Array[scala.Int]
+oracle.b.v.type	1	oracle.b.v.type | 1	scala.Matchable	oracle.b.v.type & 1
+oracle.b.v.type	2	oracle.b.v.type | 2	scala.Matchable	oracle.b.v.type & 2
+oracle.b.v.type	"a"	oracle.b.v.type | "a"	scala.AnyRef	oracle.b.v.type & "a"
+oracle.b.v.type	scala.Int | java.lang.String	oracle.b.v.type | scala.Int | java.lang.String	scala.Matchable	oracle.b.v.type & scala.Int | oracle.b.v.type & java.lang.String
+oracle.b.v.type	scala.Product & java.io.Serializable	oracle.b.v.type | scala.Product & java.io.Serializable	scala.Any	oracle.b.v.type & scala.Product & java.io.Serializable
+oracle.b.v.type	oracle.Dog	oracle.b.v.type | oracle.Dog	scala.AnyRef	oracle.b.v.type & oracle.Dog
+oracle.b.v.type	oracle.Animal	oracle.b.v.type | oracle.Animal	scala.AnyRef	oracle.b.v.type & oracle.Animal
+oracle.b.v.type	oracle.Cov[oracle.Dog]	oracle.b.v.type | oracle.Cov[oracle.Dog]	scala.AnyRef	oracle.b.v.type & oracle.Cov[oracle.Dog]
+oracle.b.v.type	oracle.Cov[oracle.Animal]	oracle.b.v.type | oracle.Cov[oracle.Animal]	scala.AnyRef	oracle.b.v.type & oracle.Cov[oracle.Animal]
+oracle.b.v.type	oracle.Contra[oracle.Dog]	oracle.b.v.type | oracle.Contra[oracle.Dog]	scala.AnyRef	oracle.b.v.type & oracle.Contra[oracle.Dog]
+oracle.b.v.type	oracle.Contra[oracle.Animal]	oracle.b.v.type | oracle.Contra[oracle.Animal]	scala.AnyRef	oracle.b.v.type & oracle.Contra[oracle.Animal]
+oracle.b.v.type	oracle.Inv[oracle.Dog]	oracle.b.v.type | oracle.Inv[oracle.Dog]	scala.AnyRef	oracle.b.v.type & oracle.Inv[oracle.Dog]
+oracle.b.v.type	oracle.a.v.type	oracle.b.v.type | oracle.a.v.type	scala.AnyRef	oracle.b.v.type & oracle.a.v.type
+oracle.b.v.type	oracle.b.v.type	oracle.b.v.type	oracle.b.v.type	oracle.b.v.type
