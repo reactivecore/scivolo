@@ -114,13 +114,8 @@ impl<'a> ForwardRefs<'a> {
                 let Some(tpe) = tpd.get(tpt).tpe else { return };
                 let mut refs: Vec<SymbolId> = u.class_symbol(tpe).into_iter().collect();
                 let tpe = u.dealias(tpe);
-                u.map_type(tpe, &mut |u, part| {
-                    if let Some(s) = u.sym_of(part)
-                        && u.symbol(s).kind.is_term()
-                    {
-                        refs.push(s);
-                    }
-                    None
+                u.for_each_part(tpe, &mut |u, part| {
+                    refs.extend(u.sym_of(part).filter(|&s| u.symbol(s).kind.is_term()));
                 });
                 refs.into_iter().for_each(|s| self.enter_reference(s, t));
                 return;

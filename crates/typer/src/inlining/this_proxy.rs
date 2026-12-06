@@ -153,11 +153,11 @@ impl Inlining<'_> {
         let leaf = matches!(self.tpd.tree(t), T::This { .. } | T::Ident { .. } | T::TypeTree { .. });
         if leaf && let Some(tpe) = self.tpd.get(t).tpe {
             let mut classes = Vec::new();
-            self.u.map_type(tpe, &mut |u, part| {
+            self.u.any_part_mut(tpe, &mut |u, part| {
                 if let Some(c) = u.this_of(part) {
                     classes.extend(u.class_symbol(c));
                 }
-                None
+                false
             });
             for c in classes {
                 if c == cls {
