@@ -77,7 +77,10 @@ pub fn summoned_not_found_text(t: &mut Typer<'_>, formal: TypeId) -> Option<Stri
     match type_message(t, formal) {
         Custom::Text(text) => Some(text),
         Custom::Unknown => None,
-        Custom::None => Some(format!("No given instance of type {} was found", t.message_text(formal)?)),
+        Custom::None => {
+            let shown = t.local_message_texts(&[formal])?.pop()?;
+            Some(format!("No given instance of type {shown} was found"))
+        }
     }
 }
 
@@ -153,25 +156,36 @@ fn annotation(t: &mut Typer<'_>, sym: SymbolId) -> Custom {
 /// (dotty's `userDefinedErrorString`); `Unknown` for another variable or an argument shown
 /// otherwise.
 fn substituted(t: &mut Typer<'_>, raw: &str, names: &[String], args: &[TypeId]) -> Custom {
-    let mut out = String::new();
+    let mut pieces = Vec::new();
+    let mut used = Vec::new();
     let mut rest = raw;
     while let Some(start) = rest.find("${") {
-        out.push_str(&rest[..start]);
         let Some(len) = rest[start..].find('}') else { return Custom::Unknown };
         let name = rest[start + 2..start + len].trim();
-        let Some(i) = names.iter().position(|n| n == name) else { return Custom::Unknown };
-        let Some(shown) = args.get(i).and_then(|&a| argument_text(t, a)) else { return Custom::Unknown };
-        out.push_str(&shown);
+        let Some(&arg) = names.iter().position(|n| n == name).and_then(|i| args.get(i)) else {
+            return Custom::Unknown;
+        };
+        pieces.push(&rest[..start]);
+        used.push(arg);
         rest = &rest[start + len + 1..];
     }
+
+    let Some(shown) = arguments_text(t, &used) else { return Custom::Unknown };
+    let mut out: String =
+        pieces.into_iter().zip(shown).flat_map(|(piece, arg)| [piece.to_owned(), arg]).collect();
     out.push_str(rest);
     Custom::Text(out)
 }
 
-/// Type argument `arg` as dotty's message shows it, a constant with its type: `(1 : Int)`.
-fn argument_text(t: &mut Typer<'_>, arg: TypeId) -> Option<String> {
-    match t.u.ty(arg) {
-        Type::Constant(..) | Type::Str(_) => t.found_text(arg),
-        _ => t.message_text(arg),
+/// Type arguments `args` as dotty's message shows them, a constant with its type: `(1 : Int)`,
+/// as `local_message_texts` shows the others.
+fn arguments_text(t: &mut Typer<'_>, args: &[TypeId]) -> Option<Vec<String>> {
+    let is_constant = |t: &mut Typer<'_>, a: TypeId| matches!(t.u.ty(a), Type::Constant(..) | Type::Str(_));
+    let others: Vec<TypeId> = args.iter().copied().filter(|&a| !is_constant(t, a)).collect();
+    let mut others = t.local_message_texts(&others)?.into_iter();
+    let mut out = Vec::new();
+    for &a in args {
+        out.push(if is_constant(t, a) { t.found_text(a)? } else { others.next()? });
     }
+    Some(out)
 }
