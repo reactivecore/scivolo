@@ -24,8 +24,8 @@ impl Typer<'_> {
     }
 
     /// `id` typed against context function type `pt` as `(contextual$1: A, …) ?=> id` (dotty's
-    /// `makeContextualFunction`, the check of `typedUnadapted` with `isApplyProto`); `None` where
-    /// dotty types `id` as it is.
+    /// `makeContextualFunction`, the check of `typedUnadapted` with `isApplyProto`), the annotations of
+    /// parameter types an alias gives without positions; `None` where dotty types `id` as it is.
     pub fn contextual_function(&mut self, id: NodeId, pt: Pt, ctx: Ctx) -> Option<TNodeId> {
         let Pt::Type(p) = pt else { return None };
         if ctx.mode.is(Mode::PATTERN)
@@ -45,6 +45,7 @@ impl Typer<'_> {
         let applied = self.dependent_context_function(ifpt).or_else(|| self.erased_context_names(ifpt));
         let mut names = applied.into_iter().flat_map(|(ps, _)| ps).map(|(n, _)| n);
         let erased = self.erased_context_function(ifpt).map(|(_, _, e)| e).unwrap_or_default();
+        let aliased = self.var_upper(p) != ifpt;
         let mut params = Vec::new();
         for (i, formal) in formals.into_iter().enumerate() {
             let tpt = self.ast.node(Tree::TypeTree);
@@ -52,22 +53,23 @@ impl Typer<'_> {
             if !wildcard {
                 let formal = self.u.bounds(formal).map_or(formal, |(lo, _)| lo);
                 let typed = self.type_tree(formal, at, true);
+                if aliased {
+                    self.tpd.set_annotation_span(typed, syntax::ast::Span::NONE);
+                }
                 self.splices.insert(tpt, typed);
             }
-            let named = names.next();
-            let name = match named {
-                Some(n) => {
-                    let n = self.u.name(n).to_owned();
-                    self.name(&n)
-                }
+            let named = names.next().map(|n| self.u.name(n).to_owned());
+            let name = match &named {
+                Some(n) => self.name(n),
                 None => self.fresh_name(span, "", names::name_kinds::CONTEXT_FUNCTION_PARAM),
             };
             let name = TName { name, is_type: false };
             let flags = if erased.get(i) == Some(&true) { f::GIVEN.or(f::ERASED) } else { f::GIVEN };
             let mods = self.ast.mods(Modifiers::with_flags(flags));
             let param = self.ast.node(Tree::ValDef { name, tpt, rhs: None, mods });
-            if named.is_some() {
-                self.hidden_params.insert(param);
+            if let Some(n) = named {
+                let num = self.context_param_number(span, &n);
+                self.hidden_params.insert(param, num);
             }
             self.ast.with_span(param, at);
             params.push(param);

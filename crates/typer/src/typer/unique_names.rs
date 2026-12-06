@@ -46,6 +46,14 @@ impl Typer<'_> {
         self.fresh.next_unique(file, self.names, under, sep)
     }
 
+    /// Takes the next number of a context closure parameter named `name` in the file of `span`
+    /// (dotty's `ContextFunctionParamName.fresh(name)`).
+    pub fn context_param_number(&mut self, span: Span, name: &str) -> u32 {
+        let fresh = self.fresh_name(span, name, names::name_kinds::CONTEXT_FUNCTION_PARAM);
+        let made = self.names.made_unique(self.text(fresh)).expect("a fresh name is made unique");
+        made.num
+    }
+
     /// Meets the names of the pattern definition the namer enters at `stat`, if any.
     pub fn enter_uniques(&mut self, stat: NodeId) {
         let span = self.ast.span(stat);

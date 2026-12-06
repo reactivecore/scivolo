@@ -3,7 +3,6 @@
 //! Definitions (dotty's `pickleDef`, `pickleParams`, `pickleModifiers`, `pickleFlags`) and the
 //! references to them by address (`registerDef`, `pickleSymRef`).
 
-use super::names::local_name;
 use super::{Refusal, TreePickler};
 use crate::defn::type_ref;
 use crate::tpd::{Clauses, TNodeId, Tree as T};
@@ -108,7 +107,7 @@ impl TreePickler<'_> {
         self.share_wrapper_result(sym, tpt, rhs);
         self.open_defs.push(sym);
         let pickled = self.with_length(tag, &mut |p| {
-            p.name(&local_name(p.u, p.names, sym));
+            p.name(&p.def_name(sym));
             if let Some((_, paramss)) = method {
                 p.paramss(sym, paramss)?;
             }

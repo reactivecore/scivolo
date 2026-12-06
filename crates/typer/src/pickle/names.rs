@@ -218,7 +218,7 @@ impl TreePickler<'_> {
             return Name::utf8(jdk);
         }
         match (self.is_defined_here(s), derived_name(self.names, &sym.name)) {
-            (true, _) => local_name(self.u, self.names, s),
+            (true, _) => self.def_name(s),
             (false, Some(getter @ Name::DefaultGetter(..))) => getter,
             (false, _) => sym_name(self.u, s),
         }

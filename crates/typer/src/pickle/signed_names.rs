@@ -164,15 +164,28 @@ impl TreePickler<'_> {
         self.name_with_sig(s, &params, &result)
     }
 
+    /// Writes `name`, of a refinement member without a symbol (a polymorphic function's
+    /// `apply`), signed with the signature of its method type `info`.
+    pub fn refined_signed_text(&mut self, name: Name, info: TypeId) -> Result<(), Refusal> {
+        let result = info_result_sig(self.u, info, None).ok_or("a refinement that is no method")?;
+        let params = info_params_sig(self.u, info);
+        let params = self.param_sigs(&params)?;
+        let result = Box::new(sig_type_name(self.u, self.names, &result)?);
+        self.name(&Name::Signed { orig: Box::new(name.clone()), target: Box::new(name), result, params });
+        Ok(())
+    }
+
+    fn param_sigs(&mut self, params: &[String]) -> Result<Vec<ParamSig>, Refusal> {
+        let sig = |p: &String| match p.parse() {
+            Ok(n) => Ok(ParamSig::TypeParams(n)),
+            Err(_) => sig_type_name(self.u, self.names, p).map(ParamSig::Term),
+        };
+        params.iter().map(sig).collect()
+    }
+
     fn name_with_sig(&mut self, s: SymbolId, params: &[String], result: &str) -> Result<(), Refusal> {
         let orig = self.ref_name(s);
-        let params = params
-            .iter()
-            .map(|p| match p.parse() {
-                Ok(n) => Ok(ParamSig::TypeParams(n)),
-                Err(_) => sig_type_name(self.u, self.names, p).map(ParamSig::Term),
-            })
-            .collect::<Result<_, _>>()?;
+        let params = self.param_sigs(params)?;
         let target = match (self.accessor_targets.get(&s), &self.u.symbol(s).target) {
             (Some(t), _) => t.clone(),
             (None, Some(t)) => Name::utf8(t),

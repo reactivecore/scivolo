@@ -185,6 +185,7 @@ impl TreePickler<'_> {
         let ctors = self.u.decls_named(c, nme::CONSTRUCTOR);
         let init = ctors.into_iter().find(|&c| self.u.erased_method(c).0.is_empty());
         let init = init.ok_or("a type annotation without a constructor of no parameters")?;
+        let class = type_ref(self.u, c);
         let ids = (u32::MAX - 2 * self.annots.len() as u32, u32::MAX - 2 * self.annots.len() as u32 - 1);
         if let Some(tpt) = self.type_tree.filter(|_| !self.keying) {
             self.annots.push((ids.0, ids.1, span.unwrap_or_else(|| self.tpd.span(tpt))));

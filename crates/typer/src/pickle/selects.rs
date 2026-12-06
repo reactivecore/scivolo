@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/transform/PostTyper.scala
 //! Identifiers and selections.
 
-use super::names::{local_name, referenced_name, sym_name};
+use super::names::{referenced_name, sym_name};
 use super::{Refusal, TreePickler};
 use crate::defn::type_ref;
 use crate::signatures::result_sig;
@@ -21,9 +21,7 @@ impl TreePickler<'_> {
         let text = self.names.text(name.name);
         match sym {
             Some(s) if text.contains(name_kinds::DEFAULT_GETTER) => self.ref_name(s),
-            Some(s) if self.u.symbol(s).name == text && self.is_defined_here(s) => {
-                local_name(self.u, self.names, s)
-            }
+            Some(s) if self.u.symbol(s).name == text && self.is_defined_here(s) => self.def_name(s),
             Some(s) if self.u.symbol(s).name == text => referenced_name(self.u, self.names, s),
             _ => Name::utf8(text),
         }
@@ -78,6 +76,14 @@ impl TreePickler<'_> {
             self.refined_signed_name(s, info)?;
             return self.qualifier(id, qual);
         }
+        if sym.is_none()
+            && !name.is_type
+            && let Some(info) = self.refined_method(qual, name)
+        {
+            self.byte(SELECT);
+            self.refined_signed_text(self.tree_name(name, None), info)?;
+            return self.qualifier(id, qual);
+        }
         let Some(s) = method.filter(|_| !self.holes.contains_key(&qual)) else {
             self.byte(if name.is_type { SELECTtpt } else { SELECT });
             match method {
@@ -98,12 +104,13 @@ impl TreePickler<'_> {
         })
     }
 
-    /// The method type a refinement of the widened type of `qual` gives member `name`, which
-    /// dotty selects from the qualifier (`isRefinedMethod`).
+    /// The method type a refinement of the widened, dealiased type of `qual` gives member `name`,
+    /// which dotty selects from the qualifier (`isRefinedMethod`).
     fn refined_method(&mut self, qual: TNodeId, name: TName) -> Option<TypeId> {
         let text = self.names.text(name.name).to_owned();
         let tpe = self.tpd.get(qual).tpe?;
         let mut t = self.u.widen(tpe);
+        t = self.u.dealias(t);
         while let Type::Refined(parent, n, info) = *self.u.ty(t) {
             if self.u.name(n) == text {
                 return matches!(self.u.ty(info), Type::Method { .. } | Type::Poly { .. }).then_some(info);
