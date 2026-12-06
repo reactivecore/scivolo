@@ -7,7 +7,9 @@ use super::forwarder_order::compare;
 use super::{Gen, method_name};
 use lower::backend::forwarders;
 use names::name_kinds;
+use names::name_order::{NameKey, name_key};
 use std::collections::HashSet;
+use syntax::names::Names;
 use tasty::tags::{
     FIELDaccessor, INLINE, MACRO, PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified, STATIC,
 };
@@ -32,8 +34,9 @@ impl Gen<'_, '_> {
     /// compiled in the same run get their bridges and mixin forwarders first.
     pub fn forwarded(&mut self, module: SymbolId, companion: Option<SymbolId>) -> Vec<Forwarded> {
         let mut out = self.forwarded_as(module, companion, false);
-        let u = &self.l.u;
-        out.sort_by(|a, b| compare((&u.symbol(a.method).name, &a.desc), (&u.symbol(b.method).name, &b.desc)));
+        let (u, names) = (&self.l.u, &*self.l.names);
+        let key = |f: &Forwarded| source_name_key(names, &u.symbol(f.method).name);
+        out.sort_by(|a, b| compare((&key(a), &a.desc), (&key(b), &b.desc)));
         out
     }
 
@@ -135,6 +138,15 @@ impl Gen<'_, '_> {
     }
 }
 
+/// Determines the key dotty's `NameOrdering` sorts member name `name` by: a name written in the
+/// source is simple, others as `name_key` reads them.
+fn source_name_key<'a>(names: &Names, name: &'a str) -> NameKey<'a> {
+    match names.is_written(name) {
+        true => NameKey::Simple(name),
+        false => name_key(name),
+    }
+}
+
 /// Tells whether `m` is a method or a getter, defined in this unit or in a library (also a
 /// parameter of a library class); a Java field is neither.
 fn is_method_member(l: &lower::Lower, m: SymbolId) -> bool {
@@ -142,4 +154,19 @@ fn is_method_member(l: &lower::Lower, m: SymbolId) -> bool {
     let library = s.tree.is_some();
     let accessor = s.flags.has(FIELDaccessor) || library && matches!(s.kind, Kind::Val | Kind::Param);
     s.kind == Kind::Def || accessor && !lower::is_java_field(l.u, m)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Names, source_name_key};
+
+    #[test]
+    fn written_names_spelled_like_wildcard_names_sort_as_simple_names() {
+        let mut names = Names::default();
+        let written = names.intern("_$5");
+        names.written(written);
+        let mut sorted = ["zz", "_$1", "aa", "_$5"];
+        sorted.sort_by(|a, b| source_name_key(&names, a).cmp(&source_name_key(&names, b)));
+        assert_eq!(sorted, ["_$5", "aa", "zz", "_$1"]);
+    }
 }
