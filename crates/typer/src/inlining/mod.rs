@@ -159,7 +159,7 @@ pub struct Inlining<'a> {
     /// definitions.
     expanding: Vec<(SymbolId, TNodeId)>,
     /// The library inline method whose source holds each error reported in inlined library code,
-    /// by the error's span; `None` where bodies of several sources contain it.
+    /// by the error's span; `None` where definitions in several sources have a tree at it.
     error_sources: Vec<(Span, Option<SymbolId>)>,
 }
 

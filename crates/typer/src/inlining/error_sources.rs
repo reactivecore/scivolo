@@ -27,8 +27,8 @@ impl Inlining<'_> {
         }
         let mut holders = self.expanding.iter().filter(|&&(_, def)| has_tree_at(self.tpd, def, at));
         let Some(&(meth, _)) = holders.next() else { return };
-        let file = self.u.symbol(meth).tree.map(|(file, _)| file);
-        let one = file.is_some() && holders.all(|&(m, _)| self.u.symbol(m).tree.map(|(f, _)| f) == file);
+        let source = self.u.source_path(meth);
+        let one = source.is_some() && holders.all(|&(m, _)| self.u.source_path(m) == source);
         self.error_sources.push((at, one.then_some(meth)));
     }
 }
