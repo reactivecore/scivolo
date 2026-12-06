@@ -518,17 +518,8 @@ pub struct Typer<'a> {
     /// The errors of the type arguments outside their bounds of type applications, reported
     /// after typing.
     pub out_of_bounds: type_arg_bounds::OutOfBounds,
-    /// The pending dynamic calls, by their placeholder trees.
-    pub dynamic_calls: FxHashMap<TNodeId, dynamic::DynamicCall>,
-    /// The selections written in the source that the `qual.selectDynamic` and like selections of
-    /// dynamic calls stand for, by the latter.
-    pub dynamic_origins: FxHashMap<NodeId, NodeId>,
-    /// The selections of structural methods not rewritten to `applyDynamic` calls yet.
-    pub structural_selects: FxHashSet<TNodeId>,
-    /// The ascriptions inserted for a conformance through opaque types lifted to `this`.
-    pub opaque_ascriptions: FxHashSet<TNodeId>,
-    /// The left-hand side of the assignment being typed.
-    pub dynamic_lhs: Option<NodeId>,
+    /// The pending dynamic and structural selections.
+    pub dynamic: dynamic::Selections,
     /// The functions of polymorphic function values, whose results may refer to their
     /// parameters, with the binder and parameter names of an expected `apply` whose result does.
     pub poly_closures: FxHashMap<NodeId, Option<(tasty::Binder, Vec<tasty::NameId>)>>,
@@ -696,11 +687,7 @@ impl<'a> Typer<'a> {
             known_pattern_types: FxHashSet::default(),
             gadt: Default::default(),
             out_of_bounds: Default::default(),
-            dynamic_calls: FxHashMap::default(),
-            dynamic_origins: FxHashMap::default(),
-            structural_selects: FxHashSet::default(),
-            opaque_ascriptions: FxHashSet::default(),
-            dynamic_lhs: None,
+            dynamic: Default::default(),
             poly_closures: FxHashMap::default(),
             hidden_params: FxHashSet::default(),
             macro_annotated: Vec::new(),
