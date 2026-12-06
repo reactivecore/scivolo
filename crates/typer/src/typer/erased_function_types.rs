@@ -12,7 +12,7 @@ use crate::ctx::{Ctx, Level};
 use crate::tpd::{TNodeId, Tree as T};
 use names::{name_kinds, nme};
 use syntax::ast::flags as f;
-use syntax::ast::{NodeId, Tree};
+use syntax::ast::{NodeId, Span, Tree};
 use tasty::{Kind, NameId, Type, TypeId};
 
 impl Typer<'_> {
@@ -31,6 +31,7 @@ impl Typer<'_> {
         let level = self.levels.push(Some(ctx.level), Level::Scope(Vec::new()));
         let lctx = Ctx { level, ..ctx };
         let (mut syms, mut trees, mut any_erased) = (Vec::new(), Vec::new(), false);
+        let mut written = Vec::new();
         for (i, &a) in args.iter().enumerate() {
             let (name, tpt, synthetic) = match *self.ast.tree(a) {
                 Tree::ValDef { name, tpt, .. } => (self.text(name.name).to_owned(), tpt, false),
@@ -60,6 +61,7 @@ impl Typer<'_> {
             self.u.set_info(s, tpe);
             self.levels.enter(level, &name, s);
             syms.push(s);
+            written.push(self.ast.span(a).start_pos());
             let span = if synthetic { self.ast.span(a).to_synthetic() } else { self.ast.span(a) };
             trees.push(self.build().val_def(s, typed, None, span));
         }
@@ -74,6 +76,9 @@ impl Typer<'_> {
         let tpe = self.erased_function_of(&syms, result, contextual)?;
         let Type::Refined(core, _, info) = *self.u.ty(tpe) else { unreachable!("a refined type") };
         self.u.set_info(owner, info);
+        if let Some(m) = self.u.method(info) {
+            self.written_params.insert(m.binder, written);
+        }
         let span = self.ast.span(id);
         let apply = self.build().def_def(owner, &[&trees], result_tree, None, span);
         let tpt = self.type_tree(core, span.start_pos(), false);
@@ -109,6 +114,14 @@ impl Typer<'_> {
         let m = self.u.method(info).filter(|m| m.params.len() == n && m.contextual == contextual)?;
         let (names, types) = m.params.iter().cloned().unzip();
         Some(((types, m.result), (m.binder, names)))
+    }
+
+    /// The position of parameter `i` of erased function type `t` as written in this file (dotty's
+    /// `param.span` in `adaptParamInfo`); `None` for one from elsewhere.
+    pub fn written_param_pos(&mut self, t: TypeId, i: usize) -> Option<Span> {
+        let info = self.u.poly_function_apply(t)?;
+        let binder = self.u.method(info)?.binder;
+        self.written_params.get(&binder)?.get(i).copied()
     }
 
     /// Parameter type `t` without its `@ErasedParam` (dotty's `stripAnnots` of an inferred

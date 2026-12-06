@@ -25,7 +25,8 @@ impl Typer<'_> {
 
     /// `id` typed against context function type `pt` as `(contextual$1: A, …) ?=> id` (dotty's
     /// `makeContextualFunction`, the check of `typedUnadapted` with `isApplyProto`), the annotations of
-    /// parameter types an alias gives without positions; `None` where dotty types `id` as it is.
+    /// parameter types at the parameters of the function type as written, without positions if
+    /// an alias from elsewhere gives them; `None` where dotty types `id` as it is.
     pub fn contextual_function(&mut self, id: NodeId, pt: Pt, ctx: Ctx) -> Option<TNodeId> {
         let Pt::Type(p) = pt else { return None };
         if ctx.mode.is(Mode::PATTERN)
@@ -53,8 +54,9 @@ impl Typer<'_> {
             if !wildcard {
                 let formal = self.u.bounds(formal).map_or(formal, |(lo, _)| lo);
                 let typed = self.type_tree(formal, at, true);
-                if aliased {
-                    self.tpd.set_annotation_span(typed, syntax::ast::Span::NONE);
+                let written = self.written_param_pos(ifpt, i);
+                if let Some(pos) = written.or(aliased.then_some(syntax::ast::Span::NONE)) {
+                    self.tpd.set_annotation_span(typed, pos);
                 }
                 self.splices.insert(tpt, typed);
             }
