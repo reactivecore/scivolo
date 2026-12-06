@@ -4,6 +4,7 @@ use super::Target;
 use super::format::{Image, In, holds};
 use super::names::{get_global, get_target, get_type};
 use crate::class::{Class, Field, Kind};
+use crate::error::Internal;
 use crate::interp::{Unwound, func_ref};
 use crate::{Vm, VmError, heap, natives};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -11,7 +12,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 impl Vm {
     /// Fills the tables of a VM whose region holds `image`, in place of `bootstrap`.
     pub fn restore(&mut self, image: &mut Image) -> Result<(), VmError> {
-        let fail = |e: String| VmError::Unsupported(format!("snapshot: {e}"));
+        let fail = |e: String| VmError::Internal(Internal::Snapshot(e));
         let region = image.start..image.start + image.region.len();
         let input = &mut image.tables;
         let targets = input.list(|i| Ok((i.u64()? as usize, get_target(i)?))).map_err(fail)?;
@@ -119,12 +120,12 @@ impl Vm {
                 let f = func(self, top, sig)?;
                 self.callable(f).map_err(|u| match u.into_inner() {
                     Unwound::Fatal(e) => e,
-                    Unwound::Throw(_) => VmError::Unsupported("snapshot: a trampoline threw".into()),
+                    Unwound::Throw(_) => VmError::Internal(Internal::Snapshot("a trampoline threw".into())),
                 })
             }
             Target::Symbol(name) => natives::symbol(name)
                 .map(|a| a as u64)
-                .ok_or_else(|| VmError::Unsupported(format!("snapshot: no C symbol {name}"))),
+                .ok_or_else(|| VmError::Internal(Internal::Snapshot(format!("no C symbol {name}")))),
         }
     }
 }

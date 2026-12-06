@@ -113,7 +113,7 @@ impl Typer<'_> {
             *first = Some(first.map_or(at, |f| f.min(at)));
         }
         if self.unsupported.is_none() {
-            let what = match self.late.undone_unsupported.take() {
+            let what = match self.undone_unsupported.take() {
                 Some(inner) if what == CANDIDATE_OUTSIDE || what == NESTED_OUTSIDE => {
                     format!("{what}: {inner}")
                 }

@@ -167,7 +167,7 @@ pub fn before_synthesized(l: &mut Lower, m: SymbolId) -> Option<SymbolId> {
     for base in l.u.linearization(owner).into_iter().skip(1) {
         for other in l.u.decls_named(base, &name) {
             if l.u.symbol(other).kind == Kind::Def && l.u.info_matches(site, m, other) {
-                if !crate::codegen::forwarded_members::is_deferred(l, other) {
+                if !crate::backend::forwarders::is_deferred(l, other) {
                     return Some(other);
                 }
                 deferred = deferred.or(Some(other));

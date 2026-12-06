@@ -2,7 +2,7 @@ use super::Flow;
 use super::code::Mem;
 use crate::heap;
 use crate::layout::{self, ARRAY_HEADER, ARRAY_LENGTH};
-use crate::{Vm, VmError};
+use crate::{Gap, Internal, Vm, VmError};
 use nir::{Type, TypeId, ValId};
 
 /// The address of element `idx` of size `size` of array `arr`, if `arr` is not null and `idx`
@@ -88,7 +88,10 @@ impl Vm {
                     addr = addr.wrapping_add_signed(i * layout::size_of(&self.world.pool, elem) as i64);
                     ty = elem;
                 }
-                other => return Err(VmError::Unsupported(format!("elem into {other:?}")).into()),
+                other => {
+                    let ty = format!("{other:?}");
+                    return Err(self.gap(Gap::Elem(ty)).into());
+                }
             }
         }
         Ok(addr)
@@ -111,7 +114,7 @@ impl Vm {
         }
         let len: i32 = heap::read(arr as usize + ARRAY_LENGTH);
         self.throw_runtime("D16throwOutOfBoundsiinEO", &[idx as u32 as u64, len as u32 as u64])?;
-        Err(VmError::Unsupported("throwOutOfBounds returned".into()).into())
+        Err(VmError::Internal(Internal::Returned("throwOutOfBounds".into())).into())
     }
 
     pub fn array_length(&mut self, arr: u64) -> Flow {

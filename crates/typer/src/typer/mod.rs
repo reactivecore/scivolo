@@ -467,6 +467,8 @@ pub struct Typer<'a> {
     pub mapped_alts: FxHashMap<SymbolId, (SymbolId, usize)>,
     /// The first construct outside the subset, and where.
     pub unsupported: Option<Recorded>,
+    /// The first construct outside the subset of the latest implicit attempt undone for it.
+    pub undone_unsupported: Option<String>,
     /// The code of `typeChecks` being typed, and the number of diagnostics at its first construct
     /// outside the subset.
     pub checked_code: Option<(NodeId, Option<usize>)>,
@@ -511,6 +513,8 @@ pub struct Typer<'a> {
     pub out_of_bounds: type_arg_bounds::OutOfBounds,
     /// The pending dynamic and structural selections.
     pub dynamic: dynamic::Selections,
+    /// The ascriptions inserted for a conformance through opaque types lifted to `this`.
+    pub opaque_ascriptions: FxHashSet<TNodeId>,
     /// The functions of polymorphic function values, whose results may refer to their
     /// parameters, with the binder and parameter names of an expected `apply` whose result does.
     pub poly_closures: FxHashMap<NodeId, Option<(tasty::Binder, Vec<tasty::NameId>)>>,
@@ -640,6 +644,7 @@ impl<'a> Typer<'a> {
             mapped_targs: None,
             mapped_alts: FxHashMap::default(),
             unsupported: None,
+            undone_unsupported: None,
             checked_code: None,
             reports: 0,
             method_infos: Default::default(),
@@ -660,6 +665,7 @@ impl<'a> Typer<'a> {
             gadt: Default::default(),
             out_of_bounds: Default::default(),
             dynamic: Default::default(),
+            opaque_ascriptions: FxHashSet::default(),
             poly_closures: FxHashMap::default(),
             hidden_params: FxHashSet::default(),
             macro_annotated: Vec::new(),

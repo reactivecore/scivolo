@@ -24,7 +24,7 @@ impl Typer<'_> {
         if !self.check_toplevel_conflict(span, &name, kind, owner) {
             return name;
         }
-        let fresh = self.fresh_name(span, &format!("{name}$"));
+        let fresh = self.fresh_name(span, &name, names::name_kinds::UNIQUE);
         self.text(fresh).to_owned()
     }
 

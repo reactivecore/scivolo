@@ -79,7 +79,7 @@ impl Typer<'_> {
             let T::CaseDef { pat, .. } = *self.tpd.tree(typed_cases[0]) else { unreachable!("a case") };
             match self.runtime_checked((sel, self.ast.span(selector)), pat, pat_def) {
                 Ok(sel) => sel,
-                Err(what) => return self.unsupported(id, what),
+                Err(what) => return self.unsupported(id, what.into()),
             }
         } else {
             sel

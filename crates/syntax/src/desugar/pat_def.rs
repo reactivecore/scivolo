@@ -78,7 +78,10 @@ impl Desugar<'_> {
         let span = self.ast.span(original);
         if let Some((id, tpt)) = self.id_pattern(pat) {
             let id = if self.is_wildcard_ident(id) {
-                let name = TName { name: self.fresh.next(self.names, "_$"), is_type: false };
+                let name = TName {
+                    name: self.fresh.next_unique(0, self.names, "", names::name_kinds::WILDCARD_PARAM),
+                    is_type: false,
+                };
                 self.ast.derived(id, Tree::Ident { name })
             } else {
                 id

@@ -2,8 +2,8 @@
 //   compiler/src/scala/quoted/runtime/impl/QuotesImpl.scala
 //! The terms of `quotes.reflect`.
 
-use super::Fallible;
 use super::decode::NO_ARGUMENTS;
+use super::{Fallible, unsupported};
 use crate::host::Host;
 use std::collections::HashMap;
 use syntax::ast::TName;
@@ -32,7 +32,7 @@ impl Host {
                 let elem = self.tpd.tpe(elemtpt);
                 Ok(self.u.intern_applied(seq, &[elem]))
             }
-            _ => Err("the type of a tree without one"),
+            _ => unsupported("the type of a tree without one"),
         }
     }
 
@@ -52,18 +52,18 @@ impl Host {
     }
 
     pub fn ref_(&mut self, s: SymbolId) -> Fallible<TNodeId> {
-        self.reflect().ref_(s)
+        Ok(self.reflect().ref_(s)?)
     }
 
     /// `Closure(meth, None)` of reference `meth` to a method.
     pub fn closure_of(&mut self, meth: TNodeId) -> Fallible<TNodeId> {
         let s = self.tpd.sym(meth).ok_or("Closure.apply of a term without a symbol")?;
-        self.reflect().closure_of(s)
+        Ok(self.reflect().closure_of(s)?)
     }
 
     pub fn ident_ref(&mut self, tpe: TypeId) -> Fallible<TNodeId> {
         let Some((prefix, s)) = self.u.sym_ref(tpe) else {
-            return Err("Ident.apply of a reference the frontend did not resolve");
+            return unsupported("Ident.apply of a reference the frontend did not resolve");
         };
         if let Some(p) = prefix
             && let Some(ps) = self.u.sym_of(p)
@@ -72,29 +72,29 @@ impl Host {
             && self.u.symbol(ps).kind != tasty::Kind::Package
         {
             let qual = self.ident_ref(p)?;
-            return self.reflect().select(qual, s);
+            return Ok(self.reflect().select(qual, s)?);
         }
         let local = self.u.symbol(s).owner.is_some_and(|o| self.u.symbol(o).kind.is_term());
-        match local {
-            true => self.reflect().local_ident(s),
-            false => self.reflect().ref_(s),
-        }
+        Ok(match local {
+            true => self.reflect().local_ident(s)?,
+            false => self.reflect().ref_(s)?,
+        })
     }
 
     pub fn select_unique(&mut self, qual: TNodeId, name: String) -> Fallible<TNodeId> {
         let tpe = self.tpd.tpe(qual);
         let found = self.u.member_of_type(tpe, &name);
         let terms: Vec<_> = found.into_iter().filter(|&s| self.u.symbol(s).kind.is_term()).collect();
-        let [m] = terms[..] else { return Err("Select.unique of no or an overloaded member") };
-        self.reflect().select(qual, m)
+        let [m] = terms[..] else { return unsupported("Select.unique of no or an overloaded member") };
+        Ok(self.reflect().select(qual, m)?)
     }
 
     pub fn select(&mut self, qual: TNodeId, s: SymbolId) -> Fallible<TNodeId> {
-        self.reflect().select(qual, s)
+        Ok(self.reflect().select(qual, s)?)
     }
 
     pub fn applied_to_types(&mut self, fun: TNodeId, targs: Vec<TypeId>) -> Fallible<TNodeId> {
-        self.reflect().applied_to_types(fun, &targs)
+        Ok(self.reflect().applied_to_types(fun, &targs)?)
     }
 
     pub fn match_(&mut self, selector: TNodeId, cases: Vec<TNodeId>) -> TNodeId {
@@ -102,11 +102,11 @@ impl Host {
     }
 
     pub fn apply(&mut self, fun: TNodeId, args: Vec<TNodeId>) -> Fallible<TNodeId> {
-        self.reflect().apply(fun, &args)
+        Ok(self.reflect().apply(fun, &args)?)
     }
 
     pub fn typed(&mut self, expr: TNodeId, tpts: Vec<TNodeId>) -> Fallible<TNodeId> {
-        let &[tpt] = &tpts[..] else { return Err("Typed.apply without its type tree") };
+        let &[tpt] = &tpts[..] else { return unsupported("Typed.apply without its type tree") };
         Ok(self.reflect().typed(expr, tpt))
     }
 
@@ -140,7 +140,7 @@ impl Host {
     ) -> Fallible<[TNodeId; 2]> {
         let owner = if owner == self.macro_owner() { self.owner } else { owner };
         if owner != self.owner && !self.u.symbol(owner).kind.is_term() {
-            return Err("ValDef.let of an owner not a term");
+            return unsupported("ValDef.let of an owner not a term");
         }
         let (vdef, r) = self.reflect().let_(owner, &name, rhs, flags)?;
         Ok([vdef, r])
@@ -151,13 +151,13 @@ impl Host {
         let fills: HashMap<_, _> = self.hole_fills().into_iter().filter_map(|(h, f)| Some((h, f?))).collect();
         let filled = filled(&mut self.tpd, &fills, t);
         let owner = self.owner;
-        self.reflect().beta_reduce(filled, owner)
+        Ok(self.reflect().beta_reduce(filled, owner)?)
     }
 
     /// `Block` of the first of `trees` as its expression and the others as its statements.
     pub fn block(&mut self, trees: Vec<TNodeId>) -> Fallible<TNodeId> {
         let (&expr, stats) = trees.split_first().ok_or("Block.apply without its expression")?;
-        self.reflect().block(stats, expr)
+        Ok(self.reflect().block(stats, expr)?)
     }
 }
 

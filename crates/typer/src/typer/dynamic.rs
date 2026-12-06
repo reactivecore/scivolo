@@ -19,12 +19,11 @@ use syntax::config::Features;
 pub struct Selections {
     /// The pending dynamic calls, by their placeholder trees.
     pub calls: FxHashMap<TNodeId, DynamicCall>,
-    /// The source selections that the `selectDynamic` and like selections of calls stand for.
+    /// The selections written in the source that the `qual.selectDynamic` and like selections of
+    /// dynamic calls stand for, by the latter.
     pub origins: FxHashMap<NodeId, NodeId>,
     /// The selections of structural methods not rewritten to `applyDynamic` calls yet.
     pub structural: FxHashSet<TNodeId>,
-    /// The ascriptions inserted for a conformance through opaque types lifted to `this`.
-    pub opaque_ascriptions: FxHashSet<TNodeId>,
     /// The left-hand side of the assignment being typed.
     pub lhs: Option<NodeId>,
 }

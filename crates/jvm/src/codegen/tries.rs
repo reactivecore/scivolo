@@ -8,7 +8,7 @@ use super::descriptors::{class_internal, descriptor};
 use super::{Gen, stash, unsupported};
 use classfile::{ATHROW, GOTO, Label, NOP, value_slots};
 use lower::Result;
-use names::nme;
+use lower::backend::catch::{self, Caught};
 use tasty::SymbolId;
 use typer::tpd::{List, TNodeId, Tree};
 
@@ -111,33 +111,19 @@ impl Gen<'_, '_> {
 
     fn catch_case(&mut self, c: TNodeId) -> Result<Catch> {
         let span = self.l.tpd.span(c);
-        let Tree::CaseDef { pat, guard: None, body } = *self.l.tpd.tree(c) else {
-            return unsupported(span, "a catch case with a guard");
+        let case = catch::catch_case(self.l, c).or_else(|not| unsupported(span, not.what()))?;
+        let erased = match case.caught {
+            Caught::Any => None,
+            Caught::Of(tpe) => Some(self.l.u.erase(tpe)),
         };
-        let (class, bound) = match *self.l.tpd.tree(pat) {
-            Tree::Typed { expr, tpt } if self.is_wildcard(expr) => {
-                let tpe = self.l.tpd.tpe(tpt);
-                (class_internal(&self.l.u.erase(tpe)), None)
-            }
-            _ if self.is_wildcard(pat) => (THROWABLE.to_owned(), None),
-            Tree::Bind { .. } => {
-                let sym = self.l.tpd.sym(pat).expect("a bound symbol");
-                let info = self.l.u.info(sym);
-                let erased = self.l.u.erase(info);
-                (class_internal(&erased), Some((sym, descriptor(&erased))))
-            }
-            _ => return unsupported(span, "a catch pattern other than a type test"),
-        };
-        Ok(Catch { class, bound, body })
+        let class = erased.as_ref().map_or_else(|| THROWABLE.to_owned(), class_internal);
+        let bound = case.bound.zip(erased.as_ref()).map(|(sym, e)| (sym, descriptor(e)));
+        Ok(Catch { class, bound, body: case.body })
     }
 
     fn contains_try(&self, t: TNodeId) -> bool {
         matches!(self.l.tpd.tree(t), Tree::Try { .. })
             || self.l.tpd.children(t).into_iter().any(|c| self.contains_try(c))
-    }
-
-    pub fn is_wildcard(&self, t: TNodeId) -> bool {
-        matches!(*self.l.tpd.tree(t), Tree::Ident { name } if self.l.names.text(name.name) == nme::WILDCARD)
     }
 }
 

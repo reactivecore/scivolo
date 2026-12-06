@@ -3,7 +3,7 @@
 //! The type and field members of classes and types in `quotes.reflect`, and the objects
 //! `Symbol.requiredModule` looks up.
 
-use super::Fallible;
+use super::{Fallible, Refusal, unsupported};
 use crate::host::Host;
 use tasty::tags::PRIVATE;
 use tasty::{Kind, SymbolId};
@@ -42,22 +42,17 @@ impl Host {
             let vals = self.u.decls_named(class, name);
             vals.into_iter().find(|&v| self.u.symbol(v).kind == Kind::Val)
         });
-        module.ok_or("Symbol.requiredModule of an object the frontend lacks")
+        module.ok_or(Refusal::gap("Symbol.requiredModule of an object the frontend lacks"))
     }
 
     /// The members of class `s` of kinds `of`, named `name` if given, in the order of dotty's
     /// `Symbol.typeMembers`: by base class in the order of `sortedParents`, the type parameters
     /// of each first in their order, then the others by name; a member is left out when one of
     /// a class earlier in the linearization has its name or it is private to another class.
-    fn members(
-        &mut self,
-        s: SymbolId,
-        of: fn(Kind) -> bool,
-        name: Option<&str>,
-    ) -> Result<Vec<SymbolId>, &'static str> {
+    fn members(&mut self, s: SymbolId, of: fn(Kind) -> bool, name: Option<&str>) -> Fallible<Vec<SymbolId>> {
         if !self.u.is_class(s) {
             return match self.u.symbol(s).kind.is_type() {
-                true => Err("the members of a type that is no class"),
+                true => unsupported("the members of a type that is no class"),
                 false => Ok(Vec::new()),
             };
         }
