@@ -6,6 +6,7 @@
 use super::expr::expr_to_stat;
 use super::{Gen, unsupported};
 use lower::Result;
+use lower::backend::is_wildcard;
 use sjsir::{BinaryOp, MatchCase, Position, Tree, TreeKind, Type, UnaryOp};
 use syntax::ast::Span;
 use typer::tpd::{TNodeId, Tree as T};
@@ -79,7 +80,7 @@ impl Gen<'_, '_> {
             let alts = match self.l.tpd.tree(pat).clone() {
                 T::Literal { .. } => vec![pat],
                 T::Alternative { trees } => self.l.tpd.items(trees).to_vec(),
-                _ if self.is_wildcard(pat) => {
+                _ if is_wildcard(self.l, pat) => {
                     default = Some(body);
                     continue;
                 }

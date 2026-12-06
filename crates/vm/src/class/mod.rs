@@ -6,7 +6,7 @@ mod fields;
 pub use clinit::CLINIT;
 pub use fields::{FieldSlot, instance_fields};
 
-use crate::{Vm, VmError};
+use crate::{Link, Vm, VmError};
 use nir::{DefnKind, GlobalId, Type, TypeId};
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -80,7 +80,7 @@ impl Vm {
             DefnKind::Class { parent, traits } => (Kind::Class, *parent, traits.clone()),
             DefnKind::Module { parent, traits } => (Kind::Module, *parent, traits.clone()),
             DefnKind::Trait { traits } => (Kind::Trait, None, traits.clone()),
-            _ => return Err(VmError::Unsupported(format!("{} is not a class", self.world.name(name)))),
+            _ => return Err(VmError::Link(Link::NotAClass(self.world.name(name)))),
         };
         let parent = parent.map(|p| self.link(p)).transpose()?;
         let traits = traits.into_iter().map(|t| self.link(t)).collect::<Result<Vec<_>, _>>()?;
@@ -156,7 +156,7 @@ impl Vm {
         let owner = self.link(self.world.owner(name))?;
         match self.class(owner).fields.get(&name) {
             Some(f) => Ok(f.offset as usize),
-            None => Err(VmError::Unsupported(format!("no field {}", self.world.name(name)))),
+            None => Err(VmError::Link(Link::NoField(self.world.name(name)))),
         }
     }
 }

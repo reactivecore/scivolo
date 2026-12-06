@@ -5,6 +5,7 @@
 use super::encode::ir_type;
 use super::{Gen, ir, unsupported};
 use lower::Result;
+use lower::backend::catch::{self, Caught};
 use sjsir::{LocalIdent, LocalName, OriginalName, Position, Tree, TreeKind, Type, UnaryOp};
 use tasty::{Erased, SymbolId};
 use typer::tpd::{List, TNodeId, Tree as T};
@@ -150,26 +151,16 @@ impl Gen<'_, '_> {
         Ok(Tree::new(kind, pos))
     }
 
-    /// Reads catch case `c`: `case _: E`, `case _` or `case e: E`.
+    /// Reads catch case `c` (`lower::backend::catch::catch_case`).
     fn catch_case(&mut self, c: TNodeId) -> Result<Catch> {
         let span = self.l.tpd.span(c);
-        let T::CaseDef { pat, guard: None, body } = *self.l.tpd.tree(c) else {
-            return unsupported(span, "a catch case with a guard on Scala.js");
+        let case = catch::catch_case(self.l, c)
+            .or_else(|not| unsupported(span, format!("{} on Scala.js", not.what())))?;
+        let (tpe, class) = match case.caught {
+            Caught::Any => (throwable(), None),
+            Caught::Of(tpe) => (self.l.u.erase_boxed(tpe), self.l.u.class_symbol(tpe)),
         };
-        let (tpe, class, bound) = match *self.l.tpd.tree(pat) {
-            T::Typed { expr, tpt } if self.is_wildcard(expr) => {
-                let tpe = self.l.tpd.tpe(tpt);
-                (self.l.u.erase_boxed(tpe), self.l.u.class_symbol(tpe), None)
-            }
-            _ if self.is_wildcard(pat) => (throwable(), None, None),
-            T::Bind { .. } => {
-                let s = self.l.tpd.sym(pat).expect("a bound symbol");
-                let info = self.l.u.info(s);
-                (self.symbol_erasure(s), self.l.u.class_symbol(info), Some(s))
-            }
-            _ => return unsupported(span, "a catch pattern other than a type test on Scala.js"),
-        };
-        Ok(Catch { case: c, tpe, class, bound, body })
+        Ok(Catch { case: c, tpe, class, bound: case.bound, body: case.body })
     }
 
     /// Whether a case of `catches` may catch a `JavaScriptException`: one catching `_` or a base
@@ -180,11 +171,6 @@ impl Gen<'_, '_> {
             (Some(class), false) => JAVASCRIPT_EXCEPTION_BASES.contains(&self.l.u.full_name(class).as_str()),
             (None, false) => false,
         })
-    }
-
-    /// Whether `t` is `_`.
-    pub fn is_wildcard(&self, t: TNodeId) -> bool {
-        matches!(*self.l.tpd.tree(t), T::Ident { name } if self.l.names.text(name.name) == names::nme::WILDCARD)
     }
 }
 

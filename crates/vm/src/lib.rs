@@ -26,7 +26,7 @@ pub const PORTABLE: bool = cfg!(portable);
 
 pub use class::{CLINIT, FieldSlot, array_names, instance_fields};
 pub use classpath::{Classpath, MissingClasses};
-pub use error::VmError;
+pub use error::{Gap, Internal, Link, VmError};
 pub use gcinfo::FIRST_ARRAY;
 pub use interp::{Fit, box_method, bridge, fits, lookup_order};
 pub use layout::{ARRAY_HEADER, ARRAY_LENGTH, ARRAY_STRIDE, OBJECT_HEADER, align_of, size_of, struct_layout};
@@ -103,11 +103,10 @@ impl Vm {
 
     /// A VM started as `snapshot` says; a snapshot that does not fit this process starts cold.
     pub fn with_snapshot(classpath: Classpath, snapshot: Snapshot) -> Result<Self, VmError> {
-        natives::load_runtime().map_err(VmError::Unsupported)?;
-        let frames = stack::Frames::new(BOOT_FRAMES).map_err(VmError::Unsupported)?;
-        let bounds =
-            stack::bounds().ok_or_else(|| VmError::Unsupported("unknown thread stack bounds".into()))?;
-        let mut heap = Heap::new(natives::symbol, bounds).map_err(VmError::Unsupported)?;
+        natives::load_runtime().map_err(VmError::Host)?;
+        let frames = stack::Frames::new(BOOT_FRAMES).map_err(VmError::Host)?;
+        let bounds = stack::bounds().ok_or_else(|| VmError::Host("unknown thread stack bounds".into()))?;
+        let mut heap = Heap::new(natives::symbol, bounds).map_err(VmError::Host)?;
         let mut classpath = classpath;
         let (mut image, snapshot_to) = match &snapshot {
             Snapshot::Cold => (None, None),

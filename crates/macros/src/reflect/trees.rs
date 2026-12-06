@@ -6,6 +6,7 @@
 
 use super::decode::Expr;
 use super::tree_kinds::Kind;
+use super::unsupported;
 use super::{Answer, Fallible};
 use crate::host::Host;
 use crate::show_code::TreePrinter;
@@ -41,7 +42,7 @@ impl Host {
 
     /// `If` of `trees`, its condition and its branches.
     pub fn if_(&mut self, trees: Vec<TNodeId>) -> Fallible<TNodeId> {
-        let &[cond, thenp, elsep] = &trees[..] else { return Err("If.apply without its parts") };
+        let &[cond, thenp, elsep] = &trees[..] else { return unsupported("If.apply without its parts") };
         let tpe = typer::tpd::lub_of(&self.tpd, &mut self.u, &[thenp, elsep]);
         let tree = T::If { cond, thenp, elsep, inline: false };
         Ok(self.tpd.node(tree, self.expansion, Some(tpe), None))
@@ -84,7 +85,7 @@ impl Host {
             | T::TypeBoundsTree { .. }
             | T::LambdaTypeTree { .. }
             | T::Inlined { .. } => Ok(None),
-            _ => Err("Tree.symbol of a tree the frontend does not map"),
+            _ => unsupported("Tree.symbol of a tree the frontend does not map"),
         }
     }
 

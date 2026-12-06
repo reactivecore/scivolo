@@ -4,9 +4,9 @@
 //! `X.copy(original)(...)` of `quotes.reflect` (dotty's `tpd.cpy`): the original if its parts
 //! are unchanged, else a tree of its kind typed for the new parts.
 
-use super::Fallible;
 use super::decode::Expr;
 use super::tree_kinds::Kind;
+use super::{Fallible, Refusal, unsupported};
 use crate::host::Host;
 use tasty::{NOTHING, TypeId};
 use typer::inlining::Reflect;
@@ -31,14 +31,14 @@ impl Host {
             };
             return match same {
                 true => Ok(e.number),
-                false => Err("a copy of a type tree with other parts"),
+                false => unsupported("a copy of a type tree with other parts"),
             };
         }
         if new == old && !renamed {
             return Ok(e.number);
         }
         if new.len() != old.len() {
-            return Err("X.copy with another number of parts than the original's");
+            return unsupported("X.copy with another number of parts than the original's");
         }
         let t = self.copied(original, kind, &new, renamed.then_some(&text))?;
         Ok(self.add_tree(t) as i32)
@@ -51,11 +51,12 @@ impl Host {
         kind: Kind,
         new: &[Option<TNodeId>],
         renamed: Option<&str>,
-    ) -> Result<TNodeId, &'static str> {
+    ) -> Fallible<TNodeId> {
         let span = self.tpd.span(original);
         let part = |i: usize| new[i].ok_or("X.copy without a part the tree needs");
-        let rest = |i: usize| new[i..].iter().map(|c| c.ok_or("X.copy with an empty part")).collect();
-        let rest: &dyn Fn(usize) -> Result<Vec<TNodeId>, &'static str> = &rest;
+        let rest =
+            |i: usize| new[i..].iter().map(|c| c.ok_or(Refusal::gap("X.copy with an empty part"))).collect();
+        let rest: &dyn Fn(usize) -> Fallible<Vec<TNodeId>> = &rest;
         let unit = self.u.class_ref("scala.Unit");
         let tree = self.tpd.tree(original).clone();
         let mut r = Reflect { u: &mut self.u, tpd: &mut self.tpd, names: &mut self.names, span };
@@ -70,7 +71,9 @@ impl Host {
                         let found = r.u.member_of_type(r.tpd.tpe(qual), name);
                         let terms: Vec<_> =
                             found.into_iter().filter(|&s| r.u.symbol(s).kind.is_term()).collect();
-                        let [m] = terms[..] else { return Err("Select.copy to no or an overloaded member") };
+                        let [m] = terms[..] else {
+                            return unsupported("Select.copy to no or an overloaded member");
+                        };
                         m
                     }
                     None => r.tpd.sym(original).ok_or("Select.copy of a selection without a symbol")?,
@@ -139,8 +142,8 @@ fn node(r: &mut Reflect<'_>, tree: T, tpe: Option<TypeId>) -> TNodeId {
 }
 
 /// The refusal of a copy of a tree of kind `kind` with other parts.
-fn refused(kind: Kind) -> &'static str {
-    match kind {
+fn refused(kind: Kind) -> Refusal {
+    Refusal::gap(match kind {
         Kind::Ident | Kind::TypeIdent => "Ident.copy or TypeIdent.copy under another name",
         Kind::Super => "Super.copy with other parts",
         Kind::Closure => "Closure.copy with other parts",
@@ -154,5 +157,5 @@ fn refused(kind: Kind) -> &'static str {
         Kind::TypeDef | Kind::ValDef | Kind::DefDef | Kind::ClassDef => "a copy of a definition of this kind",
         k if k.is_type() => "a copy of a type tree with other parts",
         _ => "X.copy of a tree of this kind with other parts",
-    }
+    })
 }

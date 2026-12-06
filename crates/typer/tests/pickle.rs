@@ -164,6 +164,29 @@ fn secondary_constructors_refer_to_their_own_type_parameters() {
     assert_eq!(u.sym_of(info), Some(secondary));
 }
 
+#[test]
+fn lifted_arguments_keep_the_unique_names_they_were_made_with() {
+    let Some(mut u) = universe(&[]) else { return };
+    let text = "final case class K(volumeId: Long, fileIndex: Long, prev: Int)
+        object T {
+            def at(i: Int): Long = i.toLong
+            val a = K(prev = at(2).toInt, fileIndex = at(1), volumeId = at(0))
+        }";
+    let (mut tpd, names, rhss) = typed_rhss(&mut u, text, &["a"]);
+    let bindings = tpd.list(&[]);
+    let tree = Tree::Inlined { call: None, bindings, expansion: rhss[0] };
+    let root = tpd.node(tree, Span::NONE, tpd.get(rhss[0]).tpe, None);
+    let bytes = pickle_quote((&mut u, &tpd, &names), root, &[]).unwrap();
+    let t = Tasty::parse(&bytes).unwrap();
+    let shown: Vec<String> = t.names.iter().map(|(r, _)| t.names.show(r)).collect();
+    for unique in ["fileIndex$1", "prev$1", "volumeId$1"] {
+        let r = t.names.iter().find(|&(r, _)| t.names.show(r) == unique).map(|(r, _)| r);
+        let name = r.map(|r| format!("{:?}", t.names.get(r)));
+        assert!(name.as_deref().is_some_and(|n| n.contains("Unique")), "{unique}: {name:?} in {shown:?}");
+    }
+    assert!(!shown.iter().any(|n| ["fileInd", "pr", "ex$", "ev$"].contains(&n.as_str())), "{shown:?}");
+}
+
 /// The right-hand side of `val a` in unit `text`, quoted, pickled with positions and read back:
 /// the span of its expansion and the quote's TASTy.
 fn positioned_read_back(text: &str) -> Result<(Span, Vec<u8>), String> {
