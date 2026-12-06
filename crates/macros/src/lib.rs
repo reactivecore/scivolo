@@ -154,13 +154,8 @@ impl VmMacros<'_> {
                     .filter_map(|&(_, a)| if let Answer::Found(f) = a { Some(f) } else { None })
                     .collect();
                 let annotations = std::mem::take(&mut host.made.annotations);
-                Ok(Expanded {
-                    exprs: host.quoted().map_err(|r| refused(r.text))?,
-                    results,
-                    warnings,
-                    found,
-                    annotations,
-                })
+                let exprs = host.quoted().map_err(|r| refused(r.text))?;
+                Ok(Expanded { exprs, results, warnings, found, annotations })
             }
             (Err(VmError::Uncaught(thrown)), None) if thrown.classes.iter().any(|c| c == STOP) => {
                 Err(MacroError::Aborted(std::mem::take(&mut host.reported)))
