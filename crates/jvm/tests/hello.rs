@@ -493,6 +493,21 @@ fn null_casts_to_objects_keep_their_checkcast_as_dotty() {
 }
 
 #[test]
+fn unboxed_values_over_unit_stay_boxed_units_as_dotty() {
+    let source = root().join("tests/jvm/tastylib/unitvalueclasses.scala");
+    let (out, compiled) = compile("unitvalueclasses", &source);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let class = out.join("scala/probe/UnitValue$.class");
+    let Ok(javap) = Command::new("javap").arg("-c").arg(class).output() else {
+        eprintln!("no javap on the PATH: equals not checked");
+        return;
+    };
+    let code = String::from_utf8_lossy(&javap.stdout);
+    let equals = code.split("\n\n").find(|m| m.contains(" equals$extension(")).expect("equals$extension");
+    assert!(!equals.contains("BoxedUnit.UNIT"), "{equals}");
+}
+
+#[test]
 fn a_macro_call_runs_over_the_macro_classpath() {
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: skipped");

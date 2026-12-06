@@ -83,6 +83,7 @@ pub fn info_result_sig(u: &mut Universe, mut t: TypeId, s: Option<SymbolId>) -> 
     if !method {
         return None;
     }
+    let unit = is_unit(u, t);
     if let Some(s) = s.filter(|&s| u.is_constructor(s)) {
         let c = u.symbol(s).owner?;
         let name = full_name(u, c);
@@ -101,9 +102,25 @@ pub fn info_result_sig(u: &mut Universe, mut t: TypeId, s: Option<SymbolId>) -> 
     }
     let erased = u.erase(t);
     Some(match u.sig_erasure(erased) {
-        Erased::Unit => "scala.Unit".into(),
+        Erased::Unit if unit => "scala.Unit".into(),
         e => sig_name(u, t, &e),
     })
+}
+
+/// Whether `t` refers to class `Unit` through aliases, annotations and refinements (dotty's
+/// `isRef(defn.UnitClass)`), not as a value class over it or a type bounded by it.
+fn is_unit(u: &mut Universe, mut t: TypeId) -> bool {
+    loop {
+        let dealiased = u.dealias(t);
+        match unrefined(u, dealiased) {
+            next if next == t => {
+                let reference = matches!(*u.ty(t), Type::Sym(..) | Type::TypeRef(..));
+                let unit = u.class_ref(tasty::defn::UNIT);
+                return reference && u.class_symbol(t).is_some_and(|c| u.class_symbol(unit) == Some(c));
+            }
+            next => t = next,
+        }
+    }
 }
 
 /// The name of an erased parameter type in a signature: `scala.Int`, `java.lang.String[]`.

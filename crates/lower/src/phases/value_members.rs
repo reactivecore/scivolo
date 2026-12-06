@@ -43,13 +43,17 @@ pub fn value_members(l: &mut Lower, class: SymbolId, span: Span) -> Result<Vec<T
     Ok(out)
 }
 
-/// `value.hashCode()` for a primitive `value` of a value class other than a raw pointer or size,
-/// else `java.util.Objects.hashCode(value)`, `value` referred to by its name.
+/// `value.hashCode()` for a primitive or `Unit` `value` of a value class other than a raw pointer
+/// or size, else `java.util.Objects.hashCode(value)`, `value` referred to by its name.
 pub fn hash_code_body(l: &mut Lower, value: SymbolId, cc: CaseClasses) -> TNodeId {
     let value_ref = l.ident(value, Span::NONE);
     let value_ref = l.positioned(value_ref);
     let info = l.u.info(value);
-    if matches!(l.u.erase(info), Erased::Prim(c) if !matches!(c, 'R' | 'w')) {
+    let primitive = match l.u.erase(info) {
+        Erased::Prim(c) => !matches!(c, 'R' | 'w'),
+        e => e == Erased::Unit,
+    };
+    if primitive {
         return l.call(value_ref, cc.hash_code, &[]);
     }
     l.static_call(cc.objects_hash_code, &[value_ref])

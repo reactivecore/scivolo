@@ -108,7 +108,10 @@ fn unboxed(l: &mut Lower, t: TNodeId, from: &Erased, class: &str, underlying: &E
         l.tpd.get_mut(again).span = l.tpd.span(value);
     }
     let elsep = value_of(l, again, class, underlying);
-    let tpe = l.tpd.tpe(elsep);
+    let tpe = match underlying {
+        Erased::Unit => l.u.class_ref(tasty::defn::BOXED_UNIT),
+        _ => l.tpd.tpe(elsep),
+    };
     let tree = Tree::If { cond, thenp, elsep, inline: false };
     let node = l.tpd.node(tree, Span::NONE, Some(tpe), None);
     let node = l.positioned(node);
