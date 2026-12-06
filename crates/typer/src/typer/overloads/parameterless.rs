@@ -8,7 +8,7 @@ use super::poly_instances::mapped_info;
 use super::resolve::result_is_method;
 use super::selection::takes_params;
 use super::{OVERLOADED_REFERENCE, Resolution};
-use crate::typer::{Pt, Typer};
+use crate::typer::{Pt, Refusal, Typer};
 use tasty::{SymbolId, TypeId};
 
 impl Resolution {
@@ -21,11 +21,7 @@ impl Resolution {
     /// Without a single choice, the only parameterless alternative, else the first one with an
     /// empty parameter list (dotty's `resolveOverloaded` with a type that is no application,
     /// then `adaptOverloaded`'s `tryParameterless`).
-    pub fn parameterless_alternative(
-        self,
-        t: &mut Typer,
-        syms: &[SymbolId],
-    ) -> Result<SymbolId, &'static str> {
+    pub fn parameterless_alternative(self, t: &mut Typer, syms: &[SymbolId]) -> Result<SymbolId, Refusal> {
         let mut found = Vec::new();
         for views in [false, true] {
             found = self.resolve_unapplied(t, syms, views)?;
@@ -56,7 +52,7 @@ impl Resolution {
         t: &mut Typer,
         alts: &[SymbolId],
         views: bool,
-    ) -> Result<Vec<SymbolId>, &'static str> {
+    ) -> Result<Vec<SymbolId>, Refusal> {
         let candidates = self.candidates(t, alts, views)?;
         let found = self.narrow_most_specific(t, &candidates, views)?;
         if found.len() <= 1 {
@@ -86,12 +82,7 @@ impl Resolution {
     /// (dotty's `SelectionProto`), and of them those that take no parameters if some do, as
     /// `narrowMostSpecific` prefers them; if none, of a single abstract method type those
     /// that take its parameters, else the only one that is no method if there is one.
-    fn candidates(
-        self,
-        t: &mut Typer,
-        alts: &[SymbolId],
-        views: bool,
-    ) -> Result<Vec<SymbolId>, &'static str> {
+    fn candidates(self, t: &mut Typer, alts: &[SymbolId], views: bool) -> Result<Vec<SymbolId>, Refusal> {
         let mut compatible = Vec::new();
         for &s in alts {
             let tp = self.alt_type(t, s);
@@ -136,7 +127,7 @@ impl Resolution {
 
 /// Finds the only alternative of `alts` that takes no parameters, else the first whose only
 /// parameter list is empty (dotty's `tryParameterless`).
-fn try_parameterless(t: &mut Typer, alts: &[SymbolId]) -> Result<SymbolId, &'static str> {
+fn try_parameterless(t: &mut Typer, alts: &[SymbolId]) -> Result<SymbolId, Refusal> {
     let infos: Vec<(SymbolId, TypeId)> = alts.iter().map(|&s| (s, t.u.info(s))).collect();
     let parameterless: Vec<SymbolId> =
         infos.iter().filter(|&&(_, i)| t.u.method(t.u.strip_poly(i)).is_none()).map(|&(s, _)| s).collect();
@@ -147,5 +138,5 @@ fn try_parameterless(t: &mut Typer, alts: &[SymbolId]) -> Result<SymbolId, &'sta
         let m = t.u.method(t.u.strip_poly(i));
         m.is_some_and(|m| m.params.is_empty() && t.u.method(t.u.strip_poly(m.result)).is_none())
     };
-    infos.iter().find(empty_list).map(|&(s, _)| s).ok_or(OVERLOADED_REFERENCE.text)
+    infos.iter().find(empty_list).map(|&(s, _)| s).ok_or(OVERLOADED_REFERENCE)
 }

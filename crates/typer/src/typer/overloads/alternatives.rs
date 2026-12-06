@@ -8,14 +8,16 @@ use super::applies::ApplyMember;
 use super::mapped::leading_implicit;
 use super::result_applies::result_applies;
 use super::{NO_SIZE, Resolution, Unchosen, VALUE_APPLY};
-use crate::typer::{Pt, Typer};
+use crate::typer::{Pt, Refusal, Typer};
 use names::nme;
 use tasty::tags::EXTENSION;
 use tasty::{Kind, SymbolId, TypeId};
 
 /// Why a method among parameterless alternatives whose results have `apply` methods, as
 /// `def f(x: Int)` beside `def f: Int => Int`, is not resolved.
-pub const RESULT_APPLY: &str = "overloaded method whose result has an apply method";
+pub const RESULT_APPLY: Refusal = Refusal::gap("overloaded method whose result has an apply method");
+/// Why alternatives whose parameter types depend on their parameters are not resolved.
+pub const DEPENDENT: Refusal = Refusal::gap("overloads with dependent parameters");
 
 impl Resolution {
     /// Chooses the alternative of `syms` that the expected type selects: the only one, the only
@@ -75,7 +77,7 @@ impl Resolution {
 
         let dual = t.protos.len();
         t.protos.push(t.protos[proto].clone());
-        t.tuple_args_of_unary_alternatives(dual, &methods, self.ctx)?;
+        t.tuple_args_of_unary_alternatives(dual, &methods, self.ctx).map_err(Refusal::from)?;
         if t.protos[dual].args.len() == t.protos[proto].args.len() {
             return self.choose_method(t, methods, &values, proto);
         }
@@ -105,7 +107,7 @@ impl Resolution {
             return self.resolve_without_implicits(t, &methods);
         }
 
-        t.untuple_unless_unary(proto, &methods)?;
+        t.untuple_unless_unary(proto, &methods).map_err(Refusal::from)?;
         let n = t.protos[proto].args.len();
         let (fitting, applies) = by_size(t, &methods, n)?;
         if !applies.is_empty()
@@ -143,7 +145,7 @@ fn by_size(
     t: &mut Typer,
     methods: &[SymbolId],
     n: usize,
-) -> Result<(Vec<SymbolId>, Vec<ApplyMember>), &'static str> {
+) -> Result<(Vec<SymbolId>, Vec<ApplyMember>), Refusal> {
     let mut fitting = Vec::new();
     let mut applies = Vec::new();
     for &s in methods {
@@ -158,7 +160,7 @@ fn by_size(
             .iter()
             .any(|&p| t.u.any_part(p, &mut |u, part| u.param_ref(part).is_some_and(|(b, _)| b == binder)));
         if dependent {
-            return Err("overloads with dependent parameters");
+            return Err(DEPENDENT);
         }
         if size_fits(t, s, &ps, n) {
             fitting.push(s);

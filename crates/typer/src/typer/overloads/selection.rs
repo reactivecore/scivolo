@@ -8,17 +8,18 @@ use super::applicability::ArgMatch;
 use super::named::applicable_to_proto;
 use super::normalized::normalized;
 use crate::ctx::Ctx;
-use crate::typer::{Pt, Typer};
+use crate::typer::{Pt, Refusal, Typer};
 use syntax::names::Name;
 use tasty::{SymbolId, Type, TypeId};
 
 /// Why a qualifier is not resolved when its values and its methods taking parameters have the
 /// member selected, which dotty tells apart by what is expected of the member.
-const MEMBER_OF_BOTH: &str = "overloaded qualifier whose values and methods have the selected member";
+const MEMBER_OF_BOTH: Refusal =
+    Refusal::gap("overloaded qualifier whose values and methods have the selected member");
 /// Why a qualifier is not resolved when an alternative's type is undetermined.
-const UNDETERMINED: &str = "overloaded qualifier of an undetermined type";
+const UNDETERMINED: Refusal = Refusal::gap("overloaded qualifier of an undetermined type");
 /// Why a qualifier is not resolved when whether its member applies to the arguments is undecided.
-const UNDECIDED: &str = "overloaded qualifier whose member's applicability is undecided";
+const UNDECIDED: Refusal = Refusal::gap("overloaded qualifier whose member's applicability is undecided");
 
 /// The arguments a selected member is applied to: the index of their `FunProto` and their types.
 type Applied<'a> = Option<(usize, &'a [TypeId])>;
@@ -36,7 +37,7 @@ impl Resolution {
         t: &mut Typer,
         alts: &[SymbolId],
         (name, expected): (Name, Pt),
-    ) -> Result<Vec<SymbolId>, &'static str> {
+    ) -> Result<Vec<SymbolId>, Refusal> {
         let text = t.text(name).to_owned();
         let mut found = Vec::new();
         for &s in alts {
@@ -79,7 +80,7 @@ fn has_member(
     text: &str,
     applied: Applied,
     ctx: Ctx,
-) -> Result<bool, &'static str> {
+) -> Result<bool, Refusal> {
     if has_term_member(t, (alt, tp), text, applied, ctx)? {
         return Ok(true);
     }
@@ -101,7 +102,7 @@ fn has_term_member(
     text: &str,
     applied: Applied,
     ctx: Ctx,
-) -> Result<bool, &'static str> {
+) -> Result<bool, Refusal> {
     let before = t.constraint.attempt();
     let found = normalized(t, tp, alt, Pt::Any).map(|norm| {
         let norm = t.zonk(norm);

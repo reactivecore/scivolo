@@ -7,7 +7,7 @@
 use super::Resolution;
 use super::shapes::unblocked_all;
 use crate::ctx::Ctx;
-use crate::typer::Typer;
+use crate::typer::{Refusal, Typer};
 use syntax::ast::{NodeId, Tree};
 use tasty::{SymbolId, TypeId};
 
@@ -21,7 +21,7 @@ impl Resolution {
         (arg, i): (NodeId, usize),
         alts: &[SymbolId],
         ctx: Ctx,
-    ) -> Result<Option<TypeId>, &'static str> {
+    ) -> Result<Option<TypeId>, Refusal> {
         match self.tupled_function_pt(t, (arg, i), alts, ctx)? {
             Some(pt) => Ok(Some(pt)),
             None => self.reference_pt(t, (arg, i), alts),
@@ -37,7 +37,7 @@ impl Resolution {
         t: &mut Typer,
         (arg, i): (NodeId, usize),
         alts: &[SymbolId],
-    ) -> Result<Option<TypeId>, &'static str> {
+    ) -> Result<Option<TypeId>, Refusal> {
         let arg = unblocked_all(t.ast, arg);
         if !matches!(t.ast.tree(arg), Tree::Ident { name } | Tree::Select { name, .. } if !name.is_type) {
             return Ok(None);

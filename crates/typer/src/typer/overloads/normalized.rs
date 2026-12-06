@@ -9,7 +9,7 @@ use super::mapped::strip_implicit_clauses;
 use super::poly_instances::poly_instance;
 use crate::ctx::Ctx;
 use crate::defn::referenced_class;
-use crate::typer::{Pt, Typer};
+use crate::typer::{Pt, Refusal, Typer};
 use tasty::{Binder, Kind, SymbolId, Type, TypeId, Universe};
 
 /// Checks whether alternative `alt` of type `tp`, normalized, fits `pt`: it conforms to it, or
@@ -21,7 +21,7 @@ pub fn normalized_compatible(
     pt: Pt,
     views: bool,
     ctx: Ctx,
-) -> Result<bool, &'static str> {
+) -> Result<bool, Refusal> {
     let before = t.constraint.attempt();
     let fits = normalized(t, tp, alt, pt).and_then(|norm| match pt {
         Pt::Type(p) => {
@@ -39,7 +39,7 @@ pub fn normalized_compatible(
 /// variables, leading implicit clauses are dropped, a method with parameters becomes the function
 /// type it expands to, a nullary one that function type if it conforms to `pt` else its result,
 /// a by-name or context function type its result (dotty's `normalize`).
-pub fn normalized(t: &mut Typer, tp: TypeId, alt: SymbolId, pt: Pt) -> Result<TypeId, &'static str> {
+pub fn normalized(t: &mut Typer, tp: TypeId, alt: SymbolId, pt: Pt) -> Result<TypeId, Refusal> {
     match *t.u.ty(tp) {
         Type::Poly { .. } => {
             let instance = poly_instance(t, tp, alt, false);
