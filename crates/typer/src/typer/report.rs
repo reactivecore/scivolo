@@ -106,22 +106,15 @@ impl Typer<'_> {
     /// Records that the construct at `span` is outside the subset, an implicit attempt's refusal
     /// with the construct that attempt met.
     pub fn unsupported_at(&mut self, span: Span, what: &str) {
-        let what = match self.unsupported.is_none().then(|| self.undone_unsupported.take()).flatten() {
-            Some(inner) if what == CANDIDATE_OUTSIDE || what == NESTED_OUTSIDE => format!("{what}: {inner}"),
-            _ => what.to_owned(),
-        };
-        self.record_refusal(Recorded::new(span, what));
-    }
-
-    /// Records refusal `refusal`, unless one is recorded already, as `unsupported_at` does.
-    pub fn record_refusal(&mut self, refusal: Recorded) {
-        self.probe_unsupported();
-        self.reports += 1;
-        if let Some((_, first)) = &mut self.checked_code {
-            let at = if refusal.at.exists() { 0 } else { self.diags.items.len() };
-            *first = Some(first.map_or(at, |f| f.min(at)));
-        }
-        self.unsupported.get_or_insert(refusal);
+        self.record_refusal(span, |t| {
+            let what = match t.undone_unsupported.take() {
+                Some(inner) if what == CANDIDATE_OUTSIDE || what == NESTED_OUTSIDE => {
+                    format!("{what}: {inner}")
+                }
+                _ => what.to_owned(),
+            };
+            Recorded::new(span, what)
+        });
     }
 
     pub fn error(&mut self, id: NodeId, msg: impl Into<Message>) -> TNodeId {

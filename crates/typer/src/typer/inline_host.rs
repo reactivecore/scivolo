@@ -328,7 +328,7 @@ impl Typer<'_> {
             }
         }
         if let Err(MacroError::Unsupported(refusal)) = &expanded {
-            self.record_refusal(refusal.at(span));
+            self.record_refusal(span, |_| refusal.at(span));
         }
         expanded
     }
