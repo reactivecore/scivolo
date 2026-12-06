@@ -1239,6 +1239,19 @@ fn var_handles_of_mixed_in_lazy_values_come_first() {
     assert!(at("b$lzy1$lzyHandle") < at("a$lzy1$lzyHandle"));
 }
 
+#[test]
+fn static_forwarders_of_target_names_sort_by_their_target_names() {
+    let code = "import scala.annotation.targetName\n\
+                object Fwd { def zz: Int = 1; @targetName(\"plusAll\") def +++(x: Int): Int = x; def `_$3`: Int = 3 }\n\
+                class Fwd\n";
+    let sources = written("targetforwarders-src", &[("fwd.scala", code)]);
+    let (out, compiled) = compile("targetforwarders-order", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let class = std::fs::read(out.join("Fwd.class")).expect("Fwd.class");
+    let at = |n: &str| class.windows(n.len()).position(|w| w == n.as_bytes()).expect(n);
+    assert!(at("_$3") < at("plusAll") && at("plusAll") < at("zz"));
+}
+
 /// A class with lazy values and a `given` alias.
 const LAZY_CLASS: &str = "class NoJdk { lazy val a: String = \"a\"; given Int = 1 }\n";
 
