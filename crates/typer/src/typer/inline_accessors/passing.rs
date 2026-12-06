@@ -166,9 +166,9 @@ fn with_receiver_named(u: &mut Universe, info: TypeId) -> TypeId {
 
 /// The types defined in method `meth` that type `t` refers to, in the reverse order of their
 /// first occurrence (dotty's `namedPartsWith`).
-fn local_refs(u: &mut Universe, t: TypeId, meth: SymbolId) -> Vec<SymbolId> {
+fn local_refs(u: &Universe, t: TypeId, meth: SymbolId) -> Vec<SymbolId> {
     let mut found = Vec::new();
-    u.map_type(t, &mut |u, p| {
+    u.for_each_part(t, &mut |u, p| {
         if let Some(s) = u.sym_of(p)
             && u.symbol(s).kind.is_type()
             && crate::sealed::is_contained_in(u, s, meth)
@@ -176,7 +176,6 @@ fn local_refs(u: &mut Universe, t: TypeId, meth: SymbolId) -> Vec<SymbolId> {
         {
             found.push(s);
         }
-        None
     });
     found.reverse();
     found

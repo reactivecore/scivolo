@@ -177,12 +177,7 @@ fn alias_class(u: &mut Universe, t: TypeId) -> Option<SymbolId> {
 fn class_in(u: &mut Universe, t: TypeId, binary: &str, depth: u32) -> Option<SymbolId> {
     let depth = depth.checked_sub(1)?;
     let mut syms = Vec::new();
-    u.map_type(t, &mut |u, x| {
-        if let Some(s) = u.sym_of(x) {
-            syms.push(s);
-        }
-        None
-    });
+    u.for_each_part(t, &mut |u, x| syms.extend(u.sym_of(x)));
     for s in syms {
         if u.is_class(s) {
             let base = u.linearization(s).into_iter().find(|&b| u.binary_name(b) == binary);

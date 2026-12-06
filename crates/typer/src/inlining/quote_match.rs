@@ -58,11 +58,10 @@ fn collect_variances(
         }
         _ => {
             let mut parts = Vec::new();
-            u.map_type(t, &mut |u, part| {
+            u.for_each_part(t, &mut |u, part| {
                 if matches!(u.sym_ref(part), Some((None, s)) if binds.contains(&s)) {
                     parts.push(part);
                 }
-                None
             });
             for p in parts.into_iter().filter(|&p| p != t) {
                 go(u, p, 0);

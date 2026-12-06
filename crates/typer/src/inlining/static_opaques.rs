@@ -22,14 +22,13 @@ impl Expansion<'_, '_> {
             let widened = self.i.u.widen(tpe);
             let dealiased = self.i.u.dealias(widened);
             let mut refs = Vec::new();
-            self.i.u.map_type(dealiased, &mut |u, part| {
+            self.i.u.for_each_part(dealiased, &mut |u, part| {
                 if let Some(s) = u.sym_of(part)
                     && u.symbol(s).kind.is_term()
                     && !refs.contains(&part)
                 {
                     refs.push(part);
                 }
-                None
             });
             let span = self.i.tpd.span(arg);
             for r in refs {
