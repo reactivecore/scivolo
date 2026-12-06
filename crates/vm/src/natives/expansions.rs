@@ -17,7 +17,8 @@ const ERROR: &str = "java.lang.Error";
 
 const NO_CLASS_DEF: &str = "java.lang.NoClassDefFoundError";
 
-/// Native stack a macro expansion may use; deeper calls throw `StackOverflowError`.
+/// Native stack, and frame stack, a macro expansion may use; deeper calls throw
+/// `StackOverflowError`.
 const EXPANSION_STACK: usize = 64 << 20;
 
 /// The prefix of the message of the `InternalError` reporting a feature the VM, or the lowering
