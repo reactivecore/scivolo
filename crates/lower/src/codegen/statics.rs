@@ -4,8 +4,8 @@
 //! mirror classes (nscplugin's `genStaticMethodForwarders` and `genMirrorClass`).
 
 use super::Gen;
-use super::forwarded_members;
 use super::method::Method;
+use crate::backend::forwarders;
 use crate::phases::getters::is_setter;
 use crate::symbols::{has, is_extern, is_java_field, is_static, jdk_api_owner};
 use nir::{Attr, Body, Defn, DefnKind, GlobalId, LexicalScope, Op, Param, PosId, Type, Val};
@@ -106,8 +106,8 @@ impl Gen<'_, '_> {
             allowed.insert(m);
         }
         let mut out = Vec::new();
-        for m in forwarded_members::members(self.l, module_class, &|m| allowed.contains(&m)) {
-            if crate::backend::forwarders::is_deferred(self.l, m) {
+        for m in forwarders::members(self.l, module_class, &mut |_, m| allowed.contains(&m)) {
+            if forwarders::is_deferred(self.l, m) {
                 continue;
             }
             let name = self.static_member_name(m, Some(module_class));

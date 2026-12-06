@@ -7,7 +7,7 @@ use super::forwarder_order::compare;
 use super::{Gen, method_name};
 use lower::backend::forwarders;
 use names::name_kinds;
-use std::collections::HashMap;
+use std::collections::HashSet;
 use tasty::tags::{
     FIELDaccessor, INLINE, MACRO, PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified, STATIC,
 };
@@ -57,23 +57,13 @@ impl Gen<'_, '_> {
             self.l.enter_specialized_applies(c);
             lower::same_run_bridges(self.l, c);
         }
-        let mut keys = HashMap::new();
-        let mut candidates: Vec<((String, String), Vec<SymbolId>)> = Vec::new();
-        for c in bases {
-            for m in self.l.u.decls(c).unwrap_or_default() {
-                if self.is_method_member(m) {
-                    let key = (method_name(self.l.u, m), method_descriptor(self.l.u, m));
-                    let i = *keys.entry(key.clone()).or_insert_with(|| {
-                        candidates.push((key, Vec::new()));
-                        candidates.len() - 1
-                    });
-                    candidates[i].1.push(m);
-                }
-            }
-        }
+        let bases: HashSet<SymbolId> = bases.into_iter().collect();
+        let keep = &mut |l: &mut lower::Lower, m: SymbolId| {
+            l.u.symbol(m).owner.is_some_and(|o| bases.contains(&o)) && is_method_member(l, m)
+        };
         let mut out = Vec::new();
-        for ((name, desc), members) in candidates {
-            let m = forwarders::selected(self.l, module, &members);
+        for m in forwarders::members(self.l, module, keep) {
+            let (name, desc) = (method_name(self.l.u, m), method_descriptor(self.l.u, m));
             if !self.has_forwarder(m) {
                 continue;
             }
@@ -106,7 +96,7 @@ impl Gen<'_, '_> {
         let name = method_name(self.l.u, m);
         for b in self.l.u.linearization(c).into_iter().skip(1) {
             for o in self.l.u.decls(b).unwrap_or_default() {
-                if self.is_method_member(o)
+                if is_method_member(self.l, o)
                     && method_name(self.l.u, o) == name
                     && method_descriptor(self.l.u, o) == desc
                 {
@@ -125,16 +115,7 @@ impl Gen<'_, '_> {
         s.tree.is_none() && s.owner.is_some_and(made_in)
     }
 
-    /// Whether `m` is a method or a getter, defined in this unit or in a library; a Java field is
-    /// neither.
-    fn is_method_member(&self, m: SymbolId) -> bool {
-        let s = self.l.u.symbol(m);
-        let library = s.tree.is_some();
-        let accessor = s.flags.has(FIELDaccessor) || library && s.kind == Kind::Val;
-        s.kind == Kind::Def || accessor && !lower::is_java_field(self.l.u, m)
-    }
-
-    /// Whether a forwarder calls member method `m`: neither deferred, a constructor, private,
+    /// Tells whether a forwarder calls member method `m`: neither deferred, a constructor, private,
     /// protected, Java package-private, static, a macro, inline, erased, lifted, nor, but on
     /// Scala.js, of an expanded name (a trait setter's name is not one, though the name of its
     /// value may be).
@@ -152,4 +133,13 @@ impl Gen<'_, '_> {
             && !lower::is_erased(self.l.u, m)
             && !self.l.is_lifted(m)
     }
+}
+
+/// Tells whether `m` is a method or a getter, defined in this unit or in a library (also a
+/// parameter of a library class); a Java field is neither.
+fn is_method_member(l: &lower::Lower, m: SymbolId) -> bool {
+    let s = l.u.symbol(m);
+    let library = s.tree.is_some();
+    let accessor = s.flags.has(FIELDaccessor) || library && matches!(s.kind, Kind::Val | Kind::Param);
+    s.kind == Kind::Def || accessor && !lower::is_java_field(l.u, m)
 }

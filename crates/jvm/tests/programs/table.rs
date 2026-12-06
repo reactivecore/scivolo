@@ -666,6 +666,11 @@ pub const PROGRAMS: &[Program] = &[
         "implicits imported from a value of an anonymous class",
     ),
     program(
+        "paramforwarders",
+        "paramforwarders",
+        "static forwarders to the parameter accessors of a library class an object extends",
+    ),
+    program(
         "catchbinds",
         "catchbinds",
         "catch cases binding an extractor, an alternative or a nested binding: one fallback match",
