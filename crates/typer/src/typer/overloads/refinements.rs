@@ -11,14 +11,14 @@ use super::shapes::{unblocked_all, unknown_param_function};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use crate::typer::errors::ambiguous_overload;
-use crate::typer::{Pt, Typer};
+use crate::typer::{Pt, Refusal, Typer};
 use syntax::ast::{NodeId, Tree};
 use tasty::{NameId, Type, TypeId};
 
 /// The note dotty adds to an ambiguous overload whose alternatives refinements introduce.
 const REFINEMENT_NOTE: &str = "\n\nNote: Overloaded definitions introduced by refinements cannot be resolved";
 /// Why overloaded refinements are not resolved outside an application to plain arguments.
-const UNRESOLVED: &str = "overloaded structural refinement";
+const UNRESOLVED: Refusal = Refusal::gap("overloaded structural refinement");
 
 impl Typer<'_> {
     /// Reports selection `id` of term member `name` of `pre`, which several refinements of its
@@ -41,7 +41,7 @@ impl Typer<'_> {
         }
         Some(match self.refinement_overload_error(id, &alts, pt) {
             Ok(error) => error,
-            Err(what) => self.unsupported(id, what),
+            Err(what) => self.unsupported(id, what.text),
         })
     }
 
@@ -68,12 +68,7 @@ impl Typer<'_> {
     }
 
     /// The error of applying refinements `alts` as `pt` expects; `Err` where it is refused.
-    fn refinement_overload_error(
-        &mut self,
-        id: NodeId,
-        alts: &[TypeId],
-        pt: Pt,
-    ) -> Result<TNodeId, &'static str> {
+    fn refinement_overload_error(&mut self, id: NodeId, alts: &[TypeId], pt: Pt) -> Result<TNodeId, Refusal> {
         let Pt::Fun(proto) = pt else { return Err(UNRESOLVED) };
         if self.protos[proto].using || self.protos[proto].dual.is_some() {
             return Err(UNRESOLVED);
@@ -123,7 +118,7 @@ impl Typer<'_> {
     /// Checks whether arguments of types `args` fit parameters `params`, without implicit
     /// conversions or else with them (dotty's two rounds of `resolveOverloaded`); `Err` if
     /// undecided.
-    fn all_compatible(&mut self, args: &[TypeId], params: &[TypeId], ctx: Ctx) -> Result<bool, &'static str> {
+    fn all_compatible(&mut self, args: &[TypeId], params: &[TypeId], ctx: Ctx) -> Result<bool, Refusal> {
         if args.len() != params.len() {
             return Ok(false);
         }

@@ -112,10 +112,8 @@ impl Typer<'_> {
             return Ok(());
         }
 
-        let mut found = false;
-        self.u.map_type(stripped, &mut |u, part| {
-            found |= u.type_ref(part).is_some() && u.resolve_ref(part).is_none();
-            None
+        let found = self.u.any_part_mut(stripped, &mut |u, part| {
+            u.type_ref(part).is_some() && u.resolve_ref(part).is_none()
         });
         match found {
             true => Err("implicit method result selecting a refinement member under type variables"),
@@ -159,12 +157,7 @@ impl Typer<'_> {
                 self.proto_normalized((result, meth), pt, true, depth)
             }
             Type::Method { binder, params, result, .. } => {
-                let mut dependent = false;
-                self.u.map_type(result, &mut |u, p| {
-                    dependent |= u.param_ref(p).is_some_and(|(b, _)| b == binder);
-                    None
-                });
-                if dependent {
+                if self.u.any_part(result, &mut |u, p| u.param_ref(p).is_some_and(|(b, _)| b == binder)) {
                     return None;
                 }
                 let rt = self.proto_normalized((result, meth), pt, true, depth)?;

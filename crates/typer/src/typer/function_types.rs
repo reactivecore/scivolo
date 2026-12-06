@@ -171,12 +171,7 @@ impl TypeOps<'_> {
 
     /// Checks whether `t` has a part left open by an expected type (dotty's `WildcardType`).
     pub fn has_proto_wildcard(&mut self, t: TypeId) -> bool {
-        let mut found = false;
-        self.u.map_type(t, &mut |u, part| {
-            found |= matches!(u.ty(part), Type::Wildcard(_));
-            None
-        });
-        found
+        self.u.any_part(t, &mut |u, part| matches!(u.ty(part), Type::Wildcard(_)))
     }
 
     /// Shows type `t` as dotty's messages do: function types as `(A, B) => R` or `A ?=> R`.

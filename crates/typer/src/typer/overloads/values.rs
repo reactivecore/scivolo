@@ -12,7 +12,7 @@ use super::shapes::unknown_param_function;
 use super::specific::compare_owner;
 use super::{Resolution, VALUE_APPLY};
 use crate::ctx::Ctx;
-use crate::typer::{Pt, Typer};
+use crate::typer::{Pt, Refusal, Typer};
 use names::nme;
 use std::cmp::Ordering;
 use syntax::ast::Tree;
@@ -32,7 +32,7 @@ impl Resolution {
         value: SymbolId,
         methods: &[SymbolId],
         proto: usize,
-    ) -> Result<Option<SymbolId>, &'static str> {
+    ) -> Result<Option<SymbolId>, Refusal> {
         let (args, ctx) = (t.protos[proto].args.clone(), t.protos[proto].ctx);
         let simple = args.iter().all(|&a| {
             unknown_param_function(t, a).is_none() && !matches!(t.ast.tree(a), Tree::NamedArg { .. })
@@ -84,7 +84,7 @@ impl Resolution {
         chosen: Member,
         alts: &[Member],
         proto: usize,
-    ) -> Result<Member, &'static str> {
+    ) -> Result<Member, Refusal> {
         let (Pt::Type(pt), ctx) = (t.protos[proto].pt, t.protos[proto].ctx) else { return Ok(chosen) };
         let fits = |t: &mut Typer, (alt, prefix): Member| {
             let r =
@@ -115,7 +115,7 @@ impl Resolution {
         t: &mut Typer,
         (alts, fitting): (&[Member], &[Member]),
         proto: usize,
-    ) -> Result<Vec<Member>, &'static str> {
+    ) -> Result<Vec<Member>, Refusal> {
         let (Pt::Type(pt), ctx) = (t.protos[proto].pt, t.protos[proto].ctx) else { return Err(VALUE_APPLY) };
         if alts.iter().any(|&(alt, _)| t.has_defaults(alt) || result_is_method(&mut t.types(), alt)) {
             return Err(VALUE_APPLY);
@@ -133,7 +133,7 @@ impl Resolution {
 }
 
 /// Finds the alternative of `fitting` preferred over each other one.
-fn most_specific(t: &mut Typer, fitting: &[Member], ctx: Ctx) -> Result<Option<Member>, &'static str> {
+fn most_specific(t: &mut Typer, fitting: &[Member], ctx: Ctx) -> Result<Option<Member>, Refusal> {
     let mut best = None;
     for &a in fitting {
         let mut beats_all = true;
@@ -149,7 +149,7 @@ fn most_specific(t: &mut Typer, fitting: &[Member], ctx: Ctx) -> Result<Option<M
 
 /// Compares methods `a` and `b` by their owners, a subclass or an object whose companion class
 /// is one winning, and by their parameter types (dotty's `compareWithTypes`).
-fn compare(t: &mut Typer, a: Member, b: Member, ctx: Ctx) -> Result<Ordering, &'static str> {
+fn compare(t: &mut Typer, a: Member, b: Member, ctx: Ctx) -> Result<Ordering, Refusal> {
     let owner = compare_owner(t, a.0, b.0);
     let (wins_a, wins_b) = (as_good(t, a, b, ctx)?, as_good(t, b, a, ctx)?);
     Ok(match owner {
@@ -162,7 +162,7 @@ fn compare(t: &mut Typer, a: Member, b: Member, ctx: Ctx) -> Result<Ordering, &'
 
 /// Checks whether method `a` is as good as `b` (dotty's `isAsGood` of methods): `b` takes the
 /// parameter types of `a`.
-fn as_good(t: &mut Typer, (a, pa): Member, (b, pb): Member, ctx: Ctx) -> Result<bool, &'static str> {
+fn as_good(t: &mut Typer, (a, pa): Member, (b, pb): Member, ctx: Ctx) -> Result<bool, Refusal> {
     let Some((formals, false)) = param_types(t, a, pa, false) else { return Err(VALUE_APPLY) };
     applicable(t, b, pb, &formals, false, ArgMatch::Compatible, ctx).ok_or(VALUE_APPLY)
 }

@@ -10,15 +10,14 @@ impl TypeOps<'_> {
     /// Checks whether type `t` mentions one of the definitions `syms` anywhere, also as the prefix
     /// of a selection or as the class of a `classOf` constant.
     pub fn refers_to(&mut self, t: TypeId, syms: &[SymbolId]) -> bool {
-        let mut found = false;
         let mut classes = Vec::new();
-        self.u.map_type(t, &mut |u, part| {
-            match *u.ty(part) {
-                Type::Sym(_, s) => found |= syms.contains(&s),
-                Type::Constant(tasty::tags::CLASSconst, bits) => classes.push(TypeId(bits as u32)),
-                _ => {}
+        let found = self.u.any_part(t, &mut |u, part| match *u.ty(part) {
+            Type::Sym(_, s) => syms.contains(&s),
+            Type::Constant(tasty::tags::CLASSconst, bits) => {
+                classes.push(TypeId(bits as u32));
+                false
             }
-            None
+            _ => false,
         });
         found || classes.into_iter().any(|c| self.refers_to(c, syms))
     }
@@ -88,12 +87,7 @@ impl TypeOps<'_> {
         let mut todo = vec![t];
         while let Some(t) = todo.pop() {
             let mut vars = Vec::new();
-            self.u.map_type(t, &mut |u, part| {
-                if let Some(v) = u.var(part) {
-                    vars.push(v);
-                }
-                None
-            });
+            self.u.for_each_part(t, &mut |u, part| vars.extend(u.var(part)));
             for v in vars {
                 if seen.contains(&v) || self.constraint.instance(v).is_some() {
                     continue;

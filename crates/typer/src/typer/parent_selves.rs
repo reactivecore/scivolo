@@ -21,14 +21,10 @@ impl Typer<'_> {
             self.ensure_self(pc);
             let Some(s) = self.u.given_self_type(pc) else { continue };
             let s = self.u.as_seen_from(s, this, pc);
-            let mut own_parts = false;
-            self.u.map_type(s, &mut |u, part| {
-                own_parts |= match *u.ty(part) {
-                    Type::This(c) => u.class_symbol(c) == Some(pc),
-                    Type::Sym(_, t) => u.is_type_symbol(t) && u.symbol(t).owner == Some(pc),
-                    _ => false,
-                };
-                None
+            let own_parts = self.u.any_part_mut(s, &mut |u, part| match *u.ty(part) {
+                Type::This(c) => u.class_symbol(c) == Some(pc),
+                Type::Sym(_, t) => u.is_type_symbol(t) && u.symbol(t).owner == Some(pc),
+                _ => false,
             });
             let module = self.u.is_module_class(cls).then(|| self.u.source_module(cls)).flatten();
             let own_module = self.u.sym_of(s).is_some_and(|m| Some(m) == module);
