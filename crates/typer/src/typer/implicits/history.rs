@@ -59,7 +59,7 @@ pub const STALE: Refusal = Refusal::gap("by-name implicit of a discarded candida
 
 impl History {
     /// Counts a candidate about to be tried (dotty's `searchTooLarge`).
-    pub fn count_try(&mut self) -> Result<(), &'static str> {
+    pub fn count_try(&mut self) -> Result<(), Refusal> {
         self.tries.count(self.open.is_empty())
     }
 
@@ -88,7 +88,7 @@ pub fn emitted(
     ctx: Ctx,
 ) -> Result<TNodeId, Refusal> {
     match found {
-        Ok(tree) => Ok(Dictionary::take(t, at, ctx.owner).around(t, tree)?),
+        Ok(tree) => Dictionary::take(t, at, ctx.owner).around(t, tree),
         Err(what) if t.history.lazies.is_empty() => Err(what),
         Err(_) => {
             t.history.lazies.clear();
@@ -138,7 +138,7 @@ impl ImplicitSearch {
     /// A reference to the by-name implicit of `pt` constructed or under construction, the knot
     /// tied if an open search for a subtype lies beyond a by-name argument (dotty's
     /// `recursiveRef`).
-    pub fn recursive_ref(&self, t: &mut Typer<'_>) -> Result<Option<TNodeId>, &'static str> {
+    pub fn recursive_ref(&self, t: &mut Typer<'_>) -> Result<Option<TNodeId>, Refusal> {
         let (pt, at) = (self.pt, self.at);
         if let Some(i) = lazy_of(t, pt) {
             return Ok(Some(lazy_ref(t, i, at.start_pos())));
@@ -163,9 +163,9 @@ impl ImplicitSearch {
 }
 
 /// A reference to the by-name implicit of `tpe`, entered if new (dotty's `linkBynameImplicit`).
-fn linked(t: &mut Typer<'_>, tpe: TypeId, at: Span) -> Result<TNodeId, &'static str> {
+fn linked(t: &mut Typer<'_>, tpe: TypeId, at: Span) -> Result<TNodeId, Refusal> {
     if t.history.open.iter().any(|o| o.view) {
-        return Err("by-name implicit in a conversion");
+        return Err(Refusal::gap("by-name implicit in a conversion"));
     }
     let i = match lazy_of(t, tpe) {
         Some(i) => i,

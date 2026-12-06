@@ -5,7 +5,7 @@
 //! (dotty's `tryWithImplicitOnQualifier`, `tryInsertImplicitOnQualifier`).
 
 use super::super::super::overloads::ArgMatch;
-use super::super::super::{Pt, Refusal, Typer};
+use super::super::super::{Pt, Typer};
 use super::super::divergence::THROUGH_CONVERSION;
 use super::member_fits::{constrain_by_member, member_applies};
 use super::plain_args::is_retypable_arg;
@@ -124,13 +124,13 @@ impl Typer<'_> {
         let (applies, clean, _) = self.speculatively(|t| match t.viewed(qual, goal, ctx) {
             Ok(Some(Viewed::Converted(q))) => Ok(Some(member_applies(t, q, name, &types, ctx))),
             Ok(None) => Ok(Some(false)),
-            Err(what) if Refusal::from(what) == THROUGH_CONVERSION => Err(what),
+            Err(what) if what == THROUGH_CONVERSION => Err(what),
             _ => Ok(None),
         });
         self.retract_diags(reported);
         let converted = match applies {
             Err(what) => {
-                self.unsupported_at(self.tpd.span(qual), what);
+                self.unsupported_at(self.tpd.span(qual), what.text);
                 None
             }
             _ if !clean => None,

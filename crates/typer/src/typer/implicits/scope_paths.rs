@@ -3,8 +3,8 @@
 //! The implicits an implicit scope takes from the objects and values on the prefix paths of its
 //! parts (dotty's `addPath`).
 
-use super::super::Typer;
 use super::super::type_ops::TypeOps;
+use super::super::{Refusal, Typer};
 use super::candidates::{Candidate, implicit_members};
 use super::parts::is_excluded;
 use super::scope::ImplicitScope;
@@ -62,13 +62,14 @@ impl ImplicitScope {
 
     /// Adds the implicit members of the stable values that are not static objects on path `p`
     /// (dotty's `addPath`).
-    pub fn add_path(&mut self, t: &mut Typer<'_>, p: TypeId) -> Result<(), &'static str> {
+    pub fn add_path(&mut self, t: &mut Typer<'_>, p: TypeId) -> Result<(), Refusal> {
         let outer = match *t.u.ty(p) {
             Type::Sym(outer, _) => outer,
             Type::TermRef(outer, _) => Some(outer),
             _ => return Ok(()),
         };
-        let s = t.types().referenced(p).ok_or("implicit scope through an unresolved path")?;
+        let s = t.types().referenced(p);
+        let s = s.ok_or(Refusal::gap("implicit scope through an unresolved path"))?;
         if !t.u.symbol(s).is_term() || is_excluded(t.u, s) || t.u.is_static_symbol(s) && t.u.is_module(s) {
             return Ok(());
         }
@@ -80,7 +81,7 @@ impl ImplicitScope {
         let widened = t.u.widen(p);
         let classes = bound_classes(&mut t.types(), widened, MAX_BOUND_STEPS);
         if classes.is_none() && !union_without_common_implicits(t, widened) {
-            return Err("implicit scope through a value of no class type");
+            return Err(Refusal::gap("implicit scope through a value of no class type"));
         }
         for class in classes.unwrap_or_default() {
             self.add_members(t, class, p);

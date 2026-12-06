@@ -3,7 +3,7 @@
 //! Choosing among the implicit values of one group that offer an extension method for a
 //! selection (dotty's `rank` and `disambiguate` of extension candidates).
 
-use super::super::super::Typer;
+use super::super::super::{Refusal, Typer};
 use super::super::candidates::{Candidate, candidate_ref};
 use super::super::rank::fitting;
 use super::super::ranking::most_specific;
@@ -11,7 +11,7 @@ use super::view_kinds::extension_members;
 use super::{Goal, ViewSearch};
 use tasty::{SymbolId, TypeId};
 
-const AMBIGUOUS: &str = "ambiguous extension methods of implicit values";
+const AMBIGUOUS: Refusal = Refusal::gap("ambiguous extension methods of implicit values");
 
 impl ViewSearch<'_> {
     /// Picks the implicit value of `group` whose extension method named as the goal's member
@@ -23,7 +23,7 @@ impl ViewSearch<'_> {
         &self,
         t: &mut Typer<'_>,
         group: &[Candidate],
-    ) -> Result<Option<Candidate>, &'static str> {
+    ) -> Result<Option<Candidate>, Refusal> {
         let Some(name) = self.goal.member() else { return Ok(None) };
         let found = fitting(t, group, |t, c| self.try_extension(t, c, name))?;
         match found[..] {
