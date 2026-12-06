@@ -103,6 +103,7 @@ impl Universe {
             reducing: self.reducing,
             reductions_left: self.reductions_left,
             reductions_exhausted: self.reductions_exhausted,
+            refining: self.refining.clone(),
             alias_depth: self.alias_depth,
             aliases_exhausted: self.aliases_exhausted,
             subtypes_exhausted: self.subtypes_exhausted,

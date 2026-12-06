@@ -122,6 +122,7 @@ impl Universe {
             reducing: 0,
             reductions_left: 0,
             reductions_exhausted: false,
+            refining: Vec::new(),
             alias_depth: 0,
             aliases_exhausted: false,
             subtypes_exhausted: false,

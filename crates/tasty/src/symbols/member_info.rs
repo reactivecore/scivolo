@@ -35,12 +35,24 @@ impl Universe {
                 match self.symbol(m).kind {
                     Kind::Type => {
                         let own = self.alias_info_seen_from_unstable(seen, prefix);
-                        self.refinement_met(prefix, m, own)
+                        self.refined_unless_cyclic(prefix, m, own)
                     }
                     _ => seen,
                 }
             }
             _ => info,
         }
+    }
+
+    /// `own`, the info of type member `m` seen from `prefix`, met with a refinement's; `own`
+    /// where finding the refinement needs this member of this prefix again (a cyclic reference).
+    fn refined_unless_cyclic(&mut self, prefix: TypeId, m: SymbolId, own: TypeId) -> TypeId {
+        if self.refining.contains(&(prefix, m)) {
+            return own;
+        }
+        self.refining.push((prefix, m));
+        let met = self.refinement_met(prefix, m, own);
+        self.refining.pop();
+        met
     }
 }
