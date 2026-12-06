@@ -5,7 +5,7 @@
 
 use super::Erased;
 use crate::types::{Type, TypeId};
-use crate::{SymbolId, Universe};
+use crate::{Kind, SymbolId, Universe};
 
 impl Erased {
     /// The erasure Scala Native's backend sees: a value class's value as its underlying value.
@@ -56,6 +56,34 @@ impl Universe {
         let k = self.class_symbol(c).filter(|&k| self.given_self_type(k).is_some())?;
         let self_type = self.self_type(k);
         Some(self.erase(self_type))
+    }
+
+    /// Determines how a signature names erased type `e` (dotty's `sigName` of a `JavaArrayType`):
+    /// an array's element of a value class as the erasure of that class's underlying value, as
+    /// `Double[]` for `Array[Meters]` with `class Meters(val value: Double) extends AnyVal`; at
+    /// run time the array still holds `Meters`.
+    pub fn sig_erasure(&mut self, e: Erased) -> Erased {
+        let Erased::Array(elem) = e else { return e };
+        let elem = match *elem {
+            Erased::Class(name) => match self.class_of_binary_name(&name).and_then(|c| self.underlying(c)) {
+                Some(value) => self.erase_bare_underlying(value),
+                None => Erased::Class(name),
+            },
+            elem => self.sig_erasure(elem),
+        };
+        Erased::Array(Box::new(elem))
+    }
+
+    /// Erases the underlying `value` of a value class referred to without type arguments
+    /// (dotty's `eraseDerivedValueClass`): boxed if a primitive of a type parameter's bound,
+    /// `Unit` as `BoxedUnit`.
+    fn erase_bare_underlying(&mut self, value: SymbolId) -> Erased {
+        let info = self.info(value);
+        let generic = self.referenced(info).is_some_and(|p| self.symbol(p).kind == Kind::TypeParam);
+        match self.erase(info) {
+            Erased::Prim(p) if generic => super::special::boxed(p),
+            e => e.boxing_unit(),
+        }
     }
 
     /// The value class `t` refers to, if any; of an intersection, that of either side (dotty's

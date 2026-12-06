@@ -2965,6 +2965,34 @@ fn double_definitions_are_e120_and_e161_errors() {
                 "Conflicting definitions:\ndef f(x: Int): Int in object O at line 2 and\n\
                  def f(x: Int): String in object O at line 3\nhave matching parameter types.",
             ),
+            (
+                "class Meters(val value: Double) extends AnyVal\nobject Lib:\n  def total(ms: Array[Meters]): Double = 0\n  def total(ds: Array[Double]): Double = 1\n",
+                &format!(
+                    "Conflicting definitions:\ndef total(ms: Array[Meters]): Double in object Lib at line 3 and\n\
+                     def total(ds: Array[Double]): Double in object Lib at line 4\nhave the same type (ds: Double[]): Double after erasure.{hint}"
+                ),
+            ),
+            (
+                "class Meters(val value: Double) extends AnyVal\nobject Lib:\n  def total(ds: Array[Double]): Double = 1\n  def total(ms: Array[Meters]): Double = 0\n",
+                &format!(
+                    "Conflicting definitions:\ndef total(ds: Array[Double]): Double in object Lib at line 3 and\n\
+                     def total(ms: Array[Meters]): Double in object Lib at line 4\nhave the same type (ms: Meters[]): Double after erasure.{hint}"
+                ),
+            ),
+            (
+                "class U(val u: Unit) extends AnyVal\nobject L:\n  def f(a: Array[Unit]): Int = 1\n  def f(a: Array[U]): Int = 0\n",
+                &format!(
+                    "Conflicting definitions:\ndef f(a: Array[Unit]): Int in object L at line 3 and\n\
+                     def f(a: Array[U]): Int in object L at line 4\nhave the same type (a: U[]): Int after erasure.{hint}"
+                ),
+            ),
+            (
+                "object O:\n  def f(x: Array[List[Int]]): Int = 1\n  def f(x: Array[List[String]]): Int = 2\n",
+                &format!(
+                    "Conflicting definitions:\ndef f(x: Array[List[Int]]): Int in object O at line 2 and\n\
+                     def f(x: Array[List[String]]): Int in object O at line 3\nhave the same type (x: List[]): Int after erasure.{hint}"
+                ),
+            ),
             ("object A:\n  {\n    val a: Int = 1\n    object a\n  }\n", "a is already defined as value a"),
             ("class G[B]:\n  class B\n", "B is already defined as type B"),
         ],

@@ -20,18 +20,14 @@ impl Universe {
         self.refinement_named(prefix, name)
     }
 
-    /// Determines the info of type member `s` of `prefix` (dotty's `goRefined`): the alias a
-    /// refinement of the prefix's widened type gives, else `s`'s own seen from `prefix`, bounds
-    /// met with those a refinement gives.
-    pub fn refined_member_info(&mut self, prefix: TypeId, s: SymbolId) -> TypeId {
-        let own = self.member_info(prefix, s);
+    /// Meets `own`, the info of type member `s` seen from `prefix`, with a refinement of the
+    /// prefix's widened type (dotty's `goRefined`): the refinement's alias, else `own` if it is an
+    /// alias, else the bounds of both met.
+    pub fn refinement_met(&mut self, prefix: TypeId, s: SymbolId, own: TypeId) -> TypeId {
         let Some(refined) = self.refinement_info(prefix, s) else { return own };
         match (*self.ty(refined), *self.ty(own)) {
             (Type::Alias(_), _) => refined,
-            (Type::Bounds(l1, h1), Type::Bounds(l2, h2)) => {
-                let (lo, hi) = (self.lub(l1, l2), self.glb(h1, h2));
-                self.intern_type(Type::Bounds(lo, hi))
-            }
+            (Type::Bounds(..), Type::Bounds(..)) => self.type_bounds_and(own, refined),
             _ => own,
         }
     }
