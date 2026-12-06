@@ -34,7 +34,7 @@ pub struct SignaturePolymorphic {
 impl Universe {
     /// Records method `m`, entered from a class file, as signature polymorphic.
     pub fn set_signature_polymorphic(&mut self, m: SymbolId) {
-        self.signature_polymorphic.methods.insert(m);
+        self.loaders.signature_polymorphic.methods.insert(m);
     }
 
     /// Whether `m` is a signature polymorphic method (dotty's `isSignaturePolymorphic`): one a
@@ -43,12 +43,12 @@ impl Universe {
     /// (`JdkMemberDeclarations.scala`), which stand for the JDK's Java classes, with no type
     /// parameters and one parameter list of one repeated parameter.
     pub fn is_signature_polymorphic(&mut self, m: SymbolId) -> bool {
-        if self.signature_polymorphic.methods.contains(&m) {
+        if self.loaders.signature_polymorphic.methods.contains(&m) {
             return true;
         }
         let Some(owner) = self.symbol(m).owner else { return false };
-        let declared =
-            self.jdk.is_none() && self.symbol(m).tree.is_some_and(|(f, _)| self.is_jdk_declaration_file(f));
+        let declared = self.loaders.jdk.is_none()
+            && self.symbol(m).tree.is_some_and(|(f, _)| self.is_jdk_declaration_file(f));
         if !matches!(self.symbol(owner).name.as_str(), "MethodHandle" | "VarHandle")
             || !SIGNATURE_POLYMORPHIC_CLASSES.contains(&self.full_name(owner).as_str())
             || !(self.is_from_jdk_jars(owner) || declared)
@@ -62,7 +62,7 @@ impl Universe {
         };
         let polymorphic = self.repeated_elem(param).is_some() && self.is_annotated(m, NATIVE_ANNOT);
         if polymorphic {
-            self.signature_polymorphic.methods.insert(m);
+            self.loaders.signature_polymorphic.methods.insert(m);
         }
         polymorphic
     }
@@ -84,13 +84,13 @@ impl Universe {
         };
         let id = self.symbols.push(instance);
         self.infos.insert(id, info);
-        self.signature_polymorphic.instances.insert(id, m);
+        self.loaders.signature_polymorphic.instances.insert(id, m);
         id
     }
 
     /// The signature polymorphic method `s` is an instance of, if it is one (dotty's
     /// `originalSignaturePolymorphic`).
     pub fn original_signature_polymorphic(&self, s: SymbolId) -> Option<SymbolId> {
-        self.signature_polymorphic.instances.get(&s).copied()
+        self.loaders.signature_polymorphic.instances.get(&s).copied()
     }
 }

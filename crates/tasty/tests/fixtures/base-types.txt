@@ -1,0 +1,57 @@
+scala.Nothing
+scala.Null
+scala.Int
+1
+"a"
+java.lang.String
+scala.Some[scala.Int]
+scala.None.type
+scala.Some[scala.Int] | scala.None.type
+scala.collection.immutable.List[scala.Int]
+scala.collection.immutable.::[java.lang.String]
+scala.collection.immutable.Nil.type
+scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[java.lang.String]
+scala.collection.immutable.Map[java.lang.String, scala.Int]
+scala.Tuple2[scala.Int, java.lang.String]
+scala.Function1[scala.Any, scala.Int]
+oracle.Dog
+oracle.Cov[oracle.Dog]
+oracle.Pos
+oracle.Pair[scala.Int]
+oracle.L1[scala.Int]
+oracle.BoxInt
+oracle.AB
+oracle.Coll[scala.Int]
+oracle.Coll[? <: oracle.Animal]
+oracle.Sink[? >: oracle.Dog]
+oracle.Mapped[java.lang.String, scala.Int]
+oracle.Sorted[scala.Int]
+oracle.Table[java.lang.String, scala.Int]
+oracle.Pipe[scala.Int, java.lang.String]
+oracle.IntPipe
+oracle.Names
+oracle.StrColl
+oracle.Swap[scala.Int, java.lang.String]
+oracle.CollR
+oracle.CollHead
+oracle.Ver
+oracle.g1.Edge
+oracle.g1.N
+oracle.g1.first.type
+oracle.h.In
+oracle.h.Out
+oracle.HS.In
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]
+oracle.Table[java.lang.String, scala.Int] | oracle.IntPipe
+oracle.Coll[oracle.Coll[scala.Int]]
+oracle.SelfColl[scala.Int]
+oracle.bd.E
+oracle.M[scala.Int]
+oracle.M[java.lang.String]
+oracle.Deep
+oracle.O.type
+oracle.a.T
+oracle.outer1.Sub
+oracle.outer2.Sub
+java.util.ArrayList[java.lang.String]

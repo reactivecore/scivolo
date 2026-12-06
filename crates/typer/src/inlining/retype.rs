@@ -5,8 +5,8 @@
 //! arguments in place of their proxies, operations on constants folded into literals, `if`s on
 //! constants and inline matches reduced, the types of `if`s recomputed.
 
-use super::copy::TreeTypeMap;
 use super::{Inlining, Unsupported};
+use crate::tpd::TreeTypeMap;
 use crate::tpd::{MatchKind, TNodeId, Tree as T, try_map_children};
 use rustc_hash::FxHashMap;
 use syntax::ast::constant::Constant as C;

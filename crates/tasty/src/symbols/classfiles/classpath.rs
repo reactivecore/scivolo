@@ -95,17 +95,18 @@ impl Universe {
         for p in packages {
             self.enter_package(&p);
         }
-        let stubs: Vec<SymbolId> = self.java_stubs.iter().copied().collect();
+        let stubs: Vec<SymbolId> = self.loaders.java_stubs.iter().copied().collect();
         for s in stubs {
             let full = self.full_name(s).replace('.', "/");
             if jars.contains_key(full.strip_suffix('$').unwrap_or(&full)) {
                 self.unenter(s);
-                self.java_stubs.remove(&s);
+                self.loaders.java_stubs.remove(&s);
             }
         }
         let jars = SharedMap::from(jars);
-        self.java_classes = Some(JavaClasses { jars, read_jars: read.to_vec(), ..JavaClasses::default() });
-        self.class_file_misses.clear();
+        self.loaders.java_classes =
+            Some(JavaClasses { jars, read_jars: read.to_vec(), ..JavaClasses::default() });
+        self.loaders.class_file_misses.clear();
         Ok(())
     }
 
@@ -120,7 +121,7 @@ impl Universe {
     /// Tells whether a jar given to `use_java_classfiles` has a class file of internal name
     /// `internal`, also one with TASTy beside it.
     pub fn has_class_file(&self, internal: &str) -> bool {
-        let Some(classes) = &self.java_classes else { return false };
+        let Some(classes) = &self.loaders.java_classes else { return false };
         classes.read_jars.iter().any(|&jar| self.library.has_class(jar, internal))
     }
 
@@ -129,16 +130,16 @@ impl Universe {
     pub fn use_java_sources(&mut self, sources: JavaSources) -> Result<(), String> {
         sources.packages().iter().for_each(|p| _ = self.enter_package(p));
         sources.check_no_package_clash(self)?;
-        if let Some(classes) = self.java_classes.as_mut() {
+        if let Some(classes) = self.loaders.java_classes.as_mut() {
             classes.sources = sources;
         }
-        self.class_file_misses.clear();
+        self.loaders.class_file_misses.clear();
         Ok(())
     }
 
     /// The Java sources `use_java_sources` made known, if any.
     pub fn java_sources(&self) -> Option<JavaSources> {
-        self.java_classes.as_ref().map(|c| c.sources.clone())
+        self.loaders.java_classes.as_ref().map(|c| c.sources.clone())
     }
 
     /// Counts the lookups that found a refused class or member: a jar's Scala 2 class file, or
@@ -146,12 +147,12 @@ impl Universe {
     /// package object `p.package` of a name `p` lacks), a Scala 3 class file without TASTy, or a
     /// Java source's class of a name not found.
     pub fn refused_lookups(&self) -> usize {
-        self.java_classes.as_ref().map_or(0, |c| c.refused_lookups.count)
+        self.loaders.java_classes.as_ref().map_or(0, |c| c.refused_lookups.count)
     }
 
     /// The refusal of the last lookup `refused_lookups` counts.
     pub fn last_refused_lookup(&self) -> Option<&str> {
-        let last = &self.java_classes.as_ref()?.refused_lookups.last;
+        let last = &self.loaders.java_classes.as_ref()?.refused_lookups.last;
         (!last.is_empty()).then_some(last.as_str())
     }
 
@@ -163,14 +164,14 @@ impl Universe {
 
     /// Whether the universe uses the jars' Java class files, as a compile for the JVM does.
     pub fn uses_java_classfiles(&self) -> bool {
-        self.java_classes.is_some()
+        self.loaders.java_classes.is_some()
     }
 
     /// Enters class `name` of package `pkg` (an object `C$` stands for its class `C`) from
     /// a jar's class file with its nested classes, if the universe uses the jars' class files and
     /// the package lacks the class and its object: the declarations named `name` entered.
     pub fn classpath_decl(&mut self, pkg: SymbolId, name: NameId) -> Vec<SymbolId> {
-        if self.java_classes.is_none() {
+        if self.loaders.java_classes.is_none() {
             return Vec::new();
         }
         let name = self.name(name).to_owned();

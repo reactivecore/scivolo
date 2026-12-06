@@ -59,8 +59,8 @@ pub fn enter(
         return None;
     };
     entered.into_iter().for_each(|s| visibility::qualify(u, s, access));
-    u.java_stubs.extend(entered);
-    u.classfile_classes.extend(entered);
+    u.loaders.java_stubs.extend(entered);
+    u.loaders.classfile_classes.extend(entered);
     let default = interface_constructor(info, access);
     let members =
         info.fields.iter().map(|f| (f, false)).chain(info.methods.iter().chain(&default).map(|m| (m, true)));
@@ -169,10 +169,10 @@ pub fn member(
     let s = synthetic(u, owner, &m.name, kind, &flags);
     visibility::qualify(u, s, m.access);
     u.infos.insert(s, info);
-    u.classfile_descriptors.insert(s, m.descriptor.clone());
+    u.loaders.classfile_descriptors.insert(s, m.descriptor.clone());
     nullness::enter(u, s, &m.annotations);
     if !method && m.access & ACC_ENUM != 0 {
-        u.classfile_enum_fields.insert(s);
+        u.loaders.classfile_enum_fields.insert(s);
     }
     if method {
         u.set_deferred(s, m.access & ACC_ABSTRACT != 0);

@@ -31,7 +31,7 @@ impl Cmp<'_> {
         let legacy = self.match_cases(scrut, cases);
         self.u.match_type_rules = MatchTypeRules::Both;
         if spec != legacy {
-            self.u.reductions_exhausted = true;
+            self.u.budgets.reductions_exhausted = true;
             return None;
         }
         spec

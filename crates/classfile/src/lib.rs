@@ -19,6 +19,7 @@ pub use attributes::{InnerClass, Last};
 pub use code::{Code, FieldOp, Invoke, Label, method_slots, split_method, value_slots};
 pub use frames::Lub;
 pub use kind::Kind;
+pub use modified_utf8::fits_constant;
 pub use opcodes::*;
 pub use pool::{
     Constant, Handle, Pool, REF_INVOKE_INTERFACE, REF_INVOKE_SPECIAL, REF_INVOKE_STATIC, REF_INVOKE_VIRTUAL,
