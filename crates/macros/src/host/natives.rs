@@ -85,22 +85,6 @@ fn refusal_of(failed: Option<Refusal>, what: &str) -> MacroRefusal {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use typer::RefusalKind;
-
-    /// Keeps the kind of the refusal a native answered only for an exception with its text.
-    #[test]
-    fn refusal_of_an_exception() {
-        let search = Refusal::search("a search");
-        assert_eq!(refusal_of(Some(search), "a search"), search.into());
-        assert_eq!(refusal_of(None, "a search").kind, RefusalKind::Gap);
-        let other = refusal_of(Some(search), "a construct");
-        assert_eq!(other, MacroRefusal::gap("a construct"));
-    }
-}
-
 impl Host {
     /// `answer` as a native answers it, its refusal kept for `refuse`.
     fn as_native<T>(&mut self, answer: Fallible<T>) -> Result<T, &'static str> {
@@ -125,5 +109,21 @@ impl Host {
             .collect();
         self.exprs.push(Expr::Quote(Unpickled { root, spliced, holes }));
         Ok(self.exprs.len() as u32 - 1)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use typer::RefusalKind;
+
+    /// Keeps the kind of the refusal a native answered only for an exception with its text.
+    #[test]
+    fn refusal_of_an_exception() {
+        let search = Refusal::search("a search");
+        assert_eq!(refusal_of(Some(search), "a search"), search.into());
+        assert_eq!(refusal_of(None, "a search").kind, RefusalKind::Gap);
+        let other = refusal_of(Some(search), "a construct");
+        assert_eq!(other, MacroRefusal::gap("a construct"));
     }
 }
