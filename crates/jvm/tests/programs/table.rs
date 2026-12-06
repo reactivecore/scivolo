@@ -666,6 +666,11 @@ pub const PROGRAMS: &[Program] = &[
         "implicits imported from a value of an anonymous class",
     ),
     program(
+        "catchbinds",
+        "catchbinds",
+        "catch cases binding an extractor, an alternative or a nested binding: one fallback match",
+    ),
+    program(
         "patterntypecases",
         "patterntypecases",
         "case bodies typed by type variables bounded by the types their pattern binds",
