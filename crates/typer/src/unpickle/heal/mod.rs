@@ -139,14 +139,14 @@ impl Healer<'_> {
             }
             while let Some(tpe) = types.pop() {
                 let mut aliased = Vec::new();
-                self.u.map_type(tpe, &mut |u, x| {
+                self.u.any_part_mut(tpe, &mut |u, x| {
                     if let Some(tagged) = tagged_type(u, x)
                         && !used.iter().any(|t: &TaggedType| t.tpe == tagged.tpe)
                     {
                         used.push(tagged);
                     }
                     aliased.extend(u.referenced_alias(x));
-                    None
+                    false
                 });
                 types.extend(aliased.into_iter().filter(|&a| seen.insert(a)));
             }

@@ -33,7 +33,7 @@ pub fn references_outer(l: &mut Lower, class: SymbolId, td: TNodeId) -> bool {
 /// expansions of inline methods do (dotty's `containsOuterRefsAnywhere`).
 fn contains_outer_refs_anywhere(l: &mut Lower, class: SymbolId, tpe: TypeId) -> bool {
     let (mut singletons, mut aliases) = (Vec::new(), Vec::new());
-    l.u.map_type(tpe, &mut |u, part| {
+    l.u.any_part_mut(tpe, &mut |u, part| {
         match *u.ty(part) {
             Type::This(_) | Type::TermRef(..) => singletons.push(part),
             Type::Sym(_, s) if u.symbol(s).kind.is_term() => singletons.push(part),
@@ -45,7 +45,7 @@ fn contains_outer_refs_anywhere(l: &mut Lower, class: SymbolId, tpe: TypeId) -> 
             }
             _ => {}
         }
-        None
+        false
     });
     singletons.into_iter().any(|p| is_outer_ref(l, class, p))
         || aliases.into_iter().any(|a| contains_outer_refs_anywhere(l, class, a))
