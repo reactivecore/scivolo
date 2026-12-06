@@ -193,6 +193,27 @@ the release binaries, run from the repository root:
      bug$package$$anon$1.fromProduct(scala.Product)'`; Scala Native at link time with `Unknown method
      bug$package$$anon$1.fromProduct(scala.Product): scala.Some`. The VM and `scivolo-jvm` print
      `Some(1)`.
+   - The sum sibling, `ordinal` of a sealed trait local to the inline body: `scala-cli run
+     --server=false --scala 3.9.0 M.scala` warns E197 ("New anonymous class definition will be
+     duplicated at each inline site").
+
+     ```scala
+     import scala.deriving.Mirror
+     object M {
+       inline def ordinals: String = {
+         sealed trait U
+         object X extends U
+         object Y extends U
+         val m = summon[Mirror.SumOf[U]]
+         s"${m.ordinal(Y)} ${m.ordinal(X)}"
+       }
+       def main(args: Array[String]): Unit = println(ordinals)
+     }
+     ```
+
+     **Expected**: `1 0`, the ordinals of `Y` and `X` in definition order. **Observed**: the JVM
+     fails with `java.lang.NoSuchMethodError: 'int M$$anon$1.ordinal(M$U$1)'`. The VM and
+     `scivolo-jvm` print `1 0`.
 10. **A trait with an `extension` group has `NoInits` only when read from TASTy** (dotty 3.9.0,
     `compiler/src/dotty/tools/dotc/ast/TreeInfo.scala:485`, `defKind`).
     - `Namer` takes the flag from `untpd.bodyKind` of the unexpanded body, where `ExtMethods`

@@ -61,11 +61,11 @@ const SEALED_IN_INLINE: &str = "object Transp:
   def run: Int = nested + nested
 ";
 
-#[test]
-fn copies_of_a_sealed_class_pickle_the_copies_of_its_children() {
-    let Some(mut u) = snippet::universe() else { return };
+/// Types `text` as file `name` with its TASTy pickled; none without the library.
+fn typed_unit(name: &str, text: &str) -> Option<Result<typer::Typed, typer::Fallback>> {
+    let mut u = snippet::universe()?;
     let mut names = Names::default();
-    let source = SourceFile::new("transp.scala", SEALED_IN_INLINE);
+    let source = SourceFile::new(name, text);
     let mut p = Parser::new(&source, &mut names, Config::default());
     let root = p.parse();
     let cfg = p.s.cfg;
@@ -73,7 +73,36 @@ fn copies_of_a_sealed_class_pickle_the_copies_of_its_children() {
     let mut units = Units::default();
     units.pickles_tasty = true;
     units.sources = vec![(source.clone(), 0)];
-    let typed = units.type_unit(&mut u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), None);
+    Some(units.type_unit(&mut u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), None))
+}
+
+/// An inline method whose sealed trait has a child in each branch of an inline `if`.
+const SEALED_CHILD_IN_INLINE_IF: &str = "import scala.deriving.Mirror
+import scala.compiletime.summonInline
+object Branch:
+  inline def ordinal(inline b: Boolean): Int =
+    sealed trait S
+    object P extends S
+    inline if b then
+      object Q1 extends S
+      summonInline[Mirror.SumOf[S]].ordinal(Q1)
+    else
+      object Q2 extends S
+      summonInline[Mirror.SumOf[S]].ordinal(Q2)
+
+  def run: Int = ordinal(false)
+";
+
+#[test]
+fn a_sum_mirror_of_a_copy_that_lost_a_child_to_an_inline_if_is_refused() {
+    let Some(typed) = typed_unit("branch.scala", SEALED_CHILD_IN_INLINE_IF) else { return };
+    let Err(typer::Fallback::Unsupported { what, .. }) = typed else { panic!("not refused") };
+    assert!(what.contains("inlining dropped"), "{what}");
+}
+
+#[test]
+fn copies_of_a_sealed_class_pickle_the_copies_of_its_children() {
+    let Some(typed) = typed_unit("transp.scala", SEALED_IN_INLINE) else { return };
     let Ok(typed) = typed else { panic!("refused") };
     let [pickled] = &typed.pickles[..] else { panic!("one pickled class expected") };
     let t = tasty::Tasty::parse(&pickled.tasty).expect("TASTy");

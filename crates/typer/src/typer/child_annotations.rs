@@ -95,14 +95,15 @@ impl Typer<'_> {
     /// Lists the direct subclasses of sealed class or trait `s` in the order of their
     /// definitions, an object by its value; for an enum, its cases. For a sealed class of the
     /// library, the children its TASTy names. For the copy of a local sealed class an inlined
-    /// call made, the copies of the original's children, in their order.
+    /// call made, the copies of the original's children, in their order (`check_copied_sums`
+    /// refuses the mirrors of copies that lost children).
     pub fn sealed_children(&mut self, s: SymbolId) -> Result<Vec<SymbolId>, &'static str> {
         if self.u.symbol(s).flags.has(ENUM) {
             return Ok(sealed::enum_cases(self.u, s));
         }
         let Some(&def) = self.syms.def_trees.get(&s) else {
             let Some(types) = self.u.decoded_children(s) else {
-                return self.copied_children(s).ok_or("sum Mirror of a sealed class without TASTy");
+                return self.typed_tree_children(s).ok_or("sum Mirror of a sealed class without TASTy");
             };
             return types
                 .into_iter()
@@ -124,9 +125,9 @@ impl Typer<'_> {
     }
 
     /// Lists the children of sealed class `s` that only a typed tree defines, a copy an inlined
-    /// call made: the classes typed trees define with `s` as a parent, in the order of their
-    /// trees; `None` if no typed tree defines `s`.
-    fn copied_children(&mut self, s: SymbolId) -> Option<Vec<SymbolId>> {
+    /// call or a quote made: the classes typed trees define with `s` as a parent, in the order of
+    /// their trees; `None` if no typed tree defines `s`.
+    fn typed_tree_children(&mut self, s: SymbolId) -> Option<Vec<SymbolId>> {
         let mut classes = Vec::new();
         let mut defined = false;
         for i in 0..self.tpd.len() {
