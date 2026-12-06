@@ -87,21 +87,16 @@ impl Typer<'_> {
 
     /// Whether `t` refers to a type definition being completed, or to a local one not completed
     /// yet (dotty's `isProvisional`).
-    pub fn is_provisional_type(&mut self, t: TypeId) -> bool {
-        let mut refs = Vec::new();
-        self.u.map_type(t, &mut |u, part| {
-            if let Some(s) = u.sym_of(part)
-                && u.is_type_symbol(s)
-                && !u.is_class(s)
-            {
-                refs.push(s);
+    pub fn is_provisional_type(&self, t: TypeId) -> bool {
+        self.u.any_part(t, &mut |u, part| {
+            let Some(s) = u.sym_of(part).filter(|&s| u.is_type_symbol(s) && !u.is_class(s)) else {
+                return false;
+            };
+            match self.syms.completions.get(&s) {
+                Some(Completion::Completing(_)) => true,
+                Some(Completion::Pending { .. }) => !u.is_static_symbol(s),
+                _ => false,
             }
-            None
-        });
-        refs.into_iter().any(|s| match self.syms.completions.get(&s) {
-            Some(Completion::Completing(_)) => true,
-            Some(Completion::Pending { .. }) => !self.u.is_static_symbol(s),
-            _ => false,
         })
     }
 

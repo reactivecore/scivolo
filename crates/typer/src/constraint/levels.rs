@@ -35,12 +35,7 @@ impl Constraint {
     /// without them.
     pub fn leveled(&mut self, u: &mut Universe, t: TypeId, at: At) -> bool {
         let mut vars = Vec::new();
-        u.map_type(t, &mut |u, part| {
-            if let Some(x) = u.var(part) {
-                vars.push(x);
-            }
-            None
-        });
+        u.for_each_part(t, &mut |u, part| vars.extend(u.var(part)));
         vars.into_iter().all(|x| {
             let e = self.vars[x.0 as usize];
             e.instance.is_some()
@@ -67,21 +62,18 @@ impl Constraint {
 
     /// Whether `t` refers to a local symbol defined since `at`, or has an uninstantiated
     /// variable nested more deeply than `at` whose bounds do, `depth` variables deep.
-    pub fn refers_to_local(&self, u: &mut Universe, t: TypeId, at: At, depth: u32) -> bool {
+    pub fn refers_to_local(&self, u: &Universe, t: TypeId, at: At, depth: u32) -> bool {
         let mut syms = Vec::new();
         let mut vars = Vec::new();
-        u.map_type(t, &mut |u, part| {
-            match *u.ty(part) {
-                Type::Sym(_, s) => syms.push(s),
-                Type::Var(x) => vars.push(x),
-                _ => {}
-            }
-            None
+        u.for_each_part(t, &mut |u, part| match *u.ty(part) {
+            Type::Sym(_, s) => syms.push(s),
+            Type::Var(x) => vars.push(x),
+            _ => {}
         });
         syms.into_iter().any(|s| self.is_local_since(u, s, at.born))
             || vars.into_iter().any(|x| {
                 let e = self.vars[x.0 as usize];
-                let bounds = |c: &Self, u: &mut Universe, b| c.refers_to_local(u, b, at, depth - 1);
+                let bounds = |c: &Self, u: &Universe, b| c.refers_to_local(u, b, at, depth - 1);
                 match e.instance {
                     Some(i) => depth == 0 || bounds(self, u, i),
                     None if e.at.nesting <= at.nesting => false,
@@ -121,12 +113,7 @@ impl Constraint {
         let mut todo = vec![t];
         while let Some(t) = todo.pop() {
             let mut vars = Vec::new();
-            u.map_type(t, &mut |u, part| {
-                if let Some(x) = u.var(part) {
-                    vars.push(x);
-                }
-                None
-            });
+            u.for_each_part(t, &mut |u, part| vars.extend(u.var(part)));
             for x in vars {
                 if seen.contains(&x) {
                     continue;

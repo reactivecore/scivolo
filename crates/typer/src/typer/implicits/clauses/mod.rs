@@ -59,7 +59,7 @@ impl Typer<'_> {
         spans: (Span, Span),
         ctx: Ctx,
         depth: u32,
-    ) -> Result<TNodeId, &'static str> {
+    ) -> Result<TNodeId, Refusal> {
         while let Some(clause) = ImplicitClause::of(self, tree, spans, ctx, depth) {
             tree = clause.applied(self)?;
         }
@@ -69,7 +69,7 @@ impl Typer<'_> {
     /// Applies `tree`, a method reference such as `summon[Ordering[Int]]`, to the arguments of its
     /// first clause if that is implicit, searched in `ctx` after the type variables of its
     /// parameter types are instantiated; a block's definitions stay around the application.
-    pub fn implicit_clause_applied(&mut self, tree: TNodeId, ctx: Ctx) -> Result<TNodeId, &'static str> {
+    pub fn implicit_clause_applied(&mut self, tree: TNodeId, ctx: Ctx) -> Result<TNodeId, Refusal> {
         if let T::Block { stats, expr } = *self.tpd.tree(tree) {
             let mut stats = self.tpd.items(stats).to_vec();
             let mut applied = self.implicit_clause_applied(expr, ctx)?;
@@ -92,7 +92,7 @@ impl Typer<'_> {
         let args_ctx = self.implicit_args_ctx(tree, ctx);
         let span = self.tpd.span(tree);
         match ImplicitClause::of(self, tree, (span.end_pos(), span.to_synthetic()), args_ctx, 0) {
-            Some(clause) => Ok(clause.applied(self)?),
+            Some(clause) => clause.applied(self),
             None => Ok(tree),
         }
     }

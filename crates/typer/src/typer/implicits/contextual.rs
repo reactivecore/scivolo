@@ -3,7 +3,7 @@
 //! The implicits visible in a context, by nesting level, innermost first (dotty's
 //! `ContextualImplicits`: `level` and `combineEligibles`).
 
-use super::super::Typer;
+use super::super::{Refusal, Typer};
 use super::candidates::{Candidate, implicit_members, imported_implicits, this_implicit_members};
 use super::too_late::comes_too_late;
 use crate::ctx::{Ctx, Level, LevelId};
@@ -48,7 +48,7 @@ impl<'a> Typer<'a> {
         &mut self,
         ctx: Ctx,
         eligible: &mut Eligible<'_, 'a>,
-    ) -> Result<Vec<Vec<Candidate>>, &'static str> {
+    ) -> Result<Vec<Vec<Candidate>>, Refusal> {
         let mut chain = Vec::new();
         let mut level = self.implicit_search_start(ctx);
         while let Some(l) = level {
@@ -70,7 +70,7 @@ impl<'a> Typer<'a> {
         let before = seen.len();
         seen.retain(|(c, ..)| !comes_too_late(self, c.sym, ctx));
         if seen.len() < before && !self.source_version.is_at_least(SourceVersion::V3_6) {
-            return Err("an implicit defined after the search below Scala 3.6");
+            return Err(Refusal::gap("an implicit defined after the search below Scala 3.6"));
         }
         let mut groups: Vec<(u32, Vec<Candidate>)> = Vec::new();
         for (c, _, level) in seen {
@@ -121,7 +121,7 @@ fn combined<'a>(
 /// none, the empty package's being those of its package clause's level. A package's are seen
 /// through the package, those of a package object enclosing `ctx` through its `this`; an
 /// import's not selectable through its qualifier are left out (dotty's `isAccessible`).
-fn level_refs(t: &mut Typer<'_>, l: LevelId, ctx: Ctx) -> Result<Option<Refs>, &'static str> {
+fn level_refs(t: &mut Typer<'_>, l: LevelId, ctx: Ctx) -> Result<Option<Refs>, Refusal> {
     let owner = ctx.owner;
     let refs = match t.levels.get(l) {
         Level::Scope(entries) => {
@@ -175,14 +175,15 @@ fn level_refs(t: &mut Typer<'_>, l: LevelId, ctx: Ctx) -> Result<Option<Refs>, &
 
 /// The implicit members of the package objects of `pkg`, by their objects, recorded in
 /// `ImplicitMemos::packages`.
-fn package_implicits(t: &mut Typer<'_>, pkg: SymbolId) -> Result<Vec<(SymbolId, SymbolId)>, &'static str> {
+fn package_implicits(t: &mut Typer<'_>, pkg: SymbolId) -> Result<Vec<(SymbolId, SymbolId)>, Refusal> {
     let mut members = Vec::new();
     let script =
         t.u.symbol(pkg).decls.clone().into_iter().filter(|&c| {
             t.syms.is_script(c) && crate::defn::is_named_package_object(t.u, c) && t.u.is_class(c)
         });
     let mut objects: Vec<SymbolId> = script.collect();
-    for c in t.u.package_objects(pkg).map_err(|_| "package object that cannot be read")? {
+    let read = t.u.package_objects(pkg);
+    for c in read.map_err(|_| Refusal::gap("package object that cannot be read"))? {
         if !objects.contains(&c) {
             objects.push(c);
         }
