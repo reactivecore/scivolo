@@ -238,7 +238,6 @@ crates/typer/src/typer/find_ref.rs	fn-lines	find_ref_with
 crates/typer/src/typer/function_types.rs	fn-lines	typed_function_type
 crates/typer/src/typer/ident_hint.rs	fn-lines	missing_ident
 crates/typer/src/typer/idents.rs	fn-lines	typed_ident
-crates/typer/src/typer/implicits/as_good.rs	fn-lines	flipped
 crates/typer/src/typer/implicits/attempts.rs	pub-tuple	speculatively
 crates/typer/src/typer/implicits/capture.rs	fn-lines	captured
 crates/typer/src/typer/implicits/scope.rs	fn-lines	add_class
