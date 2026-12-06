@@ -151,7 +151,7 @@ impl Typer<'_> {
         match self.viewed(f, Goal::Member(nme::APPLY), ctx) {
             Ok(Some(Viewed::Extension(c))) => Some(self.implicit_extension_select(id, f, c, name, pt, ctx)),
             Ok(Some(Viewed::Converted(converted))) => self.with_apply(converted, pt, ctx).ok(),
-            Err(what) => Some(self.unsupported_tree(span, what)),
+            Err(what) => Some(self.unsupported_tree(span, what.text)),
             Ok(None) if self.refused_since(&unsupported) => Some(self.error_tree(span)),
             Ok(None) => {
                 self.restore_refusals(unsupported);

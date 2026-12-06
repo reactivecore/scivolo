@@ -65,6 +65,12 @@ const CASES: &[(&str, &str)] = &[
          object O { def f(using Sh[Int]) = 1; def g = testing.typeCheckErrors(\"f\") }",
         "typeCheckErrors of code with errors it cannot list",
     ),
+    (
+        "object a { class Box }; object b { class Box }; \
+         @annotation.implicitNotFound(\"Sh of ${A} and ${B}\") trait Sh[A, B]; \
+         object O { def g = testing.typeCheckErrors(\"summon[Sh[a.Box, b.Box]]\") }",
+        "typeCheckErrors of code with errors it cannot list",
+    ),
 ];
 
 /// Calls of `typeChecks` whose code an attempt undone in it refused, with their answers.
@@ -236,6 +242,97 @@ fn type_check_errors_of_a_failing_inline_candidate() {
     let error = ["#String:\"Could not find Sc for type Unknown\"", "#Int:\"45\"", "ErrorKind$.Typer"];
     assert!(error.iter().all(|e| actual.contains(e)), "typeCheckErrors without the error: {actual}");
     assert_eq!(actual.matches("testing.Error$.apply").count(), 1, "not one error");
+}
+
+/// `summonInline` derivations of classes the checked code defines, and the type each error text
+/// names as dotty's does.
+const LOCAL_CLASSES: [(&str, &str); 4] = [
+    ("case class Unknown(s: String)\\nSc.derived[Unknown]", "Unknown"),
+    ("class G[X]\\nSc.derived[List[G[Int]]]", "List[G[Int]]"),
+    ("class A { class B; def f = Sc.derived[B] }", "A.this.B"),
+    ("def m = { class Q; Sc.derived[Q] }", "Q"),
+];
+
+#[test]
+fn type_check_errors_naming_local_classes() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut failures = Vec::new();
+    for (code, shown) in LOCAL_CLASSES {
+        let mut u = Universe::open(&jars).expect("the library");
+        let text = format!(
+            "import scala.compiletime.summonInline\n\
+             @annotation.implicitNotFound(\"Could not find Sc for type ${{T}}\")\ntrait Sc[T]\n\
+             object Sc {{ inline def derived[T]: Sc[T] = summonInline[Sc[T]] }}\n\
+             object O {{ def e = scala.compiletime.testing.typeCheckErrors(\"{code}\") }}\n"
+        );
+        let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
+        if !actual.contains(&format!("#String:\"Could not find Sc for type {shown}\"")) {
+            failures.push(format!("{code}: {}", actual.lines().next().unwrap_or_default()));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// `typeCheckErrors` of a library's inline derivation whose `summonInline` finds nothing
+/// (`inl.Sc` of `tests/inlined/lib/Lib.scala`).
+const LIBRARY_DERIVATION: &str = "import scala.compiletime.testing.typeCheckErrors\nimport inl.Sc\n\
+    case class Unknown(s: String)\n\
+    object O { def e = typeCheckErrors(\"Sc.derived[Unknown]\") }\n";
+
+/// Errors of `typeCheckErrors` in `inl.Ta` and `inl.Tb` of `tests/inlined/lib`, at the same
+/// offsets of their sources but at different columns, in one expansion.
+const SAME_SPANS: &str = "import scala.compiletime.testing.typeCheckErrors\nimport inl.{Ta, Tb}\n\
+    object O { inline def both = typeCheckErrors(\"Ta.d[Int]\") ++ typeCheckErrors(\"Tb.d[Int]\"); def e = both }\n";
+
+/// `typeCheckErrors` of an inline method defined in its code that summons from the library.
+const CODE_DEFINITION: &str = "import scala.compiletime.testing.typeCheckErrors\nimport inl.Sc\n\
+    case class Unknown(s: String)\n\
+    object O { def e = typeCheckErrors(\"{ inline def f = compiletime.summonInline[Sc[Unknown]]; f }\") }\n";
+
+/// The dump of `code` with `tests/inlined/lib/lib.jar`, with `inlined` its inline calls
+/// expanded; `None` without the library jars.
+fn with_inline_lib(code: &str, inlined: bool) -> Option<String> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return None;
+    }
+    jars.push(root.join("tests/inlined/lib/lib.jar"));
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", code), &[], false, inlined);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    Some(actual)
+}
+
+#[test]
+fn type_check_errors_of_an_error_in_library_code() {
+    let Some(actual) = with_inline_lib(LIBRARY_DERIVATION, false) else { return };
+    let error =
+        ["#String:\"Could not find Sc for type Unknown\"", "#String:\"\"", "#Int:\"57\"", "ErrorKind$.Typer"];
+    assert!(error.iter().all(|e| actual.contains(e)), "typeCheckErrors without the error: {actual}");
+    assert_eq!(actual.matches("testing.Error$.apply").count(), 1, "not one error");
+}
+
+#[test]
+fn type_check_errors_at_one_offset_of_two_library_sources() {
+    let Some(actual) = with_inline_lib(SAME_SPANS, true) else { return };
+    let columns = ["#String:\"no A Int\"", "#Int:\"55\"", "#String:\"no B Int\"", "#Int:\"28\""];
+    assert!(columns.iter().all(|e| actual.contains(e)), "typeCheckErrors without the columns: {actual}");
+}
+
+#[test]
+fn type_check_errors_in_an_inline_method_of_the_code() {
+    let Some(actual) = with_inline_lib(CODE_DEFINITION, false) else { return };
+    let line = "#String:\"{ inline def f = compiletime.summonInline[Sc[Unknown]]; f }\"";
+    assert!(
+        actual.contains(line) && actual.contains("#Int:\"41\""),
+        "typeCheckErrors without the error: {actual}"
+    );
 }
 
 #[test]

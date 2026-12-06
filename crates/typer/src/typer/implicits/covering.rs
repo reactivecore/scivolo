@@ -3,6 +3,7 @@
 //! The symbols a type is built from, which the divergence check compares (dotty's
 //! `coveringSet` and its `CoveringSetAccumulator`).
 
+use super::super::Refusal;
 use super::super::type_ops::TypeOps;
 use super::measures::{OUTSIDE, Walk, alias_of, parts, reduced_bounds};
 use crate::defn::MATCH_CASE;
@@ -19,7 +20,7 @@ pub fn cover(
     cs: &mut Vec<SymbolId>,
     tpe: TypeId,
     walk: &mut Walk,
-) -> Result<(), &'static str> {
+) -> Result<(), Refusal> {
     if walk.types.contains(&tpe) {
         return Ok(());
     }
@@ -53,7 +54,7 @@ pub fn cover(
 
 /// The parts `cover` folds over for `t`, not a type variable, and the symbol it adds; `None` for
 /// `Any` and `Nothing`.
-fn folded(u: &mut Universe, t: TypeId) -> Result<Option<Fold>, &'static str> {
+fn folded(u: &mut Universe, t: TypeId) -> Result<Option<Fold>, Refusal> {
     let b = u.defn();
     if let Some(p) = u.package_of(t) {
         return Ok(Some((Vec::new(), Some(p))));

@@ -162,6 +162,7 @@ mod member_hiding;
 mod member_hint;
 mod member_matching;
 mod members;
+mod message_texts;
 mod migrations;
 mod mismatch_args;
 mod mismatch_context;
@@ -694,7 +695,7 @@ impl<'a> Typer<'a> {
         let adapted = self.structural_call(adapted, inner);
         self.locked_vars = locked;
         if let Err(what) = self.reinterpolate((tree, adapted), pt, vars) {
-            self.unsupported(id, what);
+            self.unsupported(id, what.text);
         }
         self.u.set_comparison_owner(outer);
         self.u.set_null_mode(outer_nulls);

@@ -5,7 +5,7 @@
 //! Wildcard capture of the type of a view's argument, an adapted tree or an overloaded
 //! method's argument (dotty's `Inferencing.captureWildcards`).
 
-use super::super::Typer;
+use super::super::{Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::{Type, TypeId};
 
@@ -32,7 +32,7 @@ impl Typer<'_> {
 
     /// `tree` cast to its type with wildcards captured if that conforms to `pt` (dotty's
     /// `captureWildcardsCompat` in `adapt`); `None` for a stable path, as `captured_args`.
-    pub fn captured_cast(&mut self, tree: TNodeId, pt: TypeId) -> Option<Result<TNodeId, &'static str>> {
+    pub fn captured_cast(&mut self, tree: TNodeId, pt: TypeId) -> Option<Result<TNodeId, Refusal>> {
         let t = self.zonk(self.tpd.tpe(tree));
         if self.u.sym_of(t).is_some() && super::super::stability::is_stable_path(self.u, t) {
             return None;
@@ -89,11 +89,11 @@ impl Typer<'_> {
     }
 
     /// `tree.$asInstanceOf$[to]`, at `tree`'s span made synthetic, `to` at its end.
-    pub fn cast_to_captured(&mut self, tree: TNodeId, to: TypeId) -> Result<TNodeId, &'static str> {
+    pub fn cast_to_captured(&mut self, tree: TNodeId, to: TypeId) -> Result<TNodeId, Refusal> {
         let span = self.tpd.span(tree).to_synthetic();
         let any = self.u.defn().any;
         let found = self.u.decl(any, names::nme::AS_INSTANCE_OF_PM).ok().and_then(|d| d.first().copied());
-        let fun = self.build().select(tree, found.ok_or("Any.$asInstanceOf$")?, span);
+        let fun = self.build().select(tree, found.ok_or(Refusal::gap("Any.$asInstanceOf$"))?, span);
         let tpt = self.tpd.node(T::TypeTree { inferred: false }, span.end_pos(), Some(to), None);
         Ok(self.build().type_apply(fun, &[tpt], to, span))
     }

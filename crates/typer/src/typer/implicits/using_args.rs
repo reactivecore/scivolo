@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Applications.scala
 //! `using` clauses of calls and of partial applications after lifted arguments.
 
-use super::super::{Pt, Typer};
+use super::super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::MAX_IMPLEMENTED_ARITY;
@@ -16,12 +16,12 @@ impl Typer<'_> {
         (tree, adapted): (TNodeId, TNodeId),
         pt: Pt,
         from: usize,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         match *self.tpd.tree(adapted) {
             T::Apply { fun, .. }
                 if adapted != tree && self.tpd.meth_part(fun) == self.tpd.meth_part(tree) =>
             {
-                self.interpolate_zonked(adapted, pt, from)
+                Ok(self.interpolate_zonked(adapted, pt, from)?)
             }
             _ => Ok(()),
         }
@@ -30,12 +30,7 @@ impl Typer<'_> {
     /// Applies function `f` to the arguments of its leading `using` clauses, unless the call
     /// passes them itself as in `f(using x)`, flagged by `using` (dotty's `adaptToArgs` without a
     /// `matchingApply`).
-    pub fn with_using_args(
-        &mut self,
-        mut f: TNodeId,
-        using: bool,
-        ctx: Ctx,
-    ) -> Result<TNodeId, &'static str> {
+    pub fn with_using_args(&mut self, mut f: TNodeId, using: bool, ctx: Ctx) -> Result<TNodeId, Refusal> {
         while !using && self.takes_using(f) {
             f = self.implicit_clause_applied(f, ctx)?;
             f = self.with_type_vars(f)?;
@@ -46,12 +41,7 @@ impl Typer<'_> {
     /// Checks `tree`, the partial application of a call whose arguments were lifted into `defs`,
     /// as `f(g())` of `def f(a: A)(b: B)`: it is kept where it is applied further, a function
     /// type is expected or only an implicit or `using` clause follows, and refused otherwise.
-    pub fn lifted_partial(
-        &mut self,
-        tree: TNodeId,
-        defs: &[TNodeId],
-        pt: Pt,
-    ) -> Result<TNodeId, &'static str> {
+    pub fn lifted_partial(&mut self, tree: TNodeId, defs: &[TNodeId], pt: Pt) -> Result<TNodeId, Refusal> {
         let tpe = self.tpd.tpe(tree);
         if defs.is_empty() || self.u.method(tpe).is_none() {
             return Ok(tree);
@@ -61,7 +51,7 @@ impl Typer<'_> {
         }
         let implicit = self.u.method(tpe).is_some_and(|m| m.implicit);
         if matches!(pt, Pt::PolyFun(_)) || !(implicit || self.takes_using(tree)) {
-            return Err("lifted call of a curried method");
+            return Err(Refusal::gap("lifted call of a curried method"));
         }
         Ok(tree)
     }

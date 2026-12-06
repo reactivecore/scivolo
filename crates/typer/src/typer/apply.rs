@@ -63,7 +63,7 @@ impl Typer<'_> {
         }
         let using = self.protos[proto].using;
         let typed = self.with_all_type_vars(f).inspect(|&g| self.constrain_result_past_using(g, using, pt));
-        let f = match typed.and_then(|f| self.with_using_args(f, using, fun_ctx)) {
+        let f = match typed.and_then(|f| self.with_using_args(f, using, fun_ctx).map_err(Into::into)) {
             Ok(g) if g != f => {
                 let g = self.inlined_transparent(g, Pt::Fun(proto), fun_ctx).unwrap_or(g);
                 self.with_apply(g, Pt::Fun(proto), fun_ctx).and_then(|h| self.with_all_type_vars(h))
@@ -266,7 +266,7 @@ impl Typer<'_> {
         self.fold_apply(apply);
         let widened = self.widen_enum_case(apply, infix_meth, pt);
         let converted = self.converted_new_generic_array(widened, ctx);
-        match converted.and_then(|t| self.lifted_partial(t, &lifted, pt)) {
+        match converted.and_then(|t| self.lifted_partial(t, &lifted, pt).map_err(Into::into)) {
             Ok(tree) => {
                 let tree = self.wrap_defs(lifted, tree);
                 let hoisted = !outer.is_empty();

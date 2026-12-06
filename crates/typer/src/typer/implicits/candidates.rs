@@ -2,9 +2,9 @@
 //   compiler/src/dotty/tools/dotc/ast/tpd.scala
 //! Implicit members of classes and imports, and references to them.
 
-use super::super::Typer;
 use super::super::did_you_mean::is_jdk;
 use super::super::paths::MAX_PATH_DEPTH;
+use super::super::{Refusal, Typer};
 use super::member_names::in_member_name_order;
 use crate::ctx::Ctx;
 use crate::symbols::Completion;
@@ -84,7 +84,7 @@ fn overridden_in(t: &mut Typer<'_>, site: TypeId, bases: &[SymbolId], d: SymbolI
 /// The implicits import `i` makes visible, with the names they are visible under: implicit
 /// members by a wildcard, both by `given`, either by name; a wildcard import drops the names
 /// it renames. Recorded in `ImplicitMemos::imported` once no imported class is completing.
-pub fn imported_implicits(t: &mut Typer<'_>, i: usize) -> Result<Vec<(Candidate, String)>, &'static str> {
+pub fn imported_implicits(t: &mut Typer<'_>, i: usize) -> Result<Vec<(Candidate, String)>, Refusal> {
     if let Some(cands) = t.implicit_memos.imported.get(&i) {
         return Ok(cands.clone());
     }
@@ -105,10 +105,11 @@ pub fn imported_implicits(t: &mut Typer<'_>, i: usize) -> Result<Vec<(Candidate,
     {
         Some(class) => vec![class],
         None if t.u.symbol(site).is_package() => {
-            t.u.package_objects(site).map_err(|_| "implicit import from an unreadable package object")?
+            let objects = t.u.package_objects(site);
+            objects.map_err(|_| Refusal::gap("implicit import from an unreadable package object"))?
         }
         None if t.u.symbol(site).is_term() => {
-            return Err("implicit import from a value of no class type");
+            return Err(Refusal::gap("implicit import from a value of no class type"));
         }
         None => return Ok(Vec::new()),
     };
@@ -116,7 +117,7 @@ pub fn imported_implicits(t: &mut Typer<'_>, i: usize) -> Result<Vec<(Candidate,
         for (name, _) in names.iter().filter(|(n, _)| !n.is_empty() && n != nme::WILDCARD) {
             for m in t.class_members(class, name) {
                 if matches!(t.syms.completions.get(&m), Some(Completion::Completing(_))) {
-                    return Err("implicit search through a definition being completed");
+                    return Err(Refusal::gap("implicit search through a definition being completed"));
                 }
             }
         }
@@ -165,11 +166,11 @@ fn refined_class(t: &mut Typer<'_>, mut tpe: TypeId) -> Option<SymbolId> {
 /// A reference to candidate `c` at `span` from `ctx` (dotty's `tpd.ref`): an identifier, or a
 /// selection from `this`; a misfit if `c` is inaccessible and not javalib's, or javalib's
 /// inaccessible and would need an inline accessor.
-pub fn candidate_ref(t: &mut Typer<'_>, c: Candidate, span: Span, ctx: Ctx) -> Result<TNodeId, &'static str> {
+pub fn candidate_ref(t: &mut Typer<'_>, c: Candidate, span: Span, ctx: Ctx) -> Result<TNodeId, Refusal> {
     let javalib = !t.syms.is_script(c.sym) && in_jdk(t.u, c.sym);
     let accessible = t.is_accessible_from(c.sym, c.prefix, ctx);
     if !accessible && (!javalib || t.needs_inline_accessor(c.sym, ctx)) {
-        return Err(super::misfits::INACCESSIBLE.text);
+        return Err(super::misfits::INACCESSIBLE);
     }
     let owner = t.u.symbol(c.sym).owner.filter(|&o| t.u.is_class(o));
     let owner_object = owner.filter(|&o| crate::defn::is_named_package_object(t.u, o));
@@ -185,7 +186,7 @@ pub fn candidate_ref(t: &mut Typer<'_>, c: Candidate, span: Span, ctx: Ctx) -> R
     };
     let through_path = !t.term_prefix_is_elidable(c.prefix, c.sym, ctx);
     if through_path && c.prefix.and_then(|p| t.path_tree_from(p, span, MAX_PATH_DEPTH, Some(ctx))).is_none() {
-        return Err("implicit through a path");
+        return Err(Refusal::gap("implicit through a path"));
     }
     Ok(t.ref_(c.prefix, c.sym, tpe, span, ctx))
 }

@@ -206,6 +206,7 @@ impl Inlining<'_> {
             return Err((span, NOT_FOUND).into());
         }
         self.reported = true;
+        self.note_error_source(span);
         let name = TName { name: self.names.intern(nme::ERROR), is_type: false };
         let tpe = self.u.intern_type(Type::Error);
         Ok(self.tpd.node(T::Ident { name }, span, Some(tpe), None))
