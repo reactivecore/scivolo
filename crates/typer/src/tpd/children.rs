@@ -4,6 +4,7 @@
 
 use super::slots::Slot;
 use super::{Clauses, List, TNodeId, Tpd};
+use std::convert::Infallible;
 use std::ops::Deref;
 
 const INLINE: usize = 8;
@@ -146,67 +147,94 @@ impl AsMut<Tpd> for Tpd {
 /// A child mapping: the new tree for a child, given the context and the child.
 pub type MapChild<'f, C> = dyn FnMut(&mut C, TNodeId) -> TNodeId + 'f;
 
+/// A child mapping that can fail.
+pub type TryMapChild<'f, C, E> = dyn FnMut(&mut C, TNodeId) -> Result<TNodeId, E> + 'f;
+
 /// Replaces each direct subtree `c` of `t` by `f(cx, c)`, in the order of `Tpd::children`, and
 /// rebuilds `t` in place if one of them changed; whether one did.
 pub fn map_children<C: AsMut<Tpd> + ?Sized>(cx: &mut C, t: TNodeId, f: &mut MapChild<C>) -> bool {
+    let Ok(changed) = try_map_children(cx, t, &mut |cx, c| Ok::<_, Infallible>(f(cx, c)));
+    changed
+}
+
+/// `map_children` with a mapping that can fail: its first error ends the mapping and leaves `t`
+/// as it was.
+pub fn try_map_children<C: AsMut<Tpd> + ?Sized, E>(
+    cx: &mut C,
+    t: TNodeId,
+    f: &mut TryMapChild<C, E>,
+) -> Result<bool, E> {
     let tree = cx.as_mut().tree(t);
     let mut slots = tree.slots();
     if slots.is_empty() {
-        return false;
+        return Ok(false);
     }
     let mut tree = tree.clone();
     let mut changed = false;
     for slot in slots.iter_mut() {
         changed |= match slot {
-            Slot::Node(c) => map_one(cx, c, f),
-            Slot::Opt(c) => c.as_mut().is_some_and(|c| map_one(cx, c, f)),
-            Slot::List(l) => map_list(cx, l, f),
-            Slot::Clauses(cs) => map_clauses(cx, cs, f),
+            Slot::Node(c) => map_one(cx, c, f)?,
+            Slot::Opt(Some(c)) => map_one(cx, c, f)?,
+            Slot::Opt(None) => false,
+            Slot::List(l) => map_list(cx, l, f)?,
+            Slot::Clauses(cs) => map_clauses(cx, cs, f)?,
         };
     }
     if changed {
         tree.set_slots(&slots);
         cx.as_mut().get_mut(t).tree = tree;
     }
-    changed
+    Ok(changed)
 }
 
-fn map_one<C: AsMut<Tpd> + ?Sized>(cx: &mut C, c: &mut TNodeId, f: &mut MapChild<C>) -> bool {
-    let new = f(cx, *c);
-    std::mem::replace(c, new) != new
+fn map_one<C: AsMut<Tpd> + ?Sized, E>(
+    cx: &mut C,
+    c: &mut TNodeId,
+    f: &mut TryMapChild<C, E>,
+) -> Result<bool, E> {
+    let new = f(cx, *c)?;
+    Ok(std::mem::replace(c, new) != new)
 }
 
-fn map_list<C: AsMut<Tpd> + ?Sized>(cx: &mut C, l: &mut List, f: &mut MapChild<C>) -> bool {
+fn map_list<C: AsMut<Tpd> + ?Sized, E>(
+    cx: &mut C,
+    l: &mut List,
+    f: &mut TryMapChild<C, E>,
+) -> Result<bool, E> {
     let old = *l;
-    let Some(items) = mapped(cx, old.len(), |tpd, i| tpd.items(old)[i], |cx, c| f(cx, c)) else {
-        return false;
+    let Some(items) = mapped(cx, old.len(), |tpd, i| tpd.items(old)[i], |cx, c| f(cx, c))? else {
+        return Ok(false);
     };
     *l = cx.as_mut().list(&items);
-    true
+    Ok(true)
 }
 
-fn map_clauses<C: AsMut<Tpd> + ?Sized>(cx: &mut C, cs: &mut Clauses, f: &mut MapChild<C>) -> bool {
+fn map_clauses<C: AsMut<Tpd> + ?Sized, E>(
+    cx: &mut C,
+    cs: &mut Clauses,
+    f: &mut TryMapChild<C, E>,
+) -> Result<bool, E> {
     let old = *cs;
-    let map = |cx: &mut C, mut l: List| {
-        map_list(cx, &mut l, f);
-        l
+    let map = |cx: &mut C, mut l: List| map_list(cx, &mut l, f).map(|_| l);
+    let Some(lists) = mapped(cx, old.len(), |tpd, i| tpd.clause_items(old)[i], map)? else {
+        return Ok(false);
     };
-    let Some(lists) = mapped(cx, old.len(), |tpd, i| tpd.clause_items(old)[i], map) else { return false };
     *cs = cx.as_mut().clauses(&lists);
-    true
+    Ok(true)
 }
 
-/// The `len` items that `item` reads, each mapped by `f`, if one of them changed.
-fn mapped<C: AsMut<Tpd> + ?Sized, T: Copy + PartialEq>(
+/// The `len` items that `item` reads, each mapped by `f`, if one of them changed; `f`'s first
+/// error.
+fn mapped<C: AsMut<Tpd> + ?Sized, T: Copy + PartialEq, E>(
     cx: &mut C,
     len: usize,
     item: impl Fn(&Tpd, usize) -> T,
-    mut f: impl FnMut(&mut C, T) -> T,
-) -> Option<Vec<T>> {
+    mut f: impl FnMut(&mut C, T) -> Result<T, E>,
+) -> Result<Option<Vec<T>>, E> {
     let mut out: Option<Vec<T>> = None;
     for i in 0..len {
         let old = item(cx.as_mut(), i);
-        let new = f(cx, old);
+        let new = f(cx, old)?;
         match &mut out {
             Some(out) => out.push(new),
             None if new != old => {
@@ -217,7 +245,7 @@ fn mapped<C: AsMut<Tpd> + ?Sized, T: Copy + PartialEq>(
             None => {}
         }
     }
-    out
+    Ok(out)
 }
 
 #[cfg(test)]

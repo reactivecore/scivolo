@@ -3,6 +3,7 @@
 
 mod annotations;
 mod args;
+mod failures;
 mod host;
 mod parked;
 mod reflect;
@@ -12,6 +13,7 @@ mod tasty_string;
 pub use host::Settings;
 pub use typer::inlining::Macros;
 
+use failures::{STOP, failure};
 use host::Host;
 use syntax::ast::Span;
 use syntax::diag::Level;
@@ -19,9 +21,9 @@ use syntax::source::SourceFile;
 use tasty::defn::CONTEXT_RESULT_COUNT;
 use tasty::{Erased, SymbolId};
 use typer::inlining::{
-    AnnotationCall, Annotations, Answer, Expanded, Lent, MacroCall, MacroError, ParkedRun, Reports,
+    AnnotationCall, Annotations, Answer, Expanded, Lent, MacroCall, MacroError, ParkedRun,
 };
-use vm::{Thrown, Vm, VmError};
+use vm::{Vm, VmError};
 
 /// The universe, trees and names the typer lends the expansion.
 pub type Tables<'l> = (&'l mut tasty::Universe, &'l mut typer::tpd::Tpd, &'l mut syntax::names::Names);
@@ -130,7 +132,7 @@ impl VmMacros<'_> {
         let from_tasty = self.tasty_refusal(&result);
         let unsupported = self.vm.take_unsupported();
         match (result, host.refusal.take()) {
-            (_, Some(why)) if why == reflect::SEARCH => match host.typer.wanted {
+            (_, Some(why)) if why == reflect::SEARCH.text => match host.typer.wanted {
                 Some(wanted) => Err(MacroError::Search(wanted, None)),
                 None => Err(MacroError::Unsupported(why)),
             },
@@ -154,7 +156,8 @@ impl VmMacros<'_> {
                     .filter_map(|&(_, a)| if let Answer::Found(f) = a { Some(f) } else { None })
                     .collect();
                 let annotations = std::mem::take(&mut host.made.annotations);
-                Ok(Expanded { exprs: host.quoted().map_err(refused)?, results, warnings, found, annotations })
+                let exprs = host.quoted().map_err(|r| refused(r.text))?;
+                Ok(Expanded { exprs, results, warnings, found, annotations })
             }
             (Err(VmError::Uncaught(thrown)), None) if thrown.classes.iter().any(|c| c == STOP) => {
                 Err(MacroError::Aborted(std::mem::take(&mut host.reported)))
@@ -165,43 +168,4 @@ impl VmMacros<'_> {
             (Err(e), None) => Err(refused(&format!("a macro implementation the VM cannot run: {e}"))),
         }
     }
-
-    /// Why a class the expansion with `result` used was not lowered from TASTy: recorded while
-    /// it ran, or before for the missing class it failed with.
-    fn tasty_refusal(&mut self, result: &Result<Vec<u32>, VmError>) -> Option<String> {
-        let recorded = self.vm.world.take_missing_refusals().into_iter().next();
-        let missing = match result {
-            Err(VmError::Uncaught(thrown)) if thrown.classes.first().is_some_and(|c| c == NO_CLASS) => {
-                thrown.header.split_once(": ").and_then(|(_, name)| self.vm.world.missing_refusal(name))
-            }
-            _ => None,
-        };
-        recorded.or(missing)
-    }
-}
-
-const STOP: &str = "scala.quoted.runtime.StopMacroExpansion";
-
-/// The class of the error the VM throws for a missing class.
-const NO_CLASS: &str = "java.lang.NoClassDefFoundError";
-
-/// The error dotty reports for exception `thrown`, after the macro's `warnings`; a refusal for the
-/// VM's `InternalError` of what it does not support and for a `StackOverflowError`.
-fn failure(thrown: &Thrown, warnings: Reports) -> MacroError {
-    let class = thrown.classes.first().map_or("", String::as_str);
-    let message = thrown.header.split_once(": ").map_or("", |(_, m)| m);
-    if class == "java.lang.StackOverflowError" {
-        return MacroError::Unsupported("a macro implementation that overflows the stack".into());
-    }
-    if let Some(what) = message.strip_prefix(typer::unpickle::UNSUPPORTED_PREFIX)
-        && class == "java.lang.InternalError"
-    {
-        return MacroError::Unsupported(format!("a macro implementation the VM cannot run: {what}"));
-    }
-    let mut msg = format!("Failed to evaluate macro.\n  Caused by class {class}: {message}");
-    for f in thrown.frames.iter().skip(1) {
-        let at = f.file.as_ref().map_or_else(String::new, |file| format!("{file}:{}", f.line));
-        msg.push_str(&format!("\n    {}.{}({at})", f.class, f.method));
-    }
-    MacroError::Failed(warnings, msg)
 }

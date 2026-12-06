@@ -5,6 +5,7 @@
 
 use super::super::extractor_members::{SEQ, get_match, product_selectors};
 use super::super::named_tuple_patterns::adapt_pattern_args;
+use super::super::refusal::Refusal;
 use super::super::unapply_args::UnapplyArgs;
 use super::super::{Pt, Typer};
 use super::{UnapplyPattern, is_named_pattern};
@@ -17,7 +18,13 @@ use syntax::config::Features;
 use tasty::{Kind, TypeId};
 
 /// The element names named patterns select, with the element types of a named tuple.
-type NamedElements = Result<(Vec<String>, Option<Vec<TypeId>>), &'static str>;
+type NamedElements = Result<(Vec<String>, Option<Vec<TypeId>>), Refusal>;
+
+/// The refusal of named patterns of an extractor whose result and `get` are no product.
+const NO_PRODUCT: Refusal = Refusal::gap("named patterns of an extractor without a product");
+
+/// The refusal of named patterns of a type that is neither a named tuple nor a case class.
+const NO_CASE_CLASS: Refusal = Refusal::gap("named pattern of a type that is no case class");
 
 impl UnapplyPattern {
     /// Types the argument patterns of an `unapply` with result type `result` against the types it
@@ -28,7 +35,7 @@ impl UnapplyPattern {
         &mut self,
         t: &mut Typer<'_>,
         result: TypeId,
-    ) -> Result<Vec<TNodeId>, &'static str> {
+    ) -> Result<Vec<TNodeId>, Refusal> {
         let mut values = None;
         if self.args.iter().any(|&a| is_named_pattern(t, a)) {
             let names;
@@ -81,7 +88,7 @@ fn named_pattern_elements(t: &mut Typer<'_>, args: &[NodeId], result: TypeId) ->
         }
     }
 
-    let get = get_match(t, result)?.ok_or("named patterns of an extractor without a product")?;
+    let get = get_match(t, result)?.ok_or(NO_PRODUCT)?;
     let widened = t.u.widen(get);
     if let Some((names, values)) = t.named_tuple_parts(widened) {
         return Ok((names, Some(values)));
@@ -89,10 +96,10 @@ fn named_pattern_elements(t: &mut Typer<'_>, args: &[NodeId], result: TypeId) ->
     let arity = product_selectors(t, get)?.len();
     let product = t.derives_from_named(get, PRODUCT);
     if !product || t.derives_from_named(get, SEQ) || args.len() > arity {
-        return Err("named patterns of an extractor without a product");
+        return Err(NO_PRODUCT);
     }
     if arity < 2 {
-        return Err("named pattern of a `get` with one selector");
+        return Err(Refusal::gap("named pattern of a `get` with one selector"));
     }
     Ok((pattern_element_names(t, get)?, None))
 }
@@ -112,16 +119,16 @@ pub fn typed_pattern_arg(t: &mut Typer<'_>, a: NodeId, tpe: TypeId, ctx: Ctx) ->
 }
 
 /// The element names of named tuple `pt`, else the case accessors of case class `pt`.
-fn pattern_element_names(t: &mut Typer<'_>, pt: TypeId) -> Result<Vec<String>, &'static str> {
+fn pattern_element_names(t: &mut Typer<'_>, pt: TypeId) -> Result<Vec<String>, Refusal> {
     let widened = t.u.widen(pt);
     if let Some((names, _)) = t.named_tuple_parts(widened) {
         return Ok(names);
     }
-    let class = t.u.class_symbol(pt).ok_or("named pattern of a type that is no case class")?;
+    let class = t.u.class_symbol(pt).ok_or(NO_CASE_CLASS)?;
     let tuple =
         t.u.full_name(class).strip_prefix(crate::defn::TUPLE).is_some_and(|n| n.parse::<usize>().is_ok());
     if !t.u.symbol(class).is_case() || tuple {
-        return Err("named pattern of a type that is no case class");
+        return Err(NO_CASE_CLASS);
     }
     t.complete(class);
     Ok((t.u.decls(class).unwrap_or_default().into_iter())

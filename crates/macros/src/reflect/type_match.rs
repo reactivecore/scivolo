@@ -3,7 +3,7 @@
 //! Quote patterns (dotty's `ExprMatch` and `TypeMatch`, `'[T] =?= '[P] && T <:< P` for types):
 //! what the pattern's bindings and holes stand for, as the last match.
 
-use super::Fallible;
+use super::{Fallible, unsupported};
 use crate::host::{Host, PATTERN};
 use tasty::TypeId;
 use typer::inlining::{bound_types, quote_match};
@@ -24,7 +24,7 @@ impl Host {
                 let p = self.patterns.get((pattern & !PATTERN) as usize);
                 let p = p.ok_or("a type pattern the frontend did not unpickle")?;
                 let PatternBody::Type(hole) = p.body else {
-                    return Err("an expression pattern matched against a type");
+                    return unsupported("an expression pattern matched against a type");
                 };
                 (hole, p.bindings.clone())
             }
@@ -41,7 +41,7 @@ impl Host {
 
     /// Matches expression `scrutinee` against quote pattern `pattern`: the number of things
     /// matched, `u32::MAX` if it does not match.
-    pub fn match_expr(&mut self, scrutinee: u32, pattern: u32) -> Result<u32, &'static str> {
+    pub fn match_expr(&mut self, scrutinee: u32, pattern: u32) -> Fallible<u32> {
         let s = self.tree(scrutinee)?;
         let pattern = self.pattern(pattern).ok_or("a quote pattern the frontend did not unpickle")?;
         let fills = self.hole_fills();

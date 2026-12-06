@@ -4,7 +4,7 @@
 use crate::interp::code::Mem;
 use crate::interp::memory::load_mem;
 use crate::interp::{Flow, FuncId};
-use crate::{Vm, VmError, heap};
+use crate::{Gap, Vm, heap};
 use nir::{Type, TypeId};
 use std::cell::Cell;
 
@@ -122,11 +122,12 @@ impl Vm {
 
     fn box_helper(&mut self, ty: TypeId, boxing: bool) -> Flow<(u64, FuncId)> {
         let Type::Ref { name, .. } = *self.world.pool.ty(ty) else {
-            return Err(VmError::Unsupported("box into a non-class type".into()).into());
+            return Err(self.gap(Gap::NonClassBox).into());
         };
         let class = self.world.pool.top_name(name).to_owned();
-        let (module, sig) =
-            helper(&class, boxing).ok_or_else(|| VmError::Unsupported(format!("box {class}")))?;
+        let Some((module, sig)) = helper(&class, boxing) else {
+            return Err(self.gap(Gap::Box(class)).into());
+        };
         let owner = self.world.top(module);
         let module = self.module(owner)?;
         let g = self.world.member(owner, &sig);

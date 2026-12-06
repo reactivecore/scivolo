@@ -127,7 +127,7 @@ impl Vm {
 
     /// Makes SIGINTs stop the main thread instead of ending the process.
     pub fn watch_interrupts(&mut self) -> Result<(), VmError> {
-        natives::watch_sigint().map_err(VmError::Unsupported)?;
+        natives::watch_sigint().map_err(VmError::Host)?;
         self.threads.interrupts.watching = true;
         Ok(())
     }
