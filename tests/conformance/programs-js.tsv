@@ -298,6 +298,7 @@ samclasses	passed
 samforwarders	passed		
 scala2macros	passed		
 scala2mirrors	passed		
+sealedinline	passed		
 sealedsums	passed		
 selfbuffers	passed		
 selfnames	link failed as dotty		

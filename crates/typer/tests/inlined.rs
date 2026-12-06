@@ -5,8 +5,13 @@
 mod snippet;
 
 use std::path::Path;
+use syntax::config::Config;
+use syntax::desugar::Desugar;
+use syntax::names::Names;
+use syntax::parse::Parser;
 use syntax::source::SourceFile;
 use tasty::Universe;
+use typer::Units;
 use typer::dump::dump;
 
 #[test]
@@ -41,6 +46,53 @@ fn inlined_trees_match_dotty() {
             assert_eq!(actual, expected, "{}", input.display());
         }
     }
+}
+
+/// A transparent inline method defining a sealed trait, called twice.
+const SEALED_IN_INLINE: &str = "object Transp:
+  transparent inline def nested: Int =
+    sealed trait S
+    object P extends S
+    object Q extends S
+    (Q: S) match
+      case P => 1
+      case Q => 2
+
+  def run: Int = nested + nested
+";
+
+#[test]
+fn copies_of_a_sealed_class_pickle_the_copies_of_its_children() {
+    let Some(mut u) = snippet::universe() else { return };
+    let mut names = Names::default();
+    let source = SourceFile::new("transp.scala", SEALED_IN_INLINE);
+    let mut p = Parser::new(&source, &mut names, Config::default());
+    let root = p.parse();
+    let cfg = p.s.cfg;
+    let root = Desugar::new(&mut p.ast, p.s.names, &mut p.s.diags, &mut p.fresh, &source, cfg).unit(root);
+    let mut units = Units::default();
+    units.pickles_tasty = true;
+    units.sources = vec![(source.clone(), 0)];
+    let typed = units.type_unit(&mut u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), None);
+    let Ok(typed) = typed else { panic!("refused") };
+    let [pickled] = &typed.pickles[..] else { panic!("one pickled class expected") };
+    let t = tasty::Tasty::parse(&pickled.tasty).expect("TASTy");
+    let ast = tasty::Ast::parse(t.section("ASTs").expect("ASTs").bytes).expect("trees");
+    let shown = tasty::dump(&ast, &t.names);
+    let address = |line: &str, at: &str| -> u32 {
+        let rest = &line[line.find(at).unwrap_or_else(|| panic!("{at} in {line}")) + at.len()..];
+        rest[..rest.find(|c: char| !c.is_ascii_digit()).expect("an end")].parse().expect("an address")
+    };
+    let classes: Vec<[u32; 3]> = shown
+        .lines()
+        .filter(|l| l.contains("CLASSDEF S@"))
+        .map(|l| [address(l, "CLASSDEF S@"), address(l, "Child.<init>[Q@"), address(l, "Child.<init>[P@")])
+        .collect();
+    assert_eq!(classes.len(), 3, "the method's class and two copies:\n{shown}");
+    for &[s, q, p] in &classes {
+        assert!(s < p && p < q, "children of S@{s} not its own, Q before P:\n{shown}");
+    }
+    assert!(classes.windows(2).all(|w| w[0][1] < w[1][0]), "copies sharing children:\n{shown}");
 }
 
 /// The jars of option `-classpath`.
