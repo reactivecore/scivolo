@@ -601,7 +601,7 @@ i15741.scala	refused	the typer does not support single abstract method with a co
 i15750.scala	passed	
 i15784.scala	refused	the typer does not support unresolved name a
 i15785.scala	refused	the typer does not support function against an underspecified single abstract method type
-i15850-a.scala	refused	the JVM backend does not support more than 65,534 constants
+i15850-a.scala	passed	
 i15850-b.scala	refused	the JVM backend does not support more than 65,534 constants
 i15855.scala	refused	the typer does not support adaptation
 i15897.scala	missing errors	i15897.scala:4 i15897.scala:7 i15897.scala:7
