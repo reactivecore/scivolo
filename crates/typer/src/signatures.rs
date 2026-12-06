@@ -42,6 +42,7 @@ pub fn info_params_sig(u: &mut Universe, mut t: TypeId) -> Vec<String> {
                     }
                     let p = to_erase(u, p, &bounds);
                     let e = u.erase(p).boxing_unit();
+                    let e = u.sig_erasure(e);
                     parts.push(sig_name(u, p, &e));
                 }
                 t = result;
@@ -98,7 +99,8 @@ pub fn info_result_sig(u: &mut Universe, mut t: TypeId, s: Option<SymbolId>) -> 
     } else {
         t = to_erase(u, t, &bounds);
     }
-    Some(match u.erase(t) {
+    let erased = u.erase(t);
+    Some(match u.sig_erasure(erased) {
         Erased::Unit => "scala.Unit".into(),
         e => sig_name(u, t, &e),
     })

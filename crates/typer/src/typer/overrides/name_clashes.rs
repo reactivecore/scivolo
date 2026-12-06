@@ -19,6 +19,9 @@ impl OverrideChecks {
     /// of a type it does not match, may not be defined together, if they may not: they have the
     /// same name at run time and the same erased signature, as `def f(x: List[Int])` and
     /// `def f(x: List[String])`; or two inherited members of the same name do (`inherited_clash`).
+    /// Two methods of the class whose signatures alone are equal, as `def f(x: Array[Meters])`
+    /// and `def f(x: Array[Double])` for value class `Meters` of a `Double`, get dotty's
+    /// `DoubleDefinition` (E120) where its message is certain.
     pub fn name_clash(&self, t: &mut Typer<'_>) -> Option<&'static str> {
         let decls = t.u.symbol(self.cls).decls.clone();
         let own: Vec<SymbolId> = decls.into_iter().filter(|&d| at_run_time(t.u, d)).collect();
@@ -27,11 +30,18 @@ impl OverrideChecks {
             for &b in &own[..k] {
                 if t.u.symbol(a).run_name() == t.u.symbol(b).run_name()
                     && t.is_scala_static(a) == t.is_scala_static(b)
-                    && t.u.erased_method(a) == t.u.erased_method(b)
+                    && sig_erased_method(t.u, a) == sig_erased_method(t.u, b)
                     && !super::is_erroneous(t, a)
                     && !super::is_erroneous(t, b)
                 {
-                    return Some("double definition");
+                    if t.u.erased_method(a) == t.u.erased_method(b) {
+                        return Some("double definition");
+                    }
+                    let Some((span, message)) = self.double_definition_error(t, a, b) else {
+                        return Some("double definition");
+                    };
+                    t.error_at(span, message);
+                    return None;
                 }
             }
         }
@@ -54,7 +64,7 @@ impl OverrideChecks {
                     t.complete(m);
                     t.complete_erased_classes(m);
                     let erased = t.u.erased_method(d);
-                    if t.u.erased_method(m) == erased
+                    if sig_erased_method(t.u, m) == sig_erased_method(t.u, d)
                         && (!same_name || !self.matches_after_elim_repeated(t, d, m))
                         || varargs_forwarder(t.u, m).is_some_and(|f| f == erased)
                     {
@@ -105,6 +115,14 @@ fn varargs_forwarder(u: &mut Universe, m: SymbolId) -> Option<(Vec<Erased>, Eras
     let element = u.erase(elem);
     *erased_params.last_mut()? = Erased::Array(Box::new(element));
     Some((erased_params, result))
+}
+
+/// Erases method `s` as its signature names it (`sig_erasure`), as `(Double[])Double` for
+/// `def total(ms: Array[Meters]): Double` with `class Meters(val value: Double) extends AnyVal`.
+fn sig_erased_method(u: &mut Universe, s: SymbolId) -> (Vec<Erased>, Erased) {
+    let (params, result) = u.erased_method(s);
+    let params = params.into_iter().map(|p| u.sig_erasure(p)).collect();
+    (params, u.sig_erasure(result))
 }
 
 /// Whether member `s` is a method or value with a run-time name in its class.

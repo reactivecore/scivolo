@@ -72,7 +72,7 @@ impl OverrideChecks {
 
     /// Dotty's `DoubleDefinition` for method `decl` of the class and the method `previous` it
     /// conflicts with, at the span of `decl`; `None` where the message is not certain.
-    fn double_definition_error(
+    pub fn double_definition_error(
         &self,
         t: &mut Typer<'_>,
         decl: SymbolId,
@@ -165,7 +165,8 @@ fn first_clause_key(t: &mut Typer<'_>, info: tasty::TypeId) -> &'static str {
     }
 }
 
-/// Erased type `e` as dotty shows it, a class as `show_user` shows a reference to it.
+/// Erased type `e` as dotty shows it, a class as `show_user` shows a reference to it, an array as
+/// its element and `[]`.
 fn erased_type_text(t: &mut Typer<'_>, e: &Erased) -> Option<String> {
     let name = match e {
         Erased::Prim('z') => "Boolean",
@@ -186,6 +187,7 @@ fn erased_type_text(t: &mut Typer<'_>, e: &Erased) -> Option<String> {
             }
             return Some(t.u.show_user(class));
         }
+        Erased::Array(elem) => return Some(format!("{}[]", erased_type_text(t, elem)?)),
         _ => return None,
     };
     Some(name.to_owned())

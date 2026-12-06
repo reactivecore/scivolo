@@ -125,7 +125,8 @@ fn erasures_match_dotc_but_for_the_listed_differences() {
         let ty = parse(&mut u, t);
 
         let boxed = u.erase_boxed(ty).boxing_unit();
-        let value = u.erase_value(ty).boxing_unit();
+        let value = u.erase_value(ty);
+        let value = u.sig_erasure(value).boxing_unit();
 
         if erased_name(&boxed) != erasure {
             differs.insert(format!("differs\terasure\t{t}"));
