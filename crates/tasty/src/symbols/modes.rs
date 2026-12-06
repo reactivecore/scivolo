@@ -1,7 +1,9 @@
+use std::hash::{Hash, Hasher};
+
 /// The settings that change what the universe's computations give (dotty's `Mode` and the
 /// settings of `ctx`): those of the run, of the file at hand and of the computation in progress.
 /// Remembered results hold only under the modes they were computed in.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Modes {
     /// Whether the compilation targets the JVM.
     pub jvm_target: bool,
@@ -55,5 +57,49 @@ impl Default for Modes {
             scala2_erasure: false,
             pseudo_unions: false,
         }
+    }
+}
+
+impl Hash for Modes {
+    /// Hashes the modes as one word of bits.
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        let Modes {
+            jvm_target,
+            tasty_only,
+            scala_js,
+            javalib_sources,
+            compiles_scala_library,
+            null_mode: crate::NullMode { explicit, safe },
+            checks_bounds_or_self_type,
+            opaques_elided,
+            match_type_rules,
+            distributes_and,
+            keeps_captures,
+            following_eta_alias,
+            scala2_erasure,
+            pseudo_unions,
+        } = *self;
+        let rules = match match_type_rules {
+            crate::MatchTypeRules::Spec => 0,
+            crate::MatchTypeRules::Legacy => 1,
+            crate::MatchTypeRules::Both => 2,
+        };
+        let flags = [
+            jvm_target,
+            tasty_only,
+            scala_js,
+            javalib_sources,
+            compiles_scala_library,
+            explicit,
+            safe,
+            checks_bounds_or_self_type,
+            opaques_elided,
+            distributes_and,
+            keeps_captures,
+            following_eta_alias,
+            scala2_erasure,
+            pseudo_unions,
+        ];
+        state.write_u32(flags.iter().fold(rules, |bits, &f| bits << 1 | u32::from(f)));
     }
 }
