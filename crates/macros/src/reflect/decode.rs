@@ -4,6 +4,7 @@ use super::Fallible;
 use crate::host::Host;
 use std::marker::PhantomData;
 use tasty::{SymbolId, TypeId};
+use typer::Refusal;
 use typer::tpd::TNodeId;
 
 /// The numbers and the text of an operation, the numbers from `at` on not yet decoded.
@@ -26,7 +27,7 @@ impl<'a> Args<'a> {
 }
 
 /// The refusal of an operation with fewer numbers than it takes.
-pub const NO_ARGUMENTS: &str = "a quotes.reflect operation without its arguments";
+pub const NO_ARGUMENTS: Refusal = super::internal("a quotes.reflect operation without its arguments");
 
 /// A kind of argument and how to decode it.
 pub trait Decode {
@@ -163,5 +164,7 @@ impl<A: Decode, B: Decode> Decode for (A, B) {
 
 /// Symbol number `n`.
 pub fn symbol(n: i32) -> Fallible<SymbolId> {
-    (n >= 0).then_some(SymbolId(n as u32)).ok_or("a quotes.reflect operation on Symbol.noSymbol")
+    (n >= 0)
+        .then_some(SymbolId(n as u32))
+        .ok_or(Refusal::gap("a quotes.reflect operation on Symbol.noSymbol"))
 }

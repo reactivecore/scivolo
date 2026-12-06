@@ -2,6 +2,7 @@
 //! that leaves a type as it is answers the `TypeRepr` it was given.
 
 use super::Host;
+use crate::reflect::{Fallible, internal};
 use syntax::ast::Span;
 use tasty::TypeId;
 
@@ -31,17 +32,17 @@ impl Host {
     }
 
     /// Type `id`, the `this` of a package made for a member's prefix as the package's path.
-    pub fn type_of(&self, id: u32) -> Result<TypeId, &'static str> {
+    pub fn type_of(&self, id: u32) -> Fallible<TypeId> {
         let t = self.type_shape_of(id)?;
         Ok(self.package_paths.get(&t).copied().unwrap_or(t))
     }
 
     /// Type `id` as the type tests and extractors see it; refuses a term reference to a class.
-    pub fn type_shape_of(&self, id: u32) -> Result<TypeId, &'static str> {
+    pub fn type_shape_of(&self, id: u32) -> Fallible<TypeId> {
         if self.class_term_refs.contains_key(&id) {
             return Err(crate::reflect::CLASS_TERM_REF);
         }
-        self.types.get(id as usize).copied().ok_or("a Type the frontend did not make")
+        self.types.get(id as usize).copied().ok_or(internal("a Type the frontend did not make"))
     }
 
     fn push_type(&mut self, t: TypeId) -> u32 {

@@ -5,7 +5,7 @@
 //! parameter order, missing ones the default getters' results, the receiver and arguments
 //! lifted into values as dotty's `liftFun` and `liftArgs` do.
 
-use super::Fallible;
+use super::{Fallible, Refusal, unsupported};
 use crate::host::Host;
 use tasty::{SymbolId, Type, TypeId};
 use typer::inlining::Purity;
@@ -23,13 +23,13 @@ impl Host {
         let fun = self.selected(qual, m, targs)?;
         let info = self.u.widen(self.tpd.tpe(fun));
         let Type::Method { params, .. } = *self.u.ty(info) else {
-            return self.reflect().apply(fun, terms);
+            return Ok(self.reflect().apply(fun, terms)?);
         };
         let names: Vec<String> =
             self.u.params_of(params).iter().map(|&(n, _)| self.u.name(n).to_owned()).collect();
         let named = |h: &Host, t: TNodeId| matches!(h.tpd.tree(t), T::NamedArg { .. });
         if terms.len() == names.len() && !terms.iter().any(|&t| named(self, t)) {
-            return self.reflect().apply(fun, terms);
+            return Ok(self.reflect().apply(fun, terms)?);
         }
         let ordered = self.ordered(&names, terms)?;
         let complex = self.has_defaults(qual, m, info);
@@ -73,7 +73,7 @@ impl Host {
         let app = self.reflect().apply(fun, &typed)?;
         match defs.is_empty() {
             true => Ok(app),
-            false => self.reflect().block(&defs, app),
+            false => Ok(self.reflect().block(&defs, app)?),
         }
     }
 
@@ -89,16 +89,18 @@ impl Host {
                     names
                         .iter()
                         .position(|n| n == text)
-                        .ok_or("Select.overloaded with an unknown argument name")?
+                        .ok_or(Refusal::dotty_error("Select.overloaded with an unknown argument name"))?
                 }
                 _ if seen_named => {
-                    return Err("Select.overloaded with a positional argument after a named one");
+                    return unsupported("Select.overloaded with a positional argument after a named one");
                 }
                 _ => i,
             };
-            let slot = ordered.get_mut(at).ok_or("Select.overloaded with more arguments than parameters")?;
+            let slot = ordered
+                .get_mut(at)
+                .ok_or(Refusal::dotty_error("Select.overloaded with more arguments than parameters"))?;
             if slot.replace(t).is_some() {
-                return Err("Select.overloaded with an argument given twice");
+                return Err(Refusal::dotty_error("Select.overloaded with an argument given twice"));
             }
         }
         Ok(ordered)
@@ -117,12 +119,14 @@ impl Host {
         let name = format!("{}$default${}", self.u.symbol(m).name, i + 1);
         let tpe = self.tpd.tpe(qual);
         let getter = self.u.member_of_type(tpe, &name).first().copied();
-        let getter = getter.ok_or("Select.overloaded without an argument of a parameter without default")?;
+        let getter = getter.ok_or(Refusal::dotty_error(
+            "Select.overloaded without an argument of a parameter without default",
+        ))?;
         let sel = self.selected(qual, getter, targs)?;
         let info = self.u.widen(self.tpd.tpe(sel));
         match *self.u.ty(info) {
             Type::Poly { .. } | Type::Method { .. } => {
-                Err("Select.overloaded of a default getter with parameters")
+                unsupported("Select.overloaded of a default getter with parameters")
             }
             _ => Ok(sel),
         }

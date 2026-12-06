@@ -44,14 +44,27 @@ pub use symbols::Made;
 
 use crate::host::Host;
 use typer::inlining::Reflect;
+use typer::{Refusal, RefusalKind};
 use vm::Reflected;
 
-type Fallible<T> = Result<T, &'static str>;
+/// A result of the expansion, or the refusal that ends it.
+pub type Fallible<T> = Result<T, Refusal>;
 
 type Answer = Fallible<Reflected>;
 
 /// The refusal of an operation not in the table of `ops`.
-const UNKNOWN: &str = "a quotes.reflect operation the frontend does not know";
+const UNKNOWN: Refusal = Refusal::gap("a quotes.reflect operation the frontend does not know");
+
+/// Refuses a construct outside the supported subset, named by `text`.
+fn unsupported<T>(text: &'static str) -> Fallible<T> {
+    Err(Refusal::gap(text))
+}
+
+/// Creates the refusal of a state the expansion does not expect, e.g. a number of an expression
+/// the frontend did not hand out.
+pub const fn internal(text: &'static str) -> Refusal {
+    Refusal { text, kind: RefusalKind::Internal }
+}
 
 impl Host {
     fn reflect(&mut self) -> Reflect<'_> {

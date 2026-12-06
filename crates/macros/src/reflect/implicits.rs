@@ -3,8 +3,8 @@
 //! The implicit searches of `quotes.reflect`, which the typer answers between runs of the
 //! expansion (`Implicits.search`), and `CompilationInfo`.
 
-use super::Fallible;
 use super::decode::symbol;
+use super::{Fallible, Refusal};
 use crate::host::Host;
 use tasty::tags::{GIVEN, IMPLICIT};
 use tasty::{Kind, SymbolId, Type, TypeId};
@@ -22,7 +22,7 @@ pub struct FromTyper {
 }
 
 /// The refusal that stops a run asking for a search.
-pub const SEARCH: &str = "an implicit search the typer answers";
+pub const SEARCH: Refusal = Refusal::gap("an implicit search the typer answers");
 
 impl Host {
     pub fn is_while_typing(&self) -> bool {
@@ -41,7 +41,8 @@ impl Host {
     /// The givens and implicits of the owners are in scope, inside them those of each quote at
     /// its hole, by nested scope.
     pub fn search(&mut self, pt: TypeId, owner: i32, rest: Vec<i32>) -> Fallible<Vec<i32>> {
-        const REFUSED: &str = "an implicit search inside a quote or owner that may define candidates";
+        const REFUSED: Refusal =
+            Refusal::gap("an implicit search inside a quote or owner that may define candidates");
         let (&n, rest) = rest.split_first().ok_or(super::decode::NO_ARGUMENTS)?;
         let (holes, ignored) =
             rest.split_at_checked(2 * n.max(0) as usize).ok_or(super::decode::NO_ARGUMENTS)?;
@@ -175,7 +176,7 @@ impl Host {
             stale || self.tpd.sym(t).is_some_and(|s| earlier.contains(&s))
         });
         match stale {
-            true => Err("an implicit argument applying a given of the quote"),
+            true => Err(Refusal::gap("an implicit argument applying a given of the quote")),
             false => Ok(found),
         }
     }

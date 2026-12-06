@@ -346,7 +346,7 @@ pub use features::source_versions;
 pub use implicits::{AMBIGUOUS, NOT_FOUND};
 pub use inline_accessors::RETAINED_BODY;
 pub use protos::Pt;
-pub use refusal::{Recorded, Refusal};
+pub use refusal::{Recorded, Refusal, RefusalKind};
 pub use simplify::fully_simplified;
 pub use transparent::InlineDef;
 pub use widen_inferred::Widen;

@@ -4,6 +4,7 @@
 //! copies of `quotes.reflect`.
 
 use super::tree_kinds::Kind;
+use super::{Fallible, unsupported};
 use crate::host::Host;
 use syntax::ast::TName;
 use typer::tpd::{List, MatchKind, TNodeId, Tree as T};
@@ -14,7 +15,7 @@ pub type Parts = (Vec<Option<TNodeId>>, Option<String>);
 impl Host {
     /// The children of `t` of kind `kind` and its name; an `If` or `Match` is named `inline` if
     /// it is one, an `Unapply` by its number of implicit arguments.
-    pub fn parts(&self, t: TNodeId, kind: Kind) -> Result<Parts, &'static str> {
+    pub fn parts(&self, t: TNodeId, kind: Kind) -> Fallible<Parts> {
         let items = |l| self.tpd.items(l).iter().map(|&c| Some(c));
         let name = |n: TName| Some(self.names.text(n.name).to_owned());
         let with = |first: Vec<Option<TNodeId>>, rest: List| first.into_iter().chain(items(rest)).collect();
@@ -38,7 +39,7 @@ impl Host {
             (_, T::This { qual }) => match *self.tpd.tree(qual) {
                 T::Ident { name: n } if !self.names.text(n.name).is_empty() => (Vec::new(), name(n)),
                 T::Ident { .. } => (Vec::new(), None),
-                _ => return Err("This with a qualifier other than a name"),
+                _ => return unsupported("This with a qualifier other than a name"),
             },
             (_, T::Super { qual, mix }) => match *self.tpd.tree(mix) {
                 T::Ident { name: n } if !self.names.text(n.name).is_empty() => (vec![Some(qual)], name(n)),

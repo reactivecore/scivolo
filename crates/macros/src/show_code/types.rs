@@ -132,7 +132,7 @@ impl Code<'_> {
     }
 
     /// The bounds of `rhs` if it is a bounds tree or an inferred type tree of bounds; whether it is.
-    fn bounds_rhs(&mut self, rhs: TNodeId) -> Result<bool, &'static str> {
+    fn bounds_rhs(&mut self, rhs: TNodeId) -> crate::reflect::Fallible<bool> {
         let rhs = self.r(rhs);
         if let T::TypeBoundsTree { lo, hi, alias: None } = self.tree_of(rhs) {
             self.bounds_tree(Bound::Tree(lo), Bound::Tree(hi))?;
