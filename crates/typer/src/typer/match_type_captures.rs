@@ -72,7 +72,7 @@ impl Typer<'_> {
     /// class's type parameter.
     pub fn bound_captures(&mut self, pat: TypeId, captures: &[SymbolId]) {
         let mut at = Vec::new();
-        self.u.map_type(pat, &mut |u, part| {
+        self.u.for_each_part(pat, &mut |u, part| {
             if let Some((tycon, args)) = u.applied(part)
                 && let Some(c) = u.sym_of(tycon)
                 && matches!(u.symbol(c).kind, Kind::Class | Kind::Type)
@@ -85,7 +85,6 @@ impl Typer<'_> {
                     }
                 }
             }
-            None
         });
         let unbounded = self.u.intern_type(Type::Bounds(NOTHING, ANY));
         for (s, c, i) in at {
@@ -144,11 +143,7 @@ impl Typer<'_> {
         let info = self.u.info(c);
         let lambda = self.u.bounds(info).map_or(info, |(_, hi)| hi);
         let bounds = self.u.lambda(lambda)?.params.get(i)?.1;
-        let mut dependent = false;
-        self.u.map_type(bounds, &mut |u, t| {
-            dependent |= u.param_ref(t).is_some();
-            None
-        });
+        let dependent = self.u.any_part(bounds, &mut |u, t| u.param_ref(t).is_some());
         (!dependent && self.u.bounds(bounds).is_some()).then_some(bounds)
     }
 }

@@ -105,12 +105,8 @@ impl Typer<'_> {
                 Type::Sym(Some(pre), _) | Type::TypeRef(pre, _) => pre,
                 _ => continue,
             };
-            let mut own = false;
-            self.u.map_type(prefix, &mut |u, part| {
-                if let Some(s) = u.sym_of(part) {
-                    own |= u.symbol(s).kind.is_term() && u.symbol(s).owner == Some(cls);
-                }
-                None
+            let own = self.u.any_part(prefix, &mut |u, part| {
+                u.sym_of(part).is_some_and(|s| u.symbol(s).kind.is_term() && u.symbol(s).owner == Some(cls))
             });
             if own {
                 let name = self.u.symbol(cls).name.clone();

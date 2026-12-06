@@ -83,14 +83,11 @@ impl Typer<'_> {
         let mut types = Vec::new();
         for i in index {
             let &p = formals.get(i)?;
-            let local = |s: &mut Self, t: TypeId| {
-                let mut found = false;
-                s.u.map_type(t, &mut |u, part| {
-                    found |= matches!(*u.ty(part), Type::Param(..) | Type::ByName(_))
-                        || u.sym_of(part).is_some_and(|s| u.symbol(s).kind == Kind::Param);
-                    None
-                });
-                found
+            let local = |s: &Self, t: TypeId| {
+                s.u.any_part(t, &mut |u, part| {
+                    matches!(*u.ty(part), Type::Param(..) | Type::ByName(_))
+                        || u.sym_of(part).is_some_and(|s| u.symbol(s).kind == Kind::Param)
+                })
             };
             let p = if let Some(elem) = self.repeated_elem(p) { self.seq_of(elem)? } else { p };
             let value = if let Type::ByName(t) = *self.u.ty(p) { t } else { p };

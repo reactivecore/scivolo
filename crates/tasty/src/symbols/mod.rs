@@ -123,20 +123,8 @@ pub struct Universe {
     infos: SharedMap<SymbolId, TypeId>,
     /// The type under explicit nulls of each symbol whose type was asked for in that mode.
     nullified_infos: SharedMap<SymbolId, TypeId>,
-    /// The type lowering gives each symbol whose type it changes, such as a trait constructor
-    /// without parameters (dotty's denotation after `Mixin`); other views keep the declared one.
-    lowered_infos: SharedMap<SymbolId, TypeId>,
-    /// The kind, flags and name of each symbol whose kind, flags or name lowering changes, such
-    /// as a library trait's parameter made its accessor, as typing has them while lowering and
-    /// the reverse.
-    other_phase: SharedMap<SymbolId, define::OtherPhase>,
-    /// Which types, kinds, flags and members the symbols have.
-    view: SymbolView,
-    /// The class and package members entered in the `Transforms` view or later.
-    transformed: SharedSet<SymbolId>,
-    /// The declarations with the transforms' members of each owner they are hidden from while
-    /// typing.
-    typer_hidden: SharedMap<SymbolId, Vec<SymbolId>>,
+    /// What lowering gives symbols apart from typing, and the view they are seen in.
+    phases: define::PhaseViews,
     /// The GADT constraint of the cases being typed (ADR 0119).
     gadt: GadtConstraint,
     parents: SharedMap<SymbolId, Vec<TypeId>>,
@@ -161,31 +149,16 @@ pub struct Universe {
     pub modes: Modes,
     /// The parameter symbols of the methods of Java sources asked for.
     java_source_params: SharedMap<SymbolId, Vec<SymbolId>>,
-    /// The owners lifted local classes had before lifting.
-    owners_before_lifting: SharedMap<SymbolId, SymbolId>,
     /// The classes defined outside TASTy in a unit that behaves as the Scala 2 library.
     scala2_classes: SharedSet<SymbolId>,
-    /// The methods lifted out of terms into classes.
-    lifted: SharedSet<SymbolId>,
     /// The bridges to methods of Scala 2 classes, erased as those.
     scala2_bridges: SharedSet<SymbolId>,
     /// The state of the loaders of class files and the Java stubs.
     loaders: classfiles::Loaders,
     /// The given self type of each class whose self type was asked for or set.
     self_types: SharedMap<SymbolId, Option<TypeId>>,
-    /// The annotation classes of the symbols defined outside TASTy.
-    annotations: SharedMap<SymbolId, Vec<SymbolId>>,
-    /// The string literal that is the only argument of each such annotation, by symbol and class.
-    annotation_strings: SharedMap<(SymbolId, SymbolId), Vec<Option<String>>>,
-    /// The symbol the path that is the first argument of each such annotation of a pickle refers
-    /// to, by symbol and class.
-    annotation_paths: SharedMap<(SymbolId, SymbolId), SymbolId>,
-    /// The `scala.annotation.meta` classes meta-annotating each such annotation, by symbol and
-    /// class.
-    annotation_metas: SharedMap<(SymbolId, SymbolId), Vec<SymbolId>>,
-    /// The class or package `q` of `private[q]` or `protected[q]` of the symbols defined outside
-    /// TASTy.
-    access_qualifiers: SharedMap<SymbolId, SymbolId>,
+    /// The annotations and access qualifiers of the symbols defined outside TASTy.
+    annotations: annotations::Annotations,
     /// The right-hand sides of the opaque types defined outside TASTy.
     opaque_aliases: SharedMap<SymbolId, TypeId>,
     /// The constructor proxy object made for each class outside its owner's declarations.
@@ -204,14 +177,8 @@ pub struct Universe {
     checking_memo: bool,
     /// The counters and refusals of the bounded computations.
     pub budgets: Budgets,
-    /// Whether javalib's members that JDK 17 lacks are left out where only the JDK API's are seen.
-    jdk_17_view: bool,
-    /// The indices of the jars whose classes stand for the JDK's.
-    jdk_jars: std::ops::Range<usize>,
-    /// The jar whose classes are compiled in the same run as the sources, if one is.
-    same_run_jar: Option<usize>,
-    /// The class path entry holding the classes an earlier run compiled from the sources.
-    earlier_run_entry: Option<usize>,
+    /// The roles of the JDK's, same-run and earlier-run class path entries.
+    class_path: origins::ClassPathRoles,
     /// The well-known library symbols entered before the sources that define them (ADR 0145).
     stand_ins: SharedSet<SymbolId>,
     /// How many `resolve` calls are in progress.
@@ -351,12 +318,12 @@ impl Universe {
 
     /// Records that method `m` was lifted out of a term into a class.
     pub fn set_lifted(&mut self, m: SymbolId) {
-        self.lifted.insert(m);
+        self.phases.lifted.insert(m);
     }
 
     /// Whether method `m` was lifted out of a term into a class.
     pub fn is_lifted(&self, m: SymbolId) -> bool {
-        self.lifted.contains(&m)
+        self.phases.lifted.contains(&m)
     }
 
     /// Records that bridge `b` bridges to a method erased as Scala 2 does, so is erased so too

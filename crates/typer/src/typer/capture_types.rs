@@ -68,14 +68,7 @@ impl Typer<'_> {
 
 /// Determines whether type `t` has a capture-checking annotation in it.
 pub fn has_captures(u: &mut tasty::Universe, t: TypeId) -> bool {
-    let mut found = false;
-    u.map_type(t, &mut |u, part| {
-        if let Some((_, a)) = u.annotated(part) {
-            found |= is_retains_like(u, a);
-        }
-        None
-    });
-    found
+    u.any_part_mut(t, &mut |u, part| u.annotated(part).is_some_and(|(_, a)| is_retains_like(u, a)))
 }
 
 /// Whether annotation class type `a` is capture checking's `retains`, `retainsByName` or
