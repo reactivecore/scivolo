@@ -364,12 +364,8 @@ pub struct Typer<'a> {
     pub levels: Levels,
     pub syms: Syms,
     pub diags: Diagnostics,
-    /// The diagnostics completions reported.
-    pub completion_diags: Vec<syntax::diag::Diagnostic>,
-    /// The first construct outside the subset of each completion that met one, and where.
-    pub completion_refusals: Vec<(Span, String)>,
-    /// The warnings dotty reports after the typer, in erasure.
-    pub erasure_diags: Diagnostics,
+    /// The errors, diagnostics and refusals reported after typing.
+    pub late: deferred_errors::LateReports,
     /// The selector type of the match on an `@unchecked` selector whose cases are being typed,
     /// none outside such a match.
     pub unchecked_selector: Option<tasty::TypeId>,
@@ -470,17 +466,11 @@ pub struct Typer<'a> {
     pub mapped_alts: FxHashMap<SymbolId, (SymbolId, usize)>,
     /// The first construct outside the subset, and where.
     pub unsupported: Option<Recorded>,
-    /// The first construct outside the subset of the latest implicit attempt undone for it.
-    pub undone_unsupported: Option<String>,
     /// The code of `typeChecks` being typed, and the number of diagnostics at its first construct
     /// outside the subset.
     pub checked_code: Option<(NodeId, Option<usize>)>,
-    /// The errors inline expansions and checks with dotty's messages reported, with their spans.
-    pub expansion_errors: Vec<(Span, String)>,
     /// How many constructs outside the subset were reported.
     reports: u32,
-    /// If set, the refusals of checks dotty makes in `RefChecks`, which wait for `PrepJSInterop`.
-    pub late_refusals: Option<Vec<(Span, String)>>,
     /// `method_info`'s results in universe generation `.0`.
     method_infos: (u64, FxHashMap<tasty::TypeId, Option<tasty::TypeId>>),
     /// What a completion request records while typing.
@@ -531,12 +521,6 @@ pub struct Typer<'a> {
     /// The override checks of the classes typed so far, whose check of members overriding `val`
     /// parameters waits until the superclass parameters each class passes on are known.
     pub val_param_checks: Vec<overrides::OverrideChecks>,
-    /// The errors of dotty's `RefChecks`, a class not conforming to a parent's self type or a
-    /// member overriding a final one, reported after typing if it reported none.
-    pub refchecks_errors: Vec<(Span, syntax::diag::Message)>,
-    /// The errors of dotty's `PostTyper`, a `new` of an abstract class, a trait or an abstract
-    /// type, reported after typing if it reported none.
-    pub post_typer_errors: Vec<(Span, syntax::diag::Message)>,
     /// The quote pattern being typed.
     pub quote_pattern: Option<quote_patterns::QuotePatternScope>,
     /// The mirrors of classes synthesized, which sbt's Zinc learns as dependencies.
@@ -618,9 +602,7 @@ impl<'a> Typer<'a> {
             levels: Levels::default(),
             syms,
             diags: Diagnostics::default(),
-            completion_diags: Vec::new(),
-            completion_refusals: Vec::new(),
-            erasure_diags: Diagnostics::default(),
+            late: Default::default(),
             unchecked_selector: None,
             typed_pattern_start: None,
             features: cfg.features,
@@ -665,11 +647,8 @@ impl<'a> Typer<'a> {
             mapped_targs: None,
             mapped_alts: FxHashMap::default(),
             unsupported: None,
-            undone_unsupported: None,
             checked_code: None,
-            expansion_errors: Vec::new(),
             reports: 0,
-            late_refusals: None,
             method_infos: Default::default(),
             probe: None,
             inline_defs: FxHashMap::default(),
@@ -692,8 +671,6 @@ impl<'a> Typer<'a> {
             hidden_params: FxHashSet::default(),
             macro_annotated: Vec::new(),
             val_param_checks: Vec::new(),
-            refchecks_errors: Vec::new(),
-            post_typer_errors: Vec::new(),
             quote_pattern: None,
             mirrors: Vec::new(),
             depth: 0,

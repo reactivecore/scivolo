@@ -112,7 +112,7 @@ impl Typer<'_> {
         {
             self.error_at(self.ast.span(id), "Traits cannot have secondary constructors");
         }
-        let erasure_mark = self.erasure_diags.items.len();
+        let erasure_mark = self.late.erasure.items.len();
         let linked = self.link_constructor_params(sym, id);
         let untyped_rhs = rhs;
         let mut rhs = rhs.map(|r| {
@@ -136,7 +136,7 @@ impl Typer<'_> {
             return self.unsupported(id, "inline constructor");
         }
         if flags.has(tasty::tags::INLINE) {
-            self.erasure_diags.items.truncate(erasure_mark);
+            self.late.erasure.items.truncate(erasure_mark);
             if self.u.has_recorded_annotation(sym, crate::defn::TAILREC) {
                 return self.unsupported(id, "tailrec inline method");
             }

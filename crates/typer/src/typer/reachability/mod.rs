@@ -178,12 +178,12 @@ impl Typer<'_> {
         let span = self.tpd.span(pat);
         let (start, end) = (span.start(), span.end());
         let within = |d: &Diagnostic| d.logged.0 <= end && start <= d.logged.1;
-        self.erasure_diags.items.retain(|d| d.level != Level::Warning || !within(d));
-        let items = &self.erasure_diags.items;
+        self.late.erasure.items.retain(|d| d.level != Level::Warning || !within(d));
+        let items = &self.late.erasure.items;
         let at = items.iter().position(within).unwrap_or(items.len());
         let point = if matches!(self.tpd.tree(pat), T::Select { .. }) { span.point() } else { start };
         let mut warning = Diagnostics::default();
         warning.warning_at(start, end, point, message);
-        self.erasure_diags.items.splice(at..at, warning.items);
+        self.late.erasure.items.splice(at..at, warning.items);
     }
 }

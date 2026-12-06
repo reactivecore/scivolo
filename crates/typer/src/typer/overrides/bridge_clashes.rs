@@ -110,7 +110,7 @@ fn report(t: &mut Typer<'_>, at: Span, d: SymbolId, m: SymbolId) {
         described(t, d),
         described(t, m)
     );
-    t.refchecks_errors.push((at, text.into()));
+    t.refchecks_error(at, text);
 }
 
 /// The superclass of class `cls`, none when its first parent is a trait.

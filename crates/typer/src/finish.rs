@@ -102,9 +102,10 @@ impl Units {
         }
         let mut diags = typer.diags;
         if !self.typer_only {
-            diags.items.append(&mut typer.erasure_diags.items);
+            diags.items.append(&mut typer.late.erasure.items);
         }
-        let late_refusal = typer.late_refusals.take().and_then(|late| late.into_iter().next());
+        let late = typer.late.refusals.take().and_then(|late| late.into_iter().next());
+        let late_refusal = late.map(|r| (r.at, r.text));
         let dependencies = expanded.unwrap_or_default();
         let export_diags = self.export_diags.take();
         Ok(Typed { tpd: typer.tpd, root: typed, diags, pickles, dependencies, late_refusal, export_diags })

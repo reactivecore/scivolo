@@ -155,11 +155,11 @@ fn expanded_as_implicit<'a>(
     t: &mut Typer<'a>,
     expanding: impl FnOnce(&mut Typer<'a>) -> TNodeId,
 ) -> Result<TNodeId, Refusal> {
-    let (diags, expansions) = (t.diags.items.len(), t.expansion_errors.len());
+    let (diags, expansions) = (t.diags.items.len(), t.late.expansions.len());
     let expanded = expanding(t);
     if t.diags.items[diags..].iter().any(|d| d.level == Level::Error) {
         t.diags.items.truncate(diags);
-        t.expansion_errors.truncate(expansions);
+        t.late.expansions.truncate(expansions);
         return Err(OTHER_TYPE);
     }
     Ok(expanded)

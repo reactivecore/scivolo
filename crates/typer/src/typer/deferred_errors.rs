@@ -4,7 +4,44 @@
 use super::Typer;
 use crate::tpd::TNodeId;
 use syntax::ast::Span;
-use syntax::diag::{Level, Message};
+use syntax::diag::{Diagnostic, Diagnostics, Level, Message};
+
+/// The errors, diagnostics and refusals noted while typing and reported after it. They are
+/// drained in this order: `post_typer` and `refchecks` after typing, `erasure` behind the
+/// unit's diagnostics, `completion_refusals` before the unit's refusal, then `refusals`.
+#[derive(Default)]
+pub struct LateReports {
+    /// The errors of dotty's `PostTyper`, a `new` of an abstract class, a trait or an abstract
+    /// type, reported after typing if it reported none.
+    pub post_typer: Vec<NotedError>,
+    /// The errors of dotty's `RefChecks`, a class not conforming to a parent's self type or a
+    /// member overriding a final one, reported after typing if it reported none.
+    pub refchecks: Vec<NotedError>,
+    /// The warnings and errors dotty reports after the typer, in erasure.
+    pub erasure: Diagnostics,
+    /// The errors inline expansions and checks with dotty's messages reported.
+    pub expansions: Vec<NotedText>,
+    /// The diagnostics completions reported.
+    pub completion_diags: Vec<Diagnostic>,
+    /// The first construct outside the subset of each completion that met one.
+    pub completion_refusals: Vec<NotedText>,
+    /// If set, the refusals of checks dotty makes in `RefChecks`, which wait for `PrepJSInterop`.
+    pub refusals: Option<Vec<NotedText>>,
+    /// The first construct outside the subset of the latest implicit attempt undone for it.
+    pub undone_unsupported: Option<String>,
+}
+
+/// An error with dotty's message, noted at `at`.
+pub struct NotedError {
+    pub at: Span,
+    pub msg: Message,
+}
+
+/// An error message or a refusal, noted at `at`.
+pub struct NotedText {
+    pub at: Span,
+    pub text: String,
+}
 
 /// How many `PostTyper` and `RefChecks` errors and pending `val` parameter checks were noted at
 /// some point.
@@ -18,22 +55,27 @@ pub struct DeferredMarks {
 impl Typer<'_> {
     /// Notes `PostTyper` error `msg` at `at`, as for `new T` of a trait `T`.
     pub fn post_typer_error(&mut self, at: Span, msg: Message) {
-        self.post_typer_errors.push((at, msg));
+        self.late.post_typer.push(NotedError { at, msg });
+    }
+
+    /// Notes `RefChecks` error `msg` at `at`, as for a member overriding a final one.
+    pub fn refchecks_error(&mut self, at: Span, msg: impl Into<Message>) {
+        self.late.refchecks.push(NotedError { at, msg: msg.into() });
     }
 
     /// Reports the errors of dotty's `PostTyper` noted so far if the first `typed` diagnostics,
     /// those of typing, hold no error.
     pub fn report_post_typer_errors(&mut self, typed: usize) {
-        let noted = std::mem::take(&mut self.post_typer_errors);
+        let noted = std::mem::take(&mut self.late.post_typer);
         if !self.diags.items[..typed].iter().any(|d| d.level == Level::Error) {
-            noted.into_iter().for_each(|(at, msg)| self.error_at(at, msg));
+            noted.into_iter().for_each(|e| self.error_at(e.at, e.msg));
         }
     }
 
     /// Reports the errors of dotty's `RefChecks` noted while typing, if no error was reported
     /// before them.
     pub fn report_refchecks_errors(&mut self) {
-        let noted = std::mem::take(&mut self.refchecks_errors);
+        let noted = std::mem::take(&mut self.late.refchecks);
         self.report_if_no_errors(noted, 0);
     }
 
@@ -41,8 +83,8 @@ impl Typer<'_> {
     /// so far.
     pub fn deferred_marks(&self) -> DeferredMarks {
         DeferredMarks {
-            post_typer: self.post_typer_errors.len(),
-            ref_checks: self.refchecks_errors.len(),
+            post_typer: self.late.post_typer.len(),
+            ref_checks: self.late.refchecks.len(),
             val_params: self.val_param_checks.len(),
         }
     }
@@ -53,27 +95,27 @@ impl Typer<'_> {
     /// those of its `val` parameter checks included, if none was reported.
     pub fn report_deferred_errors_since(&mut self, typed: TNodeId, noted: DeferredMarks, reported: usize) {
         self.check_val_parameter_overrides(noted.val_params);
-        let post_typer: Vec<_> = self.post_typer_errors.drain(noted.post_typer..).collect();
-        let ref_checks: Vec<_> = self.refchecks_errors.drain(noted.ref_checks..).collect();
+        let post_typer: Vec<_> = self.late.post_typer.drain(noted.post_typer..).collect();
+        let ref_checks: Vec<_> = self.late.refchecks.drain(noted.ref_checks..).collect();
         if self.diags.items[reported..].iter().any(|d| d.level == Level::Error) {
             return;
         }
         self.check_variances(typed);
         self.check_applied_types(typed);
         self.check_poly_function_types(typed);
-        for (at, msg) in post_typer {
-            self.error_at(at, msg);
+        for e in post_typer {
+            self.error_at(e.at, e.msg);
         }
         self.report_if_no_errors(ref_checks, reported);
     }
 
     /// Reports `noted` if no error was reported from diagnostic `reported` on.
-    fn report_if_no_errors(&mut self, noted: Vec<(Span, Message)>, reported: usize) {
+    fn report_if_no_errors(&mut self, noted: Vec<NotedError>, reported: usize) {
         if self.diags.items[reported..].iter().any(|d| d.level == Level::Error) {
             return;
         }
-        for (at, msg) in noted {
-            self.error_at(at, msg);
+        for e in noted {
+            self.error_at(e.at, e.msg);
         }
     }
 }
