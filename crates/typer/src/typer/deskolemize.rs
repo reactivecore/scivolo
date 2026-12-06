@@ -222,13 +222,8 @@ pub fn skolems_widened(u: &mut Universe, t: TypeId) -> Option<TypeId> {
 }
 
 /// Whether `t` has a skolem in it.
-pub fn has_skolem(u: &mut Universe, t: TypeId) -> bool {
-    let mut found = false;
-    u.map_type(t, &mut |u, part| {
-        found |= is_skolem(u, part);
-        None
-    });
-    found
+pub fn has_skolem(u: &Universe, t: TypeId) -> bool {
+    u.any_part(t, &mut |u, part| is_skolem(u, part))
 }
 
 fn is_skolem(u: &Universe, t: TypeId) -> bool {

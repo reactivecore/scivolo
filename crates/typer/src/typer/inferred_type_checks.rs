@@ -21,11 +21,10 @@ impl Typer<'_> {
         }
         let tpe = self.tpd.tpe(tpt);
         let mut parts: Vec<TypeId> = Vec::new();
-        self.u.map_type(tpe, &mut |u, part| {
+        self.u.for_each_part(tpe, &mut |u, part| {
             if u.applied(part).is_some() {
                 parts.push(part);
             }
-            None
         });
 
         let span = self.tpd.span(tpt);
@@ -45,13 +44,8 @@ impl Typer<'_> {
 }
 
 /// Tells whether `t` refers to a parameter of a type lambda or polymorphic type.
-pub fn has_lambda_param(u: &mut Universe, t: TypeId) -> bool {
-    let mut found = false;
-    u.map_type(t, &mut |u, part| {
-        found |= matches!(u.ty(part), Type::Param(..) | Type::Local(..));
-        None
-    });
-    found
+pub fn has_lambda_param(u: &Universe, t: TypeId) -> bool {
+    u.any_part(t, &mut |u, part| matches!(u.ty(part), Type::Param(..) | Type::Local(..)))
 }
 
 /// Tells whether `t` is a type tree the typer inferred where the source gives none: of zero
