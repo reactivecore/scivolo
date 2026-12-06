@@ -18,9 +18,8 @@ pub fn accessor_span(t: &Typer<'_>, host: SymbolId, accessed: SymbolId, span: Sp
     };
     let point = t.ast.span(d).point();
     let Some(&host_def) = t.syms.def_trees.get(&host) else { return Span::at(point) };
-    let start = |file: usize| file.checked_sub(1).map_or(0, |i| t.files.starts[i]);
     let (from, to) = (t.file_of(Span::at(point)), t.file_of(t.ast.span(host_def)));
-    let offset = point - start(from) + start(to);
+    let offset = point - t.files.start(from) + t.files.start(to);
     Span::at(t.files.starts.get(to).map_or(offset, |&next| offset.min(next - 1)))
 }
 

@@ -63,7 +63,7 @@ impl Typer<'_> {
     /// Determines the 1-based line of the point of typed tree `t` in its source file, 0 if unknown.
     fn line_of(&self, t: TNodeId) -> usize {
         let at = self.tpd.span(t).in_own_source().without_inlined_call();
-        let start = self.file_of(at).checked_sub(1).map_or(0, |f| self.files.starts[f]);
+        let start = self.files.start(self.file_of(at));
         self.ast.line(at.point(), start).unwrap_or(0)
     }
 }

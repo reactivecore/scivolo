@@ -1,30 +1,20 @@
 //! What follows typing a unit: annotations, type variables, synthetic members, inline calls and
 //! the checks after them.
 
-use crate::Typer;
 use crate::inlining::Lent;
 use crate::pickle::Pickled;
 use crate::sbt::{Dependencies, ExtractApi, ExtractDependencies};
 use crate::tpd::TNodeId;
 use crate::{Fallback, Typed, Units};
+use crate::{SourceFiles, Typer};
 use syntax::ast::Span;
 use syntax::diag::{Diagnostic, Diagnostics, Level};
 
-/// Adds the synthetic members of the classes of typed unit `root` of files `UnitFiles` (dotty's
+/// Adds the synthetic members of the classes of typed unit `root` of files `SourceFiles` (dotty's
 /// `SyntheticMembers` as PostTyper runs it), on Scala.js also the exporters of `PrepJSInterop`
 /// with the diagnostics of their exports; or why it cannot.
 pub type SyntheticMembers =
-    fn(Lent<'_>, TNodeId, UnitFiles<'_>) -> Result<Option<Diagnostics>, (Span, String)>;
-
-/// The files of a unit.
-pub struct UnitFiles<'a> {
-    /// The offsets they start at, but the first.
-    pub starts: &'a [syntax::source::Offset],
-    /// Their settings, in order.
-    pub cfgs: &'a [syntax::config::Config],
-    /// Their sources at their offsets, if the unit is pickled.
-    pub sources: &'a [(syntax::source::SourceFile, syntax::source::Offset)],
-}
+    fn(Lent<'_>, TNodeId, &SourceFiles) -> Result<Option<Diagnostics>, (Span, String)>;
 
 /// Wraps typed source files `files` in a package clause of the root package.
 pub fn root_package(typer: &mut Typer, files: &[TNodeId]) -> TNodeId {
@@ -132,9 +122,7 @@ impl Units {
         }
         if let Some(root) = self.kept_root(typer, typed, files) {
             let lent = (&mut *typer.u, &mut typer.tpd, &mut *typer.names, &mut *typer.fresh);
-            let unit = &typer.files;
-            let files = UnitFiles { starts: &unit.starts, cfgs: &unit.cfgs, sources: &unit.sources };
-            match self.synthetic_members.map_or(Ok(None), |add| add(lent, root, files)) {
+            match self.synthetic_members.map_or(Ok(None), |add| add(lent, root, &typer.files)) {
                 Ok(diags) => self.export_diags = diags,
                 Err((at, what)) => {
                     typer.unsupported_at(at, &what);
@@ -179,7 +167,7 @@ impl Units {
             |&(at, _): &(Span, String)| (at.exists() && !at.is_in_other_source()).then(|| typer.file_of(at));
         let mut refused = self.refused.iter().map(in_file).collect::<Option<Vec<usize>>>()?;
         let errors = typer.diags.items.iter().filter(|d| d.level == Level::Error);
-        let error_file = |d: &Diagnostic| d.offset.map(|o| typer.files.starts.partition_point(|&s| s <= o));
+        let error_file = |d: &Diagnostic| d.offset.map(|o| typer.files.file_at(o));
         refused.extend(errors.map(error_file).collect::<Option<Vec<usize>>>()?);
         let kept: Vec<TNodeId> =
             files.iter().copied().filter(|&f| !refused.contains(&typer.file_of(typer.tpd.span(f)))).collect();

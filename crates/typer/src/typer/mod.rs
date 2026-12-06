@@ -254,7 +254,7 @@ mod shown_types;
 mod signature_polymorphic;
 pub(crate) mod simplify;
 mod small_tuples;
-mod source_files;
+pub(crate) mod source_files;
 mod source_splices;
 mod splice_patterns;
 mod spliced_args;
@@ -685,7 +685,7 @@ impl<'a> Typer<'a> {
 
     /// The index of the source file of the unit that `span` is in.
     pub fn file_of(&self, span: Span) -> usize {
-        self.files.starts.partition_point(|&s| s <= span.in_own_source().without_inlined_call().start())
+        self.files.file_at(span.in_own_source().without_inlined_call().start())
     }
 
     pub fn typed(&mut self, id: NodeId, pt: Pt, ctx: Ctx) -> TNodeId {

@@ -107,7 +107,7 @@ fn located_def(t: &mut Typer<'_>, def: SymbolId) -> Option<(String, usize, Span)
     }
     let tree = *t.syms.def_trees.get(&def)?;
     let span = t.ast.span(tree);
-    let start = t.file_of(span).checked_sub(1).map_or(0, |f| t.files.starts[f]);
+    let start = t.files.start(t.file_of(span));
     let line = t.ast.line(span.point(), start)?;
 
     let info = t.u.info(def);

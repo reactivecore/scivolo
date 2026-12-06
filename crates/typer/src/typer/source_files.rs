@@ -16,3 +16,15 @@ pub struct SourceFiles {
     /// The index of the source file whose settings are in use.
     pub current: usize,
 }
+
+impl SourceFiles {
+    /// Determines the index of the source file that offset `at` lies in.
+    pub fn file_at(&self, at: Offset) -> usize {
+        self.starts.partition_point(|&s| s <= at)
+    }
+
+    /// Determines the offset source file `file` starts at.
+    pub fn start(&self, file: usize) -> Offset {
+        file.checked_sub(1).map_or(0, |f| self.starts[f])
+    }
+}

@@ -456,7 +456,7 @@ pub fn typer_units() -> typer::Units {
 fn synthetic_members(
     lent: Lent<'_>,
     root: TNodeId,
-    files: typer::UnitFiles<'_>,
+    files: &typer::SourceFiles,
 ) -> std::result::Result<Option<Diagnostics>, (Span, String)> {
     let (u, tpd, names, fresh) = lent;
     let sources = Sources::new(files.sources.iter().map(|(f, _)| f)).map_err(|what| (Span::NONE, what))?;
@@ -464,7 +464,7 @@ fn synthetic_members(
         .and_then(|mut l| {
             l.before_inlining = true;
             l.capture_checked = files.cfgs.iter().map(|c| c.features.capture_checking()).collect();
-            l.record_files(root, files.starts);
+            l.record_files(root, &files.starts);
             phases::synthetic::add_all(&mut l, root)?;
             if !l.u.scala_js {
                 return Ok(None);
