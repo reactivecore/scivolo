@@ -62,7 +62,7 @@ impl Universe {
     fn decls_changed(&mut self, owner: SymbolId) {
         self.by_name.remove(&owner);
         if self.symbol(owner).kind == Kind::Package {
-            self.class_file_misses.retain(|&(pkg, _)| pkg != owner);
+            self.loaders.class_file_misses.retain(|&(pkg, _)| pkg != owner);
         }
         self.this_types.remove(&owner);
         let params = self.symbol(owner).decls.iter().filter(|&&d| self.symbol(d).kind == Kind::TypeParam);

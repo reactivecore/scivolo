@@ -82,12 +82,12 @@ pub fn enter(u: &mut Universe, member: SymbolId, annotations: &[Annotation]) {
     } else {
         return;
     };
-    u.classfile_nullness.insert(member, nullness);
+    u.loaders.classfile_nullness.insert(member, nullness);
 }
 
 impl Universe {
     /// The nullness the annotations of `member`, a member entered from a class file, give it.
     pub fn classfile_nullness(&self, member: SymbolId) -> Option<Nullness> {
-        self.classfile_nullness.get(&member).copied()
+        self.loaders.classfile_nullness.get(&member).copied()
     }
 }

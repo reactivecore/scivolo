@@ -12,6 +12,7 @@ mod javalib;
 mod jdk_api;
 mod jdk_finality;
 mod jdk_parents;
+mod loaders;
 mod method_type;
 mod nullness;
 mod params;
@@ -23,6 +24,7 @@ mod visibility;
 pub use annotation::Retention;
 pub use classpath::JavaClasses;
 pub use java_sources::{JavaSources, SourceAnnotation, SourceArg, WrittenSignatures, WrittenType};
+pub use loaders::Loaders;
 pub use nullness::Nullness;
 pub use signature_polymorphic::SignaturePolymorphic;
 
@@ -35,9 +37,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 impl Universe {
     /// Makes the JDK's packages and classes the library lacks known from `jdk`'s class files.
     pub fn set_jdk(&mut self, jdk: classfile::Jdk) {
-        self.jdk = Some(Arc::new(Mutex::new(jdk)));
-        self.jdk_classes.clear();
-        self.class_file_misses.clear();
+        self.loaders.jdk = Some(Arc::new(Mutex::new(jdk)));
+        self.loaders.jdk_classes.clear();
+        self.loaders.class_file_misses.clear();
     }
 
     /// Makes the JVM the target of the compilation.
@@ -63,7 +65,7 @@ impl Universe {
 
     /// Tells whether `set_jdk` gave a JDK.
     pub fn has_jdk(&self) -> bool {
-        self.jdk.is_some()
+        self.loaders.jdk.is_some()
     }
 
     /// Reads the class of internal name `name` from the JDK `set_jdk` gave, none without one or
@@ -81,14 +83,14 @@ impl Universe {
 
     /// Runs `read` on the JDK `set_jdk` gave, which a universe shares with its forks.
     fn with_jdk<R>(&self, read: impl FnOnce(&mut classfile::Jdk) -> R) -> Option<R> {
-        Some(read(&mut self.jdk.as_ref()?.lock().unwrap_or_else(PoisonError::into_inner)))
+        Some(read(&mut self.loaders.jdk.as_ref()?.lock().unwrap_or_else(PoisonError::into_inner)))
     }
 
     /// Package or public class `name` of package `pkg` (an object `C$` stands for its class `C`)
     /// entered from the JDK, if the universe has a JDK, `pkg` is in one of the JDK's root
     /// packages, and the package lacks the class and its object, with its nested classes.
     pub fn jdk_decl(&mut self, pkg: SymbolId, name: crate::NameId) -> Vec<SymbolId> {
-        if self.jdk.is_none() {
+        if self.loaders.jdk.is_none() {
             return Vec::new();
         }
         let name = self.name(name).to_owned();
@@ -120,37 +122,38 @@ impl Universe {
     /// Whether `s` is a class, object or object's class entered from a class file of the JDK or
     /// a jar.
     pub fn is_from_classfile(&self, s: SymbolId) -> bool {
-        self.classfile_classes.contains(&s)
+        self.loaders.classfile_classes.contains(&s)
     }
 
     /// Whether `s` is a class, object or member entered from a class file (dotty's `JavaDefined`).
     pub fn is_java_defined(&self, s: SymbolId) -> bool {
-        self.classfile_classes.contains(&s) || self.classfile_descriptors.contains_key(&s)
+        self.loaders.classfile_classes.contains(&s) || self.loaders.classfile_descriptors.contains_key(&s)
     }
 
     /// Whether value `s` may be an enum constant as far as class files say: not a field entered
     /// from one without `ACC_ENUM` (dotty's `JavaEnumValue`).
     pub fn may_be_enum_constant(&self, s: SymbolId) -> bool {
-        !self.classfile_descriptors.contains_key(&s) || self.classfile_enum_fields.contains(&s)
+        !self.loaders.classfile_descriptors.contains_key(&s)
+            || self.loaders.classfile_enum_fields.contains(&s)
     }
 
     /// The retention of `c` if it is an annotation class entered from a JDK class file.
     pub fn classfile_retention(&self, c: SymbolId) -> Option<Retention> {
-        self.classfile_annotations.get(&c).copied()
+        self.loaders.classfile_annotations.get(&c).copied()
     }
 
     /// Whether `s` is a concrete member or an object entered from a JDK class file or a Scala 2
     /// pickle.
     pub fn is_concrete_classfile_member(&self, s: SymbolId) -> bool {
         let pickled = self.symbol(s).owner.is_some_and(|o| self.is_pickled(o));
-        (self.classfile_descriptors.contains_key(&s) || pickled) && !self.is_deferred(s)
-            || self.classfile_classes.contains(&s)
+        (self.loaders.classfile_descriptors.contains_key(&s) || pickled) && !self.is_deferred(s)
+            || self.loaders.classfile_classes.contains(&s)
     }
 
     /// The erasure of method `def` entered from a JDK class file, its descriptor's; a
     /// constructor's result its class.
     pub fn classfile_erasure(&self, def: SymbolId) -> Option<(Vec<Erased>, Erased)> {
-        let (params, result) = descriptor_erasure(self.classfile_descriptors.get(&def)?)?;
+        let (params, result) = descriptor_erasure(self.loaders.classfile_descriptors.get(&def)?)?;
         let owner = self.symbol(def).owner?;
         let result = match self.symbol(def).name == nme::CONSTRUCTOR && self.symbol(owner).kind == Kind::Class
         {

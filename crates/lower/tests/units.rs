@@ -632,28 +632,28 @@ fn match_types_reduce_by_the_rules_of_the_code_at_hand() {
     let reduced = u.try_normalize(t).map(|r| u.show(r));
     assert!(reduced.is_some_and(|r| r.contains("Functor") && r.contains("List")), "a 3.3 reduction");
     u.match_type_rules = tasty::MatchTypeRules::Both;
-    u.reductions_exhausted = false;
+    u.budgets.reductions_exhausted = false;
     assert_eq!(u.try_normalize(t), None, "differing rules refused");
-    assert!(u.reductions_exhausted);
+    assert!(u.budgets.reductions_exhausted);
 
     let dummy_class = u.class_symbol(dummy).unwrap();
     for _ in 0..2 {
         assert_eq!(u.base_type(t, dummy_class), None);
     }
-    u.reductions_exhausted = false;
+    u.budgets.reductions_exhausted = false;
     assert_eq!(u.base_type(t, dummy_class), None);
-    assert!(u.reductions_exhausted, "a remembered base type hides the refused reduction");
+    assert!(u.budgets.reductions_exhausted, "a remembered base type hides the refused reduction");
 }
 
 #[test]
 fn an_alias_refused_in_an_earlier_unit_does_not_refuse_the_next() {
     let Some(jars) = jars() else { return };
     let mut u = Universe::open(&jars).unwrap();
-    u.aliases_exhausted = true;
-    u.alias_depth = 3;
+    u.budgets.aliases_exhausted = true;
+    u.budgets.alias_depth = 3;
     let sources = [SourceFile::new("a.scala", "object A { type T = Int; val x: T = 1 }\n")];
     lower::compile_sources(&mut u, &sources, Config::from_options(&[]), None).map_err(|r| r.what).unwrap();
-    assert!(!u.aliases_exhausted);
+    assert!(!u.budgets.aliases_exhausted);
 }
 
 #[test]

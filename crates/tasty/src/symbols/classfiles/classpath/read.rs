@@ -30,7 +30,7 @@ pub fn enter(u: &mut Universe, owner: SymbolId, name: &str, info: &ClassInfo, ac
 /// none if they lack it, it is no class file, or it is refused, which counts as a refused lookup:
 /// a class file compiled from Scala, or a Java source's class of a name not found.
 pub fn java_class(u: &mut Universe, internal: &str) -> Option<Arc<ClassInfo>> {
-    let classes = u.java_classes.as_mut()?;
+    let classes = u.loaders.java_classes.as_mut()?;
     if !classes.read.contains_key(internal) {
         let info = if classes.sources.declares(internal) {
             let sources = classes.sources.clone();
@@ -45,21 +45,21 @@ pub fn java_class(u: &mut Universe, internal: &str) -> Option<Arc<ClassInfo>> {
                     Err(format!("Scala 3 class file `{}` of a jar without its TASTy file", dotted(internal)))
                 }
                 Some((Some(Scala::Pickle(pickle)), _)) => {
-                    u.java_classes.as_mut()?.pickles.insert(internal.to_owned(), pickle);
+                    u.loaders.java_classes.as_mut()?.pickles.insert(internal.to_owned(), pickle);
                     Ok(None)
                 }
                 Some((Some(Scala::Artifact), _)) => Ok(None),
                 info => Ok(info.map(|(_, i)| i)),
             }
         };
-        let classes = u.java_classes.as_mut()?;
+        let classes = u.loaders.java_classes.as_mut()?;
         let info = info.unwrap_or_else(|e| {
             classes.refused.insert(internal.to_owned(), e);
             None
         });
         classes.read.insert(internal.to_owned(), info.map(Arc::new));
     }
-    let classes = u.java_classes.as_mut()?;
+    let classes = u.loaders.java_classes.as_mut()?;
     if let Some(refusal) = classes.refused.get(internal) {
         classes.refused_lookups.count += 1;
         classes.refused_lookups.last.clone_from(refusal);
