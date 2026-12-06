@@ -246,7 +246,7 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// right-hand side is a context closure is annotated `ContextResultCount` before its other
 /// annotations (contextresults.scala), a method with a `throws` result a context closure whose
 /// parameter has the unique name `x$1` of separator `contextual$` and a type whose `@ErasedParam`
-/// has no position, and a `try` its `canThrow$1` capability at the body's span and the body's
+/// has no position, and a `try` its `canThrow$1` capability at the body's span as written, also an infix one, and the body's
 /// `apply` signed (canthrow.scala), and the `@uncheckedVariance` of a default getter's type
 /// sits at the getter, also in a value lifted from its call, the `@RuntimeChecked` of a pattern
 /// definition's selector over the selector as written, `x op= (e)` and `xs(i) = (e)` with the

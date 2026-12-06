@@ -57,7 +57,7 @@ impl Typer<'_> {
             TName { name: self.fresh_name(span, "", names::name_kinds::CAN_THROW_EVIDENCE), is_type: false };
         let mods = self.ast.mods(Modifiers::with_flags(f::GIVEN.or(f::FINAL).or(f::ERASED)));
         let given = self.ast.node(Tree::ValDef { name, tpt, rhs: Some(rhs), mods });
-        self.ast.with_span(given, self.ast.span(expr));
+        self.ast.with_span(given, self.ast.written_span(expr));
         let stats = self.ast.list(&[given]);
         let block = self.ast.node(Tree::Block { stats, expr: Some(expr) });
         self.ast.with_span(block, span);
