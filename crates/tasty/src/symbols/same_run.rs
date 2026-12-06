@@ -4,7 +4,7 @@ impl super::Universe {
     /// Makes the classes of jar `jar` (an index) compiled in the same run as the sources, as when
     /// the sources are scalalib's and the jar Scala's library.
     pub fn set_same_run_jar(&mut self, jar: usize) {
-        self.same_run_jar = Some(jar);
+        self.class_path.same_run_jar = Some(jar);
         self.modes.compiles_scala_library = true;
     }
 
@@ -26,6 +26,6 @@ impl super::Universe {
             return true;
         }
         let path = &self.loaded(file).path;
-        self.same_run_jar.is_some_and(|jar| self.library.jar_of(path) == Some(jar))
+        self.class_path.same_run_jar.is_some_and(|jar| self.library.jar_of(path) == Some(jar))
     }
 }

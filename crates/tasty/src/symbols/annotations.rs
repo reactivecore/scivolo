@@ -3,11 +3,30 @@
 
 use super::entries::{annotations, first_int, first_string, names_ref};
 use super::{FileId, SymbolId, Universe};
+use crate::shared_map::SharedMap;
 use crate::tags::NEW;
 use crate::{Ast, NodeId, View, view};
 
 /// How many aliases the type of an annotation is followed through for its meta-annotations.
 const MAX_META_ALIASES: u32 = 64;
+
+/// The annotations and access qualifiers recorded for the symbols defined outside TASTy; a fork
+/// copies them as one value.
+#[derive(Clone, Default)]
+pub struct Annotations {
+    /// The annotation classes of each symbol.
+    pub classes: SharedMap<SymbolId, Vec<SymbolId>>,
+    /// The string literal that is the only argument of each such annotation, by symbol and class.
+    pub strings: SharedMap<(SymbolId, SymbolId), Vec<Option<String>>>,
+    /// The symbol the path that is the first argument of each such annotation of a pickle refers
+    /// to, by symbol and class.
+    pub paths: SharedMap<(SymbolId, SymbolId), SymbolId>,
+    /// The `scala.annotation.meta` classes meta-annotating each such annotation, by symbol and
+    /// class.
+    pub metas: SharedMap<(SymbolId, SymbolId), Vec<SymbolId>>,
+    /// The class or package `q` of `private[q]` or `protected[q]` of each symbol.
+    pub access_qualifiers: SharedMap<SymbolId, SymbolId>,
+}
 
 /// The type tree of the `new` constructor call `call` applies, if it is one.
 fn created_type(ast: &Ast, mut call: NodeId) -> Option<NodeId> {
@@ -25,7 +44,7 @@ fn created_type(ast: &Ast, mut call: NodeId) -> Option<NodeId> {
 impl Universe {
     /// Records that an annotation of class `class` annotates `sym`, a symbol defined outside TASTy.
     pub fn annotate(&mut self, sym: SymbolId, class: SymbolId) {
-        let classes = self.annotations.get_or_insert_with(sym, Vec::new);
+        let classes = self.annotations.classes.get_or_insert_with(sym, Vec::new);
         if !classes.contains(&class) {
             classes.push(class);
         }
@@ -33,7 +52,7 @@ impl Universe {
 
     /// The annotation classes recorded for `sym`, a symbol defined outside TASTy, in order.
     pub fn annotations(&self, sym: SymbolId) -> &[SymbolId] {
-        self.annotations.get(&sym).map_or(&[], Vec::as_slice)
+        self.annotations.classes.get(&sym).map_or(&[], Vec::as_slice)
     }
 
     /// Whether an annotation of the class with full name `full` annotates `sym`.
@@ -52,18 +71,18 @@ impl Universe {
     /// Records one more annotation with arguments of class `class` on `sym`, a symbol defined
     /// outside TASTy, with `arg` if a string literal is its only argument.
     pub fn annotate_string(&mut self, sym: SymbolId, class: SymbolId, arg: Option<String>) {
-        self.annotation_strings.get_or_insert_with((sym, class), Vec::new).push(arg);
+        self.annotations.strings.get_or_insert_with((sym, class), Vec::new).push(arg);
     }
 
     /// The string literal arguments recorded for the annotations of class `class` on `sym`, one
     /// per annotation with arguments, in order.
     pub fn annotation_strings(&self, sym: SymbolId, class: SymbolId) -> &[Option<String>] {
-        self.annotation_strings.get(&(sym, class)).map_or(&[], Vec::as_slice)
+        self.annotations.strings.get(&(sym, class)).map_or(&[], Vec::as_slice)
     }
 
     /// Records meta-annotation class `meta` on an annotation of class `class` on `sym`.
     pub fn annotate_meta(&mut self, sym: SymbolId, class: SymbolId, meta: SymbolId) {
-        let metas = self.annotation_metas.get_or_insert_with((sym, class), Vec::new);
+        let metas = self.annotations.metas.get_or_insert_with((sym, class), Vec::new);
         if !metas.contains(&meta) {
             metas.push(meta);
         }
@@ -84,7 +103,7 @@ impl Universe {
             None => {
                 let recorded = self.annotations(sym).iter();
                 recorded
-                    .map(|&c| (c, self.annotation_metas.get(&(sym, c)).cloned().unwrap_or_default()))
+                    .map(|&c| (c, self.annotations.metas.get(&(sym, c)).cloned().unwrap_or_default()))
                     .collect()
             }
         };
@@ -128,7 +147,7 @@ impl Universe {
     /// Records that the first argument of an annotation of class `class` on `sym`, a symbol of a
     /// pickle, is a path referring to `path`.
     pub fn annotate_path(&mut self, sym: SymbolId, class: SymbolId, path: SymbolId) {
-        self.annotation_paths.insert((sym, class), path);
+        self.annotations.paths.insert((sym, class), path);
     }
 
     /// The symbol the first argument of the annotation of the class with full name `full` on
@@ -137,7 +156,7 @@ impl Universe {
     pub fn annotation_path_arg(&mut self, sym: SymbolId, full: &str) -> Option<SymbolId> {
         if self.symbol(sym).tree.is_none() {
             let class = self.annotations(sym).iter().copied().find(|&c| self.full_name(c) == full)?;
-            return self.annotation_paths.get(&(sym, class)).copied();
+            return self.annotations.paths.get(&(sym, class)).copied();
         }
         let (file, call) = self.annotation_call(sym, full)?;
         let (ast, _) = self.file(file);
@@ -178,8 +197,8 @@ impl Universe {
         for arg in self.annotation_strings(from, class).to_vec() {
             self.annotate_string(to, class, arg);
         }
-        if let Some(metas) = self.annotation_metas.get(&(from, class)).cloned() {
-            self.annotation_metas.get_or_insert_with((to, class), Vec::new).extend(metas);
+        if let Some(metas) = self.annotations.metas.get(&(from, class)).cloned() {
+            self.annotations.metas.get_or_insert_with((to, class), Vec::new).extend(metas);
         }
     }
 
