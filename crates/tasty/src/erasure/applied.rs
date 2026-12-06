@@ -95,13 +95,13 @@ impl Universe {
         if self.is_generic(elem) {
             return object();
         }
-        if self.erasure_exhausted || self.erased_array_depth == MAX_ARRAY_DIMENSIONS {
-            self.erasure_exhausted = true;
+        if self.budgets.erasure_exhausted || self.budgets.erased_array_depth == MAX_ARRAY_DIMENSIONS {
+            self.budgets.erasure_exhausted = true;
             return object();
         }
-        self.erased_array_depth += 1;
+        self.budgets.erased_array_depth += 1;
         let erased = self.erase_boxed(elem);
-        self.erased_array_depth -= 1;
+        self.budgets.erased_array_depth -= 1;
         Erased::Array(Box::new(match erased {
             Erased::Unit if wildcard => return object(),
             Erased::Unit => Erased::boxed_unit(),

@@ -7,6 +7,7 @@ mod any_members;
 mod arena;
 mod base_types;
 mod bodies;
+mod budgets;
 mod builtin;
 mod children;
 mod class_access;
@@ -78,6 +79,7 @@ use std::io;
 use std::sync::Arc;
 
 pub use bodies::BodyInfo;
+pub use budgets::Budgets;
 pub use builtin::{ANY, NOTHING};
 pub use classfiles::{JavaSources, Retention, SourceAnnotation, SourceArg, WrittenSignatures, WrittenType};
 pub use companions::{module_class_name, module_name};
@@ -200,12 +202,8 @@ pub struct Universe {
     null_mode: crate::NullMode,
     /// Whether comparisons check a type argument's bounds or a self type.
     checks_bounds_or_self_type: bool,
-    /// How many array types `erase` is inside of.
-    pub erased_array_depth: u32,
-    /// Whether `erase` met an array type of itself.
-    pub erasure_exhausted: bool,
-    /// How many comparisons succeeded through a reference lifted to an object's `this`.
-    opaque_lifts: u64,
+    /// The counters and refusals of the bounded computations.
+    pub budgets: Budgets,
     /// Whether the sources compiled are javalib's, whose TASTy classes are then Scala classes.
     javalib_sources: bool,
     /// Whether javalib's members that JDK 17 lacks are left out where only the JDK API's are seen.
@@ -224,9 +222,6 @@ pub struct Universe {
     resolving: u32,
     /// The intersections and unions whose base types `base_type` is merging, with the base class.
     merging_bases: SharedSet<(TypeId, SymbolId)>,
-    /// How many base type computations were cut short: by the same merge in progress or by
-    /// `base_types::MAX_DEPTH`.
-    base_type_cuts: u64,
     /// The base class of a cycle through the parents of a source class, until it is reported.
     cyclic_base_class: Option<SymbolId>,
     defn: Defn,
@@ -238,20 +233,8 @@ pub struct Universe {
     structural_lambdas: SharedSet<Binder>,
     unions: Unions,
     joint_members: joint::JointMembers,
-    /// How many steps comparisons have taken computing atoms and `Nothing`-ness.
-    pub subtype_steps: u64,
     /// How many match type reductions are in progress, over all comparisons.
     pub reducing: u32,
-    /// How many more reductions the outermost reduction in progress may start.
-    pub reductions_left: u32,
-    /// Whether a reduction was refused: over a budget, or reaching its own match type again.
-    pub reductions_exhausted: bool,
-    /// How many `referenced_alias` calls are in progress.
-    pub alias_depth: u32,
-    /// Whether `referenced_alias` refused to follow an alias, too deep inside others.
-    pub aliases_exhausted: bool,
-    /// Whether a comparison gave up nested deeper than `subtype::MAX_DEPTH`.
-    pub subtypes_exhausted: bool,
     /// The class type parameters, by prefix, whose `wildcard_param_alias` is being computed.
     pub wildcard_aliasing: Vec<(TypeId, SymbolId)>,
     /// How the cases of match types are matched, by the source version of the code at hand.

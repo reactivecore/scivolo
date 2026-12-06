@@ -93,15 +93,15 @@ impl Cmp<'_> {
         match *self.u.ty(n) {
             Type::Match { .. } => {
                 if self.normalizing.contains(&n) || self.normalizing.len() >= MAX_NORMALIZING {
-                    self.u.reductions_exhausted = true;
+                    self.u.budgets.reductions_exhausted = true;
                     return None;
                 }
-                let exhausted = std::mem::take(&mut self.u.reductions_exhausted);
+                let exhausted = std::mem::take(&mut self.u.budgets.reductions_exhausted);
                 self.normalizing.push(n);
                 let normal = self.reduced(n).map(|reduced| self.normal(reduced));
                 self.normalizing.pop();
-                let refused = self.u.reductions_exhausted;
-                self.u.reductions_exhausted |= exhausted;
+                let refused = self.u.budgets.reductions_exhausted;
+                self.u.budgets.reductions_exhausted |= exhausted;
                 normal.filter(|_| !refused)
             }
             _ => self.fold_compiletime(n),
@@ -169,15 +169,15 @@ impl Cmp<'_> {
     pub fn reduced(&mut self, m: TypeId) -> Option<TypeId> {
         let Type::Match { scrutinee, cases, .. } = *self.u.ty(m) else { return None };
         if self.u.reducing == 0 {
-            self.u.reductions_left = MAX_TOTAL_REDUCTIONS;
+            self.u.budgets.reductions_left = MAX_TOTAL_REDUCTIONS;
         }
-        if self.u.reductions_left == 0 || self.reductions >= MAX_REDUCTIONS {
-            self.u.reductions_exhausted = true;
+        if self.u.budgets.reductions_left == 0 || self.reductions >= MAX_REDUCTIONS {
+            self.u.budgets.reductions_exhausted = true;
             return None;
         }
         self.reductions += 1;
         self.u.reducing += 1;
-        self.u.reductions_left -= 1;
+        self.u.budgets.reductions_left -= 1;
         let frozen = std::mem::replace(&mut self.frozen, true);
         let scrutinee = self.u.dealias(scrutinee);
         let scrutinee = self.fixed(scrutinee);

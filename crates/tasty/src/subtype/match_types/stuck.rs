@@ -31,9 +31,9 @@ impl Cmp<'_> {
         let Some(m) = self.underlying_normalizable(t) else { return false };
         let Type::Match { scrutinee, cases, .. } = *self.u.ty(m) else { return false };
         if self.u.reducing == 0 {
-            self.u.reductions_left = MAX_TOTAL_REDUCTIONS;
+            self.u.budgets.reductions_left = MAX_TOTAL_REDUCTIONS;
         }
-        let exhausted = std::mem::take(&mut self.u.reductions_exhausted);
+        let exhausted = std::mem::take(&mut self.u.budgets.reductions_exhausted);
         self.u.reducing += 1;
         let frozen = std::mem::replace(&mut self.frozen, true);
 
@@ -63,7 +63,7 @@ impl Cmp<'_> {
 
         self.frozen = frozen;
         self.u.reducing -= 1;
-        let refused = std::mem::replace(&mut self.u.reductions_exhausted, exhausted);
+        let refused = std::mem::replace(&mut self.u.budgets.reductions_exhausted, exhausted);
         stuck && !refused
     }
 

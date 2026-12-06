@@ -28,13 +28,15 @@ impl Universe {
     /// abstract type member. `None` for classes and abstract types, and, with
     /// `aliases_exhausted` set, inside `MAX_NESTED_ALIASES` calls; once set, `None` inside any.
     pub fn referenced_alias(&mut self, t: TypeId) -> Option<TypeId> {
-        if self.alias_depth >= MAX_NESTED_ALIASES || (self.aliases_exhausted && self.alias_depth > 0) {
-            self.aliases_exhausted = true;
+        if self.budgets.alias_depth >= MAX_NESTED_ALIASES
+            || (self.budgets.aliases_exhausted && self.budgets.alias_depth > 0)
+        {
+            self.budgets.aliases_exhausted = true;
             return None;
         }
-        self.alias_depth += 1;
+        self.budgets.alias_depth += 1;
         let alias = self.referenced_alias_within(t);
-        self.alias_depth -= 1;
+        self.budgets.alias_depth -= 1;
         alias
     }
 
