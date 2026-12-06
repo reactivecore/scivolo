@@ -28,22 +28,22 @@ impl Universe {
 
     /// Sets how comparisons treat `Null`; the previous mode.
     pub fn set_null_mode(&mut self, mode: crate::NullMode) -> crate::NullMode {
-        std::mem::replace(&mut self.null_mode, mode)
+        std::mem::replace(&mut self.modes.null_mode, mode)
     }
 
     pub fn null_mode(&self) -> crate::NullMode {
-        self.null_mode
+        self.modes.null_mode
     }
 
     /// Sets whether comparisons check a type argument's bounds or a self type (dotty's
     /// `Mode.CheckBoundsOrSelfType`); the previous setting.
     pub fn set_checks_bounds_or_self_type(&mut self, on: bool) -> bool {
-        std::mem::replace(&mut self.checks_bounds_or_self_type, on)
+        std::mem::replace(&mut self.modes.checks_bounds_or_self_type, on)
     }
 
     /// Tells whether comparisons check a type argument's bounds or a self type.
     pub fn checks_bounds_or_self_type(&self) -> bool {
-        self.checks_bounds_or_self_type
+        self.modes.checks_bounds_or_self_type
     }
 
     /// How many comparisons succeeded through a lifted reference (dotty's `opaquesUsed`).
@@ -76,7 +76,7 @@ impl Universe {
     /// Whether `s` is an opaque type read from TASTy, abstract until opaque types are elided.
     pub fn is_hidden_opaque(&self, s: SymbolId) -> bool {
         let sym = self.symbol(s);
-        sym.kind == Kind::Type && sym.flags.has(OPAQUE) && sym.tree.is_some() && !self.opaques_elided
+        sym.kind == Kind::Type && sym.flags.has(OPAQUE) && sym.tree.is_some() && !self.modes.opaques_elided
     }
 
     /// Determines the right-hand side of the opaque type read from TASTy that `prefix` widens to,
@@ -134,7 +134,7 @@ impl Universe {
             return None;
         }
         let alias = *self.opaque_aliases.get(&s)?;
-        if self.opaques_elided {
+        if self.modes.opaques_elided {
             return Some(alias);
         }
         let c = self.this_of(prefix?)?;

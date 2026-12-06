@@ -117,9 +117,9 @@ impl Typer<'_> {
             self.dollar_names_warned = v.is_at_least(SourceVersion::V3_9);
             self.scala2 = v.is_scala2();
             self.source_version = v;
-            self.u.match_type_rules = super::match_type_rules(v);
-            self.u.distributes_and = v.enables_distribute_and();
-            self.u.keeps_captures = cfg.features.capture_checking();
+            self.u.modes.match_type_rules = super::match_type_rules(v);
+            self.u.modes.distributes_and = v.enables_distribute_and();
+            self.u.modes.keeps_captures = cfg.features.capture_checking();
             self.files.current = file;
         }
         outer
@@ -132,7 +132,7 @@ impl Typer<'_> {
             return;
         }
         if let Some(cfg) = self.files.cfgs.get(self.file_of(span)) {
-            self.u.keeps_captures = cfg.features.capture_checking();
+            self.u.modes.keeps_captures = cfg.features.capture_checking();
         }
     }
 

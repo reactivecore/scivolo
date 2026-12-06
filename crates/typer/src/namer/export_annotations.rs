@@ -105,7 +105,7 @@ impl Typer<'_> {
         let is_macro = self.u.sym_of(macro_base).is_some_and(|b| self.u.derives_from(class, b));
         let kept =
             self.u.full_name(class) != TAILREC && self.defn.main_annot(self.u) != Ok(class) && !is_macro;
-        kept && !(self.u.scala_js && self.is_js_annotation(class))
+        kept && !(self.u.modes.scala_js && self.is_js_annotation(class))
     }
 
     /// Whether annotation class `class` is `@js.native` or of `scala.scalajs.js.annotation`.

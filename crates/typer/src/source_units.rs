@@ -31,9 +31,9 @@ impl Units {
         units: &[SourceUnit],
         macros: Option<&mut dyn Macros>,
     ) -> Result<Typed, Fallback> {
-        let outer = u.match_type_rules;
+        let outer = u.modes.match_type_rules;
         let typed = self.type_source_units(u, ast, (names, fresh), units, macros);
-        u.match_type_rules = outer;
+        u.modes.match_type_rules = outer;
         typed
     }
 

@@ -3,23 +3,27 @@
 //! `PreDenotation.asSeenFrom` cache) and what named types stand for (dotty's
 //! `NamedType.lastDenotation`).
 
-use super::{SymbolId, Universe};
+use super::{Modes, SymbolId, Universe};
 use crate::shared_map::SharedMap;
 use crate::subtype::Meaning;
 use crate::types::TypeId;
-use crate::{MatchTypeRules, NullMode};
+use std::fmt::Debug;
 use std::hash::Hash;
 
-/// The results found in one context, by their arguments.
+/// Every how many hits of a memo a debug build computes the result again and compares.
+const CHECKED_HIT_INTERVAL: u64 = 4;
+
+/// The results found in one context, by the modes they were computed in and their arguments.
 #[derive(Clone)]
 pub struct ContextMemo<K, V> {
     context: Option<MemoContext>,
-    found: SharedMap<K, Found<V>>,
+    found: SharedMap<(Modes, K), Found<V>>,
+    hits: u64,
 }
 
 impl<K, V> Default for ContextMemo<K, V> {
     fn default() -> Self {
-        ContextMemo { context: None, found: SharedMap::default() }
+        ContextMemo { context: None, found: SharedMap::default(), hits: 0 }
     }
 }
 
@@ -30,25 +34,21 @@ struct Found<V> {
     owner: Option<Option<SymbolId>>,
 }
 
-/// What the results depend on beside their arguments and the comparison owner.
+/// What the results depend on beside their arguments, the modes and the comparison owner.
 #[derive(Clone, Copy, PartialEq)]
 struct MemoContext {
     /// The universe's generation.
     generation: u64,
-    null_mode: NullMode,
-    checks_bounds_or_self_type: bool,
-    opaques_elided: bool,
     /// How many opaque types defined outside TASTy have their aliases.
     opaque_aliases: usize,
-    rules: MatchTypeRules,
-    distributes_and: bool,
 }
 
-/// The state a remembered computation leaves as it is: its context, the binders, skolems and
-/// opaque lifts made and the match type reductions taken.
+/// The state a remembered computation leaves as it is: its context and modes, the binders,
+/// skolems and opaque lifts made and the match type reductions taken.
 #[derive(PartialEq)]
 struct MemoEffects {
     context: Option<MemoContext>,
+    modes: Modes,
     owner: Option<SymbolId>,
     binders: u32,
     opaque_lifts: u64,
@@ -56,31 +56,37 @@ struct MemoEffects {
     reductions: (u32, bool),
 }
 
-/// Runs `compute` for `key`, or gets what it gave for `key` in the same context, kept in the
-/// memo `memo` selects. A result is kept when computing it left the context as it was, made no
-/// binder, skolem or opaque lift, took no match type reduction and cut no base type short, no
-/// refused reduction, alias or comparison is recorded (`reductions_exhausted`, `aliases_exhausted`,
-/// `subtypes_exhausted`) and no GADT bound is narrowed (dotty's
+/// Runs `compute` for `key`, or gets what it gave for `key` in the same context and modes, kept
+/// in the memo `memo` selects. A result is kept when computing it left the context and modes as
+/// they were, made no binder, skolem or opaque lift, took no match type reduction and cut no base
+/// type short, no refused reduction, alias or comparison is recorded (`reductions_exhausted`,
+/// `aliases_exhausted`, `subtypes_exhausted`) and no GADT bound is narrowed (dotty's
 /// `baseTypeOf` skipping `record` while `gadt.isNarrowing`); none is kept or used while a
 /// resolution, a reduction or a `wildcard_param_alias` is in progress. A result whose computation
 /// asked for the comparison owner (`read_comparison_owner`) is used only under the same owner, the
-/// others under any.
-pub fn remembered<K: Hash + Eq + Clone, V: Clone>(
+/// others under any. A debug build computes every `CHECKED_HIT_INTERVAL`th result it gets again
+/// and panics if the two differ.
+pub fn remembered<K: Hash + Eq + Clone, V: Clone + PartialEq + Debug>(
     u: &mut Universe,
     memo: fn(&mut Universe) -> &mut ContextMemo<K, V>,
     key: K,
     compute: impl FnOnce(&mut Universe) -> V,
 ) -> V {
     let Some(context) = context(u) else { return compute(u) };
-    let owner = u.comparison_owner;
+    let (owner, key) = (u.comparison_owner, (u.modes, key));
     let m = memo(u);
     if m.context == Some(context)
         && let Some(found) = m.found.get(&key)
         && found.owner.is_none_or(|o| o == owner)
     {
         let (value, by_owner) = (found.value.clone(), found.owner.is_some());
+        m.hits += 1;
+        let checked = cfg!(debug_assertions) && m.hits.is_multiple_of(CHECKED_HIT_INTERVAL);
         if by_owner {
             u.owner_reads += 1;
+        }
+        if checked {
+            check_again(u, &value, compute);
         }
         return value;
     }
@@ -112,26 +118,65 @@ impl Universe {
     }
 }
 
+/// Computes remembered result `value` again, unless another is being computed again, and panics
+/// if the result differs where it would have been kept; restores the budgets, the GADT constraint,
+/// the cyclic base class, the placeholder reads and how often the comparison owner was asked for.
+fn check_again<V: PartialEq + Debug>(u: &mut Universe, value: &V, compute: impl FnOnce(&mut Universe) -> V) {
+    if u.checking_memo {
+        return;
+    }
+    let (before, reads, budgets) = (effects(u), u.owner_reads, u.budgets);
+    let (gadt, cyclic, placeholders) = (u.gadt.clone(), u.cyclic_base_class, u.placeholder_reads.clone());
+    u.checking_memo = true;
+    let again = compute(u);
+    u.checking_memo = false;
+
+    let kept = effects(u) == before && !u.budgets.refused() && !u.gadt.is_narrowing();
+    (u.owner_reads, u.budgets, u.gadt) = (reads, budgets, gadt);
+    (u.cyclic_base_class, u.placeholder_reads) = (cyclic, placeholders);
+    assert!(!kept || again == *value, "a remembered result {value:?} differs from its computation {again:?}");
+}
+
 fn context(u: &Universe) -> Option<MemoContext> {
     let free = u.resolving == 0 && u.reducing == 0 && u.wildcard_aliasing.is_empty();
-    free.then_some(MemoContext {
-        generation: u.generation,
-        null_mode: u.null_mode,
-        checks_bounds_or_self_type: u.checks_bounds_or_self_type,
-        opaques_elided: u.opaques_elided,
-        opaque_aliases: u.opaque_aliases.len(),
-        rules: u.match_type_rules,
-        distributes_and: u.distributes_and,
-    })
+    free.then_some(MemoContext { generation: u.generation, opaque_aliases: u.opaque_aliases.len() })
 }
 
 fn effects(u: &Universe) -> MemoEffects {
     MemoEffects {
         context: context(u),
+        modes: u.modes,
         owner: u.comparison_owner,
         binders: u.binders,
         opaque_lifts: u.budgets.opaque_lifts,
         base_type_cuts: u.budgets.base_type_cuts,
         reductions: (u.budgets.reductions_left, u.budgets.reductions_exhausted),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CHECKED_HIT_INTERVAL, remembered};
+    use crate::{SymbolId, TypeId, Universe};
+
+    #[test]
+    fn computing_a_remembered_result_again_leaves_the_universe_as_a_hit_does() {
+        let mut u = Universe::empty();
+        let key = (TypeId(0), SymbolId(0));
+        remembered(&mut u, |u| &mut u.base_types, key, |_| None);
+
+        for _ in 0..CHECKED_HIT_INTERVAL {
+            let again = |u: &mut Universe| {
+                u.budgets.subtype_steps += 1;
+                u.budgets.subtypes_exhausted = true;
+                u.cyclic_base_class = Some(SymbolId(0));
+                u.gadt.set_narrowing();
+                None
+            };
+            assert_eq!(remembered(&mut u, |u| &mut u.base_types, key, again), None);
+        }
+
+        assert_eq!(u.budgets.subtype_steps, 0);
+        assert!(!u.budgets.refused() && u.cyclic_base_class.is_none() && !u.gadt.is_narrowing());
     }
 }

@@ -142,9 +142,9 @@ impl Units {
         (root, cfg): (NodeId, syntax::config::Config),
         macros: Option<&mut dyn Macros>,
     ) -> Result<Typed, Fallback> {
-        let outer = u.match_type_rules;
+        let outer = u.modes.match_type_rules;
         let typed = self.type_one_unit(u, ast, (names, fresh), (root, cfg), macros);
-        u.match_type_rules = outer;
+        u.modes.match_type_rules = outer;
         typed
     }
 

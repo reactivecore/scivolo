@@ -27,7 +27,7 @@ impl Units {
         if let Some(v) = u.tasty_minor(file).and_then(SourceVersion::of_compiler) {
             cfg.source_version = v;
         }
-        let outer = u.match_type_rules;
+        let outer = u.modes.match_type_rules;
         let typer = Typer::new(u, (&mut ast, unit), (names, fresh), cfg, &mut self.syms);
         let mut typer = typer.map_err(|what| Fallback::Unsupported { at: Span::NONE, what })?;
         typer.tpd = tpd;
@@ -42,7 +42,7 @@ impl Units {
 
         self.syms = std::mem::take(&mut typer.syms);
         self.syms.end_unit(typer.u);
-        typer.u.match_type_rules = outer;
+        typer.u.modes.match_type_rules = outer;
         if let Some((at, what)) = self.refused.first().cloned() {
             return Err(Fallback::Unsupported { at, what });
         }

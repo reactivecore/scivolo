@@ -23,7 +23,7 @@ impl Universe {
     /// javalib's sources are compiled or `path` is a JDK jar's.
     pub fn load_jdk_declarations(&mut self, path: &str) -> Result<(), super::Error> {
         let jdk_jar = self.library.jar_of(path).is_some_and(|j| self.jdk_jars.contains(&j));
-        if self.javalib_sources || jdk_jar {
+        if self.modes.javalib_sources || jdk_jar {
             return Ok(());
         }
         let declared = format!("{JDK_DECLARATIONS}{path}");

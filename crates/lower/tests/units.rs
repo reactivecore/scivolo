@@ -626,12 +626,12 @@ fn match_types_reduce_by_the_rules_of_the_code_at_hand() {
     let scrutinee = u.intern_applied(wrap, &[list_dummy]);
     let t = u.intern_applied(unapply, &[functor, scrutinee]);
 
-    assert_eq!(u.match_type_rules, tasty::MatchTypeRules::Spec, "the 3.3 unit's rules left behind");
+    assert_eq!(u.modes.match_type_rules, tasty::MatchTypeRules::Spec, "the 3.3 unit's rules left behind");
     assert_eq!(u.try_normalize(t), None, "a 3.9 reduction of a pattern outside SIP-56");
-    u.match_type_rules = tasty::MatchTypeRules::Legacy;
+    u.modes.match_type_rules = tasty::MatchTypeRules::Legacy;
     let reduced = u.try_normalize(t).map(|r| u.show(r));
     assert!(reduced.is_some_and(|r| r.contains("Functor") && r.contains("List")), "a 3.3 reduction");
-    u.match_type_rules = tasty::MatchTypeRules::Both;
+    u.modes.match_type_rules = tasty::MatchTypeRules::Both;
     u.budgets.reductions_exhausted = false;
     assert_eq!(u.try_normalize(t), None, "differing rules refused");
     assert!(u.budgets.reductions_exhausted);
