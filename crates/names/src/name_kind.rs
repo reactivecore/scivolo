@@ -67,6 +67,15 @@ impl NameKind {
         Some(NameKind::Unique { sep: sep as u8, num })
     }
 
+    /// Reads `text` as a default getter's name `f$default$N`, `N` positive without leading zeros
+    /// (dotty's `DefaultGetterName.unmangle`).
+    pub fn default_getter(text: &str) -> Option<NameKind> {
+        let digits = text.trim_end_matches(|c: char| c.is_ascii_digit());
+        let number = &text[digits.len()..];
+        let num = number.parse::<u32>().ok().filter(|&n| n > 0 && !number.starts_with('0'))?;
+        digits.ends_with(DEFAULT_GETTER).then_some(NameKind::DefaultGetter(num - 1))
+    }
+
     /// Tells whether the name is of a kind other than `SimpleNameKind`.
     pub fn is_derived(self) -> bool {
         self != NameKind::Simple

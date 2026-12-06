@@ -4,7 +4,7 @@
 
 use super::{Name, Names};
 use names::name_kind::NameKind;
-use names::name_kinds::{DEFAULT_GETTER, LAZY_IMPLICIT, UNIQUE};
+use names::name_kinds::{LAZY_IMPLICIT, UNIQUE};
 
 /// The separators of dotty's unique name kinds that `Names::name_kind` reads from a spelling,
 /// longest first.
@@ -55,14 +55,14 @@ pub fn spelled_name_kind(name: &str) -> NameKind {
     {
         return NameKind::unique(UNIQUE, num).unwrap_or_default();
     }
+    if let Some(getter) = NameKind::default_getter(name) {
+        return getter;
+    }
     let digits = name.trim_end_matches(|c: char| c.is_ascii_digit());
     let number = &name[digits.len()..];
     let Some(num) = number.parse::<u32>().ok().filter(|_| !number.starts_with('0')) else {
         return NameKind::Simple;
     };
-    if digits.ends_with(DEFAULT_GETTER) && num > 0 {
-        return NameKind::DefaultGetter(num - 1);
-    }
     let sep = SPELLED_SEPARATORS.iter().find(|&&sep| {
         digits
             .strip_suffix(sep)
