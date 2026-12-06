@@ -6,8 +6,8 @@
 
 use crate::ctx::Ctx;
 use crate::tpd::Tree as T;
-use crate::typer::Typer;
 use crate::typer::implicits::Goal;
+use crate::typer::{Refusal, Typer};
 use tasty::{MAX_IMPLEMENTED_ARITY, TypeId};
 
 /// Checks whether an argument of type `arg` fits a parameter of type `param` in `ctx`, through
@@ -97,7 +97,7 @@ fn view_exists(t: &mut Typer, arg: TypeId, param: TypeId, ctx: Ctx) -> Option<bo
 /// Checks whether an argument of function type `arg` fits single abstract method type `param`:
 /// `arg` conforms to the function type of the method (dotty's `SAMargOK`); `None` if `arg` is no
 /// function type or `param` no such type, or a `PartialFunction` unless `views`.
-fn sam_arg_ok(t: &mut Typer, arg: TypeId, param: TypeId, views: bool) -> Result<Option<bool>, &'static str> {
+fn sam_arg_ok(t: &mut Typer, arg: TypeId, param: TypeId, views: bool) -> Result<Option<bool>, Refusal> {
     let arg = t.u.widen(arg);
     let Some(n) = (0..=MAX_IMPLEMENTED_ARITY).find(|&n| t.function_parts(arg, n).is_some()) else {
         return Ok(None);
@@ -106,7 +106,7 @@ fn sam_arg_ok(t: &mut Typer, arg: TypeId, param: TypeId, views: bool) -> Result<
         return Ok(None);
     }
     let Some(sam) = t.sam_shape(param, n)? else { return Ok(None) };
-    let class = t.function_class(n).ok_or("function class")?;
+    let class = t.function_class(n).ok_or(Refusal::gap("function class"))?;
     let mut args = sam.params;
     args.push(sam.result);
     let fun = t.u.intern_applied(class, &args);

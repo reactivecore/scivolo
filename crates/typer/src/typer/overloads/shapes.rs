@@ -6,8 +6,9 @@
 
 use super::applicability::{ArgMatch, rigid_param_types};
 use super::named::applicable_to_proto;
+use super::tupled_args::TUPLED_TYPE_PARAM;
 use super::{MODIFIED_FUNCTION, Resolution, UNDECIDED};
-use crate::typer::Typer;
+use crate::typer::{Refusal, Typer};
 use syntax::ast::flags;
 use syntax::ast::{Ast, NodeId, Tree};
 use tasty::{ANY, NOTHING, SymbolId, TypeId};
@@ -22,7 +23,7 @@ impl Resolution {
         alts: &[SymbolId],
         proto: usize,
         views: bool,
-    ) -> Result<Vec<SymbolId>, &'static str> {
+    ) -> Result<Vec<SymbolId>, Refusal> {
         let (args, ctx) = (t.protos[proto].args.clone(), t.protos[proto].ctx);
         if !args.iter().any(|&a| unknown_param_function(t, a).is_some()) {
             return Ok(alts.to_vec());
@@ -60,12 +61,7 @@ impl Resolution {
     /// `_ + 1` excludes `def w[T](x: String)`, leaving only the `apply` members of parameterless
     /// alternatives' results (dotty's `narrowByShapes` over the alternatives `applyMembers`
     /// expands).
-    pub fn shapes_exclude(
-        self,
-        t: &mut Typer,
-        alts: &[SymbolId],
-        proto: usize,
-    ) -> Result<bool, &'static str> {
+    pub fn shapes_exclude(self, t: &mut Typer, alts: &[SymbolId], proto: usize) -> Result<bool, Refusal> {
         let args = t.protos[proto].args.clone();
         if alts.is_empty() || !args.iter().any(|&a| unknown_param_function(t, a).is_some()) {
             return Ok(false);
@@ -77,13 +73,7 @@ impl Resolution {
     /// no alternative of `alts` takes a function of as many parameters there and one takes a
     /// function of a tuple of that many (dotty's `normArg` with `ptIsCorrectProduct`), as
     /// `(a, b) => a + b` against `((Int, Int)) => Int`.
-    fn tupled_arg(
-        self,
-        t: &mut Typer,
-        arg: NodeId,
-        i: usize,
-        alts: &[SymbolId],
-    ) -> Result<bool, &'static str> {
+    fn tupled_arg(self, t: &mut Typer, arg: NodeId, i: usize, alts: &[SymbolId]) -> Result<bool, Refusal> {
         let Tree::Function { args, .. } = *t.ast.tree(arg) else { return Ok(false) };
         let params = t.ast.items(args).to_vec();
         if params.len() < 2 {
@@ -104,10 +94,10 @@ impl Resolution {
         for (alt, p) in unary {
             let p = t.zonk(p);
             if t.u.sym_of(p).is_some_and(|s| t.u.symbol(s).owner == Some(alt)) {
-                return Err("tupled function argument against a type parameter");
+                return Err(TUPLED_TYPE_PARAM);
             }
             if params.iter().any(|&q| !t.is_untyped_param(q)) {
-                return Err("tupled function argument with parameter types");
+                return Err(Refusal::gap("tupled function argument with parameter types"));
             }
             let p = t.fully_defined(p)?;
             let tpe = t.u.dealias(p);
@@ -154,23 +144,23 @@ pub fn unblocked_all(ast: &Ast, mut arg: NodeId) -> NodeId {
 
 /// Gives the shape of argument `arg` as a type, a function of several parameters taking one
 /// tuple if `tupled` (dotty's `typeShape`).
-fn type_shape(t: &mut Typer, arg: NodeId, tupled: bool) -> Result<TypeId, &'static str> {
+fn type_shape(t: &mut Typer, arg: NodeId, tupled: bool) -> Result<TypeId, Refusal> {
     match *t.ast.tree(arg) {
         Tree::Function { args, body, .. } => {
             let contextual = closure_kind(t, arg)?;
             let n = if tupled { 1 } else { t.ast.items(args).len() };
             let mut parts = vec![ANY; n];
             parts.push(type_shape(t, body, false)?);
-            t.function_of_kind(parts, contextual)
+            Ok(t.function_of_kind(parts, contextual)?)
         }
-        Tree::Match { selector: None, .. } => t.partial_function_of(ANY, NOTHING),
+        Tree::Match { selector: None, .. } => Ok(t.partial_function_of(ANY, NOTHING)?),
         _ => Ok(NOTHING),
     }
 }
 
 /// Tells whether function `f` is a context closure `x ?=> e` (dotty's `isContextualClosure`);
 /// refuses other modifiers.
-pub fn closure_kind(t: &Typer, f: NodeId) -> Result<bool, &'static str> {
+pub fn closure_kind(t: &Typer, f: NodeId) -> Result<bool, Refusal> {
     match *t.ast.tree(f) {
         Tree::Function { args, mods: None, .. } => {
             Ok(t.ast.items(args).first().is_some_and(|&p| t.is_given_param(p)))

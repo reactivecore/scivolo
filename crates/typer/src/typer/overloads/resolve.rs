@@ -9,7 +9,7 @@ use super::named::applicable_to_proto;
 use super::{AMBIGUOUS, ArgMatch, NO_APPLICABLE, Resolution, UNDECIDED, Unchosen, applicability};
 use crate::ctx::Ctx;
 use crate::typer::type_ops::TypeOps;
-use crate::typer::{Pt, Typer};
+use crate::typer::{Pt, Refusal, Typer};
 use tasty::{SymbolId, Type, TypeId};
 
 impl Resolution {
@@ -56,7 +56,7 @@ impl Resolution {
         alts: &[SymbolId],
         proto: usize,
         ctx: Ctx,
-    ) -> Result<(Vec<SymbolId>, bool), &'static str> {
+    ) -> Result<(Vec<SymbolId>, bool), Refusal> {
         let mut views = false;
         for phase in [false, true] {
             views = phase;
@@ -125,7 +125,7 @@ impl Resolution {
                 });
                 return match t.poly_protos[poly].pt {
                     Pt::Fun(next) if !top_poly => self.resolve_by_next_clause(t, &applicable, (proto, next)),
-                    _ => Err("ambiguous overload resolved by further arguments".into()),
+                    _ => Err(Refusal::gap("ambiguous overload resolved by further arguments").into()),
                 };
             }
             _ => {}
