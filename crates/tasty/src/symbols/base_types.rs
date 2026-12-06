@@ -174,7 +174,7 @@ impl Universe {
     /// Whether `t` refers to `Nothing`, or to `Null` without safe nulls.
     fn is_bottom_ref(&self, t: TypeId) -> bool {
         let b = self.defn();
-        let safe = self.null_mode.safe;
+        let safe = self.modes.null_mode.safe;
         matches!(*self.ty(t), Type::Sym(_, s) if s == b.nothing || s == b.null && !safe)
     }
 
@@ -182,7 +182,7 @@ impl Universe {
     /// `base` is neither.
     fn is_null_without(&self, c: SymbolId, base: SymbolId) -> bool {
         let b = self.defn();
-        self.null_mode.explicit && c == b.null && base != b.any && base != b.matchable
+        self.modes.null_mode.explicit && c == b.null && base != b.any && base != b.matchable
     }
 
     /// Whether `prefix` is the `this` of a class with a given self type and type member `s` is a

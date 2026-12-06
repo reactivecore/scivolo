@@ -95,7 +95,7 @@ impl super::Universe {
     /// Makes the classes of javalib's TASTy Scala classes, not the JDK's, as when compiling
     /// javalib's sources.
     pub fn set_javalib_sources(&mut self) {
-        self.javalib_sources = true;
+        self.modes.javalib_sources = true;
         for kept in KEPT_IN_JAVALIB {
             let Some((pkg, name)) = kept.rsplit_once('.') else { continue };
             let Some(p) = self.package(pkg) else { continue };
@@ -114,7 +114,7 @@ impl super::Universe {
     pub fn keeps_defined_name(&self, pkg: &str, name: &str) -> bool {
         let class = super::module_name(name).unwrap_or(name);
         let kept = |k: &&str| k.strip_prefix(pkg).and_then(|n| n.strip_prefix('.')) == Some(class);
-        self.javalib_sources && KEPT_IN_JAVALIB.iter().any(kept)
+        self.modes.javalib_sources && KEPT_IN_JAVALIB.iter().any(kept)
     }
 
     /// Makes the compile see the JDK 17 API: javalib's members that JDK 17 lacks are left out
@@ -148,7 +148,7 @@ impl super::Universe {
 
     /// Whether javalib's sources are compiled.
     pub fn javalib_sources(&self) -> bool {
-        self.javalib_sources
+        self.modes.javalib_sources
     }
 
     /// Replaces each of `parents` that refers to a class of `NATIVE_PARENTS` the universe lacks by
@@ -177,7 +177,7 @@ impl super::Universe {
         if self.symbol(c).tree.is_none() {
             return self.is_from_classfile(c) || self.is_library_java_stub(c) || c == self.defn().object;
         }
-        if !self.javalib_sources {
+        if !self.modes.javalib_sources {
             return true;
         }
         let name = self.full_name(c);

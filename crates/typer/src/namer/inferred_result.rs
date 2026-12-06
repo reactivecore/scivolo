@@ -158,7 +158,7 @@ impl Typer<'_> {
             inner = parent;
         }
         let unit = self.u.class_symbol(inner).is_some_and(|c| self.u.full_name(c) == tasty::defn::UNIT);
-        if self.u.keeps_captures && inner != t && unit { inner } else { t }
+        if self.u.modes.keeps_captures && inner != t && unit { inner } else { t }
     }
 
     /// Whether `t` is the singleton type of a constant of a Java enum of a class file or the JDK,

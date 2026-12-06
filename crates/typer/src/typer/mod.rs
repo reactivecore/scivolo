@@ -604,9 +604,9 @@ impl<'a> Typer<'a> {
         check_source_version(&cfg)?;
         let defn = u.enter_library_defn()?;
         u.budgets.clear_refusals();
-        u.match_type_rules = match_type_rules(v);
-        u.distributes_and = v.enables_distribute_and();
-        u.keeps_captures = cfg.features.capture_checking();
+        u.modes.match_type_rules = match_type_rules(v);
+        u.modes.distributes_and = v.enables_distribute_and();
+        u.modes.keeps_captures = cfg.features.capture_checking();
         let mut syms = std::mem::take(syms);
         let ops = u.package(nme::OPS_PACKAGE);
         syms.throw_method = syms.throw_method.or_else(|| entered(u, ops?, nme::THROW, Kind::Def));

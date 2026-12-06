@@ -55,7 +55,7 @@ impl Universe {
     /// Replaces `parents` of library class `c` by JDK 21's if `JDK_21_PARENTS` lists `c` and the
     /// universe has neither a JDK nor javalib's sources.
     fn adjust_for_jdk_21(&mut self, c: SymbolId, parents: &mut Vec<TypeId>) {
-        let library = !self.has_jdk() && !self.javalib_sources && self.symbol(c).tree.is_some();
+        let library = !self.has_jdk() && !self.modes.javalib_sources && self.symbol(c).tree.is_some();
         if !library || !self.full_name_starts_with(c, "java.") {
             return;
         }

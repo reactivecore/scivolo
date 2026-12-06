@@ -128,7 +128,8 @@ impl Universe {
             _ => return None,
         };
         let sym = self.symbol(s);
-        if self.opaques_elided || sym.kind != Kind::Type || !sym.flags.has(OPAQUE) || sym.tree.is_none() {
+        if self.modes.opaques_elided || sym.kind != Kind::Type || !sym.flags.has(OPAQUE) || sym.tree.is_none()
+        {
             return None;
         }
         let Some((_, hi)) = self.opaque_bounds(s) else { return Some(ANY) };

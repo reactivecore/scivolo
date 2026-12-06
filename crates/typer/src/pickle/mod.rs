@@ -231,12 +231,12 @@ fn pickle<'a>(
     (source, file): (Option<&QuoteSource>, Option<&'a File<'a>>),
     unread: &Cell<Option<tasty::AnnotationTree>>,
 ) -> Result<(Vec<u8>, Accessors), (Span, Refusal)> {
-    let outer = u.keeps_captures;
+    let outer = u.modes.keeps_captures;
     if let Some(file) = file {
-        u.keeps_captures = file.facts.attributes.features.capture_checking();
+        u.modes.keeps_captures = file.facts.attributes.features.capture_checking();
     }
     let pickled = pickle_trees((&mut *u, tpd, names), root, holes, (source, file), unread);
-    u.keeps_captures = outer;
+    u.modes.keeps_captures = outer;
     pickled
 }
 

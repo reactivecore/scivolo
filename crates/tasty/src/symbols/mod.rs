@@ -43,6 +43,7 @@ mod lookup;
 mod member_info;
 mod members;
 mod method_clauses;
+mod modes;
 mod normal_form;
 mod opaques;
 mod open;
@@ -89,6 +90,7 @@ pub use encoded_names::{decode, encode};
 pub use function_classes::MAX_IMPLEMENTED_ARITY;
 pub use jdk::{defined_name, defined_nested_name, jdk_name, jdk_nested_name, jdk_type_param};
 pub use lookup::LookupName;
+pub use modes::Modes;
 pub use origins::ClassOrigin;
 pub use packages::{PACKAGE_TABLE, package_table, package_table_version};
 pub use predicates::is_package_object_name;
@@ -153,10 +155,8 @@ pub struct Universe {
     deferred: SharedSet<SymbolId>,
     /// The classes defined outside TASTy that have initialization code.
     with_inits: SharedSet<SymbolId>,
-    /// Whether the compilation targets the JVM.
-    jvm_target: bool,
-    /// Whether only the TASTy of the sources is written.
-    tasty_only: bool,
+    /// The settings the computations run under.
+    pub modes: Modes,
     /// The parameter symbols of the methods of Java sources asked for.
     java_source_params: SharedMap<SymbolId, Vec<SymbolId>>,
     /// The owners lifted local classes had before lifting.
@@ -190,8 +190,6 @@ pub struct Universe {
     /// The companion object of each class a block defines beside it, and that class for the
     /// object's class, with the owner of the block.
     block_companions: SharedMap<SymbolId, (SymbolId, SymbolId)>,
-    /// Whether those aliases are seen through every prefix (after dotty's `ElimOpaque`).
-    opaques_elided: bool,
     /// The symbol whose definition comparisons are made in (dotty's `ctx.owner`), if known.
     comparison_owner: Option<SymbolId>,
     /// How often a result asked for the comparison owner (`read_comparison_owner`).
@@ -199,13 +197,10 @@ pub struct Universe {
     /// The symbols other than classes and packages whose info was read before it was set, while
     /// `with_placeholder_reads` watches.
     placeholder_reads: Option<Vec<SymbolId>>,
-    null_mode: crate::NullMode,
-    /// Whether comparisons check a type argument's bounds or a self type.
-    checks_bounds_or_self_type: bool,
+    /// Whether a remembered result is being computed again to check it (debug builds).
+    checking_memo: bool,
     /// The counters and refusals of the bounded computations.
     pub budgets: Budgets,
-    /// Whether the sources compiled are javalib's, whose TASTy classes are then Scala classes.
-    javalib_sources: bool,
     /// Whether javalib's members that JDK 17 lacks are left out where only the JDK API's are seen.
     jdk_17_view: bool,
     /// The indices of the jars whose classes stand for the JDK's.
@@ -214,8 +209,6 @@ pub struct Universe {
     same_run_jar: Option<usize>,
     /// The class path entry holding the classes an earlier run compiled from the sources.
     earlier_run_entry: Option<usize>,
-    /// Whether the sources are Scala's library.
-    compiles_scala_library: bool,
     /// The well-known library symbols entered before the sources that define them (ADR 0145).
     stand_ins: SharedSet<SymbolId>,
     /// How many `resolve` calls are in progress.
@@ -237,23 +230,6 @@ pub struct Universe {
     pub reducing: u32,
     /// The class type parameters, by prefix, whose `wildcard_param_alias` is being computed.
     pub wildcard_aliasing: Vec<(TypeId, SymbolId)>,
-    /// How the cases of match types are matched, by the source version of the code at hand.
-    pub match_type_rules: crate::MatchTypeRules,
-    /// Whether an intersection of two applications of one constructor merges their arguments, by
-    /// the source version of the code at hand (dotty's `enablesDistributeAnd`).
-    pub distributes_and: bool,
-    /// Whether normalized types keep capture-checking annotations: in a capture-checked file
-    /// (ADR 0126).
-    pub keeps_captures: bool,
-    /// Whether `map_type` is dealiasing a type constructor to see if it is an eta-expansion.
-    pub following_eta_alias: bool,
-    /// Whether `erase` erases as Scala 2 does, for the signature of a Scala 2 symbol.
-    scala2_erasure: bool,
-    /// Whether `erase` erases a union to Scala.js's pseudo-union, for the type of a Scala 2
-    /// symbol rather than a signature (dotty's `isSymbol && sourceLanguage.isScala2`).
-    pseudo_unions: bool,
-    /// Whether the sources are compiled for Scala.js (dotty's `-scalajs`).
-    pub scala_js: bool,
 }
 
 const _: () = {
@@ -393,23 +369,23 @@ impl Universe {
 
     /// Whether `erase` erases as Scala 2 does.
     pub fn scala2_erasure(&self) -> bool {
-        self.scala2_erasure
+        self.modes.scala2_erasure
     }
 
     /// Makes `erase` erase as Scala 2 does if `on`, returning the previous mode.
     pub fn set_scala2_erasure(&mut self, on: bool) -> bool {
-        std::mem::replace(&mut self.scala2_erasure, on)
+        std::mem::replace(&mut self.modes.scala2_erasure, on)
     }
 
     /// Whether `erase` erases a union to Scala.js's pseudo-union.
     pub fn pseudo_unions(&self) -> bool {
-        self.pseudo_unions
+        self.modes.pseudo_unions
     }
 
     /// Makes `erase` erase a union to Scala.js's pseudo-union if `on`, returning the previous
     /// mode.
     pub fn set_pseudo_unions(&mut self, on: bool) -> bool {
-        std::mem::replace(&mut self.pseudo_unions, on)
+        std::mem::replace(&mut self.modes.pseudo_unions, on)
     }
 
     /// The arena of the types decoded so far.

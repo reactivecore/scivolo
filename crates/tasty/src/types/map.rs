@@ -45,7 +45,7 @@ impl Universe {
         t: TypeId,
         f: &mut dyn FnMut(&mut Self, TypeId) -> Option<TypeId>,
     ) -> TypeId {
-        match self.keeps_captures {
+        match self.modes.keeps_captures {
             true => self.map_with_capture_sets(t, f),
             false => self.map_type(t, f),
         }
@@ -58,7 +58,9 @@ impl Universe {
         if args.iter().any(|&a| self.bounds(a).is_some()) {
             return None;
         }
-        if self.following_eta_alias || !matches!(self.ty(tycon), Type::Sym(Some(_), _) | Type::TypeRef(..)) {
+        if self.modes.following_eta_alias
+            || !matches!(self.ty(tycon), Type::Sym(Some(_), _) | Type::TypeRef(..))
+        {
             return None;
         }
         if let Type::Sym(Some(prefix), s) = *self.ty(tycon) {
@@ -67,9 +69,9 @@ impl Universe {
                 return None;
             }
         }
-        self.following_eta_alias = true;
+        self.modes.following_eta_alias = true;
         let dealiased = self.dealias(tycon);
-        self.following_eta_alias = false;
+        self.modes.following_eta_alias = false;
         (dealiased != tycon && self.is_class_eta_expansion(dealiased)).then_some(dealiased)
     }
 

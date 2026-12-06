@@ -158,7 +158,8 @@ impl Typer<'_> {
             return (!wildcard || plain_wild).then_some(error);
         }
         let mut syms: Vec<SymbolId> = self.type_members(qual, member);
-        let js_union = |u: &tasty::Universe, s| is_type && u.scala_js && u.full_name(s) == defn::PSEUDO_UNION;
+        let js_union =
+            |u: &tasty::Universe, s| is_type && u.modes.scala_js && u.full_name(s) == defn::PSEUDO_UNION;
         syms.retain(|&s| self.u.is_type_symbol(s) == is_type && !js_union(self.u, s));
         if wildcard {
             let mut kept = Vec::new();

@@ -116,12 +116,12 @@ fn context(u: &Universe) -> Option<MemoContext> {
     let free = u.resolving == 0 && u.reducing == 0 && u.wildcard_aliasing.is_empty();
     free.then_some(MemoContext {
         generation: u.generation,
-        null_mode: u.null_mode,
-        checks_bounds_or_self_type: u.checks_bounds_or_self_type,
-        opaques_elided: u.opaques_elided,
+        null_mode: u.modes.null_mode,
+        checks_bounds_or_self_type: u.modes.checks_bounds_or_self_type,
+        opaques_elided: u.modes.opaques_elided,
         opaque_aliases: u.opaque_aliases.len(),
-        rules: u.match_type_rules,
-        distributes_and: u.distributes_and,
+        rules: u.modes.match_type_rules,
+        distributes_and: u.modes.distributes_and,
     })
 }
 
