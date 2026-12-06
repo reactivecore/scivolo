@@ -110,7 +110,7 @@ pub fn dump_with(
             }
             b.push_str(&printer.out);
             b.push('\n');
-            if std::mem::take(&mut u.erasure_exhausted) {
+            if std::mem::take(&mut u.budgets.erasure_exhausted) {
                 return format!("== unsupported {} @ -\n", tasty::ARRAY_OF_ITSELF);
             }
             p.s.diags.items.extend(typed.diags.items.iter().cloned());

@@ -64,9 +64,9 @@ impl Universe {
 /// Finds the member of `owner` entered from member `m` of a class file.
 pub fn member_of(u: &Universe, owner: SymbolId, m: &MemberInfo) -> Option<SymbolId> {
     let decls = u.symbol(owner).decls.iter().copied();
-    decls
-        .into_iter()
-        .find(|&d| u.symbol(d).name == m.name && u.classfile_descriptors.get(&d) == Some(&m.descriptor))
+    decls.into_iter().find(|&d| {
+        u.symbol(d).name == m.name && u.loaders.classfile_descriptors.get(&d) == Some(&m.descriptor)
+    })
 }
 
 /// Enters the class of internal name `internal`.

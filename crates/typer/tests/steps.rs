@@ -15,7 +15,7 @@ fn steps(text: &str) -> Option<u64> {
     }
     let mut u = Universe::open(&jars).expect("the library");
     dump(&mut u, &SourceFile::new("steps.scala", text), &[], false, false);
-    Some(u.subtype_steps)
+    Some(u.budgets.subtype_steps)
 }
 
 /// dotty's tests/pos/i20521: a map literal of 200 entries of sequences of sets of constants.

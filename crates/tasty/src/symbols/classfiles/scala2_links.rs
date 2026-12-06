@@ -13,7 +13,7 @@ impl Universe {
     /// Reads the class file of internal name `internal` from the jars, also one holding a Scala 2
     /// pickle or a compilation artifact of Scala 2.
     pub fn scala2_class_file(&mut self, internal: &str) -> Option<ClassInfo> {
-        let jar = self.java_classes.as_ref()?.jar_of(internal)?;
+        let jar = self.loaders.java_classes.as_ref()?.jar_of(internal)?;
         let bytes = self.library.read_class(jar, internal).ok()?;
         classfile::read(&bytes).ok()
     }
