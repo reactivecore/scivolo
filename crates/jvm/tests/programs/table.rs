@@ -230,6 +230,11 @@ pub const PROGRAMS: &[Program] = &[
     program("closures", "Closures", "closures run on the JVM"),
     program("concat", "Concat", "concatenations run on the JVM"),
     program("trycatch", "Trycatch", "trycatch runs on the JVM"),
+    program(
+        "catchnestedbinds",
+        "catchnestedbinds",
+        "catch cases binding a binding of `_`, on which dotty's backend crashes (upstream bug 59)",
+    ),
     program("matches", "Matches", "matches run on the JVM"),
     program("manylambdas", "Manylambdas", "manylambdas run on the JVM"),
     program("lazyvals", "Lazyvals", "lazyvals run on the JVM"),
