@@ -187,6 +187,17 @@ Issues and comments:
   7. **Notes** (optional): anything else, e.g. what is out of scope.
 - An issue expected to take more than ~10 MRs is split into sub-issues; the parent lists them
   as a checklist.
+- A bug carries `bug` and one severity label, the highest that fits, decided when it is filed
+  and again when it is understood better:
+  1. `severity::critical`: a wrong result without an error, i.e. wrong runtime behaviour or an
+     unsound program accepted, in code a user writes.
+  2. `severity::high`: breaks user code, e.g. a program or library test dotty compiles is
+     refused or fails.
+  3. `severity::medium`: could break user code, but the case is unlikely in practice.
+  4. `severity::low`: unlikely in practice, e.g. a difference seen only in reflection, a
+     missing warning, a latent tree invariant, a CI-only problem.
+  5. `severity::cosmetic`: same behaviour as dotty, other bytes, tree sharing or message text.
+- A release needs no open bug of severity medium or higher.
 
 Merge requests:
 
