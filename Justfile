@@ -341,9 +341,9 @@ script-profile file *args: release
 dotty-fetch:
     test -d ref/scala3 || (git clone -q --depth 1 --branch {{ SCALA }} --filter=blob:none --sparse https://github.com/scala/scala3 ref/scala3 && git -C ref/scala3 sparse-checkout set tests/run)
 
-# Add dotty's compiler sources (typer, transforms) and TASTy format sources to ref/scala3.
+# Add dotty's compiler, TASTy format, library and REPL sources to ref/scala3.
 dotty-sources: dotty-fetch
-    git -C ref/scala3 sparse-checkout add compiler/src tasty/src
+    git -C ref/scala3 sparse-checkout add compiler/src tasty/src library/src repl/src
 
 # Add dotty's tests/run-macros to ref/scala3, for `just dotty-lower-report "" run-macros`.
 dotty-macros: dotty-fetch
@@ -352,6 +352,17 @@ dotty-macros: dotty-fetch
 # Fetch the reference checkouts into ref/: dotty 3.9.0's sources and tests (ref/scala3, ref/dotty),
 # Scala Native 0.5.13 (ref/scala-native) and the library jars (ref/libs).
 refs: dotty-sources dotty-macros syntax-fetch fetch-scala-native fetch-libs
+
+# List each upstream file our licence notices name, with the files that port it (`pattern`: only
+# those whose upstream file or one of ours matches); notices of another version than
+# versions.env's on stderr.
+port-map pattern="":
+    python3 scripts/port_map.py '{{ pattern }}'
+
+# List the ported upstream files that differ between the checkouts `from` and `to` under ref/
+# (e.g. `scala-native-0.5.12 scala-native`), with the files that port them.
+upstream-diff from to:
+    python3 scripts/upstream_diff.py '{{ from }}' '{{ to }}'
 
 # Compile dotty's tests/run (those whose names contain `filter`) to NIR under tmp/dotty.
 dotty-build filter="": dotty-fetch
