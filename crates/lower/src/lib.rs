@@ -370,7 +370,7 @@ pub fn lower_trees_after_prep<R>(
     (backend, generate): (Backend, impl FnOnce(&mut Lower, TNodeId) -> Result<R>),
 ) -> Result<R> {
     let rules = file_match_type_rules(cfgs);
-    let outer = std::mem::replace(&mut u.match_type_rules, rules);
+    let outer = std::mem::replace(&mut u.modes.match_type_rules, rules);
     let outer_view = u.set_view(tasty::SymbolView::Lowering);
     let lowered = lower_with_rules(
         u,
@@ -381,7 +381,7 @@ pub fn lower_trees_after_prep<R>(
         (backend, generate),
     );
     u.set_view(outer_view);
-    u.match_type_rules = outer;
+    u.modes.match_type_rules = outer;
     lowered
 }
 
@@ -428,16 +428,16 @@ fn lower_with_rules<R>(
     phases::recache_given_aliases(&mut l);
     warnings.items.append(&mut l.warnings.items);
     l.u.elide_opaques(false);
-    if std::mem::take(&mut l.u.erasure_exhausted) {
+    if std::mem::take(&mut l.u.budgets.erasure_exhausted) {
         return unsupported(Span::NONE, tasty::ARRAY_OF_ITSELF);
     }
-    if std::mem::take(&mut l.u.aliases_exhausted) {
+    if std::mem::take(&mut l.u.budgets.aliases_exhausted) {
         return unsupported(Span::NONE, tasty::ALIASES_TOO_DEEP);
     }
-    if std::mem::take(&mut l.u.subtypes_exhausted) {
+    if std::mem::take(&mut l.u.budgets.subtypes_exhausted) {
         return unsupported(Span::NONE, tasty::SUBTYPES_TOO_DEEP);
     }
-    match std::mem::take(&mut l.u.reductions_exhausted) {
+    match std::mem::take(&mut l.u.budgets.reductions_exhausted) {
         true => unsupported(Span::NONE, "match type reduction over the reduction budget"),
         false => out,
     }
@@ -456,7 +456,7 @@ pub fn typer_units() -> typer::Units {
 fn synthetic_members(
     lent: Lent<'_>,
     root: TNodeId,
-    files: typer::UnitFiles<'_>,
+    files: &typer::SourceFiles,
 ) -> std::result::Result<Option<Diagnostics>, (Span, String)> {
     let (u, tpd, names, fresh) = lent;
     let sources = Sources::new(files.sources.iter().map(|(f, _)| f)).map_err(|what| (Span::NONE, what))?;
@@ -464,9 +464,9 @@ fn synthetic_members(
         .and_then(|mut l| {
             l.before_inlining = true;
             l.capture_checked = files.cfgs.iter().map(|c| c.features.capture_checking()).collect();
-            l.record_files(root, files.starts);
+            l.record_files(root, &files.starts);
             phases::synthetic::add_all(&mut l, root)?;
-            if !l.u.scala_js {
+            if !l.u.modes.scala_js {
                 return Ok(None);
             }
             l.warnings = Diagnostics::default();

@@ -21,8 +21,9 @@ import sys
 import maven
 import tasty_compare
 import tasty_file
+from versions import SCALA
 
-COMPILER = "org.scala-lang:scala3-compiler_3:3.9.0"
+COMPILER = f"org.scala-lang:scala3-compiler_3:{SCALA}"
 PRINTER_MAIN = "dotty.tools.dotc.core.tasty.TastyPrinter"
 PRINTED_PER_RUN = 400
 RULE = "-" * 80

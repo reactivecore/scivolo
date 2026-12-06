@@ -43,17 +43,17 @@ fn retention(info: &ClassInfo) -> Retention {
 pub fn enter(u: &mut Universe, class: SymbolId, info: &ClassInfo, members: &[SymbolId]) {
     if info.access & ACC_ANNOTATION != 0 {
         enter_constructor(u, class, members);
-        u.classfile_annotations.insert(class, retention(info));
+        u.loaders.classfile_annotations.insert(class, retention(info));
         let repeatable = info.annotations.iter().find(|a| a.descriptor == REPEATABLE);
         let container = repeatable.and_then(|a| a.class_elements.iter().find(|(n, _)| n == "value"));
         if let Some(internal) = container.and_then(|(_, d)| d.strip_prefix('L')?.strip_suffix(';')) {
-            u.repeatable_containers.insert(class, internal.to_owned());
+            u.loaders.repeatable_containers.insert(class, internal.to_owned());
         }
         let defaults = info.methods.iter().filter(|m| m.annotation_default).map(|m| m.name.as_str());
         let defaults: Vec<&str> = defaults.collect();
         for &m in members {
             if u.symbol(m).owner == Some(class) && defaults.contains(&u.symbol(m).name.as_str()) {
-                u.annotation_defaults.insert(m);
+                u.loaders.annotation_defaults.insert(m);
             }
         }
     }
@@ -63,7 +63,7 @@ impl Universe {
     /// The internal name of the container class of annotation class `class` of a class file if
     /// it is `@Repeatable`.
     pub fn repeatable_container(&self, class: SymbolId) -> Option<&str> {
-        self.repeatable_containers.get(&class).map(String::as_str)
+        self.loaders.repeatable_containers.get(&class).map(String::as_str)
     }
 
     /// Determines the retention of the annotation class of internal name `internal` read from
@@ -78,7 +78,7 @@ impl Universe {
         self.symbol(class)
             .decls
             .iter()
-            .any(|&m| self.annotation_defaults.contains(&m) && self.symbol(m).name == name)
+            .any(|&m| self.loaders.annotation_defaults.contains(&m) && self.symbol(m).name == name)
     }
 }
 

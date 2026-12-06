@@ -191,6 +191,6 @@ impl Universe {
             Type::Sym(Some(p), _) | Type::TypeRef(p, _) if self.symbol(s).kind == Kind::Type => p,
             _ => return self.info(s),
         };
-        self.refined_member_info(prefix, s)
+        self.member_info(prefix, s)
     }
 }

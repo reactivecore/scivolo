@@ -3,24 +3,28 @@
 
 mod build;
 mod children;
+mod context_params;
 mod envelope;
 mod for_maps;
 mod format_views;
 mod info;
 pub mod print;
+mod queries;
 mod slots;
 mod tagged;
 mod tree;
+mod tree_type_map;
 mod type_trees;
 mod walk;
 
 pub use build::{Build, constant_of, constant_type_of};
-pub use children::{Children, MapChild, map_children};
+pub use children::{Children, MapChild, TryMapChild, map_children, try_map_children};
 pub use format_views::{FormatView, Target};
 pub use info::{Template, context_result_count, lub_of};
 pub use slots::Slot;
 pub use tagged::{TaggedType, tagged_type};
 pub use tree::{Clauses, Field, List, MatchKind, TNodeId, Tree};
+pub use tree_type_map::TreeTypeMap;
 pub use walk::{Leave, Visit, Walk, traverse, traverse_up};
 
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -52,6 +56,8 @@ pub struct Tpd {
     quote_tags: FxHashMap<TNodeId, Vec<(TypeId, TypeId)>>,
     format_views: FxHashMap<TNodeId, Vec<(Target, FormatView)>>,
     pattern_givens: FxHashMap<SymbolId, SymbolId>,
+    /// The number of each context closure parameter named after its expected type's parameter.
+    context_params: FxHashMap<SymbolId, u32>,
     annotations: FxHashMap<SymbolId, Vec<TNodeId>>,
     /// The annotation trees of the sealed classes defined in quotes, with their `@Child`s.
     quote_annotations: FxHashMap<SymbolId, Vec<TNodeId>>,

@@ -47,6 +47,7 @@ impl Host {
     /// name.
     fn sig_name(&mut self, t: TypeId) -> String {
         let erased = self.u.erase(t);
+        let erased = self.u.sig_erasure(erased);
         self.erased_name(t, &erased)
     }
 

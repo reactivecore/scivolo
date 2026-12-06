@@ -2,8 +2,8 @@
 //   compiler/src/scala/quoted/runtime/impl/QuotesImpl.scala
 //! The types of `quotes.reflect`.
 
-use super::Fallible;
 use super::constants::encoded;
+use super::{Fallible, Refusal, unsupported};
 use crate::host::Host;
 use tasty::tags::{CLASSconst, GIVEN, IMPLICIT, MUTABLE};
 use tasty::{Kind, NoVars, SymbolId, Type, TypeId};
@@ -16,7 +16,7 @@ impl Host {
     }
 
     pub fn term_symbol(&mut self, t: TypeId) -> Fallible<Option<SymbolId>> {
-        self.reflect().term_symbol(t)
+        Ok(self.reflect().term_symbol(t)?)
     }
 
     pub fn type_args(&mut self, t: TypeId) -> Vec<TypeId> {
@@ -33,7 +33,9 @@ impl Host {
     }
 
     pub fn base_type(&mut self, t: TypeId, base: SymbolId) -> Fallible<TypeId> {
-        self.u.base_type(t, base).ok_or("TypeRepr.baseType of a class the type does not derive from")
+        self.u
+            .base_type(t, base)
+            .ok_or(Refusal::gap("TypeRepr.baseType of a class the type does not derive from"))
     }
 
     pub fn select_type(&mut self, t: TypeId, s: SymbolId) -> TypeId {
@@ -89,33 +91,30 @@ impl Host {
     /// The constant of constant type `t`, nothing for another type.
     pub fn constant_type(&mut self, t: TypeId) -> Fallible<Reflected> {
         if matches!(*self.u.ty(t), Type::Constant(tag, _) if tag == CLASSconst) {
-            return Err("ConstantType of a class constant");
+            return unsupported("ConstantType of a class constant");
         }
         Ok(constant_of(&self.u, t).map_or((Vec::new(), None), encoded))
     }
 
     pub fn type_constructor_of(&mut self, name: String) -> Fallible<TypeId> {
-        self.class_named(&name).ok_or("TypeRepr.typeConstructorOf of a class the frontend lacks")
+        self.class_named(&name)
+            .ok_or(Refusal::gap("TypeRepr.typeConstructorOf of a class the frontend lacks"))
     }
 
     /// `holds` of a type check of `types`; a `false` is refused if a type has a part the universe
     /// may not decide: a type variable, a wildcard, an unresolved reference, a match type, a
     /// lambda's type parameter or a type not represented.
     pub fn decided(&mut self, holds: bool, types: [TypeId; 2]) -> Fallible<bool> {
-        let mut undecided = false;
-        for t in types {
-            self.u.map_type(t, &mut |u, part| {
-                undecided |= match *u.ty(part) {
-                    Type::Var(_) | Type::Wildcard(_) | Type::Match { .. } | Type::Local(..) => true,
-                    Type::Other(_) | Type::PackageName(_) => true,
-                    Type::TypeRef(..) | Type::TermRef(..) => u.resolve_ref(part).is_none(),
-                    _ => false,
-                };
-                None
-            });
-        }
+        let undecided = types.into_iter().any(|t| {
+            self.u.any_part_mut(t, &mut |u, part| match *u.ty(part) {
+                Type::Var(_) | Type::Wildcard(_) | Type::Match { .. } | Type::Local(..) => true,
+                Type::Other(_) | Type::PackageName(_) => true,
+                Type::TypeRef(..) | Type::TermRef(..) => u.resolve_ref(part).is_none(),
+                _ => false,
+            })
+        });
         match !holds && undecided {
-            true => Err("a type check the frontend cannot decide"),
+            true => unsupported("a type check the frontend cannot decide"),
             false => Ok(holds),
         }
     }
@@ -124,11 +123,12 @@ impl Host {
     /// turn (dotty's `assignType` of a `RefinedTypeTree`); refused for a refinement referring to
     /// `cls`'s `this`, one of a member class, or a value not narrowing the member it refines.
     pub fn refined(&mut self, tpt: TNodeId, cls: SymbolId, defs: Vec<TNodeId>) -> Fallible<TNodeId> {
-        let refused = "Refined.apply of a refinement other than a type alias or a narrowing value";
+        let refused =
+            Refusal::gap("Refined.apply of a refinement other than a type alias or a narrowing value");
         let parent = self.tpd.tpe(tpt);
         let parent_class = self.u.class_symbol(parent).filter(|&c| self.u.is_class(c));
         let (Some(parent_class), true) = (parent_class, self.u.is_class(cls)) else {
-            return Err("Refined.apply of a type other than a class reference");
+            return unsupported("Refined.apply of a type other than a class reference");
         };
         let mut tpe = parent;
         for &d in &defs {
@@ -151,12 +151,8 @@ impl Host {
                 }
                 _ => false,
             };
-            let mut this = false;
-            self.u.map_type(info, &mut |u, part| {
-                if let Some(c) = u.this_of(part) {
-                    this |= u.class_symbol(c) == Some(cls);
-                }
-                None
+            let this = self.u.any_part_mut(info, &mut |u, part| {
+                u.this_of(part).is_some_and(|c| u.class_symbol(c) == Some(cls))
             });
             if !narrows || this {
                 return Err(refused);

@@ -8,7 +8,7 @@ use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
 use syntax::ast::flags as f;
 use syntax::ast::{NodeId, Tree};
-use syntax::diag::{Message, MessageId};
+use syntax::diag::{ErrorMessageId, Message, MessageId};
 use tasty::tags::{PARAMsetter, TRACKED};
 use tasty::{SymbolId, Type};
 
@@ -66,5 +66,12 @@ impl Typer<'_> {
 /// Builds the warning `OnlyFullyDependentAppliedConstructorType`.
 fn only_fully_dependent() -> Message {
     let text = "Applied constructor type can only be used with classes where all parameters in the first parameter list are tracked";
-    Message { text: text.to_owned(), id: Some(MessageId { code: 212, kind: "Type", explained: false }) }
+    Message {
+        text: text.to_owned(),
+        id: Some(MessageId {
+            code: ErrorMessageId::OnlyFullyDependentAppliedConstructorType,
+            kind: "Type",
+            explained: false,
+        }),
+    }
 }

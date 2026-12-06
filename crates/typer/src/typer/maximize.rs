@@ -56,8 +56,8 @@ impl Typer<'_> {
                 self.instantiate_var(v, false)?;
                 continue;
             }
-            let param = names.iter().find(|(w, _)| *w == v).map_or("T", |&(_, n)| self.u.name(n));
-            let name = self.fresh_name(self.tpd.span(unapp), &format!("{param}$"));
+            let param = names.iter().find(|(w, _)| *w == v).map_or("T", |&(_, n)| self.u.name(n)).to_owned();
+            let name = self.fresh_name(self.tpd.span(unapp), &param, names::name_kinds::UNIQUE);
             let text = self.text(name).to_owned();
             let sym = self.syms.define(self.u, &text, Kind::Type, ctx.owner, CASE);
             let tpe = self.u.intern_type(Type::Sym(None, sym));

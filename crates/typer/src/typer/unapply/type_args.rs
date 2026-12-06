@@ -4,6 +4,7 @@
 //! `tryWithTypeArgs` in `trySelectUnapply`).
 
 use super::super::Typer;
+use super::super::refusal::Refusal;
 use super::UnapplyPattern;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{List, NodeId, Span, Tree};
@@ -34,7 +35,7 @@ impl UnapplyPattern {
         id: NodeId,
         unapp: TNodeId,
         args: List,
-    ) -> Result<TNodeId, &'static str> {
+    ) -> Result<TNodeId, Refusal> {
         let arg_ids = t.ast.items(args).to_vec();
         let typed: Vec<TNodeId> = arg_ids.iter().map(|&a| t.typed_type(a, self.ctx)).collect();
         let types: Vec<TypeId> = typed.iter().map(|&a| t.adapted_type_arg(a)).collect::<Result<_, _>>()?;

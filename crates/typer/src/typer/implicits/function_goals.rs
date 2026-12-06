@@ -141,11 +141,11 @@ fn typed_as_implicit<'a>(
         t.diags.items.truncate(diags);
         return Err(OTHER_TYPE);
     }
-    let Some((span, what)) = inner else { return Ok(adapted) };
-    if let Some(misfit) = Refusal::known(&what).filter(|r| r.is_misfit()) {
+    let Some(inner) = inner else { return Ok(adapted) };
+    if let Some(misfit) = Refusal::known(&inner.text).filter(|r| r.is_misfit()) {
         return Err(misfit);
     }
-    t.unsupported.get_or_insert((span, what));
+    t.unsupported.get_or_insert(inner);
     Err(Refusal::gap("implicit method as a function value"))
 }
 
@@ -155,11 +155,11 @@ fn expanded_as_implicit<'a>(
     t: &mut Typer<'a>,
     expanding: impl FnOnce(&mut Typer<'a>) -> TNodeId,
 ) -> Result<TNodeId, Refusal> {
-    let (diags, expansions) = (t.diags.items.len(), t.expansion_errors.len());
+    let (diags, expansions) = (t.diags.items.len(), t.late.expansions.len());
     let expanded = expanding(t);
     if t.diags.items[diags..].iter().any(|d| d.level == Level::Error) {
         t.diags.items.truncate(diags);
-        t.expansion_errors.truncate(expansions);
+        t.late.expansions.truncate(expansions);
         return Err(OTHER_TYPE);
     }
     Ok(expanded)

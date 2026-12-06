@@ -8,6 +8,7 @@ use super::{
 };
 use crate::ctx::{Ctx, Level};
 use crate::tpd::{TNodeId, Tree as T};
+use crate::typer::Refusal;
 use syntax::ast::Span;
 use syntax::names::FreshNames;
 use tasty::{SymbolId, TypeId};
@@ -36,8 +37,8 @@ impl Host for NoHost {
         _: (TypeId, &[SymbolId]),
         _: Span,
         _: Ctx,
-    ) -> Result<Option<TNodeId>, &'static str> {
-        Err("an implicit search in Term.betaReduce")
+    ) -> Result<Option<TNodeId>, Refusal> {
+        Err(Refusal::gap("an implicit search in Term.betaReduce"))
     }
 
     fn missing_summoned(&mut self, _: Lent<'_>, _: TypeId, _: (Span, Span), _: (Ctx, bool)) -> bool {
@@ -97,7 +98,7 @@ impl Host for NoHost {
     }
 
     fn expand_macro(&mut self, _: Lent<'_>, _: &MacroCall) -> Result<Expanded, MacroError> {
-        Err(MacroError::Unsupported("a macro call in Term.betaReduce".into()))
+        Err(MacroError::Unsupported(Refusal::gap("a macro call in Term.betaReduce").into()))
     }
 
     fn annotations(&self, _: SymbolId) -> Vec<TNodeId> {
@@ -107,7 +108,7 @@ impl Host for NoHost {
     fn copied_symbol(&mut self, _: SymbolId, _: SymbolId) {}
 
     fn expand_annotation(&mut self, _: Lent<'_>, _: &AnnotationCall) -> Result<Expanded, MacroError> {
-        Err(MacroError::Unsupported("a macro annotation in Term.betaReduce".into()))
+        Err(MacroError::Unsupported(Refusal::gap("a macro annotation in Term.betaReduce").into()))
     }
 }
 
@@ -126,7 +127,7 @@ impl Reflect<'_> {
         let mut host = NoHost;
         let mut i =
             Inlining::new((&mut *self.u, &mut *self.tpd), (&mut *self.names, &mut fresh), &mut host, false);
-        let reduced = i.beta_reduce(t, owner).map_err(|(_, what)| what)?;
+        let reduced = i.beta_reduce(t, owner).map_err(|e| e.refusal.text)?;
         Ok((reduced != t).then_some(reduced))
     }
 }

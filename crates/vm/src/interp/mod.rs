@@ -26,7 +26,7 @@ mod speculate;
 mod unwind;
 mod value;
 
-use crate::{Vm, VmError};
+use crate::{Link, Vm, VmError};
 use nir::{DefnKind, GlobalId};
 use std::rc::Rc;
 
@@ -53,7 +53,7 @@ impl Vm {
                 let defn = self.world.defn(name)?;
                 match &defn.kind {
                     DefnKind::Define { .. } => Func::Nir { name, defn, code: None, retired: None },
-                    _ => return Err(VmError::Unsupported(format!("native {}", self.world.name(name)))),
+                    _ => return Err(VmError::Link(Link::Native(self.world.name(name)))),
                 }
             }
         };
@@ -85,7 +85,7 @@ impl Vm {
         if !is_func_ref(target) {
             return match self.callbacks.target(target as usize) {
                 Some(f) => self.call(f, args),
-                None => Err(VmError::Unsupported(format!("call through raw pointer {target:#x}")).into()),
+                None => Err(VmError::Link(Link::RawPointer(target as usize)).into()),
             };
         }
         self.call(funcs::func_of_ref(target), args)
@@ -153,5 +153,13 @@ impl Vm {
     pub fn stack_exhausted(&self) -> bool {
         let marker = 0u8;
         (&raw const marker as usize) < self.funcs.guard.floor && !self.funcs.guard.overflowing
+    }
+
+    /// Limits the calls below the caller on the running thread to `size` bytes of native stack
+    /// and `size` bytes of frame stack; deeper calls throw `StackOverflowError`.
+    pub fn limit_stack(&mut self, size: usize) {
+        let floor = crate::stack::approximate_sp().saturating_sub(size);
+        self.funcs.guard.floor = self.funcs.guard.floor.max(floor);
+        self.frames.limit(size);
     }
 }

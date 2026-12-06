@@ -59,12 +59,12 @@ impl Lifter {
             T::Select { qualifier, name } => {
                 let Some(sym) = t.tpd.sym(f) else {
                     let tpe = t.tpd.tpe(f);
-                    if t.structural_selects.contains(&f) && !t.is_idempotent_expr(qualifier) {
-                        t.structural_selects.remove(&f);
+                    if t.dynamic.structural.contains(&f) && !t.is_idempotent_expr(qualifier) {
+                        t.dynamic.structural.remove(&f);
                         let lifted = self.lift(t, qualifier, "");
                         return Ok(t.structural_method(lifted, name, tpe, span));
                     }
-                    if t.structural_selects.contains(&f) {
+                    if t.dynamic.structural.contains(&f) {
                         return Ok(f);
                     }
                     t.poly_apply_info(tpe).ok_or("lifting")?;

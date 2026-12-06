@@ -4,9 +4,9 @@
 //! and `spliceTypes` after unpickling): each quote copied with its holes filled and its spliced
 //! types replaced, also where a tree the macro built holds it.
 
-use super::copy::TreeTypeMap;
 use super::macros::{Expanded, Quoted};
 use super::{Inlining, Unsupported};
+use crate::tpd::TreeTypeMap;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
@@ -106,7 +106,7 @@ impl Inlining<'_> {
         depth: usize,
     ) -> Result<TNodeId, Unsupported> {
         let (expanded, args, _, _, all_spliced) = cx;
-        let unknown = (self.call_span, "a macro expression the frontend did not give it");
+        let unknown: Unsupported = (self.call_span, "a macro expression the frontend did not give it").into();
         match expanded.exprs.get(id as usize).ok_or(unknown)? {
             _ if depth > expanded.exprs.len() => Err(unknown),
             &Quoted::Tree(t) => Ok(t),

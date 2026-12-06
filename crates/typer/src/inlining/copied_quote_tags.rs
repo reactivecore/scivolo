@@ -1,8 +1,8 @@
 //! The tags of a copied quote.
 
 use super::Inlining;
-use super::copy::TreeTypeMap;
 use crate::tpd::TNodeId;
+use crate::tpd::TreeTypeMap;
 
 impl Inlining<'_> {
     /// Gives `copy`, made from `t` with map `m`, the tags of `t` if it is a quote, their types and

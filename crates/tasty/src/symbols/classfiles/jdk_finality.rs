@@ -34,7 +34,7 @@ impl Universe {
         if let Some(info) = self.jdk_class_of(c) {
             return info.access & ACC_FINAL != 0;
         }
-        let library = !self.has_jdk() && !self.javalib_sources && self.symbol(c).tree.is_some();
+        let library = !self.has_jdk() && !self.modes.javalib_sources && self.symbol(c).tree.is_some();
         let full = library.then(|| self.full_name(c));
         let listed = full.and_then(|f| JDK_21_FINALITY.iter().find(|(name, _)| *name == f));
         listed.map_or_else(|| self.symbol(c).is_final(), |&(_, is_final)| is_final)

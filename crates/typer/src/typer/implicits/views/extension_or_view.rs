@@ -29,7 +29,7 @@ impl Typer<'_> {
         let (attempt, dictionary, diags) =
             (self.constraint.attempt(), self.history.snapshot(), self.diags.items.len());
         let call = self.extension_select(id, qual, name, pt, ctx);
-        let unapplicable = self.unsupported.as_ref().is_some_and(|(_, what)| what == NO_APPLICABLE);
+        let unapplicable = self.unsupported.as_ref().is_some_and(|r| r.is(NO_APPLICABLE));
         if self.unsupported == before.recorded || !unapplicable || !matches!(pt, Pt::Fun(_)) {
             return call;
         }

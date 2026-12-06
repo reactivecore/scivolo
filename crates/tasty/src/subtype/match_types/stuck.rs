@@ -2,10 +2,10 @@
 //! that strictly derives from the scrutinee's class.
 
 use super::super::{Cmp, NoVars};
-use super::MAX_TOTAL_REDUCTIONS;
 use super::reduce::Outcome;
 use super::rules::MatchTypeRules;
 use super::spec::{Pattern, Spec};
+use crate::symbols::Budgets;
 use crate::tags::SEALED;
 use crate::types::{Type, TypeId};
 use crate::{SymbolId, Universe};
@@ -25,15 +25,15 @@ impl Universe {
 
 impl Cmp<'_> {
     fn certainly_stuck(&mut self, t: TypeId) -> bool {
-        if self.u.match_type_rules != MatchTypeRules::Spec {
+        if self.u.modes.match_type_rules != MatchTypeRules::Spec {
             return false;
         }
         let Some(m) = self.underlying_normalizable(t) else { return false };
         let Type::Match { scrutinee, cases, .. } = *self.u.ty(m) else { return false };
         if self.u.reducing == 0 {
-            self.u.reductions_left = MAX_TOTAL_REDUCTIONS;
+            self.u.budgets.reductions_left = Budgets::MAX_TOTAL_REDUCTIONS;
         }
-        let exhausted = std::mem::take(&mut self.u.reductions_exhausted);
+        let exhausted = std::mem::take(&mut self.u.budgets.reductions_exhausted);
         self.u.reducing += 1;
         let frozen = std::mem::replace(&mut self.frozen, true);
 
@@ -63,7 +63,7 @@ impl Cmp<'_> {
 
         self.frozen = frozen;
         self.u.reducing -= 1;
-        let refused = std::mem::replace(&mut self.u.reductions_exhausted, exhausted);
+        let refused = std::mem::replace(&mut self.u.budgets.reductions_exhausted, exhausted);
         stuck && !refused
     }
 

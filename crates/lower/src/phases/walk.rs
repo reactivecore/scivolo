@@ -20,23 +20,6 @@ impl AsMut<Tpd> for Lower<'_> {
     }
 }
 
-/// `typer::tpd::map_children` with a mapping that can fail; the first error ends the mapping.
-pub fn map_children<'a>(
-    l: &mut Lower<'a>,
-    t: TNodeId,
-    f: &mut dyn FnMut(&mut Lower<'a>, TNodeId) -> Result<TNodeId>,
-) -> Result<()> {
-    let mut failed = None;
-    tpd::map_children(l, t, &mut |l, c| match failed {
-        Some(_) => c,
-        None => f(l, c).unwrap_or_else(|e| {
-            failed = Some(e);
-            c
-        }),
-    });
-    failed.map_or(Ok(()), Err)
-}
-
 /// `typer::tpd::traverse` from class definition `td`, owned by its class, that does not enter
 /// the type and class definitions nested in it.
 pub fn walk_class<'a>(l: &mut Lower<'a>, td: TNodeId, enter: &mut Visit<Lower<'a>>) {
@@ -117,15 +100,9 @@ pub fn children(tpd: &Tpd, t: TNodeId) -> tpd::Children {
     tpd.traversed(t)
 }
 
-/// `t` and the trees in it, outer trees first.
+/// `t` and the trees in it, outer trees first (`Tpd::traversed_subtrees`).
 pub fn subtrees(tpd: &Tpd, t: TNodeId) -> Vec<TNodeId> {
-    let mut out = vec![t];
-    let mut i = 0;
-    while i < out.len() {
-        tpd.extend_traversed(out[i], &mut out);
-        i += 1;
-    }
-    out
+    tpd.traversed_subtrees(t)
 }
 
 /// The class definitions of unit `root`, local ones too, each before the classes it contains.

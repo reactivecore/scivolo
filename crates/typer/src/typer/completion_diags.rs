@@ -3,14 +3,15 @@
 //! Diagnostics and refusals of completions, reported even when the typing that triggered them is
 //! retracted (dotty's `Completer` reporting in its creation context).
 
-use super::Typer;
+use super::deferred_errors::NotedText;
+use super::{Recorded, Typer};
 use syntax::ast::Span;
 use syntax::diag::Diagnostic;
 
 /// The reports before a completion: the number of diagnostics and the refusal set aside.
 pub struct CompletionMark {
     diags: usize,
-    refusal: Option<(Span, String)>,
+    refusal: Option<Recorded>,
 }
 
 impl Typer<'_> {
@@ -23,15 +24,15 @@ impl Typer<'_> {
     /// restores the refusal set aside.
     pub fn record_completion_reports(&mut self, mark: CompletionMark) {
         let reported = self.diags.items.get(mark.diags..).unwrap_or_default();
-        self.completion_diags.extend(reported.iter().cloned());
+        self.late.completion_diags.extend(reported.iter().cloned());
         let refusal = std::mem::replace(&mut self.unsupported, mark.refusal);
-        self.completion_refusals.extend(refusal);
+        self.late.completion_refusals.extend(refusal.map(|r| NotedText { at: r.at, text: r.text }));
     }
 
     /// Drops the diagnostics from `mark` on but those completions reported.
     pub fn retract_diags(&mut self, mark: usize) {
         let dropped = self.diags.items.split_off(mark.min(self.diags.items.len()));
-        let kept = dropped.into_iter().filter(|d| self.completion_diags.iter().any(|c| same(c, d)));
+        let kept = dropped.into_iter().filter(|d| self.late.completion_diags.iter().any(|c| same(c, d)));
         self.diags.items.extend(kept);
     }
 
@@ -47,9 +48,8 @@ impl Typer<'_> {
 
     /// Takes the refusals recorded: those of completions, then the first one since.
     pub fn take_refusals(&mut self) -> Vec<(Span, String)> {
-        let mut refusals = std::mem::take(&mut self.completion_refusals);
-        refusals.extend(self.unsupported.take());
-        refusals
+        let refusals = std::mem::take(&mut self.late.completion_refusals).into_iter().map(|r| (r.at, r.text));
+        refusals.chain(self.unsupported.take().map(|r| (r.at, r.text))).collect()
     }
 }
 

@@ -15,11 +15,13 @@ from pathlib import Path
 
 import program_runs as test_programs
 import snapshot_directions as directions
+from versions import NATIVE, SCALA
 
 ROOT = Path(__file__).resolve().parent.parent
 SNAPSHOT = ROOT / "tmp/snapshot"
 SHOWN = 20
-DOTTY = "tmp/dotty/3.9.0-0.5.13"
+DOTTY = f"tmp/dotty/{SCALA}-{NATIVE}"
+TYPER = f"tmp/typer/{SCALA}"
 
 
 class Skipped(Exception):
@@ -75,14 +77,14 @@ def lib():
 
 
 def syntax(mode):
-    work = f"tmp/syntax/3.9.0/{mode}"
+    work = f"tmp/syntax/{SCALA}/{mode}"
     return report(["scripts/syntax-tests.py", mode, "report"], f"{work}/results.tsv", "ref/dotty/tests",
                   f"{work}/expected.txt")
 
 
 ORACLES = {
-    "typer": report(["scripts/typer-tests.py", "report"], "tmp/typer/3.9.0/results.tsv", "ref/dotty/tests",
-                    "tmp/typer/3.9.0/expected.txt"),
+    "typer": report(["scripts/typer-tests.py", "report"], f"{TYPER}/results.tsv", "ref/dotty/tests",
+                    f"{TYPER}/expected.txt"),
     "lower": report(["scripts/dotty-lower.py"], f"{DOTTY}/lower-results.tsv", "ref/scala3/tests/run",
                     f"{DOTTY}/results.tsv"),
     "tokens": syntax("tokens"),

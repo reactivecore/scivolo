@@ -110,7 +110,7 @@ pub fn dump_with(
             }
             b.push_str(&printer.out);
             b.push('\n');
-            if std::mem::take(&mut u.erasure_exhausted) {
+            if std::mem::take(&mut u.budgets.erasure_exhausted) {
                 return format!("== unsupported {} @ -\n", tasty::ARRAY_OF_ITSELF);
             }
             p.s.diags.items.extend(typed.diags.items.iter().cloned());
@@ -140,5 +140,17 @@ fn diagnostics(diags: &Diagnostics, b: &mut String) {
     for d in diags.unique() {
         let kind = if d.level == Level::Error { "E" } else { "W" };
         writeln!(b, "== {kind} {} {}", d.pos(), quote(&to_utf16(&d.message))).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn jar_names_carry_the_upstream_versions() {
+        assert_eq!(JAVALIB_TASTY_JAR, testprograms::JAVALIB_TASTY);
+        assert_eq!(SCALA_LIBRARY_JAR, testprograms::SCALA_LIBRARY);
+        assert_eq!(NATIVE_JARS[..], testprograms::NATIVE_LIBRARY[1..4]);
     }
 }

@@ -109,18 +109,18 @@ impl Typer<'_> {
     /// Takes the features and source version of source file `file` of a unit of several (dotty's
     /// `CompilationUnit` settings); the file it took them from before.
     pub fn enter_file(&mut self, file: usize) -> usize {
-        let outer = self.file;
-        let Some(cfg) = self.file_cfgs.get(file).copied() else { return outer };
+        let outer = self.files.current;
+        let Some(cfg) = self.files.cfgs.get(file).copied() else { return outer };
         if file != outer {
             let v = cfg.source_version;
             self.features = cfg.features;
             self.dollar_names_warned = v.is_at_least(SourceVersion::V3_9);
             self.scala2 = v.is_scala2();
             self.source_version = v;
-            self.u.match_type_rules = super::match_type_rules(v);
-            self.u.distributes_and = v.enables_distribute_and();
-            self.u.keeps_captures = cfg.features.capture_checking();
-            self.file = file;
+            self.u.modes.match_type_rules = super::match_type_rules(v);
+            self.u.modes.distributes_and = v.enables_distribute_and();
+            self.u.modes.keeps_captures = cfg.features.capture_checking();
+            self.files.current = file;
         }
         outer
     }
@@ -128,18 +128,18 @@ impl Typer<'_> {
     /// Makes normalized types keep capture sets if the source file `span` lies in is
     /// capture-checked, for a pass over the trees of all files.
     pub fn keep_captures_at(&mut self, span: Span) {
-        if !span.exists() || self.file_cfgs.len() < 2 {
+        if !span.exists() || self.files.cfgs.len() < 2 {
             return;
         }
-        if let Some(cfg) = self.file_cfgs.get(self.file_of(span)) {
-            self.u.keeps_captures = cfg.features.capture_checking();
+        if let Some(cfg) = self.files.cfgs.get(self.file_of(span)) {
+            self.u.modes.keeps_captures = cfg.features.capture_checking();
         }
     }
 
     /// Runs `f` with the settings of the source file of `tree`, which is typed apart from its file.
     pub fn in_file_of<R>(&mut self, tree: NodeId, f: impl FnOnce(&mut Self) -> R) -> R {
         let span = self.ast.span(tree);
-        let outer = if span.exists() { self.enter_file(self.file_of(span)) } else { self.file };
+        let outer = if span.exists() { self.enter_file(self.file_of(span)) } else { self.files.current };
         let r = f(self);
         self.enter_file(outer);
         r

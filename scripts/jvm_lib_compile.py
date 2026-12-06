@@ -28,6 +28,7 @@ from pathlib import Path
 
 import jvm_check
 import jvm_lib_oracle
+from versions import SCALA
 
 ROOT = Path(__file__).resolve().parent.parent
 LIBS = Path(os.environ.get("SCIVOLO_LIBS", ROOT / "ref/libs"))
@@ -36,7 +37,7 @@ SRC, ORACLE = WORK / "sources", WORK / "dotty"
 JVM = ROOT / "target/release/scivolo-jvm"
 # The options scivolo-jvm does not take: it reads UTF-8 and writes Java 17 class files only.
 FIXED = {"-encoding", "UTF8", "--java-output-version:17"}
-OPTIONS = ["--scalalib", "--cp", str(LIBS / "scala-library-3.9.0.jar"),
+OPTIONS = ["--scalalib", "--cp", str(LIBS / f"scala-library-{SCALA}.jar"),
            *(f"--scalac-option={o}" for o in jvm_lib_oracle.LIBRARY_OPTIONS if o not in FIXED)]
 STATES = ["same", "attributes differ", "code differs", "refused", "crashed", "timeout"]
 JOBS = os.cpu_count() or 4
@@ -119,7 +120,7 @@ def compile_module(filter_):
     if not keep:
         shutil.rmtree(WORK / "diffs", ignore_errors=True)
     WORK.mkdir(parents=True, exist_ok=True)
-    src = jvm_lib_oracle.sources(LIBS / "scala-library-3.9.0-sources.jar", SRC)
+    src = jvm_lib_oracle.sources(LIBS / f"scala-library-{SCALA}-sources.jar", SRC)
     theirs = jvm_lib_oracle.oracle(src, ORACLE)
     files = [str(f.relative_to(src)) for f in sorted(src.rglob("*.scala"))]
     by_file = jvm_lib_oracle.origins(theirs, set(files))

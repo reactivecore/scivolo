@@ -1,9 +1,12 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
-//   compiler/src/dotty/tools/dotc/reporting/ErrorMessageID.scala
 //   compiler/src/dotty/tools/dotc/reporting/Message.scala
 //   compiler/src/dotty/tools/dotc/reporting/MessageKind.scala
 //   compiler/src/dotty/tools/dotc/reporting/UniqueMessagePositions.scala
 //! Errors and warnings, positioned at a point within a range of the source, or unpositioned.
+
+mod error_message_id;
+
+pub use error_message_id::ErrorMessageId;
 
 use crate::source::Offset;
 
@@ -24,11 +27,11 @@ pub enum Level {
     Error,
 }
 
-/// What dotty's `Message` class tells besides the text: the `ErrorMessageID` number, the
+/// What dotty's `Message` class tells besides the text: the `ErrorMessageID`, the
 /// `MessageKind` and whether `explain` is non-empty.
 #[derive(Clone, Copy, Debug)]
 pub struct MessageId {
-    pub code: u16,
+    pub code: ErrorMessageId,
     pub kind: &'static str,
     pub explained: bool,
 }
@@ -42,7 +45,7 @@ pub struct Message {
 
 impl Message {
     /// A `SyntaxMsg` with error id `code` and an explanation.
-    pub fn syntax(code: u16, text: impl Into<String>) -> Self {
+    pub fn syntax(code: ErrorMessageId, text: impl Into<String>) -> Self {
         Message { text: text.into(), id: Some(MessageId { code, kind: "Syntax", explained: true }) }
     }
 

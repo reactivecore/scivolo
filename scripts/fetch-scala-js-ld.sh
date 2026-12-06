@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Downloads the Scala.js linker scala-js-ld 1.23.0 (VirtusLab scala-js-cli, a native image) for
-# this machine into tmp/tools/scala-js-ld-1.23.0, checks its sha256 and prints its path. There is
-# none for Linux arm64.
+# Downloads the Scala.js linker scala-js-ld of the Scala.js version of versions.env (VirtusLab
+# scala-js-cli, a native image) for this machine into tmp/tools/scala-js-ld-<version>, checks its
+# sha256 and prints its path. There is none for Linux arm64.
 set -euo pipefail
-dir=$(cd "$(dirname "$0")/.." && pwd)/tmp/tools/scala-js-ld-1.23.0
+root=$(cd "$(dirname "$0")/.." && pwd)
+source "$root/versions.env"
+dir=$root/tmp/tools/scala-js-ld-$UPSTREAM_SCALAJS
 bin=$dir/scala-js-ld
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64) asset=scala-js-ld-aarch64-apple-darwin.gz
@@ -17,7 +19,7 @@ esac
 if [ ! -x "$bin" ]; then
   mkdir -p "$dir"
   curl --proto '=https' -sSfL \
-    "https://github.com/VirtusLab/scala-js-cli/releases/download/v1.23.0/$asset" -o "$bin.gz"
+    "https://github.com/VirtusLab/scala-js-cli/releases/download/v$UPSTREAM_SCALAJS/$asset" -o "$bin.gz"
   if command -v sha256sum >/dev/null; then
     echo "$sum  $bin.gz" | sha256sum -c --quiet -
   else

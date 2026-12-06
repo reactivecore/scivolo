@@ -7,7 +7,7 @@ use super::super::Parser;
 use crate::ast::tree::GenCheckMode;
 use crate::ast::{NodeId, Span, Tree};
 use crate::config::SourceVersion;
-use crate::diag::Message;
+use crate::diag::{ErrorMessageId, Message};
 use crate::scan::RegionKind;
 use crate::token::Token;
 
@@ -164,7 +164,10 @@ impl Parser<'_> {
             self.ast.node(Tree::ForDo { enums: enums_list, body })
         } else {
             if !wrapped {
-                let msg = Message::syntax(20, "yield or do expected");
+                let msg = Message::syntax(
+                    ErrorMessageId::YieldOrDoExpectedInForComprehension,
+                    "yield or do expected",
+                );
                 self.syntax_error_or_incomplete(msg, self.offset());
             }
             let body = self.expr();

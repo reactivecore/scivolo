@@ -10,8 +10,10 @@ import sys
 import zipfile
 from pathlib import Path
 
+from versions import NATIVE
+
 ROOT = Path(__file__).resolve().parent.parent
-JAVALIB = ROOT / "libs/javalib-tasty-0.5.13.jar"
+JAVALIB = ROOT / f"libs/javalib-tasty-{NATIVE}.jar"
 STUBS = ROOT / "libs/jdk-stubs"
 OUT = STUBS / "JdkConstants.scala"
 OUT_CLASSES = STUBS / "JdkClassConstants.scala"

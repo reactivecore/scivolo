@@ -9,6 +9,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+from versions import NATIVE, SCALA
+
 ROOT = Path(__file__).resolve().parent.parent
 # The override directories for Scala 3.9.0, most specific first (`scalaVersionDirectories`): the
 # first `.scala` file or patch for a path wins, a patch applies to the pristine source, one for a
@@ -17,9 +19,9 @@ OVERRIDES = [ROOT / f"ref/scala-native/scalalib/overrides-{v}" for v in ["3.9", 
 SRC = ROOT / "tmp/lib/scalalib/src"
 JDK_ONLY = ROOT / "tmp/lib/scalalib/jdk-only.jar"
 LIBS = ROOT / "tmp/lib/scalalib/libs"
-LIBRARY = "scala-library-3.9.0.jar"
+LIBRARY = f"scala-library-{SCALA}.jar"
 # auxlib's TASTy (the classes Scala's library defines in Java), which `just lib-oracle` builds.
-AUXLIB = ROOT / "tmp/lib/sn/jars/auxlib_native0.5_3-0.5.13.jar"
+AUXLIB = ROOT / f"tmp/lib/sn/jars/auxlib_native0.5_3-{NATIVE}.jar"
 # The JDK stubs javalib also defines that scalalib sees, as its build sees the JDK's class before
 # javalib's: javalib 0.5.13's `MethodHandles` has the VarHandle lookups only.
 JDK_OVER_JAVALIB = {"java/lang/invoke/MethodHandles.tasty"}
@@ -60,7 +62,7 @@ def sources(libs):
     """SRC, assembled once from the sources jar in `libs`, and JDK_ONLY, each time."""
     if not AUXLIB.exists():
         sys.exit(f"{AUXLIB.relative_to(ROOT)} missing (the published auxlib has no TASTy): run `just lib-oracle`")
-    defined = set(zipfile.ZipFile(ROOT / "libs/javalib-tasty-0.5.13.jar").namelist()) - JDK_OVER_JAVALIB
+    defined = set(zipfile.ZipFile(ROOT / f"libs/javalib-tasty-{NATIVE}.jar").namelist()) - JDK_OVER_JAVALIB
     defined |= AUXLIB_OVER_JDK
     JDK_ONLY.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(ROOT / "libs/jdk-stubs.jar") as stubs, zipfile.ZipFile(JDK_ONLY, "w") as out:
@@ -71,7 +73,7 @@ def sources(libs):
         return SRC
     shutil.rmtree(SRC, ignore_errors=True)
     SRC.mkdir(parents=True)
-    with zipfile.ZipFile(libs / "scala-library-3.9.0-sources.jar") as jar:
+    with zipfile.ZipFile(libs / f"scala-library-{SCALA}-sources.jar") as jar:
         jar.extractall(SRC, [n for n in jar.namelist() if n.endswith(".scala") and n not in IGNORED])
     claimed = set()
     for overrides in OVERRIDES:
@@ -98,8 +100,8 @@ def libs(jars):
     lazyvals = LIBS / "lazyvals/scala/runtime/LazyVals.tasty"
     LIBS.mkdir(parents=True, exist_ok=True)
     if not lazyvals.exists():
-        cmd = ["scala-cli", "--power", "compile", "--server=false", "--offline", "-S", "3.9.0", "-O", "-experimental",
-               "--jar", str(jars / "nativelib_native0.5_3-0.5.13.jar"), "--compile-output", str(LIBS / "lazyvals"),
+        cmd = ["scala-cli", "--power", "compile", "--server=false", "--offline", "-S", SCALA, "-O", "-experimental",
+               "--jar", str(jars / f"nativelib_native0.5_3-{NATIVE}.jar"), "--compile-output", str(LIBS / "lazyvals"),
                str(SRC / "scala/runtime/LazyVals.scala")]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode != 0 or not lazyvals.exists():

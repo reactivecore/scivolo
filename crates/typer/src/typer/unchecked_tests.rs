@@ -7,11 +7,8 @@ use super::{Pt, Typer};
 use crate::tpd::TNodeId;
 use std::borrow::Cow;
 use syntax::ast::Span;
-use syntax::diag::{Message, MessageId};
+use syntax::diag::{ErrorMessageId, Message, MessageId};
 use tasty::{ANY, NOTHING, Type, TypeId};
-
-/// dotty's `UncheckedTypePatternID`.
-const UNCHECKED_TYPE_PATTERN: u16 = 92;
 
 const ABSTRACT: &str = "it refers to an abstract type member or type parameter";
 
@@ -31,9 +28,10 @@ impl Typer<'_> {
         let Some(why) = self.unchecked_reason(x, replaced) else { return };
         let shown = self.plain_text(tpe).unwrap_or_else(|| self.u.show_user(tpe));
         let text = format!("the type test for {shown} cannot be checked at runtime because {why}");
-        let id = MessageId { code: UNCHECKED_TYPE_PATTERN, kind: "Pattern Match", explained: true };
+        let id =
+            MessageId { code: ErrorMessageId::UncheckedTypePattern, kind: "Pattern Match", explained: true };
         let message = Message { text, id: Some(id) };
-        self.erasure_diags.warning_at(span.start(), span.end(), span.point(), message);
+        self.late.erasure.warning_at(span.start(), span.end(), span.point(), message);
     }
 
     /// Why a value of type `x` cannot be tested for `p` at runtime (dotty's `whyUncheckable`,

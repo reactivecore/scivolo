@@ -48,11 +48,8 @@ impl Host {
             T::Block { stats, expr } => {
                 let locals: Vec<_> = self.tpd.items(stats).iter().filter_map(|&s| self.tpd.sym(s)).collect();
                 let tpe = self.tpd.get(expr).tpe?;
-                let mut local = false;
-                self.u.map_type(tpe, &mut |u, part| {
-                    local |= u.sym_of(part).is_some_and(|s| locals.contains(&s));
-                    None
-                });
+                let local =
+                    self.u.any_part(tpe, &mut |u, part| u.sym_of(part).is_some_and(|s| locals.contains(&s)));
                 (!local).then_some(tpe)
             }
             _ => None,

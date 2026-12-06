@@ -9,6 +9,7 @@ use super::locals::int_like;
 use super::{Gen, unsupported};
 use classfile::{ATHROW, GOTO, IFEQ, IFNE, IFNONNULL, Invoke, Label};
 use lower::Result;
+use lower::backend::is_wildcard;
 use names::nme;
 use std::collections::BTreeMap;
 use syntax::ast::constant::Constant;
@@ -50,7 +51,7 @@ impl Gen<'_, '_> {
             };
             let label = b.code.new_label();
             let alts = match self.l.tpd.tree(pat) {
-                _ if self.is_wildcard(pat) => {
+                _ if is_wildcard(self.l, pat) => {
                     default = Some(label);
                     blocks.push((label, Some(body)));
                     continue;
@@ -65,6 +66,7 @@ impl Gen<'_, '_> {
                 match (self.l.tpd.tree(alt), string) {
                     (Tree::Literal { value: Constant::String(s) }, true) => {
                         let s = s.to_vec();
+                        let s = self.string_constant(&s, self.l.tpd.span(alt));
                         let target = if alts.len() > 1 { Target::Shared(label) } else { Target::Body(body) };
                         by_hash.entry(hash(&s)).or_default().insert(0, (s, target));
                     }

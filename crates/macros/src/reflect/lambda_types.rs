@@ -3,7 +3,7 @@
 //! `MethodType.apply`, `PolyType.apply` and `TypeLambda.apply`, whose parameter and result types
 //! may refer to the parameters, `param` of a lambda type and `erasedParams` of a method type.
 
-use super::Fallible;
+use super::{Fallible, unsupported};
 use crate::host::Host;
 use tasty::{NameId, Type, TypeId};
 
@@ -30,7 +30,7 @@ impl Host {
         let names: Vec<NameId> =
             names.split('\0').filter(|n| !n.is_empty()).map(|n| self.u.intern_name(n)).collect();
         if names.len() != params.len() {
-            return Err("a lambda type with another number of names than types");
+            return unsupported("a lambda type with another number of names than types");
         }
         let params: Vec<(NameId, TypeId)> = names.into_iter().zip(params.iter().copied()).collect();
         Ok(match *self.u.ty(binder) {
@@ -39,7 +39,7 @@ impl Host {
             }
             Type::Poly { binder, .. } => self.u.intern_poly(binder, &params, result),
             Type::Lambda { binder, .. } => self.u.intern_lambda(binder, &params, result),
-            _ => return Err("a lambda type of another binder"),
+            _ => return unsupported("a lambda type of another binder"),
         })
     }
 
@@ -47,7 +47,7 @@ impl Host {
     pub fn param_ref(&mut self, t: TypeId, i: i32) -> Fallible<TypeId> {
         let binder = match *self.u.ty(t) {
             Type::Method { binder, .. } | Type::Poly { binder, .. } | Type::Lambda { binder, .. } => binder,
-            _ => return Err("param of a type other than a lambda type"),
+            _ => return unsupported("param of a type other than a lambda type"),
         };
         Ok(self.u.intern_type(Type::Param(binder, i as u32)))
     }

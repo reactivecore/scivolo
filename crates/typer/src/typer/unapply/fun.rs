@@ -4,6 +4,7 @@
 
 use super::super::implicits::Goal;
 use super::super::not_a_member::MEMBER_NOT_FOUND;
+use super::super::refusal::Refusal;
 use super::super::{Pt, Typer};
 use super::eta_extract::eta_may_extract;
 use super::{UnapplyPattern, proto};
@@ -14,13 +15,16 @@ use syntax::ast::{NodeId, Span, TName, Tree};
 use syntax::diag::Level;
 
 /// The refusal of an extractor whose selected method is not `unapply` or `unapplySeq`.
-const NOT_AN_EXTRACTOR: &str = "not an extractor";
+pub const NOT_AN_EXTRACTOR: Refusal = Refusal::gap("not an extractor");
 
 /// The failure of an extractor whose path is an error already reported.
-pub const ERRONEOUS_EXTRACTOR: &str = "erroneous extractor";
+pub const ERRONEOUS_EXTRACTOR: Refusal = Refusal::gap("erroneous extractor");
 
 /// The refusal of an extractor without a member, extension or view `unapply` or `unapplySeq`.
-const NO_EXTRACTOR_METHOD: &str = "extractor without unapply";
+const NO_EXTRACTOR_METHOD: Refusal = Refusal::gap("extractor without unapply");
+
+/// The refusal of a selection of a member the qualifier does not have.
+const MISSING_MEMBER: Refusal = Refusal::gap(MEMBER_NOT_FOUND);
 
 impl UnapplyPattern {
     /// Selects the extractor method of `qual` as `select_unapply` does or, if that fails with
@@ -30,13 +34,13 @@ impl UnapplyPattern {
     /// `type Block = Trees.Block[Int]`; the errors of the first try if both fail, the second if it
     /// is refused (`Typer::refused_since`). Each failed try
     /// followed by another has its changes to the constraint and the implicit dictionary undone.
-    pub fn unapply_fun(&self, t: &mut Typer<'_>, qual: NodeId) -> Result<(TNodeId, bool), &'static str> {
+    pub fn unapply_fun(&self, t: &mut Typer<'_>, qual: NodeId) -> Result<(TNodeId, bool), Refusal> {
         let (reported, unsupported) = (t.diags.items.len(), t.refusal_mark());
         let (before, dictionary) = (t.constraint.attempt(), t.history.snapshot());
         let first = self.select_unapply(t, qual, true);
         let first_refusal = t.refusal_mark();
         let missing = unsupported.recorded.is_none()
-            && first_refusal.recorded.as_ref().is_some_and(|(_, w)| w == MEMBER_NOT_FOUND);
+            && first_refusal.recorded.as_ref().is_some_and(|r| r.is(MISSING_MEMBER));
         let failed = missing
             || match first {
                 Ok(_) => has_errors_since(t, reported),
@@ -87,7 +91,7 @@ impl UnapplyPattern {
         t: &mut Typer<'_>,
         qual: NodeId,
         stop_without: bool,
-    ) -> Result<(TNodeId, bool), &'static str> {
+    ) -> Result<(TNodeId, bool), Refusal> {
         let unsupported = t.unsupported.clone();
         let ctx = self.ctx.with_mode(Mode::NONE);
         if stop_without && names_no_extractor(t, qual, ctx) {
@@ -109,10 +113,10 @@ impl UnapplyPattern {
             && (t.members_found(tpe, nme::UNAPPLY_SEQ, false).is_some()
                 || t.extension_visible(nme::UNAPPLY_SEQ, ctx));
         if extension && seq_found {
-            return Err("extension method");
+            return Err(Refusal::gap("extension method"));
         }
         if seq_found && !extension && view_may_supply(t, typed, nme::UNAPPLY, ctx) {
-            return Err("unapply of an implicit view beside unapplySeq");
+            return Err(Refusal::gap("unapply of an implicit view beside unapplySeq"));
         }
         if stop_without
             && !(member || extension || seq_found)
@@ -136,7 +140,7 @@ impl UnapplyPattern {
         let pt = proto::scrutinee_proto(t, tpe, &text, self.scrutinee, ctx);
         let unapp = t.typed_select(select, splice, name, pt, ctx);
         if t.unsupported != unsupported {
-            return Err("extractor outside the subset");
+            return Err(Refusal::gap("extractor outside the subset"));
         }
 
         let chosen = t.tpd.sym(t.tpd.meth_part(unapp)).map(|s| t.u.symbol(s).name.as_str());

@@ -12,7 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from typer_corpus import DUMP_JVM, USING
+from typer_corpus import DUMP_JVM, USING, WORK
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "tmp/typer/compare"
@@ -37,7 +37,7 @@ def main(files, inlined):
     lst.write_text("".join(f"{p}\t{options(p)}\n" for p in paths))
     mode = ["--inlined"] if inlined else []
     oracle = subprocess.run(["scala-cli", "--power", "run", "--server=false", "--quiet", "--workspace",
-                             str(ROOT / "tmp/typer/3.9.0/oracle-ws"), str(ROOT / "scripts/typer-oracle"), "--",
+                             str(WORK / "oracle-ws"), str(ROOT / "scripts/typer-oracle"), "--",
                              *mode, "--list", str(lst)], capture_output=True, text=True)
     try:
         ours = subprocess.run([*DUMP_JVM, *mode, "--list", str(lst)], capture_output=True, text=True, timeout=120)

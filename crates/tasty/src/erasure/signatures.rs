@@ -87,13 +87,15 @@ impl Universe {
                 Ok(p) => {
                     let p = self.singleton_param_type(p, &clauses);
                     let p = self.upper_bound(p, &bounds);
-                    sig.push(ParamSig::Param(self.erase(p)));
+                    let erased = self.erase(p);
+                    sig.push(ParamSig::Param(self.sig_erasure(erased)));
                 }
             }
         }
         let result = self.singleton_param_type(t, &clauses);
         let result = self.upper_bound(result, &bounds);
         let result = self.erase(result);
+        let result = self.sig_erasure(result);
         self.set_scala2_erasure(previous);
         Some((sig, result))
     }

@@ -3,7 +3,7 @@ dotty's rows also into dotty-rows.tsv for a later `--dotty-cached` run."""
 import collections
 import re
 
-from dotty_sources import ROOT
+from dotty_sources import ROOT, SCALA
 
 OTHER_TESTS = "other tests"
 CLASS_OUTCOMES = ["passed", OTHER_TESTS, "failed", "no tests", "crashed", "timeout", "link failed", "runner refused",
@@ -84,7 +84,7 @@ def write(work, suite, ours, dotty):
     dotty_n = collections.Counter(d[0] for _, _, d in rows.values())
     compiled = [sum(1 for f in files if part.get(f, ("compiled",))[0] == "compiled") for part in (of, df)]
     md = (f"scivolo-js: {compiled[0]} of {len(files)} files compiled, {ours_n['passed']} of {len(classes)} test "
-          f"classes passed; dotty 3.9.0: {compiled[1]} compiled, {dotty_n['passed']} passed\n\n")
+          f"classes passed; dotty {SCALA}: {compiled[1]} compiled, {dotty_n['passed']} passed\n\n")
     md += "| Class outcome | scivolo-js | dotty |\n|---|---:|---:|\n"
     md += "".join(f"| {o} | {ours_n[o]} | {dotty_n[o]} |\n" for o in CLASS_OUTCOMES)
 

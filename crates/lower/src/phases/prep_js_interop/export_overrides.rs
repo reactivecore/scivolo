@@ -9,12 +9,9 @@ use super::load_spec_args::annotations_of;
 use crate::Lower;
 use crate::definitions::type_ref;
 use syntax::ast::Span;
-use syntax::diag::{Message, MessageId};
+use syntax::diag::{ErrorMessageId, Message, MessageId};
 use tasty::tags::SYNTHETIC;
 use tasty::{Kind, SymbolId};
-
-/// dotty's error id of an override error (`OverrideErrorID`).
-const OVERRIDE_ERROR: u16 = 164;
 
 /// An exporter about to be added: its name, the member it calls and the class it goes into.
 pub struct NewExporter<'a> {
@@ -58,7 +55,7 @@ pub fn check_overrides(l: &mut Lower, exp: &NewExporter<'_>, at: Span) {
                 l.u.symbol(base).name,
                 exp.name,
             );
-            let id = MessageId { code: OVERRIDE_ERROR, kind: "Declaration", explained: false };
+            let id = MessageId { code: ErrorMessageId::OverrideError, kind: "Declaration", explained: false };
             l.report_error(at, Message { text, id: Some(id) });
             return;
         }

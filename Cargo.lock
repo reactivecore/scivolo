@@ -888,6 +888,7 @@ dependencies = [
  "scivolo-dist",
  "scivolo-libimage",
  "scivolo-tasty",
+ "scivolo-testprograms",
  "scivolo-vm",
 ]
 

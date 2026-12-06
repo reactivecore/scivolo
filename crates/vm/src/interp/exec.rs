@@ -2,7 +2,7 @@ use super::code::{Arg, Code, Instr, Target};
 use super::memory::{array_elem, load_mem};
 use super::ops::arith;
 use super::{Flow, Unwind};
-use crate::{Vm, VmError};
+use crate::{Internal, Vm, VmError};
 use nir::Inst;
 
 impl Vm {
@@ -168,7 +168,7 @@ impl Vm {
                         None => return Err(Unwind::throw(exc)),
                     }
                 }
-                Instr::Unreachable => return Err(VmError::Unsupported("reached unreachable".into()).into()),
+                Instr::Unreachable => return Err(VmError::Internal(Internal::Unreachable).into()),
                 _ => match self.compute_at(code, slots, pc, instr)? {
                     Some(t) => t,
                     None => {

@@ -13,11 +13,11 @@ impl Universe {
     /// JDK class file has public or protected static members: the object and its class, as a JDK
     /// class's are entered, its class with those members. The object, if entered.
     pub fn jdk_companion(&mut self, pkg: SymbolId, found: &[SymbolId]) -> Option<SymbolId> {
-        if self.jdk.is_none() || found.iter().any(|&d| self.symbol(d).kind != Kind::Class) {
+        if self.loaders.jdk.is_none() || found.iter().any(|&d| self.symbol(d).kind != Kind::Class) {
             return None;
         }
         let &c = found.iter().find(|&&d| !self.symbol(d).flags.has(OBJECT))?;
-        if !self.jdk_companion_classes.insert(c) {
+        if !self.loaders.jdk_companion_classes.insert(c) {
             return None;
         }
         let info = self.jdk_class_of(c).filter(|i| i.access & ACC_PUBLIC != 0)?;
@@ -33,8 +33,8 @@ impl Universe {
         let module = synthetic(self, pkg, &name, Kind::Val, &[OBJECT, FINAL]);
         let module_type = self.types.intern(Type::Sym(None, statics));
         self.infos.insert(module, module_type);
-        self.java_stubs.extend([statics, module]);
-        self.classfile_classes.extend([statics, module]);
+        self.loaders.java_stubs.extend([statics, module]);
+        self.loaders.classfile_classes.extend([statics, module]);
         self.enter_jdk_where(statics, &info, |_| true);
         Some(module)
     }

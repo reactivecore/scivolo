@@ -92,8 +92,7 @@ pub fn without_header(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{Directives, directives, without_header};
-
-    const SCALA: &str = "3.9.0";
+    use libimage::SCALA;
 
     fn deps(text: &str) -> Vec<&str> {
         directives(text, SCALA).unwrap().deps.into_iter().map(|(_, d)| d).collect()

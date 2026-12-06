@@ -3,6 +3,7 @@
 //! Calls: of methods, constructors and static methods (nscplugin's `genApply`).
 
 use super::Gen;
+use crate::backend::concat::is_string_concat;
 use crate::symbols::{is_extern, is_java_static};
 use crate::{Result, unsupported};
 use nir::{Op, Type, Val, ValId};
@@ -27,7 +28,7 @@ impl Gen<'_, '_> {
         let Some(sym) = self.l.tpd.sym(method) else {
             return unsupported(span, "a call without a method symbol");
         };
-        if self.is_string_concat(sym) {
+        if is_string_concat(self.l, sym) {
             let v = self.gen_string_concat(t, span)?;
             self.m.pos = saved;
             return Ok(v);

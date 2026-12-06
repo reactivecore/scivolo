@@ -85,7 +85,7 @@ fn java_class(u: &mut Universe, pkg: SymbolId, name: &str, object: TypeId) -> Op
     let module = synthetic(u, pkg, name, Kind::Val, &[OBJECT, FINAL]);
     let info = u.types.intern(Type::Sym(None, module_class));
     u.infos.insert(module, info);
-    u.java_stubs.extend([class, module_class, module]);
+    u.loaders.java_stubs.extend([class, module_class, module]);
     Some((class, module_class))
 }
 
@@ -113,11 +113,11 @@ impl Universe {
     /// Whether `s` is a Java class of the Scala library entered here, its object or the object's
     /// class.
     pub fn is_library_java_stub(&self, s: SymbolId) -> bool {
-        self.java_stubs.contains(&s)
+        self.loaders.java_stubs.contains(&s)
     }
 
     /// Records `c`, a class defined outside TASTy, as a Java class of the Scala library.
     pub fn mark_library_java_stub(&mut self, c: SymbolId) {
-        self.java_stubs.insert(c);
+        self.loaders.java_stubs.insert(c);
     }
 }

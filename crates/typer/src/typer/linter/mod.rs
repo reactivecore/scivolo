@@ -12,7 +12,7 @@ use super::stability::is_stable_path;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use names::nme;
 use syntax::config::Lints;
-use syntax::diag::{Message, MessageId};
+use syntax::diag::{ErrorMessageId, Message, MessageId};
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 /// Decides whether a statement's value is worth a warning under `-Wnonunit-statement`: the
@@ -57,7 +57,8 @@ impl Typer<'_> {
             return true;
         };
         let text = format!("unused value of type {shown}");
-        let id = MessageId { code: 176, kind: "Potential Issue", explained: false };
+        let id =
+            MessageId { code: ErrorMessageId::UnusedNonUnitValue, kind: "Potential Issue", explained: false };
         self.diags.warning_at(span.start(), span.end(), span.point(), Message { text, id: Some(id) });
         true
     }

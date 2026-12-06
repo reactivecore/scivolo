@@ -104,7 +104,7 @@ impl Reducer<'_, '_> {
         reduced: Option<(Vec<TNodeId>, TNodeId)>,
     ) -> Result<TNodeId, Unsupported> {
         let Some((bindings, rhs)) = reduced else {
-            return Err((self.i.tpd.span(m), "inline match that does not reduce"));
+            return Err((self.i.tpd.span(m), "inline match that does not reduce").into());
         };
         let rhs = self.drop_synthetic_ascription(rhs)?;
         let rhs = match *self.i.tpd.tree(rhs) {

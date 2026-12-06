@@ -171,12 +171,13 @@ mod tests {
             std::fs::read_to_string(root.join("scripts/fetch-scala-js-ld.sh")).expect("the fetch script");
         let ld = fetched_linker();
         let dir = ld.parent().and_then(Path::file_name).and_then(|d| d.to_str()).expect("a directory name");
+        assert_eq!(dir, format!("{LINKER}-{}", libs::SCALA_JS));
         assert!(
-            script.contains(&format!("/tmp/tools/{dir}\n")),
+            script.contains(&format!("/tmp/tools/{LINKER}-$UPSTREAM_SCALAJS\n")),
             "fetch-scala-js-ld.sh puts no linker in {dir}"
         );
         assert!(
-            script.contains(&format!("/download/v{}/", libs::SCALA_JS)),
+            script.contains("/download/v$UPSTREAM_SCALAJS/"),
             "fetch-scala-js-ld.sh fetches another version"
         );
         assert!(

@@ -16,7 +16,7 @@ use crate::symbols::{has, is_effectively_final, is_static};
 use names::{name_kinds, nme};
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
-use syntax::diag::Message;
+use syntax::diag::{ErrorMessageId, Message};
 use tasty::defn::TAILREC;
 use tasty::tags::{FIELDaccessor, STATIC};
 use tasty::{Kind, SymbolId};
@@ -78,11 +78,8 @@ struct Mode {
 fn not_applicable(l: &mut Lower, def: TNodeId, m: SymbolId, reason: &str) {
     let text = format!("TailRec optimisation not applicable, method {} {reason}", l.u.symbol(m).name);
     let at = Span::at(l.tpd.span(def).point());
-    l.report_error(at, Message::syntax(TAILREC_NOT_APPLICABLE, text).without_explanation());
+    l.report_error(at, Message::syntax(ErrorMessageId::TailrecNotApplicable, text).without_explanation());
 }
-
-/// dotty's `TailrecNotApplicableID`.
-const TAILREC_NOT_APPLICABLE: u16 = 97;
 const NO_RECURSIVE_CALLS: &str = "contains no recursive calls";
 
 /// Makes method `m` of `class` defined by `stat` a loop if it calls itself in tail position; if

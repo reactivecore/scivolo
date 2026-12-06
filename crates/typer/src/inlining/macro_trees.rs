@@ -44,20 +44,21 @@ impl Inlining<'_> {
                 return Err((
                     self.tpd.span(n),
                     "a macro tree defining a member of a class it does not define",
-                ));
+                )
+                    .into());
             }
             let tree = self.tpd.tree(n);
             if let (T::This { .. }, Some(c)) = (tree, self.tpd.sym(n))
                 && !(self.u.is_module_class(c) && self.u.is_static_symbol(c))
                 && !std::iter::successors(Some(owner), |&o| self.u.symbol(o).owner).any(|o| o == c)
             {
-                return Err((self.tpd.span(n), "a macro's this of a class not enclosing it"));
+                return Err((self.tpd.span(n), "a macro's this of a class not enclosing it").into());
             }
             if (is_definition(tree) || matches!(tree, T::Bind { .. }))
                 && let Some(s) = self.tpd.sym(n)
                 && !defined.insert(s)
             {
-                return Err((self.tpd.span(n), "a macro tree defining a symbol twice"));
+                return Err((self.tpd.span(n), "a macro tree defining a symbol twice").into());
             }
             let defines = is_definition(tree) || matches!(tree, T::Template { .. });
             let inner = self.tpd.sym(n).filter(|_| defines).unwrap_or(owner);
@@ -154,14 +155,14 @@ impl Inlining<'_> {
     ) -> Result<(), Unsupported> {
         let is_type = |d: TNodeId| matches!(*self.tpd.tree(d), T::TypeDef { rhs, .. } if !matches!(self.tpd.tree(rhs), T::Template { .. }));
         if made.iter().any(|&d| is_type(d)) {
-            return Err((span, "a macro annotation returning a type"));
+            return Err((span, "a macro annotation returning a type").into());
         }
         let (sym, companion_sym) = (self.tpd.sym(def), companion.and_then(|c| self.tpd.sym(c)));
         let owner = sym.and_then(|s| self.u.symbol(s).owner);
         let top_level = sym.is_some_and(|s| self.u.is_class(s))
             && owner.is_some_and(|o| self.u.symbol(o).kind == Kind::Package);
         if top_level && made.iter().any(|&d| self.tpd.sym(d) != sym && self.tpd.sym(d) != companion_sym) {
-            return Err((span, "a macro annotation adding a top-level definition"));
+            return Err((span, "a macro annotation adding a top-level definition").into());
         }
         let returned = companion.filter(|_| made.iter().any(|&d| self.tpd.sym(d) == companion_sym));
         let replaced = std::iter::once(def).chain(returned);
@@ -169,10 +170,10 @@ impl Inlining<'_> {
         let mut seen = FxHashSet::default();
         for s in made.iter().flat_map(|&d| self.definition_symbols(d)) {
             if !known.contains(&s) && s.0 < fresh.0 {
-                return Err((span, "a macro annotation defining a symbol defined elsewhere"));
+                return Err((span, "a macro annotation defining a symbol defined elsewhere").into());
             }
             if !seen.insert(s) {
-                return Err((span, "a macro annotation defining a symbol twice"));
+                return Err((span, "a macro annotation defining a symbol twice").into());
             }
         }
         Ok(())

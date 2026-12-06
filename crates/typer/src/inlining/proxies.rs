@@ -3,12 +3,12 @@
 //! Proxies of inline arguments, and the trees standing for bound parameters in an expansion
 //! (dotty's `paramBindingDef`, and the parameter case of the inliner's tree map).
 
-use super::copy::TreeTypeMap;
 use super::expand::Expansion;
 use super::{Inlining, Unsupported};
 use crate::defn::INLINE_PARAM;
+use crate::tpd::TreeTypeMap;
 use crate::tpd::{TNodeId, Tree as T};
-use names::nme;
+use names::{name_kinds, nme};
 use rustc_hash::FxHashMap;
 use syntax::ast::{Span, TName};
 use tasty::tags::{INLINE, INLINEPROXY};
@@ -61,7 +61,7 @@ impl Expansion<'_, '_> {
             flags = flags.with(INLINE);
         }
         let base = i.u.symbol(p).name.clone();
-        let name = i.fresh_name(&format!("{base}$proxy"));
+        let name = i.fresh_name(&base, name_kinds::INLINE_BINDER);
         let text = i.names.text(name).to_owned();
         let kind = if by_name { Kind::Def } else { Kind::Val };
         let s = i.u.define(Symbol {
@@ -148,17 +148,18 @@ pub fn replace_param(
 impl Inlining<'_> {
     /// Whether `t` defines symbols.
     pub fn has_definitions(&self, t: TNodeId) -> bool {
-        matches!(
-            self.tpd.tree(t),
-            T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } | T::Bind { .. } | T::Closure { .. }
-        ) || self.tpd.children(t).into_iter().any(|c| self.has_definitions(c))
+        self.tpd.exists(t, |t| {
+            matches!(
+                self.tpd.tree(t),
+                T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } | T::Bind { .. } | T::Closure { .. }
+            )
+        })
     }
 
     /// Whether `t` defines a class (a synthesized anonymous mirror).
     pub fn defines_class(&self, t: TNodeId) -> bool {
-        let class = |i: &Self, s: Option<SymbolId>| s.is_some_and(|s| i.u.symbol(s).kind == Kind::Class);
-        matches!(self.tpd.tree(t), T::TypeDef { .. }) && class(self, self.tpd.sym(t))
-            || self.tpd.children(t).into_iter().any(|c| self.defines_class(c))
+        let class = |s: Option<SymbolId>| s.is_some_and(|s| self.u.symbol(s).kind == Kind::Class);
+        self.tpd.exists(t, |t| matches!(self.tpd.tree(t), T::TypeDef { .. }) && class(self.tpd.sym(t)))
     }
 
     /// `t` itself with the definitions owned by `old` given to `new` (dotty's `changeOwner`); the

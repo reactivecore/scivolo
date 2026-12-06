@@ -9,13 +9,14 @@ use crate::signatures::{
     constructor_results_in_class, info_params_sig, info_result_sig, params_sig, result_sig,
 };
 use crate::tpd::print::symbols::full_name;
+use syntax::names::Names;
 use tasty::tags::OBJECT;
 use tasty::write::{Name, ParamSig};
 use tasty::{Kind, SymbolId, TypeId, Universe};
 
 /// The name of a class in a signature, `full` its full name: qualified, a module class's as an
-/// `OBJECTCLASS` name, each array dimension a `[]` on the last part.
-fn sig_type_name(u: &mut Universe, full: &str) -> Result<Name, Refusal> {
+/// `OBJECTCLASS` name, each array dimension a `[]` on the last part; `names` those of the unit.
+fn sig_type_name(u: &mut Universe, names: &Names, full: &str) -> Result<Name, Refusal> {
     let base = full.trim_end_matches("[]");
     let arrays = &full[base.len()..];
     if let Some((pkg, name)) = base.rsplit_once('.')
@@ -23,13 +24,13 @@ fn sig_type_name(u: &mut Universe, full: &str) -> Result<Name, Refusal> {
         && let Some(p) = u.package(pkg)
         && let Some(c) = member_class(u, p, name)
     {
-        return Ok(class_sig_name(u, c));
+        return Ok(class_sig_name(u, names, c));
     }
     let (module, base) = match base.strip_suffix('$') {
         Some(b) => match is_module_class(u, base) {
             Ok(module) => (module, if module { b } else { base }),
             Err(why) => match nested_class(u, base).filter(|_| arrays.is_empty()) {
-                Some(c) => return Ok(class_sig_name(u, c)),
+                Some(c) => return Ok(class_sig_name(u, names, c)),
                 None => return Err(why),
             },
         },
@@ -104,12 +105,12 @@ fn nested_class(u: &mut Universe, full: &str) -> Option<SymbolId> {
 /// The name of class `c` in a signature (dotty's `fullNameSeparated(QualifiedName)`): a `_$` for
 /// each term between it and its enclosing class, a module class's as an `OBJECTCLASS` name; of a
 /// derived name the innermost simple name qualified.
-fn class_sig_name(u: &Universe, c: SymbolId) -> Name {
+fn class_sig_name(u: &Universe, names: &Names, c: SymbolId) -> Name {
     let sym = u.symbol(c);
     let module = sym.kind == Kind::Class && sym.flags.has(OBJECT);
     let name = match sym.name.strip_suffix('$') {
         Some(n) if module => Name::utf8(n),
-        _ if sym.derived => local_name(u, c),
+        _ if sym.derived => local_name(u, names, c),
         _ => Name::utf8(&sym.name),
     };
     let mut fill = String::new();
@@ -124,7 +125,7 @@ fn class_sig_name(u: &Universe, c: SymbolId) -> Name {
             Some(e) if u.symbol(e).kind == Kind::Package => {
                 Name::Qualified(Box::new(package_name(u, e)), last)
             }
-            Some(e) => Name::Qualified(Box::new(class_sig_name(u, e)), last),
+            Some(e) => Name::Qualified(Box::new(class_sig_name(u, names, e)), last),
             None => *last,
         }
     });
@@ -163,15 +164,28 @@ impl TreePickler<'_> {
         self.name_with_sig(s, &params, &result)
     }
 
+    /// Writes `name`, of a refinement member without a symbol (a polymorphic function's
+    /// `apply`), signed with the signature of its method type `info`.
+    pub fn refined_signed_text(&mut self, name: Name, info: TypeId) -> Result<(), Refusal> {
+        let result = info_result_sig(self.u, info, None).ok_or("a refinement that is no method")?;
+        let params = info_params_sig(self.u, info);
+        let params = self.param_sigs(&params)?;
+        let result = Box::new(sig_type_name(self.u, self.names, &result)?);
+        self.name(&Name::Signed { orig: Box::new(name.clone()), target: Box::new(name), result, params });
+        Ok(())
+    }
+
+    fn param_sigs(&mut self, params: &[String]) -> Result<Vec<ParamSig>, Refusal> {
+        let sig = |p: &String| match p.parse() {
+            Ok(n) => Ok(ParamSig::TypeParams(n)),
+            Err(_) => sig_type_name(self.u, self.names, p).map(ParamSig::Term),
+        };
+        params.iter().map(sig).collect()
+    }
+
     fn name_with_sig(&mut self, s: SymbolId, params: &[String], result: &str) -> Result<(), Refusal> {
         let orig = self.ref_name(s);
-        let params = params
-            .iter()
-            .map(|p| match p.parse() {
-                Ok(n) => Ok(ParamSig::TypeParams(n)),
-                Err(_) => sig_type_name(self.u, p).map(ParamSig::Term),
-            })
-            .collect::<Result<_, _>>()?;
+        let params = self.param_sigs(params)?;
         let target = match (self.accessor_targets.get(&s), &self.u.symbol(s).target) {
             (Some(t), _) => t.clone(),
             (None, Some(t)) => Name::utf8(t),
@@ -179,8 +193,8 @@ impl TreePickler<'_> {
         };
         let class = self.u.symbol(s).owner.filter(|_| self.u.is_constructor(s));
         let result = match class.filter(|&c| constructor_results_in_class(self.u, c)) {
-            Some(class) => Box::new(class_sig_name(self.u, class)),
-            None => Box::new(sig_type_name(self.u, result)?),
+            Some(class) => Box::new(class_sig_name(self.u, self.names, class)),
+            None => Box::new(sig_type_name(self.u, self.names, result)?),
         };
         self.name(&Name::Signed { orig: Box::new(orig), target: Box::new(target), result, params });
         Ok(())
@@ -190,6 +204,7 @@ impl TreePickler<'_> {
 #[cfg(test)]
 mod tests {
     use super::sig_type_name;
+    use syntax::names::Names;
     use tasty::tags::OBJECT;
     use tasty::write::Name;
     use tasty::{Flags, Kind, Symbol, SymbolId, Universe};
@@ -236,9 +251,10 @@ mod tests {
             ("p.O$I", qualified(o_name(), "I")),
             ("a.b$.C", qualified(Name::ObjectClass(Box::new(qualified(Name::utf8("a"), "b"))), "C")),
         ];
+        let names = Names::default();
         for (full, expected) in dotty {
-            assert_eq!(sig_type_name(&mut u, full), Ok(expected), "{full}");
+            assert_eq!(sig_type_name(&mut u, &names, full), Ok(expected), "{full}");
         }
-        assert!(sig_type_name(&mut u, "p.Missing$").is_err());
+        assert!(sig_type_name(&mut u, &names, "p.Missing$").is_err());
     }
 }

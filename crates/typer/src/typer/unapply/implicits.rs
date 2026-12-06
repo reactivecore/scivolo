@@ -5,9 +5,10 @@
 
 use super::super::Typer;
 use super::super::dependent_params::applied_result;
+use super::super::refusal::Refusal;
 use super::super::type_ops::TypeOps;
 use super::UnapplyPattern;
-use super::extractor::{Extractor, MethodShape};
+use super::extractor::{Extractor, MORE_PARAMETERS, MethodShape};
 use crate::ctx::Mode;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::constant::Constant;
@@ -23,7 +24,7 @@ impl UnapplyPattern {
         t: &mut Typer<'_>,
         extractor: &Extractor,
         own: TypeId,
-    ) -> Result<(TypeId, Vec<TNodeId>), &'static str> {
+    ) -> Result<(TypeId, Vec<TNodeId>), Refusal> {
         let unapp = extractor.fun;
         let sym = t.tpd.sym(t.tpd.meth_part(unapp));
         let result = applied_unapply_result(&mut t.types(), sym, &extractor.method, own);
@@ -40,7 +41,7 @@ impl UnapplyPattern {
         unapp: TNodeId,
         result: TypeId,
         own: TypeId,
-    ) -> Result<(TypeId, Vec<TNodeId>), &'static str> {
+    ) -> Result<(TypeId, Vec<TNodeId>), Refusal> {
         if t.u.method(result).is_none_or(|m| !m.implicit) {
             return Ok((result, Vec::new()));
         }
@@ -53,16 +54,16 @@ impl UnapplyPattern {
         loop {
             let applied = t.implicit_clause_applied(app, self.ctx.with_mode(Mode::NONE))?;
             let T::Apply { fun, args } = *t.tpd.tree(applied) else {
-                return Err("extractor with implicits");
+                return Err(Refusal::gap("extractor with implicits"));
             };
             if fun != app {
-                return Err("extractor with lifted implicit arguments");
+                return Err(Refusal::gap("extractor with lifted implicit arguments"));
             }
             implicits.extend_from_slice(t.tpd.items(args));
             let tpe = t.tpd.tpe(applied);
             match *t.u.ty(tpe) {
                 Type::Method { implicit: true, .. } => app = applied,
-                Type::Method { .. } | Type::Poly { .. } => return Err("extractor with more parameters"),
+                Type::Method { .. } | Type::Poly { .. } => return Err(MORE_PARAMETERS),
                 _ => return Ok((tpe, implicits)),
             }
         }

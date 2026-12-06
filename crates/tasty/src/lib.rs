@@ -22,13 +22,13 @@ mod types;
 mod view;
 pub mod write;
 
-pub use erasure::{ARRAY_OF_ITSELF, Erased, PRIMITIVE_VALUE_CLASSES};
+pub use erasure::{ARRAY_OF_ITSELF, Erased, PRIMITIVE_VALUE_CLASSES, ParamSig as ErasedParamSig};
 pub use gadt::{Entry as GadtEntry, GadtChanges, GadtConstraint, Registered, Unification};
 pub use positions::{TastySpan, decode_positions, line_sizes};
 pub use subtype::{Changes, Mark, MatchTypeRules, NoVars, NullMode, SUBTYPES_TOO_DEEP, StuckCase, TypeVars};
 pub use symbols::{
     ANY, BodyInfo, ClassOrigin, Defn, Error as LoadError, FileId, Flags, JavaSources, Kind,
-    MAX_IMPLEMENTED_ARITY, NOTHING, PACKAGE_TABLE, Retention, SYMBOL_TABLE_VERSION, SourceAnnotation,
+    MAX_IMPLEMENTED_ARITY, Modes, NOTHING, PACKAGE_TABLE, Retention, SYMBOL_TABLE_VERSION, SourceAnnotation,
     SourceArg, Symbol, SymbolId, SymbolView, Universe, WrittenSignatures, WrittenType, decode, defined_name,
     defined_nested_name, defn, encode, is_package_object_name, jdk_type_param, module_class_name,
     module_name, package_table, package_table_version, symbol_table,

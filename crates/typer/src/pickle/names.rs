@@ -6,6 +6,7 @@
 use super::TreePickler;
 use names::name_kinds::{self, UNIQUE_INLINE};
 use names::nme;
+use syntax::names::Names;
 use tasty::tags::{OBJECT, PARAMsetter, SYNTHETIC, TERMREFpkg};
 use tasty::write::Name;
 use tasty::{Kind, SymbolId, Universe};
@@ -58,29 +59,51 @@ const UNIQUE_SEPARATORS: [&str; 8] =
 /// `TempResultName`'s `ev$1` and `WildcardParamName`'s `_$1`.
 const UNPREFIXED_SEPARATORS: [&str; 4] = [name_kinds::LAZY_IMPLICIT, "evidence$", "ev$", "_$"];
 
-/// The name of definition `s` of a quote: a default getter's or a unique name if it ends in
-/// `$default$` or one of dotty's unique separators and a number, and if read from TASTy, its name
-/// there is of such a kind; a synthetic parameter's `x$N` simple (dotty's `syntheticParamName`).
-pub fn local_name(u: &Universe, s: SymbolId) -> Name {
+/// The name of definition `s` of a quote, `names` those of the unit: if read from TASTy and its
+/// name there is a default getter's or a unique name, as its spelling gives it; if made by the
+/// compiler, as `derived_name` gives it; simple if written in the source, or a synthetic
+/// parameter's `x$N` (dotty's `syntheticParamName`).
+pub fn local_name(u: &Universe, names: &Names, s: SymbolId) -> Name {
     let sym = u.symbol(s);
     let param = sym.kind == Kind::Param || sym.flags.has(PARAMsetter);
-    let synthetic = sym.name.strip_prefix("x$").is_some_and(|n| n.parse::<u32>().is_ok());
-    if sym.tree.is_some() && !sym.derived || param && synthetic && !sym.derived {
-        return sym_name(u, s);
-    }
-    derived_name(&sym.name).unwrap_or_else(|| sym_name(u, s))
+    let synthetic = is_synthetic_param(&sym.name);
+    let derived = match sym.tree {
+        Some(_) if sym.derived => spelled_name(names, &sym.name),
+        Some(_) => None,
+        None if param && synthetic && !sym.derived => None,
+        None => derived_name(names, &sym.name),
+    };
+    derived.unwrap_or_else(|| sym_name(u, s))
 }
 
 /// Determines the name a reference to `s` has: a derived one's as its definition has it.
-pub fn referenced_name(u: &Universe, s: SymbolId) -> Name {
-    if u.symbol(s).derived { local_name(u, s) } else { sym_name(u, s) }
+pub fn referenced_name(u: &Universe, names: &Names, s: SymbolId) -> Name {
+    if u.symbol(s).derived { local_name(u, names, s) } else { sym_name(u, s) }
 }
 
-/// Name `name` as a default getter's or a unique name, the name it is derived from also one
-/// unless that is dotty's synthetic parameter `x$N`, a simple name; `$N$` the unique name of
-/// nothing (dotty's `UniqueName.mkString`); `evidence$N`, `ev$N` and `_$N` of their kinds only
-/// without a prefix.
-fn derived_name(name: &str) -> Option<Name> {
+/// Tells whether `name` is dotty's synthetic parameter name `x$N`, a simple name.
+fn is_synthetic_param(name: &str) -> bool {
+    name.strip_prefix("x$").is_some_and(|n| n.parse::<u32>().is_ok())
+}
+
+/// Name `name` as `FreshNames::next_unique` made it, if it did; none if it is written in the
+/// source (dotty's simple name); else as `spelled_name` guesses it.
+fn derived_name(names: &Names, name: &str) -> Option<Name> {
+    if let Some(made) = names.made_unique(name) {
+        let under = names.text(made.under);
+        return Some(unique_name(names, under, made.sep, made.num));
+    }
+    if names.is_written(name) {
+        return None;
+    }
+    spelled_name(names, name)
+}
+
+/// Name `name` as a default getter's or a unique name, guessed from its spelling. The name a
+/// unique name is derived from is named by `derived_name` unless that is dotty's synthetic
+/// parameter `x$N`, a simple name; `$N$` the unique name of nothing (dotty's
+/// `UniqueName.mkString`); `evidence$N`, `ev$N` and `_$N` of their kinds only without a prefix.
+fn spelled_name(names: &Names, name: &str) -> Option<Name> {
     if let Some(n) = name.strip_prefix('$').and_then(|n| n.strip_suffix('$'))
         && let Ok(num) = n.parse::<u32>()
         && !n.starts_with(['0', '+'])
@@ -100,17 +123,22 @@ fn derived_name(name: &str) -> Option<Name> {
             .is_some_and(|under| under.is_empty() || !UNPREFIXED_SEPARATORS.contains(&sep))
     })?;
     let under = &digits[..digits.len() - sep.len()];
-    let synthetic = under.strip_prefix("x$").is_some_and(|n| n.parse::<u32>().is_ok());
-    let inner = derived_name(under).filter(|_| !synthetic);
+    Some(unique_name(names, under, sep, num))
+}
+
+/// The unique name of `under`, `sep` and `num`, `under` as `derived_name` gives it unless it is
+/// dotty's synthetic parameter `x$N`.
+fn unique_name(names: &Names, under: &str, sep: &str, num: u32) -> Name {
+    let inner = derived_name(names, under).filter(|_| !is_synthetic_param(under));
     let under = inner.map_or_else(|| utf8(under), Box::new);
-    Some(Name::Unique { under, sep: sep.to_string(), num })
+    Name::Unique { under, sep: sep.to_string(), num }
 }
 
 /// The name of a lambda's or method type's parameter `name`, a wildcard's `_$N` a unique name
 /// (dotty's `WildcardParamName`).
-pub fn param_name(name: &str) -> Name {
+pub fn param_name(names: &Names, name: &str) -> Name {
     match name.strip_prefix("_$").is_some_and(|n| n.parse::<u32>().is_ok()) {
-        true => derived_name(name).unwrap_or_else(|| Name::utf8(name)),
+        true => derived_name(names, name).unwrap_or_else(|| Name::utf8(name)),
         false => Name::utf8(name),
     }
 }
@@ -200,8 +228,8 @@ impl TreePickler<'_> {
         {
             return Name::utf8(jdk);
         }
-        match (self.is_defined_here(s), derived_name(&sym.name)) {
-            (true, _) => local_name(self.u, s),
+        match (self.is_defined_here(s), derived_name(self.names, &sym.name)) {
+            (true, _) => self.def_name(s),
             (false, Some(getter @ Name::DefaultGetter(..))) => getter,
             (false, _) => sym_name(self.u, s),
         }
@@ -213,6 +241,8 @@ mod tests {
     use super::{
         derived_name, expanded_prefix_name, local_name, package_name, param_name, qualified, sym_name, utf8,
     };
+    use names::name_kinds;
+    use syntax::names::{FreshNames, Names};
     use tasty::tags::{OBJECT, SYNTHETIC};
     use tasty::write::Name;
     use tasty::{Flags, Kind, Symbol, SymbolId, Universe};
@@ -263,12 +293,58 @@ mod tests {
             ("x$01", None),
             ("x1", None),
         ];
+        let names = Names::default();
         for (name, expected) in dotty {
-            assert_eq!(derived_name(name), expected, "{name}");
+            assert_eq!(derived_name(&names, name), expected, "{name}");
         }
-        assert_eq!(param_name("_$1"), unique("", "_$", 1));
-        assert_eq!(param_name("_$x"), Name::utf8("_$x"));
-        assert_eq!(param_name("x$1"), Name::utf8("x$1"));
+        assert_eq!(param_name(&names, "_$1"), unique("", "_$", 1));
+        assert_eq!(param_name(&names, "_$x"), Name::utf8("_$x"));
+        assert_eq!(param_name(&names, "x$1"), Name::utf8("x$1"));
+    }
+
+    #[test]
+    fn fresh_names_keep_the_kind_they_were_made_with() {
+        let (mut fresh, mut names) = (FreshNames::default(), Names::default());
+        let mut made = |under, sep| {
+            let name = fresh.next_unique(0, &mut names, under, sep);
+            names.text(name).to_owned()
+        };
+        let made = [
+            made("fileIndex", name_kinds::UNIQUE),
+            made("", name_kinds::CAN_THROW_EVIDENCE),
+            made("", name_kinds::INLINE_SCRUTINEE),
+            made("x", name_kinds::INLINE_BINDER),
+            made("x$1", name_kinds::UNIQUE),
+        ];
+        let expected = [
+            unique("fileIndex", "$", 1),
+            unique("", "canThrow$", 1),
+            unique("", "$scrutinee", 1),
+            unique("x", "$proxy", 1),
+            unique("x$1", "$", 1),
+        ];
+        for (name, expected) in made.iter().zip(expected) {
+            assert_eq!(derived_name(&names, name), Some(expected), "{name}");
+        }
+        assert_eq!(derived_name(&Names::default(), "canThrow$1"), Some(unique("canThrow", "$", 1)));
+    }
+
+    #[test]
+    fn written_names_are_simple_and_the_names_made_of_them_derived_from_them() {
+        let (mut fresh, mut names) = (FreshNames::default(), Names::default());
+        for text in ["fileIndex$1", "x$proxy1", "_$1", "canThrow$1", "f$default$1", "x$1"] {
+            let name = names.intern(text);
+            names.written(name);
+            assert_eq!(derived_name(&names, text), None, "{text}");
+        }
+        let made = fresh.next_unique(0, &mut names, "fileIndex$1", name_kinds::UNIQUE);
+        let made = names.text(made).to_owned();
+        let expected = unique("fileIndex$1", "$", 1);
+        assert_eq!(derived_name(&names, &made), Some(expected));
+        assert_eq!(param_name(&names, "_$1"), Name::utf8("_$1"));
+
+        fresh.next_unique(1, &mut names, "", "_$");
+        assert_eq!(param_name(&names, "_$1"), unique("", "_$", 1));
     }
 
     #[test]
@@ -302,9 +378,10 @@ mod tests {
         let getter = define(&mut u, "m$default$1", Kind::Def, c);
         let synthetic = define(&mut u, "x$1", Kind::Param, m);
         let fresh = define(&mut u, "x$1", Kind::Val, m);
-        assert_eq!(local_name(&u, getter), Name::DefaultGetter(utf8("m"), 0));
-        assert_eq!(local_name(&u, synthetic), Name::utf8("x$1"));
-        assert_eq!(local_name(&u, fresh), unique("x", "$", 1));
+        let names = Names::default();
+        assert_eq!(local_name(&u, &names, getter), Name::DefaultGetter(utf8("m"), 0));
+        assert_eq!(local_name(&u, &names, synthetic), Name::utf8("x$1"));
+        assert_eq!(local_name(&u, &names, fresh), unique("x", "$", 1));
 
         let synthetic_def = |u: &mut Universe, name: &str, owner: SymbolId| {
             let s = define(u, name, Kind::Def, owner);

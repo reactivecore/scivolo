@@ -6,7 +6,7 @@
 use super::Parser;
 use super::migration::Migration;
 use crate::ast::{NodeId, Span, Tree};
-use crate::diag::Message;
+use crate::diag::{ErrorMessageId, Message};
 use crate::token::Token;
 use names::nme;
 
@@ -16,7 +16,10 @@ impl Parser<'_> {
         let t = self.annot_type1();
         let t = if self.is_wildcard_type(t) {
             let span = self.ast.span(t);
-            self.syntax_error_span(Message::syntax(35, "Unbound wildcard type"), span);
+            self.syntax_error_span(
+                Message::syntax(ErrorMessageId::UnboundWildcardType, "Unbound wildcard type"),
+                span,
+            );
             let error = self.type_name(nme::ERROR);
             self.ast.node(Tree::Ident { name: error })
         } else {
@@ -132,7 +135,7 @@ impl Parser<'_> {
         if self.tok() == Token::With && parents.is_empty() {
             let o = self.offset();
             let msg = "Early definitions are not supported; use trait parameters instead";
-            self.syntax_error(Message::syntax(9, msg), o);
+            self.syntax_error(Message::syntax(ErrorMessageId::EarlyDefinitionsNotSupported, msg), o);
             self.next();
             let c = self.empty_constructor();
             self.template(c, false);
@@ -183,7 +186,7 @@ impl Parser<'_> {
                 Token::LBrace.display(),
                 Token::ColonOp.display()
             );
-            self.warning(Message::syntax(229, msg), next);
+            self.warning(Message::syntax(ErrorMessageId::IndentationWarning, msg), next);
         }
     }
 }

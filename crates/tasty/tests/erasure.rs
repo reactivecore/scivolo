@@ -212,7 +212,7 @@ fn unions_of_scala2_symbols_erase_to_the_pseudo_union_for_scala_js_only() {
     }
     let erased = |scala_js: bool| {
         let mut u = universe().unwrap();
-        u.scala_js = scala_js;
+        u.modes.scala_js = scala_js;
         let c = u.class_ref("scala.collection.immutable.LazyListIterable");
         let c = u.class_symbol(c).unwrap();
         let ctors = u.decl(c, "<init>").unwrap();

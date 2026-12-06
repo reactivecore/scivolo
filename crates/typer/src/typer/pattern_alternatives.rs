@@ -90,7 +90,8 @@ impl Typer<'_> {
     /// Whether pattern `t` or a pattern inside it binds a variable, a wildcard type argument's
     /// type aside.
     fn binds_variable(&self, t: TNodeId) -> bool {
-        matches!(self.tpd.tree(t), T::Bind { name, .. } if !name.is_type || !self.tpd.span(t).is_synthetic())
-            || self.tpd.children(t).into_iter().any(|c| self.binds_variable(c))
+        self.tpd.exists(t, |t| {
+            matches!(self.tpd.tree(t), T::Bind { name, .. } if !name.is_type || !self.tpd.span(t).is_synthetic())
+        })
     }
 }

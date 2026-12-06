@@ -3,8 +3,7 @@
 use super::Flow;
 use super::code::{Code, Instr, Num};
 use super::memory::{load_mem, store_mem};
-use crate::Vm;
-use crate::VmError;
+use crate::{Gap, Vm};
 
 impl Vm {
     pub fn compute(&mut self, code: &Code, slots: &mut [u64], instr: &Instr) -> Flow<()> {
@@ -106,7 +105,7 @@ impl Vm {
                 let cell = &code.sites[site as usize];
                 if obj != 0 && cell.get() == 0 {
                     let Some(cls) = self.class_of_type(ty)? else {
-                        return Err(VmError::Unsupported("type test against a non-class type".into()).into());
+                        return Err(self.gap(Gap::NonClassTypeTest).into());
                     };
                     cell.set(cls as u64 + 1);
                 }

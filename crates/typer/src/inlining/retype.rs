@@ -5,9 +5,9 @@
 //! arguments in place of their proxies, operations on constants folded into literals, `if`s on
 //! constants and inline matches reduced, the types of `if`s recomputed.
 
-use super::copy::TreeTypeMap;
 use super::{Inlining, Unsupported};
-use crate::tpd::{MatchKind, TNodeId, Tree as T, map_children};
+use crate::tpd::TreeTypeMap;
+use crate::tpd::{MatchKind, TNodeId, Tree as T, try_map_children};
 use rustc_hash::FxHashMap;
 use syntax::ast::constant::Constant as C;
 use tasty::SymbolId;
@@ -99,7 +99,7 @@ impl Inlining<'_> {
                     return self.block(&[cond], selected, span);
                 }
                 if inline {
-                    return Err((span, "inline if whose condition is not a constant value"));
+                    return Err((span, "inline if whose condition is not a constant value").into());
                 }
                 let (thenp, elsep) = (self.retype(thenp, args, owner)?, self.retype(elsep, args, owner)?);
                 let tpe = self.u.lub(self.tpd.tpe(thenp), self.tpd.tpe(elsep));
@@ -145,7 +145,6 @@ impl Inlining<'_> {
                 let (inner, within) = self.owners_within(t, owner);
                 let outer_class = std::mem::replace(&mut self.enclosing_class, within);
                 let outer_owner = self.owner.replace(inner);
-                let mut failed = None;
                 let mark = self.enter_implicits(t);
                 let unadapted = match *self.tpd.tree(t) {
                     T::Apply { fun, .. } | T::TypeApply { fun, .. } => Some(fun),
@@ -153,19 +152,14 @@ impl Inlining<'_> {
                     _ => None,
                 };
                 let selected = unadapted.map(|f| self.tpd.sym(self.tpd.meth_part(f)));
-                map_children(self, t, &mut |i, c| match Some(c) == call {
-                    true => c,
-                    false => i
-                        .in_class_part((t, c), |i| i.retype_part(c, args, inner, Some(c) != unadapted))
-                        .unwrap_or_else(|e| {
-                            failed.get_or_insert(e);
-                            c
-                        }),
+                let mapped = try_map_children(self, t, &mut |i, c| match Some(c) == call {
+                    true => Ok(c),
+                    false => i.in_class_part((t, c), |i| i.retype_part(c, args, inner, Some(c) != unadapted)),
                 });
                 self.scopes.truncate(mark);
                 self.enclosing_class = outer_class;
                 self.owner = outer_owner;
-                failed.map_or(Ok(()), Err)?;
+                mapped?;
                 if let Some(before) = selected {
                     self.reapply(t, before);
                 }
@@ -180,7 +174,7 @@ impl Inlining<'_> {
                 self.tpd.get_mut(t).tree = T::Return { expr, from };
                 Ok(t)
             }
-            _ => Err((span, "inline body with a label")),
+            _ => Err((span, "inline body with a label").into()),
         }
     }
 

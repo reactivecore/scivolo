@@ -79,6 +79,7 @@ impl Scanner<'_> {
     /// `end` only in the current token.
     pub fn finish_named_token(&mut self, token: Token, target: Target) {
         let name = self.names.intern_utf16(self.lit.units());
+        self.names.written(name);
         self.lit.clear();
         let converted = if token == Token::Identifier { self.keyword_token(name) } else { token };
         let td = match target {

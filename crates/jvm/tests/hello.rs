@@ -1016,6 +1016,33 @@ fn a_refused_macro_expansion_names_its_reason_in_the_file_it_refuses() {
     }
 }
 
+/// A string literal over 65,535 bytes of modified UTF-8, as a value or as a case of a string
+/// match, gets dotty's error at the literal; one of 65,535 bytes compiles.
+#[test]
+fn string_constants_over_65535_bytes_are_errors_at_the_literal() {
+    let long = "€".repeat(21_846);
+    let code = format!(
+        "object LongStr {{\n  val s = \"{long}\"\n  def m(x: String) = x match\n    case \"{long}\" => 1\n    \
+         case _ => 0\n}}\n"
+    );
+    let source = root().join("tmp/jvm-test/LongStr.scala");
+    std::fs::create_dir_all(source.parent().expect("a directory")).expect("tmp/jvm-test");
+    std::fs::write(&source, code).expect("writing");
+    let (_, compiled) = compile("longstr", &source);
+    assert!(!compiled.status.success());
+    let stderr = String::from_utf8_lossy(&compiled.stderr);
+    for at in ["2:10", "4:9"] {
+        let error = format!("LongStr.scala:{at}: String constant is too long for the JVM");
+        assert!(stderr.contains(&error), "{stderr}");
+    }
+
+    let fits = format!("object FitStr {{\n  val s = \"{}\"\n}}\n", "€".repeat(21_845));
+    let source = root().join("tmp/jvm-test/FitStr.scala");
+    std::fs::write(&source, fits).expect("writing");
+    let (_, compiled) = compile("fitstr", &source);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+}
+
 /// Compiles `code` as tmp/jvm-test/`name`.scala and expects a refusal containing `message`.
 fn refuses(name: &str, code: &str, message: &str) {
     let source = root().join(format!("tmp/jvm-test/{name}.scala"));
@@ -1210,6 +1237,19 @@ fn var_handles_of_mixed_in_lazy_values_come_first() {
     let at = |n: &str| class.windows(n.len()).position(|w| w == n.as_bytes()).expect(n);
     assert!(at("t$lzy1$lzyHandle") < at("b$lzy1$lzyHandle"));
     assert!(at("b$lzy1$lzyHandle") < at("a$lzy1$lzyHandle"));
+}
+
+#[test]
+fn static_forwarders_of_target_names_sort_by_their_target_names() {
+    let code = "import scala.annotation.targetName\n\
+                object Fwd { def zz: Int = 1; @targetName(\"plusAll\") def +++(x: Int): Int = x; def `_$3`: Int = 3 }\n\
+                class Fwd\n";
+    let sources = written("targetforwarders-src", &[("fwd.scala", code)]);
+    let (out, compiled) = compile("targetforwarders-order", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let class = std::fs::read(out.join("Fwd.class")).expect("Fwd.class");
+    let at = |n: &str| class.windows(n.len()).position(|w| w == n.as_bytes()).expect(n);
+    assert!(at("_$3") < at("plusAll") && at("plusAll") < at("zz"));
 }
 
 /// A class with lazy values and a `given` alias.

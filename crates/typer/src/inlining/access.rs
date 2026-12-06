@@ -35,6 +35,6 @@ impl Inlining<'_> {
         let at = if self.depth == 0 { span } else { self.outermost_span };
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
         let checked = self.host.check_access(lent, (sym, prefix), ctx.with_owner(owner), (at, span));
-        checked.map_err(|what| (span, what))
+        checked.map_err(|what| (span, what).into())
     }
 }

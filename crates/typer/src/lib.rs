@@ -41,9 +41,13 @@ use tpd::{TNodeId, Tpd};
 
 pub use completion::Request;
 pub use defn::selected_package_object;
-pub use finish::{SyntheticMembers, UnitFiles};
+pub use finish::SyntheticMembers;
 pub use source_units::SourceUnit;
-pub use typer::{RETAINED_BODY, Typer, approx, fold_binop, fold_unop, fully_simplified, match_type_rules};
+pub use typer::source_files::SourceFiles;
+pub use typer::{
+    RETAINED_BODY, Refusal, RefusalKind, Typer, approx, fold_binop, fold_unop, fully_simplified,
+    match_type_rules,
+};
 
 /// Why a unit is not typed.
 pub enum Fallback {
@@ -139,9 +143,9 @@ impl Units {
         (root, cfg): (NodeId, syntax::config::Config),
         macros: Option<&mut dyn Macros>,
     ) -> Result<Typed, Fallback> {
-        let outer = u.match_type_rules;
+        let outer = u.modes.match_type_rules;
         let typed = self.type_one_unit(u, ast, (names, fresh), (root, cfg), macros);
-        u.match_type_rules = outer;
+        u.modes.match_type_rules = outer;
         typed
     }
 
@@ -158,8 +162,8 @@ impl Units {
         let mut typer = Typer::new(u, (ast, root), (names, fresh), cfg, &mut self.syms)
             .map_err(|what| Fallback::Unsupported { at: Span::NONE, what })?;
         typer.macros = macros.map(|m| m as &mut dyn Macros);
-        typer.late_refusals = self.late_refusals.then(Vec::new);
-        typer.sources = std::mem::take(&mut self.sources);
+        typer.late.refusals = self.late_refusals.then(Vec::new);
+        typer.files.sources = std::mem::take(&mut self.sources);
         let ctx = Ctx::root(&mut typer);
         let typed = typer.typed(root, typer::Pt::Any, ctx);
         self.finish(typer, typed, &[typed])

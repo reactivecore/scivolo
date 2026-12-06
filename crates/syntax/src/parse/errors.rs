@@ -5,7 +5,7 @@
 
 use super::Parser;
 use crate::ast::{NodeId, Span, Tree};
-use crate::diag::Message;
+use crate::diag::{ErrorMessageId, Message};
 use crate::source::Offset;
 use crate::token::Token;
 use crate::token::sets::KEYWORDS;
@@ -79,7 +79,7 @@ impl Parser<'_> {
         let ident = matches!(expected, Token::Identifier | Token::BackquotedIdent);
         let expected_text = if ident { "an identifier".to_string() } else { expected.display() };
         let text = format!("{prefix}{expected_text} expected, but {} found{suffix}", found.display());
-        let msg = Message::syntax(40, text);
+        let msg = Message::syntax(ErrorMessageId::ExpectedTokenButFound, text);
         if ident && KEYWORDS.contains(found) { msg } else { msg.without_explanation() }
     }
 
@@ -94,7 +94,7 @@ impl Parser<'_> {
             "{expected_text} expected, but {} found\nThe soft keyword `{soft}` was taken as {what} in this context.{addendum}",
             found.display()
         );
-        Message::syntax(40, text)
+        Message::syntax(ErrorMessageId::ExpectedTokenButFound, text)
     }
 
     /// Consume `token`, or report that it is missing; return the offset of the current token.

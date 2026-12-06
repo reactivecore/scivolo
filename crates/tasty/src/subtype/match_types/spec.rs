@@ -83,7 +83,7 @@ impl Cmp<'_> {
                 let Type::MatchCase(pat, body) = *self.u.ty(result) else {
                     return Spec::Unsupported;
                 };
-                if self.u.match_type_rules == super::MatchTypeRules::Legacy {
+                if self.u.modes.match_type_rules == super::MatchTypeRules::Legacy {
                     let params = self.u.params_of(params).to_vec();
                     return Spec::Legacy(Legacy { binder, params, pat, body });
                 }
@@ -110,14 +110,13 @@ impl Cmp<'_> {
     /// Whether pattern `pat` misses one of the `n` captures of `binder`.
     fn missing_captures(&mut self, pat: TypeId, binder: Binder, n: usize) -> bool {
         let mut present = vec![false; n];
-        self.u.map_type(pat, &mut |u, x| {
+        self.u.for_each_part(pat, &mut |u, x| {
             if let Type::Param(b, i) = *u.ty(x)
                 && b == binder
                 && let Some(p) = present.get_mut(i as usize)
             {
                 *p = true;
             }
-            None
         });
         present.contains(&false)
     }

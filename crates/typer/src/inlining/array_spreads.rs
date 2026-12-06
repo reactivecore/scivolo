@@ -54,7 +54,7 @@ impl Inlining<'_> {
             let fun = if generic { r.applied_to_types(fun, &[elem])? } else { fun };
             r.apply(fun, &[seq])
         })();
-        wrapped.map(Some).map_err(|what| (span, what))
+        wrapped.map(Some).map_err(|what| (span, what).into())
     }
 
     /// Whether the wrapper of an array of `elem` takes a type argument, and its name (dotty's

@@ -60,7 +60,7 @@ impl Typer<'_> {
     /// one byte apart as `Sources::new` places files.
     fn java_file_starts(&mut self) -> Vec<Offset> {
         let Some(sources) = self.u.java_sources() else { return Vec::new() };
-        let mut next = self.sources.last().map_or(0, |(f, base)| base + f.text.len() as Offset + 1);
+        let mut next = self.files.sources.last().map_or(0, |(f, base)| base + f.text.len() as Offset + 1);
         let mut starts = Vec::new();
         for (_, text) in sources.files() {
             starts.push(next);

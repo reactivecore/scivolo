@@ -2,12 +2,13 @@
 //   compiler/src/dotty/tools/dotc/reporting/messages.scala
 //! The typer's error messages, as dotty's `reporting/messages.scala` words them.
 
+use syntax::diag::ErrorMessageId::{self, *};
 use syntax::diag::{Message, MessageId};
 
 /// The text after which dotty's message lists what it explains (`Seen.explanations`).
 pub const WHERE: &str = "where:    ";
 
-fn message(code: u16, kind: &'static str, explained: bool, text: String) -> Message {
+fn message(code: ErrorMessageId, kind: &'static str, explained: bool, text: String) -> Message {
     Message { text, id: Some(MessageId { code, kind, explained }) }
 }
 
@@ -18,13 +19,13 @@ pub fn missing_parameter_type(param: &str, expected: Option<&str>) -> Message {
         .map_or(String::new(), |e| format!("\nExpected type for the whole anonymous function:\n  {e}"));
     let text =
         format!("Missing parameter type\n\nI could not infer the type of the parameter {param}{expected}");
-    message(81, "Type", false, text)
+    message(AnonymousFunctionMissingParamType, "Type", false, text)
 }
 
 /// `MissingIdent` for identifier `name`, a type if `is_type`, followed by `hint`.
 pub fn not_found(name: &str, is_type: bool, hint: &str) -> Message {
     let kind = if is_type { "type " } else { "" };
-    message(6, "Not Found", true, format!("Not found: {kind}{name}{hint}"))
+    message(MissingIdent, "Not Found", true, format!("Not found: {kind}{name}{hint}"))
 }
 
 /// `MissingIdent` for identifier `name`, a type if `is_type`, where only a binding of the other
@@ -35,13 +36,13 @@ pub fn wrong_kind(name: &str, is_type: bool, module: bool) -> Message {
         true => format!("Expected a type, but found a term: {name}"),
         false => format!("Expected a term, but found a type: {name}"),
     };
-    message(6, "Not Found", true, text)
+    message(MissingIdent, "Not Found", true, text)
 }
 
 /// `TypeMismatch` of a tree of the type shown as `found` with the type shown as `required`, with
 /// no note and no addendum.
 pub fn type_mismatch(found: &str, required: &str) -> Message {
-    message(7, "Type Mismatch", true, format!("Found:    {found}\nRequired: {required}"))
+    message(TypeMismatch, "Type Mismatch", true, format!("Found:    {found}\nRequired: {required}"))
 }
 
 /// Builds the note of a `TypeMismatch` that no implicit conversion was searched to the type shown
@@ -56,7 +57,7 @@ pub fn too_unspecific_note(target: &str) -> String {
 /// or `lower`, shown as `bound`.
 pub fn does_not_conform_to_bound(arg: &str, which: &str, bound: &str) -> Message {
     message(
-        57,
+        DoesNotConformToBound,
         "Type Mismatch",
         true,
         format!("Type argument {arg} does not conform to {which} bound {bound}"),
@@ -67,7 +68,7 @@ pub fn does_not_conform_to_bound(arg: &str, which: &str, bound: &str) -> Message
 /// its `which` bound, `upper` or `lower`, shown as `bound`.
 pub fn does_not_overlap_bound(arg: &str, which: &str, bound: &str) -> Message {
     message(
-        57,
+        DoesNotConformToBound,
         "Type Mismatch",
         true,
         format!("Type argument {arg} does not overlap with {which} bound {bound}"),
@@ -77,7 +78,7 @@ pub fn does_not_overlap_bound(arg: &str, which: &str, bound: &str) -> Message {
 /// `UnreducibleApplication` for the higher-kinded type shown as `tycon` applied to wildcards.
 pub fn unreducible_application(tycon: &str) -> Message {
     let text = format!("unreducible application of higher-kinded type {tycon} to wildcard arguments");
-    message(43, "Type", true, text)
+    message(UnreducibleApplication, "Type", true, text)
 }
 
 /// `DoesNotConformToSelfType` of "illegal inheritance" for class `class` of self type `own` and
@@ -86,7 +87,7 @@ pub fn illegal_self_inheritance(own: &str, class: &str, other: &str, parent: &st
     let text = format!(
         "illegal inheritance: self type {own} of {class} does not conform to self type {other}\nof parent {parent}"
     );
-    message(58, "Type Mismatch", true, text)
+    message(DoesNotConformToSelfType, "Type Mismatch", true, text)
 }
 
 /// `ForwardReferenceExtendsOverDefinition` for a reference to `referred` defined on line
@@ -105,13 +106,13 @@ pub fn forward_reference(
     let text = format!(
         "forward reference to {referred} extends over the definition of {value} (on line {value_line})"
     );
-    message(39, "Reference", true, text)
+    message(ForwardReferenceExtendsOverDefinition, "Reference", true, text)
 }
 
 /// `CannotExtendJavaEnum` for a class shown with its kind as `class`, e.g. `class E`.
 pub fn cannot_extend_java_enum(class: &str) -> Message {
     message(
-        157,
+        CannotExtendJavaEnum,
         "Syntax",
         false,
         format!("{class} cannot extend java.lang.Enum: only enums defined with the enum syntax can"),
@@ -121,29 +122,39 @@ pub fn cannot_extend_java_enum(class: &str) -> Message {
 /// `MissingImplicitArgument` for `CanEqual` of the types shown as `l` and `r`, worded by its
 /// `implicitNotFound` annotation.
 pub fn cannot_compare(l: &str, r: &str) -> Message {
-    message(172, "Type", false, format!("Values of types {l} and {r} cannot be compared with == or !="))
+    message(
+        MissingImplicitArgument,
+        "Type",
+        false,
+        format!("Values of types {l} and {r} cannot be compared with == or !="),
+    )
 }
 
 /// `MissingImplicitArgument` for the type shown as `tpe`, searched for `place`, with no addendum.
 pub fn missing_given(tpe: &str, place: &str) -> Message {
-    message(172, "Type", false, format!("No given instance of type {tpe} was found for {place}"))
+    message(
+        MissingImplicitArgument,
+        "Type",
+        false,
+        format!("No given instance of type {tpe} was found for {place}"),
+    )
 }
 
 /// `MissingImplicitArgument` with the text `text`.
 pub fn missing_implicit(text: String) -> Message {
-    message(172, "Type", false, text)
+    message(MissingImplicitArgument, "Type", false, text)
 }
 
 /// `MissingImplicitArgument` for candidates `a` and `b`, shown with location, both of the type
 /// shown as `tpe`, searched for `place`, with no `implicitAmbiguous` message.
 pub fn ambiguous_givens(a: &str, b: &str, tpe: &str, place: &str) -> Message {
     let text = format!("Ambiguous given instances: both {a} and {b} match type {tpe} of {place}");
-    message(172, "Type", false, text)
+    message(MissingImplicitArgument, "Type", false, text)
 }
 
 /// `DuplicateBind` for pattern variable `name`.
 pub fn duplicate_bind(name: &str) -> Message {
-    message(5, "Naming", true, format!("duplicate pattern variable: {name}"))
+    message(DuplicateBind, "Naming", true, format!("duplicate pattern variable: {name}"))
 }
 
 /// `NoMatchingOverload` for the alternatives of `method`, shown with location, of types `types`,
@@ -152,7 +163,7 @@ pub fn no_matching_overload(method: &str, types: &[String], unmatched: &str) -> 
     let types: String = types.iter().map(|t| format!("\n {t}")).collect();
     let text =
         format!("None of the overloaded alternatives of {method} with types{types}\nmatch {unmatched}");
-    message(134, "Type", false, text)
+    message(NoMatchingOverload, "Type", false, text)
 }
 
 /// `AmbiguousOverload` for the alternatives of `method`, shown with location, of types `types`,
@@ -163,7 +174,7 @@ pub fn ambiguous_overload(method: &str, types: &[String], args: &str) -> Message
     let text = format!(
         "Ambiguous overload. The overloaded alternatives of {method} with types{types}\n{all} match arguments {args}"
     );
-    message(51, "Reference", true, text)
+    message(AmbiguousOverload, "Reference", true, text)
 }
 
 /// `CannotHaveSameNameAs` for type member `sym` named as class `cls` of the self type, both shown
@@ -175,7 +186,7 @@ pub fn cannot_have_same_name_in_self(sym: &str, cls: &str, self_name: &str) -> M
         "{sym} cannot have the same name as {cls} -- cannot define {sym_kind} member with the same name as a \
          {cls_kind} member in self reference {self_name}.\n(Note: this can be resolved by using another name)\n"
     );
-    message(69, "Naming", false, text)
+    message(CannotHaveSameNameAs, "Naming", false, text)
 }
 
 /// `WrongNumberOfTypeArgs` for type constructor `tycon` of type parameters `expected` applied to
@@ -186,51 +197,66 @@ pub fn wrong_number_of_type_args(tycon: &str, expected: &[String], actual: &[Str
     let text = format!(
         "{prefix} type arguments for {tycon}[{expected}]\nexpected: [{expected}]\nactual:   [{actual}]"
     );
-    message(23, "Syntax", true, text)
+    message(WrongNumberOfTypeArgs, "Syntax", true, text)
 }
 
 /// `TypeDoesNotTakeParameters` for the type shown as `tpe`, not an F-bounded type parameter.
 pub fn type_does_not_take_parameters(tpe: &str) -> Message {
-    message(53, "Type", true, format!("{tpe} does not take type parameters"))
+    message(TypeDoesNotTakeParameters, "Type", true, format!("{tpe} does not take type parameters"))
 }
 
 /// `MethodDoesNotTakeParameters` for a reference to `what`, shown with location, applied once.
 pub fn does_not_take_parameters(what: &str) -> Message {
-    message(50, "Type", true, format!("{what} does not take parameters"))
+    message(MethodDoesNotTakeParameters, "Type", true, format!("{what} does not take parameters"))
 }
 
 /// `CantInstantiateAbstractClassOrTrait` for class `name`, a trait if `is_trait`.
 pub fn cannot_instantiate(name: &str, is_trait: bool) -> Message {
     let what = if is_trait { "a trait" } else { "abstract" };
-    message(42, "Type", true, format!("{name} is {what}; it cannot be instantiated"))
+    message(
+        CantInstantiateAbstractClassOrTrait,
+        "Type",
+        true,
+        format!("{name} is {what}; it cannot be instantiated"),
+    )
 }
 
 /// `NotClassType` for the type shown as `tpe`.
 pub fn not_class_type(tpe: &str) -> Message {
-    message(170, "Type", true, format!("{tpe} is not a class type"))
+    message(NotClassType, "Type", true, format!("{tpe} is not a class type"))
 }
 
 /// `OverloadInRefinement` for a refinement whose method overloads a member of its parent.
 pub fn overload_in_refinement() -> Message {
-    message(133, "Declaration", true, "Refinements cannot introduce overloaded definitions".into())
+    message(
+        OverloadInRefinement,
+        "Declaration",
+        true,
+        "Refinements cannot introduce overloaded definitions".into(),
+    )
 }
 
 /// `StaticOverridingNonStaticMembers` for an `@static` member overriding another.
 pub fn static_overriding_non_static() -> Message {
-    message(132, "Syntax", false, "@static members cannot override or implement non-static ones".into())
+    message(
+        StaticOverridingNonStaticMembers,
+        "Syntax",
+        false,
+        "@static members cannot override or implement non-static ones".into(),
+    )
 }
 
 /// `IllegalUnrollPlacement` for an `@unroll` parameter of a method that cannot be unrolled, with
 /// its text.
 pub fn illegal_unroll_placement(text: String) -> Message {
-    message(207, "Declaration", false, text)
+    message(IllegalUnrollPlacement, "Declaration", false, text)
 }
 
 /// `NotAMember` for member `name`, a type if `is_type`, of a type shown as `site`, followed by
 /// `hint`.
 pub fn not_a_member(name: &str, is_type: bool, site: &str, hint: &str) -> Message {
     let kind = if is_type { "type" } else { "value" };
-    message(8, "Not Found", false, format!("{kind} {name} is not a member of {site}{hint}"))
+    message(NotAMember, "Not Found", false, format!("{kind} {name} is not a member of {site}{hint}"))
 }
 
 /// `CannotBeAccessed` for the private constructor of class `class`, selected from a path of the
@@ -239,19 +265,19 @@ pub fn private_constructor(class: &str, pre: &str, from: &str) -> Message {
     let text = format!(
         "constructor {class} cannot be accessed as a member of {pre} from {from}.\n  private constructor {class} can only be accessed from class {class}."
     );
-    message(173, "Reference", false, text)
+    message(CannotBeAccessed, "Reference", false, text)
 }
 
 /// `CannotBeAccessed` for the member shown as `what`, selected from a path of the type shown as
 /// `pre` in the class shown as `from`, inaccessible for the reason `why`.
 pub fn cannot_be_accessed(what: &str, pre: &str, from: &str, why: &str) -> Message {
     let text = format!("{what} cannot be accessed as a member of {pre} from {from}.{why}");
-    message(173, "Reference", false, text)
+    message(CannotBeAccessed, "Reference", false, text)
 }
 
 /// `DoubleDefinition` with its text, `text`.
 pub fn double_definition(text: String) -> Message {
-    message(120, "Naming", true, text)
+    message(DoubleDefinition, "Naming", true, text)
 }
 
 /// `NotAPath` for the type shown as `tpe`, used as `usage`, e.g. "type prefix", a reference to
@@ -263,7 +289,7 @@ pub fn not_a_path(tpe: &str, usage: &str, inline_param: Option<&str>) -> Message
         )
     });
     let text = format!("{tpe} is not a valid {usage}, since it is not an immutable path{addendum}");
-    message(83, "Type", true, text)
+    message(NotAPath, "Type", true, text)
 }
 
 /// The hint of dotty's `didYouMean` for the best name `first` and the names of the other bindings

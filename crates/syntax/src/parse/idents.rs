@@ -5,7 +5,7 @@
 
 use super::Parser;
 use crate::ast::{Attrs, NodeId, Span, TName, Tree};
-use crate::diag::Message;
+use crate::diag::{ErrorMessageId, Message};
 use crate::source::Offset;
 use crate::token::Token;
 use names::nme;
@@ -18,7 +18,7 @@ impl Parser<'_> {
             if matches!(self.s.names.text(name), nme::CONSTRUCTOR | nme::STATIC_CONSTRUCTOR) {
                 let o = self.offset();
                 let msg = "Illegal backquoted identifier: `<init>` and `<clinit>` are forbidden";
-                self.s.diags.error(o, Message::syntax(230, msg));
+                self.s.diags.error(o, Message::syntax(ErrorMessageId::IllegalIdentifier, msg));
             }
             if self.s.names.text(name).contains('$') {
                 let at = self.name_start();
@@ -167,7 +167,10 @@ impl Parser<'_> {
             }
             _ => {
                 let span = self.ast.span(t);
-                self.syntax_error_span(Message::syntax(25, "identifier expected"), span);
+                self.syntax_error_span(
+                    Message::syntax(ErrorMessageId::IdentifierExpected, "identifier expected"),
+                    span,
+                );
                 t
             }
         }

@@ -27,7 +27,7 @@ impl Reducer<'_, '_> {
                 let extractor = self.extractor_binds(expr);
                 let unapply = matches!(self.i.tpd.tree(expr), T::UnApply { .. });
                 if extractor.is_none() && !unapply && self.binds_type(expr) {
-                    return Err((span, "type binding in an inline match pattern"));
+                    return Err((span, "type binding in an inline match pattern").into());
                 }
                 let tpe = self.i.tpd.tpe(tpt);
                 let mut binds = self.type_binds(tpt);
@@ -55,15 +55,15 @@ impl Reducer<'_, '_> {
                 conforms && self.reduce_pattern(map, scrut, expr)?
             }
             T::Bind { name, .. } if name.is_type => {
-                return Err((span, "type binding in an inline match pattern"));
+                return Err((span, "type binding in an inline match pattern").into());
             }
             T::Bind { body, .. } if self.implicit => {
                 let (&T::Typed { tpt, .. }, Some(s)) = (self.i.tpd.tree(body), self.i.tpd.sym(pat)) else {
-                    return Err((span, "summonFrom pattern"));
+                    return Err((span, "summonFrom pattern").into());
                 };
                 let binds = self.type_binds(tpt);
                 if binds.is_empty() && self.binds_type(body) {
-                    return Err((span, "type binding in a summonFrom pattern"));
+                    return Err((span, "type binding in a summonFrom pattern").into());
                 }
                 let (tpe, at) = (self.i.tpd.tpe(tpt), self.i.tpd.span(tpt).start_pos());
                 let evidence = match binds.is_empty() {
@@ -159,7 +159,7 @@ impl Reducer<'_, '_> {
         for (&pat, selector) in pats.iter().zip(selectors) {
             let tpe = self.i.tpd.tpe(selector);
             let info = self.widen_inline_scrutinee(tpe);
-            let elem = self.new_val("$proxy", info);
+            let elem = self.new_val(names::name_kinds::INLINE_BINDER, info);
             self.adjust_erased(elem, selector);
             let rhs = self.i.const_to_literal(selector);
             self.rhs_of.insert(elem, rhs);
@@ -198,7 +198,7 @@ impl Reducer<'_, '_> {
 
     /// A reference to the term `t` refers to, at `at` (dotty's `ref`).
     fn reference(&mut self, t: TypeId, at: Span) -> Result<TNodeId, Unsupported> {
-        self.i.singleton(t, at).ok_or((at, "inline match on a scrutinee without a path"))
+        self.i.singleton(t, at).ok_or((at, "inline match on a scrutinee without a path").into())
     }
 
     /// `t` widened through references to terms, not to modules and enum cases (dotty's
@@ -251,17 +251,13 @@ impl Reducer<'_, '_> {
 
     /// Whether pattern `t` binds a type variable.
     fn binds_type(&self, t: TNodeId) -> bool {
-        matches!(*self.i.tpd.tree(t), T::Bind { name, .. } if name.is_type)
-            || self.i.tpd.children(t).into_iter().any(|c| self.binds_type(c))
+        self.i.tpd.exists(t, |t| matches!(*self.i.tpd.tree(t), T::Bind { name, .. } if name.is_type))
     }
 
     /// The type variables type tree `t` binds.
     fn type_binds(&self, t: TNodeId) -> Vec<SymbolId> {
-        let own = match *self.i.tpd.tree(t) {
-            T::Bind { name, .. } if name.is_type => self.i.tpd.sym(t),
-            _ => None,
-        };
-        let inner = self.i.tpd.children(t).into_iter().flat_map(|c| self.type_binds(c));
-        own.into_iter().chain(inner).collect()
+        let tpd = &*self.i.tpd;
+        let bound = |t| matches!(*tpd.tree(t), T::Bind { name, .. } if name.is_type);
+        tpd.subtrees(t).into_iter().filter(|&t| bound(t)).filter_map(|t| tpd.sym(t)).collect()
     }
 }

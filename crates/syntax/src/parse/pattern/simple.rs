@@ -5,7 +5,7 @@ use super::super::migration::Migration;
 use super::super::{Location, Parser};
 use crate::ast::modifiers::{Mod, ModKind, Modifiers};
 use crate::ast::{Attrs, NodeId, Span, Tree};
-use crate::diag::Message;
+use crate::diag::{ErrorMessageId, Message};
 use crate::names::is_var_pattern_name;
 use crate::token::Token;
 
@@ -51,7 +51,10 @@ impl Parser<'_> {
             _ => {
                 let start = self.last_offset();
                 let at = self.expected_offset();
-                self.syntax_error_or_incomplete(Message::syntax(32, "pattern expected"), at);
+                self.syntax_error_or_incomplete(
+                    Message::syntax(ErrorMessageId::IllegalStartOfSimplePattern, "pattern expected"),
+                    at,
+                );
                 let name = self.term("_");
                 let id = self.ast.node(Tree::Ident { name });
                 let end = self.offset();
@@ -89,7 +92,7 @@ impl Parser<'_> {
             if var && text.contains('$') {
                 let shown = if text.len() > 1 { text.strip_suffix('$').unwrap_or(&text) } else { &text };
                 let msg = Message::syntax(
-                    230,
+                    ErrorMessageId::IllegalIdentifier,
                     format!(
                         "The identifier `{shown}` should not contain `$`, which is reserved for internal compiler use."
                     ),

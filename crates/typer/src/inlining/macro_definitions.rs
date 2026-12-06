@@ -58,7 +58,7 @@ impl Inlining<'_> {
             && (self.u.is_class(s) || self.u.is_module(s))
             && made_owner.is_some_and(|o| self.u.symbol(owner).owner == Some(o));
         if made_owner != Some(owner) && !top_level {
-            return Err((span, "a macro annotation adding a definition of another owner"));
+            return Err((span, "a macro annotation adding a definition of another owner").into());
         }
         if self.u.symbol(owner).kind == Kind::Class && !self.u.symbol(owner).decls.contains(&s) {
             self.u.enter(s);

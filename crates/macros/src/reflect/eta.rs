@@ -3,8 +3,8 @@
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 //! `Term.etaExpand`: a method term as a closure, curried over its later clauses.
 
-use super::Fallible;
 use super::decode::Expr;
+use super::{Fallible, unsupported};
 use crate::host::Host;
 use names::nme;
 use tasty::{Binder, Kind, SymbolId, Type, TypeId};
@@ -71,7 +71,7 @@ impl Host {
             return Ok(m);
         };
         if self.refers_to(result, binder) {
-            return Err("Term.etaExpand of a method with a dependent later clause");
+            return unsupported("Term.etaExpand of a method with a dependent later clause");
         }
         let result = self.function_type(result)?;
         let context = if contextual { "Context" } else { "" };
@@ -85,12 +85,7 @@ impl Host {
 
     /// Whether `t` refers to a parameter of method type binder `binder`.
     fn refers_to(&mut self, t: TypeId, binder: Binder) -> bool {
-        let mut refers = false;
-        self.u.map_type(t, &mut |u, part| {
-            refers |= u.param_ref(part).is_some_and(|(b, _)| b == binder);
-            None
-        });
-        refers
+        self.u.any_part(t, &mut |u, part| u.param_ref(part).is_some_and(|(b, _)| b == binder))
     }
 
     /// Repeated parameter type `p` as a `Seq` (dotty's `translateFromRepeated`), else `p`.

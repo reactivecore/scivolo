@@ -62,7 +62,7 @@ impl Universe {
     fn decls_changed(&mut self, owner: SymbolId) {
         self.by_name.remove(&owner);
         if self.symbol(owner).kind == Kind::Package {
-            self.class_file_misses.retain(|&(pkg, _)| pkg != owner);
+            self.loaders.class_file_misses.retain(|&(pkg, _)| pkg != owner);
         }
         self.this_types.remove(&owner);
         let params = self.symbol(owner).decls.iter().filter(|&&d| self.symbol(d).kind == Kind::TypeParam);
@@ -125,7 +125,7 @@ impl Universe {
 
     /// Makes opaque types defined outside TASTy seen through every prefix if `elided`, else from `this`.
     pub fn elide_opaques(&mut self, elided: bool) {
-        if std::mem::replace(&mut self.opaques_elided, elided) != elided {
+        if std::mem::replace(&mut self.modes.opaques_elided, elided) != elided {
             self.changed();
         }
     }

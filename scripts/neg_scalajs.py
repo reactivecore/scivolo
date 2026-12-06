@@ -18,8 +18,10 @@ import subprocess
 import sys
 import urllib.request
 
+from versions import SCALA
+
 OUT = "tmp/js/neg-scalajs"
-LISTING = "https://api.github.com/repos/scala/scala3/contents/tests/neg-scalajs?ref=3.9.0"
+LISTING = f"https://api.github.com/repos/scala/scala3/contents/tests/neg-scalajs?ref={SCALA}"
 TIMEOUT = 60
 CHECK_HEADER = re.compile(r"^-- (?:\[(E\d+)\] )?[\w ]*Error: \S+?:(\d+):(\d+)")
 CHECK_WARNING = re.compile(r"^-- (?:\[E\d+\] )?[\w ]*Warning: \S+?:(\d+):\d+")

@@ -20,7 +20,7 @@ impl Universe {
     /// ones; package-private ones but constructors are left out. A name of which a member is
     /// refused is not entered.
     pub fn enter_jdk_members(&mut self, c: SymbolId) {
-        if !self.jdk_member_classes.insert(c) {
+        if !self.loaders.jdk_member_classes.insert(c) {
             return;
         }
         let Some(info) = self.jdk_class_of(c) else { return };
@@ -32,7 +32,7 @@ impl Universe {
             .iter()
             .flat_map(|&b| self.symbol(b).decls.iter().map(move |d| (b, d)))
             .filter(|&(b, d)| b == c || self.body(*d).is_some())
-            .filter(|(_, d)| !self.classfile_descriptors.contains_key(d))
+            .filter(|(_, d)| !self.loaders.classfile_descriptors.contains_key(d))
             .map(|(_, &d)| self.symbol(d).name.clone())
             .collect();
         self.enter_jdk_where(c, &info, |m| !present.contains(&m.name));
@@ -71,7 +71,7 @@ impl Universe {
     /// if that is an annotation class (`annotation::enter`), the library's constructors removed:
     /// whether it is one.
     pub fn enter_jdk_annotation(&mut self, c: SymbolId) -> bool {
-        if self.classfile_annotations.contains_key(&c) {
+        if self.loaders.classfile_annotations.contains_key(&c) {
             return true;
         }
         let Some(info) = self.jdk_class_of(c).filter(|i| i.access & ACC_ANNOTATION != 0) else {
@@ -113,21 +113,21 @@ impl Universe {
 
     /// Whether class `c` has a member entered from JDK class file member `m`.
     fn has_jdk_member(&self, c: SymbolId, m: &MemberInfo) -> bool {
-        let entered = |d: &SymbolId| self.classfile_descriptors.get(d) == Some(&m.descriptor);
+        let entered = |d: &SymbolId| self.loaders.classfile_descriptors.get(d) == Some(&m.descriptor);
         self.symbol(c).decls.iter().any(|d| self.symbol(*d).name == m.name && entered(d))
     }
 
     /// The JDK class file of class `c` if the universe has a JDK and `c` is a `java.*` or
     /// `javax.*` class (or object's class) of the library other than `Object`.
     pub fn jdk_class_of(&mut self, c: SymbolId) -> Option<Arc<ClassInfo>> {
-        if self.jdk.is_none() || self.javalib_sources {
+        if self.loaders.jdk.is_none() || self.modes.javalib_sources {
             return None;
         }
-        if let Some(known) = self.jdk_classes.get(&c) {
+        if let Some(known) = self.loaders.jdk_classes.get(&c) {
             return known.clone();
         }
         let found = self.jdk_internal_name(c).and_then(|name| self.jdk_class(&name));
-        self.jdk_classes.insert(c, found.clone());
+        self.loaders.jdk_classes.insert(c, found.clone());
         found
     }
 
@@ -153,7 +153,11 @@ impl Universe {
     /// `c` is a `java.*` or `javax.*` class (or object's class) of the library other than `Object`.
     fn jdk_internal_name(&self, c: SymbolId) -> Option<String> {
         let s = self.symbol(c);
-        if self.jdk.is_none() || self.javalib_sources || s.kind != Kind::Class || s.tree.is_none() {
+        if self.loaders.jdk.is_none()
+            || self.modes.javalib_sources
+            || s.kind != Kind::Class
+            || s.tree.is_none()
+        {
             return None;
         }
         let statics = s.flags.has(OBJECT);

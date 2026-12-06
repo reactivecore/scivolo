@@ -48,14 +48,14 @@ impl Universe {
         }
         if let Some(jdk) = jdk_parents(self, c, &info) {
             *parents = jdk;
-            self.jdk_parented.insert(c);
+            self.loaders.jdk_parented.insert(c);
         }
     }
 
     /// Replaces `parents` of library class `c` by JDK 21's if `JDK_21_PARENTS` lists `c` and the
     /// universe has neither a JDK nor javalib's sources.
     fn adjust_for_jdk_21(&mut self, c: SymbolId, parents: &mut Vec<TypeId>) {
-        let library = !self.has_jdk() && !self.javalib_sources && self.symbol(c).tree.is_some();
+        let library = !self.has_jdk() && !self.modes.javalib_sources && self.symbol(c).tree.is_some();
         if !library || !self.full_name_starts_with(c, "java.") {
             return;
         }
@@ -82,7 +82,7 @@ impl Universe {
     /// Tells whether library class `c` takes the parents of its JDK class file (`adjust_for_jdk`).
     pub fn is_jdk_parented(&mut self, c: SymbolId) -> bool {
         self.parents(c);
-        self.jdk_parented.contains(&c)
+        self.loaders.jdk_parented.contains(&c)
     }
 
     /// Determines whether the JDK class file of library class `c` derives from that of library

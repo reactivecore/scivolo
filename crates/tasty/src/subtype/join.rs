@@ -81,7 +81,8 @@ impl Universe {
 
     /// `t` widened once unless it is a class type (dotty's `superType`): a singleton to its
     /// type, an abstract type to its upper bound, an alias or an application of one to its
-    /// target, a match type to its bound.
+    /// target, a match type to its bound, a type member only a refinement declares to its upper
+    /// bound.
     fn super_type(&mut self, t: TypeId) -> TypeId {
         if self.is_class_ref(t) {
             return t;
@@ -95,6 +96,12 @@ impl Universe {
         match *self.ty(t) {
             Type::Match { bound, .. } => return bound,
             Type::Applied(..) => return self.dealias(t),
+            Type::TypeRef(prefix, name) => {
+                return match self.refinement_named(prefix, name).map(|i| *self.ty(i)) {
+                    Some(Type::Bounds(_, hi) | Type::Alias(hi)) => hi,
+                    _ => t,
+                };
+            }
             _ => {}
         }
         let Type::Sym(prefix, s) = *self.ty(t) else { return t };

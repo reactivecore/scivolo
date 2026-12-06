@@ -101,9 +101,11 @@ impl Typer<'_> {
         let Tree::Thicket { trees } = *self.ast.tree(self.unit) else {
             return self.ast.exists_subtree(self.unit, &supplies);
         };
-        self.ast.items(trees).iter().any(|&root| match self.file_of(self.ast.span(root)) == self.file {
-            true => self.ast.exists_subtree(root, &supplies),
-            false => has_member(self.ast, root, &supplies),
+        self.ast.items(trees).iter().any(|&root| {
+            match self.file_of(self.ast.span(root)) == self.files.current {
+                true => self.ast.exists_subtree(root, &supplies),
+                false => has_member(self.ast, root, &supplies),
+            }
         })
     }
 

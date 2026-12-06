@@ -73,6 +73,7 @@ mod type_checks;
 mod type_eval;
 mod typed_copier;
 mod unapply_fun;
+mod unsupported;
 mod unused;
 
 pub use erased::is_erased_value;
@@ -80,14 +81,15 @@ pub use host::{CheckedErrors, Host, ImportSelector, Lent};
 pub use implicit_scopes::implicit_scopes_at;
 pub use local_implicits::{import_selectors, is_implicit_def};
 pub use macros::{
-    AnnotationCall, Annotations, Answer, Expanded, MacroArg, MacroCall, MacroError, Macros, ParkedRun,
-    Quoted, Reports, SUSPENDED, Search,
+    AnnotationCall, Annotations, Answer, Expanded, MacroArg, MacroCall, MacroError, MacroRefusal, Macros,
+    ParkedRun, Quoted, Reports, SUSPENDED, Search,
 };
 pub use purity::Purity;
 pub use quote_match::bound_types;
 pub use quote_matcher::quote_match;
 pub use reflect::Reflect;
 pub use type_checks::{CodeError, ErrorKind, code_errors};
+pub use unsupported::Unsupported;
 
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tpd};
@@ -95,9 +97,6 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
 use syntax::names::{FreshNames, Names};
 use tasty::{SymbolId, Universe};
-
-/// Where and why a unit's inlining is outside the subset.
-pub type Unsupported = (Span, &'static str);
 
 pub struct Inlining<'a> {
     pub u: &'a mut Universe,
@@ -164,10 +163,11 @@ impl AsMut<Tpd> for Inlining<'_> {
 }
 
 impl<'a> Inlining<'a> {
-    /// Makes `prefix` followed by the next number for it in the file of the outermost call.
-    pub fn fresh_name(&mut self, prefix: &str) -> syntax::names::Name {
+    /// Makes `under`, separator `sep` and the next number for both in the file of the outermost
+    /// call.
+    pub fn fresh_name(&mut self, under: &str, sep: &'static str) -> syntax::names::Name {
         let file = self.host.file_of(self.outermost_span);
-        self.fresh.next_in(file, self.names, prefix)
+        self.fresh.next_unique(file, self.names, under, sep)
     }
 
     pub fn new(

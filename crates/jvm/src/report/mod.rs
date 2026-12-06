@@ -136,7 +136,7 @@ fn problem(out: &mut String, run: &Run, sources: &Sources, d: &Diagnostic) {
         Level::Error => ERROR,
         Level::Warning => "warning",
     };
-    let code = d.id.map_or_else(String::new, |id| format!("E{:03}", id.code));
+    let code = d.id.map_or_else(String::new, |id| id.code.to_string());
     let Some(offset) = d.offset else {
         return record(out, &[PROBLEM, severity, "", "", "", "", "", &code, &d.message]);
     };

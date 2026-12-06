@@ -61,7 +61,7 @@ impl Inlining<'_> {
             }
             ("typeCheckErrors", Some(arg), _) => match self.checked_errors(arg, owner, span)? {
                 (code, Some(errors)) => self.error_values(&code, &errors, span)?,
-                (_, None) => return Err((span, "typeCheckErrors of code with errors it cannot list")),
+                (_, None) => return Err((span, "typeCheckErrors of code with errors it cannot list").into()),
             },
             ("constValue", _, Some(t)) => {
                 let tpe = self.tpd.tpe(t);
@@ -137,7 +137,7 @@ impl Inlining<'_> {
     fn const_value_opt(&mut self, t: TNodeId, span: Span) -> Result<TNodeId, Unsupported> {
         let tpe = self.tpd.tpe(t);
         let Some(value) = self.const_value(tpe) else {
-            return Err((span, "constValueOpt of a type that is not constant"));
+            return Err((span, "constValueOpt of a type that is not constant").into());
         };
         let some = self.scala_member("Some", Kind::Class).ok_or((span, crate::defn::SOME))?;
         let ctor = self
@@ -183,10 +183,12 @@ impl Inlining<'_> {
         let [msg] = args.as_slice() else { return Ok(()) };
         let tpe = self.tpd.tpe(*msg);
         let Some(C::String(text)) = self.constant_of_type(tpe) else {
-            return Err((self.tpd.span(*msg), "compiletime.error with a message that is not a literal"));
+            return Err(
+                (self.tpd.span(*msg), "compiletime.error with a message that is not a literal").into()
+            );
         };
         if std::mem::replace(&mut self.reported, true) {
-            return Err((self.tpd.span(call), "a second error in one inline expansion"));
+            return Err((self.tpd.span(call), "a second error in one inline expansion").into());
         }
         let text = String::from_utf16_lossy(&text);
         self.error(self.outermost_span, text);

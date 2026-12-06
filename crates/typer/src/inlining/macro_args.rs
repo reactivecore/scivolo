@@ -48,7 +48,8 @@ impl Inlining<'_> {
         let Some(k) = params.iter().position(|&p| p == x).filter(|&k| k < args.len()) else {
             return Ok(None);
         };
-        let refused = (self.tpd.span(t), "a macro argument selecting a parameter of a new instance");
+        let refused: Unsupported =
+            (self.tpd.span(t), "a macro argument selecting a parameter of a new instance").into();
         if self.u.symbol(cls).flags.has(TRAIT) || !self.pure().is_no_inits_class(cls) {
             return Err(refused);
         }

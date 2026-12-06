@@ -72,7 +72,7 @@ impl OverrideChecks {
 
     /// Dotty's `DoubleDefinition` for method `decl` of the class and the method `previous` it
     /// conflicts with, at the span of `decl`; `None` where the message is not certain.
-    fn double_definition_error(
+    pub fn double_definition_error(
         &self,
         t: &mut Typer<'_>,
         decl: SymbolId,
@@ -107,7 +107,7 @@ fn located_def(t: &mut Typer<'_>, def: SymbolId) -> Option<(String, usize, Span)
     }
     let tree = *t.syms.def_trees.get(&def)?;
     let span = t.ast.span(tree);
-    let start = t.file_of(span).checked_sub(1).map_or(0, |f| t.file_starts[f]);
+    let start = t.files.start(t.file_of(span));
     let line = t.ast.line(span.point(), start)?;
 
     let info = t.u.info(def);
@@ -165,7 +165,8 @@ fn first_clause_key(t: &mut Typer<'_>, info: tasty::TypeId) -> &'static str {
     }
 }
 
-/// Erased type `e` as dotty shows it, a class as `show_user` shows a reference to it.
+/// Erased type `e` as dotty shows it, a class as `show_user` shows a reference to it, an array as
+/// its element and `[]`.
 fn erased_type_text(t: &mut Typer<'_>, e: &Erased) -> Option<String> {
     let name = match e {
         Erased::Prim('z') => "Boolean",
@@ -186,6 +187,7 @@ fn erased_type_text(t: &mut Typer<'_>, e: &Erased) -> Option<String> {
             }
             return Some(t.u.show_user(class));
         }
+        Erased::Array(elem) => return Some(format!("{}[]", erased_type_text(t, elem)?)),
         _ => return None,
     };
     Some(name.to_owned())

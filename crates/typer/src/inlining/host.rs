@@ -7,7 +7,7 @@ use super::{
 };
 use crate::ctx::{self, Ctx};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
-use crate::typer::{AMBIGUOUS, Refusal};
+use crate::typer::{AMBIGUOUS, NOT_FOUND, Refusal};
 use names::nme;
 use syntax::ast::{Span, TName};
 use syntax::diag::Level;
@@ -60,7 +60,7 @@ pub trait Host {
         search: (TypeId, &[SymbolId]),
         at: Span,
         ctx: Ctx,
-    ) -> Result<Option<TNodeId>, &'static str>;
+    ) -> Result<Option<TNodeId>, Refusal>;
     /// Reports dotty's `MissingImplicitArgument` for `summonInline[pt]` that found nothing in
     /// `ctx`, at `at` about inlined code at `inner`, where no implicit of `ctx` can supply `pt` and
     /// dotty's text is known; in the code of `typeChecks` (`checked`) also where each implicit
@@ -166,7 +166,7 @@ impl Inlining<'_> {
                 Ok(Answer::Found(f))
             }
             Ok(None) => Ok(Answer::Missing),
-            Err((_, what)) if Refusal::from(what) == AMBIGUOUS => Ok(Answer::Ambiguous),
+            Err(e) if e.refusal == AMBIGUOUS => Ok(Answer::Ambiguous),
             Err(refused) => Err(refused),
         }
     }
@@ -181,12 +181,12 @@ impl Inlining<'_> {
     ) -> Result<Option<TNodeId>, Unsupported> {
         let ctx = self.search_ctx(pt, at, defined)?;
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-        let found = self.host.summon(lent, (pt, ignored), at, ctx).map_err(|what| (at, what))?;
+        let found = self.host.summon(lent, (pt, ignored), at, ctx).map_err(|refusal| (at, refusal))?;
         let locals = self.outer_implicits.clone();
         match found {
             _ if locals.is_empty() => Ok(found),
             Some(f) if self.unshadowed_ref(f, &locals) => Ok(found),
-            _ => Err((at, "implicit search in an inline body with local implicits")),
+            _ => Err((at, "implicit search in an inline body with local implicits").into()),
         }
     }
 
@@ -195,15 +195,15 @@ impl Inlining<'_> {
     pub fn missing_summoned(&mut self, pt: TypeId, at: Span, span: Span) -> Result<TNodeId, Unsupported> {
         let ctx = self.search_ctx(pt, at, &[])?;
         if !self.outer_implicits.is_empty() {
-            return Err((span, "no implicit argument"));
+            return Err((span, NOT_FOUND).into());
         }
         if self.reported {
-            return Err((span, "a second error in one inline expansion"));
+            return Err((span, "a second error in one inline expansion").into());
         }
         let reported_at = if self.depth == 0 { span } else { self.outermost_span };
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
         if !self.host.missing_summoned(lent, pt, (reported_at, span), (ctx, self.checked)) {
-            return Err((span, "no implicit argument"));
+            return Err((span, NOT_FOUND).into());
         }
         self.reported = true;
         let name = TName { name: self.names.intern(nme::ERROR), is_type: false };
@@ -215,17 +215,21 @@ impl Inlining<'_> {
     /// expansion and the givens and implicits `defined` inside it; refused where implicits the
     /// expansion defines may take part.
     fn search_ctx(&mut self, pt: TypeId, at: Span, defined: &[Vec<SymbolId>]) -> Result<Ctx, Unsupported> {
-        let Some(ctx) = self.ctx else { return Err((at, "implicit search without the call's context")) };
+        let Some(ctx) = self.ctx else {
+            return Err((at, "implicit search without the call's context").into());
+        };
         let outer = std::mem::take(&mut self.outer_implicits);
         let fits_outer = self.may_fit(&outer, pt);
         self.outer_implicits = outer;
         if self.local_implicits || fits_outer {
-            return Err((at, "implicit search in an inline body with local implicits"));
+            return Err((at, "implicit search in an inline body with local implicits").into());
         }
         if !self.transparent_only {
             let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
             if self.host.this_call_hides_implicits(lent, ctx).map_err(|what| (at, what))? {
-                return Err((at, "implicit search of an inline call in this(...) of a class with implicits"));
+                return Err(
+                    (at, "implicit search of an inline call in this(...) of a class with implicits").into()
+                );
             }
         }
         let mut ctx = ctx;

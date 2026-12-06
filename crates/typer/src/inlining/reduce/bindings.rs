@@ -12,10 +12,10 @@ use tasty::tags::{ERASED, SYNTHETIC};
 use tasty::{Flags, Kind, Symbol, SymbolId, TypeId};
 
 impl Reducer<'_, '_> {
-    /// A new synthetic value named `prefix` and a fresh number, of type `info`, owned by the
-    /// call's owner.
-    pub fn new_val(&mut self, prefix: &str, info: TypeId) -> SymbolId {
-        let name = self.i.fresh_name(prefix);
+    /// A new synthetic value named separator `sep` and a fresh number, of type `info`, owned by
+    /// the call's owner.
+    pub fn new_val(&mut self, sep: &'static str, info: TypeId) -> SymbolId {
+        let name = self.i.fresh_name("", sep);
         let s = self.i.u.define(Symbol {
             name: self.i.names.text(name).to_owned(),
             kind: Kind::Val,
@@ -44,7 +44,9 @@ impl Reducer<'_, '_> {
             .collect();
         for &t in kept.iter().chain([&rhs]) {
             if let Some(r) = self.unusable_ref_in(t) {
-                return Err((self.i.tpd.span(r), "reference to an erased scrutinee of an inline match"));
+                return Err(
+                    (self.i.tpd.span(r), "reference to an erased scrutinee of an inline match").into()
+                );
             }
         }
         Ok((kept, rhs))

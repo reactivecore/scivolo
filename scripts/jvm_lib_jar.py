@@ -22,8 +22,9 @@ from pathlib import Path
 import jvm_check
 import jvm_lib_oracle
 from jvm_lib_compile import LIBS, ORACLE, WORK, read_tsv, write_tsv
+from versions import SCALA
 
-PUBLISHED = LIBS / "scala-library-3.9.0.jar"
+PUBLISHED = LIBS / f"scala-library-{SCALA}.jar"
 OUT = WORK / "libs"
 MANIFEST = "META-INF/MANIFEST.MF"
 # Beside the jar: each entry and its origin, which `dotty_jvm.py` counts in its report.
@@ -162,7 +163,7 @@ def write_jar(module):
         if lib.name != PUBLISHED.name and not (OUT / lib.name).exists():
             (OUT / lib.name).symlink_to(lib.resolve())
     with zipfile.ZipFile(OUT / PUBLISHED.name, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr(MANIFEST, "Manifest-Version: 1.0\r\nScala-Compiler-Version: 3.9.0\r\n\r\n")
+        z.writestr(MANIFEST, f"Manifest-Version: 1.0\r\nScala-Compiler-Version: {SCALA}\r\n\r\n")
         for name, (b, _) in jar.items():
             z.writestr(zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0)), b, zipfile.ZIP_DEFLATED)
     write_tsv(OUT / ORIGINS_TSV, [[name, origin] for name, (_, origin) in jar.items()])

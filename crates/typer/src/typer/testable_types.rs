@@ -43,7 +43,7 @@ impl Typer<'_> {
     /// Reports class `c` used in a runtime type test at `(start, end, point)`.
     pub fn report_untestable(&mut self, c: SymbolId, (start, end, point): (Offset, Offset, Offset)) {
         let msg = format!("{} cannot be used in runtime type tests", self.syms.described(self.u, c));
-        self.erasure_diags.error_at(start, end, point, msg);
+        self.late.erasure.error_at(start, end, point, msg);
     }
 
     /// Whether `t` is a class type, possibly applied, without wildcard arguments.
