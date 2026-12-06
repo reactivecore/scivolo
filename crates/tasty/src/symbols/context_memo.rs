@@ -53,12 +53,14 @@ struct MemoEffects {
     binders: u32,
     opaque_lifts: u64,
     base_type_cuts: u64,
+    refinement_cuts: u64,
     reductions: (u32, bool),
 }
 
 /// Runs `compute` for `key`, or gets what it gave for `key` in the same context, kept in the
 /// memo `memo` selects. A result is kept when computing it left the context as it was, made no
-/// binder, skolem or opaque lift, took no match type reduction and cut no base type short, no
+/// binder, skolem or opaque lift, took no match type reduction, cut no base type short and took no type member without its
+/// refinement (`refinement_cuts`), no
 /// refused reduction, alias or comparison is recorded (`reductions_exhausted`, `aliases_exhausted`,
 /// `subtypes_exhausted`) and no GADT bound is narrowed (dotty's
 /// `baseTypeOf` skipping `record` while `gadt.isNarrowing`); none is kept or used while a
@@ -132,6 +134,7 @@ fn effects(u: &Universe) -> MemoEffects {
         binders: u.binders,
         opaque_lifts: u.budgets.opaque_lifts,
         base_type_cuts: u.budgets.base_type_cuts,
+        refinement_cuts: u.budgets.refinement_cuts,
         reductions: (u.budgets.reductions_left, u.budgets.reductions_exhausted),
     }
 }

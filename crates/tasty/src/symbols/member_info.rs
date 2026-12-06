@@ -48,6 +48,7 @@ impl Universe {
     /// where finding the refinement needs this member of this prefix again (a cyclic reference).
     fn refined_unless_cyclic(&mut self, prefix: TypeId, m: SymbolId, own: TypeId) -> TypeId {
         if self.refining.contains(&(prefix, m)) {
+            self.budgets.refinement_cuts += 1;
             return own;
         }
         self.refining.push((prefix, m));
