@@ -35,7 +35,7 @@ impl Gen<'_, '_> {
         }
         let s = self.l.u.symbol(m);
         let Some(owner) = s.owner.filter(|_| s.flags.has(INLINE)) else { return false };
-        if self.is_deferred_member(m) {
+        if lower::backend::forwarders::is_deferred(self.l, m) {
             return true;
         }
         let s = self.l.u.symbol(m);

@@ -5,8 +5,9 @@
 use super::descriptors::method_descriptor;
 use super::forwarder_order::compare;
 use super::{Gen, method_name};
+use lower::backend::forwarders;
 use names::name_kinds;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use tasty::tags::{
     FIELDaccessor, INLINE, MACRO, PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified, STATIC,
 };
@@ -72,7 +73,7 @@ impl Gen<'_, '_> {
         }
         let mut out = Vec::new();
         for ((name, desc), members) in candidates {
-            let m = self.selected(module, &members);
+            let m = forwarders::selected(self.l, module, &members);
             if !self.has_forwarder(m) {
                 continue;
             }
@@ -95,36 +96,6 @@ impl Gen<'_, '_> {
         let source_name = |g: &Self, f: &Forwarded| g.l.u.symbol(f.method).name.clone();
         out.sort_by_cached_key(|f| (source_name(self, f), f.desc.clone()));
         out
-    }
-
-    /// Selects the member of `module` that dotty's member lookup gives among `members`, of one
-    /// name and descriptor, in linearization order: of the members whose classes a path of
-    /// parents from `module` reaches without passing a class declaring another of them, a
-    /// non-bridge before a bridge, then a concrete one before a deferred one, then the first
-    /// (dotty's `computeMembersNamed` and the `symScore` of `Denotation.meet`).
-    fn selected(&mut self, module: SymbolId, members: &[SymbolId]) -> SymbolId {
-        let owner = |g: &Self, m: SymbolId| g.l.u.symbol(m).owner;
-        let owners: HashSet<SymbolId> = members.iter().filter_map(|&m| owner(self, m)).collect();
-        let (mut reached, mut work) = (HashSet::new(), vec![module]);
-        while let Some(c) = work.pop() {
-            if !reached.insert(c) || owners.contains(&c) {
-                continue;
-            }
-            for p in self.l.u.parents(c) {
-                work.extend(self.l.u.class_symbol(p));
-            }
-        }
-        let mut best: Option<(SymbolId, (bool, bool))> = None;
-        for &m in members {
-            if !owner(self, m).is_some_and(|o| reached.contains(&o)) {
-                continue;
-            }
-            let rank = (self.l.is_bridge(m), self.is_deferred_member(m));
-            if best.is_none_or(|(_, r)| rank < r) {
-                best = Some((m, rank));
-            }
-        }
-        best.map_or(members[0], |(m, _)| m)
     }
 
     /// The method that `m` of class `c` with descriptor `desc`, a bridge or a mixin forwarder of a
@@ -176,17 +147,9 @@ impl Gen<'_, '_> {
         let package_private = s.flags.has(PRIVATEqualified) && self.l.u.is_java_defined(m);
         let excluded = excluded.iter().any(|&f| s.flags.has(f)) || expanded || package_private;
         !excluded
-            && !self.is_deferred_member(m)
+            && !forwarders::is_deferred(self.l, m)
             && !self.l.u.is_constructor(m)
             && !lower::is_erased(self.l.u, m)
             && !self.l.is_lifted(m)
-    }
-
-    /// Whether member `m`, of this unit or of a library, has no body.
-    pub fn is_deferred_member(&mut self, m: SymbolId) -> bool {
-        match self.l.u.symbol(m).tree.is_some() {
-            true => self.l.u.body(m).is_none(),
-            false => self.l.u.is_deferred(m),
-        }
     }
 }
