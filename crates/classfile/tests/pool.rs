@@ -26,14 +26,23 @@ fn entries_are_added_once_and_longs_take_two_indices() {
 fn a_pool_holds_at_most_65534_entries() {
     let mut pool = Pool::default();
     (0..65_534).for_each(|i| _ = pool.integer(i));
-    assert!(pool.write(&mut Vec::new()).is_some());
+    assert!(pool.write(&mut Vec::new()).is_ok());
     pool.integer(-1);
-    assert!(pool.write(&mut Vec::new()).is_none());
+    assert!(pool.write(&mut Vec::new()).is_err());
 
     let mut pool = Pool::default();
     (0..65_533).for_each(|i| _ = pool.integer(i));
     assert_eq!(pool.long(-1), 65_534);
-    assert!(pool.write(&mut Vec::new()).is_none(), "the long's second slot is past the pool");
+    assert!(pool.write(&mut Vec::new()).is_err(), "the long's second slot is past the pool");
+}
+
+#[test]
+fn a_text_holds_at_most_65535_bytes() {
+    let mut pool = Pool::default();
+    pool.utf8(&"a".repeat(65_535));
+    assert!(pool.write(&mut Vec::new()).is_ok());
+    pool.utf8(&"a".repeat(65_536));
+    assert_eq!(pool.write(&mut Vec::new()), Err("a constant text over 65,535 bytes"));
 }
 
 #[test]
