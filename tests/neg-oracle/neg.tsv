@@ -1684,7 +1684,7 @@ source-import.scala	passed
 spaces-vs-tabs.scala	passed	
 specializing-inline.scala	refused	the typer does not support adaptation
 spread-patterns.scala	refused	the typer does not support sequence wildcard before the sequence or after another
-stackoverflowmacro	timeout	
+stackoverflowmacro	refused	the typer does not support a macro implementation that overflows the stack
 static-implements.scala	passed	
 static-no-companion.scala	refused	the typer does not support @static outside an object with a companion class
 struct-given.scala	refused	the typer does not support member not found
