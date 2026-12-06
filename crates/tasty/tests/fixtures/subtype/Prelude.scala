@@ -59,3 +59,39 @@ trait Bounded { type E <: Coll[String]; def first: E }
 val bd: Bounded = null
 type M[X] = X match { case Int => Coll[Int]; case String => Sink[String] }
 abstract class Deep extends IntPipe, Sorted[Int]
+
+class Meters(val value: Double) extends AnyVal
+class Wrap[A](val a: A) extends AnyVal
+opaque type Id = Long
+opaque type Name <: String = String
+sealed trait Shape
+final class Sq extends Shape
+final class Ci extends Shape
+type Elem[X] = X match { case Coll[t] => t; case Array[t] => t; case Any => X }
+type IsInt[X] <: Boolean = X match { case Int => true; case _ => false }
+type Last[T <: Tuple] = T match { case h *: EmptyTuple => h; case _ *: t => Last[t] }
+type Pick[X] = X match { case Dog => Int; case Animal => String }
+type Area[S] = S match { case Sq => Int; case Ci => Double }
+type Opt[X] = X match { case Some[t] => t; case None.type => Nothing }
+type Bnd[X <: Coll[Any]] = X match { case Coll[t] => Inv[t] }
+
+object Sigs:
+  def byName(x: => Int): Int = x
+  def varargs(xs: Int*): Unit = ()
+  def vc(m: Meters, w: Wrap[String]): Meters = m
+  def opq(i: Id, n: Name, p: Pos): Id = i
+  def gen[T <: Coll[Int]](t: T, a: Array[T]): T = t
+  def genArr[T](a: Array[T], b: Array[Array[T]]): Array[T] = a
+  def inter(x: Sink[String] & Coll[Int], y: Dog & Animal): Coll[Int] & Sink[String] = x
+  def union(x: Int | String, y: Sq | Ci, z: Array[Int] | Array[Long]): Dog | Animal = null
+  def matchy[X](x: Elem[X], y: M[Int], z: Area[Sq]): Elem[Coll[Int]] = ???
+  def javaTypes(l: java.util.List[String], c: Comparable[Int]): java.lang.Integer = null
+  def fun(f: Int => Int, g: (Int, String) => Unit): () => Int = null
+  def unit(): Unit = ()
+  def nothing(): Nothing = ???
+  def unitByName(u: => Unit, a: Array[Unit]): Array[Nothing] = null
+  def nul(n: Null): Null = n
+  def arrays(a: Array[Meters], b: Array[Id], c: Array[? <: Animal], d: Array[Pos]): Array[Any] = null
+  def tup(t: (Int, String), e: EmptyTuple, n: Int *: EmptyTuple): Tuple = t
+  def path(n: g1.Node, t: a.T, o: O.type): bd.E = null.asInstanceOf[bd.E]
+  def strs(s: String, c: CharSequence, x: Any, v: AnyVal): AnyRef = s

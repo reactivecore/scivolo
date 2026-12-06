@@ -7,7 +7,10 @@ that call its methods on the type arguments directly (no inference, no expected 
 2. the base type of every type in base-types.txt with every class in base-classes.txt, written to
    base-oracle.tsv;
 3. `memberInfo` and `member(name).info` of the prefix and name pairs of members.txt, written to
-   member-oracle.tsv.
+   member-oracle.tsv;
+4. `TypeErasure.erasure` and `sigName` of the types of erasure-types.txt, to erasure-oracle.tsv;
+5. `tryNormalize` (match type reduction) of the types of reduce-types.txt, to reduce-oracle.tsv;
+6. the signatures of the prefix and method pairs of signatures.txt, to signature-oracle.tsv.
 
 The types may use the definitions of fixtures/subtype/Prelude.scala (in fixtures/subtype-prelude.jar
 for the test, which scripts/subtype-oracle.py builds).
@@ -49,6 +52,12 @@ def oracles():
     yield "base-oracle.tsv", rows, "decide.Decide.base[{0}, {1}]"
     rows = [tuple(line.split("\t")) for line in lines_of("members.txt")]
     yield "member-oracle.tsv", rows, 'decide.Decide.member[{0}]("{1}")'
+    rows = [(t,) for t in lines_of("erasure-types.txt")]
+    yield "erasure-oracle.tsv", rows, "decide.Decide.erasure[{0}]"
+    rows = [(t,) for t in lines_of("reduce-types.txt")]
+    yield "reduce-oracle.tsv", rows, "decide.Decide.reduce[{0}]"
+    rows = [tuple(line.split("\t")) for line in lines_of("signatures.txt")]
+    yield "signature-oracle.tsv", rows, 'decide.Decide.signature[{0}]("{1}")'
 
 
 def main():

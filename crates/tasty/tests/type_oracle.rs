@@ -1,8 +1,10 @@
 //! Type operations against dotc 3.9.0 (`just type-oracle`), with the definitions of
 //! `fixtures/subtype/Prelude.scala`: `lub`, its join (dotty's `orDominator`) and `glb` of the pairs
 //! of types in `fixtures/lub-types.txt`; the base types of `fixtures/base-types.txt` with the
-//! classes of `fixtures/base-classes.txt`; the member types of `fixtures/members.txt`. A result
-//! matches when it is equivalent (a subtype both ways) to dotc's. Each `fixtures/*-differs.txt`
+//! classes of `fixtures/base-classes.txt`; the member types of `fixtures/members.txt`; erasures
+//! of `fixtures/erasure-types.txt`; match type reductions of `fixtures/reduce-types.txt`;
+//! signatures of the methods of `fixtures/signatures.txt`. A type matches when it is equivalent
+//! (a subtype both ways) to dotc's, an erased name when it is equal. Each `fixtures/*-differs.txt`
 //! lists the known differences (`differs`) and dotc's results the test cannot read (`unread`); a
 //! change to either fails.
 
@@ -11,7 +13,7 @@ mod support;
 use std::collections::BTreeSet;
 
 use support::{parse, universe};
-use tasty::{Kind, Type, TypeId, Universe};
+use tasty::{Erased, ErasedParamSig, Kind, Type, TypeId, Universe, tags};
 
 #[test]
 fn lub_and_glb_match_dotc_but_for_the_listed_differences() {
@@ -112,6 +114,129 @@ fn member_types_match_dotc_but_for_the_listed_differences() {
     assert_listed(&differs, include_str!("fixtures/member-differs.txt"), "member-differs.txt");
 }
 
+#[test]
+fn erasures_match_dotc_but_for_the_listed_differences() {
+    let Some(mut u) = universe() else { return };
+    let mut differs = BTreeSet::new();
+    for line in include_str!("fixtures/erasure-oracle.tsv").lines() {
+        let [t, erasure, sig_name] = line.split('\t').collect::<Vec<_>>()[..] else {
+            panic!("bad line {line}")
+        };
+        let ty = parse(&mut u, t);
+
+        let boxed = u.erase_boxed(ty).boxing_unit();
+        let value = u.erase_value(ty).boxing_unit();
+
+        if erased_name(&boxed) != erasure {
+            differs.insert(format!("differs\terasure\t{t}"));
+        }
+        if flat(&erased_name(&value)) != flat(sig_name) {
+            differs.insert(format!("differs\tsigName\t{t}"));
+        }
+    }
+    assert_listed(&differs, include_str!("fixtures/erasure-differs.txt"), "erasure-differs.txt");
+}
+
+#[test]
+fn signatures_match_dotc_but_for_the_listed_differences() {
+    let Some(mut u) = universe() else { return };
+    let mut differs = BTreeSet::new();
+    for line in include_str!("fixtures/signature-oracle.tsv").lines() {
+        let [prefix, name, dotc] = line.split('\t').collect::<Vec<_>>()[..] else {
+            panic!("bad line {line}")
+        };
+        let ty = parse(&mut u, prefix);
+        let methods: Vec<_> =
+            (u.member_of_type(ty, name).into_iter()).filter(|&m| u.symbol(m).kind == Kind::Def).collect();
+        let [m] = methods[..] else { panic!("no single method {name} of {prefix}") };
+
+        let info = u.info(m);
+        let scala2 = u.erased_as_scala2(m);
+        let (params, result) = u.info_signature(info, scala2).expect(name);
+
+        let params: Vec<_> = params.iter().map(|p| flat(&param_sig_name(p))).collect();
+        let (dotc_params, dotc_result) = method_parts(dotc).expect(dotc);
+        let dotc_params: Vec<_> = dotc_params.iter().map(|p| flat(p)).collect();
+        if params != dotc_params || flat(&erased_name(&result)) != flat(dotc_result) {
+            differs.insert(format!("differs\t{prefix}\t{name}"));
+        }
+    }
+    assert_listed(&differs, include_str!("fixtures/signature-differs.txt"), "signature-differs.txt");
+}
+
+#[test]
+fn match_type_reductions_match_dotc_but_for_the_listed_differences() {
+    let Some(mut u) = universe() else { return };
+    let mut differs = BTreeSet::new();
+    for line in include_str!("fixtures/reduce-oracle.tsv").lines() {
+        let [t, dotc] = line.split('\t').collect::<Vec<_>>()[..] else { panic!("bad line {line}") };
+        let ty = parse(&mut u, t);
+
+        let ours = u.try_normalize(ty);
+
+        let matches = match (dotc, ours) {
+            ("<irreducible>", ours) => ours.is_none(),
+            (dotc, ours) => {
+                let Some(theirs) = parse_result(&mut u, dotc) else {
+                    differs.insert(format!("unread\t{t}"));
+                    continue;
+                };
+                let ours = ours.unwrap_or(ty);
+                u.underlying_match(ours).is_none() && equivalent(&mut u, ours, theirs)
+            }
+        };
+        if !matches {
+            differs.insert(format!("differs\t{t}"));
+        }
+    }
+    assert_listed(&differs, include_str!("fixtures/reduce-differs.txt"), "reduce-differs.txt");
+}
+
+/// Names erased type `e` as dotty's `sigName` does: a primitive or `Unit` by its Scala class, an
+/// array as its element and `[]`, a value class's value as its underlying type.
+fn erased_name(e: &Erased) -> String {
+    match e {
+        Erased::Prim(c) => match PRIMITIVES.iter().find(|(l, _)| l == c) {
+            Some((_, name)) => format!("scala.{name}"),
+            None => format!("<primitive {c}>"),
+        },
+        Erased::Unit => "scala.Unit".into(),
+        Erased::Nothing => "scala.Nothing".into(),
+        Erased::Null => "scala.Null".into(),
+        Erased::Class(name) => name.clone(),
+        Erased::Array(elem) => format!("{}[]", erased_name(elem)),
+        Erased::Value(_, underlying) => erased_name(underlying),
+    }
+}
+
+/// Names a part of a signature: a type parameter clause by its length, a parameter as
+/// `erased_name` does.
+fn param_sig_name(p: &ErasedParamSig) -> String {
+    match p {
+        ErasedParamSig::TypeParams(n) => n.to_string(),
+        ErasedParamSig::Param(e) => erased_name(e),
+    }
+}
+
+/// The primitives by their mangled letter.
+const PRIMITIVES: [(char, &str); 8] = [
+    ('z', "Boolean"),
+    ('c', "Char"),
+    ('b', "Byte"),
+    ('s', "Short"),
+    ('i', "Int"),
+    ('j', "Long"),
+    ('f', "Float"),
+    ('d', "Double"),
+];
+
+/// Writes class name `name` with `$` between all its parts, so that dotty's `sigName`s, full names
+/// (`a.B.C`, `a.O$.C`), and our binary names (`a.B$C`, `a.O$C`) of a class compare equal; the
+/// erasure column compares our binary names exactly with dotty's `binaryClassName`.
+fn flat(name: &str) -> String {
+    name.replace("$.", "$").replace('.', "$")
+}
+
 /// Fails unless `differs` holds exactly the rows of `listed`, the text of fixture `file`.
 fn assert_listed(differs: &BTreeSet<String>, listed: &str, file: &str) {
     let listed: BTreeSet<String> = listed.lines().filter(|l| !l.is_empty()).map(String::from).collect();
@@ -208,7 +333,11 @@ fn parse_result(u: &mut Universe, s: &str) -> Option<TypeId> {
     if s.contains('(') {
         return None;
     }
-    Some(parse(u, s))
+    match s {
+        "true" => Some(u.intern_type(Type::Constant(tags::TRUEconst, 0))),
+        "false" => Some(u.intern_type(Type::Constant(tags::FALSEconst, 0))),
+        _ => Some(parse(u, s)),
+    }
 }
 
 fn or(a: TypeId, b: TypeId) -> Type {
