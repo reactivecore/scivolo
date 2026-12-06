@@ -70,7 +70,7 @@ impl Reflect<'_> {
             flags: Flags::default(),
             target: None,
             is_extern: false,
-            derived: false,
+            name_kind: self.names.name_kind(self.u.name(name)),
             decls: Vec::new(),
             tree: None,
         });

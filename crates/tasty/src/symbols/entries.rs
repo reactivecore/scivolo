@@ -2,7 +2,7 @@
 //! enters and what a library image's symbol table holds.
 
 use super::loaded::Decoded;
-use super::{Flags, Kind};
+use super::{Flags, Kind, NameKind};
 use crate::tags::*;
 use crate::{Ast, NameRef, NodeId, View, view};
 
@@ -16,7 +16,7 @@ pub struct Entry {
     pub flags: Flags,
     pub target: Option<String>,
     pub is_extern: bool,
-    pub derived: bool,
+    pub name_kind: NameKind,
     pub tree: NodeId,
 }
 
@@ -57,7 +57,7 @@ fn walk(file: &Decoded, id: NodeId, owner: Option<u32>, out: &mut Vec<Entry>) {
                 flags: Flags::default(),
                 target: None,
                 is_extern: false,
-                derived: false,
+                name_kind: NameKind::Simple,
                 tree: id,
             });
             for &s in stats {
@@ -80,7 +80,7 @@ fn walk(file: &Decoded, id: NodeId, owner: Option<u32>, out: &mut Vec<Entry>) {
         flags: mods.iter().fold(Flags::default(), |f, &m| f.with(ast.tag(m))),
         target: target_name(ast, names, mods),
         is_extern: annotations(ast, mods).any(|(ty, _)| names_ref(ast, names, ty, "extern")),
-        derived: file.derived.get(name.0 as usize).copied().unwrap_or_default(),
+        name_kind: file.kinds.get(name.0 as usize).copied().unwrap_or_default(),
         tree: id,
     });
     for &m in members {

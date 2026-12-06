@@ -45,6 +45,7 @@ impl Typer<'_> {
         };
         let anonfun = self.syms.define(
             self.u,
+            self.names,
             nme::ANON_FUN,
             Kind::Def,
             ctx.owner,
@@ -95,7 +96,7 @@ impl Typer<'_> {
                 flags = flags.or(f::ERASED);
             }
             any_erased |= flags.is(f::ERASED);
-            let sym = self.syms.define(self.u, &text, Kind::Param, anonfun, flags);
+            let sym = self.syms.define(self.u, self.names, &text, Kind::Param, anonfun, flags);
             self.u.set_info(sym, tpe);
             self.syms.closure_syms.push(sym);
             let site = super::settled_params::ClosureParam { closure: id, param: p, index: i, ctx };

@@ -253,7 +253,7 @@ fn symbol(u: &mut Universe, name: &str, kind: Kind, owner: SymbolId) -> SymbolId
         flags: Flags::default(),
         target: None,
         is_extern: false,
-        derived: false,
+        name_kind: tasty::NameKind::Simple,
         decls: Vec::new(),
         tree: None,
     })

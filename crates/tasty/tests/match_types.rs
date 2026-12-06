@@ -283,7 +283,7 @@ fn tail_recursive_match_types_reduce_deeper_than_nested_reductions() {
         flags: Flags::default(),
         target: None,
         is_extern: false,
-        derived: false,
+        name_kind: tasty::NameKind::Simple,
         decls: Vec::new(),
         tree: None,
     });

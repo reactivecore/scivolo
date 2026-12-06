@@ -171,8 +171,7 @@ impl Unpickler<'_> {
     /// Whether pattern variable `s` is the given of a type variable, named `t$givenN` (dotty's
     /// `PatMatGivenVarName`).
     pub fn is_pattern_given(&self, s: SymbolId) -> bool {
-        let sym = self.u.symbol(s);
-        sym.derived && sym.name.rsplit_once("$given").is_some_and(|(_, n)| n.parse::<u32>().is_ok())
+        self.u.symbol(s).name_kind.separator() == Some(names::name_kinds::PAT_MAT_GIVEN_VAR)
     }
 
     /// Replaces each `patternHole[T]` under `t` by a splice pattern of the next of `holes`.

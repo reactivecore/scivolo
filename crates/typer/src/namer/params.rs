@@ -140,7 +140,7 @@ impl Typer<'_> {
             Tree::TypeDef { name, mods, .. } => (name, mods, Kind::TypeParam, f::TYPE_PARAM),
             _ => {
                 self.unsupported(p, "parameter");
-                return self.syms.define(self.u, "?", Kind::Param, method, f::EMPTY);
+                return self.syms.define(self.u, self.names, "?", Kind::Param, method, f::EMPTY);
             }
         };
         let flags = self.ast.modifiers(mods).flags.or(extra);
@@ -150,7 +150,7 @@ impl Typer<'_> {
         }
         let text = self.text(name.name).to_owned();
         self.check_def_name(p, &text, flags, method);
-        let s = self.syms.define(self.u, &text, kind, method, flags);
+        let s = self.syms.define(self.u, self.names, &text, kind, method, flags);
         if let Some(q) = self.ast.modifiers(mods).private_within {
             let q = self.text(q).to_owned();
             match self.enclosing_class_named(method, &q) {

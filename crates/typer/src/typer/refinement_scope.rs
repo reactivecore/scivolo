@@ -39,7 +39,7 @@ impl Typer<'_> {
             let Tree::TypeDef { name, mods, .. } = *self.ast.tree(r) else { continue };
             let text = self.text(name.name).to_owned();
             let flags = self.ast.modifiers(mods).flags.to_type_flags();
-            let sym = self.syms.define(self.u, &text, Kind::Type, class, flags);
+            let sym = self.syms.define(self.u, self.names, &text, Kind::Type, class, flags);
             let bounds = self.u.intern_type(Type::Bounds(tasty::NOTHING, tasty::ANY));
             self.u.set_info(sym, bounds);
             self.syms.by_tree.insert(r, sym);

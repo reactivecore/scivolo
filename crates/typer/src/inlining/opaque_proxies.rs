@@ -159,6 +159,7 @@ impl Expansion<'_, '_> {
     }
 
     pub fn local(&mut self, name: String, flags: Flags, info: TypeId) -> SymbolId {
+        let name_kind = self.i.names.name_kind(&name);
         let s = self.i.u.define(Symbol {
             name,
             kind: Kind::Val,
@@ -166,7 +167,7 @@ impl Expansion<'_, '_> {
             flags,
             target: None,
             is_extern: false,
-            derived: false,
+            name_kind,
             decls: Vec::new(),
             tree: None,
         });

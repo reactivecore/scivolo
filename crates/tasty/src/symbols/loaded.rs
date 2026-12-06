@@ -1,8 +1,9 @@
 //! A loaded top-level file: its bytes, and its trees and names decoded on first use.
 
+use super::NameKind;
 use super::bodies::BodyInfo;
 use crate::shared::Shared;
-use crate::{Ast, NodeId, Tasty};
+use crate::{Ast, Name, NodeId, Tasty};
 use std::borrow::Cow;
 use std::sync::{Arc, OnceLock};
 
@@ -10,8 +11,8 @@ use std::sync::{Arc, OnceLock};
 pub struct Decoded {
     pub ast: Ast,
     pub names: Vec<String>,
-    /// Whether each name is of a kind other than `Utf8`.
-    pub derived: Vec<bool>,
+    /// The kind of each name.
+    pub kinds: Vec<NameKind>,
     /// Whether the file is of the Scala 2 standard library (`SCALA2STANDARDLIBRARY`).
     pub scala2: bool,
 }
@@ -27,9 +28,24 @@ impl Decoded {
         Ok(Decoded {
             ast,
             names: tasty.names.iter().map(|(r, _)| tasty.names.show(r)).collect(),
-            derived: tasty.names.iter().map(|(_, n)| !matches!(n, crate::Name::Utf8(_))).collect(),
+            kinds: tasty.names.iter().map(|(_, n)| name_kind(&tasty.names, n)).collect(),
             scala2: attributes.iter().any(|a| matches!(a, crate::Attribute::Flag(1))),
         })
+    }
+}
+
+/// Determines the kind of TASTy name `name` of name table `names`: a unique name or default
+/// getter of a simple name by its separator and number, other derived names `Other`.
+fn name_kind(names: &crate::names::Names, name: &Name) -> NameKind {
+    let simple = |r| matches!(names.get(r), Some(Name::Utf8(_)));
+    match *name {
+        Name::Utf8(_) => NameKind::Simple,
+        Name::Unique { sep, num, under } if under.is_none_or(simple) => match names.get(sep) {
+            Some(Name::Utf8(sep)) => NameKind::unique(sep, num).unwrap_or(NameKind::Other),
+            _ => NameKind::Other,
+        },
+        Name::DefaultGetter(under, num) if simple(under) => NameKind::DefaultGetter(num),
+        _ => NameKind::Other,
     }
 }
 
@@ -130,6 +146,19 @@ impl super::Universe {
         let id = crate::FileId(self.files.next_id());
         self.files.top().push(Arc::new(file));
         id
+    }
+
+    /// Determines the kind of name `i` of loaded file `file`.
+    pub fn name_kind_at(&self, file: crate::FileId, i: usize) -> NameKind {
+        self.loaded(file).decoded().kinds.get(i).copied().unwrap_or_default()
+    }
+
+    /// Reads the name of `s` as the TASTy file that defines it writes it, if it is a library's.
+    pub fn tasty_name(&self, s: super::SymbolId) -> Option<crate::write::Name> {
+        let (file, tree) = self.symbol(s).tree?;
+        let i = self.file(file).0.node(tree).a;
+        let tasty = Tasty::parse(&self.loaded(file).bytes).ok()?;
+        crate::write::Name::read(&tasty.names, crate::NameRef(u32::try_from(i).ok()?))
     }
 
     /// The source path the TASTy file that defines `s` records, if it is a library's.

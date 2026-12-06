@@ -18,7 +18,14 @@ pub type Refinement = (String, TypeId, TNodeId);
 impl Typer<'_> {
     /// The class the members of a refined type tree typed in `ctx` belong to.
     pub fn refinement_class(&mut self, ctx: Ctx) -> SymbolId {
-        let class = self.syms.define(self.u, names::nme::REFINE_CLASS, Kind::Class, ctx.owner, f::SYNTHETIC);
+        let class = self.syms.define(
+            self.u,
+            self.names,
+            names::nme::REFINE_CLASS,
+            Kind::Class,
+            ctx.owner,
+            f::SYNTHETIC,
+        );
         self.u.unenter(class);
         class
     }
@@ -46,7 +53,7 @@ impl Typer<'_> {
             Some(_) => (Kind::Def, flags.or(f::METHOD)),
             None => (Kind::Val, flags),
         };
-        let sym = self.syms.define(self.u, &text, kind, class, flags.to_term_flags());
+        let sym = self.syms.define(self.u, self.names, &text, kind, class, flags.to_term_flags());
         let mut mctx = Ctx { owner: sym, ..ctx };
         let mut clause_trees = Vec::new();
         let mut clause_params = Vec::new();
@@ -86,6 +93,7 @@ impl Typer<'_> {
                 let ptext = self.text(name.name).to_owned();
                 let psym = self.syms.define(
                     self.u,
+                    self.names,
                     &ptext,
                     Kind::Param,
                     sym,

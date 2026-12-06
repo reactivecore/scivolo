@@ -14,7 +14,7 @@ use tasty::{ANY, Kind, NOTHING, SymbolId, Type, TypeId};
 impl Typer<'_> {
     /// Defines type variable `name` of a match type case, unbounded, entered in `level` if given.
     pub fn capture_symbol(&mut self, name: &str, ctx: Ctx, level: Option<LevelId>) -> SymbolId {
-        let sym = self.syms.define(self.u, name, Kind::Type, ctx.owner, CASE);
+        let sym = self.syms.define(self.u, self.names, name, Kind::Type, ctx.owner, CASE);
         let bounds = self.u.intern_type(Type::Bounds(NOTHING, ANY));
         self.u.set_info(sym, bounds);
         if let Some(level) = level {

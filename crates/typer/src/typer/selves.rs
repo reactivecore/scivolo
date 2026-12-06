@@ -28,7 +28,7 @@ impl Typer<'_> {
     pub fn complete_self(&mut self, cls: SymbolId, s: NodeId, cctx: Ctx) {
         let Tree::ValDef { name, .. } = *self.ast.tree(s) else { return };
         let text = self.text(name.name).to_owned();
-        let sym = self.syms.define(self.u, &text, Kind::Val, cls, f::PRIVATE.or(f::LOCAL));
+        let sym = self.syms.define(self.u, self.names, &text, Kind::Val, cls, f::PRIVATE.or(f::LOCAL));
         self.u.unenter(sym);
         self.syms.by_tree.insert(s, sym);
         self.syms.selves.insert(cls, sym);

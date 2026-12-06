@@ -36,7 +36,7 @@ impl Typer<'_> {
             Pt::Type(p) if self.u.bounds(p).is_some() => p,
             _ => self.u.intern_type(Type::Bounds(NOTHING, ANY)),
         };
-        let sym = self.syms.define(self.u, &text, Kind::Type, outer.owner, SYNTHETIC.or(CASE));
+        let sym = self.syms.define(self.u, self.names, &text, Kind::Type, outer.owner, SYNTHETIC.or(CASE));
         self.u.set_info(sym, info);
         self.known_pattern_types.insert(sym);
         self.constraint.define_at(sym, before);

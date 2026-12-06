@@ -94,7 +94,7 @@ pub use modes::Modes;
 pub use origins::ClassOrigin;
 pub use packages::{PACKAGE_TABLE, package_table, package_table_version};
 pub use predicates::is_package_object_name;
-pub use symbol::{FileId, Flags, Kind, Symbol, SymbolId};
+pub use symbol::{FileId, Flags, Kind, NameKind, Symbol, SymbolId};
 pub use table::{SYMBOL_TABLE_VERSION, symbol_table};
 
 pub struct Universe {
@@ -285,11 +285,6 @@ impl Universe {
     pub fn file(&self, file: FileId) -> (&Ast, &[String]) {
         let f = self.loaded(file).decoded();
         (&f.ast, &f.names)
-    }
-
-    /// Whether name `i` of loaded file `file` is of a kind other than `Utf8`.
-    pub fn is_derived_name(&self, file: FileId, i: usize) -> bool {
-        self.loaded(file).decoded().derived.get(i).copied().unwrap_or_default()
     }
 
     /// Whether `s` comes from the Scala 2 standard library (dotty's `Scala2x` flag).

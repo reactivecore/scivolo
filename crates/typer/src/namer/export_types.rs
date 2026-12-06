@@ -67,7 +67,7 @@ impl Typer<'_> {
             f::EMPTY
         });
         let alias = &self.checked_toplevel_name(span, alias.to_owned(), Kind::Type, e.cls);
-        let sym = self.syms.define(self.u, alias, Kind::Type, e.cls, fl);
+        let sym = self.syms.define(self.u, self.names, alias, Kind::Type, e.cls, fl);
         let info = self.u.intern_type(Type::Alias(target));
         self.u.set_info(sym, info);
         if matches!(self.syms.completions.get(&m), Some(Completion::Completing(_))) {

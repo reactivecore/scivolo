@@ -3,16 +3,18 @@
 //!
 //! Layout, little-endian: `u32` version, `u8` scala2, `u32` entry count, then per entry `u8` kind
 //! (0 for a package clause, else 1 + its index in `KINDS`), `u32` owner index (`u32::MAX` for
-//! none), `u32` tree, `u64` flags, `u8` bits (1 extern, 2 derived, 4 has a target), the name, and
-//! the target if it has one; a string is its `u32` length and its UTF-8 bytes.
+//! none), `u32` tree, `u64` flags, `u8` bits (1 extern, 2 derived, 4 has a target), the name's
+//! kind if derived, the name, and the target if it has one. A kind is its `u8` tag (1 unique, 2
+//! default getter, 3 other), `u8` separator and `u32` number; a string is its `u32` length and
+//! its UTF-8 bytes.
 
 use super::entries::{Entry, entries};
 use super::loaded::Decoded;
-use super::{Flags, Kind};
+use super::{Flags, Kind, NameKind};
 use crate::NodeId;
 
 /// Changes whenever the layout or what `entries` computes changes; images are keyed by it.
-pub const SYMBOL_TABLE_VERSION: u32 = 2;
+pub const SYMBOL_TABLE_VERSION: u32 = 3;
 
 const KINDS: [Kind; 6] = [Kind::Class, Kind::Type, Kind::TypeParam, Kind::Param, Kind::Val, Kind::Def];
 
@@ -32,7 +34,17 @@ pub fn encode(scala2: bool, entries: &[Entry]) -> Vec<u8> {
         out.extend_from_slice(&e.owner.unwrap_or(u32::MAX).to_le_bytes());
         out.extend_from_slice(&e.tree.0.to_le_bytes());
         out.extend_from_slice(&e.flags.0.to_le_bytes());
-        out.push(e.is_extern as u8 | (e.derived as u8) << 1 | (e.target.is_some() as u8) << 2);
+        let derived = e.name_kind.is_derived();
+        out.push(e.is_extern as u8 | (derived as u8) << 1 | (e.target.is_some() as u8) << 2);
+        if derived {
+            let (tag, sep, num) = match e.name_kind {
+                NameKind::Unique { sep, num } => (1, sep, num),
+                NameKind::DefaultGetter(num) => (2, 0, num),
+                NameKind::Simple | NameKind::Other => (3, 0, 0),
+            };
+            out.extend([tag, sep]);
+            out.extend_from_slice(&num.to_le_bytes());
+        }
         for s in std::iter::once(&e.name).chain(&e.target) {
             out.extend_from_slice(&(s.len() as u32).to_le_bytes());
             out.extend_from_slice(s.as_bytes());
@@ -61,10 +73,11 @@ pub fn decode(table: &[u8]) -> Option<(bool, Vec<Entry>)> {
             return None;
         }
         let (tree, flags, bits) = (NodeId(r.u32()?), Flags(r.u64()?), r.u8()?);
+        let name_kind = if bits & 2 != 0 { r.name_kind()? } else { NameKind::Simple };
         let name = r.string()?;
         let target = if bits & 4 != 0 { Some(r.string()?) } else { None };
-        let (is_extern, derived) = (bits & 1 != 0, bits & 2 != 0);
-        out.push(Entry { kind, name, owner, flags, target, is_extern, derived, tree });
+        let is_extern = bits & 1 != 0;
+        out.push(Entry { kind, name, owner, flags, target, is_extern, name_kind, tree });
     }
     r.0.is_empty().then_some((scala2, out))
 }
@@ -88,6 +101,16 @@ impl Reader<'_> {
 
     fn u64(&mut self) -> Option<u64> {
         self.take().map(u64::from_le_bytes)
+    }
+
+    fn name_kind(&mut self) -> Option<NameKind> {
+        let (tag, sep, num) = (self.u8()?, self.u8()?, self.u32()?);
+        match tag {
+            1 => Some(NameKind::Unique { sep, num }).filter(|k| k.separator().is_some()),
+            2 => Some(NameKind::DefaultGetter(num)),
+            3 => Some(NameKind::Other),
+            _ => None,
+        }
     }
 
     fn string(&mut self) -> Option<String> {

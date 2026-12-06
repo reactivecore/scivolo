@@ -64,6 +64,7 @@ impl Expansion<'_, '_> {
         let name = i.fresh_name(&base, name_kinds::INLINE_BINDER);
         let text = i.names.text(name).to_owned();
         let kind = if by_name { Kind::Def } else { Kind::Val };
+        let name_kind = i.names.name_kind(&text);
         let s = i.u.define(Symbol {
             name: text,
             kind,
@@ -71,7 +72,7 @@ impl Expansion<'_, '_> {
             flags,
             target: None,
             is_extern: false,
-            derived: true,
+            name_kind,
             decls: Vec::new(),
             tree: None,
         });

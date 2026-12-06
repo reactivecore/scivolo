@@ -93,7 +93,7 @@ impl Unpickler<'_> {
                 flags: Flags::default().with(SYNTHETIC),
                 target: None,
                 is_extern: false,
-                derived: false,
+                name_kind: self.name_kind(def),
                 decls: Vec::new(),
                 tree: Some((self.file, def)),
             });

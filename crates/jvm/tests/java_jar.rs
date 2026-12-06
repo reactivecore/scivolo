@@ -323,7 +323,8 @@ fn inaccessible_java_classes_are_refused_and_native_classes_not_found() {
 
 /// tests/jvm/scala2/shapes/shapes.scala compiles as dotty does: the `InnerClasses` entry of the
 /// class of a nested object of a Scala 2 pickle is public static, not final; the synthetic
-/// `apply` of a Scala 2 case class takes its default from `$lessinit$greater$default$2`.
+/// `apply` of a Scala 2 case class takes its default from `$lessinit$greater$default$2`; the TASTy
+/// names the default getters of a Scala 2 pickle as default getters (`greet[DefaultGetter 0]`).
 #[test]
 fn scala2_class_files_are_used_as_dotty_uses_them() {
     let source = root().join("tests/jvm/scala2/shapes/shapes.scala");
@@ -342,6 +343,10 @@ fn scala2_class_files_are_used_as_dotty_uses_them() {
     let class = classfile::read(&bytes).unwrap();
     let nested = class.inner_classes.iter().find(|c| c.inner == "shapes/Tools$Nested$").expect("an entry");
     assert_eq!(nested.flags, classfile::ACC_PUBLIC | classfile::ACC_STATIC);
+
+    let tasty = std::fs::read(out.join("Shapes.tasty")).unwrap();
+    let simple = |name: &str| tasty.windows(name.len()).any(|w| w == name.as_bytes());
+    assert!(simple("greet") && !simple("greet$default$1") && !simple("<init>$default$2"));
 }
 
 /// tests/jvm/scala2/supers/supers.scala implements the super accessors of the traits of a Scala 2

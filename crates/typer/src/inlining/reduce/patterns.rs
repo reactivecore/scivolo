@@ -184,7 +184,7 @@ impl Reducer<'_, '_> {
             flags: old.flags.without(CASE),
             target: None,
             is_extern: false,
-            derived: old.derived,
+            name_kind: old.name_kind,
             decls: Vec::new(),
             tree: None,
         });

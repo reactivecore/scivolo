@@ -199,11 +199,16 @@ impl Universe {
         }
     }
 
-    /// Renames `sym`.
+    /// Renames `sym`; the kind of its name stays.
     pub fn rename(&mut self, sym: SymbolId, name: &str) {
         self.symbols.get_mut(sym).name = name.to_owned();
         if let Some(owner) = self.symbol(sym).owner {
             self.decls_changed(owner);
         }
+    }
+
+    /// Gives the name of `sym` kind `kind`.
+    pub fn set_name_kind(&mut self, sym: SymbolId, kind: crate::NameKind) {
+        self.symbols.get_mut(sym).name_kind = kind;
     }
 }

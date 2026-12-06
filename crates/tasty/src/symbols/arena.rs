@@ -50,7 +50,7 @@ mod tests {
 
     fn synthetic(name: &str, kind: Kind, owner: Option<SymbolId>) -> Symbol {
         let decls = Vec::new();
-        let (target, is_extern, derived, tree) = (None, false, false, None);
+        let (target, is_extern, tree) = (None, false, None);
         Symbol {
             name: name.into(),
             kind,
@@ -58,7 +58,7 @@ mod tests {
             flags: Flags::default(),
             target,
             is_extern,
-            derived,
+            name_kind: crate::NameKind::Simple,
             decls,
             tree,
         }

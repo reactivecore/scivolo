@@ -78,7 +78,7 @@ impl Universe {
             flags: s.flags,
             target: s.target.clone(),
             is_extern: false,
-            derived: s.derived,
+            name_kind: s.name_kind,
             decls: Vec::new(),
             tree: None,
         };

@@ -45,7 +45,7 @@ impl TreeTypeMap {
             flags: old.flags,
             target: None,
             is_extern: false,
-            derived: old.derived,
+            name_kind: old.name_kind,
             decls: Vec::new(),
             tree: None,
         };

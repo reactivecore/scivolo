@@ -166,7 +166,7 @@ impl Typer<'_> {
         if in_package {
             self.unenter_classpath_members(ctx.owner, &text);
         }
-        let sym = self.syms.define(self.u, &text, kind, ctx.owner, flags);
+        let sym = self.syms.define(self.u, self.names, &text, kind, ctx.owner, flags);
         if in_package && !self.replaced_well_known.is_empty() {
             self.replace_well_known(sym);
         }

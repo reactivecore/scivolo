@@ -48,7 +48,8 @@ impl Dictionary {
         let mut vals = Vec::new();
         for &i in &pruned {
             let Lazy { tpe, number, ref refs, .. } = self.lazies[i];
-            let m = t.syms.define(t.u, &format!("{LAZY_IMPLICIT}{number}"), Kind::Val, cls, f::EMPTY);
+            let m =
+                t.syms.define(t.u, t.names, &format!("{LAZY_IMPLICIT}{number}"), Kind::Val, cls, f::EMPTY);
             t.u.set_info(m, tpe);
             t.syms.closure_syms.push(m);
             members.extend(refs.iter().map(|&r| (r, m)));
@@ -64,7 +65,7 @@ impl Dictionary {
         }
         t.history.names += 1;
         let inst_name = format!("{LAZY_IMPLICIT}{}", t.history.names);
-        let inst = t.syms.define(t.u, &inst_name, Kind::Val, owner, f::EMPTY);
+        let inst = t.syms.define(t.u, t.names, &inst_name, Kind::Val, owner, f::EMPTY);
         t.u.set_info(inst, cls_type);
         let inst_ref = t.u.intern_type(Type::Sym(None, inst));
         replace_refs(t, tree, &members, |t, span| t.build().ident(inst, inst_ref, span));
@@ -115,12 +116,12 @@ impl Dictionary {
         let serializable = t.resolve_full_name("java.io.Serializable", true).ok_or("Serializable")?;
         t.history.names += 1;
         let name = format!("{LAZY_IMPLICIT}{}", t.history.names);
-        let cls = t.syms.define(t.u, &name, Kind::Class, self.owner, f::FINAL.or(f::SYNTHETIC));
+        let cls = t.syms.define(t.u, t.names, &name, Kind::Class, self.owner, f::FINAL.or(f::SYNTHETIC));
         let parents = vec![type_ref(t.u, t.defn.object), type_ref(t.u, serializable)];
         t.u.set_parents(cls, parents);
         t.syms.no_inits.insert(cls, false);
         t.u.set_inits(cls);
-        let ctor = t.syms.define(t.u, nme::CONSTRUCTOR, Kind::Def, cls, f::METHOD.or(f::SYNTHETIC));
+        let ctor = t.syms.define(t.u, t.names, nme::CONSTRUCTOR, Kind::Def, cls, f::METHOD.or(f::SYNTHETIC));
         let binder = t.syms.fresh_binder();
         let result = type_ref(t.u, cls);
         let info = t.u.intern_method(binder, &[], result, false, false);
