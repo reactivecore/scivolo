@@ -33,9 +33,8 @@ impl Typer<'_> {
     /// infos).
     fn complete_case_accessors(&mut self, arg: TypeId) {
         let mut named = Vec::new();
-        self.u.map_type(arg, &mut |u, part| {
+        self.u.for_each_part(arg, &mut |u, part| {
             named.extend(u.sym_of(part).filter(|&s| u.symbol(s).kind == Kind::Class));
-            None
         });
         named.into_iter().for_each(|c| self.complete(c));
 
