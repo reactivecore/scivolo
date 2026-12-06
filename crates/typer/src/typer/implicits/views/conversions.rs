@@ -139,7 +139,7 @@ impl ViewSearch<'_> {
             Goal::Conform(pt) => pt,
             _ => t.u.intern_type(Type::Wildcard(None)),
         };
-        let function = t.function_class(1).ok_or("Function1")?;
+        let function = t.function_class(1).ok_or(Refusal::gap("Function1"))?;
         let expected = t.u.intern_applied(function, &[t.tpd.tpe(self.tree), to]);
         if !t.conforms(value, expected) && !t.defined_further(value, expected) {
             return Err(OF_OTHER);

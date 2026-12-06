@@ -123,13 +123,13 @@ impl TreePickler<'_> {
             None => info,
         };
         let mut captures = Vec::new();
-        self.u.map_type(info, &mut |u, part| {
+        self.u.any_part_mut(info, &mut |u, part| {
             if let Type::Annotated(_, annot) = *u.ty(part)
                 && is_retains_like(u, annot)
             {
                 captures.push(annot);
             }
-            None
+            false
         });
         let enclosing: Vec<SymbolId> = std::iter::successors(class, |&c| self.u.symbol(c).owner).collect();
         let method = self.u.symbol(sym).owner.filter(|&o| !self.u.is_class(o));

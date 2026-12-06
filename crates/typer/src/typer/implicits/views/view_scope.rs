@@ -2,8 +2,8 @@
 //   compiler/src/dotty/tools/dotc/typer/Implicits.scala
 //! Where a view search looks, and the types it does not convert from or to.
 
-use super::super::super::Typer;
 use super::super::super::type_ops::TypeOps;
+use super::super::super::{Refusal, Typer};
 use super::super::scope::ImplicitScope;
 use super::{Goal, ViewSearch};
 use tasty::{Kind, Type, TypeId};
@@ -12,7 +12,7 @@ impl ViewSearch<'_> {
     /// Collects the implicit scope of a view of `from` to the goal, with the containers of
     /// extension methods in that of `from`; fails when the scope holds an extension method of the
     /// selected name itself.
-    pub fn scope(&self, t: &mut Typer<'_>, from: TypeId) -> Result<ImplicitScope, &'static str> {
+    pub fn scope(&self, t: &mut Typer<'_>, from: TypeId) -> Result<ImplicitScope, Refusal> {
         let mut scope = ImplicitScope::of(t, from)?;
         if let Goal::Conform(pt) = self.goal {
             for c in t.implicit_scope(pt)? {
@@ -25,7 +25,7 @@ impl ViewSearch<'_> {
                 s.name == name && s.is_extension()
             })
         {
-            return Err("extension method in the implicit scope");
+            return Err(Refusal::gap("extension method in the implicit scope"));
         }
         Ok(scope)
     }

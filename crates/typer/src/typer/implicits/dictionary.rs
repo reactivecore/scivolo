@@ -3,7 +3,7 @@
 //! The dictionary of an outermost implicit search's by-name implicits: a local class with a value
 //! per implicit, and its instance (dotty's `SearchRoot.emitDictionary`).
 
-use super::super::Typer;
+use super::super::{Refusal, Typer};
 use super::history::Lazy;
 use crate::defn::type_ref;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
@@ -35,14 +35,14 @@ impl Dictionary {
 
     /// Wraps `tree`, the result of the search, in a block with the dictionary of the by-name
     /// implicits it refers to, if any; fails if one of them was never defined.
-    pub fn around(self, t: &mut Typer<'_>, tree: TNodeId) -> Result<TNodeId, &'static str> {
+    pub fn around(self, t: &mut Typer<'_>, tree: TNodeId) -> Result<TNodeId, Refusal> {
         let (at, owner) = (self.at, self.owner);
         let pruned = self.pruned(&t.tpd, tree);
         if pruned.is_empty() {
             return Ok(tree);
         }
         let rhss: Option<Vec<TNodeId>> = pruned.iter().map(|&i| self.lazies[i].rhs).collect();
-        let rhss = rhss.ok_or(super::misfits::NOT_FOUND.text)?;
+        let rhss = rhss.ok_or(super::misfits::NOT_FOUND)?;
         let (cls, ctor) = self.class(t)?;
         let mut members = FxHashMap::default();
         let mut vals = Vec::new();
@@ -112,8 +112,9 @@ impl Dictionary {
 
     /// Defines the final synthetic class `$_lazy_implicit_$N`, extending `Object` and
     /// `Serializable`, and its constructor.
-    fn class(&self, t: &mut Typer<'_>) -> Result<(SymbolId, SymbolId), &'static str> {
-        let serializable = t.resolve_full_name("java.io.Serializable", true).ok_or("Serializable")?;
+    fn class(&self, t: &mut Typer<'_>) -> Result<(SymbolId, SymbolId), Refusal> {
+        let serializable = t.resolve_full_name("java.io.Serializable", true);
+        let serializable = serializable.ok_or(Refusal::gap("Serializable"))?;
         t.history.names += 1;
         let name = format!("{LAZY_IMPLICIT}{}", t.history.names);
         let cls = t.syms.define(t.u, t.names, &name, Kind::Class, self.owner, f::FINAL.or(f::SYNTHETIC));
@@ -138,7 +139,7 @@ impl Dictionary {
         cls: SymbolId,
         ctor: SymbolId,
         body: &[TNodeId],
-    ) -> Result<TNodeId, &'static str> {
+    ) -> Result<TNodeId, Refusal> {
         let at = self.at;
         let cls_type = type_ref(t.u, cls);
         let tpt = t.type_tree(cls_type, at, false);
@@ -155,11 +156,11 @@ impl Dictionary {
     }
 
     /// `new C()` of class `class` without parameters.
-    fn new_call(&self, t: &mut Typer<'_>, class: SymbolId) -> Result<TNodeId, &'static str> {
+    fn new_call(&self, t: &mut Typer<'_>, class: SymbolId) -> Result<TNodeId, Refusal> {
         let at = self.at;
         t.complete(class);
-        let ctor =
-            t.u.decl(class, nme::CONSTRUCTOR).ok().and_then(|d| d.first().copied()).ok_or("constructor")?;
+        let ctor = t.u.decl(class, nme::CONSTRUCTOR).ok().and_then(|d| d.first().copied());
+        let ctor = ctor.ok_or(Refusal::gap("constructor"))?;
         let tpe = type_ref(t.u, class);
         let tpt = t.type_tree(tpe, at, false);
         let new = t.tpd.node(T::New { tpt }, at, Some(tpe), None);

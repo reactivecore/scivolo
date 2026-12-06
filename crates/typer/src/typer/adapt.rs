@@ -47,8 +47,9 @@ impl Typer<'_> {
             let info = self.method_info(tpe).unwrap_or(tpe);
             let meth = self.tpd.sym(self.tpd.meth_part(tree));
             let _ = self.constrain_applied_result(meth, info, pt);
-            let applied =
-                self.refinement_result(info, pt).and_then(|()| self.implicit_clause_applied(tree, ctx));
+            let applied = self
+                .refinement_result(info, pt)
+                .and_then(|()| self.implicit_clause_applied(tree, ctx).map_err(Into::into));
             return match applied.inspect(|&apply| self.settle_adapted(apply, pt, ctx)) {
                 Ok(apply) => self.adapt(apply, pt, readapt_ctx),
                 Err(what) => {
@@ -126,7 +127,7 @@ impl Typer<'_> {
         }
         match self.captured_cast(tree, pt) {
             Some(Ok(cast)) => return self.adapt(cast, Pt::Type(pt), ctx),
-            Some(Err(what)) => self.unsupported_at(span, what),
+            Some(Err(what)) => self.unsupported_at(span, what.text),
             None => {}
         }
         let instantiated = self.zonk(pt);
@@ -169,7 +170,7 @@ impl Typer<'_> {
                 tree
             }),
             Err(what) => {
-                self.unsupported_at(span, what);
+                self.unsupported_at(span, what.text);
                 tree
             }
         }

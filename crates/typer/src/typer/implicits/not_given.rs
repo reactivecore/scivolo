@@ -25,6 +25,9 @@ const UNSEARCHED: [&str; 9] = [
     "scala.Precise",
 ];
 
+/// The refusal of `NotGiven` where the library lacks its object.
+const NO_NOT_GIVEN: Refusal = Refusal::gap("NotGiven");
+
 /// `T` if `pt` is `NotGiven[T]`.
 pub fn not_given_arg(ty: &mut TypeOps<'_>, pt: TypeId) -> Option<TypeId> {
     match ty.class_args(pt, "scala.util.NotGiven")?[..] {
@@ -53,10 +56,11 @@ impl ImplicitSearch {
         if t.implicit_exists(negated, self.at, self.ctx, self.depth + 1)? {
             return Err(NOT_FOUND);
         }
-        let module = t.resolve_full_name("scala.util.NotGiven", false).ok_or("NotGiven")?;
-        let module_class = t.u.module_class(module).ok_or("NotGiven")?;
+        let module = t.resolve_full_name("scala.util.NotGiven", false).ok_or(NO_NOT_GIVEN)?;
+        let module_class = t.u.module_class(module).ok_or(NO_NOT_GIVEN)?;
         let value = t.u.decls_named(module_class, names::nme::VALUE);
-        let value = value.into_iter().find(|&d| t.u.symbol(d).kind == Kind::Def).ok_or("NotGiven.value")?;
+        let value = value.into_iter().find(|&d| t.u.symbol(d).kind == Kind::Def);
+        let value = value.ok_or(Refusal::gap("NotGiven.value"))?;
         let class = crate::defn::type_ref(t.u, module_class);
         let this = t.u.intern_type(Type::This(class));
         let tpe = t.u.intern_type(Type::Sym(Some(this), value));

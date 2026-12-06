@@ -4,7 +4,7 @@
 //! explicit parameter, or a value, or a method's result after its implicit clauses, of a class
 //! deriving from `Conversion` or `<:<`; and which offer an extension method.
 
-use super::super::super::Typer;
+use super::super::super::{Refusal, Typer};
 use super::super::candidates::Candidate;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
@@ -34,18 +34,14 @@ pub fn view_kind(t: &mut Typer<'_>, c: Candidate) -> ViewKind {
 
 /// Tells whether candidate `c` gives a value with an extension method `name`, as
 /// `given ops: Ops` whose class defines `extension (s: String) def twice`.
-pub fn offers_extension(t: &mut Typer<'_>, c: Candidate, name: &str) -> Result<bool, &'static str> {
+pub fn offers_extension(t: &mut Typer<'_>, c: Candidate, name: &str) -> Result<bool, Refusal> {
     let Ok(value) = candidate_value(t, c) else { return Ok(false) };
     Ok(!extension_members(t, value, name)?.is_empty())
 }
 
 /// Finds the extension methods `name` of a value of type `value`; fails when the value has
 /// another member of that name that is not a method.
-pub fn extension_members(
-    t: &mut Typer<'_>,
-    value: TypeId,
-    name: &str,
-) -> Result<Vec<SymbolId>, &'static str> {
+pub fn extension_members(t: &mut Typer<'_>, value: TypeId, name: &str) -> Result<Vec<SymbolId>, Refusal> {
     let value = t.u.widen(value);
     let members = match t.u.class_symbol(value) {
         Some(k) => t.class_members(k, name),
@@ -54,7 +50,7 @@ pub fn extension_members(
     let extensions: Vec<SymbolId> =
         members.iter().copied().filter(|&e| t.u.symbol(e).is_extension()).collect();
     if !extensions.is_empty() && members.iter().any(|&m| t.u.symbol(m).kind != Kind::Def) {
-        return Err("extension method of an implicit value among other members");
+        return Err(Refusal::gap("extension method of an implicit value among other members"));
     }
     Ok(extensions)
 }

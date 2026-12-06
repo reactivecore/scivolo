@@ -15,6 +15,9 @@ use crate::typer::dependent_params::mentions_params;
 use syntax::ast::{NodeId, TName, Tree};
 use tasty::{Binder, Binding, SymbolId, Type, TypeId};
 
+/// The refusal of an implicit method whose result would hold the extension method.
+const METHOD_EXTENSION: Refusal = Refusal::gap("extension method of an implicit method");
+
 impl Typer<'_> {
     /// Types selection `id` of `name` from `qual` as `c.name(qual)`, the extension method of
     /// implicit value `c` a view search found, as `"ab".twice` becomes `ops.twice("ab")`. An
@@ -103,7 +106,7 @@ impl ViewSearch<'_> {
         let info = t.method_info(tpe).unwrap_or(tpe);
         let value = t.strip_implicit(info);
         if matches!(t.u.ty(value), Type::Method { .. } | Type::Poly { .. }) {
-            return Err(Refusal::gap("extension method of an implicit method"));
+            return Err(METHOD_EXTENSION);
         }
         let by_name =
             t.u.param_clauses(info).iter().flat_map(|(_, ps)| ps.clone()).any(|p| t.u.by_name(p).is_some());
@@ -114,14 +117,13 @@ impl ViewSearch<'_> {
         let fits = |t: &mut Typer<'_>, method| {
             let selected = t.ref_type(Some(value), method);
             let method_info = t.method_info(selected).unwrap_or(selected);
-            let receiver =
-                receiver_type(t, method, method_info).ok_or("extension method of an implicit method")?;
-            Ok::<bool, &'static str>(t.conforms(from, receiver))
+            let receiver = receiver_type(t, method, method_info).ok_or(METHOD_EXTENSION)?;
+            Ok::<bool, Refusal>(t.conforms(from, receiver))
         };
         for method in extension_members(t, value, name)? {
             let (fit, clean, _) = t.speculatively(|t| fits(t, method));
             if clean && fit? && fits(t, method)? {
-                return Ok(t.with_implicit_args(container, (at, at), self.ctx, 1)?);
+                return t.with_implicit_args(container, (at, at), self.ctx, 1);
             }
         }
         Err(OTHER_TYPE)
@@ -142,7 +144,7 @@ impl ViewSearch<'_> {
             return Err(Refusal::gap("extension method with a using clause before its receiver"));
         };
         let [(_, mut receiver)] = params[..] else {
-            return Err(Refusal::gap("extension method of an implicit value"));
+            return Err(super::VALUE_EXTENSION);
         };
         if let Some(r) = t.u.by_name(receiver) {
             receiver = r;
