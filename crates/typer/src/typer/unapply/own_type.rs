@@ -3,6 +3,7 @@
 //! The type of an extractor pattern (dotty's `ownType` in `typedUnApply`).
 
 use super::super::Typer;
+use super::super::refusal::Refusal;
 use super::UnapplyPattern;
 use crate::tpd::TNodeId;
 use tasty::{TypeId, TypeVars};
@@ -18,7 +19,7 @@ impl UnapplyPattern {
         arg_type: TypeId,
         vars: usize,
         unapp: TNodeId,
-    ) -> Result<TypeId, &'static str> {
+    ) -> Result<TypeId, Refusal> {
         let sel = self.sel;
         let mark = t.constraint.mark();
         if t.conforms(sel, arg_type) {
@@ -28,7 +29,7 @@ impl UnapplyPattern {
         t.constraint.rollback(mark);
 
         if t.gadt.cases == 0 {
-            return Err("extractor pattern of another type than the selector's outside a case");
+            return Err(Refusal::gap("extractor pattern of another type than the selector's outside a case"));
         }
         let level = t.gadt.register(t.u, self.ctx);
         t.constrain_pattern_type(arg_type, sel);

@@ -8,6 +8,7 @@ mod check;
 mod warnings;
 
 use super::Typer;
+use super::refusal::Refusal;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
 use syntax::config::{Migration, Severity, SourceVersion};
@@ -39,31 +40,32 @@ impl Typer<'_> {
         (sel, written): (TNodeId, Span),
         pat: TNodeId,
         pat_def: bool,
-    ) -> Result<TNodeId, &'static str> {
+    ) -> Result<TNodeId, Refusal> {
         let sel_tpe = self.tpd.tpe(sel);
         let sel_tpe = self.zonk(sel_tpe);
         if has_annotation(self.u, sel_tpe, UNCHECKED) || has_annotation(self.u, sel_tpe, RUNTIME_CHECKED) {
             return Ok(sel);
         }
         if self.u.annotated(sel_tpe).is_some() {
-            return Err("annotated selector of a pattern definition");
+            return Err(Refusal::gap("annotated selector of a pattern definition"));
         }
         let checked = self.source_version.is_at_least(SourceVersion::V3_2);
         if checked && let Err(reason) = check::check_irrefutable(self, pat, sel_tpe) {
             let severity = Migration::ForComprehensionPatternWithoutCase.severity(self.source_version);
             let filtered = !pat_def && severity != Some(Severity::Error);
             if filtered || matches!(reason, Refutable::Unknown) {
-                return Err(if pat_def {
+                return Err(Refusal::gap(if pat_def {
                     "refutable pattern definition"
                 } else {
                     "refutable pattern in a generator"
-                });
+                }));
             }
             warnings::warn_refutable(self, reason, sel, pat_def)?;
         }
 
-        let annot =
-            self.resolve_full_name(RUNTIME_CHECKED, true).ok_or("RuntimeChecked missing from the library")?;
+        let annot = self
+            .resolve_full_name(RUNTIME_CHECKED, true)
+            .ok_or(Refusal::gap("RuntimeChecked missing from the library"))?;
         let annot = crate::defn::type_ref(self.u, annot);
         let widened = self.u.widen(sel_tpe);
         let tpe = self.u.intern_type(Type::Annotated(widened, annot));

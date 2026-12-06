@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/core/SymDenotations.scala
 //! The members, parameters, companions and children of symbols in `quotes.reflect`.
 
-use super::{Answer, Fallible};
+use super::{Answer, Fallible, Refusal, unsupported};
 use crate::host::Host;
 use names::nme;
 use tasty::tags::{CASE, CASEaccessor, ENUM, SEALED};
@@ -75,7 +75,7 @@ impl Host {
             params.splice(0..0, shared);
         }
         if sizes.iter().sum::<usize>() != params.len() {
-            return Err("Symbol.paramSymss of a method whose parameters the frontend lacks");
+            return unsupported("Symbol.paramSymss of a method whose parameters the frontend lacks");
         }
         let head = [sizes.len() as i32].into_iter().chain(sizes.iter().map(|&n| n as i32));
         Ok(head.chain(params.iter().map(|p| p.0 as i32)).collect())
@@ -159,7 +159,9 @@ impl Host {
                 _ => None,
             };
             let children = types.into_iter().map(|t| symbol(&mut self.u, t));
-            return children.collect::<Option<_>>().ok_or("Symbol.children naming a type of another kind");
+            return children
+                .collect::<Option<_>>()
+                .ok_or(Refusal::gap("Symbol.children naming a type of another kind"));
         }
         let classes: Vec<(u32, SymbolId)> = (0..self.tpd.len())
             .map(typer::tpd::TNodeId::new)

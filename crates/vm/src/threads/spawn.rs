@@ -4,7 +4,7 @@ use super::{GreenThread, Saved, ThreadId};
 use crate::interp::{Flow, StackGuard};
 use crate::natives::StackWalk;
 use crate::stack::{Coroutine, Frames};
-use crate::{STACK_RESERVE, Vm, VmError, heap};
+use crate::{Gap, Internal, STACK_RESERVE, Vm, VmError, heap};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 /// Address space of a thread's native stack and frame stack; pages are committed as calls
@@ -25,7 +25,7 @@ impl Vm {
         body: impl FnOnce(&mut Vm) -> Flow<()> + 'static,
     ) -> Flow<()> {
         if cfg!(portable) {
-            return Err(VmError::Unsupported("threads are not supported here".into()).into());
+            return Err(self.gap(Gap::Threads).into());
         }
         let cell = match self.threads.cells.pop() {
             Some(c) => c,
@@ -52,13 +52,13 @@ impl Vm {
                     .downcast_ref::<String>()
                     .map(String::as_str)
                     .or(panic.downcast_ref::<&str>().copied());
-                Err(VmError::Unsupported(format!("panic in a thread: {}", what.unwrap_or("?"))).into())
+                Err(VmError::Internal(Internal::ThreadPanic(what.unwrap_or("?").to_owned())).into())
             })
         })
-        .map_err(VmError::Unsupported)?;
+        .map_err(VmError::Host)?;
         let (low, high) = co.bounds();
         let frames = Frames::new(if stack_size == MAIN_STACK { MAIN_STACK } else { THREAD_FRAMES })
-            .map_err(VmError::Unsupported)?;
+            .map_err(VmError::Host)?;
         let floor = match cfg!(portable) {
             true => crate::stack::approximate_sp().saturating_sub(PORTABLE_STACK),
             false => low + STACK_RESERVE.min((high - low) / 4),

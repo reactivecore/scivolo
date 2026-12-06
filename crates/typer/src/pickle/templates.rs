@@ -103,7 +103,7 @@ impl TreePickler<'_> {
             {
                 Name::utf8(self.names.text(name.name))
             }
-            _ => referenced_name(self.u, cls.ok_or("a this of no class")?),
+            _ => referenced_name(self.u, self.names, cls.ok_or("a this of no class")?),
         };
         self.byte(QUALTHIS);
         match qual {

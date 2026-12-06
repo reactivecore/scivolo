@@ -5,7 +5,7 @@ mod snippet;
 use snippet::{Snippet, typed};
 use std::collections::HashSet;
 use std::ops::ControlFlow;
-use typer::tpd::{TNodeId, Tree, Walk, map_children, traverse, traverse_up};
+use typer::tpd::{TNodeId, Tree, Walk, map_children, traverse, traverse_up, try_map_children};
 
 const TEXT: &str = "package p
 class C(val x: Int) extends Product1[Int] {
@@ -79,4 +79,24 @@ fn mapped_children_replace_the_tree_s_own() {
     let def = s.def("a");
     assert!(map_children(&mut s.tpd, def, &mut |_, c| if c == a { b } else { c }));
     assert_eq!(s.rhs("a"), b);
+}
+
+#[test]
+fn a_failing_child_mapping_ends_the_mapping_and_keeps_the_tree() {
+    let Some(mut s) = typed("object O { val a = 1; val b = 2 }") else { return };
+    let (def, other) = (s.def("a"), s.rhs("b"));
+    let kids = s.tpd.children(def).to_vec();
+    assert!(kids.len() >= 2, "{kids:?}");
+    let before = s.tpd.tree(def).clone();
+    for failing in [kids[0], kids[1]] {
+        let mut seen = Vec::new();
+        let mapped = try_map_children(&mut s.tpd, def, &mut |_, c| {
+            seen.push(c);
+            if c == failing { Err(c) } else { Ok(other) }
+        });
+        assert_eq!(mapped, Err(failing));
+        assert_eq!(seen.last(), Some(&failing), "a child mapped after the failing one");
+        assert_eq!(seen, kids[..seen.len()]);
+        assert_eq!(*s.tpd.tree(def), before);
+    }
 }

@@ -1,9 +1,22 @@
 //! Link-time properties (`LinktimeInfo`) and the `linktime if` conditions built on them.
 
 use crate::interp::Flow;
-use crate::{Vm, VmError};
+use crate::{Gap, Link, Vm, VmError};
 use nir::{Bin, Comp, Cond, GlobalId, StrId, Val};
 use rustc_hash::FxHashMap;
+
+/// Determines the unsupported feature a `linktime if` condition comparing a property with
+/// `comp` against `value` meets: a value other than a string, boolean or `Int` constant, or a
+/// comparison other than `==` and `!=`.
+pub fn simple_gap(value: &Val, comp: Comp) -> Option<Gap> {
+    match (value, comp) {
+        (Val::String(_) | Val::True | Val::False | Val::Int(_), Comp::Ieq | Comp::Ine) => None,
+        (Val::String(_) | Val::True | Val::False | Val::Int(_), other) => {
+            Some(Gap::LinktimeComparison(format!("{other:?}")))
+        }
+        (other, _) => Some(Gap::LinktimeValue(format!("{other:?}"))),
+    }
+}
 
 /// The Scala Native version whose libraries the VM runs (`LinktimeInfo.runtimeVersion`).
 pub const RUNTIME_VERSION: &str = "0.5.13";
@@ -72,7 +85,7 @@ impl Vm {
             Some(Prop::Bool(b)) => b as u64,
             Some(Prop::Int(i)) => i as u32 as u64,
             Some(Prop::Str(s)) => self.new_string_in(s, crate::object::Space::Permanent)? as u64,
-            None => return Err(VmError::Unsupported(format!("link-time property {name}")).into()),
+            None => return Err(VmError::Link(Link::Property(name.to_owned())).into()),
         };
         self.linktime.props.insert(name.to_owned(), v);
         Ok(v)
@@ -112,6 +125,9 @@ impl Vm {
                     false => self.property_or_accessor(*property)?,
                 };
                 let expected = self.world.pool.val(*value).clone();
+                if let Some(gap) = simple_gap(&expected, *comp) {
+                    return Err(self.gap(gap).into());
+                }
                 let equal = match expected {
                     Val::String(s) => {
                         let s = self.world.pool.str(s).to_owned();
@@ -120,13 +136,9 @@ impl Vm {
                     Val::True => actual & 1 == 1,
                     Val::False => actual & 1 == 0,
                     Val::Int(i) => actual as u32 == i as u32,
-                    other => return Err(VmError::Unsupported(format!("link-time value {other:?}")).into()),
+                    _ => unreachable!("simple_gap admits no other value"),
                 };
-                match comp {
-                    Comp::Ieq => Ok(equal),
-                    Comp::Ine => Ok(!equal),
-                    other => Err(VmError::Unsupported(format!("link-time comparison {other:?}")).into()),
-                }
+                Ok(equal != (*comp == Comp::Ine))
             }
         }
     }
@@ -138,7 +150,7 @@ impl Vm {
             return self.property_value(&text);
         }
         let Some((top, sig)) = parse_member(&text) else {
-            return Err(VmError::Unsupported(format!("link-time property {text}")).into());
+            return Err(VmError::Link(Link::Property(text)).into());
         };
         let owner = self.world.top(top);
         let g = self.world.member(owner, sig);

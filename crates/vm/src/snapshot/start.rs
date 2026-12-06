@@ -4,6 +4,7 @@
 //! The effects of `runtime.package$.init` that depend on the process, applied to a restored
 //! runtime in place of running `init` again.
 
+use crate::error::Internal;
 use crate::interp::Flow;
 use crate::layout::ARRAY_HEADER;
 use crate::{Vm, VmError, heap};
@@ -51,9 +52,9 @@ impl Vm {
     /// the snapshot.
     pub fn start_restored(&mut self, info: ExecInfo, program: &str, args: &[String]) -> Flow {
         if heap::read::<u64>(self.thread) == 0 {
-            return Err(VmError::Unsupported("the snapshot has no main thread".into()).into());
+            return Err(VmError::Internal(Internal::NoMainThread).into());
         }
-        crate::natives::watch_faults().map_err(VmError::Unsupported)?;
+        crate::natives::watch_faults().map_err(VmError::Host)?;
         let thread_info = crate::natives::thread_info(self);
         heap::write(thread_info + crate::natives::THREAD_INFO_INITIALIZED, 1u8);
         let cls = self.link_top("scala.scalanative.runtime.ObjectArray")?;

@@ -6,7 +6,7 @@
 //! alternative applicable to the arguments and more specific than the other applicable ones,
 //! without implicit conversions.
 
-use super::Fallible;
+use super::{Fallible, unsupported};
 use crate::host::Host;
 use syntax::ast::Span;
 use tasty::{SymbolId, Type, TypeId};
@@ -69,7 +69,7 @@ impl Host {
         to: Option<TypeId>,
     ) -> Fallible<SymbolId> {
         if terms.iter().any(|&t| matches!(self.tpd.tree(t), T::NamedArg { .. })) {
-            return Err("Select.overloaded of overloaded alternatives with named arguments");
+            return unsupported("Select.overloaded of overloaded alternatives with named arguments");
         }
         let arg_types: Vec<TypeId> = terms.iter().map(|&t| self.tpd.tpe(t)).collect();
         let mut applicable = Vec::new();
@@ -98,7 +98,7 @@ impl Host {
             .map(|i| applicable[i].0)
             .collect();
         let [m] = specific[..] else {
-            return Err("Select.overloaded without one most specific applicable alternative");
+            return unsupported("Select.overloaded without one most specific applicable alternative");
         };
         Ok(m)
     }

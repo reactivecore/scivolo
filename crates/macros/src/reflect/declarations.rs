@@ -4,7 +4,7 @@
 //! `declaredTypes` and their single forms), type members, and the static classes, methods and
 //! packages `Symbol.requiredClass` and its siblings look up.
 
-use super::Fallible;
+use super::{Fallible, Refusal};
 use crate::host::Host;
 use names::nme;
 use tasty::{Kind, SymbolId};
@@ -59,14 +59,14 @@ impl Host {
     pub fn required_class(&mut self, name: String) -> Fallible<SymbolId> {
         if self.is_package_alias(&name) {
             let any = self.u.class_ref("scala.Any");
-            return self.u.class_symbol(any).ok_or("a library without scala.Any");
+            return self.u.class_symbol(any).ok_or(Refusal::gap("a library without scala.Any"));
         }
         if name == "scala.<repeated>" {
             typer::unpickle::define_specials(&mut self.u)?;
         }
         let c = self.u.class_ref(&name);
         let c = self.u.class_symbol(c).or_else(|| self.static_module_class(&name));
-        c.ok_or("Symbol.requiredClass of a class the frontend lacks")
+        c.ok_or(Refusal::gap("Symbol.requiredClass of a class the frontend lacks"))
     }
 
     pub fn required_method(&mut self, full: String) -> Fallible<SymbolId> {
@@ -84,11 +84,11 @@ impl Host {
         };
         let c = c.ok_or("Symbol.requiredMethod in a class the frontend lacks")?;
         let methods = self.u.member_where(c, name, |u, m| u.symbol(m).kind == Kind::Def);
-        methods.first().copied().ok_or("Symbol.requiredMethod of a method the frontend lacks")
+        methods.first().copied().ok_or(Refusal::gap("Symbol.requiredMethod of a method the frontend lacks"))
     }
 
     pub fn required_package(&mut self, name: String) -> Fallible<SymbolId> {
-        self.u.package(&name).ok_or("Symbol.requiredPackage of a package the frontend lacks")
+        self.u.package(&name).ok_or(Refusal::gap("Symbol.requiredPackage of a package the frontend lacks"))
     }
 
     pub fn type_member(&mut self, s: SymbolId, name: String) -> Option<SymbolId> {
