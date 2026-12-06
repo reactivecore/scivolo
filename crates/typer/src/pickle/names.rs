@@ -342,6 +342,9 @@ mod tests {
         let expected = unique("fileIndex$1", "$", 1);
         assert_eq!(derived_name(&names, &made), Some(expected));
         assert_eq!(param_name(&names, "_$1"), Name::utf8("_$1"));
+
+        fresh.next_unique(1, &mut names, "", "_$");
+        assert_eq!(param_name(&names, "_$1"), unique("", "_$", 1));
     }
 
     #[test]

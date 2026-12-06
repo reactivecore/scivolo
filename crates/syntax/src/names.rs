@@ -56,8 +56,8 @@ pub struct Names {
     /// Where each name's text starts in `buf`, then where the last one ends.
     bounds: Vec<u32>,
     ids: HashTable<u32>,
-    /// How each name `FreshNames::next_unique` made was made; `None` if made in two ways or
-    /// written in the source.
+    /// How each name `FreshNames` made was made; `None` if made in two ways or not by
+    /// `FreshNames::next_unique`.
     made: FxHashMap<Name, Option<UniqueName>>,
     /// The names with a `$` spelled so in the source.
     written: FxHashSet<Name>,
