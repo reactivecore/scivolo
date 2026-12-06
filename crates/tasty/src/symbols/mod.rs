@@ -7,6 +7,7 @@ mod any_members;
 mod arena;
 mod base_types;
 mod bodies;
+mod budgets;
 mod builtin;
 mod children;
 mod class_access;
@@ -75,9 +76,10 @@ use crate::types::{Binder, TypeId, Types};
 use crate::{Ast, NodeId};
 use names::nme;
 use std::io;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 pub use bodies::BodyInfo;
+pub use budgets::Budgets;
 pub use builtin::{ANY, NOTHING};
 pub use classfiles::{JavaSources, Retention, SourceAnnotation, SourceArg, WrittenSignatures, WrittenType};
 pub use companions::{module_class_name, module_name};
@@ -165,42 +167,8 @@ pub struct Universe {
     lifted: SharedSet<SymbolId>,
     /// The bridges to methods of Scala 2 classes, erased as those.
     scala2_bridges: SharedSet<SymbolId>,
-    /// The Java classes of the Scala library entered without TASTy, their objects and objects'
-    /// classes.
-    java_stubs: SharedSet<SymbolId>,
-    /// The JDK whose class files give the JDK classes the library lacks, if one is used.
-    jdk: Option<Arc<Mutex<classfile::Jdk>>>,
-    /// The JDK class file of each library class `jdk_class_of` was asked for, if it has one.
-    jdk_classes: SharedMap<SymbolId, Option<Arc<classfile::ClassInfo>>>,
-    /// The packages and names no class file of the JDK or the jars gives a declaration for.
-    class_file_misses: SharedSet<(SymbolId, crate::NameId)>,
-    /// The Java classes of the jars' class files, by internal name, if they are used.
-    java_classes: Option<classfiles::JavaClasses>,
-    /// The classes, objects and objects' classes entered from class files.
-    classfile_classes: SharedSet<SymbolId>,
-    /// The descriptor of each member entered from them.
-    classfile_descriptors: SharedMap<SymbolId, String>,
-    /// The fields entered from them that are enum constants (`ACC_ENUM`).
-    classfile_enum_fields: SharedSet<SymbolId>,
-    /// The nullness that annotations give the members entered from them.
-    classfile_nullness: SharedMap<SymbolId, classfiles::Nullness>,
-    /// The retention of each annotation class entered from them.
-    classfile_annotations: SharedMap<SymbolId, classfiles::Retention>,
-    /// The internal name of the container class of each `@Repeatable` annotation class of them.
-    repeatable_containers: SharedMap<SymbolId, String>,
-    /// The signature polymorphic methods entered from them, and each instance at a call of one
-    /// with the method it instantiates.
-    signature_polymorphic: classfiles::SignaturePolymorphic,
-    /// Their elements that have a default value.
-    annotation_defaults: SharedSet<SymbolId>,
-    /// The library's classes the JDK's class files were asked for the members they lack.
-    jdk_member_classes: SharedSet<SymbolId>,
-    /// The library's classes that take the parents of their JDK class files (`adjust_for_jdk`).
-    jdk_parented: SharedSet<SymbolId>,
-    /// The library's classes without an object that the JDK's class files were asked for one.
-    jdk_companion_classes: SharedSet<SymbolId>,
-    /// The library's members of JDK classes checked against the JDK's class files.
-    jdk_checked: SharedSet<SymbolId>,
+    /// The state of the loaders of class files and the Java stubs.
+    loaders: classfiles::Loaders,
     /// The given self type of each class whose self type was asked for or set.
     self_types: SharedMap<SymbolId, Option<TypeId>>,
     /// The annotation classes of the symbols defined outside TASTy.
@@ -235,12 +203,8 @@ pub struct Universe {
     null_mode: crate::NullMode,
     /// Whether comparisons check a type argument's bounds or a self type.
     checks_bounds_or_self_type: bool,
-    /// How many array types `erase` is inside of.
-    pub erased_array_depth: u32,
-    /// Whether `erase` met an array type of itself.
-    pub erasure_exhausted: bool,
-    /// How many comparisons succeeded through a reference lifted to an object's `this`.
-    opaque_lifts: u64,
+    /// The counters and refusals of the bounded computations.
+    pub budgets: Budgets,
     /// Whether the sources compiled are javalib's, whose TASTy classes are then Scala classes.
     javalib_sources: bool,
     /// Whether javalib's members that JDK 17 lacks are left out where only the JDK API's are seen.
@@ -259,9 +223,6 @@ pub struct Universe {
     resolving: u32,
     /// The intersections and unions whose base types `base_type` is merging, with the base class.
     merging_bases: SharedSet<(TypeId, SymbolId)>,
-    /// How many base type computations were cut short: by the same merge in progress or by
-    /// `base_types::MAX_DEPTH`.
-    base_type_cuts: u64,
     /// The base class of a cycle through the parents of a source class, until it is reported.
     cyclic_base_class: Option<SymbolId>,
     defn: Defn,
@@ -273,20 +234,8 @@ pub struct Universe {
     structural_lambdas: SharedSet<Binder>,
     unions: Unions,
     joint_members: joint::JointMembers,
-    /// How many steps comparisons have taken computing atoms and `Nothing`-ness.
-    pub subtype_steps: u64,
     /// How many match type reductions are in progress, over all comparisons.
     pub reducing: u32,
-    /// How many more reductions the outermost reduction in progress may start.
-    pub reductions_left: u32,
-    /// Whether a reduction was refused: over a budget, or reaching its own match type again.
-    pub reductions_exhausted: bool,
-    /// How many `referenced_alias` calls are in progress.
-    pub alias_depth: u32,
-    /// Whether `referenced_alias` refused to follow an alias, too deep inside others.
-    pub aliases_exhausted: bool,
-    /// Whether a comparison gave up nested deeper than `subtype::MAX_DEPTH`.
-    pub subtypes_exhausted: bool,
     /// The class type parameters, by prefix, whose `wildcard_param_alias` is being computed.
     pub wildcard_aliasing: Vec<(TypeId, SymbolId)>,
     /// How the cases of match types are matched, by the source version of the code at hand.

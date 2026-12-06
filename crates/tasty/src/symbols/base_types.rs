@@ -26,7 +26,7 @@ impl Universe {
 
     fn base_type_within(&mut self, t: TypeId, base: SymbolId, depth: u32) -> Option<TypeId> {
         let Some(depth) = depth.checked_sub(1) else {
-            self.base_type_cuts += 1;
+            self.budgets.base_type_cuts += 1;
             return None;
         };
         let ty = *self.ty(t);

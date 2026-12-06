@@ -1,6 +1,20 @@
 //! The JVM's modified UTF-8 (JVMS §4.4.7): `\0` in two bytes, supplementary characters as two
 //! surrogates of three bytes each.
 
+/// The most bytes a `CONSTANT_Utf8` entry holds.
+pub const MAX_CONSTANT_BYTES: usize = 65535;
+
+/// Tells whether `s` in modified UTF-8 fits a `CONSTANT_Utf8` entry (dotty's
+/// `checkConstantStringLength`, with a surrogate taking its three bytes).
+pub fn fits_constant(s: &[u16]) -> bool {
+    let len = |c: u16| match c {
+        0x01..=0x7f => 1,
+        0..=0x7ff => 2,
+        _ => 3,
+    };
+    s.len() <= MAX_CONSTANT_BYTES / 3 || s.iter().map(|&c| len(c)).sum::<usize>() <= MAX_CONSTANT_BYTES
+}
+
 /// `s` in modified UTF-8.
 pub fn encode(s: &[u16]) -> Vec<u8> {
     let mut out = Vec::with_capacity(s.len());
@@ -44,7 +58,20 @@ pub fn decode(bytes: &[u8]) -> (String, bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{decode, encode};
+    use super::{MAX_CONSTANT_BYTES, decode, encode, fits_constant};
+
+    #[test]
+    fn constants_hold_at_most_65535_bytes() {
+        let units = |c: char, n: usize| -> Vec<u16> { c.to_string().repeat(n).encode_utf16().collect() };
+        assert!(fits_constant(&units('a', MAX_CONSTANT_BYTES)));
+        assert!(!fits_constant(&units('a', MAX_CONSTANT_BYTES + 1)));
+        assert!(fits_constant(&units('\0', MAX_CONSTANT_BYTES / 2)));
+        assert!(!fits_constant(&units('\0', MAX_CONSTANT_BYTES / 2 + 1)));
+        assert!(fits_constant(&units('€', MAX_CONSTANT_BYTES / 3)));
+        assert!(!fits_constant(&units('€', MAX_CONSTANT_BYTES / 3 + 1)));
+        assert!(fits_constant(&units('😀', MAX_CONSTANT_BYTES / 6)));
+        assert!(!fits_constant(&units('😀', MAX_CONSTANT_BYTES / 6 + 1)));
+    }
 
     #[test]
     fn decodes_what_it_encodes() {

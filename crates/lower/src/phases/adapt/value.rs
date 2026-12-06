@@ -9,12 +9,12 @@ use crate::definitions::type_ref;
 use crate::phases::casts::{cast, class_named, conforms, type_of};
 use crate::phases::eval_once::{eval_once_as, is_idempotent};
 use crate::phases::literals::is_wildcard;
-use crate::phases::tree_copy::{Copier, copy};
+use crate::phases::tree_copy::copy;
 use crate::phases::vc_elide::elided;
 use names::nme;
 use syntax::ast::Span;
 use tasty::{Erased, SymbolId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{TNodeId, Tree, TreeTypeMap};
 
 /// `adapt` of `t` of erased type `from`, value classes boxed into references and unboxed from
 /// them first; a wildcard stays.
@@ -101,7 +101,7 @@ fn unboxed(l: &mut Lower, t: TNodeId, from: &Erased, class: &str, underlying: &E
         l.copy_ident(value)
     } else {
         let owner = l.erasure_owner.expect("the method an unboxed value is evaluated in");
-        let mut copier = Copier { syms: Default::default(), from: owner, to: owner };
+        let mut copier = TreeTypeMap::changing_owner(owner, owner);
         copy(l, &mut copier, value).unwrap_or(value)
     };
     if def.is_none() {

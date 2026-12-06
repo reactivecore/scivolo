@@ -1,0 +1,77 @@
+oracle.Coll[scala.Int]	head
+oracle.Coll[scala.Int]	get
+oracle.Coll[scala.Int]	size
+oracle.Coll[scala.Int]	type Elem
+oracle.Coll[scala.Int]	type Repr
+oracle.Coll[scala.Int]	missing
+oracle.Coll[? <: oracle.Animal]	head
+oracle.Coll[? <: oracle.Animal]	type Elem
+oracle.Sink[? >: oracle.Dog]	put
+oracle.Mapped[java.lang.String, scala.Int]	head
+oracle.Mapped[java.lang.String, scala.Int]	key
+oracle.Mapped[java.lang.String, scala.Int]	type Elem
+oracle.Sorted[scala.Int]	type Repr
+oracle.Table[java.lang.String, scala.Int]	type Repr
+oracle.Table[java.lang.String, scala.Int]	get
+oracle.Table[java.lang.String, scala.Int]	type Key
+oracle.Sorted[? <: oracle.Animal]	type Key
+oracle.Names	type Key
+oracle.Pipe[scala.Int, java.lang.String]	put
+oracle.Pipe[scala.Int, java.lang.String]	head
+oracle.IntPipe	put
+oracle.IntPipe	type Elem
+oracle.Names	put
+oracle.Names	key
+oracle.Names	type Repr
+oracle.StrColl	head
+oracle.Swap[scala.Int, java.lang.String]	key
+oracle.CollR	type Repr
+oracle.CollR	head
+oracle.CollHead	head
+oracle.Ver	cmp
+oracle.g1.Edge	head
+oracle.g1.Edge	type Elem
+oracle.g1.type	type N
+oracle.g1.type	first
+oracle.h.In	get
+oracle.h.type	type Out
+oracle.h.type	make
+oracle.HS.type	make
+oracle.HS.In	head
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	put
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	head
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	head
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	type Repr
+oracle.BoxInt	type T
+oracle.BoxInt	type U
+oracle.BoxInt	v
+oracle.a.type	type T
+oracle.O.type	v
+oracle.Impl	f
+oracle.Impl	x
+oracle.HasX	x
+oracle.HK	type F
+oracle.Pos	toLong
+oracle.bd.type	type E
+oracle.bd.type	first
+oracle.bd.E	head
+oracle.Deep	head
+oracle.Deep	put
+oracle.Deep	type Repr
+oracle.Deep	type Key
+oracle.M[scala.Int]	head
+oracle.M[java.lang.String]	put
+oracle.O.type	type T
+oracle.SelfColl[scala.Int]	head
+java.util.ArrayList[java.lang.String]	size
+java.util.ArrayList[java.lang.String]	isEmpty
+oracle.Pair[scala.Int]	_1
+1	toLong
+scala.Some[scala.Int]	get
+scala.Option[java.lang.String]	isEmpty
+scala.collection.immutable.::[scala.Int]	head
+scala.collection.immutable.List[scala.Int]	head
+scala.Tuple2[scala.Int, java.lang.String]	_2
+scala.Function1[scala.Any, scala.Int]	apply
+scala.collection.immutable.Map[java.lang.String, scala.Int]	get
+scala.util.Either[java.lang.String, scala.Int]	isLeft

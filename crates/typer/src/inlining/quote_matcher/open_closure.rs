@@ -3,11 +3,11 @@
 //! The closure a higher-order hole's open term is made (dotty's `MatchResult.toExpr` of an
 //! `OpenTree`), polymorphic over the type parameters the hole captures.
 
-use super::super::copy::TreeTypeMap;
 use super::super::quoted::reown;
 use super::super::reflect_beta::NoHost;
 use super::super::{Inlining, Reflect};
 use super::Captured;
+use crate::tpd::TreeTypeMap;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use rustc_hash::FxHashMap;
