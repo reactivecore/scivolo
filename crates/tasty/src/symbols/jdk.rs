@@ -120,18 +120,18 @@ impl super::Universe {
     /// Makes the compile see the JDK 17 API: javalib's members that JDK 17 lacks are left out
     /// where only the JDK API's are seen (ADR 0095).
     pub fn set_jdk_17_view(&mut self) {
-        self.jdk_17_view = true;
+        self.class_path.jdk_17_view = true;
     }
 
     /// Whether the compile sees the JDK 17 API.
     pub fn jdk_17_view(&self) -> bool {
-        self.jdk_17_view
+        self.class_path.jdk_17_view
     }
 
     /// Makes the classes of the jars `jars` (indices) stand for the JDK's: Java classes when
     /// javalib's sources are compiled, their values Java fields.
     pub fn set_jdk_jars(&mut self, jars: std::ops::Range<usize>) {
-        self.jdk_jars = jars;
+        self.class_path.jdk_jars = jars;
     }
 
     /// Whether class `c` is one of the JDK jars'.
@@ -143,7 +143,7 @@ impl super::Universe {
     /// Whether loaded file `file` is one of the JDK jars'.
     pub fn is_jdk_file(&self, file: super::FileId) -> bool {
         let jar = self.library.jar_of(&self.loaded(file).path);
-        jar.is_some_and(|j| self.jdk_jars.contains(&j))
+        jar.is_some_and(|j| self.class_path.jdk_jars.contains(&j))
     }
 
     /// Whether javalib's sources are compiled.
