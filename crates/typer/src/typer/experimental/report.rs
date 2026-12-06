@@ -18,7 +18,7 @@ pub fn report_marked(
     span: Span,
 ) {
     let (s, by) = marked;
-    let cfg = t.file_cfgs.get(t.file_of(span));
+    let cfg = t.files.cfgs.get(t.file_of(span));
     let cc_enabled = cfg.map_or(t.features, |c| c.features).capture_checking();
     if mark == Mark::Experimental && cc_enabled && cc.contains(t.u, s) {
         return;

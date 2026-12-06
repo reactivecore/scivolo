@@ -46,7 +46,7 @@ impl Typer<'_> {
         {
             return None;
         }
-        let origin = self.dynamic_origins.get(&id).copied().unwrap_or(id);
+        let origin = self.dynamic.origins.get(&id).copied().unwrap_or(id);
         if !matches!(self.ast.tree(origin), Tree::Select { .. }) || !self.certain_path(origin, ctx, true) {
             return None;
         }

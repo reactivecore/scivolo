@@ -16,7 +16,7 @@ impl Typer<'_> {
     /// that `structural_call` rewrites once it is applied.
     pub fn structural_method(&mut self, qual: TNodeId, name: TName, method: TypeId, span: Span) -> TNodeId {
         let select = self.tpd.node(T::Select { qualifier: qual, name }, span, Some(method), None);
-        self.structural_selects.insert(select);
+        self.dynamic.structural.insert(select);
         select
     }
 
@@ -24,7 +24,7 @@ impl Typer<'_> {
     /// `qual.applyDynamic("name", classOf[P1], …)(args…)` cast to its type, the arguments of all
     /// its clauses flattened (dotty's `handleStructural`).
     pub fn structural_call(&mut self, tree: TNodeId, ctx: Ctx) -> TNodeId {
-        if self.structural_selects.is_empty() {
+        if self.dynamic.structural.is_empty() {
             return tree;
         }
         let Some(tpe) = self.tpd.get(tree).tpe else { return tree };
@@ -36,7 +36,7 @@ impl Typer<'_> {
             clauses.push(self.tpd.items(args).to_vec());
             f = fun;
         }
-        if !self.structural_selects.remove(&f) {
+        if !self.dynamic.structural.remove(&f) {
             return tree;
         }
         let T::Select { qualifier: qual, name } = *self.tpd.tree(f) else { return tree };
@@ -107,7 +107,7 @@ impl Typer<'_> {
 
     /// Refuses the structural methods no application rewrote.
     pub fn check_structural_calls(&mut self) {
-        let spans: Vec<Span> = self.structural_selects.iter().map(|&s| self.tpd.span(s)).collect();
+        let spans: Vec<Span> = self.dynamic.structural.iter().map(|&s| self.tpd.span(s)).collect();
         if let Some(&span) = spans.iter().min_by_key(|s| (s.start(), s.end())) {
             self.unsupported_at(span, "structural method applied through another tree");
         }

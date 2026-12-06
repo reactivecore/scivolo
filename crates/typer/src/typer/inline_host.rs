@@ -1,6 +1,7 @@
 //! The typer as the host of inline expansions: it lends them its trees and tables, records the
 //! context of each inline call and searches implicit arguments for them.
 
+use super::deferred_errors::NotedText;
 use super::implicits::summoned_not_found_text;
 use super::{Refusal, Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
@@ -80,7 +81,7 @@ impl Host for Typer<'_> {
     }
 
     fn check_macros(&self, at: Span) -> bool {
-        self.file_cfgs.get(Typer::file_of(self, at)).is_some_and(|c| c.check_macros)
+        self.files.cfgs.get(Typer::file_of(self, at)).is_some_and(|c| c.check_macros)
     }
 
     fn call_ctx(&self, call: TNodeId) -> Option<Ctx> {
@@ -140,7 +141,8 @@ impl Host for Typer<'_> {
             let text = summoned_not_found_text(self, pt).or_else(|| (!listed).then(|| UNLISTED.to_owned()));
             let Some(text) = text else { return false };
             if listed {
-                self.expansion_errors.push((if inner.exists() { inner } else { at }, text.clone()));
+                let at = if inner.exists() { inner } else { at };
+                self.late.expansions.push(NotedText { at, text: text.clone() });
             }
             self.inlined_error_at(at, inner, errors::missing_implicit(text));
             true
@@ -172,7 +174,7 @@ impl Host for Typer<'_> {
     }
 
     fn error(&mut self, at: Span, msg: String) {
-        self.expansion_errors.push((at, msg.clone()));
+        self.late.expansions.push(NotedText { at, text: msg.clone() });
         self.error_at(at, msg);
     }
 
@@ -195,7 +197,7 @@ impl Host for Typer<'_> {
         match conformed.unwrap_or_else(|panic| resume_unwind(panic)) {
             Ok(converted) => Some(converted),
             Err(msg) => {
-                self.expansion_errors.push((at, msg.text.clone()));
+                self.late.expansions.push(NotedText { at, text: msg.text.clone() });
                 self.error_at(at, msg);
                 None
             }
@@ -203,7 +205,8 @@ impl Host for Typer<'_> {
     }
 
     fn inlined_error(&mut self, at: Span, inner: Span, msg: String) {
-        self.expansion_errors.push((if inner.exists() { inner } else { at }, msg.clone()));
+        let noted = if inner.exists() { inner } else { at };
+        self.late.expansions.push(NotedText { at: noted, text: msg.clone() });
         self.inlined_error_at(at, inner, msg);
     }
 
@@ -224,7 +227,7 @@ impl Host for Typer<'_> {
             return None;
         }
         let point = at.without_inlined_call().point();
-        let (file, base) = self.sources.iter().rev().find(|&&(_, base)| base <= point)?;
+        let (file, base) = self.files.sources.iter().rev().find(|&&(_, base)| base <= point)?;
         let offset = point - base;
         let start = file.line_to_offset(file.offset_to_line(offset)) as usize;
         let line = file.text.get(start..)?.lines().next().unwrap_or("");
@@ -232,15 +235,15 @@ impl Host for Typer<'_> {
     }
 
     fn error_count(&self) -> (usize, usize) {
-        (self.diags.items.len(), self.expansion_errors.len())
+        (self.diags.items.len(), self.late.expansions.len())
     }
 
     fn errors_since(&mut self, (diags, expansions): (usize, usize)) -> CheckedErrors {
         let errors = self.diags.items[diags..].iter().filter(|d| d.level == syntax::diag::Level::Error);
         let errors = errors.count();
         self.diags.items.truncate(diags);
-        let reported = self.expansion_errors.split_off(expansions).into_iter();
-        let reported = reported.map(|(at, message)| CodeError { at, message, kind: ErrorKind::Typer });
+        let reported = self.late.expansions.split_off(expansions).into_iter();
+        let reported = reported.map(|e| CodeError { at: e.at, message: e.text, kind: ErrorKind::Typer });
         (reported.len() == errors).then(|| reported.collect())
     }
 

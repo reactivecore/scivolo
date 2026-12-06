@@ -43,7 +43,7 @@ impl OverrideChecks {
                      Please remove the clashing definition, or the @unroll annotation."
                 );
                 let at = definition_point(t, d).unwrap_or(self.span);
-                t.refchecks_errors.push((at, text.into()));
+                t.refchecks_error(at, text);
             }
         }
     }

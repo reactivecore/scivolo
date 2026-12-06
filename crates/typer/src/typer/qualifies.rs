@@ -34,7 +34,7 @@ impl Typer<'_> {
     /// `isDefinedInCurrentUnit`), or one of the unit without a definition tree.
     pub fn in_unit(&self, syms: &[SymbolId]) -> bool {
         syms.iter().filter(|s| self.syms.flags.contains_key(s)).any(|s| match self.syms.def_trees.get(s) {
-            Some(&tree) => self.file_of(self.ast.span(tree)) == self.file,
+            Some(&tree) => self.file_of(self.ast.span(tree)) == self.files.current,
             None => true,
         })
     }

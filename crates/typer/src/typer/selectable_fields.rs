@@ -20,7 +20,7 @@ impl Typer<'_> {
         name: TName,
         ctx: Ctx,
     ) -> Option<TNodeId> {
-        if name.is_type || self.dynamic_lhs == Some(id) {
+        if name.is_type || self.dynamic.lhs == Some(id) {
             return None;
         }
         let selectable = self.resolve_full_name(crate::defn::SELECTABLE, true)?;

@@ -27,6 +27,6 @@ impl Typer<'_> {
         let shown = self.u.show_user(erased);
         let span = self.tpd.span(select);
         let msg = format!("Expected Array but was {shown}");
-        self.erasure_diags.error_at(span.start(), span.end(), span.point(), msg);
+        self.late.erasure.error_at(span.start(), span.end(), span.point(), msg);
     }
 }

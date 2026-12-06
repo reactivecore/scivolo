@@ -254,6 +254,7 @@ mod shown_types;
 mod signature_polymorphic;
 pub(crate) mod simplify;
 mod small_tuples;
+pub(crate) mod source_files;
 mod source_splices;
 mod splice_patterns;
 mod spliced_args;
@@ -364,12 +365,8 @@ pub struct Typer<'a> {
     pub levels: Levels,
     pub syms: Syms,
     pub diags: Diagnostics,
-    /// The diagnostics completions reported.
-    pub completion_diags: Vec<syntax::diag::Diagnostic>,
-    /// The first construct outside the subset of each completion that met one, and where.
-    pub completion_refusals: Vec<(Span, String)>,
-    /// The warnings dotty reports after the typer, in erasure.
-    pub erasure_diags: Diagnostics,
+    /// The errors, diagnostics and refusals reported after typing.
+    pub late: deferred_errors::LateReports,
     /// The selector type of the match on an `@unchecked` selector whose cases are being typed,
     /// none outside such a match.
     pub unchecked_selector: Option<tasty::TypeId>,
@@ -475,12 +472,8 @@ pub struct Typer<'a> {
     /// The code of `typeChecks` being typed, and the number of diagnostics at its first construct
     /// outside the subset.
     pub checked_code: Option<(NodeId, Option<usize>)>,
-    /// The errors inline expansions and checks with dotty's messages reported, with their spans.
-    pub expansion_errors: Vec<(Span, String)>,
     /// How many constructs outside the subset were reported.
     reports: u32,
-    /// If set, the refusals of checks dotty makes in `RefChecks`, which wait for `PrepJSInterop`.
-    pub late_refusals: Option<Vec<(Span, String)>>,
     /// `method_info`'s results in universe generation `.0`.
     method_infos: (u64, FxHashMap<tasty::TypeId, Option<tasty::TypeId>>),
     /// What a completion request records while typing.
@@ -518,17 +511,10 @@ pub struct Typer<'a> {
     /// The errors of the type arguments outside their bounds of type applications, reported
     /// after typing.
     pub out_of_bounds: type_arg_bounds::OutOfBounds,
-    /// The pending dynamic calls, by their placeholder trees.
-    pub dynamic_calls: FxHashMap<TNodeId, dynamic::DynamicCall>,
-    /// The selections written in the source that the `qual.selectDynamic` and like selections of
-    /// dynamic calls stand for, by the latter.
-    pub dynamic_origins: FxHashMap<NodeId, NodeId>,
-    /// The selections of structural methods not rewritten to `applyDynamic` calls yet.
-    pub structural_selects: FxHashSet<TNodeId>,
+    /// The pending dynamic and structural selections.
+    pub dynamic: dynamic::Selections,
     /// The ascriptions inserted for a conformance through opaque types lifted to `this`.
     pub opaque_ascriptions: FxHashSet<TNodeId>,
-    /// The left-hand side of the assignment being typed.
-    pub dynamic_lhs: Option<NodeId>,
     /// The functions of polymorphic function values, whose results may refer to their
     /// parameters, with the binder and parameter names of an expected `apply` whose result does.
     pub poly_closures: FxHashMap<NodeId, Option<(tasty::Binder, Vec<tasty::NameId>)>>,
@@ -541,32 +527,18 @@ pub struct Typer<'a> {
     /// The override checks of the classes typed so far, whose check of members overriding `val`
     /// parameters waits until the superclass parameters each class passes on are known.
     pub val_param_checks: Vec<overrides::OverrideChecks>,
-    /// The errors of dotty's `RefChecks`, a class not conforming to a parent's self type or a
-    /// member overriding a final one, reported after typing if it reported none.
-    pub refchecks_errors: Vec<(Span, syntax::diag::Message)>,
-    /// The errors of dotty's `PostTyper`, a `new` of an abstract class, a trait or an abstract
-    /// type, reported after typing if it reported none.
-    pub post_typer_errors: Vec<(Span, syntax::diag::Message)>,
     /// The quote pattern being typed.
     pub quote_pattern: Option<quote_patterns::QuotePatternScope>,
     /// The mirrors of classes synthesized, which sbt's Zinc learns as dependencies.
     pub mirrors: Vec<crate::sbt::MirrorUse>,
     /// How many `typed` calls are in progress, one inside another.
     depth: u32,
-    /// The offset each source file of the unit starts at, after the first, which starts at 0.
-    pub file_starts: Vec<syntax::source::Offset>,
-    /// The settings of each source file of a unit of several, none for a unit of one.
-    pub file_cfgs: Vec<Config>,
-    /// The path of each source file of the unit, if known.
-    pub file_names: Vec<String>,
-    /// The source files of the unit, each at its offset among the sources, if known.
-    pub sources: Vec<(syntax::source::SourceFile, syntax::source::Offset)>,
+    /// The source files of the unit.
+    pub files: source_files::SourceFiles,
     /// The well-known symbols a definition of the unit replaces, not yet defined.
     pub replaced_well_known: Vec<SymbolId>,
     /// The well-known symbols a definition of the unit replaced.
     pub replaced_by: Vec<SymbolId>,
-    /// The index of the source file whose settings are in use.
-    pub file: usize,
     /// What runs macro implementations; without it, macro calls are refused.
     pub macros: Option<&'a mut dyn crate::inlining::Macros>,
 }
@@ -624,9 +596,7 @@ impl<'a> Typer<'a> {
             levels: Levels::default(),
             syms,
             diags: Diagnostics::default(),
-            completion_diags: Vec::new(),
-            completion_refusals: Vec::new(),
-            erasure_diags: Diagnostics::default(),
+            late: Default::default(),
             unchecked_selector: None,
             typed_pattern_start: None,
             features: cfg.features,
@@ -673,9 +643,7 @@ impl<'a> Typer<'a> {
             unsupported: None,
             undone_unsupported: None,
             checked_code: None,
-            expansion_errors: Vec::new(),
             reports: 0,
-            late_refusals: None,
             method_infos: Default::default(),
             probe: None,
             inline_defs: FxHashMap::default(),
@@ -693,27 +661,18 @@ impl<'a> Typer<'a> {
             known_pattern_types: FxHashSet::default(),
             gadt: Default::default(),
             out_of_bounds: Default::default(),
-            dynamic_calls: FxHashMap::default(),
-            dynamic_origins: FxHashMap::default(),
-            structural_selects: FxHashSet::default(),
+            dynamic: Default::default(),
             opaque_ascriptions: FxHashSet::default(),
-            dynamic_lhs: None,
             poly_closures: FxHashMap::default(),
             hidden_params: FxHashMap::default(),
             macro_annotated: Vec::new(),
             val_param_checks: Vec::new(),
-            refchecks_errors: Vec::new(),
-            post_typer_errors: Vec::new(),
             quote_pattern: None,
             mirrors: Vec::new(),
             depth: 0,
-            file_starts: Vec::new(),
+            files: Default::default(),
             replaced_well_known: Vec::new(),
             replaced_by: Vec::new(),
-            file_cfgs: Vec::new(),
-            file_names: Vec::new(),
-            sources: Vec::new(),
-            file: 0,
             macros: None,
         };
         typer.enter_and_or();
@@ -723,7 +682,7 @@ impl<'a> Typer<'a> {
 
     /// The index of the source file of the unit that `span` is in.
     pub fn file_of(&self, span: Span) -> usize {
-        self.file_starts.partition_point(|&s| s <= span.in_own_source().without_inlined_call().start())
+        self.files.file_at(span.in_own_source().without_inlined_call().start())
     }
 
     pub fn typed(&mut self, id: NodeId, pt: Pt, ctx: Ctx) -> TNodeId {

@@ -35,7 +35,7 @@ impl OverrideChecks {
                 let point = t.ast.span(tree).point();
                 Span::new(point, point, point)
             });
-            t.refchecks_errors.push((at, Message { text, id: None }));
+            t.refchecks_error(at, Message { text, id: None });
         }
     }
 
