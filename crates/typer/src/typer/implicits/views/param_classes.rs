@@ -14,16 +14,16 @@ use tasty::{Binding, MAX_STEPS, SymbolId, Type, TypeId};
 /// `intWrapper(x: Int)` for a `String`. Classes whose types conform otherwise (`Any`, `Null`,
 /// `Singleton` …), types other than a class type (type parameters, opaque, union, `this`) and
 /// classes still being completed never reject. Memoized per candidate and argument type in
-/// `Typer::view_params`.
+/// `ImplicitMemos::view_params`.
 pub fn takes_other_class(t: &mut Typer<'_>, c: Candidate, arg: TypeId) -> bool {
-    if let Some(&other) = t.view_params.get(&(c.sym, arg)) {
+    if let Some(&other) = t.implicit_memos.view_params.get(&(c.sym, arg)) {
         return other;
     }
     let other = match (arg_class(t, arg), param_class(t, c.sym)) {
         (Some(a), Some(p)) => !related(t.u, a, p) && !widens(&t.u.full_name(a), &t.u.full_name(p)),
         _ => false,
     };
-    t.view_params.insert((c.sym, arg), other);
+    t.implicit_memos.view_params.insert((c.sym, arg), other);
     other
 }
 

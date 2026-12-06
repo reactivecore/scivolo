@@ -2,9 +2,29 @@
 
 use super::Typer;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
+use rustc_hash::FxHashMap;
 use syntax::ast::NodeId;
 use tasty::SymbolId;
 use tasty::tags::SYNTHETIC;
+
+/// The trees typed once and taken or shared where typing reaches them again.
+#[derive(Default)]
+pub struct SharedTrees {
+    /// Trees typed while completing a symbol, by the owner they were typed in, taken when typing
+    /// reaches them.
+    pub ahead: FxHashMap<NodeId, Vec<(SymbolId, TNodeId)>>,
+    /// The typed type tree of each typed pattern's type tree, which a pattern definition's
+    /// variable shares (dotty's `makePatDef`).
+    pub pattern_tpts: FxHashMap<NodeId, TNodeId>,
+    /// The first typed type tree of each value definition's type tree, which the other variables
+    /// of `val x, y: T` share (dotty's `TypedAhead`).
+    pub val_tpts: FxHashMap<NodeId, TNodeId>,
+    /// The first typed right-hand side of each value definition of inferred type by its source
+    /// range, which the other variables of `val x, y = e` share.
+    pub val_rhss: FxHashMap<(u32, u32), TNodeId>,
+    /// The first typed tree of each untyped tree marked `TYPED_IN_PLACE`.
+    pub typed_in_place: FxHashMap<NodeId, TNodeId>,
+}
 
 impl Typer<'_> {
     /// Marks the typed type tree and right-hand side of value definition `sym`, by their
@@ -37,8 +57,8 @@ impl Typer<'_> {
         if !span.exists() {
             return;
         }
-        let Some(&first) = self.val_rhss.get(&(span.start(), span.end())) else {
-            self.val_rhss.insert((span.start(), span.end()), typed);
+        let Some(&first) = self.shared_trees.val_rhss.get(&(span.start(), span.end())) else {
+            self.shared_trees.val_rhss.insert((span.start(), span.end()), typed);
             return;
         };
         self.share_typed_again((rhs, typed), first);
@@ -48,7 +68,7 @@ impl Typer<'_> {
     /// pattern's type tree that `tpt` is shared with, as dotty's typer shares them: its leaves and
     /// the annotation trees of its annotated type trees.
     fn share_pattern_tpt(&mut self, tpt: NodeId, typed: TNodeId) {
-        let first = self.pattern_tpts.get(&tpt).copied();
+        let first = self.shared_trees.pattern_tpts.get(&tpt).copied();
         let Some(pairs) = first.and_then(|of| same_trees(&self.tpd, typed, of)) else { return };
         let annots: Vec<TNodeId> = (pairs.iter())
             .filter_map(|&(c, _)| match *self.tpd.tree(c) {
@@ -66,13 +86,13 @@ impl Typer<'_> {
     /// Marks typed type tree `typed` of untyped `tpt` as a copy of the one typed first for `tpt`
     /// if it has its type: the variables of `val x, y: T` share one type tree.
     fn share_val_tpt(&mut self, tpt: NodeId, typed: TNodeId) {
-        match self.val_tpts.get(&tpt).copied() {
+        match self.shared_trees.val_tpts.get(&tpt).copied() {
             Some(first) if first != typed && self.tpd.tpe(first) == self.tpd.tpe(typed) => {
                 self.tpd.mark_copy(typed, first)
             }
             Some(_) => {}
             None => {
-                self.val_tpts.insert(tpt, typed);
+                self.shared_trees.val_tpts.insert(tpt, typed);
             }
         }
     }

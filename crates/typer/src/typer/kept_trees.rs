@@ -24,7 +24,7 @@ impl Typer<'_> {
         if !self.ast.attrs(tree).contains(Attrs::TYPED_IN_PLACE) {
             return;
         }
-        let first = *self.typed_in_place.entry(tree).or_insert(typed);
+        let first = *self.shared_trees.typed_in_place.entry(tree).or_insert(typed);
         share_in_place(&mut self.tpd, (typed, first), false);
     }
 

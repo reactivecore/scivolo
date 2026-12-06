@@ -34,7 +34,7 @@ impl Typer<'_> {
     /// checked as an instantiation (dotty's `typedAppliedConstructorType`).
     pub fn typed_applied_constructor_type(&mut self, id: NodeId, ctx: Ctx) -> TNodeId {
         if let Some(new) = self.constructor_type_new(id) {
-            self.unchecked_news.insert(new);
+            self.news.unchecked.insert(new);
         }
         let call = self.typed(id, Pt::Any, ctx.with_mode(Mode::CONSTRUCTOR_TYPE));
         let tpe = self.tpd.tpe(call);

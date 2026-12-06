@@ -8,7 +8,7 @@ use syntax::ast::NodeId;
 impl Typer<'_> {
     /// Records `typed` as the tree of `id` typed ahead in `ctx`.
     pub fn typed_ahead(&mut self, id: NodeId, typed: TNodeId, ctx: Ctx) {
-        let entries = self.ahead.entry(id).or_default();
+        let entries = self.shared_trees.ahead.entry(id).or_default();
         entries.retain(|&(owner, _)| owner != ctx.owner);
         entries.push((ctx.owner, typed));
     }
@@ -21,11 +21,11 @@ impl Typer<'_> {
 
     /// The tree typed for `id` ahead of typing it with the owner of `ctx`.
     pub fn typed_ahead_tree(&mut self, id: NodeId, ctx: Ctx) -> Option<TNodeId> {
-        let entries = self.ahead.get_mut(&id)?;
+        let entries = self.shared_trees.ahead.get_mut(&id)?;
         let i = entries.iter().position(|&(owner, _)| owner == ctx.owner)?;
         let (_, t) = entries.remove(i);
         if entries.is_empty() {
-            self.ahead.remove(&id);
+            self.shared_trees.ahead.remove(&id);
         }
         Some(t)
     }

@@ -1,15 +1,31 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/TypeAssigner.scala
 //   compiler/src/dotty/tools/dotc/transform/PostTyper.scala
-//! `new T` of a type parameter, an abstract type member or a type lambda `T`.
+//! `new T` of a type parameter, an abstract type member or a type lambda `T`, and the `new`s
+//! `typed_new` checks otherwise than as instantiations.
 
 use super::Typer;
 use super::not_found::path_to;
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
 use names::nme;
+use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::{NodeId, Tree};
 use tasty::{Kind, Type, TypeId};
+
+/// The `new`s of parents, applied constructor types and annotations, which `typed_new` checks
+/// otherwise than as instantiations.
+#[derive(Default)]
+pub struct News {
+    /// The `new`s not checked as instantiations: those of parent calls and of applied constructor
+    /// types (dotty's `noCheckNews`).
+    pub unchecked: FxHashSet<NodeId>,
+    /// The `new`s of annotations, which may create a Java annotation, each with its annotation.
+    pub of_annotations: FxHashMap<NodeId, NodeId>,
+    /// The `new`s within Java annotations, which are not checked (dotty's
+    /// `PostTyper.inJavaAnnot`).
+    pub in_java_annotations: FxHashSet<NodeId>,
+}
 
 impl Typer<'_> {
     /// Whether `tpe`, dealiased, is or applies a type parameter or an abstract type member.
@@ -96,7 +112,7 @@ impl Typer<'_> {
     /// Int)`, `@([A] =>> Int)`; at the start of the annotation or of `tpt`.
     pub fn new_of_type_lambda(&mut self, id: NodeId, tpt: NodeId, tpe: TypeId) -> TNodeId {
         let mut span = self.ast.parens_span(tpt).unwrap_or_else(|| self.ast.span(tpt));
-        if let Some(&annot) = self.annotation_news.get(&id) {
+        if let Some(&annot) = self.news.of_annotations.get(&id) {
             span = span.with_start(self.ast.span(annot).start());
         }
         let span = span.with_point(span.start());
