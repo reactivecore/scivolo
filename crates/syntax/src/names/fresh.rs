@@ -24,15 +24,19 @@ impl Names {
     /// Determines how the name spelled `text` was made, if `FreshNames::next_unique` made it, only
     /// so and never spelled so in the source.
     pub fn made_unique(&self, text: &str) -> Option<UniqueName> {
-        let id =
-            self.ids.find(super::hash(text), |&id| super::text_of(&self.buf, &self.bounds, id) == text)?;
-        self.made.get(&Name(*id)).copied().flatten()
+        self.made.get(&self.find(text)?).copied().flatten()
+    }
+
+    /// Tells whether the name spelled `text`, with a `$`, is spelled so in the source.
+    pub fn is_written(&self, text: &str) -> bool {
+        self.find(text).is_some_and(|name| self.written.contains(&name))
     }
 
     /// Notes that `name` is spelled so in the source: `made_unique` tells nothing of it.
     pub fn written(&mut self, name: Name) {
         if self.text(name).contains('$') {
             self.made.insert(name, None);
+            self.written.insert(name);
         }
     }
 

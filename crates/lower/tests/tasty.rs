@@ -218,6 +218,21 @@ fn a_by_name_implicit_s_dictionary_has_unique_names_where_defined_and_referred_t
 }
 
 #[test]
+fn written_names_spelled_like_unique_names_are_simple_names() {
+    let source = "object LiftProbe {\n  def h(): Long = { val `fileIndex$1` = 7L; `fileIndex$1` }\n  \
+                  def m(): Int = { val `x$proxy1` = 3; `x$proxy1` }\n  def w(): Int = { val `_$1` = 4; `_$1` }\n  \
+                  def c(): Int = { val `canThrow$1` = 5; `canThrow$1` }\n}\n";
+    let Some(out) = lowered(&[SourceFile::new("liftprobe.scala", source)]) else { return };
+    let ast = shown_ast(&out.tasty[0].bytes);
+    for simple in ["fileIndex$1", "x$proxy1", "_$1", "canThrow$1"] {
+        assert!(has_name(&out.tasty[0].bytes, simple), "{simple}: {ast}");
+    }
+    for part in ["fileIndex", "$proxy", "canThrow"] {
+        assert!(!has_name(&out.tasty[0].bytes, part), "{part}: {ast}");
+    }
+}
+
+#[test]
 fn a_companion_s_ordinal_refers_to_the_objects_of_a_nested_sum_by_their_paths() {
     let source = "object W {\n  sealed trait T\n  object T {\n    case object A extends T\n    case object B extends T\n  }\n}";
     let Some(out) = lowered(&[SourceFile::new("w.scala", source)]) else { return };

@@ -5,7 +5,7 @@ mod fresh;
 use crate::token::{Token, keyword_at, keyword_spellings};
 pub use fresh::{FreshCounters, FreshNames, UniqueName};
 use hashbrown::HashTable;
-use rustc_hash::{FxBuildHasher, FxHashMap};
+use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use std::hash::BuildHasher;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -59,6 +59,8 @@ pub struct Names {
     /// How each name `FreshNames::next_unique` made was made; `None` if made in two ways or
     /// written in the source.
     made: FxHashMap<Name, Option<UniqueName>>,
+    /// The names with a `$` spelled so in the source.
+    written: FxHashSet<Name>,
 }
 
 impl Default for Names {
@@ -67,7 +69,8 @@ impl Default for Names {
         bounds.push(0);
         let (buf, ids, made) =
             (String::with_capacity(4096), HashTable::with_capacity(512), FxHashMap::default());
-        let mut names = Names { buf, bounds, ids, made };
+        let written = FxHashSet::default();
+        let mut names = Names { buf, bounds, ids, made, written };
         for text in keyword_spellings() {
             names.intern(text);
         }
@@ -125,6 +128,11 @@ impl Names {
 
     pub fn text(&self, name: Name) -> &str {
         text_of(&self.buf, &self.bounds, name.0)
+    }
+
+    /// Finds the name spelled `text`, if interned.
+    fn find(&self, text: &str) -> Option<Name> {
+        self.ids.find(hash(text), |&id| text_of(&self.buf, &self.bounds, id) == text).map(|&id| Name(id))
     }
 }
 
