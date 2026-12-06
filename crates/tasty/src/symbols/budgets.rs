@@ -27,6 +27,14 @@ pub struct Budgets {
 }
 
 impl Budgets {
+    /// How many reductions an outermost reduction starts at most, over all comparisons.
+    pub const MAX_TOTAL_REDUCTIONS: u32 = 100_000;
+    /// How many `referenced_alias` calls may be in progress, one inside another through the
+    /// aliases they follow, as `B = a.T` with `a: A` and `A = b.T` with `b: B`.
+    pub const MAX_NESTED_ALIASES: u32 = 64;
+    /// The most dimensions an array type of the JVM has.
+    pub const MAX_ARRAY_DIMENSIONS: u32 = 255;
+
     /// Tells whether a reduction, an alias or a comparison was refused since its flag was last
     /// cleared, so that a result found meanwhile may be wrong and is not remembered.
     pub fn refused(&self) -> bool {

@@ -5,12 +5,9 @@
 
 use super::{Type, TypeId};
 use crate::approx::Approx;
+use crate::symbols::Budgets;
 use crate::{Kind, Universe};
 use rustc_hash::FxHashSet;
-
-/// How many `referenced_alias` calls may be in progress, one inside another through the aliases
-/// they follow, as `B = a.T` with `a: A` and `A = b.T` with `b: B`.
-const MAX_NESTED_ALIASES: u32 = 64;
 
 /// How many class type parameter aliases, one inside another, `acyclic_aliases` follows.
 const MAX_ALIAS_WALK: usize = 256;
@@ -26,9 +23,10 @@ impl Universe {
     /// prefix: an alias in a refinement of the prefix (`C { type T = Int }`), an opaque type seen
     /// from inside its scope, a plain alias, or the alias by which the prefix's class overrides an
     /// abstract type member. `None` for classes and abstract types, and, with
-    /// `aliases_exhausted` set, inside `MAX_NESTED_ALIASES` calls; once set, `None` inside any.
+    /// `aliases_exhausted` set, inside `Budgets::MAX_NESTED_ALIASES` calls; once set, `None`
+    /// inside any.
     pub fn referenced_alias(&mut self, t: TypeId) -> Option<TypeId> {
-        if self.budgets.alias_depth >= MAX_NESTED_ALIASES
+        if self.budgets.alias_depth >= Budgets::MAX_NESTED_ALIASES
             || (self.budgets.aliases_exhausted && self.budgets.alias_depth > 0)
         {
             self.budgets.aliases_exhausted = true;

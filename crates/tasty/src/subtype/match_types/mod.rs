@@ -26,14 +26,13 @@ pub use trace::StuckCase;
 use super::refs::Meaning;
 use super::{Cmp, NoVars};
 use crate::Universe;
+use crate::symbols::Budgets;
 use crate::types::{Type, TypeId};
 
 /// How many reductions may be nested.
 const MAX_REDUCTIONS: u32 = 64;
 /// How many normalizations may be nested.
 const MAX_NORMALIZING: usize = 512;
-/// How many reductions an outermost reduction starts at most, over all comparisons.
-const MAX_TOTAL_REDUCTIONS: u32 = 100_000;
 /// How many strippings and beta-reductions `underlying_normalizable` takes at most.
 const MAX_STEPS: u32 = 64;
 
@@ -169,7 +168,7 @@ impl Cmp<'_> {
     pub fn reduced(&mut self, m: TypeId) -> Option<TypeId> {
         let Type::Match { scrutinee, cases, .. } = *self.u.ty(m) else { return None };
         if self.u.reducing == 0 {
-            self.u.budgets.reductions_left = MAX_TOTAL_REDUCTIONS;
+            self.u.budgets.reductions_left = Budgets::MAX_TOTAL_REDUCTIONS;
         }
         if self.u.budgets.reductions_left == 0 || self.reductions >= MAX_REDUCTIONS {
             self.u.budgets.reductions_exhausted = true;
