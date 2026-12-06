@@ -154,4 +154,12 @@ impl Vm {
         let marker = 0u8;
         (&raw const marker as usize) < self.funcs.guard.floor && !self.funcs.guard.overflowing
     }
+
+    /// Limits the calls below the caller on the running thread to `size` bytes of native stack
+    /// and `size` bytes of frame stack; deeper calls throw `StackOverflowError`.
+    pub fn limit_stack(&mut self, size: usize) {
+        let floor = crate::stack::approximate_sp().saturating_sub(size);
+        self.funcs.guard.floor = self.funcs.guard.floor.max(floor);
+        self.frames.limit(size);
+    }
 }

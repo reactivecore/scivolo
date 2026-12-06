@@ -185,11 +185,14 @@ const STOP: &str = "scala.quoted.runtime.StopMacroExpansion";
 /// The class of the error the VM throws for a missing class.
 const NO_CLASS: &str = "java.lang.NoClassDefFoundError";
 
-/// The error dotty reports for exception `thrown`, after the macro's `warnings`; a refusal for the VM's `InternalError` of what
-/// it does not support.
+/// The error dotty reports for exception `thrown`, after the macro's `warnings`; a refusal for the
+/// VM's `InternalError` of what it does not support and for a `StackOverflowError`.
 fn failure(thrown: &Thrown, warnings: Reports) -> MacroError {
     let class = thrown.classes.first().map_or("", String::as_str);
     let message = thrown.header.split_once(": ").map_or("", |(_, m)| m);
+    if class == "java.lang.StackOverflowError" {
+        return MacroError::Unsupported("a macro implementation that overflows the stack".into());
+    }
     if let Some(what) = message.strip_prefix(typer::unpickle::UNSUPPORTED_PREFIX)
         && class == "java.lang.InternalError"
     {

@@ -17,6 +17,9 @@ const ERROR: &str = "java.lang.Error";
 
 const NO_CLASS_DEF: &str = "java.lang.NoClassDefFoundError";
 
+/// Native stack a macro expansion may use; deeper calls throw `StackOverflowError`.
+const EXPANSION_STACK: usize = 64 << 20;
+
 /// The prefix of the message of the `InternalError` reporting a feature the VM, or the lowering
 /// of a member from TASTy, does not support.
 pub const UNSUPPORTED: &str = "scivolo: unsupported: ";
@@ -92,6 +95,7 @@ impl Vm {
         let quote_host = self.world.top(HOST);
         let made_args = self.world.member(quote_host, "D4argsLAL16java.lang.Object_EO");
         let run = self.run_main_thread(move |vm| {
+            vm.limit_stack(EXPANSION_STACK);
             let host = vm.module(quote_host)? as u64;
             let arr = vm.call_global(made_args, &[host])? as usize;
             let len: i32 = heap::read(arr + ARRAY_LENGTH);

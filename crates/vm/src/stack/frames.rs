@@ -84,6 +84,11 @@ impl Frames {
         self.reserve_open = open;
     }
 
+    /// Lets pushes use at most `size` bytes above the top, and the reserve above them.
+    pub fn limit(&mut self, size: usize) {
+        self.end = self.end.min(self.bounds[1] + size + RESERVE);
+    }
+
     /// The bounds the collector reads, `[low, top]`.
     pub fn bounds(&self) -> *const usize {
         self.bounds.as_ptr()
