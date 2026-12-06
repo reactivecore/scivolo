@@ -7,12 +7,12 @@
 use super::poly_instances::mapped_info;
 use super::{Resolution, Unchosen};
 use crate::tpd::TNodeId;
-use crate::typer::{Pt, Typer};
+use crate::typer::{Pt, Refusal, Typer};
 use names::nme;
 use tasty::{NameId, SymbolId, Type, TypeId, Universe};
 
 /// Why type arguments select no alternative, or several.
-const MISS: &str = "overloaded reference with type arguments";
+const MISS: Refusal = Refusal::gap("overloaded reference with type arguments");
 
 impl Resolution {
     /// Chooses the alternative of `syms` that the type arguments of poly proto `poly` select,
@@ -60,7 +60,7 @@ impl Resolution {
     /// Finds the only alternative of `alts` that can take the type arguments of poly proto
     /// `outer` itself or through an `apply` member of its result (dotty's
     /// `PolyProto.isMatchedBy`), as `f[Int][String]`.
-    fn poly_matched(self, t: &mut Typer, alts: &[SymbolId], outer: usize) -> Result<SymbolId, &'static str> {
+    fn poly_matched(self, t: &mut Typer, alts: &[SymbolId], outer: usize) -> Result<SymbolId, Refusal> {
         let n = t.poly_protos[outer].args.len();
         let mut found = Vec::new();
         for &s in alts {
