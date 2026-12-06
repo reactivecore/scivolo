@@ -160,7 +160,6 @@ crates/tasty/src/symbols/builtin.rs	fn-lines	enter
 crates/tasty/src/symbols/classfiles/java_sources/literals.rs	fn-lines	number
 crates/tasty/src/symbols/classfiles/java_sources/members.rs	fn-lines	member
 crates/tasty/src/symbols/classfiles/java_sources/members.rs	fn-lines	type_decl
-crates/tasty/src/symbols/fork.rs	fn-lines	fork
 crates/tasty/src/symbols/java_nulls.rs	fn-lines	nullify
 crates/tasty/src/symbols/normal_form.rs	fn-lines	normalize_within
 crates/tasty/src/symbols/open.rs	fn-lines	of
