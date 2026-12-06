@@ -99,16 +99,11 @@ impl Inlining<'_> {
             T::TypeApply { fun, .. } => self.tpd.sym(fun),
             _ => self.tpd.sym(fun),
         };
-        let mut depends = false;
-        self.u.map_type(result, &mut |u, part| {
-            depends |= match *u.ty(part) {
-                Type::Param(b, _) => b == binder,
-                Type::Sym(None, s) => u.symbol(s).kind == Kind::Param && u.symbol(s).owner == method,
-                _ => false,
-            };
-            None
-        });
-        depends
+        self.u.any_part(result, &mut |u, part| match *u.ty(part) {
+            Type::Param(b, _) => b == binder,
+            Type::Sym(None, s) => u.symbol(s).kind == Kind::Param && u.symbol(s).owner == method,
+            _ => false,
+        })
     }
 
     fn is_inferred(&self, t: TNodeId) -> bool {
@@ -130,11 +125,9 @@ impl Inlining<'_> {
                 skolems.push(binder);
             }
         }
-        let mut mentioned = false;
-        self.u.map_type(tpe, &mut |u, part| {
-            mentioned |= matches!(*u.ty(part), Type::Skolem(b, _) if skolems.contains(&b));
-            None
-        });
+        let mentioned = self
+            .u
+            .any_part(tpe, &mut |u, part| matches!(*u.ty(part), Type::Skolem(b, _) if skolems.contains(&b)));
         if !mentioned {
             return Ok(expansion);
         }

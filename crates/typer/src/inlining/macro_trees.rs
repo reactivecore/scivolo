@@ -135,12 +135,7 @@ impl Inlining<'_> {
 
     /// Whether type `t` refers to a parameter of a method or type lambda.
     fn is_dependent(&mut self, t: TypeId) -> bool {
-        let mut dependent = false;
-        self.u.map_type(t, &mut |u, x| {
-            dependent |= matches!(u.ty(x), Type::Param(..));
-            None
-        });
-        dependent
+        self.u.any_part(t, &mut |u, x| matches!(u.ty(x), Type::Param(..)))
     }
 
     /// Refuses definitions `made` that a macro annotation on `def` with companion `companion`

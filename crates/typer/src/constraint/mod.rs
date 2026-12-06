@@ -16,7 +16,6 @@ mod wildcards;
 use attempt::Fate;
 use levels::At;
 use tasty::{ANY, Changes, Mark, NOTHING, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
-use unify::has_var;
 
 #[derive(Clone, Copy, PartialEq)]
 struct Entry {
@@ -217,11 +216,7 @@ impl Constraint {
     /// (dotty's `addOneBound` and its `tryReplace`).
     fn narrow(&mut self, u: &mut Universe, v: VarId, lo: TypeId, hi: TypeId, checked: TypeId) -> bool {
         if lo == hi {
-            let mut cyclic = false;
-            u.map_type(lo, &mut |u, part| {
-                cyclic |= u.var(part) == Some(v);
-                None
-            });
+            let cyclic = u.any_part(lo, &mut |u, part| u.var(part) == Some(v));
             let open = matches!(u.var(lo), Some(w) if self.vars[w.0 as usize].instance.is_none());
             let tycon = matches!(u.sym_of(lo), Some(s) if !u.type_params(s).is_empty());
             if !cyclic && !open && (!tycon || u.gadt().inferring) {
@@ -234,7 +229,7 @@ impl Constraint {
         self.set(v, lo, hi);
         let ok = hi == ANY
             || match u.var(hi) {
-                Some(w) if self.vars[w.0 as usize].instance.is_none() && !has_var(u, checked) => {
+                Some(w) if self.vars[w.0 as usize].instance.is_none() && !u.has_var(checked) => {
                     let lo_w = self.vars[w.0 as usize].lo;
                     u.is_subtype(checked, lo_w) || self.propagated(u, w, checked, true)
                 }
@@ -322,7 +317,7 @@ impl TypeVars for Constraint {
         let frozen = !self.is_open_var(u, hi) && !self.is_open_var(u, e.hi);
         let hi = if e.hi == ANY {
             hi
-        } else if self.is_open_var(u, hi) && !has_var(u, e.hi) && !u.is_subtype(e.hi, hi) {
+        } else if self.is_open_var(u, hi) && !u.has_var(e.hi) && !u.is_subtype(e.hi, hi) {
             u.intern_type(Type::And(e.hi, hi))
         } else if u.is_subtype(e.hi, hi) || frozen && u.is_subtype_frozen_in(e.hi, hi, self) {
             e.hi

@@ -170,11 +170,8 @@ impl Typer<'_> {
             Type::Method { .. } | Type::Poly { .. } => None,
             Type::ByName(r) => Some(r),
             _ => {
-                let mut depends = false;
-                self.u.map_type(t, &mut |u, x| {
-                    depends |= u.param_ref(x).is_some_and(|(b, _)| binders.contains(&b));
-                    None
-                });
+                let depends =
+                    self.u.any_part(t, &mut |u, x| u.param_ref(x).is_some_and(|(b, _)| binders.contains(&b)));
                 (!depends).then_some(t)
             }
         }

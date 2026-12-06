@@ -62,7 +62,7 @@ impl Typer<'_> {
         }
         self.constraint.rollback(mark);
         self.u.gadt_mut().rollback(gadt_mark);
-        if args.iter().any(|&a| self.types().has_type_var(a)) {
+        if args.iter().any(|&a| self.u.has_var(a)) {
             return true;
         }
 

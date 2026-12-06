@@ -101,14 +101,13 @@ impl Typer<'_> {
         for _ in 0..64 {
             let t = self.zonk(t);
             let mut open = Vec::new();
-            self.u.map_type(t, &mut |u, part| {
+            self.u.for_each_part(t, &mut |u, part| {
                 if let Some(v) = u.var(part)
                     && (v.0 as usize) < fresh
                     && !open.contains(&v)
                 {
                     open.push(v);
                 }
-                None
             });
             if open.is_empty() {
                 return Ok(t);

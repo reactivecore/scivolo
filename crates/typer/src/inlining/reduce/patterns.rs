@@ -32,11 +32,10 @@ impl Reducer<'_, '_> {
                 let tpe = self.i.tpd.tpe(tpt);
                 let mut binds = self.type_binds(tpt);
                 for b in extractor.unwrap_or_default() {
-                    let mut occurs = false;
-                    self.i.u.map_type(tpe, &mut |u, part| {
-                        occurs |= matches!(u.sym_ref(part), Some((None, s)) if s == b);
-                        None
-                    });
+                    let occurs = self
+                        .i
+                        .u
+                        .any_part(tpe, &mut |u, part| matches!(u.sym_ref(part), Some((None, s)) if s == b));
                     if occurs && !binds.contains(&b) {
                         binds.push(b);
                     }

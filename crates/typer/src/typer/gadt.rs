@@ -49,11 +49,6 @@ impl Gadt {
 }
 
 impl TypeOps<'_> {
-    /// Tells whether `t` refers to a type variable.
-    pub fn has_type_var(&mut self, t: TypeId) -> bool {
-        self.u.has_var(t)
-    }
-
     /// Tells whether `t` refers to type `part`.
     pub fn refers_to_type(&mut self, t: TypeId, part: TypeId) -> bool {
         self.u.any_part(t, &mut |_, p| p == part)
