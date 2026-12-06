@@ -3,9 +3,9 @@
 //! Applications of closures reduced to the closures' bodies, the arguments bound to the
 //! parameters, the type arguments to aliases (dotty's `BetaReduce`, without anonymous classes).
 
-use super::copy::TreeTypeMap;
 use super::purity::{PURE, at_least};
 use super::{Inlining, Unsupported};
+use crate::tpd::TreeTypeMap;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::constant::Constant as C;

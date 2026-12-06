@@ -3,10 +3,10 @@
 //! Proxies of inline arguments, and the trees standing for bound parameters in an expansion
 //! (dotty's `paramBindingDef`, and the parameter case of the inliner's tree map).
 
-use super::copy::TreeTypeMap;
 use super::expand::Expansion;
 use super::{Inlining, Unsupported};
 use crate::defn::INLINE_PARAM;
+use crate::tpd::TreeTypeMap;
 use crate::tpd::{TNodeId, Tree as T};
 use names::{name_kinds, nme};
 use rustc_hash::FxHashMap;

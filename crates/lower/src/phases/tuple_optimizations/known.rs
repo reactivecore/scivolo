@@ -8,11 +8,11 @@ use super::elements::MAX_TUPLE_ARITY;
 use crate::Lower;
 use crate::definitions::applied;
 use crate::phases::eval_once::{eval_once, is_stable_path};
-use crate::phases::tree_copy::{Copier, copy};
+use crate::phases::tree_copy::copy;
 use names::nme;
 use syntax::ast::Span;
 use tasty::{SymbolId, TypeId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{TNodeId, Tree, TreeTypeMap};
 
 /// A value evaluated once (dotty's `evalOnce`): the expression itself if it is idempotent, else
 /// `val ev$N` of it.
@@ -34,7 +34,7 @@ impl Once {
         if let Some((ev, _)) = self.def {
             return l.ident(ev, Span::NONE);
         }
-        let mut copier = Copier { syms: Default::default(), from: self.owner, to: self.owner };
+        let mut copier = TreeTypeMap::changing_owner(self.owner, self.owner);
         let copied = copy(l, &mut copier, self.expr).unwrap_or(self.expr);
         self.copies.push(copied);
         copied

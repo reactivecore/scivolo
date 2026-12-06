@@ -5,7 +5,7 @@
 
 use super::Reducer;
 use crate::inlining::Unsupported;
-use crate::inlining::copy::TreeTypeMap;
+use crate::tpd::TreeTypeMap;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::TName;
