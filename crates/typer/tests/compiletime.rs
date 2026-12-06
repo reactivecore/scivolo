@@ -238,6 +238,29 @@ fn type_check_errors_of_a_failing_inline_candidate() {
     assert_eq!(actual.matches("testing.Error$.apply").count(), 1, "not one error");
 }
 
+/// `typeCheckErrors` of a library's inline derivation whose `summonInline` finds nothing
+/// (`inl.Sc` of `tests/inlined/lib/Lib.scala`).
+const LIBRARY_DERIVATION: &str = "import scala.compiletime.testing.typeCheckErrors\nimport inl.Sc\n\
+    case class Unknown(s: String)\n\
+    object O { def e = typeCheckErrors(\"Sc.derived[Unknown]\") }\n";
+
+#[test]
+fn type_check_errors_of_an_error_in_library_code() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    jars.push(root.join("tests/inlined/lib/lib.jar"));
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", LIBRARY_DERIVATION), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let error =
+        ["#String:\"Could not find Sc for type Unknown\"", "#String:\"\"", "#Int:\"57\"", "ErrorKind$.Typer"];
+    assert!(error.iter().all(|e| actual.contains(e)), "typeCheckErrors without the error: {actual}");
+    assert_eq!(actual.matches("testing.Error$.apply").count(), 1, "not one error");
+}
+
 #[test]
 fn compiletime_refusals() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));

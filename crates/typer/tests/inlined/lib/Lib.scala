@@ -111,3 +111,9 @@ object Shared:
 object SelfRef:
   val a = 1
   def get: Int = SelfRef.a
+
+@annotation.implicitNotFound("Could not find Sc for type ${T}")
+trait Sc[T]
+
+object Sc:
+  inline def derived[T]: Sc[T] = compiletime.summonInline[Sc[T]]

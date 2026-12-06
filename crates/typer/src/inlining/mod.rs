@@ -22,6 +22,7 @@ mod copied_quote_tags;
 mod copy;
 mod copy_classes;
 mod erased;
+mod error_sources;
 mod expand;
 mod host;
 mod implicit_args;
@@ -154,6 +155,12 @@ pub struct Inlining<'a> {
     pub refusals: Vec<Unsupported>,
     /// The reason of each macro expansion refused, by the span of its splice.
     pub macro_refusals: Vec<(Span, String)>,
+    /// The library inline methods whose bodies are being expanded, outermost first, with their
+    /// definitions.
+    expanding: Vec<(SymbolId, TNodeId)>,
+    /// The library inline method whose source holds each error reported in inlined library code,
+    /// by the error's span; `None` where bodies of several sources contain it.
+    error_sources: Vec<(Span, Option<SymbolId>)>,
 }
 
 impl AsMut<Tpd> for Inlining<'_> {
@@ -204,6 +211,8 @@ impl<'a> Inlining<'a> {
             in_macro_result: false,
             refusals: Vec::new(),
             macro_refusals: Vec::new(),
+            expanding: Vec::new(),
+            error_sources: Vec::new(),
         }
     }
 }
