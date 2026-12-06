@@ -73,7 +73,7 @@ impl Universe {
         let name = name.strip_suffix('$').unwrap_or(&name);
         let jdk_package = name.starts_with("java.") || name.starts_with("javax.");
         let library_build =
-            !self.jdk_jars.is_empty() && !self.javalib_sources() || self.uses_java_classfiles();
+            !self.class_path.jdk_jars.is_empty() && !self.javalib_sources() || self.uses_java_classfiles();
         super::jdk::RENAMED.iter().any(|&(_, jdk)| jdk == name)
             || self.is_from_jdk_jars(c)
             || jdk_package && library_build

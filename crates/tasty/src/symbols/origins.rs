@@ -18,11 +18,25 @@ pub enum ClassOrigin {
     EarlierRun,
 }
 
+/// The roles of class path entries other than the library's: the JDK's jars, the jar compiled in
+/// the same run, the classes of an earlier run.
+#[derive(Clone, Default)]
+pub struct ClassPathRoles {
+    /// Whether javalib's members that JDK 17 lacks are left out where only the JDK API's are seen.
+    pub jdk_17_view: bool,
+    /// The indices of the jars whose classes stand for the JDK's.
+    pub jdk_jars: std::ops::Range<usize>,
+    /// The jar whose classes are compiled in the same run as the sources, if one is.
+    pub same_run_jar: Option<usize>,
+    /// The class path entry holding the classes an earlier run compiled from the sources.
+    pub earlier_run_entry: Option<usize>,
+}
+
 impl Universe {
     /// Makes class path entry `entry` (an index) hold the classes an earlier run compiled from
     /// the sources, as when files suspended on the run's macros are compiled again.
     pub fn set_earlier_run_entry(&mut self, entry: usize) {
-        self.earlier_run_entry = Some(entry);
+        self.class_path.earlier_run_entry = Some(entry);
     }
 
     /// Determines the file class `c` is read from; none for a class of the run's Scala sources
@@ -60,7 +74,7 @@ impl Universe {
 
     /// The origin of file `file` of class path entry `entry`.
     fn entry_origin(&self, entry: usize, file: String) -> ClassOrigin {
-        match self.earlier_run_entry {
+        match self.class_path.earlier_run_entry {
             Some(earlier) if entry == earlier => ClassOrigin::EarlierRun,
             Some(earlier) if entry > earlier => ClassOrigin::Entry { entry: entry - 1, file },
             _ => ClassOrigin::Entry { entry, file },

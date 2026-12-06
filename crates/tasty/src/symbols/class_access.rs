@@ -61,6 +61,6 @@ impl Universe {
     fn has_access_modifier(&self, c: SymbolId) -> bool {
         let flags = self.symbol(c).flags;
         let modifiers = [PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified];
-        modifiers.iter().any(|&f| flags.has(f)) || self.access_qualifiers.contains_key(&c)
+        modifiers.iter().any(|&f| flags.has(f)) || self.annotations.access_qualifiers.contains_key(&c)
     }
 }

@@ -8,14 +8,17 @@ use super::Resolution;
 use super::shapes::{formal_at, unblocked_all};
 use crate::ctx::Ctx;
 use crate::defn::TUPLE;
-use crate::typer::Typer;
+use crate::typer::{Refusal, Typer};
 use syntax::ast::{NodeId, Tree};
 use tasty::{SymbolId, Type, TypeId};
 
 /// Why a function argument with parameter types is not resolved when only some alternatives
 /// take it as a function of one tuple, as `(x: Int, s: String) => x` against `Int => Int` and
 /// `((Int, String)) => Int`.
-const TUPLED_BESIDE_OTHERS: &str = "tupled function argument with parameter types beside other formals";
+const TUPLED_BESIDE_OTHERS: Refusal =
+    Refusal::gap("tupled function argument with parameter types beside other formals");
+/// Why a tupled function argument is not resolved against a formal that is a type parameter.
+pub const TUPLED_TYPE_PARAM: Refusal = Refusal::gap("tupled function argument against a type parameter");
 
 impl Resolution {
     /// Finds the type `((A, B)) => ?` that function argument `arg` at position `i`, of parameters
@@ -30,7 +33,7 @@ impl Resolution {
         (arg, i): (NodeId, usize),
         alts: &[SymbolId],
         ctx: Ctx,
-    ) -> Result<Option<TypeId>, &'static str> {
+    ) -> Result<Option<TypeId>, Refusal> {
         let arg = unblocked_all(t.ast, arg);
         let Tree::Function { args, mods: None, .. } = *t.ast.tree(arg) else { return Ok(None) };
         let params = t.ast.items(args).to_vec();
@@ -68,24 +71,20 @@ impl Resolution {
             _ => {}
         }
 
-        let tuple = t.resolve_full_name(&format!("{TUPLE}{}", params.len()), true).ok_or("tuple class")?;
+        let name = format!("{TUPLE}{}", params.len());
+        let tuple = t.resolve_full_name(&name, true).ok_or(Refusal::gap("tuple class"))?;
         let tuple = crate::defn::applied(t.u, tuple, declared);
         let unknown = t.u.intern_type(Type::Wildcard(None));
-        t.function_of(vec![tuple, unknown]).map(Some)
+        Ok(Some(t.function_of(vec![tuple, unknown])?))
     }
 }
 
 /// Checks whether parameter type `p` of a unary function formal of `alt` is a tuple of as many
 /// elements as `declared`, each conforming to its type (dotty's `ptIsCorrectProduct`).
-fn correct_product(
-    t: &mut Typer,
-    alt: SymbolId,
-    p: TypeId,
-    declared: &[TypeId],
-) -> Result<bool, &'static str> {
+fn correct_product(t: &mut Typer, alt: SymbolId, p: TypeId, declared: &[TypeId]) -> Result<bool, Refusal> {
     let p = t.zonk(p);
     if t.u.sym_of(p).is_some_and(|s| t.u.symbol(s).owner == Some(alt)) {
-        return Err("tupled function argument against a type parameter");
+        return Err(TUPLED_TYPE_PARAM);
     }
     let Ok(p) = t.fully_defined(p) else { return Ok(false) };
     let tpe = t.u.dealias(p);

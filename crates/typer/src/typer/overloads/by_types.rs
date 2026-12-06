@@ -4,17 +4,16 @@
 //! single abstract method type (dotty's `narrowByTypes` in the `SAMType` case of
 //! `resolveOverloaded1`).
 
+use super::alternatives::DEPENDENT;
 use super::compatible::{compatible, is_compatible};
 use super::normalized::{mentions_params, normalized};
 use super::poly_instances::poly_instance;
 use super::{Resolution, UNDECIDED};
-use crate::typer::{Pt, Typer};
+use crate::typer::{Pt, Refusal, Typer};
 use tasty::{MAX_IMPLEMENTED_ARITY, SymbolId, TypeId};
 
-/// Why a method whose parameter types depend on its parameters is not compared.
-const DEPENDENT: &str = "overloads with dependent parameters";
 /// Why a method that takes fewer arguments by defaults is not compared with a function type.
-const DEFAULTS: &str = "overloaded method with default arguments against a function type";
+const DEFAULTS: Refusal = Refusal::gap("overloaded method with default arguments against a function type");
 
 impl Resolution {
     /// Finds the methods of `alts` that apply to arguments of the parameter types of the expected
@@ -25,7 +24,7 @@ impl Resolution {
         t: &mut Typer,
         alts: &[SymbolId],
         views: bool,
-    ) -> Result<Option<Vec<SymbolId>>, &'static str> {
+    ) -> Result<Option<Vec<SymbolId>>, Refusal> {
         let Some((params, result)) = self.sam_of_pt(t)? else { return Ok(None) };
         let mut taking = Vec::new();
         for &s in alts {
@@ -42,7 +41,7 @@ impl Resolution {
 
     /// Finds the parameter and result types of the expected type if it is a function or single
     /// abstract method type (dotty's `SAMType`).
-    fn sam_of_pt(self, t: &mut Typer) -> Result<Option<(Vec<TypeId>, TypeId)>, &'static str> {
+    fn sam_of_pt(self, t: &mut Typer) -> Result<Option<(Vec<TypeId>, TypeId)>, Refusal> {
         let Pt::Type(p) = self.pt else { return Ok(None) };
         if let Some(parts) = (0..=MAX_IMPLEMENTED_ARITY).find_map(|n| t.function_parts(p, n)) {
             return Ok(Some(parts));
@@ -64,7 +63,7 @@ impl Resolution {
         (s, tp): (SymbolId, TypeId),
         (args, result): (&[TypeId], TypeId),
         views: bool,
-    ) -> Result<bool, &'static str> {
+    ) -> Result<bool, Refusal> {
         let instance = poly_instance(t, tp, s, false);
         let Some(m) = t.u.method(instance) else { return Ok(false) };
         let (binder, mut formals, mut rest, params) =
