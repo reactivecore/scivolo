@@ -119,19 +119,21 @@ impl Universe {
 }
 
 /// Computes remembered result `value` again, unless another is being computed again, and panics
-/// if the result differs where it would have been kept; restores how often the comparison owner
-/// was asked for.
+/// if the result differs where it would have been kept; restores the budgets, the GADT constraint,
+/// the cyclic base class, the placeholder reads and how often the comparison owner was asked for.
 fn check_again<V: PartialEq + Debug>(u: &mut Universe, value: &V, compute: impl FnOnce(&mut Universe) -> V) {
     if u.checking_memo {
         return;
     }
-    let (before, reads) = (effects(u), u.owner_reads);
+    let (before, reads, budgets) = (effects(u), u.owner_reads, u.budgets);
+    let (gadt, cyclic, placeholders) = (u.gadt.clone(), u.cyclic_base_class, u.placeholder_reads.clone());
     u.checking_memo = true;
     let again = compute(u);
     u.checking_memo = false;
 
     let kept = effects(u) == before && !u.budgets.refused() && !u.gadt.is_narrowing();
-    u.owner_reads = reads;
+    (u.owner_reads, u.budgets, u.gadt) = (reads, budgets, gadt);
+    (u.cyclic_base_class, u.placeholder_reads) = (cyclic, placeholders);
     assert!(!kept || again == *value, "a remembered result {value:?} differs from its computation {again:?}");
 }
 
@@ -149,5 +151,32 @@ fn effects(u: &Universe) -> MemoEffects {
         opaque_lifts: u.budgets.opaque_lifts,
         base_type_cuts: u.budgets.base_type_cuts,
         reductions: (u.budgets.reductions_left, u.budgets.reductions_exhausted),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CHECKED_HIT_INTERVAL, remembered};
+    use crate::{SymbolId, TypeId, Universe};
+
+    #[test]
+    fn computing_a_remembered_result_again_leaves_the_universe_as_a_hit_does() {
+        let mut u = Universe::empty();
+        let key = (TypeId(0), SymbolId(0));
+        remembered(&mut u, |u| &mut u.base_types, key, |_| None);
+
+        for _ in 0..CHECKED_HIT_INTERVAL {
+            let again = |u: &mut Universe| {
+                u.budgets.subtype_steps += 1;
+                u.budgets.subtypes_exhausted = true;
+                u.cyclic_base_class = Some(SymbolId(0));
+                u.gadt.set_narrowing();
+                None
+            };
+            assert_eq!(remembered(&mut u, |u| &mut u.base_types, key, again), None);
+        }
+
+        assert_eq!(u.budgets.subtype_steps, 0);
+        assert!(!u.budgets.refused() && u.cyclic_base_class.is_none() && !u.gadt.is_narrowing());
     }
 }
