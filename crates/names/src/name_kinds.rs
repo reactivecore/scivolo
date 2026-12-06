@@ -52,6 +52,12 @@ pub const WILDCARD_PARAM: &str = "_$";
 /// The separator of a by-name implicit's dictionary name `$_lazy_implicit_$N` (dotty's
 /// `LazyImplicitName`).
 pub const LAZY_IMPLICIT: &str = "$_lazy_implicit_$";
+/// The separator of a context closure's parameter name (dotty's `ContextFunctionParamName`):
+/// `contextual$N`, or one named after its expected type's parameter, spelled as that.
+pub const CONTEXTUAL: &str = "contextual$";
+/// The separator of the name `canThrow$N` of a `try`'s `CanThrow` capability (dotty's
+/// `CanThrowEvidenceName`).
+pub const CAN_THROW: &str = "canThrow$";
 
 /// Builds the expanded name `prefix$$name` (dotty's `ExpandedName`).
 pub fn expanded(prefix: &str, name: &str) -> String {

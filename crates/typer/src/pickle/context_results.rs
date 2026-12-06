@@ -1,18 +1,34 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/transform/ContextFunctionResults.scala
 //! The `ContextResultCount` annotation `PostTyper` gives a method whose right-hand side is a
-//! context closure (dotty's `annotateContextResults`).
+//! context closure (dotty's `annotateContextResults`), and the names of context closures'
+//! parameters.
 
+use super::names::local_name;
 use super::{Refusal, TreePickler};
 use crate::defn::type_ref;
 use crate::tpd::{TNodeId, Tree as T, context_result_count};
-use names::nme;
+use names::{name_kinds, nme};
 use syntax::ast::Span;
 use tasty::SymbolId;
 use tasty::defn::CONTEXT_RESULT_COUNT;
 use tasty::tags::{ANNOTATION, APPLY, INTconst, NEW, SELECTin};
+use tasty::write::Name;
 
 impl TreePickler<'_> {
+    /// Determines the name of local definition `s`: of a context closure parameter named after its
+    /// expected type's parameter `p` the unique name `p` with separator `contextual$` (dotty's
+    /// `ContextFunctionParamName`), else `local_name`'s.
+    pub fn def_name(&self, s: SymbolId) -> Name {
+        match self.tpd.context_param(s) {
+            Some(num) => {
+                let under = Box::new(Name::utf8(&self.u.symbol(s).name));
+                Name::Unique { under, sep: name_kinds::CONTEXTUAL.to_owned(), num }
+            }
+            None => local_name(self.u, s),
+        }
+    }
+
     /// Writes `@ContextResultCount(n)` for method `sym` of definition `method` if its right-hand
     /// side nests `n > 0` context closures, but for an anonymous function (dotty's
     /// `annotateContextResults`); its positions come before those of the method's children.

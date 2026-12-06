@@ -3,6 +3,7 @@
 
 mod build;
 mod children;
+mod context_params;
 mod envelope;
 mod for_maps;
 mod format_views;
@@ -53,6 +54,8 @@ pub struct Tpd {
     quote_tags: FxHashMap<TNodeId, Vec<(TypeId, TypeId)>>,
     format_views: FxHashMap<TNodeId, Vec<(Target, FormatView)>>,
     pattern_givens: FxHashMap<SymbolId, SymbolId>,
+    /// The number of each context closure parameter named after its expected type's parameter.
+    context_params: FxHashMap<SymbolId, u32>,
     annotations: FxHashMap<SymbolId, Vec<TNodeId>>,
     /// The annotation trees of the sealed classes defined in quotes, with their `@Child`s.
     quote_annotations: FxHashMap<SymbolId, Vec<TNodeId>>,

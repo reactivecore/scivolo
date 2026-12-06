@@ -25,7 +25,7 @@ fn push_full_name(u: &Universe, s: SymbolId, out: &mut String) {
         name.len() > 2 && name.starts_with('$') && name.ends_with('$') && digits(&name[1..name.len() - 1]);
     let name = match name.as_str() {
         "<:<$" if u.symbol(s).kind == Kind::Class => "$:$$",
-        n if n.strip_prefix("contextual$").is_some_and(digits) => "",
+        n if n.strip_prefix(names::name_kinds::CONTEXTUAL).is_some_and(digits) => "",
         _ if unique => &name[..name.len() - 1],
         _ => name.as_str(),
     };

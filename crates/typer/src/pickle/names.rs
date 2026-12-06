@@ -50,13 +50,24 @@ pub fn inline_accessor_name(u: &Universe, s: SymbolId) -> Option<Name> {
 }
 
 /// The separators of dotty's unique name kinds, longest first.
-const UNIQUE_SEPARATORS: [&str; 8] =
-    [name_kinds::LAZY_IMPLICIT, "evidence$", "contextual$", "$proxy", "$given", "ev$", "_$", "$"];
+const UNIQUE_SEPARATORS: [&str; 9] = [
+    name_kinds::LAZY_IMPLICIT,
+    name_kinds::CONTEXTUAL,
+    "evidence$",
+    name_kinds::CAN_THROW,
+    "$proxy",
+    "$given",
+    "ev$",
+    "_$",
+    "$",
+];
 
 /// The separators of dotty's unique name kinds whose names it makes only without a prefix:
 /// `LazyImplicitName`'s `$_lazy_implicit_$1`, `ContextBoundParamName`'s `evidence$1`,
-/// `TempResultName`'s `ev$1` and `WildcardParamName`'s `_$1`.
-const UNPREFIXED_SEPARATORS: [&str; 4] = [name_kinds::LAZY_IMPLICIT, "evidence$", "ev$", "_$"];
+/// `CanThrowEvidenceName`'s `canThrow$1`, `TempResultName`'s `ev$1` and `WildcardParamName`'s
+/// `_$1`.
+const UNPREFIXED_SEPARATORS: [&str; 5] =
+    [name_kinds::LAZY_IMPLICIT, "evidence$", name_kinds::CAN_THROW, "ev$", "_$"];
 
 /// The name of definition `s` of a quote: a default getter's or a unique name if it ends in
 /// `$default$` or one of dotty's unique separators and a number, and if read from TASTy, its name
@@ -201,7 +212,7 @@ impl TreePickler<'_> {
             return Name::utf8(jdk);
         }
         match (self.is_defined_here(s), derived_name(&sym.name)) {
-            (true, _) => local_name(self.u, s),
+            (true, _) => self.def_name(s),
             (false, Some(getter @ Name::DefaultGetter(..))) => getter,
             (false, _) => sym_name(self.u, s),
         }

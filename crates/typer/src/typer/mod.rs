@@ -532,8 +532,9 @@ pub struct Typer<'a> {
     /// The functions of polymorphic function values, whose results may refer to their
     /// parameters, with the binder and parameter names of an expected `apply` whose result does.
     pub poly_closures: FxHashMap<NodeId, Option<(tasty::Binder, Vec<tasty::NameId>)>>,
-    /// The parameters of context closures named after an expected `apply`'s, not in scope.
-    pub hidden_params: FxHashSet<NodeId>,
+    /// The parameters of context closures named after an expected `apply`'s, not in scope, with
+    /// their unique numbers.
+    pub hidden_params: FxHashMap<NodeId, u32>,
     /// The override checks of the classes with macro annotations, which check for unimplemented
     /// members once the annotations expanded.
     pub macro_annotated: Vec<overrides::OverrideChecks>,
@@ -702,7 +703,7 @@ impl<'a> Typer<'a> {
             opaque_ascriptions: FxHashSet::default(),
             dynamic_lhs: None,
             poly_closures: FxHashMap::default(),
-            hidden_params: FxHashSet::default(),
+            hidden_params: FxHashMap::default(),
             macro_annotated: Vec::new(),
             val_param_checks: Vec::new(),
             refchecks_errors: Vec::new(),

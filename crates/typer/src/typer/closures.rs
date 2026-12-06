@@ -100,7 +100,11 @@ impl Typer<'_> {
             self.syms.closure_syms.push(sym);
             let site = super::settled_params::ClosureParam { closure: id, param: p, index: i, ctx };
             self.syms.closure_params.insert(sym, site);
-            entries.push((if self.hidden_params.contains(&p) { format!("`{text}`") } else { text }, sym));
+            let hidden = self.hidden_params.get(&p).copied();
+            if let Some(num) = hidden {
+                self.tpd.mark_context_param(sym, num);
+            }
+            entries.push((if hidden.is_some() { format!("`{text}`") } else { text }, sym));
             param_types.push(tpe);
             let span = self.ast.span(p);
             param_trees.push(self.build().val_def(sym, tpt, None, span));
