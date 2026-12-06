@@ -631,6 +631,22 @@ fn library_inline_bodies_pickle_as_dotty_s() {
     assert!(output.as_deref().is_none_or(|o| o == "9\n"), "{output:?}");
 }
 
+/// The closures of tests/jvm/tastylib/erasedlib/use.scala passed for context function parameters
+/// read from lib.scala's TASTy have the `@ErasedParam` of their parameters without position, as
+/// dotty's: dotty-Use.tasty from `scala-cli --power compile -S 3.9.0 -O -sourceroot -O $PWD` of
+/// lib.scala, then use.scala against it, at the repository's root (#686).
+#[test]
+fn library_erased_context_params_pickle_as_dotty_s() {
+    let out = root().join("tmp/jvm-test/erasedlib");
+    let _ = std::fs::remove_dir_all(&out);
+    let (lib, user) = (out.join("lib"), out.join("use"));
+    compile_fixture("erasedlib", &lib, &[], "lib");
+    compile_fixture("erasedlib", &user, &["--cp", lib.to_str().expect("a path")], "use");
+    let ours = std::fs::read(user.join("Use.tasty")).expect("our TASTy");
+    let theirs = std::fs::read(root().join("tests/jvm/tastylib/erasedlib/dotty-Use.tasty")).expect("dotty's");
+    assert!(trees_and_flags(&ours) == trees_and_flags(&theirs), "Use.tasty differs from dotty's");
+}
+
 /// The macros of tests/jvm/tastylib/macrodefs/lib.scala pickle their splices and quotes as
 /// `SPLICE` and `QUOTE` trees, as does the inline method of `Quoting`, and the types of `Impl`
 /// share `scala.quoted` as dotty does: `Mac.tasty`, `Quoting.tasty` and `Impl.tasty` are dotty's,
