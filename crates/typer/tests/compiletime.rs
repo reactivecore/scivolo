@@ -65,6 +65,12 @@ const CASES: &[(&str, &str)] = &[
          object O { def f(using Sh[Int]) = 1; def g = testing.typeCheckErrors(\"f\") }",
         "typeCheckErrors of code with errors it cannot list",
     ),
+    (
+        "object a { class Box }; object b { class Box }; \
+         @annotation.implicitNotFound(\"Sh of ${A} and ${B}\") trait Sh[A, B]; \
+         object O { def g = testing.typeCheckErrors(\"summon[Sh[a.Box, b.Box]]\") }",
+        "typeCheckErrors of code with errors it cannot list",
+    ),
 ];
 
 /// Calls of `typeChecks` whose code an attempt undone in it refused, with their answers.
@@ -251,7 +257,8 @@ const LOCAL_CLASSES: [(&str, &str); 4] = [
 fn type_check_errors_naming_local_classes() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let jars = library_jars(&root.join("../../ref/libs"));
-    if jars.iter().any(|j| !j.exists()) {
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
         return;
     }
     let mut failures = Vec::new();
