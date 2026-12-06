@@ -230,6 +230,11 @@ pub const PROGRAMS: &[Program] = &[
     program("closures", "Closures", "closures run on the JVM"),
     program("concat", "Concat", "concatenations run on the JVM"),
     program("trycatch", "Trycatch", "trycatch runs on the JVM"),
+    program(
+        "catchnestedbinds",
+        "catchnestedbinds",
+        "catch cases binding a binding of `_`, on which dotty's backend crashes (upstream bug 59)",
+    ),
     program("matches", "Matches", "matches run on the JVM"),
     program("manylambdas", "Manylambdas", "manylambdas run on the JVM"),
     program("lazyvals", "Lazyvals", "lazyvals run on the JVM"),
@@ -664,6 +669,16 @@ pub const PROGRAMS: &[Program] = &[
         "refinedimplicitimports",
         "refinedimplicitimports",
         "implicits imported from a value of an anonymous class",
+    ),
+    program(
+        "paramforwarders",
+        "paramforwarders",
+        "static forwarders to library parameter accessors, and not hidden by a trait's private method",
+    ),
+    program(
+        "catchbinds",
+        "catchbinds",
+        "catch cases binding an extractor, an alternative or a nested binding: one fallback match",
     ),
     program(
         "patterntypecases",

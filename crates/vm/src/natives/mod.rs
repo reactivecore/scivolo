@@ -35,6 +35,7 @@ pub use services::{constructible, is_load, provider_error, provider_names};
 pub use threads::interrupt_thread;
 pub use unwind::{StackWalk, element_ip_index, element_names, element_position, may_build_throwable};
 
+use crate::error::{Gap, Link};
 use crate::interp::Flow;
 use crate::interp::code::Num;
 use crate::linktime;
@@ -65,7 +66,7 @@ impl Native {
             #[cfg(not(portable))]
             Native::Rust(f) => f(vm, args),
             Native::C(f) if f.blocking => vm.call_blocking(f, args),
-            Native::C(f) => ffi::call(f, args),
+            Native::C(f) => ffi::call(f, args).map_err(|g| vm.gap(g).into()),
             Native::Property(name) => vm.property_value(name),
             #[cfg(portable)]
             Native::New(class, service) => {
@@ -84,8 +85,8 @@ impl Vm {
     /// Calls the C function at `addr`, whose NIR function type is `ty`.
     pub fn call_c(&mut self, addr: usize, ty: nir::TypeId, args: &[u64]) -> Flow {
         match ffi::foreign(&self.world.pool, ty, addr) {
-            Some(f) => ffi::call(&f, args),
-            None => Err(VmError::Unsupported(format!("call of C function pointer {addr:#x}")).into()),
+            Some(f) => ffi::call(&f, args).map_err(|g| self.gap(g).into()),
+            None => Err(VmError::Link(Link::CFunctionPointer(addr)).into()),
         }
     }
 
@@ -109,18 +110,18 @@ impl Vm {
                     _ => None,
                 };
                 let Some(found) = found else {
-                    return Err(VmError::Unsupported(format!("native {}", self.world.name(g))).into());
+                    return Err(VmError::Link(Link::Native(self.world.name(g))).into());
                 };
                 self.variadics.insert(g, found);
                 found
             }
         };
-        ffi::variadic::call(addr, named, args, ret).ok_or_else(|| {
-            let kinds: Vec<String> = args.iter().map(|(_, n)| format!("{n:?}")).collect();
-            let what =
-                format!("variadic call of {} with ({}) -> {ret:?}", self.world.name(g), kinds.join(", "));
-            VmError::Unsupported(what).into()
-        })
+        if let Some(result) = ffi::variadic::call(addr, named, args, ret) {
+            return Ok(result);
+        }
+        let kinds: Vec<String> = args.iter().map(|(_, n)| format!("{n:?}")).collect();
+        let sig = format!("{} with ({}) -> {ret:?}", self.world.name(g), kinds.join(", "));
+        Err(self.gap(Gap::Variadic(sig)).into())
     }
 
     /// The address of the C variable declared by `g`.
@@ -128,7 +129,7 @@ impl Vm {
         let sig = self.world.pool.member_sig(g).unwrap_or_default();
         demangle::extern_name(sig)
             .and_then(|name| ffi::variable(self, &name))
-            .ok_or_else(|| VmError::Unsupported(format!("extern variable {}", self.world.name(g))))
+            .ok_or_else(|| VmError::Link(Link::ExternVariable(self.world.name(g))))
     }
 
     /// The native implementation of `g`, if the VM provides one.

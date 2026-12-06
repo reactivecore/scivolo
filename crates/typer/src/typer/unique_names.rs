@@ -40,19 +40,18 @@ impl UniqueOrder {
 }
 
 impl Typer<'_> {
-    /// Makes `prefix` followed by the next number for it in the file of `span`.
-    pub fn fresh_name(&mut self, span: Span, prefix: &str) -> Name {
+    /// Makes `under`, separator `sep` and the next number for both in the file of `span`.
+    pub fn fresh_name(&mut self, span: Span, under: &str, sep: &'static str) -> Name {
         let file = self.file_of(span);
-        self.fresh.next_in(file, self.names, prefix)
+        self.fresh.next_unique(file, self.names, under, sep)
     }
 
     /// Takes the next number of a context closure parameter named `name` in the file of `span`
     /// (dotty's `ContextFunctionParamName.fresh(name)`).
     pub fn context_param_number(&mut self, span: Span, name: &str) -> u32 {
-        let prefix = format!("{name}{}", names::name_kinds::CONTEXTUAL);
-        let fresh = self.fresh_name(span, &prefix);
-        let text = self.text(fresh);
-        text[prefix.len()..].parse().expect("a fresh name ends in its number")
+        let fresh = self.fresh_name(span, name, names::name_kinds::CONTEXT_FUNCTION_PARAM);
+        let made = self.names.made_unique(self.text(fresh)).expect("a fresh name is made unique");
+        made.num
     }
 
     /// Meets the names of the pattern definition the namer enters at `stat`, if any.

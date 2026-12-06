@@ -1,6 +1,6 @@
 use super::{Flow, FuncId};
 use crate::class::ClassId;
-use crate::{Vm, VmError};
+use crate::{Gap, Link, Vm, VmError};
 use nir::{DefnKind, GlobalId, StrId, Type, TypeId};
 
 /// Where methods of class `cls` are looked up: its class chain, then the traits of each class
@@ -122,7 +122,7 @@ impl Vm {
         };
         let Some(target) = target else {
             let what = format!("{}::{}", self.class_name(cls), self.world.pool.str(sig));
-            return Err(VmError::Unsupported(format!("no method {what}")).into());
+            return Err(VmError::Link(Link::NoMethod(what)).into());
         };
         let f = self.func(target)?;
         self.classes.vtables.insert((cls, sig), f);
@@ -166,7 +166,7 @@ impl Vm {
             return Ok(false);
         }
         let Some(target) = self.class_of_type(ty)? else {
-            return Err(VmError::Unsupported("type test against a non-class type".into()).into());
+            return Err(self.gap(Gap::NonClassTypeTest).into());
         };
         Ok(self.is_subclass(self.class_of(obj), target))
     }

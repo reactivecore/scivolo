@@ -79,7 +79,7 @@ impl Expansion<'_, '_> {
                     self.outer_select((start, last_cls), (cls, qt), last_level - level, seen)
                 }
                 (None, None) => {
-                    let mut m = super::copy::TreeTypeMap {
+                    let mut m = crate::tpd::TreeTypeMap {
                         old_owner: Some(self.owner),
                         new_owner: Some(proxy),
                         ..Default::default()

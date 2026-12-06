@@ -3,8 +3,8 @@
 //! The implicit searches of `quotes.reflect`, which the typer answers between runs of the
 //! expansion (`Implicits.search`), and `CompilationInfo`.
 
-use super::Fallible;
 use super::decode::symbol;
+use super::{Fallible, Refusal};
 use crate::host::Host;
 use tasty::tags::{GIVEN, IMPLICIT};
 use tasty::{Kind, SymbolId, Type, TypeId};
@@ -22,7 +22,7 @@ pub struct FromTyper {
 }
 
 /// The refusal that stops a run asking for a search.
-pub const SEARCH: &str = "an implicit search the typer answers";
+pub const SEARCH: Refusal = Refusal::gap("an implicit search the typer answers");
 
 impl Host {
     pub fn is_while_typing(&self) -> bool {
@@ -41,7 +41,8 @@ impl Host {
     /// The givens and implicits of the owners are in scope, inside them those of each quote at
     /// its hole, by nested scope.
     pub fn search(&mut self, pt: TypeId, owner: i32, rest: Vec<i32>) -> Fallible<Vec<i32>> {
-        const REFUSED: &str = "an implicit search inside a quote or owner that may define candidates";
+        const REFUSED: Refusal =
+            Refusal::gap("an implicit search inside a quote or owner that may define candidates");
         let (&n, rest) = rest.split_first().ok_or(super::decode::NO_ARGUMENTS)?;
         let (holes, ignored) =
             rest.split_at_checked(2 * n.max(0) as usize).ok_or(super::decode::NO_ARGUMENTS)?;
@@ -141,63 +142,5 @@ impl Host {
     fn is_given(&self, s: SymbolId) -> bool {
         let flags = self.u.symbol(s).flags;
         flags.has(GIVEN) || flags.has(IMPLICIT)
-    }
-
-    /// Whether `earlier`, a search of an earlier run, is `search`, whose local candidates are
-    /// those of this run in the same scopes and order.
-    fn same_search(&self, earlier: &Search, search: &Search) -> bool {
-        let names = |s: &Search| {
-            let level =
-                |l: &Vec<SymbolId>| l.iter().map(|&d| self.u.symbol(d).name.clone()).collect::<Vec<_>>();
-            s.locals.iter().map(level).collect::<Vec<_>>()
-        };
-        earlier.pt == search.pt && earlier.ignored == search.ignored && names(earlier) == names(search)
-    }
-
-    /// Argument `found` of an earlier run's search with local candidates `earlier`, referring
-    /// to `now`'s instead, at its span.
-    fn relocated(&mut self, found: TNodeId, earlier: &[SymbolId], now: &[SymbolId]) -> Fallible<TNodeId> {
-        if let Some(i) = self.tpd.sym(found).and_then(|s| earlier.iter().position(|&l| l == s))
-            && matches!(self.tpd.tree(found), T::Ident { .. } | T::Select { .. })
-        {
-            let span = self.tpd.span(found);
-            let t = match *self.tpd.tree(found) {
-                T::Ident { name } => {
-                    let tpe = self.reflect().symbol_ref(now[i]);
-                    self.tpd.node(T::Ident { name }, span, Some(tpe), Some(now[i]))
-                }
-                _ => self.reflect().ref_(now[i])?,
-            };
-            self.tpd.get_mut(t).span = span;
-            return Ok(t);
-        }
-        let stale = self.tpd.fold(false, found, &mut |stale, t| {
-            stale || self.tpd.sym(t).is_some_and(|s| earlier.contains(&s))
-        });
-        match stale {
-            true => Err("an implicit argument applying a given of the quote"),
-            false => Ok(found),
-        }
-    }
-
-    fn answered(&mut self, search: Search) -> Fallible<Vec<i32>> {
-        let at = self.typer.searched.iter().position(|(s, _)| self.same_search(s, &search));
-        let answered = match at.map(|k| self.typer.searched[k].clone()) {
-            Some((earlier, Answer::Found(t))) => {
-                let t = self.relocated(t, &earlier.locals.concat(), &search.locals.concat())?;
-                self.typer.searched[at.expect("found")].1 = Answer::Found(t);
-                Some(Answer::Found(t))
-            }
-            answered => answered.map(|(_, a)| a),
-        };
-        match answered {
-            Some(Answer::Found(t)) => Ok(vec![1, self.add_tree(t) as i32]),
-            Some(Answer::Missing) => Ok(vec![0]),
-            Some(Answer::Ambiguous) => Ok(vec![2]),
-            None => {
-                self.typer.wanted.get_or_insert(search);
-                Err(SEARCH)
-            }
-        }
     }
 }

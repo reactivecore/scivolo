@@ -13,7 +13,7 @@ pub fn scala_class(u: &mut Universe, internal: &str) -> Option<SymbolId> {
     let (package, simple) = internal.rsplit_once('/').unwrap_or(("", internal));
     let parts: Vec<&str> = simple.split('$').collect();
     let top = internal.split('$').next().unwrap_or(internal);
-    let jars_or_sources = u.java_classes.as_ref().is_some_and(|c| c.declares(top));
+    let jars_or_sources = u.loaders.java_classes.as_ref().is_some_and(|c| c.declares(top));
     if jars_or_sources || u.jdk_class(top).is_some() {
         return None;
     }

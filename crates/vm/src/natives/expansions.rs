@@ -4,7 +4,7 @@ use super::parking::Expansion;
 use super::quotes::{HOST, MacroArg, QuoteHost, after};
 use crate::interp::{Flow, Unwind};
 use crate::layout::{ARRAY_HEADER, ARRAY_LENGTH};
-use crate::{Vm, VmError, heap};
+use crate::{Internal, Vm, VmError, heap};
 use nir::{GlobalId, StrId};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -16,6 +16,10 @@ const INTERNAL_ERROR: &str = "java.lang.InternalError";
 const ERROR: &str = "java.lang.Error";
 
 const NO_CLASS_DEF: &str = "java.lang.NoClassDefFoundError";
+
+/// Native stack, and frame stack, a macro expansion may use; deeper calls throw
+/// `StackOverflowError`.
+const EXPANSION_STACK: usize = 64 << 20;
 
 /// The prefix of the message of the `InternalError` reporting a feature the VM, or the lowering
 /// of a member from TASTy, does not support.
@@ -92,6 +96,7 @@ impl Vm {
         let quote_host = self.world.top(HOST);
         let made_args = self.world.member(quote_host, "D4argsLAL16java.lang.Object_EO");
         let run = self.run_main_thread(move |vm| {
+            vm.limit_stack(EXPANSION_STACK);
             let host = vm.module(quote_host)? as u64;
             let arr = vm.call_global(made_args, &[host])? as usize;
             let len: i32 = heap::read(arr + ARRAY_LENGTH);
@@ -186,7 +191,7 @@ impl Vm {
     pub fn uninitialized_module(&mut self, name: GlobalId) -> Flow<usize> {
         let message = format!("Could not initialize class {}", self.world.pool.top_name(name));
         self.throw_new_with(NO_CLASS_DEF, &message)?;
-        Err(VmError::Unsupported("throwing NoClassDefFoundError returned".into()).into())
+        Err(VmError::Internal(Internal::Returned("throwing NoClassDefFoundError".into())).into())
     }
 }
 

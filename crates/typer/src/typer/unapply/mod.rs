@@ -16,6 +16,7 @@ mod type_args;
 
 pub use fun::has_errors_since;
 
+use super::refusal::Refusal;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
@@ -63,7 +64,7 @@ impl Typer<'_> {
                 }
                 tree
             }
-            Err(what) => self.unsupported(id, what),
+            Err(what) => self.unsupported(id, what.text),
         }
     }
 }
@@ -71,8 +72,8 @@ impl Typer<'_> {
 impl UnapplyPattern {
     /// Starts pattern `id` with argument patterns `args` against expected type `pt`; refused
     /// without an expected type.
-    fn new(t: &mut Typer<'_>, id: NodeId, args: List, pt: Pt, ctx: Ctx) -> Result<Self, &'static str> {
-        let Pt::Type(sel) = pt else { return Err("extractor without expected type") };
+    fn new(t: &mut Typer<'_>, id: NodeId, args: List, pt: Pt, ctx: Ctx) -> Result<Self, Refusal> {
+        let Pt::Type(sel) = pt else { return Err(Refusal::gap("extractor without expected type")) };
         let args = t.ast.items(args).to_vec();
         let zonked = t.zonk(sel);
         let scrutinee = t.strip_named_tuple(zonked);
@@ -83,7 +84,7 @@ impl UnapplyPattern {
     /// Types the pattern with extractor `fun`: the extractor, the pattern's own type, the
     /// patterns against the extractor's result, then a type test if the own type is narrower
     /// than the expected one.
-    fn run(mut self, t: &mut Typer<'_>, fun: NodeId) -> Result<TNodeId, &'static str> {
+    fn run(mut self, t: &mut Typer<'_>, fun: NodeId) -> Result<TNodeId, Refusal> {
         let retyped = self.retype_tuple_arg_types(t);
         let extractor = match self.extractor(t, fun) {
             Err(fun::ERRONEOUS_EXTRACTOR) => return Ok(self.erroneous(t)),
@@ -114,7 +115,7 @@ impl UnapplyPattern {
             return Ok(tree);
         }
         t.check_reachable_type_test(crate::typer::Pt::Type(sel), own, span.start(), self.ctx);
-        t.type_tested_unapply(self.id, tree, own, sel, self.ctx)
+        t.type_tested_unapply(self.id, tree, own, sel, self.ctx).map_err(Refusal::from)
     }
 
     /// The pattern of an erroneous extractor, an error with its argument patterns typed against

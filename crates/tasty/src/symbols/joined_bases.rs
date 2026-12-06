@@ -27,7 +27,7 @@ impl Universe {
             return Some(x);
         }
         if !self.merging_bases.insert((t, base)) {
-            self.base_type_cuts += 1;
+            self.budgets.base_type_cuts += 1;
             let connective = matches!(self.ty(t), Type::And(..) | Type::Or(..));
             if !connective && self.class_symbol(t).is_some_and(|c| self.symbol(c).tree.is_none()) {
                 self.cyclic_base_class.get_or_insert(base);

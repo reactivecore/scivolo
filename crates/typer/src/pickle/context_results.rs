@@ -23,9 +23,9 @@ impl TreePickler<'_> {
         match self.tpd.context_param(s) {
             Some(num) => {
                 let under = Box::new(Name::utf8(&self.u.symbol(s).name));
-                Name::Unique { under, sep: name_kinds::CONTEXTUAL.to_owned(), num }
+                Name::Unique { under, sep: name_kinds::CONTEXT_FUNCTION_PARAM.to_owned(), num }
             }
-            None => local_name(self.u, s),
+            None => local_name(self.u, self.names, s),
         }
     }
 

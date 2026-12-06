@@ -47,7 +47,7 @@ impl Universe {
                 return self.decl(owner, &jdk);
             }
             let constructor = self.name(name) == names::nme::CONSTRUCTOR;
-            if self.jdk.is_some() && !(constructor && self.enter_jdk_annotation(owner)) {
+            if self.loaders.jdk.is_some() && !(constructor && self.enter_jdk_annotation(owner)) {
                 self.jdk_view(owner, name);
             }
             if self.is_pickled(owner) {
@@ -93,14 +93,14 @@ impl Universe {
     /// A name without any is remembered until the package loses a declaration, unless looking
     /// it up counted a refused class.
     fn class_file_decl(&mut self, pkg: SymbolId, name: NameId) -> Vec<SymbolId> {
-        if self.class_file_misses.contains(&(pkg, name)) {
+        if self.loaders.class_file_misses.contains(&(pkg, name)) {
             return Vec::new();
         }
         let refused = self.refused_lookups();
         let jdk = self.jdk_decl(pkg, name);
         let found = if jdk.is_empty() { self.classpath_decl(pkg, name) } else { jdk };
         if found.is_empty() && self.refused_lookups() == refused {
-            self.class_file_misses.insert((pkg, name));
+            self.loaders.class_file_misses.insert((pkg, name));
         }
         found
     }

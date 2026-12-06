@@ -3,7 +3,7 @@
 //! The definitions macros make: new value and method symbols, fresh names, `ValDef`s, `DefDef`s
 //! and copies of definitions.
 
-use super::Fallible;
+use super::{Fallible, unsupported};
 use crate::host::Host;
 use syntax::ast::TName;
 use tasty::tags::CASE;
@@ -24,7 +24,7 @@ impl Host {
 
     pub fn new_val(&mut self, owner: SymbolId, info: TypeId, flags: u64, name: String) -> Fallible<SymbolId> {
         let owner = self.made_owner(owner);
-        self.reflect().new_term((owner, &name, Kind::Val), info, flags)
+        Ok(self.reflect().new_term((owner, &name, Kind::Val), info, flags)?)
     }
 
     pub fn new_method(
@@ -35,7 +35,7 @@ impl Host {
         name: String,
     ) -> Fallible<SymbolId> {
         let owner = self.made_owner(owner);
-        self.reflect().new_term((owner, &name, Kind::Def), info, flags)
+        Ok(self.reflect().new_term((owner, &name, Kind::Def), info, flags)?)
     }
 
     pub fn new_type_alias(
@@ -46,11 +46,11 @@ impl Host {
         name: String,
     ) -> Fallible<SymbolId> {
         let owner = self.made_owner(owner);
-        self.reflect().new_type_alias((owner, &name), alias, flags)
+        Ok(self.reflect().new_type_alias((owner, &name), alias, flags)?)
     }
 
     pub fn type_def(&mut self, s: SymbolId) -> Fallible<TNodeId> {
-        self.reflect().type_def(s)
+        Ok(self.reflect().type_def(s)?)
     }
 
     /// `Symbol.newBind(owner, name, flags, tpe)`: a pattern variable, `Case` added to `flags`.
@@ -65,7 +65,7 @@ impl Host {
     /// `Bind(s, pattern)`, of the reference to `s`.
     pub fn bind(&mut self, s: SymbolId, pattern: TNodeId) -> Fallible<TNodeId> {
         if !self.u.symbol(s).flags.has(CASE) || self.u.symbol(s).kind != Kind::Val {
-            return Err("Bind.apply of a symbol other than a pattern variable");
+            return unsupported("Bind.apply of a symbol other than a pattern variable");
         }
         let name = TName { name: self.names.intern(&self.u.symbol(s).name.clone()), is_type: false };
         let tpe = self.u.intern_type(tasty::Type::Sym(None, s));
@@ -73,7 +73,7 @@ impl Host {
     }
 
     pub fn val_def(&mut self, s: SymbolId, rhs: Option<TNodeId>) -> Fallible<TNodeId> {
-        self.reflect().val_def(s, rhs)
+        Ok(self.reflect().val_def(s, rhs)?)
     }
 
     /// The number of clauses of method `s`, their sizes and references to the parameters.
@@ -97,11 +97,11 @@ impl Host {
 
     pub fn def_def(&mut self, s: SymbolId, rhs: Option<TNodeId>) -> Fallible<TNodeId> {
         let params = self.method_params(s)?;
-        self.reflect().def_def(s, &params, rhs)
+        Ok(self.reflect().def_def(s, &params, rhs)?)
     }
 
     pub fn closure(&mut self, def: TNodeId) -> Fallible<TNodeId> {
-        self.reflect().closure(def)
+        Ok(self.reflect().closure(def)?)
     }
 
     pub fn lambda_of(&mut self, t: TNodeId) -> Vec<TNodeId> {
@@ -117,7 +117,7 @@ impl Host {
         params: Vec<TNodeId>,
         name: String,
     ) -> Fallible<TNodeId> {
-        self.reflect().copy_def(original, (&name, &params), tpt, rhs)
+        Ok(self.reflect().copy_def(original, (&name, &params), tpt, rhs)?)
     }
 
     /// The parameters and body of `t` if it is `{ def f(params) = body; closure(f) }` (dotty's
@@ -136,7 +136,7 @@ impl Host {
 
     /// The parameter definitions of method `s` by clause: those of its definition in the unit,
     /// else ones made once from its type.
-    pub fn method_params(&mut self, s: SymbolId) -> Result<Vec<Vec<TNodeId>>, &'static str> {
+    pub fn method_params(&mut self, s: SymbolId) -> Fallible<Vec<Vec<TNodeId>>> {
         if let Some(params) = self.made_params.get(&s) {
             return Ok(params.clone());
         }

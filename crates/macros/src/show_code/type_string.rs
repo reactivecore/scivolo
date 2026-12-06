@@ -6,15 +6,17 @@ use super::literals::constant_value;
 use super::printed::Printed;
 use super::type_string_refs::package_named;
 use crate::host::Host;
+use crate::reflect::Fallible;
 use tasty::{Binder, Kind, NameId, Type, TypeId};
+use typer::Refusal;
 
-pub type Shown = Result<(), &'static str>;
+pub type Shown = Fallible<()>;
 
-pub const REFUSED: &str = "TypeRepr.toString of a type the frontend does not print";
+pub const REFUSED: Refusal = Refusal::gap("TypeRepr.toString of a type the frontend does not print");
 
 impl Host {
     /// Type `t` as `TypeRepr.toString` shows it.
-    pub fn type_string(&mut self, t: TypeId) -> Result<Printed, &'static str> {
+    pub fn type_string(&mut self, t: TypeId) -> Fallible<Printed> {
         let mut text = Text { h: self, binders: Vec::new(), out: Printed::default() };
         text.tpe(t)?;
         Ok(text.out)

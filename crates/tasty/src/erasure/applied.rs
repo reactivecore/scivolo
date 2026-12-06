@@ -6,14 +6,12 @@
 
 use super::special::tuple;
 use super::{Erased, object};
+use crate::symbols::Budgets;
 use crate::types::{Type, TypeId};
 use crate::{Kind, Universe};
 
 /// The refusal of a type whose erasure is an array of itself.
 pub const ARRAY_OF_ITSELF: &str = "type bounded by an array of itself";
-
-/// The most dimensions an array type of the JVM has.
-const MAX_ARRAY_DIMENSIONS: u32 = 255;
 
 impl Universe {
     pub fn erase_applied(&mut self, tycon: TypeId, args: &[TypeId]) -> Erased {
@@ -95,13 +93,14 @@ impl Universe {
         if self.is_generic(elem) {
             return object();
         }
-        if self.erasure_exhausted || self.erased_array_depth == MAX_ARRAY_DIMENSIONS {
-            self.erasure_exhausted = true;
+        if self.budgets.erasure_exhausted || self.budgets.erased_array_depth == Budgets::MAX_ARRAY_DIMENSIONS
+        {
+            self.budgets.erasure_exhausted = true;
             return object();
         }
-        self.erased_array_depth += 1;
+        self.budgets.erased_array_depth += 1;
         let erased = self.erase_boxed(elem);
-        self.erased_array_depth -= 1;
+        self.budgets.erased_array_depth -= 1;
         Erased::Array(Box::new(match erased {
             Erased::Unit if wildcard => return object(),
             Erased::Unit => Erased::boxed_unit(),

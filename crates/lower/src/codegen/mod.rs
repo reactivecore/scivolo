@@ -36,7 +36,6 @@ mod externs;
 mod field_ptrs;
 mod fields;
 mod finally;
-pub(crate) mod forwarded_members;
 pub(crate) mod funcptr;
 mod ident_qualifiers;
 mod interface_bridges;

@@ -153,7 +153,7 @@ pub fn exists(u: &mut Universe, sources: &JavaSources, internal: &str) -> bool {
     if sources.located(internal).is_some() {
         return true;
     }
-    if u.java_classes.as_ref().is_some_and(|c| c.in_jars(internal)) {
+    if u.loaders.java_classes.as_ref().is_some_and(|c| c.in_jars(internal)) {
         return true;
     }
     if u.jdk_class(internal).is_some() {

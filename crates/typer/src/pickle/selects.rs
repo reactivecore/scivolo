@@ -22,7 +22,7 @@ impl TreePickler<'_> {
         match sym {
             Some(s) if text.contains(name_kinds::DEFAULT_GETTER) => self.ref_name(s),
             Some(s) if self.u.symbol(s).name == text && self.is_defined_here(s) => self.def_name(s),
-            Some(s) if self.u.symbol(s).name == text => referenced_name(self.u, s),
+            Some(s) if self.u.symbol(s).name == text => referenced_name(self.u, self.names, s),
             _ => Name::utf8(text),
         }
     }

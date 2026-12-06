@@ -3,16 +3,18 @@
 use super::{Entry, Pool};
 
 impl Pool {
-    /// The `constant_pool_count` and the entries, or `None` past 65,534 entries.
-    pub fn write(&self, out: &mut Vec<u8>) -> Option<()> {
-        let count = u16::try_from(self.entries.len() + 1).ok()?;
+    /// Writes the `constant_pool_count` and the entries, or tells why the pool does not fit a class
+    /// file: more than 65,534 entries, or a text over 65,535 bytes.
+    pub fn write(&self, out: &mut Vec<u8>) -> Result<(), &'static str> {
+        let count = u16::try_from(self.entries.len() + 1).map_err(|_| "more than 65,534 constants")?;
         out.extend(count.to_be_bytes());
         for e in &self.entries {
             let (tag, a, b) = match *e {
                 Entry::Utf8(ref s) => {
                     let bytes = crate::modified_utf8::encode(s);
+                    let len = u16::try_from(bytes.len()).map_err(|_| "a constant text over 65,535 bytes")?;
                     out.push(1);
-                    out.extend(u16::try_from(bytes.len()).ok()?.to_be_bytes());
+                    out.extend(len.to_be_bytes());
                     out.extend(bytes);
                     continue;
                 }
@@ -55,6 +57,6 @@ impl Pool {
             out.extend(a.to_be_bytes());
             out.extend(b.into_iter().flat_map(u16::to_be_bytes));
         }
-        Some(())
+        Ok(())
     }
 }

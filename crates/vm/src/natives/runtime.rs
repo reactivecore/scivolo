@@ -34,7 +34,7 @@ pub fn extern_fn(name: &str) -> Option<NativeFn> {
             vm.global_value(entry)
         },
         "scalanative_StackOverflowGuards_setup" => |_, _| {
-            super::ffi::watch_faults().map_err(crate::VmError::Unsupported)?;
+            super::ffi::watch_faults().map_err(crate::VmError::Host)?;
             Ok(0)
         },
         "scalanative_setupCurrentThreadInfo"

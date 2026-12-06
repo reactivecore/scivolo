@@ -49,15 +49,22 @@ pub const UNIQUE_INLINE: &str = "$i";
 /// The prefix of dotty's `WildcardParamName` `_$N`, the name of a wildcard parameter or `val _`.
 pub const WILDCARD_PARAM: &str = "_$";
 
+/// The separator of dotty's `UniqueName`, a local lifted out of an expression: `fileIndex$1`.
+pub const UNIQUE: &str = "$";
+/// The separator of dotty's `ContextFunctionParamName`, a context closure's parameter.
+pub const CONTEXT_FUNCTION_PARAM: &str = "contextual$";
+/// The separator of dotty's `CanThrowEvidenceName`, the capability of a `try` with `throws`.
+pub const CAN_THROW_EVIDENCE: &str = "canThrow$";
+/// The separator of dotty's `InlineBinderName`, a proxy of an inline call's argument.
+pub const INLINE_BINDER: &str = "$proxy";
+/// The separator of dotty's `InlineScrutineeName`, the scrutinee of a reduced inline match.
+pub const INLINE_SCRUTINEE: &str = "$scrutinee";
+/// The separator of dotty's `PatMatGivenVarName`, a given bound by a quote pattern.
+pub const PAT_MAT_GIVEN_VAR: &str = "$given";
+
 /// The separator of a by-name implicit's dictionary name `$_lazy_implicit_$N` (dotty's
 /// `LazyImplicitName`).
 pub const LAZY_IMPLICIT: &str = "$_lazy_implicit_$";
-/// The separator of a context closure's parameter name (dotty's `ContextFunctionParamName`):
-/// `contextual$N`, or one named after its expected type's parameter, spelled as that.
-pub const CONTEXTUAL: &str = "contextual$";
-/// The separator of the name `canThrow$N` of a `try`'s `CanThrow` capability (dotty's
-/// `CanThrowEvidenceName`).
-pub const CAN_THROW: &str = "canThrow$";
 
 /// Builds the expanded name `prefix$$name` (dotty's `ExpandedName`).
 pub fn expanded(prefix: &str, name: &str) -> String {
