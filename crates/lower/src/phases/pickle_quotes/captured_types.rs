@@ -69,7 +69,7 @@ impl Splicer<'_> {
     pub fn captured_type_quote(&mut self, l: &mut Lower, q: &TypeQuote, owner: SymbolId) {
         let mut found = Vec::new();
         let tpe = l.tpd.tpe(q.body);
-        l.u.map_type(tpe, &mut |u, x| {
+        l.u.any_part_mut(tpe, &mut |u, x| {
             if let Some((None, s)) = u.sym_ref(x)
                 && self.defined.contains(&s)
                 && is_abstract(u, s)
@@ -77,7 +77,7 @@ impl Splicer<'_> {
             {
                 found.push(s);
             }
-            None
+            false
         });
         if found.is_empty() {
             self.walk(l, (q.body, Span::NONE), 1, owner);

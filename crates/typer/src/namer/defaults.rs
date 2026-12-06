@@ -118,9 +118,8 @@ impl Typer<'_> {
                 dependent = true;
                 return None;
             };
-            u.map_type(info, &mut |u, part| {
-                dependent |= u.sym_ref(part).is_some_and(|(p, b)| p.is_none() && is_type_param_of(u, b, sym));
-                None
+            dependent |= u.any_part(info, &mut |u, part| {
+                u.sym_ref(part).is_some_and(|(p, b)| p.is_none() && is_type_param_of(u, b, sym))
             });
             let bounds = u.intern_type(Type::Bounds(lo, hi));
             Some(u.intern_type(Type::Wildcard(Some(bounds))))
@@ -130,14 +129,10 @@ impl Typer<'_> {
 
     /// Whether `t` refers to a type parameter of method `sym`.
     pub fn mentions_own_type_params(&mut self, t: TypeId, sym: SymbolId) -> bool {
-        let mut found = false;
-        self.u.map_type(t, &mut |u, x| {
-            if let Some((None, s)) = u.sym_ref(x) {
-                found |= u.symbol(s).owner == Some(sym) && u.symbol(s).kind == Kind::TypeParam;
-            }
-            None
-        });
-        found
+        self.u.any_part(t, &mut |u, x| {
+            let Some((None, s)) = u.sym_ref(x) else { return false };
+            u.symbol(s).owner == Some(sym) && u.symbol(s).kind == Kind::TypeParam
+        })
     }
 
     /// `t` with references to the type parameters of `method` made references to the same-named

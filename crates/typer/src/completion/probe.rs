@@ -60,11 +60,6 @@ impl Typer<'_> {
 
     /// Whether type `t` holds an error or a type variable.
     fn has_unknowns(&mut self, t: TypeId) -> bool {
-        let mut found = false;
-        self.u.map_type(t, &mut |u, part| {
-            found |= matches!(u.ty(part), Type::Error | Type::Var(_));
-            None
-        });
-        found
+        self.u.any_part(t, &mut |u, part| matches!(u.ty(part), Type::Error | Type::Var(_)))
     }
 }

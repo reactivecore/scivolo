@@ -17,13 +17,8 @@ pub fn avoid_lambda_params(u: &mut Universe, t: TypeId, from_below: bool) -> Opt
     (!refers_to_compared(u, mapped.hi())).then_some(mapped.hi())
 }
 
-fn refers_to_compared(u: &mut Universe, t: TypeId) -> bool {
-    let mut found = false;
-    u.map_type(t, &mut |u, x| {
-        found |= matches!(u.param_ref(x), Some((b, _)) if b.0 == Universe::COMPARED_BINDERS);
-        None
-    });
-    found
+fn refers_to_compared(u: &Universe, t: TypeId) -> bool {
+    u.any_part(t, &mut |u, x| matches!(u.param_ref(x), Some((b, _)) if b.0 == Universe::COMPARED_BINDERS))
 }
 
 fn approx_at(u: &mut Universe, t: TypeId, v: i8) -> Option<Approx> {

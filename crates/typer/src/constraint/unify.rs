@@ -143,16 +143,6 @@ fn and_parts(u: &Universe, t: TypeId, out: &mut Vec<TypeId>) {
     }
 }
 
-/// Whether `t` has a type variable among its parts.
-pub fn has_var(u: &mut Universe, t: TypeId) -> bool {
-    let mut found = false;
-    u.map_type(t, &mut |u, part| {
-        found |= u.var(part).is_some();
-        None
-    });
-    found
-}
-
 /// The bounds within both `k` and `r`: one of them if it lies within the other, `r` first, else
 /// the union of the lower and the intersection of the upper bounds (dotty's `TypeBounds.&`).
 fn both_bounds(u: &mut Universe, k: (TypeId, TypeId), r: (TypeId, TypeId)) -> (TypeId, TypeId) {

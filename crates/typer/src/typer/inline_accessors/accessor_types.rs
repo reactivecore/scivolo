@@ -176,21 +176,13 @@ pub fn passing_tpt(t: &mut Typer<'_>, tpe: TypeId, locals: &[SymbolId], span: Sp
 }
 
 /// Whether `tpe` refers to one of `locals`.
-fn refers_to_locals(u: &mut Universe, tpe: TypeId, locals: &[SymbolId]) -> bool {
-    let mut found = false;
-    u.map_type(tpe, &mut |u, p| {
-        found |= u.sym_of(p).is_some_and(|s| locals.contains(&s));
-        None
-    });
-    found
+fn refers_to_locals(u: &Universe, tpe: TypeId, locals: &[SymbolId]) -> bool {
+    u.any_part(tpe, &mut |u, p| u.sym_of(p).is_some_and(|s| locals.contains(&s)))
 }
 
 /// Whether `tpe` refers to a parameter of `clauses`.
-fn refers_to_params(u: &mut Universe, tpe: TypeId, clauses: &[Clause]) -> bool {
-    let mut refers = false;
-    u.map_type(tpe, &mut |u, part| {
-        refers |= u.param_ref(part).is_some_and(|(b, _)| clauses.iter().any(|c| c.binder == Some(b)));
-        None
-    });
-    refers
+fn refers_to_params(u: &Universe, tpe: TypeId, clauses: &[Clause]) -> bool {
+    u.any_part(tpe, &mut |u, part| {
+        u.param_ref(part).is_some_and(|(b, _)| clauses.iter().any(|c| c.binder == Some(b)))
+    })
 }

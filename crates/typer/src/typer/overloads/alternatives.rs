@@ -154,14 +154,9 @@ fn by_size(
         };
         let method = t.u.strip_poly(info);
         let Some(binder) = t.u.method(method).map(|m| m.binder) else { continue };
-        let dependent = ps.iter().any(|&p| {
-            let mut found = false;
-            t.u.map_type(p, &mut |u, part| {
-                found |= u.param_ref(part).is_some_and(|(b, _)| b == binder);
-                None
-            });
-            found
-        });
+        let dependent = ps
+            .iter()
+            .any(|&p| t.u.any_part(p, &mut |u, part| u.param_ref(part).is_some_and(|(b, _)| b == binder)));
         if dependent {
             return Err("overloads with dependent parameters");
         }

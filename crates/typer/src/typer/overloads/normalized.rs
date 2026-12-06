@@ -92,13 +92,10 @@ fn nullary_fits(t: &mut Typer, ft: TypeId, pt: Pt) -> bool {
 }
 
 /// Checks whether `result` refers to a parameter of method type `binder` of `alt`.
-pub fn mentions_params(u: &mut Universe, result: TypeId, binder: Binder, alt: SymbolId) -> bool {
-    let mut found = false;
-    u.map_type(result, &mut |u, part| {
-        found |= u.param_ref(part).is_some_and(|(b, _)| b == binder)
+pub fn mentions_params(u: &Universe, result: TypeId, binder: Binder, alt: SymbolId) -> bool {
+    u.any_part(result, &mut |u, part| {
+        u.param_ref(part).is_some_and(|(b, _)| b == binder)
             || matches!(*u.ty(part), Type::Sym(None, s)
-                if u.symbol(s).kind == Kind::Param && u.symbol(s).owner == Some(alt));
-        None
-    });
-    found
+                if u.symbol(s).kind == Kind::Param && u.symbol(s).owner == Some(alt))
+    })
 }

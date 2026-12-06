@@ -148,11 +148,7 @@ fn flipped(t: &mut Typer<'_>, tpe: TypeId, v: i32) -> Option<TypeId> {
             Some(t.u.intern_type(Type::Bounds(lo, hi)))
         }
         _ => {
-            let mut applied = false;
-            t.u.map_type(tpe, &mut |u, part| {
-                applied |= matches!(u.ty(part), Type::Applied(..));
-                None
-            });
+            let applied = t.u.any_part(tpe, &mut |u, part| matches!(u.ty(part), Type::Applied(..)));
             (!applied).then_some(tpe)
         }
     }

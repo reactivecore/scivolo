@@ -55,14 +55,10 @@ pub fn param_def_of(t: &mut Typer<'_>, p: SymbolId, span: Span) -> Result<NodeId
 /// over bounds for a higher-kinded one; refused for bounds that refer to other type parameters,
 /// as in `class C[A, B <: A] derives Eq`.
 pub fn param_def(t: &mut Typer<'_>, name: &str, info: TypeId, span: Span) -> Result<NodeId, &'static str> {
-    let mut dependent = false;
-    t.u.map_type(info, &mut |u, p| {
-        dependent |= match *u.ty(p) {
-            Type::Param(..) | Type::Local(..) => true,
-            Type::Sym(_, s) => u.symbol(s).kind == Kind::TypeParam,
-            _ => false,
-        };
-        None
+    let dependent = t.u.any_part(info, &mut |u, p| match *u.ty(p) {
+        Type::Param(..) | Type::Local(..) => true,
+        Type::Sym(_, s) => u.symbol(s).kind == Kind::TypeParam,
+        _ => false,
     });
     if dependent {
         return Err("derives clause of a class whose type parameter bounds are dependent");

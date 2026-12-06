@@ -221,11 +221,6 @@ impl Typer<'_> {
 
     /// Whether type `t` has part `part`.
     fn mentions(&mut self, t: TypeId, part: TypeId) -> bool {
-        let mut found = false;
-        self.u.map_type(t, &mut |_, x| {
-            found |= x == part;
-            None
-        });
-        found
+        self.u.any_part(t, &mut |_, x| x == part)
     }
 }
