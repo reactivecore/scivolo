@@ -1,14 +1,11 @@
 //! The annotations of symbols: recorded for those defined outside TASTy, read from TASTy for
 //! the others.
 
-use super::entries::{annotations, first_int, first_string, names_ref};
-use super::{FileId, SymbolId, Universe};
-use crate::shared_map::SharedMap;
-use crate::tags::NEW;
-use crate::{Ast, NodeId, View, view};
+mod tasty;
 
-/// How many aliases the type of an annotation is followed through for its meta-annotations.
-const MAX_META_ALIASES: u32 = 64;
+use super::{SymbolId, Universe};
+use crate::shared_map::SharedMap;
+use crate::{View, view};
 
 /// The annotations and access qualifiers recorded for the symbols defined outside TASTy; a fork
 /// copies them as one value.
@@ -26,19 +23,6 @@ pub struct Annotations {
     pub metas: SharedMap<(SymbolId, SymbolId), Vec<SymbolId>>,
     /// The class or package `q` of `private[q]` or `protected[q]` of each symbol.
     pub access_qualifiers: SharedMap<SymbolId, SymbolId>,
-}
-
-/// The type tree of the `new` constructor call `call` applies, if it is one.
-fn created_type(ast: &Ast, mut call: NodeId) -> Option<NodeId> {
-    loop {
-        call = ast.deref(call);
-        match view(ast, call) {
-            View::Apply { fun, .. } | View::TypeApply { fun, .. } => call = fun,
-            View::Select { qual, .. } => call = qual,
-            _ => break,
-        }
-    }
-    (ast.tag(call) == NEW).then(|| ast.kids(call).first().copied()).flatten()
 }
 
 impl Universe {
@@ -60,7 +44,7 @@ impl Universe {
         if self.symbol(sym).tree.is_none() {
             return self.has_recorded_annotation(sym, full);
         }
-        self.annotation_call(sym, full).is_some()
+        tasty::call(self, sym, full).is_some()
     }
 
     /// Whether an annotation class recorded for `sym` has full name `full`.
@@ -99,7 +83,7 @@ impl Universe {
         none_of: &[&str],
     ) -> Vec<SymbolId> {
         let annotations = match self.symbol(sym).tree {
-            Some(_) => self.tasty_annotation_metas(sym),
+            Some(_) => tasty::metas(self, sym),
             None => {
                 let recorded = self.annotations(sym).iter();
                 recorded
@@ -129,21 +113,6 @@ impl Universe {
         carries(targets) || !none_of.is_empty() && !carries(none_of)
     }
 
-    /// The first `Int` argument of the annotation of the class with full name `full` on method
-    /// `sym` in its TASTy.
-    pub fn annotation_int(&mut self, sym: SymbolId, full: &str) -> Option<i32> {
-        let (file, call) = self.annotation_call(sym, full)?;
-        first_int(self.file(file).0, call)
-    }
-
-    /// The first string argument of the annotation of the class with full name `full` on method
-    /// `sym` in its TASTy.
-    pub fn annotation_string(&mut self, sym: SymbolId, full: &str) -> Option<String> {
-        let (file, call) = self.annotation_call(sym, full)?;
-        let (ast, names) = self.file(file);
-        first_string(ast, names, call)
-    }
-
     /// Records that the first argument of an annotation of class `class` on `sym`, a symbol of a
     /// pickle, is a path referring to `path`.
     pub fn annotate_path(&mut self, sym: SymbolId, class: SymbolId, path: SymbolId) {
@@ -158,7 +127,7 @@ impl Universe {
             let class = self.annotations(sym).iter().copied().find(|&c| self.full_name(c) == full)?;
             return self.annotations.paths.get(&(sym, class)).copied();
         }
-        let (file, call) = self.annotation_call(sym, full)?;
+        let (file, call) = tasty::call(self, sym, full)?;
         let (ast, _) = self.file(file);
         let View::Apply { args: &[arg, ..], .. } = view(ast, call) else { return None };
         let arg = ast.deref(arg);
@@ -200,64 +169,5 @@ impl Universe {
         if let Some(metas) = self.annotations.metas.get(&(from, class)).cloned() {
             self.annotations.metas.get_or_insert_with((to, class), Vec::new).extend(metas);
         }
-    }
-
-    /// The classes of the annotations on `sym` in its TASTy, in order.
-    pub fn tasty_annotations(&mut self, sym: SymbolId) -> Vec<SymbolId> {
-        let Some((file, mods)) = self.tasty_mods(sym) else { return Vec::new() };
-        let types: Vec<NodeId> = annotations(self.file(file).0, &mods).map(|(ty, _)| ty).collect();
-        let types: Vec<_> = types.into_iter().map(|ty| self.type_at(file, ty)).collect();
-        types.into_iter().filter_map(|t| self.class_symbol(t)).collect()
-    }
-
-    /// The file of the TASTy of definition `sym` and the modifiers of its tree there.
-    fn tasty_mods(&mut self, sym: SymbolId) -> Option<(FileId, Vec<NodeId>)> {
-        let (file, id) = self.symbol(sym).tree?;
-        let (ast, _) = self.file(file);
-        let mods = match view(ast, id) {
-            View::DefDef { parts, .. } => parts.mods,
-            View::ValDef { mods, .. } | View::Param { mods, .. } | View::TypeDef { mods, .. } => mods,
-            _ => return None,
-        };
-        Some((file, mods.to_vec()))
-    }
-
-    /// Determines the classes of the annotations on `sym` in its TASTy, in order, each with the
-    /// classes of the meta-annotations on the type its `new` creates, also through aliases.
-    fn tasty_annotation_metas(&mut self, sym: SymbolId) -> Vec<(SymbolId, Vec<SymbolId>)> {
-        let Some((file, mods)) = self.tasty_mods(sym) else { return Vec::new() };
-        let ast = self.file(file).0;
-        let types: Vec<NodeId> =
-            annotations(ast, &mods).map(|(ty, call)| created_type(ast, call).unwrap_or(ty)).collect();
-        let mut out = Vec::new();
-        for ty in types {
-            let (mut t, mut metas) = (self.type_at(file, ty), Vec::new());
-            for _ in 0..MAX_META_ALIASES {
-                while let Some((inner, meta)) = self.annotated(t) {
-                    metas.extend(self.class_symbol(meta));
-                    t = inner;
-                }
-                match self.dealias_step(t) {
-                    next if next == t => break,
-                    next => t = next,
-                }
-            }
-            out.extend(self.class_symbol(t).map(|c| (c, metas)));
-        }
-        out
-    }
-
-    /// The constructor call of the first annotation of the class with full name `full` on method
-    /// or class `sym` in its TASTy.
-    fn annotation_call(&mut self, sym: SymbolId, full: &str) -> Option<(FileId, NodeId)> {
-        let (file, mods) = self.tasty_mods(sym)?;
-        let name = full.rsplit('.').next().unwrap_or(full);
-        let (ast, names) = self.file(file);
-        let named: Vec<_> =
-            annotations(ast, &mods).filter(|&(ty, _)| names_ref(ast, names, ty, name)).collect();
-        named.into_iter().find_map(|(ty, call)| {
-            let t = self.type_at(file, ty);
-            self.is_class_named(t, full).then_some((file, call))
-        })
     }
 }
