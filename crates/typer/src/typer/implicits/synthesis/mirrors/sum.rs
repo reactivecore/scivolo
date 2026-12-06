@@ -7,18 +7,18 @@ use super::child_prefixes::child_prefix;
 use super::children::child_type;
 use super::formal::MirrorCore;
 use super::sources::MirrorSource;
-use super::{MirrorSynthesis, label_pairs};
+use super::{COMPANION_OUTSIDE, MirrorSynthesis, label_pairs};
 use crate::defn::MIRROR_SUM;
 use crate::tpd::TNodeId;
-use crate::typer::Typer;
 use crate::typer::paths::MAX_PATH_DEPTH;
+use crate::typer::{Refusal, Typer};
 use tasty::tags::CASE;
 use tasty::{SymbolId, Type, TypeId, Universe};
 
 impl MirrorSynthesis {
     /// Synthesizes the mirror of a sealed trait, sealed abstract class or enum whose children
     /// all have mirrors; `None` for another type.
-    pub fn sum(self, t: &mut Typer<'_>, source: MirrorSource) -> Result<Option<TNodeId>, &'static str> {
+    pub fn sum(self, t: &mut Typer<'_>, source: MirrorSource) -> Result<Option<TNodeId>, Refusal> {
         let MirrorSource::Class(pre, cls) = source else { return Ok(None) };
         let companion = sum_companion(t, cls);
         if !self.is_generic_sum(t, cls, companion.is_some(), pre)? {
@@ -42,7 +42,7 @@ impl MirrorSynthesis {
         let mirror = match companion {
             Some(module) => {
                 let path = t.u.intern_type(Type::Sym(pre, module));
-                t.path_tree(path, self.at, MAX_PATH_DEPTH).ok_or("Mirror companion outside the subset")?
+                t.path_tree(path, self.at, MAX_PATH_DEPTH).ok_or(COMPANION_OUTSIDE)?
             }
             None => self.anonymous(t, mono, true)?,
         };
@@ -56,7 +56,7 @@ impl MirrorSynthesis {
         t: &mut Typer<'_>,
         (path, cls): (Option<TypeId>, SymbolId),
         children: &[SymbolId],
-    ) -> Result<Vec<TypeId>, &'static str> {
+    ) -> Result<Vec<TypeId>, Refusal> {
         let mirrored = self.formal.mirrored;
         let target = t.u.lambda(mirrored).map_or(mirrored, |l| l.result);
         let mut types = Vec::new();
@@ -64,7 +64,7 @@ impl MirrorSynthesis {
             let prefix = match path {
                 Some(p) => {
                     let prefix = child_prefix(t.u, p, cls, c);
-                    Some(prefix.ok_or("sum Mirror of a class selected from a path")?)
+                    Some(prefix.ok_or(Refusal::gap("sum Mirror of a class selected from a path"))?)
                 }
                 None => None,
             };
