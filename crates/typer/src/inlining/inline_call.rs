@@ -119,7 +119,9 @@ impl Inlining<'_> {
         let outer_implicits = self.local_implicits;
         self.local_implicits |= self.defines_implicit(def);
         let outer_macro = std::mem::replace(&mut self.in_macro_result, false);
+        let expanding = self.enter_library_body(def);
         let expanded = expand::Expansion::new(self, call, owner).inlined(def);
+        self.expanding.truncate(expanding);
         (self.call_span, self.local_implicits, self.in_macro_result) =
             (outer_call, outer_implicits, outer_macro);
         self.depth -= 1;

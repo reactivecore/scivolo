@@ -83,9 +83,13 @@ impl Inlining<'_> {
                 (inlining.bodies, inlining.with_inits) = (bodies, with_inits);
                 inlining.checked = true;
                 inlining.transform(typed, owner)?;
+                self.error_sources = std::mem::take(&mut inlining.error_sources);
                 self.host.errors_since(mark)
             }
-            Err(errors) => errors,
+            Err(errors) => {
+                self.error_sources.clear();
+                errors
+            }
         };
         Ok((code, errors))
     }
@@ -115,8 +119,8 @@ impl Inlining<'_> {
     /// The list of errors `typeCheckErrors(code)` returns for the errors `errors` of `code`:
     /// `List[Error](...)` of `Error(message, line, column, kind)` values, the last reported first
     /// as dotty's `Reporter.allErrors` lists them, empty for no errors (dotty's `packErrors`);
-    /// an error in inlined code of the unit at its line there; refused for an error outside the
-    /// code and the unit's sources.
+    /// an error in inlined code of the unit at its line there, one in inlined library code at the
+    /// line `note_error_source` recorded; refused for an error elsewhere or of an unknown source.
     pub fn error_values(
         &mut self,
         code: &str,
@@ -127,9 +131,13 @@ impl Inlining<'_> {
         let testing = "_root_.scala.compiletime.testing";
         let mut values = Vec::new();
         for e in errors.iter().rev() {
-            let (line, column) = match e.at.is_in_other_source() {
-                true => code_line(&text, e.at),
-                false => self.host.source_line(e.at),
+            let mut noted = self.error_sources.iter().filter(|s| s.0 == e.at).map(|s| &s.1);
+            let library = noted.next().map(|first| first.clone().filter(|_| noted.all(|l| l == first)));
+            let (line, column) = match library {
+                Some(Some(line)) if code_line(&text, e.at).is_none() => Some(line),
+                Some(_) => None,
+                None if e.at.is_in_other_source() => code_line(&text, e.at),
+                None => self.host.source_line(e.at),
             }
             .ok_or((span, "typeCheckErrors of an error outside its code and the unit"))?;
             let line = line.trim_end_matches([' ', '\n']);

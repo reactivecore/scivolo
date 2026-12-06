@@ -1032,7 +1032,7 @@ type-oracle:
 
 # Compile the library of inline methods that crates/typer/tests/inlined/libbodies.scala calls.
 inline-fixture:
-    scala-cli --power package --library --server=false -S {{ SCALA }} crates/typer/tests/inlined/lib/Lib.scala -o crates/typer/tests/inlined/lib/lib.jar -f
+    scala-cli --power package --library --server=false -S {{ SCALA }} crates/typer/tests/inlined/lib/*.scala -o crates/typer/tests/inlined/lib/lib.jar -f
 
 # Compile tests/jvm/javajar/legacy and each directory of tests/jvm/scala2 with Scala 2.13 into the
 # jar of Scala 2 class files beside its sources; guard.jar gets the object classes of
