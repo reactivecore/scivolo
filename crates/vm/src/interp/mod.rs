@@ -26,7 +26,7 @@ mod speculate;
 mod unwind;
 mod value;
 
-use crate::{Vm, VmError};
+use crate::{Link, Vm, VmError};
 use nir::{DefnKind, GlobalId};
 use std::rc::Rc;
 
@@ -53,7 +53,7 @@ impl Vm {
                 let defn = self.world.defn(name)?;
                 match &defn.kind {
                     DefnKind::Define { .. } => Func::Nir { name, defn, code: None, retired: None },
-                    _ => return Err(VmError::Unsupported(format!("native {}", self.world.name(name)))),
+                    _ => return Err(VmError::Link(Link::Native(self.world.name(name)))),
                 }
             }
         };
@@ -85,7 +85,7 @@ impl Vm {
         if !is_func_ref(target) {
             return match self.callbacks.target(target as usize) {
                 Some(f) => self.call(f, args),
-                None => Err(VmError::Unsupported(format!("call through raw pointer {target:#x}")).into()),
+                None => Err(VmError::Link(Link::RawPointer(target as usize)).into()),
             };
         }
         self.call(funcs::func_of_ref(target), args)

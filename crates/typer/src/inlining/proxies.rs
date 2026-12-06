@@ -8,7 +8,7 @@ use super::{Inlining, Unsupported};
 use crate::defn::INLINE_PARAM;
 use crate::tpd::TreeTypeMap;
 use crate::tpd::{TNodeId, Tree as T};
-use names::nme;
+use names::{name_kinds, nme};
 use rustc_hash::FxHashMap;
 use syntax::ast::{Span, TName};
 use tasty::tags::{INLINE, INLINEPROXY};
@@ -61,7 +61,7 @@ impl Expansion<'_, '_> {
             flags = flags.with(INLINE);
         }
         let base = i.u.symbol(p).name.clone();
-        let name = i.fresh_name(&format!("{base}$proxy"));
+        let name = i.fresh_name(&base, name_kinds::INLINE_BINDER);
         let text = i.names.text(name).to_owned();
         let kind = if by_name { Kind::Def } else { Kind::Val };
         let s = i.u.define(Symbol {

@@ -1,7 +1,7 @@
 //! The positions of `quotes.reflect`: a position is the number of its source file and its two
 //! offsets in that file.
 
-use super::{Answer, Fallible};
+use super::{Answer, Fallible, Refusal, unsupported};
 use crate::host::Host;
 use syntax::ast::Span;
 use syntax::source::{Offset, SourceFile, Sources};
@@ -42,7 +42,7 @@ impl Host {
     pub fn position(&self, file: i32, start: i32, end: i32) -> Answer {
         let f = self.source(file)?;
         if start < 0 || end < start {
-            return Err("a position with offsets out of order");
+            return unsupported("a position with offsets out of order");
         }
         let byte = |units: i32| f.advance_utf16(0, units as usize);
         let at = |units: i32| {
@@ -68,13 +68,13 @@ impl Host {
     }
 
     fn source(&self, file: i32) -> Fallible<&SourceFile> {
-        self.sources.get(file as usize).ok_or("a position in no source file")
+        self.sources.get(file as usize).ok_or(Refusal::gap("a position in no source file"))
     }
 
     /// `span` as the number of its source file and its offsets in that file, in UTF-16 units.
     pub fn located(&self, span: Span) -> Answer {
         if !span.exists() || span.is_in_other_source() || self.sources.is_empty() {
-            return Err("a position outside the sources of the unit");
+            return unsupported("a position outside the sources of the unit");
         }
         let span = span.without_inlined_call();
         let sources = Sources::new(&self.sources).map_err(|_| "sources of more than 1 GiB")?;
@@ -84,11 +84,11 @@ impl Host {
     }
 
     /// The span of offsets `start` until `end`, in UTF-16 units, of source file number `file`.
-    pub fn span_of(&self, (file, start, end): (i32, i32, i32)) -> Result<Span, &'static str> {
+    pub fn span_of(&self, (file, start, end): (i32, i32, i32)) -> Fallible<Span> {
         let sources = Sources::new(&self.sources).map_err(|_| "sources of more than 1 GiB")?;
         let &(base, f) = sources.files().get(file as usize).ok_or("a position in no source file")?;
         if start < 0 || end < start {
-            return Err("a position with offsets out of order");
+            return unsupported("a position with offsets out of order");
         }
         let byte = |units: i32| base + f.advance_utf16(0, units as usize);
         Ok(Span::new(byte(start), byte(end), byte(start)))

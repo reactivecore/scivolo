@@ -3,7 +3,7 @@
 //   compiler/src/scala/quoted/runtime/impl/QuotesImpl.scala
 //! The symbols of `quotes.reflect`: owners, names and kinds.
 
-use super::Fallible;
+use super::{Fallible, Refusal};
 use crate::host::Host;
 use names::nme;
 use tasty::{Flags, Kind, Symbol, SymbolId, TypeId, Universe};
@@ -59,13 +59,13 @@ impl Host {
     pub fn any_ref_alias(&mut self) -> Fallible<SymbolId> {
         let aliases = self.u.package(nme::SCALA).and_then(|p| self.u.decl(p, "AnyRef").ok());
         let alias = aliases.into_iter().flatten().find(|&a| self.u.symbol(a).kind == Kind::Type);
-        alias.ok_or("a library without scala.AnyRef")
+        alias.ok_or(Refusal::gap("a library without scala.AnyRef"))
     }
 
     pub fn predef_class_of(&mut self) -> Fallible<SymbolId> {
         let predef = self.u.package(nme::SCALA).and_then(|p| self.u.module_class_in(p, "Predef"));
         let class_of = predef.and_then(|c| self.u.decl(c, nme::CLASS_OF).ok()?.first().copied());
-        class_of.ok_or("a library without scala.Predef.classOf")
+        class_of.ok_or(Refusal::gap("a library without scala.Predef.classOf"))
     }
 
     /// The owner of `s`, the empty package for a definition at the root, the macro owner for one

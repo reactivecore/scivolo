@@ -35,7 +35,7 @@ impl Reducer<'_, '_> {
         let (scrut, binding) = if local && self.i.pure().is_pure_expr(scrutinee) {
             (tpe, None)
         } else {
-            let s = self.new_val("$scrutinee", scrut_type);
+            let s = self.new_val(names::name_kinds::INLINE_SCRUTINEE, scrut_type);
             if self.refers_to_erased(scrutinee) {
                 self.erase(s);
                 if !self.i.pure().is_pure_expr(scrutinee) {

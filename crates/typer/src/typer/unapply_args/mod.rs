@@ -5,8 +5,12 @@ mod seq;
 
 use super::Typer;
 use super::extractor_members::{NON_EMPTY_TUPLE, SEQ, get_match, product_selectors};
+use super::refusal::Refusal;
 use crate::defn::{BOOLEAN, PRODUCT};
 use tasty::TypeId;
+
+/// The refusal of a sequence extractor whose result and its `get` are no sequence match.
+const SEQ_RESULT_TYPE: Refusal = Refusal::gap("sequence extractor result type");
 
 /// The expected types of the argument patterns of one extractor (dotty's `UnapplyArgs`): for
 /// `unapply`, the product selectors of its result, as for `case class C(a: Int, b: String)`,
@@ -35,7 +39,7 @@ pub struct SeqArgs {
 impl UnapplyArgs {
     /// Determines the expected types of the patterns of an `unapply` (dotty's
     /// `UnapplyArgs.argTypes`).
-    pub fn arg_types(&self, t: &mut Typer<'_>) -> Result<Vec<TypeId>, &'static str> {
+    pub fn arg_types(&self, t: &mut Typer<'_>) -> Result<Vec<TypeId>, Refusal> {
         let n = self.n;
         let result = t.strip_named_tuple(self.result);
         let types =
@@ -57,23 +61,23 @@ impl UnapplyArgs {
             } else if t.derives_from_named(result, PRODUCT) && !product_selectors(t, result)?.is_empty() {
                 product_selectors(t, result)?
             } else {
-                return Err("extractor result type");
+                return Err(Refusal::gap("extractor result type"));
             };
 
         if types.len() != n && !(self.auto_tupling && auto_tupled(t, &types, n)) {
-            return Err("wrong number of patterns");
+            return Err(Refusal::gap("wrong number of patterns"));
         }
         Ok(types)
     }
 
     /// Determines the expected types of the patterns of an `unapplySeq`, against its result or
     /// the result's `get` (dotty's `UnapplyArgs.argTypes` for `unapplySeq`).
-    pub fn seq_arg_types(&self, t: &mut Typer<'_>) -> Result<SeqArgs, &'static str> {
+    pub fn seq_arg_types(&self, t: &mut Typer<'_>) -> Result<SeqArgs, Refusal> {
         if let Some(args) = self.seq_match(t, self.result)? {
             return Ok(args);
         }
-        let get = get_match(t, self.result)?.ok_or("sequence extractor result type")?;
-        self.seq_match(t, get)?.ok_or("sequence extractor result type")
+        let get = get_match(t, self.result)?.ok_or(SEQ_RESULT_TYPE)?;
+        self.seq_match(t, get)?.ok_or(SEQ_RESULT_TYPE)
     }
 }
 

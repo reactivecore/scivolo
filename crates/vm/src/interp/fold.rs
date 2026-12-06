@@ -1,6 +1,7 @@
 //! Folds a method's link-time conditions into jumps and drops the blocks no longer reached.
 
 use crate::Vm;
+use crate::linktime::simple_gap;
 use nir::{Body, Cond, Defn, DefnKind, Inst};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::rc::Rc;
@@ -34,9 +35,9 @@ impl Vm {
     fn plain(&mut self, cond: &Cond) -> bool {
         match cond {
             Cond::Complex { left, right, .. } => self.plain(left) && self.plain(right),
-            Cond::Simple { property, .. } => {
+            Cond::Simple { property, comp, value, .. } => {
                 let name = self.world.pool.str(*property).to_owned();
-                self.property_value(&name).is_ok()
+                simple_gap(self.world.pool.val(*value), *comp).is_none() && self.property_value(&name).is_ok()
             }
         }
     }

@@ -147,7 +147,7 @@ impl TreePickler<'_> {
             p.ty(result, true)?;
             for &(name, t) in &params {
                 p.ty(t, false)?;
-                let name = param_name(p.u.name(name));
+                let name = param_name(p.names, p.u.name(name));
                 p.name(&name);
             }
             modifier.into_iter().for_each(|m| p.byte(m));
