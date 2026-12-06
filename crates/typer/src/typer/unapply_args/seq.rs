@@ -5,6 +5,7 @@
 
 use super::super::Typer;
 use super::super::extractor_members::{NON_EMPTY_TUPLE, product_selectors, seq_elem_type};
+use super::super::refusal::Refusal;
 use super::{SeqArgs, UnapplyArgs};
 use crate::defn::PRODUCT;
 use tasty::TypeId;
@@ -12,7 +13,7 @@ use tasty::TypeId;
 impl UnapplyArgs {
     /// Determines the types of the patterns against `tpe` as a sequence, or as a product or a
     /// generic tuple whose last element is a sequence, as `(Int, Seq[String])`.
-    pub fn seq_match(&self, t: &mut Typer<'_>, tpe: TypeId) -> Result<Option<SeqArgs>, &'static str> {
+    pub fn seq_match(&self, t: &mut Typer<'_>, tpe: TypeId) -> Result<Option<SeqArgs>, Refusal> {
         if let Some(elem) = seq_elem_type(t, tpe) {
             return Ok(Some(SeqArgs { types: vec![elem; self.n], leading: 0 }));
         }

@@ -16,7 +16,7 @@ mod type_trees;
 mod walk;
 
 pub use build::{Build, constant_of, constant_type_of};
-pub use children::{Children, MapChild, map_children};
+pub use children::{Children, MapChild, TryMapChild, map_children, try_map_children};
 pub use format_views::{FormatView, Target};
 pub use info::{Template, context_result_count, lub_of};
 pub use slots::Slot;

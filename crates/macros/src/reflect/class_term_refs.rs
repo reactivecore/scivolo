@@ -8,9 +8,10 @@ use super::{Answer, Fallible};
 use crate::host::Host;
 use crate::show_code::printed::Printed;
 use tasty::{Kind, SymbolId};
+use typer::Refusal;
 
 /// The refusal of another operation on a term reference to a class.
-pub const CLASS_TERM_REF: &str = "this operation on Symbol.termRef of a class";
+pub const CLASS_TERM_REF: Refusal = Refusal::gap("this operation on Symbol.termRef of a class");
 
 /// The kind `TermRef` of `typeKind`.
 const TERM_REF_KIND: i32 = 2;
@@ -25,7 +26,7 @@ impl Host {
             return Ok(self.add_type(t) as i32);
         }
         if !self.u.is_class(s) {
-            return Err("Symbol.termRef of a type other than a class");
+            return Err(Refusal::gap("Symbol.termRef of a type other than a class"));
         }
         self.class_term_ref(s)
     }

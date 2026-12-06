@@ -49,15 +49,20 @@ def code_only(text):
 
 
 def body_lines(code, start):
-    """Counts the lines from `start` to the line that closes the function's body."""
-    depth, opened = 0, False
+    """Counts the lines from `start` to the line that closes the function's body; 0 for one
+    without a body (a `;` outside the brackets of its signature, not the one of `[T; N]`)."""
+    depth, brackets, opened = 0, 0, False
     for k in range(start, len(code)):
         for c in code[k]:
             if c == "{":
                 depth, opened = depth + 1, True
             elif c == "}":
                 depth -= 1
-            elif c == ";" and not opened and depth == 0:
+            elif c in "([":
+                brackets += 1
+            elif c in ")]":
+                brackets -= 1
+            elif c == ";" and not opened and depth == 0 and brackets == 0:
                 return 0
         if opened and depth == 0:
             return k - start + 1

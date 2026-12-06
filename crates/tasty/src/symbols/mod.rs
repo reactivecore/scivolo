@@ -167,6 +167,7 @@ pub struct Universe {
     lifted: SharedSet<SymbolId>,
     /// The bridges to methods of Scala 2 classes, erased as those.
     scala2_bridges: SharedSet<SymbolId>,
+    /// The state of the loaders of class files and the Java stubs.
     loaders: classfiles::Loaders,
     /// The given self type of each class whose self type was asked for or set.
     self_types: SharedMap<SymbolId, Option<TypeId>>,

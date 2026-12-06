@@ -4,11 +4,11 @@
 //! (nscplugin's `genTry` and `genTryCatch`).
 
 use super::Gen;
-use crate::phases::literals::is_wildcard;
+use crate::backend::catch::{self, Caught};
 use crate::{Result, unsupported};
 use nir::{Local, Op, Param, PosId, TypeId, Val, ValId};
 use tasty::SymbolId;
-use typer::tpd::{List, TNodeId, Tree};
+use typer::tpd::{List, TNodeId};
 
 /// A catch case: the exception type it tests, its body, the symbol it binds.
 struct Case {
@@ -81,25 +81,13 @@ impl<'l, 'a> Gen<'l, 'a> {
 
     fn catch_case(&mut self, c: TNodeId) -> Result<Case> {
         let span = self.l.tpd.span(c);
-        let Tree::CaseDef { pat, guard: None, body } = *self.l.tpd.tree(c) else {
-            return unsupported(span, "a catch case with a guard");
-        };
+        let case = catch::catch_case(self.l, c).or_else(|not| unsupported(span, not.what()))?;
         let pos = self.pos_or(span, self.m.pos);
-        let (ty, bind) = match *self.l.tpd.tree(pat) {
-            Tree::Typed { expr, tpt } if is_wildcard(self.l, expr) => {
-                (self.gen_type(self.l.tpd.tpe(tpt)), None)
-            }
-            _ if is_wildcard(self.l, pat) => (self.throwable_type(), None),
-            Tree::Bind { body: inner, .. }
-                if is_wildcard(self.l, inner) || matches!(self.l.tpd.tree(inner), Tree::Typed { .. }) =>
-            {
-                let sym = self.l.tpd.sym(pat).expect("a bound symbol");
-                let info = self.l.u.info(sym);
-                (self.gen_type(info), Some(sym))
-            }
-            _ => return unsupported(span, "a catch pattern other than a type test"),
+        let ty = match case.caught {
+            Caught::Any => self.throwable_type(),
+            Caught::Of(tpe) => self.gen_type(tpe),
         };
-        Ok(Case { ty, body, bind, pos })
+        Ok(Case { ty, body: case.body, bind: case.bound, pos })
     }
 
     /// The cases in turn: a type test, the body if it holds, the remaining cases if not, a

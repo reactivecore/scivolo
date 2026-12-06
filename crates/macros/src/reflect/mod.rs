@@ -2,6 +2,7 @@
 //! numbers, types type numbers, symbols the frontend's symbol numbers (`-1` for none), constants
 //! a kind, two words and a text.
 
+mod answers;
 mod class_term_refs;
 mod classes;
 mod compound_members;
@@ -19,6 +20,7 @@ mod implicits;
 mod imports;
 mod lambda_types;
 mod lambda_variances;
+mod lifting;
 mod made;
 mod members;
 mod ops;
@@ -43,15 +45,22 @@ pub use implicits::{FromTyper, SEARCH};
 pub use symbols::Made;
 
 use crate::host::Host;
+use typer::Refusal;
 use typer::inlining::Reflect;
 use vm::Reflected;
 
-type Fallible<T> = Result<T, &'static str>;
+/// A result of the expansion, or the refusal that ends it.
+pub type Fallible<T> = Result<T, Refusal>;
 
 type Answer = Fallible<Reflected>;
 
 /// The refusal of an operation not in the table of `ops`.
-const UNKNOWN: &str = "a quotes.reflect operation the frontend does not know";
+const UNKNOWN: Refusal = Refusal::gap("a quotes.reflect operation the frontend does not know");
+
+/// Refuses a construct outside the supported subset, named by `text`.
+fn unsupported<T>(text: &'static str) -> Fallible<T> {
+    Err(Refusal::gap(text))
+}
 
 impl Host {
     fn reflect(&mut self) -> Reflect<'_> {

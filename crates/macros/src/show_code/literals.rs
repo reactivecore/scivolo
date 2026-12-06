@@ -46,7 +46,7 @@ impl Code<'_> {
 
 /// Constant `c` as `Printer.TreeStructure` shows it (dotty's `Extractors.visitConstant`),
 /// appended to `out`.
-pub fn constant_structure(c: &C, out: &mut Printed) -> Result<(), &'static str> {
+pub fn constant_structure(c: &C, out: &mut Printed) -> Shown {
     let text = match c {
         C::Unit => "UnitConstant()".to_owned(),
         C::Null => "NullConstant()".to_owned(),
@@ -67,7 +67,7 @@ pub fn constant_structure(c: &C, out: &mut Printed) -> Result<(), &'static str> 
 }
 
 /// UTF-16 `units` unescaped between `open` and `close`.
-fn raw(out: &mut Printed, open: &str, units: &[u16], close: &str) -> Result<(), &'static str> {
+fn raw(out: &mut Printed, open: &str, units: &[u16], close: &str) -> Shown {
     out.push_str(open);
     out.push_units(units, |s, c| s.push(c));
     out.push_str(close);

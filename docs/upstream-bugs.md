@@ -23,6 +23,8 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 53 | dotty | not reported |
 | 54 | dotty | scala/scala3#27660 |
 | 55–57 | dotty, Scala.js | not reported |
+| 58 | dotty | not reported |
+| 59 | dotty, Scala Native | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1418,3 +1420,23 @@ the release binaries, run from the repository root:
 
     - **Expected**: `node`.
     - **Observed**: `Recursion limit exceeded` at 10:56, recurring `subtype nn.N <:< Node[?]`.
+59. **A catch case binding a binding of `_` crashes the backends** (dotty 3.9.0
+    `TryCatchPatterns`, Scala Native 0.5.13).
+    - `isDefaultCase` takes `e @ (f @ _)` for a default case, so `TryCatchPatterns` leaves it a
+      catch case. The backends bind only `e`, and the body's `f` is unknown: genBCode and
+      Scala Native's genNIR fail with `NoSuchElementException: key not found: val f`. Our patmat
+      moves the case into the fallback match, which binds both; the JVM, Scala.js and the VM
+      print the expected output (case 3; `tests/jvm/catchnestedbinds`). No scala/scala3 issue
+      found.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`; also with `--native
+      --native-version 0.5.13`.
+
+      ```scala
+      @main def bug(): Unit =
+        try throw new IllegalStateException("ise")
+        catch case e @ (f @ _) => println(f.getMessage)
+      ```
+
+    - **Expected**: `ise`.
+    - **Observed**: the compiler crashes during `genBCode` (Native: `scalanative-genNIR`) with
+      `java.util.NoSuchElementException: key not found: val f`.

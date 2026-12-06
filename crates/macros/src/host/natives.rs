@@ -3,8 +3,8 @@
 use super::{Expr, Host, Unpickled};
 use typer::unpickle::{Quote, QuotedType, quote, quoted_type};
 
-/// The refusals of the natives become `Unsupported` exceptions, which record them through
-/// `refuse`.
+/// The refusals of the natives become `Unsupported` exceptions with their text, which record
+/// them through `refuse`.
 impl vm::QuoteHost for Host {
     fn unpickle_expr(&mut self, pickled: &str, types: &[u32]) -> Result<u32, &'static str> {
         let (bytes, types) = self.decoded(pickled, types)?;
@@ -61,7 +61,7 @@ impl vm::QuoteHost for Host {
     }
 
     fn match_pattern(&mut self, scrutinee: u32, pattern: u32) -> Result<u32, &'static str> {
-        self.match_expr(scrutinee, pattern)
+        self.match_expr(scrutinee, pattern).map_err(Into::into)
     }
 
     fn matched(&self, i: u32) -> Option<Result<u32, u32>> {
@@ -69,7 +69,7 @@ impl vm::QuoteHost for Host {
     }
 
     fn reflect(&mut self, op: &str, args: &[i32], text: &[u16]) -> Result<vm::Reflected, &'static str> {
-        self.run_reflect(op, args, text)
+        self.run_reflect(op, args, text).map_err(Into::into)
     }
 
     fn wants_answer(&self) -> bool {

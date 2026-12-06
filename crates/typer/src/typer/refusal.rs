@@ -44,6 +44,11 @@ impl Refusal {
         Refusal { text, kind: RefusalKind::Misfit }
     }
 
+    /// Creates the refusal of a state the frontend does not expect.
+    pub const fn internal(text: &'static str) -> Self {
+        Refusal { text, kind: RefusalKind::Internal }
+    }
+
     /// Creates the refusal of an error dotty reports too, failing a call it tries.
     pub const fn failed_trial(text: &'static str) -> Self {
         Refusal { text, kind: RefusalKind::FailedTrial }

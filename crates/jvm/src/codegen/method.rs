@@ -125,7 +125,7 @@ impl Gen<'_, '_> {
         let span = self.l.tpd.span(t);
         let sym = self.l.tpd.sym(t);
         Ok(match self.l.tpd.tree(t).clone() {
-            Tree::Literal { value } => self.literal(b, &value),
+            Tree::Literal { value } => self.literal(b, &value, span),
             Tree::ClassLiteral { tpe } => self.class_literal(b, tpe),
             Tree::Typed { expr, .. } if self.desc_of(expr) == NOTHING => {
                 let desc = self.desc_of(t);

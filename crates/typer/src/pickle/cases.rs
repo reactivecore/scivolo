@@ -71,7 +71,7 @@ impl TreePickler<'_> {
         let (flags, term) = (self.u.symbol(sym).flags.without(CASE), self.u.symbol(sym).kind.is_term());
         let tpts = self.annotated_tpts(body);
         self.with_length(BIND, &mut |p| {
-            p.name(&local_name(p.u, sym));
+            p.name(&local_name(p.u, p.names, sym));
             p.with_typed_tpts(tpts.clone(), &mut |p| p.ty(info, false))?;
             p.tree(body)?;
             p.flags(flags, term);

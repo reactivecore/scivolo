@@ -24,14 +24,14 @@ mod type_structure;
 mod types;
 
 use crate::host::Host;
+use crate::reflect::Fallible;
 use printed::Printed;
 use std::collections::HashMap;
 use tasty::{SymbolId, TypeId};
+use type_string::Shown;
 use typer::tpd::{TNodeId, Tree as T};
 
-type Shown = Result<(), &'static str>;
-
-const REFUSED: &str = "Printer.TreeCode of a tree the frontend does not print";
+const REFUSED: typer::Refusal = typer::Refusal::gap("Printer.TreeCode of a tree the frontend does not print");
 
 /// The printers of trees of `quotes.reflect.Printer`.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -48,7 +48,7 @@ pub enum TreePrinter {
 
 impl Host {
     /// Shows tree `t` as `printer` does.
-    pub fn show_code(&mut self, t: TNodeId, printer: TreePrinter) -> Result<Printed, &'static str> {
+    pub fn show_code(&mut self, t: TNodeId, printer: TreePrinter) -> Fallible<Printed> {
         let fills = self.hole_fills().into_iter().filter_map(|(h, f)| Some((h, f?))).collect();
         let spliced = self.spliced_types();
         let mut p = Code {

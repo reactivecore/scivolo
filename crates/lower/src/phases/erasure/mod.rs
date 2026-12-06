@@ -15,11 +15,10 @@ use super::erased_branches::{typed_branches, typed_switch, typed_try};
 use super::poly_functions::poly_function_member;
 use super::type_tests::{intercept, is_test_or_cast};
 use super::vc_elide::elided;
-use super::walk::map_children;
 use crate::{Lower, Result, unsupported};
 use receivers::receiver_type;
 use tasty::{Erased, Kind};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{TNodeId, Tree, try_map_children};
 
 /// Types the methods of class definition `td` against their erased result types, and the
 /// statements and field initializers of its body, after `ArrayConstructors`.
@@ -91,7 +90,7 @@ pub fn typed(l: &mut Lower, t: TNodeId, pt: Option<&Erased>) -> Result<TNodeId> 
                 })
                 .collect();
             l.tpd.get_mut(t).tree = Tree::Block { stats: l.tpd.list(&kept), expr };
-            map_children(l, t, &mut |l, c| typed(l, c, if c == expr { pt } else { None }))?;
+            try_map_children(l, t, &mut |l, c| typed(l, c, if c == expr { pt } else { None }))?;
             l.recopy_class_literals(t);
             return Ok(t);
         }
@@ -102,7 +101,7 @@ pub fn typed(l: &mut Lower, t: TNodeId, pt: Option<&Erased>) -> Result<TNodeId> 
         }
         Tree::WhileDo { cond, .. } => {
             let pt = |c| if c == cond { &boolean } else { &Erased::Unit };
-            map_children(l, t, &mut |l, c| typed(l, c, Some(pt(c))))?;
+            try_map_children(l, t, &mut |l, c| typed(l, c, Some(pt(c))))?;
             None
         }
         Tree::Return { expr, from } => {
@@ -121,7 +120,7 @@ pub fn typed(l: &mut Lower, t: TNodeId, pt: Option<&Erased>) -> Result<TNodeId> 
         }
         Tree::Labeled { .. } => {
             let erased = l.u.erase_value(l.tpd.tpe(t));
-            map_children(l, t, &mut |l, c| typed(l, c, Some(&erased)))?;
+            try_map_children(l, t, &mut |l, c| typed(l, c, Some(&erased)))?;
             None
         }
         Tree::Match { selector: Some(selector), cases, .. } => Some(typed_switch(l, selector, cases)?),
@@ -129,7 +128,7 @@ pub fn typed(l: &mut Lower, t: TNodeId, pt: Option<&Erased>) -> Result<TNodeId> 
             let erased = erased_type(l, lhs);
             typed_except(l, t, lhs, Some(&erased))?;
             if matches!(l.tpd.tree(lhs), Tree::Select { .. }) {
-                map_children(l, lhs, &mut |l, c| typed(l, c, None))?;
+                try_map_children(l, lhs, &mut |l, c| typed(l, c, None))?;
             }
             super::captured_vars::drop_ascription(l, t);
             None
@@ -204,5 +203,5 @@ fn is_unit_member(l: &mut Lower, t: TNodeId) -> bool {
 
 /// Types each child of `t` but `kept` against `pt`, rebuilding `t` in place.
 fn typed_except(l: &mut Lower, t: TNodeId, kept: TNodeId, pt: Option<&Erased>) -> Result<()> {
-    map_children(l, t, &mut |l, c| if c == kept { Ok(c) } else { typed(l, c, pt) })
+    try_map_children(l, t, &mut |l, c| if c == kept { Ok(c) } else { typed(l, c, pt) }).map(drop)
 }

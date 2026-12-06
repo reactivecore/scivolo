@@ -5,9 +5,10 @@
 
 use super::{Code, Shown};
 use syntax::ast::constant::Constant as C;
+use typer::Refusal;
 use typer::tpd::{TNodeId, Tree as T};
 
-pub const STRUCTURE: &str = "Printer.TreeStructure of a tree the frontend does not print";
+pub const STRUCTURE: Refusal = Refusal::gap("Printer.TreeStructure of a tree the frontend does not print");
 
 impl Code<'_> {
     /// Appends tree `t` as `Printer.TreeStructure` shows it, e.g. `Apply(Ident("f"), List(...))`

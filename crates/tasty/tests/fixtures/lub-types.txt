@@ -1,0 +1,44 @@
+scala.Any
+scala.AnyVal
+scala.Nothing
+scala.Null
+scala.Int
+scala.Long
+scala.Boolean
+java.lang.String
+java.lang.CharSequence
+java.io.Serializable
+scala.Product
+scala.None.type
+scala.Option[scala.Int]
+scala.Some[scala.Int]
+scala.Some[java.lang.String]
+scala.collection.immutable.List[scala.Int]
+scala.collection.immutable.List[java.lang.String]
+scala.collection.immutable.Nil.type
+scala.collection.immutable.::[scala.Int]
+scala.collection.immutable.Vector[scala.Int]
+scala.collection.immutable.Seq[scala.Int]
+scala.collection.immutable.Map[java.lang.String, scala.Int]
+scala.Function1[scala.Any, scala.Int]
+scala.Function1[scala.Int, scala.Any]
+scala.Tuple2[scala.Int, java.lang.String]
+scala.Tuple2[scala.Any, scala.Any]
+scala.util.Either[java.lang.String, scala.Int]
+scala.util.Right[scala.Nothing, scala.Int]
+scala.util.Left[java.lang.String, scala.Nothing]
+scala.Array[scala.Int]
+1
+2
+"a"
+scala.Int | java.lang.String
+scala.Product & java.io.Serializable
+oracle.Dog
+oracle.Animal
+oracle.Cov[oracle.Dog]
+oracle.Cov[oracle.Animal]
+oracle.Contra[oracle.Dog]
+oracle.Contra[oracle.Animal]
+oracle.Inv[oracle.Dog]
+oracle.a.v.type
+oracle.b.v.type

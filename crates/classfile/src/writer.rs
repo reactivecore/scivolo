@@ -30,7 +30,7 @@ pub fn bytes(pool: &Pool, c: &Class) -> Result<Vec<u8>, String> {
     out.extend(0xcafe_babe_u32.to_be_bytes());
     out.extend(0_u16.to_be_bytes());
     out.extend(MAJOR_VERSION.to_be_bytes());
-    pool.write(&mut out).ok_or("more than 65,534 constants")?;
+    pool.write(&mut out)?;
     for v in [c.access, c.this, c.superclass] {
         out.extend(v.to_be_bytes());
     }
