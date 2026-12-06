@@ -39,7 +39,7 @@ pub fn variable(_: &mut Vm, name: &str) -> Option<usize> {
 pub use sigint::{take_sigint, watch_sigint};
 
 use crate::Vm;
-use crate::interp::Flow;
+use crate::error::Gap;
 use nir::{DefnKind, GlobalId, Type};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -151,20 +151,19 @@ type FloatFn =
     extern "C" fn(u64, u64, u64, u64, u64, u64, u64, u64, f64, f64, f64, f64, f64, f64, f64, f64) -> f64;
 
 #[cfg(portable)]
-pub fn call(_: &Foreign, _: &[u64]) -> Flow {
-    Err(crate::VmError::Unsupported("C calls in portable mode".into()).into())
+pub fn call(_: &Foreign, _: &[u64]) -> Result<u64, Gap> {
+    Err(Gap::PortableCCall)
 }
 
 #[cfg(not(portable))]
-pub fn call(f: &Foreign, values: &[u64]) -> Flow {
+pub fn call(f: &Foreign, values: &[u64]) -> Result<u64, Gap> {
     let (mut ints, mut floats) = ([0u64; 8], [0f64; 8]);
     let (mut ni, mut nf) = (0, 0);
     for (&c, &v) in f.args.iter().zip(values) {
         match c {
             Class::Int { .. } => {
                 if crate::interp::is_func_ref(v) {
-                    let what = "a function C cannot call (floating-point signature or no free slot)";
-                    return Err(crate::VmError::Unsupported(format!("passing {what} to C")).into());
+                    return Err(Gap::FunctionToC);
                 }
                 ints[ni] = c.widen(v);
                 ni += 1;

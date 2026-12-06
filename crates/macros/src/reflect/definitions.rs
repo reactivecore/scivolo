@@ -5,6 +5,7 @@
 
 use super::decode::Expr;
 use super::{Answer, Fallible};
+use super::{Refusal, unsupported};
 use crate::host::Host;
 use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree as T};
@@ -27,7 +28,7 @@ impl Host {
                 return match cls {
                     _ if universal(Some(s)) => Ok(Vec::new()),
                     Some(_) if universal(owner) => Ok(Vec::new()),
-                    _ => Err("the annotations of a symbol defined outside the unit"),
+                    _ => unsupported("the annotations of a symbol defined outside the unit"),
                 };
             }
         };
@@ -67,12 +68,12 @@ impl Host {
     /// drops, and one of a TASTy file without comments, which the frontend may have written.
     pub fn docstring(&mut self, s: SymbolId) -> Fallible<Option<String>> {
         if self.definition(s).is_some() || self.u.symbol(s).tree.is_none() {
-            return Err("Symbol.docstring of a symbol not read from TASTy");
+            return unsupported("Symbol.docstring of a symbol not read from TASTy");
         }
         if !self.settings.read_docs {
             return Ok(None);
         }
-        self.u.pickled_comment(s).ok_or("Symbol.docstring of a TASTy file without comments")
+        self.u.pickled_comment(s).ok_or(Refusal::gap("Symbol.docstring of a TASTy file without comments"))
     }
 
     pub fn class_body(&mut self, t: TNodeId) -> Fallible<Vec<TNodeId>> {
@@ -85,7 +86,7 @@ impl Host {
     /// and the parameters.
     pub fn def_clauses(&mut self, t: TNodeId) -> Fallible<Vec<i32>> {
         let T::DefDef { paramss, .. } = *self.tpd.tree(t) else {
-            return Err("DefDef.paramss of another tree");
+            return unsupported("DefDef.paramss of another tree");
         };
         let clauses: Vec<Vec<TNodeId>> =
             self.tpd.clause_items(paramss).iter().map(|&l| self.tpd.items(l).to_vec()).collect();
@@ -124,7 +125,7 @@ impl Host {
         name: String,
     ) -> Fallible<TNodeId> {
         let (parents, body) = rest.split_at_checked(n as usize).ok_or("ClassDef.copy without its parents")?;
-        self.reflect().copy_class(t, (&name, constr, self_), parents, body)
+        Ok(self.reflect().copy_class(t, (&name, constr, self_), parents, body)?)
     }
 
     pub fn set_definitions(&mut self, defs: Vec<Expr>) {
@@ -144,4 +145,4 @@ impl Host {
     }
 }
 
-const NO_CLASS: &str = "ClassDef.body of another tree";
+const NO_CLASS: Refusal = Refusal::gap("ClassDef.body of another tree");

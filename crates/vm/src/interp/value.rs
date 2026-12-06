@@ -3,7 +3,7 @@ use super::lower::num;
 use super::{Flow, Func, FuncId, func_ref};
 use crate::heap::{self, Blob};
 use crate::layout::{self, WORD};
-use crate::{Vm, VmError};
+use crate::{Gap, Vm};
 use nir::{DefnKind, GlobalId, Type, TypeId, Val, ValId};
 
 impl Vm {
@@ -36,7 +36,10 @@ impl Vm {
             }
             Val::Unit => self.unit()? as u64,
             Val::Const(_) => self.constant(v)? as u64,
-            other => return Err(VmError::Unsupported(format!("value {other:?}")).into()),
+            other => {
+                let kind = format!("{other:?}");
+                return Err(self.gap(Gap::Value(kind)).into());
+            }
         })
     }
 
@@ -167,7 +170,7 @@ impl Vm {
                 let ty = TypeId(self.world.pool.types.intern(ty));
                 let value = self.val(v, &[])?;
                 if matches!(other, Val::StructValue(_)) {
-                    return Err(VmError::Unsupported("struct constant".into()).into());
+                    return Err(self.gap(Gap::StructConstant).into());
                 }
                 self.store_ty(addr, ty, value);
             }

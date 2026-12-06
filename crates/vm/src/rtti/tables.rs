@@ -10,7 +10,7 @@ use super::itable::{class_key, trait_key};
 use crate::class::{ClassId, Kind};
 use crate::heap::{self, Blob};
 use crate::layout::OBJECT_HEADER;
-use crate::{Vm, VmError};
+use crate::{Internal, Vm, VmError};
 use nir::Type;
 
 const RUNTIME: &str = "scala.scalanative.runtime.";
@@ -146,9 +146,7 @@ impl Vm {
         for (&f, field) in &self.class(id).fields {
             match pool.ty(field.ty) {
                 _ if f == referent && field.offset != OBJECT_HEADER => {
-                    return Err(VmError::Unsupported(format!(
-                        "the referent of {name} does not follow the header"
-                    )));
+                    return Err(VmError::Internal(Internal::Referent(name.to_string())));
                 }
                 _ if f == referent => {}
                 Type::Ref { .. } | Type::Array { .. } | Type::Null | Type::Unit => {

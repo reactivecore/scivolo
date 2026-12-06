@@ -86,7 +86,7 @@ impl Typer<'_> {
 
         let text = self.already_defined(name, is_type, other, Some(owner));
         self.error_at(self.ast.span(tree), super::toplevel_conflicts::already_defined_message(text));
-        let fresh = self.fresh_name(self.ast.span(tree), &format!("{name}$"));
+        let fresh = self.fresh_name(self.ast.span(tree), name, name_kinds::UNIQUE);
         Some(self.text(fresh).to_owned())
     }
 }

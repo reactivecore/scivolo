@@ -5,12 +5,14 @@
 use super::literals::constant_structure;
 use super::printed::Printed;
 use crate::host::Host;
+use crate::reflect::Fallible;
 use names::nme;
 use std::ops::{Deref, DerefMut};
 use syntax::ast::constant::Constant as C;
 use tasty::{Binder, Const, Kind, NameId, SymbolId, Type, TypeId, constant};
 
-const STRUCTURE: &str = "Printer.TypeReprStructure of a type the frontend does not print";
+const STRUCTURE: typer::Refusal =
+    typer::Refusal::gap("Printer.TypeReprStructure of a type the frontend does not print");
 
 /// The text printed so far and the recursive types entered with their numbers, from 1 in order,
 /// equal ones sharing one.
@@ -46,13 +48,13 @@ fn package_this(name: &str) -> String {
 
 impl Host {
     /// Type `t` as `Printer.TypeReprStructure` shows it.
-    pub fn type_structure(&mut self, t: TypeId) -> Result<Printed, &'static str> {
+    pub fn type_structure(&mut self, t: TypeId) -> Fallible<Printed> {
         let mut out = Structure::default();
         self.visit_type(t, &mut out)?;
         Ok(out.text)
     }
 
-    fn visit_type(&mut self, t: TypeId, out: &mut Structure) -> Result<(), &'static str> {
+    fn visit_type(&mut self, t: TypeId, out: &mut Structure) -> Fallible<()> {
         let ty = *self.u.ty(t);
         match ty {
             Type::Constant(tag, bits) => {
@@ -181,7 +183,7 @@ impl Host {
 
     /// The `TermRef` of package `p` (dotty's `p.termRef`, whose prefix is the owner's `this`); the
     /// root's as the empty package's `this`.
-    fn package_ref(&mut self, p: SymbolId, out: &mut Structure) -> Result<(), &'static str> {
+    fn package_ref(&mut self, p: SymbolId, out: &mut Structure) -> Fallible<()> {
         if p == self.u.root() {
             out.push_str(&package_this(nme::EMPTY_PACKAGE));
             return Ok(());
@@ -215,13 +217,7 @@ impl Host {
     }
 
     /// `TermRef(prefix, "name")` if `term`, else `TypeRef(prefix, "name")`.
-    fn reference(
-        &mut self,
-        term: bool,
-        prefix: TypeId,
-        name: &str,
-        out: &mut Structure,
-    ) -> Result<(), &'static str> {
+    fn reference(&mut self, term: bool, prefix: TypeId, name: &str, out: &mut Structure) -> Fallible<()> {
         out.push_str(if term { "TermRef(" } else { "TypeRef(" });
         self.visit_type(prefix, out)?;
         out.push_str(&format!(", \"{name}\")"));
@@ -235,7 +231,7 @@ impl Host {
         what: &str,
         types: &[TypeId],
         list: Option<&[TypeId]>,
-    ) -> Result<(), &'static str> {
+    ) -> Fallible<()> {
         out.push_str(what);
         out.push('(');
         for (i, &t) in types.iter().enumerate() {
@@ -256,7 +252,7 @@ impl Host {
         what: &str,
         params: &[(NameId, TypeId)],
         result: TypeId,
-    ) -> Result<(), &'static str> {
+    ) -> Fallible<()> {
         let names: Vec<&str> = params.iter().map(|&(n, _)| self.u.name(n)).collect();
         match names.is_empty() {
             true => out.push_str(&format!("{what}(Nil, ")),
@@ -270,7 +266,7 @@ impl Host {
         Ok(())
     }
 
-    fn type_list(&mut self, types: &[TypeId], out: &mut Structure) -> Result<(), &'static str> {
+    fn type_list(&mut self, types: &[TypeId], out: &mut Structure) -> Fallible<()> {
         if types.is_empty() {
             out.push_str("Nil");
             return Ok(());

@@ -6,7 +6,7 @@
 //! (dotty's `TreeTypeMap`).
 
 use super::{Inlining, Unsupported};
-use crate::tpd::{TNodeId, Tree as T, map_children};
+use crate::tpd::{TNodeId, Tree as T, try_map_children};
 use rustc_hash::FxHashMap;
 use tasty::{Kind, Symbol, SymbolId, Type, TypeId};
 
@@ -119,15 +119,7 @@ impl<'a> Inlining<'a> {
         self.tpd.copy_marks(t, copy);
         self.copy_quote_tags(m, t, copy);
         self.host.copied_call(t, copy);
-        let mut failed = None;
-        map_children(self, copy, &mut |i, c| match i.copy(m, c, hook) {
-            Ok(n) => n,
-            Err(e) => {
-                failed.get_or_insert(e);
-                c
-            }
-        });
-        failed.map_or(Ok(()), Err)?;
+        try_map_children(self, copy, &mut |i, c| i.copy(m, c, hook))?;
         if let T::Inlined { call: c, .. } = &mut self.tpd.get_mut(copy).tree {
             *c = call;
         }

@@ -4,6 +4,7 @@
 //! (the messages of `Checking.checkIrrefutable`).
 
 use super::super::Typer;
+use super::super::refusal::Refusal;
 use super::super::shown_types::is_concrete_part;
 use super::{RUNTIME_CHECKED, Refutable, UNCHECKED};
 use crate::tpd::{TNodeId, Tree as T};
@@ -18,7 +19,7 @@ pub fn warn_refutable(
     reason: Refutable,
     sel: TNodeId,
     pat_def: bool,
-) -> Result<(), &'static str> {
+) -> Result<(), Refusal> {
     let migration = match pat_def {
         true => Migration::ForComprehensionUncheckedPathDefs,
         false => Migration::ForComprehensionPatternWithoutCase,
@@ -26,7 +27,7 @@ pub fn warn_refutable(
     let error = migration.severity(t.source_version) == Some(Severity::Error);
     let shown = |t: &mut Typer<'_>, tpe| match message_type(t, tpe) {
         Some(text) => Ok(text),
-        None if error => Err("refutable pattern of a type shown otherwise"),
+        None if error => Err(Refusal::gap("refutable pattern of a type shown otherwise")),
         None => Ok(t.u.show_user(tpe)),
     };
     let (message, usage, span) = match reason {

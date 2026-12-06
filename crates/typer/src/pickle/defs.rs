@@ -108,7 +108,7 @@ impl TreePickler<'_> {
         self.share_wrapper_result(sym, tpt, rhs);
         self.open_defs.push(sym);
         let pickled = self.with_length(tag, &mut |p| {
-            p.name(&local_name(p.u, sym));
+            p.name(&local_name(p.u, p.names, sym));
             if let Some((_, paramss)) = method {
                 p.paramss(sym, paramss)?;
             }
