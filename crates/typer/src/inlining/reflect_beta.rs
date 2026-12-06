@@ -98,7 +98,7 @@ impl Host for NoHost {
     }
 
     fn expand_macro(&mut self, _: Lent<'_>, _: &MacroCall) -> Result<Expanded, MacroError> {
-        Err(MacroError::Unsupported("a macro call in Term.betaReduce".into()))
+        Err(MacroError::Unsupported(Refusal::gap("a macro call in Term.betaReduce").into()))
     }
 
     fn annotations(&self, _: SymbolId) -> Vec<TNodeId> {
@@ -108,7 +108,7 @@ impl Host for NoHost {
     fn copied_symbol(&mut self, _: SymbolId, _: SymbolId) {}
 
     fn expand_annotation(&mut self, _: Lent<'_>, _: &AnnotationCall) -> Result<Expanded, MacroError> {
-        Err(MacroError::Unsupported("a macro annotation in Term.betaReduce".into()))
+        Err(MacroError::Unsupported(Refusal::gap("a macro annotation in Term.betaReduce").into()))
     }
 }
 

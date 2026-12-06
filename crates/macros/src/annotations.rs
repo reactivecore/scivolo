@@ -3,7 +3,7 @@
 
 use crate::args::literal;
 use tasty::Universe;
-use typer::inlining::{MacroArg, MacroError};
+use typer::inlining::{MacroArg, MacroError, MacroRefusal};
 use typer::tpd::{TNodeId, Tpd, Tree as T};
 
 /// The binary name of the class of typed annotation `annotation`, the signature of the
@@ -13,7 +13,7 @@ pub fn instantiation(
     tpd: &Tpd,
     annotation: TNodeId,
 ) -> Result<(String, String, Vec<vm::MacroArg>), MacroError> {
-    let refused = |what: &str| MacroError::Unsupported(what.to_owned());
+    let refused = |what: &str| MacroError::Unsupported(MacroRefusal::gap(what));
     let T::Apply { fun, args } = *tpd.tree(annotation) else {
         return Err(refused("a macro annotation other than a constructor call"));
     };

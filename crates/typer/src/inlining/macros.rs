@@ -2,6 +2,7 @@
 
 use super::Lent;
 use crate::tpd::TNodeId;
+use crate::typer::{Recorded, Refusal, RefusalKind};
 use syntax::ast::Span;
 use syntax::ast::constant::Constant;
 use syntax::diag::Level;
@@ -110,9 +111,34 @@ pub struct Expanded {
 /// The errors and warnings a macro reported (`quotes.reflect.report`), with their spans.
 pub type Reports = Vec<(Level, Span, String)>;
 
+/// The refusal of a macro expansion: its text, which some make at run time, and its kind.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MacroRefusal {
+    pub text: String,
+    pub kind: RefusalKind,
+}
+
+impl MacroRefusal {
+    /// Creates the refusal of a construct outside the subset, named by `text`.
+    pub fn gap(text: impl Into<String>) -> Self {
+        MacroRefusal { text: text.into(), kind: RefusalKind::Gap }
+    }
+
+    /// Records the refusal at `at`.
+    pub fn at(&self, at: Span) -> Recorded {
+        Recorded { at, text: self.text.clone(), kind: self.kind }
+    }
+}
+
+impl From<Refusal> for MacroRefusal {
+    fn from(r: Refusal) -> Self {
+        MacroRefusal { text: r.text.to_owned(), kind: r.kind }
+    }
+}
+
 pub enum MacroError {
     /// The macro needs what the frontend does not support.
-    Unsupported(String),
+    Unsupported(MacroRefusal),
     /// The macro failed, with the message dotty reports and the warnings before.
     Failed(Reports, String),
     /// The macro reported errors (`report.error`, `errorAndAbort`), and maybe warnings.

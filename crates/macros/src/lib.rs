@@ -20,8 +20,9 @@ use syntax::diag::Level;
 use syntax::source::SourceFile;
 use tasty::defn::CONTEXT_RESULT_COUNT;
 use tasty::{Erased, SymbolId};
+use typer::RefusalKind;
 use typer::inlining::{
-    AnnotationCall, Annotations, Answer, Expanded, Lent, MacroCall, MacroError, ParkedRun,
+    AnnotationCall, Annotations, Answer, Expanded, Lent, MacroCall, MacroError, MacroRefusal, ParkedRun,
 };
 use vm::{Vm, VmError};
 
@@ -42,7 +43,7 @@ impl Macros for VmMacros<'_> {
         call: &MacroCall,
         annotations: &Annotations,
     ) -> Result<Expanded, MacroError> {
-        let refused = |what: &str| MacroError::Unsupported(what.to_owned());
+        let refused = |what: &str| MacroError::Unsupported(MacroRefusal::gap(what));
         if let Some(run) = call.parked
             && let Some(resumed) = self.resume(&mut lent, call, run)
         {
@@ -121,7 +122,7 @@ impl VmMacros<'_> {
         host: Box<dyn vm::QuoteHost>,
         result: Result<Vec<u32>, VmError>,
     ) -> Result<Expanded, MacroError> {
-        let refused = |what: &str| MacroError::Unsupported(what.to_owned());
+        let refused = |what: &str| MacroError::Unsupported(MacroRefusal::gap(what));
         let mut host = self.hand_back(lent, host);
         if let Some(parked) = self.vm.take_parked() {
             let wanted = host.typer.wanted.take().expect("the search the expansion parked in");
@@ -132,7 +133,7 @@ impl VmMacros<'_> {
         let from_tasty = self.tasty_refusal(&result);
         let unsupported = self.vm.take_unsupported();
         match (result, host.refusal.take()) {
-            (_, Some(why)) if why == reflect::SEARCH.text => match host.typer.wanted {
+            (_, Some(why)) if why.kind == RefusalKind::Search => match host.typer.wanted {
                 Some(wanted) => Err(MacroError::Search(wanted, None)),
                 None => Err(MacroError::Unsupported(why)),
             },
@@ -156,7 +157,7 @@ impl VmMacros<'_> {
                     .filter_map(|&(_, a)| if let Answer::Found(f) = a { Some(f) } else { None })
                     .collect();
                 let annotations = std::mem::take(&mut host.made.annotations);
-                let exprs = host.quoted().map_err(|r| refused(r.text))?;
+                let exprs = host.quoted().map_err(|r| MacroError::Unsupported(r.into()))?;
                 Ok(Expanded { exprs, results, warnings, found, annotations })
             }
             (Err(VmError::Uncaught(thrown)), None) if thrown.classes.iter().any(|c| c == STOP) => {

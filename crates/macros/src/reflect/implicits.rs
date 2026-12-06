@@ -22,7 +22,7 @@ pub struct FromTyper {
 }
 
 /// The refusal that stops a run asking for a search.
-pub const SEARCH: Refusal = Refusal::gap("an implicit search the typer answers");
+pub const SEARCH: Refusal = Refusal::search("an implicit search the typer answers");
 
 impl Host {
     pub fn is_while_typing(&self) -> bool {

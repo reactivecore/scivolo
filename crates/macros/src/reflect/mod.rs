@@ -41,7 +41,7 @@ mod type_reprs;
 mod types;
 
 pub use class_term_refs::CLASS_TERM_REF;
-pub use implicits::{FromTyper, SEARCH};
+pub use implicits::FromTyper;
 pub use symbols::Made;
 
 use crate::host::Host;

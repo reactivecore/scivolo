@@ -1,6 +1,7 @@
 //! Refusals of the typer with their kind: implicit search returns them, the other typer functions
 //! the bare text.
 
+use super::Typer;
 use super::implicits::{AMBIGUOUS, MISFITS};
 use super::overloads;
 use super::report::TRIAL_FAILURES;
@@ -19,6 +20,8 @@ pub enum RefusalKind {
     FailedTrial,
     /// The typer reached a state it does not expect.
     Internal,
+    /// A macro needs an implicit search the typer makes; its run is repeated with the answer.
+    Search,
 }
 
 /// A refusal: its text, as the user sees it after `unsupported`, and its kind.
@@ -52,6 +55,11 @@ impl Refusal {
     /// Creates the refusal of an error dotty reports too, failing a call it tries.
     pub const fn failed_trial(text: &'static str) -> Self {
         Refusal { text, kind: RefusalKind::FailedTrial }
+    }
+
+    /// Creates the refusal that stops a macro's run for an implicit search the typer makes.
+    pub const fn search(text: &'static str) -> Self {
+        Refusal { text, kind: RefusalKind::Search }
     }
 
     /// Tells whether the refusal only means that an implicit candidate does not fit.
@@ -108,6 +116,23 @@ impl Recorded {
     /// Tells whether this is a record of `refusal`.
     pub fn is(&self, refusal: Refusal) -> bool {
         self.kind == refusal.kind && self.text == refusal.text
+    }
+}
+
+impl Typer<'_> {
+    /// Records that the construct at `span` is outside the subset, as `unsupported_at` does: the
+    /// refusal `made` makes of the one an undone implicit attempt recorded, unless one is recorded
+    /// already.
+    pub fn record_refusal(&mut self, span: Span, made: impl FnOnce(Option<String>) -> Recorded) {
+        self.probe_unsupported();
+        self.reports += 1;
+        if let Some((_, first)) = &mut self.checked_code {
+            let at = if span.exists() { 0 } else { self.diags.items.len() };
+            *first = Some(first.map_or(at, |f| f.min(at)));
+        }
+        if self.unsupported.is_none() {
+            self.unsupported = Some(made(self.undone_unsupported.take()));
+        }
     }
 }
 

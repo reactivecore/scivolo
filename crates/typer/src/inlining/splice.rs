@@ -27,10 +27,10 @@ impl Inlining<'_> {
             Err(MacroError::Search(..)) => {
                 return Err((span, "a macro searching implicit arguments repeatedly").into());
             }
-            Err(MacroError::Unsupported(what)) if what == super::SUSPENDED => {
+            Err(MacroError::Unsupported(r)) if r.text == super::SUSPENDED => {
                 return Err((self.outermost_span, super::SUSPENDED).into());
             }
-            Err(MacroError::Unsupported(why)) => return Err(self.refused_expansion(span, why)),
+            Err(MacroError::Unsupported(r)) => return Err(self.refused_expansion(span, r.text)),
             Err(MacroError::Failed(warnings, msg)) => {
                 self.report(warnings);
                 self.error(self.outermost_span, msg);
