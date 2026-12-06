@@ -162,12 +162,7 @@ impl TypeOps<'_> {
             }
             _ => {
                 let mut vars = Vec::new();
-                self.u.map_type(t, &mut |u, part| {
-                    if let Some(var) = u.var(part) {
-                        vars.push(var);
-                    }
-                    None
-                });
+                self.u.for_each_part(t, &mut |u, part| vars.extend(u.var(part)));
                 for var in vars {
                     let var_t = self.u.intern_type(Type::Var(var));
                     go(self, var_t, 0);

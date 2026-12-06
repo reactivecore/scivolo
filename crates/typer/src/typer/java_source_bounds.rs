@@ -85,11 +85,10 @@ impl Typer<'_> {
     /// `base`, with an argument out of bounds.
     fn check_java_signature_parts(&mut self, t: TypeId, written: Option<&WrittenType>, base: Option<Offset>) {
         let mut parts = Vec::new();
-        self.u.map_type(t, &mut |u, part| {
+        self.u.for_each_part(t, &mut |u, part| {
             if u.applied(part).is_some() {
                 parts.push(part);
             }
-            None
         });
         let written = written.map(|w| &w.applications).filter(|apps| apps.len() == parts.len());
         for (i, part) in parts.into_iter().enumerate() {

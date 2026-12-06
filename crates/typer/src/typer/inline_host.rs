@@ -134,8 +134,10 @@ impl Host for Typer<'_> {
         let (u, tpd, names, fresh) = lent;
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
         let reported = catch_unwind(AssertUnwindSafe(|| {
-            let listed = self.summon_unsupplied(pt, ctx);
-            if !listed && !(checked && self.summon_fails(pt, inner, ctx)) {
+            let unsupplied = self.summon_unsupplied(pt, ctx);
+            let fails = !unsupplied && self.summon_fails(pt, inner, ctx);
+            let listed = unsupplied || fails && self.found_note_unknown(pt, ctx);
+            if !listed && !(checked && fails) {
                 return false;
             }
             let text = summoned_not_found_text(self, pt).or_else(|| (!listed).then(|| UNLISTED.to_owned()));
@@ -297,6 +299,7 @@ impl Host for Typer<'_> {
     }
 
     fn copied_symbol(&mut self, s: SymbolId, copy: SymbolId) {
+        self.syms.copy_origins.insert(copy, s);
         if let Some(annots) = self.syms.annotations.get(&s).cloned() {
             self.syms.annotations.insert(copy, annots);
         }

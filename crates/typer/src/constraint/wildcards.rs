@@ -24,13 +24,8 @@ impl Constraint {
     }
 }
 
-fn has_wildcard(u: &mut Universe, t: TypeId) -> bool {
-    let mut found = false;
-    u.map_type(t, &mut |u, part| {
-        found |= matches!(u.ty(part), Type::Wildcard(_));
-        None
-    });
-    found
+fn has_wildcard(u: &Universe, t: TypeId) -> bool {
+    u.any_part(t, &mut |u, part| matches!(u.ty(part), Type::Wildcard(_)))
 }
 
 #[cfg(test)]

@@ -53,6 +53,14 @@ const CASES: &[(&str, &str)] = &[
         "typeCheckErrors of code with errors it cannot list",
     ),
     (
+        "trait D[T]; @annotation.implicitNotFound(\"No Sc for ${T}\") trait Sc[T]; \
+         object Sc { implicit inline def va[T](implicit d: D[Sc[T]]): Sc[T] = null; \
+         implicit def un[T](implicit d: D[Sc[T]]): Sc[T] = null; \
+         inline def derived[T]: Sc[T] = summonInline[Sc[T]] }; \
+         object O { def g = testing.typeCheckErrors(\"Sc.derived[Int]\") }",
+        "typeCheckErrors of code with errors it cannot list",
+    ),
+    (
         "@annotation.implicitNotFound(\"No Sh for ${T}\") trait Sh[T]; \
          object O { def f(using Sh[Int]) = 1; def g = testing.typeCheckErrors(\"f\") }",
         "typeCheckErrors of code with errors it cannot list",
@@ -200,6 +208,34 @@ fn type_checks_of_missing_summoned_implicits() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// A derivation by `summonInline` whose candidates fail, one of them an inline method whose
+/// expansion mismatches, checked by `typeChecks` and `typeCheckErrors`.
+const INLINE_CANDIDATE: &str = "import scala.compiletime.summonInline\n\
+    import scala.compiletime.testing.{typeCheckErrors, typeChecks}\n\
+    @annotation.implicitNotFound(\"Could not find Sc for type ${T}\")\ntrait Sc[T]\ntrait Derived[T]\n\
+    object Sc {\n  def mk[T]: Sc[T] = new Sc[T] {}\n  \
+    implicit inline def va[T <: Enumeration#Value]: Sc[T] = mk[T]\n  \
+    implicit def un[T](implicit d: Derived[Sc[T]]): Sc[T] = mk[T]\n  \
+    inline def derived[T]: Sc[T] = summonInline[Sc[T]]\n}\n\
+    case class Unknown(s: String)\n\
+    object O {\n  def c = typeChecks(\"Sc.derived[Unknown]\")\n  def e = typeCheckErrors(\"Sc.derived[Unknown]\")\n}\n";
+
+#[test]
+fn type_check_errors_of_a_failing_inline_candidate() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", INLINE_CANDIDATE), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    assert!(actual.contains("(Literal 474..507@484 :#Boolean:\"false\""), "typeChecks not false");
+    let error = ["#String:\"Could not find Sc for type Unknown\"", "#Int:\"45\"", "ErrorKind$.Typer"];
+    assert!(error.iter().all(|e| actual.contains(e)), "typeCheckErrors without the error: {actual}");
+    assert_eq!(actual.matches("testing.Error$.apply").count(), 1, "not one error");
 }
 
 #[test]

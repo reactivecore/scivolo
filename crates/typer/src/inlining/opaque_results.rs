@@ -83,16 +83,13 @@ impl Inlining<'_> {
         let owners: Vec<SymbolId> = std::iter::successors(Some(meth), |&s| self.u.symbol(s).owner).collect();
         let call_tpe = self.tpd.tpe(call);
         let widened = self.u.widen(call_tpe);
-        let mut found = false;
-        self.u.map_type(widened, &mut |u, part| {
-            if let Some(s) = u.sym_of(part) {
+        self.u.any_part(widened, &mut |u, part| {
+            u.sym_of(part).is_some_and(|s| {
                 let sym = u.symbol(s);
-                found |= sym.kind == Kind::Type
+                sym.kind == Kind::Type
                     && sym.flags.has(OPAQUE)
-                    && sym.owner.is_some_and(|o| owners.contains(&o));
-            }
-            None
-        });
-        found
+                    && sym.owner.is_some_and(|o| owners.contains(&o))
+            })
+        })
     }
 }

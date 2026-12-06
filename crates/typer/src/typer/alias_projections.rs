@@ -67,18 +67,15 @@ impl Typer<'_> {
     /// Whether `t` applies an alias member of a class type that `simplify` leaves unreduced
     /// (`selects_term_of_class_type`).
     fn applies_alias_selecting_term(&mut self, t: TypeId) -> bool {
-        let mut found = false;
-        self.u.map_type(t, &mut |u, part| {
-            let (tycon, _) = u.applied(part)?;
-            let Type::Sym(Some(_), s) = *u.ty(tycon) else { return None };
+        self.u.any_part_mut(t, &mut |u, part| {
+            let Some((tycon, _)) = u.applied(part) else { return false };
+            let Type::Sym(Some(_), s) = *u.ty(tycon) else { return false };
             if u.symbol(s).kind != tasty::Kind::Type {
-                return None;
+                return false;
             }
-            let alias = u.referenced_alias(tycon)?;
-            found |= super::simplify::selects_term_of_class_type(u, alias);
-            None
-        });
-        found
+            let Some(alias) = u.referenced_alias(tycon) else { return false };
+            super::simplify::selects_term_of_class_type(u, alias)
+        })
     }
 
     /// Whether `t` refers to the `this` of a class other than to select a type parameter.
@@ -107,26 +104,16 @@ impl Typer<'_> {
 
     /// Whether `t` selects a term on the `this` of class `owner`, as `Cons.this.tail`.
     fn selects_term_of_this(&mut self, t: TypeId, owner: SymbolId) -> bool {
-        let mut found = false;
-        self.u.map_type(t, &mut |u, part| {
-            if let Type::Sym(Some(p), s) = *u.ty(part)
-                && let Type::This(c) = *u.ty(p)
-            {
-                found |= u.class_symbol(c) == Some(owner) && u.symbol(s).kind.is_term();
-            }
-            None
-        });
-        found
+        self.u.any_part_mut(t, &mut |u, part| {
+            let Type::Sym(Some(p), s) = *u.ty(part) else { return false };
+            let Type::This(c) = *u.ty(p) else { return false };
+            u.class_symbol(c) == Some(owner) && u.symbol(s).kind.is_term()
+        })
     }
 
     /// Whether `t` refers to a member of `owner`.
-    fn refers_to_member_of(&mut self, t: TypeId, owner: Option<SymbolId>) -> bool {
-        let mut found = false;
-        self.u.map_type(t, &mut |u, part| {
-            found |= u.sym_of(part).is_some_and(|s| u.symbol(s).owner == owner);
-            None
-        });
-        found
+    fn refers_to_member_of(&self, t: TypeId, owner: Option<SymbolId>) -> bool {
+        self.u.any_part(t, &mut |u, part| u.sym_of(part).is_some_and(|s| u.symbol(s).owner == owner))
     }
 
     /// `t` with each type alias of class `owner` it refers to replaced by its alias; `None` if it
@@ -134,13 +121,16 @@ impl Typer<'_> {
     fn expand_owner_aliases(&mut self, mut t: TypeId, owner: Option<SymbolId>) -> Option<TypeId> {
         for _ in 0..MAX_EXPANSIONS {
             let (mut this, mut member) = (false, None);
-            self.u.map_type(t, &mut |u, part| {
-                match *u.ty(part) {
-                    Type::This(c) => this |= !matches!(u.ty(c), Type::Package(_)),
-                    Type::Sym(_, s) if u.symbol(s).owner == owner => member = member.or(Some(s)),
-                    _ => {}
+            self.u.any_part(t, &mut |u, part| match *u.ty(part) {
+                Type::This(c) => {
+                    this |= !matches!(u.ty(c), Type::Package(_));
+                    false
                 }
-                None
+                Type::Sym(_, s) if u.symbol(s).owner == owner => {
+                    member = Some(s);
+                    true
+                }
+                _ => false,
             });
             let Some(member) = member else { return (!this).then_some(t) };
             self.complete(member);

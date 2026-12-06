@@ -9,7 +9,7 @@ use super::mapped::strip_implicit_clauses;
 use super::poly_instances::poly_instance;
 use crate::ctx::Ctx;
 use crate::defn::referenced_class;
-use crate::typer::{Pt, Typer};
+use crate::typer::{Pt, Refusal, Typer};
 use tasty::{Binder, Kind, SymbolId, Type, TypeId, Universe};
 
 /// Checks whether alternative `alt` of type `tp`, normalized, fits `pt`: it conforms to it, or
@@ -21,7 +21,7 @@ pub fn normalized_compatible(
     pt: Pt,
     views: bool,
     ctx: Ctx,
-) -> Result<bool, &'static str> {
+) -> Result<bool, Refusal> {
     let before = t.constraint.attempt();
     let fits = normalized(t, tp, alt, pt).and_then(|norm| match pt {
         Pt::Type(p) => {
@@ -39,7 +39,7 @@ pub fn normalized_compatible(
 /// variables, leading implicit clauses are dropped, a method with parameters becomes the function
 /// type it expands to, a nullary one that function type if it conforms to `pt` else its result,
 /// a by-name or context function type its result (dotty's `normalize`).
-pub fn normalized(t: &mut Typer, tp: TypeId, alt: SymbolId, pt: Pt) -> Result<TypeId, &'static str> {
+pub fn normalized(t: &mut Typer, tp: TypeId, alt: SymbolId, pt: Pt) -> Result<TypeId, Refusal> {
     match *t.u.ty(tp) {
         Type::Poly { .. } => {
             let instance = poly_instance(t, tp, alt, false);
@@ -92,13 +92,10 @@ fn nullary_fits(t: &mut Typer, ft: TypeId, pt: Pt) -> bool {
 }
 
 /// Checks whether `result` refers to a parameter of method type `binder` of `alt`.
-pub fn mentions_params(u: &mut Universe, result: TypeId, binder: Binder, alt: SymbolId) -> bool {
-    let mut found = false;
-    u.map_type(result, &mut |u, part| {
-        found |= u.param_ref(part).is_some_and(|(b, _)| b == binder)
+pub fn mentions_params(u: &Universe, result: TypeId, binder: Binder, alt: SymbolId) -> bool {
+    u.any_part(result, &mut |u, part| {
+        u.param_ref(part).is_some_and(|(b, _)| b == binder)
             || matches!(*u.ty(part), Type::Sym(None, s)
-                if u.symbol(s).kind == Kind::Param && u.symbol(s).owner == Some(alt));
-        None
-    });
-    found
+                if u.symbol(s).kind == Kind::Param && u.symbol(s).owner == Some(alt))
+    })
 }

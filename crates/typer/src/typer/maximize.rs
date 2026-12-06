@@ -83,12 +83,7 @@ impl Typer<'_> {
     fn zonk_gadt_constraint(&mut self) {
         let constraint = &self.constraint;
         self.u.gadt_map_entries(&mut |u, t| {
-            let mut has_var = false;
-            u.map_type(t, &mut |u, p| {
-                has_var |= u.var(p).is_some();
-                None
-            });
-            if has_var { super::zonk::zonked(u, constraint, t, false) } else { t }
+            if u.has_var(t) { super::zonk::zonked(u, constraint, t, false) } else { t }
         });
     }
 
@@ -129,16 +124,15 @@ impl Typer<'_> {
 
 /// Orders the type variables of `variances` as dotty's variance map holds them: by their first
 /// occurrence in `t`, then the others, which bounds brought in, by id.
-fn variance_order(u: &mut Universe, t: TypeId, variances: &FxHashMap<u32, i8>) -> Vec<VarId> {
+fn variance_order(u: &Universe, t: TypeId, variances: &FxHashMap<u32, i8>) -> Vec<VarId> {
     let mut order = Vec::new();
-    u.map_type(t, &mut |u, part| {
+    u.for_each_part(t, &mut |u, part| {
         if let Some(v) = u.var(part)
             && variances.contains_key(&v.0)
             && !order.contains(&v)
         {
             order.push(v);
         }
-        None
     });
     let mut rest: Vec<VarId> = variances.keys().map(|&k| VarId(k)).filter(|v| !order.contains(v)).collect();
     rest.sort_by_key(|v| v.0);
@@ -160,7 +154,7 @@ mod tests {
         let t = u.intern_type(Type::Or(and, v2, false));
         let t = u.intern_type(Type::Or(t, v4, false));
         let variances: FxHashMap<u32, i8> = [(3, 1), (0, 0), (1, -1), (2, 1)].into_iter().collect();
-        let order = variance_order(&mut u, t, &variances);
+        let order = variance_order(&u, t, &variances);
         assert_eq!(order, [VarId(2), VarId(1), VarId(0), VarId(3)], "V4 has no variance");
     }
 }

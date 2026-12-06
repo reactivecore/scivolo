@@ -23,13 +23,12 @@ impl Typer<'_> {
     pub fn defined_fail_bottom(&mut self, t: TypeId) -> Option<TypeId> {
         let zonked = self.zonk(t);
         let mut open: Vec<VarId> = Vec::new();
-        self.u.map_type(zonked, &mut |u, part| {
+        self.u.for_each_part(zonked, &mut |u, part| {
             if let Some(v) = u.var(part)
                 && !open.contains(&v)
             {
                 open.push(v);
             }
-            None
         });
         if open.is_empty() {
             return None;

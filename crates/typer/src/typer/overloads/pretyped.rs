@@ -10,7 +10,7 @@ use super::poly_instances::typed_unmapped;
 use super::shapes::{closure_kind, formal_at, unblocked_all, unknown_param_function};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
-use crate::typer::{Pt, Typer};
+use crate::typer::{Pt, Refusal, Typer};
 use syntax::ast::{NodeId, Tree};
 use tasty::{ANY, NOTHING, SymbolId, Type, TypeId};
 
@@ -23,7 +23,7 @@ impl Resolution {
         t: &mut Typer,
         proto: usize,
         alts: &[SymbolId],
-    ) -> Result<Vec<TypeId>, &'static str> {
+    ) -> Result<Vec<TypeId>, Refusal> {
         let args = self.pretyped_args(t, proto, alts)?;
         let mut arg_types = Vec::new();
         for (&a, &id) in args.iter().zip(&t.protos[proto].args.clone()) {
@@ -47,13 +47,13 @@ impl Resolution {
         t: &mut Typer,
         proto: usize,
         alts: &[SymbolId],
-    ) -> Result<Vec<Option<TNodeId>>, &'static str> {
+    ) -> Result<Vec<Option<TNodeId>>, Refusal> {
         if let Some(typed) = &t.protos[proto].typed {
             return Ok(typed.clone());
         }
         let typed = match t.args_keepable(proto) {
             false => self.typed_args(t, proto, alts)?,
-            true => t.trial_typed_args(proto, |t| self.typed_args(t, proto, alts))?,
+            true => t.trial_typed_args(proto, |t| Ok(self.typed_args(t, proto, alts)?))?,
         };
         t.protos[proto].typed = Some(typed.clone());
         Ok(typed)
@@ -76,7 +76,7 @@ impl Resolution {
         t: &mut Typer,
         proto: usize,
         alts: &[SymbolId],
-    ) -> Result<Vec<Option<TNodeId>>, &'static str> {
+    ) -> Result<Vec<Option<TNodeId>>, Refusal> {
         let (args, ctx) = (t.protos[proto].args.clone(), t.protos[proto].ctx);
         let mut typed = Vec::new();
         for (i, &a) in args.iter().enumerate() {
@@ -110,7 +110,7 @@ impl Resolution {
         f: NodeId,
         i: usize,
         alts: &[SymbolId],
-    ) -> Result<Option<TypeId>, &'static str> {
+    ) -> Result<Option<TypeId>, Refusal> {
         let contextual = match t.ast.tree(f) {
             Tree::Function { .. } => closure_kind(t, f)?,
             _ => false,
@@ -143,10 +143,10 @@ impl Resolution {
         }
         let unknown = t.u.intern_type(Type::Wildcard(None));
         if partial && matches!(t.ast.tree(f), Tree::Match { .. }) {
-            return t.partial_function_of(params[0], unknown).map(Some);
+            return Ok(Some(t.partial_function_of(params[0], unknown)?));
         }
         params.push(unknown);
-        t.function_of_kind(params, contextual).map(Some)
+        Ok(Some(t.function_of_kind(params, contextual)?))
     }
 }
 
@@ -154,8 +154,8 @@ impl Resolution {
 /// of its parameters' declared types, the others unknown, of an unknown result, as
 /// `Function2[Char, ?, ?]` for `(x: Char, y) => x + y`; a case lambda of an unknown type
 /// (dotty's `typedArgs` without forcing).
-fn untyped_arg_type(t: &mut Typer, arg: NodeId, ctx: Ctx) -> Result<TypeId, &'static str> {
-    let f = unknown_param_function(t, arg).ok_or("argument of an overload")?;
+fn untyped_arg_type(t: &mut Typer, arg: NodeId, ctx: Ctx) -> Result<TypeId, Refusal> {
+    let f = unknown_param_function(t, arg).ok_or(Refusal::gap("argument of an overload"))?;
     match *t.ast.tree(f) {
         Tree::Function { args, .. } => {
             let mut parts = Vec::new();
@@ -169,7 +169,7 @@ fn untyped_arg_type(t: &mut Typer, arg: NodeId, ctx: Ctx) -> Result<TypeId, &'st
                 });
             }
             parts.push(NOTHING);
-            t.function_of(parts)
+            Ok(t.function_of(parts)?)
         }
         _ => Ok(t.u.intern_type(Type::Wildcard(None))),
     }

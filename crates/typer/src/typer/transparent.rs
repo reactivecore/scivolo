@@ -98,14 +98,9 @@ impl Typer<'_> {
 
     /// Whether `t` applies a type operation of `scala.compiletime.ops`.
     fn has_compiletime_op(&mut self, t: tasty::TypeId) -> bool {
-        let mut found = false;
-        self.u.map_type(t, &mut |u, part| {
-            if let Some(s) = u.sym_of(part) {
-                found |= u.full_name(s).starts_with(crate::defn::COMPILETIME_OPS);
-            }
-            None
-        });
-        found
+        self.u.any_part(t, &mut |u, part| {
+            u.sym_of(part).is_some_and(|s| u.full_name(s).starts_with(crate::defn::COMPILETIME_OPS))
+        })
     }
 
     /// The classes of the unit that initialize something or are not completed yet.

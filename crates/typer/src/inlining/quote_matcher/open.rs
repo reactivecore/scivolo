@@ -67,14 +67,10 @@ impl Matcher<'_> {
             }
             _ => found,
         });
-        let mut mentioned = false;
-        for t in types {
-            self.u.map_type(t, &mut |u, part| {
-                mentioned |= matches!(u.sym_ref(part), Some((None, x)) if free(x));
-                None
-            });
-        }
-        found || mentioned
+        found
+            || types.into_iter().any(|t| {
+                self.u.any_part(t, &mut |u, part| matches!(u.sym_ref(part), Some((None, x)) if free(x)))
+            })
     }
 
     /// The identifier a higher-order hole's argument `t` captures, through applications,

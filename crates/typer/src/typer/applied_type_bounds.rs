@@ -99,13 +99,8 @@ fn skolemized_args(u: &mut Universe, app: TypeId, params: &[SymbolId], args: &[T
 }
 
 /// Tells whether `t` has `part` as a part.
-fn has_part(u: &mut Universe, t: TypeId, part: TypeId) -> bool {
-    let mut found = false;
-    u.map_type(t, &mut |_, p| {
-        found |= p == part;
-        None
-    });
-    found
+fn has_part(u: &Universe, t: TypeId, part: TypeId) -> bool {
+    u.any_part(t, &mut |_, p| p == part)
 }
 
 /// Gives the bounds of the parameters of type lambda `lambda`, instantiated with `args`.

@@ -48,11 +48,7 @@ impl Typer<'_> {
                 (info, true)
             }
         };
-        let mut recursive = false;
-        self.u.map_type(info, &mut |_, part| {
-            recursive |= part == pre;
-            None
-        });
+        let recursive = self.u.any_part(info, &mut |_, part| part == pre);
         if recursive && matches!(self.u.ty(pre), Type::TermRef(..)) && self.u.resolve_ref(pre).is_none() {
             return Some(self.unsupported(id, "structural member referring to a structural prefix"));
         }
@@ -126,12 +122,7 @@ impl Typer<'_> {
     /// Tells whether `t` mentions a `this` or the `this` of a recursive type, as a path-dependent
     /// bound `AnyRef { def get: C.this.T }` or a refinement whose members refer to one another.
     fn mentions_this(&mut self, t: TypeId) -> bool {
-        let mut found = false;
-        self.u.map_type(t, &mut |u, part| {
-            found |= matches!(u.ty(part), Type::This(_) | Type::RecThis(_));
-            None
-        });
-        found
+        self.u.any_part(t, &mut |u, part| matches!(u.ty(part), Type::This(_) | Type::RecThis(_)))
     }
 
     /// The upper bound of `t` if it refers to an abstract type or a type parameter, as

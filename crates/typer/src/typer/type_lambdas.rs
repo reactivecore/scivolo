@@ -133,16 +133,12 @@ impl Typer<'_> {
             return false;
         }
         let infos: Vec<TypeId> = params.iter().map(|&p| self.u.info(p)).chain([bounds]).collect();
-        let mut leaks = false;
-        for t in infos {
-            self.u.map_type(t, &mut |u, x| {
-                if let Some(s) = u.sym_of(x) {
-                    leaks |= u.is_type_symbol(s) && u.symbol(s).kind != Kind::TypeParam && private(s);
-                }
-                None
-            });
-        }
-        leaks
+        infos.into_iter().any(|t| {
+            self.u.any_part(t, &mut |u, x| {
+                u.sym_of(x)
+                    .is_some_and(|s| u.is_type_symbol(s) && u.symbol(s).kind != Kind::TypeParam && private(s))
+            })
+        })
     }
 
     /// The type lambda that projection `P#A` of a type alias `A` of a class stands for, as seen

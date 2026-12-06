@@ -32,13 +32,7 @@ impl Typer<'_> {
                 (false, true) => hi,
                 _ => return None,
             };
-            let mut ground = true;
-            self.u.map_type(arg, &mut |u, t| {
-                if let Some(s) = u.sym_of(t) {
-                    ground &= !tparams.contains(&s);
-                }
-                None
-            });
+            let ground = !self.u.any_part(arg, &mut |u, t| u.sym_of(t).is_some_and(|s| tparams.contains(&s)));
             args.push(ground.then_some(arg)?);
         }
         Some(crate::defn::applied(self.u, class, args))

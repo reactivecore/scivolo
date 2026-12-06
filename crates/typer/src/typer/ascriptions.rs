@@ -46,12 +46,7 @@ impl Typer<'_> {
             let Type::Rec(binder, mut parent) = *u.ty(part) else { return None };
             let mut kept = Vec::new();
             while let Type::Refined(p, name, info) = *u.ty(parent) {
-                let mut recursive = false;
-                u.map_type(info, &mut |u, x| {
-                    recursive |= *u.ty(x) == Type::RecThis(binder);
-                    None
-                });
-                if !recursive {
+                if !u.any_part(info, &mut |u, x| *u.ty(x) == Type::RecThis(binder)) {
                     kept.push((name, info));
                 }
                 parent = p;

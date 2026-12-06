@@ -5,6 +5,7 @@
 //! `TypeTestsCasts.checkTypePattern` lets erasure test).
 
 use super::dependent_results::has_wildcard;
+use super::implicits::CLASS_TAG_GAPS;
 use super::patterns::MAX_ALIAS_STEPS;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
@@ -51,7 +52,7 @@ impl Typer<'_> {
                     found = Some(tag);
                     break;
                 }
-                Err(r) if r.is_misfit() || r.text.starts_with("class tag") => {}
+                Err(r) if r.is_misfit() || CLASS_TAG_GAPS.contains(&r) => {}
                 Err(r) => return Err(r.text),
             }
         }

@@ -7,7 +7,7 @@ use super::MirrorSynthesis;
 use super::child_prefixes::{is_visible_to_scope, owner_scope};
 use super::product::product_companion;
 use crate::sealed;
-use crate::typer::Typer;
+use crate::typer::{Refusal, Typer};
 use names::nme;
 use tasty::tags::{ABSTRACT, CASE, PRIVATE, PROTECTED, SEALED};
 use tasty::{SymbolId, TypeId};
@@ -62,7 +62,7 @@ impl MirrorSynthesis {
         s: SymbolId,
         companion: bool,
         pre: Option<TypeId>,
-    ) -> Result<Why, &'static str> {
+    ) -> Result<Why, Refusal> {
         let flags = t.u.symbol(s).flags;
         if !flags.has(SEALED) {
             let kind = if t.u.is_trait(s) { "trait" } else { "class" };
@@ -80,7 +80,7 @@ impl MirrorSynthesis {
             if c == s || t.u.symbol(c).name.starts_with(nme::ANON_CLASS) {
                 return Ok(Why::Not("it has anonymous or inaccessible subclasses".to_owned()));
             }
-            let owner = t.u.symbol(c).owner.ok_or("sealed child without owner")?;
+            let owner = t.u.symbol(c).owner.ok_or(Refusal::gap("sealed child without owner"))?;
             if !sealed::visible_to_parent(t.u, s, owner) {
                 let (child, parent) = (described(t, c), described(t, s));
                 return Ok(Why::Not(format!("its child {child} is not accessible to its parent {parent}")));

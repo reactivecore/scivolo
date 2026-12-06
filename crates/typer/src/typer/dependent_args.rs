@@ -93,12 +93,7 @@ impl Typer<'_> {
         let (lo, hi) = self.constraint.bounds(w);
         [lo, hi].into_iter().any(|b| {
             let b = self.zonk(b);
-            let mut found = false;
-            self.u.map_type(b, &mut |u, part| {
-                found |= u.var(part).is_some_and(|x| vars.contains(&x));
-                None
-            });
-            found
+            self.u.any_part(b, &mut |u, part| u.var(part).is_some_and(|x| vars.contains(&x)))
         })
     }
 }

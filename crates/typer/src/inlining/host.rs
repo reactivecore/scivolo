@@ -63,9 +63,9 @@ pub trait Host {
     ) -> Result<Option<TNodeId>, Refusal>;
     /// Reports dotty's `MissingImplicitArgument` for `summonInline[pt]` that found nothing in
     /// `ctx`, at `at` about inlined code at `inner`, where no implicit of `ctx` can supply `pt` and
-    /// dotty's text is known; in the code of `typeChecks` (`checked`) also where each implicit
-    /// that may supply `pt` fails, with an error `typeCheckErrors` cannot list; false where it
-    /// reports nothing.
+    /// dotty's text is known; where each implicit that may supply `pt` fails, without dotty's
+    /// `I found:` note if it cannot be rebuilt, else only in the code of `typeChecks` (`checked`)
+    /// with an error `typeCheckErrors` cannot list; false where it reports nothing.
     fn missing_summoned(
         &mut self,
         lent: Lent<'_>,
@@ -121,7 +121,7 @@ pub trait Host {
     fn expand_macro(&mut self, lent: Lent<'_>, call: &MacroCall) -> Result<Expanded, MacroError>;
     /// The typed annotations on `s`, a symbol of the unit, in source order.
     fn annotations(&self, s: SymbolId) -> Vec<TNodeId>;
-    /// Gives `copy`, a fresh copy of symbol `s`, the annotations of `s`.
+    /// Records `copy` as a fresh copy of symbol `s` and gives it the annotations of `s`.
     fn copied_symbol(&mut self, s: SymbolId, copy: SymbolId);
     /// The definitions macro annotation call `call` returns (dotty's `MacroAnnotations.callMacro`).
     fn expand_annotation(&mut self, lent: Lent<'_>, call: &AnnotationCall) -> Result<Expanded, MacroError>;

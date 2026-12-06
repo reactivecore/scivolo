@@ -72,13 +72,9 @@ fn params_approximated(t: &mut Typer, member: ApplyMember) -> TypeId {
     t.u.map_type(member.value, &mut |u, part| {
         let (b, i) = u.param_ref(part).filter(|&(b, _)| b == binder)?;
         let bound = bounds.get(i as usize).copied();
-        let mut dependent = false;
-        if let Some(bound) = bound {
-            u.map_type(bound, &mut |u, p| {
-                dependent |= u.param_ref(p).is_some_and(|(pb, _)| pb == b);
-                None
-            });
-        }
+        let dependent = bound.is_some_and(|bound| {
+            u.any_part(bound, &mut |u, p| u.param_ref(p).is_some_and(|(pb, _)| pb == b))
+        });
         let bound = bound.filter(|_| !dependent).filter(|&x| matches!(u.ty(x), Type::Bounds(..)));
         Some(u.intern_type(Type::Wildcard(bound)))
     })

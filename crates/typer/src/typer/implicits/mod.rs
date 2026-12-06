@@ -42,5 +42,5 @@ pub use history::{History, Snapshot};
 pub use misfits::{MISFITS, NOT_FOUND, OUTSIDE_BOUNDS};
 pub use not_given::not_given_arg;
 pub use search::AMBIGUOUS;
-pub use synthesis::{SYNTHESIZED, class_through_opaque};
+pub use synthesis::{CLASS_TAG_GAPS, SYNTHESIZED, class_through_opaque};
 pub use views::{Goal, QualifierView, Viewed, is_plain_arg};

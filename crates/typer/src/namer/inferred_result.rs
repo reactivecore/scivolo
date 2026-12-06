@@ -96,11 +96,7 @@ impl Typer<'_> {
                 return self.default_getter_type(d);
             }
         }
-        let mut wildcard = false;
-        self.u.map_type(tpe, &mut |u, part| {
-            wildcard |= matches!(u.ty(part), Type::Wildcard(_));
-            None
-        });
+        let wildcard = self.u.any_part(tpe, &mut |u, part| matches!(u.ty(part), Type::Wildcard(_)));
         if wildcard && raw_default.is_some() {
             self.unsupported(rhs, "wildcard in the inferred type of a default");
         }
@@ -132,13 +128,10 @@ impl Typer<'_> {
 
     /// Whether `t` applies a wildcard, as a higher-kinded type parameter approximated does.
     fn applies_wildcard(&mut self, t: TypeId) -> bool {
-        let mut found = false;
-        self.u.map_type(t, &mut |u, x| {
+        self.u.any_part(t, &mut |u, x| {
             let tycon = u.applied(x).map(|(tycon, _)| tycon);
-            found |= tycon.is_some_and(|c| matches!(u.ty(c), Type::Wildcard(_)));
-            None
-        });
-        found
+            tycon.is_some_and(|c| matches!(u.ty(c), Type::Wildcard(_)))
+        })
     }
 
     /// `t` with its type variables instantiated (dotty's `fullyDefinedType`); `t` and a refusal
