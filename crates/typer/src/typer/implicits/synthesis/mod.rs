@@ -23,6 +23,7 @@ use crate::typer::constants::of_type;
 use crate::typer::paths::MAX_PATH_DEPTH;
 use crate::typer::{Refusal, Typer};
 pub use class_tag_erasure::class_through_opaque;
+pub use class_tags::CLASS_TAG_GAPS;
 use manifests::ManifestKind;
 use names::nme;
 use syntax::ast::constant::Constant as C;

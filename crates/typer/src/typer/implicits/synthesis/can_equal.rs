@@ -46,7 +46,7 @@ impl Synthesizer {
     fn has_eq(self, t: &mut Typer<'_>, tpe: TypeId) -> Result<bool, Refusal> {
         let pt = t.can_equal_type(tpe, tpe).ok_or(NO_CAN_EQUAL)?;
         let ctx = self.ctx.with_mode(Mode::STRICT_EQUALITY.with(Mode::EXISTENCE));
-        t.implicit_exists(pt, self.at, ctx, self.depth + 1).map_err(|r| Refusal::from(r.text))
+        t.implicit_exists(pt, self.at, ctx, self.depth + 1)
     }
 }
 

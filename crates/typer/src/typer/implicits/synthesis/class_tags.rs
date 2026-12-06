@@ -23,6 +23,14 @@ const NO_CLASS_TAG: Refusal = Refusal::gap("ClassTag");
 const NO_APPLY: Refusal = Refusal::gap("ClassTag.apply");
 /// Why a class literal is not made when `java.lang.Class` is missing.
 pub const NO_CLASS_CLASS: Refusal = Refusal::gap("java.lang.Class");
+const OF_BOTTOM: Refusal = Refusal::gap("class tag of a bottom type");
+const OF_SPECIAL_ALIAS: Refusal = Refusal::gap("class tag of an alias of a special class");
+const OF_NO_CLASS: Refusal = Refusal::gap("class tag of a type erasing to no class");
+const OF_OPEN_JUNCTION: Refusal = Refusal::gap("class tag of an intersection or union with a type variable");
+const OF_UNDETERMINED: Refusal = Refusal::gap("class tag of an undetermined type");
+/// The refusals of a `ClassTag` for its type argument; a pattern's type test treats them as no tag.
+pub const CLASS_TAG_GAPS: [Refusal; 5] =
+    [OF_BOTTOM, OF_SPECIAL_ALIAS, OF_NO_CLASS, OF_OPEN_JUNCTION, OF_UNDETERMINED];
 
 impl Synthesizer {
     /// Synthesizes `ClassTag[arg]`, inferring the type arguments still open in `arg`; `None` where
@@ -43,7 +51,7 @@ impl Synthesizer {
             return Ok(None);
         }
         if is_bottom(t.u, arg) {
-            return Err(Refusal::gap("class tag of a bottom type"));
+            return Err(OF_BOTTOM);
         }
 
         let module = t.resolve_full_name(CLASS_TAG, false).ok_or(NO_CLASS_TAG)?;
@@ -59,8 +67,7 @@ impl Synthesizer {
         let at = self.at;
         let class_tag = t.resolve_full_name(CLASS_TAG, true).ok_or(NO_CLASS_TAG)?;
         let elem_tag = crate::defn::applied(t.u, class_tag, vec![elem]);
-        let elem_tag = t.implicit_arg(elem_tag, at, self.ctx, self.depth + 1);
-        let elem_tag = elem_tag.map_err(|r| Refusal::from(r.text))?;
+        let elem_tag = t.implicit_arg(elem_tag, at, self.ctx, self.depth + 1)?;
         let wrap = t.u.decl(class_tag, nme::WRAP).ok().and_then(|d| d.first().copied());
         let wrap = wrap.ok_or(Refusal::gap("ClassTag.wrap"))?;
         let prefix = t.tpd.tpe(elem_tag);
@@ -82,7 +89,7 @@ impl Synthesizer {
         if !matches!(t.u.ty(arg), Type::Sym(..) | Type::TypeRef(..))
             || t.referenced(arg).is_none_or(|s| t.u.symbol(s).kind != Kind::Class)
         {
-            return Err(Refusal::gap("class tag of an alias of a special class"));
+            return Err(OF_SPECIAL_ALIAS);
         }
         let member = t.resolve_full_name(&format!("scala.reflect.ClassTag$.{special}"), false);
         let member = member.ok_or(Refusal::gap("ClassTag member"))?;
@@ -98,8 +105,7 @@ impl Synthesizer {
         (module, module_tpe): (SymbolId, TypeId),
     ) -> Result<TNodeId, Refusal> {
         let at = self.at;
-        let erased = erased_class_type(t, arg);
-        let erased = erased.ok_or(Refusal::gap("class tag of a type erasing to no class"))?;
+        let erased = erased_class_type(t, arg).ok_or(OF_NO_CLASS)?;
         let module_class = t.u.module_class(module).ok_or(NO_CLASS_TAG)?;
         let apply =
             t.u.decl(module_class, nme::APPLY)
@@ -153,7 +159,7 @@ fn class_tag_arg(t: &mut Typer<'_>, arg: TypeId) -> Result<Option<TypeId>, Refus
         let v = match tpe {
             Type::And(a, b) | Type::Or(a, b, _) if a == b => return class_tag_arg(t, a),
             Type::And(..) | Type::Or(..) if !t.open_vars(dealiased).is_empty() => {
-                return Err(Refusal::gap("class tag of an intersection or union with a type variable"));
+                return Err(OF_OPEN_JUNCTION);
             }
             Type::Var(v) => v,
             _ => return Ok(Some(arg)),
@@ -171,7 +177,7 @@ fn class_tag_arg(t: &mut Typer<'_>, arg: TypeId) -> Result<Option<TypeId>, Refus
             return Ok(None);
         }
     }
-    Err(Refusal::gap("class tag of an undetermined type"))
+    Err(OF_UNDETERMINED)
 }
 
 /// Whether `t` is no uninstantiated type variable, nor an intersection or union with one
