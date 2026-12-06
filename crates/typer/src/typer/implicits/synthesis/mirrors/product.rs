@@ -6,19 +6,19 @@
 
 use super::formal::MirrorCore;
 use super::sources::MirrorSource;
-use super::{MirrorSynthesis, label_pairs};
+use super::{COMPANION_OUTSIDE, MirrorSynthesis, label_pairs};
 use crate::defn::MIRROR_PRODUCT;
 use crate::tpd::TNodeId;
-use crate::typer::Typer;
 use crate::typer::paths::MAX_PATH_DEPTH;
 use crate::typer::small_tuples::tuple_class_args;
+use crate::typer::{Refusal, Typer};
 use tasty::tags::{CASE, CASEaccessor};
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl MirrorSynthesis {
     /// Synthesizes the product mirror of a tuple, a case object, an enum value or a case class;
     /// `None` for another class.
-    pub fn product(self, t: &mut Typer<'_>, source: MirrorSource) -> Result<Option<TNodeId>, &'static str> {
+    pub fn product(self, t: &mut Typer<'_>, source: MirrorSource) -> Result<Option<TNodeId>, Refusal> {
         let (at, mirrored) = (self.at, self.formal.mirrored);
         let (pre, cls) = match source {
             MirrorSource::Tuple(elems) => return self.tuple(t, &elems, None),
@@ -59,8 +59,7 @@ impl MirrorSynthesis {
         let mirror = match product_companion(t.u, cls) {
             Some(module) => {
                 let path = t.u.intern_type(Type::Sym(pre, module));
-                let tree =
-                    t.path_tree(path, at, MAX_PATH_DEPTH).ok_or("Mirror companion outside the subset")?;
+                let tree = t.path_tree(path, at, MAX_PATH_DEPTH).ok_or(COMPANION_OUTSIDE)?;
                 let class =
                     t.u.module_class(module)
                         .filter(|&c| crate::sealed::is_contained_in(t.u, self.ctx.owner, c));
@@ -79,12 +78,7 @@ impl MirrorSynthesis {
 
     /// Synthesizes the case object or enum value `s` at `path` cast to its `Mirror.Singleton`
     /// type; a Scala 2 object wrapped in `new Mirror.SingletonProxy(s)`.
-    fn singleton(
-        self,
-        t: &mut Typer<'_>,
-        s: SymbolId,
-        path: TypeId,
-    ) -> Result<Option<TNodeId>, &'static str> {
+    fn singleton(self, t: &mut Typer<'_>, s: SymbolId, path: TypeId) -> Result<Option<TNodeId>, Refusal> {
         let empty = t.nested_pairs(&[])?;
         let scala2 = t.u.is_module(s) && t.u.module_class(s).is_some_and(|c| t.u.is_scala2(c));
         let parent = match scala2 {
@@ -95,8 +89,8 @@ impl MirrorSynthesis {
         self.formal.check_elems(&mut t.types(), empty, empty)?;
         let core = MirrorCore { parent, mono: self.formal.mirrored, label: &label, elems: None };
         let cast = self.mirror_type(t, core)?;
-        let mut value =
-            t.path_tree(path, self.at, MAX_PATH_DEPTH).ok_or("Mirror of a singleton outside the subset")?;
+        let value = t.path_tree(path, self.at, MAX_PATH_DEPTH);
+        let mut value = value.ok_or(Refusal::gap("Mirror of a singleton outside the subset"))?;
         if scala2 {
             value = self.new_with_args(t, parent, &[value])?;
         }

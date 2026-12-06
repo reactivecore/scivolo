@@ -65,14 +65,7 @@ fn approximated(u: &mut Universe, t: TypeId, v: i8, (p, owner): (TypeId, SymbolI
         Type::And(x, y) | Type::Or(x, y, _) | Type::Refined(x, _, y) => m(u, x, v) || m(u, y, v),
         Type::ByName(x) | Type::Annotated(x, _) | Type::Rec(_, x) | Type::Skolem(_, x) => m(u, x, v),
         Type::Sym(None, _) | Type::Constant(..) | Type::Str(_) | Type::Param(..) => false,
-        _ => {
-            let mut found = false;
-            u.map_type(t, &mut |u, x| {
-                found |= is_owner_this(u, x, owner);
-                None
-            });
-            found
-        }
+        _ => u.any_part_mut(t, &mut |u, x| is_owner_this(u, x, owner)),
     }
 }
 

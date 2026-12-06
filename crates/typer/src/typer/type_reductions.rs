@@ -37,24 +37,22 @@ impl Typer<'_> {
     /// Whether `t` refers to a type parameter, a parameter or an abstract type, also one only a
     /// refinement of its prefix declares, or a value if `values`.
     fn refers_to_abstract(&mut self, t: TypeId, values: bool) -> bool {
-        let mut abstract_part = false;
-        self.u.map_type(t, &mut |u, part| {
-            if let Type::TypeRef(prefix, name) = *u.ty(part) {
-                abstract_part |= u.refinement_named(prefix, name).is_some_and(|i| u.bounds(i).is_some());
+        self.u.any_part_mut(t, &mut |u, part| {
+            if let Type::TypeRef(prefix, name) = *u.ty(part)
+                && u.refinement_named(prefix, name).is_some_and(|i| u.bounds(i).is_some())
+            {
+                return true;
             }
-            if let Some(s) = u.sym_of(part) {
-                abstract_part |= match u.symbol(s).kind {
-                    Kind::TypeParam | Kind::Param => true,
-                    Kind::Val => values,
-                    Kind::Type => {
-                        let info = u.info(s);
-                        u.bounds(info).is_some()
-                    }
-                    _ => false,
-                };
+            let Some(s) = u.sym_of(part) else { return false };
+            match u.symbol(s).kind {
+                Kind::TypeParam | Kind::Param => true,
+                Kind::Val => values,
+                Kind::Type => {
+                    let info = u.info(s);
+                    u.bounds(info).is_some()
+                }
+                _ => false,
             }
-            None
-        });
-        abstract_part
+        })
     }
 }

@@ -5,8 +5,8 @@
 
 use super::Synthesizer;
 use crate::tpd::TNodeId;
-use crate::typer::Typer;
 use crate::typer::small_tuples::{MAX_TUPLE_ARITY, tuple_class_args};
+use crate::typer::{Refusal, Typer};
 use tasty::{Kind, TypeId};
 
 /// The parts of a `FunctionN` or `ContextFunctionN` type.
@@ -23,7 +23,7 @@ impl Synthesizer {
         t: &mut Typer<'_>,
         fun: TypeId,
         tupled: TypeId,
-    ) -> Result<Option<TNodeId>, &'static str> {
+    ) -> Result<Option<TNodeId>, Refusal> {
         let at = self.at;
         let Some(arity) = tupled_arity(t, fun, tupled)? else { return Ok(None) };
         let name = match arity {
@@ -31,14 +31,15 @@ impl Synthesizer {
             _ => "tupledFunctionXXL".to_owned(),
         };
         const MODULE: &str = "scala.runtime.TupledFunctions";
-        let module = t.resolve_full_name(MODULE, false).ok_or(MODULE)?;
-        let module_class = t.u.module_class(module).ok_or(MODULE)?;
+        const NO_MODULE: Refusal = Refusal::gap(MODULE);
+        let module = t.resolve_full_name(MODULE, false).ok_or(NO_MODULE)?;
+        let module_class = t.u.module_class(module).ok_or(NO_MODULE)?;
         let member =
             t.u.decl(module_class, &name)
                 .unwrap_or_default()
                 .into_iter()
                 .find(|&d| t.u.symbol(d).kind == Kind::Def)
-                .ok_or("TupledFunctions member")?;
+                .ok_or(Refusal::gap("TupledFunctions member"))?;
         let module_tpe = crate::defn::type_ref(t.u, module);
         let qualifier = t.build().ident(module, module_tpe, at);
         let select = t.build().select(qualifier, member, at);
@@ -50,7 +51,7 @@ impl Synthesizer {
 
 /// The number of parameters of `fun` if `tupled` is its tupled form, constraining type
 /// variables.
-fn tupled_arity(t: &mut Typer<'_>, fun: TypeId, tupled: TypeId) -> Result<Option<usize>, &'static str> {
+fn tupled_arity(t: &mut Typer<'_>, fun: TypeId, tupled: TypeId) -> Result<Option<usize>, Refusal> {
     let (fun, tupled) = (t.zonk(fun), t.zonk(tupled));
     if let Some(parts) = any_function_parts(t, fun) {
         let arg = tuple_type(t, &parts.params)?;
@@ -83,19 +84,21 @@ fn any_function_parts(t: &mut Typer<'_>, tpe: TypeId) -> Option<FunctionParts> {
 }
 
 /// `FunctionN[parts]` or `ContextFunctionN[parts]`, the last of `parts` the result type.
-fn function_n_of(t: &mut Typer<'_>, parts: Vec<TypeId>, contextual: bool) -> Result<TypeId, &'static str> {
+fn function_n_of(t: &mut Typer<'_>, parts: Vec<TypeId>, contextual: bool) -> Result<TypeId, Refusal> {
     if !contextual {
-        return t.function_of(parts);
+        return Ok(t.function_of(parts)?);
     }
-    let class = t.context_function_class(parts.len() - 1).ok_or("context function of that arity")?;
+    let class = t.context_function_class(parts.len() - 1);
+    let class = class.ok_or(Refusal::gap("context function of that arity"))?;
     Ok(t.u.intern_applied(class, &parts))
 }
 
 /// `TupleN[elems]`, or `e1 *: … *: EmptyTuple` for none or more than 22 (dotty's `tupleType`).
-fn tuple_type(t: &mut Typer<'_>, elems: &[TypeId]) -> Result<TypeId, &'static str> {
+fn tuple_type(t: &mut Typer<'_>, elems: &[TypeId]) -> Result<TypeId, Refusal> {
     if elems.is_empty() || elems.len() > MAX_TUPLE_ARITY {
-        return t.nested_pairs(elems);
+        return Ok(t.nested_pairs(elems)?);
     }
-    let class = t.resolve_full_name(&format!("scala.Tuple{}", elems.len()), true).ok_or("TupleN")?;
+    let name = format!("scala.Tuple{}", elems.len());
+    let class = t.resolve_full_name(&name, true).ok_or(Refusal::gap("TupleN"))?;
     Ok(crate::defn::applied(t.u, class, elems.to_vec()))
 }

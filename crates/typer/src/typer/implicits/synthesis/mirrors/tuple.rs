@@ -7,8 +7,8 @@ use super::formal::MirrorCore;
 use super::{MirrorSynthesis, label_pairs};
 use crate::defn::MIRROR_PRODUCT;
 use crate::tpd::TNodeId;
-use crate::typer::Typer;
 use crate::typer::small_tuples::MAX_TUPLE_ARITY;
+use crate::typer::{Refusal, Typer};
 use syntax::ast::constant::Constant;
 use tasty::TypeId;
 
@@ -21,9 +21,9 @@ impl MirrorSynthesis {
         t: &mut Typer<'_>,
         elems: &[TypeId],
         names: Option<&[String]>,
-    ) -> Result<Option<TNodeId>, &'static str> {
+    ) -> Result<Option<TNodeId>, Refusal> {
         if t.u.lambda(self.formal.mirrored).is_some() {
-            return Err("Mirror of a tuple type lambda");
+            return Err(Refusal::gap("Mirror of a tuple type lambda"));
         }
         let labels: Vec<String> = match names {
             Some(names) => names.to_vec(),

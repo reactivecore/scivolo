@@ -6,14 +6,17 @@
 
 use super::Synthesizer;
 use super::class_tag_erasure::{erased_class_type, has_stable_erasure};
+use super::class_tags::NO_CLASS_CLASS;
 use crate::defn::ARRAY;
 use crate::tpd::TNodeId;
-use crate::typer::{Pt, Typer};
+use crate::typer::{Pt, Refusal, Typer};
 use names::nme;
 use syntax::ast::{NodeId, TName, Tree};
 use tasty::{Kind, TypeId};
 
 const MANIFEST_FACTORY: &str = "scala.reflect.ManifestFactory";
+/// Why a manifest is not synthesized when its factory is missing.
+const NO_FACTORY: Refusal = Refusal::gap("ManifestFactory");
 
 const PRIMITIVES: [&str; 9] = ["Byte", "Short", "Char", "Int", "Long", "Float", "Double", "Boolean", "Unit"];
 
@@ -34,7 +37,7 @@ impl Synthesizer {
         t: &mut Typer<'_>,
         arg: TypeId,
         kind: ManifestKind,
-    ) -> Result<Option<TNodeId>, &'static str> {
+    ) -> Result<Option<TNodeId>, Refusal> {
         let arg = t.fully_defined_as(arg, true)?;
         self.manifest_or_none(t, arg, kind, true)
     }
@@ -46,10 +49,11 @@ impl Synthesizer {
         tpe: TypeId,
         kind: ManifestKind,
         top: bool,
-    ) -> Result<Option<TNodeId>, &'static str> {
+    ) -> Result<Option<TNodeId>, Refusal> {
         match self.manifest_of(t, tpe, kind, top)? {
             None if kind == ManifestKind::Opt => {
-                let module = t.resolve_full_name("scala.reflect.NoManifest", false).ok_or("NoManifest")?;
+                let module = t.resolve_full_name("scala.reflect.NoManifest", false);
+                let module = module.ok_or(Refusal::gap("NoManifest"))?;
                 let module_tpe = crate::defn::type_ref(t.u, module);
                 Ok(Some(t.build().ident(module, module_tpe, self.at)))
             }
@@ -63,7 +67,7 @@ impl Synthesizer {
         tpe: TypeId,
         kind: ManifestKind,
         top: bool,
-    ) -> Result<Option<TNodeId>, &'static str> {
+    ) -> Result<Option<TNodeId>, Refusal> {
         let tpe = t.u.dealias(tpe);
         if let Some(&[elem]) = t.types().class_args(tpe, ARRAY).as_deref() {
             let elem_kind = if kind == ManifestKind::Full { kind } else { ManifestKind::Clss };
@@ -101,8 +105,9 @@ impl Synthesizer {
         if let Some(special) = special {
             return self.singleton_manifest(t, special).map(Some);
         }
-        let erased = erased_class_type(t, tpe).ok_or("Manifest of a type erasing to no class")?;
-        let class_class = t.resolve_full_name("java.lang.Class", true).ok_or("java.lang.Class")?;
+        let erased = erased_class_type(t, tpe);
+        let erased = erased.ok_or(Refusal::gap("Manifest of a type erasing to no class"))?;
+        let class_class = t.resolve_full_name("java.lang.Class", true).ok_or(NO_CLASS_CLASS)?;
         let literal_tpe = crate::defn::applied(t.u, class_class, vec![erased]);
         let literal =
             t.tpd.node(crate::tpd::Tree::ClassLiteral { tpe: erased }, self.at, Some(literal_tpe), None);
@@ -122,10 +127,10 @@ impl Synthesizer {
     }
 
     /// `ManifestFactory.name` of a primitive or special class.
-    fn singleton_manifest(self, t: &mut Typer<'_>, name: &str) -> Result<TNodeId, &'static str> {
-        let module = t.resolve_full_name(MANIFEST_FACTORY, false).ok_or("ManifestFactory")?;
+    fn singleton_manifest(self, t: &mut Typer<'_>, name: &str) -> Result<TNodeId, Refusal> {
+        let module = t.resolve_full_name(MANIFEST_FACTORY, false).ok_or(NO_FACTORY)?;
         let member = t.resolve_full_name(&format!("scala.reflect.ManifestFactory$.{name}"), false);
-        let member = member.ok_or("ManifestFactory member")?;
+        let member = member.ok_or(Refusal::gap("ManifestFactory member"))?;
         let tpe = crate::defn::type_ref(t.u, module);
         let qualifier = t.build().ident(module, tpe, self.at);
         Ok(t.build().select(qualifier, member, self.at))
@@ -140,12 +145,12 @@ impl Synthesizer {
         name: &str,
         tpe: TypeId,
         args: &[TNodeId],
-    ) -> Result<TNodeId, &'static str> {
+    ) -> Result<TNodeId, Refusal> {
         let factory = match kind {
             ManifestKind::Full => MANIFEST_FACTORY,
             _ => "scala.reflect.ClassManifestFactory",
         };
-        let module = t.resolve_full_name(factory, false).ok_or("ManifestFactory")?;
+        let module = t.resolve_full_name(factory, false).ok_or(NO_FACTORY)?;
         let module_tpe = crate::defn::type_ref(t.u, module);
         let module_ref = t.build().ident(module, module_tpe, self.at);
         let qualifier = t.spliced(module_ref);
@@ -161,7 +166,7 @@ impl Synthesizer {
         let apply = self.node(t, Tree::Apply { fun, args });
         let typed = t.typed(apply, Pt::Any, self.ctx);
         if t.is_error(typed) {
-            return Err("Manifest factory call");
+            return Err(Refusal::gap("Manifest factory call"));
         }
         Ok(typed)
     }

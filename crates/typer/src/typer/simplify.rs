@@ -91,17 +91,14 @@ fn simplify(u: &mut tasty::Universe, t: TypeId, keep: bool) -> TypeId {
 /// a term of it whose type is not a singleton: `this.tail.T` of `C[A, B]#T` becomes
 /// `C[A, B].tail.T`, which dotty approximates by a range over the term's type.
 pub fn selects_term_of_class_type(u: &mut tasty::Universe, t: TypeId) -> bool {
-    let mut found = false;
-    u.map_type(t, &mut |u, part| {
+    u.any_part_mut(t, &mut |u, part| {
         let prefix = match *u.ty(part) {
             Type::Sym(Some(p), s) if u.symbol(s).kind.is_term() => p,
             Type::TermRef(p, _) => p,
-            _ => return None,
+            _ => return false,
         };
-        found |= is_class_type(u, prefix);
-        None
-    });
-    found
+        is_class_type(u, prefix)
+    })
 }
 
 /// Whether `t` is a class type, or an alias of one, and not a path: a projection `t#X` of an

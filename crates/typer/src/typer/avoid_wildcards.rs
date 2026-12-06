@@ -63,11 +63,6 @@ impl TypeOps<'_> {
 }
 
 /// Whether `t` has a part `is` holds of.
-pub fn has_part(u: &mut Universe, t: TypeId, is: impl Fn(&Universe, TypeId) -> bool) -> bool {
-    let mut found = false;
-    u.map_type(t, &mut |u, part| {
-        found |= is(u, part);
-        None
-    });
-    found
+pub fn has_part(u: &Universe, t: TypeId, is: impl Fn(&Universe, TypeId) -> bool) -> bool {
+    u.any_part(t, &mut |u, part| is(u, part))
 }

@@ -98,20 +98,16 @@ impl Typer<'_> {
     /// parameters.
     fn refined_by_dependent_method(&mut self, t: TypeId, params: &[SymbolId]) -> bool {
         let mut found = Vec::new();
-        self.u.map_type(t, &mut |u, part| {
+        self.u.for_each_part(t, &mut |u, part| {
             if let Type::Refined(_, _, info) = *u.ty(part)
                 && let Some(m) = u.method(info)
             {
                 found.push((info, m.binder, m.result));
             }
-            None
         });
         found.into_iter().any(|(info, binder, result)| {
-            let mut own = false;
-            self.u.map_type(result, &mut |u, part| {
-                own |= u.param_ref(part).is_some_and(|(b, _)| b == binder);
-                None
-            });
+            let own =
+                self.u.any_part(result, &mut |u, part| u.param_ref(part).is_some_and(|(b, _)| b == binder));
             own && self.refers_to(info, params)
         })
     }

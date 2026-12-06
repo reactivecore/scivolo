@@ -12,8 +12,8 @@ impl Universe {
     /// explicit nulls a JDK member's references are flexible. In the `Mixin` view, the type
     /// lowering gave `sym`, if any.
     pub fn info(&mut self, sym: SymbolId) -> TypeId {
-        if self.view == super::SymbolView::Mixin
-            && let Some(&t) = self.lowered_infos.get(&sym)
+        if self.phases.view == super::SymbolView::Mixin
+            && let Some(&t) = self.phases.lowered_infos.get(&sym)
         {
             return t;
         }
@@ -147,7 +147,7 @@ impl Universe {
     /// The class or package `q` of `sym`'s `private[q]` or `protected[q]` (dotty's
     /// `privateWithin`).
     pub fn access_qualifier(&mut self, sym: SymbolId) -> Option<SymbolId> {
-        if let Some(&q) = self.access_qualifiers.get(&sym) {
+        if let Some(&q) = self.annotations.access_qualifiers.get(&sym) {
             return Some(q);
         }
         let (file, id) = self.symbol(sym).tree?;
@@ -165,7 +165,7 @@ impl Universe {
 
     /// Gives `sym`, defined outside TASTy, the access qualifier `q`, if any.
     pub fn set_access_qualifier(&mut self, sym: SymbolId, q: Option<SymbolId>) {
-        self.access_qualifiers.extend(q.map(|q| (sym, q)));
+        self.annotations.access_qualifiers.extend(q.map(|q| (sym, q)));
     }
 
     /// The type of the type, type tree or path at `id` of loaded file `file`.

@@ -39,13 +39,13 @@ use syntax::names::Name;
 use tasty::{SymbolId, Type, TypeId};
 
 /// Why alternatives are compared undecided: an implicit conversion outside the subset.
-const UNDECIDED: &str = "overload resolution with implicit conversions";
+const UNDECIDED: Refusal = Refusal::gap("overload resolution with implicit conversions");
 /// Why an alternative's result is not compared with the expected type: outside the subset.
-const UNDECIDED_RESULT: &str = "overload resolution by an undecided result type";
+const UNDECIDED_RESULT: Refusal = Refusal::gap("overload resolution by an undecided result type");
 /// Why a value with `apply` methods among the alternatives is not resolved.
-const VALUE_APPLY: &str = "overloaded value with an apply method";
+const VALUE_APPLY: Refusal = Refusal::gap("overloaded value with an apply method");
 /// Why a function argument with modifiers is not resolved against the alternatives.
-const MODIFIED_FUNCTION: &str = "function argument with modifiers of an overload";
+const MODIFIED_FUNCTION: Refusal = Refusal::gap("function argument with modifiers of an overload");
 /// The error of arguments no alternative applies to, as `f(true)` among `def f(x: Int)` and
 /// `def f(x: String)`.
 pub const NO_APPLICABLE: Refusal = Refusal::failed_trial("no applicable alternative");
@@ -94,12 +94,6 @@ impl From<Refusal> for Unchosen {
     }
 }
 
-impl From<&'static str> for Unchosen {
-    fn from(what: &'static str) -> Self {
-        Refusal::from(what).into()
-    }
-}
-
 impl Typer<'_> {
     /// Chooses the alternative of `syms`, members of `prefix`, that `pt` selects in `ctx`: the
     /// only one, the only method taking as many arguments as `pt` supplies, or the one overload
@@ -138,7 +132,7 @@ impl Typer<'_> {
         prefix: TypeId,
         proto: usize,
         ctx: Ctx,
-    ) -> Result<bool, &'static str> {
+    ) -> Result<bool, Refusal> {
         let resolution =
             Resolution { prefix: Some(prefix), pt: Pt::Fun(proto), ctx, member: None, tupling: true };
         resolution.shapes_exclude(self, syms, proto)
