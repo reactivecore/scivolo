@@ -32,7 +32,7 @@ impl Typer<'_> {
         let span = self.tpd.span(tree);
         let tpt = self.type_tree(pt, span.end_pos(), false);
         let typed = self.tpd.node(T::Typed { expr: tree, tpt }, span.to_synthetic(), Some(pt), None);
-        self.dynamic.opaque_ascriptions.insert(typed);
+        self.opaque_ascriptions.insert(typed);
         Some(typed)
     }
 
@@ -40,7 +40,7 @@ impl Typer<'_> {
     /// (dotty's `InsertedTyped` in `typedDefDef`).
     pub fn without_opaque_ascription(&self, rhs: TNodeId) -> TNodeId {
         match *self.tpd.tree(rhs) {
-            T::Typed { expr, .. } if self.dynamic.opaque_ascriptions.contains(&rhs) => expr,
+            T::Typed { expr, .. } if self.opaque_ascriptions.contains(&rhs) => expr,
             _ => rhs,
         }
     }
