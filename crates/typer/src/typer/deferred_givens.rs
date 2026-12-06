@@ -139,7 +139,7 @@ impl Typer<'_> {
         self.anchor_params(rhs, &ids, cls, cctx);
         let flags = self.syms.flags.get(&dcl).ok_or("deferred given of a library trait")?;
         let flags = flags.and_not(f::HAS_DEFAULT.or(f::DEFERRED)).or(f::FINAL).or(f::OVERRIDE);
-        let sym = self.syms.define(self.u, &name, Kind::Val, cls, flags);
+        let sym = self.syms.define(self.u, self.names, &name, Kind::Val, cls, flags);
         self.u.set_info(sym, target);
         let tpt = self.type_tree(target, at, false);
         let name = TName { name: self.name(&name), is_type: false };

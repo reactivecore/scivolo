@@ -7,7 +7,7 @@
 //! clauses (`stripImplicit`).
 
 use super::{Resolution, Unchosen};
-use crate::typer::{Pt, Typer};
+use crate::typer::{Pt, Refusal, Typer};
 use names::nme;
 use tasty::{Binder, Kind, NameId, Symbol, SymbolId, Type, TypeId, Universe};
 
@@ -116,7 +116,7 @@ fn skip_param_clause(
     info: TypeId,
     arg_types: &[TypeId],
     outer: &TypeParams,
-) -> Result<Option<TypeId>, &'static str> {
+) -> Result<Option<TypeId>, Refusal> {
     match *t.u.ty(info) {
         Type::Poly { binder, params, result } => {
             let params = t.u.params_of(params).to_vec();
@@ -133,7 +133,7 @@ fn skip_param_clause(
             let result = upper_bound(t.u, result, outer);
             match t.u.class_symbol(result) {
                 Some(_) if t.type_members(result, nme::APPLY).is_empty() => Ok(None),
-                _ => Err("ambiguous overload resolved by an apply method of a later clause"),
+                _ => Err(Refusal::gap("ambiguous overload resolved by an apply method of a later clause")),
             }
         }
         _ => Ok(None),
@@ -184,7 +184,7 @@ fn mapped_alternative(t: &mut Typer, alt: SymbolId, info: TypeId, skipped: usize
         flags: s.flags,
         target: s.target.clone(),
         is_extern: s.is_extern,
-        derived: s.derived,
+        name_kind: s.name_kind,
         decls: Vec::new(),
         tree: None,
     });

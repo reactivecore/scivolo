@@ -131,7 +131,8 @@ impl Host {
     }
 }
 
-/// Symbol `name` of `kind` with `flags`, owned by `owner` but none of its declarations.
+/// Symbol `name` of `kind` with `flags`, owned by `owner` but none of its declarations, the kind
+/// of its name as its spelling suggests.
 pub fn local(u: &mut Universe, name: &str, kind: Kind, owner: SymbolId, flags: Flags) -> SymbolId {
     let s = u.define(Symbol {
         name: name.to_owned(),
@@ -140,7 +141,7 @@ pub fn local(u: &mut Universe, name: &str, kind: Kind, owner: SymbolId, flags: F
         flags,
         target: None,
         is_extern: false,
-        derived: false,
+        name_kind: syntax::names::spelled_name_kind(name),
         decls: Vec::new(),
         tree: None,
     });

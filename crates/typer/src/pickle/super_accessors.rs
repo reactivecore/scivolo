@@ -138,7 +138,7 @@ impl TreePickler<'_> {
             flags: Flags::default().with(ARTIFACT),
             target,
             is_extern: false,
-            derived: false,
+            name_kind: tasty::NameKind::Simple,
             decls: Vec::new(),
             tree: None,
         };

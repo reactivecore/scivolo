@@ -18,11 +18,10 @@ pub fn call_skolems(
     args: &[TypeId],
 ) -> Option<Vec<Option<TypeId>>> {
     let mut skolems = Vec::new();
-    u.map_type(actual, &mut |u, part| {
+    u.for_each_part(actual, &mut |u, part| {
         if matches!(u.ty(part), Type::Skolem(..)) && !skolems.contains(&part) {
             skolems.push(part);
         }
-        None
     });
     let param_index = |u: &Universe, part: TypeId| match *u.ty(part) {
         Type::Param(b, i) if b == binder => Some(i as usize),
@@ -30,11 +29,10 @@ pub fn call_skolems(
         _ => None,
     };
     let mut used = vec![false; args.len()];
-    u.map_type(result, &mut |u, part| {
+    u.for_each_part(result, &mut |u, part| {
         if let Some(flag) = param_index(u, part).and_then(|i| used.get_mut(i)) {
             *flag = true;
         }
-        None
     });
 
     let mut chosen = Vec::new();

@@ -96,24 +96,19 @@ pub fn has_false_dependency(
     formals: &[TypeId],
 ) -> bool {
     let mut selections = Vec::new();
-    u.map_type(t, &mut |u, part| {
+    u.any_part_mut(t, &mut |u, part| {
         let (pre, name) = match *u.ty(part) {
             Type::TypeRef(pre, name) => (pre, name),
             Type::Sym(Some(pre), s) if u.symbol(s).kind == Kind::Type => (pre, u.interned_name(s)),
-            _ => return None,
+            _ => return false,
         };
         selections.extend(clause_param(u, pre, clause, method).and_then(|i| Some((*formals.get(i)?, name))));
-        None
+        false
     });
     selections.into_iter().any(|(formal, name)| {
         let Some(info) = u.refinement_named(formal, name) else { return false };
         let Some(alias) = u.type_alias(info) else { return false };
-        let mut recursive = false;
-        u.map_type(alias, &mut |_, part| {
-            recursive |= part == formal;
-            None
-        });
-        !recursive
+        !u.any_part(alias, &mut |_, part| part == formal)
     })
 }
 

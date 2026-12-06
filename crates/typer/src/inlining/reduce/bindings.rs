@@ -23,7 +23,7 @@ impl Reducer<'_, '_> {
             flags: Flags::default().with(SYNTHETIC),
             target: None,
             is_extern: false,
-            derived: false,
+            name_kind: self.i.names.name_kind(self.i.names.text(name)),
             decls: Vec::new(),
             tree: None,
         });

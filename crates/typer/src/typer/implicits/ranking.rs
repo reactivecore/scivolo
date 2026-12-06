@@ -106,11 +106,7 @@ fn compare_with_types(
 fn without_implicits(u: &mut Universe, t: TypeId) -> Option<TypeId> {
     match *u.ty(t) {
         Type::Method { binder, result, implicit: true, .. } => {
-            let mut dependent = false;
-            u.map_type(result, &mut |u, p| {
-                dependent |= u.param_ref(p).is_some_and(|(b, _)| b == binder);
-                None
-            });
+            let dependent = u.any_part(result, &mut |u, p| u.param_ref(p).is_some_and(|(b, _)| b == binder));
             if dependent { None } else { without_implicits(u, result) }
         }
         Type::Poly { binder, params, result } => {

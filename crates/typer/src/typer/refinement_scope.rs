@@ -39,7 +39,7 @@ impl Typer<'_> {
             let Tree::TypeDef { name, mods, .. } = *self.ast.tree(r) else { continue };
             let text = self.text(name.name).to_owned();
             let flags = self.ast.modifiers(mods).flags.to_type_flags();
-            let sym = self.syms.define(self.u, &text, Kind::Type, class, flags);
+            let sym = self.syms.define(self.u, self.names, &text, Kind::Type, class, flags);
             let bounds = self.u.intern_type(Type::Bounds(tasty::NOTHING, tasty::ANY));
             self.u.set_info(sym, bounds);
             self.syms.by_tree.insert(r, sym);
@@ -57,12 +57,7 @@ impl Typer<'_> {
     /// Whether `info` of refinement member `sym` is an alias referring to `sym`.
     pub fn aliases_itself(&mut self, sym: SymbolId, info: TypeId) -> bool {
         let Some(a) = self.u.type_alias(info) else { return false };
-        let mut cyclic = false;
-        self.u.map_type(a, &mut |u, x| {
-            cyclic |= u.sym_of(x) == Some(sym);
-            None
-        });
-        cyclic
+        self.u.any_part(a, &mut |u, x| u.sym_of(x) == Some(sym))
     }
 
     /// `t` with `this` of refinement class `class` and its members replaced by the `this` of a

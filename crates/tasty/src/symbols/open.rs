@@ -1,7 +1,7 @@
 //! Opening a universe over the TASTy of jars or of a library image: its packages known, no file
 //! read yet.
 
-use super::{Defn, Error, Flags, Kind, Symbol, SymbolView, Universe, builtin};
+use super::{Defn, Error, Flags, Kind, Symbol, Universe, builtin};
 use crate::library::Library;
 use crate::types::Types;
 use libimage::Image;
@@ -44,11 +44,7 @@ impl Universe {
             types: Types::default(),
             infos: Default::default(),
             nullified_infos: Default::default(),
-            lowered_infos: Default::default(),
-            other_phase: Default::default(),
-            view: SymbolView::Typer,
-            transformed: Default::default(),
-            typer_hidden: Default::default(),
+            phases: Default::default(),
             gadt: Default::default(),
             parents: Default::default(),
             linearizations: Default::default(),
@@ -61,17 +57,11 @@ impl Universe {
             with_inits: Default::default(),
             modes: Default::default(),
             java_source_params: Default::default(),
-            owners_before_lifting: Default::default(),
             scala2_classes: Default::default(),
-            lifted: Default::default(),
             scala2_bridges: Default::default(),
             loaders: Default::default(),
             self_types: Default::default(),
             annotations: Default::default(),
-            annotation_strings: Default::default(),
-            annotation_paths: Default::default(),
-            annotation_metas: Default::default(),
-            access_qualifiers: Default::default(),
             opaque_aliases: Default::default(),
             constructor_proxies: Default::default(),
             block_companions: Default::default(),
@@ -80,10 +70,7 @@ impl Universe {
             placeholder_reads: None,
             checking_memo: false,
             budgets: Default::default(),
-            jdk_17_view: false,
-            jdk_jars: 0..0,
-            same_run_jar: None,
-            earlier_run_entry: None,
+            class_path: Default::default(),
             stand_ins: Default::default(),
             resolving: 0,
             merging_bases: Default::default(),
@@ -105,7 +92,7 @@ impl Universe {
             flags: Flags::default(),
             target: None,
             is_extern: false,
-            derived: false,
+            name_kind: crate::NameKind::Simple,
             decls: Vec::new(),
             tree: None,
         });

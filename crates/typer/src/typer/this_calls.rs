@@ -75,7 +75,7 @@ impl Typer<'_> {
             if matches!(self.levels.get(outer), Level::Members(_)) {
                 let params = scopes.into_iter().rev().flatten().collect();
                 let args = self.levels.push(self.levels.outer(outer), Level::Scope(params));
-                self.this_call_bodies.insert(args, ctx.level);
+                self.scope_levels.this_call_bodies.insert(args, ctx.level);
                 return Ctx { level: args, ..ctx };
             }
             level = outer;
@@ -90,7 +90,7 @@ impl Typer<'_> {
         let mut args = Some(ctx.level);
         let body = loop {
             let Some(l) = args else { return Ok(false) };
-            if let Some(&body) = self.this_call_bodies.get(&l) {
+            if let Some(&body) = self.scope_levels.this_call_bodies.get(&l) {
                 break body;
             }
             args = self.levels.outer(l);

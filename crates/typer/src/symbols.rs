@@ -8,6 +8,7 @@ use crate::tpd::TNodeId;
 use rustc_hash::FxHashMap;
 use syntax::ast::flags::{self as f, FlagSet};
 use syntax::ast::{NodeId, Span};
+use syntax::names::Names;
 use tasty::tags as t;
 use tasty::{Binder, FileId, Flags, Kind, Symbol, SymbolId, TypeId, Universe};
 
@@ -85,6 +86,10 @@ pub struct Syms {
     pub param_trees: FxHashMap<SymbolId, NodeId>,
     /// The definition tree of each member and local of the unit.
     pub def_trees: FxHashMap<SymbolId, NodeId>,
+    /// The original of each symbol an inlined call copied.
+    pub copy_origins: FxHashMap<SymbolId, SymbolId>,
+    /// The copied sealed classes of sum mirrors, each with the span of its mirror.
+    pub copied_sums: Vec<(SymbolId, Span)>,
     /// The witness names of each script type with a context bound companion (dotty's
     /// `WitnessNames` annotation).
     pub witnessed: FxHashMap<SymbolId, Vec<String>>,
@@ -135,10 +140,12 @@ pub struct Syms {
 }
 
 impl Syms {
-    /// Defines script symbol `name` of `kind` with dotty flags `flags` in `owner`.
+    /// Defines script symbol `name` of `kind` with dotty flags `flags` in `owner`, the kind of its
+    /// name as `names`, those of the unit, record it.
     pub fn define(
         &mut self,
         u: &mut Universe,
+        names: &Names,
         name: &str,
         kind: Kind,
         owner: SymbolId,
@@ -152,7 +159,7 @@ impl Syms {
             flags: pickled(flags, is_term),
             target: None,
             is_extern: false,
-            derived: is_derived(name),
+            name_kind: names.name_kind(name),
             decls: Vec::new(),
             tree: None,
         });
@@ -235,18 +242,6 @@ impl Syms {
         self.binders += 1;
         Binder(SCRIPT_BINDERS, self.binders)
     }
-}
-
-/// Whether script name `name` is one desugaring or the typer derives: a default getter's, or a
-/// fresh `$1$`, `_$1` or `$_lazy_implicit_$1`.
-fn is_derived(name: &str) -> bool {
-    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    let unique = name.strip_prefix('$').and_then(|n| n.strip_suffix('$')).is_some_and(digits);
-    let lazy_implicit = name.strip_prefix(names::name_kinds::LAZY_IMPLICIT).is_some_and(digits);
-    name.contains(names::name_kinds::DEFAULT_GETTER)
-        || unique
-        || lazy_implicit
-        || name.strip_prefix("_$").is_some_and(digits)
 }
 
 /// The TASTy modifiers `TreePickler.pickleFlags` writes for dotty flags `flags`.

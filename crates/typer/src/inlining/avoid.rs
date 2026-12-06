@@ -175,11 +175,6 @@ fn singleton_local(u: &mut tasty::Universe, t: TypeId, locals: &[SymbolId]) -> O
 }
 
 /// Whether type `t` refers to one of `syms`.
-fn mentions_any(u: &mut tasty::Universe, t: TypeId, syms: &[SymbolId]) -> bool {
-    let mut found = false;
-    u.map_type(t, &mut |u, part| {
-        found |= u.sym_of(part).is_some_and(|x| syms.contains(&x));
-        None
-    });
-    found
+fn mentions_any(u: &tasty::Universe, t: TypeId, syms: &[SymbolId]) -> bool {
+    u.any_part(t, &mut |u, part| u.sym_of(part).is_some_and(|x| syms.contains(&x)))
 }

@@ -7,24 +7,21 @@
 use super::Synthesizer;
 use crate::defn::TYPE_TEST;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
-use crate::typer::{Pt, Typer};
+use crate::typer::{Pt, Refusal, Typer};
 use names::nme;
 use syntax::ast::modifiers::Modifiers;
 use syntax::ast::{NodeId, TName, Tree};
 use tasty::{SymbolId, TypeId, Universe};
 
 const NO_TEST: [&str; 3] = ["scala.AnyVal", "scala.AnyRef", "java.lang.Object"];
+/// Why a `TypeTest` is not synthesized when its class or module is missing.
+const NO_TYPE_TEST: Refusal = Refusal::gap("TypeTest");
 
 impl Synthesizer {
     /// Synthesizes `TypeTest[from, to]` as in the module comment, at a synthetic position; `None`
     /// for a test against `Nothing` or `Null`, and against `AnyVal`, `AnyRef` or `Object` unless
     /// every `from` already is one.
-    pub fn type_test(
-        self,
-        t: &mut Typer<'_>,
-        from: TypeId,
-        to: TypeId,
-    ) -> Result<Option<TNodeId>, &'static str> {
+    pub fn type_test(self, t: &mut Typer<'_>, from: TypeId, to: TypeId) -> Result<Option<TNodeId>, Refusal> {
         let b = t.u.defn();
         if t.u.class_symbol(to).is_some_and(|c| c == b.nothing || c == b.null) {
             return Ok(None);
@@ -32,14 +29,14 @@ impl Synthesizer {
         let from = t.fully_defined_as(from, true)?;
         let to = t.fully_defined_as(to, true)?;
         let to = t.u.normalized(to);
-        let class = t.resolve_full_name(TYPE_TEST, true).ok_or("TypeTest")?;
+        let class = t.resolve_full_name(TYPE_TEST, true).ok_or(NO_TYPE_TEST)?;
         let pt = crate::defn::applied(t.u, class, vec![from, to]);
         let s = Synthesizer { at: self.at.to_synthetic(), ..self };
         if t.u.is_subtype(from, to) {
-            let module = t.resolve_full_name(TYPE_TEST, false).ok_or("TypeTest")?;
-            let module_class = t.u.module_class(module).ok_or("TypeTest")?;
+            let module = t.resolve_full_name(TYPE_TEST, false).ok_or(NO_TYPE_TEST)?;
+            let module_class = t.u.module_class(module).ok_or(NO_TYPE_TEST)?;
             let decl = t.u.decl(module_class, nme::IDENTITY).ok().and_then(|d| d.first().copied());
-            let identity = s.ref_splice(t, decl.ok_or("TypeTest.identity")?);
+            let identity = s.ref_splice(t, decl.ok_or(Refusal::gap("TypeTest.identity"))?);
             let targ = s.type_splice(t, to);
             let tree = s.ast_apply(t, identity, targ, true);
             return Ok(Some(t.typed(tree, Pt::Type(pt), s.ctx)));
@@ -66,10 +63,10 @@ impl Synthesizer {
         let reference = s.node(t, Tree::Ident { name });
         let cast = s.ast_select(t, reference, nme::AS_INSTANCE_OF);
         let cast = s.ast_apply(t, cast, both, true);
-        let some = t.resolve_full_name(crate::defn::SOME, false).ok_or("Some")?;
+        let some = t.resolve_full_name(crate::defn::SOME, false).ok_or(Refusal::gap("Some"))?;
         let some = s.ref_splice(t, some);
         let thenp = s.ast_apply(t, some, cast, false);
-        let none = t.resolve_full_name("scala.None", false).ok_or("None")?;
+        let none = t.resolve_full_name("scala.None", false).ok_or(Refusal::gap("None"))?;
         let elsep = Some(s.ref_splice(t, none));
         let body = s.node(t, Tree::If { cond, thenp, elsep, inline: false });
         let args = t.ast.list(&[param]);

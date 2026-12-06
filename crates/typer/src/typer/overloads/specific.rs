@@ -7,15 +7,15 @@ use super::compatible::is_compatible;
 use super::mapped::strip_implicit_clauses;
 use super::poly_instances::poly_instance;
 use super::{Resolution, UNDECIDED, applicability};
-use crate::typer::Typer;
 use crate::typer::implicits::alt_types::widen_given;
 use crate::typer::implicits::ranking;
+use crate::typer::{Refusal, Typer};
 use std::cmp::Ordering;
 use tasty::tags::EXTENSION;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// Why two values that are as good as each other are not compared: by their singleton types.
-const EQUAL_VALUES: &str = "overloaded values as specific as each other";
+const EQUAL_VALUES: Refusal = Refusal::gap("overloaded values as specific as each other");
 
 /// An alternative with the type it is compared by.
 type Typed = (SymbolId, TypeId);
@@ -28,7 +28,7 @@ impl Resolution {
         t: &mut Typer,
         alts: &[SymbolId],
         views: bool,
-    ) -> Result<Vec<SymbolId>, &'static str> {
+    ) -> Result<Vec<SymbolId>, Refusal> {
         let [first, rest @ ..] = alts else { return Ok(Vec::new()) };
         if let [second] = rest {
             return Ok(match self.compare(t, *first, *second, views)? {
@@ -60,7 +60,7 @@ impl Resolution {
     /// clauses dropped, else by those clauses, fewer winning (dotty's `compare` without
     /// `preferGeneral`): `valueOf[3]` takes `valueOf[T](implicit vt: ValueOf[T]): T`, of type `3`,
     /// over `valueOf[T]: T`, widened to `Int`.
-    fn compare(self, t: &mut Typer, a: SymbolId, b: SymbolId, views: bool) -> Result<Ordering, &'static str> {
+    fn compare(self, t: &mut Typer, a: SymbolId, b: SymbolId, views: bool) -> Result<Ordering, Refusal> {
         let (tp_a, tp_b) = (self.alt_type(t, a), self.alt_type(t, b));
         let (tp_a, tp_b) = (t.u.widen(tp_a), t.u.widen(tp_b));
         let (full_a, full_b) = (widen_given(t.u, tp_a, a), widen_given(t.u, tp_b, b));
@@ -85,7 +85,7 @@ impl Resolution {
         (a, ta): Typed,
         (b, tb): Typed,
         views: bool,
-    ) -> Result<Ordering, &'static str> {
+    ) -> Result<Ordering, Refusal> {
         let owner = compare_owner(t, a, b);
         let wins_a = self.as_good(t, (a, ta), (b, tb), views)?;
         let wins_b = self.as_good(t, (b, tb), (a, ta), views)?;
@@ -104,13 +104,7 @@ impl Resolution {
     /// it is nullary and `b` a method or `b` applies to its parameter types, a polymorphic one if
     /// its result is with abstract type parameters, a value against a method always, else if it
     /// conforms or converts to `b`'s type (dotty's `isAsGood`).
-    fn as_good(
-        self,
-        t: &mut Typer,
-        (a, ta): Typed,
-        (b, tb): Typed,
-        views: bool,
-    ) -> Result<bool, &'static str> {
+    fn as_good(self, t: &mut Typer, (a, ta): Typed, (b, tb): Typed, views: bool) -> Result<bool, Refusal> {
         match *t.u.ty(ta) {
             Type::Method { params, .. } => {
                 let lambda = matches!(t.u.ty(tb), Type::Method { .. } | Type::Poly { .. });
@@ -151,13 +145,7 @@ impl Resolution {
     /// Checks whether method `b` applies to arguments of the parameter types of method type
     /// `ta`, their wildcards not captured, a repeated one only if `b` takes a repeated parameter
     /// too (dotty's `isApplicableMethodRef` in `isAsGood`).
-    fn applies_to_params(
-        self,
-        t: &mut Typer,
-        ta: TypeId,
-        b: SymbolId,
-        views: bool,
-    ) -> Result<bool, &'static str> {
+    fn applies_to_params(self, t: &mut Typer, ta: TypeId, b: SymbolId, views: bool) -> Result<bool, Refusal> {
         let Some(mut args) = t.u.method(ta).map(|m| m.param_types()) else { return Ok(false) };
         let elem = args.last().and_then(|&p| t.repeated_elem(p));
         if let Some(e) = elem {

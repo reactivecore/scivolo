@@ -47,12 +47,7 @@ impl Typer<'_> {
         let mut target = self.u.intern_type(Type::Sym(Some(e.path), m));
         if self.refers_to_private(e.path) {
             let mut dealiased = self.u.dealias_step(target);
-            let mut through_path = false;
-            self.u.map_type(dealiased, &mut |_, x| {
-                through_path |= x == e.path;
-                None
-            });
-            if through_path {
+            if self.u.any_part(dealiased, &mut |_, x| x == e.path) {
                 dealiased = self.u.dealias(dealiased);
             }
             if dealiased == target {
@@ -72,7 +67,7 @@ impl Typer<'_> {
             f::EMPTY
         });
         let alias = &self.checked_toplevel_name(span, alias.to_owned(), Kind::Type, e.cls);
-        let sym = self.syms.define(self.u, alias, Kind::Type, e.cls, fl);
+        let sym = self.syms.define(self.u, self.names, alias, Kind::Type, e.cls, fl);
         let info = self.u.intern_type(Type::Alias(target));
         self.u.set_info(sym, info);
         if matches!(self.syms.completions.get(&m), Some(Completion::Completing(_))) {

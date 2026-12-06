@@ -83,7 +83,7 @@ impl Typer<'_> {
     pub fn import_level(&mut self, tree: NodeId, ctx: Ctx) -> LevelId {
         self.imports.push(ImportEntry::Pending { tree, ctx });
         let level = self.levels.push(Some(ctx.level), Level::Import(self.imports.len() - 1));
-        self.import_levels.insert(tree, level);
+        self.scope_levels.imports.insert(tree, level);
         level
     }
 
@@ -111,7 +111,7 @@ impl Typer<'_> {
                 info.qual = qual;
             }
         }
-        self.imported_implicits.clear();
+        self.implicit_memos.imported.clear();
     }
 
     /// The term symbol an import's path of type `qual` refers to.

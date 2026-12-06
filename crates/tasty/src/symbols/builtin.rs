@@ -26,7 +26,7 @@ pub fn synthetic(u: &mut Universe, owner: SymbolId, name: &str, kind: Kind, flag
         flags,
         target: None,
         is_extern: false,
-        derived: false,
+        name_kind: crate::NameKind::Simple,
         decls: Vec::new(),
         tree: None,
     })

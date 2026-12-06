@@ -7,8 +7,25 @@ use super::imports::{ImportEntry, ImportInfo};
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Level, LevelId};
 use crate::tpd::{TNodeId, Tree as T};
+use rustc_hash::FxHashMap;
 use syntax::ast::{NodeId, Tree};
 use tasty::{SymbolId, Type, TypeId};
+
+/// The levels of imports, nested packages and `this(...)` arguments, and the import path being
+/// typed.
+#[derive(Default)]
+pub struct ScopeLevels {
+    /// While an import path is typed, the classes of the objects on it, completed after it.
+    pub path_objects: Option<Vec<SymbolId>>,
+    /// While an import path is typed, the level of the context it is typed in.
+    pub path_level: Option<LevelId>,
+    /// The level of the constructor body each context of `this(...)` arguments was made from.
+    pub this_call_bodies: FxHashMap<LevelId, LevelId>,
+    /// The level each import tree opens.
+    pub imports: FxHashMap<NodeId, LevelId>,
+    /// The level of each nested package clause, whose statements are indexed with the enclosing ones.
+    pub packages: FxHashMap<NodeId, LevelId>,
+}
 
 impl Typer<'_> {
     /// Determines the level an implicit search in `ctx` starts at: for the path of an import in a
@@ -16,7 +33,7 @@ impl Typer<'_> {
     /// outside the block, its givens and earlier imports left out (dotty's `inferImplicit` for an
     /// import owner).
     pub fn implicit_search_start(&self, ctx: Ctx) -> Option<LevelId> {
-        if self.import_path_level != Some(ctx.level) {
+        if self.scope_levels.path_level != Some(ctx.level) {
             return Some(ctx.level);
         }
         let mut l = ctx.level;
@@ -42,9 +59,9 @@ impl Typer<'_> {
         };
         if let Some((tree, ctx, again)) = pending {
             self.imports[i] = ImportEntry::Completing { tree, ctx, again };
-            let outer = self.import_path_objects.replace(Vec::new());
+            let outer = self.scope_levels.path_objects.replace(Vec::new());
             let info = self.typed_import_path(tree, ctx);
-            let classes = std::mem::replace(&mut self.import_path_objects, outer).unwrap_or_default();
+            let classes = std::mem::replace(&mut self.scope_levels.path_objects, outer).unwrap_or_default();
             if again && let Some(expr) = info.expr.filter(|&e| self.selects_from_term(e)) {
                 self.unsupported_tree(self.tpd.span(expr), "cyclic reference involving an import");
             }
@@ -86,7 +103,7 @@ impl Typer<'_> {
     /// Completes `classes`, the classes of the objects on a typed import path, or leaves them to
     /// the import path around it.
     fn complete_import_path_objects(&mut self, classes: Vec<SymbolId>) {
-        match &mut self.import_path_objects {
+        match &mut self.scope_levels.path_objects {
             Some(outer) => outer.extend(classes),
             None => classes.into_iter().for_each(|c| self.complete(c)),
         }
@@ -100,10 +117,10 @@ impl Typer<'_> {
 
     fn typed_import_path(&mut self, tree: NodeId, ctx: Ctx) -> ImportInfo {
         let Tree::Import { expr, selectors } = *self.ast.tree(tree) else { unreachable!() };
-        let outer = self.import_path_level.replace(ctx.level);
+        let outer = self.scope_levels.path_level.replace(ctx.level);
         let (errors, reports) = (self.diags.error_count(), self.reports);
         let typed = self.typed(expr, Pt::Any, ctx.with_mode(crate::ctx::Mode::QUALIFIER));
-        self.import_path_level = outer;
+        self.scope_levels.path_level = outer;
         let package = self.tpd.sym(typed).is_some_and(|s| self.u.symbol(s).kind == tasty::Kind::Package);
         let refused = self.reports > reports && self.unsupported.is_some();
         let checked = !package && self.diags.error_count() == errors && !refused;

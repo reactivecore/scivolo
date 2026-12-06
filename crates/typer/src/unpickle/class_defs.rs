@@ -36,7 +36,7 @@ impl Unpickler<'_> {
             flags,
             target: None,
             is_extern: false,
-            derived: false,
+            name_kind: self.name_kind(id),
             decls: Vec::new(),
             tree: Some((self.file, id)),
         });
@@ -67,7 +67,7 @@ impl Unpickler<'_> {
                 flags: Flags::default(),
                 target: None,
                 is_extern: false,
-                derived: false,
+                name_kind: tasty::NameKind::Simple,
                 decls: Vec::new(),
                 tree: None,
             })
@@ -186,11 +186,8 @@ impl Unpickler<'_> {
         let parents = self.u.parents(c);
         let (&first, rest) = parents.split_first()?;
         let joined = rest.iter().fold(first, |a, &b| self.u.intern_type(Type::And(a, b)));
-        let mut found = false;
-        self.u.map_type(joined, &mut |u, part| {
-            found |= u.sym_of(part).is_some_and(|x| locals.contains(&x));
-            None
-        });
+        let found =
+            self.u.any_part(joined, &mut |u, part| u.sym_of(part).is_some_and(|x| locals.contains(&x)));
         (!found).then_some(joined)
     }
 }

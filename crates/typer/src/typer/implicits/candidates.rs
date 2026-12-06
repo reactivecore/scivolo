@@ -83,9 +83,9 @@ fn overridden_in(t: &mut Typer<'_>, site: TypeId, bases: &[SymbolId], d: SymbolI
 
 /// The implicits import `i` makes visible, with the names they are visible under: implicit
 /// members by a wildcard, both by `given`, either by name; a wildcard import drops the names
-/// it renames. Recorded in `Typer::imported_implicits` once no imported class is completing.
+/// it renames. Recorded in `ImplicitMemos::imported` once no imported class is completing.
 pub fn imported_implicits(t: &mut Typer<'_>, i: usize) -> Result<Vec<(Candidate, String)>, &'static str> {
-    if let Some(cands) = t.imported_implicits.get(&i) {
+    if let Some(cands) = t.implicit_memos.imported.get(&i) {
         return Ok(cands.clone());
     }
     let Some(info) = t.import_info(i) else { return Ok(Vec::new()) };
@@ -138,7 +138,7 @@ pub fn imported_implicits(t: &mut Typer<'_>, i: usize) -> Result<Vec<(Candidate,
         }
     }
     if settled {
-        t.imported_implicits.insert(i, out.clone());
+        t.implicit_memos.imported.insert(i, out.clone());
     }
     Ok(out)
 }

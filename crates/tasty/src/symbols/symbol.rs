@@ -5,6 +5,7 @@ use crate::tags::{
     CASE, CASEaccessor, CONTRAVARIANT, COVARIANT, EXTENSION, FINAL, GIVEN, IMPLICIT, MUTABLE, OPAQUE,
     PRIVATE, PRIVATEqualified, PROTECTEDqualified, SYNTHETIC,
 };
+pub use names::name_kind::NameKind;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct SymbolId(pub u32);
@@ -78,9 +79,9 @@ pub struct Symbol {
     pub target: Option<String>,
     /// Whether Scala Native's `@extern` annotates it: its members are C functions and values.
     pub is_extern: bool,
-    /// Whether its name is of a kind other than dotty's `SimpleNameKind`: a default getter, a
-    /// unique, expanded or super accessor name, a module class.
-    pub derived: bool,
+    /// The kind of its name: simple, or a default getter's, a unique, expanded or accessor name, a
+    /// module class's.
+    pub name_kind: NameKind,
     /// The symbols declared in a package or class, or the parameters of a method, in file order.
     pub decls: Vec<SymbolId>,
     /// The file and tree that define it; `None` for packages.

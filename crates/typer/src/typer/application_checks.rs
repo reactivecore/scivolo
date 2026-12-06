@@ -118,18 +118,14 @@ impl Typer<'_> {
 
     /// Whether `t` refers to a type parameter or an abstract type member.
     fn has_abstract_part(&mut self, t: TypeId) -> bool {
-        let mut found = false;
-        self.u.map_type(t, &mut |u, part| {
-            if let Some(s) = u.sym_of(part) {
-                found |= match u.symbol(s).kind {
-                    Kind::TypeParam => true,
-                    Kind::Type => u.alias_of(s).is_none(),
-                    _ => false,
-                };
+        self.u.any_part_mut(t, &mut |u, part| {
+            let Some(s) = u.sym_of(part) else { return false };
+            match u.symbol(s).kind {
+                Kind::TypeParam => true,
+                Kind::Type => u.alias_of(s).is_none(),
+                _ => false,
             }
-            None
-        });
-        found
+        })
     }
 }
 
@@ -221,14 +217,6 @@ fn is_class_tycon(u: &mut Universe, c: TypeId) -> bool {
 }
 
 /// Lists the immediate parts of `t`.
-fn children(u: &mut Universe, t: TypeId) -> Vec<TypeId> {
-    let mut parts = Vec::new();
-    u.map_type(t, &mut |_, part| {
-        if part == t {
-            return None;
-        }
-        parts.push(part);
-        Some(part)
-    });
-    parts
+fn children(u: &Universe, t: TypeId) -> Vec<TypeId> {
+    u.parts(t).collect()
 }

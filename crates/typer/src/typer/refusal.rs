@@ -1,5 +1,5 @@
-//! Refusals of the typer with their kind: implicit search returns them, the other typer functions
-//! the bare text.
+//! Refusals of the typer with their kind: implicit search and overload resolution return them, the
+//! other typer functions the bare text.
 
 use super::Typer;
 use super::implicits::{AMBIGUOUS, MISFITS};

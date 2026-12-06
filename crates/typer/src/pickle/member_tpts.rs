@@ -81,16 +81,12 @@ impl TreePickler<'_> {
 
     /// Whether a type of tree `tree` or its descendants refers to a type parameter of a method.
     fn mentions_method_type_params(&mut self, tree: TNodeId) -> bool {
-        let mut found = false;
-        for t in subtree(self.tpd, tree) {
-            let tpe = self.tpd.tpe(t);
-            self.u.map_type(tpe, &mut |u, x| {
+        subtree(self.tpd, tree).into_iter().any(|t| {
+            self.u.any_part(self.tpd.tpe(t), &mut |u, x| {
                 let is_param = matches!(u.sym_ref(x), Some((_, s))
                     if u.symbol(s).kind == Kind::TypeParam && !u.symbol(s).owner.is_some_and(|o| u.is_class(o)));
-                found |= is_param || matches!(u.ty(x), Type::Param(..));
-                None
-            });
-        }
-        found
+                is_param || matches!(u.ty(x), Type::Param(..))
+            })
+        })
     }
 }

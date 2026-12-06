@@ -96,7 +96,7 @@ impl Typer<'_> {
                 self.typed_type_def(id, ctx)
             }
             Tree::PackageDef { pid, stats } => self.typed_package_def(id, pid, stats, ctx),
-            Tree::Import { selectors, .. } if self.import_levels.contains_key(&id) => {
+            Tree::Import { selectors, .. } if self.scope_levels.imports.contains_key(&id) => {
                 self.typed_import(id, selectors)
             }
             t => {

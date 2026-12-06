@@ -156,7 +156,7 @@ impl Reflect<'_> {
             flags,
             target: None,
             is_extern: false,
-            derived: false,
+            name_kind: self.names.name_kind(name),
             decls: Vec::new(),
             tree: None,
         });

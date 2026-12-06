@@ -4,7 +4,7 @@
 //! types as the elements of that mirror.
 
 use super::MirrorSynthesis;
-use crate::typer::Typer;
+use crate::typer::{Refusal, Typer};
 use tasty::tags::CONTRAVARIANT;
 use tasty::{SymbolId, Type, TypeId, TypeVars, Universe};
 
@@ -19,7 +19,7 @@ impl MirrorSynthesis {
         s: SymbolId,
         companion: bool,
         pre: Option<TypeId>,
-    ) -> Result<bool, &'static str> {
+    ) -> Result<bool, Refusal> {
         Ok(self.why_not_sum(t, s, companion, pre)?.is_generic())
     }
 }
@@ -33,7 +33,7 @@ pub fn child_type(
     c: SymbolId,
     target: TypeId,
     prefix: Option<TypeId>,
-) -> Result<TypeId, &'static str> {
+) -> Result<TypeId, Refusal> {
     let raw = match prefix {
         Some(p) => {
             let s = match t.u.is_module_class(c) {
@@ -66,7 +66,7 @@ pub fn child_type(
     t.constraint.rollback(mark);
     match solved && t.is_fully_defined(tpe) {
         true => Ok(tpe),
-        false => Err("sum Mirror of a child whose type parameters are not solved"),
+        false => Err(Refusal::gap("sum Mirror of a child whose type parameters are not solved")),
     }
 }
 
@@ -114,11 +114,7 @@ fn bound_child_vars(
     ok
 }
 
-fn instantiate_child_vars(
-    t: &mut Typer<'_>,
-    params: &[SymbolId],
-    vars: &[TypeId],
-) -> Result<(), &'static str> {
+fn instantiate_child_vars(t: &mut Typer<'_>, params: &[SymbolId], vars: &[TypeId]) -> Result<(), Refusal> {
     for (&p, &v) in params.iter().zip(vars) {
         let Some(v) = t.u.var(v) else { continue };
         if t.constraint.instance(v).is_none() {

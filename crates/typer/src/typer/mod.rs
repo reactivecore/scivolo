@@ -61,6 +61,7 @@ mod context_applications;
 mod context_bounds;
 mod context_functions;
 mod control;
+mod copied_sums;
 mod default_args;
 mod default_getter_companions;
 mod default_params;
@@ -329,7 +330,7 @@ mod wildcard_result;
 mod zonk;
 mod zonk_trees;
 
-use crate::ctx::{Ctx, LevelId, Levels};
+use crate::ctx::{Ctx, Levels};
 use crate::defn::Defn;
 use crate::special::entered;
 use crate::symbols::Syms;
@@ -392,20 +393,8 @@ pub struct Typer<'a> {
     pub source_version: SourceVersion,
     /// `Config::interactive`.
     pub interactive: bool,
-    /// Trees typed while completing a symbol, by the owner they were typed in, taken when typing
-    /// reaches them.
-    pub ahead: FxHashMap<NodeId, Vec<(SymbolId, TNodeId)>>,
-    /// The typed type tree of each typed pattern's type tree, which a pattern definition's
-    /// variable shares (dotty's `makePatDef`).
-    pub pattern_tpts: FxHashMap<NodeId, TNodeId>,
-    /// The first typed type tree of each value definition's type tree, which the other variables
-    /// of `val x, y: T` share (dotty's `TypedAhead`).
-    pub val_tpts: FxHashMap<NodeId, TNodeId>,
-    /// The first typed right-hand side of each value definition of inferred type by its source
-    /// range, which the other variables of `val x, y = e` share.
-    pub val_rhss: FxHashMap<(u32, u32), TNodeId>,
-    /// The first typed tree of each untyped tree marked `TYPED_IN_PLACE`.
-    pub typed_in_place: FxHashMap<NodeId, TNodeId>,
+    /// The trees typed once and taken or shared where typing reaches them again.
+    pub shared_trees: pattern_tpts::SharedTrees,
     /// The bodies of the quotes typed outside quotes since the last unit's were taken.
     pub quote_bodies: Vec<TNodeId>,
     /// Untyped trees that stand for typed ones (dotty's `TypedSplice`).
@@ -424,30 +413,17 @@ pub struct Typer<'a> {
     pub late_views: late_views::LateViews,
     /// The qualifiers being typed for a call of their member, innermost last.
     pub selection_protos: Vec<implicits::SelectionProto>,
-    /// The `new`s not checked as instantiations: those of parent calls and of applied constructor
-    /// types (dotty's `noCheckNews`).
-    pub unchecked_news: rustc_hash::FxHashSet<NodeId>,
-    /// The `new`s of annotations, which may create a Java annotation, each with its annotation.
-    pub annotation_news: FxHashMap<NodeId, NodeId>,
-    /// The `new`s within Java annotations, which are not checked (dotty's
-    /// `PostTyper.inJavaAnnot`).
-    pub java_annotation_news: rustc_hash::FxHashSet<NodeId>,
+    /// The `new`s of parents, applied constructor types and annotations.
+    pub news: new_abstract_type::News,
     /// The traits whose class parent was taken as `Object` while their parents were completed.
     pub object_parents_assumed: Vec<SymbolId>,
     /// The imports of the unit, root imports first, by `Level::Import` index.
     pub imports: Vec<imports::ImportEntry>,
-    /// While an import path is typed, the classes of the objects on it, completed after it.
-    pub import_path_objects: Option<Vec<SymbolId>>,
-    /// While an import path is typed, the level of the context it is typed in.
-    pub import_path_level: Option<crate::ctx::LevelId>,
     /// How many classes of objects are being completed with the values of the objects.
     pub object_classes_completing: u32,
-    /// The level of the constructor body each context of `this(...)` arguments was made from.
-    pub this_call_bodies: FxHashMap<LevelId, LevelId>,
-    /// The level each import tree opens.
-    pub import_levels: FxHashMap<NodeId, LevelId>,
-    /// The level of each nested package clause, whose statements are indexed with the enclosing ones.
-    pub package_levels: FxHashMap<NodeId, LevelId>,
+    /// The levels of imports, nested packages and `this(...)` arguments, and the import path
+    /// being typed.
+    pub scope_levels: import_paths::ScopeLevels,
     /// The bounds and instances of the type variables.
     pub constraint: crate::constraint::Constraint,
     /// Type variables numbered below this are not instantiated before implicit searches (dotty's
@@ -491,16 +467,8 @@ pub struct Typer<'a> {
     /// they are computed.
     pub alias_variances: FxHashMap<tasty::Binder, Vec<i8>>,
     pub accessors: inline_accessors::Accessors,
-    /// The implicit members of the unit's package objects in each package, once asked for.
-    pub package_implicits: FxHashMap<SymbolId, Vec<(SymbolId, SymbolId)>>,
-    /// The implicits each import makes visible, by import index, once seen from classes whose
-    /// completion has ended (dotty's `ImportInfo.importedImplicits`).
-    pub imported_implicits: FxHashMap<usize, Vec<(implicits::candidates::Candidate, String)>>,
-    /// Whether conversion method `.0` cannot take an argument of type `.1` by their classes, once
-    /// asked for (dotty's `eligibleCache` of a view).
-    pub view_params: FxHashMap<(SymbolId, tasty::TypeId), bool>,
-    /// Which implicits cannot fit expected types, once asked for, by what `cannot_fit` reads.
-    pub fit_memos: implicits::FitMemos,
+    /// The implicits found per package, import and view, and which cannot fit expected types.
+    pub implicit_memos: implicits::ImplicitMemos,
     /// The forwarders of each export clause in a class body.
     pub exports: FxHashMap<NodeId, crate::namer::exports::Exported>,
     pub derivations: deriving::Derivations,
@@ -609,11 +577,7 @@ impl<'a> Typer<'a> {
             scala2: v.is_scala2(),
             source_version: v,
             interactive: cfg.interactive,
-            ahead: FxHashMap::default(),
-            pattern_tpts: FxHashMap::default(),
-            val_tpts: FxHashMap::default(),
-            val_rhss: FxHashMap::default(),
-            typed_in_place: FxHashMap::default(),
+            shared_trees: Default::default(),
             quote_bodies: Vec::new(),
             splices: FxHashMap::default(),
             splice_owners: FxHashMap::default(),
@@ -622,17 +586,11 @@ impl<'a> Typer<'a> {
             selected_members: FxHashMap::default(),
             late_views: Default::default(),
             selection_protos: Vec::new(),
-            unchecked_news: Default::default(),
-            annotation_news: Default::default(),
-            java_annotation_news: Default::default(),
+            news: Default::default(),
             object_parents_assumed: Vec::new(),
             imports: Vec::new(),
-            import_path_objects: None,
-            import_path_level: None,
             object_classes_completing: 0,
-            this_call_bodies: FxHashMap::default(),
-            import_levels: FxHashMap::default(),
-            package_levels: FxHashMap::default(),
+            scope_levels: Default::default(),
             constraint: Default::default(),
             locked_vars: 0,
             history: Default::default(),
@@ -652,10 +610,7 @@ impl<'a> Typer<'a> {
             assigned_non_locally: FxHashSet::default(),
             alias_variances: FxHashMap::default(),
             accessors: Default::default(),
-            package_implicits: FxHashMap::default(),
-            imported_implicits: FxHashMap::default(),
-            view_params: FxHashMap::default(),
-            fit_memos: Default::default(),
+            implicit_memos: Default::default(),
             exports: FxHashMap::default(),
             derivations: Default::default(),
             known_pattern_types: FxHashSet::default(),

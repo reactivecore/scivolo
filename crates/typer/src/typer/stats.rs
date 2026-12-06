@@ -17,7 +17,7 @@ impl Typer<'_> {
         let pkg = self.tpd.sym(typed_pid).expect("a package");
         let tpe = self.tpd.tpe(typed_pid);
         let stat_ids = self.ast.items(stats).to_vec();
-        let pctx = match self.package_levels.get(&id) {
+        let pctx = match self.scope_levels.packages.get(&id) {
             Some(&level) => Ctx { owner: pkg, level, ..ctx },
             None => {
                 let level = self.levels.push(Some(ctx.level), Level::Members(pkg));

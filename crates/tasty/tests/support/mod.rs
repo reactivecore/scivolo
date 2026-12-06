@@ -163,7 +163,7 @@ pub fn define(u: &mut Universe, name: &str, kind: Kind, owner: SymbolId, info: T
         flags,
         target,
         is_extern: false,
-        derived: false,
+        name_kind: tasty::NameKind::Simple,
         decls,
         tree,
     });

@@ -2,7 +2,7 @@
 
 mod lowered;
 
-pub use lowered::{OtherPhase, SymbolView};
+pub use lowered::{PhaseViews, SymbolView};
 
 use super::{Flags, Kind, Symbol, SymbolId, Universe};
 use crate::tags::PARAMsetter;
@@ -44,8 +44,8 @@ impl Universe {
             self.by_tree.insert(tree, id);
         }
         let member = s.owner.is_some_and(|o| self.is_class(o) || self.symbol(o).kind == Kind::Package);
-        if member && !tasty && s.kind != Kind::Package && self.view >= SymbolView::Transforms {
-            self.transformed.insert(id);
+        if member && !tasty && s.kind != Kind::Package && self.phases.view >= SymbolView::Transforms {
+            self.phases.transformed.insert(id);
         }
         self.symbols.push(s);
         id
@@ -173,12 +173,12 @@ impl Universe {
 
     /// Records that local class `class` was owned by `owner` before it was lifted out of it.
     pub fn set_owner_before_lifting(&mut self, class: SymbolId, owner: SymbolId) {
-        self.owners_before_lifting.insert(class, owner);
+        self.phases.owners_before_lifting.insert(class, owner);
     }
 
     /// Determines the owner of `s`, of a lifted local class the one before lifting.
     pub fn owner_before_lifting(&self, s: SymbolId) -> Option<SymbolId> {
-        self.owners_before_lifting.get(&s).copied().or(self.symbol(s).owner)
+        self.phases.owners_before_lifting.get(&s).copied().or(self.symbol(s).owner)
     }
 
     /// Makes `owner` the owner of `sym`, a local symbol defined outside TASTy, out of its declarations.
@@ -199,11 +199,16 @@ impl Universe {
         }
     }
 
-    /// Renames `sym`.
+    /// Renames `sym`; the kind of its name stays.
     pub fn rename(&mut self, sym: SymbolId, name: &str) {
         self.symbols.get_mut(sym).name = name.to_owned();
         if let Some(owner) = self.symbol(sym).owner {
             self.decls_changed(owner);
         }
+    }
+
+    /// Gives the name of `sym` kind `kind`.
+    pub fn set_name_kind(&mut self, sym: SymbolId, kind: crate::NameKind) {
+        self.symbols.get_mut(sym).name_kind = kind;
     }
 }

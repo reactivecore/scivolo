@@ -36,7 +36,7 @@ impl Typer<'_> {
             Pt::Type(p) if self.u.bounds(p).is_some() => p,
             _ => self.u.intern_type(Type::Bounds(NOTHING, ANY)),
         };
-        let sym = self.syms.define(self.u, &text, Kind::Type, outer.owner, SYNTHETIC.or(CASE));
+        let sym = self.syms.define(self.u, self.names, &text, Kind::Type, outer.owner, SYNTHETIC.or(CASE));
         self.u.set_info(sym, info);
         self.known_pattern_types.insert(sym);
         self.constraint.define_at(sym, before);
@@ -65,13 +65,8 @@ impl Typer<'_> {
             Some(a) => {
                 let lambda = self.u.alias_of(a).and_then(|t| self.u.lambda(t));
                 let Some(params) = lambda.map(|l| l.params.to_vec()) else { return empty };
-                let refers = |u: &mut tasty::Universe, t| {
-                    let mut found = false;
-                    u.map_type(t, &mut |u, x| {
-                        found |= matches!(u.ty(x), Type::Param(..) | Type::Local(..));
-                        None
-                    });
-                    found
+                let refers = |u: &tasty::Universe, t| {
+                    u.any_part(t, &mut |u, x| matches!(u.ty(x), Type::Param(..) | Type::Local(..)))
                 };
                 return match params.get(i) {
                     Some(&(_, b)) if self.u.bounds(b).is_some() && !refers(self.u, b) => b,

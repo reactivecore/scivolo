@@ -73,7 +73,7 @@ impl Typer<'_> {
                     let pkg = self.typed_pid(pid, ctx.owner).and_then(|p| self.tpd.sym(p));
                     if let Some(pkg) = pkg {
                         let level = self.levels.push(Some(ctx.level), Level::Members(pkg));
-                        self.package_levels.insert(stat, level);
+                        self.scope_levels.packages.insert(stat, level);
                         let stat_ids = self.ast.items(stats).to_vec();
                         self.index(&stat_ids, Ctx { owner: pkg, level, ..ctx });
                     }
@@ -96,7 +96,7 @@ impl Typer<'_> {
 
     /// The context of the statements after `stat`: the level of an import, else `ctx`.
     pub fn after_stat(&self, stat: NodeId, ctx: Ctx) -> Ctx {
-        match self.import_levels.get(&stat) {
+        match self.scope_levels.imports.get(&stat) {
             Some(&level) => Ctx { level, ..ctx },
             None => ctx,
         }
@@ -166,7 +166,7 @@ impl Typer<'_> {
         if in_package {
             self.unenter_classpath_members(ctx.owner, &text);
         }
-        let sym = self.syms.define(self.u, &text, kind, ctx.owner, flags);
+        let sym = self.syms.define(self.u, self.names, &text, kind, ctx.owner, flags);
         if in_package && !self.replaced_well_known.is_empty() {
             self.replace_well_known(sym);
         }

@@ -38,7 +38,7 @@ impl Typer<'_> {
         let mode = if pattern { Mode::PATTERN_TYPE } else { ctx.mode.within(Mode::QUOTED_PATTERN) };
         let tpt = self.typed_type(tpt, ctx.with_mode(mode));
         if pattern {
-            self.pattern_tpts.insert(tpt_id, tpt);
+            self.shared_trees.pattern_tpts.insert(tpt_id, tpt);
         }
         let tpe = self.bounded_pattern_type(tpt, pattern, pt, ctx);
         if pattern && !self.is_testable_type(tpe) && !self.is_error(tpt) {
@@ -122,7 +122,7 @@ impl Typer<'_> {
         };
         let flags = if implicit || given { CASE.or(GIVEN) } else { CASE };
         let flags = flags.to_term_flags();
-        let sym = self.syms.define(self.u, &text, Kind::Val, ctx.owner, flags);
+        let sym = self.syms.define(self.u, self.names, &text, Kind::Val, ctx.owner, flags);
         self.defined_unique(name.name, sym, self.ast.span(id));
         self.u.set_info(sym, info);
         self.levels.enter(ctx.level, &text, sym);

@@ -48,13 +48,12 @@ impl TypeOps<'_> {
     pub fn open_vars(&mut self, t: TypeId) -> Vec<VarId> {
         let t = self.zonk(t);
         let mut vars = Vec::new();
-        self.u.map_type(t, &mut |u, part| {
+        self.u.for_each_part(t, &mut |u, part| {
             if let Some(v) = u.var(part)
                 && !vars.contains(&v)
             {
                 vars.push(v);
             }
-            None
         });
         vars
     }
@@ -84,10 +83,7 @@ impl TypeOps<'_> {
     /// The parts of `t`, `t` included.
     pub fn type_parts(&mut self, t: TypeId) -> Vec<TypeId> {
         let mut parts = Vec::new();
-        self.u.map_type(t, &mut |_, part| {
-            parts.push(part);
-            None
-        });
+        self.u.for_each_part(t, &mut |_, part| parts.push(part));
         parts
     }
 

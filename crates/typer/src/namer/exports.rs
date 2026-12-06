@@ -166,7 +166,7 @@ impl Typer<'_> {
             fl = fl.or(f::EXTENSION_METHOD);
         }
         let alias = &self.checked_toplevel_name(span, alias.to_owned(), Kind::Def, e.cls);
-        let sym = self.syms.define(self.u, alias, Kind::Def, e.cls, fl);
+        let sym = self.syms.define(self.u, self.names, alias, Kind::Def, e.cls, fl);
         if let Some(name) = self.u.symbol(m).target.clone() {
             self.u.set_target(sym, &name);
         }
@@ -221,11 +221,6 @@ impl Typer<'_> {
 
     /// Whether type `t` has part `part`.
     fn mentions(&mut self, t: TypeId, part: TypeId) -> bool {
-        let mut found = false;
-        self.u.map_type(t, &mut |_, x| {
-            found |= x == part;
-            None
-        });
-        found
+        self.u.any_part(t, &mut |_, x| x == part)
     }
 }

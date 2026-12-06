@@ -146,7 +146,7 @@ fn level_refs(t: &mut Typer<'_>, l: LevelId, ctx: Ctx) -> Result<Option<Refs>, &
         }
         &Level::Members(pkg) if pkg == t.u.root() && t.levels.outer(l).is_none() => return Ok(None),
         &Level::Members(pkg) if t.u.symbol(pkg).is_package() => {
-            let members = match t.package_implicits.get(&pkg) {
+            let members = match t.implicit_memos.packages.get(&pkg) {
                 Some(members) => members.clone(),
                 None => package_implicits(t, pkg)?,
             };
@@ -174,7 +174,7 @@ fn level_refs(t: &mut Typer<'_>, l: LevelId, ctx: Ctx) -> Result<Option<Refs>, &
 }
 
 /// The implicit members of the package objects of `pkg`, by their objects, recorded in
-/// `Typer::package_implicits`.
+/// `ImplicitMemos::packages`.
 fn package_implicits(t: &mut Typer<'_>, pkg: SymbolId) -> Result<Vec<(SymbolId, SymbolId)>, &'static str> {
     let mut members = Vec::new();
     let script =
@@ -190,6 +190,6 @@ fn package_implicits(t: &mut Typer<'_>, pkg: SymbolId) -> Result<Vec<(SymbolId, 
     for c in objects {
         members.extend(implicit_members(t, c, true).into_iter().map(|m| (c, m)));
     }
-    t.package_implicits.insert(pkg, members.clone());
+    t.implicit_memos.packages.insert(pkg, members.clone());
     Ok(members)
 }

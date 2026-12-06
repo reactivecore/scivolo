@@ -15,7 +15,7 @@ use tasty::{Type, TypeId};
 impl Typer<'_> {
     /// The typed import `id`, its path typed when its level was first searched or now.
     pub fn typed_import(&mut self, id: NodeId, selectors: List) -> TNodeId {
-        let level = self.import_levels[&id];
+        let level = self.scope_levels.imports[&id];
         let Level::Import(i) = *self.levels.get(level) else { unreachable!() };
         self.import_info(i);
         let ImportEntry::Done(ImportInfo { expr: Some(expr), .. }) = &self.imports[i] else {

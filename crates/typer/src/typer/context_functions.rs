@@ -29,7 +29,7 @@ impl Typer<'_> {
     pub fn contextual_function(&mut self, id: NodeId, pt: Pt, ctx: Ctx) -> Option<TNodeId> {
         let Pt::Type(p) = pt else { return None };
         if ctx.mode.is(Mode::PATTERN)
-            || self.ahead.get(&id).is_some_and(|e| e.iter().any(|&(o, _)| o == ctx.owner))
+            || self.shared_trees.ahead.get(&id).is_some_and(|e| e.iter().any(|&(o, _)| o == ctx.owner))
             || !self.is_term_tree(id)
             || self.is_contextual_closure(id)
         {

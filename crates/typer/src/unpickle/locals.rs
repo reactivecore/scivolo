@@ -112,13 +112,8 @@ impl Unpickler<'_> {
     /// `tpe`, the type of an expression after definitions of `locals`, widened if it refers to
     /// them (dotty's `avoid`); refused if that does not avoid them.
     pub fn avoiding(&mut self, tpe: TypeId, locals: &[SymbolId]) -> Result<TypeId, Refusal> {
-        let mentions = |u: &mut tasty::Universe, t: TypeId| {
-            let mut found = false;
-            u.map_type(t, &mut |u, part| {
-                found |= u.sym_of(part).is_some_and(|x| locals.contains(&x));
-                None
-            });
-            found
+        let mentions = |u: &tasty::Universe, t: TypeId| {
+            u.any_part(t, &mut |u, part| u.sym_of(part).is_some_and(|x| locals.contains(&x)))
         };
         if !mentions(self.u, tpe) {
             return Ok(tpe);

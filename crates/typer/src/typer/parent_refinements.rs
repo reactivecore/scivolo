@@ -55,7 +55,7 @@ impl Typer<'_> {
                 true => (Kind::Type, f::SYNTHETIC.or(f::DEFERRED)),
                 false => (Kind::Val, f::SYNTHETIC.or(f::DEFERRED).or(f::TRACKED)),
             };
-            let sym = self.syms.define(self.u, &text, kind, cls, flags);
+            let sym = self.syms.define(self.u, self.names, &text, kind, cls, flags);
             self.u.set_info(sym, info);
             self.syms.parent_refinements.entry(cls).or_default().push(sym);
         }

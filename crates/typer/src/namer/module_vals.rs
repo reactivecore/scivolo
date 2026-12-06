@@ -23,7 +23,7 @@ impl Typer<'_> {
         let class = self.u.module_class(sym)?;
         let prefix = (!self.u.symbol(owner).kind.is_term()).then(|| crate::defn::owner_prefix(self.u, owner));
         let info = self.u.intern_type(tasty::Type::Sym(prefix, class));
-        if let Some(classes) = &mut self.import_path_objects {
+        if let Some(classes) = &mut self.scope_levels.path_objects {
             classes.push(class);
             return Some(info);
         }

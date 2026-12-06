@@ -17,19 +17,16 @@ use tasty::{Binder, Kind, NameId, SymbolId, Type, TypeId, TypeVars};
 impl Typer<'_> {
     /// Whether parameter type `p` is by-name or refers to a parameter it does not bind.
     pub fn is_special_param(&mut self, p: TypeId) -> bool {
-        let mut special = self.u.by_name(p).is_some();
+        if self.u.by_name(p).is_some() {
+            return true;
+        }
         let mut bound = Vec::new();
-        self.u.map_type(p, &mut |u, part| {
+        self.u.for_each_part(p, &mut |u, part| {
             if let Some(b) = u.poly(part).or_else(|| u.method(part)).or_else(|| u.lambda(part)) {
                 bound.push(b.binder);
             }
-            None
         });
-        self.u.map_type(p, &mut |u, part| {
-            special |= u.param_ref(part).is_some_and(|(b, _)| !bound.contains(&b));
-            None
-        });
-        special
+        self.u.any_part(p, &mut |u, part| u.param_ref(part).is_some_and(|(b, _)| !bound.contains(&b)))
     }
 
     pub fn applied_result(
@@ -145,12 +142,7 @@ impl Typer<'_> {
     ) -> Option<TypeId> {
         let names: Vec<NameId> = params.iter().map(|&(n, _)| n).collect();
         let param = |u: &tasty::Universe, part: TypeId| clause_param(u, part, (binder, &names), method);
-        let mut outside_sets = false;
-        self.u.map_type(t, &mut |u, part| {
-            outside_sets |= param(u, part).is_some();
-            None
-        });
-        if outside_sets {
+        if self.u.any_part(t, &mut |u, part| param(u, part).is_some()) {
             return None;
         }
         let skolems: Vec<TypeId> = params
@@ -207,24 +199,18 @@ impl Typer<'_> {
     /// Completes the type members `t` selects.
     pub fn complete_type_members(&mut self, t: TypeId) {
         let mut members = Vec::new();
-        self.u.map_type(t, &mut |u, part| {
+        self.u.for_each_part(t, &mut |u, part| {
             if let Some((Some(_), s)) = u.sym_ref(part)
                 && u.symbol(s).kind == Kind::Type
             {
                 members.push(s);
             }
-            None
         });
         members.into_iter().for_each(|s| self.complete(s));
     }
 }
 
 /// Whether `t` has a wildcard type argument or is one.
-pub fn has_wildcard(u: &mut tasty::Universe, t: TypeId) -> bool {
-    let mut found = false;
-    u.map_type(t, &mut |u, part| {
-        found |= matches!(u.ty(part), Type::Bounds(..) | Type::Wildcard(_));
-        None
-    });
-    found
+pub fn has_wildcard(u: &tasty::Universe, t: TypeId) -> bool {
+    u.any_part(t, &mut |u, part| matches!(u.ty(part), Type::Bounds(..) | Type::Wildcard(_)))
 }

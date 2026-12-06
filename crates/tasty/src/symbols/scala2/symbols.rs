@@ -5,7 +5,7 @@
 
 use super::super::builtin::synthetic;
 use super::super::encoded_names::decode;
-use super::super::{Kind, SymbolId, Universe};
+use super::super::{Kind, NameKind, SymbolId, Universe};
 use super::flags as f;
 use super::format::{
     ALIASsym, CLASSsym, EXTMODCLASSref, EXTref, MODULEsym, NONEsym, REFINE_CLASS, TYPEsym, VALsym,
@@ -136,6 +136,9 @@ impl Unpickler {
         };
         let s = synthetic(u, owner, &name, kind, &tags);
         u.set_deferred(s, flags & f::DEFERRED != 0);
+        if let Some(getter) = NameKind::default_getter(&name).filter(|_| kind == Kind::Def) {
+            u.set_name_kind(s, getter);
+        }
         self.enter(u, i, h, s)?;
         Ok(Sym::Known(s))
     }

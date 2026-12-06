@@ -3114,6 +3114,24 @@ fn summon_inline_no_implicit_supplies_is_an_e172_error() {
     );
 }
 
+/// A derivation by `summonInline` of a type whose candidates fail, one of them an inline method
+/// whose expansion mismatches.
+const INLINE_CANDIDATE: &str = "import scala.annotation.implicitNotFound\nimport scala.compiletime.summonInline\n\
+    @implicitNotFound(\"Could not find Sc for type ${T}\")\ntrait Sc[T]\ntrait Derived[T]\n\
+    object Sc:\n  def mk[T]: Sc[T] = new Sc[T] {}\n  \
+    implicit inline def va[T <: Enumeration#Value]: Sc[T] = mk[T]\n  \
+    implicit def un[T](implicit d: Derived[Sc[T]]): Sc[T] = mk[T]\n  \
+    inline def derived[T]: Sc[T] = summonInline[Sc[T]]\n\
+    case class Unknown(s: String)\n";
+
+#[test]
+fn summon_inline_with_a_failing_inline_candidate_is_an_e172_error() {
+    let missing = format!("{INLINE_CANDIDATE}def test = Sc.derived[Unknown]\n");
+    let found =
+        format!("{INLINE_CANDIDATE}given Derived[Sc[Unknown]] = null\ndef test = Sc.derived[Unknown]\n");
+    check(&[(&missing, "Could not find Sc for type Unknown")], &[&found]);
+}
+
 #[test]
 fn parent_types_naming_constructor_parameters() {
     let refers = "The type of a class parent cannot refer to constructor parameters";

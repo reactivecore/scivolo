@@ -22,7 +22,7 @@ impl Universe {
     /// Loads the JDK's declarations of the classes of file `path` over its symbols, unless
     /// javalib's sources are compiled or `path` is a JDK jar's.
     pub fn load_jdk_declarations(&mut self, path: &str) -> Result<(), super::Error> {
-        let jdk_jar = self.library.jar_of(path).is_some_and(|j| self.jdk_jars.contains(&j));
+        let jdk_jar = self.library.jar_of(path).is_some_and(|j| self.class_path.jdk_jars.contains(&j));
         if self.modes.javalib_sources || jdk_jar {
             return Ok(());
         }
@@ -119,7 +119,7 @@ impl Universe {
     /// Java varargs, `Array[T] @Repeated`, if the file holds JDK declarations or is a JDK jar's.
     pub fn with_declared_varargs(&mut self, file: FileId, t: TypeId) -> TypeId {
         let path = &self.loaded(file).path;
-        let jdk_jar = self.library.jar_of(path).is_some_and(|j| self.jdk_jars.contains(&j));
+        let jdk_jar = self.library.jar_of(path).is_some_and(|j| self.class_path.jdk_jars.contains(&j));
         if !path.starts_with(JDK_DECLARATIONS) && !jdk_jar {
             return t;
         }
@@ -161,7 +161,7 @@ impl Universe {
             flags: e.flags,
             target: e.target.clone(),
             is_extern: e.is_extern,
-            derived: e.derived,
+            name_kind: e.name_kind,
             decls: Vec::new(),
             tree: Some((file, e.tree)),
         })

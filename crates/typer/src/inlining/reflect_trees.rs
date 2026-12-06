@@ -140,13 +140,8 @@ impl Reflect<'_> {
     pub fn block(&mut self, stats: &[TNodeId], expr: TNodeId) -> Result<TNodeId, &'static str> {
         let span = self.span;
         let defined: Vec<SymbolId> = stats.iter().filter_map(|&s| self.tpd.sym(s)).collect();
-        let local = |u: &mut tasty::Universe, t: TypeId| {
-            let mut found = false;
-            u.map_type(t, &mut |u, part| {
-                found |= u.sym_of(part).is_some_and(|s| defined.contains(&s));
-                None
-            });
-            found
+        let local = |u: &tasty::Universe, t: TypeId| {
+            u.any_part(t, &mut |u, part| u.sym_of(part).is_some_and(|s| defined.contains(&s)))
         };
         let mut tpe = self.tpd.tpe(expr);
         if local(self.u, tpe) {

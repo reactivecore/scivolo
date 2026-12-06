@@ -22,7 +22,7 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> TNodeId {
         let refinement = self.refinement_class(ctx);
-        let owner = self.syms.define(self.u, nme::APPLY, Kind::Def, refinement, f::METHOD);
+        let owner = self.syms.define(self.u, self.names, nme::APPLY, Kind::Def, refinement, f::METHOD);
         let level = self.levels.push(Some(ctx.level), Level::Scope(Vec::new()));
         let lctx = Ctx { level, ..ctx };
         let (mut syms, mut trees, mut spans) = (Vec::new(), Vec::new(), Vec::new());
@@ -50,7 +50,7 @@ impl Typer<'_> {
             }
             let text = self.text(name.name).to_owned();
             let flags = if contextual { f::TERM_PARAM.or(f::GIVEN) } else { f::TERM_PARAM };
-            let s = self.syms.define(self.u, &text, Kind::Param, owner, flags.to_term_flags());
+            let s = self.syms.define(self.u, self.names, &text, Kind::Param, owner, flags.to_term_flags());
             self.u.set_info(s, tpe);
             self.levels.enter(level, &text, s);
             syms.push(s);

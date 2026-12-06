@@ -80,13 +80,8 @@ impl Reflect<'_> {
 }
 
 /// Whether `t` refers to a parameter of `binder`.
-fn refers_to(u: &mut Universe, t: TypeId, binder: Binder) -> bool {
-    let mut found = false;
-    u.map_type(t, &mut |u, x| {
-        found |= matches!(u.param_ref(x), Some((b, _)) if b == binder);
-        None
-    });
-    found
+fn refers_to(u: &Universe, t: TypeId, binder: Binder) -> bool {
+    u.any_part(t, &mut |u, x| matches!(u.param_ref(x), Some((b, _)) if b == binder))
 }
 
 /// `t` with the references to the parameters of `binder` replaced by `refs`.

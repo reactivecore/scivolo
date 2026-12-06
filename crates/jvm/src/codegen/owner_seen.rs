@@ -53,7 +53,7 @@ impl Gen<'_, '_> {
     pub fn has_erased_info(&self, sym: SymbolId) -> bool {
         self.l.field_getter(sym).is_some_and(|g| {
             let getter = self.l.u.symbol(g);
-            getter.derived || name_kinds::is_wildcard_param(&getter.name)
+            getter.name_kind.is_derived() || name_kinds::is_wildcard_param(&getter.name)
         })
     }
 }
