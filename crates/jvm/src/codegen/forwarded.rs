@@ -28,14 +28,18 @@ pub struct Forwarded {
 }
 
 impl Gen<'_, '_> {
-    /// Collects the methods of `module` forwarded to, in dotty's order (`forwarder_order`): the
+    /// Collects the methods of `module` forwarded to, in dotty's order (`forwarder_order`, a
+    /// `@targetName` method by its target name): the
     /// members dotty's `addForwarders` takes, but those of names a term member of the erased
     /// companion class `companion` has (a primitive class's has no parents). The library classes
     /// compiled in the same run get their bridges and mixin forwarders first.
     pub fn forwarded(&mut self, module: SymbolId, companion: Option<SymbolId>) -> Vec<Forwarded> {
         let mut out = self.forwarded_as(module, companion, false);
         let (u, names) = (&self.l.u, &*self.l.names);
-        let key = |f: &Forwarded| source_name_key(names, &u.symbol(f.method).name);
+        let key = |f: &Forwarded| {
+            let s = u.symbol(f.method);
+            s.target.as_deref().map_or_else(|| source_name_key(names, &s.name), NameKey::Simple)
+        };
         out.sort_by(|a, b| compare((&key(a), &a.desc), (&key(b), &b.desc)));
         out
     }
