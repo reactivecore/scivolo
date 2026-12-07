@@ -114,19 +114,8 @@ const CASES: &[(&str, &str)] = &[
     ),
     (
         "import scala.reflect.Selectable.reflectiveSelectable\n\
-         trait C { type T; type A <: AnyRef { def get: T } }\n\
-         object O { def f(c: C)(a: c.A): c.T = a.get }",
-        "structural member of a bound referring to a path or itself",
-    ),
-    (
-        "import scala.reflect.Selectable.reflectiveSelectable\n\
-         object O { def f[T <: AnyRef { type A; def a: A; def id(x: A): A }](t: T) = t.id(t.a) }",
-        "structural member of a bound referring to a path or itself",
-    ),
-    (
-        "import scala.reflect.Selectable.reflectiveSelectable\n\
-         object O { def g[T <: AnyRef { val v: Int }](t: T) = t.v }",
-        "structural value of a type parameter's bound",
+         object O { def f[T <: AnyRef { type A; def a: A }](t: T) = t.a }",
+        "structural member of a bound referring to itself",
     ),
     (
         "trait M { def m: Int }\n\

@@ -184,10 +184,11 @@ impl Cmp<'_> {
         }
     }
 
-    /// Whether `t` is `x.a` for a term `a` only a refinement of the type of `x` declares.
+    /// Whether `t` is `x.a` for a term `a` only a refinement of the type of `x` or of its upper
+    /// bound declares.
     fn is_refined_term(&mut self, t: TypeId) -> bool {
         let Type::TermRef(p, name) = *self.u.ty(t) else { return false };
-        self.u.resolve_ref(t).is_none() && self.u.term_refinement_named(p, name).is_some()
+        self.u.resolve_ref(t).is_none() && self.u.refinement_or_bound_named(p, name).is_some()
     }
 
     /// The class of the top-level object path `t` refers to.
