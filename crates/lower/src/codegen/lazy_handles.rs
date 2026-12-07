@@ -19,7 +19,7 @@ impl Gen<'_, '_> {
     /// The fields of the `VarHandle`s of the lazy values of class `c`, the latest first.
     pub fn gen_lazy_handle_fields(&mut self, c: SymbolId, pos: PosId) -> Result<()> {
         let fields: Vec<SymbolId> =
-            self.l.lazy_fields.iter().filter(|f| f.class == c).map(|f| f.field).collect();
+            self.l.lazies.fields.iter().filter(|f| f.class == c).map(|f| f.field).collect();
         for &f in fields.iter().rev() {
             let (name, _) = self.handle(c, f);
             let ty = self.handle_type()?;
@@ -43,7 +43,7 @@ impl Gen<'_, '_> {
     /// The static methods of class `c` reading the `VarHandle`s of its lazy values.
     pub fn gen_lazy_handle_accessors(&mut self, c: SymbolId, pos: PosId) -> Result<()> {
         let fields: Vec<SymbolId> =
-            self.l.lazy_fields.iter().filter(|f| f.class == c).map(|f| f.field).collect();
+            self.l.lazies.fields.iter().filter(|f| f.class == c).map(|f| f.field).collect();
         for f in fields {
             let (field, holder) = self.handle(c, f);
             let ty = self.handle_type()?;

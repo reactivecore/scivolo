@@ -123,26 +123,11 @@ pub struct Lower<'a> {
     library_bridges: FxHashMap<SymbolId, Vec<(SymbolId, SymbolId)>>,
     /// The extension methods entered for the methods of value classes.
     extensions: FxHashMap<SymbolId, SymbolId>,
-    /// The fields `LazyVals` made for lazy values, in order.
-    lazy_fields: Vec<phases::lazy_vals::LazyField>,
-    /// The symbols of `lazy_fields`.
-    thread_safe_lazy_fields: FxHashSet<SymbolId>,
-    /// The `$lzyINIT` method and field of each class lazy value's accessor.
-    lazy_members: FxHashMap<SymbolId, phases::lazy_vals::LazyMembers>,
-    /// The accessor of each field of `lazy_members`.
-    lazy_field_accessors: FxHashMap<SymbolId, SymbolId>,
-    /// The accessors of local lazy values, before and after `LambdaLift`.
-    local_lazy_accessors: FxHashSet<SymbolId>,
-    /// The holders of local lazy values, variables in dotty's trees (`containerFlags`), each with
-    /// its coordinate, the span of the value's definition.
-    local_lazy_holders: FxHashMap<SymbolId, Span>,
+    /// The members made for lazy values and local objects.
+    lazies: phases::lazy_vals::LazyTables,
     /// The coordinate of the local of each local JS class's value, the span of the class's
     /// definition (Scala.js).
     js_class_local_coords: FxHashMap<SymbolId, Span>,
-    /// The accessor of each local object, by its value.
-    local_objects: FxHashMap<SymbolId, SymbolId>,
-    /// The accessor of each local lazy value or object, by its value and by its `$lzyINIT` method.
-    local_lazies: FxHashMap<SymbolId, SymbolId>,
     /// The fields of lifted local classes holding the values they capture, each with the
     /// constructor parameter setting it.
     proxies: Vec<(SymbolId, SymbolId)>,
@@ -202,9 +187,6 @@ pub struct Lower<'a> {
     /// The owner of each field made a local of its class's constructor, and of each symbol
     /// declared in such a field, before.
     owners_before_constructors: FxHashMap<SymbolId, SymbolId>,
-    /// The names of the field and `$lzyINIT` method of each lazy value a class gets from a trait
-    /// member, by class and member.
-    mixed_in_lazy_names: FxHashMap<(SymbolId, SymbolId), (String, String)>,
     /// The method each forwarder `Mixin` made calls, but for a JDK trait's.
     forwarded: FxHashMap<SymbolId, SymbolId>,
     /// The JDK trait method each forwarder `Mixin` made calls.
@@ -488,14 +470,7 @@ impl<'a> Lower<'a> {
             varargs_forwarders: FxHashSet::default(),
             library_bridges: FxHashMap::default(),
             extensions: FxHashMap::default(),
-            lazy_fields: Vec::new(),
-            thread_safe_lazy_fields: FxHashSet::default(),
-            lazy_members: FxHashMap::default(),
-            lazy_field_accessors: FxHashMap::default(),
-            local_objects: FxHashMap::default(),
-            local_lazies: FxHashMap::default(),
-            local_lazy_accessors: FxHashSet::default(),
-            local_lazy_holders: FxHashMap::default(),
+            lazies: Default::default(),
             js_class_local_coords: FxHashMap::default(),
             endless_loops: FxHashSet::default(),
             spliced_type_quotes: FxHashSet::default(),
@@ -522,7 +497,6 @@ impl<'a> Lower<'a> {
             moved_to_specialized: FxHashSet::default(),
             owners_before_constructors: FxHashMap::default(),
             super_args: FxHashMap::default(),
-            mixed_in_lazy_names: FxHashMap::default(),
             forwarded: FxHashMap::default(),
             jdk_forwarded: FxHashMap::default(),
             js_class_fields: FxHashMap::default(),
@@ -642,7 +616,7 @@ impl<'a> Lower<'a> {
 
     /// The lazy value of a class whose `$lzyINIT` method is `init`.
     pub fn lazy_accessor_of(&self, init: SymbolId) -> Option<SymbolId> {
-        self.lazy_members.iter().find(|(_, m)| m.init == init).map(|(&a, _)| a)
+        self.lazies.members.iter().find(|(_, m)| m.init == init).map(|(&a, _)| a)
     }
 
     /// Whether `t` was inlined from another source and given the span of the inline call.
@@ -653,12 +627,12 @@ impl<'a> Lower<'a> {
     /// Gives the accessor of local lazy value or object `v`, or of the one whose `$lzyINIT`
     /// method `v` is, if it is one.
     pub fn local_lazy_accessor(&self, v: SymbolId) -> Option<SymbolId> {
-        self.local_lazies.get(&v).copied()
+        self.lazies.locals.get(&v).copied()
     }
 
     /// Whether local `v` holds a local lazy value, a variable in dotty's trees.
     pub fn is_local_lazy_holder(&self, v: SymbolId) -> bool {
-        self.local_lazy_holders.contains_key(&v)
+        self.lazies.local_holders.contains_key(&v)
     }
 
     /// Whether `LambdaLift` lifted method `m` out of a term.
@@ -775,18 +749,18 @@ impl<'a> Lower<'a> {
 
     /// Whether `field` holds a thread-safe lazy value of a class.
     pub fn is_thread_safe_lazy_field(&self, field: SymbolId) -> bool {
-        self.thread_safe_lazy_fields.contains(&field)
+        self.lazies.thread_safe_fields.contains(&field)
     }
 
     /// The getter `Memoize` made field `field` for, or the accessor of the lazy value it holds.
     pub fn field_getter(&self, field: SymbolId) -> Option<SymbolId> {
         let getter = self.fields.get(&field).copied().filter(|&g| g != field);
-        getter.or_else(|| self.lazy_field_accessors.get(&field).copied())
+        getter.or_else(|| self.lazies.field_accessors.get(&field).copied())
     }
 
     /// The field holding the lazy value of accessor `accessor`.
     pub fn lazy_field(&self, accessor: SymbolId) -> Option<SymbolId> {
-        self.lazy_members.get(&accessor).map(|m| m.field)
+        self.lazies.members.get(&accessor).map(|m| m.field)
     }
 
     /// Whether `Memoize` made a field for getter `getter`.
@@ -806,7 +780,7 @@ impl<'a> Lower<'a> {
         let flag = sym.flags.has(tasty::tags::SYNTHETIC)
             && base.len() < sym.name.len()
             && base.ends_with(names::name_kinds::BITMAP_PREFIX);
-        flag || self.lazy_field_accessors.contains_key(&s)
+        flag || self.lazies.field_accessors.contains_key(&s)
     }
 
     /// Whether erasure typed the branches of conditional or `try` `t` against a reference, its

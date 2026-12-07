@@ -52,11 +52,11 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
         {
             let e = expand(l, t)?;
             if l.u.is_module(s) {
-                l.local_objects.insert(s, e.accessor);
+                l.lazies.local_objects.insert(s, e.accessor);
             }
             expanded.insert(t, e);
         } else if let (Tree::DefDef { .. }, Some(s)) = (l.tpd.tree(t), lazy)
-            && l.lazy_members.contains_key(&s)
+            && l.lazies.members.contains_key(&s)
         {
             super::lazy_vals::name_members(l, s);
         } else if let (Tree::TypeDef { .. }, Some(c)) = (l.tpd.tree(t), l.tpd.sym(t))
@@ -139,8 +139,8 @@ fn expand(l: &mut Lower, stat: TNodeId) -> Result<Expanded> {
     let synced = l.positioned(synced);
     let init_def = method_def(l, init, info, synced);
     let accessor = method_symbol(l, &name, owner, info);
-    l.local_lazy_accessors.insert(accessor);
-    l.local_lazies.extend([(value, accessor), (init, accessor)]);
+    l.lazies.local_accessors.insert(accessor);
+    l.lazies.locals.extend([(value, accessor), (init, accessor)]);
     if let Some(&at) = l.inlined.at.get(&value) {
         l.inlined.at.extend([(init, at), (accessor, at)]);
     }
@@ -176,7 +176,7 @@ fn holder(l: &mut Lower, owner: SymbolId, name: &str, info: TypeId, span: Span) 
     let sym = l.u.define(symbol(&holder_name, Kind::Val, owner, Flags::default().with(SYNTHETIC)));
     let tpe = type_ref(l.u, class);
     l.u.set_info(sym, tpe);
-    l.local_lazy_holders.insert(sym, span);
+    l.lazies.local_holders.insert(sym, span);
     Ok(Holder { sym, class, value })
 }
 
@@ -211,9 +211,9 @@ fn conform(l: &mut Lower, t: TNodeId, holder: &Holder, info: TypeId) -> TNodeId 
 
 /// A call at `span` of the accessor of local object or lazy value `s`, if it is one.
 pub fn object_call(l: &mut Lower, s: SymbolId, span: Span) -> Option<TNodeId> {
-    let accessor = match l.local_objects.get(&s) {
+    let accessor = match l.lazies.local_objects.get(&s) {
         Some(&a) => a,
-        None => *l.local_lazies.get(&s)?,
+        None => *l.lazies.locals.get(&s)?,
     };
     let fun = l.ident(accessor, span);
     let info = l.u.info(accessor);
