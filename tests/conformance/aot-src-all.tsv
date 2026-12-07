@@ -121,7 +121,8 @@ fieldvarhandles	passed
 finalvalfold	passed
 formats	passed		
 forwardaliases	passed		
-functionsxxl	passed		
+functionsxxl	passed
+gadtprimcast	passed
 gadtviewmember	passed		
 gcstress	passed		
 genericarrays	passed		

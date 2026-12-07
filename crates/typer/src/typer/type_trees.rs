@@ -35,7 +35,7 @@ impl Typer<'_> {
                 if let Some(throws) = self.throws_type(id, op, &items, ctx) {
                     return self.typed_type(throws, ctx);
                 }
-                let tpt = self.typed_type(op, ctx);
+                let tpt = self.typed_type(op, ctx.with_mode(ctx.mode.without(Mode::PATTERN_TYPE)));
                 if self.check_tycon_not_checked(id, tpt) {
                     return self.error_tree(span);
                 }
