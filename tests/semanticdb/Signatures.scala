@@ -16,6 +16,7 @@ abstract class Base:
   def hk[K[_]](k: K[Int]): K[Int]
   val rec: { def size: Int; type U = Int }
   type Lam = [Z] =>> Map[Z, Z]
+  def bounded[S <: AnyRef { def size: Int }](s: S): S
 
 class Gen[T](val t: T):
   def map[U](f: T => U): Gen[U] = Gen(f(t))

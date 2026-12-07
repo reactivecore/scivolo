@@ -113,8 +113,8 @@ impl SymbolNames {
 }
 
 /// Determines whether `sym` gets a global name: a package, or a symbol of a global owner that is
-/// a parameter or owned by a class, a package or a type that is no match type, as a refinement's
-/// member (dotty's `isGlobal`).
+/// a parameter or owned by a class, a package, a type or a type parameter that is no match type,
+/// as a refinement's member (dotty's `isGlobal`).
 pub fn is_global(u: &Universe, sym: SymbolId) -> bool {
     let s = u.symbol(sym);
     if s.kind == Kind::Package {
@@ -124,7 +124,7 @@ pub fn is_global(u: &Universe, sym: SymbolId) -> bool {
     let param = matches!(s.kind, Kind::Param | Kind::TypeParam);
     let member = match u.symbol(owner).kind {
         Kind::Class | Kind::Package => true,
-        Kind::Type => !defines_match_type(u, owner),
+        Kind::Type | Kind::TypeParam => !defines_match_type(u, owner),
         _ => false,
     };
     (param || member) && is_global(u, owner)
