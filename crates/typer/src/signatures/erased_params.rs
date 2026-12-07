@@ -46,23 +46,30 @@ pub fn to_erase(u: &mut Universe, t: TypeId, bounds: &[(Binder, Vec<TypeId>)]) -
     if u.param_ref(t).is_some() {
         return bounded(u, t, bounds);
     }
-    wildcards(u, t, bounds, true)
+    wildcards(u, t, bounds, &mut Vec::new())
 }
 
-/// `t` with the references to type parameters of `bounds` as wildcards of their bounds, and if
-/// `reduce` their applications as wildcards of their bounds applied, once, as an application in
-/// its own bound (`CC[X] <: Ops[X, CC, CC[X]]`) is not applied again.
-fn wildcards(u: &mut Universe, t: TypeId, bounds: &[(Binder, Vec<TypeId>)], reduce: bool) -> TypeId {
+/// `t` with the references to type parameters of `bounds` as wildcards of their bounds, and their
+/// applications as wildcards of their bounds applied, except those of the parameters `entered`,
+/// whose bounds are being applied (`CC[X] <: Ops[X, CC, CC[X]]`).
+fn wildcards(
+    u: &mut Universe,
+    t: TypeId,
+    bounds: &[(Binder, Vec<TypeId>)],
+    entered: &mut Vec<(Binder, u32)>,
+) -> TypeId {
     u.map_type(t, &mut |u, x| {
-        if reduce
-            && let Some((tycon, args)) = u.applied(x).map(|(c, a)| (c, a.to_vec()))
-            && u.param_ref(tycon).is_some()
+        if let Some((tycon, args)) = u.applied(x).map(|(c, a)| (c, a.to_vec()))
+            && let Some(param) = u.param_ref(tycon)
+            && !entered.contains(&param)
             && let hi = bounded(u, tycon, bounds)
             && u.lambda(hi).is_some()
         {
             let applied = u.intern_applied(hi, &args);
             let reduced = u.beta_reduced(applied);
-            let reduced = wildcards(u, reduced, bounds, false);
+            entered.push(param);
+            let reduced = wildcards(u, reduced, bounds, entered);
+            entered.pop();
             let hi = u.bounds(reduced).map_or(reduced, |(_, hi)| hi);
             return Some(u.intern_type(Type::Bounds(tasty::NOTHING, hi)));
         }

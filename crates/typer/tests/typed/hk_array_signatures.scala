@@ -8,6 +8,7 @@ trait Sized:
   def outer[G[X] <: List[X], F[X] <: G[X]](x: Array[F[Int]]): Int
   def plain[F[X] <: List[X]](x: F[Int]): F[String]
   def fbounded[CC[X] <: List[X] & Ordered[CC[X]]](x: Array[CC[Int]]): Int
+  def viaArg[F[X] <: X, G[X] <: List[X]](x: Array[F[G[Int]]]): Int
 
 object Use:
   def calls(s: Sized): Int = s.size[Option](Array(Some(1))) + s.bounded[List](Array(Nil))
