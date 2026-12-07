@@ -10,6 +10,7 @@ use super::UnapplyPattern;
 use super::fun::has_errors_since;
 use crate::ctx::Mode;
 use syntax::ast::{NodeId, TName, Tree};
+use tasty::tags::OPAQUE;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl UnapplyPattern {
@@ -54,8 +55,9 @@ impl UnapplyPattern {
 }
 
 /// Follows aliases, type applications, refinements and annotations from `tpe` to a class and
-/// returns the class's companion object and the prefix of the class reference (dotty's
-/// `companionRef`); `None` if it arrives at no class or the class has no companion.
+/// returns the class's companion object and its prefix, the class reference's as seen from the
+/// companion's owner (dotty's `companionRef`); `None` if it arrives at no class or the class has
+/// no companion.
 fn companion(t: &mut Typer<'_>, tpe: TypeId) -> Option<(Option<TypeId>, SymbolId)> {
     let mut tpe = t.u.dealias(tpe);
     loop {
@@ -76,5 +78,19 @@ fn companion(t: &mut Typer<'_>, tpe: TypeId) -> Option<(Option<TypeId>, SymbolId
         return None;
     }
     let module = t.u.companion_module(class)?;
-    Some((prefix, module))
+    Some((seen_prefix(t, prefix, module), module))
+}
+
+/// Determines the prefix of companion `module` reached through `prefix`: the `this` of its owner
+/// if that is a static object that sees no opaque types, as `Trees.this` for `Trees.Block` and
+/// `untpd.Block` of `object untpd extends Trees.Instance`, else `prefix` (dotty's `asSeenFrom`
+/// with `membersNeedAsSeenFrom`).
+fn seen_prefix(t: &mut Typer<'_>, prefix: Option<TypeId>, module: SymbolId) -> Option<TypeId> {
+    let Some(owner) = t.u.symbol(module).owner else { return prefix };
+    let opaques = t.u.symbol(owner).flags.has(OPAQUE) || t.u.sees_opaques(owner);
+    if !t.u.is_static_module(owner) || opaques {
+        return prefix;
+    }
+    let cls = t.u.intern_type(Type::Sym(None, owner));
+    Some(t.u.intern_type(Type::This(cls)))
 }
