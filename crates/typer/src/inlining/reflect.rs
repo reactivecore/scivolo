@@ -5,6 +5,7 @@
 
 use crate::defn::type_ref;
 use crate::tpd::{Build, TNodeId, Tpd};
+use crate::typer::Refusal;
 use syntax::ast::Span;
 use syntax::names::Names;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
@@ -18,10 +19,15 @@ pub struct Reflect<'a> {
 }
 
 impl Reflect<'_> {
-    pub fn build(&mut self) -> Result<Build<'_>, &'static str> {
-        let scala = self.u.package("scala").ok_or("a library without package scala")?;
+    pub fn build(&mut self) -> Result<Build<'_>, Refusal> {
+        let scala = self.u.package("scala").ok_or(Refusal::gap("a library without package scala"))?;
         let unit = self.u.decl(scala, "Unit").ok().and_then(|d| d.into_iter().find(|&s| self.u.is_class(s)));
-        Ok(Build::new(self.tpd, self.u, self.names, unit.ok_or("a library without scala.Unit")?))
+        Ok(Build::new(
+            self.tpd,
+            self.u,
+            self.names,
+            unit.ok_or(Refusal::gap("a library without scala.Unit"))?,
+        ))
     }
 
     /// `TypeRepr.widenTermRefByName` (dotty's `widenTermRefExpr`): `t` with term references
@@ -82,14 +88,16 @@ impl Reflect<'_> {
 
     /// `TypeRepr.termSymbol`: the symbol a term reference names, through annotations; none for
     /// class references, applied, constant and `this` types; a refusal for other types.
-    pub fn term_symbol(&mut self, t: TypeId) -> Result<Option<SymbolId>, &'static str> {
+    pub fn term_symbol(&mut self, t: TypeId) -> Result<Option<SymbolId>, Refusal> {
         match *self.u.ty(t) {
             Type::Sym(_, s) if self.u.symbol(s).kind.is_term() => Ok(Some(s)),
             Type::TermRef(..) => Ok(self.u.resolve_ref(t)),
             Type::Annotated(inner, _) => self.term_symbol(inner),
             Type::Sym(_, s) if self.u.is_class(s) => Ok(None),
             Type::Applied(..) | Type::Constant(..) | Type::This(_) => Ok(None),
-            _ => Err("TypeRepr.termSymbol of a type other than a reference, an applied or a constant type"),
+            _ => Err(Refusal::gap(
+                "TypeRepr.termSymbol of a type other than a reference, an applied or a constant type",
+            )),
         }
     }
 
@@ -138,30 +146,32 @@ impl Reflect<'_> {
     }
 
     /// `TermRef(qual, name)`: the reference to the only term member `name` of `qual`.
-    pub fn term_ref(&mut self, qual: TypeId, name: &str) -> Result<TypeId, &'static str> {
+    pub fn term_ref(&mut self, qual: TypeId, name: &str) -> Result<TypeId, Refusal> {
         let package = crate::defn::package_ref(self.u, qual);
         let found = match *self.u.ty(package) {
             Type::Package(p) => self.u.decls_named(p, name),
             _ => self.u.member_of_type(qual, name),
         };
         let terms: Vec<SymbolId> = found.into_iter().filter(|&s| self.u.symbol(s).kind.is_term()).collect();
-        let [s] = terms[..] else { return Err("TermRef.apply of no or an overloaded term member") };
+        let [s] = terms[..] else {
+            return Err(Refusal::gap("TermRef.apply of no or an overloaded term member"));
+        };
         Ok(crate::defn::ref_type(self.u, Some(qual), s))
     }
 
     /// `Ref(s)` of a static or local term `s`, or `C.this.s` of a member of class `C`.
-    pub fn ref_(&mut self, s: SymbolId) -> Result<TNodeId, &'static str> {
+    pub fn ref_(&mut self, s: SymbolId) -> Result<TNodeId, Refusal> {
         let span = self.span;
-        let owner = self.u.symbol(s).owner.ok_or("Ref of a symbol without an owner")?;
+        let owner = self.u.symbol(s).owner.ok_or(Refusal::gap("Ref of a symbol without an owner"))?;
         if !self.u.symbol(s).kind.is_term() {
-            return Err("Ref of a type");
+            return Err(Refusal::gap("Ref of a type"));
         }
         if self.u.is_static_symbol(s) || self.u.symbol(owner).kind.is_term() {
             let tpe = type_ref(self.u, s);
             return Ok(self.build()?.ident(s, tpe, span));
         }
         if self.u.symbol(owner).kind != Kind::Class {
-            return Err("Ref of a symbol other than a static term, a local or a class member");
+            return Err(Refusal::gap("Ref of a symbol other than a static term, a local or a class member"));
         }
         let class = type_ref(self.u, owner);
         let mut b = self.build()?;
@@ -170,7 +180,7 @@ impl Reflect<'_> {
     }
 
     /// `Term.select(m)`.
-    pub fn select(&mut self, qual: TNodeId, m: SymbolId) -> Result<TNodeId, &'static str> {
+    pub fn select(&mut self, qual: TNodeId, m: SymbolId) -> Result<TNodeId, Refusal> {
         let span = self.span;
         Ok(self.build()?.select(qual, m, span))
     }
