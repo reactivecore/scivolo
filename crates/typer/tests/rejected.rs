@@ -3990,3 +3990,28 @@ fn structural_methods_of_dependent_results() {
            object O { def f(s: String)(t: AnyRef { def get(x: String): s.type }): String = t.get(s) }"],
     );
 }
+
+#[test]
+fn structural_methods_of_dependencies_through_aliases() {
+    let dependent = "Structural access not allowed on method get because it has a method type with inter-parameter dependencies";
+    let program = |get: &str, call: &str| {
+        format!(
+            "import scala.reflect.Selectable.reflectiveSelectable\n\
+             class C {{ type S = String; type I }}\n\
+             object O {{ def f(t: AnyRef {{ {get} }}, c: C)(i: c.I) = {call} }}"
+        )
+    };
+    let rejected = [
+        program("def get(y: C)(z: Int): y.I", "t.get(c)(1)"),
+        program("def get(y: C)(z: y.I): Int", "t.get(c)(i)"),
+        program("def get(y: C, z: y.I): Int", "t.get(c, i)"),
+    ];
+    let accepted = [
+        program("def get(y: C): y.S", "t.get(c)"),
+        program("def get(y: C)(z: Int): y.S", "t.get(c)(1)"),
+        program("def get(y: C)(z: y.S): Int", "t.get(c)(\"a\")"),
+    ];
+    let rejected: Vec<(&str, &str)> = rejected.iter().map(|p| (p.as_str(), dependent)).collect();
+    let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
+    check(&rejected, &accepted);
+}
