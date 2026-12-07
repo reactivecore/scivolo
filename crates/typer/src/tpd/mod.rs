@@ -8,6 +8,7 @@ mod envelope;
 mod for_maps;
 mod format_views;
 mod info;
+mod inlined_copies;
 pub mod print;
 mod queries;
 mod slots;
@@ -61,6 +62,7 @@ pub struct Tpd {
     annotations: FxHashMap<SymbolId, Vec<TNodeId>>,
     /// The annotation trees of the sealed classes defined in quotes, with their `@Child`s.
     quote_annotations: FxHashMap<SymbolId, Vec<TNodeId>>,
+    inlined_copies: inlined_copies::InlinedCopies,
     /// The annotation trees the compiler adds, which no source writes.
     internal_annotations: FxHashSet<TNodeId>,
     copies: FxHashMap<TNodeId, TNodeId>,
@@ -293,8 +295,7 @@ impl Tpd {
         self.quote_annotations.get(&sym).map(Vec::as_slice)
     }
 
-    /// Records `annot` as the annotation tree of annotated type `annotated` and of its type tree
-    /// `tpt`.
+    /// Records `annot` as the annotation tree of annotated type `annotated` and of type tree `tpt`.
     pub fn set_type_annotation(&mut self, annotated: TypeId, annot: TNodeId, tpt: TNodeId) {
         self.tpt_annotations.insert(tpt, annot);
         let tree = self.type_annotations.entry(annotated).or_insert(Some(annot));
