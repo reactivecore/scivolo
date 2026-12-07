@@ -39,7 +39,7 @@ impl Lower<'_> {
     pub fn field_ref(&mut self, f: SymbolId, span: Span) -> TNodeId {
         let class = self.u.symbol(f).owner.expect("a field's class");
         if self.backend == crate::Backend::Js {
-            let outer = self.outers.get(&class).is_some_and(|&(field, _)| field == Some(f));
+            let outer = self.outers.instances.get(&class).is_some_and(|i| i.field == Some(f));
             let param = (super::getters::is_param_accessor(self, f) || outer) && !self.u.is_trait(class);
             if param || self.u.is_static_owner(class) {
                 return self.ident(f, span);

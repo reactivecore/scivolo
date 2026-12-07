@@ -5,6 +5,7 @@
 //! `Constructors`: the class parameters stored in their fields, that call, the fields of eager
 //! objects, then the other field initializers and statements of the class body in order.
 
+use super::explicit_outer::OuterInstance;
 use super::first_transform::literal_of;
 use super::getters::{is_const_final, is_param_accessor, is_setter};
 use super::initializers::constructor_params;
@@ -108,9 +109,9 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
         let value = l.ident(param, template_span);
         stats.push(assign(l, lhs, value, template_span));
     }
-    let outer = l.outers.get(&class).copied();
+    let outer = l.outers.instances.get(&class).copied();
     let null_test_at = stats.len();
-    if let Some((Some(field), param)) = outer {
+    if let Some(OuterInstance { field: Some(field), param }) = outer {
         let lhs = l.field_ref(field, template_span);
         let value = l.ident(param, template_span);
         stats.push(assign(l, lhs, value, template_span));
@@ -129,7 +130,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
         stats.push(super_call(l, class, first)?);
     }
     stats.extend(eager.into_iter().chain(inits));
-    let dropped_outer = matches!(outer, Some((None, _))).then_some(template_span);
+    let dropped_outer = matches!(outer, Some(OuterInstance { field: None, .. })).then_some(template_span);
     let spans = stats.iter().map(|&s| l.tpd.span(s)).chain(dropped_outer);
     let block_span = spans.filter(|s| s.exists()).reduce(|a, b| a.union(b));
     let block_span = match jvm_primitive {
@@ -137,7 +138,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
         false => block_span.map_or(l.tpd.span(constr), |s| s.with_point(s.start())),
     };
     let at = block_span.start_pos();
-    if let Some((_, param)) = outer {
+    if let Some(OuterInstance { param, .. }) = outer {
         let test_at = if null_test_at > 0 { Span::at(template_span.end()) } else { at };
         let test = null_test(l, param, test_at);
         stats.insert(null_test_at, test);

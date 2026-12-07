@@ -123,26 +123,11 @@ pub struct Lower<'a> {
     library_bridges: FxHashMap<SymbolId, Vec<(SymbolId, SymbolId)>>,
     /// The extension methods entered for the methods of value classes.
     extensions: FxHashMap<SymbolId, SymbolId>,
-    /// The fields `LazyVals` made for lazy values, in order.
-    lazy_fields: Vec<phases::lazy_vals::LazyField>,
-    /// The symbols of `lazy_fields`.
-    thread_safe_lazy_fields: FxHashSet<SymbolId>,
-    /// The `$lzyINIT` method and field of each class lazy value's accessor.
-    lazy_members: FxHashMap<SymbolId, phases::lazy_vals::LazyMembers>,
-    /// The accessor of each field of `lazy_members`.
-    lazy_field_accessors: FxHashMap<SymbolId, SymbolId>,
-    /// The accessors of local lazy values, before and after `LambdaLift`.
-    local_lazy_accessors: FxHashSet<SymbolId>,
-    /// The holders of local lazy values, variables in dotty's trees (`containerFlags`), each with
-    /// its coordinate, the span of the value's definition.
-    local_lazy_holders: FxHashMap<SymbolId, Span>,
+    /// The members made for lazy values and local objects.
+    lazies: phases::lazy_vals::LazyTables,
     /// The coordinate of the local of each local JS class's value, the span of the class's
     /// definition (Scala.js).
     js_class_local_coords: FxHashMap<SymbolId, Span>,
-    /// The accessor of each local object, by its value.
-    local_objects: FxHashMap<SymbolId, SymbolId>,
-    /// The accessor of each local lazy value or object, by its value and by its `$lzyINIT` method.
-    local_lazies: FxHashMap<SymbolId, SymbolId>,
     /// The fields of lifted local classes holding the values they capture, each with the
     /// constructor parameter setting it.
     proxies: Vec<(SymbolId, SymbolId)>,
@@ -202,9 +187,6 @@ pub struct Lower<'a> {
     /// The owner of each field made a local of its class's constructor, and of each symbol
     /// declared in such a field, before.
     owners_before_constructors: FxHashMap<SymbolId, SymbolId>,
-    /// The names of the field and `$lzyINIT` method of each lazy value a class gets from a trait
-    /// member, by class and member.
-    mixed_in_lazy_names: FxHashMap<(SymbolId, SymbolId), (String, String)>,
     /// The method each forwarder `Mixin` made calls, but for a JDK trait's.
     forwarded: FxHashMap<SymbolId, SymbolId>,
     /// The JDK trait method each forwarder `Mixin` made calls.
@@ -219,14 +201,8 @@ pub struct Lower<'a> {
     getter_rhs: FxHashMap<SymbolId, Span>,
     /// The given aliases `UncacheGivenAliases` made methods, lazy values again once lowered.
     uncached_givens: Vec<SymbolId>,
-    /// The field, unless dropped, and constructor parameter of each class holding its enclosing
-    /// instance.
-    outers: FxHashMap<SymbolId, (Option<SymbolId>, SymbolId)>,
-    /// The accessor of the enclosing instance of each class needing one.
-    outer_accessors: FxHashMap<SymbolId, SymbolId>,
-    /// The anonymous local classes holding their enclosing instance without an accessor, each
-    /// with its definition and the name an accessor gets should a lifted method need one.
-    accessorless_outers: FxHashMap<SymbolId, (TNodeId, String)>,
+    /// The enclosing instances classes hold, with their accessors.
+    outers: phases::explicit_outer::Outers,
     /// The positions of the methods whose symbols dotty places elsewhere than their definitions.
     coords: FxHashMap<SymbolId, Span>,
     /// The diagnostics of the exports of the unit if its exporters were defined before pickling,
@@ -260,18 +236,8 @@ pub struct Lower<'a> {
     lifted_to: FxHashMap<SymbolId, SymbolId>,
     /// The member each super accessor of the unit accesses, whether through a named mixin.
     super_accessors: FxHashMap<SymbolId, (SymbolId, bool)>,
-    /// The span of the outermost `Inlined` tree without bindings each tree was the expansion of.
-    inlined_spans: FxHashMap<TNodeId, Span>,
-    /// The spans in another source of the trees `drop_inlined` gave the span of an inline call.
-    own_spans: FxHashMap<TNodeId, Span>,
-    /// The trees `drop_inlined` gave the span of an inline call with their span in another file or
-    /// source (of a pattern-bound value's initializer, that of its pattern); `Span::NONE` for the
-    /// value definitions later phases made there without one.
-    foreign_spans: FxHashMap<TNodeId, Span>,
-    /// The blocks `drop_inlined` made of `Inlined` trees with bindings.
-    inlined_blocks: FxHashSet<TNodeId>,
-    /// The start of the outermost inline call each definition of an expansion was inlined at.
-    inlined_at: FxHashMap<SymbolId, syntax::source::Offset>,
+    /// The spans of inlined code.
+    inlined: phases::drop_inlined::InlinedSpans,
     /// The objects the unit refers to whose creation runs code.
     impure_modules: FxHashSet<SymbolId>,
     /// The method or constructor whose trees `Erasure` types, owning the values it defines.
@@ -498,14 +464,7 @@ impl<'a> Lower<'a> {
             varargs_forwarders: FxHashSet::default(),
             library_bridges: FxHashMap::default(),
             extensions: FxHashMap::default(),
-            lazy_fields: Vec::new(),
-            thread_safe_lazy_fields: FxHashSet::default(),
-            lazy_members: FxHashMap::default(),
-            lazy_field_accessors: FxHashMap::default(),
-            local_objects: FxHashMap::default(),
-            local_lazies: FxHashMap::default(),
-            local_lazy_accessors: FxHashSet::default(),
-            local_lazy_holders: FxHashMap::default(),
+            lazies: Default::default(),
             js_class_local_coords: FxHashMap::default(),
             endless_loops: FxHashSet::default(),
             spliced_type_quotes: FxHashSet::default(),
@@ -532,7 +491,6 @@ impl<'a> Lower<'a> {
             moved_to_specialized: FxHashSet::default(),
             owners_before_constructors: FxHashMap::default(),
             super_args: FxHashMap::default(),
-            mixed_in_lazy_names: FxHashMap::default(),
             forwarded: FxHashMap::default(),
             jdk_forwarded: FxHashMap::default(),
             js_class_fields: FxHashMap::default(),
@@ -540,9 +498,7 @@ impl<'a> Lower<'a> {
             js_name_strings: FxHashMap::default(),
             getter_rhs: FxHashMap::default(),
             uncached_givens: Vec::new(),
-            outers: FxHashMap::default(),
-            outer_accessors: FxHashMap::default(),
-            accessorless_outers: FxHashMap::default(),
+            outers: Default::default(),
             coords: FxHashMap::default(),
             export_diags: None,
             narrowed: FxHashMap::default(),
@@ -557,11 +513,7 @@ impl<'a> Lower<'a> {
             moved_from: FxHashMap::default(),
             lifted_to: FxHashMap::default(),
             super_accessors: FxHashMap::default(),
-            inlined_spans: FxHashMap::default(),
-            own_spans: FxHashMap::default(),
-            foreign_spans: FxHashMap::default(),
-            inlined_at: FxHashMap::default(),
-            inlined_blocks: FxHashSet::default(),
+            inlined: Default::default(),
             impure_modules: FxHashSet::default(),
             erasure_owner: None,
             evaluated_once: Vec::new(),
@@ -636,7 +588,7 @@ impl<'a> Lower<'a> {
 
     /// Whether `m` is the accessor of the outer instance `ExplicitOuter` made.
     pub fn is_outer_accessor(&self, m: SymbolId) -> bool {
-        self.outer_accessors.values().any(|&a| a == m)
+        self.outers.accessors.values().any(|&a| a == m)
     }
 
     /// Whether `m` is a value class's extension method `ExtensionMethods` made.
@@ -656,23 +608,23 @@ impl<'a> Lower<'a> {
 
     /// The lazy value of a class whose `$lzyINIT` method is `init`.
     pub fn lazy_accessor_of(&self, init: SymbolId) -> Option<SymbolId> {
-        self.lazy_members.iter().find(|(_, m)| m.init == init).map(|(&a, _)| a)
+        self.lazies.members.iter().find(|(_, m)| m.init == init).map(|(&a, _)| a)
     }
 
     /// Whether `t` was inlined from another source and given the span of the inline call.
     pub fn is_from_other_source(&self, t: TNodeId) -> bool {
-        self.own_spans.contains_key(&t)
+        self.inlined.own.contains_key(&t)
     }
 
     /// Gives the accessor of local lazy value or object `v`, or of the one whose `$lzyINIT`
     /// method `v` is, if it is one.
     pub fn local_lazy_accessor(&self, v: SymbolId) -> Option<SymbolId> {
-        self.local_lazies.get(&v).copied()
+        self.lazies.locals.get(&v).copied()
     }
 
     /// Whether local `v` holds a local lazy value, a variable in dotty's trees.
     pub fn is_local_lazy_holder(&self, v: SymbolId) -> bool {
-        self.local_lazy_holders.contains_key(&v)
+        self.lazies.local_holders.contains_key(&v)
     }
 
     /// Whether `LambdaLift` lifted method `m` out of a term.
@@ -699,7 +651,7 @@ impl<'a> Lower<'a> {
     /// Determines whether `t` was inlined from another file or source, and its span there if
     /// known (dotty's `reposition` keeps that of a `DefTree`).
     pub fn foreign_span(&self, t: TNodeId) -> Option<Span> {
-        self.foreign_spans.get(&t).copied()
+        self.inlined.foreign.get(&t).copied()
     }
 
     /// The owner of `s`, of a lifted local class or a definition in a moved method body the one
@@ -789,18 +741,18 @@ impl<'a> Lower<'a> {
 
     /// Whether `field` holds a thread-safe lazy value of a class.
     pub fn is_thread_safe_lazy_field(&self, field: SymbolId) -> bool {
-        self.thread_safe_lazy_fields.contains(&field)
+        self.lazies.thread_safe_fields.contains(&field)
     }
 
     /// The getter `Memoize` made field `field` for, or the accessor of the lazy value it holds.
     pub fn field_getter(&self, field: SymbolId) -> Option<SymbolId> {
         let getter = self.fields.get(&field).copied().filter(|&g| g != field);
-        getter.or_else(|| self.lazy_field_accessors.get(&field).copied())
+        getter.or_else(|| self.lazies.field_accessors.get(&field).copied())
     }
 
     /// The field holding the lazy value of accessor `accessor`.
     pub fn lazy_field(&self, accessor: SymbolId) -> Option<SymbolId> {
-        self.lazy_members.get(&accessor).map(|m| m.field)
+        self.lazies.members.get(&accessor).map(|m| m.field)
     }
 
     /// Whether `Memoize` made a field for getter `getter`.
@@ -820,7 +772,7 @@ impl<'a> Lower<'a> {
         let flag = sym.flags.has(tasty::tags::SYNTHETIC)
             && base.len() < sym.name.len()
             && base.ends_with(names::name_kinds::BITMAP_PREFIX);
-        flag || self.lazy_field_accessors.contains_key(&s)
+        flag || self.lazies.field_accessors.contains_key(&s)
     }
 
     /// Whether erasure typed the branches of conditional or `try` `t` against a reference, its

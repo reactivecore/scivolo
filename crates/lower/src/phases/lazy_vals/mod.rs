@@ -19,12 +19,38 @@ use crate::symbols::has;
 use crate::{Backend, Lower, Result, Unsupported};
 use accessor::accessor_body;
 use names::name_kinds;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
 use tasty::tags::{LAZY, MUTABLE, PRIVATE, SYNTHETIC};
 use tasty::{Flags, Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 use var_handles::VarHandle;
+
+/// The members `LazyVals` made for lazy values and local objects, and the names of those a class
+/// gets from a trait.
+#[derive(Default)]
+pub struct LazyTables {
+    /// The fields made for lazy values, in order.
+    pub fields: Vec<LazyField>,
+    /// The symbols of `fields`.
+    pub thread_safe_fields: FxHashSet<SymbolId>,
+    /// The `$lzyINIT` method and field of each class lazy value's accessor.
+    pub members: FxHashMap<SymbolId, LazyMembers>,
+    /// The accessor of each field of `members`.
+    pub field_accessors: FxHashMap<SymbolId, SymbolId>,
+    /// The accessors of local lazy values, before and after `LambdaLift`.
+    pub local_accessors: FxHashSet<SymbolId>,
+    /// The holders of local lazy values, variables in dotty's trees (`containerFlags`), each with
+    /// its coordinate, the span of the value's definition.
+    pub local_holders: FxHashMap<SymbolId, Span>,
+    /// The accessor of each local object, by its value.
+    pub local_objects: FxHashMap<SymbolId, SymbolId>,
+    /// The accessor of each local lazy value or object, by its value and by its `$lzyINIT` method.
+    pub locals: FxHashMap<SymbolId, SymbolId>,
+    /// The names of the field and `$lzyINIT` method of each lazy value a class gets from a trait
+    /// member, by class and member.
+    pub mixed_in_names: FxHashMap<(SymbolId, SymbolId), (String, String)>,
+}
 
 /// A lazy value's field: its class, the field, its accessor and the accessor's definition span
 /// before `LazyVals`.
@@ -121,14 +147,14 @@ pub fn transform(
             reselect(l, init, rhs);
         }
         stats.push(init);
-        l.thread_safe_lazy_fields.insert(lazy.field);
+        l.lazies.thread_safe_fields.insert(lazy.field);
         let field = LazyField { class, field: lazy.field, accessor, span };
         match l.mixed_in.contains(&accessor) {
             true => mixed_in.push(field),
-            false => l.lazy_fields.push(field),
+            false => l.lazies.fields.push(field),
         }
     }
-    l.lazy_fields.extend(mixed_in);
+    l.lazies.fields.extend(mixed_in);
     mixed_in_handles.extend(handles);
     var_handles::position(l, template, &mixed_in_handles);
     let inits: Vec<TNodeId> = mixed_in_handles.iter().map(|h| h.init).collect();
@@ -175,8 +201,8 @@ pub fn define_members(l: &mut Lower, class: SymbolId, accessor: SymbolId, rhs: T
     let field = l.u.define(symbol("", Kind::Val, class, Flags::default().with(PRIVATE).with(MUTABLE)));
     l.u.unenter(field);
     l.u.set_info(field, object);
-    l.lazy_members.insert(accessor, LazyMembers { init, field });
-    l.lazy_field_accessors.insert(field, accessor);
+    l.lazies.members.insert(accessor, LazyMembers { init, field });
+    l.lazies.field_accessors.insert(field, accessor);
     for s in super::walk::subtrees(l.tpd, rhs) {
         let defined =
             matches!(l.tpd.tree(s), Tree::ValDef { .. } | Tree::DefDef { .. } | Tree::TypeDef { .. });
@@ -190,7 +216,7 @@ pub fn define_members(l: &mut Lower, class: SymbolId, accessor: SymbolId, rhs: T
 /// that order, the field only for an eager object.
 pub fn name_members(l: &mut Lower, accessor: SymbolId) {
     let name = l.u.symbol(accessor).name.clone();
-    let members = l.lazy_members[&accessor];
+    let members = l.lazies.members[&accessor];
     let field_name = l.fresh_name(accessor, &name_kinds::lazy_local(&name));
     l.u.rename(members.field, &field_name);
     if is_eager_module(l, accessor) || thread_unsafe::is_thread_unsafe(l, accessor) {
@@ -212,13 +238,13 @@ fn is_eager_module(l: &Lower, accessor: SymbolId) -> bool {
 
 /// Whether `field` holds an eager object.
 pub fn is_eager_field(l: &Lower, field: SymbolId) -> bool {
-    l.lazy_field_accessors.get(&field).is_some_and(|&accessor| is_eager_module(l, accessor))
+    l.lazies.field_accessors.get(&field).is_some_and(|&accessor| is_eager_module(l, accessor))
 }
 
 /// The field `x$lzyN` of eager object `accessor` of definition `stat`, initialized with `rhs`,
 /// and `stat` reading it.
 fn eager_module(l: &mut Lower, accessor: SymbolId, stat: TNodeId, rhs: TNodeId) -> [TNodeId; 2] {
-    let field = l.lazy_members[&accessor].field;
+    let field = l.lazies.members[&accessor].field;
     let info = l.u.info(accessor);
     let tpe = l.u.result_type(info);
     l.u.set_info(field, tpe);
@@ -246,7 +272,7 @@ fn define(
     accessor: SymbolId,
     nullables: &mut FxHashMap<SymbolId, Vec<SymbolId>>,
 ) -> Lazy {
-    let LazyMembers { init, field } = l.lazy_members[&accessor];
+    let LazyMembers { init, field } = l.lazies.members[&accessor];
     l.u.enter(field);
     l.fields.insert(field, field);
     let nulled = nullables.remove(&accessor).unwrap_or_default();
