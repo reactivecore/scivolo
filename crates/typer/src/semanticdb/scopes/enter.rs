@@ -31,7 +31,7 @@ impl Scopes {
         }
         let info = u.info(owner);
         let param = matches!(u.symbol(sym).kind, Kind::Param | Kind::TypeParam);
-        let owner_is_lambda = is_lambda(u.ty(info));
+        let owner_is_lambda = is_lambda(u.ty(info)) && !u.symbol(owner).kind.is_type();
         self.enter_param_ref(u, sym, info, param || !owner_is_lambda);
     }
 

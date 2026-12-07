@@ -62,6 +62,11 @@ impl SemanticTypes<'_> {
             Type::Method { .. } | Type::Poly { .. } => self.method_signature(t),
             Type::Bounds(lo, hi) => self.type_signature(lo, hi),
             Type::Alias(alias) => self.type_signature(alias, alias),
+            Type::Lambda { result, .. } => match *self.u.ty(result) {
+                Type::Bounds(lo, hi) => self.lambda_bounds_signature(t, lo, hi),
+                Type::Alias(alias) => self.lambda_bounds_signature(t, alias, alias),
+                _ => self.type_signature(t, t),
+            },
             _ => self.translate(t).map(|tpe| sig(field::VALUE, &[(field::FIRST, tpe)])),
         };
         self.owner = saved;
@@ -140,7 +145,29 @@ impl SemanticTypes<'_> {
                 params.push(p);
             }
         }
-        let stparams = self.scope_opt(&params)?;
+        self.bounds_signature(&params, lo, hi)
+    }
+
+    /// Translates the signature of type lambda `lambda` whose result has the bounds `lo` and
+    /// `hi`, as dotty's bounds of two lambdas with the same parameters.
+    fn lambda_bounds_signature(
+        &mut self,
+        lambda: TypeId,
+        lo: TypeId,
+        hi: TypeId,
+    ) -> Result<Message, Unsupported> {
+        let (_, params) = self.bound_params(lambda);
+        self.bounds_signature(&params, lo, hi)
+    }
+
+    /// Encodes a type signature of type parameters `params` and bounds `lo` and `hi`.
+    fn bounds_signature(
+        &mut self,
+        params: &[Linked],
+        lo: TypeId,
+        hi: TypeId,
+    ) -> Result<Message, Unsupported> {
+        let stparams = self.scope_opt(params)?;
         let slo = self.translate(lo)?;
         let shi = self.translate(hi)?;
         let mut body = Message::default();
