@@ -5,9 +5,9 @@
 //! constrained by the arguments (dotty's `constrainIfDependentParamRef`), and the members of
 //! instantiated variables.
 
-use super::Typer;
 use super::stability::is_stable_path;
 use super::zonk::zonked;
+use super::{Refusal, Typer};
 use tasty::{SymbolId, Type, TypeId, TypeVars, VarId};
 
 impl Typer<'_> {
@@ -21,7 +21,7 @@ impl Typer<'_> {
         &mut self,
         approx_vars: &[TypeId],
         (singletons, args): (&[TypeId], &[TypeId]),
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         for (&var, (&s, &arg)) in approx_vars.iter().zip(singletons.iter().zip(args)) {
             let Some(v) = self.u.var(var).filter(|&v| self.constraint.is_pending(v)) else { continue };
             let singleton = match s != arg || is_stable_path(self.u, arg) {
@@ -36,7 +36,7 @@ impl Typer<'_> {
             for w in escaping {
                 let w = self.u.intern_type(Type::Var(w));
                 if !self.constraint.avoid_in_bounds(self.u, w) {
-                    return Err("local type escaping through a type variable");
+                    return Err(Refusal::gap("local type escaping through a type variable"));
                 }
             }
         }

@@ -5,12 +5,12 @@
 //! Parameter and result types of applications of dependent methods (dotty's
 //! `TermLambda.resultType`, `safeSubstParam` in `matchArgs` and `safeSubstParams` in `assignType`).
 
-use super::Typer;
 use super::dependent_params::{
     applied_result, clause_param, has_false_dependency, mentions_clause_params, mentions_params,
     mentions_params_except, singleton_args,
 };
 use super::param_substitution::substituted;
+use super::{Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::{Binder, Kind, NameId, SymbolId, Type, TypeId, TypeVars};
 
@@ -64,7 +64,7 @@ impl Typer<'_> {
         (clause, method): ((Binder, &[NameId]), Option<SymbolId>),
         applied: &[SymbolId],
         untyped: bool,
-    ) -> Result<bool, &'static str> {
+    ) -> Result<bool, Refusal> {
         let mut dependent = false;
         for &p in formals {
             let own = self.mentions_clause_params(p, clause, method);
@@ -74,7 +74,7 @@ impl Typer<'_> {
                     && (self.is_special_param(p)
                         || mentions_params_except(self.u, p, clause.0, method, applied))
             {
-                return Err("dependent parameter");
+                return Err(Refusal::gap("dependent parameter"));
             }
         }
         Ok(dependent)

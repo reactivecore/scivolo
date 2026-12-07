@@ -97,7 +97,7 @@ impl Typer<'_> {
             Pt::Type(expected) => self.types().avoid_wildcards(expected, 1)?,
             _ => return Err("signature polymorphic call applied or eta-expanded"),
         };
-        self.fully_defined_as(expected, true)
+        self.fully_defined_as(expected, true).map_err(|r| r.text)
     }
 
     /// Retypes call `t` as the qualifier of a cast whose expected type is `pt`, as

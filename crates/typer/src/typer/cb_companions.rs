@@ -7,7 +7,7 @@
 use super::find_ref::Name;
 use super::implicits::candidates::Candidate;
 use super::implicits::ranking::compare;
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Level, LevelId};
 use crate::tpd::TNodeId;
 use syntax::ast::tree::ModsId;
@@ -17,7 +17,7 @@ use tasty::{Kind, SymbolId, Type};
 
 /// The refusal of a context bound companion used other than as a qualifier, and how a lookup
 /// that finds one reports it.
-pub const CB_COMPANION: &str = "context bound companion";
+pub const CB_COMPANION: Refusal = Refusal::gap("context bound companion");
 
 impl Typer<'_> {
     /// Records the witness names of type `sym` defined with modifiers `mods`, if it has any.
@@ -29,7 +29,7 @@ impl Typer<'_> {
     }
 
     /// Refuses term `name` at level `l` if it is a context bound companion there.
-    pub fn check_no_cb_companion(&mut self, l: LevelId, name: Name, ctx: Ctx) -> Result<(), &'static str> {
+    pub fn check_no_cb_companion(&mut self, l: LevelId, name: Name, ctx: Ctx) -> Result<(), Refusal> {
         if !name.is_type && !self.cb_types_at(l, name.text, ctx).is_empty() {
             return Err(CB_COMPANION);
         }
@@ -44,13 +44,13 @@ impl Typer<'_> {
         l: LevelId,
         name: Name,
         ctx: Ctx,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         if name.is_type || self.syms.witnessed.is_empty() || !matches!(self.levels.get(l), Level::Members(_))
         {
             return Ok(());
         }
         if !self.cb_types_at(l, name.text, ctx).is_empty() && self.defined(l, name, ctx).is_some() {
-            return Err("context bound companion beside a term member of its name");
+            return Err(Refusal::gap("context bound companion beside a term member of its name"));
         }
         Ok(())
     }
