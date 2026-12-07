@@ -97,6 +97,27 @@ fn renamed_classes_are_referenced_in_their_jdk_package() {
 }
 
 #[test]
+fn nested_javalib_classes_get_the_jdk_object_of_their_static_nested_classes() {
+    let Some(mut plain) = with_javalib() else { return };
+    let handles = class(&mut plain, "java.lang.invoke", "MethodHandles$");
+    let kinds = |u: &mut Universe, found: Vec<SymbolId>| -> Vec<Kind> {
+        found.iter().map(|&d| u.symbol(d).kind).collect()
+    };
+    let found = plain.decls_named(handles, "Lookup");
+    assert_eq!(kinds(&mut plain, found), [Kind::Class]);
+    let Some(mut u) = with_jdk_21() else { return };
+    let handles = class(&mut u, "java.lang.invoke", "MethodHandles$");
+    let found = u.decls_named(handles, "Lookup");
+    assert_eq!(kinds(&mut u, found), [Kind::Class, Kind::Val]);
+    let statics = class(&mut u, "java.lang.invoke", "MethodHandles$");
+    let statics = u.decls_named(statics, "Lookup$");
+    assert_eq!(statics.len(), 1);
+    let option = u.decls_named(statics[0], "ClassOption");
+    assert!(option.iter().any(|&d| u.symbol(d).kind == Kind::Class));
+    assert!(!u.decls_named(statics[0], "PRIVATE").is_empty());
+}
+
+#[test]
 fn nested_jdk_classes_are_members_of_the_module_class() {
     let Some(mut u) = with_jdk_21() else { return };
     let map = class(&mut u, "java.util.concurrent", "ConcurrentHashMap$");
