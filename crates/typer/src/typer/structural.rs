@@ -36,11 +36,7 @@ impl Typer<'_> {
             None => {
                 let widened = self.u.widen(pre);
                 let hi = self.upper_bound(widened)?;
-                let info = self.u.term_refinement_named(hi, n)?;
-                if self.mentions_rec_this(hi) {
-                    return Some(self.unsupported(id, "structural member of a bound referring to itself"));
-                }
-                info
+                self.u.term_refinement_of(pre, hi, n)?
             }
         };
         let recursive = self.u.any_part(info, &mut |_, part| part == pre);
@@ -109,12 +105,6 @@ impl Typer<'_> {
             call
         };
         self.cast_to_captured(boxed, tpe).unwrap_or_else(|what| self.unsupported_tree(at, what))
-    }
-
-    /// Tells whether `t` mentions the `this` of a recursive type, a refinement whose members refer
-    /// to one another as `AnyRef { type A; def a: A }`.
-    fn mentions_rec_this(&mut self, t: TypeId) -> bool {
-        self.u.any_part(t, &mut |u, part| matches!(u.ty(part), Type::RecThis(_)))
     }
 
     /// The upper bound of `t` if it refers to an abstract type or a type parameter, as seen from

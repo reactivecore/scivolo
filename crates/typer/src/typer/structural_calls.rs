@@ -41,22 +41,10 @@ impl Typer<'_> {
         }
         let T::Select { qualifier: qual, name } = *self.tpd.tree(f) else { return tree };
         let span = self.tpd.span(tree);
-        let mut method = self.tpd.tpe(f);
-        let mut params = Vec::new();
-        while let Some((binder, ps, result)) =
-            self.u.method(method).map(|m| (m.binder, m.params.to_vec(), m.result))
-        {
-            for &(_, p) in &ps {
-                let owner = self.param_owner(p);
-                let p = self.without_false_deps(p, (binder, &ps), owner);
-                if self.mentions_params(p, binder, owner) || self.repeated_elem(p).is_some() {
-                    return self
-                        .unsupported_tree(span, "structural method of dependent or repeated parameters");
-                }
-                params.push(p);
-            }
-            method = result;
-        }
+        let params = match self.structural_params(self.tpd.tpe(f), (name, span), ctx) {
+            Ok(params) => params,
+            Err(error) => return error,
+        };
         clauses.reverse();
         let args: Vec<TNodeId> = clauses.concat();
         if args.len() != params.len() {
@@ -69,7 +57,7 @@ impl Typer<'_> {
         let qual_tpe = self.zonk(self.tpd.tpe(qual));
         let with_classes = self.takes_class_ofs(qual_tpe);
         if with_classes && !params.iter().all(|&p| has_stable_erasure(self, p)) {
-            return self.unstable_erasure_error(name, span);
+            return self.structural_error(name, span, "has a parameter type with an unstable erasure");
         }
         let class_ofs = match with_classes {
             true => self.class_ofs(f, &params),
@@ -91,23 +79,60 @@ impl Typer<'_> {
         self.structural_cast(span, (qual, call), tpe, ctx)
     }
 
-    /// Reports structural method `name` called at `span` with a parameter of no stable erasure, as
-    /// `def put(x: T): Int` of a type parameter `T`, and returns an error tree.
-    fn unstable_erasure_error(&mut self, name: TName, span: Span) -> TNodeId {
+    /// Flattens the parameter types of all clauses of structural method `name` of type `method`
+    /// called at `span`; an error tree if a parameter refers to another one or is repeated, or if
+    /// the result refers to one, as `def get(x: String): x.type` (dotty's `isDependentMethod`).
+    fn structural_params(
+        &mut self,
+        mut method: TypeId,
+        (name, span): (TName, Span),
+        ctx: Ctx,
+    ) -> Result<Vec<TypeId>, TNodeId> {
+        let (mut params, mut binders) = (Vec::new(), Vec::new());
+        while let Some((binder, ps, result)) =
+            self.u.method(method).map(|m| (m.binder, m.params.to_vec(), m.result))
+        {
+            binders.push(binder);
+            for &(_, p) in &ps {
+                let owner = self.param_owner(p, ctx.owner);
+                let p = self.without_false_deps(p, (binder, &ps), owner);
+                if self.mentions_params(p, binder, owner) || self.repeated_elem(p).is_some() {
+                    let what = "structural method of dependent or repeated parameters";
+                    return Err(self.unsupported_tree(span, what));
+                }
+                params.push(p);
+            }
+            method = result;
+        }
+
+        let owner = self.param_owner(method, ctx.owner);
+        if binders.iter().any(|&b| self.mentions_params(method, b, owner)) {
+            let reason = "has a method type with inter-parameter dependencies";
+            return Err(self.structural_error(name, span, reason));
+        }
+        Ok(params)
+    }
+
+    /// Reports structural method `name` called at `span` as not allowed for `reason`, as
+    /// `def put(x: T): Int` of a type parameter `T` or `def get(x: String): x.type`, and returns
+    /// an error tree.
+    fn structural_error(&mut self, name: TName, span: Span, reason: &str) -> TNodeId {
         let text = self.text(name.name);
-        let reason = "has a parameter type with an unstable erasure";
         self.error_at(span, format!("Structural access not allowed on method {text} because it {reason}"));
         self.error_tree(span)
     }
 
-    /// The method owning a parameter `t` refers to, if any.
-    fn param_owner(&mut self, t: TypeId) -> Option<tasty::SymbolId> {
+    /// The method owning a parameter `t` refers to, if any, but a method enclosing `site`, as `f`
+    /// of `t` in `t.A` of `def f[T <: AnyRef { type A; def id(x: A): A }](t: T) = t.id(…)`.
+    fn param_owner(&mut self, t: TypeId, site: tasty::SymbolId) -> Option<tasty::SymbolId> {
         let mut owner = None;
         self.u.map_type(t, &mut |u, part| {
             if let Some(s) = u.sym_of(part)
                 && u.symbol(s).kind == tasty::Kind::Param
+                && let Some(o) = u.symbol(s).owner
+                && !crate::sealed::is_contained_in(u, site, o)
             {
-                owner = owner.or(u.symbol(s).owner);
+                owner = owner.or(Some(o));
             }
             None
         });

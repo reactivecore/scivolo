@@ -120,11 +120,6 @@ const CASES: &[(&str, &str)] = &[
     ),
     (
         "import scala.reflect.Selectable.reflectiveSelectable\n\
-         object O { def f[T <: AnyRef { type A; def a: A }](t: T) = t.a }",
-        "structural member of a bound referring to itself",
-    ),
-    (
-        "import scala.reflect.Selectable.reflectiveSelectable\n\
          class Meter(val v: Double) extends AnyVal\n\
          object O { def f(h: { def g(x: Meter): Int }) = h.g(Meter(1.0)) }",
         "structural parameter of an array, value class or no class",
