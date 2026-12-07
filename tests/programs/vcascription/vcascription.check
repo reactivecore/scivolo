@@ -1,0 +1,13 @@
+ascribed: Meter(2.0)
+ascribed null: NPE
+ascribedName null: NPE
+blockLocal null: NPE
+viaInline null: NPE
+viaInlineArg null: NPE
+ascribedValue: Meter(3.0)
+lazyCast: Meter(4.0)
+lazyCast null: Meter(0.0)
+lazyName null: Name(null)
+lazyBranches null: Meter(0.0)
+else
+lazyBranches else: Meter(1.0)

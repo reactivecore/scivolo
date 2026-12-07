@@ -51,6 +51,8 @@ pub fn intercept(l: &mut Lower, t: TNodeId) -> Result<()> {
         type_test(l, expr, target, in_match, span)?
     };
     if new != t {
+        let inlined_arg = new == expr && super::drop_inlined::is_inlined(l, expr);
+        let span = if inlined_arg { l.tpd.span(expr) } else { span };
         l.copy_node(t, new);
         l.tpd.get_mut(t).span = span;
     }

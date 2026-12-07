@@ -31,7 +31,7 @@ pub fn adapt_from(l: &mut Lower, t: TNodeId, from: Erased, pt: &Erased) -> TNode
             let class = class_named(l, &class).expect("a value class");
             let tpe = type_ref(l.u, class);
             let span = l.tpd.span(c);
-            super::ascribed(l, c, tpe, span)
+            super::unboxed_ascribed(l, c, tpe, span)
         }
         (Erased::Value(_, u), Erased::Value(_, v)) => adapt_from(l, t, *u, v),
         (Erased::Value(class, _), pt) if reference(pt) => {
@@ -146,7 +146,7 @@ fn cast_generic(l: &mut Lower, t: TNodeId, class: &str, underlying: &Erased, spa
     l.explicit_casts.insert(c);
     let class = class_named(l, class).expect("a value class");
     let tpe = type_ref(l.u, class);
-    super::ascribed(l, c, tpe, span)
+    super::unboxed_ascribed(l, c, tpe, span)
 }
 
 /// `null` as a value of erased type `to`: unboxed for a primitive, cast for an array or an
@@ -188,5 +188,5 @@ fn value_of(l: &mut Lower, t: TNodeId, name: &str, underlying: &Erased) -> TNode
     }
     let tpe = type_ref(l.u, class);
     let span = l.tpd.span(e);
-    super::ascribed(l, e, tpe, span)
+    super::unboxed_ascribed(l, e, tpe, span)
 }

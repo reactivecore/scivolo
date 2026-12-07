@@ -7,6 +7,7 @@
 use super::from_start;
 use crate::Lower;
 use crate::symbols::has;
+use syntax::ast::Span;
 use tasty::tags::{LAZY, MUTABLE};
 use tasty::{Erased, Kind, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
@@ -15,18 +16,25 @@ use typer::tpd::{TNodeId, Tree};
 const MAX_PROXIES: u32 = 64;
 
 /// The erasure of ascribed type `tpt`: `BoxedUnit` for a type erasing to `Unit` whose type symbol
-/// is not `Unit`, a value class boxed if `tpt` is a boxed ascription's (dotty's `typedTyped`).
+/// is not `Unit`, a value class boxed unless `tpt` is an unboxing's ascription (dotty's
+/// `typedTyped`).
 pub fn ascription_type(l: &mut Lower, tpt: TNodeId) -> Erased {
     let tpe = l.tpd.tpe(tpt);
-    if l.boxed_types.contains(&tpt) {
-        return l.u.erase_boxed(tpe);
-    }
     match l.u.erase_value(tpe) {
+        Erased::Value(..) if !l.unboxed_types.contains(&tpt) => l.u.erase_boxed(tpe),
         Erased::Unit if type_symbol(l, tpe) != Some(l.u.defn().unit) => {
             Erased::Class(tasty::defn::BOXED_UNIT.into())
         }
         e => e,
     }
+}
+
+/// `t: tpe` at `span` for value class type `tpe`, erasing to the unboxed value.
+pub fn unboxed_ascribed(l: &mut Lower, t: TNodeId, tpe: TypeId, span: Span) -> TNodeId {
+    let typed = super::ascribed(l, t, tpe, span);
+    let Tree::Typed { tpt, .. } = *l.tpd.tree(typed) else { unreachable!("an ascription") };
+    l.unboxed_types.insert(tpt);
+    typed
 }
 
 /// The type symbol `t` refers to, through proxies but not aliases (dotty's `typeSymbol`).
