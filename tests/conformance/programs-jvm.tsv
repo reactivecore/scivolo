@@ -120,7 +120,8 @@ fieldlambdas	passed
 fieldvarhandles	passed		
 formats	passed		
 forwardaliases	passed		
-functionsxxl	passed		
+functionsxxl	passed
+gadtprimcast	passed
 gadtviewmember	passed		
 gcstress	passed		
 genericarrays	passed		
@@ -239,7 +240,9 @@ nullsingletoncasts	passed
 objects	passed		
 objectvarlambda	passed		
 ofdims	passed		
-opaquealiases	passed		
+opaquealiases	passed
+opaqueclassof	passed
+opaqueclassofinline	passed
 opaqueinlines	passed		
 opaquematch	passed		
 opaqueprefix	passed		
