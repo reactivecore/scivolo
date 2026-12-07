@@ -96,7 +96,8 @@ impl SymbolNames {
 }
 
 /// Determines whether `sym` gets a global name: a package, or a symbol of a global owner that is
-/// a parameter or owned by a class or package (dotty's `isGlobal`).
+/// a parameter or owned by a class, a package or a type, as a refinement's member (dotty's
+/// `isGlobal`, without its exception of match types).
 pub fn is_global(u: &Universe, sym: SymbolId) -> bool {
     let s = u.symbol(sym);
     if s.kind == Kind::Package {
@@ -104,14 +105,15 @@ pub fn is_global(u: &Universe, sym: SymbolId) -> bool {
     }
     let Some(owner) = s.owner else { return false };
     let param = matches!(s.kind, Kind::Param | Kind::TypeParam);
-    let member = matches!(u.symbol(owner).kind, Kind::Class | Kind::Package);
+    let member = matches!(u.symbol(owner).kind, Kind::Class | Kind::Package | Kind::Type);
     (param || member) && is_global(u, owner)
 }
 
 /// Names `sym` by its owners and descriptor, also a local symbol: a package `p/`, a type `T#`,
 /// a method or a `var` `m().` with `(+n)` inside the parentheses for the n-th overload, a term
 /// `t.`, a type parameter `[T]`, a parameter `(p)`; an object's class as the object, the members
-/// of a Java class's object as those of the class (dotty's `addSymName`).
+/// of a Java class's object as those of the class, a refinement's members as those of the type
+/// it defines (dotty's `addSymName`).
 pub fn global_name(u: &mut Universe, sym: SymbolId) -> String {
     let mut out = String::new();
     add_global_name(u, &mut out, sym);
@@ -119,7 +121,11 @@ pub fn global_name(u: &mut Universe, sym: SymbolId) -> String {
 }
 
 fn add_global_name(u: &mut Universe, out: &mut String, sym: SymbolId) {
-    match u.symbol(sym).owner {
+    let mut owner = u.symbol(sym).owner;
+    while let Some(o) = owner.filter(|&o| u.symbol(o).name == nme::REFINE_CLASS) {
+        owner = u.symbol(o).owner;
+    }
+    match owner {
         Some(owner) if owner != u.root() => add_global_name(u, out, owner),
         Some(_) if u.symbol(sym).kind != Kind::Package => out.push_str(EMPTY_PACKAGE),
         _ => {}

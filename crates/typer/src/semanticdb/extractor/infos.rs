@@ -5,9 +5,10 @@
 use super::Extractor;
 use crate::Typer;
 use crate::semanticdb::infos::{InfoContext, SymbolInformation, SymbolKinds};
+use crate::semanticdb::is_global;
 use crate::tpd::{TNodeId, Tree};
 use names::nme;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use tasty::tags::{FIELDaccessor, MUTABLE, PARAMsetter, PRIVATE, SYNTHETIC};
 use tasty::{Kind, SymbolId};
 
@@ -17,6 +18,31 @@ const GLOBAL_TERMINALS: [char; 5] = ['/', '#', '.', ']', ')'];
 /// The suffix of the names of setters.
 const SETTER_SUFFIX: &str = "_=";
 
+/// The symbol informations of a document so far.
+pub struct Registered {
+    pub infos: Vec<SymbolInformation>,
+    /// The names of the local symbols whose informations are recorded.
+    locals: FxHashSet<String>,
+    /// The primary constructors of the templates traversed.
+    pub primaries: FxHashSet<SymbolId>,
+    /// The members each member defined in the source file overrides.
+    overridden: FxHashMap<SymbolId, Vec<SymbolId>>,
+}
+
+impl Registered {
+    /// Starts the informations of typed source file `file`, finding the members its members
+    /// override.
+    pub fn new(typer: &mut Typer, file: TNodeId) -> Registered {
+        let overridden = overridden_members(typer, file);
+        Registered {
+            infos: Vec::new(),
+            locals: FxHashSet::default(),
+            primaries: FxHashSet::default(),
+            overridden,
+        }
+    }
+}
+
 impl Extractor<'_> {
     /// Names `sym`, whose definition starts at offset `start` if known, and records its
     /// information unless it is a local symbol of a name recorded before (dotty's
@@ -24,14 +50,35 @@ impl Extractor<'_> {
     pub fn register_symbol(&mut self, sym: SymbolId, kinds: SymbolKinds, start: Option<u32>) {
         let symbol = self.symbols.name(self.u, sym, start);
         let local = !symbol.is_empty() && !symbol.ends_with(GLOBAL_TERMINALS);
-        if local && !self.local_infos.insert(symbol.clone()) {
+        if local && !self.registered.locals.insert(symbol.clone()) {
             return;
         }
-        let primary = self.primaries.contains(&sym);
-        let overridden = self.overridden.get(&sym).cloned().unwrap_or_default();
+        self.name_scopes(sym);
+        let primary = self.registered.primaries.contains(&sym);
+        let overridden = self.registered.overridden.get(&sym).cloned().unwrap_or_default();
         let cx = InfoContext { kinds, primary, overridden };
         let info = SymbolInformation::of(self.u, &mut self.symbols, sym, symbol, cx);
-        self.infos.push(info);
+        self.registered.infos.push(info);
+    }
+
+    /// Names the local symbols the scopes of the signature of `sym` list: of a class its type
+    /// parameters and declarations, of a method its type and term parameters, in their order
+    /// (dotty's `toSemanticSig` as far as it names symbols without types).
+    fn name_scopes(&mut self, sym: SymbolId) {
+        let kind = self.u.symbol(sym).kind;
+        if !matches!(kind, Kind::Class | Kind::Def) {
+            return;
+        }
+        let decls = self.u.symbol(sym).decls.clone();
+        let (type_params, others): (Vec<_>, Vec<_>) =
+            decls.into_iter().partition(|&d| self.u.symbol(d).kind == Kind::TypeParam);
+        let params =
+            others.into_iter().filter(|&d| kind == Kind::Class || self.u.symbol(d).kind == Kind::Param);
+        for d in type_params.into_iter().chain(params.collect::<Vec<_>>()) {
+            if !is_global(self.u, d) {
+                self.symbols.name(self.u, d, None);
+            }
+        }
     }
 
     /// Determines what definition `t` of `sym` tells of it beyond its flags: `val` or `var` for
@@ -75,7 +122,7 @@ impl Extractor<'_> {
 
 /// Finds the members that each member defined in typed source file `file` overrides: none for a
 /// constructor, a private member or one outside a class (dotty's `allOverriddenSymbols`).
-pub fn overridden_members(typer: &mut Typer, file: TNodeId) -> FxHashMap<SymbolId, Vec<SymbolId>> {
+fn overridden_members(typer: &mut Typer, file: TNodeId) -> FxHashMap<SymbolId, Vec<SymbolId>> {
     let mut defined = Vec::new();
     let mut todo = vec![file];
     while let Some(t) = todo.pop() {

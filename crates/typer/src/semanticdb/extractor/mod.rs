@@ -15,12 +15,13 @@ mod pattern_defs;
 mod references;
 
 use super::SymbolNames;
-use super::infos::{SymbolInformation, SymbolKinds};
+use super::infos::SymbolKinds;
 use super::occurrences::{Occurrences, Range, SymbolOccurrence};
 use crate::Typer;
 use crate::tpd::{List, TNodeId, Tpd, Tree};
 use excluded::excluded_def;
 use in_source::EndMarked;
+use infos::Registered;
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
 use syntax::names::Names;
@@ -37,7 +38,7 @@ pub fn extract(typer: &mut Typer, files: &[TNodeId]) -> Vec<Occurrences> {
     for &file in files {
         let index = typer.file_of(typer.tpd.span(file));
         let imported = imports::imported_members(typer, file);
-        let overridden = infos::overridden_members(typer, file);
+        let registered = Registered::new(typer, file);
         let Some((source, base)) = typer.files.sources.get(index) else { continue };
         let mut extractor = Extractor {
             u: &mut *typer.u,
@@ -52,13 +53,10 @@ pub fn extract(typer: &mut Typer, files: &[TNodeId]) -> Vec<Occurrences> {
             local_bodies: FxHashMap::default(),
             imported,
             end_marked: &end_marked,
-            infos: Vec::new(),
-            local_infos: FxHashSet::default(),
-            primaries: FxHashSet::default(),
-            overridden,
+            registered,
         };
         extractor.traverse(file);
-        let (items, symbols) = (extractor.occurrences, extractor.infos);
+        let (items, symbols) = (extractor.occurrences, extractor.registered.infos);
         out.push(Occurrences { file: source.name.clone(), items, symbols });
     }
     out
@@ -83,13 +81,7 @@ struct Extractor<'a> {
     /// The term members each import selector imports.
     imported: FxHashMap<TNodeId, Vec<SymbolId>>,
     end_marked: &'a EndMarked,
-    infos: Vec<SymbolInformation>,
-    /// The names of the local symbols whose informations are recorded.
-    local_infos: FxHashSet<String>,
-    /// The primary constructors of the templates traversed.
-    primaries: FxHashSet<SymbolId>,
-    /// The members each member defined in the file overrides.
-    overridden: FxHashMap<SymbolId, Vec<SymbolId>>,
+    registered: Registered,
 }
 
 impl Extractor<'_> {
@@ -179,7 +171,7 @@ impl Extractor<'_> {
         self.definition_annotations(ctor);
         self.constructor_params(constr, body);
         let at = self.name_span(constr, ctor);
-        self.primaries.insert(ctor);
+        self.registered.primaries.insert(ctor);
         let at = Span::new(at.start(), at.start(), at.start());
         self.register_definition(ctor, at, Some(true), SymbolKinds::default());
     }
