@@ -81,7 +81,7 @@ pub fn redirect(
                 let span = l.tpd.span(t);
                 let chain = outer_chain(l, inner, class).unwrap_or_default();
                 let reachable = chain.split_last().is_some_and(|(_, before)| {
-                    before.iter().all(|c| l.outer_accessors.contains_key(c) && !is_local(l, *c))
+                    before.iter().all(|c| l.outers.accessors.contains_key(c) && !is_local(l, *c))
                 });
                 if !method || !reachable {
                     return unsupported(span, "classes in local classes capturing values");

@@ -201,14 +201,8 @@ pub struct Lower<'a> {
     getter_rhs: FxHashMap<SymbolId, Span>,
     /// The given aliases `UncacheGivenAliases` made methods, lazy values again once lowered.
     uncached_givens: Vec<SymbolId>,
-    /// The field, unless dropped, and constructor parameter of each class holding its enclosing
-    /// instance.
-    outers: FxHashMap<SymbolId, (Option<SymbolId>, SymbolId)>,
-    /// The accessor of the enclosing instance of each class needing one.
-    outer_accessors: FxHashMap<SymbolId, SymbolId>,
-    /// The anonymous local classes holding their enclosing instance without an accessor, each
-    /// with its definition and the name an accessor gets should a lifted method need one.
-    accessorless_outers: FxHashMap<SymbolId, (TNodeId, String)>,
+    /// The enclosing instances classes hold, with their accessors.
+    outers: phases::explicit_outer::Outers,
     /// The positions of the methods whose symbols dotty places elsewhere than their definitions.
     coords: FxHashMap<SymbolId, Span>,
     /// The diagnostics of the exports of the unit if its exporters were defined before pickling,
@@ -504,9 +498,7 @@ impl<'a> Lower<'a> {
             js_name_strings: FxHashMap::default(),
             getter_rhs: FxHashMap::default(),
             uncached_givens: Vec::new(),
-            outers: FxHashMap::default(),
-            outer_accessors: FxHashMap::default(),
-            accessorless_outers: FxHashMap::default(),
+            outers: Default::default(),
             coords: FxHashMap::default(),
             export_diags: None,
             narrowed: FxHashMap::default(),
@@ -596,7 +588,7 @@ impl<'a> Lower<'a> {
 
     /// Whether `m` is the accessor of the outer instance `ExplicitOuter` made.
     pub fn is_outer_accessor(&self, m: SymbolId) -> bool {
-        self.outer_accessors.values().any(|&a| a == m)
+        self.outers.accessors.values().any(|&a| a == m)
     }
 
     /// Whether `m` is a value class's extension method `ExtensionMethods` made.

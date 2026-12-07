@@ -53,7 +53,7 @@ mod eta_reduce;
 pub(crate) mod eval_once;
 mod expand_private;
 mod expand_sams;
-mod explicit_outer;
+pub(crate) mod explicit_outer;
 mod explicit_self;
 mod extension_methods;
 mod extension_symbols;
