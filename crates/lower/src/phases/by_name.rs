@@ -181,7 +181,7 @@ fn closure(l: &mut Lower, arg: TNodeId, owner: SymbolId, formal: tasty::TypeId) 
     let tpt = l.type_tree(result, span.start_pos());
     let def_span = super::drop_inlined::own_span(l, arg);
     if span.is_inlined_call() {
-        l.inlined_at.insert(anon, span.without_inlined_call().start());
+        l.inlined.at.insert(anon, span.without_inlined_call().start());
     }
     let def = l.method_def(anon, &[], tpt, arg, from_start(def_span));
     let function = l.u.class_ref(tasty::defn::FUNCTION0);
@@ -191,7 +191,7 @@ fn closure(l: &mut Lower, arg: TNodeId, owner: SymbolId, formal: tasty::TypeId) 
     let target = Some(l.type_tree(function, Span::NONE));
     let closure = l.tpd.node(Tree::Closure { env, meth, tpt: target }, span.end_pos(), Some(function), None);
     if def_span.is_in_other_source() {
-        l.own_spans.insert(closure, def_span.end_pos());
+        l.inlined.own.insert(closure, def_span.end_pos());
     }
     let block = l.block(&[def], closure, span);
     l.by_name_closures.insert(block);

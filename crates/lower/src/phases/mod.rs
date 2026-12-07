@@ -38,7 +38,7 @@ mod context_returns;
 mod dependencies;
 mod drop_for_map;
 mod drop_imports;
-mod drop_inlined;
+pub(crate) mod drop_inlined;
 mod drop_parent_refinements;
 mod elideable;
 mod elim_opaque;

@@ -141,8 +141,8 @@ fn expand(l: &mut Lower, stat: TNodeId) -> Result<Expanded> {
     let accessor = method_symbol(l, &name, owner, info);
     l.local_lazy_accessors.insert(accessor);
     l.local_lazies.extend([(value, accessor), (init, accessor)]);
-    if let Some(&at) = l.inlined_at.get(&value) {
-        l.inlined_at.extend([(init, at), (accessor, at)]);
+    if let Some(&at) = l.inlined.at.get(&value) {
+        l.inlined.at.extend([(init, at), (accessor, at)]);
     }
     let init_ref = l.ident(init, Span::NONE);
     let init_call = l.apply(init_ref, &[], info, Span::NONE);

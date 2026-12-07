@@ -123,7 +123,7 @@ impl Translator<'_, '_> {
         let def = self.l.with_span(def, self.spans[&sym]);
 
         if let Some(own) = self.l.foreign_span(init) {
-            self.l.foreign_spans.insert(def, own);
+            self.l.inlined.foreign.insert(def, own);
         }
         def
     }

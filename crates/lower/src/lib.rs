@@ -260,18 +260,8 @@ pub struct Lower<'a> {
     lifted_to: FxHashMap<SymbolId, SymbolId>,
     /// The member each super accessor of the unit accesses, whether through a named mixin.
     super_accessors: FxHashMap<SymbolId, (SymbolId, bool)>,
-    /// The span of the outermost `Inlined` tree without bindings each tree was the expansion of.
-    inlined_spans: FxHashMap<TNodeId, Span>,
-    /// The spans in another source of the trees `drop_inlined` gave the span of an inline call.
-    own_spans: FxHashMap<TNodeId, Span>,
-    /// The trees `drop_inlined` gave the span of an inline call with their span in another file or
-    /// source (of a pattern-bound value's initializer, that of its pattern); `Span::NONE` for the
-    /// value definitions later phases made there without one.
-    foreign_spans: FxHashMap<TNodeId, Span>,
-    /// The blocks `drop_inlined` made of `Inlined` trees with bindings.
-    inlined_blocks: FxHashSet<TNodeId>,
-    /// The start of the outermost inline call each definition of an expansion was inlined at.
-    inlined_at: FxHashMap<SymbolId, syntax::source::Offset>,
+    /// The spans of inlined code.
+    inlined: phases::drop_inlined::InlinedSpans,
     /// The objects the unit refers to whose creation runs code.
     impure_modules: FxHashSet<SymbolId>,
     /// The method or constructor whose trees `Erasure` types, owning the values it defines.
@@ -557,11 +547,7 @@ impl<'a> Lower<'a> {
             moved_from: FxHashMap::default(),
             lifted_to: FxHashMap::default(),
             super_accessors: FxHashMap::default(),
-            inlined_spans: FxHashMap::default(),
-            own_spans: FxHashMap::default(),
-            foreign_spans: FxHashMap::default(),
-            inlined_at: FxHashMap::default(),
-            inlined_blocks: FxHashSet::default(),
+            inlined: Default::default(),
             impure_modules: FxHashSet::default(),
             erasure_owner: None,
             evaluated_once: Vec::new(),
@@ -661,7 +647,7 @@ impl<'a> Lower<'a> {
 
     /// Whether `t` was inlined from another source and given the span of the inline call.
     pub fn is_from_other_source(&self, t: TNodeId) -> bool {
-        self.own_spans.contains_key(&t)
+        self.inlined.own.contains_key(&t)
     }
 
     /// Gives the accessor of local lazy value or object `v`, or of the one whose `$lzyINIT`
@@ -699,7 +685,7 @@ impl<'a> Lower<'a> {
     /// Determines whether `t` was inlined from another file or source, and its span there if
     /// known (dotty's `reposition` keeps that of a `DefTree`).
     pub fn foreign_span(&self, t: TNodeId) -> Option<Span> {
-        self.foreign_spans.get(&t).copied()
+        self.inlined.foreign.get(&t).copied()
     }
 
     /// The owner of `s`, of a lifted local class or a definition in a moved method body the one
