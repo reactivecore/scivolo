@@ -37,13 +37,8 @@ impl Typer<'_> {
                 let widened = self.u.widen(pre);
                 let hi = self.upper_bound(widened)?;
                 let info = self.u.term_refinement_named(hi, n)?;
-                if self.mentions_this(hi) {
-                    return Some(
-                        self.unsupported(id, "structural member of a bound referring to a path or itself"),
-                    );
-                }
-                if !matches!(self.u.ty(info), Type::Method { .. }) && self.u.by_name(info).is_none() {
-                    return Some(self.unsupported(id, "structural value of a type parameter's bound"));
+                if self.mentions_rec_this(hi) {
+                    return Some(self.unsupported(id, "structural member of a bound referring to itself"));
                 }
                 info
             }
@@ -116,23 +111,19 @@ impl Typer<'_> {
         self.cast_to_captured(boxed, tpe).unwrap_or_else(|what| self.unsupported_tree(at, what))
     }
 
-    /// Tells whether `t` mentions the `this` of a class or of a recursive type, as a path-dependent
-    /// bound `AnyRef { def get: C.this.T }` or a refinement whose members refer to one another.
-    fn mentions_this(&mut self, t: TypeId) -> bool {
-        self.u.any_part(t, &mut |u, part| match *u.ty(part) {
-            Type::This(c) => !matches!(u.ty(c), Type::Package(_)),
-            Type::RecThis(_) => true,
-            _ => false,
-        })
+    /// Tells whether `t` mentions the `this` of a recursive type, a refinement whose members refer
+    /// to one another as `AnyRef { type A; def a: A }`.
+    fn mentions_rec_this(&mut self, t: TypeId) -> bool {
+        self.u.any_part(t, &mut |u, part| matches!(u.ty(part), Type::RecThis(_)))
     }
 
-    /// The upper bound of `t` if it refers to an abstract type or a type parameter, as
-    /// `AnyRef { def isDefined(): Boolean }` of `T <: AnyRef { def isDefined(): Boolean }`.
+    /// The upper bound of `t` if it refers to an abstract type or a type parameter, as seen from
+    /// its prefix: `AnyRef { def isDefined(): Boolean }` of `T <: AnyRef { def isDefined(): Boolean }`,
+    /// `AnyRef { def get: c.T }` of `c.A` with `trait C { type T; type A <: AnyRef { def get: T } }`.
     fn upper_bound(&mut self, t: TypeId) -> Option<TypeId> {
         let sym = self.u.sym_of(t).filter(|&s| self.u.is_type_symbol(s) && !self.u.is_class(s))?;
         self.complete(sym);
-        let info = self.u.info(sym);
-        self.u.bounds(info).map(|(_, hi)| hi)
+        self.u.abstract_upper(t)
     }
 
     /// `new V(call.$asInstanceOf$[U])` for value class type `tpe`, `V`, of underlying type `U`.

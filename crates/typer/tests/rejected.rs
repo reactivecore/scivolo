@@ -3950,3 +3950,17 @@ fn unused_values_of_package_types_are_warnings() {
     let unstable = format!("{opts}object M:\n  def main(): Unit =\n    List(1).headOption\n    ()\n");
     check(&[(&unstable, "an unused value of this type")], &[]);
 }
+
+#[test]
+fn structural_parameters_of_abstract_types_through_a_bound() {
+    check(
+        &[(
+            "import scala.reflect.Selectable.reflectiveSelectable\n\
+             object O { def f[X, T <: AnyRef { def put(x: X): Int }](t: T, x: X) = t.put(x) }",
+            "Structural access not allowed on method put because it has a parameter type with an unstable erasure",
+        )],
+        &["import scala.reflect.Selectable.reflectiveSelectable\n\
+           trait C { type A <: AnyRef { def put(x: Int): Int } }\n\
+           object O { def f(c: C)(a: c.A) = a.put(1) }"],
+    );
+}

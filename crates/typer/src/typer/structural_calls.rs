@@ -3,6 +3,7 @@
 //! Calls of structural methods, applied like methods and then rewritten to `applyDynamic`
 //! (dotty's `handleStructural` for method types).
 
+use super::implicits::has_stable_erasure;
 use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::defn::ARRAY;
@@ -68,6 +69,9 @@ impl Typer<'_> {
         };
         let qual_tpe = self.zonk(self.tpd.tpe(qual));
         let with_classes = self.takes_class_ofs(qual_tpe);
+        if with_classes && !params.iter().all(|&p| has_stable_erasure(self, p)) {
+            return self.unstable_erasure_error(name, span);
+        }
         let class_ofs = match with_classes {
             true => match self.class_ofs(&params, self.tpd.span(f)) {
                 Some(class_ofs) => class_ofs,
@@ -89,6 +93,15 @@ impl Typer<'_> {
             self.written_class_ofs(call);
         }
         self.structural_cast(span, (qual, call), tpe, ctx)
+    }
+
+    /// Reports structural method `name` called at `span` with a parameter of no stable erasure, as
+    /// `def put(x: T): Int` of a type parameter `T`, and returns an error tree.
+    fn unstable_erasure_error(&mut self, name: TName, span: Span) -> TNodeId {
+        let text = self.text(name.name);
+        let reason = "has a parameter type with an unstable erasure";
+        self.error_at(span, format!("Structural access not allowed on method {text} because it {reason}"));
+        self.error_tree(span)
     }
 
     /// The method owning a parameter `t` refers to, if any.
