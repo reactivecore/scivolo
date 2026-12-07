@@ -5,8 +5,11 @@
 //! `@SourceFile` to classes, `@experimental` under a top-level experimental language import or
 //! setting (`checkAndAdaptExperimentalImports`).
 
+mod companions;
+
 use super::Typer;
 use crate::tpd::{List, TNodeId, Tree as T};
+use companions::experimental_companions;
 use names::nme;
 use syntax::ast::Span;
 use tasty::defn::{EXPERIMENTAL, SOURCE_FILE};
@@ -35,7 +38,7 @@ impl Typer<'_> {
     pub fn top_level_annotations(&mut self, files: &[TNodeId], paths: &[String]) {
         for &f in files {
             if let Some(path) = paths.get(self.file_of(self.tpd.span(f))) {
-                TopLevel::of(self, f).annotate(self, path);
+                TopLevel::of(self, f).annotate(self, f, path);
             }
         }
     }
@@ -49,8 +52,9 @@ impl TopLevel {
         top
     }
 
-    /// Annotates the definitions, of a source file named `path`.
-    fn annotate(self, t: &mut Typer, path: &str) {
+    /// Annotates the definitions, of source file `root` named `path`, and copies `@experimental`
+    /// to companion objects between the two steps, as dotty's `PostTyper` does.
+    fn annotate(self, t: &mut Typer, root: TNodeId, path: &str) {
         let why = match self.imports.first() {
             Some(import) => Some(format!("Added by top level {import}")),
             None => t.experimental.map(|setting| format!("Added by {setting}")),
@@ -62,6 +66,7 @@ impl TopLevel {
                 }
             }
         }
+        experimental_companions(t, root);
         for (s, at) in self.classes {
             prepend_annotation(t, s, SOURCE_FILE, path, at);
         }
@@ -146,8 +151,13 @@ fn is_experimental(t: &mut Typer, s: SymbolId) -> bool {
 }
 
 fn is_annotated_experimental(t: &mut Typer, s: SymbolId) -> bool {
+    experimental_annotation(t, s).is_some()
+}
+
+/// The first `@experimental` annotation of `s`.
+fn experimental_annotation(t: &mut Typer, s: SymbolId) -> Option<TNodeId> {
     let annots = t.syms.annotations.get(&s).cloned().unwrap_or_default();
-    annots.iter().any(|&a| {
+    annots.into_iter().find(|&a| {
         let tpe = t.tpd.tpe(a);
         t.u.is_class_named(tpe, EXPERIMENTAL)
     })

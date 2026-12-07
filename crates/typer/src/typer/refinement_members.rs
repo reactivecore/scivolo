@@ -4,13 +4,18 @@
 //! The members of refined type trees, definitions in a synthetic `<refinement>` class (dotty's
 //! `refinedTypeToClass`, `typedRefinedTypeTree`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::ctx::{Ctx, Level};
 use crate::tpd::TNodeId;
 use syntax::ast::flags::{self as f, GIVEN, IMPLICIT, MUTABLE};
 use syntax::ast::{NodeId, Tree};
 use syntax::diag::{Diagnostic, Level as DiagLevel};
 use tasty::{Kind, NameId, SymbolId, Type, TypeId};
+
+/// The refusal of a structural refinement with type parameters.
+const POLYMORPHIC: Refusal = Refusal::gap("polymorphic structural refinement");
+/// The refusal of a structural refinement whose type the typer refused.
+const UNSUPPORTED_TYPE: Refusal = Refusal::gap("structural refinement of an unsupported type");
 
 /// A refinement: its name, its info and its typed definition.
 pub type Refinement = (String, TypeId, TNodeId);
@@ -33,20 +38,15 @@ impl Typer<'_> {
     /// Term refinement `r`, a member of `class`: a value's type, a parameterless method's
     /// by-name result, a method type as its info; `Err` for one that is not a plain value or
     /// method.
-    pub fn term_refinement(
-        &mut self,
-        class: SymbolId,
-        r: NodeId,
-        ctx: Ctx,
-    ) -> Result<Refinement, &'static str> {
+    pub fn term_refinement(&mut self, class: SymbolId, r: NodeId, ctx: Ctx) -> Result<Refinement, Refusal> {
         let (name, clauses, tpt, mods) = match *self.ast.tree(r) {
             Tree::ValDef { name, tpt, mods, .. } => (name, None, tpt, mods),
             Tree::DefDef { name, paramss, tpt, mods, .. } => (name, Some(paramss), tpt, mods),
-            _ => return Err("structural refinement"),
+            _ => return Err(Refusal::gap("structural refinement")),
         };
         let flags = self.ast.modifiers(mods).flags;
         if flags.is_one_of(MUTABLE.or(GIVEN).or(IMPLICIT)) {
-            return Err("structural refinement with modifiers");
+            return Err(Refusal::gap("structural refinement with modifiers"));
         }
         let text = self.text(name.name).to_owned();
         let (kind, flags) = match clauses {
@@ -66,8 +66,7 @@ impl Typer<'_> {
                 .first()
                 .is_some_and(|&p| matches!(self.ast.tree(p), Tree::TypeDef { .. }))
         {
-            let (syms, lctx) =
-                self.poly_type_params(first, sym, mctx).map_err(|_| "polymorphic structural refinement")?;
+            let (syms, lctx) = self.poly_type_params(first, sym, mctx).map_err(|_| POLYMORPHIC)?;
             mctx = Ctx { owner: sym, ..lctx };
             let items = self.ast.items(first).to_vec();
             clause_trees.push(items.into_iter().map(|p| self.typed_type_def(p, mctx)).collect());
@@ -78,17 +77,17 @@ impl Typer<'_> {
             let (mut trees, mut params, mut kind) = (Vec::new(), Vec::new(), (false, false));
             for p in self.ast.items(clause).to_vec() {
                 let Tree::ValDef { name, tpt, mods, .. } = *self.ast.tree(p) else {
-                    return Err("polymorphic structural refinement");
+                    return Err(POLYMORPHIC);
                 };
                 let pflags = self.ast.modifiers(mods).flags;
                 kind = (pflags.is_one_of(GIVEN.or(IMPLICIT)), pflags.is(GIVEN));
                 if matches!(self.ast.tree(tpt), Tree::ByNameTypeTree { .. }) {
-                    return Err("structural refinement with a by-name parameter");
+                    return Err(Refusal::gap("structural refinement with a by-name parameter"));
                 }
                 let typed = self.typed_type(tpt, mctx);
                 let tpe = self.tpd.tpe(typed);
                 if matches!(self.u.ty(tpe), Type::Error) && !self.reported_within(tpt) {
-                    return Err("structural refinement of an unsupported type");
+                    return Err(UNSUPPORTED_TYPE);
                 }
                 let ptext = self.text(name.name).to_owned();
                 let psym = self.syms.define(
@@ -112,7 +111,7 @@ impl Typer<'_> {
         let result = self.typed_type(tpt, mctx);
         let mut info = self.tpd.tpe(result);
         if matches!(self.u.ty(info), Type::Error) && !self.reported_within(tpt) {
-            return Err("structural refinement of an unsupported type");
+            return Err(UNSUPPORTED_TYPE);
         }
         match clauses {
             Some(_) if clause_params.is_empty() && tparams.is_empty() => {

@@ -57,6 +57,17 @@ pub struct OverrideChecks {
     bases: Vec<SymbolId>,
 }
 
+/// The override checks of the classes typed so far that wait for later facts.
+#[derive(Default)]
+pub struct WaitingChecks {
+    /// Those of the classes with macro annotations, which check for unimplemented members once
+    /// the annotations expanded.
+    macro_annotated: Vec<OverrideChecks>,
+    /// Those whose check of members overriding `val` parameters waits until the superclass
+    /// parameters each class passes on are known.
+    pub val_params: Vec<OverrideChecks>,
+}
+
 impl Typer<'_> {
     /// Refuses class `cls`, defined at `span`, if dotty's override checks reject it, as for
     /// `class A { def f = 1 }; class B extends A { def f = 2 }` without `override`.
@@ -69,20 +80,10 @@ impl Typer<'_> {
     /// Checks the classes with macro annotations on them or their declarations for unimplemented
     /// members, as dotty's `RefChecks` does after `MacroAnnotations`.
     pub fn check_macro_annotated(&mut self) {
-        for checks in std::mem::take(&mut self.macro_annotated) {
+        for checks in std::mem::take(&mut self.waiting_overrides.macro_annotated) {
             if let Some(what) = checks.unimplemented(self, true) {
                 self.unsupported_at(checks.span, what);
             }
-        }
-    }
-
-    /// Checks the members overriding `val` parameters of the classes typed since the `from`th
-    /// one, once the parameter accessors their superclasses pass on are known.
-    pub fn check_val_parameter_overrides(&mut self, from: usize) {
-        let pending = self.val_param_checks.split_off(from.min(self.val_param_checks.len()));
-        for checks in pending {
-            let own = self.u.symbol(checks.cls).decls.clone();
-            checks.val_parameter_overrides(self, &own);
         }
     }
 }
@@ -118,7 +119,7 @@ impl OverrideChecks {
         if !t.diags.has_errors() && self.incompatible_type(t, &own) {
             return t.unsupported_at(self.span, "override with an incompatible type");
         }
-        t.val_param_checks.push(self.clone());
+        t.waiting_overrides.val_params.push(self.clone());
         self.bridge_clashes(t, &own);
         self.unroll_clashes(t, &own);
         if self.overrides_nothing(t) {
@@ -133,7 +134,7 @@ impl OverrideChecks {
         }
         if has_macro_annotation(t.u, self.cls) {
             return match t.macros {
-                Some(_) => t.macro_annotated.push(self),
+                Some(_) => t.waiting_overrides.macro_annotated.push(self),
                 None => t.unsupported_at(self.span, "macro call"),
             };
         }

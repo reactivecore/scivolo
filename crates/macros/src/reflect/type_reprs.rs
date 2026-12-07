@@ -126,7 +126,7 @@ impl Host {
     }
 
     pub fn term_ref(&mut self, qual: TypeId, name: String) -> Fallible<TypeId> {
-        Ok(self.reflect().term_ref(qual, &name)?)
+        self.reflect().term_ref(qual, &name)
     }
 
     /// The annotation of annotated type `t` as a `new` of its type.

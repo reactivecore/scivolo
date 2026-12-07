@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/typer/ProtoTypes.scala
 //! The typer's state before a call is typed, restored if the call fails.
 
-use super::super::{Typer, protos::FunProto};
+use super::super::{Refusal, Typer, protos::FunProto};
 use super::mark::TyperMark;
 use crate::tpd::TNodeId;
 use syntax::{ast::NodeId, diag::Level};
@@ -114,8 +114,8 @@ impl Typer<'_> {
     pub fn trial_typed_args(
         &mut self,
         proto: usize,
-        f: impl FnOnce(&mut Self) -> Result<Vec<Option<TNodeId>>, &'static str>,
-    ) -> Result<Vec<Option<TNodeId>>, &'static str> {
+        f: impl FnOnce(&mut Self) -> Result<Vec<Option<TNodeId>>, Refusal>,
+    ) -> Result<Vec<Option<TNodeId>>, Refusal> {
         if !self.late_views.trials.contains_key(&proto) {
             return f(self);
         }

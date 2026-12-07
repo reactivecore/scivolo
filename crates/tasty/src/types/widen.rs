@@ -3,7 +3,7 @@
 //! Widening singleton types and following aliases with their prefixes kept (dotty's `widen` and
 //! `dealias`).
 
-use super::{Type, TypeId};
+use super::{NameId, Type, TypeId};
 use crate::tags::{
     BYTEconst, CHARconst, CLASSconst, DOUBLEconst, FALSEconst, FLOATconst, INTconst, LONGconst, NULLconst,
     OPAQUE, SHORTconst, STRINGconst, TRUEconst, UNITconst,
@@ -30,7 +30,7 @@ impl Universe {
         Some(match *self.ty(t) {
             Type::TermRef(p, name) => match self.resolve_ref(t) {
                 Some(s) => self.term_type(Some(p), s),
-                None => self.term_refinement_named(p, name)?,
+                None => self.refinement_or_bound_named(p, name)?,
             },
             Type::Sym(p, s) if matches!(self.symbol(s).kind, Kind::Val | Kind::Param | Kind::Def) => {
                 self.term_type(p, s)
@@ -60,6 +60,18 @@ impl Universe {
             }
         }
         t
+    }
+
+    /// Finds the info a refinement gives term member `name` of `prefix`: one of `prefix`'s widened
+    /// type, else one of its upper bound if that type is abstract, as `isDefined` of `t: T` with
+    /// `T <: AnyRef { def isDefined: Boolean }`.
+    pub fn refinement_or_bound_named(&mut self, prefix: TypeId, name: NameId) -> Option<TypeId> {
+        if let Some(info) = self.term_refinement_named(prefix, name) {
+            return Some(info);
+        }
+        let widened = self.widen(prefix);
+        let hi = self.abstract_upper(widened)?;
+        self.term_refinement_named(hi, name)
     }
 
     /// `t` with its alias followed or its applied type lambda reduced once; `t` if neither.

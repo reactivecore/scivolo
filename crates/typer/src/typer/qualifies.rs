@@ -4,9 +4,9 @@
 //! of the empty package only from inside it, inherited members only if nothing outside shadows
 //! them differently.
 
-use super::Typer;
 use super::find_ref::Name;
 use super::idents::Found;
+use super::{Refusal, Typer};
 use crate::ctx::{Ctx, Level, LevelId, Mode};
 use crate::defn::ref_type;
 use syntax::ast::Tree;
@@ -151,7 +151,7 @@ impl Typer<'_> {
         found: &Found,
         name: Name,
         ctx: Ctx,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         let (mut level, extension) = (Some(l), ctx.mode.is(Mode::EXTENSION_METHOD));
         while let Some(o) = level {
             let competing = match *self.levels.get(o) {
@@ -170,7 +170,7 @@ impl Typer<'_> {
                 && !outer.syms.is_empty()
                 && !self.same_term_or_type(&outer, found)
             {
-                return Err("ambiguous reference: inherited and defined outside");
+                return Err(Refusal::gap("ambiguous reference: inherited and defined outside"));
             }
             level = self.levels.outer(o);
         }

@@ -5,10 +5,13 @@ mod app;
 mod args;
 mod value;
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::{NameId, SymbolId, TypeId};
+
+/// The refusal of a prefix or call that cannot be lifted.
+pub const LIFTING: Refusal = Refusal::gap("lifting");
 
 /// Lifts the parts of one application into local values, evaluated once and in order: in
 /// `f().x += 1` the qualifier `f()` becomes a local value whose `x` is read and then set, and a
@@ -68,7 +71,7 @@ impl Typer<'_> {
         f: TNodeId,
         complex: bool,
         ctx: Ctx,
-    ) -> Result<TNodeId, &'static str> {
+    ) -> Result<TNodeId, Refusal> {
         let mut lifter = Lifter { complex, ctx, defs: Vec::new() };
         let lifted = lifter.app(self, f);
         defs.append(&mut lifter.defs);

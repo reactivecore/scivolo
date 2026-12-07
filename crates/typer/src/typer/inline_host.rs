@@ -116,7 +116,7 @@ impl Host for Typer<'_> {
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
         let found =
             catch_unwind(AssertUnwindSafe(|| match self.implicit_arg_ignoring((pt, ignored), at, ctx) {
-                Ok(t) => self.define_tree(t, true).map(|()| Some(t)).map_err(Refusal::from),
+                Ok(t) => self.define_tree(t, true).map(|()| Some(t)),
                 Err(r) if r.is_misfit() => Ok(None),
                 Err(r) => Err(r),
             }));
@@ -153,7 +153,7 @@ impl Host for Typer<'_> {
         reported.unwrap_or_else(|panic| resume_unwind(panic))
     }
 
-    fn this_call_hides_implicits(&mut self, lent: Lent<'_>, ctx: Ctx) -> Result<bool, &'static str> {
+    fn this_call_hides_implicits(&mut self, lent: Lent<'_>, ctx: Ctx) -> Result<bool, Refusal> {
         let (u, tpd, names, fresh) = lent;
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
         let hides = catch_unwind(AssertUnwindSafe(|| Typer::this_call_hides_implicits(self, ctx)));
@@ -167,7 +167,7 @@ impl Host for Typer<'_> {
         (sym, prefix): (SymbolId, TypeId),
         ctx: Ctx,
         spans: (Span, Span),
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         let (u, tpd, names, fresh) = lent;
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
         let checked = catch_unwind(AssertUnwindSafe(|| self.check_inlined_access(sym, prefix, ctx, spans)));
@@ -270,7 +270,7 @@ impl Host for Typer<'_> {
         typed.unwrap_or_else(|panic| resume_unwind(panic))
     }
 
-    fn inline_def(&mut self, lent: Lent<'_>, meth: SymbolId) -> Result<Option<TNodeId>, &'static str> {
+    fn inline_def(&mut self, lent: Lent<'_>, meth: SymbolId) -> Result<Option<TNodeId>, Refusal> {
         let (u, tpd, names, fresh) = lent;
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
         let def = catch_unwind(AssertUnwindSafe(|| self.unit_inline_def(meth)));

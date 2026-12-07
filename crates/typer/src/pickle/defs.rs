@@ -98,7 +98,7 @@ impl TreePickler<'_> {
     ) -> Result<(), Refusal> {
         self.defs.entry(sym).or_insert(None);
         self.register_def(sym);
-        if tag == VALDEF && self.u.symbol(sym).flags.has(OBJECT) {
+        if tag == VALDEF && self.u.symbol(sym).flags.has(OBJECT) && !self.tpd.is_unshared_module(tpt) {
             self.share_module_class(tpt, rhs);
         }
         self.keep_captures(sym, tpt)?;

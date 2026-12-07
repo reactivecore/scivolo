@@ -6,6 +6,7 @@
 
 use super::Reflect;
 use crate::tpd::TNodeId;
+use crate::typer::Refusal;
 use syntax::ast::Span;
 use tasty::tags::{ERASED, GIVEN, IMPLICIT};
 use tasty::{Flags, Kind, NameId, Symbol, SymbolId, Type, TypeId};
@@ -14,7 +15,7 @@ impl Reflect<'_> {
     /// New parameter definitions of method `s` by clause, from its type (the parameter symbols
     /// of dotty's `polyDefDef`): type parameters as `TypeDef`s, their bounds and later clauses
     /// referring to them; without spans until a tree around them is positioned.
-    pub fn method_params(&mut self, s: SymbolId) -> Result<Vec<Vec<TNodeId>>, &'static str> {
+    pub fn method_params(&mut self, s: SymbolId) -> Result<Vec<Vec<TNodeId>>, Refusal> {
         let mut t = self.u.info(s);
         let mut clauses = Vec::new();
         loop {
@@ -85,7 +86,7 @@ impl Reflect<'_> {
         s: SymbolId,
         params: &[Vec<TNodeId>],
         rhs: Option<TNodeId>,
-    ) -> Result<TNodeId, &'static str> {
+    ) -> Result<TNodeId, Refusal> {
         let def = self.unpositioned_def_def(s, params, rhs)?;
         Ok(self.with_default_pos(def))
     }
@@ -96,9 +97,9 @@ impl Reflect<'_> {
         s: SymbolId,
         params: &[Vec<TNodeId>],
         rhs: Option<TNodeId>,
-    ) -> Result<TNodeId, &'static str> {
+    ) -> Result<TNodeId, Refusal> {
         if self.u.symbol(s).kind != Kind::Def {
-            return Err("DefDef.apply of a symbol other than a method");
+            return Err(Refusal::gap("DefDef.apply of a symbol other than a method"));
         }
         let mut result = self.u.info(s);
         for clause in params {
@@ -109,7 +110,7 @@ impl Reflect<'_> {
                     let refs: Vec<TypeId> = (clause.iter())
                         .map(|&p| self.tpd.sym(p).map(|p| self.u.intern_type(Type::Sym(None, p))))
                         .collect::<Option<_>>()
-                        .ok_or("a type parameter without a symbol")?;
+                        .ok_or(Refusal::gap("a type parameter without a symbol"))?;
                     result = self.u.subst(r, binder, &names, &refs);
                 }
                 _ => break,

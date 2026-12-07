@@ -3,8 +3,8 @@
 //! The context of the arguments of a self-constructor call `this(...)`: the constructor's
 //! parameters, outside its class (dotty's `thisCallArgContext`).
 
-use super::Typer;
 use super::implicits::candidates::{imported_implicits, this_implicit_members};
+use super::{Refusal, Typer};
 use crate::ctx::{Ctx, Level};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
@@ -86,7 +86,7 @@ impl Typer<'_> {
     /// Whether `ctx` is in `this(...)` arguments of a class whose body has implicits they do not
     /// see: its implicit members, inherited ones too, or those of its imports. Dotty's `Inlining`
     /// phase searches for an inline call there with them in scope.
-    pub fn this_call_hides_implicits(&mut self, ctx: Ctx) -> Result<bool, &'static str> {
+    pub fn this_call_hides_implicits(&mut self, ctx: Ctx) -> Result<bool, Refusal> {
         let mut args = Some(ctx.level);
         let body = loop {
             let Some(l) = args else { return Ok(false) };

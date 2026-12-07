@@ -3,7 +3,7 @@
 //! Explicit arguments of implicit parameter clauses (dotty's `Migrations.contextBoundParams` and
 //! `implicitParams`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use syntax::ast::{Attrs, NodeId, Tree};
 use syntax::config::Migration;
 use tasty::{Kind, NameId, TypeId};
@@ -32,10 +32,10 @@ impl Typer<'_> {
         params: &[(NameId, TypeId)],
         implicit: bool,
         contextual: bool,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         let using = self.ast.attrs(id).contains(Attrs::USING_APPLY);
         if contextual && !using || using && !implicit {
-            return Err("arguments not matching the clause's using");
+            return Err(Refusal::gap("arguments not matching the clause's using"));
         }
         if !implicit || using {
             return Ok(());

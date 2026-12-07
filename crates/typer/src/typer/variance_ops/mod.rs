@@ -94,7 +94,12 @@ pub struct VarianceOps<'a> {
 impl Typer<'_> {
     /// Starts variance queries over the universe and the variances of aliases inferred so far.
     pub fn variance_ops(&mut self) -> VarianceOps<'_> {
-        VarianceOps { u: self.u, syms: &self.syms, aliases: &mut self.alias_variances, followed: Vec::new() }
+        VarianceOps {
+            u: self.u,
+            syms: &self.syms,
+            aliases: &mut self.variances.aliases,
+            followed: Vec::new(),
+        }
     }
 }
 

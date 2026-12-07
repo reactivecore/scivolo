@@ -4,8 +4,13 @@
 //! Methods' signatures as dotty's `Signature.paramsSig` gives them: the number of type parameters
 //! of each type parameter clause and the erased class of each value parameter.
 
+mod erased_params;
+mod sig_names;
+
 use crate::defn::type_ref;
 use crate::tpd::print::symbols::full_name;
+use erased_params::{to_erase, upper_bound};
+use sig_names::{sig_name, unrefined};
 use tasty::{Binder, Erased, SymbolId, Type, TypeId, Universe};
 
 /// The parameter part of the signature of method `s`, e.g. `["1", "java.lang.Object"]`; for the
@@ -121,154 +126,6 @@ fn is_unit(u: &mut Universe, mut t: TypeId) -> bool {
             next => t = next,
         }
     }
-}
-
-/// The name of an erased parameter type in a signature: `scala.Int`, `java.lang.String[]`.
-fn sig_name(u: &mut Universe, t: TypeId, e: &Erased) -> String {
-    match e {
-        Erased::Prim('R') => "scala.scalanative.runtime.RawPtr".into(),
-        Erased::Prim('w') => "scala.scalanative.runtime.RawSize".into(),
-        Erased::Prim(c) => format!("scala.{}", prim_name(*c)),
-        Erased::Unit => "scala.runtime.BoxedUnit".into(),
-        Erased::Nothing => "scala.Nothing".into(),
-        Erased::Null => "scala.Null".into(),
-        Erased::Array(elem) => {
-            let elem_type = array_element(u, t).unwrap_or(t);
-            format!("{}[]", sig_name(u, elem_type, elem))
-        }
-        Erased::Value(_, underlying) => sig_name(u, t, underlying),
-        Erased::Class(binary) => {
-            let t = unrefined(u, t);
-            let found = u.erased_class(t).or_else(|| {
-                let widened = u.widen(t);
-                let widened = unrefined(u, widened);
-                u.erased_class(widened).or_else(|| alias_class(u, widened)).or_else(|| {
-                    let r = u.class_ref(binary);
-                    u.class_symbol(r)
-                })
-            });
-            let named = |u: &Universe, c: &SymbolId| u.binary_name(*c) == *binary;
-            let found = found.filter(|c| named(u, c)).or_else(|| {
-                let dealiased = u.dealias(t);
-                u.erased_class(dealiased).filter(|c| named(u, c))
-            });
-            match found.or_else(|| class_in(u, t, binary, 8)) {
-                Some(c) => full_name(u, c),
-                None => binary.clone(),
-            }
-        }
-    }
-}
-
-/// The element type of array type `t`, through aliases and opaque types (`IArray[C]`).
-fn array_element(u: &mut Universe, t: TypeId) -> Option<TypeId> {
-    let t = unrefined(u, t);
-    let t = u.dealias_opaque(t);
-    match u.is_array(t) {
-        true => u.applied(t).map(|(_, args)| args[0]),
-        false => None,
-    }
-}
-
-/// `t` without its refinements.
-fn unrefined(u: &Universe, mut t: TypeId) -> TypeId {
-    while let Type::Refined(parent, ..) = *u.ty(t) {
-        t = parent;
-    }
-    t
-}
-
-/// The class of the right-hand side of the type alias `t` applies, through its type lambda.
-fn alias_class(u: &mut Universe, t: TypeId) -> Option<SymbolId> {
-    let (tycon, _) = u.applied(t)?;
-    let d = u.dealias(tycon);
-    let mut result = u.lambda(d)?.result;
-    while let Type::Refined(parent, ..) = *u.ty(result) {
-        result = parent;
-    }
-    u.class_symbol(result)
-}
-
-/// The class of binary name `binary` that type `t` mentions, or a base class of one, through
-/// aliases and opaque types.
-fn class_in(u: &mut Universe, t: TypeId, binary: &str, depth: u32) -> Option<SymbolId> {
-    let depth = depth.checked_sub(1)?;
-    let mut syms = Vec::new();
-    u.for_each_part(t, &mut |u, x| syms.extend(u.sym_of(x)));
-    for s in syms {
-        if u.is_class(s) {
-            let base = u.linearization(s).into_iter().find(|&b| u.binary_name(b) == binary);
-            if base.is_some() {
-                return base;
-            }
-        }
-        if u.is_type_symbol(s) && !u.is_class(s) {
-            let info = u.opaque_alias(s).unwrap_or_else(|| u.info(s));
-            if let Some(c) = class_in(u, info, binary, depth) {
-                return Some(c);
-            }
-        }
-    }
-    None
-}
-
-fn prim_name(c: char) -> &'static str {
-    match c {
-        'z' => "Boolean",
-        'c' => "Char",
-        'b' => "Byte",
-        's' => "Short",
-        'i' => "Int",
-        'j' => "Long",
-        'f' => "Float",
-        'd' => "Double",
-        _ => "?",
-    }
-}
-
-fn upper_bound(u: &Universe, b: TypeId) -> TypeId {
-    u.bounds(b).map_or(b, |(_, hi)| hi)
-}
-
-/// `t` with references to the type parameters of polymorphic types `bounds` replaced by their
-/// upper bounds, as erasure sees them, through bounds of bounds, as `DD[Y] <: CC[Y]` by
-/// `CC[X] <: Iterable[X]`; a parameter within its own bound, as `A <: Comparable[A]`, is kept.
-fn bounded(u: &mut Universe, t: TypeId, bounds: &[(Binder, Vec<TypeId>)]) -> TypeId {
-    bounded_outside(u, t, bounds, &mut Vec::new())
-}
-
-/// `bounded` of `t` within the bounds of the parameters `entered`, which it keeps.
-fn bounded_outside(
-    u: &mut Universe,
-    t: TypeId,
-    bounds: &[(Binder, Vec<TypeId>)],
-    entered: &mut Vec<(Binder, u32)>,
-) -> TypeId {
-    u.map_type(t, &mut |u, x| {
-        let (b, i) = u.param_ref(x)?;
-        let his = &bounds.iter().find(|(binder, _)| *binder == b)?.1;
-        let hi = *his.get(i as usize)?;
-        if entered.contains(&(b, i)) {
-            return Some(x);
-        }
-        entered.push((b, i));
-        let bounded = bounded_outside(u, hi, bounds, entered);
-        entered.pop();
-        Some(bounded)
-    })
-}
-
-/// Type `t` of a method's signature as erasure sees it: a reference to a type parameter of
-/// polymorphic types `bounds` as its upper bound, one within `t` as a wildcard of that bound.
-fn to_erase(u: &mut Universe, t: TypeId, bounds: &[(Binder, Vec<TypeId>)]) -> TypeId {
-    if u.param_ref(t).is_some() {
-        return bounded(u, t, bounds);
-    }
-    u.map_type(t, &mut |u, x| {
-        u.param_ref(x)?;
-        let hi = bounded(u, x, bounds);
-        Some(u.intern_type(Type::Bounds(tasty::NOTHING, hi)))
-    })
 }
 
 /// The binders of the method types of method `s`'s type if `terms`, else of its poly types,

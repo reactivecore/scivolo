@@ -1,4 +1,4 @@
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
@@ -8,7 +8,7 @@ impl Typer<'_> {
     /// Makes the types of all trees, and of closures' and signature polymorphic instances'
     /// symbols, fully defined; `Err` with the refusals by the span of the tree or closure they lie
     /// in, without a span if a local symbol escaped into the bound of a type variable.
-    pub fn zonk_trees(&mut self) -> Result<(), Vec<(Span, &'static str)>> {
+    pub fn zonk_trees(&mut self) -> Result<(), Vec<(Span, Refusal)>> {
         let mut refused = Vec::new();
         let spans = self.closure_spans();
         for s in self.syms.closure_syms.clone() {
@@ -33,14 +33,14 @@ impl Typer<'_> {
         }
 
         if self.constraint.escaped() {
-            refused.push((Span::NONE, "local type escaping through a type variable"));
+            refused.push((Span::NONE, Refusal::gap("local type escaping through a type variable")));
         }
         if refused.is_empty() { Ok(()) } else { Err(refused) }
     }
 
     /// Makes the types of tree `root` and the trees under it fully defined, as `zonk_trees` does
     /// for all trees.
-    pub fn zonk_subtree(&mut self, root: TNodeId) -> Result<(), &'static str> {
+    pub fn zonk_subtree(&mut self, root: TNodeId) -> Result<(), Refusal> {
         let mut todo = vec![root];
         while let Some(id) = todo.pop() {
             self.zonk_tree(id)?;
@@ -51,7 +51,7 @@ impl Typer<'_> {
 
     /// Makes the type of tree `id` fully defined, and the info of the symbol it defines if it is a
     /// bind or a signature polymorphic instance.
-    fn zonk_tree(&mut self, id: TNodeId) -> Result<(), &'static str> {
+    fn zonk_tree(&mut self, id: TNodeId) -> Result<(), Refusal> {
         if let Some(t) = self.tpd.get(id).tpe {
             self.fully_defined(t)?;
             let t = self.types().zonk_kept(t);
@@ -78,7 +78,7 @@ impl Typer<'_> {
             if super::deskolemize::has_skolem(self.u, info) {
                 match super::deskolemize::skolems_widened(self.u, info).filter(|_| bind) {
                     Some(info) => self.u.set_info(s, info),
-                    None => return Err("skolem in the type of a definition"),
+                    None => return Err(Refusal::gap("skolem in the type of a definition")),
                 }
             }
         }

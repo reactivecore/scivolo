@@ -3,7 +3,7 @@
 //! Context bounds of polymorphic functions as evidence parameters (dotty's `elimContextBounds`
 //! of a `PolyFunction`, `addEvidenceParams` of a `PolyFunctionApply`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
@@ -139,7 +139,7 @@ impl Typer<'_> {
         id: NodeId,
         targs: List,
         fun: NodeId,
-    ) -> Result<(List, NodeId, Span), &'static str> {
+    ) -> Result<(List, NodeId, Span), Refusal> {
         let unchanged = (targs, fun, self.ast.span(id));
         let Tree::Function { args, body, mods: None, .. } = *self.ast.tree(fun) else { return Ok(unchanged) };
         let (targs, evidence) = self.poly_evidence(targs);
@@ -147,7 +147,9 @@ impl Typer<'_> {
             return Ok(unchanged);
         }
         let fun = match self.evidence_fit(&evidence, args) {
-            Fit::Before => return Err("polymorphic function whose parameters refer to its evidence"),
+            Fit::Before => {
+                return Err(Refusal::gap("polymorphic function whose parameters refer to its evidence"));
+            }
             Fit::Joined => {
                 let mut params = evidence;
                 for p in self.ast.items(args).to_vec() {

@@ -29,7 +29,7 @@ impl Narrowing {
             && !syms.is_empty()
             && (t.only_against_wildcards(tpe, sel, &syms) || t.has_unapplied_bases(sel))
         {
-            t.known_pattern_types.extend(syms);
+            t.pattern.known_types.extend(syms);
             return tpe;
         }
         if !pattern || syms.is_empty() || t.is_top(sel) || has_top_alternative(t, sel) {
@@ -41,7 +41,7 @@ impl Narrowing {
         }
         let Some(sel) = constrained_selector(t, tpe, sel) else {
             if t.bound_by_variant_args(tpe, sel, &syms) {
-                t.known_pattern_types.extend(syms);
+                t.pattern.known_types.extend(syms);
             } else if t.gadt.cases > 0 && !nested_wildcards(t, sel) {
                 self.by_bound_types(t, (tpe, sel), &syms);
             }
@@ -93,7 +93,7 @@ impl Narrowing {
             };
             let info = t.u.intern_type(info);
             t.u.set_info(s, info);
-            t.known_pattern_types.insert(s);
+            t.pattern.known_types.insert(s);
         }
         tpe
     }
@@ -107,7 +107,7 @@ impl Narrowing {
         constrain_pattern_type(t, pat, sel);
         t.gadt.bind(syms);
         let registered: Vec<SymbolId> = syms.iter().copied().filter(|&s| t.u.gadt().contains(s)).collect();
-        t.known_pattern_types.extend(registered);
+        t.pattern.known_types.extend(registered);
     }
 }
 

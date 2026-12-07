@@ -55,7 +55,7 @@ fn reduce(l: &mut Lower, t: TNodeId, owner: SymbolId) -> Result<()> {
     let result = if bindings.is_empty() { reduced } else { l.block(&bindings, reduced, Span::NONE) };
     if inlined {
         let call = l.tpd.span(t);
-        l.inlined_spans.insert(t, call);
+        l.inlined.spans.insert(t, call);
     }
     l.copy_node(t, result);
     l.tpd.get_mut(t).span = span;
@@ -65,7 +65,7 @@ fn reduce(l: &mut Lower, t: TNodeId, owner: SymbolId) -> Result<()> {
 /// Whether `t`, past ascriptions, was the expansion of an `Inlined` tree without bindings.
 fn expanded_without_bindings(l: &Lower, t: TNodeId) -> bool {
     match *l.tpd.tree(t) {
-        _ if l.inlined_spans.contains_key(&t) => true,
+        _ if l.inlined.spans.contains_key(&t) => true,
         Tree::Typed { expr, .. } => expanded_without_bindings(l, expr),
         _ => false,
     }
