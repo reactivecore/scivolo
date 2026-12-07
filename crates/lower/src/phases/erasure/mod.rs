@@ -4,6 +4,7 @@
 //! expected there and adapted to it (`adapt.rs`).
 
 mod calls;
+mod class_literals;
 pub(super) mod class_parents;
 pub(super) mod erased_defs;
 mod generic_arrays;
@@ -165,9 +166,9 @@ pub fn typed(l: &mut Lower, t: TNodeId, pt: Option<&Erased>) -> Result<TNodeId> 
             None
         }
         Tree::Try { expr, cases, finalizer } => Some(typed_try(l, t, (expr, cases, finalizer), pt)?),
-        Tree::ClassLiteral { .. } => {
+        Tree::ClassLiteral { tpe } => {
             l.tpd.get_mut(t).span = syntax::ast::Span::NONE;
-            None
+            Some(Tree::ClassLiteral { tpe: class_literals::erased_class_literal(l, tpe) })
         }
         _ => None,
     };

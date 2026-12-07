@@ -113,7 +113,7 @@ impl Typer<'_> {
 pub fn is_stable_member(u: &mut Universe, s: SymbolId) -> bool {
     let sym = u.symbol(s);
     match sym.kind {
-        Kind::Param if sym.flags.has(tasty::tags::INLINE) => false,
+        Kind::Param if sym.flags.has(tasty::tags::INLINE) || sym.flags.has(tasty::tags::MUTABLE) => false,
         Kind::Param => {
             let info = u.info(s);
             u.by_name(info).is_none()

@@ -55,9 +55,17 @@ impl Typer<'_> {
             Err(what) => return self.unsupported(id, what),
         };
         let (a, b) = (self.tpd.tpe(thenp), self.tpd.tpe(elsep));
-        let tpe = self.u.lub_in(a, b, &mut self.constraint);
+        let tpe = self.branch_lub(a, b);
         let (thenp, elsep) = (self.gadt_adapted(thenp, tpe), self.gadt_adapted(elsep, tpe));
         self.tpd.node(T::If { cond, thenp, elsep, inline }, span, Some(tpe), None)
+    }
+
+    /// Determines the least upper bound of branch types `a` and `b` of an `if`, `match` or `try`,
+    /// the unit's type members they name completed first, as `type Result = Late` declared after
+    /// `if c then this else seenFrom(s)`.
+    pub fn branch_lub(&mut self, a: TypeId, b: TypeId) -> TypeId {
+        self.complete_named_type_members(a, b);
+        self.u.lub_in(a, b, &mut self.constraint)
     }
 
     /// Reports `what` at `span` unless `ctx` is in an inline method (dotty's

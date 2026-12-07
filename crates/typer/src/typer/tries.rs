@@ -100,7 +100,7 @@ impl Typer<'_> {
         }
         let tpe = match typed_cases.is_empty() {
             true => expr_tpe,
-            false => types.iter().fold(NOTHING, |acc, &t| self.u.lub_in(acc, t, &mut self.constraint)),
+            false => types.iter().fold(NOTHING, |acc, &t| self.branch_lub(acc, t)),
         };
         let unit = crate::defn::type_ref(self.u, self.defn.unit);
         let finalizer_ctx = self.finalizer_ctx(expr, typed_cases, ctx);

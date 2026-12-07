@@ -120,7 +120,8 @@ fieldlambdas	passed
 fieldvarhandles	link failed as dotty		
 formats	passed		
 forwardaliases	passed		
-functionsxxl	passed		
+functionsxxl	passed
+gadtprimcast	passed
 gadtviewmember	passed		
 gcstress	passed		
 genericarrays	wrong output as dotty		
@@ -239,7 +240,9 @@ nullsingletoncasts	passed
 objects	passed		
 objectvarlambda	passed		
 ofdims	passed		
-opaquealiases	passed		
+opaquealiases	passed
+opaqueclassof	wrong output as dotty
+opaqueclassofinline	passed
 opaqueinlines	passed		
 opaquematch	passed		
 opaqueprefix	passed		
