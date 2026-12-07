@@ -4,8 +4,8 @@
 //! Two methods of a class that match (dotty's `Checking.checkNoDoubleDeclaration`) and dotty's
 //! `DoubleDefinition` (E120) for them.
 
-use super::super::Typer;
 use super::super::shown_types::is_concrete_part;
+use super::super::{Refusal, Typer};
 use super::OverrideChecks;
 use crate::symbols::Syms;
 use syntax::ast::Span;
@@ -27,6 +27,9 @@ const SHOWN_MODIFIERS: f::FlagSet = f::PRIVATE
     .or(f::EXTENSION_METHOD)
     .or(f::MACRO);
 
+/// The refusal of two matching methods whose message is not certain.
+const DOUBLE_DEFINITION: Refusal = Refusal::gap("double definition");
+
 /// What dotty's message adds when the two methods have the same erased signature.
 const TARGET_NAME_HINT: &str =
     "\n\nConsider adding a @targetName annotation to one of the conflicting definitions\nfor disambiguation.";
@@ -40,7 +43,7 @@ impl OverrideChecks {
         &self,
         t: &mut Typer<'_>,
         own: &[SymbolId],
-    ) -> Result<Vec<(Span, Message)>, &'static str> {
+    ) -> Result<Vec<(Span, Message)>, Refusal> {
         let defs: Vec<SymbolId> = own.iter().copied().filter(|&d| t.u.symbol(d).kind == Kind::Def).collect();
         defs.iter().for_each(|&d| t.complete_erased_classes(d));
         let mut errors = Vec::new();
@@ -56,14 +59,14 @@ impl OverrideChecks {
                     && !super::is_erroneous(t, b)
                 {
                     if [a, b].iter().any(|&m| t.u.erased_method_value(m) != t.u.erased_method(m)) {
-                        return Err("double definition");
+                        return Err(DOUBLE_DEFINITION);
                     }
                     let synthetic = t.syms.flags_of(a).is(f::SYNTHETIC);
                     let (decl, previous) = if synthetic { (b, a) } else { (a, b) };
-                    errors.push(self.double_definition_error(t, decl, previous).ok_or("double definition")?);
+                    errors.push(self.double_definition_error(t, decl, previous).ok_or(DOUBLE_DEFINITION)?);
                 }
                 if has_default_args(&t.syms, a) && has_default_args(&t.syms, b) {
-                    return Err("overloads with default arguments");
+                    return Err(Refusal::gap("overloads with default arguments"));
                 }
             }
         }

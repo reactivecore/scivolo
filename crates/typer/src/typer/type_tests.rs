@@ -7,7 +7,7 @@
 use super::dependent_results::has_wildcard;
 use super::implicits::CLASS_TAG_GAPS;
 use super::patterns::MAX_ALIAS_STEPS;
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::defn::{CLASS_TAG, TYPE_TEST};
 use crate::tpd::{TNodeId, Tree as T};
@@ -29,7 +29,7 @@ impl Typer<'_> {
         tpe: TypeId,
         pt: Pt,
         ctx: Ctx,
-    ) -> Result<Option<TNodeId>, &'static str> {
+    ) -> Result<Option<TNodeId>, Refusal> {
         let Pt::Type(p) = pt else { return Ok(None) };
         let dealiased = self.dealiased(tpe);
         let tycon = self.u.applied(dealiased).map_or(dealiased, |(tycon, _)| tycon);
@@ -53,7 +53,7 @@ impl Typer<'_> {
                     break;
                 }
                 Err(r) if r.is_misfit() || CLASS_TAG_GAPS.contains(&r) => {}
-                Err(r) => return Err(r.text),
+                Err(r) => return Err(r),
             }
         }
         let Some(tag) = found else { return Ok(None) };
@@ -75,7 +75,7 @@ impl Typer<'_> {
         own: TypeId,
         sel: TypeId,
         ctx: Ctx,
-    ) -> Result<TNodeId, &'static str> {
+    ) -> Result<TNodeId, Refusal> {
         let span = self.ast.span(id);
         if !self.is_testable_type(own) {
             let expr = self.ast.node(Tree::TypeTree);
@@ -87,7 +87,7 @@ impl Typer<'_> {
                 return Ok(tagged);
             }
             if !self.is_erased_test_type(own) {
-                return Err("extractor of a type that needs a type test");
+                return Err(Refusal::gap("extractor of a type that needs a type test"));
             }
             self.warn_unchecked_type_test(Pt::Type(sel), own, span);
         }

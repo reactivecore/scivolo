@@ -6,7 +6,8 @@
 //! `typedOpAssign`).
 
 use super::implicits::Goal;
-use super::{Pt, Typer};
+use super::lift::LIFTING;
+use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
@@ -109,12 +110,7 @@ impl Typer<'_> {
 
     /// Assignment target `lhs` with the prefix of its selection and the arguments of its call
     /// lifted (dotty's `liftAssigned` with `LiftComplex`).
-    fn lift_assigned(
-        &mut self,
-        defs: &mut Vec<TNodeId>,
-        lhs: TNodeId,
-        ctx: Ctx,
-    ) -> Result<TNodeId, &'static str> {
+    fn lift_assigned(&mut self, defs: &mut Vec<TNodeId>, lhs: TNodeId, ctx: Ctx) -> Result<TNodeId, Refusal> {
         let span = self.tpd.span(lhs);
         let (tpe, sym) = (self.tpd.get(lhs).tpe, self.tpd.sym(lhs));
         match *self.tpd.tree(lhs) {
@@ -123,7 +119,7 @@ impl Typer<'_> {
                 if lifted == qualifier {
                     return Ok(lhs);
                 }
-                let sym = sym.ok_or("lifting")?;
+                let sym = sym.ok_or(LIFTING)?;
                 let site = self.tpd.tpe(lifted);
                 let tpe = self.ref_type(Some(site), sym);
                 Ok(self.tpd.node(T::Select { qualifier: lifted, name }, span, Some(tpe), Some(sym)))
@@ -132,11 +128,11 @@ impl Typer<'_> {
                 let fun_tpe = self.tpd.tpe(fun);
                 let info = self.method_info(fun_tpe).unwrap_or(fun_tpe);
                 let Some(params) = self.u.method(info).map(|m| m.params.to_vec()) else {
-                    return Err("lifting");
+                    return Err(LIFTING);
                 };
                 let items = self.tpd.items(args).to_vec();
                 if items.len() != params.len() {
-                    return Err("assignment operator on a call with repeated arguments");
+                    return Err(Refusal::gap("assignment operator on a call with repeated arguments"));
                 }
                 let fun = match *self.tpd.tree(fun) {
                     T::TypeApply { fun: select, args: targs } => {
@@ -152,7 +148,7 @@ impl Typer<'_> {
                         )
                     }
                     T::Select { .. } => self.lift_assigned(defs, fun, ctx)?,
-                    _ => return Err("assignment operator on a complex call"),
+                    _ => return Err(Refusal::gap("assignment operator on a complex call")),
                 };
                 let mut arg_defs = Vec::new();
                 let lifted = self.lift_args(&mut arg_defs, &params, &items, true, ctx);
@@ -166,7 +162,7 @@ impl Typer<'_> {
 
     /// Whether the type of `qual` has a term member `name`, possibly after an implicit
     /// conversion.
-    fn has_member(&mut self, qual: TNodeId, name: &str, ctx: Ctx) -> Result<bool, &'static str> {
+    fn has_member(&mut self, qual: TNodeId, name: &str, ctx: Ctx) -> Result<bool, Refusal> {
         let tpe = self.tpd.tpe(qual);
         let tpe = self.widen_if_unstable(tpe);
         let members = self.type_members(tpe, name);
@@ -179,7 +175,7 @@ impl Typer<'_> {
             {
                 return Ok(true);
             }
-            return Err("extension method");
+            return Err(Refusal::gap("extension method"));
         }
         let before = self.constraint.attempt();
         let converted = self.converted(qual, Goal::Member(name), ctx);

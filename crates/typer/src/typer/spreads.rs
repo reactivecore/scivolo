@@ -5,7 +5,7 @@
 //! `<special-ops>.spread[T](xs)` in the sequence literal while typing, a `VarArgsBuilder` call
 //! chain once the unit is typed (dotty's `flattenSpreads`).
 
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::defn::ARRAY;
 use crate::tpd::{TNodeId, Tree as T};
@@ -93,8 +93,10 @@ impl Typer<'_> {
 
     /// `VarArgsBuilder.ofT(n + xs.length + ...).add(x).addSeq(xs)...result()` for sequence
     /// literal `seq` with spreads, typed in `ctx`.
-    fn spreads_flattened(&mut self, seq: TNodeId, ctx: Ctx) -> Result<TNodeId, &'static str> {
-        let T::SeqLiteral { elems, elemtpt } = *self.tpd.tree(seq) else { return Err("spread") };
+    fn spreads_flattened(&mut self, seq: TNodeId, ctx: Ctx) -> Result<TNodeId, Refusal> {
+        let T::SeqLiteral { elems, elemtpt } = *self.tpd.tree(seq) else {
+            return Err(Refusal::gap("spread"));
+        };
         let elems = self.tpd.items(elems).to_vec();
         let span = self.tpd.span(seq).to_synthetic();
         let elem = self.tpd.tpe(elemtpt);
@@ -155,7 +157,7 @@ impl Typer<'_> {
         }
         let zonked = self.zonk_trees();
         match refused.is_some() || self.diags.error_count() != errors || zonked.is_err() {
-            true => Err("spread the typer cannot flatten"),
+            true => Err(Refusal::gap("spread the typer cannot flatten")),
             false => Ok(typed),
         }
     }

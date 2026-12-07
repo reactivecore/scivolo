@@ -3,8 +3,8 @@
 //! The function part of an application with its prefix and arguments lifted into local values
 //! (dotty's `Lifter.liftApp`).
 
-use super::super::Typer;
-use super::Lifter;
+use super::super::{Refusal, Typer};
+use super::{LIFTING, Lifter};
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::{NameId, TypeId};
 
@@ -13,7 +13,7 @@ impl Lifter {
     /// arguments unless a literal, `this`, `new` or an idempotent reference, the arguments of a
     /// partial application lifted, and the statements of a block moved to the definitions
     /// (dotty's `liftApp`, `liftPrefix`); `Err` for another function tree.
-    pub fn app(&mut self, t: &mut Typer, f: TNodeId) -> Result<TNodeId, &'static str> {
+    pub fn app(&mut self, t: &mut Typer, f: TNodeId) -> Result<TNodeId, Refusal> {
         let span = t.tpd.span(f);
         match *t.tpd.tree(f) {
             T::Apply { fun, args } => {
@@ -23,7 +23,7 @@ impl Lifter {
                 let Some((params, binder, result)) =
                     t.u.method(info).map(|m| (m.params.to_vec(), m.binder, m.result))
                 else {
-                    return Err("lifting of a call of a function value");
+                    return Err(FUNCTION_VALUE_CALL);
                 };
                 let args = t.tpd.items(args).to_vec();
                 let lifted_args: Vec<TNodeId> =
@@ -39,7 +39,7 @@ impl Lifter {
                         t.applied_result(result, (binder, &names), method, &types)
                     }
                     true => t.tpd.tpe(f),
-                    false => result_of(t, lifted).ok_or("lifting of a call of a function value")?,
+                    false => result_of(t, lifted).ok_or(FUNCTION_VALUE_CALL)?,
                 };
                 Ok(t.build().apply(lifted, &lifted_args, tpe, span))
             }
@@ -67,13 +67,13 @@ impl Lifter {
                     if t.dynamic.structural.contains(&f) {
                         return Ok(f);
                     }
-                    t.poly_apply_info(tpe).ok_or("lifting")?;
+                    t.poly_apply_info(tpe).ok_or(LIFTING)?;
                     if t.is_idempotent_expr(qualifier) {
                         return Ok(f);
                     }
                     let lifted = self.lift(t, qualifier, "");
                     let site = t.tpd.tpe(lifted);
-                    return t.poly_apply(lifted, site, span).ok_or("lifting");
+                    return t.poly_apply(lifted, site, span).ok_or(LIFTING);
                 };
                 let defaults = t.has_defaults(sym);
                 let keep = match *t.tpd.tree(qualifier) {
@@ -91,10 +91,13 @@ impl Lifter {
             }
             T::New { .. } => Ok(f),
             T::Ident { .. } => Ok(self.lift(t, f, "")),
-            _ => Err("lifting of another function tree"),
+            _ => Err(Refusal::gap("lifting of another function tree")),
         }
     }
 }
+
+/// The refusal of a call of a function value whose prefix or arguments need lifting.
+const FUNCTION_VALUE_CALL: Refusal = Refusal::gap("lifting of a call of a function value");
 
 /// The result type of method reference `f`.
 fn result_of(t: &mut Typer, f: TNodeId) -> Option<TypeId> {
