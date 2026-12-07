@@ -103,6 +103,9 @@ impl Host for Typer<'_> {
         if let Some(&ctx) = self.spread_ctxs.get(&original) {
             self.spread_ctxs.insert(copy, ctx);
         }
+        if self.quote_bodies.contains(&original) {
+            self.quote_bodies.push(copy);
+        }
     }
 
     fn summon(
