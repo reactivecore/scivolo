@@ -3,9 +3,18 @@
 
 use super::find_ref::{AMBIGUOUS_REFERENCE, Name, Prec};
 use super::idents::Found;
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Level, LevelId, Mode};
 use tasty::{Kind, SymbolId};
+
+/// The refusal of a name that refers to a constructor proxy, `K` of `new K(...)`.
+pub const CONSTRUCTOR_PROXY: Refusal = Refusal::gap("constructor proxy");
+
+/// The refusal of a name that refers to the constructor proxy of an exported class.
+pub const EXPORTED_PROXY: Refusal = Refusal::gap("constructor proxy of an exported class");
+
+/// The refusal of a constructor proxy that shadows a term outside (dotty's E177).
+pub const SHADOWING_PROXY: Refusal = Refusal::gap("constructor proxy shadowing a term");
 
 impl Typer<'_> {
     /// Checks term `name` against the constructor proxies of `classes`, which import level `l`
@@ -23,7 +32,7 @@ impl Typer<'_> {
         name: Name,
         prec: Prec,
         ctx: Ctx,
-    ) -> Result<Option<Found>, &'static str> {
+    ) -> Result<Option<Found>, Refusal> {
         if !classes.iter().any(|&c| self.needs_constructor_proxies(c)) {
             return Ok(None);
         }
@@ -46,17 +55,15 @@ impl Typer<'_> {
     /// - otherwise the proxy, `new K(...)`: "constructor proxy".
     pub fn proxy_or_shadowed(
         &mut self,
-        outer: Option<Result<Option<Found>, &'static str>>,
+        outer: Option<Result<Option<Found>, Refusal>>,
         ctx: Ctx,
-    ) -> Result<Option<Found>, &'static str> {
+    ) -> Result<Option<Found>, Refusal> {
         match outer {
             Some(Ok(Some(f))) if !ctx.mode.is(Mode::APPLIED_NAME) && !self.in_empty_package(&f) => {
                 Ok(Some(f))
             }
-            Some(Ok(Some(f))) if self.shadows_proxy(&f, ctx) => Err("constructor proxy shadowing a term"),
-            Some(Ok(_) | Err("constructor proxy" | "constructor proxy of an exported class")) | None => {
-                Err("constructor proxy")
-            }
+            Some(Ok(Some(f))) if self.shadows_proxy(&f, ctx) => Err(SHADOWING_PROXY),
+            Some(Ok(_) | Err(CONSTRUCTOR_PROXY | EXPORTED_PROXY)) | None => Err(CONSTRUCTOR_PROXY),
             Some(Err(what)) => Err(what),
         }
     }

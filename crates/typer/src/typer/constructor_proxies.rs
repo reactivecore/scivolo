@@ -98,7 +98,7 @@ impl Typer<'_> {
         let members = self.type_members(qual_tpe, &text);
         let exported = members.iter().any(|&s| self.is_exported_type(s));
         if exported && !members.iter().any(|&s| self.is_exported_class(s)) {
-            return Some(self.unsupported(id, "constructor proxy of an exported class"));
+            return Some(self.unsupported(id, super::imported_proxies::EXPORTED_PROXY));
         }
         let class = |t: &mut Self, c| t.u.symbol(c).kind == Kind::Class || t.is_exported_class(c);
         let classes: Vec<SymbolId> = members.into_iter().filter(|&c| class(self, c)).collect();

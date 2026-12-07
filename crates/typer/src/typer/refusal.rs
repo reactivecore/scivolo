@@ -92,6 +92,12 @@ impl From<Refusal> for &'static str {
     }
 }
 
+impl AsRef<str> for Refusal {
+    fn as_ref(&self) -> &str {
+        self.text
+    }
+}
+
 /// A refusal recorded for the user (`Typer::unsupported`): where, its text, and its kind.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Recorded {

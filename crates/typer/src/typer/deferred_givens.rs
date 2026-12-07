@@ -4,7 +4,7 @@
 //! Deferred givens: `given T = deferred` in a trait, abstract, and its implementation found by
 //! implicit search in each class that inherits it first (dotty's `implementDeferredGivens`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::ctx::{Ctx, Level};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::flags::{self as f, FlagSet};
@@ -79,7 +79,7 @@ impl Typer<'_> {
         ctx: Ctx,
         cctx: Ctx,
         span: Span,
-    ) -> Result<Vec<TNodeId>, &'static str> {
+    ) -> Result<Vec<TNodeId>, Refusal> {
         if self.u.is_trait(cls) {
             return Ok(Vec::new());
         }
@@ -115,8 +115,8 @@ impl Typer<'_> {
         dcl: SymbolId,
         (ctx, cctx): (Ctx, Ctx),
         span: Span,
-    ) -> Result<Option<TNodeId>, &'static str> {
-        let owner = self.u.symbol(dcl).owner.ok_or("deferred given")?;
+    ) -> Result<Option<TNodeId>, Refusal> {
+        let owner = self.u.symbol(dcl).owner.ok_or(Refusal::gap("deferred given"))?;
         let target = self.seen_from_class(dcl, cls);
         let accessors: Vec<(String, SymbolId)> = (self.u.decls(cls).unwrap_or_default().into_iter())
             .filter(|&a| self.syms.flags_of(a).is_all_of(f::PARAM_ACCESSOR.or(f::GIVEN)))
@@ -137,7 +137,7 @@ impl Typer<'_> {
             return Ok(None);
         }
         self.anchor_params(rhs, &ids, cls, cctx);
-        let flags = self.syms.flags.get(&dcl).ok_or("deferred given of a library trait")?;
+        let flags = self.syms.flags.get(&dcl).ok_or(Refusal::gap("deferred given of a library trait"))?;
         let flags = flags.and_not(f::HAS_DEFAULT.or(f::DEFERRED)).or(f::FINAL).or(f::OVERRIDE);
         let sym = self.syms.define(self.u, self.names, &name, Kind::Val, cls, flags);
         self.u.set_info(sym, target);

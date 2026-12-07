@@ -45,7 +45,7 @@ impl Typer<'_> {
             };
             let name = self.u.full_name(class);
             if REFUSED.contains(&name.as_str()) && !(self.u.is_tasty_only() && self.may_be_native(sym)) {
-                self.unsupported(annot, &format!("annotation @{name}"));
+                self.unsupported(annot, format!("annotation @{name}"));
                 continue;
             }
             self.check_java_annotation_args(annot, class);

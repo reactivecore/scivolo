@@ -3,13 +3,14 @@
 //! What a simple name refers to (dotty's `findRef`): the context chain searched outward, a
 //! found binding checked against what outer levels bind with lower or equal precedence.
 
-use super::Typer;
 use super::idents::Found;
+use super::imported_proxies::{CONSTRUCTOR_PROXY, EXPORTED_PROXY, SHADOWING_PROXY};
+use super::{Refusal, Typer};
 use crate::ctx::{Ctx, Level, LevelId, Mode};
 use tasty::{Kind, Type};
 
 /// The refusal of a name two bindings of the same precedence give.
-pub const AMBIGUOUS_REFERENCE: &str = "ambiguous reference";
+pub const AMBIGUOUS_REFERENCE: Refusal = Refusal::gap("ambiguous reference");
 
 /// The precedence of a binding (dotty's `BindingPrec`), lowest first.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -55,7 +56,7 @@ impl Typer<'_> {
     /// `Err` names the refused case: an ambiguous reference, a member of an intersection type,
     /// or a constructor proxy (`C(...)` for a class without `apply`) and the proxy of an exported
     /// class.
-    pub fn find_ref(&mut self, name: &str, is_type: bool, ctx: Ctx) -> Result<Option<Found>, &'static str> {
+    pub fn find_ref(&mut self, name: &str, is_type: bool, ctx: Ctx) -> Result<Option<Found>, Refusal> {
         self.find_ref_with(name, is_type, ctx, None)
     }
 
@@ -67,7 +68,7 @@ impl Typer<'_> {
         is_type: bool,
         ctx: Ctx,
         mut alts: Option<&mut Vec<Found>>,
-    ) -> Result<Option<Found>, &'static str> {
+    ) -> Result<Option<Found>, Refusal> {
         let name = Name { text: name, is_type };
         let mut prev: Option<Hit> = None;
         let mut unimported = Vec::new();
@@ -92,7 +93,7 @@ impl Typer<'_> {
                         {
                             let prefix = crate::defn::owner_prefix(self.u, owner);
                             if self.needs_joint_ref(prefix, name.text, ctx) {
-                                return Err("intersection member of an intersected type");
+                                return Err(Refusal::gap("intersection member of an intersected type"));
                             }
                         }
                         let classes = self.defined(l, Name { is_type: true, ..name }, ctx).map(|f| f.syms);
@@ -112,7 +113,7 @@ impl Typer<'_> {
                             let found =
                                 outer.map(|o| self.find_ref(name.text, false, Ctx { level: o, ..ctx }));
                             if !matches!(found, Some(Ok(Some(_)))) {
-                                return Err("constructor proxy");
+                                return Err(CONSTRUCTOR_PROXY);
                             }
                         }
                         if !name.is_type && proxy && !ctx.mode.is(Mode::EXTENSION_METHOD) {
@@ -126,11 +127,13 @@ impl Typer<'_> {
                                     let shadows =
                                         prev.as_ref().is_some_and(|h| self.shadows_proxy(&h.found, ctx));
                                     return Err(match shadows {
-                                        true => "constructor proxy shadowing a term",
-                                        false => "constructor proxy",
+                                        true => SHADOWING_PROXY,
+                                        false => CONSTRUCTOR_PROXY,
                                     });
                                 }
-                                (true, false) => return Err("constructor proxy and an imported term"),
+                                (true, false) => {
+                                    return Err(Refusal::gap("constructor proxy and an imported term"));
+                                }
                                 _ => {}
                             }
                             let outer = self.levels.outer(l);
@@ -204,7 +207,7 @@ impl Typer<'_> {
                             .or_else(|| term.then(|| self.wild_import_ref(i, name.text, true)).flatten());
                         let classes = types.map(|f| f.syms).unwrap_or_default();
                         if classes.iter().any(|&s| self.is_exported_class(s)) {
-                            return Err("constructor proxy of an exported class");
+                            return Err(EXPORTED_PROXY);
                         }
                         if prev.is_none()
                             && let Some(shadowed) = self.imported_proxy(l, &classes, name, prec, ctx)?
@@ -228,7 +231,7 @@ impl Typer<'_> {
         hit: Hit,
         l: LevelId,
         name: Name,
-    ) -> Result<crate::typer::idents::Found, &'static str> {
+    ) -> Result<crate::typer::idents::Found, Refusal> {
         let Some(prev) = prev else { return Ok(hit.found) };
         if self.same_ref(&prev.found, &hit.found) || prev.scope == hit.scope && hit.prec.beats(prev.prec) {
             return Ok(hit.found);

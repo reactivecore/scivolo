@@ -3,7 +3,8 @@
 //! The companion objects holding the default getters of constructors (dotty's
 //! `findDefaultGetter`).
 
-use super::Typer;
+use super::default_args::DEFAULT_ARGUMENT;
+use super::{Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use tasty::tags::{GIVEN, SYNTHETIC};
@@ -18,20 +19,21 @@ impl Typer<'_> {
         ctor: SymbolId,
         at: syntax::ast::Span,
         ctx: Ctx,
-    ) -> Result<TNodeId, &'static str> {
-        let class = self.u.symbol(ctor).owner.ok_or("default argument")?;
+    ) -> Result<TNodeId, Refusal> {
+        let class = self.u.symbol(ctor).owner.ok_or(DEFAULT_ARGUMENT)?;
         if self.u.symbol(class).owner.is_none() {
-            return Err("default argument");
+            return Err(DEFAULT_ARGUMENT);
         }
-        let module = self.u.companion_module(class).ok_or("default argument without a companion")?;
+        let module =
+            self.u.companion_module(class).ok_or(Refusal::gap("default argument without a companion"))?;
         let new_tpe = self.tpd.tpe(new_tree);
         let new_tpe = self.u.dealias(new_tpe);
-        let class_tpe = self.u.base_type(new_tpe, class).ok_or("default argument")?;
+        let class_tpe = self.u.base_type(new_tpe, class).ok_or(DEFAULT_ARGUMENT)?;
         let tycon = self.u.applied(class_tpe).map_or(class_tpe, |(t, _)| t);
         let prefix = match *self.u.ty(tycon) {
             Type::Sym(prefix, _) => prefix,
             Type::TypeRef(prefix, _) => Some(prefix),
-            _ => return Err("default argument of a class of another type"),
+            _ => return Err(Refusal::gap("default argument of a class of another type")),
         };
         let tpe = self.ref_type(prefix, module);
         Ok(self.ref_(prefix, module, tpe, at, ctx))
