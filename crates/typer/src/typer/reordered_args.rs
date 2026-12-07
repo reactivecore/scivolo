@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Applications.scala
 //! Arguments aligned with the parameters by their names (dotty's `Application.reorder`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use rustc_hash::FxHashMap;
 use syntax::ast::{NodeId, Tree};
 use tasty::{NameId, TypeId};
@@ -29,7 +29,7 @@ impl Typer<'_> {
         args: &[NodeId],
         params: &[(NameId, TypeId)],
         repeated: Option<NameId>,
-    ) -> Result<Option<Aligned>, &'static str> {
+    ) -> Result<Option<Aligned>, Refusal> {
         let named = args.iter().any(|&a| self.arg_name(a).is_some());
         let fits = if repeated.is_some() { args.len() >= params.len() } else { args.len() == params.len() };
         let names: Vec<String> =
@@ -40,14 +40,14 @@ impl Typer<'_> {
             return Ok(None);
         }
         if repeated.is_none() && !named && args.len() > params.len() {
-            return Err(super::report::WRONG_ARITY);
+            return Err(Refusal::failed_trial(super::report::WRONG_ARITY));
         }
         let mut aligned = self.ordered_args(args, &names, repeated.is_some())?;
         if repeated.is_some() && aligned.len() == params.len() + 1 && aligned[params.len()].is_none() {
             aligned.pop();
         }
         if aligned.iter().skip(params.len()).any(Option::is_none) {
-            return Err("missing element of a repeated parameter");
+            return Err(Refusal::gap("missing element of a repeated parameter"));
         }
         Ok(Some(aligned))
     }
@@ -59,7 +59,7 @@ impl Typer<'_> {
         args: &[NodeId],
         names: &[String],
         repeated: bool,
-    ) -> Result<Aligned, &'static str> {
+    ) -> Result<Aligned, Refusal> {
         let mut out = Vec::new();
         let mut i = 0;
         while i < args.len() {
@@ -76,7 +76,7 @@ impl Typer<'_> {
             self.handle_named(&names[out.len().min(names.len())..], &args[i..], named, &mut out)?;
         }
         if out.len() > names.len() && !repeated {
-            return Err("too many arguments");
+            return Err(Refusal::gap("too many arguments"));
         }
         if out.len() < names.len() {
             out.resize(names.len(), None);
@@ -91,7 +91,7 @@ impl Typer<'_> {
         mut args: &[NodeId],
         mut named: FxHashMap<String, NodeId>,
         out: &mut Aligned,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         let mut dropped: Vec<String> = Vec::new();
         let mut missing = false;
         loop {
@@ -120,8 +120,10 @@ impl Typer<'_> {
                     pnames = &pnames[1..];
                     missing = true;
                 }
-                Some(_) => return Err("named argument without a parameter"),
-                None if !dropped.is_empty() || missing => return Err("positional after named argument"),
+                Some(_) => return Err(Refusal::gap("named argument without a parameter")),
+                None if !dropped.is_empty() || missing => {
+                    return Err(Refusal::gap("positional after named argument"));
+                }
                 None => {
                     out.push(Some(a));
                     pnames = pnames.get(1..).unwrap_or(&[]);

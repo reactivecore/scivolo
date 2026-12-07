@@ -5,7 +5,7 @@
 //! those of extractors (dotty's `adaptPatternArgs`).
 
 use super::small_tuples::MAX_TUPLE_ARITY;
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use syntax::ast::{List, NodeId, TName, Tree};
@@ -60,13 +60,13 @@ pub fn adapt_pattern_args(
     t: &mut Typer<'_>,
     args: &[NodeId],
     names: &[String],
-) -> Result<Vec<NodeId>, &'static str> {
+) -> Result<Vec<NodeId>, Refusal> {
     let mut placed = vec![None; names.len()];
     for &a in args {
-        let Some(name) = t.arg_name(a) else { return Err("named and unnamed patterns") };
-        let i = names.iter().position(|n| *n == name).ok_or("named pattern of no element")?;
+        let Some(name) = t.arg_name(a) else { return Err(Refusal::gap("named and unnamed patterns")) };
+        let i = names.iter().position(|n| *n == name).ok_or(Refusal::gap("named pattern of no element"))?;
         if placed[i].replace(a).is_some() {
-            return Err("duplicate named pattern");
+            return Err(Refusal::gap("duplicate named pattern"));
         }
     }
 

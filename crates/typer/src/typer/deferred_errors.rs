@@ -83,7 +83,7 @@ impl Typer<'_> {
         DeferredMarks {
             post_typer: self.late.post_typer.len(),
             ref_checks: self.late.refchecks.len(),
-            val_params: self.val_param_checks.len(),
+            val_params: self.waiting_overrides.val_params.len(),
         }
     }
 

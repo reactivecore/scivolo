@@ -1,7 +1,7 @@
 //! The untyped trees of derived type class instances: type parameters copied from the deriving
 //! class, applied type class and class types.
 
-use super::super::Typer;
+use super::super::{Refusal, Typer};
 use names::nme;
 use syntax::ast::flags as f;
 use syntax::ast::modifiers::Modifiers;
@@ -45,7 +45,7 @@ pub fn param_ident(t: &mut Typer<'_>, p: SymbolId, span: Span) -> NodeId {
 }
 
 /// Makes the definition of a type parameter like class type parameter `p`.
-pub fn param_def_of(t: &mut Typer<'_>, p: SymbolId, span: Span) -> Result<NodeId, &'static str> {
+pub fn param_def_of(t: &mut Typer<'_>, p: SymbolId, span: Span) -> Result<NodeId, Refusal> {
     let name = t.u.symbol(p).name.clone();
     let info = t.u.info(p);
     param_def(t, &name, info, span)
@@ -54,14 +54,14 @@ pub fn param_def_of(t: &mut Typer<'_>, p: SymbolId, span: Span) -> Result<NodeId
 /// Makes the definition of type parameter `name` with info `info`: bounds, or a type lambda
 /// over bounds for a higher-kinded one; refused for bounds that refer to other type parameters,
 /// as in `class C[A, B <: A] derives Eq`.
-pub fn param_def(t: &mut Typer<'_>, name: &str, info: TypeId, span: Span) -> Result<NodeId, &'static str> {
+pub fn param_def(t: &mut Typer<'_>, name: &str, info: TypeId, span: Span) -> Result<NodeId, Refusal> {
     let dependent = t.u.any_part(info, &mut |u, p| match *u.ty(p) {
         Type::Param(..) | Type::Local(..) => true,
         Type::Sym(_, s) => u.symbol(s).kind == Kind::TypeParam,
         _ => false,
     });
     if dependent {
-        return Err("derives clause of a class whose type parameter bounds are dependent");
+        return Err(Refusal::gap("derives clause of a class whose type parameter bounds are dependent"));
     }
 
     let inner = t.u.bounds(info).map_or(info, |(_, hi)| hi);

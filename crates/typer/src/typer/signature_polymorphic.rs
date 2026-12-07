@@ -3,7 +3,7 @@
 //! Calls of the signature polymorphic methods of `MethodHandle` and `VarHandle`, typed by the
 //! types at the call (dotty's `simpleApply` on a signature polymorphic method).
 
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Tree;
 use tasty::{ANY, Type, TypeId};
@@ -18,12 +18,12 @@ impl Typer<'_> {
     /// Refuses named and sequence arguments, an expected type whose wildcards `avoid_wildcards`
     /// refuses or whose type variables cannot be instantiated, and a call applied again or
     /// eta-expanded.
-    pub fn signature_polymorphic_call(&mut self, f: TNodeId, proto: usize) -> Result<TNodeId, &'static str> {
+    pub fn signature_polymorphic_call(&mut self, f: TNodeId, proto: usize) -> Result<TNodeId, Refusal> {
         let Some(m) = self.tpd.sym(f).filter(|&m| self.u.is_signature_polymorphic(m)) else { return Ok(f) };
         let prefix = match *self.u.ty(self.tpd.tpe(f)) {
             Type::Sym(prefix, _) => prefix,
             Type::TermRef(prefix, _) => Some(prefix),
-            _ => return Err("signature polymorphic method of an unexpected reference"),
+            _ => return Err(Refusal::gap("signature polymorphic method of an unexpected reference")),
         };
 
         let (args, ctx) = (self.protos[proto].args.clone(), self.protos[proto].ctx);
@@ -32,7 +32,7 @@ impl Typer<'_> {
         let mut params = Vec::new();
         for (i, &a) in args.iter().enumerate() {
             if self.is_sequence_arg(a) || matches!(self.ast.tree(a), Tree::NamedArg { .. }) {
-                return Err("named or sequence argument of a signature polymorphic method");
+                return Err(Refusal::gap("named or sequence argument of a signature polymorphic method"));
             }
             let arg = match pretyped.get(i) {
                 Some(&Some(arg)) => arg,
@@ -83,7 +83,7 @@ impl Typer<'_> {
 
     /// The result type of an instance of signature polymorphic method `m` at a call expected to
     /// be of `pt`.
-    fn signature_polymorphic_result(&mut self, m: tasty::SymbolId, pt: Pt) -> Result<TypeId, &'static str> {
+    fn signature_polymorphic_result(&mut self, m: tasty::SymbolId, pt: Pt) -> Result<TypeId, Refusal> {
         let info = self.u.info(m);
         let result = self.final_result(info);
         let result = self.strip_null(result);
@@ -95,7 +95,7 @@ impl Typer<'_> {
         let expected = match pt {
             Pt::Any => return Ok(ANY),
             Pt::Type(expected) => self.types().avoid_wildcards(expected, 1)?,
-            _ => return Err("signature polymorphic call applied or eta-expanded"),
+            _ => return Err(Refusal::gap("signature polymorphic call applied or eta-expanded")),
         };
         self.fully_defined_as(expected, true)
     }
@@ -107,7 +107,7 @@ impl Typer<'_> {
     /// instantiates them in the instance's type, as `T` in `id(mh.invoke(x).asInstanceOf[String])`.
     ///
     /// Refuses a cast that is applied or eta-expanded.
-    pub fn signature_polymorphic_cast(&mut self, t: TNodeId, pt: Pt) -> Result<(), &'static str> {
+    pub fn signature_polymorphic_cast(&mut self, t: TNodeId, pt: Pt) -> Result<(), Refusal> {
         let T::Apply { fun, .. } = *self.tpd.tree(t) else { return Ok(()) };
         let Some(instance) = self.tpd.sym(fun) else { return Ok(()) };
         let info = self.u.info(instance);
@@ -121,9 +121,11 @@ impl Typer<'_> {
             Pt::PolyFun(i) => match self.poly_protos[i].pt {
                 Pt::Any => return Ok(()),
                 Pt::Type(expected) => self.types().avoid_wildcards(expected, 1)?,
-                _ => return Err("cast of a signature polymorphic call applied or eta-expanded"),
+                _ => {
+                    return Err(Refusal::gap("cast of a signature polymorphic call applied or eta-expanded"));
+                }
             },
-            _ => return Err("cast of a signature polymorphic call without type arguments"),
+            _ => return Err(Refusal::gap("cast of a signature polymorphic call without type arguments")),
         };
         let binder = self.u.fresh_binder();
         let info = self.u.intern_method(binder, &params, result, false, false);

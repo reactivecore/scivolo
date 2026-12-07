@@ -5,7 +5,7 @@
 //! Selections on small generic tuples (dotty's `trySmallGenericTuple`), their element types, and
 //! the generic tuple types of elements.
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::tpd::TNodeId;
 use tasty::{SymbolId, Type, TypeId, Universe};
 
@@ -72,8 +72,8 @@ impl Typer<'_> {
 
     /// Builds the generic tuple type `A *: B *: EmptyTuple` of `elems` (dotty's
     /// `TypeOps.nestedPairs`).
-    pub fn nested_pairs(&mut self, elems: &[TypeId]) -> Result<TypeId, &'static str> {
-        const MISSING: &str = "Mirror without its library classes";
+    pub fn nested_pairs(&mut self, elems: &[TypeId]) -> Result<TypeId, Refusal> {
+        const MISSING: Refusal = Refusal::gap("Mirror without its library classes");
         let pair = self.resolve_full_name("scala.*:", true).ok_or(MISSING)?;
         let empty = self.resolve_full_name("scala.EmptyTuple", false).ok_or(MISSING)?;
         let pair = crate::defn::type_ref(self.u, pair);

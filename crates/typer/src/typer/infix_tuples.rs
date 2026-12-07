@@ -5,7 +5,7 @@
 //! alternative of `op` is unary, and several arguments of a unary method passed as one tuple
 //! (dotty's `needsTupledDual`, `tupledDual`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::ctx::Ctx;
 use syntax::ast::{Attrs, NodeId, Span, TName, Tree};
 use syntax::config::Features;
@@ -19,7 +19,7 @@ impl Typer<'_> {
         proto: usize,
         params: &[(NameId, TypeId)],
         ctx: Ctx,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         let &[(_, p)] = params else { return Ok(()) };
         self.tuple_args(proto, p, ctx)
     }
@@ -32,7 +32,7 @@ impl Typer<'_> {
         proto: usize,
         alts: &[SymbolId],
         ctx: Ctx,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         if alts.is_empty() || !alts.iter().all(|&s| self.is_unary(s)) {
             return Ok(());
         }
@@ -43,7 +43,7 @@ impl Typer<'_> {
 
     /// Replaces the arguments of `proto`, more than one, by their tuple when parameter `p` of
     /// the applied clause is not repeated, unless `noAutoTupling` is enabled.
-    fn tuple_args(&mut self, proto: usize, p: TypeId, ctx: Ctx) -> Result<(), &'static str> {
+    fn tuple_args(&mut self, proto: usize, p: TypeId, ctx: Ctx) -> Result<(), Refusal> {
         let args = self.protos[proto].args.clone();
         if args.len() < 2 || self.repeated_param_elem(p).is_some() {
             return Ok(());
@@ -52,7 +52,7 @@ impl Typer<'_> {
             return Ok(());
         }
         if self.protos[proto].typed.is_some() {
-            return Err("auto-tupled arguments typed before tupling");
+            return Err(Refusal::gap("auto-tupled arguments typed before tupling"));
         }
         let written = |t: &Self, a: NodeId| t.ast.parens_span(a).unwrap_or_else(|| t.ast.span(a));
         let (first, last) = (written(self, args[0]), written(self, args[args.len() - 1]));
@@ -85,10 +85,10 @@ impl Typer<'_> {
     }
 
     /// Replaces the arguments of `proto` by its tupled dual when not every one of `alts` is unary.
-    pub fn untuple_unless_unary(&mut self, proto: usize, alts: &[SymbolId]) -> Result<(), &'static str> {
+    pub fn untuple_unless_unary(&mut self, proto: usize, alts: &[SymbolId]) -> Result<(), Refusal> {
         let Some(elems) = self.untupled_args(proto, alts) else { return Ok(()) };
         if self.protos[proto].typed.is_some() {
-            return Err("infix tuple argument typed before untupling");
+            return Err(Refusal::gap("infix tuple argument typed before untupling"));
         }
         let p = &mut self.protos[proto];
         p.args = elems;

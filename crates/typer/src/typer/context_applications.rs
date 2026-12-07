@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! A context function value applied to its implicit arguments (dotty's `adaptNoArgsOther`).
 
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 
@@ -14,7 +14,7 @@ impl Typer<'_> {
         tree: TNodeId,
         pt: Pt,
         ctx: Ctx,
-    ) -> Option<Result<TNodeId, &'static str>> {
+    ) -> Option<Result<TNodeId, Refusal>> {
         let type_tree = self.tpd.sym(tree).is_some_and(|s| self.u.is_type_symbol(s))
             || matches!(self.tpd.tree(tree), T::Select { name, .. } if name.is_type);
         if ctx.mode.is(Mode::PATTERN)

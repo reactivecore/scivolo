@@ -53,7 +53,7 @@ impl Resolution {
         }
         let typed = match t.args_keepable(proto) {
             false => self.typed_args(t, proto, alts)?,
-            true => t.trial_typed_args(proto, |t| Ok(self.typed_args(t, proto, alts)?))?,
+            true => t.trial_typed_args(proto, |t| self.typed_args(t, proto, alts))?,
         };
         t.protos[proto].typed = Some(typed.clone());
         Ok(typed)

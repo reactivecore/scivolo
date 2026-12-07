@@ -4,7 +4,7 @@
 //! Whether what inlined code refers to is accessible where the code ends up (dotty's
 //! `InlineTyper.ensureAccessible`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::defn::{PUBLIC_IN_BINARY, type_ref};
 use syntax::ast::Span;
@@ -24,13 +24,13 @@ impl Typer<'_> {
         prefix: TypeId,
         ctx: Ctx,
         (at, inner): (Span, Span),
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         let prefix = self.object_ref(prefix);
         if self.is_accessible_from(sym, Some(prefix), ctx) || self.inlined_access_allowed(sym, prefix, ctx) {
             return Ok(());
         }
         let Some(message) = self.cannot_be_accessed_message(sym, prefix, ctx) else {
-            return Err("an inaccessible reference in inlined code");
+            return Err(Refusal::gap("an inaccessible reference in inlined code"));
         };
         self.inlined_error_at(at, inner, message);
         Ok(())

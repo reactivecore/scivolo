@@ -4,7 +4,7 @@
 //! Comparisons with `Any.==` and `Any.!=` (dotty's `checkCanEqual`): operands of which one
 //! conforms to the other, else a `CanEqual` instance found or synthesized.
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::defn::CAN_EQUAL;
 use crate::tpd::{TNodeId, Tree as T};
@@ -23,7 +23,7 @@ impl Typer<'_> {
         arg_tpe: TypeId,
         at: Span,
         ctx: Ctx,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         let Some(sym) = self.tpd.sym(fun) else { return Ok(()) };
         let s = self.u.symbol(sym);
         if s.owner != Some(self.u.defn().any) || !matches!(s.name.as_str(), nme::EQ | nme::NE) {
@@ -38,7 +38,7 @@ impl Typer<'_> {
             && self.tpd.span(qualifier).is_synthetic()
             && view
         {
-            return Err("comparison of a converted value");
+            return Err(Refusal::gap("comparison of a converted value"));
         }
         let a = self.tpd.tpe(qualifier);
         self.check_comparable(a, arg_tpe, at, true, ctx)
@@ -46,7 +46,7 @@ impl Typer<'_> {
 
     /// Checks that a value of type `pt` can be compared with literal or stable identifier
     /// pattern `pat` in `ctx` (dotty's `checkEqualityEvidence`).
-    pub fn check_pattern_equality(&mut self, pat: TNodeId, pt: TypeId, ctx: Ctx) -> Result<(), &'static str> {
+    pub fn check_pattern_equality(&mut self, pat: TNodeId, pt: TypeId, ctx: Ctx) -> Result<(), Refusal> {
         let wildcard =
             matches!(*self.tpd.tree(pat), T::Ident { name } if self.text(name.name) == nme::WILDCARD);
         if !matches!(self.tpd.tree(pat), T::Ident { .. } | T::Select { .. } | T::Literal { .. }) || wildcard {
@@ -55,7 +55,7 @@ impl Typer<'_> {
         let path = matches!(self.tpd.tree(pat), T::Ident { .. } | T::Select { .. });
         let package = self.tpd.sym(pat).is_some_and(|s| self.u.symbol(s).kind == tasty::Kind::Package);
         if path && (package || !self.is_stable_path(pat)) {
-            return Err("pattern that is not a stable identifier");
+            return Err(Refusal::gap("pattern that is not a stable identifier"));
         }
         let tpe = self.tpd.tpe(pat);
         if self.u.is_subtype(pt, tpe) {
@@ -76,7 +76,7 @@ impl Typer<'_> {
         at: Span,
         report: bool,
         ctx: Ctx,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         let ctx = ctx.with_mode(Mode::EXISTENCE);
         let (a, b) = (self.zonk(a), self.zonk(b));
         let (a, b) = (self.u.widen(a), self.u.widen(b));
@@ -85,10 +85,10 @@ impl Typer<'_> {
         }
 
         let (a, b) = (self.fully_defined(a)?, self.fully_defined(b)?);
-        let pt = self.can_equal_type(a, b).ok_or("CanEqual")?;
+        let pt = self.can_equal_type(a, b).ok_or(Refusal::gap("CanEqual"))?;
         match self.implicit_arg(pt, at, ctx, 0) {
             Ok(_) => Ok(()),
-            Err(r) if !r.is_misfit() => Err(r.text),
+            Err(r) if !r.is_misfit() => Err(r),
             Err(_) => match (self.class_or_plain_text(a), self.class_or_plain_text(b)) {
                 (Some(l), Some(r)) if report && self.certainly_incomparable(a, b, at, ctx) => {
                     self.diags.error_at(
@@ -99,7 +99,7 @@ impl Typer<'_> {
                     );
                     Ok(())
                 }
-                _ => Err("comparison of unrelated types"),
+                _ => Err(Refusal::gap("comparison of unrelated types")),
             },
         }
     }

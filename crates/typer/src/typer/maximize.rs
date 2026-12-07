@@ -4,7 +4,7 @@
 //! A pattern's type maximized (dotty's `maximizeType`), its pattern-bound types bound on the
 //! extractor's type arguments (`addBinders`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::FxHashMap;
@@ -27,7 +27,7 @@ impl Typer<'_> {
         unapp: TNodeId,
         level: u32,
         ctx: Ctx,
-    ) -> Result<Vec<SymbolId>, &'static str> {
+    ) -> Result<Vec<SymbolId>, Refusal> {
         let t = self.zonk(t);
         let variances = self.types().variances(t, None, vars);
         let names = self.type_var_names(unapp);

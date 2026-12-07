@@ -3,7 +3,7 @@
 //! A case class companion adapted to a function type by inserting `apply` (dotty's
 //! `adaptNoArgsOther`'s `caseCompanion`).
 
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::{MAX_IMPLEMENTED_ARITY, TypeId};
@@ -16,7 +16,7 @@ impl Typer<'_> {
         tree: TNodeId,
         pt: TypeId,
         ctx: Ctx,
-    ) -> Option<Result<TNodeId, &'static str>> {
+    ) -> Option<Result<TNodeId, Refusal>> {
         let (T::Ident { name } | T::Select { name, .. }) = *self.tpd.tree(tree) else { return None };
         let module = self.tpd.sym(tree).filter(|&m| self.u.is_module(m))?;
         let module_class = self.u.module_class(module)?;
