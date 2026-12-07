@@ -58,11 +58,11 @@ impl Typer<'_> {
         }
     }
 
-    /// Receiver `qual` of a selection of `name` that only extension methods in scope give, cast
-    /// to its type with wildcards captured if a given or implicit-scope view finds `name` for
-    /// that type, as the companion's `extension [T](s: Setting[T]) def value(using Ctx)` for
-    /// `s: Setting[?]` with a `Ctx` given (dotty's `captureWildcardsCompat` in `adaptToSubType`
-    /// before `tryExtensionOrConversion`); else `qual`.
+    /// Receiver `qual` of a selection of `name` that its type has no member for, cast to its type
+    /// with wildcards captured if a given or implicit-scope view finds `name` for that type, as
+    /// the companion's `extension [T](s: Setting[T]) def value(using Ctx)` or a
+    /// `Conversion[Setting[T], Rich[T]]` for `s: Setting[?]` (dotty's `captureWildcardsCompat`
+    /// in `adaptToSubType` before `tryExtensionOrConversion`); else `qual`.
     pub fn captured_selection(&mut self, qual: TNodeId, name: &str, pt: Pt, ctx: Ctx) -> TNodeId {
         let t = self.zonk(self.tpd.tpe(qual));
         let Some(captured) = captured(self, t, true) else { return qual };
