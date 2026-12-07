@@ -117,8 +117,8 @@ extlambda	passed
 extractors	wrong output as dotty		
 fib	passed		
 fieldlambdas	passed		
-fieldvarhandles	link failed as dotty
-finalvalfold	passed
+fieldvarhandles	link failed as dotty		
+finalvalfold	passed		
 formats	passed		
 forwardaliases	passed		
 functionsxxl	passed		
@@ -325,8 +325,8 @@ statics	passed
 staticvallambdas	passed		
 stopped	link failed as dotty		
 strings	passed		
-structural	passed
-structuralopaques	passed
+structural	passed		
+structuralopaques	passed		
 subcases	passed		
 subpatterns	passed		
 superargs	passed		
@@ -376,6 +376,7 @@ valueornothing	passed
 valuepatterns	crashed as dotty		
 varargs	passed		
 varargsforwarders	passed		
+vcascription	crashed as dotty		
 vcnullcast	wrong output as dotty		
 viewapply	passed		
 wildcardmembers	passed		
