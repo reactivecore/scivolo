@@ -97,13 +97,22 @@ impl Units {
         let late = typer.late.refusals.take().and_then(|late| late.into_iter().next());
         let late_refusal = late.map(|r| (r.at, r.text));
         let dependencies = expanded.unwrap_or_default();
-        let export_diags = self.export_diags.take();
-        Ok(Typed { tpd: typer.tpd, root: typed, diags, pickles, dependencies, late_refusal, export_diags })
+        let (export_diags, semanticdb) = (self.export_diags.take(), std::mem::take(&mut self.occurrences));
+        Ok(Typed {
+            tpd: typer.tpd,
+            root: typed,
+            diags,
+            pickles,
+            dependencies,
+            semanticdb,
+            late_refusal,
+            export_diags,
+        })
     }
 
     /// Flattens the spreads of the files `at.1` of unit `at.0` not refused, adds their synthetic
     /// members, pickles them into `out`, selects package objects on packages and expands their
-    /// inline calls; their dependencies if asked.
+    /// inline calls; their dependencies and SemanticDB occurrences if asked.
     fn expand(
         &mut self,
         typer: &mut Typer,
@@ -119,6 +128,9 @@ impl Units {
         let mut deps = self.zinc_dependencies.then(ExtractDependencies::default);
         if let (Some(deps), Some(kept)) = (&mut deps, self.kept_files(typer, files)) {
             deps.typed(typer, &kept);
+        }
+        if let Some(kept) = self.kept_files(typer, files).filter(|_| self.semanticdb) {
+            self.occurrences = crate::semanticdb::extract(typer, &kept);
         }
         for &body in &typer.quote_bodies {
             typer.tpd.keep_typer_templates(body);

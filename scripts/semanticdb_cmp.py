@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """dotty's SemanticDB files compared with scivolo-jvm's (#347).
 
-Usage: scripts/semanticdb_cmp.py [--fields N,N] [--text] [--record] PATH...
+Usage: scripts/semanticdb_cmp.py [--fields N,N] [--text] [--definitions] [--record] PATH...
 
 Each Scala file under PATH (a file or a directory, searched recursively) is compiled alone by
 dotty (scala-cli) and by scivolo-jvm, both with `-Xsemanticdb -sourceroot ROOT`, into
 tmp/semanticdb/{dotty,ours}; `--text` adds `-semanticdb-text`. The listed fields of each file's
-`TextDocument` are compared (default: the whole file); on a difference, the diff of metap's text.
+`TextDocument` are compared (default: the whole file), with `--definitions` of the occurrences only
+the definitions; on a difference, the diff of metap's text.
 `--record` writes dotty's files with `-semanticdb-text` into tests/semanticdb/expected instead, for
 the CI test in crates/jvm/tests/semanticdb.rs.
 """
@@ -26,6 +27,8 @@ SCIVOLO_JVM = ROOT / "target/release/scivolo-jvm"
 EXPECTED = ROOT / "tests/semanticdb/expected"
 METAP = ["coursier", "launch", "org.scalameta:semanticdb-metap_2.13.18:4.15.2", "-M", "scala.meta.cli.Metap", "--"]
 JOBS = 4
+OCCURRENCES = 6
+DEFINITION = 2
 
 
 def options(target, text):
@@ -78,16 +81,26 @@ def fields(data):
     return out
 
 
-def document(path, numbers):
-    """The fields `numbers` (all if None) of the one `TextDocument` of SemanticDB file `path`."""
+def is_definition(occurrence):
+    """Whether encoded `SymbolOccurrence` field `occurrence` has role DEFINITION."""
+    _, at = varint(occurrence, 0)
+    _, at = varint(occurrence, at)
+    return any(f == bytes([3 << 3, DEFINITION]) for _, f in fields(occurrence[at:]))
+
+
+def document(path, numbers, definitions):
+    """The fields `numbers` (all if None) of the one `TextDocument` of SemanticDB file `path`, of its
+    occurrences only definitions if `definitions`."""
     [(_, doc)] = fields(path.read_bytes())
     _, at = varint(doc, 1)
-    return [f for f in fields(doc[at:]) if numbers is None or f[0] in numbers]
+    kept = [f for f in fields(doc[at:]) if numbers is None or f[0] in numbers]
+    return [f for f in kept if not definitions or f[0] != OCCURRENCES or is_definition(f[1])]
 
 
-def metap(path):
-    """metap's text of SemanticDB file `path`."""
-    return subprocess.run([*METAP, str(path)], capture_output=True, text=True).stdout.splitlines()
+def metap(path, definitions):
+    """metap's text of SemanticDB file `path`, without the lines with `=>` if `definitions`."""
+    lines = subprocess.run([*METAP, str(path)], capture_output=True, text=True).stdout.splitlines()
+    return [line for line in lines if not definitions or " => " not in line]
 
 
 def compare(i, source, args):
@@ -100,16 +113,18 @@ def compare(i, source, args):
         files[name] = target / "META-INF/semanticdb" / rel
         if failed is not None or not files[name].is_file():
             return f"{name} failed", (failed or "no file").strip().splitlines()[-1:]
-    if document(files["dotty"], args.fields) == document(files["ours"], args.fields):
+    docs = [document(files[name], args.fields, args.definitions) for name in ["dotty", "ours"]]
+    if docs[0] == docs[1]:
         return "same", []
-    return "differ", list(difflib.unified_diff(metap(files["dotty"]), metap(files["ours"]), "dotty", "ours",
-                                               lineterm=""))
+    texts = [metap(files[name], args.definitions) for name in ["dotty", "ours"]]
+    return "differ", list(difflib.unified_diff(*texts, "dotty", "ours", lineterm=""))
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--fields", type=lambda s: {int(n) for n in s.split(",")})
     parser.add_argument("--text", action="store_true")
+    parser.add_argument("--definitions", action="store_true")
     parser.add_argument("--record", action="store_true")
     parser.add_argument("paths", nargs="+")
     args = parser.parse_args()

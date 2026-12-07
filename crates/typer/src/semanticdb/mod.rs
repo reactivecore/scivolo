@@ -6,6 +6,8 @@
 
 //! The SemanticDB files of the sources (dotty's `ExtractSemanticDB`).
 
+mod extractor;
+mod occurrences;
 mod overloads;
 mod proto;
 mod settings;
@@ -17,6 +19,8 @@ use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};
 use syntax::source::SourceFile;
 
+pub use extractor::extract;
+pub use occurrences::{Occurrences, Range, SymbolOccurrence};
 pub use settings::Settings;
 pub use symbols::{SymbolNames, global_name, is_global};
 
@@ -34,6 +38,7 @@ mod field {
     pub const SCHEMA: u32 = 1;
     pub const URI: u32 = 2;
     pub const TEXT: u32 = 3;
+    pub const OCCURRENCES: u32 = 6;
     pub const LANGUAGE: u32 = 10;
     pub const MD5: u32 = 11;
 }
@@ -46,19 +51,20 @@ pub struct TextDocument {
     text: String,
     /// The MD5 of the source text in upper-case hex digits.
     md5: String,
+    occurrences: Vec<SymbolOccurrence>,
 }
 
 impl TextDocument {
-    /// Extracts the document of `source`, whose name is its path from the working directory, as
-    /// `settings` ask (dotty's `ExtractSemanticDB.write` without symbols, occurrences and
+    /// Extracts the document of `source`, whose name is its path from the working directory, with
+    /// `occurrences`, as `settings` ask (dotty's `ExtractSemanticDB.write` without symbols and
     /// synthetics).
-    pub fn of(source: &SourceFile, settings: &Settings) -> TextDocument {
+    pub fn of(source: &SourceFile, occurrences: Vec<SymbolOccurrence>, settings: &Settings) -> TextDocument {
         let relative = relative_path(&source.name, &settings.sourceroot);
         let uri =
             relative.split('/').filter(|p| !p.is_empty()).map(uri_path_part).collect::<Vec<_>>().join("/");
         let text = if settings.text { source.text.clone() } else { String::new() };
         let md5 = Md5::digest(source.text.as_bytes()).iter().map(|b| format!("{b:02X}")).collect();
-        TextDocument { uri, text, md5 }
+        TextDocument { uri, text, md5, occurrences }
     }
 
     /// Encodes the `TextDocuments` of this document alone, the content of its file.
@@ -67,6 +73,7 @@ impl TextDocument {
         doc.enumeration(field::SCHEMA, SEMANTICDB4);
         doc.string(field::URI, &self.uri);
         doc.string(field::TEXT, &self.text);
+        self.occurrences.iter().for_each(|o| doc.message(field::OCCURRENCES, &o.message()));
         doc.enumeration(field::LANGUAGE, SCALA);
         doc.string(field::MD5, &self.md5);
         let mut docs = Message::default();

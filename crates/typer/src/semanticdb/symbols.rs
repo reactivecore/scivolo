@@ -5,11 +5,17 @@
 use super::overloads::{is_field, is_java, is_var, overload_index};
 use names::java_chars::{is_java_identifier_part, is_java_identifier_start};
 use names::nme;
-use rustc_hash::FxHashMap;
-use tasty::{Kind, SymbolId, Universe};
+use rustc_hash::{FxHashMap, FxHashSet};
+use tasty::{Kind, NameKind, SymbolId, Universe};
 
 /// The prefix of the names of local symbols.
 const LOCAL_PREFIX: &str = "local";
+
+/// The name of the empty package, which owns the top-level definitions outside a package clause.
+const EMPTY_PACKAGE: &str = "_empty_/";
+
+/// The constructor's name as the names of its default getters spell it.
+const MANGLED_CONSTRUCTOR: &str = "$lessinit$greater";
 
 /// The SemanticDB names of the symbols of one document, numbering its local symbols
 /// (dotty's `SemanticSymbolBuilder`).
@@ -21,15 +27,22 @@ pub struct SymbolNames {
     locals: FxHashMap<SymbolId, usize>,
     /// The local symbols named so far by the start of their definition.
     at_offset: FxHashMap<u32, Vec<SymbolId>>,
+    /// The self symbols of classes, local symbols whatever their owner.
+    selves: FxHashSet<SymbolId>,
 }
 
 impl SymbolNames {
+    /// Starts the names of a document whose classes have the self symbols `selves`.
+    pub fn new(selves: impl IntoIterator<Item = SymbolId>) -> SymbolNames {
+        SymbolNames { selves: selves.into_iter().collect(), ..SymbolNames::default() }
+    }
+
     /// Names `sym`, whose definition starts at offset `start` if known: a global symbol by its
     /// owners and descriptor (`global_name`), a local one `localN`, numbered in the order local
     /// symbols are first named, one with the name and start of one named before by its number
     /// (dotty's `symbolName`, `localIdx`).
     pub fn name(&mut self, u: &mut Universe, sym: SymbolId, start: Option<u32>) -> String {
-        if is_global(u, sym) {
+        if is_global(u, sym) && !self.selves.contains(&sym) {
             return global_name(u, sym);
         }
         format!("{LOCAL_PREFIX}{}", self.local_index(u, sym, start))
@@ -101,8 +114,10 @@ pub fn global_name(u: &mut Universe, sym: SymbolId) -> String {
 }
 
 fn add_global_name(u: &mut Universe, out: &mut String, sym: SymbolId) {
-    if let Some(owner) = u.symbol(sym).owner.filter(|&o| o != u.root()) {
-        add_global_name(u, out, owner);
+    match u.symbol(sym).owner {
+        Some(owner) if owner != u.root() => add_global_name(u, out, owner),
+        Some(_) if u.symbol(sym).kind != Kind::Package => out.push_str(EMPTY_PACKAGE),
+        _ => {}
     }
     add_descriptor(u, out, sym);
 }
@@ -115,13 +130,16 @@ fn add_descriptor(u: &mut Universe, out: &mut String, sym: SymbolId) {
         return add_descriptor(u, out, module);
     }
     let s = u.symbol(sym);
-    let (kind, name, mutable, field) = (s.kind, s.name.clone(), is_var(u, sym), is_field(u, sym));
+    let (kind, mut name, mutable, field) = (s.kind, s.name.clone(), is_var(u, sym), is_field(u, sym));
+    if matches!(s.name_kind, NameKind::DefaultGetter(_)) && name.starts_with(nme::CONSTRUCTOR) {
+        name = name.replacen(nme::CONSTRUCTOR, MANGLED_CONSTRUCTOR, 1);
+    }
     let package_owner = s.owner.is_some_and(|o| u.symbol(o).kind == Kind::Package);
     match kind {
         Kind::TypeParam => out.extend(["[", &quoted(&name), "]"]),
         Kind::Param if !field => out.extend(["(", &quoted(&name), ")"]),
         Kind::Package if sym == u.root() => out.push_str("_root_/"),
-        Kind::Package if name == nme::EMPTY_PACKAGE => out.push_str("_empty_/"),
+        Kind::Package if name == nme::EMPTY_PACKAGE => out.push_str(EMPTY_PACKAGE),
         Kind::Package => out.extend([&quoted(&name), "/"]),
         _ if name == nme::PACKAGE && package_owner && u.is_module(sym) => out.push_str("package."),
         _ if kind.is_type() || u.is_module(sym) && is_java(u, sym) => out.extend([&quoted(&name), "#"]),

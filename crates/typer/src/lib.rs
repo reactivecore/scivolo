@@ -66,6 +66,8 @@ pub struct Typed {
     pub diags: Diagnostics,
     pub pickles: Vec<pickle::Pickled>,
     pub dependencies: sbt::Dependencies,
+    /// The SemanticDB occurrences of each source file if `Units::semanticdb` asked for them.
+    pub semanticdb: Vec<semanticdb::Occurrences>,
     /// The first refusal of a check dotty makes after `PrepJSInterop`, if `Units::late_refusals`
     /// let it wait: the unit is refused unless `PrepJSInterop` reports errors.
     pub late_refusal: Option<(Span, String)>,
@@ -108,6 +110,10 @@ pub struct Units {
     pub unpickled: Option<Vec<(Span, String)>>,
     /// Whether the dependencies sbt's Zinc reads of the next unit's classes are extracted.
     pub zinc_dependencies: bool,
+    /// Whether the SemanticDB occurrences of the next unit's source files are extracted.
+    pub semanticdb: bool,
+    /// The SemanticDB occurrences of the unit being finished, `Typed::semanticdb`.
+    occurrences: Vec<semanticdb::Occurrences>,
     /// Whether the refusals of checks dotty makes after `PrepJSInterop` wait in
     /// `Typed::late_refusal` (Scala.js).
     pub late_refusals: bool,

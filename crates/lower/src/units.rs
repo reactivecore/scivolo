@@ -109,6 +109,7 @@ pub fn compile_attributed<R>(
     typer.pickles_tasty = backend != crate::Backend::Native;
     typer.unpickled = (backend == crate::Backend::NativeWithTasty).then(Vec::new);
     typer.zinc_dependencies = cfg.zinc;
+    typer.semanticdb = cfg.semanticdb;
     typer.late_refusals = backend == crate::Backend::Js;
     let typed = typer.type_units(u, &mut ast, (&mut names, &mut fresh), &units, macros);
     timings.include(&typer.timings);
@@ -145,7 +146,8 @@ pub fn compile_attributed<R>(
     let unpickled = typer.unpickled.take().unwrap_or_default().into_iter();
     let unpickled = unpickled.map(|(at, what)| format!("{what}{}", at_point(&located, at))).collect();
     let dependencies = std::mem::take(&mut typed.dependencies);
-    let pickles = Pickles { classes: std::mem::take(&mut typed.pickles), refused: unpickled, dependencies };
+    let (classes, semanticdb) = (std::mem::take(&mut typed.pickles), std::mem::take(&mut typed.semanticdb));
+    let pickles = Pickles { classes, refused: unpickled, dependencies, semanticdb };
     drop(typer);
     typed.tpd.shrink();
     let (mut in_backend, mut codegen, start) = (false, Duration::ZERO, Started::now());
