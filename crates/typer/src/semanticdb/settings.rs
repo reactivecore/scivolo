@@ -32,7 +32,7 @@ impl Settings {
     /// directory, and a `-sourceroot` other than the working directory, which the TASTy of the
     /// sources names them relative to; by the option.
     pub fn extract<'a>(options: &[&'a str]) -> Result<(Option<Settings>, Vec<&'a str>), String> {
-        let (mut enabled, mut text, mut target, mut sourceroot) = (false, false, None, PathBuf::from("."));
+        let (mut enabled, mut text, mut target, mut sourceroot) = (false, false, None, None);
         let (mut rest, mut args) = (Vec::new(), options.iter().copied().peekable());
         while let Some(arg) = args.next() {
             let (name, colon_value) = arg.split_once(':').map_or((arg, None), |(n, v)| (n, Some(v)));
@@ -45,13 +45,14 @@ impl Settings {
                 _ if ENABLE.contains(&name) => enabled = flag()?,
                 TEXT => text = flag()?,
                 TARGET => target = Some(PathBuf::from(value()?)),
-                SOURCEROOT => sourceroot = PathBuf::from(value()?),
+                SOURCEROOT => sourceroot = Some(PathBuf::from(value()?)),
                 _ => rest.push(arg),
             }
         }
-        if !is_working_directory(&sourceroot) {
-            return Err(format!("{SOURCEROOT} {}", sourceroot.display()));
+        if let Some(root) = sourceroot.as_deref().filter(|r| !is_working_directory(r)) {
+            return Err(format!("{SOURCEROOT} {}", root.display()));
         }
+        let sourceroot = sourceroot.unwrap_or_else(|| PathBuf::from("."));
         Ok((enabled.then_some(Settings { target, text, sourceroot }), rest))
     }
 }
