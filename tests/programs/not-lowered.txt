@@ -2,3 +2,4 @@
 # run (crates/scivolo/tests/lowered.rs) or nir (crates/lower/tests/oracle.rs). It must fail there.
 run resources its resource files are not on the classpath of a script
 nir overflow has a macro call (stackalloc), which needs a VM
+nir opaqueclassofinline keeps an unused inline proxy of the object (#707)
