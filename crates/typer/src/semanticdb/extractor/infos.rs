@@ -4,8 +4,9 @@
 
 use super::Extractor;
 use crate::Typer;
-use crate::semanticdb::infos::{InfoContext, SymbolInformation, SymbolKinds};
+use crate::semanticdb::infos::{InfoContext, SymbolInformation, SymbolKinds, TypedParts};
 use crate::semanticdb::is_global;
+use crate::semanticdb::types::SemanticTypes;
 use crate::tpd::{TNodeId, Tree};
 use names::nme;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -54,9 +55,10 @@ impl Extractor<'_> {
             return;
         }
         self.name_scopes(sym);
+        let typed = self.typed_parts(sym);
         let primary = self.registered.primaries.contains(&sym);
         let overridden = self.registered.overridden.get(&sym).cloned().unwrap_or_default();
-        let cx = InfoContext { kinds, primary, overridden };
+        let cx = InfoContext { kinds, primary, overridden, typed };
         let info = SymbolInformation::of(self.u, &mut self.symbols, sym, symbol, cx);
         self.registered.infos.push(info);
     }
@@ -79,6 +81,15 @@ impl Extractor<'_> {
                 self.symbols.name(self.u, d, None);
             }
         }
+    }
+
+    /// Translates the signature and annotations of `sym`: the annotations written on it, the
+    /// last first, as dotty prepends each to the symbol's.
+    fn typed_parts(&mut self, sym: SymbolId) -> TypedParts {
+        let annots = self.tpd.annotations(sym).iter().rev().filter(|&&a| !self.tpd.is_internal_annotation(a));
+        let annots: Vec<_> = annots.map(|&a| self.tpd.tpe(a)).collect();
+        let mut types = SemanticTypes { u: self.u, names: &mut self.symbols };
+        TypedParts::of(&mut types, sym, &annots)
     }
 
     /// Determines what definition `t` of `sym` tells of it beyond its flags: `val` or `var` for

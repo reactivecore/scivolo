@@ -7,6 +7,12 @@ const VARINT: u32 = 0;
 /// The wire type of a length-delimited field: a string or a nested message.
 const LENGTH_DELIMITED: u32 = 2;
 
+/// The wire type of a 64-bit field: a `double`.
+const FIXED64: u32 = 1;
+
+/// The wire type of a 32-bit field: a `float`.
+const FIXED32: u32 = 5;
+
 /// The bits of a field tag that hold the wire type.
 const TAG_TYPE_BITS: u32 = 3;
 
@@ -37,6 +43,48 @@ impl Message {
         self.delimited(number, &message.bytes);
     }
 
+    /// Writes field `number` holding `message` unless it is `None`.
+    pub fn optional(&mut self, number: u32, message: Option<&Message>) {
+        if let Some(m) = message {
+            self.message(number, m);
+        }
+    }
+
+    /// Writes integer field `number` (`int32`, `int64` or `bool`) with value `value`; nothing
+    /// for 0.
+    pub fn int(&mut self, number: u32, value: i64) {
+        if value != 0 {
+            self.tag(number, VARINT);
+            self.varint(value as u64);
+        }
+    }
+
+    /// Writes `float` field `number` with value `value`; nothing for 0.
+    pub fn float(&mut self, number: u32, value: f32) {
+        if value != 0.0 {
+            self.tag(number, FIXED32);
+            self.bytes.extend_from_slice(&value.to_le_bytes());
+        }
+    }
+
+    /// Writes `double` field `number` with value `value`; nothing for 0.
+    pub fn double(&mut self, number: u32, value: f64) {
+        if value != 0.0 {
+            self.tag(number, FIXED64);
+            self.bytes.extend_from_slice(&value.to_le_bytes());
+        }
+    }
+
+    /// Returns the message of the only field of this message if it is field `number` holding a
+    /// message, as the case of a `oneof`.
+    pub fn only_field(&self, number: u32) -> Option<Message> {
+        let mut at = 0;
+        let tag = read_varint(&self.bytes, &mut at)?;
+        let len = read_varint(&self.bytes, &mut at)? as usize;
+        let matches = tag == u64::from((number << TAG_TYPE_BITS) | LENGTH_DELIMITED) && at + len == self.bytes.len();
+        matches.then(|| Message { bytes: self.bytes[at..].to_vec() })
+    }
+
     /// Returns the bytes written.
     pub fn into_bytes(self) -> Vec<u8> {
         self.bytes
@@ -62,6 +110,20 @@ impl Message {
         }
         self.bytes.push(value as u8);
     }
+}
+
+/// Reads the varint at `at` of `bytes`, moving `at` past it; `None` at the end of `bytes`.
+fn read_varint(bytes: &[u8], at: &mut usize) -> Option<u64> {
+    let mut value = 0;
+    for shift in (0..64).step_by(7) {
+        let byte = *bytes.get(*at)?;
+        *at += 1;
+        value |= u64::from(byte & 0x7f) << shift;
+        if byte < 0x80 {
+            return Some(value);
+        }
+    }
+    None
 }
 
 #[cfg(test)]

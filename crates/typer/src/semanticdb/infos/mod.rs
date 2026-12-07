@@ -2,10 +2,11 @@
 //   compiler/src/dotty/tools/dotc/semanticdb/Scala3.scala
 //   compiler/src/dotty/tools/dotc/semanticdb/generated/SymbolInformation.scala
 
-//! The `SymbolInformation` of a symbol without its signature and annotations.
+//! The `SymbolInformation` of a symbol, with a signature only for values.
 
 mod kind_access;
 mod properties;
+mod typed;
 
 use super::SymbolNames;
 use super::proto::Message;
@@ -13,6 +14,7 @@ use super::symbols::MANGLED_CONSTRUCTOR;
 use kind_access::{KindAccess, kind_and_access};
 use names::nme;
 use properties::properties;
+pub use typed::TypedParts;
 use tasty::{Kind, NameKind, SymbolId, Universe, is_package_object_name};
 
 /// The display name of the empty package.
@@ -27,7 +29,9 @@ mod field {
     pub const KIND: u32 = 3;
     pub const PROPERTIES: u32 = 4;
     pub const DISPLAY_NAME: u32 = 5;
+    pub const ANNOTATIONS: u32 = 13;
     pub const LANGUAGE: u32 = 16;
+    pub const SIGNATURE: u32 = 17;
     pub const ACCESS: u32 = 18;
     pub const OVERRIDDEN_SYMBOLS: u32 = 19;
     /// The field of `PrivateWithinAccess` and `ProtectedWithinAccess`.
@@ -68,6 +72,7 @@ pub struct SymbolInformation {
     kind: i32,
     properties: i32,
     display_name: String,
+    typed: TypedParts,
     access: Option<Message>,
     overridden: Vec<String>,
 }
@@ -79,6 +84,8 @@ pub struct InfoContext {
     pub primary: bool,
     /// The members the symbol overrides (dotty's `allOverriddenSymbols`).
     pub overridden: Vec<SymbolId>,
+    /// The signature and annotations, translated before the access and overridden members.
+    pub typed: TypedParts,
 }
 
 impl SymbolInformation {
@@ -96,7 +103,7 @@ impl SymbolInformation {
         let properties = properties(u, sym, cx.kinds, cx.primary);
         let display_name = display_name(u, sym);
         let overridden = cx.overridden.iter().map(|&o| names.name(u, o, None)).collect();
-        SymbolInformation { symbol, kind, properties, display_name, access, overridden }
+        SymbolInformation { symbol, kind, properties, display_name, typed: cx.typed, access, overridden }
     }
 
     /// Encodes the information as a `SymbolInformation` message.
@@ -106,7 +113,9 @@ impl SymbolInformation {
         out.enumeration(field::KIND, self.kind);
         out.enumeration(field::PROPERTIES, self.properties);
         out.string(field::DISPLAY_NAME, &self.display_name);
+        self.typed.annotations.iter().for_each(|a| out.message(field::ANNOTATIONS, a));
         out.enumeration(field::LANGUAGE, SCALA);
+        out.optional(field::SIGNATURE, self.typed.signature.as_ref());
         if let Some(access) = &self.access {
             out.message(field::ACCESS, access);
         }

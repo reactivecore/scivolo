@@ -13,6 +13,7 @@ mod overloads;
 mod proto;
 mod settings;
 mod symbols;
+mod types;
 
 use md5::{Digest, Md5};
 use proto::Message;

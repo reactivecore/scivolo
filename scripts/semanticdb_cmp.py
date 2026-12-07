@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """dotty's SemanticDB files compared with scivolo-jvm's (#347).
 
-Usage: scripts/semanticdb_cmp.py [--fields N,N] [--text] [--definitions] [--no-types] [--record] PATH...
+Usage: scripts/semanticdb_cmp.py [--fields N,N] [--text] [--definitions] [--no-types] [--some-signatures]
+    [--record] PATH...
 
 Each Scala file under PATH (a file or a directory, searched recursively) is compiled alone by
 dotty (scala-cli) and by scivolo-jvm, both with `-Xsemanticdb -sourceroot ROOT`, into
 tmp/semanticdb/{dotty,ours}; `--text` adds `-semanticdb-text`. The listed fields of each file's
 `TextDocument` are compared (default: the whole file), with `--definitions` of the occurrences only
-the definitions, with `--no-types` the symbol informations without signatures and annotations; on a
+the definitions, with `--no-types` the symbol informations without signatures and annotations, with
+`--some-signatures` dotty's signatures only of the symbols scivolo-jvm writes one for; on a
 difference, the diff of metap's text, or of the symbol informations' fields if they differ.
 `--record` writes dotty's files with `-semanticdb-text` into tests/semanticdb/expected instead, for
 the CI test in crates/jvm/tests/semanticdb.rs.
@@ -32,7 +34,8 @@ SYMBOLS = 5
 OCCURRENCES = 6
 DEFINITION = 2
 ACCESS = 18
-TYPED_INFO_FIELDS = {13, 17}
+SIGNATURE = 17
+TYPED_INFO_FIELDS = {13, SIGNATURE}
 
 
 def options(target, text):
@@ -100,6 +103,28 @@ def without_types(info):
     return info[:1] + encode_varint(len(body)) + body
 
 
+def info_fields(info):
+    """The fields of encoded `SymbolInformation` field `info`."""
+    _, at = varint(info, 0)
+    _, at = varint(info, at)
+    return fields(info[at:])
+
+
+def without_signature(info):
+    """Encoded `SymbolInformation` field `info` without its signature."""
+    body = b"".join(f for n, f in info_fields(info) if n != SIGNATURE)
+    return info[:1] + encode_varint(len(body)) + body
+
+
+def signatures_as_ours(docs):
+    """Documents `docs` (dotty's, ours) with dotty's signatures dropped where ours has none."""
+    signed = {info_fields(f)[0][1] for n, f in docs[1] if n == SYMBOLS
+              if any(m == SIGNATURE for m, _ in info_fields(f))}
+    dotty = [(n, without_signature(f) if n == SYMBOLS and info_fields(f)[0][1] not in signed else f)
+             for n, f in docs[0]]
+    return [dotty, docs[1]]
+
+
 def encode_varint(value):
     """The varint encoding of `value`."""
     out = bytearray()
@@ -122,7 +147,8 @@ def info_line(info):
         if n == ACCESS:
             [(case, enc)] = fields(value)
             value = str(case) + "".join(f":{x[2:].decode()}" for _, x in fields(enc[2:]))
-        parts.append(f"{n}={value.decode() if isinstance(value, bytes) else value}")
+        text = value.decode(errors="backslashreplace") if isinstance(value, bytes) else value
+        parts.append(f"{n}={text}")
     return " ".join(parts)
 
 
@@ -157,6 +183,8 @@ def compare(i, source, args):
         if len(fields(files[name].read_bytes())) != 1:
             return f"{name} failed", ["not one TextDocument"]
     docs = [document(files[name], args.fields, args.definitions, not args.no_types) for name in ["dotty", "ours"]]
+    if args.some_signatures:
+        docs = signatures_as_ours(docs)
     if docs[0] == docs[1]:
         return "same", []
     infos = [[info_line(f) for n, f in doc if n == SYMBOLS] for doc in docs]
@@ -172,6 +200,7 @@ def main():
     parser.add_argument("--text", action="store_true")
     parser.add_argument("--definitions", action="store_true")
     parser.add_argument("--no-types", action="store_true")
+    parser.add_argument("--some-signatures", action="store_true")
     parser.add_argument("--record", action="store_true")
     parser.add_argument("paths", nargs="+")
     args = parser.parse_args()
