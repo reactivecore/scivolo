@@ -33,9 +33,11 @@ fn unannotated(u: &Universe, mut t: TypeId) -> TypeId {
     t
 }
 
-/// Whether `t` is a class type or made of them (`isConcrete` of dotty's `realizability`).
+/// Whether `t`, its match types reduced, is a class type or made of them (`isConcrete` of
+/// dotty's `realizability`).
 fn is_concrete(u: &mut Universe, t: TypeId) -> bool {
     let t = u.dealias(t);
+    let t = u.normalized(t);
     match *u.ty(t) {
         Type::Sym(_, s) => u.is_class(s),
         Type::TypeRef(..) => u.resolve_ref(t).is_some_and(|s| u.is_class(s)),
@@ -151,9 +153,13 @@ impl Typer<'_> {
 impl Gadt {
     /// Replaces in `t` each symbol of the GADT constraint by its upper bound where it occurs
     /// covariantly, by its lower bound where contravariantly, not inside the bounds, as `Box[T]`
-    /// becomes `Box[Int]` for `T = Int` (dotty's `ApproximateGadtAccumulator`).
+    /// becomes `Box[Int]` for `T = Int`; a match alias's application as it is (dotty's
+    /// `ApproximateGadtAccumulator`).
     fn approximate(&self, u: &mut Universe, t: TypeId, variance: i8) -> TypeId {
-        let t = u.dealias(t);
+        let t = match u.dealias(t) {
+            d if u.is_match(d) => return t,
+            d => d,
+        };
         if let Some(s) = plain_type_ref(u, t)
             && variance != 0
             && u.gadt().contains(s)

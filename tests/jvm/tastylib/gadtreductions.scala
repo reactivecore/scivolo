@@ -38,4 +38,16 @@ object GadtMatches {
   def direct[T](tag: Tag[T], t: T): String = tag match
     case IntTag => t.toString
     case StrTag => t
+
+  type Wrap[X] = X match
+    case Int    => List[X]
+    case String => Option[X]
+
+  def wrapped[T](tag: Tag[T], w: Wrap[T]): Int = tag match
+    case IntTag => val l: List[Int] = w; l.sum
+    case StrTag => 0
+
+  def ret[T](tag: Tag[T], e: Elem[T]): Elem[T] = tag match
+    case StrTag => val i: Int = e; i + 1
+    case IntTag => e
 }
