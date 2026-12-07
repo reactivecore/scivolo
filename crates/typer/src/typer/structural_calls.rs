@@ -48,7 +48,7 @@ impl Typer<'_> {
             self.u.method(method).map(|m| (m.binder, m.params.to_vec(), m.result))
         {
             for &(_, p) in &ps {
-                let owner = self.param_owner(p);
+                let owner = self.param_owner(p, ctx.owner);
                 let p = self.without_false_deps(p, (binder, &ps), owner);
                 if self.mentions_params(p, binder, owner) || self.repeated_elem(p).is_some() {
                     return self
@@ -104,14 +104,17 @@ impl Typer<'_> {
         self.error_tree(span)
     }
 
-    /// The method owning a parameter `t` refers to, if any.
-    fn param_owner(&mut self, t: TypeId) -> Option<tasty::SymbolId> {
+    /// The method owning a parameter `t` refers to, if any, but a method enclosing `site`, as `f`
+    /// of `t` in `t.A` of `def f[T <: AnyRef { type A; def id(x: A): A }](t: T) = t.id(…)`.
+    fn param_owner(&mut self, t: TypeId, site: tasty::SymbolId) -> Option<tasty::SymbolId> {
         let mut owner = None;
         self.u.map_type(t, &mut |u, part| {
             if let Some(s) = u.sym_of(part)
                 && u.symbol(s).kind == tasty::Kind::Param
+                && let Some(o) = u.symbol(s).owner
+                && !crate::sealed::is_contained_in(u, site, o)
             {
-                owner = owner.or(u.symbol(s).owner);
+                owner = owner.or(Some(o));
             }
             None
         });

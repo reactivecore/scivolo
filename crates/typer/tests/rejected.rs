@@ -3964,3 +3964,16 @@ fn structural_parameters_of_abstract_types_through_a_bound() {
            object O { def f(c: C)(a: c.A) = a.put(1) }"],
     );
 }
+
+#[test]
+fn structural_parameters_of_a_recursive_bound_member() {
+    check(
+        &[(
+            "import scala.reflect.Selectable.reflectiveSelectable\n\
+             object O { def f[T <: AnyRef { type A; def a: A; def id(x: A): A }](t: T) = t.id(t.a) }",
+            "Structural access not allowed on method id because it has a parameter type with an unstable erasure",
+        )],
+        &["import scala.reflect.Selectable.reflectiveSelectable\n\
+           object O { def f[T <: AnyRef { type A; def a: A }](t: T): t.A = t.a }"],
+    );
+}

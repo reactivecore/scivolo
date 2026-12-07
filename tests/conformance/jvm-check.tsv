@@ -203,6 +203,7 @@ jvm/statics	same
 jvm/streams	same		
 jvm/structuralbounds	same
 jvm/structuralpaths	same
+jvm/structuralrecbound	same
 jvm/subset	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/summonallmap	same		
 jvm/superaccessors	same		
