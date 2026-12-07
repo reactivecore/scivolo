@@ -11,19 +11,19 @@ use crate::types::{Type, TypeId};
 impl Universe {
     /// Makes `owner` the symbol whose definition comparisons are made in; the previous one.
     pub fn set_comparison_owner(&mut self, owner: Option<SymbolId>) -> Option<SymbolId> {
-        std::mem::replace(&mut self.comparison_owner, owner)
+        std::mem::replace(&mut self.dependencies.comparison_owner, owner)
     }
 
     /// Returns the symbol whose definition comparisons are made in.
     pub fn comparison_owner(&self) -> Option<SymbolId> {
-        self.comparison_owner
+        self.dependencies.comparison_owner
     }
 
     /// Returns the symbol whose definition comparisons are made in, for a result that depends
     /// on it: remembered results computed with it hold only for that owner.
     pub fn read_comparison_owner(&mut self) -> Option<SymbolId> {
-        self.owner_reads += 1;
-        self.comparison_owner
+        self.dependencies.owner_reads += 1;
+        self.dependencies.comparison_owner
     }
 
     /// Sets how comparisons treat `Null`; the previous mode.
@@ -100,12 +100,12 @@ impl Universe {
 
     /// Records `alias` as the right-hand side of opaque type `sym`, defined outside TASTy.
     pub fn set_opaque_alias(&mut self, sym: SymbolId, alias: TypeId) {
-        self.opaque_aliases.insert(sym, alias);
+        self.outside.opaque_aliases.insert(sym, alias);
     }
 
     /// The right-hand side of opaque type `s`, defined outside TASTy, whatever the prefix.
     pub fn opaque_alias(&self, s: SymbolId) -> Option<TypeId> {
-        self.opaque_aliases.get(&s).copied()
+        self.outside.opaque_aliases.get(&s).copied()
     }
 
     /// The right-hand side of opaque type `s`, defined outside TASTy or read from it.
@@ -133,7 +133,7 @@ impl Universe {
         if !self.symbol(s).flags.has(OPAQUE) {
             return None;
         }
-        let alias = *self.opaque_aliases.get(&s)?;
+        let alias = *self.outside.opaque_aliases.get(&s)?;
         if self.modes.opaques_elided {
             return Some(alias);
         }
@@ -189,7 +189,7 @@ impl Universe {
         if let Some(alias) = self.visible_opaque_alias(s, prefix) {
             return Some(alias);
         }
-        self.opaque_aliases.get(&s)?;
+        self.outside.opaque_aliases.get(&s)?;
         let info = self.info(s);
         let (_, hi) = self.bounds(info)?;
         Some(match (prefix, self.symbol(s).owner) {
