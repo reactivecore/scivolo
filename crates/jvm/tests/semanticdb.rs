@@ -14,8 +14,8 @@ const SYMBOLS: u64 = 5;
 /// The `SymbolInformation` field of the signature.
 const SIGNATURE: u64 = 17;
 
-/// The objects whose class signatures dotty lists synthetic members of that scivolo-jvm does
-/// not declare: companion objects and the `apply` of case class companions.
+/// The objects whose class signatures list dotty's constructor proxies, which scivolo-jvm does
+/// not declare: the proxy objects of classes without companion and the `apply`s of companions.
 const UNCOMPARED_SIGNATURES: [&str; 9] = [
     "sdb6/types/Types.K#M.",
     "sdb6/types/Types.K#M.N.",
