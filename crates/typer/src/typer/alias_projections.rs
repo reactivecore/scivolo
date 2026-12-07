@@ -3,15 +3,49 @@
 use super::Typer;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, TName};
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// How many aliases of the owner `expand_owner_aliases` expands at most.
 const MAX_EXPANSIONS: usize = 64;
 
 impl Typer<'_> {
+    /// Types selection `id` of member `sym` named `name` from type tree `qual` (source tree
+    /// `qualifier`) of type `pre` as a projection `C#name`: reports it if `C` is a type
+    /// constructor, types it as the alias if `sym` is a type alias, refuses an alias selecting a
+    /// term of `this`; `None` if `qual` is no type or `this`, or `sym` is no type alias.
+    pub fn typed_projection(
+        &mut self,
+        id: NodeId,
+        (qualifier, qual): (NodeId, TNodeId),
+        pre: TypeId,
+        (sym, name): (SymbolId, TName),
+    ) -> Option<TNodeId> {
+        let this = matches!(self.tpd.tree(qual), T::This { .. });
+        let projection = !this && self.tpd.sym(qual).is_some_and(|q| self.u.is_type_symbol(q))
+            || matches!(self.tpd.tree(qual), T::AppliedTypeTree { .. });
+        if !projection {
+            return None;
+        }
+        if self.type_arity(pre) > 0 {
+            let text = self.text(name.name).to_owned();
+            return Some(self.projection_of_constructor(qualifier, pre, &text));
+        }
+        if self.u.symbol(sym).kind != Kind::Type {
+            return None;
+        }
+
+        self.complete(sym);
+        if let Some(what) = self.unapproximated_projection(pre, sym) {
+            return Some(self.unsupported(id, what));
+        }
+        let info = self.u.info(sym);
+        let alias = self.u.type_alias(info)?;
+        Some(self.alias_projection(id, (qual, name), sym, alias))
+    }
+
     /// Reports projection `C#name` of type constructor `C`, tree `qualifier` of type `tpe`, as
     /// dotty's adaptation of `C` to a type with member `name` does.
-    pub fn projection_of_constructor(&mut self, qualifier: NodeId, tpe: TypeId, name: &str) -> TNodeId {
+    fn projection_of_constructor(&mut self, qualifier: NodeId, tpe: TypeId, name: &str) -> TNodeId {
         let found = self.u.show_user(tpe);
         self.error(qualifier, super::errors::type_mismatch(&found, &format!("?{{ {name}: ? }}")))
     }
@@ -20,7 +54,7 @@ impl Typer<'_> {
     /// with the aliases of its owner it refers to expanded, dealiased, its class its symbol;
     /// `qual#name` itself if it refers to `this`; refused if it refers to another member of
     /// `sym`'s owner.
-    pub fn alias_projection(
+    fn alias_projection(
         &mut self,
         id: NodeId,
         (qual, name): (TNodeId, TName),

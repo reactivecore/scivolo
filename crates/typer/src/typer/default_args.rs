@@ -38,7 +38,7 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> Result<TNodeId, Refusal> {
         if let Some(underscore) = self.java_annotation_default(f, (method, n)) {
-            return underscore.map_err(Refusal::from);
+            return underscore;
         }
         let mut clauses = Vec::new();
         let mut mref = f;

@@ -485,7 +485,9 @@ programs/nullsingletoncasts	same
 programs/objects	same		
 programs/objectvarlambda	same		
 programs/ofdims	same		
-programs/opaquealiases	same		
+programs/opaquealiases	same
+programs/opaqueclassof	same
+programs/opaqueclassofinline	same
 programs/opaqueinlines	same		
 programs/opaquematch	same		
 programs/opaqueprefix	same		

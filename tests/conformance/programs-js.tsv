@@ -240,7 +240,9 @@ nullsingletoncasts	passed
 objects	passed		
 objectvarlambda	passed		
 ofdims	passed		
-opaquealiases	passed		
+opaquealiases	passed
+opaqueclassof	wrong output as dotty
+opaqueclassofinline	passed
 opaqueinlines	passed		
 opaquematch	passed		
 opaqueprefix	passed		

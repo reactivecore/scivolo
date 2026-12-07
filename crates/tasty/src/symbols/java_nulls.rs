@@ -46,7 +46,8 @@ impl Universe {
             || s.flags.has(ENUM)
             || self.is_java_enum_constant(def, t)
             || self.is_module(def)
-            || self.is_entered_object_member(def);
+            || self.is_entered_object_member(def)
+            || self.is_entered_string_member(def);
         if skipped || !self.is_jdk_class(owner) || !self.may_be_java(owner) {
             return t;
         }
