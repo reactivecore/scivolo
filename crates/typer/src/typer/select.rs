@@ -166,6 +166,7 @@ impl Typer<'_> {
                 widened = true;
                 continue;
             }
+            qual = self.captured_selection(qual, &text, pt, ctx);
             if self.extension_visible(&text, ctx)
                 && !(self.extensions_reject(qual, &text, pt, ctx)
                     && self.implicit_member_found(qual, &text, ctx))
