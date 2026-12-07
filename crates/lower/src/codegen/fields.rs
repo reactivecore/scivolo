@@ -35,7 +35,8 @@ impl Gen<'_, '_> {
         let defined: Vec<SymbolId> = stats.iter().filter_map(|&s| self.l.tpd.sym(s)).collect();
         fields.sort_by_key(|f| defined.iter().position(|d| d == f).unwrap_or(usize::MAX));
         fields.retain(|&f| !self.is_scala_static_field(f));
-        let lifted = fields.iter().take_while(|&&f| self.l.proxies.iter().any(|&(p, _)| p == f)).count();
+        let lifted =
+            fields.iter().take_while(|&&f| self.l.lifted.proxies.iter().any(|p| p.field == f)).count();
         for &f in &fields[..lifted] {
             self.gen_field(f, c, class_pos);
         }

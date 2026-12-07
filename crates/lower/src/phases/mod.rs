@@ -94,7 +94,7 @@ mod local_classes;
 mod local_ctors;
 mod local_free;
 mod local_lazy;
-mod local_lift;
+pub(crate) mod local_lift;
 mod local_outer;
 mod local_proxies;
 mod local_traits;

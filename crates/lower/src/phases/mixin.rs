@@ -6,6 +6,7 @@
 //! on `super`.
 
 use super::function_classes::erased_linearization;
+use super::local_lift::{Captured, ValueParam};
 use super::mixin_forwarders::forwarded;
 use super::trait_fields::{mixed_in, trait_defs};
 use crate::definitions::specialized_applies;
@@ -75,7 +76,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
         }
         let methods = match super::dependencies::is_local(l, mixin) {
             true => {
-                let decided = l.trait_forwards.get(&class).cloned().unwrap_or_default();
+                let decided = l.lifted.trait_forwards.get(&class).cloned().unwrap_or_default();
                 decided.into_iter().filter(|&m| l.u.symbol(m).owner == Some(mixin)).collect()
             }
             false => forwarded(l, class, mixin),
@@ -89,7 +90,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
         return Ok(());
     }
     let items = l.tpd.items(body).to_vec();
-    let proxy = |t: &TNodeId| l.tpd.sym(*t).is_some_and(|s| l.proxies.iter().any(|&(f, _)| f == s));
+    let proxy = |t: &TNodeId| l.tpd.sym(*t).is_some_and(|s| l.lifted.proxies.iter().any(|p| p.field == s));
     let proxies = items.iter().take_while(|t| proxy(t)).count();
     let mut stats = items[..proxies].to_vec();
     stats.extend(forwarders);
@@ -143,10 +144,11 @@ fn forwarder(
     meth: SymbolId,
     span: syntax::ast::Span,
 ) -> Result<TNodeId> {
-    let (info, values) = l.trait_methods.get(&meth).cloned().unwrap_or_else(|| (l.u.info(meth), Vec::new()));
+    let local = l.lifted.trait_methods.get(&meth).cloned();
+    let (info, values) = local.map_or_else(|| (l.u.info(meth), Vec::new()), |m| (m.info_before, m.params));
     let mut fields = Vec::new();
-    for (v, _) in values {
-        let Some(&field) = l.captured_fields.get(&(class, v)) else {
+    for ValueParam { value, .. } in values {
+        let Some(&field) = l.lifted.captured_fields.get(&Captured { holder: class, value }) else {
             return unsupported(span, "classes mixing in local traits other than local classes");
         };
         fields.push(field);
