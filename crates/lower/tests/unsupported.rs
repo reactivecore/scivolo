@@ -118,6 +118,19 @@ const CASES: &[(&str, &str)] = &[
         "structural member of a bound referring to itself",
     ),
     (
+        "import scala.reflect.Selectable.reflectiveSelectable\n\
+         class Meter(val v: Double) extends AnyVal\n\
+         object O { def f(h: { def g(x: Meter): Int }) = h.g(Meter(1.0)) }",
+        "structural parameter of an array, value class or no class",
+    ),
+    (
+        "import scala.reflect.Selectable.reflectiveSelectable\n\
+         class Meter(val v: Double) extends AnyVal\n\
+         object Opq { opaque type M = Meter; def m: M = Meter(2.0) }\n\
+         object O { def f(h: { def g(x: Opq.M): Int }) = h.g(Opq.m) }",
+        "structural parameter of an array, value class or no class",
+    ),
+    (
         "trait M { def m: Int }\n\
          object O { def f(v: Int): M = new M { def m = {\n\
          class Inner { def x = 1; def both = { def g() = { def h() = v; h() + x }; g() } }\n\
