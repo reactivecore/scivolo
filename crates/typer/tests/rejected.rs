@@ -3977,3 +3977,16 @@ fn structural_parameters_of_a_recursive_bound_member() {
            object O { def f[T <: AnyRef { type A; def a: A }](t: T): t.A = t.a }"],
     );
 }
+
+#[test]
+fn structural_methods_of_dependent_results() {
+    check(
+        &[(
+            "import scala.reflect.Selectable.reflectiveSelectable\n\
+             object O { def f(t: AnyRef { def get(x: String): x.type }): String = t.get(\"a\") }",
+            "Structural access not allowed on method get because it has a method type with inter-parameter dependencies",
+        )],
+        &["import scala.reflect.Selectable.reflectiveSelectable\n\
+           object O { def f(s: String)(t: AnyRef { def get(x: String): s.type }): String = t.get(s) }"],
+    );
+}
