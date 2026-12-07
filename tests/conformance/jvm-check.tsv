@@ -109,10 +109,10 @@ jvm/jdkpackages	scalac failed		compiles against its lib
 jvm/jdkproxies	same		
 jvm/jdkroots	same		
 jvm/jdkstatics	same		
-jvm/keptliteralviews	same
-jvm/lambdaargviews	same
-jvm/lambdaclassnames	same
-jvm/lambdaenclosingmethods	same
+jvm/keptliteralviews	same		
+jvm/lambdaargviews	same		
+jvm/lambdaclassnames	same		
+jvm/lambdaenclosingmethods	same		
 jvm/lambdaresultoverrides	same		
 jvm/latecompanionimplicits	same		
 jvm/latequalifierviews	same		
@@ -133,8 +133,8 @@ jvm/localobjectmethods	same
 jvm/longforcomprehensions	same		
 jvm/loops	same		
 jvm/manylambdas	same		
-jvm/matches	same
-jvm/matchresultclass	same
+jvm/matches	same		
+jvm/matchresultclass	same		
 jvm/matchresults	same		
 jvm/maxinlines	same		
 jvm/memberarrays	same		
@@ -218,8 +218,8 @@ jvm/traitparams	scalac failed		compiles against its lib
 jvm/traits	same		
 jvm/treeshortcode	same		
 jvm/trycatch	same		
-jvm/twoouters	same
-jvm/typeboundstrees	same
+jvm/twoouters	same		
+jvm/typeboundstrees	same		
 jvm/typecheckerrors	same		
 jvm/typecheckerrorslist	same		
 jvm/typechecksboundedparams	same		
@@ -488,9 +488,9 @@ programs/nullsingletoncasts	same
 programs/objects	same		
 programs/objectvarlambda	same		
 programs/ofdims	same		
-programs/opaquealiases	same
-programs/opaqueclassof	same
-programs/opaqueclassofinline	same
+programs/opaquealiases	same		
+programs/opaqueclassof	same		
+programs/opaqueclassofinline	same		
 programs/opaqueinlines	same		
 programs/opaquematch	same		
 programs/opaqueprefix	same		
@@ -621,6 +621,7 @@ programs/valueornothing	same
 programs/valuepatterns	same		
 programs/varargs	same		
 programs/varargsforwarders	same		
+programs/vcnullcast	same		
 programs/viewapply	same		
 programs/wildcardmembers	same		
 programs/wildcardvars	same		
