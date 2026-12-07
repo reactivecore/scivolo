@@ -27,6 +27,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 59 | dotty, Scala Native | not reported |
 | 60 | dotty | not reported |
 | 61 | dotty | scala/scala3#19833 |
+| 62 | dotty | not reported; related: scala/scala3#25204 |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1535,3 +1536,32 @@ the release binaries, run from the repository root:
     - **Observed**: `ClassCastException: class java.lang.Integer cannot be cast to class Meters`;
       also for a `val`, a method with `()` and a member of a type parameter's bound. The JVM and
       the VM print `42`.
+62. **An inner class through a structural member of singleton type crashes erasure** (dotty 3.9.0
+    `Erasure.Typer.typedSelect`; related: scala/scala3#25204, the same assertion through an
+    application).
+    - `r.single` with `r: AnyRef { def single: o.type }` is a stable prefix (`tp.info.isStable`),
+      so the typer accepts `new r.single.In` and `case _: r.single.In`; the outer instance or
+      outer test then needs the value of `r.single`, a `TermRef` without a symbol, and erasure
+      asserts. Ours refuses both in the lowering (#712).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.reflect.Selectable.reflectiveSelectable
+
+      class Outer(val n: Int) { class In { def get = n } }
+      val o = Outer(5)
+      class Road { def single: o.type = o }
+
+      def make(r: AnyRef { def single: o.type }): Int = (new r.single.In).get
+      def test(r: AnyRef { def single: o.type }, x: Any): Boolean = x match
+        case _: r.single.In => true
+        case _ => false
+
+      @main def bug(): Unit = println(make(Road()))
+      ```
+
+    - **Expected**: `5`, or an error that refuses the prefix.
+    - **Observed**: `AssertionError: assertion failed: no owner from <none>/ <none> in r.single`
+      during erasure. The VM refuses `test`: "the lowering does not support type tests of an
+      inner class through this prefix"; without `test`, "creating an inner class through this
+      prefix".
