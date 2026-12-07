@@ -5,6 +5,7 @@
 
 use super::Reflect;
 use crate::tpd::{TNodeId, Tree as T};
+use crate::typer::Refusal;
 use syntax::ast::{Span, TName};
 use tasty::tags::{
     FINAL, GIVEN, IMPLICIT, INFIX, LAZY, LOCAL, MUTABLE, OVERRIDE, PRIVATE, PROTECTED, STATIC, SYNTHETIC,
@@ -13,6 +14,9 @@ use tasty::{Flags, Kind, Symbol, SymbolId, Type, TypeId};
 
 /// The bit of `Flags.Method` among the flags of `quotes.reflect`.
 const METHOD: u32 = 2;
+
+/// The refusal of `ClassDef.copy` of a tree other than a class definition.
+const NO_CLASS_DEF: Refusal = Refusal::gap("ClassDef.copy of another tree");
 
 impl Reflect<'_> {
     /// `Symbol.newVal` and `Symbol.newMethod(owner, name, tpe, flags, _)` by `kind`, not entered
@@ -23,7 +27,7 @@ impl Reflect<'_> {
         (owner, name, kind): (SymbolId, &str, Kind),
         info: TypeId,
         flags: u64,
-    ) -> Result<SymbolId, &'static str> {
+    ) -> Result<SymbolId, Refusal> {
         let mut allowed = vec![PRIVATE, PROTECTED, FINAL, IMPLICIT, OVERRIDE, LOCAL, SYNTHETIC, GIVEN];
         let (flags, info) = match kind {
             Kind::Val => {
@@ -40,7 +44,9 @@ impl Reflect<'_> {
             }
         };
         if flags & !allowed.iter().fold(0, |b, &t| b | 1u64 << t) != 0 {
-            return Err("Symbol.newVal or Symbol.newMethod with flags other than modifiers of definitions");
+            return Err(Refusal::gap(
+                "Symbol.newVal or Symbol.newMethod with flags other than modifiers of definitions",
+            ));
         }
         Ok(self.defined((owner, name, kind), flags, info))
     }
@@ -52,13 +58,13 @@ impl Reflect<'_> {
         (owner, name): (SymbolId, &str),
         alias: TypeId,
         flags: u64,
-    ) -> Result<SymbolId, &'static str> {
+    ) -> Result<SymbolId, Refusal> {
         let allowed = [PRIVATE, PROTECTED, OVERRIDE, FINAL, INFIX, LOCAL];
         if flags & !allowed.iter().fold(0, |b, &t| b | 1u64 << t) != 0 {
-            return Err("Symbol.newTypeAlias with flags other than modifiers of type aliases");
+            return Err(Refusal::gap("Symbol.newTypeAlias with flags other than modifiers of type aliases"));
         }
         if matches!(self.u.ty(alias), Type::Bounds(..) | Type::Alias(_)) {
-            return Err("Symbol.newTypeAlias of type bounds");
+            return Err(Refusal::gap("Symbol.newTypeAlias of type bounds"));
         }
         let info = self.u.intern_type(Type::Alias(alias));
         Ok(self.defined((owner, name, Kind::Type), flags, info))
@@ -82,10 +88,10 @@ impl Reflect<'_> {
     }
 
     /// `TypeDef(s)` of type alias `s`, its right-hand side a type tree of the alias.
-    pub fn type_def(&mut self, s: SymbolId) -> Result<TNodeId, &'static str> {
+    pub fn type_def(&mut self, s: SymbolId) -> Result<TNodeId, Refusal> {
         let info = self.u.info(s);
         let (Kind::Type, Some(alias)) = (self.u.symbol(s).kind, self.u.type_alias(info)) else {
-            return Err("TypeDef.apply of a symbol other than a type alias");
+            return Err(Refusal::gap("TypeDef.apply of a symbol other than a type alias"));
         };
         let rhs = self.type_tree(alias);
         let name = TName { name: self.names.intern(&self.u.symbol(s).name.clone()), is_type: true };
@@ -94,19 +100,15 @@ impl Reflect<'_> {
     }
 
     /// `ValDef(s, rhs)`, positioned as by `with_default_pos`.
-    pub fn val_def(&mut self, s: SymbolId, rhs: Option<TNodeId>) -> Result<TNodeId, &'static str> {
+    pub fn val_def(&mut self, s: SymbolId, rhs: Option<TNodeId>) -> Result<TNodeId, Refusal> {
         let def = self.unpositioned_val_def(s, rhs)?;
         Ok(self.with_default_pos(def))
     }
 
     /// `ValDef(s, rhs)` without a span (dotty's `tpd.ValDef(sym, rhs)`).
-    pub fn unpositioned_val_def(
-        &mut self,
-        s: SymbolId,
-        rhs: Option<TNodeId>,
-    ) -> Result<TNodeId, &'static str> {
+    pub fn unpositioned_val_def(&mut self, s: SymbolId, rhs: Option<TNodeId>) -> Result<TNodeId, Refusal> {
         if self.u.symbol(s).kind != Kind::Val {
-            return Err("ValDef.apply of a symbol other than a value");
+            return Err(Refusal::gap("ValDef.apply of a symbol other than a value"));
         }
         let info = self.u.info(s);
         let tpt = self.type_tree(info);
@@ -121,10 +123,10 @@ impl Reflect<'_> {
         (name, params): (&str, &[TNodeId]),
         tpt: TNodeId,
         rhs: Option<TNodeId>,
-    ) -> Result<TNodeId, &'static str> {
-        let s = self.tpd.sym(original).ok_or("a copy of a definition without a symbol")?;
+    ) -> Result<TNodeId, Refusal> {
+        let s = self.tpd.sym(original).ok_or(Refusal::gap("a copy of a definition without a symbol"))?;
         if self.u.symbol(s).name != name {
-            return Err("a copy of a definition under another name");
+            return Err(Refusal::gap("a copy of a definition under another name"));
         }
         let tree = match *self.tpd.tree(original) {
             T::ValDef { name, tpt: t, rhs: r } if params.is_empty() => {
@@ -136,14 +138,14 @@ impl Reflect<'_> {
             T::DefDef { name, paramss, tpt: t, rhs: r } => {
                 let old = self.tpd.clause_items(paramss).iter().flat_map(|&l| self.tpd.items(l).to_vec());
                 if !old.eq(params.iter().copied()) {
-                    return Err("DefDef.copy with other parameters");
+                    return Err(Refusal::gap("DefDef.copy with other parameters"));
                 }
                 if (t, r) == (tpt, rhs) {
                     return Ok(original);
                 }
                 T::DefDef { name, paramss, tpt, rhs }
             }
-            _ => return Err("ValDef.copy or DefDef.copy of another tree"),
+            _ => return Err(Refusal::gap("ValDef.copy or DefDef.copy of another tree")),
         };
         Ok(self.tpd.node(tree, self.tpd.span(original), None, Some(s)))
     }
@@ -157,13 +159,10 @@ impl Reflect<'_> {
         (name, constr, self_): (&str, TNodeId, Option<TNodeId>),
         parents: &[TNodeId],
         body: &[TNodeId],
-    ) -> Result<TNodeId, &'static str> {
-        let refused = "ClassDef.copy with another name, constructor, parents or self";
-        let T::TypeDef { name: n, rhs } = *self.tpd.tree(original) else {
-            return Err("ClassDef.copy of another tree");
-        };
+    ) -> Result<TNodeId, Refusal> {
+        let T::TypeDef { name: n, rhs } = *self.tpd.tree(original) else { return Err(NO_CLASS_DEF) };
         let T::Template { constr: c, parents: ps, self_: s, .. } = *self.tpd.tree(rhs) else {
-            return Err("ClassDef.copy of another tree");
+            return Err(NO_CLASS_DEF);
         };
         let old = self.tpd.items(ps).to_vec();
         let kept = |r: &mut Self, (o, p): (TNodeId, TNodeId)| {
@@ -174,7 +173,7 @@ impl Reflect<'_> {
         let same_parents = old.len() == parents.len()
             && old.into_iter().zip(parents.iter().copied()).all(|op| kept(self, op));
         if self.names.text(n.name) != name || c != constr || s != self_ || !same_parents {
-            return Err(refused);
+            return Err(Refusal::gap("ClassDef.copy with another name, constructor, parents or self"));
         }
         let body = self.tpd.list(body);
         let template = T::Template { constr, parents: ps, self_, body };

@@ -4,12 +4,13 @@
 
 use super::Reflect;
 use crate::tpd::TNodeId;
+use crate::typer::Refusal;
 use tasty::tags::SYNTHETIC;
 use tasty::{Kind, SymbolId};
 
 impl Reflect<'_> {
     /// An identifier of local value `s`.
-    pub fn local_ident(&mut self, s: SymbolId) -> Result<TNodeId, &'static str> {
+    pub fn local_ident(&mut self, s: SymbolId) -> Result<TNodeId, Refusal> {
         let span = self.span;
         Ok(self.build()?.static_ident(s, span))
     }
@@ -22,8 +23,8 @@ impl Reflect<'_> {
         name: &str,
         rhs: TNodeId,
         flags: u64,
-    ) -> Result<(TNodeId, TNodeId), &'static str> {
-        let info = self.tpd.get(rhs).tpe.ok_or("ValDef.let of a term without a type")?;
+    ) -> Result<(TNodeId, TNodeId), Refusal> {
+        let info = self.tpd.get(rhs).tpe.ok_or(Refusal::gap("ValDef.let of a term without a type"))?;
         let info = self.u.widen(info);
         let s = self.new_term((owner, name, Kind::Val), info, flags | 1u64 << SYNTHETIC)?;
         let vdef = self.unpositioned_val_def(s, Some(rhs))?;

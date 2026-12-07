@@ -24,7 +24,7 @@ impl Host {
 
     pub fn new_val(&mut self, owner: SymbolId, info: TypeId, flags: u64, name: String) -> Fallible<SymbolId> {
         let owner = self.made_owner(owner);
-        Ok(self.reflect().new_term((owner, &name, Kind::Val), info, flags)?)
+        self.reflect().new_term((owner, &name, Kind::Val), info, flags)
     }
 
     pub fn new_method(
@@ -35,7 +35,7 @@ impl Host {
         name: String,
     ) -> Fallible<SymbolId> {
         let owner = self.made_owner(owner);
-        Ok(self.reflect().new_term((owner, &name, Kind::Def), info, flags)?)
+        self.reflect().new_term((owner, &name, Kind::Def), info, flags)
     }
 
     pub fn new_type_alias(
@@ -46,11 +46,11 @@ impl Host {
         name: String,
     ) -> Fallible<SymbolId> {
         let owner = self.made_owner(owner);
-        Ok(self.reflect().new_type_alias((owner, &name), alias, flags)?)
+        self.reflect().new_type_alias((owner, &name), alias, flags)
     }
 
     pub fn type_def(&mut self, s: SymbolId) -> Fallible<TNodeId> {
-        Ok(self.reflect().type_def(s)?)
+        self.reflect().type_def(s)
     }
 
     /// `Symbol.newBind(owner, name, flags, tpe)`: a pattern variable, `Case` added to `flags`.
@@ -73,7 +73,7 @@ impl Host {
     }
 
     pub fn val_def(&mut self, s: SymbolId, rhs: Option<TNodeId>) -> Fallible<TNodeId> {
-        Ok(self.reflect().val_def(s, rhs)?)
+        self.reflect().val_def(s, rhs)
     }
 
     /// The number of clauses of method `s`, their sizes and references to the parameters.
@@ -97,11 +97,11 @@ impl Host {
 
     pub fn def_def(&mut self, s: SymbolId, rhs: Option<TNodeId>) -> Fallible<TNodeId> {
         let params = self.method_params(s)?;
-        Ok(self.reflect().def_def(s, &params, rhs)?)
+        self.reflect().def_def(s, &params, rhs)
     }
 
     pub fn closure(&mut self, def: TNodeId) -> Fallible<TNodeId> {
-        Ok(self.reflect().closure(def)?)
+        self.reflect().closure(def)
     }
 
     pub fn lambda_of(&mut self, t: TNodeId) -> Vec<TNodeId> {
@@ -117,7 +117,7 @@ impl Host {
         params: Vec<TNodeId>,
         name: String,
     ) -> Fallible<TNodeId> {
-        Ok(self.reflect().copy_def(original, (&name, &params), tpt, rhs)?)
+        self.reflect().copy_def(original, (&name, &params), tpt, rhs)
     }
 
     /// The parameters and body of `t` if it is `{ def f(params) = body; closure(f) }` (dotty's

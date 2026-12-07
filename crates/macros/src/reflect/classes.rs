@@ -21,7 +21,7 @@ impl Host {
 
     pub fn new_class(&mut self, owner: SymbolId, flags: u64, name: String) -> Fallible<SymbolId> {
         let owner = self.made_owner(owner);
-        Ok(self.reflect().new_class(owner, &name, flags)?)
+        self.reflect().new_class(owner, &name, flags)
     }
 
     /// The module and the module class of a new object.
@@ -32,7 +32,7 @@ impl Host {
     }
 
     pub fn class_parents(&mut self, cls: SymbolId, parents: Vec<TypeId>) -> Fallible<()> {
-        Ok(self.reflect().class_parents(cls, parents)?)
+        self.reflect().class_parents(cls, parents)
     }
 
     /// Gives `cls` the self type `self_type` (`Symbol.newClass(.., selfType = Some(..))`).
@@ -62,7 +62,7 @@ impl Host {
     }
 
     pub fn enter_decls(&mut self, cls: SymbolId, decls: Vec<SymbolId>) -> Fallible<()> {
-        Ok(self.reflect().enter_decls(cls, &decls)?)
+        self.reflect().enter_decls(cls, &decls)
     }
 
     /// The definition of class `cls` with the first `n` of `trees` as its parents, the others as
@@ -73,11 +73,11 @@ impl Host {
         let ctor = self.u.decl(cls, nme::CONSTRUCTOR).ok().and_then(|c| c.first().copied());
         let params = ctor.and_then(|c| self.made_params.get(&c)).cloned();
         let params = params.ok_or("ClassDef.apply of a class Symbol.newClass did not make")?;
-        Ok(self.reflect().class_def(cls, (&params, parents), body)?)
+        self.reflect().class_def(cls, (&params, parents), body)
     }
 
     pub fn type_ident(&mut self, s: SymbolId) -> Fallible<TNodeId> {
-        Ok(self.reflect().type_ident(s)?)
+        self.reflect().type_ident(s)
     }
 
     /// `Applied(tpt, args)`.
