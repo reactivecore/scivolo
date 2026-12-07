@@ -24,6 +24,7 @@ mod parts;
 mod prefilter;
 mod rank;
 pub(super) mod ranking;
+mod receiver_capture;
 mod scope;
 mod scope_paths;
 mod search;

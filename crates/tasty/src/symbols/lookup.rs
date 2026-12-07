@@ -59,7 +59,9 @@ impl Universe {
             {
                 return self.decl(owner, defined);
             }
-            return Ok(self.named(owner, name).to_vec());
+            let mut found = self.named(owner, name).to_vec();
+            found.extend(self.jdk_companion(owner, &found));
+            return Ok(found);
         }
         if self.name(name).starts_with('_')
             && self.named(owner, name).is_empty()

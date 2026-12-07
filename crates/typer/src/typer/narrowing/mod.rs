@@ -7,7 +7,7 @@ mod typed_pattern;
 mod upcast;
 mod upcasted;
 
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use tasty::TypeId;
@@ -37,7 +37,7 @@ impl Typer<'_> {
 
     /// Tells whether pattern type `pat` conforms to `sel`, constraining type variables; a union
     /// selector or pattern type by each operand.
-    pub fn constrain_pattern(&mut self, pat: TypeId, sel: TypeId) -> Result<bool, &'static str> {
+    pub fn constrain_pattern(&mut self, pat: TypeId, sel: TypeId) -> Result<bool, Refusal> {
         constrain::constrain_pattern(self, pat, sel)
     }
 

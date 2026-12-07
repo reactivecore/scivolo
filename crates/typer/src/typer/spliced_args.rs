@@ -3,14 +3,14 @@
 //! The arguments of earlier clauses a default getter of a later clause is applied to, copied
 //! (dotty's `spliceMeth`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 
 impl Typer<'_> {
     /// Copies of arguments `args` of a call of `fun` for the default getter of a later clause: a
     /// by-name argument other than a path with fresh symbols for its definitions (dotty's
     /// `duplicateByNameArg`).
-    pub fn spliced_args(&mut self, fun: TNodeId, args: &[TNodeId]) -> Result<Vec<TNodeId>, &'static str> {
+    pub fn spliced_args(&mut self, fun: TNodeId, args: &[TNodeId]) -> Result<Vec<TNodeId>, Refusal> {
         let t = self.tpd.tpe(fun);
         let info = self.method_info(t).unwrap_or(t);
         let params = self.u.method(info).map_or(Vec::new(), |m| m.param_types());
@@ -19,10 +19,10 @@ impl Typer<'_> {
             let by_name = params.get(i).is_some_and(|&p| self.u.by_name(p).is_some());
             out.push(match self.is_copyable(a) {
                 true => self.copied_path(a),
-                false if by_name => self
-                    .with_inlining(false, |i| i.fresh_copy(a))
-                    .map_err(|_| "default argument after a by-name argument outside the subset")?,
-                false => return Err("default argument after an argument list"),
+                false if by_name => self.with_inlining(false, |i| i.fresh_copy(a)).map_err(|_| {
+                    Refusal::gap("default argument after a by-name argument outside the subset")
+                })?,
+                false => return Err(Refusal::gap("default argument after an argument list")),
             });
         }
         Ok(out)

@@ -3,8 +3,8 @@
 //! The widening of inferred types (dotty's `widenInferred`): singletons widened unless
 //! singleton-bounded, soft unions joined or hard unions hardened, module classes as their objects.
 
-use super::Typer;
 use super::type_ops::TypeOps;
+use super::{Refusal, Typer};
 use tasty::{Kind, Type, TypeId, TypeVars};
 
 /// The widenings `widen_inferred` applies (dotty's `Widen`): of singletons only, unions hardened,
@@ -18,12 +18,7 @@ pub enum Widen {
 impl Typer<'_> {
     /// `inst` widened as an instance below `bound` (dotty's `widenInferred`); an error where the
     /// join of a soft union is not known.
-    pub fn widen_inferred(
-        &mut self,
-        inst: TypeId,
-        bound: TypeId,
-        widen: Widen,
-    ) -> Result<TypeId, &'static str> {
+    pub fn widen_inferred(&mut self, inst: TypeId, bound: TypeId, widen: Widen) -> Result<TypeId, Refusal> {
         if self.is_below_singleton(bound, 0) {
             return Ok(self.without_repeated_annot(inst));
         }

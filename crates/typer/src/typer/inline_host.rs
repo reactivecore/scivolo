@@ -158,7 +158,7 @@ impl Host for Typer<'_> {
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
         let hides = catch_unwind(AssertUnwindSafe(|| Typer::this_call_hides_implicits(self, ctx)));
         self.swap_lent((u, tpd, names, fresh));
-        hides.unwrap_or_else(|panic| resume_unwind(panic)).map_err(Refusal::from)
+        hides.unwrap_or_else(|panic| resume_unwind(panic))
     }
 
     fn check_access(
@@ -275,7 +275,7 @@ impl Host for Typer<'_> {
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
         let def = catch_unwind(AssertUnwindSafe(|| self.unit_inline_def(meth)));
         self.swap_lent((u, tpd, names, fresh));
-        def.unwrap_or_else(|panic| resume_unwind(panic)).map_err(Refusal::from)
+        def.unwrap_or_else(|panic| resume_unwind(panic))
     }
 
     fn expand_macro(&mut self, lent: Lent<'_>, call: &MacroCall) -> Result<Expanded, MacroError> {

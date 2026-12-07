@@ -261,6 +261,7 @@ pub(crate) mod source_files;
 mod source_splices;
 mod splice_patterns;
 mod spliced_args;
+mod spread_flattening;
 mod spreads;
 pub(crate) mod stability;
 mod stage_levels;

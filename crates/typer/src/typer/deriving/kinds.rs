@@ -3,7 +3,7 @@
 //! The shape of a derived instance by the kinds of the type class's parameter and the deriving
 //! class's type parameters (dotty's `deriveSingleParameter` and `deriveCanEqual`).
 
-use super::super::Typer;
+use super::super::{Refusal, Typer};
 use super::Deriver;
 use super::trees::{class_applied, node, param_def, param_def_of, param_ident, type_node};
 use crate::defn::CAN_EQUAL;
@@ -25,7 +25,7 @@ pub struct Instance {
 
 /// The parts of an instance; `Ok(None)` if the class cannot be unified with the type class's
 /// parameter, `Err` for a shape outside the subset.
-type Shape = Result<Option<Instance>, &'static str>;
+type Shape = Result<Option<Instance>, Refusal>;
 
 impl Deriver {
     /// Determines the parts of the instance of type class `tc`, derived by tree `d` at `span`:
@@ -146,11 +146,11 @@ fn partial_application(
     tc_infos: &[(NameId, TypeId)],
     aligned: usize,
     span: Span,
-) -> Result<NodeId, &'static str> {
+) -> Result<NodeId, Refusal> {
     let mut args: Vec<NodeId> = derived.iter().map(|&p| param_ident(t, p, span)).collect();
     let lambda_names: Vec<String> = tc_infos.iter().map(|&(n, _)| t.u.name(n).to_owned()).collect();
     if derived.iter().any(|&p| lambda_names.contains(&t.u.symbol(p).name)) {
-        return Err("derives clause whose type lambda shadows a type parameter");
+        return Err(Refusal::gap("derives clause whose type lambda shadows a type parameter"));
     }
     let lparams = (lambda_names.iter().zip(tc_infos))
         .map(|(n, &(_, b))| param_def(t, n, b, span))

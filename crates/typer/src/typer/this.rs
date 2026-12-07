@@ -9,7 +9,7 @@ use super::Typer;
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::flags as f;
-use syntax::ast::{Span, TName};
+use syntax::ast::{NodeId, Span, TName};
 use tasty::tags::{PARAMsetter, STATIC, TRAIT};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
@@ -107,8 +107,10 @@ impl Typer<'_> {
                 let Some(cls) = self.u.class_symbol(c) else { return true };
                 let owner_is_trait =
                     self.u.symbol(sym).owner.is_some_and(|o| self.u.symbol(o).flags.has(TRAIT));
+                let java_field = self.u.targets_jvm() && self.is_java_member(sym);
                 self.u.is_static_owner(cls)
                     || self.is_param_or_accessor(sym)
+                        && !java_field
                         && !self.u.symbol(cls).flags.has(TRAIT)
                         && !owner_is_trait
                         && self.enclosing_class(ctx.owner) == Some(cls)
@@ -142,12 +144,7 @@ impl Typer<'_> {
 
     /// `this` or `C.this` as written (dotty's `typedThis`): the innermost enclosing class, or
     /// the one named `C`.
-    pub fn typed_this(
-        &mut self,
-        id: syntax::ast::NodeId,
-        qual: Option<syntax::ast::NodeId>,
-        ctx: Ctx,
-    ) -> TNodeId {
+    pub fn typed_this(&mut self, id: NodeId, qual: Option<NodeId>, ctx: Ctx) -> TNodeId {
         let name = match qual.map(|q| self.ast.tree(q).clone()) {
             Some(syntax::ast::Tree::Ident { name }) => Some(name),
             Some(_) => return self.unsupported(id, "this qualifier"),
