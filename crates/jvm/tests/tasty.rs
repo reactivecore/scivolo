@@ -479,6 +479,15 @@ fn inlined_quotes_pickle_as_dotty_s() {
     assert_quotes_as_dotty_s("inlinedquote", "InlinedQuote$");
 }
 
+/// The quote of tests/jvm/tastylib/inlinedtransparentquote.scala, a transparent inline method's
+/// expanded while `user` is typed, pickles as dotty's in inlinedtransparentquote.quotes, from the
+/// class file of `just jvm-fixture tests/jvm/tastylib/inlinedtransparentquote.scala`: with the
+/// `@Child` annotations of the copied enum (#683).
+#[test]
+fn transparent_inlined_quotes_pickle_as_dotty_s() {
+    assert_quotes_as_dotty_s("inlinedtransparentquote", "InlinedTransparentQuote$");
+}
+
 /// The quote of tests/jvm/tastylib/inlinedmirrorquote.scala, inlined into `user`, pickles its
 /// anonymous sum mirror with `Mirror.Sum` once, as dotty's quote in inlinedmirrorquote.quotes,
 /// from the class file of `just jvm-fixture tests/jvm/tastylib/inlinedmirrorquote.scala` (#683).

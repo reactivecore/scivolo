@@ -49,7 +49,8 @@ pub trait Host {
         qual_expr: (TypeId, TNodeId),
         selectors: Vec<ImportSelector>,
     ) -> Ctx;
-    /// Gives `copy` the context of call or sequence literal with spreads `original`, if it has one.
+    /// Gives `copy` the context of call or sequence literal with spreads `original`, if it has one,
+    /// and records it as a quote's body if `original` is one whose annotations are not recorded.
     fn copied_call(&mut self, original: TNodeId, copy: TNodeId);
     /// For `search` `(pt, ignored)`, an implicit argument of type `pt` at `at` in `ctx`, its type
     /// variables instantiated, candidates `ignored` left out (dotty's `inferImplicitArg`);

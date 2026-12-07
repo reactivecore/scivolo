@@ -226,6 +226,21 @@ def f = { val a: v.me.type = v.me; a }\n"],
 }
 
 #[test]
+fn var_parameters_of_library_classes_are_not_stable() {
+    check(
+        &[(
+            "import java.io.{FilterInputStream, InputStream}
+class Peek(s: InputStream) extends FilterInputStream(s) { def f = { val i: this.in.type = in; i } }\n",
+            "unsupported singleton type of an unstable reference",
+        )],
+        &["import java.io.{FilterInputStream, InputStream}
+class Peek(s: InputStream) extends FilterInputStream(s) {
+  def f = { val l = Left(1); val v: l.value.type = l.value; v }
+}\n"],
+    );
+}
+
+#[test]
 fn exports_through_methods_with_stable_results() {
     check(
         &[(

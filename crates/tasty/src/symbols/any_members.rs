@@ -9,15 +9,16 @@ use super::{Kind, SymbolId, Universe};
 use crate::tags::{ARTIFACT, FINAL, INFIX, PROTECTED, STABLE};
 use crate::types::{Type, TypeId};
 use crate::{ANY, NOTHING};
-use names::nme;
+use names::nme::{self, CLONE, FINALIZE, REF_EQ, REF_NE, SYNCHRONIZED};
 
 /// The members of `Object`'s TASTy that `Any` declares.
 const HIDDEN: [&str; 4] = [nme::EQUALS, nme::HASH_CODE, nme::TO_STRING, nme::GET_CLASS];
-
 /// The names of `Object`'s monitor methods.
 const NOTIFY: &str = "notify";
 const NOTIFY_ALL: &str = "notifyAll";
 const WAIT: &str = "wait";
+/// The members dotty's `Definitions` gives `Object` (`ObjectMethods`).
+const OBJECT_METHODS: [&str; 8] = [REF_EQ, REF_NE, SYNCHRONIZED, CLONE, FINALIZE, NOTIFY, NOTIFY_ALL, WAIT];
 
 /// The members of `Any` that do not observe their arguments (dotty's `pureMethods`).
 const PURE_ANY_METHODS: [&str; 9] = [
@@ -54,11 +55,16 @@ impl Universe {
             || s.owner == Some(self.defn().object) && matches!(s.name.as_str(), NOTIFY | NOTIFY_ALL | WAIT)
     }
 
-    /// Whether `m` is one of the members `enter` gives `Object`, which are Scala ones.
+    /// Whether `m` is one of `OBJECT_METHODS`, which are Scala ones, wherever ours come from.
     pub fn is_entered_object_member(&self, m: SymbolId) -> bool {
         let s = self.symbol(m);
-        s.owner == Some(self.defn().object)
-            && matches!(s.name.as_str(), nme::REF_EQ | nme::REF_NE | nme::SYNCHRONIZED)
+        s.owner == Some(self.defn().object) && OBJECT_METHODS.contains(&s.name.as_str())
+    }
+
+    /// Whether `m` is the member `enter` gives `String`, its `+`, which is a Scala one.
+    pub fn is_entered_string_member(&self, m: SymbolId) -> bool {
+        let s = self.symbol(m);
+        s.name == nme::ADD && s.owner.is_some_and(|o| self.full_name(o) == super::defn::STRING)
     }
 }
 
