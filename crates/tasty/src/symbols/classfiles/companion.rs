@@ -16,11 +16,11 @@ impl Universe {
     /// nested classes: the object and its class, as a JDK class's are entered, its class with
     /// those members and nested classes. The object, if entered.
     pub fn jdk_companion(&mut self, owner: SymbolId, found: &[SymbolId]) -> Option<SymbolId> {
-        let static_owner = self.symbol(owner).kind == Kind::Package || self.symbol(owner).flags.has(OBJECT);
-        if self.loaders.jdk.is_none()
-            || !static_owner
-            || found.iter().any(|&d| self.symbol(d).kind != Kind::Class)
-        {
+        if self.loaders.jdk.is_none() || found.iter().any(|&d| self.symbol(d).kind != Kind::Class) {
+            return None;
+        }
+        let o = self.symbol(owner);
+        if o.kind != Kind::Package && !o.flags.has(OBJECT) {
             return None;
         }
         let &c = found.iter().find(|&&d| !self.symbol(d).flags.has(OBJECT))?;
