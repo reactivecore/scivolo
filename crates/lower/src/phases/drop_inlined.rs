@@ -12,7 +12,7 @@ use syntax::source::Offset;
 use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree, map_children};
 
-/// The spans of inlined code `drop_inlined` records for the later phases.
+/// The spans of inlined code `drop_inlined` records and later phases extend.
 #[derive(Default)]
 pub struct InlinedSpans {
     /// The span of the outermost `Inlined` tree without bindings each tree was the expansion of.
