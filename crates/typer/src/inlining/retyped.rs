@@ -78,7 +78,7 @@ impl Inlining<'_> {
                     return Ok(t);
                 }
                 self.tpd.get_mut(t).tpe = Some(crate::typer::simplify::fully_simplified(self.u, tpe));
-                Ok(t)
+                Ok(self.const_to_literal(t))
             }
             T::Typed { .. } => {
                 self.normalize_type_of(t);

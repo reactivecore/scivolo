@@ -9,6 +9,7 @@ use super::{Inlining, Unsupported};
 use crate::tpd::TreeTypeMap;
 use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::FxHashMap;
+use tasty::tags::OBJECT;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl<'a> Inlining<'a> {
@@ -81,8 +82,50 @@ impl<'a> Inlining<'a> {
                 let copy = self.copy(m, annot, hook)?;
                 self.tpd.annotate(n, copy);
             }
+            if let Some(annots) = self.tpd.quote_annotations(s).map(<[TNodeId]>::to_vec) {
+                let copies = annots.into_iter().map(|a| self.copy(m, a, hook)).collect::<Result<_, _>>()?;
+                self.tpd.set_quote_annotations(n, copies);
+            }
         }
         Ok(())
+    }
+
+    /// The tree to copy for template `t` of a class in a quote, if the synthetic members were
+    /// added to it: the template as the typer gave it, followed by the parents the synthetic
+    /// members added and again by those at the class's name (dotty's `PostTyper` adds them
+    /// again to the body it keeps to inline, then `parentTrees` those of the class's type the
+    /// copy lacks).
+    pub fn typer_template(&mut self, t: TNodeId) -> Option<T> {
+        let kept = self.tpd.typer_template(t)?;
+        let T::Template { constr, parents, self_, body } = kept.tree else { return None };
+        let name = kept.name;
+        let T::Template { parents: now, .. } = *self.tpd.tree(t) else { return None };
+        let typer = self.tpd.items(parents).to_vec();
+        let added: Vec<TNodeId> =
+            self.tpd.items(now).iter().filter(|p| !typer.contains(p)).copied().collect();
+        let mut all = [typer, added.clone()].concat();
+        for p in added {
+            let tpe = self.tpd.get(p).tpe;
+            all.push(self.tpd.node(T::TypeTree { inferred: false }, name, tpe, None));
+        }
+        let parents = self.tpd.list(&all);
+        Some(T::Template { constr, parents, self_, body })
+    }
+
+    /// Makes `copy` of `t` pickle as dotty's copy (`TreeTypeMap`): a module value's `new` apart
+    /// from its type tree; the qualifier `C` of `C.this` of a copied class without a position.
+    pub fn as_dotty_copy(&mut self, t: TNodeId, copy: TNodeId) {
+        match *self.tpd.tree(copy) {
+            T::This { qual } if self.tpd.sym(copy) != self.tpd.sym(t) => {
+                self.tpd.mark_unpositioned_qual(qual)
+            }
+            T::ValDef { tpt, .. }
+                if self.tpd.sym(copy).is_some_and(|s| self.u.symbol(s).flags.has(OBJECT)) =>
+            {
+                self.tpd.mark_unshared_module(tpt);
+            }
+            _ => {}
+        }
     }
 
     /// The owner of the children of `t`, owned by `owner`, when retyped, and the class enclosing

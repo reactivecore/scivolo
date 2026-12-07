@@ -11,7 +11,7 @@ use crate::tpd::{TNodeId, Tree as T, constant_type_of};
 use names::nme;
 use syntax::ast::constant::Constant as C;
 use syntax::ast::{Span, TName};
-use tasty::tags::{FINAL, INLINE, MUTABLE, PARAMsetter, STRINGconst, TRAIT};
+use tasty::tags::{CLASSconst, FINAL, INLINE, MUTABLE, PARAMsetter, STRINGconst, TRAIT};
 use tasty::{Const, Kind, SymbolId, Type, TypeId, constant};
 
 impl Inlining<'_> {
@@ -20,6 +20,9 @@ impl Inlining<'_> {
     /// literal (dotty's `constToLiteral`).
     pub fn const_to_literal(&mut self, t: TNodeId) -> TNodeId {
         let Some(tpe) = self.tpd.get(t).tpe else { return t };
+        if let Some(literal) = self.class_literal(t, tpe) {
+            return literal;
+        }
         let Some(value) = self.constant_of_type(tpe) else { return t };
         let pre = self.dropped_op(t);
         let inline_val = self.tpd.sym(pre.unwrap_or(t)).is_some_and(|s| {
@@ -37,6 +40,17 @@ impl Inlining<'_> {
         let literal = self.tpd.node(T::Literal { value }, span, Some(literal_tpe), None);
         let stats = self.tpd.list(&[pre]);
         self.tpd.node(T::Block { stats, expr: literal }, span, Some(literal_tpe), None)
+    }
+
+    /// `classOf[C]` of type `tpe` as the class literal of `C`, the type of its type argument.
+    fn class_literal(&mut self, t: TNodeId, tpe: TypeId) -> Option<TNodeId> {
+        let T::TypeApply { args, .. } = *self.tpd.tree(t) else { return None };
+        let (&[arg], Type::Constant(CLASSconst, _)) = (self.tpd.items(args), self.u.ty(tpe)) else {
+            return None;
+        };
+        let class = self.tpd.tpe(arg);
+        let tpe = self.u.intern_type(Type::Constant(CLASSconst, i64::from(class.0)));
+        Some(self.tpd.node(T::ClassLiteral { tpe: class }, self.tpd.span(t), Some(tpe), None))
     }
 
     /// The prefix of `t` if it is a unary operation of a constant type or a `getClass` call.

@@ -467,6 +467,15 @@ fn quoted_enums_pickle_as_dotty_s() {
     assert_quotes_as_dotty_s("enumquotes", "EnumQuotes$");
 }
 
+/// The quote of the inline method of tests/jvm/tastylib/inlinedquote.scala, inlined into `user`,
+/// pickles its enum as the method's body was typed, with its `@Child` annotations, without the
+/// synthetic members and with each mirror parent twice, as dotty's quote in inlinedquote.quotes,
+/// from the class file of `just jvm-fixture tests/jvm/tastylib/inlinedquote.scala` (#683).
+#[test]
+fn inlined_quotes_pickle_as_dotty_s() {
+    assert_quotes_as_dotty_s("inlinedquote", "InlinedQuote$");
+}
+
 /// The quotes of tests/jvm/tastylib/nestedquotes.scala, a sealed trait in a quote within a
 /// quote's splice, hold as many annotations as dotty's in nestedquotes.quotes, from the class
 /// file of `just jvm-fixture tests/jvm/tastylib/nestedquotes.scala`: its `@Child`s once (#676).
