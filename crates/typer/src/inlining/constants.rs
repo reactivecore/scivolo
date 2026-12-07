@@ -19,10 +19,10 @@ impl Inlining<'_> {
     /// inline value; an impure unary operation or `getClass` call as its prefix followed by the
     /// literal (dotty's `constToLiteral`).
     pub fn const_to_literal(&mut self, t: TNodeId) -> TNodeId {
-        let Some(tpe) = self.tpd.get(t).tpe else { return t };
-        if let Some(literal) = self.class_literal(t, tpe) {
+        if let Some(literal) = self.class_literal(t) {
             return literal;
         }
+        let Some(tpe) = self.tpd.get(t).tpe else { return t };
         let Some(value) = self.constant_of_type(tpe) else { return t };
         let pre = self.dropped_op(t);
         let inline_val = self.tpd.sym(pre.unwrap_or(t)).is_some_and(|s| {
@@ -42,8 +42,9 @@ impl Inlining<'_> {
         self.tpd.node(T::Block { stats, expr: literal }, span, Some(literal_tpe), None)
     }
 
-    /// `classOf[C]` of type `tpe` as the class literal of `C`, the type of its type argument.
-    fn class_literal(&mut self, t: TNodeId, tpe: TypeId) -> Option<TNodeId> {
+    /// `t` as the class literal of `C` if it is `classOf[C]`, `C` the type of its type argument.
+    pub fn class_literal(&mut self, t: TNodeId) -> Option<TNodeId> {
+        let tpe = self.tpd.get(t).tpe?;
         let T::TypeApply { args, .. } = *self.tpd.tree(t) else { return None };
         let (&[arg], Type::Constant(CLASSconst, _)) = (self.tpd.items(args), self.u.ty(tpe)) else {
             return None;

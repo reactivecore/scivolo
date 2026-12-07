@@ -20,6 +20,8 @@ pub struct TyperTemplate {
     pub tree: Tree,
     /// The span of the class's name, empty at its start (dotty's `nameSpan.focus`).
     pub name: Span,
+    /// Whether the class is an anonymous mirror, whose added parents its copy has once.
+    pub anon_mirror: bool,
 }
 
 impl Tpd {
@@ -29,8 +31,9 @@ impl Tpd {
         for t in self.subtrees(root) {
             let Tree::TypeDef { rhs, .. } = *self.tree(t) else { continue };
             if matches!(self.tree(rhs), Tree::Template { .. }) {
-                let kept =
-                    TyperTemplate { tree: self.tree(rhs).clone(), name: Span::at(self.span(t).point()) };
+                let anon_mirror = self.sym(t).is_some_and(|s| self.anon_mirror(s).is_some());
+                let name = Span::at(self.span(t).point());
+                let kept = TyperTemplate { tree: self.tree(rhs).clone(), name, anon_mirror };
                 self.inlined_copies.templates.insert(rhs, kept);
             }
         }

@@ -92,18 +92,18 @@ impl<'a> Inlining<'a> {
 
     /// The tree to copy for template `t` of a class in a quote, if the synthetic members were
     /// added to it: the template as the typer gave it, followed by the parents the synthetic
-    /// members added and again by those at the class's name (dotty's `PostTyper` adds them
-    /// again to the body it keeps to inline, then `parentTrees` those of the class's type the
-    /// copy lacks).
+    /// members added, except for an anonymous mirror, and again by those at the class's name
+    /// (dotty's `PostTyper` adds them again to the body it keeps to inline, but for an anonymous
+    /// mirror; then `parentTrees` adds those of the class's type the copy lacks).
     pub fn typer_template(&mut self, t: TNodeId) -> Option<T> {
         let kept = self.tpd.typer_template(t)?;
+        let (name, anon_mirror) = (kept.name, kept.anon_mirror);
         let T::Template { constr, parents, self_, body } = kept.tree else { return None };
-        let name = kept.name;
         let T::Template { parents: now, .. } = *self.tpd.tree(t) else { return None };
         let typer = self.tpd.items(parents).to_vec();
         let added: Vec<TNodeId> =
             self.tpd.items(now).iter().filter(|p| !typer.contains(p)).copied().collect();
-        let mut all = [typer, added.clone()].concat();
+        let mut all = if anon_mirror { typer } else { [typer, added.clone()].concat() };
         for p in added {
             let tpe = self.tpd.get(p).tpe;
             all.push(self.tpd.node(T::TypeTree { inferred: false }, name, tpe, None));
