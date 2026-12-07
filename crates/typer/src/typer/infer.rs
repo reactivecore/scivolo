@@ -28,7 +28,7 @@ impl Typer<'_> {
         }
         let widen = if self.constraint.is_hard(v) { Widen::Singletons } else { Widen::Unions };
         let bound = self.u.intern_type(Type::Var(v));
-        self.widen_inferred(inst, bound, widen).map_err(Refusal::from)
+        self.widen_inferred(inst, bound, widen)
     }
 
     /// Instantiates type variable `v` to its instance type, from its lower bound if `from_below`

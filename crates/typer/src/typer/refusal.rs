@@ -1,5 +1,5 @@
-//! Refusals of the typer with their kind; a function that returns no `Refusal` yet returns the bare
-//! text, which `Refusal::from` gives its kind.
+//! Refusals of the typer with their kind; the few functions outside `typer/` that return bare text
+//! get its kind from `Refusal::from`.
 
 use super::Typer;
 use super::implicits::{AMBIGUOUS, MISFITS};

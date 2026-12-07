@@ -2,10 +2,13 @@
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 //! Single abstract method types that function values also implement (dotty's `SAMType`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use names::nme;
 use tasty::tags::{FINAL, PRIVATE, SEALED, TRAIT};
 use tasty::{Binding, Kind, SymbolId, Type, TypeId};
+
+/// The refusal of a single abstract method type outside the subset.
+const OUTSIDE: Refusal = Refusal::gap("single abstract method type outside the subset");
 
 /// A single abstract method type: the method's parameter and result types, the base type of its
 /// class that a function value implementing it gets (dotty's `samParent`), and the method with
@@ -36,18 +39,18 @@ impl Typer<'_> {
     /// The parameter and result types of the single abstract method of `t`, of `n` parameters,
     /// and `t`'s base type of the method's class (dotty's `SAMType`, `samParent`); `Err` for a
     /// single abstract method type outside the subset: with type variables unless `open`.
-    pub fn sam_parts(&mut self, t: TypeId, n: usize, open: bool) -> Result<Option<Sam>, &'static str> {
+    pub fn sam_parts(&mut self, t: TypeId, n: usize, open: bool) -> Result<Option<Sam>, Refusal> {
         let t = self.zonk(t);
         let Some(sam) = self.sam_shape(t, n)? else { return Ok(None) };
         if !open && !self.is_fully_defined(t) && !self.is_partial_function(t) {
-            return Err("single abstract method type outside the subset");
+            return Err(OUTSIDE);
         }
         Ok(Some(sam))
     }
 
     /// `sam_parts` of `t` with type variables in it, for applicability only (dotty's `SAMType`
     /// in `SAMargOK`).
-    pub fn sam_shape(&mut self, t: TypeId, n: usize) -> Result<Option<Sam>, &'static str> {
+    pub fn sam_shape(&mut self, t: TypeId, n: usize) -> Result<Option<Sam>, Refusal> {
         let Some(SamBase { dealiased, unrefined, term_refined, parent, method }) = self.sam_base(t)? else {
             return Ok(None);
         };
@@ -72,7 +75,7 @@ impl Typer<'_> {
     /// base type of the method's class, its wildcard arguments approximated (dotty's `samClass`,
     /// `possibleSamMethods`, `samParent` before its subtype test); `Err` for an inline method or
     /// wildcard arguments outside the subset.
-    pub fn sam_base(&mut self, t: TypeId) -> Result<Option<SamBase>, &'static str> {
+    pub fn sam_base(&mut self, t: TypeId) -> Result<Option<SamBase>, Refusal> {
         let t = self.zonk(t);
         let dealiased = self.u.dealias(t);
         let (unrefined, term_refined) = self.u.without_refinements(dealiased);
@@ -86,16 +89,15 @@ impl Typer<'_> {
         }
         let Some(method) = self.sam_method(class) else { return Ok(None) };
         if self.u.symbol(method).flags.has(tasty::tags::INLINE) {
-            return Err("single abstract method type of an inline method");
+            return Err(Refusal::gap("single abstract method type of an inline method"));
         }
         if !self.no_args_needed(class) {
             return Ok(None);
         }
-        let parent =
-            self.u.base_type(unrefined, class).ok_or("single abstract method type outside the subset")?;
+        let parent = self.u.base_type(unrefined, class).ok_or(OUTSIDE)?;
         let parent = self
             .without_wildcard_args(parent, class, method)
-            .ok_or("single abstract method type of a wildcard argument outside the subset")?;
+            .ok_or(Refusal::gap("single abstract method type of a wildcard argument outside the subset"))?;
         self.complete(method);
         Ok(Some(SamBase { dealiased, unrefined, term_refined, parent, method }))
     }

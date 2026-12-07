@@ -3,7 +3,7 @@
 //! The type arguments a polymorphic function gets when applied without them: those of `new C[Ts]`
 //! or fresh type variables (`constrained` in `adaptNoArgs`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::TypeId;
 
@@ -11,7 +11,7 @@ impl Typer<'_> {
     /// `f` applied to type arguments if it is polymorphic, else `f`: a constructor of `new C[Ts]`
     /// to `Ts`, its arguments outside their bounds recorded for the check after typing, any other
     /// method to fresh type variables.
-    pub fn with_type_vars(&mut self, f: TNodeId) -> Result<TNodeId, &'static str> {
+    pub fn with_type_vars(&mut self, f: TNodeId) -> Result<TNodeId, Refusal> {
         let tpe = self.tpd.tpe(f);
         let info = self.method_info(tpe).unwrap_or(tpe);
         let Some(poly) = self.u.poly(info) else { return Ok(f) };
@@ -44,7 +44,7 @@ impl Typer<'_> {
     }
 
     /// `f` with each leading type parameter clause instantiated by [`Self::with_type_vars`].
-    pub fn with_all_type_vars(&mut self, mut f: TNodeId) -> Result<TNodeId, &'static str> {
+    pub fn with_all_type_vars(&mut self, mut f: TNodeId) -> Result<TNodeId, Refusal> {
         loop {
             let g = self.with_type_vars(f)?;
             if g == f {

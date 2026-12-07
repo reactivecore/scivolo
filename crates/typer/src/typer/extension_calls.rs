@@ -83,7 +83,7 @@ impl Typer<'_> {
         let typed = match pt {
             Pt::PolyFun(_) => Ok(typed),
             Pt::Fun(proto) if self.protos[proto].using => self.with_type_vars(typed),
-            _ => self.with_type_vars(typed).and_then(|t| self.using_applied(t, pt, ctx).map_err(|r| r.text)),
+            _ => self.with_type_vars(typed).and_then(|t| self.using_applied(t, pt, ctx)),
         };
         let typed = match typed {
             Ok(t) => t,

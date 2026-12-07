@@ -115,7 +115,7 @@ impl UnapplyPattern {
             return Ok(tree);
         }
         t.check_reachable_type_test(crate::typer::Pt::Type(sel), own, span.start(), self.ctx);
-        t.type_tested_unapply(self.id, tree, own, sel, self.ctx).map_err(Refusal::from)
+        t.type_tested_unapply(self.id, tree, own, sel, self.ctx)
     }
 
     /// The pattern of an erroneous extractor, an error with its argument patterns typed against

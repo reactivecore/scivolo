@@ -3,10 +3,11 @@
 //! Arguments aligned with the parameters typed, those left out given their defaults (dotty's
 //! `matchArgs`), where neither the function nor the arguments need lifting.
 
+use super::default_args::DEFAULT_ARGUMENT;
 use super::reordered_args::Aligned;
 use super::report::MISSING_ARGUMENT;
 use super::varargs::Varargs;
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, Tree};
@@ -29,7 +30,7 @@ impl Typer<'_> {
         (params, formals): (&[(NameId, TypeId)], &[TypeId]),
         dependent: Option<Clause>,
         ctx: Ctx,
-    ) -> Result<(TNodeId, Vec<TNodeId>, Vec<TNodeId>), &'static str> {
+    ) -> Result<(TNodeId, Vec<TNodeId>, Vec<TNodeId>), Refusal> {
         let pre = |a: NodeId| pretyped.and_then(|p| args.iter().position(|&b| b == a).and_then(|i| p[i]));
         let args_typed = pretyped.map_or(args.is_empty(), |p| p.iter().all(Option::is_some));
         let method = method.or_else(|| self.tpd.sym(self.tpd.meth_part(f)));
@@ -47,7 +48,7 @@ impl Typer<'_> {
             }
         }
         if dependent.is_some() && lifted_formals.is_some() {
-            return Err("dependent parameter");
+            return Err(Refusal::gap("dependent parameter"));
         }
         let formals = lifted_formals.as_deref().unwrap_or(formals);
         let fixed = params.len() - usize::from(varargs.is_some());
@@ -72,14 +73,15 @@ impl Typer<'_> {
                     _ => self.arg_against(a, pre(a), formal, ctx),
                 },
                 None => {
-                    let method = method.ok_or("default argument")?;
+                    let method = method.ok_or(DEFAULT_ARGUMENT)?;
                     let defaulted = self.may_default(f, method, i);
                     if contextual && !defaulted {
                         typed.push(self.implicit_arg(formal, at, ctx, 0)?);
                         continue;
                     }
-                    let getter = (self.default_arg(f, (method, i), args_typed, ctx))
-                        .map_err(|what| if defaulted { what.text } else { MISSING_ARGUMENT })?;
+                    let getter = (self.default_arg(f, (method, i), args_typed, ctx)).map_err(|what| {
+                        if defaulted { what } else { Refusal::failed_trial(MISSING_ARGUMENT) }
+                    })?;
                     typed.push(self.adapt(getter, Pt::Type(formal), ctx));
                     continue;
                 }

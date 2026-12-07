@@ -5,7 +5,7 @@
 //! The scope of a refined type tree's members, the synthetic `<refinement>` class, and the
 //! recursive type a refined type referring to it is closed over as (dotty's `RecType.closeOver`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::ctx::{Ctx, Level};
 use crate::symbols::PendingType;
 use crate::tpd::{TNodeId, Tpd, Tree as T, Walk, traverse_up};
@@ -131,7 +131,7 @@ impl Typer<'_> {
         parent: TypeId,
         refined: TypeId,
         name: &str,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         let members = self.type_members(parent, name);
         let terms: Vec<_> = members.into_iter().filter(|&m| self.u.symbol(m).kind.is_term()).collect();
         for &m in &terms {
@@ -140,13 +140,13 @@ impl Typer<'_> {
             }
         }
         if terms.iter().any(|&m| self.u.symbol(m).target.is_some()) {
-            return Err("structural refinement of a member with a target name");
+            return Err(Refusal::gap("structural refinement of a member with a target name"));
         }
         let poly = matches!(self.u.ty(refined), Type::Refined(_, _, i) if self.u.poly(*i).is_some());
         let poly_function =
             name == names::nme::APPLY && self.u.is_class_named(parent, crate::defn::POLY_FUNCTION);
         if terms.is_empty() && poly && !poly_function {
-            return Err("polymorphic refinement without a parent member");
+            return Err(Refusal::gap("polymorphic refinement without a parent member"));
         }
         if terms.is_empty() || self.u.is_subtype(parent, refined) {
             return Ok(());
@@ -161,7 +161,7 @@ impl Typer<'_> {
                     || self.u.narrowing_refinement(refined, m, seen).is_some()
             })
         });
-        narrows.then_some(()).ok_or("structural refinement unlike its existing member")
+        narrows.then_some(()).ok_or(Refusal::gap("structural refinement unlike its existing member"))
     }
 
     /// Whether method refinement `info` named `name` overloads a term member of `parent`: one

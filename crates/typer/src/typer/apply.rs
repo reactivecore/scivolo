@@ -65,10 +65,10 @@ impl Typer<'_> {
         }
         let using = self.protos[proto].using;
         let typed = self.with_all_type_vars(f).inspect(|&g| self.constrain_result_past_using(g, using, pt));
-        let f = match typed.and_then(|f| self.with_using_args(f, using, fun_ctx).map_err(Into::into)) {
+        let f = match typed.and_then(|f| self.with_using_args(f, using, fun_ctx)) {
             Ok(g) if g != f => {
                 let g = self.inlined_transparent(g, Pt::Fun(proto), fun_ctx).unwrap_or(g);
-                let applied = self.with_apply(g, Pt::Fun(proto), fun_ctx).map_err(|r| r.text);
+                let applied = self.with_apply(g, Pt::Fun(proto), fun_ctx);
                 applied.and_then(|h| self.with_all_type_vars(h))
             }
             other => other.and_then(|f| self.signature_polymorphic_call(f, proto)),

@@ -3,7 +3,7 @@
 //! Wildcard arguments of a pattern's type as pattern-bound types (dotty's `typedType` with
 //! `mapPatternBounds`, the type parameter bounds of `typedAppliedTypeTree`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::symbols::Completion;
 use crate::tpd::{TNodeId, Tree as T};
@@ -51,7 +51,7 @@ impl Typer<'_> {
     /// The bounds of the `i`th type parameter of class `tycon` if they are of a higher or any kind
     /// and refer to no other parameter (dotty's `isLambdaSub`); an error while the parameter
     /// with bounds is being completed.
-    fn lambda_sub_param_bounds(&mut self, tycon: TypeId, i: usize) -> Result<Option<TypeId>, &'static str> {
+    fn lambda_sub_param_bounds(&mut self, tycon: TypeId, i: usize) -> Result<Option<TypeId>, Refusal> {
         let Some(c) = self.u.sym_of(tycon) else { return Ok(None) };
         if self.u.symbol(c).kind != Kind::Class {
             return Ok(None);
@@ -67,7 +67,9 @@ impl Typer<'_> {
         match completion {
             Some(Completion::Pending { .. }) => self.complete(param),
             Some(Completion::Completing(_)) => {
-                return Err("wildcard argument of a higher or any kind parameter being completed");
+                return Err(Refusal::gap(
+                    "wildcard argument of a higher or any kind parameter being completed",
+                ));
             }
             _ => {}
         }

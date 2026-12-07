@@ -96,7 +96,7 @@ fn function_n_of(t: &mut Typer<'_>, parts: Vec<TypeId>, contextual: bool) -> Res
 /// `TupleN[elems]`, or `e1 *: … *: EmptyTuple` for none or more than 22 (dotty's `tupleType`).
 fn tuple_type(t: &mut Typer<'_>, elems: &[TypeId]) -> Result<TypeId, Refusal> {
     if elems.is_empty() || elems.len() > MAX_TUPLE_ARITY {
-        return Ok(t.nested_pairs(elems)?);
+        return t.nested_pairs(elems);
     }
     let name = format!("scala.Tuple{}", elems.len());
     let class = t.resolve_full_name(&name, true).ok_or(Refusal::gap("TupleN"))?;
