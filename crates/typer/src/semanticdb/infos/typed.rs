@@ -4,6 +4,7 @@
 
 use crate::semanticdb::proto::Message;
 use crate::semanticdb::types::SemanticTypes;
+use tasty::defn::{ERASED_PARAM, INLINE_PARAM};
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 /// The case of a `Signature` that is a `ValueSignature`.
@@ -51,8 +52,28 @@ fn value_signature(types: &mut SemanticTypes, sym: SymbolId) -> Option<Message> 
 }
 
 /// Determines the type of parameter `param` in its method's type, which keeps a repeated
-/// parameter's `T*`; `None` for another symbol.
+/// parameter's `T*`, without the `@InlineParam` and `@ErasedParam` the method type adds; `None`
+/// for another symbol.
 fn method_param_type(u: &mut Universe, param: SymbolId) -> Option<TypeId> {
+    let t = method_param_type_annotated(u, param)?;
+    let Some(result) = u.by_name(t) else { return Some(without_param_annotations(u, t)) };
+    let result = without_param_annotations(u, result);
+    Some(u.intern_type(Type::ByName(result)))
+}
+
+/// Strips the `@InlineParam` and `@ErasedParam` annotations of parameter type `t`.
+fn without_param_annotations(u: &mut Universe, mut t: TypeId) -> TypeId {
+    while let Some((inner, annot)) = u.annotated(t) {
+        if !u.is_class_named(annot, INLINE_PARAM) && !u.is_class_named(annot, ERASED_PARAM) {
+            break;
+        }
+        t = inner;
+    }
+    t
+}
+
+/// Determines the type of parameter `param` in its method's type, as the method type has it.
+fn method_param_type_annotated(u: &mut Universe, param: SymbolId) -> Option<TypeId> {
     let s = u.symbol(param);
     let (name, owner) = (s.name.clone(), s.owner?);
     if s.kind != Kind::Param || u.symbol(owner).kind != Kind::Def {

@@ -37,4 +37,6 @@ object Types {
   val cls = classOf[String]
   def m(x: Int*)(y: => Int): Unit = ()
   def local(): Int = { val l: Inner = new Inner; @nowarn val l2 = l; 1 }
+  inline def il(inline x: Int, inline y: => Int, inline zs: Int*): Int = x + y
+  class K { object M { class C; object N { class D } }; val c: M.C = new M.C; val d: M.N.D = new M.N.D }
 }

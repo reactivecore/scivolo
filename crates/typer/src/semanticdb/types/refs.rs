@@ -59,22 +59,41 @@ impl SemanticTypes<'_> {
         }
     }
 
-    /// Determines whether prefix `p` of a reference to `sym` is the `this` of `sym`'s owner: the
-    /// owner's `this`, the owner package or the package of an owner package object, or the
-    /// path of an owner object that is static (dotty's `hasTrivialPrefix`).
+    /// Determines whether prefix `p` of a reference to `sym` is the `this` of `sym`'s owner
+    /// (dotty's `hasTrivialPrefix`).
     fn is_trivial_prefix(&mut self, p: TypeId, sym: SymbolId) -> bool {
         let Some(owner) = self.u.symbol(sym).owner else { return false };
-        match *self.u.ty(p) {
-            Type::NoPrefix => true,
-            Type::This(c) => self.this_symbol(c) == Some(owner),
-            Type::Package(_) | Type::Sym(..) | Type::TermRef(..) => {
-                let m = match *self.u.ty(p) {
-                    Type::Package(q) | Type::Sym(_, q) => Some(q),
-                    _ => self.u.resolve_ref(p),
-                };
-                m.is_some_and(|m| self.is_owner_path(m, owner))
-            }
-            _ => false,
+        self.is_this_of(p, owner)
+    }
+
+    /// Determines whether path `p` is the `this` of `owner`: no prefix, the owner's `this`, the
+    /// owner package or the package of an owner package object, or the path of the object whose
+    /// class `owner` is, if it is static or its prefix is the `this` of the class's owner
+    /// (dotty's `=:=` of `compareThis`).
+    fn is_this_of(&mut self, p: TypeId, owner: SymbolId) -> bool {
+        let (prefix, m) = match *self.u.ty(p) {
+            Type::NoPrefix => return true,
+            Type::This(c) => return self.this_symbol(c) == Some(owner),
+            Type::Package(q) => (None, Some(q)),
+            Type::Sym(prefix, q) => (prefix, Some(q)),
+            Type::TermRef(prefix, _) => (Some(prefix), self.u.resolve_ref(p)),
+            _ => return false,
+        };
+        let Some(m) = m else { return false };
+        if self.u.symbol(m).kind == Kind::Package {
+            return m == owner || self.u.is_package_object(owner) && self.u.symbol(owner).owner == Some(m);
+        }
+        if !self.u.is_module(m) || self.u.module_class(m) != Some(owner) {
+            return false;
+        }
+        if self.u.is_static_owner(owner) {
+            return true;
+        }
+        let class_owner = self.u.symbol(owner).owner;
+        match (prefix, class_owner) {
+            (None, _) => true,
+            (Some(prefix), Some(class_owner)) => self.is_this_of(prefix, class_owner),
+            (Some(_), None) => false,
         }
     }
 
@@ -84,20 +103,6 @@ impl SemanticTypes<'_> {
             Type::Package(p) => Some(p),
             _ => self.u.class_symbol(c),
         }
-    }
-
-    /// Determines whether path `m` stands for the `this` of `owner`: `owner` is package `m` or a
-    /// package object in it, or the class of static object `m`.
-    fn is_owner_path(&mut self, m: SymbolId, owner: SymbolId) -> bool {
-        if self.u.symbol(m).kind == Kind::Package {
-            return m == owner || self.u.is_package_object(owner) && self.u.symbol(owner).owner == Some(m);
-        }
-        self.is_static_module_of(m, owner)
-    }
-
-    /// Determines whether `m` is the object whose class is `class`, a static object.
-    fn is_static_module_of(&mut self, m: SymbolId, class: SymbolId) -> bool {
-        self.u.is_module(m) && self.u.module_class(m) == Some(class) && self.u.is_static_owner(class)
     }
 }
 
