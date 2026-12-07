@@ -23,8 +23,9 @@ dotty reads all of them from class files (`ClassfileParser`). ADR 0106 finds the
   the class, static ones into its object's class. The JDK class's type
   parameters stand for the library class's by position; a different count enters no instance
   member. A name of which one member is refused is not entered, so no overload set is partial.
-  A public library class without an object whose class file has static members (`java.lang.Enum`
-  of `Enum.valueOf`) gets an object, as a JDK class's, when its name is looked up.
+  A public library class without an object, in a package or an object, whose class file has static
+  members or static nested classes (`java.lang.Enum` of `Enum.valueOf`, `MethodHandles.Lookup` of
+  `Lookup.ClassOption`) gets an object, as a JDK class's, when its name is looked up.
 - **Classes of jars.** A Java class file of a jar on the JVM's class path (on `--cp`, or the Scala
   library's own) is entered on lookup if the package lacks the class and its object; packages of
   such files are entered when the universe is opened. The library's runtime stubs of these classes
