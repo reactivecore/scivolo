@@ -32,6 +32,8 @@ pub struct Options {
     /// The warnings dotty reports on the deprecated options given, as `Option -Ykind-projector
     /// is deprecated: Use -Xkind-projector instead.`
     pub deprecations: Vec<String>,
+    /// The SemanticDB files asked for, if any.
+    pub semanticdb: Option<typer::semanticdb::Settings>,
 }
 
 /// Dotty's deprecated names of options the frontend reads, with the names that replace them
@@ -75,6 +77,7 @@ impl Options {
         let (backend_parallelism, options) = last_valued(options, BACKEND_PARALLELISM, threads)?;
         let release = |n: &u16| JAVA_OUTPUT_VERSIONS.contains(n);
         let (java_output_version, options) = last_valued(&options, JAVA_OUTPUT_VERSION, release)?;
+        let (semanticdb, options) = typer::semanticdb::Settings::extract(&options)?;
         let options = &options[..];
         if let Some(unchecked) = options.iter().find(|o| is_unchecked_feature(o)) {
             return Err((*unchecked).to_owned());
@@ -101,6 +104,7 @@ impl Options {
             backend_parallelism,
             java_output_version,
             deprecations,
+            semanticdb,
         })
     }
 
@@ -108,10 +112,8 @@ impl Options {
     /// REPL's file mode, `scivolo-aot`); refuses `-java-output-version`, by its name.
     pub fn checked_to_run(options: &[&str]) -> Result<Options, String> {
         let checked = Options::checked(options)?;
-        match checked.java_output_version {
-            Some(release) => Err(format!("{} {release}", JAVA_OUTPUT_VERSION[0])),
-            None => Ok(checked),
-        }
+        let release = checked.java_output_version;
+        release.map_or(Ok(checked), |release| Err(format!("{} {release}", JAVA_OUTPUT_VERSION[0])))
     }
 
     /// Determines the warnings a run shows: `diags` unless `-nowarn` is given, after dotty's

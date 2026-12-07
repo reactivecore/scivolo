@@ -17,7 +17,8 @@ import xsbti.VirtualFile;
  * The scivolo-jvm command line of a Zinc compile of the sources Zinc passes, or the scivolo-js one
  * under dotty's `-scalajs`: Zinc's options, of which the plugin's own name the distribution, and
  * the class path (with the output directory, whose classes the sources not recompiled left) and
- * source root become arguments, the SemanticDB ones are dropped, the rest compiler options; Java
+ * source root become arguments, the SemanticDB ones are passed on with the source root to
+ * scivolo-jvm and dropped for scivolo-js, the rest compiler options; Java
  * sources are parsed for their declarations and left to Zinc's javac.
  */
 final class Invocation {
@@ -45,7 +46,7 @@ final class Invocation {
   final Path workingDirectory;
   /** The sources Zinc passed by their path as given to scivolo-jvm; the other listed ones lack. */
   final Map<String, VirtualFile> sources;
-  /** Whether Zinc's options ask for SemanticDB files (`-Xsemanticdb`), which Scivolo does not write. */
+  /** Whether Zinc's options ask for SemanticDB files (`-Xsemanticdb`), which scivolo-js does not write. */
   final boolean semanticdbDropped;
 
   private Invocation(
@@ -69,6 +70,7 @@ final class Invocation {
     List<String> classpath = new ArrayList<>();
     List<String> compilerOptions = new ArrayList<>();
     List<String> quirks = new ArrayList<>();
+    List<String> semanticdbOptions = new ArrayList<>();
     for (int i = 0; i < options.length; i++) {
       String o = options[i];
       if (QUIRKS.stream().anyMatch(o::startsWith)) {
@@ -87,12 +89,13 @@ final class Invocation {
         sourceRoot = Paths.get(options[++i]).toAbsolutePath();
       } else if (o.equals("-d") && i + 1 < options.length) {
         i++;
-      } else if (o.equals("-Xsemanticdb") || o.equals("-Ysemanticdb")) {
-        semanticdb = true;
-      } else if (o.equals("-semanticdb-text") || o.startsWith("-semanticdb-target:")) {
-        continue;
-      } else if (o.equals("-semanticdb-target")) {
-        i++;
+      } else if (o.equals("-Xsemanticdb") || o.equals("-Ysemanticdb") || o.equals("-semanticdb-text")) {
+        semanticdb |= !o.equals("-semanticdb-text");
+        semanticdbOptions.add(o);
+      } else if (o.startsWith("-semanticdb-target:")) {
+        semanticdbOptions.add(o.substring(0, o.indexOf(':') + 1) + absolute(o.substring(o.indexOf(':') + 1)));
+      } else if (o.equals("-semanticdb-target") && i + 1 < options.length) {
+        semanticdbOptions.add(o + ":" + absolute(options[++i]));
       } else if (o.equals("-encoding") && i + 1 < options.length) {
         String encoding = options[++i];
         if (!UTF_8.contains(encoding.toLowerCase(Locale.ROOT))) {
@@ -130,6 +133,10 @@ final class Invocation {
         }
       }
     }
+    if (semanticdb && !scalaJs) {
+      compilerOptions.addAll(semanticdbOptions);
+      compilerOptions.add("-sourceroot:" + sourceRoot);
+    }
     for (String o : compilerOptions) {
       command.add("--scalac-option=" + o);
     }
@@ -143,6 +150,11 @@ final class Invocation {
       byPath.put(path, source);
       command.add(path);
     }
-    return new Invocation(command, sourceRoot, byPath, semanticdb);
+    return new Invocation(command, sourceRoot, byPath, semanticdb && scalaJs);
+  }
+
+  /** The absolute path of `path`, relative to sbt's working directory. */
+  private static Path absolute(String path) {
+    return Paths.get(path).toAbsolutePath();
   }
 }

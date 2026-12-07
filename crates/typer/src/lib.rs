@@ -19,6 +19,7 @@ mod pickle_files;
 pub mod protected_access;
 pub mod sbt;
 pub mod sealed;
+pub mod semanticdb;
 mod signatures;
 mod source_units;
 mod special;

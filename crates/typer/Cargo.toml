@@ -12,6 +12,7 @@ name = "typer"
 [dependencies]
 clap.workspace = true
 classfile.workspace = true
+md-5.workspace = true
 names.workspace = true
 rustc-hash.workspace = true
 syntax.workspace = true

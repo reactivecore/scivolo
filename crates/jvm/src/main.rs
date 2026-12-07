@@ -134,6 +134,9 @@ fn main() {
     let start = Started::now();
     if accepted || leave_out_refused {
         output::write(&out, &entries, (main_class.as_deref(), threads)).unwrap_or_else(|e| fail(&e));
+        if let Some(settings) = &checked.semanticdb {
+            output::write_semanticdb(&sources, settings, &out).unwrap_or_else(|e| fail(&e));
+        }
     }
     timings.add(Stage::Writing, start);
     if accepted && !java.is_empty() && !no_javac && !tasty_only {
