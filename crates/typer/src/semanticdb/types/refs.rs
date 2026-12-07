@@ -24,7 +24,9 @@ impl SemanticTypes<'_> {
     /// Translates a `TypeRef` or `TermRef` `t` by the symbol it resolves to; refuses one that
     /// resolves to none, as a member of a refinement.
     pub(super) fn unresolved(&mut self, t: TypeId) -> Translated {
-        let (Type::TypeRef(prefix, _) | Type::TermRef(prefix, _)) = *self.u.ty(t) else { return Err(Unsupported) };
+        let (Type::TypeRef(prefix, _) | Type::TermRef(prefix, _)) = *self.u.ty(t) else {
+            return Err(Unsupported);
+        };
         let Some(sym) = self.u.resolve_ref(t) else { return Err(Unsupported) };
         self.reference(Some(prefix), sym)
     }
@@ -95,9 +97,7 @@ impl SemanticTypes<'_> {
 
     /// Determines whether `m` is the object whose class is `class`, a static object.
     fn is_static_module_of(&mut self, m: SymbolId, class: SymbolId) -> bool {
-        self.u.is_module(m)
-            && self.u.module_class(m) == Some(class)
-            && self.u.is_static_owner(class)
+        self.u.is_module(m) && self.u.module_class(m) == Some(class) && self.u.is_static_owner(class)
     }
 }
 

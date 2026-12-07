@@ -81,7 +81,8 @@ impl Message {
         let mut at = 0;
         let tag = read_varint(&self.bytes, &mut at)?;
         let len = read_varint(&self.bytes, &mut at)? as usize;
-        let matches = tag == u64::from((number << TAG_TYPE_BITS) | LENGTH_DELIMITED) && at + len == self.bytes.len();
+        let matches =
+            tag == u64::from((number << TAG_TYPE_BITS) | LENGTH_DELIMITED) && at + len == self.bytes.len();
         matches.then(|| Message { bytes: self.bytes[at..].to_vec() })
     }
 

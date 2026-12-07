@@ -71,7 +71,9 @@ impl SemanticTypes<'_> {
             Type::This(class) => Ok(Some(self.this_type(class))),
             Type::Super(this, parent) => self.super_type(this, parent),
             Type::Constant(CLASSconst, bits) => self.translate(TypeId(bits as u32)),
-            Type::Constant(tag, bits) => Ok(constant(tag, bits).map(|c| one(field::CONSTANT, field::FIRST, &c))),
+            Type::Constant(tag, bits) => {
+                Ok(constant(tag, bits).map(|c| one(field::CONSTANT, field::FIRST, &c)))
+            }
             Type::Str(name) => {
                 let c = string_constant(self.u.name(name));
                 Ok(Some(one(field::CONSTANT, field::FIRST, &c)))
@@ -81,7 +83,9 @@ impl SemanticTypes<'_> {
             Type::Applied(tycon, args) => self.applied(tycon, self.u.types_of(args).to_vec()),
             Type::And(..) => self.flattened(t, field::INTERSECTION, |ty| matches!(ty, Type::And(..))),
             Type::Or(..) => self.flattened(t, field::UNION, |ty| matches!(ty, Type::Or(..))),
-            Type::Match { scrutinee, cases, .. } => self.match_type(scrutinee, self.u.types_of(cases).to_vec()),
+            Type::Match { scrutinee, cases, .. } => {
+                self.match_type(scrutinee, self.u.types_of(cases).to_vec())
+            }
             Type::NoPrefix | Type::Skolem(..) | Type::Wildcard(_) | Type::Error | Type::Other(_) => Ok(None),
             _ => Err(Unsupported),
         }

@@ -14,8 +14,8 @@ use super::symbols::MANGLED_CONSTRUCTOR;
 use kind_access::{KindAccess, kind_and_access};
 use names::nme;
 use properties::properties;
-pub use typed::TypedParts;
 use tasty::{Kind, NameKind, SymbolId, Universe, is_package_object_name};
+pub use typed::TypedParts;
 
 /// The display name of the empty package.
 const EMPTY_PACKAGE: &str = "_empty_";
