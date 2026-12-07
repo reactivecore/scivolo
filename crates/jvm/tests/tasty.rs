@@ -165,6 +165,7 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("canthrow", &["CanThrow"]),
     ("madepositions", &["Stamped", "Base", "Hash", "Holder", "Ranges"]),
     ("unitvalueclasses", &["scala/probe/UnitValue", "scala/probe/UnitUses"]),
+    ("experimentalcompanions", &["Marked", "Reasoned", "Outer"]),
 ];
 
 /// The trees, positions and flag attributes of the classes of `DOTTY_TASTY` are dotty's: the
@@ -254,7 +255,9 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// definition's selector over the selector as written, `x op= (e)` and `xs(i) = (e)` with the
 /// parentheses, and the class name of an inlined `this` has its own (madepositions.scala), and a
 /// value class over `Unit` and a method returning a type bounded by `Unit` are signed with result
-/// `BoxedUnit`, the class's `hashCode` calls its value's (unitvalueclasses.scala).
+/// `BoxedUnit`, the class's `hashCode` calls its value's (unitvalueclasses.scala), and the
+/// companion object of an `@experimental` class, also a nested one, carries a copy of that
+/// annotation with its message (experimentalcompanions.scala).
 /// Needs a JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {
