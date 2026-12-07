@@ -235,6 +235,16 @@ pub const PROGRAMS: &[Program] = &[
         "catchnestedbinds",
         "catch cases binding a binding of `_`, on which dotty's backend crashes (upstream bug 59)",
     ),
+    program(
+        "structuralvalueclass",
+        "structuralvalueclass",
+        "value class results of reflective structural members box, which dotty leaves out (upstream bug 60)",
+    ),
+    program(
+        "boundnarrowing",
+        "boundnarrowing",
+        "members of a type parameter take the type a refinement of its bound narrows them to",
+    ),
     program("matches", "Matches", "matches run on the JVM"),
     program("manylambdas", "Manylambdas", "manylambdas run on the JVM"),
     program("lazyvals", "Lazyvals", "lazyvals run on the JVM"),

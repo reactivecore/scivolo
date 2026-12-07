@@ -25,6 +25,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 55–57 | dotty, Scala.js | not reported |
 | 58 | dotty | not reported |
 | 59 | dotty, Scala Native | not reported |
+| 60 | dotty | scala/scala3#19833 |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1461,3 +1462,27 @@ the release binaries, run from the repository root:
     - **Expected**: `ise`.
     - **Observed**: the compiler crashes during `genBCode` (Native: `scalanative-genNIR`) with
       `java.util.NoSuchElementException: key not found: val f`.
+60. **A value class result of a structural member read through `reflectiveSelectable` is not
+    boxed** (dotty 3.9.0 `Dynamic.handleStructural`, `maybeBoxingCast`; scala/scala3#19833).
+    - Reflection returns the erased value (`Integer` for `Meters(v: Int)`), so `maybeBoxingCast`
+      wraps it in the value class, but only if the qualifier before the conversion is a
+      `reflect.Selectable`; through the implicit `reflectiveSelectable` it casts the unboxed value
+      to the value class. Ours boxes whenever the converted qualifier is a `reflect.Selectable`
+      (case 3, #628; `tests/jvm/structuralvalueclass`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.reflect.Selectable.reflectiveSelectable
+
+      class Meters(val v: Int) extends AnyVal
+      class Road { def length: Meters = Meters(42) }
+
+      def direct(r: AnyRef { def length: Meters }): Int = r.length.v
+      @main def bug(): Unit = println(direct(Road()))
+      ```
+
+    - **Expected**: `42`, as with `class Road extends reflect.Selectable` and a qualifier of type
+      `reflect.Selectable { def length: Meters }`.
+    - **Observed**: `ClassCastException: class java.lang.Integer cannot be cast to class Meters`;
+      also for a `val`, a method with `()` and a member of a type parameter's bound. The JVM and
+      the VM print `42`.
