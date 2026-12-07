@@ -10,7 +10,7 @@ const TEXT: &str = "-semanticdb-text";
 const TARGET: &str = "-semanticdb-target";
 
 /// Dotty's option for the directory source paths are relative to, followed by it or a colon and it.
-pub const SOURCEROOT: &str = "-sourceroot";
+const SOURCEROOT: &str = "-sourceroot";
 
 /// The SemanticDB files compiler options ask for.
 #[derive(Clone, Debug, PartialEq)]
@@ -26,30 +26,43 @@ pub struct Settings {
 impl Settings {
     /// Splits the SemanticDB options and `-sourceroot` off `options`, the last of each counting:
     /// the settings if `-Xsemanticdb` or `-Ysemanticdb` is among them, and the other options.
-    /// Refuses `-semanticdb-target` or `-sourceroot` without a directory, and a `-sourceroot`
-    /// other than the working directory, which the TASTy of the sources names them relative to;
-    /// by the option.
+    /// The flags may be followed by `:true` or `:false`, the directories by a colon and the
+    /// directory or by the next option unless it starts with `-`, as dotty reads them.
+    /// Refuses a flag with another value, `-semanticdb-target` or `-sourceroot` without a
+    /// directory, and a `-sourceroot` other than the working directory, which the TASTy of the
+    /// sources names them relative to; by the option.
     pub fn extract<'a>(options: &[&'a str]) -> Result<(Option<Settings>, Vec<&'a str>), String> {
         let (mut enabled, mut text, mut target, mut sourceroot) = (false, false, None, PathBuf::from("."));
-        let (mut rest, mut args) = (Vec::new(), options.iter().copied());
+        let (mut rest, mut args) = (Vec::new(), options.iter().copied().peekable());
         while let Some(arg) = args.next() {
             let (name, colon_value) = arg.split_once(':').map_or((arg, None), |(n, v)| (n, Some(v)));
-            let mut value =
-                || colon_value.or_else(|| args.next()).filter(|v| !v.is_empty()).ok_or(arg.to_owned());
+            let flag = || flag_value(colon_value).ok_or(arg.to_owned());
+            let mut value = || {
+                let next = || args.next_if(|v| !v.starts_with('-'));
+                colon_value.or_else(next).filter(|v| !v.is_empty()).ok_or(arg.to_owned())
+            };
             match name {
-                _ if ENABLE.contains(&arg) => enabled = true,
-                TEXT if colon_value.is_none() => text = true,
+                _ if ENABLE.contains(&name) => enabled = flag()?,
+                TEXT => text = flag()?,
                 TARGET => target = Some(PathBuf::from(value()?)),
-                SOURCEROOT => {
-                    sourceroot = PathBuf::from(value()?);
-                    if !is_working_directory(&sourceroot) {
-                        return Err(format!("{SOURCEROOT} {}", sourceroot.display()));
-                    }
-                }
+                SOURCEROOT => sourceroot = PathBuf::from(value()?),
                 _ => rest.push(arg),
             }
         }
+        if !is_working_directory(&sourceroot) {
+            return Err(format!("{SOURCEROOT} {}", sourceroot.display()));
+        }
         Ok((enabled.then_some(Settings { target, text, sourceroot }), rest))
+    }
+}
+
+/// Reads the value of a flag after its colon, if any: none or `true` sets it, `false` clears it,
+/// in any case (dotty's `setBoolean`).
+fn flag_value(colon_value: Option<&str>) -> Option<bool> {
+    match colon_value.unwrap_or_default().to_ascii_lowercase().as_str() {
+        "" | "true" => Some(true),
+        "false" => Some(false),
+        _ => None,
     }
 }
 
@@ -76,5 +89,16 @@ mod tests {
         let refused = |options: &[&str]| Settings::extract(options).err();
         assert_eq!(refused(&["-Xsemanticdb", "-semanticdb-target"]).as_deref(), Some("-semanticdb-target"));
         assert_eq!(refused(&["-sourceroot", ".."]).as_deref(), Some("-sourceroot .."));
+    }
+
+    #[test]
+    fn reads_flag_values_and_no_option_as_a_directory() {
+        let (settings, _) = Settings::extract(&["-Xsemanticdb:TRUE", "-semanticdb-text:true"]).unwrap();
+        assert!(settings.is_some_and(|s| s.text));
+        assert_eq!(Settings::extract(&["-Ysemanticdb", "-Xsemanticdb:false"]).unwrap().0, None);
+        let refused = |options: &[&str]| Settings::extract(options).err();
+        assert_eq!(refused(&["-semanticdb-text:yes"]).as_deref(), Some("-semanticdb-text:yes"));
+        let target_then_option = ["-Xsemanticdb", "-semanticdb-target", "-deprecation"];
+        assert_eq!(refused(&target_then_option).as_deref(), Some("-semanticdb-target"));
     }
 }

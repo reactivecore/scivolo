@@ -15,7 +15,7 @@ use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};
 use syntax::source::SourceFile;
 
-pub use settings::{SOURCEROOT, Settings};
+pub use settings::Settings;
 
 /// The `Schema` of the documents dotty writes, `SEMANTICDB4`.
 const SEMANTICDB4: i32 = 4;
