@@ -6,6 +6,7 @@
 //! constructor code, else the field. An anonymous local class has the field only where its
 //! methods read it and the accessor only where called (dotty's `DropOuterAccessors`).
 
+use super::explicit_outer::{AccessorlessOuter, OuterInstance};
 use super::explicit_outer::{outer_accessor, outer_accessor_name, outer_prefix, outer_this, terms};
 use super::local_free::is_local;
 use super::local_outer::is_anonymous;
@@ -33,7 +34,7 @@ pub fn declare(l: &mut Lower, td: TNodeId, class: SymbolId, outer: SymbolId) {
     if l.backend == crate::Backend::Js {
         super::leading_params::place_params(l, constr, &[syntax::ast::Span::NONE]);
     }
-    l.outers.insert(class, (None, param));
+    l.outers.instances.insert(class, OuterInstance { field: None, param });
     super::outer_ctors::declare(l, td, class);
 }
 
@@ -71,21 +72,21 @@ pub fn rewrite(l: &mut Lower, td: TNodeId, class: SymbolId) -> Result<()> {
                 let field = field(l, class);
                 l.select(this, field, span)
             } else {
-                let param = l.outers[&class].1;
+                let param = l.outers.instances[&class].param;
                 l.ident(param, span)
             };
             let read = through(l, start, &chain, span, true)?;
             l.copy_node(t, read);
         }
     }
-    let with_accessor = !anonymous || l.outer_accessors.contains_key(&class);
+    let with_accessor = !anonymous || l.outers.accessors.contains_key(&class);
     if with_accessor {
         field(l, class);
     } else {
-        let name = outer_accessor_name(l, class);
-        l.accessorless_outers.insert(class, (td, name));
+        let accessor_name = outer_accessor_name(l, class);
+        l.outers.accessorless.insert(class, AccessorlessOuter { def: td, accessor_name });
     }
-    let Some(field) = l.outers[&class].0 else { return Ok(()) };
+    let Some(field) = l.outers.instances[&class].field else { return Ok(()) };
     let at = accessor_span(l, td);
     let mut stats = stats;
     let trait_accessor =
@@ -107,10 +108,10 @@ pub fn rewrite(l: &mut Lower, td: TNodeId, class: SymbolId) -> Result<()> {
 fn through(l: &mut Lower, start: TNodeId, chain: &[SymbolId], span: Span, define: bool) -> Result<TNodeId> {
     let mut read = start;
     for pair in chain.windows(2) {
-        if !define && !l.outer_accessors.contains_key(&pair[0]) {
+        if !define && !l.outers.accessors.contains_key(&pair[0]) {
             add_late_accessor(l, pair[0]);
         }
-        let defined = define || l.outer_accessors.contains_key(&pair[0]);
+        let defined = define || l.outers.accessors.contains_key(&pair[0]);
         if is_local(l, pair[0]) && is_anonymous(l, pair[0]) && !defined {
             return unsupported(span, "classes in anonymous classes using the enclosing instance");
         }
@@ -136,7 +137,7 @@ pub fn outer_path(
     span: Span,
 ) -> Result<TNodeId> {
     let refused = "local classes calling local methods that use the enclosing instance";
-    let accessor = l.outer_accessors.get(&class).copied().filter(|_| l.u.is_trait(class));
+    let accessor = l.outers.accessors.get(&class).copied().filter(|_| l.u.is_trait(class));
     let chain = match accessor {
         Some(a) => {
             let info = l.u.info(a);
@@ -149,8 +150,8 @@ pub fn outer_path(
     let Some(chain) = chain else {
         return unsupported(span, refused);
     };
-    let start = match l.outers.get(&class).copied() {
-        Some((had, _)) if in_method => {
+    let start = match l.outers.instances.get(&class).copied() {
+        Some(OuterInstance { field: had, .. }) if in_method => {
             let f = field(l, class);
             if had.is_none() {
                 append_field(l, td, f);
@@ -158,7 +159,7 @@ pub fn outer_path(
             let this = l.this(class, span);
             l.select(this, f, span)
         }
-        Some((_, param)) => l.ident(param, span),
+        Some(i) => l.ident(i.param, span),
         None => {
             let Some(accessor) = accessor else { return unsupported(span, refused) };
             let this = l.this(class, span);

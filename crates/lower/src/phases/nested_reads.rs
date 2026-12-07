@@ -81,7 +81,7 @@ pub fn redirect(
                 let span = l.tpd.span(t);
                 let chain = outer_chain(l, inner, class).unwrap_or_default();
                 let reachable = chain.split_last().is_some_and(|(_, before)| {
-                    before.iter().all(|c| l.outer_accessors.contains_key(c) && !is_local(l, *c))
+                    before.iter().all(|c| l.outers.accessors.contains_key(c) && !is_local(l, *c))
                 });
                 if !method || !reachable {
                     return unsupported(span, "classes in local classes capturing values");
@@ -96,8 +96,8 @@ pub fn redirect(
                     && let Some(&innermost) = functions.last()
                 {
                     let narrowed = NarrowedRead { read: t, td, inner, class, field: fields[i] };
-                    l.narrowed_reads.entry(innermost).or_default().push(narrowed);
-                    l.narrowed.extend(functions.into_iter().map(|f| (f, class)));
+                    l.lifted.narrowed_reads.entry(innermost).or_default().push(narrowed);
+                    l.lifted.narrowed.extend(functions.into_iter().map(|f| (f, class)));
                 }
                 if is_local(l, inner) {
                     named_in.insert(inner, class);

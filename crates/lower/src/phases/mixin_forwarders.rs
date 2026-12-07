@@ -22,7 +22,7 @@ pub fn forwarded(l: &mut Lower, class: SymbolId, mixin: SymbolId) -> Vec<SymbolI
                 && !beyond_jdk_view(l.u, meth)
                 && permits(l, class, meth)
                 && needs_forwarder(l, class, meth)
-                && (l.force_forwarders || needed_unforced(l, class, mixin, meth))
+                && (l.options.force_forwarders || needed_unforced(l, class, mixin, meth))
         })
         .collect()
 }

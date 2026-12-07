@@ -5,6 +5,7 @@
 
 use super::lambda_lift::Function;
 use super::lift_names::Pending;
+use super::local_lift::Captured;
 use super::narrowed::{encloses, enclosing_instance, narrow_logic_owner, narrow_to};
 use super::walk::{children, is_type_tree};
 use crate::symbols::{has, is_static};
@@ -79,7 +80,7 @@ pub fn dependencies(
         match (l.tpd.tree(t), l.tpd.sym(t)) {
             (Tree::This { .. }, s) => narrow_to(l, class, &mut functions[i], s),
             (&Tree::New { tpt }, _)
-                if l.u.sym_of(l.tpd.tpe(tpt)).is_some_and(|c| l.local_classes.contains_key(&c)) =>
+                if l.u.sym_of(l.tpd.tpe(tpt)).is_some_and(|c| l.lifted.local_classes.contains_key(&c)) =>
             {
                 functions[i].this |= in_class
             }
@@ -119,7 +120,8 @@ pub fn dependencies(
                 let owner = l.u.symbol(s).owner;
                 let member = owner.is_some_and(|o| l.u.is_class(o));
                 let implicit_this = member && implicit_this(l, l.tpd.get(t).tpe) == Some(class);
-                let static_object = l.u.is_static_module(class) && !l.local_classes.contains_key(&class);
+                let static_object =
+                    l.u.is_static_module(class) && !l.lifted.local_classes.contains_key(&class);
                 functions[i].this |= (owner == Some(class) || implicit_this) && !static_object;
                 let local = matches!(l.u.symbol(s).kind, Kind::Val | Kind::Param)
                     && owner.is_some_and(|o| matches!(l.u.symbol(o).kind, Kind::Def | Kind::Val));
@@ -183,7 +185,7 @@ fn implicit_this(l: &Lower, tpe: Option<TypeId>) -> Option<SymbolId> {
             implicit_this(l, prefix)
         }
         Type::This(c) => {
-            l.u.sym_of(c).filter(|&c| !l.u.is_static_owner(c) || l.local_classes.contains_key(&c))
+            l.u.sym_of(c).filter(|&c| !l.u.is_static_owner(c) || l.lifted.local_classes.contains_key(&c))
         }
         _ => None,
     }
@@ -193,7 +195,10 @@ fn implicit_this(l: &Lower, tpe: Option<TypeId>) -> Option<SymbolId> {
 /// its constructor and it has one for each (dotty's `nestedInConstructor` of `markFree`).
 fn ctor_params(l: &Lower, f: &Function, class: SymbolId, values: &[SymbolId]) -> Option<Vec<SymbolId>> {
     f.ctor.then_some(())?;
-    values.iter().map(|&v| l.captured_params.get(&(class, v)).copied()).collect()
+    values
+        .iter()
+        .map(|&v| l.lifted.captured_params.get(&Captured { holder: class, value: v }).copied())
+        .collect()
 }
 
 /// Records that function `caller` calls `callee`.

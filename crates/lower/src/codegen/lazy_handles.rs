@@ -19,7 +19,7 @@ impl Gen<'_, '_> {
     /// The fields of the `VarHandle`s of the lazy values of class `c`, the latest first.
     pub fn gen_lazy_handle_fields(&mut self, c: SymbolId, pos: PosId) -> Result<()> {
         let fields: Vec<SymbolId> =
-            self.l.lazy_fields.iter().filter(|f| f.class == c).map(|f| f.field).collect();
+            self.l.lazies.fields.iter().filter(|f| f.class == c).map(|f| f.field).collect();
         for &f in fields.iter().rev() {
             let (name, _) = self.handle(c, f);
             let ty = self.handle_type()?;
@@ -43,7 +43,7 @@ impl Gen<'_, '_> {
     /// The static methods of class `c` reading the `VarHandle`s of its lazy values.
     pub fn gen_lazy_handle_accessors(&mut self, c: SymbolId, pos: PosId) -> Result<()> {
         let fields: Vec<SymbolId> =
-            self.l.lazy_fields.iter().filter(|f| f.class == c).map(|f| f.field).collect();
+            self.l.lazies.fields.iter().filter(|f| f.class == c).map(|f| f.field).collect();
         for f in fields {
             let (field, holder) = self.handle(c, f);
             let ty = self.handle_type()?;
@@ -73,14 +73,14 @@ impl Gen<'_, '_> {
 
     /// Tells whether `c` is the class of an object, also of a local one lifted out of a block.
     pub fn is_object_class(&self, c: SymbolId) -> bool {
-        self.l.u.is_module_class(c) || self.l.lifted_objects.contains(&c)
+        self.l.u.is_module_class(c) || self.l.lifted.objects.contains(&c)
     }
 
     /// The class whose static methods read the `VarHandle`s of class `c`: `c`, or for a local
     /// object lifted out of a block the class named as it without the trailing `$`.
     fn handle_accessor_owner(&mut self, c: SymbolId) -> GlobalId {
         let name = self.type_name(c);
-        if !self.l.lifted_objects.contains(&c) {
+        if !self.l.lifted.objects.contains(&c) {
             return name;
         }
         let id = self.pool.top_name(name).to_owned();

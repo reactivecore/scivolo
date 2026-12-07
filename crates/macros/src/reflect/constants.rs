@@ -29,7 +29,7 @@ impl Host {
             return Ok(self.tpd.node(T::ClassLiteral { tpe }, self.expansion, Some(class), None));
         }
         let c = decoded(kind, bits, &text)?;
-        Ok(self.reflect().literal(c)?)
+        self.reflect().literal(c)
     }
 
     /// The constant type of the constant of kind `kind`, value words `bits` and text `text`.
