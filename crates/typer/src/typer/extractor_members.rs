@@ -4,7 +4,7 @@
 //! `extractorMemberType`, `productSelectorTypes`, `getUnapplySelectors`,
 //! `unapplySeqTypeElemTp`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::defn::{BOOLEAN, INT};
 use names::nme;
 use tasty::{Binding, Kind, Type, TypeId};
@@ -16,7 +16,7 @@ pub const SEQ: &str = "scala.collection.Seq";
 
 /// Finds the types of the product selectors `_1`, `_2`, ... of `t`, as `Int, String` of a
 /// `(Int, String)` or of `case class C(i: Int, s: String)`. Refuses an overloaded selector.
-pub fn product_selectors(t: &mut Typer<'_>, tpe: TypeId) -> Result<Vec<TypeId>, &'static str> {
+pub fn product_selectors(t: &mut Typer<'_>, tpe: TypeId) -> Result<Vec<TypeId>, Refusal> {
     let mut out = Vec::new();
     while let Some(s) = extractor_member(t, tpe, &format!("_{}", out.len() + 1))? {
         out.push(s);
@@ -26,7 +26,7 @@ pub fn product_selectors(t: &mut Typer<'_>, tpe: TypeId) -> Result<Vec<TypeId>, 
 
 /// Finds the type of `get` if `tpe` also has a `Boolean` member `isEmpty`, as `T` of an
 /// `Option[T]`.
-pub fn get_match(t: &mut Typer<'_>, tpe: TypeId) -> Result<Option<TypeId>, &'static str> {
+pub fn get_match(t: &mut Typer<'_>, tpe: TypeId) -> Result<Option<TypeId>, Refusal> {
     let empty = extractor_member(t, tpe, nme::IS_EMPTY)?;
     if !empty.is_some_and(|e| t.derives_from_named(e, BOOLEAN)) {
         return Ok(None);
@@ -38,7 +38,7 @@ pub fn get_match(t: &mut Typer<'_>, tpe: TypeId) -> Result<Option<TypeId>, &'sta
 /// parameters skipped, as `get: Int` beside `get(x: Int): String` (dotty's `extractorMember`,
 /// `extractorMemberType`). Refuses several parameterless alternatives and a member whose type is
 /// a wildcard.
-pub fn extractor_member(t: &mut Typer<'_>, tpe: TypeId, name: &str) -> Result<Option<TypeId>, &'static str> {
+pub fn extractor_member(t: &mut Typer<'_>, tpe: TypeId, name: &str) -> Result<Option<TypeId>, Refusal> {
     let Some(found) = t.members_found(tpe, name, false) else { return Ok(None) };
     let mut parameterless = None;
     for sym in found.syms {
@@ -46,12 +46,12 @@ pub fn extractor_member(t: &mut Typer<'_>, tpe: TypeId, name: &str) -> Result<Op
         let info = t.method_info(member).unwrap_or(member);
         let value = match *t.u.ty(info) {
             Type::Method { .. } | Type::Poly { .. } => continue,
-            Type::Bounds(..) => return Err("extractor member typed by a wildcard argument"),
+            Type::Bounds(..) => return Err(Refusal::gap("extractor member typed by a wildcard argument")),
             Type::ByName(r) => r,
             _ => info,
         };
         if parameterless.replace(value).is_some() {
-            return Err("overloaded extractor member");
+            return Err(Refusal::gap("overloaded extractor member"));
         }
     }
     Ok(parameterless)

@@ -4,14 +4,17 @@
 //! An extractor pattern's type constrained by a union selector type (dotty's
 //! `constrainPatternType` on an `OrType` scrutinee, `necessaryEither`).
 
-use super::super::Typer;
+use super::super::{Refusal, Typer};
 use crate::constraint::Constraint;
 use tasty::{Type, TypeId, TypeVars, Universe, VarId};
+
+/// The refusal of a pattern that fails against an operand of a union it might still match.
+const UNION_OPERAND: Refusal = Refusal::gap("pattern against an operand of a union");
 
 /// Tells whether pattern type `pat` conforms to `sel`, constraining type variables; for a union
 /// `sel`, by each operand separately, keeping the weaker of two constraints or neither if they
 /// are incomparable; a union `pat` that does not conform likewise by each operand.
-pub fn constrain_pattern(t: &mut Typer, pat: TypeId, sel: TypeId) -> Result<bool, &'static str> {
+pub fn constrain_pattern(t: &mut Typer, pat: TypeId, sel: TypeId) -> Result<bool, Refusal> {
     let dealiased = t.dealiased(sel);
     if let Type::Or(a, b, _) = *t.u.ty(dealiased) {
         return constrain_either(t, (pat, a), (pat, b));
@@ -28,7 +31,7 @@ pub fn constrain_pattern(t: &mut Typer, pat: TypeId, sel: TypeId) -> Result<bool
 
 /// Tells whether one of the pairs of pattern and selector types constrains, keeping the weaker
 /// of two constraints or neither if they are incomparable (dotty's `either`).
-fn constrain_either(t: &mut Typer, l: (TypeId, TypeId), r: (TypeId, TypeId)) -> Result<bool, &'static str> {
+fn constrain_either(t: &mut Typer, l: (TypeId, TypeId), r: (TypeId, TypeId)) -> Result<bool, Refusal> {
     let mark = t.constraint.mark();
     if !constrain_operand(t, l.0, l.1)? {
         t.constraint.rollback(mark);
@@ -64,14 +67,14 @@ fn constrain_either(t: &mut Typer, l: (TypeId, TypeId), r: (TypeId, TypeId)) -> 
 /// Constrains pattern type `pat` by `sel`, one operand of a union, as `constrain_pattern` does;
 /// outside the subset where it fails although the classes of `pat` and `sel` might share an
 /// instance.
-fn constrain_operand(t: &mut Typer, pat: TypeId, sel: TypeId) -> Result<bool, &'static str> {
+fn constrain_operand(t: &mut Typer, pat: TypeId, sel: TypeId) -> Result<bool, Refusal> {
     if constrain_pattern(t, pat, sel)? {
         return Ok(true);
     }
     let (p, s) = (t.u.class_symbol(pat), t.u.class_symbol(sel));
-    let (Some(p), Some(s)) = (p, s) else { return Err("pattern against an operand of a union") };
+    let (Some(p), Some(s)) = (p, s) else { return Err(UNION_OPERAND) };
     if t.types().classes_may_be_compatible(p, s) {
-        return Err("pattern against an operand of a union");
+        return Err(UNION_OPERAND);
     }
     Ok(false)
 }

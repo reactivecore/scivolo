@@ -5,6 +5,7 @@
 
 use super::super::Reflect;
 use crate::tpd::{TNodeId, Tree as T};
+use crate::typer::Refusal;
 use names::nme;
 use rustc_hash::FxHashSet;
 use syntax::ast::TName;
@@ -13,7 +14,7 @@ use tasty::{SymbolId, Type, TypeId};
 impl Reflect<'_> {
     /// Rewrites the calls `f(args1)...(argsN)` in `t` of the parameters `functions`, which stand
     /// for methods, into `f.apply(args1)...apply(argsN)`.
-    pub fn applies_through(&mut self, t: TNodeId, functions: &[SymbolId]) -> Result<(), &'static str> {
+    pub fn applies_through(&mut self, t: TNodeId, functions: &[SymbolId]) -> Result<(), Refusal> {
         let (mut todo, mut order) = (vec![t], Vec::new());
         while let Some(n) = todo.pop() {
             todo.extend(self.tpd.children(n));
@@ -50,7 +51,7 @@ impl Reflect<'_> {
     }
 
     /// `fun.apply` for `fun` of function type `info`.
-    fn select_apply(&mut self, fun: TNodeId, info: TypeId) -> Result<TNodeId, &'static str> {
+    fn select_apply(&mut self, fun: TNodeId, info: TypeId) -> Result<TNodeId, Refusal> {
         let span = self.tpd.span(fun);
         if self.u.poly_function_apply_of(info).is_some() {
             let apply = self.u.intern_name(nme::APPLY);
@@ -60,7 +61,7 @@ impl Reflect<'_> {
         }
         let apply =
             self.u.member_of_type(info, nme::APPLY).into_iter().find(|&m| self.u.symbol(m).kind.is_term());
-        let apply = apply.ok_or("a captured method without a function type")?;
+        let apply = apply.ok_or(Refusal::gap("a captured method without a function type"))?;
         Ok(self.build()?.select(fun, apply, span))
     }
 }

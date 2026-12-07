@@ -38,7 +38,7 @@ impl Typer<'_> {
         };
         let sym = self.syms.define(self.u, self.names, &text, Kind::Type, outer.owner, SYNTHETIC.or(CASE));
         self.u.set_info(sym, info);
-        self.known_pattern_types.insert(sym);
+        self.pattern.known_types.insert(sym);
         self.constraint.define_at(sym, before);
         self.levels.enter(outer.level, &text, sym);
         if let Some(scope) = self.quote_pattern.as_mut() {

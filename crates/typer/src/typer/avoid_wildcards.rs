@@ -1,8 +1,13 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 
+use super::Refusal;
 use super::type_ops::TypeOps;
 use tasty::{ANY, Kind, NOTHING, Type, TypeId, Universe};
+
+/// The refusal of a signature polymorphic call whose expected type has no wildcard to fill.
+const NO_WILDCARD: Refusal =
+    Refusal::gap("signature polymorphic call expected to be of a type with a wildcard");
 
 impl TypeOps<'_> {
     /// `t` at variance `v` with each wildcard replaced by its upper bound where it occurs
@@ -11,7 +16,7 @@ impl TypeOps<'_> {
     /// `AvoidWildcardsMap`).
     ///
     /// Refuses a wildcard in a type other than an applied class type, an intersection or a union.
-    pub fn avoid_wildcards(&mut self, t: TypeId, v: i8) -> Result<TypeId, &'static str> {
+    pub fn avoid_wildcards(&mut self, t: TypeId, v: i8) -> Result<TypeId, Refusal> {
         if !self.has_wildcard(t) {
             return Ok(t);
         }
@@ -25,7 +30,7 @@ impl TypeOps<'_> {
             }
             Type::Applied(tycon, args) => {
                 let Some(c) = self.u.sym_of(tycon).filter(|&c| self.u.symbol(c).kind == Kind::Class) else {
-                    return Err("signature polymorphic call expected to be of a type with a wildcard");
+                    return Err(NO_WILDCARD);
                 };
                 let variances = self.u.variances(c);
                 let mut avoided = Vec::new();
@@ -52,7 +57,7 @@ impl TypeOps<'_> {
                 let (a, b) = (self.avoid_wildcards(a, v)?, self.avoid_wildcards(b, v)?);
                 self.u.intern_type(Type::Or(a, b, soft))
             }
-            _ => return Err("signature polymorphic call expected to be of a type with a wildcard"),
+            _ => return Err(NO_WILDCARD),
         })
     }
 

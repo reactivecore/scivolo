@@ -5,6 +5,7 @@
 
 use super::Reflect;
 use crate::tpd::{MatchKind, Slot, TNodeId, Tree as T};
+use crate::typer::Refusal;
 use syntax::ast::constant::Constant;
 use syntax::ast::{Span, TName};
 use tasty::tags::{INLINEPROXY, SYNTHETIC};
@@ -137,7 +138,7 @@ impl Reflect<'_> {
 
     /// `Block(stats, expr)`, of the type of `expr` widened if it refers to a definition of `stats`;
     /// refused if the widened type still does.
-    pub fn block(&mut self, stats: &[TNodeId], expr: TNodeId) -> Result<TNodeId, &'static str> {
+    pub fn block(&mut self, stats: &[TNodeId], expr: TNodeId) -> Result<TNodeId, Refusal> {
         let span = self.span;
         let defined: Vec<SymbolId> = stats.iter().filter_map(|&s| self.tpd.sym(s)).collect();
         let local = |u: &tasty::Universe, t: TypeId| {
@@ -147,7 +148,9 @@ impl Reflect<'_> {
         if local(self.u, tpe) {
             tpe = self.u.widen(tpe);
             if local(self.u, tpe) {
-                return Err("Block.apply of an expression whose type refers to the block's definitions");
+                return Err(Refusal::gap(
+                    "Block.apply of an expression whose type refers to the block's definitions",
+                ));
             }
         }
         let stats = self.tpd.list(stats);
@@ -181,7 +184,7 @@ impl Reflect<'_> {
     }
 
     /// `Literal(constant)`.
-    pub fn literal(&mut self, constant: Constant) -> Result<TNodeId, &'static str> {
+    pub fn literal(&mut self, constant: Constant) -> Result<TNodeId, Refusal> {
         let span = self.span;
         Ok(self.build()?.literal(constant, span))
     }

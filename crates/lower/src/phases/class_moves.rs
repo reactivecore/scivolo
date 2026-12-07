@@ -117,7 +117,7 @@ pub fn lift(
     let owner = l.u.symbol(class).owner.expect("a class's owner");
     l.u.set_owner(class, package);
     l.u.enter(class);
-    l.local_classes.insert(class, owner);
+    l.lifted.local_classes.insert(class, owner);
     l.u.set_owner_before_lifting(class, owner);
 
     let ancestors = placement.ancestors(l, td).unwrap_or_else(|| {

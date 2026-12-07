@@ -4,7 +4,7 @@
 //! Quote patterns `case '{ ... }` and `case '[ ... ]` (dotty's `typedQuotePattern` and
 //! `desugar.quotedPattern`).
 
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, Span, TName, Tree};
@@ -78,8 +78,8 @@ impl Typer<'_> {
     }
 
     /// The `Quotes` a quote pattern at `span` matches with.
-    fn quotes_arg(&mut self, span: Span, ctx: Ctx) -> Result<TNodeId, &'static str> {
-        let class = self.resolve_full_name("scala.quoted.Quotes", true).ok_or("Quotes")?;
+    fn quotes_arg(&mut self, span: Span, ctx: Ctx) -> Result<TNodeId, Refusal> {
+        let class = self.resolve_full_name("scala.quoted.Quotes", true).ok_or(Refusal::gap("Quotes"))?;
         let tpe = crate::defn::type_ref(self.u, class);
         let at = Span::at(span.start());
         let quotes = self.implicit_arg(tpe, at, ctx.with_mode(ctx.mode.without(Mode::PATTERN)), 0)?;

@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Closures given a single abstract method type (dotty's `typedClosure`, `toSAM`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::{MAX_IMPLEMENTED_ARITY, TypeId};
 
@@ -17,9 +17,11 @@ impl Typer<'_> {
         parent: TypeId,
         params: &[TypeId],
         result: TypeId,
-    ) -> Result<Option<TypeId>, &'static str> {
+    ) -> Result<Option<TypeId>, Refusal> {
         if self.has_proto_wildcard(parent) {
-            let [param] = params[..] else { return Err("underspecified single abstract method type") };
+            let [param] = params[..] else {
+                return Err(Refusal::gap("underspecified single abstract method type"));
+            };
             return self.partial_function_of(param, result).map(Some);
         }
 
@@ -42,7 +44,7 @@ impl Typer<'_> {
         parent: TypeId,
         params: &[TypeId],
         result: Option<TypeId>,
-    ) -> Result<bool, &'static str> {
+    ) -> Result<bool, Refusal> {
         let Some(sam) = self.sam_shape(parent, params.len())? else { return Ok(true) };
         let before = self.constraint.attempt();
         let fits = sam.params.iter().zip(params).all(|(&formal, &p)| {

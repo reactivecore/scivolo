@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Applications.scala
 
 use super::harmonize::Before;
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, Tree};
@@ -37,7 +37,7 @@ impl Typer<'_> {
         (before, typed): (TNodeId, Option<Before>),
         v: &Varargs,
         ctx: Ctx,
-    ) -> Result<TNodeId, &'static str> {
+    ) -> Result<TNodeId, Refusal> {
         if let Some(seq) = v.seq {
             let elem = self.from_java_object(v.meth, v.elem);
             return Ok(self.named_sequence_arg(seq, v.seq_pre, elem, ctx));

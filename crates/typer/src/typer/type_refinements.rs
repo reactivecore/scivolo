@@ -4,8 +4,8 @@
 //! The type members of refined type trees, each typed when first needed (dotty's
 //! `typedRefinedTypeTree` and the `TypeDefCompleter` of a member).
 
-use super::Typer;
 use super::refinement_members::Refinement;
+use super::{Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use syntax::ast::{NodeId, Tree};
@@ -48,16 +48,16 @@ impl Typer<'_> {
 
     /// Sets the info of refinement member `sym` from its right-hand side in `r` and checks it
     /// for cycles; `Err` for an unsupported type or an alias referring to itself.
-    fn refinement_info(&mut self, sym: SymbolId, r: NodeId, ctx: Ctx) -> Result<(), &'static str> {
+    fn refinement_info(&mut self, sym: SymbolId, r: NodeId, ctx: Ctx) -> Result<(), Refusal> {
         let Tree::TypeDef { rhs, .. } = *self.ast.tree(r) else { unreachable!("a type refinement") };
         let info = self.type_def_info(rhs, Ctx { owner: sym, ..ctx });
         let info = match *self.u.ty(info) {
-            Type::Error => return Err("refinement of an unsupported type"),
+            Type::Error => return Err(Refusal::gap("refinement of an unsupported type")),
             Type::Lambda { .. } => self.u.intern_type(Type::Alias(info)),
             _ => info,
         };
         if self.aliases_itself(sym, info) {
-            return Err("refinement alias referring to itself");
+            return Err(Refusal::gap("refinement alias referring to itself"));
         }
         self.u.set_info(sym, info);
         self.check_non_cyclic(sym, info, r);

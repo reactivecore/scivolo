@@ -3,8 +3,8 @@
 //! The kinds of type arguments: type constructors where higher-kinded parameters are, class
 //! constructors eta-expanded (dotty's `adaptType`).
 
-use super::Typer;
 use super::param_kinds::ParamKind;
+use super::{Refusal, Typer};
 use crate::tpd::TNodeId;
 use syntax::ast::{NodeId, Tree};
 use tasty::{Kind, SymbolId, Type, TypeId};
@@ -113,12 +113,13 @@ impl Typer<'_> {
     }
 
     /// Type argument `arg` as dotty's `adaptType` leaves it: a class constructor eta-expanded.
-    pub fn adapted_type_arg(&mut self, arg: TNodeId) -> Result<TypeId, &'static str> {
+    pub fn adapted_type_arg(&mut self, arg: TNodeId) -> Result<TypeId, Refusal> {
         let tpe = self.tpd.tpe(arg);
         let Some((prefix, c)) = self.u.sym_ref(tpe) else { return Ok(tpe) };
         let projection = prefix.is_some_and(|p| self.u.applied(p).is_some());
         if projection && self.type_arity(tpe) > 0 {
-            let lambda = self.projected_alias(tpe).ok_or("type projection constructor argument")?;
+            let lambda =
+                self.projected_alias(tpe).ok_or(Refusal::gap("type projection constructor argument"))?;
             let node = self.tpd.get_mut(arg);
             (node.tpe, node.sym) = (Some(lambda), None);
             return Ok(lambda);

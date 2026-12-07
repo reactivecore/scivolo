@@ -3,7 +3,7 @@
 //! Java's descriptors and generic signatures (JVMS §4.3, §4.7.9.1) as types, as dotty's
 //! `sigToType` reads them.
 
-use super::super::Universe;
+use super::super::{Universe, module_class_name};
 use super::java_sources::scala_classes::{scala_class, scala_class_ref};
 use crate::types::{Type, TypeId};
 use crate::{ANY, NOTHING};
@@ -239,7 +239,8 @@ pub fn cooked(u: &mut Universe, internal: &str) -> TypeId {
 }
 
 /// A reference to the class of internal name `internal` through its package's `this`, a nested
-/// class `A$B` as `A.B`, an inner one of a jar's class file as `A#B` (dotty's `innerType`).
+/// class `A$B` as a member `B` of `A`'s module class, an inner one of a jar's class file as `A#B`
+/// (dotty's `innerType`).
 fn class_ref(u: &mut Universe, internal: &str) -> TypeId {
     let nesting = super::classpath::java_class(u, internal).and_then(|info| {
         let entry = info.inner_classes.iter().find(|e| e.inner == internal && e.flags & ACC_STATIC == 0)?;
@@ -263,8 +264,8 @@ fn class_ref(u: &mut Universe, internal: &str) -> TypeId {
     let mut parts: Vec<&str> = name.split('$').filter(|p| !p.is_empty()).collect();
     let last = parts.pop().unwrap_or(name);
     for outer in parts {
-        let outer = u.types.intern_name(outer);
-        prefix = u.types.intern(Type::TermRef(prefix, outer));
+        let outer = u.types.intern_name(&module_class_name(outer));
+        prefix = u.types.intern(Type::TypeRef(prefix, outer));
     }
     let last = u.types.intern_name(last);
     u.types.intern(Type::TypeRef(prefix, last))

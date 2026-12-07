@@ -33,7 +33,7 @@ impl TreePickler<'_> {
         let mut parents = self.tpd.items(parents).to_vec();
         parents.retain(|&p| {
             let class = self.u.class_symbol(self.tpd.tpe(p));
-            let again = class.is_some() && classes.contains(&class);
+            let again = class.is_some() && classes.contains(&class) && self.file.is_some();
             classes.push(class);
             !again
         });
@@ -107,6 +107,7 @@ impl TreePickler<'_> {
         };
         self.byte(QUALTHIS);
         match qual {
+            Some(q) if self.tpd.is_unpositioned_qual(q) => {}
             Some(q) => _ = self.buf.register_tree(self.tree_key(q)),
             None if self.super_calls.contains_key(&id) => {
                 self.synthetic_here(self.tpd.span(id).start_pos().to_synthetic(), Some(id))
