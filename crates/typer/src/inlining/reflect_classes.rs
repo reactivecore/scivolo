@@ -7,6 +7,7 @@
 use super::Reflect;
 use crate::defn::type_ref;
 use crate::tpd::{TNodeId, Tree as T};
+use crate::typer::Refusal;
 use names::nme;
 use syntax::ast::{Span, TName};
 use tasty::tags::{ABSTRACT, FINAL, LOCAL, OBJECT, PARAMsetter, PRIVATE, SYNTHETIC, TRAIT};
@@ -16,9 +17,9 @@ impl Reflect<'_> {
     /// `Symbol.newClass(owner, name, ..)` with class flags `flags`: a class with a constructor,
     /// its parents set by `class_parents`, the constructor's type by `class_constructor` and
     /// its declarations entered by `enter_decls`.
-    pub fn new_class(&mut self, owner: SymbolId, name: &str, flags: u64) -> Result<SymbolId, &'static str> {
+    pub fn new_class(&mut self, owner: SymbolId, name: &str, flags: u64) -> Result<SymbolId, Refusal> {
         if flags & ![ABSTRACT, TRAIT, FINAL].iter().fold(0, |b, &t| b | 1u64 << t) != 0 {
-            return Err("Symbol.newClass with flags other than Abstract, Trait or Final");
+            return Err(Refusal::gap("Symbol.newClass with flags other than Abstract, Trait or Final"));
         }
         Ok(self.class_of(owner, name, Flags(flags)))
     }
@@ -42,24 +43,24 @@ impl Reflect<'_> {
         class
     }
 
-    pub fn class_parents(&mut self, class: SymbolId, parents: Vec<TypeId>) -> Result<(), &'static str> {
+    pub fn class_parents(&mut self, class: SymbolId, parents: Vec<TypeId>) -> Result<(), Refusal> {
         if parents.iter().any(|&p| self.u.class_symbol(p).is_none()) {
-            return Err("Symbol.newClass with a parent other than a class type");
+            return Err(Refusal::gap("Symbol.newClass with a parent other than a class type"));
         }
         self.u.set_parents(class, parents);
         Ok(())
     }
 
-    pub fn constructor(&mut self, class: SymbolId) -> Result<SymbolId, &'static str> {
+    pub fn constructor(&mut self, class: SymbolId) -> Result<SymbolId, Refusal> {
         let ctor = self.u.decl(class, nme::CONSTRUCTOR).ok().and_then(|c| c.first().copied());
-        ctor.ok_or("a class without a constructor")
+        ctor.ok_or(Refusal::gap("a class without a constructor"))
     }
 
     /// Enters `decls`, symbols owned by `class`, into its declarations.
-    pub fn enter_decls(&mut self, class: SymbolId, decls: &[SymbolId]) -> Result<(), &'static str> {
+    pub fn enter_decls(&mut self, class: SymbolId, decls: &[SymbolId]) -> Result<(), Refusal> {
         for &d in decls {
             if self.u.symbol(d).owner != Some(class) {
-                return Err("Symbol.newClass with a declaration of another owner");
+                return Err(Refusal::gap("Symbol.newClass with a declaration of another owner"));
             }
             if !self.u.symbol(class).decls.contains(&d) {
                 self.u.enter(d);
@@ -76,7 +77,7 @@ impl Reflect<'_> {
         cls: SymbolId,
         (params, parents): (&[Vec<TNodeId>], &[TNodeId]),
         body: &[TNodeId],
-    ) -> Result<TNodeId, &'static str> {
+    ) -> Result<TNodeId, Refusal> {
         let span = self.span;
         let ctor = self.constructor(cls)?;
         let dummy = format!("<local {}>", self.u.symbol(cls).name);
@@ -111,7 +112,7 @@ impl Reflect<'_> {
 
     /// The self definition `_: S & C` of class `C` with given self type `S`, none without one
     /// (dotty's `tpd.ClassDef` with `newSelfSym`).
-    fn self_def(&mut self, cls: SymbolId) -> Result<Option<TNodeId>, &'static str> {
+    fn self_def(&mut self, cls: SymbolId) -> Result<Option<TNodeId>, Refusal> {
         if self.u.given_self_type(cls).is_none() {
             return Ok(None);
         }
@@ -124,9 +125,9 @@ impl Reflect<'_> {
     }
 
     /// `TypeIdent(sym)`: a type tree of the type of `sym` (dotty's `tpd.ref` of a type).
-    pub fn type_ident(&mut self, s: SymbolId) -> Result<TNodeId, &'static str> {
+    pub fn type_ident(&mut self, s: SymbolId) -> Result<TNodeId, Refusal> {
         if !self.u.is_type_symbol(s) {
-            return Err("TypeIdent of a term");
+            return Err(Refusal::gap("TypeIdent of a term"));
         }
         let tpe = type_ref(self.u, s);
         Ok(self.tpd.node(T::TypeTree { inferred: false }, self.span, Some(tpe), None))

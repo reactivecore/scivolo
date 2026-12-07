@@ -32,7 +32,7 @@ impl Gen<'_, '_> {
         let ty = self.method_sig(sym, false);
         let inline = has(self.l.u, sym, FIELDaccessor)
             || self.l.bridges.contains(&sym)
-            || self.l.local_lazy_accessors.contains(&sym);
+            || self.l.lazies.local_accessors.contains(&sym);
         let mut attrs = if inline { vec![Attr::AlwaysInline] } else { Vec::new() };
         if self.is_final_method(sym) {
             attrs.push(Attr::Final);
