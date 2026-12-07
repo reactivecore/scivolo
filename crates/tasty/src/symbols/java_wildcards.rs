@@ -30,6 +30,19 @@ impl Universe {
         self.java_wildcards(t, from_java_object)
     }
 
+    /// Returns upper bound `hi` of type parameter `p` as the JDK's class file declares it:
+    /// `<FromJavaObject>` for `Any` if `p` is one of a Java class of a `java.*` or `javax.*`
+    /// package, which javalib declares with the bound `Any`.
+    pub fn java_param_upper(&mut self, p: SymbolId, hi: TypeId) -> TypeId {
+        let Some(owner) = self.symbol(p).owner else { return hi };
+        let class = self.full_name(owner);
+        let jdk = (class.starts_with("java.") || class.starts_with("javax.")) && self.may_be_java(owner);
+        if !jdk || !self.is_any(hi) {
+            return hi;
+        }
+        self.intern_type(Type::Sym(None, self.defn().from_java_object))
+    }
+
     fn java_wildcards(&mut self, t: TypeId, from_java_object: TypeId) -> TypeId {
         self.map_type(t, &mut |u, part| {
             let (tycon, args) = u.applied(part).map(|(c, a)| (c, a.to_vec()))?;
