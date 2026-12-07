@@ -35,7 +35,7 @@ pub fn name_mixed_in(l: &mut Lower, class: SymbolId) {
                 let name = accessor_name(l, getter);
                 let field = l.fresh_name(class, &name_kinds::lazy_local(&name));
                 let init = l.fresh_name(class, &name_kinds::lazy_local_init(&name));
-                l.mixed_in_lazy_names.insert((class, getter), (field, init));
+                l.lazies.mixed_in_names.insert((class, getter), (field, init));
             }
         }
     }
@@ -104,11 +104,11 @@ pub fn lazy_forwarder(
 /// for them.
 fn define(l: &mut Lower, class: SymbolId, getter: SymbolId, sym: SymbolId, rhs: TNodeId) {
     define_members(l, class, sym, rhs);
-    let Some((field, init)) = l.mixed_in_lazy_names.remove(&(class, getter)) else {
+    let Some((field, init)) = l.lazies.mixed_in_names.remove(&(class, getter)) else {
         name_members(l, sym);
         return;
     };
-    let members = l.lazy_members[&sym];
+    let members = l.lazies.members[&sym];
     l.u.rename(members.field, &field);
     l.u.rename(members.init, &init);
 }

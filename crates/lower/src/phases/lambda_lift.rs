@@ -135,7 +135,7 @@ fn prepare(
     for a in super::trait_params::trait_args(l, parents) {
         collect(l, a, None, &mut in_args);
     }
-    if !in_args.is_empty() && l.local_classes.contains_key(&class) {
+    if !in_args.is_empty() && l.lifted.local_classes.contains_key(&class) {
         return unsupported(l.tpd.span(td), "lambdas in trait arguments of local classes");
     }
     let stats = class_stats(l, td);

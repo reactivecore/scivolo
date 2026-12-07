@@ -109,7 +109,7 @@ pub fn dependencies(l: &mut Lower, root: TNodeId) -> Dependencies {
         inits.insert(class, traits.iter().filter_map(|m| ctors.get(m).copied()).collect());
         let methods: Vec<SymbolId> = traits.into_iter().flat_map(|m| forwarded(l, class, m)).collect();
         if !methods.is_empty() {
-            l.trait_forwards.insert(class, methods);
+            l.lifted.trait_forwards.insert(class, methods);
         }
     }
     let l: &Lower = l;

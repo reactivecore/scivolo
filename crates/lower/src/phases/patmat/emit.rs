@@ -94,7 +94,7 @@ impl Translator<'_, '_> {
             Test::Type(tpt) => self.type_test(scrutinee, tpt),
             Test::NonNull => {
                 let mut null = self.l.null_literal(Span::NONE);
-                if self.l.explicit_nulls {
+                if self.l.options.explicit_nulls {
                     let object = self.l.u.class_ref(tasty::defn::OBJECT);
                     null = self.cast(null, object);
                 }
@@ -123,7 +123,7 @@ impl Translator<'_, '_> {
         let def = self.l.with_span(def, self.spans[&sym]);
 
         if let Some(own) = self.l.foreign_span(init) {
-            self.l.foreign_spans.insert(def, own);
+            self.l.inlined.foreign.insert(def, own);
         }
         def
     }

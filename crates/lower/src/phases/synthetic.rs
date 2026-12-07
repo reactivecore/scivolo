@@ -24,7 +24,7 @@ pub fn add_all(l: &mut Lower, root: TNodeId) -> Result<()> {
     let unit = UnitIndex::new(l.tpd, root);
     let added = unit.inner_first().iter().try_for_each(|&td| {
         let class = l.tpd.sym(td).expect("a class definition's symbol");
-        if let Some(&checked) = l.capture_checked.get(l.file_of(class)) {
+        if let Some(&checked) = l.options.capture_checked.get(l.file_of(class)) {
             l.u.modes.keeps_captures = checked;
         }
         add_synthetic_members(l, &unit, td)

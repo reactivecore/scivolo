@@ -10,6 +10,7 @@ use super::lift_names::{Pending, Proxy};
 use super::lifted::substitute;
 use super::lifted_calls::make_call;
 use super::local_free::{is_method, is_term, within};
+use super::local_lift::{Captured, TraitMethod, ValueParam};
 use super::local_proxies::proxy;
 use super::walk::subtrees;
 use crate::symbols::has;
@@ -57,11 +58,10 @@ pub fn transform(
         pending.proxies.extend(pairs.map(|(&value, &sym)| Proxy { owner: m, value, sym }));
         let info = l.u.info(m);
         add_params(l, def, m, &params);
-        let pairs: Vec<(SymbolId, SymbolId)> = values.iter().copied().zip(params).collect();
         if let Tree::DefDef { rhs: Some(rhs), .. } = *l.tpd.tree(def) {
-            substitute(l, rhs, &pairs.iter().copied().collect());
+            substitute(l, rhs, &values.iter().copied().zip(params.iter().copied()).collect());
         }
-        l.trait_methods.insert(m, (info, pairs));
+        l.lifted.trait_methods.insert(m, TraitMethod::new(info, values, &params));
     }
     Ok(())
 }
@@ -84,16 +84,16 @@ pub fn init_params(l: &mut Lower, td: TNodeId, values: &[SymbolId], params: &[Sy
             super::class_proxies::redirect(l, stat, values, params, None);
         }
     }
-    l.trait_methods.insert(ctor, (info, values.iter().copied().zip(params.iter().copied()).collect()));
+    l.lifted.trait_methods.insert(ctor, TraitMethod::new(info, values, params));
 }
 
 /// The arguments of the call in `class` of trait constructor `init` at `at`: the constructor
 /// parameters of `class` standing for the local values `init` takes.
 pub fn init_args(l: &mut Lower, class: SymbolId, init: SymbolId, at: Span) -> Result<Vec<TNodeId>> {
-    let values = l.trait_methods.get(&init).map(|(_, pairs)| pairs.clone()).unwrap_or_default();
+    let values = l.lifted.trait_methods.get(&init).map(|m| m.params.clone()).unwrap_or_default();
     let mut args = Vec::new();
-    for (v, _) in values {
-        let Some(&p) = l.captured_params.get(&(class, v)) else {
+    for ValueParam { value, .. } in values {
+        let Some(&p) = l.lifted.captured_params.get(&Captured { holder: class, value }) else {
             return unsupported(at, "classes mixing in local traits other than local classes");
         };
         args.push(l.ident(p, at));
