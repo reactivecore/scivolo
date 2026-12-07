@@ -107,7 +107,7 @@ pub fn unit(l: &mut Lower, root: TNodeId) -> Result<Vec<NirFile>> {
     let m = Method::new(None, 0, no_pos);
     let type_defs = type_defs(l, root);
     let mut spans = definition_spans(l, &type_defs);
-    spans.extend(l.lazy_fields.iter().map(|f| (f.accessor, f.span)));
+    spans.extend(l.lazies.fields.iter().map(|f| (f.accessor, f.span)));
     let deferred = interface_bridges::deferred_methods(l.tpd, &type_defs);
     let mut g = Gen {
         l,

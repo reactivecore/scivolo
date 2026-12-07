@@ -61,7 +61,7 @@ impl Translator<'_, '_> {
             self.unapply_plan(scrutinee, unapp, &args, on_success)?
         };
         let not_null = matches!(erased, tasty::Erased::Prim(_) | tasty::Erased::Nothing)
-            || is_not_null(self.l, info, self.l.explicit_nulls);
+            || is_not_null(self.l, info, self.l.options.explicit_nulls);
         if not_null || self.non_null.contains(&scrutinee) {
             return Ok(plan);
         }

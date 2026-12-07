@@ -3,7 +3,7 @@
 //! The field `$outer` and the accessor `C$$$outer()` of a class's enclosing instance and their
 //! definitions in the class.
 
-use super::explicit_outer::outer_accessor;
+use super::explicit_outer::{OuterInstance, outer_accessor};
 use crate::Lower;
 use crate::definitions::symbol;
 use names::nme;
@@ -21,15 +21,15 @@ pub fn append_field(l: &mut Lower, td: TNodeId, f: SymbolId) {
 /// Gives anonymous local class `class`, rewritten without an accessor of its enclosing instance,
 /// that accessor and the field it reads, for a method lifted out of it that needs them.
 pub fn add_late_accessor(l: &mut Lower, class: SymbolId) {
-    let Some(&(td, _)) = l.accessorless_outers.get(&class) else { return };
-    let had = l.outers[&class].0;
+    let Some(td) = l.outers.accessorless.get(&class).map(|a| a.def) else { return };
+    let had = l.outers.instances[&class].field;
     let f = field(l, class);
     if had.is_none() {
         append_field(l, td, f);
     }
     let at = accessor_span(l, td);
     let def = accessor(l, class, f, at);
-    l.accessorless_outers.remove(&class);
+    l.outers.accessorless.remove(&class);
     append(l, td, def);
 }
 
@@ -52,7 +52,7 @@ fn append(l: &mut Lower, td: TNodeId, def: TNodeId) {
 
 /// The field holding the enclosing instance of `class`, defined once.
 pub fn field(l: &mut Lower, class: SymbolId) -> SymbolId {
-    let (field, param) = l.outers[&class];
+    let OuterInstance { field, param } = l.outers.instances[&class];
     if let Some(f) = field {
         return f;
     }
@@ -60,7 +60,7 @@ pub fn field(l: &mut Lower, class: SymbolId) -> SymbolId {
     let tpe = l.u.info(param);
     l.u.set_info(f, tpe);
     l.fields.insert(f, f);
-    l.outers.insert(class, (Some(f), param));
+    l.outers.instances.insert(class, OuterInstance { field: Some(f), param });
     f
 }
 
