@@ -239,7 +239,8 @@ pub fn cooked(u: &mut Universe, internal: &str) -> TypeId {
 }
 
 /// A reference to the class of internal name `internal` through its package's `this`, a nested
-/// class `A$B` as a member `B` of `A`'s module class, an inner one of a jar's class file as `A#B` (dotty's `innerType`).
+/// class `A$B` as a member `B` of `A`'s module class, an inner one of a jar's class file as `A#B`
+/// (dotty's `innerType`).
 fn class_ref(u: &mut Universe, internal: &str) -> TypeId {
     let nesting = super::classpath::java_class(u, internal).and_then(|info| {
         let entry = info.inner_classes.iter().find(|e| e.inner == internal && e.flags & ACC_STATIC == 0)?;
