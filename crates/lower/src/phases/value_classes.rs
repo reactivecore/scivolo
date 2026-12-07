@@ -111,7 +111,7 @@ fn rewire(l: &mut Lower, t: TNodeId, owner: SymbolId) -> Result<()> {
                 l.positioned(block);
                 match applied {
                     true => l.tpd.tree(block).clone(),
-                    false => Tree::Typed { expr: block, tpt: cast_type(l, tpe, span) },
+                    false => Tree::Typed { expr: block, tpt: inferred(l, tpe, span) },
                 }
             }
             None if tpe != l.tpd.tpe(t) => Tree::Typed { expr: call, tpt: inferred(l, tpe, span) },
@@ -145,12 +145,4 @@ fn receiver_result(l: &mut Lower, info: tasty::TypeId, receiver: TNodeId) -> tas
 /// An inferred type tree of `tpe`.
 fn inferred(l: &mut Lower, tpe: tasty::TypeId, span: syntax::ast::Span) -> TNodeId {
     l.tpd.node(Tree::TypeTree { inferred: true }, span, Some(tpe), None)
-}
-
-/// An inferred type tree of `tpe` erased with value classes boxed, as dotty erases the cast of
-/// `ensureConforms`.
-fn cast_type(l: &mut Lower, tpe: tasty::TypeId, span: syntax::ast::Span) -> TNodeId {
-    let tpt = inferred(l, tpe, span);
-    l.boxed_types.insert(tpt);
-    tpt
 }

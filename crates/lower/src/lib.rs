@@ -138,9 +138,12 @@ pub struct Lower<'a> {
     explicit_casts: FxHashSet<TNodeId>,
     /// The casts of `null` codegen keeps: unboxed nulls of value classes.
     null_casts: FxHashSet<TNodeId>,
-    /// The trees whose types erase with value classes boxed: type trees of ascriptions (dotty's
-    /// `Typed` of a cast), conditionals and `try`s typed against a reference (`erasedLub`).
+    /// The trees whose types erase with value classes boxed: erasure's boxings `new C(v)`,
+    /// conditionals and `try`s typed against a reference (`erasedLub`).
     boxed_types: FxHashSet<TNodeId>,
+    /// The type trees of the ascriptions to a value class that erasure's unboxing makes, which
+    /// erase to the unboxed value (dotty's `ErasedValueType`).
+    unboxed_types: FxHashSet<TNodeId>,
     /// The static references `SelectStatic` made of selections (dotty's new `ref`s and blocks).
     static_selects: FxHashSet<TNodeId>,
     /// The qualifiers `SelectStatic` kept as statements, after `PureStats`.
@@ -430,6 +433,7 @@ impl<'a> Lower<'a> {
             explicit_casts: FxHashSet::default(),
             null_casts: FxHashSet::default(),
             boxed_types: FxHashSet::default(),
+            unboxed_types: FxHashSet::default(),
             static_selects: FxHashSet::default(),
             static_qualifiers: FxHashSet::default(),
             mixed_in: FxHashSet::default(),

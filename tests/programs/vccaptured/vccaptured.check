@@ -1,0 +1,5 @@
+written: c
+written null: NPE
+initialized: Name(db)
+initialized null: NPE
+read: Name(ab)

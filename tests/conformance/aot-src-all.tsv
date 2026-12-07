@@ -117,8 +117,8 @@ extlambda	passed
 extractors	passed		
 fib	passed		
 fieldlambdas	passed		
-fieldvarhandles	passed
-finalvalfold	passed
+fieldvarhandles	passed		
+finalvalfold	passed		
 formats	passed		
 forwardaliases	passed		
 functionsxxl	passed		
@@ -376,6 +376,8 @@ valueornothing	passed
 valuepatterns	passed		
 varargs	passed		
 varargsforwarders	passed		
+vcascription	passed		
+vccaptured	passed		
 vcnullcast	passed		
 viewapply	passed		
 wildcardmembers	passed		

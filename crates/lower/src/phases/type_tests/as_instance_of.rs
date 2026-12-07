@@ -174,7 +174,6 @@ fn value_cast(l: &mut Lower, t: TNodeId, expr: TNodeId, tpt: TNodeId) -> Result<
     if derives {
         let tpe = type_of(l, &test);
         let tpt = l.type_tree(tpe, Span::NONE);
-        l.boxed_types.insert(tpt);
         return Ok(l.tpd.node(Tree::Typed { expr, tpt }, Span::NONE, Some(tpe), None));
     }
     let to_value = l.u.value_class(target).is_some();

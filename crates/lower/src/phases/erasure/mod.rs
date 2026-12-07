@@ -154,6 +154,9 @@ pub fn typed(l: &mut Lower, t: TNodeId, pt: Option<&Erased>) -> Result<TNodeId> 
                 return Ok(pt.map_or(expr, |pt| adapt(l, expr, pt)));
             }
             typed_except(l, t, tpt, Some(&ascribed))?;
+            if let (true, &Tree::Typed { expr, .. }) = (l.unboxed_types.contains(&tpt), l.tpd.tree(t)) {
+                l.tpd.get_mut(t).span = l.tpd.span(expr);
+            }
             None
         }
         Tree::ValDef { tpt, rhs: Some(rhs), .. } => {
