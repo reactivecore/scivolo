@@ -57,8 +57,8 @@ pub fn var_upper_bound(ty: &mut TypeOps<'_>, tpe: TypeId) -> Option<TypeId> {
 }
 
 /// `tpe` with its type variables whose bounds are equal up to aliases instantiated to them, or
-/// to their upper bound if their lower bound is not normal and both normalize alike, and so
-/// those of the instances.
+/// to their upper bound if their lower bound is not normal and both normalize alike, dealiased
+/// with their annotations kept, and so those of the instances (dotty's `replaceSingletons`).
 pub fn determined(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
     let mut tpe = ty.zonk(tpe);
     for _ in 0..4 {
@@ -67,10 +67,12 @@ pub fn determined(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
             let (lo, hi) = ty.constraint.bounds(v);
             let normal = ty.u.normalized(lo);
             if normal != lo && normal == ty.u.normalized(hi) {
-                ty.constraint.instantiate(v, hi);
+                let inst = ty.u.replacement(hi);
+                ty.constraint.instantiate(v, inst);
                 changed = true;
             } else if lo == hi || dealiased_parts(ty, lo) == dealiased_parts(ty, hi) {
-                ty.constraint.instantiate(v, lo);
+                let inst = ty.u.replacement(lo);
+                ty.constraint.instantiate(v, inst);
                 changed = true;
             }
         }
