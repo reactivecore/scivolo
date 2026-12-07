@@ -377,6 +377,7 @@ valuepatterns	passed
 varargs	passed		
 varargsforwarders	passed		
 vcascription	passed		
+vccaptured	passed		
 vcnullcast	passed		
 viewapply	passed		
 wildcardmembers	passed		
