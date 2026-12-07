@@ -259,12 +259,25 @@ fn bounded_outside(
 }
 
 /// Type `t` of a method's signature as erasure sees it: a reference to a type parameter of
-/// polymorphic types `bounds` as its upper bound, one within `t` as a wildcard of that bound.
+/// polymorphic types `bounds` as its upper bound, one within `t` as a wildcard of that bound, an
+/// application of one within `t` (`F[Int]`) as a wildcard of its bound applied (dotty's
+/// `translucentSuperType`), which keeps an array of it generic if no JVM array holds that.
 fn to_erase(u: &mut Universe, t: TypeId, bounds: &[(Binder, Vec<TypeId>)]) -> TypeId {
     if u.param_ref(t).is_some() {
         return bounded(u, t, bounds);
     }
     u.map_type(t, &mut |u, x| {
+        if let Some((tycon, args)) = u.applied(x).map(|(c, a)| (c, a.to_vec()))
+            && u.param_ref(tycon).is_some()
+            && let hi = bounded(u, tycon, bounds)
+            && u.lambda(hi).is_some()
+        {
+            let applied = u.intern_applied(hi, &args);
+            let reduced = u.beta_reduced(applied);
+            let reduced = to_erase(u, reduced, bounds);
+            let hi = u.bounds(reduced).map_or(reduced, |(_, hi)| hi);
+            return Some(u.intern_type(Type::Bounds(tasty::NOTHING, hi)));
+        }
         u.param_ref(x)?;
         let hi = bounded(u, x, bounds);
         Some(u.intern_type(Type::Bounds(tasty::NOTHING, hi)))
