@@ -35,10 +35,7 @@ impl Universe {
             Type::Sym(p, s) if matches!(self.symbol(s).kind, Kind::Val | Kind::Param | Kind::Def) => {
                 self.term_type(p, s)
             }
-            Type::Constant(CLASSconst, bits) => {
-                let class = self.class_ref("java.lang.Class");
-                self.intern_applied(class, &[TypeId(bits as u32)])
-            }
+            Type::Constant(CLASSconst, bits) => self.class_type(TypeId(bits as u32)),
             Type::Constant(tag, _) => self.constant_type(tag),
             Type::Str(_) => self.constant_type(STRINGconst),
             Type::This(c) => {
@@ -48,6 +45,12 @@ impl Universe {
             Type::Super(_, p) | Type::Skolem(_, p) => p,
             _ => return None,
         })
+    }
+
+    /// Builds `Class[t]`, the type of `classOf[t]` widened.
+    pub fn class_type(&mut self, t: TypeId) -> TypeId {
+        let class = self.class_ref("java.lang.Class");
+        self.intern_applied(class, &[t])
     }
 
     /// `t` with aliases followed and applied type lambdas reduced, repeatedly; an alias's

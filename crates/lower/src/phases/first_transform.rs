@@ -16,7 +16,7 @@ use std::ops::ControlFlow;
 use syntax::ast::constant::Constant;
 use tasty::tags::{
     BYTEconst, CHARconst, CLASSconst, DOUBLEconst, FALSEconst, FLOATconst, INLINE, INTconst, LAZY, LONGconst,
-    MUTABLE, OPAQUE, SHORTconst, STRINGconst, TRUEconst,
+    MUTABLE, SHORTconst, STRINGconst, TRUEconst,
 };
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 use typer::tpd::{TNodeId, Tree, Walk};
@@ -101,46 +101,14 @@ fn term_ref_underlying(l: &mut Lower, mut t: TypeId) -> TypeId {
     for _ in 0..MAX_REFS {
         let next = match *l.u.ty(t) {
             Type::ByName(r) => Some(r),
-            Type::TermRef(..) => l.u.widen_once(t).map(|w| seen_class_constant(l, t, w)),
-            Type::Sym(_, s) if !l.u.is_type_symbol(s) => {
-                l.u.widen_once(t).map(|w| seen_class_constant(l, t, w))
-            }
+            Type::TermRef(..) => l.u.widen_once(t),
+            Type::Sym(_, s) if !l.u.is_type_symbol(s) => l.u.widen_once(t),
             _ => None,
         };
         let Some(next) = next else { return t };
         t = next;
     }
     t
-}
-
-/// `w`, the underlying type of member reference `r`; `Class[T]` instead of `classOf[T]` if `T`
-/// mentions the `this` of a class, `r`'s prefix is no `this` and the member's owner needs
-/// `asSeenFrom` (not static, or seeing opaque types), so that seeing `T` from the prefix changes
-/// `T` (dotty's `TypeMap` of a class `ConstantType` in `asSeenFrom`).
-fn seen_class_constant(l: &mut Lower, r: TypeId, w: TypeId) -> TypeId {
-    let Type::Constant(CLASSconst, bits) = *l.u.ty(w) else { return w };
-    let (prefix, member) = match *l.u.ty(r) {
-        Type::Sym(Some(prefix), s) => (prefix, Some(s)),
-        Type::TermRef(prefix, _) => (prefix, l.u.resolve_ref(r)),
-        _ => return w,
-    };
-    let Some(owner) = member.and_then(|s| l.u.symbol(s).owner) else { return w };
-    let opaques = has(l.u, owner, OPAQUE) || l.u.sees_opaques(owner);
-    let seen_as_is = l.u.is_static_owner(owner) && !opaques;
-    if seen_as_is || matches!(l.u.ty(prefix), Type::This(_)) {
-        return w;
-    }
-    let mut class_this = false;
-    l.u.map_type(TypeId(bits as u32), &mut |u, x| {
-        if let Type::This(c) = *u.ty(x) {
-            class_this |= u.class_symbol(c).is_some_and(|c| u.symbol(c).kind == Kind::Class);
-        }
-        None
-    });
-    match class_this {
-        true => l.u.widen_once(w).unwrap_or(w),
-        false => w,
-    }
 }
 
 /// `C` if `t` is `classOf[C]`.
