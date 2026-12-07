@@ -91,10 +91,11 @@ fn dealiased_parts(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
     deep_dealiased(ty.u, tpe)
 }
 
-/// `t` with the aliases among its parts dealiased, also those of an alias's right-hand side.
+/// `t` with the aliases among its parts dealiased, also those of an alias's right-hand side; match
+/// aliases kept.
 fn deep_dealiased(u: &mut Universe, t: TypeId) -> TypeId {
     u.map_type(t, &mut |u, x| {
-        let d = u.dealias(x);
+        let d = u.dealias_keep_match(x);
         (d != x).then(|| deep_dealiased(u, d))
     })
 }
