@@ -56,8 +56,9 @@ impl<'a> Inlining<'a> {
         if let Some(r) = hook(self, m, t) {
             return Ok(r);
         }
+        let tree = self.typer_template(t).unwrap_or_else(|| self.tpd.tree(t).clone());
         let node = self.tpd.get(t);
-        let (tree, span, tpe, sym) = (node.tree.clone(), node.span, node.tpe, node.sym);
+        let (span, tpe, sym) = (node.span, node.tpe, node.sym);
         match tree {
             T::Block { stats, .. } => {
                 let is_def = |t: &T| matches!(t, T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. });
@@ -99,6 +100,7 @@ impl<'a> Inlining<'a> {
         self.copy_quote_tags(m, t, copy);
         self.host.copied_call(t, copy);
         try_map_children(self, copy, &mut |i, c| i.copy(m, c, hook))?;
+        self.as_dotty_copy(t, copy);
         if let T::Inlined { call: c, .. } = &mut self.tpd.get_mut(copy).tree {
             *c = call;
         }
