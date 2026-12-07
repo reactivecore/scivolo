@@ -20,4 +20,9 @@ object JavaWildcardResults {
   class D[-T >: String]:
     def self: D[T] = this
   def contravariant(l: List[D[?]]) = l.map(_.self)
+  class H[A, B <: List[A]](val get: B)
+  def siblingBounded(l: List[H[Int, ?]]) = l.map(_.get)
+  class M[A, B <: A](val get: B)
+  def siblingWildcard(l: List[M[String, ? <: CharSequence]]) = l.map(_.get)
+  def lowerBounded(l: List[Supplier[? >: String]]) = l.map(_.get())
 }
