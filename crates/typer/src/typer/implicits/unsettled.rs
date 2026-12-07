@@ -84,12 +84,18 @@ pub fn determined(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
     tpe
 }
 
-/// `tpe` zonked with the aliases among its parts dealiased.
+/// `tpe` zonked with the aliases among its parts dealiased, also those of an alias's right-hand
+/// side.
 fn dealiased_parts(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
     let tpe = ty.zonk(tpe);
-    ty.u.map_type(tpe, &mut |u, x| {
+    deep_dealiased(ty.u, tpe)
+}
+
+/// `t` with the aliases among its parts dealiased, also those of an alias's right-hand side.
+fn deep_dealiased(u: &mut Universe, t: TypeId) -> TypeId {
+    u.map_type(t, &mut |u, x| {
         let d = u.dealias(x);
-        (d != x).then_some(d)
+        (d != x).then(|| deep_dealiased(u, d))
     })
 }
 

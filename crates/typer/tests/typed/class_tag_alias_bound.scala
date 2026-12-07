@@ -15,4 +15,10 @@ object ClassTagAliasBound {
   def tagged(b: Buf[Str]): Array[Str] = b.toArr
   def untagged(b: Buf[Str]): Array[Str] = b.toArrNoTag
   def invariant(b: Buf[Str]): Buf[Str] = b.same
+
+  class Ctx
+  type Element = Ctx ?=> String
+  type Plain = Ctx => Str
+  def contextual(b: Buf[Element]): Array[Element] = b.toArr
+  def plain(b: Buf[Plain]): Array[Plain] = b.toArr
 }
