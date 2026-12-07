@@ -11,11 +11,12 @@ mod typed;
 use super::SymbolNames;
 use super::proto::Message;
 use super::symbols::MANGLED_CONSTRUCTOR;
+pub use kind_access::kind;
 use kind_access::{KindAccess, kind_and_access};
 use names::nme;
 use properties::properties;
 use tasty::{Kind, NameKind, SymbolId, Universe, is_package_object_name};
-pub use typed::TypedParts;
+pub use typed::{TypedParts, symbol_signature};
 
 /// The display name of the empty package.
 const EMPTY_PACKAGE: &str = "_empty_";
@@ -104,6 +105,21 @@ impl SymbolInformation {
         let display_name = display_name(u, sym);
         let overridden = cx.overridden.iter().map(|&o| names.name(u, o, None)).collect();
         SymbolInformation { symbol, kind, properties, display_name, typed: cx.typed, access, overridden }
+    }
+
+    /// Describes a fake symbol named `symbol` of kind `kind` showing `display_name`, with
+    /// `signature` and nothing else.
+    pub fn fake(symbol: String, kind: i32, display_name: String, signature: Message) -> Self {
+        let typed = TypedParts { signature: Some(signature), annotations: Vec::new() };
+        SymbolInformation {
+            symbol,
+            kind,
+            properties: 0,
+            display_name,
+            typed,
+            access: None,
+            overridden: Vec::new(),
+        }
     }
 
     /// Encodes the information as a `SymbolInformation` message.

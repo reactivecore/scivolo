@@ -11,7 +11,9 @@ mod infos;
 mod occurrences;
 mod overloads;
 mod proto;
+mod scopes;
 mod settings;
+mod signatures;
 mod symbols;
 mod types;
 

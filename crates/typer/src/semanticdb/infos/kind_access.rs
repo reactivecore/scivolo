@@ -11,7 +11,8 @@ use tasty::tags::{INLINE, LOCAL, MACRO, OBJECT, PRIVATE, PROTECTED, TRAIT};
 use tasty::{Kind, SymbolId, Universe};
 
 /// The values of `SymbolInformation.Kind`.
-mod kind {
+pub mod kind {
+    pub const UNKNOWN: i32 = 0;
     pub const LOCAL: i32 = 19;
     pub const FIELD: i32 = 20;
     pub const METHOD: i32 = 3;

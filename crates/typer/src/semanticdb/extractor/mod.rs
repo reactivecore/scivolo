@@ -17,6 +17,7 @@ mod references;
 use super::SymbolNames;
 use super::infos::SymbolKinds;
 use super::occurrences::{Occurrences, Range, SymbolOccurrence};
+use super::scopes::Scopes;
 use crate::Typer;
 use crate::tpd::{List, TNodeId, Tpd, Tree};
 use excluded::excluded_def;
@@ -47,6 +48,7 @@ pub fn extract(typer: &mut Typer, files: &[TNodeId]) -> Vec<Occurrences> {
             source,
             base: *base,
             symbols: SymbolNames::new(typer.syms.selves.values().copied()),
+            scopes: Scopes::default(),
             occurrences: Vec::new(),
             generated: FxHashSet::default(),
             selves: FxHashSet::default(),
@@ -56,6 +58,7 @@ pub fn extract(typer: &mut Typer, files: &[TNodeId]) -> Vec<Occurrences> {
             registered,
         };
         extractor.traverse(file);
+        extractor.register_fake_symbols();
         let (items, symbols) = (extractor.occurrences, extractor.registered.infos);
         out.push(Occurrences { file: source.name.clone(), items, symbols });
     }
@@ -71,6 +74,7 @@ struct Extractor<'a> {
     /// The offset the source file starts at among the unit's sources.
     base: Offset,
     symbols: SymbolNames,
+    scopes: Scopes,
     occurrences: Vec<SymbolOccurrence>,
     /// The occurrences found so far, each kept once.
     generated: FxHashSet<SymbolOccurrence>,

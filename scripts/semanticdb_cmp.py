@@ -2,7 +2,7 @@
 """dotty's SemanticDB files compared with scivolo-jvm's (#347).
 
 Usage: scripts/semanticdb_cmp.py [--fields N,N] [--text] [--definitions] [--no-types] [--some-signatures]
-    [--record] PATH...
+    [--record] [--reuse-dotty] PATH...
 
 Each Scala file under PATH (a file or a directory, searched recursively) is compiled alone by
 dotty (scala-cli) and by scivolo-jvm, both with `-Xsemanticdb -sourceroot ROOT`, into
@@ -12,7 +12,8 @@ the definitions, with `--no-types` the symbol informations without signatures an
 `--some-signatures` dotty's signatures only of the symbols scivolo-jvm writes one for; on a
 difference, the diff of metap's text, or of the symbol informations' fields if they differ.
 `--record` writes dotty's files with `-semanticdb-text` into tests/semanticdb/expected instead, for
-the CI test in crates/jvm/tests/semanticdb.rs.
+the CI test in crates/jvm/tests/semanticdb.rs. `--reuse-dotty` keeps dotty's files of an earlier
+run.
 """
 import argparse
 import concurrent.futures
@@ -175,8 +176,9 @@ def compare(i, source, args):
     files = {}
     for name, compile_ in [("dotty", dotty), ("ours", ours)]:
         target = WORK / name
-        failed = compile_(i, source, target, args.text)
         files[name] = target / "META-INF/semanticdb" / rel
+        reused = name == "dotty" and args.reuse_dotty and files[name].is_file()
+        failed = None if reused else compile_(i, source, target, args.text)
         if failed is not None or not files[name].is_file():
             return f"{name} failed", (failed or "no file").strip().splitlines()[-1:]
     for name in ["dotty", "ours"]:
@@ -202,6 +204,7 @@ def main():
     parser.add_argument("--no-types", action="store_true")
     parser.add_argument("--some-signatures", action="store_true")
     parser.add_argument("--record", action="store_true")
+    parser.add_argument("--reuse-dotty", action="store_true")
     parser.add_argument("paths", nargs="+")
     args = parser.parse_args()
     sources = sorted(str(f) for p in map(Path, args.paths) for f in ([p] if p.is_file() else p.rglob("*.scala")))
@@ -209,7 +212,8 @@ def main():
         shutil.rmtree(EXPECTED, ignore_errors=True)
         failed = [s for i, s in enumerate(sources) if dotty(i, s, EXPECTED, True) is not None]
         sys.exit(f"dotty failed on {failed}" if failed else 0)
-    shutil.rmtree(WORK / "dotty", ignore_errors=True)
+    if not args.reuse_dotty:
+        shutil.rmtree(WORK / "dotty", ignore_errors=True)
     shutil.rmtree(WORK / "ours", ignore_errors=True)
     with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
         outcomes = list(pool.map(lambda a: compare(a[0], a[1], args), enumerate(sources)))

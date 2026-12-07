@@ -60,6 +60,23 @@ impl SymbolNames {
         format!("{LOCAL_PREFIX}{}", self.next_local - 1)
     }
 
+    /// Names the fake parameter or type parameter `name` of `owner`: `owner`'s name with `name`
+    /// in the brackets `open` and `close` appended (dotty's `symbolName` of a `FakeSymbol`).
+    pub fn fake_param_name(
+        &mut self,
+        u: &mut Universe,
+        owner: SymbolId,
+        name: &str,
+        open: char,
+        close: char,
+    ) -> String {
+        let mut out = self.name(u, owner, None);
+        out.push(open);
+        out.push_str(&quoted(name));
+        out.push(close);
+        out
+    }
+
     /// Names parameter `param` of method `method`: `method`'s name with `(param)` appended if it
     /// is global, else the name of a local term parameter named so far that `method` owns, else
     /// `<?>` (dotty's `funParamSymbol`).

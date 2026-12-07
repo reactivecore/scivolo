@@ -88,8 +88,17 @@ impl Extractor<'_> {
     fn typed_parts(&mut self, sym: SymbolId) -> TypedParts {
         let annots = self.tpd.annotations(sym).iter().rev().filter(|&&a| !self.tpd.is_internal_annotation(a));
         let annots: Vec<_> = annots.map(|&a| self.tpd.tpe(a)).collect();
-        let mut types = SemanticTypes { u: self.u, names: &mut self.symbols };
+        let mut types = SemanticTypes::new(self.u, &mut self.symbols, &mut self.scopes, sym);
         TypedParts::of(&mut types, sym, &annots)
+    }
+
+    /// Records the informations of the fake symbols registered, after those of the document's
+    /// symbols (dotty's `fakeSymbols`, appended in `ExtractSemanticDB`).
+    pub fn register_fake_symbols(&mut self) {
+        let root = self.u.root();
+        let mut types = SemanticTypes::new(self.u, &mut self.symbols, &mut self.scopes, root);
+        let fakes = types.registered_fake_infos();
+        self.registered.infos.extend(fakes);
     }
 
     /// Determines what definition `t` of `sym` tells of it beyond its flags: `val` or `var` for

@@ -2,14 +2,15 @@
 //   compiler/src/dotty/tools/dotc/semanticdb/TypeOps.scala
 //   compiler/src/dotty/tools/dotc/semanticdb/generated/Type.scala
 
-//! The SemanticDB `Type` of a type (dotty's `toSemanticType`), without the types that need the
-//! scopes of signatures.
+//! The SemanticDB `Type` of a type (dotty's `toSemanticType`).
 
 mod constants;
 mod refs;
+mod scoped;
 
 use super::SymbolNames;
 use super::proto::Message;
+use super::scopes::{LinkMode, Scopes};
 use constants::{constant, string_constant};
 use tasty::tags::CLASSconst;
 use tasty::{SymbolId, Type, TypeId, Universe};
@@ -17,6 +18,15 @@ use tasty::{SymbolId, Type, TypeId, Universe};
 /// The field numbers of the cases of a `Type` and of their fields.
 mod field {
     pub const TYPE_REF: u32 = 2;
+    pub const STRUCTURAL: u32 = 7;
+    pub const EXISTENTIAL: u32 = 9;
+    pub const LAMBDA: u32 = 26;
+    /// The parents of a `StructuralType`.
+    pub const STRUCTURAL_TYPE: u32 = 4;
+    /// The members of a `StructuralType`.
+    pub const STRUCTURAL_DECLS: u32 = 5;
+    /// The wildcards of an `ExistentialType`.
+    pub const EXISTENTIAL_DECLS: u32 = 3;
     pub const ANNOTATED: u32 = 8;
     pub const BY_NAME: u32 = 13;
     pub const REPEATED: u32 = 14;
@@ -40,9 +50,8 @@ mod field {
     pub const ANNOTATION_TYPE: u32 = 1;
 }
 
-/// A type whose SemanticDB form needs the scopes of signatures: a refinement, a type lambda, a
-/// wildcard argument, a match type case with type variables, a reference to a method's
-/// parameter, or a type the typer leaves only in unfinished trees.
+/// A type the translation does not support: one the typer leaves only in unfinished trees, a
+/// wildcard argument without bounds, a reference to a parameter of a binder not seen.
 #[derive(Debug)]
 pub struct Unsupported;
 
@@ -53,6 +62,23 @@ pub type Translated = Result<Option<Message>, Unsupported>;
 pub struct SemanticTypes<'a> {
     pub u: &'a mut Universe,
     pub names: &'a mut SymbolNames,
+    pub scopes: &'a mut Scopes,
+    /// The symbol whose signature is translated, the owner of the fake symbols made.
+    pub owner: SymbolId,
+    /// How the scopes list their symbols.
+    pub link: LinkMode,
+}
+
+impl<'a> SemanticTypes<'a> {
+    /// Starts the translation of the types of `owner`'s signature, its scopes by symlinks.
+    pub fn new(
+        u: &'a mut Universe,
+        names: &'a mut SymbolNames,
+        scopes: &'a mut Scopes,
+        owner: SymbolId,
+    ) -> Self {
+        SemanticTypes { u, names, scopes, owner, link: LinkMode::Symlinks }
+    }
 }
 
 impl SemanticTypes<'_> {
@@ -86,13 +112,24 @@ impl SemanticTypes<'_> {
             Type::Match { scrutinee, cases, .. } => {
                 self.match_type(scrutinee, self.u.types_of(cases).to_vec())
             }
-            Type::NoPrefix | Type::Skolem(..) | Type::Wildcard(_) | Type::Error | Type::Other(_) => Ok(None),
+            Type::Lambda { .. } => self.lambda(t),
+            Type::Param(binder, index) => self.param(binder, index),
+            Type::Refined(..) => self.structural(t),
+            Type::Rec(_, parent) => self.translate(parent),
+            Type::NoPrefix
+            | Type::Skolem(..)
+            | Type::Wildcard(_)
+            | Type::Error
+            | Type::Other(_)
+            | Type::RecThis(_)
+            | Type::Method { .. }
+            | Type::Poly { .. } => Ok(None),
             _ => Err(Unsupported),
         }
     }
 
     /// Translates the types of the list `types`, `Type.Empty` as an empty message.
-    fn all(&mut self, types: &[TypeId]) -> Result<Vec<Message>, Unsupported> {
+    pub fn all(&mut self, types: &[TypeId]) -> Result<Vec<Message>, Unsupported> {
         types.iter().map(|&t| Ok(self.translate(t)?.unwrap_or_default())).collect()
     }
 
@@ -138,18 +175,6 @@ impl SemanticTypes<'_> {
         Ok(out)
     }
 
-    /// Translates the type constructor `tycon` applied to `args`: a reference with the
-    /// arguments appended to its own, `Type.Empty` for another constructor; refuses a wildcard
-    /// argument.
-    fn applied(&mut self, tycon: TypeId, args: Vec<TypeId>) -> Translated {
-        if args.iter().any(|&a| matches!(self.u.ty(a), Type::Bounds(..) | Type::Wildcard(_))) {
-            return Err(Unsupported);
-        }
-        let args = self.all(&args)?;
-        let Some(reference) = self.translate(tycon)? else { return Ok(None) };
-        Ok(refs::with_arguments(reference, &args))
-    }
-
     /// Translates the intersection or union `t` into case `case` of its operands, flattened
     /// through the nodes `nested` tells.
     fn flattened(&mut self, t: TypeId, case: u32, nested: fn(&Type) -> bool) -> Translated {
@@ -167,10 +192,14 @@ impl SemanticTypes<'_> {
     }
 
     /// Translates the match type of `scrutinee` with `cases`: the cases first, each its pattern
-    /// and body; refuses a case with type variables.
+    /// and body, of a case with type variables those of the lambda's result.
     fn match_type(&mut self, scrutinee: TypeId, cases: Vec<TypeId>) -> Translated {
         let mut scases = Vec::new();
-        for case in cases {
+        for mut case in cases {
+            if let Type::Lambda { binder, result, .. } = *self.u.ty(case) {
+                self.scopes.bind(binder, case);
+                case = result;
+            }
             let Type::MatchCase(key, body) = *self.u.ty(case) else { return Err(Unsupported) };
             let mut scase = Message::default();
             let key = self.translate(key)?;

@@ -1,0 +1,82 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/semanticdb/TypeOps.scala
+
+use super::Scopes;
+use tasty::{Kind, SymbolId, Type, TypeId, Universe};
+
+impl Scopes {
+    /// Records `sym` as the parameter its owner's type binds: a parameter of the method or type
+    /// lambda that is its owner's type, or of one in its result, a match type's case or a type
+    /// member's bounds; for a method of a class whose type binds parameters, the class's type
+    /// parameters as those of its outermost binder, also for a constructor's parameter, whose
+    /// type refers to them through the constructor's type (dotty's `enterParamRef` in
+    /// `toSemanticSig`).
+    pub fn enter(&mut self, u: &mut Universe, sym: SymbolId) {
+        let Some(owner) = u.symbol(sym).owner else { return };
+        if u.symbol(owner).kind == Kind::Class {
+            return self.enter_class_params(u, sym, owner);
+        }
+        if let Some(class) = u.symbol(owner).owner.filter(|&c| u.symbol(c).kind == Kind::Class)
+            && u.is_constructor(owner)
+        {
+            self.enter_class_params(u, owner, class);
+        }
+        let info = u.info(owner);
+        let param = matches!(u.symbol(sym).kind, Kind::Param | Kind::TypeParam);
+        let owner_is_lambda = is_lambda(u.ty(info));
+        self.enter_param_ref(u, sym, info, param || !owner_is_lambda);
+    }
+
+    /// Records `sym` as a parameter of binding type `t` or of one inside it, if `may_bind`.
+    fn enter_param_ref(&mut self, u: &mut Universe, sym: SymbolId, t: TypeId, may_bind: bool) {
+        match *u.ty(t) {
+            Type::Method { binder, params, result, .. }
+            | Type::Poly { binder, params, result }
+            | Type::Lambda { binder, params, result } => {
+                self.bind(binder, t);
+                let name = &u.symbol(sym).name;
+                let found = u.params_of(params).iter().find(|&&(n, _)| u.name(n) == name).map(|&(n, _)| n);
+                match found {
+                    Some(n) if may_bind => {
+                        self.param_refs.insert((binder, n), sym);
+                    }
+                    _ => self.enter_param_ref(u, sym, result, may_bind),
+                }
+            }
+            Type::Match { cases, .. } => {
+                for case in u.types_of(cases).to_vec() {
+                    self.enter_param_ref(u, sym, case, may_bind);
+                }
+            }
+            Type::Bounds(lo, hi) => {
+                self.enter_param_ref(u, sym, lo, may_bind);
+                self.enter_param_ref(u, sym, hi, may_bind);
+            }
+            Type::Alias(alias) => self.enter_param_ref(u, sym, alias, may_bind),
+            _ => {}
+        }
+    }
+
+    /// Records the type parameters of class `class` as those of the binding type that is the
+    /// type of its member `sym`, if it is one.
+    fn enter_class_params(&mut self, u: &mut Universe, sym: SymbolId, class: SymbolId) {
+        let info = u.info(sym);
+        let (Type::Method { binder, .. } | Type::Poly { binder, .. } | Type::Lambda { binder, .. }) =
+            *u.ty(info)
+        else {
+            return;
+        };
+        self.bind(binder, info);
+        for param in u.type_params(class) {
+            let name = u.symbol(param).name.clone();
+            let n = u.intern_name(&name);
+            self.param_refs.insert((binder, n), param);
+        }
+    }
+}
+
+/// Determines whether `t` is a method type, a polymorphic type or a type lambda (dotty's
+/// `LambdaType`).
+pub fn is_lambda(t: &Type) -> bool {
+    matches!(t, Type::Method { .. } | Type::Poly { .. } | Type::Lambda { .. })
+}

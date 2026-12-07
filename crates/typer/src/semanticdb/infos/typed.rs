@@ -6,12 +6,6 @@ use crate::semanticdb::proto::Message;
 use crate::semanticdb::types::SemanticTypes;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
-/// The case of a `Signature` that is a `ValueSignature`.
-const VALUE_SIGNATURE: u32 = 4;
-
-/// The field of the type of a `ValueSignature`.
-const VALUE_TYPE: u32 = 1;
-
 /// The parts of a `SymbolInformation` that hold types.
 #[derive(Default)]
 pub struct TypedParts {
@@ -20,34 +14,28 @@ pub struct TypedParts {
 }
 
 impl TypedParts {
-    /// Translates the signature of `sym` if it is a value or parameter whose type is no method
-    /// or type bounds, and the annotations whose trees have the types `annotations`, in that
-    /// order; leaves out a signature or an annotation whose type `SemanticTypes` refuses
-    /// (dotty's `symbolInfo` with `toSemanticSig` only for a `ValueSignature`).
+    /// Translates the signature of `sym` and the annotations whose trees have the types
+    /// `annotations`, in that order; leaves out a signature or an annotation whose type
+    /// `SemanticTypes` refuses (dotty's `symbolInfo`).
     pub fn of(types: &mut SemanticTypes, sym: SymbolId, annotations: &[TypeId]) -> TypedParts {
-        let signature = value_signature(types, sym);
+        let signature = symbol_signature(types, sym);
         let annotations = annotations.iter().filter_map(|&t| types.annotation_of_type(t).ok()).collect();
         TypedParts { signature, annotations }
     }
 }
 
-/// Translates the `ValueSignature` of `sym` if it is a value or a parameter, not an object,
-/// whose type is no method or type bounds and is translated.
-fn value_signature(types: &mut SemanticTypes, sym: SymbolId) -> Option<Message> {
+/// Translates the signature of `sym`, of a method's parameter by its type in the method's type;
+/// none for an object's value.
+pub fn symbol_signature(types: &mut SemanticTypes, sym: SymbolId) -> Option<Message> {
     let u = &mut *types.u;
-    if !matches!(u.symbol(sym).kind, Kind::Val | Kind::Param) || u.is_module(sym) {
+    if u.symbol(sym).kind == Kind::Val && u.is_module(sym) {
         return None;
     }
-    let info = method_param_type(u, sym).unwrap_or_else(|| u.info(sym));
-    if matches!(u.ty(info), Type::Method { .. } | Type::Poly { .. } | Type::Bounds(..) | Type::Alias(_)) {
-        return None;
+    let mut info = method_param_type(u, sym).unwrap_or_else(|| u.info(sym));
+    if u.symbol(sym).kind == Kind::Def && !matches!(u.ty(info), Type::Method { .. } | Type::Poly { .. }) {
+        info = u.intern_type(Type::ByName(info));
     }
-    let tpe = types.translate(info).ok()?;
-    let mut value = Message::default();
-    value.optional(VALUE_TYPE, tpe.as_ref());
-    let mut out = Message::default();
-    out.message(VALUE_SIGNATURE, &value);
-    Some(out)
+    types.signature(sym, info).ok()
 }
 
 /// Determines the type of parameter `param` in its method's type, which keeps a repeated
