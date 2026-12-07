@@ -25,6 +25,8 @@ impl Typer<'_> {
         let mode = if apply { mode.with(Mode::APPLY_QUALIFIER) } else { mode };
         let redundant = apply && matches!(pt, Pt::Fun(_));
         let mode = if redundant { mode.with(Mode::REDUNDANT_APPLY) } else { mode };
+        let pattern = ctx.mode.is(Mode::PATTERN_TYPE) && self.ast.is_type(qualifier);
+        let mode = if pattern { mode.with(Mode::PATTERN_TYPE) } else { mode };
         if !name.is_type {
             self.selected_members.insert(qualifier, (name.name, pt));
         }
