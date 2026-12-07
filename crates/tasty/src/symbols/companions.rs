@@ -4,9 +4,20 @@
 //! (dotty's `moduleClass`, `sourceModule`, `companionClass`, `companionModule`).
 
 use super::{Kind, SymbolId, Universe};
+use crate::shared_map::SharedMap;
 
 /// What the name of an object's class adds to the object's.
 const MODULE_CLASS_SUFFIX: &str = "$";
+
+/// Holds the companions made outside their owners' declarations.
+#[derive(Clone, Default)]
+pub struct MadeCompanions {
+    /// The constructor proxy object made for each class outside its owner's declarations.
+    constructor_proxies: SharedMap<SymbolId, SymbolId>,
+    /// The companion object of each class a block defines beside it, and that class for the
+    /// object's class, with the owner of the block.
+    block_companions: SharedMap<SymbolId, (SymbolId, SymbolId)>,
+}
 
 /// The name of the class of object `module`: `C$` for `C`.
 pub fn module_class_name(module: &str) -> String {
@@ -105,25 +116,25 @@ impl Universe {
     /// too (dotty's `companionNamed` in the context's scope).
     pub fn pair_block_companions(&mut self, class: SymbolId, module: SymbolId, module_class: SymbolId) {
         let Some(owner) = self.symbol(class).owner else { return };
-        self.block_companions.insert(class, (module, owner));
-        self.block_companions.insert(module_class, (class, owner));
+        self.made_companions.block_companions.insert(class, (module, owner));
+        self.made_companions.block_companions.insert(module_class, (class, owner));
     }
 
     /// The companion `pair_block_companions` recorded for class `c` or object class `c`, if any
     /// and both are still declared in the block's owner, not lifted out of it.
     pub fn block_companion(&self, c: SymbolId) -> Option<SymbolId> {
-        let (found, owner) = self.block_companions.get(&c).copied()?;
+        let (found, owner) = self.made_companions.block_companions.get(&c).copied()?;
         let beside = |s: SymbolId| self.symbol(s).owner == Some(owner);
         (beside(c) && beside(found)).then_some(found)
     }
 
     /// The constructor proxy object of class `c`, made by `make` on the first call.
     pub fn constructor_proxy(&mut self, c: SymbolId, make: impl FnOnce(&mut Self) -> SymbolId) -> SymbolId {
-        if let Some(&m) = self.constructor_proxies.get(&c) {
+        if let Some(&m) = self.made_companions.constructor_proxies.get(&c) {
             return m;
         }
         let m = make(self);
-        self.constructor_proxies.insert(c, m);
+        self.made_companions.constructor_proxies.insert(c, m);
         m
     }
 }

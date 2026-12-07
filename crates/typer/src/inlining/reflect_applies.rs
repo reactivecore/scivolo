@@ -5,14 +5,18 @@
 
 use super::Reflect;
 use crate::tpd::{TNodeId, Tree as T};
+use crate::typer::Refusal;
 use crate::typer::type_apply::instantiate_poly;
 use tasty::tags::CLASSconst;
 use tasty::{Binding, NameId, Type, TypeId};
 
+/// The refusal of `TypeApply` of a term whose type takes no such type arguments.
+const NO_POLY: Refusal = Refusal::gap("TypeApply of a term that takes no such type arguments");
+
 impl Reflect<'_> {
     /// `Apply(fun, args)` (dotty's `tpd.Apply`), of the result of `fun`'s method type for the
     /// arguments' types.
-    pub fn apply(&mut self, fun: TNodeId, args: &[TNodeId]) -> Result<TNodeId, &'static str> {
+    pub fn apply(&mut self, fun: TNodeId, args: &[TNodeId]) -> Result<TNodeId, Refusal> {
         let span = self.span;
         let tpe = self.apply_type(fun, args)?;
         Ok(self.build()?.apply(fun, args, tpe, span))
@@ -20,13 +24,13 @@ impl Reflect<'_> {
 
     /// Determines the type of `Apply(fun, args)`: the result of `fun`'s method type for the
     /// arguments' types.
-    pub fn apply_type(&mut self, fun: TNodeId, args: &[TNodeId]) -> Result<TypeId, &'static str> {
+    pub fn apply_type(&mut self, fun: TNodeId, args: &[TNodeId]) -> Result<TypeId, Refusal> {
         let info = self.u.widen(self.tpd.tpe(fun));
         let Some(Binding { binder, params, result, .. }) = self.u.method(info) else {
-            return Err("Apply of a term that takes no arguments");
+            return Err(Refusal::gap("Apply of a term that takes no arguments"));
         };
         if params.len() != args.len() {
-            return Err("Apply with another number of arguments than parameters");
+            return Err(Refusal::gap("Apply with another number of arguments than parameters"));
         }
         let names: Vec<NameId> = params.iter().map(|&(n, _)| n).collect();
         let tpes: Vec<TypeId> = args.iter().map(|&a| self.tpd.tpe(a)).collect();
@@ -35,9 +39,8 @@ impl Reflect<'_> {
     }
 
     /// `Term.appliedToTypes(args)`.
-    pub fn applied_to_types(&mut self, fun: TNodeId, args: &[TypeId]) -> Result<TNodeId, &'static str> {
+    pub fn applied_to_types(&mut self, fun: TNodeId, args: &[TypeId]) -> Result<TNodeId, Refusal> {
         let span = self.span;
-        let refused = "appliedToTypes of a term that takes no such type arguments";
         if let (Some(f), &[arg]) = (self.tpd.sym(fun), args)
             && self.u.full_name(f) == crate::defn::CLASS_OF
         {
@@ -48,11 +51,12 @@ impl Reflect<'_> {
             .iter()
             .map(|&a| self.tpd.node(T::TypeTree { inferred: false }, span, Some(a), None))
             .collect();
+        let refused = Refusal::gap("appliedToTypes of a term that takes no such type arguments");
         self.type_apply(fun, &tpts).map_err(|_| refused)
     }
 
     /// `TypeApply(fun, tpts)`, of `fun`'s polymorphic type instantiated with the trees' types.
-    pub fn type_apply(&mut self, fun: TNodeId, tpts: &[TNodeId]) -> Result<TNodeId, &'static str> {
+    pub fn type_apply(&mut self, fun: TNodeId, tpts: &[TNodeId]) -> Result<TNodeId, Refusal> {
         let tpe = self.type_apply_type(fun, tpts)?;
         let span = self.span;
         Ok(self.build()?.type_apply(fun, tpts, tpe, span))
@@ -60,14 +64,13 @@ impl Reflect<'_> {
 
     /// Determines the type of `TypeApply(fun, tpts)`: `fun`'s polymorphic type instantiated with
     /// the trees' types.
-    pub fn type_apply_type(&mut self, fun: TNodeId, tpts: &[TNodeId]) -> Result<TypeId, &'static str> {
-        let refused = "TypeApply of a term that takes no such type arguments";
+    pub fn type_apply_type(&mut self, fun: TNodeId, tpts: &[TNodeId]) -> Result<TypeId, Refusal> {
         let info = self.u.widen(self.tpd.tpe(fun));
         let Some(Binding { binder, params, result, .. }) = self.u.poly(info) else {
-            return Err(refused);
+            return Err(NO_POLY);
         };
         if params.len() != tpts.len() {
-            return Err(refused);
+            return Err(NO_POLY);
         }
         let names: Vec<NameId> = params.iter().map(|&(n, _)| n).collect();
         let args: Vec<TypeId> = tpts.iter().map(|&t| self.tpd.tpe(t)).collect();
