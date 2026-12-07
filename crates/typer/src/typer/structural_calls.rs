@@ -6,11 +6,10 @@
 use super::implicits::has_stable_erasure;
 use super::{Pt, Typer};
 use crate::ctx::Ctx;
-use crate::defn::ARRAY;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, Span, TName, Tree};
-use tasty::{Binding, Type, TypeId};
+use tasty::{Binding, Erased, PRIMITIVE_VALUE_CLASSES, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// `qual.name` for structural method `name` of type `method`: a selection without a symbol
@@ -73,7 +72,7 @@ impl Typer<'_> {
             return self.unstable_erasure_error(name, span);
         }
         let class_ofs = match with_classes {
-            true => match self.class_ofs(&params, self.tpd.span(f)) {
+            true => match self.class_ofs(f, params.len()) {
                 Some(class_ofs) => class_ofs,
                 None => {
                     return self
@@ -138,32 +137,35 @@ impl Typer<'_> {
         })
     }
 
-    /// The untyped `classOf[C]` of the classes parameter types `params` erase to; `None` if one
-    /// is an array, a value class or erases to no class.
-    fn class_ofs(&mut self, params: &[TypeId], at: Span) -> Option<Vec<NodeId>> {
-        let at = at.end_pos();
+    /// The untyped `classOf[C]` of the erased classes of the `arity` parameters of structural method
+    /// `f`, opaque types as their right-hand sides (dotty's `classOfs`); `None` for an array or value class.
+    fn class_ofs(&mut self, f: TNodeId, arity: usize) -> Option<Vec<NodeId>> {
         let class_class = self.resolve_full_name("java.lang.Class", true)?;
+        let (erased, _) = self.u.erased_method_type(self.tpd.tpe(f));
+        let classes: Option<Vec<SymbolId>> = erased.iter().map(|e| self.erased_param_class(e)).collect();
+        let classes = classes.filter(|c| c.len() == arity)?;
+
+        let at = self.tpd.span(f).end_pos();
         let mut elems = Vec::new();
-        for &p in params {
-            let widened = self.u.widen(p);
-            let dealiased = self.u.dealias(widened);
-            let dealiased = self.u.refinement_dealiased(dealiased);
-            let dealiased = self.u.dealias(dealiased);
-            let dealiased = match *self.u.ty(dealiased) {
-                Type::Rec(_, t) => t,
-                _ => dealiased,
-            };
-            let (dealiased, _) = self.u.without_refinements(dealiased);
-            if self.types().class_args(dealiased, ARRAY).is_some() || self.is_value_class_type(dealiased) {
-                return None;
-            }
-            let class = self.u.erased_class(dealiased)?;
+        for class in classes {
             let erased = crate::defn::type_ref(self.u, class);
             let tpe = crate::defn::applied(self.u, class_class, vec![erased]);
             let literal = self.tpd.node(T::ClassLiteral { tpe: erased }, at, Some(tpe), None);
             elems.push(self.spliced(literal));
         }
         Some(elems)
+    }
+
+    /// The class of erased parameter type `e`; `None` for an array or a value class.
+    fn erased_param_class(&mut self, e: &Erased) -> Option<SymbolId> {
+        let class = match e {
+            Erased::Prim(p) => self.resolve_full_name(PRIMITIVE_VALUE_CLASSES["zcbsijfd".find(*p)?], true)?,
+            Erased::Class(name) => self.u.class_of_binary_name(name)?,
+            Erased::Nothing => self.u.defn().nothing,
+            Erased::Null => self.u.defn().null,
+            Erased::Unit | Erased::Array(_) | Erased::Value(..) => return None,
+        };
+        (self.u.underlying(class).is_none()).then_some(class)
     }
 
     /// Marks the element type of the `classOf` sequence of `applyDynamic` call `call` written,
