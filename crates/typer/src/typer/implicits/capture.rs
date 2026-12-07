@@ -5,7 +5,9 @@
 //! Wildcard capture of the type of a view's argument, an adapted tree or an overloaded
 //! method's argument (dotty's `Inferencing.captureWildcards`).
 
-use super::super::{Refusal, Typer};
+use super::super::{Pt, Refusal, Typer};
+use super::Goal;
+use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::{Type, TypeId};
 
@@ -53,6 +55,24 @@ impl Typer<'_> {
         match captured(self, t, true) {
             Some(captured) => self.cast_to_captured(qual, captured).unwrap_or(qual),
             None => qual,
+        }
+    }
+
+    /// Receiver `qual` of a selection of `name` that only extension methods in scope give, cast
+    /// to its type with wildcards captured if a given or implicit-scope view finds `name` for
+    /// that type, as the companion's `extension [T](s: Setting[T]) def value(using Ctx)` for
+    /// `s: Setting[?]` with a `Ctx` given (dotty's `captureWildcardsCompat` in `adaptToSubType`
+    /// before `tryExtensionOrConversion`); else `qual`.
+    pub fn captured_selection(&mut self, qual: TNodeId, name: &str, pt: Pt, ctx: Ctx) -> TNodeId {
+        let t = self.zonk(self.tpd.tpe(qual));
+        let Some(captured) = captured(self, t, true) else { return qual };
+        let Ok(cast) = self.cast_to_captured(qual, captured) else { return qual };
+        let diags = self.diags.items.len();
+        let (found, clean, _) = self.speculatively(|t| t.viewed(cast, Goal::of_select(name, pt), ctx));
+        self.diags.items.truncate(diags);
+        match found {
+            Ok(Some(_)) if clean => cast,
+            _ => qual,
         }
     }
 
