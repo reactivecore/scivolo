@@ -120,7 +120,8 @@ fieldlambdas	passed
 fieldvarhandles	link failed as dotty		
 formats	passed		
 forwardaliases	passed		
-functionsxxl	passed		
+functionsxxl	passed
+gadtprimcast	passed
 gadtviewmember	passed		
 gcstress	passed		
 genericarrays	wrong output as dotty		
