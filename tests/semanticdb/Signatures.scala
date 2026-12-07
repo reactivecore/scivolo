@@ -20,3 +20,8 @@ abstract class Base:
 
 class Gen[T](val t: T):
   def map[U](f: T => U): Gen[U] = Gen(f(t))
+
+class Setters(val p: Int, var q: Int):
+  def p_=(x: Int): Unit = ()
+  def q_=(x: String): Unit = ()
+  val a = 1

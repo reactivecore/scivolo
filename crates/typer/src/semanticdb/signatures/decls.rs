@@ -1,5 +1,5 @@
 use names::nme;
-use tasty::tags::PARAMsetter;
+use tasty::tags::{FIELDaccessor, PARAMsetter};
 use tasty::{Kind, SymbolId, Universe};
 
 /// The suffix of the names of setters.
@@ -22,13 +22,15 @@ pub fn class_decls(u: &Universe, class: SymbolId) -> Vec<SymbolId> {
     decls
 }
 
-/// Determines whether `d` is a type parameter, a parameter accessor or the setter of one among
-/// `decls`.
+/// Determines whether `d` is a type parameter, a parameter accessor or the synthetic setter of one
+/// among `decls`.
 fn is_param_part(u: &Universe, decls: &[SymbolId], d: SymbolId) -> bool {
     let s = u.symbol(d);
     if s.kind == Kind::TypeParam || s.flags.has(PARAMsetter) {
         return true;
     }
-    let Some(getter) = s.name.strip_suffix(SETTER_SUFFIX) else { return false };
+    let Some(getter) = s.name.strip_suffix(SETTER_SUFFIX).filter(|_| s.flags.has(FIELDaccessor)) else {
+        return false;
+    };
     decls.iter().any(|&g| u.symbol(g).name == getter && u.symbol(g).flags.has(PARAMsetter))
 }
