@@ -15,7 +15,7 @@ const LOCAL_PREFIX: &str = "local";
 const EMPTY_PACKAGE: &str = "_empty_/";
 
 /// The constructor's name as the names of its default getters spell it.
-const MANGLED_CONSTRUCTOR: &str = "$lessinit$greater";
+pub const MANGLED_CONSTRUCTOR: &str = "$lessinit$greater";
 
 /// The SemanticDB names of the symbols of one document, numbering its local symbols
 /// (dotty's `SemanticSymbolBuilder`).
@@ -46,6 +46,11 @@ impl SymbolNames {
             return global_name(u, sym);
         }
         format!("{LOCAL_PREFIX}{}", self.local_index(u, sym, start))
+    }
+
+    /// Determines whether `sym` is the self symbol of a class (dotty's `isSelfSym`).
+    pub fn is_self(&self, sym: SymbolId) -> bool {
+        self.selves.contains(&sym)
     }
 
     /// Names a symbol of the document that has no symbol of the compiler, as the class of a

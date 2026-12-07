@@ -7,10 +7,11 @@ use super::excluded::{
 };
 use super::in_source::source_name;
 use super::{Extractor, has_length};
+use crate::semanticdb::infos::SymbolKinds;
 use crate::semanticdb::is_global;
 use crate::tpd::{List, TNodeId, Tree};
-use syntax::ast::Span;
-use tasty::tags::{ENUM, GIVEN};
+use syntax::ast::{Span, TName};
+use tasty::tags::{ENUM, GIVEN, MUTABLE, PRIVATE};
 use tasty::{Kind, SymbolId};
 
 impl Extractor<'_> {
@@ -23,15 +24,16 @@ impl Extractor<'_> {
             return;
         }
         self.named_def_children(t, sym);
+        let kinds = self.symbol_kinds(t, sym);
         if !excluded_def(self.u, sym) && (has_length(self.tpd.span(t)) || is_anonymous_class(self.u, sym)) {
             let at = self.name_span(t, sym);
-            self.register_definition(sym, at, None);
+            self.register_definition(sym, at, None, kinds);
             if let Some(within) = self.u.access_qualifier(sym) {
                 let at = self.span_of_name(within, self.tpd.span(t));
                 self.use_guarded(None, within, at);
             }
         } else if !excluded_symbol(self.u, sym) {
-            self.name_symbol(t, sym);
+            self.name_symbol(t, sym, kinds);
         }
     }
 
@@ -61,7 +63,7 @@ impl Extractor<'_> {
             Tree::DefDef { paramss, rhs, .. } if is_synthetic_with_ident(self.u, sym) => {
                 for &p in tpd.clause_items(paramss).iter().flat_map(|&c| tpd.items(c)) {
                     if let Some(param) = tpd.sym(p) {
-                        self.name_symbol(p, param);
+                        self.name_symbol(p, param, SymbolKinds::default());
                     }
                 }
                 self.local_body(sym, rhs);
@@ -82,17 +84,19 @@ impl Extractor<'_> {
         }
     }
 
-    /// Finds the definitions in the term parameters of primary constructor `constr`, naming them,
-    /// then in the bounds of its type parameters (dotty's `ctorParams`).
-    pub fn constructor_params(&mut self, constr: TNodeId) {
+    /// Finds the definitions in the term parameters of primary constructor `constr`, recording
+    /// them as `val`s or `var`s if class body `body` has a public field of their name, then in the
+    /// bounds of its type parameters (dotty's `ctorParams`).
+    pub fn constructor_params(&mut self, constr: TNodeId, body: List) {
         let tpd = self.tpd;
         let Tree::DefDef { paramss, .. } = *tpd.tree(constr) else { return };
         let clauses = tpd.clause_items(paramss);
         for &p in clauses.iter().flat_map(|&c| tpd.items(c)) {
-            let Tree::ValDef { tpt, .. } = *tpd.tree(p) else { continue };
+            let Tree::ValDef { name, tpt, .. } = *tpd.tree(p) else { continue };
             self.traverse(tpt);
             if let Some(param) = tpd.sym(p).filter(|&s| !excluded_symbol(self.u, s)) {
-                self.name_symbol(p, param);
+                let kinds = self.getter_kinds(name, body);
+                self.name_symbol(p, param, kinds);
             }
             self.traverse(tpt);
         }
@@ -103,12 +107,28 @@ impl Extractor<'_> {
         }
     }
 
-    /// Names local symbol `sym` defined by `t`, numbering it (dotty's `registerSymbol` as far as
-    /// it names).
-    pub fn name_symbol(&mut self, t: TNodeId, sym: SymbolId) {
-        if !is_global(self.u, sym) {
-            let at = self.name_span(t, sym);
-            self.symbols.name(self.u, sym, at.exists().then(|| at.start()));
+    /// Names `sym` defined by `t`, numbering it if local, and records its information with
+    /// `kinds` (dotty's `registerSymbol`).
+    pub fn name_symbol(&mut self, t: TNodeId, sym: SymbolId, kinds: SymbolKinds) {
+        let at = self.name_span(t, sym);
+        self.register_symbol(sym, kinds, at.exists().then(|| at.start()));
+    }
+
+    /// Determines the kinds of the constructor parameter named `name` by the field of its name in
+    /// class body `body`: `var` or `val` if public, none if private or missing (dotty's
+    /// `findGetters`).
+    fn getter_kinds(&self, name: TName, body: List) -> SymbolKinds {
+        let tpd = self.tpd;
+        let getter = tpd.items(body).iter().find_map(|&s| match *tpd.tree(s) {
+            Tree::ValDef { name: n, .. } if n == name => {
+                tpd.sym(s).filter(|&g| !self.u.symbol(g).flags.has(PRIVATE))
+            }
+            _ => None,
+        });
+        match getter.map(|g| self.u.symbol(g).flags.has(MUTABLE)) {
+            Some(true) => SymbolKinds(SymbolKinds::VAR),
+            Some(false) => SymbolKinds(SymbolKinds::VAL),
+            None => SymbolKinds::default(),
         }
     }
 

@@ -8,13 +8,14 @@
 use super::Extractor;
 use super::excluded::is_anonymous_class;
 use crate::Typer;
+use crate::semanticdb::infos::SymbolKinds;
 use crate::semanticdb::occurrences::DEFINITION;
 use crate::tpd::{TNodeId, Tree};
 use rustc_hash::FxHashSet;
 use syntax::ast::{self, Attrs, Span};
 use syntax::source::Offset;
 use tasty::tags::SYNTHETIC;
-use tasty::{SymbolId, Universe};
+use tasty::{Kind, SymbolId, Universe};
 
 /// The definitions and package clauses of a unit that an end marker closes (dotty's
 /// `HasEndMarker`).
@@ -43,12 +44,22 @@ impl EndMarked {
 
 impl Extractor<'_> {
     /// Records definition `sym` at `span`, if its name is there or it is an anonymous class, and
-    /// names it; `primary` tells a constructor if it is the primary one (dotty's
-    /// `registerDefinition`).
-    pub fn register_definition(&mut self, sym: SymbolId, span: Span, primary: Option<bool>) {
-        let symbol = self.symbols.name(self.u, sym, span.exists().then(|| span.start()));
+    /// names it and records its information with `kinds` unless it is a package; `primary` tells
+    /// a constructor if it is the primary one (dotty's `registerDefinition`).
+    pub fn register_definition(
+        &mut self,
+        sym: SymbolId,
+        span: Span,
+        primary: Option<bool>,
+        kinds: SymbolKinds,
+    ) {
+        let start = span.exists().then(|| span.start());
+        let symbol = self.symbols.name(self.u, sym, start);
         if self.name_present(sym, span, primary) || is_anonymous_class(self.u, sym) {
             self.occurrence(span, symbol, DEFINITION);
+        }
+        if self.u.symbol(sym).kind != Kind::Package {
+            self.register_symbol(sym, kinds, start);
         }
     }
 

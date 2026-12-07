@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """dotty's SemanticDB files compared with scivolo-jvm's (#347).
 
-Usage: scripts/semanticdb_cmp.py [--fields N,N] [--text] [--definitions] [--record] PATH...
+Usage: scripts/semanticdb_cmp.py [--fields N,N] [--text] [--definitions] [--no-types] [--record] PATH...
 
 Each Scala file under PATH (a file or a directory, searched recursively) is compiled alone by
 dotty (scala-cli) and by scivolo-jvm, both with `-Xsemanticdb -sourceroot ROOT`, into
 tmp/semanticdb/{dotty,ours}; `--text` adds `-semanticdb-text`. The listed fields of each file's
 `TextDocument` are compared (default: the whole file), with `--definitions` of the occurrences only
-the definitions; on a difference, the diff of metap's text.
+the definitions, with `--no-types` the symbol informations without signatures and annotations; on a
+difference, the diff of metap's text, or of the symbol informations' fields if they differ.
 `--record` writes dotty's files with `-semanticdb-text` into tests/semanticdb/expected instead, for
 the CI test in crates/jvm/tests/semanticdb.rs.
 """
@@ -27,8 +28,11 @@ SCIVOLO_JVM = ROOT / "target/release/scivolo-jvm"
 EXPECTED = ROOT / "tests/semanticdb/expected"
 METAP = ["coursier", "launch", "org.scalameta:semanticdb-metap_2.13.18:4.15.2", "-M", "scala.meta.cli.Metap", "--"]
 JOBS = 4
+SYMBOLS = 5
 OCCURRENCES = 6
 DEFINITION = 2
+ACCESS = 18
+TYPED_INFO_FIELDS = {13, 17}
 
 
 def options(target, text):
@@ -88,12 +92,48 @@ def is_definition(occurrence):
     return any(f == bytes([3 << 3, DEFINITION]) for _, f in fields(occurrence[at:]))
 
 
-def document(path, numbers, definitions):
+def without_types(info):
+    """Encoded `SymbolInformation` field `info` without its signature and annotations."""
+    _, at = varint(info, 0)
+    _, at = varint(info, at)
+    body = b"".join(f for n, f in fields(info[at:]) if n not in TYPED_INFO_FIELDS)
+    return info[:1] + encode_varint(len(body)) + body
+
+
+def encode_varint(value):
+    """The varint encoding of `value`."""
+    out = bytearray()
+    while value >= 0x80:
+        out.append(value & 0x7F | 0x80)
+        value >>= 7
+    return bytes(out + bytes([value]))
+
+
+def info_line(info):
+    """A line showing the fields of encoded `SymbolInformation` field `info`."""
+    _, at = varint(info, 0)
+    _, at = varint(info, at)
+    parts = []
+    for n, f in fields(info[at:]):
+        _, start = varint(f, 0)
+        value, start = varint(f, start)
+        if f[0] & 7 == 2:
+            value = f[start:]
+        if n == ACCESS:
+            [(case, enc)] = fields(value)
+            value = str(case) + "".join(f":{x[2:].decode()}" for _, x in fields(enc[2:]))
+        parts.append(f"{n}={value.decode() if isinstance(value, bytes) else value}")
+    return " ".join(parts)
+
+
+def document(path, numbers, definitions, typed=True):
     """The fields `numbers` (all if None) of the one `TextDocument` of SemanticDB file `path`, of its
-    occurrences only definitions if `definitions`."""
+    occurrences only definitions if `definitions`, of its symbols without signatures and annotations
+    unless `typed`."""
     [(_, doc)] = fields(path.read_bytes())
     _, at = varint(doc, 1)
     kept = [f for f in fields(doc[at:]) if numbers is None or f[0] in numbers]
+    kept = [(n, f if typed or n != SYMBOLS else without_types(f)) for n, f in kept]
     return [f for f in kept if not definitions or f[0] != OCCURRENCES or is_definition(f[1])]
 
 
@@ -116,9 +156,12 @@ def compare(i, source, args):
     for name in ["dotty", "ours"]:
         if len(fields(files[name].read_bytes())) != 1:
             return f"{name} failed", ["not one TextDocument"]
-    docs = [document(files[name], args.fields, args.definitions) for name in ["dotty", "ours"]]
+    docs = [document(files[name], args.fields, args.definitions, not args.no_types) for name in ["dotty", "ours"]]
     if docs[0] == docs[1]:
         return "same", []
+    infos = [[info_line(f) for n, f in doc if n == SYMBOLS] for doc in docs]
+    if args.no_types and infos[0] != infos[1]:
+        return "differ", list(difflib.unified_diff(*infos, "dotty", "ours", lineterm=""))
     texts = [metap(files[name], args.definitions) for name in ["dotty", "ours"]]
     return "differ", list(difflib.unified_diff(*texts, "dotty", "ours", lineterm=""))
 
@@ -128,6 +171,7 @@ def main():
     parser.add_argument("--fields", type=lambda s: {int(n) for n in s.split(",")})
     parser.add_argument("--text", action="store_true")
     parser.add_argument("--definitions", action="store_true")
+    parser.add_argument("--no-types", action="store_true")
     parser.add_argument("--record", action="store_true")
     parser.add_argument("paths", nargs="+")
     args = parser.parse_args()

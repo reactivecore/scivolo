@@ -46,7 +46,7 @@ pub fn write_semanticdb(
     }
     for source in sources {
         let last = found.iter().rposition(|o| o.file == source.name);
-        let occurrences = last.map(|i| std::mem::take(&mut found[i].items)).unwrap_or_default();
+        let occurrences = last.map(|i| std::mem::take(&mut found[i])).unwrap_or_default();
         let path = semanticdb::file_path(&source.name, settings, out);
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| format!("creating {dir:?}: {e}"))?;

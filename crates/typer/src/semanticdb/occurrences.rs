@@ -3,6 +3,7 @@
 //   compiler/src/dotty/tools/dotc/semanticdb/generated/Range.scala
 //   compiler/src/dotty/tools/dotc/semanticdb/Scala3.scala
 
+use super::infos::SymbolInformation;
 use super::proto::Message;
 use syntax::ast::Span;
 use syntax::source::{Offset, SourceFile};
@@ -24,12 +25,14 @@ mod field {
     pub const ROLE: u32 = 3;
 }
 
-/// The occurrences of symbols in one source file, in the order they were found.
+/// The occurrences of symbols in one source file and the informations on the symbols it defines,
+/// each in the order they were found.
 #[derive(Default)]
 pub struct Occurrences {
     /// The source file's name, its path as given to the compiler.
     pub file: String,
     pub items: Vec<SymbolOccurrence>,
+    pub symbols: Vec<SymbolInformation>,
 }
 
 /// Where a symbol occurs: 0-based lines and columns in UTF-16 units, the end exclusive.
