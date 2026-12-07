@@ -5,7 +5,6 @@
 use super::Extractor;
 use crate::Typer;
 use crate::semanticdb::infos::{InfoContext, SymbolInformation, SymbolKinds, TypedParts};
-use crate::semanticdb::is_global;
 use crate::semanticdb::types::SemanticTypes;
 use crate::tpd::{TNodeId, Tree};
 use names::nme;
@@ -54,33 +53,12 @@ impl Extractor<'_> {
         if local && !self.registered.locals.insert(symbol.clone()) {
             return;
         }
-        self.name_scopes(sym);
         let typed = self.typed_parts(sym);
         let primary = self.registered.primaries.contains(&sym);
         let overridden = self.registered.overridden.get(&sym).cloned().unwrap_or_default();
         let cx = InfoContext { kinds, primary, overridden, typed };
         let info = SymbolInformation::of(self.u, &mut self.symbols, sym, symbol, cx);
         self.registered.infos.push(info);
-    }
-
-    /// Names the local symbols the scopes of the signature of `sym` list: of a class its type
-    /// parameters and declarations, of a method its type and term parameters, in their order
-    /// (dotty's `toSemanticSig` as far as it names symbols without types).
-    fn name_scopes(&mut self, sym: SymbolId) {
-        let kind = self.u.symbol(sym).kind;
-        if !matches!(kind, Kind::Class | Kind::Def) {
-            return;
-        }
-        let decls = self.u.symbol(sym).decls.clone();
-        let (type_params, others): (Vec<_>, Vec<_>) =
-            decls.into_iter().partition(|&d| self.u.symbol(d).kind == Kind::TypeParam);
-        let params =
-            others.into_iter().filter(|&d| kind == Kind::Class || self.u.symbol(d).kind == Kind::Param);
-        for d in type_params.into_iter().chain(params.collect::<Vec<_>>()) {
-            if !is_global(self.u, d) {
-                self.symbols.name(self.u, d, None);
-            }
-        }
     }
 
     /// Translates the signature and annotations of `sym`: the annotations written on it, the
