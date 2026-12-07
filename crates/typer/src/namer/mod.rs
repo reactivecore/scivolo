@@ -43,7 +43,7 @@ mod param_infos;
 mod params;
 mod private_leaks;
 mod provisional;
-mod replaced_members;
+pub(crate) mod replaced_members;
 mod scala2_parents;
 mod split_companions;
 mod toplevel_conflicts;
@@ -167,7 +167,7 @@ impl Typer<'_> {
             self.unenter_classpath_members(ctx.owner, &text);
         }
         let sym = self.syms.define(self.u, self.names, &text, kind, ctx.owner, flags);
-        if in_package && !self.replaced_well_known.is_empty() {
+        if in_package && self.replaced.is_waiting() {
             self.replace_well_known(sym);
         }
         if self.is_scala2_macro_in_scala3(ctx.owner, written) {
