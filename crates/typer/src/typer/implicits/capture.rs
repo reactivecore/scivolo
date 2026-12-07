@@ -6,7 +6,7 @@
 //! method's argument (dotty's `Inferencing.captureWildcards`).
 
 use super::super::{Pt, Refusal, Typer};
-use super::Goal;
+use super::{Goal, Viewed};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::{Type, TypeId};
@@ -62,7 +62,8 @@ impl Typer<'_> {
     /// with wildcards captured if a given or implicit-scope view finds `name` for that type, as
     /// the companion's `extension [T](s: Setting[T]) def value(using Ctx)` or a
     /// `Conversion[Setting[T], Rich[T]]` for `s: Setting[?]` (dotty's `captureWildcardsCompat`
-    /// in `adaptToSubType` before `tryExtensionOrConversion`); else `qual`.
+    /// in `adaptToSubType` before `tryExtensionOrConversion`); else `qual`, also if the found
+    /// conversion takes it by name (`checkNoWildcardCaptureForCBN` failing the view).
     pub fn captured_selection(&mut self, qual: TNodeId, name: &str, pt: Pt, ctx: Ctx) -> TNodeId {
         let t = self.zonk(self.tpd.tpe(qual));
         let Some(captured) = captured(self, t, true) else { return qual };
@@ -71,6 +72,7 @@ impl Typer<'_> {
         let (found, clean, _) = self.speculatively(|t| t.viewed(cast, Goal::of_select(name, pt), ctx));
         self.diags.items.truncate(diags);
         match found {
+            Ok(Some(Viewed::Converted(q))) if clean && by_name_conversion(self, q) => qual,
             Ok(Some(_)) if clean => cast,
             _ => qual,
         }
@@ -202,6 +204,15 @@ fn by_name_receiver(t: &mut Typer<'_>, m: tasty::SymbolId) -> bool {
             _ => return false,
         }
     }
+}
+
+/// Tells whether the conversion that `converted` applies takes its argument by name, as
+/// `implicit def byName[T](t: => T): Must[T]`.
+fn by_name_conversion(t: &mut Typer<'_>, mut converted: TNodeId) -> bool {
+    while let T::Apply { fun, .. } | T::TypeApply { fun, .. } = *t.tpd.tree(converted) {
+        converted = fun;
+    }
+    t.tpd.sym(converted).is_some_and(|m| by_name_receiver(t, m))
 }
 
 /// Captures the wildcards of both sides of `&` or `|`, a side without any kept; `None` if
