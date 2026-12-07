@@ -205,6 +205,7 @@ mod parents;
 mod paths;
 mod pattern_alternatives;
 mod pattern_bounds;
+mod pattern_state;
 mod pattern_tpts;
 pub(crate) mod patterns;
 mod plain_trees;
