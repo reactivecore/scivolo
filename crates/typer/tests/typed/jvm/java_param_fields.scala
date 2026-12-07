@@ -17,7 +17,7 @@ object JavaParamFields {
   def lazily(bytes: Array[Byte]): InputStream =
     new FilterInputStream(null) {
       override def read(): Int = {
-        in = new ByteArrayInputStream(bytes)
+        if (in == null) in = new ByteArrayInputStream(bytes)
         super.read()
       }
     }
