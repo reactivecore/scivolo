@@ -45,7 +45,7 @@ impl Host for NoHost {
         false
     }
 
-    fn this_call_hides_implicits(&mut self, _: Lent<'_>, _: Ctx) -> Result<bool, &'static str> {
+    fn this_call_hides_implicits(&mut self, _: Lent<'_>, _: Ctx) -> Result<bool, Refusal> {
         Ok(false)
     }
 
@@ -55,7 +55,7 @@ impl Host for NoHost {
         _: (SymbolId, TypeId),
         _: Ctx,
         _: (Span, Span),
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         Ok(())
     }
 
@@ -93,7 +93,7 @@ impl Host for NoHost {
         Err(None)
     }
 
-    fn inline_def(&mut self, _: Lent<'_>, _: SymbolId) -> Result<Option<TNodeId>, &'static str> {
+    fn inline_def(&mut self, _: Lent<'_>, _: SymbolId) -> Result<Option<TNodeId>, Refusal> {
         Ok(None)
     }
 

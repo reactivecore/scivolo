@@ -1,6 +1,6 @@
 //! Function and partial function types built from their parts, and their parameter types.
 
-use super::Typer;
+use super::{Refusal, Typer};
 use tasty::defn::PARTIAL_FUNCTION;
 use tasty::{MAX_IMPLEMENTED_ARITY, SymbolId, TypeId};
 
@@ -23,27 +23,23 @@ impl Typer<'_> {
     }
 
     /// Builds `FunctionN[parts]`, the last of `parts` the result type.
-    pub fn function_of(&mut self, parts: Vec<TypeId>) -> Result<TypeId, &'static str> {
+    pub fn function_of(&mut self, parts: Vec<TypeId>) -> Result<TypeId, Refusal> {
         self.function_of_kind(parts, false)
     }
 
     /// Builds `FunctionN[parts]`, or `ContextFunctionN[parts]` if `contextual`.
-    pub fn function_of_kind(
-        &mut self,
-        mut parts: Vec<TypeId>,
-        contextual: bool,
-    ) -> Result<TypeId, &'static str> {
-        let result = parts.pop().ok_or("function type")?;
+    pub fn function_of_kind(&mut self, mut parts: Vec<TypeId>, contextual: bool) -> Result<TypeId, Refusal> {
+        let result = parts.pop().ok_or(Refusal::gap("function type"))?;
         let n = parts.len();
         let class = if contextual { self.context_function_class(n) } else { self.function_class(n) };
-        let class = class.ok_or("function of that many parameters")?;
+        let class = class.ok_or(Refusal::gap("function of that many parameters"))?;
         parts.push(result);
         Ok(self.u.intern_applied(class, &parts))
     }
 
     /// Builds `PartialFunction[a, b]`.
-    pub fn partial_function_of(&mut self, a: TypeId, b: TypeId) -> Result<TypeId, &'static str> {
-        let class = self.resolve_full_name(PARTIAL_FUNCTION, true).ok_or("PartialFunction")?;
+    pub fn partial_function_of(&mut self, a: TypeId, b: TypeId) -> Result<TypeId, Refusal> {
+        let class = self.resolve_full_name(PARTIAL_FUNCTION, true).ok_or(Refusal::gap("PartialFunction"))?;
         let tycon = crate::defn::type_ref(self.u, class);
         Ok(self.u.intern_applied(tycon, &[a, b]))
     }

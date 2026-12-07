@@ -2,13 +2,22 @@
 //   compiler/src/dotty/tools/dotc/typer/Applications.scala
 //! Default arguments as getter calls (dotty's `findDefaultGetter`, `spliceMeth`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::{name_kinds, nme};
 use syntax::ast::TName;
 use tasty::tags::{OBJECT, SYNTHETIC};
 use tasty::{Kind, SymbolId, Type};
+
+/// The refusal of a default argument whose receiver is not supported.
+pub const DEFAULT_ARGUMENT: Refusal = Refusal::gap("default argument");
+
+/// The refusal of a default argument whose getter is not found as dotty finds it.
+const DEFAULT_GETTER: Refusal = Refusal::gap("default getter");
+
+/// The refusal of a default argument of a method reached through a path other than an object.
+const THROUGH_PATH: Refusal = Refusal::gap("default argument through a path");
 
 /// A clause a call applies: its value or type arguments.
 enum Clause {
@@ -27,9 +36,9 @@ impl Typer<'_> {
         (method, n): (SymbolId, usize),
         args_typed: bool,
         ctx: Ctx,
-    ) -> Result<TNodeId, &'static str> {
+    ) -> Result<TNodeId, Refusal> {
         if let Some(underscore) = self.java_annotation_default(f, (method, n)) {
-            return underscore;
+            return underscore.map_err(Refusal::from);
         }
         let mut clauses = Vec::new();
         let mut mref = f;
@@ -66,7 +75,7 @@ impl Typer<'_> {
         let local = matches!(*self.tpd.tree(mref), T::Ident { .. })
             && matches!(*self.u.ty(self.tpd.tpe(mref)), Type::Sym(None, _));
         let mut getter = if local {
-            let getter = self.levels.scope_mate(method, &getter_name, |_| true).ok_or("default getter")?;
+            let getter = self.levels.scope_mate(method, &getter_name, |_| true).ok_or(DEFAULT_GETTER)?;
             self.complete(getter);
             let tpe = self.ref_type(None, getter);
             self.build().ident(getter, tpe, span)
@@ -77,7 +86,7 @@ impl Typer<'_> {
                 }
                 T::Select { qualifier, .. } => self.copied_path(qualifier),
                 T::Ident { .. } => self.ident_receiver(mref, span.start_pos(), ctx)?,
-                _ => return Err("default argument"),
+                _ => return Err(DEFAULT_ARGUMENT),
             };
             let (mut receiver, mut site) = (receiver, self.tpd.tpe(receiver));
             self.complete_path(site);
@@ -92,7 +101,7 @@ impl Typer<'_> {
                 getter_name = sym_name.replace(nme::CONSTRUCTOR, name_kinds::DEFAULT_GETTER_INIT);
                 receiver = self.build().ident(module, site, span);
             }
-            let [getter] = self.type_members(site, &sym_name)[..] else { return Err("default getter") };
+            let [getter] = self.type_members(site, &sym_name)[..] else { return Err(DEFAULT_GETTER) };
             self.check_synthetic_reference(getter, Some(site), ctx)?;
             let tpe = self.ref_type(Some(site), getter);
             let name = TName { name: self.name(&getter_name), is_type: false };
@@ -118,15 +127,15 @@ impl Typer<'_> {
             let nullary = self.u.method(info).is_some_and(|m| m.params.is_empty());
             if std::mem::take(&mut leading) && ctor && !nullary {
                 if matches!(self.tpd.tree(getter), T::TypeApply { .. }) {
-                    return Err(
+                    return Err(Refusal::gap(
                         "default getter of a constructor with type arguments and a leading implicit clause",
-                    );
+                    ));
                 }
                 continue;
             }
-            let Some(m) = self.u.method(info) else { return Err("default getter") };
+            let Some(m) = self.u.method(info) else { return Err(DEFAULT_GETTER) };
             if m.params.len() != args.len() {
-                return Err("default getter of another clause shape");
+                return Err(Refusal::gap("default getter of another clause shape"));
             }
             let (binder, result, names) = (m.binder, m.result, m.names());
             let arg_types: Vec<_> = args.iter().map(|&a| self.tpd.tpe(a)).collect();
@@ -142,31 +151,26 @@ impl Typer<'_> {
 
     /// The receiver of the default getters of method reference `mref`, an identifier: its
     /// prefix as a tree at `at` (dotty's `reifyPrefix`), an object's `this` or a reference to it.
-    fn ident_receiver(
-        &mut self,
-        mref: TNodeId,
-        at: syntax::ast::Span,
-        ctx: Ctx,
-    ) -> Result<TNodeId, &'static str> {
+    fn ident_receiver(&mut self, mref: TNodeId, at: syntax::ast::Span, ctx: Ctx) -> Result<TNodeId, Refusal> {
         let tpe = self.tpd.tpe(mref);
         let Some((Some(prefix), _)) = self.u.sym_ref(tpe) else {
-            return Err("default argument of a local method");
+            return Err(Refusal::gap("default argument of a local method"));
         };
         let module = match *self.u.ty(prefix) {
             Type::This(class) => {
-                let Some(c) = self.u.class_symbol(class) else { return Err("default argument") };
+                let Some(c) = self.u.class_symbol(class) else { return Err(DEFAULT_ARGUMENT) };
                 match self.package_object(c) {
                     Some((_, module)) => module,
                     None => return Ok(self.build().this(class, at)),
                 }
             }
             Type::Sym(_, m) if self.u.symbol(m).flags.has(OBJECT) => m,
-            _ => return Err("default argument through a path"),
+            _ => return Err(THROUGH_PATH),
         };
-        let owner = self.u.symbol(module).owner.ok_or("default argument")?;
+        let owner = self.u.symbol(module).owner.ok_or(DEFAULT_ARGUMENT)?;
         let module_prefix = crate::defn::owner_prefix(self.u, owner);
         if !self.term_prefix_is_elidable(Some(module_prefix), module, ctx) {
-            return Err("default argument through a path");
+            return Err(THROUGH_PATH);
         }
         let tpe = self.ref_type(Some(module_prefix), module);
         Ok(self.build().ident(module, tpe, at))
