@@ -9,6 +9,8 @@ scala.collection.immutable.List
 scala.runtime.BoxedUnit
 scala.runtime.BoxedUnit
 void
+void
+scala.runtime.BoxedUnit
 scala.collection.immutable.List
 long
 double

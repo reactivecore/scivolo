@@ -22,6 +22,8 @@ object Opq {
   def unit: Class[?] = classOf[U]
   def unitAlias: Class[?] = classOf[V]
   def unitItself: Class[?] = classOf[Unit]
+  def unitAnnotated: Class[?] = classOf[Unit @unchecked]
+  def unitAliasAnnotated: Class[?] = classOf[V @unchecked]
   def generic: Class[?] = classOf[G[Int]]
   def param: Class[?] = classOf[P[Long]]
   def mk(s: String): O = s
@@ -50,6 +52,8 @@ object opaqueclassof {
     println(Opq.unit.getName)
     println(Opq.unitAlias.getName)
     println(Opq.unitItself.getName)
+    println(Opq.unitAnnotated.getName)
+    println(Opq.unitAliasAnnotated.getName)
     println(Opq.generic.getName)
     println(Opq.param.getName)
     println(new Inner().m.getName)
