@@ -27,6 +27,9 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 59 | dotty, Scala Native | not reported |
 | 60 | dotty | not reported |
 | 61 | dotty | scala/scala3#19833 |
+| 62 | dotty | not reported; related: scala/scala3#25204 |
+| 63 | dotty | not reported |
+| 64 | dotty | scala/scala3#27009 |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1535,3 +1538,74 @@ the release binaries, run from the repository root:
     - **Observed**: `ClassCastException: class java.lang.Integer cannot be cast to class Meters`;
       also for a `val`, a method with `()` and a member of a type parameter's bound. The JVM and
       the VM print `42`.
+62. **An inner class through a structural member of singleton type crashes erasure** (dotty 3.9.0
+    `Erasure.Typer.typedSelect`; related: scala/scala3#25204, the same assertion through an
+    application).
+    - `r.single` with `r: AnyRef { def single: o.type }` is a stable prefix (`tp.info.isStable`),
+      so the typer accepts `new r.single.In` and `case _: r.single.In`; the outer instance or
+      outer test then needs the value of `r.single`, a `TermRef` without a symbol, and erasure
+      asserts. Ours refuses both in the lowering (#712).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.reflect.Selectable.reflectiveSelectable
+
+      class Outer(val n: Int) { class In { def get = n } }
+      val o = Outer(5)
+      class Road { def single: o.type = o }
+
+      def make(r: AnyRef { def single: o.type }): Int = (new r.single.In).get
+      def test(r: AnyRef { def single: o.type }, x: Any): Boolean = x match
+        case _: r.single.In => true
+        case _ => false
+
+      @main def bug(): Unit = println(make(Road()))
+      ```
+
+    - **Expected**: `5`, or an error that refuses the prefix.
+    - **Observed**: `AssertionError: assertion failed: no owner from <none>/ <none> in r.single`
+      during erasure. The VM refuses `test`: "the lowering does not support type tests of an
+      inner class through this prefix"; without `test`, "creating an inner class through this
+      prefix".
+63. **A structural method with a by-name parameter compiles and fails at runtime** (dotty 3.9.0
+    `Dynamic.handleStructural`).
+    - `hasStableErasure` accepts `=> Int` and the call passes the evaluated argument boxed, with
+      `classOf[Function0]` for the erased parameter; `Method.invoke` gets an `Integer` for a
+      `Function0` parameter. Ours refuses the call (#715).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.reflect.Selectable.reflectiveSelectable
+
+      class Lazy { def get(x: => Int): Int = x * 2 }
+
+      @main def bug(): Unit =
+        val l: { def get(x: => Int): Int } = Lazy()
+        println(l.get(21))
+      ```
+
+    - **Expected**: `42`, or a compile error as for a parameter of unstable erasure.
+    - **Observed**: `java.lang.IllegalArgumentException: argument type mismatch` from
+      `scala.reflect.Selectable.applyDynamic`. The JVM and the VM refuse it: `the typer does not
+      support structural refinement with a by-name parameter`.
+64. **A structural call with an array parameter crashes the pickler** (dotty 3.9.0
+    `TreePickler`, scala/scala3#27009, fixed in the next release).
+    - The `classOf` of the erased parameter is a `JavaArrayType`, which `TreePickler` does not
+      pickle; also for an opaque type over an array (`opaque type A = Array[Int]`). Ours refuses
+      the call (#715).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.reflect.Selectable.reflectiveSelectable
+
+      class H { def f(x: Array[Int]): Int = x.length }
+
+      @main def bug(): Unit =
+        val h: { def f(x: Array[Int]): Int } = H()
+        println(h.f(Array(1, 2)))
+      ```
+
+    - **Expected**: `2`.
+    - **Observed**: `error when pickling tree classOf[Int[]]` and the compilation fails. The JVM
+      and the VM refuse it: `the typer does not support structural parameter of an array, value
+      class or no class`.

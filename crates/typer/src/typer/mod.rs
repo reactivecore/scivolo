@@ -268,6 +268,7 @@ mod stage_levels;
 mod stats;
 mod structural;
 mod structural_calls;
+mod structural_class_ofs;
 mod summon_from;
 mod supers;
 mod synthetic_parents;

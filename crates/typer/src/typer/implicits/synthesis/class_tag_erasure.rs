@@ -114,9 +114,9 @@ fn side_classes(t: &mut Typer<'_>, tpe: TypeId, out: &mut Vec<SymbolId>) {
     }
 }
 
-/// `tpe` dealiased, its match types reduced and its opaque types replaced by their right-hand
+/// Dealiases `tpe`, reduces its match types and replaces its opaque types by their right-hand
 /// sides, as far as they go (dotty's `translucentSuperType`).
-fn translucent(t: &mut Typer<'_>, tpe: TypeId) -> TypeId {
+pub fn translucent(t: &mut Typer<'_>, tpe: TypeId) -> TypeId {
     let tpe = t.zonk(tpe);
     let mut tpe = t.u.dealias(tpe);
     for _ in 0..16 {

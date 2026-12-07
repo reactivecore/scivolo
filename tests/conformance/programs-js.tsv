@@ -117,11 +117,12 @@ extlambda	passed
 extractors	wrong output as dotty		
 fib	passed		
 fieldlambdas	passed		
-fieldvarhandles	link failed as dotty		
+fieldvarhandles	link failed as dotty
+finalvalfold	passed
 formats	passed		
 forwardaliases	passed		
-functionsxxl	passed
-gadtprimcast	passed
+functionsxxl	passed		
+gadtprimcast	passed		
 gadtviewmember	passed		
 gcstress	passed		
 genericarrays	wrong output as dotty		
@@ -240,9 +241,9 @@ nullsingletoncasts	passed
 objects	passed		
 objectvarlambda	passed		
 ofdims	passed		
-opaquealiases	passed
-opaqueclassof	wrong output as dotty
-opaqueclassofinline	passed
+opaquealiases	passed		
+opaqueclassof	wrong output as dotty		
+opaqueclassofinline	passed		
 opaqueinlines	passed		
 opaquematch	passed		
 opaqueprefix	passed		
@@ -324,7 +325,8 @@ statics	passed
 staticvallambdas	passed		
 stopped	link failed as dotty		
 strings	passed		
-structural	passed		
+structural	passed
+structuralopaques	passed
 subcases	passed		
 subpatterns	passed		
 superargs	passed		
@@ -374,6 +376,7 @@ valueornothing	passed
 valuepatterns	crashed as dotty		
 varargs	passed		
 varargsforwarders	passed		
+vcnullcast	wrong output as dotty		
 viewapply	passed		
 wildcardmembers	passed		
 wildcardvars	wrong output as dotty		

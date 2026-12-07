@@ -109,10 +109,10 @@ jvm/jdkpackages	scalac failed		compiles against its lib
 jvm/jdkproxies	same		
 jvm/jdkroots	same		
 jvm/jdkstatics	same		
-jvm/keptliteralviews	same
-jvm/lambdaargviews	same
-jvm/lambdaclassnames	same
-jvm/lambdaenclosingmethods	same
+jvm/keptliteralviews	same		
+jvm/lambdaargviews	same		
+jvm/lambdaclassnames	same		
+jvm/lambdaenclosingmethods	same		
 jvm/lambdaresultoverrides	same		
 jvm/latecompanionimplicits	same		
 jvm/latequalifierviews	same		
@@ -133,11 +133,12 @@ jvm/localobjectmethods	same
 jvm/longforcomprehensions	same		
 jvm/loops	same		
 jvm/manylambdas	same		
-jvm/matches	same
-jvm/matchresultclass	same
+jvm/matches	same		
+jvm/matchresultclass	same		
 jvm/matchresults	same		
 jvm/maxinlines	same		
 jvm/memberarrays	same		
+jvm/memberscope	same
 jvm/namedarrayspread	differ	Test$.class	upstream bug 25 (case 3)
 jvm/namedshapes	same		
 jvm/namedthendefault	same		
@@ -202,6 +203,8 @@ jvm/staticqualifiers	same
 jvm/statics	same		
 jvm/streams	same		
 jvm/structuralbounds	same
+jvm/structuralnew	same
+jvm/structuralopaque	same
 jvm/structuralpaths	same
 jvm/structuralrecbound	same
 jvm/subset	skipped		not only Scala sources of one run (its own Java, class or resource files)
@@ -217,8 +220,8 @@ jvm/traitparams	scalac failed		compiles against its lib
 jvm/traits	same		
 jvm/treeshortcode	same		
 jvm/trycatch	same		
-jvm/twoouters	same
-jvm/typeboundstrees	same
+jvm/twoouters	same		
+jvm/typeboundstrees	same		
 jvm/typecheckerrors	same		
 jvm/typecheckerrorslist	same		
 jvm/typechecksboundedparams	same		
@@ -365,7 +368,8 @@ programs/extlambda	same
 programs/extractors	same		
 programs/fib	same		
 programs/fieldlambdas	same		
-programs/fieldvarhandles	same		
+programs/fieldvarhandles	same
+programs/finalvalfold	same
 programs/formats	same		
 programs/forwardaliases	same		
 programs/functionsxxl	same		
@@ -487,9 +491,9 @@ programs/nullsingletoncasts	same
 programs/objects	same		
 programs/objectvarlambda	same		
 programs/ofdims	same		
-programs/opaquealiases	same
-programs/opaqueclassof	same
-programs/opaqueclassofinline	same
+programs/opaquealiases	same		
+programs/opaqueclassof	same		
+programs/opaqueclassofinline	same		
 programs/opaqueinlines	same		
 programs/opaquematch	same		
 programs/opaqueprefix	same		
@@ -570,7 +574,8 @@ programs/statics	same
 programs/staticvallambdas	same		
 programs/stopped	same		
 programs/strings	same		
-programs/structural	same		
+programs/structural	same
+programs/structuralopaques	same
 programs/subcases	same		
 programs/subpatterns	same		
 programs/superargs	same		
@@ -620,6 +625,7 @@ programs/valueornothing	same
 programs/valuepatterns	same		
 programs/varargs	same		
 programs/varargsforwarders	same		
+programs/vcnullcast	same		
 programs/viewapply	same		
 programs/wildcardmembers	same		
 programs/wildcardvars	same		

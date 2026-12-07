@@ -87,8 +87,7 @@ fn const_to_literal(l: &mut Lower, t: TNodeId, inits: &FxHashSet<SymbolId>) {
     if !is_constant_value(l, s) && !has(l.u, s, INLINE) && through(l, t, inits) {
         return;
     }
-    let underlying = term_ref_underlying(l, l.tpd.tpe(t));
-    let info = if literal(l.u, underlying).is_some() { underlying } else { l.u.info(s) };
+    let info = term_ref_underlying(l, l.tpd.tpe(t));
     let Some(lit) = literal(l.u, info) else { return };
     let node = l.tpd.get_mut(t);
     node.tree = lit;

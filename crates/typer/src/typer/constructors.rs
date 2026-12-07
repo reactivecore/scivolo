@@ -30,6 +30,7 @@ impl Typer<'_> {
         if let T::Select { qualifier, .. } = *self.tpd.tree(tpt)
             && !matches!(self.tpd.tree(qualifier), T::SingletonTypeTree { .. })
             && !self.is_stable_path(qualifier)
+            && !super::stability::is_stable_path(self.u, self.tpd.tpe(qualifier))
         {
             return self.unsupported(id, "new with an unstable prefix");
         }

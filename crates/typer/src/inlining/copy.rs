@@ -7,6 +7,7 @@
 
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T, TreeTypeMap, try_map_children};
+use tasty::tags::CLASSconst;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// What replaces a tree instead of its copy, if anything (dotty's `treeMap`).
@@ -38,6 +39,17 @@ impl<'a> Inlining<'a> {
         match m.classes {
             true => super::copy_classes::rename_members(self.u, &m.syms, mapped),
             false => mapped,
+        }
+    }
+
+    /// Maps tree type `t` as `map_type` does, a class constant `classOf[T]` to `classOf[T']`
+    /// (dotty's `TreeTypeMap` of a class `Literal`).
+    fn map_tree_type(&mut self, m: &TreeTypeMap, t: TypeId) -> TypeId {
+        let Type::Constant(CLASSconst, bits) = *self.u.ty(t) else { return self.map_type(m, t) };
+        let class = TypeId(bits as u32);
+        match self.map_type(m, class) {
+            mapped if mapped == class => t,
+            mapped => self.u.intern_type(Type::Constant(CLASSconst, i64::from(mapped.0))),
         }
     }
 
@@ -85,7 +97,7 @@ impl<'a> Inlining<'a> {
             }
             _ => {}
         }
-        let tpe = tpe.map(|t| self.map_type(m, t));
+        let tpe = tpe.map(|t| self.map_tree_type(m, t));
         let sym = sym.map(|s| m.syms.get(&s).copied().unwrap_or(s));
         let (tree, call) = match tree {
             T::Inlined { call, bindings, expansion } => {

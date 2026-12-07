@@ -29,7 +29,7 @@ impl Cmp<'_> {
             }
             Type::Rec(binder, parent) => self.compare_rec(a, binder, parent) || self.fourth_try(a, b),
             Type::Match { .. } => match self.reduced(b) {
-                Some(r) => self.recur(a, r),
+                Some(r) => self.recur(a, r) && self.reduced_by_hidden_gadt(b),
                 None => self.fourth_try(a, b),
             },
             Type::Lambda { binder: b2, params: p2, result: r2 } => match *self.u.ty(a) {
