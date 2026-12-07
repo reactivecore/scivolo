@@ -125,7 +125,7 @@ impl Host {
         name: String,
     ) -> Fallible<TNodeId> {
         let (parents, body) = rest.split_at_checked(n as usize).ok_or("ClassDef.copy without its parents")?;
-        Ok(self.reflect().copy_class(t, (&name, constr, self_), parents, body)?)
+        self.reflect().copy_class(t, (&name, constr, self_), parents, body)
     }
 
     pub fn set_definitions(&mut self, defs: Vec<Expr>) {

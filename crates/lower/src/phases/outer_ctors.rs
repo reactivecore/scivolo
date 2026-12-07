@@ -19,7 +19,7 @@ use typer::tpd::{TNodeId, Template, Tree};
 pub fn declare(l: &mut Lower, td: TNodeId, class: SymbolId) {
     let Template { constr, body, .. } = l.tpd.class_template(td).expect("a class definition");
     let primary = l.tpd.sym(constr);
-    let tpe = l.u.info(l.outers[&class].1);
+    let tpe = l.u.info(l.outers.instances[&class].param);
     for def in l.tpd.items(body).to_vec() {
         let Some(ctor) = l.tpd.sym(def).filter(|&s| l.u.is_constructor(s) && Some(s) != primary) else {
             continue;

@@ -41,7 +41,7 @@ pub fn pass_outer(l: &mut Lower, td: TNodeId, unit: &[SymbolId]) -> Result<()> {
                 Some(c) if !has(l.u, created, PRIVATE) => declare_library(l, created, c, outer),
                 _ => return unsupported(span, "private library classes nested in classes"),
             },
-            _ if !l.outers.contains_key(&created) => continue,
+            _ if !l.outers.instances.contains_key(&created) => continue,
             _ => {}
         }
         let at = Span::at(l.tpd.span(ctor).start());
@@ -77,14 +77,15 @@ pub fn pass_outer(l: &mut Lower, td: TNodeId, unit: &[SymbolId]) -> Result<()> {
 }
 
 /// Gives constructor `ctor` of library class `class` the leading parameter `$outer` of the type
-/// of `outer` unless it has it, and `class` its entry in `l.outers` (dotty's `needsOuterAlways`).
+/// of `outer` unless it has it, and `class` its entry in `l.outers.instances` (dotty's
+/// `needsOuterAlways`).
 pub fn declare_library(l: &mut Lower, class: SymbolId, ctor: SymbolId, outer: SymbolId) {
     let tpe = type_ref(l.u, outer);
     let info = l.u.info(ctor);
     let first = l.u.strip_poly(info);
     let declared =
         l.u.method(first).is_some_and(|m| m.params.first().is_some_and(|&(n, _)| l.u.name(n) == nme::OUTER));
-    if declared && l.outers.contains_key(&class) {
+    if declared && l.outers.instances.contains_key(&class) {
         return;
     }
     let param = l.u.define(symbol(nme::OUTER, Kind::Param, ctor, Flags::default()));
@@ -93,7 +94,8 @@ pub fn declare_library(l: &mut Lower, class: SymbolId, ctor: SymbolId, outer: Sy
         let info = with_leading_params(l, info, &[param]);
         l.u.set_info(ctor, info);
     }
-    l.outers.entry(class).or_insert((None, param));
+    let instance = super::explicit_outer::OuterInstance { field: None, param };
+    l.outers.instances.entry(class).or_insert(instance);
 }
 
 /// The enclosing instance of a class of type `tpe` created in `class`: the prefix of its class

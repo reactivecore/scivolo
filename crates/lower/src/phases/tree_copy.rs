@@ -38,11 +38,11 @@ fn copy_node(l: &mut Lower, m: &TreeTypeMap, t: TNodeId) -> TNodeId {
     let tpe = tpe.map(|t| map_type(l, m, t));
     let sym = sym.map(|s| m.syms.get(&s).copied().unwrap_or(s));
     let copy = l.tpd.node(tree, span, tpe, sym);
-    if let Some(&at) = l.inlined_spans.get(&t) {
-        l.inlined_spans.insert(copy, at);
+    if let Some(&at) = l.inlined.spans.get(&t) {
+        l.inlined.spans.insert(copy, at);
     }
-    if l.inlined_blocks.contains(&t) {
-        l.inlined_blocks.insert(copy);
+    if l.inlined.blocks.contains(&t) {
+        l.inlined.blocks.insert(copy);
     }
     if l.was_named_args.contains(&t) {
         l.was_named_args.insert(copy);

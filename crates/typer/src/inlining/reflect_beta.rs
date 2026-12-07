@@ -115,7 +115,7 @@ impl Host for NoHost {
 impl Reflect<'_> {
     /// `Term.betaReduce(t)`, the reduced trees owned by `owner`: `t` through empty blocks and
     /// inlined trees without bindings reduced, `None` if it is not a closure's application.
-    pub fn beta_reduce(&mut self, t: TNodeId, owner: SymbolId) -> Result<Option<TNodeId>, &'static str> {
+    pub fn beta_reduce(&mut self, t: TNodeId, owner: SymbolId) -> Result<Option<TNodeId>, Refusal> {
         match *self.tpd.tree(t) {
             T::Block { stats, expr } if stats.is_empty() => return self.beta_reduce(expr, owner),
             T::Inlined { bindings, expansion, .. } if bindings.is_empty() => {
@@ -127,7 +127,7 @@ impl Reflect<'_> {
         let mut host = NoHost;
         let mut i =
             Inlining::new((&mut *self.u, &mut *self.tpd), (&mut *self.names, &mut fresh), &mut host, false);
-        let reduced = i.beta_reduce(t, owner).map_err(|e| e.refusal.text)?;
+        let reduced = i.beta_reduce(t, owner).map_err(|e| e.refusal)?;
         Ok((reduced != t).then_some(reduced))
     }
 }

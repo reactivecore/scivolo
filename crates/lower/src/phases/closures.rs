@@ -70,7 +70,7 @@ pub fn plan(
         let adapted = define(l, home(l, class, f), &name, &f.captured, &types, result, instance);
         l.bridges.insert(adapted.sym);
         if let Some(owner) = l.u.symbol(f.sym).owner {
-            l.lifted_from.insert(adapted.sym, owner);
+            l.lifted.from.insert(adapted.sym, owner);
         }
         super::static_lifts::mark(l, adapted.sym, f);
         adapted

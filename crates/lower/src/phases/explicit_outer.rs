@@ -12,10 +12,36 @@ use crate::definitions::{symbol, type_ref};
 use crate::symbols::{has, is_static};
 use crate::{Lower, Result};
 use names::name_kinds;
+use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use tasty::tags::{FINAL, PRIVATE};
 use tasty::{Flags, Kind, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
+
+/// The enclosing instances classes hold, with their accessors.
+#[derive(Default)]
+pub struct Outers {
+    /// The instance each class holding its enclosing instance has.
+    pub instances: FxHashMap<SymbolId, OuterInstance>,
+    /// The accessor of the enclosing instance of each class needing one.
+    pub accessors: FxHashMap<SymbolId, SymbolId>,
+    /// The anonymous local classes holding their enclosing instance without an accessor.
+    pub accessorless: FxHashMap<SymbolId, AccessorlessOuter>,
+}
+
+/// The field, unless dropped, and constructor parameter of a class holding its enclosing instance.
+#[derive(Clone, Copy)]
+pub struct OuterInstance {
+    pub field: Option<SymbolId>,
+    pub param: SymbolId,
+}
+
+/// An anonymous local class without an accessor of its enclosing instance: its definition and the
+/// name an accessor gets should a lifted method need one.
+pub struct AccessorlessOuter {
+    pub def: TNodeId,
+    pub accessor_name: String,
+}
 
 pub fn transform(l: &mut Lower, classes: &[TNodeId]) -> Result<()> {
     let mut mixes_inner = Vec::new();
@@ -46,7 +72,7 @@ pub fn transform(l: &mut Lower, classes: &[TNodeId]) -> Result<()> {
                 true => l.u.is_trait(outer),
                 false => !is_local_to_unit(l, class),
             };
-        if always || uses || l.outer_accessors.contains_key(&class) {
+        if always || uses || l.outers.accessors.contains_key(&class) {
             if !l.u.is_trait(class) {
                 super::outer_fields::declare(l, td, class, outer);
             }
@@ -185,28 +211,28 @@ pub fn outer_chain(l: &mut Lower, class: SymbolId, target: SymbolId) -> Option<V
 
 /// The class whose instance class `c` holds or, if not yet decided, may hold.
 fn instance_class(l: &mut Lower, c: SymbolId) -> Option<SymbolId> {
-    if let Some(&(_, param)) = l.outers.get(&c) {
-        let info = l.u.info(param);
+    if let Some(i) = l.outers.instances.get(&c) {
+        let info = l.u.info(i.param);
         let Some(outer) = l.u.sym_of(info) else { unreachable!("a class type") };
         return Some(outer);
     }
     let local = l.u.symbol(c).owner.is_some_and(|o| is_term(l, o));
-    if local && !l.outer_accessors.contains_key(&c) { None } else { outer_class(l, c) }
+    if local && !l.outers.accessors.contains_key(&c) { None } else { outer_class(l, c) }
 }
 
 /// The accessor `C$$$outer()` of the enclosing instance of class `class`, defined once, of the
 /// class its constructor's outer parameter takes if it has one; `class` then gets its field
 /// (dotty's `outerAccName`, `ensureOuterAccessors`).
 pub fn outer_accessor(l: &mut Lower, class: SymbolId) -> SymbolId {
-    if let Some(&m) = l.outer_accessors.get(&class) {
+    if let Some(&m) = l.outers.accessors.get(&class) {
         return m;
     }
     let owner = l.u.symbol(class).owner.expect("a class's owner");
-    let late = l.accessorless_outers.get(&class).map(|(_, name)| name.clone());
+    let late = l.outers.accessorless.get(&class).map(|a| a.accessor_name.clone());
     let name = late.unwrap_or_else(|| outer_accessor_name(l, class));
-    let outer = match l.outers.get(&class) {
-        Some(&(_, param)) => {
-            let info = l.u.info(param);
+    let outer = match l.outers.instances.get(&class) {
+        Some(i) => {
+            let info = l.u.info(i.param);
             l.u.class_symbol(info).expect("a class type")
         }
         None if is_term(l, owner) => super::local_free::enclosing_class(l, owner),
@@ -218,7 +244,7 @@ pub fn outer_accessor(l: &mut Lower, class: SymbolId) -> SymbolId {
     let info = l.u.intern_method(binder, &[], result, false, false);
     l.u.set_info(m, info);
     l.u.set_deferred(m, l.u.is_trait(class));
-    l.outer_accessors.insert(class, m);
+    l.outers.accessors.insert(class, m);
     l.unexpanded.insert(m, names::nme::OUTER.to_owned());
     m
 }

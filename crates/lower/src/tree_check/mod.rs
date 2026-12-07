@@ -36,7 +36,7 @@ pub fn check(tpd: &Tpd, u: &Universe, root: TNodeId, unit_owner: tasty::SymbolId
 /// Refuses unit `root` of `l` under `Config::check_trees` if `check` finds a tree, at the first one, naming
 /// the first `SHOWN_FINDINGS` different findings.
 pub fn refuse(l: &crate::Lower, root: TNodeId, unit_owner: tasty::SymbolId) -> crate::Result<()> {
-    if !l.check_trees {
+    if !l.options.check_trees {
         return Ok(());
     }
     let findings = check(l.tpd, l.u, root, unit_owner);

@@ -9,6 +9,7 @@ use super::super::{Inlining, Reflect};
 use super::Captured;
 use crate::tpd::TreeTypeMap;
 use crate::tpd::{TNodeId, Tree as T};
+use crate::typer::Refusal;
 use names::nme;
 use rustc_hash::FxHashMap;
 use syntax::ast::TName;
@@ -26,7 +27,7 @@ impl Reflect<'_> {
         t: TNodeId,
         (params, tparams): (&[Captured], &[SymbolId]),
         fills: &[(TNodeId, Option<TNodeId>)],
-    ) -> Result<TNodeId, &'static str> {
+    ) -> Result<TNodeId, Refusal> {
         let span = self.tpd.span(t);
         let symbol = |name: &str, kind, owner| Symbol {
             name: name.to_owned(),
@@ -138,7 +139,7 @@ impl Reflect<'_> {
         t: TNodeId,
         syms: FxHashMap<SymbolId, SymbolId>,
         fills: &[(TNodeId, Option<TNodeId>)],
-    ) -> Result<TNodeId, &'static str> {
+    ) -> Result<TNodeId, Refusal> {
         let mut fresh = FreshNames::default();
         let mut host = NoHost;
         let mut i =
@@ -146,7 +147,7 @@ impl Reflect<'_> {
         let mut m = TreeTypeMap { syms, ..TreeTypeMap::default() };
         let mut failed = None;
         let copy = i.copy(&mut m, t, &mut |i, m, t| hole_copy(fills, &mut failed, i, m, t));
-        let copy = copy.map_err(|e| e.refusal.text)?;
+        let copy = copy.map_err(|e| e.refusal)?;
         failed.map_or(Ok(copy), Err)
     }
 }
@@ -155,7 +156,7 @@ impl Reflect<'_> {
 /// why copying the fill failed in `failed`.
 fn hole_copy(
     fills: &[(TNodeId, Option<TNodeId>)],
-    failed: &mut Option<&'static str>,
+    failed: &mut Option<Refusal>,
     i: &mut Inlining<'_>,
     m: &TreeTypeMap,
     t: TNodeId,
@@ -167,7 +168,7 @@ fn hole_copy(
     match copy {
         Ok(copy) => Some(copy),
         Err(e) => {
-            *failed = failed.or(Some(e.refusal.text));
+            *failed = failed.or(Some(e.refusal));
             Some(t)
         }
     }
