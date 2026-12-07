@@ -12,11 +12,8 @@ use syntax::ast::flags as f;
 use syntax::config::Features;
 use tasty::{SymbolId, Type, TypeId};
 
-/// Why a reference to a member inaccessible where it is made is refused.
-pub const INACCESSIBLE_MEMBER: &str = "inaccessible member";
-
 /// The refusal of a reference to a member inaccessible where it is made.
-const INACCESSIBLE: Refusal = Refusal::gap(INACCESSIBLE_MEMBER);
+pub const INACCESSIBLE_MEMBER: Refusal = Refusal::gap("inaccessible member");
 
 impl Typer<'_> {
     /// Checks a reference to `sym` through `prefix` from `ctx`: accessible, and inside the subset
@@ -28,7 +25,7 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> Result<(), Refusal> {
         if !self.is_accessible_from(sym, prefix, ctx) {
-            return Err(INACCESSIBLE);
+            return Err(INACCESSIBLE_MEMBER);
         }
         self.check_synthetic_reference(sym, prefix, ctx)
     }
@@ -137,7 +134,7 @@ impl Typer<'_> {
         if self.keeps_local(sym) {
             return match self.is_protected_accessible(sym, prefix, ctx) {
                 true => Ok(()),
-                false => Err(INACCESSIBLE),
+                false => Err(INACCESSIBLE_MEMBER),
             };
         }
         let flags = self.syms.flags[&sym];
