@@ -37,7 +37,11 @@ impl Extractor<'_> {
         let tpd = self.tpd;
         let flags = self.u.symbol(sym).flags;
         match *tpd.tree(t) {
-            Tree::ValDef { .. } if flags.has(ENUM) => {}
+            Tree::ValDef { rhs, .. } if flags.has(ENUM) => {
+                for p in rhs.map_or(Vec::new(), |r| self.enum_case_parents(r)) {
+                    self.traverse(p);
+                }
+            }
             Tree::ValDef { tpt, .. } if self.selves.contains(&t) => {
                 if has_length(tpd.span(tpt)) {
                     self.traverse(tpt);
@@ -64,8 +68,7 @@ impl Extractor<'_> {
             Tree::ValDef { rhs: Some(rhs), .. } if let Some(selected) = self.pattern_selector(rhs) => {
                 self.traverse(selected)
             }
-            Tree::TypeDef { rhs, .. }
-                if self.u.symbol(sym).kind == Kind::TypeParam && self.is_type_lambda(rhs) => {}
+            Tree::TypeDef { rhs, .. } if self.is_class_type_param(sym) && self.is_type_lambda(rhs) => {}
             _ if is_implicit_class_conversion(self.u, sym) => {}
             _ => self.traverse_children(t),
         }
@@ -140,6 +143,26 @@ impl Extractor<'_> {
     /// Determines whether parameter clause `clause` holds type parameters.
     fn is_type_clause(&self, clause: List) -> bool {
         self.tpd.items(clause).first().is_some_and(|&p| matches!(self.tpd.tree(p), Tree::TypeDef { .. }))
+    }
+
+    /// The parents written in the source of the anonymous class that right-hand side `rhs` of
+    /// an enum case's value defines first, if it does.
+    fn enum_case_parents(&self, rhs: TNodeId) -> Vec<TNodeId> {
+        let tpd = self.tpd;
+        let Tree::Block { stats, .. } = *tpd.tree(rhs) else { return Vec::new() };
+        let Some(&Tree::TypeDef { rhs: template, .. }) = tpd.items(stats).first().map(|&s| tpd.tree(s))
+        else {
+            return Vec::new();
+        };
+        let Tree::Template { parents, .. } = *tpd.tree(template) else { return Vec::new() };
+        let zero_extent = |s: Span| s.exists() && s.start() == s.end();
+        tpd.items(parents).iter().copied().filter(|&p| !zero_extent(tpd.span(p))).collect()
+    }
+
+    /// Determines whether `sym` is a type parameter of a class.
+    fn is_class_type_param(&self, sym: SymbolId) -> bool {
+        let s = self.u.symbol(sym);
+        s.kind == Kind::TypeParam && s.owner.is_some_and(|o| self.u.symbol(o).kind == Kind::Class)
     }
 
     /// Determines whether the bounds `rhs` of a type parameter have a type lambda as upper bound.

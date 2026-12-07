@@ -79,6 +79,7 @@ fn semanticdb_headers_and_definitions_are_dotty_s() {
         "tests/semanticdb/Hello.scala",
         "tests/semanticdb/with space/Ä#%[1].scala",
         "tests/semanticdb/Definitions.scala",
+        "tests/semanticdb/Excluded.scala",
     ];
     let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
         .current_dir(&root)

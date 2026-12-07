@@ -121,7 +121,7 @@ impl Units {
         if let (Some(deps), Some(kept)) = (&mut deps, self.kept_files(typer, files)) {
             deps.typed(typer, &kept);
         }
-        if let Some(kept) = self.kept_files(typer, files).filter(|_| self.semanticdb) {
+        if let Some(kept) = self.semanticdb.then(|| self.kept_files(typer, files)).flatten() {
             self.occurrences = crate::semanticdb::extract(typer, &kept);
         }
         for &body in &typer.quote_bodies {

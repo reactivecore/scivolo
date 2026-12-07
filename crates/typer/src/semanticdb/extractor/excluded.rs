@@ -5,7 +5,7 @@
 use crate::semanticdb::is_global;
 use names::nme;
 use tasty::tags::{GIVEN, IMPLICIT, SYNTHETIC};
-use tasty::{Kind, NameKind, SymbolId, Universe};
+use tasty::{Flags, Kind, NameKind, SymbolId, Type, TypeId, Universe};
 
 /// The name prefix of anonymous classes, functions and module values.
 const ANON_PREFIX: &str = "$anon";
@@ -13,11 +13,11 @@ const ANON_PREFIX: &str = "$anon";
 /// Determines whether a definition of `sym` gets no occurrence: one of a synthetic symbol but an
 /// anonymous class, of the conversion of an implicit class, of a parameter of the method that
 /// summons a given class instance, or one `excluded_def_or_use` excludes (dotty's `excludeDef`).
-pub fn excluded_def(u: &Universe, sym: SymbolId) -> bool {
-    let s = u.symbol(sym);
-    s.flags.has(SYNTHETIC) && !is_anonymous_class(u, sym)
+pub fn excluded_def(u: &mut Universe, sym: SymbolId) -> bool {
+    let owner = u.symbol(sym).owner;
+    u.symbol(sym).flags.has(SYNTHETIC) && !is_anonymous_class(u, sym)
         || is_implicit_class_conversion(u, sym)
-        || s.owner.is_some_and(|o| is_given_instance_summoner(u, o))
+        || owner.is_some_and(|o| is_given_instance_summoner(u, o))
         || excluded_def_or_use(u, sym)
 }
 
@@ -67,25 +67,51 @@ const NAMED_PARAM_SEPARATORS: [&str; 3] = [WILDCARD_PARAM_SEPARATOR, "evidence$"
 /// The separator of the unique names of the parameters of `_ + _` (dotty's `WildcardParamName`).
 const WILDCARD_PARAM_SEPARATOR: &str = "_$";
 
-/// Determines whether `sym` is the method that converts to an implicit class of the same name
-/// (dotty's `isOldStyleImplicitConversion(forImplicitClassOnly = true)`).
-pub fn is_implicit_class_conversion(u: &Universe, sym: SymbolId) -> bool {
-    let s = u.symbol(sym);
-    let class_named = |c: &SymbolId| {
-        let c = u.symbol(*c);
-        c.kind == Kind::Class && c.flags.has(IMPLICIT) && c.name == s.name
+/// Determines whether `sym` is the method that converts to an implicit class of the same name:
+/// an implicit method of one non-implicit parameter whose result is that class (dotty's
+/// `isOldStyleImplicitConversion(forImplicitClassOnly = true)`).
+pub fn is_implicit_class_conversion(u: &mut Universe, sym: SymbolId) -> bool {
+    if u.symbol(sym).kind != Kind::Def || !u.symbol(sym).flags.has(IMPLICIT) {
+        return false;
+    }
+    let info = u.info(sym);
+    let t = match *u.ty(info) {
+        Type::Poly { result, .. } => result,
+        _ => info,
     };
-    s.kind == Kind::Def
-        && s.flags.has(IMPLICIT)
-        && s.owner.is_some_and(|o| u.symbol(o).decls.iter().any(class_named))
+    let Type::Method { params, implicit: false, .. } = *u.ty(t) else { return false };
+    if u.params_of(params).len() != 1 {
+        return false;
+    }
+    let result = u.result_type(t);
+    is_co_defined_given(u, sym, result)
 }
 
-/// Determines whether `sym` is the given that summons the instance of a given class of the same
-/// name (dotty's `isGivenInstanceSummoner`).
-fn is_given_instance_summoner(u: &Universe, sym: SymbolId) -> bool {
-    let s = u.symbol(sym);
-    let class_named = |c: &SymbolId| u.symbol(*c).kind == Kind::Class && u.symbol(*c).name == s.name;
-    s.kind == Kind::Def
-        && s.flags.has(GIVEN)
-        && s.owner.is_some_and(|o| u.symbol(o).decls.iter().any(class_named))
+/// Determines whether `sym` is the given method that summons the instance of a given class of the
+/// same name: its clauses all `using` ones (dotty's `isGivenInstanceSummoner`).
+fn is_given_instance_summoner(u: &mut Universe, sym: SymbolId) -> bool {
+    if u.symbol(sym).kind != Kind::Def || !u.symbol(sym).flags.has(GIVEN) {
+        return false;
+    }
+    let mut t = u.info(sym);
+    loop {
+        t = match *u.ty(t) {
+            Type::Poly { result, .. } | Type::ByName(result) => result,
+            Type::Method { result, implicit: true, .. } => result,
+            Type::Method { .. } => return false,
+            _ => return is_co_defined_given(u, sym, t),
+        };
+    }
+}
+
+/// Determines whether given or implicit method `sym` is co-defined with the class `result` refers
+/// to: of the same name and owner, given or implicit itself (dotty's `isCoDefinedGiven`).
+fn is_co_defined_given(u: &mut Universe, sym: SymbolId, result: TypeId) -> bool {
+    let Some(class) = u.class_symbol(result) else { return false };
+    let (s, c) = (u.symbol(sym), u.symbol(class));
+    let given_or_implicit = |f: Flags| f.has(GIVEN) || f.has(IMPLICIT);
+    given_or_implicit(s.flags)
+        && (s.flags.has(SYNTHETIC) || given_or_implicit(c.flags))
+        && s.name == c.name
+        && s.owner == c.owner
 }
