@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/semanticdb/TypeOps.scala
 
 use super::Scopes;
+use names::nme;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl Scopes {
@@ -13,6 +14,12 @@ impl Scopes {
     /// `toSemanticSig`).
     pub fn enter(&mut self, u: &mut Universe, sym: SymbolId) {
         let Some(owner) = u.symbol(sym).owner else { return };
+        if u.symbol(owner).name == nme::REFINE_CLASS
+            && let Some(defined) = u.symbol(owner).owner
+        {
+            let info = u.info(defined);
+            return self.enter_refined(u, sym, info);
+        }
         if u.symbol(owner).kind == Kind::Class {
             return self.enter_class_params(u, sym, owner);
         }
@@ -53,6 +60,30 @@ impl Scopes {
                 self.enter_param_ref(u, sym, hi, may_bind);
             }
             Type::Alias(alias) => self.enter_param_ref(u, sym, alias, may_bind),
+            _ => {}
+        }
+    }
+
+    /// Records refinement member `sym` as the member of the outermost refinement in type `t`
+    /// named as it: in a recursive type's parent, a type member's bounds, a result, an
+    /// intersection's or union's operands (dotty's `enterRefined`).
+    fn enter_refined(&mut self, u: &mut Universe, sym: SymbolId, t: TypeId) {
+        match *u.ty(t) {
+            Type::Refined(..) => {
+                let name = u.symbol(sym).name.clone();
+                let n = u.intern_name(&name);
+                self.refinements.insert((t, n), sym);
+            }
+            Type::Rec(_, inner) | Type::Alias(inner) | Type::ByName(inner) => {
+                self.enter_refined(u, sym, inner)
+            }
+            Type::Method { result, .. } | Type::Poly { result, .. } | Type::Lambda { result, .. } => {
+                self.enter_refined(u, sym, result);
+            }
+            Type::Bounds(a, b) | Type::And(a, b) | Type::Or(a, b, _) => {
+                self.enter_refined(u, sym, a);
+                self.enter_refined(u, sym, b);
+            }
             _ => {}
         }
     }

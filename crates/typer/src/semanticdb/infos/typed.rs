@@ -32,7 +32,8 @@ pub fn symbol_signature(types: &mut SemanticTypes, sym: SymbolId) -> Option<Mess
         return None;
     }
     let mut info = method_param_type(u, sym).unwrap_or_else(|| u.info(sym));
-    if u.symbol(sym).kind == Kind::Def && !matches!(u.ty(info), Type::Method { .. } | Type::Poly { .. }) {
+    let parameterless = !matches!(u.ty(info), Type::Method { .. } | Type::Poly { .. } | Type::ByName(_));
+    if u.symbol(sym).kind == Kind::Def && parameterless {
         info = u.intern_type(Type::ByName(info));
     }
     types.signature(sym, info).ok()

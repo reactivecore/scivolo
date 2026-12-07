@@ -4,11 +4,13 @@
 
 //! The SemanticDB `Signature` of a symbol (dotty's `toSemanticSig`).
 
+mod decls;
 mod links;
 
 use super::proto::Message;
 use super::scopes::Linked;
 use super::types::{SemanticTypes, Unsupported};
+use decls::class_decls;
 use tasty::tags::TEMPLATE;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
@@ -74,7 +76,7 @@ impl SemanticTypes<'_> {
         let parents = self.all(&parents)?;
         let self_type = self.class_self_type(class);
         let self_type = self.translate(self_type)?;
-        let decls: Vec<Linked> = self.u.symbol(class).decls.iter().map(|&d| Linked::Real(d)).collect();
+        let decls: Vec<Linked> = class_decls(self.u, class).into_iter().map(Linked::Real).collect();
         let decls = self.scope_opt(&decls)?;
         let mut body = Message::default();
         body.optional(field::FIRST, tparams.as_ref());
