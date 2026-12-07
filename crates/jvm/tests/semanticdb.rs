@@ -4,8 +4,19 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The `TextDocument` fields compared: schema, uri, text, occurrences, language and md5.
-const FIELDS: [u64; 6] = [1, 2, 3, 6, 10, 11];
+/// The `TextDocument` fields compared: schema, uri, text, symbols, occurrences, language and md5.
+const FIELDS: [u64; 7] = [1, 2, 3, SYMBOLS, 6, 10, 11];
+
+/// The `TextDocument` field of the symbol informations.
+const SYMBOLS: u64 = 5;
+
+/// The `SymbolInformation` fields not compared: annotations and signature.
+const TYPED_INFO_FIELDS: [u64; 2] = [13, 17];
+
+/// The symbols dotty's signatures add without a symbol of the compiler (fake symbols), not
+/// compared.
+const FAKE_SYMBOLS: [&str; 3] =
+    ["/Definitions$package.RichInt().(i)", "/Conversions.Rich().(x)", "/Functor#[F][X]"];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
@@ -41,7 +52,8 @@ fn fields(data: &[u8]) -> Vec<(u64, &[u8])> {
     out
 }
 
-/// Determines the fields of `FIELDS` of the one `TextDocument` of SemanticDB file `path`.
+/// Determines the fields of `FIELDS` of the one `TextDocument` of SemanticDB file `path`, its
+/// symbol informations without `TYPED_INFO_FIELDS` and without those of `FAKE_SYMBOLS`.
 fn document(path: &Path) -> Vec<(u64, Vec<u8>)> {
     let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("reading {path:?}: {e}"));
     let docs = fields(&bytes);
@@ -50,11 +62,25 @@ fn document(path: &Path) -> Vec<(u64, Vec<u8>)> {
     let mut at = 1;
     varint(doc, &mut at);
     let kept = fields(&doc[at..]).into_iter().filter(|(n, _)| FIELDS.contains(n));
-    kept.map(|(n, f)| (n, f.to_vec())).collect()
+    kept.filter_map(|(n, f)| Some((n, if n == SYMBOLS { untyped_info(f)? } else { f.to_vec() }))).collect()
+}
+
+/// Determines the fields of encoded `SymbolInformation` field `info` but `TYPED_INFO_FIELDS`, none
+/// for one of `FAKE_SYMBOLS`.
+fn untyped_info(info: &[u8]) -> Option<Vec<u8>> {
+    let mut at = 1;
+    varint(info, &mut at);
+    let kept = fields(&info[at..]).into_iter().filter(|(n, _)| !TYPED_INFO_FIELDS.contains(n));
+    let body: Vec<u8> = kept.flat_map(|(_, f)| f.iter().copied()).collect();
+    let (_, symbol) = fields(&body)[0];
+    if FAKE_SYMBOLS.iter().any(|s| symbol.ends_with(s.as_bytes())) {
+        return None;
+    }
+    Some(body)
 }
 
 #[test]
-fn semanticdb_headers_and_occurrences_are_dotty_s() {
+fn semanticdb_headers_symbols_and_occurrences_are_dotty_s() {
     let root = root();
     let out = root.join("tmp/jvm-test/semanticdb");
     let _ = std::fs::remove_dir_all(&out);
