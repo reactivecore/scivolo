@@ -615,7 +615,8 @@ programs/valuelambdas	same
 programs/valueornothing	same		
 programs/valuepatterns	same		
 programs/varargs	same		
-programs/varargsforwarders	same		
+programs/varargsforwarders	same
+programs/vcnullcast	same
 programs/viewapply	same		
 programs/wildcardmembers	same		
 programs/wildcardvars	same		

@@ -371,7 +371,8 @@ valuelambdas	wrong output as dotty
 valueornothing	passed		
 valuepatterns	crashed as dotty		
 varargs	passed		
-varargsforwarders	passed		
+varargsforwarders	passed
+vcnullcast	wrong output as dotty
 viewapply	passed		
 wildcardmembers	passed		
 wildcardvars	wrong output as dotty		

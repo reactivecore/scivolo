@@ -371,7 +371,8 @@ valuelambdas	passed
 valueornothing	passed		
 valuepatterns	passed		
 varargs	passed		
-varargsforwarders	passed		
+varargsforwarders	passed
+vcnullcast	passed
 viewapply	passed		
 wildcardmembers	passed		
 wildcardvars	passed		
