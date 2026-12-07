@@ -38,8 +38,8 @@ fn bounded_outside(
     })
 }
 
-/// Type `t` of a method's signature as erasure sees it: a reference to a type parameter of
-/// polymorphic types `bounds` as its upper bound, one within `t` as a wildcard of that bound, an
+/// Rewrites type `t` of a method's signature as erasure sees it: a reference to a type parameter
+/// of polymorphic types `bounds` as its upper bound, one within `t` as a wildcard of that bound, an
 /// application of one within `t` (`F[Int]`) as a wildcard of its bound applied (dotty's
 /// `translucentSuperType`), which keeps an array of it generic if no JVM array holds that.
 pub fn to_erase(u: &mut Universe, t: TypeId, bounds: &[(Binder, Vec<TypeId>)]) -> TypeId {
