@@ -167,6 +167,7 @@ impl Translator<'_, '_> {
                 if !written && has_value_class_this(self.l, dealiased) {
                     return unsupported(span, "type tests of this.type of value classes");
                 }
+                self.check_outer_prefix(target, span)?;
                 let value = self.l.ident(scrutinee, Span::NONE);
                 let cast = self.cast(value, target);
                 let body = self.let_abstract(cast, None, |t, casted| {

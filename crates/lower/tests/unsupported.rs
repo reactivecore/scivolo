@@ -50,6 +50,12 @@ const CASES: &[(&str, &str)] = &[
         "type tests of this.type of value classes",
     ),
     (
+        "import scala.reflect.Selectable.reflectiveSelectable\nclass Outer { class In }\n\
+         object O { val o = new Outer\n\
+         def f(r: AnyRef { def single: o.type }, x: Any) = x match { case _: r.single.In => 1; case _ => 0 } }",
+        "type tests of an inner class through this prefix",
+    ),
+    (
         "class V(val n: Int) extends AnyVal { def f(x: Any) = x.isInstanceOf[this.type] }",
         "type tests of this.type of value classes",
     ),

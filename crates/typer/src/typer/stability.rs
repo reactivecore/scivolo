@@ -58,14 +58,12 @@ impl Typer<'_> {
         }
     }
 
-    /// Whether `tree` is a stable path or an inlined call of a stable path type, as `quotes` of
-    /// `quotes.type` (dotty's `checkStable` in `typedSingletonTypeTree`).
+    /// Whether `tree` is a stable path or a reference of a stable path type, as an inlined call
+    /// `quotes` of `quotes.type` or `r.single` of a refinement member `def single: Units.type`
+    /// (dotty's `checkStable` in `typedSingletonTypeTree`).
     pub fn is_stable_reference(&mut self, tree: TNodeId) -> bool {
-        if matches!(self.tpd.tree(tree), T::Inlined { .. }) {
-            let tpe = self.tpd.tpe(tree);
-            return is_stable_path(self.u, tpe);
-        }
-        self.is_stable_path(tree)
+        let tpe = self.tpd.tpe(tree);
+        self.is_stable_path(tree) || is_stable_path(self.u, tpe)
     }
 
     /// Whether term `s` is not a method with parameters and its type is a stable path, as
@@ -130,8 +128,9 @@ pub fn is_stable_member(u: &mut Universe, s: SymbolId) -> bool {
     }
 }
 
-/// Whether `t` is a stable path: a `this`, a constant, a package, or a reference to a stable
-/// member through a stable prefix (dotty's `isStable`).
+/// Whether `t` is a stable path: a `this`, a constant, a package, a reference to a stable
+/// member through a stable prefix, or `r.single` of a refinement member `def single: Units.type`
+/// (dotty's `isStable`).
 pub fn is_stable_path(u: &mut Universe, t: TypeId) -> bool {
     match *u.ty(t) {
         Type::This(_)
@@ -144,9 +143,13 @@ pub fn is_stable_path(u: &mut Universe, t: TypeId) -> bool {
             (is_stable_member(u, s) || has_stable_result(u, s))
                 && p.is_none_or(|p| is_static_prefix(u, p) || is_stable_path(u, p))
         }
-        Type::TermRef(p, _) => {
-            u.resolve_ref(t).is_some_and(|s| is_stable_member(u, s)) && is_stable_path(u, p)
-        }
+        Type::TermRef(p, _) => match u.resolve_ref(t) {
+            Some(s) => is_stable_member(u, s) && is_stable_path(u, p),
+            None => u.widen_once(t).is_some_and(|info| {
+                let result = u.by_name(info).unwrap_or(info);
+                result != t && is_stable_path(u, result)
+            }),
+        },
         Type::And(a, b) => {
             is_stable_path(u, a) && is_realizable_class(u, b)
                 || is_stable_path(u, b) && is_realizable_class(u, a)

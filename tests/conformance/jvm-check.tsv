@@ -138,6 +138,7 @@ jvm/matchresultclass	same
 jvm/matchresults	same		
 jvm/maxinlines	same		
 jvm/memberarrays	same		
+jvm/memberscope	same
 jvm/namedarrayspread	differ	Test$.class	upstream bug 25 (case 3)
 jvm/namedshapes	same		
 jvm/namedthendefault	same		
@@ -201,7 +202,9 @@ jvm/staticlocals	same
 jvm/staticqualifiers	same		
 jvm/statics	same		
 jvm/streams	same		
-jvm/structuralbounds	same		
+jvm/structuralbounds	same
+jvm/structuralnew	same
+jvm/structuralopaque	same
 jvm/subset	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/summonallmap	same		
 jvm/superaccessors	same		

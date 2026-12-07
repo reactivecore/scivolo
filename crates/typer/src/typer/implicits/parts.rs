@@ -63,7 +63,9 @@ impl Parts {
                 return;
             }
         };
-        let Some(sym) = ty.referenced(tpe) else { return };
+        let Some(sym) = ty.referenced(tpe) else {
+            return self.collect_refinement_member(ty, tpe);
+        };
         if is_excluded(ty.u, sym) {
             return;
         }
@@ -94,6 +96,17 @@ impl Parts {
         if let Some(p) = prefix.filter(|_| !param && !alias) {
             self.collect(ty, p);
         }
+    }
+
+    /// Adds the parts of the type of `r.code` and of its prefix `r` if `tpe` is such a reference
+    /// to a member only a refinement declares, as `r: AnyRef { def code: Code }`.
+    fn collect_refinement_member(&mut self, ty: &mut TypeOps<'_>, tpe: TypeId) {
+        let Type::TermRef(p, _) = *ty.u.ty(tpe) else { return };
+        let widened = ty.u.widen(tpe);
+        if widened != tpe {
+            self.collect(ty, widened);
+        }
+        self.collect(ty, p);
     }
 
     /// Adds the parts of the type arguments of the parents of the classes and of their base
