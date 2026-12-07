@@ -7,6 +7,9 @@ use super::proto::Message;
 use syntax::ast::Span;
 use syntax::source::{Offset, SourceFile};
 
+/// The `Role` of an occurrence that uses its symbol.
+pub const REFERENCE: i32 = 1;
+
 /// The `Role` of an occurrence that defines its symbol.
 pub const DEFINITION: i32 = 2;
 

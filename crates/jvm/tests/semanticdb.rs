@@ -5,13 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// The `TextDocument` fields compared: schema, uri, text, occurrences, language and md5.
-const FIELDS: [u64; 6] = [1, 2, 3, OCCURRENCES, 10, 11];
-
-/// The field number of `TextDocument.occurrences`.
-const OCCURRENCES: u64 = 6;
-
-/// The encoded field `SymbolOccurrence.role` of a definition.
-const DEFINITION_ROLE: [u8; 2] = [3 << 3, 2];
+const FIELDS: [u64; 6] = [1, 2, 3, 6, 10, 11];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
@@ -47,16 +41,7 @@ fn fields(data: &[u8]) -> Vec<(u64, &[u8])> {
     out
 }
 
-/// Determines whether encoded field `occurrence` of a `TextDocument` defines its symbol.
-fn is_definition(occurrence: &[u8]) -> bool {
-    let mut at = 0;
-    varint(occurrence, &mut at);
-    varint(occurrence, &mut at);
-    fields(&occurrence[at..]).iter().any(|(_, f)| *f == DEFINITION_ROLE)
-}
-
-/// Determines the fields of `FIELDS` of the one `TextDocument` of SemanticDB file `path`, of the
-/// occurrences only the definitions.
+/// Determines the fields of `FIELDS` of the one `TextDocument` of SemanticDB file `path`.
 fn document(path: &Path) -> Vec<(u64, Vec<u8>)> {
     let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("reading {path:?}: {e}"));
     let docs = fields(&bytes);
@@ -64,14 +49,12 @@ fn document(path: &Path) -> Vec<(u64, Vec<u8>)> {
     let doc = docs[0].1;
     let mut at = 1;
     varint(doc, &mut at);
-    let kept = fields(&doc[at..])
-        .into_iter()
-        .filter(|(n, f)| FIELDS.contains(n) && (*n != OCCURRENCES || is_definition(f)));
+    let kept = fields(&doc[at..]).into_iter().filter(|(n, _)| FIELDS.contains(n));
     kept.map(|(n, f)| (n, f.to_vec())).collect()
 }
 
 #[test]
-fn semanticdb_headers_and_definitions_are_dotty_s() {
+fn semanticdb_headers_and_occurrences_are_dotty_s() {
     let root = root();
     let out = root.join("tmp/jvm-test/semanticdb");
     let _ = std::fs::remove_dir_all(&out);
@@ -80,6 +63,8 @@ fn semanticdb_headers_and_definitions_are_dotty_s() {
         "tests/semanticdb/with space/Ä#%[1].scala",
         "tests/semanticdb/Definitions.scala",
         "tests/semanticdb/Excluded.scala",
+        "tests/semanticdb/Symbols.scala",
+        "tests/semanticdb/References.scala",
     ];
     let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
         .current_dir(&root)

@@ -3,41 +3,49 @@
 //   compiler/src/dotty/tools/dotc/semanticdb/Scala3.scala
 //   compiler/src/dotty/tools/dotc/ast/Trees.scala
 
-//! The occurrences of the definitions in a typed source file (dotty's `ExtractSemanticDB.Extractor`
-//! without uses, symbol informations and synthetics).
+//! The occurrences of the definitions and references in a typed source file (dotty's
+//! `ExtractSemanticDB.Extractor` without symbol informations and synthetics).
 
 mod excluded;
+mod imports;
 mod in_source;
 mod named_defs;
+mod pattern_defs;
+mod references;
 
 use super::SymbolNames;
-use super::occurrences::{DEFINITION, Occurrences, Range, SymbolOccurrence};
+use super::occurrences::{Occurrences, Range, SymbolOccurrence};
 use crate::Typer;
 use crate::tpd::{List, TNodeId, Tpd, Tree};
 use excluded::excluded_def;
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
+use syntax::names::Names;
 use syntax::source::{Offset, SourceFile};
 use tasty::tags::{ENUM, INVISIBLE};
-use tasty::{Kind, Universe};
+use tasty::{Kind, SymbolId, Universe};
 
-/// Extracts the occurrences of the definitions in each of the typed source files `files`, their
-/// top-level trees, in dotty's traversal order: a definition after the trees inside it, a package
-/// clause after its statements, a primary constructor after the class body.
+/// Extracts the occurrences of the definitions and references in each of the typed source files
+/// `files`, their top-level trees, in dotty's traversal order: a definition after the trees inside
+/// it, a package clause after its statements, a primary constructor after the class body.
 pub fn extract(typer: &mut Typer, files: &[TNodeId]) -> Vec<Occurrences> {
     let mut out = Vec::new();
     for &file in files {
         let index = typer.file_of(typer.tpd.span(file));
+        let imported = imports::imported_members(typer, file);
         let Some((source, base)) = typer.files.sources.get(index) else { continue };
         let mut extractor = Extractor {
             u: &mut *typer.u,
             tpd: &typer.tpd,
+            names: &*typer.names,
             source,
             base: *base,
             symbols: SymbolNames::new(typer.syms.selves.values().copied()),
             occurrences: Vec::new(),
             generated: FxHashSet::default(),
             selves: FxHashSet::default(),
+            local_bodies: FxHashMap::default(),
+            imported,
         };
         extractor.traverse(file);
         out.push(Occurrences { file: source.name.clone(), items: extractor.occurrences });
@@ -49,6 +57,7 @@ pub fn extract(typer: &mut Typer, files: &[TNodeId]) -> Vec<Occurrences> {
 struct Extractor<'a> {
     u: &'a mut Universe,
     tpd: &'a Tpd,
+    names: &'a Names,
     source: &'a SourceFile,
     /// The offset the source file starts at among the unit's sources.
     base: Offset,
@@ -58,12 +67,24 @@ struct Extractor<'a> {
     generated: FxHashSet<SymbolOccurrence>,
     /// The self definitions of the templates traversed.
     selves: FxHashSet<TNodeId>,
+    /// The right-hand sides of the synthetic local definitions lifted out of calls.
+    local_bodies: FxHashMap<SymbolId, TNodeId>,
+    /// The term members each import selector imports.
+    imported: FxHashMap<TNodeId, Vec<SymbolId>>,
 }
 
 impl Extractor<'_> {
-    /// Finds the definitions in `t` (dotty's `traverse`).
+    /// Finds the definitions and references in `t`, the annotations of a definition first
+    /// (dotty's `traverse`).
     fn traverse(&mut self, t: TNodeId) {
         let tpd = self.tpd;
+        if let (
+            Tree::ValDef { .. } | Tree::DefDef { .. } | Tree::TypeDef { .. } | Tree::Bind { .. },
+            Some(sym),
+        ) = (tpd.tree(t), tpd.sym(t))
+        {
+            self.definition_annotations(sym);
+        }
         match *tpd.tree(t) {
             Tree::PackageDef { pid, stats } => {
                 self.traverse_list(stats);
@@ -73,15 +94,21 @@ impl Extractor<'_> {
                 self.named_def(t)
             }
             Tree::Template { .. } => self.template(t),
+            Tree::Apply { fun, args } if tpd.sym(fun).is_some() => self.apply(fun, args),
+            Tree::Assign { lhs, rhs } => self.assign(lhs, rhs),
+            Tree::Ident { name } => self.ident(t, name),
+            Tree::Select { qualifier, .. } => self.select(t, qualifier),
+            Tree::Import { expr, export: true, .. } => self.traverse(expr),
+            Tree::Import { expr, selectors, .. } => self.import(t, expr, selectors),
             Tree::Inlined { call, .. } => call.into_iter().for_each(|c| self.traverse(c)),
-            Tree::Select { qualifier, .. } if has_length(tpd.span(qualifier)) => self.traverse(qualifier),
-            Tree::Select { .. } | Tree::Import { .. } => {}
+            Tree::TypeTree { .. } => self.type_tree(t),
             Tree::Block { stats, expr } if self.is_probably_lifted(stats) => {
                 tpd.items(stats).iter().for_each(|&s| self.traverse_children(s));
                 self.traverse(expr);
             }
             _ => self.traverse_children(t),
         }
+        self.end_marker(t);
     }
 
     fn traverse_children(&mut self, t: TNodeId) {
@@ -92,12 +119,16 @@ impl Extractor<'_> {
         self.tpd.items(l).iter().for_each(|&c| self.traverse(c));
     }
 
-    /// Defines the package of package clause `pid` unless it is the empty or the root package.
+    /// Defines the package of package clause `pid` after the references in its qualifier, unless
+    /// it is the empty or the root package.
     fn package_definition(&mut self, pid: TNodeId) {
         let span = self.tpd.span(pid);
         let Some(sym) = self.tpd.sym(pid).filter(|_| has_length(span)) else { return };
         let at = match *self.tpd.tree(pid) {
-            Tree::Select { qualifier, .. } => select_span(span, self.tpd.span(qualifier)),
+            Tree::Select { qualifier, .. } => {
+                self.traverse(qualifier);
+                self.select_span(pid)
+            }
             _ => span,
         };
         self.register_definition(sym, at, None);
@@ -126,18 +157,20 @@ impl Extractor<'_> {
         let skipped = first_import.filter(|_| flags.has(ENUM));
         stats.iter().enumerate().filter(|&(i, _)| Some(i) != skipped).for_each(|(_, &s)| self.traverse(s));
         let Some(ctor) = tpd.sym(constr).filter(|&c| !excluded_def(self.u, c)) else { return };
+        self.definition_annotations(ctor);
         self.constructor_params(constr);
         let at = self.name_span(constr, ctor);
         self.register_definition(ctor, Span::new(at.start(), at.start(), at.start()), Some(true));
     }
 
-    /// Records an occurrence of `symbol` defined at `span` unless recorded before.
-    fn occurrence(&mut self, span: Span, symbol: String) {
+    /// Records an occurrence of `symbol` at `span` in `role` unless recorded before (dotty's
+    /// `registerOccurrence`).
+    fn occurrence(&mut self, span: Span, symbol: String, role: i32) {
         if !span.exists() || span.is_in_other_source() || symbol.is_empty() {
             return;
         }
         let range = Range::of(span, self.source, self.base);
-        let occurrence = SymbolOccurrence { range, symbol, role: DEFINITION };
+        let occurrence = SymbolOccurrence { range, symbol, role };
         if self.generated.insert(occurrence.clone()) {
             self.occurrences.push(occurrence);
         }
@@ -147,13 +180,4 @@ impl Extractor<'_> {
 /// Determines whether `span` exists and is not empty (dotty's `hasLength`).
 fn has_length(span: Span) -> bool {
     span.exists() && span.start() != span.end()
-}
-
-/// The span of the name of a selection of span `span` from a qualifier of span `qualifier`
-/// (dotty's `selectSpan`).
-fn select_span(span: Span, qualifier: Span) -> Span {
-    match qualifier.end() < span.end() {
-        true => Span::new(span.point(), span.end(), span.point()),
-        false => Span::new(qualifier.end(), span.end(), qualifier.end()),
-    }
 }

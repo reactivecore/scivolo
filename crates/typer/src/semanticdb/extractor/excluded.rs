@@ -24,7 +24,7 @@ pub fn excluded_def(u: &mut Universe, sym: SymbolId) -> bool {
 /// Determines whether `sym` occurs neither as defined nor as used: a default getter, the
 /// constructor of an object or of a local class, or one `excluded_symbol` excludes (dotty's
 /// `excludeDefOrUse`).
-fn excluded_def_or_use(u: &Universe, sym: SymbolId) -> bool {
+pub fn excluded_def_or_use(u: &Universe, sym: SymbolId) -> bool {
     let s = u.symbol(sym);
     let local_or_object = |o: SymbolId| u.is_module_class(o) || !is_global(u, sym);
     matches!(s.name_kind, NameKind::DefaultGetter(_))
@@ -37,7 +37,14 @@ fn excluded_def_or_use(u: &Universe, sym: SymbolId) -> bool {
 pub fn excluded_symbol(u: &Universe, sym: SymbolId) -> bool {
     let s = u.symbol(sym);
     let wildcard = s.name == nme::WILDCARD || s.name_kind.separator() == Some(WILDCARD_PARAM_SEPARATOR);
-    wildcard || s.is_term() && s.name.starts_with(ANON_PREFIX) || is_empty_numbered(u, sym)
+    wildcard || excluded_qualifier(u, sym)
+}
+
+/// Determines whether a selection from `sym` gets no occurrence: an anonymous function or module
+/// value, or a symbol named only by a number (dotty's `excludeQual`).
+pub fn excluded_qualifier(u: &Universe, sym: SymbolId) -> bool {
+    let s = u.symbol(sym);
+    s.is_term() && s.name.starts_with(ANON_PREFIX) || is_empty_numbered(u, sym)
 }
 
 /// Determines whether `sym` is synthetic but named in the source's way: not anonymous and not

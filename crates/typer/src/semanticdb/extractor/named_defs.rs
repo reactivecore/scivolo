@@ -25,6 +25,10 @@ impl Extractor<'_> {
         if !excluded_def(self.u, sym) && (has_length(self.tpd.span(t)) || is_anonymous_class(self.u, sym)) {
             let at = self.name_span(t, sym);
             self.register_definition(sym, at, None);
+            if let Some(within) = self.u.access_qualifier(sym) {
+                let at = self.span_of_name(within, self.tpd.span(t));
+                self.use_guarded(None, within, at);
+            }
         } else if !excluded_symbol(self.u, sym) {
             self.name_symbol(t, sym);
         }
@@ -53,20 +57,23 @@ impl Extractor<'_> {
                 clauses[trailing..].iter().for_each(|&c| self.traverse_list(c));
                 rhs.into_iter().for_each(|r| self.traverse(r));
             }
-            Tree::DefDef { paramss, .. } if is_synthetic_with_ident(self.u, sym) => {
+            Tree::DefDef { paramss, rhs, .. } if is_synthetic_with_ident(self.u, sym) => {
                 for &p in tpd.clause_items(paramss).iter().flat_map(|&c| tpd.items(c)) {
                     if let Some(param) = tpd.sym(p) {
                         self.name_symbol(p, param);
                     }
                 }
+                self.local_body(sym, rhs);
             }
-            Tree::ValDef { tpt, .. } if is_synthetic_with_ident(self.u, sym) => {
+            Tree::ValDef { tpt, rhs, .. } if is_synthetic_with_ident(self.u, sym) => {
                 if flags.has(GIVEN) {
                     self.traverse(tpt);
                 }
+                self.local_body(sym, rhs);
             }
-            Tree::ValDef { rhs: Some(rhs), .. } if let Some(selected) = self.pattern_selector(rhs) => {
-                self.traverse(selected)
+            Tree::ValDef { rhs: Some(rhs), .. } if let Some((selected, pat)) = self.pattern_def(rhs) => {
+                self.traverse(selected);
+                self.pattern_references(pat).into_iter().for_each(|p| self.traverse(p));
             }
             Tree::TypeDef { rhs, .. } if self.is_class_type_param(sym) && self.is_type_lambda(rhs) => {}
             _ if is_implicit_class_conversion(self.u, sym) => {}
@@ -113,13 +120,22 @@ impl Extractor<'_> {
         })
     }
 
-    /// The scrutinee of the match that right-hand side `rhs` of a pattern definition is
-    /// (dotty's `PatternValDef`).
-    fn pattern_selector(&self, rhs: TNodeId) -> Option<TNodeId> {
-        let Tree::Match { selector: Some(selector), cases, .. } = *self.tpd.tree(rhs) else { return None };
-        let Tree::Typed { expr, tpt } = *self.tpd.tree(selector) else { return None };
-        let at = self.tpd.span(tpt);
-        (cases.len() == 1 && at.exists() && !has_length(at)).then_some(expr)
+    /// Keeps right-hand side `rhs` of synthetic definition `sym` if it is local (dotty's
+    /// `localBodies`).
+    fn local_body(&mut self, sym: SymbolId, rhs: Option<TNodeId>) {
+        if let Some(rhs) = rhs.filter(|_| !is_global(self.u, sym)) {
+            self.local_bodies.insert(sym, rhs);
+        }
+    }
+
+    /// Determines the span of the first occurrence of `sym`'s name in the source from the start of
+    /// `span`, else of the name at that start (dotty's `spanOfSymbol`).
+    fn span_of_name(&self, sym: SymbolId, span: Span) -> Span {
+        let name = self.u.symbol(sym).name.rsplit('.').next().unwrap_or_default();
+        let from = (span.start() - self.base) as usize;
+        let found = self.source.text.get(from..).and_then(|rest| rest.find(name));
+        let start = span.start() + found.unwrap_or(0) as u32;
+        Span::new(start, start + name.len() as u32, start)
     }
 
     /// Determines whether parameter clause `clause` holds type parameters.

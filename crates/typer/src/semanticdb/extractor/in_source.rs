@@ -7,10 +7,14 @@
 
 use super::Extractor;
 use super::excluded::is_anonymous_class;
-use crate::tpd::TNodeId;
+use crate::semanticdb::occurrences::DEFINITION;
+use crate::tpd::{TNodeId, Tree};
 use syntax::ast::Span;
 use tasty::tags::SYNTHETIC;
 use tasty::{SymbolId, Universe};
+
+/// The keyword that starts an end marker.
+const END: &str = "end";
 
 impl Extractor<'_> {
     /// Records definition `sym` at `span`, if its name is there or it is an anonymous class, and
@@ -19,7 +23,7 @@ impl Extractor<'_> {
     pub fn register_definition(&mut self, sym: SymbolId, span: Span, primary: Option<bool>) {
         let symbol = self.symbols.name(self.u, sym, span.exists().then(|| span.start()));
         if self.name_present(sym, span, primary) || is_anonymous_class(self.u, sym) {
-            self.occurrence(span, symbol);
+            self.occurrence(span, symbol, DEFINITION);
         }
     }
 
@@ -44,6 +48,34 @@ impl Extractor<'_> {
             false => sym,
         };
         in_source == source_name(self.u, target)
+    }
+
+    /// Records the name in the end marker that closes definition or package clause `t`, if it has
+    /// one, as a reference of its symbol (dotty's `WithEndMarker.endSpan`).
+    pub fn end_marker(&mut self, t: TNodeId) {
+        let sym = match *self.tpd.tree(t) {
+            Tree::PackageDef { pid, .. } => self.tpd.sym(pid),
+            Tree::ValDef { .. } | Tree::DefDef { .. } | Tree::TypeDef { .. } | Tree::Bind { .. } => {
+                self.tpd.sym(t)
+            }
+            _ => None,
+        };
+        let Some(sym) = sym else { return };
+        let name = if self.u.is_constructor(sym) { names::nme::THIS } else { source_name(self.u, sym) };
+        let (span, len) = (self.tpd.span(t), name.len() as u32);
+        if !span.exists() || span.end() < span.start() + len {
+            return;
+        }
+        let start = span.end() - len;
+        let before = self.source.text.get(..(start - self.base) as usize).unwrap_or_default();
+        let marker = before.trim_end_matches([' ', '\t']);
+        let line = marker.strip_suffix(END).filter(|_| marker.len() < before.len());
+        if line.is_some_and(|l| l.trim_end_matches([' ', '\t']).ends_with('\n')) {
+            let at = Span::new(start, span.end(), start);
+            if self.name_present(sym, at, None) {
+                self.use_guarded(None, sym, at);
+            }
+        }
     }
 
     /// Determines the span of the name of definition `t` of `sym`: at its point, empty if it is
