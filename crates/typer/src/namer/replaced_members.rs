@@ -7,6 +7,22 @@ use crate::tpd::TNodeId;
 use crate::typer::Typer;
 use tasty::SymbolId;
 
+/// The well-known symbols the definitions of a unit replace.
+#[derive(Default)]
+pub struct ReplacedWellKnown {
+    /// Those not yet defined.
+    pending: Vec<SymbolId>,
+    /// Those replaced.
+    done: Vec<SymbolId>,
+}
+
+impl ReplacedWellKnown {
+    /// Whether a removed well-known symbol waits for the unit's definition that replaces it.
+    pub fn is_waiting(&self) -> bool {
+        !self.pending.is_empty()
+    }
+}
+
 impl Typer<'_> {
     /// Removes the TASTy members, the Scala library's Java classes and the stand-ins of package
     /// `package` that a unit's member `name` replaces: those of that name and of its companion's
@@ -20,7 +36,7 @@ impl Typer<'_> {
             let outside = self.u.symbol(d).tree.is_some() || self.u.is_stand_in(d);
             if (outside || self.u.is_library_java_stub(d)) && self.u.symbol(d).name == *n {
                 if self.defn.is_well_known(d) || self.u.defn().is_well_known(d) {
-                    self.replaced_well_known.push(d);
+                    self.replaced.pending.push(d);
                 }
                 self.u.unenter(d);
             }
@@ -37,19 +53,19 @@ impl Typer<'_> {
             let d = u.symbol(d);
             d.name == *name && d.kind == kind && d.owner == owner
         };
-        let Some(i) = self.replaced_well_known.iter().position(|&d| same(self.u, d)) else { return };
-        let old = self.replaced_well_known.swap_remove(i);
+        let Some(i) = self.replaced.pending.iter().position(|&d| same(self.u, d)) else { return };
+        let old = self.replaced.pending.swap_remove(i);
         self.defn.replace(old, sym);
         self.u.replace_defn(old, sym);
-        self.replaced_by.push(old);
+        self.replaced.done.push(old);
         self.replace_root_imports(old, sym);
     }
 
     /// Refuses each typed tree that still refers to a well-known symbol the unit removed, replaced
     /// or not, or has it as its type's class.
     pub fn check_well_known_uses(&mut self) {
-        let mut replaced = std::mem::take(&mut self.replaced_by);
-        replaced.append(&mut self.replaced_well_known);
+        let mut replaced = std::mem::take(&mut self.replaced.done);
+        replaced.append(&mut self.replaced.pending);
         if replaced.is_empty() {
             return;
         }

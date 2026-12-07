@@ -170,7 +170,7 @@ crates/tasty/src/types/decode/mod.rs	pub-tuple	new
 crates/tasty/src/types/map.rs	fn-lines	map_type
 crates/tasty/src/types/show.rs	fn-lines	show
 crates/tasty/src/types/show_source/mod.rs	fn-lines	print
-crates/typer/src/constraint/avoid.rs	fn-lines	avoided
+crates/typer/src/constraint/avoid/mod.rs	fn-lines	avoided
 crates/typer/src/finish.rs	fn-lines	finish
 crates/typer/src/inlining/code_of.rs	fn-lines	code
 crates/typer/src/inlining/copy.rs	fn-lines	copy
@@ -274,8 +274,7 @@ crates/typer/src/typer/refined_types.rs	fn-lines	typed_refined_type
 crates/typer/src/typer/refinement_members.rs	fn-lines	term_refinement
 crates/typer/src/typer/seen_from.rs	fn-lines	normalized_as
 crates/typer/src/typer/select.rs	fn-lines	typed_select
-crates/typer/src/typer/spreads.rs	fn-lines	spreads_flattened
-crates/typer/src/typer/structural_calls.rs	fn-lines	structural_call
+crates/typer/src/typer/spread_flattening.rs	fn-lines	spreads_flattened
 crates/typer/src/typer/testable_types.rs	pub-tuple	report_untestable
 crates/typer/src/typer/type_apply.rs	fn-lines	instantiation
 crates/typer/src/typer/type_arity.rs	pub-tuple	bounds_of

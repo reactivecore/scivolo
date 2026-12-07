@@ -3,7 +3,7 @@
 //! Widening singleton types and following aliases with their prefixes kept (dotty's `widen` and
 //! `dealias`).
 
-use super::{Type, TypeId};
+use super::{NameId, Type, TypeId};
 use crate::tags::{
     BYTEconst, CHARconst, CLASSconst, DOUBLEconst, FALSEconst, FLOATconst, INTconst, LONGconst, NULLconst,
     OPAQUE, SHORTconst, STRINGconst, TRUEconst, UNITconst,
@@ -30,15 +30,12 @@ impl Universe {
         Some(match *self.ty(t) {
             Type::TermRef(p, name) => match self.resolve_ref(t) {
                 Some(s) => self.term_type(Some(p), s),
-                None => self.term_refinement_named(p, name)?,
+                None => self.refinement_or_bound_named(p, name)?,
             },
             Type::Sym(p, s) if matches!(self.symbol(s).kind, Kind::Val | Kind::Param | Kind::Def) => {
                 self.term_type(p, s)
             }
-            Type::Constant(CLASSconst, bits) => {
-                let class = self.class_ref("java.lang.Class");
-                self.intern_applied(class, &[TypeId(bits as u32)])
-            }
+            Type::Constant(CLASSconst, bits) => self.class_type(TypeId(bits as u32)),
             Type::Constant(tag, _) => self.constant_type(tag),
             Type::Str(_) => self.constant_type(STRINGconst),
             Type::This(c) => {
@@ -48,6 +45,12 @@ impl Universe {
             Type::Super(_, p) | Type::Skolem(_, p) => p,
             _ => return None,
         })
+    }
+
+    /// Builds `Class[t]`, the type of `classOf[t]` widened.
+    pub fn class_type(&mut self, t: TypeId) -> TypeId {
+        let class = self.class_ref("java.lang.Class");
+        self.intern_applied(class, &[t])
     }
 
     /// `t` with aliases followed and applied type lambdas reduced, repeatedly; an alias's
@@ -60,6 +63,18 @@ impl Universe {
             }
         }
         t
+    }
+
+    /// Finds the info a refinement gives term member `name` of `prefix`: one of `prefix`'s widened
+    /// type, else one of its upper bound if that type is abstract, as `isDefined` of `t: T` with
+    /// `T <: AnyRef { def isDefined: Boolean }`; the bound's recursive `this` is `prefix`.
+    pub fn refinement_or_bound_named(&mut self, prefix: TypeId, name: NameId) -> Option<TypeId> {
+        if let Some(info) = self.term_refinement_named(prefix, name) {
+            return Some(info);
+        }
+        let widened = self.widen(prefix);
+        let hi = self.abstract_upper(widened)?;
+        self.term_refinement_of(prefix, hi, name)
     }
 
     /// `t` with its alias followed or its applied type lambda reduced once; `t` if neither.

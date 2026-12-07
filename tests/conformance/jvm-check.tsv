@@ -22,6 +22,7 @@ jvm/blockargviews	same
 jvm/blockcaseclasses	same		
 jvm/boundedoverloads	same		
 jvm/boundedoverrides	same		
+jvm/boundnarrowing	same		
 jvm/boundvalueclasses	same		
 jvm/boxedcasts	same		
 jvm/boxedunitlubs	same		
@@ -31,6 +32,8 @@ jvm/canequalgivens	differ	canequalgivens$.class	upstream bug 54 (case 3)
 jvm/casecaptures	same		
 jvm/caseclassplaceholders	same		
 jvm/caselambdashapes	same		
+jvm/catchbinds	same		
+jvm/catchnestedbinds	scalac failed		upstream bug 59 (case 3)
 jvm/charalternatives	same		
 jvm/classes	same		
 jvm/closurehkvars	same		
@@ -109,10 +112,10 @@ jvm/jdkpackages	scalac failed		compiles against its lib
 jvm/jdkproxies	same		
 jvm/jdkroots	same		
 jvm/jdkstatics	same		
-jvm/keptliteralviews	same
-jvm/lambdaargviews	same
-jvm/lambdaclassnames	same
-jvm/lambdaenclosingmethods	same
+jvm/keptliteralviews	same		
+jvm/lambdaargviews	same		
+jvm/lambdaclassnames	same		
+jvm/lambdaenclosingmethods	same		
 jvm/lambdaresultoverrides	same		
 jvm/latecompanionimplicits	same		
 jvm/latequalifierviews	same		
@@ -133,11 +136,12 @@ jvm/localobjectmethods	same
 jvm/longforcomprehensions	same		
 jvm/loops	same		
 jvm/manylambdas	same		
-jvm/matches	same
-jvm/matchresultclass	same
+jvm/matches	same		
+jvm/matchresultclass	same		
 jvm/matchresults	same		
 jvm/maxinlines	same		
 jvm/memberarrays	same		
+jvm/memberscope	same		
 jvm/namedarrayspread	differ	Test$.class	upstream bug 25 (case 3)
 jvm/namedshapes	same		
 jvm/namedthendefault	same		
@@ -159,6 +163,7 @@ jvm/overloadvalueapplies	same
 jvm/overriddenbounds	scalac failed		compiles against its lib
 jvm/packagedtypecheckerrors	same		
 jvm/packageobjectviews	same		
+jvm/paramforwarders	same		
 jvm/parentrefinements	same		
 jvm/partialapply	same		
 jvm/patterntypecases	same		
@@ -202,6 +207,11 @@ jvm/staticqualifiers	same
 jvm/statics	same		
 jvm/streams	same		
 jvm/structuralbounds	same		
+jvm/structuralnew	same		
+jvm/structuralopaque	same		
+jvm/structuralpaths	same		
+jvm/structuralrecbound	same		
+jvm/structuralvalueclass	differ	structuralvalueclass$.class	upstream bug 61 (case 3)
 jvm/subset	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/summonallmap	same		
 jvm/superaccessors	same		
@@ -215,8 +225,8 @@ jvm/traitparams	scalac failed		compiles against its lib
 jvm/traits	same		
 jvm/treeshortcode	same		
 jvm/trycatch	same		
-jvm/twoouters	same
-jvm/typeboundstrees	same
+jvm/twoouters	same		
+jvm/typeboundstrees	same		
 jvm/typecheckerrors	same		
 jvm/typecheckerrorslist	same		
 jvm/typechecksboundedparams	same		
@@ -364,9 +374,11 @@ programs/extractors	same
 programs/fib	same		
 programs/fieldlambdas	same		
 programs/fieldvarhandles	same		
+programs/finalvalfold	same		
 programs/formats	same		
 programs/forwardaliases	same		
 programs/functionsxxl	same		
+programs/gadtprimcast	same		
 programs/gadtviewmember	same		
 programs/gcstress	same		
 programs/genericarrays	same		
@@ -486,6 +498,8 @@ programs/objects	same
 programs/objectvarlambda	same		
 programs/ofdims	same		
 programs/opaquealiases	same		
+programs/opaqueclassof	same		
+programs/opaqueclassofinline	same		
 programs/opaqueinlines	same		
 programs/opaquematch	same		
 programs/opaqueprefix	same		
@@ -532,6 +546,7 @@ programs/quoteshapes	same
 programs/quotetrees	same		
 programs/realpaths	same		
 programs/refinedendpoints	same		
+programs/refinedjoin	same		
 programs/refinedmembers	same		
 programs/reflectiveinstantiation	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/refs	same		
@@ -567,6 +582,7 @@ programs/staticvallambdas	same
 programs/stopped	same		
 programs/strings	same		
 programs/structural	same		
+programs/structuralopaques	same		
 programs/subcases	same		
 programs/subpatterns	same		
 programs/superargs	same		
@@ -616,6 +632,9 @@ programs/valueornothing	same
 programs/valuepatterns	same		
 programs/varargs	same		
 programs/varargsforwarders	same		
+programs/vcascription	same		
+programs/vccaptured	differ	vccaptured$package$.class	#729
+programs/vcnullcast	same		
 programs/viewapply	same		
 programs/wildcardmembers	same		
 programs/wildcardvars	same		

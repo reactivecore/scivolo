@@ -226,6 +226,21 @@ def f = { val a: v.me.type = v.me; a }\n"],
 }
 
 #[test]
+fn var_parameters_of_library_classes_are_not_stable() {
+    check(
+        &[(
+            "import java.io.{FilterInputStream, InputStream}
+class Peek(s: InputStream) extends FilterInputStream(s) { def f = { val i: this.in.type = in; i } }\n",
+            "unsupported singleton type of an unstable reference",
+        )],
+        &["import java.io.{FilterInputStream, InputStream}
+class Peek(s: InputStream) extends FilterInputStream(s) {
+  def f = { val l = Left(1); val v: l.value.type = l.value; v }
+}\n"],
+    );
+}
+
+#[test]
 fn exports_through_methods_with_stable_results() {
     check(
         &[(
@@ -3934,4 +3949,69 @@ fn unused_values_of_package_types_are_warnings() {
     assert_eq!(got, expected);
     let unstable = format!("{opts}object M:\n  def main(): Unit =\n    List(1).headOption\n    ()\n");
     check(&[(&unstable, "an unused value of this type")], &[]);
+}
+
+#[test]
+fn structural_parameters_of_abstract_types_through_a_bound() {
+    check(
+        &[(
+            "import scala.reflect.Selectable.reflectiveSelectable\n\
+             object O { def f[X, T <: AnyRef { def put(x: X): Int }](t: T, x: X) = t.put(x) }",
+            "Structural access not allowed on method put because it has a parameter type with an unstable erasure",
+        )],
+        &["import scala.reflect.Selectable.reflectiveSelectable\n\
+           trait C { type A <: AnyRef { def put(x: Int): Int } }\n\
+           object O { def f(c: C)(a: c.A) = a.put(1) }"],
+    );
+}
+
+#[test]
+fn structural_parameters_of_a_recursive_bound_member() {
+    check(
+        &[(
+            "import scala.reflect.Selectable.reflectiveSelectable\n\
+             object O { def f[T <: AnyRef { type A; def a: A; def id(x: A): A }](t: T) = t.id(t.a) }",
+            "Structural access not allowed on method id because it has a parameter type with an unstable erasure",
+        )],
+        &["import scala.reflect.Selectable.reflectiveSelectable\n\
+           object O { def f[T <: AnyRef { type A; def a: A }](t: T): t.A = t.a }"],
+    );
+}
+
+#[test]
+fn structural_methods_of_dependent_results() {
+    check(
+        &[(
+            "import scala.reflect.Selectable.reflectiveSelectable\n\
+             object O { def f(t: AnyRef { def get(x: String): x.type }): String = t.get(\"a\") }",
+            "Structural access not allowed on method get because it has a method type with inter-parameter dependencies",
+        )],
+        &["import scala.reflect.Selectable.reflectiveSelectable\n\
+           object O { def f(s: String)(t: AnyRef { def get(x: String): s.type }): String = t.get(s) }"],
+    );
+}
+
+#[test]
+fn structural_methods_of_dependencies_through_aliases() {
+    let dependent = "Structural access not allowed on method get because it has a method type with inter-parameter dependencies";
+    let program = |get: &str, call: &str| {
+        format!(
+            "import scala.reflect.Selectable.reflectiveSelectable\n\
+             class C {{ type S = String; type I }}\n\
+             object O {{ def f(t: AnyRef {{ {get} }}, c: C)(i: c.I) = {call} }}"
+        )
+    };
+    let rejected = [
+        program("def get(y: C)(z: Int): y.I", "t.get(c)(1)"),
+        program("def get(y: C)(z: y.I): Int", "t.get(c)(i)"),
+        program("def get(y: C, z: y.I): Int", "t.get(c, i)"),
+    ];
+    let accepted = [
+        program("def get(y: C): y.S", "t.get(c)"),
+        program("def get(y: C)(z: Int): y.S", "t.get(c)(1)"),
+        program("def get(y: C)(z: y.S): Int", "t.get(c)(\"a\")"),
+    ];
+    let rejected: Vec<(&str, &str)> = rejected.iter().map(|p| (p.as_str(), dependent)).collect();
+    let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
+    check(&rejected, &accepted);
 }

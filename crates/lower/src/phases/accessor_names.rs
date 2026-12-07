@@ -57,12 +57,12 @@ fn make_public(l: &mut Lower, s: SymbolId) {
 /// trait, its own name without the lifting's prefix and suffix after a `_$` for each term it
 /// was in.
 fn trait_prefix(l: &Lower, t: SymbolId) -> String {
-    let Some(&term) = l.local_classes.get(&t) else { return l.u.expanded_prefix(t) };
+    let Some(&term) = l.lifted.local_classes.get(&t) else { return l.u.expanded_prefix(t) };
     let mut filler = String::new();
     let mut owner = Some(term);
     while let Some(o) = owner.filter(|&o| l.u.symbol(o).kind.is_term()) {
         filler.push_str(name_kinds::TERM_FILLER);
-        owner = l.u.symbol(l.lifted_to.get(&o).copied().unwrap_or(o)).owner;
+        owner = l.u.symbol(l.lifted.to.get(&o).copied().unwrap_or(o)).owner;
     }
     let name = l.u.symbol(t).name.trim_end_matches(|c: char| c.is_ascii_digit());
     let name = name.strip_suffix('$').unwrap_or(name);
@@ -79,10 +79,10 @@ fn trait_prefix(l: &Lower, t: SymbolId) -> String {
 pub fn ensure_not_private(l: &mut Lower, s: SymbolId) {
     if !l.u.is_constructor(s) {
         let mut filler = String::new();
-        let mut from = l.lifted_from.get(&s).copied();
+        let mut from = l.lifted.from.get(&s).copied();
         while let Some(term) = from.filter(|&t| l.u.symbol(t).kind.is_term()) {
             filler.push_str(name_kinds::TERM_FILLER);
-            from = match l.lifted_to.get(&term) {
+            from = match l.lifted.to.get(&term) {
                 Some(&lifted) => l.initial_owner(lifted),
                 None => l.u.symbol(term).owner,
             };

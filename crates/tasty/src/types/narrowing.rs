@@ -6,11 +6,12 @@ use super::{Type, TypeId};
 use crate::{SymbolId, Universe};
 
 impl Universe {
-    /// The info a refinement of `prefix`'s widened type gives term member `m` of type `info`, if
-    /// it narrows `info` with the same parameters (dotty's `infoMeet` of the refined member).
+    /// The info a refinement of `prefix`'s widened type, or of its upper bound if that type is
+    /// abstract, gives term member `m` of type `info`, if it narrows `info` with the same parameters
+    /// (dotty's `infoMeet` of the refined member).
     pub fn narrowing_refinement(&mut self, prefix: TypeId, m: SymbolId, info: TypeId) -> Option<TypeId> {
         let name = self.interned_name(m);
-        let refined = self.term_refinement_named(prefix, name).filter(|&r| r != info)?;
+        let refined = self.refinement_or_bound_named(prefix, name).filter(|&r| r != info)?;
         let (narrows, refined) = match (*self.ty(refined), *self.ty(info)) {
             (Type::Method { .. }, Type::Method { .. }) => (self.method_narrows(refined, info), refined),
             (

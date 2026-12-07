@@ -7,6 +7,7 @@
 
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T, TreeTypeMap, try_map_children};
+use tasty::tags::CLASSconst;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// What replaces a tree instead of its copy, if anything (dotty's `treeMap`).
@@ -41,6 +42,17 @@ impl<'a> Inlining<'a> {
         }
     }
 
+    /// Maps tree type `t` as `map_type` does, a class constant `classOf[T]` to `classOf[T']`
+    /// (dotty's `TreeTypeMap` of a class `Literal`).
+    fn map_tree_type(&mut self, m: &TreeTypeMap, t: TypeId) -> TypeId {
+        let Type::Constant(CLASSconst, bits) = *self.u.ty(t) else { return self.map_type(m, t) };
+        let class = TypeId(bits as u32);
+        match self.map_type(m, class) {
+            mapped if mapped == class => t,
+            mapped => self.u.intern_type(Type::Constant(CLASSconst, i64::from(mapped.0))),
+        }
+    }
+
     /// A copy of `t` with its local definitions given fresh symbols.
     pub fn fresh_copy(&mut self, t: TNodeId) -> Result<TNodeId, Unsupported> {
         self.copy(&mut TreeTypeMap::default(), t, &mut |_, _, _| None)
@@ -56,8 +68,9 @@ impl<'a> Inlining<'a> {
         if let Some(r) = hook(self, m, t) {
             return Ok(r);
         }
+        let tree = self.typer_template(t).unwrap_or_else(|| self.tpd.tree(t).clone());
         let node = self.tpd.get(t);
-        let (tree, span, tpe, sym) = (node.tree.clone(), node.span, node.tpe, node.sym);
+        let (span, tpe, sym) = (node.span, node.tpe, node.sym);
         match tree {
             T::Block { stats, .. } => {
                 let is_def = |t: &T| matches!(t, T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. });
@@ -84,7 +97,7 @@ impl<'a> Inlining<'a> {
             }
             _ => {}
         }
-        let tpe = tpe.map(|t| self.map_type(m, t));
+        let tpe = tpe.map(|t| self.map_tree_type(m, t));
         let sym = sym.map(|s| m.syms.get(&s).copied().unwrap_or(s));
         let (tree, call) = match tree {
             T::Inlined { call, bindings, expansion } => {
@@ -99,6 +112,7 @@ impl<'a> Inlining<'a> {
         self.copy_quote_tags(m, t, copy);
         self.host.copied_call(t, copy);
         try_map_children(self, copy, &mut |i, c| i.copy(m, c, hook))?;
+        self.as_dotty_copy(t, copy);
         if let T::Inlined { call: c, .. } = &mut self.tpd.get_mut(copy).tree {
             *c = call;
         }

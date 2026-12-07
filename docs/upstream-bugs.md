@@ -25,6 +25,11 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 55–57 | dotty, Scala.js | not reported |
 | 58 | dotty | not reported |
 | 59 | dotty, Scala Native | not reported |
+| 60 | dotty | not reported |
+| 61 | dotty | scala/scala3#19833 |
+| 62 | dotty | not reported; related: scala/scala3#25204 |
+| 63 | dotty | not reported |
+| 64 | dotty | scala/scala3#27009 |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1461,3 +1466,146 @@ the release binaries, run from the repository root:
     - **Expected**: `ise`.
     - **Observed**: the compiler crashes during `genBCode` (Native: `scalanative-genNIR`) with
       `java.util.NoSuchElementException: key not found: val f`.
+60. **An enum local to an inline method inlined in the same run lacks its synthetic members**
+    (dotty 3.9.0, `compiler/src/dotty/tools/dotc/transform/PostTyper.scala`, the `BodyAnnot` of
+    the method).
+    - The body inlined from the same run is the `BodyAnnot` tree, which `SyntheticMembers` does
+      not complete: the copied enum's values have no `ordinal` (`AbstractMethodError` at run
+      time). Inlined from TASTy of an earlier run, the body has them and the program works.
+    - A quote in such a method pickles the classes without them too: a macro splicing it is
+      refused (`[E231] object creation impossible, since def ordinal: Int in trait Enum … is not
+      defined`); the same quote in a non-inline method works.
+    - Fix: give the kept body the synthetic members. VM and JVM: inlined code keeps them and both
+      programs print `A,B 1`; a quote pickles as dotty's (`tests/jvm/tastylib/inlinedquote`), and
+      our macro expansion adds the members. No scala/scala3 issue found.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      inline def g: String =
+        enum E { case A, B }
+        E.values.mkString(",") + " " + E.B.ordinal
+
+      @main def bug(): Unit = println(g)
+      ```
+
+      The quote, with `Macro_1.scala` and `Test_2.scala` below:
+      `scala-cli compile --server=false --scala 3.9.0 -d m Macro_1.scala`, then
+      `scala-cli compile --server=false --scala 3.9.0 --classpath m -d t Test_2.scala`.
+
+      ```scala
+      import scala.quoted.*
+
+      object M:
+        inline def inlined(using Quotes): Expr[String] = '{
+          enum E { case A, B }
+          E.values.mkString(",") + " " + E.B.ordinal
+        }
+        def impl(using Quotes): Expr[String] = inlined
+        inline def run: String = ${ impl }
+      ```
+
+      ```scala
+      @main def Test(): Unit = println(M.run)
+      ```
+
+    - **Expected**: `A,B 1` from both, as with `g` in a file compiled before or the quote in a
+      non-inline method.
+    - **Observed**: `bug` fails with `java.lang.AbstractMethodError: Method
+      bug$package$$anon$1.ordinal()I is abstract`; `Test_2.scala` is refused with `[E231] object
+      creation impossible, since def ordinal: Int in trait Enum in package scala.reflect is not
+      defined`. `scivolo-jvm`'s programs print `A,B 1`; the VM prints `A,B 1` for `bug`.
+61. **A value class result of a structural member read through `reflectiveSelectable` is not
+    boxed** (dotty 3.9.0 `Dynamic.handleStructural`, `maybeBoxingCast`; scala/scala3#19833).
+    - Reflection returns the erased value (`Integer` for `Meters(v: Int)`), so `maybeBoxingCast`
+      wraps it in the value class, but only if the qualifier before the conversion is a
+      `reflect.Selectable`; through the implicit `reflectiveSelectable` it casts the unboxed value
+      to the value class. Ours boxes whenever the converted qualifier is a `reflect.Selectable`
+      (case 3, #628; `tests/jvm/structuralvalueclass`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.reflect.Selectable.reflectiveSelectable
+
+      class Meters(val v: Int) extends AnyVal
+      class Road { def length: Meters = Meters(42) }
+
+      def direct(r: AnyRef { def length: Meters }): Int = r.length.v
+      @main def bug(): Unit = println(direct(Road()))
+      ```
+
+    - **Expected**: `42`, as with `class Road extends reflect.Selectable` and a qualifier of type
+      `reflect.Selectable { def length: Meters }`.
+    - **Observed**: `ClassCastException: class java.lang.Integer cannot be cast to class Meters`;
+      also for a `val`, a method with `()` and a member of a type parameter's bound. The JVM and
+      the VM print `42`.
+62. **An inner class through a structural member of singleton type crashes erasure** (dotty 3.9.0
+    `Erasure.Typer.typedSelect`; related: scala/scala3#25204, the same assertion through an
+    application).
+    - `r.single` with `r: AnyRef { def single: o.type }` is a stable prefix (`tp.info.isStable`),
+      so the typer accepts `new r.single.In` and `case _: r.single.In`; the outer instance or
+      outer test then needs the value of `r.single`, a `TermRef` without a symbol, and erasure
+      asserts. Ours refuses both in the lowering (#712).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.reflect.Selectable.reflectiveSelectable
+
+      class Outer(val n: Int) { class In { def get = n } }
+      val o = Outer(5)
+      class Road { def single: o.type = o }
+
+      def make(r: AnyRef { def single: o.type }): Int = (new r.single.In).get
+      def test(r: AnyRef { def single: o.type }, x: Any): Boolean = x match
+        case _: r.single.In => true
+        case _ => false
+
+      @main def bug(): Unit = println(make(Road()))
+      ```
+
+    - **Expected**: `5`, or an error that refuses the prefix.
+    - **Observed**: `AssertionError: assertion failed: no owner from <none>/ <none> in r.single`
+      during erasure. The VM refuses `test`: "the lowering does not support type tests of an
+      inner class through this prefix"; without `test`, "creating an inner class through this
+      prefix".
+63. **A structural method with a by-name parameter compiles and fails at runtime** (dotty 3.9.0
+    `Dynamic.handleStructural`).
+    - `hasStableErasure` accepts `=> Int` and the call passes the evaluated argument boxed, with
+      `classOf[Function0]` for the erased parameter; `Method.invoke` gets an `Integer` for a
+      `Function0` parameter. Ours refuses the call (#715).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.reflect.Selectable.reflectiveSelectable
+
+      class Lazy { def get(x: => Int): Int = x * 2 }
+
+      @main def bug(): Unit =
+        val l: { def get(x: => Int): Int } = Lazy()
+        println(l.get(21))
+      ```
+
+    - **Expected**: `42`, or a compile error as for a parameter of unstable erasure.
+    - **Observed**: `java.lang.IllegalArgumentException: argument type mismatch` from
+      `scala.reflect.Selectable.applyDynamic`. The JVM and the VM refuse it: `the typer does not
+      support structural refinement with a by-name parameter`.
+64. **A structural call with an array parameter crashes the pickler** (dotty 3.9.0
+    `TreePickler`, scala/scala3#27009, fixed in the next release).
+    - The `classOf` of the erased parameter is a `JavaArrayType`, which `TreePickler` does not
+      pickle; also for an opaque type over an array (`opaque type A = Array[Int]`). Ours refuses
+      the call (#715).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.reflect.Selectable.reflectiveSelectable
+
+      class H { def f(x: Array[Int]): Int = x.length }
+
+      @main def bug(): Unit =
+        val h: { def f(x: Array[Int]): Int } = H()
+        println(h.f(Array(1, 2)))
+      ```
+
+    - **Expected**: `2`.
+    - **Observed**: `error when pickling tree classOf[Int[]]` and the compilation fails. The JVM
+      and the VM refuse it: `the typer does not support structural parameter of an array, value
+      class or no class`.

@@ -11,12 +11,15 @@ use names::nme;
 use syntax::ast::{NodeId, Span, TName, Tree};
 use tasty::Type;
 
+/// The refusal of an application of a value without `apply`, as a trial of dotty fails.
+pub const NOT_APPLICABLE: Refusal = Refusal::failed_trial(super::report::NON_METHOD);
+
 impl Typer<'_> {
     /// `f`, or `f.apply` if `f` is not a method, the alternative chosen by `pt`, arguments or
     /// type arguments; a context function value applied to its implicit arguments first unless
     /// the arguments are `using` ones, a method with an implicit clause before type arguments
     /// (dotty's `adaptToArgs`).
-    pub fn with_apply(&mut self, f: TNodeId, pt: Pt, ctx: Ctx) -> Result<TNodeId, &'static str> {
+    pub fn with_apply(&mut self, f: TNodeId, pt: Pt, ctx: Ctx) -> Result<TNodeId, Refusal> {
         let tpe = self.tpd.tpe(f);
         let info = self.method_info(tpe).unwrap_or(tpe);
         if let Some(result) = self.u.poly(info).map(|p| p.result)
@@ -52,12 +55,12 @@ impl Typer<'_> {
                 return Ok(proxy);
             }
             if !matches!(pt, Pt::Fun(_) | Pt::PolyFun(_)) {
-                return Err(super::report::NON_METHOD);
+                return Err(NOT_APPLICABLE);
             }
             if let Some(apply) = self.extension_apply(f, pt, ctx) {
                 return Ok(apply);
             }
-            return self.dynamic_apply_insertion(f, ctx)?.ok_or(super::report::NON_METHOD);
+            return self.dynamic_apply_insertion(f, ctx)?.ok_or(NOT_APPLICABLE);
         };
         if self.extension_visible(nme::APPLY, ctx)
             && let Some(QualifierView::Extension) =
@@ -69,7 +72,7 @@ impl Typer<'_> {
         let syms = self.accessible_alternatives(found.syms.clone(), tpe, ctx);
         let sym = match self.choose(&syms, Some(tpe), pt, ctx) {
             Err(_) if self.unusable_for_inference(pt) => return Ok(self.error_tree(self.tpd.span(f))),
-            chosen => chosen.map_err(|e| e.what.text)?,
+            chosen => chosen.map_err(|e| e.what)?,
         };
         self.check_reference(sym, Some(tpe), ctx)?;
         let name = syntax::ast::TName { name: self.name(nme::APPLY), is_type: false };

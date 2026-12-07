@@ -7,7 +7,7 @@
 
 use super::protos::PolyProto;
 use super::type_arg_bounds::Violation;
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{List, NodeId};
@@ -77,17 +77,12 @@ impl Typer<'_> {
     /// The type of polymorphic `f` applied to `args`, which must be within the bounds of its
     /// type parameters, or constrained to be if they are type variables; the `Object` bound of a
     /// Java member's type parameter admits any type (dotty's `FromJavaObject`).
-    pub fn instantiated(&mut self, f: TNodeId, args: &[TypeId]) -> Result<TypeId, &'static str> {
+    pub fn instantiated(&mut self, f: TNodeId, args: &[TypeId]) -> Result<TypeId, Refusal> {
         self.instantiated_with(f, args, false)
     }
 
     /// `instantiated`, without the kind check of those of `args` that are fresh type variables.
-    pub fn instantiated_with(
-        &mut self,
-        f: TNodeId,
-        args: &[TypeId],
-        fresh: bool,
-    ) -> Result<TypeId, &'static str> {
+    pub fn instantiated_with(&mut self, f: TNodeId, args: &[TypeId], fresh: bool) -> Result<TypeId, Refusal> {
         self.instantiation(f, args, fresh, None)
     }
 
@@ -99,15 +94,15 @@ impl Typer<'_> {
         args: &[TypeId],
         fresh: bool,
         mut outside: Option<&mut Vec<Violation>>,
-    ) -> Result<TypeId, &'static str> {
+    ) -> Result<TypeId, Refusal> {
         let fun_tpe = self.tpd.tpe(f);
         let info = self.method_info(fun_tpe).unwrap_or(fun_tpe);
         let Some(poly) = self.u.poly(info) else {
-            return Err("type application of a non-polymorphic method");
+            return Err(Refusal::gap("type application of a non-polymorphic method"));
         };
         let (binder, result, params) = (poly.binder, poly.result, poly.params.to_vec());
         if args.len() != params.len() {
-            return Err("wrong number of type arguments");
+            return Err(Refusal::gap("wrong number of type arguments"));
         }
         let names: Vec<NameId> = params.iter().map(|&(n, _)| n).collect();
         let method = self.tpd.sym(self.tpd.meth_part(f));
@@ -130,7 +125,7 @@ impl Typer<'_> {
             }
             let any_kind = self.u.class_symbol(hi) == Some(self.u.defn().any_kind);
             if var.is_none() && !any_kind && !self.is_nothing_arg(arg) && self.type_arity(arg) != arity {
-                return Err("type argument of another kind");
+                return Err(Refusal::gap("type argument of another kind"));
             }
             let within = |t: &mut Self, a: TypeId, b: TypeId| {
                 let outer = t.u.set_checks_bounds_or_self_type(var.is_none());
@@ -163,7 +158,7 @@ impl Typer<'_> {
             let below = (upper || outside.is_some()) && lo.is_some_and(|lo| !lower(self, lo));
             if !upper || below {
                 let Some(outside) = outside.as_deref_mut() else {
-                    return Err(super::implicits::OUTSIDE_BOUNDS.text);
+                    return Err(super::implicits::OUTSIDE_BOUNDS);
                 };
                 outside.push(Violation {
                     index: i,

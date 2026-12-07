@@ -49,7 +49,8 @@ pub trait Host {
         qual_expr: (TypeId, TNodeId),
         selectors: Vec<ImportSelector>,
     ) -> Ctx;
-    /// Gives `copy` the context of call or sequence literal with spreads `original`, if it has one.
+    /// Gives `copy` the context of call or sequence literal with spreads `original`, if it has one,
+    /// and records it as a quote's body if `original` is one whose annotations are not recorded.
     fn copied_call(&mut self, original: TNodeId, copy: TNodeId);
     /// For `search` `(pt, ignored)`, an implicit argument of type `pt` at `at` in `ctx`, its type
     /// variables instantiated, candidates `ignored` left out (dotty's `inferImplicitArg`);
@@ -75,7 +76,7 @@ pub trait Host {
     ) -> bool;
     /// Whether `ctx` is in `this(...)` arguments of a class whose body has implicits they do not
     /// see.
-    fn this_call_hides_implicits(&mut self, lent: Lent<'_>, ctx: Ctx) -> Result<bool, &'static str>;
+    fn this_call_hides_implicits(&mut self, lent: Lent<'_>, ctx: Ctx) -> Result<bool, Refusal>;
     /// Reports at `spans.0`, about inlined code at `spans.1`, that `selected.0` selected through
     /// prefix `selected.1` is not accessible in `ctx`, if it is not; refused where the message is
     /// not known.
@@ -85,7 +86,7 @@ pub trait Host {
         selected: (SymbolId, TypeId),
         ctx: Ctx,
         spans: (Span, Span),
-    ) -> Result<(), &'static str>;
+    ) -> Result<(), Refusal>;
     /// Reports error `msg` at `at`.
     fn error(&mut self, at: Span, msg: String);
     /// Converts argument `arg` of a macro's result to `required` if it is a constant that
@@ -116,7 +117,7 @@ pub trait Host {
         in_call: (Ctx, Span),
     ) -> Result<TNodeId, CheckedErrors>;
     /// The typed definition of inline method `meth` of the unit, `Ok(None)` if it has none.
-    fn inline_def(&mut self, lent: Lent<'_>, meth: SymbolId) -> Result<Option<TNodeId>, &'static str>;
+    fn inline_def(&mut self, lent: Lent<'_>, meth: SymbolId) -> Result<Option<TNodeId>, Refusal>;
     /// What macro call `call` expands to (dotty's `Splicer.splice`).
     fn expand_macro(&mut self, lent: Lent<'_>, call: &MacroCall) -> Result<Expanded, MacroError>;
     /// The typed annotations on `s`, a symbol of the unit, in source order.

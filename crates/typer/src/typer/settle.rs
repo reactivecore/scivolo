@@ -5,7 +5,7 @@
 //! The types of typed trees settled: type variables replaced, types simplified (dotty's
 //! `Typer.simplify`).
 
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::{Kind, SymbolId, Type, TypeId};
@@ -31,7 +31,7 @@ impl Typer<'_> {
     }
 
     /// `interpolate`, then the type of `tree` zonked (dotty's `simplify` of an application).
-    pub fn interpolate_zonked(&mut self, tree: TNodeId, pt: Pt, from: usize) -> Result<(), &'static str> {
+    pub fn interpolate_zonked(&mut self, tree: TNodeId, pt: Pt, from: usize) -> Result<(), Refusal> {
         self.interpolate(tree, pt, from)?;
         self.zonk_type(tree);
         Ok(())

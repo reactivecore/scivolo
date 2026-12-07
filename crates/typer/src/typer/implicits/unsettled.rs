@@ -57,8 +57,8 @@ pub fn var_upper_bound(ty: &mut TypeOps<'_>, tpe: TypeId) -> Option<TypeId> {
 }
 
 /// `tpe` with its type variables whose bounds are equal up to aliases instantiated to them, or
-/// to their upper bound if their lower bound is not normal and both normalize alike, and so
-/// those of the instances.
+/// to their upper bound if their lower bound is not normal and both normalize alike, dealiased
+/// with their annotations kept, and so those of the instances (dotty's `replaceSingletons`).
 pub fn determined(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
     let mut tpe = ty.zonk(tpe);
     for _ in 0..4 {
@@ -67,10 +67,12 @@ pub fn determined(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
             let (lo, hi) = ty.constraint.bounds(v);
             let normal = ty.u.normalized(lo);
             if normal != lo && normal == ty.u.normalized(hi) {
-                ty.constraint.instantiate(v, hi);
+                let inst = ty.u.replacement(hi);
+                ty.constraint.instantiate(v, inst);
                 changed = true;
             } else if lo == hi || dealiased_parts(ty, lo) == dealiased_parts(ty, hi) {
-                ty.constraint.instantiate(v, lo);
+                let inst = ty.u.replacement(lo);
+                ty.constraint.instantiate(v, inst);
                 changed = true;
             }
         }
@@ -82,12 +84,19 @@ pub fn determined(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
     tpe
 }
 
-/// `tpe` zonked with the aliases among its parts dealiased.
+/// `tpe` zonked with the aliases among its parts dealiased, also those of an alias's right-hand
+/// side.
 fn dealiased_parts(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
     let tpe = ty.zonk(tpe);
-    ty.u.map_type(tpe, &mut |u, x| {
-        let d = u.dealias(x);
-        (d != x).then_some(d)
+    deep_dealiased(ty.u, tpe)
+}
+
+/// `t` with the aliases among its parts dealiased, also those of an alias's right-hand side; match
+/// aliases kept.
+fn deep_dealiased(u: &mut Universe, t: TypeId) -> TypeId {
+    u.map_type(t, &mut |u, x| {
+        let d = u.dealias_keep_match(x);
+        (d != x).then(|| deep_dealiased(u, d))
     })
 }
 

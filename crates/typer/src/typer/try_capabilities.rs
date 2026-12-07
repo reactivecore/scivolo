@@ -4,7 +4,7 @@
 //! The `CanThrow` capabilities a `try` gives its body under `saferExceptions`: an erased given
 //! for the checked exceptions its cases catch (dotty's `addCanThrowCapabilities`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::flags as f;
@@ -96,7 +96,7 @@ impl Typer<'_> {
 
     /// Checks that a `CanThrow` capability for the exception `thrown` is in scope if it is a
     /// checked one and `saferExceptions` is enabled (dotty's `checkCanThrow`).
-    pub fn check_can_throw(&mut self, thrown: crate::tpd::TNodeId, ctx: Ctx) -> Result<(), &'static str> {
+    pub fn check_can_throw(&mut self, thrown: crate::tpd::TNodeId, ctx: Ctx) -> Result<(), Refusal> {
         if !self.feature_enabled(Features::SAFER_EXCEPTIONS, "experimental.saferExceptions", ctx) {
             return Ok(());
         }
@@ -111,7 +111,7 @@ impl Typer<'_> {
         let span = self.tpd.span(thrown);
         match self.implicit_arg(capability, span, ctx, 0) {
             Ok(_) => Ok(()),
-            Err(_) => Err("throw without a CanThrow capability"),
+            Err(_) => Err(Refusal::gap("throw without a CanThrow capability")),
         }
     }
 

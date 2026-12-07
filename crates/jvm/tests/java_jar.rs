@@ -243,7 +243,8 @@ fn scala2_constructs_not_read_are_refused_by_name() {
 
 /// tests/jvm/javajar/enumvalues.scala against the jar: the `final val` of a Java enum's constant
 /// keeps its singleton type and that of another static field of the enum is widened (dotty's
-/// `isJavaEnumValue`); the `InnerClasses` entry of the enum has the flags dotty gives it, which
+/// `isJavaEnumValue`), and the enum's class in a signature is a member of `Box`'s module class
+/// (dotty's `innerType`); the `InnerClasses` entry of the enum has the flags dotty gives it, which
 /// javac's `InnerClasses` entry of the enum does not carry.
 #[test]
 fn java_enum_values_of_a_jar_keep_their_types_and_flags() {
@@ -260,13 +261,32 @@ fn java_enum_values_of_a_jar_keep_their_types_and_flags() {
         line.and_then(|l| l.split_once(": ")).map(|(_, t)| t.to_owned())
     };
     assert_eq!(type_of("on").as_deref(), Some("shapes.Box.Mode.ON final"), "{printed}");
-    assert_eq!(type_of("All").as_deref(), Some("java.util.List[shapes.Box.Mode] final"), "{printed}");
+    assert_eq!(type_of("All").as_deref(), Some("java.util.List[shapes.Box$.Mode] final"), "{printed}");
 
     let class = classfile::read(&std::fs::read(out.join("shapes/EnumValues$.class")).unwrap()).unwrap();
     let mode = class.inner_classes.iter().find(|c| c.inner == "shapes/Box$Mode").expect("Box$Mode's entry");
     let dotty_s =
         classfile::ACC_PUBLIC | classfile::ACC_STATIC | classfile::ACC_ABSTRACT | classfile::ACC_ENUM;
     assert_eq!(mode.flags, dotty_s);
+}
+
+/// Under explicit nulls, tests/jvm/javajar/wildcardresults.scala: a closure's result `b.T` for
+/// `b: Box[?]` of a jar's class is avoided to the bound `<FromJavaObject>` of `Box`'s `T`, as
+/// dotty types it.
+#[test]
+fn wildcard_parameters_of_a_jar_class_are_bounded_by_from_java_object() {
+    let Some(jar) = shapes_jar("javajar-wildcards") else { return };
+    let out = jar.with_file_name("scala");
+    run(&mut scivolo(&jar, &out, "wildcardresults"));
+
+    let bytes = std::fs::read(out.join("shapes/WildcardResults.tasty")).expect("our TASTy");
+    let file = tasty::Tasty::parse(&bytes).expect("a TASTy file");
+    let ast = tasty::Ast::parse(file.section("ASTs").expect("trees").bytes).expect("the trees");
+    let printed = tasty::dump(&ast, &file.names);
+    let line = printed.lines().find(|l| l.trim_start().starts_with("VALDEF got@"));
+    let got = line.and_then(|l| l.split_once(": ")).map(|(_, t)| t.to_owned());
+    let from_java_object = "scala.collection.immutable.List[(<special-ops>.<FromJavaObject>)?]";
+    assert_eq!(got.as_deref(), Some(from_java_object), "{printed}");
 }
 
 /// Under explicit nulls, tests/jvm/javajar/nullsjar.scala types the members of

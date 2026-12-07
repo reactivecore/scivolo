@@ -72,7 +72,7 @@ impl Collect<'_, '_> {
         if self.is_local(class) && !l.u.is_trait(class) {
             self.add_called(ctor, class);
         }
-        for m in l.trait_forwards.get(&class).cloned().unwrap_or_default() {
+        for m in l.lifted.trait_forwards.get(&class).cloned().unwrap_or_default() {
             self.add_called(Some(class), m);
         }
         let member = |t: TNodeId| match *l.tpd.tree(t) {

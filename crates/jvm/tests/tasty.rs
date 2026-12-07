@@ -159,12 +159,14 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("javaenums", &["Col"]),
     ("summonedmirrors", &["S", "Summoned"]),
     ("skolems", &["Skolems"]),
+    ("gadtreductions", &["GadtMatches"]),
     ("patternbounds", &["Arity", "Kinds", "Nested"]),
     ("bindtwice", &["bindtwice"]),
     ("contextresults", &["ctxlib/ContextResults", "ctxlib/Holder"]),
     ("canthrow", &["CanThrow"]),
     ("madepositions", &["Stamped", "Base", "Hash", "Holder", "Ranges"]),
     ("unitvalueclasses", &["scala/probe/UnitValue", "scala/probe/UnitUses"]),
+    ("experimentalcompanions", &["Marked", "Reasoned", "Outer"]),
 ];
 
 /// The trees, positions and flag attributes of the classes of `DOTTY_TASTY` are dotty's: the
@@ -240,7 +242,9 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// and an enum extending `java.lang.Enum` calls its constructor signed without the name and
 /// ordinal (javaenums.scala), and a skolem is shared by itself while pickled as its info, and the
 /// `@unchecked` of a sum mirror's `ordinal` has no position (summonedmirrors.scala), and types
-/// over two skolems with the same info are not shared (skolems.scala), and a type pattern's
+/// over two skolems with the same info are not shared (skolems.scala), and a value whose match
+/// type reduces only by a case's GADT bounds is not cast, but one conforming to a match type
+/// reducing by them is, to a target keeping a match alias (gadtreductions.scala), and a type pattern's
 /// variable has its class's or alias's parameter bounds as they are, seen from the pattern type's
 /// prefix (patternbounds.scala), of a type pattern's variable each annotated type argument
 /// takes the annotation tree of its own type tree (bindtwice.scala), and a method whose
@@ -254,7 +258,9 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// definition's selector over the selector as written, `x op= (e)` and `xs(i) = (e)` with the
 /// parentheses, and the class name of an inlined `this` has its own (madepositions.scala), and a
 /// value class over `Unit` and a method returning a type bounded by `Unit` are signed with result
-/// `BoxedUnit`, the class's `hashCode` calls its value's (unitvalueclasses.scala).
+/// `BoxedUnit`, the class's `hashCode` calls its value's (unitvalueclasses.scala), and the
+/// companion object of an `@experimental` class, also a nested one, carries a copy of that
+/// annotation with its message (experimentalcompanions.scala).
 /// Needs a JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {
@@ -465,6 +471,32 @@ fn path_typed_splices_pickle_as_dotty_s() {
 #[test]
 fn quoted_enums_pickle_as_dotty_s() {
     assert_quotes_as_dotty_s("enumquotes", "EnumQuotes$");
+}
+
+/// The quote of the inline method of tests/jvm/tastylib/inlinedquote.scala, inlined into `user`,
+/// pickles its enum as the method's body was typed, with its `@Child` annotations, without the
+/// synthetic members and with each mirror parent twice, as dotty's quote in inlinedquote.quotes,
+/// from the class file of `just jvm-fixture tests/jvm/tastylib/inlinedquote.scala` (#683).
+#[test]
+fn inlined_quotes_pickle_as_dotty_s() {
+    assert_quotes_as_dotty_s("inlinedquote", "InlinedQuote$");
+}
+
+/// The quote of tests/jvm/tastylib/inlinedtransparentquote.scala, a transparent inline method's
+/// expanded while `user` is typed, pickles as dotty's in inlinedtransparentquote.quotes, from the
+/// class file of `just jvm-fixture tests/jvm/tastylib/inlinedtransparentquote.scala`: with the
+/// `@Child` annotations of the copied enum (#683).
+#[test]
+fn transparent_inlined_quotes_pickle_as_dotty_s() {
+    assert_quotes_as_dotty_s("inlinedtransparentquote", "InlinedTransparentQuote$");
+}
+
+/// The quote of tests/jvm/tastylib/inlinedmirrorquote.scala, inlined into `user`, pickles its
+/// anonymous sum mirror with `Mirror.Sum` once, as dotty's quote in inlinedmirrorquote.quotes,
+/// from the class file of `just jvm-fixture tests/jvm/tastylib/inlinedmirrorquote.scala` (#683).
+#[test]
+fn inlined_anonymous_mirrors_in_quotes_pickle_as_dotty_s() {
+    assert_quotes_as_dotty_s("inlinedmirrorquote", "InlinedMirrorQuote$");
 }
 
 /// The quotes of tests/jvm/tastylib/nestedquotes.scala, a sealed trait in a quote within a

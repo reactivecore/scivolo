@@ -2,12 +2,14 @@
 //   compiler/src/dotty/tools/dotc/core/ConstraintHandling.scala
 //! Bounds without the local symbols defined after a variable (dotty's `LevelAvoidMap`).
 
+mod classes;
+mod variables;
+
 use super::levels::LOCAL_REF_DEPTH;
 use super::unify::meet;
 use super::{At, Constraint};
-use names::nme;
-use tasty::tags::PRIVATE;
-use tasty::{ANY, Kind, NOTHING, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
+use classes::{class_param_bounds, declares_members};
+use tasty::{ANY, Kind, NOTHING, Type, TypeId, TypeVars, Universe};
 
 impl Constraint {
     /// Whether a local symbol escaped into the bound of a variable made before it.
@@ -149,39 +151,7 @@ impl Constraint {
                     Some(NOTHING)
                 }
             }
-            Type::Applied(tycon, args) => {
-                let class = u.class_symbol(tycon)?;
-                let variances = u.variances(class);
-                if variances.len() != u.types_of(args).len()
-                    || self.refers_to_local(u, tycon, at, LOCAL_REF_DEPTH)
-                {
-                    return None;
-                }
-                let mut out = Vec::with_capacity(variances.len());
-                for (i, &pv) in variances.iter().enumerate() {
-                    let a = u.types_of(args)[i];
-                    if pv == 0 && self.is_open_var(u, a) {
-                        out.push(self.avoided(u, a, at, 0)?);
-                        continue;
-                    }
-                    if pv == 0 && self.refers_to_local(u, a, at, LOCAL_REF_DEPTH) {
-                        let (bounds, wildcard) = match u.bounds(a) {
-                            Some(bounds) => (bounds, true),
-                            None => ((a, a), false),
-                        };
-                        let lo = self.avoided(u, bounds.0, at, -1)?;
-                        let hi = self.avoided(u, bounds.1, at, 1)?;
-                        match (wildcard, lo == hi) {
-                            (false, true) => out.push(lo),
-                            (false, false) if v <= 0 => return None,
-                            _ => out.push(u.intern_type(Type::Bounds(lo, hi))),
-                        }
-                        continue;
-                    }
-                    out.push(self.avoided(u, a, at, v * i32::from(pv))?);
-                }
-                Some(u.intern_applied(tycon, &out))
-            }
+            Type::Applied(tycon, args) => self.avoided_class_args(u, tycon, args, at, v),
             Type::Refined(parent, name, info) => {
                 let parent = self.avoided(u, parent, at, v)?;
                 let info_ty = *u.ty(info);
@@ -212,46 +182,14 @@ impl Constraint {
         }
     }
 
-    /// A variable made `at` below `x`, nested more deeply: the one an earlier call gave if it is
-    /// `x`'s lower bound, else a fresh one (dotty's `legalVar` at a negative variance).
-    fn below_at(&mut self, u: &mut Universe, x: VarId, at: At) -> Option<TypeId> {
-        let lo = self.vars[x.0 as usize].lo;
-        if let Some(w) = u.var(lo)
-            && self.vars[w.0 as usize].instance.is_none()
-            && self.vars[w.0 as usize].at.nesting <= at.nesting
-        {
-            return Some(lo);
-        }
-        let below = self.fresh_at(u, at);
-        self.add_lower(u, x, below).then_some(below)
-    }
-
-    /// Whether `t` is a type member selected on a variable without instance.
-    fn selects_on_open_var(&self, u: &Universe, t: TypeId) -> bool {
-        matches!(*u.ty(t), Type::Sym(Some(pre), _) if self.is_open_var(u, pre))
-    }
-
-    /// Value reference `t` widened and dealiased, then `avoided`.
+    /// Value reference `t` widened and dealiased, then `avoided`; a class type parameter selected
+    /// on a path (`x.B`) is kept for `avoided` to bound (dotty's `tryWiden` with the member's info).
     fn widened(&mut self, u: &mut Universe, t: TypeId, at: At, v: i32) -> Option<TypeId> {
         let widened = u.widen(t);
         let widened = u.by_name(widened).unwrap_or(widened);
-        let widened = u.dealias(widened);
+        let class_param =
+            matches!(*u.ty(widened), Type::Sym(Some(_), s) if u.symbol(s).kind == Kind::TypeParam);
+        let widened = if class_param { widened } else { u.dealias(widened) };
         if widened == t { None } else { self.avoided(u, widened, at, v) }
     }
-}
-
-/// The bounds of class type parameter `p` selected on `pre`: those of the wildcard argument
-/// `pre`'s type gives it, the argument itself from both sides otherwise.
-fn class_param_bounds(u: &mut Universe, pre: TypeId, p: SymbolId) -> Option<(TypeId, TypeId)> {
-    let selected = u.intern_type(Type::Sym(Some(pre), p));
-    let arg = crate::typer::seen_from::class_param_arg(u, selected)?;
-    Some(u.bounds(arg).unwrap_or((arg, arg)))
-}
-
-/// Whether class `c` declares a member other than its constructor and private ones.
-fn declares_members(u: &Universe, c: SymbolId) -> bool {
-    u.symbol(c).decls.iter().any(|&d| {
-        let s = u.symbol(d);
-        s.name != nme::CONSTRUCTOR && !s.flags.has(PRIVATE)
-    })
 }

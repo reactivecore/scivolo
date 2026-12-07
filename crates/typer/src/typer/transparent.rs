@@ -4,7 +4,7 @@
 //! Calls of transparent inline methods of the unit, expanded while typing (dotty's
 //! `Inlines.needsInlining` and `inlineCall` in `adaptNoArgsOther`).
 
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::inlining::Unsupported;
 use crate::tpd::{MatchKind, TNodeId, Tree as T};
@@ -118,7 +118,7 @@ impl Typer<'_> {
         meth: SymbolId,
         forced: bool,
         bodies: &mut FxHashMap<SymbolId, TNodeId>,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         if bodies.contains_key(&meth) {
             return Ok(());
         }
@@ -130,11 +130,11 @@ impl Typer<'_> {
                 self.inline_defs.insert(meth, InlineDef::Defined(def));
                 def
             }
-            None => return Err("transparent inline method call"),
+            None => return Err(Refusal::gap("transparent inline method call")),
         };
         bodies.insert(meth, def);
         let T::DefDef { rhs: Some(rhs), .. } = *self.tpd.tree(def) else {
-            return Err("transparent inline method without a body");
+            return Err(Refusal::gap("transparent inline method without a body"));
         };
         for (m, forced) in self.transparent_refs(rhs, forced) {
             self.collect_transparent_bodies(m, forced, bodies)?;
@@ -144,7 +144,7 @@ impl Typer<'_> {
 
     /// The typed and defined definition of inline method `meth` of the unit, typed now if it is
     /// not yet; `None` if the unit does not define it.
-    pub fn unit_inline_def(&mut self, meth: SymbolId) -> Result<Option<TNodeId>, &'static str> {
+    pub fn unit_inline_def(&mut self, meth: SymbolId) -> Result<Option<TNodeId>, Refusal> {
         let def = match self.inline_defs.get(&meth).copied() {
             Some(InlineDef::Defined(def)) => return Ok(Some(def)),
             Some(InlineDef::Typed(def)) => def,
@@ -155,7 +155,9 @@ impl Typer<'_> {
                 self.typed_ahead(tree, def, ctx);
                 def
             }
-            Some(InlineDef::Typing) => return Err("transparent inline method called while typed"),
+            Some(InlineDef::Typing) => {
+                return Err(Refusal::gap("transparent inline method called while typed"));
+            }
             None => return Ok(None),
         };
         self.define_tree(def, true)?;

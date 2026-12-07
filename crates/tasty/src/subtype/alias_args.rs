@@ -19,7 +19,7 @@ impl Cmp<'_> {
             let mark = c.vars.mark();
             if !c.sub_args(args1, args2, variances, &[]) {
                 c.vars.rollback(mark);
-                return false;
+                return c.sub_args_by_hidden_gadt(args1, args2, variances);
             }
             c.try_also(mark, |c| {
                 let b = c.u.intern_applied(tycon2, args2);

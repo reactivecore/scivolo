@@ -130,14 +130,27 @@ impl Universe {
         t
     }
 
-    /// Whether `t` is a match type or a type lambda over one applied, the right-hand side of a
-    /// match alias that dotty's `dealias` does not follow.
+    /// Dealiases `t` as dotty's `dealias`: aliases followed and applied type lambdas reduced,
+    /// repeatedly, but a match alias such as `Tuple.Union[T]` kept.
+    pub fn dealias_keep_match(&mut self, mut t: TypeId) -> TypeId {
+        for _ in 0..MAX_STEPS {
+            match self.dealias_step(t) {
+                next if next == t || self.is_match_body(next) => return t,
+                next => t = next,
+            }
+        }
+        t
+    }
+
+    /// Whether `t` is a match type, a type lambda over one, or such a lambda applied: the
+    /// right-hand side of a match alias that dotty's `dealias` does not follow.
     fn is_match_body(&self, t: TypeId) -> bool {
         let t = match *self.ty(t) {
             Type::Applied(tycon, _) => match *self.ty(tycon) {
                 Type::Lambda { result, .. } => result,
                 _ => return false,
             },
+            Type::Lambda { result, .. } => result,
             _ => t,
         };
         matches!(self.ty(t), Type::Match { .. })

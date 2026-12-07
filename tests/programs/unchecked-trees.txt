@@ -38,6 +38,7 @@ exprforms2 #673
 extensionviews #669
 extlambda #670
 fieldlambdas #673
+finalvalfold #669
 formats #670
 forwardaliases #673
 givenaliases #669 #671 #674

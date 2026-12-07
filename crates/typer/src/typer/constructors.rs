@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! `new C` (dotty's `typedNew`) and the types of constructors and their calls.
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
@@ -30,6 +30,7 @@ impl Typer<'_> {
         if let T::Select { qualifier, .. } = *self.tpd.tree(tpt)
             && !matches!(self.tpd.tree(qualifier), T::SingletonTypeTree { .. })
             && !self.is_stable_path(qualifier)
+            && !super::stability::is_stable_path(self.u, self.tpd.tpe(qualifier))
         {
             return self.unsupported(id, "new with an unstable prefix");
         }
@@ -97,7 +98,7 @@ impl Typer<'_> {
     }
 
     /// `[Ps] =>> C[Ps]` for the type parameters `Ps` of class `c`, referenced by `class`.
-    pub fn eta_expanded(&mut self, c: SymbolId, class: TypeId) -> Result<TypeId, &'static str> {
+    pub fn eta_expanded(&mut self, c: SymbolId, class: TypeId) -> Result<TypeId, Refusal> {
         let tparams = self.u.type_params(c);
         let prefix = self.u.sym_ref(class).and_then(|(p, _)| p).filter(|&p| self.u.package_of(p).is_none());
         let binder = self.u.fresh_binder();
@@ -128,7 +129,7 @@ impl Typer<'_> {
                 _ => false,
             });
             if dependent {
-                return Err("type parameter bounds referring to type parameters");
+                return Err(Refusal::gap("type parameter bounds referring to type parameters"));
             }
             params.push((self.u.interned_name(p), info));
         }

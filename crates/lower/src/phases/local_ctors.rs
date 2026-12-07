@@ -7,6 +7,7 @@
 use super::class_proxies::redirect;
 use super::dependencies::Dependencies;
 use super::lift_names::{Pending, Proxy};
+use super::local_lift::Captured;
 use super::local_proxies::proxy;
 use super::walk::without_type_args;
 use crate::{Lower, Result, unsupported};
@@ -51,7 +52,8 @@ pub fn secondaries(
 pub fn make_params(l: &mut Lower, secondaries: &mut [Secondary], pending: &mut Pending) {
     for s in secondaries {
         s.params = s.values.iter().map(|&v| proxy(l, v, s.ctor, Kind::Param, Flags::default())).collect();
-        l.secondary_params.extend(s.values.iter().zip(&s.params).map(|(&v, &p)| ((s.ctor, v), p)));
+        let captured = s.values.iter().map(|&value| Captured { holder: s.ctor, value });
+        l.lifted.secondary_params.extend(captured.zip(s.params.iter().copied()));
         let proxies =
             s.values.iter().zip(&s.params).map(|(&value, &sym)| Proxy { owner: s.ctor, value, sym });
         pending.proxies.extend(proxies);
@@ -111,8 +113,9 @@ pub fn own_params(l: &mut Lower, td: TNodeId) -> Result<()> {
             let own = match l.u.symbol(p).name == names::nme::OUTER {
                 true => super::outer_ctors::param(l, def),
                 false => {
-                    let value = l.captured_params.iter().find(|&(&(c, _), &q)| c == class && q == p);
-                    value.and_then(|(&(_, v), _)| l.secondary_params.get(&(ctor, v)).copied())
+                    let value = l.lifted.captured_params.iter().find(|&(c, &q)| c.holder == class && q == p);
+                    let own = |(c, _): (&Captured, _)| Captured { holder: ctor, value: c.value };
+                    value.and_then(|v| l.lifted.secondary_params.get(&own(v)).copied())
                 }
             };
             let Some(own) = own else {

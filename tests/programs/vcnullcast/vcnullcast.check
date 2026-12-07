@@ -1,0 +1,19 @@
+gadt: Meter(3.0)
+gadt other: Meter(-1.0)
+gadt unboxed null: Meter(0.0)
+gadt null: java.lang.NullPointerException
+single null: Meter(0.0)
+nested null: java.lang.NullPointerException
+nested: Meter(2.0)
+twice null: java.lang.NullPointerException
+via object null: Meter(0.0)
+generic null: Meter(0.0)
+any null: Meter(0.0)
+any string: java.lang.ClassCastException
+same: Meter(5.0)
+bounded: Meter(6.0)
+null literal: null
+null value: Meter(0.0)
+array null: null
+array: List(Meter(1.0))
+array element null: List(null)

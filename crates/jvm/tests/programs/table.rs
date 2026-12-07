@@ -235,6 +235,16 @@ pub const PROGRAMS: &[Program] = &[
         "catchnestedbinds",
         "catch cases binding a binding of `_`, on which dotty's backend crashes (upstream bug 59)",
     ),
+    program(
+        "structuralvalueclass",
+        "structuralvalueclass",
+        "value class results of reflective structural members box, which dotty leaves out (upstream bug 61)",
+    ),
+    program(
+        "boundnarrowing",
+        "boundnarrowing",
+        "members of a type parameter take the type a refinement of its bound narrows them to",
+    ),
     program("matches", "Matches", "matches run on the JVM"),
     program("manylambdas", "Manylambdas", "manylambdas run on the JVM"),
     program("lazyvals", "Lazyvals", "lazyvals run on the JVM"),
@@ -738,5 +748,20 @@ pub const PROGRAMS: &[Program] = &[
         "lambdaclassnames",
         "lambdaclassnames",
         "the full names of enums local to closures in their lookup methods' messages",
+    ),
+    program(
+        "structuralopaque",
+        "structuralopaque",
+        "extensions in an opaque type's companion apply to a structural member of that type",
+    ),
+    program(
+        "structuralnew",
+        "structuralnew",
+        "classes of an object read from a structural member are created without reading it",
+    ),
+    program(
+        "memberscope",
+        "memberscope",
+        "the implicit scope of a member: its prefix's for its singleton type, not for its value",
     ),
 ];

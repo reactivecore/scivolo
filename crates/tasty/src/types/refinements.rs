@@ -154,6 +154,13 @@ impl Universe {
     /// The info a refinement of `prefix`'s widened type gives term member `name`.
     pub fn term_refinement_named(&mut self, prefix: TypeId, name: NameId) -> Option<TypeId> {
         let t = self.widen(prefix);
+        self.term_refinement_of(prefix, t, name)
+    }
+
+    /// Finds the info a refinement of `t`, a type of `prefix`, gives term member `name`, the `this`
+    /// of a recursive refinement replaced by `prefix` (dotty's `substRecThis`): `=> t.A` for `a`
+    /// of `t: T` with `T <: AnyRef { type A; def a: A }`.
+    pub fn term_refinement_of(&mut self, prefix: TypeId, t: TypeId, name: NameId) -> Option<TypeId> {
         self.term_refinement_in(t, name, (prefix, Vec::new()))
     }
 

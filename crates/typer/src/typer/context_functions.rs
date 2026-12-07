@@ -6,7 +6,7 @@
 //! Context functions: a term expected to be one wrapped in a context closure (dotty's
 //! `makeContextualFunction`).
 
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::flags as f;
@@ -143,7 +143,7 @@ impl Typer<'_> {
 
     /// The context function type `t` is, a type variable's upper bound, dealiased, with its
     /// parameter types (dotty's `asContextFunctionType`); `Err` for one the subset leaves out.
-    fn as_context_function(&mut self, t: TypeId) -> Result<Option<(TypeId, Vec<TypeId>)>, &'static str> {
+    fn as_context_function(&mut self, t: TypeId) -> Result<Option<(TypeId, Vec<TypeId>)>, Refusal> {
         let t = self.var_upper(t);
         let d = self.u.dealias(t);
         if let Some((params, _)) = self.context_function_parts(d) {
@@ -156,7 +156,7 @@ impl Typer<'_> {
             Some((params, result)) if self.context_function_parts(result).is_none() => {
                 Ok(Some((d, params.into_iter().map(|(_, p)| p).collect())))
             }
-            Some(_) => Err("curried dependent context function type"),
+            Some(_) => Err(Refusal::gap("curried dependent context function type")),
             None => Ok(None),
         }
     }

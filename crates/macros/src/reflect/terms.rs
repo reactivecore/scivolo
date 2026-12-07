@@ -52,13 +52,13 @@ impl Host {
     }
 
     pub fn ref_(&mut self, s: SymbolId) -> Fallible<TNodeId> {
-        Ok(self.reflect().ref_(s)?)
+        self.reflect().ref_(s)
     }
 
     /// `Closure(meth, None)` of reference `meth` to a method.
     pub fn closure_of(&mut self, meth: TNodeId) -> Fallible<TNodeId> {
         let s = self.tpd.sym(meth).ok_or("Closure.apply of a term without a symbol")?;
-        Ok(self.reflect().closure_of(s)?)
+        self.reflect().closure_of(s)
     }
 
     pub fn ident_ref(&mut self, tpe: TypeId) -> Fallible<TNodeId> {
@@ -72,7 +72,7 @@ impl Host {
             && self.u.symbol(ps).kind != tasty::Kind::Package
         {
             let qual = self.ident_ref(p)?;
-            return Ok(self.reflect().select(qual, s)?);
+            return self.reflect().select(qual, s);
         }
         let local = self.u.symbol(s).owner.is_some_and(|o| self.u.symbol(o).kind.is_term());
         Ok(match local {
@@ -86,15 +86,15 @@ impl Host {
         let found = self.u.member_of_type(tpe, &name);
         let terms: Vec<_> = found.into_iter().filter(|&s| self.u.symbol(s).kind.is_term()).collect();
         let [m] = terms[..] else { return unsupported("Select.unique of no or an overloaded member") };
-        Ok(self.reflect().select(qual, m)?)
+        self.reflect().select(qual, m)
     }
 
     pub fn select(&mut self, qual: TNodeId, s: SymbolId) -> Fallible<TNodeId> {
-        Ok(self.reflect().select(qual, s)?)
+        self.reflect().select(qual, s)
     }
 
     pub fn applied_to_types(&mut self, fun: TNodeId, targs: Vec<TypeId>) -> Fallible<TNodeId> {
-        Ok(self.reflect().applied_to_types(fun, &targs)?)
+        self.reflect().applied_to_types(fun, &targs)
     }
 
     pub fn match_(&mut self, selector: TNodeId, cases: Vec<TNodeId>) -> TNodeId {
@@ -102,7 +102,7 @@ impl Host {
     }
 
     pub fn apply(&mut self, fun: TNodeId, args: Vec<TNodeId>) -> Fallible<TNodeId> {
-        Ok(self.reflect().apply(fun, &args)?)
+        self.reflect().apply(fun, &args)
     }
 
     pub fn typed(&mut self, expr: TNodeId, tpts: Vec<TNodeId>) -> Fallible<TNodeId> {
@@ -151,13 +151,13 @@ impl Host {
         let fills: HashMap<_, _> = self.hole_fills().into_iter().filter_map(|(h, f)| Some((h, f?))).collect();
         let filled = filled(&mut self.tpd, &fills, t);
         let owner = self.owner;
-        Ok(self.reflect().beta_reduce(filled, owner)?)
+        self.reflect().beta_reduce(filled, owner)
     }
 
     /// `Block` of the first of `trees` as its expression and the others as its statements.
     pub fn block(&mut self, trees: Vec<TNodeId>) -> Fallible<TNodeId> {
         let (&expr, stats) = trees.split_first().ok_or("Block.apply without its expression")?;
-        Ok(self.reflect().block(stats, expr)?)
+        self.reflect().block(stats, expr)
     }
 }
 

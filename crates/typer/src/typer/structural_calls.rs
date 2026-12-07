@@ -3,13 +3,16 @@
 //! Calls of structural methods, applied like methods and then rewritten to `applyDynamic`
 //! (dotty's `handleStructural` for method types).
 
+use super::implicits::has_stable_erasure;
 use super::{Pt, Typer};
 use crate::ctx::Ctx;
-use crate::defn::ARRAY;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, Span, TName, Tree};
-use tasty::{Binding, Type, TypeId};
+use tasty::{Binder, NameId, Type, TypeId};
+
+/// A parameter clause of a structural method: its binder and its parameters.
+type StructuralClause = (Binder, Vec<(NameId, TypeId)>);
 
 impl Typer<'_> {
     /// `qual.name` for structural method `name` of type `method`: a selection without a symbol
@@ -41,22 +44,10 @@ impl Typer<'_> {
         }
         let T::Select { qualifier: qual, name } = *self.tpd.tree(f) else { return tree };
         let span = self.tpd.span(tree);
-        let mut method = self.tpd.tpe(f);
-        let mut params = Vec::new();
-        while let Some((binder, ps, result)) =
-            self.u.method(method).map(|m| (m.binder, m.params.to_vec(), m.result))
-        {
-            for &(_, p) in &ps {
-                let owner = self.param_owner(p);
-                let p = self.without_false_deps(p, (binder, &ps), owner);
-                if self.mentions_params(p, binder, owner) || self.repeated_elem(p).is_some() {
-                    return self
-                        .unsupported_tree(span, "structural method of dependent or repeated parameters");
-                }
-                params.push(p);
-            }
-            method = result;
-        }
+        let params = match self.structural_params(self.tpd.tpe(f), (name, span), ctx) {
+            Ok(params) => params,
+            Err(error) => return error,
+        };
         clauses.reverse();
         let args: Vec<TNodeId> = clauses.concat();
         if args.len() != params.len() {
@@ -68,15 +59,15 @@ impl Typer<'_> {
         };
         let qual_tpe = self.zonk(self.tpd.tpe(qual));
         let with_classes = self.takes_class_ofs(qual_tpe);
+        if with_classes && !params.iter().all(|&p| has_stable_erasure(self, p)) {
+            return self.structural_error(name, span, "has a parameter type with an unstable erasure");
+        }
         let class_ofs = match with_classes {
-            true => match self.class_ofs(&params, self.tpd.span(f)) {
-                Some(class_ofs) => class_ofs,
-                None => {
-                    return self
-                        .unsupported_tree(span, "structural parameter of an array, value class or no class");
-                }
-            },
-            false => Vec::new(),
+            true => self.class_ofs(f, &params),
+            false => Some(Vec::new()),
+        };
+        let Some(class_ofs) = class_ofs else {
+            return self.unsupported_tree(span, "structural parameter of an array, value class or no class");
         };
         let text = self.text(name.name).to_owned();
         let (fun, literal) = self.structural_fun(qual, nme::APPLY_DYNAMIC, &text, self.tpd.span(f));
@@ -91,14 +82,78 @@ impl Typer<'_> {
         self.structural_cast(span, (qual, call), tpe, ctx)
     }
 
-    /// The method owning a parameter `t` refers to, if any.
-    fn param_owner(&mut self, t: TypeId) -> Option<tasty::SymbolId> {
+    /// Flattens the parameter types of all clauses of structural method `name` of type `method`
+    /// called at `span`; an error tree if a parameter is repeated, or if a parameter or the result
+    /// refers to a parameter, as `def get(x: String): x.type`, but not through an alias, as
+    /// `def get(y: C): y.S` of `class C { type S = String }` (dotty's `isDependentMethod`).
+    fn structural_params(
+        &mut self,
+        mut method: TypeId,
+        (name, span): (TName, Span),
+        ctx: Ctx,
+    ) -> Result<Vec<TypeId>, TNodeId> {
+        let (mut params, mut clauses) = (Vec::new(), Vec::new());
+        while let Some((binder, ps, result)) =
+            self.u.method(method).map(|m| (m.binder, m.params.to_vec(), m.result))
+        {
+            clauses.push((binder, ps.clone()));
+            for &(_, p) in &ps {
+                if self.repeated_elem(p).is_some() {
+                    return Err(self.unsupported_tree(span, "structural method of repeated parameters"));
+                }
+                let Some(p) = self.without_deps(p, &clauses, ctx) else {
+                    return Err(self.dependent_structural(name, span));
+                };
+                params.push(p);
+            }
+            method = result;
+        }
+
+        if self.without_deps(method, &clauses, ctx).is_none() {
+            return Err(self.dependent_structural(name, span));
+        }
+        Ok(params)
+    }
+
+    /// Dealiases the references of `t` to the parameters of `clauses`, as `y.S` to `String`;
+    /// `None` if one remains (dotty's `TrueDeps`).
+    fn without_deps(&mut self, mut t: TypeId, clauses: &[StructuralClause], ctx: Ctx) -> Option<TypeId> {
+        let owner = self.param_owner(t, ctx.owner);
+        for (binder, ps) in clauses {
+            t = self.without_false_deps(t, (*binder, ps), owner);
+            if self.mentions_params(t, *binder, owner) {
+                return None;
+            }
+        }
+        Some(t)
+    }
+
+    /// Reports structural method `name` called at `span` as one whose parameters or result
+    /// depend on its parameters, and returns an error tree.
+    fn dependent_structural(&mut self, name: TName, span: Span) -> TNodeId {
+        self.structural_error(name, span, "has a method type with inter-parameter dependencies")
+    }
+
+    /// Reports structural method `name` called at `span` as not allowed for `reason`, as
+    /// `def put(x: T): Int` of a type parameter `T` or `def get(x: String): x.type`, and returns
+    /// an error tree.
+    fn structural_error(&mut self, name: TName, span: Span, reason: &str) -> TNodeId {
+        let text = self.text(name.name);
+        self.error_at(span, format!("Structural access not allowed on method {text} because it {reason}"));
+        self.error_tree(span)
+    }
+
+    /// The method owning a parameter `t` refers to, if any, but a method enclosing `site`, as `f`
+    /// of `t` in `t.A` of `def f[T <: AnyRef { type A; def id(x: A): A }](t: T) = t.id(…)`.
+    fn param_owner(&mut self, t: TypeId, site: tasty::SymbolId) -> Option<tasty::SymbolId> {
         let mut owner = None;
         self.u.map_type(t, &mut |u, part| {
             if let Some(s) = u.sym_of(part)
                 && u.symbol(s).kind == tasty::Kind::Param
+                && let Some(o) = u.symbol(s).owner
+                && !crate::sealed::is_contained_in(u, site, o)
             {
-                owner = owner.or(u.symbol(s).owner);
+                owner = owner.or(Some(o));
             }
             None
         });
@@ -110,62 +165,6 @@ impl Typer<'_> {
         let spans: Vec<Span> = self.dynamic.structural.iter().map(|&s| self.tpd.span(s)).collect();
         if let Some(&span) = spans.iter().min_by_key(|s| (s.start(), s.end())) {
             self.unsupported_at(span, "structural method applied through another tree");
-        }
-    }
-
-    /// Whether the `applyDynamic` of `qual_tpe` takes the parameter classes after the name,
-    /// `(name: String, paramClasses: Class[?]*)` (dotty's `addClassOfs`).
-    fn takes_class_ofs(&mut self, qual_tpe: TypeId) -> bool {
-        let class = self.resolve_full_name("java.lang.Class", true);
-        let members = self.type_members(qual_tpe, nme::APPLY_DYNAMIC);
-        members.into_iter().any(|m| {
-            let info = self.u.member_info(qual_tpe, m);
-            let Some(Binding { params: &[_, (_, p)], .. }) = self.u.method(info) else { return false };
-            self.repeated_elem(p).is_some_and(|e| self.u.class_symbol(e) == class)
-        })
-    }
-
-    /// The untyped `classOf[C]` of the classes parameter types `params` erase to; `None` if one
-    /// is an array, a value class or erases to no class.
-    fn class_ofs(&mut self, params: &[TypeId], at: Span) -> Option<Vec<NodeId>> {
-        let at = at.end_pos();
-        let class_class = self.resolve_full_name("java.lang.Class", true)?;
-        let mut elems = Vec::new();
-        for &p in params {
-            let widened = self.u.widen(p);
-            let dealiased = self.u.dealias(widened);
-            let dealiased = self.u.refinement_dealiased(dealiased);
-            let dealiased = self.u.dealias(dealiased);
-            let dealiased = match *self.u.ty(dealiased) {
-                Type::Rec(_, t) => t,
-                _ => dealiased,
-            };
-            let (dealiased, _) = self.u.without_refinements(dealiased);
-            if self.types().class_args(dealiased, ARRAY).is_some() || self.is_value_class_type(dealiased) {
-                return None;
-            }
-            let class = self.u.erased_class(dealiased)?;
-            let erased = crate::defn::type_ref(self.u, class);
-            let tpe = crate::defn::applied(self.u, class_class, vec![erased]);
-            let literal = self.tpd.node(T::ClassLiteral { tpe: erased }, at, Some(tpe), None);
-            elems.push(self.spliced(literal));
-        }
-        Some(elems)
-    }
-
-    /// Marks the element type of the `classOf` sequence of `applyDynamic` call `call` written,
-    /// as dotty's `addClassOfs` gives it.
-    fn written_class_ofs(&mut self, call: TNodeId) {
-        let mut f = call;
-        while let T::Apply { fun, args } = *self.tpd.tree(f) {
-            if let [_, seq] = *self.tpd.items(args)
-                && let T::Typed { expr, .. } = *self.tpd.tree(seq)
-                && let T::SeqLiteral { elemtpt, .. } = *self.tpd.tree(expr)
-                && !matches!(self.tpd.tree(fun), T::Apply { .. })
-            {
-                self.tpd.get_mut(elemtpt).tree = T::TypeTree { inferred: false };
-            }
-            f = fun;
         }
     }
 

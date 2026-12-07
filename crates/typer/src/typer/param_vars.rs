@@ -3,7 +3,7 @@
 //! The type variables of an application instantiated before its implicit arguments are searched
 //! (dotty's `tvarsInParams` and `instantiateSelected`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::{TypeId, TypeVars, VarId};
 
@@ -13,7 +13,7 @@ impl Typer<'_> {
     /// `params` or in the instances of those instantiated (`Inv[X]` of `T` in `sh(new Inv(1))` of
     /// `def sh[T](t: T)(using Show[T])`): minimized if they have a lower bound, else maximized if
     /// they have an upper bound.
-    pub fn instantiate_param_vars(&mut self, tree: TNodeId, params: &[TypeId]) -> Result<(), &'static str> {
+    pub fn instantiate_param_vars(&mut self, tree: TNodeId, params: &[TypeId]) -> Result<(), Refusal> {
         let mut bound = Vec::new();
         self.bound_vars(tree, &mut bound);
         let mut selected = Vec::new();
@@ -26,7 +26,7 @@ impl Typer<'_> {
 
     /// Instantiates the variables of `selected` that occur in `p` as `instantiate_param_vars`
     /// does; whether it instantiated one.
-    fn instantiate_selected(&mut self, p: TypeId, selected: &[VarId]) -> Result<bool, &'static str> {
+    fn instantiate_selected(&mut self, p: TypeId, selected: &[VarId]) -> Result<bool, Refusal> {
         let mut instantiated = false;
         for v in self.open_vars(p) {
             if !selected.contains(&v) || self.constraint.instance(v).is_some() {

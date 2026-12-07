@@ -118,9 +118,11 @@ extractors	passed
 fib	passed		
 fieldlambdas	passed		
 fieldvarhandles	passed		
+finalvalfold	passed		
 formats	passed		
 forwardaliases	passed		
 functionsxxl	passed		
+gadtprimcast	passed		
 gadtviewmember	passed		
 gcstress	passed		
 genericarrays	passed		
@@ -240,6 +242,8 @@ objects	passed
 objectvarlambda	passed		
 ofdims	passed		
 opaquealiases	passed		
+opaqueclassof	passed		
+opaqueclassofinline	passed		
 opaqueinlines	passed		
 opaquematch	passed		
 opaqueprefix	passed		
@@ -322,6 +326,7 @@ staticvallambdas	passed
 stopped	unsupported at run time		single-threaded executables (ADR 0028)
 strings	passed		
 structural	not compiled		#175 (dynmethod)
+structuralopaques	not compiled		#175 (dynmethod)
 subcases	passed		
 subpatterns	passed		
 superargs	passed		
@@ -371,6 +376,9 @@ valueornothing	passed
 valuepatterns	passed		
 varargs	passed		
 varargsforwarders	passed		
+vcascription	passed		
+vccaptured	passed		
+vcnullcast	passed		
 viewapply	passed		
 wildcardmembers	passed		
 wildcardvars	passed		

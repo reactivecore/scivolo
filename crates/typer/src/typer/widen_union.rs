@@ -3,15 +3,15 @@
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 //! Unions of inferred types joined (dotty's `widenUnion`).
 
-use super::Typer;
 use super::type_ops::TypeOps;
+use super::{Refusal, Typer};
 use tasty::{Type, TypeId, TypeVars};
 
 impl Typer<'_> {
     /// `t` with top-level soft unions joined, hard ones simplified, type variables constrained to
     /// simplify them, under explicit nulls a top-level `| Null` kept (dotty's `widenUnion`); the
     /// unit's type members the parts name are completed first.
-    pub fn widen_union(&mut self, t: TypeId) -> Result<TypeId, &'static str> {
+    pub fn widen_union(&mut self, t: TypeId) -> Result<TypeId, Refusal> {
         let w = self.types().widened(t);
         if !self.explicit_nulls || !matches!(self.u.ty(w), Type::Or(..)) {
             return self.widen_union_without_null(t);
@@ -30,7 +30,7 @@ impl Typer<'_> {
         Ok(self.u.intern_type(Type::Or(wide, null, soft)))
     }
 
-    fn widen_union_without_null(&mut self, t: TypeId) -> Result<TypeId, &'static str> {
+    fn widen_union_without_null(&mut self, t: TypeId) -> Result<TypeId, Refusal> {
         let t = self.types().widened(t);
         Ok(match *self.u.ty(t) {
             Type::And(a, b) => {
@@ -109,8 +109,8 @@ impl TypeOps<'_> {
 
     /// The join of union `t`; an error where it is not known, or intersects a function class and
     /// `t` refers to type variables.
-    fn join(&mut self, t: TypeId) -> Result<TypeId, &'static str> {
-        let joined = self.u.join(t).ok_or("union widening")?;
+    fn join(&mut self, t: TypeId) -> Result<TypeId, Refusal> {
+        let joined = self.u.join(t).ok_or(Refusal::gap("union widening"))?;
         if !matches!(self.u.ty(joined), Type::And(..)) || !self.u.has_var(t) {
             return Ok(joined);
         }
@@ -125,7 +125,7 @@ impl TypeOps<'_> {
                 _ => continue,
             };
             if self.u.class_symbol(tycon).is_some_and(|c| self.u.full_name(c).starts_with("scala.Function")) {
-                return Err("union widening to a function class");
+                return Err(Refusal::gap("union widening to a function class"));
             }
         }
         Ok(joined)

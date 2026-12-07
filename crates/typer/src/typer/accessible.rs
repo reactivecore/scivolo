@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/core/SymDenotations.scala
 //! Whether a member is accessible (dotty's `isAccessibleFrom`, `accessBoundary`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::protected_access::host_for_accessor_of;
 use names::nme;
@@ -177,7 +177,7 @@ impl Typer<'_> {
         qual_tpe: TypeId,
         new: bool,
         ctx: Ctx,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         let flags = self.u.symbol(sym).flags;
         if !(flags.has(PROTECTED) || flags.has(PROTECTEDqualified))
             || matches!(self.u.ty(qual_tpe), Type::This(_) | Type::Super(..))
@@ -201,6 +201,6 @@ impl Typer<'_> {
         let super_call = new
             && self.u.symbol(sym).name == nme::CONSTRUCTOR
             && self.super_call_class(ctx).zip(parent).is_some_and(|(c, p)| self.u.derives_from(c, p));
-        if super_call { Ok(()) } else { Err("protected member through a path") }
+        if super_call { Ok(()) } else { Err(Refusal::gap("protected member through a path")) }
     }
 }

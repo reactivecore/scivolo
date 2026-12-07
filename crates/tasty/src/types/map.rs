@@ -2,6 +2,7 @@
 
 use super::{ParamList, Type, TypeId};
 use crate::Universe;
+use crate::tags::CLASSconst;
 
 /// The full-name prefix of capture checking's annotation classes (`retains`, `retainsByName`,
 /// `retainsCap`).
@@ -114,7 +115,8 @@ impl Universe {
     /// `t` with every part for which `f` gives a replacement replaced, outermost parts first;
     /// the other parts are rebuilt from their mapped children, an application whose constructor
     /// became a type lambda beta-reduced, one whose constructor became `Nothing` `Nothing`, a union
-    /// or intersection of one type twice that type mapped.
+    /// or intersection of one type twice that type mapped, a `classOf[T]` constant whose `T`
+    /// changes `Class[T]` mapped (dotty's `TypeMap` of a class `ConstantType`).
     pub fn map_type(&mut self, t: TypeId, f: &mut dyn FnMut(&mut Self, TypeId) -> Option<TypeId>) -> TypeId {
         if let Some(r) = f(self, t) {
             return r;
@@ -207,6 +209,11 @@ impl Universe {
             }
             Type::MatchCase(p, b) => Type::MatchCase(m(self, p), m(self, b)),
             Type::Wildcard(Some(b)) => Type::Wildcard(Some(m(self, b))),
+            Type::Constant(CLASSconst, bits) => {
+                let class = TypeId(bits as u32);
+                let mapped = m(self, class);
+                return if mapped == class { t } else { self.class_type(mapped) };
+            }
             Type::Skolem(_, info) => {
                 let mapped = m(self, info);
                 return if mapped == info { t } else { self.fresh_skolem(mapped) };

@@ -38,6 +38,9 @@ pub fn unwrapped(l: &mut Lower, rhs: TNodeId, value: SymbolId, tpe: TypeId) -> T
         }
         _ => {
             let span = l.tpd.span(rhs);
+            let class = l.u.symbol(value).owner.expect("a value class's value's owner");
+            let class = type_ref(l.u, class);
+            let rhs = super::adapt::unboxed_ascribed(l, rhs, class, span);
             let t = l.select(rhs, value, span);
             l.tpd.get_mut(t).tpe = Some(tpe);
             t

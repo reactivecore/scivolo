@@ -50,6 +50,12 @@ const CASES: &[(&str, &str)] = &[
         "type tests of this.type of value classes",
     ),
     (
+        "import scala.reflect.Selectable.reflectiveSelectable\nclass Outer { class In }\n\
+         object O { val o = new Outer\n\
+         def f(r: AnyRef { def single: o.type }, x: Any) = x match { case _: r.single.In => 1; case _ => 0 } }",
+        "type tests of an inner class through this prefix",
+    ),
+    (
         "class V(val n: Int) extends AnyVal { def f(x: Any) = x.isInstanceOf[this.type] }",
         "type tests of this.type of value classes",
     ),
@@ -114,19 +120,16 @@ const CASES: &[(&str, &str)] = &[
     ),
     (
         "import scala.reflect.Selectable.reflectiveSelectable\n\
-         trait C { type T; type A <: AnyRef { def get: T } }\n\
-         object O { def f(c: C)(a: c.A): c.T = a.get }",
-        "structural member of a bound referring to a path or itself",
+         class Meter(val v: Double) extends AnyVal\n\
+         object O { def f(h: { def g(x: Meter): Int }) = h.g(Meter(1.0)) }",
+        "structural parameter of an array, value class or no class",
     ),
     (
         "import scala.reflect.Selectable.reflectiveSelectable\n\
-         object O { def f[T <: AnyRef { type A; def a: A; def id(x: A): A }](t: T) = t.id(t.a) }",
-        "structural member of a bound referring to a path or itself",
-    ),
-    (
-        "import scala.reflect.Selectable.reflectiveSelectable\n\
-         object O { def g[T <: AnyRef { val v: Int }](t: T) = t.v }",
-        "structural value of a type parameter's bound",
+         class Meter(val v: Double) extends AnyVal\n\
+         object Opq { opaque type M = Meter; def m: M = Meter(2.0) }\n\
+         object O { def f(h: { def g(x: Opq.M): Int }) = h.g(Opq.m) }",
+        "structural parameter of an array, value class or no class",
     ),
     (
         "trait M { def m: Int }\n\

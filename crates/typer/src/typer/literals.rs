@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Literals and their types (dotty's `typedLiteral`).
 
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
 use names::nme;
@@ -90,7 +90,7 @@ impl Typer<'_> {
         (digits, kind): (&str, NumberKind),
         pt: TypeId,
         ctx: Ctx,
-    ) -> Result<Option<TNodeId>, &'static str> {
+    ) -> Result<Option<TNodeId>, Refusal> {
         let target = self.u.dealias(pt);
         let value = !matches!(
             self.u.ty(target),
@@ -105,13 +105,14 @@ impl Typer<'_> {
             NumberKind::Decimal => "scala.util.FromDigits$.Decimal",
             NumberKind::Floating => "scala.util.FromDigits$.Floating",
         };
-        let class = self.resolve_full_name(class, true).ok_or("generic number literal without FromDigits")?;
+        let class = self.resolve_full_name(class, true);
+        let class = class.ok_or(Refusal::gap("generic number literal without FromDigits"))?;
         let wanted = crate::defn::applied(self.u, class, vec![target]);
         let span = self.ast.span(id);
         let arg = match self.implicit_arg(wanted, span.start_pos(), ctx, 0) {
             Ok(arg) => arg,
             Err(r) if r.is_misfit() => return Ok(None),
-            Err(r) => return Err(r.text),
+            Err(r) => return Err(r),
         };
         let pattern = ctx.mode.is(Mode::PATTERN);
         let ctx = ctx.with_mode(ctx.mode.without(Mode::PATTERN));

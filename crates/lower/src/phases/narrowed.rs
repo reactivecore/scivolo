@@ -28,10 +28,11 @@ pub fn home(l: &Lower, class: SymbolId, f: &Function) -> SymbolId {
 /// (dotty's `computeLogicOwners`).
 pub fn narrow(l: &Lower, class: SymbolId, functions: &mut [Function]) {
     let proxies: FxHashMap<SymbolId, SymbolId> = l
+        .lifted
         .trait_methods
         .iter()
         .filter(|&(&m, _)| l.u.symbol(m).owner == Some(class))
-        .flat_map(|(_, (_, pairs))| pairs.iter().map(|&(v, p)| (p, v)))
+        .flat_map(|(_, m)| m.params.iter().map(|p| (p.param, p.value)))
         .collect();
     let traits = enclosing_traits(l, class);
     for f in functions {
@@ -39,7 +40,7 @@ pub fn narrow(l: &Lower, class: SymbolId, functions: &mut [Function]) {
             subtrees(l.tpd, f.def).into_iter().filter_map(|t| l.tpd.sym(t).and_then(|s| proxies.get(&s)));
         let outermost = |&v: &SymbolId| traits.iter().rposition(|&t| !within(l, v, t)).unwrap_or(0);
         let into = values.map(outermost).min().map(|i| traits[i]);
-        f.into = l.narrowed.get(&f.sym).copied().or(into);
+        f.into = l.lifted.narrowed.get(&f.sym).copied().or(into);
     }
 }
 
@@ -73,7 +74,10 @@ pub fn narrow_logic_owner(l: &Lower, f: &mut Function, c: SymbolId) -> bool {
 
 /// Whether `o` is a non-static, non-local class enclosing `class` before lifting.
 pub fn enclosing_instance(l: &Lower, class: SymbolId, o: SymbolId) -> bool {
-    l.u.is_class(o) && !l.u.is_static_owner(o) && !l.local_classes.contains_key(&o) && encloses(l, o, class)
+    l.u.is_class(o)
+        && !l.u.is_static_owner(o)
+        && !l.lifted.local_classes.contains_key(&o)
+        && encloses(l, o, class)
 }
 
 /// Whether `class` is in packages and objects only before lifting, not in a method, value or
@@ -93,7 +97,7 @@ fn enclosing_traits(l: &Lower, class: SymbolId) -> Vec<SymbolId> {
     let mut out = vec![class];
     while let Some(owner) = original_owner(l, out[out.len() - 1]).filter(|&o| is_term(l, o)) {
         let enclosing = enclosing_class(l, owner);
-        if !l.u.is_trait(enclosing) || !l.local_classes.contains_key(&enclosing) {
+        if !l.u.is_trait(enclosing) || !l.lifted.local_classes.contains_key(&enclosing) {
             break;
         }
         out.push(enclosing);
@@ -111,13 +115,13 @@ fn enclosing_traits(l: &Lower, class: SymbolId) -> Vec<SymbolId> {
 /// the function it is created in.
 pub fn check(l: &mut Lower, class: SymbolId, functions: &mut [Function]) -> Result<()> {
     let outside = |f: &Function| f.into.is_some_and(|c| c != class);
-    let reading = |l: &Lower, f: &Function| outside(f) && l.narrowed.contains_key(&f.sym);
+    let reading = |l: &Lower, f: &Function| outside(f) && l.lifted.narrowed.contains_key(&f.sym);
     let staying: Vec<usize> =
         (0..functions.len()).filter(|&i| functions[i].this && reading(l, &functions[i])).collect();
     let narrowed: Vec<usize> =
         (0..functions.len()).filter(|&i| !staying.contains(&i) && reading(l, &functions[i])).collect();
     let reads: Vec<_> =
-        functions.iter().map(|f| l.narrowed_reads.remove(&f.sym).unwrap_or_default()).collect();
+        functions.iter().map(|f| l.lifted.narrowed_reads.remove(&f.sym).unwrap_or_default()).collect();
     if !staying.is_empty() && !narrowed.is_empty() {
         let uses = uses(l, functions);
         let related = |i: usize| narrowed.iter().any(|&j| reaches(&uses, i, j) || reaches(&uses, j, i));
@@ -129,7 +133,7 @@ pub fn check(l: &mut Lower, class: SymbolId, functions: &mut [Function]) -> Resu
         }
     }
     for &i in &staying {
-        l.narrowed.remove(&functions[i].sym);
+        l.lifted.narrowed.remove(&functions[i].sym);
         for &read in &reads[i] {
             through_outer(l, read)?;
         }

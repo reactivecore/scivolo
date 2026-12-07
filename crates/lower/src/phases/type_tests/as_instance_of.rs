@@ -4,7 +4,7 @@
 
 use super::primitive_conversion::{class_cast_exception, failed_conversion, primitive_conversion};
 use crate::definitions::type_ref;
-use crate::phases::adapt::{adapt, ascribed, converted, erased_type};
+use crate::phases::adapt::{adapt, converted, erased_type};
 use crate::phases::casts::{class_named, conforms, conforms_to_class_file, type_of};
 use crate::phases::mixin::is_jdk;
 use crate::{Lower, Result, unsupported};
@@ -12,7 +12,8 @@ use syntax::ast::Span;
 use tasty::{Erased, SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
-/// Cast `t` of `expr` to `target`: an ascription if `expr`'s type erases to `target`'s primitive,
+/// Cast `t` of `expr` to `target`: an ascription if `expr`'s type erases to `target`'s primitive
+/// or lowered `expr` already is one, as the GADT cast of `{ t.asInstanceOf[t.type & Int] }`,
 /// `expr` then `()` for `Unit` and a source cast to `BoxedUnit`, a conversion (else a
 /// `ClassCastException`) or a cast of the boxed value from a primitive or `Unit`,
 /// unboxing from a reference or `null` to a primitive, a `ClassCastException` for `Nothing`,
@@ -81,6 +82,9 @@ pub fn cast(l: &mut Lower, t: TNodeId, expr: TNodeId, tpt: TNodeId) -> Result<TN
         }
         (Erased::Prim(_) | Erased::Unit, _) | (_, Erased::Unit) => return refused(),
         (_, Erased::Prim(_)) if matches!(from, Erased::Class(_) | Erased::Array(_)) => adapt(l, expr, &to),
+        (_, Erased::Prim(_)) if from == to => {
+            l.tpd.node(Tree::Typed { expr, tpt }, Span::NONE, Some(target), None)
+        }
         (_, Erased::Prim(_)) => return refused(),
         (_, Erased::Nothing) if matches!(from, Erased::Class(_) | Erased::Array(_) | Erased::Null) => {
             throw_class_cast(l, expr)
@@ -150,12 +154,14 @@ fn this_class(l: &mut Lower, expr: TNodeId) -> Option<Erased> {
     Some(l.u.erase(tpe))
 }
 
-/// Cast `t` of `expr` to `tpt` where either is a value class: an ascription if `expr`'s class
-/// derives from `tpt`'s, the boxed primitive cast, the boxed value unboxed to a primitive,
-/// `expr` for `adapt` to unbox if `tpt` is a value class, else `t` on the boxed value.
+/// Cast `t` of `expr` to `tpt` where either is a value class: an ascription to the boxed class
+/// if the `innermost` expression's class derives from `tpt`'s, the boxed primitive cast, the
+/// boxed value unboxed to a primitive, `expr` for `adapt` to unbox if `tpt` is a value class,
+/// else `t` on the boxed value.
 fn value_cast(l: &mut Lower, t: TNodeId, expr: TNodeId, tpt: TNodeId) -> Result<TNodeId> {
     let target = l.u.widen(l.tpd.tpe(tpt));
-    let widened = l.u.widen(l.tpd.tpe(expr));
+    let found = l.tpd.tpe(innermost(l, expr));
+    let widened = l.u.widen(found);
     let (test, found) = (l.u.erase_boxed(target), l.u.erase_boxed(widened));
     let span = l.tpd.span(t);
     let derives = match (&found, &test) {
@@ -167,7 +173,8 @@ fn value_cast(l: &mut Lower, t: TNodeId, expr: TNodeId, tpt: TNodeId) -> Result<
     };
     if derives {
         let tpe = type_of(l, &test);
-        return Ok(ascribed(l, expr, tpe, Span::NONE));
+        let tpt = l.type_tree(tpe, Span::NONE);
+        return Ok(l.tpd.node(Tree::Typed { expr, tpt }, Span::NONE, Some(tpe), None));
     }
     let to_value = l.u.value_class(target).is_some();
     Ok(match (&found, &test) {
@@ -192,6 +199,15 @@ fn value_cast(l: &mut Lower, t: TNodeId, expr: TNodeId, tpt: TNodeId) -> Result<
             t
         }
     })
+}
+
+/// Finds the expression that gives `t` its type once dotty retypes blocks after the typer: the
+/// innermost result of nested blocks, as the GADT cast `{ t.asInstanceOf[t.type & C] }` typed `t.type`.
+fn innermost(l: &Lower, mut t: TNodeId) -> TNodeId {
+    while let Tree::Block { expr, .. } = *l.tpd.tree(t) {
+        t = expr;
+    }
+    t
 }
 
 /// `{ expr; () }` at `expr`'s span.

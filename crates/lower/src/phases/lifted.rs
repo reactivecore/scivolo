@@ -42,18 +42,18 @@ pub fn methods(l: &mut Lower, class: SymbolId, functions: &[Function]) -> Result
         if bunched {
             method.all_args = Some(super::bunched::define(l, method.sym));
         }
-        if l.local_lazy_accessors.contains(&f.sym) {
-            l.local_lazy_accessors.insert(method.sym);
+        if l.lazies.local_accessors.contains(&f.sym) {
+            l.lazies.local_accessors.insert(method.sym);
         }
         if let Some(owner) = l.u.symbol(f.sym).owner {
-            l.lifted_from.insert(method.sym, owner);
+            l.lifted.from.insert(method.sym, owner);
         }
         super::static_lifts::mark(l, method.sym, f);
         if l.u.symbol(f.sym).flags.has(ARTIFACT) && !l.is_bridge_closure(method.sym) {
             let flags = l.u.symbol(method.sym).flags.with(ARTIFACT);
             l.u.set_flags(method.sym, flags);
         }
-        l.lifted_to.insert(f.sym, method.sym);
+        l.lifted.to.insert(f.sym, method.sym);
         methods.push(method);
     }
     Ok(methods)

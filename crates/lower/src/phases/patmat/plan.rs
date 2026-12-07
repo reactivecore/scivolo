@@ -167,6 +167,7 @@ impl Translator<'_, '_> {
                 if !written && has_value_class_this(self.l, dealiased) {
                     return unsupported(span, "type tests of this.type of value classes");
                 }
+                self.check_outer_prefix(target, span)?;
                 let value = self.l.ident(scrutinee, Span::NONE);
                 let cast = self.cast(value, target);
                 let body = self.let_abstract(cast, None, |t, casted| {
@@ -187,7 +188,7 @@ impl Translator<'_, '_> {
                 let bound = self.l.tpd.sym(pat).expect("a bound symbol");
                 let value = self.l.ident(scrutinee, Span::NONE);
                 if let Some(own) = self.l.foreign_span(pat) {
-                    self.l.foreign_spans.insert(value, own);
+                    self.l.inlined.foreign.insert(value, own);
                 }
                 self.initializer.insert(bound, value);
                 self.spans.insert(bound, super::coord(span));

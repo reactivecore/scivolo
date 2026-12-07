@@ -51,6 +51,8 @@ pub fn intercept(l: &mut Lower, t: TNodeId) -> Result<()> {
         type_test(l, expr, target, in_match, span)?
     };
     if new != t {
+        let inlined_arg = new == expr && super::drop_inlined::is_inlined(l, expr);
+        let span = if inlined_arg { l.tpd.span(expr) } else { span };
         l.copy_node(t, new);
         l.tpd.get_mut(t).span = span;
     }
@@ -150,7 +152,7 @@ fn is_instance_of(
             return Ok(constant(l, expr, true));
         }
         let mut null = l.null_literal(Span::NONE);
-        if l.explicit_nulls {
+        if l.options.explicit_nulls {
             let object = l.u.class_ref(tasty::defn::OBJECT);
             let tpt = l.type_tree(object, Span::NONE);
             null = l.tpd.node(Tree::Typed { expr: null, tpt }, Span::NONE, Some(object), None);
