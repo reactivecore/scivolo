@@ -759,4 +759,9 @@ pub const PROGRAMS: &[Program] = &[
         "structuralnew",
         "classes of an object read from a structural member are created without reading it",
     ),
+    program(
+        "memberscope",
+        "memberscope",
+        "the implicit scope of a member: its prefix's for its singleton type, not for its value",
+    ),
 ];

@@ -122,6 +122,13 @@ impl Translator<'_, '_> {
         self.l.call(test, self.l.defs.and, &[outer_test])
     }
 
+    /// Tells whether the outer test of type pattern type `target` compares with a prefix whose
+    /// value is not known, as `r.single` of a structural member in `case i: r.single.In`.
+    pub fn has_unknown_outer_prefix(&mut self, target: TypeId) -> bool {
+        let Some(OuterTest::Is(pre)) = outer_test(self.l, target) else { return false };
+        self.prefix_value(pre).is_none()
+    }
+
     /// The value of singleton prefix `pre` in the match's owner: an object whose class encloses
     /// the owner, selected on a `this` or a package, by that class's `this` (dotty's `ref`).
     fn prefix_value(&mut self, pre: TypeId) -> Option<TNodeId> {

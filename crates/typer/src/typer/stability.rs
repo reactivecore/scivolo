@@ -58,14 +58,12 @@ impl Typer<'_> {
         }
     }
 
-    /// Whether `tree` is a stable path or an inlined call of a stable path type, as `quotes` of
-    /// `quotes.type` (dotty's `checkStable` in `typedSingletonTypeTree`).
+    /// Whether `tree` is a stable path or a reference of a stable path type, as an inlined call
+    /// `quotes` of `quotes.type` or `r.single` of a refinement member `def single: Units.type`
+    /// (dotty's `checkStable` in `typedSingletonTypeTree`).
     pub fn is_stable_reference(&mut self, tree: TNodeId) -> bool {
-        if matches!(self.tpd.tree(tree), T::Inlined { .. }) {
-            let tpe = self.tpd.tpe(tree);
-            return is_stable_path(self.u, tpe);
-        }
-        self.is_stable_path(tree)
+        let tpe = self.tpd.tpe(tree);
+        self.is_stable_path(tree) || is_stable_path(self.u, tpe)
     }
 
     /// Whether term `s` is not a method with parameters and its type is a stable path, as

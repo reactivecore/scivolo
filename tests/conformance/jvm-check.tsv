@@ -138,6 +138,7 @@ jvm/matchresultclass	same
 jvm/matchresults	same		
 jvm/maxinlines	same		
 jvm/memberarrays	same		
+jvm/memberscope	same
 jvm/namedarrayspread	differ	Test$.class	upstream bug 25 (case 3)
 jvm/namedshapes	same		
 jvm/namedthendefault	same		
