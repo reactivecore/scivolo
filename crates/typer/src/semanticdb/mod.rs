@@ -6,8 +6,10 @@
 
 //! The SemanticDB files of the sources (dotty's `ExtractSemanticDB`).
 
+mod overloads;
 mod proto;
 mod settings;
+mod symbols;
 
 use md5::{Digest, Md5};
 use proto::Message;
@@ -16,6 +18,7 @@ use std::path::{Component, Path, PathBuf};
 use syntax::source::SourceFile;
 
 pub use settings::Settings;
+pub use symbols::{SymbolNames, global_name, is_global};
 
 /// The `Schema` of the documents dotty writes, `SEMANTICDB4`.
 const SEMANTICDB4: i32 = 4;
