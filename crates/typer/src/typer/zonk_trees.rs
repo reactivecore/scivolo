@@ -19,7 +19,7 @@ impl Typer<'_> {
             let info = self.u.info(s);
             match self.fully_defined(info) {
                 Ok(info) => self.u.set_info(s, info),
-                Err(what) => refused.push((span, what)),
+                Err(what) => refused.push((span, what.text)),
             }
         }
 

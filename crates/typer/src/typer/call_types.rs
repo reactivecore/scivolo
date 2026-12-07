@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Inferencing.scala
 //! The types of a transparent inline call made fully defined before it expands.
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::{Type, TypeId, TypeVars};
 
@@ -10,7 +10,7 @@ impl Typer<'_> {
     /// Instantiates the type arguments of `call` (dotty's `isFullyDefined` with
     /// `ForceDegree.flipBottom` on `callTypeArgs`) and the type variables of its implicit
     /// arguments, then substitutes the instances in its types.
-    pub fn define_call_types(&mut self, call: TNodeId) -> Result<(), &'static str> {
+    pub fn define_call_types(&mut self, call: TNodeId) -> Result<(), Refusal> {
         let (mut t, mut implicit_args) = (call, Vec::new());
         loop {
             match *self.tpd.tree(t) {
@@ -34,7 +34,9 @@ impl Typer<'_> {
         }
         for a in implicit_args {
             if self.has_union_bounded_var(a) {
-                return Err("type variable bounded by an alias of a union in an implicit argument");
+                return Err(Refusal::gap(
+                    "type variable bounded by an alias of a union in an implicit argument",
+                ));
             }
             self.define_tree(a, true)?;
         }
@@ -65,7 +67,7 @@ impl Typer<'_> {
 
     /// Substitutes the instances of type variables in the types in `t`, instantiating the open
     /// ones if `force`; outside the subset if one stays open.
-    pub fn define_tree(&mut self, t: TNodeId, force: bool) -> Result<(), &'static str> {
+    pub fn define_tree(&mut self, t: TNodeId, force: bool) -> Result<(), Refusal> {
         let closure = self.tpd.sym(t).filter(|s| self.syms.closure_syms.contains(s));
         if let Some(tpe) = self.tpd.get(t).tpe {
             let tpe = self.defined_type(tpe, force)?;
@@ -82,14 +84,14 @@ impl Typer<'_> {
         Ok(())
     }
 
-    fn defined_type(&mut self, t: TypeId, force: bool) -> Result<TypeId, &'static str> {
+    fn defined_type(&mut self, t: TypeId, force: bool) -> Result<TypeId, Refusal> {
         if force {
             return self.fully_defined(t);
         }
         let t = self.zonk(t);
         match self.is_fully_defined(t) {
             true => Ok(t),
-            false => Err("type variable open at a transparent inline call"),
+            false => Err(Refusal::gap("type variable open at a transparent inline call")),
         }
     }
 }

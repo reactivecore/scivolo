@@ -20,7 +20,7 @@ impl Typer<'_> {
     ) -> Result<Option<TypeId>, &'static str> {
         if self.has_proto_wildcard(parent) {
             let [param] = params[..] else { return Err("underspecified single abstract method type") };
-            return self.partial_function_of(param, result).map(Some);
+            return self.partial_function_of(param, result).map(Some).map_err(|r| r.text);
         }
 
         let defined = self.is_fully_defined(parent);
@@ -30,7 +30,7 @@ impl Typer<'_> {
         if defined {
             return Ok(Some(parent));
         }
-        self.fully_defined_as(parent, true).map(Some)
+        self.fully_defined_as(parent, true).map(Some).map_err(|r| r.text)
     }
 
     /// Checks whether a closure of parameter types `params` and result `result`, if given,

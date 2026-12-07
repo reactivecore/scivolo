@@ -3,7 +3,7 @@
 //! Dependent function type trees `(x: A) => B` (dotty's `typedDependent`) and the dependent
 //! function types of closures.
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::ctx::{Ctx, Level};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
@@ -93,7 +93,7 @@ impl Typer<'_> {
         params: &[SymbolId],
         binder: Binder,
         checked: &[TypeId],
-    ) -> Result<Option<TypeId>, &'static str> {
+    ) -> Result<Option<TypeId>, Refusal> {
         let mut dependent = false;
         for (i, &t) in checked.iter().enumerate() {
             let t = self.zonk(t);
@@ -107,7 +107,7 @@ impl Typer<'_> {
             true => self
                 .dependent_function_of(function, params, binder, checked[0])
                 .map(Some)
-                .ok_or("dependent function type"),
+                .ok_or(Refusal::gap("dependent function type")),
             false => Ok(None),
         }
     }

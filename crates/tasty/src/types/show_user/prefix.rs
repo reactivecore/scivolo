@@ -118,7 +118,7 @@ impl Printer<'_> {
         prefix_text(path)
     }
 
-    /// Path `p`, a package, a value, a module or `this`.
+    /// Path `p`, a package, a value, a module, a module class or `this`.
     pub fn path(&mut self, p: TypeId) -> Path {
         match *self.u.ty(p) {
             Type::Package(s) => self.symbol_path(None, s),
@@ -138,11 +138,17 @@ impl Printer<'_> {
                 Some(cls) => self.this_path(cls),
                 None => self.path(c),
             },
-            _ => {
-                let shown = self.text(p, super::DOT);
-                Path { full: shown.clone(), shown }
-            }
+            Type::TypeRef(pp, _) => match self.u.class_symbol(p).filter(|&c| self.u.is_module_class(c)) {
+                Some(object) => self.symbol_path(Some(pp), object),
+                None => self.shown_path(p),
+            },
+            _ => self.shown_path(p),
         }
+    }
+
+    fn shown_path(&mut self, p: TypeId) -> Path {
+        let shown = self.text(p, super::DOT);
+        Path { full: shown.clone(), shown }
     }
 
     /// The path of symbol `s` through `prefix`, or else its owners.

@@ -6,7 +6,7 @@
 //! ..., xn)`, its impure prefix and arguments lifted into values before the function, its
 //! parameter types from the method unless a function type of that arity is expected.
 
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::{name_kinds, nme};
@@ -65,11 +65,11 @@ impl Typer<'_> {
         pt: Pt,
         xarity: usize,
         ctx: Ctx,
-    ) -> Result<TNodeId, &'static str> {
+    ) -> Result<TNodeId, Refusal> {
         let tpe = self.tpd.tpe(tree);
         let info = self.method_info(tpe).unwrap_or(tpe);
         let Type::Method { params, result, contextual: false, .. } = *self.u.ty(info) else {
-            return Err("method value");
+            return Err(Refusal::gap("method value"));
         };
         let params = self.u.params_of(params).to_vec();
         let repeated = params.last().is_some_and(|&(_, p)| self.repeated_elem(p).is_some());
@@ -140,7 +140,7 @@ impl Typer<'_> {
             let locals: Vec<SymbolId> = defs.iter().filter_map(|&d| self.tpd.sym(d)).collect();
             closure = self
                 .no_local_refs(closure, &locals, &[], pt)
-                .ok_or("method value of a type referring to a lifted prefix")?;
+                .ok_or(Refusal::gap("method value of a type referring to a lifted prefix"))?;
             let block_span = defs.iter().fold(whole, |s, &d| s.union(self.tpd.span(d)));
             let stats = self.tpd.list(&defs);
             closure = self.build().block(stats, closure, block_span.to_synthetic());

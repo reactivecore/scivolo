@@ -10,10 +10,21 @@ mod messages;
 use super::Typer;
 use super::variance_ops::{Checked, Misplaced, VarianceOps, is_unchecked_variance};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
 use syntax::ast::flags as f;
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{Binder, Kind, SymbolId, Type, TypeId};
+
+/// The variances learnt while typing a unit.
+#[derive(Default)]
+pub struct Variances {
+    /// The private variables assigned other than through their owner's `this` (dotty's
+    /// `AssignedNonLocally`).
+    assigned_non_locally: FxHashSet<SymbolId>,
+    /// The variances of the parameters of each alias's type lambda, once asked for; all +1 while
+    /// they are computed.
+    pub aliases: FxHashMap<Binder, Vec<i8>>,
+}
 
 /// One variance check of a typed unit: it finds each definition in a class whose type mentions a
 /// type parameter of the class where its variance does not allow it, as `def f(a: A)` in
@@ -43,9 +54,9 @@ impl Typer<'_> {
     /// its variance does not allow it, and each type lambda with variances its body breaks;
     /// refuses a definition whose check does not end, as dotty's recurses without end.
     pub fn check_variances(&mut self, root: TNodeId) {
-        let aliases = &mut self.alias_variances;
+        let aliases = &mut self.variances.aliases;
         let mut ops = VarianceOps { u: self.u, syms: &self.syms, aliases, followed: Vec::new() };
-        let mut check = VarianceCheck::new(&self.tpd, &self.assigned_non_locally);
+        let mut check = VarianceCheck::new(&self.tpd, &self.variances.assigned_non_locally);
         check.variances_in(&mut ops, root);
         let (errors, refused) = (check.errors, check.refused);
         for (span, msg) in errors {
@@ -67,7 +78,7 @@ impl Typer<'_> {
         let prefix = self.tpd.tpe(qualifier);
         let Some(owner) = self.u.symbol(var).owner else { return };
         if !self.is_privileged_prefix(prefix, owner) {
-            self.assigned_non_locally.insert(var);
+            self.variances.assigned_non_locally.insert(var);
         }
     }
 }

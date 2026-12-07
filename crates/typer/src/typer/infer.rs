@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Inferencing.scala
 //! Instantiating type variables (dotty's `instanceType`, `isFullyDefined`).
 
-use super::{Typer, Widen};
+use super::{Refusal, Typer, Widen};
 use tasty::{Type, TypeId, TypeVars, VarId};
 
 impl Typer<'_> {
@@ -12,11 +12,7 @@ impl Typer<'_> {
     /// after instantiating the type variables of its match aliases (dotty's `instanceType`); a
     /// member of an instantiated variable reduced through its refinement, dealiased if `forced`
     /// (`isFullyDefined`).
-    pub fn instance_type(
-        &mut self,
-        v: VarId,
-        (from_below, forced): (bool, bool),
-    ) -> Result<TypeId, &'static str> {
+    pub fn instance_type(&mut self, v: VarId, (from_below, forced): (bool, bool)) -> Result<TypeId, Refusal> {
         let (lo, hi) = self.constraint.bounds(v);
         let use_lower = from_below || self.open_vars(hi).contains(&v);
         let bound = self.with_refined_var_members(if use_lower { lo } else { hi }, forced);
@@ -32,21 +28,21 @@ impl Typer<'_> {
         }
         let widen = if self.constraint.is_hard(v) { Widen::Singletons } else { Widen::Unions };
         let bound = self.u.intern_type(Type::Var(v));
-        self.widen_inferred(inst, bound, widen)
+        self.widen_inferred(inst, bound, widen).map_err(Refusal::from)
     }
 
     /// Instantiates type variable `v` to its instance type, from its lower bound if `from_below`
     /// else its upper bound (dotty's `TypeVar.instantiate`). Refuses an instance that contains `v`,
     /// a union or intersection of type constructors (`List | Option`) and a singleton below another
     /// type variable.
-    pub fn instantiate_var(&mut self, v: VarId, from_below: bool) -> Result<(), &'static str> {
+    pub fn instantiate_var(&mut self, v: VarId, from_below: bool) -> Result<(), Refusal> {
         self.instantiate_var_as(v, from_below, false)
     }
 
     /// `instantiate_var`, `forced` as `instance_type` takes it; a forced instance is dealiased,
     /// keeping its annotations, as the constraint entry `isFullyDefined` leaves
     /// (`OrderingConstraint.replace`).
-    fn instantiate_var_as(&mut self, v: VarId, from_below: bool, forced: bool) -> Result<(), &'static str> {
+    fn instantiate_var_as(&mut self, v: VarId, from_below: bool, forced: bool) -> Result<(), Refusal> {
         let inst = self.instance_type(v, (from_below, forced))?;
         let hi = self.constraint.bounds(v).1;
         let hi = self.zonk(hi);
@@ -56,15 +52,17 @@ impl Typer<'_> {
             && let widened = self.widen_singletons(inst, false)
             && self.types().module_ref(widened) != inst
         {
-            return Err("singleton instance below another type variable");
+            return Err(Refusal::gap("singleton instance below another type variable"));
         }
         if self.open_vars(inst).contains(&v) {
-            return Err("type variable instantiated to a type containing it");
+            return Err(Refusal::gap("type variable instantiated to a type containing it"));
         }
         if let Type::And(a, b) | Type::Or(a, b, _) = *self.u.ty(inst)
             && (self.type_arity(a) > 0 || self.type_arity(b) > 0)
         {
-            return Err("type variable instantiated to an intersection or union of type constructors");
+            return Err(Refusal::gap(
+                "type variable instantiated to an intersection or union of type constructors",
+            ));
         }
 
         let inst = if forced { self.u.replacement(inst) } else { inst };
@@ -75,7 +73,7 @@ impl Typer<'_> {
     /// `t` with every type variable in it instantiated (dotty's `isFullyDefined` with
     /// `ForceDegree.flipBottom`): in the direction its declared bounds give (`instDecision`), else
     /// from below unless its lower bound is `Nothing`.
-    pub fn fully_defined(&mut self, t: TypeId) -> Result<TypeId, &'static str> {
+    pub fn fully_defined(&mut self, t: TypeId) -> Result<TypeId, Refusal> {
         self.fully_defined_as(t, false)
     }
 
@@ -83,21 +81,16 @@ impl Typer<'_> {
     /// variables of each pass without a direction by their variances at its start, one with a
     /// lower bound maximized where it occurs contravariantly, one without minimized where it
     /// occurs covariantly, or invariantly without upper bound.
-    pub fn fully_defined_as(&mut self, t: TypeId, bottom_ok: bool) -> Result<TypeId, &'static str> {
+    pub fn fully_defined_as(&mut self, t: TypeId, bottom_ok: bool) -> Result<TypeId, Refusal> {
         self.fully_defined_within(t, bottom_ok, usize::MAX)
     }
 
     /// `fully_defined`, the variables made from the `fresh`th on left open.
-    pub fn fully_defined_before(&mut self, t: TypeId, fresh: usize) -> Result<TypeId, &'static str> {
+    pub fn fully_defined_before(&mut self, t: TypeId, fresh: usize) -> Result<TypeId, Refusal> {
         self.fully_defined_within(t, false, fresh)
     }
 
-    fn fully_defined_within(
-        &mut self,
-        t: TypeId,
-        bottom_ok: bool,
-        fresh: usize,
-    ) -> Result<TypeId, &'static str> {
+    fn fully_defined_within(&mut self, t: TypeId, bottom_ok: bool, fresh: usize) -> Result<TypeId, Refusal> {
         for _ in 0..64 {
             let t = self.zonk(t);
             let mut open = Vec::new();
@@ -129,6 +122,6 @@ impl Typer<'_> {
                 self.instantiate_var_as(v, from_below, true)?;
             }
         }
-        Err("type variables")
+        Err(Refusal::gap("type variables"))
     }
 }

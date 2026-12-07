@@ -79,7 +79,7 @@ impl Typer<'_> {
                         continue;
                     }
                     let getter = (self.default_arg(f, (method, i), args_typed, ctx))
-                        .map_err(|what| if defaulted { what } else { MISSING_ARGUMENT })?;
+                        .map_err(|what| if defaulted { what.text } else { MISSING_ARGUMENT })?;
                     typed.push(self.adapt(getter, Pt::Type(formal), ctx));
                     continue;
                 }

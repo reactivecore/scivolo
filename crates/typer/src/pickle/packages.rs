@@ -55,7 +55,7 @@ impl TreePickler<'_> {
         let T::Ident { name } = *self.tpd.tree(id) else {
             return Err("an import selector that is not a name");
         };
-        self.buf.register_tree(id.index() as u32);
+        self.buf.register_tree(self.tree_key(id));
         self.byte(tag);
         self.name(&Name::utf8(self.names.text(name.name)));
         Ok(())

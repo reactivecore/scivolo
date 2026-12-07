@@ -86,7 +86,7 @@ fn any_function_parts(t: &mut Typer<'_>, tpe: TypeId) -> Option<FunctionParts> {
 /// `FunctionN[parts]` or `ContextFunctionN[parts]`, the last of `parts` the result type.
 fn function_n_of(t: &mut Typer<'_>, parts: Vec<TypeId>, contextual: bool) -> Result<TypeId, Refusal> {
     if !contextual {
-        return Ok(t.function_of(parts)?);
+        return t.function_of(parts);
     }
     let class = t.context_function_class(parts.len() - 1);
     let class = class.ok_or(Refusal::gap("context function of that arity"))?;

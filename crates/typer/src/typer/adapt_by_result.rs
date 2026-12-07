@@ -6,7 +6,7 @@
 
 use super::dependent_params::{clause_param, mentions_clause_params};
 use super::param_substitution::substituted;
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use tasty::{Binder, NameId, SymbolId, Type, TypeId, TypeVars};
 
 impl Typer<'_> {
@@ -71,7 +71,7 @@ impl Typer<'_> {
         meth: Option<SymbolId>,
         result: TypeId,
         pt: Pt,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         let Pt::Type(p) = pt else { return Ok(()) };
         let p = self.result_pt(meth, result, p);
         let defined = self.is_fully_defined(p);
@@ -105,7 +105,7 @@ impl Typer<'_> {
 
     /// Refuses implicit method type `result` under a `pt` with type variables whose result
     /// selects a type member only a refinement has.
-    pub fn refinement_result(&mut self, result: TypeId, pt: Pt) -> Result<(), &'static str> {
+    pub fn refinement_result(&mut self, result: TypeId, pt: Pt) -> Result<(), Refusal> {
         let Pt::Type(p) = pt else { return Ok(()) };
         let stripped = self.strip_implicit(result);
         if stripped == result || self.is_fully_defined(p) {
@@ -116,7 +116,9 @@ impl Typer<'_> {
             u.type_ref(part).is_some() && u.resolve_ref(part).is_none()
         });
         match found {
-            true => Err("implicit method result selecting a refinement member under type variables"),
+            true => {
+                Err(Refusal::gap("implicit method result selecting a refinement member under type variables"))
+            }
             false => Ok(()),
         }
     }

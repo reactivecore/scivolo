@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Identifiers (dotty's `typedIdent`) and the references they make.
 
-use super::imported_proxies::applied_name;
+use super::imported_proxies::{CONSTRUCTOR_PROXY, applied_name};
 use super::overloads::{AMBIGUOUS, NO_APPLICABLE, NO_SIZE, OVERLOADED_REFERENCE, Unchosen};
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
@@ -84,11 +84,11 @@ impl Typer<'_> {
                     Some(error) => error,
                     None => match self.unbound_in_checked_code(id, name, ctx) {
                         Some(error) => error,
-                        None => self.unsupported(id, &format!("unresolved name {text}")),
+                        None => self.unsupported(id, format!("unresolved name {text}")),
                     },
                 };
             }
-            Err("constructor proxy") if matches!(pt, Pt::Fun(_) | Pt::PolyFun(_)) => {
+            Err(CONSTRUCTOR_PROXY) if matches!(pt, Pt::Fun(_) | Pt::PolyFun(_)) => {
                 return self.proxy_ident(id, name, pt, ctx);
             }
             Err(what) => return self.unsupported(id, what),
