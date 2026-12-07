@@ -33,9 +33,11 @@ fn unannotated(u: &Universe, mut t: TypeId) -> TypeId {
     t
 }
 
-/// Whether `t` is a class type or made of them (`isConcrete` of dotty's `realizability`).
+/// Whether `t`, its match types reduced, is a class type or made of them (`isConcrete` of
+/// dotty's `realizability`).
 fn is_concrete(u: &mut Universe, t: TypeId) -> bool {
     let t = u.dealias(t);
+    let t = u.normalized(t);
     match *u.ty(t) {
         Type::Sym(_, s) => u.is_class(s),
         Type::TypeRef(..) => u.resolve_ref(t).is_some_and(|s| u.is_class(s)),
@@ -86,10 +88,14 @@ impl Typer<'_> {
 
     /// Casts `tree` to `pt` if it conforms to it only by the bounds of the cases being typed, as
     /// a case body `i: Int` returned for a `T` known to be `Int` (dotty's `gadtAdaptBranch`);
-    /// type variables constrained by the comparison without them first.
+    /// type variables constrained by the comparison without them first. Bounds a match type
+    /// reduction needs do not count, as for `e: Elem[T]` reducing to `Int` by them.
     pub fn gadt_adapted(&mut self, tree: TNodeId, pt: TypeId) -> TNodeId {
         let tpe = self.tpd.tpe(tree);
-        match self.gadt.narrowing(self.u) && !self.conforms_without_gadt(tpe, pt) && self.conforms(tpe, pt) {
+        let by_gadt = |t: &mut Self| {
+            !t.conforms_without_gadt(tpe, pt) && !t.u.is_subtype_gadt_unused_in(tpe, pt, &mut t.constraint)
+        };
+        match self.gadt.narrowing(self.u) && by_gadt(self) && self.conforms(tpe, pt) {
             true => self.gadt_cast(tree, pt),
             false => tree,
         }
@@ -147,9 +153,13 @@ impl Typer<'_> {
 impl Gadt {
     /// Replaces in `t` each symbol of the GADT constraint by its upper bound where it occurs
     /// covariantly, by its lower bound where contravariantly, not inside the bounds, as `Box[T]`
-    /// becomes `Box[Int]` for `T = Int` (dotty's `ApproximateGadtAccumulator`).
+    /// becomes `Box[Int]` for `T = Int`; a match alias's application as it is (dotty's
+    /// `ApproximateGadtAccumulator`).
     fn approximate(&self, u: &mut Universe, t: TypeId, variance: i8) -> TypeId {
-        let t = u.dealias(t);
+        let t = match u.dealias(t) {
+            d if u.is_match(d) => return t,
+            d => d,
+        };
         if let Some(s) = plain_type_ref(u, t)
             && variance != 0
             && u.gadt().contains(s)

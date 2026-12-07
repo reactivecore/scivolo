@@ -159,6 +159,7 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("javaenums", &["Col"]),
     ("summonedmirrors", &["S", "Summoned"]),
     ("skolems", &["Skolems"]),
+    ("gadtreductions", &["GadtMatches"]),
     ("patternbounds", &["Arity", "Kinds", "Nested"]),
     ("bindtwice", &["bindtwice"]),
     ("contextresults", &["ctxlib/ContextResults", "ctxlib/Holder"]),
@@ -241,7 +242,9 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// and an enum extending `java.lang.Enum` calls its constructor signed without the name and
 /// ordinal (javaenums.scala), and a skolem is shared by itself while pickled as its info, and the
 /// `@unchecked` of a sum mirror's `ordinal` has no position (summonedmirrors.scala), and types
-/// over two skolems with the same info are not shared (skolems.scala), and a type pattern's
+/// over two skolems with the same info are not shared (skolems.scala), and a value whose match
+/// type reduces only by a case's GADT bounds is not cast, but one conforming to a match type
+/// reducing by them is, to a target keeping a match alias (gadtreductions.scala), and a type pattern's
 /// variable has its class's or alias's parameter bounds as they are, seen from the pattern type's
 /// prefix (patternbounds.scala), of a type pattern's variable each annotated type argument
 /// takes the annotation tree of its own type tree (bindtwice.scala), and a method whose
