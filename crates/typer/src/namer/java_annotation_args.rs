@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Checking.scala
 
 use crate::tpd::{TNodeId, Tree as T};
-use crate::typer::Typer;
+use crate::typer::{Refusal, Typer};
 use names::nme;
 use syntax::ast::{NodeId, TName, Tree};
 use syntax::config::Migration;
@@ -60,7 +60,7 @@ impl Typer<'_> {
         &mut self,
         f: TNodeId,
         (method, n): (SymbolId, usize),
-    ) -> Option<Result<TNodeId, &'static str>> {
+    ) -> Option<Result<TNodeId, Refusal>> {
         if !self.is_java_annotation_constructor(method) {
             return None;
         }
@@ -69,7 +69,7 @@ impl Typer<'_> {
         let &(name, formal) = self.u.method(info)?.params.get(n)?;
         let name = self.u.name(name).to_owned();
         if !self.u.has_annotation_default(owner, &name) {
-            return Some(Err("missing argument of a Java annotation"));
+            return Some(Err(Refusal::gap("missing argument of a Java annotation")));
         }
         let underscore = TName { name: self.name(nme::WILDCARD), is_type: false };
         let span = self.tpd.span(f).to_synthetic();
