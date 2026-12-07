@@ -6,8 +6,8 @@
 //! Self definitions of classes, `self =>` and `this: S =>` (dotty's `selfInfo` in
 //! `completeConstructor`, `ClassInfo.givenSelfType`).
 
-use super::Typer;
 use super::capture_types::is_retains_like;
+use super::{Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
@@ -120,7 +120,7 @@ impl Typer<'_> {
 
     /// Refuses member `sym` selected through `prefix`, not a `this` or `super`, if its info refers
     /// through its owner's `this` to a self-type member that neither the owner nor `prefix` has.
-    pub fn check_self_members(&mut self, sym: SymbolId, prefix: Option<TypeId>) -> Result<(), &'static str> {
+    pub fn check_self_members(&mut self, sym: SymbolId, prefix: Option<TypeId>) -> Result<(), Refusal> {
         let (Some(prefix), Some(owner)) = (prefix, self.u.symbol(sym).owner) else { return Ok(()) };
         self.ensure_self(owner);
         let inside = self.u.this_of(prefix).is_some() || matches!(self.u.ty(prefix), Type::Super(..));
@@ -141,7 +141,7 @@ impl Typer<'_> {
         for (c, s) in parts {
             let inherited = self.u.symbol(s).owner.is_none_or(|o| self.u.derives_from(owner, o));
             if self.u.class_symbol(c) == Some(owner) && !inherited && !self.is_member_of(s, prefix) {
-                return Err("member of a self type seen from outside its class");
+                return Err(Refusal::gap("member of a self type seen from outside its class"));
             }
         }
         Ok(())

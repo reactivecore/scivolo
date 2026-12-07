@@ -86,7 +86,7 @@ fn any_function_parts(t: &mut Typer<'_>, tpe: TypeId) -> Option<FunctionParts> {
 /// `FunctionN[parts]` or `ContextFunctionN[parts]`, the last of `parts` the result type.
 fn function_n_of(t: &mut Typer<'_>, parts: Vec<TypeId>, contextual: bool) -> Result<TypeId, Refusal> {
     if !contextual {
-        return Ok(t.function_of(parts)?);
+        return t.function_of(parts);
     }
     let class = t.context_function_class(parts.len() - 1);
     let class = class.ok_or(Refusal::gap("context function of that arity"))?;
@@ -96,7 +96,7 @@ fn function_n_of(t: &mut Typer<'_>, parts: Vec<TypeId>, contextual: bool) -> Res
 /// `TupleN[elems]`, or `e1 *: … *: EmptyTuple` for none or more than 22 (dotty's `tupleType`).
 fn tuple_type(t: &mut Typer<'_>, elems: &[TypeId]) -> Result<TypeId, Refusal> {
     if elems.is_empty() || elems.len() > MAX_TUPLE_ARITY {
-        return Ok(t.nested_pairs(elems)?);
+        return t.nested_pairs(elems);
     }
     let name = format!("scala.Tuple{}", elems.len());
     let class = t.resolve_full_name(&name, true).ok_or(Refusal::gap("TupleN"))?;

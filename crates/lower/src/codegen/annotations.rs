@@ -112,8 +112,8 @@ impl Gen<'_, '_> {
     /// method it was made from.
     pub fn method_attrs(&mut self, m: SymbolId, attrs: Vec<Attr>) -> Vec<Attr> {
         let m = self.l.extensions.iter().find(|&(_, &e)| e == m).map_or(m, |(&method, _)| method);
-        let m = match self.l.lifted_from.contains_key(&m) {
-            true => self.l.lifted_to.iter().find(|&(_, &e)| e == m).map_or(m, |(&local, _)| local),
+        let m = match self.l.lifted.from.contains_key(&m) {
+            true => self.l.lifted.to.iter().find(|&(_, &e)| e == m).map_or(m, |(&local, _)| local),
             false => m,
         };
         self.annotated(m, attrs, true)

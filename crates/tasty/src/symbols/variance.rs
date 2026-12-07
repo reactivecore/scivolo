@@ -68,24 +68,24 @@ impl Universe {
     /// outside TASTy, declares.
     pub fn declare_variances(&mut self, binder: Binder, params: &[SymbolId]) {
         let variances = params.iter().map(|&p| variance(self.symbol(p).flags)).collect();
-        self.lambda_variances.insert(binder, variances);
+        self.outside.lambda_variances.insert(binder, variances);
     }
 
     /// Records `variances` as those type lambda `binder`, made outside TASTy, declares.
     pub fn declare_lambda_variances(&mut self, binder: Binder, variances: Vec<i8>) {
-        self.lambda_variances.insert(binder, variances);
+        self.outside.lambda_variances.insert(binder, variances);
     }
 
     /// Records type lambda `binder`, made outside TASTy, as one whose variances are structural
     /// (dotty's `HKTypeLambda` without declared variances, such as `[X] =>> F[X]`).
     pub fn declare_structural_lambda(&mut self, binder: Binder) {
-        self.structural_lambdas.insert(binder);
+        self.outside.structural_lambdas.insert(binder);
     }
 
     /// Whether type lambda `binder` was recorded by `declare_structural_lambda`, or is a
     /// `TYPELAMBDAtype` that is the alias or upper bound of bounds without variances after it.
     pub fn is_structural_lambda(&self, binder: Binder) -> bool {
-        if self.structural_lambdas.contains(&binder) {
+        if self.outside.structural_lambdas.contains(&binder) {
             return true;
         }
         let Some((ast, id)) = self.file_lambda(binder) else { return false };
@@ -112,7 +112,7 @@ impl Universe {
     /// or those of the parameters of a `LAMBDAtpt` over bounds (dotty's
     /// `isDeclaredVarianceLambda`); `None` where they are structural.
     pub fn declared_variances(&self, binder: Binder) -> Option<Vec<i8>> {
-        if let Some(v) = self.lambda_variances.get(&binder) {
+        if let Some(v) = self.outside.lambda_variances.get(&binder) {
             return Some(v.clone());
         }
         let Binder(file, addr) = binder;

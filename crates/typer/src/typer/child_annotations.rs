@@ -5,7 +5,7 @@
 //! The children of sealed classes (dotty's `children`) and the `@Child` annotations dotty's
 //! `Namer` gives them (`addChild`, `Annotation.Child`), for their TASTy.
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::defn::type_ref;
 use crate::sealed;
 use crate::tpd::{TNodeId, Tree as T};
@@ -24,7 +24,7 @@ impl Typer<'_> {
     pub fn with_child_annotations(
         &mut self,
         root: TNodeId,
-    ) -> Result<FxHashMap<SymbolId, Vec<TNodeId>>, &'static str> {
+    ) -> Result<FxHashMap<SymbolId, Vec<TNodeId>>, Refusal> {
         let mut out = self.syms.annotations.clone();
         self.add_child_annotations(root, &mut out)?;
         Ok(out)
@@ -36,7 +36,7 @@ impl Typer<'_> {
     pub fn record_quote_child_annotations(&mut self) -> Result<(), (Span, &'static str)> {
         for body in std::mem::take(&mut self.quote_bodies) {
             let mut out = FxHashMap::default();
-            self.add_child_annotations(body, &mut out).map_err(|what| (self.tpd.span(body), what))?;
+            self.add_child_annotations(body, &mut out).map_err(|what| (self.tpd.span(body), what.text))?;
             for (s, annots) in out {
                 if self.tpd.quote_annotations(s).is_none() {
                     self.tpd.set_quote_annotations(s, annots);
@@ -52,7 +52,7 @@ impl Typer<'_> {
         &mut self,
         root: TNodeId,
         out: &mut FxHashMap<SymbolId, Vec<TNodeId>>,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         let mut todo = vec![root];
         while let Some(t) = todo.pop() {
             todo.extend(self.tpd.children(t).iter().rev());
@@ -97,17 +97,19 @@ impl Typer<'_> {
     /// library, the children its TASTy names. For the copy of a local sealed class an inlined
     /// call made, the copies of the original's children, in their order (`check_copied_sums`
     /// refuses the mirrors of copies that lost children).
-    pub fn sealed_children(&mut self, s: SymbolId) -> Result<Vec<SymbolId>, &'static str> {
+    pub fn sealed_children(&mut self, s: SymbolId) -> Result<Vec<SymbolId>, Refusal> {
         if self.u.symbol(s).flags.has(ENUM) {
             return Ok(sealed::enum_cases(self.u, s));
         }
         let Some(&def) = self.syms.def_trees.get(&s) else {
             let Some(types) = self.u.decoded_children(s) else {
-                return self.typed_tree_children(s).ok_or("sum Mirror of a sealed class without TASTy");
+                return self
+                    .typed_tree_children(s)
+                    .ok_or(Refusal::gap("sum Mirror of a sealed class without TASTy"));
             };
             return types
                 .into_iter()
-                .map(|t| self.referenced(t).ok_or("sealed child outside the subset"))
+                .map(|t| self.referenced(t).ok_or(Refusal::gap("sealed child outside the subset")))
                 .collect();
         };
         let file = self.file_of(self.ast.span(def));
@@ -164,13 +166,13 @@ fn is_accessible_child(u: &Universe, c: SymbolId, parent: SymbolId) -> bool {
 }
 
 /// `new Child[c.type]()` of object or value `c`, `new Child[c]()` of class `c`, at `at`.
-fn child_annotation(t: &mut Typer, c: SymbolId, at: Span) -> Result<TNodeId, &'static str> {
+fn child_annotation(t: &mut Typer, c: SymbolId, at: Span) -> Result<TNodeId, Refusal> {
     let (pkg, name) = CHILD.rsplit_once('.').expect("a qualified name");
-    let package = t.u.package(pkg).ok_or("scala.annotation.internal missing")?;
+    let package = t.u.package(pkg).ok_or(Refusal::gap("scala.annotation.internal missing"))?;
     let classes = t.u.decls_named(package, name);
-    let class = classes.into_iter().find(|&s| t.u.is_class(s)).ok_or("Child missing")?;
+    let class = classes.into_iter().find(|&s| t.u.is_class(s)).ok_or(Refusal::gap("Child missing"))?;
     let ctor = t.u.decls_named(class, nme::CONSTRUCTOR).into_iter().next();
-    let ctor = ctor.ok_or("Child without a constructor")?;
+    let ctor = ctor.ok_or(Refusal::gap("Child without a constructor"))?;
     let tycon = type_ref(t.u, class);
     let child = type_ref(t.u, c);
     let applied = t.u.intern_applied(tycon, &[child]);

@@ -92,5 +92,5 @@ impl MirrorSynthesis {
 /// Builds the tuple type of `labels` as string literal types, e.g. `("x", "y")`.
 fn label_pairs(t: &mut Typer<'_>, labels: &[String]) -> Result<TypeId, Refusal> {
     let labels: Vec<TypeId> = labels.iter().map(|l| t.u.str_type(l)).collect();
-    Ok(t.nested_pairs(&labels)?)
+    t.nested_pairs(&labels)
 }

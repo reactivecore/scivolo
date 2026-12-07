@@ -5,15 +5,15 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Checks of references: access, values, `Local` members; the accessible members selected.
 
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use names::nme;
 use syntax::ast::flags as f;
 use syntax::config::Features;
 use tasty::{SymbolId, Type, TypeId};
 
-/// Why a reference to a member inaccessible where it is made is refused.
-pub const INACCESSIBLE_MEMBER: &str = "inaccessible member";
+/// The refusal of a reference to a member inaccessible where it is made.
+pub const INACCESSIBLE_MEMBER: Refusal = Refusal::gap("inaccessible member");
 
 impl Typer<'_> {
     /// Checks a reference to `sym` through `prefix` from `ctx`: accessible, and inside the subset
@@ -23,7 +23,7 @@ impl Typer<'_> {
         sym: SymbolId,
         prefix: Option<TypeId>,
         ctx: Ctx,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         if !self.is_accessible_from(sym, prefix, ctx) {
             return Err(INACCESSIBLE_MEMBER);
         }
@@ -36,7 +36,7 @@ impl Typer<'_> {
         sym: SymbolId,
         prefix: Option<TypeId>,
         ctx: Ctx,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         self.check_inline_reference(sym, ctx)?;
         self.check_self_members(sym, prefix)?;
         self.unset_local(sym, prefix, ctx)
@@ -50,16 +50,16 @@ impl Typer<'_> {
         name: syntax::ast::TName,
         pt: Pt,
         ctx: Ctx,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         let applied = matches!(pt, Pt::Fun(_) | Pt::PolyFun(_));
         if name.is_type || applied || ctx.mode.is(crate::ctx::Mode::QUALIFIER) {
             return Ok(());
         }
         if self.u.symbol(sym).kind == tasty::Kind::Package {
-            return Err("package used as a value");
+            return Err(Refusal::gap("package used as a value"));
         }
         if self.u.symbol(sym).flags.has(tasty::tags::OBJECT) && self.is_java_class_name(sym) {
-            return Err("object of a Java class used as a value");
+            return Err(Refusal::gap("object of a Java class used as a value"));
         }
         Ok(())
     }
@@ -127,7 +127,7 @@ impl Typer<'_> {
 
     /// Drops `Local` from member `sym` accessed through `prefix`, not its owner's `this`, from
     /// inside its access boundary, if it may lose it.
-    fn unset_local(&mut self, sym: SymbolId, prefix: Option<TypeId>, ctx: Ctx) -> Result<(), &'static str> {
+    fn unset_local(&mut self, sym: SymbolId, prefix: Option<TypeId>, ctx: Ctx) -> Result<(), Refusal> {
         if !prefix.is_some_and(|p| self.is_foreign_local(sym, p, ctx)) {
             return Ok(());
         }

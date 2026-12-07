@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Polymorphic function values `[T] => (x: T) => e` (dotty's `typedPolyFunctionValue`).
 
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{List, NodeId, Tree};
@@ -90,7 +90,7 @@ impl Typer<'_> {
         pt: Pt,
         tparams: &[SymbolId],
         (fun, n): (NodeId, usize),
-    ) -> Result<Pt, &'static str> {
+    ) -> Result<Pt, Refusal> {
         let Pt::Type(t) = pt else { return Ok(Pt::Any) };
         let dealiased = self.u.dealias(t);
         let Some(info) = self.u.poly_function_apply(dealiased) else { return Ok(Pt::Any) };
@@ -99,7 +99,7 @@ impl Typer<'_> {
         let Some(method) = self.u.method(result) else { return Ok(Pt::Any) };
         let (mb, restpe, formals) = (method.binder, method.result, method.params.to_vec());
         if params.len() != tparams.len() || formals.len() != n {
-            return Err("polymorphic function value of other arities than its expected type");
+            return Err(Refusal::gap("polymorphic function value of other arities than its expected type"));
         }
         let param_names: Vec<NameId> = formals.iter().map(|&(n, _)| n).collect();
         if self.mentions_clause_params(restpe, (mb, &param_names), None) {
@@ -110,7 +110,9 @@ impl Typer<'_> {
         let mut fun_args: Vec<TypeId> =
             formals.into_iter().map(|(_, p)| self.u.subst(p, binder, &names, &args)).collect();
         fun_args.push(self.u.subst(restpe, binder, &names, &args));
-        let Some(class) = self.function_class(n) else { return Err("function of that many parameters") };
+        let Some(class) = self.function_class(n) else {
+            return Err(Refusal::gap("function of that many parameters"));
+        };
         Ok(Pt::Type(self.u.intern_applied(class, &fun_args)))
     }
 }

@@ -3,7 +3,7 @@
 //! References that inlining makes outside the subset: calls the typer or the `inlining` phase
 //! would expand or reject, and references from inline bodies that need inline accessors.
 
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use tasty::SymbolId;
 use tasty::tags::{ERASED, INLINE, MACRO, PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified};
@@ -31,13 +31,13 @@ const TYPE_CHECKS: [&str; 2] = [
 impl Typer<'_> {
     /// Checks a reference to `sym` from `ctx`: not to a macro or an inline `scala.compiletime`
     /// operation.
-    pub fn check_inline_reference(&mut self, sym: SymbolId, ctx: Ctx) -> Result<(), &'static str> {
+    pub fn check_inline_reference(&mut self, sym: SymbolId, ctx: Ctx) -> Result<(), Refusal> {
         let flags = self.u.symbol(sym).flags;
         if flags.has(INLINE) && flags.has(MACRO) && self.macros.is_none() {
-            return Err("macro call");
+            return Err(Refusal::gap("macro call"));
         }
         if flags.has(INLINE) && self.u.is_deferred(sym) && self.enclosing_inline(ctx.owner).is_none() {
-            return Err("call of a deferred inline method");
+            return Err(Refusal::gap("call of a deferred inline method"));
         }
         if !flags.has(INLINE) {
             return Ok(());
@@ -49,7 +49,7 @@ impl Typer<'_> {
                 .is_some_and(|n| EXPANDED.contains(&n))
             && !TYPE_CHECKS.contains(&full.as_str())
         {
-            return Err("scala.compiletime operation");
+            return Err(Refusal::gap("scala.compiletime operation"));
         }
         Ok(())
     }
@@ -57,7 +57,7 @@ impl Typer<'_> {
     /// Checks a reference to `sym` against `pt` from `ctx`: not to `erasedValue` outside an
     /// inline method, applied constructor type or erased definition unless a value of an erased
     /// class is expected.
-    pub fn check_erased_reference(&mut self, sym: SymbolId, pt: Pt, ctx: Ctx) -> Result<(), &'static str> {
+    pub fn check_erased_reference(&mut self, sym: SymbolId, pt: Pt, ctx: Ctx) -> Result<(), Refusal> {
         if !crate::inlining::is_erased_value(self.u, sym)
             || self.enclosing_inline(ctx.owner).is_some()
             || ctx.mode.is(crate::ctx::Mode::CONSTRUCTOR_TYPE)
@@ -70,7 +70,7 @@ impl Typer<'_> {
         }
         match pt {
             Pt::Type(t) if self.derives_erased_class(t) => Ok(()),
-            _ => Err("reference to an erased definition"),
+            _ => Err(Refusal::gap("reference to an erased definition")),
         }
     }
 
