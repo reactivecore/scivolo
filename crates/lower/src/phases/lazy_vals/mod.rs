@@ -158,7 +158,7 @@ pub fn transform(
     mixed_in_handles.extend(handles);
     var_handles::position(l, template, &mixed_in_handles);
     let inits: Vec<TNodeId> = mixed_in_handles.iter().map(|h| h.init).collect();
-    let proxy = |s: &TNodeId| l.tpd.sym(*s).is_some_and(|f| l.proxies.iter().any(|&(p, _)| p == f));
+    let proxy = |s: &TNodeId| l.tpd.sym(*s).is_some_and(|f| l.lifted.proxies.iter().any(|p| p.field == f));
     let proxies = stats.iter().take_while(|s| proxy(s)).count();
     let mut members: Vec<TNodeId> = stats[..proxies].to_vec();
     members.extend(mixed_in_handles.iter().map(|h| h.def));

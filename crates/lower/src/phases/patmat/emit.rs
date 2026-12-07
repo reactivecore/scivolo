@@ -94,7 +94,7 @@ impl Translator<'_, '_> {
             Test::Type(tpt) => self.type_test(scrutinee, tpt),
             Test::NonNull => {
                 let mut null = self.l.null_literal(Span::NONE);
-                if self.l.explicit_nulls {
+                if self.l.options.explicit_nulls {
                     let object = self.l.u.class_ref(tasty::defn::OBJECT);
                     null = self.cast(null, object);
                 }

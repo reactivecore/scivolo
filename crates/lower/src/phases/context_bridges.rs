@@ -88,9 +88,9 @@ pub fn bridge(
     l.bridges.insert(sym);
     for (i, a) in anons.iter().enumerate() {
         let from = if i == 0 { sym } else { anons[i - 1].sym };
-        l.lifted_from.insert(a.sym, from);
+        l.lifted.from.insert(a.sym, from);
         if let Some((adapted, ..)) = a.adapted {
-            l.lifted_from.insert(adapted, from);
+            l.lifted.from.insert(adapted, from);
         }
     }
     defs.extend(adapteds);

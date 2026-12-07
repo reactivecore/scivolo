@@ -8,9 +8,84 @@ use super::walk::{children, is_class_def};
 use crate::Lower;
 use names::name_kinds;
 use rustc_hash::{FxHashMap, FxHashSet};
-use tasty::SymbolId;
 use tasty::tags::{FINAL, OBJECT};
+use tasty::{SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree};
+
+/// What `LambdaLift` records of the local classes and functions it lifts.
+#[derive(Default)]
+pub struct LiftedTables {
+    /// The fields of lifted local classes holding the values they capture.
+    pub proxies: Vec<ProxyField>,
+    /// The field of each lifted local class holding a value it captures, by class and value.
+    pub captured_fields: FxHashMap<Captured, SymbolId>,
+    /// The constructor parameter of each lifted local class standing for a value it captures,
+    /// by class and value.
+    pub captured_params: FxHashMap<Captured, SymbolId>,
+    /// The parameter of each secondary constructor of a lifted local class standing for a value
+    /// it captures, by constructor and value.
+    pub secondary_params: FxHashMap<Captured, SymbolId>,
+    /// The methods of local traits taking the local values they use first.
+    pub trait_methods: FxHashMap<SymbolId, TraitMethod>,
+    /// The methods of local traits each class gets forwarders to, decided before `LambdaLift`.
+    pub trait_forwards: FxHashMap<SymbolId, Vec<SymbolId>>,
+    /// The local classes lifted out of blocks, each with its owner before.
+    pub local_classes: FxHashMap<SymbolId, SymbolId>,
+    /// The local classes renamed when lifted, each with its name before.
+    pub local_names: FxHashMap<SymbolId, String>,
+    /// The local classes renamed when lifted, each with the class it was lifted into.
+    pub owners: FxHashMap<SymbolId, SymbolId>,
+    /// The classes of local objects lifted out of blocks, no longer objects.
+    pub objects: FxHashSet<SymbolId>,
+    /// The local functions of classes in local classes that read values captured by an enclosing
+    /// local class, each with that class, which they are lifted into (dotty's `narrowLogicOwner`).
+    pub narrowed: FxHashMap<SymbolId, SymbolId>,
+    /// The reads redirected through `this` of the class a narrowed function is lifted into, by
+    /// the innermost function they are in; taken by `narrowed::check`.
+    pub narrowed_reads: FxHashMap<SymbolId, Vec<super::nested_reads::NarrowedRead>>,
+    /// The term each method `LambdaLift` lifted was defined in.
+    pub from: FxHashMap<SymbolId, SymbolId>,
+    /// The method each function `LambdaLift` lifted became.
+    pub to: FxHashMap<SymbolId, SymbolId>,
+}
+
+/// A field of a lifted local class holding a value it captures, and the constructor parameter
+/// setting it.
+#[derive(Clone, Copy)]
+pub struct ProxyField {
+    pub field: SymbolId,
+    pub param: SymbolId,
+}
+
+/// A value captured by a lifted local class or constructor, `holder`.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Captured {
+    pub holder: SymbolId,
+    pub value: SymbolId,
+}
+
+/// A method of a local trait taking the local values it uses first: its type before, and the
+/// values with the parameters standing for them.
+#[derive(Clone)]
+pub struct TraitMethod {
+    pub info_before: TypeId,
+    pub params: Vec<ValueParam>,
+}
+
+impl TraitMethod {
+    /// Records a method of type `info_before` taking `params` standing for `values`.
+    pub fn new(info_before: TypeId, values: &[SymbolId], params: &[SymbolId]) -> Self {
+        let params = values.iter().zip(params).map(|(&value, &param)| ValueParam { value, param }).collect();
+        TraitMethod { info_before, params }
+    }
+}
+
+/// A local value and the parameter standing for it.
+#[derive(Clone, Copy)]
+pub struct ValueParam {
+    pub value: SymbolId,
+    pub param: SymbolId,
+}
 
 /// A constructor call `new C(...)` with the innermost method and class definition around it.
 pub struct ConstructorCall {
@@ -89,8 +164,8 @@ pub fn pass_values(
 /// and no longer an object's but final.
 pub fn name_class(l: &mut Lower, class: SymbolId, outer: SymbolId) {
     let class_name = l.u.symbol(class).name.clone();
-    l.local_names.insert(class, class_name.clone());
-    l.lifted_owners.insert(class, outer);
+    l.lifted.local_names.insert(class, class_name.clone());
+    l.lifted.owners.insert(class, outer);
     let object = l.u.is_module_class(class);
     let (base, module) = match tasty::module_name(&class_name) {
         Some(m) if object => (m, "$"),
@@ -99,7 +174,7 @@ pub fn name_class(l: &mut Lower, class: SymbolId, outer: SymbolId) {
     let flags = l.u.symbol(class).flags.without(OBJECT);
     l.u.set_flags(class, if object { flags.with(FINAL) } else { flags });
     if object {
-        l.lifted_objects.insert(class);
+        l.lifted.objects.insert(class);
     }
     let local = l.fresh_name(outer, &name_kinds::unique_prefix(base));
     let local = [local.as_str(), module].concat();

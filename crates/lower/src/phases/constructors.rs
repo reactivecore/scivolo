@@ -144,9 +144,9 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
         stats.insert(null_test_at, test);
     }
     let proxies: Vec<_> =
-        l.proxies.iter().copied().filter(|&(f, _)| l.u.symbol(f).owner == Some(class)).collect();
+        l.lifted.proxies.iter().copied().filter(|p| l.u.symbol(p.field).owner == Some(class)).collect();
     let mut inits = Vec::new();
-    for (field, param) in proxies {
+    for super::local_lift::ProxyField { field, param } in proxies {
         let lhs = l.field_ref(field, at);
         let value = l.ident(param, at);
         inits.push(assign(l, lhs, value, at));

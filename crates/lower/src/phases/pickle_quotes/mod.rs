@@ -152,7 +152,7 @@ fn pickled(l: &mut Lower, root: TNodeId, holes: &[QuoteHole], span: Span, at: &P
     let (base, unit) = files[file];
     let mut source = QuoteSource::of(files[own].1.tasty_path().to_owned(), unit, base);
     source.others = files.iter().filter(|&&(b, _)| b != base).map(|&(b, f)| (f, b)).collect();
-    source.compact_annotations = l.compact_annotations.get(file).is_none_or(|&c| c);
+    source.compact_annotations = l.options.compact_annotations.get(file).is_none_or(|&c| c);
     source.library = at.library.clone();
     let bytes = pickle_positioned_quote((&mut *l.u, &mut *l.tpd, &mut *l.names), root, holes, &source)
         .or_else(|r| unsupported(span, format!("quotes with {r}")))?;

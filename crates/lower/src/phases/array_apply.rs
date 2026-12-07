@@ -71,7 +71,7 @@ fn walk(
             }
             Tree::New { tpt } => {
                 if let Some(c) = l.u.sym_of(l.tpd.tpe(tpt))
-                    && l.local_classes.contains_key(&c)
+                    && l.lifted.local_classes.contains_key(&c)
                 {
                     budgets.insert(c, budget);
                 }

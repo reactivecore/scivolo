@@ -22,6 +22,7 @@ mod symbols;
 mod tasty_nir;
 mod tree_check;
 mod unit_files;
+mod unit_options;
 mod units;
 
 pub use attributed::position;
@@ -128,25 +129,11 @@ pub struct Lower<'a> {
     /// The coordinate of the local of each local JS class's value, the span of the class's
     /// definition (Scala.js).
     js_class_local_coords: FxHashMap<SymbolId, Span>,
-    /// The fields of lifted local classes holding the values they capture, each with the
-    /// constructor parameter setting it.
-    proxies: Vec<(SymbolId, SymbolId)>,
-    /// The field of each lifted local class holding a value it captures, by class and value.
-    captured_fields: FxHashMap<(SymbolId, SymbolId), SymbolId>,
+    /// What `LambdaLift` records of the local classes and functions it lifts.
+    lifted: phases::local_lift::LiftedTables,
     /// The methods whose context closures became parameter clauses: each one's type before, and
     /// how many closures.
     context_results: FxHashMap<SymbolId, (tasty::TypeId, usize)>,
-    /// The constructor parameter of each lifted local class standing for a value it captures,
-    /// by class and value.
-    captured_params: FxHashMap<(SymbolId, SymbolId), SymbolId>,
-    /// The parameter of each secondary constructor of a lifted local class standing for a value
-    /// it captures, by constructor and value.
-    secondary_params: FxHashMap<(SymbolId, SymbolId), SymbolId>,
-    /// The methods of local traits taking the local values they use first: each one's type
-    /// before, and the values with the parameters standing for them.
-    trait_methods: FxHashMap<SymbolId, (tasty::TypeId, Vec<(SymbolId, SymbolId)>)>,
-    /// The methods of local traits each class gets forwarders to, decided before `LambdaLift`.
-    trait_forwards: FxHashMap<SymbolId, Vec<SymbolId>>,
     /// The casts phases make that codegen keeps even to a supertype (dotty's `cast`).
     explicit_casts: FxHashSet<TNodeId>,
     /// The casts of `null` codegen keeps: unboxed nulls of value classes.
@@ -158,17 +145,9 @@ pub struct Lower<'a> {
     static_selects: FxHashSet<TNodeId>,
     /// The qualifiers `SelectStatic` kept as statements, after `PureStats`.
     static_qualifiers: FxHashSet<TNodeId>,
-    /// The local classes lifted out of blocks, each with its owner before.
-    local_classes: FxHashMap<SymbolId, SymbolId>,
     /// The definitions in moved method bodies given the new method as owner, each with its
     /// owner before (`phases::owners::reown`).
     reowned: FxHashMap<SymbolId, SymbolId>,
-    /// The local classes renamed when lifted, each with its name before.
-    local_names: FxHashMap<SymbolId, String>,
-    /// The local classes renamed when lifted, each with the class it was lifted into.
-    lifted_owners: FxHashMap<SymbolId, SymbolId>,
-    /// The classes of local objects lifted out of blocks, no longer objects.
-    lifted_objects: FxHashSet<SymbolId>,
     /// The `while` loops without a condition (dotty's `WhileDo(EmptyTree, _)`) that phases made.
     endless_loops: FxHashSet<TNodeId>,
     /// The type quotes `Splicing` gave the tags of types of their quote, pickled even when
@@ -208,18 +187,10 @@ pub struct Lower<'a> {
     /// The diagnostics of the exports of the unit if its exporters were defined before pickling,
     /// which `PrepJSInterop` reports.
     export_diags: Option<Diagnostics>,
-    /// The local functions of classes in local classes that read values captured by an enclosing
-    /// local class, each with that class, which they are lifted into (dotty's `narrowLogicOwner`).
-    narrowed: FxHashMap<SymbolId, SymbolId>,
-    /// The reads redirected through `this` of the class a narrowed function is lifted into, by
-    /// the innermost function they are in; taken by `narrowed::check`.
-    narrowed_reads: FxHashMap<SymbolId, Vec<phases::nested_reads::NarrowedRead>>,
     /// The file of the unit each top-level class is defined in.
     class_files: FxHashMap<SymbolId, usize>,
     /// The offsets the unit's files start at, but the first.
     file_starts: Vec<syntax::source::Offset>,
-    /// The term each method `LambdaLift` lifted was defined in.
-    lifted_from: FxHashMap<SymbolId, SymbolId>,
     /// The part after the `$$` of the name of each private member made public and of each outer
     /// accessor.
     unexpanded: FxHashMap<SymbolId, String>,
@@ -232,8 +203,6 @@ pub struct Lower<'a> {
     by_name_closures: FxHashSet<TNodeId>,
     /// The object class each static member `MoveStatics` moved was defined in.
     moved_from: FxHashMap<SymbolId, SymbolId>,
-    /// The method each function `LambdaLift` lifted became.
-    lifted_to: FxHashMap<SymbolId, SymbolId>,
     /// The member each super accessor of the unit accesses, whether through a named mixin.
     super_accessors: FxHashMap<SymbolId, (SymbolId, bool)>,
     /// The spans of inlined code.
@@ -263,16 +232,8 @@ pub struct Lower<'a> {
     moved_classes: Vec<(SymbolId, Span, syntax::source::Offset)>,
     /// The packages whose top-level definitions dotty's `Desugar` moves into a package object.
     package_layouts: Vec<phases::package_order::PackageLayout>,
-    /// `-Yexplicit-nulls`.
-    explicit_nulls: bool,
-    /// Not `-Xmixin-force-forwarders:false`.
-    force_forwarders: bool,
-    /// `Config::check_trees`: the lowered trees are checked (`tree_check`).
-    check_trees: bool,
-    /// Whether each file of the unit keeps capture-set annotations as types in TASTy, by index.
-    compact_annotations: Vec<bool>,
-    /// Whether each file of the unit is capture-checked, by index.
-    capture_checked: Vec<bool>,
+    /// The settings of the unit's files.
+    options: unit_options::UnitOptions,
     pub backend: Backend,
     /// The warnings the phases report.
     warnings: Diagnostics,
@@ -372,12 +333,7 @@ fn lower_with_rules<R>(
 ) -> Result<R> {
     let mut l = Lower::new(u, tpd, (names, fresh), sources)?;
     l.export_diags = waiting.export_diags;
-    let cfg = cfgs.first().copied().unwrap_or_default();
-    l.explicit_nulls = cfg.explicit_nulls;
-    l.force_forwarders = cfg.force_forwarders;
-    l.check_trees = cfgs.iter().any(|c| c.check_trees);
-    l.compact_annotations = cfgs.iter().map(|c| c.source_version.enables_compact_annotation()).collect();
-    l.capture_checked = cfgs.iter().map(|c| c.features.capture_checking()).collect();
+    l.options = unit_options::UnitOptions::of(cfgs);
     l.backend = backend.phases();
     let starts: Vec<_> = l.sources.files().iter().skip(1).map(|&(base, _)| base).collect();
     l.record_files(root, &starts);
@@ -429,7 +385,7 @@ fn synthetic_members(
     Lower::new(u, tpd, (names, fresh), sources)
         .and_then(|mut l| {
             l.before_inlining = true;
-            l.capture_checked = files.cfgs.iter().map(|c| c.features.capture_checking()).collect();
+            l.options.capture_checked = unit_options::capture_checked(&files.cfgs);
             l.record_files(root, &files.starts);
             phases::synthetic::add_all(&mut l, root)?;
             if !l.u.modes.scala_js {
@@ -468,18 +424,9 @@ impl<'a> Lower<'a> {
             js_class_local_coords: FxHashMap::default(),
             endless_loops: FxHashSet::default(),
             spliced_type_quotes: FxHashSet::default(),
-            proxies: Vec::new(),
-            captured_fields: FxHashMap::default(),
-            captured_params: FxHashMap::default(),
-            secondary_params: FxHashMap::default(),
+            lifted: Default::default(),
             context_results: FxHashMap::default(),
-            trait_methods: FxHashMap::default(),
-            trait_forwards: FxHashMap::default(),
-            local_classes: FxHashMap::default(),
             reowned: FxHashMap::default(),
-            local_names: FxHashMap::default(),
-            lifted_owners: FxHashMap::default(),
-            lifted_objects: FxHashSet::default(),
             explicit_casts: FxHashSet::default(),
             null_casts: FxHashSet::default(),
             boxed_types: FxHashSet::default(),
@@ -501,17 +448,13 @@ impl<'a> Lower<'a> {
             outers: Default::default(),
             coords: FxHashMap::default(),
             export_diags: None,
-            narrowed: FxHashMap::default(),
-            narrowed_reads: FxHashMap::default(),
             class_files: FxHashMap::default(),
             file_starts: Vec::new(),
-            lifted_from: FxHashMap::default(),
             unexpanded: FxHashMap::default(),
             implicit_qualifiers: FxHashSet::default(),
             dropped_operands: FxHashSet::default(),
             by_name_closures: FxHashSet::default(),
             moved_from: FxHashMap::default(),
-            lifted_to: FxHashMap::default(),
             super_accessors: FxHashMap::default(),
             inlined: Default::default(),
             impure_modules: FxHashSet::default(),
@@ -524,11 +467,7 @@ impl<'a> Lower<'a> {
             tail_locals: FxHashSet::default(),
             moved_classes: Vec::new(),
             package_layouts: Vec::new(),
-            explicit_nulls: false,
-            force_forwarders: true,
-            check_trees: false,
-            compact_annotations: Vec::new(),
-            capture_checked: Vec::new(),
+            options: Default::default(),
             backend: Backend::Native,
             warnings: Diagnostics::default(),
         })
@@ -565,24 +504,24 @@ impl<'a> Lower<'a> {
 
     /// Whether class `c` is anonymous, also once lifted out of a method.
     pub fn is_anonymous_class(&self, c: SymbolId) -> bool {
-        let name = self.local_names.get(&c).unwrap_or(&self.u.symbol(c).name);
+        let name = self.lifted.local_names.get(&c).unwrap_or(&self.u.symbol(c).name);
         name.starts_with(names::nme::ANON_CLASS)
     }
 
     /// Whether class `c` is an object's class, also once lifted out of a method.
     pub fn is_object_class(&self, c: SymbolId) -> bool {
-        let lifted = self.local_names.get(&c).is_some_and(|n| tasty::module_name(n).is_some());
+        let lifted = self.lifted.local_names.get(&c).is_some_and(|n| tasty::module_name(n).is_some());
         self.u.is_module_class(c) || lifted && self.u.symbol(c).flags.has(tasty::tags::FINAL)
     }
 
     /// Whether `p` is a parameter of a lifted local class's constructor taking a captured value.
     pub fn is_captured_param(&self, p: SymbolId) -> bool {
-        self.captured_params.values().chain(self.secondary_params.values()).any(|&q| q == p)
+        self.lifted.captured_params.values().chain(self.lifted.secondary_params.values()).any(|&q| q == p)
     }
 
     /// Counts the parameters of constructor `ctor` of a lifted local class taking captured values.
     pub fn captured_param_count(&self, ctor: SymbolId) -> usize {
-        let params = self.captured_params.values().chain(self.secondary_params.values());
+        let params = self.lifted.captured_params.values().chain(self.lifted.secondary_params.values());
         params.filter(|&&p| self.u.symbol(p).owner == Some(ctor)).count()
     }
 
@@ -603,7 +542,7 @@ impl<'a> Lower<'a> {
 
     /// Whether the unit is compiled with `-Yexplicit-nulls`.
     pub fn explicit_nulls(&self) -> bool {
-        self.explicit_nulls
+        self.options.explicit_nulls
     }
 
     /// The lazy value of a class whose `$lzyINIT` method is `init`.
@@ -629,7 +568,7 @@ impl<'a> Lower<'a> {
 
     /// Whether `LambdaLift` lifted method `m` out of a term.
     pub fn is_lifted(&self, m: SymbolId) -> bool {
-        self.lifted_from.contains_key(&m)
+        self.lifted.from.contains_key(&m)
     }
 
     /// Determines the owner `s` was defined in: the object class of a static member `MoveStatics`
@@ -657,14 +596,14 @@ impl<'a> Lower<'a> {
     /// The owner of `s`, of a lifted local class or a definition in a moved method body the one
     /// before (dotty's `originalOwner`).
     pub fn original_owner(&self, s: SymbolId) -> Option<SymbolId> {
-        let before = self.local_classes.get(&s).or_else(|| self.reowned.get(&s));
+        let before = self.lifted.local_classes.get(&s).or_else(|| self.reowned.get(&s));
         before.copied().or(self.u.symbol(s).owner)
     }
 
     /// Gives the class `LambdaLift` lifted local class `c` into (dotty's owner after
     /// `LambdaLift`), if it lifted it.
     pub fn lifted_owner(&self, c: SymbolId) -> Option<SymbolId> {
-        self.lifted_owners.get(&c).copied()
+        self.lifted.owners.get(&c).copied()
     }
 
     /// Gives the constructor whose super call argument `$superArg$` method `m` holds, if it is one.
@@ -685,7 +624,7 @@ impl<'a> Lower<'a> {
 
     /// The method local function `f` became when `LambdaLift` lifted it, else `f`.
     pub fn lifted_method(&self, f: SymbolId) -> SymbolId {
-        self.lifted_to.get(&f).copied().unwrap_or(f)
+        self.lifted.to.get(&f).copied().unwrap_or(f)
     }
 
     /// Determines the part after the `$$` of the expanded name of member `s`, a private member
@@ -714,12 +653,12 @@ impl<'a> Lower<'a> {
 
     /// Whether `m` is the method of a closure a bridge returns (dotty's `Bridges.etaExpand`).
     pub fn is_bridge_closure(&self, m: SymbolId) -> bool {
-        let mut from = self.lifted_from.get(&m);
+        let mut from = self.lifted.from.get(&m);
         while let Some(f) = from {
             if self.bridges.contains(f) {
                 return true;
             }
-            from = self.lifted_from.get(f);
+            from = self.lifted.from.get(f);
         }
         false
     }
@@ -736,7 +675,7 @@ impl<'a> Lower<'a> {
 
     /// The name of `s`, of a lifted local class the one before lifting.
     pub fn original_name(&self, s: SymbolId) -> &str {
-        self.local_names.get(&s).unwrap_or(&self.u.symbol(s).name)
+        self.lifted.local_names.get(&s).unwrap_or(&self.u.symbol(s).name)
     }
 
     /// Whether `field` holds a thread-safe lazy value of a class.

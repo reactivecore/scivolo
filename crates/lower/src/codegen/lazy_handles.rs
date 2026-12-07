@@ -73,14 +73,14 @@ impl Gen<'_, '_> {
 
     /// Tells whether `c` is the class of an object, also of a local one lifted out of a block.
     pub fn is_object_class(&self, c: SymbolId) -> bool {
-        self.l.u.is_module_class(c) || self.l.lifted_objects.contains(&c)
+        self.l.u.is_module_class(c) || self.l.lifted.objects.contains(&c)
     }
 
     /// The class whose static methods read the `VarHandle`s of class `c`: `c`, or for a local
     /// object lifted out of a block the class named as it without the trailing `$`.
     fn handle_accessor_owner(&mut self, c: SymbolId) -> GlobalId {
         let name = self.type_name(c);
-        if !self.l.lifted_objects.contains(&c) {
+        if !self.l.lifted.objects.contains(&c) {
             return name;
         }
         let id = self.pool.top_name(name).to_owned();
