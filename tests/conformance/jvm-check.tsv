@@ -22,6 +22,7 @@ jvm/blockargviews	same
 jvm/blockcaseclasses	same		
 jvm/boundedoverloads	same		
 jvm/boundedoverrides	same		
+jvm/boundnarrowing	same		
 jvm/boundvalueclasses	same		
 jvm/boxedcasts	same		
 jvm/boxedunitlubs	same		
@@ -31,6 +32,8 @@ jvm/canequalgivens	differ	canequalgivens$.class	upstream bug 54 (case 3)
 jvm/casecaptures	same		
 jvm/caseclassplaceholders	same		
 jvm/caselambdashapes	same		
+jvm/catchbinds	same		
+jvm/catchnestedbinds	scalac failed		upstream bug 59 (case 3)
 jvm/charalternatives	same		
 jvm/classes	same		
 jvm/closurehkvars	same		
@@ -160,6 +163,7 @@ jvm/overloadvalueapplies	same
 jvm/overriddenbounds	scalac failed		compiles against its lib
 jvm/packagedtypecheckerrors	same		
 jvm/packageobjectviews	same		
+jvm/paramforwarders	same		
 jvm/parentrefinements	same		
 jvm/partialapply	same		
 jvm/patterntypecases	same		
@@ -207,6 +211,7 @@ jvm/structuralnew	same
 jvm/structuralopaque	same		
 jvm/structuralpaths	same		
 jvm/structuralrecbound	same		
+jvm/structuralvalueclass	differ	structuralvalueclass$.class	upstream bug 61 (case 3)
 jvm/subset	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/summonallmap	same		
 jvm/superaccessors	same		
@@ -373,6 +378,7 @@ programs/finalvalfold	same
 programs/formats	same		
 programs/forwardaliases	same		
 programs/functionsxxl	same		
+programs/gadtprimcast	same		
 programs/gadtviewmember	same		
 programs/gcstress	same		
 programs/genericarrays	same		
@@ -540,6 +546,7 @@ programs/quoteshapes	same
 programs/quotetrees	same		
 programs/realpaths	same		
 programs/refinedendpoints	same		
+programs/refinedjoin	same		
 programs/refinedmembers	same		
 programs/reflectiveinstantiation	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/refs	same		
