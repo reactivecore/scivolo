@@ -10,6 +10,7 @@ use crate::phases::lazy_trees::dup;
 use crate::phases::outer_tests::{OuterTest, outer_test};
 use crate::phases::type_tests::singletons::{is_instance, singleton};
 use crate::symbols::has;
+use crate::{Result, unsupported};
 use syntax::ast::Span;
 use tasty::tags::{CASE, INLINE, MUTABLE, STABLE};
 use tasty::{Kind, SymbolId, Type, TypeId};
@@ -122,11 +123,14 @@ impl Translator<'_, '_> {
         self.l.call(test, self.l.defs.and, &[outer_test])
     }
 
-    /// Tells whether the outer test of type pattern type `target` compares with a prefix whose
-    /// value is not known, as `r.single` of a structural member in `case i: r.single.In`.
-    pub fn has_unknown_outer_prefix(&mut self, target: TypeId) -> bool {
-        let Some(OuterTest::Is(pre)) = outer_test(self.l, target) else { return false };
-        self.prefix_value(pre).is_none()
+    /// Refuses type pattern type `target` at `span` if its outer test compares with a prefix
+    /// whose value is not known, as `r.single` of a structural member in `case i: r.single.In`.
+    pub fn check_outer_prefix(&mut self, target: TypeId, span: Span) -> Result<()> {
+        let Some(OuterTest::Is(pre)) = outer_test(self.l, target) else { return Ok(()) };
+        match self.prefix_value(pre) {
+            Some(_) => Ok(()),
+            None => unsupported(span, "type tests of an inner class through this prefix"),
+        }
     }
 
     /// The value of singleton prefix `pre` in the match's owner: an object whose class encloses
