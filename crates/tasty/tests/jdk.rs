@@ -97,6 +97,18 @@ fn renamed_classes_are_referenced_in_their_jdk_package() {
 }
 
 #[test]
+fn nested_jdk_classes_are_members_of_the_module_class() {
+    let Some(mut u) = with_jdk_21() else { return };
+    let map = class(&mut u, "java.util.concurrent", "ConcurrentHashMap$");
+    let new_key_set = u.decl(map, "newKeySet").unwrap()[0];
+    let info = u.info(new_key_set);
+    let result = "java.util.concurrent.this.ConcurrentHashMap$.KeySetView[<param 0>, java.lang.this.Boolean]";
+    assert_eq!(u.show(info), format!("[K: >: Nothing <: <FromJavaObject>](): {result}"));
+    let shown = "[K <: Object](): java.util.concurrent.ConcurrentHashMap.KeySetView[K, Boolean]";
+    assert_eq!(u.show_user(info), shown);
+}
+
+#[test]
 fn extern_objects_are_marked() {
     let Some(mut u) = with_javalib() else { return };
     let net = u.package("java.net").unwrap();
