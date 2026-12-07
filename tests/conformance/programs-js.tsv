@@ -117,7 +117,8 @@ extlambda	passed
 extractors	wrong output as dotty		
 fib	passed		
 fieldlambdas	passed		
-fieldvarhandles	link failed as dotty		
+fieldvarhandles	link failed as dotty
+finalvalfold	passed
 formats	passed		
 forwardaliases	passed		
 functionsxxl	passed		
