@@ -14,10 +14,10 @@ impl Universe {
     /// file declares it.
     pub fn with_java_wildcards(&mut self, def: SymbolId, t: TypeId) -> TypeId {
         let Some(owner) = self.symbol(def).owner else { return t };
-        let class = self.full_name(owner);
-        if !(class.starts_with("java.") || class.starts_with("javax.")) || !self.may_be_java(owner) {
+        if !self.is_java_in_jdk_package(owner) {
             return t;
         }
+        let class = self.full_name(owner);
         let from_java_object = self.intern_type(Type::Sym(None, self.defn().from_java_object));
         if let Type::Bounds(lo, hi) = *self.ty(t)
             && self.symbol(def).kind == Kind::TypeParam
@@ -28,6 +28,23 @@ impl Universe {
             return self.intern_type(Type::Bounds(lo, from_java_object));
         }
         self.java_wildcards(t, from_java_object)
+    }
+
+    /// Returns upper bound `hi` of type parameter `p` as the JDK's class file declares it:
+    /// `<FromJavaObject>` for `Any` if `p` is one of a Java class of a `java.*` or `javax.*`
+    /// package, which javalib declares with the bound `Any`.
+    pub fn java_param_upper(&mut self, p: SymbolId, hi: TypeId) -> TypeId {
+        let Some(owner) = self.symbol(p).owner else { return hi };
+        if !self.is_java_in_jdk_package(owner) || !self.is_any(hi) {
+            return hi;
+        }
+        self.intern_type(Type::Sym(None, self.defn().from_java_object))
+    }
+
+    /// Tells whether class `c` is a Java class of a `java.*` or `javax.*` package.
+    fn is_java_in_jdk_package(&self, c: SymbolId) -> bool {
+        let class = self.full_name(c);
+        (class.starts_with("java.") || class.starts_with("javax.")) && self.may_be_java(c)
     }
 
     fn java_wildcards(&mut self, t: TypeId, from_java_object: TypeId) -> TypeId {

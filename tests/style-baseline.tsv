@@ -170,7 +170,7 @@ crates/tasty/src/types/decode/mod.rs	pub-tuple	new
 crates/tasty/src/types/map.rs	fn-lines	map_type
 crates/tasty/src/types/show.rs	fn-lines	show
 crates/tasty/src/types/show_source/mod.rs	fn-lines	print
-crates/typer/src/constraint/avoid.rs	fn-lines	avoided
+crates/typer/src/constraint/avoid/mod.rs	fn-lines	avoided
 crates/typer/src/finish.rs	fn-lines	finish
 crates/typer/src/inlining/code_of.rs	fn-lines	code
 crates/typer/src/inlining/copy.rs	fn-lines	copy
