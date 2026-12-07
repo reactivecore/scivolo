@@ -5,6 +5,7 @@
 
 use tasty::{Binder, Type, TypeId, Universe};
 
+/// Determines the upper bound of type parameter bounds `b`, `b` itself if it is no bounds.
 pub fn upper_bound(u: &Universe, b: TypeId) -> TypeId {
     u.bounds(b).map_or(b, |(_, hi)| hi)
 }
