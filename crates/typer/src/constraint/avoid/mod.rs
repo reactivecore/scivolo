@@ -182,11 +182,14 @@ impl Constraint {
         }
     }
 
-    /// Value reference `t` widened and dealiased, then `avoided`.
+    /// Value reference `t` widened and dealiased, then `avoided`; a class type parameter selected
+    /// on a path (`x.B`) is kept for `avoided` to bound (dotty's `tryWiden` with the member's info).
     fn widened(&mut self, u: &mut Universe, t: TypeId, at: At, v: i32) -> Option<TypeId> {
         let widened = u.widen(t);
         let widened = u.by_name(widened).unwrap_or(widened);
-        let widened = u.dealias(widened);
+        let class_param =
+            matches!(*u.ty(widened), Type::Sym(Some(_), s) if u.symbol(s).kind == Kind::TypeParam);
+        let widened = if class_param { widened } else { u.dealias(widened) };
         if widened == t { None } else { self.avoided(u, widened, at, v) }
     }
 }
