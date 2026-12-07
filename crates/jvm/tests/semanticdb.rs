@@ -16,7 +16,9 @@ const SIGNATURE: u64 = 17;
 
 /// The objects whose class signatures dotty lists synthetic members of that scivolo-jvm does
 /// not declare (case class companions and their `apply`, an opaque type's self refinement).
-const UNCOMPARED_SIGNATURES: [&str; 8] = [
+const UNCOMPARED_SIGNATURES: [&str; 10] = [
+    "sdb6/types/Types.K#M.",
+    "sdb6/types/Types.K#M.N.",
     "sdb3/defs/Later.",
     "sdbends/Q.",
     "sdbimports/O.",
