@@ -23,13 +23,19 @@ object Cell {\n  \
 /// Lowers `uses`, an object `Uses` beside `CELL`, in javalib's build: the NIR of `class`, else the
 /// refusal or errors; `None` without the library jars.
 fn lowered(uses: &str, class: &str) -> Option<Result<String, String>> {
+    lowered_source(&format!("{CELL}{uses}"), class)
+}
+
+/// Lowers `source` in javalib's build: the NIR of `class`, else the refusal or errors; `None`
+/// without the library jars.
+fn lowered_source(source: &str, class: &str) -> Option<Result<String, String>> {
     let mut jars = jars()?;
     let jdk = jars.len()..jars.len() + 1;
     jars.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libs/jdk-stubs.jar"));
     let mut u = Universe::open(&jars).unwrap();
     u.set_jdk_jars(jdk);
     u.set_javalib_sources();
-    let source = SourceFile::new("cell.scala", format!("{CELL}{uses}"));
+    let source = SourceFile::new("cell.scala", source.to_owned());
     let files = match lower::compile_with(&mut u, &source, Config::from_options(&[]), None) {
         Ok((files, _)) => files,
         Err(r) if r.diags.has_errors() => {
@@ -165,4 +171,16 @@ fn access_modes_call_enum_methods_without_a_cast() {
     let nir = nir.unwrap_or_else(|e| panic!("{e}"));
     assert!(!nir.contains("as[@java.lang.Enum]"), "{nir}");
     assert!(nir.contains("method %1 <m> : @java.lang.invoke.VarHandle$AccessMode, name()"), "{nir}");
+}
+
+/// In javalib's build, the class literal of object `_VarHandle.AccessMode` in its `writeReplace`
+/// is of its module class `VarHandle$AccessMode$` (Scala Native's VarHandle.scala:38).
+#[test]
+fn the_access_mode_object_replaces_itself_by_its_module_class() {
+    let source = "package java.lang.invoke\nabstract class _VarHandle\nobject _VarHandle {\n  \
+                  final class AccessMode private (name: String, ordinal: Int) extends java.lang._Enum[AccessMode](name, ordinal)\n  \
+                  object AccessMode { final val GET: AccessMode = new AccessMode(\"GET\", 0) }\n}\n";
+    let Some(nir) = lowered_source(source, "java.lang.invoke.VarHandle$AccessMode$") else { return };
+    let nir = nir.unwrap_or_else(|e| panic!("{e}"));
+    assert!(nir.contains("classOf[@java.lang.invoke.VarHandle$AccessMode$]"), "{nir}");
 }

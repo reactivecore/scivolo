@@ -106,7 +106,8 @@ fn erased_trait_derives(l: &mut Lower, f: SymbolId, t: SymbolId) -> bool {
 /// not the JDK stub's.
 pub fn class_named(l: &mut Lower, name: &str) -> Option<SymbolId> {
     if l.u.javalib_sources()
-        && let Some((pkg, rest)) = tasty::defined_nested_name(name).and_then(|d| d.rsplit_once('.'))
+        && let Some(defined) = tasty::defined_nested_name(name)
+        && let Some((pkg, rest)) = defined.rsplit_once('.')
         && let Some(pkg) = l.u.package(pkg)
         && let Some(found) = member_named(l, pkg, rest)
         && l.u.binary_name(found) == name
