@@ -11,3 +11,11 @@ lazyName null: Name(null)
 lazyBranches null: Meter(0.0)
 else
 lazyBranches else: Meter(1.0)
+capturedRead: Meter(2.0)
+capturedMember: 2.0
+capturedWritten: Meter(5.0)
+capturedWritten null: NPE
+capturedCast: Meter(6.0)
+capturedCast null: Meter(0.0)
+capturedInit: Meter(8.0)
+capturedInit null: NPE

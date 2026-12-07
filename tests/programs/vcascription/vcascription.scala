@@ -23,6 +23,36 @@ def lazyBranches(x: Any, b: Boolean): Meter =
   lazy val l: Meter = if b then x.asInstanceOf[Meter] else { println("else"); Meter(1.0) }
   l
 
+def capturedRead(): Meter =
+  var v: Meter = Meter(1.0)
+  val f = () => { v = Meter(2.0) }
+  f()
+  v
+
+def capturedMember(): Double =
+  var v: Meter = Meter(1.0)
+  val f = () => { v = Meter(2.0) }
+  f()
+  v.v
+
+def capturedWritten(x: Any): Meter =
+  var v: Meter = Meter(1.0)
+  val f = () => { v = (x.asInstanceOf[Meter]: Meter) }
+  f()
+  v
+
+def capturedCast(x: Any): Meter =
+  var v: Meter = Meter(1.0)
+  val f = () => { v = x.asInstanceOf[Meter] }
+  f()
+  v
+
+def capturedInit(x: Any): Meter =
+  var v: Meter = (x.asInstanceOf[Meter]: Meter)
+  val f = () => { v = Meter(v.v + 1) }
+  f()
+  v
+
 def attempt(label: String)(body: => Any): Unit =
   try println(s"$label: ${body}") catch case e: NullPointerException => println(s"$label: NPE")
 
@@ -39,3 +69,11 @@ def attempt(label: String)(body: => Any): Unit =
   attempt("lazyName null")(lazyName(null))
   attempt("lazyBranches null")(lazyBranches(null, true))
   attempt("lazyBranches else")(lazyBranches(null, false))
+  attempt("capturedRead")(capturedRead())
+  attempt("capturedMember")(capturedMember())
+  attempt("capturedWritten")(capturedWritten(Meter(5.0)))
+  attempt("capturedWritten null")(capturedWritten(null))
+  attempt("capturedCast")(capturedCast(Meter(6.0)))
+  attempt("capturedCast null")(capturedCast(null))
+  attempt("capturedInit")(capturedInit(Meter(7.0)))
+  attempt("capturedInit null")(capturedInit(null))

@@ -4,7 +4,7 @@
 //! `val x = XRef.create(e)`, a read `x.elem` and a write `x.elem = e`, so closures share the
 //! variable.
 
-use super::adapt::ascribed;
+use super::adapt::{ascribed, unboxed_ascribed};
 use super::walk::subtrees;
 use crate::definitions::{Ref, ref_class, type_ref};
 use crate::symbols::has;
@@ -172,17 +172,20 @@ pub fn drop_ascription(l: &mut Lower, assign: TNodeId) {
     }
 }
 
-/// `e: T` for variable `v` of type `T` if its reference `r` holds objects and `T` erases to
-/// another class or an array; else `e`.
+/// `e: T` for variable `v` of type `T`: unboxed for a value class `T`, else if its reference `r`
+/// holds objects and `T` erases to another class or an array; else `e`.
 fn as_variable(l: &mut Lower, e: TNodeId, v: SymbolId, r: Ref) -> TNodeId {
     let tpe = l.u.info(v);
+    let span = l.tpd.span(e);
+    if l.u.value_class(tpe).is_some() {
+        return unboxed_ascribed(l, e, tpe, span);
+    }
     let elem = l.u.info(r.elem);
     let object = |x: &Erased| matches!(x, Erased::Class(c) if c == "java.lang.Object");
     let objects = object(&l.u.erase(elem));
     let erased = l.u.erase(tpe);
-    if !objects || object(&erased) || l.u.value_class(tpe).is_some() {
+    if !objects || object(&erased) {
         return e;
     }
-    let span = l.tpd.span(e);
     ascribed(l, e, tpe, span)
 }
