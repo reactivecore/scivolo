@@ -18,7 +18,8 @@ impl Typer<'_> {
     /// Checks the members overriding `val` parameters of the classes typed since the `from`th
     /// one, once the parameter accessors their superclasses pass on are known.
     pub fn check_val_parameter_overrides(&mut self, from: usize) {
-        let pending = self.val_param_checks.split_off(from.min(self.val_param_checks.len()));
+        let waiting = &mut self.waiting_overrides.val_params;
+        let pending = waiting.split_off(from.min(waiting.len()));
         for checks in pending {
             let own = self.u.symbol(checks.cls).decls.clone();
             checks.val_parameter_overrides(self, &own);

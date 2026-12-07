@@ -370,12 +370,7 @@ pub struct Typer<'a> {
     pub diags: Diagnostics,
     /// The errors, diagnostics and refusals reported after typing.
     pub late: deferred_errors::LateReports,
-    /// The selector type of the match on an `@unchecked` selector whose cases are being typed,
-    /// none outside such a match.
-    pub unchecked_selector: Option<tasty::TypeId>,
-    /// The typed pattern a bind `x @ (p: T)` or `x: T` binds and the start of the bind, where
-    /// the pattern's type test is reported.
-    pub typed_pattern_start: Option<(NodeId, syntax::source::Offset)>,
+    pub pattern: pattern_state::PatternState,
     /// The language features the options and the unit's language imports enable.
     pub features: Features,
     /// `-Yexplicit-nulls`.
@@ -462,20 +457,13 @@ pub struct Typer<'a> {
     pub inline_ctxs: FxHashMap<TNodeId, Ctx>,
     /// The context of each sequence literal with spreads.
     pub spread_ctxs: FxHashMap<TNodeId, Ctx>,
-    /// The private variables assigned other than through their owner's `this` (dotty's
-    /// `AssignedNonLocally`).
-    pub assigned_non_locally: FxHashSet<SymbolId>,
-    /// The variances of the parameters of each alias's type lambda, once asked for; all +1 while
-    /// they are computed.
-    pub alias_variances: FxHashMap<tasty::Binder, Vec<i8>>,
+    pub variances: variance_check::Variances,
     pub accessors: inline_accessors::Accessors,
     /// The implicits found per package, import and view, and which cannot fit expected types.
     pub implicit_memos: implicits::ImplicitMemos,
     /// The forwarders of each export clause in a class body.
     pub exports: FxHashMap<NodeId, crate::namer::exports::Exported>,
     pub derivations: deriving::Derivations,
-    /// The types typed patterns bind whose bounds the selector gave.
-    pub known_pattern_types: FxHashSet<SymbolId>,
     /// The type parameters the cases being typed narrow.
     pub gadt: gadt_cases::Gadt,
     /// The errors of the type arguments outside their bounds of type applications, reported
@@ -494,12 +482,7 @@ pub struct Typer<'a> {
     /// The positions of the parameters of the erased function types written in the source, by
     /// the binder of their `apply`.
     pub written_params: FxHashMap<tasty::Binder, Vec<Span>>,
-    /// The override checks of the classes with macro annotations, which check for unimplemented
-    /// members once the annotations expanded.
-    pub macro_annotated: Vec<overrides::OverrideChecks>,
-    /// The override checks of the classes typed so far, whose check of members overriding `val`
-    /// parameters waits until the superclass parameters each class passes on are known.
-    pub val_param_checks: Vec<overrides::OverrideChecks>,
+    pub waiting_overrides: overrides::WaitingChecks,
     /// The quote pattern being typed.
     pub quote_pattern: Option<quote_patterns::QuotePatternScope>,
     /// The mirrors of classes synthesized, which sbt's Zinc learns as dependencies.
@@ -508,10 +491,7 @@ pub struct Typer<'a> {
     depth: u32,
     /// The source files of the unit.
     pub files: source_files::SourceFiles,
-    /// The well-known symbols a definition of the unit replaces, not yet defined.
-    pub replaced_well_known: Vec<SymbolId>,
-    /// The well-known symbols a definition of the unit replaced.
-    pub replaced_by: Vec<SymbolId>,
+    pub replaced: crate::namer::replaced_members::ReplacedWellKnown,
     /// What runs macro implementations; without it, macro calls are refused.
     pub macros: Option<&'a mut dyn crate::inlining::Macros>,
 }
@@ -570,8 +550,7 @@ impl<'a> Typer<'a> {
             syms,
             diags: Diagnostics::default(),
             late: Default::default(),
-            unchecked_selector: None,
-            typed_pattern_start: None,
+            pattern: Default::default(),
             features: cfg.features,
             explicit_nulls: cfg.explicit_nulls,
             max_inlines: cfg.max_inlines,
@@ -612,13 +591,11 @@ impl<'a> Typer<'a> {
             inline_defs: FxHashMap::default(),
             inline_ctxs: FxHashMap::default(),
             spread_ctxs: FxHashMap::default(),
-            assigned_non_locally: FxHashSet::default(),
-            alias_variances: FxHashMap::default(),
+            variances: Default::default(),
             accessors: Default::default(),
             implicit_memos: Default::default(),
             exports: FxHashMap::default(),
             derivations: Default::default(),
-            known_pattern_types: FxHashSet::default(),
             gadt: Default::default(),
             out_of_bounds: Default::default(),
             dynamic: Default::default(),
@@ -626,14 +603,12 @@ impl<'a> Typer<'a> {
             poly_closures: FxHashMap::default(),
             hidden_params: FxHashMap::default(),
             written_params: FxHashMap::default(),
-            macro_annotated: Vec::new(),
-            val_param_checks: Vec::new(),
+            waiting_overrides: Default::default(),
             quote_pattern: None,
             mirrors: Vec::new(),
             depth: 0,
             files: Default::default(),
-            replaced_well_known: Vec::new(),
-            replaced_by: Vec::new(),
+            replaced: Default::default(),
             macros: None,
         };
         typer.enter_and_or();
