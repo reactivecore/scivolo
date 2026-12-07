@@ -9,7 +9,10 @@ use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, Span, TName, Tree};
-use tasty::{Type, TypeId};
+use tasty::{Binder, NameId, Type, TypeId};
+
+/// A parameter clause of a structural method: its binder and its parameters.
+type StructuralClause = (Binder, Vec<(NameId, TypeId)>);
 
 impl Typer<'_> {
     /// `qual.name` for structural method `name` of type `method`: a selection without a symbol
@@ -80,37 +83,55 @@ impl Typer<'_> {
     }
 
     /// Flattens the parameter types of all clauses of structural method `name` of type `method`
-    /// called at `span`; an error tree if a parameter refers to another one or is repeated, or if
-    /// the result refers to one, as `def get(x: String): x.type` (dotty's `isDependentMethod`).
+    /// called at `span`; an error tree if a parameter is repeated, or if a parameter or the result
+    /// refers to a parameter, as `def get(x: String): x.type`, but not through an alias, as
+    /// `def get(y: C): y.S` of `class C { type S = String }` (dotty's `isDependentMethod`).
     fn structural_params(
         &mut self,
         mut method: TypeId,
         (name, span): (TName, Span),
         ctx: Ctx,
     ) -> Result<Vec<TypeId>, TNodeId> {
-        let (mut params, mut binders) = (Vec::new(), Vec::new());
+        let (mut params, mut clauses) = (Vec::new(), Vec::new());
         while let Some((binder, ps, result)) =
             self.u.method(method).map(|m| (m.binder, m.params.to_vec(), m.result))
         {
-            binders.push(binder);
+            clauses.push((binder, ps.clone()));
             for &(_, p) in &ps {
-                let owner = self.param_owner(p, ctx.owner);
-                let p = self.without_false_deps(p, (binder, &ps), owner);
-                if self.mentions_params(p, binder, owner) || self.repeated_elem(p).is_some() {
-                    let what = "structural method of dependent or repeated parameters";
-                    return Err(self.unsupported_tree(span, what));
+                if self.repeated_elem(p).is_some() {
+                    return Err(self.unsupported_tree(span, "structural method of repeated parameters"));
                 }
+                let Some(p) = self.without_deps(p, &clauses, ctx) else {
+                    return Err(self.dependent_structural(name, span));
+                };
                 params.push(p);
             }
             method = result;
         }
 
-        let owner = self.param_owner(method, ctx.owner);
-        if binders.iter().any(|&b| self.mentions_params(method, b, owner)) {
-            let reason = "has a method type with inter-parameter dependencies";
-            return Err(self.structural_error(name, span, reason));
+        if self.without_deps(method, &clauses, ctx).is_none() {
+            return Err(self.dependent_structural(name, span));
         }
         Ok(params)
+    }
+
+    /// Dealiases the references of `t` to the parameters of `clauses`, as `y.S` to `String`;
+    /// `None` if one remains (dotty's `TrueDeps`).
+    fn without_deps(&mut self, mut t: TypeId, clauses: &[StructuralClause], ctx: Ctx) -> Option<TypeId> {
+        let owner = self.param_owner(t, ctx.owner);
+        for (binder, ps) in clauses {
+            t = self.without_false_deps(t, (*binder, ps), owner);
+            if self.mentions_params(t, *binder, owner) {
+                return None;
+            }
+        }
+        Some(t)
+    }
+
+    /// Reports structural method `name` called at `span` as one whose parameters or result
+    /// depend on its parameters, and returns an error tree.
+    fn dependent_structural(&mut self, name: TName, span: Span) -> TNodeId {
+        self.structural_error(name, span, "has a method type with inter-parameter dependencies")
     }
 
     /// Reports structural method `name` called at `span` as not allowed for `reason`, as
