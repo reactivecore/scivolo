@@ -11,7 +11,7 @@ use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, TName, Tree as S};
-use tasty::{Kind, SymbolId, Type};
+use tasty::{SymbolId, Type};
 
 impl Typer<'_> {
     pub fn typed_select(&mut self, id: NodeId, qualifier: NodeId, name: TName, pt: Pt, ctx: Ctx) -> TNodeId {
@@ -262,21 +262,8 @@ impl Typer<'_> {
         if let Err(what) = self.check_protected_path(sym, qual_tpe, new, ctx) {
             return self.unsupported(id, what);
         }
-        let this = matches!(self.tpd.tree(qual), T::This { .. });
-        let projection = !this && self.tpd.sym(qual).is_some_and(|q| self.u.is_type_symbol(q))
-            || matches!(self.tpd.tree(qual), T::AppliedTypeTree { .. });
-        if projection && self.type_arity(qual_tpe) > 0 {
-            return self.projection_of_constructor(qualifier, qual_tpe, &text);
-        }
-        if projection && self.u.symbol(sym).kind == Kind::Type {
-            self.complete(sym);
-            if let Some(what) = self.unapproximated_projection(qual_tpe, sym) {
-                return self.unsupported(id, what);
-            }
-            let info = self.u.info(sym);
-            if let Some(alias) = self.u.type_alias(info) {
-                return self.alias_projection(id, (qual, name), sym, alias);
-            }
+        if let Some(projection) = self.typed_projection(id, (qualifier, qual), qual_tpe, (sym, name)) {
+            return projection;
         }
         if text == nme::DEFERRED && self.u.full_name(sym).starts_with("scala.compiletime.") {
             return self.unsupported(id, "deferred given");
