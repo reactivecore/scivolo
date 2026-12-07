@@ -71,9 +71,7 @@ impl Extractor<'_> {
             Tree::ValDef { .. } | Tree::DefDef { .. } | Tree::TypeDef { .. } | Tree::Bind { .. } => {
                 self.named_def(t)
             }
-            Tree::Template { constr, parents, self_, body } => {
-                self.template(t, constr, (parents, self_), body)
-            }
+            Tree::Template { .. } => self.template(t),
             Tree::Inlined { call, .. } => call.into_iter().for_each(|c| self.traverse(c)),
             Tree::Select { qualifier, .. } if has_length(tpd.span(qualifier)) => self.traverse(qualifier),
             Tree::Select { .. } | Tree::Import { .. } => {}
@@ -106,15 +104,12 @@ impl Extractor<'_> {
 
     /// Finds the definitions of template `t` of a class: its parents, self, body and primary
     /// constructor; none in the class of a `@main` method.
-    fn template(
-        &mut self,
-        t: TNodeId,
-        constr: TNodeId,
-        (parents, self_): (List, Option<TNodeId>),
-        body: List,
-    ) {
+    fn template(&mut self, t: TNodeId) {
         let tpd = self.tpd;
-        let Some(sym) = tpd.sym(t) else { return };
+        let (Tree::Template { constr, parents, self_, body }, Some(sym)) = (tpd.tree(t), tpd.sym(t)) else {
+            return;
+        };
+        let (constr, parents, self_, body) = (*constr, *parents, *self_, *body);
         let class = if self.u.symbol(sym).kind == Kind::Class { Some(sym) } else { self.u.symbol(sym).owner };
         let flags = class.map(|c| self.u.symbol(c).flags).unwrap_or_default();
         if flags.has(INVISIBLE) {

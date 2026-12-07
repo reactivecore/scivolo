@@ -98,16 +98,8 @@ impl Units {
         let late_refusal = late.map(|r| (r.at, r.text));
         let dependencies = expanded.unwrap_or_default();
         let (export_diags, semanticdb) = (self.export_diags.take(), std::mem::take(&mut self.occurrences));
-        Ok(Typed {
-            tpd: typer.tpd,
-            root: typed,
-            diags,
-            pickles,
-            dependencies,
-            semanticdb,
-            late_refusal,
-            export_diags,
-        })
+        let (tpd, root) = (typer.tpd, typed);
+        Ok(Typed { tpd, root, diags, pickles, dependencies, semanticdb, late_refusal, export_diags })
     }
 
     /// Flattens the spreads of the files `at.1` of unit `at.0` not refused, adds their synthetic
