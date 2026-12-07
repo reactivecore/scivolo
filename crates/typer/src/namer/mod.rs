@@ -167,7 +167,7 @@ impl Typer<'_> {
             self.unenter_classpath_members(ctx.owner, &text);
         }
         let sym = self.syms.define(self.u, self.names, &text, kind, ctx.owner, flags);
-        if in_package {
+        if in_package && self.replaced.is_waiting() {
             self.replace_well_known(sym);
         }
         if self.is_scala2_macro_in_scala3(ctx.owner, written) {
