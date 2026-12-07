@@ -8,7 +8,7 @@ mod decls;
 mod links;
 
 use super::proto::Message;
-use super::scopes::Linked;
+use super::scopes::{Linked, opaque_self_type};
 use super::types::{SemanticTypes, Unsupported};
 use decls::class_decls;
 use tasty::tags::TEMPLATE;
@@ -91,9 +91,12 @@ impl SemanticTypes<'_> {
         Ok(wrapped(field::CLASS, &body))
     }
 
-    /// Determines the self type of class `class`: of an object's class the object's type, else
-    /// the class's self type (dotty's `ClassInfo.selfType`).
+    /// Determines the self type of class `class`: of an object's class the object's type,
+    /// refined by its opaque types, else the class's self type (dotty's `ClassInfo.selfType`).
     fn class_self_type(&mut self, class: SymbolId) -> TypeId {
+        if let Some(t) = opaque_self_type(self.u, class) {
+            return t;
+        }
         let module = self.u.source_module(class).filter(|_| self.u.is_module_class(class));
         match module {
             Some(m) if self.u.given_self_type(class).is_none() => self.u.intern_type(Type::Sym(None, m)),

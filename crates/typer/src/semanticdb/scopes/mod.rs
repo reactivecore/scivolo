@@ -8,6 +8,7 @@
 mod enter;
 mod fakes;
 
+pub use enter::opaque_self_type;
 pub use fakes::{Fake, FakeId, WILDCARD};
 use rustc_hash::FxHashMap;
 use tasty::{Binder, NameId, SymbolId, TypeId};

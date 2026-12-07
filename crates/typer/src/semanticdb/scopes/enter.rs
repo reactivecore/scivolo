@@ -3,6 +3,7 @@
 
 use super::Scopes;
 use names::nme;
+use tasty::tags::OPAQUE;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl Scopes {
@@ -21,6 +22,13 @@ impl Scopes {
             return self.enter_refined(u, sym, info);
         }
         if u.symbol(owner).kind == Kind::Class {
+            if u.symbol(sym).flags.has(OPAQUE)
+                && let Some(self_type) = opaque_self_type(u, owner)
+            {
+                let name = u.symbol(sym).name.clone();
+                let n = u.intern_name(&name);
+                self.refinements.insert((self_type, n), sym);
+            }
             return self.enter_class_params(u, sym, owner);
         }
         if let Some(class) = u.symbol(owner).owner.filter(|&c| u.symbol(c).kind == Kind::Class)
@@ -110,6 +118,29 @@ impl Scopes {
             self.param_refs.insert((binder, n), param);
         }
     }
+}
+
+/// Determines the self type of object class `class` with opaque type members: the object's
+/// type refined by each of them, the last outermost (dotty's `givenSelfType` with the opaque
+/// aliases `opaqueToBounds` enters).
+pub fn opaque_self_type(u: &mut Universe, class: SymbolId) -> Option<TypeId> {
+    if !u.is_module_class(class) || u.given_self_type(class).is_some() {
+        return None;
+    }
+    let module = u.source_module(class)?;
+    let opaques: Vec<SymbolId> =
+        u.symbol(class).decls.iter().copied().filter(|&d| u.symbol(d).flags.has(OPAQUE)).collect();
+    if opaques.is_empty() {
+        return None;
+    }
+    let mut t = u.intern_type(Type::Sym(None, module));
+    for o in opaques {
+        let name = u.symbol(o).name.clone();
+        let n = u.intern_name(&name);
+        let info = u.info(o);
+        t = u.intern_type(Type::Refined(t, n, info));
+    }
+    Some(t)
 }
 
 /// Determines whether `t` is a method type, a polymorphic type or a type lambda (dotty's
