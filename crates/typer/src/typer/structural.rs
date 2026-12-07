@@ -31,8 +31,8 @@ impl Typer<'_> {
         if let Some(error) = self.refinement_overload(id, pre, n, pt) {
             return Some(error);
         }
-        let (info, in_bound) = match self.u.term_refinement_named(pre, n) {
-            Some(info) => (info, false),
+        let info = match self.u.term_refinement_named(pre, n) {
+            Some(info) => info,
             None => {
                 let widened = self.u.widen(pre);
                 let hi = self.upper_bound(widened)?;
@@ -45,7 +45,7 @@ impl Typer<'_> {
                 if !matches!(self.u.ty(info), Type::Method { .. }) && self.u.by_name(info).is_none() {
                     return Some(self.unsupported(id, "structural value of a type parameter's bound"));
                 }
-                (info, true)
+                info
             }
         };
         let recursive = self.u.any_part(info, &mut |_, part| part == pre);
@@ -57,14 +57,11 @@ impl Typer<'_> {
             Type::Method { .. } => true,
             _ => false,
         };
-        let tpe = match in_bound {
-            true => self.u.by_name(info).unwrap_or(info),
-            false => self.u.intern_type(Type::TermRef(pre, n)),
-        };
         let span = self.ast.span(id);
         if method {
             return Some(self.structural_method(qual, name, info, span));
         }
+        let tpe = self.u.intern_type(Type::TermRef(pre, n));
         let qual = match self.selectable_qual(qual, ctx) {
             Ok(q) => q,
             Err(what) => return Some(self.unsupported(id, what)),
@@ -119,10 +116,14 @@ impl Typer<'_> {
         self.cast_to_captured(boxed, tpe).unwrap_or_else(|what| self.unsupported_tree(at, what.text))
     }
 
-    /// Tells whether `t` mentions a `this` or the `this` of a recursive type, as a path-dependent
+    /// Tells whether `t` mentions the `this` of a class or of a recursive type, as a path-dependent
     /// bound `AnyRef { def get: C.this.T }` or a refinement whose members refer to one another.
     fn mentions_this(&mut self, t: TypeId) -> bool {
-        self.u.any_part(t, &mut |u, part| matches!(u.ty(part), Type::This(_) | Type::RecThis(_)))
+        self.u.any_part(t, &mut |u, part| match *u.ty(part) {
+            Type::This(c) => !matches!(u.ty(c), Type::Package(_)),
+            Type::RecThis(_) => true,
+            _ => false,
+        })
     }
 
     /// The upper bound of `t` if it refers to an abstract type or a type parameter, as
