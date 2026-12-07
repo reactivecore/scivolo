@@ -40,12 +40,18 @@ mod field {
 pub struct SymbolKinds(pub u8);
 
 impl SymbolKinds {
+    /// A `val`, also a pattern variable or a constructor parameter with a public `val`.
     pub const VAL: u8 = 1;
+    /// A `var`.
     pub const VAR: u8 = 2;
+    /// A setter.
     pub const SETTER: u8 = 4;
+    /// A member without right-hand side.
     pub const ABSTRACT: u8 = 8;
+    /// A type variable of a pattern, as `t` of `case _: List[t]`.
     pub const TYPE_VAL: u8 = 16;
 
+    /// Determines whether one of the bits `bit` is set.
     pub fn has(self, bit: u8) -> bool {
         self.0 & bit != 0
     }
