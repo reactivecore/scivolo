@@ -749,4 +749,14 @@ pub const PROGRAMS: &[Program] = &[
         "lambdaclassnames",
         "the full names of enums local to closures in their lookup methods' messages",
     ),
+    program(
+        "structuralopaque",
+        "structuralopaque",
+        "extensions in an opaque type's companion apply to a structural member of that type",
+    ),
+    program(
+        "structuralnew",
+        "structuralnew",
+        "classes of an object read from a structural member are created without reading it",
+    ),
 ];
