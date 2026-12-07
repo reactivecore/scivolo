@@ -16,6 +16,13 @@ pub struct ReplacedWellKnown {
     done: Vec<SymbolId>,
 }
 
+impl ReplacedWellKnown {
+    /// Whether a removed well-known symbol waits for the unit's definition that replaces it.
+    pub fn is_waiting(&self) -> bool {
+        !self.pending.is_empty()
+    }
+}
+
 impl Typer<'_> {
     /// Removes the TASTy members, the Scala library's Java classes and the stand-ins of package
     /// `package` that a unit's member `name` replaces: those of that name and of its companion's
