@@ -12,7 +12,8 @@ use syntax::ast::Span;
 use tasty::{Erased, SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
-/// Cast `t` of `expr` to `target`: an ascription if `expr`'s type erases to `target`'s primitive,
+/// Cast `t` of `expr` to `target`: an ascription if `expr`'s type erases to `target`'s primitive
+/// or lowered `expr` already is one, as the GADT cast of `{ t.asInstanceOf[t.type & Int] }`,
 /// `expr` then `()` for `Unit` and a source cast to `BoxedUnit`, a conversion (else a
 /// `ClassCastException`) or a cast of the boxed value from a primitive or `Unit`,
 /// unboxing from a reference or `null` to a primitive, a `ClassCastException` for `Nothing`,
@@ -81,6 +82,9 @@ pub fn cast(l: &mut Lower, t: TNodeId, expr: TNodeId, tpt: TNodeId) -> Result<TN
         }
         (Erased::Prim(_) | Erased::Unit, _) | (_, Erased::Unit) => return refused(),
         (_, Erased::Prim(_)) if matches!(from, Erased::Class(_) | Erased::Array(_)) => adapt(l, expr, &to),
+        (_, Erased::Prim(_)) if from == to => {
+            l.tpd.node(Tree::Typed { expr, tpt }, Span::NONE, Some(target), None)
+        }
         (_, Erased::Prim(_)) => return refused(),
         (_, Erased::Nothing) if matches!(from, Erased::Class(_) | Erased::Array(_) | Erased::Null) => {
             throw_class_cast(l, expr)
