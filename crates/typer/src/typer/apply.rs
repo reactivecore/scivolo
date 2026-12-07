@@ -41,11 +41,13 @@ impl Typer<'_> {
             Ok(f) if self.is_pending_dynamic(f) => return self.dynamic_apply(id, f, proto, pt, fun_ctx),
             Ok(f) if self.is_error(f) => return self.error_tree(self.ast.span(id)),
             Ok(f) => f,
-            Err(super::report::NON_METHOD) => match self.non_method_applied((id, fun), f, proto, fun_ctx) {
-                Ok(f) => f,
-                Err(error) => return error,
-            },
-            Err(what) => return self.unapplied((id, fun), f, what.into(), Pt::Fun(proto), fun_ctx),
+            Err(super::apply_insertion::NOT_APPLICABLE) => {
+                match self.non_method_applied((id, fun), f, proto, fun_ctx) {
+                    Ok(f) => f,
+                    Err(error) => return error,
+                }
+            }
+            Err(what) => return self.unapplied((id, fun), f, what, Pt::Fun(proto), fun_ctx),
         };
         if let Some(m) = self.tpd.sym(self.tpd.meth_part(f))
             && let Err(what) = self.untuple_unless_unary(proto, &[m])
@@ -63,10 +65,11 @@ impl Typer<'_> {
         }
         let using = self.protos[proto].using;
         let typed = self.with_all_type_vars(f).inspect(|&g| self.constrain_result_past_using(g, using, pt));
-        let f = match typed.and_then(|f| self.with_using_args(f, using, fun_ctx).map_err(Into::into)) {
+        let f = match typed.and_then(|f| self.with_using_args(f, using, fun_ctx)) {
             Ok(g) if g != f => {
                 let g = self.inlined_transparent(g, Pt::Fun(proto), fun_ctx).unwrap_or(g);
-                self.with_apply(g, Pt::Fun(proto), fun_ctx).and_then(|h| self.with_all_type_vars(h))
+                let applied = self.with_apply(g, Pt::Fun(proto), fun_ctx);
+                applied.and_then(|h| self.with_all_type_vars(h))
             }
             other => other.and_then(|f| self.signature_polymorphic_call(f, proto)),
         };
@@ -266,7 +269,7 @@ impl Typer<'_> {
         self.fold_apply(apply);
         let widened = self.widen_enum_case(apply, infix_meth, pt);
         let converted = self.converted_new_generic_array(widened, ctx);
-        match converted.and_then(|t| self.lifted_partial(t, &lifted, pt).map_err(Into::into)) {
+        match converted.and_then(|t| self.lifted_partial(t, &lifted, pt)) {
             Ok(tree) => {
                 let tree = self.wrap_defs(lifted, tree);
                 let hoisted = !outer.is_empty();

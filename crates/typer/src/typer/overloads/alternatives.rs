@@ -77,7 +77,7 @@ impl Resolution {
 
         let dual = t.protos.len();
         t.protos.push(t.protos[proto].clone());
-        t.tuple_args_of_unary_alternatives(dual, &methods, self.ctx).map_err(Refusal::from)?;
+        t.tuple_args_of_unary_alternatives(dual, &methods, self.ctx)?;
         if t.protos[dual].args.len() == t.protos[proto].args.len() {
             return self.choose_method(t, methods, &values, proto);
         }
@@ -107,7 +107,7 @@ impl Resolution {
             return self.resolve_without_implicits(t, &methods);
         }
 
-        t.untuple_unless_unary(proto, &methods).map_err(Refusal::from)?;
+        t.untuple_unless_unary(proto, &methods)?;
         let n = t.protos[proto].args.len();
         let (fitting, applies) = by_size(t, &methods, n)?;
         if !applies.is_empty()

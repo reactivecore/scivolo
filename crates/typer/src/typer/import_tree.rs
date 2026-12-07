@@ -4,8 +4,8 @@
 //! The typed tree of an import, and the checks on its selectors (dotty's `typedImport`,
 //! `checkImportSelectors`).
 
-use super::Typer;
 use super::imports::{ImportEntry, ImportInfo};
+use super::{Refusal, Typer};
 use crate::ctx::Level;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
@@ -79,7 +79,7 @@ impl Typer<'_> {
     /// Checks that the named selectors of import `i` name members of its path, unless the path
     /// is erroneous, that no name is imported twice, and that no name is both imported and
     /// unimported.
-    fn check_selectors(&mut self, i: usize) -> Result<(), &'static str> {
+    fn check_selectors(&mut self, i: usize) -> Result<(), Refusal> {
         let ImportEntry::Done(info) = &self.imports[i] else { return Ok(()) };
         let qual = info.qual;
         if *self.u.ty(qual) == Type::Error {
@@ -93,15 +93,15 @@ impl Typer<'_> {
             .collect();
         for (k, (name, rename)) in named.iter().enumerate() {
             if self.type_members(qual, name).is_empty() {
-                return Err("import of a missing member");
+                return Err(Refusal::gap("import of a missing member"));
             }
             let earlier = &named[..k];
             if rename != nme::WILDCARD && earlier.iter().any(|(_, r)| r == rename) {
-                return Err("name imported twice");
+                return Err(Refusal::gap("name imported twice"));
             }
             let imported = |r: &str| r != nme::WILDCARD;
             if earlier.iter().any(|(n, r)| n == name && imported(r) != imported(rename)) {
-                return Err("name imported and unimported");
+                return Err(Refusal::gap("name imported and unimported"));
             }
         }
         Ok(())

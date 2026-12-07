@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/RefChecks.scala
 //! Classes not conforming to a parent's self type (dotty's `RefChecks.checkSelfAgainstParents`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use names::nme;
 use syntax::ast::Span;
 use tasty::{SymbolId, Type};
@@ -12,7 +12,7 @@ impl Typer<'_> {
     /// given self type seen from `cls`, reported by `report_refchecks_errors`; refuses the class
     /// if that type still mentions the parent's `this` or type members (dotty's
     /// `checkSelfAgainstParents`).
-    pub fn check_parent_selves(&mut self, cls: SymbolId, at: Span) -> Result<(), &'static str> {
+    pub fn check_parent_selves(&mut self, cls: SymbolId, at: Span) -> Result<(), Refusal> {
         let own = self.u.self_type(cls);
         let class = crate::defn::type_ref(self.u, cls);
         let this = self.u.intern_type(Type::This(class));
@@ -29,7 +29,7 @@ impl Typer<'_> {
             let module = self.u.is_module_class(cls).then(|| self.u.source_module(cls)).flatten();
             let own_module = self.u.sym_of(s).is_some_and(|m| Some(m) == module);
             if own_parts {
-                return Err("class not conforming to a parent's self type");
+                return Err(Refusal::gap("class not conforming to a parent's self type"));
             }
 
             self.complete_named_type_members(own, s);
@@ -38,7 +38,9 @@ impl Typer<'_> {
             self.u.set_checks_bounds_or_self_type(outer);
             if !own_module && !conforms {
                 if self.u.symbol(cls).name == nme::ANON_CLASS || module.is_some() {
-                    return Err("anonymous class or object not conforming to a parent's self type");
+                    return Err(Refusal::gap(
+                        "anonymous class or object not conforming to a parent's self type",
+                    ));
                 }
                 let (own_s, s) = (self.u.show_user(own), self.u.show_user(s));
                 let (c, p) = (self.syms.described(self.u, cls), self.syms.described(self.u, pc));

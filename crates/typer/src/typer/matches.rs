@@ -79,7 +79,7 @@ impl Typer<'_> {
             let T::CaseDef { pat, .. } = *self.tpd.tree(typed_cases[0]) else { unreachable!("a case") };
             match self.runtime_checked((sel, self.ast.span(selector)), pat, pat_def) {
                 Ok(sel) => sel,
-                Err(what) => return self.unsupported(id, what.into()),
+                Err(what) => return self.unsupported(id, what),
             }
         } else {
             sel
@@ -132,9 +132,9 @@ impl Typer<'_> {
         let first = self.gadt.bound.len();
         let gadt_mark = self.u.gadt().mark();
         let unchecked = sel.is_some_and(|s| self.is_unchecked_selector(s));
-        let outer = std::mem::replace(&mut self.unchecked_selector, unchecked.then_some(selector));
+        let outer = std::mem::replace(&mut self.pattern.unchecked_selector, unchecked.then_some(selector));
         let pat = self.typed(pat, Pt::Type(selector), cctx.with_mode(ctx.mode.with(Mode::PATTERN)));
-        self.unchecked_selector = outer;
+        self.pattern.unchecked_selector = outer;
         if self.u.gadt().is_inexact() {
             return self
                 .unsupported(id, "GADT parameter inside a union or intersection bound made equal to a type");
@@ -164,7 +164,7 @@ impl Typer<'_> {
             true => Vec::new(),
             false => types
                 .iter()
-                .filter(|&&(t, known)| !known && !self.known_pattern_types.contains(&t))
+                .filter(|&&(t, known)| !known && !self.pattern.known_types.contains(&t))
                 .map(|&(t, _)| t)
                 .collect(),
         };

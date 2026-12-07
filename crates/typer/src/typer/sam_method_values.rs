@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Method references eta-expanded against a single abstract method type (dotty's `adaptNoArgs`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::tpd::TNodeId;
 use tasty::TypeId;
 
@@ -10,8 +10,8 @@ impl Typer<'_> {
     /// Whether `pt` is a single abstract method type of `n` parameters, with its parent if its
     /// class is not `@FunctionalInterface`; `Err` for a Java class other than a JDK functional
     /// interface.
-    pub fn sam_method_value(&mut self, pt: TypeId, n: usize) -> Result<(bool, Option<TypeId>), &'static str> {
-        let outside = "method value of a single abstract method type";
+    pub fn sam_method_value(&mut self, pt: TypeId, n: usize) -> Result<(bool, Option<TypeId>), Refusal> {
+        let outside = Refusal::gap("method value of a single abstract method type");
         let Some(sam) = self.sam_parts(pt, n, true).map_err(|_| outside)? else { return Ok((false, None)) };
         let class = self.u.class_symbol(pt).ok_or(outside)?;
         let java = self.is_java_class_name(class);

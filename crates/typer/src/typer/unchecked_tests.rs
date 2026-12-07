@@ -20,7 +20,7 @@ impl Typer<'_> {
     /// pattern-bound and `@unchecked` arguments count as determined.
     pub fn warn_unchecked_type_test(&mut self, pt: Pt, tpe: TypeId, span: Span) {
         let Pt::Type(p) = pt else { return };
-        if self.is_unchecked(p) || self.unchecked_selector == Some(p) {
+        if self.is_unchecked(p) || self.pattern.unchecked_selector == Some(p) {
             return;
         }
         let x = self.u.widen(p);

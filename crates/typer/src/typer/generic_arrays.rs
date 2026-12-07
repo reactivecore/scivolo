@@ -4,7 +4,7 @@
 //! `new Array[T](n)` of a generic `T` as `scala.runtime.Arrays.newGenericArray[T](n)`, which
 //! takes a class tag (dotty's `convertNewGenericArray`).
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::defn::{ARRAY, CLASS_TAG};
 use crate::tpd::{TNodeId, Tree as T};
@@ -16,14 +16,14 @@ impl Typer<'_> {
     /// Rewrites `new Array[T](n)` in `ctx` as `newGenericArray[T](n)` when `T` is generic or,
     /// outside inline methods, when arrays of `T` erase to `Object`; refuses the latter without a
     /// `ClassTag[T]` in scope.
-    pub fn converted_new_generic_array(&mut self, tree: TNodeId, ctx: Ctx) -> Result<TNodeId, &'static str> {
+    pub fn converted_new_generic_array(&mut self, tree: TNodeId, ctx: Ctx) -> Result<TNodeId, Refusal> {
         let T::Apply { fun, args } = *self.tpd.tree(tree) else { return Ok(tree) };
         let T::TypeApply { fun: ctor, args: targs } = *self.tpd.tree(fun) else { return Ok(tree) };
         let &[targ] = self.tpd.items(targs) else { return Ok(tree) };
         let Some(s) = self.tpd.sym(ctor).filter(|&s| self.u.symbol(s).name == nme::CONSTRUCTOR) else {
             return Ok(tree);
         };
-        let array = self.defn.array(self.u).map_err(|_| ARRAY)?;
+        let array = self.defn.array(self.u).map_err(|_| Refusal::gap(ARRAY))?;
         if self.u.symbol(s).owner != Some(array) {
             return Ok(tree);
         }
@@ -40,27 +40,30 @@ impl Typer<'_> {
         if !self.is_generic_array_arg(elem, array, false) {
             self.given_class_tag(elem, tree, ctx)?;
         }
-        let module = self.resolve_full_name("scala.runtime.Arrays", false).ok_or("scala.runtime.Arrays")?;
+        let module = self.resolve_full_name("scala.runtime.Arrays", false);
+        let module = module.ok_or(Refusal::gap("scala.runtime.Arrays"))?;
         let method = self.resolve_full_name("scala.runtime.Arrays$.newGenericArray", false);
-        let method = method.ok_or("scala.runtime.Arrays.newGenericArray")?;
+        let method = method.ok_or(Refusal::gap("scala.runtime.Arrays.newGenericArray"))?;
         let span = self.tpd.span(tree);
         let qual = self.build().static_ident(module, span.start_pos());
         let select = self.build().select(qual, method, span);
         let poly = self.instantiated(select, &[elem])?;
-        let result = self.u.method(poly).map(|m| m.result).ok_or("newGenericArray")?;
+        let result = self.u.method(poly).map(|m| m.result).ok_or(Refusal::gap("newGenericArray"))?;
         let type_apply = self.build().type_apply(select, &[targ], poly, span);
         let args = self.tpd.items(args).to_vec();
         Ok(self.build().apply(type_apply, &args, result, span))
     }
 
     /// Checks that `ctx` has a `ClassTag[elem]` other than a synthesized one for `tree`.
-    fn given_class_tag(&mut self, elem: TypeId, tree: TNodeId, ctx: Ctx) -> Result<(), &'static str> {
-        let class_tag = self.resolve_full_name(CLASS_TAG, true).ok_or("ClassTag")?;
+    fn given_class_tag(&mut self, elem: TypeId, tree: TNodeId, ctx: Ctx) -> Result<(), Refusal> {
+        let class_tag = self.resolve_full_name(CLASS_TAG, true).ok_or(Refusal::gap("ClassTag"))?;
         let wanted = crate::defn::applied(self.u, class_tag, vec![elem]);
         let at = self.tpd.span(tree);
         match self.implicit_arg(wanted, at, ctx.with_mode(Mode::NO_SYNTHESIS), 0) {
             Ok(_) => Ok(()),
-            Err(_) => Err("new Array of an element erased to Object without a ClassTag in scope"),
+            Err(_) => {
+                Err(Refusal::gap("new Array of an element erased to Object without a ClassTag in scope"))
+            }
         }
     }
 

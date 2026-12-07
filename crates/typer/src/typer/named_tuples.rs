@@ -5,7 +5,7 @@
 //! cast from their values tuple, and element selection `x.a` as `NamedTuple.apply(x)(i)`.
 
 use super::small_tuples::MAX_TUPLE_ARITY;
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::nme;
@@ -16,7 +16,7 @@ use tasty::TypeId;
 impl Typer<'_> {
     /// The names and values of tuple `trees` if any element is a named argument; `Err` if only
     /// some are, a name repeats or a name is a tuple selector `_1`, `_2`, ….
-    pub fn named_elements(&self, trees: List) -> Option<Result<Vec<(String, NodeId)>, &'static str>> {
+    pub fn named_elements(&self, trees: List) -> Option<Result<Vec<(String, NodeId)>, Refusal>> {
         let elems = self.ast.items(trees);
         let named: Vec<(String, NodeId)> = elems
             .iter()
@@ -27,12 +27,12 @@ impl Typer<'_> {
             .collect();
         match named.len() {
             0 => None,
-            n if n < elems.len() => Some(Err("tuple of named and unnamed elements")),
+            n if n < elems.len() => Some(Err(Refusal::gap("tuple of named and unnamed elements"))),
             _ if named.iter().enumerate().any(|(i, (n, _))| named[..i].iter().any(|(m, _)| m == n)) => {
-                Some(Err("duplicate tuple element name"))
+                Some(Err(Refusal::gap("duplicate tuple element name")))
             }
             _ if named.iter().any(|(n, _)| n.strip_prefix('_').is_some_and(|i| i.parse::<i32>().is_ok())) => {
-                Some(Err("a regular tuple selector `_N` as the name of a tuple element"))
+                Some(Err(Refusal::gap("a regular tuple selector `_N` as the name of a tuple element")))
             }
             _ => Some(Ok(named)),
         }

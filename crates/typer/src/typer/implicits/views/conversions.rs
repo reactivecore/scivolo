@@ -155,7 +155,7 @@ impl ViewSearch<'_> {
             Goal::Conform(pt) => self.gadt_cast_conversion(t, fun, value, pt),
             _ => fun,
         };
-        Ok(t.with_apply(fun, Pt::Any, self.ctx)?)
+        t.with_apply(fun, Pt::Any, self.ctx)
     }
 
     /// Conversion value `fun` of type `value` cast to `Conversion[from, pt]` if it is one only by
