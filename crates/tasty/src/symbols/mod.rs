@@ -48,6 +48,7 @@ mod normal_form;
 mod opaques;
 mod open;
 mod origins;
+mod outside;
 mod overrides;
 mod packages;
 mod pending;
@@ -73,7 +74,7 @@ use crate::library::Library;
 use crate::shared::Shared;
 use crate::shared_map::{SharedMap, SharedSet};
 use crate::subtype::Unions;
-use crate::types::{Binder, TypeId, Types};
+use crate::types::{TypeId, Types};
 use crate::{Ast, NodeId};
 use names::nme;
 use std::io;
@@ -141,40 +142,17 @@ pub struct Universe {
     meanings: context_memo::ContextMemo<(SymbolId, Option<TypeId>), crate::subtype::Meaning>,
     /// The type parameters of each class and method that declares some, in order.
     declared_type_params: SharedMap<SymbolId, Vec<SymbolId>>,
-    /// The abstract methods and values among the symbols defined outside TASTy.
-    deferred: SharedSet<SymbolId>,
-    /// The classes defined outside TASTy that have initialization code.
-    with_inits: SharedSet<SymbolId>,
+    outside: outside::OutsideFacts,
     /// The settings the computations run under.
     pub modes: Modes,
-    /// The parameter symbols of the methods of Java sources asked for.
-    java_source_params: SharedMap<SymbolId, Vec<SymbolId>>,
-    /// The classes defined outside TASTy in a unit that behaves as the Scala 2 library.
-    scala2_classes: SharedSet<SymbolId>,
-    /// The bridges to methods of Scala 2 classes, erased as those.
-    scala2_bridges: SharedSet<SymbolId>,
     /// The state of the loaders of class files and the Java stubs.
     loaders: classfiles::Loaders,
     /// The given self type of each class whose self type was asked for or set.
     self_types: SharedMap<SymbolId, Option<TypeId>>,
     /// The annotations and access qualifiers of the symbols defined outside TASTy.
     annotations: annotations::Annotations,
-    /// The right-hand sides of the opaque types defined outside TASTy.
-    opaque_aliases: SharedMap<SymbolId, TypeId>,
-    /// The constructor proxy object made for each class outside its owner's declarations.
-    constructor_proxies: SharedMap<SymbolId, SymbolId>,
-    /// The companion object of each class a block defines beside it, and that class for the
-    /// object's class, with the owner of the block.
-    block_companions: SharedMap<SymbolId, (SymbolId, SymbolId)>,
-    /// The symbol whose definition comparisons are made in (dotty's `ctx.owner`), if known.
-    comparison_owner: Option<SymbolId>,
-    /// How often a result asked for the comparison owner (`read_comparison_owner`).
-    owner_reads: u64,
-    /// The symbols other than classes and packages whose info was read before it was set, while
-    /// `with_placeholder_reads` watches.
-    placeholder_reads: Option<Vec<SymbolId>>,
-    /// Whether a remembered result is being computed again to check it (debug builds).
-    checking_memo: bool,
+    made_companions: companions::MadeCompanions,
+    dependencies: context_memo::Dependencies,
     /// The counters and refusals of the bounded computations.
     pub budgets: Budgets,
     /// The roles of the JDK's, same-run and earlier-run class path entries.
@@ -190,10 +168,6 @@ pub struct Universe {
     defn: Defn,
     /// How many binders `fresh_binder` has made.
     binders: u32,
-    /// The declared variances of the type lambdas made outside TASTy that declare them.
-    lambda_variances: SharedMap<Binder, Vec<i8>>,
-    /// The type lambdas made outside TASTy whose variances are structural.
-    structural_lambdas: SharedSet<Binder>,
     unions: Unions,
     joint_members: joint::JointMembers,
     /// How many match type reductions are in progress, over all comparisons.
@@ -291,7 +265,7 @@ impl Universe {
     pub fn is_scala2(&self, s: SymbolId) -> bool {
         match self.symbol(s).tree {
             Some((file, _)) => self.loaded(file).scala2,
-            None => self.scala2_classes.contains(&s),
+            None => self.outside.scala2_classes.contains(&s),
         }
     }
 
@@ -308,7 +282,7 @@ impl Universe {
 
     /// Records that class `c`, defined outside TASTy, behaves as the Scala 2 library's.
     pub fn set_scala2(&mut self, c: SymbolId) {
-        self.scala2_classes.insert(c);
+        self.outside.scala2_classes.insert(c);
     }
 
     /// Records that method `m` was lifted out of a term into a class.
@@ -324,12 +298,12 @@ impl Universe {
     /// Records that bridge `b` bridges to a method erased as Scala 2 does, so is erased so too
     /// (dotty's bridge of the erased type of the method it overrides).
     pub fn set_scala2_bridge(&mut self, b: SymbolId) {
-        self.scala2_bridges.insert(b);
+        self.outside.scala2_bridges.insert(b);
     }
 
     /// Whether `b` is a bridge `set_scala2_bridge` recorded.
     pub fn is_scala2_bridge(&self, b: SymbolId) -> bool {
-        self.scala2_bridges.contains(&b)
+        self.outside.scala2_bridges.contains(&b)
     }
 
     /// Whether `erase` erases as Scala 2 does.
