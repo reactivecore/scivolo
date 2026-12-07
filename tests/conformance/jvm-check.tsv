@@ -366,7 +366,8 @@ programs/extlambda	same
 programs/extractors	same		
 programs/fib	same		
 programs/fieldlambdas	same		
-programs/fieldvarhandles	same		
+programs/fieldvarhandles	same
+programs/finalvalfold	same
 programs/formats	same		
 programs/forwardaliases	same		
 programs/functionsxxl	same		

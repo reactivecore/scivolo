@@ -117,7 +117,8 @@ extlambda	passed
 extractors	passed		
 fib	passed		
 fieldlambdas	passed		
-fieldvarhandles	passed		
+fieldvarhandles	passed
+finalvalfold	passed
 formats	passed		
 forwardaliases	passed		
 functionsxxl	passed		
