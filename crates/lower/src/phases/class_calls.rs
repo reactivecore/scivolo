@@ -6,6 +6,7 @@ use super::lift_names::Caller;
 use super::lifted::Method;
 use super::lifted_calls::{call_of, push_terms_in, redirect};
 use super::local_free::{is_method, original_owner, within};
+use super::local_lift::Captured;
 use super::walk::{children, is_class_def};
 use crate::{Lower, Result, unsupported};
 use syntax::ast::Span;
@@ -28,7 +29,7 @@ pub fn calls_from_class(
     while let Some((td, class)) = classes.pop() {
         let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
         for stat in children(l.tpd, template) {
-            let own = l.tpd.sym(stat).and_then(|m| l.trait_methods.get(&m)).map(|(_, pairs)| pairs.clone());
+            let own = l.tpd.sym(stat).and_then(|m| l.lifted.trait_methods.get(&m)).map(|m| m.params.clone());
             let ctor = l.tpd.sym(stat).filter(|&s| l.u.is_constructor(s) && class == caller.class);
             let mut todo = vec![(stat, false, false, None)];
             while let Some((t, in_method, in_function, into)) = todo.pop() {
@@ -62,10 +63,11 @@ pub fn calls_from_class(
                 let mut captured = Vec::new();
                 for &v in &f.captured {
                     let proxy = match &own {
-                        Some(pairs) => pairs.iter().find(|&&(w, _)| w == v).map(|&(_, p)| l.ident(p, span)),
+                        Some(pairs) => pairs.iter().find(|p| p.value == v).map(|p| l.ident(p.param, span)),
                         None if class != caller.class => None,
-                        None if let Some(&p) = ctor.and_then(|c| l.secondary_params.get(&(c, v)))
-                            && !in_method =>
+                        None if let Some(&p) = ctor.and_then(|c| {
+                            l.lifted.secondary_params.get(&Captured { holder: c, value: v })
+                        }) && !in_method =>
                         {
                             Some(l.ident(p, span.end_pos()))
                         }
@@ -119,7 +121,7 @@ fn enclosing_proxy(
     let at = if in_method { span.end_pos() } else { span };
     let mut outer = original_owner(l, class);
     while let Some(c) = outer {
-        if let Some(&field) = l.captured_fields.get(&(c, v)) {
+        if let Some(&field) = l.lifted.captured_fields.get(&Captured { holder: c, value: v }) {
             let path = super::outer_fields::outer_path(l, (td, class), c, in_method, at)?;
             return Ok(l.select(path, field, at));
         }

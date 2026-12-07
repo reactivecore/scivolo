@@ -59,10 +59,10 @@ impl Universe {
     /// Runs `f` and returns its result with the symbols, other than classes and packages, whose
     /// info it read before the info was set, as a script's member defined later in the source.
     pub fn with_placeholder_reads<R>(&mut self, f: impl FnOnce(&mut Universe) -> R) -> (R, Vec<SymbolId>) {
-        let outer = self.placeholder_reads.replace(Vec::new());
+        let outer = self.dependencies.placeholder_reads.replace(Vec::new());
         let result = f(self);
-        let reads = std::mem::replace(&mut self.placeholder_reads, outer).unwrap_or_default();
-        if let Some(outer) = &mut self.placeholder_reads {
+        let reads = std::mem::replace(&mut self.dependencies.placeholder_reads, outer).unwrap_or_default();
+        if let Some(outer) = &mut self.dependencies.placeholder_reads {
             outer.extend_from_slice(&reads);
         }
         (result, reads)
@@ -71,13 +71,13 @@ impl Universe {
     /// Records a read of `sym`'s info `t` if `t` is the placeholder of a symbol other than a
     /// class or package and reads are watched.
     fn record_placeholder_read(&mut self, sym: SymbolId, t: TypeId) {
-        if self.placeholder_reads.is_none()
+        if self.dependencies.placeholder_reads.is_none()
             || matches!(self.symbol(sym).kind, Kind::Package | Kind::Class)
             || !matches!(*self.ty(t), Type::Other(TEMPLATE))
         {
             return;
         }
-        if let Some(reads) = self.placeholder_reads.as_mut()
+        if let Some(reads) = self.dependencies.placeholder_reads.as_mut()
             && !reads.contains(&sym)
         {
             reads.push(sym);

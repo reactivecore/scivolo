@@ -154,7 +154,7 @@ fn closure(l: &mut Lower, arg: TNodeId, owner: SymbolId, formal: tasty::TypeId) 
     let span = super::drop_inlined::span_before_erasure(l, arg);
     let result = l.u.widen(formal);
     let flags = Flags::default().with(SYNTHETIC);
-    let owner = l.lazy_members.get(&owner).map_or(owner, |m| m.init);
+    let owner = l.lazies.members.get(&owner).map_or(owner, |m| m.init);
     let anon = l.u.define(symbol(nme::ANON_FUN, Kind::Def, owner, flags));
     let binder = l.u.fresh_binder();
     let info = l.u.intern_method(binder, &[], result, false, false);
@@ -181,7 +181,7 @@ fn closure(l: &mut Lower, arg: TNodeId, owner: SymbolId, formal: tasty::TypeId) 
     let tpt = l.type_tree(result, span.start_pos());
     let def_span = super::drop_inlined::own_span(l, arg);
     if span.is_inlined_call() {
-        l.inlined_at.insert(anon, span.without_inlined_call().start());
+        l.inlined.at.insert(anon, span.without_inlined_call().start());
     }
     let def = l.method_def(anon, &[], tpt, arg, from_start(def_span));
     let function = l.u.class_ref(tasty::defn::FUNCTION0);
@@ -191,7 +191,7 @@ fn closure(l: &mut Lower, arg: TNodeId, owner: SymbolId, formal: tasty::TypeId) 
     let target = Some(l.type_tree(function, Span::NONE));
     let closure = l.tpd.node(Tree::Closure { env, meth, tpt: target }, span.end_pos(), Some(function), None);
     if def_span.is_in_other_source() {
-        l.own_spans.insert(closure, def_span.end_pos());
+        l.inlined.own.insert(closure, def_span.end_pos());
     }
     let block = l.block(&[def], closure, span);
     l.by_name_closures.insert(block);
