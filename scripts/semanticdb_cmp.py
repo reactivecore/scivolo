@@ -113,6 +113,9 @@ def compare(i, source, args):
         files[name] = target / "META-INF/semanticdb" / rel
         if failed is not None or not files[name].is_file():
             return f"{name} failed", (failed or "no file").strip().splitlines()[-1:]
+    for name in ["dotty", "ours"]:
+        if len(fields(files[name].read_bytes())) != 1:
+            return f"{name} failed", ["not one TextDocument"]
     docs = [document(files[name], args.fields, args.definitions) for name in ["dotty", "ours"]]
     if docs[0] == docs[1]:
         return "same", []
