@@ -63,7 +63,7 @@ pub fn val_def_spans(l: &Lower, root: TNodeId) -> FxHashMap<SymbolId, Span> {
     for t in super::walk::subtrees(l.tpd, root) {
         if let (Tree::ValDef { .. }, Some(v)) = (l.tpd.tree(t), l.tpd.sym(t)) {
             let js = l.backend == crate::Backend::Js;
-            let coord = l.local_lazy_holders.get(&v).or_else(|| l.js_class_local_coords.get(&v));
+            let coord = l.lazies.local_holders.get(&v).or_else(|| l.js_class_local_coords.get(&v));
             let coord = coord.copied().filter(|_| js);
             spans.entry(v).or_insert_with(|| coord.unwrap_or_else(|| l.tpd.span(t)));
         }
