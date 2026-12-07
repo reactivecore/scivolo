@@ -5,6 +5,7 @@
 use super::excluded::{
     excluded_def, excluded_symbol, is_anonymous_class, is_implicit_class_conversion, is_synthetic_with_ident,
 };
+use super::in_source::source_name;
 use super::{Extractor, has_length};
 use crate::semanticdb::is_global;
 use crate::tpd::{List, TNodeId, Tree};
@@ -131,7 +132,7 @@ impl Extractor<'_> {
     /// Determines the span of the first occurrence of `sym`'s name in the source from the start of
     /// `span`, else of the name at that start (dotty's `spanOfSymbol`).
     fn span_of_name(&self, sym: SymbolId, span: Span) -> Span {
-        let name = self.u.symbol(sym).name.rsplit('.').next().unwrap_or_default();
+        let name = source_name(self.u, sym);
         let from = (span.start() - self.base) as usize;
         let found = self.source.text.get(from..).and_then(|rest| rest.find(name));
         let start = span.start() + found.unwrap_or(0) as u32;

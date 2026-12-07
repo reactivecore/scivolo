@@ -179,6 +179,12 @@ impl Ast {
         self.get(id).attrs
     }
 
+    /// Finds the trees that carry all of `a`.
+    pub fn with_attrs(&self, a: Attrs) -> impl Iterator<Item = NodeId> + '_ {
+        let ids = self.nodes.iter().enumerate().filter(move |(_, n)| n.attrs.contains(a));
+        ids.map(|(i, _)| NodeId::new(i))
+    }
+
     pub fn list(&mut self, items: &[NodeId]) -> List {
         let start = self.lists.len();
         self.lists.extend_from_slice(items);

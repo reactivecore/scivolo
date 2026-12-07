@@ -9,10 +9,8 @@ use crate::tpd::{List, TNodeId, Tree};
 use names::name_kinds::SETTER_SUFFIX;
 use names::nme;
 use syntax::ast::{Span, TName};
+use tasty::defn::RUNTIME_EXPR;
 use tasty::{SymbolId, Type, Universe};
-
-/// The package whose members are the type-level operations, never referenced in a document.
-const OPS_PACKAGE: &str = "scala.compiletime.ops";
 
 /// The package of `ANNOTATION`.
 const ANNOTATION_PACKAGE: &str = "scala.annotation";
@@ -34,6 +32,9 @@ impl Extractor<'_> {
     /// Finds the references in selection `t` from `qualifier`, then records the selected member at
     /// its name.
     pub fn select(&mut self, t: TNodeId, qualifier: TNodeId) {
+        if self.is_staging_call(qualifier) {
+            return;
+        }
         if has_length(self.tpd.span(qualifier)) {
             self.traverse(qualifier);
         }
@@ -121,10 +122,19 @@ impl Extractor<'_> {
             return Span::new(qualifier.end(), span.end(), qualifier.end());
         }
         let point = span.point();
-        match qualifier.start() > span.start() {
+        match qualifier.exists() && qualifier.start() > point {
             true => Span::new(span.start(), span.start() + self.names.text(name.name).len() as u32, point),
             false => Span::new(point, span.end(), point),
         }
+    }
+
+    /// Determines whether `qualifier` is the synthetic `scala.quoted.runtime.Expr` of a quote
+    /// `'{ e }` or a splice `${ e }`, which dotty keeps as `Quote` and `Splice` trees.
+    fn is_staging_call(&mut self, qualifier: TNodeId) -> bool {
+        let Some(sym) = self.tpd.sym(qualifier).filter(|_| self.tpd.span(qualifier).is_synthetic()) else {
+            return false;
+        };
+        self.u.module_class(sym).is_some_and(|c| self.u.has_full_name(c, RUNTIME_EXPR))
     }
 
     /// Maps a type parameter of a constructor to the class's of the same name (dotty's
@@ -148,7 +158,7 @@ impl Extractor<'_> {
 
 /// Determines whether a reference of `sym` selected from `qualifier` gets no occurrence: one
 /// `excluded_def_or_use` excludes, an annotation's constructor, `$asInstanceOf$`, a member of
-/// `OPS_PACKAGE`, or a selection from a qualifier `excluded_qualifier` excludes (dotty's
+/// `<special-ops>`, or a selection from a qualifier `excluded_qualifier` excludes (dotty's
 /// `excludeUse`).
 fn excluded_use(u: &mut Universe, qualifier: Option<SymbolId>, sym: SymbolId) -> bool {
     let s = u.symbol(sym);
@@ -156,7 +166,7 @@ fn excluded_use(u: &mut Universe, qualifier: Option<SymbolId>, sym: SymbolId) ->
     let cast = s.name == nme::AS_INSTANCE_OF_PM && owner == Some(u.defn().any);
     excluded_def_or_use(u, sym)
         || cast
-        || owner.is_some_and(|o| u.package(OPS_PACKAGE) == Some(o))
+        || owner.is_some_and(|o| u.package(nme::OPS_PACKAGE) == Some(o))
         || qualifier.is_some_and(|q| excluded_qualifier(u, q))
         || u.is_constructor(sym) && owner.is_some_and(|o| is_annotation_class(u, o))
 }

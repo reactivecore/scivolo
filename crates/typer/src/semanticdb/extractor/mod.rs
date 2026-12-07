@@ -18,6 +18,7 @@ use super::occurrences::{Occurrences, Range, SymbolOccurrence};
 use crate::Typer;
 use crate::tpd::{List, TNodeId, Tpd, Tree};
 use excluded::excluded_def;
+use in_source::EndMarked;
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
 use syntax::names::Names;
@@ -30,6 +31,7 @@ use tasty::{Kind, SymbolId, Universe};
 /// it, a package clause after its statements, a primary constructor after the class body.
 pub fn extract(typer: &mut Typer, files: &[TNodeId]) -> Vec<Occurrences> {
     let mut out = Vec::new();
+    let end_marked = EndMarked::of(typer);
     for &file in files {
         let index = typer.file_of(typer.tpd.span(file));
         let imported = imports::imported_members(typer, file);
@@ -46,6 +48,7 @@ pub fn extract(typer: &mut Typer, files: &[TNodeId]) -> Vec<Occurrences> {
             selves: FxHashSet::default(),
             local_bodies: FxHashMap::default(),
             imported,
+            end_marked: &end_marked,
         };
         extractor.traverse(file);
         out.push(Occurrences { file: source.name.clone(), items: extractor.occurrences });
@@ -71,6 +74,7 @@ struct Extractor<'a> {
     local_bodies: FxHashMap<SymbolId, TNodeId>,
     /// The term members each import selector imports.
     imported: FxHashMap<TNodeId, Vec<SymbolId>>,
+    end_marked: &'a EndMarked,
 }
 
 impl Extractor<'_> {

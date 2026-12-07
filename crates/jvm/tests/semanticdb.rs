@@ -65,6 +65,9 @@ fn semanticdb_headers_and_occurrences_are_dotty_s() {
         "tests/semanticdb/Excluded.scala",
         "tests/semanticdb/Symbols.scala",
         "tests/semanticdb/References.scala",
+        "tests/semanticdb/Selections.scala",
+        "tests/semanticdb/Imports.scala",
+        "tests/semanticdb/EndMarkers.scala",
     ];
     let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
         .current_dir(&root)

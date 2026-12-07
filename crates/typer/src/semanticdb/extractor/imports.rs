@@ -29,7 +29,7 @@ impl Extractor<'_> {
 
 /// Determines the symbols each selector of the imports in typed source file `file` refers to by
 /// name, of a package also the members of its objects and its subpackage (dotty's `member` in an
-/// `Import`).
+/// `Import`), of a class also the inherited ones it does not override.
 pub fn imported_members(typer: &mut Typer, file: TNodeId) -> FxHashMap<TNodeId, Vec<SymbolId>> {
     let mut out = FxHashMap::default();
     for t in typer.tpd.subtrees(file) {
@@ -47,7 +47,7 @@ pub fn imported_members(typer: &mut Typer, file: TNodeId) -> FxHashMap<TNodeId, 
                     let sub = typer.u.package(&format!("{}.{name}", typer.u.full_name(p)));
                     sub.into_iter().chain(typer.package_members(p, &name)).collect()
                 }
-                _ => typer.u.member_of_type(site, &name),
+                _ => typer.type_members(site, &name),
             };
             out.insert(sel, referenced_members(typer.u, &members));
         }
@@ -57,7 +57,8 @@ pub fn imported_members(typer: &mut Typer, file: TNodeId) -> FxHashMap<TNodeId, 
 
 /// Determines the symbols an import of `members` refers to: each term member and the companion
 /// class of an object, and a class that gets a constructor proxy as that proxy's companion; the
-/// members of one owner last declared first, as dotty's scopes list them.
+/// owners in linearization order, the members of one owner last declared first, as dotty's scopes
+/// list them.
 fn referenced_members(u: &mut Universe, members: &[SymbolId]) -> Vec<SymbolId> {
     let mut members = members.to_vec();
     members.chunk_by_mut(|&a, &b| u.symbol(a).owner == u.symbol(b).owner).for_each(|run| run.reverse());

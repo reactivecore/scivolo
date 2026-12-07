@@ -7,14 +7,39 @@
 
 use super::Extractor;
 use super::excluded::is_anonymous_class;
+use crate::Typer;
 use crate::semanticdb::occurrences::DEFINITION;
 use crate::tpd::{TNodeId, Tree};
-use syntax::ast::Span;
+use rustc_hash::FxHashSet;
+use syntax::ast::{self, Attrs, Span};
+use syntax::source::Offset;
 use tasty::tags::SYNTHETIC;
 use tasty::{SymbolId, Universe};
 
-/// The keyword that starts an end marker.
-const END: &str = "end";
+/// The definitions and package clauses of a unit that an end marker closes (dotty's
+/// `HasEndMarker`).
+#[derive(Default)]
+pub struct EndMarked {
+    /// The symbols of the definitions.
+    defs: FxHashSet<SymbolId>,
+    /// Where the package clauses end.
+    packages: FxHashSet<Offset>,
+}
+
+impl EndMarked {
+    /// Finds the definitions and package clauses of the unit `typer` typed that an end marker
+    /// closes.
+    pub fn of(typer: &Typer) -> EndMarked {
+        let mut out = EndMarked::default();
+        for id in typer.ast.with_attrs(Attrs::HAS_END_MARKER) {
+            match typer.ast.tree(id) {
+                ast::Tree::PackageDef { .. } => _ = out.packages.insert(typer.ast.span(id).end()),
+                _ => out.defs.extend(typer.syms.by_tree.get(&id).copied()),
+            }
+        }
+        out
+    }
+}
 
 impl Extractor<'_> {
     /// Records definition `sym` at `span`, if its name is there or it is an anonymous class, and
@@ -53,28 +78,24 @@ impl Extractor<'_> {
     /// Records the name in the end marker that closes definition or package clause `t`, if it has
     /// one, as a reference of its symbol (dotty's `WithEndMarker.endSpan`).
     pub fn end_marker(&mut self, t: TNodeId) {
+        let span = self.tpd.span(t);
         let sym = match *self.tpd.tree(t) {
-            Tree::PackageDef { pid, .. } => self.tpd.sym(pid),
-            Tree::ValDef { .. } | Tree::DefDef { .. } | Tree::TypeDef { .. } | Tree::Bind { .. } => {
-                self.tpd.sym(t)
+            Tree::PackageDef { pid, .. } if self.end_marked.packages.contains(&span.end()) => {
+                self.tpd.sym(pid)
+            }
+            Tree::ValDef { .. } | Tree::DefDef { .. } | Tree::TypeDef { .. } => {
+                self.tpd.sym(t).filter(|s| self.end_marked.defs.contains(s))
             }
             _ => None,
         };
         let Some(sym) = sym else { return };
-        let name = if self.u.is_constructor(sym) { names::nme::THIS } else { source_name(self.u, sym) };
-        let (span, len) = (self.tpd.span(t), name.len() as u32);
+        let len = self.written_name(sym).len() as u32;
         if !span.exists() || span.end() < span.start() + len {
             return;
         }
-        let start = span.end() - len;
-        let before = self.source.text.get(..(start - self.base) as usize).unwrap_or_default();
-        let marker = before.trim_end_matches([' ', '\t']);
-        let line = marker.strip_suffix(END).filter(|_| marker.len() < before.len());
-        if line.is_some_and(|l| l.trim_end_matches([' ', '\t']).ends_with('\n')) {
-            let at = Span::new(start, span.end(), start);
-            if self.name_present(sym, at, None) {
-                self.use_guarded(None, sym, at);
-            }
+        let at = Span::new(span.end() - len, span.end(), span.end() - len);
+        if self.name_present(sym, at, None) {
+            self.use_guarded(None, sym, at);
         }
     }
 
@@ -86,14 +107,20 @@ impl Extractor<'_> {
         if !span.exists() || span.is_synthetic() || self.u.symbol(sym).flags.has(SYNTHETIC) {
             return if span.exists() { Span::new(point, point, point) } else { span };
         }
-        let len = match self.u.is_constructor(sym) {
-            true => names::nme::THIS.len(),
-            false if self.u.is_package_object(sym) => {
-                source_name(self.u, self.u.symbol(sym).owner.unwrap_or(sym)).len()
-            }
-            false => source_name(self.u, sym).len(),
-        };
+        let len = self.written_name(sym).len();
         Span::new(point, point + len as u32, point)
+    }
+
+    /// Determines the name that definition `sym` is written with: `this` for a constructor, its
+    /// package's for a package object, else `source_name`.
+    fn written_name(&self, sym: SymbolId) -> &str {
+        match self.u.is_constructor(sym) {
+            true => names::nme::THIS,
+            false if self.u.is_package_object(sym) => {
+                source_name(self.u, self.u.symbol(sym).owner.unwrap_or(sym))
+            }
+            false => source_name(self.u, sym),
+        }
     }
 }
 
