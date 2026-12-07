@@ -70,7 +70,7 @@ impl Typer<'_> {
     }
 
     /// Records that `id` is outside the subset; an error tree in its place.
-    pub fn unsupported(&mut self, id: NodeId, what: &str) -> TNodeId {
+    pub fn unsupported(&mut self, id: NodeId, what: impl AsRef<str>) -> TNodeId {
         let span = self.ast.span(id);
         self.unsupported_at(span, what);
         self.error_tree(span)
@@ -88,7 +88,7 @@ impl Typer<'_> {
         Some(self.unsupported(id, &refusal))
     }
 
-    pub fn unsupported_tree(&mut self, span: Span, what: &str) -> TNodeId {
+    pub fn unsupported_tree(&mut self, span: Span, what: impl AsRef<str>) -> TNodeId {
         self.unsupported_at(span, what);
         self.error_tree(span)
     }
@@ -105,7 +105,8 @@ impl Typer<'_> {
 
     /// Records that the construct at `span` is outside the subset, an implicit attempt's refusal
     /// with the construct that attempt met.
-    pub fn unsupported_at(&mut self, span: Span, what: &str) {
+    pub fn unsupported_at(&mut self, span: Span, what: impl AsRef<str>) {
+        let what = what.as_ref();
         self.record_refusal(span, |undone| {
             let what = match undone {
                 Some(inner) if what == CANDIDATE_OUTSIDE || what == NESTED_OUTSIDE => {

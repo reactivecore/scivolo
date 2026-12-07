@@ -20,9 +20,10 @@ pub fn strip_params(l: &mut Lower, constr: TNodeId) {
     let Tree::DefDef { name, paramss, tpt, rhs } = *l.tpd.tree(constr) else { unreachable!("a constructor") };
     let ctor = l.tpd.sym(constr).expect("a constructor's symbol");
     let lifted: Vec<SymbolId> = l
+        .lifted
         .trait_methods
         .get(&ctor)
-        .map(|(_, pairs)| pairs.iter().map(|&(_, p)| p).collect())
+        .map(|m| m.params.iter().map(|p| p.param).collect())
         .unwrap_or_default();
     let clauses = l.tpd.clause_items(paramss).to_vec();
     let all: Vec<TNodeId> = clauses.iter().flat_map(|&c| l.tpd.items(c)).copied().collect();

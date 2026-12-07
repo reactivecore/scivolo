@@ -51,9 +51,9 @@ pub type Adapted = (SymbolId, Vec<(SymbolId, SymbolId)>);
 
 /// The value each proxy of a trait method or of a lifted class's constructor stands for.
 fn originals(l: &Lower, pending: &Pending) -> FxHashMap<SymbolId, SymbolId> {
-    let trait_params = l.trait_methods.values().flat_map(|(_, pairs)| pairs);
+    let trait_params = l.lifted.trait_methods.values().flat_map(|m| &m.params);
     let class_params = pending.proxies.iter().map(|p| (p.sym, p.value));
-    trait_params.map(|&(v, p)| (p, v)).chain(class_params).collect()
+    trait_params.map(|p| (p.param, p.value)).chain(class_params).collect()
 }
 
 fn name_ranked(l: &mut Lower, mut ranked: Vec<((usize, usize), SymbolId)>) {

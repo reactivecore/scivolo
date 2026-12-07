@@ -5,6 +5,7 @@
 
 use super::leading_params::add_params;
 use super::local_free::{Free, is_method};
+use super::local_lift::{Captured, ProxyField};
 use super::nested_reads::Nested;
 use crate::{Lower, Result};
 use syntax::ast::Span;
@@ -28,16 +29,17 @@ pub fn add_proxies(
         unreachable!("a template")
     };
     let ctor = l.tpd.sym(constr).expect("a constructor's symbol");
-    l.captured_params.extend(free.values.iter().zip(params).map(|(&v, &p)| ((class, v), p)));
+    let captured = |value| Captured { holder: class, value };
+    l.lifted.captured_params.extend(free.values.iter().zip(params).map(|(&v, &p)| (captured(v), p)));
     let mut field_defs = Vec::new();
     for ((&v, &field), &at) in free.in_methods.iter().zip(fields).zip(spans) {
         l.fields.insert(field, field);
-        l.captured_fields.insert((class, v), field);
+        l.lifted.captured_fields.insert(captured(v), field);
         let info = l.u.info(v);
         let tpt = l.type_tree(info, Span::NONE);
         field_defs.push(l.build().val_def(field, tpt, None, at));
         let i = free.values.iter().position(|&w| w == v).expect("a free value");
-        l.proxies.push((field, params[i]));
+        l.lifted.proxies.push(ProxyField { field, param: params[i] });
     }
     add_params(l, constr, ctor, params);
     for parent in l.tpd.items(parents).to_vec() {

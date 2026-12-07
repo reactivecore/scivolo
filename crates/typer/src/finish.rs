@@ -120,6 +120,9 @@ impl Units {
         if let (Some(deps), Some(kept)) = (&mut deps, self.kept_files(typer, files)) {
             deps.typed(typer, &kept);
         }
+        for &body in &typer.quote_bodies {
+            typer.tpd.keep_typer_templates(body);
+        }
         if let Some(root) = self.kept_root(typer, typed, files) {
             let lent = (&mut *typer.u, &mut typer.tpd, &mut *typer.names, &mut *typer.fresh);
             match self.synthetic_members.map_or(Ok(None), |add| add(lent, root, &typer.files)) {

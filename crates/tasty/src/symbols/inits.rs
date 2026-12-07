@@ -20,7 +20,7 @@ impl Universe {
     /// library TASTy file initializes as its source does (`TreeInfo.defKind`): also a lazy value,
     /// a concrete method or a class does.
     pub fn no_inits(&self, c: SymbolId) -> bool {
-        let Some((file, typedef)) = self.symbol(c).tree else { return !self.with_inits.contains(&c) };
+        let Some((file, typedef)) = self.symbol(c).tree else { return !self.outside.with_inits.contains(&c) };
         let (ast, names) = self.file(file);
         let Some(&template) = ast.kids(typedef).first() else { return true };
         if ast.tag(template) != TEMPLATE {

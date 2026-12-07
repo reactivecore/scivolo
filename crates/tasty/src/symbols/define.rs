@@ -145,21 +145,21 @@ impl Universe {
     /// Records whether `sym`, a term defined outside TASTy, is abstract.
     pub fn set_deferred(&mut self, sym: SymbolId, deferred: bool) {
         if deferred {
-            self.deferred.insert(sym);
+            self.outside.deferred.insert(sym);
         } else {
-            self.deferred.remove(&sym);
+            self.outside.deferred.remove(&sym);
         }
     }
 
     /// Records that class `c`, defined outside TASTy, has initialization code.
     pub fn set_inits(&mut self, c: SymbolId) {
-        self.with_inits.insert(c);
+        self.outside.with_inits.insert(c);
     }
 
     /// Whether `sym` is a method or value defined outside TASTy without a body; `false` for
     /// the library's symbols, whose bodies `body` gives.
     pub fn is_deferred(&self, sym: SymbolId) -> bool {
-        self.deferred.contains(&sym)
+        self.outside.deferred.contains(&sym)
     }
 
     /// Removes `sym`, a symbol defined outside TASTy, from the declarations of its owner.

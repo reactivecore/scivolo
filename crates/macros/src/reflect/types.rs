@@ -16,7 +16,7 @@ impl Host {
     }
 
     pub fn term_symbol(&mut self, t: TypeId) -> Fallible<Option<SymbolId>> {
-        Ok(self.reflect().term_symbol(t)?)
+        self.reflect().term_symbol(t)
     }
 
     pub fn type_args(&mut self, t: TypeId) -> Vec<TypeId> {

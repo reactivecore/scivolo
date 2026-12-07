@@ -7,8 +7,12 @@
 
 use crate::constraint::{CHECKS_TOO_DEEP, Constraint};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
+use crate::typer::Refusal;
 use rustc_hash::FxHashMap;
 use tasty::{ANY, NOTHING, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
+
+/// The refusal of a pattern whose bounds checks nested too deeply.
+const TOO_DEEP: Refusal = Refusal::gap(CHECKS_TOO_DEEP);
 
 /// Each of `binds` with whether it occurs in `t` only contravariantly, so is approximated from
 /// above (dotty's `InlineReducer.getTypeBindsMap`).
@@ -77,7 +81,7 @@ pub fn bound_types(
     scrutinee: TypeId,
     pattern: TypeId,
     binds: &[(SymbolId, bool)],
-) -> Result<Option<Vec<TypeId>>, &'static str> {
+) -> Result<Option<Vec<TypeId>>, Refusal> {
     let Some(mut b) = Bindings::new(u, binds, &[])? else { return Ok(None) };
     let conforms = b.conforms(u, scrutinee, pattern);
     b.exhausted()?;
@@ -133,7 +137,7 @@ impl Bindings {
         u: &mut Universe,
         binds: &[(SymbolId, bool)],
         spliced: &[(SymbolId, TypeId)],
-    ) -> Result<Option<Bindings>, &'static str> {
+    ) -> Result<Option<Bindings>, Refusal> {
         let mut c = Constraint::default();
         let mut b = Bindings { c: Constraint::default(), vars: Vec::new(), subst: spliced.to_vec() };
         for &(s, from_above) in binds {
@@ -148,7 +152,7 @@ impl Bindings {
                 let (lo, hi) = (b.bound(u, lo), b.bound(u, hi));
                 let ok = (lo == NOTHING || c.add_lower(u, id, lo)) && (hi == ANY || c.add_upper(u, id, hi));
                 if c.take_exhausted() {
-                    return Err(CHECKS_TOO_DEEP);
+                    return Err(TOO_DEEP);
                 }
                 if !ok {
                     return Ok(None);
@@ -160,8 +164,8 @@ impl Bindings {
     }
 
     /// `Err` if a check of the bindings' bounds nested too deeply since the last call.
-    pub fn exhausted(&mut self) -> Result<(), &'static str> {
-        if self.c.take_exhausted() { Err(CHECKS_TOO_DEEP) } else { Ok(()) }
+    pub fn exhausted(&mut self) -> Result<(), Refusal> {
+        if self.c.take_exhausted() { Err(TOO_DEEP) } else { Ok(()) }
     }
 
     /// Pattern type `t` with the bindings' variables and the spliced types.

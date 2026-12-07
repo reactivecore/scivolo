@@ -6,6 +6,7 @@
 use super::Reflect;
 use crate::defn::type_ref;
 use crate::tpd::TNodeId;
+use crate::typer::Refusal;
 use tasty::tags::{LOCAL, PARAMsetter, PRIVATE};
 use tasty::{Binder, Flags, Kind, SymbolId, Type, TypeId, Universe};
 
@@ -17,7 +18,7 @@ impl Reflect<'_> {
         &mut self,
         class: SymbolId,
         info: TypeId,
-    ) -> Result<(SymbolId, Vec<Vec<TNodeId>>), &'static str> {
+    ) -> Result<(SymbolId, Vec<Vec<TNodeId>>), Refusal> {
         let span = self.span;
         let ctor = self.constructor(class)?;
         let (mut t, mut clauses, mut binder) = (info, Vec::new(), None);
@@ -28,7 +29,9 @@ impl Reflect<'_> {
             for (name, bounds) in params {
                 let name = self.u.name(name).to_owned();
                 if refers_to(self.u, bounds, b) {
-                    return Err("Symbol.newClass with type parameter bounds referring to type parameters");
+                    return Err(Refusal::gap(
+                        "Symbol.newClass with type parameter bounds referring to type parameters",
+                    ));
                 }
                 let p =
                     self.define(&name, Kind::TypeParam, class, Flags::default().with(PRIVATE).with(LOCAL));
@@ -63,7 +66,9 @@ impl Reflect<'_> {
         }
         let value_clauses = clauses.len() - usize::from(binder.is_some());
         if value_clauses == 0 || !self.is_class_result(t, class, binder, class_refs.len()) {
-            return Err("Symbol.newClass with a constructor type other than a method type of the class");
+            return Err(Refusal::gap(
+                "Symbol.newClass with a constructor type other than a method type of the class",
+            ));
         }
         self.u.set_info(ctor, info);
         Ok((ctor, clauses))

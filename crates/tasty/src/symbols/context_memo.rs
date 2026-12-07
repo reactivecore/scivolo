@@ -27,6 +27,28 @@ impl<K, V> Default for ContextMemo<K, V> {
     }
 }
 
+/// Holds what a remembered result depends on beside its arguments and the modes.
+#[derive(Default)]
+pub struct Dependencies {
+    /// The symbol whose definition comparisons are made in (dotty's `ctx.owner`), if known.
+    pub comparison_owner: Option<SymbolId>,
+    /// How often a result asked for the comparison owner (`read_comparison_owner`).
+    pub owner_reads: u64,
+    /// The symbols other than classes and packages whose info was read before it was set, while
+    /// `with_placeholder_reads` watches.
+    pub placeholder_reads: Option<Vec<SymbolId>>,
+    /// Whether a remembered result is being computed again to check it (debug builds).
+    pub checking_memo: bool,
+}
+
+impl Dependencies {
+    /// Returns a copy for a fork of the universe: the same owner, reads and check, no placeholder
+    /// reads watched.
+    pub fn fork(&self) -> Self {
+        Dependencies { placeholder_reads: None, ..*self }
+    }
+}
+
 /// A result and the comparison owner it holds for, `None` if it holds for every owner.
 #[derive(Clone)]
 struct Found<V> {
@@ -75,7 +97,7 @@ pub fn remembered<K: Hash + Eq + Clone, V: Clone + PartialEq + Debug>(
     compute: impl FnOnce(&mut Universe) -> V,
 ) -> V {
     let Some(context) = context(u) else { return compute(u) };
-    let (owner, key) = (u.comparison_owner, (u.modes, key));
+    let (owner, key) = (u.dependencies.comparison_owner, (u.modes, key));
     let m = memo(u);
     if m.context == Some(context)
         && let Some(found) = m.found.get(&key)
@@ -85,7 +107,7 @@ pub fn remembered<K: Hash + Eq + Clone, V: Clone + PartialEq + Debug>(
         m.hits += 1;
         let checked = cfg!(debug_assertions) && m.hits.is_multiple_of(CHECKED_HIT_INTERVAL);
         if by_owner {
-            u.owner_reads += 1;
+            u.dependencies.owner_reads += 1;
         }
         if checked {
             check_again(u, &value, compute);
@@ -93,10 +115,10 @@ pub fn remembered<K: Hash + Eq + Clone, V: Clone + PartialEq + Debug>(
         return value;
     }
 
-    let (before, reads) = (effects(u), u.owner_reads);
+    let (before, reads) = (effects(u), u.dependencies.owner_reads);
     let value = compute(u);
     if effects(u) == before && !u.budgets.refused() && !u.gadt.is_narrowing() {
-        let by_owner = (u.owner_reads != reads).then_some(owner);
+        let by_owner = (u.dependencies.owner_reads != reads).then_some(owner);
         let m = memo(u);
         if m.context != Some(context) {
             m.found.clear();
@@ -124,31 +146,32 @@ impl Universe {
 /// if the result differs where it would have been kept; restores the budgets, the GADT constraint,
 /// the cyclic base class, the placeholder reads and how often the comparison owner was asked for.
 fn check_again<V: PartialEq + Debug>(u: &mut Universe, value: &V, compute: impl FnOnce(&mut Universe) -> V) {
-    if u.checking_memo {
+    if u.dependencies.checking_memo {
         return;
     }
-    let (before, reads, budgets) = (effects(u), u.owner_reads, u.budgets);
-    let (gadt, cyclic, placeholders) = (u.gadt.clone(), u.cyclic_base_class, u.placeholder_reads.clone());
-    u.checking_memo = true;
+    let (before, reads, budgets) = (effects(u), u.dependencies.owner_reads, u.budgets);
+    let (gadt, cyclic, placeholders) =
+        (u.gadt.clone(), u.cyclic_base_class, u.dependencies.placeholder_reads.clone());
+    u.dependencies.checking_memo = true;
     let again = compute(u);
-    u.checking_memo = false;
+    u.dependencies.checking_memo = false;
 
     let kept = effects(u) == before && !u.budgets.refused() && !u.gadt.is_narrowing();
-    (u.owner_reads, u.budgets, u.gadt) = (reads, budgets, gadt);
-    (u.cyclic_base_class, u.placeholder_reads) = (cyclic, placeholders);
+    (u.dependencies.owner_reads, u.budgets, u.gadt) = (reads, budgets, gadt);
+    (u.cyclic_base_class, u.dependencies.placeholder_reads) = (cyclic, placeholders);
     assert!(!kept || again == *value, "a remembered result {value:?} differs from its computation {again:?}");
 }
 
 fn context(u: &Universe) -> Option<MemoContext> {
     let free = u.resolving == 0 && u.reducing == 0 && u.wildcard_aliasing.is_empty();
-    free.then_some(MemoContext { generation: u.generation, opaque_aliases: u.opaque_aliases.len() })
+    free.then_some(MemoContext { generation: u.generation, opaque_aliases: u.outside.opaque_aliases.len() })
 }
 
 fn effects(u: &Universe) -> MemoEffects {
     MemoEffects {
         context: context(u),
         modes: u.modes,
-        owner: u.comparison_owner,
+        owner: u.dependencies.comparison_owner,
         binders: u.binders,
         opaque_lifts: u.budgets.opaque_lifts,
         base_type_cuts: u.budgets.base_type_cuts,

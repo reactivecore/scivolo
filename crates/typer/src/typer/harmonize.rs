@@ -3,7 +3,7 @@
 //! Numeric harmonization: the `Int` constants among numeric values converted to the one other
 //! numeric class of the rest (dotty's `harmonize`, `harmonizeWith` and `harmonic`).
 
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::constraint::attempt::Attempt;
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
@@ -27,7 +27,7 @@ impl Typer<'_> {
         pt: Pt,
         before: Option<Before>,
         ctx: Ctx,
-    ) -> Result<Vec<TNodeId>, &'static str> {
+    ) -> Result<Vec<TNodeId>, Refusal> {
         let open = match pt {
             Pt::Any => true,
             Pt::Type(t) => self.is_open(t),
@@ -38,7 +38,7 @@ impl Typer<'_> {
         };
         let Pt::Type(pt) = pt else { return Ok(harmonized) };
         let Some((attempt, _)) = before.filter(|&(_, vars)| vars == self.constraint.count()) else {
-            return Err("numeric harmonization of values with type variables");
+            return Err(Refusal::gap("numeric harmonization of values with type variables"));
         };
         self.constraint.abandon(attempt);
         Ok(harmonized.into_iter().map(|t| self.adapt_deep(t, pt, ctx)).collect())

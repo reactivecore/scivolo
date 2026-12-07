@@ -20,13 +20,13 @@ impl Host {
         let fun = self.selected(qual, m, targs)?;
         let info = self.u.widen(self.tpd.tpe(fun));
         let Type::Method { params, .. } = *self.u.ty(info) else {
-            return Ok(self.reflect().apply(fun, terms)?);
+            return self.reflect().apply(fun, terms);
         };
         let names: Vec<String> =
             self.u.params_of(params).iter().map(|&(n, _)| self.u.name(n).to_owned()).collect();
         let named = |h: &Host, t: TNodeId| matches!(h.tpd.tree(t), T::NamedArg { .. });
         if terms.len() == names.len() && !terms.iter().any(|&t| named(self, t)) {
-            return Ok(self.reflect().apply(fun, terms)?);
+            return self.reflect().apply(fun, terms);
         }
         let ordered = self.ordered(&names, terms)?;
         let complex = self.has_defaults(qual, m, info);
