@@ -17,6 +17,7 @@ mod eta;
 mod first;
 mod fourth;
 mod gadt_narrow;
+mod gadt_used;
 mod glb;
 mod harden;
 mod hk;
@@ -204,6 +205,8 @@ pub struct Cmp<'a> {
     /// The parameter bounds of the binding types whose bodies are being compared, by the common
     /// binder of their parameters.
     compared_bounds: Vec<(Binder, Vec<TypeId>)>,
+    /// The GADT constraint set aside outside match type reductions (`is_subtype_gadt_unused_in`).
+    hidden_gadt: Option<crate::gadt::GadtConstraint>,
 }
 
 /// How many steps computing atoms and `Nothing`-ness may take in one comparison.
@@ -229,6 +232,7 @@ impl<'a> Cmp<'a> {
             approx: gadt_narrow::Approx::default(),
             legacy: None,
             compared_bounds: Vec::new(),
+            hidden_gadt: None,
         }
     }
 

@@ -86,10 +86,14 @@ impl Typer<'_> {
 
     /// Casts `tree` to `pt` if it conforms to it only by the bounds of the cases being typed, as
     /// a case body `i: Int` returned for a `T` known to be `Int` (dotty's `gadtAdaptBranch`);
-    /// type variables constrained by the comparison without them first.
+    /// type variables constrained by the comparison without them first. Bounds a match type
+    /// reduction needs do not count, as for `e: Elem[T]` reducing to `Int` by them.
     pub fn gadt_adapted(&mut self, tree: TNodeId, pt: TypeId) -> TNodeId {
         let tpe = self.tpd.tpe(tree);
-        match self.gadt.narrowing(self.u) && !self.conforms_without_gadt(tpe, pt) && self.conforms(tpe, pt) {
+        let by_gadt = |t: &mut Self| {
+            !t.conforms_without_gadt(tpe, pt) && !t.u.is_subtype_gadt_unused_in(tpe, pt, &mut t.constraint)
+        };
+        match self.gadt.narrowing(self.u) && by_gadt(self) && self.conforms(tpe, pt) {
             true => self.gadt_cast(tree, pt),
             false => tree,
         }

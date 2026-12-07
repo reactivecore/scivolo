@@ -178,11 +178,13 @@ impl Cmp<'_> {
         self.u.reducing += 1;
         self.u.budgets.reductions_left -= 1;
         let frozen = std::mem::replace(&mut self.frozen, true);
+        let outside = self.show_gadt();
         let scrutinee = self.u.dealias(scrutinee);
         let scrutinee = self.fixed(scrutinee);
         let scrutinee = self.normal(scrutinee);
         let cases = self.u.types_of(cases).to_vec();
         let reduced = self.match_cases_by_rules(scrutinee, &cases);
+        self.hide_gadt(outside);
         self.frozen = frozen;
         self.reductions -= 1;
         self.u.reducing -= 1;
