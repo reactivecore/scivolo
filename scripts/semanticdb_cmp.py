@@ -209,7 +209,9 @@ def main():
     args = parser.parse_args()
     sources = sorted(str(f) for p in map(Path, args.paths) for f in ([p] if p.is_file() else p.rglob("*.scala")))
     if args.record:
-        shutil.rmtree(EXPECTED, ignore_errors=True)
+        for source in sources:
+            rel = Path(source).resolve().relative_to(ROOT).as_posix() + ".semanticdb"
+            (EXPECTED / "META-INF/semanticdb" / rel).unlink(missing_ok=True)
         failed = [s for i, s in enumerate(sources) if dotty(i, s, EXPECTED, True) is not None]
         sys.exit(f"dotty failed on {failed}" if failed else 0)
     if not args.reuse_dotty:

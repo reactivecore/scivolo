@@ -203,7 +203,7 @@ fn add_descriptor(u: &mut Universe, out: &mut String, sym: SymbolId) {
 /// Quotes `name` in backquotes unless it is a Java identifier, one of no character outside the
 /// Basic Multilingual Plane, with its `$uXXXX` escapes replaced by their characters (dotty's
 /// `addName`).
-fn quoted(name: &str) -> String {
+pub fn quoted(name: &str) -> String {
     let name = unescape_unicode(name);
     let in_bmp = |c: char| c.len_utf16() == 1;
     let mut chars = name.chars();

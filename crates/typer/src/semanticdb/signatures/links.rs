@@ -45,6 +45,13 @@ impl SemanticTypes<'_> {
         Ok(out)
     }
 
+    /// Lists the symbols named `names` in a scope by name unless there are none.
+    pub fn symlinks_opt(&self, names: &[String]) -> Option<Message> {
+        let mut out = Message::default();
+        names.iter().for_each(|n| out.string(SYMLINKS, n));
+        (!names.is_empty()).then_some(out)
+    }
+
     /// Lists `syms` in a scope unless there are none (dotty's `sscopeOpt`).
     pub fn scope_opt(&mut self, syms: &[Linked]) -> Result<Option<Message>, Unsupported> {
         if syms.is_empty() { Ok(None) } else { self.scope(syms).map(Some) }

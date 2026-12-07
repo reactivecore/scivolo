@@ -10,7 +10,6 @@ mod links;
 use super::proto::Message;
 use super::scopes::{Linked, opaque_self_type};
 use super::types::{SemanticTypes, Unsupported};
-use decls::class_decls;
 use tasty::tags::TEMPLATE;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
@@ -81,8 +80,7 @@ impl SemanticTypes<'_> {
         let parents = self.all(&parents)?;
         let self_type = self.class_self_type(class);
         let self_type = self.translate(self_type)?;
-        let decls: Vec<Linked> = class_decls(self.u, class).into_iter().map(Linked::Real).collect();
-        let decls = self.scope_opt(&decls)?;
+        let decls = self.class_scope(class)?;
         let mut body = Message::default();
         body.optional(field::FIRST, tparams.as_ref());
         parents.iter().for_each(|p| body.message(field::SECOND, p));

@@ -1,6 +1,5 @@
 //! scivolo-jvm's SemanticDB files against dotty's, recorded by `just semanticdb-record`: the
-//! fields both write so far, the symbol informations whole but the signatures of
-//! `UNCOMPARED_SIGNATURES`.
+//! fields both write so far.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -10,23 +9,6 @@ const FIELDS: [u64; 7] = [1, 2, 3, SYMBOLS, 6, 10, 11];
 
 /// The `TextDocument` field of the symbol informations.
 const SYMBOLS: u64 = 5;
-
-/// The `SymbolInformation` field of the signature.
-const SIGNATURE: u64 = 17;
-
-/// The objects whose class signatures list dotty's constructor proxies, which scivolo-jvm does
-/// not declare: the proxy objects of classes without companion and the `apply`s of companions.
-const UNCOMPARED_SIGNATURES: [&str; 9] = [
-    "sdb6/types/Types.K#M.",
-    "sdb6/types/Types.K#M.N.",
-    "sdb3/defs/Later.",
-    "sdbends/Q.",
-    "sdbimports/O.",
-    "sdbimports/O.N.",
-    "sdb4/Box.",
-    "sdb2/C.",
-    "sdb6/types/Types.",
-];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
@@ -62,8 +44,7 @@ fn fields(data: &[u8]) -> Vec<(u64, &[u8])> {
     out
 }
 
-/// Determines the fields of `FIELDS` of the one `TextDocument` of SemanticDB file `path`, its
-/// symbol informations without the signatures of `UNCOMPARED_SIGNATURES`.
+/// Determines the fields of `FIELDS` of the one `TextDocument` of SemanticDB file `path`.
 fn document(path: &Path) -> Vec<(u64, Vec<u8>)> {
     let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("reading {path:?}: {e}"));
     let docs = fields(&bytes);
@@ -72,27 +53,7 @@ fn document(path: &Path) -> Vec<(u64, Vec<u8>)> {
     let mut at = 1;
     varint(doc, &mut at);
     let kept = fields(&doc[at..]).into_iter().filter(|(n, _)| FIELDS.contains(n));
-    kept.map(|(n, f)| (n, if n == SYMBOLS { info(f) } else { f.to_vec() })).collect()
-}
-
-/// Splits encoded `SymbolInformation` field `info` into its fields.
-fn info_fields(info: &[u8]) -> Vec<(u64, &[u8])> {
-    let mut at = 1;
-    varint(info, &mut at);
-    fields(&info[at..])
-}
-
-/// Determines the fields of encoded `SymbolInformation` field `info`, without the signature of
-/// one of `UNCOMPARED_SIGNATURES`.
-fn info(info: &[u8]) -> Vec<u8> {
-    let all = info_fields(info);
-    let mut symbol = all[0].1;
-    let mut at = 1;
-    varint(symbol, &mut at);
-    symbol = &symbol[at..];
-    let uncompared = UNCOMPARED_SIGNATURES.iter().any(|s| symbol == s.as_bytes());
-    let kept = all.iter().filter(|(n, _)| *n != SIGNATURE || !uncompared);
-    kept.flat_map(|(_, f)| f.iter().copied()).collect()
+    kept.map(|(n, f)| (n, f.to_vec())).collect()
 }
 
 #[test]
@@ -114,6 +75,7 @@ fn semanticdb_headers_symbols_and_occurrences_are_dotty_s() {
         "tests/semanticdb/InfoProperties.scala",
         "tests/semanticdb/Types.scala",
         "tests/semanticdb/Signatures.scala",
+        "tests/semanticdb/Proxies.scala",
     ];
     let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
         .current_dir(&root)
