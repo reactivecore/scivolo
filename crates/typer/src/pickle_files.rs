@@ -68,7 +68,7 @@ fn pickle_one(
         FileAttributes { scala2, explicit_nulls: typer.explicit_nulls, features, compact_annotations };
     let mut source = QuoteSource::of(file.tasty_path().to_owned(), file, *base);
     source.others = sources.iter().filter(|(_, b)| b != base).map(|(f, b)| (f, *b)).collect();
-    let annotations = typer.with_child_annotations(f).map_err(|r| (at, r))?;
+    let annotations = typer.with_child_annotations(f).map_err(|r| (at, r.text))?;
     let cx = (&mut *typer.u, &mut typer.tpd, &mut *typer.names);
     let facts = FileFacts { attributes, annotations: &annotations, doc_comments };
     let pickled = pickle_file(cx, f, &source, facts);

@@ -2,7 +2,7 @@
 //! (17 to 25) and the Java-defined ones of the Scala library, nested ones aside; whether a class
 //! or member is a Java one; the JDK's functional interfaces.
 
-use super::Typer;
+use super::{Refusal, Typer};
 use tasty::{SymbolId, Type, TypeId, Universe};
 
 /// Whether `s` is a member of a `java.*` or `javax.*` class, a Java class of the Scala library
@@ -61,8 +61,8 @@ impl Typer<'_> {
     /// Bounds the parameters of eta-expansion `lambda` of Java class `c` of the library by
     /// `<FromJavaObject>`, as the JDK class file's `Object` bounds read (dotty's `etaExpand` of a
     /// Java class); refused without that class file or if a parameter has other bounds in either.
-    pub fn java_eta_expanded(&mut self, c: SymbolId, lambda: TypeId) -> Result<TypeId, &'static str> {
-        const REFUSED: &str = "Java class type constructor argument";
+    pub fn java_eta_expanded(&mut self, c: SymbolId, lambda: TypeId) -> Result<TypeId, Refusal> {
+        const REFUSED: Refusal = Refusal::gap("Java class type constructor argument");
         let object_bounded = self.u.jdk_object_bounded_params(c).ok_or(REFUSED)?;
         let params = self.u.type_params(c);
         if object_bounded.len() != params.len() || !object_bounded.iter().all(|&b| b) {

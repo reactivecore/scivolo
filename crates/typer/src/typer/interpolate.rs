@@ -4,7 +4,7 @@
 //! `instantiateTypeVars`).
 
 use super::type_ops::TypeOps;
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::FxHashMap;
 use tasty::{ANY, NOTHING, Type, TypeId, TypeVars, VarId};
@@ -18,7 +18,7 @@ impl Typer<'_> {
     /// occur covariantly, maximized where contravariantly, by their lower bound if they do not
     /// occur and have one; invariant ones stay, and all stay while `tree` is a method not applied
     /// to all its parameter clauses.
-    pub fn interpolate(&mut self, tree: TNodeId, pt: Pt, from: usize) -> Result<(), &'static str> {
+    pub fn interpolate(&mut self, tree: TNodeId, pt: Pt, from: usize) -> Result<(), Refusal> {
         let Some(unwidened) = self.tpd.get(tree).tpe else { return Ok(()) };
         let tpe = self.u.widen(unwidened);
         let tpe = self.u.by_name(tpe).unwrap_or(tpe);
@@ -58,7 +58,7 @@ impl Typer<'_> {
 
     /// Instantiates `vars` from below or above as given, each after the others among its bound's
     /// or-factors (from below) or and-factors (from above) (dotty's `doInstantiate`).
-    fn instantiate_in_order(&mut self, mut vars: Vec<(VarId, bool)>) -> Result<(), &'static str> {
+    fn instantiate_in_order(&mut self, mut vars: Vec<(VarId, bool)>) -> Result<(), Refusal> {
         while !vars.is_empty() {
             let mut suspended = Vec::new();
             for i in 0..vars.len() {

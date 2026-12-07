@@ -5,7 +5,7 @@
 //! `selectDynamic`, `applyDynamic`, `applyDynamicNamed` or `updateDynamic` with the name.
 
 use super::implicits::Goal;
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
@@ -93,12 +93,12 @@ impl Typer<'_> {
     /// `f.apply` as a pending dynamic call when `f`, applied to arguments, derives from `Dynamic`
     /// and is not itself a dynamic call; an error where an extension method or an implicit
     /// conversion may supply `apply` (dotty's `tryExt` before `tryDynamic`).
-    pub fn dynamic_apply_insertion(&mut self, f: TNodeId, ctx: Ctx) -> Result<Option<TNodeId>, &'static str> {
+    pub fn dynamic_apply_insertion(&mut self, f: TNodeId, ctx: Ctx) -> Result<Option<TNodeId>, Refusal> {
         if self.is_dynamic_expansion(f, true) || !self.derives_dynamic(f) {
             return Ok(None);
         }
         if self.supplied_otherwise(f, nme::APPLY, ctx)? {
-            return Err("apply of a Dynamic value an extension or conversion may supply");
+            return Err(Refusal::gap("apply of a Dynamic value an extension or conversion may supply"));
         }
         let span = self.adapted_span(f);
         let call = DynamicCall { qual: f, name: nme::APPLY.into(), span, targs: Vec::new(), origin: None };
@@ -123,7 +123,7 @@ impl Typer<'_> {
 
     /// Whether a visible extension method or an implicit conversion may supply member `name` of
     /// `qual`.
-    fn supplied_otherwise(&mut self, qual: TNodeId, name: &str, ctx: Ctx) -> Result<bool, &'static str> {
+    fn supplied_otherwise(&mut self, qual: TNodeId, name: &str, ctx: Ctx) -> Result<bool, Refusal> {
         if self.extension_visible(name, ctx) {
             return Ok(true);
         }

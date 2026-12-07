@@ -25,6 +25,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 55–57 | dotty, Scala.js | not reported |
 | 58 | dotty | not reported |
 | 59 | dotty, Scala Native | not reported |
+| 60 | dotty | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1461,3 +1462,51 @@ the release binaries, run from the repository root:
     - **Expected**: `ise`.
     - **Observed**: the compiler crashes during `genBCode` (Native: `scalanative-genNIR`) with
       `java.util.NoSuchElementException: key not found: val f`.
+60. **An enum local to an inline method inlined in the same run lacks its synthetic members**
+    (dotty 3.9.0, `compiler/src/dotty/tools/dotc/transform/PostTyper.scala`, the `BodyAnnot` of
+    the method).
+    - The body inlined from the same run is the `BodyAnnot` tree, which `SyntheticMembers` does
+      not complete: the copied enum's values have no `ordinal` (`AbstractMethodError` at run
+      time). Inlined from TASTy of an earlier run, the body has them and the program works.
+    - A quote in such a method pickles the classes without them too: a macro splicing it is
+      refused (`[E231] object creation impossible, since def ordinal: Int in trait Enum … is not
+      defined`); the same quote in a non-inline method works.
+    - Fix: give the kept body the synthetic members. VM and JVM: inlined code keeps them and both
+      programs print `A,B 1`; a quote pickles as dotty's (`tests/jvm/tastylib/inlinedquote`), and
+      our macro expansion adds the members. No scala/scala3 issue found.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      inline def g: String =
+        enum E { case A, B }
+        E.values.mkString(",") + " " + E.B.ordinal
+
+      @main def bug(): Unit = println(g)
+      ```
+
+      The quote, with `Macro_1.scala` and `Test_2.scala` below:
+      `scala-cli compile --server=false --scala 3.9.0 -d m Macro_1.scala`, then
+      `scala-cli compile --server=false --scala 3.9.0 --classpath m -d t Test_2.scala`.
+
+      ```scala
+      import scala.quoted.*
+
+      object M:
+        inline def inlined(using Quotes): Expr[String] = '{
+          enum E { case A, B }
+          E.values.mkString(",") + " " + E.B.ordinal
+        }
+        def impl(using Quotes): Expr[String] = inlined
+        inline def run: String = ${ impl }
+      ```
+
+      ```scala
+      @main def Test(): Unit = println(M.run)
+      ```
+
+    - **Expected**: `A,B 1` from both, as with `g` in a file compiled before or the quote in a
+      non-inline method.
+    - **Observed**: `bug` fails with `java.lang.AbstractMethodError: Method
+      bug$package$$anon$1.ordinal()I is abstract`; `Test_2.scala` is refused with `[E231] object
+      creation impossible, since def ordinal: Int in trait Enum in package scala.reflect is not
+      defined`. `scivolo-jvm`'s programs print `A,B 1`; the VM prints `A,B 1` for `bug`.

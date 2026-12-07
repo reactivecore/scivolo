@@ -17,11 +17,11 @@ impl Universe {
         if !self.in_java_source(m) {
             return self.new_params(m, &[SYNTHETIC]);
         }
-        if let Some(params) = self.java_source_params.get(&m) {
+        if let Some(params) = self.outside.java_source_params.get(&m) {
             return params.clone();
         }
         let params = self.new_params(m, &[]);
-        self.java_source_params.insert(m, params.clone());
+        self.outside.java_source_params.insert(m, params.clone());
         params
     }
 

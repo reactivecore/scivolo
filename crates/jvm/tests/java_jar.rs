@@ -243,7 +243,8 @@ fn scala2_constructs_not_read_are_refused_by_name() {
 
 /// tests/jvm/javajar/enumvalues.scala against the jar: the `final val` of a Java enum's constant
 /// keeps its singleton type and that of another static field of the enum is widened (dotty's
-/// `isJavaEnumValue`); the `InnerClasses` entry of the enum has the flags dotty gives it, which
+/// `isJavaEnumValue`), and the enum's class in a signature is a member of `Box`'s module class
+/// (dotty's `innerType`); the `InnerClasses` entry of the enum has the flags dotty gives it, which
 /// javac's `InnerClasses` entry of the enum does not carry.
 #[test]
 fn java_enum_values_of_a_jar_keep_their_types_and_flags() {
@@ -260,7 +261,7 @@ fn java_enum_values_of_a_jar_keep_their_types_and_flags() {
         line.and_then(|l| l.split_once(": ")).map(|(_, t)| t.to_owned())
     };
     assert_eq!(type_of("on").as_deref(), Some("shapes.Box.Mode.ON final"), "{printed}");
-    assert_eq!(type_of("All").as_deref(), Some("java.util.List[shapes.Box.Mode] final"), "{printed}");
+    assert_eq!(type_of("All").as_deref(), Some("java.util.List[shapes.Box$.Mode] final"), "{printed}");
 
     let class = classfile::read(&std::fs::read(out.join("shapes/EnumValues$.class")).unwrap()).unwrap();
     let mode = class.inner_classes.iter().find(|c| c.inner == "shapes/Box$Mode").expect("Box$Mode's entry");
