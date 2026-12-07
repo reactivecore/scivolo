@@ -120,8 +120,8 @@ fieldlambdas	passed
 fieldvarhandles	link failed as dotty		
 formats	passed		
 forwardaliases	passed		
-functionsxxl	passed
-gadtprimcast	passed
+functionsxxl	passed		
+gadtprimcast	passed		
 gadtviewmember	passed		
 gcstress	passed		
 genericarrays	wrong output as dotty		
@@ -240,9 +240,9 @@ nullsingletoncasts	passed
 objects	passed		
 objectvarlambda	passed		
 ofdims	passed		
-opaquealiases	passed
-opaqueclassof	wrong output as dotty
-opaqueclassofinline	passed
+opaquealiases	passed		
+opaqueclassof	wrong output as dotty		
+opaqueclassofinline	passed		
 opaqueinlines	passed		
 opaquematch	passed		
 opaqueprefix	passed		
@@ -373,8 +373,8 @@ valuelambdas	wrong output as dotty
 valueornothing	passed		
 valuepatterns	crashed as dotty		
 varargs	passed		
-varargsforwarders	passed
-vcnullcast	wrong output as dotty
+varargsforwarders	passed		
+vcnullcast	wrong output as dotty		
 viewapply	passed		
 wildcardmembers	passed		
 wildcardvars	wrong output as dotty		

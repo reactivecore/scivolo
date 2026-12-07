@@ -120,8 +120,8 @@ fieldlambdas	passed
 fieldvarhandles	passed		
 formats	passed		
 forwardaliases	passed		
-functionsxxl	passed
-gadtprimcast	passed
+functionsxxl	passed		
+gadtprimcast	passed		
 gadtviewmember	passed		
 gcstress	passed		
 genericarrays	passed		
@@ -240,9 +240,9 @@ nullsingletoncasts	passed
 objects	passed		
 objectvarlambda	passed		
 ofdims	passed		
-opaquealiases	passed
-opaqueclassof	passed
-opaqueclassofinline	passed
+opaquealiases	passed		
+opaqueclassof	passed		
+opaqueclassofinline	passed		
 opaqueinlines	passed		
 opaquematch	passed		
 opaqueprefix	passed		
@@ -373,8 +373,8 @@ valuelambdas	passed
 valueornothing	passed		
 valuepatterns	passed		
 varargs	passed		
-varargsforwarders	passed
-vcnullcast	passed
+varargsforwarders	passed		
+vcnullcast	passed		
 viewapply	passed		
 wildcardmembers	passed		
 wildcardvars	passed		

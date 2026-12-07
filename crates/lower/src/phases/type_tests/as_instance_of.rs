@@ -155,8 +155,9 @@ fn this_class(l: &mut Lower, expr: TNodeId) -> Option<Erased> {
 }
 
 /// Cast `t` of `expr` to `tpt` where either is a value class: an ascription to the boxed class
-/// if the `innermost` expression's class derives from `tpt`'s, the boxed primitive cast, the boxed value unboxed to a primitive,
-/// `expr` for `adapt` to unbox if `tpt` is a value class, else `t` on the boxed value.
+/// if the `innermost` expression's class derives from `tpt`'s, the boxed primitive cast, the
+/// boxed value unboxed to a primitive, `expr` for `adapt` to unbox if `tpt` is a value class,
+/// else `t` on the boxed value.
 fn value_cast(l: &mut Lower, t: TNodeId, expr: TNodeId, tpt: TNodeId) -> Result<TNodeId> {
     let target = l.u.widen(l.tpd.tpe(tpt));
     let found = l.tpd.tpe(innermost(l, expr));
