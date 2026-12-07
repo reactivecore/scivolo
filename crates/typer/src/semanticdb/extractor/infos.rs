@@ -27,7 +27,7 @@ pub struct Registered {
     /// The primary constructors of the templates traversed.
     pub primaries: FxHashSet<SymbolId>,
     /// The members each member defined in the source file overrides.
-    overridden: FxHashMap<SymbolId, Vec<SymbolId>>,
+    pub overridden: FxHashMap<SymbolId, Vec<SymbolId>>,
 }
 
 impl Registered {

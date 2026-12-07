@@ -6,7 +6,7 @@ use super::overloads::{is_field, is_java, is_var, overload_index};
 use names::java_chars::{is_java_identifier_part, is_java_identifier_start};
 use names::nme;
 use rustc_hash::{FxHashMap, FxHashSet};
-use tasty::{Kind, NameKind, SymbolId, Universe};
+use tasty::{Kind, NameKind, SymbolId, Type, Universe};
 
 /// The prefix of the names of local symbols.
 const LOCAL_PREFIX: &str = "local";
@@ -113,8 +113,8 @@ impl SymbolNames {
 }
 
 /// Determines whether `sym` gets a global name: a package, or a symbol of a global owner that is
-/// a parameter or owned by a class, a package or a type, as a refinement's member (dotty's
-/// `isGlobal`, without its exception of match types).
+/// a parameter or owned by a class, a package or a type that is no match type, as a refinement's
+/// member (dotty's `isGlobal`).
 pub fn is_global(u: &Universe, sym: SymbolId) -> bool {
     let s = u.symbol(sym);
     if s.kind == Kind::Package {
@@ -122,8 +122,26 @@ pub fn is_global(u: &Universe, sym: SymbolId) -> bool {
     }
     let Some(owner) = s.owner else { return false };
     let param = matches!(s.kind, Kind::Param | Kind::TypeParam);
-    let member = matches!(u.symbol(owner).kind, Kind::Class | Kind::Package | Kind::Type);
+    let member = match u.symbol(owner).kind {
+        Kind::Class | Kind::Package => true,
+        Kind::Type => !defines_match_type(u, owner),
+        _ => false,
+    };
     (param || member) && is_global(u, owner)
+}
+
+/// Determines whether type member `t`'s upper bound is a match type, also as a type lambda's
+/// result (dotty's `info.hiBound.isMatch`).
+fn defines_match_type(u: &Universe, t: SymbolId) -> bool {
+    let Some(mut hi) = u.known_info(t) else { return false };
+    loop {
+        match *u.ty(hi) {
+            Type::Alias(x) | Type::Bounds(_, x) => hi = x,
+            Type::Lambda { result, .. } => hi = result,
+            Type::Match { .. } => return true,
+            _ => return false,
+        }
+    }
 }
 
 /// Names `sym` by its owners and descriptor, also a local symbol: a package `p/`, a type `T#`,

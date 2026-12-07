@@ -85,7 +85,8 @@ impl SemanticTypes<'_> {
         let symbol = self.linked_name(s);
         let signature = symbol_signature(self, sym);
         let typed = TypedParts { signature, annotations: Vec::new() };
-        let cx = InfoContext { kinds: Default::default(), primary: false, overridden: Vec::new(), typed };
+        let overridden = self.scopes.overridden(sym);
+        let cx = InfoContext { kinds: Default::default(), primary: false, overridden, typed };
         Ok(SymbolInformation::of(self.u, self.names, sym, symbol, cx).message())
     }
 

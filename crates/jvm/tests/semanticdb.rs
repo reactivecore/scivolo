@@ -1,5 +1,6 @@
 //! scivolo-jvm's SemanticDB files against dotty's, recorded by `just semanticdb-record`: the
-//! fields both write so far, the signatures where scivolo-jvm writes one.
+//! fields both write so far, the symbol informations whole but the signatures of
+//! `UNCOMPARED_SIGNATURES`.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -10,13 +11,21 @@ const FIELDS: [u64; 7] = [1, 2, 3, SYMBOLS, 6, 10, 11];
 /// The `TextDocument` field of the symbol informations.
 const SYMBOLS: u64 = 5;
 
-/// The `SymbolInformation` field of the signature, compared where scivolo-jvm writes one.
+/// The `SymbolInformation` field of the signature.
 const SIGNATURE: u64 = 17;
 
-/// The symbols dotty's signatures add without a symbol of the compiler (fake symbols), not
-/// compared.
-const FAKE_SYMBOLS: [&str; 3] =
-    ["/Definitions$package.RichInt().(i)", "/Conversions.Rich().(x)", "/Functor#[F][X]"];
+/// The objects whose class signatures dotty lists synthetic members of that scivolo-jvm does
+/// not declare (case class companions and their `apply`, an opaque type's self refinement).
+const UNCOMPARED_SIGNATURES: [&str; 8] = [
+    "sdb3/defs/Later.",
+    "sdbends/Q.",
+    "sdbimports/O.",
+    "sdbimports/O.N.",
+    "sdb5/infos/Ops.",
+    "sdb4/Box.",
+    "sdb2/C.",
+    "sdb6/types/Types.",
+];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
@@ -53,9 +62,8 @@ fn fields(data: &[u8]) -> Vec<(u64, &[u8])> {
 }
 
 /// Determines the fields of `FIELDS` of the one `TextDocument` of SemanticDB file `path`, its
-/// symbol informations without those of `FAKE_SYMBOLS`, with a signature only if `signed` tells
-/// for the encoded field of their symbol.
-fn document(path: &Path, signed: &dyn Fn(&[u8]) -> bool) -> Vec<(u64, Vec<u8>)> {
+/// symbol informations without the signatures of `UNCOMPARED_SIGNATURES`.
+fn document(path: &Path) -> Vec<(u64, Vec<u8>)> {
     let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("reading {path:?}: {e}"));
     let docs = fields(&bytes);
     assert_eq!(docs.len(), 1, "{path:?}");
@@ -63,7 +71,7 @@ fn document(path: &Path, signed: &dyn Fn(&[u8]) -> bool) -> Vec<(u64, Vec<u8>)> 
     let mut at = 1;
     varint(doc, &mut at);
     let kept = fields(&doc[at..]).into_iter().filter(|(n, _)| FIELDS.contains(n));
-    kept.filter_map(|(n, f)| Some((n, if n == SYMBOLS { info(f, signed)? } else { f.to_vec() }))).collect()
+    kept.map(|(n, f)| (n, if n == SYMBOLS { info(f) } else { f.to_vec() })).collect()
 }
 
 /// Splits encoded `SymbolInformation` field `info` into its fields.
@@ -73,24 +81,17 @@ fn info_fields(info: &[u8]) -> Vec<(u64, &[u8])> {
     fields(&info[at..])
 }
 
-/// Determines the fields of encoded `SymbolInformation` field `info`, its signature only if
-/// `signed` tells for its symbol; none for one of `FAKE_SYMBOLS`.
-fn info(info: &[u8], signed: &dyn Fn(&[u8]) -> bool) -> Option<Vec<u8>> {
+/// Determines the fields of encoded `SymbolInformation` field `info`, without the signature of
+/// one of `UNCOMPARED_SIGNATURES`.
+fn info(info: &[u8]) -> Vec<u8> {
     let all = info_fields(info);
-    let symbol = all[0].1;
-    if FAKE_SYMBOLS.iter().any(|s| symbol.ends_with(s.as_bytes())) {
-        return None;
-    }
-    let kept = all.iter().filter(|(n, _)| *n != SIGNATURE || signed(symbol));
-    Some(kept.flat_map(|(_, f)| f.iter().copied()).collect())
-}
-
-/// Determines the encoded symbol fields of the symbol informations with a signature in
-/// SemanticDB file `path`.
-fn signed_symbols(path: &Path) -> Vec<Vec<u8>> {
-    let infos = document(path, &|_| true).into_iter().filter(|(n, _)| *n == SYMBOLS);
-    let signed = infos.map(|(_, f)| fields(&f).iter().map(|&(n, x)| (n, x.to_vec())).collect::<Vec<_>>());
-    signed.filter(|fs| fs.iter().any(|(n, _)| *n == SIGNATURE)).map(|fs| fs[0].1.clone()).collect()
+    let mut symbol = all[0].1;
+    let mut at = 1;
+    varint(symbol, &mut at);
+    symbol = &symbol[at..];
+    let uncompared = UNCOMPARED_SIGNATURES.iter().any(|s| symbol == s.as_bytes());
+    let kept = all.iter().filter(|(n, _)| *n != SIGNATURE || !uncompared);
+    kept.flat_map(|(_, f)| f.iter().copied()).collect()
 }
 
 #[test]
@@ -126,9 +127,7 @@ fn semanticdb_headers_symbols_and_occurrences_are_dotty_s() {
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     for source in sources {
         let file = format!("META-INF/semanticdb/{source}.semanticdb");
-        let signed = signed_symbols(&out.join(&file));
-        let signed = |symbol: &[u8]| signed.iter().any(|s| s == symbol);
-        let expected = document(&root.join("tests/semanticdb/expected").join(&file), &signed);
-        assert_eq!(document(&out.join(&file), &signed), expected, "{source}");
+        let expected = document(&root.join("tests/semanticdb/expected").join(&file));
+        assert_eq!(document(&out.join(&file)), expected, "{source}");
     }
 }

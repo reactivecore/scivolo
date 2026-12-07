@@ -38,9 +38,21 @@ pub struct Scopes {
     instances: Vec<(Fake, Option<String>)>,
     /// The fake symbols registered, each kept once, in the order they were first registered.
     registered: Vec<FakeId>,
+    /// The members each member defined in the document overrides.
+    overridden: FxHashMap<SymbolId, Vec<SymbolId>>,
 }
 
 impl Scopes {
+    /// Starts the scopes of a document whose members override the members `overridden` tells.
+    pub fn new(overridden: FxHashMap<SymbolId, Vec<SymbolId>>) -> Scopes {
+        Scopes { overridden, ..Scopes::default() }
+    }
+
+    /// Lists the members `sym` overrides (dotty's `allOverriddenSymbols`).
+    pub fn overridden(&self, sym: SymbolId) -> Vec<SymbolId> {
+        self.overridden.get(&sym).cloned().unwrap_or_default()
+    }
+
     /// Determines the parameter of the binding type `binder` named `name` that the document
     /// defines.
     pub fn param_ref(&self, binder: Binder, name: NameId) -> Option<SymbolId> {

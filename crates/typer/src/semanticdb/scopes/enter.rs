@@ -26,7 +26,8 @@ impl Scopes {
         if let Some(class) = u.symbol(owner).owner.filter(|&c| u.symbol(c).kind == Kind::Class)
             && u.is_constructor(owner)
         {
-            self.enter_class_params(u, owner, class);
+            let own = u.symbol(owner).decls.iter().any(|&d| u.symbol(d).kind == Kind::TypeParam);
+            self.enter_class_params(u, owner, if own { owner } else { class });
         }
         let info = u.info(owner);
         let param = matches!(u.symbol(sym).kind, Kind::Param | Kind::TypeParam);
@@ -88,8 +89,8 @@ impl Scopes {
         }
     }
 
-    /// Records the type parameters of class `class` as those of the binding type that is the
-    /// type of its member `sym`, if it is one.
+    /// Records the type parameters of class or constructor `class` as those of the binding type
+    /// that is the type of `sym`, if it is one.
     fn enter_class_params(&mut self, u: &mut Universe, sym: SymbolId, class: SymbolId) {
         let info = u.info(sym);
         let (Type::Method { binder, .. } | Type::Poly { binder, .. } | Type::Lambda { binder, .. }) =
@@ -98,7 +99,12 @@ impl Scopes {
             return;
         };
         self.bind(binder, info);
-        for param in u.type_params(class) {
+        let decls = u.symbol(class).decls.iter().copied().filter(|&d| u.symbol(d).kind == Kind::TypeParam);
+        let mut params = u.type_params(class);
+        if params.is_empty() {
+            params = decls.collect();
+        }
+        for param in params {
             let name = u.symbol(param).name.clone();
             let n = u.intern_name(&name);
             self.param_refs.insert((binder, n), param);

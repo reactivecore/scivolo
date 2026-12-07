@@ -48,7 +48,7 @@ pub fn extract(typer: &mut Typer, files: &[TNodeId]) -> Vec<Occurrences> {
             source,
             base: *base,
             symbols: SymbolNames::new(typer.syms.selves.values().copied()),
-            scopes: Scopes::default(),
+            scopes: Scopes::new(registered.overridden.clone()),
             occurrences: Vec::new(),
             generated: FxHashSet::default(),
             selves: FxHashSet::default(),
