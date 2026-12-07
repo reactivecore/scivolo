@@ -5,9 +5,7 @@
 //! Wildcard capture of the type of a view's argument, an adapted tree or an overloaded
 //! method's argument (dotty's `Inferencing.captureWildcards`).
 
-use super::super::{Pt, Refusal, Typer};
-use super::{Goal, Viewed};
-use crate::ctx::Ctx;
+use super::super::{Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::{Type, TypeId};
 
@@ -41,41 +39,6 @@ impl Typer<'_> {
         }
         let captured = captured(self, t, true)?;
         self.conforms(captured, pt).then(|| self.cast_to_captured(tree, captured))
-    }
-
-    /// Receiver `qual` of a call of one of extension methods `methods` of an implicit scope, cast
-    /// to its type with wildcards captured unless one of them takes it by name (dotty's
-    /// `captureWildcardsCompat` in `adapt` to the selection, its view search finding the
-    /// extension, then `checkNoWildcardCaptureForCBN`); an extension method in scope is no view.
-    pub fn captured_receiver(&mut self, qual: TNodeId, methods: &[tasty::SymbolId]) -> TNodeId {
-        if methods.iter().any(|&m| by_name_receiver(self, m)) {
-            return qual;
-        }
-        let t = self.zonk(self.tpd.tpe(qual));
-        match captured(self, t, true) {
-            Some(captured) => self.cast_to_captured(qual, captured).unwrap_or(qual),
-            None => qual,
-        }
-    }
-
-    /// Receiver `qual` of a selection of `name` that its type has no member for, cast to its type
-    /// with wildcards captured if a given or implicit-scope view finds `name` for that type, as
-    /// the companion's `extension [T](s: Setting[T]) def value(using Ctx)` or a
-    /// `Conversion[Setting[T], Rich[T]]` for `s: Setting[?]` (dotty's `captureWildcardsCompat`
-    /// in `adaptToSubType` before `tryExtensionOrConversion`); else `qual`, also if the found
-    /// conversion takes it by name (`checkNoWildcardCaptureForCBN` failing the view).
-    pub fn captured_selection(&mut self, qual: TNodeId, name: &str, pt: Pt, ctx: Ctx) -> TNodeId {
-        let t = self.zonk(self.tpd.tpe(qual));
-        let Some(captured) = captured(self, t, true) else { return qual };
-        let Ok(cast) = self.cast_to_captured(qual, captured) else { return qual };
-        let diags = self.diags.items.len();
-        let (found, clean, _) = self.speculatively(|t| t.viewed(cast, Goal::of_select(name, pt), ctx));
-        self.diags.items.truncate(diags);
-        match found {
-            Ok(Some(Viewed::Converted(q))) if clean && by_name_conversion(self, q) => qual,
-            Ok(Some(_)) if clean => cast,
-            _ => qual,
-        }
     }
 
     /// Argument `arg` of a by-name parameter, an error if its wildcards were captured (dotty's
@@ -187,32 +150,6 @@ fn captured(t: &mut Typer<'_>, tpe: TypeId, java_unbounded: bool) -> Option<Type
         captured.push(t.u.intern_type(Type::Sym(Some(skolem), cap)));
     }
     Some(t.u.intern_applied(tycon, &captured))
-}
-
-/// Tells whether extension method `m` takes its receiver, the first parameter after its leading
-/// using clauses, by name.
-fn by_name_receiver(t: &mut Typer<'_>, m: tasty::SymbolId) -> bool {
-    t.complete(m);
-    let mut info = t.u.info(m);
-    loop {
-        match *t.u.ty(info) {
-            Type::Poly { result, .. } | Type::Method { result, implicit: true, .. } => info = result,
-            Type::Method { params, .. } => {
-                let Some(&(_, first)) = t.u.params_of(params).first() else { return false };
-                return t.u.by_name(first).is_some();
-            }
-            _ => return false,
-        }
-    }
-}
-
-/// Tells whether the conversion that `converted` applies takes its argument by name, as
-/// `implicit def byName[T](t: => T): Must[T]`.
-fn by_name_conversion(t: &mut Typer<'_>, mut converted: TNodeId) -> bool {
-    while let T::Apply { fun, .. } | T::TypeApply { fun, .. } = *t.tpd.tree(converted) {
-        converted = fun;
-    }
-    t.tpd.sym(converted).is_some_and(|m| by_name_receiver(t, m))
 }
 
 /// Captures the wildcards of both sides of `&` or `|`, a side without any kept; `None` if
