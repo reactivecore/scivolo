@@ -321,7 +321,8 @@ statics	passed
 staticvallambdas	passed		
 stopped	link failed as dotty		
 strings	passed		
-structural	passed		
+structural	passed
+structuralopaques	passed
 subcases	passed		
 subpatterns	passed		
 superargs	passed		

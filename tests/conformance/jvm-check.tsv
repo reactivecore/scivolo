@@ -567,7 +567,8 @@ programs/statics	same
 programs/staticvallambdas	same		
 programs/stopped	same		
 programs/strings	same		
-programs/structural	same		
+programs/structural	same
+programs/structuralopaques	same
 programs/subcases	same		
 programs/subpatterns	same		
 programs/superargs	same		

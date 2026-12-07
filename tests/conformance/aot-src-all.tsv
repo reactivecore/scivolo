@@ -322,6 +322,7 @@ staticvallambdas	passed
 stopped	unsupported at run time		single-threaded executables (ADR 0028)
 strings	passed		
 structural	not compiled		#175 (dynmethod)
+structuralopaques	not compiled		#175 (dynmethod)
 subcases	passed		
 subpatterns	passed		
 superargs	passed		
