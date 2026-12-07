@@ -124,9 +124,7 @@ impl Units {
         if let Some(kept) = self.semanticdb.then(|| self.kept_files(typer, files)).flatten() {
             self.occurrences = crate::semanticdb::extract(typer, &kept);
         }
-        for &body in &typer.quote_bodies {
-            typer.tpd.keep_typer_templates(body);
-        }
+        typer.quote_bodies.iter().for_each(|&body| typer.tpd.keep_typer_templates(body));
         if let Some(root) = self.kept_root(typer, typed, files) {
             let lent = (&mut *typer.u, &mut typer.tpd, &mut *typer.names, &mut *typer.fresh);
             match self.synthetic_members.map_or(Ok(None), |add| add(lent, root, &typer.files)) {
