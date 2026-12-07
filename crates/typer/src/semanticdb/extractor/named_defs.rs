@@ -5,11 +5,11 @@
 use super::excluded::{
     excluded_def, excluded_symbol, is_anonymous_class, is_implicit_class_conversion, is_synthetic_with_ident,
 };
-use super::{Extractor, has_length, source_name};
+use super::{Extractor, has_length};
 use crate::semanticdb::is_global;
 use crate::tpd::{List, TNodeId, Tree};
 use syntax::ast::Span;
-use tasty::tags::{ENUM, GIVEN, SYNTHETIC};
+use tasty::tags::{ENUM, GIVEN};
 use tasty::{Kind, SymbolId};
 
 impl Extractor<'_> {
@@ -102,24 +102,6 @@ impl Extractor<'_> {
             let at = self.name_span(t, sym);
             self.symbols.name(self.u, sym, at.exists().then(|| at.start()));
         }
-    }
-
-    /// Determines the span of the name of definition `t` of `sym`: at its point, empty if it is
-    /// synthetic; `this` for a constructor (dotty's `NamedDefTree.nameSpan`).
-    pub fn name_span(&self, t: TNodeId, sym: SymbolId) -> Span {
-        let span = self.tpd.span(t);
-        let point = span.point();
-        if !span.exists() || span.is_synthetic() || self.u.symbol(sym).flags.has(SYNTHETIC) {
-            return if span.exists() { Span::new(point, point, point) } else { span };
-        }
-        let len = match self.u.is_constructor(sym) {
-            true => names::nme::THIS.len(),
-            false if self.u.is_package_object(sym) => {
-                source_name(self.u, self.u.symbol(sym).owner.unwrap_or(sym)).len()
-            }
-            false => source_name(self.u, sym).len(),
-        };
-        Span::new(point, point + len as u32, point)
     }
 
     /// Determines whether the statements of a block, `stats`, are all synthetic definitions, as

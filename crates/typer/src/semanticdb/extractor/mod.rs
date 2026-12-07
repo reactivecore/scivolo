@@ -7,18 +7,19 @@
 //! without uses, symbol informations and synthetics).
 
 mod excluded;
+mod in_source;
 mod named_defs;
 
 use super::SymbolNames;
 use super::occurrences::{DEFINITION, Occurrences, Range, SymbolOccurrence};
 use crate::Typer;
 use crate::tpd::{List, TNodeId, Tpd, Tree};
-use excluded::{excluded_def, is_anonymous_class};
+use excluded::excluded_def;
 use rustc_hash::FxHashSet;
 use syntax::ast::Span;
 use syntax::source::{Offset, SourceFile};
 use tasty::tags::{ENUM, INVISIBLE};
-use tasty::{Kind, SymbolId, Universe};
+use tasty::{Kind, Universe};
 
 /// Extracts the occurrences of the definitions in each of the typed source files `files`, their
 /// top-level trees, in dotty's traversal order: a definition after the trees inside it, a package
@@ -130,16 +131,6 @@ impl Extractor<'_> {
         self.register_definition(ctor, Span::new(at.start(), at.start(), at.start()), Some(true));
     }
 
-    /// Records definition `sym` at `span`, if its name is there or it is an anonymous class, and
-    /// names it; `primary` tells a constructor if it is the primary one (dotty's
-    /// `registerDefinition`).
-    fn register_definition(&mut self, sym: SymbolId, span: Span, primary: Option<bool>) {
-        let symbol = self.symbols.name(self.u, sym, span.exists().then(|| span.start()));
-        if self.name_present(sym, span, primary) || is_anonymous_class(self.u, sym) {
-            self.occurrence(span, symbol);
-        }
-    }
-
     /// Records an occurrence of `symbol` defined at `span` unless recorded before.
     fn occurrence(&mut self, span: Span, symbol: String) {
         if !span.exists() || span.is_in_other_source() || symbol.is_empty() {
@@ -150,29 +141,6 @@ impl Extractor<'_> {
         if self.generated.insert(occurrence.clone()) {
             self.occurrences.push(occurrence);
         }
-    }
-
-    /// Determines whether the source text at `span`, without enclosing backquotes, is the name of
-    /// `sym`: of a package object its package's, of an object's class the object's; `this` or any
-    /// text of a constructor `primary` tells is primary (dotty's `namePresentInSource`).
-    fn name_present(&self, sym: SymbolId, span: Span, primary: Option<bool>) -> bool {
-        if !span.exists() || span.is_in_other_source() {
-            return false;
-        }
-        let text = self.source.text.as_bytes();
-        let (mut start, mut end) = ((span.start() - self.base) as usize, (span.end() - self.base) as usize);
-        if end > start && text.get(end - 1) == Some(&b'`') {
-            (start, end) = (start + 1, end - 1);
-        }
-        let in_source = self.source.text.get(start..end).unwrap_or_default();
-        if self.u.is_constructor(sym) {
-            return primary == Some(true) || in_source == names::nme::THIS;
-        }
-        let target = match self.u.is_package_object(sym) {
-            true => self.u.symbol(sym).owner.unwrap_or(sym),
-            false => sym,
-        };
-        in_source == source_name(self.u, target)
     }
 }
 
@@ -188,12 +156,4 @@ fn select_span(span: Span, qualifier: Span) -> Span {
         true => Span::new(span.point(), span.end(), span.point()),
         false => Span::new(qualifier.end(), span.end(), qualifier.end()),
     }
-}
-
-/// The name of `sym` as written: an object's without the `$` of its class, a qualified name's
-/// last part (dotty's `stripModuleClassSuffix.lastPart`).
-fn source_name(u: &Universe, sym: SymbolId) -> &str {
-    let name = u.symbol(sym).name.as_str();
-    let name = if u.is_module_class(sym) { name.strip_suffix('$').unwrap_or(name) } else { name };
-    name.rsplit('.').next().unwrap_or(name)
 }
