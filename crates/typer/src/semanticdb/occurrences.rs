@@ -33,6 +33,8 @@ pub struct Occurrences {
     pub file: String,
     pub items: Vec<SymbolOccurrence>,
     pub symbols: Vec<SymbolInformation>,
+    /// The encoded `Synthetic` messages.
+    pub synthetics: Vec<Message>,
 }
 
 /// Where a symbol occurs: 0-based lines and columns in UTF-16 units, the end exclusive.
@@ -55,6 +57,16 @@ impl Range {
         let ((start_line, start_character), (end_line, end_character)) = (at(span.start()), at(span.end()));
         Range { start_line, start_character, end_line, end_character }
     }
+
+    /// Encodes the range as a `Range` message.
+    pub fn message(&self) -> Message {
+        let mut out = Message::default();
+        out.enumeration(field::START_LINE, self.start_line as i32);
+        out.enumeration(field::START_CHARACTER, self.start_character as i32);
+        out.enumeration(field::END_LINE, self.end_line as i32);
+        out.enumeration(field::END_CHARACTER, self.end_character as i32);
+        out
+    }
 }
 
 /// An occurrence of a symbol, named as SemanticDB names it, in a role.
@@ -68,14 +80,8 @@ pub struct SymbolOccurrence {
 impl SymbolOccurrence {
     /// Encodes the occurrence as a `SymbolOccurrence` message.
     pub fn message(&self) -> Message {
-        let r = &self.range;
-        let mut range = Message::default();
-        range.enumeration(field::START_LINE, r.start_line as i32);
-        range.enumeration(field::START_CHARACTER, r.start_character as i32);
-        range.enumeration(field::END_LINE, r.end_line as i32);
-        range.enumeration(field::END_CHARACTER, r.end_character as i32);
         let mut out = Message::default();
-        out.message(field::RANGE, &range);
+        out.message(field::RANGE, &self.range.message());
         out.string(field::SYMBOL, &self.symbol);
         out.enumeration(field::ROLE, self.role);
         out

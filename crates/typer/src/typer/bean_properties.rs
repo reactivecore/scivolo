@@ -11,8 +11,8 @@ use crate::typer::Typer;
 use syntax::ast::flags::{self as f, FlagSet};
 use syntax::ast::modifiers::Modifiers;
 use syntax::ast::{NodeId, Span, TName, Tree};
-use tasty::tags::MUTABLE;
-use tasty::{SymbolId, Type};
+use tasty::tags::{INVISIBLE, MUTABLE, SYNTHETIC};
+use tasty::{Kind, SymbolId, Type, Universe};
 
 /// The annotation class that adds a getter `getX`.
 const BEAN_PROPERTY: &str = "scala.beans.BeanProperty";
@@ -120,6 +120,13 @@ impl Typer<'_> {
         self.ast.with_span(def, span);
         def
     }
+}
+
+/// Determines whether `sym` is a bean accessor `bean_accessors` adds, which dotty adds only after
+/// the typer (in `PostTyper`).
+pub fn is_bean_accessor(u: &Universe, sym: SymbolId) -> bool {
+    let s = u.symbol(sym);
+    s.kind == Kind::Def && s.flags.has(SYNTHETIC) && s.flags.has(INVISIBLE)
 }
 
 /// `name` with its first letter in upper case (Scala's `capitalize`).

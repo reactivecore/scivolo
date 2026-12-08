@@ -26,7 +26,7 @@ struct Accessor {
 /// Whether `sym` referred to on `this` at `span` from class `class` needs a super accessor in
 /// the trait hosting its accessor.
 pub fn super_accessor_needed(l: &mut Lower, sym: SymbolId, class: SymbolId, span: Span) -> Result<bool> {
-    protected_access::super_accessor_needed(l.u, sym, class).or_else(|what| unsupported(span, what))
+    protected_access::super_accessor_needed(l.u, sym, class).or_else(|what| unsupported(span, what.text))
 }
 
 fn derives_from_owner(l: &mut Lower, class: SymbolId, sym: SymbolId) -> bool {

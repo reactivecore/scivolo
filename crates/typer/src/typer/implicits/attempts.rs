@@ -80,7 +80,7 @@ impl Typer<'_> {
         if self.unsupported != before.recorded
             && let Some(r) = self.unsupported.take()
         {
-            self.undone_unsupported = Some(r.text);
+            self.undone_unsupported = Some(r);
         }
         self.restore_refusals(before);
     }
