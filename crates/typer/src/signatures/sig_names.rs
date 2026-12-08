@@ -3,6 +3,7 @@
 //! The names of erased types in signatures (dotty's `sigName`).
 
 use crate::tpd::print::symbols::full_name;
+use tasty::defn::PrimitiveClass;
 use tasty::{Erased, SymbolId, Type, TypeId, Universe};
 
 /// The name of an erased parameter type in a signature: `scala.Int`, `java.lang.String[]`.
@@ -10,7 +11,7 @@ pub fn sig_name(u: &mut Universe, t: TypeId, e: &Erased) -> String {
     match e {
         Erased::Prim('R') => "scala.scalanative.runtime.RawPtr".into(),
         Erased::Prim('w') => "scala.scalanative.runtime.RawSize".into(),
-        Erased::Prim(c) => format!("scala.{}", prim_name(*c)),
+        Erased::Prim(c) => format!("scala.{}", PrimitiveClass::of_letter(*c).map_or("?", |p| p.name)),
         Erased::Unit => "scala.runtime.BoxedUnit".into(),
         Erased::Nothing => "scala.Nothing".into(),
         Erased::Null => "scala.Null".into(),
@@ -92,18 +93,4 @@ fn class_in(u: &mut Universe, t: TypeId, binary: &str, depth: u32) -> Option<Sym
         }
     }
     None
-}
-
-fn prim_name(c: char) -> &'static str {
-    match c {
-        'z' => "Boolean",
-        'c' => "Char",
-        'b' => "Byte",
-        's' => "Short",
-        'i' => "Int",
-        'j' => "Long",
-        'f' => "Float",
-        'd' => "Double",
-        _ => "?",
-    }
 }

@@ -12,8 +12,6 @@ use syntax::ast::constant::Constant;
 use syntax::ast::{NodeId, Span, TName, Tree};
 use tasty::TypeId;
 
-/// The builders of `VarArgsBuilder` for elements of a primitive class.
-const PRIMITIVE: [&str; 9] = ["Byte", "Short", "Char", "Int", "Long", "Float", "Double", "Boolean", "Unit"];
 /// The name of the `VarArgsBuilder` method that adds the elements of an array.
 const ADD_ARRAY: &str = "addArray";
 
@@ -70,9 +68,8 @@ impl Typer<'_> {
             total = self.spread_applied(plus, &[len], span);
         }
         let class = self.u.class_symbol(elem);
-        let primitive = class.map(|c| self.u.full_name(c)).and_then(|n| {
-            PRIMITIVE.iter().find(|&&p| n.strip_prefix("scala.") == Some(p)).map(|p| format!("of{p}"))
-        });
+        let primitive = (class.filter(|&c| self.u.is_primitive_value_class(c)))
+            .map(|c| format!("of{}", self.u.symbol(c).name));
         let object = self.u.defn().object;
         let reference = class.is_some_and(|c| self.u.derives_from(c, object));
         let module = TName { name: self.name("scala.runtime.VarArgsBuilder"), is_type: false };
