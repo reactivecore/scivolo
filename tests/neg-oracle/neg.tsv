@@ -837,7 +837,7 @@ i21321.scala	missing errors	i21321.scala:2 i21321.scala:4
 i21335.scala	refused	the typer does not support concrete class with an unimplemented member	typer	gap
 i21351.scala	refused	the typer does not support method value	typer	gap
 i21359.scala	refused	the typer does not support constValue of a type that is not constant	typer	gap
-i2142.scala	errors elsewhere	i2142.scala:19 Found type does not conform to the required type		
+i2142.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 i2146.scala	passed			
 i2151.scala	refused	the typer does not support type argument of another kind	typer	gap
 i21535.scala	passed			
@@ -906,7 +906,7 @@ i23459.scala	refused	the typer does not support sequence wildcard of an extracto
 i23459b.scala	refused	the typer does not support sequence wildcard of an extractor without unapplySeq	typer	gap
 i23474.scala	refused	the typer does not support concrete class with an unimplemented member	typer	gap
 i23504.scala	refused	the typer does not support type argument of another kind	typer	gap
-i23552.scala	errors elsewhere	i23552.scala:22 Found type does not conform to the required type		
+i23552.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 i23637.scala	refused	the typer does not support export prefix that is not a stable path to a value	typer	gap
 i23729.scala	passed			
 i2378.scala	missing errors	i2378.scala:28		
@@ -1156,7 +1156,7 @@ i5640.scala	passed
 i5690.scala	passed			
 i5810.scala	refused	the typer does not support comparison of unrelated types	typer	gap
 i5823.scala	passed			
-i5854.scala	errors elsewhere	i5854.scala:23 Found:    (?1 : bar.Caster[Int, String]).box.v.M2		
+i5854.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 i5888.scala	refused	the typer does not support function parameter without a type	typer	gap
 i5948.scala	missing errors	i5948.scala:17		
 i5948a.scala	passed			
@@ -1319,7 +1319,7 @@ i876.scala	passed
 i8827a.scala	passed			
 i8827b.scala	passed			
 i8841.scala	refused	the typer does not support inline value of a type that is not constant or impure	typer	gap
-i8861.scala	errors elsewhere	i8861.scala:19 Found type does not conform to the required type		
+i8861.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 i8894.scala	refused	the typer does not support inline definition nested in an inline method	typer	gap
 i8896-a.scala	missing errors	i8896-a.scala:15		
 i8896-b.scala	missing errors	i8896-b.scala:15		
@@ -1525,8 +1525,8 @@ multi-file-error	passed
 multi-param-derives.scala	passed			
 multi-patterns.scala	passed			
 multiLineOps.scala	missing errors	multiLineOps.scala:13 multiLineOps.scala:8		
-multiple-args-consume.scala	errors elsewhere	multiple-args-consume.scala:11 Found type does not conform to the required type		
-multiple-args.scala	errors elsewhere	multiple-args.scala:6 Found type does not conform to the required type		
+multiple-args-consume.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+multiple-args.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 name-hints.scala	refused	the typer does not support double definition	typer	gap
 named-tuple-apply.scala	missing errors	named-tuple-apply.scala:10 named-tuple-apply.scala:5		
 named-tuple-selectable.scala	refused	the typer does not support application of a non-method	typer	failed_trial
@@ -1656,7 +1656,7 @@ scala-uri.scala	refused	the typer does not support implicit search too deep	type
 scala2-macro-compat-no-scala3-implementation.scala	refused	the typer does not support Scala 2 macro implementation	typer	gap
 scalaStandardRedefinition.scala	passed			
 scala_enum_testing.scala	missing errors	scala_enum_testing.scala:28 scala_enum_testing.scala:32 scala_enum_testing.scala:33 scala_enum_testing.scala:37 scala_enum_testing.scala:38		
-scoped-quoted-expr-proto.scala	errors elsewhere	scoped-quoted-expr-proto.scala:57 Found type does not conform to the required type		
+scoped-quoted-expr-proto.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 sd143.scala	refused	the JVM backend does not support a super call of a Java or class method via a trait on the JVM	JVM backend	
 selfInheritance.scala	refused	the typer does not support anonymous class or object not conforming to a parent's self type	typer	gap
 serialversionuid-not-const.scala	refused	the JVM backend does not support @SerialVersionUID of no constant	JVM backend	
@@ -1772,7 +1772,7 @@ targetName-override0	refused	the typer does not support name clash between defin
 targetName-override1	refused	the typer does not support name clash between defined and inherited member	typer	gap
 targetName-refine.scala	refused	the typer does not support structural refinement of a member with a target name	typer	gap
 targetName-toplevel.scala	refused	the typer does not support @targetName other than a string on a method or value member	typer	gap
-tate.scala	errors elsewhere	tate.scala:9 Found type does not conform to the required type		
+tate.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 tcpoly_overloaded.scala	refused	the typer does not support type argument of another kind	typer	gap
 tcpoly_typealias.scala	refused	the typer does not support override with an incompatible type	typer	gap
 tcpoly_variance_enforce.scala	passed			
