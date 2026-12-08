@@ -1,6 +1,5 @@
 //! Constructs outside the subset and type errors, each with an error tree in its place.
 
-use super::implicits::{CANDIDATE_OUTSIDE, NESTED_OUTSIDE};
 use super::overloads::{NO_APPLICABLE, NO_SIZE};
 use super::{Recorded, Refusal, Typer, deferred_errors::NotedText};
 use crate::tpd::{TNodeId, Tree as T};
@@ -107,15 +106,7 @@ impl Typer<'_> {
     /// with the construct that attempt met.
     pub fn unsupported_at(&mut self, span: Span, what: impl AsRef<str>) {
         let what = what.as_ref();
-        self.record_refusal(span, |undone| {
-            let what = match undone {
-                Some(inner) if what == CANDIDATE_OUTSIDE || what == NESTED_OUTSIDE => {
-                    format!("{what}: {inner}")
-                }
-                _ => what.to_owned(),
-            };
-            Recorded::new(span, what)
-        });
+        self.record_refusal(span, |undone| Recorded::with_undone(span, what, undone));
     }
 
     pub fn error(&mut self, id: NodeId, msg: impl Into<Message>) -> TNodeId {

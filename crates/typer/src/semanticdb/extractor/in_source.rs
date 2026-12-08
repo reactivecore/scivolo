@@ -8,7 +8,7 @@
 use super::Extractor;
 use super::excluded::is_anonymous_class;
 use crate::Typer;
-use crate::semanticdb::infos::SymbolKinds;
+use crate::semanticdb::infos::{SymbolKinds, unmangled_name};
 use crate::semanticdb::occurrences::DEFINITION;
 use crate::tpd::{TNodeId, Tree};
 use rustc_hash::FxHashSet;
@@ -142,10 +142,9 @@ impl Extractor<'_> {
     }
 }
 
-/// The name of `sym` as written: an object's without the `$` of its class, a qualified name's
-/// last part (dotty's `stripModuleClassSuffix.lastPart`).
+/// The name of `sym` as written: `unmangled_name`'s last part (dotty's
+/// `stripModuleClassSuffix.lastPart`).
 pub fn source_name(u: &Universe, sym: SymbolId) -> &str {
-    let name = u.symbol(sym).name.as_str();
-    let name = if u.is_module_class(sym) { name.strip_suffix('$').unwrap_or(name) } else { name };
+    let name = unmangled_name(u, sym);
     name.rsplit('.').next().unwrap_or(name)
 }

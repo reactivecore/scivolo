@@ -9,9 +9,9 @@ use syntax::names::{FreshNames, Names};
 use syntax::parse::Parser;
 use syntax::source::{SourceFile, Sources};
 use tasty::Universe;
-use typer::Fallback;
 use typer::inlining::Macros;
 use typer::tpd::{TNodeId, Tpd};
+use typer::{Fallback, RefusalKind};
 
 /// Why a source is refused, with the syntax or type errors behind it.
 pub struct Refusal {
@@ -20,12 +20,14 @@ pub struct Refusal {
     /// The warnings of the refused unit that `diags` does not hold, which dotty prints beside
     /// its errors.
     pub warnings: Diagnostics,
+    /// The kind of the typer's refusal if the typer refused the source.
+    pub kind: Option<RefusalKind>,
 }
 
 impl Refusal {
     /// Makes refusal `what` without diagnostics.
     pub fn new(what: String) -> Self {
-        Refusal { what, diags: Diagnostics::default(), warnings: Diagnostics::default() }
+        Refusal { what, diags: Diagnostics::default(), warnings: Diagnostics::default(), kind: None }
     }
 
     /// Determines the message of this refusal on one line, as the drivers print it.
@@ -77,9 +79,9 @@ pub fn compile_with(
     units.sources = vec![(source.clone(), 0)];
     let mut typed = match units.type_unit(u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), macros) {
         Ok(typed) => typed,
-        Err(Fallback::Unsupported { what, at }) => {
+        Err(Fallback::Unsupported { what, at, kind }) => {
             let what = format!("the typer does not support {what}{}", at_point(source, at));
-            return Err(Refusal { warnings: parsed, ..Refusal::new(what) });
+            return Err(Refusal { warnings: parsed, kind: Some(kind), ..Refusal::new(what) });
         }
         Err(Fallback::Errors(mut diags)) => {
             diags.preceded_by(&parsed);

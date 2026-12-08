@@ -124,7 +124,7 @@ fn lowered(u: &mut Universe, top: &str, calls: MacroCalls<'_>) -> Result<Compile
         return Ok(Compiled::Deferred);
     }
     let mut typed = finished.map_err(|fallback| match fallback {
-        Fallback::Unsupported { at, what } => {
+        Fallback::Unsupported { at, what, .. } => {
             format!("the inlining does not support {what}{}", at_point(&located, at))
         }
         Fallback::Errors(diags) => {

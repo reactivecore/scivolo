@@ -25,7 +25,7 @@ pub struct LateReports {
     /// The diagnostics completions reported.
     pub completion_diags: Vec<Diagnostic>,
     /// The first construct outside the subset of each completion that met one.
-    pub completion_refusals: Vec<NotedText>,
+    pub completion_refusals: Vec<super::Recorded>,
     /// If set, the refusals of checks dotty makes in `RefChecks`, which wait for `PrepJSInterop`.
     pub refusals: Option<Vec<NotedText>>,
 }

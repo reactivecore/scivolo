@@ -116,7 +116,7 @@ pub fn dump_with(
             p.s.diags.items.extend(typed.diags.items.iter().cloned());
             diagnostics(&p.s.diags, &mut b);
         }
-        Err(Fallback::Unsupported { at, what }) => {
+        Err(Fallback::Unsupported { at, what, .. }) => {
             let at = if at.exists() { at.point().to_string() } else { "-".into() };
             writeln!(b, "== unsupported {what} @ {at}").unwrap();
         }

@@ -46,16 +46,22 @@ pub use finish::SyntheticMembers;
 pub use source_units::SourceUnit;
 pub use typer::source_files::SourceFiles;
 pub use typer::{
-    RETAINED_BODY, Refusal, RefusalKind, Typer, approx, fold_binop, fold_unop, fully_simplified,
+    RETAINED_BODY, Recorded, Refusal, RefusalKind, Typer, approx, fold_binop, fold_unop, fully_simplified,
     match_type_rules,
 };
 
 /// Why a unit is not typed.
 pub enum Fallback {
-    /// A construct outside the scripting subset.
-    Unsupported { at: Span, what: String },
+    /// A construct outside the scripting subset, with the kind of its refusal.
+    Unsupported { at: Span, what: String, kind: RefusalKind },
     /// Type errors, with the diagnostics.
     Errors(Diagnostics),
+}
+
+impl From<Recorded> for Fallback {
+    fn from(r: Recorded) -> Self {
+        Fallback::Unsupported { at: r.at, what: r.text, kind: r.kind }
+    }
 }
 
 /// A typed unit: its trees, warnings, and the TASTy of its top-level classes and their
@@ -121,7 +127,7 @@ pub struct Units {
     export_diags: Option<Diagnostics>,
     /// Where and why the last unit was refused, the first refusal first: at most one per file and
     /// stage, and per definition the inline calls of which do not expand.
-    pub refused: Vec<(Span, String)>,
+    pub refused: Vec<Recorded>,
     /// The type errors of the last unit if it was refused for a construct it does not support.
     pub errors: Diagnostics,
     /// The time spent indexing, typing bodies, pickling and finishing the units so far.
@@ -167,7 +173,7 @@ impl Units {
         self.refused.clear();
         self.errors = Diagnostics::default();
         let mut typer = Typer::new(u, (ast, root), (names, fresh), cfg, &mut self.syms)
-            .map_err(|what| Fallback::Unsupported { at: Span::NONE, what })?;
+            .map_err(|what| Fallback::from(Recorded::new(Span::NONE, what)))?;
         typer.macros = macros.map(|m| m as &mut dyn Macros);
         typer.late.refusals = self.late_refusals.then(Vec::new);
         typer.files.sources = std::mem::take(&mut self.sources);

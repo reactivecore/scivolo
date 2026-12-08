@@ -138,7 +138,7 @@ impl Typer<'_> {
     /// of `rhs` where that fails or has cyclic aliases (where `isFullyDefined` overflows).
     fn fully_defined_rhs(&mut self, t: TypeId, rhs: NodeId) -> TypeId {
         let defined = self.fully_defined_as(t, true);
-        defined.and_then(|d| self.u.acyclic_aliases(d).map_err(Refusal::from)).unwrap_or_else(|what| {
+        defined.and_then(|d| self.u.acyclic_aliases(d).map_err(Refusal::gap)).unwrap_or_else(|what| {
             self.unsupported(rhs, what);
             t
         })
