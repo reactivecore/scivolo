@@ -127,11 +127,12 @@ impl Typer<'_> {
     /// Whether `t` has an abstract type member its refinements do not alias.
     fn has_abstract_type_members(&mut self, mut t: TypeId) -> bool {
         let mut aliased = Vec::new();
+        t = self.u.dealias(t);
         while let Type::Refined(parent, name, info) = *self.u.ty(t) {
             if matches!(self.u.ty(info), Type::Alias(_)) {
                 aliased.push(self.u.name(name).to_owned());
             }
-            t = parent;
+            t = self.u.dealias(parent);
         }
         let Some(class) = self.u.class_symbol(t) else { return false };
         for base in self.u.linearization(class) {

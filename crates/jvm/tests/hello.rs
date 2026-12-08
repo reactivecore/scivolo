@@ -245,6 +245,16 @@ fn structural_members_of_recursive_bounds_over_class_type_members_are_read() {
 }
 
 #[test]
+fn refinements_of_intersections_name_the_members_of_their_parts() {
+    runs_on_the_jvm("andrefinements", "andrefinements");
+}
+
+#[test]
+fn structural_members_of_a_bound_of_a_bound_are_read() {
+    runs_on_the_jvm("boundbounds", "boundbounds");
+}
+
+#[test]
 fn implicit_candidates_complete_the_members_their_refinements_name() {
     runs_on_the_jvm("givenclassmembers", "givenclassmembers");
 }
@@ -1082,6 +1092,20 @@ fn refuses(name: &str, code: &str, message: &str) {
     assert!(!compiled.status.success());
     let stderr = String::from_utf8_lossy(&compiled.stderr);
     assert!(stderr.contains(message), "{stderr}");
+}
+
+/// A method's generic signature mentions a recursive match alias whose expansions grow.
+#[test]
+fn signatures_expand_a_recursive_match_alias_once() {
+    let code = "import scala.compiletime.ops.int.*\n\
+                type Loop[N <: Int, Acc <: Tuple] <: Tuple = N match\n  case 0 => Acc\n  \
+                case _ => Loop[N - 1, Int *: Acc]\nclass Box[P]\nobject Test:\n  \
+                def make[N <: Int](n: N): Box[Loop[N, EmptyTuple]] = new Box\n  val b = make(3)\n";
+    let source = root().join("tmp/jvm-test/recursivematchalias.scala");
+    std::fs::create_dir_all(source.parent().expect("a directory")).expect("tmp/jvm-test");
+    std::fs::write(&source, code).expect("writing");
+    let (_, compiled) = compile("recursivematchalias", &source);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
 }
 
 #[test]
