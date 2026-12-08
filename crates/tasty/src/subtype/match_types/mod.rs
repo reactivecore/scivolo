@@ -14,6 +14,7 @@ mod ops;
 mod reduce;
 mod rules;
 mod spec;
+mod string_folds;
 mod stuck;
 mod trace;
 mod type_members;

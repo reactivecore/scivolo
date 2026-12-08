@@ -6,6 +6,7 @@
 
 use super::super::Cmp;
 use super::folds::{C, fold};
+use super::string_folds::STRING_OPS;
 use crate::Kind;
 use crate::tags::INTconst;
 use crate::types::{Type, TypeId};
@@ -44,13 +45,16 @@ impl Cmp<'_> {
             return self.fields_of(tycon, arg);
         }
         let (module, name) = self.compiletime_op(tycon)?;
-        let mut values = Vec::new();
+        let mut normal = Vec::new();
         for a in args {
             let a = self.widen_term_refs(a);
             let a = self.u.dealias(a);
-            let a = self.normal(a);
-            values.push(self.const_value(a)?);
+            normal.push(self.normal(a));
         }
+        if module == STRING_OPS {
+            return self.fold_string(&name, &normal);
+        }
+        let values: Vec<C> = normal.into_iter().map(|a| self.const_value(a)).collect::<Option<_>>()?;
         let folded = fold(&module, &name, &values)?;
         Some(self.u.intern_type(folded.to_type()))
     }
