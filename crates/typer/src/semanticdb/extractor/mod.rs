@@ -6,6 +6,7 @@
 //! The occurrences of the definitions and references in a typed source file (dotty's
 //! `ExtractSemanticDB.Extractor` without symbol informations and synthetics).
 
+mod constructors;
 mod excluded;
 mod imports;
 mod in_source;
@@ -47,7 +48,10 @@ pub fn extract(typer: &mut Typer, files: &[TNodeId]) -> Vec<Occurrences> {
             names: &*typer.names,
             source,
             base: *base,
-            symbols: SymbolNames::new(typer.syms.selves.values().copied()),
+            symbols: SymbolNames::new(
+                typer.syms.selves.values().copied(),
+                constructors::constructor_starts(&typer.tpd, file),
+            ),
             scopes: Scopes::new(registered.overridden.clone()),
             occurrences: Vec::new(),
             generated: FxHashSet::default(),
