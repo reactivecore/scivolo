@@ -9,7 +9,7 @@ use crate::Lower;
 use names::nme;
 use rustc_hash::FxHashSet;
 use tasty::tags::CLASSconst;
-use tasty::{PRIMITIVE_VALUE_CLASSES, SymbolId, Type, TypeId};
+use tasty::{SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
 /// Makes `pre.getClass()` of a class constant type, or on a `pre` of a primitive value type, the
@@ -64,7 +64,7 @@ fn is_primitive_value(l: &mut Lower, t: TypeId) -> bool {
         return false;
     }
     let Some(class) = l.u.class_symbol(widened) else { return false };
-    PRIMITIVE_VALUE_CLASSES.contains(&l.u.full_name(class).as_str())
+    l.u.is_primitive_value_class(class)
 }
 
 /// The result type of the method that call `pre` applies, before the call's type was simplified,

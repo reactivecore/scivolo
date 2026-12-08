@@ -154,7 +154,7 @@ pub fn boxed_hashed(l: &mut Lower, t: TNodeId) -> Option<(char, TNodeId)> {
     let primitive = "jdf".chars().find_map(|c| l.primitive(c).filter(|p| p.box_method == fun))?;
     let tpe = l.u.widen(l.tpd.tpe(value));
     let class = l.u.class_symbol(tpe).filter(|_| l.u.dealias(tpe) == tpe)?;
-    (class == primitive.class).then_some((primitive.letter, value))
+    (class == primitive.class).then_some((primitive.entry.letter, value))
 }
 
 /// Tells whether `t` is the literal `null`.

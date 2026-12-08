@@ -6,7 +6,6 @@
 use super::adapt::erased_type;
 use super::casts::class_named;
 use crate::Lower;
-use crate::definitions::primitive_class_name;
 use crate::symbols::has;
 use names::nme;
 use syntax::ast::Span;
@@ -71,9 +70,8 @@ fn has_own_equals(l: &mut Lower, class: SymbolId) -> bool {
 fn equal_values(l: &mut Lower, a: TNodeId, b: TNodeId) -> TNodeId {
     let (ea, eb) = (erased_type(l, a).full(), erased_type(l, b).full());
     let name = match ea {
-        Erased::Prim(c) => primitive_class_name(c),
         Erased::Class(name) => Some(name),
-        _ => None,
+        _ => ea.primitive_class().map(|p| p.full_name.to_owned()),
     };
     let class = name.and_then(|n| class_named(l, &n));
     let ops = class.map(|c| l.u.decls_named(c, nme::EQ)).unwrap_or_default();
