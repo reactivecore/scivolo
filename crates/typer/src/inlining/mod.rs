@@ -154,7 +154,7 @@ pub struct Inlining<'a> {
     /// The refusals of the definitions in package clauses whose inline calls did not expand.
     pub refusals: Vec<Unsupported>,
     /// The reason of each macro expansion refused, by the span of its splice.
-    pub macro_refusals: Vec<(Span, String)>,
+    pub macro_refusals: Vec<(Span, MacroRefusal)>,
     /// The library inline methods whose bodies are being expanded, outermost first, with their
     /// definitions.
     expanding: Vec<(SymbolId, TNodeId)>,

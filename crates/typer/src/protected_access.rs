@@ -4,6 +4,7 @@
 //   compiler/src/dotty/tools/dotc/transform/AccessProxies.scala
 //! Which references to protected members need accessors, for the TASTy pickler and the lowering.
 
+use crate::typer::Refusal;
 use names::java_chars::is_java_identifier_part;
 use tasty::tags::{PROTECTED, PROTECTEDqualified, STATIC};
 use tasty::{Kind, SymbolId, Universe};
@@ -39,7 +40,7 @@ fn inside_boundary_of(u: &mut Universe, sym: SymbolId, class: SymbolId) -> bool 
 /// Whether `sym` selected on `this` from class `class` needs a super accessor in the trait
 /// hosting its accessor (`SuperAccessors.transformSelect`); `Err` for a Java-defined member or a
 /// member of a JDK class but `Object` in a class deriving from its owner, which dotty rejects.
-pub fn super_accessor_needed(u: &mut Universe, sym: SymbolId, class: SymbolId) -> Result<bool, &'static str> {
+pub fn super_accessor_needed(u: &mut Universe, sym: SymbolId, class: SymbolId) -> Result<bool, Refusal> {
     if !needs_accessor_if_not_in_subclass(u, sym, class)
         || !host_for_accessor_of(u, sym, class).is_some_and(|h| u.is_trait(h))
     {
@@ -50,7 +51,7 @@ pub fn super_accessor_needed(u: &mut Universe, sym: SymbolId, class: SymbolId) -
         return Ok(true);
     }
     match (is_jdk(u, owner) || u.is_java_defined(sym)) && !u.has_full_name(owner, "java.lang.Object") {
-        true => Err("protected Java members on `this` in concrete trait methods"),
+        true => Err(Refusal::gap("protected Java members on `this` in concrete trait methods")),
         false => Ok(false),
     }
 }

@@ -5,7 +5,7 @@
 //! Whether a language feature is enabled where typing is (dotty's `Feature.enabled`): by the
 //! options, or by an import of it from `scala.language` in scope; the paths of language imports.
 
-use super::Typer;
+use super::{Recorded, Typer};
 use crate::SourceUnit;
 use crate::ctx::{Ctx, Level};
 use names::nme;
@@ -15,10 +15,10 @@ use syntax::parse::language_prefix;
 use tasty::{NullMode, SymbolId, TypeId};
 
 /// Refuses the files of `units` whose source version is unsupported, each with its root's span.
-pub fn source_versions(ast: &Ast, units: &[&SourceUnit]) -> Vec<(Span, String)> {
+pub fn source_versions(ast: &Ast, units: &[&SourceUnit]) -> Vec<Recorded> {
     let refusal = |unit: &SourceUnit| {
         let what = super::check_source_version(&unit.cfg).err()?;
-        Some((ast.span(unit.root), what))
+        Some(Recorded::new(ast.span(unit.root), what))
     };
     units.iter().filter_map(|unit| refusal(unit)).collect()
 }
