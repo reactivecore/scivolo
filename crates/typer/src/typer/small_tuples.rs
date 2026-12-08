@@ -85,7 +85,7 @@ impl Typer<'_> {
     }
 
     /// Whether `c` is class `scala.TupleN` of arity `n`.
-    fn is_tuple_class(&self, c: SymbolId, n: usize) -> bool {
+    pub fn is_tuple_class(&self, c: SymbolId, n: usize) -> bool {
         self.u.full_name(c) == format!("scala.Tuple{n}")
     }
 
