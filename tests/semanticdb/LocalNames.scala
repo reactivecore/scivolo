@@ -5,6 +5,8 @@ object LocalNames:
 
   def nested(): Int = { class L { class M }; val after = 1; after }
 
+  def handled(h: Throwable => Int): Int = try 1 catch h
+
   def forms(): Int =
     class A
     class B(x: Int)

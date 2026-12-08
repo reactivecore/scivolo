@@ -21,6 +21,10 @@ pub use typed::{TypedParts, symbol_signature};
 /// The display name of the empty package.
 const EMPTY_PACKAGE: &str = "_empty_";
 
+/// The simple names that end in `$` but keep it (dotty's `falseModuleClassNames`).
+const FALSE_MODULE_CLASS_NAMES: [&str; 4] =
+    ["Nothing$", "Null$", "scala.runtime.Nothing$", "scala.runtime.Null$"];
+
 /// The `Language` of Scala symbols.
 const SCALA: i32 = 1;
 
@@ -168,6 +172,19 @@ fn display_name(u: &mut Universe, sym: SymbolId) -> String {
         name if matches!(s.name_kind, NameKind::DefaultGetter(_)) => {
             name.replacen(nme::CONSTRUCTOR, MANGLED_CONSTRUCTOR, 1)
         }
-        name => name.to_owned(),
+        _ => unmangled_name(u, sym).to_owned(),
+    }
+}
+
+/// Determines `sym`'s name without the `$` that ends an object's class name, also a simple name
+/// that ends in `$` but for `$`, `Nothing$` and `Null$`: `ex` of `ex$` (dotty's
+/// `stripModuleClassSuffix`).
+pub fn unmangled_name(u: &Universe, sym: SymbolId) -> &str {
+    let s = u.symbol(sym);
+    let name = s.name.as_str();
+    let simple = s.name_kind == NameKind::Simple && !FALSE_MODULE_CLASS_NAMES.contains(&name);
+    match name.strip_suffix('$') {
+        Some(stripped) if u.is_module_class(sym) || simple && !stripped.is_empty() => stripped,
+        _ => name,
     }
 }
