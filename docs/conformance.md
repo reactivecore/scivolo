@@ -41,16 +41,16 @@ error.
 
 | Outcome | tests/programs | tests/pos | tests/neg | tests/programs (Native) |
 |---|---:|---:|---:|---:|
-| passed | 347 | 2871 | 270 | 340 |
+| passed | 347 | 2871 | 339 | 340 |
 | differ | 16 | 54 | 0 | 23 |
 | warnings differ | 0 | 9 | 0 | 0 |
 | rejected (#767–#769) | 0 | 19 | 0 | 0 |
-| errors differ (neg) | 0 | 0 | 9 | 0 |
-| missing errors (neg) | 0 | 0 | 71 | 0 |
-| extra errors (neg) | 0 | 0 | 134 | 0 |
+| errors differ (neg) | 0 | 0 | 7 | 0 |
+| missing errors (neg) | 0 | 0 | 99 | 0 |
+| extra errors (neg) | 0 | 0 | 28 | 0 |
 | crashed, accepted (neg) | 0 | 0 | 0 | 0 |
 | syntax errors (neg) | 0 | 0 | 259 | 0 |
-| unsupported (refused) | 0 | 86 | 559 | 0 |
+| unsupported (refused) | 0 | 86 | 570 | 0 |
 | skipped | 36 | 337 | 492 | 0 |
 
 `just neg-oracle` compiles dotty's `tests/neg` with `scivolo-jvm` and compares the errors with the
@@ -65,10 +65,10 @@ once more. The `conformance:linux` job runs it.
 
 | Outcome | tests/neg |
 |---|---:|
-| passed | 761 |
-| missing errors | 223 |
-| errors elsewhere | 22 |
-| refused | 812 |
+| passed | 753 |
+| missing errors | 221 |
+| errors elsewhere | 20 |
+| refused | 824 |
 | accepted (missing warning error, deferred, dotty limit) | 17 |
 | crashed | 0 |
 | timeout | 0 |
