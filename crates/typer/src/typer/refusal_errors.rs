@@ -1,0 +1,100 @@
+//! The errors dotty reports for refusals of programs it rejects, and their reporting where such a
+//! refusal ends typing.
+
+use super::{Recorded, Typer};
+use syntax::diag::ErrorMessageId::{self, *};
+use syntax::diag::{Message, MessageId};
+
+/// The error dotty reports where a refusal of a program it rejects ends typing: its id and a
+/// plain text that says the same as dotty's message.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DottyError {
+    pub id: MessageId,
+    pub text: &'static str,
+}
+
+impl DottyError {
+    const fn new(code: ErrorMessageId, kind: &'static str, explained: bool, text: &'static str) -> Self {
+        DottyError { id: MessageId { code, kind, explained }, text }
+    }
+
+    /// Makes the message dotty's reporter shows for the error.
+    pub fn message(self) -> Message {
+        Message { text: self.text.to_owned(), id: Some(self.id) }
+    }
+}
+
+/// dotty's `TypeMismatch`.
+pub const TYPE_MISMATCH: DottyError =
+    DottyError::new(TypeMismatch, "Type Mismatch", true, "Found type does not conform to the required type");
+/// dotty's `MissingArgument`.
+pub const MISSING_ARGUMENT: DottyError =
+    DottyError::new(MissingArgument, "Type", false, "missing argument for a parameter of the method");
+/// dotty's `MethodDoesNotTakeParameters`.
+pub const NO_PARAMETERS: DottyError =
+    DottyError::new(MethodDoesNotTakeParameters, "Type", true, "the applied value does not take parameters");
+/// dotty's `NoMatchingOverload`.
+pub const NO_MATCHING_OVERLOAD: DottyError = DottyError::new(
+    NoMatchingOverload,
+    "Type",
+    false,
+    "None of the overloaded alternatives match the arguments",
+);
+/// dotty's `AmbiguousOverload`.
+pub const AMBIGUOUS_OVERLOAD: DottyError = DottyError::new(
+    AmbiguousOverload,
+    "Reference",
+    true,
+    "Ambiguous overload: more than one alternative matches the arguments",
+);
+/// dotty's `MissingImplicitArgument` for no candidate.
+pub const MISSING_GIVEN: DottyError = DottyError::new(
+    MissingImplicitArgument,
+    "Type",
+    false,
+    "No given instance of the required type was found",
+);
+/// dotty's `MissingImplicitArgument` for ambiguous candidates.
+pub const AMBIGUOUS_GIVEN: DottyError = DottyError::new(
+    MissingImplicitArgument,
+    "Type",
+    false,
+    "No best given instance of the required type was found: the candidates are ambiguous",
+);
+/// dotty's `DoesNotConformToBound`.
+pub const OUTSIDE_BOUND: DottyError = DottyError::new(
+    DoesNotConformToBound,
+    "Type Mismatch",
+    true,
+    "Type argument does not conform to its bound",
+);
+
+impl Typer<'_> {
+    /// Reports each of the first `before` refusals of `refused`, those recorded before the inline
+    /// calls expand, that lies in the unit and stands for a dotty error as that error, as for
+    /// `val n: Int = "a"`, and removes it from `refused`.
+    pub fn report_refusal_errors(&mut self, refused: &mut Vec<Recorded>, before: usize) {
+        let mut index = 0;
+        refused.retain(|r| {
+            index += 1;
+            match r.error {
+                Some(error) if index <= before && r.at.exists() && !r.at.is_in_other_source() => {
+                    self.error_at(r.at, error.message());
+                    false
+                }
+                _ => true,
+            }
+        });
+    }
+
+    /// Runs `f`, the typing of an attempt whose failure dotty reports as another error: a refusal
+    /// `f` records stays a refusal and is not reported as dotty's error.
+    pub fn refusing_only<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let refused = self.unsupported.is_some();
+        let result = f(self);
+        if let Some(r) = self.unsupported.as_mut().filter(|_| !refused) {
+            r.error = None;
+        }
+        result
+    }
+}

@@ -4057,3 +4057,23 @@ fn a_class_whose_parents_are_typed_may_derive_from_any_class_in_match_type_reduc
     ];
     check(&rejected, &[reducing]);
 }
+
+/// A refusal that stands for dotty's error and ends typing is reported as that error, at dotty's
+/// line and column (scala-cli 3.9.0, the column counted from 0): `19680b.scala` and `i6335.scala` of dotty's `tests/neg`,
+/// a missing argument and a call of an overload with too many arguments.
+#[test]
+fn final_refusals_of_dotty_errors_are_reported_as_the_errors() {
+    let cases = [
+        ("def Test = List(1,2)(\"hello\")\n", 7, (1, 21)),
+        ("case class Boo(i: Int) extends AnyVal\nval b: AnyRef = Boo(1)\n", 7, (2, 19)),
+        ("object A1:\n  def f(a: Int, b: Int) = a + b\n  val y = f(a = 1)\n", 171, (3, 11)),
+        ("object A5:\n  def f(a: Int) = a\n  def f(a: String) = a\n  val y = f(1, 2)\n", 134, (4, 10)),
+    ];
+    for (text, code, (line, column)) in cases {
+        let Some(typed) = typed(text) else { return };
+        let Err(Fallback::Errors(diags)) = typed else { panic!("not rejected: {text}") };
+        let line_start: u32 = text.split_inclusive('\n').take(line - 1).map(|l| l.len() as u32).sum();
+        let errors: Vec<_> = diags.unique().iter().map(|d| (d.id.map(|i| i.code as u32), d.offset)).collect();
+        assert_eq!(errors, [(Some(code), Some(line_start + column))], "{text}");
+    }
+}

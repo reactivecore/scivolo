@@ -33,6 +33,7 @@ pub use shapes::{formal_at, unblocked_all, unknown_param_function};
 
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
+use crate::typer::refusal_errors::{AMBIGUOUS_OVERLOAD, NO_MATCHING_OVERLOAD as NO_MATCH};
 use crate::typer::{Pt, Refusal, Typer};
 use syntax::ast::{NodeId, Tree};
 use syntax::names::Name;
@@ -48,11 +49,12 @@ const VALUE_APPLY: Refusal = Refusal::gap("overloaded value with an apply method
 const MODIFIED_FUNCTION: Refusal = Refusal::gap("function argument with modifiers of an overload");
 /// The error of arguments no alternative applies to, as `f(true)` among `def f(x: Int)` and
 /// `def f(x: String)`.
-pub const NO_APPLICABLE: Refusal = Refusal::failed_trial("no applicable alternative");
+pub const NO_APPLICABLE: Refusal = Refusal::failed_trial("no applicable alternative").reported_as(NO_MATCH);
 /// The error of arguments no alternative may take as many of.
-pub const NO_SIZE: Refusal = Refusal::failed_trial("no alternative with that many arguments");
+pub const NO_SIZE: Refusal =
+    Refusal::failed_trial("no alternative with that many arguments").reported_as(NO_MATCH);
 /// The error of arguments several alternatives apply to equally well.
-pub const AMBIGUOUS: Refusal = Refusal::dotty_error("ambiguous overload");
+pub const AMBIGUOUS: Refusal = Refusal::dotty_error("ambiguous overload").reported_as(AMBIGUOUS_OVERLOAD);
 /// Why no alternative or several are chosen for a reference that is not applied.
 pub const OVERLOADED_REFERENCE: Refusal = Refusal::gap("overloaded reference");
 /// Chooses the alternative an overloaded name denotes by what the context expects of it (dotty's

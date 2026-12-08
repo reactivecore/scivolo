@@ -2,6 +2,7 @@
 
 use super::Typer;
 use super::implicits::{CANDIDATE_OUTSIDE, NESTED_OUTSIDE};
+use super::refusal_errors::DottyError;
 use syntax::ast::Span;
 
 /// What a refusal says about the program.
@@ -39,52 +40,63 @@ impl RefusalKind {
     }
 }
 
-/// A refusal: its text, as the user sees it after `unsupported`, and its kind.
+/// A refusal: its text, as the user sees it after `unsupported`, its kind, and the error dotty
+/// reports for it if it ends typing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Refusal {
     pub text: &'static str,
     pub kind: RefusalKind,
+    pub error: Option<DottyError>,
 }
 
 impl Refusal {
+    const fn of(text: &'static str, kind: RefusalKind) -> Self {
+        Refusal { text, kind, error: None }
+    }
+
     /// Creates a refusal of a construct outside the subset.
     pub const fn gap(text: &'static str) -> Self {
-        Refusal { text, kind: RefusalKind::Gap }
+        Refusal::of(text, RefusalKind::Gap)
     }
 
     /// Creates a refusal of a program dotty rejects too.
     pub const fn dotty_error(text: &'static str) -> Self {
-        Refusal { text, kind: RefusalKind::DottyError }
+        Refusal::of(text, RefusalKind::DottyError)
     }
 
     /// Creates the failure of an implicit candidate that does not fit.
     pub const fn misfit(text: &'static str) -> Self {
-        Refusal { text, kind: RefusalKind::Misfit }
+        Refusal::of(text, RefusalKind::Misfit)
     }
 
     /// Creates the refusal of a state the frontend does not expect.
     pub const fn internal(text: &'static str) -> Self {
-        Refusal { text, kind: RefusalKind::Internal }
+        Refusal::of(text, RefusalKind::Internal)
     }
 
     /// Creates the refusal of an error dotty reports too, failing a call it tries.
     pub const fn failed_trial(text: &'static str) -> Self {
-        Refusal { text, kind: RefusalKind::FailedTrial }
+        Refusal::of(text, RefusalKind::FailedTrial)
     }
 
     /// Creates the refusal that stops a macro's run for an implicit search the typer makes.
     pub const fn search(text: &'static str) -> Self {
-        Refusal { text, kind: RefusalKind::Search }
+        Refusal::of(text, RefusalKind::Search)
     }
 
     /// Creates the refusal of a macro call whose implementation the run defines.
     pub const fn suspended(text: &'static str) -> Self {
-        Refusal { text, kind: RefusalKind::Suspended }
+        Refusal::of(text, RefusalKind::Suspended)
+    }
+
+    /// Makes the refusal one reported as dotty's error `error` where it ends typing.
+    pub const fn reported_as(self, error: DottyError) -> Self {
+        Refusal { error: Some(error), ..self }
     }
 
     /// Records the refusal at `at`.
     pub fn at(self, at: Span) -> Recorded {
-        Recorded { at, text: self.text.to_owned(), kind: self.kind }
+        Recorded { at, text: self.text.to_owned(), kind: self.kind, error: self.error }
     }
 
     /// Tells whether the refusal only means that an implicit candidate does not fit.
@@ -100,18 +112,20 @@ impl From<&'static str> for Refusal {
     }
 }
 
-/// A refusal recorded for the user (`Typer::unsupported`): where, its text, and its kind.
+/// A refusal recorded for the user (`Typer::unsupported`): where, its text, its kind, and the
+/// error dotty reports for it if it ends typing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Recorded {
     pub at: Span,
     pub text: String,
     pub kind: RefusalKind,
+    pub error: Option<DottyError>,
 }
 
 impl Recorded {
     /// Creates the record of a construct outside the subset at `at`, with text `text`.
     pub fn new(at: Span, text: String) -> Self {
-        Recorded { at, text, kind: RefusalKind::Gap }
+        Recorded { at, text, kind: RefusalKind::Gap, error: None }
     }
 
     /// Records `what` at `at`; for an implicit attempt's refusal, with the refusal `undone` an
@@ -124,7 +138,7 @@ impl Recorded {
             RefusalKind::Suspended => RefusalKind::Suspended,
             _ => RefusalKind::Gap,
         };
-        Recorded { at, text: format!("{}: {}", what.text, inner.text), kind }
+        Recorded { at, text: format!("{}: {}", what.text, inner.text), kind, error: None }
     }
 
     /// Tells whether the refusal stands for an error that fails a call dotty tries.
