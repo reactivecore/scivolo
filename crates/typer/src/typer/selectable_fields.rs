@@ -55,7 +55,7 @@ impl Typer<'_> {
         let result = if self.is_error(call) || self.u.is_subtype(tpe, field) {
             call
         } else {
-            self.cast_to_captured(call, field).unwrap_or_else(|what| self.unsupported(id, what.text))
+            self.cast_to_captured(call, field).unwrap_or_else(|what| self.unsupported(id, what))
         };
         self.tpd.get_mut(result).span = span;
         Some(result)

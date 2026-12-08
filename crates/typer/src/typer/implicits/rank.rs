@@ -65,7 +65,7 @@ fn trial<'a>(
     complete_candidate(t, c)?;
     let (result, clean, linked) = t.speculatively(|t| attempt(t, c));
     match result {
-        _ if !clean => Err(Refusal::gap(super::attempts::CANDIDATE_OUTSIDE)),
+        _ if !clean => Err(super::attempts::CANDIDATE_OUTSIDE),
         Ok(_) => Ok(Trial::Fits { linked }),
         Err(r) if (r.is_misfit() || r == AMBIGUOUS) && linked => Err(STALE),
         Err(r) if r.is_misfit() => Ok(Trial::Misfit),

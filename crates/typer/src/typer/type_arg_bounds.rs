@@ -124,7 +124,7 @@ impl Typer<'_> {
             self.out_of_bounds.pending.drain().flat_map(|(_, e)| e).map(|(at, _)| at).collect();
         spans.sort_by_key(|s| s.start());
         if let Some(&at) = spans.first() {
-            self.unsupported_at(at, super::implicits::OUTSIDE_BOUNDS.text);
+            self.unsupported_at(at, super::implicits::OUTSIDE_BOUNDS);
         }
     }
 }

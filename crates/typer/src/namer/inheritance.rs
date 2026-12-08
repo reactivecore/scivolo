@@ -60,7 +60,7 @@ impl Typer<'_> {
             } else if flags.has(SEALED) && !self.syms.flags.contains_key(&c) {
                 "extending a sealed class of the library"
             } else if let Some(why) = self.scala2_parent_refusal(c) {
-                self.unsupported(rhs, &why);
+                self.unsupported_text(rhs, why);
                 continue;
             } else {
                 continue;

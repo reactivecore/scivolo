@@ -82,11 +82,11 @@ impl TreePickler<'_> {
             }
         };
         if self.file.is_none() {
-            return Err("named type arguments");
+            return Err("named type arguments".into());
         }
         let info = self.u.widen(self.tpd.tpe(tycon));
         let Some(params) = self.u.poly(info).map(|p| p.params.to_vec()) else {
-            return Err("named type arguments of a method that is not polymorphic");
+            return Err("named type arguments of a method that is not polymorphic".into());
         };
         let named = self.tpd.items(named).to_vec();
         let mut others = others.map(|o| self.tpd.items(o).to_vec()).unwrap_or_default().into_iter();

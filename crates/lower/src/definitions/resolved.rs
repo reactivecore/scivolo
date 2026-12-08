@@ -106,7 +106,7 @@ fn resolved<T: Clone>(
     if let Some(t) = slot {
         return Ok(t.clone());
     }
-    let t = new(u).map_err(|what| Unsupported { at: Span::NONE, what })?;
+    let t = new(u).map_err(|what| Unsupported::new(Span::NONE, what))?;
     *slot = Some(t.clone());
     Ok(t)
 }

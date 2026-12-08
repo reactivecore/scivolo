@@ -84,7 +84,7 @@ impl Typer<'_> {
                     Some(error) => error,
                     None => match self.unbound_in_checked_code(id, name, ctx) {
                         Some(error) => error,
-                        None => self.unsupported(id, format!("unresolved name {text}")),
+                        None => self.unsupported_text(id, format!("unresolved name {text}")),
                     },
                 };
             }
@@ -110,7 +110,7 @@ impl Typer<'_> {
             {
                 return match self.overload_error(id, (&found.syms, found.prefix), (pt, ctx), ambiguous) {
                     Some(error) => error,
-                    None => self.unsupported(id, what.text),
+                    None => self.unsupported(id, what),
                 };
             }
             Err(Unchosen { what: what @ OVERLOADED_REFERENCE, .. }) => {

@@ -5,7 +5,7 @@
 //! lowering passes (dotty's `JavaEnumClass` with its primary constructor's parameters removed),
 //! and the definitions dotty rejects refused; enum classes with their own `ordinal`.
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{Span, TName};
@@ -59,12 +59,7 @@ impl Typer<'_> {
     /// nothing in javalib's sources, whose classes extend their `_Enum`. A class or object with
     /// `java.lang.Enum` as a parent, `class E extends java.lang.Enum[E]("x", 0)`, is reported at
     /// `span` (dotty's `CannotExtendJavaEnum` in `RefChecks.checkParents`).
-    pub fn java_enum_problem(
-        &mut self,
-        cls: SymbolId,
-        parents: &[TNodeId],
-        span: Span,
-    ) -> Option<&'static str> {
+    pub fn java_enum_problem(&mut self, cls: SymbolId, parents: &[TNodeId], span: Span) -> Option<Refusal> {
         use tasty::tags::{CASE, ENUM, TRAIT};
         if !self.derives_from_java_enum(cls) || self.u.javalib_sources() {
             return None;
@@ -77,21 +72,21 @@ impl Typer<'_> {
                 .into_iter()
                 .any(|p| self.u.class_symbol(p).is_some_and(|c| self.is_java_enum_class(c)));
             match (direct, anonymous) {
-                (true, true) => return Some("anonymous class extending java.lang.Enum"),
+                (true, true) => return Some("anonymous class extending java.lang.Enum".into()),
                 (true, false) => {
                     let class = self.syms.described(self.u, cls);
                     self.error_at(span, super::errors::cannot_extend_java_enum(&class));
                     return None;
                 }
-                (false, false) => return Some("class extending java.lang.Enum"),
+                (false, false) => return Some("class extending java.lang.Enum".into()),
                 (false, true) => {}
             }
         }
         if flags.has(ENUM) && flags.has(CASE) {
-            return Some("parameterized case of an enum extending java.lang.Enum");
+            return Some("parameterized case of an enum extending java.lang.Enum".into());
         }
         if flags.has(ENUM) && !self.u.is_static_symbol(cls) {
-            return Some("enum extending java.lang.Enum outside a static scope");
+            return Some("enum extending java.lang.Enum outside a static scope".into());
         }
         if flags.has(ENUM) && !flags.has(CASE) {
             let this = crate::defn::type_ref(self.u, cls);
@@ -100,7 +95,7 @@ impl Typer<'_> {
             let arg = applied.and_then(|(_, args)| if let [arg] = args { Some(*arg) } else { None });
             let own = arg.is_some_and(|a| self.u.class_symbol(a) == Some(cls));
             if !own || !self.u.type_params(cls).is_empty() {
-                return Some("enum extending java.lang.Enum of another type or with type parameters");
+                return Some("enum extending java.lang.Enum of another type or with type parameters".into());
             }
         }
         let explicit = parents.iter().any(|&p| {
@@ -108,6 +103,6 @@ impl Typer<'_> {
             called.is_some_and(|c| self.is_java_enum_class(c))
                 && matches!(*self.tpd.tree(p), T::Apply { args, .. } if !self.tpd.items(args).is_empty())
         });
-        explicit.then_some("explicit call of the constructor of java.lang.Enum")
+        explicit.then_some("explicit call of the constructor of java.lang.Enum".into())
     }
 }

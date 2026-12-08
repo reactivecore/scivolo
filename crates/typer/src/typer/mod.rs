@@ -677,7 +677,7 @@ impl<'a> Typer<'a> {
         let adapted = self.structural_call(adapted, inner);
         self.locked_vars = locked;
         if let Err(what) = self.reinterpolate((tree, adapted), pt, vars) {
-            self.unsupported(id, what.text);
+            self.unsupported(id, what);
         }
         self.u.set_comparison_owner(outer);
         self.u.set_null_mode(outer_nulls);

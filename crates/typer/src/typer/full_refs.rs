@@ -16,12 +16,12 @@ impl Typer<'_> {
         let span = self.ast.span(id);
         if sym.is_type {
             let Some(tpe) = self.full_type(&full, ctx) else {
-                return self.unsupported(id, format!("reference to {full}"));
+                return self.unsupported_text(id, format!("reference to {full}"));
             };
             return self.type_tree(tpe, span, false);
         }
         let Some(s) = self.resolve_full_name(&full, false) else {
-            return self.unsupported(id, format!("reference to {full}"));
+            return self.unsupported_text(id, format!("reference to {full}"));
         };
         self.build().static_ident(s, span)
     }

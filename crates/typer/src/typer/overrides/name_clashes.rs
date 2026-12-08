@@ -3,8 +3,9 @@
 //! Members with the same run-time name and erased signature (dotty's
 //! `ElimErasedValueType.checkNoClashes`).
 
-use super::super::Typer;
+use super::super::{Refusal, Typer};
 use super::OverrideChecks;
+use crate::namer::checks::DOUBLE_DEFINITION;
 use crate::symbols::{Completion, Syms};
 use names::nme;
 use syntax::ast::{Ast, Tree};
@@ -22,7 +23,7 @@ impl OverrideChecks {
     /// Two methods of the class whose signatures alone are equal, as `def f(x: Array[Meters])`
     /// and `def f(x: Array[Double])` for value class `Meters` of a `Double`, get dotty's
     /// `DoubleDefinition` (E120) where its message is certain.
-    pub fn name_clash(&self, t: &mut Typer<'_>) -> Option<&'static str> {
+    pub fn name_clash(&self, t: &mut Typer<'_>) -> Option<Refusal> {
         let decls = t.u.symbol(self.cls).decls.clone();
         let own: Vec<SymbolId> = decls.into_iter().filter(|&d| at_run_time(t.u, d)).collect();
         own.iter().for_each(|&d| t.complete_erased_classes(d));
@@ -35,10 +36,10 @@ impl OverrideChecks {
                     && !super::is_erroneous(t, b)
                 {
                     if t.u.erased_method(a) == t.u.erased_method(b) {
-                        return Some("double definition");
+                        return Some(DOUBLE_DEFINITION);
                     }
                     let Some((span, message)) = self.double_definition_error(t, a, b) else {
-                        return Some("double definition");
+                        return Some(DOUBLE_DEFINITION);
                     };
                     t.error_at(span, message);
                     return None;
@@ -68,12 +69,12 @@ impl OverrideChecks {
                         && (!same_name || !self.matches_after_elim_repeated(t, d, m))
                         || varargs_forwarder(t.u, m).is_some_and(|f| f == erased)
                     {
-                        return Some("name clash between defined and inherited member");
+                        return Some("name clash between defined and inherited member".into());
                     }
                 }
             }
         }
-        self.inherited_clash(t).then_some("name clash between inherited members")
+        self.inherited_clash(t).then_some("name clash between inherited members".into())
     }
 
     /// Whether member `d` of the class matches inherited member `m` with a repeated parameter

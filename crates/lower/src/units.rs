@@ -159,8 +159,8 @@ pub fn compile_attributed<R>(
         out
     };
     let trees = (&mut typed.tpd, &mut typed.diags);
-    let late = typed.late_refusal.take();
-    let waiting = crate::Waiting { refusal: late.clone(), export_diags: typed.export_diags.take() };
+    let waiting =
+        crate::Waiting { refusal: typed.late_refusal.take(), export_diags: typed.export_diags.take() };
     let unit = (typed.root, waiting);
     let lowered =
         crate::lower_trees_after_prep(u, trees, unit, (&mut names, &mut fresh), sources, (backend, generate));
@@ -170,9 +170,8 @@ pub fn compile_attributed<R>(
         return Err(type_errors(&typed.diags, errors_in));
     }
     let out = lowered.map_err(|e| {
-        let typer_refusal = late.as_ref().is_some_and(|(at, what)| e.at == *at && e.what == *what);
         let stage = match (in_backend, backend) {
-            _ if typer_refusal => "the typer",
+            _ if e.by_typer => "the typer",
             (true, crate::Backend::Jvm) => "the JVM backend",
             (true, crate::Backend::Js) => "the Scala.js backend",
             _ => "the lowering",

@@ -199,10 +199,10 @@ fn output(class: ClassDef) -> Result<Output> {
 }
 
 fn unsupported<T>(at: Span, what: impl Into<String>) -> Result<T> {
-    Err(Unsupported { at, what: what.into() })
+    Err(Unsupported::new(at, what))
 }
 
 /// Converts an error of the IR library into a refusal.
 fn ir<T>(r: std::result::Result<T, sjsir::Error>) -> Result<T> {
-    r.map_err(|e| Unsupported { at: Span::NONE, what: format!("{e} on Scala.js") })
+    r.map_err(|e| Unsupported::new(Span::NONE, format!("{e} on Scala.js")))
 }
