@@ -4005,6 +4005,61 @@ fn structural_members_of_a_recursive_bound_over_a_class_type_member() {
 }
 
 #[test]
+fn structural_members_of_a_refined_intersection_over_a_part_s_type_member() {
+    let boxed = "import scala.reflect.Selectable.reflectiveSelectable\n\
+                 trait Box { type A; def put(x: A): Unit }\ntrait Other { def o: Int }\n";
+    check(
+        &[],
+        &[
+            &format!(
+                "{boxed}object O {{ def f[T <: (Box & Other) {{ def a: A }}](t: T): Int = {{ t.put(t.a); t.o }} }}"
+            ),
+            &format!("{boxed}object O {{ def g[T <: (Other & Box) {{ def a: A }}](t: T): t.A = t.a }}"),
+        ],
+    );
+}
+
+#[test]
+fn structural_members_of_a_refined_intersection_whose_parts_both_declare_the_type_member() {
+    let selectable = "import scala.reflect.Selectable.reflectiveSelectable\ntrait Box { type A }\n";
+    let joint = format!(
+        "{selectable}trait Other {{ type A <: String }}\n\
+         object O {{ def m[T <: (Box & Other) {{ def a: A }}](t: T): Int = (t.a: String).length }}"
+    );
+    let got = outcome(&joint);
+    assert!(got.as_ref().is_ok() || got.as_ref().is_err_and(|e| e.starts_with("unsupported ")), "{got:?}");
+    check(
+        &[],
+        &[
+            &format!(
+                "{selectable}trait Sub extends Box {{ type A = Int }}\n\
+                 object O {{ def f[T <: (Box & Sub) {{ def a: A }}](t: T): Int = t.a + 1 }}"
+            ),
+            &format!(
+                "{selectable}trait X extends Box\ntrait Y extends Box\n\
+                 object O {{ def h[T <: (X & Y) {{ def a: A }}](t: T): t.A = t.a }}"
+            ),
+        ],
+    );
+}
+
+#[test]
+fn structural_members_of_a_bound_of_a_bound() {
+    let selectable = "import scala.reflect.Selectable.reflectiveSelectable\n";
+    check(
+        &[],
+        &[
+            &format!(
+                "{selectable}object O {{ def h[U <: AnyRef {{ val b: String }}, T <: U](t: T): String = t.b }}"
+            ),
+            &format!(
+                "{selectable}object O {{ def k[V <: AnyRef {{ def c(n: Int): Int }}, U <: V, T <: U](t: T): Int = t.c(41) }}"
+            ),
+        ],
+    );
+}
+
+#[test]
 fn structural_methods_of_dependent_results() {
     check(
         &[(
