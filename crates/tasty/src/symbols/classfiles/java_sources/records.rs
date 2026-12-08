@@ -6,7 +6,7 @@
 use super::parser::Parser;
 use super::scanner::Token;
 use super::syntax::{Class, ClassKind, Field, Method, Type};
-use classfile::{ACC_FINAL, ACC_PRIVATE, ACC_PUBLIC, ACC_VARARGS};
+use classfile::{ACC_FINAL, ACC_PRIVATE, ACC_PUBLIC, ACC_VARARGS, MemberInfo};
 use names::nme;
 
 /// The access flags that say who sees a declaration.
@@ -40,10 +40,10 @@ impl Parser {
 
 /// Adds the members javac adds to record `class` of header `header`: a private final field and
 /// a public accessor per component (the accessor of a varargs one returns its array) unless the
-/// body declares one, and the canonical constructor of the record's access unless declared.
+/// body declares one, and the canonical constructor of the record's access, last
+/// (`without_declared_canonical` drops it if declared).
 pub fn complete(class: &mut Class, header: Header) {
     let components = header.components.clone();
-    let types: Vec<Type> = header.components.iter().map(|(_, t)| t.clone()).collect();
     for (name, ty) in header.components {
         let declared = class.methods.iter().any(|m| m.name == name && m.params.is_empty());
         if !declared {
@@ -67,25 +67,17 @@ pub fn complete(class: &mut Class, header: Header) {
             annotations: None,
         });
     }
-    let canonical = class.methods.iter().any(|m| m.name == nme::CONSTRUCTOR && same_types(&m.params, &types));
-    if !canonical {
-        let varargs = if header.varargs { ACC_VARARGS } else { 0 };
-        class.methods.push(constructor(class.access & VISIBILITY | varargs, components));
-    }
+    let varargs = if header.varargs { ACC_VARARGS } else { 0 };
+    class.methods.push(constructor(class.access & VISIBILITY | varargs, components));
 }
 
-/// Determines whether the types of parameters `a` and types `b` are written the same.
-fn same_types(a: &[(String, Type)], b: &[Type]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).all(|((_, x), y)| written(x) == written(y))
-}
-
-/// Type `t` as text, for comparing types as written.
-fn written(t: &Type) -> String {
-    match t {
-        Type::Primitive(c) => c.to_string(),
-        Type::Array(e) => format!("[{}", written(e)),
-        Type::Named(parts) => {
-            parts.iter().map(|(n, args)| format!("{n}<{}>", args.len())).collect::<Vec<_>>().join(".")
-        }
+/// Drops the canonical constructor `complete` added last to the members `methods` of record
+/// `class` when the record declares a constructor of the same descriptor, as
+/// `R(int i, java.lang.String s)` of `record R(int i, String s)`.
+pub fn without_declared_canonical(class: &Class, methods: &mut Vec<MemberInfo>) {
+    let Some((added, declared)) = methods.split_last() else { return };
+    let duplicate = |m: &MemberInfo| m.name == nme::CONSTRUCTOR && m.descriptor == added.descriptor;
+    if class.kind == ClassKind::Record && added.name == nme::CONSTRUCTOR && declared.iter().any(duplicate) {
+        methods.pop();
     }
 }

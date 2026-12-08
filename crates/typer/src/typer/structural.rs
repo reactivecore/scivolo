@@ -34,9 +34,8 @@ impl Typer<'_> {
         let info = match self.u.term_refinement_named(pre, n) {
             Some(info) => info,
             None => {
-                let widened = self.u.widen(pre);
-                let hi = self.upper_bound(widened)?;
-                self.u.term_refinement_of(pre, hi, n)?
+                self.complete_bounds(pre);
+                self.u.refinement_or_bound_named(pre, n)?
             }
         };
         let recursive = self.u.any_part(info, &mut |_, part| part == pre);
@@ -108,13 +107,20 @@ impl Typer<'_> {
         self.cast_to_captured(boxed, tpe).unwrap_or_else(|what| self.unsupported_tree(at, what))
     }
 
-    /// The upper bound of `t` if it refers to an abstract type or a type parameter, as seen from
-    /// its prefix: `AnyRef { def isDefined(): Boolean }` of `T <: AnyRef { def isDefined(): Boolean }`,
-    /// `AnyRef { def get: c.T }` of `c.A` with `trait C { type T; type A <: AnyRef { def get: T } }`.
-    fn upper_bound(&mut self, t: TypeId) -> Option<TypeId> {
-        let sym = self.u.sym_of(t).filter(|&s| self.u.is_type_symbol(s) && !self.u.is_class(s))?;
-        self.complete(sym);
-        self.u.abstract_upper(t)
+    /// Completes the abstract type or type parameter the widened type of `pre` refers to, and the
+    /// one its upper bound refers to in turn: `T` and `U` of `t: T` with `T <: U`.
+    fn complete_bounds(&mut self, pre: TypeId) {
+        let mut bound = self.u.widen(pre);
+        for _ in 0..tasty::MAX_STEPS {
+            bound = self.u.dealias(bound);
+            let Some(sym) = self.u.sym_of(bound).filter(|&s| self.u.is_type_symbol(s) && !self.u.is_class(s))
+            else {
+                return;
+            };
+            self.complete(sym);
+            let Some(hi) = self.u.abstract_upper(bound) else { return };
+            bound = hi;
+        }
     }
 
     /// `new V(call.$asInstanceOf$[U])` for value class type `tpe`, `V`, of underlying type `U`.

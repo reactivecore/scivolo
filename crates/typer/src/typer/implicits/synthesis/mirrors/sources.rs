@@ -44,8 +44,21 @@ impl MirrorSource {
             }
             (M::Class(_, c1), M::Class(_, c2)) => u.derives_from(*c1, *c2),
             (M::Singleton(s1, _), M::Singleton(s2, _)) => s1 == s2,
-            (M::Tuple(e1), M::Tuple(e2)) => e1.len() == e2.len() && !e1.is_empty(),
-            _ => false,
+            (M::Class(..), M::Singleton(..)) => false,
+            _ => self.arity(u).is_some_and(|n| n > 0 && other.arity(u) == Some(n)),
+        }
+    }
+
+    /// The arity of a generic tuple or of a class `scala.TupleN` (dotty's `sameTuple`).
+    fn arity(&self, u: &mut Universe) -> Option<usize> {
+        match self {
+            MirrorSource::Tuple(elems) => Some(elems.len()),
+            MirrorSource::Class(_, c) => {
+                let name = u.full_name(*c);
+                let n = name.strip_prefix(crate::defn::TUPLE)?.parse().ok()?;
+                (1..=crate::typer::small_tuples::MAX_TUPLE_ARITY).contains(&n).then_some(n)
+            }
+            _ => None,
         }
     }
 }

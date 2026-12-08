@@ -31,6 +31,22 @@ pub fn result_applies(t: &mut Typer, info: TypeId, n: usize) -> Vec<ApplyMember>
     applies
 }
 
+/// Checks whether alternative `alt` of type `info` is parameterless and its result has no `apply`
+/// member a class declares, as `def f: [B] => B => B`, whose `apply` is a refinement's: dotty
+/// drops such an alternative where it resolves the alternatives without their leading `using`
+/// clauses (`applyMembers`, then `resolveMapped`, which drops a member without a symbol).
+pub fn without_apply_member(t: &mut Typer, alt: SymbolId, info: TypeId) -> bool {
+    let info = mapped_info(t, info, alt);
+    if !t.u.param_clauses(info).is_empty() {
+        return false;
+    }
+    let value = match *t.u.ty(info) {
+        Type::Poly { result, .. } | Type::ByName(result) => result,
+        _ => info,
+    };
+    t.type_members(value, nme::APPLY).is_empty()
+}
+
 impl Resolution {
     /// Chooses the parameterless method of `methods` whose result has `apply` members taking as
     /// many arguments as `proto`, if it is the only one, as `v(x => x)` among `def v: Test0` and

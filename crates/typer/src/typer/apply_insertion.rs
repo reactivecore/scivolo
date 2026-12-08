@@ -30,7 +30,7 @@ impl Typer<'_> {
             return self.with_apply(applied, pt, ctx);
         }
         if matches!(pt, Pt::PolyFun(_)) && self.u.method(info).is_some_and(|m| m.implicit) {
-            let applied = self.implicit_clause_applied(f, ctx)?;
+            let applied = self.implicit_clause_applied(f, pt, ctx)?;
             return if applied == f { Ok(f) } else { self.with_apply(applied, pt, ctx) };
         }
         if matches!(self.u.ty(info), Type::Method { .. } | Type::Poly { .. } | Type::Error) {

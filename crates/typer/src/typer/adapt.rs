@@ -47,8 +47,9 @@ impl Typer<'_> {
             let info = self.method_info(tpe).unwrap_or(tpe);
             let meth = self.tpd.sym(self.tpd.meth_part(tree));
             let _ = self.constrain_applied_result(meth, info, pt);
-            let applied =
-                self.refinement_result(info, pt).and_then(|()| self.implicit_clause_applied(tree, ctx));
+            let applied = self
+                .refinement_result(info, pt)
+                .and_then(|()| self.implicit_clause_applied(tree, Pt::Any, ctx));
             return match applied.inspect(|&apply| self.settle_adapted(apply, pt, ctx)) {
                 Ok(apply) => self.adapt(apply, pt, readapt_ctx),
                 Err(what) => {
@@ -161,7 +162,7 @@ impl Typer<'_> {
                 self.adapt(tree, Pt::Type(defined), ctx)
             }
             Ok(None) => self.type_mismatch(tree, pt, ctx).unwrap_or_else(|| {
-                let what = match self.mismatch_uncertain(tree, pt) {
+                let what = match self.mismatch_uncertain(tree, pt, ctx) {
                     true => super::report::UNCERTAIN_MISMATCH,
                     false => super::report::MISMATCH,
                 };

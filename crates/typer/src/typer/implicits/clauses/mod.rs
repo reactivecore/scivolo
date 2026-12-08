@@ -16,7 +16,7 @@ pub use deepen::SelectionProto;
 pub use not_found::summoned_not_found_text;
 
 use super::super::dependent_params::{applied_result, mentions_clause_params};
-use super::super::{Refusal, Typer};
+use super::super::{Pt, Refusal, Typer};
 use super::misfits::NOT_FOUND;
 use super::search::AMBIGUOUS;
 use crate::ctx::Ctx;
@@ -48,6 +48,8 @@ pub struct ImplicitClause {
     ctx: Ctx,
     /// How deep the searches nest in implicit arguments of implicit arguments.
     depth: u32,
+    /// What the application is adapted to when arguments are left to their defaults.
+    pt: Pt,
 }
 
 impl Typer<'_> {
@@ -69,10 +71,11 @@ impl Typer<'_> {
     /// Applies `tree`, a method reference such as `summon[Ordering[Int]]`, to the arguments of its
     /// first clause if that is implicit, searched in `ctx` after the type variables of its
     /// parameter types are instantiated; a block's definitions stay around the application.
-    pub fn implicit_clause_applied(&mut self, tree: TNodeId, ctx: Ctx) -> Result<TNodeId, Refusal> {
+    /// Arguments left to their defaults are applied to `tree` adapted to `pt`.
+    pub fn implicit_clause_applied(&mut self, tree: TNodeId, pt: Pt, ctx: Ctx) -> Result<TNodeId, Refusal> {
         if let T::Block { stats, expr } = *self.tpd.tree(tree) {
             let mut stats = self.tpd.items(stats).to_vec();
-            let mut applied = self.implicit_clause_applied(expr, ctx)?;
+            let mut applied = self.implicit_clause_applied(expr, pt, ctx)?;
             if let T::Block { stats: inner, expr } = *self.tpd.tree(applied) {
                 stats.extend_from_slice(self.tpd.items(inner));
                 applied = expr;
@@ -92,7 +95,7 @@ impl Typer<'_> {
         let args_ctx = self.implicit_args_ctx(tree, ctx);
         let span = self.tpd.span(tree);
         match ImplicitClause::of(self, tree, (span.end_pos(), span.to_synthetic()), args_ctx, 0) {
-            Some(clause) => clause.applied(self),
+            Some(clause) => ImplicitClause { pt, ..clause }.applied(self),
             None => Ok(tree),
         }
     }
@@ -108,7 +111,7 @@ impl ImplicitClause {
         let (binder, params, result) = (m.binder, m.params.to_vec(), m.result);
         let names = params.iter().map(|&(n, _)| n).collect();
         let meth = t.tpd.sym(t.tpd.meth_part(tree));
-        Some(ImplicitClause { tree, meth, binder, params, names, result, at, span, ctx, depth })
+        Some(ImplicitClause { tree, meth, binder, params, names, result, at, span, ctx, depth, pt: Pt::Any })
     }
 
     /// Applies the tree to an argument per parameter: the one found, else its default, else an

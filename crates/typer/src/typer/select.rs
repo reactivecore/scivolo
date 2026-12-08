@@ -127,10 +127,14 @@ impl Typer<'_> {
                 && !name.is_type
                 && text != nme::CONSTRUCTOR
                 && !self.has_selectable(&syms, qual_tpe, &text, ctx)
-                && let Ok(Some(Viewed::Converted(q))) = self.viewed(qual, Goal::Member(&text), ctx)
             {
-                (qual, converted, deferred) = (q, true, None);
-                continue;
+                if self.extension_visible(&text, ctx) && !self.extensions_reject(qual, &text, pt, ctx) {
+                    return self.extension_or_view_select(id, qual, name, pt, ctx);
+                }
+                if let Ok(Some(Viewed::Converted(q))) = self.viewed(qual, Goal::Member(&text), ctx) {
+                    (qual, converted, deferred) = (q, true, None);
+                    continue;
+                }
             }
             if !syms.is_empty() || converted || name.is_type {
                 break (qual_tpe, syms);
@@ -231,7 +235,7 @@ impl Typer<'_> {
         }
         if !converted && !self.is_accessible_from(sym, Some(qual_tpe), ctx) {
             if self.extension_visible(&text, ctx) {
-                return self.extension_select(id, qual, name, pt, ctx);
+                return self.extension_or_view_select(id, qual, name, pt, ctx);
             }
             if let Some(dynamic) = self.try_dynamic_inaccessible(id, qual, name, pt, ctx) {
                 return dynamic;

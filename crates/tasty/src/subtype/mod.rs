@@ -31,6 +31,7 @@ mod no_vars;
 mod nothing;
 mod null;
 mod refined;
+mod refined_and;
 mod refined_members;
 mod refs;
 mod singletons;

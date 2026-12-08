@@ -3,6 +3,7 @@
 //! class-file reader enters.
 
 use super::permitted::permitted;
+use super::records::without_declared_canonical;
 use super::resolve::Scope;
 use super::syntax::{Arg, ArgKind, Class, ClassKind, Type, TypeParam};
 use super::{JavaSources, Located};
@@ -65,7 +66,8 @@ pub fn class_info(u: &mut Universe, sources: &JavaSources, at: &Located) -> Resu
     s.scope.in_header = false;
     let annotations = class.annotations.iter().map(|a| s.annotation(u, a)).collect::<Result<_, _>>()?;
     let fields = class.fields.iter().map(|f| s.field(u, f)).collect::<Result<_, String>>()?;
-    let methods = class.methods.iter().map(|m| s.method(u, at, m)).collect::<Result<_, String>>()?;
+    let mut methods = class.methods.iter().map(|m| s.method(u, at, m)).collect::<Result<_, String>>()?;
+    without_declared_canonical(class, &mut methods);
     let permitted = permitted(u, &mut s, at)?;
     Ok(ClassInfo {
         access: class.access,

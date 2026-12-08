@@ -3,10 +3,10 @@
 //! The extractor applied to the scrutinee and its implicit clauses, `unapply(x)(using …)`
 //! (dotty's `typedUnApply` typing `unapplyFn(dummyArg)` and its `unapplyImplicits`).
 
-use super::super::Typer;
 use super::super::dependent_params::applied_result;
 use super::super::refusal::Refusal;
 use super::super::type_ops::TypeOps;
+use super::super::{Pt, Typer};
 use super::UnapplyPattern;
 use super::extractor::{Extractor, MORE_PARAMETERS, MethodShape};
 use crate::ctx::Mode;
@@ -52,7 +52,7 @@ impl UnapplyPattern {
         let mut app = t.build().apply(unapp, &[dummy], result, span);
         let mut implicits = Vec::new();
         loop {
-            let applied = t.implicit_clause_applied(app, self.ctx.with_mode(Mode::NONE))?;
+            let applied = t.implicit_clause_applied(app, Pt::Any, self.ctx.with_mode(Mode::NONE))?;
             let T::Apply { fun, args } = *t.tpd.tree(applied) else {
                 return Err(Refusal::gap("extractor with implicits"));
             };
