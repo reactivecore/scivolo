@@ -4060,7 +4060,9 @@ fn a_class_whose_parents_are_typed_may_derive_from_any_class_in_match_type_reduc
 
 /// A refusal that stands for dotty's error and ends typing is reported as that error, at dotty's
 /// line and column (scala-cli 3.9.0, the column counted from 0): `19680b.scala` and `i6335.scala` of dotty's `tests/neg`,
-/// a missing argument and a call of an overload with too many arguments.
+/// a missing argument, a call of an overload with too many arguments, and missing givens: at the
+/// end of the tree that takes it (`i3630.scala`), of a block's result, and at the class of a
+/// deferred given.
 #[test]
 fn final_refusals_of_dotty_errors_are_reported_as_the_errors() {
     let cases = [
@@ -4068,6 +4070,14 @@ fn final_refusals_of_dotty_errors_are_reported_as_the_errors() {
         ("case class Boo(i: Int) extends AnyVal\nval b: AnyRef = Boo(1)\n", 7, (2, 19)),
         ("object A1:\n  def f(a: Int, b: Int) = a + b\n  val y = f(a = 1)\n", 171, (3, 11)),
         ("object A5:\n  def f(a: Int) = a\n  def f(a: String) = a\n  val y = f(1, 2)\n", 134, (4, 10)),
+        ("class U { Array(Array(2), Array(\"a\")) }\n", 172, (1, 37)),
+        ("def f = {\n  val x = 1\n  implicitly[String]\n}\n", 172, (3, 20)),
+        (
+            "import scala.compiletime.deferred\ntrait Ord[T]\ntrait Sorted:\n  type Element\n  \
+             given Ord[Element] = deferred\nclass SortedInt extends Sorted:\n  type Element = Int\n",
+            172,
+            (6, 6),
+        ),
     ];
     for (text, code, (line, column)) in cases {
         let Some(typed) = typed(text) else { return };
