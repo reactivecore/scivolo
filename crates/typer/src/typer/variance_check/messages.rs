@@ -20,12 +20,12 @@ const TOO_DEEP: &str = "variance check of a type nested too deep";
 
 impl VarianceCheck<'_> {
     /// Reports the check of definition `t` that found `found` if it did not end: an alias
-    /// expanding to itself is an error, as dotty's stack overflow; a type nested too deep is
-    /// refused. Returns whether it did not end.
+    /// expanding to itself is an error at the definition's name, as dotty's stack overflow; a
+    /// type nested too deep is refused. Returns whether it did not end.
     pub fn not_ended(&mut self, t: TNodeId, found: Option<&Misplaced>) -> bool {
         let span = self.tpd.span(t);
         match found {
-            Some(Misplaced::Cyclic) => self.errors.push((span, RECURSION_LIMIT.to_owned())),
+            Some(Misplaced::Cyclic) => self.errors.push((span.focus(), RECURSION_LIMIT.to_owned())),
             Some(Misplaced::TooDeep) => self.refused.push((span, TOO_DEEP)),
             _ => return false,
         }
