@@ -130,7 +130,7 @@ impl Typer<'_> {
         self.retract_diags(reported);
         let converted = match applies {
             Err(what) => {
-                self.unsupported_at(self.tpd.span(qual), what.text);
+                self.unsupported_at(self.tpd.span(qual), what);
                 None
             }
             _ if !clean => None,

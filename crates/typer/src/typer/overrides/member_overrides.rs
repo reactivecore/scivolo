@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/RefChecks.scala
 //! dotty's `checkOverride` for each member of a class and each base member it overrides.
 
-use super::super::Typer;
+use super::super::{Refusal, Typer};
 use super::override_kinds::{
     is_final_for_override, kind_refusal, marking_error, report_final_override, report_override_error,
 };
@@ -18,7 +18,7 @@ impl OverrideChecks {
     /// class, if one may not: as a non-inline member overriding an inline method, a member of
     /// another `@targetName` or kind or with other empty parameter lists, a member without
     /// `override`, or an abstract member overriding a concrete one.
-    pub fn member_refusal(&self, t: &mut Typer<'_>, own: Vec<SymbolId>) -> Option<&'static str> {
+    pub fn member_refusal(&self, t: &mut Typer<'_>, own: Vec<SymbolId>) -> Option<Refusal> {
         let site = self.site;
         for d in own {
             let (name, kind) = (t.u.symbol(d).name.clone(), t.u.symbol(d).kind);
@@ -45,7 +45,7 @@ impl OverrideChecks {
                         if !t.u.info_matches(site, d, m) {
                             continue;
                         }
-                        return Some("override with another @targetName");
+                        return Some("override with another @targetName".into());
                     }
                     if is_final_for_override(t, m) {
                         report_final_override(t, site, (d, m), self.span);
@@ -61,21 +61,22 @@ impl OverrideChecks {
                     if inline(t, m) && !inline(t, d) || inline_value || changed {
                         return Some(
                             "override of an inline method by an inline value or a non-inline member, \
-                             or changing inline parameters",
+                             or changing inline parameters"
+                                .into(),
                         );
                     }
                     if let Some(what) = kind_refusal(t, d, m) {
                         return Some(what);
                     }
                     if t.overrides_other_nullary(self.cls, d, m) {
-                        return Some("override changing empty parameter lists");
+                        return Some("override changing empty parameter lists".into());
                     }
                     if !t.is_concrete(m) {
                         continue;
                     }
                     if flags.is(f::DEFERRED) {
                         if self.overrides_only_concretely(t, d, m) {
-                            return Some("abstract member overriding a concrete one");
+                            return Some("abstract member overriding a concrete one".into());
                         }
                         continue;
                     }
@@ -83,7 +84,7 @@ impl OverrideChecks {
                         && !flags.is(f::ABS_OVERRIDE)
                         && !t.u.is_annotated(d, UNCHECKED_OVERRIDE)
                     {
-                        return Some("override without override modifier");
+                        return Some("override without override modifier".into());
                     }
                 }
             }

@@ -4,7 +4,7 @@
 //! Concrete classes with abstract members left unimplemented, which dotty's
 //! `checkNoAbstractMembers` rejects.
 
-use super::super::Typer;
+use super::super::{Refusal, Typer};
 use super::OverrideChecks;
 use crate::defn::{EQUALS, PRODUCT};
 use crate::symbols::Syms;
@@ -21,7 +21,7 @@ impl OverrideChecks {
     /// those of Java classes where only TASTy is written (dotty's `hasJavaErasedOverriding` without
     /// an erasure phase). Once macro
     /// annotations `expanded`, the members a macro made count as concrete.
-    pub fn unimplemented(&self, t: &mut Typer<'_>, expanded: bool) -> Option<&'static str> {
+    pub fn unimplemented(&self, t: &mut Typer<'_>, expanded: bool) -> Option<Refusal> {
         let bases = t.u.linearization(self.cls);
         let case = bases.iter().any(|&b| t.u.symbol(b).flags.has(CASE));
         let enum_ = bases.iter().any(|&b| t.u.symbol(b).flags.has(ENUM));
@@ -68,7 +68,7 @@ impl OverrideChecks {
                     concrete && t.implements(site, m, d)
                 });
                 if !implemented {
-                    return Some("concrete class with an unimplemented member");
+                    return Some(Refusal::gap("concrete class with an unimplemented member"));
                 }
             }
         }

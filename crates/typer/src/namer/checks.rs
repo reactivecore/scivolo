@@ -81,7 +81,7 @@ impl Typer<'_> {
         } else if combinations.iter().any(|&(a, b)| flags.is_all_of(a.or(b))) {
             "illegal combination of modifiers"
         } else if let Some(problem) = self.inline_problem(kind, owner, flags) {
-            problem
+            return Some(problem);
         } else if kind == Kind::Type && flags.is_all_of(f::PRIVATE.or(f::OPAQUE)) {
             "illegal combination of modifiers"
         } else if flags.is_all_of(f::DEFERRED_GIVEN_FLAGS) && !self.u.is_trait(owner) {

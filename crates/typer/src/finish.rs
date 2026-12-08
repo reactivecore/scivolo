@@ -132,7 +132,7 @@ impl Units {
             match self.synthetic_members.map_or(Ok(None), |add| add(lent, root, &typer.files)) {
                 Ok(diags) => self.export_diags = diags,
                 Err((at, what)) => {
-                    typer.unsupported_at(at, &what);
+                    typer.unsupported_text_at(at, what);
                     self.note(typer);
                 }
             }

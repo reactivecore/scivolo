@@ -47,7 +47,7 @@ impl Typer<'_> {
             DerivedKind::SetterParam => derived.setter_param_type(self, &text),
             _ => derived.class_type(self, &text),
         };
-        let Some(tpe) = tpe else { return self.unsupported(id, format!("derived type {kind:?}")) };
+        let Some(tpe) = tpe else { return self.unsupported_text(id, format!("derived type {kind:?}")) };
         let span = self.ast.span(id);
         self.type_tree(tpe, span, false)
     }

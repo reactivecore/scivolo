@@ -14,22 +14,17 @@ impl Typer<'_> {
     /// the subset: their number, an annotated `tycon`, `AnyKind` for a type other than a class, a
     /// constructor where a parameter of another kind is, or a class constructor where the
     /// parameter's kind is unknown.
-    pub fn type_args_problem(
-        &mut self,
-        tycon: TypeId,
-        arity: usize,
-        args: &[TypeId],
-    ) -> Option<&'static str> {
+    pub fn type_args_problem(&mut self, tycon: TypeId, arity: usize, args: &[TypeId]) -> Option<Refusal> {
         if arity != args.len() {
-            return Some("wrong number of type arguments");
+            return Some("wrong number of type arguments".into());
         }
         if matches!(self.u.ty(tycon), Type::Annotated(..)) {
-            return Some("annotated type constructor applied");
+            return Some("annotated type constructor applied".into());
         }
         let class_tycon = self.u.sym_of(tycon).is_some_and(|s| self.u.symbol(s).kind == Kind::Class);
         for (i, &a) in args.iter().enumerate() {
             if !class_tycon && self.u.class_symbol(a) == Some(self.u.defn().any_kind) {
-                return Some("AnyKind argument of a type alias or abstract type");
+                return Some("AnyKind argument of a type alias or abstract type".into());
             }
             let hi = self.u.bounds(a).map(|(_, hi)| hi);
             let n = self.type_arity(hi.unwrap_or(a));
@@ -40,13 +35,15 @@ impl Typer<'_> {
             match param {
                 _ if self.is_nothing_arg(a) => {}
                 ParamKind::Arity(m) if m > 0 && wildcard => {
-                    return Some("wildcard argument of a higher-kinded type parameter");
+                    return Some("wildcard argument of a higher-kinded type parameter".into());
                 }
-                ParamKind::Arity(m) if m != n => return Some("type argument of another kind"),
+                ParamKind::Arity(m) if m != n => return Some("type argument of another kind".into()),
                 _ if n > 0 && (!arity_known || !class_tycon) && self.has_bounded_params(a) => {
-                    return Some("type lambda argument with bounded parameters");
+                    return Some("type lambda argument with bounded parameters".into());
                 }
-                ParamKind::Unknown if n > 0 && class => return Some("class type constructor argument"),
+                ParamKind::Unknown if n > 0 && class => {
+                    return Some("class type constructor argument".into());
+                }
                 _ => {}
             }
         }

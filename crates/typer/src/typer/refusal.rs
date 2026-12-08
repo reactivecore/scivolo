@@ -1,11 +1,7 @@
-//! Refusals of the typer with their kind; the few functions outside `typer/` that return bare text
-//! get its kind from `Refusal::from`.
+//! Refusals of the typer with their kind; a bare text (`Refusal::from`) is a gap.
 
 use super::Typer;
-use super::implicits::{AMBIGUOUS, CANDIDATE_OUTSIDE, MISFITS, NESTED_OUTSIDE};
-use super::overloads;
-use super::report::TRIAL_FAILURES;
-use crate::inlining::SUSPENDED;
+use super::implicits::{CANDIDATE_OUTSIDE, NESTED_OUTSIDE};
 use syntax::ast::Span;
 
 /// What a refusal says about the program.
@@ -17,7 +13,7 @@ pub enum RefusalKind {
     DottyError,
     /// An implicit candidate does not fit; the search goes on with the next one.
     Misfit,
-    /// Dotty reports an error too, which fails a call it tries (`TRIAL_FAILURES`).
+    /// Dotty reports an error too, which fails a call it tries (`report::MISMATCH`).
     FailedTrial,
     /// The typer reached a state it does not expect.
     Internal,
@@ -95,35 +91,12 @@ impl Refusal {
     pub fn is_misfit(self) -> bool {
         self.kind == RefusalKind::Misfit
     }
-
-    /// Finds the refusal with text `text` and a kind other than `Gap`.
-    pub fn known(text: &str) -> Option<Refusal> {
-        known_refusals().find(|r| r.text == text)
-    }
 }
 
-/// Lists the refusals with a kind other than `Gap`.
-fn known_refusals() -> impl Iterator<Item = Refusal> {
-    MISFITS.into_iter().chain([AMBIGUOUS, overloads::AMBIGUOUS, SUSPENDED]).chain(TRIAL_FAILURES)
-}
-
-/// Determines the kind of a text from a typer function that returns no `Refusal` yet: a known
-/// refusal (`known_refusals`) keeps its kind, any other text is a gap.
+/// Creates the refusal of a construct outside the subset with text `text`.
 impl From<&'static str> for Refusal {
     fn from(text: &'static str) -> Self {
-        Refusal::known(text).unwrap_or(Refusal::gap(text))
-    }
-}
-
-impl From<Refusal> for &'static str {
-    fn from(refusal: Refusal) -> Self {
-        refusal.text
-    }
-}
-
-impl AsRef<str> for Refusal {
-    fn as_ref(&self) -> &str {
-        self.text
+        Refusal::gap(text)
     }
 }
 
@@ -136,24 +109,22 @@ pub struct Recorded {
 }
 
 impl Recorded {
-    /// Creates the record of text `text` at `at`, with the kind of a known refusal of that text,
-    /// else `Gap`.
+    /// Creates the record of a construct outside the subset at `at`, with text `text`.
     pub fn new(at: Span, text: String) -> Self {
-        let kind = Refusal::known(&text).map_or(RefusalKind::Gap, |r| r.kind);
-        Recorded { at, text, kind }
+        Recorded { at, text, kind: RefusalKind::Gap }
     }
 
-    /// Creates the record of text `what` at `at`, as `new` does; for an implicit attempt's refusal,
-    /// with the refusal `undone` an undone attempt met: a gap, but suspended if `undone` is.
-    pub fn with_undone(at: Span, what: &str, undone: Option<Recorded>) -> Self {
+    /// Records `what` at `at`; for an implicit attempt's refusal, with the refusal `undone` an
+    /// undone attempt met: a gap, but suspended if `undone` is.
+    pub fn with_undone(at: Span, what: Refusal, undone: Option<Recorded>) -> Self {
         let Some(inner) = undone.filter(|_| what == CANDIDATE_OUTSIDE || what == NESTED_OUTSIDE) else {
-            return Recorded::new(at, what.to_owned());
+            return what.at(at);
         };
         let kind = match inner.kind {
             RefusalKind::Suspended => RefusalKind::Suspended,
             _ => RefusalKind::Gap,
         };
-        Recorded { at, text: format!("{what}: {}", inner.text), kind }
+        Recorded { at, text: format!("{}: {}", what.text, inner.text), kind }
     }
 
     /// Tells whether the refusal stands for an error that fails a call dotty tries.
@@ -186,35 +157,23 @@ impl Typer<'_> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::implicits::AMBIGUOUS;
     use super::*;
+    use crate::inlining::SUSPENDED;
 
-    /// Lists the refusals with a kind other than `Gap` by kind; each keeps its kind through its text.
-    #[test]
-    fn refusal_kinds() {
-        let known: Vec<Refusal> = known_refusals().collect();
-        assert!(known.iter().all(|r| Refusal::known(r.text) == Some(*r)));
-        let kinds =
-            [RefusalKind::DottyError, RefusalKind::Misfit, RefusalKind::FailedTrial, RefusalKind::Internal];
-        for kind in kinds {
-            let texts: Vec<&str> = known.iter().filter(|r| r.kind == kind).map(|r| r.text).collect();
-            println!("{kind:?} ({}): {}", texts.len(), texts.join("; "));
-        }
-        for r in known {
-            assert_eq!(Refusal::from(r.text), r);
-        }
-        assert_eq!(Refusal::from("a construct").kind, RefusalKind::Gap);
-    }
-
-    /// An implicit attempt's refusal wrapping a suspended macro call's is suspended, else a gap.
+    /// An implicit attempt's refusal wrapping a suspended macro call's is suspended, else a gap;
+    /// another refusal keeps its kind.
     #[test]
     fn wrapped_refusals() {
         let undone = |r: Refusal| Some(r.at(Span::NONE));
         let suspended = Recorded::with_undone(Span::NONE, CANDIDATE_OUTSIDE, undone(SUSPENDED));
-        assert_eq!(suspended.text, format!("{CANDIDATE_OUTSIDE}: {}", SUSPENDED.text));
+        assert_eq!(suspended.text, format!("{}: {}", CANDIDATE_OUTSIDE.text, SUSPENDED.text));
         assert_eq!(suspended.kind, RefusalKind::Suspended);
         let trial = Recorded::with_undone(Span::NONE, NESTED_OUTSIDE, undone(Refusal::failed_trial("x")));
         assert_eq!(trial.kind, RefusalKind::Gap);
-        let other = Recorded::with_undone(Span::NONE, "a construct", undone(SUSPENDED));
+        let other = Recorded::with_undone(Span::NONE, "a construct".into(), undone(SUSPENDED));
         assert_eq!((other.text.as_str(), other.kind), ("a construct", RefusalKind::Gap));
+        let ambiguous = Recorded::with_undone(Span::NONE, AMBIGUOUS, undone(SUSPENDED));
+        assert_eq!(ambiguous.kind, RefusalKind::DottyError);
     }
 }

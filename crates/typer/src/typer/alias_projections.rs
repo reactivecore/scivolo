@@ -1,6 +1,6 @@
 //! Type projections `C#T` of a type alias `T`, and of a type constructor `C`.
 
-use super::Typer;
+use super::{Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, TName};
 use tasty::{Kind, SymbolId, Type, TypeId};
@@ -88,14 +88,14 @@ impl Typer<'_> {
     /// constructor, as `(F @uncheckedVariance)[Int]`, or an alias member of a class type whose
     /// right-hand side selects a term of that class type, as `Cons[Long, Empty]#Append[X]` with
     /// `type Append[X] = Cons[A, tail.Append[X]]`.
-    pub fn unreduced_qualifier(&mut self, qual: TNodeId) -> Option<&'static str> {
+    pub fn unreduced_qualifier(&mut self, qual: TNodeId) -> Option<Refusal> {
         let tpe = self.u.widen(self.tpd.tpe(qual));
         let tycon = self.u.applied(tpe).map(|(c, _)| c);
         if tycon.is_some_and(|c| matches!(self.u.ty(c), Type::Annotated(..))) {
-            return Some("member of an annotated type constructor applied");
+            return Some("member of an annotated type constructor applied".into());
         }
         let unreduced = self.applies_alias_selecting_term(tpe);
-        unreduced.then_some("member of a type applying an alias member of a skolem or class type")
+        unreduced.then_some("member of a type applying an alias member of a skolem or class type".into())
     }
 
     /// Whether `t` applies an alias member of a class type that `simplify` leaves unreduced
@@ -129,11 +129,11 @@ impl Typer<'_> {
     /// Why projection `pre#sym` is outside the subset: `pre` is no path and the alias `sym` selects
     /// a term of `this`, as `Single[Long]#Append` with `type Append[X] = Cons[A, tail.Append[X]]`,
     /// which dotty expands through a range for that term.
-    pub fn unapproximated_projection(&mut self, pre: TypeId, sym: SymbolId) -> Option<&'static str> {
+    pub fn unapproximated_projection(&mut self, pre: TypeId, sym: SymbolId) -> Option<Refusal> {
         let alias = self.u.alias_of(sym).filter(|_| self.u.widen_once(pre).is_none())?;
         let owner = self.u.symbol(sym).owner?;
         self.selects_term_of_this(alias, owner)
-            .then_some("projection of an alias selecting a term of this on a type")
+            .then_some("projection of an alias selecting a term of this on a type".into())
     }
 
     /// Whether `t` selects a term on the `this` of class `owner`, as `Cons.this.tail`.
