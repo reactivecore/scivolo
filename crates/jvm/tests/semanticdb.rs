@@ -4,8 +4,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The `TextDocument` fields compared: schema, uri, text, symbols, occurrences, language and md5.
-const FIELDS: [u64; 7] = [1, 2, 3, SYMBOLS, 6, 10, 11];
+/// The `TextDocument` fields compared: schema, uri, text, symbols, occurrences, language, md5 and
+/// synthetics.
+const FIELDS: [u64; 8] = [1, 2, 3, SYMBOLS, 6, 10, 11, 12];
 
 /// The `TextDocument` field of the symbol informations.
 const SYMBOLS: u64 = 5;
@@ -57,7 +58,7 @@ fn document(path: &Path) -> Vec<(u64, Vec<u8>)> {
 }
 
 #[test]
-fn semanticdb_headers_symbols_and_occurrences_are_dotty_s() {
+fn semanticdb_headers_symbols_occurrences_and_synthetics_are_dotty_s() {
     let root = root();
     let out = root.join("tmp/jvm-test/semanticdb");
     let _ = std::fs::remove_dir_all(&out);
@@ -76,6 +77,7 @@ fn semanticdb_headers_symbols_and_occurrences_are_dotty_s() {
         "tests/semanticdb/Types.scala",
         "tests/semanticdb/Signatures.scala",
         "tests/semanticdb/Proxies.scala",
+        "tests/semanticdb/Synthetics.scala",
         "tests/semanticdb/InlineBodies.scala",
         "tests/semanticdb/BeanProperties.scala",
         "tests/semanticdb/MatchTypes.scala",

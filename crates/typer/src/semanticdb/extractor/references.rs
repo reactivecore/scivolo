@@ -46,11 +46,13 @@ impl Extractor<'_> {
         self.use_guarded(self.tpd.sym(qualifier), sym, self.select_span(t));
     }
 
-    /// Finds the references in call `fun(args)`: of a named argument its value's, or the
-    /// right-hand side's of the definition it was lifted into, then its name as the parameter's.
-    pub fn apply(&mut self, fun: TNodeId, args: List) {
+    /// Finds the references in call `t`, `fun(args)`, and its synthetic: of a named argument its
+    /// value's, or the right-hand side's of the definition it was lifted into, then its name as
+    /// the parameter's.
+    pub fn apply(&mut self, t: TNodeId, fun: TNodeId, args: List) {
         self.traverse(fun);
-        let Some(method) = self.tpd.sym(fun) else { return };
+        self.synthetic(t);
+        let Some(method) = self.tree_symbol(fun) else { return };
         for &a in self.tpd.items(args) {
             let Tree::NamedArg { name, arg } = *self.tpd.tree(a) else {
                 self.traverse(a);
@@ -93,8 +95,8 @@ impl Extractor<'_> {
         }
     }
 
-    /// Finds the references in the body of definition `t` of `sym` if it is a `transparent inline`
-    /// method, then in its annotations (dotty's `traverseAnnotsOfDefinition`, whose first
+    /// Finds the references and synthetics in the body of definition `t` of `sym` if it is a
+    /// `transparent inline` method and the body no type ascription, then in its annotations (dotty's `traverseAnnotsOfDefinition`, whose first
     /// annotation is such a method's body); none in a bean accessor, which dotty adds later.
     pub fn definition_annotations_of(&mut self, t: TNodeId, sym: SymbolId) {
         if is_bean_accessor(self.u, sym) {
@@ -105,6 +107,7 @@ impl Extractor<'_> {
             && flags.has(INLINE)
             && flags.has(TRANSPARENT)
             && has_length(self.tpd.span(rhs))
+            && !matches!(self.tpd.tree(rhs), Tree::Typed { .. })
         {
             self.traverse(rhs);
         }

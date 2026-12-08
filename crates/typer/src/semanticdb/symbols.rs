@@ -64,7 +64,8 @@ impl SymbolNames {
     }
 
     /// Names the fake parameter or type parameter `name` of `owner`: `owner`'s name with `name`
-    /// in the brackets `open` and `close` appended (dotty's `symbolName` of a `FakeSymbol`).
+    /// in the brackets `open` and `close` appended, nothing before them for the root, which
+    /// stands for no owner (dotty's `symbolName` of a `FakeSymbol`).
     pub fn fake_param_name(
         &mut self,
         u: &mut Universe,
@@ -73,7 +74,7 @@ impl SymbolNames {
         open: char,
         close: char,
     ) -> String {
-        let mut out = self.name(u, owner, None);
+        let mut out = if owner == u.root() { String::new() } else { self.name(u, owner, None) };
         out.push(open);
         out.push_str(&quoted(name));
         out.push(close);
