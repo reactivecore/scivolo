@@ -62,7 +62,7 @@ impl Universe {
 
     /// The package or class whose members a prefix selects; a package read by name before it
     /// was entered (a JDK package entered on demand) as the package entered since; of an
-    /// intersection, the owner of the first part that has the `wanted` member.
+    /// intersection, the owner of the `wanted` member as `and_owner` finds it.
     fn prefix_owner(&mut self, prefix: TypeId, wanted: Wanted) -> Option<SymbolId> {
         match *self.types.get(prefix) {
             Type::Package(p) => Some(p),
@@ -86,18 +86,34 @@ impl Universe {
                     None => self.symbol_owner(term, wanted),
                 }
             }
-            Type::And(l, r) if let Some((name, ty)) = wanted => {
-                let left = self.prefix_owner(l, wanted);
-                match left.filter(|&o| self.member_in(o, name, ty).is_some()) {
-                    Some(o) => Some(o),
-                    None => self.prefix_owner(r, wanted).or(left),
-                }
-            }
+            Type::And(l, r) if let Some((name, ty)) = wanted => self.and_owner(l, r, name, ty),
             Type::Applied(..) => match self.dealias(prefix) {
                 d if d != prefix => self.prefix_owner(d, wanted),
                 _ => self.class_symbol(prefix),
             },
             _ => self.class_symbol(prefix),
+        }
+    }
+
+    /// The owner of member `name` of intersection `l & r`: of the part that has it, of the part
+    /// whose member is the other's or overrides it; `None` for two unrelated members, as `A` of
+    /// `Box & Other` with `trait Box { type A }` and `trait Other { type A <: String }`.
+    fn and_owner(&mut self, l: TypeId, r: TypeId, name: NameId, ty: bool) -> Option<SymbolId> {
+        let wanted = Some((name, ty));
+        let left = self.prefix_owner(l, wanted);
+        let right = self.prefix_owner(r, wanted);
+        let in_left = left.and_then(|o| self.member_in(o, name, ty));
+        let in_right = right.and_then(|o| self.member_in(o, name, ty));
+        let (Some(a), Some(b)) = (in_left, in_right) else {
+            return if in_left.is_some() { left } else { right.or(left) };
+        };
+        let (a_owner, b_owner) = (self.symbol(a).owner?, self.symbol(b).owner?);
+        if a == b || self.derives_from(a_owner, b_owner) {
+            left
+        } else if self.derives_from(b_owner, a_owner) {
+            right
+        } else {
+            None
         }
     }
 
