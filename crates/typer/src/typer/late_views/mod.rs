@@ -147,13 +147,13 @@ impl Typer<'_> {
         }
 
         let pt = Pt::Fun(call.proto);
-        let f = match self.qualifier_view(d.qual, (d.prefix, &d.syms), &d.name, pt, d.ctx) {
-            Some(view) => {
-                self.late_views.forced.insert(call.fun, (d.qual, view));
-                self.typed(call.fun, pt, call.fun_ctx)
-            }
-            None => f,
+        let Some(view) = self.qualifier_view(d.qual, (d.prefix, &d.syms), &d.name, pt, d.ctx) else {
+            return self.typed_call(call, f);
         };
-        self.typed_call(call, f)
+        self.late_views.forced.insert(call.fun, (d.qual, view));
+        self.refusing_only(|t| {
+            let f = t.typed(call.fun, pt, call.fun_ctx);
+            t.typed_call(call, f)
+        })
     }
 }

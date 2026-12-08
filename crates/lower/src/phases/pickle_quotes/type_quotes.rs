@@ -56,7 +56,7 @@ pub fn pickle(l: &mut Lower, t: TNodeId, q: TypeQuote, owner: SymbolId, at: &Pla
         Type::TypeRef(..) => l.u.resolve_ref(tpe),
         _ => None,
     };
-    if class.is_some_and(|c| tasty::PRIMITIVE_VALUE_CLASSES.contains(&l.u.full_name(c).as_str())) {
+    if class.is_some_and(|c| l.u.is_primitive_value_class(c)) {
         let tagged = tagged(l, &q, owner)?;
         let tagged = l.with_span(tagged, span);
         l.copy_node(t, tagged);

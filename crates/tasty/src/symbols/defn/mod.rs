@@ -3,9 +3,11 @@
 //! The well-known symbols (dotty's `defn`) and the full names of the library symbols referred to
 //! by name.
 
+mod primitives;
 mod stand_ins;
 mod table;
 
+pub use primitives::{PrimitiveClass, UNIT_NAME};
 pub use table::Defn;
 
 /// The largest arity of a `TupleN` class (dotty's `MaxTupleArity`).
@@ -25,6 +27,8 @@ pub const UNIT: &str = "scala.Unit";
 pub const BOOLEAN: &str = "scala.Boolean";
 pub const INT: &str = "scala.Int";
 pub const BOXED_UNIT: &str = "scala.runtime.BoxedUnit";
+pub const RAW_PTR: &str = "scala.scalanative.runtime.RawPtr";
+pub const RAW_SIZE: &str = "scala.scalanative.runtime.RawSize";
 pub const ARRAY: &str = "scala.Array";
 /// dotty's `<repeated>`, the class of the types of repeated parameters.
 pub const REPEATED: &str = "scala.<repeated>";

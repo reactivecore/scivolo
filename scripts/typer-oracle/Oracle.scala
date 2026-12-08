@@ -116,6 +116,8 @@ object Oracle:
       try d.msg.message.replaceAll("\u001b\\[[0-9;]*m", "")
       catch case e: Throwable => s"<unrenderable ${d.msg.getClass.getSimpleName}: ${e.getClass.getSimpleName}>"
     b ++= s"== ${if d.level == interfaces.Diagnostic.ERROR then "E" else "W"} $at ${str(msg)}\n"
+    val code = d.msg.errorId.errorNumber
+    if d.level == interfaces.Diagnostic.ERROR && code >= 0 then b ++= f"== C E$code%03d\n"
 
   /** The UTF-8 byte offset of every UTF-16 index, and of the end. */
   def utf8Offsets(cs: Array[Char]): Array[Int] =

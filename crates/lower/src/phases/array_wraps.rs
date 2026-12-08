@@ -8,11 +8,8 @@
 use crate::{Lower, Result, unsupported};
 use names::nme;
 use syntax::ast::Span;
-use tasty::{Binder, Erased, Kind, SymbolId, Type, TypeId};
+use tasty::{Binder, Kind, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
-
-/// The classes whose arrays `ScalaRunTime` wraps by their own method.
-const PRIMITIVES: [&str; 9] = ["Boolean", "Byte", "Char", "Short", "Int", "Long", "Float", "Double", "Unit"];
 
 /// The classes without instances of their own at run time, wrapped generically.
 const NOT_RUNTIME: [&str; 6] =
@@ -82,7 +79,7 @@ pub fn wrap_array(l: &mut Lower, array: TNodeId, elem: TypeId, tpe: TypeId, span
 pub fn vararg_array(l: &mut Lower, elem: TypeId, bounds: &[(Binder, Vec<TypeId>)]) -> (TypeId, TypeId) {
     let object = l.u.class_ref(tasty::defn::OBJECT);
     let upper = l.u.upper_bound(elem, bounds);
-    if matches!(l.u.erase(elem), Erased::Prim(_)) || l.u.is_subtype(upper, object) {
+    if l.u.erase(elem).is_primitive() || l.u.is_subtype(upper, object) {
         return (array_of(l, elem), upper);
     }
 
@@ -90,7 +87,7 @@ pub fn vararg_array(l: &mut Lower, elem: TypeId, bounds: &[(Binder, Vec<TypeId>)
     let object_class = l.u.class_symbol(object).expect("class Object");
     let wraps_objects = l.u.class_symbol(upper).is_some_and(|c| l.u.derives_from(object_class, c));
     let wrapped = match l.u.erase(upper) {
-        Erased::Prim(_) => upper,
+        e if e.is_primitive() => upper,
         _ if wraps_objects => object,
         _ => bounded,
     };
@@ -107,10 +104,10 @@ fn wrapper(l: &mut Lower, elem: TypeId) -> String {
     let Some(class) = element_class(l, elem) else {
         return nme::GENERIC_WRAP_ARRAY.into();
     };
-    let name = l.u.full_name(class);
-    if let Some(p) = name.strip_prefix("scala.").filter(|p| PRIMITIVES.contains(p)) {
-        return format!("wrap{p}Array");
+    if l.u.is_primitive_value_class(class) {
+        return format!("wrap{}Array", l.u.symbol(class).name);
     }
+    let name = l.u.full_name(class);
     let object = l.u.class_ref(tasty::defn::OBJECT);
     let object = l.u.class_symbol(object).expect("class Object");
     let generic = !l.u.derives_from(class, object) || NOT_RUNTIME.contains(&name.as_str());

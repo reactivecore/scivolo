@@ -52,7 +52,7 @@ impl Typer<'_> {
             return match applied.inspect(|&apply| self.settle_adapted(apply, pt, ctx)) {
                 Ok(apply) => self.adapt(apply, pt, readapt_ctx),
                 Err(what) => {
-                    self.unsupported_at(span, what);
+                    self.unsupported_at(self.block_result_span(tree), what);
                     tree
                 }
             };
@@ -126,7 +126,7 @@ impl Typer<'_> {
         }
         match self.captured_cast(tree, pt) {
             Some(Ok(cast)) => return self.adapt(cast, Pt::Type(pt), ctx),
-            Some(Err(what)) => self.unsupported_at(span, what.text),
+            Some(Err(what)) => self.unsupported_at(span, what),
             None => {}
         }
         let instantiated = self.zonk(pt);
@@ -169,7 +169,7 @@ impl Typer<'_> {
                 tree
             }),
             Err(what) => {
-                self.unsupported_at(span, what.text);
+                self.unsupported_at(span, what);
                 tree
             }
         }
@@ -214,7 +214,8 @@ impl Typer<'_> {
                 "Widening conversion from {} to {short} loses precision.\nWrite `.to{short}` instead.",
                 value.tag()
             );
-            self.diags.warning(self.tpd.span(tree).point(), msg);
+            let span = self.tpd.span(tree);
+            self.diags.warning_at(span.start(), span.end(), span.point(), msg);
         }
         Some(self.with_constant(tree, converted))
     }
@@ -234,5 +235,13 @@ impl Typer<'_> {
         }
         let stats = self.tpd.list(&[tree]);
         self.build().block(stats, literal, span.to_synthetic())
+    }
+
+    /// Determines the span of the result of `tree` inside its blocks, the tree dotty adapts.
+    fn block_result_span(&self, mut tree: TNodeId) -> Span {
+        while let T::Block { expr, .. } = *self.tpd.tree(tree) {
+            tree = expr;
+        }
+        self.tpd.span(tree)
     }
 }

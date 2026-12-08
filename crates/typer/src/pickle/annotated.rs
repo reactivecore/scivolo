@@ -30,7 +30,7 @@ impl TreePickler<'_> {
         if let Some(pickled) = self.retaining(parent, annot) {
             return pickled;
         }
-        let several = "an annotated type of several annotation trees";
+        let several = Refusal::gap("an annotated type of several annotation trees");
         let tpt = match self.tpt_annotation(annotated) {
             Some(tree) => {
                 self.count_tpt_use(annotated);
@@ -52,7 +52,9 @@ impl TreePickler<'_> {
                     if self.tpd.type_annotation(annotated) == Some(None)
                         && self.has_arguments(tree, annot) =>
                 {
-                    return Err("an annotated type traced to one of several annotation trees with arguments");
+                    return Err(
+                        "an annotated type traced to one of several annotation trees with arguments".into()
+                    );
                 }
                 Some(origin) => Some(origin.ok_or(several)?),
                 None => match (self.tpd.type_annotation(annotated), self.library_annotation(annotated)?) {
@@ -180,7 +182,7 @@ impl TreePickler<'_> {
         }
         let c = self.u.class_symbol(class).ok_or("an annotation of no class")?;
         if !self.u.type_params(c).is_empty() {
-            return Err("an annotated type of a generic annotation class without its annotation tree");
+            return Err("an annotated type of a generic annotation class without its annotation tree".into());
         }
         let ctors = self.u.decls_named(c, nme::CONSTRUCTOR);
         let init = ctors.into_iter().find(|&c| self.u.erased_method(c).0.is_empty());

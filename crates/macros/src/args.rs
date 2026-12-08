@@ -67,8 +67,8 @@ pub fn literal(a: &MacroArg, param: &Erased) -> Option<Option<vm::MacroArg>> {
         Constant::Null => (b'N', 0, None),
     };
     Some(Some(match *param {
-        Erased::Prim(p) if p as u8 == tag.to_ascii_lowercase() => vm::MacroArg::Unboxed(bits),
-        Erased::Prim(_) => return None,
+        Erased::Prim(p) if p.descriptor == tag => vm::MacroArg::Unboxed(bits),
+        Erased::Prim(_) | Erased::RawPtr | Erased::RawSize => return None,
         _ => vm::MacroArg::Literal(tag, bits, text),
     }))
 }

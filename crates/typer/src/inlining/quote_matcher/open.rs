@@ -5,14 +5,14 @@
 
 use super::{Captured, Hole, Matched, Matcher};
 use crate::tpd::{List, TNodeId, Tpd, Tree as T};
-use crate::unpickle::Refusal;
+use crate::typer::Refusal;
 use tasty::{Kind, SymbolId, Universe};
 
 impl Matcher<'_> {
     /// `scrutinee =?= $hole[T, targs](args)`: the scrutinee if it refers to no definition the
     /// pattern pairs but those the identifiers `args` and the type parameters `targs` capture.
     pub fn open(&mut self, s: TNodeId, targs: List, args: List) -> Matched {
-        let shape = "a higher-order hole capturing other than identifiers";
+        let shape = Refusal::gap("a higher-order hole capturing other than identifiers");
         let [arg] = self.tpd.items(args)[..] else { return Err(shape) };
         let seq = match *self.tpd.tree(arg) {
             T::Typed { expr, .. } => expr,
@@ -28,7 +28,7 @@ impl Matcher<'_> {
                 Kind::Def => {
                     let info = self.u.info(captured);
                     if self.u.poly(info).is_some() {
-                        return Err("a higher-order hole capturing a polymorphic method");
+                        return Err("a higher-order hole capturing a polymorphic method".into());
                     }
                     Some(self.tpd.get(a).tpe.ok_or(shape)?)
                 }
@@ -94,7 +94,7 @@ impl Matcher<'_> {
 /// `unrollHkNestedPairsTypeTree`). Refuses a tree of another shape, e.g. a type tree of an
 /// applied type.
 fn unrolled(u: &mut Universe, tpd: &Tpd, t: TNodeId) -> Result<Vec<TNodeId>, Refusal> {
-    let refusal = "a higher-order hole whose type arguments are no tree of nested pairs";
+    let refusal = Refusal::gap("a higher-order hole whose type arguments are no tree of nested pairs");
     let T::AppliedTypeTree { tpt, args } = *tpd.tree(t) else {
         let empty = tpd.get(t).tpe.is_some_and(|e| u.applied(e).is_none());
         return if empty { Ok(Vec::new()) } else { Err(refusal) };

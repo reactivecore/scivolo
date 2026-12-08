@@ -44,16 +44,8 @@ pub fn descriptor(e: &Erased) -> String {
 /// Appends the field descriptor of erased type `e` to `out`.
 fn push_descriptor(e: &Erased, out: &mut String) {
     match e {
-        Erased::Prim(c) => out.push(match c {
-            'z' => 'Z',
-            'c' => 'C',
-            'b' => 'B',
-            's' => 'S',
-            'i' => 'I',
-            'j' => 'J',
-            'f' => 'F',
-            _ => 'D',
-        }),
+        Erased::Prim(p) => out.push(char::from(p.descriptor)),
+        Erased::RawPtr | Erased::RawSize => unreachable!("Scala Native's raw types are classes on the JVM"),
         Erased::Unit => out.push('V'),
         Erased::Nothing => out.push_str(NOTHING),
         Erased::Null => out.push_str(NULL),
@@ -81,18 +73,12 @@ pub fn class_internal(e: &Erased) -> String {
 }
 
 /// Determines the class whose `TYPE` field holds the class of primitive erased type `e`.
-pub fn primitive_box(e: &Erased) -> Option<&'static str> {
-    let Erased::Prim(c) = e else { return (*e == Erased::Unit).then_some("java/lang/Void") };
-    Some(match c {
-        'z' => "java/lang/Boolean",
-        'c' => "java/lang/Character",
-        'b' => "java/lang/Byte",
-        's' => "java/lang/Short",
-        'i' => "java/lang/Integer",
-        'j' => "java/lang/Long",
-        'f' => "java/lang/Float",
-        _ => "java/lang/Double",
-    })
+pub fn primitive_box(e: &Erased) -> Option<String> {
+    match e {
+        Erased::Prim(p) => Some(internal(p.boxed)),
+        Erased::Unit => Some("java/lang/Void".into()),
+        _ => None,
+    }
 }
 
 /// Builds the method descriptor `(params)result` of parameter descriptors `params` and result
@@ -137,6 +123,7 @@ pub fn param_local_descriptor(u: &mut Universe, p: SymbolId, slot: &str) -> Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tasty::defn::PrimitiveClass as P;
 
     fn class(name: &str) -> Erased {
         Erased::Class(name.into())
@@ -148,16 +135,16 @@ mod tests {
 
     #[test]
     fn descriptors_per_erased_shape() {
-        let meter = Erased::Value("units.Meter".into(), Box::new(Erased::Prim('d')));
+        let meter = Erased::Value("units.Meter".into(), Box::new(Erased::Prim(&P::DOUBLE)));
         let table = [
-            (Erased::Prim('z'), "Z", None, Some("java/lang/Boolean")),
-            (Erased::Prim('c'), "C", None, Some("java/lang/Character")),
-            (Erased::Prim('b'), "B", None, Some("java/lang/Byte")),
-            (Erased::Prim('s'), "S", None, Some("java/lang/Short")),
-            (Erased::Prim('i'), "I", None, Some("java/lang/Integer")),
-            (Erased::Prim('j'), "J", None, Some("java/lang/Long")),
-            (Erased::Prim('f'), "F", None, Some("java/lang/Float")),
-            (Erased::Prim('d'), "D", None, Some("java/lang/Double")),
+            (Erased::Prim(&P::BOOLEAN), "Z", None, Some("java/lang/Boolean")),
+            (Erased::Prim(&P::CHAR), "C", None, Some("java/lang/Character")),
+            (Erased::Prim(&P::BYTE), "B", None, Some("java/lang/Byte")),
+            (Erased::Prim(&P::SHORT), "S", None, Some("java/lang/Short")),
+            (Erased::Prim(&P::INT), "I", None, Some("java/lang/Integer")),
+            (Erased::Prim(&P::LONG), "J", None, Some("java/lang/Long")),
+            (Erased::Prim(&P::FLOAT), "F", None, Some("java/lang/Float")),
+            (Erased::Prim(&P::DOUBLE), "D", None, Some("java/lang/Double")),
             (Erased::Unit, "V", None, Some("java/lang/Void")),
             (Erased::Nothing, "Lscala/runtime/Nothing$;", Some("scala/runtime/Nothing$"), None),
             (Erased::Null, "Lscala/runtime/Null$;", Some("scala/runtime/Null$"), None),
@@ -167,7 +154,7 @@ mod tests {
             (class("scala.Predef$"), "Lscala/Predef$;", Some("scala/Predef$"), None),
             (class("a.Outer$Inner"), "La/Outer$Inner;", Some("a/Outer$Inner"), None),
             (meter, "Lunits/Meter;", Some("units/Meter"), None),
-            (array(Erased::Prim('i')), "[I", Some("[I"), None),
+            (array(Erased::Prim(&P::INT)), "[I", Some("[I"), None),
             (array(array(class("scala.Any"))), "[[Ljava/lang/Object;", Some("[[Ljava/lang/Object;"), None),
             (array(class("java.lang._String")), "[Ljava/lang/String;", Some("[Ljava/lang/String;"), None),
         ];
@@ -176,7 +163,7 @@ mod tests {
             if let Some(class_name) = class_name {
                 assert_eq!(class_internal(&e), class_name, "{e:?}");
             }
-            assert_eq!(primitive_box(&e), boxed, "{e:?}");
+            assert_eq!(primitive_box(&e).as_deref(), boxed, "{e:?}");
         }
     }
 

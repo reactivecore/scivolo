@@ -231,14 +231,13 @@ const CASES: &[(&str, &str)] = &[
         "annotation @scala.scalanative.unsafe.name",
     ),
     (
-        "import scala.scalanative.unsafe.*\nobject O { final val m = \"m\"; @link(m) def f = 1 }",
-        "annotation @scala.scalanative.unsafe.link without a string literal",
+        "import scala.scalanative.runtime.{Intrinsics, RawPtr}\n\
+         object O { def f(): Int = { lazy val p: RawPtr = Intrinsics.castIntToRawPtr(0); Intrinsics.castRawPtrToInt(p) } }",
+        "local lazy values of raw types",
     ),
     (
-        "import scala.reflect.Selectable.reflectiveSelectable\n\
-         class B[T](var v: T) { def get: T = v; def set(x: T): Unit = v = x }\n\
-         object O { def f(r: { def b: B[?] }) = r.b.set(r.b.get) }",
-        "adaptation",
+        "import scala.scalanative.unsafe.*\nobject O { final val m = \"m\"; @link(m) def f = 1 }",
+        "annotation @scala.scalanative.unsafe.link without a string literal",
     ),
     ("trait T { def finalize(): String }", "abstract member overriding a concrete one"),
     ("class C { override def f = 1 }", "member overriding nothing"),

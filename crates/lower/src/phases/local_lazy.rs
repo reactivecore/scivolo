@@ -163,10 +163,8 @@ fn expand(l: &mut Lower, stat: TNodeId) -> Result<Expanded> {
 /// The holder `name$lzyN` of `owner` for a lazy value of type `info` (dotty's `LazyHolder`).
 fn holder(l: &mut Lower, owner: SymbolId, name: &str, info: TypeId, span: Span) -> Result<Holder> {
     let (class_name, value) = match l.u.erase(info) {
-        Erased::Prim(c) => {
-            let prim = crate::definitions::primitive_class_name(c).expect("a primitive letter");
-            (format!("scala.runtime.Lazy{}", &prim["scala.".len()..]), info)
-        }
+        Erased::Prim(p) => (format!("scala.runtime.Lazy{}", p.name), info),
+        Erased::RawPtr | Erased::RawSize => return unsupported(span, "local lazy values of raw types"),
         _ => ("scala.runtime.LazyRef".to_owned(), object(l)),
     };
     let Some(class) = class_named(l, &class_name) else {

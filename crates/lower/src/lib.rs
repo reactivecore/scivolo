@@ -29,7 +29,7 @@ pub use attributed::position;
 pub use codegen::names::{mapped as jdk_class_name, unmapped as jdk_class_source_name};
 pub use compile::{Refusal, compile, compile_with, lower};
 use definitions::Definitions;
-pub use definitions::{Known, boxed_class};
+pub use definitions::Known;
 pub use from_tasty::{Compiled, FromTasty, MacroCalls, SourcedMacros};
 pub use isolated::{FileRefusal, Isolated, compile_isolated, compile_sources_isolated, copied};
 pub use options::{Options, UNSUPPORTED_FATAL_WARNINGS, UNSUPPORTED_JAVA_OUTPUT_VERSION, with_deprecations};
@@ -66,6 +66,15 @@ pub use units::{compile_sources, compile_units};
 pub struct Unsupported {
     pub at: Span,
     pub what: String,
+    /// Whether the typer refused the construct and let the refusal wait (`Waiting::refusal`).
+    pub by_typer: bool,
+}
+
+impl Unsupported {
+    /// Creates the refusal of construct `what` at `at`.
+    pub fn new(at: Span, what: impl Into<String>) -> Self {
+        Unsupported { at, what: what.into(), by_typer: false }
+    }
 }
 
 pub type Result<T> = std::result::Result<T, Unsupported>;
@@ -98,7 +107,7 @@ impl Backend {
 }
 
 fn unsupported<T>(at: Span, what: impl Into<String>) -> Result<T> {
-    Err(Unsupported { at, what: what.into() })
+    Err(Unsupported::new(at, what))
 }
 
 /// What every phase works on: the unit's trees and names, and the symbols in `u`.
@@ -108,7 +117,8 @@ pub struct Lower<'a> {
     pub names: &'a mut Names,
     pub fresh: &'a mut FreshNames,
     pub sources: Sources<'a>,
-    defs: Definitions,
+    /// The library symbols of the run, lent to each unit's lowering.
+    defs: &'a mut Definitions,
     /// Whether the unit's inline calls are still to expand (dotty's PostTyper).
     before_inlining: bool,
     /// The fields `Memoize` made, each with its getter.
@@ -302,14 +312,10 @@ pub fn lower_trees_after_prep<R>(
     let rules = file_match_type_rules(cfgs);
     let outer = std::mem::replace(&mut u.modes.match_type_rules, rules);
     let outer_view = u.set_view(tasty::SymbolView::Lowering);
-    let lowered = lower_with_rules(
-        u,
-        (tpd, warnings),
-        (root, waiting),
-        (names, fresh),
-        (sources, cfgs),
-        (backend, generate),
-    );
+    let lowered = definitions(u).and_then(|mut defs| {
+        let lower = Lower::new((u, &mut defs), tpd, (names, fresh), sources);
+        lower_with_rules(lower, warnings, (root, waiting), cfgs, (backend, generate))
+    });
     u.set_view(outer_view);
     u.modes.match_type_rules = outer;
     lowered
@@ -326,15 +332,18 @@ fn file_match_type_rules(cfgs: &[Config]) -> tasty::MatchTypeRules {
     }
 }
 
+/// Looks up the definitions of a run in `u`, refused if the library lacks one.
+fn definitions(u: &mut Universe) -> Result<Definitions> {
+    Definitions::new(u).map_err(|what| Unsupported::new(Span::NONE, what))
+}
+
 fn lower_with_rules<R>(
-    u: &mut Universe,
-    (tpd, warnings): (&mut Tpd, &mut Diagnostics),
+    mut l: Lower,
+    warnings: &mut Diagnostics,
     (root, waiting): (TNodeId, Waiting),
-    (names, fresh): (&mut Names, &mut FreshNames),
-    (sources, cfgs): (Sources, &[Config]),
+    cfgs: &[Config],
     (backend, generate): (Backend, impl FnOnce(&mut Lower, TNodeId) -> Result<R>),
 ) -> Result<R> {
-    let mut l = Lower::new(u, tpd, (names, fresh), sources)?;
     l.export_diags = waiting.export_diags;
     l.options = unit_options::UnitOptions::of(cfgs);
     l.backend = backend.phases();
@@ -344,7 +353,9 @@ fn lower_with_rules<R>(
         Backend::Js => phases::prep_js_interop::check(&mut l, root),
         _ => Ok(()),
     };
-    let late = waiting.refusal.map_or(Ok(()), |(at, what)| unsupported(at, what));
+    let late = waiting
+        .refusal
+        .map_or(Ok(()), |(at, what)| Err(Unsupported { by_typer: true, ..Unsupported::new(at, what) }));
     let out = prep
         .and(late)
         .and_then(|()| codegen::annotations::check_annotations(&mut l, root))
@@ -352,6 +363,7 @@ fn lower_with_rules<R>(
         .and_then(|()| generate(&mut l, root));
     phases::recache_given_aliases(&mut l);
     warnings.items.append(&mut l.warnings.items);
+    warnings.sort_by_phase();
     l.u.elide_opaques(false);
     if std::mem::take(&mut l.u.budgets.erasure_exhausted) {
         return unsupported(Span::NONE, tasty::ARRAY_OF_ITSELF);
@@ -385,8 +397,9 @@ fn synthetic_members(
 ) -> std::result::Result<Option<Diagnostics>, (Span, String)> {
     let (u, tpd, names, fresh) = lent;
     let sources = Sources::new(files.sources.iter().map(|(f, _)| f)).map_err(|what| (Span::NONE, what))?;
-    Lower::new(u, tpd, (names, fresh), sources)
-        .and_then(|mut l| {
+    definitions(u)
+        .and_then(|mut defs| {
+            let mut l = Lower::new((u, &mut defs), tpd, (names, fresh), sources);
             l.before_inlining = true;
             l.options.capture_checked = unit_options::capture_checked(&files.cfgs);
             l.record_files(root, &files.starts);
@@ -403,13 +416,12 @@ fn synthetic_members(
 
 impl<'a> Lower<'a> {
     fn new(
-        u: &'a mut Universe,
+        (u, defs): (&'a mut Universe, &'a mut Definitions),
         tpd: &'a mut Tpd,
         (names, fresh): (&'a mut Names, &'a mut FreshNames),
         sources: Sources<'a>,
-    ) -> Result<Self> {
-        let defs = Definitions::new(u).map_err(|what| Unsupported { at: Span::NONE, what })?;
-        Ok(Lower {
+    ) -> Self {
+        Lower {
             u,
             tpd,
             names,
@@ -474,7 +486,7 @@ impl<'a> Lower<'a> {
             options: Default::default(),
             backend: Backend::Native,
             warnings: Diagnostics::default(),
-        })
+        }
     }
 
     /// Whether `while` loop `t` has no condition (dotty's `WhileDo(EmptyTree, _)`).

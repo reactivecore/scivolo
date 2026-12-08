@@ -3,10 +3,9 @@
 //! The boxed access through a `VarHandle` and the validation before an access (nscplugin's
 //! `adapted` and `validation` in `rewriteVarHandleAccess`).
 
-use super::access::{Access, box_method, letter, local_ref};
+use super::access::{Access, box_method, local_ref, primitive_class};
 use super::modes::NO_BITWISE;
 use super::trees::{call_named, cast, class_of, class_of_or_unit, discarding, kind, null, protocol_value};
-use crate::definitions::boxed_class;
 use crate::phases::lazy_trees;
 use crate::{Lower, Result};
 use tasty::SymbolId;
@@ -50,11 +49,11 @@ pub fn adapted(l: &mut Lower, a: &Access) -> Result<TNodeId> {
         return Ok(discarding(l, call, true));
     }
     let Some(result) = result else { return Ok(cast(l, call, a.result)) };
-    let wrapper = boxed_class(result.letter).expect("a primitive's box");
-    let wrapper_type = l.u.class_ref(wrapper);
+    let wrapper_type = l.u.class_ref(result.entry.boxed);
     let wrapper = l.u.class_symbol(wrapper_type).expect("a box class");
     let unboxed = cast(l, call, wrapper_type);
-    call_named(l, unboxed, wrapper, unboxing_method(result.letter), &[])
+    let unboxing = format!("{}Value", result.entry.name.to_lowercase());
+    call_named(l, unboxed, wrapper, &unboxing, &[])
 }
 
 /// `h.validateInvocation(Add, classOf[C], classOf[E], classOf[V], classOf[R])` of coordinate
@@ -96,30 +95,16 @@ fn boxed_operand(l: &mut Lower, a: &Access, o: Option<SymbolId>) -> Result<TNode
     let Some(o) = o else { return Ok(null(l)) };
     let v = local_ref(l, o);
     let tpe = l.u.info(o);
-    match letter(l, tpe) {
+    match primitive_class(l, tpe) {
         None => {
             let object = lazy_trees::object(l);
             Ok(cast(l, v, object))
         }
-        Some(c) => super::trees::boxed(l, a.defs, box_method(c), v),
+        Some(p) => super::trees::boxed(l, a.defs, &box_method(p), v),
     }
 }
 
 /// The type of saved operand `o`, if any.
 fn operand_type(l: &mut Lower, o: Option<SymbolId>) -> Option<tasty::TypeId> {
     o.map(|o| l.u.info(o))
-}
-
-/// The method of a box class giving the primitive of letter `c`.
-fn unboxing_method(c: char) -> &'static str {
-    match c {
-        'z' => "booleanValue",
-        'c' => "charValue",
-        'b' => "byteValue",
-        's' => "shortValue",
-        'i' => "intValue",
-        'j' => "longValue",
-        'f' => "floatValue",
-        _ => "doubleValue",
-    }
 }

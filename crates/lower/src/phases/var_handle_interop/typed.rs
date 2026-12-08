@@ -2,26 +2,26 @@
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/VarHandleInterop.scala
 //! The typed access through a `VarHandle` (nscplugin's `typedAccess` in `rewriteVarHandleAccess`).
 
-use super::access::{Access, box_method, letter, local_ref};
+use super::access::{Access, box_method, local_ref, primitive_class};
 use super::modes::GET;
 use super::trees::{cast, class_of, discarding, kind};
-use crate::definitions::{PRIMITIVES, boxed_class};
 use crate::phases::lazy_trees;
 use crate::{Lower, Result};
 use syntax::ast::Span;
 use tasty::TypeId;
+use tasty::defn::PrimitiveClass as P;
 use typer::tpd::TNodeId;
 
-/// The byte, short, int, long, float and double letters, each widening to those after it.
-const NUMERIC: [char; 6] = ['b', 's', 'i', 'j', 'f', 'd'];
+/// The byte, short, int, long, float and double classes, each widening to those after it.
+const NUMERIC: [&P; 6] = [&P::BYTE, &P::SHORT, &P::INT, &P::LONG, &P::FLOAT, &P::DOUBLE];
 
 /// What the typed access does with its call's result: keeps it, boxes it with `BoxesRunTime`'s
-/// method or widens it with the primitive's method of that name.
+/// method for that primitive class or widens it to that primitive class with its `toX` method.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum TypedResult {
     Same,
-    Boxed(&'static str),
-    Widened(&'static str),
+    Boxed(&'static P),
+    Widened(&'static P),
 }
 
 /// The boxing or widening the typed access gives its result (nscplugin's `resultBoxing` and
@@ -30,21 +30,21 @@ pub fn typed_result(l: &mut Lower, a: &Access) -> TypedResult {
     if !a.mode.operation.returns_value || a.discarded {
         return TypedResult::Same;
     }
-    let (from, to) = (letter(l, a.variable), letter(l, a.result));
+    let (from, to) = (primitive_class(l, a.variable), primitive_class(l, a.result));
     if let (Some(from), Some(to)) = (from, to) {
-        let targets = match from {
-            'c' => &NUMERIC[2..],
+        let targets = match *from {
+            P::CHAR => &NUMERIC[2..],
             _ => NUMERIC.iter().position(|&c| c == from).map_or(&[][..], |i| &NUMERIC[i + 1..]),
         };
         return match targets.contains(&to) {
-            true => TypedResult::Widened(conversion(to)),
+            true => TypedResult::Widened(to),
             false => TypedResult::Same,
         };
     }
     let Some(from) = from.filter(|_| to.is_none()) else { return TypedResult::Same };
-    let boxed = l.u.class_ref(boxed_class(from).expect("a primitive's box"));
+    let boxed = l.u.class_ref(from.boxed);
     match l.u.is_subtype(boxed, a.result) {
-        true => TypedResult::Boxed(box_method(from)),
+        true => TypedResult::Boxed(from),
         false => TypedResult::Same,
     }
 }
@@ -74,13 +74,13 @@ pub fn typed_access(l: &mut Lower, a: &Access, typed: TypedResult) -> Result<TNo
         _ if a.unit_result => discarding(l, call, false),
         _ if a.discarded && kind(l, a.result).is_none() => discarding(l, call, true),
         _ if reference => cast(l, call, a.result),
-        TypedResult::Boxed(m) => {
-            let boxed = super::trees::boxed(l, a.defs, m, call)?;
+        TypedResult::Boxed(p) => {
+            let boxed = super::trees::boxed(l, a.defs, &box_method(p), call)?;
             cast(l, boxed, a.result)
         }
-        TypedResult::Widened(m) => {
+        TypedResult::Widened(to) => {
             let class = kind(l, a.variable).expect("a primitive variable").class;
-            let m = lazy_trees::method(l, class, m, Span::NONE)?;
+            let m = lazy_trees::method(l, class, &format!("to{}", to.name), Span::NONE)?;
             let widened = l.select(call, m, Span::NONE);
             l.tpd.get_mut(widened).tpe = Some(a.result);
             l.positioned(widened)
@@ -91,18 +91,5 @@ pub fn typed_access(l: &mut Lower, a: &Access, typed: TypedResult) -> Result<TNo
 
 /// The name of the typed methods of `NativeVarHandle` for variables of type `t`.
 fn kind_name(l: &mut Lower, t: TypeId) -> &'static str {
-    let letter = letter(l, t);
-    let name = PRIMITIVES.iter().find(|&&(_, c)| Some(c) == letter).map(|&(n, _)| n);
-    name.unwrap_or("Reference")
-}
-
-/// The method of a primitive converting it to the primitive of letter `to`.
-fn conversion(to: char) -> &'static str {
-    match to {
-        's' => "toShort",
-        'i' => "toInt",
-        'j' => "toLong",
-        'f' => "toFloat",
-        _ => "toDouble",
-    }
+    primitive_class(l, t).map_or("Reference", |p| p.name)
 }

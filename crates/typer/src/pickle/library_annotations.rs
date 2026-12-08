@@ -3,7 +3,7 @@ use crate::tpd::TNodeId;
 use tasty::TypeId;
 
 /// Why a type is not pickled before the library annotation tree it needs is read.
-pub const UNREAD_ANNOTATION: Refusal = "a library annotation tree not read";
+pub const UNREAD_ANNOTATION: Refusal = Refusal::gap("a library annotation tree not read");
 
 impl TreePickler<'_> {
     /// The annotation tree a library's TASTy gave annotated type `annotated`, read. Refuses a type

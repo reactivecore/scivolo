@@ -4,80 +4,53 @@
 use super::member;
 use crate::Lower;
 use names::nme;
-use tasty::{Kind, SymbolId, Universe};
+use tasty::defn::PrimitiveClass;
+use tasty::{Erased, Kind, SymbolId, Universe};
 
-/// A primitive value class: its erased letter, the class, its object and that object's `box` and
+/// A primitive value class: its table entry, the class, its object and that object's `box` and
 /// `unbox` methods.
 #[derive(Clone, Copy)]
 pub struct Primitive {
-    pub letter: char,
+    pub entry: &'static PrimitiveClass,
     pub class: SymbolId,
     pub module: SymbolId,
     pub box_method: SymbolId,
     pub unbox_method: SymbolId,
 }
 
-/// The primitive value classes of package `scala` and their erased letters.
-pub const PRIMITIVES: [(&str, char); 8] = [
-    ("Boolean", 'z'),
-    ("Char", 'c'),
-    ("Byte", 'b'),
-    ("Short", 's'),
-    ("Int", 'i'),
-    ("Long", 'j'),
-    ("Float", 'f'),
-    ("Double", 'd'),
-];
-
-/// The box class of the primitive of erased letter `c`.
-pub fn boxed_class(c: char) -> Option<&'static str> {
-    Some(match c {
-        'z' => "java.lang.Boolean",
-        'c' => "java.lang.Character",
-        'b' => "java.lang.Byte",
-        's' => "java.lang.Short",
-        'i' => "java.lang.Integer",
-        'j' => "java.lang.Long",
-        'f' => "java.lang.Float",
-        'd' => "java.lang.Double",
-        _ => return None,
-    })
-}
-
-/// The binary name of the primitive value class of erased letter `letter`.
-pub fn primitive_class_name(letter: char) -> Option<String> {
-    PRIMITIVES.iter().find(|&&(_, l)| l == letter).map(|(name, _)| format!("scala.{name}"))
-}
-
 impl Lower<'_> {
-    /// The primitive of erased letter `letter`; `None` for another letter.
-    pub fn primitive(&mut self, letter: char) -> Option<Primitive> {
-        let i = PRIMITIVES.iter().position(|&(_, l)| l == letter)?;
+    /// The primitive of class `class`.
+    pub fn primitive(&mut self, class: &PrimitiveClass) -> Primitive {
+        let i = PrimitiveClass::ALL.iter().position(|p| p == class).expect("a class of the table");
         if let Some(p) = self.defs.primitives[i] {
-            return Some(p);
+            return p;
         }
-        let p = resolve(self.u, i).unwrap_or_else(|e| panic!("{e}"));
+        let p = resolve(self.u, &PrimitiveClass::ALL[i]).unwrap_or_else(|e| panic!("{e}"));
         self.defs.primitives[i] = Some(p);
-        Some(p)
+        p
+    }
+
+    /// The primitive of erasure `e`; `None` for another erasure, Scala Native's raw types
+    /// included.
+    pub fn erased_primitive(&mut self, e: &Erased) -> Option<Primitive> {
+        Some(self.primitive(e.primitive_class()?))
     }
 
     /// Tells whether `c` is one of the eight primitive value classes of package `scala`, without
     /// resolving their objects.
     pub fn is_primitive_class(&mut self, c: SymbolId) -> bool {
-        let class = self.u.symbol(c);
-        let named = class.kind == Kind::Class && PRIMITIVES.iter().any(|(n, _)| *n == class.name);
-        named && class.owner == self.u.package("scala")
+        self.u.primitive_class(c).is_some()
     }
 
     /// The primitive whose object's class declares method `m`.
     fn declaring_primitive(&mut self, m: SymbolId) -> Option<Primitive> {
         let class = self.u.symbol(self.u.symbol(m).owner?);
         let name = class.name.strip_suffix('$')?;
-        let &(_, letter) = PRIMITIVES.iter().find(|(n, _)| *n == name)?;
+        let p = PrimitiveClass::ALL.iter().find(|p| p.name == name)?;
         if class.owner != self.u.package("scala") {
             return None;
         }
-        self.primitive(letter)
+        Some(self.primitive(p))
     }
 
     pub fn is_box(&mut self, m: SymbolId) -> bool {
@@ -94,8 +67,7 @@ impl Lower<'_> {
 
     /// Determines the primitive whose class is `c`, but `Unit`'s.
     pub fn primitive_of_class(&mut self, c: SymbolId) -> Option<Primitive> {
-        let letters: Vec<char> = PRIMITIVES.iter().map(|&(_, l)| l).collect();
-        letters.into_iter().filter_map(|l| self.primitive(l)).find(|p| p.class == c)
+        PrimitiveClass::ALL.iter().map(|p| self.primitive(p)).find(|p| p.class == c)
     }
 
     /// Tells whether `s` is `BoxedUnit.UNIT`.
@@ -115,13 +87,13 @@ impl Lower<'_> {
 /// The name of `BoxedUnit.TYPE`.
 const BOXED_UNIT_TYPE: &str = "TYPE";
 
-fn resolve(u: &mut Universe, i: usize) -> Result<Primitive, String> {
-    let (name, letter) = PRIMITIVES[i];
+fn resolve(u: &mut Universe, entry: &'static PrimitiveClass) -> Result<Primitive, String> {
+    let name = entry.name;
     let scala = u.defn().scala;
     let module = member(u, scala, name, Kind::Val)?;
     let module_class = u.module_class(module).ok_or_else(|| format!("scala.{name}'s object missing"))?;
     let box_method = member(u, module_class, nme::BOX, Kind::Def)?;
     let unbox_method = member(u, module_class, nme::UNBOX, Kind::Def)?;
     let class = member(u, scala, name, Kind::Class)?;
-    Ok(Primitive { letter, class, module, box_method, unbox_method })
+    Ok(Primitive { entry, class, module, box_method, unbox_method })
 }

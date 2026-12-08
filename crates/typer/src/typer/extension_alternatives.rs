@@ -56,7 +56,7 @@ impl Typer<'_> {
             match self.view_select(id, qual, name, pt, ctx) {
                 Ok(Some(viewed)) => return viewed,
                 Ok(None) => {}
-                Err(what) => return self.unsupported(id, what.text),
+                Err(what) => return self.unsupported(id, what),
             }
             let text = self.text(name.name).to_owned();
             let shown = |t: &mut Self, k: usize| match alts[k].prefix {

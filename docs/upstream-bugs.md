@@ -1519,8 +1519,9 @@ the release binaries, run from the repository root:
     - Reflection returns the erased value (`Integer` for `Meters(v: Int)`), so `maybeBoxingCast`
       wraps it in the value class, but only if the qualifier before the conversion is a
       `reflect.Selectable`; through the implicit `reflectiveSelectable` it casts the unboxed value
-      to the value class. Ours boxes whenever the converted qualifier is a `reflect.Selectable`
-      (case 3, #628; `tests/jvm/structuralvalueclass`).
+      to the value class. Ours copies it (#749): boxing there breaks a member that holds the
+      value class itself, `val v: A` of a `Box[A]` read as `{ val v: V }`, which dotty's cast reads
+      (`tests/jvm/structuralvalueclass`).
     - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
 
       ```scala
@@ -1536,8 +1537,8 @@ the release binaries, run from the repository root:
     - **Expected**: `42`, as with `class Road extends reflect.Selectable` and a qualifier of type
       `reflect.Selectable { def length: Meters }`.
     - **Observed**: `ClassCastException: class java.lang.Integer cannot be cast to class Meters`;
-      also for a `val`, a method with `()` and a member of a type parameter's bound. The JVM and
-      the VM print `42`.
+      also for a `val`, a method with `()` and a member of a type parameter's bound; the same with
+      the JVM backend and the VM.
 62. **An inner class through a structural member of singleton type crashes erasure** (dotty 3.9.0
     `Erasure.Typer.typedSelect`; related: scala/scala3#25204, the same assertion through an
     application).
@@ -1609,3 +1610,20 @@ the release binaries, run from the repository root:
     - **Observed**: `error when pickling tree classOf[Int[]]` and the compilation fails. The JVM
       and the VM refuse it: `the typer does not support structural parameter of an array, value
       class or no class`.
+65. **A trait exporting from a value typed with `this` is cyclic when recompiled alone** (dotty
+    3.9.0, scala/scala3#20245, open as a limitation).
+    - `TyperOps` (self type `Context`) has `val unification = new Unification(using this)`
+      without a type and `export unification.requireSubtype`. Compiled with `Context`, dotty
+      accepts it. Recompiled against `Context`'s class file, the import of `effekt.source.resolve`
+      (two extensions with `using Context`) asks for the base classes of `Context` -> those of
+      `TyperOps` -> its signature -> the export -> the type of `unification` -> its right-hand
+      side -> the base classes of `Context`. Ours compiles both (case 3, #738).
+    - **Reproduce**: dotty's `tests/neg/i20245` (six files), with `D=ref/dotty/tests/neg/i20245`:
+      1. `scalac -d out1 D/Context_1.scala D/Messages_1.scala D/Tree_1.scala D/Typer_1.scala
+         D/Unification_1.scala`
+      2. `scalac -classpath out1 -d out2 D/Typer_2.scala`
+      3. `scalac -d out3 D/Context_1.scala D/Messages_1.scala D/Tree_1.scala D/Typer_2.scala
+         D/Unification_1.scala`
+    - **Expected**: all three compile, as 1 and 3 do.
+    - **Observed**: 2 fails with `[E046] Cyclic reference involving class Context` at 16:57 and
+      at 10:7.

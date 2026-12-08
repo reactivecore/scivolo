@@ -5,34 +5,41 @@
 
 use super::Erased;
 use crate::Universe;
-use crate::defn::OBJECT;
+use crate::defn::{OBJECT, PrimitiveClass, RAW_PTR, RAW_SIZE};
 
-/// The primitive value classes (dotty's `ScalaValueClasses`), `Unit` last.
-pub const PRIMITIVE_VALUE_CLASSES: [&str; 9] = [
-    "scala.Boolean",
-    "scala.Char",
-    "scala.Byte",
-    "scala.Short",
-    "scala.Int",
-    "scala.Long",
-    "scala.Float",
-    "scala.Double",
-    "scala.Unit",
-];
+impl Erased {
+    /// Finds the primitive value class of this erasure; `None` for `Unit` and the raw types.
+    pub fn primitive_class(&self) -> Option<&'static PrimitiveClass> {
+        match *self {
+            Erased::Prim(p) => Some(p),
+            _ => None,
+        }
+    }
+
+    /// Determines whether this is a primitive other than `Unit`, Scala Native's raw types included.
+    pub fn is_primitive(&self) -> bool {
+        matches!(self, Erased::Prim(_) | Erased::RawPtr | Erased::RawSize)
+    }
+
+    /// Names the class of a primitive or raw type, e.g. `scala.Int`.
+    pub fn primitive_full_name(&self) -> Option<&'static str> {
+        match *self {
+            Erased::Prim(p) => Some(p.full_name),
+            Erased::RawPtr => Some(RAW_PTR),
+            Erased::RawSize => Some(RAW_SIZE),
+            _ => None,
+        }
+    }
+}
 
 /// The erasure of a class by its qualified name, if it is special.
 pub fn special(full: &str) -> Option<Erased> {
+    if let Some(p) = PrimitiveClass::of_full_name(full) {
+        return Some(Erased::Prim(p));
+    }
     Some(match full {
-        "scala.Boolean" => Erased::Prim('z'),
-        "scala.Char" => Erased::Prim('c'),
-        "scala.Byte" => Erased::Prim('b'),
-        "scala.Short" => Erased::Prim('s'),
-        "scala.Int" => Erased::Prim('i'),
-        "scala.Long" => Erased::Prim('j'),
-        "scala.Float" => Erased::Prim('f'),
-        "scala.Double" => Erased::Prim('d'),
-        "scala.scalanative.runtime.RawPtr" => Erased::Prim('R'),
-        "scala.scalanative.runtime.RawSize" => Erased::Prim('w'),
+        RAW_PTR => Erased::RawPtr,
+        RAW_SIZE => Erased::RawSize,
         "scala.Unit" => Erased::Unit,
         "scala.Nothing" => Erased::Nothing,
         "scala.Null" => Erased::Null,
@@ -50,7 +57,7 @@ impl Universe {
     /// Determines the erasure of class `full` if it is special; on the JVM, Scala Native's
     /// `RawPtr` and `RawSize` are ordinary classes.
     pub fn special_class(&self, full: &str) -> Option<Erased> {
-        special(full).filter(|e| !(self.targets_jvm() && matches!(e, Erased::Prim('R' | 'w'))))
+        special(full).filter(|e| !(self.targets_jvm() && matches!(e, Erased::RawPtr | Erased::RawSize)))
     }
 }
 
@@ -66,20 +73,13 @@ fn function(full: &str) -> Option<Erased> {
     (class != full || xxl).then_some(Erased::Class(class))
 }
 
-/// The box class of the primitive of erased letter `c`.
-pub fn boxed(c: char) -> Erased {
-    let class = match c {
-        'z' => "java.lang.Boolean",
-        'c' => "java.lang.Character",
-        'b' => "java.lang.Byte",
-        's' => "java.lang.Short",
-        'i' => "java.lang.Integer",
-        'j' => "java.lang.Long",
-        'f' => "java.lang.Float",
-        'd' => "java.lang.Double",
-        _ => OBJECT,
-    };
-    Erased::Class(class.into())
+/// Replaces primitive `e` by its box class, Scala Native's `RawPtr` and `RawSize` by `Object`.
+pub fn boxed(e: Erased) -> Erased {
+    match e {
+        Erased::Prim(p) => Erased::Class(p.boxed.into()),
+        Erased::RawPtr | Erased::RawSize => Erased::object(),
+        e => e,
+    }
 }
 
 /// The erasure of a tuple of `arity` elements: `TupleN`, or `TupleXXL` above 22.
@@ -100,14 +100,14 @@ pub fn constant(tag: u8) -> Erased {
         NULLconst, SHORTconst, STRINGconst, TRUEconst, UNITconst,
     };
     match tag {
-        TRUEconst | FALSEconst => Erased::Prim('z'),
-        BYTEconst => Erased::Prim('b'),
-        SHORTconst => Erased::Prim('s'),
-        CHARconst => Erased::Prim('c'),
-        INTconst => Erased::Prim('i'),
-        LONGconst => Erased::Prim('j'),
-        FLOATconst => Erased::Prim('f'),
-        DOUBLEconst => Erased::Prim('d'),
+        TRUEconst | FALSEconst => Erased::Prim(&PrimitiveClass::BOOLEAN),
+        BYTEconst => Erased::Prim(&PrimitiveClass::BYTE),
+        SHORTconst => Erased::Prim(&PrimitiveClass::SHORT),
+        CHARconst => Erased::Prim(&PrimitiveClass::CHAR),
+        INTconst => Erased::Prim(&PrimitiveClass::INT),
+        LONGconst => Erased::Prim(&PrimitiveClass::LONG),
+        FLOATconst => Erased::Prim(&PrimitiveClass::FLOAT),
+        DOUBLEconst => Erased::Prim(&PrimitiveClass::DOUBLE),
         UNITconst => Erased::Unit,
         NULLconst => Erased::Null,
         STRINGconst => Erased::string(),

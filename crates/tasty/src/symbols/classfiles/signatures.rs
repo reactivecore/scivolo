@@ -3,6 +3,7 @@
 //! Java's descriptors and generic signatures (JVMS §4.3, §4.7.9.1) as types, as dotty's
 //! `sigToType` reads them.
 
+use super::super::defn::{PrimitiveClass, UNIT_NAME};
 use super::super::{Universe, module_class_name};
 use super::java_sources::scala_classes::{scala_class, scala_class_ref};
 use crate::types::{Type, TypeId};
@@ -274,16 +275,8 @@ fn class_ref(u: &mut Universe, internal: &str) -> TypeId {
 /// The type of primitive descriptor `tag`.
 fn primitive(u: &mut Universe, tag: u8) -> Option<TypeId> {
     let name = match tag {
-        b'B' => "Byte",
-        b'C' => "Char",
-        b'D' => "Double",
-        b'F' => "Float",
-        b'I' => "Int",
-        b'J' => "Long",
-        b'S' => "Short",
-        b'Z' => "Boolean",
-        b'V' => "Unit",
-        _ => return None,
+        b'V' => UNIT_NAME,
+        _ => PrimitiveClass::ALL.iter().find(|p| p.descriptor == tag)?.name,
     };
     Some(u.class_ref(&format!("scala.{name}")))
 }

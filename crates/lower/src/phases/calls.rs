@@ -3,7 +3,7 @@
 
 use super::casts::class_named;
 use crate::Lower;
-use crate::definitions::{primitive_class_name, type_ref};
+use crate::definitions::type_ref;
 use names::nme;
 use syntax::ast::Span;
 use tasty::{Erased, SymbolId, TypeId};
@@ -74,9 +74,8 @@ impl Lower<'_> {
             return Some(c);
         }
         let name = match self.u.erase(tpe) {
-            Erased::Prim(letter) => primitive_class_name(letter)?,
             Erased::Class(name) => name,
-            _ => return None,
+            e => e.primitive_class()?.full_name.to_owned(),
         };
         class_named(self, &name)
     }

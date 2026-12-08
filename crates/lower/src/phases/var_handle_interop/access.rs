@@ -9,6 +9,7 @@ use crate::definitions::{NativeVarHandles, type_ref};
 use crate::phases::lazy_trees;
 use crate::{Lower, Result};
 use syntax::ast::Span;
+use tasty::defn::PrimitiveClass;
 use tasty::{SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -94,7 +95,7 @@ pub fn rewrite(
     let typed = typed_result(l, &a);
     let incompatible_result = a.mode.operation.returns_value
         && !a.discarded
-        && letter(l, a.result) != letter(l, a.variable)
+        && primitive_class(l, a.result) != primitive_class(l, a.variable)
         && typed == TypedResult::Same;
     let validation = super::adapted::validation(l, &a, (coordinate, operands))?;
     stats.push(validation);
@@ -151,21 +152,12 @@ pub fn local_ref(l: &mut Lower, s: SymbolId) -> TNodeId {
     l.positioned(r)
 }
 
-/// The erased letter of the primitive of `t`, `None` for a reference.
-pub fn letter(l: &mut Lower, t: TypeId) -> Option<char> {
-    kind(l, t).map(|p| p.letter)
+/// Finds the primitive value class of `t`, `None` for a reference.
+pub fn primitive_class(l: &mut Lower, t: TypeId) -> Option<&'static PrimitiveClass> {
+    kind(l, t).map(|p| p.entry)
 }
 
-/// The method of `BoxesRunTime` boxing the primitive of letter `c`.
-pub fn box_method(c: char) -> &'static str {
-    match c {
-        'z' => "boxToBoolean",
-        'c' => "boxToCharacter",
-        'b' => "boxToByte",
-        's' => "boxToShort",
-        'i' => "boxToInteger",
-        'j' => "boxToLong",
-        'f' => "boxToFloat",
-        _ => "boxToDouble",
-    }
+/// Names the method of `BoxesRunTime` boxing a value of primitive class `p`.
+pub fn box_method(p: &PrimitiveClass) -> String {
+    format!("boxTo{}", p.boxed_simple_name())
 }

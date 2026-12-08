@@ -6,12 +6,11 @@
 
 use super::Synthesizer;
 use crate::ctx::Mode;
-use crate::defn::{BOXED, CAN_EQUAL};
+use crate::defn::CAN_EQUAL;
 use crate::tpd::TNodeId;
 use crate::typer::{Refusal, Typer};
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
-const NUMERIC: [&str; 7] = ["Byte", "Short", "Char", "Int", "Long", "Float", "Double"];
 /// Why a `CanEqual` is not synthesized when its type or module is missing.
 const NO_CAN_EQUAL: Refusal = Refusal::gap("CanEqual");
 
@@ -58,20 +57,21 @@ fn can_compare_predefined(t: &mut Typer<'_>, l: TypeId, r: TypeId) -> bool {
 }
 
 fn can_compare_classes(t: &mut Typer<'_>, a: SymbolId, b: SymbolId) -> bool {
-    let (na, nb) = (t.u.full_name(a), t.u.full_name(b));
-    let primitive = |n: &str| BOXED.iter().any(|(p, _)| *p == n);
-    let numeric = |n: &str| NUMERIC.iter().any(|x| n.strip_prefix("scala.") == Some(*x));
     let builtins = t.u.defn();
-    let with_boxed = |t: &mut Typer<'_>, prim: &str, other: SymbolId, other_name: &str| {
+    let with_boxed = |t: &mut Typer<'_>, prim: SymbolId, other: SymbolId| {
         other == builtins.nothing
-            || BOXED.iter().any(|&(p, boxed)| p == prim && boxed == other_name)
-            || numeric(prim)
+            || t.u.boxed_class_name(prim).is_some_and(|n| t.u.has_full_name(other, &n))
+            || t.u.is_numeric_value_class(prim)
                 && t.resolve_full_name("java.lang.Number", true).is_some_and(|n| t.u.derives_from(other, n))
     };
-    if primitive(&na) {
-        if primitive(&nb) { na == nb || numeric(&na) && numeric(&nb) } else { with_boxed(t, &na, b, &nb) }
-    } else if primitive(&nb) {
-        with_boxed(t, &nb, a, &na)
+    let u = &*t.u;
+    if u.is_primitive_value_class(a) {
+        if !u.is_primitive_value_class(b) {
+            return with_boxed(t, a, b);
+        }
+        a == b || u.is_numeric_value_class(a) && u.is_numeric_value_class(b)
+    } else if t.u.is_primitive_value_class(b) {
+        with_boxed(t, b, a)
     } else if a == builtins.null {
         a == b || t.u.derives_from(b, t.defn.object)
     } else if b == builtins.null {

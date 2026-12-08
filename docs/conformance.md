@@ -35,38 +35,44 @@ issue. CI runs `jvm-check` on main and the others in every merge request.
 
 `just typer-report` types each file with dotty and with ours against the JDK, and `tests/programs`
 also against Scala Native's javalib. It compares the typed trees, for `neg` files the typer's
-errors by offset and message. *missing errors* are a part of dotty's, *extra errors* have one at
-an offset where dotty has none, *errors differ* another message.
+errors by offset and code, by message where one of them has no code. *missing errors* are a part
+of dotty's, *extra errors* have one at an offset where dotty has none, *errors differ* another
+error.
 
 | Outcome | tests/programs | tests/pos | tests/neg | tests/programs (Native) |
 |---|---:|---:|---:|---:|
-| passed | 322 | 2858 | 161 | 317 |
-| differ | 21 | 53 | 0 | 26 |
+| passed | 347 | 2871 | 339 | 340 |
+| differ | 16 | 54 | 0 | 23 |
 | warnings differ | 0 | 9 | 0 | 0 |
-| errors differ (neg) | 0 | 0 | 13 | 0 |
-| missing errors (neg) | 0 | 0 | 7 | 0 |
-| rejected, crashed, extra errors (neg), accepted (neg) | 0 | 0 | 0 | 0 |
+| rejected (#767–#769) | 0 | 19 | 0 | 0 |
+| errors differ (neg) | 0 | 0 | 7 | 0 |
+| missing errors (neg) | 0 | 0 | 99 | 0 |
+| extra errors (neg) | 0 | 0 | 28 | 0 |
+| crashed, accepted (neg) | 0 | 0 | 0 | 0 |
 | syntax errors (neg) | 0 | 0 | 259 | 0 |
-| unsupported (refused) | 0 | 118 | 862 | 0 |
-| skipped | 35 | 338 | 492 | 0 |
+| unsupported (refused) | 0 | 86 | 570 | 0 |
+| skipped | 36 | 337 | 492 | 0 |
 
 `just neg-oracle` compiles dotty's `tests/neg` with `scivolo-jvm` and compares the errors with the
-`// error` markers by line and count. Rows: [neg.tsv](../tests/neg-oracle/neg.tsv). *accepted* are
-programs dotty rejects; each has its issue in
-[accepted.tsv](../tests/neg-oracle/accepted.tsv), and another one fails the recipe; so does an
-outcome, missing errors or first error elsewhere other than in neg.tsv. A new timeout runs once
-more. The `conformance:linux` job runs it.
+`// error` markers by line and count. Rows: [neg.tsv](../tests/neg-oracle/neg.tsv), a refused
+test with the phase that refused it. A program dotty rejects that we accept gets its outcome from
+its row in [accepted.tsv](../tests/neg-oracle/accepted.tsv), with its issue: *missing warning
+error* (a warning `-Werror` turns into an error), *deferred* (a feature not yet supported, e.g.
+capture checking), *dotty limit* (dotty stops on its recursion limit or a cyclic reference). An
+*accepted* test, without a row there, fails the recipe, as does a row of a test that is not accepted
+or an outcome, missing errors or first error elsewhere other than in neg.tsv. A new timeout runs
+once more. The `conformance:linux` job runs it.
 
 | Outcome | tests/neg |
 |---|---:|
-| passed | 526 |
-| missing errors | 110 |
-| errors elsewhere | 3 |
-| refused | 1136 |
-| accepted | 61 |
+| passed | 753 |
+| missing errors | 221 |
+| errors elsewhere | 20 |
+| refused | 824 |
+| accepted (missing warning error, deferred, dotty limit) | 17 |
 | crashed | 0 |
-| timeout | 1 |
-| skipped | 35 |
+| timeout | 0 |
+| skipped | 37 |
 
 ### Frontend differences
 
@@ -439,6 +445,22 @@ class files: [jvm-check.tsv](../tests/conformance/jvm-check.tsv).
 - **Ours failed:** `tests/jvm/refused`, a refusal test: a super accessor's capture set naming
   `Outer.this`, which dotty pickles as `{other}`.
 
+### JVM: SemanticDB
+
+`-Xsemanticdb` writes dotty's SemanticDB files (ADR 0157). `just semanticdb-cmp PATH` compiles
+each file alone with scala-cli 3.9.0 and with `scivolo-jvm` and compares whole files;
+`crates/jvm/tests/semanticdb.rs` checks those of `tests/semanticdb` in CI.
+
+| Files | Same | Differ | dotty fails |
+|---|---:|---:|---:|
+| `tests/semanticdb` | 22 | 0 | 0 |
+| 40 of `tests/programs` (every ninth) | 29 | 9 | 2 |
+
+Of the nine, two differ only in the order of fake symbols (below); the others are open bugs
+(#743, #755–#758) and a warning Scivolo lacks (#110). Warnings Scivolo does not report are absent
+from the files' diagnostics: without `-Wunused` (#110), scalafix's `RemoveUnused` finds nothing in
+sources Scivolo compiled.
+
 ### JVM: Scala's library
 
 Each of the 649 `.scala` files of `scala-library-3.9.0` is compiled alone by
@@ -501,6 +523,23 @@ specialized classes. Results and differences of the bootstrap:
   object Ord:
     private val impl = Box2()
     export impl.*
+  ```
+- **SemanticDB fake symbols (case 1).** The `SymbolInformation`s of symbols that only signatures
+  name (the `_` of `F[_]`, members of refinements) come last, in the order we meet them; dotty's
+  come in that of a hash set keyed by symbol ids and identity hash codes. For the file below,
+  `just semanticdb-cmp` lists dotty's as `Box#[F][_]`, `hkArr().[F][_]`, `nested().[G][_]`,
+  `size().[F][_]`, `nested().[F][_]`; ours as `size().[F][_]`, `Box#[F][_]`, `hkArr().[F][_]`,
+  `nested().[F][_]`, `nested().[G][_]`. The set is the same.
+
+  ```scala
+  trait Sized:
+    def size[F[_]](x: Array[F[Int]]): Int
+
+  class Box[F[_]]
+
+  object HkArrays:
+    def hkArr[F[_]](x: Array[F[Int]]) = x
+    def nested[F[_], G[_]](x: Array[F[G[Int]]]) = x
   ```
 - **`TrieMap` (case 1).** The bridge `FailedNode.string(int)` names its parameter `x$0` in
   `MethodParameters` and `LocalVariableTable`, dotty's run `lev`: ours reads the bridged Java method

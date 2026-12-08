@@ -7,10 +7,12 @@
 use super::super::shown_types::is_concrete_part;
 use super::super::{Refusal, Typer};
 use super::OverrideChecks;
+use crate::namer::checks::DOUBLE_DEFINITION;
 use crate::symbols::Syms;
 use syntax::ast::Span;
 use syntax::ast::flags as f;
 use syntax::diag::Message;
+use tasty::defn::UNIT_NAME;
 use tasty::{Erased, Kind, SymbolId, Type};
 
 /// The modifiers dotty's message shows in front of a definition, which it does not show here.
@@ -26,9 +28,6 @@ const SHOWN_MODIFIERS: f::FlagSet = f::PRIVATE
     .or(f::ERASED)
     .or(f::EXTENSION_METHOD)
     .or(f::MACRO);
-
-/// The refusal of two matching methods whose message is not certain.
-const DOUBLE_DEFINITION: Refusal = Refusal::gap("double definition");
 
 /// What dotty's message adds when the two methods have the same erased signature.
 const TARGET_NAME_HINT: &str =
@@ -172,15 +171,8 @@ fn first_clause_key(t: &mut Typer<'_>, info: tasty::TypeId) -> &'static str {
 /// its element and `[]`.
 fn erased_type_text(t: &mut Typer<'_>, e: &Erased) -> Option<String> {
     let name = match e {
-        Erased::Prim('z') => "Boolean",
-        Erased::Prim('c') => "Char",
-        Erased::Prim('b') => "Byte",
-        Erased::Prim('s') => "Short",
-        Erased::Prim('i') => "Int",
-        Erased::Prim('j') => "Long",
-        Erased::Prim('f') => "Float",
-        Erased::Prim('d') => "Double",
-        Erased::Unit => "Unit",
+        Erased::Prim(p) => p.name,
+        Erased::Unit => UNIT_NAME,
         Erased::Nothing => "Nothing",
         Erased::Null => "Null",
         Erased::Class(name) if !name.contains('$') => {

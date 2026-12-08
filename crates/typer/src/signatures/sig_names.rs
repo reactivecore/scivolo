@@ -8,9 +8,9 @@ use tasty::{Erased, SymbolId, Type, TypeId, Universe};
 /// The name of an erased parameter type in a signature: `scala.Int`, `java.lang.String[]`.
 pub fn sig_name(u: &mut Universe, t: TypeId, e: &Erased) -> String {
     match e {
-        Erased::Prim('R') => "scala.scalanative.runtime.RawPtr".into(),
-        Erased::Prim('w') => "scala.scalanative.runtime.RawSize".into(),
-        Erased::Prim(c) => format!("scala.{}", prim_name(*c)),
+        Erased::Prim(_) | Erased::RawPtr | Erased::RawSize => {
+            e.primitive_full_name().unwrap_or_default().into()
+        }
         Erased::Unit => "scala.runtime.BoxedUnit".into(),
         Erased::Nothing => "scala.Nothing".into(),
         Erased::Null => "scala.Null".into(),
@@ -92,18 +92,4 @@ fn class_in(u: &mut Universe, t: TypeId, binary: &str, depth: u32) -> Option<Sym
         }
     }
     None
-}
-
-fn prim_name(c: char) -> &'static str {
-    match c {
-        'z' => "Boolean",
-        'c' => "Char",
-        'b' => "Byte",
-        's' => "Short",
-        'i' => "Int",
-        'j' => "Long",
-        'f' => "Float",
-        'd' => "Double",
-        _ => "?",
-    }
 }

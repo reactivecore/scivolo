@@ -26,7 +26,7 @@ impl Cmp<'_> {
             self.u.linearization(c1).into_iter().filter(|b| lin2.contains(b)).collect();
         let mut result = false;
         for &base in &common {
-            let ancestor = common.iter().any(|&o| o != base && self.u.derives_from(o, base));
+            let ancestor = common.iter().any(|&o| o != base && self.u.may_derive_from(o, base));
             if !ancestor && self.base_with_disjoint_args(x, y, base, pending) {
                 result = true;
                 break;

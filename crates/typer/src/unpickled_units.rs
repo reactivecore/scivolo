@@ -1,6 +1,6 @@
 use crate::inlining::Macros;
 use crate::tpd::{TNodeId, Tpd};
-use crate::{Fallback, Typed, Typer, Units};
+use crate::{Fallback, Recorded, Typed, Typer, Units};
 use syntax::ast::{Ast, Span, Tree};
 use syntax::config::SourceVersion;
 use syntax::names::{FreshNames, Names};
@@ -29,7 +29,7 @@ impl Units {
         }
         let outer = u.modes.match_type_rules;
         let typer = Typer::new(u, (&mut ast, unit), (names, fresh), cfg, &mut self.syms);
-        let mut typer = typer.map_err(|what| Fallback::Unsupported { at: Span::NONE, what })?;
+        let mut typer = typer.map_err(|what| Fallback::from(Recorded::new(Span::NONE, what)))?;
         typer.tpd = tpd;
         typer.macros = macros.map(|m| m as &mut dyn Macros);
         typer.record_tasty_call_ctxs(root);
@@ -38,13 +38,13 @@ impl Units {
         self.refused.extend(refusals);
         self.refused.extend(typer.take_refusals());
         let exhausted = typer.take_exhausted_budgets(false);
-        self.refused.extend(exhausted.into_iter().map(|refusal| (Span::NONE, refusal.to_owned())));
+        self.refused.extend(exhausted.into_iter().map(|refusal| refusal.at(Span::NONE)));
 
         self.syms = std::mem::take(&mut typer.syms);
         self.syms.end_unit(typer.u);
         typer.u.modes.match_type_rules = outer;
-        if let Some((at, what)) = self.refused.first().cloned() {
-            return Err(Fallback::Unsupported { at, what });
+        if let Some(first) = self.refused.first().cloned() {
+            return Err(first.into());
         }
         if typer.diags.has_errors() {
             return Err(Fallback::Errors(typer.diags));

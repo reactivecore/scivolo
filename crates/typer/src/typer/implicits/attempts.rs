@@ -16,9 +16,9 @@ use syntax::ast::Span;
 use tasty::TypeId;
 
 /// The refusal of a candidate whose attempt met a construct outside the subset.
-pub const CANDIDATE_OUTSIDE: &str = "implicit candidate outside the subset";
+pub const CANDIDATE_OUTSIDE: Refusal = Refusal::gap("implicit candidate outside the subset");
 /// The refusal of a nested search that met a construct outside the subset.
-pub const NESTED_OUTSIDE: &str = "nested implicit search outside the subset";
+pub const NESTED_OUTSIDE: Refusal = Refusal::gap("nested implicit search outside the subset");
 
 /// What trying the best candidate of a group first gave.
 pub enum BestFirst {
@@ -34,7 +34,7 @@ impl Typer<'_> {
     pub fn implicit_exists(&mut self, pt: TypeId, at: Span, ctx: Ctx, depth: u32) -> Result<bool, Refusal> {
         let (result, clean, linked) = self.speculatively(|t| t.implicit_arg(pt, at, ctx, depth));
         match result {
-            _ if !clean => Err(Refusal::gap(NESTED_OUTSIDE)),
+            _ if !clean => Err(NESTED_OUTSIDE),
             _ if linked => Err(STALE),
             Ok(_) => Ok(true),
             Err(r) if r.is_misfit() => Ok(false),
@@ -80,7 +80,7 @@ impl Typer<'_> {
         if self.unsupported != before.recorded
             && let Some(r) = self.unsupported.take()
         {
-            self.undone_unsupported = Some(r.text);
+            self.undone_unsupported = Some(r);
         }
         self.restore_refusals(before);
     }
@@ -108,7 +108,7 @@ impl ImplicitSearch {
         let clean = t.unsupported == unsupported.recorded;
         let linked = t.history.changed(&dictionary);
         let outcome = match result {
-            _ if !clean => Err(Refusal::gap(CANDIDATE_OUTSIDE)),
+            _ if !clean => Err(CANDIDATE_OUTSIDE),
             Ok(tree) if !linked || group.len() == 1 => return Ok(BestFirst::Found(tree)),
             Ok(_) => Ok(BestFirst::Skipped),
             Err(r) if r.is_misfit() && linked => Err(STALE),
@@ -132,7 +132,7 @@ impl ImplicitSearch {
             let clean = t.unsupported == unsupported.recorded;
             let linked = t.history.changed(&dictionary);
             let outcome = match result {
-                _ if !clean => Err(Refusal::gap(CANDIDATE_OUTSIDE)),
+                _ if !clean => Err(CANDIDATE_OUTSIDE),
                 Ok(tree) => return Ok(Some(tree)),
                 Err(r) if r.is_misfit() && linked => Err(STALE),
                 Err(r) if r.is_misfit() => Ok(()),

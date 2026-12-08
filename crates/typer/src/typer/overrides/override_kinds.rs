@@ -3,8 +3,8 @@
 //! The kinds of members dotty's `checkOverride` lets override one another: finality, variables,
 //! stability and laziness; the error for overriding a final member.
 
-use super::super::Typer;
 use super::super::stability::is_stable_member;
+use super::super::{Refusal, Typer};
 use crate::defn::PUBLIC_IN_BINARY;
 use syntax::ast::Span;
 use syntax::diag::{ErrorMessageId, Message, MessageId};
@@ -92,23 +92,24 @@ pub fn report_override_error(
 /// Why member `d` may not override member `m` of a base class, if it may not: `m` is an
 /// overridden `var`, or `d` is a `def` or `var` overriding a `val`, an `object` overriding a
 /// concrete `val`, or a `lazy val` overriding a `val` or the other way round.
-pub fn kind_refusal(t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> Option<&'static str> {
+pub fn kind_refusal(t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> Option<Refusal> {
     let (fd, fm) = (t.u.symbol(d).flags, t.u.symbol(m).flags);
     let m_value = t.u.symbol(m).kind != Kind::Def;
     let m_concrete = t.is_concrete(m);
-    if fd.has(OVERRIDE) && m_value && fm.has(MUTABLE) {
-        Some("override of a mutable variable")
+    let what = if fd.has(OVERRIDE) && m_value && fm.has(MUTABLE) {
+        "override of a mutable variable"
     } else if is_stable_member(t.u, m) && !is_stable_member(t.u, d) {
-        Some("unstable member overriding a stable value")
+        "unstable member overriding a stable value"
     } else if fd.has(OBJECT) && m_value && m_concrete && !fm.has(LAZY) {
-        Some("object overriding a concrete non-lazy value")
+        "object overriding a concrete non-lazy value"
     } else if fd.has(LAZY) && m_value && !fm.has(LAZY) {
-        Some("lazy value overriding a non-lazy value")
+        "lazy value overriding a non-lazy value"
     } else if fm.has(LAZY) && m_value && !fd.has(LAZY) && !fd.has(OBJECT) {
-        Some("non-lazy value overriding a lazy value")
+        "non-lazy value overriding a lazy value"
     } else {
-        None
-    }
+        return None;
+    };
+    Some(Refusal::gap(what))
 }
 
 /// The rule of dotty's `checkOverride` that member `d` breaks overriding member `m` by being an

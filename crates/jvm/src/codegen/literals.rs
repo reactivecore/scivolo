@@ -11,7 +11,11 @@ use names::nme;
 use syntax::ast::Span;
 use syntax::ast::constant::Constant;
 use tasty::Erased;
+use tasty::defn::PrimitiveClass;
 use typer::tpd::{TNodeId, Tree};
+
+/// The internal name of `scala.runtime.BoxesRunTime`.
+const BOXES_RUN_TIME: &str = "scala/runtime/BoxesRunTime";
 
 /// The error dotty reports for a string literal a class file cannot hold.
 const STRING_TOO_LONG: &str = "String constant is too long for the JVM";
@@ -62,7 +66,7 @@ impl Gen<'_, '_> {
     pub fn class_literal(&mut self, b: &mut Body, tpe: tasty::TypeId) -> i32 {
         let e = self.l.u.erase_boxed(tpe);
         match primitive_box(&e) {
-            Some(class) => b.code.field(FieldOp::GetStatic, b.pool, class, "TYPE", "Ljava/lang/Class;"),
+            Some(class) => b.code.field(FieldOp::GetStatic, b.pool, &class, "TYPE", "Ljava/lang/Class;"),
             None => {
                 let index = b.pool.class(&class_internal(&e));
                 b.code.ldc(index);
@@ -83,18 +87,16 @@ impl Gen<'_, '_> {
             _ => None,
         };
         let Some(c) = class else {
-            let letter = match erased {
-                Erased::Prim(c) => c,
+            let primitive = match erased {
+                Erased::Prim(p) => p,
                 _ => {
                     self.expr_as(b, t, 1)?;
                     return Ok(());
                 }
             };
             self.expr(b, t)?;
-            let i = "zcbsijfd".find(letter).expect("a primitive letter");
-            let class = ["Boolean", "Character", "Byte", "Short", "Integer", "Long", "Float", "Double"][i];
-            let d = method_type(&"ZCBSIJFD"[i..=i], &class_descriptor(&format!("java/lang/{class}")));
-            b.code.invoke(Invoke::Static, b.pool, "scala/runtime/BoxesRunTime", &format!("boxTo{class}"), &d);
+            let (name, d) = box_call(primitive, false);
+            b.code.invoke(Invoke::Static, b.pool, BOXES_RUN_TIME, &name, &d);
             return Ok(());
         };
         let name = self.class_name(c);
@@ -123,27 +125,16 @@ impl Gen<'_, '_> {
             return Ok(Some(1));
         }
         self.expr(b, *arg)?;
-        let letter = match unbox {
-            Some(p) => p.letter,
+        let primitive = match unbox {
+            Some(p) => p.entry,
             None => match (self.l.u.erase(self.l.tpd.tpe(*arg)), self.call_result(*arg)) {
-                (Erased::Prim(c), _) => c,
-                (_, Some(Erased::Prim(c))) if self.l.u.erased_method(m).0 == [Erased::Prim(c)] => c,
+                (Erased::Prim(p), _) => p,
+                (_, Some(Erased::Prim(p))) if self.l.u.erased_method(m).0 == [Erased::Prim(p)] => p,
                 _ => return unsupported(self.l.tpd.span(*arg), "a box of a value that is not primitive"),
             },
         };
-        let i = "zcbsijfd".find(letter).expect("a primitive letter");
-        let desc = &"ZCBSIJFD"[i..=i];
-        let class = ["Boolean", "Character", "Byte", "Short", "Integer", "Long", "Float", "Double"][i];
-        let (name, d) = match unbox {
-            Some(_) => {
-                let short = ["Boolean", "Char", "Byte", "Short", "Int", "Long", "Float", "Double"][i];
-                (format!("unboxTo{short}"), method_type("Ljava/lang/Object;", desc))
-            }
-            None => {
-                (format!("boxTo{class}"), method_type(desc, &class_descriptor(&format!("java/lang/{class}"))))
-            }
-        };
-        b.code.invoke(Invoke::Static, b.pool, "scala/runtime/BoxesRunTime", &name, &d);
+        let (name, d) = box_call(primitive, unbox.is_some());
+        b.code.invoke(Invoke::Static, b.pool, BOXES_RUN_TIME, &name, &d);
         Ok(Some(classfile::method_slots(&d).1))
     }
 
@@ -168,4 +159,15 @@ impl Gen<'_, '_> {
             _ => None,
         }
     }
+}
+
+/// Names the method of `BoxesRunTime` boxing a value of primitive class `p`, `boxToInteger`, or
+/// with `unbox` unboxing one, `unboxToInt`, and gives its descriptor.
+fn box_call(p: &PrimitiveClass, unbox: bool) -> (String, String) {
+    let desc = char::from(p.descriptor).to_string();
+    if unbox {
+        return (format!("unboxTo{}", p.name), method_type("Ljava/lang/Object;", &desc));
+    }
+    let boxed = class_descriptor(&p.boxed.replace('.', "/"));
+    (format!("boxTo{}", p.boxed_simple_name()), method_type(&desc, &boxed))
 }

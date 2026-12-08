@@ -39,8 +39,9 @@ fn inlined_trees_match_dotty() {
         let source = SourceFile::new(input.to_string_lossy(), text.as_str());
         let actual = dump(&mut u, &source, &options, false, true);
         if expected.contains("\n== E ") {
-            let diagnostics =
-                |s: &str| s.lines().filter(|l| l.starts_with("== ")).collect::<Vec<_>>().join("\n");
+            let codes = expected.contains("\n== C ");
+            let shown = |l: &&str| l.starts_with("== ") && (codes || !l.starts_with("== C "));
+            let diagnostics = |s: &str| s.lines().filter(shown).collect::<Vec<_>>().join("\n");
             assert_eq!(diagnostics(&actual), diagnostics(&expected), "{}", input.display());
         } else {
             assert_eq!(actual, expected, "{}", input.display());

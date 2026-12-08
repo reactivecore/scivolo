@@ -101,7 +101,7 @@ impl Typer<'_> {
             }
             t => {
                 let what = format!("{t:?}");
-                self.unsupported(id, what.split([' ', '{']).next().unwrap_or("tree"))
+                self.unsupported_text(id, what.split([' ', '{']).next().unwrap_or("tree").to_owned())
             }
         }
     }

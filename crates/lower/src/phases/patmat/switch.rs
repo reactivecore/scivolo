@@ -10,6 +10,7 @@ use crate::phases::walk::same;
 use names::nme;
 use syntax::ast::Span;
 use syntax::ast::constant::Constant;
+use tasty::defn::PrimitiveClass as P;
 use tasty::{Erased, Kind};
 use typer::tpd::{MatchKind, TNodeId, Tree};
 
@@ -24,7 +25,7 @@ impl Translator<'_, '_> {
     pub fn switch(&mut self, scrutinee: TNodeId, p: PlanId) -> Option<TNodeId> {
         let erased = self.l.u.erase(self.l.tpd.tpe(scrutinee));
         let string = Erased::string();
-        if !matches!(erased, Erased::Prim('i' | 'b' | 's' | 'c')) && erased != string {
+        if !matches!(erased, Erased::Prim(&P::INT | &P::BYTE | &P::SHORT | &P::CHAR)) && erased != string {
             return None;
         }
         let mut seen = Vec::new();
@@ -104,7 +105,7 @@ impl Translator<'_, '_> {
     /// least upper bound of its cases' types.
     fn emit_switch(&mut self, scrutinee: TNodeId, erased: &Erased, cases: Vec<Case>) -> TNodeId {
         let selector = match erased {
-            Erased::Prim(c) if *c != 'i' => self.int_of(scrutinee),
+            Erased::Prim(p) if **p != P::INT => self.int_of(scrutinee),
             _ => scrutinee,
         };
         let scrutinee_tpe = self.l.tpd.tpe(selector);

@@ -152,7 +152,7 @@ impl Sig<'_> {
         let Some((tycon, _)) = self.u.applied(result) else {
             return match self.u.erase(result) {
                 Erased::Unit => self.out.push_str("Lscala/runtime/BoxedUnit;"),
-                e @ Erased::Prim(_) => self.class_sig(primitive_box(&e).unwrap_or_default(), &[]),
+                e @ Erased::Prim(_) => self.class_sig(&primitive_box(&e).unwrap_or_default(), &[]),
                 _ => self.jsig(result, false, Boxing::Unbox),
             };
         };

@@ -155,7 +155,9 @@ python3 -m http.server -d tmp/web-dist 8000  # then open http://localhost:8000
 ## sbt
 
 The sbt plugin (sbt 1.x and 2.x) compiles the main and test sources of a Scala 3.9 project with `scivolo-jvm`, or
-with `scivolo-js` where sbt-scalajs (1.22 or later) is enabled. Zinc compiles incrementally.
+with `scivolo-js` where sbt-scalajs (1.22 or later) is enabled. Zinc compiles incrementally. With
+`semanticdbEnabled := true` it writes dotty's SemanticDB files for scalafix and Metals
+([differences](docs/conformance.md#jvm-semanticdb)).
 
 The plugin is not on Maven Central: in a checkout of the release's tag, `just
 sbt-plugin-publish-local` publishes it to the local Ivy repository (in another checkout as

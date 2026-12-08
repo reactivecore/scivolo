@@ -46,7 +46,7 @@ impl TreePickler<'_> {
                     self.tasty_package_this(p);
                     Ok(())
                 }
-                Type::PackageName(_) => Err("the this of a package the universe does not have"),
+                Type::PackageName(_) => Err("the this of a package the universe does not have".into()),
                 _ => {
                     self.byte(THIS);
                     self.ty(class, false)
@@ -127,7 +127,7 @@ impl TreePickler<'_> {
             }
             Type::Annotated(parent, annot) => self.annotated(t, parent, annot),
             Type::Error => Err(super::ERROR_TYPE),
-            _ => Err("a type outside the subset pickled"),
+            _ => Err("a type outside the subset pickled".into()),
         }
     }
 
@@ -182,7 +182,7 @@ impl TreePickler<'_> {
                 return Ok(());
             }
             Type::Constant(tag, bits) => (tag, bits),
-            _ => return Err("a constant of another type"),
+            _ => return Err("a constant of another type".into()),
         };
         self.byte(tag);
         match tag {

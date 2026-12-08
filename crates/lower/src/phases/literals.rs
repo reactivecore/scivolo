@@ -6,6 +6,7 @@ use crate::definitions::type_ref;
 use names::nme;
 use syntax::ast::Span;
 use syntax::ast::constant::Constant;
+use tasty::defn::PrimitiveClass as P;
 use tasty::{Erased, TypeId};
 use typer::tpd::{List, TNodeId, Tree};
 
@@ -64,14 +65,16 @@ impl Lower<'_> {
     /// `defaultValue` after erasure).
     pub fn default_value(&mut self, e: &Erased, span: Span) -> TNodeId {
         let value = match e {
-            Erased::Prim('z') => Constant::Boolean(false),
-            Erased::Prim('c') => Constant::Char(0),
-            Erased::Prim('b') => Constant::Byte(0),
-            Erased::Prim('s') => Constant::Short(0),
-            Erased::Prim('i') => Constant::Int(0),
-            Erased::Prim('j') => Constant::Long(0),
-            Erased::Prim('f') => Constant::Float(0.0),
-            Erased::Prim('d') => Constant::Double(0.0),
+            Erased::Prim(p) => match **p {
+                P::BOOLEAN => Constant::Boolean(false),
+                P::CHAR => Constant::Char(0),
+                P::BYTE => Constant::Byte(0),
+                P::SHORT => Constant::Short(0),
+                P::INT => Constant::Int(0),
+                P::LONG => Constant::Long(0),
+                P::FLOAT => Constant::Float(0.0),
+                _ => Constant::Double(0.0),
+            },
             Erased::Value(_, u) => return self.default_value(u, span),
             Erased::Unit => Constant::Unit,
             _ => Constant::Null,

@@ -4,31 +4,30 @@
 
 use super::Gen;
 use super::names::mapped;
-use crate::definitions::boxed_class;
 use crate::phases::casts::class_named;
 use crate::symbols::{is_java_static, jdk_api_owner};
 use crate::{Result, unsupported};
 use nir::{Type, TypeId, Val, ValId};
 use syntax::ast::Span;
-use tasty::{Erased, PRIMITIVE_VALUE_CLASSES, SymbolId};
+use tasty::defn::PrimitiveClass as P;
+use tasty::{Erased, SymbolId};
 use typer::tpd::TNodeId;
 
 impl Gen<'_, '_> {
     pub fn erased(&mut self, e: &Erased) -> TypeId {
         let t = match e {
-            Erased::Prim(c) => match c {
-                'z' => Type::Bool,
-                'c' => Type::Char,
-                'b' => Type::Byte,
-                's' => Type::Short,
-                'i' => Type::Int,
-                'j' => Type::Long,
-                'f' => Type::Float,
-                'd' => Type::Double,
-                'R' => Type::Ptr,
-                'w' => Type::Size,
-                c => unreachable!("a primitive letter: {c}"),
+            Erased::Prim(p) => match **p {
+                P::BOOLEAN => Type::Bool,
+                P::CHAR => Type::Char,
+                P::BYTE => Type::Byte,
+                P::SHORT => Type::Short,
+                P::INT => Type::Int,
+                P::LONG => Type::Long,
+                P::FLOAT => Type::Float,
+                _ => Type::Double,
             },
+            Erased::RawPtr => Type::Ptr,
+            Erased::RawSize => Type::Size,
             Erased::Unit => Type::Unit,
             Erased::Nothing => Type::Nothing,
             Erased::Null => Type::Null,
@@ -98,14 +97,10 @@ impl Gen<'_, '_> {
 
     /// The type of `this` in the methods of class `c`: the box of a primitive value class.
     pub fn this_ref(&mut self, c: SymbolId) -> TypeId {
-        if !PRIMITIVE_VALUE_CLASSES.contains(&self.l.u.full_name(c).as_str()) {
-            return self.class_ref(c);
+        match self.l.u.boxed_class_name(c) {
+            Some(boxed) => self.erased(&Erased::Class(boxed)),
+            None => self.class_ref(c),
         }
-        let boxed = match self.l.u.erase_symbol(c) {
-            Erased::Prim(p) => boxed_class(p).expect("a primitive's box"),
-            _ => "scala.runtime.BoxedUnit",
-        };
-        self.erased(&Erased::Class(boxed.into()))
     }
 
     pub fn param_types(&mut self, m: SymbolId) -> Vec<TypeId> {
@@ -127,7 +122,7 @@ impl Gen<'_, '_> {
             let receiver = match self.l.u.full_name(owner).as_str() {
                 "scala.scalanative.runtime.RawPtr" => self.ty(Type::Ptr),
                 "scala.scalanative.runtime.RawSize" => self.ty(Type::Size),
-                full if PRIMITIVE_VALUE_CLASSES.contains(&full) => {
+                _ if self.l.u.is_primitive_value_class(owner) => {
                     let e = self.l.u.erase_symbol(owner);
                     self.erased(&e)
                 }

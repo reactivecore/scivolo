@@ -1,17 +1,16 @@
 //! Pickling the typed files of a unit into TASTy before their inline calls expand.
 
-use crate::Typer;
-use crate::Units;
-use crate::pickle::{ERROR_TYPE, FileAttributes, FileFacts, Pickled, QuoteSource, Refusal, pickle_file};
+use crate::pickle::{FileAttributes, FileFacts, Pickled, QuoteSource, pickle_file};
 use crate::tpd::TNodeId;
+use crate::{Refusal, RefusalKind, Typer, Units};
 use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use tasty::SymbolId;
 
 impl Units {
     /// Pickles the top-level classes of typed source files `files` of `typer.files` into `out` if
-    /// `pickles_tasty`; a refusal at each file refused, or in `unpickled` if set, none for an error
-    /// type while another file is refused or has type errors.
+    /// `pickles_tasty`; a refusal at each file refused, or in `unpickled` if set, none for an
+    /// internal one (`ERROR_TYPE`) while another file is refused or has type errors.
     pub fn pickle_files(&mut self, typer: &mut Typer, files: &[TNodeId], out: &mut Vec<Pickled>) {
         if !self.pickles_tasty {
             return;
@@ -34,13 +33,13 @@ impl Units {
         let doc_comments: FxHashMap<SymbolId, Span> = documented.collect();
         for &f in files {
             let Err((at, what)) = pickle_one(typer, sources, f, (&doc_comments, out)) else { continue };
-            if what == ERROR_TYPE && others_fail {
+            if what.kind == RefusalKind::Internal && others_fail {
                 continue;
             }
-            let refusal = (at, format!("pickling {what} into TASTy"));
+            let text = format!("pickling {} into TASTy", what.text);
             match &mut self.unpickled {
-                Some(unpickled) => unpickled.push(refusal),
-                None => self.refused.push(refusal),
+                Some(unpickled) => unpickled.push((at, text)),
+                None => self.refused.push(crate::Recorded::new(at, text)),
             }
         }
     }
@@ -58,7 +57,7 @@ fn pickle_one(
     let index = typer.file_of(at);
     typer.enter_file(index);
     let Some((file, base)) = sources.get(index) else {
-        return Err((at, "a file without its source"));
+        return Err((at, "a file without its source".into()));
     };
     let cfg = typer.files.cfgs.get(index);
     let scala2 = cfg.map_or(typer.scala2, |c| c.source_version.is_scala2());
@@ -68,7 +67,7 @@ fn pickle_one(
         FileAttributes { scala2, explicit_nulls: typer.explicit_nulls, features, compact_annotations };
     let mut source = QuoteSource::of(file.tasty_path().to_owned(), file, *base);
     source.others = sources.iter().filter(|(_, b)| b != base).map(|(f, b)| (f, *b)).collect();
-    let annotations = typer.with_child_annotations(f).map_err(|r| (at, r.text))?;
+    let annotations = typer.with_child_annotations(f).map_err(|r| (at, r))?;
     let cx = (&mut *typer.u, &mut typer.tpd, &mut *typer.names);
     let facts = FileFacts { attributes, annotations: &annotations, doc_comments };
     let pickled = pickle_file(cx, f, &source, facts);

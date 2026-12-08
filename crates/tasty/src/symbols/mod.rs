@@ -176,6 +176,8 @@ pub struct Universe {
     pub reducing: u32,
     /// The class type parameters, by prefix, whose `wildcard_param_alias` is being computed.
     pub wildcard_aliasing: Vec<(TypeId, SymbolId)>,
+    /// The source classes whose parents are being typed (dotty's `TempClassInfo`).
+    pub completing_parents: Vec<SymbolId>,
 }
 
 const _: () = {

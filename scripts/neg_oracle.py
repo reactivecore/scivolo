@@ -7,10 +7,13 @@ A test is a file, or a directory compiled group by group, each group seeing the 
 before it. Its outcome is one of neg_outcomes.py; a test over TIMEOUT s runs once more after the
 others unless tests/neg-oracle/neg.tsv has it as `timeout`.
 
-Writes the rows (test, outcome, detail) to tmp/neg-oracle/results.tsv, with FILTER those of the
-tests whose names contain it. Fails on an accepted test without a row (test, reason) in
-tests/neg-oracle/accepted.tsv and, without FILTER, on a test whose outcome, or the missing errors or
-the first error elsewhere, differs from tests/neg-oracle/neg.tsv.
+Writes the rows (test, outcome, detail, refusing phase, refusal kind) to tmp/neg-oracle/results.tsv,
+with FILTER those of the tests whose names contain it, and the refused tests counted by phase, kind
+and refusal text to tmp/neg-oracle/refusals.tsv; prints the counts by phase and by kind. A row
+(test, outcome, reason) of tests/neg-oracle/accepted.tsv gives an accepted test its outcome. Fails
+on an accepted test without a row there, on a row whose test is not accepted and, without FILTER, on
+a test whose outcome, or the missing errors or the first error elsewhere, differs from
+tests/neg-oracle/neg.tsv.
 """
 import collections
 import concurrent.futures
@@ -23,7 +26,8 @@ import time
 from pathlib import Path
 
 from dotty_sources import OTHER_COMPILER, ROOT, group, run, shared
-from neg_outcomes import Compiled, baseline_rows, changed, classify, markers, problems, timed_out
+from neg_outcomes import (LISTED, Compiled, baseline_rows, changed, classify, markers, problems, refusal_counts,
+                          relabel, results_tsv, timed_out)
 
 TESTS = shared("ref/dotty") / "tests/neg"
 SCIVOLO_JVM = ROOT / "target/release/scivolo-jvm"
@@ -55,15 +59,15 @@ def compile_group(sources, out, earlier, timeout):
     code, _, err = run(cmd, timeout, cwd=copies)
     errors, refusals = problems(report.read_text(), texts) if report.exists() else ([], [])
     if code == 1 and not errors and not refusals:
-        refusals = [err.strip()]
+        refusals = [(err.strip(), "")]
     return Compiled(code, err, errors, refusals)
 
 
 def one(path):
-    """The outcome and detail of the test at `path`."""
+    """The row of the test at `path`."""
     files = sorted(f for f in path.rglob("*") if f.suffix in (".scala", ".java")) if path.is_dir() else [path]
     if any(OTHER_COMPILER.search(f.name) for f in files):
-        return "skipped", "other compiler"
+        return "skipped", "other compiler", ""
     expected = sum((markers(f.read_text(errors="replace"), f.name) for f in files), collections.Counter())
     ordinals = sorted({group(f) for f in files}) if path.is_dir() else [None]
 
@@ -77,9 +81,12 @@ def one(path):
     return classify(expected, runs)
 
 
-def accepted_reasons():
-    """The reasons of the accepted tests by name."""
-    return dict(l.split("\t") for l in ACCEPTED.read_text().splitlines() if l)
+def listed_outcomes():
+    """The (outcome, reason) of the accepted tests listed in ACCEPTED by name."""
+    rows = [l.split("\t") for l in ACCEPTED.read_text().splitlines() if l]
+    if bad := [name for name, outcome, _ in rows if outcome not in LISTED]:
+        sys.exit(f"{ACCEPTED.relative_to(ROOT)}: an outcome other than {', '.join(LISTED)}: {' '.join(bad)}")
+    return {name: (outcome, reason) for name, outcome, reason in rows}
 
 
 def main(filter_):
@@ -93,15 +100,23 @@ def main(filter_):
         rows = dict(zip((p.name for p in paths), pool.map(one, paths)))
         again = [p for p in paths if p.name in timed_out(rows, before)]
         rows.update(zip((p.name for p in again), pool.map(one, again)))
-    (WORK / "results.tsv").write_text("".join(f"{n}\t{o}\t{d}\n" for n, (o, d) in sorted(rows.items())))
+    unlisted, stale = relabel(rows, listed_outcomes())
+    (WORK / "results.tsv").write_text(results_tsv(rows))
+    refusals = refusal_counts(rows)
+    (WORK / "refusals.tsv").write_text("".join(f"{n}\t{p}\t{k}\t{t}\n" for (p, k, t), n in refusals.most_common()))
 
-    counts = collections.Counter(o for o, _ in rows.values())
+    counts = collections.Counter(o for o, *_ in rows.values())
     print(*(f"{n:5} {o}" for o, n in counts.most_common()), sep="\n")
+    for what, part in (("by", 0), ("of kind", 1)):
+        parts = collections.Counter()
+        for key, n in refusals.items():
+            parts[key[part] or "none"] += n
+        print(*(f"{n:5} refused {what} {p}" for p, n in parts.most_common()), sep="\n")
     print(f"{len(rows):5} tests in {time.monotonic() - start:.0f} s")
-    reasons = accepted_reasons()
-    unlisted = sorted(n for n, (o, _) in rows.items() if o == "accepted" and n not in reasons)
     if unlisted:
         sys.exit(f"accepted without a row in {ACCEPTED.relative_to(ROOT)}: " + " ".join(unlisted))
+    if stale:
+        sys.exit(f"not accepted, remove their rows from {ACCEPTED.relative_to(ROOT)}: " + " ".join(stale))
     if not filter_ and (diffs := changed(rows, before)):
         sys.exit(f"results other than in {BASELINE.relative_to(ROOT)} (re-record it from "
                  f"{(WORK / 'results.tsv').relative_to(ROOT)}):\n" + "\n".join(diffs))

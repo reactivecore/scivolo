@@ -2,6 +2,7 @@
 //! next candidate.
 
 use super::super::refusal::Refusal;
+use super::super::refusal_errors::{MISSING_GIVEN, OUTSIDE_BOUND};
 
 /// The failure of a candidate whose type does not fit.
 pub const OTHER_TYPE: Refusal = Refusal::misfit("implicit of another type");
@@ -12,7 +13,7 @@ pub const DIVERGING: Refusal = Refusal::misfit("diverging implicit");
 /// The failure of a candidate that is no implicit value of the searched type.
 pub const NOT_IMPLICIT: Refusal = Refusal::misfit("not an implicit value");
 /// The failure of a search that finds no candidate.
-pub const NOT_FOUND: Refusal = Refusal::misfit("no implicit argument");
+pub const NOT_FOUND: Refusal = Refusal::misfit("no implicit argument").reported_as(MISSING_GIVEN);
 /// The failure of a view candidate that is no conversion.
 pub const NOT_CONVERSION: Refusal = Refusal::misfit("not a conversion");
 /// The failure of a conversion that does not take the tree.
@@ -20,7 +21,8 @@ pub const CONVERSION_OF_OTHER_TYPE: Refusal = Refusal::misfit("conversion of ano
 /// The failure of a conversion whose result does not fit the goal.
 pub const CONVERSION_TO_OTHER_TYPE: Refusal = Refusal::misfit("conversion to another type");
 /// The failure of a candidate applied to a type argument outside its bounds.
-pub const OUTSIDE_BOUNDS: Refusal = Refusal::misfit("type argument outside its bounds");
+pub const OUTSIDE_BOUNDS: Refusal =
+    Refusal::misfit("type argument outside its bounds").reported_as(OUTSIDE_BOUND);
 
 /// The misfits, each the failure of one candidate.
 pub const MISFITS: [Refusal; 9] = [

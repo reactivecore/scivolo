@@ -79,9 +79,8 @@ impl Typer<'_> {
                         typed.push(self.implicit_arg(formal, at, ctx, 0)?);
                         continue;
                     }
-                    let getter = (self.default_arg(f, (method, i), args_typed, ctx)).map_err(|what| {
-                        if defaulted { what } else { Refusal::failed_trial(MISSING_ARGUMENT) }
-                    })?;
+                    let getter = (self.default_arg(f, (method, i), args_typed, ctx))
+                        .map_err(|what| if defaulted { what } else { MISSING_ARGUMENT })?;
                     typed.push(self.adapt(getter, Pt::Type(formal), ctx));
                     continue;
                 }

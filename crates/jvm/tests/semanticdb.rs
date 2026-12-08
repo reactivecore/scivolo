@@ -1,14 +1,7 @@
-//! scivolo-jvm's SemanticDB files against dotty's, recorded by `just semanticdb-record`: the
-//! fields both write so far.
+//! scivolo-jvm's SemanticDB files against dotty's, recorded by `just semanticdb-record`.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-
-/// The `TextDocument` fields compared: schema, uri, text, symbols, occurrences, language and md5.
-const FIELDS: [u64; 7] = [1, 2, 3, SYMBOLS, 6, 10, 11];
-
-/// The `TextDocument` field of the symbol informations.
-const SYMBOLS: u64 = 5;
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
@@ -44,7 +37,7 @@ fn fields(data: &[u8]) -> Vec<(u64, &[u8])> {
     out
 }
 
-/// Determines the fields of `FIELDS` of the one `TextDocument` of SemanticDB file `path`.
+/// Determines the fields of the one `TextDocument` of SemanticDB file `path`.
 fn document(path: &Path) -> Vec<(u64, Vec<u8>)> {
     let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("reading {path:?}: {e}"));
     let docs = fields(&bytes);
@@ -52,12 +45,11 @@ fn document(path: &Path) -> Vec<(u64, Vec<u8>)> {
     let doc = docs[0].1;
     let mut at = 1;
     varint(doc, &mut at);
-    let kept = fields(&doc[at..]).into_iter().filter(|(n, _)| FIELDS.contains(n));
-    kept.map(|(n, f)| (n, f.to_vec())).collect()
+    fields(&doc[at..]).into_iter().map(|(n, f)| (n, f.to_vec())).collect()
 }
 
 #[test]
-fn semanticdb_headers_symbols_and_occurrences_are_dotty_s() {
+fn semanticdb_files_are_dotty_s() {
     let root = root();
     let out = root.join("tmp/jvm-test/semanticdb");
     let _ = std::fs::remove_dir_all(&out);
@@ -76,6 +68,14 @@ fn semanticdb_headers_symbols_and_occurrences_are_dotty_s() {
         "tests/semanticdb/Types.scala",
         "tests/semanticdb/Signatures.scala",
         "tests/semanticdb/Proxies.scala",
+        "tests/semanticdb/Synthetics.scala",
+        "tests/semanticdb/InlineBodies.scala",
+        "tests/semanticdb/BeanProperties.scala",
+        "tests/semanticdb/MatchTypes.scala",
+        "tests/semanticdb/SequenceWildcards.scala",
+        "tests/semanticdb/Diagnostics.scala",
+        "tests/semanticdb/LocalNames.scala",
+        "tests/semanticdb/AbsentModules.scala",
     ];
     let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
         .current_dir(&root)

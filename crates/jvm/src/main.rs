@@ -99,10 +99,8 @@ fn main() {
     };
     config.zinc = zinc_api;
     config.semanticdb = checked.semanticdb.is_some();
-    let earlier = out.with_extension(suspended::EARLIER_DIR);
     let backend = (lower::Backend::Jvm, &mut generate as &mut suspended::Backend<'_>);
-    let compiled =
-        suspended::compile(&mut open, &sources, (config, backend), &mut runner, (&earlier, threads));
+    let compiled = suspended::compile(&mut open, &sources, (config, backend), &mut runner, (&out, threads));
     let jars = [&library[..], &cp].concat();
     let whole = compiled.is_err();
     let (Isolated { out: mut classes, refused, typings, diags, mut timings }, learned) =
@@ -137,7 +135,8 @@ fn main() {
     if accepted || leave_out_refused {
         output::write(&out, &entries, (main_class.as_deref(), threads)).unwrap_or_else(|e| fail(&e));
         if let Some(settings) = &checked.semanticdb {
-            output::write_semanticdb(&sources, semanticdb, settings, &out).unwrap_or_else(|e| fail(&e));
+            let found = (semanticdb, &warnings);
+            output::write_semanticdb(&sources, found, settings, &out).unwrap_or_else(|e| fail(&e));
         }
     }
     timings.add(Stage::Writing, start);

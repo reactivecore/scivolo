@@ -183,10 +183,7 @@ pub fn jump_zero(b: &mut Body, reference: bool, test: Test, success: Label, fail
 /// The kind of erased type `e` in operations: `Int`, `Long`, `Float`, `Double` or `Reference`.
 pub fn kind(e: &Erased) -> Kind {
     match e {
-        Erased::Prim('j') => Kind::Long,
-        Erased::Prim('f') => Kind::Float,
-        Erased::Prim('d') => Kind::Double,
-        Erased::Prim(_) => Kind::Int,
+        Erased::Prim(p) => Kind::of_letter(p.descriptor).map_or(Kind::Int, Kind::widened),
         _ => Kind::Reference,
     }
 }
@@ -195,6 +192,7 @@ pub fn kind(e: &Erased) -> Kind {
 mod tests {
     use super::*;
     use classfile::{IFNE, IFNONNULL, NOP, Pool};
+    use tasty::defn::PrimitiveClass as P;
 
     const IFLT: u8 = 0x9b;
     const IFGE: u8 = 0x9c;
@@ -292,15 +290,13 @@ mod tests {
 
     #[test]
     fn operation_kinds_of_erased_types() {
-        for (c, k) in
-            [('z', Kind::Int), ('c', Kind::Int), ('b', Kind::Int), ('s', Kind::Int), ('i', Kind::Int)]
-        {
-            assert_eq!(kind(&Erased::Prim(c)), k);
+        for p in [&P::BOOLEAN, &P::CHAR, &P::BYTE, &P::SHORT, &P::INT] {
+            assert_eq!(kind(&Erased::Prim(p)), Kind::Int);
         }
-        assert_eq!(kind(&Erased::Prim('j')), Kind::Long);
-        assert_eq!(kind(&Erased::Prim('f')), Kind::Float);
-        assert_eq!(kind(&Erased::Prim('d')), Kind::Double);
+        assert_eq!(kind(&Erased::Prim(&P::LONG)), Kind::Long);
+        assert_eq!(kind(&Erased::Prim(&P::FLOAT)), Kind::Float);
+        assert_eq!(kind(&Erased::Prim(&P::DOUBLE)), Kind::Double);
         assert_eq!(kind(&Erased::Class("java.lang.Integer".into())), Kind::Reference);
-        assert_eq!(kind(&Erased::Array(Box::new(Erased::Prim('i')))), Kind::Reference);
+        assert_eq!(kind(&Erased::Array(Box::new(Erased::Prim(&P::INT)))), Kind::Reference);
     }
 }

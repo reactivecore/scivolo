@@ -155,7 +155,7 @@ fn pickled(l: &mut Lower, root: TNodeId, holes: &[QuoteHole], span: Span, at: &P
     source.compact_annotations = l.options.compact_annotations.get(file).is_none_or(|&c| c);
     source.library = at.library.clone();
     let bytes = pickle_positioned_quote((&mut *l.u, &mut *l.tpd, &mut *l.names), root, holes, &source)
-        .or_else(|r| unsupported(span, format!("quotes with {r}")))?;
+        .or_else(|r| unsupported(span, format!("quotes with {}", r.text)))?;
     strings::pickled(l, &bytes).or_else(|()| unsupported(span, "quotes whose TASTy takes several strings"))
 }
 

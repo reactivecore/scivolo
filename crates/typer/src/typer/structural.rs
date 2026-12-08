@@ -53,11 +53,11 @@ impl Typer<'_> {
             return Some(self.structural_method(qual, name, info, span));
         }
         let tpe = self.u.intern_type(Type::TermRef(pre, n));
-        let qual = match self.selectable_qual(qual, ctx) {
+        let selectable = match self.selectable_qual(qual, ctx) {
             Ok(q) => q,
             Err(what) => return Some(self.unsupported(id, what)),
         };
-        let (fun, literal) = self.structural_fun(qual, nme::SELECT_DYNAMIC, &text, span);
+        let (fun, literal) = self.structural_fun(selectable, nme::SELECT_DYNAMIC, &text, span);
         let (apply, _) = self.applied(fun, &[literal]);
         let call = self.typed(apply, Pt::Any, ctx);
         Some(self.structural_cast(span, (qual, call), tpe, ctx))
@@ -83,7 +83,8 @@ impl Typer<'_> {
     }
 
     /// `call.$asInstanceOf$[tpe]`, or `call` if it is an error; a value of value class type
-    /// `tpe` read through a `reflect.Selectable` `qual` boxed first (dotty's `maybeBoxingCast`).
+    /// `tpe` boxed first if `qual`, before any conversion to a `Selectable`, is a
+    /// `reflect.Selectable` (dotty's `maybeBoxingCast`).
     pub fn structural_cast(
         &mut self,
         at: Span,

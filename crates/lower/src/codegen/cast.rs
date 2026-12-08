@@ -11,6 +11,7 @@ use crate::{Result, unsupported};
 use nir::{Conv, Op, Type, TypeId, ValId};
 use syntax::ast::Span;
 use syntax::ast::constant::Constant;
+use tasty::defn::PrimitiveClass as P;
 use tasty::{Erased, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -36,18 +37,18 @@ impl Gen<'_, '_> {
 
     /// The class boxing values of primitive type `t`.
     pub fn boxed_class(&mut self, t: TypeId) -> Option<TypeId> {
-        let letter = match self.pool.ty(t) {
-            Type::Bool => 'z',
-            Type::Char => 'c',
-            Type::Byte => 'b',
-            Type::Short => 's',
-            Type::Int => 'i',
-            Type::Long => 'j',
-            Type::Float => 'f',
-            Type::Double => 'd',
+        let class = match self.pool.ty(t) {
+            Type::Bool => &P::BOOLEAN,
+            Type::Char => &P::CHAR,
+            Type::Byte => &P::BYTE,
+            Type::Short => &P::SHORT,
+            Type::Int => &P::INT,
+            Type::Long => &P::LONG,
+            Type::Float => &P::FLOAT,
+            Type::Double => &P::DOUBLE,
             _ => return None,
         };
-        let box_method = self.l.primitive(letter)?.box_method;
+        let box_method = self.l.primitive(class).box_method;
         Some(self.result_type(box_method))
     }
 

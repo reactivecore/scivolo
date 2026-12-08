@@ -68,7 +68,8 @@ fn reduced(l: &mut Lower, t: TNodeId) -> Option<TNodeId> {
     }
     let boxed = params.iter().flatten().any(|&p| {
         let info = l.u.info(p);
-        matches!(l.u.erase(info), Erased::Prim(_) | Erased::Unit)
+        let e = l.u.erase(info);
+        e.is_primitive() || e == Erased::Unit
     });
     if boxed {
         return None;

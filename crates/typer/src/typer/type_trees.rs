@@ -182,7 +182,10 @@ impl Typer<'_> {
             }
             t => {
                 let what = format!("type tree {t:?}");
-                self.unsupported(id, what.split([' ', '{']).take(3).collect::<Vec<_>>().join(" ").trim())
+                self.unsupported_text(
+                    id,
+                    what.split([' ', '{']).take(3).collect::<Vec<_>>().join(" ").trim().to_owned(),
+                )
             }
         }
     }

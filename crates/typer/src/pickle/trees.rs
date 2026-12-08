@@ -171,7 +171,7 @@ impl TreePickler<'_> {
             T::RefinedTypeTree { tpt, refinements } => self.refined_tree(tpt, refinements),
             T::QuotePattern { bindings, body, quotes } => self.quote_pattern(id, bindings, body, quotes),
             T::SplicePattern { body, typeargs, args } => self.splice_pattern(id, body, typeargs, args),
-            _ => Err("a tree outside the subset pickled"),
+            _ => Err("a tree outside the subset pickled".into()),
         }
     }
 

@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/VarianceChecker.scala
 
 use super::super::variance_ops::{Checked, Misplaced, VarianceOps, label, of_sign};
-use super::{VarianceCheck, refusal};
+use super::VarianceCheck;
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::Type;
 
@@ -33,8 +33,8 @@ impl VarianceCheck<'_> {
             };
             let checked = Checked::Lambda(binder, &variances);
             let found = parts.into_iter().find_map(|p| ops.misplaced(checked, p, 1, 0));
-            if let Some(what) = found.as_ref().and_then(refusal) {
-                return self.refused.push((self.tpd.span(t), what));
+            if self.not_ended(t, found.as_ref()) {
+                return;
             }
             if let Some(Misplaced::Lambda(i, v)) = found {
                 let named = ops.u.map_type(result, &mut |u, part| {

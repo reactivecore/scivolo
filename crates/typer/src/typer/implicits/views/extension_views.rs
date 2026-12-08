@@ -36,7 +36,7 @@ impl Typer<'_> {
         let text = self.text(name.name).to_owned();
         let container = match ViewSearch::new(qual, Goal::Member(&text), ctx).container(self, c, &text) {
             Ok(t) => t,
-            Err(r) => return self.unsupported(id, r.text),
+            Err(r) => return self.unsupported(id, r),
         };
         let methods = extension_members(self, self.tpd.tpe(container), &text).unwrap_or_default();
         let qual = self.captured_receiver(qual, &methods);

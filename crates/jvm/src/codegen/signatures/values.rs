@@ -17,7 +17,7 @@ impl Sig<'_> {
         if !declared_primitive && let Some(e) = self.primitive(seen) {
             return match e {
                 Erased::Unit => self.out.push_str("Lscala/runtime/BoxedUnit;"),
-                e => self.class_sig(primitive_box(&e).unwrap_or_default(), &[]),
+                e => self.class_sig(&primitive_box(&e).unwrap_or_default(), &[]),
             };
         }
         let array = self.u.class_symbol(underlying).is_some_and(|a| self.u.full_name(a) == "scala.Array");

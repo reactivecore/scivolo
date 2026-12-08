@@ -3,7 +3,6 @@
 //! Diagnostics and refusals of completions, reported even when the typing that triggered them is
 //! retracted (dotty's `Completer` reporting in its creation context).
 
-use super::deferred_errors::NotedText;
 use super::{Recorded, Typer};
 use syntax::ast::Span;
 use syntax::diag::Diagnostic;
@@ -26,7 +25,7 @@ impl Typer<'_> {
         let reported = self.diags.items.get(mark.diags..).unwrap_or_default();
         self.late.completion_diags.extend(reported.iter().cloned());
         let refusal = std::mem::replace(&mut self.unsupported, mark.refusal);
-        self.late.completion_refusals.extend(refusal.map(|r| NotedText { at: r.at, text: r.text }));
+        self.late.completion_refusals.extend(refusal);
     }
 
     /// Drops the diagnostics from `mark` on but those completions reported.
@@ -47,9 +46,9 @@ impl Typer<'_> {
     }
 
     /// Takes the refusals recorded: those of completions, then the first one since.
-    pub fn take_refusals(&mut self) -> Vec<(Span, String)> {
-        let refusals = std::mem::take(&mut self.late.completion_refusals).into_iter().map(|r| (r.at, r.text));
-        refusals.chain(self.unsupported.take().map(|r| (r.at, r.text))).collect()
+    pub fn take_refusals(&mut self) -> Vec<Recorded> {
+        let refusals = std::mem::take(&mut self.late.completion_refusals);
+        refusals.into_iter().chain(self.unsupported.take()).collect()
     }
 }
 

@@ -83,7 +83,7 @@ impl TreePickler<'_> {
             T::ValDef { tpt, rhs, .. } => self.def(VALDEF, sym, None, tpt, rhs),
             T::DefDef { paramss, tpt, rhs, .. } => self.def(DEFDEF, sym, Some((id, paramss)), tpt, rhs),
             T::TypeDef { rhs, .. } => self.def(TYPEDEF, sym, None, rhs, None),
-            _ => Err("a definition of another kind"),
+            _ => Err("a definition of another kind".into()),
         }
     }
 
@@ -158,7 +158,7 @@ impl TreePickler<'_> {
                     self.param_tpts.insert(sym, rhs);
                     self.def(TYPEPARAM, sym, None, rhs, None)?
                 }
-                _ => return Err("a parameter of another kind"),
+                _ => return Err("a parameter of another kind".into()),
             }
         }
         Ok(())
@@ -170,7 +170,7 @@ impl TreePickler<'_> {
         let s = self.u.symbol(sym);
         let (flags, term, setter) = (s.flags, s.kind.is_term(), s.name.ends_with("_="));
         if flags.has(PRIVATEqualified) || flags.has(PROTECTEDqualified) {
-            return Err("a qualified private or protected definition");
+            return Err("a qualified private or protected definition".into());
         }
         let trees = self.annotation_trees(sym);
         let classes: Vec<SymbolId> = match self.file {
@@ -178,7 +178,7 @@ impl TreePickler<'_> {
             _ => trees.iter().filter_map(|&t| self.u.class_symbol(self.tpd.tpe(t))).collect(),
         };
         if classes.len() != trees.len() {
-            return Err("an annotated definition");
+            return Err("an annotated definition".into());
         }
         let flags = self.access_qualifier(sym, flags)?;
         self.flags(if term && !setter { flags.without(PARAMsetter) } else { flags }, term);

@@ -207,11 +207,12 @@ jvm/staticqualifiers	same
 jvm/statics	same		
 jvm/streams	same		
 jvm/structuralbounds	same		
+jvm/structuralclassmember	same		
 jvm/structuralnew	same		
 jvm/structuralopaque	same		
 jvm/structuralpaths	same		
 jvm/structuralrecbound	same		
-jvm/structuralvalueclass	differ	structuralvalueclass$.class	upstream bug 61 (case 3)
+jvm/structuralvalueclass	same		
 jvm/subset	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/summonallmap	same		
 jvm/superaccessors	same		
@@ -488,7 +489,7 @@ programs/nestedinterp	same
 programs/nestedmirrors	same		
 programs/nestedobjects	same		
 programs/nestedobjlambda	same		
-programs/notgiveninner	same		
+programs/notgiveninner	differ	Show$marked.class Show$plain.class	#730
 programs/nothingunionbounds	same		
 programs/nullcasts	same		
 programs/nullobjectunbox	same		

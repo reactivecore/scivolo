@@ -76,12 +76,8 @@ impl Host {
 /// The name of erased type `e` in a signature, a class by its binary name.
 fn plain_name(e: &Erased) -> String {
     match e {
-        Erased::Prim(c) => {
-            let names = [('z', "Boolean"), ('c', "Char"), ('b', "Byte"), ('s', "Short"), ('i', "Int")];
-            let more = [('j', "Long"), ('f', "Float"), ('d', "Double")];
-            let name = names.iter().chain(&more).find(|(p, _)| p == c).map_or("Any", |(_, n)| n);
-            format!("scala.{name}")
-        }
+        Erased::Prim(p) => p.full_name.to_owned(),
+        Erased::RawPtr | Erased::RawSize => "scala.Any".to_owned(),
         Erased::Unit => "scala.runtime.BoxedUnit".to_owned(),
         Erased::Nothing => "scala.Nothing".to_owned(),
         Erased::Null => "scala.Null".to_owned(),

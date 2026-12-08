@@ -4,35 +4,21 @@
 
 use super::any_members::{class_type, method};
 use super::builtin::synthetic;
+use super::defn::{PrimitiveClass, UNIT_NAME};
 use super::{Kind, SymbolId, Universe};
 use crate::tags::{FINAL, MUTABLE, OBJECT, STATIC};
 use crate::types::{Type, TypeId};
 use names::nme;
 
-/// The primitive types with a `*Ref` class.
-const REFS: [&str; 8] = ["Boolean", "Byte", "Char", "Double", "Float", "Int", "Long", "Short"];
-
-/// The primitive types and their box classes, of `BoxesRunTime`'s `boxTo*` methods.
-const BOXES: [(&str, &str); 8] = [
-    ("Boolean", "Boolean"),
-    ("Char", "Character"),
-    ("Byte", "Byte"),
-    ("Short", "Short"),
-    ("Int", "Integer"),
-    ("Long", "Long"),
-    ("Float", "Float"),
-    ("Double", "Double"),
-];
-
 pub fn enter(u: &mut Universe, object: SymbolId) {
     let Some(runtime) = u.package("scala.runtime") else { return };
     let object = u.types.intern(Type::Sym(None, object));
-    let int = class_type(u, "scala", "Int");
+    let int = class_type(u, "scala", PrimitiveClass::INT.name);
     if let Some((_, statics)) = java_class(u, runtime, "Statics", object) {
-        let long = class_type(u, "scala", "Long");
-        let float = class_type(u, "scala", "Float");
-        let double = class_type(u, "scala", "Double");
-        let unit = class_type(u, "scala", "Unit");
+        let long = class_type(u, "scala", PrimitiveClass::LONG.name);
+        let float = class_type(u, "scala", PrimitiveClass::FLOAT.name);
+        let double = class_type(u, "scala", PrimitiveClass::DOUBLE.name);
+        let unit = class_type(u, "scala", UNIT_NAME);
         let two = [(nme::X_0, int), (nme::X_1, int)];
         for name in ["mix", "mixLast", "finalizeHash"] {
             method(u, statics, name, &two, int, &[]);
@@ -45,8 +31,9 @@ pub fn enter(u: &mut Universe, object: SymbolId) {
         method(u, statics, nme::RELEASE_FENCE, &[], unit, &[]);
     }
     if let Some((_, statics)) = java_class(u, runtime, "BoxesRunTime", object) {
-        for (primitive, boxed) in BOXES {
-            let (value, boxed_type) = (class_type(u, "scala", primitive), class_type(u, "java.lang", boxed));
+        for p in PrimitiveClass::ALL {
+            let boxed = p.boxed_simple_name();
+            let (value, boxed_type) = (class_type(u, "scala", p.name), class_type(u, "java.lang", boxed));
             method(u, statics, &format!("boxTo{boxed}"), &[(nme::X_0, value)], boxed_type, &[]);
         }
     }
@@ -56,8 +43,10 @@ pub fn enter(u: &mut Universe, object: SymbolId) {
         u.infos.insert(unit, info);
     }
     let string = class_type(u, "java.lang", "String");
+    let mut refs = PrimitiveClass::ALL.map(|p| p.name);
+    refs.sort();
     for prefix in ["", "Volatile"] {
-        for primitive in REFS {
+        for primitive in refs {
             let name = format!("{prefix}{primitive}Ref");
             let Some((class, module)) = java_class(u, runtime, &name, object) else { continue };
             let elem = class_type(u, "scala", primitive);

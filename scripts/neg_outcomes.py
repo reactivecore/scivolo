@@ -5,7 +5,9 @@ without a position; `// anypos-error`: anywhere), as dotty's test runner require
 with errors only at markers, but fewer; `errors elsewhere`; `refused` for a construct scivolo-jvm
 does not support; `accepted`; `skipped` for an option or a `//> using` directive scivolo-jvm does
 not take, warnings as errors or another compiler's source; `crashed`; `timeout` (over the time
-limit, or out of memory).
+limit, or out of memory). An accepted test listed in tests/neg-oracle/accepted.tsv gets the outcome
+of its row there (LISTED), its reason as detail. A row is (outcome, detail, kind), the kind that of
+a `refused` test's typer refusal (`typer::RefusalKind::name`), else empty.
 """
 import collections
 import re
@@ -19,11 +21,13 @@ FATAL = "the typer does not support warnings under -Werror or -Wconf"
 OUT_OF_MEMORY = "Out of heap space"
 NO_OPTION = re.compile(r"the typer does not support (option `.*`|`//> using .*`)")
 COMPARED_DETAILS = ("missing errors", "errors elsewhere")
+LISTED = ("missing warning error", "deferred", "dotty limit")
 
 
 class Compiled(NamedTuple):
     """One run of scivolo-jvm: its exit code (None on timeout), its error output, and its errors as
-    the key of their marker, (file name, line) or NOPOS, with their message, and its refusals."""
+    the key of their marker, (file name, line) or NOPOS, with their message, and its refusals as
+    (message, kind)."""
     code: Optional[int]
     stderr: str
     errors: list
@@ -46,7 +50,7 @@ def problems(report, texts):
     for row in report.split("\n"):
         if not row.startswith("problem\terror\t"):
             continue
-        _, _, source, line, _, offset, _, code, message = row.split("\t")
+        _, _, source, line, _, offset, _, code, message, *kind = row.split("\t")
         name = Path(source).name
         if line:
             text = texts.get(name, "")
@@ -55,7 +59,7 @@ def problems(report, texts):
         elif code:
             errors.append((NOPOS, message))
         else:
-            refusals.append(message)
+            refusals.append((message, "".join(kind)))
     return errors, refusals
 
 
@@ -80,51 +84,83 @@ def unmatched(expected, found):
 
 
 def classify(expected, runs):
-    """The outcome and detail of a test with markers `expected` compiled by `runs`."""
+    """The row of a test with markers `expected` compiled by `runs`."""
     if any(r.code is None or OUT_OF_MEMORY in r.stderr for r in runs):
-        return "timeout", ""
+        return "timeout", "", ""
     if crash := next((r for r in runs if r.code not in (0, 1)), None):
         m = re.search(r"panicked at [^:]+:\d+:\d+:\s*(.*)", crash.stderr)
-        return "crashed", plain(m[1]) if m else f"exit code {crash.code}"
+        return "crashed", plain(m[1]) if m else f"exit code {crash.code}", ""
 
     refusals = [m for r in runs for m in r.refusals]
-    if skipped := next(filter(None, map(NO_OPTION.search, refusals)), None):
-        return "skipped", plain(skipped[1])
-    if FATAL in refusals:
-        return "skipped", "warnings as errors"
+    texts = [text for text, _ in refusals]
+    if skipped := next(filter(None, map(NO_OPTION.search, texts)), None):
+        return "skipped", plain(skipped[1]), ""
+    if FATAL in texts:
+        return "skipped", "warnings as errors", ""
     if refusals:
-        return "refused", plain(refusals[0])
+        return "refused", plain(refusals[0][0]), refusals[0][1]
     errors = [e for r in runs for e in r.errors]
     if not errors:
-        return "accepted", ""
+        return "accepted", "", ""
 
     messages = dict(reversed(errors))
     missing, extra = unmatched(expected, collections.Counter(key for key, _ in errors))
     if extra:
         key = min(extra, key=shown)
-        return "errors elsewhere", f"{shown(key)} {plain(messages[key])}"
+        return "errors elsewhere", f"{shown(key)} {plain(messages[key])}", ""
     if missing:
-        return "missing errors", " ".join(sorted(map(shown, missing.elements())))[:DETAIL]
-    return "passed", ""
+        return "missing errors", " ".join(sorted(map(shown, missing.elements())))[:DETAIL], ""
+    return "passed", "", ""
+
+
+def relabel(rows, listed):
+    """Gives each accepted test of `rows` with a row (outcome, reason) in `listed` that outcome and
+    the reason as detail; returns the tests of `rows` still accepted and the listed tests of `rows`
+    that are not accepted."""
+    stale = sorted(n for n in listed.keys() & rows.keys() if rows[n][0] != "accepted")
+    for n in listed.keys() & rows.keys() - set(stale):
+        rows[n] = (*listed[n], "")
+    return sorted(n for n, (o, *_) in rows.items() if o == "accepted"), stale
+
+
+def refusing_phase(outcome, detail):
+    """The phase that refused a `refused` test with `detail`, as its refusal names it (`typer`,
+    `lowering`, `JVM backend`), `other` for another text; empty for another outcome."""
+    if outcome != "refused":
+        return ""
+    m = re.match(r"the (.+?) does not support ", detail)
+    return m[1] if m else "other"
+
+
+def results_tsv(rows):
+    """The text of results.tsv: test, outcome, detail, refusing phase and refusal kind of each of
+    `rows`."""
+    return "".join(f"{n}\t{o}\t{d}\t{refusing_phase(o, d)}\t{k}\n" for n, (o, d, k) in sorted(rows.items()))
+
+
+def refusal_counts(rows):
+    """Counts the refused tests of `rows` by (refusing phase, refusal kind, refusal text)."""
+    return collections.Counter((refusing_phase(o, d), k, d) for o, d, k in rows.values() if o == "refused")
 
 
 def baseline_rows(text):
-    """The (outcome, detail) of each test of a results.tsv `text` by name."""
-    return {name: (outcome, detail) for name, outcome, detail in (l.split("\t") for l in text.splitlines() if l)}
+    """The row of each test of a results.tsv `text` by name."""
+    rows = (l.split("\t") + ["", ""] for l in text.splitlines() if l)
+    return {name: (outcome, detail, kind) for name, outcome, detail, _, kind, *_ in rows}
 
 
 def compared(row):
-    """The part of a row (outcome, detail) or None that the baseline check compares: the outcome, and
-    the detail of COMPARED_DETAILS."""
+    """The part of a row or None that the baseline check compares: the outcome, and the detail of
+    COMPARED_DETAILS."""
     if row is None:
         return None
-    outcome, detail = row
+    outcome, detail, _ = row
     return outcome, detail if outcome in COMPARED_DETAILS else ""
 
 
 def timed_out(rows, before):
     """The names of the tests that timed out in `rows` but not in the rows `before`."""
-    return {n for n, (o, _) in rows.items() if o == "timeout" and before.get(n, ("",))[0] != "timeout"}
+    return {n for n, (o, *_) in rows.items() if o == "timeout" and before.get(n, ("",))[0] != "timeout"}
 
 
 def changed(rows, before):

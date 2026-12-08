@@ -6,9 +6,8 @@
 use super::reachability::unreachable_case;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
-use crate::defn::BOXED;
 use syntax::source::Offset;
-use tasty::{PRIMITIVE_VALUE_CLASSES, SymbolId, Type, TypeId};
+use tasty::{SymbolId, Type, TypeId};
 
 /// The classes whose type tests erasure makes runtime calls, which it does not check.
 const TUPLE_TESTS: [&str; 3] = ["scala.Tuple", "scala.NonEmptyTuple", "scala.*:"];
@@ -76,11 +75,11 @@ impl Typer<'_> {
         if !found.iter().any(|&f| self.is_sensical_class(f, test, unboxed)) {
             return false;
         }
-        if !is_primitive(self, test) {
+        if !self.u.is_primitive_value_class(test) {
             return true;
         }
         if let [Some(f)] = *found
-            && is_primitive(self, f)
+            && self.u.is_primitive_value_class(f)
         {
             return true;
         }
@@ -109,7 +108,7 @@ impl Typer<'_> {
         let serializable = self.defn.java_serializable(self.u).ok();
         self.u.is_class(found)
             && self.u.is_class(test)
-            && is_primitive(self, test) == is_primitive(self, found)
+            && self.u.is_primitive_value_class(test) == self.u.is_primitive_value_class(found)
             && !self.is_derived_value_class(found)
             && !self.is_derived_value_class(test)
             && Some(test) != serializable
@@ -150,20 +149,14 @@ impl Typer<'_> {
 
     /// The class boxing the values of primitive value class `c`.
     fn boxed_class(&mut self, c: SymbolId) -> Option<SymbolId> {
-        let name = self.u.full_name(c);
-        let (_, boxed) = BOXED.iter().find(|(p, _)| *p == name)?;
-        self.resolve_full_name(boxed, true)
+        let boxed = self.u.boxed_class_name(c)?;
+        self.resolve_full_name(&boxed, true)
     }
 
     /// The type boxing the values of `t` if it is a primitive value type.
     fn boxed_type(&mut self, t: TypeId) -> Option<TypeId> {
-        let c = self.u.class_symbol(t).filter(|&c| is_primitive(self, c))?;
+        let c = self.u.class_symbol(t).filter(|&c| self.u.is_primitive_value_class(c))?;
         let boxed = self.boxed_class(c)?;
         Some(crate::defn::type_ref(self.u, boxed))
     }
-}
-
-/// Whether `c` is a primitive value class (dotty's `isPrimitiveValueClass`).
-fn is_primitive(t: &Typer<'_>, c: SymbolId) -> bool {
-    PRIMITIVE_VALUE_CLASSES.contains(&t.u.full_name(c).as_str())
 }

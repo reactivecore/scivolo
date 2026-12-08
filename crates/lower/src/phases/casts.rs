@@ -15,9 +15,8 @@ use typer::tpd::{TNodeId, Tree};
 /// `t.asInstanceOf[T]` for the type `T` erasing to `to`, a primitive array first made an array of
 /// references by `ScalaRunTime.toObjectArray` where one is expected (dotty's `Erasure.Boxing.cast`).
 pub fn cast(l: &mut Lower, t: TNodeId, to: &Erased) -> TNodeId {
-    let prim = |e: &Erased| matches!(e, Erased::Prim(_));
     let t = match (super::adapt::erased_type(l, t), to) {
-        (Erased::Array(e), Erased::Array(p)) if prim(&e) && !prim(p) => {
+        (Erased::Array(e), Erased::Array(p)) if e.is_primitive() && !p.is_primitive() => {
             let module = l.scala_run_time().expect("`ScalaRunTime`");
             let class = l.u.module_class(module).expect("ScalaRunTime's class");
             let method = l.u.decls_named(class, nme::TO_OBJECT_ARRAY);
@@ -41,13 +40,8 @@ pub fn type_of(l: &mut Lower, e: &Erased) -> TypeId {
             let array = l.u.class_ref(tasty::defn::ARRAY);
             l.u.intern_applied(array, &[elem])
         }
-        Erased::Prim('R') => l.u.class_ref("scala.scalanative.runtime.RawPtr"),
-        Erased::Prim('w') => l.u.class_ref("scala.scalanative.runtime.RawSize"),
-        Erased::Prim(c) => {
-            let p = l.primitive(*c).expect("a primitive letter").module;
-            let class = l.u.module_class(p).expect("a primitive's object class");
-            let name = l.u.full_name(class);
-            l.u.class_ref(name.trim_end_matches('$'))
+        Erased::Prim(_) | Erased::RawPtr | Erased::RawSize => {
+            l.u.class_ref(e.primitive_full_name().expect("a primitive's class"))
         }
         Erased::Class(name) => match class_named(l, name) {
             Some(c) => type_ref(l.u, c),

@@ -116,12 +116,13 @@ impl Options {
         release.map_or(Ok(checked), |release| Err(format!("{} {release}", JAVA_OUTPUT_VERSION[0])))
     }
 
-    /// Determines the warnings a run shows: `diags` unless `-nowarn` is given, after dotty's
-    /// warnings about the options.
+    /// Determines the warnings a run shows: those of `diags` dotty's reporter shows
+    /// (`Diagnostics::unique`) unless `-nowarn` is given, after dotty's warnings about the options.
     pub fn shown_warnings(&self, diags: Diagnostics) -> Diagnostics {
         match self.config.warnings.nowarn {
             true => Diagnostics::default(),
             false => {
+                let diags = Diagnostics { items: diags.unique().into_iter().cloned().collect() };
                 let diags = with_wconf_warning(diags, self.wconf_warning.clone());
                 with_deprecations(diags, self.deprecations.clone())
             }
@@ -327,5 +328,15 @@ mod tests {
         assert_eq!(refusal(&["-Werror"], &warnings), Some(super::WERROR));
         assert_eq!(refusal(&["-Wconf:any:e"], &warnings), Some(super::UNSUPPORTED_FATAL_WARNINGS));
         assert_eq!(refusal(&["-Werror", "-Wconf:any:s"], &warnings), Some(super::UNSUPPORTED_FATAL_WARNINGS));
+    }
+
+    #[test]
+    fn shows_one_of_two_warnings_at_one_position() {
+        let mut warnings = Diagnostics::default();
+        warnings.warning_at(4, 6, 4, "The identifier `a` should not contain `$`");
+        warnings.warning_at(4, 6, 4, "The identifier `a` should not contain `$`");
+        warnings.warning_at(7, 8, 7, "other");
+        let shown = Options::checked(&[]).unwrap().shown_warnings(warnings);
+        assert_eq!(shown.items.len(), 2);
     }
 }

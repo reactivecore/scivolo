@@ -36,7 +36,7 @@ impl TreePickler<'_> {
             p.tree(expr)?;
             for &sel in &selectors {
                 let T::ImportSelector { imported, renamed, bound } = *p.tpd.tree(sel) else {
-                    return Err("an import selector of another kind");
+                    return Err("an import selector of another kind".into());
                 };
                 p.selector(IMPORTED, imported)?;
                 if let Some(r) = renamed.filter(|&r| matches!(p.tpd.tree(r), T::Ident { .. })) {
@@ -53,7 +53,7 @@ impl TreePickler<'_> {
 
     fn selector(&mut self, tag: u8, id: TNodeId) -> Result<(), Refusal> {
         let T::Ident { name } = *self.tpd.tree(id) else {
-            return Err("an import selector that is not a name");
+            return Err("an import selector that is not a name".into());
         };
         self.buf.register_tree(self.tree_key(id));
         self.byte(tag);

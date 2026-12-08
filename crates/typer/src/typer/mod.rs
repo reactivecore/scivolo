@@ -28,7 +28,7 @@ pub(crate) mod avoid;
 mod avoid_captures;
 mod avoid_wildcards;
 mod base_completion;
-mod bean_properties;
+pub(crate) mod bean_properties;
 mod by_name_repeated;
 mod call_types;
 mod callee_types;
@@ -234,6 +234,7 @@ mod refinement_members;
 mod refinement_scope;
 mod refl_supplier;
 mod refusal;
+mod refusal_errors;
 mod reordered_args;
 mod repeated;
 mod report;
@@ -443,7 +444,7 @@ pub struct Typer<'a> {
     /// The first construct outside the subset, and where.
     pub unsupported: Option<Recorded>,
     /// The first construct outside the subset of the latest implicit attempt undone for it.
-    pub undone_unsupported: Option<String>,
+    pub undone_unsupported: Option<Recorded>,
     /// The code of `typeChecks` being typed, and the number of diagnostics at its first construct
     /// outside the subset.
     pub checked_code: Option<(NodeId, Option<usize>)>,
@@ -677,7 +678,7 @@ impl<'a> Typer<'a> {
         let adapted = self.structural_call(adapted, inner);
         self.locked_vars = locked;
         if let Err(what) = self.reinterpolate((tree, adapted), pt, vars) {
-            self.unsupported(id, what.text);
+            self.unsupported(id, what);
         }
         self.u.set_comparison_owner(outer);
         self.u.set_null_mode(outer_nulls);

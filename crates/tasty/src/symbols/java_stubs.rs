@@ -3,6 +3,7 @@
 
 use super::any_members::{class_type, method};
 use super::builtin::synthetic;
+use super::defn::PrimitiveClass;
 use super::{Kind, SymbolId, Universe};
 use crate::tags::{ABSTRACT, PROTECTED};
 use crate::types::Type;
@@ -18,7 +19,7 @@ pub fn enter(u: &mut Universe, object: SymbolId) {
     u.loaders.java_stubs.insert(number);
     let parent = class_type(u, "java.lang", "Number");
     u.parents.insert(number, vec![parent]);
-    let boolean = class_type(u, "scala", "Boolean");
+    let boolean = class_type(u, "scala", PrimitiveClass::BOOLEAN.name);
     let object = u.types.intern(Type::Sym(None, object));
     let this = u.types.intern(Type::Sym(None, number));
     method(u, number, nme::CONSTRUCTOR, &[], this, &[]);

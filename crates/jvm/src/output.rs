@@ -4,7 +4,7 @@ use jvmgen::ClassBytes;
 use std::collections::HashMap;
 use std::path::Path;
 use syntax::diag::Diagnostics;
-use syntax::source::SourceFile;
+use syntax::source::{SourceFile, Sources};
 use typer::semanticdb::{self, Occurrences, Settings};
 
 /// Writes `entries` into the jar or directory `out`, the jar's manifest naming `main_class`. The
@@ -33,25 +33,27 @@ pub fn write(
 }
 
 /// Writes the SemanticDB file of each of `sources` with its occurrences, the last of `found`
-/// named after it, as `settings` ask, under the output directory `out` unless they name a target;
-/// none into a jar `out` (dotty's `ExtractSemanticDB`).
+/// named after it, and its diagnostics among the run's shown `warnings`, as `settings` ask, under
+/// the output directory `out` unless they name a target; none into a jar `out` (dotty's
+/// `ExtractSemanticDB` and `AppendDiagnostics`).
 pub fn write_semanticdb(
     sources: &[SourceFile],
-    mut found: Vec<Occurrences>,
+    (mut found, warnings): (Vec<Occurrences>, &Diagnostics),
     settings: &Settings,
     out: &Path,
 ) -> Result<(), String> {
     if settings.target.is_none() && out.extension().is_some_and(|e| e == "jar") {
         return Ok(());
     }
-    for source in sources {
+    let diagnostics = semanticdb::diagnostics_by_source(warnings, &Sources::new(sources)?);
+    for (source, diagnostics) in sources.iter().zip(&diagnostics) {
         let last = found.iter().rposition(|o| o.file == source.name);
         let occurrences = last.map(|i| std::mem::take(&mut found[i])).unwrap_or_default();
         let path = semanticdb::file_path(&source.name, settings, out);
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| format!("creating {dir:?}: {e}"))?;
         }
-        let bytes = semanticdb::TextDocument::of(source, occurrences, settings).bytes();
+        let bytes = semanticdb::TextDocument::of(source, occurrences, diagnostics, settings).bytes();
         std::fs::write(&path, bytes).map_err(|e| format!("writing {path:?}: {e}"))?;
     }
     Ok(())

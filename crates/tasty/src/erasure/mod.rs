@@ -27,14 +27,16 @@ use crate::types::{Type, TypeId};
 use crate::{Kind, SymbolId, Universe, defn};
 pub use applied::ARRAY_OF_ITSELF;
 pub use signatures::{MatchDegree, ParamSig, match_degree};
-pub use special::PRIMITIVE_VALUE_CLASSES;
 
 /// An erased type as Scala Native's backend sees it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Erased {
-    /// A primitive, by its mangled letter: `z c b s i j f d`, and Scala Native's raw pointer `R`
-    /// and raw size `w`.
-    Prim(char),
+    /// A primitive value class other than `Unit`.
+    Prim(&'static defn::PrimitiveClass),
+    /// Scala Native's raw pointer `RawPtr`.
+    RawPtr,
+    /// Scala Native's raw size `RawSize`.
+    RawSize,
     Unit,
     Nothing,
     Null,
@@ -95,7 +97,7 @@ impl Universe {
             },
             Type::TermRef(p, n) => match self.resolve_ref(t) {
                 Some(s) => self.erase_member(p, s),
-                None => match self.term_refinement_named(p, n) {
+                None => match self.refinement_or_bound_named(p, n) {
                     Some(info) => match *self.ty(info) {
                         Type::ByName(r) => self.erase(r),
                         _ => self.erase(info),

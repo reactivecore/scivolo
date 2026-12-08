@@ -116,7 +116,7 @@ pub fn dump_with(
             p.s.diags.items.extend(typed.diags.items.iter().cloned());
             diagnostics(&p.s.diags, &mut b);
         }
-        Err(Fallback::Unsupported { at, what }) => {
+        Err(Fallback::Unsupported { at, what, .. }) => {
             let at = if at.exists() { at.point().to_string() } else { "-".into() };
             writeln!(b, "== unsupported {what} @ {at}").unwrap();
         }
@@ -140,6 +140,9 @@ fn diagnostics(diags: &Diagnostics, b: &mut String) {
     for d in diags.unique() {
         let kind = if d.level == Level::Error { "E" } else { "W" };
         writeln!(b, "== {kind} {} {}", d.pos(), quote(&to_utf16(&d.message))).unwrap();
+        if let Some(id) = d.id.filter(|_| d.level == Level::Error) {
+            writeln!(b, "== C E{:03}", id.code as u32).unwrap();
+        }
     }
 }
 

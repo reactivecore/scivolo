@@ -15,7 +15,6 @@ pub(super) mod singletons;
 
 use super::adapt::erased_type;
 use super::casts::type_of;
-use crate::definitions::{boxed_class, primitive_class_name};
 use crate::{Lower, Result, unsupported};
 use syntax::ast::Span;
 use tasty::{Erased, Type};
@@ -104,7 +103,7 @@ fn type_test(
     }
     let test = l.u.erase_boxed(target).boxing_unit();
     if is_singleton_class(l, dealiased)
-        || !matches!(test, Erased::Class(_) | Erased::Prim(_) | Erased::Array(_))
+        || !(matches!(test, Erased::Class(_) | Erased::Array(_)) || test.is_primitive())
     {
         return unsupported(span, "type tests of singletons, Null or Nothing");
     }
@@ -131,7 +130,7 @@ fn is_instance_of(
 ) -> Result<TNodeId> {
     let widened = l.u.widen(l.tpd.tpe(expr));
     let found = match l.u.erase_boxed(widened) {
-        Erased::Prim(c) => Some(c),
+        e if e.is_primitive() => Some(e),
         Erased::Class(_) | Erased::Array(_)
             if matches!(erased_type(l, expr), Erased::Class(_) | Erased::Array(_) | Erased::Value(..)) =>
         {
@@ -142,7 +141,7 @@ fn is_instance_of(
     };
     let expr_tpe = l.tpd.tpe(expr);
     let test_tpe = type_of(l, &test);
-    let boxed = found.and_then(boxed_class).map(|b| l.u.class_ref(b));
+    let boxed = found.as_ref().and_then(Erased::primitive_class).map(|p| l.u.class_ref(p.boxed));
     let array = matches!(test, Erased::Array(_));
     if in_match && !array && conforms_to_test(l, boxed.unwrap_or(expr_tpe), test_tpe) {
         if found.is_some() {
@@ -166,17 +165,19 @@ fn is_instance_of(
     if !super::sensical::sensical(l, expr_tpe, &test, unboxed) {
         return Ok(constant(l, expr, false));
     }
-    if let (Erased::Prim(c), Some(f)) = (&test, found) {
-        let name = |p: char| primitive_class_name(p).unwrap_or_default();
-        if !super::sensical::might_be_subtype_at_runtime(l, &name(*c), &name(f)) {
-            return Ok(constant(l, expr, *c == f));
+    if let Some(f) = &found
+        && test.is_primitive()
+    {
+        let name = |e: &Erased| e.primitive_class().map_or("", |p| p.full_name);
+        if !super::sensical::might_be_subtype_at_runtime(l, name(&test), name(f)) {
+            return Ok(constant(l, expr, test == *f));
         }
     }
-    if found.is_some() && !matches!(test, Erased::Class(_) | Erased::Prim(_)) {
+    if found.is_some() && !(matches!(test, Erased::Class(_)) || test.is_primitive()) {
         return unsupported(span, "type tests of primitive values");
     }
-    if let Erased::Prim(c) = test {
-        let boxed = boxed_class(c).expect("a primitive's box class");
+    if test.is_primitive() {
+        let boxed = test.primitive_class().expect("a primitive's box class").boxed;
         return is_instance_of(l, expr, Erased::Class(boxed.into()), &test, in_match, span);
     }
     let tested = type_of(l, &test);

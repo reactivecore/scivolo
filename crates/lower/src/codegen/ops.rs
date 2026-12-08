@@ -5,8 +5,8 @@
 //! and `ty`).
 
 use super::Gen;
-use crate::definitions::boxed_class;
 use nir::{Inst, Op, Type, TypeId, Val, ValId};
+use tasty::defn::PrimitiveClass;
 
 impl Gen<'_, '_> {
     /// `let %n = op`, with the current unwind edge; the value `%n`.
@@ -77,8 +77,8 @@ impl Gen<'_, '_> {
                 if let Some(t) = super::externs::unboxed(class).filter(|_| !class.starts_with("java.")) {
                     return self.ty(t);
                 }
-                let letter = "zcbsijfd".chars().find(|&c| boxed_class(c) == Some(class));
-                self.erased(&tasty::Erased::Prim(letter.expect("the class of a boxed primitive")))
+                let p = PrimitiveClass::of_boxed(class).expect("the class of a boxed primitive");
+                self.erased(&tasty::Erased::Prim(p))
             }
             Op::Extract { aggr, ref indexes } => {
                 let mut ty = self.val_ty(aggr);

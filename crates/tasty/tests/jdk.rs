@@ -130,6 +130,19 @@ fn nested_jdk_classes_are_members_of_the_module_class() {
 }
 
 #[test]
+fn nested_jdk_classes_in_javalib_parents_are_members_of_the_module_class() {
+    let Some(mut u) = with_jdk_21() else { return };
+    let map = class(&mut u, "java.util", "AbstractMap$");
+    let entry =
+        u.decls_named(map, "SimpleEntry").into_iter().find(|&c| u.symbol(c).kind == Kind::Class).unwrap();
+    let entry_params =
+        "java.util.AbstractMap$.this.SimpleEntry.this.K, java.util.AbstractMap$.this.SimpleEntry.this.V";
+    let parents =
+        ["java.lang.Object", &format!("java.util.Map$.Entry[{entry_params}]"), "scala.package.Serializable"];
+    assert_eq!(shown_parents(&mut u, entry), parents);
+}
+
+#[test]
 fn extern_objects_are_marked() {
     let Some(mut u) = with_javalib() else { return };
     let net = u.package("java.net").unwrap();
@@ -217,7 +230,8 @@ const JAVALIB_PARENTS_DIFFER: [&str; 20] = [
 const ROOTS: [&str; 4] = ["java/lang/Object", "scala/Any", "scala/AnyRef", "scala/Matchable"];
 
 /// With JDK 21, each top-level javalib class public in it has the base classes of its class file;
-/// those of `JAVALIB_PARENTS_DIFFER` take the class file's parents, the others keep javalib's.
+/// those of `JAVALIB_PARENTS_DIFFER` take the class file's parents, the others keep javalib's, a
+/// nested JDK class `O.C` among them as a member of `O`'s module class.
 #[test]
 fn javalib_classes_have_the_base_classes_of_jdk_21() {
     let (Some(mut plain), Some(mut u)) = (with_javalib(), with_jdk_21()) else { return };
@@ -227,7 +241,8 @@ fn javalib_classes_have_the_base_classes_of_jdk_21() {
         let internal = u.jdk_class_of(c).unwrap().name.clone();
         assert_eq!(library_bases(&mut u, c), jdk_bases(&u, internal), "{pkg}.{name}");
         let without = class(&mut plain, &pkg, &name);
-        if shown_parents(&mut u, c) != shown_parents(&mut plain, without) {
+        let kept: Vec<String> = shown_parents(&mut u, c).iter().map(|p| p.replace("$.", ".")).collect();
+        if kept != shown_parents(&mut plain, without) {
             differ.push(format!("{pkg}.{name}"));
         }
     }

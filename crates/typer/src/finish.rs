@@ -5,10 +5,10 @@ use crate::inlining::Lent;
 use crate::pickle::Pickled;
 use crate::sbt::{Dependencies, ExtractApi, ExtractDependencies};
 use crate::tpd::TNodeId;
-use crate::{Fallback, Typed, Units};
+use crate::{Fallback, Recorded, Typed, Units};
 use crate::{SourceFiles, Typer};
 use syntax::ast::Span;
-use syntax::diag::{Diagnostic, Diagnostics, Level};
+use syntax::diag::{Diagnostic, Diagnostics, Level, Phase};
 
 /// Adds the synthetic members of the classes of typed unit `root` of files `SourceFiles` (dotty's
 /// `SyntheticMembers` as PostTyper runs it), on Scala.js also the exporters of `PrepJSInterop`
@@ -65,6 +65,7 @@ impl Units {
             self.note(&mut typer);
         }
         typer.report_post_typer_errors(typed_diags);
+        let expanding = self.refused.len();
         let expanded = (!self.typer_only).then(|| self.expand(&mut typer, (typed, files), &mut pickles));
         typer.report_post_typer_errors(typed_diags);
         typer.report_refchecks_errors();
@@ -78,20 +79,23 @@ impl Units {
         self.note(&mut typer);
         self.syms = std::mem::take(&mut typer.syms);
         self.syms.end_unit(typer.u);
+        typer.report_refusal_errors(&mut self.refused, expanding);
         if self.errors_first && typer.diags.has_errors() {
             return Err(Fallback::Errors(typer.diags));
         }
-        if let Some((at, what)) = self.refused.first().cloned() {
+        if let Some(first) = self.refused.first().cloned() {
             if typer.diags.has_errors() {
                 self.errors = typer.diags;
             }
-            return Err(Fallback::Unsupported { at, what });
+            return Err(first.into());
         }
         if typer.diags.has_errors() {
             return Err(Fallback::Errors(typer.diags));
         }
         let mut diags = typer.diags;
         if !self.typer_only {
+            let late = typer.late.erasure.items.iter_mut();
+            late.filter(|d| d.phase == Phase::Typer).for_each(|d| d.phase = Phase::Erasure);
             diags.items.append(&mut typer.late.erasure.items);
         }
         let late = typer.late.refusals.take().and_then(|late| late.into_iter().next());
@@ -130,7 +134,7 @@ impl Units {
             match self.synthetic_members.map_or(Ok(None), |add| add(lent, root, &typer.files)) {
                 Ok(diags) => self.export_diags = diags,
                 Err((at, what)) => {
-                    typer.unsupported_at(at, &what);
+                    typer.unsupported_text_at(at, what);
                     self.note(typer);
                 }
             }
@@ -174,8 +178,9 @@ impl Units {
     /// The top-level trees among `files` of the files no refusal or type error lies in, none if a
     /// refusal or type error lies in no file, or there is no such file.
     fn kept_files(&self, typer: &Typer, files: &[TNodeId]) -> Option<Vec<TNodeId>> {
-        let in_file =
-            |&(at, _): &(Span, String)| (at.exists() && !at.is_in_other_source()).then(|| typer.file_of(at));
+        let in_file = |&Recorded { at, .. }: &Recorded| {
+            (at.exists() && !at.is_in_other_source()).then(|| typer.file_of(at))
+        };
         let mut refused = self.refused.iter().map(in_file).collect::<Option<Vec<usize>>>()?;
         let errors = typer.diags.items.iter().filter(|d| d.level == Level::Error);
         let error_file = |d: &Diagnostic| d.offset.map(|o| typer.files.file_at(o));

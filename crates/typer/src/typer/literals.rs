@@ -65,7 +65,8 @@ impl Typer<'_> {
                 {
                     let msg =
                         "Widening conversion from Int to Float loses precision.\nWrite `.toFloat` instead.";
-                    self.diags.warning(self.ast.span(id).point(), msg);
+                    let span = self.ast.span(id);
+                    self.diags.warning_at(span.start(), span.end(), span.point(), msg);
                 }
                 float.map(Constant::Float)
             }

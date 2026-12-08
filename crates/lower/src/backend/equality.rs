@@ -7,6 +7,7 @@
 
 use crate::{Backend, Lower, Result};
 use syntax::ast::constant::Constant;
+use tasty::defn::PrimitiveClass;
 use tasty::tags::FINAL;
 use tasty::{Erased, SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree};
@@ -144,17 +145,18 @@ fn singleton(l: &mut Lower, t: TNodeId) -> Option<TypeId> {
     singleton.then_some(tpe)
 }
 
-/// Determines the letter of `Long`, `Double` or `Float` and the boxed value if `t` boxes a value
-/// of that class, not of an alias of it, which `##` hashes with `Statics.longHash`, `doubleHash`
-/// or `floatHash` (dotty's `InterceptedMethods.poundPoundValue`, on `typeSymbol`).
-pub fn boxed_hashed(l: &mut Lower, t: TNodeId) -> Option<(char, TNodeId)> {
+/// Determines the class `Long`, `Double` or `Float` and the boxed value if `t` boxes a value of
+/// that class, not of an alias of it, which `##` hashes with `Statics.longHash`, `doubleHash` or
+/// `floatHash` (dotty's `InterceptedMethods.poundPoundValue`, on `typeSymbol`).
+pub fn boxed_hashed(l: &mut Lower, t: TNodeId) -> Option<(&'static PrimitiveClass, TNodeId)> {
     let Tree::Apply { fun, args } = *l.tpd.tree(t) else { return None };
     let &[value] = l.tpd.items(args) else { return None };
     let fun = l.tpd.sym(fun)?;
-    let primitive = "jdf".chars().find_map(|c| l.primitive(c).filter(|p| p.box_method == fun))?;
+    let hashed = [&PrimitiveClass::LONG, &PrimitiveClass::DOUBLE, &PrimitiveClass::FLOAT];
+    let primitive = hashed.into_iter().map(|p| l.primitive(p)).find(|p| p.box_method == fun)?;
     let tpe = l.u.widen(l.tpd.tpe(value));
     let class = l.u.class_symbol(tpe).filter(|_| l.u.dealias(tpe) == tpe)?;
-    (class == primitive.class).then_some((primitive.letter, value))
+    (class == primitive.class).then_some((primitive.entry, value))
 }
 
 /// Tells whether `t` is the literal `null`.

@@ -15,7 +15,7 @@ use tasty::Universe;
 use typer::inlining::Macros;
 use typer::timings::{Stage, Started, Timings};
 use typer::tpd::TNodeId;
-use typer::{Fallback, SourceUnit};
+use typer::{Fallback, Recorded, SourceUnit};
 
 /// The NIR files and warnings of `files` under settings `cfg`, each file's language imports
 /// added for it, typed together so that each sees the definitions of all, their macro calls
@@ -116,14 +116,14 @@ pub fn compile_attributed<R>(
     drop(ast);
     let mut typed = match typed {
         Ok(typed) => typed,
-        Err(Fallback::Unsupported { what, at }) => {
+        Err(Fallback::Unsupported { what, at, kind }) => {
             let all = match typer.refused.is_empty() {
-                true => vec![(at, what)],
+                true => vec![Recorded { at, text: what, kind, error: None }],
                 false => std::mem::take(&mut typer.refused),
             };
-            let attributed = all.into_iter().map(|(at, what)| {
-                let what = format!("the typer does not support {what}{}", at_point(&sources, at));
-                let refusal = Refusal { warnings: warnings_of(&parsed), ..refused(what) };
+            let attributed = all.into_iter().map(|Recorded { at, text, kind, .. }| {
+                let what = format!("the typer does not support {text}{}", at_point(&sources, at));
+                let refusal = Refusal { warnings: warnings_of(&parsed), kind: Some(kind), ..refused(what) };
                 Attributed { refusal, files: file_at(&sources, at) }
             });
             let mut attributed: Vec<Attributed> = attributed.collect();
@@ -159,8 +159,8 @@ pub fn compile_attributed<R>(
         out
     };
     let trees = (&mut typed.tpd, &mut typed.diags);
-    let late = typed.late_refusal.take();
-    let waiting = crate::Waiting { refusal: late.clone(), export_diags: typed.export_diags.take() };
+    let waiting =
+        crate::Waiting { refusal: typed.late_refusal.take(), export_diags: typed.export_diags.take() };
     let unit = (typed.root, waiting);
     let lowered =
         crate::lower_trees_after_prep(u, trees, unit, (&mut names, &mut fresh), sources, (backend, generate));
@@ -170,9 +170,8 @@ pub fn compile_attributed<R>(
         return Err(type_errors(&typed.diags, errors_in));
     }
     let out = lowered.map_err(|e| {
-        let typer_refusal = late.as_ref().is_some_and(|(at, what)| e.at == *at && e.what == *what);
         let stage = match (in_backend, backend) {
-            _ if typer_refusal => "the typer",
+            _ if e.by_typer => "the typer",
             (true, crate::Backend::Jvm) => "the JVM backend",
             (true, crate::Backend::Js) => "the Scala.js backend",
             _ => "the lowering",

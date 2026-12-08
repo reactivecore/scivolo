@@ -196,7 +196,7 @@ impl Inlining<'_> {
     pub fn missing_summoned(&mut self, pt: TypeId, at: Span, span: Span) -> Result<TNodeId, Unsupported> {
         let ctx = self.search_ctx(pt, at, &[])?;
         if !self.outer_implicits.is_empty() {
-            return Err((span, NOT_FOUND).into());
+            return Err((span.focus(), NOT_FOUND).into());
         }
         if self.reported {
             return Err((span, "a second error in one inline expansion").into());
@@ -204,7 +204,7 @@ impl Inlining<'_> {
         let reported_at = if self.depth == 0 { span } else { self.outermost_span };
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
         if !self.host.missing_summoned(lent, pt, (reported_at, span), (ctx, self.checked)) {
-            return Err((span, NOT_FOUND).into());
+            return Err((span.focus(), NOT_FOUND).into());
         }
         self.reported = true;
         self.note_error_source(span);

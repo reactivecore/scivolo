@@ -73,7 +73,7 @@ impl TreePickler<'_> {
         }
         if self.mentions_method_type_params(first) {
             return Some(Err(
-                "a super accessor's annotation tree that refers to its method's type parameters",
+                "a super accessor's annotation tree that refers to its method's type parameters".into(),
             ));
         }
         Some(Ok(Some(first)))

@@ -3,12 +3,13 @@
 
 use crate::Lower;
 use syntax::ast::Span;
+use syntax::diag::Phase;
 use tasty::{Erased, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
-/// `expr.toX` for primitive `expr` of erased letter `from`, converted to primitive `to`, if the
+/// `expr.toX` for `expr` of erased primitive type `from`, converted to primitive `to`, if the
 /// class of `from` has that method (dotty's `primitiveConversion`).
-pub fn primitive_conversion(l: &mut Lower, expr: TNodeId, from: char, to: char) -> Option<TNodeId> {
+pub fn primitive_conversion(l: &mut Lower, expr: TNodeId, from: &Erased, to: &Erased) -> Option<TNodeId> {
     let method = conversion(l, from, to)?;
     if from == to {
         return None;
@@ -17,13 +18,12 @@ pub fn primitive_conversion(l: &mut Lower, expr: TNodeId, from: char, to: char) 
     Some(l.positioned(select))
 }
 
-/// The method `toX` of the class of primitive letter `from` converting to primitive `to`.
-fn conversion(l: &mut Lower, from: char, to: char) -> Option<SymbolId> {
-    let class = l.u.class_ref(&crate::definitions::primitive_class_name(from)?);
+/// The method `toX` of the class of erased primitive type `from` converting to primitive `to`.
+fn conversion(l: &mut Lower, from: &Erased, to: &Erased) -> Option<SymbolId> {
+    let class = l.u.class_ref(from.primitive_class()?.full_name);
     let class = l.u.class_symbol(class)?;
-    let target = crate::definitions::primitive_class_name(to)?;
-    let simple = target.rsplit('.').next()?;
-    l.u.decl(class, &format!("to{simple}")).ok()?.into_iter().next()
+    let target = to.primitive_class()?.name;
+    l.u.decl(class, &format!("to{target}")).ok()?.into_iter().next()
 }
 
 /// Whether erasure makes cast `t` a `ClassCastException` that drops its operand: a cast between
@@ -40,8 +40,8 @@ pub fn drops_operand(l: &mut Lower, t: TNodeId) -> bool {
         return false;
     }
     match (l.u.erase(widened), l.u.erase(target)) {
-        (Erased::Prim(a), Erased::Prim(b)) => a != b && conversion(l, a, b).is_none(),
-        (Erased::Unit, Erased::Prim(_)) => true,
+        (a, b) if a.is_primitive() && b.is_primitive() => a != b && conversion(l, &a, &b).is_none(),
+        (Erased::Unit, b) => b.is_primitive(),
         _ => false,
     }
 }
@@ -49,10 +49,10 @@ pub fn drops_operand(l: &mut Lower, t: TNodeId) -> bool {
 /// `throw new ClassCastException()` at `expr`, which it drops, with dotty's warning that the
 /// conversion from type `from` to primitive `to` fails (dotty's `primitiveConversion` without a
 /// `toX` method).
-pub fn failed_conversion(l: &mut Lower, expr: TNodeId, from: &str, to: char) -> TNodeId {
-    let to = crate::definitions::primitive_class_name(to).unwrap_or_default();
-    let to = to.trim_start_matches("scala.");
+pub fn failed_conversion(l: &mut Lower, expr: TNodeId, from: &str, to: &Erased) -> TNodeId {
+    let to = to.primitive_class().map_or("", |p| p.name);
     l.warnings.warning_unpositioned(format!("conversion from {from} to {to} will always fail at runtime."));
+    l.warnings.items.last_mut().into_iter().for_each(|d| d.phase = Phase::Erasure);
     let throw = class_cast_exception(l, None);
     let span = l.tpd.span(expr);
     l.with_span(throw, span)

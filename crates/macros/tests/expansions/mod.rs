@@ -63,7 +63,9 @@ fn run(jar: &str, from_tasty: bool, open: &[(&str, &str)]) -> Result<(), String>
 /// error, else the text around the first difference.
 fn difference(actual: &str, expected: &str) -> Option<String> {
     if expected.contains("\n== E ") {
-        let diagnostics = |s: &str| s.lines().filter(|l| l.starts_with("== ")).collect::<Vec<_>>().join("\n");
+        let codes = expected.contains("\n== C ");
+        let shown = |l: &&str| l.starts_with("== ") && (codes || !l.starts_with("== C "));
+        let diagnostics = |s: &str| s.lines().filter(shown).collect::<Vec<_>>().join("\n");
         let (ours, dotty) = (diagnostics(actual), diagnostics(expected));
         return (ours != dotty).then(|| format!("diagnostics differ\n  dotty: {dotty}\n  ours:  {ours}"));
     }

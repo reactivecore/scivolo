@@ -24,8 +24,7 @@ pub fn check_super_accessors(l: &Lower, pickles: &[Pickled]) -> lower::Result<()
         .filter_map(|a| Some((l.u.symbol(a).owner?, l.u.symbol(a).name.clone())))
         .collect();
     if made.len() != pickled.len() || made.iter().any(|a| !pickled.contains(a)) {
-        let what = "super accessors the TASTy lacks".to_owned();
-        return Err(Unsupported { at: Span::NONE, what });
+        return Err(Unsupported::new(Span::NONE, "super accessors the TASTy lacks"));
     }
     Ok(())
 }
@@ -38,7 +37,7 @@ pub fn check_native_references(l: &mut Lower, cf: &ClassFile, at: Span) -> lower
         Some(name) => {
             let what =
                 format!("Scala Native's `{}` without its jar on the class path", name.replace('/', "."));
-            Err(Unsupported { at, what })
+            Err(Unsupported::new(at, what))
         }
         None => Ok(()),
     }

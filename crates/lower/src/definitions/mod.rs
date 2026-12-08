@@ -24,7 +24,10 @@ pub use defined::symbol;
 use defined::{java_class, java_static};
 pub use equality::Equality;
 pub use field_updaters::{FieldPtr, FieldUpdaters};
-pub use interfaces::{procedure, specialized, specialized_applies, specialized_apply};
+pub use interfaces::{
+    FUNCTION_RESULTS, FUNCTION1_PARAMS, FUNCTION2_PARAMS, procedure, specialized, specialized_applies,
+    specialized_apply,
+};
 pub use known::Known;
 pub use lazy_vals::{LazyVals, NativeCas, VarHandles};
 pub use monitors::Monitors;
@@ -32,12 +35,13 @@ use names::nme;
 pub use native_var_handles::NativeVarHandles;
 pub use partial_functions::PartialFunctions;
 pub use patmat::Patmat;
-pub use primitives::{PRIMITIVES, Primitive, boxed_class, primitive_class_name};
+pub use primitives::Primitive;
 pub use refs::{Ref, ref_class};
 pub use resolved::Serialization;
 pub use sequences::Sequences;
 use std::sync::OnceLock;
 pub use strings::Strings;
+use tasty::defn::PrimitiveClass;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 pub use tuples::{has_specialized_tuple, specialized_accessor, specialized_tuple_ctor, tuple_tags};
 
@@ -67,7 +71,7 @@ pub struct Definitions {
     pub boxed_unit_method: Option<SymbolId>,
     /// dotty's `<special-ops>.throw`.
     pub throw: SymbolId,
-    primitives: [Option<Primitive>; 8],
+    primitives: [Option<Primitive>; PrimitiveClass::ALL.len()],
     equality: Option<Equality>,
     strings: Option<Strings>,
     patmat: Option<Patmat>,
@@ -93,7 +97,7 @@ impl Definitions {
     pub fn new(u: &mut Universe) -> Result<Definitions, String> {
         let b = u.enter_library_defn()?;
         let runtime = package(u, "scala.runtime")?;
-        let boolean = member(u, b.scala, "Boolean", Kind::Class)?;
+        let boolean = member(u, b.scala, PrimitiveClass::BOOLEAN.name, Kind::Class)?;
         Ok(Definitions {
             boolean,
             as_instance_of: member(u, b.any, nme::AS_INSTANCE_OF, Kind::Def)?,
@@ -112,7 +116,7 @@ impl Definitions {
                 .and_then(|statics| member(u, statics, "UNIT", Kind::Def))
                 .ok(),
             throw: patmat::throw(u)?,
-            primitives: [None; 8],
+            primitives: Default::default(),
             equality: None,
             strings: None,
             patmat: None,

@@ -71,17 +71,9 @@ fn erased_info(l: &mut Lower, m: SymbolId) -> String {
 /// Shows erased type `e` as dotty prints it: `Int`, `Object`, `String[]`.
 fn erased_name(e: &Erased) -> String {
     match e {
-        Erased::Prim(c) => match c {
-            'z' => "Boolean",
-            'c' => "Char",
-            'b' => "Byte",
-            's' => "Short",
-            'i' => "Int",
-            'j' => "Long",
-            'f' => "Float",
-            _ => "Double",
-        }
-        .to_owned(),
+        Erased::Prim(p) => p.name.to_owned(),
+        Erased::RawPtr => "RawPtr".to_owned(),
+        Erased::RawSize => "RawSize".to_owned(),
         Erased::Unit => "Unit".to_owned(),
         Erased::Nothing => "Nothing".to_owned(),
         Erased::Null => "Null".to_owned(),
