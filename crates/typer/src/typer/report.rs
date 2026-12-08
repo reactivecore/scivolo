@@ -18,6 +18,7 @@ pub const MISSING_ARGUMENT: Refusal = Refusal::failed_trial("missing argument");
 pub const WRONG_ARITY: Refusal = Refusal::failed_trial("wrong arity");
 /// The refusal of arguments applied to a value that neither is a method nor has an `apply`.
 pub const NON_METHOD: Refusal = Refusal::failed_trial("application of a non-method");
+
 /// The refusal recorded at a point and the first refusal of the code of `typeChecks` then.
 #[derive(Clone, PartialEq)]
 pub struct RefusalMark {
@@ -76,6 +77,7 @@ impl Typer<'_> {
         Some(self.unsupported_text(id, refusal))
     }
 
+    /// Records that the construct at `span` is outside the subset; an error tree in its place.
     pub fn unsupported_tree(&mut self, span: Span, what: impl Into<Refusal>) -> TNodeId {
         self.unsupported_at(span, what);
         self.error_tree(span)
