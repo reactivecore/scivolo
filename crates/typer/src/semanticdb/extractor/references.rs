@@ -21,9 +21,11 @@ const ANNOTATION_PACKAGE: &str = "scala.annotation";
 const ANNOTATION: &str = "Annotation";
 
 impl Extractor<'_> {
-    /// Records the reference of identifier `t`, named `name`, unless it is a wildcard.
+    /// Records the reference of identifier `t`, named `name`, unless it is a term wildcard; a type
+    /// wildcard of a pattern stands for `Any`.
     pub fn ident(&mut self, t: TNodeId, name: TName) {
-        let Some(sym) = self.tpd.sym(t).filter(|_| self.names.text(name.name) != nme::WILDCARD) else {
+        let wildcard = !name.is_type && self.names.text(name.name) == nme::WILDCARD;
+        let Some(sym) = self.tpd.sym(t).filter(|_| !wildcard) else {
             return;
         };
         if let Some(sym) = self.class_type_param(sym) {
