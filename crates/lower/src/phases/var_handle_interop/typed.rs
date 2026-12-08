@@ -9,19 +9,19 @@ use crate::phases::lazy_trees;
 use crate::{Lower, Result};
 use syntax::ast::Span;
 use tasty::TypeId;
-use tasty::defn::PrimitiveClass;
+use tasty::defn::PrimitiveClass as P;
 use typer::tpd::TNodeId;
 
-/// The byte, short, int, long, float and double letters, each widening to those after it.
-const NUMERIC: [char; 6] = ['b', 's', 'i', 'j', 'f', 'd'];
+/// The byte, short, int, long, float and double classes, each widening to those after it.
+const NUMERIC: [&P; 6] = [&P::BYTE, &P::SHORT, &P::INT, &P::LONG, &P::FLOAT, &P::DOUBLE];
 
 /// What the typed access does with its call's result: keeps it, boxes it with `BoxesRunTime`'s
 /// method for that primitive class or widens it to that primitive class with its `toX` method.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum TypedResult {
     Same,
-    Boxed(&'static PrimitiveClass),
-    Widened(&'static PrimitiveClass),
+    Boxed(&'static P),
+    Widened(&'static P),
 }
 
 /// The boxing or widening the typed access gives its result (nscplugin's `resultBoxing` and
@@ -32,11 +32,11 @@ pub fn typed_result(l: &mut Lower, a: &Access) -> TypedResult {
     }
     let (from, to) = (primitive_class(l, a.variable), primitive_class(l, a.result));
     if let (Some(from), Some(to)) = (from, to) {
-        let targets = match from.letter {
-            'c' => &NUMERIC[2..],
-            f => NUMERIC.iter().position(|&c| c == f).map_or(&[][..], |i| &NUMERIC[i + 1..]),
+        let targets = match *from {
+            P::CHAR => &NUMERIC[2..],
+            _ => NUMERIC.iter().position(|&c| c == from).map_or(&[][..], |i| &NUMERIC[i + 1..]),
         };
-        return match targets.contains(&to.letter) {
+        return match targets.contains(&to) {
             true => TypedResult::Widened(to),
             false => TypedResult::Same,
         };

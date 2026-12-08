@@ -9,11 +9,11 @@ use crate::types::{Type, TypeId};
 use crate::{Kind, SymbolId, Universe};
 
 /// The kind of JVM array that can hold every value of a type (dotty's `arrayUpperBound`).
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 enum Holder {
     None,
     Object,
-    Prim(char),
+    Prim(Erased),
 }
 
 impl Universe {
@@ -148,7 +148,7 @@ impl Universe {
                     return match self.special_class(&c) {
                         _ if UNBOUNDED.contains(&c.as_str()) => Holder::None,
                         _ if self.scala2_erasure() && !self.holds_references(t, &c) => Holder::None,
-                        Some(Erased::Prim(p)) => Holder::Prim(p),
+                        Some(p) if p.is_primitive() => Holder::Prim(p),
                         _ => Holder::Object,
                     };
                 }

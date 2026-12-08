@@ -84,7 +84,7 @@ fn specialize(l: &mut Lower, app: TNodeId, fun: TNodeId, arity: usize) -> Result
     let params: Vec<Erased> = params.into_iter().map(|t| l.u.erase_value(t)).collect();
     let result = l.u.widen(l.tpd.tpe(app));
     let result = l.u.erase_value(result);
-    let primitives = params.iter().all(|p| matches!(p, Erased::Prim(_)));
+    let primitives = params.iter().all(Erased::is_primitive);
     if !primitives || !specializable(&params, &result) {
         return Ok(());
     }
@@ -213,7 +213,7 @@ fn primitive(l: &mut Lower, t: TypeId) -> Option<Erased> {
     }
     let full = l.u.full_name(class);
     match PrimitiveClass::of_full_name(&full) {
-        Some(p) => Some(Erased::Prim(p.letter)),
+        Some(p) => Some(Erased::Prim(p)),
         None => (full == tasty::defn::UNIT).then_some(Erased::Unit),
     }
 }

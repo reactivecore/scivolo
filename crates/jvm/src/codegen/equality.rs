@@ -12,6 +12,7 @@ use lower::Result;
 use lower::backend::equality::{EqEq, boxed_hashed, eq_eq};
 use names::nme;
 use tasty::Erased;
+use tasty::defn::PrimitiveClass;
 use typer::tpd::{TNodeId, Tree};
 
 const OBJECTS: (&str, &str) = ("java/lang/Object", "(Ljava/lang/Object;Ljava/lang/Object;)Z");
@@ -67,14 +68,15 @@ impl Gen<'_, '_> {
                 return unsupported(self.l.tpd.span(t), "`##` of a primitive value");
             }
             _ => match boxed_hashed(self.l, qualifier) {
-                Some((letter, value)) => {
-                    let (name, d) = match letter {
-                        'j' => (nme::LONG_HASH, "(J)I"),
-                        'd' => (nme::DOUBLE_HASH, "(D)I"),
-                        _ => (nme::FLOAT_HASH, "(F)I"),
+                Some((class, value)) => {
+                    let name = match *class {
+                        PrimitiveClass::LONG => nme::LONG_HASH,
+                        PrimitiveClass::DOUBLE => nme::DOUBLE_HASH,
+                        _ => nme::FLOAT_HASH,
                     };
+                    let d = format!("({})I", char::from(class.descriptor));
                     self.expr(b, value)?;
-                    b.code.invoke(Invoke::Static, b.pool, statics, name, d);
+                    b.code.invoke(Invoke::Static, b.pool, statics, name, &d);
                 }
                 None => {
                     self.expr(b, qualifier)?;

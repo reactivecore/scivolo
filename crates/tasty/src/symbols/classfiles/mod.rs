@@ -30,6 +30,7 @@ pub use signature_polymorphic::SignaturePolymorphic;
 
 use super::{Kind, SymbolId, Universe};
 use crate::Erased;
+use crate::defn::PrimitiveClass;
 use classfile::{ACC_MODULE, ACC_PUBLIC, ClassInfo};
 use names::nme;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -180,16 +181,10 @@ pub fn descriptor_erasure(descriptor: &str) -> Option<(Vec<Erased>, Erased)> {
 /// The erasure of the field descriptor `descriptor` starts with, and the rest.
 fn erase(descriptor: &str) -> Option<(Erased, &str)> {
     let (tag, rest) = descriptor.split_at_checked(1)?;
-    let prim = |c| Some((Erased::Prim(c), rest));
+    if let Some(p) = PrimitiveClass::of_descriptor(tag.as_bytes()[0]) {
+        return Some((Erased::Prim(p), rest));
+    }
     match tag {
-        "Z" => prim('z'),
-        "C" => prim('c'),
-        "B" => prim('b'),
-        "S" => prim('s'),
-        "I" => prim('i'),
-        "J" => prim('j'),
-        "F" => prim('f'),
-        "D" => prim('d'),
         "V" => Some((Erased::Unit, rest)),
         "[" => erase(rest).map(|(e, r)| (Erased::Array(Box::new(e)), r)),
         "L" => rest.split_once(';').map(|(name, r)| (Erased::Class(name.replace('/', ".")), r)),

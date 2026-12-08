@@ -9,20 +9,23 @@ use super::adapt::{adapt, from_start};
 use super::lifted::Method;
 use super::sam::adaptation_needed;
 use crate::Lower;
-use crate::definitions::{procedure, specialized, symbol, type_ref};
+use crate::definitions::{
+    FUNCTION_RESULTS, FUNCTION1_PARAMS, FUNCTION2_PARAMS, procedure, specialized, symbol, type_ref,
+};
 use syntax::ast::Span;
+use tasty::defn::PrimitiveClass as P;
 use tasty::{Erased, Flags, Kind, NameId, SymbolId, TypeId};
 use typer::tpd::TNodeId;
 
 /// Whether a function of erased parameters `params` and result `result` has a specialized
 /// interface (dotty's `isSpecializableFunctionSAM`).
 pub fn specializable(params: &[Erased], result: &Erased) -> bool {
-    let prim = |e: &Erased, of: &str| matches!(e, Erased::Prim(c) if of.contains(*c));
-    let returns = |of: &str| *result == Erased::Unit || prim(result, of);
+    let prim = |e: &Erased, of: &[&P]| e.primitive_class().is_some_and(|p| of.contains(&p));
+    let returns = *result == Erased::Unit || prim(result, &FUNCTION_RESULTS);
     match params {
-        [] => returns("zbscijfd"),
-        [p] => prim(p, "ijfd") && returns("zijfd"),
-        [p, q] => prim(p, "ijd") && prim(q, "ijd") && returns("zijfd"),
+        [] => *result == Erased::Unit || result.primitive_class().is_some(),
+        [p] => prim(p, &FUNCTION1_PARAMS) && returns,
+        [p, q] => prim(p, &FUNCTION2_PARAMS) && prim(q, &FUNCTION2_PARAMS) && returns,
         _ => false,
     }
 }

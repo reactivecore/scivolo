@@ -8,25 +8,24 @@ use crate::symbols::{Kind, SymbolId, Universe};
 pub const UNIT_NAME: &str = "Unit";
 
 /// A primitive value class of package `scala` other than `Unit`: its name and full name, its
-/// erased letter, its JVM descriptor and the full name of its box class of `java.lang`.
-#[derive(Clone, Copy, PartialEq, Eq)]
+/// JVM descriptor and the full name of its box class of `java.lang`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct PrimitiveClass {
     pub name: &'static str,
     pub full_name: &'static str,
-    pub letter: char,
     pub descriptor: u8,
     pub boxed: &'static str,
 }
 
 impl PrimitiveClass {
-    pub const BOOLEAN: PrimitiveClass = Self::new("Boolean", "scala.Boolean", 'z', b'Z', "java.lang.Boolean");
-    pub const CHAR: PrimitiveClass = Self::new("Char", "scala.Char", 'c', b'C', "java.lang.Character");
-    pub const BYTE: PrimitiveClass = Self::new("Byte", "scala.Byte", 'b', b'B', "java.lang.Byte");
-    pub const SHORT: PrimitiveClass = Self::new("Short", "scala.Short", 's', b'S', "java.lang.Short");
-    pub const INT: PrimitiveClass = Self::new("Int", "scala.Int", 'i', b'I', "java.lang.Integer");
-    pub const LONG: PrimitiveClass = Self::new("Long", "scala.Long", 'j', b'J', "java.lang.Long");
-    pub const FLOAT: PrimitiveClass = Self::new("Float", "scala.Float", 'f', b'F', "java.lang.Float");
-    pub const DOUBLE: PrimitiveClass = Self::new("Double", "scala.Double", 'd', b'D', "java.lang.Double");
+    pub const BOOLEAN: PrimitiveClass = Self::new("Boolean", "scala.Boolean", b'Z', "java.lang.Boolean");
+    pub const CHAR: PrimitiveClass = Self::new("Char", "scala.Char", b'C', "java.lang.Character");
+    pub const BYTE: PrimitiveClass = Self::new("Byte", "scala.Byte", b'B', "java.lang.Byte");
+    pub const SHORT: PrimitiveClass = Self::new("Short", "scala.Short", b'S', "java.lang.Short");
+    pub const INT: PrimitiveClass = Self::new("Int", "scala.Int", b'I', "java.lang.Integer");
+    pub const LONG: PrimitiveClass = Self::new("Long", "scala.Long", b'J', "java.lang.Long");
+    pub const FLOAT: PrimitiveClass = Self::new("Float", "scala.Float", b'F', "java.lang.Float");
+    pub const DOUBLE: PrimitiveClass = Self::new("Double", "scala.Double", b'D', "java.lang.Double");
 
     /// The eight classes in dotty's order of `ScalaValueClasses`.
     pub const ALL: &[PrimitiveClass; 8] = &[
@@ -43,16 +42,15 @@ impl PrimitiveClass {
     const fn new(
         name: &'static str,
         full_name: &'static str,
-        letter: char,
         descriptor: u8,
         boxed: &'static str,
     ) -> PrimitiveClass {
-        PrimitiveClass { name, full_name, letter, descriptor, boxed }
+        PrimitiveClass { name, full_name, descriptor, boxed }
     }
 
-    /// Finds the class of erased letter `letter`.
-    pub fn of_letter(letter: char) -> Option<&'static PrimitiveClass> {
-        Self::ALL.iter().find(|p| p.letter == letter)
+    /// Finds the class of JVM descriptor `descriptor`, e.g. `I`.
+    pub fn of_descriptor(descriptor: u8) -> Option<&'static PrimitiveClass> {
+        Self::ALL.iter().find(|p| p.descriptor == descriptor)
     }
 
     /// Finds the class of full name `full`, e.g. `scala.Int`.

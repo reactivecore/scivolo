@@ -22,8 +22,9 @@ fn ident(id: &str) -> String {
 
 pub fn mangle(e: &Erased) -> String {
     match e {
-        Erased::Prim('R') => "R_".into(),
-        Erased::Prim(c) => c.to_string(),
+        Erased::Prim(p) => char::from(p.descriptor.to_ascii_lowercase()).to_string(),
+        Erased::RawPtr => "R_".into(),
+        Erased::RawSize => "w".into(),
         Erased::Unit => "u".into(),
         Erased::Nothing => "n".into(),
         Erased::Null => "l".into(),
@@ -191,6 +192,7 @@ impl Universe {
 #[cfg(test)]
 mod tests {
     use super::{Erased, ident, mangle};
+    use crate::defn::PrimitiveClass;
 
     #[test]
     fn mangles_like_scala_native() {
@@ -201,17 +203,20 @@ mod tests {
         assert_eq!(ident("𝔸"), "2𝔸");
         let array = |e: Erased| Erased::Array(Box::new(e));
         let cases = [
-            (Erased::Prim('z'), "z"),
-            (Erased::Prim('j'), "j"),
-            (Erased::Prim('w'), "w"),
-            (Erased::Prim('R'), "R_"),
+            (Erased::Prim(&PrimitiveClass::BOOLEAN), "z"),
+            (Erased::Prim(&PrimitiveClass::LONG), "j"),
+            (Erased::RawSize, "w"),
+            (Erased::RawPtr, "R_"),
             (Erased::Unit, "u"),
             (Erased::Nothing, "n"),
             (Erased::Null, "l"),
             (Erased::Class("scala.Option".into()), "L12scala.Option"),
-            (array(Erased::Prim('i')), "LAi_"),
+            (array(Erased::Prim(&PrimitiveClass::INT)), "LAi_"),
             (array(array(Erased::string())), "LALAL16java.lang.String__"),
-            (Erased::Value("scala.runtime.RichInt".into(), Box::new(Erased::Prim('i'))), "i"),
+            (
+                Erased::Value("scala.runtime.RichInt".into(), Box::new(Erased::Prim(&PrimitiveClass::INT))),
+                "i",
+            ),
         ];
         for (e, expected) in cases {
             assert_eq!(mangle(&e), expected, "{e:?}");

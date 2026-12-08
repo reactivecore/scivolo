@@ -60,7 +60,8 @@ impl Translator<'_, '_> {
             let args = self.l.tpd.items(args).to_vec();
             self.unapply_plan(scrutinee, unapp, &args, on_success)?
         };
-        let not_null = matches!(erased, tasty::Erased::Prim(_) | tasty::Erased::Nothing)
+        let not_null = erased.is_primitive()
+            || erased == tasty::Erased::Nothing
             || is_not_null(self.l, info, self.l.options.explicit_nulls);
         if not_null || self.non_null.contains(&scrutinee) {
             return Ok(plan);

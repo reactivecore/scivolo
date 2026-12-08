@@ -11,6 +11,7 @@ use crate::{Lower, Result, unsupported};
 use names::nme;
 use syntax::ast::Span;
 use syntax::ast::constant::Constant;
+use tasty::defn::PrimitiveClass;
 use tasty::{Erased, Kind, SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -88,7 +89,8 @@ fn named_value(
     let value = method(l, enumeration, "Value", |l, m| {
         let info = l.u.info(m);
         let params = l.u.param_clauses(info).into_iter().next().map(|(_, ps)| ps).unwrap_or_default();
-        params.len() == arity && params.last().is_some_and(|&p| l.u.erase(p) != Erased::Prim('i'))
+        params.len() == arity
+            && params.last().is_some_and(|&p| l.u.erase(p) != Erased::Prim(&PrimitiveClass::INT))
     })?;
     let fun = match l.backend == crate::Backend::Js {
         true => {
@@ -151,7 +153,7 @@ fn unnamed_value(l: &mut Lower, t: TNodeId) -> Option<(SymbolId, Option<TNodeId>
     let null = |l: &Lower, a: TNodeId| matches!(l.tpd.tree(a), Tree::Literal { value: Constant::Null });
     let int = |l: &mut Lower, a: TNodeId| {
         let tpe = l.tpd.tpe(a);
-        l.u.erase(tpe) == Erased::Prim('i')
+        l.u.erase(tpe) == Erased::Prim(&PrimitiveClass::INT)
     };
     let null_names = l.backend != crate::Backend::Js;
     let index = match args[..] {

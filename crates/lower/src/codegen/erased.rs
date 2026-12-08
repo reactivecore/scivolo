@@ -9,25 +9,25 @@ use crate::symbols::{is_java_static, jdk_api_owner};
 use crate::{Result, unsupported};
 use nir::{Type, TypeId, Val, ValId};
 use syntax::ast::Span;
+use tasty::defn::PrimitiveClass as P;
 use tasty::{Erased, SymbolId};
 use typer::tpd::TNodeId;
 
 impl Gen<'_, '_> {
     pub fn erased(&mut self, e: &Erased) -> TypeId {
         let t = match e {
-            Erased::Prim(c) => match c {
-                'z' => Type::Bool,
-                'c' => Type::Char,
-                'b' => Type::Byte,
-                's' => Type::Short,
-                'i' => Type::Int,
-                'j' => Type::Long,
-                'f' => Type::Float,
-                'd' => Type::Double,
-                'R' => Type::Ptr,
-                'w' => Type::Size,
-                c => unreachable!("a primitive letter: {c}"),
+            Erased::Prim(p) => match **p {
+                P::BOOLEAN => Type::Bool,
+                P::CHAR => Type::Char,
+                P::BYTE => Type::Byte,
+                P::SHORT => Type::Short,
+                P::INT => Type::Int,
+                P::LONG => Type::Long,
+                P::FLOAT => Type::Float,
+                _ => Type::Double,
             },
+            Erased::RawPtr => Type::Ptr,
+            Erased::RawSize => Type::Size,
             Erased::Unit => Type::Unit,
             Erased::Nothing => Type::Nothing,
             Erased::Null => Type::Null,

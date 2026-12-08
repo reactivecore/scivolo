@@ -130,14 +130,14 @@ pub fn adapt(l: &mut Lower, t: TNodeId, pt: &Erased) -> TNodeId {
 /// `adapt` between erased types without value classes.
 fn adapt_plain(l: &mut Lower, t: TNodeId, from: &Erased, pt: &Erased) -> TNodeId {
     let reference = |e: &Erased| matches!(e, Erased::Class(_) | Erased::Array(_));
-    if matches!(from, Erased::Prim(_))
+    if from.is_primitive()
         && reference(pt)
         && let Some(arg) = boxing::removable_unbox_arg(l, t)
     {
         return arg;
     }
     match (from, pt) {
-        (Erased::Prim(c), pt) if reference(pt) => match l.primitive(*c) {
+        (from, pt) if from.is_primitive() && reference(pt) => match l.erased_primitive(from) {
             Some(p) => {
                 let boxed = converted(l, t, p.module, p.box_method);
                 adapt(l, boxed, pt)
@@ -148,18 +148,15 @@ fn adapt_plain(l: &mut Lower, t: TNodeId, from: &Erased, pt: &Erased) -> TNodeId
             let boxed = boxed_unit(l, t);
             adapt(l, boxed, pt)
         }
-        (Erased::Prim(a), Erased::Prim(b)) if a != b => match primitive_conversion(l, t, *a, *b) {
+        (a, b) if a.is_primitive() && b.is_primitive() && a != b => match primitive_conversion(l, t, a, b) {
             Some(select) => applied_to_none(l, select),
-            None => {
-                let from = tasty::defn::PrimitiveClass::of_letter(*a).map_or("", |p| p.name);
-                failed_conversion(l, t, from, *b)
-            }
+            None => failed_conversion(l, t, a.primitive_class().map_or("", |p| p.name), b),
         },
-        (Erased::Class(_), Erased::Prim(c)) => match l.primitive(*c) {
+        (Erased::Class(_), to) if to.is_primitive() => match l.erased_primitive(to) {
             Some(p) => converted(l, t, p.module, p.unbox_method),
             None => t,
         },
-        (from, Erased::Unit) if reference(from) || matches!(from, Erased::Prim(_) | Erased::Null) => {
+        (from, Erased::Unit) if reference(from) || from.is_primitive() || *from == Erased::Null => {
             units::discarded(l, t)
         }
         (from, to)

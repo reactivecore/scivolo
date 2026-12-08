@@ -7,6 +7,7 @@ use crate::Lower;
 use crate::definitions::{CaseClasses, symbol};
 use names::nme;
 use syntax::ast::Span;
+use tasty::defn::PrimitiveClass as P;
 use tasty::tags::{MUTABLE, SYNTHETIC};
 use tasty::{Erased, Flags, Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
@@ -29,7 +30,8 @@ impl Lower<'_> {
         }
         let primitive = accessors.iter().any(|&a| {
             let info = self.u.info(a);
-            matches!(self.u.erase(info), Erased::Prim(_) | Erased::Unit)
+            let e = self.u.erase(info);
+            e.is_primitive() || e == Erased::Unit
         });
         if !primitive {
             let module = self.ident(cc.murmur_hash3, Span::NONE);
@@ -77,15 +79,15 @@ impl Lower<'_> {
         let info = self.u.info(a);
         match self.u.erase(info) {
             Erased::Unit | Erased::Null => self.int_literal(0),
-            Erased::Prim('z') => {
+            Erased::Prim(&P::BOOLEAN) => {
                 let (yes, no) = (self.int_literal(1231), self.int_literal(1237));
                 let int = self.u.class_ref(tasty::defn::INT);
                 let t = Tree::If { cond: value, thenp: yes, elsep: no, inline: false };
                 let t = self.tpd.node(t, Span::NONE, Some(int), None);
                 self.positioned(t)
             }
-            Erased::Prim('i') => value,
-            Erased::Prim('s' | 'b' | 'c') => {
+            Erased::Prim(&P::INT) => value,
+            Erased::Prim(&P::SHORT | &P::BYTE | &P::CHAR) => {
                 let class = self.class_of(info).expect("a primitive class");
                 let to_int = self.u.decls_named(class, nme::TO_INT).into_iter().next();
                 let sel = self.select(value, to_int.expect("`toInt`"), Span::NONE);
@@ -93,9 +95,9 @@ impl Lower<'_> {
                 self.tpd.get_mut(sel).tpe = Some(int);
                 self.positioned(sel)
             }
-            Erased::Prim('j') => self.static_call(cc.long_hash, &[value]),
-            Erased::Prim('d') => self.static_call(cc.double_hash, &[value]),
-            Erased::Prim('f') => self.static_call(cc.float_hash, &[value]),
+            Erased::Prim(&P::LONG) => self.static_call(cc.long_hash, &[value]),
+            Erased::Prim(&P::DOUBLE) => self.static_call(cc.double_hash, &[value]),
+            Erased::Prim(&P::FLOAT) => self.static_call(cc.float_hash, &[value]),
             _ => self.static_call(cc.any_hash, &[value]),
         }
     }

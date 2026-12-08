@@ -13,6 +13,7 @@ use names::nme;
 use nir::{Bin, Comp, Op, Type, Val, ValId};
 use std::cell::Cell;
 use syntax::ast::Span;
+use tasty::defn::PrimitiveClass;
 use tasty::{Erased, SymbolId};
 use typer::tpd::TNodeId;
 
@@ -111,11 +112,11 @@ impl<'l, 'a> Gen<'l, 'a> {
             return Ok(self.val(Val::Int(0)));
         }
         let eq = self.l.equality()?;
-        if let Some((letter, unboxed)) = boxed_hashed(self.l, arg) {
+        if let Some((class, unboxed)) = boxed_hashed(self.l, arg) {
             let cc = self.l.case_classes()?;
-            let hash = match letter {
-                'j' => cc.long_hash,
-                'd' => cc.double_hash,
+            let hash = match *class {
+                PrimitiveClass::LONG => cc.long_hash,
+                PrimitiveClass::DOUBLE => cc.double_hash,
                 _ => cc.float_hash,
             };
             return self.gen_apply_static(hash, Some(eq.statics), &[unboxed], span);

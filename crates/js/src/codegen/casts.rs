@@ -80,7 +80,7 @@ impl Gen<'_, '_> {
         let elem_class = self.gen_expr(elem_class)?;
         let dims = self.gen_expr(dims)?;
         let class = Erased::Class(tasty::defn::CLASS.to_owned());
-        let params = [class, Erased::Array(Box::new(Erased::Prim('i')))];
+        let params = [class, Erased::Array(Box::new(Erased::Prim(&tasty::defn::PrimitiveClass::INT)))];
         let object = Erased::Class(tasty::defn::OBJECT.to_owned());
         let method =
             StaticMethod { class: REFLECT_ARRAY, name: NEW_INSTANCE, params: &params, result: &object };

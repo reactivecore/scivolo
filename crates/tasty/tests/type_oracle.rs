@@ -197,10 +197,9 @@ fn match_type_reductions_match_dotc_but_for_the_listed_differences() {
 /// array as its element and `[]`, a value class's value as its underlying type.
 fn erased_name(e: &Erased) -> String {
     match e {
-        Erased::Prim(c) => match PRIMITIVES.iter().find(|(l, _)| l == c) {
-            Some((_, name)) => format!("scala.{name}"),
-            None => format!("<primitive {c}>"),
-        },
+        Erased::Prim(_) | Erased::RawPtr | Erased::RawSize => {
+            e.primitive_full_name().unwrap_or_default().into()
+        }
         Erased::Unit => "scala.Unit".into(),
         Erased::Nothing => "scala.Nothing".into(),
         Erased::Null => "scala.Null".into(),
@@ -218,18 +217,6 @@ fn param_sig_name(p: &ErasedParamSig) -> String {
         ErasedParamSig::Param(e) => erased_name(e),
     }
 }
-
-/// The primitives by their mangled letter.
-const PRIMITIVES: [(char, &str); 8] = [
-    ('z', "Boolean"),
-    ('c', "Char"),
-    ('b', "Byte"),
-    ('s', "Short"),
-    ('i', "Int"),
-    ('j', "Long"),
-    ('f', "Float"),
-    ('d', "Double"),
-];
 
 /// Writes class name `name` with `$` between all its parts, so that dotty's `sigName`s, full names
 /// (`a.B.C`, `a.O$.C`), and our binary names (`a.B$C`, `a.O$C`) of a class compare equal; the

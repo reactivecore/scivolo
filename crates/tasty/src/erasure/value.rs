@@ -81,7 +81,7 @@ impl Universe {
         let info = self.info(value);
         let generic = self.referenced(info).is_some_and(|p| self.symbol(p).kind == Kind::TypeParam);
         match self.erase(info) {
-            Erased::Prim(p) if generic => super::special::boxed(p),
+            e if generic && e.is_primitive() => super::special::boxed(e),
             e => e.boxing_unit(),
         }
     }

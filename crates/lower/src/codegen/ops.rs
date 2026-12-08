@@ -78,7 +78,7 @@ impl Gen<'_, '_> {
                     return self.ty(t);
                 }
                 let p = PrimitiveClass::of_boxed(class).expect("the class of a boxed primitive");
-                self.erased(&tasty::Erased::Prim(p.letter))
+                self.erased(&tasty::Erased::Prim(p))
             }
             Op::Extract { aggr, ref indexes } => {
                 let mut ty = self.val_ty(aggr);

@@ -66,7 +66,7 @@ impl Gen<'_, '_> {
     pub fn class_literal(&mut self, b: &mut Body, tpe: tasty::TypeId) -> i32 {
         let e = self.l.u.erase_boxed(tpe);
         match primitive_box(&e) {
-            Some(class) => b.code.field(FieldOp::GetStatic, b.pool, class, "TYPE", "Ljava/lang/Class;"),
+            Some(class) => b.code.field(FieldOp::GetStatic, b.pool, &class, "TYPE", "Ljava/lang/Class;"),
             None => {
                 let index = b.pool.class(&class_internal(&e));
                 b.code.ldc(index);
@@ -88,7 +88,7 @@ impl Gen<'_, '_> {
         };
         let Some(c) = class else {
             let primitive = match erased {
-                Erased::Prim(c) => PrimitiveClass::of_letter(c).expect("a primitive letter"),
+                Erased::Prim(p) => p,
                 _ => {
                     self.expr_as(b, t, 1)?;
                     return Ok(());
@@ -128,10 +128,8 @@ impl Gen<'_, '_> {
         let primitive = match unbox {
             Some(p) => p.entry,
             None => match (self.l.u.erase(self.l.tpd.tpe(*arg)), self.call_result(*arg)) {
-                (Erased::Prim(c), _) => PrimitiveClass::of_letter(c).expect("a primitive letter"),
-                (_, Some(Erased::Prim(c))) if self.l.u.erased_method(m).0 == [Erased::Prim(c)] => {
-                    PrimitiveClass::of_letter(c).expect("a primitive letter")
-                }
+                (Erased::Prim(p), _) => p,
+                (_, Some(Erased::Prim(p))) if self.l.u.erased_method(m).0 == [Erased::Prim(p)] => p,
                 _ => return unsupported(self.l.tpd.span(*arg), "a box of a value that is not primitive"),
             },
         };

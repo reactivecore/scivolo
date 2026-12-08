@@ -31,9 +31,12 @@ pub use signatures::{MatchDegree, ParamSig, match_degree};
 /// An erased type as Scala Native's backend sees it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Erased {
-    /// A primitive, by its mangled letter: `z c b s i j f d`, and Scala Native's raw pointer `R`
-    /// and raw size `w`.
-    Prim(char),
+    /// A primitive value class other than `Unit`.
+    Prim(&'static defn::PrimitiveClass),
+    /// Scala Native's raw pointer `RawPtr`.
+    RawPtr,
+    /// Scala Native's raw size `RawSize`.
+    RawSize,
     Unit,
     Nothing,
     Null,
@@ -73,15 +76,6 @@ impl Erased {
     /// Replaces `Unit` by `BoxedUnit`, the erasure of a `Unit` value.
     pub fn boxing_unit(self) -> Erased {
         if self == Erased::Unit { Erased::boxed_unit() } else { self }
-    }
-
-    /// Finds the primitive value class this erasure is, `Unit` and Scala Native's raw types
-    /// excluded.
-    pub fn primitive_class(&self) -> Option<&'static defn::PrimitiveClass> {
-        match *self {
-            Erased::Prim(c) => defn::PrimitiveClass::of_letter(c),
-            _ => None,
-        }
     }
 }
 

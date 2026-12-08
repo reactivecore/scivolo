@@ -7,6 +7,7 @@
 
 use super::{member, package, symbol, type_ref};
 use names::{name_kinds, nme};
+use tasty::defn::{PrimitiveClass as P, UNIT_NAME};
 use tasty::tags::TRAIT;
 use tasty::{Erased, Flags, Kind, SymbolId, TypeId, Universe};
 
@@ -59,17 +60,30 @@ fn entered_apply(u: &mut Universe, params: &[Erased], result: &Erased) -> Result
     Ok(m)
 }
 
+/// `Function0`'s specialized results besides `Unit` and `Boolean` (dotty's `ScalaNumericValueTypeList`).
+const FUNCTION0_RESULTS: [&P; 7] = [&P::BYTE, &P::SHORT, &P::CHAR, &P::INT, &P::LONG, &P::FLOAT, &P::DOUBLE];
+
+/// `Function1`'s specialized parameter classes (dotty's `Function1SpecializedParamTypes`).
+pub const FUNCTION1_PARAMS: [&P; 4] = [&P::INT, &P::LONG, &P::FLOAT, &P::DOUBLE];
+
+/// `Function2`'s specialized parameter classes (dotty's `Function2SpecializedParamTypes`).
+pub const FUNCTION2_PARAMS: [&P; 3] = [&P::INT, &P::LONG, &P::DOUBLE];
+
+/// The specialized results of `Function1` and `Function2` besides `Unit` (dotty's
+/// `Function1SpecializedReturnTypes`).
+pub const FUNCTION_RESULTS: [&P; 5] = [&P::BOOLEAN, &P::INT, &P::FLOAT, &P::LONG, &P::DOUBLE];
+
 /// All specialized `apply` methods of `Function{arity}`, entered if missing.
 pub fn specialized_applies(u: &mut Universe, arity: usize) -> Result<Vec<SymbolId>, String> {
-    let prims = |s: &str| s.chars().map(Erased::Prim).collect::<Vec<_>>();
     let (results, params): (Vec<Erased>, Vec<Vec<Erased>>) = match arity {
         0 => {
-            let results = prims("bscijfd").into_iter().chain([Erased::Unit, Erased::Prim('z')]);
+            let results =
+                prims(&FUNCTION0_RESULTS).into_iter().chain([Erased::Unit, Erased::Prim(&P::BOOLEAN)]);
             (results.collect(), vec![Vec::new()])
         }
-        1 => (function_results(), prims("ijfd").into_iter().map(|p| vec![p]).collect()),
+        1 => (function_results(), prims(&FUNCTION1_PARAMS).into_iter().map(|p| vec![p]).collect()),
         _ => {
-            let ps = prims("ijd");
+            let ps = prims(&FUNCTION2_PARAMS);
             let params = ps.iter().flat_map(|p| ps.iter().map(|q| vec![p.clone(), q.clone()]));
             (function_results(), params.collect())
         }
@@ -85,14 +99,18 @@ pub fn specialized_applies(u: &mut Universe, arity: usize) -> Result<Vec<SymbolI
 
 /// The results of the specialized `apply` methods of `Function1` and `Function2`.
 fn function_results() -> Vec<Erased> {
-    std::iter::once(Erased::Unit).chain("zifjd".chars().map(Erased::Prim)).collect()
+    std::iter::once(Erased::Unit).chain(prims(&FUNCTION_RESULTS)).collect()
+}
+
+fn prims(classes: &[&'static P]) -> Vec<Erased> {
+    classes.iter().map(|&p| Erased::Prim(p)).collect()
 }
 
 /// `apply$mc<R><Ps>$sp`, each type by its Java descriptor letter.
 fn specialized_name(params: &[Erased], result: &Erased) -> String {
     let letter = |e: &Erased| match e {
         Erased::Unit => 'V',
-        Erased::Prim(c) => c.to_ascii_uppercase(),
+        Erased::Prim(p) => char::from(p.descriptor),
         _ => unreachable!("a primitive type"),
     };
     let tags: String = std::iter::once(result).chain(params).map(letter).collect();
@@ -102,15 +120,8 @@ fn specialized_name(params: &[Erased], result: &Erased) -> String {
 /// The class type of erased primitive `e`.
 fn primitive(u: &mut Universe, e: &Erased) -> Result<TypeId, String> {
     let name = match e {
-        Erased::Unit => "Unit",
-        Erased::Prim('z') => "Boolean",
-        Erased::Prim('b') => "Byte",
-        Erased::Prim('s') => "Short",
-        Erased::Prim('c') => "Char",
-        Erased::Prim('i') => "Int",
-        Erased::Prim('j') => "Long",
-        Erased::Prim('f') => "Float",
-        Erased::Prim('d') => "Double",
+        Erased::Unit => UNIT_NAME,
+        Erased::Prim(p) => p.name,
         _ => return Err("a primitive type".into()),
     };
     let class = member(u, u.defn().scala, name, Kind::Class)?;

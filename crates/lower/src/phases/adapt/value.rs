@@ -40,7 +40,7 @@ pub fn adapt_from(l: &mut Lower, t: TNodeId, from: Erased, pt: &Erased) -> TNode
         }
         (Erased::Value(_, u), pt) => adapt_from(l, t, *u, pt),
         (Erased::Nothing, Erased::Value(..)) => t,
-        (from @ Erased::Prim(_), Erased::Value(_, u)) if from == **u => t,
+        (from, Erased::Value(_, u)) if from.is_primitive() && from == **u => t,
         (from, Erased::Value(class, u)) => unboxed(l, t, &from, class, u),
         (from, pt) => super::adapt_plain(l, t, &from, pt),
     }
@@ -153,13 +153,10 @@ fn cast_generic(l: &mut Lower, t: TNodeId, class: &str, underlying: &Erased, spa
 /// object.
 fn null_as(l: &mut Lower, null: TNodeId, to: &Erased) -> TNodeId {
     match to {
-        Erased::Prim(c) => match l.primitive(*c) {
-            Some(p) => {
-                let (module, unbox_method) = (p.module, p.unbox_method);
-                super::converted(l, null, module, unbox_method)
-            }
-            None => null,
-        },
+        Erased::Prim(p) => {
+            let p = l.primitive(p);
+            super::converted(l, null, p.module, p.unbox_method)
+        }
         Erased::Array(_) => {
             let c = cast(l, null, to);
             l.null_casts.insert(c);
@@ -181,7 +178,7 @@ fn value_of(l: &mut Lower, t: TNodeId, name: &str, underlying: &Erased) -> TNode
     let span = from_start(l.tpd.span(t));
     let sel = l.select(t, value, span);
     let call = applied_to_none(l, sel);
-    let primitive = matches!(super::erased_type(l, call), Erased::Prim(_));
+    let primitive = super::erased_type(l, call).is_primitive();
     let e = elided(l, call);
     if primitive || generic(l, name, underlying) {
         return e;

@@ -82,7 +82,7 @@ fn found_classes(l: &mut Lower, tpe: TypeId) -> Vec<SymbolId> {
 
 fn class_of(l: &mut Lower, e: &Erased) -> Option<SymbolId> {
     match e {
-        Erased::Prim(_) => class_named(l, e.primitive_class()?.full_name),
+        Erased::Prim(p) => class_named(l, p.full_name),
         Erased::Class(name) => class_named(l, name),
         _ => None,
     }
