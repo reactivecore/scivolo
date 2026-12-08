@@ -12,7 +12,6 @@ i25095.scala	missing warning error	#110 warnings as errors
 i25548.scala	missing warning error	#110 warnings as errors
 i25571.scala	missing warning error	#110 warnings as errors
 i25644.scala	deferred	#45 capture checking
-i4385.scala	dotty limit	#567 Recursion limit exceeded, open
 impl-conv	missing warning error	#110 warnings as errors
 infer-union-warning-id.scala	missing warning error	#110 warnings as errors
 localReaches.scala	deferred	#45 capture checking
