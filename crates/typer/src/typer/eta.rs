@@ -78,7 +78,8 @@ impl Typer<'_> {
             Pt::Type(p) => Some(self.var_upper(p)),
             _ => None,
         };
-        if let Some(refused) = below.and_then(|p| self.eta_refusal(p, params.len())) {
+        let param_types: Vec<TypeId> = params.iter().map(|&(_, p)| p).collect();
+        if let Some(refused) = below.and_then(|p| self.eta_refusal(p, &param_types)) {
             return Err(refused);
         }
         let (function, unannotated) = match (pt, below) {

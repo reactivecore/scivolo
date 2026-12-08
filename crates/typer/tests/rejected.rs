@@ -4161,7 +4161,29 @@ def map[T](f: ((String, Int)) => T): T = ???
 val x = map(Both.apply)\n",
             "unsupported eta-expansion with parameter untupling",
         )],
+        &["class Foo:
+  def foo(f: ((Int, Int)) => Int) = f
+  def bar(x: Int, y: Int) = x + y
+  foo(bar)\n"],
+    );
+}
+
+/// An intersection conforms to a type of several refinements when its operands give them
+/// together (`i12306.scala` of dotty's `tests/pos`).
+#[test]
+fn intersections_conform_to_refinements_their_operands_give_together() {
+    check(
         &[],
+        &["class Record(elems: Map[String, Any]) extends Selectable:
+  val fields = elems.toMap
+  def selectDynamic(name: String): Any = fields(name)
+extension [A <: Record] (a: A)
+  def join[B <: Record](b: B): A & B = new Record(a.fields ++ b.fields).asInstanceOf[A & B]
+type Person = Record { val name: String; val age: Int }
+type Child = Record { val parent: String }
+type PersonAndChild = Record { val name: String; val age: Int; val parent: String }
+def hello(person: Person, child: Child) =
+  val v1: PersonAndChild = person.join(child)\n"],
     );
 }
 
@@ -4174,6 +4196,25 @@ fn explicit_lower_bounds_nothing_constrain_as_none() {
         &["trait TypeMap[+A]:
   def union[B](that: TypeMap[B]): TypeMap[A & B] = ???
 def f[R >: Nothing](env: TypeMap[R], m: TypeMap[Int]): TypeMap[Int & R] = m.union(env)\n"],
+    );
+}
+
+/// An anonymous class without parents takes a refined expected type as its parent, its
+/// refinements as members under `experimental.modularity` (`typeclasses.scala` of dotty's
+/// `tests/pos`).
+#[test]
+fn anonymous_classes_extend_refined_expected_types() {
+    check(
+        &[],
+        &["//> using options -source future -language:experimental.modularity
+trait Ord:
+  type Self
+  extension (x: Self) def compareTo(y: Self): Int
+
+def descending[T](using asc: T is Ord): T is Ord = new:
+  extension (x: T) def compareTo(y: T) = asc.compareTo(y)(x)
+def descending2[T](using asc: Ord { type Self = T }): Ord { type Self = T } = new:
+  extension (x: T) def compareTo(y: T) = asc.compareTo(y)(x)\n"],
     );
 }
 

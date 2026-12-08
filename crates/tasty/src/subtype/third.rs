@@ -24,9 +24,7 @@ impl Cmp<'_> {
                 let lo = self.u.or_null(hi);
                 self.recur(a, lo)
             }
-            Type::Refined(parent, ..) => {
-                self.recur(a, parent) && self.has_matching_member(a, b) || self.fourth_try(a, b)
-            }
+            Type::Refined(parent, ..) => self.compare_refined(a, b, parent),
             Type::Rec(binder, parent) => self.compare_rec(a, binder, parent) || self.fourth_try(a, b),
             Type::Match { .. } => match self.reduced(b) {
                 Some(r) => self.recur(a, r) && self.reduced_by_hidden_gadt(b),
