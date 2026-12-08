@@ -10,7 +10,7 @@ mod base_types;
 mod block_companions;
 mod check_static;
 mod checked_refs;
-mod checks;
+pub(crate) mod checks;
 mod complete;
 mod cyclic_errors;
 mod cyclic_inherited;

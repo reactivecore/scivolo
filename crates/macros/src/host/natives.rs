@@ -77,12 +77,10 @@ impl vm::QuoteHost for Host {
 }
 
 /// The refusal of an `Unsupported` exception with text `what`: `failed`, the refusal a native
-/// answered last, if it has that text, else the known refusal of that text or a gap.
+/// answered last, if it has that text, else a gap. The exception carries only its text: this is
+/// the one place that takes a refusal's kind from its text.
 fn refusal_of(failed: Option<Refusal>, what: &str) -> MacroRefusal {
-    match failed.filter(|r| r.text == what).or_else(|| Refusal::known(what)) {
-        Some(r) => r.into(),
-        None => MacroRefusal::gap(what),
-    }
+    failed.filter(|r| r.text == what).map_or_else(|| MacroRefusal::gap(what), Into::into)
 }
 
 impl Host {

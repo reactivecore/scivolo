@@ -15,7 +15,7 @@ impl TreePickler<'_> {
             Some(v) => Ok(v),
             None if self.u.is_structural_lambda(binder) => Ok(Vec::new()),
             None if bounds || self.u.is_file_binder(binder) => {
-                Err("bounds of a type lambda, whose variances are not known")
+                Err("bounds of a type lambda, whose variances are not known".into())
             }
             None => Ok(Vec::new()),
         }

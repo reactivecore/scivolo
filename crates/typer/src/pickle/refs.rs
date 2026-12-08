@@ -203,7 +203,7 @@ impl TreePickler<'_> {
         if let Some(info) = info
             && info.is_none_or(|i| matches!(self.u.ty(i), Type::Method { .. } | Type::Poly { .. }))
         {
-            return Err("an unresolved term reference, its signature not known");
+            return Err("an unresolved term reference, its signature not known".into());
         }
         self.byte(if is_type { TYPEREF } else { TERMREF });
         let name = Name::utf8(self.u.name(name));

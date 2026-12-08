@@ -66,6 +66,15 @@ pub use units::{compile_sources, compile_units};
 pub struct Unsupported {
     pub at: Span,
     pub what: String,
+    /// Whether the typer refused the construct and let the refusal wait (`Waiting::refusal`).
+    pub by_typer: bool,
+}
+
+impl Unsupported {
+    /// Creates the refusal of construct `what` at `at`.
+    pub fn new(at: Span, what: impl Into<String>) -> Self {
+        Unsupported { at, what: what.into(), by_typer: false }
+    }
 }
 
 pub type Result<T> = std::result::Result<T, Unsupported>;
@@ -98,7 +107,7 @@ impl Backend {
 }
 
 fn unsupported<T>(at: Span, what: impl Into<String>) -> Result<T> {
-    Err(Unsupported { at, what: what.into() })
+    Err(Unsupported::new(at, what))
 }
 
 /// What every phase works on: the unit's trees and names, and the symbols in `u`.
@@ -325,7 +334,7 @@ fn file_match_type_rules(cfgs: &[Config]) -> tasty::MatchTypeRules {
 
 /// Looks up the definitions of a run in `u`, refused if the library lacks one.
 fn definitions(u: &mut Universe) -> Result<Definitions> {
-    Definitions::new(u).map_err(|what| Unsupported { at: Span::NONE, what })
+    Definitions::new(u).map_err(|what| Unsupported::new(Span::NONE, what))
 }
 
 fn lower_with_rules<R>(
@@ -344,7 +353,9 @@ fn lower_with_rules<R>(
         Backend::Js => phases::prep_js_interop::check(&mut l, root),
         _ => Ok(()),
     };
-    let late = waiting.refusal.map_or(Ok(()), |(at, what)| unsupported(at, what));
+    let late = waiting
+        .refusal
+        .map_or(Ok(()), |(at, what)| Err(Unsupported { by_typer: true, ..Unsupported::new(at, what) }));
     let out = prep
         .and(late)
         .and_then(|()| codegen::annotations::check_annotations(&mut l, root))

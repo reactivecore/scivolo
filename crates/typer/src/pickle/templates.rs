@@ -17,7 +17,7 @@ impl TreePickler<'_> {
     pub fn template(&mut self, id: TNodeId) -> Result<(), Refusal> {
         let sym = self.tpd.sym(id).ok_or("a template without a symbol")?;
         let T::Template { constr, parents, self_, body } = *self.tpd.tree(id) else {
-            return Err("a template of another kind");
+            return Err("a template of another kind".into());
         };
         if !matches!(self.defs.get(&sym), Some(Some(_))) {
             self.register_def(sym);
@@ -85,11 +85,11 @@ impl TreePickler<'_> {
 
     /// `this` of type `tpe`, `qual` its class's name, empty if not written.
     pub fn this(&mut self, qual: TNodeId, tpe: TypeId) -> Result<(), Refusal> {
-        let T::Ident { name } = *self.tpd.tree(qual) else { return Err("a this of another kind") };
+        let T::Ident { name } = *self.tpd.tree(qual) else { return Err("a this of another kind".into()) };
         if self.names.text(name.name).is_empty() {
             return self.ty(tpe, false);
         }
-        let Some(class) = self.u.this_of(tpe) else { return Err("a this of another type") };
+        let Some(class) = self.u.this_of(tpe) else { return Err("a this of another type".into()) };
         self.class_this(qual, Some(qual), class)
     }
 
@@ -121,9 +121,9 @@ impl TreePickler<'_> {
 
     /// `qual.super[mix]` of type `tpe`, `mix` empty if not written.
     pub fn super_(&mut self, qual: TNodeId, mix: TNodeId, tpe: TypeId) -> Result<(), Refusal> {
-        let T::Ident { name } = *self.tpd.tree(mix) else { return Err("a super of another kind") };
+        let T::Ident { name } = *self.tpd.tree(mix) else { return Err("a super of another kind".into()) };
         let name = self.names.text(name.name).to_owned();
-        let Type::Super(_, mixin) = *self.u.ty(tpe) else { return Err("a super of another type") };
+        let Type::Super(_, mixin) = *self.u.ty(tpe) else { return Err("a super of another type".into()) };
         self.with_length(SUPER, &mut |p| {
             p.tree(qual)?;
             if !name.is_empty() {
@@ -148,7 +148,9 @@ impl TreePickler<'_> {
 
     /// The self definition `s` of a template.
     fn self_def(&mut self, s: TNodeId) -> Result<(), Refusal> {
-        let T::ValDef { name, tpt, .. } = *self.tpd.tree(s) else { return Err("a self of another kind") };
+        let T::ValDef { name, tpt, .. } = *self.tpd.tree(s) else {
+            return Err("a self of another kind".into());
+        };
         self.byte(SELFDEF);
         self.name(&Name::utf8(self.names.text(name.name)));
         self.tree(tpt)

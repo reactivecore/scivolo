@@ -76,7 +76,7 @@ impl TreePickler<'_> {
                 (t, term_before) = (result, !params.is_empty());
             }
             if p.u.poly(t).is_some() {
-                return Err("a super call of a method with type parameters after its parameters");
+                return Err("a super call of a method with type parameters after its parameters".into());
             }
             let tpt = p.synthetic.len();
             p.synthetic_here(span, None);
