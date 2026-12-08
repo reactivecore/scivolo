@@ -15,18 +15,6 @@ pub struct Parts {
     seen: Vec<TypeId>,
 }
 
-impl TypeOps<'_> {
-    /// The symbol reference `t` refers to.
-    pub fn referenced(&mut self, t: TypeId) -> Option<SymbolId> {
-        match *self.u.ty(t) {
-            Type::Sym(_, s) => Some(s),
-            Type::TypeRef(p, n) => self.u.resolve(p, n, true),
-            Type::TermRef(p, n) => self.u.resolve(p, n, false),
-            _ => None,
-        }
-    }
-}
-
 impl Parts {
     /// The parts of `tpe` and of the type arguments of the parents of their classes.
     pub fn of(ty: &mut TypeOps<'_>, tpe: TypeId) -> Parts {
