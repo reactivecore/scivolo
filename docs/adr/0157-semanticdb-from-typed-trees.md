@@ -17,8 +17,6 @@ and adds the run's warnings at the end (`AppendDiagnostics`). The format is prot
   under `-d`; none into a jar.
 - **Encoding**: a hand-written protobuf writer of the few wire types used (varint, length
   delimited), fields in ScalaPB's order, so the files are byte-equal to dotty's.
-- **Checked** as whole files against dotty's: `crates/jvm/tests/semanticdb.rs` in CI against the
-  files `just semanticdb-record` records, `just semanticdb-cmp` against a fresh dotty run.
 - **Diagnostics**: selected from the run's shown warnings when the file is written: those with a
   position in the file, without those dotty reports in erasure or later (each diagnostic names
   the phase of dotty that reports it; a unit's are ordered by it), newest first, as dotty's
