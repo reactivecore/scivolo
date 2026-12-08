@@ -125,6 +125,8 @@ pub struct Config {
     pub rewrite: bool,
     /// The dependencies sbt's Zinc reads are extracted (dotty's `runZincPhases`).
     pub zinc: bool,
+    /// The SemanticDB occurrences are extracted (dotty's `-Xsemanticdb`).
+    pub semanticdb: bool,
     /// How many inline calls may expand one inside another (`-Xmax-inlines`).
     pub max_inlines: u32,
     /// `-Xcheck-macros`: the trees macros build are checked as dotty's `QuotesImpl` checks them.
@@ -155,6 +157,7 @@ impl Default for Config {
             force_forwarders: true,
             rewrite: false,
             zinc: false,
+            semanticdb: false,
             max_inlines: MAX_INLINES,
             check_macros: false,
             check_trees: false,

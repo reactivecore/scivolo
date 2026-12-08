@@ -20,6 +20,14 @@ pub const EARLIER_DIR: &str = "earlier";
 pub type Backend<'a> =
     dyn FnMut(&mut lower::Lower, TNodeId, lower::output::Pickles) -> lower::Result<Vec<ClassBytes>> + 'a;
 
+/// What the runs learn of the sources besides their classes: what Zinc reads, and the SemanticDB
+/// occurrences of each file, a later run's after an earlier's.
+#[derive(Default)]
+pub struct Learned {
+    pub dependencies: Dependencies,
+    pub semanticdb: Vec<typer::semanticdb::Occurrences>,
+}
+
 /// Compiles `sources` as `lower::compile_isolated` does, each attempt in a universe that `open`
 /// gives with the class path entries it is handed before the `--cp` entries. While a run
 /// suspends files for macro implementations it defines and compiles some other file, the
@@ -33,7 +41,7 @@ pub fn compile(
     (config, (backend, generate)): (Config, (lower::Backend, &mut Backend<'_>)),
     runner: &mut LazyVm,
     (classes, threads): (&Path, usize),
-) -> Result<(Isolated<Vec<ClassBytes>>, Dependencies), Refusal> {
+) -> Result<(Isolated<Vec<ClassBytes>>, Learned), Refusal> {
     let cp = runner.cp.clone();
     let mut kept: Vec<SourceFile> = sources.iter().map(|s| lower::copied(s, false)).collect();
     let mut done: Isolated<Vec<ClassBytes>> = Isolated {
@@ -43,14 +51,15 @@ pub fn compile(
         typings: 0,
         timings: Default::default(),
     };
-    let mut dependencies = Dependencies::default();
+    let mut learned = Learned::default();
     let mut extra = Vec::new();
     let outcome = loop {
         let mut open_run = || open(&extra);
         let macros = Some(runner as &mut dyn Macros);
-        let mut found = Dependencies::default();
+        let mut found = Learned::default();
         let mut generate_run = |l: &mut lower::Lower, root, mut pickles: lower::output::Pickles| {
-            found = std::mem::take(&mut pickles.dependencies);
+            found.dependencies = std::mem::take(&mut pickles.dependencies);
+            found.semanticdb = std::mem::take(&mut pickles.semanticdb);
             generate(l, root, pickles)
         };
         let run = lower::compile_isolated(&mut open_run, &kept, config, macros, (backend, &mut generate_run));
@@ -61,7 +70,8 @@ pub fn compile(
                 break Err(refusal);
             }
         };
-        dependencies.merge(found);
+        learned.dependencies.merge(found.dependencies);
+        learned.semanticdb.extend(found.semanticdb);
         done.typings += run.typings;
         done.timings.include(&run.timings);
         done.diags.items.extend(run.diags.items);
@@ -89,5 +99,5 @@ pub fn compile(
     if !extra.is_empty() {
         let _ = std::fs::remove_dir_all(classes);
     }
-    outcome.map(|()| (done, dependencies))
+    outcome.map(|()| (done, learned))
 }

@@ -1016,6 +1016,7 @@ name = "scivolo-typer"
 version = "0.3.1"
 dependencies = [
  "clap",
+ "md-5",
  "rustc-hash",
  "scivolo-classfile",
  "scivolo-names",

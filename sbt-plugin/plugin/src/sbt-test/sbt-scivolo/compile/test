@@ -3,6 +3,7 @@
 $ exists target/scala-3.9.0/classes/hello/Main.class
 $ exists target/scala-3.9.0/classes/hello/Main.tasty
 $ exists target/scala-3.9.0/classes/hello/Greeting.class
+$ exists target/meta/META-INF/semanticdb/src/main/scala/hello/Main.scala.semanticdb
 > Test/compile
 $ exists target/scala-3.9.0/test-classes/hello/MainSuite.tasty
 > testOnly hello.MainSuite

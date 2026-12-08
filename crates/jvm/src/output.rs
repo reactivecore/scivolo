@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use syntax::diag::Diagnostics;
 use syntax::source::SourceFile;
+use typer::semanticdb::{self, Occurrences, Settings};
 
 /// Writes `entries` into the jar or directory `out`, the jar's manifest naming `main_class`. The
 /// files of a directory are written on `threads` threads, those whose paths differ only in case
@@ -29,6 +30,31 @@ pub fn write(
     let groups = case_groups(entries.iter().map(|(name, _)| name.as_str()));
     let write_group = |g: usize| groups[g].iter().try_for_each(|&i| write_one(i));
     typer::workers::run_indexed(threads, groups.len(), write_group).into_iter().collect()
+}
+
+/// Writes the SemanticDB file of each of `sources` with its occurrences, the last of `found`
+/// named after it, as `settings` ask, under the output directory `out` unless they name a target;
+/// none into a jar `out` (dotty's `ExtractSemanticDB`).
+pub fn write_semanticdb(
+    sources: &[SourceFile],
+    mut found: Vec<Occurrences>,
+    settings: &Settings,
+    out: &Path,
+) -> Result<(), String> {
+    if settings.target.is_none() && out.extension().is_some_and(|e| e == "jar") {
+        return Ok(());
+    }
+    for source in sources {
+        let last = found.iter().rposition(|o| o.file == source.name);
+        let occurrences = last.map(|i| std::mem::take(&mut found[i])).unwrap_or_default();
+        let path = semanticdb::file_path(&source.name, settings, out);
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| format!("creating {dir:?}: {e}"))?;
+        }
+        let bytes = semanticdb::TextDocument::of(source, occurrences, settings).bytes();
+        std::fs::write(&path, bytes).map_err(|e| format!("writing {path:?}: {e}"))?;
+    }
+    Ok(())
 }
 
 /// Groups the indices of `paths` by the path in lower case, each group in index order and the

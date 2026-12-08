@@ -13,12 +13,13 @@ pub struct NirFile {
 }
 
 /// The TASTy of a unit's top-level classes, and where and why the classes of some files were not
-/// pickled, if that leaves out their TASTy only; with the classes' dependencies if the
-/// configuration asks for them.
+/// pickled, if that leaves out their TASTy only; with the classes' dependencies and the files'
+/// SemanticDB occurrences if the configuration asks for them.
 pub struct Pickles {
     pub classes: Vec<Pickled>,
     pub refused: Vec<String>,
     pub dependencies: typer::sbt::Dependencies,
+    pub semanticdb: Vec<typer::semanticdb::Occurrences>,
 }
 
 /// A `.tasty` file: its path under the output directory, `pkg/Class.tasty`, and its bytes.

@@ -55,6 +55,7 @@ impl Units {
             diags: typer.diags,
             pickles: Vec::new(),
             dependencies: Default::default(),
+            semanticdb: Vec::new(),
             late_refusal: None,
             export_diags: None,
         })
