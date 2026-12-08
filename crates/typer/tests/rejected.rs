@@ -60,6 +60,11 @@ fn typed_unit(text: &str, mut units: Units) -> Option<Result<typer::Typed, Fallb
     Some(units.type_unit(u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), None))
 }
 
+/// The plain text of a final `adaptation` refusal reported as dotty's E007.
+const PLAIN_MISMATCH: &str = "Found type does not conform to the required type";
+/// The plain text of a final `no implicit argument` refusal reported as dotty's E172.
+const PLAIN_MISSING_GIVEN: &str = "No given instance of the required type was found";
+
 /// Checks that each of `rejected`, a program and a part of its error, fails with that error and
 /// that each of `accepted` is typed.
 fn check(rejected: &[(&str, &str)], accepted: &[&str]) {
@@ -335,7 +340,7 @@ trait W[V <: CharSequence] extends R[V]\n";
   case t: W[v] => summon[ClassTag[v]].toString
   case _ => \"\"\n"
     );
-    check(&[(&declared, "implicit")], &[&unbounded, &same]);
+    check(&[(&declared, PLAIN_MISSING_GIVEN)], &[&unbounded, &same]);
 }
 
 #[test]
@@ -909,7 +914,7 @@ trait L
 trait R
 def g[T](f: T => Unit, h: T => Unit): T => Unit = f
 def use(x: P[L, Int] & P[R, Int]) = g((y: P[L, Int]) => (), (y: P[? <: R, Int]) => ())(x)\n";
-    check(&[(program, "adaptation")], &[]);
+    check(&[(program, PLAIN_MISMATCH)], &[]);
 }
 
 #[test]
@@ -958,7 +963,7 @@ import Expr.*
 def f[T](e: Expr[T]): T = e match
   case IsA() | IsB() => new B {}
 ";
-    check(&[(program, "adaptation")], &[]);
+    check(&[(program, PLAIN_MISMATCH)], &[]);
 }
 
 #[test]
@@ -1663,7 +1668,7 @@ fn applied_members_of_one_name_through_related_classes_differ() {
     let alias = format!("{base}  type T[X] = String\nobject O:\n  def f(x: B#T[Int]): A#T[Int] = x\n");
     let bounded = format!("{base}  type T[X] <: String\nobject O:\n  def f(x: B#T[Int]): A#T[Int] = x\n");
     let path = format!("{base}  type T[X] <: String\nobject O:\n  def f(b: B)(x: b.T[Int]): String = x\n");
-    check(&[(&alias, "unsupported adaptation"), (&bounded, "unsupported adaptation")], &[&path]);
+    check(&[(&alias, PLAIN_MISMATCH), (&bounded, PLAIN_MISMATCH)], &[&path]);
 }
 
 #[test]
@@ -1816,10 +1821,7 @@ object Main:
         &[
             (&format!("{opaque}def outside: Int = M.same(M.t)\n"), "Found:    M.T\nRequired: Int"),
             (&format!("{members}  def c(x: C): Int = x.get\n"), "Found:    x.T\nRequired: Int"),
-            (
-                &format!("{gadt}  def after[A](b: Box {{ type T = A }}): Int = b.t\n"),
-                "unsupported adaptation",
-            ),
+            (&format!("{gadt}  def after[A](b: Box {{ type T = A }}): Int = b.t\n"), PLAIN_MISMATCH),
         ],
         &[
             &format!("{opaque}def outside: M.T = M.same(M.t)\n"),
@@ -2082,7 +2084,7 @@ fn values_are_not_discarded_for_an_abstract_type_bounded_by_unit() {
     check(
         &[
             ("trait A:\n  type U <: Unit\n  def b: U = 1\n", "Found:    (1 : Int)\nRequired: A.this.U"),
-            ("class P[V <: Unit]:\n  def b: V = 1\n", "unsupported adaptation"),
+            ("class P[V <: Unit]:\n  def b: V = 1\n", PLAIN_MISMATCH),
         ],
         &["type U = Unit\ndef b: U = 1\n", "trait A:\n  type U = Unit\n  def b: U = 1\n"],
     );
@@ -2598,7 +2600,7 @@ fn closures_whose_method_does_not_conform_to_a_single_abstract_method_are_not_ty
                 &format!(
                     "{classes}val c: java.util.Comparator[B] = java.util.Comparator.comparingInt((_: A).n)\n"
                 ),
-                "unsupported adaptation",
+                PLAIN_MISMATCH,
             ),
         ],
         &[
@@ -2622,10 +2624,10 @@ fn closures_of_written_parameter_types_that_do_not_conform_are_e007_errors() {
                 "Found:    Array[AnyRef] => Any\nRequired: O.A",
             ),
             ("val s: String = (x: Int) => List(x)\n", "Found:    Int => List[Int]\nRequired: String"),
-            ("val s: String = (x: Int) ?=> x\n", "unsupported adaptation"),
+            ("val s: String = (x: Int) ?=> x\n", PLAIN_MISMATCH),
             (
                 &format!("{sam}  def h[T](a: A, t: T) = 1\n  def t = h((x: Array[AnyRef]) => x, 1)\n"),
-                "unsupported adaptation",
+                PLAIN_MISMATCH,
             ),
         ],
         &[],
@@ -2648,8 +2650,8 @@ fn closures_against_a_function_type_refined_by_another_member_are_e007_errors_on
 }
 
 #[test]
-fn mismatches_showing_values_or_objects_dotty_prints_otherwise_are_refused() {
-    let refused = "unsupported adaptation";
+fn mismatches_showing_values_or_objects_dotty_prints_otherwise_are_plain_e007_errors() {
+    let refused = PLAIN_MISMATCH;
     check(
         &[
             ("object C10 { def n: Option[Nil.type] = ???; val h: String = n }\n", refused),
@@ -2689,7 +2691,7 @@ fn mismatches_of_null_ascriptions_and_abstract_expected_types_are_e007_errors() 
             ("def g(x: Int): Int & String = x\n", "Found:    (x : Int)\nRequired: Int & String"),
             ("val pi: 3.14 = 3\n", "Found:    (3 : Int)\nRequired: (3.14d : Double)"),
             ("def m(x: Int): x.type = 1\n", "Found:    (1 : Int)\nRequired: (x : Int)"),
-            ("def k[U <: Int](u: U): String = u\n", "unsupported adaptation"),
+            ("def k[U <: Int](u: U): String = u\n", PLAIN_MISMATCH),
         ],
         &[
             "val n: String = null\n",
@@ -2834,9 +2836,9 @@ fn mirrors_the_compiler_fails_to_synthesize_are_e172_errors() {
 }
 
 #[test]
-fn implicit_arguments_a_library_object_may_supply_are_refused() {
+fn implicit_arguments_a_library_object_may_supply_are_plain_e172_errors() {
     let suggested = "object T {\n  def f(using ec: scala.concurrent.ExecutionContext) = ec\n  val a = f\n}\n";
-    check(&[(suggested, "unsupported no implicit argument")], &[]);
+    check(&[(suggested, PLAIN_MISSING_GIVEN)], &[]);
 }
 
 #[test]
@@ -3040,7 +3042,7 @@ fn overloads_applied_to_type_arguments_are_chosen_by_untupled_arguments() {
   def f[T](x: (Int, Int)): Int = x._1 + x._2
   def f[T](x: String): Int = x.length
 def use = M.f[Int](1, 2)\n",
-            "unsupported no alternative with that many arguments",
+            "None of the overloaded alternatives match the arguments",
         )],
         &["object M:
   def create[T](using n: Int)(m: String, a: Int): Int =
@@ -3855,7 +3857,7 @@ fn a_later_implicit_parameter_of_a_named_type_is_not_shown_as_a_dummy() {
     );
     let applied_msg =
         "Sc.b[U](/* missing */summon[Baz], ???)\n\nBut no implicit values were found that match type Baz.";
-    check(&[(&sole, "unsupported"), (&several, "unsupported"), (&applied, applied_msg)], &[]);
+    check(&[(&sole, PLAIN_MISSING_GIVEN), (&several, PLAIN_MISSING_GIVEN), (&applied, applied_msg)], &[]);
 }
 
 #[test]
@@ -3866,7 +3868,7 @@ fn equally_large_failures_are_found_in_declaration_order_of_up_to_four_implicit_
     let others = "  given i1: Sc[Int] = ???\n  given i2: Sc[Long] = ???\n  given i3: Sc[Short] = ???\n";
     let more = format!("{defs}object Sc {{\n{others}{givens}}}\nobject M {{ val m = summon[Sc[U]] }}\n");
     let zeta = "Sc.zeta(/* missing */summon[Bar])\n\nBut no implicit values were found that match type Bar.";
-    check(&[(&four, zeta), (&more, "unsupported")], &[]);
+    check(&[(&four, zeta), (&more, PLAIN_MISSING_GIVEN)], &[]);
 }
 
 #[test]
@@ -3993,7 +3995,7 @@ fn structural_members_of_a_recursive_bound_over_a_class_type_member() {
     check(
         &[(
             &format!("{boxed}object O {{ def h[T <: Box {{ def a: A }}](m: () => T) = m().put(m().a) }}"),
-            "adaptation",
+            PLAIN_MISMATCH,
         )],
         &[
             &format!("{boxed}object O {{ def g[T <: Box {{ def a: A }}](t: T): t.A = t.a }}"),
@@ -4056,4 +4058,34 @@ fn a_class_whose_parents_are_typed_may_derive_from_any_class_in_match_type_reduc
         (in_trait, may_reduce),
     ];
     check(&rejected, &[reducing]);
+}
+
+/// A refusal that stands for dotty's error and ends typing is reported as that error, at dotty's
+/// line and column (scala-cli 3.9.0, the column counted from 0): `19680b.scala` and `i6335.scala` of dotty's `tests/neg`,
+/// a missing argument, a call of an overload with too many arguments, and missing givens: at the
+/// end of the tree that takes it (`i3630.scala`), of a block's result, and at the class of a
+/// deferred given.
+#[test]
+fn final_refusals_of_dotty_errors_are_reported_as_the_errors() {
+    let cases = [
+        ("def Test = List(1,2)(\"hello\")\n", 7, (1, 21)),
+        ("case class Boo(i: Int) extends AnyVal\nval b: AnyRef = Boo(1)\n", 7, (2, 19)),
+        ("object A1:\n  def f(a: Int, b: Int) = a + b\n  val y = f(a = 1)\n", 171, (3, 11)),
+        ("object A5:\n  def f(a: Int) = a\n  def f(a: String) = a\n  val y = f(1, 2)\n", 134, (4, 10)),
+        ("class U { Array(Array(2), Array(\"a\")) }\n", 172, (1, 37)),
+        ("def f = {\n  val x = 1\n  implicitly[String]\n}\n", 172, (3, 20)),
+        (
+            "import scala.compiletime.deferred\ntrait Ord[T]\ntrait Sorted:\n  type Element\n  \
+             given Ord[Element] = deferred\nclass SortedInt extends Sorted:\n  type Element = Int\n",
+            172,
+            (6, 6),
+        ),
+    ];
+    for (text, code, (line, column)) in cases {
+        let Some(typed) = typed(text) else { return };
+        let Err(Fallback::Errors(diags)) = typed else { panic!("not rejected: {text}") };
+        let line_start: u32 = text.split_inclusive('\n').take(line - 1).map(|l| l.len() as u32).sum();
+        let errors: Vec<_> = diags.unique().iter().map(|d| (d.id.map(|i| i.code as u32), d.offset)).collect();
+        assert_eq!(errors, [(Some(code), Some(line_start + column))], "{text}");
+    }
 }

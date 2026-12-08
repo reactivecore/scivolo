@@ -1,6 +1,6 @@
 //! Constructs outside the subset and type errors, each with an error tree in its place.
 
-use super::{Recorded, Refusal, Typer, deferred_errors::NotedText};
+use super::{Recorded, Refusal, Typer, deferred_errors::NotedText, refusal_errors as refusal};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, Span, TName};
 use syntax::config::{Migration, Severity};
@@ -8,16 +8,18 @@ use syntax::diag::{Message, rewrite_notice};
 use tasty::Type;
 
 /// The refusal of a value that does not conform to the expected type and has no conversion to it.
-pub const MISMATCH: Refusal = Refusal::failed_trial("adaptation");
+pub const MISMATCH: Refusal = Refusal::failed_trial("adaptation").reported_as(refusal::TYPE_MISMATCH);
 /// The refusal of a value that does not conform to the expected type where dotty may still
 /// conform or convert it (`Typer::mismatch_uncertain`).
 pub const UNCERTAIN_MISMATCH: Refusal = Refusal::gap("adaptation dotty may make");
 /// The refusal of a call without an argument for a parameter that has no default.
-pub const MISSING_ARGUMENT: Refusal = Refusal::failed_trial("missing argument");
+pub const MISSING_ARGUMENT: Refusal =
+    Refusal::failed_trial("missing argument").reported_as(refusal::MISSING_ARGUMENT);
 /// The refusal of a call with more positional arguments than parameters.
 pub const WRONG_ARITY: Refusal = Refusal::failed_trial("wrong arity");
 /// The refusal of arguments applied to a value that neither is a method nor has an `apply`.
-pub const NON_METHOD: Refusal = Refusal::failed_trial("application of a non-method");
+pub const NON_METHOD: Refusal =
+    Refusal::failed_trial("application of a non-method").reported_as(refusal::NO_PARAMETERS);
 
 /// The refusal recorded at a point and the first refusal of the code of `typeChecks` then.
 #[derive(Clone, PartialEq)]

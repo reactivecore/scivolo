@@ -234,6 +234,7 @@ mod refinement_members;
 mod refinement_scope;
 mod refl_supplier;
 mod refusal;
+mod refusal_errors;
 mod reordered_args;
 mod repeated;
 mod report;

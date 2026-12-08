@@ -29,7 +29,7 @@ pub enum Level {
 
 /// What dotty's `Message` class tells besides the text: the `ErrorMessageID`, the
 /// `MessageKind` and whether `explain` is non-empty.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MessageId {
     pub code: ErrorMessageId,
     pub kind: &'static str,

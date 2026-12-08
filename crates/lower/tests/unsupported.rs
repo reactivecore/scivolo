@@ -239,12 +239,6 @@ const CASES: &[(&str, &str)] = &[
         "import scala.scalanative.unsafe.*\nobject O { final val m = \"m\"; @link(m) def f = 1 }",
         "annotation @scala.scalanative.unsafe.link without a string literal",
     ),
-    (
-        "import scala.reflect.Selectable.reflectiveSelectable\n\
-         class B[T](var v: T) { def get: T = v; def set(x: T): Unit = v = x }\n\
-         object O { def f(r: { def b: B[?] }) = r.b.set(r.b.get) }",
-        "adaptation",
-    ),
     ("trait T { def finalize(): String }", "abstract member overriding a concrete one"),
     ("class C { override def f = 1 }", "member overriding nothing"),
     ("class C { override type T = Int }", "member overriding nothing"),

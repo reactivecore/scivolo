@@ -7,6 +7,7 @@
 
 use super::super::Typer;
 use super::super::refusal::Refusal;
+use super::super::refusal_errors::AMBIGUOUS_GIVEN;
 use super::attempts::BestFirst;
 use super::candidates::Candidate;
 use super::history::emitted;
@@ -26,7 +27,8 @@ use tasty::{SymbolId, TypeId};
 /// limit; it stands in for the divergence cases the check misses until #147 ports them.
 const MAX_DEPTH: u32 = 64;
 /// The failure of a search that finds several candidates, none ranking above the others.
-pub const AMBIGUOUS: Refusal = Refusal::dotty_error("ambiguous implicit arguments");
+pub const AMBIGUOUS: Refusal =
+    Refusal::dotty_error("ambiguous implicit arguments").reported_as(AMBIGUOUS_GIVEN);
 /// The refusal of a nested search for an underspecified type (dotty's `TooUnspecific`).
 const NESTED_UNDERSPECIFIED: Refusal = Refusal::gap("nested implicit search of an underspecified type");
 

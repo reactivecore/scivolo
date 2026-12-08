@@ -118,10 +118,10 @@ pub fn compile_attributed<R>(
         Ok(typed) => typed,
         Err(Fallback::Unsupported { what, at, kind }) => {
             let all = match typer.refused.is_empty() {
-                true => vec![Recorded { at, text: what, kind }],
+                true => vec![Recorded { at, text: what, kind, error: None }],
                 false => std::mem::take(&mut typer.refused),
             };
-            let attributed = all.into_iter().map(|Recorded { at, text, kind }| {
+            let attributed = all.into_iter().map(|Recorded { at, text, kind, .. }| {
                 let what = format!("the typer does not support {text}{}", at_point(&sources, at));
                 let refusal = Refusal { warnings: warnings_of(&parsed), kind: Some(kind), ..refused(what) };
                 Attributed { refusal, files: file_at(&sources, at) }

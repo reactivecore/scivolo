@@ -65,6 +65,7 @@ impl Units {
             self.note(&mut typer);
         }
         typer.report_post_typer_errors(typed_diags);
+        let expanding = self.refused.len();
         let expanded = (!self.typer_only).then(|| self.expand(&mut typer, (typed, files), &mut pickles));
         typer.report_post_typer_errors(typed_diags);
         typer.report_refchecks_errors();
@@ -78,6 +79,7 @@ impl Units {
         self.note(&mut typer);
         self.syms = std::mem::take(&mut typer.syms);
         self.syms.end_unit(typer.u);
+        typer.report_refusal_errors(&mut self.refused, expanding);
         if self.errors_first && typer.diags.has_errors() {
             return Err(Fallback::Errors(typer.diags));
         }

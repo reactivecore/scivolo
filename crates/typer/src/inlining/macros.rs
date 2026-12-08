@@ -126,7 +126,7 @@ impl MacroRefusal {
 
     /// Records the refusal at `at`.
     pub fn at(&self, at: Span) -> Recorded {
-        Recorded { at, text: self.text.clone(), kind: self.kind }
+        Recorded { at, text: self.text.clone(), kind: self.kind, error: None }
     }
 }
 
