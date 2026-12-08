@@ -1,7 +1,7 @@
 //! The eta-expansions of a method reference the typer refuses.
 
 use super::{Refusal, Typer};
-use tasty::{Type, TypeId};
+use tasty::{NameId, Type, TypeId};
 
 /// The refusal of a method eta-expanded to an erased function type, as `foo` to
 /// `(x: Int, erased y: Int) => Int`.
@@ -15,7 +15,7 @@ impl Typer<'_> {
     /// expected type or the upper bound of its variable: `pt` is an erased function type, or a
     /// function type of one tuple of as many elements while a parameter type has an open type
     /// variable.
-    pub fn eta_refusal(&mut self, pt: TypeId, params: &[TypeId]) -> Option<Refusal> {
+    pub fn eta_refusal(&mut self, pt: TypeId, params: &[(NameId, TypeId)]) -> Option<Refusal> {
         if self.u.poly_function_apply_of(pt).is_some_and(|a| self.u.method(a).is_some()) {
             return Some(ERASED_FUNCTION_VALUE);
         }
@@ -23,7 +23,7 @@ impl Typer<'_> {
         let tuple = self.u.dealias(fun_params[0]);
         let (f, _) = self.u.applied(tuple)?;
         let class = self.u.class_symbol(f)?;
-        let open = params.iter().any(|&p| {
+        let open = params.iter().any(|&(_, p)| {
             let p = self.zonk(p);
             self.u.any_part(p, &mut |u, x| matches!(u.ty(x), Type::Var(_)))
         });
