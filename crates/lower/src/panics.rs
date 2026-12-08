@@ -11,7 +11,7 @@ pub fn refusing_panics<T>(at: Span, what: &str, generate: impl FnOnce() -> Resul
             (_, Some(text)) => text.as_str(),
             _ => "no message",
         };
-        Err(Unsupported { at, what: format!("{what}, whose generation panicked: {message}") })
+        Err(Unsupported::new(at, format!("{what}, whose generation panicked: {message}")))
     })
 }
 
@@ -23,7 +23,7 @@ mod tests {
     fn a_panic_is_refused_with_its_message_and_position() {
         let at = Span::new(3, 5, 3);
         let refused = refusing_panics::<()>(at, "this class", || panic!("index {} out of bounds", 7));
-        let Err(Unsupported { at: refused_at, what }) = refused else { panic!("not refused") };
+        let Err(Unsupported { at: refused_at, what, .. }) = refused else { panic!("not refused") };
         assert_eq!(refused_at, at);
         assert_eq!(what, "this class, whose generation panicked: index 7 out of bounds");
     }

@@ -137,7 +137,7 @@ pub fn forwarded_methods(l: &mut Lower, module: SymbolId) -> Vec<SymbolId> {
 }
 
 fn unsupported<T>(at: Span, what: impl Into<String>) -> Result<T> {
-    Err(Unsupported { at, what: what.into() })
+    Err(Unsupported::new(at, what))
 }
 
 /// The name of method `m` in class files: its `@targetName`, else its name.
