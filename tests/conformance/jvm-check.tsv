@@ -6,6 +6,7 @@ jvm/aliasparents	scalac failed		compiles against its lib
 jvm/aliasshadowedproxies	same		
 jvm/ambiguousextensions	same		
 jvm/andqualaccessors	same		
+jvm/andrefinements	same		
 jvm/annotatedequality	same		
 jvm/annotatedextractorargs	same		
 jvm/annotatedmemberargs	same		
@@ -20,6 +21,7 @@ jvm/bareuniversals	same
 jvm/basetypes	scalac failed		several programs
 jvm/blockargviews	same		
 jvm/blockcaseclasses	same		
+jvm/boundbounds	same		
 jvm/boundedoverloads	same		
 jvm/boundedoverrides	same		
 jvm/boundnarrowing	same		

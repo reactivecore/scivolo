@@ -231,6 +231,7 @@ mod refined_method_params;
 mod refined_projections;
 mod refined_types;
 mod refined_vars;
+mod refinement_cores;
 mod refinement_members;
 mod refinement_scope;
 mod refl_supplier;

@@ -28,11 +28,11 @@ impl Typer<'_> {
             Type::Rec(binder, p) => self.u.rec_this_replaced(p, &[binder], this),
             _ => parent,
         };
-        let mut class_parent = parent;
-        while let Type::Refined(p, ..) | Type::Annotated(p, _) = *self.u.ty(class_parent) {
-            class_parent = p;
+        let cores = super::refinement_cores::refinement_cores(self.u, parent);
+        if cores != [parent] {
+            self.u.set_self_type(class, parent);
         }
-        self.u.set_parents(class, vec![class_parent]);
+        self.u.set_parents(class, cores);
         let level = self.levels.push(Some(ctx.level), Level::Members(class));
         let ctx = Ctx { level, ..ctx };
         for &r in items {
