@@ -7,6 +7,7 @@
 use super::super::shown_types::is_concrete_part;
 use super::super::{Refusal, Typer};
 use super::OverrideChecks;
+use crate::namer::checks::DOUBLE_DEFINITION;
 use crate::symbols::Syms;
 use syntax::ast::Span;
 use syntax::ast::flags as f;
@@ -27,9 +28,6 @@ const SHOWN_MODIFIERS: f::FlagSet = f::PRIVATE
     .or(f::ERASED)
     .or(f::EXTENSION_METHOD)
     .or(f::MACRO);
-
-/// The refusal of two matching methods whose message is not certain.
-const DOUBLE_DEFINITION: Refusal = Refusal::gap("double definition");
 
 /// What dotty's message adds when the two methods have the same erased signature.
 const TARGET_NAME_HINT: &str =

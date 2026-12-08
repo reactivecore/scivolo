@@ -4,7 +4,7 @@
 //! typer does not report yet: both fall back.
 
 use crate::ctx::Ctx;
-use crate::typer::Typer;
+use crate::typer::{Refusal, Typer};
 use syntax::ast::NodeId;
 use syntax::ast::flags::{self as f, FlagSet};
 use tasty::{Kind, SymbolId, Type, TypeId};
@@ -12,8 +12,9 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 /// The full name of the class of arrays.
 const ARRAY: &str = "scala.Array";
 
-/// Why a definition that conflicts with another of its owner or scope is refused.
-const DOUBLE_DEFINITION: &str = "double definition";
+/// The refusal of a definition that conflicts with another of its owner or scope, or of two
+/// matching methods whose message is not certain.
+pub const DOUBLE_DEFINITION: Refusal = Refusal::gap("double definition");
 
 impl Typer<'_> {
     /// Checks definition `tree` of `name` with the dotty flags `flags` of its modifiers in
@@ -28,26 +29,37 @@ impl Typer<'_> {
         ctx: Ctx,
         flags: FlagSet,
     ) -> String {
-        if let Some(what) = self.definition_problem(tree, &name, kind, ctx, flags) {
-            if what == DOUBLE_DEFINITION
-                && let Some(fresh) = self.checked_local_name(tree, &name, kind, ctx)
+        let owner = ctx.owner;
+        let problem = match self.modifier_problem(&name, kind, owner, flags) {
+            Some(problem) => Some(problem),
+            None if !self.is_scala2_macro_in_scala3(owner, flags)
+                && self.doubly_defined(tree, &name, kind, ctx).is_some() =>
             {
-                return fresh;
+                if let Some(fresh) = self.checked_local_name(tree, &name, kind, ctx) {
+                    return fresh;
+                }
+                Some(DOUBLE_DEFINITION)
             }
+            None if self.u.symbol(owner).kind == Kind::Package && self.has_package(owner, &name) => {
+                Some(Refusal::gap("definition named like a package"))
+            }
+            None => None,
+        };
+        if let Some(what) = problem {
             self.unsupported(tree, what);
         }
-        self.checked_toplevel_name(self.ast.span(tree), name, kind, ctx.owner)
+        self.checked_toplevel_name(self.ast.span(tree), name, kind, owner)
     }
 
-    fn definition_problem(
+    /// The refusal of a definition of `name` and `kind` with the dotty flags `flags` in `owner`
+    /// for modifiers outside the subset or that dotty rejects.
+    fn modifier_problem(
         &mut self,
-        tree: NodeId,
         name: &str,
         kind: Kind,
-        ctx: Ctx,
+        owner: SymbolId,
         flags: FlagSet,
-    ) -> Option<&'static str> {
-        let owner = ctx.owner;
+    ) -> Option<Refusal> {
         let is_type = !kind.is_term();
         let applicable = if is_type { flags.is_type_flags() } else { flags.is_term_flags() };
         let combinations = [
@@ -88,16 +100,10 @@ impl Typer<'_> {
             "lazy method"
         } else if !is_type && flags.is(f::TRANSPARENT) && !flags.is(f::INLINE) {
             "transparent without inline"
-        } else if !self.is_scala2_macro_in_scala3(owner, flags)
-            && self.doubly_defined(tree, name, kind, ctx).is_some()
-        {
-            DOUBLE_DEFINITION
-        } else if self.u.symbol(owner).kind == Kind::Package && self.has_package(owner, name) {
-            "definition named like a package"
         } else {
             return None;
         };
-        Some(problem)
+        Some(Refusal::gap(problem))
     }
 
     /// Checks that no class or type alias of class `cls`, whose parents are set, has the name of
