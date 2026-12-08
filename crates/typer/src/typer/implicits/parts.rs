@@ -37,15 +37,17 @@ impl Parts {
     }
 
     /// Adds the classes of the parts of `tpe` and the abstract and opaque types among them: of
-    /// the references in `tpe` dealiased, of the types of its term references, of the bounds of
-    /// its type parameters, and of the prefixes of its class, abstract type and term
-    /// references; never of packages or package objects.
+    /// the references in `tpe` dealiased and normalized (an applied match alias by its reduction,
+    /// an unreducible one by its bound), of the types of its term references, of the bounds of its
+    /// type parameters, and of the prefixes of its class, abstract type and term references; never
+    /// of packages or package objects.
     fn collect(&mut self, ty: &mut TypeOps<'_>, tpe: TypeId) {
         if self.seen.contains(&tpe) {
             return;
         }
         self.seen.push(tpe);
         let tpe = ty.u.dealias(tpe);
+        let tpe = ty.u.normalized(tpe);
         let prefix = match *ty.u.ty(tpe) {
             Type::Sym(p, _) => p,
             Type::TypeRef(p, _) | Type::TermRef(p, _) => Some(p),
