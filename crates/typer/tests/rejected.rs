@@ -4458,7 +4458,9 @@ fn implicit_searches_dotty_decides_otherwise_are_refused() {
 /// A selection of a private or missing member calls the one extension method in scope that takes
 /// the qualifier, also where its argument does not fit (E007), and does not convert the
 /// qualifier to a class whose member it fits (#776, #777); a qualifier the extension method does
-/// not take, or several extension methods none of which fits, convert it.
+/// not take, also by name, a `using` clause before the receiver without an argument, an expected
+/// function type the call does not conform to, or several extension methods none of which fits,
+/// convert it.
 #[test]
 fn extensions_taking_the_qualifier_are_called_before_conversions() {
     let prelude = |member: &str, extensions: &str| {
@@ -4488,6 +4490,11 @@ fn extensions_taking_the_qualifier_are_called_before_conversions() {
             &(prelude(private, other) + call),
             &(prelude(private, other) + "val f: Int => String = C(\"x\").name\n"),
             &(prelude(private, overloaded) + call),
+            &(prelude(private, single) + "val f: Int => String = C(\"x\").name\n"),
+            &(prelude("", single) + "val f: Int => String = C().name\n"),
+            &(prelude(private, "extension (using x: Long)(c: C) def name(s: String): String = \"s\"\n")
+                + call),
+            &(prelude(private, "extension (c: => D) def name(s: String): String = \"s\"\n") + call),
         ],
     );
 }

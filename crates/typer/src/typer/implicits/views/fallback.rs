@@ -18,8 +18,8 @@ impl Typer<'_> {
     /// receiver, as `extension (s: String) def twice` for `1.twice`: its type, also with its
     /// wildcards captured, conforms to none of their receiver types, their type parameters as
     /// variables constrained first by the result conforming to `pt`, and no implicit view converts
-    /// it to one, or a `using` clause right after the receiver finds no argument, unless `pt`
-    /// passes it explicitly (`s.value(using st)`). Under `pt` `Shown`, `extension [T](s: Setting[T]) def value: T` rejects
+    /// it to one, or a `using` clause before the receiver, or right after it unless `pt` passes
+    /// it explicitly (`s.value(using st)`), finds no argument. Under `pt` `Shown`, `extension [T](s: Setting[T]) def value: T` rejects
     /// `Setting[Int]`, as dotty's `extMethodApply` fails for `value[Shown](settings.max)`.
     pub fn extensions_reject(&mut self, qual: TNodeId, name: &str, pt: Pt, ctx: Ctx) -> bool {
         let Ok(Some(found)) = self.find_ref(name, false, extension_ctx(ctx)) else { return false };
@@ -50,12 +50,13 @@ impl Typer<'_> {
                 if let Some(rest) = clause.rest {
                     let _ = t.constrain_applied_result(Some(s), rest, pt);
                 }
-                let receiver = clause.receiver;
+                let receiver = t.u.by_name(clause.receiver).unwrap_or(clause.receiver);
                 let fits = t.conforms(qual_tpe, receiver)
                     || t.captured_wildcards(qual_tpe).is_some_and(|c| t.conforms(c, receiver))
                     || !matches!(t.viewed(qual, Goal::Conform(receiver), ctx), Ok(None));
-                fits && (using_given
-                    || !clause.rest.is_some_and(|rest| using_args_missing(t, rest, qual, ctx)))
+                fits && !clause.leading.iter().any(|&clause| using_args_missing(t, clause, qual, ctx))
+                    && (using_given
+                        || !clause.rest.is_some_and(|rest| using_args_missing(t, rest, qual, ctx)))
             });
             if accepted || !clean {
                 return false;
@@ -118,20 +119,25 @@ pub struct ReceiverClause {
     /// The type after the receiver clause; `None` where it refers to the parameters of the
     /// clauses up to it.
     pub rest: Option<TypeId>,
+    /// The `using` clauses before the receiver clause, each as the method type it starts.
+    pub leading: Vec<TypeId>,
 }
 
 /// The type of the first parameter after the leading implicit clauses of method type `info`,
 /// the type parameters of `method` replaced by fresh type variables; `None` for a dependent or
 /// by-name receiver.
 pub fn receiver_type(t: &mut Typer<'_>, method: SymbolId, info: TypeId) -> Option<TypeId> {
-    receiver_clause(t, method, info).map(|c| c.receiver)
+    let receiver = receiver_clause(t, method, info)?.receiver;
+    t.u.by_name(receiver).is_none().then_some(receiver)
 }
 
-/// The receiver clause of method type `info` as `receiver_type` finds it, with the type after it.
+/// The receiver clause of method type `info` as `receiver_type` finds it, also a by-name one,
+/// with the type after it.
 pub fn receiver_clause(t: &mut Typer<'_>, method: SymbolId, info: TypeId) -> Option<ReceiverClause> {
     let mut tpe = info;
     let tparams = t.u.type_params(method);
     let mut binders = Vec::new();
+    let mut leading = Vec::new();
     let clause = loop {
         match *t.u.ty(tpe) {
             Type::Poly { binder, params, result } => {
@@ -156,6 +162,7 @@ pub fn receiver_clause(t: &mut Typer<'_>, method: SymbolId, info: TypeId) -> Opt
             }
             Type::Method { binder, result, implicit: true, .. } => {
                 binders.push(binder);
+                leading.push(tpe);
                 tpe = result;
             }
             Type::Method { binder, params, result, .. } => {
@@ -163,10 +170,10 @@ pub fn receiver_clause(t: &mut Typer<'_>, method: SymbolId, info: TypeId) -> Opt
                 binders.push(binder);
                 let dependent = binders.iter().any(|&b| t.mentions_params(first, b, None));
                 let rest = (!binders.iter().any(|&b| t.mentions_params(result, b, None))).then_some(result);
-                break (!dependent).then_some(ReceiverClause { receiver: first, rest })?;
+                break (!dependent).then_some(ReceiverClause { receiver: first, rest, leading })?;
             }
             _ => return None,
         }
     };
-    t.u.by_name(clause.receiver).is_none().then_some(clause)
+    Some(clause)
 }
