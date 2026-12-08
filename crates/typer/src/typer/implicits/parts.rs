@@ -36,12 +36,10 @@ impl Parts {
         parts
     }
 
-    /// Adds the classes of the parts of `tpe` and the abstract, opaque and match alias types among
-    /// them: of the references in `tpe` dealiased up to a match alias and normalized (an applied
-    /// match alias by its reduction), of the bound, scrutinee and cases of an unreducible match
-    /// type, of the types of its term references, of the bounds of its type parameters, of the
-    /// right-hand sides of its match aliases, and of the prefixes of its class, abstract type,
-    /// match alias and term references; never of packages or package objects.
+    /// Adds the classes of the parts of `tpe` and its abstract, opaque and match alias types: of
+    /// its references dealiased up to a match alias and normalized, of the types of its term
+    /// references, of the bounds of its type parameters, of the right-hand sides of its match
+    /// aliases, and of its prefixes; never of packages or package objects.
     fn collect(&mut self, ty: &mut TypeOps<'_>, tpe: TypeId) {
         if self.seen.contains(&tpe) {
             return;
@@ -165,23 +163,17 @@ impl Parts {
 /// a match alias applied (dotty's `dealias`, which keeps `MatchAlias` infos).
 fn dealias_to_match_alias(ty: &mut TypeOps<'_>, mut t: TypeId) -> TypeId {
     for _ in 0..tasty::MAX_STEPS {
-        let tycon = match *ty.u.ty(t) {
-            Type::Applied(tycon, _) => tycon,
-            _ => t,
-        };
-        if ty.referenced(tycon).is_some_and(|s| is_match_alias(ty.u, s)) {
+        let tycon = ty.u.applied(t).map_or(t, |(tycon, _)| tycon);
+        let next = ty.u.dealias_step(t);
+        if next == t || ty.referenced(tycon).is_some_and(|s| is_match_alias(ty.u, s)) {
             return t;
         }
-        match ty.u.dealias_step(t) {
-            next if next == t => return t,
-            next => t = next,
-        }
+        t = next;
     }
     t
 }
 
-/// Whether `s` is a type alias of a match type or of a type lambda over one (dotty's
-/// `isMatchAlias`).
+/// Whether `s` is an alias of a match type or of a type lambda over one (dotty's `isMatchAlias`).
 fn is_match_alias(u: &mut Universe, s: SymbolId) -> bool {
     u.alias_of(s).is_some_and(|a| u.is_match(a))
 }
