@@ -10,6 +10,7 @@ use super::{Extractor, has_length};
 use crate::semanticdb::infos::SymbolKinds;
 use crate::semanticdb::is_global;
 use crate::tpd::{List, TNodeId, Tree};
+use crate::typer::bean_properties::is_bean_accessor;
 use syntax::ast::{Span, TName};
 use tasty::tags::{ENUM, GIVEN, MUTABLE, PRIVATE};
 use tasty::{Kind, SymbolId};
@@ -17,10 +18,10 @@ use tasty::{Kind, SymbolId};
 impl Extractor<'_> {
     /// Finds the definitions in definition `t` of a value, method, type or pattern variable, then
     /// records `t` itself, or only names its symbol if it gets no occurrence; nothing for an
-    /// object's value (dotty's `traverse` of a `NamedDefTree`).
+    /// object's value or a bean accessor (dotty's `traverse` of a `NamedDefTree`).
     pub fn named_def(&mut self, t: TNodeId) {
         let Some(sym) = self.tpd.sym(t) else { return };
-        if self.u.symbol(sym).kind == Kind::Val && self.u.is_module(sym) {
+        if self.u.symbol(sym).kind == Kind::Val && self.u.is_module(sym) || is_bean_accessor(self.u, sym) {
             return;
         }
         self.named_def_children(t, sym);

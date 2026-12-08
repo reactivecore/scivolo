@@ -83,7 +83,7 @@ impl<'a> SemanticTypes<'a> {
 
 impl SemanticTypes<'_> {
     /// Translates `t`: references by symbol, with their prefix unless it is the `this` of the
-    /// symbol's owner; `this`, `super`, constant, annotated, by-name, repeated, applied,
+    /// symbol's owner, `<FromJavaObject>` as `Any`; `this`, `super`, constant, annotated, by-name, repeated, applied,
     /// intersection, union and match types by their parts. Refuses the types `Unsupported`
     /// names (dotty's `toSemanticType`).
     pub fn translate(&mut self, t: TypeId) -> Translated {
@@ -91,6 +91,9 @@ impl SemanticTypes<'_> {
             return self.wrap(field::REPEATED, elem);
         }
         match *self.u.ty(t) {
+            Type::Sym(_, sym) if sym == self.u.defn().from_java_object => {
+                self.reference(None, self.u.defn().any)
+            }
             Type::Sym(prefix, sym) => self.reference(prefix, sym),
             Type::TypeRef(..) | Type::TermRef(..) => self.unresolved(t),
             Type::Package(p) => self.reference(None, p),

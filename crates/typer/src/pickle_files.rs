@@ -37,10 +37,10 @@ impl Units {
             if what == ERROR_TYPE && others_fail {
                 continue;
             }
-            let refusal = (at, format!("pickling {what} into TASTy"));
+            let text = format!("pickling {what} into TASTy");
             match &mut self.unpickled {
-                Some(unpickled) => unpickled.push(refusal),
-                None => self.refused.push(refusal),
+                Some(unpickled) => unpickled.push((at, text)),
+                None => self.refused.push(crate::Recorded::new(at, text)),
             }
         }
     }

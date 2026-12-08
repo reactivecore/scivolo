@@ -288,7 +288,7 @@ impl Host for Typer<'_> {
         if defined_here && !lent.0.compiles_scala_library() {
             let at = if call.expansion.exists() { call.expansion } else { call.span };
             self.unsupported_at(at, crate::inlining::SUSPENDED);
-            return Err(MacroError::Unsupported(MacroRefusal::gap(crate::inlining::SUSPENDED)));
+            return Err(MacroError::Unsupported(crate::inlining::SUSPENDED.into()));
         }
         let at = match call.span.is_in_other_source() && call.expansion.exists() {
             true => call.expansion,
