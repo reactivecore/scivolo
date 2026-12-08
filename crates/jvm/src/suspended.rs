@@ -13,8 +13,15 @@ use tasty::Universe;
 use typer::sbt::Dependencies;
 use typer::tpd::TNodeId;
 
-/// The extension of the directory beside the output that holds the classes of the earlier runs.
-pub const EARLIER_DIR: &str = "earlier";
+/// Starts the extension of the directory beside the output that holds the classes of the earlier
+/// runs; the process id follows it.
+const EARLIER_DIR: &str = "earlier";
+
+/// Names the directory beside output `out` that holds the classes of this process's earlier runs,
+/// apart from those of other compiles into `out`.
+pub fn earlier_dir(out: &Path) -> PathBuf {
+    out.with_extension(format!("{EARLIER_DIR}-{}", std::process::id()))
+}
 
 /// The JVM backend's generation of a lowered unit's class files, called once per run.
 pub type Backend<'a> =

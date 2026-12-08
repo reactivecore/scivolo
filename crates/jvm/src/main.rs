@@ -99,7 +99,7 @@ fn main() {
     };
     config.zinc = zinc_api;
     config.semanticdb = checked.semanticdb.is_some();
-    let earlier = out.with_extension(suspended::EARLIER_DIR);
+    let earlier = suspended::earlier_dir(&out);
     let backend = (lower::Backend::Jvm, &mut generate as &mut suspended::Backend<'_>);
     let compiled =
         suspended::compile(&mut open, &sources, (config, backend), &mut runner, (&earlier, threads));

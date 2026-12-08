@@ -17,6 +17,14 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// Lists the directories beside output `out` whose names start with its name and `.earlier`.
+fn earlier_dirs(out: &Path) -> Vec<PathBuf> {
+    let prefix = format!("{}.earlier", out.file_name().expect("a name").to_str().expect("a name"));
+    let beside = std::fs::read_dir(out.parent().expect("a parent")).expect("the parent directory");
+    let paths = beside.map(|e| e.expect("an entry").path());
+    paths.filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(&prefix))).collect()
+}
+
 /// Runs scivolo-jvm from the repository root on `files` into `out`.
 fn compile(out: &Path, files: &[&str]) -> Output {
     compile_with(&[], out, files)
@@ -61,7 +69,8 @@ fn macros_called_in_their_run_expand_under_zinc_api_with_one_report() {
     let _ = std::fs::remove_dir_all(&dir);
     let (same_run, text) = api_records(&dir.join("same-run"), &[], &FILES);
     assert!(!text.contains(".earlier"), "{text}");
-    assert!(!dir.join("same-run/out.earlier").exists(), "the earlier run's classes left behind");
+    let left = earlier_dirs(&dir.join("same-run/out"));
+    assert!(left.is_empty(), "the earlier run's classes left behind: {left:?}");
     let lib = dir.join("lib");
     let run = compile_with(&["--no-javac"], &lib, &FILES[..1]);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
@@ -74,18 +83,21 @@ fn macros_called_in_their_run_expand_under_zinc_api_with_one_report() {
 /// A macro of Mac.scala called from Use.scala and from Later.scala, which Use.scala also calls:
 /// both callers compile after Mac.scala, write dotty's TASTy and module classes, whose line
 /// numbers give the expansion the line of the call's file at the splice's offset in Mac.scala
-/// (#382), and run. The stale directory of an interrupted earlier run beside the output is not
-/// read and is removed.
+/// (#382), and run. The directory of earlier runs of another compile into the same output, as
+/// parallel compiles have, is neither read nor removed, and none of this one's is left behind.
 #[test]
 fn macros_called_in_their_run_expand_after_their_file_compiles() {
     let out = root().join("tmp/jvm-test/samerunmacro");
     let _ = std::fs::remove_dir_all(&out);
-    let earlier = out.with_extension("earlier");
-    std::fs::create_dir_all(earlier.join("mr")).expect("a stale directory");
-    std::fs::write(earlier.join("mr/Later.tasty"), b"stale").expect("a stale TASTy file");
+    let other = out.with_extension("earlier");
+    let _ = std::fs::remove_dir_all(&other);
+    std::fs::create_dir_all(other.join("mr")).expect("another compile's directory");
+    std::fs::write(other.join("mr/Later.tasty"), b"other").expect("another compile's TASTy file");
     let run = compile(&out, &FILES);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    assert!(!earlier.exists(), "{earlier:?} left behind");
+    assert!(other.join("mr/Later.tasty").exists(), "{other:?} removed");
+    assert_eq!(earlier_dirs(&out), std::slice::from_ref(&other), "an earlier run's directory left behind");
+    std::fs::remove_dir_all(&other).expect("removing the other compile's directory");
     for class in ["Use", "Later"] {
         let ours = std::fs::read(out.join(format!("mr/{class}.tasty"))).expect("our TASTy");
         let dotty = root().join(format!("tests/jvm/samerunmacro/dotty-{class}.tasty"));
