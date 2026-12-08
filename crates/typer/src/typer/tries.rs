@@ -23,7 +23,7 @@ impl Typer<'_> {
     pub fn typed_throw(&mut self, id: NodeId, expr: NodeId, ctx: Ctx) -> TNodeId {
         let throwable = match self.defn.throwable(self.u) {
             Ok(t) => type_ref(self.u, t),
-            Err(e) => return self.unsupported(id, &e),
+            Err(e) => return self.unsupported_text(id, e),
         };
         let expr = self.typed(expr, Pt::Type(throwable), ctx);
         if let Err(what) = self.check_can_throw(expr, ctx) {
@@ -76,7 +76,7 @@ impl Typer<'_> {
         };
         let throwable = match self.defn.throwable(self.u) {
             Ok(t) => crate::defn::type_ref(self.u, t),
-            Err(e) => return self.unsupported(id, &e),
+            Err(e) => return self.unsupported_text(id, e),
         };
         let before = self.before_harmonic();
         let expr = self.with_can_throw(expr, cases, ctx);

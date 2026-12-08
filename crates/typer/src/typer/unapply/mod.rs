@@ -64,7 +64,7 @@ impl Typer<'_> {
                 }
                 tree
             }
-            Err(what) => self.unsupported(id, what.text),
+            Err(what) => self.unsupported(id, what),
         }
     }
 }

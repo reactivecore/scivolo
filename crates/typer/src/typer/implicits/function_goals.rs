@@ -142,7 +142,7 @@ fn typed_as_implicit<'a>(
         return Err(OTHER_TYPE);
     }
     let Some(inner) = inner else { return Ok(adapted) };
-    if let Some(misfit) = Refusal::known(&inner.text).filter(|r| r.is_misfit()) {
+    if let Some(misfit) = super::MISFITS.into_iter().find(|&r| inner.is(r)) {
         return Err(misfit);
     }
     t.unsupported.get_or_insert(inner);

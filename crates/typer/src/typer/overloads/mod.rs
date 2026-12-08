@@ -249,7 +249,7 @@ impl Typer<'_> {
         if self.unusable_for_inference(pt) {
             return self.error_tree(self.ast.span(id));
         }
-        self.unsupported(id, what.text)
+        self.unsupported(id, what)
     }
 
     /// Checks whether a typed argument of `pt` has the error type in it and that error is

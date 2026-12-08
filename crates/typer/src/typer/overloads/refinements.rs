@@ -41,7 +41,7 @@ impl Typer<'_> {
         }
         Some(match self.refinement_overload_error(id, &alts, pt) {
             Ok(error) => error,
-            Err(what) => self.unsupported(id, what.text),
+            Err(what) => self.unsupported(id, what),
         })
     }
 

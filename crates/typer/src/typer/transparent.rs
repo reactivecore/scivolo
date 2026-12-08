@@ -62,7 +62,7 @@ impl Typer<'_> {
                 Some(inlined)
             }
             Err(e) => {
-                self.unsupported_at(e.at, e.refusal.text);
+                self.unsupported_at(e.at, e.refusal);
                 None
             }
         }

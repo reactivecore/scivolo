@@ -12,7 +12,8 @@ mod shapes;
 use super::Reflect;
 use super::quote_match::{Bindings, type_holes};
 use crate::tpd::{List, TNodeId, Tpd, Tree as T};
-use crate::unpickle::{PatternBody, QuotePattern, Refusal};
+use crate::typer::Refusal;
+use crate::unpickle::{PatternBody, QuotePattern};
 use shapes::same_constant;
 use syntax::names::Names;
 use tasty::{SymbolId, TypeId, Universe};
@@ -28,7 +29,7 @@ pub fn quote_match(
     owner: SymbolId,
 ) -> Result<Option<Matches>, Refusal> {
     let PatternBody::Term(tree) = pattern.body else {
-        return Err("a type pattern matched against an expression");
+        return Err("a type pattern matched against an expression".into());
     };
     let (tree, binds) = match pattern.bindings.is_empty() {
         true => type_holes(u, tpd, tree),
@@ -224,7 +225,9 @@ impl Matcher<'_> {
             (T::ValDef { .. } | T::DefDef { .. }, T::ValDef { .. } | T::DefDef { .. }) => {
                 self.tpd.sym(a).zip(self.tpd.sym(b))
             }
-            (T::TypeDef { .. }, T::TypeDef { .. }) => return Err("a quote pattern with a type definition"),
+            (T::TypeDef { .. }, T::TypeDef { .. }) => {
+                return Err("a quote pattern with a type definition".into());
+            }
             _ => None,
         };
         let (r1, r2) = (self.block_of(rest1, e1, s), self.block_of(rest2, e2, p));
@@ -252,7 +255,7 @@ impl Matcher<'_> {
                 T::Select { qualifier: q, .. } => self.matches(q, qualifier),
                 _ if self.has_hole(qualifier) => match self.prefix_ref(s) {
                     Some(q) => self.matches(q, qualifier),
-                    None => Err("a quote pattern selecting from a hole matched against an identifier"),
+                    None => Err("a quote pattern selecting from a hole matched against an identifier".into()),
                 },
                 _ => Ok(true),
             },

@@ -12,7 +12,7 @@ use syntax::ast::{NodeId, Span, TName, Tree};
 use tasty::Type;
 
 /// The refusal of an application of a value without `apply`, as a trial of dotty fails.
-pub const NOT_APPLICABLE: Refusal = Refusal::failed_trial(super::report::NON_METHOD);
+pub const NOT_APPLICABLE: Refusal = super::report::NON_METHOD;
 
 impl Typer<'_> {
     /// `f`, or `f.apply` if `f` is not a method, the alternative chosen by `pt`, arguments or
@@ -97,7 +97,7 @@ impl Typer<'_> {
             super::overloads::NO_APPLICABLE => self.unmatched_apply(fun, f, pt, ctx),
             _ => None,
         };
-        reported.unwrap_or_else(|| self.unsupported(id, what.text))
+        reported.unwrap_or_else(|| self.unsupported(id, what))
     }
 
     /// Reports `NoMatchingOverload` for identifier `id`, typed as `f`, a value whose `apply`
@@ -154,7 +154,7 @@ impl Typer<'_> {
         match self.viewed(f, Goal::Member(nme::APPLY), ctx) {
             Ok(Some(Viewed::Extension(c))) => Some(self.implicit_extension_select(id, f, c, name, pt, ctx)),
             Ok(Some(Viewed::Converted(converted))) => self.with_apply(converted, pt, ctx).ok(),
-            Err(what) => Some(self.unsupported_tree(span, what.text)),
+            Err(what) => Some(self.unsupported_tree(span, what)),
             Ok(None) if self.refused_since(&unsupported) => Some(self.error_tree(span)),
             Ok(None) => {
                 self.restore_refusals(unsupported);

@@ -126,7 +126,7 @@ impl Typer<'_> {
         }
         match self.captured_cast(tree, pt) {
             Some(Ok(cast)) => return self.adapt(cast, Pt::Type(pt), ctx),
-            Some(Err(what)) => self.unsupported_at(span, what.text),
+            Some(Err(what)) => self.unsupported_at(span, what),
             None => {}
         }
         let instantiated = self.zonk(pt);
@@ -169,7 +169,7 @@ impl Typer<'_> {
                 tree
             }),
             Err(what) => {
-                self.unsupported_at(span, what.text);
+                self.unsupported_at(span, what);
                 tree
             }
         }

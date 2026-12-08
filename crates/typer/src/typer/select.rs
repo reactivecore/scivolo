@@ -198,7 +198,7 @@ impl Typer<'_> {
                     return dynamic.unwrap_or_else(|| self.member_not_found(id, qual, name, ctx));
                 }
                 Ok(None) => return self.unsupported(id, MEMBER_NOT_FOUND),
-                Err(what) => return self.unsupported(id, what.text),
+                Err(what) => return self.unsupported(id, what),
             }
             converted = true;
         };
@@ -239,7 +239,7 @@ impl Typer<'_> {
             match self.view_select(id, qual, name, pt, ctx) {
                 Ok(Some(viewed)) => return viewed,
                 Ok(None) => return self.inaccessible_select(id, (qual, qual_tpe), name, &syms, ctx),
-                Err(what) => return self.unsupported(id, what.text),
+                Err(what) => return self.unsupported(id, what),
             }
         }
         if let Err(what) = self

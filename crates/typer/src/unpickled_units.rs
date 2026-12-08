@@ -38,8 +38,7 @@ impl Units {
         self.refused.extend(refusals);
         self.refused.extend(typer.take_refusals());
         let exhausted = typer.take_exhausted_budgets(false);
-        self.refused
-            .extend(exhausted.into_iter().map(|refusal| Recorded::new(Span::NONE, refusal.to_owned())));
+        self.refused.extend(exhausted.into_iter().map(|refusal| refusal.at(Span::NONE)));
 
         self.syms = std::mem::take(&mut typer.syms);
         self.syms.end_unit(typer.u);
