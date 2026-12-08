@@ -53,11 +53,11 @@ impl Typer<'_> {
         if args.len() != params.len() {
             return self.unsupported_tree(span, "structural call with lifted or missing arguments");
         }
-        let qual = match self.selectable_qual(qual, ctx) {
+        let selectable = match self.selectable_qual(qual, ctx) {
             Ok(q) => q,
             Err(what) => return self.unsupported_tree(span, what),
         };
-        let qual_tpe = self.zonk(self.tpd.tpe(qual));
+        let qual_tpe = self.zonk(self.tpd.tpe(selectable));
         let with_classes = self.takes_class_ofs(qual_tpe);
         if with_classes && !params.iter().all(|&p| has_stable_erasure(self, p)) {
             return self.structural_error(name, span, "has a parameter type with an unstable erasure");
@@ -70,7 +70,7 @@ impl Typer<'_> {
             return self.unsupported_tree(span, "structural parameter of an array, value class or no class");
         };
         let text = self.text(name.name).to_owned();
-        let (fun, literal) = self.structural_fun(qual, nme::APPLY_DYNAMIC, &text, self.tpd.span(f));
+        let (fun, literal) = self.structural_fun(selectable, nme::APPLY_DYNAMIC, &text, self.tpd.span(f));
         let first: Vec<NodeId> = std::iter::once(literal).chain(class_ofs).collect();
         let (inner, _) = self.applied(fun, &first);
         let spliced: Vec<NodeId> = args.into_iter().map(|a| self.spliced(a)).collect();

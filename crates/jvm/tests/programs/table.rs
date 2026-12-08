@@ -238,7 +238,7 @@ pub const PROGRAMS: &[Program] = &[
     program(
         "structuralvalueclass",
         "structuralvalueclass",
-        "value class results of reflective structural members box, which dotty leaves out (upstream bug 61)",
+        "value class results of structural members through `reflectiveSelectable` are cast, not unboxed",
     ),
     program(
         "boundnarrowing",

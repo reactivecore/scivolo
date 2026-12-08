@@ -1519,8 +1519,9 @@ the release binaries, run from the repository root:
     - Reflection returns the erased value (`Integer` for `Meters(v: Int)`), so `maybeBoxingCast`
       wraps it in the value class, but only if the qualifier before the conversion is a
       `reflect.Selectable`; through the implicit `reflectiveSelectable` it casts the unboxed value
-      to the value class. Ours boxes whenever the converted qualifier is a `reflect.Selectable`
-      (case 3, #628; `tests/jvm/structuralvalueclass`).
+      to the value class. Ours copies it (#749): boxing there breaks a member that holds the
+      value class itself, `val v: A` of a `Box[A]` read as `{ val v: V }`, which dotty's cast reads
+      (`tests/jvm/structuralvalueclass`).
     - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
 
       ```scala
@@ -1536,8 +1537,8 @@ the release binaries, run from the repository root:
     - **Expected**: `42`, as with `class Road extends reflect.Selectable` and a qualifier of type
       `reflect.Selectable { def length: Meters }`.
     - **Observed**: `ClassCastException: class java.lang.Integer cannot be cast to class Meters`;
-      also for a `val`, a method with `()` and a member of a type parameter's bound. The JVM and
-      the VM print `42`.
+      also for a `val`, a method with `()` and a member of a type parameter's bound; the same with
+      the JVM backend and the VM.
 62. **An inner class through a structural member of singleton type crashes erasure** (dotty 3.9.0
     `Erasure.Typer.typedSelect`; related: scala/scala3#25204, the same assertion through an
     application).
