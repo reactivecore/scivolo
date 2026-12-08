@@ -6,7 +6,6 @@
 use super::reachability::unreachable_case;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
-use crate::defn::BOXED;
 use syntax::source::Offset;
 use tasty::{SymbolId, Type, TypeId};
 
@@ -150,9 +149,8 @@ impl Typer<'_> {
 
     /// The class boxing the values of primitive value class `c`.
     fn boxed_class(&mut self, c: SymbolId) -> Option<SymbolId> {
-        let name = self.u.full_name(c);
-        let (_, boxed) = BOXED.iter().find(|(p, _)| *p == name)?;
-        self.resolve_full_name(boxed, true)
+        let boxed = self.u.boxed_class_name(c)?;
+        self.resolve_full_name(&boxed, true)
     }
 
     /// The type boxing the values of `t` if it is a primitive value type.

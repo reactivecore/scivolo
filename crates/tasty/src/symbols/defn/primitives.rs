@@ -1,6 +1,7 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/Definitions.scala
 
+use super::BOXED_UNIT;
 use crate::symbols::{Kind, SymbolId, Universe};
 
 /// The name of class `scala.Unit`.
@@ -52,9 +53,31 @@ impl Universe {
     /// Determines whether `c` is a primitive value class of package `scala`, `Unit` included
     /// (dotty's `isPrimitiveValueClass`).
     pub fn is_primitive_value_class(&self, c: SymbolId) -> bool {
+        self.primitive_class(c).is_some() || self.is_in_scala(c, UNIT_NAME)
+    }
+
+    /// Finds the table entry of primitive value class `c`, `Unit` excluded.
+    pub fn primitive_class(&self, c: SymbolId) -> Option<&'static PrimitiveClass> {
+        PrimitiveClass::ALL.iter().find(|p| self.is_in_scala(c, p.name))
+    }
+
+    /// Determines whether `c` is a primitive value class other than `Boolean` and `Unit`
+    /// (dotty's `isNumericValueClass`).
+    pub fn is_numeric_value_class(&self, c: SymbolId) -> bool {
+        self.primitive_class(c).is_some_and(|p| p.name != PrimitiveClass::BOOLEAN.name)
+    }
+
+    /// Names the class boxing the values of primitive value class `c`: `java.lang.Integer`,
+    /// `scala.runtime.BoxedUnit` (dotty's `boxedClass`).
+    pub fn boxed_class_name(&self, c: SymbolId) -> Option<String> {
+        match self.primitive_class(c) {
+            Some(p) => Some(format!("java.lang.{}", p.boxed)),
+            None => self.is_in_scala(c, UNIT_NAME).then(|| BOXED_UNIT.to_owned()),
+        }
+    }
+
+    fn is_in_scala(&self, c: SymbolId, name: &str) -> bool {
         let s = self.symbol(c);
-        s.kind == Kind::Class
-            && s.owner == Some(self.defn().scala)
-            && (s.name == UNIT_NAME || PrimitiveClass::ALL.iter().any(|p| p.name == s.name))
+        s.kind == Kind::Class && s.owner == Some(self.defn().scala) && s.name == name
     }
 }
