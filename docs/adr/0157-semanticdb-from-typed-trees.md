@@ -1,6 +1,6 @@
 # ADR 0157 — SemanticDB is extracted from the typed trees
 
-Status: proposed · Date: 2026-12-07
+Status: accepted · Date: 2026-12-08
 
 ## Context
 scalafix (`RemoveUnused`, `OrganizeImports`), Metals and sbt's `semanticdbEnabled` read the
@@ -17,10 +17,8 @@ and adds the run's warnings at the end (`AppendDiagnostics`). The format is prot
   under `-d`; none into a jar.
 - **Encoding**: a hand-written protobuf writer of the few wire types used (varint, length
   delimited), fields in ScalaPB's order, so the files are byte-equal to dotty's.
-- **Slices** (plan on #347): header (schema, uri, text, language, md5); symbol names;
-  occurrences of definitions, then of references; `SymbolInformation`; types and signatures;
-  diagnostics; synthetics. Each slice is checked field by field against dotty's files
-  (`just semanticdb-cmp`).
+- **Checked** as whole files against dotty's: `crates/jvm/tests/semanticdb.rs` in CI against the
+  files `just semanticdb-record` records, `just semanticdb-cmp` against a fresh dotty run.
 - **Diagnostics**: selected from the run's shown warnings when the file is written: those with a
   position in the file, without those dotty reports in erasure or later (each diagnostic names
   the phase of dotty that reports it; a unit's are ordered by it), newest first, as dotty's
@@ -36,7 +34,5 @@ and adds the run's warnings at the end (`AppendDiagnostics`). The format is prot
   before inlining (inlined calls, synthetic spans, local symbols as dotty numbers them).
 
 ## Consequences
-- The first slice writes the header only: the files satisfy tools that read `md5` and `uri`;
-  symbols and occurrences follow.
 - `-sourceroot` other than the working directory is refused, since the TASTy of the sources
   names them relative to the working directory.

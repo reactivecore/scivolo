@@ -1,15 +1,7 @@
-//! scivolo-jvm's SemanticDB files against dotty's, recorded by `just semanticdb-record`: the
-//! fields both write so far.
+//! scivolo-jvm's SemanticDB files against dotty's, recorded by `just semanticdb-record`.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-
-/// The `TextDocument` fields compared: schema, uri, text, symbols, occurrences, diagnostics,
-/// language, md5 and synthetics.
-const FIELDS: [u64; 9] = [1, 2, 3, SYMBOLS, 6, 7, 10, 11, 12];
-
-/// The `TextDocument` field of the symbol informations.
-const SYMBOLS: u64 = 5;
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
@@ -45,7 +37,7 @@ fn fields(data: &[u8]) -> Vec<(u64, &[u8])> {
     out
 }
 
-/// Determines the fields of `FIELDS` of the one `TextDocument` of SemanticDB file `path`.
+/// Determines the fields of the one `TextDocument` of SemanticDB file `path`.
 fn document(path: &Path) -> Vec<(u64, Vec<u8>)> {
     let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("reading {path:?}: {e}"));
     let docs = fields(&bytes);
@@ -53,12 +45,11 @@ fn document(path: &Path) -> Vec<(u64, Vec<u8>)> {
     let doc = docs[0].1;
     let mut at = 1;
     varint(doc, &mut at);
-    let kept = fields(&doc[at..]).into_iter().filter(|(n, _)| FIELDS.contains(n));
-    kept.map(|(n, f)| (n, f.to_vec())).collect()
+    fields(&doc[at..]).into_iter().map(|(n, f)| (n, f.to_vec())).collect()
 }
 
 #[test]
-fn semanticdb_headers_symbols_occurrences_diagnostics_and_synthetics_are_dotty_s() {
+fn semanticdb_files_are_dotty_s() {
     let root = root();
     let out = root.join("tmp/jvm-test/semanticdb");
     let _ = std::fs::remove_dir_all(&out);
