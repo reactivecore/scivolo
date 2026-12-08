@@ -89,7 +89,7 @@ struct Extractor<'a> {
     /// The right-hand sides of the synthetic local definitions lifted out of calls.
     local_bodies: FxHashMap<SymbolId, TNodeId>,
     /// The term members each import selector imports.
-    imported: FxHashMap<TNodeId, Vec<SymbolId>>,
+    imported: FxHashMap<TNodeId, Vec<imports::Imported>>,
     end_marked: &'a EndMarked,
     registered: Registered,
     synthetics: synthetics::Synthetics<'a>,

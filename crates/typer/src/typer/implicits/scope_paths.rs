@@ -150,7 +150,7 @@ fn bound_classes(ty: &mut TypeOps<'_>, tpe: TypeId, steps: u32) -> Option<Vec<Sy
             Some(Type::Bounds(_, hi) | Type::Alias(hi)) => bound_classes(ty, hi, steps),
             _ => None,
         },
-        Type::Refined(parent, ..) => bound_classes(ty, parent, steps),
+        Type::Refined(parent, ..) | Type::Rec(_, parent) => bound_classes(ty, parent, steps),
         Type::Var(v) => {
             let (_, hi) = ty.constraint.bounds(v);
             bound_classes(ty, hi, steps)
