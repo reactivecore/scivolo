@@ -1,8 +1,8 @@
 import unittest
 
-from neg_oracle import ACCEPTED, accepted_reasons, without_message_options
+from neg_oracle import ACCEPTED, listed_outcomes, without_message_options
 from neg_outcomes import (FATAL, NOPOS, Compiled, baseline_rows, changed, classify, markers, problems,
-                          timed_out)
+                          refusal_counts, relabel, results_tsv, timed_out)
 
 TEXT = "val a: Int = b // error // error\nval c = d // error: not found\n//error\n// nopos-error\n"
 MARKERS = markers(TEXT, "a.scala")
@@ -61,10 +61,34 @@ class ClassifyTest(unittest.TestCase):
                          ("crashed", "boom"))
 
 
+class ListedTest(unittest.TestCase):
+    def test_no_test_is_accepted_and_listed_tests_have_their_outcome(self):
+        rows = baseline_rows((ACCEPTED.parent / "neg.tsv").read_text())
+        self.assertNotIn("accepted", {o for o, _ in rows.values()})
+        listed = listed_outcomes()
+        self.assertEqual({n: rows[n] for n in listed}, listed)
+
+    def test_relabel_gives_listed_accepted_tests_their_outcome(self):
+        rows = {"a": ("accepted", ""), "b": ("accepted", ""), "c": ("passed", ""), "d": ("refused", "x")}
+        listed = {"a": ("deferred", "#45 x"), "c": ("dotty limit", "#567 y"), "e": ("deferred", "#45 z")}
+        self.assertEqual(relabel(rows, listed), (["b"], ["c"]))
+        self.assertEqual(rows["a"], ("deferred", "#45 x"))
+        self.assertEqual(rows["c"], ("passed", ""))
+
+
+class RefusalsTest(unittest.TestCase):
+    def test_results_carry_the_refusing_phase(self):
+        rows = {"a": ("refused", "the typer does not support x"), "b": ("refused", "the JVM backend does not support y"),
+                "c": ("refused", "a.java: z"), "d": ("passed", "")}
+        text = results_tsv(rows)
+        self.assertEqual(text.splitlines()[1], "b\trefused\tthe JVM backend does not support y\tJVM backend")
+        self.assertEqual(baseline_rows(text), rows)
+        self.assertEqual(refusal_counts(rows | {"e": rows["a"]}), {
+            ("typer", "the typer does not support x"): 2, ("JVM backend", "the JVM backend does not support y"): 1,
+            ("other", "a.java: z"): 1})
+
+
 class BaselineTest(unittest.TestCase):
-    def test_accepted_rows_have_a_reason(self):
-        rows = [l.split("\t") for l in (ACCEPTED.parent / "neg.tsv").read_text().splitlines()]
-        self.assertEqual({name for name, outcome, _ in rows if outcome == "accepted"}, set(accepted_reasons()))
 
     def test_changed_outcomes_missing_errors_and_errors_elsewhere(self):
         before = baseline_rows("a\tpassed\t\nb\trefused\tx\nc\tmissing errors\ta:1\nd\ttimeout\t\ne\tpassed\t\n"
