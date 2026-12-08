@@ -250,6 +250,11 @@ fn refinements_of_intersections_name_the_members_of_their_parts() {
 }
 
 #[test]
+fn structural_members_of_a_bound_of_a_bound_are_read() {
+    runs_on_the_jvm("boundbounds", "boundbounds");
+}
+
+#[test]
 fn implicit_candidates_complete_the_members_their_refinements_name() {
     runs_on_the_jvm("givenclassmembers", "givenclassmembers");
 }

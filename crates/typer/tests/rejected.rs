@@ -4020,6 +4020,22 @@ fn structural_members_of_a_refined_intersection_over_a_part_s_type_member() {
 }
 
 #[test]
+fn structural_members_of_a_bound_of_a_bound() {
+    let selectable = "import scala.reflect.Selectable.reflectiveSelectable\n";
+    check(
+        &[],
+        &[
+            &format!(
+                "{selectable}object O {{ def h[U <: AnyRef {{ val b: String }}, T <: U](t: T): String = t.b }}"
+            ),
+            &format!(
+                "{selectable}object O {{ def k[V <: AnyRef {{ def c(n: Int): Int }}, U <: V, T <: U](t: T): Int = t.c(41) }}"
+            ),
+        ],
+    );
+}
+
+#[test]
 fn structural_methods_of_dependent_results() {
     check(
         &[(
