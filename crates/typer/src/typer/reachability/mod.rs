@@ -9,7 +9,7 @@ use super::Typer;
 use crate::tpd::{TNodeId, Tree as T};
 use projection::Projected;
 use syntax::ast::tree::MatchKind;
-use syntax::diag::{Diagnostic, Diagnostics, ErrorMessageId, Level, Message, MessageId};
+use syntax::diag::{Diagnostic, Diagnostics, ErrorMessageId, Level, Message, MessageId, Phase};
 use tasty::{Type, TypeId};
 
 /// Builds dotty's `MatchCaseUnreachable` message.
@@ -178,6 +178,7 @@ impl Typer<'_> {
         let point = if matches!(self.tpd.tree(pat), T::Select { .. }) { span.point() } else { start };
         let mut warning = Diagnostics::default();
         warning.warning_at(start, end, point, message);
+        warning.items.iter_mut().for_each(|d| d.phase = Phase::PatternMatcher);
         self.late.erasure.items.splice(at..at, warning.items);
     }
 }

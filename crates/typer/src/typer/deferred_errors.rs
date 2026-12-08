@@ -17,7 +17,8 @@ pub struct LateReports {
     /// The errors of dotty's `RefChecks`, a class not conforming to a parent's self type or a
     /// member overriding a final one, reported after typing if it reported none.
     pub refchecks: Vec<NotedError>,
-    /// The warnings and errors dotty reports after the typer, in erasure.
+    /// The warnings and errors dotty reports after the typer, in the pattern matcher and erasure;
+    /// those of the pattern matcher marked `Phase::PatternMatcher`.
     pub erasure: Diagnostics,
     /// The errors inline expansions and checks with dotty's messages reported.
     pub expansions: Vec<NotedText>,

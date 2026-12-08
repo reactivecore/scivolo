@@ -21,6 +21,10 @@ and adds the run's warnings at the end (`AppendDiagnostics`). The format is prot
   occurrences of definitions, then of references; `SymbolInformation`; types and signatures;
   diagnostics; synthetics. Each slice is checked field by field against dotty's files
   (`just semanticdb-cmp`).
+- **Diagnostics**: selected from the run's shown warnings when the file is written: those with a
+  position in the file, without those dotty reports in erasure or later (each diagnostic names
+  the phase of dotty that reports it; a unit's are ordered by it), newest first, as dotty's
+  reporter lists them when `AppendDiagnostics` runs.
 - **Not ported**: dotty's printers and parsers (`PPrint`, `Tools.metac`, `Descriptor`), the
   reader of the files (diagnostics are added once, when the file is first written), output
   into a jar, Java sources, best-effort compilation.

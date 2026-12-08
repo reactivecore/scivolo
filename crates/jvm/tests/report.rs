@@ -140,6 +140,19 @@ fn reports_the_warnings_of_the_parser() {
 }
 
 #[test]
+fn reports_a_dollar_in_a_val_pattern_once() {
+    let source = "package sdbcatch\n\nobject Catch:\n  def f(h: Throwable => Int): Int = try 1 catch h\n  \
+                  val a$ = 2\n";
+    let (run, records, _, _) = report("dollar-once", &[], &[("Catch.scala", source)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let problems: Vec<[&str; 4]> = (records.iter().filter(|r| r[0] == "problem"))
+        .map(|r| [r[1].as_str(), r[3].as_str(), r[4].as_str(), r[7].as_str()])
+        .collect();
+    assert_eq!(problems, [["warning", "5", "6", "E230"]], "{records:?}");
+    assert_eq!(String::from_utf8_lossy(&run.stderr).matches("should not contain").count(), 1);
+}
+
+#[test]
 fn reports_unchecked_type_tests_unless_unchecked() {
     let tests = "object W:\n  def quiet[T](x: Any): Option[T] = x match\n    case v: T @unchecked => Some(v)\n    \
                  case _ => None\n  def warned[T](x: Any): Option[T] = x match\n    case v: T => Some(v)\n    \
@@ -174,7 +187,7 @@ fn reports_unchecked_type_arguments() {
         .collect();
     let null_only = ["warning", "20", "9", "E121"];
     let e092 = [["warning", "3", "9", "E092"], ["warning", "6", "9", "E092"]];
-    assert_eq!(problems, [e092[0], e092[1], null_only], "{records:?}");
+    assert_eq!(problems, [null_only, e092[0], e092[1]], "{records:?}");
     let because = "its type arguments can't be determined from Any";
     let unchecked = records.iter().filter(|r| r[0] == "problem" && r[7] == "E092");
     assert!(unchecked.into_iter().all(|r| r.iter().any(|f| f.contains(because))));

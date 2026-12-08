@@ -214,7 +214,8 @@ impl Typer<'_> {
                 "Widening conversion from {} to {short} loses precision.\nWrite `.to{short}` instead.",
                 value.tag()
             );
-            self.diags.warning(self.tpd.span(tree).point(), msg);
+            let span = self.tpd.span(tree);
+            self.diags.warning_at(span.start(), span.end(), span.point(), msg);
         }
         Some(self.with_constant(tree, converted))
     }

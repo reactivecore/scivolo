@@ -83,6 +83,20 @@ pub struct Diagnostic {
     /// The range whose offsets hide later diagnostics: `start..end`, or for one about inlined
     /// code the position inside it.
     pub logged: (Offset, Offset),
+    /// The phase of dotty that reports it.
+    pub phase: Phase,
+}
+
+/// The phases of dotty in which its reporter receives diagnostics, in their order.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Phase {
+    /// The parser, the typer or a phase before the pattern matcher.
+    #[default]
+    Typer,
+    /// The pattern matcher.
+    PatternMatcher,
+    /// Erasure or a later phase, after SemanticDB's `AppendDiagnostics`.
+    Erasure,
 }
 
 impl Diagnostic {
@@ -143,8 +157,13 @@ impl Diagnostics {
         incomplete: bool,
     ) {
         let Message { text: message, id } = m;
-        let logged = (start, end);
-        self.items.push(Diagnostic { level, start, end, offset, message, id, incomplete, logged });
+        let (logged, phase) = ((start, end), Phase::Typer);
+        self.items.push(Diagnostic { level, start, end, offset, message, id, incomplete, logged, phase });
+    }
+
+    /// Orders the diagnostics by the phase that reports them, keeping the order within a phase.
+    pub fn sort_by_phase(&mut self) {
+        self.items.sort_by_key(|d| d.phase);
     }
 
     /// Puts copies of `earlier` before these diagnostics.
