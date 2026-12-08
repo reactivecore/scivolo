@@ -231,6 +231,11 @@ const CASES: &[(&str, &str)] = &[
         "annotation @scala.scalanative.unsafe.name",
     ),
     (
+        "import scala.scalanative.runtime.{Intrinsics, RawPtr}\n\
+         object O { def f(): Int = { lazy val p: RawPtr = Intrinsics.castIntToRawPtr(0); Intrinsics.castRawPtrToInt(p) } }",
+        "local lazy values of raw types",
+    ),
+    (
         "import scala.scalanative.unsafe.*\nobject O { final val m = \"m\"; @link(m) def f = 1 }",
         "annotation @scala.scalanative.unsafe.link without a string literal",
     ),

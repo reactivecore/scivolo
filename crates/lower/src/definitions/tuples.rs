@@ -10,8 +10,8 @@ use tasty::defn::PrimitiveClass as P;
 use tasty::tags::FINAL;
 use tasty::{Flags, Kind, SymbolId, TypeId, Universe};
 
-/// The element classes of the specialized `Tuple1` and `Tuple2` classes, their descriptors their
-/// type tags (dotty's `Tuple1SpecializedParamTypes`, `Tuple2SpecializedParamTypes`, `typeTag`).
+/// The element classes of the specialized `Tuple1` and `Tuple2` classes, whose descriptors are
+/// their type tags (dotty's `Tuple1SpecializedParamTypes`, `Tuple2SpecializedParamTypes`, `typeTag`).
 const TUPLE1: [&P; 3] = [&P::INT, &P::LONG, &P::DOUBLE];
 const TUPLE2: [&P; 5] = [&P::INT, &P::LONG, &P::DOUBLE, &P::CHAR, &P::BOOLEAN];
 
