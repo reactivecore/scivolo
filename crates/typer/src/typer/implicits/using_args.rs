@@ -29,10 +29,16 @@ impl Typer<'_> {
 
     /// Applies function `f` to the arguments of its leading `using` clauses, unless the call
     /// passes them itself as in `f(using x)`, flagged by `using` (dotty's `adaptToArgs` without a
-    /// `matchingApply`).
-    pub fn with_using_args(&mut self, mut f: TNodeId, using: bool, ctx: Ctx) -> Result<TNodeId, Refusal> {
+    /// `matchingApply`); `pt` is what `f` is adapted to.
+    pub fn with_using_args(
+        &mut self,
+        mut f: TNodeId,
+        using: bool,
+        pt: Pt,
+        ctx: Ctx,
+    ) -> Result<TNodeId, Refusal> {
         while !using && self.takes_using(f) {
-            f = self.implicit_clause_applied(f, ctx)?;
+            f = self.implicit_clause_applied(f, pt, ctx)?;
             f = self.with_type_vars(f)?;
         }
         Ok(f)
