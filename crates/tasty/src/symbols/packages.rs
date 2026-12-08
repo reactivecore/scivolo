@@ -1,9 +1,10 @@
-//! Package symbols, and the package table: each TASTy file of a library with the package and
-//! name it is entered under, kept in the library image so that opening a universe reads no other
-//! file name.
+//! Package symbols, the packages paths and qualified names refer to, and the package table: each
+//! TASTy file of a library with the package and name it is entered under, kept in the library
+//! image so that opening a universe reads no other file name.
 
 use super::jdk_declarations::JDK_DECLARATIONS;
 use super::{Flags, Kind, Symbol, SymbolId, Universe, jdk};
+use crate::types::{NameId, Type, TypeId};
 use names::nme;
 
 impl Universe {
@@ -29,6 +30,42 @@ impl Universe {
         });
         self.packages.insert(name.to_owned(), id);
         id
+    }
+
+    /// Determines the package `t` refers to: a package, or a path selecting an entered package
+    /// from its owner or the owner's `this`, as TASTy refers to `scala.collection`.
+    pub fn package_of(&self, t: TypeId) -> Option<SymbolId> {
+        match *self.types.get(t) {
+            Type::Package(p) => Some(p),
+            Type::TermRef(prefix, name) => {
+                let owner = match *self.types.get(prefix) {
+                    Type::This(o) => self.package_of(o)?,
+                    _ => self.package_of(prefix)?,
+                };
+                let name = self.name(name);
+                match owner == self.root() {
+                    true => self.package(name),
+                    false => self.package(&format!("{}.{name}", self.full_name(owner))),
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// Determines the package of qualified name `name`, a JDK package not entered yet entered with
+    /// its enclosing packages, as `java.time` read by name from TASTy.
+    pub fn package_or_jdk(&mut self, name: NameId) -> Option<SymbolId> {
+        let full = self.name(name).to_owned();
+        if let Some(p) = self.package(&full) {
+            return Some(p);
+        }
+        let mut owner = self.package("")?;
+        for part in full.split('.') {
+            let part = self.intern_name(part);
+            let entered = self.jdk_decl(owner, part);
+            owner = entered.into_iter().find(|&s| self.symbol(s).kind == Kind::Package)?;
+        }
+        Some(owner)
     }
 }
 
