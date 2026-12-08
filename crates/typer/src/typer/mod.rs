@@ -443,7 +443,7 @@ pub struct Typer<'a> {
     /// The first construct outside the subset, and where.
     pub unsupported: Option<Recorded>,
     /// The first construct outside the subset of the latest implicit attempt undone for it.
-    pub undone_unsupported: Option<String>,
+    pub undone_unsupported: Option<Recorded>,
     /// The code of `typeChecks` being typed, and the number of diagnostics at its first construct
     /// outside the subset.
     pub checked_code: Option<(NodeId, Option<usize>)>,

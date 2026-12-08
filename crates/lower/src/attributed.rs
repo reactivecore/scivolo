@@ -48,7 +48,7 @@ pub fn refusal(what: &str, diags: &Diagnostics, sources: &Sources) -> Refusal {
         format!("\n  {at}{}", d.message)
     });
     let what = format!("{what}:{}", listed.collect::<String>());
-    Refusal { what, diags: Diagnostics { items }, warnings: warnings_of(diags) }
+    Refusal { diags: Diagnostics { items }, warnings: warnings_of(diags), ..Refusal::new(what) }
 }
 
 /// Collects the warnings among `diags` dotty's reporter shows.

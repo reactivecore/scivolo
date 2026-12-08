@@ -40,7 +40,7 @@ impl Units {
             let refusal = (at, format!("pickling {what} into TASTy"));
             match &mut self.unpickled {
                 Some(unpickled) => unpickled.push(refusal),
-                None => self.refused.push(refusal),
+                None => self.refused.push(crate::Recorded::new(refusal.0, refusal.1)),
             }
         }
     }

@@ -7,6 +7,7 @@
 use super::macros::{MacroArg, MacroError};
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T, map_children};
+use crate::typer::RefusalKind;
 use rustc_hash::FxHashMap;
 use tasty::defn::{RUNTIME_EXPR, TYPE_OF};
 use tasty::tags::INLINEPROXY;
@@ -27,10 +28,10 @@ impl Inlining<'_> {
             Err(MacroError::Search(..)) => {
                 return Err((span, "a macro searching implicit arguments repeatedly").into());
             }
-            Err(MacroError::Unsupported(r)) if r.text == super::SUSPENDED => {
+            Err(MacroError::Unsupported(r)) if r.kind == RefusalKind::Suspended => {
                 return Err((self.outermost_span, super::SUSPENDED).into());
             }
-            Err(MacroError::Unsupported(r)) => return Err(self.refused_expansion(span, r.text)),
+            Err(MacroError::Unsupported(r)) => return Err(self.refused_expansion(span, r)),
             Err(MacroError::Failed(warnings, msg)) => {
                 self.report(warnings);
                 self.error(self.outermost_span, msg);
