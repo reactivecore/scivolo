@@ -43,16 +43,35 @@ def classify(expected, actual):
 
 
 def error_list(record):
-    """The (offset, message) of each error of a dump or oracle record, with paths into a checkout's
-    ref/dotty made relative."""
-    found = re.finditer(r"^== E (\d+) (.*)$", record, re.M)
-    return collections.Counter((int(m[1]), re.sub(r"/\S*?/ref/dotty/", "/ref/dotty/", m[2])) for m in found)
+    """The (offset, code, message) of each error of a dump or oracle record, the code (`E007`) empty
+    where the error has none, with paths into a checkout's ref/dotty made relative."""
+    found = re.finditer(r"^== E (\d+) (.*)$(?:\n== C (E\d+)$)?", record, re.M)
+    return [(int(m[1]), m[3] or "", re.sub(r"/\S*?/ref/dotty/", "/ref/dotty/", m[2])) for m in found]
+
+
+def same_error(a, b):
+    """Whether errors `a` and `b` at one offset are the same: by code where both have one, else by
+    message."""
+    return a[1] == b[1] if a[1] and b[1] else a[2] == b[2]
+
+
+def unmatched(errors, others):
+    """The errors of `errors`, sorted, that remain when each is paired with one of `others` at its
+    offset that is the same error, each of `others` at most once."""
+    left, out = list(others), []
+    for e in sorted(errors):
+        match = next((o for o in left if o[0] == e[0] and same_error(e, o)), None)
+        if match:
+            left.remove(match)
+        else:
+            out.append(e)
+    return out
 
 
 def classify_neg(expected, actual):
-    """The outcome of a neg file: passed when our errors equal dotty's by offset and message;
-    `extra errors` with one at an offset where dotty reports none, else `errors differ` with another
-    message at an offset of dotty's, else `missing errors`."""
+    """The outcome of a neg file: passed when our errors equal dotty's by offset and code, or by
+    message where one has no code; `extra errors` with one at an offset where dotty reports none,
+    else `errors differ` with another error at an offset of dotty's, else `missing errors`."""
     if actual.startswith("== crash"):
         return "crashed", actual.splitlines()[0]
     if actual.startswith("== syntax errors"):
@@ -63,18 +82,18 @@ def classify_neg(expected, actual):
         return "accepted", ""
 
     ours, theirs = error_list(actual), error_list(expected)
-    at_dotty = {at for at, _ in theirs}
+    at_dotty = {e[0] for e in theirs}
     extra = sorted(e for e in ours if e[0] not in at_dotty)
     if extra:
-        return "extra errors", f"{extra[0][0]} {extra[0][1][:160]}"
-    wrong = sorted(ours - theirs)
+        return "extra errors", f"{extra[0][0]} {extra[0][2][:160]}"
+    wrong = unmatched(ours, theirs)
     if wrong:
         at = wrong[0][0]
-        dotty = next(m for a, m in sorted(theirs) if a == at)
-        return "errors differ", f"{at} {wrong[0][1][:120]} | {dotty[:120]}"
-    missing = sorted(theirs - ours)
+        dotty = next(e for e in sorted(theirs) if e[0] == at)
+        return "errors differ", f"{at} {wrong[0][1]} {wrong[0][2][:120]} | {dotty[1]} {dotty[2][:120]}"
+    missing = unmatched(theirs, ours)
     if missing:
-        return "missing errors", f"{missing[0][0]} {missing[0][1][:160]}"
+        return "missing errors", f"{missing[0][0]} {missing[0][2][:160]}"
     return "passed", ""
 
 

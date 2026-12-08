@@ -35,20 +35,23 @@ issue. CI runs `jvm-check` on main and the others in every merge request.
 
 `just typer-report` types each file with dotty and with ours against the JDK, and `tests/programs`
 also against Scala Native's javalib. It compares the typed trees, for `neg` files the typer's
-errors by offset and message. *missing errors* are a part of dotty's, *extra errors* have one at
-an offset where dotty has none, *errors differ* another message.
+errors by offset and code, by message where one of them has no code. *missing errors* are a part
+of dotty's, *extra errors* have one at an offset where dotty has none, *errors differ* another
+error.
 
 | Outcome | tests/programs | tests/pos | tests/neg | tests/programs (Native) |
 |---|---:|---:|---:|---:|
-| passed | 322 | 2858 | 161 | 317 |
-| differ | 21 | 53 | 0 | 26 |
+| passed | 347 | 2871 | 339 | 340 |
+| differ | 16 | 54 | 0 | 23 |
 | warnings differ | 0 | 9 | 0 | 0 |
-| errors differ (neg) | 0 | 0 | 13 | 0 |
-| missing errors (neg) | 0 | 0 | 7 | 0 |
-| rejected, crashed, extra errors (neg), accepted (neg) | 0 | 0 | 0 | 0 |
+| rejected (#767–#769) | 0 | 19 | 0 | 0 |
+| errors differ (neg) | 0 | 0 | 7 | 0 |
+| missing errors (neg) | 0 | 0 | 99 | 0 |
+| extra errors (neg) | 0 | 0 | 28 | 0 |
+| crashed, accepted (neg) | 0 | 0 | 0 | 0 |
 | syntax errors (neg) | 0 | 0 | 259 | 0 |
-| unsupported (refused) | 0 | 118 | 862 | 0 |
-| skipped | 35 | 338 | 492 | 0 |
+| unsupported (refused) | 0 | 86 | 570 | 0 |
+| skipped | 36 | 337 | 492 | 0 |
 
 `just neg-oracle` compiles dotty's `tests/neg` with `scivolo-jvm` and compares the errors with the
 `// error` markers by line and count. Rows: [neg.tsv](../tests/neg-oracle/neg.tsv), a refused
@@ -62,10 +65,10 @@ once more. The `conformance:linux` job runs it.
 
 | Outcome | tests/neg |
 |---|---:|
-| passed | 761 |
-| missing errors | 223 |
-| errors elsewhere | 22 |
-| refused | 812 |
+| passed | 753 |
+| missing errors | 221 |
+| errors elsewhere | 20 |
+| refused | 824 |
 | accepted (missing warning error, deferred, dotty limit) | 17 |
 | crashed | 0 |
 | timeout | 0 |

@@ -140,6 +140,9 @@ fn diagnostics(diags: &Diagnostics, b: &mut String) {
     for d in diags.unique() {
         let kind = if d.level == Level::Error { "E" } else { "W" };
         writeln!(b, "== {kind} {} {}", d.pos(), quote(&to_utf16(&d.message))).unwrap();
+        if let Some(id) = d.id.filter(|_| d.level == Level::Error) {
+            writeln!(b, "== C E{:03}", id.code as u32).unwrap();
+        }
     }
 }
 
