@@ -159,7 +159,8 @@ impl Universe {
     }
 
     /// The package or class whose members a path to `s` selects: `s` itself, an object's class,
-    /// the class of a value's type.
+    /// the class of a value's type, the class a refinement or recursive type that is an abstract
+    /// type's upper bound or a transparent alias refines (`Box` of `T <: Box { def a: A }`).
     fn symbol_owner(&mut self, s: SymbolId) -> Option<SymbolId> {
         match self.symbol(s).kind {
             Kind::Class | Kind::Package => Some(s),
@@ -170,12 +171,18 @@ impl Universe {
             }
             Kind::Type | Kind::TypeParam => {
                 let t = self.intern_type(Type::Sym(None, s));
-                match self.class_symbol(t) {
-                    None if self.symbol(s).kind == Kind::Type => match self.dealias(t) {
-                        d if matches!(self.types.get(d), Type::Rec(..)) => self.prefix_owner(d),
-                        _ => None,
-                    },
-                    found => found,
+                if let Some(c) = self.class_symbol(t) {
+                    return Some(c);
+                }
+                let info = self.info(s);
+                let hi = match *self.types.get(info) {
+                    Type::Bounds(_, hi) => self.dealias(hi),
+                    Type::Alias(_) => self.dealias(t),
+                    _ => return None,
+                };
+                match self.types.get(hi) {
+                    Type::Rec(..) | Type::Refined(..) => self.prefix_owner(hi),
+                    _ => None,
                 }
             }
         }
