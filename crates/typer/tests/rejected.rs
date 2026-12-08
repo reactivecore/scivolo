@@ -2436,15 +2436,23 @@ fn aliases_cyclic_through_objects_are_e140_errors_at_the_name() {
 }
 
 #[test]
-fn aliases_cyclic_through_objects_or_members_over_several_paths_are_not_typed() {
+fn aliases_cyclic_through_objects_members_or_recursive_types_exceed_the_recursion_limit() {
     let objects = "object A { type T = (B.T, C.T) }\nobject B { type T = D.T }\nobject C { type T = D.T }\nobject D { type T = Option[A.T] }\nobject Test { def f(x: A.T) = x._1.isEmpty }\n";
     let members = "trait Ord[T]\nclass K {\n  type A <: Ord[A]\n  type B = (A, A, Inv[A])\n  type C = (B, B, E)\n  type E = Option[F]\n  type F = List[C]\n}\nclass Inv[T]\n";
-    for text in [objects, members] {
-        assert_eq!(
-            outcome(text),
-            Err("unsupported variance check of an alias expanding to itself".to_owned())
-        );
-    }
+    let recursive = "class i0 {\n  class i1 { type i2 }\n  val i1 = new i1()\n  type i3 = i1.i2\n  type i4 = i0 { type i1 <: i4 }\n}\n";
+    let refined = "class C {\n  type X\n  type T = C { type X <: T }\n}\n";
+    let bound = "class C {\n  type X\n  type T <: C { type X <: T }\n}\n";
+    let self_bound = "trait Node {\n  type Self <: Node { type Self = Node.this.Self }\n}\n";
+    let rejected = [objects, members, recursive, refined].map(|t| (t, "Recursion limit exceeded"));
+    check(&rejected, &[bound, self_bound]);
+
+    let Some(Err(Fallback::Errors(d))) = typed(members) else {
+        assert!(universe().is_none(), "no errors for {members}");
+        return;
+    };
+    let points: Vec<_> = d.unique().iter().map(|d| (d.start, d.end)).collect();
+    let at = |name: &str| members.find(&format!("type {name} =")).expect("the alias") as u32 + 5;
+    assert_eq!(points, ["C", "E", "F"].map(|n| (at(n), at(n))));
 }
 
 #[test]

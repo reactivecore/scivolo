@@ -5,7 +5,7 @@ use super::{BIVARIANT, COVARIANT, Checked, INVARIANT, Misplaced, VarianceOps, de
 use crate::sealed::is_contained_in;
 use names::nme;
 use syntax::ast::flags as f;
-use tasty::{Kind, SymbolId, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl VarianceOps<'_> {
     /// Determines the variance of an occurrence of type parameter `tvar` in the type of `base`,
@@ -67,7 +67,7 @@ impl VarianceOps<'_> {
         depth: u32,
     ) -> Option<Misplaced> {
         let checked = Checked::Definition(base);
-        if let Some(s) = self.u.referenced(t) {
+        if let Some(s) = self.u.referenced(t).or_else(|| self.rec_member(t)) {
             let owner = self.u.symbol(s).owner;
             if declared(self.u, s) != INVARIANT && owner.is_some_and(|o| is_contained_in(self.u, base, o)) {
                 return self.misplaced_symbol(s, base, v);
@@ -85,5 +85,14 @@ impl VarianceOps<'_> {
             }
         }
         prefix.and_then(|p| self.misplaced(checked, p, v.max(0), depth + 1))
+    }
+
+    /// Resolves type reference `t` through the `this` of an enclosing recursive type, as
+    /// `z.T` in `{z => C { type X <: z.T }}`, to the member of that type.
+    fn rec_member(&mut self, t: TypeId) -> Option<SymbolId> {
+        let Type::TypeRef(p, name) = *self.u.ty(t) else { return None };
+        let Type::RecThis(b) = *self.u.ty(p) else { return None };
+        let &(_, rec) = self.recs.iter().rev().find(|(r, _)| *r == b)?;
+        self.u.resolve(rec, name, true)
     }
 }
