@@ -83,6 +83,8 @@ pub struct Diagnostic {
     /// The range whose offsets hide later diagnostics: `start..end`, or for one about inlined
     /// code the position inside it.
     pub logged: (Offset, Offset),
+    /// Whether dotty reports it in erasure or later, after SemanticDB's `AppendDiagnostics`.
+    pub in_erasure: bool,
 }
 
 impl Diagnostic {
@@ -143,8 +145,18 @@ impl Diagnostics {
         incomplete: bool,
     ) {
         let Message { text: message, id } = m;
-        let logged = (start, end);
-        self.items.push(Diagnostic { level, start, end, offset, message, id, incomplete, logged });
+        let (logged, in_erasure) = ((start, end), false);
+        self.items.push(Diagnostic {
+            level,
+            start,
+            end,
+            offset,
+            message,
+            id,
+            incomplete,
+            logged,
+            in_erasure,
+        });
     }
 
     /// Puts copies of `earlier` before these diagnostics.
