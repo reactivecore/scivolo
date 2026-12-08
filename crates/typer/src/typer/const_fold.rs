@@ -9,7 +9,7 @@ use crate::tpd::{TNodeId, Tree as T, constant_type_of};
 use names::nme;
 use syntax::ast::constant::Constant as C;
 use tasty::tags::{CLASSconst, STRINGconst};
-use tasty::{PRIMITIVE_VALUE_CLASSES, Type, TypeId};
+use tasty::{Type, TypeId};
 
 impl Typer<'_> {
     /// The constant `tree` denotes, by its form or its type (dotty's `ConstantTree`).
@@ -92,7 +92,7 @@ impl Typer<'_> {
             return false;
         }
         let Some(class) = self.u.class_symbol(t) else { return false };
-        PRIMITIVE_VALUE_CLASSES.contains(&self.u.full_name(class).as_str())
+        self.u.is_primitive_value_class(class)
     }
 }
 

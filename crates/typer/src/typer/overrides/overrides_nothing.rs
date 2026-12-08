@@ -7,7 +7,7 @@ use super::super::Typer;
 use super::{OverrideChecks, overridable};
 use names::nme;
 use syntax::ast::flags as f;
-use tasty::{SymbolId, Universe};
+use tasty::SymbolId;
 
 impl OverrideChecks {
     /// Whether a member of the class with an `override` modifier overrides nothing in its base
@@ -43,12 +43,8 @@ impl OverrideChecks {
             t.complete(m);
             !t.same_member(site, d, m) || incompatible_repeated_param(t, d, m)
         });
-        nothing && !(name == nme::GET_CLASS && is_primitive_value_class(t.u, self.cls))
+        nothing && !(name == nme::GET_CLASS && t.u.is_primitive_value_class(self.cls))
     }
-}
-
-fn is_primitive_value_class(u: &Universe, c: SymbolId) -> bool {
-    tasty::PRIMITIVE_VALUE_CLASSES.contains(&u.full_name(c).as_str())
 }
 
 /// Whether neither of `a` and `b` is a Java member and in some parameter clause their last

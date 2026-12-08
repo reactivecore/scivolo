@@ -84,6 +84,7 @@ fn semanticdb_headers_symbols_occurrences_diagnostics_and_synthetics_are_dotty_s
         "tests/semanticdb/SequenceWildcards.scala",
         "tests/semanticdb/Diagnostics.scala",
         "tests/semanticdb/LocalNames.scala",
+        "tests/semanticdb/AbsentModules.scala",
     ];
     let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
         .current_dir(&root)
