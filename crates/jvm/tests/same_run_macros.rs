@@ -17,12 +17,33 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Lists the directories beside output `out` whose names start with its name and `.earlier`.
+/// Lists the files and directories beside output `out` whose names start with its name and
+/// `.earlier`, sorted.
 fn earlier_dirs(out: &Path) -> Vec<PathBuf> {
     let prefix = format!("{}.earlier", out.file_name().expect("a name").to_str().expect("a name"));
     let beside = std::fs::read_dir(out.parent().expect("a parent")).expect("the parent directory");
     let paths = beside.map(|e| e.expect("an entry").path());
-    paths.filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(&prefix))).collect()
+    let mut found: Vec<PathBuf> = paths
+        .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(&prefix)))
+        .collect();
+    found.sort();
+    found
+}
+
+/// Makes directory `dir` of an earlier run with a TASTy file.
+fn earlier_run(dir: &Path) {
+    let _ = std::fs::remove_dir_all(dir);
+    std::fs::create_dir_all(dir.join("mr")).expect("an earlier run's directory");
+    std::fs::write(dir.join("mr/Later.tasty"), b"other").expect("an earlier run's TASTy file");
+}
+
+/// Makes lock file `lock`, locked if `held`.
+fn lock_file(lock: &Path, held: bool) -> std::fs::File {
+    let file = std::fs::File::create(lock).expect("a lock file");
+    if held {
+        file.lock().expect("locking");
+    }
+    file
 }
 
 /// Runs scivolo-jvm from the repository root on `files` into `out`.
@@ -83,21 +104,30 @@ fn macros_called_in_their_run_expand_under_zinc_api_with_one_report() {
 /// A macro of Mac.scala called from Use.scala and from Later.scala, which Use.scala also calls:
 /// both callers compile after Mac.scala, write dotty's TASTy and module classes, whose line
 /// numbers give the expansion the line of the call's file at the splice's offset in Mac.scala
-/// (#382), and run. The directory of earlier runs of another compile into the same output, as
-/// parallel compiles have, is neither read nor removed, and none of this one's is left behind.
+/// (#382), and run. The directories of earlier runs of other compiles into the same output, as
+/// parallel compiles have, are not read; one whose lock file its compile holds stays, one whose
+/// lock file nobody holds is removed with it, as is this compile's.
 #[test]
 fn macros_called_in_their_run_expand_after_their_file_compiles() {
     let out = root().join("tmp/jvm-test/samerunmacro");
     let _ = std::fs::remove_dir_all(&out);
-    let other = out.with_extension("earlier");
-    let _ = std::fs::remove_dir_all(&other);
-    std::fs::create_dir_all(other.join("mr")).expect("another compile's directory");
-    std::fs::write(other.join("mr/Later.tasty"), b"other").expect("another compile's TASTy file");
+    let shared = out.with_extension("earlier");
+    let other = out.with_extension("earlier-1");
+    for dir in [&shared, &other, &out.with_extension("earlier-2")] {
+        earlier_run(dir);
+    }
+    let held = lock_file(&out.with_extension("earlier-1.lock"), true);
+    drop(lock_file(&out.with_extension("earlier-2.lock"), false));
     let run = compile(&out, &FILES);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    assert!(other.join("mr/Later.tasty").exists(), "{other:?} removed");
-    assert_eq!(earlier_dirs(&out), std::slice::from_ref(&other), "an earlier run's directory left behind");
-    std::fs::remove_dir_all(&other).expect("removing the other compile's directory");
+    let left = [shared.clone(), other.clone(), out.with_extension("earlier-1.lock")];
+    assert_eq!(earlier_dirs(&out), left, "an earlier run's directory removed or left behind");
+    assert!(other.join("mr/Later.tasty").exists(), "{other:?} emptied");
+    drop(held);
+    for dir in [shared, other] {
+        std::fs::remove_dir_all(dir).expect("removing another compile's directory");
+    }
+    std::fs::remove_file(&left[2]).expect("removing the other compile's lock file");
     for class in ["Use", "Later"] {
         let ours = std::fs::read(out.join(format!("mr/{class}.tasty"))).expect("our TASTy");
         let dotty = root().join(format!("tests/jvm/samerunmacro/dotty-{class}.tasty"));

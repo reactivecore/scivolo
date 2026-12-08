@@ -6,6 +6,7 @@ use jvmgen::ClassBytes;
 use jvmgen::macro_vm::LazyVm;
 use lower::{Isolated, Refusal};
 use macros::Macros;
+use std::fs::File;
 use std::path::{Path, PathBuf};
 use syntax::config::Config;
 use syntax::source::SourceFile;
@@ -17,10 +18,74 @@ use typer::tpd::TNodeId;
 /// runs; the process id follows it.
 const EARLIER_DIR: &str = "earlier";
 
-/// Names the directory beside output `out` that holds the classes of this process's earlier runs,
-/// apart from those of other compiles into `out`.
-pub fn earlier_dir(out: &Path) -> PathBuf {
-    out.with_extension(format!("{EARLIER_DIR}-{}", std::process::id()))
+/// Ends the name of the file beside a directory of earlier runs that its compile locks.
+const LOCK: &str = ".lock";
+
+/// The directory beside an output that holds the classes of this process's earlier runs, apart
+/// from those of other compiles into the output, and the lock file this process holds while the
+/// directory exists; both are removed when dropped.
+struct EarlierRuns {
+    dir: PathBuf,
+    lock_path: PathBuf,
+    written: bool,
+    lock: Option<File>,
+}
+
+impl EarlierRuns {
+    fn beside(out: &Path) -> EarlierRuns {
+        let dir = out.with_extension(format!("{EARLIER_DIR}-{}", std::process::id()));
+        let mut lock_path = dir.clone().into_os_string();
+        lock_path.push(LOCK);
+        EarlierRuns { dir, lock_path: lock_path.into(), written: false, lock: None }
+    }
+
+    /// Replaces the directory's classes by `classes`, written on `threads` threads. The first
+    /// call locks the lock file and removes the directories that compiles into the same output,
+    /// killed, left behind.
+    fn write(&mut self, classes: &[ClassBytes], threads: usize) -> Result<(), String> {
+        if !self.written {
+            self.written = true;
+            remove_abandoned(&self.dir);
+            let lock = File::create(&self.lock_path).and_then(|f| f.lock().map(|()| f));
+            self.lock = lock.ok();
+            if self.lock.is_none() {
+                let _ = std::fs::remove_file(&self.lock_path);
+            }
+        }
+        let _ = std::fs::remove_dir_all(&self.dir);
+        output::write(&self.dir, &output::entries(classes), (None, threads))
+    }
+}
+
+impl Drop for EarlierRuns {
+    fn drop(&mut self) {
+        if self.written {
+            let _ = std::fs::remove_dir_all(&self.dir);
+        }
+        if let Some(_held) = self.lock.take() {
+            let _ = std::fs::remove_file(&self.lock_path);
+        }
+    }
+}
+
+/// Removes the directories of earlier runs beside `dir` of other compiles into its output whose
+/// lock files nobody holds, and those lock files.
+fn remove_abandoned(dir: &Path) {
+    let Some(name) = dir.file_name().and_then(|n| n.to_str()) else { return };
+    let prefix = name.trim_end_matches(|c: char| c.is_ascii_digit());
+    let parent = dir.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let Ok(entries) = std::fs::read_dir(parent) else { return };
+    for path in entries.flatten().map(|e| e.path()) {
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else { continue };
+        if !(name.starts_with(prefix) && name.ends_with(LOCK)) {
+            continue;
+        }
+        let Ok(file) = File::open(&path) else { continue };
+        if file.try_lock().is_ok() {
+            let _ = std::fs::remove_dir_all(path.with_extension(""));
+            let _ = std::fs::remove_file(&path);
+        }
+    }
 }
 
 /// The JVM backend's generation of a lowered unit's class files, called once per run.
@@ -39,15 +104,16 @@ pub struct Learned {
 /// gives with the class path entries it is handed before the `--cp` entries. While a run
 /// suspends files for macro implementations it defines and compiles some other file, the
 /// suspended and refused files are compiled again in a new run, the classes of the earlier runs
-/// in directory `classes`, emptied first and written on `threads` threads, on the class path of
-/// the universe and of the macro VM `runner`; that directory is removed afterwards. The timings
-/// of the runs add up, and so does what Zinc learns of them, as dotty's runs tell one callback.
+/// in a directory of this process beside output `out`, emptied first and written on `threads`
+/// threads, on the class path of the universe and of the macro VM `runner`; that directory is
+/// removed afterwards. The timings of the runs add up, and so does what Zinc learns of them, as
+/// dotty's runs tell one callback.
 pub fn compile(
     open: &mut dyn FnMut(&[PathBuf]) -> Universe,
     sources: &[SourceFile],
     (config, (backend, generate)): (Config, (lower::Backend, &mut Backend<'_>)),
     runner: &mut LazyVm,
-    (classes, threads): (&Path, usize),
+    (out, threads): (&Path, usize),
 ) -> Result<(Isolated<Vec<ClassBytes>>, Learned), Refusal> {
     let cp = runner.cp.clone();
     let mut kept: Vec<SourceFile> = sources.iter().map(|s| lower::copied(s, false)).collect();
@@ -60,6 +126,7 @@ pub fn compile(
     };
     let mut learned = Learned::default();
     let mut extra = Vec::new();
+    let mut earlier = EarlierRuns::beside(out);
     let outcome = loop {
         let mut open_run = || open(&extra);
         let macros = Some(runner as &mut dyn Macros);
@@ -95,16 +162,13 @@ pub fn compile(
                 *k = lower::copied(s, true);
             }
         }
-        extra = vec![classes.to_path_buf()];
-        let _ = std::fs::remove_dir_all(classes);
-        if let Err(e) = output::write(classes, &output::entries(&done.out), (None, threads)) {
+        extra = vec![earlier.dir.clone()];
+        if let Err(e) = earlier.write(&done.out, threads) {
             break Err(Refusal::new(e));
         }
         runner.cp = [&extra[..], &cp[..]].concat();
         runner.vm = None;
     };
-    if !extra.is_empty() {
-        let _ = std::fs::remove_dir_all(classes);
-    }
+    drop(earlier);
     outcome.map(|()| (done, learned))
 }
