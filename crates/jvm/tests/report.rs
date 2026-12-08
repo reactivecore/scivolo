@@ -187,7 +187,7 @@ fn reports_unchecked_type_arguments() {
         .collect();
     let null_only = ["warning", "20", "9", "E121"];
     let e092 = [["warning", "3", "9", "E092"], ["warning", "6", "9", "E092"]];
-    assert_eq!(problems, [e092[0], e092[1], null_only], "{records:?}");
+    assert_eq!(problems, [null_only, e092[0], e092[1]], "{records:?}");
     let because = "its type arguments can't be determined from Any";
     let unchecked = records.iter().filter(|r| r[0] == "problem" && r[7] == "E092");
     assert!(unchecked.into_iter().all(|r| r.iter().any(|f| f.contains(because))));

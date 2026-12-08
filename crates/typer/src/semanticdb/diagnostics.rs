@@ -8,7 +8,7 @@
 use super::occurrences::Range;
 use super::proto::Message;
 use syntax::ast::Span;
-use syntax::diag::{Diagnostic, Diagnostics, Level};
+use syntax::diag::{Diagnostic, Diagnostics, Level, Phase};
 use syntax::source::{SourceFile, Sources};
 
 /// The field numbers of `Diagnostic`.
@@ -30,7 +30,7 @@ const WARNING: i32 = 2;
 /// those dotty reports in erasure or later, such as unchecked type tests.
 pub fn by_source(shown: &Diagnostics, sources: &Sources) -> Vec<Vec<Diagnostic>> {
     let mut out = vec![Vec::new(); sources.files().len()];
-    for d in shown.items.iter().rev().filter(|d| !d.in_erasure) {
+    for d in shown.items.iter().rev().filter(|d| d.phase < Phase::Erasure) {
         let Some(point) = d.offset else { continue };
         let i = sources.index(point);
         let (base, file) = sources.files()[i];

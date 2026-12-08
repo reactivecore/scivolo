@@ -3,6 +3,7 @@
 
 use crate::Lower;
 use syntax::ast::Span;
+use syntax::diag::Phase;
 use tasty::{Erased, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -53,6 +54,7 @@ pub fn failed_conversion(l: &mut Lower, expr: TNodeId, from: &str, to: char) -> 
     let to = crate::definitions::primitive_class_name(to).unwrap_or_default();
     let to = to.trim_start_matches("scala.");
     l.warnings.warning_unpositioned(format!("conversion from {from} to {to} will always fail at runtime."));
+    l.warnings.items.last_mut().into_iter().for_each(|d| d.phase = Phase::Erasure);
     let throw = class_cast_exception(l, None);
     let span = l.tpd.span(expr);
     l.with_span(throw, span)

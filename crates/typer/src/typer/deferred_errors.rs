@@ -18,7 +18,7 @@ pub struct LateReports {
     /// member overriding a final one, reported after typing if it reported none.
     pub refchecks: Vec<NotedError>,
     /// The warnings and errors dotty reports after the typer, in the pattern matcher and erasure;
-    /// those of erasure marked `in_erasure`.
+    /// those of the pattern matcher marked `Phase::PatternMatcher`.
     pub erasure: Diagnostics,
     /// The errors inline expansions and checks with dotty's messages reported.
     pub expansions: Vec<NotedText>,

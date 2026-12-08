@@ -352,6 +352,7 @@ fn lower_with_rules<R>(
         .and_then(|()| generate(&mut l, root));
     phases::recache_given_aliases(&mut l);
     warnings.items.append(&mut l.warnings.items);
+    warnings.sort_by_phase();
     l.u.elide_opaques(false);
     if std::mem::take(&mut l.u.budgets.erasure_exhausted) {
         return unsupported(Span::NONE, tasty::ARRAY_OF_ITSELF);

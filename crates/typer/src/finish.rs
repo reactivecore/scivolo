@@ -8,7 +8,7 @@ use crate::tpd::TNodeId;
 use crate::{Fallback, Recorded, Typed, Units};
 use crate::{SourceFiles, Typer};
 use syntax::ast::Span;
-use syntax::diag::{Diagnostic, Diagnostics, Level};
+use syntax::diag::{Diagnostic, Diagnostics, Level, Phase};
 
 /// Adds the synthetic members of the classes of typed unit `root` of files `SourceFiles` (dotty's
 /// `SyntheticMembers` as PostTyper runs it), on Scala.js also the exporters of `PrepJSInterop`
@@ -92,6 +92,8 @@ impl Units {
         }
         let mut diags = typer.diags;
         if !self.typer_only {
+            let late = typer.late.erasure.items.iter_mut();
+            late.filter(|d| d.phase == Phase::Typer).for_each(|d| d.phase = Phase::Erasure);
             diags.items.append(&mut typer.late.erasure.items);
         }
         let late = typer.late.refusals.take().and_then(|late| late.into_iter().next());

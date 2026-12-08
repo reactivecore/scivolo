@@ -24,3 +24,10 @@ class Diagnostics:
 
   final val big = 9007199254740993L
   def double: Double = big
+
+  def tupling(m: Map[Int, Int]) =
+    for
+      (k, v) <- m
+      a = k + 1
+      b = v + 1
+    yield (a, b)
