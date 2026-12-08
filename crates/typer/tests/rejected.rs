@@ -4144,3 +4144,71 @@ fn final_refusals_of_dotty_errors_are_reported_as_the_errors() {
         assert_eq!(errors, [(Some(code), Some(line_start + column))], "{text}");
     }
 }
+
+#[test]
+fn implicit_scope_of_a_reduced_match_type() {
+    let reduced = "trait ThingWithPart { type Part }\ntype PartField[A] = ThingWithPart { type Part = A }\n\
+                   type ExtractPart[B] = B match { case PartField[a] => a }\ntrait TC[C]\nobject TC:\n  \
+                   def tcForOptionPart[D](implicit tc: TC[ExtractPart[D]]): TC[Option[ExtractPart[D]]] = new {}\n\
+                   class Value\nobject Value:\n  implicit val tcValue: TC[Value] = new {}\n\
+                   class ValuePartHolder extends ThingWithPart { type Part = Value }\n\
+                   class Test:\n  def t1: Unit =\n    val tc = TC.tcForOptionPart[ValuePartHolder]\n";
+    check(&[], &[reduced]);
+}
+
+#[test]
+fn compiletime_ops_of_floats_doubles_and_strings_fold() {
+    let double = "import scala.compiletime.ops.double.*\nobject Test {\n  summon[2.0 + 3.0 =:= 6.0 - 1.0]\n  \
+                  summon[1763.0 =:= 41.0 * 43.0]\n}\n";
+    let float = "import scala.compiletime.ops.float.*\nobject Test {\n  summon[2.0f + 3.0f =:= 6.0f - 1.0f]\n  \
+                 summon[1.0f + Float <:< Float]\n  summon[ToDouble[2.0f] =:= 2.0]\n}\n";
+    let string = "import scala.compiletime.ops.string.*\nobject Test {\n  summon[Length[\"ab\"] =:= 2]\n  \
+                  summon[CharAt[\"ab\", 1] =:= 'b']\n  summon[Substring[\"abc\", 1, 3] =:= \"bc\"]\n  \
+                  summon[\"a\" + \"b\" =:= \"ab\"]\n}\n";
+    check(&[], &[double, float, string]);
+}
+
+#[test]
+fn mirror_of_a_tuple_class_and_a_generic_tuple() {
+    let both = "import scala.deriving.*\nobject Test:\n  \
+                val b = summon[Mirror.Product { type MirroredType = (Int, String) & (Int *: String *: EmptyTuple) }]\n";
+    check(&[], &[both]);
+}
+
+#[test]
+fn tracked_members_keep_their_singleton_types() {
+    let overriding = "import scala.language.experimental.modularity\nimport scala.language.future\n\
+                      trait F:\n  tracked val a: Int\nobject Test:\n  val f = new F:\n    val a = 1\n  \
+                      summon[f.a.type <:< 1]\n";
+    let inferred = "import scala.language.experimental.modularity\ntrait T:\n  type Self\n  type X\n\
+                    class E(val we: Int is T)\ndef Test =\n  given w: Int is T:\n    type X = Long\n  \
+                    val e = new E(w)\n  summon[e.we.X =:= Long]\n";
+    check(&[], &[overriding, inferred]);
+}
+
+#[test]
+fn implicit_searches_dotty_decides_otherwise_are_refused() {
+    let precise = "import scala.language.experimental.modularity\nobject Test:\n  \
+                   def f[T](x: T)(using Precise { type Self = T }): T = x\n  val x = f(1)\n";
+    let deepened = "trait Semigroup[T] {\n  extension (lhs: Int) def appendS(rhs: T): T = ???\n}\n\
+                    object Semigroup {\n  implicit def sumSemigroup[N](implicit N: Numeric[N]): Semigroup[N] = ???\n}\n\
+                    object Main {\n  import Semigroup.sumSemigroup\n  def f1 = 1 appendS 2\n}\n";
+    let dependent = "import scala.deriving.Mirror\ncase class Person(id: Int)\n\
+                     type Zip[T1 <: Tuple, T2 <: Tuple] <: Tuple = (T1, T2) match {\n  \
+                     case (h1 *: t1, h2 *: t2) => (h1, h2) *: Zip[t1, t2]\n  case _ => Tuple\n}\n\
+                     trait LG[A] { type Repr }\nobject LG {\n  type Aux[A, R] = LG[A] { type Repr = R }\n  \
+                     transparent inline given inst[A <: Product](using m: Mirror.ProductOf[A]): \
+                     Aux[A, Zip[m.MirroredElemLabels, m.MirroredElemTypes]] =\n    \
+                     new LG[A] { type Repr = Tuple & Zip[m.MirroredElemLabels, m.MirroredElemTypes] }\n}\n\
+                     object Test {\n  def f[A, R](a: A)(using LG.Aux[A, R]): R = ???\n  val x = f(Person(1))\n}\n";
+    let cases = [
+        (precise, "Singleton or Precise witness"),
+        (deepened, "ambiguous implicit argument of an extension container"),
+        (dependent, "implicit candidate whose result depends on its implicit parameters"),
+    ];
+    for (text, refusal) in cases {
+        let Some(typed) = typed_by(text, Units::default()) else { return };
+        let Err(Fallback::Unsupported { what, .. }) = typed else { panic!("not refused: {text}") };
+        assert_eq!(what, refusal, "{text}");
+    }
+}

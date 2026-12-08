@@ -109,14 +109,20 @@ impl Sig<'_> {
 
     /// The names of the type parameters of the classes in the top-level class that `t` mentions,
     /// also through aliases, but those of an extension method's value class, which are the
-    /// method's. Each alias expansion is looked at once.
+    /// method's. Each alias is expanded once, at its first application, also a recursive match
+    /// alias such as `Loop[S, N + 1]`.
     fn class_params_in(&mut self, t: TypeId) -> Vec<String> {
         let (top, extended) = (self.tops[0], self.extended);
-        let (mut out, mut todo, mut seen) = (Vec::new(), vec![t], HashSet::from([t]));
+        let (mut out, mut todo, mut seen) = (Vec::new(), vec![t], HashSet::new());
         while let Some(t) = todo.pop() {
             self.u.any_part_mut(t, &mut |u, part| {
+                let alias = u.applied(part).map_or(part, |(tycon, _)| tycon);
+                let alias = u.sym_of(alias).ok_or(part);
+                if seen.contains(&alias) {
+                    return false;
+                }
                 let dealiased = u.dealias_opaque(part);
-                if dealiased != part && seen.insert(dealiased) {
+                if dealiased != part && seen.insert(alias) {
                     todo.push(dealiased);
                 }
                 let s = match *u.ty(part) {

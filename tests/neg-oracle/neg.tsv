@@ -1665,10 +1665,10 @@ simple-opaque.scala	passed
 singleton-ctx-bound.scala	refused	the typer does not support context bound of a type without parameters	typer	gap
 singleton-ops-any.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 singleton-ops-boolean.scala	missing errors	singleton-ops-boolean.scala:11 singleton-ops-boolean.scala:12 singleton-ops-boolean.scala:16 singleton-ops-boolean.scala:17 singleton-ops-boolean.scala:22 singl		
-singleton-ops-double.scala	errors elsewhere	singleton-ops-double.scala:4 No given instance of the required type was found		
-singleton-ops-float.scala	errors elsewhere	singleton-ops-float.scala:4 No given instance of the required type was found		
-singleton-ops-int.scala	missing errors	singleton-ops-int.scala:115 singleton-ops-int.scala:118 singleton-ops-int.scala:138 singleton-ops-int.scala:27 singleton-ops-int.scala:32		
-singleton-ops-long.scala	missing errors	singleton-ops-long.scala:109 singleton-ops-long.scala:112 singleton-ops-long.scala:24 singleton-ops-long.scala:29		
+singleton-ops-double.scala	passed			
+singleton-ops-float.scala	passed			
+singleton-ops-int.scala	missing errors	singleton-ops-int.scala:138 singleton-ops-int.scala:27 singleton-ops-int.scala:32		
+singleton-ops-long.scala	missing errors	singleton-ops-long.scala:24 singleton-ops-long.scala:29		
 singleton-ops-match-type-scrutinee.scala	passed			
 singleton-ops-recursive-match-type.scala	passed			
 singleton-ops-string.scala	refused	the typer does not support adaptation dotty may make	typer	gap
