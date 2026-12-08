@@ -8,15 +8,19 @@ use super::super::synthesis::SYNTHESIZED;
 use super::ImplicitClause;
 use crate::tpd::TNodeId;
 use syntax::ast::{Attrs, NodeId, TName, Tree};
-use tasty::TypeId;
+use tasty::{Type, TypeId};
 
 impl ImplicitClause {
     /// Whether parameter `n` of type `formal` may take its default argument when no implicit is
-    /// found, as `(using o: Options = Options())` and `(using c: Conversion[T, U] | Null = null)`
-    /// do, also while type variables of `formal` are open, unless `formal` is a type the
+    /// found, as `(using o: Options = Options())`, `(using c: Conversion[T, U] | Null = null)`
+    /// and `(using n: => Int = 4)` do, also while type variables of `formal` are open, unless `formal` is a type the
     /// compiler synthesizes, such as `ClassTag[T]`.
     pub fn defaultable(&self, t: &mut Typer<'_>, n: usize, formal: TypeId) -> bool {
         let Some(m) = self.meth else { return false };
+        let formal = match *t.u.ty(formal) {
+            Type::ByName(underlying) => underlying,
+            _ => formal,
+        };
         let stripped = t.types().strip_null(formal);
         let dealiased = t.u.dealias(stripped);
         let class = t.types().direct_class(dealiased);

@@ -436,7 +436,7 @@ fn match_types_reduce_in_conformance() {
 
 /// Programs dotty compiles whose conformance the typer decides with less than dotty are refused,
 /// not rejected with a type mismatch (cut from dotty's tests/neg i23552, i8861, i2142, tate and
-/// scoped-quoted-expr-proto).
+/// scoped-quoted-expr-proto); a list against a polymorphic function type stays an error.
 #[test]
 fn mismatches_beyond_the_typer_are_refused() {
     let Some(mut u) = universe() else { return };
@@ -462,6 +462,9 @@ fn mismatches_beyond_the_typer_are_refused() {
         let typed = type_unit(&mut u, &mut units, "t.scala", text);
         assert_eq!(typed, Err("unsupported adaptation dotty may make".into()), "{text}");
     }
+    let list = "object G6 { val f: PolyFunction { def apply[T](x: T): T } = List(1) }";
+    let typed = type_unit(&mut u, &mut units, "t.scala", list);
+    assert!(typed.as_ref().is_err_and(|e| e.starts_with("type errors")), "{typed:?}");
 }
 
 #[test]

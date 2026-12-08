@@ -3,8 +3,8 @@
 //! The extractor method of a pattern, selected and applied up to its scrutinee parameter
 //! (dotty's `unapplyFn` in `typedUnApply`).
 
-use super::super::Typer;
 use super::super::refusal::Refusal;
+use super::super::{Pt, Typer};
 use super::fun::NOT_AN_EXTRACTOR;
 use super::{UnapplyPattern, is_seq_wildcard};
 use crate::ctx::Mode;
@@ -95,8 +95,7 @@ impl UnapplyPattern {
             if t.u.method(info).is_none_or(|m| !m.implicit) {
                 return Ok(unapp);
             }
-            unapp =
-                t.implicit_clause_applied(unapp, super::super::Pt::Any, self.ctx.with_mode(Mode::NONE))?;
+            unapp = t.implicit_clause_applied(unapp, Pt::Any, self.ctx.with_mode(Mode::NONE))?;
         }
     }
 }

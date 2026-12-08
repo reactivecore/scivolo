@@ -1,6 +1,7 @@
 //! Mismatches the typer decides with less than dotty, refused rather than reported as errors.
 
 use super::Typer;
+use super::type_ops::{CONTEXT_FUNCTION, FUNCTION};
 use tasty::tags::SEALED;
 use tasty::{Kind, Type, TypeId};
 
@@ -23,12 +24,15 @@ impl Typer<'_> {
     }
 
     /// Checks whether `pt` is a dependent function type, a function type refined by its `apply`,
-    /// and `found` a plain function type, as a closure typed against
+    /// and `found` a plain or context function type, as a closure typed against
     /// `(q: Q) ?=> q.Expr[Double]`.
     fn closure_of_dependent_function(&mut self, found: TypeId, pt: TypeId) -> bool {
         let Type::Refined(_, name, _) = *self.u.ty(pt) else { return false };
         let widened = self.u.widen(found);
-        self.u.name(name) == names::nme::APPLY && matches!(self.u.ty(widened), Type::Applied(..))
+        self.u.name(name) == names::nme::APPLY
+            && [FUNCTION, CONTEXT_FUNCTION]
+                .into_iter()
+                .any(|f| self.types().applied_function(widened, f).is_some())
     }
 
     /// Checks whether `pt` is a skolem and `found` a parameter of its underlying type, as the
