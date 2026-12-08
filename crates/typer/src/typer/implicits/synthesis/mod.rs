@@ -43,9 +43,11 @@ pub const SYNTHESIZED: &[&str] = &[
     MIRROR_SUM,
     MANIFEST,
     OPT_MANIFEST,
-    "scala.Singleton",
-    "scala.Precise",
+    SINGLETON,
+    PRECISE,
 ];
+const SINGLETON: &str = "scala.Singleton";
+const PRECISE: &str = "scala.Precise";
 
 /// Makes one implicit argument the compiler synthesizes instead of finding it (dotty's
 /// `Synthesizer`).
@@ -72,6 +74,19 @@ impl Typer<'_> {
         depth: u32,
     ) -> Result<Option<TNodeId>, Refusal> {
         Synthesizer { at, ctx, depth }.run(self, pt)
+    }
+
+    /// Refuses the search of a `Singleton` or `Precise` witness, as `T is Precise` (dotty's
+    /// `synthesizedSingleton`, `synthesizedPrecise`).
+    pub fn refuse_witness(&mut self, pt: TypeId) -> Result<(), Refusal> {
+        let mut pt = self.u.dealias(pt);
+        while let Type::Refined(parent, ..) = *self.u.ty(pt) {
+            pt = self.u.dealias(parent);
+        }
+        match self.u.class_symbol(pt).map(|c| self.u.full_name(c)).as_deref() {
+            Some(SINGLETON | PRECISE) => Err(Refusal::gap("Singleton or Precise witness")),
+            _ => Ok(()),
+        }
     }
 }
 

@@ -47,6 +47,7 @@ pub(crate) mod replaced_members;
 mod scala2_parents;
 mod split_companions;
 mod toplevel_conflicts;
+mod tracked_members;
 mod value_classes;
 
 use crate::ctx::{Ctx, Level};

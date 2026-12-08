@@ -12,6 +12,12 @@ use crate::tpd::TNodeId;
 use syntax::diag::Level;
 use tasty::{SymbolId, Type, TypeId};
 
+/// The refusal of a candidate whose result, its references to its implicit parameters made
+/// wildcards, fit the expected type, but whose applied result does not: the constraint the
+/// wildcards left may differ from dotty's (`AvoidWildcardsMap` in `legalBound`).
+const APPROXIMATED_MISFIT: Refusal =
+    Refusal::gap("implicit candidate whose result depends on its implicit parameters");
+
 /// Type `tpe` of implicit `sym` as a value compared with `pt`: its implicit clauses stripped,
 /// references to their parameters made wildcards, a method as a function type if `pt` is a
 /// `FunctionN` type (dotty's `normalize`); `None` if it stays a method.
@@ -87,13 +93,16 @@ impl ImplicitSearch {
         t.record_inline_call(tree, ctx);
         t.record_implicit_type_quote(tree, ctx);
         let tpe = t.tpd.tpe(tree);
-        let info = t.method_info(tpe).unwrap_or(tpe);
-        if matches!(t.u.ty(info), Type::Method { .. } | Type::Poly { .. }) {
+        let result = t.method_info(tpe).unwrap_or(tpe);
+        if matches!(t.u.ty(result), Type::Method { .. } | Type::Poly { .. }) {
             return Err(NOT_IMPLICIT);
         }
         let lifts = t.u.opaque_lifts();
         if !t.types().conforms(tpe, pt) {
-            return Err(OTHER_TYPE);
+            let value = implicit_value_type(t, info, c.sym, pt);
+            let approximated =
+                value.is_some_and(|v| t.u.any_part(v, &mut |u, x| matches!(u.ty(x), Type::Wildcard(_))));
+            return Err(if approximated { APPROXIMATED_MISFIT } else { OTHER_TYPE });
         }
         Ok(t.opaque_ascribed(tree, pt, lifts).unwrap_or_else(|| t.gadt_adapted(tree, pt)))
     }

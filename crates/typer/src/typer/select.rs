@@ -231,7 +231,7 @@ impl Typer<'_> {
         }
         if !converted && !self.is_accessible_from(sym, Some(qual_tpe), ctx) {
             if self.extension_visible(&text, ctx) {
-                return self.extension_select(id, qual, name, pt, ctx);
+                return self.extension_or_view_select(id, qual, name, pt, ctx);
             }
             if let Some(dynamic) = self.try_dynamic_inaccessible(id, qual, name, pt, ctx) {
                 return dynamic;

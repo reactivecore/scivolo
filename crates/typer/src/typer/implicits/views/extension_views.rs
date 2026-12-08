@@ -6,6 +6,7 @@
 use super::super::super::{Pt, Refusal, Typer};
 use super::super::candidates::{Candidate, candidate_ref};
 use super::super::misfits::{NOT_FOUND, NOT_IMPLICIT, OTHER_TYPE};
+use super::super::search::AMBIGUOUS;
 use super::fallback::receiver_type;
 use super::view_kinds::{extension_members, offers_extension};
 use super::{Goal, ViewSearch};
@@ -17,6 +18,9 @@ use tasty::{Binder, Binding, SymbolId, Type, TypeId};
 
 /// The refusal of an implicit method whose result would hold the extension method.
 const METHOD_EXTENSION: Refusal = Refusal::gap("extension method of an implicit method");
+/// The refusal of an implicit method whose ambiguous implicit arguments the arguments of the
+/// extension call may decide (dotty's `deepenProtoTrans` in `implicitArgs`).
+const UNDEEPENED: Refusal = Refusal::gap("ambiguous implicit argument of an extension container");
 
 impl Typer<'_> {
     /// Types selection `id` of `name` from `qual` as `c.name(qual)`, the extension method of
@@ -123,7 +127,10 @@ impl ViewSearch<'_> {
         for method in extension_members(t, value, name)? {
             let (fit, clean, _) = t.speculatively(|t| fits(t, method));
             if clean && fit? && fits(t, method)? {
-                return t.with_implicit_args(container, (at, at), self.ctx, 1);
+                return match t.with_implicit_args(container, (at, at), self.ctx, 1) {
+                    Err(AMBIGUOUS) if matches!(self.goal, Goal::Call(..)) => Err(UNDEEPENED),
+                    found => found,
+                };
             }
         }
         Err(OTHER_TYPE)

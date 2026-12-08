@@ -1648,6 +1648,20 @@ fn ambiguous_givens_of_an_unconstrained_type_variable() {
 }
 
 #[test]
+fn givens_of_a_stuck_match_alias_and_of_its_argument_bound_are_ambiguous() {
+    let program = |a_given: &str| {
+        format!(
+            "trait TC[A]\ntrait A\ntrait B\nobject A:\n{a_given}\
+             type M[X] = X match\n  case B => String\n\
+             object M:\n  given [X]: TC[M[X]] with {{}}\n\
+             def both[X <: A] = summon[TC[M[X]]]\n"
+        )
+    };
+    let both = program("  given [X]: TC[M[X]] with {}\n");
+    check(&[(&both, "ambiguous")], &[&program("  val unused = 0\n")]);
+}
+
+#[test]
 fn givens_of_one_singleton_type_are_not_reported_ambiguous() {
     let same = "class C\nobject O:\n  val x = C()\n  given a: x.type = x\n  given b: x.type = x\n  val c = summon[C]\n";
     check(&[(same, "unsupported implicit candidates whose ranking is undecided")], &[]);
@@ -4155,5 +4169,315 @@ fn final_refusals_of_dotty_errors_are_reported_as_the_errors() {
         let line_start: u32 = text.split_inclusive('\n').take(line - 1).map(|l| l.len() as u32).sum();
         let errors: Vec<_> = diags.unique().iter().map(|d| (d.id.map(|i| i.code as u32), d.offset)).collect();
         assert_eq!(errors, [(Some(code), Some(line_start + column))], "{text}");
+    }
+}
+
+/// A selection of an inaccessible member whose extension method in scope does not take the
+/// qualifier calls a given extension method of the qualifier's implicit scope (`i7375.scala` of
+/// dotty's `tests/pos`).
+#[test]
+fn inaccessible_members_fall_back_to_given_extensions_after_extensions_in_scope() {
+    check(
+        &[],
+        &["trait Entity[M, T]:
+  extension (me: M) def greet(sender: T)(using Entity[T, M]): String
+  extension (me: M) def name(): String
+
+class Greeting(private val name: String)
+object Greeting:
+  given Entity[Greeting, Greeted]:
+    extension (me: Greeting) def greet(sender: Greeted)(using Entity[Greeted, Greeting]) = sender.name()
+    extension (me: Greeting) def name() = me.name
+
+class Greeted(private val name: String)
+object Greeted:
+  given Entity[Greeted, Greeting]:
+    extension (me: Greeted) def greet(sender: Greeting)(using Entity[Greeting, Greeted]) = sender.name()
+    extension (me: Greeted) def name() = me.name\n"],
+    );
+}
+
+/// A method eta-expanded to an erased function type is refused, not reported as a mismatch (a
+/// program cut from `multiple-args.scala` of dotty's `tests/neg`).
+#[test]
+fn eta_expansions_to_erased_function_types_are_refused() {
+    check(
+        &[(
+            "//> using options -language:experimental.erasedDefinitions
+def foo(x: Int, erased y: Int): Int = x
+val fooF: (x: Int, erased y: Int) => Int = foo\n",
+            "unsupported eta-expansion to an erased function type",
+        )],
+        &[],
+    );
+}
+
+/// A method of two parameters eta-expanded to a function of one pair is refused, not reported as
+/// a mismatch (`i19415.scala` of dotty's `tests/pos`).
+#[test]
+fn eta_expansions_with_parameter_untupling_are_refused() {
+    check(
+        &[(
+            "case class Both[A, B](a: A, b: B)
+def map[T](f: ((String, Int)) => T): T = ???
+val x = map(Both.apply)\n",
+            "unsupported eta-expansion with parameter untupling",
+        )],
+        &["class Foo:
+  def foo(f: ((Int, Int)) => Int) = f
+  def bar(x: Int, y: Int) = x + y
+  foo(bar)\n"],
+    );
+}
+
+/// An intersection conforms to a type of several refinements when its operands give them
+/// together (`i12306.scala` of dotty's `tests/pos`).
+#[test]
+fn intersections_conform_to_refinements_their_operands_give_together() {
+    check(
+        &[],
+        &["class Record(elems: Map[String, Any]) extends Selectable:
+  val fields = elems.toMap
+  def selectDynamic(name: String): Any = fields(name)
+extension [A <: Record] (a: A)
+  def join[B <: Record](b: B): A & B = new Record(a.fields ++ b.fields).asInstanceOf[A & B]
+type Person = Record { val name: String; val age: Int }
+type Child = Record { val parent: String }
+type PersonAndChild = Record { val name: String; val age: Int; val parent: String }
+def hello(person: Person, child: Child) =
+  val v1: PersonAndChild = person.join(child)\n"],
+    );
+}
+
+/// A type parameter with an explicit lower bound `Nothing` is compared as one without (part of
+/// `i24097-b.scala` of dotty's `tests/pos`).
+#[test]
+fn explicit_lower_bounds_nothing_constrain_as_none() {
+    check(
+        &[],
+        &["trait TypeMap[+A]:
+  def union[B](that: TypeMap[B]): TypeMap[A & B] = ???
+def f[R >: Nothing](env: TypeMap[R], m: TypeMap[Int]): TypeMap[Int & R] = m.union(env)\n"],
+    );
+}
+
+/// An anonymous class without parents takes a refined expected type as its parent, its
+/// refinements as members under `experimental.modularity` (`typeclasses.scala` of dotty's
+/// `tests/pos`).
+#[test]
+fn anonymous_classes_extend_refined_expected_types() {
+    check(
+        &[],
+        &["//> using options -source future -language:experimental.modularity
+trait Ord:
+  type Self
+  extension (x: Self) def compareTo(y: Self): Int
+
+def descending[T](using asc: T is Ord): T is Ord = new:
+  extension (x: T) def compareTo(y: T) = asc.compareTo(y)(x)
+def descending2[T](using asc: Ord { type Self = T }): Ord { type Self = T } = new:
+  extension (x: T) def compareTo(y: T) = asc.compareTo(y)(x)\n"],
+    );
+}
+
+/// The refusal of a mismatch that may be the typer's own.
+const DOUBTFUL_MISMATCH: &str = "unsupported adaptation dotty may make";
+
+/// Mismatches the typer cannot tell from its own failures are refused, not reported as dotty's
+/// error, from dotty's `tests/pos`: a class type parameter outside its class in the found type
+/// (`i15216.scala`), in the bounds of a type variable (`sets.scala`) and in the expected type
+/// (`i12909.scala`), an intersection with `Nothing` (`i4906.scala`), an alias applied to a
+/// wildcard (`16583.scala`), an intersection of type variables (`i19999.scala`), recursive
+/// refinements (`i9667.scala`).
+#[test]
+fn doubtful_mismatches_are_refused() {
+    let programs = [
+        "sealed abstract class Free[S[_], A] {
+  final def map[B](f: A => B): Free[S, B] = ???
+  final def flatMap[B](f: A => Free[S, B]): Free[S, B] = new Free[S, B] {}
+}
+trait Parameter[T]
+def namedDouble(name: String): Free[Parameter, Double] = ???
+val spec: Free[Parameter, Either[(Double, Double), Double]] = for {
+  result <-
+    if (???) { for { x <- namedDouble(\"X\"); y <- namedDouble(\"Y\") } yield Left((x, y)) }
+    else { for { x <- namedDouble(\"X\") } yield Right(x) }
+} yield result\n",
+        "object Test {
+  val subPatBinders = List[Symbol]()
+  def extraStoredBinders: Set[Symbol] = ???
+  val storedBinders: Set[Symbol] =
+    (if (true) subPatBinders.toSet else Set.empty) ++ extraStoredBinders
+}\n",
+        "final case class Writer[W, A](run: (W, A)) {
+  def map[B](f: A => B): Writer[W, B] = ???
+  def flatMap[B](f: A => Writer[W, B]): Writer[W, B] = ???
+}
+object Main {
+  implicit class WriterOps[A](a: A) { def set[W](w: W): Writer[W, A] = ??? }
+  def x1[A]: Writer[Vector[String], Option[A]] = ???
+  val failure = for {
+    a1 <- {
+      Option(1) match {
+        case Some(x) => x1[Boolean]
+        case _ => Option.empty[Boolean].set(Vector.empty[String])
+      }
+    }
+    a2 <- x1[String]
+  } yield ()
+}\n",
+        "object Test {
+  trait A
+  trait TestConstructor2[D] { trait TestConstructor3[E] }
+  val v4: (f: TestConstructor2[A]) => (g: f.TestConstructor3[A]) => Unit = {f => ???}
+}\n",
+        "import scala.compiletime.constValueTuple
+inline def labels[Labels <: Tuple](using ev: Tuple.Union[Labels] <:< String): List[String] =
+  val tmp = constValueTuple[Labels].toList
+  ev.substituteCo(tmp)\n",
+        "class InIntersection[I, A]
+def derived[A, R0]: InIntersection[A & R0, A] = new InIntersection[A & R0, A]
+var x: InIntersection[Int & String, Int] = derived\n",
+        "val bar = new reflect.Selectable {
+  type B
+  val y: B = ???
+}
+val bar1: reflect.Selectable { type B; val y: this.B } = bar\n",
+    ];
+    let rejected: Vec<(&str, &str)> = programs.iter().map(|p| (*p, DOUBTFUL_MISMATCH)).collect();
+    check(&rejected, &[]);
+}
+
+/// A mismatch of two types that show the same, with no two type symbols of one name, is refused
+/// (`i23774typeclass.scala` of dotty's `tests/pos`).
+#[test]
+fn mismatches_of_types_that_show_the_same_are_refused() {
+    let program = r#"import scala.compiletime.{erasedValue, summonInline}
+import scala.deriving.Mirror
+
+enum Expr[+T]:
+  case UpcastToIterable[T, C <: Iterable[T]](v: Expr[C]) extends Expr[Iterable[T]]
+  case Seq[T](elements: Expr[T]*) extends Expr[scala.Seq[T]]
+  case Const(value: T)
+
+trait Fold[E]:
+  def apply[Acc](acc: Acc, expr: E, f: [t] => (Acc, Expr[t]) => Acc): Acc
+
+object Fold:
+  private inline def summonAll[Elems <: Tuple]: List[Fold[?]] =
+    inline erasedValue[Elems] match
+      case _: (h *: tail) => summonInline[Fold[h]] :: summonAll[tail]
+      case _: EmptyTuple => Nil
+
+  final class Leaf[E] extends Fold[E]:
+    def apply[Acc](acc: Acc, expr: E, f: [t] => (Acc, Expr[t]) => Acc): Acc = acc
+
+  given [T: Fold as fold] => Fold[Seq[T]] = new Fold[Seq[T]] {
+    def apply[Acc](acc: Acc, expr: Seq[T], f: [t] => (Acc, Expr[t]) => Acc): Acc =
+      expr.foldLeft(acc)((a, e) => fold(a, e, f))
+  }
+
+  given Fold[EmptyTuple] = new Fold[EmptyTuple]:
+    def apply[Acc](acc: Acc, expr: EmptyTuple, f: [t] => (Acc, Expr[t]) => Acc): Acc = acc
+
+  given [H: Fold as h, T <: Tuple: Fold as t] => Fold[H *: T] =
+    new Fold[H *: T]:
+      def apply[Acc](acc: Acc, expr: H *: T, f: [t] => (Acc, Expr[t]) => Acc): Acc =
+        val acc1 = h(acc, expr.head, f)
+        t(acc1, expr.tail, f)
+
+  private def product[E](m: Mirror.ProductOf[E], tupleFold: Fold[m.MirroredElemTypes]): Fold[E] =
+    new Fold[E]:
+      def apply[Acc](acc: Acc, expr: E, f: [t] => (Acc, Expr[t]) => Acc): Acc =
+        tupleFold(acc, Tuple.fromProduct(expr.asInstanceOf[Product]).asInstanceOf[m.MirroredElemTypes], f)
+
+  private def sum[E](m: Mirror.SumOf[E], cases0: () => List[Fold[?]]): Fold[E] =
+    new Fold[E]:
+      lazy val cases = cases0()
+      def apply[Acc](acc: Acc, expr: E, f: [t] => (Acc, Expr[t]) => Acc): Acc =
+        val ord = m.ordinal(expr)
+        val caseFold = cases.apply(ord)
+        caseFold.apply(acc, expr.asInstanceOf, f)
+
+  inline given derived[E](using m: Mirror.Of[E]): Fold[E] =
+    inline m match
+      case m: Mirror.SumOf[E] => sum(m, () => summonAll[m.MirroredElemTypes])
+      case m: Mirror.ProductOf[E] => product[E](m, summonInline[Fold[m.MirroredElemTypes]])
+
+  given [T] => Fold[Expr.Const[T]] = Leaf()
+  given Fold[Expr.UpcastToIterable[Any, Iterable[Any]]] = derived
+  given [T] => Fold[Expr[T]] = new Fold[Expr[T]]:
+    val default = derived[Expr[T]]
+    def apply[Acc](acc: Acc, expr: Expr[T], f: [t] => (Acc, Expr[t]) => Acc): Acc =
+      default(f(acc, expr), expr, f)
+"#;
+    check(&[(program, DOUBTFUL_MISMATCH)], &[]);
+}
+
+#[test]
+fn implicit_scope_of_a_reduced_match_type() {
+    let reduced = "trait ThingWithPart { type Part }\ntype PartField[A] = ThingWithPart { type Part = A }\n\
+                   type ExtractPart[B] = B match { case PartField[a] => a }\ntrait TC[C]\nobject TC:\n  \
+                   def tcForOptionPart[D](implicit tc: TC[ExtractPart[D]]): TC[Option[ExtractPart[D]]] = new {}\n\
+                   class Value\nobject Value:\n  implicit val tcValue: TC[Value] = new {}\n\
+                   class ValuePartHolder extends ThingWithPart { type Part = Value }\n\
+                   class Test:\n  def t1: Unit =\n    val tc = TC.tcForOptionPart[ValuePartHolder]\n";
+    check(&[], &[reduced]);
+}
+
+#[test]
+fn compiletime_ops_of_floats_doubles_and_strings_fold() {
+    let double = "import scala.compiletime.ops.double.*\nobject Test {\n  summon[2.0 + 3.0 =:= 6.0 - 1.0]\n  \
+                  summon[1763.0 =:= 41.0 * 43.0]\n}\n";
+    let float = "import scala.compiletime.ops.float.*\nobject Test {\n  summon[2.0f + 3.0f =:= 6.0f - 1.0f]\n  \
+                 summon[1.0f + Float <:< Float]\n  summon[ToDouble[2.0f] =:= 2.0]\n}\n";
+    let string = "import scala.compiletime.ops.string.*\nobject Test {\n  summon[Length[\"ab\"] =:= 2]\n  \
+                  summon[CharAt[\"ab\", 1] =:= 'b']\n  summon[Substring[\"abc\", 1, 3] =:= \"bc\"]\n  \
+                  summon[\"a\" + \"b\" =:= \"ab\"]\n}\n";
+    check(&[], &[double, float, string]);
+}
+
+#[test]
+fn mirror_of_a_tuple_class_and_a_generic_tuple() {
+    let both = "import scala.deriving.*\nobject Test:\n  \
+                val b = summon[Mirror.Product { type MirroredType = (Int, String) & (Int *: String *: EmptyTuple) }]\n";
+    check(&[], &[both]);
+}
+
+#[test]
+fn tracked_members_keep_their_singleton_types() {
+    let overriding = "import scala.language.experimental.modularity\nimport scala.language.future\n\
+                      trait F:\n  tracked val a: Int\nobject Test:\n  val f = new F:\n    val a = 1\n  \
+                      summon[f.a.type <:< 1]\n";
+    let inferred = "import scala.language.experimental.modularity\ntrait T:\n  type Self\n  type X\n\
+                    class E(val we: Int is T)\ndef Test =\n  given w: Int is T:\n    type X = Long\n  \
+                    val e = new E(w)\n  summon[e.we.X =:= Long]\n";
+    check(&[], &[overriding, inferred]);
+}
+
+#[test]
+fn implicit_searches_dotty_decides_otherwise_are_refused() {
+    let precise = "import scala.language.experimental.modularity\nobject Test:\n  \
+                   def f[T](x: T)(using Precise { type Self = T }): T = x\n  val x = f(1)\n";
+    let deepened = "trait Semigroup[T] {\n  extension (lhs: Int) def appendS(rhs: T): T = ???\n}\n\
+                    object Semigroup {\n  implicit def sumSemigroup[N](implicit N: Numeric[N]): Semigroup[N] = ???\n}\n\
+                    object Main {\n  import Semigroup.sumSemigroup\n  def f1 = 1 appendS 2\n}\n";
+    let dependent = "import scala.deriving.Mirror\ncase class Person(id: Int)\n\
+                     type Zip[T1 <: Tuple, T2 <: Tuple] <: Tuple = (T1, T2) match {\n  \
+                     case (h1 *: t1, h2 *: t2) => (h1, h2) *: Zip[t1, t2]\n  case _ => Tuple\n}\n\
+                     trait LG[A] { type Repr }\nobject LG {\n  type Aux[A, R] = LG[A] { type Repr = R }\n  \
+                     transparent inline given inst[A <: Product](using m: Mirror.ProductOf[A]): \
+                     Aux[A, Zip[m.MirroredElemLabels, m.MirroredElemTypes]] =\n    \
+                     new LG[A] { type Repr = Tuple & Zip[m.MirroredElemLabels, m.MirroredElemTypes] }\n}\n\
+                     object Test {\n  def f[A, R](a: A)(using LG.Aux[A, R]): R = ???\n  val x = f(Person(1))\n}\n";
+    let cases = [
+        (precise, "Singleton or Precise witness"),
+        (deepened, "ambiguous implicit argument of an extension container"),
+        (dependent, "implicit candidate whose result depends on its implicit parameters"),
+    ];
+    for (text, refusal) in cases {
+        let Some(typed) = typed_by(text, Units::default()) else { return };
+        let Err(Fallback::Unsupported { what, .. }) = typed else { panic!("not refused: {text}") };
+        assert_eq!(what, refusal, "{text}");
     }
 }

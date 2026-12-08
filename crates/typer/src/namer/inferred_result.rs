@@ -63,8 +63,9 @@ impl Typer<'_> {
     /// The type of `sym` inferred from the type it overrides or from right-hand side `rhs`, widened.
     fn inferred_type(&mut self, sym: SymbolId, rhs: NodeId, ctx: Ctx) -> TypeId {
         let inherited = self.inherited_result(sym);
+        let tracked = self.is_tracked_member(sym);
         match inherited {
-            Some(i) if !self.keeps_rhs_type(sym) => {
+            Some(i) if !self.keeps_rhs_type(sym) && !tracked => {
                 self.syms.declared_results.insert(sym);
                 return i;
             }
@@ -103,7 +104,16 @@ impl Typer<'_> {
         if inherited.is_none() && self.keeps_rhs_type(sym) && self.is_java_enum_value(tpe) {
             return tpe;
         }
-        let widened = self.widen_rhs(sym, tpe);
+        if tracked {
+            let kept = self.widen_rhs(true, tpe);
+            let kept = self.unit_dealiased(kept);
+            let defined = self.fully_defined_rhs(kept, rhs);
+            return deskolemized(self.u, defined, 1).unwrap_or_else(|| {
+                self.unsupported(rhs, "skolem in an inferred type");
+                defined
+            });
+        }
+        let widened = self.widen_rhs(self.keeps_rhs_type(sym), tpe);
         let widened = self.unit_dealiased(widened);
         let widened = self.simplified_inferred_as(widened, raw_default.is_some());
         if self.keeps_rhs_type(sym) && matches!(self.u.ty(widened), Type::Constant(..) | Type::Str(_)) {
@@ -172,9 +182,9 @@ impl Typer<'_> {
     }
 
     /// The type inferred for definition `sym` from its right-hand side's type `t` (dotty's
-    /// `widenRhs`): a constant for a final value, a singleton for an object, else `t` widened.
-    fn widen_rhs(&mut self, sym: SymbolId, t: TypeId) -> TypeId {
-        let inline_val = self.keeps_rhs_type(sym);
+    /// `widenRhs`): a constant if `inline_val`, as for a final or tracked value, a singleton for an
+    /// object, else `t` widened.
+    fn widen_rhs(&mut self, inline_val: bool, t: TypeId) -> TypeId {
         let ty = *self.u.ty(t);
         match ty {
             Type::Constant(..) | Type::Str(_) if inline_val => t,
@@ -183,9 +193,9 @@ impl Typer<'_> {
             Type::Sym(_, s) if self.u.symbol(s).flags.has(tasty::tags::OBJECT) => t,
             Type::Sym(_, s) if !self.u.is_type_symbol(s) && self.u.symbol(s).kind != Kind::Package => {
                 let info = self.method_info(t).unwrap_or(t);
-                self.widen_rhs(sym, info)
+                self.widen_rhs(inline_val, info)
             }
-            Type::ByName(r) | Type::Skolem(_, r) => self.widen_rhs(sym, r),
+            Type::ByName(r) | Type::Skolem(_, r) => self.widen_rhs(inline_val, r),
             Type::This(c) => self.widened_this(t, c),
             _ => t,
         }

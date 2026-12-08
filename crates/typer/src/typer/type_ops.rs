@@ -137,6 +137,16 @@ impl TypeOps<'_> {
         let (&result, params) = args.split_last()?;
         is_numbered_scala_class(self.u, class, base, params.len()).then(|| (params.to_vec(), result))
     }
+
+    /// The symbol reference `t` refers to.
+    pub fn referenced(&mut self, t: TypeId) -> Option<SymbolId> {
+        match *self.u.ty(t) {
+            Type::Sym(_, s) => Some(s),
+            Type::TypeRef(p, n) => self.u.resolve(p, n, true),
+            Type::TermRef(p, n) => self.u.resolve(p, n, false),
+            _ => None,
+        }
+    }
 }
 
 /// Tells whether `class` is class `scala.{base}{n}`.

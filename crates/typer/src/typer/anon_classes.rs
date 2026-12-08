@@ -10,6 +10,7 @@ use names::nme;
 use syntax::ast::flags as f;
 use syntax::ast::modifiers::Modifiers;
 use syntax::ast::{NodeId, Span, TName, Tree};
+use syntax::config::Features;
 use tasty::tags::FINAL;
 use tasty::{NOTHING, SymbolId, Type, TypeId};
 
@@ -31,7 +32,7 @@ impl Typer<'_> {
         if let Tree::Template { constr, parents_or_derived, .. } = *self.ast.tree(template)
             && self.ast.items(parents_or_derived).is_empty()
             && let Pt::Type(p) = pt
-            && let Some(parent) = self.parent_from_pt(p)
+            && let Some(parent) = self.parent_from_pt(p, ctx)
         {
             let at = self.ast.span(constr).start();
             let tpt = self.type_tree(parent, Span::synthetic(at, at), false);
@@ -162,17 +163,23 @@ impl Typer<'_> {
     }
 
     /// Expected type `pt` as the parent of an anonymous class without parents: fully defined,
-    /// free of skolems, a class reference to a class that is not final and not `Any` or `AnyVal`.
-    fn parent_from_pt(&mut self, pt: TypeId) -> Option<TypeId> {
+    /// free of skolems, a class reference, refined under `experimental.modularity`, to a class
+    /// that is not final and not `Any` or `AnyVal`.
+    fn parent_from_pt(&mut self, pt: TypeId, ctx: Ctx) -> Option<TypeId> {
         let pt = self.fully_defined(pt).ok()?;
         if super::deskolemize::has_skolem(self.u, pt) {
             return None;
         }
-        let tycon = self.u.applied(pt).map_or(pt, |(tycon, _)| tycon);
+        let mut base = self.u.dealias(pt);
+        let refinement_ok = self.feature_enabled(Features::MODULARITY, "experimental.modularity", ctx);
+        while refinement_ok && let Type::Refined(parent, ..) = *self.u.ty(base) {
+            base = self.u.dealias(parent);
+        }
+        let tycon = self.u.applied(base).map_or(base, |(tycon, _)| tycon);
         if !matches!(self.u.ty(tycon), Type::Sym(..) | Type::TypeRef(..)) {
             return None;
         }
-        let class = self.u.class_symbol(pt)?;
+        let class = self.u.class_symbol(base)?;
         let b = self.u.defn();
         let top = class == b.any || Some(class) == b.any_val;
         (self.u.symbol(class).kind == tasty::Kind::Class && !self.u.symbol(class).flags.has(FINAL) && !top)

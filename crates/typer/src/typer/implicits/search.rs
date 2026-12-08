@@ -115,6 +115,7 @@ impl ImplicitSearch {
         if let Some(negated) = not_given_arg(&mut t.types(), pt) {
             return self.not_given(t, negated);
         }
+        t.refuse_witness(pt)?;
         if is_underspecified(&mut t.types(), pt) {
             return Err(if self.depth == 0 { NOT_FOUND } else { NESTED_UNDERSPECIFIED });
         }

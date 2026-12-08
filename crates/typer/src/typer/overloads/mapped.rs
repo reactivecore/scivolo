@@ -6,6 +6,7 @@
 //! the type after their first clause (`skipParamClause`) or without their leading implicit
 //! clauses (`stripImplicit`).
 
+use super::result_applies::without_apply_member;
 use super::{Resolution, Unchosen};
 use crate::typer::{Pt, Refusal, Typer};
 use names::nme;
@@ -38,12 +39,15 @@ impl Resolution {
 
     /// Chooses the alternative of methods `alts` that the expected type selects with their
     /// leading implicit clauses stripped, as `f(1)` among `def f(x: Int)(using Ord[Int])` and
-    /// `def f(x: String)`.
+    /// `def f(x: String)`; parameterless ones without an `apply` member a class declares left out.
     pub fn resolve_without_implicits(self, t: &mut Typer, alts: &[SymbolId]) -> Result<SymbolId, Unchosen> {
         let mut mapped = Vec::new();
         for &alt in alts {
             let tpe = t.u.intern_type(Type::Sym(self.prefix, alt));
             let info = t.method_info(tpe).unwrap_or(tpe);
+            if without_apply_member(t, alt, info) {
+                continue;
+            }
             let original = t.mapped_alts.get(&alt).map_or(alt, |&(o, _)| o);
             let (info, clauses) = strip_implicit_clauses(t.u, info, original);
             mapped.push((mapped_alternative(t, alt, info, clauses), alt));
