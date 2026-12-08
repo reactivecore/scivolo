@@ -166,6 +166,7 @@ mod message_texts;
 mod migrations;
 mod mismatch_args;
 mod mismatch_context;
+mod mismatch_gaps;
 mod mismatch_text;
 mod mismatch_views;
 mod missing_types;

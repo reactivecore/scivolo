@@ -61,9 +61,13 @@ impl Typer<'_> {
 
     /// Tells whether dotty may still type `tree`, which neither conforms to `pt` nor converts to
     /// it, with `pt`: it conforms to `pt` with the open type variables of `pt` approximated by
-    /// wildcards, a numeric constant converts, or a base class inherits a class of `pt` twice.
+    /// wildcards, a numeric constant converts, a base class inherits a class of `pt` twice, or
+    /// the typer decides the conformance with less than dotty (`mismatch_beyond_typer`).
     pub fn mismatch_uncertain(&mut self, tree: TNodeId, pt: TypeId) -> bool {
         let found = self.tpd.tpe(tree);
+        if self.mismatch_beyond_typer(found, pt) {
+            return true;
+        }
         let parts = self.type_parts(pt);
         if parts.into_iter().any(|p| matches!(self.u.ty(p), Type::Var(_))) {
             let approximated = self.types().wild_approx(pt);

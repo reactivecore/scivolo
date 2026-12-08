@@ -434,6 +434,36 @@ fn match_types_reduce_in_conformance() {
     }
 }
 
+/// Programs dotty compiles whose conformance the typer decides with less than dotty are refused,
+/// not rejected with a type mismatch (cut from dotty's tests/neg i23552, i8861, i2142, tate and
+/// scoped-quoted-expr-proto).
+#[test]
+fn mismatches_beyond_the_typer_are_refused() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let programs = [
+        "object G1 { sealed trait Z; sealed trait S[n]
+         type M[N] = N match { case Z => Int; case S[n] => String }
+         def d[N]: M[S[N]] = \"a\" }",
+        "object G2 { sealed trait C { s => type A; def visit[R](int: IntV & s.type => R): R }
+         final class IntV extends C { s => type A = Int; val i: Int = 42
+           def visit[R](int: IntV & s.type => R): R = int(this) }
+         def ok[R](c: C { type A = R }): R = c.visit[R](int = vi => vi.i : vi.A) }",
+        "object G3 { class A; def g(x: A)(y: x.type) = (); val x0 = g(new A()) }",
+        "object G4 { trait Bound[A, B <: A]; trait Bind[A] { def bad[B <: A](bound: Bound[A, B], b: B) = b }
+         def coerce[T, U](t: T): U = { lazy val bound: Bound[U, ? >: T] = ???
+           def bind = new Bind[U] {}; bind.bad(bound, t) } }",
+        "object G5 { trait QCtx { type Expr[+T] }
+         def q[T](x: T)(using qctx: QCtx): qctx.Expr[T] = ???
+         def s[T](using qctx0: QCtx)(x: (qctx: QCtx { type Expr[+T] >: qctx0.Expr[T] }) ?=> qctx.Expr[T]): T = ???
+         def pow(using qctx: QCtx)(x: qctx.Expr[Double]): qctx.Expr[Double] = q{ s{x} * 2.0 } }",
+    ];
+    for text in programs {
+        let typed = type_unit(&mut u, &mut units, "t.scala", text);
+        assert_eq!(typed, Err("unsupported adaptation dotty may make".into()), "{text}");
+    }
+}
+
 #[test]
 fn a_pattern_bound_constructor_applied_is_not_any() {
     let Some(mut u) = universe() else { return };
