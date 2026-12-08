@@ -90,11 +90,13 @@ pub fn fold(module: &str, name: &str, args: &[C]) -> Option<C> {
     })
 }
 
-/// `a == b` as Scala compares boxed values (`BoxesRunTime.equals`): numbers by value in the
-/// wider of their types.
+/// `a == b` as Scala compares boxed values (`BoxesRunTime.equals`): the same constant, also a
+/// NaN, equal to itself, numbers by value in the wider of their types.
 fn equal(a: &C, b: &C) -> bool {
     use C::*;
     match (*a, *b) {
+        (Float(x), Float(y)) if x.to_bits() == y.to_bits() => true,
+        (Double(x), Double(y)) if x.to_bits() == y.to_bits() => true,
         (Bool(x), Bool(y)) => x == y,
         (Bool(_), _) | (_, Bool(_)) => false,
         (Double(_), _) | (_, Double(_)) => as_f64(a) == as_f64(b),
@@ -159,4 +161,19 @@ fn int_op(name: &str, a: i64, b: i64, width: u32) -> Option<C> {
         nme::GE => Bool(a >= b),
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_nan_constant_equals_itself_only() {
+        let eq = |a, b| fold("any", nme::EQ, &[a, b]) == Some(C::Bool(true));
+        assert!(eq(C::Double(f64::NAN), C::Double(f64::NAN)));
+        assert!(eq(C::Float(f32::NAN), C::Float(f32::NAN)));
+        assert!(!eq(C::Float(f32::NAN), C::Double(f64::NAN)));
+        assert!(eq(C::Double(0.0), C::Double(-0.0)));
+        assert!(fold("any", nme::NE, &[C::Double(f64::NAN), C::Double(f64::NAN)]) == Some(C::Bool(false)));
+    }
 }
