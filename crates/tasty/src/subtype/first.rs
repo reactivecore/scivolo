@@ -7,7 +7,7 @@ use super::Cmp;
 use super::refs::{Meaning, Named};
 use crate::tags::PRIVATE;
 use crate::types::{Type, TypeId, VarId};
-use crate::{Kind, NOTHING, SymbolId};
+use crate::{Kind, SymbolId};
 
 impl Cmp<'_> {
     pub fn first_try(&mut self, a: TypeId, b: TypeId) -> bool {
@@ -142,7 +142,7 @@ impl Cmp<'_> {
     pub fn third_try_named(&mut self, a: TypeId, b: TypeId, n2: Named) -> bool {
         match n2.meaning {
             Meaning::Abstract(lo, _) => {
-                lo != NOTHING && self.recur_approx(a, lo, false)
+                !self.is_bottom(lo) && self.recur_approx(a, lo, false)
                     || self.gadt_above(a, b)
                     || self.lifted_right(a, b)
                     || self.fourth_try(a, b)

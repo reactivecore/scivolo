@@ -840,7 +840,7 @@ i21359.scala	refused	the typer does not support constValue of a type that is not
 i2142.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 i2146.scala	passed			
 i2151.scala	refused	the typer does not support type argument of another kind	typer	gap
-i21535.scala	passed			
+i21535.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 i21543.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 i21652.scala	refused	the typer does not support polymorphic function type with a by-name parameter	typer	gap
 i21696.scala	refused	the lowering does not support quotes referring to T of level 0 without a given Type	lowering	
@@ -956,7 +956,7 @@ i2514a.scala	passed
 i25248.scala	missing errors	i25248.scala:1		
 i25260.scala	refused	the typer does not support type variable definitions in a quote pattern	typer	gap
 i2533.scala	refused	the typer does not support refinement alias referring to itself	typer	gap
-i2539.scala	missing errors	i2539.scala:13 i2539.scala:4 i2539.scala:7		
+i2539.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 i25442	refused	the typer does not support inaccessible member	typer	gap
 i25456.scala	skipped	warnings as errors		
 i25500.scala	passed			
@@ -1525,8 +1525,8 @@ multi-file-error	passed
 multi-param-derives.scala	passed			
 multi-patterns.scala	passed			
 multiLineOps.scala	missing errors	multiLineOps.scala:13 multiLineOps.scala:8		
-multiple-args-consume.scala	refused	the typer does not support adaptation dotty may make	typer	gap
-multiple-args.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+multiple-args-consume.scala	refused	the typer does not support eta-expansion to an erased function type	typer	gap
+multiple-args.scala	refused	the typer does not support eta-expansion to an erased function type	typer	gap
 name-hints.scala	refused	the typer does not support double definition	typer	gap
 named-tuple-apply.scala	missing errors	named-tuple-apply.scala:10 named-tuple-apply.scala:5		
 named-tuple-selectable.scala	refused	the typer does not support application of a non-method	typer	failed_trial

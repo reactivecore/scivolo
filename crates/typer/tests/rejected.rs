@@ -4145,6 +4145,248 @@ fn final_refusals_of_dotty_errors_are_reported_as_the_errors() {
     }
 }
 
+/// A selection of an inaccessible member whose extension method in scope does not take the
+/// qualifier calls a given extension method of the qualifier's implicit scope (`i7375.scala` of
+/// dotty's `tests/pos`).
+#[test]
+fn inaccessible_members_fall_back_to_given_extensions_after_extensions_in_scope() {
+    check(
+        &[],
+        &["trait Entity[M, T]:
+  extension (me: M) def greet(sender: T)(using Entity[T, M]): String
+  extension (me: M) def name(): String
+
+class Greeting(private val name: String)
+object Greeting:
+  given Entity[Greeting, Greeted]:
+    extension (me: Greeting) def greet(sender: Greeted)(using Entity[Greeted, Greeting]) = sender.name()
+    extension (me: Greeting) def name() = me.name
+
+class Greeted(private val name: String)
+object Greeted:
+  given Entity[Greeted, Greeting]:
+    extension (me: Greeted) def greet(sender: Greeting)(using Entity[Greeting, Greeted]) = sender.name()
+    extension (me: Greeted) def name() = me.name\n"],
+    );
+}
+
+/// A method eta-expanded to an erased function type is refused, not reported as a mismatch (a
+/// program cut from `multiple-args.scala` of dotty's `tests/neg`).
+#[test]
+fn eta_expansions_to_erased_function_types_are_refused() {
+    check(
+        &[(
+            "//> using options -language:experimental.erasedDefinitions
+def foo(x: Int, erased y: Int): Int = x
+val fooF: (x: Int, erased y: Int) => Int = foo\n",
+            "unsupported eta-expansion to an erased function type",
+        )],
+        &[],
+    );
+}
+
+/// A method of two parameters eta-expanded to a function of one pair is refused, not reported as
+/// a mismatch (`i19415.scala` of dotty's `tests/pos`).
+#[test]
+fn eta_expansions_with_parameter_untupling_are_refused() {
+    check(
+        &[(
+            "case class Both[A, B](a: A, b: B)
+def map[T](f: ((String, Int)) => T): T = ???
+val x = map(Both.apply)\n",
+            "unsupported eta-expansion with parameter untupling",
+        )],
+        &["class Foo:
+  def foo(f: ((Int, Int)) => Int) = f
+  def bar(x: Int, y: Int) = x + y
+  foo(bar)\n"],
+    );
+}
+
+/// An intersection conforms to a type of several refinements when its operands give them
+/// together (`i12306.scala` of dotty's `tests/pos`).
+#[test]
+fn intersections_conform_to_refinements_their_operands_give_together() {
+    check(
+        &[],
+        &["class Record(elems: Map[String, Any]) extends Selectable:
+  val fields = elems.toMap
+  def selectDynamic(name: String): Any = fields(name)
+extension [A <: Record] (a: A)
+  def join[B <: Record](b: B): A & B = new Record(a.fields ++ b.fields).asInstanceOf[A & B]
+type Person = Record { val name: String; val age: Int }
+type Child = Record { val parent: String }
+type PersonAndChild = Record { val name: String; val age: Int; val parent: String }
+def hello(person: Person, child: Child) =
+  val v1: PersonAndChild = person.join(child)\n"],
+    );
+}
+
+/// A type parameter with an explicit lower bound `Nothing` is compared as one without (part of
+/// `i24097-b.scala` of dotty's `tests/pos`).
+#[test]
+fn explicit_lower_bounds_nothing_constrain_as_none() {
+    check(
+        &[],
+        &["trait TypeMap[+A]:
+  def union[B](that: TypeMap[B]): TypeMap[A & B] = ???
+def f[R >: Nothing](env: TypeMap[R], m: TypeMap[Int]): TypeMap[Int & R] = m.union(env)\n"],
+    );
+}
+
+/// An anonymous class without parents takes a refined expected type as its parent, its
+/// refinements as members under `experimental.modularity` (`typeclasses.scala` of dotty's
+/// `tests/pos`).
+#[test]
+fn anonymous_classes_extend_refined_expected_types() {
+    check(
+        &[],
+        &["//> using options -source future -language:experimental.modularity
+trait Ord:
+  type Self
+  extension (x: Self) def compareTo(y: Self): Int
+
+def descending[T](using asc: T is Ord): T is Ord = new:
+  extension (x: T) def compareTo(y: T) = asc.compareTo(y)(x)
+def descending2[T](using asc: Ord { type Self = T }): Ord { type Self = T } = new:
+  extension (x: T) def compareTo(y: T) = asc.compareTo(y)(x)\n"],
+    );
+}
+
+/// The refusal of a mismatch that may be the typer's own.
+const DOUBTFUL_MISMATCH: &str = "unsupported adaptation dotty may make";
+
+/// Mismatches the typer cannot tell from its own failures are refused, not reported as dotty's
+/// error, from dotty's `tests/pos`: a class type parameter outside its class in the found type
+/// (`i15216.scala`), in the bounds of a type variable (`sets.scala`) and in the expected type
+/// (`i12909.scala`), an intersection with `Nothing` (`i4906.scala`), an alias applied to a
+/// wildcard (`16583.scala`), an intersection of type variables (`i19999.scala`), recursive
+/// refinements (`i9667.scala`).
+#[test]
+fn doubtful_mismatches_are_refused() {
+    let programs = [
+        "sealed abstract class Free[S[_], A] {
+  final def map[B](f: A => B): Free[S, B] = ???
+  final def flatMap[B](f: A => Free[S, B]): Free[S, B] = new Free[S, B] {}
+}
+trait Parameter[T]
+def namedDouble(name: String): Free[Parameter, Double] = ???
+val spec: Free[Parameter, Either[(Double, Double), Double]] = for {
+  result <-
+    if (???) { for { x <- namedDouble(\"X\"); y <- namedDouble(\"Y\") } yield Left((x, y)) }
+    else { for { x <- namedDouble(\"X\") } yield Right(x) }
+} yield result\n",
+        "object Test {
+  val subPatBinders = List[Symbol]()
+  def extraStoredBinders: Set[Symbol] = ???
+  val storedBinders: Set[Symbol] =
+    (if (true) subPatBinders.toSet else Set.empty) ++ extraStoredBinders
+}\n",
+        "final case class Writer[W, A](run: (W, A)) {
+  def map[B](f: A => B): Writer[W, B] = ???
+  def flatMap[B](f: A => Writer[W, B]): Writer[W, B] = ???
+}
+object Main {
+  implicit class WriterOps[A](a: A) { def set[W](w: W): Writer[W, A] = ??? }
+  def x1[A]: Writer[Vector[String], Option[A]] = ???
+  val failure = for {
+    a1 <- {
+      Option(1) match {
+        case Some(x) => x1[Boolean]
+        case _ => Option.empty[Boolean].set(Vector.empty[String])
+      }
+    }
+    a2 <- x1[String]
+  } yield ()
+}\n",
+        "object Test {
+  trait A
+  trait TestConstructor2[D] { trait TestConstructor3[E] }
+  val v4: (f: TestConstructor2[A]) => (g: f.TestConstructor3[A]) => Unit = {f => ???}
+}\n",
+        "import scala.compiletime.constValueTuple
+inline def labels[Labels <: Tuple](using ev: Tuple.Union[Labels] <:< String): List[String] =
+  val tmp = constValueTuple[Labels].toList
+  ev.substituteCo(tmp)\n",
+        "class InIntersection[I, A]
+def derived[A, R0]: InIntersection[A & R0, A] = new InIntersection[A & R0, A]
+var x: InIntersection[Int & String, Int] = derived\n",
+        "val bar = new reflect.Selectable {
+  type B
+  val y: B = ???
+}
+val bar1: reflect.Selectable { type B; val y: this.B } = bar\n",
+    ];
+    let rejected: Vec<(&str, &str)> = programs.iter().map(|p| (*p, DOUBTFUL_MISMATCH)).collect();
+    check(&rejected, &[]);
+}
+
+/// A mismatch of two types that show the same, with no two type symbols of one name, is refused
+/// (`i23774typeclass.scala` of dotty's `tests/pos`).
+#[test]
+fn mismatches_of_types_that_show_the_same_are_refused() {
+    let program = r#"import scala.compiletime.{erasedValue, summonInline}
+import scala.deriving.Mirror
+
+enum Expr[+T]:
+  case UpcastToIterable[T, C <: Iterable[T]](v: Expr[C]) extends Expr[Iterable[T]]
+  case Seq[T](elements: Expr[T]*) extends Expr[scala.Seq[T]]
+  case Const(value: T)
+
+trait Fold[E]:
+  def apply[Acc](acc: Acc, expr: E, f: [t] => (Acc, Expr[t]) => Acc): Acc
+
+object Fold:
+  private inline def summonAll[Elems <: Tuple]: List[Fold[?]] =
+    inline erasedValue[Elems] match
+      case _: (h *: tail) => summonInline[Fold[h]] :: summonAll[tail]
+      case _: EmptyTuple => Nil
+
+  final class Leaf[E] extends Fold[E]:
+    def apply[Acc](acc: Acc, expr: E, f: [t] => (Acc, Expr[t]) => Acc): Acc = acc
+
+  given [T: Fold as fold] => Fold[Seq[T]] = new Fold[Seq[T]] {
+    def apply[Acc](acc: Acc, expr: Seq[T], f: [t] => (Acc, Expr[t]) => Acc): Acc =
+      expr.foldLeft(acc)((a, e) => fold(a, e, f))
+  }
+
+  given Fold[EmptyTuple] = new Fold[EmptyTuple]:
+    def apply[Acc](acc: Acc, expr: EmptyTuple, f: [t] => (Acc, Expr[t]) => Acc): Acc = acc
+
+  given [H: Fold as h, T <: Tuple: Fold as t] => Fold[H *: T] =
+    new Fold[H *: T]:
+      def apply[Acc](acc: Acc, expr: H *: T, f: [t] => (Acc, Expr[t]) => Acc): Acc =
+        val acc1 = h(acc, expr.head, f)
+        t(acc1, expr.tail, f)
+
+  private def product[E](m: Mirror.ProductOf[E], tupleFold: Fold[m.MirroredElemTypes]): Fold[E] =
+    new Fold[E]:
+      def apply[Acc](acc: Acc, expr: E, f: [t] => (Acc, Expr[t]) => Acc): Acc =
+        tupleFold(acc, Tuple.fromProduct(expr.asInstanceOf[Product]).asInstanceOf[m.MirroredElemTypes], f)
+
+  private def sum[E](m: Mirror.SumOf[E], cases0: () => List[Fold[?]]): Fold[E] =
+    new Fold[E]:
+      lazy val cases = cases0()
+      def apply[Acc](acc: Acc, expr: E, f: [t] => (Acc, Expr[t]) => Acc): Acc =
+        val ord = m.ordinal(expr)
+        val caseFold = cases.apply(ord)
+        caseFold.apply(acc, expr.asInstanceOf, f)
+
+  inline given derived[E](using m: Mirror.Of[E]): Fold[E] =
+    inline m match
+      case m: Mirror.SumOf[E] => sum(m, () => summonAll[m.MirroredElemTypes])
+      case m: Mirror.ProductOf[E] => product[E](m, summonInline[Fold[m.MirroredElemTypes]])
+
+  given [T] => Fold[Expr.Const[T]] = Leaf()
+  given Fold[Expr.UpcastToIterable[Any, Iterable[Any]]] = derived
+  given [T] => Fold[Expr[T]] = new Fold[Expr[T]]:
+    val default = derived[Expr[T]]
+    def apply[Acc](acc: Acc, expr: Expr[T], f: [t] => (Acc, Expr[t]) => Acc): Acc =
+      default(f(acc, expr), expr, f)
+"#;
+    check(&[(program, DOUBTFUL_MISMATCH)], &[]);
+}
+
 #[test]
 fn implicit_scope_of_a_reduced_match_type() {
     let reduced = "trait ThingWithPart { type Part }\ntype PartField[A] = ThingWithPart { type Part = A }\n\

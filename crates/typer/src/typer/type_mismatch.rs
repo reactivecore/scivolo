@@ -61,9 +61,10 @@ impl Typer<'_> {
 
     /// Tells whether dotty may still type `tree`, which neither conforms to `pt` nor converts to
     /// it, with `pt`: it conforms to `pt` with the open type variables of `pt` approximated by
-    /// wildcards, a numeric constant converts, a base class inherits a class of `pt` twice, or
-    /// the typer decides the conformance with less than dotty (`mismatch_beyond_typer`).
-    pub fn mismatch_uncertain(&mut self, tree: TNodeId, pt: TypeId) -> bool {
+    /// wildcards, the typer decides the conformance with less than dotty
+    /// (`mismatch_beyond_typer`, `mismatch_doubtful`), a numeric constant converts, or a base
+    /// class inherits a class of `pt` twice.
+    pub fn mismatch_uncertain(&mut self, tree: TNodeId, pt: TypeId, ctx: Ctx) -> bool {
         let found = self.tpd.tpe(tree);
         if self.mismatch_beyond_typer(found, pt) {
             return true;
@@ -74,6 +75,9 @@ impl Typer<'_> {
             if self.types().frozen_conforms(found, approximated) {
                 return true;
             }
+        }
+        if self.mismatch_doubtful(found, pt, ctx) {
+            return true;
         }
         let widened = self.u.widen(found);
         let null_found = self.u.class_symbol(widened) == Some(self.u.defn().null);
