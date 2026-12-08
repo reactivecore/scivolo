@@ -79,13 +79,14 @@ fn same_types(a: &[(String, Type)], b: &[Type]) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|((_, x), y)| written(x) == written(y))
 }
 
-/// Type `t` as text, for comparing types as written.
+/// Type `t` as text by its class's simple name, for comparing types written with or without
+/// their qualifier (`String`, `java.lang.String`).
 fn written(t: &Type) -> String {
     match t {
         Type::Primitive(c) => c.to_string(),
         Type::Array(e) => format!("[{}", written(e)),
         Type::Named(parts) => {
-            parts.iter().map(|(n, args)| format!("{n}<{}>", args.len())).collect::<Vec<_>>().join(".")
+            parts.last().map(|(n, args)| format!("{n}<{}>", args.len())).unwrap_or_default()
         }
     }
 }
