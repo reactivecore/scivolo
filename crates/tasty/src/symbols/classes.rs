@@ -75,8 +75,8 @@ impl Universe {
     }
 
     /// `t`, or the body of type lambda `l` with its parameters replaced if `t` is `l[args]`; `t`
-    /// inside `Budgets::MAX_NESTED_BETA` other reductions, as an application of an ill-kinded
-    /// lambda to itself.
+    /// with `betas_exhausted` set inside `Budgets::MAX_NESTED_BETA` other reductions, as an
+    /// application of an ill-kinded lambda to itself.
     pub fn beta_reduced(&mut self, t: TypeId) -> TypeId {
         let Some((tycon, args)) = self.applied(t).map(|(c, a)| (c, a.to_vec())) else { return t };
         let Some((binder, names, result)) = self.lambda(tycon).map(|l| (l.binder, l.names(), l.result))
@@ -84,6 +84,7 @@ impl Universe {
             return t;
         };
         if self.budgets.beta_depth >= Budgets::MAX_NESTED_BETA {
+            self.budgets.betas_exhausted = true;
             return t;
         }
         self.budgets.beta_depth += 1;

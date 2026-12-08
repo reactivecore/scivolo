@@ -374,6 +374,9 @@ fn lower_with_rules<R>(
     if std::mem::take(&mut l.u.budgets.subtypes_exhausted) {
         return unsupported(Span::NONE, tasty::SUBTYPES_TOO_DEEP);
     }
+    if std::mem::take(&mut l.u.budgets.betas_exhausted) {
+        return unsupported(Span::NONE, tasty::BETAS_TOO_DEEP);
+    }
     match std::mem::take(&mut l.u.budgets.reductions_exhausted) {
         true => unsupported(Span::NONE, "match type reduction over the reduction budget"),
         false => out,

@@ -6,7 +6,7 @@
 use super::widen::MAX_STEPS;
 use super::{Type, TypeId};
 use crate::tags::PRIVATE;
-use crate::{ANY, Kind, NOTHING, SymbolId, Universe};
+use crate::{Kind, SymbolId, Universe};
 
 impl Universe {
     /// The alias or class by which the class of term `prefix`'s type as seen from its own prefix,
@@ -22,7 +22,7 @@ impl Universe {
 
     /// Finds, for each class `overriding_classes` gives, the first alias or class among its
     /// overriders of `s`, seen from `prefix`, without repeating one.
-    fn part_aliases(&mut self, prefix: TypeId, s: SymbolId) -> Vec<TypeId> {
+    pub fn part_aliases(&mut self, prefix: TypeId, s: SymbolId) -> Vec<TypeId> {
         let mut found = Vec::new();
         for part in self.overriders_by_part(prefix, s) {
             for (m, owner) in part {
@@ -58,79 +58,6 @@ impl Universe {
         let name = self.interned_name(s);
         let found = self.resolve(q, name, kind == Kind::Type);
         found.filter(|&m| self.symbol(m).kind == kind).unwrap_or(s)
-    }
-
-    /// Intersects the bounds of abstract type member `s` and of the abstract types overriding
-    /// it in the class of `prefix`, seen from `prefix` (dotty's `Denotation.meet` of the
-    /// members named alike): `Lambda` as the upper bound of `binder`'s type `BT` in
-    /// `class ParamRef extends BoundType { type BT <: Lambda }`, `CharSequence & Comparable[String]`
-    /// for `T` in `abstract class E extends B with C` of a `B` with `type T <: CharSequence` and
-    /// a `C` with `type T <: Comparable[String]`; `Int | String .. Int & String` for `T` of
-    /// `B & C` with `type T = Int` in `B` and `type T = String` in `C`. `None` without an
-    /// overrider, or if one is an alias or a class and `overriding_alias` gives it.
-    pub fn overriding_bounds(&mut self, prefix: TypeId, s: SymbolId) -> Option<TypeId> {
-        let overriders = self.overriders(prefix, s);
-        let aliases = self.part_aliases(prefix, s);
-        if overriders.is_empty() || aliases.len() == 1 {
-            return None;
-        }
-        let mut met = self.symbol(s).owner.and_then(|base| self.bounds_seen_from(s, base, prefix));
-        let abstract_bounds = overriders.into_iter().map(|(m, owner)| match self.symbol(m).kind {
-            Kind::Type => self.bounds_seen_from(m, owner, prefix),
-            _ => None,
-        });
-        let abstract_bounds: Vec<Option<(TypeId, TypeId)>> = abstract_bounds.collect();
-        let points = aliases.iter().map(|&a| Some((a, a)));
-        let conflicting = !aliases.is_empty();
-        for bounds in abstract_bounds.into_iter().chain(points) {
-            let Some((lo, hi)) = bounds else {
-                match conflicting {
-                    true => continue,
-                    false => return None,
-                }
-            };
-            met = Some(match met {
-                Some((lo2, hi2)) => {
-                    (self.met_side(lo2, lo, NOTHING, false), self.met_side(hi2, hi, ANY, true))
-                }
-                None => (lo, hi),
-            });
-        }
-        let (lo, hi) = met?;
-        Some(self.intern_type(Type::Bounds(lo, hi)))
-    }
-
-    /// Joins bounds `a` and `b`: `a & b` if `and`, over the parameters of type lambdas, else
-    /// `a | b`; one of them if they are equal or the other is `trivial`.
-    fn met_side(&mut self, a: TypeId, b: TypeId, trivial: TypeId, and: bool) -> TypeId {
-        match () {
-            _ if a == b || b == trivial => a,
-            _ if a == trivial => b,
-            _ if and => self.and_type(a, b),
-            _ => self.intern_type(Type::Or(a, b, false)),
-        }
-    }
-
-    /// The bounds of abstract type member `m` of class `owner`, seen from `prefix`; of a
-    /// higher-kinded one bounded as `[X] =>> >: L <: H`, the type lambdas `[X] =>> L` and
-    /// `[X] =>> H`.
-    fn bounds_seen_from(&mut self, m: SymbolId, owner: SymbolId, prefix: TypeId) -> Option<(TypeId, TypeId)> {
-        let info = self.info(m);
-        let higher_kinded =
-            |u: &Self, t| matches!(*u.ty(t), Type::Lambda { result, .. } if u.bounds(result).is_some());
-        if !matches!(self.ty(info), Type::Bounds(..)) && !higher_kinded(self, info) {
-            return None;
-        }
-        let seen = self.as_seen_from(info, prefix, owner);
-        match *self.ty(seen) {
-            Type::Bounds(lo, hi) => Some((lo, hi)),
-            Type::Lambda { binder, params, result } => {
-                let (lo, hi) = self.bounds(result)?;
-                let lo = self.intern_type(Type::Lambda { binder, params, result: lo });
-                Some((lo, self.intern_type(Type::Lambda { binder, params, result: hi })))
-            }
-            _ => None,
-        }
     }
 
     /// Finds the type members and classes named as abstract type member `s` that the class of
