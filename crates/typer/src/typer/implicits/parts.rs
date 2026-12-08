@@ -36,23 +36,26 @@ impl Parts {
         parts
     }
 
-    /// Adds the classes of the parts of `tpe` and the abstract and opaque types among them: of
-    /// the references in `tpe` dealiased and normalized (an applied match alias by its reduction,
-    /// an unreducible one by its bound), of the types of its term references, of the bounds of its
-    /// type parameters, and of the prefixes of its class, abstract type and term references; never
-    /// of packages or package objects.
+    /// Adds the classes of the parts of `tpe` and the abstract, opaque and match alias types among
+    /// them: of the references in `tpe` dealiased up to a match alias and normalized (an applied
+    /// match alias by its reduction), of the bound, scrutinee and cases of an unreducible match
+    /// type, of the types of its term references, of the bounds of its type parameters, of the
+    /// right-hand sides of its match aliases, and of the prefixes of its class, abstract type,
+    /// match alias and term references; never of packages or package objects.
     fn collect(&mut self, ty: &mut TypeOps<'_>, tpe: TypeId) {
         if self.seen.contains(&tpe) {
             return;
         }
         self.seen.push(tpe);
-        let tpe = ty.u.dealias(tpe);
-        let tpe = ty.u.normalized(tpe);
+        let tpe = dealias_to_match_alias(ty, tpe);
+        let normal = ty.u.normalized(tpe);
+        if normal != tpe {
+            return self.collect(ty, normal);
+        }
         let prefix = match *ty.u.ty(tpe) {
             Type::Sym(p, _) => p,
             Type::TypeRef(p, _) | Type::TermRef(p, _) => Some(p),
             Type::This(c) => return self.collect(ty, c),
-            Type::Match { bound, .. } => return self.collect(ty, bound),
             Type::Var(v) => {
                 let (lo, hi) = ty.constraint.bounds(v);
                 self.collect(ty, lo);
@@ -71,6 +74,7 @@ impl Parts {
         if is_excluded(ty.u, sym) {
             return;
         }
+        let match_alias = is_match_alias(ty.u, sym);
         let class = match ty.u.symbol(sym).is_term() {
             true => {
                 let widened = ty.u.widen(tpe);
@@ -79,6 +83,7 @@ impl Parts {
                 }
                 None
             }
+            false if match_alias => None,
             false => ty.u.class_symbol(tpe).map(|c| (c, prefix.filter(|_| c == sym))),
         };
         if let Some(c) = class.filter(|&(c, _)| !is_excluded(ty.u, c))
@@ -87,15 +92,15 @@ impl Parts {
             self.classes.push(c);
         }
         let param = ty.u.symbol(sym).kind == Kind::TypeParam;
-        if param {
+        if param || match_alias {
             let info = ty.u.info(sym);
             self.collect(ty, info);
         }
-        let alias = ty.u.alias_of(sym).is_some();
-        if ty.u.symbol(sym).kind == Kind::Type && !alias && !self.anchors.contains(&(sym, prefix)) {
+        let anchor = match_alias || ty.u.alias_of(sym).is_none();
+        if ty.u.symbol(sym).kind == Kind::Type && anchor && !self.anchors.contains(&(sym, prefix)) {
             self.anchors.push((sym, prefix));
         }
-        if let Some(p) = prefix.filter(|_| !param && !alias) {
+        if let Some(p) = prefix.filter(|_| !param && anchor) {
             self.collect(ty, p);
         }
     }
@@ -154,6 +159,31 @@ impl Parts {
             i += 1;
         }
     }
+}
+
+/// Follows the aliases in `t` and reduces its applied type lambdas, stopping at a match alias or
+/// a match alias applied (dotty's `dealias`, which keeps `MatchAlias` infos).
+fn dealias_to_match_alias(ty: &mut TypeOps<'_>, mut t: TypeId) -> TypeId {
+    for _ in 0..tasty::MAX_STEPS {
+        let tycon = match *ty.u.ty(t) {
+            Type::Applied(tycon, _) => tycon,
+            _ => t,
+        };
+        if ty.referenced(tycon).is_some_and(|s| is_match_alias(ty.u, s)) {
+            return t;
+        }
+        match ty.u.dealias_step(t) {
+            next if next == t => return t,
+            next => t = next,
+        }
+    }
+    t
+}
+
+/// Whether `s` is a type alias of a match type or of a type lambda over one (dotty's
+/// `isMatchAlias`).
+fn is_match_alias(u: &mut Universe, s: SymbolId) -> bool {
+    u.alias_of(s).is_some_and(|a| u.is_match(a))
 }
 
 /// The types `t` is built from.
