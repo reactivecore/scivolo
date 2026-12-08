@@ -69,7 +69,7 @@ pub fn pickle_file(
     facts: FileFacts,
 ) -> Result<Vec<Pickled>, (Span, Refusal)> {
     if !matches!(tpd.tree(root), T::PackageDef { .. }) {
-        return Err((tpd.span(root), "a source file that is not one package clause"));
+        return Err((tpd.span(root), "a source file that is not one package clause".into()));
     }
     let mut classes = Vec::new();
     top_level_classes(u, tpd, root, &mut classes);
@@ -89,7 +89,7 @@ pub fn pickle_file(
         };
         let parsed = tasty::Tasty::parse(&tasty).ok();
         let trees = parsed.as_ref().and_then(|t| tasty::Ast::parse(t.section("ASTs")?.bytes).ok());
-        trees.ok_or((tpd.span(sliced), "trees whose TASTy does not read back"))?;
+        trees.ok_or((tpd.span(sliced), "trees whose TASTy does not read back".into()))?;
         out.push(Pickled { class, tasty, super_accessors });
     }
     Ok(out)

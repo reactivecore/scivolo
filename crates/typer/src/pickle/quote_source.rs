@@ -69,7 +69,7 @@ impl<'a> QuoteSource<'a> {
         let span = span.without_inlined_call();
         let own = !span.is_in_other_source();
         if !own && self.file.is_some() && !library {
-            return Err("a quote with a span in a library's source");
+            return Err("a quote with a span in a library's source".into());
         }
         let span = span.in_own_source();
         let point = (!span.is_synthetic()).then(|| self.units(span.point(), own)).transpose()?;
@@ -97,7 +97,7 @@ impl<'a> QuoteSource<'a> {
         if within(file, base, o) {
             let at = o - base;
             if !file.text.is_char_boundary(at as usize) {
-                return Err("a quote with a span in another of the sources");
+                return Err("a quote with a span in another of the sources".into());
             }
             let before = self.non_ascii.partition_point(|&(end, _)| end <= at);
             return Ok(at - before.checked_sub(1).map_or(0, |i| self.non_ascii[i].1));

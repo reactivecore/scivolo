@@ -57,11 +57,10 @@ use syntax::names::Names;
 use tasty::write::{Addr, Name, Pickler, TreeBuffer};
 use tasty::{Binder, NameId, SymbolId, TypeId, Universe};
 
-/// Why a tree is outside the subset pickled.
-pub type Refusal = &'static str;
+pub use crate::Refusal;
 
 /// Why a tree of an error type is not pickled.
-pub const ERROR_TYPE: Refusal = "an error type";
+pub const ERROR_TYPE: Refusal = Refusal::internal("an error type");
 
 pub struct TreePickler<'a> {
     u: &'a mut Universe,
@@ -329,7 +328,7 @@ fn pickle_trees<'a>(
         return Err((at(&p), refusal));
     }
     if !p.forward.is_empty() {
-        return Err((at(&p), "a reference to a local definition outside the pickled trees"));
+        return Err((at(&p), "a reference to a local definition outside the pickled trees".into()));
     }
     p.buf.compactify();
     let bytes = std::mem::take(&mut p.buf.buf.bytes);

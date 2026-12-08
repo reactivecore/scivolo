@@ -38,12 +38,12 @@ impl TreePickler<'_> {
         };
         if !is_static_capture_set(self.u, annot, &scope) {
             return Some(Err(
-                "an annotated type of a capture set that refers to other than static definitions",
+                "an annotated type of a capture set that refers to other than static definitions".into(),
             ));
         }
         let cap = self.u.class_symbol(annot).is_some_and(|c| self.u.symbol(c).name == nme::RETAINS_CAP);
         if !cap && self.u.applied(annot).is_none() {
-            return Some(Err("a capture set a library annotation tree holds"));
+            return Some(Err("a capture set a library annotation tree holds".into()));
         }
         let annot = class_by_symbol(self.u, annot);
         Some(self.with_length(ANNOTATEDtype, &mut |p| {
@@ -143,7 +143,7 @@ impl TreePickler<'_> {
         };
         if captures.iter().any(|&c| !is_static_capture_set(self.u, c, &scope)) {
             return Err(
-                "a synthetic type tree of a capture set that refers to other than static definitions",
+                "a synthetic type tree of a capture set that refers to other than static definitions".into(),
             );
         }
         if !captures.is_empty() {
