@@ -189,6 +189,24 @@ impl Typer<'_> {
         })
     }
 
+    /// Tells whether class member `sym` is `tracked` or overrides a `tracked` member of a base
+    /// class (the `isTracked` of dotty's `Namer.inferredResultType`).
+    pub fn is_tracked_member(&mut self, sym: SymbolId) -> bool {
+        if self.u.symbol(sym).flags.has(tasty::tags::TRACKED) {
+            return true;
+        }
+        let Some(cls) = self.u.symbol(sym).owner.filter(|&o| self.u.symbol(o).kind == Kind::Class) else {
+            return false;
+        };
+        let name = self.u.symbol(sym).name.clone();
+        let bases = self.u.linearization(cls).into_iter().skip(1);
+        bases.flat_map(|b| self.u.symbol(b).decls.clone()).any(|m| {
+            let s = self.u.symbol(m);
+            let tracked = s.flags.has(tasty::tags::TRACKED) && !s.flags.has(tasty::tags::PRIVATE);
+            s.name == name && s.kind.is_term() && s.kind != Kind::Param && tracked
+        })
+    }
+
     /// Whether `sym` keeps its right-hand side's type over an inherited one: an inline value.
     pub fn keeps_rhs_type(&self, sym: SymbolId) -> bool {
         let flags = self.syms.flags.get(&sym).copied().unwrap_or_default();

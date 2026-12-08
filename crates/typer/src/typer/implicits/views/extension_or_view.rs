@@ -4,6 +4,7 @@
 //! conversion of its qualifier (dotty's `tryExtensionOrConversion`).
 
 use super::super::super::overloads::NO_APPLICABLE;
+use super::super::super::report::MISMATCH;
 use super::super::super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
@@ -11,7 +12,7 @@ use syntax::ast::{NodeId, TName};
 
 impl Typer<'_> {
     /// Types selection `id` of `name` from `qual` as a call of the extension methods named `name`
-    /// that `ctx` sees; where none applies to the arguments of `pt`, through a given extension
+    /// that `ctx` sees; where none applies to the arguments of `pt` or to `qual`, through a given extension
     /// method or an implicit conversion of `qual` instead (dotty's `tryExtensionOrConversion`),
     /// as `"a" should "b"` for the overloaded `extension [T](t: T) def should(m: Matcher[T])`
     /// and a conversion of `String` to a class with `should(right: String)`. Without such a
@@ -29,7 +30,7 @@ impl Typer<'_> {
         let (attempt, dictionary, diags) =
             (self.constraint.attempt(), self.history.snapshot(), self.diags.items.len());
         let call = self.extension_select(id, qual, name, pt, ctx);
-        let unapplicable = self.unsupported.as_ref().is_some_and(|r| r.is(NO_APPLICABLE));
+        let unapplicable = self.unsupported.as_ref().is_some_and(|r| r.is(NO_APPLICABLE) || r.is(MISMATCH));
         if self.unsupported == before.recorded || !unapplicable || !matches!(pt, Pt::Fun(_)) {
             return call;
         }

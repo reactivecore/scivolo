@@ -78,6 +78,9 @@ impl Typer<'_> {
             Pt::Type(p) => Some(self.var_upper(p)),
             _ => None,
         };
+        if below.and_then(|p| self.u.poly_function_apply_of(p)).is_some_and(|a| self.u.method(a).is_some()) {
+            return Err(super::report::ERASED_FUNCTION_VALUE);
+        }
         let (function, unannotated) = match (pt, below) {
             (_, Some(p))
                 if self.function_parts(p, params.len()).is_some()

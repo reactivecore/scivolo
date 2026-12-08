@@ -4089,3 +4089,63 @@ fn final_refusals_of_dotty_errors_are_reported_as_the_errors() {
         assert_eq!(errors, [(Some(code), Some(line_start + column))], "{text}");
     }
 }
+
+/// A value overriding a `tracked` member keeps the singleton type of its right-hand side
+/// (`abstract-tracked-2.scala` of dotty's `tests/pos`).
+#[test]
+fn values_overriding_tracked_members_keep_their_singleton_type() {
+    check(
+        &[],
+        &["import scala.language.experimental.modularity
+import scala.language.future
+
+abstract class Vec:
+  tracked val size: Int
+
+@main def main =
+  val v = new Vec:
+    val size0: size.type = 10
+    val size = 10
+    val size1: size.type = 10\n"],
+    );
+}
+
+/// A selection of an inaccessible member whose extension method in scope does not take the
+/// qualifier calls a given extension method of the qualifier's implicit scope (`i7375.scala` of
+/// dotty's `tests/pos`).
+#[test]
+fn inaccessible_members_fall_back_to_given_extensions_after_extensions_in_scope() {
+    check(
+        &[],
+        &["trait Entity[M, T]:
+  extension (me: M) def greet(sender: T)(using Entity[T, M]): String
+  extension (me: M) def name(): String
+
+class Greeting(private val name: String)
+object Greeting:
+  given Entity[Greeting, Greeted]:
+    extension (me: Greeting) def greet(sender: Greeted)(using Entity[Greeted, Greeting]) = sender.name()
+    extension (me: Greeting) def name() = me.name
+
+class Greeted(private val name: String)
+object Greeted:
+  given Entity[Greeted, Greeting]:
+    extension (me: Greeted) def greet(sender: Greeting)(using Entity[Greeting, Greeted]) = sender.name()
+    extension (me: Greeted) def name() = me.name\n"],
+    );
+}
+
+/// A method eta-expanded to an erased function type is refused, not reported as a mismatch (a
+/// program cut from `multiple-args.scala` of dotty's `tests/neg`).
+#[test]
+fn eta_expansions_to_erased_function_types_are_refused() {
+    check(
+        &[(
+            "//> using options -language:experimental.erasedDefinitions
+def foo(x: Int, erased y: Int): Int = x
+val fooF: (x: Int, erased y: Int) => Int = foo\n",
+            "unsupported eta-expansion to an erased function type",
+        )],
+        &[],
+    );
+}

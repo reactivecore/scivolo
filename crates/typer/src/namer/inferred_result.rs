@@ -63,8 +63,9 @@ impl Typer<'_> {
     /// The type of `sym` inferred from the type it overrides or from right-hand side `rhs`, widened.
     fn inferred_type(&mut self, sym: SymbolId, rhs: NodeId, ctx: Ctx) -> TypeId {
         let inherited = self.inherited_result(sym);
+        let tracked = self.is_tracked_member(sym);
         match inherited {
-            Some(i) if !self.keeps_rhs_type(sym) => {
+            Some(i) if !self.keeps_rhs_type(sym) && !tracked => {
                 self.syms.declared_results.insert(sym);
                 return i;
             }
@@ -87,6 +88,9 @@ impl Typer<'_> {
         let typed = self.typed(rhs, pt, ctx);
         self.typed_ahead(rhs, typed, ctx);
         let mut tpe = self.unit_dealiased(self.tpd.tpe(typed));
+        if tracked {
+            return self.tracked_type(tpe, rhs);
+        }
         let inline_param = self.syms.flags.get(&sym).is_some_and(|fl| fl.is(syntax::ast::flags::INLINE));
         if inherited.is_none()
             && let Some(d) = default.filter(|_| exact && !by_name && !inline_param)
@@ -123,6 +127,25 @@ impl Typer<'_> {
         deskolemized(self.u, widened, 1).unwrap_or_else(|| {
             self.unsupported(rhs, "skolem in an inferred type");
             widened
+        })
+    }
+
+    /// Determines the type of a `tracked` member from its right-hand side's type `t`: `t` with a
+    /// reference to a value widened, a constant kept.
+    fn tracked_type(&mut self, t: TypeId, rhs: NodeId) -> TypeId {
+        let t = match *self.u.ty(t) {
+            Type::Sym(_, s)
+                if !self.u.is_type_symbol(s) && !self.u.symbol(s).flags.has(tasty::tags::OBJECT) =>
+            {
+                self.method_info(t).unwrap_or(t)
+            }
+            Type::ByName(r) => r,
+            _ => t,
+        };
+        let defined = self.fully_defined_rhs(t, rhs);
+        deskolemized(self.u, defined, 1).unwrap_or_else(|| {
+            self.unsupported(rhs, "skolem in an inferred type");
+            defined
         })
     }
 

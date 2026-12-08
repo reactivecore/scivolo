@@ -12,6 +12,9 @@ pub const MISMATCH: Refusal = Refusal::failed_trial("adaptation").reported_as(re
 /// The refusal of a value that does not conform to the expected type where dotty may still
 /// conform or convert it (`Typer::mismatch_uncertain`).
 pub const UNCERTAIN_MISMATCH: Refusal = Refusal::gap("adaptation dotty may make");
+/// The refusal of a method eta-expanded to an erased function type, as `foo` to
+/// `(x: Int, erased y: Int) => Int`.
+pub const ERASED_FUNCTION_VALUE: Refusal = Refusal::gap("eta-expansion to an erased function type");
 /// The refusal of a call without an argument for a parameter that has no default.
 pub const MISSING_ARGUMENT: Refusal =
     Refusal::failed_trial("missing argument").reported_as(refusal::MISSING_ARGUMENT);
