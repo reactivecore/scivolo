@@ -3,8 +3,11 @@
 mod support;
 
 use support::{parse, universe};
+use tasty::defn::PrimitiveClass;
 use tasty::tags::{OBJECT, SYNTHETIC};
 use tasty::{Binder, Erased, FileId, Flags, Kind, NOTHING, Symbol, SymbolId, Type, TypeId, Universe};
+
+const INT: Erased = Erased::Prim(&PrimitiveClass::INT);
 
 fn class(name: &str) -> Erased {
     Erased::Class(name.into())
@@ -18,19 +21,19 @@ fn array(elem: Erased) -> Erased {
 fn erasure_of_types() {
     let Some(mut u) = universe() else { return };
     let dotty = [
-        ("scala.Int", Erased::Prim('i')),
-        ("scala.Boolean", Erased::Prim('z')),
+        ("scala.Int", INT),
+        ("scala.Boolean", Erased::Prim(&PrimitiveClass::BOOLEAN)),
         ("scala.Unit", Erased::Unit),
         ("scala.Nothing", Erased::Nothing),
         ("scala.Null", Erased::Null),
         ("scala.Any", class("java.lang.Object")),
-        ("1", Erased::Prim('i')),
+        ("1", INT),
         ("\"a\"", class("java.lang.String")),
         ("scala.Predef.String", class("java.lang.String")),
         ("scala.Option[scala.Int]", class("scala.Option")),
         ("scala.None.type", class("scala.None$")),
         ("scala.Function1[scala.Int, scala.Int]", class("scala.Function1")),
-        ("oracle.Pos", Erased::Prim('i')),
+        ("oracle.Pos", INT),
         ("oracle.Pair[scala.Int]", class("scala.Tuple2")),
         ("oracle.Box", class("oracle.Box")),
         ("oracle.a.type", class("oracle.Box")),
@@ -46,16 +49,16 @@ fn erasure_of_types() {
 fn erasure_of_arrays() {
     let Some(mut u) = universe() else { return };
     let dotty = [
-        ("scala.Array[scala.Int]", array(Erased::Prim('i'))),
+        ("scala.Array[scala.Int]", array(INT)),
         ("scala.Array[scala.Array[java.lang.String]]", array(array(class("java.lang.String")))),
         ("scala.Array[scala.Unit]", array(class("scala.runtime.BoxedUnit"))),
         ("scala.Array[scala.Any]", array(class("java.lang.Object"))),
-        ("scala.Array[? <: scala.Int]", array(Erased::Prim('i'))),
+        ("scala.Array[? <: scala.Int]", array(INT)),
         ("scala.Array[? <: java.lang.String]", array(class("java.lang.String"))),
         ("scala.Array[?]", class("java.lang.Object")),
         ("scala.Array[? <: scala.AnyVal]", class("java.lang.Object")),
         ("scala.Array[? <: oracle.Pair[scala.Int]]", array(class("scala.Tuple2"))),
-        ("scala.Array[? <: oracle.Pos]", array(Erased::Prim('i'))),
+        ("scala.Array[? <: oracle.Pos]", array(INT)),
     ];
     for (text, expected) in dotty {
         let t = parse(&mut u, text);
@@ -70,17 +73,17 @@ fn erasure_of_unions_and_intersections() {
         "scala.collection.immutable.List[scala.Int] | scala.collection.immutable.Vector[scala.Int]";
     let dotty = [
         ("java.lang.String | scala.Null", class("java.lang.String")),
-        ("scala.Nothing | scala.Int", Erased::Prim('i')),
+        ("scala.Nothing | scala.Int", INT),
         ("scala.Unit | scala.Null", class("scala.runtime.BoxedUnit")),
         ("scala.Unit | scala.Null | scala.Unit", class("scala.runtime.BoxedUnit")),
         ("scala.Unit | scala.Null | java.lang.String", class("java.lang.Object")),
         ("scala.Int | java.lang.String", class("java.lang.Object")),
         ("scala.Int | scala.Long", class("java.lang.Object")),
-        ("1 | 2", Erased::Prim('i')),
+        ("1 | 2", INT),
         ("scala.Some[scala.Int] | scala.None.type", class("scala.Option")),
         (list_or_vector, class("scala.collection.generic.DefaultSerializable")),
         ("oracle.Dog | oracle.Animal", class("oracle.Animal")),
-        ("scala.Array[scala.Int] | scala.Array[scala.Int]", array(Erased::Prim('i'))),
+        ("scala.Array[scala.Int] | scala.Array[scala.Int]", array(INT)),
         ("scala.Array[scala.Int] | scala.Array[scala.Long]", class("java.lang.Object")),
         ("scala.Array[java.lang.String] | scala.Array[oracle.Box]", array(class("java.lang.Object"))),
         ("scala.Array[oracle.Dog] | scala.Array[oracle.Animal]", array(class("oracle.Animal"))),
@@ -93,7 +96,7 @@ fn erasure_of_unions_and_intersections() {
         ("oracle.Animal & oracle.Dog", class("oracle.Dog")),
         ("scala.Product & java.io.Serializable", class("java.io.Serializable")),
         ("java.io.Serializable & scala.Product", class("java.io.Serializable")),
-        ("java.lang.Object & scala.Array[scala.Int]", array(Erased::Prim('i'))),
+        ("java.lang.Object & scala.Array[scala.Int]", array(INT)),
         ("oracle.Structural & oracle.Box", class("oracle.Box")),
     ];
     for (text, expected) in dotty {
@@ -106,13 +109,10 @@ fn erasure_of_unions_and_intersections() {
 fn value_classes_erase_to_their_underlying_value_or_class() {
     let Some(mut u) = universe() else { return };
     let (rich_int, int) = (parse(&mut u, "scala.runtime.RichInt"), parse(&mut u, "scala.Int"));
-    assert_eq!(u.erase(rich_int), Erased::Prim('i'));
-    assert_eq!(
-        u.erase_value(rich_int),
-        Erased::Value("scala.runtime.RichInt".into(), Box::new(Erased::Prim('i')))
-    );
+    assert_eq!(u.erase(rich_int), INT);
+    assert_eq!(u.erase_value(rich_int), Erased::Value("scala.runtime.RichInt".into(), Box::new(INT)));
     assert_eq!(u.erase_boxed(rich_int), class("scala.runtime.RichInt"));
-    assert_eq!(u.erase_boxed(int), Erased::Prim('i'));
+    assert_eq!(u.erase_boxed(int), INT);
     assert!(u.is_value_class(rich_int) && !u.is_value_class(int));
 }
 
@@ -156,11 +156,11 @@ fn type_parameters_erase_to_their_bounds() {
     let Some(mut u) = universe() else { return };
     let [int_array, int, any] =
         ["scala.Array[scala.Int]", "scala.Int", "scala.Any"].map(|t| parse(&mut u, t));
-    let (ints, object) = (array(Erased::Prim('i')), class("java.lang.Object"));
+    let (ints, object) = (array(INT), class("java.lang.Object"));
     let dotty = [
         (int_array, same as Of, ints.clone(), ints.clone()),
         (any, array_of, object.clone(), object),
-        (int, array_of, ints, Erased::Prim('i')),
+        (int, array_of, ints, INT),
     ];
     for (hi_a, hi_b, param, result) in dotty {
         let t = poly(&mut u, hi_a, hi_b, same);

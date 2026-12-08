@@ -8,6 +8,7 @@ use lower::Result;
 use names::nme;
 use sjsir::{Position, Tree, TreeKind};
 use tasty::Erased;
+use tasty::defn::PrimitiveClass as P;
 use typer::tpd::{TNodeId, Tree as T};
 
 /// The class of the hash methods.
@@ -22,16 +23,16 @@ impl Gen<'_, '_> {
         }
         let value = self.boxed_value(receiver);
         let (name, param) = match self.primitive_class(value) {
-            Some('j') => (nme::LONG_HASH, Erased::Prim('j')),
-            Some('d') => (nme::DOUBLE_HASH, Erased::Prim('d')),
-            Some('f') => (nme::FLOAT_HASH, Erased::Prim('f')),
+            Some(p @ &P::LONG) => (nme::LONG_HASH, Erased::Prim(p)),
+            Some(p @ &P::DOUBLE) => (nme::DOUBLE_HASH, Erased::Prim(p)),
+            Some(p @ &P::FLOAT) => (nme::FLOAT_HASH, Erased::Prim(p)),
             _ => (nme::ANY_HASH, Erased::Class(tasty::defn::OBJECT.to_owned())),
         };
         let arg = match param {
             Erased::Prim(_) => self.gen_expr(value)?,
             _ => self.gen_expr(receiver)?,
         };
-        let method = StaticMethod { class: STATICS, name, params: &[param], result: &Erased::Prim('i') };
+        let method = StaticMethod { class: STATICS, name, params: &[param], result: &Erased::Prim(&P::INT) };
         method.apply(vec![arg], &pos)
     }
 
@@ -42,10 +43,10 @@ impl Gen<'_, '_> {
         if self.l.is_box(m) { value } else { t }
     }
 
-    /// Determines the letter of the primitive class `t`'s type names, not through an alias.
-    fn primitive_class(&mut self, t: TNodeId) -> Option<char> {
+    /// Determines the primitive class `t`'s type names, not through an alias.
+    fn primitive_class(&mut self, t: TNodeId) -> Option<&'static P> {
         let tpe = self.l.u.widen(self.l.tpd.tpe(t));
         let class = self.l.u.class_symbol(tpe).filter(|_| self.l.u.dealias(tpe) == tpe)?;
-        self.l.u.primitive_class(class).map(|p| p.letter)
+        self.l.u.primitive_class(class)
     }
 }

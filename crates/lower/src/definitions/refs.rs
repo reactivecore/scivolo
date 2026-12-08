@@ -19,23 +19,13 @@ pub struct Ref {
 /// The class holding a captured variable of erased type `e` (dotty's `refClass`): `IntRef` for
 /// `Int` and so on, `ObjectRef` for references.
 pub fn ref_class(u: &mut Universe, e: &Erased) -> Result<Ref, String> {
-    let (name, elem_class) = match e {
-        Erased::Prim('z') => ("BooleanRef", "Boolean"),
-        Erased::Prim('b') => ("ByteRef", "Byte"),
-        Erased::Prim('c') => ("CharRef", "Char"),
-        Erased::Prim('s') => ("ShortRef", "Short"),
-        Erased::Prim('i') => ("IntRef", "Int"),
-        Erased::Prim('j') => ("LongRef", "Long"),
-        Erased::Prim('f') => ("FloatRef", "Float"),
-        Erased::Prim('d') => ("DoubleRef", "Double"),
-        _ => ("ObjectRef", ""),
-    };
+    let prim = e.primitive_class();
     let runtime = package(u, "scala.runtime")?;
-    let class = java_class(u, runtime, name);
-    let elem_type: TypeId = match elem_class {
-        "" => type_ref(u, u.defn().object),
-        c => {
-            let c = member(u, u.defn().scala, c, Kind::Class)?;
+    let class = java_class(u, runtime, &format!("{}Ref", prim.map_or("Object", |p| p.name)));
+    let elem_type: TypeId = match prim {
+        None => type_ref(u, u.defn().object),
+        Some(p) => {
+            let c = member(u, u.defn().scala, p.name, Kind::Class)?;
             type_ref(u, c)
         }
     };

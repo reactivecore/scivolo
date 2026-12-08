@@ -5,7 +5,7 @@ use super::member;
 use crate::Lower;
 use names::nme;
 use tasty::defn::PrimitiveClass;
-use tasty::{Kind, SymbolId, Universe};
+use tasty::{Erased, Kind, SymbolId, Universe};
 
 /// A primitive value class: its table entry, the class, its object and that object's `box` and
 /// `unbox` methods.
@@ -19,15 +19,21 @@ pub struct Primitive {
 }
 
 impl Lower<'_> {
-    /// The primitive of erased letter `letter`; `None` for another letter.
-    pub fn primitive(&mut self, letter: char) -> Option<Primitive> {
-        let i = PrimitiveClass::ALL.iter().position(|p| p.letter == letter)?;
+    /// The primitive of class `class`.
+    pub fn primitive(&mut self, class: &PrimitiveClass) -> Primitive {
+        let i = PrimitiveClass::ALL.iter().position(|p| p == class).expect("a class of the table");
         if let Some(p) = self.defs.primitives[i] {
-            return Some(p);
+            return p;
         }
         let p = resolve(self.u, &PrimitiveClass::ALL[i]).unwrap_or_else(|e| panic!("{e}"));
         self.defs.primitives[i] = Some(p);
-        Some(p)
+        p
+    }
+
+    /// The primitive of erasure `e`; `None` for another erasure, Scala Native's raw types
+    /// included.
+    pub fn erased_primitive(&mut self, e: &Erased) -> Option<Primitive> {
+        Some(self.primitive(e.primitive_class()?))
     }
 
     /// Tells whether `c` is one of the eight primitive value classes of package `scala`, without
@@ -44,7 +50,7 @@ impl Lower<'_> {
         if class.owner != self.u.package("scala") {
             return None;
         }
-        self.primitive(p.letter)
+        Some(self.primitive(p))
     }
 
     pub fn is_box(&mut self, m: SymbolId) -> bool {
@@ -61,7 +67,7 @@ impl Lower<'_> {
 
     /// Determines the primitive whose class is `c`, but `Unit`'s.
     pub fn primitive_of_class(&mut self, c: SymbolId) -> Option<Primitive> {
-        PrimitiveClass::ALL.iter().filter_map(|p| self.primitive(p.letter)).find(|p| p.class == c)
+        PrimitiveClass::ALL.iter().map(|p| self.primitive(p)).find(|p| p.class == c)
     }
 
     /// Tells whether `s` is `BoxedUnit.UNIT`.

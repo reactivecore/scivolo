@@ -123,7 +123,7 @@ impl Universe {
             (Erased::Null, x) | (x, Erased::Null) if is_reference(&x) => x,
             (x, y) if x == y => x,
             (Erased::Array(x), Erased::Array(y)) => match (*x, *y) {
-                (Erased::Prim(_), _) | (_, Erased::Prim(_)) => object(),
+                (x, y) if x.is_primitive() || y.is_primitive() => object(),
                 (x, y) => Erased::Array(Box::new(self.erased_lub(x, y))),
             },
             (Erased::Class(x), Erased::Class(y)) => {
@@ -163,6 +163,7 @@ fn is_reference(e: &Erased) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{Erased, object};
+    use crate::defn::PrimitiveClass;
 
     #[test]
     fn erased_lub_of_bottoms_and_arrays() {
@@ -170,16 +171,18 @@ mod tests {
         let mut lub = |a, b| u.erased_lub(a, b);
         let array = |e: Erased| Erased::Array(Box::new(e));
         let string = Erased::string;
+        let int = || Erased::Prim(&PrimitiveClass::INT);
+        let long = || Erased::Prim(&PrimitiveClass::LONG);
         let cases = [
-            (Erased::Nothing, Erased::Prim('i'), Erased::Prim('i')),
+            (Erased::Nothing, int(), int()),
             (Erased::Null, string(), string()),
-            (Erased::Null, Erased::Prim('i'), object()),
-            (Erased::Null, array(Erased::Prim('i')), array(Erased::Prim('i'))),
-            (Erased::Prim('i'), Erased::Prim('i'), Erased::Prim('i')),
-            (Erased::Prim('i'), Erased::Prim('j'), object()),
-            (array(Erased::Prim('i')), array(Erased::Prim('i')), array(Erased::Prim('i'))),
-            (array(Erased::Prim('i')), array(Erased::Prim('j')), object()),
-            (array(Erased::Prim('i')), array(string()), object()),
+            (Erased::Null, int(), object()),
+            (Erased::Null, array(int()), array(int())),
+            (int(), int(), int()),
+            (int(), long(), object()),
+            (array(int()), array(int()), array(int())),
+            (array(int()), array(long()), object()),
+            (array(int()), array(string()), object()),
             (array(array(string())), array(array(string())), array(array(string()))),
             (array(string()), string(), object()),
         ];

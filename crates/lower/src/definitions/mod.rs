@@ -24,7 +24,10 @@ pub use defined::symbol;
 use defined::{java_class, java_static};
 pub use equality::Equality;
 pub use field_updaters::{FieldPtr, FieldUpdaters};
-pub use interfaces::{procedure, specialized, specialized_applies, specialized_apply};
+pub use interfaces::{
+    FUNCTION_RESULTS, FUNCTION1_PARAMS, FUNCTION2_PARAMS, procedure, specialized, specialized_applies,
+    specialized_apply,
+};
 pub use known::Known;
 pub use lazy_vals::{LazyVals, NativeCas, VarHandles};
 pub use monitors::Monitors;

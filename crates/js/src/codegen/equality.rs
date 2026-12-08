@@ -105,7 +105,8 @@ fn boxes_run_time_equals(comparator: Comparator, lhs: Tree, rhs: Tree, pos: &Pos
         Comparator::Objects => (nme::EQUALS, [tasty::defn::OBJECT, tasty::defn::OBJECT]),
     };
     let params = params.map(class);
-    let method = StaticMethod { class: BOXES_RUN_TIME, name, params: &params, result: &Erased::Prim('z') };
+    let result = Erased::Prim(&tasty::defn::PrimitiveClass::BOOLEAN);
+    let method = StaticMethod { class: BOXES_RUN_TIME, name, params: &params, result: &result };
     method.apply(vec![lhs, rhs], pos)
 }
 

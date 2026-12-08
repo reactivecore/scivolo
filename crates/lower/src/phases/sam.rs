@@ -130,7 +130,8 @@ pub fn adaptation_needed(
     let same = |a: &Erased, b: &Erased| class(a) == class(b);
     let params = impl_params.iter().zip(sam_params).any(|(i, s)| {
         !same(i, s)
-            && (matches!(i, Erased::Value(..) | Erased::Prim(_) | Erased::Unit)
+            && (matches!(i, Erased::Value(..) | Erased::Unit)
+                || i.is_primitive()
                 || matches!(s, Erased::Array(_)))
     });
     let result = !same(impl_result, sam_result) && matches!(impl_result, Erased::Value(..) | Erased::Unit);

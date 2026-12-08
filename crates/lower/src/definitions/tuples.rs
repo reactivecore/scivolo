@@ -6,29 +6,24 @@
 
 use super::{applied, member, symbol, type_ref};
 use names::{name_kinds, nme};
+use tasty::defn::PrimitiveClass as P;
 use tasty::tags::FINAL;
 use tasty::{Flags, Kind, SymbolId, TypeId, Universe};
 
-/// The element classes of the specialized `Tuple1` and `Tuple2` classes with their type tags
-/// (dotty's `Tuple1SpecializedParamTypes`, `Tuple2SpecializedParamTypes`, `typeTag`).
-const TUPLE1: [(&str, char); 3] = [("scala.Int", 'I'), ("scala.Long", 'J'), ("scala.Double", 'D')];
-const TUPLE2: [(&str, char); 5] = [
-    ("scala.Int", 'I'),
-    ("scala.Long", 'J'),
-    ("scala.Double", 'D'),
-    ("scala.Char", 'C'),
-    ("scala.Boolean", 'Z'),
-];
+/// The element classes of the specialized `Tuple1` and `Tuple2` classes, their descriptors their
+/// type tags (dotty's `Tuple1SpecializedParamTypes`, `Tuple2SpecializedParamTypes`, `typeTag`).
+const TUPLE1: [&P; 3] = [&P::INT, &P::LONG, &P::DOUBLE];
+const TUPLE2: [&P; 5] = [&P::INT, &P::LONG, &P::DOUBLE, &P::CHAR, &P::BOOLEAN];
 
 /// The type tags of element classes `elems` if `Tuple{n}` of them is specialized, `n` their
 /// number (dotty's `isSpecializableTuple`).
 pub fn tuple_tags(elems: &[String]) -> Option<String> {
-    let table: &[(&str, char)] = match elems.len() {
+    let table: &[&P] = match elems.len() {
         1 => &TUPLE1,
         2 => &TUPLE2,
         _ => return None,
     };
-    elems.iter().map(|e| table.iter().find(|(n, _)| n == e).map(|&(_, t)| t)).collect()
+    elems.iter().map(|e| table.iter().find(|p| p.full_name == e).map(|p| char::from(p.descriptor))).collect()
 }
 
 /// Determines whether the library has the class `Tuple{n}$mc<tags>$sp` (dotty's
@@ -41,7 +36,8 @@ pub fn has_specialized_tuple(u: &Universe, tags: &str) -> bool {
 
 /// The primitive class type of type tag `tag`.
 fn tag_type(u: &mut Universe, tag: char) -> TypeId {
-    let name = TUPLE2.iter().find(|&&(_, t)| t == tag).map_or("scala.Int", |&(n, _)| n);
+    let name =
+        TUPLE2.iter().find(|p| char::from(p.descriptor) == tag).map_or(P::INT.full_name, |p| p.full_name);
     u.class_ref(name)
 }
 

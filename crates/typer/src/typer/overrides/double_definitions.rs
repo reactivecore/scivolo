@@ -11,7 +11,7 @@ use crate::symbols::Syms;
 use syntax::ast::Span;
 use syntax::ast::flags as f;
 use syntax::diag::Message;
-use tasty::defn::{PrimitiveClass, UNIT_NAME};
+use tasty::defn::UNIT_NAME;
 use tasty::{Erased, Kind, SymbolId, Type};
 
 /// The modifiers dotty's message shows in front of a definition, which it does not show here.
@@ -173,7 +173,7 @@ fn first_clause_key(t: &mut Typer<'_>, info: tasty::TypeId) -> &'static str {
 /// its element and `[]`.
 fn erased_type_text(t: &mut Typer<'_>, e: &Erased) -> Option<String> {
     let name = match e {
-        Erased::Prim(c) => PrimitiveClass::of_letter(*c)?.name,
+        Erased::Prim(p) => p.name,
         Erased::Unit => UNIT_NAME,
         Erased::Nothing => "Nothing",
         Erased::Null => "Null",

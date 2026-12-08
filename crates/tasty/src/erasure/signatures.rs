@@ -166,14 +166,15 @@ impl Universe {
 #[cfg(test)]
 mod tests {
     use super::{Erased, MatchDegree, ParamSig, Signature, match_degree};
+    use crate::defn::PrimitiveClass;
 
     #[test]
     fn match_degrees_as_in_dotty() {
-        let int = || ParamSig::Param(Erased::Prim('i'));
+        let int = || ParamSig::Param(Erased::Prim(&PrimitiveClass::INT));
         let method = |params: Vec<ParamSig>, result: Erased| -> Signature { Some((params, result)) };
         let f_int = method(vec![int()], Erased::Unit);
         let f_int_object = method(vec![int()], Erased::object());
-        let f_long = method(vec![ParamSig::Param(Erased::Prim('j'))], Erased::Unit);
+        let f_long = method(vec![ParamSig::Param(Erased::Prim(&PrimitiveClass::LONG))], Erased::Unit);
         let poly = method(vec![ParamSig::TypeParams(1), int()], Erased::Unit);
         let nullary = method(vec![], Erased::Unit);
         let cases = [

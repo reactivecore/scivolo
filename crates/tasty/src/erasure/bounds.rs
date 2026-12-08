@@ -106,7 +106,7 @@ impl Universe {
     fn glb_rank(&mut self, t: TypeId, e: &Erased) -> u8 {
         match e {
             Erased::Array(_) => 0,
-            Erased::Prim(_) | Erased::Unit | Erased::Value(..) => 1,
+            Erased::Prim(_) | Erased::RawPtr | Erased::RawSize | Erased::Unit | Erased::Value(..) => 1,
             Erased::Class(c) if c == OBJECT => 2,
             Erased::Class(_) => match self.side_class(t, e) {
                 Some(s) if self.symbol(s).flags.has(TRAIT) => 3,

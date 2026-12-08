@@ -82,7 +82,8 @@ fn is_nullable_private_field(l: &mut Lower, s: SymbolId) -> bool {
         }
         _ => return false,
     };
-    let reference = !matches!(l.u.erase(tpe), Erased::Prim(_) | Erased::Unit | Erased::Nothing);
+    let erased = l.u.erase(tpe);
+    let reference = !(erased.is_primitive() || matches!(erased, Erased::Unit | Erased::Nothing));
     l.u.symbol(class).kind == Kind::Class
         && reference
         && l.u.value_class(tpe).is_none()

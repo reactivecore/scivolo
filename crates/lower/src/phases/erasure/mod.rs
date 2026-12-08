@@ -57,7 +57,7 @@ fn typed_qualifier(l: &mut Lower, sel: TNodeId, qualifier: TNodeId) -> Result<TN
 
 /// `t` with its subtrees typed against their erased expected types, then adapted to `pt`.
 pub fn typed(l: &mut Lower, t: TNodeId, pt: Option<&Erased>) -> Result<TNodeId> {
-    let boolean = Erased::Prim('z');
+    let boolean = Erased::Prim(&tasty::defn::PrimitiveClass::BOOLEAN);
     if is_test_or_cast(l, t) {
         intercept(l, t)?;
     }

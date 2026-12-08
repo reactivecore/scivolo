@@ -9,6 +9,7 @@ use sjsir::{
     ArrayTypeRef, BaseTypeRef, ClassIdent, ClassName, FieldIdent, FieldName, MethodIdent, MethodName,
     Position, PrimRef, SimpleFieldName, SimpleMethodName, Type, TypeRef,
 };
+use tasty::defn::PrimitiveClass;
 use tasty::{Erased, SymbolId};
 
 /// The IR name of `scala.Nothing` as a class.
@@ -34,7 +35,8 @@ pub fn class_name_of(binary: &str) -> String {
 /// Converts erased type `e`, of no JS type, to an IR type (dotty's `toIRType`).
 pub fn ir_type(e: &Erased) -> Result<Type> {
     Ok(match e {
-        Erased::Prim(c) => prim(*c)?.1,
+        Erased::Prim(p) => prim(p).1,
+        Erased::RawPtr | Erased::RawSize => return raw(),
         Erased::Unit => Type::Void,
         Erased::Nothing => Type::Nothing,
         Erased::Null => Type::Null,
@@ -54,7 +56,8 @@ pub fn ir_type(e: &Erased) -> Result<Type> {
 /// `toTypeRef`).
 pub fn type_ref(e: &Erased) -> Result<TypeRef> {
     Ok(match e {
-        Erased::Prim(c) => TypeRef::Prim(prim(*c)?.0),
+        Erased::Prim(p) => TypeRef::Prim(prim(p).0),
+        Erased::RawPtr | Erased::RawSize => return raw(),
         Erased::Unit => TypeRef::VOID,
         Erased::Nothing => TypeRef::Class(ir(ClassName::new(NOTHING_CLASS))?),
         Erased::Null => TypeRef::Class(ir(ClassName::new(NULL_CLASS))?),
@@ -82,19 +85,23 @@ pub fn signature_type_ref(e: &Erased) -> Result<TypeRef> {
     })
 }
 
-/// Determines the type reference and IR type of the primitive of erasure letter `c`.
-fn prim(c: char) -> Result<(PrimRef, Type)> {
-    Ok(match c {
-        'z' => (PrimRef::Boolean, Type::Boolean),
-        'c' => (PrimRef::Char, Type::Char),
-        'b' => (PrimRef::Byte, Type::Byte),
-        's' => (PrimRef::Short, Type::Short),
-        'i' => (PrimRef::Int, Type::Int),
-        'j' => (PrimRef::Long, Type::Long),
-        'f' => (PrimRef::Float, Type::Float),
-        'd' => (PrimRef::Double, Type::Double),
-        _ => return super::unsupported(syntax::ast::Span::NONE, "Scala Native's raw types on Scala.js"),
-    })
+/// Determines the type reference and IR type of primitive class `p`.
+fn prim(p: &PrimitiveClass) -> (PrimRef, Type) {
+    match *p {
+        PrimitiveClass::BOOLEAN => (PrimRef::Boolean, Type::Boolean),
+        PrimitiveClass::CHAR => (PrimRef::Char, Type::Char),
+        PrimitiveClass::BYTE => (PrimRef::Byte, Type::Byte),
+        PrimitiveClass::SHORT => (PrimRef::Short, Type::Short),
+        PrimitiveClass::INT => (PrimRef::Int, Type::Int),
+        PrimitiveClass::LONG => (PrimRef::Long, Type::Long),
+        PrimitiveClass::FLOAT => (PrimRef::Float, Type::Float),
+        _ => (PrimRef::Double, Type::Double),
+    }
+}
+
+/// Refuses Scala Native's `RawPtr` and `RawSize`.
+fn raw<T>() -> Result<T> {
+    super::unsupported(syntax::ast::Span::NONE, "Scala Native's raw types on Scala.js")
 }
 
 impl Gen<'_, '_> {

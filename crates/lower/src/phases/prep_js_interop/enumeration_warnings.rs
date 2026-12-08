@@ -75,7 +75,7 @@ fn naming(l: &mut Lower, m: SymbolId) -> Option<Naming> {
         return None;
     }
     let params = l.u.erased_method(m).0;
-    let named = params.last().is_some_and(|p| *p != Erased::Prim('i'));
+    let named = params.last().is_some_and(|p| *p != Erased::Prim(&tasty::defn::PrimitiveClass::INT));
     Some(Naming { value, named })
 }
 

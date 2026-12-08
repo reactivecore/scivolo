@@ -49,10 +49,7 @@ pub fn hash_code_body(l: &mut Lower, value: SymbolId, cc: CaseClasses) -> TNodeI
     let value_ref = l.ident(value, Span::NONE);
     let value_ref = l.positioned(value_ref);
     let info = l.u.info(value);
-    let primitive = match l.u.erase(info) {
-        Erased::Prim(c) => !matches!(c, 'R' | 'w'),
-        e => e == Erased::Unit,
-    };
+    let primitive = matches!(l.u.erase(info), Erased::Prim(_) | Erased::Unit);
     if primitive {
         return l.call(value_ref, cc.hash_code, &[]);
     }

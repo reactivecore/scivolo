@@ -7,7 +7,6 @@ use super::implicits::translucent;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::NodeId;
-use tasty::defn::PrimitiveClass;
 use tasty::{Binding, Erased, SymbolId, TypeId};
 
 impl Typer<'_> {
@@ -54,13 +53,13 @@ impl Typer<'_> {
     /// The class of erased parameter type `e`; `None` for an array or a value class.
     fn erased_param_class(&mut self, e: &Erased) -> Option<SymbolId> {
         let class = match e {
-            Erased::Prim(p) => {
-                self.resolve_full_name(&format!("scala.{}", PrimitiveClass::of_letter(*p)?.name), true)?
-            }
+            Erased::Prim(p) => self.resolve_full_name(p.full_name, true)?,
             Erased::Class(name) => self.u.class_of_binary_name(name)?,
             Erased::Nothing => self.u.defn().nothing,
             Erased::Null => self.u.defn().null,
-            Erased::Unit | Erased::Array(_) | Erased::Value(..) => return None,
+            Erased::RawPtr | Erased::RawSize | Erased::Unit | Erased::Array(_) | Erased::Value(..) => {
+                return None;
+            }
         };
         (self.u.underlying(class).is_none()).then_some(class)
     }

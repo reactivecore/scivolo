@@ -42,33 +42,30 @@ pub fn cast(l: &mut Lower, t: TNodeId, expr: TNodeId, tpt: TNodeId) -> Result<TN
     if !upcast && conforms(l, &erased_expr, &to) {
         l.explicit_casts.insert(t);
     }
-    let ascription = matches!((&found, &to), (Erased::Prim(a), Erased::Prim(b)) if a == b)
+    let ascription = found.is_primitive() && found == to
         || (matches!(found, Erased::Null | Erased::Unit) && to == Erased::Unit);
     Ok(match (&found, &to) {
         _ if ascription => l.tpd.node(Tree::Typed { expr, tpt }, Span::NONE, Some(target), None),
-        (Erased::Null, Erased::Prim(c)) => match l.primitive(*c) {
-            Some(p) => {
-                let (module, unbox_method) = (p.module, p.unbox_method);
-                converted(l, expr, module, unbox_method)
-            }
+        (Erased::Null, b) if b.is_primitive() => match l.erased_primitive(b) {
+            Some(p) => converted(l, expr, p.module, p.unbox_method),
             None => return refused(),
         },
         (found, Erased::Unit) if *found != Erased::Unit => unit_after(l, expr),
         (_, Erased::Class(c)) if c == "scala.runtime.BoxedUnit" && !upcast && !span.is_synthetic() => {
             unit_after(l, expr)
         }
-        (Erased::Prim(a), Erased::Prim(b)) => match primitive_conversion(l, expr, *a, *b) {
+        (a, b) if a.is_primitive() && b.is_primitive() => match primitive_conversion(l, expr, a, b) {
             Some(converted) => converted,
             None => {
                 let from = l.u.show_user(widened);
-                failed_conversion(l, expr, &from, *b)
+                failed_conversion(l, expr, &from, b)
             }
         },
-        (Erased::Unit, Erased::Prim(b)) => {
+        (Erased::Unit, b) if b.is_primitive() => {
             let from = l.u.show_user(widened);
-            failed_conversion(l, expr, &from, *b)
+            failed_conversion(l, expr, &from, b)
         }
-        (Erased::Prim(a), Erased::Class(_) | Erased::Array(_)) => match boxed_cast(l, t, expr, *a) {
+        (a, Erased::Class(_) | Erased::Array(_)) if a.is_primitive() => match boxed_cast(l, t, expr, a) {
             Some(t) => t,
             None => return refused(),
         },
@@ -80,12 +77,15 @@ pub fn cast(l: &mut Lower, t: TNodeId, expr: TNodeId, tpt: TNodeId) -> Result<TN
                 false => recast(l, t, expr, boxed),
             }
         }
-        (Erased::Prim(_) | Erased::Unit, _) | (_, Erased::Unit) => return refused(),
-        (_, Erased::Prim(_)) if matches!(from, Erased::Class(_) | Erased::Array(_)) => adapt(l, expr, &to),
-        (_, Erased::Prim(_)) if from == to => {
+        (a, _) if a.is_primitive() => return refused(),
+        (Erased::Unit, _) | (_, Erased::Unit) => return refused(),
+        (_, b) if b.is_primitive() && matches!(from, Erased::Class(_) | Erased::Array(_)) => {
+            adapt(l, expr, &to)
+        }
+        (_, b) if b.is_primitive() && from == to => {
             l.tpd.node(Tree::Typed { expr, tpt }, Span::NONE, Some(target), None)
         }
-        (_, Erased::Prim(_)) => return refused(),
+        (_, b) if b.is_primitive() => return refused(),
         (_, Erased::Nothing) if matches!(from, Erased::Class(_) | Erased::Array(_) | Erased::Null) => {
             throw_class_cast(l, expr)
         }
@@ -179,11 +179,11 @@ fn value_cast(l: &mut Lower, t: TNodeId, expr: TNodeId, tpt: TNodeId) -> Result<
     let to_value = l.u.value_class(target).is_some();
     Ok(match (&found, &test) {
         (_, Erased::Unit) => return unsupported(span, "casts of value class values to Unit"),
-        (Erased::Prim(a), _) if to_value => match boxed_cast(l, t, expr, *a) {
+        (a, _) if to_value && a.is_primitive() => match boxed_cast(l, t, expr, a) {
             Some(t) => t,
             None => return unsupported(span, "casts of primitive values to value classes"),
         },
-        (_, Erased::Prim(_)) => {
+        (_, b) if b.is_primitive() => {
             let object = Erased::object();
             let boxed = adapt(l, expr, &object);
             let object = crate::phases::casts::cast(l, boxed, &object);
@@ -219,11 +219,10 @@ fn unit_after(l: &mut Lower, expr: TNodeId) -> TNodeId {
     l.with_span(block, span)
 }
 
-/// Cast `t` of primitive `expr` of erased letter `c` made a cast of `expr` boxed.
-fn boxed_cast(l: &mut Lower, t: TNodeId, expr: TNodeId, c: char) -> Option<TNodeId> {
-    let p = l.primitive(c)?;
-    let (module, box_method) = (p.module, p.box_method);
-    let boxed = converted(l, expr, module, box_method);
+/// Cast `t` of `expr` of erased primitive type `e` made a cast of `expr` boxed.
+fn boxed_cast(l: &mut Lower, t: TNodeId, expr: TNodeId, e: &Erased) -> Option<TNodeId> {
+    let p = l.erased_primitive(e)?;
+    let boxed = converted(l, expr, p.module, p.box_method);
     Some(recast(l, t, expr, boxed))
 }
 

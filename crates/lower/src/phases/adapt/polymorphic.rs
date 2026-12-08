@@ -20,7 +20,7 @@ pub fn array_op(l: &mut Lower, fun: TNodeId) -> Option<(Vec<Erased>, Erased)> {
     }
     let array = l.u.widen(l.tpd.tpe(qualifier));
     let Erased::Array(elem) = l.u.erase(array) else { return None };
-    let int = Erased::Prim('i');
+    let int = Erased::Prim(&tasty::defn::PrimitiveClass::INT);
     match l.u.symbol(m).name.as_str() {
         nme::APPLY => Some((vec![int], *elem)),
         nme::UPDATE => Some((vec![int, *elem], Erased::Unit)),

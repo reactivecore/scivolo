@@ -125,7 +125,7 @@ fn evaluate(
     release: TNodeId,
 ) -> TNodeId {
     let value = match l.u.erase(info) {
-        prim @ Erased::Prim(_) => {
+        prim if prim.is_primitive() => {
             let value = match super::adapt::erased_type(l, rhs) {
                 Erased::Value(..) => {
                     let unboxed = adapt(l, rhs, &prim);
