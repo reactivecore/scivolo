@@ -10,6 +10,7 @@ use names::name_kinds::SETTER_SUFFIX;
 use names::nme;
 use syntax::ast::{Span, TName};
 use tasty::defn::RUNTIME_EXPR;
+use tasty::tags::{INLINE, TRANSPARENT};
 use tasty::{SymbolId, Type, Universe};
 
 /// The package of `ANNOTATION`.
@@ -42,11 +43,13 @@ impl Extractor<'_> {
         self.use_guarded(self.tpd.sym(qualifier), sym, self.select_span(t));
     }
 
-    /// Finds the references in call `fun(args)`: of a named argument its value's, or the
-    /// right-hand side's of the definition it was lifted into, then its name as the parameter's.
-    pub fn apply(&mut self, fun: TNodeId, args: List) {
+    /// Finds the references in call `t`, `fun(args)`, and its synthetic: of a named argument its
+    /// value's, or the right-hand side's of the definition it was lifted into, then its name as
+    /// the parameter's.
+    pub fn apply(&mut self, t: TNodeId, fun: TNodeId, args: List) {
         self.traverse(fun);
-        let Some(method) = self.tpd.sym(fun) else { return };
+        self.synthetic(t);
+        let Some(method) = self.tree_symbol(fun) else { return };
         for &a in self.tpd.items(args) {
             let Tree::NamedArg { name, arg } = *self.tpd.tree(a) else {
                 self.traverse(a);
@@ -97,6 +100,17 @@ impl Extractor<'_> {
             if has_length(tpd.span(annot)) && !matches!(tpd.tree(annot), Tree::Typed { .. }) {
                 self.traverse(annot);
             }
+        }
+    }
+
+    /// Finds the references and synthetics in the body of transparent inline method `t`, which
+    /// dotty traverses as the method's body annotation too.
+    pub fn inline_body(&mut self, t: TNodeId, sym: SymbolId) {
+        let Tree::DefDef { rhs: Some(rhs), .. } = *self.tpd.tree(t) else { return };
+        let flags = self.u.symbol(sym).flags;
+        let body = has_length(self.tpd.span(rhs)) && !matches!(self.tpd.tree(rhs), Tree::Typed { .. });
+        if flags.has(INLINE) && flags.has(TRANSPARENT) && body {
+            self.traverse(rhs);
         }
     }
 

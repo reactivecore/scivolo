@@ -20,6 +20,7 @@ impl Extractor<'_> {
     /// object's value (dotty's `traverse` of a `NamedDefTree`).
     pub fn named_def(&mut self, t: TNodeId) {
         let Some(sym) = self.tpd.sym(t) else { return };
+        self.inline_body(t, sym);
         if self.u.symbol(sym).kind == Kind::Val && self.u.is_module(sym) {
             return;
         }

@@ -3,8 +3,8 @@
 //   compiler/src/dotty/tools/dotc/semanticdb/Scala3.scala
 //   compiler/src/dotty/tools/dotc/ast/Trees.scala
 
-//! The occurrences of the definitions and references in a typed source file (dotty's
-//! `ExtractSemanticDB.Extractor` without symbol informations and synthetics).
+//! The occurrences, symbol informations and synthetics of a typed source file (dotty's
+//! `ExtractSemanticDB.Extractor`).
 
 mod excluded;
 mod imports;
@@ -13,6 +13,7 @@ mod infos;
 mod named_defs;
 mod pattern_defs;
 mod references;
+mod synthetics;
 
 use super::SymbolNames;
 use super::infos::SymbolKinds;
@@ -56,11 +57,12 @@ pub fn extract(typer: &mut Typer, files: &[TNodeId]) -> Vec<Occurrences> {
             imported,
             end_marked: &end_marked,
             registered,
+            synthetics: synthetics::Synthetics::new(&typer.syms.flags),
         };
         extractor.traverse(file);
         extractor.register_fake_symbols();
-        let (items, symbols) = (extractor.occurrences, extractor.registered.infos);
-        out.push(Occurrences { file: source.name.clone(), items, symbols });
+        let (items, symbols, file) = (extractor.occurrences, extractor.registered.infos, source.name.clone());
+        out.push(Occurrences { file, items, symbols, synthetics: extractor.synthetics.found });
     }
     out
 }
@@ -86,6 +88,7 @@ struct Extractor<'a> {
     imported: FxHashMap<TNodeId, Vec<SymbolId>>,
     end_marked: &'a EndMarked,
     registered: Registered,
+    synthetics: synthetics::Synthetics<'a>,
 }
 
 impl Extractor<'_> {
@@ -109,7 +112,8 @@ impl Extractor<'_> {
                 self.named_def(t)
             }
             Tree::Template { .. } => self.template(t),
-            Tree::Apply { fun, args } if tpd.sym(fun).is_some() => self.apply(fun, args),
+            Tree::Apply { fun, args } if self.tree_symbol(fun).is_some() => self.apply(t, fun, args),
+            Tree::TypeApply { .. } => self.type_apply(t),
             Tree::Assign { lhs, rhs } => self.assign(lhs, rhs),
             Tree::Ident { name } => self.ident(t, name),
             Tree::Select { qualifier, .. } => self.select(t, qualifier),
