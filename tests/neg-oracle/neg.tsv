@@ -24,7 +24,7 @@
 22145g.scala	refused	the typer does not support member not found	typer	gap
 22550.scala	refused	the typer does not support extractor with more parameters	typer	gap
 22550b.scala	refused	the typer does not support extractor with more parameters	typer	gap
-24782.scala	passed			
+24782.scala	refused	the typer does not support application of a non-method	typer	failed_trial
 25198	passed			
 3559.scala	passed			
 3559b.scala	refused	the typer does not support unresolved name b	typer	gap
@@ -175,8 +175,8 @@ dynamicApplyNamedDynamicTest6.scala	passed
 dynamicApplyNamedDynamicTest7.scala	passed			
 dynamicApplyNamedDynamicTest8.scala	passed			
 dynamicDynamicImplicitsTest1.scala	passed			
-dynamicDynamicImplicitsTest2.scala	passed			
-dynamicDynamicImplicitsTest3.scala	passed			
+dynamicDynamicImplicitsTest2.scala	refused	the typer does not support application of a non-method	typer	failed_trial
+dynamicDynamicImplicitsTest3.scala	refused	the typer does not support application of a non-method	typer	failed_trial
 dynamicNoImport.scala	refused	the typer does not support extension of Dynamic without the dynamics feature	typer	gap
 dynamicSelectDynamicTest1.scala	passed			
 dynamicSelectDynamicTest2.scala	passed			
@@ -617,7 +617,7 @@ i1605.scala	passed
 i16072.scala	passed			
 i16092-members-only.scala	refused	the typer does not support concrete class with an unimplemented member	typer	gap
 i16092.scala	passed			
-i16095.scala	passed			
+i16095.scala	refused	the typer does not support application of a non-method	typer	failed_trial
 i16130.scala	errors elsewhere	i16130.scala:3 parameterized trait Foo is indirectly implemented,		
 i16146.scala	passed			
 i16270a.scala	passed			
@@ -627,7 +627,7 @@ i16343.scala	refused	the typer does not support concrete class with an unimpleme
 i1639.scala	passed			
 i1640.scala	refused	the typer does not support member not found	typer	gap
 i16407.scala	passed			
-i1641.scala	missing errors	i1641.scala:6 i1641.scala:6		
+i1641.scala	refused	the typer does not support application of a non-method	typer	failed_trial
 i1642.scala	passed			
 i1643.scala	refused	the typer does not support unresolved name Base_1	typer	gap
 i16438.scala	passed			
@@ -703,7 +703,7 @@ i17981.scala	passed
 i1802.scala	missing errors	i1802.scala:20		
 i18020.scala	missing errors	i18020.scala:10 i18020.scala:16 i18020.scala:28 i18020.scala:32 i18020.scala:33 i18020.scala:34 i18020.scala:37 i18020.scala:38 i18020.scala:39 i18020.scala:40 		
 i18020b.scala	missing errors	i18020b.scala:8		
-i18035.scala	errors elsewhere	i18035.scala:14 the applied value does not take parameters		
+i18035.scala	refused	the typer does not support application of a non-method	typer	failed_trial
 i18047.scala	missing errors	i18047.scala:14 i18047.scala:15		
 i18058.scala	refused	the typer does not support function type parameter of a wildcard type	typer	gap
 i1806.scala	refused	the typer does not support type shadowing an inherited class	typer	gap
@@ -1342,16 +1342,16 @@ i9168.scala	passed
 i9185.scala	passed			
 i9287.scala	refused	the typer does not support unresolved name i2	typer	gap
 i9294.scala	missing errors	i9294.scala:1		
-i9295a.scala	passed			
-i9295b.scala	passed			
+i9295a.scala	refused	the typer does not support application of a non-method	typer	failed_trial
+i9295b.scala	refused	the typer does not support application of a non-method	typer	failed_trial
 i9295c.scala	passed			
-i9295d.scala	passed			
+i9295d.scala	refused	the typer does not support application of a non-method	typer	failed_trial
 i9298.scala	refused	the typer does not support double definition	typer	gap
 i9299.scala	missing errors	i9299.scala:1		
 i9299a.scala	passed			
 i9308.scala	passed			
 i9309.scala	refused	the typer does not support double definition	typer	gap
-i9310.scala	passed			
+i9310.scala	refused	the typer does not support application of a non-method	typer	failed_trial
 i9327.scala	missing errors	i9327.scala:2		
 i9328.scala	missing errors	i9328.scala:10 i9328.scala:12 i9328.scala:6 i9328.scala:8		
 i9329.scala	refused	the lowering does not support a super accessor without a concrete member	lowering	
@@ -1364,7 +1364,7 @@ i941.scala	refused	the typer does not support `_` after a value that is not a fu
 i9432.scala	refused	the typer does not support annotation @scala.native	typer	gap
 i9434.scala	missing errors	i9434.scala:26 i9434.scala:30 i9434.scala:35 i9434.scala:4 i9434.scala:6		
 i9436.scala	refused	the typer does not support method value	typer	gap
-i9437.scala	passed			
+i9437.scala	refused	the typer does not support application of a non-method	typer	failed_trial
 i9460.scala	passed			
 i9472a	refused	the typer does not support a class and its companion object in different source files	typer	gap
 i9472b	refused	the typer does not support a class and its companion object in different source files	typer	gap
@@ -1529,7 +1529,7 @@ multiple-args-consume.scala	errors elsewhere	multiple-args-consume.scala:11 Foun
 multiple-args.scala	errors elsewhere	multiple-args.scala:6 Found type does not conform to the required type		
 name-hints.scala	refused	the typer does not support double definition	typer	gap
 named-tuple-apply.scala	missing errors	named-tuple-apply.scala:10 named-tuple-apply.scala:5		
-named-tuple-selectable.scala	missing errors	named-tuple-selectable.scala:15 named-tuple-selectable.scala:17 named-tuple-selectable.scala:18 named-tuple-selectable.scala:20 named-tuple-selectable.scala:21 		
+named-tuple-selectable.scala	refused	the typer does not support application of a non-method	typer	failed_trial
 named-tuples-2.scala	passed			
 named-tuples-3.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 named-tuples-4.scala	refused	the typer does not support named and unnamed patterns	typer	gap

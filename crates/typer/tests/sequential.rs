@@ -754,23 +754,14 @@ fn synthetic_symbols_are_shared() {
 fn constructs_diverging_from_dotty_are_refused() {
     let Some(mut u) = universe() else { return };
     let cases = [
-        ("object U { val f: (? >: (Int, Int)) => Int = (a, b) => a }", "untupled parameters of a wildcard formal"),
+        (
+            "object U { val f: (? >: (Int, Int)) => Int = (a, b) => a }",
+            "untupled parameters of a wildcard formal",
+        ),
         (
             "class CS extends CharSequence { def length = 0; def charAt(i: Int) = 'a'
              def subSequence(a: Int, b: Int): CharSequence = this; def s = toString }",
             "Object member a JDK interface redeclares",
-        ),
-        ("object Vg { def g[L <: 1](implicit v: ValueOf[L]) = v.value; val a = g }", "no implicit argument"),
-        (
-            "object Sg { val a = 1 }
-             object Vs { def s[L <: Sg.type](implicit v: ValueOf[L]): L = v.value; val b = s }",
-            "no implicit argument",
-        ),
-        ("object Vu { def u[L <: Unit](implicit v: ValueOf[L]): L = v.value; val c = u }", "no implicit argument"),
-        (
-            "trait En[A]; object En { implicit def lit[L <: Int](implicit v: ValueOf[L]): En[L] = new En[L] {} }
-             object Ve { def f[A <: 1](implicit e: En[A]): Int = 1; val x = f }",
-            "no implicit argument",
         ),
         (
             "class A(x: Int) { def this(s: String) = this(); def this() = this(0) }",
@@ -780,6 +771,11 @@ fn constructs_diverging_from_dotty_are_refused() {
             "class O(x: Int) { def this(s: String) = this(this.hashCode) }",
             "this in the arguments of a self-constructor call",
         ),
+        (
+            "trait En[A]; object En { implicit def lit[L <: Int](implicit v: ValueOf[L]): En[L] = new En[L] {} }
+             object Ve { def f[A <: 1](implicit e: En[A]): Int = 1; val x = f }",
+            "adaptation dotty may make",
+        ),
         ("object N { @native def f(): Int = 1 }", "annotation @scala.native"),
         ("object Lv { def f() = { var x: Int = _; x } }", "`_` other than as a variable field's value"),
         (
@@ -787,6 +783,17 @@ fn constructs_diverging_from_dotty_are_refused() {
             "assignment to a non-variable",
         ),
     ];
+    let missing = [
+        "object Vg { def g[L <: 1](implicit v: ValueOf[L]) = v.value; val a = g }",
+        "object Sg { val a = 1 }
+         object Vs { def s[L <: Sg.type](implicit v: ValueOf[L]): L = v.value; val b = s }",
+        "object Vu { def u[L <: Unit](implicit v: ValueOf[L]): L = v.value; val c = u }",
+    ];
+    let error = "type errors [\"No given instance of the required type was found\"]";
+    for text in missing {
+        let outcome = type_unit(&mut u, &mut Units::default(), "t.scala", text);
+        assert_eq!(outcome, Err(error.to_owned()), "{text}");
+    }
     for (text, what) in cases {
         let outcome = type_unit(&mut u, &mut Units::default(), "t.scala", text);
         assert_eq!(outcome, Err(format!("unsupported {what}")), "{text}");
