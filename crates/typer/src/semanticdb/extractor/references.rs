@@ -10,6 +10,7 @@ use names::name_kinds::SETTER_SUFFIX;
 use names::nme;
 use syntax::ast::{Span, TName};
 use tasty::defn::RUNTIME_EXPR;
+use tasty::tags::{INLINE, TRANSPARENT};
 use tasty::{SymbolId, Type, Universe};
 
 /// The package of `ANNOTATION`.
@@ -87,6 +88,21 @@ impl Extractor<'_> {
         if self.u.symbol(sym).kind.is_type() && self.name_present(sym, span, None) {
             self.use_guarded(None, sym, span);
         }
+    }
+
+    /// Finds the references in the body of definition `t` of `sym` if it is a `transparent inline`
+    /// method, then in its annotations (dotty's `traverseAnnotsOfDefinition`, whose first
+    /// annotation is such a method's body).
+    pub fn definition_annotations_of(&mut self, t: TNodeId, sym: SymbolId) {
+        let flags = self.u.symbol(sym).flags;
+        if let Tree::DefDef { rhs: Some(rhs), .. } = *self.tpd.tree(t)
+            && flags.has(INLINE)
+            && flags.has(TRANSPARENT)
+            && has_length(self.tpd.span(rhs))
+        {
+            self.traverse(rhs);
+        }
+        self.definition_annotations(sym);
     }
 
     /// Finds the references in the annotations of definition `sym` written in the source

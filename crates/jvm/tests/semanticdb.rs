@@ -76,6 +76,7 @@ fn semanticdb_headers_symbols_and_occurrences_are_dotty_s() {
         "tests/semanticdb/Types.scala",
         "tests/semanticdb/Signatures.scala",
         "tests/semanticdb/Proxies.scala",
+        "tests/semanticdb/InlineBodies.scala",
     ];
     let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
         .current_dir(&root)
