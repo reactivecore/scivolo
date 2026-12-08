@@ -1648,6 +1648,20 @@ fn ambiguous_givens_of_an_unconstrained_type_variable() {
 }
 
 #[test]
+fn givens_of_a_stuck_match_alias_and_of_its_argument_bound_are_ambiguous() {
+    let program = |a_given: &str| {
+        format!(
+            "trait TC[A]\ntrait A\ntrait B\nobject A:\n{a_given}\
+             type M[X] = X match\n  case B => String\n\
+             object M:\n  given [X]: TC[M[X]] with {{}}\n\
+             def both[X <: A] = summon[TC[M[X]]]\n"
+        )
+    };
+    let both = program("  given [X]: TC[M[X]] with {}\n");
+    check(&[(&both, "ambiguous")], &[&program("  val unused = 0\n")]);
+}
+
+#[test]
 fn givens_of_one_singleton_type_are_not_reported_ambiguous() {
     let same = "class C\nobject O:\n  val x = C()\n  given a: x.type = x\n  given b: x.type = x\n  val c = summon[C]\n";
     check(&[(same, "unsupported implicit candidates whose ranking is undecided")], &[]);
