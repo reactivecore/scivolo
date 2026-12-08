@@ -314,6 +314,7 @@ programs/abstractpatterns	same
 programs/abstractvals	same		
 programs/aliasextractors	same		
 programs/andarray	same		
+programs/andjoint	same		
 programs/andrefined	same		
 programs/anonlocalobj	same		
 programs/apps	same		

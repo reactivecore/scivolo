@@ -55,6 +55,7 @@ abstractpatterns	passed
 abstractvals	passed		
 aliasextractors	passed		
 andarray	passed		
+andjoint	passed		
 andrefined	passed		
 anonlocalobj	passed		
 apps	passed		
