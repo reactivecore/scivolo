@@ -4029,6 +4029,15 @@ fn a_class_whose_parents_are_typed_may_derive_from_any_class_in_match_type_reduc
     let recursive = "class P[T]\nclass Q[T <: P[Any]] extends P[R[T]]\ntype R[U] = U match\n  case Q[t] => R[t]\n  case P[t] => t\n";
     let unsound = "class P[T]\nclass Q[T <: P[String]] extends P[R[T]]\ntype R[U] = U match\n  case Q[t] => Int\n  case P[t] => t\ndef up(q: Q[Q[P[String]]]): P[String] = q\n";
     let reducing = "class P[T]\ntype S[U] = U match\n  case P[t] => String\n  case Any => Int\nclass Q extends P[S[P[Int]]]\nclass Q2[T <: P[Int]] extends P[S[T]]\ndef up(q: Q): P[String] = q\ndef up2(q: Q2[P[Int]]): P[String] = q\n";
+    let final_class = "class P[T]\nfinal class F\ntype R[U] = U match\n  case F => Int\n  case Any => String\nclass Q extends P[R[Q]]\ndef up(q: Q): P[String] = q\n";
+    let in_trait = "class P[T]\nclass C\ntype R[U] = U match\n  case C => Int\n  case Any => String\ntrait Q extends P[R[Q]]\ndef up(q: Q): P[String] = q\n";
     let budget = "unsupported match type reduction over the reduction budget";
-    check(&[(recursive, budget), (unsound, "Required: P[String]")], &[reducing]);
+    let may_reduce = "unsupported match type that may reduce";
+    let rejected = [
+        (recursive, budget),
+        (unsound, "Required: P[String]"),
+        (final_class, may_reduce),
+        (in_trait, may_reduce),
+    ];
+    check(&rejected, &[reducing]);
 }
