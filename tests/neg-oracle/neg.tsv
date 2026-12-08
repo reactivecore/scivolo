@@ -672,7 +672,7 @@ i1708b.scala	passed
 i17121.scala	refused	the typer does not support match type pattern outside the subset	typer
 i17122.scala	passed		
 i17123.scala	refused	the typer does not support method value	typer
-i17132.min.scala	dotty limit	#567 Recursion limit exceeded, open	
+i17132.min.scala	refused	the typer does not support match type reduction over the reduction budget	typer
 i17132.scala	refused	the lowering does not support match type reduction over the reduction budget	lowering
 i17149.scala	refused	the typer does not support no implicit argument	typer
 i1716.scala	passed		
@@ -800,7 +800,7 @@ i20071b	refused	the typer does not support no implicit argument	typer
 i20079	refused	the typer does not support adaptation	typer
 i20105.scala	passed		
 i20127.scala	passed		
-i20245	dotty limit	#567 E046 cyclic reference, open	
+i20245	dotty limit	docs/upstream-bugs.md 65: E046 only when recompiled alone (case 3)	
 i20265-1.scala	passed		
 i20265.scala	refused	the typer does not support projection of a type alias referring to its owner	typer
 i2030.scala	passed		
@@ -1070,7 +1070,7 @@ i4373c.scala	passed
 i4376.scala	passed		
 i4377.scala	refused	the typer does not support adaptation dotty may make	typer
 i4382.scala	refused	the typer does not support adaptation dotty may make	typer
-i4385.scala	dotty limit	#567 Recursion limit exceeded, open	
+i4385.scala	passed		
 i4453.scala	missing errors	i4453.scala:1 i4453.scala:1	
 i4470a.scala	refused	the typer does not support double definition	typer
 i4470b.scala	refused	the typer does not support double definition	typer

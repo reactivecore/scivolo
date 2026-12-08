@@ -1609,3 +1609,20 @@ the release binaries, run from the repository root:
     - **Observed**: `error when pickling tree classOf[Int[]]` and the compilation fails. The JVM
       and the VM refuse it: `the typer does not support structural parameter of an array, value
       class or no class`.
+65. **A trait exporting from a value typed with `this` is cyclic when recompiled alone** (dotty
+    3.9.0, scala/scala3#20245, open as a limitation).
+    - `TyperOps` (self type `Context`) has `val unification = new Unification(using this)`
+      without a type and `export unification.requireSubtype`. Compiled with `Context`, dotty
+      accepts it. Recompiled against `Context`'s class file, the import of `effekt.source.resolve`
+      (two extensions with `using Context`) asks for the base classes of `Context` -> those of
+      `TyperOps` -> its signature -> the export -> the type of `unification` -> its right-hand
+      side -> the base classes of `Context`. Ours compiles both (case 3, #738).
+    - **Reproduce**: dotty's `tests/neg/i20245` (six files), with `D=ref/dotty/tests/neg/i20245`:
+      1. `scalac -d out1 D/Context_1.scala D/Messages_1.scala D/Tree_1.scala D/Typer_1.scala
+         D/Unification_1.scala`
+      2. `scalac -classpath out1 -d out2 D/Typer_2.scala`
+      3. `scalac -d out3 D/Context_1.scala D/Messages_1.scala D/Tree_1.scala D/Typer_2.scala
+         D/Unification_1.scala`
+    - **Expected**: all three compile, as 1 and 3 do.
+    - **Observed**: 2 fails with `[E046] Cyclic reference involving class Context` at 16:57 and
+      at 10:7.

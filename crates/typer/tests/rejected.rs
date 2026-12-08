@@ -2436,15 +2436,23 @@ fn aliases_cyclic_through_objects_are_e140_errors_at_the_name() {
 }
 
 #[test]
-fn aliases_cyclic_through_objects_or_members_over_several_paths_are_not_typed() {
+fn aliases_cyclic_through_objects_members_or_recursive_types_exceed_the_recursion_limit() {
     let objects = "object A { type T = (B.T, C.T) }\nobject B { type T = D.T }\nobject C { type T = D.T }\nobject D { type T = Option[A.T] }\nobject Test { def f(x: A.T) = x._1.isEmpty }\n";
     let members = "trait Ord[T]\nclass K {\n  type A <: Ord[A]\n  type B = (A, A, Inv[A])\n  type C = (B, B, E)\n  type E = Option[F]\n  type F = List[C]\n}\nclass Inv[T]\n";
-    for text in [objects, members] {
-        assert_eq!(
-            outcome(text),
-            Err("unsupported variance check of an alias expanding to itself".to_owned())
-        );
-    }
+    let recursive = "class i0 {\n  class i1 { type i2 }\n  val i1 = new i1()\n  type i3 = i1.i2\n  type i4 = i0 { type i1 <: i4 }\n}\n";
+    let refined = "class C {\n  type X\n  type T = C { type X <: T }\n}\n";
+    let bound = "class C {\n  type X\n  type T <: C { type X <: T }\n}\n";
+    let self_bound = "trait Node {\n  type Self <: Node { type Self = Node.this.Self }\n}\n";
+    let rejected = [objects, members, recursive, refined].map(|t| (t, "Recursion limit exceeded"));
+    check(&rejected, &[bound, self_bound]);
+
+    let Some(Err(Fallback::Errors(d))) = typed(members) else {
+        assert!(universe().is_none(), "no errors for {members}");
+        return;
+    };
+    let points: Vec<_> = d.unique().iter().map(|d| (d.start, d.end)).collect();
+    let at = |name: &str| members.find(&format!("type {name} =")).expect("the alias") as u32 + 5;
+    assert_eq!(points, ["C", "E", "F"].map(|n| (at(n), at(n))));
 }
 
 #[test]
@@ -4030,4 +4038,22 @@ fn structural_methods_of_dependencies_through_aliases() {
     let rejected: Vec<(&str, &str)> = rejected.iter().map(|p| (p.as_str(), dependent)).collect();
     let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
     check(&rejected, &accepted);
+}
+
+#[test]
+fn a_class_whose_parents_are_typed_may_derive_from_any_class_in_match_type_reduction() {
+    let recursive = "class P[T]\nclass Q[T <: P[Any]] extends P[R[T]]\ntype R[U] = U match\n  case Q[t] => R[t]\n  case P[t] => t\n";
+    let unsound = "class P[T]\nclass Q[T <: P[String]] extends P[R[T]]\ntype R[U] = U match\n  case Q[t] => Int\n  case P[t] => t\ndef up(q: Q[Q[P[String]]]): P[String] = q\n";
+    let reducing = "class P[T]\ntype S[U] = U match\n  case P[t] => String\n  case Any => Int\nclass Q extends P[S[P[Int]]]\nclass Q2[T <: P[Int]] extends P[S[T]]\ndef up(q: Q): P[String] = q\ndef up2(q: Q2[P[Int]]): P[String] = q\n";
+    let final_class = "class P[T]\nfinal class F\ntype R[U] = U match\n  case F => Int\n  case Any => String\nclass Q extends P[R[Q]]\ndef up(q: Q): P[String] = q\n";
+    let in_trait = "class P[T]\nclass C\ntype R[U] = U match\n  case C => Int\n  case Any => String\ntrait Q extends P[R[Q]]\ndef up(q: Q): P[String] = q\n";
+    let budget = "unsupported match type reduction over the reduction budget";
+    let may_reduce = "unsupported match type that may reduce";
+    let rejected = [
+        (recursive, budget),
+        (unsound, "Required: P[String]"),
+        (final_class, may_reduce),
+        (in_trait, may_reduce),
+    ];
+    check(&rejected, &[reducing]);
 }

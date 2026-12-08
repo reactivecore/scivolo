@@ -489,7 +489,7 @@ programs/nestedinterp	same
 programs/nestedmirrors	same		
 programs/nestedobjects	same		
 programs/nestedobjlambda	same		
-programs/notgiveninner	same		
+programs/notgiveninner	differ	Show$marked.class Show$plain.class	#730
 programs/nothingunionbounds	same		
 programs/nullcasts	same		
 programs/nullobjectunbox	same		

@@ -89,6 +89,9 @@ pub struct VarianceOps<'a> {
     pub aliases: &'a mut FxHashMap<Binder, Vec<i8>>,
     /// The aliases whose expansions `misplaced` is checking.
     pub followed: Vec<SymbolId>,
+    /// The recursive types `misplaced` is inside, by binder, for the references through their
+    /// `this`.
+    pub recs: Vec<(Binder, TypeId)>,
 }
 
 impl Typer<'_> {
@@ -99,6 +102,7 @@ impl Typer<'_> {
             syms: &self.syms,
             aliases: &mut self.variances.aliases,
             followed: Vec::new(),
+            recs: Vec::new(),
         }
     }
 }
@@ -163,14 +167,15 @@ impl VarianceOps<'_> {
                 .or_else(|| go(self, scrutinee, 0))
                 .or_else(|| self.u.types_of(cases).to_vec().into_iter().find_map(|c| go(self, c, v))),
             (Type::MatchCase(pat, body), _) => go(self, pat, 0).or_else(|| go(self, body, v)),
-            (
-                Type::Flexible(x)
-                | Type::ByName(x)
-                | Type::Rec(_, x)
-                | Type::Skolem(_, x)
-                | Type::Wildcard(Some(x)),
-                _,
-            ) => go(self, x, v),
+            (Type::Rec(b, x), _) => {
+                self.recs.push((b, t));
+                let found = go(self, x, v);
+                self.recs.pop();
+                found
+            }
+            (Type::Flexible(x) | Type::ByName(x) | Type::Skolem(_, x) | Type::Wildcard(Some(x)), _) => {
+                go(self, x, v)
+            }
             _ => None,
         }
     }
