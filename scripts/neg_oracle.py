@@ -7,12 +7,13 @@ A test is a file, or a directory compiled group by group, each group seeing the 
 before it. Its outcome is one of neg_outcomes.py; a test over TIMEOUT s runs once more after the
 others unless tests/neg-oracle/neg.tsv has it as `timeout`.
 
-Writes the rows (test, outcome, detail, refusing phase) to tmp/neg-oracle/results.tsv, with FILTER
-those of the tests whose names contain it, and the refused tests counted by phase and refusal text
-to tmp/neg-oracle/refusals.tsv. A row (test, outcome, reason) of tests/neg-oracle/accepted.tsv gives
-an accepted test its outcome. Fails on an accepted test without a row there, on a row whose test is
-not accepted and, without FILTER, on a test whose outcome, or the missing errors or the first error
-elsewhere, differs from tests/neg-oracle/neg.tsv.
+Writes the rows (test, outcome, detail, refusing phase, refusal kind) to tmp/neg-oracle/results.tsv,
+with FILTER those of the tests whose names contain it, and the refused tests counted by phase, kind
+and refusal text to tmp/neg-oracle/refusals.tsv; prints the counts by phase and by kind. A row
+(test, outcome, reason) of tests/neg-oracle/accepted.tsv gives an accepted test its outcome. Fails
+on an accepted test without a row there, on a row whose test is not accepted and, without FILTER, on
+a test whose outcome, or the missing errors or the first error elsewhere, differs from
+tests/neg-oracle/neg.tsv.
 """
 import collections
 import concurrent.futures
@@ -58,15 +59,15 @@ def compile_group(sources, out, earlier, timeout):
     code, _, err = run(cmd, timeout, cwd=copies)
     errors, refusals = problems(report.read_text(), texts) if report.exists() else ([], [])
     if code == 1 and not errors and not refusals:
-        refusals = [err.strip()]
+        refusals = [(err.strip(), "")]
     return Compiled(code, err, errors, refusals)
 
 
 def one(path):
-    """The outcome and detail of the test at `path`."""
+    """The row of the test at `path`."""
     files = sorted(f for f in path.rglob("*") if f.suffix in (".scala", ".java")) if path.is_dir() else [path]
     if any(OTHER_COMPILER.search(f.name) for f in files):
-        return "skipped", "other compiler"
+        return "skipped", "other compiler", ""
     expected = sum((markers(f.read_text(errors="replace"), f.name) for f in files), collections.Counter())
     ordinals = sorted({group(f) for f in files}) if path.is_dir() else [None]
 
@@ -102,12 +103,15 @@ def main(filter_):
     unlisted, stale = relabel(rows, listed_outcomes())
     (WORK / "results.tsv").write_text(results_tsv(rows))
     refusals = refusal_counts(rows)
-    (WORK / "refusals.tsv").write_text("".join(f"{n}\t{p}\t{t}\n" for (p, t), n in refusals.most_common()))
+    (WORK / "refusals.tsv").write_text("".join(f"{n}\t{p}\t{k}\t{t}\n" for (p, k, t), n in refusals.most_common()))
 
-    counts = collections.Counter(o for o, _ in rows.values())
+    counts = collections.Counter(o for o, *_ in rows.values())
     print(*(f"{n:5} {o}" for o, n in counts.most_common()), sep="\n")
-    phases = sum((collections.Counter({p: n}) for (p, _), n in refusals.items()), collections.Counter())
-    print(*(f"{n:5} refused by {p}" for p, n in phases.most_common()), sep="\n")
+    for what, part in (("by", 0), ("of kind", 1)):
+        parts = collections.Counter()
+        for key, n in refusals.items():
+            parts[key[part] or "none"] += n
+        print(*(f"{n:5} refused {what} {p}" for p, n in parts.most_common()), sep="\n")
     print(f"{len(rows):5} tests in {time.monotonic() - start:.0f} s")
     if unlisted:
         sys.exit(f"accepted without a row in {ACCEPTED.relative_to(ROOT)}: " + " ".join(unlisted))
