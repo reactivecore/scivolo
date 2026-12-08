@@ -85,7 +85,7 @@ pub fn pickle_file(
             let pickled = pickle((u, &*tpd, &*names), sliced, &[], (Some(source), Some(&file)), &unread);
             let Some(tree) = unread.take() else { break pickled? };
             let read = crate::unpickle::type_annotation(u, tpd, names, tree);
-            tpd.set_library_annotation(tree, read);
+            tpd.set_library_annotation(tree, read.map_err(crate::typer::Refusal::gap));
         };
         let parsed = tasty::Tasty::parse(&tasty).ok();
         let trees = parsed.as_ref().and_then(|t| tasty::Ast::parse(t.section("ASTs")?.bytes).ok());

@@ -152,7 +152,7 @@ pub fn compile(
         let progress = !run.out.is_empty();
         done.out.extend(run.out);
         done.refused = run.refused;
-        let suspended = done.refused.iter().any(|r| r.refusal.what.contains(typer::inlining::SUSPENDED));
+        let suspended = done.refused.iter().any(|r| r.refusal.kind == Some(typer::RefusalKind::Suspended));
         if !suspended || !progress {
             break Ok(());
         }

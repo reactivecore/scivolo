@@ -3,7 +3,7 @@
 use crate::ctx::Ctx;
 use crate::inlining::Macros;
 use crate::timings::{Stage, Started};
-use crate::{Fallback, Typed, Typer, Units, finish, typer};
+use crate::{Fallback, Recorded, Typed, Typer, Units, finish, typer};
 use syntax::ast::{Ast, NodeId, Span, Tree};
 use syntax::diag::Diagnostics;
 use syntax::names::{FreshNames, Names};
@@ -57,13 +57,13 @@ impl Units {
         let roots = file_roots.concat();
         let trees = ast.list(&roots);
         let unit = ast.node(Tree::Thicket { trees });
-        let unsupported = |what| Fallback::Unsupported { at: Span::NONE, what };
+        let unsupported = |what| Fallback::from(Recorded::new(Span::NONE, what));
         let with_code: Vec<&SourceUnit> =
             units.iter().zip(&file_roots).filter(|(_, roots)| !roots.is_empty()).map(|(u, _)| u).collect();
         self.refused = typer::source_versions(ast, &with_code);
         self.errors = Diagnostics::default();
-        if let Some((at, what)) = self.refused.first().cloned() {
-            return Err(Fallback::Unsupported { at, what });
+        if let Some(first) = self.refused.first().cloned() {
+            return Err(first.into());
         }
         let first = with_code.first().copied().or(units.first());
         let cfg = first.map_or_else(|| syntax::config::Config::from_options(&[]), |unit| unit.cfg);

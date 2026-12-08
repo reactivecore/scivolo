@@ -28,6 +28,7 @@ pub use tree::{Clauses, Field, List, MatchKind, TNodeId, Tree};
 pub use tree_type_map::TreeTypeMap;
 pub use walk::{Leave, Visit, Walk, traverse, traverse_up};
 
+use crate::typer::Refusal;
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
 use tasty::{SymbolId, TypeId};
@@ -85,7 +86,7 @@ pub struct Tpd {
     /// tuple's element types.
     selector_patterns: FxHashMap<TNodeId, Vec<bool>>,
     /// Each annotation tree of a library's annotated type read, or why it was not.
-    library_annotations: FxHashMap<tasty::AnnotationTree, Result<TNodeId, &'static str>>,
+    library_annotations: FxHashMap<tasty::AnnotationTree, Result<TNodeId, Refusal>>,
     /// How many trees of `spanless_type_tree` wait for a span.
     spanless: usize,
 }
@@ -312,16 +313,12 @@ impl Tpd {
 
     /// Records `read`, annotation tree `tree` of a library's annotated type read into a typed tree
     /// or why it was not.
-    pub fn set_library_annotation(
-        &mut self,
-        tree: tasty::AnnotationTree,
-        read: Result<TNodeId, &'static str>,
-    ) {
+    pub fn set_library_annotation(&mut self, tree: tasty::AnnotationTree, read: Result<TNodeId, Refusal>) {
         self.library_annotations.insert(tree, read);
     }
 
     /// Annotation tree `tree` of a library's annotated type as read, `None` if not read yet.
-    pub fn library_annotation(&self, tree: tasty::AnnotationTree) -> Option<Result<TNodeId, &'static str>> {
+    pub fn library_annotation(&self, tree: tasty::AnnotationTree) -> Option<Result<TNodeId, Refusal>> {
         self.library_annotations.get(&tree).copied()
     }
 

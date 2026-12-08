@@ -12,7 +12,7 @@ impl TreePickler<'_> {
     pub fn library_annotation(&mut self, annotated: TypeId) -> Result<Option<TNodeId>, Refusal> {
         let Some(tree) = self.u.types().annotation_tree(annotated) else { return Ok(None) };
         match self.tpd.library_annotation(tree) {
-            Some(read) => read.map(Some),
+            Some(read) => read.map(Some).map_err(|r| r.text),
             None => {
                 self.unread = Some(tree);
                 Err(UNREAD_ANNOTATION)

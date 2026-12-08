@@ -3,9 +3,9 @@
 //   compiler/src/dotty/tools/dotc/transform/Inlining.scala
 //! dotty's `Inlining` walk: the calls that expand and the definitions of the methods they call.
 
-use super::{Inlining, Unsupported};
+use super::{Inlining, MacroRefusal, Unsupported};
 use crate::tpd::{TNodeId, Tree as T, map_children};
-use crate::typer::Refusal;
+use crate::typer::{Recorded, Refusal};
 use syntax::ast::Span;
 use tasty::tags::{INLINE, TRANSPARENT};
 use tasty::{Kind, SymbolId, Type};
@@ -26,7 +26,7 @@ impl Inlining<'_> {
     /// Expands the inline calls of unit `root` in place; gives the refusal of each definition in
     /// its package clauses whose calls do not expand, the first refusal first, a refused macro
     /// expansion's with the macro's reason.
-    pub fn run_all(&mut self, root: TNodeId) -> Vec<(Span, String)> {
+    pub fn run_all(&mut self, root: TNodeId) -> Vec<Recorded> {
         let first = self.run(root).err();
         let mut all = std::mem::take(&mut self.refusals);
         if let Some(e) = first.filter(|e| !all.contains(e)) {
@@ -34,13 +34,13 @@ impl Inlining<'_> {
         }
         let reason = |Unsupported { at, refusal }: Unsupported| {
             let refused = self.macro_refusals.iter().rfind(|r| refusal == REFUSED_EXPANSION && r.0 == at);
-            (at, refused.map_or_else(|| refusal.text.to_owned(), |r| r.1.clone()))
+            refused.map_or_else(|| refusal.at(at), |r| r.1.at(at))
         };
         all.into_iter().map(reason).collect()
     }
 
     /// The refusal of the expansion of the splice at `span`, recording its reason `why`.
-    pub fn refused_expansion(&mut self, span: Span, why: String) -> Unsupported {
+    pub fn refused_expansion(&mut self, span: Span, why: MacroRefusal) -> Unsupported {
         self.macro_refusals.push((span, why));
         Unsupported { at: span, refusal: REFUSED_EXPANSION }
     }

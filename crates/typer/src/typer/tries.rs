@@ -55,7 +55,7 @@ impl Typer<'_> {
             }
             Some(_) => match self.handler_case(handler.expect("a handler"), pt, ctx) {
                 Ok(case) => vec![case],
-                Err(e) => return self.unsupported(id, &e),
+                Err(e) => return self.unsupported(id, e),
             },
         };
         self.typed_try(id, expr, &cases, finalizer, pt, ctx)

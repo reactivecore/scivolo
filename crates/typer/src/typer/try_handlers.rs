@@ -4,7 +4,7 @@
 //! A `catch` handler that is an expression, not cases: typed as a function of `Throwable` and
 //! applied in one case (dotty's `typedTry(ParsedTry)`, `desugar.makeTryCase`).
 
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::defn::type_ref;
 use names::nme;
@@ -12,17 +12,20 @@ use syntax::ast::modifiers::Modifiers;
 use syntax::ast::{NodeId, Span, TName, Tree};
 use tasty::Type;
 
+/// The refusal of a handler expression without `java.lang.Throwable` on the class path.
+const NO_THROWABLE: Refusal = Refusal::gap("java.lang.Throwable missing from the library");
+
 impl Typer<'_> {
     /// `case ex$ => handler(ex$)` for handler expression `handler` of a `try` expecting `pt`, the
     /// handler a `PartialFunction` applied where defined, `ex$` rethrown elsewhere.
-    pub fn handler_case(&mut self, handler: NodeId, pt: Pt, ctx: Ctx) -> Result<NodeId, String> {
-        let throwable = self.defn.throwable(self.u)?;
+    pub fn handler_case(&mut self, handler: NodeId, pt: Pt, ctx: Ctx) -> Result<NodeId, Refusal> {
+        let throwable = self.defn.throwable(self.u).map_err(|_| NO_THROWABLE)?;
         let throwable = type_ref(self.u, throwable);
         let result = match pt {
             Pt::Type(t) => t,
             _ => self.u.intern_type(Type::Wildcard(None)),
         };
-        let function = self.function_class(1).ok_or("scala.Function1")?;
+        let function = self.function_class(1).ok_or(Refusal::gap("scala.Function1"))?;
         let function = self.u.intern_applied(function, &[throwable, result]);
         let typed = self.typed(handler, Pt::Type(function), ctx);
         let whole = self.ast.span(handler).to_synthetic();

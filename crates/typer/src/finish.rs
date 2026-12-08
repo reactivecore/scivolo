@@ -5,7 +5,7 @@ use crate::inlining::Lent;
 use crate::pickle::Pickled;
 use crate::sbt::{Dependencies, ExtractApi, ExtractDependencies};
 use crate::tpd::TNodeId;
-use crate::{Fallback, Typed, Units};
+use crate::{Fallback, Recorded, Typed, Units};
 use crate::{SourceFiles, Typer};
 use syntax::ast::Span;
 use syntax::diag::{Diagnostic, Diagnostics, Level};
@@ -81,11 +81,11 @@ impl Units {
         if self.errors_first && typer.diags.has_errors() {
             return Err(Fallback::Errors(typer.diags));
         }
-        if let Some((at, what)) = self.refused.first().cloned() {
+        if let Some(first) = self.refused.first().cloned() {
             if typer.diags.has_errors() {
                 self.errors = typer.diags;
             }
-            return Err(Fallback::Unsupported { at, what });
+            return Err(first.into());
         }
         if typer.diags.has_errors() {
             return Err(Fallback::Errors(typer.diags));
@@ -174,8 +174,9 @@ impl Units {
     /// The top-level trees among `files` of the files no refusal or type error lies in, none if a
     /// refusal or type error lies in no file, or there is no such file.
     fn kept_files(&self, typer: &Typer, files: &[TNodeId]) -> Option<Vec<TNodeId>> {
-        let in_file =
-            |&(at, _): &(Span, String)| (at.exists() && !at.is_in_other_source()).then(|| typer.file_of(at));
+        let in_file = |&Recorded { at, .. }: &Recorded| {
+            (at.exists() && !at.is_in_other_source()).then(|| typer.file_of(at))
+        };
         let mut refused = self.refused.iter().map(in_file).collect::<Option<Vec<usize>>>()?;
         let errors = typer.diags.items.iter().filter(|d| d.level == Level::Error);
         let error_file = |d: &Diagnostic| d.offset.map(|o| typer.files.file_at(o));

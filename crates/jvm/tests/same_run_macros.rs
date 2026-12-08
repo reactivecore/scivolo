@@ -289,3 +289,39 @@ object StackOverflowMacro:
     assert!(!run.status.success(), "{stderr}");
     assert!(stderr.contains("a macro implementation that overflows the stack"), "{stderr}");
 }
+
+/// A `transparent inline given` expanding a macro of the run, found by `summon` in another file:
+/// the caller compiles after the macro's file, as dotty suspends it, and runs.
+#[test]
+fn macros_of_the_run_in_implicit_candidates_expand_after_their_file_compiles() {
+    let dir = root().join("tmp/jvm-test/samerunmacro-given");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a test directory");
+    let mac = "package ps
+import scala.quoted.*
+trait TC:
+  def name: String
+object Mac:
+  transparent inline given tc: TC = ${ tcImpl }
+  def tcImpl(using Quotes): Expr[TC] = '{ new TC { def name = \"made\" } }
+";
+    let code = "package ps
+import Mac.given
+object Use:
+  def main(args: Array[String]): Unit = println(summon[TC].name)
+";
+    let (mac_file, use_file, out) = (dir.join("Mac.scala"), dir.join("Use.scala"), dir.join("out"));
+    std::fs::write(&mac_file, mac).expect("Mac.scala");
+    std::fs::write(&use_file, code).expect("Use.scala");
+    let run = compile(&out, &[mac_file.to_str().expect("a path"), use_file.to_str().expect("a path")]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: not run");
+        return;
+    }
+    let classpath =
+        format!("{}:{}", out.display(), root().join("ref/libs/scala-library-3.9.0.jar").display());
+    let run = Command::new("java").args(["-cp", &classpath, "ps.Use"]).output().expect("java");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "made\n");
+}
