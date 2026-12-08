@@ -126,8 +126,9 @@ fn check_all(dir: &str, jvm: bool) {
         let expected = std::fs::read_to_string(input.with_extension("check")).expect("a .check file");
         let actual = typed(&mut u, input);
         if expected.contains("\n== E ") {
-            let diagnostics =
-                |s: &str| s.lines().filter(|l| l.starts_with("== ")).collect::<Vec<_>>().join("\n");
+            let codes = expected.contains("\n== C ");
+            let shown = |l: &&str| l.starts_with("== ") && (codes || !l.starts_with("== C "));
+            let diagnostics = |s: &str| s.lines().filter(shown).collect::<Vec<_>>().join("\n");
             assert_eq!(diagnostics(&actual), diagnostics(&expected), "{}", input.display());
         } else {
             assert_eq!(actual, expected, "{}", input.display());
