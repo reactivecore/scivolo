@@ -1084,6 +1084,20 @@ fn refuses(name: &str, code: &str, message: &str) {
     assert!(stderr.contains(message), "{stderr}");
 }
 
+/// A method's generic signature mentions a recursive match alias whose expansions grow.
+#[test]
+fn signatures_expand_a_recursive_match_alias_once() {
+    let code = "import scala.compiletime.ops.int.*\n\
+                type Loop[N <: Int, Acc <: Tuple] <: Tuple = N match\n  case 0 => Acc\n  \
+                case _ => Loop[N - 1, Int *: Acc]\nclass Box[P]\nobject Test:\n  \
+                def make[N <: Int](n: N): Box[Loop[N, EmptyTuple]] = new Box\n  val b = make(3)\n";
+    let source = root().join("tmp/jvm-test/recursivematchalias.scala");
+    std::fs::create_dir_all(source.parent().expect("a directory")).expect("tmp/jvm-test");
+    std::fs::write(&source, code).expect("writing");
+    let (_, compiled) = compile("recursivematchalias", &source);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+}
+
 #[test]
 fn a_jdk_method_s_signature_erases_a_type_parameter_to_its_bound() {
     if Command::new("java").arg("-version").output().is_err() {

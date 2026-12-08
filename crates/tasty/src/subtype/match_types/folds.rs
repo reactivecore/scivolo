@@ -70,6 +70,7 @@ pub fn fold(module: &str, name: &str, args: &[C]) -> Option<C> {
             c => c,
         },
         ("long", _, [Long(a), Long(b)]) => int_op(name, *a, *b, i64::BITS)?,
+        ("float", "ToDouble", [Float(a)]) => Double(*a as f64),
         ("float", _, [Float(a)]) => match float_unary(name, *a as f64)? {
             Double(d) => Float(d as f32),
             c => c,

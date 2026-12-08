@@ -4106,7 +4106,7 @@ fn compiletime_ops_of_floats_doubles_and_strings_fold() {
     let double = "import scala.compiletime.ops.double.*\nobject Test {\n  summon[2.0 + 3.0 =:= 6.0 - 1.0]\n  \
                   summon[1763.0 =:= 41.0 * 43.0]\n}\n";
     let float = "import scala.compiletime.ops.float.*\nobject Test {\n  summon[2.0f + 3.0f =:= 6.0f - 1.0f]\n  \
-                 summon[1.0f + Float <:< Float]\n}\n";
+                 summon[1.0f + Float <:< Float]\n  summon[ToDouble[2.0f] =:= 2.0]\n}\n";
     let string = "import scala.compiletime.ops.string.*\nobject Test {\n  summon[Length[\"ab\"] =:= 2]\n  \
                   summon[CharAt[\"ab\", 1] =:= 'b']\n  summon[Substring[\"abc\", 1, 3] =:= \"bc\"]\n  \
                   summon[\"a\" + \"b\" =:= \"ab\"]\n}\n";
