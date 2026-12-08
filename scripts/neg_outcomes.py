@@ -5,7 +5,8 @@ without a position; `// anypos-error`: anywhere), as dotty's test runner require
 with errors only at markers, but fewer; `errors elsewhere`; `refused` for a construct scivolo-jvm
 does not support; `accepted`; `skipped` for an option or a `//> using` directive scivolo-jvm does
 not take, warnings as errors or another compiler's source; `crashed`; `timeout` (over the time
-limit, or out of memory).
+limit, or out of memory). An accepted test listed in tests/neg-oracle/accepted.tsv gets the outcome
+of its row there (LISTED), its reason as detail.
 """
 import collections
 import re
@@ -19,6 +20,7 @@ FATAL = "the typer does not support warnings under -Werror or -Wconf"
 OUT_OF_MEMORY = "Out of heap space"
 NO_OPTION = re.compile(r"the typer does not support (option `.*`|`//> using .*`)")
 COMPARED_DETAILS = ("missing errors", "errors elsewhere")
+LISTED = ("missing warning error", "deferred", "dotty limit")
 
 
 class Compiled(NamedTuple):
@@ -108,9 +110,38 @@ def classify(expected, runs):
     return "passed", ""
 
 
+def relabel(rows, listed):
+    """Gives each accepted test of `rows` with a row (outcome, reason) in `listed` that outcome and
+    the reason as detail; returns the tests of `rows` still accepted and the listed tests of `rows`
+    that are not accepted."""
+    stale = sorted(n for n in listed.keys() & rows.keys() if rows[n][0] != "accepted")
+    for n in listed.keys() & rows.keys() - set(stale):
+        rows[n] = listed[n]
+    return sorted(n for n, (o, _) in rows.items() if o == "accepted"), stale
+
+
+def refusing_phase(outcome, detail):
+    """The phase that refused a `refused` test with `detail`, as its refusal names it (`typer`,
+    `lowering`, `JVM backend`), `other` for another text; empty for another outcome."""
+    if outcome != "refused":
+        return ""
+    m = re.match(r"the (.+?) does not support ", detail)
+    return m[1] if m else "other"
+
+
+def results_tsv(rows):
+    """The text of results.tsv: test, outcome, detail and refusing phase of each of `rows`."""
+    return "".join(f"{n}\t{o}\t{d}\t{refusing_phase(o, d)}\n" for n, (o, d) in sorted(rows.items()))
+
+
+def refusal_counts(rows):
+    """Counts the refused tests of `rows` by (refusing phase, refusal text)."""
+    return collections.Counter((refusing_phase(o, d), d) for o, d in rows.values() if o == "refused")
+
+
 def baseline_rows(text):
     """The (outcome, detail) of each test of a results.tsv `text` by name."""
-    return {name: (outcome, detail) for name, outcome, detail in (l.split("\t") for l in text.splitlines() if l)}
+    return {name: (outcome, detail) for name, outcome, detail, *_ in (l.split("\t") for l in text.splitlines() if l)}
 
 
 def compared(row):

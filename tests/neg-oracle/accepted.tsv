@@ -1,19 +1,19 @@
-adhoc-extension	#110 warnings as errors
-cc-fresh-levels.scala	#45 capture checking
-i12188	#110 warnings as errors
-i13946	#110 warnings as errors
-i15474b.scala	#110 warnings as errors
-i16876	#110 warnings as errors
-i17132.min.scala	#567 dotty's limits
-i17612b	#110 warnings as errors
-i17613b	#110 warnings as errors
-i20245	#567 dotty's limits
-i25095.scala	#110 warnings as errors
-i25548.scala	#110 warnings as errors
-i25571.scala	#110 warnings as errors
-i25644.scala	#45 capture checking
-i4385.scala	#567 dotty's limits
-impl-conv	#110 warnings as errors
-infer-union-warning-id.scala	#110 warnings as errors
-localReaches.scala	#45 capture checking
-mixed_cc	#45 capture checking
+adhoc-extension	missing warning error	#110 warnings as errors
+cc-fresh-levels.scala	deferred	#45 capture checking
+i12188	missing warning error	#110 warnings as errors
+i13946	missing warning error	#110 warnings as errors
+i15474b.scala	missing warning error	#110 warnings as errors
+i16876	missing warning error	#110 warnings as errors
+i17132.min.scala	dotty limit	#567 Recursion limit exceeded, open
+i17612b	missing warning error	#110 warnings as errors
+i17613b	missing warning error	#110 warnings as errors
+i20245	dotty limit	#567 E046 cyclic reference, open
+i25095.scala	missing warning error	#110 warnings as errors
+i25548.scala	missing warning error	#110 warnings as errors
+i25571.scala	missing warning error	#110 warnings as errors
+i25644.scala	deferred	#45 capture checking
+i4385.scala	dotty limit	#567 Recursion limit exceeded, open
+impl-conv	missing warning error	#110 warnings as errors
+infer-union-warning-id.scala	missing warning error	#110 warnings as errors
+localReaches.scala	deferred	#45 capture checking
+mixed_cc	deferred	#45 capture checking

@@ -7,10 +7,12 @@ A test is a file, or a directory compiled group by group, each group seeing the 
 before it. Its outcome is one of neg_outcomes.py; a test over TIMEOUT s runs once more after the
 others unless tests/neg-oracle/neg.tsv has it as `timeout`.
 
-Writes the rows (test, outcome, detail) to tmp/neg-oracle/results.tsv, with FILTER those of the
-tests whose names contain it. Fails on an accepted test without a row (test, reason) in
-tests/neg-oracle/accepted.tsv and, without FILTER, on a test whose outcome, or the missing errors or
-the first error elsewhere, differs from tests/neg-oracle/neg.tsv.
+Writes the rows (test, outcome, detail, refusing phase) to tmp/neg-oracle/results.tsv, with FILTER
+those of the tests whose names contain it, and the refused tests counted by phase and refusal text
+to tmp/neg-oracle/refusals.tsv. A row (test, outcome, reason) of tests/neg-oracle/accepted.tsv gives
+an accepted test its outcome. Fails on an accepted test without a row there, on a row whose test is
+not accepted and, without FILTER, on a test whose outcome, or the missing errors or the first error
+elsewhere, differs from tests/neg-oracle/neg.tsv.
 """
 import collections
 import concurrent.futures
@@ -23,7 +25,8 @@ import time
 from pathlib import Path
 
 from dotty_sources import OTHER_COMPILER, ROOT, group, run, shared
-from neg_outcomes import Compiled, baseline_rows, changed, classify, markers, problems, timed_out
+from neg_outcomes import (LISTED, Compiled, baseline_rows, changed, classify, markers, problems, refusal_counts,
+                          relabel, results_tsv, timed_out)
 
 TESTS = shared("ref/dotty") / "tests/neg"
 SCIVOLO_JVM = ROOT / "target/release/scivolo-jvm"
@@ -77,9 +80,12 @@ def one(path):
     return classify(expected, runs)
 
 
-def accepted_reasons():
-    """The reasons of the accepted tests by name."""
-    return dict(l.split("\t") for l in ACCEPTED.read_text().splitlines() if l)
+def listed_outcomes():
+    """The (outcome, reason) of the accepted tests listed in ACCEPTED by name."""
+    rows = [l.split("\t") for l in ACCEPTED.read_text().splitlines() if l]
+    if bad := [name for name, outcome, _ in rows if outcome not in LISTED]:
+        sys.exit(f"{ACCEPTED.relative_to(ROOT)}: an outcome other than {', '.join(LISTED)}: {' '.join(bad)}")
+    return {name: (outcome, reason) for name, outcome, reason in rows}
 
 
 def main(filter_):
@@ -93,15 +99,20 @@ def main(filter_):
         rows = dict(zip((p.name for p in paths), pool.map(one, paths)))
         again = [p for p in paths if p.name in timed_out(rows, before)]
         rows.update(zip((p.name for p in again), pool.map(one, again)))
-    (WORK / "results.tsv").write_text("".join(f"{n}\t{o}\t{d}\n" for n, (o, d) in sorted(rows.items())))
+    unlisted, stale = relabel(rows, listed_outcomes())
+    (WORK / "results.tsv").write_text(results_tsv(rows))
+    refusals = refusal_counts(rows)
+    (WORK / "refusals.tsv").write_text("".join(f"{n}\t{p}\t{t}\n" for (p, t), n in refusals.most_common()))
 
     counts = collections.Counter(o for o, _ in rows.values())
     print(*(f"{n:5} {o}" for o, n in counts.most_common()), sep="\n")
+    phases = sum((collections.Counter({p: n}) for (p, _), n in refusals.items()), collections.Counter())
+    print(*(f"{n:5} refused by {p}" for p, n in phases.most_common()), sep="\n")
     print(f"{len(rows):5} tests in {time.monotonic() - start:.0f} s")
-    reasons = accepted_reasons()
-    unlisted = sorted(n for n, (o, _) in rows.items() if o == "accepted" and n not in reasons)
     if unlisted:
         sys.exit(f"accepted without a row in {ACCEPTED.relative_to(ROOT)}: " + " ".join(unlisted))
+    if stale:
+        sys.exit(f"not accepted, remove their rows from {ACCEPTED.relative_to(ROOT)}: " + " ".join(stale))
     if not filter_ and (diffs := changed(rows, before)):
         sys.exit(f"results other than in {BASELINE.relative_to(ROOT)} (re-record it from "
                  f"{(WORK / 'results.tsv').relative_to(ROOT)}):\n" + "\n".join(diffs))
