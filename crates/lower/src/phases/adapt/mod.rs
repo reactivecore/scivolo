@@ -151,8 +151,8 @@ fn adapt_plain(l: &mut Lower, t: TNodeId, from: &Erased, pt: &Erased) -> TNodeId
         (Erased::Prim(a), Erased::Prim(b)) if a != b => match primitive_conversion(l, t, *a, *b) {
             Some(select) => applied_to_none(l, select),
             None => {
-                let from = crate::definitions::primitive_class_name(*a).unwrap_or_default();
-                failed_conversion(l, t, from.trim_start_matches("scala."), *b)
+                let from = tasty::defn::PrimitiveClass::of_letter(*a).map_or("", |p| p.name);
+                failed_conversion(l, t, from, *b)
             }
         },
         (Erased::Class(_), Erased::Prim(c)) => match l.primitive(*c) {

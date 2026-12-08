@@ -29,7 +29,7 @@ pub use attributed::position;
 pub use codegen::names::{mapped as jdk_class_name, unmapped as jdk_class_source_name};
 pub use compile::{Refusal, compile, compile_with, lower};
 use definitions::Definitions;
-pub use definitions::{Known, boxed_class};
+pub use definitions::Known;
 pub use from_tasty::{Compiled, FromTasty, MacroCalls, SourcedMacros};
 pub use isolated::{FileRefusal, Isolated, compile_isolated, compile_sources_isolated, copied};
 pub use options::{Options, UNSUPPORTED_FATAL_WARNINGS, UNSUPPORTED_JAVA_OUTPUT_VERSION, with_deprecations};

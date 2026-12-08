@@ -5,7 +5,7 @@
 use super::binding::binding;
 use super::proven::{class_literal, enclosing_class, proven_lookup};
 use super::trees::{cast, class_of, widened};
-use crate::definitions::{NativeVarHandles, PRIMITIVES, type_ref};
+use crate::definitions::{NativeVarHandles, type_ref};
 use crate::phases::lazy_trees;
 use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
@@ -94,10 +94,7 @@ pub fn rewrite(
 
     let binding = binding(l, defs, owner, target, &name);
     let mut args = vec![binding, class_of(l, target)];
-    let factory = match erased(l, field_type) {
-        Erased::Prim(c) => PRIMITIVES.iter().find(|&&(_, p)| p == c).map(|&(n, _)| n),
-        _ => None,
-    };
+    let factory = erased(l, field_type).primitive_class().map(|p| p.name);
     if factory.is_none() {
         args.push(class_of(l, field_type));
     }

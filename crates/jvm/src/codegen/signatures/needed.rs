@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/backend/jvm/GenericSignatures.scala
 //! Whether a member may need a generic signature.
 
-use tasty::{Kind, PRIMITIVE_VALUE_CLASSES, SymbolId, Type, TypeId, Universe};
+use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 /// Whether `t` names more than `Any`, `AnyRef`, `String` and primitive classes, also as the upper
 /// bound of a type parameter or member (dotty's `mayNeedSignature`); a by-name parameter is a
@@ -10,7 +10,7 @@ use tasty::{Kind, PRIMITIVE_VALUE_CLASSES, SymbolId, Type, TypeId, Universe};
 /// than a primitive class, such as `AnyRef` or `Predef.String`, names more.
 pub fn may_need(u: &mut Universe, t: TypeId, aliased: bool) -> bool {
     const PLAIN: [&str; 3] = ["scala.Any", "java.lang.Object", "java.lang.String"];
-    let primitive = |u: &Universe, c| PRIMITIVE_VALUE_CLASSES.contains(&u.full_name(c).as_str());
+    let primitive = |u: &Universe, c| u.is_primitive_value_class(c);
     let declared = t;
     let t = u.dealias_opaque(t);
     let class = match *u.ty(t) {

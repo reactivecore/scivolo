@@ -3,7 +3,7 @@
 //! Boxing an unboxed box as the box itself (dotty's `safelyRemovableUnboxArg`).
 
 use crate::Lower;
-use crate::definitions::boxed_class;
+use tasty::defn::PrimitiveClass;
 use typer::tpd::{TNodeId, Tree};
 
 /// The argument of `t` if `t` unboxes a value whose class is a box class.
@@ -13,6 +13,6 @@ pub fn removable_unbox_arg(l: &mut Lower, t: TNodeId) -> Option<TNodeId> {
     let &[arg] = l.tpd.items(args) else { return None };
     let widened = l.u.widen(l.tpd.tpe(arg));
     let name = l.u.class_symbol(widened).map(|c| l.u.full_name(c))?;
-    let boxed = "zcbsijfd".chars().filter_map(boxed_class).any(|b| b == name);
-    (boxed || name == "scala.runtime.BoxedUnit").then_some(arg)
+    let boxed = PrimitiveClass::of_boxed(&name).is_some();
+    (boxed || name == tasty::defn::BOXED_UNIT).then_some(arg)
 }

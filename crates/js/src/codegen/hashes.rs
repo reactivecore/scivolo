@@ -46,6 +46,6 @@ impl Gen<'_, '_> {
     fn primitive_class(&mut self, t: TNodeId) -> Option<char> {
         let tpe = self.l.u.widen(self.l.tpd.tpe(t));
         let class = self.l.u.class_symbol(tpe).filter(|_| self.l.u.dealias(tpe) == tpe)?;
-        "jdf".chars().find(|&c| self.l.primitive(c).is_some_and(|p| p.class == class))
+        self.l.u.primitive_class(class).map(|p| p.letter)
     }
 }
