@@ -111,9 +111,16 @@ impl Extractor<'_> {
     }
 
     /// Determines the span of the name of definition `t` of `sym`: at its point, empty if it is
-    /// synthetic; `this` for a constructor (dotty's `NamedDefTree.nameSpan`).
+    /// synthetic; `this` for a constructor; of a pattern variable at its start, also if synthetic
+    /// (dotty's `NamedDefTree.nameSpan`, `Bind.nameSpan`).
     pub fn name_span(&self, t: TNodeId, sym: SymbolId) -> Span {
         let span = self.tpd.span(t);
+        if let Tree::Bind { name, .. } = *self.tpd.tree(t)
+            && span.exists()
+        {
+            let end = span.start() + self.names.text(name.name).len() as u32;
+            return Span::new(span.start(), end, span.start());
+        }
         let point = span.point();
         if !span.exists() || span.is_synthetic() || self.u.symbol(sym).flags.has(SYNTHETIC) {
             return if span.exists() { Span::new(point, point, point) } else { span };
