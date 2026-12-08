@@ -5,6 +5,7 @@ use crate::semanticdb::proto::Message;
 use crate::semanticdb::scopes::{LinkMode, Linked};
 use crate::semanticdb::symbols::{SymbolNames, is_global, quoted};
 use crate::semanticdb::types::{SemanticTypes, Unsupported};
+use crate::typer::bean_properties::is_bean_accessor;
 use crate::typer::constructor_proxies::needs_constructor_proxies;
 use names::nme;
 use tasty::tags::{EXPORTED, FIELDaccessor, PARAMsetter};
@@ -68,14 +69,15 @@ fn class_decls(u: &mut Universe, class: SymbolId) -> Vec<Decl> {
     out
 }
 
-/// Lists the declarations of class `class` the compiler has, in dotty's order.
+/// Lists the declarations of class `class` the compiler has, in dotty's order, without the bean
+/// accessors dotty adds after the typer.
 fn real_decls(u: &Universe, class: SymbolId) -> Vec<SymbolId> {
     let mut decls: Vec<SymbolId> = u
         .symbol(class)
         .decls
         .iter()
         .copied()
-        .filter(|&d| !u.symbol(d).name.starts_with(nme::LOCAL_DUMMY_PREFIX))
+        .filter(|&d| !u.symbol(d).name.starts_with(nme::LOCAL_DUMMY_PREFIX) && !is_bean_accessor(u, d))
         .collect();
     let Some(at) = decls.iter().position(|&d| u.symbol(d).name == nme::CONSTRUCTOR) else { return decls };
     let primary = decls.remove(at);

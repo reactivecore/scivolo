@@ -98,7 +98,7 @@ impl Extractor<'_> {
             Some(sym),
         ) = (tpd.tree(t), tpd.sym(t))
         {
-            self.definition_annotations(sym);
+            self.definition_annotations_of(t, sym);
         }
         match *tpd.tree(t) {
             Tree::PackageDef { pid, stats } => {
