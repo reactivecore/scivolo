@@ -672,7 +672,7 @@ i1708b.scala	passed
 i17121.scala	refused	the typer does not support match type pattern outside the subset	typer
 i17122.scala	passed		
 i17123.scala	refused	the typer does not support method value	typer
-i17132.min.scala	dotty limit	#567 Recursion limit exceeded, open	
+i17132.min.scala	refused	the typer does not support match type reduction over the reduction budget	typer
 i17132.scala	refused	the lowering does not support match type reduction over the reduction budget	lowering
 i17149.scala	refused	the typer does not support no implicit argument	typer
 i1716.scala	passed		

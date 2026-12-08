@@ -113,6 +113,12 @@ impl Universe {
         c == base || self.linearized(c).contains(&base)
     }
 
+    /// Tells whether class `c` derives from `base` or may once its parents, being typed, are
+    /// known (dotty's `mayDeriveFrom`).
+    pub fn may_derive_from(&mut self, c: SymbolId, base: SymbolId) -> bool {
+        self.completing_parents.contains(&c) || self.derives_from(c, base)
+    }
+
     /// The members of class `c` named `name` that `keep` accepts: those of the first class in its
     /// linearization, `c` even while it is computed, that declares any, private inherited ones out.
     pub fn member_where(

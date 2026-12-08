@@ -4,7 +4,6 @@ i12188	missing warning error	#110 warnings as errors
 i13946	missing warning error	#110 warnings as errors
 i15474b.scala	missing warning error	#110 warnings as errors
 i16876	missing warning error	#110 warnings as errors
-i17132.min.scala	dotty limit	#567 Recursion limit exceeded, open
 i17612b	missing warning error	#110 warnings as errors
 i17613b	missing warning error	#110 warnings as errors
 i20245	dotty limit	docs/upstream-bugs.md 65: E046 only when recompiled alone (case 3)
