@@ -52,7 +52,8 @@ impl UnapplyPattern {
         let mut app = t.build().apply(unapp, &[dummy], result, span);
         let mut implicits = Vec::new();
         loop {
-            let applied = t.implicit_clause_applied(app, self.ctx.with_mode(Mode::NONE))?;
+            let applied =
+                t.implicit_clause_applied(app, super::super::Pt::Any, self.ctx.with_mode(Mode::NONE))?;
             let T::Apply { fun, args } = *t.tpd.tree(applied) else {
                 return Err(Refusal::gap("extractor with implicits"));
             };

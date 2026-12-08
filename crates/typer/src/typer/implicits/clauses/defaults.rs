@@ -3,7 +3,7 @@
 //! Implicit clauses whose missing arguments are left to defaults (the fallback of dotty's
 //! `addImplicitArgs` in `adaptNoArgsImplicitMethod`).
 
-use super::super::super::{Pt, Typer};
+use super::super::super::Typer;
 use super::super::synthesis::SYNTHESIZED;
 use super::ImplicitClause;
 use crate::tpd::TNodeId;
@@ -43,6 +43,6 @@ impl ImplicitClause {
         let app = t.ast.node(Tree::Apply { fun, args });
         t.ast.with_span(app, span);
         t.ast.add_attrs(app, Attrs::USING_APPLY);
-        t.typed(app, Pt::Any, self.ctx)
+        t.typed(app, self.pt, self.ctx)
     }
 }

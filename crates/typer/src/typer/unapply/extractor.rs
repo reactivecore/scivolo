@@ -95,7 +95,8 @@ impl UnapplyPattern {
             if t.u.method(info).is_none_or(|m| !m.implicit) {
                 return Ok(unapp);
             }
-            unapp = t.implicit_clause_applied(unapp, self.ctx.with_mode(Mode::NONE))?;
+            unapp =
+                t.implicit_clause_applied(unapp, super::super::Pt::Any, self.ctx.with_mode(Mode::NONE))?;
         }
     }
 }
