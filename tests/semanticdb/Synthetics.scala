@@ -63,6 +63,7 @@ object Synthetics:
   val str = s"value ${xs.head}"
   val zipped = xs.zip(ys).toMap
   transparent inline def applied(f: Int => Int): Int = f(List(1).head)
+  transparent inline def ascribed: Int = (Option(2).get: Int)
   inline def kept(f: Int => Int): Int = f(Option(1).get)
   def named[A](a: A, b: Int = 0): A = a
   val n = named(a = 1, b = 2)

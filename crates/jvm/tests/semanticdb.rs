@@ -78,6 +78,10 @@ fn semanticdb_headers_symbols_occurrences_and_synthetics_are_dotty_s() {
         "tests/semanticdb/Signatures.scala",
         "tests/semanticdb/Proxies.scala",
         "tests/semanticdb/Synthetics.scala",
+        "tests/semanticdb/InlineBodies.scala",
+        "tests/semanticdb/BeanProperties.scala",
+        "tests/semanticdb/MatchTypes.scala",
+        "tests/semanticdb/SequenceWildcards.scala",
     ];
     let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
         .current_dir(&root)

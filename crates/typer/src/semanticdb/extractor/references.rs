@@ -6,6 +6,7 @@ use super::excluded::{excluded_def_or_use, excluded_qualifier};
 use super::{Extractor, has_length};
 use crate::semanticdb::occurrences::REFERENCE;
 use crate::tpd::{List, TNodeId, Tree};
+use crate::typer::bean_properties::is_bean_accessor;
 use names::name_kinds::SETTER_SUFFIX;
 use names::nme;
 use syntax::ast::{Span, TName};
@@ -20,9 +21,11 @@ const ANNOTATION_PACKAGE: &str = "scala.annotation";
 const ANNOTATION: &str = "Annotation";
 
 impl Extractor<'_> {
-    /// Records the reference of identifier `t`, named `name`, unless it is a wildcard.
+    /// Records the reference of identifier `t`, named `name`, unless it is a term wildcard; a type
+    /// wildcard of a pattern stands for `Any`.
     pub fn ident(&mut self, t: TNodeId, name: TName) {
-        let Some(sym) = self.tpd.sym(t).filter(|_| self.names.text(name.name) != nme::WILDCARD) else {
+        let wildcard = !name.is_type && self.names.text(name.name) == nme::WILDCARD;
+        let Some(sym) = self.tpd.sym(t).filter(|_| !wildcard) else {
             return;
         };
         if let Some(sym) = self.class_type_param(sym) {
@@ -92,6 +95,25 @@ impl Extractor<'_> {
         }
     }
 
+    /// Finds the references and synthetics in the body of definition `t` of `sym` if it is a
+    /// `transparent inline` method and the body no type ascription, then in its annotations (dotty's `traverseAnnotsOfDefinition`, whose first
+    /// annotation is such a method's body); none in a bean accessor, which dotty adds later.
+    pub fn definition_annotations_of(&mut self, t: TNodeId, sym: SymbolId) {
+        if is_bean_accessor(self.u, sym) {
+            return;
+        }
+        let flags = self.u.symbol(sym).flags;
+        if let Tree::DefDef { rhs: Some(rhs), .. } = *self.tpd.tree(t)
+            && flags.has(INLINE)
+            && flags.has(TRANSPARENT)
+            && has_length(self.tpd.span(rhs))
+            && !matches!(self.tpd.tree(rhs), Tree::Typed { .. })
+        {
+            self.traverse(rhs);
+        }
+        self.definition_annotations(sym);
+    }
+
     /// Finds the references in the annotations of definition `sym` written in the source
     /// (dotty's `traverseAnnotsOfDefinition`).
     pub fn definition_annotations(&mut self, sym: SymbolId) {
@@ -100,17 +122,6 @@ impl Extractor<'_> {
             if has_length(tpd.span(annot)) && !matches!(tpd.tree(annot), Tree::Typed { .. }) {
                 self.traverse(annot);
             }
-        }
-    }
-
-    /// Finds the references and synthetics in the body of transparent inline method `t`, which
-    /// dotty traverses as the method's body annotation too.
-    pub fn inline_body(&mut self, t: TNodeId, sym: SymbolId) {
-        let Tree::DefDef { rhs: Some(rhs), .. } = *self.tpd.tree(t) else { return };
-        let flags = self.u.symbol(sym).flags;
-        let body = has_length(self.tpd.span(rhs)) && !matches!(self.tpd.tree(rhs), Tree::Typed { .. });
-        if flags.has(INLINE) && flags.has(TRANSPARENT) && body {
-            self.traverse(rhs);
         }
     }
 
