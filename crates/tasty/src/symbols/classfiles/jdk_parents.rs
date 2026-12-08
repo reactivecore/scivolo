@@ -1,6 +1,6 @@
 //! The parents of the library's JDK classes as the JDK's class files give them.
 
-use super::super::{SymbolId, Universe};
+use super::super::{Kind, SymbolId, Universe, module_class_name};
 use super::javalib::library_owners;
 use super::signatures::{Sig, cooked};
 use crate::types::{Type, TypeId};
@@ -44,6 +44,9 @@ impl Universe {
             return;
         };
         if self.jdk_bases(&info) == self.library_bases(parents) {
+            for p in parents.iter_mut() {
+                *p = self.map_type(*p, &mut nested_jdk_class_ref);
+            }
             return;
         }
         if let Some(jdk) = jdk_parents(self, c, &info) {
@@ -133,6 +136,20 @@ impl Universe {
         }
         bases
     }
+}
+
+/// Rewrites reference `t` to a class nested in an object, `O.C`, as a member of `O`'s module class
+/// if `C` has a JDK class file, as dotty's `sigToType` reads `O$C`; none for other types.
+fn nested_jdk_class_ref(u: &mut Universe, t: TypeId) -> Option<TypeId> {
+    let Type::TypeRef(prefix, name) = *u.ty(t) else { return None };
+    let Type::TermRef(outer, object) = *u.ty(prefix) else { return None };
+    u.resolve_ref(prefix).filter(|&o| u.is_module(o))?;
+    let class = u.resolve_ref(t).filter(|&c| u.symbol(c).kind == Kind::Class)?;
+    u.jdk_class_of(class)?;
+    let module_class = module_class_name(u.types.name(object));
+    let module_class = u.types.intern_name(&module_class);
+    let prefix = u.types.intern(Type::TypeRef(outer, module_class));
+    Some(u.types.intern(Type::TypeRef(prefix, name)))
 }
 
 /// The parents of library class `c` as its JDK class file `info` declares them, the class file's
