@@ -18,8 +18,6 @@ const MANIFEST_FACTORY: &str = "scala.reflect.ManifestFactory";
 /// Why a manifest is not synthesized when its factory is missing.
 const NO_FACTORY: Refusal = Refusal::gap("ManifestFactory");
 
-const PRIMITIVES: [&str; 9] = ["Byte", "Short", "Char", "Int", "Long", "Float", "Double", "Boolean", "Unit"];
-
 /// The manifest asked for: a `Manifest`, an `OptManifest`, or the `ClassManifest` of an array
 /// element of an `OptManifest`.
 #[derive(Clone, Copy, PartialEq)]
@@ -95,10 +93,9 @@ impl Synthesizer {
             return Ok(None);
         }
         let name = class.map(|c| t.u.full_name(c)).unwrap_or_default();
+        let primitive = class.is_some_and(|c| t.u.is_primitive_value_class(c));
         let special = match name.strip_prefix("scala.") {
-            Some(n) if PRIMITIVES.contains(&n) || ["Any", "AnyVal", "Null", "Nothing"].contains(&n) => {
-                Some(n)
-            }
+            Some(n) if primitive || ["Any", "AnyVal", "Null", "Nothing"].contains(&n) => Some(n),
             _ if name == "java.lang.Object" => Some("Object"),
             _ => None,
         };

@@ -13,19 +13,6 @@ pub const COMPILETIME_OPS: &str = "scala.compiletime.ops.";
 /// The annotation that makes a member public in the binary, for inline code to call.
 pub const PUBLIC_IN_BINARY: &str = "scala.annotation.publicInBinary";
 
-/// The primitive value classes with the classes that box their values.
-pub const BOXED: [(&str, &str); 9] = [
-    ("scala.Byte", "java.lang.Byte"),
-    ("scala.Short", "java.lang.Short"),
-    ("scala.Char", "java.lang.Character"),
-    ("scala.Int", "java.lang.Integer"),
-    ("scala.Long", "java.lang.Long"),
-    ("scala.Float", "java.lang.Float"),
-    ("scala.Double", "java.lang.Double"),
-    ("scala.Boolean", "java.lang.Boolean"),
-    ("scala.Unit", "scala.runtime.BoxedUnit"),
-];
-
 /// The prefix of references to members of `owner`: a package, or the `this` of a class.
 pub fn owner_prefix(u: &mut Universe, owner: SymbolId) -> TypeId {
     match u.symbol(owner).kind {

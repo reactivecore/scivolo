@@ -3,9 +3,11 @@
 //! The well-known symbols (dotty's `defn`) and the full names of the library symbols referred to
 //! by name.
 
+mod primitives;
 mod stand_ins;
 mod table;
 
+pub use primitives::{PrimitiveClass, UNIT_NAME};
 pub use table::Defn;
 
 /// The largest arity of a `TupleN` class (dotty's `MaxTupleArity`).

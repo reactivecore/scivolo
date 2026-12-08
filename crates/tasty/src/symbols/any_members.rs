@@ -5,6 +5,7 @@
 //! `Any`'s are hidden, and `java.lang.String`.
 
 use super::builtin::synthetic;
+use super::defn::{PrimitiveClass, UNIT_NAME};
 use super::{Kind, SymbolId, Universe};
 use crate::tags::{ARTIFACT, FINAL, INFIX, PROTECTED, STABLE};
 use crate::types::{Type, TypeId};
@@ -39,10 +40,9 @@ impl Universe {
     pub fn is_known_pure_op(&self, m: SymbolId) -> bool {
         let Some(owner) = self.symbol(m).owner else { return false };
         let name = self.symbol(m).name.as_str();
-        let full = self.full_name(owner);
         let builtins = self.defn();
-        crate::PRIMITIVE_VALUE_CLASSES.contains(&full.as_str())
-            || full == "java.lang.String"
+        self.is_primitive_value_class(owner)
+            || owner == builtins.string
             || owner == builtins.any && PURE_ANY_METHODS.contains(&name)
             || owner == builtins.object && matches!(name, nme::REF_EQ | nme::REF_NE)
     }
@@ -71,8 +71,8 @@ impl Universe {
 /// Enters the members of `any` and `object`, and `String`'s `+`; `object`'s TASTy, if loaded,
 /// keeps its members but those `Any` declares.
 pub fn enter(u: &mut Universe, any: SymbolId, object: SymbolId) {
-    let boolean = class_type(u, "scala", "Boolean");
-    let int = class_type(u, "scala", "Int");
+    let boolean = class_type(u, "scala", PrimitiveClass::BOOLEAN.name);
+    let int = class_type(u, "scala", PrimitiveClass::INT.name);
     let string = class_type(u, "java.lang", "String");
     let object_type = u.types.intern(Type::Sym(None, object));
     method(u, any, nme::EQ, &[(nme::X_0, ANY)], boolean, &[FINAL]);
@@ -135,7 +135,8 @@ fn stand_in_object_members(u: &mut Universe, object: SymbolId) {
         let name = u.types.intern_name(name);
         u.types.intern(Type::TypeRef(scala, name))
     };
-    let (unit, long, int) = (scala_type("Unit"), scala_type("Long"), scala_type("Int"));
+    let (unit, long, int) =
+        (scala_type(UNIT_NAME), scala_type(PrimitiveClass::LONG.name), scala_type(PrimitiveClass::INT.name));
     method(u, object, nme::CONSTRUCTOR, &[], unit, &[]);
     method(u, object, nme::FINALIZE, &[], unit, &[PROTECTED]);
     method(u, object, NOTIFY, &[], unit, &[FINAL]);

@@ -14,9 +14,6 @@ use tasty::defn::{ARRAY, OBJECT};
 const NOT_RUNTIME: [&str; 6] =
     ["scala.Any", "scala.AnyVal", "scala.Matchable", "scala.Nothing", "scala.Null", "scala.Singleton"];
 
-/// The primitive classes, each wrapped by its own `wrapXArray`.
-const PRIMITIVES: [&str; 9] = ["Boolean", "Byte", "Char", "Short", "Int", "Long", "Float", "Double", "Unit"];
-
 impl Inlining<'_> {
     /// Determines the argument a proxy binds for inline argument `arg`, `seq*` of type
     /// `<repeated>[T]`, and its type: of an array `seq`, `seq` wrapped in the `ScalaRunTime`
@@ -61,10 +58,10 @@ impl Inlining<'_> {
     /// `wrapArrayMethodName`).
     fn wrapper(&mut self, elem: TypeId) -> (bool, String) {
         let Some(class) = self.u.class_symbol(elem) else { return (true, nme::GENERIC_WRAP_ARRAY.into()) };
-        let name = self.u.full_name(class);
-        if let Some(p) = name.strip_prefix("scala.").filter(|p| PRIMITIVES.contains(p)) {
-            return (false, format!("wrap{p}Array"));
+        if self.u.is_primitive_value_class(class) {
+            return (false, format!("wrap{}Array", self.u.symbol(class).name));
         }
+        let name = self.u.full_name(class);
         let object = self.u.class_ref(OBJECT);
         let object = self.u.class_symbol(object).expect("class Object");
         let reference = self.u.derives_from(class, object) && !NOT_RUNTIME.contains(&name.as_str());
