@@ -34,11 +34,11 @@ pub fn by_source(shown: &Diagnostics, sources: &Sources) -> Vec<Vec<Diagnostic>>
         let Some(point) = d.offset else { continue };
         let i = sources.index(point);
         let (base, file) = sources.files()[i];
-        if d.end - base > file.len() {
+        if d.start < base || d.end > base + file.len() {
             continue;
         }
         let mut moved = d.clone();
-        moved.moved(|o| o - base);
+        moved.moved(|o| o.saturating_sub(base));
         out[i].push(moved);
     }
     out
