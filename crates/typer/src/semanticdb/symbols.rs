@@ -29,12 +29,15 @@ pub struct SymbolNames {
     at_offset: FxHashMap<u32, Vec<SymbolId>>,
     /// The self symbols of classes, local symbols whatever their owner.
     selves: FxHashSet<SymbolId>,
+    /// The start of the definitions named without a start, as primary constructors.
+    starts: FxHashMap<SymbolId, u32>,
 }
 
 impl SymbolNames {
-    /// Starts the names of a document whose classes have the self symbols `selves`.
-    pub fn new(selves: impl IntoIterator<Item = SymbolId>) -> SymbolNames {
-        SymbolNames { selves: selves.into_iter().collect(), ..SymbolNames::default() }
+    /// Starts the names of a document whose classes have the self symbols `selves` and whose
+    /// symbols named without a start have the starts `starts`.
+    pub fn new(selves: impl IntoIterator<Item = SymbolId>, starts: FxHashMap<SymbolId, u32>) -> SymbolNames {
+        SymbolNames { selves: selves.into_iter().collect(), starts, ..SymbolNames::default() }
     }
 
     /// Names `sym`, whose definition starts at offset `start` if known: a global symbol by its
@@ -97,6 +100,7 @@ impl SymbolNames {
         if let Some(&i) = self.locals.get(&sym) {
             return i;
         }
+        let start = start.or_else(|| self.starts.get(&sym).copied());
         let name = &u.symbol(sym).name;
         let same = start.and_then(|p| self.at_offset.get(&p)?.iter().find(|&&s| u.symbol(s).name == *name));
         if let Some(i) = same.and_then(|s| self.locals.get(s)) {
