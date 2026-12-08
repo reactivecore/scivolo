@@ -32,7 +32,7 @@ impl Inlining<'_> {
             elems.push(match summon {
                 true => {
                     let at = self.tpd.span(targ).start_pos();
-                    self.summon(t, at)?.ok_or((span, NOT_FOUND))?
+                    self.summon(t, at)?.ok_or((span.focus(), NOT_FOUND))?
                 }
                 false => {
                     let value =

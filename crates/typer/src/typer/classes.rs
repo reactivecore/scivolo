@@ -138,7 +138,7 @@ impl Typer<'_> {
         }
         match self.deferred_given_impls(cls, ctx, cctx, self.ast.span(id)) {
             Ok(impls) => body.extend(impls),
-            Err(what) => return self.unsupported(id, what),
+            Err(what) => return self.unsupported_tree(self.ast.span(id).focus(), what),
         }
         let has_body = t.body.iter().any(|&s| !matches!(self.ast.tree(s), Tree::Empty));
         self.check_non_cyclic_inherited(cls, self.ast.span(id), has_body);

@@ -2,6 +2,7 @@
 //! refusal ends typing.
 
 use super::{Recorded, Typer};
+use syntax::ast::Span;
 use syntax::diag::ErrorMessageId::{self, *};
 use syntax::diag::{Message, MessageId};
 
@@ -21,6 +22,15 @@ impl DottyError {
     /// Makes the message dotty's reporter shows for the error.
     pub fn message(self) -> Message {
         Message { text: self.text.to_owned(), id: Some(self.id) }
+    }
+
+    /// Determines where dotty reports the error of a refusal at `at`: a missing implicit argument
+    /// at the end of the tree that takes it (dotty's `issueErrors`), another error at `at`.
+    fn position(self, at: Span) -> Span {
+        match self.id.code {
+            MissingImplicitArgument => at.end_pos(),
+            _ => at,
+        }
     }
 }
 
@@ -79,7 +89,7 @@ impl Typer<'_> {
             index += 1;
             match r.error {
                 Some(error) if index <= before && r.at.exists() && !r.at.is_in_other_source() => {
-                    self.error_at(r.at, error.message());
+                    self.error_at(error.position(r.at), error.message());
                     false
                 }
                 _ => true,
