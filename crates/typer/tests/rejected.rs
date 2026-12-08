@@ -4468,3 +4468,47 @@ fn implicit_searches_dotty_decides_otherwise_are_refused() {
         assert_eq!(what, refusal, "{text}");
     }
 }
+
+/// A selection of a private or missing member calls the one extension method in scope that takes
+/// the qualifier, also where its argument does not fit (E007), and does not convert the
+/// qualifier to a class whose member it fits (#776, #777); a qualifier the extension method does
+/// not take, also by name, a `using` clause before the receiver without an argument, an expected
+/// function type the call does not conform to, or several extension methods none of which fits,
+/// convert it.
+#[test]
+fn extensions_taking_the_qualifier_are_called_before_conversions() {
+    let prelude = |member: &str, extensions: &str| {
+        format!(
+            "import scala.language.implicitConversions\nclass D\nclass C({member})\nobject C:\n  \
+             given Conversion[C, Wrap] = c => Wrap(\"conv\")\nclass Wrap(s: String):\n  \
+             def name(n: Int): String = s\n{extensions}"
+        )
+    };
+    let (private, single) =
+        ("private val name: String", "extension (c: C) def name(s: String): String = \"s\"\n");
+    let call = "def run = C(\"x\").name(1)\n";
+    for text in [prelude(private, single) + call, prelude("", single) + "def run = C().name(1)\n"] {
+        let Some(typed) = typed(&text) else { return };
+        let Err(Fallback::Errors(diags)) = typed else { panic!("not rejected: {text}") };
+        let at = text.rfind("(1)").map(|i| i as u32 + 1);
+        let errors: Vec<_> = diags.unique().iter().map(|d| (d.id.map(|i| i.code as u32), d.offset)).collect();
+        assert_eq!(errors, [(Some(7), at)], "{text}");
+    }
+    let other = "extension (c: D) def name(s: String): String = \"s\"\n";
+    let overloaded = "object Exts:\n  extension (c: C) def name(s: String): String = \"s\"\n  \
+                      extension (c: C) def name(b: Boolean): String = \"b\"\nimport Exts.*\n";
+    check(
+        &[],
+        &[
+            &(prelude(private, single) + "def run = C(\"x\").name(\"a\")\n"),
+            &(prelude(private, other) + call),
+            &(prelude(private, other) + "val f: Int => String = C(\"x\").name\n"),
+            &(prelude(private, overloaded) + call),
+            &(prelude(private, single) + "val f: Int => String = C(\"x\").name\n"),
+            &(prelude("", single) + "val f: Int => String = C().name\n"),
+            &(prelude(private, "extension (using x: Long)(c: C) def name(s: String): String = \"s\"\n")
+                + call),
+            &(prelude(private, "extension (c: => D) def name(s: String): String = \"s\"\n") + call),
+        ],
+    );
+}
