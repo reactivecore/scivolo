@@ -1,8 +1,10 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/TypeEval.scala
 //! The `scala.compiletime.ops` operations on constants of `int`, `long`, `float`, `double`,
-//! `boolean` and `any` (dotty's `tryCompiletimeConstantFold`).
+//! `boolean` and `any` (dotty's `tryCompiletimeConstantFold`), the floating-point ones through
+//! `float_folds.rs`.
 
+use super::float_folds::{float_op, float_unary};
 use crate::tags::{DOUBLEconst, FALSEconst, FLOATconst, INTconst, LONGconst, TRUEconst};
 use crate::types::Type;
 use names::nme;
@@ -156,52 +158,4 @@ fn int_op(name: &str, a: i64, b: i64, width: u32) -> Option<C> {
         nme::GE => Bool(a >= b),
         _ => return None,
     })
-}
-
-/// Unary operation `name` on a floating-point value; the caller narrows a `Double` result to
-/// `Float` for `ops.float`.
-fn float_unary(name: &str, a: f64) -> Option<C> {
-    use C::*;
-    Some(match name {
-        "Abs" => Double(a.abs()),
-        "Negate" => Double(-a),
-        "ToInt" => Int(a as i32),
-        "ToLong" => Long(a as i64),
-        _ => return None,
-    })
-}
-
-/// Binary operation `name` on floating-point values, as the JVM computes it in `Double`; the
-/// caller narrows to `Float` for `ops.float`, which gives the `Float` result of the JVM.
-fn float_op(name: &str, a: f64, b: f64) -> Option<C> {
-    use C::*;
-    Some(match name {
-        nme::ADD => Double(a + b),
-        nme::MINUS => Double(a - b),
-        nme::MUL => Double(a * b),
-        nme::DIV => Double(a / b),
-        nme::MOD => Double(a % b),
-        "Min" => Double(java_min_max(a, b, true)),
-        "Max" => Double(java_min_max(a, b, false)),
-        nme::LT => Bool(a < b),
-        nme::GT => Bool(a > b),
-        nme::LE => Bool(a <= b),
-        nme::GE => Bool(a >= b),
-        _ => return None,
-    })
-}
-
-/// `Math.min` (or `Math.max`) of the JVM: NaN if either is NaN, `-0.0` below `0.0`.
-fn java_min_max(a: f64, b: f64, min: bool) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        return f64::NAN;
-    }
-    if a == b {
-        let negative = match min {
-            true => a.is_sign_negative() || b.is_sign_negative(),
-            false => a.is_sign_negative() && b.is_sign_negative(),
-        };
-        return if negative { -a.abs() } else { a.abs() };
-    }
-    if (a < b) == min { a } else { b }
 }
