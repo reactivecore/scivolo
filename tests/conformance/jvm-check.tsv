@@ -212,7 +212,7 @@ jvm/structuralnew	same
 jvm/structuralopaque	same		
 jvm/structuralpaths	same		
 jvm/structuralrecbound	same		
-jvm/structuralvalueclass	differ	structuralvalueclass$.class	upstream bug 61 (case 3)
+jvm/structuralvalueclass	same		
 jvm/subset	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/summonallmap	same		
 jvm/superaccessors	same		
