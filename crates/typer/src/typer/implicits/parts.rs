@@ -66,6 +66,12 @@ impl Parts {
                 return;
             }
         };
+        self.collect_reference(ty, tpe, prefix);
+    }
+
+    /// Adds the parts of reference `tpe` through `prefix` as `collect` does: its class, the type
+    /// of a term, the bounds of a type parameter, a match alias's right-hand side, an anchor.
+    fn collect_reference(&mut self, ty: &mut TypeOps<'_>, tpe: TypeId, prefix: Option<TypeId>) {
         let Some(sym) = ty.referenced(tpe) else {
             return self.collect_refinement_member(ty, tpe);
         };
