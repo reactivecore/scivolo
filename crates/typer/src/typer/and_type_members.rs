@@ -11,7 +11,10 @@ impl Typer<'_> {
     /// Determines which of type members `a` and `b` of intersection `site`, neither a class, a
     /// reference to the name selects (dotty's `mergeSingleDenot`): the one accessible in `ctx` if
     /// the other is not, else by `symScore` the one whose bounds lie within the other's, as both
-    /// `type Q <: Quotes` of a trait and of its self type. `None` where dotty meets both bounds.
+    /// `type Q <: Quotes` of a trait and of its self type, else by `symScore` the symbol of the
+    /// joint member, whose bounds `overriding_bounds` meets (`type A` of `Box & Other` with
+    /// `type A <: Runnable` in `Box` and `type A <: AutoCloseable` in `Other`); `None` for a
+    /// class.
     pub fn merged_type_member(
         &mut self,
         site: TypeId,
@@ -36,7 +39,10 @@ impl Typer<'_> {
         if score <= 0 && self.bounds_within(ib, ia) {
             return Some(b);
         }
-        (score >= 0 && self.bounds_within(ia, ib)).then_some(a)
+        if score >= 0 && self.bounds_within(ia, ib) {
+            return Some(a);
+        }
+        Some(if score >= 0 { a } else { b })
     }
 
     /// Whether type member info `inner` has bounds within those of `outer`.

@@ -86,7 +86,7 @@ impl Universe {
                     None => self.symbol_owner(term, wanted),
                 }
             }
-            Type::And(l, r) if let Some((name, ty)) = wanted => self.and_owner(l, r, name, ty),
+            Type::And(l, r) if let Some(wanted) = wanted => self.and_owner(prefix, (l, r), wanted),
             Type::Applied(..) => match self.dealias(prefix) {
                 d if d != prefix => self.prefix_owner(d, wanted),
                 _ => self.class_symbol(prefix),
@@ -95,13 +95,19 @@ impl Universe {
         }
     }
 
-    /// The owner of member `name` of intersection `l & r`: of the part that has it, of the part
-    /// whose member is the other's or overrides it; `None` for two unrelated members, as `A` of
-    /// `Box & Other` with `trait Box { type A }` and `trait Other { type A <: String }`.
-    fn and_owner(&mut self, l: TypeId, r: TypeId, name: NameId, ty: bool) -> Option<SymbolId> {
-        let wanted = Some((name, ty));
-        let left = self.prefix_owner(l, wanted);
-        let right = self.prefix_owner(r, wanted);
+    /// The owner of member `name` of intersection `and`, `l & r`: of the part that has it, of the
+    /// part whose member is the other's or overrides it; of two unrelated type members, as `A`
+    /// of `Box & Other` with `trait Box { type A }` and `trait Other { type A <: String }`, of
+    /// the one `joint_type_member` picks; `None` for two unrelated term members.
+    fn and_owner(
+        &mut self,
+        and: TypeId,
+        (l, r): (TypeId, TypeId),
+        wanted: (NameId, bool),
+    ) -> Option<SymbolId> {
+        let (name, ty) = wanted;
+        let left = self.prefix_owner(l, Some(wanted));
+        let right = self.prefix_owner(r, Some(wanted));
         let in_left = left.and_then(|o| self.member_in(o, name, ty));
         let in_right = right.and_then(|o| self.member_in(o, name, ty));
         let (Some(a), Some(b)) = (in_left, in_right) else {
@@ -112,9 +118,29 @@ impl Universe {
             left
         } else if self.derives_from(b_owner, a_owner) {
             right
+        } else if ty && self.joint_type_member(and, (a, b)) == a {
+            left
+        } else if ty {
+            right
         } else {
             None
         }
+    }
+
+    /// Picks the symbol of the joint member of intersection `and` that unrelated type members
+    /// `a` and `b` of its sides give (dotty's `symScore` in `Denotation.meet`): a concrete one
+    /// over an abstract one, else the one whose owner comes first in `and`'s base classes. Its
+    /// bounds are those `overriding_bounds` meets.
+    pub fn joint_type_member(&mut self, and: TypeId, (a, b): (SymbolId, SymbolId)) -> SymbolId {
+        let concrete = |u: &mut Self, s| u.symbol(s).kind == Kind::Class || u.alias_of(s).is_some();
+        match (concrete(self, a), concrete(self, b)) {
+            (true, false) => return a,
+            (false, true) => return b,
+            _ => {}
+        }
+        let (oa, ob) = (self.symbol(a).owner, self.symbol(b).owner);
+        let first = self.base_classes(and).into_iter().find(|&c| Some(c) == oa || Some(c) == ob);
+        if first.is_some() && first == ob { b } else { a }
     }
 
     /// The class of the argument `prefix` gives the class type parameter that value `term` has as
