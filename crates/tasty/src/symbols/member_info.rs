@@ -19,6 +19,16 @@ impl Universe {
         super::context_memo::remembered(self, |u| &mut u.member_infos, (prefix, m), compute)
     }
 
+    /// Whether type members `a` of `l` and `b` of `r` are both aliases of types that differ as
+    /// seen from their prefixes, as `type T = Int` and `type T = String` of `B & C`.
+    pub fn distinct_aliases(&mut self, (l, a): (TypeId, SymbolId), (r, b): (TypeId, SymbolId)) -> bool {
+        if a == b || self.alias_of(a).is_none() || self.alias_of(b).is_none() {
+            return false;
+        }
+        let (ia, ib) = (self.own_member_info(l, a), self.own_member_info(r, b));
+        self.dealias(ia) != self.dealias(ib)
+    }
+
     fn seen_member_info(&mut self, prefix: TypeId, m: SymbolId) -> TypeId {
         let info = self.info(m);
         match self.symbol(m).owner {

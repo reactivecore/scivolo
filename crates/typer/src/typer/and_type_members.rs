@@ -14,14 +14,16 @@ impl Typer<'_> {
     /// `type Q <: Quotes` of a trait and of its self type, else by `symScore` the symbol of the
     /// joint member, whose bounds `overriding_bounds` meets (`type A` of `Box & Other` with
     /// `type A <: Runnable` in `Box` and `type A <: AutoCloseable` in `Other`); `None` for a
-    /// class.
+    /// class or aliases of different types.
     pub fn merged_type_member(
         &mut self,
         site: TypeId,
         (a, b): (SymbolId, SymbolId),
         ctx: Option<Ctx>,
     ) -> Option<SymbolId> {
-        if [a, b].iter().any(|&s| self.u.symbol(s).kind != Kind::Type) {
+        if [a, b].iter().any(|&s| self.u.symbol(s).kind != Kind::Type)
+            || self.u.distinct_aliases((site, a), (site, b))
+        {
             return None;
         }
         self.complete(a);

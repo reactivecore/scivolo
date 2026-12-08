@@ -4061,6 +4061,19 @@ fn structural_members_of_a_refined_intersection_whose_parts_both_declare_the_typ
 }
 
 #[test]
+fn joint_members_of_aliases_of_different_types_are_refused() {
+    let traits = "trait B { type T = Int }\ntrait C { type T = String }\ntrait E { type T = Int }\n\
+                  trait D { type T <: CharSequence }\n";
+    check(
+        &[(&format!("{traits}object O {{ def f[X <: B & C](x: X)(a: x.T): x.T = a }}"), "member")],
+        &[
+            &format!("{traits}object O {{ def f[X <: B & E](x: X)(a: x.T): Int = a }}"),
+            &format!("{traits}object O {{ def m[X <: D & C](x: X)(a: x.T): String = a }}"),
+        ],
+    );
+}
+
+#[test]
 fn an_ill_kinded_lambda_applied_to_itself_through_a_joint_member_ends() {
     let text = "trait A { type L[X[_]] }\ntrait B { type L }\ntrait C { type M <: A }\ntrait D { type M >: B }\n\
                 object Test {\n  def test(x: C with D): Unit = {\n    def f(y: x.M)(z: y.L[y.L]) = z\n    \

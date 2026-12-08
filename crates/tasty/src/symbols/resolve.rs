@@ -98,7 +98,8 @@ impl Universe {
     /// The owner of member `name` of intersection `and`, `l & r`: of the part that has it, of the
     /// part whose member is the other's or overrides it; of two unrelated type members, as `A`
     /// of `Box & Other` with `trait Box { type A }` and `trait Other { type A <: String }`, of
-    /// the one `joint_type_member` picks; `None` for two unrelated term members.
+    /// the one `joint_type_member` picks; `None` for two unrelated term members or aliases of
+    /// different types.
     fn and_owner(
         &mut self,
         and: TypeId,
@@ -118,6 +119,8 @@ impl Universe {
             left
         } else if self.derives_from(b_owner, a_owner) {
             right
+        } else if ty && self.distinct_aliases((l, a), (r, b)) {
+            None
         } else if ty && self.joint_type_member(and, (a, b)) == a {
             left
         } else if ty {
