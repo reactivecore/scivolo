@@ -51,7 +51,7 @@
 7380a.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	gap
 7722.scala	refused	the typer does not support @targetName other than a string on a method or value member	typer	gap
 8702.scala	passed			
-9107.scala	errors elsewhere	9107.scala:10 No given instance of the required type was found		
+9107.scala	passed			
 EmptyCaseClassParams.scala	passed			
 EmptyEnum.scala	passed			
 EqualityStrawman1.scala	missing errors	EqualityStrawman1.scala:70 EqualityStrawman1.scala:71 EqualityStrawman1.scala:72 EqualityStrawman1.scala:73 EqualityStrawman1.scala:74 EqualityStrawman1.scala:7		
@@ -632,7 +632,7 @@ i1642.scala	passed
 i1643.scala	refused	the typer does not support unresolved name Base_1	typer	gap
 i16438.scala	passed			
 i16452.scala	passed			
-i16453.scala	missing errors	i16453.scala:23 i16453.scala:24 i16453.scala:25 i16453.scala:36		
+i16453.scala	missing errors	i16453.scala:23 i16453.scala:24 i16453.scala:36		
 i16453b1.scala	passed			
 i16453b2.scala	passed			
 i16464.scala	passed			
@@ -1798,7 +1798,7 @@ transparent-trait.scala	passed
 transparent.scala	refused	the typer does not support transparent without inline	typer	gap
 tryPatternMatchEq.scala	refused	the typer does not support pattern that is not a stable identifier	typer	gap
 tuple-filter-compat.scala	refused	the typer does not support override with an incompatible type	typer	gap
-tuple-filter.scala	missing errors	tuple-filter.scala:10 tuple-filter.scala:9		
+tuple-filter.scala	missing errors	tuple-filter.scala:9		
 tuple-isMappedBy-2.scala	passed			
 tuple-isMappedBy.scala	missing errors	tuple-isMappedBy.scala:10 tuple-isMappedBy.scala:11 tuple-isMappedBy.scala:8 tuple-isMappedBy.scala:9		
 tuple-oob1.scala	passed			

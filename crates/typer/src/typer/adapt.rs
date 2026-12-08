@@ -52,7 +52,7 @@ impl Typer<'_> {
             return match applied.inspect(|&apply| self.settle_adapted(apply, pt, ctx)) {
                 Ok(apply) => self.adapt(apply, pt, readapt_ctx),
                 Err(what) => {
-                    self.unsupported_at(span, what);
+                    self.unsupported_at(self.block_result_span(tree), what);
                     tree
                 }
             };
@@ -235,5 +235,13 @@ impl Typer<'_> {
         }
         let stats = self.tpd.list(&[tree]);
         self.build().block(stats, literal, span.to_synthetic())
+    }
+
+    /// Determines the span of the result of `tree` inside its blocks, the tree dotty adapts.
+    fn block_result_span(&self, mut tree: TNodeId) -> Span {
+        while let T::Block { expr, .. } = *self.tpd.tree(tree) {
+            tree = expr;
+        }
+        self.tpd.span(tree)
     }
 }
