@@ -385,3 +385,14 @@ fn refuses_warnings_under_fatal_warnings() {
     assert_eq!(records.last().map(|r| r[8].as_str()), Some(lower::UNSUPPORTED_FATAL_WARNINGS));
     assert!(!out.exists());
 }
+
+#[test]
+fn reports_the_kind_of_a_refusal() {
+    let twice = "package foo { trait identifier }\npackage foo { class identifier }\n";
+    let (run, records, _, _) = report("refusal-kind", &[], &[("A.scala", twice)]);
+    assert!(!run.status.success());
+    let refusals: Vec<[&str; 2]> = (records.iter().filter(|r| r[0] == "problem"))
+        .map(|r| [r[8].split(" at ").next().unwrap_or_default(), r[9].as_str()])
+        .collect();
+    assert_eq!(refusals, [["the typer does not support double definition", "gap"]], "{records:?}");
+}

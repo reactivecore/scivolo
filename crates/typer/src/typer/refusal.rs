@@ -28,6 +28,21 @@ pub enum RefusalKind {
     Suspended,
 }
 
+impl RefusalKind {
+    /// Names the kind in snake case, as `--report` writes it (`dotty_error`).
+    pub fn name(self) -> &'static str {
+        match self {
+            RefusalKind::Gap => "gap",
+            RefusalKind::DottyError => "dotty_error",
+            RefusalKind::Misfit => "misfit",
+            RefusalKind::FailedTrial => "failed_trial",
+            RefusalKind::Internal => "internal",
+            RefusalKind::Search => "search",
+            RefusalKind::Suspended => "suspended",
+        }
+    }
+}
+
 /// A refusal: its text, as the user sees it after `unsupported`, and its kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Refusal {
