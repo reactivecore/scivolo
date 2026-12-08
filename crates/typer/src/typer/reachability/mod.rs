@@ -6,16 +6,11 @@
 mod projection;
 
 use super::Typer;
-use crate::defn::BOXED;
 use crate::tpd::{TNodeId, Tree as T};
 use projection::Projected;
 use syntax::ast::tree::MatchKind;
 use syntax::diag::{Diagnostic, Diagnostics, ErrorMessageId, Level, Message, MessageId};
 use tasty::{Type, TypeId};
-
-/// The primitive value classes whose values may equal one of another such class.
-const NUMERIC: [&str; 7] =
-    ["scala.Byte", "scala.Short", "scala.Char", "scala.Int", "scala.Long", "scala.Float", "scala.Double"];
 
 /// Builds dotty's `MatchCaseUnreachable` message.
 pub fn unreachable_case() -> Message {
@@ -152,10 +147,9 @@ impl Typer<'_> {
     fn may_equal_primitive(&mut self, a: TypeId, b: TypeId) -> bool {
         let (a, b) = (self.u.widen(a), self.u.widen(b));
         let (Some(ca), Some(cb)) = (self.u.class_symbol(a), self.u.class_symbol(b)) else { return false };
-        let (na, nb) = (self.u.full_name(ca), self.u.full_name(cb));
-        let numeric = |n: &str| NUMERIC.contains(&n);
-        let boxes = |p: &str, q: &str| BOXED.iter().any(|&(x, y)| x == p && y == q);
-        numeric(&na) && numeric(&nb) || boxes(&na, &nb) || boxes(&nb, &na)
+        let u = &*self.u;
+        let boxes = |p, q| u.boxed_class_name(p).is_some_and(|n| u.has_full_name(q, &n));
+        u.is_numeric_value_class(ca) && u.is_numeric_value_class(cb) || boxes(ca, cb) || boxes(cb, ca)
     }
 
     /// Whether type `k` is covered by one of `prevs`, a union by covering each operand.
