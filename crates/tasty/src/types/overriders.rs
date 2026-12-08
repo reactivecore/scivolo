@@ -184,10 +184,7 @@ impl Universe {
                 let Some(term) = self.resolve_ref(prefix) else { return Vec::new() };
                 self.term_type(Some(p), term)
             }
-            Type::This(c) => match self.class_symbol(c) {
-                Some(k) if self.given_self_type(k).is_some() => self.self_type(k),
-                _ => c,
-            },
+            Type::This(c) => c,
             _ => prefix,
         };
 

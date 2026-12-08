@@ -15,6 +15,8 @@ pub struct Budgets {
     pub aliases_exhausted: bool,
     /// Whether a comparison gave up nested deeper than `subtype::MAX_DEPTH`.
     pub subtypes_exhausted: bool,
+    /// How many `beta_reduced` calls are in progress, one inside another.
+    pub beta_depth: u32,
     /// How many array types `erase` is inside of.
     pub erased_array_depth: u32,
     /// Whether `erase` met an array type of itself.
@@ -35,6 +37,9 @@ impl Budgets {
     /// How many `referenced_alias` calls may be in progress, one inside another through the
     /// aliases they follow, as `B = a.T` with `a: A` and `A = b.T` with `b: B`.
     pub const MAX_NESTED_ALIASES: u32 = 64;
+    /// How many `beta_reduced` calls may be in progress, one inside another through the
+    /// applications their results reduce, as `L[L]` with `type L[F[_[_]]] = F[F]`.
+    pub const MAX_NESTED_BETA: u32 = 64;
     /// The most dimensions an array type of the JVM has.
     pub const MAX_ARRAY_DIMENSIONS: u32 = 255;
 

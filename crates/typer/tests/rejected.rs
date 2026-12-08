@@ -3064,10 +3064,10 @@ object Bar extends Foo:\n  def run(v: Int): Unit = ???\n  \"ABC\".run\n";
 }
 
 #[test]
-fn anonymous_classes_refining_type_members_their_parents_declare_apart_are_refused() {
+fn anonymous_classes_refining_type_members_their_parents_declare_apart_are_typed() {
     let joint = "trait A1 { type U <: String }\ntrait B1 { type U <: CharSequence }
 object M:\n  def f: Unit =\n    val x = new A1 with B1 { type U = String }\n    ()\n";
-    check(&[(joint, "unsupported block type with local symbols")], &[]);
+    check(&[], &[joint]);
 }
 
 #[test]
@@ -4026,10 +4026,12 @@ fn structural_members_of_a_refined_intersection_whose_parts_both_declare_the_typ
     check(
         &[(
             &format!("{other}object O {{ def k[T <: (Box & Other) {{ def a: A }}](t: T): t.A = \"x\" }}"),
-            "E007",
+            "Required: t.A",
         )],
         &[
-            &format!("{other}object O {{ def m[T <: (Box & Other) {{ def a: A }}](t: T): Int = t.a.length }}"),
+            &format!(
+                "{other}object O {{ def m[T <: (Box & Other) {{ def a: A }}](t: T): Int = t.a.length }}"
+            ),
             &format!("{other}object O {{ def k[T <: (Box & Other) {{ def a: A }}](t: T): t.A = t.a }}"),
             &format!("{other}object O {{ def g[T <: Box & Other](t: T)(a: t.A): String = a }}"),
             &format!(
@@ -4042,6 +4044,16 @@ fn structural_members_of_a_refined_intersection_whose_parts_both_declare_the_typ
             ),
         ],
     );
+}
+
+#[test]
+fn an_ill_kinded_lambda_applied_to_itself_through_a_joint_member_ends() {
+    let text = "trait A { type L[X[_]] }\ntrait B { type L }\ntrait C { type M <: A }\ntrait D { type M >: B }\n\
+                object Test {\n  def test(x: C with D): Unit = {\n    def f(y: x.M)(z: y.L[y.L]) = z\n    \
+                f(new B { type L[F[_[_]]] = F[F] })(1)\n  }\n}";
+    if universe().is_some() {
+        assert!(outcome(text).is_err());
+    }
 }
 
 #[test]

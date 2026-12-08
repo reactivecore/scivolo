@@ -1,6 +1,6 @@
 //! Classes' parents, linearization and inherited members.
 
-use super::{FileId, Kind, LookupName, SymbolId, Universe};
+use super::{Budgets, FileId, Kind, LookupName, SymbolId, Universe};
 use crate::tags::{
     APPLY, BLOCK, DEFDEF, EMPTYCLAUSE, NEW, PARAM, PRIVATE, SELECT, SELECTin, SELFDEF, SPLITCLAUSE,
     TYPEAPPLY, TYPEDEF, TYPEPARAM, VALDEF,
@@ -74,14 +74,22 @@ impl Universe {
         self.beta_reduced(applied)
     }
 
-    /// `t`, or the body of type lambda `l` with its parameters replaced if `t` is `l[args]`.
+    /// `t`, or the body of type lambda `l` with its parameters replaced if `t` is `l[args]`; `t`
+    /// inside `Budgets::MAX_NESTED_BETA` other reductions, as an application of an ill-kinded
+    /// lambda to itself.
     pub fn beta_reduced(&mut self, t: TypeId) -> TypeId {
         let Some((tycon, args)) = self.applied(t).map(|(c, a)| (c, a.to_vec())) else { return t };
         let Some((binder, names, result)) = self.lambda(tycon).map(|l| (l.binder, l.names(), l.result))
         else {
             return t;
         };
-        self.subst(result, binder, &names, &args)
+        if self.budgets.beta_depth >= Budgets::MAX_NESTED_BETA {
+            return t;
+        }
+        self.budgets.beta_depth += 1;
+        let reduced = self.subst(result, binder, &names, &args);
+        self.budgets.beta_depth -= 1;
+        reduced
     }
 
     /// Class `c` and its base classes in linearization order, `c` first.

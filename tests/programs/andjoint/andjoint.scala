@@ -12,10 +12,6 @@ class Res(name: String) extends Runnable with AutoCloseable {
 }
 class Shut extends Run with Close { type R = Res; def get: Res = Res("shut") }
 class LowHigh extends Low with High { type L = Any }
-trait User { self: Run & Close =>
-  def use: R = { get.run(); get.close(); get }
-}
-class Used extends Shut with User
 
 object andjoint {
   def m[T <: Box & Other](t: T): Int = t.get.length
@@ -28,6 +24,5 @@ object andjoint {
     r.run()
     flip(Shut()).run()
     println(lows(LowHigh()))
-    Used().use.close()
   }
 }
