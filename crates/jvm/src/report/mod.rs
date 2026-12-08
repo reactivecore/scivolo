@@ -27,6 +27,8 @@
 //! - `problem SEVERITY SOURCE LINE COLUMN OFFSET LINE_TEXT CODE MESSAGE`: an `error` or `warning`,
 //!   the line 1-based, the column and the offset in the file 0-based, both in UTF-16 units, all
 //!   empty without a position; the code is dotty's message number (`E008`), empty without one.
+//!   The error of a refused file without errors ends in one more field: the kind of the typer's
+//!   refusal (`typer::RefusalKind::name`), empty for a refusal of a later phase.
 //!
 //! A source is the file as given on the command line.
 
@@ -121,13 +123,14 @@ fn class_api(out: &mut String, (source, name): (&str, &str), api: &ClassApi, has
 }
 
 /// Writes the problems of refusal `r`: its errors, or one error of its message where it has
-/// none, such as a construct the backend does not support.
+/// none, such as a construct the backend does not support, with its kind.
 fn refusal(out: &mut String, run: &Run, sources: &Sources, r: &FileRefusal) {
     if !r.refusal.diags.items.is_empty() {
         return r.refusal.diags.items.iter().for_each(|d| problem(out, run, sources, d));
     }
     let source = run.sources.iter().position(|s| s.name == r.file).map_or("", |i| run.given[i]);
-    record(out, &[PROBLEM, ERROR, source, "", "", "", "", "", &r.refusal.what]);
+    let kind = r.refusal.kind.map_or("", |k| k.name());
+    record(out, &[PROBLEM, ERROR, source, "", "", "", "", "", &r.refusal.what, kind]);
 }
 
 /// Writes the problem of diagnostic `d`.
