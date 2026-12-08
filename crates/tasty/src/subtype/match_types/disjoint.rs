@@ -174,7 +174,7 @@ impl Cmp<'_> {
         let Some(c) = self.class_of(t) else { return true };
         let w = self.u.widen(v);
         match self.u.class_symbol(w) {
-            Some(vc) => self.u.derives_from(vc, c),
+            Some(vc) => self.u.may_derive_from(vc, c),
             None => true,
         }
     }
@@ -194,7 +194,7 @@ impl Cmp<'_> {
         else {
             return false;
         };
-        !(self.u.derives_from(b1, b2) || self.u.derives_from(b2, b1))
+        !(self.u.may_derive_from(b1, b2) || self.u.may_derive_from(b2, b1))
     }
 
     fn smallest_non_trait_base(&mut self, c: SymbolId) -> Option<SymbolId> {
