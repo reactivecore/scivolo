@@ -442,6 +442,22 @@ class files: [jvm-check.tsv](../tests/conformance/jvm-check.tsv).
 - **Ours failed:** `tests/jvm/refused`, a refusal test: a super accessor's capture set naming
   `Outer.this`, which dotty pickles as `{other}`.
 
+### JVM: SemanticDB
+
+`-Xsemanticdb` writes dotty's SemanticDB files (ADR 0157). `just semanticdb-cmp PATH` compiles
+each file alone with scala-cli 3.9.0 and with `scivolo-jvm` and compares whole files;
+`crates/jvm/tests/semanticdb.rs` checks those of `tests/semanticdb` in CI.
+
+| Files | Same | Differ | dotty fails |
+|---|---:|---:|---:|
+| `tests/semanticdb` | 22 | 0 | 0 |
+| 40 of `tests/programs` (every ninth) | 29 | 9 | 2 |
+
+Of the nine, two differ only in the order of fake symbols (below); the others are open bugs
+(#743, #755–#758) and a warning Scivolo lacks (#110). Warnings Scivolo does not report are absent
+from the files' diagnostics: without `-Wunused` (#110), scalafix's `RemoveUnused` finds nothing in
+sources Scivolo compiled.
+
 ### JVM: Scala's library
 
 Each of the 649 `.scala` files of `scala-library-3.9.0` is compiled alone by
@@ -504,6 +520,23 @@ specialized classes. Results and differences of the bootstrap:
   object Ord:
     private val impl = Box2()
     export impl.*
+  ```
+- **SemanticDB fake symbols (case 1).** The `SymbolInformation`s of symbols that only signatures
+  name (the `_` of `F[_]`, members of refinements) come last, in the order we meet them; dotty's
+  come in that of a hash set keyed by symbol ids and identity hash codes. For the file below,
+  `just semanticdb-cmp` lists dotty's as `Box#[F][_]`, `hkArr().[F][_]`, `nested().[G][_]`,
+  `size().[F][_]`, `nested().[F][_]`; ours as `size().[F][_]`, `Box#[F][_]`, `hkArr().[F][_]`,
+  `nested().[F][_]`, `nested().[G][_]`. The set is the same.
+
+  ```scala
+  trait Sized:
+    def size[F[_]](x: Array[F[Int]]): Int
+
+  class Box[F[_]]
+
+  object HkArrays:
+    def hkArr[F[_]](x: Array[F[Int]]) = x
+    def nested[F[_], G[_]](x: Array[F[G[Int]]]) = x
   ```
 - **`TrieMap` (case 1).** The bridge `FailedNode.string(int)` names its parameter `x$0` in
   `MethodParameters` and `LocalVariableTable`, dotty's run `lev`: ours reads the bridged Java method
