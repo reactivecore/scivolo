@@ -12,7 +12,7 @@ use lower::Result;
 use names::nme;
 use syntax::ast::constant::Constant;
 use tasty::tags::{MUTABLE, SYNTHETIC};
-use tasty::{Erased, PRIMITIVE_VALUE_CLASSES, SymbolId};
+use tasty::{Erased, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
 impl Gen<'_, '_> {
@@ -68,8 +68,9 @@ impl Gen<'_, '_> {
     /// The name of the receiver of method `sym`: `$self` of a trait initializer, none in a static
     /// method or the constructor of a primitive value class (dotty's `genDefDef`).
     pub fn this_name(&mut self, sym: SymbolId, trait_init: bool, static_: bool) -> Option<&'static str> {
-        let owner = self.l.u.symbol(sym).owner.map(|o| self.l.u.full_name(o)).unwrap_or_default();
-        let primitive = PRIMITIVE_VALUE_CLASSES.contains(&owner.as_str()) && self.l.u.is_constructor(sym);
+        let owner = self.l.u.symbol(sym).owner;
+        let primitive =
+            owner.is_some_and(|o| self.l.u.is_primitive_value_class(o)) && self.l.u.is_constructor(sym);
         if trait_init { Some(nme::SELF) } else { (!static_ && !primitive).then_some(nme::THIS) }
     }
 

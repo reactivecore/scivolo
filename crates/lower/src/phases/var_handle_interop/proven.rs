@@ -5,8 +5,9 @@
 
 use super::trees::widened;
 use crate::Lower;
-use crate::definitions::{NativeVarHandles, PRIMITIVES, boxed_class};
+use crate::definitions::NativeVarHandles;
 use names::nme;
+use tasty::defn::PrimitiveClass;
 use tasty::{SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -75,8 +76,8 @@ pub fn class_literal(l: &mut Lower, t: TNodeId) -> Option<TypeId> {
             let owner = l.u.symbol(s).owner?;
             let owner = l.u.full_name(owner);
             let owner = owner.strip_suffix('$').unwrap_or(&owner);
-            let &(name, _) = PRIMITIVES.iter().find(|&&(_, c)| boxed_class(c) == Some(owner))?;
-            (l.u.symbol(s).name == PRIMITIVE_CLASS).then(|| l.u.class_ref(&format!("scala.{name}")))
+            let p = PrimitiveClass::of_boxed(owner)?;
+            (l.u.symbol(s).name == PRIMITIVE_CLASS).then(|| l.u.class_ref(p.full_name))
         }
         _ => None,
     }

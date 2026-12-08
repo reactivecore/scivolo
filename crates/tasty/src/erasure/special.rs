@@ -5,32 +5,14 @@
 
 use super::Erased;
 use crate::Universe;
-use crate::defn::OBJECT;
-
-/// The primitive value classes (dotty's `ScalaValueClasses`), `Unit` last.
-pub const PRIMITIVE_VALUE_CLASSES: [&str; 9] = [
-    "scala.Boolean",
-    "scala.Char",
-    "scala.Byte",
-    "scala.Short",
-    "scala.Int",
-    "scala.Long",
-    "scala.Float",
-    "scala.Double",
-    "scala.Unit",
-];
+use crate::defn::{OBJECT, PrimitiveClass};
 
 /// The erasure of a class by its qualified name, if it is special.
 pub fn special(full: &str) -> Option<Erased> {
+    if let Some(p) = PrimitiveClass::of_full_name(full) {
+        return Some(Erased::Prim(p.letter));
+    }
     Some(match full {
-        "scala.Boolean" => Erased::Prim('z'),
-        "scala.Char" => Erased::Prim('c'),
-        "scala.Byte" => Erased::Prim('b'),
-        "scala.Short" => Erased::Prim('s'),
-        "scala.Int" => Erased::Prim('i'),
-        "scala.Long" => Erased::Prim('j'),
-        "scala.Float" => Erased::Prim('f'),
-        "scala.Double" => Erased::Prim('d'),
         "scala.scalanative.runtime.RawPtr" => Erased::Prim('R'),
         "scala.scalanative.runtime.RawSize" => Erased::Prim('w'),
         "scala.Unit" => Erased::Unit,
@@ -68,18 +50,7 @@ fn function(full: &str) -> Option<Erased> {
 
 /// The box class of the primitive of erased letter `c`.
 pub fn boxed(c: char) -> Erased {
-    let class = match c {
-        'z' => "java.lang.Boolean",
-        'c' => "java.lang.Character",
-        'b' => "java.lang.Byte",
-        's' => "java.lang.Short",
-        'i' => "java.lang.Integer",
-        'j' => "java.lang.Long",
-        'f' => "java.lang.Float",
-        'd' => "java.lang.Double",
-        _ => OBJECT,
-    };
-    Erased::Class(class.into())
+    Erased::Class(PrimitiveClass::of_letter(c).map_or(OBJECT, |p| p.boxed).into())
 }
 
 /// The erasure of a tuple of `arity` elements: `TupleN`, or `TupleXXL` above 22.

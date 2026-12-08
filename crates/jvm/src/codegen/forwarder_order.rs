@@ -6,19 +6,7 @@
 
 use names::name_order::{NameKey, qualified_key};
 use std::cmp::Ordering;
-
-/// The Scala names of the JVM's primitive descriptors, as erased signatures name them.
-const PRIMITIVES: [(char, &str); 9] = [
-    ('Z', "scala.Boolean"),
-    ('B', "scala.Byte"),
-    ('C', "scala.Char"),
-    ('S', "scala.Short"),
-    ('I', "scala.Int"),
-    ('J', "scala.Long"),
-    ('F', "scala.Float"),
-    ('D', "scala.Double"),
-    ('V', "scala.Unit"),
-];
+use tasty::defn::{PrimitiveClass, UNIT};
 
 /// Compares two forwarders, each the key of its source name (`name_key`) and its descriptor, as
 /// dotty orders them: by name (`NameOrdering`), then parameter types, then result type, each by
@@ -49,7 +37,12 @@ fn signature_names(desc: &str) -> Vec<String> {
             Some('L') => {
                 chars.by_ref().take_while(|&c| c != ';').map(|c| if c == '/' { '.' } else { c }).collect()
             }
-            Some(c) => PRIMITIVES.iter().find(|p| p.0 == c).map_or(String::new(), |p| p.1.to_owned()),
+            Some('V') => UNIT.to_owned(),
+            Some(c) => PrimitiveClass::ALL
+                .iter()
+                .find(|p| char::from(p.descriptor) == c)
+                .map_or("", |p| p.full_name)
+                .into(),
             None => String::new(),
         };
         name.push_str(&"[]".repeat(dims));

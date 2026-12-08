@@ -6,10 +6,11 @@
 use super::adapt::from_start;
 use super::case_members::{applied_ref, unchecked_applied_ref};
 use crate::Lower;
-use crate::definitions::{CaseClasses, primitive_class_name, symbol};
+use crate::definitions::{CaseClasses, symbol};
 use crate::symbols::has;
 use names::name_kinds;
 use syntax::ast::Span;
+use tasty::defn::PrimitiveClass;
 use tasty::tags::{FINAL, SYNTHETIC};
 use tasty::{Flags, Kind, SymbolId};
 use typer::tpd::{MatchKind, TNodeId, Tree};
@@ -49,8 +50,7 @@ impl Lower<'_> {
             let symbol = self.u.sym_of(info);
             let primitive = symbol.is_some_and(|s| {
                 let name = self.u.full_name(s);
-                name == "scala.Unit"
-                    || "zcbsijfd".chars().any(|p| primitive_class_name(p).as_deref() == Some(name.as_str()))
+                name == tasty::defn::UNIT || PrimitiveClass::of_full_name(&name).is_some()
             });
             !primitive
         });
