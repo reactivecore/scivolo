@@ -14,6 +14,7 @@ use crate::{Lower, Result, unsupported};
 use names::nme;
 use std::ops::ControlFlow;
 use syntax::ast::Span;
+use tasty::defn::PrimitiveClass;
 use tasty::tags::{INLINE, PRIVATE, SYNTHETIC};
 use tasty::{Erased, Kind, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree, Walk};
@@ -210,17 +211,9 @@ fn primitive(l: &mut Lower, t: TypeId) -> Option<Erased> {
     if l.u.symbol(class).kind != Kind::Class {
         return None;
     }
-    let letter = match l.u.full_name(class).as_str() {
-        "scala.Unit" => return Some(Erased::Unit),
-        "scala.Boolean" => 'z',
-        "scala.Byte" => 'b',
-        "scala.Short" => 's',
-        "scala.Char" => 'c',
-        "scala.Int" => 'i',
-        "scala.Long" => 'j',
-        "scala.Float" => 'f',
-        "scala.Double" => 'd',
-        _ => return None,
-    };
-    Some(Erased::Prim(letter))
+    let full = l.u.full_name(class);
+    match PrimitiveClass::of_full_name(&full) {
+        Some(p) => Some(Erased::Prim(p.letter)),
+        None => (full == tasty::defn::UNIT).then_some(Erased::Unit),
+    }
 }

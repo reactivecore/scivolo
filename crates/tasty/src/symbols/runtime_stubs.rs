@@ -32,8 +32,9 @@ pub fn enter(u: &mut Universe, object: SymbolId) {
     }
     if let Some((_, statics)) = java_class(u, runtime, "BoxesRunTime", object) {
         for p in PrimitiveClass::ALL {
-            let (value, boxed_type) = (class_type(u, "scala", p.name), class_type(u, "java.lang", p.boxed));
-            method(u, statics, &format!("boxTo{}", p.boxed), &[(nme::X_0, value)], boxed_type, &[]);
+            let boxed = p.boxed_simple_name();
+            let (value, boxed_type) = (class_type(u, "scala", p.name), class_type(u, "java.lang", boxed));
+            method(u, statics, &format!("boxTo{boxed}"), &[(nme::X_0, value)], boxed_type, &[]);
         }
     }
     if let Some((class, module)) = java_class(u, runtime, "BoxedUnit", object) {

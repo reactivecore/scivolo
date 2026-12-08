@@ -32,12 +32,13 @@ use names::nme;
 pub use native_var_handles::NativeVarHandles;
 pub use partial_functions::PartialFunctions;
 pub use patmat::Patmat;
-pub use primitives::{PRIMITIVES, Primitive, boxed_class, primitive_class_name};
+pub use primitives::Primitive;
 pub use refs::{Ref, ref_class};
 pub use resolved::Serialization;
 pub use sequences::Sequences;
 use std::sync::OnceLock;
 pub use strings::Strings;
+use tasty::defn::PrimitiveClass;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 pub use tuples::{has_specialized_tuple, specialized_accessor, specialized_tuple_ctor, tuple_tags};
 
@@ -67,7 +68,7 @@ pub struct Definitions {
     pub boxed_unit_method: Option<SymbolId>,
     /// dotty's `<special-ops>.throw`.
     pub throw: SymbolId,
-    primitives: [Option<Primitive>; 8],
+    primitives: [Option<Primitive>; PrimitiveClass::ALL.len()],
     equality: Option<Equality>,
     strings: Option<Strings>,
     patmat: Option<Patmat>,
@@ -93,7 +94,7 @@ impl Definitions {
     pub fn new(u: &mut Universe) -> Result<Definitions, String> {
         let b = u.enter_library_defn()?;
         let runtime = package(u, "scala.runtime")?;
-        let boolean = member(u, b.scala, "Boolean", Kind::Class)?;
+        let boolean = member(u, b.scala, PrimitiveClass::BOOLEAN.name, Kind::Class)?;
         Ok(Definitions {
             boolean,
             as_instance_of: member(u, b.any, nme::AS_INSTANCE_OF, Kind::Def)?,
@@ -112,7 +113,7 @@ impl Definitions {
                 .and_then(|statics| member(u, statics, "UNIT", Kind::Def))
                 .ok(),
             throw: patmat::throw(u)?,
-            primitives: [None; 8],
+            primitives: Default::default(),
             equality: None,
             strings: None,
             patmat: None,

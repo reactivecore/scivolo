@@ -9,7 +9,7 @@ use crate::symbols::has;
 use names::nme;
 use rustc_hash::FxHashSet;
 use tasty::tags::{CASE, ERASED, LAZY, MUTABLE, STABLE, SYNTHETIC, TRAIT};
-use tasty::{Kind, PRIMITIVE_VALUE_CLASSES, SymbolId, Type};
+use tasty::{Kind, SymbolId, Type};
 use typer::tpd::{TNodeId, Tree};
 
 /// Whether `t` is elideable, `inits` the unit's objects with initialization code.
@@ -101,11 +101,11 @@ fn callee(l: &Lower, fun: TNodeId) -> Option<SymbolId> {
 fn is_pure_apply(l: &mut Lower, t: TNodeId, fun: TNodeId, inits: &FxHashSet<SymbolId>) -> bool {
     let Some(s) = callee(l, fun) else { return false };
     let constant = matches!(l.u.ty(l.tpd.tpe(t)), Type::Constant(..) | Type::Str(_));
-    if constant && let Some(owner) = l.u.symbol(s).owner {
-        let owner = l.u.full_name(owner);
-        if PRIMITIVE_VALUE_CLASSES.contains(&owner.as_str()) || owner == tasty::defn::STRING {
-            return true;
-        }
+    let owner = l.u.symbol(s).owner;
+    if constant
+        && owner.is_some_and(|o| l.u.is_primitive_value_class(o) || l.u.full_name(o) == tasty::defn::STRING)
+    {
+        return true;
     }
     if l.u.symbol(s).name == nme::CONSTRUCTOR {
         let owner = l.u.symbol(s).owner.map(|o| l.u.full_name(o)).unwrap_or_default();

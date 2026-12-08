@@ -7,25 +7,26 @@ use crate::symbols::{Kind, SymbolId, Universe};
 /// The name of class `scala.Unit`.
 pub const UNIT_NAME: &str = "Unit";
 
-/// A primitive value class of package `scala` other than `Unit`: its name, its erased letter, its
-/// JVM descriptor and its box class of `java.lang`.
-#[derive(Clone, Copy)]
+/// A primitive value class of package `scala` other than `Unit`: its name and full name, its
+/// erased letter, its JVM descriptor and the full name of its box class of `java.lang`.
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct PrimitiveClass {
     pub name: &'static str,
+    pub full_name: &'static str,
     pub letter: char,
     pub descriptor: u8,
     pub boxed: &'static str,
 }
 
 impl PrimitiveClass {
-    pub const BOOLEAN: PrimitiveClass = PrimitiveClass::new("Boolean", 'z', b'Z', "Boolean");
-    pub const CHAR: PrimitiveClass = PrimitiveClass::new("Char", 'c', b'C', "Character");
-    pub const BYTE: PrimitiveClass = PrimitiveClass::new("Byte", 'b', b'B', "Byte");
-    pub const SHORT: PrimitiveClass = PrimitiveClass::new("Short", 's', b'S', "Short");
-    pub const INT: PrimitiveClass = PrimitiveClass::new("Int", 'i', b'I', "Integer");
-    pub const LONG: PrimitiveClass = PrimitiveClass::new("Long", 'j', b'J', "Long");
-    pub const FLOAT: PrimitiveClass = PrimitiveClass::new("Float", 'f', b'F', "Float");
-    pub const DOUBLE: PrimitiveClass = PrimitiveClass::new("Double", 'd', b'D', "Double");
+    pub const BOOLEAN: PrimitiveClass = Self::new("Boolean", "scala.Boolean", 'z', b'Z', "java.lang.Boolean");
+    pub const CHAR: PrimitiveClass = Self::new("Char", "scala.Char", 'c', b'C', "java.lang.Character");
+    pub const BYTE: PrimitiveClass = Self::new("Byte", "scala.Byte", 'b', b'B', "java.lang.Byte");
+    pub const SHORT: PrimitiveClass = Self::new("Short", "scala.Short", 's', b'S', "java.lang.Short");
+    pub const INT: PrimitiveClass = Self::new("Int", "scala.Int", 'i', b'I', "java.lang.Integer");
+    pub const LONG: PrimitiveClass = Self::new("Long", "scala.Long", 'j', b'J', "java.lang.Long");
+    pub const FLOAT: PrimitiveClass = Self::new("Float", "scala.Float", 'f', b'F', "java.lang.Float");
+    pub const DOUBLE: PrimitiveClass = Self::new("Double", "scala.Double", 'd', b'D', "java.lang.Double");
 
     /// The eight classes in dotty's order of `ScalaValueClasses`.
     pub const ALL: &[PrimitiveClass; 8] = &[
@@ -39,13 +40,34 @@ impl PrimitiveClass {
         Self::DOUBLE,
     ];
 
-    const fn new(name: &'static str, letter: char, descriptor: u8, boxed: &'static str) -> PrimitiveClass {
-        PrimitiveClass { name, letter, descriptor, boxed }
+    const fn new(
+        name: &'static str,
+        full_name: &'static str,
+        letter: char,
+        descriptor: u8,
+        boxed: &'static str,
+    ) -> PrimitiveClass {
+        PrimitiveClass { name, full_name, letter, descriptor, boxed }
     }
 
     /// Finds the class of erased letter `letter`.
     pub fn of_letter(letter: char) -> Option<&'static PrimitiveClass> {
         Self::ALL.iter().find(|p| p.letter == letter)
+    }
+
+    /// Finds the class of full name `full`, e.g. `scala.Int`.
+    pub fn of_full_name(full: &str) -> Option<&'static PrimitiveClass> {
+        Self::ALL.iter().find(|p| p.full_name == full)
+    }
+
+    /// Finds the class whose box class has full name `full`, e.g. `java.lang.Integer`.
+    pub fn of_boxed(full: &str) -> Option<&'static PrimitiveClass> {
+        Self::ALL.iter().find(|p| p.boxed == full)
+    }
+
+    /// Names the box class without its package: `Integer`.
+    pub fn boxed_simple_name(&self) -> &'static str {
+        self.boxed.trim_start_matches("java.lang.")
     }
 }
 
@@ -71,7 +93,7 @@ impl Universe {
     /// `scala.runtime.BoxedUnit` (dotty's `boxedClass`).
     pub fn boxed_class_name(&self, c: SymbolId) -> Option<String> {
         match self.primitive_class(c) {
-            Some(p) => Some(format!("java.lang.{}", p.boxed)),
+            Some(p) => Some(p.boxed.to_owned()),
             None => self.is_in_scala(c, UNIT_NAME).then(|| BOXED_UNIT.to_owned()),
         }
     }

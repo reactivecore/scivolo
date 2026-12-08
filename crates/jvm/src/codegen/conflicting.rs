@@ -4,7 +4,6 @@
 
 use super::{Gen, method_name};
 use std::collections::HashSet;
-use tasty::PRIMITIVE_VALUE_CLASSES;
 use tasty::SymbolId;
 use tasty::tags::{INLINE, PRIVATE};
 
@@ -12,7 +11,7 @@ impl Gen<'_, '_> {
     /// Collects the names of the term members of erased class `c`: its own and the non-private
     /// ones of its base classes, but those erasure drops (inline and erased members).
     pub fn conflicting_names(&mut self, c: SymbolId) -> HashSet<String> {
-        let primitive = PRIMITIVE_VALUE_CLASSES.contains(&self.l.u.full_name(c).as_str());
+        let primitive = self.l.u.is_primitive_value_class(c);
         let bases = if primitive { vec![c] } else { self.l.u.linearization(c) };
         let mut names = HashSet::new();
         for b in bases {
