@@ -6,6 +6,7 @@ use super::excluded::{excluded_def_or_use, excluded_qualifier};
 use super::{Extractor, has_length};
 use crate::semanticdb::occurrences::REFERENCE;
 use crate::tpd::{List, TNodeId, Tree};
+use crate::typer::bean_properties::is_bean_accessor;
 use names::name_kinds::SETTER_SUFFIX;
 use names::nme;
 use syntax::ast::{Span, TName};
@@ -92,8 +93,11 @@ impl Extractor<'_> {
 
     /// Finds the references in the body of definition `t` of `sym` if it is a `transparent inline`
     /// method, then in its annotations (dotty's `traverseAnnotsOfDefinition`, whose first
-    /// annotation is such a method's body).
+    /// annotation is such a method's body); none in a bean accessor, which dotty adds later.
     pub fn definition_annotations_of(&mut self, t: TNodeId, sym: SymbolId) {
+        if is_bean_accessor(self.u, sym) {
+            return;
+        }
         let flags = self.u.symbol(sym).flags;
         if let Tree::DefDef { rhs: Some(rhs), .. } = *self.tpd.tree(t)
             && flags.has(INLINE)
