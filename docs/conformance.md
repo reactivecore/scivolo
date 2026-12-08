@@ -51,11 +51,14 @@ an offset where dotty has none, *errors differ* another message.
 | skipped | 35 | 338 | 492 | 0 |
 
 `just neg-oracle` compiles dotty's `tests/neg` with `scivolo-jvm` and compares the errors with the
-`// error` markers by line and count. Rows: [neg.tsv](../tests/neg-oracle/neg.tsv). *accepted* are
-programs dotty rejects; each has its issue in
-[accepted.tsv](../tests/neg-oracle/accepted.tsv), and another one fails the recipe; so does an
-outcome, missing errors or first error elsewhere other than in neg.tsv. A new timeout runs once
-more. The `conformance:linux` job runs it.
+`// error` markers by line and count. Rows: [neg.tsv](../tests/neg-oracle/neg.tsv), a refused
+test with the phase that refused it. A program dotty rejects that we accept gets its outcome from
+its row in [accepted.tsv](../tests/neg-oracle/accepted.tsv), with its issue: *missing warning
+error* (a warning `-Werror` turns into an error), *deferred* (a feature not yet supported, e.g.
+capture checking), *dotty limit* (dotty stops on its recursion limit or a cyclic reference). An
+*accepted* test, without a row there, fails the recipe, as does a row of a test that is not accepted
+or an outcome, missing errors or first error elsewhere other than in neg.tsv. A new timeout runs
+once more. The `conformance:linux` job runs it.
 
 | Outcome | tests/neg |
 |---|---:|

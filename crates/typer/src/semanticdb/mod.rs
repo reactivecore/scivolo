@@ -46,6 +46,7 @@ mod field {
     pub const OCCURRENCES: u32 = 6;
     pub const LANGUAGE: u32 = 10;
     pub const MD5: u32 = 11;
+    pub const SYNTHETICS: u32 = 12;
 }
 
 /// The SemanticDB document of a source file.
@@ -61,8 +62,8 @@ pub struct TextDocument {
 
 impl TextDocument {
     /// Extracts the document of `source`, whose name is its path from the working directory, with
-    /// the symbol informations and occurrences `found`, as `settings` ask (dotty's
-    /// `ExtractSemanticDB.write` without synthetics).
+    /// the symbol informations, occurrences and synthetics `found`, as `settings` ask (dotty's
+    /// `ExtractSemanticDB.write`).
     pub fn of(source: &SourceFile, found: Occurrences, settings: &Settings) -> TextDocument {
         let relative = relative_path(&source.name, &settings.sourceroot);
         let uri =
@@ -82,6 +83,7 @@ impl TextDocument {
         self.found.items.iter().for_each(|o| doc.message(field::OCCURRENCES, &o.message()));
         doc.enumeration(field::LANGUAGE, SCALA);
         doc.string(field::MD5, &self.md5);
+        self.found.synthetics.iter().for_each(|s| doc.message(field::SYNTHETICS, s));
         let mut docs = Message::default();
         docs.message(DOCUMENTS, &doc);
         docs.into_bytes()

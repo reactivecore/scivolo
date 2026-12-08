@@ -8,7 +8,7 @@
 use super::Extractor;
 use super::excluded::is_anonymous_class;
 use crate::Typer;
-use crate::semanticdb::infos::SymbolKinds;
+use crate::semanticdb::infos::{SymbolKinds, unmangled_name};
 use crate::semanticdb::occurrences::DEFINITION;
 use crate::tpd::{TNodeId, Tree};
 use rustc_hash::FxHashSet;
@@ -111,9 +111,16 @@ impl Extractor<'_> {
     }
 
     /// Determines the span of the name of definition `t` of `sym`: at its point, empty if it is
-    /// synthetic; `this` for a constructor (dotty's `NamedDefTree.nameSpan`).
+    /// synthetic; `this` for a constructor; of a pattern variable at its start, also if synthetic
+    /// (dotty's `NamedDefTree.nameSpan`, `Bind.nameSpan`).
     pub fn name_span(&self, t: TNodeId, sym: SymbolId) -> Span {
         let span = self.tpd.span(t);
+        if let Tree::Bind { name, .. } = *self.tpd.tree(t)
+            && span.exists()
+        {
+            let end = span.start() + self.names.text(name.name).len() as u32;
+            return Span::new(span.start(), end, span.start());
+        }
         let point = span.point();
         if !span.exists() || span.is_synthetic() || self.u.symbol(sym).flags.has(SYNTHETIC) {
             return if span.exists() { Span::new(point, point, point) } else { span };
@@ -135,10 +142,9 @@ impl Extractor<'_> {
     }
 }
 
-/// The name of `sym` as written: an object's without the `$` of its class, a qualified name's
-/// last part (dotty's `stripModuleClassSuffix.lastPart`).
+/// The name of `sym` as written: `unmangled_name`'s last part (dotty's
+/// `stripModuleClassSuffix.lastPart`).
 pub fn source_name(u: &Universe, sym: SymbolId) -> &str {
-    let name = u.symbol(sym).name.as_str();
-    let name = if u.is_module_class(sym) { name.strip_suffix('$').unwrap_or(name) } else { name };
+    let name = unmangled_name(u, sym);
     name.rsplit('.').next().unwrap_or(name)
 }
