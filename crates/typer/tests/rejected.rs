@@ -3979,6 +3979,22 @@ fn structural_parameters_of_a_recursive_bound_member() {
 }
 
 #[test]
+fn structural_members_of_a_recursive_bound_over_a_class_type_member() {
+    let boxed = "import scala.reflect.Selectable.reflectiveSelectable\n\
+                 trait Box { type A; def put(x: A): Unit }\n";
+    check(
+        &[(
+            &format!("{boxed}object O {{ def h[T <: Box {{ def a: A }}](m: () => T) = m().put(m().a) }}"),
+            "adaptation",
+        )],
+        &[
+            &format!("{boxed}object O {{ def g[T <: Box {{ def a: A }}](t: T): t.A = t.a }}"),
+            &format!("{boxed}object O {{ def f[T <: Box {{ def a: A }}](t: T): Unit = t.put(t.a) }}"),
+        ],
+    );
+}
+
+#[test]
 fn structural_methods_of_dependent_results() {
     check(
         &[(
