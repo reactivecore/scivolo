@@ -1,12 +1,37 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/VarianceChecker.scala
-//! The messages of variance errors (dotty's `Traverser.checkVariance`).
+//! The messages of variance errors (dotty's `Traverser.checkVariance`) and of checks that do
+//! not end.
 
-use super::super::variance_ops::{VarianceOps, declared, label};
+use super::super::variance_ops::{Misplaced, VarianceOps, declared, label};
+use super::VarianceCheck;
+use crate::tpd::TNodeId;
 use syntax::ast::flags as f;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 const ENUM_EXAMPLE: &str = "See an example at https://docs.scala-lang.org/scala3/reference/enums/adts.html#parameter-variance-of-enums";
+
+/// The error where dotty's variance check of an alias expanding to itself overflows the stack
+/// (dotty's `handleRecursive`).
+const RECURSION_LIMIT: &str = "Recursion limit exceeded.\nMaybe there is an illegal cyclic reference?";
+
+/// The refusal of a variance check of a type nested deeper than it goes.
+const TOO_DEEP: &str = "variance check of a type nested too deep";
+
+impl VarianceCheck<'_> {
+    /// Reports the check of definition `t` that found `found` if it did not end: an alias
+    /// expanding to itself is an error, as dotty's stack overflow; a type nested too deep is
+    /// refused. Returns whether it did not end.
+    pub fn not_ended(&mut self, t: TNodeId, found: Option<&Misplaced>) -> bool {
+        let span = self.tpd.span(t);
+        match found {
+            Some(Misplaced::Cyclic) => self.errors.push((span, RECURSION_LIMIT.to_owned())),
+            Some(Misplaced::TooDeep) => self.refused.push((span, TOO_DEEP)),
+            _ => return false,
+        }
+        true
+    }
+}
 
 /// Writes dotty's error for type parameter `tvar` occurring in the type of `sym` where variance
 /// `required` is, as "covariant type A occurs in contravariant position in type A of parameter

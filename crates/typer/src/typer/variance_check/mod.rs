@@ -40,22 +40,15 @@ pub struct VarianceCheck<'a> {
     refused: Vec<(Span, &'static str)>,
 }
 
-/// Names what is not supported where a check found `m`, a check that does not end.
-fn refusal(m: &Misplaced) -> Option<&'static str> {
-    match m {
-        Misplaced::Cyclic => Some("variance check of an alias expanding to itself"),
-        Misplaced::TooDeep => Some("variance check of a type nested too deep"),
-        Misplaced::Class(..) | Misplaced::Lambda(..) => None,
-    }
-}
-
 impl Typer<'_> {
     /// Reports each definition of a class in unit `root` whose type has a type parameter where
-    /// its variance does not allow it, and each type lambda with variances its body breaks;
-    /// refuses a definition whose check does not end, as dotty's recurses without end.
+    /// its variance does not allow it, and each type lambda with variances its body breaks.
+    /// Where dotty's check recurses without end, reports dotty's recursion limit error for an
+    /// alias expanding to itself and refuses a type nested too deep.
     pub fn check_variances(&mut self, root: TNodeId) {
         let aliases = &mut self.variances.aliases;
-        let mut ops = VarianceOps { u: self.u, syms: &self.syms, aliases, followed: Vec::new() };
+        let mut ops =
+            VarianceOps { u: self.u, syms: &self.syms, aliases, followed: Vec::new(), recs: Vec::new() };
         let mut check = VarianceCheck::new(&self.tpd, &self.variances.assigned_non_locally);
         check.variances_in(&mut ops, root);
         let (errors, refused) = (check.errors, check.refused);
@@ -164,8 +157,8 @@ impl<'a> VarianceCheck<'a> {
                 ops.misplaced(checked, info, variance, 0)
             }
         };
-        if let Some(what) = found.as_ref().and_then(refusal) {
-            return self.refused.push((self.tpd.span(t), what));
+        if self.not_ended(t, found.as_ref()) {
+            return;
         }
         let Some(Misplaced::Class(tvar, required)) = found else { return };
         let msg = messages::variance_message(ops, sym, tvar, required, &unchecked);
