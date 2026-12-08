@@ -245,6 +245,11 @@ fn structural_members_of_recursive_bounds_over_class_type_members_are_read() {
 }
 
 #[test]
+fn refinements_of_intersections_name_the_members_of_their_parts() {
+    runs_on_the_jvm("andrefinements", "andrefinements");
+}
+
+#[test]
 fn implicit_candidates_complete_the_members_their_refinements_name() {
     runs_on_the_jvm("givenclassmembers", "givenclassmembers");
 }

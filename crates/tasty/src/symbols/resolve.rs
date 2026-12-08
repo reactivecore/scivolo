@@ -8,6 +8,9 @@ use crate::types::{NameId, Type, TypeId};
 /// How many resolutions may be in progress at once, one inside another.
 const MAX_RESOLVING: u32 = 64;
 
+/// The member a prefix is resolved for, if any: its name and whether it is a type.
+type Wanted = Option<(NameId, bool)>;
+
 impl Universe {
     /// The symbol the `TypeRef` or `TermRef` `t` refers to, remembered once found.
     pub fn resolve_ref(&mut self, t: TypeId) -> Option<SymbolId> {
@@ -36,24 +39,31 @@ impl Universe {
     }
 
     fn resolve_in(&mut self, prefix: TypeId, name: NameId, ty: bool) -> Option<SymbolId> {
-        let owner = self.prefix_owner(prefix)?;
-        let wanted = move |u: &Self, s: SymbolId| u.is_type_symbol(s) == ty;
-        let found = match self.symbol(owner).kind {
-            Kind::Class => self.member_where(owner, name, wanted),
-            _ => self.decl(owner, name).ok()?,
-        };
-        match found.into_iter().find(|&s| wanted(self, s)) {
+        let owner = self.prefix_owner(prefix, Some((name, ty)))?;
+        match self.member_in(owner, name, ty) {
             None if matches!(self.types.get(prefix), Type::This(_)) => {
                 let self_type = self.given_self_type(owner)?;
-                self.member_of_type(self_type, name).into_iter().find(|&s| wanted(self, s))
+                let found = self.member_of_type(self_type, name);
+                found.into_iter().find(|&s| self.is_type_symbol(s) == ty)
             }
             found => found,
         }
     }
 
+    /// The member `name` of package or class `owner`, a type symbol if `ty`, else a term symbol.
+    fn member_in(&mut self, owner: SymbolId, name: NameId, ty: bool) -> Option<SymbolId> {
+        let wanted = move |u: &Self, s: SymbolId| u.is_type_symbol(s) == ty;
+        let found = match self.symbol(owner).kind {
+            Kind::Class => self.member_where(owner, name, wanted),
+            _ => self.decl(owner, name).ok()?,
+        };
+        found.into_iter().find(|&s| wanted(self, s))
+    }
+
     /// The package or class whose members a prefix selects; a package read by name before it
-    /// was entered (a JDK package entered on demand) as the package entered since.
-    fn prefix_owner(&mut self, prefix: TypeId) -> Option<SymbolId> {
+    /// was entered (a JDK package entered on demand) as the package entered since; of an
+    /// intersection, the owner of the first part that has the `wanted` member.
+    fn prefix_owner(&mut self, prefix: TypeId, wanted: Wanted) -> Option<SymbolId> {
         match *self.types.get(prefix) {
             Type::Package(p) => Some(p),
             Type::PackageName(n) => self.package_or_jdk(n),
@@ -61,21 +71,30 @@ impl Universe {
             | Type::Super(_, c)
             | Type::Refined(c, ..)
             | Type::Skolem(_, c)
-            | Type::Rec(_, c) => self.prefix_owner(c),
-            Type::Sym(Some(p), s) => self.param_arg_owner(p, s).or_else(|| self.symbol_owner(s)),
-            Type::Sym(None, s) => self.symbol_owner(s),
+            | Type::Rec(_, c) => self.prefix_owner(c, wanted),
+            Type::Sym(Some(p), s) => {
+                self.param_arg_owner(p, s, wanted).or_else(|| self.symbol_owner(s, wanted))
+            }
+            Type::Sym(None, s) => self.symbol_owner(s, wanted),
             Type::TermRef(p, _) => {
                 let term = self.resolve_ref(prefix)?;
-                if let Some(owner) = self.param_arg_owner(p, term) {
+                if let Some(owner) = self.param_arg_owner(p, term, wanted) {
                     return Some(owner);
                 }
                 match self.overriding_type(p, term) {
-                    Some(t) => self.symbol_owner(t),
-                    None => self.symbol_owner(term),
+                    Some(t) => self.symbol_owner(t, wanted),
+                    None => self.symbol_owner(term, wanted),
+                }
+            }
+            Type::And(l, r) if let Some((name, ty)) = wanted => {
+                let left = self.prefix_owner(l, wanted);
+                match left.filter(|&o| self.member_in(o, name, ty).is_some()) {
+                    Some(o) => Some(o),
+                    None => self.prefix_owner(r, wanted).or(left),
                 }
             }
             Type::Applied(..) => match self.dealias(prefix) {
-                d if d != prefix => self.prefix_owner(d),
+                d if d != prefix => self.prefix_owner(d, wanted),
                 _ => self.class_symbol(prefix),
             },
             _ => self.class_symbol(prefix),
@@ -85,7 +104,7 @@ impl Universe {
     /// The class of the argument `prefix` gives the class type parameter that value `term` has as
     /// its type, as `IntBuffer` for `p.self` with `class GenBuffer[B](val self: B)` and `p:
     /// GenBuffer[IntBuffer]`; `None` for an argument without one class, as a union.
-    fn param_arg_owner(&mut self, prefix: TypeId, term: SymbolId) -> Option<SymbolId> {
+    fn param_arg_owner(&mut self, prefix: TypeId, term: SymbolId, wanted: Wanted) -> Option<SymbolId> {
         if !matches!(self.symbol(term).kind, Kind::Val | Kind::Param) {
             return None;
         }
@@ -95,7 +114,7 @@ impl Universe {
         if self.bounds(arg).is_some() {
             return None;
         }
-        self.prefix_owner(arg)
+        self.prefix_owner(arg, wanted)
     }
 
     /// The type member of the class of `prefix` that overrides the abstract type member of its
@@ -113,7 +132,7 @@ impl Universe {
             return None;
         }
         let this_class = self.class_symbol(this_class)?;
-        let owner = self.prefix_owner(prefix)?;
+        let owner = self.prefix_owner(prefix, None)?;
         if !self.derives_from(owner, this_class) {
             return None;
         }
@@ -124,14 +143,15 @@ impl Universe {
 
     /// The package or class whose members a path to `s` selects: `s` itself, an object's class,
     /// the class of a value's type, the class a refinement or recursive type that is an abstract
-    /// type's upper bound or a transparent alias refines (`Box` of `T <: Box { def a: A }`).
-    fn symbol_owner(&mut self, s: SymbolId) -> Option<SymbolId> {
+    /// type's upper bound or a transparent alias refines (`Box` of `T <: Box { def a: A }`), or
+    /// the owner of the `wanted` member in an intersection that is one.
+    fn symbol_owner(&mut self, s: SymbolId, wanted: Wanted) -> Option<SymbolId> {
         match self.symbol(s).kind {
             Kind::Class | Kind::Package => Some(s),
             Kind::Val if self.symbol(s).flags.has(OBJECT) => self.module_class(s),
             Kind::Val | Kind::Param | Kind::Def => {
                 let info = self.info(s);
-                self.prefix_owner(info)
+                self.prefix_owner(info, wanted)
             }
             Kind::Type | Kind::TypeParam => {
                 let t = self.intern_type(Type::Sym(None, s));
@@ -145,7 +165,7 @@ impl Universe {
                     _ => return None,
                 };
                 match self.types.get(hi) {
-                    Type::Rec(..) | Type::Refined(..) => self.prefix_owner(hi),
+                    Type::Rec(..) | Type::Refined(..) | Type::And(..) => self.prefix_owner(hi, wanted),
                     _ => None,
                 }
             }

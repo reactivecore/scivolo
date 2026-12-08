@@ -4005,6 +4005,21 @@ fn structural_members_of_a_recursive_bound_over_a_class_type_member() {
 }
 
 #[test]
+fn structural_members_of_a_refined_intersection_over_a_part_s_type_member() {
+    let boxed = "import scala.reflect.Selectable.reflectiveSelectable\n\
+                 trait Box { type A; def put(x: A): Unit }\ntrait Other { def o: Int }\n";
+    check(
+        &[],
+        &[
+            &format!(
+                "{boxed}object O {{ def f[T <: (Box & Other) {{ def a: A }}](t: T): Int = {{ t.put(t.a); t.o }} }}"
+            ),
+            &format!("{boxed}object O {{ def g[T <: (Other & Box) {{ def a: A }}](t: T): t.A = t.a }}"),
+        ],
+    );
+}
+
+#[test]
 fn structural_methods_of_dependent_results() {
     check(
         &[(
