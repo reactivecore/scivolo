@@ -182,7 +182,7 @@ impl Cmp<'_> {
     /// Whether classes `c1` and `c2` have no common instance (dotty's `provablyDisjointClasses`
     /// without the decomposition of sealed classes).
     fn disjoint_classes(&mut self, c1: SymbolId, c2: SymbolId) -> bool {
-        if self.u.derives_from(c1, c2) || self.u.derives_from(c2, c1) {
+        if self.u.may_derive_from(c1, c2) || self.u.may_derive_from(c2, c1) {
             return false;
         }
         let is_final =

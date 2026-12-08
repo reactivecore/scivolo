@@ -50,10 +50,12 @@ impl Typer<'_> {
         }
         let super_ctx = self.super_call_ctx(t.constr, ctx);
         self.u.type_params(cls).into_iter().for_each(|p| self.complete(p));
+        self.u.completing_parents.push(cls);
         let parents = self.parent_types(cls, tree, &t.parents, super_ctx);
         self.check_parents(cls, rhs, &parents);
         let parents = self.adjust_synthetic_parents(cls, tree, parents);
         self.check_dynamics_enabled(rhs, &parents, ctx);
+        self.u.completing_parents.pop();
         self.u.set_parents(cls, parents);
         self.check_object_parent_assumed(cls, tree);
         if let Tree::Template { parents_or_derived, derived: Some(n), .. } = *self.ast.tree(rhs) {

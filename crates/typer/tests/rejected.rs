@@ -4013,3 +4013,12 @@ fn structural_methods_of_dependencies_through_aliases() {
     let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
     check(&rejected, &accepted);
 }
+
+#[test]
+fn a_class_whose_parents_are_typed_may_derive_from_any_class_in_match_type_reduction() {
+    let recursive = "class P[T]\nclass Q[T <: P[Any]] extends P[R[T]]\ntype R[U] = U match\n  case Q[t] => R[t]\n  case P[t] => t\n";
+    let unsound = "class P[T]\nclass Q[T <: P[String]] extends P[R[T]]\ntype R[U] = U match\n  case Q[t] => Int\n  case P[t] => t\ndef up(q: Q[Q[P[String]]]): P[String] = q\n";
+    let reducing = "class P[T]\ntype S[U] = U match\n  case P[t] => String\n  case Any => Int\nclass Q extends P[S[P[Int]]]\nclass Q2[T <: P[Int]] extends P[S[T]]\ndef up(q: Q): P[String] = q\ndef up2(q: Q2[P[Int]]): P[String] = q\n";
+    let budget = "unsupported match type reduction over the reduction budget";
+    check(&[(recursive, budget), (unsound, "Required: P[String]")], &[reducing]);
+}
