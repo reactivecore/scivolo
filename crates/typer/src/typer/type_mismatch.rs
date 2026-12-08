@@ -61,7 +61,8 @@ impl Typer<'_> {
 
     /// Tells whether dotty may still type `tree`, which neither conforms to `pt` nor converts to
     /// it, with `pt`: it conforms to `pt` with the open type variables of `pt` approximated by
-    /// wildcards, a numeric constant converts, or a base class inherits a class of `pt` twice.
+    /// wildcards, its type or `pt` has a match type that may reduce, a numeric constant converts,
+    /// or a base class inherits a class of `pt` twice.
     pub fn mismatch_uncertain(&mut self, tree: TNodeId, pt: TypeId) -> bool {
         let found = self.tpd.tpe(tree);
         let parts = self.type_parts(pt);
@@ -72,9 +73,19 @@ impl Typer<'_> {
             }
         }
         let widened = self.u.widen(found);
+        if self.has_ground_match(widened) || self.has_ground_match(pt) {
+            return true;
+        }
         let null_found = self.u.class_symbol(widened) == Some(self.u.defn().null);
         let viewable = !null_found && self.u.stuck_case(pt).is_none();
         viewable && (self.inherits_twice(widened, pt) || self.constant_converts(tree, found, pt))
+    }
+
+    /// Tells whether `t` has a match type that may still reduce (`is_ground_match`).
+    fn has_ground_match(&mut self, t: TypeId) -> bool {
+        let t = self.zonk(t);
+        let parts = self.type_parts(t);
+        parts.into_iter().any(|p| self.is_ground_match(p))
     }
 
     /// Determines the found and required types as dotty's message shows them, or as `show_user`
