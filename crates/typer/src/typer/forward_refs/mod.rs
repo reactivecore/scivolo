@@ -118,14 +118,7 @@ impl<'a> ForwardRefs<'a> {
             }
             T::Ident { .. } => sym.into_iter().for_each(|s| self.enter_reference(s, t)),
             T::New { tpt } => {
-                let Some(tpe) = tpd.get(tpt).tpe else { return };
-                let class = u.class_symbol(tpe);
-                let mut refs: Vec<SymbolId> = class.into_iter().collect();
-                let tpe = u.dealias(tpe);
-                u.for_each_part(tpe, &mut |u, part| {
-                    refs.extend(u.sym_of(part).filter(|&s| u.symbol(s).kind.is_term()));
-                });
-                refs.extend(class.map(|c| self.ordinals.of_anonymous(tpd, u, c)).unwrap_or_default());
+                let refs = self.new_refs(u, tpt);
                 refs.into_iter().for_each(|s| self.enter_reference(s, t));
                 return;
             }
@@ -148,6 +141,20 @@ impl<'a> ForwardRefs<'a> {
             let referred_def = level.stats[max];
             self.errors.push(ForwardRef { at: span, referred, referred_def, value: s, value_def: t });
         }
+    }
+
+    /// The symbols a `new` of type tree `tpt` refers to: the class, the terms in its type, and the
+    /// children an anonymous sum mirror's `ordinal` names.
+    fn new_refs(&self, u: &mut Universe, tpt: TNodeId) -> Vec<SymbolId> {
+        let Some(tpe) = self.tpd.get(tpt).tpe else { return Vec::new() };
+        let class = u.class_symbol(tpe);
+        let mut refs: Vec<SymbolId> = class.into_iter().collect();
+        let tpe = u.dealias(tpe);
+        u.for_each_part(tpe, &mut |u, part| {
+            refs.extend(u.sym_of(part).filter(|&s| u.symbol(s).kind.is_term()));
+        });
+        refs.extend(class.map(|c| self.ordinals.of_anonymous(self.tpd, u, c)).unwrap_or_default());
+        refs
     }
 
     /// The symbol `stat` defines if it is a member definition.
