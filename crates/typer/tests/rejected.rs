@@ -3770,6 +3770,39 @@ fn warnings(text: &str) -> Option<Vec<(usize, u16, String)>> {
     Some(warnings.map(|d| (line(d), d.id.map_or(0, |id| id.code.number()), d.message.clone())).collect())
 }
 
+/// A match type whose selector matches none of its cases is an E184 warning once, at the term
+/// definition where dotty first reduces it: the method whose body summons it, a parameter, a
+/// lambda's parameter; not where a type alias held it first (#781).
+#[test]
+fn match_types_matching_no_case_are_warned_about_once() {
+    let m = "type M[X] = X match\n  case Int => String\n";
+    let text = |s: &str| {
+        format!(
+            "Match type reduction failed since selector {s}\nmatches none of the cases\n\n    case Int => String"
+        )
+    };
+    let cases = [
+        (
+            m.to_owned()
+                + "trait TC[A] { def name: String }\nobject M { given [X]: TC[M[X]] with { def name = \"M\" } }\n\
+                 def f[X](x: X)(using tc: TC[M[X]]): String = tc.name\ndef test(): Unit =\n  println(f(true))\n",
+            vec![(6, 184, text("Boolean"))],
+        ),
+        (
+            format!(
+                "{m}object O:\n  def g(x: M[Boolean]): M[Boolean] = x\n  val v: M[Boolean] = null.asInstanceOf[M[Boolean]]\n"
+            ),
+            vec![(4, 184, text("Boolean"))],
+        ),
+        (format!("{m}object O:\n  val f = (x: M[Short]) => x\n"), vec![(4, 184, text("Short"))]),
+        (format!("{m}object O:\n  type T = M[Boolean]\n  def k(): T = null.asInstanceOf[T]\n"), vec![]),
+    ];
+    for (program, expected) in cases {
+        let Some(got) = warnings(&program) else { return };
+        assert_eq!(got, expected, "{program}");
+    }
+}
+
 /// Cases naming another object or enum case than a selector of its singleton type are E030
 /// warnings, a case before a reachable one included; a wildcard after the selector's own case is
 /// E030 on an object, E121 on an enum case, whose class is nullable.

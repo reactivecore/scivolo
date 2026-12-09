@@ -34,6 +34,25 @@ impl Typer<'_> {
         !open_this && !self.refers_to_abstract(t, false) && !self.u.certainly_stuck(t)
     }
 
+    /// Whether `t` is a match type that refers to no type parameter, parameter or type with
+    /// distinct bounds, and whose selector matches none of its cases (dotty's `NoMatches`), as
+    /// `M[Boolean]` with only `case Int` or `Tuple.Head[EmptyTuple]`.
+    pub fn matches_no_case(&mut self, t: TypeId) -> bool {
+        let dealiased = self.u.dealias(t);
+        let open = self.u.any_part_mut(t, &mut |u, part| {
+            let Some(s) = u.sym_of(part) else { return false };
+            match u.symbol(s).kind {
+                Kind::TypeParam | Kind::Param => true,
+                Kind::Type => {
+                    let info = u.info(s);
+                    u.bounds(info).is_some_and(|(lo, hi)| lo != hi)
+                }
+                _ => false,
+            }
+        });
+        matches!(self.u.ty(dealiased), Type::Match { .. }) && !open && self.u.matches_no_case(t)
+    }
+
     /// Whether `t` refers to a type parameter, a parameter or an abstract type, also one only a
     /// refinement of its prefix declares, or a value if `values`.
     fn refers_to_abstract(&mut self, t: TypeId, values: bool) -> bool {
