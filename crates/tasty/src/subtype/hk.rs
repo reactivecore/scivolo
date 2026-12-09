@@ -126,8 +126,8 @@ impl Cmp<'_> {
         };
         let mark = self.vars.mark();
         let constructor = match from_below {
-            true => self.recur(adapted, var),
-            false => self.recur(var, adapted),
+            true => self.recur_fresh(adapted, var),
+            false => self.recur_fresh(var, adapted),
         };
         let applied = self.apply(adapted, args);
         let unified = constructor

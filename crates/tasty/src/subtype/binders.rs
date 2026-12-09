@@ -21,7 +21,7 @@ impl Cmp<'_> {
         let bounds_ok = a.1.iter().zip(b.1).all(|(&(_, bound_a), &(_, bound_b))| {
             let (bound_a, bound_b) = (self.renamed(a, bound_a, &refs), self.renamed(b, bound_b, &refs));
             let (bound_a, bound_b) = (self.lambda_bounds(bound_a), self.lambda_bounds(bound_b));
-            self.recur(bound_b, bound_a)
+            self.recur_fresh(bound_b, bound_a)
         });
         if !bounds_ok {
             return false;
@@ -29,7 +29,7 @@ impl Cmp<'_> {
         let bounds = a.1.iter().map(|&(_, bound)| self.renamed(a, bound, &refs)).collect();
         let (body_a, body_b) = (self.renamed(a, a.2, &refs), self.renamed(b, b.2, &refs));
         self.compared_bounds.push((common, bounds));
-        let below = self.recur(body_a, body_b);
+        let below = self.recur_fresh(body_a, body_b);
         self.compared_bounds.pop();
         below
     }
