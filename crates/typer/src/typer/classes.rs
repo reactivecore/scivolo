@@ -57,6 +57,7 @@ impl Typer<'_> {
         self.check_dynamics_enabled(rhs, &parents, ctx);
         self.u.completing_parents.pop();
         self.u.set_parents(cls, parents);
+        self.add_late_child(cls, tree);
         self.check_object_parent_assumed(cls, tree);
         if let Tree::Template { parents_or_derived, derived: Some(n), .. } = *self.ast.tree(rhs) {
             let items = self.ast.items(parents_or_derived);
@@ -167,6 +168,7 @@ impl Typer<'_> {
         let mut dummy = None;
         let mut out = Vec::new();
         let mut ctxs = Vec::new();
+        self.record_sealed_children(stats);
         for s in self.without_clashing_synthetics(cls, stats) {
             let stat_ctx = match self.ast.tree(s) {
                 Tree::Empty => continue,
