@@ -1,4 +1,4 @@
-//! Match types read from TASTy in a mismatch: refused where they may still reduce.
+//! Match types read from TASTy, reduced in user code.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -16,10 +16,17 @@ trait Polyfill {
   object Sized { def apply[A](a1: A): Sized[IndexedSeq[A], 1] = Tuple1(a1) }
 }
 object poly extends Polyfill
+type L1[X] = List[X]
+type L2[X] = L1[X]
+type Elem[X] = X match { case L2[a] => a; case _ => String }
 ";
 
-/// A use dotty compiles (`i14921` of dotty's `tests/pos`).
-const USE: &str = "import poly.*\ndef failing: Tuple1[Label] = Sized(new Label(\"foo\"))\n";
+/// Uses dotty compiles: `i14921` of dotty's `tests/pos`, and a match type whose pattern applies
+/// an alias of an alias of `List`.
+const USE: &str = "import poly.*
+def failing: Tuple1[Label] = Sized(new Label(\"foo\"))
+def elem: Elem[List[Int]] = 1
+";
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -34,10 +41,10 @@ fn compile(dest: &Path, classpath: Option<&Path>, source: &Path) -> Output {
     run.arg("-d").arg(dest).arg(source).output().expect("running scivolo-jvm")
 }
 
-/// A mismatch whose found type holds a match type read from TASTy that may still reduce is
-/// refused, not reported as dotty's type mismatch.
+/// A match type read from TASTy whose case pattern applies a class alias (`IndexedSeq[a]`), also
+/// through a user alias of an alias (`L2[a]`), reduces in user code.
 #[test]
-fn mismatches_with_match_types_from_tasty_that_may_reduce_are_refused() {
+fn match_types_from_tasty_reduce() {
     let out = root().join("tmp/jvm-test/matchtypes");
     let _ = std::fs::remove_dir_all(&out);
     std::fs::create_dir_all(&out).expect("a test directory");
@@ -48,6 +55,5 @@ fn mismatches_with_match_types_from_tasty_that_may_reduce_are_refused() {
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
 
     let run = compile(&out.join("use"), Some(&out.join("lib")), &use_source);
-    let stderr = String::from_utf8_lossy(&run.stderr);
-    assert!(stderr.contains("the typer does not support adaptation dotty may make"), "{stderr}");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
 }
