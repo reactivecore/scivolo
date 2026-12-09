@@ -27,9 +27,11 @@ pub enum Projected {
 
 /// An extractor pattern `fun(args)` matching values of type `tpe` (dotty's `Prod`).
 pub struct Prod {
+    /// The erased type of the values the pattern matches.
     pub tpe: TypeId,
     /// The `unapply` method's reference; none if its prefix is not stable or it is an extension.
     pub fun: Option<TypeId>,
+    /// The projections of the argument patterns.
     pub args: Vec<Projected>,
 }
 
