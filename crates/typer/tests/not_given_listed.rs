@@ -31,6 +31,25 @@ const NESTED_LIBRARY_EITHER: &str = "import ngl.either\n\
     object O { def e = scala.compiletime.testing.typeCheckErrors(\
     \"val outer: Either[Throwable, Unit] = either { val inner: Either[String, Int] = either { 3 }; () }\") }\n";
 
+/// A nested `either` where a conversion of any value to a class of a package `org` is visible,
+/// as ScalaTest's `convertToEqualizer`.
+const NESTED_EITHER_ORG_VIEW: &str = "package org.eq\n\
+    import scala.annotation.implicitNotFound\nimport scala.util.{NotGiven, boundary}\n\
+    import scala.util.boundary.Label\n\
+    class Equalizer[L](val left: L) { def ===(right: Any): Boolean = left == right }\n\
+    trait Equals { implicit def convertToEqualizer[T](left: T): Equalizer[T] = Equalizer(left) }\n\
+    object either:\n  private type NotNested = NotGiven[Label[Either[Nothing, Nothing]]]\n\
+    \x20 inline def apply[E, A](inline body: Label[Either[E, A]] ?=> A)(using\n\
+    \x20     @implicitNotFound(\"Nesting of either blocks is not allowed\") nn: NotNested\n\
+    \x20 ): Either[E, A] = boundary(Right(body))\n\
+    object O extends Equals { def e = scala.compiletime.testing.typeCheckErrors(\
+    \"val outer: Either[Throwable, Unit] = either { val inner: Either[String, Int] = either { 3 }; () }\") }\n";
+
+/// `RESOURCE_SCOPE`'s definitions read from `tests/not_given/lib.jar`, where the opaque type is
+/// not transparent.
+const LIBRARY_RESOURCE_SCOPE: &str = "import ngl.*\n\
+    object O { def e = scala.compiletime.testing.typeCheckErrors(\"supervised { resourceScope { } }\") }\n";
+
 fn typed(code: &str) -> Option<String> {
     typed_with(code, None)
 }
@@ -65,6 +84,25 @@ fn type_check_errors_of_a_found_negation_in_a_polymorphic_argument() {
     assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
     let error = "#String:\"Nesting of either blocks is not allowed\"";
     assert!(actual.contains(error), "typeCheckErrors without the error: {actual}");
+}
+
+#[test]
+fn type_check_errors_beside_a_view_to_a_class_of_package_org() {
+    let Some(actual) = typed(NESTED_EITHER_ORG_VIEW) else { return };
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let error = "#String:\"Nesting of either blocks is not allowed\"";
+    assert!(actual.contains(error), "typeCheckErrors without the error: {actual}");
+}
+
+#[test]
+fn type_check_errors_of_a_negated_candidate_of_an_opaque_type_of_a_library() {
+    let Some(actual) = typed_with(LIBRARY_RESOURCE_SCOPE, Some("tests/not_given/lib.jar")) else { return };
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let parts = [
+        "resourceScope cannot be started here.",
+        "ngl.NoScope.noScope(/* missing */summon[scala.util.NotGiven[ngl.Cap]])",
+    ];
+    assert!(parts.iter().all(|p| actual.contains(p)), "typeCheckErrors without the error: {actual}");
 }
 
 #[test]
