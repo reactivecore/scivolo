@@ -90,26 +90,40 @@ impl Typer<'_> {
         module_class: SymbolId,
         mirror: &CompanionMirror,
     ) -> Option<SymbolId> {
-        let u = &mut *self.u;
-        let this = u.this_type(module_class);
-        let bases = u.linearization(module_class);
-        let methods: Vec<SymbolId> = bases.into_iter().flat_map(|b| u.decls_named(b, mirror.name)).collect();
+        let bases = self.u.linearization(module_class);
+        let methods: Vec<SymbolId> =
+            bases.into_iter().flat_map(|b| self.u.decls_named(b, mirror.name)).collect();
         methods.into_iter().find(|&m| {
-            let s = u.symbol(m);
+            let s = self.u.symbol(m);
             let own = s.owner == Some(module_class);
             let candidate = s.kind == Kind::Def && !s.flags.has(SYNTHETIC);
             let concrete = match s.tree.is_some() {
-                true => u.body(m).is_some(),
-                false => !u.is_deferred(m),
+                true => self.u.body(m).is_some(),
+                false => !self.u.is_deferred(m),
             };
-            let info = u.member_info(this, m);
-            let poly = matches!(u.ty(info), Type::Poly { .. });
-            let params = u.param_clauses(info);
-            let [(_, ps)] = params.as_slice() else { return false };
-            let same = |u: &mut tasty::Universe, p: TypeId| {
-                u.is_subtype(p, mirror.param) && u.is_subtype(mirror.param, p)
-            };
-            candidate && (own || concrete) && !poly && ps.len() == 1 && same(u, ps[0])
+            candidate && (own || concrete) && self.matches_mirror_method(module_class, mirror, m)
         })
+    }
+
+    /// Determines whether method `m` of object class `module_class` matches `mirror`'s method as
+    /// seen from the object: it has its name, no type parameters and one parameter clause taking
+    /// one value of the same type as the method's parameter, as `ordinal(x: K)` or, in
+    /// `object K extends B[K]`, `ordinal(x: T)` of `trait B[T]`.
+    pub fn matches_mirror_method(
+        &mut self,
+        module_class: SymbolId,
+        mirror: &CompanionMirror,
+        m: SymbolId,
+    ) -> bool {
+        let u = &mut *self.u;
+        let this = u.this_type(module_class);
+        let info = u.member_info(this, m);
+        if matches!(*u.ty(info), Type::Poly { .. }) || u.symbol(m).name != mirror.name {
+            return false;
+        }
+        let params = u.param_clauses(info);
+        let [(_, ps)] = params.as_slice() else { return false };
+        let [p] = ps[..] else { return false };
+        u.is_subtype(p, mirror.param) && u.is_subtype(mirror.param, p)
     }
 }
