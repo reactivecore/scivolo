@@ -55,6 +55,8 @@ impl Universe {
             refining: self.refining.clone(),
             wildcard_aliasing: self.wildcard_aliasing.clone(),
             completing_parents: self.completing_parents.clone(),
+            source_children: self.source_children.clone(),
+            children_queried: self.children_queried.clone(),
         }
     }
 }

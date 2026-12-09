@@ -7,6 +7,7 @@ mod case_vars;
 mod concrete;
 mod disjoint;
 mod disjoint_args;
+mod disjoint_classes;
 mod float_folds;
 mod folds;
 mod legacy;
@@ -64,6 +65,11 @@ impl Universe {
     /// `t` normalized, if a normalization applies (dotty's `tryNormalize`).
     pub fn try_normalize(&mut self, t: TypeId) -> Option<TypeId> {
         Cmp::new(self, &mut NoVars).try_normalize(t)
+    }
+
+    /// Gives the message of the exception dotty's fold of operation `t` throws, as `/ by zero`.
+    pub fn fold_failure(&mut self, t: TypeId) -> Option<&'static str> {
+        Cmp::new(self, &mut NoVars).fold_failure(t)
     }
 
     /// The match type `t` stands for, unreduced (dotty's `underlyingNormalizable`).

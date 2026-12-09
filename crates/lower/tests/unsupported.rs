@@ -101,7 +101,6 @@ const CASES: &[(&str, &str)] = &[
         "class A { object B; val v: AnyRef = \"\"; class C { def f(x: Any) = x.isInstanceOf[B.type | v.type] } }",
         "type tests of paths through an enclosing instance",
     ),
-    ("object O { def f: Tuple.Head[EmptyTuple] = ??? }", "ground match types in type trees"),
     (
         "object O { def f(k: Int) = { trait T { lazy val v = k }; new T {}.v } }",
         "lazy values of local traits capturing values",

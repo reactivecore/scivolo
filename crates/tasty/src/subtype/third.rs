@@ -54,15 +54,16 @@ impl Cmp<'_> {
                 _ => false,
             },
             Type::ByName(r2) => match *self.u.ty(a) {
-                Type::ByName(r1) => self.recur(r1, r2),
+                Type::ByName(r1) => self.recur_fresh(r1, r2),
                 Type::Method { params, result, .. } if self.u.params_of(params).is_empty() => {
-                    self.recur(result, r2)
+                    self.recur_fresh(result, r2)
                 }
                 _ => self.fourth_try(a, b),
             },
             Type::Bounds(lo2, hi2) => match *self.u.ty(a) {
                 Type::Bounds(lo1, hi1) => {
-                    (lo2 == NOTHING || self.recur(lo2, lo1)) && (hi2 == ANY || self.recur(hi1, hi2))
+                    (lo2 == NOTHING || self.recur_fresh(lo2, lo1))
+                        && (hi2 == ANY || self.recur_fresh(hi1, hi2))
                 }
                 _ => false,
             },

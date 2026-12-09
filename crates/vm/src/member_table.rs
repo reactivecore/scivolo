@@ -18,17 +18,25 @@ pub fn nir_table(rel: &str, data: &[u8]) -> Vec<u8> {
 }
 
 /// The table of NIR file `data` defining top-level `top`, or `None` if it defines a member of
-/// another owner.
+/// another owner; of members with one signature, the last definition counts.
 pub fn build(data: &[u8], top: &str) -> Option<Vec<u8>> {
     let (mut pool, mut caches) = (Pool::default(), Caches::default());
     let mut reader = Reader::new(data, &mut caches, &mut pool).ok()?;
     let mut top_offset = u32::MAX;
-    let mut members = Vec::new();
+    let mut members: Vec<(String, u32, bool)> = Vec::new();
+    let mut at = std::collections::HashMap::new();
     for (g, offset) in reader.index().ok()? {
         let owner = match *reader.pool.global(g) {
             Global::Member(owner, sig) => {
                 let field = reader.var_at(offset).ok()?.is_some();
-                members.push((reader.pool.str(sig).to_owned(), offset, field));
+                let sig = reader.pool.str(sig).to_owned();
+                match at.get(&sig) {
+                    Some(&i) => members[i] = (sig, offset, field),
+                    None => {
+                        at.insert(sig.clone(), members.len());
+                        members.push((sig, offset, field));
+                    }
+                }
                 owner
             }
             _ => {

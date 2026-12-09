@@ -385,11 +385,11 @@ fn match_types_reduce_in_conformance() {
             "",
         ),
         ("object N { val h: Int = (1, \"a\").head; val n: 2 = (1, \"a\").size }", ""),
-        ("object O { val d: Tuple.Head[EmptyTuple] = ??? }", "match type that may reduce"),
+        ("object O { val d: Tuple.Head[EmptyTuple] = ??? }", ""),
         (
             "object Z { trait T; type M[X] = X match { case (h *: t, T) => Int; case _ => String }
-             def f(x: M[(Tuple, Option[Int] & T)]): M[(Tuple, Option[Int] & T)] = x }",
-            "match type that may reduce",
+             val s: M[(Tuple, Option[Int] & T)] = \"x\" }",
+            "",
         ),
         (
             "object S { class C[-T]; type G[X] = X match { case C[List[t]] => t } }",
@@ -434,17 +434,145 @@ fn match_types_reduce_in_conformance() {
     }
 }
 
+/// A ground match type whose cases are all disjoint from its scrutinee stays unreduced, as dotty
+/// keeps it with warning E184, and a given for it is found (#782).
+#[test]
+fn ground_match_types_matching_no_case_stay_unreduced() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let text = "trait TC[A] { def name: String }
+     type M[X] = X match { case Int => String }
+     object M { given [X]: TC[M[X]] with { def name = \"from M\" } }
+     object N { def test: String = summon[TC[M[Boolean]]].name }";
+    assert_eq!(type_unit(&mut u, &mut units, "t.scala", text), Ok(()));
+}
+
+/// Sealed classes are disjoint from a class when all their children are (dotty's `decompose`, cut
+/// from dotty's tests/neg i23552): not with a child extending both, a local child or an enum case
+/// with a mixin; a child found after the children were used is dotty's error.
+#[test]
+fn sealed_classes_decompose_in_disjointness() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let m = "type M[N] = N match { case Z => Int; case S[n] => String }; def d[N]: M[S[N]] = \"a\"";
+    let compiles = [
+        format!("object G1 {{ sealed trait Z; sealed trait S[n]; {m} }}"),
+        format!("object G2 {{ trait Z; sealed trait S[n]; {m} }}"),
+        format!("object G3 {{ sealed trait Z; class Zc extends Z; sealed trait S[n]; {m} }}"),
+        format!(
+            "object G4 {{ sealed trait Z; final class Z1 extends Z; case object Z2 extends Z; sealed trait S[n]; {m} }}"
+        ),
+        "object G5 { trait X; type F[T] = T match { case X => Int; case Option[a] => String }
+         val v: F[Option[Int]] = \"option\" }"
+            .to_string(),
+        "object G6 { enum Color { case Red, Green; case Mix(a: Int) }; trait X
+         type F[T] = T match { case X => Int; case Color => String }; def f[T <: Color]: F[T] = \"c\" }"
+            .to_string(),
+        "object G7 { type M[X] = X match { case IndexedSeq[a] => a; case _ => String }
+         val s: M[List[Int]] = \"list\"; val l: List[M[List[Int]]] = List[String](\"a\") }"
+            .to_string(),
+    ];
+    for text in &compiles {
+        assert_eq!(type_unit(&mut u, &mut units, "t.scala", text), Ok(()), "{text}");
+    }
+    let rejected = [
+        format!("object R1 {{ sealed trait Z; sealed trait S[n]; case class ZS() extends Z, S[Int]; {m} }}"),
+        format!(
+            "object R2 {{ sealed trait Z; sealed trait S[n]; def l(): Any = {{ class L extends Z, S[Int]; new L }}; {m} }}"
+        ),
+        "object R3 { trait X; enum Color { case Red extends Color with X; case Green }
+         type F[T] = T match { case X => Int; case Color => String }; def f[T <: Color]: F[T] = \"c\" }"
+            .to_string(),
+        format!(
+            "object R4 {{ sealed trait Z; sealed trait S[n]; {m}; object O {{ class Zc extends Z, S[Int] }} }}"
+        ),
+        format!(
+            "object R5 {{ sealed trait Z; sealed trait S[n]; {m}; object O {{ case object Sc extends S[Int] }} }}"
+        ),
+    ];
+    let mut errors = Vec::new();
+    for text in &rejected {
+        let typed = type_unit(&mut u, &mut units, "t.scala", text);
+        assert!(typed.as_ref().is_err_and(|e| e.starts_with("type errors")), "{text}: {typed:?}");
+        errors.push(typed.unwrap_err());
+    }
+    assert!(errors[3].contains("children of trait S were already queried before class Zc"), "{}", errors[3]);
+    assert!(
+        errors[4].contains("children of trait S were already queried before object Sc was"),
+        "{}",
+        errors[4]
+    );
+}
+
+/// A sum mirror sees the children of a sealed class found so far, in the order of their
+/// definitions, and a child found after it is dotty's error, also in a block (#788).
+#[test]
+fn sum_mirrors_query_the_children_found_so_far() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let ok = "import scala.deriving.Mirror
+     object H1 { sealed trait S; object O1 { case class A() extends S }; case class B() extends S
+       object S { case object C extends S }; val m = summon[Mirror.SumOf[S]]
+       val labels = summon[m.MirroredElemLabels =:= (\"A\", \"B\", \"C\")] }";
+    assert_eq!(type_unit(&mut u, &mut units, "t.scala", ok), Ok(()));
+    let rejected = [
+        (
+            "object H2 { sealed trait Z; val m = summon[Mirror.SumOf[Z]]; object O { case class Zc() extends Z } }",
+            "Z",
+            "Zc",
+        ),
+        (
+            "object H3 { sealed trait S; case class B() extends S; val m = summon[Mirror.SumOf[S]]
+             object O1 { case class A() extends S } }",
+            "S",
+            "A",
+        ),
+        (
+            "object U4 { val m = summon[Mirror.SumOf[H4.S]] }
+             object H4 { sealed trait S; case class B() extends S; object O1 { case class A() extends S } }",
+            "S",
+            "A",
+        ),
+        (
+            "object H5 { def f(): Int = { sealed trait L; case class L1() extends L
+             val m = summon[Mirror.SumOf[L]]; case class L2() extends L; m.ordinal(L2()) } }",
+            "L",
+            "L2",
+        ),
+    ];
+    for (body, parent, child) in rejected {
+        let text = format!("import scala.deriving.Mirror\n{body}");
+        let error = type_unit(&mut u, &mut units, "t.scala", &text).expect_err(body);
+        let late = format!("children of trait {parent} were already queried before class {child} was");
+        assert!(error.contains(&late), "{body}: {error}");
+    }
+}
+
+/// Named patterns selecting from the match type a generic `unapply` gives are refused: dotty
+/// reduces it before inferring the `unapply`'s type arguments (dotty's tests/neg i23552).
+#[test]
+fn named_patterns_of_a_generic_match_type_get_are_refused() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let text = "import NamedTuple.AnyNamedTuple
+     sealed trait Z; sealed trait S[n]
+     type TupleList[+A, N] <: AnyNamedTuple = N match {
+       case Z => NamedTuple.Empty; case S[n] => (head: A, tail: TupleList[A, n]) }
+     sealed trait Vect[+A, N] { def toTupleList: TupleList[A, N] }
+     object Foo { def unapply[A, N](as: Vect[A, N]): Some[TupleList[A, N]] = Some(as.toTupleList) }
+     object T { def f(v: Vect[Int, S[S[Z]]]) = v match { case Foo(head = h, tail = t) => h } }";
+    let typed = type_unit(&mut u, &mut units, "t.scala", text);
+    assert_eq!(typed, Err("unsupported named patterns selecting from a match type".into()));
+}
+
 /// Programs dotty compiles whose conformance the typer decides with less than dotty are refused,
-/// not rejected with a type mismatch (cut from dotty's tests/neg i23552, i8861, i2142, tate and
+/// not rejected with a type mismatch (cut from dotty's tests/neg i8861, i2142, tate and
 /// scoped-quoted-expr-proto); a list against a polymorphic function type stays an error.
 #[test]
 fn mismatches_beyond_the_typer_are_refused() {
     let Some(mut u) = universe() else { return };
     let mut units = Units::default();
     let programs = [
-        "object G1 { sealed trait Z; sealed trait S[n]
-         type M[N] = N match { case Z => Int; case S[n] => String }
-         def d[N]: M[S[N]] = \"a\" }",
         "object G2 { sealed trait C { s => type A; def visit[R](int: IntV & s.type => R): R }
          final class IntV extends C { s => type A = Int; val i: Int = 42
            def visit[R](int: IntV & s.type => R): R = int(this) }

@@ -3,8 +3,11 @@
 //! References in a block to a definition of the block that a value definition between them
 //! precedes: an error (dotty's `ForwardDepChecks`, without the self constructor call check).
 
+mod ordinals;
+
 use super::Typer;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
+use ordinals::OrdinalRefs;
 use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use tasty::tags::LAZY;
@@ -32,6 +35,8 @@ struct ForwardRef {
 /// later definition, as `x` in `{ def f = x; val y = f; val x = 1 }`.
 pub struct ForwardRefs<'a> {
     tpd: &'a Tpd,
+    /// The children the `ordinal` of each sum mirror class names.
+    ordinals: OrdinalRefs,
     /// The blocks around the tree being checked, innermost last.
     levels: Vec<Level>,
     /// The forward references found.
@@ -45,7 +50,8 @@ pub struct ForwardRefs<'a> {
 impl Typer<'_> {
     /// Reports each forward reference in unit `root` that extends over a value definition.
     pub fn check_forward_refs(&mut self, root: TNodeId) {
-        let mut check = ForwardRefs::new(&self.tpd);
+        let ordinals = OrdinalRefs::of_unit(self);
+        let mut check = ForwardRefs::new(&self.tpd, ordinals);
         check.refs_in(self.u, root);
         let ForwardRefs { errors, self_call_errors, .. } = check;
         for e in errors {
@@ -70,9 +76,10 @@ impl Typer<'_> {
 
 impl<'a> ForwardRefs<'a> {
     /// Starts a check of the trees of `tpd`.
-    fn new(tpd: &'a Tpd) -> Self {
+    fn new(tpd: &'a Tpd, ordinals: OrdinalRefs) -> Self {
         ForwardRefs {
             tpd,
+            ordinals,
             levels: Vec::new(),
             errors: Vec::new(),
             ctor_rhs: None,
@@ -111,14 +118,13 @@ impl<'a> ForwardRefs<'a> {
             }
             T::Ident { .. } => sym.into_iter().for_each(|s| self.enter_reference(s, t)),
             T::New { tpt } => {
-                let Some(tpe) = tpd.get(tpt).tpe else { return };
-                let mut refs: Vec<SymbolId> = u.class_symbol(tpe).into_iter().collect();
-                let tpe = u.dealias(tpe);
-                u.for_each_part(tpe, &mut |u, part| {
-                    refs.extend(u.sym_of(part).filter(|&s| u.symbol(s).kind.is_term()));
-                });
+                let refs = self.new_refs(u, tpt);
                 refs.into_iter().for_each(|s| self.enter_reference(s, t));
                 return;
+            }
+            T::TypeDef { .. } => {
+                let children = sym.map(|s| self.ordinals.of_companion(u, s)).unwrap_or_default();
+                children.into_iter().for_each(|s| self.enter_reference(s, t));
             }
             _ => {}
         }
@@ -135,6 +141,20 @@ impl<'a> ForwardRefs<'a> {
             let referred_def = level.stats[max];
             self.errors.push(ForwardRef { at: span, referred, referred_def, value: s, value_def: t });
         }
+    }
+
+    /// The symbols a `new` of type tree `tpt` refers to: the class, the terms in its type, and the
+    /// children an anonymous sum mirror's `ordinal` names.
+    fn new_refs(&self, u: &mut Universe, tpt: TNodeId) -> Vec<SymbolId> {
+        let Some(tpe) = self.tpd.get(tpt).tpe else { return Vec::new() };
+        let class = u.class_symbol(tpe);
+        let mut refs: Vec<SymbolId> = class.into_iter().collect();
+        let tpe = u.dealias(tpe);
+        u.for_each_part(tpe, &mut |u, part| {
+            refs.extend(u.sym_of(part).filter(|&s| u.symbol(s).kind.is_term()));
+        });
+        refs.extend(class.map(|c| self.ordinals.of_anonymous(self.tpd, u, c)).unwrap_or_default());
+        refs
     }
 
     /// The symbol `stat` defines if it is a member definition.

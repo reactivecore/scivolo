@@ -1,5 +1,6 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Synthesizer.scala
+//   compiler/src/dotty/tools/dotc/transform/SyntheticMembers.scala
 //! Sum mirrors of sealed classes and enums (dotty's `sumMirror`): the companion or an anonymous
 //! class, cast to the mirror type.
 
@@ -12,7 +13,8 @@ use crate::defn::MIRROR_SUM;
 use crate::tpd::TNodeId;
 use crate::typer::paths::MAX_PATH_DEPTH;
 use crate::typer::{Refusal, Typer};
-use tasty::tags::CASE;
+use names::nme;
+use tasty::tags::{CASE, ENUM};
 use tasty::{SymbolId, Type, TypeId, Universe};
 
 impl MirrorSynthesis {
@@ -28,7 +30,7 @@ impl MirrorSynthesis {
 
         let owner = t.u.symbol(cls).owner;
         let path = pre.filter(|&p| !is_plain_prefix(t.u, p) || is_inheriting_module(t.u, p, owner));
-        let children = t.sealed_children(cls)?;
+        let children = t.mirror_children(cls)?;
         if t.syms.copy_origins.contains_key(&cls) {
             t.syms.copied_sums.push((cls, self.at));
         }
@@ -90,6 +92,23 @@ pub fn sum_companion(t: &mut Typer<'_>, c: SymbolId) -> Option<SymbolId> {
     }
     let sum = t.resolve_full_name(MIRROR_SUM, true)?;
     t.u.derives_from(module_class, sum).then_some(module)
+}
+
+impl Typer<'_> {
+    /// Lists the children of the sealed class whose companion object has class `module_class`
+    /// defined in source, if the object becomes its sum mirror with an `ordinal` that names them
+    /// (dotty's `SyntheticMembers.addMirrorSupport`), without an `ordinal` of its own. Empty for
+    /// another class and an enum, whose `ordinal` names none.
+    pub fn companion_ordinal_children(&mut self, module_class: SymbolId) -> Vec<SymbolId> {
+        let mirror = self.companion_mirror(module_class).filter(|m| m.name == nme::ORDINAL);
+        let Some(mirror) = mirror.filter(|m| !self.u.symbol(m.linked).flags.has(ENUM)) else {
+            return Vec::new();
+        };
+        if self.existing_mirror_method(module_class, &mirror).is_some() {
+            return Vec::new();
+        }
+        self.mirror_children(mirror.linked).unwrap_or_default()
+    }
 }
 
 /// Whether `p` refers to an object whose class is not `owner`, or is the `this` of a subclass of

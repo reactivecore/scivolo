@@ -52,7 +52,7 @@ impl Resolution {
                 return false;
             }
         }
-        let Ok(arg_types) = self.proto_arg_types(t, proto, &[m]) else { return false };
+        let Ok(arg_types) = self.proto_arg_types(t, proto, &self.members(&[m])) else { return false };
         let ctx = t.protos[proto].ctx;
         applicable_to_proto(t, m, self.prefix, (proto, &arg_types), false, ArgMatch::CompatibleCap, ctx)
             == Some(true)
@@ -66,7 +66,7 @@ impl Resolution {
         if applies.iter().any(|a| t.u.poly(a.info).is_some()) {
             return false;
         }
-        let Ok(arg_types) = self.proto_arg_types(t, proto, &[m]) else { return false };
+        let Ok(arg_types) = self.proto_arg_types(t, proto, &self.members(&[m])) else { return false };
         let ctx = t.protos[proto].ctx;
         let cap = ArgMatch::CompatibleCap;
         if applicable_to_proto(t, m, self.prefix, (proto, &arg_types), false, cap, ctx) != Some(true) {
@@ -92,7 +92,7 @@ impl Resolution {
         if methods.is_empty() || applies.iter().any(|a| t.u.poly(a.info).is_some()) {
             return false;
         }
-        let Ok(arg_types) = self.proto_arg_types(t, proto, methods) else { return false };
+        let Ok(arg_types) = self.proto_arg_types(t, proto, &self.members(methods)) else { return false };
         let ctx = t.protos[proto].ctx;
         let cap = ArgMatch::CompatibleCap;
         let inapplicable = methods.iter().all(|&m| {

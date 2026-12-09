@@ -25,7 +25,7 @@ impl Resolution {
         alts: &[SymbolId],
         (proto, next): (usize, usize),
     ) -> Result<SymbolId, Unchosen> {
-        let arg_types = self.proto_arg_types(t, proto, alts)?;
+        let arg_types = self.proto_arg_types(t, proto, &self.members(alts))?;
         let mut mapped = Vec::new();
         for &alt in alts {
             let tpe = t.u.intern_type(Type::Sym(self.prefix, alt));

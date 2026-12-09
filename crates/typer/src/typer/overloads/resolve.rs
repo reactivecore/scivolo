@@ -68,7 +68,7 @@ impl Resolution {
                 return Ok((narrowed, views));
             }
 
-            let arg_types = self.proto_arg_types(t, proto, &narrowed)?;
+            let arg_types = self.proto_arg_types(t, proto, &self.members(&narrowed))?;
             for &a in &arg_types {
                 let a = t.u.widen(a);
                 t.u.acyclic_aliases(a)?;

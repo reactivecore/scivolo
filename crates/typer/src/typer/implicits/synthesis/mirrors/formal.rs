@@ -93,7 +93,7 @@ impl MirrorSynthesis {
         let parent = t.resolve_full_name(core.parent, true).ok_or(MISSING)?;
         let label = t.u.str_type(core.label);
         let mut members = vec![
-            ("MirroredMonoType", core.mono),
+            (crate::defn::MIRRORED_MONO_TYPE, core.mono),
             ("MirroredType", formal.mirrored),
             ("MirroredLabel", label),
         ];

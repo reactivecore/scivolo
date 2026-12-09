@@ -80,6 +80,40 @@ fn check(rejected: &[(&str, &str)], accepted: &[&str]) {
     }
 }
 
+/// A type lambda alias of a match type applied to a skolem in an inferred type reduces with the
+/// skolem's type as its scrutinee, as `Tuple.Union` in `toList` on a value that is not a path
+/// (#794, `16583.scala` of dotty's `tests/pos`).
+#[test]
+fn match_aliases_of_skolems_in_inferred_types() {
+    let union = "def mk[X <: Tuple](x: X): X = x
+        def a[X <: Tuple](x: X): Tuple.Union[X] = { val n = mk[X](x).toList; n.head }";
+    let labels = "import scala.deriving.Mirror
+        import scala.compiletime.constValueTuple
+        inline def names[A](using m: Mirror.Of[A]): List[String] = inline m match
+          case s: Mirror.SumOf[A] => constValueTuple[s.MirroredElemLabels].toList.map(_.toString)";
+    let substituted = "import scala.compiletime.constValueTuple
+        inline def labels[Labels <: Tuple](using ev: Tuple.Union[Labels] <:< String): List[String] =
+          val tmp = constValueTuple[Labels].toList
+          ev.substituteCo(tmp)";
+    check(&[], &[union, labels, substituted]);
+}
+
+/// An alias applied to a skolem at a contravariant position of an inferred type becomes
+/// `Nothing & Any`, inside an invariant class argument the wildcard `?` (#797).
+#[test]
+fn alias_applications_of_skolems_at_contravariant_and_invariant_positions() {
+    let contravariant = "def mk[X](x: X): X = x
+        def fc(x: Tuple): Tuple.Union[x.type] => Unit = ???
+        def m[X <: (Int, String)](x: X) = fc(mk[X](x))";
+    let invariant = "def mk[X](x: X): X = x
+        def fa(x: Tuple): Array[Tuple.Union[x.type]] = ???
+        def n[X <: (Int, String)](x: X) = fa(mk[X](x))";
+    let class = "def mk[X](x: X): X = x
+        def fq(x: Any): Array[x.type] => Unit = ???
+        def q(i: Int) = fq(mk(i))";
+    check(&[], &[contravariant, invariant, class]);
+}
+
 #[test]
 fn local_class_vars_in_the_type_of_a_block() {
     check(
@@ -950,6 +984,23 @@ def g(x: A3[Int]): B3[AnyVal] = x
         return;
     };
     assert_eq!(what, tasty::SUBTYPES_TOO_DEEP);
+}
+
+/// A method overriding one with a parameter of the recursive match alias `Tuple.Append`, as
+/// Kreuzberg's `PathCodec.RecursivePath.PathElement` (#799).
+#[test]
+fn overrides_with_a_recursive_match_alias_parameter_stay_within_the_depth_budget() {
+    let program = "import scala.Tuple.:*
+trait Codec[S] { def encode(value: S): String }
+class PathElement[T, P <: Tuple] extends Codec[P :* T] {
+  def encode(value: P :* T): String = value.toString
+}
+class Aliased[T, P <: Tuple] extends Codec[P :* T] {
+  type U = T
+  def encode(value: P :* U): String = value.toString
+}
+";
+    check(&[], &[program]);
 }
 
 #[test]
@@ -3078,10 +3129,10 @@ object Bar extends Foo:\n  def run(v: Int): Unit = ???\n  \"ABC\".run\n";
 }
 
 #[test]
-fn anonymous_classes_refining_type_members_their_parents_declare_apart_are_refused() {
+fn anonymous_classes_refining_type_members_their_parents_declare_apart_are_typed() {
     let joint = "trait A1 { type U <: String }\ntrait B1 { type U <: CharSequence }
 object M:\n  def f: Unit =\n    val x = new A1 with B1 { type U = String }\n    ()\n";
-    check(&[(joint, "unsupported block type with local symbols")], &[]);
+    check(&[], &[joint]);
 }
 
 #[test]
@@ -3277,6 +3328,79 @@ fn illegal_paths_and_sam_types() {
 }
 
 #[test]
+fn paths_through_joint_members_with_conflicting_bounds() {
+    let future = "//> using options -source future\n";
+    let parts =
+        "trait LowerBound[T] { type M >: T }\ntrait UpperBound[U] { type M <: U }\nclass Box[V](val v: V)\n";
+    let direct = |lo: &str| {
+        format!(
+            "{parts}object O {{\n  final lazy val v: UpperBound[String] & LowerBound[{lo}] = ???\n  def f(t: v.M): v.M = t\n}}\n"
+        )
+    };
+    let boxed = |lo: &str| {
+        format!(
+            "{parts}object O {{\n  lazy val box: Box[UpperBound[String] & LowerBound[{lo}]] = new Box(???)\n  \
+                 def f(t: box.v.M): box.v.M = t\n}}\n"
+        )
+    };
+    let aliased = |lo: &str| {
+        format!(
+            "{parts}type X[A] = UpperBound[String] {{ type M >: A }}\nobject O {{\n  \
+                 final lazy val v: X[{lo}] = ???\n  def f(t: v.M): v.M = t\n}}\n"
+        )
+    };
+    let caster = "trait Sub {\n  type M\n  type L <: M\n  type U >: M\n  type M2 >: L <: U\n}\nclass Box[V](val v: V)\n\
+                  class Caster[LL, UU] {\n  trait S2 {\n    type L = LL\n    type U = UU\n  }\n  \
+                  final lazy val box: Box[S2 & Sub] = new Box(???)\n  def f(t: box.v.M2): box.v.M2 = t\n}\n";
+    let conflict = "with possibly conflicting bounds";
+    let rejected = [
+        (direct("Int"), conflict),
+        (aliased("Int"), conflict),
+        (format!("{future}{}", boxed("Int")), conflict),
+        (format!("{future}{caster}"), "has a member L with possibly conflicting bounds"),
+    ];
+    let accepted = [
+        direct("Null"),
+        aliased("Null"),
+        format!("{future}{}", boxed("Null")),
+        boxed("Int"),
+        caster.to_owned(),
+    ];
+    let rejected: Vec<(&str, &str)> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
+    let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
+    check(&rejected, &accepted);
+}
+
+#[test]
+fn paths_through_conflicting_base_types_and_projections() {
+    let path = |ty: &str| {
+        format!(
+            "trait Cell[T] {{ type K; def get: T }}\ntrait Co[+T] {{ type K }}\nobject O {{\n  \
+             final lazy val v: {ty} = ???\n  def f(t: v.K): v.K = t\n}}\n"
+        )
+    };
+    let rejected = [
+        (path("Cell[Int] & Cell[String]"), "has conflicting base types Cell[Int] and Cell[String]"),
+        (path("Cell[? >: Int <: String]"), "with possibly conflicting parameter bounds Int <: ... <: String"),
+        (
+            "trait U { type M <: String }\ntrait L { type M >: Int }\nobject O { val z: (U & L)#M = 1 }\n"
+                .to_owned(),
+            "U & L is not a legal path\nsince it has a member M with possibly conflicting bounds",
+        ),
+    ];
+    let accepted = [
+        path("Co[Int] & Co[String]"),
+        path("Cell[? >: Null <: String]"),
+        path("Cell[Int] & Cell[Int]"),
+        "trait U { type M <: CharSequence }\ntrait L { type M >: String }\nobject O { val z: (U & L)#M = \"\" }\n"
+            .to_owned(),
+    ];
+    let rejected: Vec<(&str, &str)> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
+    let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
+    check(&rejected, &accepted);
+}
+
+#[test]
 fn method_signatures_naming_types_their_prefix_lacks() {
     let selves = "trait Y { self: Z =>\n  type B = A\n  def f(a: B): Unit = ()\n  def g(): A = ???\n}\n\
                   trait Z {\n  type A\n}\n";
@@ -3459,9 +3583,22 @@ fn type_tests_of_unrelated_classes_are_unreachable_case_errors() {
         "class K\ndef f(x: K) = x match\n  case _: java.io.Serializable => 1\n  case _ => 0\n",
         "class K\nclass L\ninline def f(x: K) = x match\n  case _: L => 1\n  case _ => 0\n\
          inline def h = None match\n  case Some(0) => 1\n  case _ => 0\ndef g = f(new K) + h\n",
+        "def f(x: Int *: Int *: Int *: EmptyTuple) = x match\n  case (a, b) => 1\n  case _ => 2\n",
     ];
     for text in accepted {
         assert_eq!(error_lines(text), Some(Vec::new()), "{text}");
+    }
+}
+
+/// A tuple pattern of more than 22 elements on a tuple of another arity is no unreachable-case
+/// error: the selector's class is that of its erasure, `TupleXXL`, as the pattern's (#790).
+#[test]
+fn type_tests_of_large_tuples_of_another_arity_are_sensical() {
+    let tuple = |n: usize, elem: &str| vec![elem; n].join(", ");
+    for (selected, matched) in [(23, 24), (24, 23)] {
+        let text =
+            format!("def f = ({}) match\n  case ({}) => 1\n", tuple(selected, "1"), tuple(matched, "_"));
+        assert_eq!(error_lines(&text), Some(Vec::new()), "{selected} against {matched}");
     }
 }
 
@@ -3770,6 +3907,39 @@ fn warnings(text: &str) -> Option<Vec<(usize, u16, String)>> {
     Some(warnings.map(|d| (line(d), d.id.map_or(0, |id| id.code.number()), d.message.clone())).collect())
 }
 
+/// A match type whose selector matches none of its cases is an E184 warning once, at the term
+/// definition where dotty first reduces it: the method whose body summons it, a parameter, a
+/// lambda's parameter; not where a type alias held it first (#781).
+#[test]
+fn match_types_matching_no_case_are_warned_about_once() {
+    let m = "type M[X] = X match\n  case Int => String\n";
+    let text = |s: &str| {
+        format!(
+            "Match type reduction failed since selector {s}\nmatches none of the cases\n\n    case Int => String"
+        )
+    };
+    let cases = [
+        (
+            m.to_owned()
+                + "trait TC[A] { def name: String }\nobject M { given [X]: TC[M[X]] with { def name = \"M\" } }\n\
+                 def f[X](x: X)(using tc: TC[M[X]]): String = tc.name\ndef test(): Unit =\n  println(f(true))\n",
+            vec![(6, 184, text("Boolean"))],
+        ),
+        (
+            format!(
+                "{m}object O:\n  def g(x: M[Boolean]): M[Boolean] = x\n  val v: M[Boolean] = null.asInstanceOf[M[Boolean]]\n"
+            ),
+            vec![(4, 184, text("Boolean"))],
+        ),
+        (format!("{m}object O:\n  val f = (x: M[Short]) => x\n"), vec![(4, 184, text("Short"))]),
+        (format!("{m}object O:\n  type T = M[Boolean]\n  def k(): T = null.asInstanceOf[T]\n"), vec![]),
+    ];
+    for (program, expected) in cases {
+        let Some(got) = warnings(&program) else { return };
+        assert_eq!(got, expected, "{program}");
+    }
+}
+
 /// Cases naming another object or enum case than a selector of its singleton type are E030
 /// warnings, a case before a reachable one included; a wildcard after the selector's own case is
 /// E030 on an object, E121 on an enum case, whose class is nullable.
@@ -3816,6 +3986,115 @@ fn repeated_stable_identifiers_and_disjoint_alternatives_are_unreachable() {
     for (text, expected) in cases {
         let Some(got) = warnings(text) else { return };
         assert_eq!(got, expected, "{text}");
+    }
+}
+
+/// The lines and columns (from 0) of the positions of the diagnostics of typing `text` alone with
+/// code `code`, those of `level`, and their messages; none without the library.
+fn points(text: &str, level: syntax::diag::Level, code: u16) -> Option<Vec<(usize, usize, String)>> {
+    let diags = match typed_unit(text, Units::errors_first())? {
+        Ok(typed) => typed.diags,
+        Err(Fallback::Errors(d)) => d,
+        Err(Fallback::Unsupported { what, .. }) => panic!("unsupported {what} in {text}"),
+    };
+    let point = |d: &syntax::diag::Diagnostic| {
+        let at = d.offset.unwrap_or(d.start) as usize;
+        let line_start = text[..at].rfind('\n').map_or(0, |n| n + 1);
+        (text[..at].matches('\n').count() + 1, at - line_start, d.message.clone())
+    };
+    let coded = |d: &&syntax::diag::Diagnostic| d.id.map_or(0, |id| id.code.number()) == code;
+    Some(diags.items.iter().filter(|d| d.level == level).filter(coded).map(point).collect())
+}
+
+/// Cases after a wildcard, repeated literals, extractor patterns whose arguments an earlier one
+/// of the same `unapply` covers, extractor patterns after a typed case of their type and a
+/// wildcard after `true` and `false` are E030 warnings at dotty's positions, an extractor pattern
+/// without a type test at its `(`; cases with guards or sub-cases cover nothing, literals of
+/// other types and narrower argument patterns before wider ones warn not.
+#[test]
+fn literals_and_extractor_patterns_are_unreachable() {
+    let cases: [(&str, &[(usize, usize)]); 15] = [
+        (
+            "import scala.language.experimental.subCases\ndef s(x: Option[Option[Int]]) = x match\n  \
+             case Some(y) if y match case Some(1) => 1\n  case Some(z) => 2\n  case None => 3\n",
+            &[],
+        ),
+        ("def a(x: Int) = x match\n  case _ => 1\n  case 2 => 2\n", &[(3, 7)]),
+        ("def b(x: Int) = x match\n  case 1 => 1\n  case 1 => 2\n  case _ => 3\n", &[(3, 7)]),
+        ("def c(x: Any) = x match\n  case 1 => 1\n  case 1.0 => 2\n  case 1L => 3\n  case _ => 4\n", &[]),
+        ("def d = 1 match\n  case 2 => 1\n  case 1 => 2\n", &[]),
+        (
+            "def e(x: Option[Any]) = x match\n  case Some(_: List[Int]) => 1\n  case Some(_: List[Int]) => 2\n  \
+             case _ => 3\n",
+            &[(3, 7)],
+        ),
+        (
+            "def f(x: Option[Int]) = x match\n  case Some(_) => 1\n  case Some(2) => 2\n  case None => 3\n",
+            &[(3, 7)],
+        ),
+        (
+            "def g(x: Option[Int]) = x match\n  case Some(2) => 1\n  case Some(_) => 2\n  case None => 3\n",
+            &[],
+        ),
+        (
+            "case class P(a: Int, b: String)\ndef h(x: P) = x match\n  case P(1, _) => 1\n  case P(1, \"a\") => 2\n  \
+             case P(_, _) => 3\n",
+            &[(4, 8)],
+        ),
+        (
+            "object Ex { def unapply(x: Any): Option[Int] = None }\ndef i(x: Any) = x match\n  case Ex(1) => 1\n  \
+             case Ex(1) => 2\n  case _ => 3\n",
+            &[(4, 9)],
+        ),
+        (
+            "def j(x: Any) = x match\n  case _: Option[?] => 1\n  case Some(1) => 2\n  case _ => 3\n",
+            &[(3, 7)],
+        ),
+        (
+            "def k(x: Option[Int]) = x match\n  case Some(1) if x.nonEmpty => 1\n  case Some(1) => 2\n  case _ => 3\n",
+            &[],
+        ),
+        (
+            "def l(x: (Int, Int)) = x match\n  case (1, _) => 1\n  case (1, 2) => 2\n  case _ => 3\n",
+            &[(3, 7)],
+        ),
+        ("def m(b: Boolean) = b match\n  case true => 1\n  case false => 2\n  case _ => 3\n", &[(4, 7)]),
+        ("def n(x: Long) = x match\n  case 1 => 1\n  case 1L => 2\n  case _ => 3\n", &[(3, 7)]),
+    ];
+    for (text, expected) in cases {
+        let Some(got) = points(text, syntax::diag::Level::Warning, 30) else { return };
+        let got: Vec<(usize, usize)> = got.into_iter().map(|(l, c, _)| (l, c)).collect();
+        assert_eq!(got, expected, "{text}");
+    }
+}
+
+/// A case of another enum value than the selector's, named by an imported identifier, is an E030
+/// warning (#649).
+#[test]
+fn imported_enum_value_cases_are_unreachable() {
+    let text = "enum E { case A, B }\nimport E.*\ndef z = A match { case A => 1; case B => 2 }\n";
+    let Some(got) = points(text, syntax::diag::Level::Warning, 30) else { return };
+    assert_eq!(got, [(3, 36, "Unreachable case".to_owned())]);
+}
+
+/// An `int` or `long` `/` or `%` of `scala.compiletime.ops` by zero is dotty's error `/ by zero`
+/// at the operation's type tree: an infix one at its operator, an applied alias at its start,
+/// and only the innermost of nested ones.
+#[test]
+fn compiletime_division_by_zero_is_an_error() {
+    let ops = "import scala.compiletime.ops.int.*\nimport scala.compiletime.ops.long\n";
+    let cases: [(&str, (usize, usize)); 6] = [
+        ("val x: 1 / 0 = ???\n", (3, 9)),
+        ("type T = 3 % 0\n", (3, 11)),
+        ("type L = long./[1L, 0L]\n", (3, 9)),
+        ("type F[N <: Int] = N / 0\nval a: F[2] = ???\n", (4, 7)),
+        ("val c: 1 + (2 / 0) = ???\n", (3, 14)),
+        ("def d = compiletime.constValue[4 % 0]\n", (3, 33)),
+    ];
+    for (code, (line, column)) in cases {
+        let text = format!("{ops}{code}");
+        let Some(got) = points(&text, syntax::diag::Level::Error, 0) else { return };
+        assert_eq!(got, [(line, column, "/ by zero".to_owned())], "{code}");
     }
 }
 
@@ -4036,15 +4315,18 @@ fn structural_members_of_a_refined_intersection_over_a_part_s_type_member() {
 #[test]
 fn structural_members_of_a_refined_intersection_whose_parts_both_declare_the_type_member() {
     let selectable = "import scala.reflect.Selectable.reflectiveSelectable\ntrait Box { type A }\n";
-    let joint = format!(
-        "{selectable}trait Other {{ type A <: String }}\n\
-         object O {{ def m[T <: (Box & Other) {{ def a: A }}](t: T): Int = (t.a: String).length }}"
-    );
-    let got = outcome(&joint);
-    assert!(got.as_ref().is_ok() || got.as_ref().is_err_and(|e| e.starts_with("unsupported ")), "{got:?}");
+    let other = format!("{selectable}trait Other {{ type A <: String }}\n");
     check(
-        &[],
+        &[(
+            &format!("{other}object O {{ def k[T <: (Box & Other) {{ def a: A }}](t: T): t.A = \"x\" }}"),
+            "Required: t.A",
+        )],
         &[
+            &format!(
+                "{other}object O {{ def m[T <: (Box & Other) {{ def a: A }}](t: T): Int = t.a.length }}"
+            ),
+            &format!("{other}object O {{ def k[T <: (Box & Other) {{ def a: A }}](t: T): t.A = t.a }}"),
+            &format!("{other}object O {{ def g[T <: Box & Other](t: T)(a: t.A): String = a }}"),
             &format!(
                 "{selectable}trait Sub extends Box {{ type A = Int }}\n\
                  object O {{ def f[T <: (Box & Sub) {{ def a: A }}](t: T): Int = t.a + 1 }}"
@@ -4055,6 +4337,33 @@ fn structural_members_of_a_refined_intersection_whose_parts_both_declare_the_typ
             ),
         ],
     );
+}
+
+#[test]
+fn joint_members_of_aliases_of_different_types_are_refused() {
+    let traits = "trait B { type T = Int }\ntrait C { type T = String }\ntrait E { type T = Int }\n\
+                  trait D { type T <: CharSequence }\ntrait I { type T <: Int }\n";
+    check(
+        &[
+            (&format!("{traits}object O {{ def f[X <: B & C](x: X)(a: x.T): x.T = a }}"), "member"),
+            (&format!("{traits}object O {{ def f[X <: C & I](x: X)(a: x.T): x.T = a }}"), "member"),
+            (&format!("{traits}object O {{ def f[X <: I & C](x: X)(a: x.T): x.T = a }}"), "member"),
+        ],
+        &[
+            &format!("{traits}object O {{ def f[X <: B & E](x: X)(a: x.T): Int = a }}"),
+            &format!("{traits}object O {{ def m[X <: D & C](x: X)(a: x.T): String = a }}"),
+        ],
+    );
+}
+
+#[test]
+fn an_ill_kinded_lambda_applied_to_itself_through_a_joint_member_ends() {
+    let text = "trait A { type L[X[_]] }\ntrait B { type L }\ntrait C { type M <: A }\ntrait D { type M >: B }\n\
+                object Test {\n  def test(x: C with D): Unit = {\n    def f(y: x.M)(z: y.L[y.L]) = z\n    \
+                f(new B { type L[F[_[_]]] = F[F] })(1)\n  }\n}";
+    if universe().is_some() {
+        assert!(outcome(text).is_err());
+    }
 }
 
 #[test]
@@ -4248,6 +4557,32 @@ def f[R >: Nothing](env: TypeMap[R], m: TypeMap[Int]): TypeMap[Int & R] = m.unio
     );
 }
 
+/// A comparison with the lower bound of a type parameter (`R >: Null`) does not constrain a type
+/// variable on its left (#780); a constructor variable is constrained in a comparison of its own
+/// after a singleton was widened (`20519.scala`, `i8067.scala` of dotty's `tests/pos`).
+#[test]
+fn lower_bounds_of_parameters_constrain_no_variable() {
+    check(
+        &[],
+        &[
+            "trait TypeMap[+A]:
+  def union[B](that: TypeMap[B]): TypeMap[A & B] = ???
+def f[R >: Null](env: TypeMap[R], m: TypeMap[Int]): TypeMap[Int & R] = m.union(env)\n",
+            "class Box[T](val value: T)
+def boo[F[_], A](e: F[Box[A]]): F[A] = ???
+type Result[G[_], B] = G[Box[B]]
+def main =
+  val b: Result[Option, Int] = ???
+  val c = boo(b)
+  c: Option[Int]\n",
+            "trait Tc[F[_]]
+type OfString[G[_]] = G[String]
+def foo[A[_]](fs: A[String])(implicit f: Tc[A]): A[String] = ???
+def bar[B[_]](fs: OfString[B]): B[String] = foo(fs)(new Tc[B] {})\n",
+        ],
+    );
+}
+
 /// An anonymous class without parents takes a refined expected type as its parent, its
 /// refinements as members under `experimental.modularity` (`typeclasses.scala` of dotty's
 /// `tests/pos`).
@@ -4271,57 +4606,18 @@ def descending2[T](using asc: Ord { type Self = T }): Ord { type Self = T } = ne
 const DOUBTFUL_MISMATCH: &str = "unsupported adaptation dotty may make";
 
 /// Mismatches the typer cannot tell from its own failures are refused, not reported as dotty's
-/// error, from dotty's `tests/pos`: a class type parameter outside its class in the found type
-/// (`i15216.scala`), in the bounds of a type variable (`sets.scala`) and in the expected type
-/// (`i12909.scala`), an intersection with `Nothing` (`i4906.scala`), an alias applied to a
-/// wildcard (`16583.scala`), an intersection of type variables (`i19999.scala`), recursive
-/// refinements (`i9667.scala`).
+/// error, from dotty's `tests/pos`: an intersection with `Nothing` (`i4906.scala`), an
+/// intersection of type variables (`i19999.scala`),
+/// recursive refinements (`i9667.scala`). A ground match type in a type argument reduces as
+/// dotty's (`List[M[List[Int]]]` to `List[String]`).
 #[test]
 fn doubtful_mismatches_are_refused() {
     let programs = [
-        "sealed abstract class Free[S[_], A] {
-  final def map[B](f: A => B): Free[S, B] = ???
-  final def flatMap[B](f: A => Free[S, B]): Free[S, B] = new Free[S, B] {}
-}
-trait Parameter[T]
-def namedDouble(name: String): Free[Parameter, Double] = ???
-val spec: Free[Parameter, Either[(Double, Double), Double]] = for {
-  result <-
-    if (???) { for { x <- namedDouble(\"X\"); y <- namedDouble(\"Y\") } yield Left((x, y)) }
-    else { for { x <- namedDouble(\"X\") } yield Right(x) }
-} yield result\n",
-        "object Test {
-  val subPatBinders = List[Symbol]()
-  def extraStoredBinders: Set[Symbol] = ???
-  val storedBinders: Set[Symbol] =
-    (if (true) subPatBinders.toSet else Set.empty) ++ extraStoredBinders
-}\n",
-        "final case class Writer[W, A](run: (W, A)) {
-  def map[B](f: A => B): Writer[W, B] = ???
-  def flatMap[B](f: A => Writer[W, B]): Writer[W, B] = ???
-}
-object Main {
-  implicit class WriterOps[A](a: A) { def set[W](w: W): Writer[W, A] = ??? }
-  def x1[A]: Writer[Vector[String], Option[A]] = ???
-  val failure = for {
-    a1 <- {
-      Option(1) match {
-        case Some(x) => x1[Boolean]
-        case _ => Option.empty[Boolean].set(Vector.empty[String])
-      }
-    }
-    a2 <- x1[String]
-  } yield ()
-}\n",
         "object Test {
   trait A
   trait TestConstructor2[D] { trait TestConstructor3[E] }
   val v4: (f: TestConstructor2[A]) => (g: f.TestConstructor3[A]) => Unit = {f => ???}
 }\n",
-        "import scala.compiletime.constValueTuple
-inline def labels[Labels <: Tuple](using ev: Tuple.Union[Labels] <:< String): List[String] =
-  val tmp = constValueTuple[Labels].toList
-  ev.substituteCo(tmp)\n",
         "class InIntersection[I, A]
 def derived[A, R0]: InIntersection[A & R0, A] = new InIntersection[A & R0, A]
 var x: InIntersection[Int & String, Int] = derived\n",
@@ -4330,9 +4626,22 @@ var x: InIntersection[Int & String, Int] = derived\n",
   val y: B = ???
 }
 val bar1: reflect.Selectable { type B; val y: this.B } = bar\n",
+        "object U:
+  def k[X](x: X): T.M[X] = ???
+  def w = List(k(T.s))
+  val l: List[String] = w
+object T:
+  trait Z
+  sealed trait S
+  val s: S = null
+  type M[X] = X match { case Z => Int; case _ => String }\n",
     ];
+    let reduced = "type M[X] = X match { case IndexedSeq[a] => a; case _ => String }
+def k[X](x: X): M[X] = ???
+def w = List(k(List(1)))
+val l: List[String] = w\n";
     let rejected: Vec<(&str, &str)> = programs.iter().map(|p| (*p, DOUBTFUL_MISMATCH)).collect();
-    check(&rejected, &[]);
+    check(&rejected, &[reduced]);
 }
 
 /// A mismatch of two types that show the same, with no two type symbols of one name, is refused
@@ -4509,6 +4818,140 @@ fn extensions_taking_the_qualifier_are_called_before_conversions() {
             &(prelude(private, "extension (using x: Long)(c: C) def name(s: String): String = \"s\"\n")
                 + call),
             &(prelude(private, "extension (c: => D) def name(s: String): String = \"s\"\n") + call),
+        ],
+    );
+}
+
+#[test]
+fn overloaded_extension_unapply_beside_unapply_seq_is_refused() {
+    let both = "object Both { def unapplySeq(x: Int): Option[Seq[Int]] = Some(Seq(-1)) }\n";
+    let test = "def f(x: Int): Int = x match { case Both(a) => a }\n";
+    check(
+        &[(
+            &(both.to_owned()
+                + "extension (b: Both.type)\n  def unapply(x: Int): Option[Int] = Some(x)\n  \
+                   def unapply(x: String): Option[Int] = Some(x.length)\n"
+                + test),
+            "unsupported extension unapply beside unapplySeq",
+        )],
+        &[&(both.to_owned()
+            + "object Other\nextension (b: Both.type) def unapply(x: Int): Option[Int] = Some(x)\n\
+               extension (o: Other.type) def unapply(x: Int): Option[Int] = Some(x)\n"
+            + test)],
+    );
+}
+
+/// A companion object that becomes its class's mirror keeps a `fromProduct` or `ordinal` it has
+/// or inherits, which must override the mirror's with a compatible type (#807).
+#[test]
+fn companion_mirror_methods_override_the_mirrors() {
+    let incompatible = "has incompatible type";
+    check(
+        &[
+            (
+                "trait B[T] { def fromProduct(p: T): Any = \"B\" }\ncase class C(a: Int)\nobject C extends B[Product]\n",
+                incompatible,
+            ),
+            ("case class C(a: Int)\nobject C { def fromProduct(p: Product): Any = \"x\" }\n", incompatible),
+            (
+                "trait B[T] { def ordinal(x: T): Long = 9 }\nsealed trait K\nobject K extends B[K]\n\
+                 case class K1() extends K\n",
+                incompatible,
+            ),
+            (
+                "sealed trait K\nobject K { def ordinal(x: K): String = \"s\" }\ncase class K1() extends K\n",
+                incompatible,
+            ),
+            (
+                "trait B[T] { def fromProduct(p: T): Any = \"B\" }\n\
+                 def f = { case class C(a: Int); object C extends B[Product]; C(1) }\n",
+                incompatible,
+            ),
+            ("case class C[T](a: T)\nobject C { def fromProduct(p: Product): Any = 1 }\n", incompatible),
+            (
+                "sealed trait K[T]\nobject K { def ordinal(x: K[?]): String = \"g\" }\n\
+                 case class K1() extends K[Int]\n",
+                incompatible,
+            ),
+            (
+                "case class C(a: Int)\nobject C { def fromProduct(p: Product { def productArity: Int }): Any = 1 }\n",
+                incompatible,
+            ),
+        ],
+        &[
+            "case class C(a: Int)\nobject C { def fromProduct(p: Product): C = C(7) }\n",
+            "trait B[T] { def ordinal(x: T): Int = 9 }\nsealed trait K\nobject K extends B[K]\n\
+             case class K1() extends K\n",
+            "trait B { def fromProduct(p: Any): Any = 1 }\ncase class C(a: Int)\nobject C extends B\n",
+            "sealed trait K\nobject K { def ordinal(x: K): String = \"s\" }\ncase class K1() extends K\nclass K2 extends K\n",
+            "case class C[T](a: T)\nobject C { def fromProduct(p: Product): C[Int] = C(1) }\n",
+            "case class C[A, B](a: A, b: B)\nobject C { def fromProduct(p: Product): C[Any, Any] = C(1, 2) }\n",
+            "trait B[X] { def fromProduct(p: Product): X = ??? }\ncase class C[T](a: T)\nobject C extends B[C[String]]\n",
+            "case class C[T](a: T)\nobject C { def fromProduct[U](p: Product): String = \"poly\" }\n",
+            "case class C(a: Int)\nobject C { type MirroredMonoType = Any; def fromProduct(p: Product): Any = 1 }\n",
+            "sealed trait K[T]\nobject K { def ordinal(x: K[Int]): String = \"gi\" }\ncase class K1() extends K[Int]\n",
+            "trait Foo\nclass Bar extends Foo\nsealed trait K[T <: Foo]\nobject K { def ordinal(x: K[? <: Foo]): Int = 7 }\n\
+             case class K1() extends K[Bar]\n",
+        ],
+    );
+}
+
+/// The `fromProduct` or `ordinal` a companion object inherits from its mirror class clashes
+/// with a method it has or inherits of the same erased signature that does not match it (#808).
+#[test]
+fn companion_mirror_methods_clash_after_erasure() {
+    let inherited = "name clash between inherited members";
+    let defined = "name clash between defined and inherited member";
+    let sum = |o: &str| format!("sealed trait K\n{o}\ncase class K1() extends K\n");
+    let (any, any_ref) = (
+        sum("trait O { def ordinal(x: Any): Int = 3 }\nobject K extends O"),
+        sum("trait O { def ordinal(x: AnyRef): Int = 3 }\nobject K extends O"),
+    );
+    let poly = sum("trait O { def ordinal[T](x: T): Int = 3 }\nobject K extends O");
+    let own = sum("object K { def ordinal(x: Any): Int = 3 }");
+    let product = "trait B[P <: Product] { def fromProduct(p: P): Any = 1 }\ncase class C(a: Int)\n\
+                   object C extends B[Product & Serializable]\n";
+    let overloads = sum(
+        "trait O { def ordinal(x: String): Int = 3; def ordinal(x: Any, y: Int): Int = 4 }\nobject K extends O",
+    );
+    check(
+        &[
+            (&any, inherited),
+            (&any_ref, inherited),
+            (&poly, inherited),
+            (&own, defined),
+            (product, inherited),
+        ],
+        &[
+            &overloads,
+            "trait B { def fromProduct(p: Any): Any = 1 }\ncase class C(a: Int)\nobject C extends B\n",
+            "case class C[T](a: T)\nobject C { def fromProduct[U <: Product](p: U): String = \"poly\" }\n",
+            "sealed trait K[T]\nobject K { def ordinal(x: K[Int]): String = \"gi\"; def ordinal(x: Any, y: Int): Int = 3 }\n\
+             case class K1() extends K[Int]\n",
+        ],
+    );
+}
+
+/// An enum companion's own `ordinal(x: E)` of another result type is an incompatible override of
+/// its mirror's (#811); a generic sealed class's companion's `ordinal(x: K[Int]): Int` clashes
+/// with its mirror's after erasure (#812).
+#[test]
+fn enum_and_generic_companion_ordinals() {
+    check(
+        &[
+            (
+                "enum E { case A, B }\nobject E { def ordinal(x: E): String = \"s\" }\n",
+                "has incompatible type",
+            ),
+            (
+                "sealed trait K[T]\nobject K { def ordinal(x: K[Int]): Int = 9 }\n\
+                 case class K1() extends K[Int]\ncase class K2() extends K[Int]\n",
+                "name clash between defined and inherited member",
+            ),
+        ],
+        &[
+            "enum E { case A, B }\nobject E { def ordinal(x: E): Int = 5 }\n",
+            "enum E { case A, B }\nobject E { def ordinal(x: Int): String = \"i\" }\n",
         ],
     );
 }

@@ -72,6 +72,7 @@ locallazyobjects #669
 locallifts #671
 localobjectlazy #669
 localobjects #673
+localsuperclasses #671
 lowerfixes #673
 lowergaps #669
 matches #670 #673

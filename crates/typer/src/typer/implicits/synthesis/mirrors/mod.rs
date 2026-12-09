@@ -8,6 +8,7 @@
 mod anonymous;
 mod child_prefixes;
 mod children;
+mod companion;
 mod failure;
 mod formal;
 mod product;
@@ -20,6 +21,7 @@ use super::Synthesizer;
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::{Refusal, Typer};
+pub use companion::CompanionMirror;
 use formal::{MirrorFormal, MirrorKind};
 use names::nme;
 use sources::MirrorSource;

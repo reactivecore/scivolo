@@ -2,6 +2,10 @@
 //! as dotty keeps them.
 
 use super::Typer;
+use crate::ctx::{Ctx, Mode};
+use crate::defn::COMPILETIME_OPS;
+use crate::tpd::TNodeId;
+use syntax::ast::NodeId;
 use tasty::tags::{FINAL, OBJECT};
 use tasty::{Kind, Type, TypeId};
 
@@ -13,6 +17,30 @@ impl Typer<'_> {
         self.u.try_normalize(op).is_some()
             || self.refers_to_abstract(op, true)
             || args.iter().any(|&a| self.u.bounds(a).is_some())
+    }
+
+    /// Checks applied type tree `id` of type constructor tree `tpt` and argument types `args`:
+    /// reports dotty's error of an operation whose fold fails, as `/ by zero` for `1 / 0` or
+    /// `F[2]` with `type F[N] = N / 0` (dotty's `TypeError` of `runConstantOp`), and refuses a
+    /// `scala.compiletime.ops` operation that neither folds nor stays as dotty keeps it, outside
+    /// a `constValue` argument; gives the error tree or the refusal.
+    pub fn check_compiletime_op(
+        &mut self,
+        id: NodeId,
+        tpt: TNodeId,
+        args: &[TypeId],
+        ctx: Ctx,
+    ) -> Option<TNodeId> {
+        let tycon = self.tpd.tpe(tpt);
+        let op = self.u.intern_applied(tycon, args);
+        if let Some(message) = self.u.fold_failure(op) {
+            return Some(self.error(id, message.to_owned()));
+        }
+        let is_op = self.tpd.sym(tpt).is_some_and(|s| self.u.full_name(s).starts_with(COMPILETIME_OPS));
+        if ctx.mode.is(Mode::CONST_VALUE_ARG) || !is_op || self.folds(tycon, args) {
+            return None;
+        }
+        Some(self.unsupported(id, "compile-time operation type"))
     }
 
     /// Whether `t` is a match type that refers to no type parameter, parameter or abstract type,
@@ -32,6 +60,25 @@ impl Typer<'_> {
             None => false,
         });
         !open_this && !self.refers_to_abstract(t, false) && !self.u.certainly_stuck(t)
+    }
+
+    /// Whether `t` is a match type that refers to no type parameter, parameter or type with
+    /// distinct bounds, and whose selector matches none of its cases (dotty's `NoMatches`), as
+    /// `M[Boolean]` with only `case Int` or `Tuple.Head[EmptyTuple]`.
+    pub fn matches_no_case(&mut self, t: TypeId) -> bool {
+        let dealiased = self.u.dealias(t);
+        let open = self.u.any_part_mut(t, &mut |u, part| {
+            let Some(s) = u.sym_of(part) else { return false };
+            match u.symbol(s).kind {
+                Kind::TypeParam | Kind::Param => true,
+                Kind::Type => {
+                    let info = u.info(s);
+                    u.bounds(info).is_some_and(|(lo, hi)| lo != hi)
+                }
+                _ => false,
+            }
+        });
+        matches!(self.u.ty(dealiased), Type::Match { .. }) && !open && self.u.matches_no_case(t)
     }
 
     /// Whether `t` refers to a type parameter, a parameter or an abstract type, also one only a

@@ -64,7 +64,7 @@ impl Typer<'_> {
     /// wildcards, the typer decides the conformance with less than dotty
     /// (`mismatch_beyond_typer`, `mismatch_doubtful`), a numeric constant converts, or a base
     /// class inherits a class of `pt` twice.
-    pub fn mismatch_uncertain(&mut self, tree: TNodeId, pt: TypeId, ctx: Ctx) -> bool {
+    pub fn mismatch_uncertain(&mut self, tree: TNodeId, pt: TypeId) -> bool {
         let found = self.tpd.tpe(tree);
         if self.mismatch_beyond_typer(found, pt) {
             return true;
@@ -76,7 +76,7 @@ impl Typer<'_> {
                 return true;
             }
         }
-        if self.mismatch_doubtful(found, pt, ctx) {
+        if self.mismatch_doubtful(found, pt) {
             return true;
         }
         let widened = self.u.widen(found);

@@ -3,10 +3,11 @@
 //! Types without skolems (dotty's `deskolemized`, an approximating type map): a skolem by its
 //! type where it occurs covariantly, `Nothing` where contravariantly, by bounds where invariantly.
 
-use tasty::{Kind, NOTHING, Type, TypeId, Universe};
+use tasty::{Kind, NOTHING, Type, TypeId, TypeList, Universe};
 
-/// `t` approximated without skolems at variance `v`; `None` where the approximation needs more
-/// than the subset.
+/// `t` approximated without skolems at variance `v`, a type lambda alias applied to a wildcard
+/// covariantly reduced as `Universe::wildcard_applied` does; `None` where the approximation needs
+/// more than the subset.
 pub fn deskolemized(u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
     if !has_skolem(u, t) {
         return Some(t);
@@ -80,33 +81,12 @@ pub fn deskolemized(u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
             let p = deskolemized(u, p, 1)?;
             u.intern_type(Type::TermRef(p, name))
         }
-        Type::Applied(..) if v == 0 => match class_applied_range(u, t)? {
+        Type::Applied(..) if v == 0 => match class_applied_range(u, t).or_else(|| invariant_range(u, t))? {
             (lo, hi) if lo == hi => lo,
             (lo, hi) => u.intern_type(Type::Bounds(lo, hi)),
         },
         _ if v == 0 => return None,
-        Type::Applied(tycon, args) => {
-            let tycon = match has_skolem(u, tycon) {
-                true if v == 1 => deskolemized(u, tycon, 1)?,
-                true => return None,
-                false => tycon,
-            };
-            let n = u.types_of(args).len();
-            let own = u.sym_of(tycon).map(|s| u.variances(s)).filter(|v| v.len() == n);
-            let variances = match own {
-                Some(v) => v,
-                None => {
-                    let class = u.class_symbol(tycon)?;
-                    u.variances(class)
-                }
-            };
-            let mut mapped = Vec::new();
-            for i in 0..u.types_of(args).len() {
-                let a = u.types_of(args)[i];
-                mapped.push(deskolemized(u, a, variances.get(i).copied().unwrap_or(0) * v)?);
-            }
-            u.intern_applied(tycon, &mapped)
-        }
+        Type::Applied(tycon, args) => return applied_deskolemized(u, tycon, args, v),
         Type::Refined(parent, name, info) if v == 1 => {
             let parent = deskolemized(u, parent, 1)?;
             let kind = *u.ty(info);
@@ -134,6 +114,55 @@ pub fn deskolemized(u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
         }
         _ => return None,
     })
+}
+
+/// `tycon[args]` without skolems at variance `v`, not 0: its arguments approximated at the
+/// variances of its parameters; a type lambda alias given a wildcard at `v` 1 reduced as
+/// `Universe::wildcard_applied` does (dotty's `derivedAppliedType`, whose `appliedTo` reduces it);
+/// at `v` -1, where an invariant parameter's argument needs bounds, `Nothing & Any` for a type
+/// lambda and `Nothing & C[? …]` for a class (dotty's `range` of `Nothing` and those).
+fn applied_deskolemized(u: &mut Universe, tycon: TypeId, args: TypeList, v: i8) -> Option<TypeId> {
+    let tycon = match has_skolem(u, tycon) {
+        true if v == 1 => deskolemized(u, tycon, 1)?,
+        true => return None,
+        false => tycon,
+    };
+    let n = u.types_of(args).len();
+    let own = u.sym_of(tycon).map(|s| u.variances(s)).filter(|v| v.len() == n);
+    let variances = match own {
+        Some(v) => v,
+        None => {
+            let class = u.class_symbol(tycon)?;
+            u.variances(class)
+        }
+    };
+    let mut mapped = Vec::new();
+    let mut ranged = false;
+    for i in 0..n {
+        let a = u.types_of(args)[i];
+        let m = deskolemized(u, a, variances.get(i).copied().unwrap_or(0) * v)?;
+        ranged |= m != a && matches!(u.ty(m), Type::Bounds(..));
+        mapped.push(m);
+    }
+
+    let lambda = u.dealias(tycon);
+    let is_lambda = u.lambda(lambda).is_some();
+    if ranged && v == -1 {
+        let hi = match is_lambda {
+            true => tasty::ANY,
+            false => u.intern_applied(tycon, &mapped),
+        };
+        return Some(u.intern_type(Type::And(NOTHING, hi)));
+    }
+    let wild = mapped.iter().any(|&a| matches!(u.ty(a), Type::Bounds(..)));
+    if wild
+        && v == 1
+        && is_lambda
+        && let Some(reduced) = u.wildcard_applied(lambda, &mapped)
+    {
+        return Some(reduced);
+    }
+    Some(u.intern_applied(tycon, &mapped))
 }
 
 /// The lower and upper approximations of `t` without skolems at an invariant position, equal where

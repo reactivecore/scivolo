@@ -48,8 +48,7 @@ pub fn pass_outer(l: &mut Lower, td: TNodeId, unit: &[SymbolId]) -> Result<()> {
         let owner = l.u.symbol(created).owner.filter(|&o| is_term(l, o));
         let instance = match owner.map(|o| enclosing_class(l, o)) {
             Some(outer) if outer == class => l.this(class, at),
-            Some(outer) if outer_chain(l, class, outer).is_some() => l.this(outer, Span::NONE),
-            Some(_) => return unsupported(span, "creating a local class from another class"),
+            Some(outer) => this_path(l, class, outer, at)?,
             None => instance(l, class, tpe, at)?,
         };
         let spanless_this =
@@ -111,6 +110,13 @@ fn instance(l: &mut Lower, class: SymbolId, tpe: TypeId, span: Span) -> Result<T
     path(l, class, prefix, span)
 }
 
+/// Builds `this` of class `of` as a path in `class` (`path`).
+fn this_path(l: &mut Lower, class: SymbolId, of: SymbolId, span: Span) -> Result<TNodeId> {
+    let this = type_ref(l.u, of);
+    let this = l.u.intern_type(Type::This(this));
+    path(l, class, this, span)
+}
+
 /// Stable path `p` as a tree in `class` (dotty's `fixThis`): `this` of `class`, also for the
 /// object `class` is the class of (dotty's `ref` of a module seen from inside it), of a static
 /// object or of a class whose instance `class` reaches through enclosing instances, an object
@@ -126,9 +132,7 @@ fn path(l: &mut Lower, class: SymbolId, p: TypeId, span: Span) -> Result<TNodeId
                 _ if c == class || l.u.is_static_module(c) => Ok(l.this(c, Span::NONE)),
                 Some(m) => {
                     let owner = l.u.symbol(c).owner.expect("an object's owner");
-                    let owner = type_ref(l.u, owner);
-                    let this = l.u.intern_type(Type::This(owner));
-                    let qualifier = path(l, class, this, span)?;
+                    let qualifier = this_path(l, class, owner, span)?;
                     Ok(l.select(qualifier, m, span))
                 }
                 None if outer_chain(l, class, c).is_some() => Ok(l.this(c, Span::NONE)),
@@ -144,9 +148,7 @@ fn path(l: &mut Lower, class: SymbolId, p: TypeId, span: Span) -> Result<TNodeId
                 return Ok(l.ident(s, span));
             }
             if let Some(m) = module.filter(|&m| within(l, class, m)) {
-                let this = type_ref(l.u, m);
-                let this = l.u.intern_type(Type::This(this));
-                return path(l, class, this, span);
+                return this_path(l, class, m, span);
             }
             let owner = l.u.symbol(s).owner;
             if let Some(call) = super::local_lazy::object_call(l, s, span) {

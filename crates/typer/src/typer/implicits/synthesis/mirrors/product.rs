@@ -6,6 +6,7 @@
 
 use super::formal::MirrorCore;
 use super::sources::MirrorSource;
+use super::why_not::why_not_product;
 use super::{COMPANION_OUTSIDE, MirrorSynthesis, label_pairs};
 use crate::defn::MIRROR_PRODUCT;
 use crate::tpd::TNodeId;
@@ -101,7 +102,7 @@ impl MirrorSynthesis {
     /// `isGenericProduct`): its companion serves as the mirror, or code here may call its
     /// constructor.
     pub fn is_generic_product(self, t: &mut Typer<'_>, c: SymbolId) -> bool {
-        self.why_not_product(t, c).is_generic()
+        why_not_product(t, c, self.ctx.owner).is_generic()
     }
 }
 

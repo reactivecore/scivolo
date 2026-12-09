@@ -127,7 +127,9 @@ impl Typer<'_> {
         let Type::And(a, b) = *self.u.ty(t) else { return false };
         let (ma, mb) = (self.type_members(a, name), self.type_members(b, name));
         let same = ma == mb && ma.iter().all(|&s| self.u.member_info(a, s) == self.u.member_info(b, s));
-        !ma.is_empty() && !mb.is_empty() && !same
+        let one_type = |t: &Self, ms: &[SymbolId]| matches!(ms, [m] if t.u.symbol(*m).kind == Kind::Type);
+        let merged = one_type(self, &ma) && one_type(self, &mb);
+        !ma.is_empty() && !mb.is_empty() && !same && !merged
             || ma.is_empty() && self.needs_joint_member(a, name)
             || mb.is_empty() && self.needs_joint_member(b, name)
     }

@@ -8,7 +8,7 @@ mod arg_outcomes;
 mod chosen;
 mod inserted_apply;
 mod mark;
-mod trial;
+pub(super) mod trial;
 mod unadapted;
 
 use super::{Pt, Typer, implicits::QualifierView};

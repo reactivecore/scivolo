@@ -3,6 +3,7 @@
 //! The types of members as seen from a prefix.
 
 use super::{Kind, SymbolId, Universe};
+use crate::erasure::Erased;
 use crate::types::TypeId;
 
 impl Universe {
@@ -11,12 +12,47 @@ impl Universe {
         self.joint_info(prefix, m).unwrap_or_else(|| self.own_member_info(prefix, m))
     }
 
+    /// Erases the parameter types of method `m` as a member of `prefix`, as `erased_method` does
+    /// for its declared type, as dotty's signature of a member seen from a prefix: `x: T` of a
+    /// `Base[T]` member erases to `K` in a subclass of `Base[K]`.
+    pub fn erased_member_params(&mut self, prefix: TypeId, m: SymbolId) -> Vec<Erased> {
+        let seen = self.member_info(prefix, m);
+        match seen == self.info(m) {
+            true => self.erased_method(m).0,
+            false => self.erased_method_type(seen).0,
+        }
+    }
+
     /// The type of member `m` of `prefix` that `m` declares; the `apply` of a dependent function
     /// type, or a term member a refinement narrows, the one its refinement gives; a type member,
     /// its info met with a refinement's.
     pub fn own_member_info(&mut self, prefix: TypeId, m: SymbolId) -> TypeId {
         let compute = |u: &mut Self| u.seen_member_info(prefix, m);
         super::context_memo::remembered(self, |u| &mut u.member_infos, (prefix, m), compute)
+    }
+
+    /// Whether type members `a` of `l` and `b` of `r`, seen from their prefixes, are aliases of
+    /// types that differ, as `type T = Int` and `type T = String` of `B & C`, or one is an alias
+    /// outside the other's bounds, as `type T = String` and `type T <: Int`.
+    pub fn conflicting_aliases(&mut self, (l, a): (TypeId, SymbolId), (r, b): (TypeId, SymbolId)) -> bool {
+        let (alias_a, alias_b) = (self.alias_of(a).is_some(), self.alias_of(b).is_some());
+        if a == b || !alias_a && !alias_b {
+            return false;
+        }
+        let (ia, ib) = (self.own_member_info(l, a), self.own_member_info(r, b));
+        match (alias_a, alias_b) {
+            (true, true) => self.dealias(ia) != self.dealias(ib),
+            (true, false) => self.alias_outside(ia, ib),
+            _ => self.alias_outside(ib, ia),
+        }
+    }
+
+    /// Whether alias info `alias` gives a type outside the bounds of type member info `bounds`.
+    fn alias_outside(&mut self, alias: TypeId, bounds: TypeId) -> bool {
+        let (Some(t), Some((lo, hi))) = (self.type_alias(alias), self.bounds(bounds)) else {
+            return false;
+        };
+        !(self.is_subtype(lo, t) && self.is_subtype(t, hi))
     }
 
     fn seen_member_info(&mut self, prefix: TypeId, m: SymbolId) -> TypeId {

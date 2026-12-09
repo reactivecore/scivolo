@@ -2,18 +2,17 @@
 //! mismatch is refused rather than reported as dotty's error.
 
 use super::Typer;
-use crate::ctx::Ctx;
-use tasty::{Kind, SymbolId, Type, TypeId, TypeVars};
+use tasty::{Kind, Type, TypeId, TypeVars};
 
 impl Typer<'_> {
-    /// Tells whether the mismatch of `found` and `pt` at `ctx` may be the typer's own: either,
-    /// or the bounds of a type variable in them, holds a class type parameter outside its class
-    /// (`Free.this.A`); either holds a match type that may still reduce or an intersection of
-    /// `Nothing` and a member of an applied type; `found` a plain type alias applied to a wildcard (`Union[? <: L]`, which dotty
-    /// expands) or an intersection or union of type variables (`?A & ?B`); both hold a recursive
-    /// refinement (`C { type B; val y: this.B }`); or both show as the same type, with no two
-    /// type symbols of one name.
-    pub fn mismatch_doubtful(&mut self, found: TypeId, pt: TypeId, ctx: Ctx) -> bool {
+    /// Tells whether the mismatch of `found` and `pt` may be the typer's own: either, or the
+    /// bounds of a type variable in them, holds a match type that may still reduce or an
+    /// intersection of `Nothing` and a member of an applied type; `found` a plain type alias
+    /// applied to a wildcard (`Union[? <: L]`, which dotty expands) or an intersection or union
+    /// of type variables (`?A & ?B`); both hold a recursive refinement
+    /// (`C { type B; val y: this.B }`); or both show as the same type, with no two type symbols
+    /// of one name.
+    pub fn mismatch_doubtful(&mut self, found: TypeId, pt: TypeId) -> bool {
         let widened = self.u.widen(found);
         let found = self.zonk(widened);
         let pt = self.zonk(pt);
@@ -23,12 +22,11 @@ impl Typer<'_> {
         let bounds = self.var_bound_parts(&parts);
         parts.extend(bounds);
 
-        let escaped = parts.iter().any(|&p| self.is_class_param_outside(p, ctx.owner));
         let reducible = parts.iter().any(|&p| self.is_ground_match(p) || self.is_and_nothing(p));
         let unexpanded = found_parts.iter().any(|&p| self.is_wild_alias_application(p) || self.joins_vars(p));
         let rec = |t: &mut Self, parts: &[TypeId]| parts.iter().any(|&p| matches!(t.u.ty(p), Type::Rec(..)));
         let recursive = rec(self, &found_parts) && rec(self, &pt_parts);
-        if escaped || reducible || unexpanded || recursive {
+        if reducible || unexpanded || recursive {
             return true;
         }
         let same = self.u.show(found) == self.u.show(pt);
@@ -77,23 +75,5 @@ impl Typer<'_> {
             return false;
         }
         self.u.expand(tycon, &args).is_some_and(|e| !matches!(self.u.ty(e), Type::Match { .. }))
-    }
-
-    /// Tells whether `t` refers to a type parameter of a class through its `this` at `owner`,
-    /// which that class does not enclose.
-    fn is_class_param_outside(&mut self, t: TypeId, owner: SymbolId) -> bool {
-        let Type::Sym(Some(pre), s) = *self.u.ty(t) else { return false };
-        let Some(class) = self.u.this_of(pre).and_then(|c| self.u.class_symbol(c)) else { return false };
-        if self.u.symbol(s).kind != Kind::TypeParam || self.u.symbol(s).owner != Some(class) {
-            return false;
-        }
-        let mut at = Some(owner);
-        while let Some(o) = at {
-            if o == class {
-                return false;
-            }
-            at = self.u.symbol(o).owner;
-        }
-        true
     }
 }

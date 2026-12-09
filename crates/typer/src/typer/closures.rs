@@ -97,7 +97,8 @@ impl Typer<'_> {
             }
             any_erased |= flags.is(f::ERASED);
             let sym = self.syms.define(self.u, self.names, &text, Kind::Param, anonfun, flags);
-            self.u.set_info(sym, tpe);
+            let info = self.suppress_into(tpe);
+            self.u.set_info(sym, info);
             self.syms.closure_syms.push(sym);
             let site = super::settled_params::ClosureParam { closure: id, param: p, index: i, ctx };
             self.syms.closure_params.insert(sym, site);

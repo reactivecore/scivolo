@@ -10,7 +10,8 @@ use crate::{Kind, SymbolId, Universe};
 impl Universe {
     /// The erasure of member `s` of `prefix`: of alias `s` seen from the prefix, of the info a
     /// refinement of the prefix's type gives abstract type `s`, of the alias by which the prefix's
-    /// class overrides it, of abstract type `s`'s bounds seen from the prefix, of the argument the
+    /// class overrides it, of abstract type `s`'s bounds seen from the prefix and met with those
+    /// of the members of the prefix's type it meets (`overriding_bounds`), of the argument the
     /// prefix's type gives class type parameter `s`, of value `s`'s type seen from the prefix,
     /// else of `s`.
     pub fn erase_member(&mut self, prefix: TypeId, s: SymbolId) -> Erased {
@@ -40,7 +41,8 @@ impl Universe {
                 return self.erase(a);
             }
             if self.opaque_alias(s).is_none() {
-                let info = self.member_info(prefix, s);
+                let met = self.overriding_bounds(prefix, s);
+                let info = met.unwrap_or_else(|| self.member_info(prefix, s));
                 return self.erase(info);
             }
         }

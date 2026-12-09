@@ -55,6 +55,7 @@ abstractpatterns	passed
 abstractvals	passed		
 aliasextractors	passed		
 andarray	passed		
+andjoint	passed		
 andrefined	passed		
 anonlocalobj	passed		
 apps	passed		
@@ -199,6 +200,7 @@ locallazyobjects	passed
 locallifts	passed		
 localobjectlazy	passed		
 localobjects	passed		
+localsuperclasses	passed		
 localtraits	passed		
 loops	passed		
 lowerfixes	passed		
@@ -267,6 +269,7 @@ partialfuns	passed
 passingaccessors	passed		
 pkglazyval	passed		
 polyctors	passed		
+polyfromproduct	passed		
 polyfunctions	passed		
 positionsnames	passed		
 positionsscopes	type errors		imports scala.scalanative; dotty rejects it (E008)
