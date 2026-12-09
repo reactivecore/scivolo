@@ -1,0 +1,57 @@
+//! `typeCheckErrors` of code whose implicit search fails on a `NotGiven` argument, listed with
+//! dotty's message (Ox's `ResourceTest` and `EitherTest`, #803).
+
+use std::path::Path;
+use syntax::source::SourceFile;
+use tasty::Universe;
+use typer::dump::{dump, library_jars};
+
+/// A given that takes a `NotGiven[Cap]`, inside a context function that gives a `Cap`.
+const RESOURCE_SCOPE: &str = "import scala.annotation.implicitNotFound\nimport scala.util.NotGiven\n\
+    class Cap\n\
+    @implicitNotFound(\"resourceScope cannot be started here\")\nopaque type NoScope = Unit\n\
+    object NoScope:\n  given noScope(using NotGiven[Cap]): NoScope = ()\n\
+    def supervised[T](f: Cap ?=> T): T = f(using Cap())\n\
+    def resourceScope[T](f: => T)(using NoScope): T = f\n\
+    object O { def e = scala.compiletime.testing.typeCheckErrors(\"supervised { resourceScope { } }\") }\n";
+
+/// A nested `either` whose `NotGiven` parameter carries an `implicitNotFound` message.
+const NESTED_EITHER: &str = "import scala.annotation.implicitNotFound\nimport scala.util.{NotGiven, boundary}\n\
+    import scala.util.boundary.Label\n\
+    object either:\n  private type NotNested = NotGiven[Label[Either[Nothing, Nothing]]]\n\
+    \x20 inline def apply[E, A](inline body: Label[Either[E, A]] ?=> A)(using\n\
+    \x20     @implicitNotFound(\"Nesting of either blocks is not allowed\") nn: NotNested\n\
+    \x20 ): Either[E, A] = boundary(Right(body))\n\
+    object O { def e = scala.compiletime.testing.typeCheckErrors(\
+    \"val outer: Either[Throwable, Unit] = either { val inner: Either[String, Int] = either { 3 }; () }\") }\n";
+
+fn typed(code: &str) -> Option<String> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return None;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    Some(dump(&mut u, &SourceFile::new("case.scala", code), &[], false, false))
+}
+
+#[test]
+fn type_check_errors_of_a_negated_candidate_argument() {
+    let Some(actual) = typed(RESOURCE_SCOPE) else { return };
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let parts = [
+        "resourceScope cannot be started here.",
+        "NoScope.noScope(/* missing */summon[scala.util.NotGiven[Cap]])",
+        "But no implicit values were found that match type scala.util.NotGiven[Cap].",
+    ];
+    assert!(parts.iter().all(|p| actual.contains(p)), "typeCheckErrors without the error: {actual}");
+}
+
+#[test]
+fn type_check_errors_of_a_found_negation_in_a_polymorphic_argument() {
+    let Some(actual) = typed(NESTED_EITHER) else { return };
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let error = "#String:\"Nesting of either blocks is not allowed\"";
+    assert!(actual.contains(error), "typeCheckErrors without the error: {actual}");
+}
