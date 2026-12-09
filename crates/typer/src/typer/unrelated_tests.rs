@@ -7,10 +7,11 @@ use super::reachability::unreachable_case;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use syntax::source::Offset;
-use tasty::{SymbolId, Type, TypeId};
+use tasty::defn::PAIR;
+use tasty::{Erased, SymbolId, Type, TypeId};
 
 /// The classes whose type tests erasure makes runtime calls, which it does not check.
-const TUPLE_TESTS: [&str; 3] = ["scala.Tuple", "scala.NonEmptyTuple", "scala.*:"];
+const TUPLE_TESTS: [&str; 3] = ["scala.Tuple", "scala.NonEmptyTuple", PAIR];
 
 impl Typer<'_> {
     /// Reports dotty's unreachable-case error at `at` if a pattern's test of a value of type `pt`
@@ -50,14 +51,12 @@ impl Typer<'_> {
         if self.u.widen(test) != test || self.is_abstract_type(test) || self.is_opaque_ref(test) {
             return true;
         }
-        let Some(test_class) = self.effective_class(test) else { return true };
-        let name = self.u.full_name(test_class);
+        let tuple_test =
+            self.u.class_symbol(test).is_some_and(|c| TUPLE_TESTS.contains(&self.u.full_name(c).as_str()));
+        let Some(test_class) = self.effective_class(test).filter(|_| !tuple_test) else { return true };
         let b = self.u.defn();
         let untestable = [b.nothing, b.null, b.singleton].contains(&test_class);
-        if untestable
-            || TUPLE_TESTS.contains(&name.as_str())
-            || self.defn.array(self.u).ok() == Some(test_class)
-        {
+        if untestable || self.defn.array(self.u).ok() == Some(test_class) {
             return true;
         }
         let found = self.tested_classes(x);
@@ -140,10 +139,15 @@ impl Typer<'_> {
     }
 
     /// The class a type test for `t` tests (dotty's `effectiveClass`): `Any` for `AnyVal`, that of
-    /// the underlying type for a singleton.
+    /// the underlying type for a singleton, that of its erasure for a `*:` type: `TupleN` up to
+    /// 22 elements, `TupleXXL` above, `Product` for an unknown number.
     fn effective_class(&mut self, t: TypeId) -> Option<SymbolId> {
         let t = self.u.widen(t);
         let c = self.u.class_symbol(t)?;
+        if self.u.full_name(c) == PAIR {
+            let Erased::Class(name) = self.u.erase(t) else { return Some(c) };
+            return self.resolve_full_name(&name, true);
+        }
         if Some(c) == self.u.defn().any_val { Some(self.u.defn().any) } else { Some(c) }
     }
 

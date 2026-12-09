@@ -80,6 +80,12 @@ impl Universe {
         let (prefix, s) = match *self.ty(tycon) {
             Type::Sym(p, s) => (p, s),
             Type::TypeRef(p, _) | Type::TermRef(p, _) => (Some(p), self.resolve_ref(tycon)?),
+            Type::Applied(..) | Type::Lambda { .. } if !args.is_empty() => {
+                let lambda = self.dealias(tycon);
+                let applied = self.intern_applied(lambda, &args);
+                let reduced = self.beta_reduced(applied);
+                return (reduced != applied).then(|| self.base_type_within(reduced, base, depth)).flatten();
+            }
             _ => return None,
         };
         if self.symbol(s).kind == Kind::Type && self.symbol(s).flags.has(OPAQUE) {

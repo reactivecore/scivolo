@@ -1,12 +1,13 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Implicits.scala
+//   compiler/src/dotty/tools/dotc/typer/ProtoTypes.scala
 //! Whether dotty may convert the tree of a type mismatch by an implicit view, decided by the
 //! classes the found and expected types are made of.
 
 use super::Typer;
 use super::implicits::Goal;
 use crate::ctx::Ctx;
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{SymbolId, Type, TypeId, TypeVars};
 
 /// The classes an expected type may not be for dotty to search a conversion.
 const UNSPECIFIC: [&str; 5] =
@@ -116,6 +117,7 @@ impl Typer<'_> {
     /// generic class of `pt` (of `T` for a `T?`), whose base type dotty may compute otherwise or
     /// reject.
     pub fn inherits_twice(&mut self, widened: TypeId, pt: TypeId) -> bool {
+        let widened = self.vars_by_bounds(widened);
         let pt = if let Type::Flexible(t) = *self.u.ty(pt) { t } else { pt };
         let mut targets = Vec::new();
         let known = !self.gadt.narrowing(self.u) && self.types().target_classes(pt, &mut targets);
@@ -138,5 +140,17 @@ impl Typer<'_> {
             }
         }
         false
+    }
+
+    /// Replaces the open type variables of `t` by their lower bounds, by their upper bounds where
+    /// the lower one is `Nothing`, as dotty's view search approximates them (`wildApprox`).
+    fn vars_by_bounds(&mut self, t: TypeId) -> TypeId {
+        let t = self.zonk(t);
+        let nothing = self.u.defn().nothing;
+        let constraint = &self.constraint;
+        self.u.map_type(t, &mut |u, part| {
+            let (lo, hi) = TypeVars::bounds(constraint, u.var(part)?);
+            Some(if u.class_symbol(lo) == Some(nothing) { hi } else { lo })
+        })
     }
 }
