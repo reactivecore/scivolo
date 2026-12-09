@@ -94,6 +94,7 @@ impl Typer<'_> {
         let mut out = Vec::new();
         let mut ctxs = Vec::new();
         let initial = ctx.nulls;
+        self.record_sealed_children(stats);
         for &s in stats {
             if !matches!(self.ast.tree(s), Tree::Empty) {
                 let stat_ctx = match self.ast.tree(s) {
