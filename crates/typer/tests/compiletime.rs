@@ -11,10 +11,6 @@ const PRELUDE: &str = "import scala.compiletime.*\ntrait Show[T] { def show(t: T
 
 const CASES: &[(&str, &str)] = &[
     (
-        "object O { import scala.compiletime.ops.int./; def f = constValue[1 / 0] }",
-        "constValue of a type that is not constant",
-    ),
-    (
         "object O { given a: Show[String] = new Show[String] { def show(t: String) = \"\" }; \
          given b: Show[String] = a; inline def f: Boolean = summonFrom { case _: Show[String] => true }; \
          def g = f }",

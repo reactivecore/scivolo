@@ -79,14 +79,8 @@ impl Typer<'_> {
                     let (args, error) = (self.tpd.list(&typed_args), self.u.intern_type(tasty::Type::Error));
                     return self.tpd.node(T::AppliedTypeTree { tpt, args }, span, Some(error), None);
                 }
-                if !ctx.mode.is(Mode::CONST_VALUE_ARG)
-                    && self
-                        .tpd
-                        .sym(tpt)
-                        .is_some_and(|s| self.u.full_name(s).starts_with(crate::defn::COMPILETIME_OPS))
-                    && !self.folds(tycon, &arg_types)
-                {
-                    return self.unsupported(id, "compile-time operation type");
+                if let Some(refused) = self.check_compiletime_op(id, tpt, &arg_types, ctx) {
+                    return refused;
                 }
                 if let Some(what) = self.type_args_problem(tycon, arity, &arg_types) {
                     return self.unsupported(id, what);

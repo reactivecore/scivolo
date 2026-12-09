@@ -67,6 +67,11 @@ impl Universe {
         Cmp::new(self, &mut NoVars).try_normalize(t)
     }
 
+    /// Gives the message of the exception dotty's fold of operation `t` throws, as `/ by zero`.
+    pub fn fold_failure(&mut self, t: TypeId) -> Option<&'static str> {
+        Cmp::new(self, &mut NoVars).fold_failure(t)
+    }
+
     /// The match type `t` stands for, unreduced (dotty's `underlyingNormalizable`).
     pub fn underlying_match(&mut self, t: TypeId) -> Option<TypeId> {
         let n = Cmp::new(self, &mut NoVars).underlying_normalizable(t)?;

@@ -5,7 +5,7 @@
 //! `tryCompiletimeConstantFold`, see `folds.rs`), and compared (`compareCompiletimeAppliedType`).
 
 use super::super::Cmp;
-use super::folds::{C, fold};
+use super::folds::{C, failure, fold};
 use super::string_folds::STRING_OPS;
 use crate::Kind;
 use crate::tags::INTconst;
@@ -45,18 +45,36 @@ impl Cmp<'_> {
             return self.fields_of(tycon, arg);
         }
         let (module, name) = self.compiletime_op(tycon)?;
-        let mut normal = Vec::new();
-        for a in args {
-            let a = self.widen_term_refs(a);
-            let a = self.u.dealias(a);
-            normal.push(self.normal(a));
-        }
+        let normal = self.normal_args(args);
         if module == STRING_OPS {
             return self.fold_string(&name, &normal);
         }
         let values: Vec<C> = normal.into_iter().map(|a| self.const_value(a)).collect::<Option<_>>()?;
         let folded = fold(&module, &name, &values)?;
         Some(self.u.intern_type(folded.to_type()))
+    }
+
+    /// Gives the message of the exception dotty's fold of operation application `t`, dealiased,
+    /// throws, as `/ by zero` for `1 / 0` (dotty's `runConstantOp`).
+    pub fn fold_failure(&mut self, t: TypeId) -> Option<&'static str> {
+        let t = self.u.dealias(t);
+        let (tycon, args) = self.u.applied(t)?;
+        let args = args.to_vec();
+        let (module, name) = self.compiletime_op(tycon)?;
+        let normal = self.normal_args(args);
+        let values: Vec<C> = normal.into_iter().map(|a| self.const_value(a)).collect::<Option<_>>()?;
+        failure(&module, &name, &values)
+    }
+
+    /// Operation arguments `args` with term references widened, dealiased and normalized.
+    fn normal_args(&mut self, args: Vec<TypeId>) -> Vec<TypeId> {
+        args.into_iter()
+            .map(|a| {
+                let a = self.widen_term_refs(a);
+                let a = self.u.dealias(a);
+                self.normal(a)
+            })
+            .collect()
     }
 
     /// The constant `t` conforms to: a constant type, or one part of an intersection (dotty's

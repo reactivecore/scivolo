@@ -7,13 +7,16 @@ use super::super::Typer;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::constant::Constant;
-use tasty::tags::{CASE, ENUM, OBJECT};
+use tasty::tags::{CASE, ENUM, EXTENSION, OBJECT};
 use tasty::{ANY, NOTHING, Type, TypeId};
 
 /// A case's pattern as far as the check projects it (dotty's `project`).
 pub enum Projected {
-    /// A typed pattern `x: T`, by its type with type arguments as wildcards.
+    /// A typed pattern `x: T`, by its type with type arguments as wildcards, a literal by its
+    /// constant type.
     Typed(TypeId),
+    /// An extractor pattern.
+    Prod(Prod),
     /// A wildcard or variable pattern.
     Wildcard,
     /// The literal pattern `null`, which the check counts but does not check.
@@ -22,15 +25,30 @@ pub enum Projected {
     Other,
 }
 
+/// An extractor pattern `fun(args)` matching values of type `tpe` (dotty's `Prod`).
+pub struct Prod {
+    /// The erased type of the values the pattern matches.
+    pub tpe: TypeId,
+    /// The `unapply` method's reference; none if its prefix is not stable or it is an extension.
+    pub fun: Option<TypeId>,
+    /// The projections of the argument patterns.
+    pub args: Vec<Projected>,
+}
+
 impl Typer<'_> {
-    /// Projects pattern `pat`: a typed pattern by its type with type arguments as wildcards,
-    /// through binds.
+    /// Projects pattern `pat`: a typed pattern by its type with type arguments as wildcards, a
+    /// literal by its constant type, an extractor pattern by its parts, through binds.
     pub fn case_projection(&mut self, pat: TNodeId) -> Projected {
         match *self.tpd.tree(pat) {
             T::Bind { body, .. } => self.case_projection(body),
             T::Ident { name } if self.text(name.name) == nme::WILDCARD => Projected::Wildcard,
             T::Literal { value: Constant::Null } => Projected::Null,
-            T::Typed { expr, tpt } if !matches!(self.tpd.tree(expr), T::UnApply { .. }) => {
+            T::Literal { .. } => Projected::Typed(self.tpd.tpe(pat)),
+            T::Typed { expr, .. } if matches!(self.tpd.tree(expr), T::UnApply { .. }) => {
+                self.product_projection(expr, pat)
+            }
+            T::UnApply { .. } => self.product_projection(pat, pat),
+            T::Typed { tpt, .. } => {
                 let tpe = self.tpd.tpe(tpt);
                 let stripped = self.stripped(tpe);
                 Projected::Typed(self.erased_pattern_type(stripped))
@@ -42,6 +60,31 @@ impl Typer<'_> {
             T::Alternative { trees } => self.alternatives_projection(trees),
             _ => Projected::Other,
         }
+    }
+
+    /// Projects extractor pattern `unapply`, typed as `pat`, to a product of the erased type of
+    /// `pat` and its argument patterns; an `unapplySeq` pattern to `Other`.
+    fn product_projection(&mut self, unapply: TNodeId, pat: TNodeId) -> Projected {
+        let T::UnApply { fun, patterns, .. } = *self.tpd.tree(unapply) else { return Projected::Other };
+        let mut fun = fun;
+        while let T::TypeApply { fun: f, .. } | T::Apply { fun: f, .. } = *self.tpd.tree(fun) {
+            fun = f;
+        }
+        let Some(sym) = self.tpd.sym(fun) else { return Projected::Other };
+        if self.u.symbol(sym).name != nme::UNAPPLY {
+            return Projected::Other;
+        }
+        let stable = match *self.tpd.tree(fun) {
+            T::Select { qualifier, .. } => self.is_stable_reference(qualifier),
+            T::Ident { .. } => true,
+            _ => false,
+        };
+        let extension = self.u.symbol(sym).flags.has(EXTENSION);
+        let fun = (stable && !extension).then(|| self.tpd.tpe(fun));
+        let stripped = self.stripped(self.tpd.tpe(pat));
+        let tpe = self.erased_pattern_type(stripped);
+        let args = self.tpd.items(patterns).to_vec().into_iter().map(|a| self.case_projection(a)).collect();
+        Projected::Prod(Prod { tpe, fun, args })
     }
 
     /// Projects alternatives `trees` to the union of their types if each is a typed pattern or

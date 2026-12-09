@@ -90,6 +90,14 @@ pub fn fold(module: &str, name: &str, args: &[C]) -> Option<C> {
     })
 }
 
+/// Gives the message of the `ArithmeticException` that operation `name` of object `module` of
+/// `scala.compiletime.ops` throws on `args`: `int` or `long` `/` or `%` by zero.
+pub fn failure(module: &str, name: &str, args: &[C]) -> Option<&'static str> {
+    let by_zero =
+        matches!((module, args), ("int", [C::Int(_), C::Int(0)]) | ("long", [C::Long(_), C::Long(0)]));
+    (by_zero && (name == nme::DIV || name == nme::MOD)).then_some("/ by zero")
+}
+
 /// `a == b` as Scala compares boxed values (`BoxesRunTime.equals`): the same constant, also a
 /// NaN, equal to itself, numbers by value in the wider of their types.
 fn equal(a: &C, b: &C) -> bool {
