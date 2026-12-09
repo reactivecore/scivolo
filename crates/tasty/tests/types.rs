@@ -150,3 +150,16 @@ fn erasure_of_aliases_arrays_and_type_parameters() {
         Some("D4fromL29scala.collection.IterableOnceL22scala.reflect.ClassTagL16java.lang.ObjectEO")
     );
 }
+
+/// An alias applied in an argument of the same alias expands in the normal form, as the inner
+/// `scala.List` of `scala.List[scala.List[Int]]` (#799).
+#[test]
+fn normal_forms_expand_an_alias_in_an_argument_of_itself() {
+    let Some(mut u) = stdlib() else { return };
+    let aliased = support::parse(&mut u, "scala.package.List[scala.package.List[scala.Int]]");
+    let plain =
+        support::parse(&mut u, "scala.collection.immutable.List[scala.collection.immutable.List[scala.Int]]");
+    let (aliased, plain) = (u.normalize(aliased), u.normalize(plain));
+    assert_eq!(u.show(aliased), u.show(plain));
+    assert_eq!(aliased, plain);
+}
