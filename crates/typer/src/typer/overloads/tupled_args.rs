@@ -4,8 +4,8 @@
 //! Function arguments with parameter types taking their parameters as one tuple while overloads
 //! are compared (dotty's `normArg` with `isCorrectUnaryFunction`, `ptIsCorrectProduct`).
 
-use super::Resolution;
 use super::shapes::{formal_at, unblocked_all};
+use super::{Member, Resolution};
 use crate::ctx::Ctx;
 use crate::defn::TUPLE;
 use crate::typer::{Refusal, Typer};
@@ -31,7 +31,7 @@ impl Resolution {
         self,
         t: &mut Typer,
         (arg, i): (NodeId, usize),
-        alts: &[SymbolId],
+        alts: &[Member],
         ctx: Ctx,
     ) -> Result<Option<TypeId>, Refusal> {
         let arg = unblocked_all(t.ast, arg);
@@ -42,8 +42,8 @@ impl Resolution {
         }
 
         let mut unary = Vec::new();
-        for &alt in alts {
-            let ps = formal_at(t, alt, i, self.prefix).map_or_else(Vec::new, |f| t.function_params(f));
+        for &(alt, prefix) in alts {
+            let ps = formal_at(t, alt, i, prefix).map_or_else(Vec::new, |f| t.function_params(f));
             if ps.len() == params.len() {
                 return Ok(None);
             }

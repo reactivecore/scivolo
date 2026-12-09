@@ -38,7 +38,7 @@ impl Deriver {
         }
         let Some(tc_type) = underlying_class_ref(t, original, CLASS_REF_DEPTH) else {
             let shown = t.u.show_user(original);
-            t.error(d, format!("{shown} is not a class type"));
+            t.error(d, super::super::errors::not_class_type(&shown));
             return None;
         };
         let Some((prefix, cls)) = t.u.sym_ref(tc_type) else { unreachable!("a class reference") };

@@ -4,12 +4,12 @@
 //! all alternatives agree on there: a method reference is eta-expanded to the parameter types
 //! the chosen alternative gives it (dotty's `typedArg` adapting the unadapted reference).
 
-use super::Resolution;
 use super::shapes::unblocked_all;
+use super::{Member, Resolution};
 use crate::ctx::Ctx;
 use crate::typer::{Refusal, Typer};
 use syntax::ast::{NodeId, Tree};
-use tasty::{SymbolId, TypeId};
+use tasty::TypeId;
 
 impl Resolution {
     /// Finds the function type argument `arg` at position `i` is typed against while `alts` are
@@ -19,7 +19,7 @@ impl Resolution {
         self,
         t: &mut Typer,
         (arg, i): (NodeId, usize),
-        alts: &[SymbolId],
+        alts: &[Member],
         ctx: Ctx,
     ) -> Result<Option<TypeId>, Refusal> {
         match self.tupled_function_pt(t, (arg, i), alts, ctx)? {
@@ -36,7 +36,7 @@ impl Resolution {
         self,
         t: &mut Typer,
         (arg, i): (NodeId, usize),
-        alts: &[SymbolId],
+        alts: &[Member],
     ) -> Result<Option<TypeId>, Refusal> {
         let arg = unblocked_all(t.ast, arg);
         if !matches!(t.ast.tree(arg), Tree::Ident { name } | Tree::Select { name, .. } if !name.is_type) {
