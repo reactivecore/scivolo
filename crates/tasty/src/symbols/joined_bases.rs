@@ -76,7 +76,7 @@ impl Universe {
     /// base types, the parts' arguments are merged: `&` for a covariant parameter of an
     /// intersection or a contravariant one of a union, else `|`; an invariant parameter takes
     /// bounds, `? >: T | Int <: T & Int` for `Inv[T] & Inv[Int]`; a part's wildcard is the
-    /// parameter selected on that part. `None` for different arguments with type variables.
+    /// parameter selected on that part; arguments with type variables merged unsimplified.
     pub fn merged_base_arg(&mut self, base: TypeId, index: usize, variance: i32) -> Option<TypeId> {
         let (a, b, and) = match *self.ty(base) {
             Type::And(a, b) => (a, b, true),
@@ -87,15 +87,32 @@ impl Universe {
         if x == y {
             return Some(x);
         }
-        if self.has_var(x) || self.has_var(y) {
-            return None;
-        }
         let meet = and == (variance >= 0);
+        if self.has_var(x) || self.has_var(y) {
+            return Some(self.merged_with_vars(x, y, variance, meet));
+        }
         Some(match (self.bounds(x), self.bounds(y)) {
             (None, None) if variance != 0 && meet => self.glb(x, y),
             (None, None) if variance != 0 => self.lub(x, y),
             (xb, yb) => self.merged_bounds(xb.unwrap_or((x, x)), yb.unwrap_or((y, y)), meet),
         })
+    }
+
+    /// Merges arguments `x` and `y`, one of them with type variables, unsimplified: `x & y`
+    /// (`meet`) or `x | y`, or for an invariant parameter or a wildcard the bounds
+    /// `? >: lo1 | lo2 <: hi1 & hi2` (`meet`) or `? >: lo1 & lo2 <: hi1 | hi2`.
+    fn merged_with_vars(&mut self, x: TypeId, y: TypeId, variance: i32, meet: bool) -> TypeId {
+        let connect = |u: &mut Self, a: TypeId, b: TypeId, and: bool| {
+            u.intern_type(if and { Type::And(a, b) } else { Type::Or(a, b, true) })
+        };
+        let (xb, yb) = (self.bounds(x), self.bounds(y));
+        if variance != 0 && xb.is_none() && yb.is_none() {
+            return connect(self, x, y, meet);
+        }
+        let ((lo1, hi1), (lo2, hi2)) = (xb.unwrap_or((x, x)), yb.unwrap_or((y, y)));
+        let lo = connect(self, lo1, lo2, !meet);
+        let hi = connect(self, hi1, hi2, meet);
+        self.intern_type(Type::Bounds(lo, hi))
     }
 
     /// Determines the arguments intersection or union `base` gives the type parameters of class

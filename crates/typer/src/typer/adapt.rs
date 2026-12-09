@@ -162,7 +162,7 @@ impl Typer<'_> {
                 self.adapt(tree, Pt::Type(defined), ctx)
             }
             Ok(None) => self.type_mismatch(tree, pt, ctx).unwrap_or_else(|| {
-                let what = match self.mismatch_uncertain(tree, pt, ctx) {
+                let what = match self.mismatch_uncertain(tree, pt) {
                     true => super::report::UNCERTAIN_MISMATCH,
                     false => super::report::MISMATCH,
                 };

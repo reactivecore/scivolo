@@ -1,10 +1,15 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/ConstraintHandling.scala
+//   compiler/src/dotty/tools/dotc/core/SymDenotations.scala
 //   compiler/src/dotty/tools/dotc/core/Types.scala
-//! Unions of inferred types joined (dotty's `widenUnion`).
+//   compiler/src/dotty/tools/dotc/typer/Typer.scala
+//! Unions of inferred types and of qualifiers members are selected on joined (dotty's
+//! `widenUnion`).
 
 use super::type_ops::TypeOps;
 use super::{Refusal, Typer};
+use crate::ctx::Ctx;
+use crate::tpd::TNodeId;
 use tasty::{Type, TypeId, TypeVars};
 
 impl Typer<'_> {
@@ -28,6 +33,32 @@ impl Typer<'_> {
         }
         let null = self.u.intern_type(Type::Sym(None, self.u.defn().null));
         Ok(self.u.intern_type(Type::Or(wide, null, soft)))
+    }
+
+    /// Determines the prefix of a member selected on `qual` of type `qual_tpe`. Where that is a
+    /// union, it is widened as dotty's `findMember` of a class does: the type variables of its
+    /// soft parts are constrained to join them, those their bounds then fix instantiated, and the
+    /// type of `qual` settled again, as `Set[String]` for `(if c then xs.toSet else Set.empty)`
+    /// in `(…) ++ more` (dotty's `simplify` after `adapt` to the selection). A path whose type is
+    /// a union is kept.
+    pub fn constrain_union_prefix(
+        &mut self,
+        qual: TNodeId,
+        qual_tpe: TypeId,
+        ctx: Ctx,
+    ) -> Result<TypeId, Refusal> {
+        if !matches!(self.u.ty(qual_tpe), Type::Or(..)) {
+            return Ok(qual_tpe);
+        }
+        self.widen_union(qual_tpe)?;
+        for v in self.open_vars(qual_tpe) {
+            let (lo, hi) = self.constraint.bounds(v);
+            if self.types().frozen_conforms(hi, lo) {
+                self.instantiate_var(v, true)?;
+            }
+        }
+        self.settle_type(qual, ctx);
+        Ok(self.selected_qualifier_type(qual, false))
     }
 
     fn widen_union_without_null(&mut self, t: TypeId) -> Result<TypeId, Refusal> {
