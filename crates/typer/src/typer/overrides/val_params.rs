@@ -16,13 +16,15 @@ use tasty::{Kind, SymbolId};
 
 impl Typer<'_> {
     /// Checks the members overriding `val` parameters of the classes typed since the `from`th
-    /// one, once the parameter accessors their superclasses pass on are known.
+    /// one, once the parameter accessors their superclasses pass on are known, and the mirror
+    /// methods of companion objects among them, once the children of a sealed class are known.
     pub fn check_val_parameter_overrides(&mut self, from: usize) {
         let waiting = &mut self.waiting_overrides.val_params;
         let pending = waiting.split_off(from.min(waiting.len()));
         for checks in pending {
             let own = self.u.symbol(checks.cls).decls.clone();
             checks.val_parameter_overrides(self, &own);
+            checks.mirror_override(self);
         }
     }
 }
