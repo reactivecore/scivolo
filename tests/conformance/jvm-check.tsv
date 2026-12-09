@@ -4,8 +4,8 @@ jvm/aliasextractors	same
 jvm/aliasimplements	same		
 jvm/aliasparents	scalac failed		compiles against its lib
 jvm/aliasshadowedproxies	same		
-jvm/ambiguousextensions	same
-jvm/andjointerasure	same
+jvm/ambiguousextensions	same		
+jvm/andjointerasure	same		
 jvm/andqualaccessors	same		
 jvm/andrefinements	same		
 jvm/annotatedequality	same		
@@ -528,6 +528,7 @@ programs/partialfuns	same
 programs/passingaccessors	same		
 programs/pkglazyval	same		
 programs/polyctors	same		
+programs/polyfromproduct	same		
 programs/polyfunctions	same		
 programs/positionsnames	same		
 programs/positionsscopes	scalac failed		imports scala.scalanative; dotty rejects it (E008)

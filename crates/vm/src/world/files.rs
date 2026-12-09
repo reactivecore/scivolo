@@ -104,7 +104,8 @@ impl World {
     }
 
     /// Adds `data` as the file of top-level name `name` (`text`), indexing its definitions unless
-    /// it has a member table.
+    /// it has a member table; of definitions with one name, the last counts (Scala Native's
+    /// `Reach.lookup`).
     fn index(
         &mut self,
         name: StrId,
@@ -118,10 +119,15 @@ impl World {
             .map_err(|e| LoadError::Corrupt(text.clone(), e))?;
         if table.is_none() {
             for (g, offset) in reader.index().map_err(|e| LoadError::Corrupt(text, e))? {
-                let Entry::Vacant(place) = self.places.entry(g) else { continue };
-                place.insert((file, offset));
-                if let Global::Member(owner, _) = *self.pool.global(g) {
-                    self.members.entry(owner).or_default().push(g);
+                match self.places.entry(g) {
+                    Entry::Occupied(mut place) if place.get().0 == file => _ = place.insert((file, offset)),
+                    Entry::Occupied(_) => {}
+                    Entry::Vacant(place) => {
+                        place.insert((file, offset));
+                        if let Global::Member(owner, _) = *self.pool.global(g) {
+                            self.members.entry(owner).or_default().push(g);
+                        }
+                    }
                 }
             }
         }
