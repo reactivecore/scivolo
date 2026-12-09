@@ -79,6 +79,10 @@ impl Typer<'_> {
                     let shown = self.u.show_user(t);
                     return Some(format!("s underlying type {shown} is not a concrete type"));
                 }
+                if let Some(why) = self.underlying_problem(info) {
+                    let shown = self.u.show_user(t);
+                    return Some(format!("s underlying type {shown}{why}"));
+                }
             } else if !matches!(kind, Kind::Val | Kind::Param) && !self.u.is_module(s) {
                 return None;
             }
@@ -121,8 +125,8 @@ impl Typer<'_> {
         None
     }
 
-    /// The bounds of type member info `t`, an alias's both its aliased type.
-    fn type_bounds(&self, t: TypeId) -> Option<(TypeId, TypeId)> {
+    /// Determines the bounds of type member info `t`, an alias's both its aliased type.
+    pub fn type_bounds(&self, t: TypeId) -> Option<(TypeId, TypeId)> {
         self.u.bounds(t).or_else(|| self.u.type_alias(t).map(|a| (a, a)))
     }
 

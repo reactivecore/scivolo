@@ -3277,6 +3277,37 @@ fn illegal_paths_and_sam_types() {
 }
 
 #[test]
+fn paths_through_joint_members_with_conflicting_bounds() {
+    let future = "//> using options -source future\n";
+    let parts =
+        "trait LowerBound[T] { type M >: T }\ntrait UpperBound[U] { type M <: U }\nclass Box[V](val v: V)\n";
+    let direct = |lo: &str| {
+        format!(
+            "{parts}object O {{\n  final lazy val v: UpperBound[String] & LowerBound[{lo}] = ???\n  def f(t: v.M): v.M = t\n}}\n"
+        )
+    };
+    let boxed = |lo: &str| {
+        format!(
+            "{parts}object O {{\n  lazy val box: Box[UpperBound[String] & LowerBound[{lo}]] = new Box(???)\n  \
+                 def f(t: box.v.M): box.v.M = t\n}}\n"
+        )
+    };
+    let caster = "trait Sub {\n  type M\n  type L <: M\n  type U >: M\n  type M2 >: L <: U\n}\nclass Box[V](val v: V)\n\
+                  class Caster[LL, UU] {\n  trait S2 {\n    type L = LL\n    type U = UU\n  }\n  \
+                  final lazy val box: Box[S2 & Sub] = new Box(???)\n  def f(t: box.v.M2): box.v.M2 = t\n}\n";
+    let conflict = "with possibly conflicting bounds";
+    let rejected = [
+        (direct("Int"), conflict),
+        (format!("{future}{}", boxed("Int")), conflict),
+        (format!("{future}{caster}"), "has a member L with possibly conflicting bounds"),
+    ];
+    let accepted = [direct("Null"), format!("{future}{}", boxed("Null")), boxed("Int"), caster.to_owned()];
+    let rejected: Vec<(&str, &str)> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
+    let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
+    check(&rejected, &accepted);
+}
+
+#[test]
 fn method_signatures_naming_types_their_prefix_lacks() {
     let selves = "trait Y { self: Z =>\n  type B = A\n  def f(a: B): Unit = ()\n  def g(): A = ???\n}\n\
                   trait Z {\n  type A\n}\n";
