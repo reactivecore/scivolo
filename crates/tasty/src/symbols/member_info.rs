@@ -19,6 +19,30 @@ impl Universe {
         super::context_memo::remembered(self, |u| &mut u.member_infos, (prefix, m), compute)
     }
 
+    /// Whether type members `a` of `l` and `b` of `r`, seen from their prefixes, are aliases of
+    /// types that differ, as `type T = Int` and `type T = String` of `B & C`, or one is an alias
+    /// outside the other's bounds, as `type T = String` and `type T <: Int`.
+    pub fn conflicting_aliases(&mut self, (l, a): (TypeId, SymbolId), (r, b): (TypeId, SymbolId)) -> bool {
+        let (alias_a, alias_b) = (self.alias_of(a).is_some(), self.alias_of(b).is_some());
+        if a == b || !alias_a && !alias_b {
+            return false;
+        }
+        let (ia, ib) = (self.own_member_info(l, a), self.own_member_info(r, b));
+        match (alias_a, alias_b) {
+            (true, true) => self.dealias(ia) != self.dealias(ib),
+            (true, false) => self.alias_outside(ia, ib),
+            _ => self.alias_outside(ib, ia),
+        }
+    }
+
+    /// Whether alias info `alias` gives a type outside the bounds of type member info `bounds`.
+    fn alias_outside(&mut self, alias: TypeId, bounds: TypeId) -> bool {
+        let (Some(t), Some((lo, hi))) = (self.type_alias(alias), self.bounds(bounds)) else {
+            return false;
+        };
+        !(self.is_subtype(lo, t) && self.is_subtype(t, hi))
+    }
+
     fn seen_member_info(&mut self, prefix: TypeId, m: SymbolId) -> TypeId {
         let info = self.info(m);
         match self.symbol(m).owner {

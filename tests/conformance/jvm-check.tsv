@@ -4,7 +4,8 @@ jvm/aliasextractors	same
 jvm/aliasimplements	same		
 jvm/aliasparents	scalac failed		compiles against its lib
 jvm/aliasshadowedproxies	same		
-jvm/ambiguousextensions	same		
+jvm/ambiguousextensions	same
+jvm/andjointerasure	same
 jvm/andqualaccessors	same		
 jvm/andrefinements	same		
 jvm/annotatedequality	same		
@@ -314,6 +315,7 @@ programs/abstractpatterns	same
 programs/abstractvals	same		
 programs/aliasextractors	same		
 programs/andarray	same		
+programs/andjoint	same		
 programs/andrefined	same		
 programs/anonlocalobj	same		
 programs/apps	same		

@@ -55,6 +55,7 @@ abstractpatterns	passed
 abstractvals	wrong output as dotty		
 aliasextractors	passed		
 andarray	passed		
+andjoint	passed		
 andrefined	passed		
 anonlocalobj	wrong output as dotty		
 apps	passed		
