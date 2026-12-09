@@ -4400,49 +4400,13 @@ def descending2[T](using asc: Ord { type Self = T }): Ord { type Self = T } = ne
 const DOUBTFUL_MISMATCH: &str = "unsupported adaptation dotty may make";
 
 /// Mismatches the typer cannot tell from its own failures are refused, not reported as dotty's
-/// error, from dotty's `tests/pos`: a class type parameter outside its class in the found type
-/// (`i15216.scala`), in the bounds of a type variable (`sets.scala`) and in the expected type
-/// (`i12909.scala`), an intersection with `Nothing` (`i4906.scala`), an alias applied to a
-/// wildcard (`16583.scala`), an intersection of type variables (`i19999.scala`), recursive
-/// refinements (`i9667.scala`). A ground match type in a type argument reduces as dotty's
-/// (`List[M[List[Int]]]` to `List[String]`).
+/// error, from dotty's `tests/pos`: an intersection with `Nothing` (`i4906.scala`), an alias
+/// applied to a wildcard (`16583.scala`), an intersection of type variables (`i19999.scala`),
+/// recursive refinements (`i9667.scala`). A ground match type in a type argument reduces as
+/// dotty's (`List[M[List[Int]]]` to `List[String]`).
 #[test]
 fn doubtful_mismatches_are_refused() {
     let programs = [
-        "sealed abstract class Free[S[_], A] {
-  final def map[B](f: A => B): Free[S, B] = ???
-  final def flatMap[B](f: A => Free[S, B]): Free[S, B] = new Free[S, B] {}
-}
-trait Parameter[T]
-def namedDouble(name: String): Free[Parameter, Double] = ???
-val spec: Free[Parameter, Either[(Double, Double), Double]] = for {
-  result <-
-    if (???) { for { x <- namedDouble(\"X\"); y <- namedDouble(\"Y\") } yield Left((x, y)) }
-    else { for { x <- namedDouble(\"X\") } yield Right(x) }
-} yield result\n",
-        "object Test {
-  val subPatBinders = List[Symbol]()
-  def extraStoredBinders: Set[Symbol] = ???
-  val storedBinders: Set[Symbol] =
-    (if (true) subPatBinders.toSet else Set.empty) ++ extraStoredBinders
-}\n",
-        "final case class Writer[W, A](run: (W, A)) {
-  def map[B](f: A => B): Writer[W, B] = ???
-  def flatMap[B](f: A => Writer[W, B]): Writer[W, B] = ???
-}
-object Main {
-  implicit class WriterOps[A](a: A) { def set[W](w: W): Writer[W, A] = ??? }
-  def x1[A]: Writer[Vector[String], Option[A]] = ???
-  val failure = for {
-    a1 <- {
-      Option(1) match {
-        case Some(x) => x1[Boolean]
-        case _ => Option.empty[Boolean].set(Vector.empty[String])
-      }
-    }
-    a2 <- x1[String]
-  } yield ()
-}\n",
         "object Test {
   trait A
   trait TestConstructor2[D] { trait TestConstructor3[E] }

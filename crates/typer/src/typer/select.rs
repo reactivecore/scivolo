@@ -278,7 +278,11 @@ impl Typer<'_> {
         if !name.is_type {
             self.complete(sym);
         }
-        let tpe = self.ref_type(Some(qual_tpe), sym);
+        let prefix = match self.constrain_union_prefix(qual, qual_tpe, ctx) {
+            Ok(prefix) => prefix,
+            Err(what) => return self.unsupported(id, what),
+        };
+        let tpe = self.ref_type(Some(prefix), sym);
         let span = self.ast.span(id);
         let select = self.tpd.node(T::Select { qualifier: qual, name }, span, Some(tpe), Some(sym));
         self.fold_select(select, &text);
