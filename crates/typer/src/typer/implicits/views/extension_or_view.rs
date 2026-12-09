@@ -3,6 +3,7 @@
 //! A selection that calls the extension methods in scope, else a given extension method or a
 //! conversion of its qualifier (dotty's `tryExtensionOrConversion`).
 
+use super::super::super::late_views::trial::CallTrial;
 use super::super::super::overloads::NO_APPLICABLE;
 use super::super::super::report::MISMATCH;
 use super::super::super::{Pt, Typer};
@@ -18,7 +19,9 @@ impl Typer<'_> {
     /// (dotty's `tryExtensionOrConversion`), as `"a" should "b"` for the overloaded
     /// `extension [T](t: T) def should(m: Matcher[T])` and a conversion of `String` to a class
     /// with `should(right: String)`. A single extension method that takes `qual` is called, also
-    /// where its other arguments do not fit, as dotty commits to `name(qual)`. Without such a
+    /// where its other arguments do not fit, as dotty commits to `name(qual)`. The arguments the
+    /// failed extension call typed are kept with their variables' instances, or typed again where
+    /// that cannot be (`CallTrial::undo`, dotty's `FunProto.typedArgs`). Without such a
     /// view, the constraint, the implicit dictionary and the diagnostics of the view search are
     /// undone and the extension call typed again, with its failure.
     pub fn extension_or_view_select(
@@ -29,24 +32,36 @@ impl Typer<'_> {
         pt: Pt,
         ctx: Ctx,
     ) -> TNodeId {
+        let trial = match pt {
+            Pt::Fun(proto) => Some((CallTrial::start_keeping_args(self, proto), proto)),
+            _ => None,
+        };
         let before = self.refusal_mark();
         let (attempt, dictionary, diags) =
             (self.constraint.attempt(), self.history.snapshot(), self.diags.items.len());
         let call = self.extension_select(id, qual, name, pt, ctx);
         let overloaded = self.unsupported.as_ref().is_some_and(|r| r.is(NO_APPLICABLE));
         let mismatched = self.unsupported.as_ref().is_some_and(|r| r.is(MISMATCH));
-        let applied = matches!(pt, Pt::Fun(_));
+        let applied = trial.is_some();
         if self.unsupported == before.recorded
             || !(overloaded || mismatched)
             || !(applied || matches!(pt, Pt::Type(_)))
         {
+            if let Some((trial, proto)) = trial {
+                trial.succeed(self, proto);
+            }
             return call;
         }
 
-        self.restore_refusals(before.clone());
-        self.constraint.abandon(attempt);
-        self.history.restore(dictionary.clone());
-        self.diags.items.truncate(diags);
+        match trial {
+            Some((trial, proto)) => trial.undo(self, proto),
+            None => {
+                self.restore_refusals(before.clone());
+                self.constraint.abandon(attempt);
+                self.history.restore(dictionary.clone());
+                self.diags.items.truncate(diags);
+            }
+        }
         let text = self.text(name.name).to_owned();
         if applied && !overloaded && !self.extensions_reject(qual, &text, pt, ctx) {
             return self.extension_select(id, qual, name, pt, ctx);
