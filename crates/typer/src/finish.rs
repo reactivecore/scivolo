@@ -47,6 +47,7 @@ impl Units {
             self.note(&mut typer);
             typer.unsupported_at(at, what);
         }
+        typer.warn_matches_no_case(files);
         typer.renumber_uniques();
         self.note(&mut typer);
         let typed_diags = typer.diags.items.len();

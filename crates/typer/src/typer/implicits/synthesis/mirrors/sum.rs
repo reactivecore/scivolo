@@ -28,7 +28,7 @@ impl MirrorSynthesis {
 
         let owner = t.u.symbol(cls).owner;
         let path = pre.filter(|&p| !is_plain_prefix(t.u, p) || is_inheriting_module(t.u, p, owner));
-        let children = t.sealed_children(cls)?;
+        let children = t.mirror_children(cls)?;
         if t.syms.copy_origins.contains_key(&cls) {
             t.syms.copied_sums.push((cls, self.at));
         }
