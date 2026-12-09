@@ -44,7 +44,8 @@ impl Resolution {
         let vt = t.ref_type(self.prefix, value);
         let applies: Vec<SymbolId> =
             t.type_members(vt, nme::APPLY).into_iter().filter(|&s| t.u.symbol(s).kind == Kind::Def).collect();
-        let arg_types = self.proto_arg_types(t, proto, methods)?;
+        let all: Vec<SymbolId> = methods.iter().chain(&applies).copied().collect();
+        let arg_types = self.proto_arg_types(t, proto, &all)?;
         let alts: Vec<Member> =
             methods.iter().map(|&m| (m, self.prefix)).chain(applies.iter().map(|&a| (a, Some(vt)))).collect();
         let mut fitting = Vec::new();
