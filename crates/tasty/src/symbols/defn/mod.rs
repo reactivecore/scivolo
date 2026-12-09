@@ -103,6 +103,8 @@ pub const TUPLED_FUNCTION: &str = "scala.util.TupledFunction";
 pub const MIRROR: &str = "scala.deriving.Mirror";
 pub const MIRROR_PRODUCT: &str = "scala.deriving.Mirror$.Product";
 pub const MIRROR_SUM: &str = "scala.deriving.Mirror$.Sum";
+/// The type member of a mirror that names the type it mirrors.
+pub const MIRRORED_MONO_TYPE: &str = "MirroredMonoType";
 
 pub const QUOTED_EXPR: &str = "scala.quoted.Expr";
 pub const QUOTED_TYPE: &str = "scala.quoted.Type";

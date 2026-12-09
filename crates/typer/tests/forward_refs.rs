@@ -19,6 +19,16 @@ const CASES: &[(&str, bool)] = &[
     ("def f = { val x = new C; class C; x }", true),
     ("def f = { class C { class D }; val x = new c.D; val c = new C; x }", true),
     ("def f = { class C { val v = 1 }; import c.v; val c = new C; v }", false),
+    (
+        "def f = { sealed trait K; def mk(k: K2): K = k; case class K1() extends K
+         val m = summon[scala.deriving.Mirror.SumOf[K]]; case class K2() extends K; m }",
+        true,
+    ),
+    (
+        "def f = { sealed trait K; case class K1() extends K; case object K2 extends K
+         val m = summon[scala.deriving.Mirror.SumOf[K]]; m }",
+        false,
+    ),
 ];
 
 #[test]

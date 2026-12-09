@@ -25,9 +25,10 @@ impl Universe {
     /// Applies type lambda `tycon` to `args`, some of them wildcards, reduced as dotty's
     /// `appliedTo` does outside `AllowLambdaWildcardApply`: a parameter given a wildcard becomes
     /// that wildcard as an argument of a class, as `X` in `[X] =>> List[X]`, and its upper bound
-    /// elsewhere, its lower bound at a negative variance, as `X` in `[X] =>> Cell[X] & X`.
-    /// `None` if `tycon` is not a lambda, a parameter occurs in a type other than an
-    /// application, intersection, union, annotation, refinement or bounds, or the result applies
+    /// elsewhere, its lower bound at a negative variance, as `X` in `[X] =>> Cell[X] & X` or the
+    /// scrutinee of `Tuple.Union[? <: T]`, `T match { … }`. `None` if `tycon` is not a lambda, a
+    /// parameter occurs in a type other than an application, intersection, union, annotation,
+    /// refinement, bounds or match type, or the result applies
     /// a type constructor other than a class to a wildcard (dotty's `isUnreducibleWild`).
     pub fn wildcard_applied(&mut self, tycon: TypeId, args: &[TypeId]) -> Option<TypeId> {
         let l = self.lambda(tycon)?;
@@ -103,6 +104,16 @@ impl Reducer<'_> {
             Type::Or(a, b, soft) => Type::Or(self.reduce(u, a, v)?, self.reduce(u, b, v)?, soft),
             Type::Annotated(a, annot) => Type::Annotated(self.reduce(u, a, v)?, annot),
             Type::Bounds(lo, hi) => Type::Bounds(self.reduce(u, lo, -v)?, self.reduce(u, hi, v)?),
+            Type::Match { bound, scrutinee, cases } => {
+                let cases = u.types_of(cases).to_vec();
+                let cases = cases.into_iter().map(|c| self.reduce(u, c, v)).collect::<Option<Vec<_>>>()?;
+                let cases = u.intern_types(&cases);
+                Type::Match {
+                    bound: self.reduce(u, bound, v)?,
+                    scrutinee: self.reduce(u, scrutinee, 0)?,
+                    cases,
+                }
+            }
             Type::Refined(parent, name, info) => {
                 let parent = self.reduce(u, parent, v)?;
                 let info = match u.type_alias(info) {

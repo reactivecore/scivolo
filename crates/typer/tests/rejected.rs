@@ -80,6 +80,20 @@ fn check(rejected: &[(&str, &str)], accepted: &[&str]) {
     }
 }
 
+/// A type lambda alias of a match type applied to a skolem in an inferred type reduces with the
+/// skolem's type as its scrutinee, as `Tuple.Union` in `toList` on a value that is not a path
+/// (#794).
+#[test]
+fn match_aliases_of_skolems_in_inferred_types() {
+    let union = "def mk[X <: Tuple](x: X): X = x
+        def a[X <: Tuple](x: X): Tuple.Union[X] = { val n = mk[X](x).toList; n.head }";
+    let labels = "import scala.deriving.Mirror
+        import scala.compiletime.constValueTuple
+        inline def names[A](using m: Mirror.Of[A]): List[String] = inline m match
+          case s: Mirror.SumOf[A] => constValueTuple[s.MirroredElemLabels].toList.map(_.toString)";
+    check(&[], &[union, labels]);
+}
+
 #[test]
 fn local_class_vars_in_the_type_of_a_block() {
     check(

@@ -25,7 +25,7 @@ impl MirrorSynthesis {
         let parents = [self.spliced_type(t, object), self.spliced_type(t, serializable)];
         let parents = t.ast.list(&parents);
         let rhs = self.spliced_type(t, mono);
-        let name = TName { name: t.name("MirroredMonoType"), is_type: true };
+        let name = TName { name: t.name(crate::defn::MIRRORED_MONO_TYPE), is_type: true };
         let mods = t.ast.mods(Modifiers::with_flags(f::EMPTY));
         let mono_def = self.node(t, Tree::TypeDef { name, rhs, mods });
         let body = t.ast.list(&[mono_def]);
