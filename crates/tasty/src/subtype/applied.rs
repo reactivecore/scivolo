@@ -75,11 +75,10 @@ impl Cmp<'_> {
                 Type::Var(v) => match self.vars.instance(v) {
                     Some(t) => tycon1 = t,
                     None => {
-                        if args1.len() != args2.len() {
-                            return false;
-                        }
-                        let same = tycon1 == tycon2 || self.can_constrain(v) && self.recur(tycon1, tycon2);
-                        return same && self.sub_args(&args1, args2, variances, &[]);
+                        let same = |s: &mut Self| s.can_constrain(v) && s.recur_fresh(tycon1, tycon2);
+                        return args1.len() == args2.len()
+                            && (tycon1 == tycon2 || same(self))
+                            && self.sub_args(&args1, args2, variances, &[]);
                     }
                 },
                 Type::Annotated(inner, _) => tycon1 = inner,

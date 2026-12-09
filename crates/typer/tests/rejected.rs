@@ -3078,10 +3078,10 @@ object Bar extends Foo:\n  def run(v: Int): Unit = ???\n  \"ABC\".run\n";
 }
 
 #[test]
-fn anonymous_classes_refining_type_members_their_parents_declare_apart_are_refused() {
+fn anonymous_classes_refining_type_members_their_parents_declare_apart_are_typed() {
     let joint = "trait A1 { type U <: String }\ntrait B1 { type U <: CharSequence }
 object M:\n  def f: Unit =\n    val x = new A1 with B1 { type U = String }\n    ()\n";
-    check(&[(joint, "unsupported block type with local symbols")], &[]);
+    check(&[], &[joint]);
 }
 
 #[test]
@@ -3269,6 +3269,79 @@ fn illegal_paths_and_sam_types() {
             .to_owned(),
         "object E extends Enumeration { val A = Value }\ntrait Foo { type StV = E.Value }\n".to_owned(),
         "class Box { type TT = Int }\nobject Ob extends Box\nclass UseLazy {\n  lazy val m: Ob.type = Ob\n  val x: m.TT = 1\n}\n"
+            .to_owned(),
+    ];
+    let rejected: Vec<(&str, &str)> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
+    let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
+    check(&rejected, &accepted);
+}
+
+#[test]
+fn paths_through_joint_members_with_conflicting_bounds() {
+    let future = "//> using options -source future\n";
+    let parts =
+        "trait LowerBound[T] { type M >: T }\ntrait UpperBound[U] { type M <: U }\nclass Box[V](val v: V)\n";
+    let direct = |lo: &str| {
+        format!(
+            "{parts}object O {{\n  final lazy val v: UpperBound[String] & LowerBound[{lo}] = ???\n  def f(t: v.M): v.M = t\n}}\n"
+        )
+    };
+    let boxed = |lo: &str| {
+        format!(
+            "{parts}object O {{\n  lazy val box: Box[UpperBound[String] & LowerBound[{lo}]] = new Box(???)\n  \
+                 def f(t: box.v.M): box.v.M = t\n}}\n"
+        )
+    };
+    let aliased = |lo: &str| {
+        format!(
+            "{parts}type X[A] = UpperBound[String] {{ type M >: A }}\nobject O {{\n  \
+                 final lazy val v: X[{lo}] = ???\n  def f(t: v.M): v.M = t\n}}\n"
+        )
+    };
+    let caster = "trait Sub {\n  type M\n  type L <: M\n  type U >: M\n  type M2 >: L <: U\n}\nclass Box[V](val v: V)\n\
+                  class Caster[LL, UU] {\n  trait S2 {\n    type L = LL\n    type U = UU\n  }\n  \
+                  final lazy val box: Box[S2 & Sub] = new Box(???)\n  def f(t: box.v.M2): box.v.M2 = t\n}\n";
+    let conflict = "with possibly conflicting bounds";
+    let rejected = [
+        (direct("Int"), conflict),
+        (aliased("Int"), conflict),
+        (format!("{future}{}", boxed("Int")), conflict),
+        (format!("{future}{caster}"), "has a member L with possibly conflicting bounds"),
+    ];
+    let accepted = [
+        direct("Null"),
+        aliased("Null"),
+        format!("{future}{}", boxed("Null")),
+        boxed("Int"),
+        caster.to_owned(),
+    ];
+    let rejected: Vec<(&str, &str)> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
+    let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
+    check(&rejected, &accepted);
+}
+
+#[test]
+fn paths_through_conflicting_base_types_and_projections() {
+    let path = |ty: &str| {
+        format!(
+            "trait Cell[T] {{ type K; def get: T }}\ntrait Co[+T] {{ type K }}\nobject O {{\n  \
+             final lazy val v: {ty} = ???\n  def f(t: v.K): v.K = t\n}}\n"
+        )
+    };
+    let rejected = [
+        (path("Cell[Int] & Cell[String]"), "has conflicting base types Cell[Int] and Cell[String]"),
+        (path("Cell[? >: Int <: String]"), "with possibly conflicting parameter bounds Int <: ... <: String"),
+        (
+            "trait U { type M <: String }\ntrait L { type M >: Int }\nobject O { val z: (U & L)#M = 1 }\n"
+                .to_owned(),
+            "U & L is not a legal path\nsince it has a member M with possibly conflicting bounds",
+        ),
+    ];
+    let accepted = [
+        path("Co[Int] & Co[String]"),
+        path("Cell[? >: Null <: String]"),
+        path("Cell[Int] & Cell[Int]"),
+        "trait U { type M <: CharSequence }\ntrait L { type M >: String }\nobject O { val z: (U & L)#M = \"\" }\n"
             .to_owned(),
     ];
     let rejected: Vec<(&str, &str)> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
@@ -4069,15 +4142,18 @@ fn structural_members_of_a_refined_intersection_over_a_part_s_type_member() {
 #[test]
 fn structural_members_of_a_refined_intersection_whose_parts_both_declare_the_type_member() {
     let selectable = "import scala.reflect.Selectable.reflectiveSelectable\ntrait Box { type A }\n";
-    let joint = format!(
-        "{selectable}trait Other {{ type A <: String }}\n\
-         object O {{ def m[T <: (Box & Other) {{ def a: A }}](t: T): Int = (t.a: String).length }}"
-    );
-    let got = outcome(&joint);
-    assert!(got.as_ref().is_ok() || got.as_ref().is_err_and(|e| e.starts_with("unsupported ")), "{got:?}");
+    let other = format!("{selectable}trait Other {{ type A <: String }}\n");
     check(
-        &[],
+        &[(
+            &format!("{other}object O {{ def k[T <: (Box & Other) {{ def a: A }}](t: T): t.A = \"x\" }}"),
+            "Required: t.A",
+        )],
         &[
+            &format!(
+                "{other}object O {{ def m[T <: (Box & Other) {{ def a: A }}](t: T): Int = t.a.length }}"
+            ),
+            &format!("{other}object O {{ def k[T <: (Box & Other) {{ def a: A }}](t: T): t.A = t.a }}"),
+            &format!("{other}object O {{ def g[T <: Box & Other](t: T)(a: t.A): String = a }}"),
             &format!(
                 "{selectable}trait Sub extends Box {{ type A = Int }}\n\
                  object O {{ def f[T <: (Box & Sub) {{ def a: A }}](t: T): Int = t.a + 1 }}"
@@ -4088,6 +4164,33 @@ fn structural_members_of_a_refined_intersection_whose_parts_both_declare_the_typ
             ),
         ],
     );
+}
+
+#[test]
+fn joint_members_of_aliases_of_different_types_are_refused() {
+    let traits = "trait B { type T = Int }\ntrait C { type T = String }\ntrait E { type T = Int }\n\
+                  trait D { type T <: CharSequence }\ntrait I { type T <: Int }\n";
+    check(
+        &[
+            (&format!("{traits}object O {{ def f[X <: B & C](x: X)(a: x.T): x.T = a }}"), "member"),
+            (&format!("{traits}object O {{ def f[X <: C & I](x: X)(a: x.T): x.T = a }}"), "member"),
+            (&format!("{traits}object O {{ def f[X <: I & C](x: X)(a: x.T): x.T = a }}"), "member"),
+        ],
+        &[
+            &format!("{traits}object O {{ def f[X <: B & E](x: X)(a: x.T): Int = a }}"),
+            &format!("{traits}object O {{ def m[X <: D & C](x: X)(a: x.T): String = a }}"),
+        ],
+    );
+}
+
+#[test]
+fn an_ill_kinded_lambda_applied_to_itself_through_a_joint_member_ends() {
+    let text = "trait A { type L[X[_]] }\ntrait B { type L }\ntrait C { type M <: A }\ntrait D { type M >: B }\n\
+                object Test {\n  def test(x: C with D): Unit = {\n    def f(y: x.M)(z: y.L[y.L]) = z\n    \
+                f(new B { type L[F[_[_]]] = F[F] })(1)\n  }\n}";
+    if universe().is_some() {
+        assert!(outcome(text).is_err());
+    }
 }
 
 #[test]
@@ -4281,6 +4384,32 @@ def f[R >: Nothing](env: TypeMap[R], m: TypeMap[Int]): TypeMap[Int & R] = m.unio
     );
 }
 
+/// A comparison with the lower bound of a type parameter (`R >: Null`) does not constrain a type
+/// variable on its left (#780); a constructor variable is constrained in a comparison of its own
+/// after a singleton was widened (`20519.scala`, `i8067.scala` of dotty's `tests/pos`).
+#[test]
+fn lower_bounds_of_parameters_constrain_no_variable() {
+    check(
+        &[],
+        &[
+            "trait TypeMap[+A]:
+  def union[B](that: TypeMap[B]): TypeMap[A & B] = ???
+def f[R >: Null](env: TypeMap[R], m: TypeMap[Int]): TypeMap[Int & R] = m.union(env)\n",
+            "class Box[T](val value: T)
+def boo[F[_], A](e: F[Box[A]]): F[A] = ???
+type Result[G[_], B] = G[Box[B]]
+def main =
+  val b: Result[Option, Int] = ???
+  val c = boo(b)
+  c: Option[Int]\n",
+            "trait Tc[F[_]]
+type OfString[G[_]] = G[String]
+def foo[A[_]](fs: A[String])(implicit f: Tc[A]): A[String] = ???
+def bar[B[_]](fs: OfString[B]): B[String] = foo(fs)(new Tc[B] {})\n",
+        ],
+    );
+}
+
 /// An anonymous class without parents takes a refined expected type as its parent, its
 /// refinements as members under `experimental.modularity` (`typeclasses.scala` of dotty's
 /// `tests/pos`).
@@ -4308,8 +4437,8 @@ const DOUBTFUL_MISMATCH: &str = "unsupported adaptation dotty may make";
 /// (`i15216.scala`), in the bounds of a type variable (`sets.scala`) and in the expected type
 /// (`i12909.scala`), an intersection with `Nothing` (`i4906.scala`), an alias applied to a
 /// wildcard (`16583.scala`), an intersection of type variables (`i19999.scala`), recursive
-/// refinements (`i9667.scala`); and a ground match type the typer does not reduce in a type
-/// argument (`List[M[List[Int]]]`, which dotty reduces to `List[String]`).
+/// refinements (`i9667.scala`). A ground match type in a type argument reduces as dotty's
+/// (`List[M[List[Int]]]` to `List[String]`).
 #[test]
 fn doubtful_mismatches_are_refused() {
     let programs = [
@@ -4364,13 +4493,22 @@ var x: InIntersection[Int & String, Int] = derived\n",
   val y: B = ???
 }
 val bar1: reflect.Selectable { type B; val y: this.B } = bar\n",
-        "type M[X] = X match { case IndexedSeq[a] => a; case _ => String }
+        "object U:
+  def k[X](x: X): T.M[X] = ???
+  def w = List(k(T.s))
+  val l: List[String] = w
+object T:
+  trait Z
+  sealed trait S
+  val s: S = null
+  type M[X] = X match { case Z => Int; case _ => String }\n",
+    ];
+    let reduced = "type M[X] = X match { case IndexedSeq[a] => a; case _ => String }
 def k[X](x: X): M[X] = ???
 def w = List(k(List(1)))
-val l: List[String] = w\n",
-    ];
+val l: List[String] = w\n";
     let rejected: Vec<(&str, &str)> = programs.iter().map(|p| (*p, DOUBTFUL_MISMATCH)).collect();
-    check(&rejected, &[]);
+    check(&rejected, &[reduced]);
 }
 
 /// A mismatch of two types that show the same, with no two type symbols of one name, is refused

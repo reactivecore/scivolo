@@ -81,7 +81,7 @@ use std::io;
 use std::sync::Arc;
 
 pub use bodies::BodyInfo;
-pub use budgets::Budgets;
+pub use budgets::{BETAS_TOO_DEEP, Budgets};
 pub use builtin::{ANY, NOTHING};
 pub use classfiles::{
     JavaSources, Retention, SourceAnnotation, SourceArg, WrittenSignatures, WrittenType, descriptor_erasure,
