@@ -21,7 +21,7 @@ impl Cmp<'_> {
         if !m.left.iter().zip(&m.right).all(|(&x, &y)| self.recur_frozen(x, y) && self.recur_frozen(y, x)) {
             return false;
         }
-        self.recur(m.results[0], m.results[1])
+        self.recur_fresh(m.results[0], m.results[1])
     }
 
     /// Determines whether member info `a` implements refinement info `b`, both method types: each
