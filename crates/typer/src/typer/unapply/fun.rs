@@ -84,8 +84,9 @@ impl UnapplyPattern {
     /// extension method, or `qual.unapplySeq` if it has neither, an overloaded one applied to a
     /// value of the scrutinee's type; whether it is `unapplySeq` (dotty's `trySelectUnapply`).
     /// With `stop_without`, stops before the selection if `qual` names overloaded methods, or has
-    /// neither, is no `Dynamic` and no implicit view may give it one. Refuses extension methods
-    /// beside an `unapplySeq` and an `unapply` an implicit view may give beside one.
+    /// neither, is no `Dynamic` and no implicit view may give it one. An extension `unapply`
+    /// beside an `unapplySeq` is chosen if it applies to `qual`. Refuses an `unapply` an implicit
+    /// view may give beside an `unapplySeq`.
     fn select_unapply(
         &self,
         t: &mut Typer<'_>,
@@ -112,10 +113,8 @@ impl UnapplyPattern {
         let seq_found = !member
             && (t.members_found(tpe, nme::UNAPPLY_SEQ, false).is_some()
                 || t.extension_visible(nme::UNAPPLY_SEQ, ctx));
-        if extension && seq_found {
-            return Err(Refusal::gap("extension method"));
-        }
-        if seq_found && !extension && view_may_supply(t, typed, nme::UNAPPLY, ctx) {
+        let seq = seq_found && !(extension && self.extension_applies(t, qual, typed, ctx)?);
+        if seq && view_may_supply(t, typed, nme::UNAPPLY, ctx) {
             return Err(Refusal::gap("unapply of an implicit view beside unapplySeq"));
         }
         if stop_without
@@ -127,8 +126,46 @@ impl UnapplyPattern {
         {
             return Err(NO_EXTRACTOR_METHOD);
         }
+        self.select_named(t, qual, typed, seq, ctx)
+    }
 
-        let seq = !extension && seq_found;
+    /// Whether `qual.unapply`, `qual` typed as `typed`, selects an extension `unapply` that
+    /// applies to `qual`, tried without effects before `unapplySeq` (dotty's first try of
+    /// `trySelectUnapply`): it fails on an error or a failed trial; refuses a try refused
+    /// otherwise.
+    fn extension_applies(
+        &self,
+        t: &mut Typer<'_>,
+        qual: NodeId,
+        typed: TNodeId,
+        ctx: Ctx,
+    ) -> Result<bool, Refusal> {
+        let (reported, mark) = (t.diags.items.len(), t.refusal_mark());
+        let ((tried, refused), clean, _) = t.speculatively(|t| {
+            let tried = self.select_named(t, qual, typed, false, ctx);
+            (tried, t.refused_since(&mark))
+        });
+        let errors = has_errors_since(t, reported);
+        t.retract_diags(reported);
+        if refused {
+            return Err(Refusal::gap("extension unapply beside unapplySeq"));
+        }
+        Ok(tried.is_ok() && clean && !errors)
+    }
+
+    /// Selects `qual.unapplySeq` if `seq`, else `qual.unapply`, `qual` typed as `typed`, applied
+    /// to a value of the scrutinee's type; refuses a method of another name or outside the subset.
+    fn select_named(
+        &self,
+        t: &mut Typer<'_>,
+        qual: NodeId,
+        typed: TNodeId,
+        seq: bool,
+        ctx: Ctx,
+    ) -> Result<(TNodeId, bool), Refusal> {
+        let unsupported = t.unsupported.clone();
+        let tpe = t.tpd.tpe(typed);
+        let tpe = t.widen_if_unstable(tpe);
         let span = t.ast.span(qual);
         let splice = t.ast.node(Tree::TypeTree);
         t.ast.with_span(splice, t.tpd.span(typed));
