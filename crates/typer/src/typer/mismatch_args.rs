@@ -7,19 +7,26 @@ use crate::ctx::Ctx;
 use syntax::ast::{List, NodeId, Tree};
 use tasty::{Binding, SymbolId, Type, TypeId};
 
+/// The error an argument's context is checked for.
+#[derive(Clone, Copy)]
+pub enum Arg {
+    /// A type mismatch of the argument, of the given type if known.
+    Mismatch(Option<TypeId>),
+    /// A missing implicit of a fully defined type in the argument.
+    Search,
+}
+
 impl Typer<'_> {
-    /// Tells whether dotty types argument `child` in `args` of `fun(args)`, of type `found` if
-    /// given, with the expected type the typer does and reports a mismatch: no argument is named
-    /// or an ascription, and `fun` is a `plain_callee` of one parameter list or a
-    /// `certain_implicit_arg` call.
-    pub fn certain_arg(
-        &mut self,
-        fun: NodeId,
-        args: List,
-        child: NodeId,
-        found: Option<TypeId>,
-        ctx: Ctx,
-    ) -> bool {
+    /// Tells whether dotty types argument `child` in `args` of `fun(args)` with the expected
+    /// type the typer does and reports the error `arg` names: no argument is named or an
+    /// ascription, and `fun` is a `plain_callee` of one parameter list (for `Arg::Search` also a
+    /// polymorphic one, or one with one implicit clause after it) or a `certain_implicit_arg`
+    /// call.
+    pub fn certain_arg(&mut self, fun: NodeId, args: List, child: NodeId, arg: Arg, ctx: Ctx) -> bool {
+        let found = match arg {
+            Arg::Mismatch(found) => found,
+            Arg::Search => None,
+        };
         let plain = |t: &Self, l: List| {
             let items = t.ast.items(l);
             items.iter().all(|&a| !matches!(t.ast.tree(a), Tree::NamedArg { .. } | Tree::Typed { .. }))
@@ -32,18 +39,30 @@ impl Typer<'_> {
             return plain(self, first) && self.certain_implicit_arg(callee, [first, args], child, found, ctx);
         }
         let arity = self.ast.items(args).len();
-        self.plain_callee(fun, &[args], true, ctx, &mut |t, m| t.is_monomorphic(m, arity))
+        let search = matches!(arg, Arg::Search);
+        self.plain_callee(fun, &[args], true, ctx, &mut |t, m| t.one_clause(m, arity, search))
     }
 
     /// Whether method `m` takes `arity` parameters, none repeated, in one explicit parameter list
     /// and no type parameters.
     pub fn is_monomorphic(&mut self, m: SymbolId, arity: usize) -> bool {
+        self.one_clause(m, arity, false)
+    }
+
+    /// Whether method `m` takes `arity` parameters, none repeated, in one explicit parameter list
+    /// and, unless `poly`, no type parameters nor an implicit clause after it.
+    fn one_clause(&mut self, m: SymbolId, arity: usize, poly: bool) -> bool {
         self.complete(m);
         let info = self.u.info(m);
+        let info = if poly { self.u.strip_poly(info) } else { info };
         let Some(Binding { params, result, implicit: false, .. }) = self.u.method(info) else {
             return false;
         };
         let params: Vec<TypeId> = params.iter().map(|&(_, p)| p).collect();
+        let result = match self.u.method(result) {
+            Some(Binding { implicit: true, result, .. }) if poly => result,
+            _ => result,
+        };
         let curried = matches!(self.u.ty(result), Type::Method { .. } | Type::Poly { .. });
         params.len() == arity && !curried && params.into_iter().all(|p| self.repeated_elem(p).is_none())
     }

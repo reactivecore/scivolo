@@ -7,6 +7,7 @@
 
 use super::Typer;
 use super::constants::{is_numeric, of_type};
+use super::mismatch_args::Arg;
 use super::patterns::MAX_ALIAS_STEPS;
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
@@ -42,7 +43,7 @@ impl Typer<'_> {
             || viewable && self.inherits_twice(widened, pt)
             || viewable && self.constant_converts(tree, found, pt)
             || !null_found && self.view_may_apply(widened, pt, ctx)
-            || !self.certain_mismatch_context(span, ctx, Some(widened))
+            || !self.certain_mismatch_context(span, ctx, Arg::Mismatch(Some(widened)))
         {
             return None;
         }

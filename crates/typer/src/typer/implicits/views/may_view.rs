@@ -38,7 +38,7 @@ impl Typer<'_> {
         };
         let named = scope.containers.iter().any(|c| {
             let class = self.u.module_class(c.sym).unwrap_or(c.sym);
-            !self.class_members(class, name).is_empty()
+            self.class_members(class, name).iter().any(|&m| self.u.symbol(m).is_extension())
         });
         let mut candidates = visible.into_iter().flatten().chain(scope.implicits);
         named
