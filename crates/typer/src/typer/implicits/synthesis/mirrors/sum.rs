@@ -15,7 +15,7 @@ use crate::tpd::TNodeId;
 use crate::typer::paths::MAX_PATH_DEPTH;
 use crate::typer::{Refusal, Typer};
 use names::nme;
-use tasty::tags::{CASE, ENUM, SEALED};
+use tasty::tags::{CASE, ENUM, SEALED, SYNTHETIC};
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl MirrorSynthesis {
@@ -116,8 +116,9 @@ impl Typer<'_> {
     }
 }
 
-/// Whether object class `module_class` has or inherits a concrete `ordinal` taking a value of
-/// sealed class `sealed`, which it keeps instead of a synthesized one (dotty's `existingDef`).
+/// Whether object class `module_class` has or inherits a concrete `ordinal` that is not synthesized
+/// and takes a value of sealed class `sealed`, which it keeps instead of a synthesized one (dotty's
+/// `existingDef`).
 fn has_ordinal(u: &mut Universe, module_class: SymbolId, sealed: SymbolId) -> bool {
     let this = u.this_type(module_class);
     let bases = u.linearization(module_class);
@@ -130,7 +131,12 @@ fn has_ordinal(u: &mut Universe, module_class: SymbolId, sealed: SymbolId) -> bo
         let info = u.member_info(this, m);
         let params = u.param_clauses(info);
         let [(_, ps)] = params.as_slice() else { return false };
-        concrete && u.symbol(m).kind == Kind::Def && ps.len() == 1 && u.class_symbol(ps[0]) == Some(sealed)
+        let written = !u.symbol(m).flags.has(SYNTHETIC);
+        concrete
+            && written
+            && u.symbol(m).kind == Kind::Def
+            && ps.len() == 1
+            && u.class_symbol(ps[0]) == Some(sealed)
     })
 }
 
