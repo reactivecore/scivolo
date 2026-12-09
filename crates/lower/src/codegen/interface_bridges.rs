@@ -41,6 +41,9 @@ impl Gen<'_, '_> {
                 if signature.0 != params || signature.1 == result || seen.contains(&signature) {
                     continue;
                 }
+                if is_poly(self.l, m) != is_poly(self.l, inherited) {
+                    continue;
+                }
                 let bottom = matches!(result, Erased::Nothing | Erased::Null);
                 let to_reference = matches!(signature.1, Erased::Class(_) | Erased::Array(_));
                 let reference = matches!(result, Erased::Class(_) | Erased::Array(_));
@@ -75,6 +78,13 @@ impl Gen<'_, '_> {
         }
         Ok(out)
     }
+}
+
+/// Whether method `m` takes type parameters; such a method's type conforms to no other
+/// method's of none.
+fn is_poly(l: &mut crate::Lower, m: SymbolId) -> bool {
+    let info = l.u.info(m);
+    matches!(*l.u.ty(info), tasty::Type::Poly { .. })
 }
 
 /// The abstract methods of the unit's classes: those defined without a body.

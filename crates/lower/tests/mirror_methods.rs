@@ -12,6 +12,8 @@ fn polymorphic_from_product_is_not_the_mirrors() {
 object C { def fromProduct[U <: Product](p: U): String = \"poly\" }";
     let Some(companion) = lowered(source, "C$") else { return };
     assert!(companion.contains("final def @C$::fromProduct(scala.Product): C :"), "{companion}");
+    let to_poly = "method %2 <this> : @C$, fromProduct(scala.Product): java.lang.String";
+    assert!(!companion.contains(to_poly), "no bridge to the polymorphic method: {companion}");
 }
 
 #[test]
