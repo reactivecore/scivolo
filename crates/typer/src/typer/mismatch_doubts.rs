@@ -8,8 +8,8 @@ use tasty::{Kind, SymbolId, Type, TypeId, TypeVars};
 impl Typer<'_> {
     /// Tells whether the mismatch of `found` and `pt` at `ctx` may be the typer's own: either,
     /// or the bounds of a type variable in them, holds a class type parameter outside its class
-    /// (`Free.this.A`); either holds a match type that may still reduce or an intersection of
-    /// `Nothing` and a member of an applied type; `found` a plain type alias applied to a wildcard (`Union[? <: L]`, which dotty
+    /// (`Free.this.A`); either holds an intersection of `Nothing` and a member of an applied
+    /// type; `found` a plain type alias applied to a wildcard (`Union[? <: L]`, which dotty
     /// expands) or an intersection or union of type variables (`?A & ?B`); both hold a recursive
     /// refinement (`C { type B; val y: this.B }`); or both show as the same type, with no two
     /// type symbols of one name.
@@ -24,7 +24,7 @@ impl Typer<'_> {
         parts.extend(bounds);
 
         let escaped = parts.iter().any(|&p| self.is_class_param_outside(p, ctx.owner));
-        let reducible = parts.iter().any(|&p| self.is_ground_match(p) || self.is_and_nothing(p));
+        let reducible = parts.iter().any(|&p| self.is_and_nothing(p));
         let unexpanded = found_parts.iter().any(|&p| self.is_wild_alias_application(p) || self.joins_vars(p));
         let rec = |t: &mut Self, parts: &[TypeId]| parts.iter().any(|&p| matches!(t.u.ty(p), Type::Rec(..)));
         let recursive = rec(self, &found_parts) && rec(self, &pt_parts);

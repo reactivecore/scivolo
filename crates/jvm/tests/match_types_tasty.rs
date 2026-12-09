@@ -1,4 +1,4 @@
-//! Match types read from TASTy in a mismatch: refused where they may still reduce.
+//! Match types read from TASTy, reduced in user code.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -34,10 +34,10 @@ fn compile(dest: &Path, classpath: Option<&Path>, source: &Path) -> Output {
     run.arg("-d").arg(dest).arg(source).output().expect("running scivolo-jvm")
 }
 
-/// A mismatch whose found type holds a match type read from TASTy that may still reduce is
-/// refused, not reported as dotty's type mismatch.
+/// A match type read from TASTy whose case pattern applies a class alias (`IndexedSeq[a]`)
+/// reduces in user code.
 #[test]
-fn mismatches_with_match_types_from_tasty_that_may_reduce_are_refused() {
+fn match_types_from_tasty_reduce() {
     let out = root().join("tmp/jvm-test/matchtypes");
     let _ = std::fs::remove_dir_all(&out);
     std::fs::create_dir_all(&out).expect("a test directory");
@@ -48,6 +48,5 @@ fn mismatches_with_match_types_from_tasty_that_may_reduce_are_refused() {
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
 
     let run = compile(&out.join("use"), Some(&out.join("lib")), &use_source);
-    let stderr = String::from_utf8_lossy(&run.stderr);
-    assert!(stderr.contains("the typer does not support adaptation dotty may make"), "{stderr}");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
 }
