@@ -460,6 +460,7 @@ programs/locallazyobjects	same
 programs/locallifts	same		
 programs/localobjectlazy	same		
 programs/localobjects	same		
+programs/localsuperclasses	same		
 programs/localtraits	same		
 programs/loops	same		
 programs/lowerfixes	same		

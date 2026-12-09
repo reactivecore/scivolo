@@ -200,6 +200,7 @@ locallazyobjects	passed
 locallifts	passed		
 localobjectlazy	passed		
 localobjects	passed		
+localsuperclasses	passed		
 localtraits	passed		
 loops	passed		
 lowerfixes	passed		
