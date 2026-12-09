@@ -81,7 +81,7 @@ pub fn deskolemized(u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
             let p = deskolemized(u, p, 1)?;
             u.intern_type(Type::TermRef(p, name))
         }
-        Type::Applied(..) if v == 0 => match class_applied_range(u, t)? {
+        Type::Applied(..) if v == 0 => match class_applied_range(u, t).or_else(|| invariant_range(u, t))? {
             (lo, hi) if lo == hi => lo,
             (lo, hi) => u.intern_type(Type::Bounds(lo, hi)),
         },
@@ -118,7 +118,9 @@ pub fn deskolemized(u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
 
 /// `tycon[args]` without skolems at variance `v`, not 0: its arguments approximated at the
 /// variances of its parameters; a type lambda alias given a wildcard at `v` 1 reduced as
-/// `Universe::wildcard_applied` does (dotty's `derivedAppliedType`, whose `appliedTo` reduces it).
+/// `Universe::wildcard_applied` does (dotty's `derivedAppliedType`, whose `appliedTo` reduces it);
+/// at `v` -1, where an invariant parameter's argument needs bounds, `Nothing & Any` for a type
+/// lambda and `Nothing & C[? …]` for a class (dotty's `range` of `Nothing` and those).
 fn applied_deskolemized(u: &mut Universe, tycon: TypeId, args: TypeList, v: i8) -> Option<TypeId> {
     let tycon = match has_skolem(u, tycon) {
         true if v == 1 => deskolemized(u, tycon, 1)?,
@@ -135,16 +137,27 @@ fn applied_deskolemized(u: &mut Universe, tycon: TypeId, args: TypeList, v: i8) 
         }
     };
     let mut mapped = Vec::new();
+    let mut ranged = false;
     for i in 0..n {
         let a = u.types_of(args)[i];
-        mapped.push(deskolemized(u, a, variances.get(i).copied().unwrap_or(0) * v)?);
+        let m = deskolemized(u, a, variances.get(i).copied().unwrap_or(0) * v)?;
+        ranged |= m != a && matches!(u.ty(m), Type::Bounds(..));
+        mapped.push(m);
     }
 
-    let wild = mapped.iter().any(|&a| matches!(u.ty(a), Type::Bounds(..)));
     let lambda = u.dealias(tycon);
+    let is_lambda = u.lambda(lambda).is_some();
+    if ranged && v == -1 {
+        let hi = match is_lambda {
+            true => tasty::ANY,
+            false => u.intern_applied(tycon, &mapped),
+        };
+        return Some(u.intern_type(Type::And(NOTHING, hi)));
+    }
+    let wild = mapped.iter().any(|&a| matches!(u.ty(a), Type::Bounds(..)));
     if wild
         && v == 1
-        && u.lambda(lambda).is_some()
+        && is_lambda
         && let Some(reduced) = u.wildcard_applied(lambda, &mapped)
     {
         return Some(reduced);
