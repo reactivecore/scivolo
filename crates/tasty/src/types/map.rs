@@ -77,16 +77,26 @@ impl Universe {
     }
 
     /// Determines `t` with its applications of type lambdas and of class eta-expansion aliases
-    /// reduced (`scala.package.List[a]` to `immutable.List[a]`), as dotty's `appliedTo` forms
-    /// the applied types it unpickles.
+    /// reduced (`scala.package.List[a]` to `immutable.List[a]`), also where a reduction gives
+    /// another such application (`type L[X] = List[X]`), as dotty's `appliedTo` forms the applied
+    /// types it unpickles and the right-hand sides of their aliases.
     pub fn applications_reduced(&mut self, t: TypeId) -> TypeId {
         self.map_type(t, &mut |u, x| {
             let (tycon, args) = u.applied(x).map(|(c, a)| (c, a.to_vec()))?;
             let tycon = u.applications_reduced(tycon);
             let args: Vec<_> = args.into_iter().map(|a| u.applications_reduced(a)).collect();
-            let tycon = u.eta_alias(tycon, &args).unwrap_or(tycon);
-            let applied = u.intern_applied(tycon, &args);
-            Some(u.beta_reduced(applied))
+            let mut reduced = u.intern_applied(tycon, &args);
+            for _ in 0..super::MAX_STEPS {
+                let Some((tycon, args)) = u.applied(reduced).map(|(c, a)| (c, a.to_vec())) else { break };
+                let tycon = u.eta_alias(tycon, &args).unwrap_or(tycon);
+                let applied = u.intern_applied(tycon, &args);
+                let next = u.beta_reduced(applied);
+                if next == reduced {
+                    break;
+                }
+                reduced = next;
+            }
+            Some(reduced)
         })
     }
 

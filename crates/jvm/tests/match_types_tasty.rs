@@ -16,10 +16,17 @@ trait Polyfill {
   object Sized { def apply[A](a1: A): Sized[IndexedSeq[A], 1] = Tuple1(a1) }
 }
 object poly extends Polyfill
+type L1[X] = List[X]
+type L2[X] = L1[X]
+type Elem[X] = X match { case L2[a] => a; case _ => String }
 ";
 
-/// A use dotty compiles (`i14921` of dotty's `tests/pos`).
-const USE: &str = "import poly.*\ndef failing: Tuple1[Label] = Sized(new Label(\"foo\"))\n";
+/// Uses dotty compiles: `i14921` of dotty's `tests/pos`, and a match type whose pattern applies
+/// an alias of an alias of `List`.
+const USE: &str = "import poly.*
+def failing: Tuple1[Label] = Sized(new Label(\"foo\"))
+def elem: Elem[List[Int]] = 1
+";
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -34,8 +41,8 @@ fn compile(dest: &Path, classpath: Option<&Path>, source: &Path) -> Output {
     run.arg("-d").arg(dest).arg(source).output().expect("running scivolo-jvm")
 }
 
-/// A match type read from TASTy whose case pattern applies a class alias (`IndexedSeq[a]`)
-/// reduces in user code.
+/// A match type read from TASTy whose case pattern applies a class alias (`IndexedSeq[a]`), also
+/// through a user alias of an alias (`L2[a]`), reduces in user code.
 #[test]
 fn match_types_from_tasty_reduce() {
     let out = root().join("tmp/jvm-test/matchtypes");
