@@ -48,8 +48,11 @@ pub fn pass_outer(l: &mut Lower, td: TNodeId, unit: &[SymbolId]) -> Result<()> {
         let owner = l.u.symbol(created).owner.filter(|&o| is_term(l, o));
         let instance = match owner.map(|o| enclosing_class(l, o)) {
             Some(outer) if outer == class => l.this(class, at),
-            Some(outer) if outer_chain(l, class, outer).is_some() => l.this(outer, Span::NONE),
-            Some(_) => return unsupported(span, "creating a local class from another class"),
+            Some(outer) => {
+                let this = type_ref(l.u, outer);
+                let this = l.u.intern_type(Type::This(this));
+                path(l, class, this, at)?
+            }
             None => instance(l, class, tpe, at)?,
         };
         let spanless_this =
