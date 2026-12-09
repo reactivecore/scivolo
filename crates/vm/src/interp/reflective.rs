@@ -76,12 +76,12 @@ impl Vm {
 
     /// Runs the static initializers that register classes with `scala.scalanative.reflect.Reflect`,
     /// which Scala Native runs at startup: those of every class with a generated
-    /// `…$scalanative$ReflectivelyInstantiate$` companion.
+    /// `…$scalanative$ReflectivelyInstantiate$` companion, but for classes that cannot be loaded.
     pub fn register_reflective_classes(&mut self) -> Flow<()> {
         const SUFFIX: &str = "$scalanative$ReflectivelyInstantiate$";
         for companion in self.world.tops_ending(SUFFIX) {
             let owner = self.world.top(companion.strip_suffix(SUFFIX).unwrap_or(&companion));
-            if self.world.defn(owner).is_ok() {
+            if self.loadable(owner) {
                 self.link(owner)?;
             }
         }

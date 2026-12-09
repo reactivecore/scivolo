@@ -190,6 +190,26 @@ fn cleared_weak_references_are_enqueued() {
 }
 
 #[test]
+fn unloadable_reflective_class_of_a_dependency_is_skipped() {
+    let dep = Path::new(env!("CARGO_TARGET_TMPDIR")).join("unloadable-dep");
+    let _ = std::fs::remove_dir_all(&dep);
+    std::fs::create_dir_all(&dep).unwrap();
+    let loadable =
+        ["Plugin.nir", "Single.nir", "Single$.nir", "Single$$scalanative$ReflectivelyInstantiate$.nir"];
+    let unloadable = ["Plain.nir", "Plain$scalanative$ReflectivelyInstantiate$.nir"];
+    for file in loadable.into_iter().chain(unloadable) {
+        std::fs::copy(root().join("reflectiveinstantiation").join(file), dep.join(file)).unwrap();
+    }
+    let hello = root().join("hello");
+    let out = command(&[&hello, &dep], "hello", None).output().unwrap();
+    let (stderr, stdout) = (String::from_utf8_lossy(&out.stderr), String::from_utf8_lossy(&out.stdout));
+    if stderr.contains(MISSING_LIBRARIES) {
+        return;
+    }
+    assert_eq!(stdout, "Hello, world!\n", "{stderr}");
+}
+
+#[test]
 fn corrupt_cache_snapshot_is_replaced() {
     let cache = Path::new(env!("CARGO_TARGET_TMPDIR")).join("corrupt-cache");
     let _ = std::fs::remove_dir_all(&cache);
