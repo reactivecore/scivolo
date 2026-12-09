@@ -25,13 +25,24 @@ const NESTED_EITHER: &str = "import scala.annotation.implicitNotFound\nimport sc
     object O { def e = scala.compiletime.testing.typeCheckErrors(\
     \"val outer: Either[Throwable, Unit] = either { val inner: Either[String, Int] = either { 3 }; () }\") }\n";
 
+/// A nested `either` of `tests/not_given/lib.jar`, whose `NotGiven` parameter has a private alias
+/// type read from TASTy.
+const NESTED_LIBRARY_EITHER: &str = "import ngl.either\n\
+    object O { def e = scala.compiletime.testing.typeCheckErrors(\
+    \"val outer: Either[Throwable, Unit] = either { val inner: Either[String, Int] = either { 3 }; () }\") }\n";
+
 fn typed(code: &str) -> Option<String> {
+    typed_with(code, None)
+}
+
+fn typed_with(code: &str, lib: Option<&str>) -> Option<String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let jars = library_jars(&root.join("../../ref/libs"));
+    let mut jars = library_jars(&root.join("../../ref/libs"));
     if let Some(missing) = jars.iter().find(|j| !j.exists()) {
         assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
         return None;
     }
+    jars.extend(lib.map(|l| root.join(l)));
     let mut u = Universe::open(&jars).expect("the library");
     Some(dump(&mut u, &SourceFile::new("case.scala", code), &[], false, false))
 }
@@ -51,6 +62,14 @@ fn type_check_errors_of_a_negated_candidate_argument() {
 #[test]
 fn type_check_errors_of_a_found_negation_in_a_polymorphic_argument() {
     let Some(actual) = typed(NESTED_EITHER) else { return };
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let error = "#String:\"Nesting of either blocks is not allowed\"";
+    assert!(actual.contains(error), "typeCheckErrors without the error: {actual}");
+}
+
+#[test]
+fn type_check_errors_of_a_not_given_alias_of_a_library() {
+    let Some(actual) = typed_with(NESTED_LIBRARY_EITHER, Some("tests/not_given/lib.jar")) else { return };
     assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
     let error = "#String:\"Nesting of either blocks is not allowed\"";
     assert!(actual.contains(error), "typeCheckErrors without the error: {actual}");
