@@ -13,16 +13,27 @@ impl Universe {
     /// dropped, aliases (an abstract type's in its prefix, but `<FromJavaObject>`) and applied type
     /// lambdas expanded and reduced, annotations removed and `ImpureX` read as `X`. An alias member,
     /// also one overriding an abstract type in its prefix, is seen from the prefix; an abstract
-    /// type its prefix overrides by an opaque or abstract one refers to that member.
+    /// type its prefix overrides by an opaque or abstract one refers to that member. An
+    /// application of an alias inside that alias's own expansion stays as it is, as the
+    /// `Append[xs, Y]` in the cases of `Tuple.Append[X, Y]`.
     pub fn normalize(&mut self, t: TypeId) -> TypeId {
-        self.normalize_within(t, MAX_ALIASES)
+        self.normalize_within(t, MAX_ALIASES, &mut Vec::new())
     }
 
-    fn normalize_within(&mut self, t: TypeId, depth: u32) -> TypeId {
+    fn normalize_within(&mut self, t: TypeId, depth: u32, expanding: &mut Vec<SymbolId>) -> TypeId {
         let Some(depth) = depth.checked_sub(1) else { return t };
         self.map_type(t, &mut |u, x| match *u.ty(x) {
-            Type::Annotated(inner, _) => Some(u.normalize_within(inner, depth)),
+            Type::Annotated(inner, _) => Some(u.normalize_within(inner, depth, expanding)),
             Type::Applied(tycon, args) => {
+                let alias = match *u.ty(tycon) {
+                    Type::Sym(_, s) => Some(s),
+                    Type::TypeRef(p, n) => u.resolve(p, n, true),
+                    _ => None,
+                }
+                .filter(|&s| u.symbol(s).kind == Kind::Type);
+                if alias.is_some_and(|s| expanding.contains(&s)) {
+                    return None;
+                }
                 let args = u.types_of(args).to_vec();
                 let expanded = match u.lambda(tycon).map(|l| (l.binder, l.names(), l.result)) {
                     Some((binder, names, result)) => u.subst(result, binder, &names, &args),
@@ -40,7 +51,10 @@ impl Universe {
                     },
                 };
                 let expanded = u.normalized(expanded);
-                Some(u.normalize_within(expanded, depth))
+                expanding.extend(alias);
+                let normal = u.normalize_within(expanded, depth, expanding);
+                expanding.truncate(expanding.len() - usize::from(alias.is_some()));
+                Some(normal)
             }
             Type::Sym(_, _) | Type::TypeRef(_, _) => {
                 let s = match *u.ty(x) {
@@ -75,12 +89,12 @@ impl Universe {
                                 }
                                 let Some(alias) = u.alias(member) else {
                                     let rebound = u.intern_type(Type::Sym(Some(prefix), member));
-                                    return Some(u.normalize_within(rebound, depth));
+                                    return Some(u.normalize_within(rebound, depth, expanding));
                                 };
                                 u.alias_seen_from(alias, Some(prefix), member)
                             }
                         };
-                        Some(u.normalize_within(a, depth))
+                        Some(u.normalize_within(a, depth, expanding))
                     }
                     _ => None,
                 }

@@ -970,6 +970,23 @@ def g(x: A3[Int]): B3[AnyVal] = x
     assert_eq!(what, tasty::SUBTYPES_TOO_DEEP);
 }
 
+/// A method overriding one with a parameter of the recursive match alias `Tuple.Append`, as
+/// Kreuzberg's `PathCodec.RecursivePath.PathElement` (#799).
+#[test]
+fn overrides_with_a_recursive_match_alias_parameter_stay_within_the_depth_budget() {
+    let program = "import scala.Tuple.:*
+trait Codec[S] { def encode(value: S): String }
+class PathElement[T, P <: Tuple] extends Codec[P :* T] {
+  def encode(value: P :* T): String = value.toString
+}
+class Aliased[T, P <: Tuple] extends Codec[P :* T] {
+  type U = T
+  def encode(value: P :* U): String = value.toString
+}
+";
+    check(&[], &[program]);
+}
+
 #[test]
 fn alternatives_narrowing_a_method_type_parameter_unrelatedly_keep_no_gadt_bound() {
     let program = "trait A
