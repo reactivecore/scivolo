@@ -98,6 +98,22 @@ fn match_aliases_of_skolems_in_inferred_types() {
     check(&[], &[union, labels, substituted]);
 }
 
+/// An alias applied to a skolem at a contravariant position of an inferred type becomes
+/// `Nothing & Any`, inside an invariant class argument the wildcard `?` (#797).
+#[test]
+fn alias_applications_of_skolems_at_contravariant_and_invariant_positions() {
+    let contravariant = "def mk[X](x: X): X = x
+        def fc(x: Tuple): Tuple.Union[x.type] => Unit = ???
+        def m[X <: (Int, String)](x: X) = fc(mk[X](x))";
+    let invariant = "def mk[X](x: X): X = x
+        def fa(x: Tuple): Array[Tuple.Union[x.type]] = ???
+        def n[X <: (Int, String)](x: X) = fa(mk[X](x))";
+    let class = "def mk[X](x: X): X = x
+        def fq(x: Any): Array[x.type] => Unit = ???
+        def q(i: Int) = fq(mk(i))";
+    check(&[], &[contravariant, invariant, class]);
+}
+
 #[test]
 fn local_class_vars_in_the_type_of_a_block() {
     check(
