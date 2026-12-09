@@ -3459,9 +3459,22 @@ fn type_tests_of_unrelated_classes_are_unreachable_case_errors() {
         "class K\ndef f(x: K) = x match\n  case _: java.io.Serializable => 1\n  case _ => 0\n",
         "class K\nclass L\ninline def f(x: K) = x match\n  case _: L => 1\n  case _ => 0\n\
          inline def h = None match\n  case Some(0) => 1\n  case _ => 0\ndef g = f(new K) + h\n",
+        "def f(x: Int *: Int *: Int *: EmptyTuple) = x match\n  case (a, b) => 1\n  case _ => 2\n",
     ];
     for text in accepted {
         assert_eq!(error_lines(text), Some(Vec::new()), "{text}");
+    }
+}
+
+/// A tuple pattern of more than 22 elements on a tuple of another arity is no unreachable-case
+/// error: the selector's class is that of its erasure, `TupleXXL`, as the pattern's (#790).
+#[test]
+fn type_tests_of_large_tuples_of_another_arity_are_sensical() {
+    let tuple = |n: usize, elem: &str| vec![elem; n].join(", ");
+    for (selected, matched) in [(23, 24), (24, 23)] {
+        let text =
+            format!("def f = ({}) match\n  case ({}) => 1\n", tuple(selected, "1"), tuple(matched, "_"));
+        assert_eq!(error_lines(&text), Some(Vec::new()), "{selected} against {matched}");
     }
 }
 
