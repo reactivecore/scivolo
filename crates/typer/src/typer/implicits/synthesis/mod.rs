@@ -25,6 +25,7 @@ use crate::typer::{Refusal, Typer};
 pub use class_tag_erasure::{class_through_opaque, has_stable_erasure, translucent};
 pub use class_tags::CLASS_TAG_GAPS;
 use manifests::ManifestKind;
+pub use mirrors::CompanionMirror;
 use names::nme;
 use syntax::ast::constant::Constant as C;
 use syntax::ast::{NodeId, Span, Tree};

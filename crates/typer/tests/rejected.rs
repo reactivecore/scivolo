@@ -4877,3 +4877,36 @@ fn companion_mirror_methods_override_the_mirrors() {
         ],
     );
 }
+
+/// The `fromProduct` or `ordinal` a companion object inherits from its mirror class clashes
+/// with a method it has or inherits of the same erased signature that does not match it (#808).
+#[test]
+fn companion_mirror_methods_clash_after_erasure() {
+    let inherited = "name clash between inherited members";
+    let defined = "name clash between defined and inherited member";
+    let sum = |o: &str| format!("sealed trait K\n{o}\ncase class K1() extends K\n");
+    let (any, any_ref) = (
+        sum("trait O { def ordinal(x: Any): Int = 3 }\nobject K extends O"),
+        sum("trait O { def ordinal(x: AnyRef): Int = 3 }\nobject K extends O"),
+    );
+    let poly = sum("trait O { def ordinal[T](x: T): Int = 3 }\nobject K extends O");
+    let own = sum("object K { def ordinal(x: Any): Int = 3 }");
+    let product = "trait B[P <: Product] { def fromProduct(p: P): Any = 1 }\ncase class C(a: Int)\n\
+                   object C extends B[Product & Serializable]\n";
+    let overloads = sum(
+        "trait O { def ordinal(x: String): Int = 3; def ordinal(x: Any, y: Int): Int = 4 }\nobject K extends O",
+    );
+    check(
+        &[
+            (&any, inherited),
+            (&any_ref, inherited),
+            (&poly, inherited),
+            (&own, defined),
+            (product, inherited),
+        ],
+        &[
+            &overloads,
+            "trait B { def fromProduct(p: Any): Any = 1 }\ncase class C(a: Int)\nobject C extends B\n",
+        ],
+    );
+}

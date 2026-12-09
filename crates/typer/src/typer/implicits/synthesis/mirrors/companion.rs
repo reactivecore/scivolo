@@ -11,7 +11,7 @@ use crate::defn::{INT, MIRROR_PRODUCT, MIRROR_SUM, PRODUCT};
 use crate::typer::Typer;
 use names::nme;
 use tasty::tags::{CASE, ENUM, SEALED, SYNTHETIC};
-use tasty::{Kind, SymbolId, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// The mirror method of a companion object: its name, the class declaring it, the one parameter
 /// type a matching method takes and the type its result conforms to.
@@ -65,22 +65,39 @@ impl Typer<'_> {
         module_class: SymbolId,
         mirror: &CompanionMirror,
     ) -> Option<SymbolId> {
-        let u = &mut *self.u;
-        let this = u.this_type(module_class);
-        let bases = u.linearization(module_class);
-        let methods: Vec<SymbolId> = bases.into_iter().flat_map(|b| u.decls_named(b, mirror.name)).collect();
+        let bases = self.u.linearization(module_class);
+        let methods: Vec<SymbolId> =
+            bases.into_iter().flat_map(|b| self.u.decls_named(b, mirror.name)).collect();
         methods.into_iter().find(|&m| {
-            let s = u.symbol(m);
+            let s = self.u.symbol(m);
             let own = s.owner == Some(module_class);
             let candidate = s.kind == Kind::Def && !s.flags.has(SYNTHETIC);
             let concrete = match s.tree.is_some() {
-                true => u.body(m).is_some(),
-                false => !u.is_deferred(m),
+                true => self.u.body(m).is_some(),
+                false => !self.u.is_deferred(m),
             };
-            let info = u.member_info(this, m);
-            let params = u.param_clauses(info);
-            let [(_, ps)] = params.as_slice() else { return false };
-            candidate && (own || concrete) && ps.len() == 1 && u.class_symbol(ps[0]) == Some(mirror.param)
+            candidate && (own || concrete) && self.matches_mirror_method(module_class, mirror, m)
         })
+    }
+
+    /// Determines whether method `m` of object class `module_class` matches `mirror`'s method as
+    /// seen from the object: it has its name, no type parameters and one parameter clause taking
+    /// one value of the method's parameter class, as `ordinal(x: K)` or, in `object K extends B[K]`,
+    /// `ordinal(x: T)` of `trait B[T]`.
+    pub fn matches_mirror_method(
+        &mut self,
+        module_class: SymbolId,
+        mirror: &CompanionMirror,
+        m: SymbolId,
+    ) -> bool {
+        let u = &mut *self.u;
+        let this = u.this_type(module_class);
+        let info = u.member_info(this, m);
+        if matches!(*u.ty(info), Type::Poly { .. }) || u.symbol(m).name != mirror.name {
+            return false;
+        }
+        let params = u.param_clauses(info);
+        let [(_, ps)] = params.as_slice() else { return false };
+        ps.len() == 1 && u.class_symbol(ps[0]) == Some(mirror.param)
     }
 }
