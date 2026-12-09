@@ -4136,9 +4136,13 @@ fn structural_members_of_a_refined_intersection_whose_parts_both_declare_the_typ
 #[test]
 fn joint_members_of_aliases_of_different_types_are_refused() {
     let traits = "trait B { type T = Int }\ntrait C { type T = String }\ntrait E { type T = Int }\n\
-                  trait D { type T <: CharSequence }\n";
+                  trait D { type T <: CharSequence }\ntrait I { type T <: Int }\n";
     check(
-        &[(&format!("{traits}object O {{ def f[X <: B & C](x: X)(a: x.T): x.T = a }}"), "member")],
+        &[
+            (&format!("{traits}object O {{ def f[X <: B & C](x: X)(a: x.T): x.T = a }}"), "member"),
+            (&format!("{traits}object O {{ def f[X <: C & I](x: X)(a: x.T): x.T = a }}"), "member"),
+            (&format!("{traits}object O {{ def f[X <: I & C](x: X)(a: x.T): x.T = a }}"), "member"),
+        ],
         &[
             &format!("{traits}object O {{ def f[X <: B & E](x: X)(a: x.T): Int = a }}"),
             &format!("{traits}object O {{ def m[X <: D & C](x: X)(a: x.T): String = a }}"),
