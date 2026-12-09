@@ -65,8 +65,12 @@ pub fn mirror_support(
 }
 
 /// Whether `class` has a concrete method `like`'s name of type `info` (dotty's `existingDef` in
-/// `addMethod`).
+/// `addMethod`): for a companion object the typer checked, the method it found
+/// (`Typer::existing_mirror_method`).
 pub fn has_mirror_method(l: &mut Lower, class: SymbolId, like: SymbolId, info: TypeId) -> bool {
+    if let Some(existing) = l.tpd.mirror_method(class) {
+        return existing.is_some();
+    }
     let name = l.u.symbol(like).name.clone();
     let sym = l.u.define(symbol(&name, Kind::Def, class, Flags::default().with(SYNTHETIC)));
     l.u.set_info(sym, info);

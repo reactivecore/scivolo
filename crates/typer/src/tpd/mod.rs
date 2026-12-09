@@ -9,6 +9,7 @@ mod for_maps;
 mod format_views;
 mod info;
 mod inlined_copies;
+mod mirror_methods;
 pub mod print;
 mod queries;
 mod slots;
@@ -55,6 +56,7 @@ pub struct Tpd {
     synthetic_units: FxHashSet<TNodeId>,
     spliced_in_call: FxHashSet<TNodeId>,
     anon_mirrors: FxHashMap<SymbolId, AnonMirror>,
+    mirror_methods: FxHashMap<SymbolId, Option<SymbolId>>,
     quote_tags: FxHashMap<TNodeId, Vec<(TypeId, TypeId)>>,
     format_views: FxHashMap<TNodeId, Vec<(Target, FormatView)>>,
     pattern_givens: FxHashMap<SymbolId, SymbolId>,

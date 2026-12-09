@@ -27,9 +27,9 @@ pub struct CompanionMirror {
 
 impl Typer<'_> {
     /// Determines the mirror method companion object class `module_class` gets: `fromProduct`
-    /// for the companion of a generic product case class, `ordinal` for that of a sealed class
-    /// other than an enum that is a generic sum seen from the object; none for a case object or
-    /// another object.
+    /// for the companion of a generic product case class, `ordinal` for that of a sealed class or
+    /// an enum that is a generic sum seen from the object; none for a case object or another
+    /// object.
     pub fn companion_mirror(&mut self, module_class: SymbolId) -> Option<CompanionMirror> {
         let linked = self.u.companion_class(module_class)?;
         if self.u.symbol(module_class).flags.has(CASE) {
@@ -47,7 +47,7 @@ impl Typer<'_> {
             return Some(CompanionMirror { linked, name: nme::FROM_PRODUCT, mirror, param, result });
         }
         let companion = sum_companion(self, linked);
-        if !flags.has(SEALED) || flags.has(ENUM) || !served(self, companion) {
+        if !flags.has(SEALED) || !served(self, companion) {
             return None;
         }
         let site = MirrorSite { owner: module_class, pre: None, companion: true };

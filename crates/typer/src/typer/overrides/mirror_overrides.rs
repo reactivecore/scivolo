@@ -14,9 +14,9 @@ use names::nme;
 use tasty::{Kind, SymbolId};
 
 impl OverrideChecks {
-    /// Notes an error (E164) when the class is a companion object that becomes its class's
-    /// mirror and its own or an inherited `fromProduct(p: Product)` does not return its class, or
-    /// `ordinal(x: K)` an `Int`, as `object C extends B[Product]` with
+    /// Records the method a companion object that becomes its class's mirror has as the
+    /// mirror's (`Tpd::mark_mirror_method`). Notes an error (E164) when its own or an inherited
+    /// `fromProduct(p: Product)` does not return its class, or `ordinal(x: K)` an `Int`, as `object C extends B[Product]` with
     /// `trait B[T] { def fromProduct(p: T): Any }`; else refuses it when the mirror's method
     /// clashes with one of its methods (`mirror_clash`). Runs once the classes of the unit are
     /// typed: whether a sealed class is a generic sum depends on its children.
@@ -25,11 +25,13 @@ impl OverrideChecks {
             return;
         }
         let Some(mirror) = t.companion_mirror(self.cls) else { return };
+        let existing = t.existing_mirror_method(self.cls, &mirror);
+        t.tpd.mark_mirror_method(self.cls, existing);
         if mirror.name == nme::FROM_PRODUCT && has_mono_type(t, self.cls) {
             return;
         }
         let Some(&m) = t.u.decls_named(mirror.mirror, mirror.name).first() else { return };
-        if let Some(d) = t.existing_mirror_method(self.cls, &mirror) {
+        if let Some(d) = existing {
             let info = t.u.member_info(self.site, d);
             let result = t.u.result_type(info);
             if !t.conforms(result, mirror.result) {
