@@ -27,7 +27,7 @@ pub use gadt::{Entry as GadtEntry, GadtChanges, GadtConstraint, Registered, Unif
 pub use positions::{TastySpan, decode_positions, line_sizes};
 pub use subtype::{Changes, Mark, MatchTypeRules, NoVars, NullMode, SUBTYPES_TOO_DEEP, StuckCase, TypeVars};
 pub use symbols::{
-    ANY, BodyInfo, ClassOrigin, Defn, Error as LoadError, FileId, Flags, JavaSources, Kind,
+    ANY, BETAS_TOO_DEEP, BodyInfo, ClassOrigin, Defn, Error as LoadError, FileId, Flags, JavaSources, Kind,
     MAX_IMPLEMENTED_ARITY, Modes, NOTHING, NameKind, PACKAGE_TABLE, Retention, SYMBOL_TABLE_VERSION,
     SourceAnnotation, SourceArg, Symbol, SymbolId, SymbolView, Universe, WrittenSignatures, WrittenType,
     decode, defined_name, defined_nested_name, defn, descriptor_erasure, encode, is_package_object_name,
