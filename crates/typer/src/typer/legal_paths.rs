@@ -21,8 +21,8 @@ impl Typer<'_> {
     /// Reports each prefix of a type selection, singleton type and SAM type of a closure in unit
     /// `root` that is not realizable: `a.T` for a lazy value `a` that is not final, `E#V` for a
     /// type parameter `E`, a closure of `SAM { type T = String }` where `SAM` bounds `T` below by
-    /// `Int` (dotty's `checkRealizable`). Only these problems are reported: a final lazy value of
-    /// a class type and a class type are taken as realizable without looking at their members.
+    /// `Int`, `(U & L)#M` where `U` and `L` bound `M` by `String` and `Int` (dotty's
+    /// `checkRealizable`).
     pub fn check_legal_paths(&mut self, root: TNodeId) {
         let mut found: Vec<(TNodeId, Checked, TNodeId)> = Vec::new();
         let mut enter = |tpd: &mut Tpd, t: TNodeId, _| {
@@ -62,7 +62,10 @@ impl Typer<'_> {
                 Type::TermRef(prefix, _) => (Some(prefix), self.u.resolve_ref(t)?),
                 Type::This(_) | Type::Constant(..) | Type::Str(_) | Type::Skolem(..) => return None,
                 _ if t == tpe => {
-                    return (!self.is_concrete_type(t)).then(|| " is not a concrete type".to_owned());
+                    if !self.is_concrete_type(t) {
+                        return Some(" is not a concrete type".to_owned());
+                    }
+                    return self.underlying_problem(t);
                 }
                 _ => return None,
             };

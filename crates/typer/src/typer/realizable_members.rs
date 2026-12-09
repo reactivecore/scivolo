@@ -1,7 +1,7 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/CheckRealizable.scala
 //! The members of the underlying type of a final lazy value in a path: type members with
-//! conflicting bounds, and fields whose types are not realizable.
+//! conflicting bounds, conflicting base types, and fields whose types are not realizable.
 
 use super::Typer;
 use syntax::config::SourceVersion;
@@ -15,13 +15,15 @@ struct MemberBounds {
 }
 
 impl Typer<'_> {
-    /// Determines why `t`, the type of a final lazy value `p` in a path `p.T`, is not realizable:
+    /// Determines why `t`, the type of a final lazy value `p` in a path `p.T` or the prefix of a
+    /// projection `t#T`, is not realizable:
     /// a type member whose bounds, met across the declarations of `t`'s parts and refinements,
     /// conflict, as `M` of `UpperBound[String] & LowerBound[Int]` with `type M <: U` and
     /// `type M >: T`; under `-source future` also a field of `t` (a `val`, not private, mutable or
     /// lazy) whose type has such a member (dotty's `boundsRealizability` and
-    /// `memberRealizability`). Not reported: conflicting base types and their arguments, and the
-    /// members of higher-kinded type members.
+    /// `memberRealizability`); also a base type of `t` that intersects two instances of its class
+    /// or has a wildcard argument with such bounds. Not reported: the members of higher-kinded type
+    /// members.
     pub fn underlying_problem(&mut self, t: TypeId) -> Option<String> {
         let mut checked = Vec::new();
         self.type_problem(t, &mut checked)
@@ -36,6 +38,9 @@ impl Typer<'_> {
             if let Some(why) = self.conflicting_bounds(&member) {
                 return Some(why);
             }
+        }
+        if let Some(why) = self.base_problem(t) {
+            return Some(why);
         }
 
         if !self.source_version.is_at_least(SourceVersion::FUTURE_VERSION) {
@@ -73,6 +78,38 @@ impl Typer<'_> {
         Some(format!(" has a member {name} with possibly conflicting bounds {lo} <: ... <: {hi}"))
     }
 
+    /// The message for a base type of `t` that is an intersection of two instances of its class,
+    /// as `Cell[Int] & Cell[String]` of an invariant `Cell`, or that has a wildcard argument
+    /// whose lower bound does not conform to its upper one.
+    fn base_problem(&mut self, t: TypeId) -> Option<String> {
+        for cls in self.u.base_classes(t) {
+            let Some(base) = self.u.base_type(t, cls) else {
+                continue;
+            };
+            match *self.u.ty(base) {
+                Type::And(a, b) => {
+                    let (a, b) = (self.u.show_user(a), self.u.show_user(b));
+                    return Some(format!(" has conflicting base types {a} and {b}"));
+                }
+                Type::Applied(_, args) => {
+                    for arg in self.u.types_of(args).to_vec() {
+                        let Some((lo, hi)) = self.u.bounds(arg) else {
+                            continue;
+                        };
+                        if !self.u.is_subtype(lo, hi) {
+                            let [base, lo, hi] = [base, lo, hi].map(|s| self.u.show_user(s));
+                            return Some(format!(
+                                " has a base type {base} with possibly conflicting parameter bounds {lo} <: ... <: {hi}"
+                            ));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+
     /// `sides` joined by `op`, without duplicates and `trivial`.
     fn shown_side(&mut self, mut sides: Vec<TypeId>, trivial: TypeId, op: &str) -> String {
         sides.dedup();
@@ -84,7 +121,7 @@ impl Typer<'_> {
         shown.join(op)
     }
 
-    /// The type members of `t` with the bounds of their refinements in `t` and of their
+    /// The type members of `t` with the bounds of their refinements in `t` or its aliases and of their
     /// declarations in `t`'s base classes not overridden in another base class, seen from `t`.
     fn member_bounds(&mut self, t: TypeId) -> Vec<MemberBounds> {
         let mut members: Vec<MemberBounds> = Vec::new();
@@ -95,6 +132,7 @@ impl Typer<'_> {
 
         let mut parts = vec![t];
         while let Some(p) = parts.pop() {
+            let p = self.u.dealias(p);
             match *self.u.ty(p) {
                 Type::Refined(parent, name, info) => {
                     if let Some(bounds) = self.type_bounds(info) {

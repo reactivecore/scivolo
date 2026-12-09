@@ -3292,16 +3292,58 @@ fn paths_through_joint_members_with_conflicting_bounds() {
                  def f(t: box.v.M): box.v.M = t\n}}\n"
         )
     };
+    let aliased = |lo: &str| {
+        format!(
+            "{parts}type X[A] = UpperBound[String] {{ type M >: A }}\nobject O {{\n  \
+                 final lazy val v: X[{lo}] = ???\n  def f(t: v.M): v.M = t\n}}\n"
+        )
+    };
     let caster = "trait Sub {\n  type M\n  type L <: M\n  type U >: M\n  type M2 >: L <: U\n}\nclass Box[V](val v: V)\n\
                   class Caster[LL, UU] {\n  trait S2 {\n    type L = LL\n    type U = UU\n  }\n  \
                   final lazy val box: Box[S2 & Sub] = new Box(???)\n  def f(t: box.v.M2): box.v.M2 = t\n}\n";
     let conflict = "with possibly conflicting bounds";
     let rejected = [
         (direct("Int"), conflict),
+        (aliased("Int"), conflict),
         (format!("{future}{}", boxed("Int")), conflict),
         (format!("{future}{caster}"), "has a member L with possibly conflicting bounds"),
     ];
-    let accepted = [direct("Null"), format!("{future}{}", boxed("Null")), boxed("Int"), caster.to_owned()];
+    let accepted = [
+        direct("Null"),
+        aliased("Null"),
+        format!("{future}{}", boxed("Null")),
+        boxed("Int"),
+        caster.to_owned(),
+    ];
+    let rejected: Vec<(&str, &str)> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
+    let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
+    check(&rejected, &accepted);
+}
+
+#[test]
+fn paths_through_conflicting_base_types_and_projections() {
+    let path = |ty: &str| {
+        format!(
+            "trait Cell[T] {{ type K; def get: T }}\ntrait Co[+T] {{ type K }}\nobject O {{\n  \
+             final lazy val v: {ty} = ???\n  def f(t: v.K): v.K = t\n}}\n"
+        )
+    };
+    let rejected = [
+        (path("Cell[Int] & Cell[String]"), "has conflicting base types Cell[Int] and Cell[String]"),
+        (path("Cell[? >: Int <: String]"), "with possibly conflicting parameter bounds Int <: ... <: String"),
+        (
+            "trait U { type M <: String }\ntrait L { type M >: Int }\nobject O { val z: (U & L)#M = 1 }\n"
+                .to_owned(),
+            "U & L is not a legal path\nsince it has a member M with possibly conflicting bounds",
+        ),
+    ];
+    let accepted = [
+        path("Co[Int] & Co[String]"),
+        path("Cell[? >: Null <: String]"),
+        path("Cell[Int] & Cell[Int]"),
+        "trait U { type M <: CharSequence }\ntrait L { type M >: String }\nobject O { val z: (U & L)#M = \"\" }\n"
+            .to_owned(),
+    ];
     let rejected: Vec<(&str, &str)> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
     let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
     check(&rejected, &accepted);
