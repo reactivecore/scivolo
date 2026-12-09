@@ -141,14 +141,16 @@ impl<'a> ForwardRefs<'a> {
     }
 
     /// The children of the sealed class that `class` is the anonymous sum mirror of, which the
-    /// cases of its `ordinal` refer to (dotty's `ordinalBody`); none for another class.
+    /// cases of its `ordinal` refer to (dotty's `ordinalBody`): objects and classes without type
+    /// parameters, as `K2` in `case _: K2`, not `K2[A]`, matched as `K2[?]`; none for another class.
     fn sum_mirror_children(&self, u: &mut Universe, class: SymbolId) -> Vec<SymbolId> {
         if self.tpd.anon_mirror(class) != Some(AnonMirror::Sum) {
             return Vec::new();
         }
         let mono = u.decls_named(class, MIRRORED_MONO_TYPE).first().copied();
         let sealed = mono.and_then(|m| u.alias_of(m)).and_then(|t| u.class_symbol(t));
-        sealed.and_then(|s| u.queried_children(s)).unwrap_or_default()
+        let children = sealed.and_then(|s| u.queried_children(s)).unwrap_or_default();
+        children.into_iter().filter(|&c| u.type_params(c).is_empty()).collect()
     }
 
     /// The symbol `stat` defines if it is a member definition.

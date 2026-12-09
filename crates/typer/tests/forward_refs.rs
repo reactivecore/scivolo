@@ -29,6 +29,16 @@ const CASES: &[(&str, bool)] = &[
          val m = summon[scala.deriving.Mirror.SumOf[K]]; m }",
         false,
     ),
+    (
+        "def f = { sealed trait K; def mk(k: K2.type): K = k; case class K1() extends K
+         val m = summon[scala.deriving.Mirror.SumOf[K]]; case object K2 extends K; m }",
+        true,
+    ),
+    (
+        "def f = { sealed trait K; def mk(k: K2[Int]): K = k; case class K1() extends K
+         val m = summon[scala.deriving.Mirror.SumOf[K]]; case class K2[A]() extends K; m }",
+        false,
+    ),
 ];
 
 #[test]
