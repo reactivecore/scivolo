@@ -468,6 +468,9 @@ fn sealed_classes_decompose_in_disjointness() {
         "object G6 { enum Color { case Red, Green; case Mix(a: Int) }; trait X
          type F[T] = T match { case X => Int; case Color => String }; def f[T <: Color]: F[T] = \"c\" }"
             .to_string(),
+        "object G7 { type M[X] = X match { case IndexedSeq[a] => a; case _ => String }
+         val s: M[List[Int]] = \"list\"; val l: List[M[List[Int]]] = List[String](\"a\") }"
+            .to_string(),
     ];
     for text in &compiles {
         assert_eq!(type_unit(&mut u, &mut units, "t.scala", text), Ok(()), "{text}");
