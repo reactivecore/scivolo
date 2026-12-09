@@ -10,7 +10,7 @@ use super::why_not::{MirrorSite, Why, why_not_product, why_not_sum};
 use crate::defn::{INT, MIRROR_PRODUCT, MIRROR_SUM, PRODUCT};
 use crate::typer::Typer;
 use names::nme;
-use tasty::tags::{CASE, ENUM, SEALED, SYNTHETIC};
+use tasty::tags::{CASE, SEALED, SYNTHETIC};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// The mirror method of a companion object: its name, the class declaring it, the one parameter
