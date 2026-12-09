@@ -10,16 +10,13 @@ use super::named::applicable_to_proto;
 use super::resolve::result_is_method;
 use super::shapes::unknown_param_function;
 use super::specific::compare_owner;
-use super::{Resolution, VALUE_APPLY};
+use super::{Member, Resolution, VALUE_APPLY};
 use crate::ctx::Ctx;
 use crate::typer::{Pt, Refusal, Typer};
 use names::nme;
 use std::cmp::Ordering;
 use syntax::ast::Tree;
-use tasty::{Kind, SymbolId, TypeId};
-
-/// An alternative and the type it is a member of.
-type Member = (SymbolId, Option<TypeId>);
+use tasty::{Kind, SymbolId};
 
 impl Resolution {
     /// Chooses among `methods` and value `value`, whose `apply` methods stand for it, the
@@ -44,10 +41,9 @@ impl Resolution {
         let vt = t.ref_type(self.prefix, value);
         let applies: Vec<SymbolId> =
             t.type_members(vt, nme::APPLY).into_iter().filter(|&s| t.u.symbol(s).kind == Kind::Def).collect();
-        let all: Vec<SymbolId> = methods.iter().chain(&applies).copied().collect();
-        let arg_types = self.proto_arg_types(t, proto, &all)?;
         let alts: Vec<Member> =
             methods.iter().map(|&m| (m, self.prefix)).chain(applies.iter().map(|&a| (a, Some(vt)))).collect();
+        let arg_types = self.proto_arg_types(t, proto, &alts)?;
         let mut fitting = Vec::new();
         for &(alt, pre) in &alts {
             let fits =
