@@ -19,7 +19,9 @@ impl Typer<'_> {
     /// (dotty's `tryExtensionOrConversion`), as `"a" should "b"` for the overloaded
     /// `extension [T](t: T) def should(m: Matcher[T])` and a conversion of `String` to a class
     /// with `should(right: String)`. A single extension method that takes `qual` is called, also
-    /// where its other arguments do not fit, as dotty commits to `name(qual)`. Without such a
+    /// where its other arguments do not fit, as dotty commits to `name(qual)`. The arguments the
+    /// failed extension call typed are kept with their variables' instances, or typed again where
+    /// that cannot be (`CallTrial::undo`, dotty's `FunProto.typedArgs`). Without such a
     /// view, the constraint, the implicit dictionary and the diagnostics of the view search are
     /// undone and the extension call typed again, with its failure.
     pub fn extension_or_view_select(
