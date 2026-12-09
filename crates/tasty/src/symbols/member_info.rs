@@ -3,12 +3,24 @@
 //! The types of members as seen from a prefix.
 
 use super::{Kind, SymbolId, Universe};
+use crate::erasure::Erased;
 use crate::types::TypeId;
 
 impl Universe {
     /// The type of member `m` of `prefix`; a joint member of an intersection, its joint type.
     pub fn member_info(&mut self, prefix: TypeId, m: SymbolId) -> TypeId {
         self.joint_info(prefix, m).unwrap_or_else(|| self.own_member_info(prefix, m))
+    }
+
+    /// Erases the parameter types of method `m` as a member of `prefix`, as `erased_method` does
+    /// for its declared type, as dotty's signature of a member seen from a prefix: `x: T` of a
+    /// `Base[T]` member erases to `K` in a subclass of `Base[K]`.
+    pub fn erased_member_params(&mut self, prefix: TypeId, m: SymbolId) -> Vec<Erased> {
+        let seen = self.member_info(prefix, m);
+        match seen == self.info(m) {
+            true => self.erased_method(m).0,
+            false => self.erased_method_type(seen).0,
+        }
     }
 
     /// The type of member `m` of `prefix` that `m` declares; the `apply` of a dependent function
