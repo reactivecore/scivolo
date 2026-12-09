@@ -37,7 +37,9 @@ impl Typer<'_> {
         Some((into, self.resolve_full_name("scala.annotation.internal.$into", true)?))
     }
 
-    /// `t` with `f` applied to its parts of non-negative variance, `t`'s being `v`.
+    /// `t` with `f` applied to its parts of non-negative variance, `t`'s being `v`; a non-opaque
+    /// alias is replaced by its mapped right-hand side if that changes (dotty's
+    /// `FollowAliasesMap`).
     fn map_into(
         &mut self,
         t: TypeId,
@@ -50,7 +52,20 @@ impl Typer<'_> {
         if let Some(mapped) = f(self.u, t) {
             return mapped;
         }
+        let dealiased = self.dealias_keep_annots(t);
+        if dealiased != t {
+            let mapped = self.map_into(dealiased, v, f);
+            return if mapped != dealiased { mapped } else { t };
+        }
         match *self.u.ty(t) {
+            Type::Or(a, b, soft) => {
+                let (a, b) = (self.map_into(a, v, f), self.map_into(b, v, f));
+                self.u.intern_type(Type::Or(a, b, soft))
+            }
+            Type::And(a, b) => {
+                let (a, b) = (self.map_into(a, v, f), self.map_into(b, v, f));
+                self.u.intern_type(Type::And(a, b))
+            }
             Type::ByName(r) => {
                 let r = self.map_into(r, v, f);
                 self.u.intern_type(Type::ByName(r))
@@ -71,5 +86,20 @@ impl Typer<'_> {
             }
             _ => t,
         }
+    }
+
+    /// `t` with its non-opaque aliases followed, keeping annotations (dotty's
+    /// `dealiasKeepAnnotsAndOpaques`).
+    fn dealias_keep_annots(&mut self, mut t: TypeId) -> TypeId {
+        for _ in 0..tasty::MAX_STEPS {
+            if self.u.annotated(t).is_some() {
+                return t;
+            }
+            match self.u.dealias_step(t) {
+                next if next == t => return t,
+                next => t = next,
+            }
+        }
+        t
     }
 }
