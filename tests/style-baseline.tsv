@@ -75,7 +75,6 @@ crates/lower/src/phases/lifted_calls.rs	pub-tuple	redirect
 crates/lower/src/phases/local_classes.rs	fn-lines	transform
 crates/lower/src/phases/local_free.rs	fn-lines	free_values
 crates/lower/src/phases/local_lazy.rs	fn-lines	expand
-crates/lower/src/phases/outer_args.rs	fn-lines	path
 crates/lower/src/phases/outer_fields.rs	fn-lines	rewrite
 crates/lower/src/phases/patmat/extractors.rs	fn-lines	unapply_plan
 crates/lower/src/phases/patmat/extractors.rs	pub-tuple	unapply_pattern_plan
