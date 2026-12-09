@@ -228,6 +228,7 @@ mod quote_patterns;
 mod quote_tags;
 mod quote_type_bindings;
 mod reachability;
+mod realizable_members;
 mod recorded_children;
 mod refined_lookups;
 mod refined_method_params;

@@ -764,4 +764,9 @@ pub const PROGRAMS: &[Program] = &[
         "memberscope",
         "the implicit scope of a member: its prefix's for its singleton type, not for its value",
     ),
+    program(
+        "andjointerasure",
+        "andjointerasure",
+        "abstract type members both parts of an intersection declare erase to their met upper bound",
+    ),
 ];
