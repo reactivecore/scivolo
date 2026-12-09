@@ -90,7 +90,7 @@ impl Cmp<'_> {
                 let names: Vec<_> = self.u.params_of(params).iter().map(|&(n, _)| n).collect();
                 let bounds: Vec<TypeId> = self.u.params_of(params).iter().map(|&(_, b)| b).collect();
                 let mut unaccounted = vec![true; names.len()];
-                let pat = self.u.map_type(pat, &mut |u, x| Some(u.beta_reduced(x)).filter(|&r| r != x));
+                let pat = self.u.applications_reduced(pat);
                 if self.missing_captures(pat, binder, names.len()) {
                     return Spec::Unsupported;
                 }

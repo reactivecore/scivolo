@@ -148,7 +148,7 @@ impl Typer<'_> {
 
 /// Whether child `c` of sealed class `parent` is neither anonymous nor local to a term the
 /// parent is not (dotty's `isInaccessibleChildOf`).
-fn is_accessible_child(u: &Universe, c: SymbolId, parent: SymbolId) -> bool {
+pub fn is_accessible_child(u: &Universe, c: SymbolId, parent: SymbolId) -> bool {
     let is_type = |s: SymbolId| u.symbol(s).kind.is_type() && u.symbol(s).kind != Kind::Package;
     let owner = |s: SymbolId| u.symbol(s).owner;
     let mut base = owner(parent);

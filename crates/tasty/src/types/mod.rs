@@ -5,6 +5,7 @@ mod annotation_trees;
 mod decode;
 mod flexible;
 mod map;
+mod met_bounds;
 mod name_table;
 mod narrowing;
 mod overriders;

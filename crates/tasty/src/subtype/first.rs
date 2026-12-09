@@ -126,13 +126,14 @@ impl Cmp<'_> {
     }
 
     /// `v <: b` for variable `a = v` without instance: through its upper bound, else by
-    /// constraining it.
+    /// constraining it unless `b` was reached through a lower bound on the right (dotty's
+    /// `compareTypeParamRef` on the left).
     fn var_below(&mut self, a: TypeId, v: VarId, b: TypeId) -> bool {
         let (_, hi) = self.vars.bounds(v);
         if self.recur_frozen(hi, b) {
             return true;
         }
-        match self.can_constrain(v) {
+        match self.can_constrain(v) && !self.approx.high {
             false => self.third_try(a, b),
             true => self.vars.add_upper(self.u, v, b),
         }

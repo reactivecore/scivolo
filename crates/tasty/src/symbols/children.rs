@@ -33,6 +33,41 @@ impl Universe {
         children.reverse();
         Some(children)
     }
+
+    /// Records the children of sealed class `c` defined in source: classes, objects by their
+    /// values, enum cases, `c` itself for an anonymous or local child (dotty's `Child` annotations).
+    pub fn set_source_children(&mut self, c: SymbolId, children: Vec<SymbolId>) {
+        self.source_children.insert(c, children);
+    }
+
+    /// Adds `child`, found after the children of source class `c` were recorded, to them, `c`
+    /// itself only once; `Some(true)` if a proof of disjointness used them already (dotty's
+    /// `ChildrenQueried`), `None` if none were recorded.
+    pub fn add_source_child(&mut self, c: SymbolId, child: SymbolId) -> Option<bool> {
+        let children = self.source_children.get_mut(&c)?;
+        if !children.contains(&child) {
+            children.push(child);
+        }
+        Some(child != c && self.children_queried.contains(&c))
+    }
+
+    /// Tells whether the children of class `c` are known: recorded if it is defined in source,
+    /// else in its TASTy.
+    pub fn knows_children(&self, c: SymbolId) -> bool {
+        self.source_children.contains_key(&c) || self.symbol(c).tree.is_some()
+    }
+
+    /// Lists the children of sealed class `c`, from its TASTy or as the typer recorded them, as
+    /// symbols: classes, objects' and enum cases' values, `c` itself for an anonymous child; marks
+    /// them used. `None` if they are unknown.
+    pub fn queried_children(&mut self, c: SymbolId) -> Option<Vec<SymbolId>> {
+        if let Some(children) = self.source_children.get(&c).cloned() {
+            self.children_queried.insert(c);
+            return Some(children);
+        }
+        let types = self.decoded_children(c)?;
+        types.into_iter().map(|t| self.sym_of(t).or_else(|| self.resolve_ref(t))).collect()
+    }
 }
 
 /// The first type argument of the constructor call at `id`, `@Child[C]()`.
