@@ -483,6 +483,9 @@ fn sealed_classes_decompose_in_disjointness() {
         format!(
             "object R4 {{ sealed trait Z; sealed trait S[n]; {m}; object O {{ class Zc extends Z, S[Int] }} }}"
         ),
+        format!(
+            "object R5 {{ sealed trait Z; sealed trait S[n]; {m}; object O {{ case object Sc extends S[Int] }} }}"
+        ),
     ];
     let mut errors = Vec::new();
     for text in &rejected {
@@ -490,7 +493,12 @@ fn sealed_classes_decompose_in_disjointness() {
         assert!(typed.as_ref().is_err_and(|e| e.starts_with("type errors")), "{text}: {typed:?}");
         errors.push(typed.unwrap_err());
     }
-    assert!(errors[3].contains("children of S were already queried before Zc"), "{}", errors[3]);
+    assert!(errors[3].contains("children of trait S were already queried before class Zc"), "{}", errors[3]);
+    assert!(
+        errors[4].contains("children of trait S were already queried before object Sc was"),
+        "{}",
+        errors[4]
+    );
 }
 
 /// Named patterns selecting from the match type a generic `unapply` gives are refused: dotty

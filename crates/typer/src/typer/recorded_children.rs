@@ -74,7 +74,7 @@ impl Typer<'_> {
                 false => parent,
             };
             if self.u.add_source_child(parent, child) == Some(true) {
-                let (p, c) = (self.u.symbol(parent).name.clone(), self.u.symbol(cls).name.clone());
+                let (p, c) = (self.syms.described(self.u, parent), self.syms.described(self.u, cls));
                 let msg = format!(
                     "children of {p} were already queried before {c} was discovered.\n\
                      As a remedy, you could move {c} on the same nesting level as {p}."
