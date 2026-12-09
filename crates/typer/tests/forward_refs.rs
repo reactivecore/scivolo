@@ -81,8 +81,8 @@ const CASES: &[(&str, bool)] = &[
         true,
     ),
     (
-        "def f = { sealed trait K; object K { def ordinal(x: Any): Int = 7 }; case class K1() extends K
-         val z = 1; case class K2() extends K; K.ordinal(K2()) }",
+        "def f = { sealed trait K; object K { def ordinal(x: K, y: Int): Int = 7 }; case class K1() extends K
+         val z = 1; case class K2() extends K; K.ordinal(K2(), 1) }",
         true,
     ),
 ];
