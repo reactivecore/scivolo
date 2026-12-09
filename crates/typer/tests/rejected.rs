@@ -4840,3 +4840,40 @@ fn overloaded_extension_unapply_beside_unapply_seq_is_refused() {
             + test)],
     );
 }
+
+/// A companion object that becomes its class's mirror keeps a `fromProduct` or `ordinal` it has
+/// or inherits, which must override the mirror's with a compatible type (#807).
+#[test]
+fn companion_mirror_methods_override_the_mirrors() {
+    let incompatible = "has incompatible type";
+    check(
+        &[
+            (
+                "trait B[T] { def fromProduct(p: T): Any = \"B\" }\ncase class C(a: Int)\nobject C extends B[Product]\n",
+                incompatible,
+            ),
+            ("case class C(a: Int)\nobject C { def fromProduct(p: Product): Any = \"x\" }\n", incompatible),
+            (
+                "trait B[T] { def ordinal(x: T): Long = 9 }\nsealed trait K\nobject K extends B[K]\n\
+                 case class K1() extends K\n",
+                incompatible,
+            ),
+            (
+                "sealed trait K\nobject K { def ordinal(x: K): String = \"s\" }\ncase class K1() extends K\n",
+                incompatible,
+            ),
+            (
+                "trait B[T] { def fromProduct(p: T): Any = \"B\" }\n\
+                 def f = { case class C(a: Int); object C extends B[Product]; C(1) }\n",
+                incompatible,
+            ),
+        ],
+        &[
+            "case class C(a: Int)\nobject C { def fromProduct(p: Product): C = C(7) }\n",
+            "trait B[T] { def ordinal(x: T): Int = 9 }\nsealed trait K\nobject K extends B[K]\n\
+             case class K1() extends K\n",
+            "trait B { def fromProduct(p: Any): Any = 1 }\ncase class C(a: Int)\nobject C extends B\n",
+            "sealed trait K\nobject K { def ordinal(x: K): String = \"s\" }\ncase class K1() extends K\nclass K2 extends K\n",
+        ],
+    );
+}

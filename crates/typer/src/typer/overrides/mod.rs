@@ -14,6 +14,7 @@ mod inherited_overrides;
 mod inherited_pairs;
 mod inherited_types;
 mod member_overrides;
+mod mirror_overrides;
 mod name_clashes;
 mod override_kinds;
 mod overrides_nothing;

@@ -8,6 +8,7 @@
 mod anonymous;
 mod child_prefixes;
 mod children;
+mod companion;
 mod failure;
 mod formal;
 mod product;
