@@ -3,11 +3,12 @@
 //! The unreachable-case warnings of typed patterns (dotty's `SpaceEngine.checkReachability`) on
 //! spaces that are unions of types.
 
+mod products;
 mod projection;
 
 use super::Typer;
 use crate::tpd::{TNodeId, Tree as T};
-use projection::Projected;
+use projection::{Prod, Projected};
 use syntax::ast::tree::MatchKind;
 use syntax::diag::{Diagnostic, Diagnostics, ErrorMessageId, Level, Message, MessageId, Phase};
 use tasty::{Type, TypeId};
@@ -32,9 +33,11 @@ fn only_null_case() -> Message {
 }
 
 /// What the earlier cases without guards cover (dotty's `prevs`).
-struct Prev {
-    /// The values of the selector's type each typed or wildcard case covers.
+pub struct Prev {
+    /// The values of the selector's type each typed, literal or wildcard case covers.
     types: Vec<TypeId>,
+    /// The extractor patterns of the cases, as far as they match the selector's type.
+    prods: Vec<Prod>,
     /// A wildcard or `null` case covers `null`.
     null: bool,
     /// The unreachable-but-for-null warning was reported (dotty's `hadNullOnly`).
@@ -43,15 +46,19 @@ struct Prev {
 
 impl Typer<'_> {
     /// Warns that a case of a match on `sel` of type `sel_tpe` is unreachable if its typed pattern
-    /// `case x: T`, its stable identifier pattern or its alternatives of those match no value of
-    /// the selector's type or only values that earlier cases without guards match (dotty's
-    /// `checkReachability`), as `case c: Cell[Int]` after `case c: Cell[Any]`, `case E.B` or
-    /// `case E.B | E.C` on `E.A`, or a second `case K.x`, and drops the
-    /// unchecked warnings at its pattern. A selector naming an object or enum case keeps its
-    /// singleton type, nullable as its class is. A case matching no
-    /// value is reported once a later case is reachable. Other patterns are not checked and
-    /// count as matching nothing, but a wildcard or variable as matching all; matches on an
-    /// `@unchecked` selector and inline matches are not checked.
+    /// `case x: T`, its literal, its stable identifier pattern or its alternatives of those match
+    /// no value of the selector's type or only values that earlier cases without guards or
+    /// sub-cases match (dotty's `checkReachability`), as `case c: Cell[Int]` after
+    /// `case c: Cell[Any]`, `case E.B` or `case E.B | E.C` on `E.A`, a second `case K.x` or
+    /// `case 1`, or `case _` after `case true` and `case false`, and drops the unchecked warnings
+    /// at its pattern. An extractor pattern is unreachable if an earlier typed case of its type
+    /// or one earlier extractor pattern of the same `unapply` covers it, as a second
+    /// `case Some(_: List[Int])`; one whose type is disjoint from the selector's is not checked.
+    /// A selector naming an object or enum case keeps its singleton type, nullable as its class
+    /// is. A case matching no value is reported once a later case is reachable. Other patterns,
+    /// `unapplySeq` ones included, are not checked and count as matching nothing, but a wildcard
+    /// or variable as matching all; matches on an `@unchecked` selector and inline matches are not
+    /// checked.
     pub fn check_reachability(&mut self, sel: TNodeId, sel_tpe: TypeId, cases: &[TNodeId], kind: MatchKind) {
         if kind == MatchKind::Inline || self.is_unchecked_selector(sel) {
             return;
@@ -62,39 +69,46 @@ impl Typer<'_> {
         let target = self.dealiased(underlying);
         let widened = self.dealiased(widened);
         let nullable = self.is_nullable_selector(widened);
-        let mut prev = Prev { types: Vec::new(), null: false, had_null_only: false };
+        let mut prev = Prev { types: Vec::new(), prods: Vec::new(), null: false, had_null_only: false };
         let mut deferred: Vec<TNodeId> = Vec::new();
         for &c in cases {
-            let T::CaseDef { pat, guard, .. } = *self.tpd.tree(c) else { continue };
-            let curr = match self.case_projection(pat) {
-                Projected::Typed(t) => t,
+            let T::CaseDef { pat, guard, body } = *self.tpd.tree(c) else { continue };
+            let partial =
+                guard.is_some() || matches!(self.tpd.tree(body), T::Match { kind: MatchKind::Sub, .. });
+            let covered = match self.case_projection(pat) {
+                Projected::Typed(t) => self.covered(t, target).map(Projected::Typed),
+                Projected::Prod(p) => match self.covered_product(p, target) {
+                    Some(p) => Some(Projected::Prod(p)),
+                    None => continue,
+                },
                 Projected::Wildcard => {
                     deferred.drain(..).for_each(|d| self.warn_unreachable(d, unreachable_case()));
                     self.check_wildcard_case(pat, target, nullable, &mut prev);
-                    if guard.is_none() {
+                    if !partial {
                         prev.types.push(target);
                         prev.null = true;
                     }
                     continue;
                 }
                 Projected::Null => {
-                    prev.null |= guard.is_none();
+                    prev.null |= !partial;
                     continue;
                 }
                 Projected::Other => continue,
             };
 
-            let covered = self.covered(curr, target);
-            if prev.types.is_empty() && covered.is_none() {
+            if prev.types.is_empty() && prev.prods.is_empty() && covered.is_none() {
                 deferred.push(pat);
                 continue;
             }
             deferred.drain(..).for_each(|d| self.warn_unreachable(d, unreachable_case()));
-            if covered.is_none_or(|k| self.is_covered_by(k, &prev.types)) {
+            if covered.as_ref().is_none_or(|k| self.is_space_covered(k, &prev)) {
                 self.warn_unreachable(pat, unreachable_case());
             }
-            if let (None, Some(k)) = (guard, covered) {
-                prev.types.push(k);
+            match covered {
+                Some(Projected::Typed(k)) if !partial => prev.types.push(k),
+                Some(Projected::Prod(p)) if !partial => prev.prods.push(p),
+                _ => {}
             }
         }
     }
@@ -160,7 +174,7 @@ impl Typer<'_> {
         let dealiased = self.dealiased(k);
         match *self.u.ty(dealiased) {
             Type::Or(a, b, _) => self.is_covered_by(a, prevs) && self.is_covered_by(b, prevs),
-            _ => false,
+            _ => self.is_boolean_covered(dealiased, prevs),
         }
     }
 
@@ -175,7 +189,8 @@ impl Typer<'_> {
         self.late.erasure.items.retain(|d| d.level != Level::Warning || !within(d));
         let items = &self.late.erasure.items;
         let at = items.iter().position(within).unwrap_or(items.len());
-        let point = if matches!(self.tpd.tree(pat), T::Select { .. }) { span.point() } else { start };
+        let at_point = matches!(self.tpd.tree(pat), T::Select { .. } | T::UnApply { .. });
+        let point = if at_point { span.point() } else { start };
         let mut warning = Diagnostics::default();
         warning.warning_at(start, end, point, message);
         warning.items.iter_mut().for_each(|d| d.phase = Phase::PatternMatcher);

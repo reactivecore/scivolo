@@ -3819,6 +3819,115 @@ fn repeated_stable_identifiers_and_disjoint_alternatives_are_unreachable() {
     }
 }
 
+/// The lines and columns (from 0) of the positions of the diagnostics of typing `text` alone with
+/// code `code`, those of `level`, and their messages; none without the library.
+fn points(text: &str, level: syntax::diag::Level, code: u16) -> Option<Vec<(usize, usize, String)>> {
+    let diags = match typed_unit(text, Units::errors_first())? {
+        Ok(typed) => typed.diags,
+        Err(Fallback::Errors(d)) => d,
+        Err(Fallback::Unsupported { what, .. }) => panic!("unsupported {what} in {text}"),
+    };
+    let point = |d: &syntax::diag::Diagnostic| {
+        let at = d.offset.unwrap_or(d.start) as usize;
+        let line_start = text[..at].rfind('\n').map_or(0, |n| n + 1);
+        (text[..at].matches('\n').count() + 1, at - line_start, d.message.clone())
+    };
+    let coded = |d: &&syntax::diag::Diagnostic| d.id.map_or(0, |id| id.code.number()) == code;
+    Some(diags.items.iter().filter(|d| d.level == level).filter(coded).map(point).collect())
+}
+
+/// Cases after a wildcard, repeated literals, extractor patterns whose arguments an earlier one
+/// of the same `unapply` covers, extractor patterns after a typed case of their type and a
+/// wildcard after `true` and `false` are E030 warnings at dotty's positions, an extractor pattern
+/// without a type test at its `(`; cases with guards or sub-cases cover nothing, literals of
+/// other types and narrower argument patterns before wider ones warn not.
+#[test]
+fn literals_and_extractor_patterns_are_unreachable() {
+    let cases: [(&str, &[(usize, usize)]); 15] = [
+        (
+            "import scala.language.experimental.subCases\ndef s(x: Option[Option[Int]]) = x match\n  \
+             case Some(y) if y match case Some(1) => 1\n  case Some(z) => 2\n  case None => 3\n",
+            &[],
+        ),
+        ("def a(x: Int) = x match\n  case _ => 1\n  case 2 => 2\n", &[(3, 7)]),
+        ("def b(x: Int) = x match\n  case 1 => 1\n  case 1 => 2\n  case _ => 3\n", &[(3, 7)]),
+        ("def c(x: Any) = x match\n  case 1 => 1\n  case 1.0 => 2\n  case 1L => 3\n  case _ => 4\n", &[]),
+        ("def d = 1 match\n  case 2 => 1\n  case 1 => 2\n", &[]),
+        (
+            "def e(x: Option[Any]) = x match\n  case Some(_: List[Int]) => 1\n  case Some(_: List[Int]) => 2\n  \
+             case _ => 3\n",
+            &[(3, 7)],
+        ),
+        (
+            "def f(x: Option[Int]) = x match\n  case Some(_) => 1\n  case Some(2) => 2\n  case None => 3\n",
+            &[(3, 7)],
+        ),
+        (
+            "def g(x: Option[Int]) = x match\n  case Some(2) => 1\n  case Some(_) => 2\n  case None => 3\n",
+            &[],
+        ),
+        (
+            "case class P(a: Int, b: String)\ndef h(x: P) = x match\n  case P(1, _) => 1\n  case P(1, \"a\") => 2\n  \
+             case P(_, _) => 3\n",
+            &[(4, 8)],
+        ),
+        (
+            "object Ex { def unapply(x: Any): Option[Int] = None }\ndef i(x: Any) = x match\n  case Ex(1) => 1\n  \
+             case Ex(1) => 2\n  case _ => 3\n",
+            &[(4, 9)],
+        ),
+        (
+            "def j(x: Any) = x match\n  case _: Option[?] => 1\n  case Some(1) => 2\n  case _ => 3\n",
+            &[(3, 7)],
+        ),
+        (
+            "def k(x: Option[Int]) = x match\n  case Some(1) if x.nonEmpty => 1\n  case Some(1) => 2\n  case _ => 3\n",
+            &[],
+        ),
+        (
+            "def l(x: (Int, Int)) = x match\n  case (1, _) => 1\n  case (1, 2) => 2\n  case _ => 3\n",
+            &[(3, 7)],
+        ),
+        ("def m(b: Boolean) = b match\n  case true => 1\n  case false => 2\n  case _ => 3\n", &[(4, 7)]),
+        ("def n(x: Long) = x match\n  case 1 => 1\n  case 1L => 2\n  case _ => 3\n", &[(3, 7)]),
+    ];
+    for (text, expected) in cases {
+        let Some(got) = points(text, syntax::diag::Level::Warning, 30) else { return };
+        let got: Vec<(usize, usize)> = got.into_iter().map(|(l, c, _)| (l, c)).collect();
+        assert_eq!(got, expected, "{text}");
+    }
+}
+
+/// A case of another enum value than the selector's, named by an imported identifier, is an E030
+/// warning (#649).
+#[test]
+fn imported_enum_value_cases_are_unreachable() {
+    let text = "enum E { case A, B }\nimport E.*\ndef z = A match { case A => 1; case B => 2 }\n";
+    let Some(got) = points(text, syntax::diag::Level::Warning, 30) else { return };
+    assert_eq!(got, [(3, 36, "Unreachable case".to_owned())]);
+}
+
+/// An `int` or `long` `/` or `%` of `scala.compiletime.ops` by zero is dotty's error `/ by zero`
+/// at the operation's type tree: an infix one at its operator, an applied alias at its start,
+/// and only the innermost of nested ones.
+#[test]
+fn compiletime_division_by_zero_is_an_error() {
+    let ops = "import scala.compiletime.ops.int.*\nimport scala.compiletime.ops.long\n";
+    let cases: [(&str, (usize, usize)); 6] = [
+        ("val x: 1 / 0 = ???\n", (3, 9)),
+        ("type T = 3 % 0\n", (3, 11)),
+        ("type L = long./[1L, 0L]\n", (3, 9)),
+        ("type F[N <: Int] = N / 0\nval a: F[2] = ???\n", (4, 7)),
+        ("val c: 1 + (2 / 0) = ???\n", (3, 14)),
+        ("def d = compiletime.constValue[4 % 0]\n", (3, 33)),
+    ];
+    for (code, (line, column)) in cases {
+        let text = format!("{ops}{code}");
+        let Some(got) = points(&text, syntax::diag::Level::Error, 0) else { return };
+        assert_eq!(got, [(line, column, "/ by zero".to_owned())], "{code}");
+    }
+}
+
 /// Overriding a `val` parameter of a library class is a warning, an error under `-source future`;
 /// a parameter forwarded to it is neither, one without `override` is not supported.
 #[test]
