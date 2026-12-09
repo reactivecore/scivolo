@@ -64,6 +64,22 @@ const CASES: &[(&str, bool)] = &[
          val z = 1; case class K2() extends K; mk(K2()) }",
         false,
     ),
+    (
+        "def f = { sealed trait K; object K { def ordinal(x: K): Int = 7 }; case class K1() extends K
+         val z = 1; case class K2() extends K; K.ordinal(K2()) }",
+        false,
+    ),
+    (
+        "trait B[T] { def ordinal(x: T): Int = 9 }
+         def f = { sealed trait K; object K extends B[K]; case class K1() extends K
+         val z = 1; case class K2() extends K; K.ordinal(K2()) }",
+        false,
+    ),
+    (
+        "def f = { sealed trait K; object K { def ordinal(x: Any): Int = 7 }; case class K1() extends K
+         val z = 1; case class K2() extends K; K.ordinal(K2()) }",
+        true,
+    ),
 ];
 
 #[test]

@@ -1,5 +1,6 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Synthesizer.scala
+//   compiler/src/dotty/tools/dotc/transform/SyntheticMembers.scala
 //! Sum mirrors of sealed classes and enums (dotty's `sumMirror`): the companion or an anonymous
 //! class, cast to the mirror type.
 
@@ -13,8 +14,9 @@ use crate::defn::MIRROR_SUM;
 use crate::tpd::TNodeId;
 use crate::typer::paths::MAX_PATH_DEPTH;
 use crate::typer::{Refusal, Typer};
+use names::nme;
 use tasty::tags::{CASE, ENUM, SEALED};
-use tasty::{SymbolId, Type, TypeId, Universe};
+use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl MirrorSynthesis {
     /// Synthesizes the mirror of a sealed trait, sealed abstract class or enum whose children
@@ -97,12 +99,13 @@ impl Typer<'_> {
     /// Lists the children of the sealed class whose companion object has class `module_class`
     /// defined in source, if the object becomes its sum mirror with an `ordinal` that names them
     /// (dotty's `SyntheticMembers.addMirrorSupport`): not a case object, of a sealed class other
-    /// than an enum that is a generic sum seen from the object. Empty for another class.
+    /// than an enum that is a generic sum seen from the object, without an `ordinal` of its own. Empty
+    /// for another class.
     pub fn companion_ordinal_children(&mut self, module_class: SymbolId) -> Vec<SymbolId> {
         let Some(linked) = self.u.companion_class(module_class) else { return Vec::new() };
         let flags = self.u.symbol(linked).flags;
         let served = sum_companion(self, linked).and_then(|m| self.u.module_class(m)) == Some(module_class);
-        if !flags.has(SEALED) || flags.has(ENUM) || !served {
+        if !flags.has(SEALED) || flags.has(ENUM) || !served || has_ordinal(self.u, module_class, linked) {
             return Vec::new();
         }
         let site = MirrorSite { owner: module_class, pre: None, companion: true };
@@ -111,6 +114,24 @@ impl Typer<'_> {
             _ => Vec::new(),
         }
     }
+}
+
+/// Whether object class `module_class` has or inherits a concrete `ordinal` taking a value of
+/// sealed class `sealed`, which it keeps instead of a synthesized one (dotty's `existingDef`).
+fn has_ordinal(u: &mut Universe, module_class: SymbolId, sealed: SymbolId) -> bool {
+    let this = u.this_type(module_class);
+    let bases = u.linearization(module_class);
+    let ordinals: Vec<SymbolId> = bases.into_iter().flat_map(|b| u.decls_named(b, nme::ORDINAL)).collect();
+    ordinals.into_iter().any(|m| {
+        let concrete = match u.symbol(m).tree.is_some() {
+            true => u.body(m).is_some(),
+            false => !u.is_deferred(m),
+        };
+        let info = u.member_info(this, m);
+        let params = u.param_clauses(info);
+        let [(_, ps)] = params.as_slice() else { return false };
+        concrete && u.symbol(m).kind == Kind::Def && ps.len() == 1 && u.class_symbol(ps[0]) == Some(sealed)
+    })
 }
 
 /// Whether `p` refers to an object whose class is not `owner`, or is the `this` of a subclass of
