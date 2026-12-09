@@ -7,6 +7,7 @@ mod case_vars;
 mod concrete;
 mod disjoint;
 mod disjoint_args;
+mod disjoint_classes;
 mod float_folds;
 mod folds;
 mod legacy;

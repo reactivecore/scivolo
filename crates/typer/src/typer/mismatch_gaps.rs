@@ -8,9 +8,9 @@ use tasty::{Kind, Type, TypeId};
 impl Typer<'_> {
     /// Checks whether `found` or `pt` holds a type whose conformance the typer decides with less
     /// than dotty:
-    /// - `pt` a match type stuck at a case where the scrutinee's or the pattern's class is sealed,
-    ///   as `M[S[N]]` at `case Z => …` with `sealed trait Z`: dotty decides the disjointness by
-    ///   the class's children;
+    /// - `pt` a match type stuck at a case where the scrutinee's or the pattern's class is sealed
+    ///   and its children are not recorded yet, as `M[S[N]]` at `case Z => …` with
+    ///   `sealed trait Z` typed later in another scope: dotty decides the disjointness by them;
     /// - a type member selected on a path of an intersection type, as `vi.A` of
     ///   `vi: IntV & c.type`, whose infos dotty intersects;
     /// - a closure against a dependent function type, a parameter against a skolem of its type,
@@ -67,7 +67,9 @@ impl Typer<'_> {
         let Type::MatchCase(pat, _) = *self.u.ty(case) else { return false };
         [stuck.scrutinee, pat].into_iter().any(|t| {
             let tycon = self.u.applied(t).map_or(t, |(tycon, _)| tycon);
-            self.u.class_symbol(tycon).is_some_and(|c| self.u.symbol(c).flags.has(SEALED))
+            self.u
+                .class_symbol(tycon)
+                .is_some_and(|c| self.u.symbol(c).flags.has(SEALED) && !self.u.knows_children(c))
         })
     }
 

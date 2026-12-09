@@ -74,6 +74,8 @@ impl Universe {
             refining: Vec::new(),
             wildcard_aliasing: Vec::new(),
             completing_parents: Vec::new(),
+            source_children: Default::default(),
+            children_queried: Default::default(),
         };
         let root = u.define(Symbol {
             name: String::new(),

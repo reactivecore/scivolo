@@ -1,5 +1,5 @@
 //! Match types that stay unreduced as dotty keeps them, by a case whose pattern tests for a class
-//! that strictly derives from the scrutinee's class.
+//! that strictly derives from the scrutinee's class, or by no case matching.
 
 use super::super::{Cmp, NoVars};
 use super::reduce::Outcome;
@@ -17,7 +17,8 @@ impl Universe {
     /// Whether match type `t` does not reduce for certain: its cases before one are disjoint from
     /// the scrutinee, which neither matches that one nor is disjoint from it since the pattern's
     /// class strictly derives from the scrutinee's, as `Tuple.Zip[Tuple, Tuple]` at
-    /// `case (h1 *: t1, h2 *: t2)`. Only under the rules from Scala 3.4.
+    /// `case (h1 *: t1, h2 *: t2)`; or all its cases are disjoint from the scrutinee, as
+    /// `M[Boolean]` with only `case Int` (dotty's `NoMatches`). Only under the rules from Scala 3.4.
     pub fn certainly_stuck(&mut self, t: TypeId) -> bool {
         Cmp::new(self, &mut NoVars).certainly_stuck(t)
     }
@@ -41,7 +42,7 @@ impl Cmp<'_> {
         let scrutinee = self.fixed(scrutinee);
         let scrut = self.normal(scrutinee);
         let cases = self.u.types_of(cases).to_vec();
-        let mut stuck = false;
+        let mut stuck = true;
         for case in cases {
             let (outcome, pattern) = match self.analyze(case) {
                 Spec::Specced(s) => {
@@ -49,15 +50,13 @@ impl Cmp<'_> {
                     (self.match_specced(scrut, &s), Some((s.pattern, bounded)))
                 }
                 Spec::SubTypeTest(pat, body) => (self.match_sub_type_test(scrut, pat, body), None),
-                Spec::Legacy(_) | Spec::Unsupported => break,
+                Spec::Legacy(_) | Spec::Unsupported => (Outcome::Stuck, None),
             };
-            match (outcome, pattern) {
+            stuck = match (outcome, pattern) {
                 (Outcome::Disjoint, _) => continue,
-                (Outcome::Stuck, Some((pattern, pat))) => {
-                    stuck = self.stuck_at(scrut, &pattern, pat, MAX_TYPE_TESTS)
-                }
-                _ => {}
-            }
+                (Outcome::Stuck, Some((pattern, pat))) => self.stuck_at(scrut, &pattern, pat, MAX_TYPE_TESTS),
+                _ => false,
+            };
             break;
         }
 

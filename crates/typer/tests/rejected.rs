@@ -4351,6 +4351,32 @@ def f[R >: Nothing](env: TypeMap[R], m: TypeMap[Int]): TypeMap[Int & R] = m.unio
     );
 }
 
+/// A comparison with the lower bound of a type parameter (`R >: Null`) does not constrain a type
+/// variable on its left (#780); a constructor variable is constrained in a comparison of its own
+/// after a singleton was widened (`20519.scala`, `i8067.scala` of dotty's `tests/pos`).
+#[test]
+fn lower_bounds_of_parameters_constrain_no_variable() {
+    check(
+        &[],
+        &[
+            "trait TypeMap[+A]:
+  def union[B](that: TypeMap[B]): TypeMap[A & B] = ???
+def f[R >: Null](env: TypeMap[R], m: TypeMap[Int]): TypeMap[Int & R] = m.union(env)\n",
+            "class Box[T](val value: T)
+def boo[F[_], A](e: F[Box[A]]): F[A] = ???
+type Result[G[_], B] = G[Box[B]]
+def main =
+  val b: Result[Option, Int] = ???
+  val c = boo(b)
+  c: Option[Int]\n",
+            "trait Tc[F[_]]
+type OfString[G[_]] = G[String]
+def foo[A[_]](fs: A[String])(implicit f: Tc[A]): A[String] = ???
+def bar[B[_]](fs: OfString[B]): B[String] = foo(fs)(new Tc[B] {})\n",
+        ],
+    );
+}
+
 /// An anonymous class without parents takes a refined expected type as its parent, its
 /// refinements as members under `experimental.modularity` (`typeclasses.scala` of dotty's
 /// `tests/pos`).
