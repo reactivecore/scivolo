@@ -185,29 +185,30 @@ fn own_name(l: &Lower, class: SymbolId) -> String {
 
 /// The implementation of `sym` other than `sym` that `class` has or inherits (dotty's
 /// `existingDef`): the first concrete method or value of its name and erased parameters, seen
-/// from `class`, in its linearization; a concrete one after an abstract `sym` too, none after a
-/// concrete `sym` of a parent.
+/// from `class`, in its linearization that no abstract one of a subclass overrides, as
+/// `def toString: String` in `abstract class Z extends A` does `A`'s; none if that is a
+/// concrete `sym` of a parent. A `sym` of `class` itself is not counted.
 pub fn existing_def(l: &mut Lower, class: SymbolId, sym: SymbolId) -> Option<SymbolId> {
     let name = l.u.symbol(sym).name.clone();
     let this = l.u.this_type(class);
     let params = l.u.erased_method(sym).0;
     let own = l.u.symbol(sym).owner == Some(class);
+    let mut abstract_in = Vec::new();
     for base in l.u.linearization(class) {
         for other in l.u.decls_named(base, &name) {
             let member = matches!(l.u.symbol(other).kind, Kind::Def | Kind::Val);
-            if !member || l.u.erased_member_params(this, other) != params {
+            if !member || other == sym && own || l.u.erased_member_params(this, other) != params {
                 continue;
             }
-            let concrete = super::mixin::has_body(l, other);
-            if other == sym {
-                if concrete && !own {
-                    return None;
-                }
+
+            if !super::mixin::has_body(l, other) {
+                abstract_in.push(base);
                 continue;
             }
-            if concrete {
-                return Some(other);
+            if abstract_in.iter().any(|&a| l.u.derives_from(a, base)) {
+                continue;
             }
+            return (other != sym).then_some(other);
         }
     }
     None

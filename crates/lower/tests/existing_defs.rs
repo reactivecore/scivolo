@@ -1,5 +1,6 @@
 //! A synthetic member is not added where a class inherits a concrete one of the same signature
-//! seen from the class, as `x: T` of a `Base[T]` member in a subclass of `Base[Int]` (#805).
+//! seen from the class, as `x: T` of a `Base[T]` member in a subclass of `Base[Int]` (#805),
+//! and is added where an abstract override in a parent hides the concrete one.
 
 mod snippet;
 
@@ -9,7 +10,10 @@ const SOURCE: &str = "trait Base[T] { def productElement(n: T): Any = \"B\"; def
 case class C(a: Int) extends Base[Int]
 sealed trait K
 object K extends Base[K]
-case class K1() extends K";
+case class K1() extends K
+abstract class A { override def toString: String = \"A\" }
+abstract class Z extends A { override def toString: String }
+case class Y(a: Int) extends Z";
 
 /// Finds the definition in `dump` whose header starts with `header`, up to its closing brace.
 fn def_text<'a>(dump: &'a str, header: &str) -> Option<&'a str> {
@@ -26,4 +30,10 @@ fn inherited_generic_members_are_kept() {
     let Some(companion) = lowered(SOURCE, "K$") else { return };
     assert!(companion.contains("def @K$::"), "{companion}");
     assert!(!companion.contains("def @K$::ordinal(K)"), "{companion}");
+}
+
+#[test]
+fn members_an_abstract_override_hides_are_synthesized() {
+    let Some(class) = lowered(SOURCE, "Y") else { return };
+    assert!(class.contains("def @Y::toString"), "{class}");
 }
