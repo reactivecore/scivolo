@@ -14,7 +14,7 @@ use crate::tpd::TNodeId;
 use crate::typer::paths::MAX_PATH_DEPTH;
 use crate::typer::{Refusal, Typer};
 use names::nme;
-use tasty::tags::CASE;
+use tasty::tags::{CASE, ENUM};
 use tasty::{SymbolId, Type, TypeId, Universe};
 
 impl MirrorSynthesis {
@@ -98,9 +98,10 @@ impl Typer<'_> {
     /// Lists the children of the sealed class whose companion object has class `module_class`
     /// defined in source, if the object becomes its sum mirror with an `ordinal` that names them
     /// (dotty's `SyntheticMembers.addMirrorSupport`), without an `ordinal` of its own. Empty for
-    /// another class.
+    /// another class and an enum, whose `ordinal` names none.
     pub fn companion_ordinal_children(&mut self, module_class: SymbolId) -> Vec<SymbolId> {
-        let Some(mirror) = self.companion_mirror(module_class).filter(|m| m.name == nme::ORDINAL) else {
+        let mirror = self.companion_mirror(module_class).filter(|m| m.name == nme::ORDINAL);
+        let Some(mirror) = mirror.filter(|m| !self.u.symbol(m.linked).flags.has(ENUM)) else {
             return Vec::new();
         };
         if self.existing_mirror_method(module_class, &mirror).is_some() {

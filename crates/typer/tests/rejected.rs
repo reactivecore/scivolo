@@ -4931,3 +4931,27 @@ fn companion_mirror_methods_clash_after_erasure() {
         ],
     );
 }
+
+/// An enum companion's own `ordinal(x: E)` of another result type is an incompatible override of
+/// its mirror's (#811); a generic sealed class's companion's `ordinal(x: K[Int]): Int` clashes
+/// with its mirror's after erasure (#812).
+#[test]
+fn enum_and_generic_companion_ordinals() {
+    check(
+        &[
+            (
+                "enum E { case A, B }\nobject E { def ordinal(x: E): String = \"s\" }\n",
+                "has incompatible type",
+            ),
+            (
+                "sealed trait K[T]\nobject K { def ordinal(x: K[Int]): Int = 9 }\n\
+                 case class K1() extends K[Int]\ncase class K2() extends K[Int]\n",
+                "name clash between defined and inherited member",
+            ),
+        ],
+        &[
+            "enum E { case A, B }\nobject E { def ordinal(x: E): Int = 5 }\n",
+            "enum E { case A, B }\nobject E { def ordinal(x: Int): String = \"i\" }\n",
+        ],
+    );
+}
