@@ -80,6 +80,24 @@ fn check(rejected: &[(&str, &str)], accepted: &[&str]) {
     }
 }
 
+/// A type lambda alias of a match type applied to a skolem in an inferred type reduces with the
+/// skolem's type as its scrutinee, as `Tuple.Union` in `toList` on a value that is not a path
+/// (#794, `16583.scala` of dotty's `tests/pos`).
+#[test]
+fn match_aliases_of_skolems_in_inferred_types() {
+    let union = "def mk[X <: Tuple](x: X): X = x
+        def a[X <: Tuple](x: X): Tuple.Union[X] = { val n = mk[X](x).toList; n.head }";
+    let labels = "import scala.deriving.Mirror
+        import scala.compiletime.constValueTuple
+        inline def names[A](using m: Mirror.Of[A]): List[String] = inline m match
+          case s: Mirror.SumOf[A] => constValueTuple[s.MirroredElemLabels].toList.map(_.toString)";
+    let substituted = "import scala.compiletime.constValueTuple
+        inline def labels[Labels <: Tuple](using ev: Tuple.Union[Labels] <:< String): List[String] =
+          val tmp = constValueTuple[Labels].toList
+          ev.substituteCo(tmp)";
+    check(&[], &[union, labels, substituted]);
+}
+
 #[test]
 fn local_class_vars_in_the_type_of_a_block() {
     check(
@@ -4555,8 +4573,8 @@ def descending2[T](using asc: Ord { type Self = T }): Ord { type Self = T } = ne
 const DOUBTFUL_MISMATCH: &str = "unsupported adaptation dotty may make";
 
 /// Mismatches the typer cannot tell from its own failures are refused, not reported as dotty's
-/// error, from dotty's `tests/pos`: an intersection with `Nothing` (`i4906.scala`), an alias
-/// applied to a wildcard (`16583.scala`), an intersection of type variables (`i19999.scala`),
+/// error, from dotty's `tests/pos`: an intersection with `Nothing` (`i4906.scala`), an
+/// intersection of type variables (`i19999.scala`),
 /// recursive refinements (`i9667.scala`). A ground match type in a type argument reduces as
 /// dotty's (`List[M[List[Int]]]` to `List[String]`).
 #[test]
@@ -4567,10 +4585,6 @@ fn doubtful_mismatches_are_refused() {
   trait TestConstructor2[D] { trait TestConstructor3[E] }
   val v4: (f: TestConstructor2[A]) => (g: f.TestConstructor3[A]) => Unit = {f => ???}
 }\n",
-        "import scala.compiletime.constValueTuple
-inline def labels[Labels <: Tuple](using ev: Tuple.Union[Labels] <:< String): List[String] =
-  val tmp = constValueTuple[Labels].toList
-  ev.substituteCo(tmp)\n",
         "class InIntersection[I, A]
 def derived[A, R0]: InIntersection[A & R0, A] = new InIntersection[A & R0, A]
 var x: InIntersection[Int & String, Int] = derived\n",
