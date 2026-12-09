@@ -4,6 +4,7 @@
 //! types as the elements of that mirror.
 
 use super::MirrorSynthesis;
+use super::why_not::{MirrorSite, why_not_sum};
 use crate::typer::{Refusal, Typer};
 use tasty::tags::CONTRAVARIANT;
 use tasty::{SymbolId, Type, TypeId, TypeVars, Universe};
@@ -20,7 +21,7 @@ impl MirrorSynthesis {
         companion: bool,
         pre: Option<TypeId>,
     ) -> Result<bool, Refusal> {
-        Ok(self.why_not_sum(t, s, companion, pre)?.is_generic())
+        Ok(why_not_sum(t, s, MirrorSite { owner: self.ctx.owner, pre, companion })?.is_generic())
     }
 }
 

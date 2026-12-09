@@ -39,6 +39,52 @@ const CASES: &[(&str, bool)] = &[
          val m = summon[scala.deriving.Mirror.SumOf[K]]; case class K2[A]() extends K; m }",
         false,
     ),
+    (
+        "def f = { sealed trait K; object K; def mk(k: K2): K = k; case class K1() extends K
+         val z = 1; case class K2() extends K; mk(K2()) }",
+        true,
+    ),
+    (
+        "def f = { sealed trait K; object K; def mk(k: K2.type): K = k; case class K1() extends K
+         val z = 1; case object K2 extends K; mk(K2) }",
+        true,
+    ),
+    (
+        "def f = { sealed trait K; object K; def mk(k: K2): K = k; case class K1() extends K
+         val z = 1; class K2 extends K; mk(K2()) }",
+        false,
+    ),
+    (
+        "def f = { sealed trait K; object K; def mk(k: K2[Int]): K = k; case class K1() extends K
+         val z = 1; case class K2[A]() extends K; mk(K2()) }",
+        false,
+    ),
+    (
+        "def f = { sealed trait K; object K; def mk(k: K2): K = k; class K1 extends K
+         val z = 1; case class K2() extends K; mk(K2()) }",
+        false,
+    ),
+    (
+        "def f = { sealed trait K; object K { def ordinal(x: K): Int = 7 }; case class K1() extends K
+         val z = 1; case class K2() extends K; K.ordinal(K2()) }",
+        false,
+    ),
+    (
+        "trait B[T] { def ordinal(x: T): Int = 9 }
+         def f = { sealed trait K; object K extends B[K]; case class K1() extends K
+         val z = 1; case class K2() extends K; K.ordinal(K2()) }",
+        false,
+    ),
+    (
+        "def f = { sealed trait K; object K; case class K1() extends K
+         val z = 1; case class K2() extends K; summon[scala.deriving.Mirror.SumOf[K]].ordinal(K2()) }",
+        true,
+    ),
+    (
+        "def f = { sealed trait K; object K { def ordinal(x: Any): Int = 7 }; case class K1() extends K
+         val z = 1; case class K2() extends K; K.ordinal(K2()) }",
+        true,
+    ),
 ];
 
 #[test]

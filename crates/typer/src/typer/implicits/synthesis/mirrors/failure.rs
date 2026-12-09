@@ -7,7 +7,7 @@ use super::MirrorSynthesis;
 use super::formal::{MirrorFormal, MirrorKind};
 use super::sources::MirrorSource;
 use super::sum::sum_companion;
-use super::why_not::{Why, described};
+use super::why_not::{MirrorSite, Why, described, why_not_product, why_not_sum};
 use crate::ctx::Ctx;
 use crate::typer::Typer;
 use crate::typer::small_tuples::tuple_class_args;
@@ -62,7 +62,7 @@ impl MirrorSynthesis {
         if tuple_class_args(t.u, self.formal.mirrored).is_some_and(|a| !a.is_empty()) {
             return Some(Outcome::Made);
         }
-        Some(match self.why_not_product(t, cls) {
+        Some(match why_not_product(t, cls, self.ctx.owner) {
             Why::Generic => Outcome::Made,
             Why::Not(r) => {
                 Outcome::Failed(format!("{} is not a generic product because {r}", described(t, cls)))
@@ -76,7 +76,8 @@ impl MirrorSynthesis {
         let Some(source) = source else { return self.type_error(t, "sum") };
         let MirrorSource::Class(pre, cls) = *source else { return None };
         let companion = sum_companion(t, cls).is_some();
-        Some(match self.why_not_sum(t, cls, companion, pre).ok()? {
+        let site = MirrorSite { owner: self.ctx.owner, pre, companion };
+        Some(match why_not_sum(t, cls, site).ok()? {
             Why::Generic => Outcome::Made,
             Why::Not(r) => Outcome::Failed(format!("{} is not a generic sum because {r}", described(t, cls))),
             Why::Unworded => Outcome::Unworded,
