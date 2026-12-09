@@ -184,21 +184,28 @@ fn own_name(l: &Lower, class: SymbolId) -> String {
 }
 
 /// The implementation of `sym` other than `sym` that `class` has or inherits (dotty's
-/// `existingDef`): the first concrete method or value of its name and erased parameters in its
-/// linearization.
+/// `existingDef`): the first concrete method or value of its name and erased parameters, seen
+/// from `class`, in its linearization; a concrete one after an abstract `sym` too, none after a
+/// concrete `sym` of a parent.
 pub fn existing_def(l: &mut Lower, class: SymbolId, sym: SymbolId) -> Option<SymbolId> {
     let name = l.u.symbol(sym).name.clone();
+    let this = l.u.this_type(class);
     let params = l.u.erased_method(sym).0;
+    let own = l.u.symbol(sym).owner == Some(class);
     for base in l.u.linearization(class) {
         for other in l.u.decls_named(base, &name) {
             let member = matches!(l.u.symbol(other).kind, Kind::Def | Kind::Val);
-            if !member || l.u.erased_method(other).0 != params {
+            if !member || l.u.erased_member_params(this, other) != params {
                 continue;
             }
+            let concrete = super::mixin::has_body(l, other);
             if other == sym {
-                return None;
+                if concrete && !own {
+                    return None;
+                }
+                continue;
             }
-            if super::mixin::has_body(l, other) {
+            if concrete {
                 return Some(other);
             }
         }
