@@ -505,7 +505,7 @@ fn sealed_classes_decompose_in_disjointness() {
 }
 
 /// A sum mirror sees the children of a sealed class found so far, in the order of their
-/// definitions, and a child found after it is dotty's error (#788).
+/// definitions, and a child found after it is dotty's error, also in a block (#788).
 #[test]
 fn sum_mirrors_query_the_children_found_so_far() {
     let Some(mut u) = universe() else { return };
@@ -532,6 +532,12 @@ fn sum_mirrors_query_the_children_found_so_far() {
              object H4 { sealed trait S; case class B() extends S; object O1 { case class A() extends S } }",
             "S",
             "A",
+        ),
+        (
+            "object H5 { def f(): Int = { sealed trait L; case class L1() extends L
+             val m = summon[Mirror.SumOf[L]]; case class L2() extends L; m.ordinal(L2()) } }",
+            "L",
+            "L2",
         ),
     ];
     for (body, parent, child) in rejected {

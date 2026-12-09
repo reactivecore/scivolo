@@ -16,7 +16,8 @@ use tasty::tags::{ENUM, SEALED};
 impl Typer<'_> {
     /// Records in the universe the children of the sealed classes that statements `stats`, typed
     /// next, define, as dotty's `children` finds them when a match type asks: after completing the
-    /// classes among `stats` and in each sealed class's companion object, the completed classes of
+    /// classes among `stats` and in each sealed class's companion object unless `stats` are a
+    /// block's, the completed classes of
     /// the file with the sealed class as a parent, objects by their values, an enum's cases, the
     /// sealed class itself for an anonymous or local child. A class completed later is added by
     /// `add_late_child`.
@@ -33,13 +34,16 @@ impl Typer<'_> {
             return;
         }
 
-        for &c in &defined {
-            if self.u.is_class(c) {
-                self.complete(c);
+        let in_block = self.u.symbol(sealed[0]).owner.is_some_and(|o| self.u.symbol(o).kind.is_term());
+        if !in_block {
+            for &c in &defined {
+                if self.u.is_class(c) {
+                    self.complete(c);
+                }
             }
-        }
-        for &s in &sealed {
-            self.complete_companion_classes(s);
+            for &s in &sealed {
+                self.complete_companion_classes(s);
+            }
         }
 
         for s in sealed {
