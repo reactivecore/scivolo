@@ -10,8 +10,8 @@ use super::name_clashes::at_run_time;
 use super::override_kinds::report_override_error;
 use crate::defn::MIRRORED_MONO_TYPE;
 use crate::typer::implicits::CompanionMirror;
-use names::nme;
-use tasty::{Kind, SymbolId};
+use names::{name_kinds, nme};
+use tasty::{Erased, Kind, SymbolId};
 
 impl OverrideChecks {
     /// Records the method a companion object that becomes its class's mirror has as the
@@ -38,17 +38,26 @@ impl OverrideChecks {
                 return report_override_error(t, self.site, (d, m), self.span, "has incompatible type");
             }
         }
-        if let Some(what) = self.mirror_clash(t, &mirror, m) {
+        let synthesized = existing.is_none().then(|| synthesized_erasure(t, &mirror));
+        if let Some(what) = self.mirror_clash(t, &mirror, m, synthesized) {
             t.unsupported_at(self.span, what);
         }
     }
 
     /// Why the class may not inherit `m`, the mirror's method, if it may not (E120): one of its
-    /// own or inherited methods has the same run-time name and erased signature and does not
-    /// match `m`, as `ordinal(x: Any)` of `trait O` in `object K extends O` for sealed `K`, or
-    /// `fromProduct(p: P)` of `trait B[P <: Product]` in `object C extends B[Product & Serializable]`.
-    /// The class deriving from the mirror class already has `m` checked as its other members.
-    fn mirror_clash(&self, t: &mut Typer<'_>, mirror: &CompanionMirror, m: SymbolId) -> Option<Refusal> {
+    /// own or inherited methods has the same run-time name and the erased signature of `m` or of
+    /// `synthesized`, the erasure of the method the mirror gets, and does not match `m`, as
+    /// `ordinal(x: Any)` of `trait O` in `object K extends O` for sealed `K`, `ordinal(x: K[Int]):
+    /// Int` in `object K` for sealed `K[T]`, or `fromProduct(p: P)` of `trait B[P <: Product]` in
+    /// `object C extends B[Product & Serializable]`. The class deriving from the mirror class
+    /// already has `m` checked as its other members.
+    fn mirror_clash(
+        &self,
+        t: &mut Typer<'_>,
+        mirror: &CompanionMirror,
+        m: SymbolId,
+        synthesized: Option<ErasedMethod>,
+    ) -> Option<Refusal> {
         if self.bases.contains(&mirror.mirror) {
             return None;
         }
@@ -63,7 +72,9 @@ impl OverrideChecks {
                 }
                 t.complete(d);
                 t.complete_erased_classes(d);
-                if t.u.erased_method(d) == erased && !t.matches_mirror_method(self.cls, mirror, d) {
+                let own = t.u.erased_method(d);
+                let same = own == erased || synthesized.as_ref() == Some(&own);
+                if same && !t.matches_mirror_method(self.cls, mirror, d) {
                     let what = match c == self.cls {
                         true => "name clash between defined and inherited member",
                         false => "name clash between inherited members",
@@ -74,6 +85,18 @@ impl OverrideChecks {
         }
         None
     }
+}
+
+/// The erased parameter types and result type of a method.
+type ErasedMethod = (Vec<Erased>, Erased);
+
+/// Erases the method `mirror` gives the object when it has none: `ordinal(x: K[?]): Int` erases
+/// to `(K)Int`.
+fn synthesized_erasure(t: &mut Typer<'_>, mirror: &CompanionMirror) -> ErasedMethod {
+    let binder = t.u.fresh_binder();
+    let name = t.u.intern_name(&name_kinds::synthetic_param(0));
+    let info = t.u.intern_method(binder, &[(name, mirror.param)], mirror.result, false, false);
+    t.u.erased_method_type(info)
 }
 
 /// Whether object class `module_class` has or inherits a concrete type `MirroredMonoType`, which
