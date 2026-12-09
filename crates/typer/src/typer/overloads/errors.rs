@@ -79,7 +79,7 @@ impl Resolution {
         }) {
             return None;
         }
-        let typed = self.pretyped_args(t, proto, alts).ok()?;
+        let typed = self.pretyped_args(t, proto, &self.members(alts)).ok()?;
         let mut texts = Vec::new();
         for a in typed {
             let tpe = t.tpd.tpe(a?);

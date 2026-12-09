@@ -5,14 +5,14 @@
 //! without parameter types against the parameter types all alternatives agree on (dotty's
 //! `pretypeArgs`, `FunProto.typedArgs`).
 
-use super::Resolution;
 use super::poly_instances::typed_unmapped;
 use super::shapes::{closure_kind, formal_at, unblocked_all, unknown_param_function};
+use super::{Member, Resolution};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use crate::typer::{Pt, Refusal, Typer};
 use syntax::ast::{NodeId, Tree};
-use tasty::{ANY, NOTHING, SymbolId, Type, TypeId};
+use tasty::{ANY, NOTHING, Type, TypeId};
 
 impl Resolution {
     /// Gives the types of the arguments of `proto`, typed once for alternatives `alts`; a
@@ -22,7 +22,7 @@ impl Resolution {
         self,
         t: &mut Typer,
         proto: usize,
-        alts: &[SymbolId],
+        alts: &[Member],
     ) -> Result<Vec<TypeId>, Refusal> {
         let args = self.pretyped_args(t, proto, alts)?;
         let mut arg_types = Vec::new();
@@ -46,7 +46,7 @@ impl Resolution {
         self,
         t: &mut Typer,
         proto: usize,
-        alts: &[SymbolId],
+        alts: &[Member],
     ) -> Result<Vec<Option<TNodeId>>, Refusal> {
         if let Some(typed) = &t.protos[proto].typed {
             return Ok(typed.clone());
@@ -75,7 +75,7 @@ impl Resolution {
         self,
         t: &mut Typer,
         proto: usize,
-        alts: &[SymbolId],
+        alts: &[Member],
     ) -> Result<Vec<Option<TNodeId>>, Refusal> {
         let (args, ctx) = (t.protos[proto].args.clone(), t.protos[proto].ctx);
         let mut typed = Vec::new();
@@ -109,7 +109,7 @@ impl Resolution {
         t: &mut Typer,
         f: NodeId,
         i: usize,
-        alts: &[SymbolId],
+        alts: &[Member],
     ) -> Result<Option<TypeId>, Refusal> {
         let contextual = match t.ast.tree(f) {
             Tree::Function { .. } => closure_kind(t, f)?,
@@ -118,8 +118,8 @@ impl Resolution {
 
         let mut common: Option<Vec<TypeId>> = None;
         let mut partial = false;
-        for &alt in alts {
-            let Some(formal) = formal_at(t, alt, i, self.prefix) else { return Ok(None) };
+        for &(alt, prefix) in alts {
+            let Some(formal) = formal_at(t, alt, i, prefix) else { return Ok(None) };
             let pf = partial_function_arg(t, formal);
             partial |= pf.is_some();
             let ps = pf.map_or_else(|| t.any_function_params(formal), |a| vec![a]);

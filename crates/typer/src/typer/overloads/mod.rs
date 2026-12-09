@@ -81,6 +81,16 @@ pub struct Resolution {
     tupling: bool,
 }
 
+/// An alternative and the type it is a member of, as `apply` of a value's type beside methods.
+pub type Member = (SymbolId, Option<TypeId>);
+
+impl Resolution {
+    /// Pairs each of `alts` with the prefix of the resolution.
+    pub fn members(self, alts: &[SymbolId]) -> Vec<Member> {
+        alts.iter().map(|&a| (a, self.prefix)).collect()
+    }
+}
+
 /// Why an overloaded name denotes no alternative: the construct outside the subset or the error
 /// dotty reports.
 pub struct Unchosen {
