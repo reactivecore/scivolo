@@ -7,12 +7,13 @@ use super::child_prefixes::child_prefix;
 use super::children::child_type;
 use super::formal::MirrorCore;
 use super::sources::MirrorSource;
+use super::why_not::{MirrorSite, Why, why_not_sum};
 use super::{COMPANION_OUTSIDE, MirrorSynthesis, label_pairs};
 use crate::defn::MIRROR_SUM;
 use crate::tpd::TNodeId;
 use crate::typer::paths::MAX_PATH_DEPTH;
 use crate::typer::{Refusal, Typer};
-use tasty::tags::CASE;
+use tasty::tags::{CASE, ENUM, SEALED};
 use tasty::{SymbolId, Type, TypeId, Universe};
 
 impl MirrorSynthesis {
@@ -90,6 +91,26 @@ pub fn sum_companion(t: &mut Typer<'_>, c: SymbolId) -> Option<SymbolId> {
     }
     let sum = t.resolve_full_name(MIRROR_SUM, true)?;
     t.u.derives_from(module_class, sum).then_some(module)
+}
+
+impl Typer<'_> {
+    /// Lists the children of the sealed class whose companion object has class `module_class`
+    /// defined in source, if the object becomes its sum mirror with an `ordinal` that names them
+    /// (dotty's `SyntheticMembers.addMirrorSupport`): not a case object, of a sealed class other
+    /// than an enum that is a generic sum seen from the object. Empty for another class.
+    pub fn companion_ordinal_children(&mut self, module_class: SymbolId) -> Vec<SymbolId> {
+        let Some(linked) = self.u.companion_class(module_class) else { return Vec::new() };
+        let flags = self.u.symbol(linked).flags;
+        let served = sum_companion(self, linked).and_then(|m| self.u.module_class(m)) == Some(module_class);
+        if !flags.has(SEALED) || flags.has(ENUM) || !served {
+            return Vec::new();
+        }
+        let site = MirrorSite { owner: module_class, pre: None, companion: true };
+        match why_not_sum(self, linked, site) {
+            Ok(Why::Generic) => self.mirror_children(linked).unwrap_or_default(),
+            _ => Vec::new(),
+        }
+    }
 }
 
 /// Whether `p` refers to an object whose class is not `owner`, or is the `this` of a subclass of

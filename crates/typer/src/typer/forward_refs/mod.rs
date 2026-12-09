@@ -3,9 +3,11 @@
 //! References in a block to a definition of the block that a value definition between them
 //! precedes: an error (dotty's `ForwardDepChecks`, without the self constructor call check).
 
+mod ordinals;
+
 use super::Typer;
-use crate::defn::MIRRORED_MONO_TYPE;
-use crate::tpd::{AnonMirror, TNodeId, Tpd, Tree as T};
+use crate::tpd::{TNodeId, Tpd, Tree as T};
+use ordinals::OrdinalRefs;
 use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use tasty::tags::LAZY;
@@ -33,6 +35,8 @@ struct ForwardRef {
 /// later definition, as `x` in `{ def f = x; val y = f; val x = 1 }`.
 pub struct ForwardRefs<'a> {
     tpd: &'a Tpd,
+    /// The children the `ordinal` of each sum mirror class names.
+    ordinals: OrdinalRefs,
     /// The blocks around the tree being checked, innermost last.
     levels: Vec<Level>,
     /// The forward references found.
@@ -46,7 +50,8 @@ pub struct ForwardRefs<'a> {
 impl Typer<'_> {
     /// Reports each forward reference in unit `root` that extends over a value definition.
     pub fn check_forward_refs(&mut self, root: TNodeId) {
-        let mut check = ForwardRefs::new(&self.tpd);
+        let ordinals = OrdinalRefs::of_unit(self);
+        let mut check = ForwardRefs::new(&self.tpd, ordinals);
         check.refs_in(self.u, root);
         let ForwardRefs { errors, self_call_errors, .. } = check;
         for e in errors {
@@ -71,9 +76,10 @@ impl Typer<'_> {
 
 impl<'a> ForwardRefs<'a> {
     /// Starts a check of the trees of `tpd`.
-    fn new(tpd: &'a Tpd) -> Self {
+    fn new(tpd: &'a Tpd, ordinals: OrdinalRefs) -> Self {
         ForwardRefs {
             tpd,
+            ordinals,
             levels: Vec::new(),
             errors: Vec::new(),
             ctor_rhs: None,
@@ -119,9 +125,13 @@ impl<'a> ForwardRefs<'a> {
                 u.for_each_part(tpe, &mut |u, part| {
                     refs.extend(u.sym_of(part).filter(|&s| u.symbol(s).kind.is_term()));
                 });
-                refs.extend(class.map(|c| self.sum_mirror_children(u, c)).unwrap_or_default());
+                refs.extend(class.map(|c| self.ordinals.of_anonymous(tpd, u, c)).unwrap_or_default());
                 refs.into_iter().for_each(|s| self.enter_reference(s, t));
                 return;
+            }
+            T::TypeDef { .. } => {
+                let children = sym.map(|s| self.ordinals.of_companion(u, s)).unwrap_or_default();
+                children.into_iter().for_each(|s| self.enter_reference(s, t));
             }
             _ => {}
         }
@@ -138,19 +148,6 @@ impl<'a> ForwardRefs<'a> {
             let referred_def = level.stats[max];
             self.errors.push(ForwardRef { at: span, referred, referred_def, value: s, value_def: t });
         }
-    }
-
-    /// The children of the sealed class that `class` is the anonymous sum mirror of, which the
-    /// cases of its `ordinal` refer to (dotty's `ordinalBody`): objects and classes without type
-    /// parameters, as `K2` in `case _: K2`, not `K2[A]`, matched as `K2[?]`; none for another class.
-    fn sum_mirror_children(&self, u: &mut Universe, class: SymbolId) -> Vec<SymbolId> {
-        if self.tpd.anon_mirror(class) != Some(AnonMirror::Sum) {
-            return Vec::new();
-        }
-        let mono = u.decls_named(class, MIRRORED_MONO_TYPE).first().copied();
-        let sealed = mono.and_then(|m| u.alias_of(m)).and_then(|t| u.class_symbol(t));
-        let children = sealed.and_then(|s| u.queried_children(s)).unwrap_or_default();
-        children.into_iter().filter(|&c| u.type_params(c).is_empty()).collect()
     }
 
     /// The symbol `stat` defines if it is a member definition.
