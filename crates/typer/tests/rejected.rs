@@ -4357,10 +4357,15 @@ var x: InIntersection[Int & String, Int] = derived\n",
   val y: B = ???
 }
 val bar1: reflect.Selectable { type B; val y: this.B } = bar\n",
-        "type M[X] = X match { case IndexedSeq[a] => a; case _ => String }
-def k[X](x: X): M[X] = ???
-def w = List(k(List(1)))
-val l: List[String] = w\n",
+        "object U:
+  def k[X](x: X): T.M[X] = ???
+  def w = List(k(T.s))
+  val l: List[String] = w
+object T:
+  trait Z
+  sealed trait S
+  val s: S = null
+  type M[X] = X match { case Z => Int; case _ => String }\n",
     ];
     let rejected: Vec<(&str, &str)> = programs.iter().map(|p| (*p, DOUBTFUL_MISMATCH)).collect();
     check(&rejected, &[]);
