@@ -8,7 +8,9 @@ use super::super::{Refusal, Typer};
 use super::OverrideChecks;
 use super::name_clashes::at_run_time;
 use super::override_kinds::report_override_error;
+use crate::defn::MIRRORED_MONO_TYPE;
 use crate::typer::implicits::CompanionMirror;
+use names::nme;
 use tasty::{Kind, SymbolId};
 
 impl OverrideChecks {
@@ -23,6 +25,9 @@ impl OverrideChecks {
             return;
         }
         let Some(mirror) = t.companion_mirror(self.cls) else { return };
+        if mirror.name == nme::FROM_PRODUCT && has_mono_type(t, self.cls) {
+            return;
+        }
         let Some(&m) = t.u.decls_named(mirror.mirror, mirror.name).first() else { return };
         if let Some(d) = t.existing_mirror_method(self.cls, &mirror) {
             let info = t.u.member_info(self.site, d);
@@ -67,4 +72,17 @@ impl OverrideChecks {
         }
         None
     }
+}
+
+/// Whether object class `module_class` has or inherits a concrete type `MirroredMonoType`, which
+/// the mirror's `fromProduct` then returns instead of its class.
+fn has_mono_type(t: &mut Typer<'_>, module_class: SymbolId) -> bool {
+    let bases = t.u.linearization(module_class);
+    let types: Vec<SymbolId> =
+        bases.into_iter().flat_map(|b| t.u.decls_named(b, MIRRORED_MONO_TYPE)).collect();
+    types.into_iter().any(|s| {
+        t.complete(s);
+        let info = t.u.info(s);
+        t.u.symbol(s).kind == Kind::Type && t.u.type_alias(info).is_some()
+    })
 }
