@@ -2,7 +2,6 @@
 //   compiler/src/dotty/tools/dotc/typer/Applications.scala
 //! The selection of `C.unapply` or `C.unapplySeq` (dotty's `trySelectUnapply`).
 
-use super::super::extension_calls::extension_ctx;
 use super::super::implicits::Goal;
 use super::super::not_a_member::MEMBER_NOT_FOUND;
 use super::super::refusal::Refusal;
@@ -13,7 +12,7 @@ use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
 use names::nme;
 use syntax::ast::{NodeId, Span, TName, Tree};
-use syntax::diag::Level;
+use syntax::diag::{ErrorMessageId, Level};
 
 /// The refusal of an extractor whose selected method is not `unapply` or `unapplySeq`.
 pub const NOT_AN_EXTRACTOR: Refusal = Refusal::gap("not an extractor");
@@ -133,7 +132,7 @@ impl UnapplyPattern {
     /// Whether `qual.unapply`, `qual` typed as `typed`, selects an extension `unapply` that
     /// applies to `qual`, tried without effects before `unapplySeq` (dotty's first try of
     /// `trySelectUnapply`): it fails on an error or a failed trial; refuses a try refused
-    /// otherwise, and a failed one among several visible extension methods `unapply`, which
+    /// otherwise, and one failed as ambiguous among overloaded extension methods `unapply`, which
     /// dotty resolves against the scrutinee's type.
     fn extension_applies(
         &self,
@@ -148,9 +147,12 @@ impl UnapplyPattern {
             (tried, t.refused_since(&mark))
         });
         let errors = has_errors_since(t, reported);
+        let ambiguous = t.diags.items[reported..]
+            .iter()
+            .any(|d| d.id.is_some_and(|i| i.code == ErrorMessageId::AmbiguousOverload));
         t.retract_diags(reported);
         let applies = tried.is_ok() && clean && !errors;
-        if refused || !applies && extension_alternatives(t, ctx) > 1 {
+        if refused || ambiguous {
             return Err(Refusal::gap("extension unapply beside unapplySeq"));
         }
         Ok(applies)
@@ -194,14 +196,6 @@ impl UnapplyPattern {
 /// Whether errors were reported from `mark` on.
 pub fn has_errors_since(t: &Typer<'_>, mark: usize) -> bool {
     t.diags.items[mark..].iter().any(|d| d.level == Level::Error)
-}
-
-/// Counts the extension methods `unapply` that `ctx` sees, also those of the imports next to the
-/// one that supplies the name.
-fn extension_alternatives(t: &mut Typer<'_>, ctx: Ctx) -> usize {
-    let mut alts = Vec::new();
-    let found = t.find_ref_with(nme::UNAPPLY, false, extension_ctx(ctx), Some(&mut alts));
-    found.ok().flatten().into_iter().chain(alts).map(|f| f.syms.len()).sum()
 }
 
 /// Whether extractor `qual`, `C` or `p.C`, refers to several methods taking explicit arguments,
