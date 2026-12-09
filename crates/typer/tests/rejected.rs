@@ -4741,3 +4741,22 @@ fn extensions_taking_the_qualifier_are_called_before_conversions() {
         ],
     );
 }
+
+#[test]
+fn overloaded_extension_unapply_beside_unapply_seq_is_refused() {
+    let both = "object Both { def unapplySeq(x: Int): Option[Seq[Int]] = Some(Seq(-1)) }\n";
+    let test = "def f(x: Int): Int = x match { case Both(a) => a }\n";
+    check(
+        &[(
+            &(both.to_owned()
+                + "extension (b: Both.type)\n  def unapply(x: Int): Option[Int] = Some(x)\n  \
+                   def unapply(x: String): Option[Int] = Some(x.length)\n"
+                + test),
+            "unsupported extension unapply beside unapplySeq",
+        )],
+        &[&(both.to_owned()
+            + "object Other\nextension (b: Both.type) def unapply(x: Int): Option[Int] = Some(x)\n\
+               extension (o: Other.type) def unapply(x: Int): Option[Int] = Some(x)\n"
+            + test)],
+    );
+}
