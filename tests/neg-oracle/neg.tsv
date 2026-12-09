@@ -1226,7 +1226,7 @@ i7068-a.scala	refused	the typer does not support case class defined in an inline
 i7068-b.scala	refused	the typer does not support case class defined in an inline method	typer	gap
 i7078.scala	missing errors	i7078.scala:4 i7078.scala:6		
 i7086.scala	refused	the typer does not support export of no eligible member	typer	gap
-i7092.scala	missing errors	i7092.scala:26 i7092.scala:27 i7092.scala:28 i7092.scala:29 i7092.scala:30		
+i7092.scala	missing errors	i7092.scala:26 i7092.scala:27 i7092.scala:28 i7092.scala:29 i7092.scala:31		
 i7107.scala	refused	the typer does not support member not found	typer	gap
 i7137.scala	refused	the typer does not support member not found	typer	gap
 i7195.scala	passed			
