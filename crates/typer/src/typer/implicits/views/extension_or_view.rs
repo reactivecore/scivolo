@@ -3,6 +3,7 @@
 //! A selection that calls the extension methods in scope, else a given extension method or a
 //! conversion of its qualifier (dotty's `tryExtensionOrConversion`).
 
+use super::super::super::late_views::trial::CallTrial;
 use super::super::super::overloads::NO_APPLICABLE;
 use super::super::super::report::MISMATCH;
 use super::super::super::{Pt, Typer};
@@ -29,24 +30,36 @@ impl Typer<'_> {
         pt: Pt,
         ctx: Ctx,
     ) -> TNodeId {
+        let trial = match pt {
+            Pt::Fun(proto) => Some((CallTrial::start_keeping_args(self, proto), proto)),
+            _ => None,
+        };
         let before = self.refusal_mark();
         let (attempt, dictionary, diags) =
             (self.constraint.attempt(), self.history.snapshot(), self.diags.items.len());
         let call = self.extension_select(id, qual, name, pt, ctx);
         let overloaded = self.unsupported.as_ref().is_some_and(|r| r.is(NO_APPLICABLE));
         let mismatched = self.unsupported.as_ref().is_some_and(|r| r.is(MISMATCH));
-        let applied = matches!(pt, Pt::Fun(_));
+        let applied = trial.is_some();
         if self.unsupported == before.recorded
             || !(overloaded || mismatched)
             || !(applied || matches!(pt, Pt::Type(_)))
         {
+            if let Some((trial, proto)) = trial {
+                trial.succeed(self, proto);
+            }
             return call;
         }
 
-        self.restore_refusals(before.clone());
-        self.constraint.abandon(attempt);
-        self.history.restore(dictionary.clone());
-        self.diags.items.truncate(diags);
+        match trial {
+            Some((trial, proto)) => trial.undo(self, proto),
+            None => {
+                self.restore_refusals(before.clone());
+                self.constraint.abandon(attempt);
+                self.history.restore(dictionary.clone());
+                self.diags.items.truncate(diags);
+            }
+        }
         let text = self.text(name.name).to_owned();
         if applied && !overloaded && !self.extensions_reject(qual, &text, pt, ctx) {
             return self.extension_select(id, qual, name, pt, ctx);
