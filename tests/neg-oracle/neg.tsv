@@ -1,5 +1,5 @@
 10349.scala	refused	the typer does not support comparison of unrelated types	typer	gap
-10747.scala	refused	the typer does not support match type that may reduce	typer	gap
+10747.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 11982.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 12050.scala	refused	the typer does not support match type that may reduce	typer	gap
 12249.scala	refused	the typer does not support constructor proxy	typer	gap
@@ -765,7 +765,7 @@ i1905.scala	passed
 i1907.scala	passed			
 i19077.scala	refused	the typer does not support parameter name equal to a deprecated name	typer	gap
 i19100.scala	passed			
-i19198.scala	refused	the typer does not support match type that may reduce	typer	gap
+i19198.scala	missing errors	i19198.scala:13		
 i19248	refused	the typer does not support a class and its companion object in different source files	typer	gap
 i19320.scala	passed			
 i19328.scala	passed			
@@ -906,7 +906,7 @@ i23459.scala	refused	the typer does not support sequence wildcard of an extracto
 i23459b.scala	refused	the typer does not support sequence wildcard of an extractor without unapplySeq	typer	gap
 i23474.scala	refused	the typer does not support concrete class with an unimplemented member	typer	gap
 i23504.scala	refused	the typer does not support type argument of another kind	typer	gap
-i23552.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+i23552.scala	refused	the typer does not support named patterns selecting from a match type	typer	gap
 i23637.scala	refused	the typer does not support export prefix that is not a stable path to a value	typer	gap
 i23729.scala	passed			
 i2378.scala	missing errors	i2378.scala:28		
@@ -1490,7 +1490,7 @@ main-functions2.scala	refused	the typer does not support @main method with sever
 manifest-summoning.scala	missing errors	manifest-summoning.scala:11 manifest-summoning.scala:19 manifest-summoning.scala:27 manifest-summoning.scala:9		
 match-infix.scala	passed			
 match-type-enumeration-value-hack.scala	refused	the typer does not support match type pattern outside the subset	typer	gap
-matchtype-seq.scala	refused	the typer does not support match type that may reduce	typer	gap
+matchtype-seq.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 migrate-once.scala	passed			
 mirror-implicit-scope.scala	refused	the typer does not support polymorphic refinement without a parent member	typer	gap
 mirror-synthesis-errors-b.scala	passed			

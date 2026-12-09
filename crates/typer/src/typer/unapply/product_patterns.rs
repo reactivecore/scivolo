@@ -67,6 +67,7 @@ impl UnapplyPattern {
 /// those of its `get`. Refuses names of a sequence, of a `get` without a product or with one
 /// selector.
 fn named_pattern_elements(t: &mut Typer<'_>, args: &[NodeId], result: TypeId) -> NamedElements {
+    refuse_match_type(t, result)?;
     let widened = t.u.widen(result);
     if let Some((names, values)) = t.named_tuple_parts(widened) {
         return Ok((names, Some(values)));
@@ -89,6 +90,7 @@ fn named_pattern_elements(t: &mut Typer<'_>, args: &[NodeId], result: TypeId) ->
     }
 
     let get = get_match(t, result)?.ok_or(NO_PRODUCT)?;
+    refuse_match_type(t, get)?;
     let widened = t.u.widen(get);
     if let Some((names, values)) = t.named_tuple_parts(widened) {
         return Ok((names, Some(values)));
@@ -102,6 +104,17 @@ fn named_pattern_elements(t: &mut Typer<'_>, args: &[NodeId], result: TypeId) ->
         return Err(Refusal::gap("named pattern of a `get` with one selector"));
     }
     Ok((pattern_element_names(t, get)?, None))
+}
+
+/// Refuses named patterns selecting from `tpe` if it is a match type, as
+/// `Some[TupleList[A, N]]`'s `get` of a generic `unapply`, which dotty reduces before or after
+/// inferring the `unapply`'s type arguments.
+fn refuse_match_type(t: &mut Typer<'_>, tpe: TypeId) -> Result<(), Refusal> {
+    let dealiased = t.u.dealias(tpe);
+    match t.u.ty(dealiased) {
+        tasty::Type::Match { .. } => Err(Refusal::gap("named patterns selecting from a match type")),
+        _ => Ok(()),
+    }
 }
 
 /// The tuple pattern `(args…)`, at most 22, of patterns that match one tuple type.

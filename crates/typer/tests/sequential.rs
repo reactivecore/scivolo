@@ -493,6 +493,23 @@ fn sealed_classes_decompose_in_disjointness() {
     assert!(errors[3].contains("children of S were already queried before Zc"), "{}", errors[3]);
 }
 
+/// Named patterns selecting from the match type a generic `unapply` gives are refused: dotty
+/// reduces it before inferring the `unapply`'s type arguments (dotty's tests/neg i23552).
+#[test]
+fn named_patterns_of_a_generic_match_type_get_are_refused() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let text = "import NamedTuple.AnyNamedTuple
+     sealed trait Z; sealed trait S[n]
+     type TupleList[+A, N] <: AnyNamedTuple = N match {
+       case Z => NamedTuple.Empty; case S[n] => (head: A, tail: TupleList[A, n]) }
+     sealed trait Vect[+A, N] { def toTupleList: TupleList[A, N] }
+     object Foo { def unapply[A, N](as: Vect[A, N]): Some[TupleList[A, N]] = Some(as.toTupleList) }
+     object T { def f(v: Vect[Int, S[S[Z]]]) = v match { case Foo(head = h, tail = t) => h } }";
+    let typed = type_unit(&mut u, &mut units, "t.scala", text);
+    assert_eq!(typed, Err("unsupported named patterns selecting from a match type".into()));
+}
+
 /// Programs dotty compiles whose conformance the typer decides with less than dotty are refused,
 /// not rejected with a type mismatch (cut from dotty's tests/neg i8861, i2142, tate and
 /// scoped-quoted-expr-proto); a list against a polymorphic function type stays an error.
