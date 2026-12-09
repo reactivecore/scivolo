@@ -71,7 +71,7 @@ impl MirrorSynthesis {
         if !(flags.has(ABSTRACT) || t.u.is_trait(s)) {
             return Ok(Why::Not("it is not an abstract class".to_owned()));
         }
-        let children = t.sealed_children(s)?;
+        let children = t.mirror_children(s)?;
         if children.is_empty() {
             return Ok(Why::Not("it does not have subclasses".to_owned()));
         }

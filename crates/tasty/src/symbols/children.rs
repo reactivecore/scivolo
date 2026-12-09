@@ -41,7 +41,7 @@ impl Universe {
     }
 
     /// Adds `child`, found after the children of source class `c` were recorded, to them, `c`
-    /// itself only once; `Some(true)` if a proof of disjointness used them already (dotty's
+    /// itself only once; `Some(true)` if a disjointness proof or a sum mirror used them (dotty's
     /// `ChildrenQueried`), `None` if none were recorded.
     pub fn add_source_child(&mut self, c: SymbolId, child: SymbolId) -> Option<bool> {
         let children = self.source_children.get_mut(&c)?;

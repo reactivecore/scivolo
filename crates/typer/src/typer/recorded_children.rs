@@ -1,11 +1,11 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/SymDenotations.scala
 //   compiler/src/dotty/tools/dotc/typer/Namer.scala
-//! The children of sealed source classes as proofs of disjointness see them (dotty's `children`
-//! and `addChild`).
+//! The children of sealed source classes as proofs of disjointness and sum mirrors see them
+//! (dotty's `children` and `addChild`).
 
-use super::Typer;
 use super::child_annotations::is_accessible_child;
+use super::{Refusal, Typer};
 use crate::sealed;
 use crate::symbols::Completion;
 use names::nme;
@@ -39,13 +39,7 @@ impl Typer<'_> {
             }
         }
         for &s in &sealed {
-            let companion = self.u.companion_module(s).and_then(|m| self.u.module_class(m));
-            if let Some(m) = companion.filter(|&m| self.syms.def_trees.contains_key(&m)) {
-                self.complete(m);
-                let decls = self.u.symbol(m).decls.clone();
-                let classes: Vec<SymbolId> = decls.into_iter().filter(|&d| self.u.is_class(d)).collect();
-                classes.into_iter().for_each(|d| self.complete(d));
-            }
+            self.complete_companion_classes(s);
         }
 
         for s in sealed {
@@ -54,9 +48,61 @@ impl Typer<'_> {
         }
     }
 
+    /// Lists the children of sealed class `s` as a sum mirror sees them (dotty's `children` in
+    /// `whyNotGenericSum` and `Synthesizer`): for a class defined in source, the recorded ones in
+    /// the order of their definitions, recorded first as `record_sealed_children` does if its
+    /// statements are not typed yet, after completing the classes beside it and in its companion;
+    /// marks them queried, so that a child found later is dotty's error. Else `sealed_children`.
+    pub fn mirror_children(&mut self, s: SymbolId) -> Result<Vec<SymbolId>, Refusal> {
+        if !self.syms.def_trees.contains_key(&s) || self.u.symbol(s).flags.has(ENUM) {
+            return self.sealed_children(s);
+        }
+        if !self.u.knows_children(s) {
+            self.complete_sibling_classes(s);
+            self.complete_companion_classes(s);
+            let children = self.completed_children(s);
+            self.u.set_source_children(s, children);
+        }
+
+        let Some(children) = self.u.queried_children(s) else { return self.sealed_children(s) };
+        let mut keyed: Vec<(u32, SymbolId)> = children
+            .into_iter()
+            .map(|c| {
+                let class = self.u.module_class(c).unwrap_or(c);
+                (self.syms.def_trees.get(&class).map_or(0, |&n| self.ast.span(n).start()), c)
+            })
+            .collect();
+        keyed.sort_by_key(|&(start, _)| start);
+        Ok(keyed.into_iter().map(|(_, c)| c).collect())
+    }
+
+    /// Completes the classes defined in source with the owner of class `s`, in its file.
+    fn complete_sibling_classes(&mut self, s: SymbolId) {
+        let owner = self.u.symbol(s).owner;
+        let file = self.syms.def_trees.get(&s).map(|&n| self.file_of(self.ast.span(n)));
+        let defs: Vec<(SymbolId, NodeId)> = self.syms.def_trees.iter().map(|(&k, &v)| (k, v)).collect();
+        for (c, node) in defs {
+            let same_file = Some(self.file_of(self.ast.span(node))) == file;
+            if c != s && same_file && self.u.is_class(c) && self.u.symbol(c).owner == owner {
+                self.complete(c);
+            }
+        }
+    }
+
+    /// Completes the companion object of class `s`, if defined in source, and its classes.
+    fn complete_companion_classes(&mut self, s: SymbolId) {
+        let companion = self.u.companion_module(s).and_then(|m| self.u.module_class(m));
+        if let Some(m) = companion.filter(|&m| self.syms.def_trees.contains_key(&m)) {
+            self.complete(m);
+            let decls = self.u.symbol(m).decls.clone();
+            let classes: Vec<SymbolId> = decls.into_iter().filter(|&d| self.u.is_class(d)).collect();
+            classes.into_iter().for_each(|d| self.complete(d));
+        }
+    }
+
     /// Adds class `cls`, just completed, to the recorded children of its sealed parents, the parent
     /// itself if `cls` is anonymous or local (dotty's `addChild`); reports dotty's error at `tree`
-    /// if a proof of disjointness used them already.
+    /// if a proof of disjointness or a sum mirror used them already.
     pub fn add_late_child(&mut self, cls: SymbolId, tree: NodeId) {
         let parents = self.u.parents(cls);
         for p in parents {
