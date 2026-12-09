@@ -4404,8 +4404,8 @@ const DOUBTFUL_MISMATCH: &str = "unsupported adaptation dotty may make";
 /// (`i15216.scala`), in the bounds of a type variable (`sets.scala`) and in the expected type
 /// (`i12909.scala`), an intersection with `Nothing` (`i4906.scala`), an alias applied to a
 /// wildcard (`16583.scala`), an intersection of type variables (`i19999.scala`), recursive
-/// refinements (`i9667.scala`); and a ground match type the typer does not reduce in a type
-/// argument (`List[M[List[Int]]]`, which dotty reduces to `List[String]`).
+/// refinements (`i9667.scala`). A ground match type in a type argument reduces as dotty's
+/// (`List[M[List[Int]]]` to `List[String]`).
 #[test]
 fn doubtful_mismatches_are_refused() {
     let programs = [
@@ -4460,13 +4460,13 @@ var x: InIntersection[Int & String, Int] = derived\n",
   val y: B = ???
 }
 val bar1: reflect.Selectable { type B; val y: this.B } = bar\n",
-        "type M[X] = X match { case IndexedSeq[a] => a; case _ => String }
+    ];
+    let reduced = "type M[X] = X match { case IndexedSeq[a] => a; case _ => String }
 def k[X](x: X): M[X] = ???
 def w = List(k(List(1)))
-val l: List[String] = w\n",
-    ];
+val l: List[String] = w\n";
     let rejected: Vec<(&str, &str)> = programs.iter().map(|p| (*p, DOUBTFUL_MISMATCH)).collect();
-    check(&rejected, &[]);
+    check(&rejected, &[reduced]);
 }
 
 /// A mismatch of two types that show the same, with no two type symbols of one name, is refused
