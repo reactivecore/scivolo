@@ -6,7 +6,7 @@
 use super::super::type_ops::TypeOps;
 use super::super::{Refusal, Typer};
 use super::misfits::NOT_FOUND;
-use super::search::ImplicitSearch;
+use super::search::{AMBIGUOUS, ImplicitSearch};
 use crate::defn::{MANIFEST, MIRROR, OPT_MANIFEST, TUPLED_FUNCTION, TYPE_TEST, VALUE_OF};
 use crate::tpd::TNodeId;
 use tasty::{Kind, Type, TypeId};
@@ -37,7 +37,8 @@ pub fn not_given_arg(ty: &mut TypeOps<'_>, pt: TypeId) -> Option<TypeId> {
 }
 
 impl ImplicitSearch {
-    /// `NotGiven.value` if no implicit argument of type `negated` exists; for `negated` with type
+    /// `NotGiven.value` if no implicit argument of type `negated` exists or its search is
+    /// ambiguous, as dotty's `negateIfNot` negates each failure; for `negated` with type
     /// variables, no `NotGiven` if one is found under the constraint, else refused.
     pub fn not_given(&self, t: &mut Typer<'_>, negated: TypeId) -> Result<TNodeId, Refusal> {
         if !t.types().is_fully_defined(negated) {
@@ -53,8 +54,10 @@ impl ImplicitSearch {
                 return Err(Refusal::gap("NotGiven of a type whose instances the search may miss"));
             }
         }
-        if t.implicit_exists(negated, self.at, self.ctx, self.depth + 1)? {
-            return Err(NOT_FOUND);
+        match t.implicit_exists(negated, self.at, self.ctx, self.depth + 1) {
+            Ok(true) => return Err(NOT_FOUND),
+            Ok(false) | Err(AMBIGUOUS) => {}
+            Err(r) => return Err(r),
         }
         let module = t.resolve_full_name("scala.util.NotGiven", false).ok_or(NO_NOT_GIVEN)?;
         let module_class = t.u.module_class(module).ok_or(NO_NOT_GIVEN)?;
