@@ -184,6 +184,7 @@ mod narrowing;
 mod new_abstract_type;
 mod new_type_args;
 mod no_inits;
+mod no_match_warnings;
 mod non_method_apply;
 mod not_a_member;
 mod not_found;

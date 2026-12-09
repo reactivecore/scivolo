@@ -20,17 +20,30 @@ impl Universe {
     /// `case (h1 *: t1, h2 *: t2)`; or all its cases are disjoint from the scrutinee, as
     /// `M[Boolean]` with only `case Int` (dotty's `NoMatches`). Only under the rules from Scala 3.4.
     pub fn certainly_stuck(&mut self, t: TypeId) -> bool {
-        Cmp::new(self, &mut NoVars).certainly_stuck(t)
+        Cmp::new(self, &mut NoVars).stuck(t).is_some()
+    }
+
+    /// Whether the scrutinee of match type `t` is disjoint from all its cases (dotty's
+    /// `NoMatches`), as `M[Boolean]` with only `case Int`.
+    pub fn matches_no_case(&mut self, t: TypeId) -> bool {
+        Cmp::new(self, &mut NoVars).stuck(t) == Some(Stuck::NoMatches)
     }
 }
 
+/// Why a match type does not reduce for certain.
+#[derive(PartialEq)]
+enum Stuck {
+    NoMatches,
+    AtDerivedClass,
+}
+
 impl Cmp<'_> {
-    fn certainly_stuck(&mut self, t: TypeId) -> bool {
+    fn stuck(&mut self, t: TypeId) -> Option<Stuck> {
         if self.u.modes.match_type_rules != MatchTypeRules::Spec {
-            return false;
+            return None;
         }
-        let Some(m) = self.underlying_normalizable(t) else { return false };
-        let Type::Match { scrutinee, cases, .. } = *self.u.ty(m) else { return false };
+        let m = self.underlying_normalizable(t)?;
+        let Type::Match { scrutinee, cases, .. } = *self.u.ty(m) else { return None };
         if self.u.reducing == 0 {
             self.u.budgets.reductions_left = Budgets::MAX_TOTAL_REDUCTIONS;
         }
@@ -42,7 +55,7 @@ impl Cmp<'_> {
         let scrutinee = self.fixed(scrutinee);
         let scrut = self.normal(scrutinee);
         let cases = self.u.types_of(cases).to_vec();
-        let mut stuck = true;
+        let mut stuck = Some(Stuck::NoMatches);
         for case in cases {
             let (outcome, pattern) = match self.analyze(case) {
                 Spec::Specced(s) => {
@@ -54,8 +67,10 @@ impl Cmp<'_> {
             };
             stuck = match (outcome, pattern) {
                 (Outcome::Disjoint, _) => continue,
-                (Outcome::Stuck, Some((pattern, pat))) => self.stuck_at(scrut, &pattern, pat, MAX_TYPE_TESTS),
-                _ => false,
+                (Outcome::Stuck, Some((pattern, pat))) => {
+                    self.stuck_at(scrut, &pattern, pat, MAX_TYPE_TESTS).then_some(Stuck::AtDerivedClass)
+                }
+                _ => None,
             };
             break;
         }
@@ -63,7 +78,7 @@ impl Cmp<'_> {
         self.frozen = frozen;
         self.u.reducing -= 1;
         let refused = std::mem::replace(&mut self.u.budgets.reductions_exhausted, exhausted);
-        stuck && !refused
+        stuck.filter(|_| !refused)
     }
 
     /// Whether `scrut` neither matches `pattern`, of type `pat` with its captures bounded, nor is

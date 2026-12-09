@@ -504,6 +504,50 @@ fn sealed_classes_decompose_in_disjointness() {
     );
 }
 
+/// A sum mirror sees the children of a sealed class found so far, in the order of their
+/// definitions, and a child found after it is dotty's error, also in a block (#788).
+#[test]
+fn sum_mirrors_query_the_children_found_so_far() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let ok = "import scala.deriving.Mirror
+     object H1 { sealed trait S; object O1 { case class A() extends S }; case class B() extends S
+       object S { case object C extends S }; val m = summon[Mirror.SumOf[S]]
+       val labels = summon[m.MirroredElemLabels =:= (\"A\", \"B\", \"C\")] }";
+    assert_eq!(type_unit(&mut u, &mut units, "t.scala", ok), Ok(()));
+    let rejected = [
+        (
+            "object H2 { sealed trait Z; val m = summon[Mirror.SumOf[Z]]; object O { case class Zc() extends Z } }",
+            "Z",
+            "Zc",
+        ),
+        (
+            "object H3 { sealed trait S; case class B() extends S; val m = summon[Mirror.SumOf[S]]
+             object O1 { case class A() extends S } }",
+            "S",
+            "A",
+        ),
+        (
+            "object U4 { val m = summon[Mirror.SumOf[H4.S]] }
+             object H4 { sealed trait S; case class B() extends S; object O1 { case class A() extends S } }",
+            "S",
+            "A",
+        ),
+        (
+            "object H5 { def f(): Int = { sealed trait L; case class L1() extends L
+             val m = summon[Mirror.SumOf[L]]; case class L2() extends L; m.ordinal(L2()) } }",
+            "L",
+            "L2",
+        ),
+    ];
+    for (body, parent, child) in rejected {
+        let text = format!("import scala.deriving.Mirror\n{body}");
+        let error = type_unit(&mut u, &mut units, "t.scala", &text).expect_err(body);
+        let late = format!("children of trait {parent} were already queried before class {child} was");
+        assert!(error.contains(&late), "{body}: {error}");
+    }
+}
+
 /// Named patterns selecting from the match type a generic `unapply` gives are refused: dotty
 /// reduces it before inferring the `unapply`'s type arguments (dotty's tests/neg i23552).
 #[test]

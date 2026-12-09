@@ -44,7 +44,7 @@ impl Typer<'_> {
 
     /// Match case `case` as dotty's `MatchTypeTrace.caseText` shows it, `case _ => B` for a
     /// pattern of `Any`.
-    fn case_text(&mut self, case: TypeId) -> Option<String> {
+    pub fn case_text(&mut self, case: TypeId) -> Option<String> {
         let Type::MatchCase(pat, body) = *self.u.ty(case) else { return None };
         let any = self.u.class_symbol(pat) == Some(self.u.defn().any) && self.u.applied(pat).is_none();
         let pat = if any { "_".to_owned() } else { self.plain_text_with(pat, true)? };
