@@ -1283,7 +1283,7 @@ i7980.scala	passed
 i8002.scala	passed			
 i8005.scala	missing errors	i8005.scala:8		
 i8012.scala	refused	the typer does not support concrete class with an unimplemented member	typer	gap
-i803.scala	missing errors	i803.scala:10		
+i803.scala	passed			
 i8032.scala	refused	the typer does not support ambiguous implicit conversions	typer	gap
 i8050.scala	passed			
 i8096.scala	missing errors	i8096.scala:12 i8096.scala:4 i8096.scala:8		
@@ -1525,8 +1525,8 @@ multi-file-error	passed
 multi-param-derives.scala	passed			
 multi-patterns.scala	passed			
 multiLineOps.scala	missing errors	multiLineOps.scala:13 multiLineOps.scala:8		
-multiple-args-consume.scala	refused	the typer does not support eta-expansion to an erased function type	typer	gap
-multiple-args.scala	refused	the typer does not support eta-expansion to an erased function type	typer	gap
+multiple-args-consume.scala	passed			
+multiple-args.scala	passed			
 name-hints.scala	refused	the typer does not support double definition	typer	gap
 named-tuple-apply.scala	missing errors	named-tuple-apply.scala:10 named-tuple-apply.scala:5		
 named-tuple-selectable.scala	refused	the typer does not support application of a non-method	typer	failed_trial

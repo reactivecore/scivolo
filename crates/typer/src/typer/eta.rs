@@ -81,7 +81,8 @@ impl Typer<'_> {
         let (function, unannotated) = match (pt, below) {
             (_, Some(p))
                 if self.function_parts(p, params.len()).is_some()
-                    || self.dependent_function_parts(p, params.len(), false).is_some() =>
+                    || self.dependent_function_parts(p, params.len(), false).is_some()
+                    || self.erased_function_parts(p, params.len(), false).is_some() =>
             {
                 (true, None)
             }
@@ -113,7 +114,8 @@ impl Typer<'_> {
             let name = if java { name_kinds::synthetic_param(i) } else { self.u.name(*name).to_owned() };
             let name = self.name(&name);
             let name = TName { name, is_type: false };
-            let mods = self.ast.mods(Modifiers::with_flags(f::SYNTHETIC_TERM_PARAM));
+            let erased = if self.u.is_erased_param(*p) { f::ERASED } else { f::EMPTY };
+            let mods = self.ast.mods(Modifiers::with_flags(f::SYNTHETIC_TERM_PARAM.or(erased)));
             let param = self.ast.node(Tree::ValDef { name, tpt, rhs: None, mods });
             self.ast.with_span(param, start);
             param_nodes.push(param);
