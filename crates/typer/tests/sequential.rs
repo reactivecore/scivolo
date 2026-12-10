@@ -566,8 +566,10 @@ fn named_patterns_of_a_generic_match_type_get_are_refused() {
 }
 
 /// Programs dotty compiles whose conformance the typer decides with less than dotty are refused,
-/// not rejected with a type mismatch (cut from dotty's tests/neg i8861, i2142, tate and
-/// scoped-quoted-expr-proto); a list against a polymorphic function type stays an error.
+/// not rejected with a type mismatch (cut from dotty's tests/neg i8861, i2142 and
+/// scoped-quoted-expr-proto); a list against a polymorphic function type stays an error; dotty's
+/// tests/neg tate, whose wildcard is captured as `bound.B` within its parameter's bound `U`, gets
+/// only dotty's bounds error.
 #[test]
 fn mismatches_beyond_the_typer_are_refused() {
     let Some(mut u) = universe() else { return };
@@ -578,9 +580,6 @@ fn mismatches_beyond_the_typer_are_refused() {
            def visit[R](int: IntV & s.type => R): R = int(this) }
          def ok[R](c: C { type A = R }): R = c.visit[R](int = vi => vi.i : vi.A) }",
         "object G3 { class A; def g(x: A)(y: x.type) = (); val x0 = g(new A()) }",
-        "object G4 { trait Bound[A, B <: A]; trait Bind[A] { def bad[B <: A](bound: Bound[A, B], b: B) = b }
-         def coerce[T, U](t: T): U = { lazy val bound: Bound[U, ? >: T] = ???
-           def bind = new Bind[U] {}; bind.bad(bound, t) } }",
         "object G5 { trait QCtx { type Expr[+T] }
          def q[T](x: T)(using qctx: QCtx): qctx.Expr[T] = ???
          def s[T](using qctx0: QCtx)(x: (qctx: QCtx { type Expr[+T] >: qctx0.Expr[T] }) ?=> qctx.Expr[T]): T = ???
@@ -593,6 +592,13 @@ fn mismatches_beyond_the_typer_are_refused() {
     let list = "object G6 { val f: PolyFunction { def apply[T](x: T): T } = List(1) }";
     let typed = type_unit(&mut u, &mut units, "t.scala", list);
     assert!(typed.as_ref().is_err_and(|e| e.starts_with("type errors")), "{typed:?}");
+    let tate =
+        "object G4 { trait Bound[A, B <: A]; trait Bind[A] { def bad[B <: A](bound: Bound[A, B], b: B) = b }
+         def coerce[T, U](t: T): U = { lazy val bound: Bound[U, ? >: T] = ???
+           def bind = new Bind[U] {}; bind.bad(bound, t) } }";
+    let typed = type_unit(&mut u, &mut units, "t.scala", tate);
+    let bounds = "Type argument  >: T does not overlap with upper bound U";
+    assert!(typed.as_ref().is_err_and(|e| e.contains(bounds) && !e.contains("conform")), "{typed:?}");
 }
 
 #[test]
