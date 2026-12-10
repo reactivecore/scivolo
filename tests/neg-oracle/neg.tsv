@@ -1802,7 +1802,7 @@ tuple-filter.scala	missing errors	tuple-filter.scala:9
 tuple-isMappedBy-2.scala	passed			
 tuple-isMappedBy.scala	missing errors	tuple-isMappedBy.scala:10 tuple-isMappedBy.scala:11 tuple-isMappedBy.scala:8 tuple-isMappedBy.scala:9		
 tuple-oob1.scala	passed			
-tuple-ops.scala	missing errors	tuple-ops.scala:10 tuple-ops.scala:15 tuple-ops.scala:21 tuple-ops.scala:26 tuple-ops.scala:9		
+tuple-ops.scala	passed			
 tuple-patterns.scala	passed			
 tupled-function-instances-2.scala	missing errors	tupled-function-instances-2.scala:10 tupled-function-instances-2.scala:11 tupled-function-instances-2.scala:12 tupled-function-instances-2.scala:13 tupled-funct		
 tupled-function-instances.scala	missing errors	tupled-function-instances.scala:10 tupled-function-instances.scala:12 tupled-function-instances.scala:13 tupled-function-instances.scala:14 tupled-function-inst		
