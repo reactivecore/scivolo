@@ -5,9 +5,12 @@
 
 use super::Cmp;
 use crate::types::{Type, TypeId};
+use crate::{Binder, NameId};
 
 /// Two method types with the parameters of the right one renamed to those of the left one.
 struct Aligned {
+    binder: Binder,
+    names: Vec<NameId>,
     left: Vec<TypeId>,
     right: Vec<TypeId>,
     results: [TypeId; 2],
@@ -33,16 +36,23 @@ impl Cmp<'_> {
         if !m.left.iter().zip(&m.right).all(|(&x, &y)| self.recur_frozen(y, x)) {
             return false;
         }
-        let [r1, r2] = m.results;
+        let [r1, r2] = self.params_as_skolems(&m);
         match (self.u.ty(r1), self.u.ty(r2)) {
             (Type::Method { .. }, Type::Method { .. }) => self.method_info_conforms(r1, r2),
             _ => self.recur_fresh(r1, r2),
         }
     }
 
-    /// `a` and `b` aligned, if both are method types with as many parameters and `b` is implicit
-    /// only if `a` is.
+    /// `a` and `b` aligned, if both are method types with as many parameters, the same ones
+    /// erased, and `b` is implicit only if `a` is.
     fn aligned(&mut self, a: TypeId, b: TypeId) -> Option<Aligned> {
+        let erased = |s: &mut Self, t: TypeId| {
+            let params = s.u.method(t).map(|m| m.param_types()).unwrap_or_default();
+            params.into_iter().map(|p| s.u.is_erased_param(p)).collect::<Vec<_>>()
+        };
+        if erased(self, a) != erased(self, b) {
+            return None;
+        }
         let Type::Method { binder: b1, params: p1, result: r1, implicit: i1, .. } = *self.u.ty(a) else {
             return None;
         };
@@ -64,6 +74,20 @@ impl Cmp<'_> {
         let left = p1.iter().map(|&(_, x)| own(self, x)).collect();
         let right = p2.iter().map(|&(_, y)| theirs(self, y)).collect();
         let results = [own(self, r1), theirs(self, r2)];
-        Some(Aligned { left, right, results })
+        Some(Aligned { binder: b1, names, left, right, results })
+    }
+
+    /// The results of aligned methods `m` with the references to their parameters replaced by
+    /// skolems of the left parameter types (dotty's `TermParamRef`s of the left method type).
+    fn params_as_skolems(&mut self, m: &Aligned) -> [TypeId; 2] {
+        let binder = m.binder;
+        let mentions = |u: &mut crate::Universe, r: TypeId| {
+            u.any_part(r, &mut |u, x| u.param_ref(x).is_some_and(|(b, _)| b == binder))
+        };
+        if !m.results.iter().any(|&r| mentions(self.u, r)) {
+            return m.results;
+        }
+        let skolems: Vec<TypeId> = m.left.iter().map(|&p| self.u.fresh_skolem(p)).collect();
+        m.results.map(|r| self.u.subst(r, binder, &m.names, &skolems))
     }
 }

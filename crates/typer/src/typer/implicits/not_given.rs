@@ -28,8 +28,9 @@ const UNSEARCHED: [&str; 9] = [
 /// The refusal of `NotGiven` where the library lacks its object.
 const NO_NOT_GIVEN: Refusal = Refusal::gap("NotGiven");
 
-/// `T` if `pt` is `NotGiven[T]`.
+/// `T` if `pt` is `NotGiven[T]`, also through aliases.
 pub fn not_given_arg(ty: &mut TypeOps<'_>, pt: TypeId) -> Option<TypeId> {
+    let pt = ty.u.dealias(pt);
     match ty.class_args(pt, "scala.util.NotGiven")?[..] {
         [arg] => Some(arg),
         _ => None,

@@ -2692,7 +2692,7 @@ fn closures_of_written_parameter_types_that_do_not_conform_are_e007_errors() {
             ("val s: String = (x: Int) ?=> x\n", PLAIN_MISMATCH),
             (
                 &format!("{sam}  def h[T](a: A, t: T) = 1\n  def t = h((x: Array[AnyRef]) => x, 1)\n"),
-                PLAIN_MISMATCH,
+                "Found:    Array[AnyRef] => Any\nRequired: O.A",
             ),
         ],
         &[],
@@ -4493,19 +4493,66 @@ object Greeted:
     );
 }
 
-/// A method eta-expanded to an erased function type is refused, not reported as a mismatch (a
-/// program cut from `multiple-args.scala` of dotty's `tests/neg`).
+/// A method eta-expands to an erased function type whose parameters are erased as its own, and
+/// a function type whose parameters are erased otherwise does not conform (#770,
+/// `multiple-args.scala` and `multiple-args-consume.scala` of dotty's `tests/neg`).
 #[test]
-fn eta_expansions_to_erased_function_types_are_refused() {
-    check(
-        &[(
-            "//> using options -language:experimental.erasedDefinitions
+fn eta_expansions_to_erased_function_types() {
+    let defs = "//> using options -language:experimental.erasedDefinitions
 def foo(x: Int, erased y: Int): Int = x
-val fooF: (x: Int, erased y: Int) => Int = foo\n",
-            "unsupported eta-expansion to an erased function type",
-        )],
-        &[],
+def bar(erased x: Int, y: Int): Int = y
+def consumeFoo(f: (erased x: Int, y: Int) => Int) = f(0, 1)
+val barF: (x: Int, erased y: Int) => Int = foo\n";
+    let typed = format!(
+        "{defs}val fooF: (x: Int, erased y: Int) => Int = foo
+val barG: (erased x: Int, y: Int) => Int = bar
+val a = consumeFoo(bar)\n"
     );
+    let swapped = format!("{defs}val fooG: (erased x: Int, y: Int) => Int = foo\n");
+    let consumed = format!("{defs}val b = consumeFoo(foo)\n");
+    let plain = format!("{defs}val e: (x: Int, y: Int) => Int = foo\n");
+    let value = format!("{defs}val d = consumeFoo(barF)\n");
+    let found = "Found:    (x: Int, erased y: Int) => Int\nRequired: ";
+    let swapped_error = format!("{found}(erased x: Int, y: Int) => Int");
+    let plain_error = format!("{found}(x: Int, y: Int) => Int");
+    let value_error =
+        "Found:    (barF : (x: Int, erased y: Int) => Int)\nRequired: (erased x: Int, y: Int) => Int";
+    check(
+        &[
+            (&swapped, &swapped_error),
+            (&consumed, &swapped_error),
+            (&plain, &plain_error),
+            (&value, value_error),
+        ],
+        &[&typed],
+    );
+}
+
+/// A method reference against a singleton type is not eta-expanded, where dotty reports a missing
+/// argument list (E178; `i803.scala` of dotty's `tests/neg`).
+#[test]
+fn method_references_against_singleton_types_are_not_eta_expanded() {
+    let text = "class Foo:
+  val default = this
+  def foo(a: Int)(b: Foo = default): b.type = b
+  val s2: default.type = foo(1)\n";
+    check(&[(text, "unsupported method value")], &[]);
+}
+
+/// Two eta-expansions that do not conform are both reported, at their method references
+/// (`multiple-args.scala` of dotty's `tests/neg`).
+#[test]
+fn eta_expansion_mismatches_are_reported_at_the_method() {
+    let text = "//> using options -language:experimental.erasedDefinitions
+def foo(x: Int, erased y: Int): Int = x
+def bar(erased x: Int, y: Int): Int = y
+val fooG: (erased x: Int, y: Int) => Int = foo
+val barF: (x: Int, erased y: Int) => Int = bar\n";
+    let Some(got) = typed(text) else { return };
+    let Err(Fallback::Errors(d)) = got else { panic!("{text}: not rejected") };
+    let starts: Vec<u32> = d.unique().iter().map(|d| d.start).collect();
+    let method = |line: &str| (text.find(line).expect("the line") + line.len() - 3) as u32;
+    assert_eq!(starts, [method("Int = foo"), method("Int = bar")], "{text}");
 }
 
 /// A method of two parameters eta-expanded to a function of one pair is refused, not reported as

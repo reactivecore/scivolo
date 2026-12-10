@@ -18,10 +18,13 @@ pub struct Class {
 const MAJOR_VERSION_AT: usize = 6;
 
 /// Sets the class file version of the class file `bytes` to Java release `release`'s, from 17 on
-/// (dotty's `classfileVersion`).
+/// (dotty's `classfileVersion`); leaves bytes too short for a version as they are, as the empty
+/// ones of a TASTy-only output.
 pub fn set_release(bytes: &mut [u8], release: u16) {
     let major = MAJOR_VERSION + release - 17;
-    bytes[MAJOR_VERSION_AT..MAJOR_VERSION_AT + 2].copy_from_slice(&major.to_be_bytes());
+    if let Some(version) = bytes.get_mut(MAJOR_VERSION_AT..MAJOR_VERSION_AT + 2) {
+        version.copy_from_slice(&major.to_be_bytes());
+    }
 }
 
 /// The bytes of class `c` with pool `pool`, or why they cannot hold it.

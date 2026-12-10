@@ -13,6 +13,7 @@ mod parts;
 mod rec_equality;
 mod referenced_aliases;
 mod refined_aliases;
+mod refinement_meets;
 mod refinements;
 mod show;
 mod show_source;

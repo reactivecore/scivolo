@@ -4,6 +4,7 @@
 //! the search certainly fails as dotty's does and its message is known.
 
 use super::super::super::checked_unsupplied::Listing;
+use super::super::super::mismatch_args::Arg;
 use super::super::super::{Typer, errors};
 use super::super::unsettled::is_underspecified;
 use super::ImplicitClause;
@@ -51,14 +52,13 @@ impl ImplicitClause {
             return Some(error);
         }
         if t.unsuppliable(formal, (self.meth, self.tree), self.ctx)
-            && let Some(text) =
-                self.place(t, param).and_then(|place| self.not_found_text(t, param, formal, &place))
-            && let Some(error) = self.reported(t, errors::missing_implicit(text))
+            && let Some(text) = self.missing_text(t, param, formal)
+            && let Some(error) = self.reported_search(t, formal, errors::missing_implicit(text))
         {
             return Some(error);
         }
         let listing = t.unsupplied_in_checked_code(formal, (self.meth, self.tree), self.ctx)?;
-        let text = self.place(t, param).and_then(|place| self.not_found_text(t, param, formal, &place));
+        let text = self.missing_text(t, param, formal);
         let (listed, addendum) = match listing {
             Listing::Listed(addendum) => (true, addendum),
             Listing::Unlisted => (false, String::new()),
@@ -132,6 +132,18 @@ impl ImplicitClause {
         let span = t.tpd.span(self.tree);
         if !t.certain_context(span, self.ctx) {
             return None;
+        }
+        t.error_at(self.at, msg);
+        Some(t.error_tree(span))
+    }
+
+    /// Reports `msg` that no implicit of type `formal` was found and returns an error tree if
+    /// dotty reports it in this context: as `reported`, and for a fully defined `formal` also in
+    /// an argument of a polymorphic method (`Arg::Search`).
+    pub fn reported_search(&self, t: &mut Typer<'_>, formal: TypeId, msg: Message) -> Option<TNodeId> {
+        let span = t.tpd.span(self.tree);
+        if !t.is_fully_defined(formal) || !t.certain_mismatch_context(span, self.ctx, Arg::Search) {
+            return self.reported(t, msg);
         }
         t.error_at(self.at, msg);
         Some(t.error_tree(span))

@@ -68,18 +68,32 @@ impl Typer<'_> {
     /// Substitutes the instances of type variables in the types in `t`, instantiating the open
     /// ones if `force`; outside the subset if one stays open.
     pub fn define_tree(&mut self, t: TNodeId, force: bool) -> Result<(), Refusal> {
+        self.define_tree_by(t, &mut |typer, tpe| typer.defined_type(tpe, force))
+    }
+
+    /// Instantiates the type variables made from the `fresh`th on in the types in `t` and
+    /// substitutes the instances, leaving the older ones open.
+    pub fn define_tree_since(&mut self, t: TNodeId, fresh: usize) -> Result<(), Refusal> {
+        self.define_tree_by(t, &mut |typer, tpe| typer.fully_defined_since(tpe, fresh))
+    }
+
+    fn define_tree_by(
+        &mut self,
+        t: TNodeId,
+        define: &mut dyn FnMut(&mut Self, TypeId) -> Result<TypeId, Refusal>,
+    ) -> Result<(), Refusal> {
         let closure = self.tpd.sym(t).filter(|s| self.syms.closure_syms.contains(s));
         if let Some(tpe) = self.tpd.get(t).tpe {
-            let tpe = self.defined_type(tpe, force)?;
+            let tpe = define(self, tpe)?;
             self.tpd.get_mut(t).tpe = Some(tpe);
         }
         if let Some(s) = closure {
             let info = self.u.info(s);
-            let info = self.defined_type(info, force)?;
+            let info = define(self, info)?;
             self.u.set_info(s, info);
         }
         for c in self.tpd.children(t) {
-            self.define_tree(c, force)?;
+            self.define_tree_by(c, define)?;
         }
         Ok(())
     }

@@ -34,6 +34,13 @@ impl Universe {
             _ => return None,
         })
     }
+
+    /// Checks whether `t`, dealiased, refers to class `c` itself rather than to a type bounded
+    /// by it, as `Any` but not `U <: Any` (dotty's `isExactlyAny`, `isExactlyNothing`).
+    pub fn is_exactly(&mut self, t: TypeId, c: SymbolId) -> bool {
+        let t = self.dealias(t);
+        self.referenced(t) == Some(c)
+    }
 }
 
 /// What type member `name` stands for by a refinement of `prefix`'s type.
@@ -62,7 +69,7 @@ fn class_param_arg(u: &mut Universe, p: SymbolId, prefix: TypeId) -> Option<Mean
     };
     let b = u.defn();
     let (nothing, any) = (b.nothing, b.any);
-    let is = |u: &mut Universe, t, c| u.class_symbol(t) == Some(c);
+    let is = |u: &mut Universe, t, c| u.is_exactly(t, c);
     let variance = u.symbol(p).variance();
     if variance > 0 && is(u, plo, nothing) || variance < 0 && is(u, phi, any) {
         return Some(Meaning::Abstract(lo, hi));
@@ -101,6 +108,12 @@ fn type_meaning(u: &mut Universe, s: SymbolId, prefix: Option<TypeId>) -> Meanin
     let member = u.symbol(s).kind == Kind::Type;
     if member && prefix.is_some_and(|p| u.is_hidden_private(s, p)) {
         return Meaning::Unknown;
+    }
+    let met = prefix.filter(|_| member).and_then(|p| u.met_refinement(p, s));
+    match met.map(|m| *u.ty(m)) {
+        Some(Type::Alias(a)) => return Meaning::Alias(a),
+        Some(Type::Bounds(lo, hi)) => return Meaning::Abstract(lo, hi),
+        _ => {}
     }
     if let Some(refined) = prefix.filter(|_| member).and_then(|p| refined_meaning(u, p, name)) {
         let info = u.info(s);

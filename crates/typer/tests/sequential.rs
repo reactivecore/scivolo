@@ -7,7 +7,7 @@ use syntax::names::Names;
 use syntax::parse::Parser;
 use syntax::source::SourceFile;
 use tasty::{Kind, Universe};
-use typer::dump::library_jars;
+use typer::dump::{dump, library_jars};
 use typer::{Fallback, Units};
 
 fn universe() -> Option<Universe> {
@@ -565,34 +565,138 @@ fn named_patterns_of_a_generic_match_type_get_are_refused() {
     assert_eq!(typed, Err("unsupported named patterns selecting from a match type".into()));
 }
 
-/// Programs dotty compiles whose conformance the typer decides with less than dotty are refused,
-/// not rejected with a type mismatch (cut from dotty's tests/neg i8861, i2142, tate and
-/// scoped-quoted-expr-proto); a list against a polymorphic function type stays an error.
+/// A list against a polymorphic function type stays an error; dotty's tests/neg tate, whose
+/// wildcard is captured as `bound.B` within its parameter's bound `U`, gets only dotty's bounds
+/// error.
 #[test]
-fn mismatches_beyond_the_typer_are_refused() {
+fn mismatches_get_dotty_errors() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let list = "object G6 { val f: PolyFunction { def apply[T](x: T): T } = List(1) }";
+    let typed = type_unit(&mut u, &mut units, "t.scala", list);
+    assert!(typed.as_ref().is_err_and(|e| e.starts_with("type errors")), "{typed:?}");
+    let tate =
+        "object G4 { trait Bound[A, B <: A]; trait Bind[A] { def bad[B <: A](bound: Bound[A, B], b: B) = b }
+         def coerce[T, U](t: T): U = { lazy val bound: Bound[U, ? >: T] = ???
+           def bind = new Bind[U] {}; bind.bad(bound, t) } }";
+    let typed = type_unit(&mut u, &mut units, "t.scala", tate);
+    let bounds = "Type argument  >: T does not overlap with upper bound U";
+    assert!(typed.as_ref().is_err_and(|e| e.contains(bounds) && !e.contains("conform")), "{typed:?}");
+}
+
+/// A type member of a path of an intersection only one side of which refines it meets both
+/// infos, as `vi.A` of `vi: IntV & c.type` with `Int | R .. Int & R` (dotty's tests/neg i8861
+/// cut); a closure result variable bounded by such a member of a parameter, `R >: x.A`, is
+/// instantiated when the closure is typed (dotty's `instantiateDependent`), so a later
+/// argument `y => "s"` does not conform to `Int & M`; one bounded by a parameter's singleton
+/// type, `R >: y.type`, stays open.
+#[test]
+fn members_of_intersection_paths_meet_a_refinement() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let ok = "object J1 { sealed trait C { s => type A; def visit[R](int: IntV & s.type => R, str: StrV & s.type => R): R }
+         final class IntV extends C { s => type A = Int; val i: Int = 42
+           def visit[R](int: IntV & s.type => R, str: StrV & s.type => R): R = int(this) }
+         final class StrV extends C { s => type A = String; val t: String = \"hello\"
+           def visit[R](int: IntV & s.type => R, str: StrV & s.type => R): R = str(this) }
+         def ok[R](c: C { type A = R }): R = c.visit[R](int = vi => vi.i : vi.A, str = vs => vs.t : vs.A) }";
+    assert_eq!(type_unit(&mut u, &mut units, "t.scala", ok), Ok(()));
+    let fixed = "object J2 { trait C { type A; val a: A }; trait D extends C { type A = Int }
+         def g[R](c: C)(a: D & c.type => R, b: Int => R): R = b(1)
+         def h[M](c: C { type A = M }) = g(c)(x => (x.a: x.A), y => \"s\") }";
+    let typed = type_unit(&mut u, &mut units, "t.scala", fixed);
+    assert!(typed.as_ref().is_err_and(|e| e.starts_with("type errors")), "{typed:?}");
+    let widened = "object J3 { def f[R](a: Int => R, b: Int => R): R = a(1)
+         def g[R](a: (=> Int) => R, b: Int => R): R = b(1)
+         def p = f(y => y, _ => \"s\"); def q = g(z => z, _ => \"s\") }";
+    assert_eq!(type_unit(&mut u, &mut units, "t.scala", widened), Ok(()));
+}
+
+/// A dependent function type whose result is a type member only a refinement of its parameter's
+/// type declares approximates that result by the member's bounds (#815).
+#[test]
+fn dependent_function_types_with_refined_member_results() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let text = "object K { trait QCtx { type Expr[+T] }
+         def s6[T](using qctx0: QCtx)(x: (qctx: QCtx { type E >: qctx0.Expr[T] }) => qctx.E): T = ??? }";
+    assert_eq!(type_unit(&mut u, &mut units, "t.scala", text), Ok(()));
+}
+
+/// A wildcard captured on a path is bounded by its parameter's bound that is another class type
+/// parameter, as `p.B <: p.A` of `p: Pair[?, ?]`, also a contravariant one, as `c.X <: String` of
+/// `c: C[String, ?]` for `C[H, -X <: H]`; wildcards of two paths stay distinct.
+#[test]
+fn wildcards_captured_on_paths_keep_parameter_bounds() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let text = "object W { class Pair[A, B <: A](val a: A, val b: B) { def setA(x: A): Unit = () }
+        def same(p: Pair[?, ?]): Unit = p.setA(p.b)
+        class C[H, -X <: H](val fun: X => Unit)
+        def mk[A](f: A => Unit)(g: A => Int): Int = 0
+        def len(c: C[String, ?]): Int = mk(c.fun)(a => a.length) }";
+    let typed = type_unit(&mut u, &mut units, "w.scala", text);
+    assert!(typed.is_ok(), "{typed:?}");
+    let mix = "object W2 { class Pair[A, B <: A](val a: A, val b: B) { def setA(x: A): Unit = () }
+        def mix(p: Pair[?, ?], q: Pair[?, ?]): Unit = p.setA(q.b) }";
+    let typed = type_unit(&mut u, &mut units, "w2.scala", mix);
+    assert!(typed.as_ref().is_err_and(|e| e.starts_with("type errors")), "{typed:?}");
+}
+
+/// A method value of a dependent method applied to a path-less argument takes a parameter of the
+/// argument's skolem, `(?1 : A)`, which a value of `Nothing & A` approximates; a lifted argument
+/// is avoided as `Nothing` (cut from dotty's tests/neg i2142).
+#[test]
+fn method_values_of_dependent_methods_take_skolem_parameters() {
+    let Some(mut u) = universe() else { return };
+    let text = "object G3 { class A; def mk(): A = new A()
+        def g(x: A)(y: x.type) = (); def k(x: A)(y: x.type, z: Int) = 1
+        val x0 = g(new A()); val x1 = g(mk()); val x2 = k(new A()) }";
+    assert_eq!(type_unit(&mut u, &mut Units::default(), "g.scala", text), Ok(()));
+    assert_eq!(member_type(&mut u, "G3", "x0"), "Function1[Nothing & G3$.this.A, Unit]");
+    assert_eq!(member_type(&mut u, "G3", "x1"), "Function1[Nothing, Unit]");
+    assert_eq!(member_type(&mut u, "G3", "x2"), "Function2[Nothing & G3$.this.A, scala.Int, Int]");
+}
+
+/// A method value whose parameter type is a member selected on a path-less argument takes
+/// `Nothing &` the member's upper bound where its lower bound is `Nothing`, else that lower bound.
+#[test]
+fn method_values_of_members_of_skolems_keep_upper_bounds() {
+    let Some(mut u) = universe() else { return };
+    let text = "object G5 { class A { class C; type T; type L >: Int; type U <: String }
+        def gc(x: A)(y: x.C) = 1; def gt(x: A)(y: x.T) = 2
+        def gl(x: A)(y: x.L) = 3; def gu(x: A)(y: x.U) = 4
+        val c0 = gc(new A()); val t0 = gt(new A()); val l0 = gl(new A()); val u0 = gu(new A()) }";
+    assert_eq!(type_unit(&mut u, &mut Units::default(), "g5.scala", text), Ok(()));
+    let types = ["c0", "t0", "l0", "u0"].map(|m| member_type(&mut u, "G5", m));
+    assert_eq!(types[0], "Function1[Nothing & G5$.this.A.C, Int]");
+    assert_eq!(types[1], "Function1[Nothing & Any, Int]");
+    assert_eq!(types[2], "Function1[scala.Int, Int]");
+    assert_eq!(types[3], "Function1[Nothing & Predef.String, Int]");
+}
+
+/// A closure whose result is not dependent conforms to a dependent function type when the
+/// result's member selected from the parameter has the closure's result as its lower bound, for
+/// a context closure with an open type variable (cut from dotty's tests/neg
+/// scoped-quoted-expr-proto) and a plain one.
+#[test]
+fn closures_conform_to_dependent_function_types_through_parameter_members() {
     let Some(mut u) = universe() else { return };
     let mut units = Units::default();
     let programs = [
-        "object G2 { sealed trait C { s => type A; def visit[R](int: IntV & s.type => R): R }
-         final class IntV extends C { s => type A = Int; val i: Int = 42
-           def visit[R](int: IntV & s.type => R): R = int(this) }
-         def ok[R](c: C { type A = R }): R = c.visit[R](int = vi => vi.i : vi.A) }",
-        "object G3 { class A; def g(x: A)(y: x.type) = (); val x0 = g(new A()) }",
-        "object G4 { trait Bound[A, B <: A]; trait Bind[A] { def bad[B <: A](bound: Bound[A, B], b: B) = b }
-         def coerce[T, U](t: T): U = { lazy val bound: Bound[U, ? >: T] = ???
-           def bind = new Bind[U] {}; bind.bad(bound, t) } }",
         "object G5 { trait QCtx { type Expr[+T] }
          def q[T](x: T)(using qctx: QCtx): qctx.Expr[T] = ???
          def s[T](using qctx0: QCtx)(x: (qctx: QCtx { type Expr[+T] >: qctx0.Expr[T] }) ?=> qctx.Expr[T]): T = ???
          def pow(using qctx: QCtx)(x: qctx.Expr[Double]): qctx.Expr[Double] = q{ s{x} * 2.0 } }",
+        "object G7 { trait QCtx { type Expr[+T] }
+         def u(using qctx: QCtx)(x: qctx.Expr[Double]): (q: QCtx { type Expr[+T] >: qctx.Expr[T] }) => q.Expr[Double] =
+           val f: QCtx { type Expr[+T] >: qctx.Expr[T] } => qctx.Expr[Double] = q => x
+           f }",
     ];
     for text in programs {
         let typed = type_unit(&mut u, &mut units, "t.scala", text);
-        assert_eq!(typed, Err("unsupported adaptation dotty may make".into()), "{text}");
+        assert_eq!(typed, Ok(()), "{text}");
     }
-    let list = "object G6 { val f: PolyFunction { def apply[T](x: T): T } = List(1) }";
-    let typed = type_unit(&mut u, &mut units, "t.scala", list);
-    assert!(typed.as_ref().is_err_and(|e| e.starts_with("type errors")), "{typed:?}");
 }
 
 #[test]
@@ -1048,6 +1152,33 @@ fn annotations_of_imported_objects_skip_the_import_being_typed() {
     let unit = "package p\nimport Impl._\nclass marker extends scala.annotation.StaticAnnotation\n\
                 @marker private object Impl { def mk(): Int = 1 }\nobject M { def f: Int = mk() }\n";
     assert_eq!(type_unit(&mut u, &mut Units::default(), "t.scala", unit), Ok(()));
+}
+
+/// #816: `summonFrom` evidence leaves `E` and `A` of `either` open; `A <: Int` then fails for a body
+/// of type `String`. dotty reports E007 for it, and lists only it in `typeCheckErrors`.
+#[test]
+fn mismatches_after_summon_from_evidence_are_errors_and_listed_by_type_check_errors() {
+    let Some(mut u) = universe() else { return };
+    let either = "import scala.compiletime.{error, summonFrom}\nfinal class Label[-T]\nobject either:\n  \
+        inline def apply[E, A](inline body: Label[Either[E, A]] ?=> A): Either[E, A] = Right(body(using new Label))\n  \
+        extension [E, A](inline t: Either[E, A])\n    transparent inline def ok(): A =\n      \
+        summonFrom {\n        case given Label[Either[E, Nothing]] => t.toOption.get\n        \
+        case _ => error(\"no either\")\n      }\nimport either.ok\n";
+    let program = |pkg: &str, body: &str| {
+        format!("package {pkg}\n{either}object M:\n  val fail1: Either[Int, String] = Left(1)\n  {body}\n")
+    };
+    let plain = program("p1", "val r: Either[Int, Int] = either(fail1.ok())");
+    let typed = type_unit(&mut u, &mut Units::default(), "t.scala", &plain);
+    assert!(typed.as_ref().is_err_and(|e| e.starts_with("type errors")), "{typed:?}");
+    let checked = program(
+        "p2",
+        r#"val e = scala.compiletime.testing.typeCheckErrors("val r: Either[Int, Int] = either(fail1.ok())")"#,
+    );
+    let listed = dump(&mut u, &SourceFile::new("t.scala", &checked), &[], false, false);
+    assert!(!listed.starts_with("== "), "{}", listed.lines().next().unwrap_or_default());
+    let error = ["#String:\"Found:    String\\nRequired: Int\"", "#Int:\"41\""];
+    assert!(error.iter().all(|e| listed.contains(e)), "typeCheckErrors without the error: {listed}");
+    assert_eq!(listed.matches("testing.Error$.apply").count(), 1, "not one error: {listed}");
 }
 
 #[test]

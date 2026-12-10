@@ -12,7 +12,7 @@ use syntax::names::Name;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// The root packages of the JDK's modules.
-const JDK_ROOTS: [&str; 8] = ["apple", "com", "java", "javax", "jdk", "netscape", "org", "sun"];
+pub const JDK_ROOTS: [&str; 8] = ["apple", "com", "java", "javax", "jdk", "netscape", "org", "sun"];
 
 /// The members of `Any`, `AnyRef` and the JDK's `Object`.
 pub const OBJECT_MEMBERS: &str = "== != ## equals hashCode toString getClass isInstanceOf asInstanceOf eq ne \
@@ -110,7 +110,10 @@ impl Typer<'_> {
             self.complete(base);
             let full = self.u.full_name(base);
             let unknown_parent = self.u.parents(base).into_iter().any(|p| self.u.class_symbol(p).is_none());
-            let jdk = is_jdk(&full) && !KNOWN_JAVA.contains(&&*full) && !self.u.is_jdk_viewed(base);
+            let jdk_class =
+                crate::protected_access::in_jdk_package(self.u, base) || self.u.is_from_jdk_jars(base);
+            let jdk =
+                jdk_class && is_jdk(&full) && !KNOWN_JAVA.contains(&&*full) && !self.u.is_jdk_viewed(base);
             if unknown_parent || jdk || self.has_undeclared_members(base) {
                 return None;
             }

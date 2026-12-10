@@ -106,10 +106,11 @@ impl Printer<'_> {
         paren(GLOBAL, prec, text)
     }
 
-    /// Whether `t` is a function class or `PolyFunction`, the parent of a dependent or
-    /// polymorphic function type.
+    /// Whether `t` is a function class, applied or not, or `PolyFunction`, the parent of a
+    /// dependent or polymorphic function type.
     pub fn is_function_class(&mut self, t: TypeId) -> bool {
-        let name = self.full_name_of(t).unwrap_or_default();
+        let tycon = self.u.applied(t).map_or(t, |(c, _)| c);
+        let name = self.full_name_of(tycon).unwrap_or_default();
         name == "scala.PolyFunction" || function_arity(&name).is_some()
     }
 

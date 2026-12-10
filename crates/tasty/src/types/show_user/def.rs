@@ -95,7 +95,8 @@ impl Printer<'_> {
         let texts: Vec<String> = params
             .iter()
             .map(|&(n, t)| {
-                let n = self.u.name(n).to_owned();
+                let erased = if self.u.is_erased_param(t) { "erased " } else { "" };
+                let n = format!("{erased}{}", self.u.name(n));
                 match *self.u.ty(t) {
                     Type::ByName(r) => format!("{n}: => {}", self.text(r, GLOBAL)),
                     _ => format!("{n}: {}", self.text(t, GLOBAL)),

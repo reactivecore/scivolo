@@ -30,7 +30,7 @@ impl Typer<'_> {
         let Some((fun, args, arg)) = self.enclosing_call(site.closure) else { return false };
         let info = self.u.info(s);
         let arity = self.ast.items(args).len();
-        self.plain_callee(fun, &[args], false, site.ctx, &mut |t, m| {
+        self.plain_callee(fun, &[args], false, None, site.ctx, &mut |t, m| {
             t.declared_function_param(m, arity, arg, site.index) == Some(info)
         })
     }

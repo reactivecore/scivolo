@@ -19,6 +19,7 @@ mod applied_type_bounds;
 mod applied_type_checks;
 mod apply;
 mod apply_insertion;
+mod retyped_arg_errors;
 pub use tasty::approx;
 mod array_selects;
 mod ascriptions;
@@ -31,6 +32,7 @@ mod base_completion;
 pub(crate) mod bean_properties;
 mod by_name_repeated;
 mod call_types;
+mod callee_sites;
 mod callee_types;
 mod cannot_be_accessed;
 pub(crate) mod capture_types;
@@ -245,6 +247,7 @@ mod refusal_errors;
 mod reordered_args;
 mod repeated;
 mod report;
+mod reported_bounds;
 mod right_assoc;
 mod sam_closures;
 mod sam_method_values;
@@ -416,6 +419,8 @@ pub struct Typer<'a> {
     /// The term member each qualifier being typed is selected for, and what is expected of the
     /// member (dotty's `SelectionProto`).
     pub selected_members: FxHashMap<NodeId, (syntax::names::Name, Pt)>,
+    /// The tree each term selection's qualifier was last typed to, without a view.
+    pub typed_qualifiers: FxHashMap<NodeId, TNodeId>,
     /// The selections whose qualifier view is tried after their call fails.
     pub late_views: late_views::LateViews,
     /// The qualifiers being typed for a call of their member, innermost last.
@@ -455,6 +460,9 @@ pub struct Typer<'a> {
     /// The code of `typeChecks` being typed, and the number of diagnostics at its first construct
     /// outside the subset.
     pub checked_code: Option<(NodeId, Option<usize>)>,
+    /// Whether a transparent inline expansion in the code of `typeChecks` has a `summonFrom`
+    /// without a `case _`.
+    pub checked_summons: bool,
     /// How many constructs outside the subset were reported.
     reports: u32,
     /// `method_info`'s results in universe generation `.0`.
@@ -578,6 +586,7 @@ impl<'a> Typer<'a> {
             extension_receivers: Default::default(),
             preset_refs: FxHashMap::default(),
             selected_members: FxHashMap::default(),
+            typed_qualifiers: FxHashMap::default(),
             late_views: Default::default(),
             selection_protos: Vec::new(),
             news: Default::default(),
@@ -595,6 +604,7 @@ impl<'a> Typer<'a> {
             unsupported: None,
             undone_unsupported: None,
             checked_code: None,
+            checked_summons: false,
             reports: 0,
             method_infos: Default::default(),
             probe: None,

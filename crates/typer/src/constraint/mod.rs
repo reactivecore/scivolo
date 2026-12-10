@@ -25,6 +25,9 @@ struct Entry {
     /// Whether a hard union was added as a lower bound (dotty's hard variable).
     hard: bool,
     at: At,
+    /// The oldest local symbol defined after the variable that a lower bound referred to and
+    /// adding it avoided.
+    avoided: Option<SymbolId>,
 }
 
 #[derive(Default)]
@@ -97,7 +100,7 @@ impl Constraint {
 
     /// `fresh` where the variables made `at` were made.
     fn fresh_at(&mut self, u: &mut Universe, at: At) -> TypeId {
-        self.vars.push(Entry { lo: NOTHING, hi: ANY, instance: None, hard: false, at });
+        self.vars.push(Entry { lo: NOTHING, hi: ANY, instance: None, hard: false, at, avoided: None });
         self.fates.push(Fate::Open);
         self.pending.insert(self.vars.len() as u32 - 1);
         u.intern_type(Type::Var(VarId(self.vars.len() as u32 - 1)))
@@ -259,6 +262,7 @@ impl TypeVars for Constraint {
         let lo = lambda_params::avoid_lambda_params(u, lo, true).filter(|&t| self.kind_compatible(u, v, t));
         let Some(lo) = lo else { return false };
         let lo = self.without_wildcards(u, lo, e.at);
+        let raw = lo;
         let lo = match self.avoided(u, lo, e.at, 1) {
             Some(avoided) => avoided,
             None => {
@@ -266,6 +270,10 @@ impl TypeVars for Constraint {
                 lo
             }
         };
+        if lo != raw {
+            let widened = u.widen(raw);
+            self.note_avoided(u, v, widened);
+        }
         let incoming_union = matches!(u.ty(lo), Type::Or(_, _, false));
         let (lo, unchecked) = if let Some(joined) = u.atoms_lub(e.lo, lo) {
             (joined, lo)

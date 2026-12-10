@@ -11,27 +11,6 @@ use names::nme;
 const MAX_STEPS: u32 = 64;
 
 impl Universe {
-    /// The info a refinement of `prefix`'s widened type gives type member `s`.
-    pub fn refinement_info(&mut self, prefix: TypeId, s: SymbolId) -> Option<TypeId> {
-        if self.symbol(s).kind != Kind::Type {
-            return None;
-        }
-        let name = self.interned_name(s);
-        self.refinement_named(prefix, name)
-    }
-
-    /// Meets `own`, the info of type member `s` seen from `prefix`, with a refinement of the
-    /// prefix's widened type (dotty's `goRefined`): the refinement's alias, else `own` if it is an
-    /// alias, else the bounds of both met.
-    pub fn refinement_met(&mut self, prefix: TypeId, s: SymbolId, own: TypeId) -> TypeId {
-        let Some(refined) = self.refinement_info(prefix, s) else { return own };
-        match (*self.ty(refined), *self.ty(own)) {
-            (Type::Alias(_), _) => refined,
-            (Type::Bounds(..), Type::Bounds(..)) => self.type_bounds_and(own, refined),
-            _ => own,
-        }
-    }
-
     /// `t` with the `this` of each recursive type of `binders` replaced by `by` (dotty's
     /// `substRecThis`).
     pub fn rec_this_replaced(&mut self, t: TypeId, binders: &[Binder], by: TypeId) -> TypeId {
@@ -78,7 +57,7 @@ impl Universe {
     /// Intersects type bounds or aliases `a` and `b`: the one within the other, else the bounds
     /// from the union of their lower to the intersection of their upper bounds (dotty's
     /// `TypeBounds.&`), so `= A` and `<: Int` meet as `>: A <: A & Int`.
-    fn type_bounds_and(&mut self, a: TypeId, b: TypeId) -> TypeId {
+    pub fn type_bounds_and(&mut self, a: TypeId, b: TypeId) -> TypeId {
         let ((lx, hx), (ly, hy)) = (self.bounds_or_alias(a), self.bounds_or_alias(b));
         if self.is_subtype(lx, ly) && self.is_subtype(hy, hx) {
             return b;

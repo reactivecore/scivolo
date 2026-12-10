@@ -4,32 +4,38 @@
 //! arguments of a call `certain_arg` accepts.
 
 use super::Typer;
+use super::mismatch_args::{Arg, CallArg};
 use crate::ctx::Ctx;
 use names::nme;
 use syntax::ast::{Ast, List, NodeId, Span, Tree};
 use tasty::tags::MUTABLE;
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type};
 
 impl Typer<'_> {
     /// Whether the tree at `span`, typed in `ctx`, is where dotty types it with the same expected
     /// type and reports a mismatch; the trees at `span` lie on one path.
     pub fn certain_context(&mut self, span: Span, ctx: Ctx) -> bool {
-        self.certain_mismatch_context(span, ctx, None)
+        self.certain_mismatch_context(span, ctx, Arg::Mismatch(None))
     }
 
-    /// Whether `certain_context` holds for the tree at `span`, or, given its type `found`, dotty
-    /// reports a mismatch there too where it types the tree with an expected type that differs
-    /// from the typer's only in type arguments.
-    pub fn certain_mismatch_context(&mut self, span: Span, ctx: Ctx, found: Option<TypeId>) -> bool {
+    /// Whether `certain_context` holds for the tree at `span`, or dotty reports there too, for
+    /// `Arg::Mismatch` of its type `found`, a mismatch where it types the tree with an expected
+    /// type that differs from the typer's only in type arguments, or, for `Arg::Search`, that an
+    /// implicit of a fully defined type is missing (`certain_arg`).
+    pub fn certain_mismatch_context(&mut self, span: Span, ctx: Ctx, arg: Arg) -> bool {
         let Some((root, path)) = self.mismatch_path(span) else { return false };
         self.u.symbol(ctx.owner).name != nme::CONSTRUCTOR
             && path.iter().filter(|&&n| has_span(self.ast, n, span)).count()
                 == count_spans(self.ast, root, span)
-            && path.windows(2).all(|w| self.certain_edge(w[0], w[1], ctx, found))
+            && path.windows(2).all(|w| {
+                let at = has_span(self.ast, w[1], span);
+                self.certain_edge(w[0], (w[1], at), ctx, arg)
+            })
     }
 
-    /// Whether dotty types child `child` of `parent` with the expected type the typer does.
-    fn certain_edge(&mut self, parent: NodeId, child: NodeId, ctx: Ctx, found: Option<TypeId>) -> bool {
+    /// Whether dotty types child `child` of `parent` with the expected type the typer does; `at`
+    /// if `child` is the tree the error `arg` is reported at.
+    fn certain_edge(&mut self, parent: NodeId, (child, at): (NodeId, bool), ctx: Ctx, arg: Arg) -> bool {
         let in_list = |t: &Self, l: List| t.ast.items(l).contains(&child);
         match self.ast.tree(parent).clone() {
             Tree::PackageDef { stats, .. } | Tree::Block { stats, expr: None } => in_list(self, stats),
@@ -59,7 +65,7 @@ impl Typer<'_> {
             }
             Tree::Assign { lhs, rhs } => rhs == child && self.is_var(lhs, ctx),
             Tree::Apply { fun, args } => {
-                in_list(self, args) && self.certain_arg(fun, args, child, found, ctx)
+                in_list(self, args) && self.certain_arg(fun, args, child, at, arg, ctx)
             }
             _ => false,
         }
@@ -77,17 +83,21 @@ impl Typer<'_> {
     /// Whether `fun` applied to the argument lists `lists` calls a method that `accepts` and dotty
     /// finds as the only alternative and, if dotty retries a failed call with a view on the
     /// qualifier (`retried`), no view may replace: a method, an object's method or `apply`, a
-    /// method of a value's class (of the unit if `retried`), or, applied to one list, a class's
-    /// constructor.
+    /// method of a value's class or of a `qualifier_site`, or, applied to one list, a class's
+    /// constructor. If `retried`, the class is of the unit unless the call is in the code of
+    /// `typeChecks` and `arg` names the mismatching argument, which no view's member may accept.
     pub fn plain_callee(
         &mut self,
         fun: NodeId,
         lists: &[List],
         retried: bool,
+        arg: Option<CallArg>,
         ctx: Ctx,
         accepts: &mut dyn FnMut(&mut Self, SymbolId) -> bool,
     ) -> bool {
-        let (owner, name) = match *self.ast.tree(fun) {
+        let checked = retried && self.in_checked_code(fun);
+        let retried_in_unit = retried && !(checked && arg.is_some());
+        let (site, name) = match *self.ast.tree(fun) {
             Tree::Ident { name } => {
                 let text = self.text(name.name).to_owned();
                 if self.defined_in(lists, &text) {
@@ -97,7 +107,7 @@ impl Typer<'_> {
                 if self.u.symbol(s).kind == Kind::Def {
                     return accepts(self, s);
                 }
-                (s, nme::APPLY.to_owned())
+                (self.callee_site(s, retried_in_unit), nme::APPLY.to_owned())
             }
             Tree::Select { qualifier, name } => {
                 let text = self.text(name.name).to_owned();
@@ -108,43 +118,30 @@ impl Typer<'_> {
                             return false;
                         }
                         let Some(s) = self.only_ref(&q, false, ctx) else { return false };
-                        (s, text)
+                        (self.callee_site(s, retried_in_unit), text)
                     }
                     Tree::New { tpt } if text == nme::CONSTRUCTOR => {
                         let &[args] = lists else { return false };
                         return self.plain_constructor(tpt, self.ast.items(args).len(), ctx);
                     }
-                    _ => return false,
+                    _ => (self.qualifier_site(qualifier, retried_in_unit), text),
                 }
             }
             _ => return false,
         };
-        let Some((class, site)) = self.callee_site(owner, retried) else { return false };
+        let Some((class, site)) = site else { return false };
         match self.class_members(class, &name)[..] {
             [m] if !accepts(self, m) => false,
             [_] if !retried => true,
-            [_] if self.in_checked_code(fun) => !self.may_extend_or_view((class, site), &name, ctx),
+            [_] if checked => !self.may_extend_or_view((class, site), &name, arg, ctx),
             [_] => !self.may_supply((class, site), &name, ctx),
             _ => false,
         }
     }
 
-    /// Whether `new C(..)` with `arity` arguments calls the only constructor of a class without
-    /// type parameters.
-    fn plain_constructor(&mut self, tpt: NodeId, arity: usize, ctx: Ctx) -> bool {
-        let Tree::Ident { name } = *self.ast.tree(tpt) else { return false };
-        let text = self.text(name.name).to_owned();
-        let Some(c) = self.only_ref(&text, true, ctx) else { return false };
-        let class = self.u.symbol(c).kind == Kind::Class;
-        if !class || !self.u.type_params(c).is_empty() || !self.is_concrete_class(c) {
-            return false;
-        }
-        matches!(self.class_members(c, nme::CONSTRUCTOR)[..], [init] if self.is_monomorphic(init, arity))
-    }
-
-    /// The only symbol `name` refers to in `ctx`, a term the class it is found in has no other
-    /// member of that name.
-    fn only_ref(&mut self, name: &str, is_type: bool, ctx: Ctx) -> Option<SymbolId> {
+    /// Determines the only symbol `name` refers to in `ctx`, a term the class it is found in has
+    /// no other member of that name.
+    pub fn only_ref(&mut self, name: &str, is_type: bool, ctx: Ctx) -> Option<SymbolId> {
         let Ok(Some(found)) = self.find_ref(name, is_type, ctx) else { return None };
         let [s] = found.syms[..] else { return None };
         let owner = self.u.symbol(s).owner?;

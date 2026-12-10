@@ -57,16 +57,48 @@ const CASES: &[(&str, &str)] = &[
         "typeCheckErrors of code with errors it cannot list",
     ),
     (
-        "@annotation.implicitNotFound(\"No Sh for ${T}\") trait Sh[T]; \
-         object O { def f(using Sh[Int]) = 1; def g = testing.typeCheckErrors(\"f\") }",
-        "typeCheckErrors of code with errors it cannot list",
-    ),
-    (
         "object a { class Box }; object b { class Box }; \
          @annotation.implicitNotFound(\"Sh of ${A} and ${B}\") trait Sh[A, B]; \
          object O { def g = testing.typeCheckErrors(\"summon[Sh[a.Box, b.Box]]\") }",
         "typeCheckErrors of code with errors it cannot list",
     ),
+    (
+        "import scala.util.boundary; import boundary.Label; object either { \
+         inline def apply[E, A](inline body: Label[Either[E, A]] ?=> A): Either[E, A] = boundary(Right(body)); \
+         extension [E, A](inline t: Either[E, A]) transparent inline def ok(): A = \
+         summonFrom { case given Label[Either[E, Nothing]] => t.toOption.get } }; import either.ok; \
+         object O { val fail1: Either[Int, String] = Left(1); \
+         def g = testing.typeCheckErrors(\"val r: Either[Int, Int] = either(fail1.ok())\") }",
+        "typeCheckErrors of code with errors it cannot list",
+    ),
+    (
+        "import scala.util.boundary; import boundary.Label; object either { \
+         inline def apply[E, A](inline body: Label[Either[E, A]] ?=> A): Either[E, A] = boundary(Right(body)) }; \
+         object Ok { transparent inline def unapply(t: Either[Int, String]): Option[String] = \
+         summonFrom { case given Label[Either[Int, Nothing]] => t.toOption } }; \
+         object O { val fail1: Either[Int, String] = Left(1); \
+         def g = testing.typeCheckErrors(\"val r: Either[Int, Int] = either(fail1 match { case Ok(s) => s })\") }",
+        "typeCheckErrors of code with errors it cannot list",
+    ),
+    (
+        "class Foo[T](var elem: T); object O { def s[T](list: List[Foo[T]]) = (); \
+         val list: List[Foo[?]] = Nil; def g = testing.typeCheckErrors(\"s(list)\") }",
+        "adaptation",
+    ),
+    (
+        "object O { class C[T](x: T, y: Int); def g = testing.typeCheckErrors(\"C(1, \\\"a\\\")\") }",
+        "adaptation",
+    ),
+    (
+        "object O { def f[T <: AnyVal](x: Array[T]): Int = 0; \
+         def g = testing.typeCheckErrors(\"val a: Array[String] = Array(\\\"a\\\"); f(a)\") }",
+        "adaptation",
+    ),
+    (
+        "object O { def g = testing.typeCheckErrors(\"val s: org.w3c.dom.Node = null; s.getNodeNam\") }",
+        "unresolved name org",
+    ),
+    ("object O { def g = testing.typeChecks(\"val s: org.w3c.dom.Node = null\") }", "unresolved name org"),
 ];
 
 /// Calls of `typeChecks` whose code an attempt undone in it refused, with their answers.
@@ -238,6 +270,62 @@ fn type_check_errors_of_a_failing_inline_candidate() {
     let error = ["#String:\"Could not find Sc for type Unknown\"", "#Int:\"45\"", "ErrorKind$.Typer"];
     assert!(error.iter().all(|e| actual.contains(e)), "typeCheckErrors without the error: {actual}");
     assert_eq!(actual.matches("testing.Error$.apply").count(), 1, "not one error");
+}
+
+/// Argument mismatches of calls on a `summon[Box]` and on a call `q()`, which dotty lists at
+/// columns 28 and 27, and the second with a view to a class whose `concat` takes an `Int`, which
+/// dotty accepts.
+const QUALIFIER_CALLS: &str = "import scala.language.implicitConversions\n\
+    class Box { def ok[E, A](t: Either[E, A]): A = t.toOption.get }\n\
+    given box: Box = Box()\n\
+    class Wrap(s: String) { def concat(i: Int): String = s + i }\n\
+    object O { val fail1: Either[Int, String] = Left(1); def q(): String = \"a\"\n\
+    def s = scala.compiletime.testing.typeCheckErrors(\"val x: Int = summon[Box].ok(fail1)\")\n\
+    def c = scala.compiletime.testing.typeCheckErrors(\"val x: Int = 1; q().concat(x)\") }\n\
+    object P { implicit def toWrap(s: String): Wrap = Wrap(s); def q(): String = \"a\"\n\
+    def c = scala.compiletime.testing.typeCheckErrors(\"val x: Int = 1; q().concat(x)\") }\n";
+
+#[test]
+fn type_check_errors_of_calls_on_a_call() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", QUALIFIER_CALLS), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let errors = [
+        "Found:    (O.fail1 : Either[Int, String])\\nRequired: Either[Any, Int]",
+        "#Int:\"28\"",
+        "Found:    (x : Int)\\nRequired: String",
+        "#Int:\"27\"",
+    ];
+    assert!(errors.iter().all(|e| actual.contains(e)), "typeCheckErrors without the errors: {actual}");
+    assert_eq!(actual.matches("testing.Error$.apply").count(), 2, "not two errors");
+}
+
+/// Mismatches against `T => T` and `Box[T, T]` of an open `T <: AnyVal`, which dotty reports with
+/// the bounds of `T` by the variance of each occurrence, `Nothing => AnyVal`.
+const MIXED_VARIANCE: &str = "object O { def m[T <: AnyVal](f: T => T): Int = 0\n\
+    class Box[-A, +B]; def d[T <: AnyVal](f: Box[T, T]): Int = 0\n\
+    def e = scala.compiletime.testing.typeChecks(\"val g: Int => Any = x => x; m(g)\")\n\
+    def l = scala.compiletime.testing.typeCheckErrors(\"val g: Box[Int, String] = Box(); d(g)\") }\n";
+
+#[test]
+fn type_checks_of_a_mixed_variance_mismatch() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", MIXED_VARIANCE), &[], false, false);
+    let first = actual.lines().next().unwrap_or_default();
+    assert!(!actual.starts_with("== unsupported") && actual.contains("#Boolean:\"false\""), "{first}");
+    assert!(actual.contains("Required: O.Box[Nothing, AnyVal]"), "{first}");
 }
 
 /// `summonInline` derivations of classes the checked code defines, and the type each error text
@@ -475,6 +563,54 @@ fn type_checks_with_a_suggested_import() {
         let answered = message == UNLISTED || actual.contains("#Boolean:\"false\"");
         if !answered || !actual.contains(message) {
             failures.push(format!("{first} {code}: {actual}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Code with an error of an argument, `x: Int`, and whether its messages are not listed: dotty
+/// lists the error twice, for a method on a qualifier that is not overloaded and an error not
+/// only inside the argument, or the error is inside a selection in the argument.
+const RETYPED_ARGS: &[(&str, bool)] = &[
+    ("q() + x.foo", true),
+    ("List(x.foo)", true),
+    ("O.q2(x.foo)", true),
+    ("x + x.foo", false),
+    ("q2(x.foo)", false),
+    ("println(x.foo)", false),
+    ("q() + (x.foo + 1)", true),
+    ("List[Int](x.foo)", false),
+    ("Some(x.foo)", true),
+    ("O.q2((x.foo: Short))", true),
+    ("O.q2(x.foo(1))", true),
+    ("O.q2(if true then x.foo else 1)", true),
+    ("O.q2(q())", false),
+];
+
+#[test]
+fn type_check_errors_of_arguments_dotty_types_twice() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut failures = Vec::new();
+    for &(code, twice) in RETYPED_ARGS {
+        let mut actual = [""; 2].map(String::from);
+        for (i, intrinsic) in ["typeChecks", "typeCheckErrors"].iter().enumerate() {
+            let mut u = Universe::open(&jars).expect("the library");
+            let text = format!(
+                "object O {{ def q(): String = \"a\"; def q2(a: Int): Int = a; \
+                 def a = scala.compiletime.testing.{intrinsic}(\"val x: Int = 1; {code}\") }}\n"
+            );
+            actual[i] = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
+        }
+        let listed = ["is not a member of Int", "Found:"].iter().any(|m| actual[1].contains(m));
+        if !actual[0].contains("#Boolean:\"false\"")
+            || actual[1].contains(UNLISTED) != twice
+            || listed == twice
+        {
+            failures.push(format!("{code}: {}\n{}", actual[0], actual[1]));
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));

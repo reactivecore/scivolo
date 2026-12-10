@@ -779,7 +779,7 @@ i19414-desugared.scala	passed
 i19414.scala	passed			
 i19445.scala	refused	the typer does not support match type that may reduce	typer	gap
 i19506.scala	missing errors	i19506.scala:8		
-i19594.scala	missing errors	i19594.scala:16 i19594.scala:20 i19594.scala:26 i19594.scala:31		
+i19594.scala	missing errors	i19594.scala:16 i19594.scala:26 i19594.scala:31		
 i19619	missing errors	Test.scala:12		
 i19731.scala	refused	the typer does not support concrete class with an unimplemented member	typer	gap
 i19746.scala	refused	the typer does not support adaptation dotty may make	typer	gap
@@ -837,7 +837,7 @@ i21321.scala	missing errors	i21321.scala:2 i21321.scala:4
 i21335.scala	refused	the typer does not support concrete class with an unimplemented member	typer	gap
 i21351.scala	refused	the typer does not support method value	typer	gap
 i21359.scala	refused	the typer does not support constValue of a type that is not constant	typer	gap
-i2142.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+i2142.scala	missing errors	i2142.scala:11 i2142.scala:15 i2142.scala:16 i2142.scala:17 i2142.scala:20		
 i2146.scala	passed			
 i2151.scala	refused	the typer does not support type argument of another kind	typer	gap
 i21535.scala	passed			
@@ -894,7 +894,7 @@ i23156.scala	refused	the typer does not support extractor type alias outside the
 i23179-reverse.scala	passed			
 i23261.scala	passed			
 i23350.scala	refused	the typer does not support name clash between defined and inherited member	typer	gap
-i23400.scala	missing errors	i23400.scala:29		
+i23400.scala	passed			
 i23402.scala	passed			
 i23402b.scala	passed			
 i23402c.scala	refused	the typer does not support double definition	typer	gap
@@ -1158,7 +1158,7 @@ i5810.scala	refused	the typer does not support comparison of unrelated types	typ
 i5823.scala	passed			
 i5854.scala	passed			
 i5888.scala	refused	the typer does not support function parameter without a type	typer	gap
-i5948.scala	missing errors	i5948.scala:17		
+i5948.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 i5948a.scala	passed			
 i5948b.scala	missing errors	i5948b.scala:24		
 i5976.scala	passed			
@@ -1226,7 +1226,7 @@ i7068-a.scala	refused	the typer does not support case class defined in an inline
 i7068-b.scala	refused	the typer does not support case class defined in an inline method	typer	gap
 i7078.scala	missing errors	i7078.scala:4 i7078.scala:6		
 i7086.scala	refused	the typer does not support export of no eligible member	typer	gap
-i7092.scala	missing errors	i7092.scala:26 i7092.scala:27 i7092.scala:28 i7092.scala:29 i7092.scala:30		
+i7092.scala	missing errors	i7092.scala:26 i7092.scala:27 i7092.scala:28 i7092.scala:29 i7092.scala:31		
 i7107.scala	refused	the typer does not support member not found	typer	gap
 i7137.scala	refused	the typer does not support member not found	typer	gap
 i7195.scala	passed			
@@ -1283,7 +1283,7 @@ i7980.scala	passed
 i8002.scala	passed			
 i8005.scala	missing errors	i8005.scala:8		
 i8012.scala	refused	the typer does not support concrete class with an unimplemented member	typer	gap
-i803.scala	missing errors	i803.scala:10		
+i803.scala	refused	the typer does not support method value	typer	gap
 i8032.scala	refused	the typer does not support ambiguous implicit conversions	typer	gap
 i8050.scala	passed			
 i8096.scala	missing errors	i8096.scala:12 i8096.scala:4 i8096.scala:8		
@@ -1319,7 +1319,7 @@ i876.scala	passed
 i8827a.scala	passed			
 i8827b.scala	passed			
 i8841.scala	refused	the typer does not support inline value of a type that is not constant or impure	typer	gap
-i8861.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+i8861.scala	passed			
 i8894.scala	refused	the typer does not support inline definition nested in an inline method	typer	gap
 i8896-a.scala	missing errors	i8896-a.scala:15		
 i8896-b.scala	missing errors	i8896-b.scala:15		
@@ -1511,7 +1511,7 @@ mixin-class-member-clash.scala	passed
 mixin-forwarder-clash1.scala	refused	the typer does not support name clash between inherited members	typer	gap
 mixin-forwarder-clash2	refused	the typer does not support name clash between inherited members	typer	gap
 modifier-not-allowed.scala	passed			
-module-class-name.scala	missing errors	module-class-name.scala:12 module-class-name.scala:13		
+module-class-name.scala	missing errors	module-class-name.scala:13		
 moduleSubtyping.scala	missing errors	moduleSubtyping.scala:12 moduleSubtyping.scala:13 moduleSubtyping.scala:14		
 more-specific.scala	passed			
 mt-deskolemize-2.scala	refused	the typer does not support match type that may reduce	typer	gap
@@ -1525,8 +1525,8 @@ multi-file-error	passed
 multi-param-derives.scala	passed			
 multi-patterns.scala	passed			
 multiLineOps.scala	missing errors	multiLineOps.scala:13 multiLineOps.scala:8		
-multiple-args-consume.scala	refused	the typer does not support eta-expansion to an erased function type	typer	gap
-multiple-args.scala	refused	the typer does not support eta-expansion to an erased function type	typer	gap
+multiple-args-consume.scala	passed			
+multiple-args.scala	passed			
 name-hints.scala	refused	the typer does not support double definition	typer	gap
 named-tuple-apply.scala	missing errors	named-tuple-apply.scala:10 named-tuple-apply.scala:5		
 named-tuple-selectable.scala	refused	the typer does not support application of a non-method	typer	failed_trial
@@ -1772,7 +1772,7 @@ targetName-override0	refused	the typer does not support name clash between defin
 targetName-override1	refused	the typer does not support name clash between defined and inherited member	typer	gap
 targetName-refine.scala	refused	the typer does not support structural refinement of a member with a target name	typer	gap
 targetName-toplevel.scala	refused	the typer does not support @targetName other than a string on a method or value member	typer	gap
-tate.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+tate.scala	passed			
 tcpoly_overloaded.scala	refused	the typer does not support type argument of another kind	typer	gap
 tcpoly_typealias.scala	refused	the typer does not support override with an incompatible type	typer	gap
 tcpoly_variance_enforce.scala	passed			
@@ -1802,7 +1802,7 @@ tuple-filter.scala	missing errors	tuple-filter.scala:9
 tuple-isMappedBy-2.scala	passed			
 tuple-isMappedBy.scala	missing errors	tuple-isMappedBy.scala:10 tuple-isMappedBy.scala:11 tuple-isMappedBy.scala:8 tuple-isMappedBy.scala:9		
 tuple-oob1.scala	passed			
-tuple-ops.scala	missing errors	tuple-ops.scala:10 tuple-ops.scala:15 tuple-ops.scala:21 tuple-ops.scala:26 tuple-ops.scala:9		
+tuple-ops.scala	passed			
 tuple-patterns.scala	passed			
 tupled-function-instances-2.scala	missing errors	tupled-function-instances-2.scala:10 tupled-function-instances-2.scala:11 tupled-function-instances-2.scala:12 tupled-function-instances-2.scala:13 tupled-funct		
 tupled-function-instances.scala	missing errors	tupled-function-instances.scala:10 tupled-function-instances.scala:12 tupled-function-instances.scala:13 tupled-function-instances.scala:14 tupled-function-inst		
