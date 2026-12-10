@@ -601,6 +601,26 @@ fn mismatches_beyond_the_typer_are_refused() {
     assert!(typed.as_ref().is_err_and(|e| e.contains(bounds) && !e.contains("conform")), "{typed:?}");
 }
 
+/// A wildcard captured on a path is bounded by its parameter's bound that is another class type
+/// parameter, as `p.B <: p.A` of `p: Pair[?, ?]`, also a contravariant one, as `c.X <: String` of
+/// `c: C[String, ?]` for `C[H, -X <: H]`; wildcards of two paths stay distinct.
+#[test]
+fn wildcards_captured_on_paths_keep_parameter_bounds() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let text = "object W { class Pair[A, B <: A](val a: A, val b: B) { def setA(x: A): Unit = () }
+        def same(p: Pair[?, ?]): Unit = p.setA(p.b)
+        class C[H, -X <: H](val fun: X => Unit)
+        def mk[A](f: A => Unit)(g: A => Int): Int = 0
+        def len(c: C[String, ?]): Int = mk(c.fun)(a => a.length) }";
+    let typed = type_unit(&mut u, &mut units, "w.scala", text);
+    assert!(typed.is_ok(), "{typed:?}");
+    let mix = "object W2 { class Pair[A, B <: A](val a: A, val b: B) { def setA(x: A): Unit = () }
+        def mix(p: Pair[?, ?], q: Pair[?, ?]): Unit = p.setA(q.b) }";
+    let typed = type_unit(&mut u, &mut units, "w2.scala", mix);
+    assert!(typed.as_ref().is_err_and(|e| e.starts_with("type errors")), "{typed:?}");
+}
+
 #[test]
 fn a_pattern_bound_constructor_applied_is_not_any() {
     let Some(mut u) = universe() else { return };
