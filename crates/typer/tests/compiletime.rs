@@ -713,3 +713,34 @@ fn local_givens_in_inline_searches() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// Missing givens of types with wildcard arguments, in an `implicitNotFound` text, a plain
+/// message and one with the candidate it found.
+const WILDCARD_GIVENS: &str = "import scala.compiletime.testing.typeCheckErrors\n\
+    @annotation.implicitNotFound(\"no Show for ${A}\")\ntrait Show[A]\ntrait Tc[A]\nclass F[T]\n\
+    trait Lc[A]\nobject Lc { given lst[A](using Lc[A]): Lc[List[A]] = new Lc[List[A]] {} }\n\
+    object O {\n  def s = typeCheckErrors(\"summon[Show[Map[F[? >: Null <: AnyRef], List[? <: Seq[?]]]]]\")\n  \
+    def t = typeCheckErrors(\"summon[Tc[F[? <: Int | String]]]\")\n  \
+    def l = typeCheckErrors(\"summon[Lc[List[F[?]]]]\")\n}\n";
+
+#[test]
+fn type_check_errors_show_wildcard_arguments() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", WILDCARD_GIVENS), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let errors = [
+        "#String:\"no Show for Map[F[? >: Null <: AnyRef], List[? <: Seq[?]]]\"",
+        "#String:\"No given instance of type Tc[F[? <: Int | String]] was found for parameter x of method summon in object Predef\"",
+        "No given instance of type Lc[List[F[?]]] was found for parameter x of method summon in object Predef.",
+        "Lc.lst[F[?]](/* missing */summon[Lc[F[?]]])",
+        "But no implicit values were found that match type Lc[F[?]].",
+    ];
+    let missing: Vec<_> = errors.iter().filter(|e| !actual.contains(*e)).collect();
+    assert!(missing.is_empty(), "without {missing:?}: {actual}");
+}
