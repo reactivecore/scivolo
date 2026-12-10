@@ -71,6 +71,11 @@ const CASES: &[(&str, &str)] = &[
         "object O { class C[T](x: T, y: Int); def g = testing.typeCheckErrors(\"C(1, \\\"a\\\")\") }",
         "adaptation",
     ),
+    (
+        "object O { def g = testing.typeCheckErrors(\"val s: org.w3c.dom.Node = null; s.getNodeNam\") }",
+        "unresolved name org",
+    ),
+    ("object O { def g = testing.typeChecks(\"val s: org.w3c.dom.Node = null\") }", "unresolved name org"),
 ];
 
 /// Calls of `typeChecks` whose code an attempt undone in it refused, with their answers.
