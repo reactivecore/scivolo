@@ -7,8 +7,8 @@ use super::super::super::Typer;
 use super::ImplicitClause;
 use crate::tpd::Tree as T;
 use names::nme;
-use tasty::Kind;
 use tasty::tags::{EXTENSION, GIVEN, HASDEFAULT, IMPLICIT};
+use tasty::{Kind, TypeId};
 
 /// The prefix of the names of the parameters of anonymous context bounds (dotty's
 /// `ContextBoundParamName`).
@@ -22,10 +22,14 @@ impl ImplicitClause {
         self.place_of(t, Some(param))
     }
 
-    /// Whether dotty's message may place the parameter of the outermost search, as `place`
-    /// decides but for a parameter of a synthetic name.
-    pub fn placeable(&self, t: &mut Typer<'_>) -> bool {
-        self.place_of(t, None).is_some()
+    /// `not_found_text` placed as `place` gives, which only the default text needs: an
+    /// `implicitNotFound` message is reported also for a parameter of a synthetic name, `x$1`.
+    pub fn missing_text(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<String> {
+        if let Some(place) = self.place(t, param) {
+            return self.not_found_text(t, param, formal, &place);
+        }
+        self.place_of(t, None)?;
+        self.not_found_text_shown(t, (param, ""), formal, |_| None)
     }
 
     fn place_of(&self, t: &mut Typer<'_>, param: Option<&str>) -> Option<String> {

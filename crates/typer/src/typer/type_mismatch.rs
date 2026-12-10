@@ -139,18 +139,15 @@ impl Typer<'_> {
         }
     }
 
-    /// `pt` as dotty's message shows it for `found`, which has no open type variables: `pt`, or
-    /// with its open variables replaced by their upper bounds where `found` conforms to that
-    /// neither, so that dotty's comparison with `pt` surely fails (its `TypeMismatch.reported`).
+    /// `pt` as dotty's message shows it for `found` without open variables: `pt`, or with its open
+    /// variables by their upper bounds where `found` conforms to that neither (`TypeMismatch.reported`).
     fn reported_pt(&mut self, found: TypeId, pt: TypeId) -> Option<TypeId> {
-        if self.has_vars(found) {
-            return None;
-        }
-        if !self.has_vars(pt) {
-            return Some(pt);
-        }
         let upper = self.vars_by_upper_bounds(pt);
-        (!self.has_vars(upper) && !self.types().frozen_conforms(found, upper)).then_some(upper)
+        match (self.has_vars(found), self.has_vars(pt)) {
+            (true, _) => None,
+            (false, false) => Some(pt),
+            _ => (!self.has_vars(upper) && !self.types().frozen_conforms(found, upper)).then_some(upper),
+        }
     }
 
     fn has_vars(&mut self, t: TypeId) -> bool {
