@@ -33,7 +33,8 @@ impl Typer<'_> {
     /// Whether `t` may have an error that dotty reports again when it types `t` without an
     /// expected type: one at `t` other than a mismatch with the parameter's type (`formal`), or
     /// one in a part whose type is `t`'s (an ascribed expression, a block's result, a branch, the
-    /// function of a call, a tree with `t`'s span or end, as a widened ascription). An error in
+    /// function of a call, a closure's body, a tree with `t`'s span or end, as a widened
+    /// ascription). An error in
     /// the qualifier of a selection, a condition, a statement or the arguments of an inner call is
     /// inside `t`; one in other trees, as a lifted named argument or an erroneous tree in place of
     /// a call, counts.
@@ -55,7 +56,13 @@ impl Typer<'_> {
         match *self.tpd.tree(t) {
             T::Typed { expr, .. } => self.outer_error(expr, false),
             T::NamedArg { arg, .. } => self.outer_error(arg, formal),
+            T::Block { stats, expr } if matches!(self.tpd.tree(expr), T::Closure { .. }) => {
+                let stats = self.tpd.items(stats).to_vec();
+                stats.into_iter().any(|s| self.outer_error(s, formal))
+            }
             T::Block { expr, .. } => self.outer_error(expr, formal),
+            T::DefDef { rhs: Some(rhs), .. } => self.outer_error(rhs, formal),
+            T::Closure { .. } => false,
             T::If { thenp, elsep, .. } => self.outer_error(thenp, formal) || self.outer_error(elsep, formal),
             T::Apply { fun, args } => {
                 let ends = |a: &TNodeId| self.tpd.span(*a).end() == span.end();
