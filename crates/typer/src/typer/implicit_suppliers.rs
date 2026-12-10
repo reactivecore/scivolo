@@ -115,6 +115,7 @@ impl Typer<'_> {
     /// of its type parameters if `bounds`), or a conversion while `c`, a concrete class, is no
     /// function type it may expand to.
     pub fn cannot_supply(&mut self, s: SymbolId, c: SymbolId, formal: TypeId, bounds: bool) -> bool {
+        self.complete_declared(s);
         let info = self.u.info(s);
         let poly = matches!(self.u.ty(info), Type::Poly { .. });
         let (t, conversion) = self.implicit_result(s);

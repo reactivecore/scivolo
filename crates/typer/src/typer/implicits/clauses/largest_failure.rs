@@ -96,7 +96,7 @@ fn failure(t: &mut Typer<'_>, s: SymbolId, formal: TypeId, ctx: Ctx) -> Option<F
     t.constraint.rollback(mark);
     if let Some((targs, params)) = applied {
         let mark = t.constraint.mark();
-        let found = applied_text(t, s, formal, ctx);
+        let found = applied_text(t, s, formal, ctx, None);
         t.constraint.rollback(mark);
         let (args, missing) = found?;
         let tree = format!("{path}{args}");

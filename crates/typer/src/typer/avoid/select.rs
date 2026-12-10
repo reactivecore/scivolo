@@ -45,18 +45,44 @@ impl Avoid<'_> {
     }
 
     /// Approximates `tpe`, a reference `pre.name` by name, as the reference to the symbol it
-    /// resolves to if `pre` mentions a local, as `refined_term` if it is a term only a refinement
-    /// declares; gives up on a type it resolves to none.
+    /// resolves to if `pre` mentions a local, as `refined_term` or `refined_type` if it is a
+    /// member only a refinement declares.
     pub fn named(self, t: &mut Typer, tpe: TypeId, pre: TypeId, v: i8) -> Option<Approx> {
         if !t.refers_to(pre, self.locals) {
             return Some(Approx::Exact(tpe));
         }
         let Some(s) = t.u.resolve_ref(tpe) else {
-            let Type::TermRef(_, name) = *t.u.ty(tpe) else { return None };
-            return self.refined_term(t, tpe, (pre, name), v);
+            return match *t.u.ty(tpe) {
+                Type::TermRef(_, name) => self.refined_term(t, tpe, (pre, name), v),
+                Type::TypeRef(_, name) => self.refined_type(t, tpe, (pre, name), v),
+                _ => None,
+            };
         };
         let resolved = t.u.intern_type(Type::Sym(Some(pre), s));
         self.at(t, resolved, v)
+    }
+
+    /// Approximates `x.E`, a type member only a refinement of the type of `x` declares, as `qctx.E`
+    /// of `qctx: QCtx { type E >: Q }`: by its alias or bounds unless the prefix stays a path, then
+    /// by `E` of that path (dotty's `AvoidMap.derivedSelect` with `tryWiden`).
+    fn refined_type(
+        self,
+        t: &mut Typer,
+        tpe: TypeId,
+        (pre, name): (TypeId, NameId),
+        v: i8,
+    ) -> Option<Approx> {
+        let info = t.u.refinement_named(pre, name)?;
+        let p = self.at(t, pre, v.max(0));
+        if p == Some(Approx::Exact(pre)) {
+            return Some(Approx::Exact(tpe));
+        }
+        match p {
+            Some(Approx::Exact(q)) if is_path(t.u, q) => {
+                Some(Approx::Exact(t.u.intern_type(Type::TypeRef(q, name))))
+            }
+            _ => self.elsewhere().info(t, info, v),
+        }
     }
 
     /// Approximates `x.a`, a term `a` only a refinement of the type of `x` declares, as the

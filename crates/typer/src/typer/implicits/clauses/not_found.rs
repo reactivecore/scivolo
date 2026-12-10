@@ -93,6 +93,12 @@ fn type_message(t: &mut Typer<'_>, formal: TypeId) -> Custom {
         Type::TypeRef(..) => t.u.resolve_ref(tycon),
         _ => None,
     };
+    if let Some(o) = c.filter(|&o| t.u.symbol(o).is_opaque())
+        && let Custom::Text(raw) = annotation(t, o)
+    {
+        let names: Vec<String> = t.u.type_params(o).iter().map(|&p| t.u.symbol(p).name.clone()).collect();
+        return substituted(t, &raw, &names, &args);
+    }
     let Some(c) = c.filter(|&c| t.u.symbol(c).kind == Kind::Class) else { return any_message(t, formal) };
     let names: Vec<String> = t.u.type_params(c).iter().map(|&p| t.u.symbol(p).name.clone()).collect();
     match annotation(t, c) {

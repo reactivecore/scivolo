@@ -1,11 +1,12 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Inferencing.scala
 //! The type variables of an application instantiated before its implicit arguments are searched
-//! (dotty's `tvarsInParams` and `instantiateSelected`).
+//! (dotty's `tvarsInParams` and `instantiateSelected`), and those of a closure's result whose
+//! bounds mention its parameters (`instantiateDependent`).
 
 use super::{Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
-use tasty::{TypeId, TypeVars, VarId};
+use tasty::{SymbolId, Type, TypeId, TypeVars, VarId};
 
 impl Typer<'_> {
     /// Instantiates the type variables other than locked ones that type applications in `tree`'s
@@ -21,6 +22,25 @@ impl Typer<'_> {
         for &p in params {
             while self.instantiate_selected(p, &selected)? {}
         }
+        Ok(())
+    }
+
+    /// Instantiates the type variables in `result`, the expected result of a closure, whose
+    /// bounds mention the closure's parameters `params`, after avoiding them in those bounds, as
+    /// `instantiate_param_vars` does (dotty's `instantiateDependent` when the closure's method gets
+    /// its signature): `R >: x.A` of `g(c)(x => (x.a: x.A), y => "s")` with `x: D & c.type`
+    /// becomes `R := Int & M`. Refuses a bound that cannot do without them.
+    pub fn instantiate_dependent(&mut self, result: TypeId, params: &[SymbolId]) -> Result<(), Refusal> {
+        let dependent: Vec<VarId> = (self.open_vars(result).into_iter())
+            .filter(|&v| {
+                let var = self.u.intern_type(Type::Var(v));
+                self.constraint.avoided_one_of(v, params) || self.types().var_bounds_refer_to(var, params)
+            })
+            .collect();
+        if self.types().var_bounds_escape(result, params) {
+            return Err(Refusal::gap("local type escaping through a type variable"));
+        }
+        while self.instantiate_selected(result, &dependent)? {}
         Ok(())
     }
 

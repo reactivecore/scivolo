@@ -5,10 +5,11 @@
 
 use super::super::super::{Typer, errors};
 use super::ImplicitClause;
+use super::found_tree::{laid_out, negation_exists};
 use super::missing_given::candidate_shown;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
-use crate::typer::shown_types::MAX_ONE_LINE;
+use syntax::ast::Span;
 use tasty::tags::HASDEFAULT;
 use tasty::{SymbolId, Type, TypeId, TypeVars};
 
@@ -21,19 +22,18 @@ impl ImplicitClause {
         let (s, false) = t.sole_supplier(formal, (self.meth, self.tree), self.ctx)? else { return None };
         let path = static_path(t, s)?;
         let mark = t.constraint.mark();
-        let found = applied_text(t, s, formal, self.ctx);
+        let found = applied_text(t, s, formal, self.ctx, Some(self.at));
         t.constraint.rollback(mark);
         let (args, missing) = found?;
-        let applied = format!("{path}{args}");
-        if applied.len() > MAX_ONE_LINE {
-            return None;
-        }
-        let place = self.place(t, param)?;
-        let headline = self.not_found_text(t, param, formal, &place)?;
+        let applied = laid_out(&path, &args)?;
+        let headline = match self.place(t, param) {
+            Some(place) => self.not_found_text(t, param, formal, &place)?,
+            None => self.custom_text(t, param, formal)?,
+        };
         let text = format!(
             "{headline}.\nI found:\n\n    {applied}\n\nBut no implicit values were found that match type {missing}."
         );
-        self.reported(t, errors::missing_implicit(text))
+        self.reported_search(t, formal, errors::missing_implicit(text))
     }
 
     /// Reports that no implicit supplies parameter `param` of type `formal` where its one
@@ -94,13 +94,23 @@ pub fn out_of_bounds(t: &mut Typer<'_>, s: SymbolId, formal: TypeId) -> Option<S
 
 /// The type arguments and arguments of candidate `s` applied for `formal` as dotty prints them,
 /// `[A](/* missing */summon[B], ???)`, and the type `B` of its first implicit parameter, which no
-/// implicit of `ctx` supplies; `None` for type arguments `formal` does not determine and for a
-/// later parameter of a named type, which dotty shows instead of `???`.
-pub fn applied_text(t: &mut Typer<'_>, s: SymbolId, formal: TypeId, ctx: Ctx) -> Option<(String, String)> {
+/// implicit of `ctx` supplies or, given `negation_at`, a `NotGiven[X]` where an `X` exists at
+/// that span (dotty's `negateIfNot` fails it as not found); `None` for type arguments `formal`
+/// does not determine and for a later parameter of a named type, which dotty shows instead of
+/// `???`.
+pub fn applied_text(
+    t: &mut Typer<'_>,
+    s: SymbolId,
+    formal: TypeId,
+    ctx: Ctx,
+    negation_at: Option<Span>,
+) -> Option<(String, String)> {
     let found = t.applied_candidate(s, formal)?;
     let named =
         |t: &Typer<'_>, p: TypeId| matches!(t.u.ty(p), Type::TypeRef(..) | Type::TermRef(..) | Type::Sym(..));
-    if found.rest.iter().any(|&p| named(t, p)) || !t.unsuppliable_nested(found.first, ctx) {
+    if found.rest.iter().any(|&p| named(t, p))
+        || !t.unsuppliable_nested(found.first, ctx) && !negation_exists(t, found.first, negation_at, ctx)
+    {
         return None;
     }
     let targs = found.targs.into_iter().map(|a| t.message_text(a)).collect::<Option<Vec<_>>>()?;
@@ -164,10 +174,9 @@ pub fn static_path(t: &mut Typer<'_>, s: SymbolId) -> Option<String> {
     let mut owner = t.u.symbol(s).owner?;
     while t.u.is_module_class(owner) {
         let name = t.u.symbol(owner).name.clone();
-        if tasty::is_package_object_name(&name) {
-            return None;
+        if !tasty::is_package_object_name(&name) {
+            names.push(tasty::module_name(&name)?.to_owned());
         }
-        names.push(tasty::module_name(&name)?.to_owned());
         owner = t.u.symbol(owner).owner?;
     }
     if names.len() < 2 || t.u.symbol(owner).kind != tasty::Kind::Package {

@@ -7,6 +7,7 @@
 
 use super::Typer;
 use super::constants::{is_numeric, of_type};
+use super::mismatch_args::Arg;
 use super::patterns::MAX_ALIAS_STEPS;
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
@@ -20,16 +21,17 @@ impl Typer<'_> {
     pub fn type_mismatch(&mut self, tree: TNodeId, pt: TypeId, ctx: Ctx) -> Option<TNodeId> {
         let span = self.written_span(tree);
         let found = self.tpd.tpe(tree);
+        let pt = self.reported_pt(found, pt)?;
         if span.is_synthetic()
             || !span.exists()
-            || !self.is_plain_tree(tree) && !self.is_written_closure(tree) && !self.is_eta_closure(tree)
+            || !self.is_plain_tree(tree)
+                && !self.is_written_closure(tree)
+                && !self.is_eta_closure(tree)
+                && !self.is_unconstrained_expansion(tree, pt)
         {
             return None;
         }
         let widened = self.u.widen(found);
-        if self.has_vars(found) || self.has_vars(pt) {
-            return None;
-        }
         let note = self.match_reduction_note(found, pt)?;
         let stuck_pt = self.u.stuck_case(pt).is_some();
         let null_found = self.u.class_symbol(widened) == Some(self.u.defn().null);
@@ -42,7 +44,7 @@ impl Typer<'_> {
             || viewable && self.inherits_twice(widened, pt)
             || viewable && self.constant_converts(tree, found, pt)
             || !null_found && self.view_may_apply(widened, pt, ctx)
-            || !self.certain_mismatch_context(span, ctx, Some(widened))
+            || !self.certain_mismatch_context(span, ctx, Arg::Mismatch(Some(widened)))
         {
             return None;
         }
@@ -66,7 +68,7 @@ impl Typer<'_> {
     /// class inherits a class of `pt` twice.
     pub fn mismatch_uncertain(&mut self, tree: TNodeId, pt: TypeId) -> bool {
         let found = self.tpd.tpe(tree);
-        if self.mismatch_beyond_typer(found, pt) {
+        if self.mismatch_beyond_typer(pt) {
             return true;
         }
         let parts = self.type_parts(pt);
@@ -135,6 +137,16 @@ impl Typer<'_> {
                 Span::new(span.start(), span.end(), span.start())
             }
             _ => span,
+        }
+    }
+
+    /// `pt` as dotty's `TypeMismatch.reported` shows it for `found`; `None` where that is not certain.
+    fn reported_pt(&mut self, found: TypeId, pt: TypeId) -> Option<TypeId> {
+        let upper = self.vars_by_upper_bounds(pt);
+        match (self.has_vars(found), self.has_vars(pt)) {
+            (true, _) => None,
+            (false, false) => Some(pt),
+            _ => (!self.has_vars(upper) && !self.types().frozen_conforms(found, upper)).then_some(upper),
         }
     }
 

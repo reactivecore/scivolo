@@ -137,6 +137,33 @@ impl Constraint {
         true
     }
 
+    /// Records in `v`'s entry the oldest local symbol defined after `v` that `raw`, a lower bound
+    /// adding avoided, refers to with its singleton type widened: `x` of `x.A`, none of `y.type`
+    /// with `y: Int` (dotty adds such a bound again widened).
+    pub fn note_avoided(&mut self, u: &Universe, v: VarId, raw: TypeId) {
+        let i = v.0 as usize;
+        let born = self.vars[i].at.born;
+        let mut oldest = self.vars[i].avoided;
+        u.for_each_part(raw, &mut |u, part| {
+            if let Type::Sym(_, s) = *u.ty(part)
+                && self.is_local_since(u, s, born)
+                && oldest.is_none_or(|o| s.0 < o.0)
+            {
+                oldest = Some(s);
+            }
+        });
+        if oldest != self.vars[i].avoided {
+            self.log.push((i, self.vars[i]));
+            self.vars[i].avoided = oldest;
+        }
+    }
+
+    /// Whether a lower bound of `v` referred to one of `syms` as the oldest local symbol it had
+    /// to avoid.
+    pub fn avoided_one_of(&self, v: VarId, syms: &[SymbolId]) -> bool {
+        self.vars[v.0 as usize].avoided.is_some_and(|s| syms.contains(&s))
+    }
+
     /// Whether `s`, other than a type parameter, is defined from `born` on, or its owner is, in a
     /// method or value.
     pub fn is_local_since(&self, u: &Universe, s: SymbolId, born: SymbolId) -> bool {

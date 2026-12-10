@@ -4,32 +4,34 @@
 //! arguments of a call `certain_arg` accepts.
 
 use super::Typer;
+use super::mismatch_args::Arg;
 use crate::ctx::Ctx;
 use names::nme;
 use syntax::ast::{Ast, List, NodeId, Span, Tree};
 use tasty::tags::MUTABLE;
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type};
 
 impl Typer<'_> {
     /// Whether the tree at `span`, typed in `ctx`, is where dotty types it with the same expected
     /// type and reports a mismatch; the trees at `span` lie on one path.
     pub fn certain_context(&mut self, span: Span, ctx: Ctx) -> bool {
-        self.certain_mismatch_context(span, ctx, None)
+        self.certain_mismatch_context(span, ctx, Arg::Mismatch(None))
     }
 
-    /// Whether `certain_context` holds for the tree at `span`, or, given its type `found`, dotty
-    /// reports a mismatch there too where it types the tree with an expected type that differs
-    /// from the typer's only in type arguments.
-    pub fn certain_mismatch_context(&mut self, span: Span, ctx: Ctx, found: Option<TypeId>) -> bool {
+    /// Whether `certain_context` holds for the tree at `span`, or dotty reports there too, for
+    /// `Arg::Mismatch` of its type `found`, a mismatch where it types the tree with an expected
+    /// type that differs from the typer's only in type arguments, or, for `Arg::Search`, that an
+    /// implicit of a fully defined type is missing (`certain_arg`).
+    pub fn certain_mismatch_context(&mut self, span: Span, ctx: Ctx, arg: Arg) -> bool {
         let Some((root, path)) = self.mismatch_path(span) else { return false };
         self.u.symbol(ctx.owner).name != nme::CONSTRUCTOR
             && path.iter().filter(|&&n| has_span(self.ast, n, span)).count()
                 == count_spans(self.ast, root, span)
-            && path.windows(2).all(|w| self.certain_edge(w[0], w[1], ctx, found))
+            && path.windows(2).all(|w| self.certain_edge(w[0], w[1], ctx, arg))
     }
 
     /// Whether dotty types child `child` of `parent` with the expected type the typer does.
-    fn certain_edge(&mut self, parent: NodeId, child: NodeId, ctx: Ctx, found: Option<TypeId>) -> bool {
+    fn certain_edge(&mut self, parent: NodeId, child: NodeId, ctx: Ctx, arg: Arg) -> bool {
         let in_list = |t: &Self, l: List| t.ast.items(l).contains(&child);
         match self.ast.tree(parent).clone() {
             Tree::PackageDef { stats, .. } | Tree::Block { stats, expr: None } => in_list(self, stats),
@@ -58,9 +60,7 @@ impl Typer<'_> {
                 expr == child && plain
             }
             Tree::Assign { lhs, rhs } => rhs == child && self.is_var(lhs, ctx),
-            Tree::Apply { fun, args } => {
-                in_list(self, args) && self.certain_arg(fun, args, child, found, ctx)
-            }
+            Tree::Apply { fun, args } => in_list(self, args) && self.certain_arg(fun, args, child, arg, ctx),
             _ => false,
         }
     }

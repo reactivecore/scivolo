@@ -12,8 +12,9 @@ use super::super::super::widening::{is_numeric, widens};
 use super::super::scope::ImplicitScope;
 use super::Goal;
 use super::root_members::finds_completing;
-use super::view_kinds::is_view_type;
+use super::view_kinds::{is_view_type, opaque_no_view};
 use crate::ctx::Ctx;
+use crate::protected_access::in_jdk_package;
 use tasty::{Binding, Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
@@ -38,7 +39,7 @@ impl Typer<'_> {
         };
         let named = scope.containers.iter().any(|c| {
             let class = self.u.module_class(c.sym).unwrap_or(c.sym);
-            !self.class_members(class, name).is_empty()
+            self.class_members(class, name).iter().any(|&m| self.u.symbol(m).is_extension())
         });
         let mut candidates = visible.into_iter().flatten().chain(scope.implicits);
         named
@@ -79,7 +80,7 @@ impl Typer<'_> {
         while let Type::Refined(t, ..) | Type::Rec(_, t) | Type::Annotated(t, _) = *self.u.ty(value) {
             value = t;
         }
-        let Some(c) = self.u.class_symbol(value) else { return true };
+        let Some(c) = self.u.class_symbol(value) else { return !opaque_no_view(self, value) };
         if let Some(name) = goal.member()
             && self.class_members(c, name).iter().any(|&e| self.u.symbol(e).is_extension())
         {
@@ -159,7 +160,8 @@ impl TypeOps<'_> {
                 names.extend(members.map(str::to_owned));
                 continue;
             }
-            if is_jdk(&full) && !KNOWN_JAVA.contains(&&*full) {
+            let jdk = in_jdk_package(self.u, base) || self.u.is_from_jdk_jars(base);
+            if jdk && is_jdk(&full) && !KNOWN_JAVA.contains(&&*full) {
                 return None;
             }
             let decls = self.u.decls(base).ok()?;

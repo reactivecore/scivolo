@@ -109,6 +109,12 @@ fn type_meaning(u: &mut Universe, s: SymbolId, prefix: Option<TypeId>) -> Meanin
     if member && prefix.is_some_and(|p| u.is_hidden_private(s, p)) {
         return Meaning::Unknown;
     }
+    let met = prefix.filter(|_| member).and_then(|p| u.met_refinement(p, s));
+    match met.map(|m| *u.ty(m)) {
+        Some(Type::Alias(a)) => return Meaning::Alias(a),
+        Some(Type::Bounds(lo, hi)) => return Meaning::Abstract(lo, hi),
+        _ => {}
+    }
     if let Some(refined) = prefix.filter(|_| member).and_then(|p| refined_meaning(u, p, name)) {
         let info = u.info(s);
         return match (refined, *u.ty(info)) {
