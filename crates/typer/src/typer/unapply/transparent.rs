@@ -27,6 +27,7 @@ impl UnapplyPattern {
         t.define_call_types(fun)?;
         let mut bodies = FxHashMap::default();
         t.collect_transparent_bodies(meth, false, &mut bodies)?;
+        t.note_checked_summons(&bodies);
         let with_inits = t.classes_with_inits();
         let ctx = ctx.with_mode(ctx.mode.without(Mode::PATTERN));
         let wrapped = t.with_inlining(true, |i| i.transparent_unapply_fun((bodies, with_inits), fun, ctx));

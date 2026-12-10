@@ -63,6 +63,24 @@ const CASES: &[(&str, &str)] = &[
         "typeCheckErrors of code with errors it cannot list",
     ),
     (
+        "import scala.util.boundary; import boundary.Label; object either { \
+         inline def apply[E, A](inline body: Label[Either[E, A]] ?=> A): Either[E, A] = boundary(Right(body)); \
+         extension [E, A](inline t: Either[E, A]) transparent inline def ok(): A = \
+         summonFrom { case given Label[Either[E, Nothing]] => t.toOption.get } }; import either.ok; \
+         object O { val fail1: Either[Int, String] = Left(1); \
+         def g = testing.typeCheckErrors(\"val r: Either[Int, Int] = either(fail1.ok())\") }",
+        "typeCheckErrors of code with errors it cannot list",
+    ),
+    (
+        "import scala.util.boundary; import boundary.Label; object either { \
+         inline def apply[E, A](inline body: Label[Either[E, A]] ?=> A): Either[E, A] = boundary(Right(body)) }; \
+         object Ok { transparent inline def unapply(t: Either[Int, String]): Option[String] = \
+         summonFrom { case given Label[Either[Int, Nothing]] => t.toOption } }; \
+         object O { val fail1: Either[Int, String] = Left(1); \
+         def g = testing.typeCheckErrors(\"val r: Either[Int, Int] = either(fail1 match { case Ok(s) => s })\") }",
+        "typeCheckErrors of code with errors it cannot list",
+    ),
+    (
         "class Foo[T](var elem: T); object O { def s[T](list: List[Foo[T]]) = (); \
          val list: List[Foo[?]] = Nil; def g = testing.typeCheckErrors(\"s(list)\") }",
         "adaptation",

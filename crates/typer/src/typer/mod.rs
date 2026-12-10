@@ -456,6 +456,9 @@ pub struct Typer<'a> {
     /// The code of `typeChecks` being typed, and the number of diagnostics at its first construct
     /// outside the subset.
     pub checked_code: Option<(NodeId, Option<usize>)>,
+    /// Whether a transparent inline expansion in the code of `typeChecks` has a `summonFrom`
+    /// without a `case _`.
+    pub checked_summons: bool,
     /// How many constructs outside the subset were reported.
     reports: u32,
     /// `method_info`'s results in universe generation `.0`.
@@ -596,6 +599,7 @@ impl<'a> Typer<'a> {
             unsupported: None,
             undone_unsupported: None,
             checked_code: None,
+            checked_summons: false,
             reports: 0,
             method_infos: Default::default(),
             probe: None,
