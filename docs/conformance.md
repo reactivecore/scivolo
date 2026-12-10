@@ -65,10 +65,10 @@ once more. The `conformance:linux` job runs it.
 
 | Outcome | tests/neg |
 |---|---:|
-| passed | 758 |
-| missing errors | 222 |
+| passed | 763 |
+| missing errors | 220 |
 | errors elsewhere | 10 |
-| refused | 828 |
+| refused | 825 |
 | accepted (missing warning error, deferred, dotty limit) | 17 |
 | crashed | 0 |
 | timeout | 0 |
