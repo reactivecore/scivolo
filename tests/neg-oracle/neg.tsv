@@ -837,7 +837,7 @@ i21321.scala	missing errors	i21321.scala:2 i21321.scala:4
 i21335.scala	refused	the typer does not support concrete class with an unimplemented member	typer	gap
 i21351.scala	refused	the typer does not support method value	typer	gap
 i21359.scala	refused	the typer does not support constValue of a type that is not constant	typer	gap
-i2142.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+i2142.scala	missing errors	i2142.scala:11 i2142.scala:15 i2142.scala:16 i2142.scala:17 i2142.scala:20		
 i2146.scala	passed			
 i2151.scala	refused	the typer does not support type argument of another kind	typer	gap
 i21535.scala	passed			
@@ -1772,7 +1772,7 @@ targetName-override0	refused	the typer does not support name clash between defin
 targetName-override1	refused	the typer does not support name clash between defined and inherited member	typer	gap
 targetName-refine.scala	refused	the typer does not support structural refinement of a member with a target name	typer	gap
 targetName-toplevel.scala	refused	the typer does not support @targetName other than a string on a method or value member	typer	gap
-tate.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+tate.scala	passed			
 tcpoly_overloaded.scala	refused	the typer does not support type argument of another kind	typer	gap
 tcpoly_typealias.scala	refused	the typer does not support override with an incompatible type	typer	gap
 tcpoly_variance_enforce.scala	passed			
