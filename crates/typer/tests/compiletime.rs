@@ -487,6 +487,26 @@ fn refusal_in_type_checks_code_of_a_library_method_lies_at_the_call() {
     assert_eq!(actual.lines().next(), Some("== unsupported no applicable alternative @ 93"), "{actual}");
 }
 
+/// A method without parameters applied, selected from an object of a package not imported,
+/// whose type dotty's message does not show (`MethodDoesNotTakeParameters`).
+const UNSHOWN_SITE: &str = "package p {\n  trait EI[T]\n  \
+    trait Macros { inline def derived[T]: EI[T] = new EI[T] {} }\n  object EI extends Macros\n}\n\
+    package q {\n  object O { def errs = scala.compiletime.testing.typeCheckErrors(\"p.EI.derived[Int](\\\"x\\\")\") }\n}\n";
+
+#[test]
+fn type_check_errors_of_a_method_without_parameters_of_an_unshown_type() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", UNSHOWN_SITE), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let error = ["#String:\"method derived in trait Macros does not take parameters\"", "#Int:\"12\""];
+    assert!(error.iter().all(|e| actual.contains(e)), "typeCheckErrors without the error: {actual}");
+}
+
 /// Code we refuse in the completion of a value defined in the code of `typeChecks`.
 const REFUSED_IN_CHECKED_COMPLETION: &str = "object O { def f(i: Int) = 1; def f(s: String) = 2 }\n\
     object B { def c = scala.compiletime.testing.typeChecks(\"object P { val x = O.f(true) }\") }\n";
