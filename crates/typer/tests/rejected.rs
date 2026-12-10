@@ -4528,6 +4528,17 @@ val a = consumeFoo(bar)\n"
     );
 }
 
+/// A method reference against a singleton type is not eta-expanded, where dotty reports a missing
+/// argument list (E178; `i803.scala` of dotty's `tests/neg`).
+#[test]
+fn method_references_against_singleton_types_are_not_eta_expanded() {
+    let text = "class Foo:
+  val default = this
+  def foo(a: Int)(b: Foo = default): b.type = b
+  val s2: default.type = foo(1)\n";
+    check(&[(text, "unsupported method value")], &[]);
+}
+
 /// Two eta-expansions that do not conform are both reported, at their method references
 /// (`multiple-args.scala` of dotty's `tests/neg`).
 #[test]

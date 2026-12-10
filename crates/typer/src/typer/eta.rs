@@ -18,11 +18,12 @@ use tasty::{MAX_IMPLEMENTED_ARITY, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// The arity of the function method reference `tree` is eta-expanded to against `pt`, `None`
-    /// if it is not (dotty's `arity` in `adaptNoArgs`).
+    /// if it is not, as against a singleton type (dotty's `needsEta` and `arity` in `adaptNoArgs`).
     pub fn eta_arity(&mut self, tree: TNodeId, pt: Pt) -> Option<usize> {
         let tpe = self.tpd.tpe(tree);
         let info = self.method_info(tpe).unwrap_or(tpe);
-        let params = self.u.method(info)?.param_types();
+        let singleton = matches!(pt, Pt::Type(p) if self.u.is_singleton(p));
+        let params = self.u.method(info).filter(|_| !singleton)?.param_types();
         if let Pt::Type(p) = pt
             && let Some(n) = self.function_arity_below(p)
         {
