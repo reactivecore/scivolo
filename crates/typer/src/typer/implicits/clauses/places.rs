@@ -19,16 +19,29 @@ impl ImplicitClause {
     /// `parameter ord of method max in trait IterableOnceOps`, `a context parameter of method
     /// sorted` for a context bound, `parameter of (Int) ?=> Int` for a context function.
     pub fn place(&self, t: &mut Typer<'_>, param: &str) -> Option<String> {
+        self.place_of(t, Some(param))
+    }
+
+    /// Whether dotty's message may place the parameter of the outermost search, as `place`
+    /// decides but for a parameter of a synthetic name.
+    pub fn placeable(&self, t: &mut Typer<'_>) -> bool {
+        self.place_of(t, None).is_some()
+    }
+
+    fn place_of(&self, t: &mut Typer<'_>, param: Option<&str>) -> Option<String> {
         if !t.history.open.is_empty() {
             return None;
         }
         if self.is_function_apply(t) {
             return self.function_place(t);
         }
-        let shown_param = match param.strip_prefix(EVIDENCE) {
-            Some(n) if n.parse::<u32>().is_ok() => "a context parameter".to_owned(),
-            _ if param.contains('$') => return None,
-            _ => format!("parameter {param}"),
+        let shown_param = match param {
+            None => String::new(),
+            Some(p) if p.strip_prefix(EVIDENCE).is_some_and(|n| n.parse::<u32>().is_ok()) => {
+                "a context parameter".to_owned()
+            }
+            Some(p) if p.contains('$') => return None,
+            Some(p) => format!("parameter {p}"),
         };
         let m = t.tpd.sym(t.tpd.meth_part(self.tree))?;
         let sym = t.u.symbol(m);

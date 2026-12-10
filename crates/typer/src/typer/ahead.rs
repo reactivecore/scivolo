@@ -2,8 +2,10 @@
 
 use super::Typer;
 use crate::ctx::Ctx;
+use crate::symbols::Completion;
 use crate::tpd::TNodeId;
-use syntax::ast::NodeId;
+use syntax::ast::{NodeId, Tree};
+use tasty::SymbolId;
 
 impl Typer<'_> {
     /// Records `typed` as the tree of `id` typed ahead in `ctx`.
@@ -45,5 +47,15 @@ impl Typer<'_> {
     /// Whether type tree `tpt` is left to inference: empty, and not standing for a typed tree.
     pub fn is_inferred_tpt(&self, tpt: NodeId) -> bool {
         matches!(self.ast.tree(tpt), syntax::ast::Tree::TypeTree) && !self.splices.contains_key(&tpt)
+    }
+
+    /// Completes script term `sym` if it is not completed yet and declares its type, so that
+    /// completing it types no right-hand side.
+    pub fn complete_declared(&mut self, sym: SymbolId) {
+        let Some(&Completion::Pending { tree, .. }) = self.syms.completions.get(&sym) else { return };
+        let (Tree::ValDef { tpt, .. } | Tree::DefDef { tpt, .. }) = *self.ast.tree(tree) else { return };
+        if !self.is_inferred_tpt(tpt) {
+            self.complete(sym);
+        }
     }
 }

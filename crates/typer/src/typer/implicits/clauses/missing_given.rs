@@ -52,14 +52,13 @@ impl ImplicitClause {
             return Some(error);
         }
         if t.unsuppliable(formal, (self.meth, self.tree), self.ctx)
-            && let Some(text) =
-                self.place(t, param).and_then(|place| self.not_found_text(t, param, formal, &place))
-            && let Some(error) = self.reported(t, errors::missing_implicit(text))
+            && let Some(text) = self.missing_text(t, param, formal)
+            && let Some(error) = self.reported_search(t, formal, errors::missing_implicit(text))
         {
             return Some(error);
         }
         let listing = t.unsupplied_in_checked_code(formal, (self.meth, self.tree), self.ctx)?;
-        let text = self.place(t, param).and_then(|place| self.not_found_text(t, param, formal, &place));
+        let text = self.missing_text(t, param, formal);
         let (listed, addendum) = match listing {
             Listing::Listed(addendum) => (true, addendum),
             Listing::Unlisted => (false, String::new()),
@@ -86,9 +85,8 @@ impl ImplicitClause {
         if !surely_unsupplied(t, formal, self.ctx, self.at) {
             return None;
         }
-        let place = self.place(t, param)?;
-        let text = self.not_found_text(t, param, formal, &place)?;
-        self.reported(t, errors::missing_implicit(text))
+        let text = self.missing_text(t, param, formal)?;
+        self.reported_search(t, formal, errors::missing_implicit(text))
     }
 
     /// Reports that no search was attempted for parameter `param` of type `formal`, `Any` or

@@ -43,17 +43,34 @@ impl ImplicitClause {
         formal: TypeId,
         shown: impl FnOnce(&mut Typer<'_>) -> Option<String>,
     ) -> Option<String> {
-        let custom = match self.param_message(t, param) {
-            Custom::None => type_message(t, formal),
-            other => other,
-        };
-        match custom {
+        match self.custom_message(t, param, formal) {
             Custom::Text(text) => Some(text),
             Custom::Unknown => None,
             Custom::None => {
                 let shown = shown(t)?;
                 Some(format!("No given instance of type {shown} was found for {place}"))
             }
+        }
+    }
+
+    /// `not_found_text` placed as `place` gives, which only the default text needs: an
+    /// `implicitNotFound` message is reported also for a parameter of a synthetic name, `x$1`.
+    pub fn missing_text(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<String> {
+        match self.custom_message(t, param, formal) {
+            Custom::Text(text) => self.placeable(t).then_some(text),
+            Custom::Unknown => None,
+            Custom::None => {
+                let place = self.place(t, param)?;
+                self.not_found_text(t, param, formal, &place)
+            }
+        }
+    }
+
+    /// The `implicitNotFound` message of parameter `param`, else of its type `formal`.
+    fn custom_message(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Custom {
+        match self.param_message(t, param) {
+            Custom::None => type_message(t, formal),
+            other => other,
         }
     }
 
