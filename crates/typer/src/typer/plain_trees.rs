@@ -42,16 +42,22 @@ impl Typer<'_> {
         }
     }
 
-    /// Whether `tree` is the expansion of a call of a transparent inline method, not a macro and
-    /// without implicit clauses, whose result type as the call instantiates it is fully defined
-    /// and does not conform to `pt`: as `fail1.ok()` of `ok[E, A](t: Either[E, A])(): A` with
-    /// `fail1: Either[Int, String]` and `pt` `Int`. dotty's constraint of the result by `pt`
-    /// fails then, so it expands the call as typed without `pt` and adapts the expansion to `pt`.
+    /// Whether `tree` is the expansion of a call of a transparent inline method, or a call of an
+    /// inline method that is not transparent, not a macro and without implicit clauses, whose
+    /// result type as the call instantiates it is fully defined and does not conform to `pt`: as
+    /// `fail1.ok()` of `ok[E, A](t: Either[E, A])(): A` with `fail1: Either[Int, String]` and `pt`
+    /// `Int`. dotty's constraint of the result by `pt` fails then, so it types the call without
+    /// `pt` and adapts it, or its expansion if transparent, to `pt`; its typer expands only
+    /// transparent calls (`Inlines.needsInlining`).
     pub fn is_unconstrained_expansion(&mut self, tree: TNodeId, pt: TypeId) -> bool {
-        let T::Inlined { call: Some(call), .. } = *self.tpd.tree(tree) else { return false };
+        let (call, transparent) = match *self.tpd.tree(tree) {
+            T::Inlined { call: Some(call), .. } => (call, true),
+            T::Apply { .. } => (tree, false),
+            _ => return false,
+        };
         let Some(m) = self.tpd.sym(self.tpd.meth_part(call)) else { return false };
         let flags = self.u.symbol(m).flags;
-        if !flags.has(TRANSPARENT) || !flags.has(INLINE) || flags.has(MACRO) {
+        if flags.has(TRANSPARENT) != transparent || !flags.has(INLINE) || flags.has(MACRO) {
             return false;
         }
         let info = self.u.info(m);
@@ -86,11 +92,13 @@ impl Typer<'_> {
         written && self.types().is_function_type(tpe)
     }
 
-    /// Whether reference `tree` to `s`, not an inline method and of a settled type, finds no other
-    /// term or type member, as `s` is, of that name in its prefix's class or else its owner, or `s`
-    /// is local or top-level.
+    /// Whether reference `tree` to `s`, not a transparent inline method or a macro and of a settled
+    /// type, finds no other term or type member, as `s` is, of that name in its prefix's class or
+    /// else its owner, or `s` is local or top-level. dotty's typer expands only transparent calls
+    /// (`Inlines.needsInlining`).
     fn is_single_member(&mut self, tree: TNodeId, s: SymbolId) -> bool {
-        if self.u.symbol(s).flags.has(INLINE) || !self.type_is_settled(s) {
+        let flags = self.u.symbol(s).flags;
+        if flags.has(INLINE) && (flags.has(TRANSPARENT) || flags.has(MACRO)) || !self.type_is_settled(s) {
             return false;
         }
         let Some(owner) = self.u.symbol(s).owner else { return false };
