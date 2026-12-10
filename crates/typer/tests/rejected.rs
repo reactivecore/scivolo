@@ -4251,7 +4251,39 @@ fn unused_values_of_package_types_are_warnings() {
         [unused(5, "(v.force : => scala.collection.IndexedSeq[Int])"), unused(6, "scala.util.Try[Int]")];
     assert_eq!(got, expected);
     let unstable = format!("{opts}object M:\n  def main(): Unit =\n    List(1).headOption\n    ()\n");
-    check(&[(&unstable, "an unused value of this type")], &[]);
+    let Some(got) = warnings(&unstable) else { return };
+    assert_eq!(got, [unused(4, "Option[Int]")]);
+}
+
+/// Under `-Wnonunit-statement`, an unused value whose type has wildcard arguments is an E176
+/// warning that shows them as dotty does: `?`, `? <: Hi`, `? >: Lo`, both bounds, nested.
+#[test]
+fn unused_values_of_wildcard_types_are_warnings() {
+    let source = "//> using options -Wnonunit-statement\ncase class VE[T](t: T)\nclass S[T]:\n  \
+        def check(t: T): List[VE[?]] = Nil\n  def upper: List[VE[? <: AnyVal]] = Nil\n  \
+        def lower: List[VE[? >: Int]] = Nil\n  def both: Map[VE[? >: Null <: AnyRef], List[? <: Seq[?]]] = Map.empty\n  \
+        def fn: (VE[?] => Int) = _ => 1\nobject M:\n  def main(): Unit =\n    val s = S[Int]()\n    \
+        s.check(2)\n    s.upper\n    s.lower\n    s.both\n    s.fn\n    ()\n";
+    let Some(got) = warnings(source) else { return };
+    let unused = |l: usize, t: &str| (l, 176, format!("unused value of type {t}"));
+    let expected = [
+        unused(12, "List[VE[?]]"),
+        unused(13, "(s.upper : => List[VE[? <: AnyVal]])"),
+        unused(14, "(s.lower : => List[VE[? >: Int]])"),
+        unused(15, "(s.both : => Map[VE[? >: Null <: AnyRef], List[? <: Seq[?]]])"),
+        unused(16, "(s.fn : => VE[?] => Int)"),
+    ];
+    assert_eq!(got, expected);
+
+    let long = "//> using options -Wnonunit-statement\npackage sttp.tapir.typelevel:\n  \
+        trait ParamConcat[T, U] { type Out }\n  object ParamConcat:\n    \
+        type Aux[T, U, TU] = ParamConcat[T, U] { type Out = TU }\n    \
+        given t1[T, A, B]: Aux[Tuple1[T], (A, B), (T, A, B)] = new ParamConcat[Tuple1[T], (A, B)] { type Out = (T, A, B) }\n  \
+        class ParamConcatTest:\n    implicitly[ParamConcat.Aux[Tuple1[String], (Long, Double), (String, Long, Double)]]\n";
+    let Some(got) = warnings(long) else { return };
+    let shown =
+        "sttp.tapir.typelevel.ParamConcat.Aux[Tuple1[String], (Long, Double), (String, Long, Double)]";
+    assert_eq!(got, [unused(8, shown)]);
 }
 
 #[test]
