@@ -13,13 +13,11 @@ impl Typer<'_> {
     ///   `sealed trait Z` typed later in another scope: dotty decides the disjointness by them;
     /// - a type member selected on a path of an intersection type, as `vi.A` of
     ///   `vi: IntV & c.type`, whose infos dotty intersects;
-    /// - a closure against a dependent function type, and a wildcard argument against an open
-    ///   type variable, which dotty captures.
+    /// - a closure against a dependent function type.
     pub fn mismatch_beyond_typer(&mut self, found: TypeId, pt: TypeId) -> bool {
         self.stuck_at_sealed(pt)
             || [found, pt].into_iter().any(|t| self.member_of_intersection_path(t))
             || self.closure_of_dependent_function(found, pt)
-            || self.wildcard_for_open_var(found, pt)
     }
 
     /// Checks whether `pt` is a dependent function type, a function type refined by its `apply`,
@@ -32,21 +30,6 @@ impl Typer<'_> {
             && [FUNCTION, CONTEXT_FUNCTION]
                 .into_iter()
                 .any(|f| self.types().applied_function(widened, f).is_some())
-    }
-
-    /// Checks whether `found` has a wildcard argument where `pt`, of the same type constructor,
-    /// has an open type variable, as `bound: Bound[U, ? >: T]` for `Bound[A, B]` of
-    /// `bad[B <: A](bound: Bound[A, B], b: B)`, whose wildcard dotty captures as `bound.B`.
-    fn wildcard_for_open_var(&mut self, found: TypeId, pt: TypeId) -> bool {
-        let widened = self.u.widen(found);
-        let (Some((c1, args1)), Some((c2, args2))) = (self.u.applied(widened), self.u.applied(pt)) else {
-            return false;
-        };
-        let (args1, args2) = (args1.to_vec(), args2.to_vec());
-        c1 == c2
-            && args1.iter().zip(&args2).any(|(&a, &b)| {
-                matches!(self.u.ty(a), Type::Bounds(..)) && matches!(self.u.ty(b), Type::Var(_))
-            })
     }
 
     fn stuck_at_sealed(&mut self, pt: TypeId) -> bool {

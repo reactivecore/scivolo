@@ -1772,7 +1772,7 @@ targetName-override0	refused	the typer does not support name clash between defin
 targetName-override1	refused	the typer does not support name clash between defined and inherited member	typer	gap
 targetName-refine.scala	refused	the typer does not support structural refinement of a member with a target name	typer	gap
 targetName-toplevel.scala	refused	the typer does not support @targetName other than a string on a method or value member	typer	gap
-tate.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+tate.scala	passed			
 tcpoly_overloaded.scala	refused	the typer does not support type argument of another kind	typer	gap
 tcpoly_typealias.scala	refused	the typer does not support override with an incompatible type	typer	gap
 tcpoly_variance_enforce.scala	passed			

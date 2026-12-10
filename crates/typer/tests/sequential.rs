@@ -566,8 +566,10 @@ fn named_patterns_of_a_generic_match_type_get_are_refused() {
 }
 
 /// Programs dotty compiles whose conformance the typer decides with less than dotty are refused,
-/// not rejected with a type mismatch (cut from dotty's tests/neg i8861, tate and
-/// scoped-quoted-expr-proto); a list against a polymorphic function type stays an error.
+/// not rejected with a type mismatch (cut from dotty's tests/neg i8861 and
+/// scoped-quoted-expr-proto); a list against a polymorphic function type stays an error; dotty's
+/// tests/neg tate, whose wildcard is captured as `bound.B` within its parameter's bound `U`, gets
+/// only dotty's bounds error.
 #[test]
 fn mismatches_beyond_the_typer_are_refused() {
     let Some(mut u) = universe() else { return };
@@ -577,9 +579,6 @@ fn mismatches_beyond_the_typer_are_refused() {
          final class IntV extends C { s => type A = Int; val i: Int = 42
            def visit[R](int: IntV & s.type => R): R = int(this) }
          def ok[R](c: C { type A = R }): R = c.visit[R](int = vi => vi.i : vi.A) }",
-        "object G4 { trait Bound[A, B <: A]; trait Bind[A] { def bad[B <: A](bound: Bound[A, B], b: B) = b }
-         def coerce[T, U](t: T): U = { lazy val bound: Bound[U, ? >: T] = ???
-           def bind = new Bind[U] {}; bind.bad(bound, t) } }",
         "object G5 { trait QCtx { type Expr[+T] }
          def q[T](x: T)(using qctx: QCtx): qctx.Expr[T] = ???
          def s[T](using qctx0: QCtx)(x: (qctx: QCtx { type Expr[+T] >: qctx0.Expr[T] }) ?=> qctx.Expr[T]): T = ???
@@ -591,6 +590,33 @@ fn mismatches_beyond_the_typer_are_refused() {
     }
     let list = "object G6 { val f: PolyFunction { def apply[T](x: T): T } = List(1) }";
     let typed = type_unit(&mut u, &mut units, "t.scala", list);
+    assert!(typed.as_ref().is_err_and(|e| e.starts_with("type errors")), "{typed:?}");
+    let tate =
+        "object G4 { trait Bound[A, B <: A]; trait Bind[A] { def bad[B <: A](bound: Bound[A, B], b: B) = b }
+         def coerce[T, U](t: T): U = { lazy val bound: Bound[U, ? >: T] = ???
+           def bind = new Bind[U] {}; bind.bad(bound, t) } }";
+    let typed = type_unit(&mut u, &mut units, "t.scala", tate);
+    let bounds = "Type argument  >: T does not overlap with upper bound U";
+    assert!(typed.as_ref().is_err_and(|e| e.contains(bounds) && !e.contains("conform")), "{typed:?}");
+}
+
+/// A wildcard captured on a path is bounded by its parameter's bound that is another class type
+/// parameter, as `p.B <: p.A` of `p: Pair[?, ?]`, also a contravariant one, as `c.X <: String` of
+/// `c: C[String, ?]` for `C[H, -X <: H]`; wildcards of two paths stay distinct.
+#[test]
+fn wildcards_captured_on_paths_keep_parameter_bounds() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let text = "object W { class Pair[A, B <: A](val a: A, val b: B) { def setA(x: A): Unit = () }
+        def same(p: Pair[?, ?]): Unit = p.setA(p.b)
+        class C[H, -X <: H](val fun: X => Unit)
+        def mk[A](f: A => Unit)(g: A => Int): Int = 0
+        def len(c: C[String, ?]): Int = mk(c.fun)(a => a.length) }";
+    let typed = type_unit(&mut u, &mut units, "w.scala", text);
+    assert!(typed.is_ok(), "{typed:?}");
+    let mix = "object W2 { class Pair[A, B <: A](val a: A, val b: B) { def setA(x: A): Unit = () }
+        def mix(p: Pair[?, ?], q: Pair[?, ?]): Unit = p.setA(q.b) }";
+    let typed = type_unit(&mut u, &mut units, "w2.scala", mix);
     assert!(typed.as_ref().is_err_and(|e| e.starts_with("type errors")), "{typed:?}");
 }
 
