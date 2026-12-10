@@ -78,8 +78,7 @@ impl Cmp<'_> {
     }
 
     /// The results of aligned methods `m` with the references to their parameters replaced by
-    /// skolems of the left parameter types, so that a member selected from one is that of its
-    /// type (dotty's `TermParamRef` underlying its `paramInfos`).
+    /// skolems of the left parameter types (dotty's `TermParamRef`s of the left method type).
     fn params_as_skolems(&mut self, m: &Aligned) -> [TypeId; 2] {
         let binder = m.binder;
         let mentions = |u: &mut crate::Universe, r: TypeId| {

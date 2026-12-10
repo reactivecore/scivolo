@@ -125,7 +125,7 @@ impl Typer<'_> {
     }
 
     /// Parameter type `t` without its `@ErasedParam` (dotty's `stripAnnots` of an inferred
-    /// parameter type).
+    /// parameter type outside `FunctionWithMods`).
     pub fn without_erased_param(&mut self, t: TypeId) -> TypeId {
         let Some((inner, _)) = self.u.annotated(t) else { return t };
         if self.u.is_erased_param(t) { inner } else { t }
