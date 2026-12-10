@@ -20,8 +20,8 @@ impl Typer<'_> {
     /// Tells whether dotty types argument `child` in `args` of `fun(args)` with the expected
     /// type the typer does and reports the error `arg` names: no argument is named or an
     /// ascription, and `fun` is a `plain_callee` of one parameter list (for `Arg::Search` also a
-    /// polymorphic one, or one with one implicit clause after it) or a `certain_implicit_arg`
-    /// call.
+    /// polymorphic one, or one with one implicit clause after it; applied to explicit type
+    /// arguments, one per type parameter, both) or a `certain_implicit_arg` call.
     pub fn certain_arg(&mut self, fun: NodeId, args: List, child: NodeId, arg: Arg, ctx: Ctx) -> bool {
         let found = match arg {
             Arg::Mismatch(found) => found,
@@ -39,8 +39,21 @@ impl Typer<'_> {
             return plain(self, first) && self.certain_implicit_arg(callee, [first, args], child, found, ctx);
         }
         let arity = self.ast.items(args).len();
+        if let Tree::TypeApply { fun: callee, args: targs } = *self.ast.tree(fun) {
+            let given = self.ast.items(targs).len();
+            let accepts =
+                &mut |t: &mut Self, m| t.type_param_count(m) == given && t.one_clause(m, arity, true);
+            return self.plain_callee(callee, &[args], true, ctx, accepts);
+        }
         let search = matches!(arg, Arg::Search);
         self.plain_callee(fun, &[args], true, ctx, &mut |t, m| t.one_clause(m, arity, search))
+    }
+
+    /// The number of type parameters of method `m`.
+    fn type_param_count(&mut self, m: SymbolId) -> usize {
+        self.complete(m);
+        let info = self.u.info(m);
+        self.u.poly(info).map_or(0, |p| p.params.len())
     }
 
     /// Whether method `m` takes `arity` parameters, none repeated, in one explicit parameter list
