@@ -92,6 +92,7 @@ impl Typer<'_> {
         self.define_call_types(call).map_err(|w| (span, w))?;
         let mut bodies = FxHashMap::default();
         self.collect_transparent_bodies(meth, false, &mut bodies).map_err(|w| (span, w))?;
+        self.note_checked_summons(&bodies);
         let with_inits = self.classes_with_inits();
         self.with_inlining(true, |i| i.inline_transparent((bodies, with_inits), (call, false), ctx))
     }
