@@ -43,8 +43,11 @@ impl Host {
         self.reflect().companion_module(s?)
     }
 
-    pub fn declared_method(&mut self, s: Option<SymbolId>, name: String) -> Vec<SymbolId> {
-        s.map(|s| self.reflect().declared_methods(s, &name)).unwrap_or_default()
+    /// `Symbol.declaredMethod`, refused as `completed` refuses.
+    pub fn declared_method(&mut self, s: Option<SymbolId>, name: String) -> Fallible<Vec<SymbolId>> {
+        let Some(s) = s else { return Ok(Vec::new()) };
+        self.completed(s)?;
+        Ok(self.reflect().declared_methods(s, &name))
     }
 
     /// The owner of the splice: the annotated definition's while annotating.

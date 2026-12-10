@@ -36,7 +36,9 @@ impl Host {
     }
 
     /// `methodMember(name)` for a `name`, else `methodMembers`.
+    /// `Symbol.methodMembers`, refused as `completed` refuses.
     pub fn method_members(&mut self, s: SymbolId, name: String) -> Fallible<Vec<SymbolId>> {
+        self.completed(s)?;
         self.methods_of(s, (!name.is_empty()).then_some(&name))
     }
 
@@ -144,8 +146,9 @@ impl Host {
 
     /// `Symbol.children` of a sealed class: its direct subclasses and objects in the order of
     /// their definitions, of a library class as its TASTy names them; an enum's cases; none for
-    /// other symbols.
+    /// other symbols; refused as `completed` refuses.
     pub fn children(&mut self, s: SymbolId) -> Fallible<Vec<SymbolId>> {
+        self.completed(s)?;
         let flags = self.u.symbol(s).flags;
         let enum_class = flags.has(ENUM) && !flags.has(CASE);
         if !self.u.is_class(s) || !enum_class && !flags.has(SEALED) {

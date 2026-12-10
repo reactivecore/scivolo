@@ -5,11 +5,7 @@ mod expansions;
 /// The inputs whose expansions from TASTy differ from dotty's, with a part of the difference:
 /// the block of a given's body loses its point, as `macrolib.Searches` lowered from TASTy
 /// differs from its Scala Native NIR (`crates/lower/tests/from_tasty.rs`).
-const OPEN: &[(&str, &str)] = &[
-    ("completing_def", expansions::COMPLETING),
-    ("completing_owners", expansions::COMPLETING),
-    ("quote_givens", "(Block 520..520 :T:scala.Int [ (ValDef"),
-];
+const OPEN: &[(&str, &str)] = &[("quote_givens", "(Block 520..520 :T:scala.Int [ (ValDef")];
 
 #[test]
 fn expansions_from_tasty_match_dotty() {

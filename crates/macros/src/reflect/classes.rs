@@ -99,8 +99,9 @@ impl Host {
 
     /// Finds the field named `name` of class `s`, or of the class of term `s`'s type (dotty's
     /// `fieldMember` on the members of `s.namedType`, as for a parameter `in: A` of value class
-    /// `A`); none for other symbols.
-    pub fn field_member(&mut self, s: SymbolId, name: String) -> Option<SymbolId> {
+    /// `A`); none for other symbols; refused as `completed` refuses.
+    pub fn field_member(&mut self, s: SymbolId, name: String) -> Fallible<Option<SymbolId>> {
+        self.completed(s)?;
         let class = match self.u.is_class(s) {
             true => Some(s),
             false if self.u.symbol(s).kind.is_term() => {
@@ -111,26 +112,31 @@ impl Host {
             false => None,
         };
         let fields = class.map(|c| self.u.member_where(c, &name, |u, m| u.symbol(m).kind == Kind::Val));
-        fields.unwrap_or_default().first().copied()
+        Ok(fields.unwrap_or_default().first().copied())
     }
 
-    /// The declaration of `cls` that overrides method `m`.
-    pub fn overriding_symbol(&mut self, m: SymbolId, cls: SymbolId) -> Option<SymbolId> {
+    /// The declaration of `cls` that overrides method `m`; refused as `completed` refuses where
+    /// `cls` has a term of `m`'s name, whose type dotty matches with `m`'s.
+    pub fn overriding_symbol(&mut self, m: SymbolId, cls: SymbolId) -> Fallible<Option<SymbolId>> {
         let name = self.u.symbol(m).name.clone();
-        let sig = self.u.method_signature(m);
         let decls = self.u.decls_named(cls, &name);
-        decls.into_iter().find(|&d| d != m && sig.is_some() && self.u.method_signature(d) == sig)
+        if decls.iter().any(|&d| self.u.symbol(d).kind.is_term()) {
+            self.completed(m)?;
+        }
+        let sig = self.u.method_signature(m);
+        Ok(decls.into_iter().find(|&d| d != m && sig.is_some() && self.u.method_signature(d) == sig))
     }
 
     /// The members of the base classes of the owner of `m` that `m` overrides, nearest first;
     /// none for a constructor, a private member or a member of no class (dotty's
-    /// `allOverriddenSymbols`).
-    pub fn all_overridden_symbols(&mut self, m: SymbolId) -> Vec<SymbolId> {
+    /// `allOverriddenSymbols`); refused as `completed` refuses where a base class has a term of
+    /// `m`'s name, whose type dotty matches with `m`'s.
+    pub fn all_overridden_symbols(&mut self, m: SymbolId) -> Fallible<Vec<SymbolId>> {
         let Some(owner) = self.u.symbol(m).owner.filter(|&o| self.u.symbol(o).kind == Kind::Class) else {
-            return Vec::new();
+            return Ok(Vec::new());
         };
         if self.u.is_constructor(m) || self.u.symbol(m).flags.has(PRIVATE) {
-            return Vec::new();
+            return Ok(Vec::new());
         }
         let site = self.u.this_type(owner);
         let name = self.u.symbol(m).name.clone();
@@ -138,14 +144,16 @@ impl Host {
         let mut found = Vec::new();
         for base in self.u.linearization(owner).into_iter().skip(1) {
             let decls = self.u.decls_named(base, &name);
-            let matching = decls.into_iter().find(|&d| {
-                self.u.is_type_symbol(d) == is_type
-                    && !self.u.symbol(d).flags.has(PRIVATE)
-                    && (is_type || self.u.info_matches(site, m, d))
-            });
-            found.extend(matching);
+            let candidates: Vec<SymbolId> = decls
+                .into_iter()
+                .filter(|&d| self.u.is_type_symbol(d) == is_type && !self.u.symbol(d).flags.has(PRIVATE))
+                .collect();
+            if !is_type && !candidates.is_empty() {
+                self.completed(m)?;
+            }
+            found.extend(candidates.into_iter().find(|&d| is_type || self.u.info_matches(site, m, d)));
         }
-        found
+        Ok(found)
     }
 
     pub fn new_(&mut self, tpt: TNodeId) -> TNodeId {

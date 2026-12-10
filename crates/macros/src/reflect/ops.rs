@@ -100,16 +100,16 @@ ops! {
     "applied" => applied(tpt: Tree, args: Rest<Tree>) -> TNodeId;
     "typeBoundsTree" => type_bounds_tree(lo: Tree, hi: Tree) -> TNodeId;
     "this" => this(cls: Sym) -> Fallible<TNodeId>;
-    "fieldMember" => field_member(cls: Sym, name: Name) -> Option<SymbolId>;
-    "overridingSymbol" => overriding_symbol(m: Sym, cls: Sym) -> Option<SymbolId>;
-    "allOverriddenSymbols" => all_overridden_symbols(m: Sym) -> Vec<SymbolId>;
+    "fieldMember" => field_member(cls: Sym, name: Name) -> Fallible<Option<SymbolId>>;
+    "overridingSymbol" => overriding_symbol(m: Sym, cls: Sym) -> Fallible<Option<SymbolId>>;
+    "allOverriddenSymbols" => all_overridden_symbols(m: Sym) -> Fallible<Vec<SymbolId>>;
     "new" => new_(tpt: Tree) -> TNodeId;
     // declarations
-    "declared" => declared(s: Sym, what: Name) -> Vec<SymbolId>;
+    "declared" => declared(s: Sym, what: Name) -> Fallible<Vec<SymbolId>>;
     "requiredClass" => required_class(name: Name) -> Fallible<SymbolId>;
     "requiredMethod" => required_method(name: Name) -> Fallible<SymbolId>;
     "requiredPackage" => required_package(name: Name) -> Fallible<SymbolId>;
-    "typeMember" => type_member(s: Sym, name: Name) -> Option<SymbolId>;
+    "typeMember" => type_member(s: Sym, name: Name) -> Fallible<Option<SymbolId>>;
     // implicits
     "isWhileTyping" => is_while_typing() -> bool;
     "macroSettings" => macro_settings() -> String;
@@ -188,14 +188,14 @@ ops! {
     "betaReduce" => beta_reduce(t: Tree) -> Fallible<Option<TNodeId>>;
     "block" => block(trees: Rest<Tree>) -> Fallible<TNodeId>;
     // types
-    "typeSymbol" => type_symbol(t: Ty) -> Option<SymbolId>;
+    "typeSymbol" => type_symbol(t: Ty) -> Fallible<Option<SymbolId>>;
     "termSymbol" => term_symbol(t: Ty) -> Fallible<Option<SymbolId>>;
     "typeArgs" => type_args(t: Ty) -> Vec<TypeId>;
-    "widenTermRefByName" => widen_term_ref_by_name(t: Ty) -> TypeId;
-    "classSymbol" => class_symbol(t: Ty) -> Option<SymbolId>;
+    "widenTermRefByName" => widen_term_ref_by_name(t: Ty) -> Fallible<TypeId>;
+    "classSymbol" => class_symbol(t: Ty) -> Fallible<Option<SymbolId>>;
     "baseType" => base_type(t: Ty, base: Sym) -> Fallible<TypeId>;
     "selectType" => select_type(t: Ty, s: Sym) -> TypeId;
-    "widen" => widen(t: Ty) -> TypeId;
+    "widen" => widen(t: Ty) -> Fallible<TypeId>;
     "refined" => refined(tpt: Tree, cls: Sym, defs: Rest<Tree>) -> Fallible<TNodeId>;
     "dealiasKeepOpaques" => dealias_keep_opaques(t: Ty) -> TypeId;
     "isSubtype" => is_subtype(a: Ty, b: Ty) -> Fallible<bool>;
@@ -211,7 +211,7 @@ ops! {
     "constantTypeOf" => constant_type_of(kind: Num, bits: Bits, text: Units) -> Fallible<TypeId>;
     // symbols
     "companionModule" => companion_module(s: OptSym) -> Option<SymbolId>;
-    "declaredMethod" => declared_method(s: OptSym, name: Name) -> Vec<SymbolId>;
+    "declaredMethod" => declared_method(s: OptSym, name: Name) -> Fallible<Vec<SymbolId>>;
     "spliceOwner" => splice_owner() -> SymbolId;
     "root" => root() -> SymbolId;
     "rootPackage" => root_package() -> SymbolId;

@@ -93,7 +93,9 @@ impl Host {
         self.u.is_dealiased_singleton(t)
     }
 
+    /// `TypeRepr.baseClasses`, refused as `completed_in` refuses.
     pub fn base_classes(&mut self, t: TypeId) -> Fallible<Vec<SymbolId>> {
+        self.completed_in(t)?;
         let d = self.u.dealias(t);
         let w = self.u.widen(d);
         let c = self.u.class_symbol(w).ok_or("baseClasses of a type without a class")?;
@@ -101,8 +103,11 @@ impl Host {
     }
 
     /// The type of member `s` seen from `t`; a parameterless method's as a by-name type, a type
-    /// alias's as its alias, a class's as a reference to it.
+    /// alias's as its alias, a class's as a reference to it; refused as `completed` and
+    /// `completed_in` refuse.
     pub fn member_type(&mut self, t: TypeId, s: SymbolId) -> Fallible<TypeId> {
+        self.completed(s)?;
+        self.completed_in(t)?;
         if let Some(p) = self.repeated_param(s)? {
             return Ok(p);
         }

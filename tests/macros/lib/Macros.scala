@@ -167,6 +167,36 @@ object Symbols:
     ).collect { case (n, true) => n }
     s"${s.name}: ${kinds.mkString(" ")}; ${flags.mkString(" ")}"
 
+  /** Applies operation `which` to each class member among the owners of the splice. */
+  inline def membersOf(inline which: String): String = ${ membersOfImpl('which) }
+  def membersOfImpl(which: Expr[String])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val root = Set(defn.RootPackage, defn.RootClass)
+    val chain = Iterator.iterate(Symbol.spliceOwner)(_.owner).takeWhile(s => !root(s))
+    val members = chain.filter(s => s.isTerm && s.owner.isClassDef).toList
+    Expr(members.map(s => s"${s.name}: ${member(which.valueOrAbort, s)}").mkString(" < "))
+
+  private def member(using Quotes)(which: String, s: quotes.reflect.Symbol): String =
+    import quotes.reflect.*
+    which match
+      case "declaredFields" => s.declaredFields.size.toString
+      case "declaredMethod" => s.declaredMethod("x").size.toString
+      case "fieldMembers" => s.fieldMembers.size.toString
+      case "methodMembers" => s.methodMembers.size.toString
+      case "typeMember" => s.typeMember("X").exists.toString
+      case "fieldMember" => s.fieldMember("x").exists.toString
+      case "children" => s.children.size.toString
+      case "overridingSymbol" => s.overridingSymbol(s.owner).exists.toString
+      case "allOverriddenSymbols" => s.allOverriddenSymbols.size.toString
+      case "valDef" => ValDef(s, None).name
+      case "widen" => s.termRef.widen.typeSymbol.name
+      case "isSubtype" => (s.termRef <:< TypeRepr.of[Any]).toString
+      case "typeSymbol" => s.termRef.typeSymbol.name
+      case "classSymbol" => s.termRef.classSymbol.isDefined.toString
+      case "baseClasses" => s.termRef.baseClasses.size.toString
+      case "memberType" => s.owner.typeRef.memberType(s).typeSymbol.name
+      case "widenTermRefByName" => s.termRef.widenTermRefByName.typeSymbol.name
+
 object Terms:
   inline def shape(inline x: Any): String = ${ shapeImpl('x) }
   def shapeImpl(x: Expr[Any])(using Quotes): Expr[String] =
