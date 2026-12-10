@@ -50,6 +50,16 @@ const NESTED_EITHER_ORG_VIEW: &str = "package org.eq\n\
 const LIBRARY_RESOURCE_SCOPE: &str = "import ngl.*\n\
     object O { def e = scala.compiletime.testing.typeCheckErrors(\"supervised { resourceScope { } }\") }\n";
 
+/// A missing `Ox` under a `resourceScope` whose given of an opaque type is defined in the unit:
+/// Ox's `"resourceScope { forkDiscard { } }" shouldNot typeCheck`.
+const FORK_IN_RESOURCE_SCOPE: &str = "import scala.annotation.implicitNotFound\nimport scala.util.NotGiven\n\
+    trait RS\n@implicitNotFound(\"needs unsupervised\")\ntrait OxU extends RS\n\
+    @implicitNotFound(\"needs supervised\")\ntrait Ox extends OxU\n\
+    opaque type NoScope = Unit\nobject NoScope:\n  given noScope(using NotGiven[OxU]): NoScope = ()\n\
+    def resourceScope[T](f: RS ?=> T)(using NoScope): T = f(using new RS {})\n\
+    inline def forkDiscard[T](inline f: T)(using Ox): Unit = ()\n\
+    object O { def e = scala.compiletime.testing.typeCheckErrors(\"resourceScope { forkDiscard { } }\") }\n";
+
 fn typed(code: &str) -> Option<String> {
     typed_with(code, None)
 }
@@ -103,6 +113,14 @@ fn type_check_errors_of_a_negated_candidate_of_an_opaque_type_of_a_library() {
         "ngl.NoScope.noScope(/* missing */summon[scala.util.NotGiven[ngl.Cap]])",
     ];
     assert!(parts.iter().all(|p| actual.contains(p)), "typeCheckErrors without the error: {actual}");
+}
+
+#[test]
+fn type_check_errors_of_an_unsupplied_parameter_beside_a_unit_given_of_an_opaque_type() {
+    let Some(actual) = typed(FORK_IN_RESOURCE_SCOPE) else { return };
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let error = "#String:\"needs supervised\"";
+    assert!(actual.contains(error), "typeCheckErrors without the error: {actual}");
 }
 
 #[test]
