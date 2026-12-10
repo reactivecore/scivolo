@@ -16,7 +16,7 @@ impl Typer<'_> {
     /// that `arg_fails`, as Tapir's `derivedSchema[T](implicit d: Derived[Schema[T]])` for
     /// `Schema[Unknown]`.
     pub fn summon_fails(&mut self, formal: TypeId, at: Span, ctx: Ctx) -> bool {
-        if !self.derives_nothing() || self.u.by_name(formal).is_some() || !self.is_fully_defined(formal) {
+        if !self.derives_nothing(ctx) || self.u.by_name(formal).is_some() || !self.is_fully_defined(formal) {
             return false;
         }
         let Some(c) = self.searched_class(formal) else { return false };
