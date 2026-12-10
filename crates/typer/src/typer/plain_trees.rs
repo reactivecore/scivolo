@@ -187,9 +187,7 @@ impl Typer<'_> {
         self.complete(s);
         let site = self.u.info(s);
         let site = self.u.widen(site);
-        let class = self.types().direct_class(site)?;
-        let unit_class = self.syms.flags.contains_key(&class) && !self.u.is_module_class(class);
-        ((unit_class || !unit_only) && self.u.type_params(class).is_empty()).then_some((class, site))
+        self.callee_class_site(site, unit_only)
     }
 
     /// Whether `new` may instantiate class `c`: neither abstract nor a trait.

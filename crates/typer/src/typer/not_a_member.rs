@@ -107,7 +107,7 @@ impl Typer<'_> {
         let (class, site) = self.member_site(qual_tpe)?;
         let checked = self.in_checked_code(id);
         let suggested = !name.is_type && self.may_supply((class, site), &text, ctx);
-        if suggested && (!checked || self.may_extend_or_view((class, site), &text, ctx)) {
+        if suggested && (!checked || self.may_extend_or_view((class, site), &text, None, ctx)) {
             return None;
         }
         let path = self.zonk(qual_tpe);

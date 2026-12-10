@@ -42,12 +42,18 @@ impl Typer<'_> {
     }
 
     /// Types `qualifier` of a selection of `name`: `super` before a type name as its `this`, the
-    /// type being the same (dotty's `typedSuper` with a `SelectionProto` of a type name).
+    /// type being the same (dotty's `typedSuper` with a `SelectionProto` of a type name); before a
+    /// term name recorded in `typed_qualifiers`.
     pub fn typed_qualifier(&mut self, qualifier: NodeId, name: TName, ctx: Ctx) -> TNodeId {
         let Tree::Super { qual, .. } = *self.ast.tree(qualifier) else {
-            return self.typed(qualifier, Pt::Any, ctx);
+            let typed = self.typed(qualifier, Pt::Any, ctx);
+            if !name.is_type {
+                self.typed_qualifiers.insert(qualifier, typed);
+            }
+            return typed;
         };
         if !name.is_type {
+            self.typed_qualifiers.remove(&qualifier);
             return self.typed(qualifier, Pt::Any, ctx);
         }
         let this = self.typed(qual, Pt::Any, ctx);

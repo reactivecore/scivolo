@@ -3,6 +3,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //   compiler/src/dotty/tools/dotc/typer/ProtoTypes.scala
 
+mod call_arg_views;
 mod call_views;
 mod closed_targets;
 mod conversions;

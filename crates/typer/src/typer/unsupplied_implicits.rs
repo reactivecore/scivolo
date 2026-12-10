@@ -188,6 +188,6 @@ impl Typer<'_> {
         let tpe = self.tpd.tpe(receiver);
         let Some((q, site)) = self.member_site(tpe) else { return false };
         let name = self.u.symbol(m).name.clone();
-        !self.may_view_member(q, site, &name, ctx)
+        !self.may_view_member(q, site, &name, None, ctx)
     }
 }
