@@ -612,6 +612,25 @@ fn members_of_intersection_paths_meet_a_refinement() {
     assert_eq!(type_unit(&mut u, &mut units, "t.scala", widened), Ok(()));
 }
 
+/// A closure result variable bounded by a type its avoidance absorbs stays open (dotty's
+/// `lo | bound` in `valOrDefDefSig` before `instantiateDependent`): `C >: Raw[body.R]` directly,
+/// through `Some.apply`'s instantiated variable, and the `Either.fold` of tapir's
+/// `internal/package.scala` whose other branch needs an implicit conversion (#829).
+#[test]
+fn closure_results_absorbed_by_their_avoidance_stay_open() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let text = "object F { trait Raw[R]; trait Out[T]
+         case class Body[R, T](bodyType: Raw[R]) extends Out[T]
+         case class Stream[BS, T](s: BS) extends Out[T]
+         implicit class RichOut(o: Out[?]) { def bodyType: Option[Raw[?]] = None }
+         def direct(e: Either[Body[?, Int], Int]): Any = e.fold(body => body.bodyType, s => (s: Any))
+         def wrapped(e: Either[Body[?, Int], Int]): Any = e.fold(body => Some(body.bodyType), s => (s: Any))
+         def types(variants: List[Either[Body[?, Int], Stream[?, Int]]]): Vector[Raw[?]] =
+           variants.flatMap(_.fold(body => Some(body.bodyType), _.bodyType)).toVector }";
+    assert_eq!(type_unit(&mut u, &mut units, "t.scala", text), Ok(()));
+}
+
 /// A dependent function type whose result is a type member only a refinement of its parameter's
 /// type declares approximates that result by the member's bounds (#815).
 #[test]
