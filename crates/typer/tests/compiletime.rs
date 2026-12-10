@@ -468,6 +468,25 @@ fn with_inline_lib(code: &str, inlined: bool) -> Option<String> {
     Some(actual)
 }
 
+/// Code we refuse, an overloaded method applied through a selection to arguments no alternative
+/// takes, in `typeCheckErrors` called by inline library method `errorCount`, as scalatest's
+/// `assertTypeError` calls it.
+const REFUSED_IN_LIBRARY_CHECK: &str = "object O { def f(i: Int) = 1; def f(s: String) = 2 }\n\
+    object B { def e = inl.Checks.errorCount(\"O.f(true)\") }\n";
+
+#[test]
+fn refusal_in_type_checks_code_of_a_library_method_lies_at_the_call() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    jars.push(root.join("tests/inlined/lib/lib.jar"));
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", REFUSED_IN_LIBRARY_CHECK), &[], false, true);
+    assert_eq!(actual.lines().next(), Some("== unsupported no applicable alternative @ 93"), "{actual}");
+}
+
 #[test]
 fn type_check_errors_of_an_error_in_library_code() {
     let Some(actual) = with_inline_lib(LIBRARY_DERIVATION, false) else { return };
