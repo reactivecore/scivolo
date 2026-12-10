@@ -4825,6 +4825,34 @@ fn implicit_searches_dotty_decides_otherwise_are_refused() {
     }
 }
 
+/// A candidate whose result depends on its implicit parameters and whose applied result misfits
+/// a goal without type variables is discarded, as tapir's `join` for `concatSingleAndSingle` of
+/// an output chain with a declared type (#827).
+#[test]
+fn dependent_candidates_misfitting_a_determined_goal_are_discarded() {
+    let concat = "trait AppendOne[P, S] { type Out }\nobject AppendOne {\n  \
+                  implicit def append1[T1, L]: AppendOne[Tuple1[T1], L] { type Out = (T1, L) } = ???\n  \
+                  implicit def append2[T1, T2, L]: AppendOne[(T1, T2), L] { type Out = (T1, T2, L) } = ???\n}\n\
+                  trait Case[A, B, Op] { type Out }\nobject Fold {\n  implicit def step[T, A](implicit a: \
+                  AppendOne[T, A]): Case[T, A, Fold.type] { type Out = a.Out } = ???\n}\n\
+                  trait FoldLeft[In, T, Op] { type Out }\nobject FoldLeft {\n  implicit def t1[In, A, Op]\
+                  (implicit f: Case[In, A, Op]): FoldLeft[In, Tuple1[A], Op] { type Out = f.Out } = ???\n}\n\
+                  trait Join[P, S] { type Out }\nobject Join {\n  implicit def join[P, S](implicit fold: \
+                  FoldLeft[P, S, Fold.type]): Join[P, S] { type Out = fold.Out } = ???\n}\n\
+                  trait TupleArity[T]\nobject TupleArity {\n  implicit def any[A]: TupleArity[A] = ???\n}\n\
+                  trait ParamConcat[T, U] { type Out }\nobject ParamConcat extends Low1\n\
+                  trait Low1 extends Low0 {\n  implicit def singleAndTuple[T, U, TU](implicit tc: \
+                  Join[Tuple1[T], U] { type Out = TU }): ParamConcat[T, U] { type Out = TU } = ???\n  \
+                  implicit def tupleAndSingle[T, U, TU](implicit tc: Join[T, Tuple1[U]] { type Out = TU }, \
+                  ta: TupleArity[T]): ParamConcat[T, U] { type Out = TU } = ???\n}\n\
+                  trait Low0 {\n  implicit def singleAndSingle[T, U, TU](implicit tc: \
+                  Join[Tuple1[T], Tuple1[U]] { type Out = TU }): ParamConcat[T, U] { type Out = TU } = ???\n}\n\
+                  class Out[T] {\n  def and[J, IJ](o: Out[J])(implicit c: ParamConcat[T, J] { type Out = IJ }): \
+                  Out[IJ] = ???\n}\n\
+                  def run: Out[(Int, Long, String)] = Out[Int]().and(Out[Long]()).and(Out[String]())\n";
+    check(&[], &[concat]);
+}
+
 /// A selection of a private or missing member calls the one extension method in scope that takes
 /// the qualifier, also where its argument does not fit (E007), and does not convert the
 /// qualifier to a class whose member it fits (#776, #777); a qualifier the extension method does

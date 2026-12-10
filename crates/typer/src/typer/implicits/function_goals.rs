@@ -13,8 +13,9 @@ use syntax::diag::Level;
 use tasty::{SymbolId, Type, TypeId};
 
 /// The refusal of a candidate whose result, its references to its implicit parameters made
-/// wildcards, fit the expected type, but whose applied result does not: the constraint the
-/// wildcards left may differ from dotty's (`AvoidWildcardsMap` in `legalBound`).
+/// wildcards, fit an expected type with type variables or wildcards, but whose applied result
+/// does not: the constraint the wildcards left may differ from dotty's (`AvoidWildcardsMap` in
+/// `legalBound`).
 const APPROXIMATED_MISFIT: Refusal =
     Refusal::gap("implicit candidate whose result depends on its implicit parameters");
 
@@ -100,8 +101,7 @@ impl ImplicitSearch {
         let lifts = t.u.opaque_lifts();
         if !t.types().conforms(tpe, pt) {
             let value = implicit_value_type(t, info, c.sym, pt);
-            let approximated =
-                value.is_some_and(|v| t.u.any_part(v, &mut |u, x| matches!(u.ty(x), Type::Wildcard(_))));
+            let approximated = value.is_some_and(|v| has_wildcard(t.u, v)) && !is_determined(t, pt);
             return Err(if approximated { APPROXIMATED_MISFIT } else { OTHER_TYPE });
         }
         Ok(t.opaque_ascribed(tree, pt, lifts).unwrap_or_else(|| t.gadt_adapted(tree, pt)))
@@ -172,6 +172,18 @@ fn expanded_as_implicit<'a>(
         return Err(OTHER_TYPE);
     }
     Ok(expanded)
+}
+
+/// Whether `t` has a wildcard part.
+fn has_wildcard(u: &mut tasty::Universe, t: TypeId) -> bool {
+    u.any_part(t, &mut |u, x| matches!(u.ty(x), Type::Wildcard(_)))
+}
+
+/// Whether comparing with goal `pt` constrains no type variable by a wildcard: `pt` has neither
+/// uninstantiated type variables nor wildcards.
+fn is_determined(t: &mut Typer<'_>, pt: TypeId) -> bool {
+    let pt = t.zonk(pt);
+    t.is_fully_defined(pt) && !has_wildcard(t.u, pt)
 }
 
 /// `t` with every selection from a wildcard made a wildcard (dotty's `derivedSelect` of a
