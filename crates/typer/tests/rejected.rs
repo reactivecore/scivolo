@@ -2692,7 +2692,7 @@ fn closures_of_written_parameter_types_that_do_not_conform_are_e007_errors() {
             ("val s: String = (x: Int) ?=> x\n", PLAIN_MISMATCH),
             (
                 &format!("{sam}  def h[T](a: A, t: T) = 1\n  def t = h((x: Array[AnyRef]) => x, 1)\n"),
-                PLAIN_MISMATCH,
+                "Found:    Array[AnyRef] => Any\nRequired: O.A",
             ),
         ],
         &[],

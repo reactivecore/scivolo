@@ -104,6 +104,10 @@ const OK_BEFORE_A_PENDING_CLASS: &str = "package app {\n\
     \x20 def e = scala.compiletime.testing.typeCheckErrors(\"either[Int, Int](fail1.ok())\") }\n}\n\
     package other {\n  class Trail(x: Int = 1)\n}\n";
 
+/// An `implicitNotFound` message of an anonymous `using` parameter, named `x$1`.
+const ANONYMOUS_USING: &str = "@annotation.implicitNotFound(\"No Sh for ${T}\") trait Sh[T]\n\
+    object O { def f(using Sh[Int]) = 1; def g = scala.compiletime.testing.typeCheckErrors(\"f\") }\n";
+
 fn typed(code: &str) -> Option<String> {
     typed_with(code, None)
 }
@@ -197,4 +201,11 @@ fn type_check_errors_of_a_not_given_alias_of_a_library() {
     assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
     let error = "#String:\"Nesting of either blocks is not allowed\"";
     assert!(actual.contains(error), "typeCheckErrors without the error: {actual}");
+}
+
+#[test]
+fn type_check_errors_of_an_anonymous_using_parameter() {
+    let Some(actual) = typed(ANONYMOUS_USING) else { return };
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    assert!(actual.contains("#String:\"No Sh for Int\""), "typeCheckErrors without the error: {actual}");
 }

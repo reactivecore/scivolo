@@ -57,14 +57,14 @@ const CASES: &[(&str, &str)] = &[
         "typeCheckErrors of code with errors it cannot list",
     ),
     (
-        "@annotation.implicitNotFound(\"No Sh for ${T}\") trait Sh[T]; \
-         object O { def f(using Sh[Int]) = 1; def g = testing.typeCheckErrors(\"f\") }",
-        "typeCheckErrors of code with errors it cannot list",
-    ),
-    (
         "object a { class Box }; object b { class Box }; \
          @annotation.implicitNotFound(\"Sh of ${A} and ${B}\") trait Sh[A, B]; \
          object O { def g = testing.typeCheckErrors(\"summon[Sh[a.Box, b.Box]]\") }",
+        "typeCheckErrors of code with errors it cannot list",
+    ),
+    (
+        "object O { def m[T <: AnyVal](y: T, f: T => Int): Int = 0; val k: String => Int = _.length; \
+         def g = testing.typeCheckErrors(\"m(1, k)\") }",
         "typeCheckErrors of code with errors it cannot list",
     ),
 ];
