@@ -104,6 +104,28 @@ const OK_BEFORE_A_PENDING_CLASS: &str = "package app {\n\
     \x20 def e = scala.compiletime.testing.typeCheckErrors(\"either[Int, Int](fail1.ok())\") }\n}\n\
     package other {\n  class Trail(x: Int = 1)\n}\n";
 
+/// An `ok3()` that is not transparent, whose result type mismatches the expected type: dotty's
+/// typer does not expand the call.
+const OK3_OF_ANOTHER_TYPE: &str = "import scala.compiletime.summonFrom\n\
+    import scala.util.boundary\nimport scala.util.boundary.Label\n\
+    object either:\n  inline def apply[E, A](inline body: Label[Either[E, A]] ?=> A): Either[E, A] = \
+    boundary(Right(body))\n\
+    \x20 extension [E, A](inline t: Either[E, A])\n    inline def ok3(): A =\n\
+    \x20     summonFrom { case given Label[Either[E, Nothing]] => t.toOption.get }\n\
+    import either.ok3\n\
+    object O { val fail1: Either[Int, String] = Left(1)\n\
+    \x20 def e = scala.compiletime.testing.typeCheckErrors(\"val r: Either[Int, Int] = either(fail1.ok3())\") }\n";
+
+/// A call of an inline method that is not transparent, whose expansion would report an error, of a
+/// result type other than the expected type.
+const BOOM_OF_ANOTHER_TYPE: &str = "object O { inline def boom(): String = scala.compiletime.error(\"boom\")\n\
+    \x20 def e = scala.compiletime.testing.typeCheckErrors(\"val x: Int = boom()\") }\n";
+
+/// A reference to an inline value of another type than the expected type, which dotty finds as
+/// `(D.k : (1 : Int))`.
+const INLINE_VAL_OF_ANOTHER_TYPE: &str = "object D { inline val k = 1 }\nimport D.k\n\
+    object O { def e = scala.compiletime.testing.typeCheckErrors(\"val x: String = k\") }\n";
+
 /// An `implicitNotFound` message of an anonymous `using` parameter, named `x$1`.
 const ANONYMOUS_USING: &str = "@annotation.implicitNotFound(\"No Sh for ${T}\") trait Sh[T]\n\
     object O { def f(using Sh[Int]) = 1; def g = scala.compiletime.testing.typeCheckErrors(\"f\") }\n";
@@ -185,6 +207,30 @@ fn type_check_errors_of_a_transparent_expansion_of_another_expected_type() {
     assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
     let error = "#String:\"Found:    String\\nRequired: Int\"";
     assert!(actual.contains(error), "typeCheckErrors without the error: {actual}");
+}
+
+#[test]
+fn type_check_errors_of_an_inline_call_of_another_type() {
+    let Some(actual) = typed(OK3_OF_ANOTHER_TYPE) else { return };
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let error = "#String:\"Found:    String\\nRequired: Int\"";
+    assert!(actual.contains(error), "typeCheckErrors without the error: {actual}");
+}
+
+#[test]
+fn type_check_errors_of_an_unexpanded_inline_call_of_another_type() {
+    let Some(actual) = typed(BOOM_OF_ANOTHER_TYPE) else { return };
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let error = "#String:\"Found:    String\\nRequired: Int\"";
+    assert!(actual.contains(error), "typeCheckErrors without the error: {actual}");
+    let listed = actual.matches("sym=\"scala.compiletime.testing.Error$.apply").count();
+    assert_eq!(listed, 1, "typeCheckErrors with more errors: {actual}");
+}
+
+#[test]
+fn type_check_errors_of_an_inline_value_of_another_type() {
+    let Some(actual) = typed(INLINE_VAL_OF_ANOTHER_TYPE) else { return };
+    assert!(!actual.contains("(D.k : Int)"), "typeCheckErrors with another type than dotty's: {actual}");
 }
 
 #[test]
