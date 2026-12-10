@@ -566,7 +566,7 @@ fn named_patterns_of_a_generic_match_type_get_are_refused() {
 }
 
 /// Programs dotty compiles whose conformance the typer decides with less than dotty are refused,
-/// not rejected with a type mismatch (cut from dotty's tests/neg i8861, i2142, tate and
+/// not rejected with a type mismatch (cut from dotty's tests/neg i8861, tate and
 /// scoped-quoted-expr-proto); a list against a polymorphic function type stays an error.
 #[test]
 fn mismatches_beyond_the_typer_are_refused() {
@@ -577,7 +577,6 @@ fn mismatches_beyond_the_typer_are_refused() {
          final class IntV extends C { s => type A = Int; val i: Int = 42
            def visit[R](int: IntV & s.type => R): R = int(this) }
          def ok[R](c: C { type A = R }): R = c.visit[R](int = vi => vi.i : vi.A) }",
-        "object G3 { class A; def g(x: A)(y: x.type) = (); val x0 = g(new A()) }",
         "object G4 { trait Bound[A, B <: A]; trait Bind[A] { def bad[B <: A](bound: Bound[A, B], b: B) = b }
          def coerce[T, U](t: T): U = { lazy val bound: Bound[U, ? >: T] = ???
            def bind = new Bind[U] {}; bind.bad(bound, t) } }",
@@ -593,6 +592,21 @@ fn mismatches_beyond_the_typer_are_refused() {
     let list = "object G6 { val f: PolyFunction { def apply[T](x: T): T } = List(1) }";
     let typed = type_unit(&mut u, &mut units, "t.scala", list);
     assert!(typed.as_ref().is_err_and(|e| e.starts_with("type errors")), "{typed:?}");
+}
+
+/// A method value of a dependent method applied to a path-less argument takes a parameter of the
+/// argument's skolem, `(?1 : A)`, which a value of `Nothing & A` approximates; a lifted argument
+/// is avoided as `Nothing` (cut from dotty's tests/neg i2142).
+#[test]
+fn method_values_of_dependent_methods_take_skolem_parameters() {
+    let Some(mut u) = universe() else { return };
+    let text = "object G3 { class A; def mk(): A = new A()
+        def g(x: A)(y: x.type) = (); def k(x: A)(y: x.type, z: Int) = 1
+        val x0 = g(new A()); val x1 = g(mk()); val x2 = k(new A()) }";
+    assert_eq!(type_unit(&mut u, &mut Units::default(), "g.scala", text), Ok(()));
+    assert_eq!(member_type(&mut u, "G3", "x0"), "Function1[Nothing & G3$.this.A, Unit]");
+    assert_eq!(member_type(&mut u, "G3", "x1"), "Function1[Nothing, Unit]");
+    assert_eq!(member_type(&mut u, "G3", "x2"), "Function2[Nothing & G3$.this.A, scala.Int, Int]");
 }
 
 #[test]

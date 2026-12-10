@@ -1,7 +1,8 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 //! Types without skolems (dotty's `deskolemized`, an approximating type map): a skolem by its
-//! type where it occurs covariantly, `Nothing` where contravariantly, by bounds where invariantly.
+//! type where it occurs covariantly, `Nothing & ` its type where contravariantly, by bounds where
+//! invariantly.
 
 use tasty::{Kind, NOTHING, Type, TypeId, TypeList, Universe};
 
@@ -17,7 +18,7 @@ pub fn deskolemized(u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
             let hi = deskolemized(u, info, 1)?;
             match v {
                 1 => hi,
-                -1 => NOTHING,
+                -1 => u.intern_type(Type::And(NOTHING, hi)),
                 _ => u.intern_type(Type::Bounds(NOTHING, hi)),
             }
         }
