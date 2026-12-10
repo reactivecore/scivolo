@@ -7,7 +7,7 @@ use super::{
 };
 use crate::ctx::{self, Ctx};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
-use crate::typer::{AMBIGUOUS, NOT_FOUND, Refusal};
+use crate::typer::{AMBIGUOUS, NOT_FOUND, Refusal, SearchSite};
 use names::nme;
 use syntax::ast::{Span, TName};
 use syntax::diag::Level;
@@ -63,17 +63,17 @@ pub trait Host {
         at: Span,
         in_ctx: (Ctx, bool),
     ) -> Result<Option<TNodeId>, Refusal>;
-    /// Reports dotty's `MissingImplicitArgument` for `summonInline[pt]` that found nothing in
-    /// `ctx`, at `at` about inlined code at `inner`, where no implicit of `ctx` can supply `pt` and
-    /// dotty's text is known; where each implicit that may supply `pt` fails, without dotty's
-    /// `I found:` note if it cannot be rebuilt, else only in the code of `typeChecks` (`checked`)
-    /// with an error `typeCheckErrors` cannot list; false where it reports nothing.
+    /// Reports dotty's `MissingImplicitArgument` for `summonInline[pt]` that found nothing from
+    /// `site`, at `at` about inlined code at `inner`, where no implicit of its context can supply
+    /// `pt` and dotty's text is known; where each implicit that may supply `pt` fails, without
+    /// dotty's `I found:` note if it cannot be rebuilt, else only in the code of `typeChecks` with
+    /// an error `typeCheckErrors` cannot list; false where it reports nothing.
     fn missing_summoned(
         &mut self,
         lent: Lent<'_>,
         pt: TypeId,
         at_inner: (Span, Span),
-        ctx_checked: (Ctx, bool),
+        site: SearchSite,
     ) -> bool;
     /// Whether `ctx` is in `this(...)` arguments of a class whose body has implicits they do not
     /// see.
@@ -214,7 +214,8 @@ impl Inlining<'_> {
         }
         let reported_at = if self.depth == 0 { span } else { self.outermost_span };
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-        if !self.host.missing_summoned(lent, pt, (reported_at, span), (ctx, self.checked)) {
+        let site = SearchSite { ctx, checked: self.checked, after_typer: self.after_typer };
+        if !self.host.missing_summoned(lent, pt, (reported_at, span), site) {
             return Err((span.focus(), NOT_FOUND).into());
         }
         self.reported = true;

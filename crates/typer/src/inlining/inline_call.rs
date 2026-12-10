@@ -100,12 +100,16 @@ impl Inlining<'_> {
         if self.depth == 0 {
             self.outermost_span = self.typer_inlined.unwrap_or(span);
             self.reported = false;
+            self.after_typer = false;
             self.enter_outermost_call(call);
         }
         let op = self.compiletime_op(call);
         if let Some(reduced) = self.intrinsic(op.as_deref(), call, owner)? {
             return Ok(reduced);
         }
+        let transparent = self.tpd.sym(def).is_some_and(|m| self.u.symbol(m).flags.has(TRANSPARENT));
+        let outer_after_typer = self.after_typer;
+        self.after_typer |= !self.transparent_only && !transparent;
         self.depth += 1;
         let mut o = Some(owner);
         while let Some(x) = o.filter(|&x| self.u.symbol(x).kind != Kind::Class) {
@@ -124,6 +128,7 @@ impl Inlining<'_> {
         self.expanding.truncate(expanding);
         (self.call_span, self.local_implicits, self.in_macro_result) =
             (outer_call, outer_implicits, outer_macro);
+        self.after_typer = outer_after_typer;
         self.depth -= 1;
         let expand::Expanded { bindings, expansion, this_proxied } = expanded?;
         if op.as_deref() == Some(names::nme::ERROR_METHOD) {
@@ -134,7 +139,6 @@ impl Inlining<'_> {
         }
         let locals: Vec<SymbolId> = bindings.iter().filter_map(|&b| self.tpd.sym(b)).collect();
         let tpe = self.tpd.tpe(expansion);
-        let transparent = self.tpd.sym(def).is_some_and(|m| self.u.symbol(m).flags.has(TRANSPARENT));
         let declared = Some(self.tpd.tpe(call))
             .filter(|&t| !transparent && !locals.iter().any(|&s| self.mentions(t, s)));
         let tpe = self

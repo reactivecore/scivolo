@@ -290,6 +290,35 @@ fn type_checks_of_a_refused_summon_beside_a_derives_clause_around() {
     assert!(decided && !actual.contains("E172"), "{actual}");
 }
 
+/// A `summonInline` in the expansion of a non-transparent inline method, directly and under a
+/// transparent one, with an implicit `Other` of the context convertible to the searched type:
+/// dotty searches after its typer and notes no conversion (`Implicits.viewExists`).
+const AFTER_TYPER: &str = "import scala.compiletime.summonInline\n\
+    import scala.compiletime.testing.typeCheckErrors\nimport scala.language.implicitConversions\n\
+    @annotation.implicitNotFound(\"Could not find S for type ${T}\")\ntrait S[T]\n\
+    object S {\n  inline def derived[T]: S[T] = summonInline[S[T]]\n  \
+    transparent inline def around[T]: S[T] = derived[T]\n}\n\
+    class Other\nobject Other { given Conversion[Other, S[Unknown]] = _ => new S[Unknown] {} }\n\
+    case class Unknown(s: String)\nobject Imported { implicit val other: Other = new Other }\n\
+    object O {\n  import Imported.*\n  def d = typeCheckErrors(\"S.derived[Unknown]\")\n  \
+    def a = typeCheckErrors(\"S.around[Unknown]\")\n}\n";
+
+#[test]
+fn type_check_errors_of_a_summon_after_the_typer() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", AFTER_TYPER), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    assert_eq!(actual.matches("#String:\"Could not find S for type Unknown\"").count(), 4, "messages");
+    assert_eq!(actual.matches("#Int:\"44\"").count(), 4, "columns");
+    assert_eq!(actual.matches("testing.Error$.apply").count(), 2, "not one error each");
+}
+
 /// A derivation by `summonInline` whose candidates fail, one of them an inline method whose
 /// expansion mismatches, checked by `typeChecks` and `typeCheckErrors`.
 const INLINE_CANDIDATE: &str = "import scala.compiletime.summonInline\n\

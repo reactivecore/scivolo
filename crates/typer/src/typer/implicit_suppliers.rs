@@ -1,8 +1,8 @@
 //! The implicits that may supply a type: those whose class and type arguments may fit it.
 
-use super::Typer;
 use super::implicits::class_through_opaque;
 use super::refl_supplier::REFL;
+use super::{SearchSite, Typer};
 use crate::ctx::Ctx;
 use tasty::tags::{ABSTRACT, FINAL, GIVEN, IMPLICIT, TRAIT};
 use tasty::{Kind, SymbolId, Type, TypeId};
@@ -40,11 +40,13 @@ pub struct Suppliers {
 }
 
 impl Typer<'_> {
-    /// Finds the implicits of the unit but its parameters, of `ctx` and of the implicit scope of
-    /// `formal` that may supply `formal`, of class `c`: those not of a class unrelated to `c`, of
-    /// another monomorphic type, of type arguments no instantiation fits, or a conversion where
-    /// `c` is a concrete class; and whether an implicit of `ctx` may be converted to `formal`.
-    pub fn suppliers(&mut self, formal: TypeId, c: SymbolId, ctx: Ctx) -> Option<Suppliers> {
+    /// Finds the implicits of the unit but its parameters, of the context of `site` and of the
+    /// implicit scope of `formal` that may supply `formal`, of class `c`: those not of a class
+    /// unrelated to `c`, of another monomorphic type, of type arguments no instantiation fits, or
+    /// a conversion where `c` is a concrete class; and whether an implicit of the context may be
+    /// converted to `formal`, never after dotty's typer.
+    pub fn suppliers(&mut self, formal: TypeId, c: SymbolId, site: SearchSite) -> Option<Suppliers> {
+        let ctx = site.ctx;
         let implicit = |t: &mut Self, s: SymbolId| {
             let sym = t.u.symbol(s);
             sym.kind.is_term() && sym.kind != Kind::Param && (sym.flags.has(IMPLICIT) || sym.flags.has(GIVEN))
@@ -69,7 +71,7 @@ impl Typer<'_> {
                 bounded.push(s);
             }
         }
-        let convertible = visible.into_iter().any(|s| self.convertible(s, formal, ctx));
+        let convertible = !site.after_typer && visible.into_iter().any(|s| self.convertible(s, formal, ctx));
         Some(Suppliers { found, bounded, convertible, suggested, seen })
     }
 

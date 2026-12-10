@@ -109,7 +109,8 @@ pub fn applied_text(
     let named =
         |t: &Typer<'_>, p: TypeId| matches!(t.u.ty(p), Type::TypeRef(..) | Type::TermRef(..) | Type::Sym(..));
     if found.rest.iter().any(|&p| named(t, p))
-        || !t.unsuppliable_nested(found.first, ctx) && !negation_exists(t, found.first, negation_at, ctx)
+        || !t.unsuppliable_nested(found.first, ctx.into())
+            && !negation_exists(t, found.first, negation_at, ctx)
     {
         return None;
     }

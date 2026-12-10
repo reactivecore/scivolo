@@ -3,7 +3,7 @@
 
 use super::deferred_errors::NotedText;
 use super::implicits::summoned_not_found_text;
-use super::{Refusal, Typer, errors};
+use super::{Refusal, SearchSite, Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
     AnnotationCall, Annotations, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector,
@@ -134,15 +134,15 @@ impl Host for Typer<'_> {
         lent: Lent<'_>,
         pt: TypeId,
         (at, inner): (Span, Span),
-        (ctx, checked): (Ctx, bool),
+        site: SearchSite,
     ) -> bool {
         let (u, tpd, names, fresh) = lent;
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
         let reported = catch_unwind(AssertUnwindSafe(|| {
-            let unsupplied = self.summon_unsupplied(pt, ctx);
-            let fails = !unsupplied && self.summon_fails(pt, inner, ctx);
-            let listed = unsupplied || fails && self.found_note_unknown(pt, ctx);
-            if !listed && !(checked && fails) {
+            let unsupplied = self.summon_unsupplied(pt, site);
+            let fails = !unsupplied && self.summon_fails(pt, inner, site);
+            let listed = unsupplied || fails && self.found_note_unknown(pt, site);
+            if !listed && !(site.checked && fails) {
                 return false;
             }
             let text = summoned_not_found_text(self, pt).or_else(|| (!listed).then(|| UNLISTED.to_owned()));
