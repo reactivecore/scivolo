@@ -121,6 +121,11 @@ const OK3_OF_ANOTHER_TYPE: &str = "import scala.compiletime.summonFrom\n\
 const BOOM_OF_ANOTHER_TYPE: &str = "object O { inline def boom(): String = scala.compiletime.error(\"boom\")\n\
     \x20 def e = scala.compiletime.testing.typeCheckErrors(\"val x: Int = boom()\") }\n";
 
+/// A reference to an inline value of another type than the expected type, which dotty finds as
+/// `(D.k : (1 : Int))`.
+const INLINE_VAL_OF_ANOTHER_TYPE: &str = "object D { inline val k = 1 }\nimport D.k\n\
+    object O { def e = scala.compiletime.testing.typeCheckErrors(\"val x: String = k\") }\n";
+
 /// An `implicitNotFound` message of an anonymous `using` parameter, named `x$1`.
 const ANONYMOUS_USING: &str = "@annotation.implicitNotFound(\"No Sh for ${T}\") trait Sh[T]\n\
     object O { def f(using Sh[Int]) = 1; def g = scala.compiletime.testing.typeCheckErrors(\"f\") }\n";
@@ -220,6 +225,12 @@ fn type_check_errors_of_an_unexpanded_inline_call_of_another_type() {
     assert!(actual.contains(error), "typeCheckErrors without the error: {actual}");
     let listed = actual.matches("sym=\"scala.compiletime.testing.Error$.apply").count();
     assert_eq!(listed, 1, "typeCheckErrors with more errors: {actual}");
+}
+
+#[test]
+fn type_check_errors_of_an_inline_value_of_another_type() {
+    let Some(actual) = typed(INLINE_VAL_OF_ANOTHER_TYPE) else { return };
+    assert!(!actual.contains("(D.k : Int)"), "typeCheckErrors with another type than dotty's: {actual}");
 }
 
 #[test]

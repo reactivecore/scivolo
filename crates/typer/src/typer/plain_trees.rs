@@ -92,13 +92,14 @@ impl Typer<'_> {
         written && self.types().is_function_type(tpe)
     }
 
-    /// Whether reference `tree` to `s`, not a transparent inline method or a macro and of a settled
-    /// type, finds no other term or type member, as `s` is, of that name in its prefix's class or
-    /// else its owner, or `s` is local or top-level. dotty's typer expands only transparent calls
-    /// (`Inlines.needsInlining`).
+    /// Whether reference `tree` to `s`, not an inline value or parameter, a transparent inline method
+    /// or a macro and of a settled type, finds no other term or type member, as `s` is, of that name
+    /// in its prefix's class or else its owner, or `s` is local or top-level. dotty's typer expands
+    /// only transparent calls (`Inlines.needsInlining`).
     fn is_single_member(&mut self, tree: TNodeId, s: SymbolId) -> bool {
-        let flags = self.u.symbol(s).flags;
-        if flags.has(INLINE) && (flags.has(TRANSPARENT) || flags.has(MACRO)) || !self.type_is_settled(s) {
+        let (flags, kind) = (self.u.symbol(s).flags, self.u.symbol(s).kind);
+        let expanded = kind != Kind::Def || flags.has(TRANSPARENT) || flags.has(MACRO);
+        if flags.has(INLINE) && expanded || !self.type_is_settled(s) {
             return false;
         }
         let Some(owner) = self.u.symbol(s).owner else { return false };
