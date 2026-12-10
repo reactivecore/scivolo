@@ -66,7 +66,7 @@ impl Typer<'_> {
     /// class inherits a class of `pt` twice.
     pub fn mismatch_uncertain(&mut self, tree: TNodeId, pt: TypeId) -> bool {
         let found = self.tpd.tpe(tree);
-        if self.mismatch_beyond_typer(found, pt) {
+        if self.mismatch_beyond_typer(pt) {
             return true;
         }
         let parts = self.type_parts(pt);

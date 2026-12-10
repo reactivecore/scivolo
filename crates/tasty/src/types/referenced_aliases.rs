@@ -48,6 +48,9 @@ impl Universe {
             },
             _ => return None,
         };
+        if let Some(met) = prefix.and_then(|p| self.met_refinement(p, s)) {
+            return self.type_alias(met);
+        }
         if let Some(info) = prefix.and_then(|p| self.refinement_info(p, s))
             && let Some(a) = self.type_alias(info)
         {
