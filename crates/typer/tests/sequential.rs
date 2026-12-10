@@ -566,24 +566,17 @@ fn named_patterns_of_a_generic_match_type_get_are_refused() {
 }
 
 /// Programs dotty compiles whose conformance the typer decides with less than dotty are refused,
-/// not rejected with a type mismatch (cut from dotty's tests/neg i8861 and
-/// scoped-quoted-expr-proto); a list against a polymorphic function type stays an error; dotty's
-/// tests/neg tate, whose wildcard is captured as `bound.B` within its parameter's bound `U`, gets
-/// only dotty's bounds error.
+/// not rejected with a type mismatch (cut from dotty's tests/neg i8861); a list against a
+/// polymorphic function type stays an error; dotty's tests/neg tate, whose wildcard is captured as
+/// `bound.B` within its parameter's bound `U`, gets only dotty's bounds error.
 #[test]
 fn mismatches_beyond_the_typer_are_refused() {
     let Some(mut u) = universe() else { return };
     let mut units = Units::default();
-    let programs = [
-        "object G2 { sealed trait C { s => type A; def visit[R](int: IntV & s.type => R): R }
+    let programs = ["object G2 { sealed trait C { s => type A; def visit[R](int: IntV & s.type => R): R }
          final class IntV extends C { s => type A = Int; val i: Int = 42
            def visit[R](int: IntV & s.type => R): R = int(this) }
-         def ok[R](c: C { type A = R }): R = c.visit[R](int = vi => vi.i : vi.A) }",
-        "object G5 { trait QCtx { type Expr[+T] }
-         def q[T](x: T)(using qctx: QCtx): qctx.Expr[T] = ???
-         def s[T](using qctx0: QCtx)(x: (qctx: QCtx { type Expr[+T] >: qctx0.Expr[T] }) ?=> qctx.Expr[T]): T = ???
-         def pow(using qctx: QCtx)(x: qctx.Expr[Double]): qctx.Expr[Double] = q{ s{x} * 2.0 } }",
-    ];
+         def ok[R](c: C { type A = R }): R = c.visit[R](int = vi => vi.i : vi.A) }"];
     for text in programs {
         let typed = type_unit(&mut u, &mut units, "t.scala", text);
         assert_eq!(typed, Err("unsupported adaptation dotty may make".into()), "{text}");
@@ -650,6 +643,30 @@ fn method_values_of_members_of_skolems_keep_upper_bounds() {
     assert_eq!(types[1], "Function1[Nothing & Any, Int]");
     assert_eq!(types[2], "Function1[scala.Int, Int]");
     assert_eq!(types[3], "Function1[Nothing & Predef.String, Int]");
+}
+
+/// A closure whose result is not dependent conforms to a dependent function type when the
+/// result's member selected from the parameter has the closure's result as its lower bound, for
+/// a context closure with an open type variable (cut from dotty's tests/neg
+/// scoped-quoted-expr-proto) and a plain one.
+#[test]
+fn closures_conform_to_dependent_function_types_through_parameter_members() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let programs = [
+        "object G5 { trait QCtx { type Expr[+T] }
+         def q[T](x: T)(using qctx: QCtx): qctx.Expr[T] = ???
+         def s[T](using qctx0: QCtx)(x: (qctx: QCtx { type Expr[+T] >: qctx0.Expr[T] }) ?=> qctx.Expr[T]): T = ???
+         def pow(using qctx: QCtx)(x: qctx.Expr[Double]): qctx.Expr[Double] = q{ s{x} * 2.0 } }",
+        "object G7 { trait QCtx { type Expr[+T] }
+         def u(using qctx: QCtx)(x: qctx.Expr[Double]): (q: QCtx { type Expr[+T] >: qctx.Expr[T] }) => q.Expr[Double] =
+           val f: QCtx { type Expr[+T] >: qctx.Expr[T] } => qctx.Expr[Double] = q => x
+           f }",
+    ];
+    for text in programs {
+        let typed = type_unit(&mut u, &mut units, "t.scala", text);
+        assert_eq!(typed, Ok(()), "{text}");
+    }
 }
 
 #[test]

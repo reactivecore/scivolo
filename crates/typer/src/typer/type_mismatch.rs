@@ -22,7 +22,7 @@ impl Typer<'_> {
         let found = self.tpd.tpe(tree);
         if span.is_synthetic()
             || !span.exists()
-            || !self.is_plain_tree(tree) && !self.is_written_closure(tree)
+            || !self.is_plain_tree(tree) && !self.is_written_closure(tree) && !self.is_eta_closure(tree)
         {
             return None;
         }

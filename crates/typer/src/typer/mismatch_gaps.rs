@@ -1,7 +1,6 @@
 //! Mismatches the typer decides with less than dotty, refused rather than reported as errors.
 
 use super::Typer;
-use super::type_ops::{CONTEXT_FUNCTION, FUNCTION};
 use tasty::tags::SEALED;
 use tasty::{Type, TypeId};
 
@@ -12,24 +11,9 @@ impl Typer<'_> {
     ///   and its children are not recorded yet, as `M[S[N]]` at `case Z => …` with
     ///   `sealed trait Z` typed later in another scope: dotty decides the disjointness by them;
     /// - a type member selected on a path of an intersection type, as `vi.A` of
-    ///   `vi: IntV & c.type`, whose infos dotty intersects;
-    /// - a closure against a dependent function type.
+    ///   `vi: IntV & c.type`, whose infos dotty intersects.
     pub fn mismatch_beyond_typer(&mut self, found: TypeId, pt: TypeId) -> bool {
-        self.stuck_at_sealed(pt)
-            || [found, pt].into_iter().any(|t| self.member_of_intersection_path(t))
-            || self.closure_of_dependent_function(found, pt)
-    }
-
-    /// Checks whether `pt` is a dependent function type, a function type refined by its `apply`,
-    /// and `found` a plain or context function type, as a closure typed against
-    /// `(q: Q) ?=> q.Expr[Double]`.
-    fn closure_of_dependent_function(&mut self, found: TypeId, pt: TypeId) -> bool {
-        let Type::Refined(_, name, _) = *self.u.ty(pt) else { return false };
-        let widened = self.u.widen(found);
-        self.u.name(name) == names::nme::APPLY
-            && [FUNCTION, CONTEXT_FUNCTION]
-                .into_iter()
-                .any(|f| self.types().applied_function(widened, f).is_some())
+        self.stuck_at_sealed(pt) || [found, pt].into_iter().any(|t| self.member_of_intersection_path(t))
     }
 
     fn stuck_at_sealed(&mut self, pt: TypeId) -> bool {
