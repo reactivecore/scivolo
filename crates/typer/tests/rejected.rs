@@ -4254,6 +4254,27 @@ fn unused_values_of_package_types_are_warnings() {
     check(&[(&unstable, "an unused value of this type")], &[]);
 }
 
+/// Under `-Wnonunit-statement`, an unused value whose type has wildcard arguments is an E176
+/// warning that shows them as dotty does: `?`, `? <: Hi`, `? >: Lo`, both bounds, nested.
+#[test]
+fn unused_values_of_wildcard_types_are_warnings() {
+    let source = "//> using options -Wnonunit-statement\ncase class VE[T](t: T)\nclass S[T]:\n  \
+        def check(t: T): List[VE[?]] = Nil\n  def upper: List[VE[? <: AnyVal]] = Nil\n  \
+        def lower: List[VE[? >: Int]] = Nil\n  def both: Map[VE[? >: Null <: AnyRef], List[? <: Seq[?]]] = Map.empty\n  \
+        def fn: (VE[?] => Int) = _ => 1\nobject M:\n  def main(): Unit =\n    val s = S[Int]()\n    \
+        s.check(2)\n    s.upper\n    s.lower\n    s.both\n    s.fn\n    ()\n";
+    let Some(got) = warnings(source) else { return };
+    let unused = |l: usize, t: &str| (l, 176, format!("unused value of type {t}"));
+    let expected = [
+        unused(12, "List[VE[?]]"),
+        unused(13, "(s.upper : => List[VE[? <: AnyVal]])"),
+        unused(14, "(s.lower : => List[VE[? >: Int]])"),
+        unused(15, "(s.both : => Map[VE[? >: Null <: AnyRef], List[? <: Seq[?]]])"),
+        unused(16, "(s.fn : => VE[?] => Int)"),
+    ];
+    assert_eq!(got, expected);
+}
+
 #[test]
 fn structural_parameters_of_abstract_types_through_a_bound() {
     check(

@@ -6,8 +6,9 @@ use tasty::tags::OBJECT;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// `t` as dotty's messages show it with `show_message`, if each part of it is concrete and
-    /// a class or type in a package or through objects from one, and it is not a singleton.
+    /// `t` as dotty's messages show it with `show_message`, if each part of it is concrete or a
+    /// wildcard (`?`, `? <: Hi`) and a class or type in a package or through objects from one, and
+    /// it is not a singleton.
     pub fn message_text(&mut self, t: TypeId) -> Option<String> {
         self.message_text_named(t, false)
     }
@@ -36,16 +37,19 @@ impl Typer<'_> {
         if matches!(self.u.ty(t), Type::This(_) | Type::TermRef(..)) || self.term_symbol(t).is_some() {
             return None;
         }
+        let mut wildcard = false;
         for part in self.type_parts(t) {
             let singleton = matches!(self.u.ty(part), Type::Constant(..) | Type::Str(_));
             let combined = matches!(self.u.ty(part), Type::And(..) | Type::Or(..));
-            let concrete = combined || is_concrete_part(self.u, part);
+            let bounds = matches!(self.u.ty(part), Type::Bounds(..));
+            wildcard |= bounds;
+            let concrete = combined || bounds || is_concrete_part(self.u, part);
             if singleton || !concrete || !self.named_in_message(part, local) {
                 return None;
             }
         }
         let text = self.u.show_message(t);
-        let plain = !text.replace("?=>", "").contains(['<', '?']);
+        let plain = wildcard || !text.replace("?=>", "").contains(['<', '?']);
         (plain && text.len() <= MAX_ONE_LINE).then_some(text)
     }
 
