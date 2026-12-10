@@ -19,9 +19,10 @@ pub enum Arg {
 impl Typer<'_> {
     /// Tells whether dotty types argument `child` in `args` of `fun(args)` with the expected
     /// type the typer does and reports the error `arg` names: no argument is named or an
-    /// ascription, and `fun` is a `plain_callee` of one parameter list (for `Arg::Search` also a
-    /// polymorphic one, or one with one implicit clause after it; applied to explicit type
-    /// arguments, one per type parameter, both) or a `certain_implicit_arg` call.
+    /// ascription, and `fun` is a `plain_callee` of one parameter list (for `Arg::Search` and a
+    /// mismatch of a known type also a polymorphic one, or one with one implicit clause after it;
+    /// applied to explicit type arguments, one per type parameter, both) or a
+    /// `certain_implicit_arg` call.
     pub fn certain_arg(&mut self, fun: NodeId, args: List, child: NodeId, arg: Arg, ctx: Ctx) -> bool {
         let found = match arg {
             Arg::Mismatch(found) => found,
@@ -45,8 +46,8 @@ impl Typer<'_> {
                 &mut |t: &mut Self, m| t.type_param_count(m) == given && t.one_clause(m, arity, true);
             return self.plain_callee(callee, &[args], true, ctx, accepts);
         }
-        let search = matches!(arg, Arg::Search);
-        self.plain_callee(fun, &[args], true, ctx, &mut |t, m| t.one_clause(m, arity, search))
+        let poly = matches!(arg, Arg::Search | Arg::Mismatch(Some(_)));
+        self.plain_callee(fun, &[args], true, ctx, &mut |t, m| t.one_clause(m, arity, poly))
     }
 
     /// The number of type parameters of method `m`.

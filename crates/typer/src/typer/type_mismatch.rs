@@ -21,6 +21,7 @@ impl Typer<'_> {
     pub fn type_mismatch(&mut self, tree: TNodeId, pt: TypeId, ctx: Ctx) -> Option<TNodeId> {
         let span = self.written_span(tree);
         let found = self.tpd.tpe(tree);
+        let pt = self.reported_pt(found, pt)?;
         if span.is_synthetic()
             || !span.exists()
             || !self.is_plain_tree(tree)
@@ -30,9 +31,6 @@ impl Typer<'_> {
             return None;
         }
         let widened = self.u.widen(found);
-        if self.has_vars(found) || self.has_vars(pt) {
-            return None;
-        }
         let note = self.match_reduction_note(found, pt)?;
         let stuck_pt = self.u.stuck_case(pt).is_some();
         let null_found = self.u.class_symbol(widened) == Some(self.u.defn().null);
@@ -139,6 +137,20 @@ impl Typer<'_> {
             }
             _ => span,
         }
+    }
+
+    /// `pt` as dotty's message shows it for `found`, which has no open type variables: `pt`, or
+    /// with its open variables replaced by their upper bounds where `found` conforms to that
+    /// neither, so that dotty's comparison with `pt` surely fails (its `TypeMismatch.reported`).
+    fn reported_pt(&mut self, found: TypeId, pt: TypeId) -> Option<TypeId> {
+        if self.has_vars(found) {
+            return None;
+        }
+        if !self.has_vars(pt) {
+            return Some(pt);
+        }
+        let upper = self.vars_by_upper_bounds(pt);
+        (!self.has_vars(upper) && !self.types().frozen_conforms(found, upper)).then_some(upper)
     }
 
     fn has_vars(&mut self, t: TypeId) -> bool {

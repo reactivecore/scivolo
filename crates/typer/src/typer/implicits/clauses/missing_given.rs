@@ -85,8 +85,9 @@ impl ImplicitClause {
         if !surely_unsupplied(t, formal, self.ctx, self.at) {
             return None;
         }
-        let text = self.missing_text(t, param, formal)?;
-        self.reported_search(t, formal, errors::missing_implicit(text))
+        let place = self.place(t, param)?;
+        let text = self.not_found_text(t, param, formal, &place)?;
+        self.reported(t, errors::missing_implicit(text))
     }
 
     /// Reports that no search was attempted for parameter `param` of type `formal`, `Any` or

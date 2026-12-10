@@ -153,4 +153,12 @@ impl Typer<'_> {
             Some(if u.class_symbol(lo) == Some(nothing) { hi } else { lo })
         })
     }
+
+    /// Replaces the open type variables of `t` by their upper bounds, as dotty's `TypeMismatch`
+    /// shows an expected type (its `reported` map at variance -1).
+    pub fn vars_by_upper_bounds(&mut self, t: TypeId) -> TypeId {
+        let t = self.zonk(t);
+        let constraint = &self.constraint;
+        self.u.map_type(t, &mut |u, part| Some(TypeVars::bounds(constraint, u.var(part)?).1))
+    }
 }

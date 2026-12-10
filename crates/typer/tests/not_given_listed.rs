@@ -74,6 +74,20 @@ const OK_OF_ANOTHER_TYPE: &str = "import scala.compiletime.{error, summonFrom}\n
     object O { val fail1: Either[Int, String] = Left(1)\n\
     \x20 def e = scala.compiletime.testing.typeCheckErrors(\"either[Int, Int](fail1.ok())\") }\n";
 
+/// `OK_OF_ANOTHER_TYPE` with `either`'s type arguments inferred from the expected type: Ox's
+/// `assertCompiles("val r: Either[Int, Int] = either(fail1.ok())")`.
+const OK_OF_ANOTHER_EXPECTED_TYPE: &str = "import scala.compiletime.{error, summonFrom}\n\
+    import scala.util.boundary\nimport scala.util.boundary.{Label, break}\n\
+    object either:\n  inline def apply[E, A](inline body: Label[Either[E, A]] ?=> A): Either[E, A] = \
+    boundary(Right(body))\n\
+    \x20 extension [E, A](inline t: Either[E, A])\n    transparent inline def ok(): A =\n      summonFrom {\n\
+    \x20       case given boundary.Label[Either[E, Nothing]] =>\n          t match\n\
+    \x20           case Left(e)  => break(Left(e))\n            case Right(a) => a\n\
+    \x20       case _ => error(\"no either\")\n      }\n\
+    import either.ok\n\
+    object O { val fail1: Either[Int, String] = Left(1)\n\
+    \x20 def e = scala.compiletime.testing.typeCheckErrors(\"val r: Either[Int, Int] = either(fail1.ok())\") }\n";
+
 fn typed(code: &str) -> Option<String> {
     typed_with(code, None)
 }
@@ -140,6 +154,14 @@ fn type_check_errors_of_an_unsupplied_parameter_beside_a_unit_given_of_an_opaque
 #[test]
 fn type_check_errors_of_a_transparent_expansion_of_another_type() {
     let Some(actual) = typed(OK_OF_ANOTHER_TYPE) else { return };
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let error = "#String:\"Found:    String\\nRequired: Int\"";
+    assert!(actual.contains(error), "typeCheckErrors without the error: {actual}");
+}
+
+#[test]
+fn type_check_errors_of_a_transparent_expansion_of_another_expected_type() {
+    let Some(actual) = typed(OK_OF_ANOTHER_EXPECTED_TYPE) else { return };
     assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
     let error = "#String:\"Found:    String\\nRequired: Int\"";
     assert!(actual.contains(error), "typeCheckErrors without the error: {actual}");
