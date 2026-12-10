@@ -894,7 +894,7 @@ i23156.scala	refused	the typer does not support extractor type alias outside the
 i23179-reverse.scala	passed			
 i23261.scala	passed			
 i23350.scala	refused	the typer does not support name clash between defined and inherited member	typer	gap
-i23400.scala	missing errors	i23400.scala:29		
+i23400.scala	passed			
 i23402.scala	passed			
 i23402b.scala	passed			
 i23402c.scala	refused	the typer does not support double definition	typer	gap
@@ -1319,7 +1319,7 @@ i876.scala	passed
 i8827a.scala	passed			
 i8827b.scala	passed			
 i8841.scala	refused	the typer does not support inline value of a type that is not constant or impure	typer	gap
-i8861.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+i8861.scala	passed			
 i8894.scala	refused	the typer does not support inline definition nested in an inline method	typer	gap
 i8896-a.scala	missing errors	i8896-a.scala:15		
 i8896-b.scala	missing errors	i8896-b.scala:15		
