@@ -4,7 +4,6 @@ use super::Typer;
 use super::implicits::{SYNTHESIZED, class_through_opaque};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
-use syntax::ast::{Ast, NodeId, Tree};
 use tasty::tags::{EXTENSION, GIVEN, IMPLICIT};
 use tasty::{SymbolId, Type, TypeId};
 
@@ -140,21 +139,14 @@ impl Typer<'_> {
         {
             return false;
         }
-        self.derives_nothing()
+        self.derives_nothing(ctx)
     }
 
     /// Whether no implicit can supply `formal`, searched by `summonInline` in `ctx`, as
-    /// `unsuppliable_nested` decides, in a unit and `typeChecks` code that derive no instance.
+    /// `unsuppliable_nested` decides, where no `derives` clause may give an implicit
+    /// (`derives_nothing`).
     pub fn summon_unsupplied(&mut self, formal: TypeId, ctx: Ctx) -> bool {
-        self.derives_nothing() && self.unsuppliable_nested(formal, ctx)
-    }
-
-    /// Whether neither the unit nor the code of `typeChecks` derives an instance.
-    pub fn derives_nothing(&self) -> bool {
-        let derives = |ast: &Ast, n: NodeId| matches!(ast.tree(n), Tree::Template { derived: Some(_), .. });
-        let checked_derives =
-            self.checked_code.is_some_and(|(root, _)| self.ast.exists_subtree(root, &derives));
-        !self.ast.exists_subtree(self.unit, &derives) && !checked_derives
+        self.derives_nothing(ctx) && self.unsuppliable_nested(formal, ctx)
     }
 
     /// The class of `formal`, or of the right-hand side of `formal` as an opaque type, if it is a
