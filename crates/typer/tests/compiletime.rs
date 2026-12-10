@@ -72,6 +72,11 @@ const CASES: &[(&str, &str)] = &[
         "adaptation",
     ),
     (
+        "object O { def f[T <: AnyVal](x: Array[T]): Int = 0; \
+         def g = testing.typeCheckErrors(\"val a: Array[String] = Array(\\\"a\\\"); f(a)\") }",
+        "adaptation",
+    ),
+    (
         "object O { def g = testing.typeCheckErrors(\"val s: org.w3c.dom.Node = null; s.getNodeNam\") }",
         "unresolved name org",
     ),
