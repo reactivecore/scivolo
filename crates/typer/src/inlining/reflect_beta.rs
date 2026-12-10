@@ -36,7 +36,7 @@ impl Host for NoHost {
         _: Lent<'_>,
         _: (TypeId, &[SymbolId]),
         _: Span,
-        _: Ctx,
+        _: (Ctx, bool),
     ) -> Result<Option<TNodeId>, Refusal> {
         Err(Refusal::gap("an implicit search in Term.betaReduce"))
     }

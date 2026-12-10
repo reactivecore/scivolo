@@ -66,7 +66,7 @@ impl Reducer<'_, '_> {
                 }
                 let (tpe, at) = (self.i.tpd.tpe(tpt), self.i.tpd.span(tpt).start_pos());
                 let evidence = match binds.is_empty() {
-                    true => self.i.summon(tpe, at)?,
+                    true => self.i.summon_open(tpe, at)?,
                     false => self.summon_binding(tpe, &binds, at)?,
                 };
                 let Some(evidence) = evidence else { return Ok(false) };

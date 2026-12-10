@@ -4,6 +4,7 @@
 //! Instantiating type variables (dotty's `instanceType`, `isFullyDefined`).
 
 use super::{Refusal, Typer, Widen};
+use std::ops::Range;
 use tasty::{Type, TypeId, TypeVars, VarId};
 
 impl Typer<'_> {
@@ -82,21 +83,31 @@ impl Typer<'_> {
     /// lower bound maximized where it occurs contravariantly, one without minimized where it
     /// occurs covariantly, or invariantly without upper bound.
     pub fn fully_defined_as(&mut self, t: TypeId, bottom_ok: bool) -> Result<TypeId, Refusal> {
-        self.fully_defined_within(t, bottom_ok, usize::MAX)
+        self.fully_defined_within(t, bottom_ok, 0..usize::MAX)
     }
 
     /// `fully_defined`, the variables made from the `fresh`th on left open.
     pub fn fully_defined_before(&mut self, t: TypeId, fresh: usize) -> Result<TypeId, Refusal> {
-        self.fully_defined_within(t, false, fresh)
+        self.fully_defined_within(t, false, 0..fresh)
     }
 
-    fn fully_defined_within(&mut self, t: TypeId, bottom_ok: bool, fresh: usize) -> Result<TypeId, Refusal> {
+    /// `fully_defined`, the variables made before the `fresh`th left open.
+    pub fn fully_defined_since(&mut self, t: TypeId, fresh: usize) -> Result<TypeId, Refusal> {
+        self.fully_defined_within(t, false, fresh..usize::MAX)
+    }
+
+    fn fully_defined_within(
+        &mut self,
+        t: TypeId,
+        bottom_ok: bool,
+        vars: Range<usize>,
+    ) -> Result<TypeId, Refusal> {
         for _ in 0..64 {
             let t = self.zonk(t);
             let mut open = Vec::new();
             self.u.for_each_part(t, &mut |u, part| {
                 if let Some(v) = u.var(part)
-                    && (v.0 as usize) < fresh
+                    && vars.contains(&(v.0 as usize))
                     && !open.contains(&v)
                 {
                     open.push(v);

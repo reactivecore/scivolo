@@ -72,7 +72,7 @@ impl Inlining<'_> {
             ("constValueOpt", _, Some(t)) => self.const_value_opt(t, span)?,
             ("summonInline", _, Some(t)) => {
                 let (tpe, at) = (self.tpd.tpe(t), self.tpd.span(t).start_pos());
-                match self.summon(tpe, at)? {
+                match self.summon_open(tpe, at)? {
                     Some(found) => self.transform(found, owner)?,
                     None => self.missing_summoned(tpe, at, span)?,
                 }

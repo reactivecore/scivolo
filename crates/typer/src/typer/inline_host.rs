@@ -113,12 +113,14 @@ impl Host for Typer<'_> {
         lent: Lent<'_>,
         (pt, ignored): (TypeId, &[SymbolId]),
         at: Span,
-        ctx: Ctx,
+        (ctx, force): (Ctx, bool),
     ) -> Result<Option<TNodeId>, Refusal> {
         let (u, tpd, names, fresh) = lent;
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
+        let first_var = self.constraint.count();
         let found =
             catch_unwind(AssertUnwindSafe(|| match self.implicit_arg_ignoring((pt, ignored), at, ctx) {
+                Ok(t) if !force => self.define_tree_since(t, first_var).map(|()| Some(t)),
                 Ok(t) => self.define_tree(t, true).map(|()| Some(t)),
                 Err(r) if r.is_misfit() => Ok(None),
                 Err(r) => Err(r),
@@ -264,11 +266,11 @@ impl Host for Typer<'_> {
         let outer = self.enter_file(self.file_of(at));
         let typed = catch_unwind(AssertUnwindSafe(|| self.typed_code_in(code, ctx)));
         self.enter_file(outer);
-        if let Some(r) = self.unsupported.as_mut().filter(|_| !refused_before)
-            && r.at.is_in_other_source()
-        {
-            r.at = at;
+        if let Some(r) = self.unsupported.as_mut().filter(|_| !refused_before) {
             r.error = None;
+            if r.at.is_in_other_source() {
+                r.at = at;
+            }
         }
         self.swap_lent((u, tpd, names, fresh));
         typed.unwrap_or_else(|panic| resume_unwind(panic))

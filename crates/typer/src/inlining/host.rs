@@ -52,15 +52,16 @@ pub trait Host {
     /// Gives `copy` the context of call or sequence literal with spreads `original`, if it has one,
     /// and records it as a quote's body if `original` is one whose annotations are not recorded.
     fn copied_call(&mut self, original: TNodeId, copy: TNodeId);
-    /// For `search` `(pt, ignored)`, an implicit argument of type `pt` at `at` in `ctx`, its type
-    /// variables instantiated, candidates `ignored` left out (dotty's `inferImplicitArg`);
-    /// `Ok(None)` if no candidate fits.
+    /// For `search` `(pt, ignored)` and `in_ctx` `(ctx, force)`, an implicit argument of type `pt`
+    /// at `at` in `ctx`, its type variables instantiated if `force`, else only those the search
+    /// made, candidates `ignored` left out (dotty's `inferImplicitArg`); `Ok(None)` if no candidate
+    /// fits.
     fn summon(
         &mut self,
         lent: Lent<'_>,
         search: (TypeId, &[SymbolId]),
         at: Span,
-        ctx: Ctx,
+        in_ctx: (Ctx, bool),
     ) -> Result<Option<TNodeId>, Refusal>;
     /// Reports dotty's `MissingImplicitArgument` for `summonInline[pt]` that found nothing in
     /// `ctx`, at `at` about inlined code at `inner`, where no implicit of `ctx` can supply `pt` and
@@ -108,8 +109,8 @@ pub trait Host {
     /// The errors reported since `mark`, which it takes back.
     fn errors_since(&mut self, mark: (usize, usize)) -> CheckedErrors;
     /// Statements `code` parsed and typed as a block in `ctx` under the settings of the file of the
-    /// call at `at`, a refusal in them at the call, or the errors that reports (dotty's
-    /// `Inlines.Intrinsics.compileForErrors` up to the typer).
+    /// call at `at`, a refusal in them at the call and never reported as an error, or the errors
+    /// that reports (dotty's `Inlines.Intrinsics.compileForErrors` up to the typer).
     fn typed_code(
         &mut self,
         lent: Lent<'_>,
@@ -154,14 +155,21 @@ impl Inlining<'_> {
     /// An implicit argument of type `pt` at `at` in the context of the outermost call; `Ok(None)`
     /// if there is none. Refused where implicits the expansion defines may take part.
     pub fn summon(&mut self, pt: TypeId, at: Span) -> Result<Option<TNodeId>, Unsupported> {
-        self.summon_ignoring(pt, at, (&[], &[]))
+        self.summon_ignoring(pt, at, (&[], &[]), true)
+    }
+
+    /// `summon` for a pattern of `summonFrom` or for `summonInline`, the type variables of the outer
+    /// calls that the argument found constrains left open (dotty's `InlineReducer.reducePattern`
+    /// and `Inlines.searchImplicitOrError`).
+    pub fn summon_open(&mut self, pt: TypeId, at: Span) -> Result<Option<TNodeId>, Unsupported> {
+        self.summon_ignoring(pt, at, (&[], &[]), false)
     }
 
     /// Answers implicit search `search` of a macro, an argument found placed at the start of the
     /// outermost call (dotty's `Implicits.search` in `QuotesImpl`).
     pub fn answer(&mut self, search: &Search) -> Result<Answer, Unsupported> {
         let at = self.outermost_span;
-        match self.summon_ignoring(search.pt, at, (&search.ignored, &search.locals)) {
+        match self.summon_ignoring(search.pt, at, (&search.ignored, &search.locals), true) {
             Ok(Some(f)) => {
                 self.tpd.get_mut(f).span = Span::at(at.start());
                 Ok(Answer::Found(f))
@@ -173,16 +181,19 @@ impl Inlining<'_> {
     }
 
     /// `summon` with the candidates `ignored` left out, in the nested scopes, outermost first, of
-    /// the givens and implicits `defined` inside the expansion.
-    pub fn summon_ignoring(
+    /// the givens and implicits `defined` inside the expansion, its type variables instantiated if
+    /// `force`.
+    fn summon_ignoring(
         &mut self,
         pt: TypeId,
         at: Span,
         (ignored, defined): (&[SymbolId], &[Vec<SymbolId>]),
+        force: bool,
     ) -> Result<Option<TNodeId>, Unsupported> {
         let ctx = self.search_ctx(pt, at, defined)?;
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-        let found = self.host.summon(lent, (pt, ignored), at, ctx).map_err(|refusal| (at, refusal))?;
+        let found =
+            self.host.summon(lent, (pt, ignored), at, (ctx, force)).map_err(|refusal| (at, refusal))?;
         let locals = self.outer_implicits.clone();
         match found {
             _ if locals.is_empty() => Ok(found),
