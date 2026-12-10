@@ -10,8 +10,9 @@ use tasty::tags::OBJECT;
 use tasty::{Kind, SymbolId, Universe};
 
 /// The script classes and the objects their base classes declare, given an `owner` only the
-/// objects and the classes enclosing it, each completed first as dotty's `ensureCompleted` does;
-/// `None` if the parents of one are not known yet.
+/// objects and the classes enclosing it, each completed first as dotty's `ensureCompleted` does
+/// where `owner` is given or in the code of `typeChecks`; `None` if the parents of one are not
+/// known yet.
 pub fn script_classes(t: &mut Typer<'_>, owner: Option<SymbolId>) -> Option<Vec<SymbolId>> {
     let mut script: Vec<SymbolId> = t.syms.flags.keys().copied().collect();
     script.extend(t.syms.by_tree.values().copied());
@@ -23,7 +24,7 @@ pub fn script_classes(t: &mut Typer<'_>, owner: Option<SymbolId>) -> Option<Vec<
     let mut out = Vec::new();
     for s in script {
         let pending = matches!(t.syms.completions.get(&s), Some(Completion::Pending { .. }));
-        if owner.is_some() && pending && t.u.parents(s).is_empty() {
+        if (owner.is_some() || t.checked_code.is_some()) && pending && t.u.parents(s).is_empty() {
             t.complete(s);
         }
         if t.u.parents(s).is_empty() && has_parent_trees(t, s) {

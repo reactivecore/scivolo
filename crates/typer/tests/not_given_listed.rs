@@ -88,6 +88,22 @@ const OK_OF_ANOTHER_EXPECTED_TYPE: &str = "import scala.compiletime.{error, summ
     object O { val fail1: Either[Int, String] = Left(1)\n\
     \x20 def e = scala.compiletime.testing.typeCheckErrors(\"val r: Either[Int, Int] = either(fail1.ok())\") }\n";
 
+/// `OK_OF_ANOTHER_TYPE` before a class with a default argument in a later packaging, which is not
+/// completed when the code of `typeCheckErrors` is typed (Ox's `util/Trail.scala`).
+const OK_BEFORE_A_PENDING_CLASS: &str = "package app {\n\
+    import scala.compiletime.{error, summonFrom}\nimport scala.util.boundary\n\
+    import scala.util.boundary.{Label, break}\n\
+    object either {\n  inline def apply[E, A](inline body: Label[Either[E, A]] ?=> A): Either[E, A] = \
+    boundary(Right(body))\n\
+    \x20 extension [E, A](inline t: Either[E, A])\n    transparent inline def ok(): A =\n      summonFrom {\n\
+    \x20       case given boundary.Label[Either[E, Nothing]] =>\n          t match\n\
+    \x20           case Left(e)  => break(Left(e))\n            case Right(a) => a\n\
+    \x20       case _ => error(\"no either\")\n      }\n}\n\
+    import either.ok\n\
+    object O { val fail1: Either[Int, String] = Left(1)\n\
+    \x20 def e = scala.compiletime.testing.typeCheckErrors(\"either[Int, Int](fail1.ok())\") }\n}\n\
+    package other {\n  class Trail(x: Int = 1)\n}\n";
+
 fn typed(code: &str) -> Option<String> {
     typed_with(code, None)
 }
@@ -162,6 +178,14 @@ fn type_check_errors_of_a_transparent_expansion_of_another_type() {
 #[test]
 fn type_check_errors_of_a_transparent_expansion_of_another_expected_type() {
     let Some(actual) = typed(OK_OF_ANOTHER_EXPECTED_TYPE) else { return };
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let error = "#String:\"Found:    String\\nRequired: Int\"";
+    assert!(actual.contains(error), "typeCheckErrors without the error: {actual}");
+}
+
+#[test]
+fn type_check_errors_before_a_class_not_completed_yet() {
+    let Some(actual) = typed(OK_BEFORE_A_PENDING_CLASS) else { return };
     assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
     let error = "#String:\"Found:    String\\nRequired: Int\"";
     assert!(actual.contains(error), "typeCheckErrors without the error: {actual}");
