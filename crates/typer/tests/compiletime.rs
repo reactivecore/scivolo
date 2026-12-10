@@ -534,6 +534,49 @@ fn type_checks_with_a_suggested_import() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// Code with an error of an argument, `x: Int`, and whether dotty lists the error twice: for a
+/// method on a qualifier that is not overloaded and an error of the argument itself.
+const RETYPED_ARGS: &[(&str, bool)] = &[
+    ("q() + x.foo", true),
+    ("List(x.foo)", true),
+    ("O.q2(x.foo)", true),
+    ("x + x.foo", false),
+    ("q2(x.foo)", false),
+    ("println(x.foo)", false),
+    ("q() + (x.foo + 1)", false),
+    ("List[Int](x.foo)", false),
+    ("Some(x.foo)", true),
+];
+
+#[test]
+fn type_check_errors_of_arguments_dotty_types_twice() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut failures = Vec::new();
+    for &(code, twice) in RETYPED_ARGS {
+        let mut actual = [""; 2].map(String::from);
+        for (i, intrinsic) in ["typeChecks", "typeCheckErrors"].iter().enumerate() {
+            let mut u = Universe::open(&jars).expect("the library");
+            let text = format!(
+                "object O {{ def q(): String = \"a\"; def q2(a: Int): Int = a; \
+                 def a = scala.compiletime.testing.{intrinsic}(\"val x: Int = 1; {code}\") }}\n"
+            );
+            actual[i] = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
+        }
+        let listed = ["is not a member of Int", "Found:"].iter().any(|m| actual[1].contains(m));
+        if !actual[0].contains("#Boolean:\"false\"")
+            || actual[1].contains(UNLISTED) != twice
+            || listed == twice
+        {
+            failures.push(format!("{code}: {}\n{}", actual[0], actual[1]));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
 /// Units typed before the one of `typeCheckErrors`: a given, a conversion and an extension method
 /// in package `fo`, which dotty's suggestions search once anything completed `fo`, as a reference
 /// to `fo.Thing` does: it then suggests `import fo.FarI.given_Far_Int`, `import fo.FarC.c` and
