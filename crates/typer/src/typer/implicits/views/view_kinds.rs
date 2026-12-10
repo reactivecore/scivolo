@@ -63,6 +63,20 @@ pub fn is_view_type(t: &mut Typer<'_>, v: TypeId) -> bool {
         .any(|name| t.resolve_full_name(name, true).is_some_and(|b| t.u.base_type(v, b).is_some()))
 }
 
+/// Tells whether `v` is an opaque type from TASTy whose upper bound and right-hand side are both
+/// class types deriving from neither `Conversion` nor `<:<`, so that a value of type `v` converts
+/// nothing inside or outside the opaque's scope.
+pub fn opaque_no_view(t: &mut Typer<'_>, v: TypeId) -> bool {
+    let s = match *t.u.ty(v) {
+        Type::Sym(_, s) => Some(s),
+        Type::TypeRef(..) => t.u.referenced(v),
+        _ => None,
+    };
+    let (Some(s), Some(hi)) = (s, t.u.opaque_upper(v)) else { return false };
+    let Some(rhs) = t.u.opaque_rhs(s) else { return false };
+    [hi, rhs].into_iter().all(|x| t.u.class_symbol(x).is_some() && !is_view_type(t, x))
+}
+
 /// The type of the value candidate `c` gives after its type and implicit parameters, or the
 /// number of parameters of its first explicit clause.
 fn candidate_value(t: &mut Typer<'_>, c: Candidate) -> Result<TypeId, usize> {

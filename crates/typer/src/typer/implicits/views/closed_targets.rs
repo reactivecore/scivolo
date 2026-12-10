@@ -21,8 +21,23 @@ impl TypeOps<'_> {
             Type::And(a, b) => Some(self.class_may_conform(r, a)? && self.class_may_conform(r, b)?),
             Type::Or(a, b, _) => Some(self.class_may_conform(r, a)? || self.class_may_conform(r, b)?),
             Type::Refined(p, ..) | Type::Annotated(p, _) | Type::Rec(_, p) => self.class_may_conform(r, p),
-            _ => None,
+            _ => {
+                let rhs = self.opaque_rhs_of(t)?;
+                self.class_may_conform(r, rhs)
+            }
         }
+    }
+
+    /// Finds the right-hand side of the opaque type without parameters `t` refers to: a class
+    /// conforms to the opaque type, inside its scope or outside, only if it conforms to it.
+    fn opaque_rhs_of(&mut self, t: TypeId) -> Option<TypeId> {
+        let s = match *self.u.ty(t) {
+            Type::Sym(_, s) => s,
+            Type::TypeRef(p, n) => self.u.resolve(p, n, true)?,
+            _ => return None,
+        };
+        let rhs = self.u.symbol(s).is_opaque().then(|| self.u.opaque_rhs(s))??;
+        (!matches!(self.u.ty(rhs), Type::Lambda { .. })).then_some(rhs)
     }
 
     /// Adds the classes of the class types `t` is made of, as `class_may_conform` reads it, to

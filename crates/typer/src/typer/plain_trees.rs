@@ -5,7 +5,7 @@ use super::Typer;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::Tree;
-use tasty::tags::{ABSTRACT, INLINE, OBJECT, TRAIT};
+use tasty::tags::{ABSTRACT, INLINE, MACRO, OBJECT, TRAIT, TRANSPARENT};
 use tasty::{Kind, SymbolId, TypeId};
 
 impl Typer<'_> {
@@ -40,6 +40,30 @@ impl Typer<'_> {
             }
             _ => false,
         }
+    }
+
+    /// Whether `tree` is the expansion of a call of a transparent inline method, not a macro and
+    /// without implicit clauses, whose result type as the call instantiates it is fully defined
+    /// and does not conform to `pt`: as `fail1.ok()` of `ok[E, A](t: Either[E, A])(): A` with
+    /// `fail1: Either[Int, String]` and `pt` `Int`. dotty's constraint of the result by `pt`
+    /// fails then, so it expands the call as typed without `pt` and adapts the expansion to `pt`.
+    pub fn is_unconstrained_expansion(&mut self, tree: TNodeId, pt: TypeId) -> bool {
+        let T::Inlined { call: Some(call), .. } = *self.tpd.tree(tree) else { return false };
+        let Some(m) = self.tpd.sym(self.tpd.meth_part(call)) else { return false };
+        let flags = self.u.symbol(m).flags;
+        if !flags.has(TRANSPARENT) || !flags.has(INLINE) || flags.has(MACRO) {
+            return false;
+        }
+        let info = self.u.info(m);
+        let mut info = self.u.strip_poly(info);
+        while let Some(clause) = self.u.method(info) {
+            if clause.implicit {
+                return false;
+            }
+            info = clause.result;
+        }
+        let tpe = self.tpd.tpe(call);
+        self.types().is_fully_defined(tpe) && !self.types().frozen_conforms(tpe, pt)
     }
 
     /// Whether `tree` is a closure `(x: T) => e` of a `FunctionN` type whose parameter types are

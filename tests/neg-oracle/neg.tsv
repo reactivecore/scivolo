@@ -779,7 +779,7 @@ i19414-desugared.scala	passed
 i19414.scala	passed			
 i19445.scala	refused	the typer does not support match type that may reduce	typer	gap
 i19506.scala	missing errors	i19506.scala:8		
-i19594.scala	missing errors	i19594.scala:16 i19594.scala:20 i19594.scala:26 i19594.scala:31		
+i19594.scala	missing errors	i19594.scala:16 i19594.scala:26 i19594.scala:31		
 i19619	missing errors	Test.scala:12		
 i19731.scala	refused	the typer does not support concrete class with an unimplemented member	typer	gap
 i19746.scala	refused	the typer does not support adaptation dotty may make	typer	gap
@@ -1158,7 +1158,7 @@ i5810.scala	refused	the typer does not support comparison of unrelated types	typ
 i5823.scala	passed			
 i5854.scala	passed			
 i5888.scala	refused	the typer does not support function parameter without a type	typer	gap
-i5948.scala	missing errors	i5948.scala:17		
+i5948.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 i5948a.scala	passed			
 i5948b.scala	missing errors	i5948b.scala:24		
 i5976.scala	passed			
@@ -1226,7 +1226,7 @@ i7068-a.scala	refused	the typer does not support case class defined in an inline
 i7068-b.scala	refused	the typer does not support case class defined in an inline method	typer	gap
 i7078.scala	missing errors	i7078.scala:4 i7078.scala:6		
 i7086.scala	refused	the typer does not support export of no eligible member	typer	gap
-i7092.scala	missing errors	i7092.scala:26 i7092.scala:27 i7092.scala:28 i7092.scala:29 i7092.scala:30		
+i7092.scala	missing errors	i7092.scala:26 i7092.scala:27 i7092.scala:28 i7092.scala:29 i7092.scala:31		
 i7107.scala	refused	the typer does not support member not found	typer	gap
 i7137.scala	refused	the typer does not support member not found	typer	gap
 i7195.scala	passed			
@@ -1511,7 +1511,7 @@ mixin-class-member-clash.scala	passed
 mixin-forwarder-clash1.scala	refused	the typer does not support name clash between inherited members	typer	gap
 mixin-forwarder-clash2	refused	the typer does not support name clash between inherited members	typer	gap
 modifier-not-allowed.scala	passed			
-module-class-name.scala	missing errors	module-class-name.scala:12 module-class-name.scala:13		
+module-class-name.scala	missing errors	module-class-name.scala:13		
 moduleSubtyping.scala	missing errors	moduleSubtyping.scala:12 moduleSubtyping.scala:13 moduleSubtyping.scala:14		
 more-specific.scala	passed			
 mt-deskolemize-2.scala	refused	the typer does not support match type that may reduce	typer	gap

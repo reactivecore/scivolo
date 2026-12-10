@@ -40,6 +40,6 @@ impl ImplicitClause {
         }
         let place = self.place(t, param)?;
         let text = self.not_found_text(t, param, formal, &place)?;
-        self.reported(t, errors::missing_implicit(text))
+        self.reported_search(t, formal, errors::missing_implicit(text))
     }
 }
