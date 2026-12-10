@@ -4825,6 +4825,56 @@ fn implicit_searches_dotty_decides_otherwise_are_refused() {
     }
 }
 
+/// A candidate whose result depends on its implicit parameters and whose applied result misfits
+/// a goal without type variables is discarded, as tapir's `join` for `concatSingleAndSingle` of
+/// an output chain with a declared type, also where the candidate fixes a type variable of the
+/// goal; one that fits is chosen over two lower-priority candidates (#827).
+#[test]
+fn dependent_candidates_misfitting_a_determined_goal_are_discarded() {
+    let concat = "trait AppendOne[P, S] { type Out }\nobject AppendOne {\n  \
+                  implicit def append1[T1, L]: AppendOne[Tuple1[T1], L] { type Out = (T1, L) } = ???\n  \
+                  implicit def append2[T1, T2, L]: AppendOne[(T1, T2), L] { type Out = (T1, T2, L) } = ???\n}\n\
+                  trait Case[A, B, Op] { type Out }\nobject Fold {\n  implicit def step[T, A](implicit a: \
+                  AppendOne[T, A]): Case[T, A, Fold.type] { type Out = a.Out } = ???\n}\n\
+                  trait FoldLeft[In, T, Op] { type Out }\nobject FoldLeft {\n  implicit def t1[In, A, Op]\
+                  (implicit f: Case[In, A, Op]): FoldLeft[In, Tuple1[A], Op] { type Out = f.Out } = ???\n}\n\
+                  trait Join[P, S] { type Out }\nobject Join {\n  implicit def join[P, S](implicit fold: \
+                  FoldLeft[P, S, Fold.type]): Join[P, S] { type Out = fold.Out } = ???\n}\n\
+                  trait TupleArity[T]\nobject TupleArity {\n  implicit def any[A]: TupleArity[A] = ???\n}\n\
+                  trait ParamConcat[T, U] { type Out }\nobject ParamConcat extends Low1\n\
+                  trait Low1 extends Low0 {\n  implicit def singleAndTuple[T, U, TU](implicit tc: \
+                  Join[Tuple1[T], U] { type Out = TU }): ParamConcat[T, U] { type Out = TU } = ???\n  \
+                  implicit def tupleAndSingle[T, U, TU](implicit tc: Join[T, Tuple1[U]] { type Out = TU }, \
+                  ta: TupleArity[T]): ParamConcat[T, U] { type Out = TU } = ???\n}\n\
+                  trait Low0 {\n  implicit def singleAndSingle[T, U, TU](implicit tc: \
+                  Join[Tuple1[T], Tuple1[U]] { type Out = TU }): ParamConcat[T, U] { type Out = TU } = ???\n}\n\
+                  class Out[T] {\n  def and[J, IJ](o: Out[J])(implicit c: ParamConcat[T, J] { type Out = IJ }): \
+                  Out[IJ] = ???\n}\n\
+                  def run: Out[(Int, Long, String)] = Out[Int]().and(Out[Long]()).and(Out[String]())\n";
+    let generic = "trait Key { type V }\nobject IntKey extends Key { type V = Int }\n\
+               trait Helper[A] { type Out }\nobject Helper { implicit val hi: Helper[Int] { type Out = String } = ??? }\n\
+               trait Gen[A] { type Repr }\nobject Gen extends LowGen {\n  \
+               type Aux[A, R] = Gen[A] { type Repr = R }\n  \
+               implicit def dep[A](implicit h: Helper[A]): Aux[A, h.Out] = ???\n  \
+               implicit def sel[A](implicit key: IntKey.type): Gen[A] { type Repr = key.V | String } = ???\n}\n\
+               trait LowGen {\n  implicit def lo1[A, R]: Gen.Aux[A, R] = ???\n  \
+               implicit def lo2[A, R]: Gen.Aux[A, R] = ???\n}\n\
+               implicit val ik: IntKey.type = IntKey\n";
+    let chosen = format!(
+        "{generic}val a = implicitly[Gen.Aux[Int, String]]\nval b = implicitly[Gen[Int] {{ type Repr <: AnyRef }}]\n\
+         val c = implicitly[Gen[Long] {{ type Repr = String | Int }}]\nval d = implicitly[Gen[Long] {{ type Repr >: Int }}]\n"
+    );
+    let fallen = format!("{generic}val e = implicitly[Gen.Aux[Int, Long]]\n");
+    let fixed = "trait Helper[A] { type Out }\nobject Helper { implicit val hi: Helper[Int] { type Out = String } = ??? }\n\
+                 trait Gen[A] { type Repr; type Y }\nobject Gen extends LowGen {\n  \
+                 implicit def dep[A](implicit h: Helper[A]): Gen[A] { type Repr = h.Out; type Y = Long } = ???\n}\n\
+                 trait LowGen { implicit def lo[A, R, Z]: Gen[A] { type Repr = R; type Y = Z } = ??? }\n\
+                 def f[R](u: Unit)(implicit g: Gen[Int] { type Repr = R; type Y = R }): Unit = ()\n\
+                 val a = implicitly[Gen[Int] { type Repr = Long; type Y = Long }]\n\
+                 val b = implicitly[Gen[Int] { type Repr <: AnyVal }]\nval c = f(())\n";
+    check(&[(&fallen, "Ambiguous given instances")], &[concat, &chosen, fixed]);
+}
+
 /// A selection of a private or missing member calls the one extension method in scope that takes
 /// the qualifier, also where its argument does not fit (E007), and does not convert the
 /// qualifier to a class whose member it fits (#776, #777); a qualifier the extension method does
