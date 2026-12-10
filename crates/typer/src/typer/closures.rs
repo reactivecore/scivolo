@@ -153,10 +153,10 @@ impl Typer<'_> {
             }
         };
         let checked = match expected_result {
-            Some(_) if self.types().var_bounds_escape(result, &params_syms) => {
-                return self.unsupported(id, "local type escaping through a type variable");
-            }
-            Some(_) => vec![result],
+            Some(_) => match self.instantiate_dependent(result, &params_syms) {
+                Ok(()) => vec![result],
+                Err(what) => return self.unsupported(id, what),
+            },
             None => vec![result, self.tpd.tpe(body)],
         };
         let sam = sam.filter(|(parent, (_, _, method))| !self.is_java_varargs_sam(*parent, *method));

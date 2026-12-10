@@ -566,7 +566,7 @@ fn named_patterns_of_a_generic_match_type_get_are_refused() {
 }
 
 /// Programs dotty compiles whose conformance the typer decides with less than dotty are refused,
-/// not rejected with a type mismatch (cut from dotty's tests/neg i8861, i2142 and
+/// not rejected with a type mismatch (cut from dotty's tests/neg i2142 and
 /// scoped-quoted-expr-proto); a list against a polymorphic function type stays an error; dotty's
 /// tests/neg tate, whose wildcard is captured as `bound.B` within its parameter's bound `U`, gets
 /// only dotty's bounds error.
@@ -575,10 +575,6 @@ fn mismatches_beyond_the_typer_are_refused() {
     let Some(mut u) = universe() else { return };
     let mut units = Units::default();
     let programs = [
-        "object G2 { sealed trait C { s => type A; def visit[R](int: IntV & s.type => R): R }
-         final class IntV extends C { s => type A = Int; val i: Int = 42
-           def visit[R](int: IntV & s.type => R): R = int(this) }
-         def ok[R](c: C { type A = R }): R = c.visit[R](int = vi => vi.i : vi.A) }",
         "object G3 { class A; def g(x: A)(y: x.type) = (); val x0 = g(new A()) }",
         "object G5 { trait QCtx { type Expr[+T] }
          def q[T](x: T)(using qctx: QCtx): qctx.Expr[T] = ???
@@ -599,6 +595,34 @@ fn mismatches_beyond_the_typer_are_refused() {
     let typed = type_unit(&mut u, &mut units, "t.scala", tate);
     let bounds = "Type argument  >: T does not overlap with upper bound U";
     assert!(typed.as_ref().is_err_and(|e| e.contains(bounds) && !e.contains("conform")), "{typed:?}");
+}
+
+/// A type member of a path of an intersection only one side of which refines it meets both
+/// infos, as `vi.A` of `vi: IntV & c.type` with `Int | R .. Int & R` (dotty's tests/neg i8861
+/// cut); a closure result variable bounded by such a member of a parameter, `R >: x.A`, is
+/// instantiated when the closure is typed (dotty's `instantiateDependent`), so a later
+/// argument `y => "s"` does not conform to `Int & M`; one bounded by a parameter's singleton
+/// type, `R >: y.type`, stays open.
+#[test]
+fn members_of_intersection_paths_meet_a_refinement() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let ok = "object J1 { sealed trait C { s => type A; def visit[R](int: IntV & s.type => R, str: StrV & s.type => R): R }
+         final class IntV extends C { s => type A = Int; val i: Int = 42
+           def visit[R](int: IntV & s.type => R, str: StrV & s.type => R): R = int(this) }
+         final class StrV extends C { s => type A = String; val t: String = \"hello\"
+           def visit[R](int: IntV & s.type => R, str: StrV & s.type => R): R = str(this) }
+         def ok[R](c: C { type A = R }): R = c.visit[R](int = vi => vi.i : vi.A, str = vs => vs.t : vs.A) }";
+    assert_eq!(type_unit(&mut u, &mut units, "t.scala", ok), Ok(()));
+    let fixed = "object J2 { trait C { type A; val a: A }; trait D extends C { type A = Int }
+         def g[R](c: C)(a: D & c.type => R, b: Int => R): R = b(1)
+         def h[M](c: C { type A = M }) = g(c)(x => (x.a: x.A), y => \"s\") }";
+    let typed = type_unit(&mut u, &mut units, "t.scala", fixed);
+    assert!(typed.as_ref().is_err_and(|e| e.starts_with("type errors")), "{typed:?}");
+    let widened = "object J3 { def f[R](a: Int => R, b: Int => R): R = a(1)
+         def g[R](a: (=> Int) => R, b: Int => R): R = b(1)
+         def p = f(y => y, _ => \"s\"); def q = g(z => z, _ => \"s\") }";
+    assert_eq!(type_unit(&mut u, &mut units, "t.scala", widened), Ok(()));
 }
 
 /// A wildcard captured on a path is bounded by its parameter's bound that is another class type

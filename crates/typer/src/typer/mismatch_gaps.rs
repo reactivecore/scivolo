@@ -11,13 +11,10 @@ impl Typer<'_> {
     /// - `pt` a match type stuck at a case where the scrutinee's or the pattern's class is sealed
     ///   and its children are not recorded yet, as `M[S[N]]` at `case Z => …` with
     ///   `sealed trait Z` typed later in another scope: dotty decides the disjointness by them;
-    /// - a type member selected on a path of an intersection type, as `vi.A` of
-    ///   `vi: IntV & c.type`, whose infos dotty intersects;
     /// - a closure against a dependent function type, and a parameter against a skolem of its
     ///   type.
     pub fn mismatch_beyond_typer(&mut self, found: TypeId, pt: TypeId) -> bool {
         self.stuck_at_sealed(pt)
-            || [found, pt].into_iter().any(|t| self.member_of_intersection_path(t))
             || self.closure_of_dependent_function(found, pt)
             || self.param_of_skolem(found, pt)
     }
@@ -54,18 +51,6 @@ impl Typer<'_> {
             self.u
                 .class_symbol(tycon)
                 .is_some_and(|c| self.u.symbol(c).flags.has(SEALED) && !self.u.knows_children(c))
-        })
-    }
-
-    fn member_of_intersection_path(&mut self, t: TypeId) -> bool {
-        self.u.any_part_mut(t, &mut |u, part| {
-            let prefix = match *u.ty(part) {
-                Type::TypeRef(prefix, _) => prefix,
-                Type::Sym(Some(prefix), s) if u.is_type_symbol(s) => prefix,
-                _ => return false,
-            };
-            let widened = u.widen(prefix);
-            matches!(u.ty(widened), Type::And(..))
         })
     }
 }
