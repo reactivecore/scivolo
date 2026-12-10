@@ -135,6 +135,7 @@ fn expanded_retained(
     t.define_call_types(call).map_err(|w| (span, w))?;
     let mut bodies = FxHashMap::default();
     t.collect_transparent_bodies(f, false, &mut bodies).map_err(|w| (span, w))?;
+    t.note_checked_summons(&bodies);
     let with_inits = t.classes_with_inits();
     t.with_inlining(true, |i| i.inline_transparent((bodies, with_inits), (call, true), ctx))
 }
