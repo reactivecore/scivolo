@@ -32,6 +32,7 @@ mod base_completion;
 pub(crate) mod bean_properties;
 mod by_name_repeated;
 mod call_types;
+mod callee_sites;
 mod callee_types;
 mod cannot_be_accessed;
 pub(crate) mod capture_types;
@@ -418,6 +419,8 @@ pub struct Typer<'a> {
     /// The term member each qualifier being typed is selected for, and what is expected of the
     /// member (dotty's `SelectionProto`).
     pub selected_members: FxHashMap<NodeId, (syntax::names::Name, Pt)>,
+    /// The tree each term selection's qualifier was last typed to, without a view.
+    pub typed_qualifiers: FxHashMap<NodeId, TNodeId>,
     /// The selections whose qualifier view is tried after their call fails.
     pub late_views: late_views::LateViews,
     /// The qualifiers being typed for a call of their member, innermost last.
@@ -583,6 +586,7 @@ impl<'a> Typer<'a> {
             extension_receivers: Default::default(),
             preset_refs: FxHashMap::default(),
             selected_members: FxHashMap::default(),
+            typed_qualifiers: FxHashMap::default(),
             late_views: Default::default(),
             selection_protos: Vec::new(),
             news: Default::default(),

@@ -272,6 +272,40 @@ fn type_check_errors_of_a_failing_inline_candidate() {
     assert_eq!(actual.matches("testing.Error$.apply").count(), 1, "not one error");
 }
 
+/// Argument mismatches of calls on a `summon[Box]` and on a call `q()`, which dotty lists at
+/// columns 28 and 27, and the second with a view to a class whose `concat` takes an `Int`, which
+/// dotty accepts.
+const QUALIFIER_CALLS: &str = "import scala.language.implicitConversions\n\
+    class Box { def ok[E, A](t: Either[E, A]): A = t.toOption.get }\n\
+    given box: Box = Box()\n\
+    class Wrap(s: String) { def concat(i: Int): String = s + i }\n\
+    object O { val fail1: Either[Int, String] = Left(1); def q(): String = \"a\"\n\
+    def s = scala.compiletime.testing.typeCheckErrors(\"val x: Int = summon[Box].ok(fail1)\")\n\
+    def c = scala.compiletime.testing.typeCheckErrors(\"val x: Int = 1; q().concat(x)\") }\n\
+    object P { implicit def toWrap(s: String): Wrap = Wrap(s); def q(): String = \"a\"\n\
+    def c = scala.compiletime.testing.typeCheckErrors(\"val x: Int = 1; q().concat(x)\") }\n";
+
+#[test]
+fn type_check_errors_of_calls_on_a_call() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", QUALIFIER_CALLS), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let errors = [
+        "Found:    (O.fail1 : Either[Int, String])\\nRequired: Either[Any, Int]",
+        "#Int:\"28\"",
+        "Found:    (x : Int)\\nRequired: String",
+        "#Int:\"27\"",
+    ];
+    assert!(errors.iter().all(|e| actual.contains(e)), "typeCheckErrors without the errors: {actual}");
+    assert_eq!(actual.matches("testing.Error$.apply").count(), 2, "not two errors");
+}
+
 /// Mismatches against `T => T` and `Box[T, T]` of an open `T <: AnyVal`, which dotty reports with
 /// the bounds of `T` by the variance of each occurrence, `Nothing => AnyVal`.
 const MIXED_VARIANCE: &str = "object O { def m[T <: AnyVal](f: T => T): Int = 0\n\

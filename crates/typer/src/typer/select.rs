@@ -31,7 +31,7 @@ impl Typer<'_> {
             self.selected_members.insert(qualifier, (name.name, pt));
         }
         let (mut qual, mut forced) = match self.late_views.take_forced(id) {
-            Some((qual, view)) => (qual, Some(view)),
+            Some((qual, view)) => (self.viewed_qualifier(qualifier, qual), Some(view)),
             None => {
                 let entered = !name.is_type && self.enter_selection(qualifier, &text, pt);
                 let qual = self.typed_qualifier(qualifier, name, ctx.with_mode(mode));

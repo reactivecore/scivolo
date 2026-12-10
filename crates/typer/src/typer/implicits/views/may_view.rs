@@ -7,31 +7,30 @@
 use super::super::super::Typer;
 use super::super::super::did_you_mean::{KNOWN_JAVA, OBJECT_MEMBERS, is_jdk};
 use super::super::super::java_members::java_members;
+use super::super::super::mismatch_args::CallArg;
 use super::super::super::type_ops::TypeOps;
 use super::super::super::widening::{is_numeric, widens};
 use super::super::scope::ImplicitScope;
 use super::Goal;
-use super::root_members::finds_completing;
 use super::view_kinds::{is_view_type, opaque_no_view};
 use crate::ctx::Ctx;
 use crate::protected_access::in_jdk_package;
 use tasty::{Binding, Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// Tells whether an extension method or implicit view may give class `q` of type `site`
-    /// member `name` in `ctx`, as dotty's `tryExtensionOrConversion` tries: an extension method
-    /// visible by its name, else `may_view_member`; import suggestions left out.
-    pub fn may_extend_or_view(&mut self, (q, site): (SymbolId, TypeId), name: &str, ctx: Ctx) -> bool {
-        self.extension_visible(name, ctx)
-            || finds_completing(self, name, ctx)
-            || self.may_view_member(q, site, name, ctx)
-    }
-
     /// Tells whether an implicit of `ctx` or of the implicit scope of `site`, or an extension
     /// method of an object of that scope, may give class `q` of type `site` member `name` (dotty's
-    /// `tryExtensionOrConversion` once the extension methods visible by name failed); an
-    /// inaccessible implicit left out, as javalib's `_string2string` from user code.
-    pub fn may_view_member(&mut self, q: SymbolId, site: TypeId, name: &str, ctx: Ctx) -> bool {
+    /// `tryExtensionOrConversion` once the extension methods visible by name failed), one that
+    /// may accept `arg` if given (`view_misses_arg`); an inaccessible implicit left out, as
+    /// javalib's `_string2string` from user code.
+    pub fn may_view_member(
+        &mut self,
+        q: SymbolId,
+        site: TypeId,
+        name: &str,
+        arg: Option<CallArg>,
+        ctx: Ctx,
+    ) -> bool {
         let (Ok(visible), Ok(scope)) =
             (self.contextual_implicits(ctx, &mut |_, _| true), ImplicitScope::of(self, site))
         else {
@@ -44,7 +43,9 @@ impl Typer<'_> {
         let mut candidates = visible.into_iter().flatten().chain(scope.implicits);
         named
             || candidates.any(|c| {
-                self.is_accessible_from(c.sym, c.prefix, ctx) && self.may_view(c.sym, q, Goal::Member(name))
+                self.is_accessible_from(c.sym, c.prefix, ctx)
+                    && self.may_view(c.sym, q, Goal::Member(name))
+                    && !arg.is_some_and(|a| self.view_misses_arg(c.sym, name, a, ctx))
             })
     }
 
