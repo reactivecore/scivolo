@@ -609,6 +609,23 @@ fn method_values_of_dependent_methods_take_skolem_parameters() {
     assert_eq!(member_type(&mut u, "G3", "x2"), "Function2[Nothing & G3$.this.A, scala.Int, Int]");
 }
 
+/// A method value whose parameter type is a member selected on a path-less argument takes
+/// `Nothing &` the member's upper bound where its lower bound is `Nothing`, else that lower bound.
+#[test]
+fn method_values_of_members_of_skolems_keep_upper_bounds() {
+    let Some(mut u) = universe() else { return };
+    let text = "object G5 { class A { class C; type T; type L >: Int; type U <: String }
+        def gc(x: A)(y: x.C) = 1; def gt(x: A)(y: x.T) = 2
+        def gl(x: A)(y: x.L) = 3; def gu(x: A)(y: x.U) = 4
+        val c0 = gc(new A()); val t0 = gt(new A()); val l0 = gl(new A()); val u0 = gu(new A()) }";
+    assert_eq!(type_unit(&mut u, &mut Units::default(), "g5.scala", text), Ok(()));
+    let types = ["c0", "t0", "l0", "u0"].map(|m| member_type(&mut u, "G5", m));
+    assert_eq!(types[0], "Function1[Nothing & G5$.this.A.C, Int]");
+    assert_eq!(types[1], "Function1[Nothing & Any, Int]");
+    assert_eq!(types[2], "Function1[scala.Int, Int]");
+    assert_eq!(types[3], "Function1[Nothing & Predef.String, Int]");
+}
+
 #[test]
 fn a_pattern_bound_constructor_applied_is_not_any() {
     let Some(mut u) = universe() else { return };

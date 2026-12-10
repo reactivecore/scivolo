@@ -16,21 +16,13 @@ pub fn deskolemized(u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
     Some(match *u.ty(t) {
         Type::Skolem(_, info) => {
             let hi = deskolemized(u, info, 1)?;
-            match v {
-                1 => hi,
-                -1 => u.intern_type(Type::And(NOTHING, hi)),
-                _ => u.intern_type(Type::Bounds(NOTHING, hi)),
-            }
+            range(u, NOTHING, hi, v)
         }
         Type::Sym(Some(p), s) if u.symbol(s).kind == Kind::Class && is_skolem(u, p) => {
             let Type::Skolem(_, info) = *u.ty(p) else { return None };
             let hi = deskolemized(u, info, 1)?;
             let hi = u.intern_type(Type::Sym(Some(hi), s));
-            match v {
-                1 => hi,
-                -1 => NOTHING,
-                _ => u.intern_type(Type::Bounds(NOTHING, hi)),
-            }
+            range(u, NOTHING, hi, v)
         }
         Type::Sym(Some(p), s) if u.symbol(s).kind == Kind::Type && is_skolem(u, p) => {
             let Type::Skolem(_, info) = *u.ty(p) else { return None };
@@ -46,8 +38,7 @@ pub fn deskolemized(u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
             };
             match v {
                 1 => u.intern_type(Type::Sym(Some(info), s)),
-                -1 => bounds.0,
-                _ => u.intern_type(Type::Bounds(bounds.0, bounds.1)),
+                _ => range(u, bounds.0, bounds.1, v),
             }
         }
         Type::Sym(Some(p), s) if u.symbol(s).kind == Kind::TypeParam && is_skolem(u, p) => {
@@ -115,6 +106,17 @@ pub fn deskolemized(u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
         }
         _ => return None,
     })
+}
+
+/// The range from `lo` to `hi` at variance `v` (dotty's `ApproximatingTypeMap.range`): `hi`
+/// covariantly, `lo` contravariantly, `Nothing & hi` for a `lo` of `Nothing`, bounds invariantly.
+fn range(u: &mut Universe, lo: TypeId, hi: TypeId, v: i8) -> TypeId {
+    match v {
+        1 => hi,
+        -1 if lo == NOTHING => u.intern_type(Type::And(NOTHING, hi)),
+        -1 => lo,
+        _ => u.intern_type(Type::Bounds(lo, hi)),
+    }
 }
 
 /// `tycon[args]` without skolems at variance `v`, not 0: its arguments approximated at the
