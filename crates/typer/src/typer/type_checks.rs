@@ -3,7 +3,7 @@
 //! The code of `scala.compiletime.testing.typeChecks` parsed and typed in the context of the
 //! call (dotty's `Inlines.Intrinsics.compileForErrors`).
 
-use super::did_you_mean::close;
+use super::did_you_mean::{JDK_ROOTS, close};
 use super::{Pt, Recorded, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::inlining::{CheckedErrors, ErrorKind, code_errors};
@@ -114,9 +114,9 @@ impl Typer<'_> {
     }
 
     /// `MissingIdent` for identifier `id` named `name` of the code of `typeChecks`, outside a
-    /// pattern, if no binding of all levels of `ctx` has its name; `None` otherwise. With a binding
-    /// of a name close to it, which dotty's hint may suggest, the messages of the code are not
-    /// listed.
+    /// pattern, if no binding of all levels of `ctx` and no root package of the JDK has its name;
+    /// `None` otherwise. With a binding or JDK root package of a name close to it, which dotty's
+    /// hint may suggest, the messages of the code are not listed.
     pub fn unbound_in_checked_code(&mut self, id: NodeId, name: TName, ctx: Ctx) -> Option<TNodeId> {
         if ctx.mode.is(Mode::PATTERN) || !self.in_checked_code(id) {
             return None;
@@ -130,6 +130,7 @@ impl Typer<'_> {
             .chain(&b.left_out)
             .chain(&b.unknown)
             .map(String::as_str)
+            .chain(JDK_ROOTS)
             .collect();
         if names.iter().any(|&n| n == text || n.trim_end_matches('$') == text) {
             return None;

@@ -153,17 +153,4 @@ impl Typer<'_> {
             Some(if u.class_symbol(lo) == Some(nothing) { hi } else { lo })
         })
     }
-
-    /// Replaces the open type variables that occur only covariantly in `t` by their upper bounds,
-    /// as dotty's `TypeMismatch` shows an expected type (its `reported` map at variance -1); keeps
-    /// the others.
-    pub fn vars_by_upper_bounds(&mut self, t: TypeId) -> TypeId {
-        let t = self.zonk(t);
-        let variances = self.types().occurrence_variances(t);
-        let constraint = &self.constraint;
-        self.u.map_type(t, &mut |u, part| {
-            let var = u.var(part)?;
-            (variances.get(&var.0) == Some(&1)).then(|| TypeVars::bounds(constraint, var).1)
-        })
-    }
 }

@@ -80,6 +80,16 @@ const CASES: &[(&str, &str)] = &[
         "object O { class C[T](x: T, y: Int); def g = testing.typeCheckErrors(\"C(1, \\\"a\\\")\") }",
         "adaptation",
     ),
+    (
+        "object O { def f[T <: AnyVal](x: Array[T]): Int = 0; \
+         def g = testing.typeCheckErrors(\"val a: Array[String] = Array(\\\"a\\\"); f(a)\") }",
+        "adaptation",
+    ),
+    (
+        "object O { def g = testing.typeCheckErrors(\"val s: org.w3c.dom.Node = null; s.getNodeNam\") }",
+        "unresolved name org",
+    ),
+    ("object O { def g = testing.typeChecks(\"val s: org.w3c.dom.Node = null\") }", "unresolved name org"),
 ];
 
 /// Calls of `typeChecks` whose code an attempt undone in it refused, with their answers.
@@ -251,6 +261,28 @@ fn type_check_errors_of_a_failing_inline_candidate() {
     let error = ["#String:\"Could not find Sc for type Unknown\"", "#Int:\"45\"", "ErrorKind$.Typer"];
     assert!(error.iter().all(|e| actual.contains(e)), "typeCheckErrors without the error: {actual}");
     assert_eq!(actual.matches("testing.Error$.apply").count(), 1, "not one error");
+}
+
+/// Mismatches against `T => T` and `Box[T, T]` of an open `T <: AnyVal`, which dotty reports with
+/// the bounds of `T` by the variance of each occurrence, `Nothing => AnyVal`.
+const MIXED_VARIANCE: &str = "object O { def m[T <: AnyVal](f: T => T): Int = 0\n\
+    class Box[-A, +B]; def d[T <: AnyVal](f: Box[T, T]): Int = 0\n\
+    def e = scala.compiletime.testing.typeChecks(\"val g: Int => Any = x => x; m(g)\")\n\
+    def l = scala.compiletime.testing.typeCheckErrors(\"val g: Box[Int, String] = Box(); d(g)\") }\n";
+
+#[test]
+fn type_checks_of_a_mixed_variance_mismatch() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", MIXED_VARIANCE), &[], false, false);
+    let first = actual.lines().next().unwrap_or_default();
+    assert!(!actual.starts_with("== unsupported") && actual.contains("#Boolean:\"false\""), "{first}");
+    assert!(actual.contains("Required: O.Box[Nothing, AnyVal]"), "{first}");
 }
 
 /// `summonInline` derivations of classes the checked code defines, and the type each error text

@@ -245,6 +245,7 @@ mod refusal_errors;
 mod reordered_args;
 mod repeated;
 mod report;
+mod reported_bounds;
 mod right_assoc;
 mod sam_closures;
 mod sam_method_values;

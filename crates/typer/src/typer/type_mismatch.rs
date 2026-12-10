@@ -142,7 +142,7 @@ impl Typer<'_> {
 
     /// `pt` as dotty's `TypeMismatch.reported` shows it for `found`; `None` where that is not certain.
     fn reported_pt(&mut self, found: TypeId, pt: TypeId) -> Option<TypeId> {
-        let upper = self.vars_by_upper_bounds(pt);
+        let upper = self.vars_by_reported_bounds(pt);
         match (self.has_vars(found), self.has_vars(pt)) {
             (true, _) => None,
             (false, false) => Some(pt),
