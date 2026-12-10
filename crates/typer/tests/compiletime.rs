@@ -534,8 +534,9 @@ fn type_checks_with_a_suggested_import() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// Code with an error of an argument, `x: Int`, and whether dotty lists the error twice: for a
-/// method on a qualifier that is not overloaded and an error of the argument itself.
+/// Code with an error of an argument, `x: Int`, and whether its messages are not listed: dotty
+/// lists the error twice, for a method on a qualifier that is not overloaded and an error not
+/// only inside the argument, or the error is inside a selection in the argument.
 const RETYPED_ARGS: &[(&str, bool)] = &[
     ("q() + x.foo", true),
     ("List(x.foo)", true),
@@ -543,9 +544,13 @@ const RETYPED_ARGS: &[(&str, bool)] = &[
     ("x + x.foo", false),
     ("q2(x.foo)", false),
     ("println(x.foo)", false),
-    ("q() + (x.foo + 1)", false),
+    ("q() + (x.foo + 1)", true),
     ("List[Int](x.foo)", false),
     ("Some(x.foo)", true),
+    ("O.q2((x.foo: Short))", true),
+    ("O.q2(x.foo(1))", true),
+    ("O.q2(if true then x.foo else 1)", true),
+    ("O.q2(q())", false),
 ];
 
 #[test]

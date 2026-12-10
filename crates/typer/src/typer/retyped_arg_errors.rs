@@ -7,43 +7,79 @@ use super::Typer;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, Span, Tree};
-use syntax::diag::{Diagnostic, Level};
+use syntax::diag::{Diagnostic, ErrorMessageId, Level};
 
 impl Typer<'_> {
-    /// Marks the messages of the code of `typeChecks` as not listed when dotty reports an error
-    /// of an argument of a failed call twice: `qual.m(arg)`, `C(arg)` with an inserted `apply`
-    /// or `qual.m[?](arg)` with inferred type arguments, of a method `m` that is not overloaded
-    /// (`pretyped` is false), where `arg` itself, not a tree inside it, has the error, as
-    /// `q() + x.foo` with `x: Int`. Dotty types such an argument again when it tries a
-    /// conversion of `qual` (`tryWithImplicitOnQualifier`, `SelectionProto.isMatchedBy`,
-    /// `FunProto.typedArgs`) and keeps the second report.
+    /// Marks the messages of the code of `typeChecks` as not listed when dotty may report an
+    /// error of an argument of a failed call twice: a call `qual.m(args)` of a method `m` that is
+    /// not overloaded (`pretyped` is false), not a constructor and without explicit type
+    /// arguments, also written `m(args)` with an elided `this` or imported path, or `C(args)` with
+    /// an inserted `apply`. Dotty types the arguments again when it tries a conversion of `qual`
+    /// (`tryWithImplicitOnQualifier`, `SelectionProto.isMatchedBy`, `FunProto.typedArgs`) unless
+    /// one has errors only inside it (`FunProto.hasInnerErrors`), and keeps the second report.
     pub fn note_retyped_arg_errors(&mut self, fun: NodeId, f: TNodeId, args: &[TNodeId], pretyped: bool) {
-        if pretyped || self.checked_code.is_none() {
+        if pretyped
+            || self.checked_code.is_none()
+            || matches!(self.ast.tree(fun), Tree::Apply { .. } | Tree::TypeApply { .. })
+        {
             return;
         }
         let T::Select { name, .. } = *self.tpd.tree(self.tpd.meth_part(f)) else { return };
-        let selected = self.names.text(name.name).to_owned();
-        let on_qualifier = match self.ast.tree(fun) {
-            Tree::Select { .. } => selected != nme::CONSTRUCTOR,
-            Tree::Ident { .. } => selected == nme::APPLY,
-            _ => false,
-        };
-        if on_qualifier && args.iter().any(|&a| self.has_outer_error(a)) {
+        if self.names.text(name.name) != nme::CONSTRUCTOR && args.iter().any(|&a| self.outer_error(a, true)) {
             self.unlisted_messages();
         }
     }
 
-    /// Whether argument `arg` has the error type and an error was reported at its span, not only
-    /// inside it (dotty's `FunProto.hasInnerErrors` false).
-    fn has_outer_error(&mut self, arg: TNodeId) -> bool {
-        if !self.is_error(arg) {
-            return false;
+    /// Whether `t` may have an error that dotty reports again when it types `t` without an
+    /// expected type: one at `t` other than a mismatch with the parameter's type (`formal`), or
+    /// one in a part whose type is `t`'s (an ascribed expression, a block's result, a branch, the
+    /// function of a call, a tree with `t`'s span or end, as a widened ascription). An error in
+    /// the qualifier of a selection, a condition, a statement or the arguments of an inner call is
+    /// inside `t`; one in other trees, as a lifted named argument or an erroneous tree in place of
+    /// a call, counts.
+    fn outer_error(&mut self, t: TNodeId, formal: bool) -> bool {
+        let span = self.tpd.span(t);
+        if self
+            .diags
+            .items
+            .iter()
+            .any(|d| counts(d, span, formal) && d.start == span.start() && d.end == span.end())
+        {
+            return true;
         }
-        let span = self.tpd.span(arg);
-        let at_arg = |d: &Diagnostic| {
-            let at = Span::new(d.start, d.end, d.start);
-            d.level == Level::Error && at.start() == span.start() && at.end() == span.end()
-        };
-        self.diags.items.iter().any(at_arg)
+        let same_span =
+            self.tpd.children(t).iter().copied().filter(|&c| self.tpd.span(c) == span).collect::<Vec<_>>();
+        if same_span.into_iter().any(|c| self.outer_error(c, formal)) {
+            return true;
+        }
+        match *self.tpd.tree(t) {
+            T::Typed { expr, .. } => self.outer_error(expr, false),
+            T::NamedArg { arg, .. } => self.outer_error(arg, formal),
+            T::Block { expr, .. } => self.outer_error(expr, formal),
+            T::If { thenp, elsep, .. } => self.outer_error(thenp, formal) || self.outer_error(elsep, formal),
+            T::Apply { fun, args } => {
+                let ends = |a: &TNodeId| self.tpd.span(*a).end() == span.end();
+                let wrapped = self.tpd.items(args).iter().copied().filter(ends).collect::<Vec<_>>();
+                self.outer_error(fun, false) || wrapped.into_iter().any(|a| self.outer_error(a, false))
+            }
+            T::TypeApply { fun, .. } => self.outer_error(fun, false),
+            T::Select { qualifier, .. } if self.tpd.span(qualifier).end() == span.end() => {
+                self.outer_error(qualifier, false)
+            }
+            T::Select { .. } | T::Literal { .. } | T::New { .. } | T::This { .. } => false,
+            _ => self
+                .diags
+                .items
+                .iter()
+                .any(|d| counts(d, span, formal) && d.start >= span.start() && d.end <= span.end()),
+        }
     }
+}
+
+/// Whether diagnostic `d` is an error other than a mismatch at `span` with the parameter's type
+/// (`formal`).
+fn counts(d: &Diagnostic, span: Span, formal: bool) -> bool {
+    let mismatch = d.id.as_ref().is_some_and(|id| id.code == ErrorMessageId::TypeMismatch);
+    let at = d.start == span.start() && d.end == span.end();
+    d.level == Level::Error && !(formal && mismatch && at)
 }
