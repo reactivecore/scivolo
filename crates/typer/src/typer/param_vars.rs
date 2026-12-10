@@ -4,9 +4,10 @@
 //! (dotty's `tvarsInParams` and `instantiateSelected`), and those of a closure's result whose
 //! bounds mention its parameters (`instantiateDependent`).
 
+use super::avoid::Avoid;
 use super::{Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
-use tasty::{SymbolId, Type, TypeId, TypeVars, VarId};
+use tasty::{SymbolId, TypeId, TypeVars, VarId};
 
 impl Typer<'_> {
     /// Instantiates the type variables other than locked ones that type applications in `tree`'s
@@ -32,16 +33,32 @@ impl Typer<'_> {
     /// becomes `R := Int & M`. Refuses a bound that cannot do without them.
     pub fn instantiate_dependent(&mut self, result: TypeId, params: &[SymbolId]) -> Result<(), Refusal> {
         let dependent: Vec<VarId> = (self.open_vars(result).into_iter())
-            .filter(|&v| {
-                let var = self.u.intern_type(Type::Var(v));
-                self.constraint.avoided_one_of(v, params) || self.types().var_bounds_refer_to(var, params)
-            })
+            .filter(|&v| self.constraint.avoided_one_of(v, params) || self.own_bounds_refer_to(v, params))
             .collect();
         if self.types().var_bounds_escape(result, params) {
             return Err(Refusal::gap("local type escaping through a type variable"));
         }
         while self.instantiate_selected(result, &dependent)? {}
         Ok(())
+    }
+
+    /// Whether the bounds of `v` mention one of `params`, an open variable in them by its
+    /// declared bounds only (dotty's `namedPartsWith` on `TypeComparer.bounds`), and a lower
+    /// bound only where its avoidance does not absorb it under untrusted bounds (dotty's
+    /// `lo | bound` with the body's avoided type in `valOrDefDefSig`): `C >: Some[Raw[body.R]]`
+    /// becomes `C >: Some[Raw[?]]`, not dependent.
+    fn own_bounds_refer_to(&mut self, v: VarId, params: &[SymbolId]) -> bool {
+        let (lo, hi) = self.constraint.bounds(v);
+        let (lo, hi) = (self.zonk(lo), self.zonk(hi));
+        if self.types().refers_to(hi, params) {
+            return true;
+        }
+        if !self.types().refers_to(lo, params) {
+            return false;
+        }
+        let Some(avoided) = Avoid::new(params, &[]).at(self, lo, 1) else { return true };
+        let avoided = avoided.hi();
+        !self.u.is_subtype_untrusted_in(lo, avoided, &mut self.constraint)
     }
 
     /// Instantiates the variables of `selected` that occur in `p` as `instantiate_param_vars`

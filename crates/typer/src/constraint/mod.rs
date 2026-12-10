@@ -270,7 +270,7 @@ impl TypeVars for Constraint {
                 lo
             }
         };
-        if lo != raw {
+        if lo != raw && !u.is_subtype_untrusted_in(raw, lo, self) {
             let widened = u.widen(raw);
             self.note_avoided(u, v, widened);
         }

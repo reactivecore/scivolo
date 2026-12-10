@@ -139,7 +139,9 @@ impl Constraint {
 
     /// Records in `v`'s entry the oldest local symbol defined after `v` that `raw`, a lower bound
     /// adding avoided, refers to with its singleton type widened: `x` of `x.A`, none of `y.type`
-    /// with `y: Int` (dotty adds such a bound again widened).
+    /// with `y: Int` (dotty adds such a bound again widened). The caller passes only a bound
+    /// that its avoided form does not absorb under untrusted bounds: `x.A >: Int | M <: Int & M`,
+    /// not `Raw[body.R]` avoided as `Raw[?]` (dotty's `lo | bound` in `addOneBound`).
     pub fn note_avoided(&mut self, u: &Universe, v: VarId, raw: TypeId) {
         let i = v.0 as usize;
         let born = self.vars[i].at.born;
