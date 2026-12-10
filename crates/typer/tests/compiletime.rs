@@ -254,10 +254,12 @@ fn type_check_errors_of_a_failing_inline_candidate() {
     assert_eq!(actual.matches("testing.Error$.apply").count(), 1, "not one error");
 }
 
-/// `typeChecks` of a mismatch against `T => T` of an open `T <: AnyVal`, which dotty reports with
+/// Mismatches against `T => T` and `Box[T, T]` of an open `T <: AnyVal`, which dotty reports with
 /// the bounds of `T` by the variance of each occurrence, `Nothing => AnyVal`.
 const MIXED_VARIANCE: &str = "object O { def m[T <: AnyVal](f: T => T): Int = 0\n\
-    def e = scala.compiletime.testing.typeChecks(\"val g: Int => Any = x => x; m(g)\") }\n";
+    class Box[-A, +B]; def d[T <: AnyVal](f: Box[T, T]): Int = 0\n\
+    def e = scala.compiletime.testing.typeChecks(\"val g: Int => Any = x => x; m(g)\")\n\
+    def l = scala.compiletime.testing.typeCheckErrors(\"val g: Box[Int, String] = Box(); d(g)\") }\n";
 
 #[test]
 fn type_checks_of_a_mixed_variance_mismatch() {
@@ -271,6 +273,7 @@ fn type_checks_of_a_mixed_variance_mismatch() {
     let actual = dump(&mut u, &SourceFile::new("case.scala", MIXED_VARIANCE), &[], false, false);
     let first = actual.lines().next().unwrap_or_default();
     assert!(!actual.starts_with("== unsupported") && actual.contains("#Boolean:\"false\""), "{first}");
+    assert!(actual.contains("Required: O.Box[Nothing, AnyVal]"), "{first}");
 }
 
 /// `summonInline` derivations of classes the checked code defines, and the type each error text
