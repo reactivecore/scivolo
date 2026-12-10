@@ -4827,7 +4827,8 @@ fn implicit_searches_dotty_decides_otherwise_are_refused() {
 
 /// A candidate whose result depends on its implicit parameters and whose applied result misfits
 /// a goal without type variables is discarded, as tapir's `join` for `concatSingleAndSingle` of
-/// an output chain with a declared type (#827).
+/// an output chain with a declared type, also where the candidate fixes a type variable of the
+/// goal; one that fits is chosen over two lower-priority candidates (#827).
 #[test]
 fn dependent_candidates_misfitting_a_determined_goal_are_discarded() {
     let concat = "trait AppendOne[P, S] { type Out }\nobject AppendOne {\n  \
@@ -4850,7 +4851,28 @@ fn dependent_candidates_misfitting_a_determined_goal_are_discarded() {
                   class Out[T] {\n  def and[J, IJ](o: Out[J])(implicit c: ParamConcat[T, J] { type Out = IJ }): \
                   Out[IJ] = ???\n}\n\
                   def run: Out[(Int, Long, String)] = Out[Int]().and(Out[Long]()).and(Out[String]())\n";
-    check(&[], &[concat]);
+    let generic = "trait Key { type V }\nobject IntKey extends Key { type V = Int }\n\
+               trait Helper[A] { type Out }\nobject Helper { implicit val hi: Helper[Int] { type Out = String } = ??? }\n\
+               trait Gen[A] { type Repr }\nobject Gen extends LowGen {\n  \
+               type Aux[A, R] = Gen[A] { type Repr = R }\n  \
+               implicit def dep[A](implicit h: Helper[A]): Aux[A, h.Out] = ???\n  \
+               implicit def sel[A](implicit key: IntKey.type): Gen[A] { type Repr = key.V | String } = ???\n}\n\
+               trait LowGen {\n  implicit def lo1[A, R]: Gen.Aux[A, R] = ???\n  \
+               implicit def lo2[A, R]: Gen.Aux[A, R] = ???\n}\n\
+               implicit val ik: IntKey.type = IntKey\n";
+    let chosen = format!(
+        "{generic}val a = implicitly[Gen.Aux[Int, String]]\nval b = implicitly[Gen[Int] {{ type Repr <: AnyRef }}]\n\
+         val c = implicitly[Gen[Long] {{ type Repr = String | Int }}]\nval d = implicitly[Gen[Long] {{ type Repr >: Int }}]\n"
+    );
+    let fallen = format!("{generic}val e = implicitly[Gen.Aux[Int, Long]]\n");
+    let fixed = "trait Helper[A] { type Out }\nobject Helper { implicit val hi: Helper[Int] { type Out = String } = ??? }\n\
+                 trait Gen[A] { type Repr; type Y }\nobject Gen extends LowGen {\n  \
+                 implicit def dep[A](implicit h: Helper[A]): Gen[A] { type Repr = h.Out; type Y = Long } = ???\n}\n\
+                 trait LowGen { implicit def lo[A, R, Z]: Gen[A] { type Repr = R; type Y = Z } = ??? }\n\
+                 def f[R](u: Unit)(implicit g: Gen[Int] { type Repr = R; type Y = R }): Unit = ()\n\
+                 val a = implicitly[Gen[Int] { type Repr = Long; type Y = Long }]\n\
+                 val b = implicitly[Gen[Int] { type Repr <: AnyVal }]\nval c = f(())\n";
+    check(&[(&fallen, "Ambiguous given instances")], &[concat, &chosen, fixed]);
 }
 
 /// A selection of a private or missing member calls the one extension method in scope that takes
