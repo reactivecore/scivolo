@@ -121,6 +121,19 @@ const OK3_OF_ANOTHER_TYPE: &str = "import scala.compiletime.summonFrom\n\
 const BOOM_OF_ANOTHER_TYPE: &str = "object O { inline def boom(): String = scala.compiletime.error(\"boom\")\n\
     \x20 def e = scala.compiletime.testing.typeCheckErrors(\"val x: Int = boom()\") }\n";
 
+/// Calls of generic methods that are not inline, whose type arguments the first clause fixes to a
+/// result type other than the expected type (#824).
+const DOK_OF_ANOTHER_TYPE: &str = "object O { val fail1: Either[Int, String] = Left(1)\n\
+    \x20 extension [E, A](t: Either[E, A]) def dok(): A = t.toOption.get\n\
+    \x20 def cur[E, A](t: Either[E, A])(u: Int): A = t.toOption.get\n\
+    \x20 def e = scala.compiletime.testing.typeCheckErrors(\"val x: Int = fail1.dok()\")\n\
+    \x20 def c = scala.compiletime.testing.typeCheckErrors(\"val x: Int = cur(fail1)(1)\") }\n";
+
+/// A call whose last clause takes the type parameter of its result: dotty constrains it by the
+/// expected type before it types that argument.
+const LATE_PARAM: &str = "object O { def f[A](x: Int)(y: A): A = y\n\
+    \x20 def e = scala.compiletime.testing.typeCheckErrors(\"val x: Int = f(1)(\\\"s\\\")\") }\n";
+
 /// An `implicitNotFound` message of an anonymous `using` parameter, named `x$1`.
 const ANONYMOUS_USING: &str = "@annotation.implicitNotFound(\"No Sh for ${T}\") trait Sh[T]\n\
     object O { def f(using Sh[Int]) = 1; def g = scala.compiletime.testing.typeCheckErrors(\"f\") }\n";
@@ -220,6 +233,23 @@ fn type_check_errors_of_an_unexpanded_inline_call_of_another_type() {
     assert!(actual.contains(error), "typeCheckErrors without the error: {actual}");
     let listed = actual.matches("sym=\"scala.compiletime.testing.Error$.apply").count();
     assert_eq!(listed, 1, "typeCheckErrors with more errors: {actual}");
+}
+
+#[test]
+fn type_check_errors_of_a_generic_call_of_another_type() {
+    let Some(actual) = typed(DOK_OF_ANOTHER_TYPE) else { return };
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let error = "#String:\"Found:    String\\nRequired: Int\"";
+    let columns = ["#Int:\"22\"", "#Int:\"23\""];
+    let listed = actual.contains(error) && columns.iter().all(|c| actual.contains(c));
+    assert!(listed, "typeCheckErrors without the errors: {actual}");
+}
+
+#[test]
+fn type_check_errors_of_a_generic_call_constrained_before_its_last_argument() {
+    let Some(actual) = typed(LATE_PARAM) else { return };
+    let error = "#String:\"Found:    String\\nRequired: Int\"";
+    assert!(!actual.contains(error), "typeCheckErrors with the result mismatch: {actual}");
 }
 
 #[test]
