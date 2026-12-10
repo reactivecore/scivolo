@@ -63,9 +63,13 @@ const CASES: &[(&str, &str)] = &[
         "typeCheckErrors of code with errors it cannot list",
     ),
     (
-        "object O { def m[T <: AnyVal](y: T, f: T => Int): Int = 0; val k: String => Int = _.length; \
-         def g = testing.typeCheckErrors(\"m(1, k)\") }",
-        "typeCheckErrors of code with errors it cannot list",
+        "class Foo[T](var elem: T); object O { def s[T](list: List[Foo[T]]) = (); \
+         val list: List[Foo[?]] = Nil; def g = testing.typeCheckErrors(\"s(list)\") }",
+        "adaptation",
+    ),
+    (
+        "object O { class C[T](x: T, y: Int); def g = testing.typeCheckErrors(\"C(1, \\\"a\\\")\") }",
+        "adaptation",
     ),
 ];
 

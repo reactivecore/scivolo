@@ -268,6 +268,7 @@ impl Host for Typer<'_> {
             && r.at.is_in_other_source()
         {
             r.at = at;
+            r.error = None;
         }
         self.swap_lent((u, tpd, names, fresh));
         typed.unwrap_or_else(|panic| resume_unwind(panic))
