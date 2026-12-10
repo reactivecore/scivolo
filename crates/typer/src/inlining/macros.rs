@@ -55,6 +55,8 @@ pub struct MacroCall {
     pub parked: Option<ParkedRun>,
     /// Whether the parked run is given up rather than resumed.
     pub abandon: bool,
+    /// The values and methods whose inferred type is being typed, which the macro may not complete.
+    pub completing: Vec<SymbolId>,
 }
 
 /// An implicit search of a macro: of an argument of type `pt`, the candidates `ignored` left out

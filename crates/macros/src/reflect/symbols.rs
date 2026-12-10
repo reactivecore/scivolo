@@ -108,8 +108,10 @@ impl Host {
         }
     }
 
-    pub fn info(&mut self, s: SymbolId) -> TypeId {
-        self.u.info(s)
+    /// The info of `s` (`Symbol.info`), refused as `completed` refuses.
+    pub fn info(&mut self, s: SymbolId) -> Fallible<TypeId> {
+        self.completed(s)?;
+        Ok(self.u.info(s))
     }
 
     /// The kind of `s` as the overlay numbers it, `-1` for another.

@@ -6,6 +6,7 @@
 //! 53 for `Deferred`.
 
 use super::symbols::METHOD;
+use super::{Fallible, Refusal};
 use crate::host::Host;
 use tasty::tags::{ABSTRACT, FINAL, LAZY, OBJECT, OPAQUE, OVERRIDE, PROTECTED, PROTECTEDqualified};
 use tasty::{Kind, SymbolId};
@@ -16,6 +17,11 @@ const ABS_OVERRIDE: u32 = 5;
 const JAVA_DEFINED: u32 = 50;
 const SCALA2X: u32 = 51;
 const DEFERRED: u32 = 53;
+
+/// The refusal of a macro reading a definition whose inferred type is being typed.
+const COMPLETING: Refusal = Refusal::gap(
+    "a macro reading the flags, info, annotations or tree of a definition whose type is inferred",
+);
 
 impl Host {
     /// The flags of `s` as dotty's `TreeUnpickler` reads them (`readModifiers`, `normalizeFlags`),
@@ -50,11 +56,23 @@ impl Host {
     }
 
     /// Determines whether `flags` gives all of dotty's flags of `s`: those of a method of a Java
-    /// class read from a class file, which has neither `NoInits` nor `StableRealizable`.
-    pub fn flags_known(&mut self, s: SymbolId) -> bool {
+    /// class read from a class file, which has neither `NoInits` nor `StableRealizable`. Only
+    /// `Symbol.flags` asks, so it refuses as `completed` does.
+    pub fn flags_known(&mut self, s: SymbolId) -> Fallible<bool> {
+        self.completed(s)?;
         let sym = self.u.symbol(s);
-        let Some(owner) = sym.owner.filter(|_| sym.kind == Kind::Def) else { return false };
-        self.u.is_from_classfile(owner) && !self.u.symbol(owner).flags.has(OBJECT)
+        let Some(owner) = sym.owner.filter(|_| sym.kind == Kind::Def) else { return Ok(false) };
+        Ok(self.u.is_from_classfile(owner) && !self.u.symbol(owner).flags.has(OBJECT))
+    }
+
+    /// Refuses `s` if it is a value or method whose inferred type is being typed, which dotty's
+    /// `Symbol.flags`, `info`, `annotations`, `paramSymss` and `tree` complete: a cyclic
+    /// reference (`Recursive value a needs type`).
+    pub fn completed(&self, s: SymbolId) -> Fallible<()> {
+        match self.typer.completing.contains(&s) {
+            true => Err(COMPLETING),
+            false => Ok(()),
+        }
     }
 
     /// Whether `s` is a value or method member of a class without a definition, but for a

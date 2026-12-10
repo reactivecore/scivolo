@@ -221,9 +221,9 @@ ops! {
     "owner" => owner_of(s: Sym) -> Option<SymbolId>;
     "name" => name(s: Sym) -> String;
     "fullName" => full_name(s: Sym) -> String;
-    "info" => info(s: Sym) -> TypeId;
+    "info" => info(s: Sym) -> Fallible<TypeId>;
     "flags" => flags(s: Sym) -> u64;
-    "flagsKnown" => flags_known(s: Sym) -> bool;
+    "flagsKnown" => flags_known(s: Sym) -> Fallible<bool>;
     "kind" => symbol_kind(s: Sym) -> i32;
     "moduleClass" => module_class(s: Sym) -> Option<SymbolId>;
     // positions

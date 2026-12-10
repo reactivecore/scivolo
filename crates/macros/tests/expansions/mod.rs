@@ -10,6 +10,11 @@ use tasty::Universe;
 use typer::dump::{dump_with, library_jars};
 use vm::{Classpath, Vm};
 
+/// The refusal of a macro reading the flags of a definition whose type is inferred, where dotty
+/// lists `Recursive value a needs type` among the errors of `typeCheckErrors` (#831).
+pub const COMPLETING: &str =
+    "== unsupported a macro reading the flags, info, annotations or tree of a definition";
+
 /// Expands the inputs with the macro library `jar` of `tests/macros/lib`, its NIR lowered from
 /// its TASTy if `from_tasty`; the inputs of `open` differ from dotty's as they say.
 fn run(jar: &str, from_tasty: bool, open: &[(&str, &str)]) -> Result<(), String> {

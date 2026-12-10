@@ -48,7 +48,9 @@ impl Host {
     /// `Symbol.paramSymss`: the number of clauses, their sizes and the parameters, a method's
     /// clauses of type and value parameters, none for other symbols; a secondary constructor
     /// shares the type parameters of the primary one; a class-file method's are new on each call.
+    /// Refused as `completed` refuses.
     pub fn param_symss(&mut self, s: SymbolId) -> Fallible<Vec<i32>> {
+        self.completed(s)?;
         if self.u.symbol(s).kind != Kind::Def {
             return Ok(vec![0]);
         }
