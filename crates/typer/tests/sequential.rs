@@ -7,7 +7,7 @@ use syntax::names::Names;
 use syntax::parse::Parser;
 use syntax::source::SourceFile;
 use tasty::{Kind, Universe};
-use typer::dump::library_jars;
+use typer::dump::{dump, library_jars};
 use typer::{Fallback, Units};
 
 fn universe() -> Option<Universe> {
@@ -1155,14 +1155,15 @@ fn annotations_of_imported_objects_skip_the_import_being_typed() {
 }
 
 /// #816: `summonFrom` evidence leaves `E` and `A` of `either` open; `A <: Int` then fails for a body
-/// of type `String`. dotty reports E007 for it, and lists it in `typeCheckErrors`, which we refuse.
+/// of type `String`. dotty reports E007 for it, and lists only it in `typeCheckErrors`.
 #[test]
-fn mismatches_after_summon_from_evidence_are_errors_but_not_in_type_check_errors() {
+fn mismatches_after_summon_from_evidence_are_errors_and_listed_by_type_check_errors() {
     let Some(mut u) = universe() else { return };
-    let either = "import scala.compiletime.summonFrom\nfinal class Label[-T]\nobject either:\n  \
+    let either = "import scala.compiletime.{error, summonFrom}\nfinal class Label[-T]\nobject either:\n  \
         inline def apply[E, A](inline body: Label[Either[E, A]] ?=> A): Either[E, A] = Right(body(using new Label))\n  \
         extension [E, A](inline t: Either[E, A])\n    transparent inline def ok(): A =\n      \
-        summonFrom { case given Label[Either[E, Nothing]] => t.toOption.get }\nimport either.ok\n";
+        summonFrom {\n        case given Label[Either[E, Nothing]] => t.toOption.get\n        \
+        case _ => error(\"no either\")\n      }\nimport either.ok\n";
     let program = |pkg: &str, body: &str| {
         format!("package {pkg}\n{either}object M:\n  val fail1: Either[Int, String] = Left(1)\n  {body}\n")
     };
@@ -1173,8 +1174,11 @@ fn mismatches_after_summon_from_evidence_are_errors_but_not_in_type_check_errors
         "p2",
         r#"val e = scala.compiletime.testing.typeCheckErrors("val r: Either[Int, Int] = either(fail1.ok())")"#,
     );
-    let typed = type_unit(&mut u, &mut Units::default(), "t.scala", &checked);
-    assert_eq!(typed, Err("unsupported adaptation".into()));
+    let listed = dump(&mut u, &SourceFile::new("t.scala", &checked), &[], false, false);
+    assert!(!listed.starts_with("== "), "{}", listed.lines().next().unwrap_or_default());
+    let error = ["#String:\"Found:    String\\nRequired: Int\"", "#Int:\"41\""];
+    assert!(error.iter().all(|e| listed.contains(e)), "typeCheckErrors without the error: {listed}");
+    assert_eq!(listed.matches("testing.Error$.apply").count(), 1, "not one error: {listed}");
 }
 
 #[test]

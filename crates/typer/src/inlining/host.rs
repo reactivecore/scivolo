@@ -110,8 +110,7 @@ pub trait Host {
     fn errors_since(&mut self, mark: (usize, usize)) -> CheckedErrors;
     /// Statements `code` parsed and typed as a block in `ctx` under the settings of the file of the
     /// call at `at`, a refusal in them at the call and never reported as an error, or the errors
-    /// that reports (dotty's
-    /// `Inlines.Intrinsics.compileForErrors` up to the typer).
+    /// that reports (dotty's `Inlines.Intrinsics.compileForErrors` up to the typer).
     fn typed_code(
         &mut self,
         lent: Lent<'_>,
