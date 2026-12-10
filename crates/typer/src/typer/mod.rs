@@ -19,6 +19,7 @@ mod applied_type_bounds;
 mod applied_type_checks;
 mod apply;
 mod apply_insertion;
+mod retyped_arg_errors;
 pub use tasty::approx;
 mod array_selects;
 mod ascriptions;

@@ -224,6 +224,7 @@ impl Typer<'_> {
             let tpe = self.zonk(self.tpd.tpe(a));
             *self.u.ty(tpe) == Type::Error
         });
+        self.note_retyped_arg_errors(fun, f, &[&typed_args[..], &lifted].concat(), pretyped.is_some());
         if let Some(varargs) = varargs.as_ref().filter(|_| aligned.is_none()) {
             let arg = match seq_arg {
                 Some(a) => {
