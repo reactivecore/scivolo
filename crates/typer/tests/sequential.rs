@@ -625,6 +625,17 @@ fn members_of_intersection_paths_meet_a_refinement() {
     assert_eq!(type_unit(&mut u, &mut units, "t.scala", widened), Ok(()));
 }
 
+/// A dependent function type whose result is a type member only a refinement of its parameter's
+/// type declares approximates that result by the member's bounds (#815).
+#[test]
+fn dependent_function_types_with_refined_member_results() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let text = "object K { trait QCtx { type Expr[+T] }
+         def s6[T](using qctx0: QCtx)(x: (qctx: QCtx { type E >: qctx0.Expr[T] }) => qctx.E): T = ??? }";
+    assert_eq!(type_unit(&mut u, &mut units, "t.scala", text), Ok(()));
+}
+
 /// A wildcard captured on a path is bounded by its parameter's bound that is another class type
 /// parameter, as `p.B <: p.A` of `p: Pair[?, ?]`, also a contravariant one, as `c.X <: String` of
 /// `c: C[String, ?]` for `C[H, -X <: H]`; wildcards of two paths stay distinct.
