@@ -18,11 +18,12 @@ use tasty::{MAX_IMPLEMENTED_ARITY, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// The arity of the function method reference `tree` is eta-expanded to against `pt`, `None`
-    /// if it is not (dotty's `arity` in `adaptNoArgs`).
+    /// if it is not, as against a singleton type (dotty's `needsEta` and `arity` in `adaptNoArgs`).
     pub fn eta_arity(&mut self, tree: TNodeId, pt: Pt) -> Option<usize> {
         let tpe = self.tpd.tpe(tree);
         let info = self.method_info(tpe).unwrap_or(tpe);
-        let params = self.u.method(info)?.param_types();
+        let singleton = matches!(pt, Pt::Type(p) if self.u.is_singleton(p));
+        let params = self.u.method(info).filter(|_| !singleton)?.param_types();
         if let Pt::Type(p) = pt
             && let Some(n) = self.function_arity_below(p)
         {
@@ -81,7 +82,8 @@ impl Typer<'_> {
         let (function, unannotated) = match (pt, below) {
             (_, Some(p))
                 if self.function_parts(p, params.len()).is_some()
-                    || self.dependent_function_parts(p, params.len(), false).is_some() =>
+                    || self.dependent_function_parts(p, params.len(), false).is_some()
+                    || self.erased_function_parts(p, params.len(), false).is_some() =>
             {
                 (true, None)
             }
@@ -113,7 +115,8 @@ impl Typer<'_> {
             let name = if java { name_kinds::synthetic_param(i) } else { self.u.name(*name).to_owned() };
             let name = self.name(&name);
             let name = TName { name, is_type: false };
-            let mods = self.ast.mods(Modifiers::with_flags(f::SYNTHETIC_TERM_PARAM));
+            let erased = if self.u.is_erased_param(*p) { f::ERASED } else { f::EMPTY };
+            let mods = self.ast.mods(Modifiers::with_flags(f::SYNTHETIC_TERM_PARAM.or(erased)));
             let param = self.ast.node(Tree::ValDef { name, tpt, rhs: None, mods });
             self.ast.with_span(param, start);
             param_nodes.push(param);

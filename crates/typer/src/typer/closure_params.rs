@@ -6,12 +6,14 @@
 use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
-use syntax::ast::NodeId;
+use syntax::ast::flags as f;
+use syntax::ast::{NodeId, Tree};
 use tasty::{Type, TypeId, TypeVars};
 
 impl Typer<'_> {
     /// The type tree of parameter `p` declared with `tpt`, or `callee`, its type from the callee,
-    /// or from `formal`, its type in the expected function type `pt`, its variables instantiated,
+    /// or from `formal`, its type in the expected function type `pt` (`@ErasedParam` kept only if
+    /// `p` is an erased parameter of an eta-expansion), its variables instantiated,
     /// those invariant in `pt` improved (`improve_invariant_vars`), a repeated `T*` as `Seq[T]`;
     /// `Ok(None)` if `p` has none, `Err` the refusal.
     pub fn closure_param_tpt(
@@ -31,7 +33,12 @@ impl Typer<'_> {
         }
         let Some(formal) = formal else { return Ok(None) };
         let formal = self.zonk(formal);
-        let formal = self.without_erased_param(formal);
+        let flags = match *self.ast.tree(p) {
+            Tree::ValDef { mods, .. } => self.ast.modifiers(mods).flags,
+            _ => f::EMPTY,
+        };
+        let synthetic_erased = flags.is(f::ERASED) && flags.is(f::SYNTHETIC);
+        let formal = if synthetic_erased { formal } else { self.without_erased_param(formal) };
         let formal = self.u.bounds(formal).map_or(formal, |(lo, _)| lo);
         let fresh = self.constraint.count();
         if let Pt::Type(pt) = pt {

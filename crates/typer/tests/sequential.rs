@@ -565,26 +565,13 @@ fn named_patterns_of_a_generic_match_type_get_are_refused() {
     assert_eq!(typed, Err("unsupported named patterns selecting from a match type".into()));
 }
 
-/// Programs dotty compiles whose conformance the typer decides with less than dotty are refused,
-/// not rejected with a type mismatch (cut from dotty's tests/neg i2142 and
-/// scoped-quoted-expr-proto); a list against a polymorphic function type stays an error; dotty's
-/// tests/neg tate, whose wildcard is captured as `bound.B` within its parameter's bound `U`, gets
-/// only dotty's bounds error.
+/// A list against a polymorphic function type stays an error; dotty's tests/neg tate, whose
+/// wildcard is captured as `bound.B` within its parameter's bound `U`, gets only dotty's bounds
+/// error.
 #[test]
-fn mismatches_beyond_the_typer_are_refused() {
+fn mismatches_get_dotty_errors() {
     let Some(mut u) = universe() else { return };
     let mut units = Units::default();
-    let programs = [
-        "object G3 { class A; def g(x: A)(y: x.type) = (); val x0 = g(new A()) }",
-        "object G5 { trait QCtx { type Expr[+T] }
-         def q[T](x: T)(using qctx: QCtx): qctx.Expr[T] = ???
-         def s[T](using qctx0: QCtx)(x: (qctx: QCtx { type Expr[+T] >: qctx0.Expr[T] }) ?=> qctx.Expr[T]): T = ???
-         def pow(using qctx: QCtx)(x: qctx.Expr[Double]): qctx.Expr[Double] = q{ s{x} * 2.0 } }",
-    ];
-    for text in programs {
-        let typed = type_unit(&mut u, &mut units, "t.scala", text);
-        assert_eq!(typed, Err("unsupported adaptation dotty may make".into()), "{text}");
-    }
     let list = "object G6 { val f: PolyFunction { def apply[T](x: T): T } = List(1) }";
     let typed = type_unit(&mut u, &mut units, "t.scala", list);
     assert!(typed.as_ref().is_err_and(|e| e.starts_with("type errors")), "{typed:?}");
@@ -654,6 +641,62 @@ fn wildcards_captured_on_paths_keep_parameter_bounds() {
         def mix(p: Pair[?, ?], q: Pair[?, ?]): Unit = p.setA(q.b) }";
     let typed = type_unit(&mut u, &mut units, "w2.scala", mix);
     assert!(typed.as_ref().is_err_and(|e| e.starts_with("type errors")), "{typed:?}");
+}
+
+/// A method value of a dependent method applied to a path-less argument takes a parameter of the
+/// argument's skolem, `(?1 : A)`, which a value of `Nothing & A` approximates; a lifted argument
+/// is avoided as `Nothing` (cut from dotty's tests/neg i2142).
+#[test]
+fn method_values_of_dependent_methods_take_skolem_parameters() {
+    let Some(mut u) = universe() else { return };
+    let text = "object G3 { class A; def mk(): A = new A()
+        def g(x: A)(y: x.type) = (); def k(x: A)(y: x.type, z: Int) = 1
+        val x0 = g(new A()); val x1 = g(mk()); val x2 = k(new A()) }";
+    assert_eq!(type_unit(&mut u, &mut Units::default(), "g.scala", text), Ok(()));
+    assert_eq!(member_type(&mut u, "G3", "x0"), "Function1[Nothing & G3$.this.A, Unit]");
+    assert_eq!(member_type(&mut u, "G3", "x1"), "Function1[Nothing, Unit]");
+    assert_eq!(member_type(&mut u, "G3", "x2"), "Function2[Nothing & G3$.this.A, scala.Int, Int]");
+}
+
+/// A method value whose parameter type is a member selected on a path-less argument takes
+/// `Nothing &` the member's upper bound where its lower bound is `Nothing`, else that lower bound.
+#[test]
+fn method_values_of_members_of_skolems_keep_upper_bounds() {
+    let Some(mut u) = universe() else { return };
+    let text = "object G5 { class A { class C; type T; type L >: Int; type U <: String }
+        def gc(x: A)(y: x.C) = 1; def gt(x: A)(y: x.T) = 2
+        def gl(x: A)(y: x.L) = 3; def gu(x: A)(y: x.U) = 4
+        val c0 = gc(new A()); val t0 = gt(new A()); val l0 = gl(new A()); val u0 = gu(new A()) }";
+    assert_eq!(type_unit(&mut u, &mut Units::default(), "g5.scala", text), Ok(()));
+    let types = ["c0", "t0", "l0", "u0"].map(|m| member_type(&mut u, "G5", m));
+    assert_eq!(types[0], "Function1[Nothing & G5$.this.A.C, Int]");
+    assert_eq!(types[1], "Function1[Nothing & Any, Int]");
+    assert_eq!(types[2], "Function1[scala.Int, Int]");
+    assert_eq!(types[3], "Function1[Nothing & Predef.String, Int]");
+}
+
+/// A closure whose result is not dependent conforms to a dependent function type when the
+/// result's member selected from the parameter has the closure's result as its lower bound, for
+/// a context closure with an open type variable (cut from dotty's tests/neg
+/// scoped-quoted-expr-proto) and a plain one.
+#[test]
+fn closures_conform_to_dependent_function_types_through_parameter_members() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let programs = [
+        "object G5 { trait QCtx { type Expr[+T] }
+         def q[T](x: T)(using qctx: QCtx): qctx.Expr[T] = ???
+         def s[T](using qctx0: QCtx)(x: (qctx: QCtx { type Expr[+T] >: qctx0.Expr[T] }) ?=> qctx.Expr[T]): T = ???
+         def pow(using qctx: QCtx)(x: qctx.Expr[Double]): qctx.Expr[Double] = q{ s{x} * 2.0 } }",
+        "object G7 { trait QCtx { type Expr[+T] }
+         def u(using qctx: QCtx)(x: qctx.Expr[Double]): (q: QCtx { type Expr[+T] >: qctx.Expr[T] }) => q.Expr[Double] =
+           val f: QCtx { type Expr[+T] >: qctx.Expr[T] } => qctx.Expr[Double] = q => x
+           f }",
+    ];
+    for text in programs {
+        let typed = type_unit(&mut u, &mut units, "t.scala", text);
+        assert_eq!(typed, Ok(()), "{text}");
+    }
 }
 
 #[test]
