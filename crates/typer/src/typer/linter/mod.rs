@@ -26,7 +26,8 @@ pub struct Linter<'a> {
 
 impl Typer<'_> {
     /// Warns about statement `t` if it has an interesting result under `-Wnonunit-statement`;
-    /// whether it did.
+    /// whether it did. A type whose text dotty's message would wrap or show otherwise is shown
+    /// widened on one line.
     pub fn warn_on_interesting_result(&mut self, t: TNodeId) -> bool {
         if !self.lints.contains(Lints::NONUNIT_STATEMENT) {
             return false;
@@ -52,10 +53,11 @@ impl Typer<'_> {
             Some(m) => self.method_ref_text(tpe, m),
             None => self.found_message_text(tpe),
         };
-        let Some(shown) = shown else {
-            self.unsupported_at(span, "an unused value of this type under -Wnonunit-statement");
-            return true;
-        };
+        let shown = shown.unwrap_or_else(|| {
+            let widened = self.u.widen(tpe);
+            let result = self.u.by_name(widened).unwrap_or(widened);
+            self.u.show_message(result)
+        });
         let text = format!("unused value of type {shown}");
         let id =
             MessageId { code: ErrorMessageId::UnusedNonUnitValue, kind: "Potential Issue", explained: false };

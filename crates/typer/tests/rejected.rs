@@ -4251,7 +4251,8 @@ fn unused_values_of_package_types_are_warnings() {
         [unused(5, "(v.force : => scala.collection.IndexedSeq[Int])"), unused(6, "scala.util.Try[Int]")];
     assert_eq!(got, expected);
     let unstable = format!("{opts}object M:\n  def main(): Unit =\n    List(1).headOption\n    ()\n");
-    check(&[(&unstable, "an unused value of this type")], &[]);
+    let Some(got) = warnings(&unstable) else { return };
+    assert_eq!(got, [unused(4, "Option[Int]")]);
 }
 
 /// Under `-Wnonunit-statement`, an unused value whose type has wildcard arguments is an E176
@@ -4273,6 +4274,16 @@ fn unused_values_of_wildcard_types_are_warnings() {
         unused(16, "(s.fn : => VE[?] => Int)"),
     ];
     assert_eq!(got, expected);
+
+    let long = "//> using options -Wnonunit-statement\npackage sttp.tapir.typelevel:\n  \
+        trait ParamConcat[T, U] { type Out }\n  object ParamConcat:\n    \
+        type Aux[T, U, TU] = ParamConcat[T, U] { type Out = TU }\n    \
+        given t1[T, A, B]: Aux[Tuple1[T], (A, B), (T, A, B)] = new ParamConcat[Tuple1[T], (A, B)] { type Out = (T, A, B) }\n  \
+        class ParamConcatTest:\n    implicitly[ParamConcat.Aux[Tuple1[String], (Long, Double), (String, Long, Double)]]\n";
+    let Some(got) = warnings(long) else { return };
+    let shown =
+        "sttp.tapir.typelevel.ParamConcat.Aux[Tuple1[String], (Long, Double), (String, Long, Double)]";
+    assert_eq!(got, [unused(8, shown)]);
 }
 
 #[test]
