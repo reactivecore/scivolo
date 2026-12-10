@@ -254,6 +254,25 @@ fn type_check_errors_of_a_failing_inline_candidate() {
     assert_eq!(actual.matches("testing.Error$.apply").count(), 1, "not one error");
 }
 
+/// `typeChecks` of a mismatch against `T => T` of an open `T <: AnyVal`, which dotty reports with
+/// the bounds of `T` by the variance of each occurrence, `Nothing => AnyVal`.
+const MIXED_VARIANCE: &str = "object O { def m[T <: AnyVal](f: T => T): Int = 0\n\
+    def e = scala.compiletime.testing.typeChecks(\"val g: Int => Any = x => x; m(g)\") }\n";
+
+#[test]
+fn type_checks_of_a_mixed_variance_mismatch() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", MIXED_VARIANCE), &[], false, false);
+    let first = actual.lines().next().unwrap_or_default();
+    assert!(!actual.starts_with("== unsupported") && actual.contains("#Boolean:\"false\""), "{first}");
+}
+
 /// `summonInline` derivations of classes the checked code defines, and the type each error text
 /// names as dotty's does.
 const LOCAL_CLASSES: [(&str, &str); 4] = [
