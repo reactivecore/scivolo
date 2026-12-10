@@ -12,7 +12,7 @@ use syntax::names::Name;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// The root packages of the JDK's modules.
-const JDK_ROOTS: [&str; 8] = ["apple", "com", "java", "javax", "jdk", "netscape", "org", "sun"];
+pub const JDK_ROOTS: [&str; 8] = ["apple", "com", "java", "javax", "jdk", "netscape", "org", "sun"];
 
 /// The members of `Any`, `AnyRef` and the JDK's `Object`.
 pub const OBJECT_MEMBERS: &str = "== != ## equals hashCode toString getClass isInstanceOf asInstanceOf eq ne \
