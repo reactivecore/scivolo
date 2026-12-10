@@ -77,6 +77,7 @@ mod dependent_functions;
 mod dependent_matches;
 pub(crate) mod dependent_params;
 mod dependent_results;
+mod derived_givens;
 mod derived_types;
 mod deriving;
 pub(crate) mod deskolemize;
