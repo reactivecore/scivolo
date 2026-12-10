@@ -26,6 +26,7 @@ impl Typer<'_> {
             || !span.exists()
             || !self.is_plain_tree(tree)
                 && !self.is_written_closure(tree)
+                && !self.is_eta_closure(tree)
                 && !self.is_unconstrained_expansion(tree, pt)
         {
             return None;
@@ -139,8 +140,7 @@ impl Typer<'_> {
         }
     }
 
-    /// `pt` as dotty's message shows it for `found` without open variables: `pt`, or with its open
-    /// variables by their upper bounds where `found` conforms to that neither (`TypeMismatch.reported`).
+    /// `pt` as dotty's `TypeMismatch.reported` shows it for `found`; `None` where that is not certain.
     fn reported_pt(&mut self, found: TypeId, pt: TypeId) -> Option<TypeId> {
         let upper = self.vars_by_upper_bounds(pt);
         match (self.has_vars(found), self.has_vars(pt)) {

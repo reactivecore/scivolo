@@ -837,7 +837,7 @@ i21321.scala	missing errors	i21321.scala:2 i21321.scala:4
 i21335.scala	refused	the typer does not support concrete class with an unimplemented member	typer	gap
 i21351.scala	refused	the typer does not support method value	typer	gap
 i21359.scala	refused	the typer does not support constValue of a type that is not constant	typer	gap
-i2142.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+i2142.scala	missing errors	i2142.scala:11 i2142.scala:15 i2142.scala:16 i2142.scala:17 i2142.scala:20		
 i2146.scala	passed			
 i2151.scala	refused	the typer does not support type argument of another kind	typer	gap
 i21535.scala	passed			
@@ -1283,7 +1283,7 @@ i7980.scala	passed
 i8002.scala	passed			
 i8005.scala	missing errors	i8005.scala:8		
 i8012.scala	refused	the typer does not support concrete class with an unimplemented member	typer	gap
-i803.scala	missing errors	i803.scala:10		
+i803.scala	refused	the typer does not support method value	typer	gap
 i8032.scala	refused	the typer does not support ambiguous implicit conversions	typer	gap
 i8050.scala	passed			
 i8096.scala	missing errors	i8096.scala:12 i8096.scala:4 i8096.scala:8		
@@ -1525,8 +1525,8 @@ multi-file-error	passed
 multi-param-derives.scala	passed			
 multi-patterns.scala	passed			
 multiLineOps.scala	missing errors	multiLineOps.scala:13 multiLineOps.scala:8		
-multiple-args-consume.scala	refused	the typer does not support eta-expansion to an erased function type	typer	gap
-multiple-args.scala	refused	the typer does not support eta-expansion to an erased function type	typer	gap
+multiple-args-consume.scala	passed			
+multiple-args.scala	passed			
 name-hints.scala	refused	the typer does not support double definition	typer	gap
 named-tuple-apply.scala	missing errors	named-tuple-apply.scala:10 named-tuple-apply.scala:5		
 named-tuple-selectable.scala	refused	the typer does not support application of a non-method	typer	failed_trial
@@ -1772,7 +1772,7 @@ targetName-override0	refused	the typer does not support name clash between defin
 targetName-override1	refused	the typer does not support name clash between defined and inherited member	typer	gap
 targetName-refine.scala	refused	the typer does not support structural refinement of a member with a target name	typer	gap
 targetName-toplevel.scala	refused	the typer does not support @targetName other than a string on a method or value member	typer	gap
-tate.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+tate.scala	passed			
 tcpoly_overloaded.scala	refused	the typer does not support type argument of another kind	typer	gap
 tcpoly_typealias.scala	refused	the typer does not support override with an incompatible type	typer	gap
 tcpoly_variance_enforce.scala	passed			

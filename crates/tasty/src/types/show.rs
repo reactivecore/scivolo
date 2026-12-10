@@ -8,7 +8,10 @@ impl Universe {
         let params = |ps: ParamList| {
             self.params_of(ps)
                 .iter()
-                .map(|&(n, t)| format!("{}: {}", self.name(n), self.show(t)))
+                .map(|&(n, t)| {
+                    let erased = if self.shows_erased(t) { "erased " } else { "" };
+                    format!("{erased}{}: {}", self.name(n), self.show(t))
+                })
                 .collect::<Vec<_>>()
                 .join(", ")
         };
@@ -74,5 +77,19 @@ impl Universe {
             Type::Wildcard(Some(b)) => format!("? {}", self.show(b)),
             Type::Error => "<error>".into(),
         }
+    }
+
+    /// Checks whether parameter type `t` is annotated `@ErasedParam`, by the annotation class's
+    /// symbol.
+    fn shows_erased(&self, mut t: TypeId) -> bool {
+        while let Type::Annotated(inner, annot) = *self.ty(t) {
+            if let Type::Sym(_, s) = *self.ty(annot)
+                && self.full_name(s) == crate::defn::ERASED_PARAM
+            {
+                return true;
+            }
+            t = inner;
+        }
+        false
     }
 }

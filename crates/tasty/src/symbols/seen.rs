@@ -203,11 +203,11 @@ impl Universe {
         let class = self.symbol(p).owner?;
         let variance = self.symbol(p).variance();
         let builtins = self.defn();
-        if variance > 0 && self.class_symbol(lo) == Some(builtins.nothing) {
+        if variance > 0 && self.is_exactly(lo, builtins.nothing) {
             let hi = self.as_seen_from(hi, prefix, class);
             return Some(self.glb(arg_hi, hi));
         }
-        if variance < 0 && self.class_symbol(hi) == Some(builtins.any) {
+        if variance < 0 && self.is_exactly(hi, builtins.any) {
             let lo = self.as_seen_from(lo, prefix, class);
             return Some(self.lub(arg_lo, lo));
         }

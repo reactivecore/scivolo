@@ -365,6 +365,7 @@ programs/emptyliterals	same
 programs/enumcases	same		
 programs/enumerations	same		
 programs/enums	same		
+programs/erasedeta	same		
 programs/erasedjoins	same		
 programs/erasedshapes	same		
 programs/evidence	same		
