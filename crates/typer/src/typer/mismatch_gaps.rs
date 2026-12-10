@@ -3,7 +3,7 @@
 use super::Typer;
 use super::type_ops::{CONTEXT_FUNCTION, FUNCTION};
 use tasty::tags::SEALED;
-use tasty::{Kind, Type, TypeId};
+use tasty::{Type, TypeId};
 
 impl Typer<'_> {
     /// Checks whether `found` or `pt` holds a type whose conformance the typer decides with less
@@ -13,13 +13,11 @@ impl Typer<'_> {
     ///   `sealed trait Z` typed later in another scope: dotty decides the disjointness by them;
     /// - a type member selected on a path of an intersection type, as `vi.A` of
     ///   `vi: IntV & c.type`, whose infos dotty intersects;
-    /// - a closure against a dependent function type, and a parameter against a skolem of its
-    ///   type.
+    /// - a closure against a dependent function type.
     pub fn mismatch_beyond_typer(&mut self, found: TypeId, pt: TypeId) -> bool {
         self.stuck_at_sealed(pt)
             || [found, pt].into_iter().any(|t| self.member_of_intersection_path(t))
             || self.closure_of_dependent_function(found, pt)
-            || self.param_of_skolem(found, pt)
     }
 
     /// Checks whether `pt` is a dependent function type, a function type refined by its `apply`,
@@ -32,14 +30,6 @@ impl Typer<'_> {
             && [FUNCTION, CONTEXT_FUNCTION]
                 .into_iter()
                 .any(|f| self.types().applied_function(widened, f).is_some())
-    }
-
-    /// Checks whether `pt` is a skolem and `found` a parameter of its underlying type, as the
-    /// parameter of the eta-expansion of `g(new A())` of `def g(x: A)(y: x.type)`.
-    fn param_of_skolem(&mut self, found: TypeId, pt: TypeId) -> bool {
-        let Type::Skolem(_, underlying) = *self.u.ty(pt) else { return false };
-        let is_param = self.u.sym_of(found).is_some_and(|s| self.u.symbol(s).kind == Kind::Param);
-        is_param && self.u.widen(found) == self.u.widen(underlying)
     }
 
     fn stuck_at_sealed(&mut self, pt: TypeId) -> bool {

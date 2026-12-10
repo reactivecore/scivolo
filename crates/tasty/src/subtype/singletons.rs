@@ -64,7 +64,7 @@ impl Cmp<'_> {
         };
         let underlying = self.u.by_name(underlying).unwrap_or(underlying);
         let singleton = match *self.u.ty(underlying) {
-            Type::TermRef(..) | Type::This(_) | Type::Constant(..) | Type::Str(_) => true,
+            Type::TermRef(..) | Type::This(_) | Type::Constant(..) | Type::Str(_) | Type::Skolem(..) => true,
             Type::Sym(_, s) => self.u.symbol(s).kind.is_term(),
             _ => false,
         };
