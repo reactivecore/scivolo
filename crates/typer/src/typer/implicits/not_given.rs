@@ -54,7 +54,7 @@ fn mentions_unsearched(t: &mut Typer<'_>, negated: TypeId) -> bool {
 }
 
 impl ImplicitSearch {
-    /// `NotGiven.value` if no implicit argument of type `negated` exists or its search is
+    /// Gives `NotGiven.value` if no implicit argument of type `negated` exists or its search is
     /// ambiguous, as dotty's `negateIfNot` negates each failure. Type variables in `negated` are
     /// searched under the constraint as dotty does: `NotGiven.value` if no argument fits any of
     /// their instances. Refused: an ambiguous search with type variables, and `negated` (or the
