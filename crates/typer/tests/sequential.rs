@@ -615,11 +615,15 @@ fn members_of_intersection_paths_meet_a_refinement() {
 /// A closure result variable bounded by a type its avoidance absorbs stays open (dotty's
 /// `lo | bound` in `valOrDefDefSig` before `instantiateDependent`): `C >: Raw[body.R]` directly,
 /// through `Some.apply`'s instantiated variable, and the `Either.fold` of tapir's
-/// `internal/package.scala` whose other branch needs an implicit conversion (#829).
+/// `internal/package.scala` whose other branch needs an implicit conversion; `C >: l.T` with
+/// `T >: Int <: AnyVal`, absorbed by `AnyVal` (#829).
 #[test]
 fn closure_results_absorbed_by_their_avoidance_stay_open() {
     let Some(mut u) = universe() else { return };
     let mut units = Units::default();
+    let member = "object G { trait L { type T >: Int <: AnyVal; val t: T }
+         def q(e: Either[L, String]) = e.fold(l => l.t, s => s) }";
+    assert_eq!(type_unit(&mut u, &mut units, "t.scala", member), Ok(()));
     let text = "object F { trait Raw[R]; trait Out[T]
          case class Body[R, T](bodyType: Raw[R]) extends Out[T]
          case class Stream[BS, T](s: BS) extends Out[T]
