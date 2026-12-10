@@ -119,6 +119,14 @@ impl Universe {
         Cmp::new(self, vars).recur_frozen(a, b)
     }
 
+    /// `is_subtype_frozen_in` comparing an abstract type by both its bounds, as when dotty
+    /// merges a lower bound into a constraint (`withUntrustedBounds`).
+    pub fn is_subtype_untrusted_in(&mut self, a: TypeId, b: TypeId, vars: &mut dyn TypeVars) -> bool {
+        let mut c = Cmp::new(self, vars);
+        c.untrusted = true;
+        c.recur_frozen(a, b)
+    }
+
     fn compare_in(&mut self, a: TypeId, b: TypeId, vars: &mut dyn TypeVars, necessary: bool) -> bool {
         let mark = vars.mark();
         let saved = vars.set_necessary(necessary);
@@ -182,6 +190,8 @@ pub struct Cmp<'a> {
     frozen: bool,
     /// Whether `either` keeps only necessary constraints.
     necessary: bool,
+    /// Whether an abstract type conforms only by both its bounds (dotty's `trustBounds` false).
+    untrusted: bool,
     depth: u32,
     pending: FxHashSet<(TypeId, TypeId)>,
     /// Whether atoms computed since this was last cleared depend on the constraint, on symbols
@@ -223,6 +233,7 @@ impl<'a> Cmp<'a> {
             vars,
             frozen: false,
             necessary: inferring,
+            untrusted: false,
             depth: 0,
             pending: FxHashSet::default(),
             provisional: false,
