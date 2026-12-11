@@ -162,9 +162,9 @@ impl<A: Decode, B: Decode> Decode for (A, B) {
     }
 }
 
-/// Symbol number `n`.
+/// Symbol number `n`, the package for a package value's.
 pub fn symbol(n: i32) -> Fallible<SymbolId> {
     (n >= 0)
-        .then_some(SymbolId(n as u32))
+        .then_some(SymbolId((n & !super::package_values::PACKAGE_VALUE) as u32))
         .ok_or(Refusal::gap("a quotes.reflect operation on Symbol.noSymbol"))
 }

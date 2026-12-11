@@ -585,6 +585,46 @@ fn reflect_lets_and_spliced_selections_run() {
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "42\n42\n");
 }
 
+/// A package's value and its package class are two symbols in a macro, as dotty's (#839): the
+/// value of `Symbol.requiredPackage`, of a quoted qualifier, `defn.RootPackage`, `defn.ScalaPackage`
+/// and a package's `companionModule` is a term with the flags of a lazy module value, its
+/// `moduleClass` a class.
+#[test]
+fn package_values_are_terms_with_module_value_flags() {
+    let lib = "package pv\nimport scala.quoted.*\nobject M:\n  inline def info(): String = ${ impl }\n  \
+               def impl(using Quotes): Expr[String] =\n    import quotes.reflect.*\n    \
+               def line(s: Symbol) = s\"$s ${s.isClassDef} ${s.isTerm} ${s.isValDef} ${s.owner.isNoSymbol} ${s.flags.show}\"\n    \
+               val p = Symbol.requiredPackage(\"scala.collection\")\n    \
+               val q = '{ scala.collection.immutable.Nil }.asTerm.underlyingArgument match\n      \
+               case Select(q, _) => q.symbol\n      case _ => Symbol.noSymbol\n    \
+               val all = List(p, p.moduleClass, q, defn.RootPackage, defn.RootClass.companionModule, \
+               defn.EmptyPackageClass.companionModule, defn.ScalaPackage, defn.ScalaPackageClass)\n    \
+               Expr((all.map(line) :+ s\"${p.moduleClass.companionModule == p} ${p == p.moduleClass}\").mkString(\"\\n\"))\n";
+    let use_ = "object U:\n  def main(args: Array[String]): Unit = println(pv.M.info())\n";
+    let sources = written("packagevalues-src", &[("M.scala", lib), ("U.scala", use_)]);
+    let (lib_out, compiled) = compile("packagevalues-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (out, compiled) = compile_against("packagevalues", &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        return eprintln!("no java on the PATH: not run");
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), lib_out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "U"]).output();
+    let value = "Flags.Final | Flags.JavaDefined | Flags.Lazy | Flags.Module | Flags.Package | Flags.StableRealizable";
+    let class = "Flags.Final | Flags.JavaDefined | Flags.Module | Flags.Package";
+    let expected = format!(
+        "object collection false true true false {value}\nmodule class collection true false false false {class}\n\
+         object immutable false true true false {value}\nobject _root_ false true true true {class}\n\
+         object <root> false true true true {value}\nobject <empty> false true true false {value}\n\
+         object scala false true true false {value}\nmodule class scala true false false false {class}\ntrue false\n"
+    );
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
+}
+
 /// Compiles `object Main` printing `expr` against library `jar` of tests/macros/lib, whose inline
 /// bodies are read from TASTy, and runs it on the JVM; its output, or `None` without java.
 fn run_inlined(jar: &str, name: &str, expr: &str) -> Option<String> {

@@ -39,6 +39,11 @@ impl Host {
         *made.get_or_insert_with(|| local(&mut self.u, nme::ROOT_PKG, Kind::Package, root, Flags::default()))
     }
 
+    /// Determines whether `s` is the value `_root_` (dotty's `RootPackage`).
+    pub fn is_root_package(&self, s: SymbolId) -> bool {
+        self.made.root_package == Some(s)
+    }
+
     pub fn companion_module(&mut self, s: Option<SymbolId>) -> Option<SymbolId> {
         self.reflect().companion_module(s?)
     }
@@ -95,7 +100,7 @@ impl Host {
     /// each term or type member between `s` and its enclosing class (dotty's `fullName`).
     pub fn full_name(&self, s: SymbolId) -> String {
         let sym = self.u.symbol(s);
-        let Some(mut encl) = sym.owner else { return sym.name.to_string() };
+        let Some(mut encl) = sym.owner else { return self.name(s) };
         let mut filler = String::new();
         while !matches!(self.u.symbol(encl).kind, Kind::Class | Kind::Package) {
             let Some(o) = self.u.symbol(encl).owner else { break };

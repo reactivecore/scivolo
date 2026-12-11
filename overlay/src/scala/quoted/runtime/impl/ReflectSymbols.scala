@@ -103,8 +103,8 @@ trait ReflectSymbols extends reflectModule, ReflectDeclarations { self: reflect.
 
   given SymbolMethods: SymbolMethods = methods("SymbolMethodsImpl")
 
-  /** Kinds are numbered 0 to 6: package, class, type, type parameter, parameter, value, method;
-   *  a package is its package class.
+  /** Kinds are numbered 0 to 7: package class, class, type, type parameter, parameter, value,
+   *  method, package value.
    */
   abstract class SymbolMethodsImpl extends SymbolMethods, SymbolDeclarations {
     extension (self: Symbol) {
@@ -158,10 +158,10 @@ trait ReflectSymbols extends reflectModule, ReflectDeclarations { self: reflect.
       def info: TypeRepr = QuoteHost.tpe(ReflectOps.one("info", ReflectOps.id(self))).asInstanceOf[TypeRepr]
       def isNoSymbol: Boolean = ReflectOps.id(self) < 0
       def exists: Boolean = ReflectOps.id(self) >= 0
-      def isPackageDef: Boolean = kind(self) == 0
+      def isPackageDef: Boolean = kind(self) == 0 || kind(self) == 7
       def isClassDef: Boolean = kind(self) == 0 || kind(self) == 1
       def isTypeDef: Boolean = (kind(self) == 2 || kind(self) == 3) && !isCase(self)
-      def isValDef: Boolean = (kind(self) == 4 || kind(self) == 5) && !isCase(self)
+      def isValDef: Boolean = (kind(self) == 4 || kind(self) == 5 || kind(self) == 7) && !isCase(self)
       def isDefDef: Boolean = kind(self) == 6
       def isType: Boolean = kind(self) >= 0 && kind(self) <= 3
       def isTerm: Boolean = kind(self) >= 4
