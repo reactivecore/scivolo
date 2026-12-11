@@ -122,8 +122,7 @@ impl Host {
         }
     }
 
-    /// Refuses member operation `op` on a package (its first argument): the universe lacks the
-    /// package objects of its files, which dotty's members of a package include.
+    /// Refuses member operation `op` on a package, its first argument.
     pub fn refuse_package_members(&self, op: &str, args: &[i32]) -> Fallible<()> {
         let Some(&n) = args.first().filter(|_| MEMBER_OPS.contains(&op)) else { return Ok(()) };
         match symbol(n).map(|s| self.u.symbol(s).kind) {
