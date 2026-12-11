@@ -10,7 +10,7 @@ object ForwardEnums:
   def pathImpl(steps: Expr[String])(using Quotes): Expr[String] =
     import quotes.reflect.*
     enum Tree:
-      case Leaf
+      case Leaf()
       case Node(children: Seq[(Step, Tree)])
     enum Step:
       case Field(name: String)
@@ -20,10 +20,10 @@ object ForwardEnums:
       if s.nonEmpty && s.forall(_.isDigit) then Step.Index(s.toInt)
       else if s.endsWith("()") then Step.Call(s)
       else Step.Field(s)
-    val tree = Tree.Node(steps.valueOrAbort.split('.').toSeq.map(s => step(s) -> Tree.Leaf))
+    val tree = Tree.Node(steps.valueOrAbort.split('.').toSeq.map(s => step(s) -> Tree.Leaf()))
     val kept = tree match
       case Tree.Node(children) => children.collect { case (s: (Step.Field | Step.Index), _) => s }
-      case Tree.Leaf => Nil
+      case Tree.Leaf() => Nil
     val shown = kept.map {
       case Step.Field(n) => n
       case Step.Index(i) => s"[$i]"

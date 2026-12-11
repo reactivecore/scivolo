@@ -39,6 +39,7 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.Cyclic", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Extending", &[Mask::Columns]),
     ("macrolib.FieldCounter", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.ForwardEnums", &[Mask::Columns]),
     ("macrolib.Held", &[Mask::Columns]),
     ("macrolib.Inherited", &[Mask::Columns]),
     ("macrolib.Initializing", &[Mask::FreshNumbers, Mask::Columns]),
