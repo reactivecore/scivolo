@@ -19,7 +19,8 @@ struct TemplateParts {
 
 impl Unpickler<'_> {
     /// Defines the class at `id`, owned by `owner` and among its declarations if `member`, with
-    /// the members of its template and its local dummy; the one defined before if read already.
+    /// the members of its template, all entered before the infos of those not classes are checked
+    /// (dotty's `indexStats`), and its local dummy; the one defined before if read already.
     pub fn define_class(&mut self, id: NodeId, owner: SymbolId, member: bool) -> Result<SymbolId, Refusal> {
         if let Some(s) = self.u.defined_at(self.file, id) {
             return Ok(s);
@@ -44,13 +45,20 @@ impl Unpickler<'_> {
             self.u.unenter(class);
         }
         self.annotate_quoted(class, &mods);
+        let mut entered = Vec::new();
         for k in self.kids(rhs) {
-            match self.tag(k) {
-                TYPEPARAM | PARAM | VALDEF | DEFDEF | TYPEDEF => {
-                    self.define_definition(k, class, true)?;
+            match (self.tag(k), view(self.ast(), k)) {
+                (TYPEDEF, View::TypeDef { is_class: true, .. }) => _ = self.define_class(k, class, true)?,
+                (TYPEPARAM | PARAM | VALDEF | DEFDEF | TYPEDEF, _)
+                    if self.u.defined_at(self.file, k).is_none() =>
+                {
+                    entered.push(self.enter_definition(k, class, true)?);
                 }
                 _ => {}
             }
+        }
+        for s in entered {
+            self.complete_definition(s)?;
         }
         self.local_dummy(class);
         Ok(class)

@@ -897,3 +897,17 @@ object TermRefs:
     val kind = r match { case _: TypeRef => "TypeRef"; case TermRef(q, n) => s"TermRef ${q.show} $n" }
     Expr(s"${r.qualifier.show} ${r.termSymbol.name} ${r.termSymbol.isClassDef} $kind ${r.show} " +
       s"${r.show(using Printer.TypeReprStructure)} $r ${r.typeSymbol == s} ${r.isSingleton} ${r == s.typeRef}")
+
+/** A method-local enum with cases of parameters, matched with a sequence wildcard, as the macro
+  * implementation of Tapir's `modify` has one.
+  */
+object LocalEnums:
+  def sizes(): Int =
+    enum Element:
+      case Term(name: String, args: String*)
+      case Functor(name: String, method: String)
+    def size(path: List[Element]): Int = path match
+      case Element.Term(name, args @ _*) :: rest => name.length + args.size + rest.size
+      case Element.Functor(name, _) :: _         => name.length
+      case _                                     => 0
+    size(List(Element.Term("abc", "x"), Element.Functor("d", "e")))
