@@ -911,3 +911,12 @@ object LocalEnums:
       case Element.Functor(name, _) :: _         => name.length
       case _                                     => 0
     size(List(Element.Term("abc", "x"), Element.Functor("d", "e")))
+
+/** The objects `Symbol.requiredModule` finds by path. */
+object Modules:
+  inline def required(inline path: String): String = ${ requiredImpl('path) }
+
+  def requiredImpl(path: Expr[String])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val module = Symbol.requiredModule(path.valueOrAbort)
+    Expr(module.fullName)

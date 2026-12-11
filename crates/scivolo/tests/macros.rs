@@ -217,3 +217,22 @@ fn an_implicit_whose_macro_aborts_after_the_typer_is_a_failing_candidate() {
     let (stdout, stderr) = run_script("failing_candidates", FAILING_CANDIDATES);
     assert_eq!(stdout, "found\nnone\ntrue\nfalse\n", "{stderr}");
 }
+
+const REQUIRED_MODULES: &str = "package probe
+import macrolib.Modules
+object Holder:
+  object Inner:
+    val a = 1
+@main def run(): Unit =
+  println(Modules.required(\"probe.Holder.Inner\"))
+  println(Modules.required(\"scala.collection.immutable.List\"))
+";
+
+#[test]
+fn required_module_finds_an_object_in_an_object() {
+    if libs_missing() {
+        return;
+    }
+    let (stdout, stderr) = run_script("required_modules", REQUIRED_MODULES);
+    assert_eq!(stdout, "probe.Holder$.Inner\nscala.collection.immutable.List\n", "{stderr}");
+}

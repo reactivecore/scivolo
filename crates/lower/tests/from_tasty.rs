@@ -51,6 +51,7 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.Loop", &[Mask::FreshNumbers]),
     ("macrolib.Members", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.MemberTypeTags", &[Mask::FreshNumbers]),
+    ("macrolib.Modules", &[Mask::Columns]),
     ("macrolib.Overridden", &[Mask::Columns]),
     ("macrolib.Parameterless", &[Mask::Columns]),
     ("macrolib.Parking", &[Mask::Columns, Mask::QuoteEncoding]),

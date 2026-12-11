@@ -31,9 +31,17 @@ impl Host {
         self.u.symbol(s).kind.is_type() && !self.u.is_class(s) && self.u.alias_of(s).is_some()
     }
 
+    /// `Symbol.requiredModule`: the object of path `full`, in a package, its package object or an
+    /// object (dotty's `staticRef`).
     pub fn required_module(&mut self, full: String) -> Fallible<SymbolId> {
         let (pkg, name) = full.rsplit_once('.').unwrap_or(("", &full));
-        let p = self.u.package(pkg).ok_or("Symbol.requiredModule in a package the frontend lacks")?;
+        let Some(p) = self.u.package(pkg) else {
+            let outer = self.required_module(pkg.to_owned())?;
+            let class =
+                self.u.module_class(outer).ok_or("Symbol.requiredModule in an object without a class")?;
+            let module = self.u.decls_named(class, name).into_iter().find(|&d| self.u.is_module(d));
+            return module.ok_or(Refusal::gap("Symbol.requiredModule of an object the frontend lacks"));
+        };
         let decls = self.u.decls_named(p, name);
         let module = decls.into_iter().find(|&d| self.u.is_module(d)).or_else(|| {
             let objects = self.u.decls_named(p, "package");
