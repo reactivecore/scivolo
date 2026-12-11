@@ -26,6 +26,8 @@ mod made;
 mod members;
 mod ops;
 mod overloads;
+mod package_loader;
+mod package_members;
 mod package_values;
 mod positions;
 mod reports;

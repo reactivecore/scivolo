@@ -6,7 +6,6 @@ use super::symbols::local;
 use super::{Fallible, Refusal};
 use crate::host::Host;
 use names::nme;
-use tasty::tags::PRIVATE;
 use tasty::{Flags, Kind, SymbolId};
 
 /// What a `Symbol.required*` lookup asks for.
@@ -110,7 +109,7 @@ impl Host {
                 .filter(|&d| !is_package || self.u.symbol(d).owner == Some(pkg))
                 .collect();
             if !is_package && (owner != root || is_type) {
-                for m in self.package_object_members(pkg, name, is_type)? {
+                for m in self.package_object_members(pkg, name, is_type).ok_or(UNLOADED)? {
                     if !found.contains(&m) {
                         found.push(m);
                     }
@@ -137,27 +136,6 @@ impl Host {
             true if in_package && !is_type => Ok(vec![self.missing_package(owner, name)]),
             true => Err(STUB),
         }
-    }
-
-    /// Finds the non-private members named `name` of the package objects of package `pkg`, the
-    /// types if `is_type`, inherited ones too but not those of `Any`, `Matchable`, `Object` and
-    /// `AnyVal` (dotty's `PackageClassDenotation.computeMembersNamed`).
-    fn package_object_members(
-        &mut self,
-        pkg: SymbolId,
-        name: &str,
-        is_type: bool,
-    ) -> Fallible<Vec<SymbolId>> {
-        let defn = self.u.defn();
-        let top = [Some(defn.any), Some(defn.matchable), Some(defn.object), defn.any_val];
-        let mut found = Vec::new();
-        for o in self.u.package_objects(pkg).map_err(|_| UNLOADED)? {
-            found.extend(self.u.member_where(o, name, |u, m| {
-                let s = u.symbol(m);
-                s.kind.is_type() == is_type && !s.flags.has(PRIVATE) && !top.contains(&s.owner)
-            }));
-        }
-        Ok(found)
     }
 
     /// The package `name` dotty's `missingHook` enters into package `owner` lacking it, the same
