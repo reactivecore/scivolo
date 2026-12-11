@@ -80,9 +80,9 @@ pub fn redirect(
                 let Some(i) = used.and_then(|v| values.iter().position(|&w| w == v)) else { continue };
                 let span = l.tpd.span(t);
                 let chain = outer_chain(l, inner, class).unwrap_or_default();
-                let reachable = chain.split_last().is_some_and(|(_, before)| {
-                    before.iter().all(|c| l.outers.accessors.contains_key(c) && !is_local(l, *c))
-                });
+                let reachable = chain
+                    .split_last()
+                    .is_some_and(|(_, before)| before.iter().all(|c| l.outers.accessors.contains_key(c)));
                 if !method || !reachable {
                     return unsupported(span, "classes in local classes capturing values");
                 }
