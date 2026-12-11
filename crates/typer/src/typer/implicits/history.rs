@@ -7,6 +7,7 @@ use super::super::Typer;
 use super::super::refusal::Refusal;
 use super::candidates::Candidate;
 use super::dictionary::Dictionary;
+use super::failed_inlines::{FailedInlines, unless_failed};
 use super::measures::Measure;
 use super::memos::cannot_fit_memoized;
 use super::misfits::{DIVERGING, NOT_IMPLICIT, OTHER_TYPE};
@@ -49,6 +50,7 @@ pub struct History {
     tries: Tries,
     /// The two candidates the last outermost search found ambiguous, if it failed so.
     pub ambiguity: Option<(Candidate, Candidate)>,
+    pub failed_inlines: FailedInlines,
 }
 
 /// The dictionary and its name counter, to restore after an attempt.
@@ -125,7 +127,7 @@ impl ImplicitSearch {
         t.history.open.push(Open { cand: c, pt, by_name, view: false, proto: None, measure: None });
         let tried = self.try_implicit(t, c, shallow);
         t.history.open.pop();
-        let tree = tried?;
+        let tree = tried.and_then(|tree| unless_failed(t, tree))?;
         if shallow {
             return Ok(tree);
         }

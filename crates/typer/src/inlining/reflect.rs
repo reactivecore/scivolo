@@ -46,7 +46,8 @@ impl Reflect<'_> {
         }
     }
 
-    /// `TypeRepr.typeSymbol`: the symbol a type reference names, an alias's own; through the
+    /// `TypeRepr.typeSymbol`: the symbol a type reference names, an alias's own, a package's
+    /// class for the reference to a package; through the
     /// underlying type of other proxies (a refinement's parent, `PrefKind` of
     /// `PrefKind { type ValueType = V }`); none for other types.
     pub fn type_symbol(&mut self, t: TypeId) -> Option<SymbolId> {
@@ -59,7 +60,7 @@ impl Reflect<'_> {
                 let widened = self.u.widen_once(t)?;
                 self.type_symbol(widened)
             }
-            Type::Sym(_, s) => Some(s),
+            Type::Sym(_, s) | Type::Package(s) => Some(s),
             Type::TypeRef(..) => self.u.resolve_ref(t),
             Type::Applied(tycon, _) => self.type_symbol(tycon),
             Type::Lambda { binder, params, result } => {

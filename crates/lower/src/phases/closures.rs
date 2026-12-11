@@ -79,11 +79,13 @@ pub fn plan(
 }
 
 /// Makes the block of lambda `f` of definition `td` of `class` the closure of `method`, or of its
-/// `$adapted` method, selected on the enclosing instance it is narrowed into.
+/// `$adapted` method, selected on the enclosing instance it is narrowed into; `in_class` tells
+/// whether the closure is created in a method of `class` (`narrowed::created_in_class`).
 pub fn rewrite(
     l: &mut Lower,
     (td, class): (TNodeId, SymbolId),
     f: &Function,
+    in_class: bool,
     method: &Method,
     plan: &Plan,
 ) -> Result<()> {
@@ -91,7 +93,7 @@ pub fn rewrite(
     let span = l.tpd.span(closure);
     let env: Vec<TNodeId> = f.captured.iter().map(|&s| l.ident(s, from_start(span))).collect();
     let target = plan.adapted.as_ref().unwrap_or(method).sym;
-    let local = |c: SymbolId| f.parent.is_none() && c != class && !l.u.is_static_module(c);
+    let local = |c: SymbolId| in_class && c != class && !l.u.is_static_module(c);
     let meth = match f.into.filter(|&c| enclosing_instance(l, class, c) || local(c)) {
         Some(c) => {
             let receiver = super::outer_fields::outer_path(l, (td, class), c, !f.ctor, from_start(span))?;

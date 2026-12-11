@@ -1,10 +1,9 @@
 //! Implicit arguments that no implicit can supply.
 
-use super::Typer;
 use super::implicits::{SYNTHESIZED, class_through_opaque};
+use super::{SearchSite, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
-use syntax::ast::{Ast, NodeId, Tree};
 use tasty::tags::{EXTENSION, GIVEN, IMPLICIT};
 use tasty::{SymbolId, Type, TypeId};
 
@@ -23,7 +22,7 @@ impl Typer<'_> {
             return false;
         }
         let Some(c) = self.searched_class(formal) else { return false };
-        self.no_implicit_supplies(formal, c, ctx)
+        self.no_implicit_supplies(formal, c, ctx.into())
     }
 
     /// The one implicit that may supply `formal` where `unsuppliable` decides but one implicit of
@@ -39,7 +38,7 @@ impl Typer<'_> {
             return None;
         }
         let c = self.searched_class(formal)?;
-        let suppliers = self.suppliers(formal, c, ctx).filter(|s| !s.suggested)?;
+        let suppliers = self.suppliers(formal, c, ctx.into()).filter(|s| !s.suggested)?;
         match (&suppliers.found[..], &suppliers.bounded[..]) {
             (&[(s, true)], []) if !suppliers.convertible => Some((s, false)),
             (&[], &[s]) if !suppliers.convertible => Some((s, true)),
@@ -60,7 +59,7 @@ impl Typer<'_> {
             return None;
         }
         let c = self.searched_class(formal)?;
-        let suppliers = self.suppliers(formal, c, ctx).filter(|s| !s.suggested && !s.convertible)?;
+        let suppliers = self.suppliers(formal, c, ctx.into()).filter(|s| !s.suggested && !s.convertible)?;
         let visible = self.contextual_implicits(ctx, &mut |_, _| true).ok()?;
         let contextual = |s: SymbolId| visible.iter().flatten().any(|v| v.sym == s);
         let found = suppliers.found.iter().map(|&(s, seen)| seen.then_some(s)).collect::<Option<Vec<_>>>()?;
@@ -68,14 +67,14 @@ impl Typer<'_> {
         (!all.iter().any(|&s| contextual(s))).then_some(all)
     }
 
-    /// Whether no implicit can supply `formal`, a fully defined type searched in `ctx` as an
+    /// Whether no implicit can supply `formal`, a fully defined type searched from `site` as an
     /// argument of an implicit, as `unsuppliable` decides.
-    pub fn unsuppliable_nested(&mut self, formal: TypeId, ctx: Ctx) -> bool {
+    pub fn unsuppliable_nested(&mut self, formal: TypeId, site: SearchSite) -> bool {
         if self.u.by_name(formal).is_some() || !self.is_fully_defined(formal) {
             return false;
         }
         let Some(c) = self.searched_class(formal) else { return false };
-        self.no_implicit_supplies(formal, c, ctx)
+        self.no_implicit_supplies(formal, c, site)
     }
 
     /// Whether `unsuppliable` holds for `formal` but for the compiler synthesizing instances of
@@ -94,7 +93,7 @@ impl Typer<'_> {
             base = self.u.dealias(parent);
         }
         let Some(c) = self.types().direct_class(base) else { return false };
-        self.no_implicit_supplies(formal, c, ctx)
+        self.no_implicit_supplies(formal, c, ctx.into())
     }
 
     /// Whether no implicit can have type `formal`, which has open type variables, as
@@ -107,7 +106,7 @@ impl Typer<'_> {
     ) -> bool {
         !self.open_vars(formal).is_empty()
             && self.searched_for_open(formal, meth_tree, ctx)
-            && self.searched_class(formal).is_some_and(|c| self.no_implicit_supplies(formal, c, ctx))
+            && self.searched_class(formal).is_some_and(|c| self.no_implicit_supplies(formal, c, ctx.into()))
     }
 
     /// Whether a missing argument of type `formal` for method `meth` applied in `tree` is one
@@ -140,21 +139,14 @@ impl Typer<'_> {
         {
             return false;
         }
-        self.derives_nothing()
+        self.derives_nothing(ctx)
     }
 
-    /// Whether no implicit can supply `formal`, searched by `summonInline` in `ctx`, as
-    /// `unsuppliable_nested` decides, in a unit and `typeChecks` code that derive no instance.
-    pub fn summon_unsupplied(&mut self, formal: TypeId, ctx: Ctx) -> bool {
-        self.derives_nothing() && self.unsuppliable_nested(formal, ctx)
-    }
-
-    /// Whether neither the unit nor the code of `typeChecks` derives an instance.
-    pub fn derives_nothing(&self) -> bool {
-        let derives = |ast: &Ast, n: NodeId| matches!(ast.tree(n), Tree::Template { derived: Some(_), .. });
-        let checked_derives =
-            self.checked_code.is_some_and(|(root, _)| self.ast.exists_subtree(root, &derives));
-        !self.ast.exists_subtree(self.unit, &derives) && !checked_derives
+    /// Whether no implicit can supply `formal`, searched by `summonInline` from `site`, as
+    /// `unsuppliable_nested` decides, where no `derives` clause may give an implicit
+    /// (`derives_nothing`).
+    pub fn summon_unsupplied(&mut self, formal: TypeId, site: SearchSite) -> bool {
+        self.derives_nothing(site.ctx) && self.unsuppliable_nested(formal, site)
     }
 
     /// The class of `formal`, or of the right-hand side of `formal` as an opaque type, if it is a
@@ -173,10 +165,10 @@ impl Typer<'_> {
         (!special).then_some(c)
     }
 
-    /// Whether no implicit may supply `formal` of class `c` searched in `ctx` and no implicit of
-    /// `ctx` may be converted to it.
-    fn no_implicit_supplies(&mut self, formal: TypeId, c: SymbolId, ctx: Ctx) -> bool {
-        self.suppliers(formal, c, ctx)
+    /// Whether no implicit may supply `formal` of class `c` searched from `site` and no implicit
+    /// of its context may be converted to it.
+    fn no_implicit_supplies(&mut self, formal: TypeId, c: SymbolId, site: SearchSite) -> bool {
+        self.suppliers(formal, c, site)
             .is_some_and(|s| s.found.is_empty() && s.bounded.is_empty() && !s.convertible && !s.suggested)
     }
 

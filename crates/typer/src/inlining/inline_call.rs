@@ -21,7 +21,8 @@ impl Inlining<'_> {
         let span = self.tpd.span(call);
         let mut lifted = Vec::new();
         self.lift_bindings(call, &mut lifted, None);
-        let expanded = self.expand_call(call, def, owner).map_err(|e| self.at_call(e, span))?;
+        let expanded = self.recorded_expansion(call, def, |i| i.expand_call(call, def, owner));
+        let expanded = expanded.map_err(|e| self.at_call(e, span))?;
         if lifted.is_empty() {
             return Ok(expanded);
         }
@@ -100,12 +101,16 @@ impl Inlining<'_> {
         if self.depth == 0 {
             self.outermost_span = self.typer_inlined.unwrap_or(span);
             self.reported = false;
+            self.after_typer = false;
             self.enter_outermost_call(call);
         }
         let op = self.compiletime_op(call);
         if let Some(reduced) = self.intrinsic(op.as_deref(), call, owner)? {
             return Ok(reduced);
         }
+        let transparent = self.tpd.sym(def).is_some_and(|m| self.u.symbol(m).flags.has(TRANSPARENT));
+        let outer_after_typer = self.after_typer;
+        self.after_typer |= !self.transparent_only && !transparent;
         self.depth += 1;
         let mut o = Some(owner);
         while let Some(x) = o.filter(|&x| self.u.symbol(x).kind != Kind::Class) {
@@ -122,8 +127,8 @@ impl Inlining<'_> {
         let expanding = self.enter_library_body(def);
         let expanded = expand::Expansion::new(self, call, owner).inlined(def);
         self.expanding.truncate(expanding);
-        (self.call_span, self.local_implicits, self.in_macro_result) =
-            (outer_call, outer_implicits, outer_macro);
+        (self.call_span, self.local_implicits, self.in_macro_result, self.after_typer) =
+            (outer_call, outer_implicits, outer_macro, outer_after_typer);
         self.depth -= 1;
         let expand::Expanded { bindings, expansion, this_proxied } = expanded?;
         if op.as_deref() == Some(names::nme::ERROR_METHOD) {
@@ -134,7 +139,6 @@ impl Inlining<'_> {
         }
         let locals: Vec<SymbolId> = bindings.iter().filter_map(|&b| self.tpd.sym(b)).collect();
         let tpe = self.tpd.tpe(expansion);
-        let transparent = self.tpd.sym(def).is_some_and(|m| self.u.symbol(m).flags.has(TRANSPARENT));
         let declared = Some(self.tpd.tpe(call))
             .filter(|&t| !transparent && !locals.iter().any(|&s| self.mentions(t, s)));
         let tpe = self
@@ -152,7 +156,7 @@ impl Inlining<'_> {
 
     /// A reference to an inline method in `t` at staging level `level` of the expansion, outside
     /// the arguments inlined from outside and outside quotes.
-    fn inline_ref_in(&self, t: TNodeId, level: i32) -> Option<TNodeId> {
+    pub fn inline_ref_in(&self, t: TNodeId, level: i32) -> Option<TNodeId> {
         let level = level + self.staging_level(t);
         match *self.tpd.tree(t) {
             T::Inlined { call: None, .. } => return None,

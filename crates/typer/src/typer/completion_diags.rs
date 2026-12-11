@@ -45,6 +45,17 @@ impl Typer<'_> {
         self.diags.items.extend(kept);
     }
 
+    /// Takes back the first refusal completions recorded since `mark` of definitions in the code
+    /// of `typeChecks`, whose definitions report to its own reporter, and drops the others of
+    /// such definitions; keeps those of definitions elsewhere.
+    pub fn checked_completion_refusal(&mut self, mark: usize) -> Option<Recorded> {
+        let since = self.late.completion_refusals.split_off(mark.min(self.late.completion_refusals.len()));
+        let (checked, elsewhere): (Vec<Recorded>, Vec<Recorded>) =
+            since.into_iter().partition(|r| r.at.is_in_other_source());
+        self.late.completion_refusals.extend(elsewhere);
+        checked.into_iter().next()
+    }
+
     /// Takes the refusals recorded: those of completions, then the first one since.
     pub fn take_refusals(&mut self) -> Vec<Recorded> {
         let refusals = std::mem::take(&mut self.late.completion_refusals);

@@ -1,0 +1,136 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/typer/Implicits.scala
+//   compiler/src/dotty/tools/dotc/inlines/Inlines.scala
+//! The implicit arguments found after the typer, checked as dotty's search in its inlining phase
+//! checks them: a candidate whose inline expansion reports an error fails, and the search goes on.
+
+use super::{Inlining, Unsupported};
+use crate::ctx::Ctx;
+use crate::tpd::TNodeId;
+use crate::typer::RefusalKind;
+use syntax::ast::Span;
+use tasty::{SymbolId, TypeId};
+
+/// The candidates one search after the typer may find failing their inline expansion before it
+/// is refused.
+const MAX_FAILED_EXPANSIONS: usize = 16;
+
+/// The refusal of a search after the typer whose found candidates failed their inline expansion
+/// `MAX_FAILED_EXPANSIONS` times.
+const REPEATED_FAILURES: &str = "an implicit search whose candidates fail their inline expansion";
+
+impl Inlining<'_> {
+    /// The implicit argument of type `pt` without the candidates `ignored` at `at` in `ctx`, its
+    /// type variables instantiated if `force`; after the typer, one whose inline expansion reports
+    /// an error failing as a candidate and the search made again (dotty's `typedImplicit` in the
+    /// inlining phase, where `adapt` inlines the candidate). Refused once `MAX_FAILED_EXPANSIONS`
+    /// candidates failed so.
+    pub fn found_expanding(
+        &mut self,
+        (pt, ignored): (TypeId, &[SymbolId]),
+        at: Span,
+        (ctx, force): (Ctx, bool),
+    ) -> Result<Option<TNodeId>, Unsupported> {
+        let before = self.host.failed_inlines().map(|f| f.len());
+        let checks = self.after_typer && before.is_some();
+        let mut result = Ok(None);
+        for tries in 0..=MAX_FAILED_EXPANSIONS {
+            let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
+            result = self
+                .host
+                .summon(lent, (pt, ignored), at, (ctx, force))
+                .map_err(|r| Unsupported::from((at, r)));
+            let Ok(&Some(found)) = result.as_ref() else { break };
+            if !checks {
+                break;
+            }
+            match self.fails(found, ctx.owner) {
+                Ok(false) => break,
+                Ok(true) if tries < MAX_FAILED_EXPANSIONS => {}
+                Ok(true) => result = Err((at, REPEATED_FAILURES).into()),
+                Err(refused) => {
+                    result = Err(refused);
+                    break;
+                }
+            }
+        }
+        if let (Some(len), Some(failed)) = (before, self.host.failed_inlines()) {
+            failed.truncate(len);
+        }
+        result
+    }
+
+    /// Whether the expansion of a copy of implicit argument `found`, owned by `owner`, records a
+    /// failed inline call; its errors taken back, a refusal of an error dotty reports there too
+    /// failing it.
+    fn fails(&mut self, found: TNodeId, owner: SymbolId) -> Result<bool, Unsupported> {
+        let key = self.tpd.sym(self.tpd.meth_part(found)).map(|m| (m, self.tpd.tpe(found)));
+        let passed =
+            |i: &mut Self| key.is_some_and(|(m, t)| i.host.failed_inlines().is_some_and(|f| f.passed(m, t)));
+        if self.inline_ref_in(found, 0).is_none() || passed(self) {
+            return Ok(false);
+        }
+        let failed = self.host.failed_inlines().map_or(0, |f| f.len());
+        let copy = self.fresh_copy(found)?;
+        let (mark, reported, refusals) = (self.host.error_count(), self.reported, self.host.refusal_mark());
+        let outer = self.speculative_errors.replace(0);
+        let expanded = self.transform(copy, owner);
+        self.speculative_errors = outer;
+        self.host.errors_since(mark);
+        self.reported = reported;
+        let fails = self.host.failed_inlines().is_some_and(|f| f.len() > failed);
+        match expanded {
+            Err(refused) if !(fails && refused.refusal.kind == RefusalKind::DottyError) => {
+                return Err(refused);
+            }
+            _ if fails => {
+                let now = self.host.refusal_mark();
+                if let Some(m) = refusals.filter(|m| now.is_some_and(|n| n.errs_only_since(m))) {
+                    self.host.restore_refusals(m);
+                }
+            }
+            _ => {
+                if let (Some((m, t)), Some(f)) = (key, self.host.failed_inlines()) {
+                    f.pass(m, t);
+                }
+            }
+        }
+        Ok(fails)
+    }
+
+    /// Call `call` of the inline method `def` expanded by `expand`; in the expansion of a
+    /// copy of an implicit argument, the call recorded as failing if its expansion reported an
+    /// error or was refused for one dotty reports, and no call inside it failed.
+    pub fn recorded_expansion(
+        &mut self,
+        call: TNodeId,
+        def: TNodeId,
+        expand: impl FnOnce(&mut Self) -> Result<TNodeId, Unsupported>,
+    ) -> Result<TNodeId, Unsupported> {
+        let Some(errors) = self.speculative_errors else { return expand(self) };
+        let failed = self.host.failed_inlines().map_or(0, |f| f.len());
+        let expanded = expand(self);
+        let rejected = expanded.as_ref().is_err_and(|e| e.refusal.kind == RefusalKind::DottyError);
+        let reported = rejected || self.speculative_errors.is_some_and(|n| n > errors);
+        let inner = self.host.failed_inlines().is_some_and(|f| f.len() > failed);
+        if let (true, false, Some(method)) = (reported, inner, self.tpd.sym(def)) {
+            let tpe = self.tpd.tpe(call);
+            if let Some(f) = self.host.failed_inlines() {
+                f.add(method, tpe);
+            }
+        }
+        expanded
+    }
+
+    /// Whether the code being expanded is a copy of an implicit argument, expanded to check it.
+    pub fn speculating(&self) -> bool {
+        self.speculative_errors.is_some()
+    }
+
+    /// Counts an error reported in the expansion of a copy of an implicit argument.
+    pub fn count_speculative_error(&mut self) {
+        if let Some(n) = &mut self.speculative_errors {
+            *n += 1;
+        }
+    }
+}

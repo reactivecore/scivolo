@@ -1,5 +1,6 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/scala/quoted/runtime/impl/QuotesImpl.scala
+//   compiler/src/dotty/tools/dotc/core/Annotations.scala
 //! The definitions of `quotes.reflect`: the annotations and trees of symbols, the bodies of
 //! classes and the clauses of methods.
 
@@ -11,13 +12,23 @@ use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree as T};
 
 impl Host {
-    /// The annotations of `s`, those of class `cls` if given; a member of a Java source has those
-    /// the typer kept; `Any` and `Object` have none.
+    /// The annotations of `s`, those of a subclass of `cls` if given (dotty's `Annotation.matches`);
+    /// a member of a Java source has those the typer kept; `Any` and `Object` have none. Refused
+    /// as `completed` refuses.
     pub fn annotations(&mut self, s: SymbolId, cls: Option<SymbolId>) -> Fallible<Vec<TNodeId>> {
+        self.completed(s)?;
         let java = self.u.is_java_defined(s).then(|| self.typer.annotations.get(&s).cloned()).flatten();
         let mut trees = match (java, self.definition(s)) {
             (Some(trees), _) => trees,
-            (None, Some(_)) => self.typer.annotations.get(&s).cloned().unwrap_or_default(),
+            (None, Some(_)) => {
+                let mut trees = self.typer.annotations.get(&s).cloned().unwrap_or_default();
+                let own = self.tpd.annotations(s).to_vec();
+                let at: Vec<usize> = (0..trees.len()).filter(|&i| own.contains(&trees[i])).collect();
+                for (&i, &a) in at.iter().zip(own.iter().rev()) {
+                    trees[i] = a;
+                }
+                trees
+            }
             (None, None) if self.u.symbol(s).tree.is_some() => {
                 typer::unpickle::annotations(&mut self.u, &mut self.tpd, &mut self.names, s)?
             }
@@ -33,7 +44,11 @@ impl Host {
             }
         };
         if let Some(cls) = cls {
-            trees.retain(|&t| self.u.class_symbol(self.tpd.tpe(t)) == Some(cls));
+            let any = self.u.defn().any;
+            trees.retain(|&t| {
+                let c = self.u.class_symbol(self.tpd.tpe(t));
+                cls != any && c.is_some_and(|c| self.u.derives_from(c, cls))
+            });
         }
         Ok(trees)
     }
@@ -41,8 +56,9 @@ impl Host {
     /// `Symbol.tree`: the definition of `s`, one made from its symbol if it has none, is defined
     /// in a macro argument, or is one dotty does not retain (`retainsDefTree`): without
     /// `-Yretain-trees`, a member of a class that is not inline, as `case class C` in an object,
-    /// whose constructor's result is then `C`, not `Unit`.
+    /// whose constructor's result is then `C`, not `Unit`. Refused as `completed` refuses.
     pub fn symbol_tree(&mut self, s: SymbolId) -> Fallible<Option<TNodeId>> {
+        self.completed(s)?;
         if self.in_args(s) || !self.retains_definition(s) {
             return self.definition_from_symbol(s);
         }

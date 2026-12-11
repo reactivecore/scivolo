@@ -30,6 +30,9 @@ The typer has no VM; scripts created theirs after compiling; Immix allows one VM
   (native `QuoteHost.refuse`), and natives that refuse or panic throw it; an expansion with a
   recorded refusal is refused whatever the macro returns, also when it caught the exception.
   So is the VM's `InternalError` of a feature it does not support, recorded when thrown.
+  Where dotty throws an exception a macro may catch and go on, a refusal is that exception, as
+  dotty's class (`CyclicReference` of a definition whose type is inferred): it refuses the
+  expansion only when the macro reads its message or does not catch it.
 - **Where Quotes lives.** `QuotesImpl` is Scala in the overlay: `unpickleExprV2` and
   `unpickleTypeV2` call the Rust natives of `QuoteHost` (unpickle, list the term holes, fill
   a hole), and run the term-hole closures themselves, so natives never call back into Scala.

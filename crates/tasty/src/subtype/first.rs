@@ -142,8 +142,10 @@ impl Cmp<'_> {
     /// `a <: b` for a named type `b` that is not an alias of a supertype of `a`.
     pub fn third_try_named(&mut self, a: TypeId, b: TypeId, n2: Named) -> bool {
         match n2.meaning {
-            Meaning::Abstract(lo, _) => {
-                !self.is_bottom(lo) && self.recur_approx(a, lo, false)
+            Meaning::Abstract(lo, hi) => {
+                !self.is_bottom(lo)
+                    && self.recur_approx(a, lo, false)
+                    && (!self.untrusted || self.recur_approx(a, hi, false))
                     || self.gadt_above(a, b)
                     || self.lifted_right(a, b)
                     || self.fourth_try(a, b)

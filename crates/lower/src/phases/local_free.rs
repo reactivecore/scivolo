@@ -129,7 +129,9 @@ pub fn free_values(l: &mut Lower, td: TNodeId, class: SymbolId, outer: SymbolId)
         let Some(s) = l.tpd.sym(t) else { continue };
         let span = l.tpd.span(t);
         match l.tpd.tree(t) {
-            Tree::This { .. } if s != class && !within(l, s, class) && !static_outer => {
+            Tree::This { .. }
+                if s != class && !within(l, s, class) && !static_outer && !l.u.is_static_module(s) =>
+            {
                 return unsupported(span, "local classes using the enclosing instance");
             }
             Tree::Ident { .. } => {
@@ -137,7 +139,7 @@ pub fn free_values(l: &mut Lower, td: TNodeId, class: SymbolId, outer: SymbolId)
                 if owner == Some(outer) && !static_outer && !l.u.symbol(s).kind.is_type() {
                     return unsupported(span, "local classes using the enclosing instance");
                 }
-                let outer_param = l.u.symbol(s).kind != Kind::Def
+                let outer_param = l.u.symbol(s).kind == Kind::Param
                     && owner.is_some_and(|o| l.u.is_constructor(o) && l.u.symbol(o).owner == Some(outer));
                 if outer_param && !static_outer {
                     return unsupported(span, "local classes using the enclosing instance");

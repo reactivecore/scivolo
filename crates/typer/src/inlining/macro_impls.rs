@@ -97,6 +97,7 @@ impl Inlining<'_> {
             while_typing,
             parked: None,
             abandon: false,
+            completing: self.host.completing(),
         })
     }
 

@@ -33,7 +33,7 @@ pub use layout::{ARRAY_HEADER, ARRAY_LENGTH, ARRAY_STRIDE, OBJECT_HEADER, align_
 pub use linktime::{Prop, RUNTIME_VERSION, accessor_property, method_name, parse_member, property};
 pub use member_table::nir_table;
 pub use natives::{
-    FailedModules, Hole, MacroArg, ParkedMacro, QuoteHost, Reflected, Written, constructible,
+    CYCLIC, FailedModules, Hole, MacroArg, ParkedMacro, QuoteHost, Reflected, Written, constructible,
     element_ip_index, element_names, element_position, embedded_content, embedded_resources,
     exit_immediately, is_load, may_build_throwable, provider_error, provider_names,
 };

@@ -167,6 +167,36 @@ object Symbols:
     ).collect { case (n, true) => n }
     s"${s.name}: ${kinds.mkString(" ")}; ${flags.mkString(" ")}"
 
+  /** Applies operation `which` to each class member among the owners of the splice. */
+  inline def membersOf(inline which: String): String = ${ membersOfImpl('which) }
+  def membersOfImpl(which: Expr[String])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val root = Set(defn.RootPackage, defn.RootClass)
+    val chain = Iterator.iterate(Symbol.spliceOwner)(_.owner).takeWhile(s => !root(s))
+    val members = chain.filter(s => s.isTerm && s.owner.isClassDef).toList
+    Expr(members.map(s => s"${s.name}: ${member(which.valueOrAbort, s)}").mkString(" < "))
+
+  private def member(using Quotes)(which: String, s: quotes.reflect.Symbol): String =
+    import quotes.reflect.*
+    which match
+      case "declaredFields" => s.declaredFields.size.toString
+      case "declaredMethod" => s.declaredMethod("x").size.toString
+      case "fieldMembers" => s.fieldMembers.size.toString
+      case "methodMembers" => s.methodMembers.size.toString
+      case "typeMember" => s.typeMember("X").exists.toString
+      case "fieldMember" => s.fieldMember("x").exists.toString
+      case "children" => s.children.size.toString
+      case "overridingSymbol" => s.overridingSymbol(s.owner).exists.toString
+      case "allOverriddenSymbols" => s.allOverriddenSymbols.size.toString
+      case "valDef" => ValDef(s, None).name
+      case "widen" => s.termRef.widen.typeSymbol.name
+      case "isSubtype" => (s.termRef <:< TypeRepr.of[Any]).toString
+      case "typeSymbol" => s.termRef.typeSymbol.name
+      case "classSymbol" => s.termRef.classSymbol.isDefined.toString
+      case "baseClasses" => s.termRef.baseClasses.size.toString
+      case "memberType" => s.owner.typeRef.memberType(s).typeSymbol.name
+      case "widenTermRefByName" => s.termRef.widenTermRefByName.typeSymbol.name
+
 object Terms:
   inline def shape(inline x: Any): String = ${ shapeImpl('x) }
   def shapeImpl(x: Expr[Any])(using Quotes): Expr[String] =
@@ -607,6 +637,26 @@ object Searches:
     import quotes.reflect.*
     Expr(TypeRepr.of[T].typeSymbol.annotations.map(_.show).mkString(", "))
 
+  /** The types of the annotations of the primary constructor's parameters and of the case fields
+    * of `T`, as Magnolia collects them.
+    */
+  inline def fieldAnnotationsOf[T]: String = ${ fieldAnnotationsOfImpl[T] }
+  def fieldAnnotationsOfImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val cls = TypeRepr.of[T].typeSymbol
+    def shown(s: Symbol) = s.name + ": " + s.annotations.map(_.tpe.show).mkString(" ")
+    val params = cls.primaryConstructor.paramSymss.flatten.map(shown)
+    Expr((params ++ cls.caseFields.map(shown)).mkString(", "))
+
+  /** The annotations of the primary constructor's parameters of `T`, as Magnolia splices them,
+    * expanded while typing.
+    */
+  transparent inline def paramAnnotationValues[T]: List[Any] = ${ paramAnnotationValuesImpl[T] }
+  def paramAnnotationValuesImpl[T: Type](using Quotes): Expr[List[Any]] =
+    import quotes.reflect.*
+    val params = TypeRepr.of[T].typeSymbol.primaryConstructor.paramSymss.flatten
+    Expr.ofList(params.flatMap(_.annotations).map(_.asExpr))
+
   inline def paramsOf[T](inline name: String): String = ${ paramsOfImpl[T]('name) }
   def paramsOfImpl[T: Type](name: Expr[String])(using Quotes): Expr[String] =
     import quotes.reflect.*
@@ -877,3 +927,81 @@ object TermRefs:
     val kind = r match { case _: TypeRef => "TypeRef"; case TermRef(q, n) => s"TermRef ${q.show} $n" }
     Expr(s"${r.qualifier.show} ${r.termSymbol.name} ${r.termSymbol.isClassDef} $kind ${r.show} " +
       s"${r.show(using Printer.TypeReprStructure)} $r ${r.typeSymbol == s} ${r.isSingleton} ${r == s.typeRef}")
+
+/** A method-local enum with cases of parameters, matched with a sequence wildcard, as the macro
+  * implementation of Tapir's `modify` has one.
+  */
+object LocalEnums:
+  def sizes(): Int =
+    enum Element:
+      case Term(name: String, args: String*)
+      case Functor(name: String, method: String)
+    def size(path: List[Element]): Int = path match
+      case Element.Term(name, args @ _*) :: rest => name.length + args.size + rest.size
+      case Element.Functor(name, _) :: _         => name.length
+      case _                                     => 0
+    size(List(Element.Term("abc", "x"), Element.Functor("d", "e")))
+
+/** The objects `Symbol.requiredModule` finds by path. */
+object Modules:
+  inline def required(inline path: String): String = ${ requiredImpl('path) }
+
+  def requiredImpl(path: Expr[String])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val module = Symbol.requiredModule(path.valueOrAbort)
+    Expr(module.fullName)
+
+/** An annotation a macro asks for by its base class. */
+class baseMark(val tag: String = "") extends scala.annotation.StaticAnnotation
+
+/** An annotation of a subclass of `baseMark`. */
+class subMark(tag: String = "") extends baseMark(tag)
+
+object SubAnnotations:
+  /** The parameters of the constructor of `T` with an annotation of class `baseMark` or a subclass,
+    * each with the string argument of the one `getAnnotation` finds.
+    */
+  inline def marked[T]: List[String] = ${ markedImpl[T] }
+
+  def markedImpl[T: Type](using Quotes): Expr[List[String]] =
+    import quotes.reflect.*
+    val base = TypeRepr.of[baseMark].typeSymbol
+    val params = TypeRepr.of[T].typeSymbol.primaryConstructor.paramSymss.flatten
+    val tag: Term => String = {
+      case Apply(_, List(Literal(StringConstant(s)))) => s
+      case _                                          => "-"
+    }
+    val marked = params.filter(_.hasAnnotation(base))
+    Expr(marked.map(p => p.name + "=" + p.getAnnotation(base).map(tag).getOrElse("none")))
+
+object Cyclic:
+  /** Reads whether each owner of the splice is a method, catching what it throws as `form` says;
+   *  as each form that does not read the exception's text for `all`; for `nested` and `same`,
+   *  reads a type referring to each term owner, which dotty answers without completing it.
+   */
+  transparent inline def caught(inline form: String): String = ${ caughtImpl('form) }
+  def caughtImpl(form: Expr[String])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val chain = Iterator.iterate(Symbol.spliceOwner)(_.owner).takeWhile(!_.isPackageDef).toList
+    val forms = form.valueOrAbort match
+      case "all" => List("Throwable", "Exception", "NonFatal", "Try", "class", "superclass", "trace", "cause")
+      case one => List(one)
+    def read(s: Symbol): String = s.flags.is(Flags.Method).toString
+    def caught(s: Symbol)(form: String): String = form match
+      case "Throwable" => try read(s) catch case _: Throwable => "caught"
+      case "Exception" => try read(s) catch case _: Exception => "caught"
+      case "NonFatal" => try read(s) catch case scala.util.control.NonFatal(_) => "caught"
+      case "RuntimeException" => try read(s) catch case _: RuntimeException => "caught"
+      case "Try" => scala.util.Try(read(s)).getOrElse("caught")
+      case "class" => try read(s) catch case e: Throwable => e.getClass.getName
+      case "superclass" => try read(s) catch case e: Throwable => e.getClass.getSuperclass.getName
+      case "trace" => try read(s) catch case e: Throwable => e.getStackTrace.length.toString
+      case "cause" => try read(s) catch case e: Throwable => String.valueOf(e.getCause)
+      case "message" => try read(s) catch case e: Throwable => e.getMessage
+      case "string" => try read(s) catch case e: Throwable => e.toString
+      case "wrapped" => try read(s) catch case e: Throwable => throw new RuntimeException("wrapped", e)
+      case _ if !s.isTerm => "-"
+      case "nested" =>
+        try TypeRepr.of[List].appliedTo(s.termRef).typeSymbol.name catch case _: Throwable => "caught"
+      case "same" => try (s.termRef =:= s.termRef).toString catch case _: Throwable => "caught"
+    Expr(chain.map(s => forms.map(caught(s)).mkString("/")).mkString(" < "))

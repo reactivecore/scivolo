@@ -7,11 +7,11 @@ part of the build or `ci`: tried by hand in a clone (`just sbt-try DIR clean tes
 | Project | Version | Compile | Test |
 |---|---|---|---|
 | [usql](https://github.com/nob13/usql) | 0.6.0 (`v0.6.0`) | yes; `lintCheck` (scalafmt, scalafix with SemanticDB) passes | 149 of 149 pass (ScalaTest 3.2.20), the PostgreSQL suite against PostgreSQL 15 included |
-| [Kreuzberg](https://github.com/reactivecore/kreuzberg) | 0.15-SNAPSHOT (`dc966e7`), JVM modules | yes, all 11 | `extrasJVM/test` 19 of 19, `engineServer/test` 60 of 60 pass (ScalaTest 3.2.20); `examplesJVM/test` succeeds |
-| [Kreuzberg](https://github.com/reactivecore/kreuzberg) | 0.15-SNAPSHOT (`dc966e7`), Scala.js modules (Scala.js 1.22.0) | yes, all 8; `examplesJS/fastLinkJS` links | `extrasJS/test` 19 of 19 pass (ScalaTest 3.2.20); `examplesJS/test` succeeds |
+| [Kreuzberg](https://github.com/reactivecore/kreuzberg) | 0.15.1 (`v0.15.1`), JVM modules | yes, all 11 | 201 of 201 pass (ScalaTest 3.2.20): `libJVM` 47, `xmlJVM` 6, `scalatagsJVM` 12, `rpcJVM` 8, `extrasJVM` 19, `miniserver` 41, `engineServer` 60, `markdown` 8; `examplesJVM/test` succeeds |
+| [Kreuzberg](https://github.com/reactivecore/kreuzberg) | 0.15.1 (`v0.15.1`), Scala.js modules (Scala.js 1.22.0) | yes, all 8; `examplesJS/fastLinkJS` links | 48 of 48 pass (ScalaTest 3.2.20): `libJS` 15, `xmlJS` 4, `scalatagsJS` 9, `extrasJS` 19, `engineNaive` 1; `examplesJS/test` succeeds |
 | [Ox](https://github.com/softwaremill/ox) | 1.1.1 (`v1.1.1`), `core`; dotty 3.9.0: 960 of 960 pass | yes | `core/test` compiles; 960 of 960 succeeded, 7 ignored (ScalaTest 3.2.20), the same as dotty |
 | [sttp client4](https://github.com/softwaremill/sttp) | 4.1.4 (`v4.1.4`), `core`; dotty 3.9.0: 706 of 706 pass | yes | 706 of 706 pass (ScalaTest 3.2.20) |
-| [Tapir](https://github.com/softwaremill/tapir) | 1.14.2 (`v1.14.2`), `core`; dotty 3.9.0: 369 of 369 pass | yes, `core` main | does not compile: `core/test` stops at a refusal in `EndpointTest` |
+| [Tapir](https://github.com/softwaremill/tapir) | 1.14.2 (`v1.14.2`), `core`; dotty 3.9.0: 369 of 369 pass | yes | does not compile: refused in the lowering, local functions using two enclosing instances (the inlined `SchemaMagnoliaDerivation.productSchemaType`, #835); behind it a reference to `valuesVector` of a Tapir macro read from TASTy (#836) |
 | [Play JSON](https://github.com/playframework/play-json) | 3.0.6 (`3.0.6`), `play-jsonJVM`; dotty 3.9.0: 593 of 596 pass | yes, with `play-functionalJVM` | does not compile: refused at `QuotesSpec.scala:100` (missing implicit argument with a type variable, without a position, #604) |
 
 Changes in the clones:

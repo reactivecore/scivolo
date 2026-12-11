@@ -5,6 +5,7 @@
 mod answers;
 mod class_term_refs;
 mod classes;
+mod completing;
 mod compound_members;
 mod constants;
 mod copies;
@@ -25,9 +26,11 @@ mod made;
 mod members;
 mod ops;
 mod overloads;
+mod package_values;
 mod positions;
 mod reports;
 mod signatures;
+mod static_ref;
 mod symbol_flags;
 mod symbols;
 mod terms;
@@ -41,6 +44,7 @@ mod type_reprs;
 mod types;
 
 pub use class_term_refs::CLASS_TERM_REF;
+pub use completing::COMPLETING;
 pub use implicits::FromTyper;
 pub use symbols::Made;
 

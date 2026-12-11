@@ -12,12 +12,14 @@ use typer::inlining::{Annotations, Answer, Search};
 use typer::tpd::{TNodeId, Tree as T};
 
 /// What the typer gives an expansion: the unit's annotations, the implicit searches answered
-/// so far and whether it expands while typing; the search the expansion asks for next.
+/// so far, whether it expands while typing and the definitions being completed; the search the
+/// expansion asks for next.
 #[derive(Default)]
 pub struct FromTyper {
     pub annotations: Annotations,
     pub searched: Vec<(Search, Answer)>,
     pub while_typing: bool,
+    pub completing: Vec<SymbolId>,
     pub wanted: Option<Search>,
 }
 

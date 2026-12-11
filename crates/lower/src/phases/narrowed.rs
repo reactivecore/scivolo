@@ -109,29 +109,17 @@ fn enclosing_traits(l: &Lower, class: SymbolId) -> Vec<SymbolId> {
 /// `this`, and those narrowed for reading the fields of an enclosing local class that need
 /// `this` of `class` too, as a lambda in a method of `class` reading `name` captured by
 /// `class` and `v` captured by an enclosing local class: their reads of those fields go through
-/// the enclosing instances of `class` (dotty's `this.$outer.v$1`). Fails where such a function
-/// stays and calls or defines, directly or through other functions, one narrowed for reading such
-/// fields, or the other way round, and where a lambda is narrowed into a local class other than
-/// the function it is created in.
+/// the enclosing instances of `class` (dotty's `this.$outer.v$1`), as do their calls of the
+/// functions narrowed into it and the lambdas they create (dotty's `this.$outer.h$1()`). Fails
+/// where a lambda is narrowed into a local class other than the one of the function it is
+/// created in, unless that function stays in `class`.
 pub fn check(l: &mut Lower, class: SymbolId, functions: &mut [Function]) -> Result<()> {
     let outside = |f: &Function| f.into.is_some_and(|c| c != class);
     let reading = |l: &Lower, f: &Function| outside(f) && l.lifted.narrowed.contains_key(&f.sym);
     let staying: Vec<usize> =
         (0..functions.len()).filter(|&i| functions[i].this && reading(l, &functions[i])).collect();
-    let narrowed: Vec<usize> =
-        (0..functions.len()).filter(|&i| !staying.contains(&i) && reading(l, &functions[i])).collect();
     let reads: Vec<_> =
         functions.iter().map(|f| l.lifted.narrowed_reads.remove(&f.sym).unwrap_or_default()).collect();
-    if !staying.is_empty() && !narrowed.is_empty() {
-        let uses = uses(l, functions);
-        let related = |i: usize| narrowed.iter().any(|&j| reaches(&uses, i, j) || reaches(&uses, j, i));
-        if let Some(&i) = staying.iter().find(|&&i| related(i)) {
-            return unsupported(
-                l.tpd.span(functions[i].def),
-                "local functions using two enclosing instances",
-            );
-        }
-    }
     for &i in &staying {
         l.lifted.narrowed.remove(&functions[i].sym);
         for &read in &reads[i] {
@@ -144,38 +132,16 @@ pub fn check(l: &mut Lower, class: SymbolId, functions: &mut [Function]) -> Resu
     let local =
         |f: &Function| f.into.is_some_and(|c| !l.u.is_static_module(c) && !enclosing_instance(l, class, c));
     for f in functions.iter().filter(|f| f.closure.is_some() && outside(f) && local(f)) {
-        if f.parent.is_some_and(|p| functions[p].into != f.into) {
+        let created_apart = f.parent.is_some_and(|p| functions[p].into != f.into);
+        if created_apart && !created_in_class(class, functions, f) {
             return unsupported(l.tpd.span(f.def), "lambdas reading values of enclosing local classes");
         }
     }
     Ok(())
 }
 
-/// For each of `functions`, the indices of those it names: the ones it calls or defines.
-fn uses(l: &Lower, functions: &[Function]) -> Vec<Vec<usize>> {
-    let index: FxHashMap<SymbolId, usize> = functions.iter().enumerate().map(|(i, f)| (f.sym, i)).collect();
-    let named = |f: &Function| subtrees(l.tpd, f.def).into_iter().filter_map(|t| l.tpd.sym(t));
-    let uses = |(i, f): (usize, &Function)| {
-        let mut out: Vec<usize> =
-            named(f).filter_map(|s| index.get(&s).copied()).filter(|&j| j != i).collect();
-        out.sort_unstable();
-        out.dedup();
-        out
-    };
-    functions.iter().enumerate().map(uses).collect()
-}
-
-/// Whether function `from` reaches function `to` through the functions each one names (`uses`).
-fn reaches(uses: &[Vec<usize>], from: usize, to: usize) -> bool {
-    let mut seen = vec![false; uses.len()];
-    let mut todo = vec![from];
-    while let Some(i) = todo.pop() {
-        if i == to {
-            return true;
-        }
-        if !std::mem::replace(&mut seen[i], true) {
-            todo.extend(&uses[i]);
-        }
-    }
-    false
+/// Whether lambda `f` among `functions` of `class` is created in a method of `class`: outside the
+/// other functions or in one staying in `class`.
+pub fn created_in_class(class: SymbolId, functions: &[Function], f: &Function) -> bool {
+    f.parent.is_none_or(|p| functions[p].into.map_or(functions[p].this, |c| c == class))
 }

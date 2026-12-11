@@ -87,6 +87,16 @@ impl Typer<'_> {
     /// extension method named `name` if one is given, entered or not; or another file of the unit
     /// has such a member of a package, class or object.
     pub fn script_may_supply(&self, name: Option<&str>) -> bool {
+        self.script_has(name, true)
+    }
+
+    /// Tells whether the unit has an extension method named `name`, as `script_may_supply` reads it.
+    pub fn script_extends(&self, name: &str) -> bool {
+        self.script_has(Some(name), false)
+    }
+
+    /// Whether `script_may_supply(name)` holds, with givens and implicits if `implicits`.
+    fn script_has(&self, name: Option<&str>, implicits: bool) -> bool {
         let supplies = |ast: &Ast, n: NodeId| {
             match *ast.tree(n) {
             Tree::ExtMethods { methods, .. } => ast.items(methods).iter().any(|&m| {
@@ -95,7 +105,7 @@ impl Typer<'_> {
             Tree::DefDef { name: n, mods, .. } if ast.modifiers(mods).flags.is(f::EXTENSION_METHOD) => {
                 Some(self.text(n.name)) == name
             }
-            _ => ast.mods_of(n).is_some_and(|m| ast.modifiers(m).flags.is(f::GIVEN_OR_IMPLICIT)),
+            _ => implicits && ast.mods_of(n).is_some_and(|m| ast.modifiers(m).flags.is(f::GIVEN_OR_IMPLICIT)),
         }
         };
         let Tree::Thicket { trees } = *self.ast.tree(self.unit) else {

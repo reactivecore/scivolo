@@ -22,8 +22,10 @@ impl Cmp<'_> {
     pub fn fourth_try(&mut self, a: TypeId, b: TypeId) -> bool {
         match *self.u.ty(a) {
             Type::TypeRef(..) | Type::TermRef(..) | Type::Sym(..) => match self.named(a).map(|n| n.meaning) {
-                Some(Meaning::Abstract(_, hi)) => {
-                    self.widen_abstract_ok(b) && self.recur_approx(hi, b, true)
+                Some(Meaning::Abstract(lo, hi)) => {
+                    self.widen_abstract_ok(b)
+                        && self.recur_approx(hi, b, true)
+                        && (!self.untrusted || self.recur_approx(lo, b, true))
                         || self.gadt_below(a, b)
                         || self.lifted_left(a, b)
                 }

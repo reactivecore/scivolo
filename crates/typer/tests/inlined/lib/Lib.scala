@@ -117,3 +117,6 @@ trait Sc[T]
 
 object Sc:
   inline def derived[T]: Sc[T] = compiletime.summonInline[Sc[T]]
+
+object Checks:
+  inline def errorCount(inline code: String): Int = compiletime.testing.typeCheckErrors(code).size

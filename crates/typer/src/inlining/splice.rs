@@ -31,6 +31,10 @@ impl Inlining<'_> {
             Err(MacroError::Unsupported(r)) if r.kind == RefusalKind::Suspended => {
                 return Err((self.outermost_span, super::SUSPENDED).into());
             }
+            Err(MacroError::Unsupported(r)) if r.kind == RefusalKind::DottyError && self.speculating() => {
+                self.count_speculative_error();
+                return Ok(Some(t));
+            }
             Err(MacroError::Unsupported(r)) => return Err(self.refused_expansion(span, r)),
             Err(MacroError::Failed(warnings, msg)) => {
                 self.report(warnings);

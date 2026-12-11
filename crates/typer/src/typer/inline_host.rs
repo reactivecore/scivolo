@@ -3,12 +3,13 @@
 
 use super::deferred_errors::NotedText;
 use super::implicits::summoned_not_found_text;
-use super::{Refusal, Typer, errors};
+use super::{Refusal, SearchSite, Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
     AnnotationCall, Annotations, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector,
     Inlining, Lent, MacroCall, MacroError, MacroRefusal, Macros,
 };
+use crate::pickle::post_typer_annotations;
 use crate::tpd::{TNodeId, Tree as T};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use syntax::ast::Span;
@@ -84,6 +85,17 @@ impl Host for Typer<'_> {
         self.files.cfgs.get(Typer::file_of(self, at)).is_some_and(|c| c.check_macros)
     }
 
+    fn completing(&self) -> Vec<SymbolId> {
+        let term = |t| {
+            matches!(self.ast.tree(t), syntax::ast::Tree::ValDef { .. } | syntax::ast::Tree::DefDef { .. })
+        };
+        let completing = self.syms.completions.iter().filter_map(|(&s, c)| match *c {
+            crate::symbols::Completion::Completing(t) if term(t) => Some(s),
+            _ => None,
+        });
+        completing.collect()
+    }
+
     fn call_ctx(&self, call: TNodeId) -> Option<Ctx> {
         self.inline_ctxs.get(&call).copied()
     }
@@ -134,15 +146,15 @@ impl Host for Typer<'_> {
         lent: Lent<'_>,
         pt: TypeId,
         (at, inner): (Span, Span),
-        (ctx, checked): (Ctx, bool),
+        site: SearchSite,
     ) -> bool {
         let (u, tpd, names, fresh) = lent;
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
         let reported = catch_unwind(AssertUnwindSafe(|| {
-            let unsupplied = self.summon_unsupplied(pt, ctx);
-            let fails = !unsupplied && self.summon_fails(pt, inner, ctx);
-            let listed = unsupplied || fails && self.found_note_unknown(pt, ctx);
-            if !listed && !(checked && fails) {
+            let unsupplied = self.summon_unsupplied(pt, site);
+            let fails = !unsupplied && self.summon_fails(pt, inner, site);
+            let listed = unsupplied || fails && self.found_note_unknown(pt, site);
+            if !listed && !(site.checked && fails) {
                 return false;
             }
             let text = summoned_not_found_text(self, pt).or_else(|| (!listed).then(|| UNLISTED.to_owned()));
@@ -297,7 +309,8 @@ impl Host for Typer<'_> {
             true => call.expansion,
             false => call.span,
         };
-        self.with_macros(lent, at, |m, lent, annotations| m.expand(lent, call, annotations))
+        let after_typer = !call.while_typing;
+        self.with_macros(lent, (at, after_typer), |m, lent, annotations| m.expand(lent, call, annotations))
     }
 
     fn annotations(&self, s: SymbolId) -> Vec<TNodeId> {
@@ -312,16 +325,31 @@ impl Host for Typer<'_> {
     }
 
     fn expand_annotation(&mut self, lent: Lent<'_>, call: &AnnotationCall) -> Result<Expanded, MacroError> {
-        self.with_macros(lent, call.span, |m, lent, annotations| m.expand_annotation(lent, call, annotations))
+        self.with_macros(lent, (call.span, false), |m, lent, annotations| {
+            m.expand_annotation(lent, call, annotations)
+        })
+    }
+
+    fn failed_inlines(&mut self) -> Option<&mut crate::typer::FailedInlines> {
+        Some(&mut self.history.failed_inlines)
+    }
+
+    fn refusal_mark(&self) -> Option<crate::typer::RefusalMark> {
+        Some(Typer::refusal_mark(self))
+    }
+
+    fn restore_refusals(&mut self, mark: crate::typer::RefusalMark) {
+        Typer::restore_refusals(self, mark);
     }
 }
 
 impl Typer<'_> {
-    /// What `run` answers with the unit's annotations typed; a refusal at `span` recorded.
+    /// What `run` answers with the unit's annotations typed, as `PostTyper` keeps them if
+    /// `after_typer`; a refusal at `span` recorded.
     fn with_macros(
         &mut self,
         (u, tpd, names, fresh): Lent<'_>,
-        span: Span,
+        (span, after_typer): (Span, bool),
         run: impl FnOnce(&mut dyn Macros, Lent<'_>, &Annotations) -> Result<Expanded, MacroError>,
     ) -> Result<Expanded, MacroError> {
         if self.macros.is_some() {
@@ -330,8 +358,13 @@ impl Typer<'_> {
             self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
             typed.unwrap_or_else(|panic| resume_unwind(panic));
         }
+        let kept: Option<Annotations> = after_typer.then(|| {
+            let all = self.syms.annotations.iter();
+            all.map(|(&s, trees)| (s, post_typer_annotations(u, tpd, s, trees.clone()))).collect()
+        });
+        let annotations = kept.as_ref().unwrap_or(&self.syms.annotations);
         let mut expanded = match self.macros.as_deref_mut() {
-            Some(macros) => run(macros, (u, tpd, names, fresh), &self.syms.annotations),
+            Some(macros) => run(macros, (u, tpd, names, fresh), annotations),
             None => Err(MacroError::Unsupported(MacroRefusal::gap("macro call"))),
         };
         if let Ok(e) = &mut expanded {

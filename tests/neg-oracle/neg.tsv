@@ -175,8 +175,8 @@ dynamicApplyNamedDynamicTest6.scala	passed
 dynamicApplyNamedDynamicTest7.scala	passed			
 dynamicApplyNamedDynamicTest8.scala	passed			
 dynamicDynamicImplicitsTest1.scala	passed			
-dynamicDynamicImplicitsTest2.scala	refused	the typer does not support application of a non-method	typer	failed_trial
-dynamicDynamicImplicitsTest3.scala	refused	the typer does not support application of a non-method	typer	failed_trial
+dynamicDynamicImplicitsTest2.scala	passed			
+dynamicDynamicImplicitsTest3.scala	passed			
 dynamicNoImport.scala	refused	the typer does not support extension of Dynamic without the dynamics feature	typer	gap
 dynamicSelectDynamicTest1.scala	passed			
 dynamicSelectDynamicTest2.scala	passed			

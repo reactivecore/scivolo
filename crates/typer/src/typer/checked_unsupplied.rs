@@ -35,7 +35,7 @@ impl Typer<'_> {
             return None;
         }
         let c = self.searched_class(formal)?;
-        let suppliers = self.suppliers(formal, c, ctx)?;
+        let suppliers = self.suppliers(formal, c, ctx.into())?;
         let at = self.tpd.span(meth_tree.1);
         match suppliers.found[..] {
             [] if !suppliers.suggested && !suppliers.bounded.is_empty() => Some(Listing::Unlisted),

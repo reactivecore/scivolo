@@ -4,6 +4,7 @@
 
 use super::{CheckedErrors, Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
+use crate::typer::Refusal;
 use syntax::ast::Span;
 use syntax::ast::constant::Constant as C;
 use syntax::diag::{Diagnostic, Level};
@@ -74,15 +75,18 @@ impl Inlining<'_> {
         let ctx = self.ctx.ok_or((span, "typeChecks without the call's context"))?;
         let ctx = self.within_imports(ctx);
         let mark = self.host.error_count();
+        let at = if span.is_in_other_source() { self.outermost_span } else { span };
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-        let errors = match self.host.typed_code(lent, &code, (ctx, span)) {
+        let errors = match self.host.typed_code(lent, &code, (ctx, at)) {
             Ok(typed) => {
                 let (bodies, with_inits) = (self.bodies.clone(), self.with_inits.clone());
                 let parts = ((&mut *self.u, &mut *self.tpd), (&mut *self.names, &mut *self.fresh));
                 let mut inlining = Inlining::new(parts.0, parts.1, &mut *self.host, false);
                 (inlining.bodies, inlining.with_inits) = (bodies, with_inits);
                 inlining.checked = true;
-                inlining.transform(typed, owner)?;
+                let unreported =
+                    |u: Unsupported| Unsupported { refusal: Refusal { error: None, ..u.refusal }, ..u };
+                inlining.transform(typed, owner).map_err(unreported)?;
                 self.error_sources = std::mem::take(&mut inlining.error_sources);
                 self.host.errors_since(mark)
             }

@@ -68,12 +68,15 @@ impl Typer<'_> {
         self.u.set_info(dummy, tasty::ANY);
         let (mark, erasure_mark) = (self.diags.items.len(), self.late.erasure.items.len());
         let (expansion_mark, deferred_mark) = (self.late.expansions.len(), self.deferred_marks());
+        let completion_mark = self.late.completion_refusals.len();
         let outer = (self.unsupported.take(), self.checked_code.replace((block, None)));
         let outer_summons = std::mem::take(&mut self.checked_summons);
         let typed = self.typed(block, Pt::Any, ctx.with_owner(dummy));
         self.report_deferred_errors_since(typed, deferred_mark, mark);
         let first_refusal = std::mem::replace(&mut self.checked_code, outer.1).and_then(|(_, n)| n);
         let refused = std::mem::replace(&mut self.unsupported, outer.0);
+        let completed = self.checked_completion_refusal(completion_mark);
+        let refused = refused.or(completed);
         let summons = std::mem::replace(&mut self.checked_summons, outer_summons);
         let end = first_refusal.unwrap_or(self.diags.items.len()).max(mark);
         let errors = self.diags.items[mark..end].iter().filter(|d| d.level == Level::Error).count();

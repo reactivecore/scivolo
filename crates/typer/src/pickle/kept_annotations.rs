@@ -5,12 +5,12 @@
 //! parts of them pickled anew.
 
 use super::TreePickler;
-use crate::tpd::{TNodeId, Tree as T};
+use crate::tpd::{TNodeId, Tpd, Tree as T};
 use crate::typer::patterns::MAX_ALIAS_STEPS;
 use names::name_kinds::SETTER_SUFFIX;
 use tasty::defn::{NON_BEAN_TARGETS, UNUSED};
 use tasty::tags::{FIELDaccessor, PARAMsetter, SYNTHETIC};
-use tasty::{Kind, Symbol, SymbolId};
+use tasty::{Kind, Symbol, SymbolId, Universe};
 
 /// The meta-annotation target of parameters, `scala.annotation.meta.param`.
 const PARAM: &[&str] = &["param"];
@@ -31,6 +31,74 @@ fn is_setter(s: &Symbol) -> bool {
     s.flags.has(FIELDaccessor) && s.name.ends_with(SETTER_SUFFIX)
 }
 
+/// Keeps of annotation trees `trees` of `s` those dotty's `PostTyper` keeps
+/// (`keepAnnotationsCarrying`): of a parameter, setter or non-synthetic `val` only those meant
+/// for it, of a `val` or `var` those for getters or fields, of a class parameter's `val` also
+/// `@publicInBinary`, `@use` and `@consume`, else also those without a target; on a value
+/// parameter its `@unused` first; and those the compiler added.
+pub fn post_typer_annotations(
+    u: &mut Universe,
+    tpd: &Tpd,
+    s: SymbolId,
+    mut trees: Vec<TNodeId>,
+) -> Vec<TNodeId> {
+    let symbol = u.symbol(s);
+    let (param, accessor) = (symbol.kind == Kind::Param, symbol.flags.has(PARAMsetter));
+    let (targets, none_of) = match symbol.kind {
+        _ if is_setter(symbol) => (SETTER, &[][..]),
+        Kind::Val if symbol.flags.has(SYNTHETIC) => return trees,
+        Kind::Val if accessor => (GETTER_FIELD, &[][..]),
+        Kind::Val => (GETTER_FIELD, NON_BEAN_TARGETS),
+        Kind::Param => (PARAM, NON_BEAN_TARGETS),
+        _ => return trees,
+    };
+    let kept = u.annotations_carrying(s, targets, none_of);
+    trees.retain(|&a| {
+        let t = tpd.tpe(a);
+        let carried = match (u.class_symbol(t), meta_annotations(u, tpd, a)) {
+            (Some(c), Some(metas)) => u.carries(c, metas, targets, none_of),
+            (c, None) => c.is_some_and(|c| kept.contains(&c)),
+            (None, Some(_)) => false,
+        };
+        carried
+            || tpd.is_internal_annotation(a)
+            || param && u.is_class_named(t, UNUSED)
+            || accessor && !param && PARAM_ACCESSOR_ALSO.iter().any(|&n| u.is_class_named(t, n))
+    });
+    if !param {
+        return trees;
+    }
+    if let Some(i) = trees.iter().position(|&a| u.is_class_named(tpd.tpe(a), UNUSED)) {
+        trees[..=i].rotate_right(1);
+    }
+    trees
+}
+
+/// The meta-annotation classes of annotation `annot`, on its class's type through aliases; none
+/// if it creates no instance.
+fn meta_annotations(u: &mut Universe, tpd: &Tpd, annot: TNodeId) -> Option<Vec<SymbolId>> {
+    let mut t = annot;
+    while let T::Apply { fun: inner, .. }
+    | T::TypeApply { fun: inner, .. }
+    | T::Select { qualifier: inner, .. } = *tpd.tree(t)
+    {
+        t = inner;
+    }
+    let T::New { tpt } = *tpd.tree(t) else { return None };
+    let (mut tpe, mut metas) = (tpd.tpe(tpt), Vec::new());
+    for _ in 0..MAX_ALIAS_STEPS {
+        while let Some((inner, meta)) = u.annotated(tpe) {
+            metas.extend(u.class_symbol(meta));
+            tpe = inner;
+        }
+        match u.dealias_step(tpe) {
+            next if next == tpe => break,
+            next => tpe = next,
+        }
+    }
+    Some(metas)
+}
+
 impl TreePickler<'_> {
     /// The annotation trees of `s`, in order; in a quote, with the `@Child`s of a sealed class;
     /// in a file, the ones of its definition last first
@@ -49,62 +117,7 @@ impl TreePickler<'_> {
         for (&i, &a) in at.iter().zip(own.iter().rev()) {
             trees[i] = a;
         }
-
-        let symbol = self.u.symbol(s);
-        let (param, accessor) = (symbol.kind == Kind::Param, symbol.flags.has(PARAMsetter));
-        let (targets, none_of) = match symbol.kind {
-            _ if is_setter(symbol) => (SETTER, &[][..]),
-            Kind::Val if symbol.flags.has(SYNTHETIC) => return trees,
-            Kind::Val if accessor => (GETTER_FIELD, &[][..]),
-            Kind::Val => (GETTER_FIELD, NON_BEAN_TARGETS),
-            Kind::Param => (PARAM, NON_BEAN_TARGETS),
-            _ => return trees,
-        };
-        let kept = self.u.annotations_carrying(s, targets, none_of);
-        trees.retain(|&a| {
-            let t = self.tpd.tpe(a);
-            let carried = match (self.u.class_symbol(t), self.meta_annotations(a)) {
-                (Some(c), Some(metas)) => self.u.carries(c, metas, targets, none_of),
-                (c, None) => c.is_some_and(|c| kept.contains(&c)),
-                (None, Some(_)) => false,
-            };
-            carried
-                || self.tpd.is_internal_annotation(a)
-                || param && self.u.is_class_named(t, UNUSED)
-                || accessor && !param && PARAM_ACCESSOR_ALSO.iter().any(|&n| self.u.is_class_named(t, n))
-        });
-        if !param {
-            return trees;
-        }
-        if let Some(i) = trees.iter().position(|&a| self.u.is_class_named(self.tpd.tpe(a), UNUSED)) {
-            trees[..=i].rotate_right(1);
-        }
-        trees
-    }
-
-    /// The meta-annotation classes of annotation `annot`, on its class's type through aliases;
-    /// none if it creates no instance.
-    fn meta_annotations(&mut self, annot: TNodeId) -> Option<Vec<SymbolId>> {
-        let mut t = annot;
-        while let T::Apply { fun: inner, .. }
-        | T::TypeApply { fun: inner, .. }
-        | T::Select { qualifier: inner, .. } = *self.tpd.tree(t)
-        {
-            t = inner;
-        }
-        let T::New { tpt } = *self.tpd.tree(t) else { return None };
-        let (mut tpe, mut metas) = (self.tpd.tpe(tpt), Vec::new());
-        for _ in 0..MAX_ALIAS_STEPS {
-            while let Some((inner, meta)) = self.u.annotated(tpe) {
-                metas.extend(self.u.class_symbol(meta));
-                tpe = inner;
-            }
-            match self.u.dealias_step(tpe) {
-                next if next == tpe => break,
-                next => tpe = next,
-            }
-        }
-        Some(metas)
+        post_typer_annotations(self.u, self.tpd, s, trees)
     }
 
     /// Marks parts of annotation `annot` of `sym` to be pickled anew if pickled before, its other
