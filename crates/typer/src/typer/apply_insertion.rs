@@ -108,7 +108,8 @@ impl Typer<'_> {
     fn unmatched_apply(&mut self, id: NodeId, f: TNodeId, pt: Pt, ctx: Ctx) -> Option<TNodeId> {
         let tpe = self.tpd.tpe(f);
         let info = self.method_info(tpe).unwrap_or(tpe);
-        if matches!(self.u.ty(info), Type::Method { .. } | Type::Poly { .. })
+        if !matches!(self.ast.tree(id), Tree::Ident { .. })
+            || matches!(self.u.ty(info), Type::Method { .. } | Type::Poly { .. })
             || self.is_context_function_type(tpe)
         {
             return None;

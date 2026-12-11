@@ -5,6 +5,7 @@
 use super::gadt_cast::GADT_HEALED_VIEW;
 use super::implicits::{Goal, QualifierView, Viewed};
 use super::late_views::Chosen;
+use super::overloads::{NO_APPLICABLE, NO_SIZE};
 use super::source_splices::STAGING_REFERENCE;
 use super::{Pt, Typer, not_a_member::MEMBER_NOT_FOUND};
 use crate::ctx::{Ctx, Mode};
@@ -227,6 +228,12 @@ impl Typer<'_> {
         };
         let sym = match self.chosen_or_viewed(id, (&syms, qual_tpe), pt, ctx) {
             Chosen::Sym(sym) => self.jdk_inherited(sym),
+            Chosen::Unchosen(e)
+                if matches!(e.what, NO_APPLICABLE | NO_SIZE) && !(converted || widened || tupled) =>
+            {
+                let listed = self.unmatched_select(id, qual, (&syms, qual_tpe), &text, (pt, ctx));
+                return listed.unwrap_or_else(|| self.unchosen(id, e.what, pt));
+            }
             Chosen::Unchosen(e) => return self.unchosen(id, e.what, pt),
             Chosen::Viewed => return self.typed_select(id, qualifier, name, pt, ctx),
         };

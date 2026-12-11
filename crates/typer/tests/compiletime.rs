@@ -381,6 +381,40 @@ fn type_check_errors_of_calls_on_a_call() {
     assert_eq!(actual.matches("testing.Error$.apply").count(), 2, "not two errors");
 }
 
+/// Calls of overloaded methods selected from a qualifier that no alternative takes, which dotty
+/// lists as one `NoMatchingOverload` each at the name (columns 8 and 9), and the same call where a
+/// given conversion or an extension method makes it apply, which dotty accepts.
+const UNMATCHED_SELECTIONS: &str = "import scala.compiletime.testing.typeCheckErrors\n\
+    import scala.language.implicitConversions\n\
+    class A { def f(x: Int): Int = 1; def f(x: String): Int = 2 }\n\
+    class B { def f(x: Boolean): Int = 3 }\n\
+    trait Output[T]; trait Stream[S, T] extends Output[T]; class Query[T]\n\
+    class E[O] { def out[P](i: Output[P])(implicit s: String): E[P] = new E\n\
+    def out[S, P](i: Stream[S, P])(implicit s: String): E[P] = new E }\n\
+    object Api { val endpoint: E[Unit] = new E; def query[T]: Query[T] = new Query }\n\
+    object Conv { given Conversion[A, B] = _ => new B }\n\
+    object Ext { extension (a: A) def f(x: Boolean): Int = 4 }\n\
+    object O { def plain = typeCheckErrors(\"new A().f(true)\")\n\
+    def poly = typeCheckErrors(\"import Api._\\nendpoint.out(query[String])\")\n\
+    def converted = typeCheckErrors(\"import Conv.given\\nnew A().f(true)\")\n\
+    def extended = typeCheckErrors(\"import Ext.*\\nnew A().f(true)\") }\n";
+
+#[test]
+fn type_check_errors_of_unmatched_overloaded_selections() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", UNMATCHED_SELECTIONS), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let errors = ["None of the overloaded alternatives", "#Int:\"8\"", "#Int:\"9\""];
+    assert!(errors.iter().all(|e| actual.contains(e)), "typeCheckErrors without the errors: {actual}");
+    assert_eq!(actual.matches("testing.Error$.apply").count(), 2, "not two errors");
+}
+
 /// Mismatches against `T => T` and `Box[T, T]` of an open `T <: AnyVal`, which dotty reports with
 /// the bounds of `T` by the variance of each occurrence, `Nothing => AnyVal`.
 const MIXED_VARIANCE: &str = "object O { def m[T <: AnyVal](f: T => T): Int = 0\n\
