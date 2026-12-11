@@ -607,6 +607,26 @@ object Searches:
     import quotes.reflect.*
     Expr(TypeRepr.of[T].typeSymbol.annotations.map(_.show).mkString(", "))
 
+  /** The types of the annotations of the primary constructor's parameters and of the case fields
+    * of `T`, as Magnolia collects them.
+    */
+  inline def fieldAnnotationsOf[T]: String = ${ fieldAnnotationsOfImpl[T] }
+  def fieldAnnotationsOfImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val cls = TypeRepr.of[T].typeSymbol
+    def shown(s: Symbol) = s.name + ": " + s.annotations.map(_.tpe.show).mkString(" ")
+    val params = cls.primaryConstructor.paramSymss.flatten.map(shown)
+    Expr((params ++ cls.caseFields.map(shown)).mkString(", "))
+
+  /** The annotations of the primary constructor's parameters of `T`, as Magnolia splices them,
+    * expanded while typing.
+    */
+  transparent inline def paramAnnotationValues[T]: List[Any] = ${ paramAnnotationValuesImpl[T] }
+  def paramAnnotationValuesImpl[T: Type](using Quotes): Expr[List[Any]] =
+    import quotes.reflect.*
+    val params = TypeRepr.of[T].typeSymbol.primaryConstructor.paramSymss.flatten
+    Expr.ofList(params.flatMap(_.annotations).map(_.asExpr))
+
   inline def paramsOf[T](inline name: String): String = ${ paramsOfImpl[T]('name) }
   def paramsOfImpl[T: Type](name: Expr[String])(using Quotes): Expr[String] =
     import quotes.reflect.*

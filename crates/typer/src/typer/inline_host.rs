@@ -9,6 +9,7 @@ use crate::inlining::{
     AnnotationCall, Annotations, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector,
     Inlining, Lent, MacroCall, MacroError, MacroRefusal, Macros,
 };
+use crate::pickle::post_typer_annotations;
 use crate::tpd::{TNodeId, Tree as T};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use syntax::ast::Span;
@@ -297,7 +298,8 @@ impl Host for Typer<'_> {
             true => call.expansion,
             false => call.span,
         };
-        self.with_macros(lent, at, |m, lent, annotations| m.expand(lent, call, annotations))
+        let after_typer = !call.while_typing;
+        self.with_macros(lent, (at, after_typer), |m, lent, annotations| m.expand(lent, call, annotations))
     }
 
     fn annotations(&self, s: SymbolId) -> Vec<TNodeId> {
@@ -312,16 +314,19 @@ impl Host for Typer<'_> {
     }
 
     fn expand_annotation(&mut self, lent: Lent<'_>, call: &AnnotationCall) -> Result<Expanded, MacroError> {
-        self.with_macros(lent, call.span, |m, lent, annotations| m.expand_annotation(lent, call, annotations))
+        self.with_macros(lent, (call.span, false), |m, lent, annotations| {
+            m.expand_annotation(lent, call, annotations)
+        })
     }
 }
 
 impl Typer<'_> {
-    /// What `run` answers with the unit's annotations typed; a refusal at `span` recorded.
+    /// What `run` answers with the unit's annotations typed, as `PostTyper` keeps them if
+    /// `after_typer`; a refusal at `span` recorded.
     fn with_macros(
         &mut self,
         (u, tpd, names, fresh): Lent<'_>,
-        span: Span,
+        (span, after_typer): (Span, bool),
         run: impl FnOnce(&mut dyn Macros, Lent<'_>, &Annotations) -> Result<Expanded, MacroError>,
     ) -> Result<Expanded, MacroError> {
         if self.macros.is_some() {
@@ -330,8 +335,13 @@ impl Typer<'_> {
             self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
             typed.unwrap_or_else(|panic| resume_unwind(panic));
         }
+        let kept: Option<Annotations> = after_typer.then(|| {
+            let all = self.syms.annotations.iter();
+            all.map(|(&s, trees)| (s, post_typer_annotations(u, tpd, s, trees.clone()))).collect()
+        });
+        let annotations = kept.as_ref().unwrap_or(&self.syms.annotations);
         let mut expanded = match self.macros.as_deref_mut() {
-            Some(macros) => run(macros, (u, tpd, names, fresh), &self.syms.annotations),
+            Some(macros) => run(macros, (u, tpd, names, fresh), annotations),
             None => Err(MacroError::Unsupported(MacroRefusal::gap("macro call"))),
         };
         if let Ok(e) = &mut expanded {

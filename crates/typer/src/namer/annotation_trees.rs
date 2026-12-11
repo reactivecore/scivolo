@@ -68,6 +68,9 @@ impl Typer<'_> {
                 }
             };
             let Some(typed) = typed else { continue };
+            if let Err(refusal) = self.zonk_subtree(typed) {
+                self.unsupported_at(self.tpd.span(typed), refusal);
+            }
             let tpe = self.tpd.tpe(typed);
             if self.u.is_class_named(tpe, STATIC_ANNOT) {
                 self.check_static(sym, annot);
