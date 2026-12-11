@@ -143,7 +143,7 @@ impl Typer<'_> {
 }
 
 /// Whether `t` is a type parameter of method `m`, bound by `binder`.
-fn is_type_param(u: &Universe, t: TypeId, binder: Binder, m: SymbolId) -> bool {
+pub fn is_type_param(u: &Universe, t: TypeId, binder: Binder, m: SymbolId) -> bool {
     u.param_ref(t).is_some_and(|(b, _)| b == binder)
         || matches!(*u.ty(t), Type::Sym(None, s)
             if u.symbol(s).kind == Kind::TypeParam && u.symbol(s).owner == Some(m))

@@ -2,6 +2,7 @@
 //! on what the typer infers.
 
 use super::Typer;
+use super::written_calls::is_type_param;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::Tree;
@@ -83,11 +84,7 @@ impl Typer<'_> {
     /// earlier clauses without the expected type (`IgnoredProto`).
     fn is_fixed_before_last_clause(&mut self, call: TNodeId, m: SymbolId, info: TypeId) -> bool {
         let Type::Poly { binder, .. } = *self.u.ty(info) else { return false };
-        let is_param = |u: &tasty::Universe, p: TypeId| {
-            u.param_ref(p).is_some_and(|(b, _)| b == binder)
-                || matches!(*u.ty(p), Type::Sym(None, s)
-                    if u.symbol(s).kind == Kind::TypeParam && u.symbol(s).owner == Some(m))
-        };
+        let is_param = |u: &tasty::Universe, p: TypeId| is_type_param(u, p, binder, m);
         let mentions = |u: &tasty::Universe, t: TypeId| u.any_part(t, &mut |u, p| is_param(u, p));
         let (mut applied, mut fun) = (0, call);
         while let T::Apply { fun: f, .. } = *self.tpd.tree(fun) {
