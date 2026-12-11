@@ -14,9 +14,14 @@ use vm::{Classpath, Vm};
 /// lists `Recursive value a needs type` among the errors of `typeCheckErrors` (#831).
 const COMPLETING: &str = "== unsupported a macro reading the type or members of a definition";
 
-/// The inputs refused as `COMPLETING`: each reads its own `val a` or `def f` by another operation.
+/// The inputs refused as `COMPLETING`: each reads its own `val a` or `def f` by another operation,
+/// or catches dotty's `CyclicReference` but reads its message or lets it leave the macro.
 const COMPLETING_INPUTS: &[&str] = &[
     "completing_base_classes",
+    "completing_caught_message",
+    "completing_caught_runtime",
+    "completing_caught_string",
+    "completing_caught_wrapped",
     "completing_children",
     "completing_class_symbol",
     "completing_declared_fields",
@@ -36,6 +41,10 @@ const COMPLETING_INPUTS: &[&str] = &[
     "completing_widen",
     "completing_widen_by_name",
 ];
+
+/// The difference of the `completing_caught` inputs: right after the expanded string, the call
+/// trace of a transparent macro, which dotty selects from the package of its top-level class.
+pub const MACRO_TRACE: &str = "differs at 241\n";
 
 /// Expands the inputs with the macro library `jar` of `tests/macros/lib`, its NIR lowered from
 /// its TASTy if `from_tasty`; the inputs of `open` and `COMPLETING_INPUTS` differ from dotty's as

@@ -907,3 +907,30 @@ object TermRefs:
     val kind = r match { case _: TypeRef => "TypeRef"; case TermRef(q, n) => s"TermRef ${q.show} $n" }
     Expr(s"${r.qualifier.show} ${r.termSymbol.name} ${r.termSymbol.isClassDef} $kind ${r.show} " +
       s"${r.show(using Printer.TypeReprStructure)} $r ${r.typeSymbol == s} ${r.isSingleton} ${r == s.typeRef}")
+
+object Cyclic:
+  /** Reads whether each owner of the splice is a method, catching what it throws as `form` says;
+   *  as each form that does not read the exception's text for `all`.
+   */
+  transparent inline def caught(inline form: String): String = ${ caughtImpl('form) }
+  def caughtImpl(form: Expr[String])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val chain = Iterator.iterate(Symbol.spliceOwner)(_.owner).takeWhile(!_.isPackageDef).toList
+    val forms = form.valueOrAbort match
+      case "all" => List("Throwable", "Exception", "NonFatal", "Try", "class", "superclass", "trace", "cause")
+      case one => List(one)
+    def read(s: Symbol): String = s.flags.is(Flags.Method).toString
+    def caught(s: Symbol)(form: String): String = form match
+      case "Throwable" => try read(s) catch case _: Throwable => "caught"
+      case "Exception" => try read(s) catch case _: Exception => "caught"
+      case "NonFatal" => try read(s) catch case scala.util.control.NonFatal(_) => "caught"
+      case "RuntimeException" => try read(s) catch case _: RuntimeException => "caught"
+      case "Try" => scala.util.Try(read(s)).getOrElse("caught")
+      case "class" => try read(s) catch case e: Throwable => e.getClass.getName
+      case "superclass" => try read(s) catch case e: Throwable => e.getClass.getSuperclass.getName
+      case "trace" => try read(s) catch case e: Throwable => e.getStackTrace.length.toString
+      case "cause" => try read(s) catch case e: Throwable => String.valueOf(e.getCause)
+      case "message" => try read(s) catch case e: Throwable => e.getMessage
+      case "string" => try read(s) catch case e: Throwable => e.toString
+      case "wrapped" => try read(s) catch case e: Throwable => throw new RuntimeException("wrapped", e)
+    Expr(chain.map(s => forms.map(caught(s)).mkString("/")).mkString(" < "))

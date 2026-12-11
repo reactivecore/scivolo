@@ -21,11 +21,15 @@ pub fn file(name: &str) -> Option<&'static [u8]> {
     embedded::FILES.iter().find(|(top, _)| *top == name).map(|(_, data)| *data)
 }
 
-/// Determines whether top-level `name` is an overlay helper (package `scivolo` or
-/// `scala.quoted.runtime.impl`), a class of its own rather than a library class's members.
+/// Determines whether top-level `name` is an overlay helper (package `scivolo`,
+/// `scala.quoted.runtime.impl` or, for the exceptions a macro may catch, `dotty.tools.dotc.core`),
+/// a class of its own rather than a library class's members.
 pub fn is_helper(name: &str) -> bool {
-    name.starts_with("scivolo.") || name.starts_with("scala.quoted.runtime.impl.")
+    HELPER_PACKAGES.iter().any(|p| name.starts_with(p))
 }
+
+/// The packages of the overlay helpers, with their trailing dot.
+const HELPER_PACKAGES: [&str; 3] = ["scivolo.", "scala.quoted.runtime.impl.", "dotty.tools.dotc.core."];
 
 fn added(top: &str, sig: &str) -> bool {
     ADDED.lines().any(|l| l.split_once(' ') == Some((top, sig)))
@@ -132,7 +136,7 @@ mod tests {
         for (top, _) in embedded::FILES {
             assert!(
                 library.find(top).is_some() || is_helper(top),
-                "{top}: neither in the library nor a helper in package scivolo or scala.quoted.runtime.impl"
+                "{top}: neither in the library nor a helper in {HELPER_PACKAGES:?}"
             );
             let g = world.top(top);
             if world.place(g).unwrap_or_else(|e| panic!("{e}")).is_some() {

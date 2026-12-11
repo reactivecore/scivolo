@@ -5,8 +5,10 @@ use super::{Fallible, Refusal};
 use crate::host::Host;
 use tasty::{SymbolId, Type, TypeId};
 
-/// The refusal of a macro reading a definition whose inferred type is being typed.
-const COMPLETING: Refusal =
+/// The refusal of a macro reading a definition whose inferred type is being typed, thrown as
+/// dotty's `CyclicReference` (`vm::CYCLIC`): it refuses the expansion only when the macro reads
+/// the exception's message or does not catch it.
+pub const COMPLETING: Refusal =
     Refusal::gap("a macro reading the type or members of a definition whose type is inferred");
 
 impl Host {

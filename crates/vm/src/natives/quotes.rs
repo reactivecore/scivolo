@@ -10,6 +10,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 pub const HOST: &str = "scala.quoted.runtime.impl.QuoteHost$";
 const UNSUPPORTED: &str = "scala.quoted.runtime.impl.Unsupported";
+/// dotty's exception of a definition read while its type is inferred, as the overlay has it.
+pub const CYCLIC: &str = "dotty.tools.dotc.core.CyclicReference";
 
 /// The frontend's side of the macro expansion running: expressions and types by number.
 pub trait QuoteHost: std::any::Any {
@@ -33,6 +35,9 @@ pub trait QuoteHost: std::any::Any {
     fn refuse(&mut self, what: &str);
     /// Whether the last `reflect` failed for an implicit search the typer answers.
     fn wants_answer(&self) -> bool;
+    /// Whether a native failing for `what` read a definition whose type is being inferred, which
+    /// throws a `CyclicReference` that refuses the expansion only once read or uncaught.
+    fn cyclic(&self, what: &str) -> bool;
 }
 
 /// A term hole of a quote: the index its pickle gives it and its arguments, an expression
@@ -165,10 +170,12 @@ pub fn ask_host(
     }
 }
 
-/// `answer` as a native's result; `Unsupported` thrown for a refusal.
+/// `answer` as a native's result; `Unsupported` thrown for a refusal, `CyclicReference` for
+/// one the host calls cyclic.
 pub fn host_answer(vm: &mut Vm, answer: Result<u32, &'static str>) -> Flow {
     match answer {
         Ok(n) => Ok(n as u64),
+        Err(why) if vm.quotes.host.as_ref().is_some_and(|h| h.cyclic(why)) => vm.throw_new_with(CYCLIC, why),
         Err(why) => vm.throw_new_with(UNSUPPORTED, why),
     }
 }
