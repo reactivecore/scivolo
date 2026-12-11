@@ -15,6 +15,14 @@ use tasty::Type;
 pub const NOT_APPLICABLE: Refusal = super::report::NON_METHOD;
 
 impl Typer<'_> {
+    /// Tells whether `tree` has a method type, so that `tree.apply(args)` is `tree(args)` (dotty's
+    /// `trySimplifyApply`).
+    pub fn is_unapplied_method(&mut self, tree: TNodeId) -> bool {
+        let tpe = self.tpd.tpe(tree);
+        let info = self.method_info(tpe).unwrap_or(tpe);
+        matches!(self.u.ty(info), Type::Method { .. })
+    }
+
     /// `f`, or `f.apply` if `f` is not a method, the alternative chosen by `pt`, arguments or
     /// type arguments; a context function value applied to its implicit arguments first unless
     /// the arguments are `using` ones, a method with an implicit clause before type arguments
@@ -108,7 +116,8 @@ impl Typer<'_> {
     fn unmatched_apply(&mut self, id: NodeId, f: TNodeId, pt: Pt, ctx: Ctx) -> Option<TNodeId> {
         let tpe = self.tpd.tpe(f);
         let info = self.method_info(tpe).unwrap_or(tpe);
-        if matches!(self.u.ty(info), Type::Method { .. } | Type::Poly { .. })
+        if !matches!(self.ast.tree(id), Tree::Ident { .. })
+            || matches!(self.u.ty(info), Type::Method { .. } | Type::Poly { .. })
             || self.is_context_function_type(tpe)
         {
             return None;
