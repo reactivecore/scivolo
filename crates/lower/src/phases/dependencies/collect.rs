@@ -30,7 +30,8 @@ impl Collect<'_, '_> {
                 return;
             }
             Tree::DefDef { .. } => {
-                let encl = sym.filter(|&s| is_method(l, Some(s)) || l.u.is_constructor(s)).or(encl);
+                let own = sym.filter(|&s| is_method(l, Some(s)) || l.u.is_constructor(s));
+                let encl = own.map(|s| self.lazy_init(s)).or(encl);
                 for c in children(l.tpd, t) {
                     self.visit(c, encl);
                 }

@@ -434,6 +434,7 @@ programs/jdkurls	same
 programs/lambdas	same		
 programs/lastrefusals	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/lazycaptures	same		
+programs/lazylocals	differ	ByName.class	#859
 programs/lazyouternames	same		
 programs/lazyvals	same		
 programs/legacymatchtypes	same		

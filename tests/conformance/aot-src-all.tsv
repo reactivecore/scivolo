@@ -176,6 +176,7 @@ jdkurls	passed
 lambdas	passed		
 lastrefusals	passed		
 lazycaptures	passed		
+lazylocals	passed		
 lazyouternames	passed		
 lazyvals	passed		
 legacymatchtypes	passed		

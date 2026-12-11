@@ -176,6 +176,7 @@ jdkurls	passed
 lambdas	passed		
 lastrefusals	typer refused	ambiguous implicit conversions	imports scala.scalanative; dotty rejects it (E008)
 lazycaptures	passed		
+lazylocals	passed		
 lazyouternames	passed		
 lazyvals	passed		
 legacymatchtypes	passed		

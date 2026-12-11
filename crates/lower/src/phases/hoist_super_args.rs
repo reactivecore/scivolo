@@ -271,10 +271,9 @@ fn hoist(l: &mut Lower, h: &mut Hoister, arg: TNodeId, lifted: &[SymbolId], span
             let tpe = type_ref(l.u, params[i]);
             let node = l.tpd.get_mut(t);
             (node.sym, node.tpe) = (Some(params[i]), Some(tpe));
-        } else if defined.contains(&s) && l.u.symbol(s).owner.is_none_or(|o| !defined.contains(&o)) {
-            l.u.set_owner(s, m);
         }
     }
+    super::reown::reown_outermost(l, &defined, m);
     let ctor_at = l.tpd.span(constr);
     l.coords.insert(m, ctor_at);
     if let Some(ctor) = l.tpd.sym(constr) {
