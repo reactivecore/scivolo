@@ -124,7 +124,9 @@ impl Gen<'_, '_> {
                 self.gen_cast_to_nothing(value, from)
             }
             _ if null_conforms || (subtype && (reference(&f) || f == Type::Null)) => value,
-            _ if (reference(&f) || f == Type::Null) && reference(&ty) => {
+            _ if (reference(&f) || f == Type::Null || f == Type::Unit && erased_from != Erased::Nothing)
+                && reference(&ty) =>
+            {
                 self.emit(Op::As { ty: to, obj: value })
             }
             _ if ty == Type::Null && reference(&f) => {

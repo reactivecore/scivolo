@@ -15,7 +15,7 @@ trait ReflectDeclarations extends reflectModule { self: reflect.type =>
       def declaredTypes: List[Symbol] = declared(self, "types", "")
       def declaredType(name: String): List[Symbol] = declared(self, "types", name)
       def memberTypes: List[Symbol] = declared(self, "types", "")
-      def memberType(name: String): Symbol = self.typeMember(name)
+      def memberType(name: String): Symbol = first(declared(self, "memberType", name))
       def declarations: List[Symbol] = declared(self, "all", "")
       def typeMember(name: String): Symbol = {
         ReflectOps.run("typeMember", Array(ReflectOps.id(self)), name)

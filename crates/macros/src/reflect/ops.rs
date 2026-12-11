@@ -45,7 +45,7 @@ ops! {
     "warningAt" => warning_at(file: Num, start: Num, end: Num, message: Name) -> Fallible<()>;
     // type members
     "typeMembers" => type_members(s: Sym) -> Fallible<Vec<SymbolId>>;
-    "fieldMembers" => field_members(s: Sym, name: Name) -> Fallible<Vec<SymbolId>>;
+    "fieldMembers" => field_members(s: Sym, name: Name) -> Fallible<Vec<Seen>>;
     "isAliasType" => is_alias_type(s: Sym) -> bool;
     "requiredModule" => required_module(name: Name) -> Fallible<Seen>;
     // copies
@@ -101,12 +101,12 @@ ops! {
     "applied" => applied(tpt: Tree, args: Rest<Tree>) -> TNodeId;
     "typeBoundsTree" => type_bounds_tree(lo: Tree, hi: Tree) -> TNodeId;
     "this" => this(cls: Sym) -> Fallible<TNodeId>;
-    "fieldMember" => field_member(cls: Sym, name: Name) -> Fallible<Option<SymbolId>>;
+    "fieldMember" => field_member(cls: Sym, name: Name) -> Fallible<Option<Seen>>;
     "overridingSymbol" => overriding_symbol(m: Sym, cls: Sym) -> Fallible<Option<SymbolId>>;
     "allOverriddenSymbols" => all_overridden_symbols(m: Sym) -> Fallible<Vec<SymbolId>>;
     "new" => new_(tpt: Tree) -> TNodeId;
     // declarations
-    "declared" => declared(s: Sym, what: Name) -> Fallible<Vec<SymbolId>>;
+    "declared" => declared(s: Sym, what: Name) -> Fallible<Vec<Seen>>;
     "requiredClass" => required_class(name: Name) -> Fallible<SymbolId>;
     "requiredMethod" => required_method(name: Name) -> Fallible<Seen>;
     "requiredPackage" => required_package_value(name: Name) -> Fallible<Seen>;
