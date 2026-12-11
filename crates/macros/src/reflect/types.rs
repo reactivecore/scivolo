@@ -63,10 +63,10 @@ impl Host {
 
     /// Determines whether `a <:< b`, a repeated argument type `<repeated>[T]` below `Seq[T]` (the
     /// parent dotty's `RepeatedParamClass` has); refused where `decided` refuses a `false` and as
-    /// `completed_in` refuses.
+    /// `completed_parts` refuses.
     pub fn is_subtype(&mut self, a: TypeId, b: TypeId) -> Fallible<bool> {
-        self.completed_in(a)?;
-        self.completed_in(b)?;
+        self.completed_parts(a)?;
+        self.completed_parts(b)?;
         let seq = self.u.from_repeated(a);
         let holds =
             self.u.is_subtype_in(a, b, &mut NoVars) || seq != a && self.u.is_subtype_in(seq, b, &mut NoVars);
@@ -75,8 +75,8 @@ impl Host {
 
     /// Determines whether `a =:= b`, refused as `is_subtype` refuses.
     pub fn is_same_type(&mut self, a: TypeId, b: TypeId) -> Fallible<bool> {
-        self.completed_in(a)?;
-        self.completed_in(b)?;
+        self.completed_parts(a)?;
+        self.completed_parts(b)?;
         let holds = self.u.is_same_type_in(a, b, &mut NoVars);
         self.decided(holds, [a, b])
     }

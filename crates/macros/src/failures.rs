@@ -1,6 +1,7 @@
 //! What an expansion that the VM ended with an exception or a missing class reports.
 
 use super::VmMacros;
+use crate::reflect::COMPLETING;
 use typer::inlining::{MacroError, MacroRefusal, Reports};
 use vm::{Thrown, VmError};
 
@@ -29,10 +30,14 @@ impl VmMacros<'_> {
 }
 
 /// Builds the error dotty reports for exception `thrown`, after the macro's `warnings`; a refusal
-/// for the VM's `InternalError` of what it does not support and for a `StackOverflowError`.
+/// for the VM's `InternalError` of what it does not support, for a `StackOverflowError` and for
+/// a `CyclicReference`, also as a cause or suppressed exception.
 pub fn failure(thrown: &Thrown, warnings: Reports) -> MacroError {
     let class = thrown.classes.first().map_or("", String::as_str);
     let message = thrown.header.split_once(": ").map_or("", |(_, m)| m);
+    if cyclic(thrown) {
+        return MacroError::Unsupported(COMPLETING.into());
+    }
     if class == STACK_OVERFLOW {
         return MacroError::Unsupported(MacroRefusal::gap("a macro implementation that overflows the stack"));
     }
@@ -49,4 +54,11 @@ pub fn failure(thrown: &Thrown, warnings: Reports) -> MacroError {
         msg.push_str(&format!("\n    {}.{}({at})", f.class, f.method));
     }
     MacroError::Failed(warnings, msg)
+}
+
+/// Determines whether `thrown`, its cause or a suppressed exception is a `CyclicReference`.
+fn cyclic(thrown: &Thrown) -> bool {
+    thrown.classes.iter().any(|c| c == vm::CYCLIC)
+        || thrown.cause.as_deref().is_some_and(cyclic)
+        || thrown.suppressed.iter().any(cyclic)
 }
