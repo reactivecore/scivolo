@@ -9,7 +9,7 @@ use super::decode::{Args, Decode, Num, symbol};
 use super::encode::Encode;
 use super::{Fallible, Refusal};
 use crate::host::Host;
-use tasty::tags::LAZY;
+use tasty::tags::{LAZY, STABLE};
 use tasty::{Kind, SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree as T};
 use vm::Reflected;
@@ -31,9 +31,6 @@ const MEMBER_OPS: [&str; 7] = [
     "methodMembers",
 ];
 
-/// The flag bit of `StableRealizable`.
-const STABLE_REALIZABLE: u32 = 32;
-
 /// A symbol as `quotes.reflect` sees it: a package's value or any symbol.
 #[derive(Clone, Copy)]
 pub struct Seen {
@@ -49,10 +46,18 @@ impl Decode for Seen {
     }
 }
 
+/// Numbers `s` for the overlay; refused for a symbol whose number has bit `PACKAGE_VALUE`.
+pub fn number(s: SymbolId) -> Fallible<i32> {
+    match s.0 < PACKAGE_VALUE as u32 {
+        true => Ok(s.0 as i32),
+        false => Err(Refusal::gap("a quotes.reflect symbol numbered 2^30 or above")),
+    }
+}
+
 impl Encode for Seen {
     fn put(self, h: &mut Host, out: &mut Reflected) -> Fallible<()> {
         let value = if self.package_value { PACKAGE_VALUE } else { 0 };
-        (self.sym.0 as i32 | value).put(h, out)
+        (number(self.sym)? | value).put(h, out)
     }
 }
 
@@ -96,7 +101,7 @@ impl Host {
     pub fn seen_flags(&mut self, s: Seen) -> u64 {
         let flags = self.flags(s.sym);
         match s.package_value && !self.is_root_package(s.sym) {
-            true => flags | 1 << LAZY | 1 << STABLE_REALIZABLE,
+            true => flags | 1 << LAZY | 1 << STABLE,
             false => flags,
         }
     }

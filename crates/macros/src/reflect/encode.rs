@@ -2,6 +2,7 @@
 
 use super::Fallible;
 use super::decode::Expr;
+use super::package_values::number;
 use crate::host::Host;
 use crate::show_code::printed::Printed;
 use tasty::{SymbolId, TypeId};
@@ -77,13 +78,13 @@ impl Encode for Printed {
 
 impl Encode for SymbolId {
     fn put(self, h: &mut Host, out: &mut Reflected) -> Fallible<()> {
-        (self.0 as i32).put(h, out)
+        number(self)?.put(h, out)
     }
 }
 
 impl Encode for Option<SymbolId> {
     fn put(self, h: &mut Host, out: &mut Reflected) -> Fallible<()> {
-        self.map_or(-1, |s| s.0 as i32).put(h, out)
+        self.map_or(Ok(-1), number)?.put(h, out)
     }
 }
 
