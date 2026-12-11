@@ -21,6 +21,7 @@ macro_rules! ops {
                 if let Some(answer) = self.on_class_term_ref(op, args) {
                     return answer;
                 }
+                self.refuse_package_members(op, args)?;
                 let mut args = Args::new(args, text);
                 let mut out = (Vec::new(), None);
                 match op {
@@ -106,7 +107,7 @@ ops! {
     "allOverriddenSymbols" => all_overridden_symbols(m: Sym) -> Fallible<Vec<SymbolId>>;
     "new" => new_(tpt: Tree) -> TNodeId;
     // declarations
-    "declared" => seen_declared(s: Sym, what: Name) -> Fallible<Vec<SymbolId>>;
+    "declared" => declared(s: Sym, what: Name) -> Fallible<Vec<SymbolId>>;
     "requiredClass" => required_class(name: Name) -> Fallible<SymbolId>;
     "requiredMethod" => required_method(name: Name) -> Fallible<SymbolId>;
     "requiredPackage" => required_package_value(name: Name) -> Fallible<Seen>;
