@@ -373,6 +373,7 @@ uniquenames	passed
 unitarrays	wrong output as dotty		
 unitcases	passed		
 unitfields	wrong output as dotty		
+unittypetests	wrong output as dotty		
 universaljoins	wrong output as dotty		
 unsafelazy	passed		
 usercopy	passed		

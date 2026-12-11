@@ -138,6 +138,7 @@ fn is_instance_of(
         }
         Erased::Null if erased_type(l, expr) == Erased::Null => None,
         Erased::Unit if in_match && boxed_unit_conforms(l, &test) => return Ok(constant(l, expr, true)),
+        Erased::Unit => Some(Erased::Unit),
         _ => return unsupported(span, "type tests of primitive values or of null"),
     };
     let expr_tpe = l.tpd.tpe(expr);

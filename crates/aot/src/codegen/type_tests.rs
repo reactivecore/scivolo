@@ -10,9 +10,10 @@ use nir::{TypeId, ValId};
 
 impl FnBuilder<'_, '_> {
     /// `obj as ty`: `obj` if it is null or an instance of `ty`, else a thrown ClassCastException;
-    /// unchecked when the static class of `obj` is a subclass of `ty`.
+    /// unchecked when the static class of `obj` is a subclass of `ty`; `unit` as the `BoxedUnit`
+    /// instance.
     pub fn cast(&mut self, obj: ValId, ty: TypeId) -> R<Value> {
-        let o = self.val(obj)?;
+        let o = self.arg_of(obj, ty)?;
         let Some(cls) = self.reach.class_of_type(ty)? else { return Ok(o) };
         let from = self.class_of_val(obj).ok().flatten();
         if from.is_some_and(|f| self.reach.classes.get(f).ancestors.contains(&cls)) {
