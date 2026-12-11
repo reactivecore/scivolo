@@ -23,10 +23,16 @@ impl Host {
         Ok(self.sorted_members(found, &order))
     }
 
-    /// The fields of `s`, named `name` if it is not empty.
-    pub fn field_members(&mut self, s: SymbolId, name: String) -> Fallible<Vec<SymbolId>> {
+    /// The fields of `s`, named `name` if it is not empty; of a package `package_field_member`'s
+    /// for a name, refused for none.
+    pub fn field_members(&mut self, s: SymbolId, name: String) -> Fallible<Vec<Seen>> {
+        if self.u.symbol(s).kind == Kind::Package && !name.is_empty() {
+            self.completed(s)?;
+            return Ok(self.package_field_member(s, &name)?.into_iter().collect());
+        }
         let name = (!name.is_empty()).then_some(name.as_str());
-        self.members(s, |k| k.is_term() && k != Kind::Def, name)
+        let fields = self.members(s, |k| k.is_term() && k != Kind::Def, name)?;
+        Ok(fields.into_iter().map(|sym| Seen { sym, package_value: false }).collect())
     }
 
     pub fn is_alias_type(&mut self, s: SymbolId) -> bool {

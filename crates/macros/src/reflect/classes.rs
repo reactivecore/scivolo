@@ -2,6 +2,7 @@
 //   compiler/src/scala/quoted/runtime/impl/QuotesImpl.scala
 //! The classes macros make: `Symbol.newClass`, `ClassDef.apply`, `TypeIdent` and `New`.
 
+use super::package_values::Seen;
 use super::{Fallible, unsupported};
 use crate::host::Host;
 use names::nme;
@@ -99,10 +100,13 @@ impl Host {
 
     /// Finds the field named `name` of class `s`, or of the class of term `s`'s type (dotty's
     /// `fieldMember` on the members of `s.namedType`, as for a parameter `in: A` of value class
-    /// `A`); none for other symbols; refused as `completed` refuses.
-    pub fn field_member(&mut self, s: SymbolId, name: String) -> Fallible<Option<SymbolId>> {
+    /// `A`), as `package_field_member` of a package; none for other symbols; refused as
+    /// `completed` refuses.
+    pub fn field_member(&mut self, s: SymbolId, name: String) -> Fallible<Option<Seen>> {
         self.completed(s)?;
-        self.not_package(s)?;
+        if self.u.symbol(s).kind == Kind::Package {
+            return self.package_field_member(s, &name);
+        }
         let class = match self.u.is_class(s) {
             true => Some(s),
             false if self.u.symbol(s).kind.is_term() => {
@@ -113,7 +117,8 @@ impl Host {
             false => None,
         };
         let fields = class.map(|c| self.u.member_where(c, &name, |u, m| u.symbol(m).kind == Kind::Val));
-        Ok(fields.unwrap_or_default().first().copied())
+        let field = fields.unwrap_or_default().first().copied();
+        Ok(field.map(|sym| Seen { sym, package_value: false }))
     }
 
     /// The declaration of `cls` that overrides method `m`; refused as `completed` refuses where
