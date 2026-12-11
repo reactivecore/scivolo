@@ -57,7 +57,9 @@ impl Host {
     /// `Symbol.typeMembers`: by base class in the order of `sortedParents`, the type parameters
     /// of each first in their order, then the others by name; a member is left out when one of
     /// a class earlier in the linearization has its name or it is private to another class.
+    /// Refused as `completed` refuses.
     fn members(&mut self, s: SymbolId, of: fn(Kind) -> bool, name: Option<&str>) -> Fallible<Vec<SymbolId>> {
+        self.completed(s)?;
         if !self.u.is_class(s) {
             return match self.u.symbol(s).kind.is_type() {
                 true => unsupported("the members of a type that is no class"),

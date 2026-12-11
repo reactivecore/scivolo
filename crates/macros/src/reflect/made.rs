@@ -72,12 +72,16 @@ impl Host {
         Ok(self.tpd.node(T::Bind { name, body: pattern }, self.expansion, Some(tpe), Some(s)))
     }
 
+    /// `ValDef(s, rhs)`, refused as `completed` refuses.
     pub fn val_def(&mut self, s: SymbolId, rhs: Option<TNodeId>) -> Fallible<TNodeId> {
+        self.completed(s)?;
         self.reflect().val_def(s, rhs)
     }
 
-    /// The number of clauses of method `s`, their sizes and references to the parameters.
+    /// The number of clauses of method `s`, their sizes and references to the parameters;
+    /// refused as `completed` refuses.
     pub fn def_params(&mut self, s: SymbolId) -> Fallible<Vec<i32>> {
+        self.completed(s)?;
         let params = self.method_params(s)?;
         let mut answer = vec![params.len() as i32];
         answer.extend(params.iter().map(|c| c.len() as i32));
@@ -95,7 +99,9 @@ impl Host {
         Ok(answer)
     }
 
+    /// `DefDef(s, rhs)`, refused as `completed` refuses.
     pub fn def_def(&mut self, s: SymbolId, rhs: Option<TNodeId>) -> Fallible<TNodeId> {
+        self.completed(s)?;
         let params = self.method_params(s)?;
         self.reflect().def_def(s, &params, rhs)
     }

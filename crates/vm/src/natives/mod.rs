@@ -28,7 +28,7 @@ pub use ffi::{
 };
 pub use output::Written;
 pub use parking::ParkedMacro;
-pub use quotes::{Expansions, Hole, MacroArg, QuoteHost, Reflected};
+pub use quotes::{CYCLIC, Expansions, Hole, MacroArg, QuoteHost, Reflected};
 pub use resources::{Resources, embedded_content, embedded_resources};
 pub use runtime::{THREAD_INFO_INITIALIZED, thread_info};
 pub use services::{constructible, is_load, provider_error, provider_names};

@@ -1,7 +1,7 @@
 //! The host as the VM's natives of `QuoteHost` reach it.
 
 use super::{Expr, Host, Unpickled};
-use crate::reflect::Fallible;
+use crate::reflect::{COMPLETING, Fallible};
 use typer::Refusal;
 use typer::inlining::MacroRefusal;
 use typer::unpickle::{Quote, QuotedType, quote, quoted_type};
@@ -68,6 +68,10 @@ impl vm::QuoteHost for Host {
 
     fn wants_answer(&self) -> bool {
         self.typer.wanted.is_some()
+    }
+
+    fn cyclic(&self, what: &str) -> bool {
+        what == COMPLETING.text
     }
 
     fn refuse(&mut self, what: &str) {

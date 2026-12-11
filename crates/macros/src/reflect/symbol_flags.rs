@@ -5,6 +5,7 @@
 //! `Package`, `Param` and `AbsOverride`, bit 50 for `JavaDefined`, bit 51 for `Scala2x` and bit
 //! 53 for `Deferred`.
 
+use super::Fallible;
 use super::symbols::METHOD;
 use crate::host::Host;
 use tasty::tags::{ABSTRACT, FINAL, LAZY, OBJECT, OPAQUE, OVERRIDE, PROTECTED, PROTECTEDqualified};
@@ -50,11 +51,13 @@ impl Host {
     }
 
     /// Determines whether `flags` gives all of dotty's flags of `s`: those of a method of a Java
-    /// class read from a class file, which has neither `NoInits` nor `StableRealizable`.
-    pub fn flags_known(&mut self, s: SymbolId) -> bool {
+    /// class read from a class file, which has neither `NoInits` nor `StableRealizable`. Only
+    /// `Symbol.flags` asks, so it refuses as `completed` does.
+    pub fn flags_known(&mut self, s: SymbolId) -> Fallible<bool> {
+        self.completed(s)?;
         let sym = self.u.symbol(s);
-        let Some(owner) = sym.owner.filter(|_| sym.kind == Kind::Def) else { return false };
-        self.u.is_from_classfile(owner) && !self.u.symbol(owner).flags.has(OBJECT)
+        let Some(owner) = sym.owner.filter(|_| sym.kind == Kind::Def) else { return Ok(false) };
+        Ok(self.u.is_from_classfile(owner) && !self.u.symbol(owner).flags.has(OBJECT))
     }
 
     /// Whether `s` is a value or method member of a class without a definition, but for a

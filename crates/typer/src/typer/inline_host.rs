@@ -85,6 +85,17 @@ impl Host for Typer<'_> {
         self.files.cfgs.get(Typer::file_of(self, at)).is_some_and(|c| c.check_macros)
     }
 
+    fn completing(&self) -> Vec<SymbolId> {
+        let term = |t| {
+            matches!(self.ast.tree(t), syntax::ast::Tree::ValDef { .. } | syntax::ast::Tree::DefDef { .. })
+        };
+        let completing = self.syms.completions.iter().filter_map(|(&s, c)| match *c {
+            crate::symbols::Completion::Completing(t) if term(t) => Some(s),
+            _ => None,
+        });
+        completing.collect()
+    }
+
     fn call_ctx(&self, call: TNodeId) -> Option<Ctx> {
         self.inline_ctxs.get(&call).copied()
     }
