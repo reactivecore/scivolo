@@ -1,5 +1,6 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/scala/quoted/runtime/impl/QuotesImpl.scala
+//   compiler/src/dotty/tools/dotc/core/Annotations.scala
 //! The definitions of `quotes.reflect`: the annotations and trees of symbols, the bodies of
 //! classes and the clauses of methods.
 
@@ -11,8 +12,8 @@ use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree as T};
 
 impl Host {
-    /// The annotations of `s`, those of class `cls` if given; a member of a Java source has those
-    /// the typer kept; `Any` and `Object` have none.
+    /// The annotations of `s`, those of a subclass of `cls` if given (dotty's `Annotation.matches`);
+    /// a member of a Java source has those the typer kept; `Any` and `Object` have none.
     pub fn annotations(&mut self, s: SymbolId, cls: Option<SymbolId>) -> Fallible<Vec<TNodeId>> {
         let java = self.u.is_java_defined(s).then(|| self.typer.annotations.get(&s).cloned()).flatten();
         let mut trees = match (java, self.definition(s)) {
@@ -33,7 +34,11 @@ impl Host {
             }
         };
         if let Some(cls) = cls {
-            trees.retain(|&t| self.u.class_symbol(self.tpd.tpe(t)) == Some(cls));
+            let any = self.u.defn().any;
+            trees.retain(|&t| {
+                let c = self.u.class_symbol(self.tpd.tpe(t));
+                cls != any && c.is_some_and(|c| self.u.derives_from(c, cls))
+            });
         }
         Ok(trees)
     }

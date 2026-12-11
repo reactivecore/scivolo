@@ -256,3 +256,18 @@ fn required_module_finds_an_object_in_an_object() {
     let (stdout, stderr) = run_script("required_modules", REQUIRED_MODULES);
     assert_eq!(stdout, "probe.Holder$.Inner\nscala.collection.immutable.List\n", "{stderr}");
 }
+
+const SUB_ANNOTATIONS: &str = "import macrolib.{SubAnnotations, baseMark, subMark}
+case class C(@subMark a: Int, @baseMark b: Int, c: Int)
+@main def run(): Unit =
+  println(SubAnnotations.marked[C])
+";
+
+#[test]
+fn get_annotation_finds_an_annotation_of_a_subclass() {
+    if libs_missing() {
+        return;
+    }
+    let (stdout, stderr) = run_script("sub_annotations", SUB_ANNOTATIONS);
+    assert_eq!(stdout, "List(a, b)\n", "{stderr}");
+}

@@ -920,3 +920,19 @@ object Modules:
     import quotes.reflect.*
     val module = Symbol.requiredModule(path.valueOrAbort)
     Expr(module.fullName)
+
+/** An annotation a macro asks for by its base class. */
+class baseMark extends scala.annotation.StaticAnnotation
+
+/** An annotation of a subclass of `baseMark`. */
+class subMark extends baseMark
+
+object SubAnnotations:
+  /** The parameters of the constructor of `T` with an annotation of class `baseMark` or a subclass. */
+  inline def marked[T]: List[String] = ${ markedImpl[T] }
+
+  def markedImpl[T: Type](using Quotes): Expr[List[String]] =
+    import quotes.reflect.*
+    val base = TypeRepr.of[baseMark].typeSymbol
+    val params = TypeRepr.of[T].typeSymbol.primaryConstructor.paramSymss.flatten
+    Expr(params.filter(p => p.hasAnnotation(base) && p.getAnnotation(base).isDefined).map(_.name))
