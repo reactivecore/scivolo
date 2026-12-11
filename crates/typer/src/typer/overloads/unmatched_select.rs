@@ -7,55 +7,80 @@ use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use crate::typer::implicits::Goal;
 use crate::typer::refusal_errors::NO_MATCHING_OVERLOAD;
-use crate::typer::{Pt, Typer};
+use crate::typer::{Pt, Refusal, Typer};
 use names::nme;
 use syntax::ast::NodeId;
 use tasty::{SymbolId, TypeId};
 
 impl Typer<'_> {
     /// Reports `NoMatchingOverload` for selection `id` from `qual` of methods `syms`, members of
-    /// `prefix` named `name`, none of which takes the arguments of `pt`, as `new A().f(true)`
-    /// among `def f(x: Int)` and `def f(x: String)`, and returns an error tree: dotty's text where
-    /// `overload_error` shows it, else a plain one (dotty's `adaptOverloaded` once
-    /// `tryInsertImplicitOnQualifier` finds nothing). `None`, the refusal kept, where dotty may
-    /// type the call otherwise: an extension method `name` is visible, an implicit conversion or
-    /// a given extension method gives `qual` a member `name`, that search is refused, `qual`'s type
-    /// has type variables, or a later argument clause, the arguments' tuple or a value's `apply`
-    /// may decide the alternative; also for an extractor's `unapply` or `unapplySeq` (dotty's
-    /// `typedUnApply`).
+    /// `prefix` named `name`, none of which takes the arguments of `pt` (refusal `what`), as
+    /// `new A().f(true)` among `def f(x: Int)` and `def f(x: String)`, and returns an error tree:
+    /// dotty's text where `overload_error` shows it, else a plain one (dotty's `adaptOverloaded`
+    /// once `tryInsertImplicitOnQualifier` finds nothing). Refuses where dotty may type the call
+    /// otherwise: an extractor's `unapply` or `unapplySeq` (dotty's `typedUnApply`), or a later
+    /// argument clause, the arguments' tuple or a value's `apply` that may decide the alternative;
+    /// also, without reporting the refusal as dotty's error, where an extension method or an
+    /// implicit conversion may give `qual` a member `name`, as an extension method in the
+    /// companion of `qual`'s class.
     pub fn unmatched_select(
         &mut self,
-        id: NodeId,
-        qual: TNodeId,
+        (id, qual): (NodeId, TNodeId),
         (syms, prefix): (&[SymbolId], TypeId),
         name: &str,
         (pt, ctx): (Pt, Ctx),
-    ) -> Option<TNodeId> {
-        let Pt::Fun(proto) = pt else { return None };
+        what: Refusal,
+    ) -> TNodeId {
+        let Pt::Fun(proto) = pt else { return self.unchosen(id, what, pt) };
         if name == nme::UNAPPLY
             || name == nme::UNAPPLY_SEQ
             || self.unusable_for_inference(pt)
             || !decided(self, proto, syms, false)
-            || viewable(self, qual, name, ctx)
         {
-            return None;
+            return self.unchosen(id, what, pt);
+        }
+        if viewable(self, qual, name, proto, ctx) {
+            return self.refusing_only(|t| t.unchosen(id, what, pt));
         }
 
         let resolution = Resolution { prefix: Some(prefix), pt, ctx, member: None, tupling: true };
         let listed = resolution.overload_error(self, id, syms, None);
-        Some(listed.unwrap_or_else(|| self.error(id, NO_MATCHING_OVERLOAD.message())))
+        listed.unwrap_or_else(|| self.error(id, NO_MATCHING_OVERLOAD.message()))
     }
 }
 
 /// Checks whether a conversion of `qual` or an extension method may stand for its member `name`
-/// (dotty's `tryExtensionOrConversion`): `true` unless `qual`'s type has no type variables, no
-/// extension method `name` is visible and the view search for a member `name` surely finds
-/// nothing.
-fn viewable(t: &mut Typer<'_>, qual: TNodeId, name: &str, ctx: Ctx) -> bool {
+/// called with the arguments of `proto` (dotty's `tryExtensionOrConversion`): `true` unless
+/// `qual`'s type has no type variables and a class, no extension method `name` is visible, no
+/// implicit in `ctx` or in the implicit scope of the qualifier's, an argument's or the expected
+/// result's type may give that class a member `name`, as `double2bigDecimal` for
+/// `1.5f * BigDecimal(2)`, and the view search for a member `name` surely finds nothing.
+fn viewable(t: &mut Typer<'_>, qual: TNodeId, name: &str, proto: usize, ctx: Ctx) -> bool {
     let tpe = t.tpd.tpe(qual);
     if !t.is_fully_defined(tpe) || t.extension_visible(name, ctx) {
         return true;
     }
+    let widened = t.u.widen(tpe);
+    let (Some(q), Some(sites)) = (t.u.class_symbol(widened), view_sites(t, tpe, proto)) else { return true };
+    if sites.into_iter().any(|site| t.may_view_member(q, site, name, None, ctx)) {
+        return true;
+    }
     let (found, clean, _) = t.speculatively(|t| t.viewed(qual, Goal::Member(name), ctx));
     !clean || !matches!(found, Ok(None))
+}
+
+/// Collects the types whose implicit scope dotty's view search for a call of `proto` on a
+/// qualifier of type `qual` covers: the qualifier's, the arguments' and the expected result's
+/// (dotty's `ViewProto` of a `SelectionProto` with a `FunProto`); `None` if an argument is left
+/// untyped, as a function literal.
+fn view_sites(t: &Typer<'_>, qual: TypeId, proto: usize) -> Option<Vec<TypeId>> {
+    let p = &t.protos[proto];
+    let mut sites = vec![qual];
+    for arg in p.typed.as_ref()? {
+        sites.push(t.tpd.tpe((*arg)?));
+    }
+    if let Pt::Type(result) = p.pt {
+        sites.push(result);
+    }
+    Some(sites)
 }

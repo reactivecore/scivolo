@@ -483,6 +483,35 @@ fn type_check_errors_of_unmatched_overloaded_selections() {
     assert_eq!(actual.matches("testing.Error$.apply").count(), 2, "not two errors");
 }
 
+/// Overloaded selections no alternative takes but an extension method or conversion from the
+/// implicit scope of the qualifier, an argument or a given in scope makes apply, which dotty
+/// compiles: extensions in the companion, in a given, in an opaque type's companion and in a
+/// companion's type class instance, and `BigDecimal.double2bigDecimal` for a `Float` receiver.
+const VIEWED_SELECTIONS: &str = "class A { def f(x: Int): Int = 1; def f(x: String): Int = 2 }\n\
+    object A { extension (a: A) def f(x: Boolean): Int = 9 }\n\
+    class C { def f(x: Int): Int = 1; def f(x: String): Int = 2 }\n\
+    given Ops: AnyRef with { extension (c: C) def f(x: Boolean): Int = 6 }\n\
+    object M { opaque type O <: A = A; object O { def apply(): O = new A\n\
+    extension (o: O) def f(x: Char): Int = 10 } }\n\
+    class D { def f(x: Int): Int = 1; def f(x: String): Int = 2 }\n\
+    trait Show[T] { extension (t: T) def f(x: Boolean): Int }\n\
+    object D { given Show[D] with { extension (t: D) def f(x: Boolean): Int = 8 } }\n\
+    object Use { def a = new A().f(true); def c = new C().f(true); def o = M.O().f('c')\n\
+    def d = new D().f(true); def b = 1.5f * BigDecimal(2) }\n";
+
+#[test]
+fn viewed_overloaded_selections_are_not_listed() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", VIEWED_SELECTIONS), &[], false, false);
+    assert!(!actual.contains("overloaded alternatives"), "a false NoMatchingOverload: {actual}");
+}
+
 /// Mismatches against `T => T` and `Box[T, T]` of an open `T <: AnyVal`, which dotty reports with
 /// the bounds of `T` by the variance of each occurrence, `Nothing => AnyVal`.
 const MIXED_VARIANCE: &str = "object O { def m[T <: AnyVal](f: T => T): Int = 0\n\
@@ -570,11 +599,11 @@ fn with_inline_lib(code: &str, inlined: bool) -> Option<String> {
     Some(actual)
 }
 
-/// Code we refuse, an overloaded method applied through a selection to arguments no alternative
-/// takes, in `typeCheckErrors` called by inline library method `errorCount`, as scalatest's
+/// Code we refuse, an overloaded method of unary alternatives applied through a selection to two
+/// arguments none takes, in `typeCheckErrors` called by inline library method `errorCount`, as scalatest's
 /// `assertTypeError` calls it.
 const REFUSED_IN_LIBRARY_CHECK: &str = "object O { def f(i: Int) = 1; def f(s: String) = 2 }\n\
-    object B { def e = inl.Checks.errorCount(\"O.f(true)\") }\n";
+    object B { def e = inl.Checks.errorCount(\"O.f(1, 2)\") }\n";
 
 #[test]
 fn refusal_in_type_checks_code_of_a_library_method_lies_at_the_call() {
@@ -637,7 +666,7 @@ fn type_check_errors_of_a_method_without_parameters_beside_an_unrelated_implicit
 
 /// Code we refuse in the completion of a value defined in the code of `typeChecks`.
 const REFUSED_IN_CHECKED_COMPLETION: &str = "object O { def f(i: Int) = 1; def f(s: String) = 2 }\n\
-    object B { def c = scala.compiletime.testing.typeChecks(\"object P { val x = O.f(true) }\") }\n";
+    object B { def c = scala.compiletime.testing.typeChecks(\"object P { val x = O.f(1, 2) }\") }\n";
 
 #[test]
 fn refusal_in_a_completion_of_type_checks_code_lies_at_the_call() {

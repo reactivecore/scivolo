@@ -12,7 +12,7 @@ use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, TName, Tree as S};
-use tasty::{SymbolId, Type};
+use tasty::SymbolId;
 
 impl Typer<'_> {
     pub fn typed_select(&mut self, id: NodeId, qualifier: NodeId, name: TName, pt: Pt, ctx: Ctx) -> TNodeId {
@@ -231,8 +231,7 @@ impl Typer<'_> {
             Chosen::Unchosen(e)
                 if matches!(e.what, NO_APPLICABLE | NO_SIZE) && !(converted || widened || tupled) =>
             {
-                let listed = self.unmatched_select(id, qual, (&syms, qual_tpe), &text, (pt, ctx));
-                return listed.unwrap_or_else(|| self.unchosen(id, e.what, pt));
+                return self.unmatched_select((id, qual), (&syms, qual_tpe), &text, (pt, ctx), e.what);
             }
             Chosen::Unchosen(e) => return self.unchosen(id, e.what, pt),
             Chosen::Viewed => return self.typed_select(id, qualifier, name, pt, ctx),
@@ -295,13 +294,5 @@ impl Typer<'_> {
         self.fold_select(select, &text);
         self.check_array_select(select, qual_tpe, sym);
         select
-    }
-
-    /// Whether `tree` has a method type, so that `tree.apply(args)` is `tree(args)` (dotty's
-    /// `trySimplifyApply`).
-    fn is_unapplied_method(&mut self, tree: TNodeId) -> bool {
-        let tpe = self.tpd.tpe(tree);
-        let info = self.method_info(tpe).unwrap_or(tpe);
-        matches!(self.u.ty(info), Type::Method { .. })
     }
 }
