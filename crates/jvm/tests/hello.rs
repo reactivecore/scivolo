@@ -319,16 +319,19 @@ package pqn:
   trait Base:
     class CIn
   class Sub extends Base
+  case class CC(i: Int)
 "#;
 
 /// A package answers as dotty (#843) the constructor proxy of a class of its package object as
 /// `fieldMember`, no object class of a package object or of the unit as `typeMember("O$")`; a
-/// class answers the constructor proxy of an inherited member class as `fieldMember`.
+/// class answers the constructor proxy of an inherited member class and a case class parameter
+/// as `fieldMember`.
 #[test]
 fn package_object_and_unit_members_are_dotty_s() {
     let use_ = "package uq:\n  object UObj\n\nobject U:\n  def main(args: Array[String]): Unit =\n    \
                 println(List(pq.M.one(\"pqo\", \"field\", \"PC\"), pq.M.one(\"pqo\", \"type\", \"PO$\"),\n      \
-                pq.M.one(\"uq\", \"type\", \"UObj$\"), pq.M.field[pqn.Sub](\"CIn\")).mkString(\" | \"))\n";
+                pq.M.one(\"uq\", \"type\", \"UObj$\"), pq.M.field[pqn.Sub](\"CIn\"), pq.M.field[pqn.CC](\"i\"))\n      \
+                .mkString(\" | \"))\n";
     let sources = written("pkgobjmembers-src", &[("M.scala", PACKAGE_MEMBERS_LIB), ("U.scala", use_)]);
     let (lib_out, compiled) = compile("pkgobjmembers-lib", &sources[0]);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
@@ -342,7 +345,7 @@ fn package_object_and_unit_members_are_dotty_s() {
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
     let classpath = format!("{}:{}:{}", out.display(), lib_out.display(), library.display());
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "U"]).output();
-    let expected = "object PC@pqo.package$ | none | none | object CIn@pqn.Base\n";
+    let expected = "object PC@pqo.package$ | none | none | object CIn@pqn.Base | val i@pqn.CC\n";
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
 }
 

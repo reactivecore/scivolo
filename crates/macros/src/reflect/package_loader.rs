@@ -10,11 +10,13 @@ use tasty::tags::EXPORTED;
 
 /// The refusal of a package member that dotty's package loader enters for a file of the class
 /// path without a definition, as the object of a trait without a companion.
-pub const ABSENT: Refusal = Refusal::gap("a package member dotty enters for a class file without a definition");
+pub const ABSENT: Refusal =
+    Refusal::gap("a package member dotty enters for a class file without a definition");
 
 /// The refusal of the method dotty enters for the constructor proxy of a class a package object
 /// exports.
-const EXPORTED_PROXY: Refusal = Refusal::gap("the constructor proxy forwarder of a class a package object exports");
+const EXPORTED_PROXY: Refusal =
+    Refusal::gap("the constructor proxy forwarder of a class a package object exports");
 
 impl Host {
     /// Finds what dotty's package loader has for name `name` of package `pkg`, which declares

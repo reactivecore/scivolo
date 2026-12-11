@@ -117,7 +117,8 @@ impl Host {
             false => None,
         };
         let Some(c) = class else { return Ok(None) };
-        let fields = self.u.member_where(c, &name, |u, m| u.symbol(m).kind == Kind::Val);
+        let fields =
+            self.u.member_where(c, &name, |u, m| matches!(u.symbol(m).kind, Kind::Val | Kind::Param));
         let field = match fields.first() {
             Some(&f) => Some(f),
             None => {
