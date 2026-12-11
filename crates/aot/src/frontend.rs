@@ -58,8 +58,12 @@ pub fn read(paths: &[PathBuf], root: Option<&Path>) -> R<Unit> {
 
 /// The NIR directory of `unit`, typed against `image` of the library jars `jars`, and its main
 /// classes, compiled unless cached. A compile goes to a directory of its own, renamed into
-/// place when complete.
+/// place when complete. Warns that `-Xsemanticdb` writes nothing without `-d`.
 pub fn compile(unit: &Unit, jars: &[PathBuf], image: &'static Image) -> R<(PathBuf, Vec<String>)> {
+    let options: Vec<&str> = unit.options.iter().map(String::as_str).collect();
+    if matches!(typer::semanticdb::Settings::extract(&options), Ok((Some(_), _))) {
+        eprintln!("warning: scivolo-aot writes SemanticDB files only with -d; -Xsemanticdb is ignored");
+    }
     let units = cache_dir().join("aot-units");
     let dir = units.join(format!("{:016x}", key(unit, jars)));
     cache::touch(&dir);
@@ -151,7 +155,7 @@ fn build(unit: &Unit, image: &'static Image, classes: &Path, semanticdb: bool) -
     }
     let mains = lower::output::write_nir(files, classes)?;
     if let Some(settings) = semanticdb {
-        typer::semanticdb::write(&unit.files, (found, &warnings), settings, classes)?;
+        typer::semanticdb::write(&unit.files, &[], (found, &warnings), settings, classes)?;
     }
     Ok(mains)
 }

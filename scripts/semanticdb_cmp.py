@@ -24,13 +24,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+from dotty_js import SCALAJS_CLI
 from versions import NATIVE, SCALA, SCALAJS
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "tmp/semanticdb"
 OURS = {name: ROOT / "target/release" / f"scivolo-{binary}"
         for name, binary in [("jvm", "jvm"), ("js", "js"), ("native", "aot")]}
-PLATFORM = {"jvm": [], "js": ["--js", "--js-version", SCALAJS, "--js-cli-version", "1.22.0"],
+PLATFORM = {"jvm": [], "js": ["--js", "--js-version", SCALAJS, "--js-cli-version", SCALAJS_CLI],
             "native": ["--native", "--native-version", NATIVE]}
 EXPECTED = ROOT / "tests/semanticdb/expected"
 METAP = ["coursier", "launch", "org.scalameta:semanticdb-metap_2.13.18:4.15.2", "-M", "scala.meta.cli.Metap", "--"]
@@ -66,7 +67,8 @@ def ours(i, source, target, text, platform):
     if platform == "native":
         directives = WORK / platform / "options" / str(i) / "Options.scala"
         directives.parent.mkdir(parents=True, exist_ok=True)
-        directives.write_text(f"//> using options {' '.join(options(target, text))}\n")
+        quoted = " ".join('"' + o + '"' for o in options(target, text))
+        directives.write_text(f"//> using options {quoted}\n")
         sources = [source, str(directives)]
     else:
         cmd += [f"--scalac-option={o}" for o in options(target, text)]

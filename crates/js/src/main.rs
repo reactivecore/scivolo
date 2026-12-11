@@ -100,8 +100,10 @@ fn main() {
     if !failed || leave_out_refused {
         write(&out, &unit);
         if let Some(settings) = &checked.semanticdb {
+            let left_out: Vec<&str> = refused.iter().flat_map(|r| r.file.split(", ")).collect();
             let found = (semanticdb, &warnings);
-            typer::semanticdb::write(&sources, found, settings, &out).unwrap_or_else(|e| fail(&e));
+            let written = typer::semanticdb::write(&sources, &left_out, found, settings, &out);
+            written.unwrap_or_else(|e| fail(&e));
         }
     }
     if failed {

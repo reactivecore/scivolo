@@ -117,12 +117,13 @@ pub fn file_path(name: &str, settings: &Settings, out: &Path) -> PathBuf {
     PathBuf::from(path)
 }
 
-/// Writes the SemanticDB file of each of `sources` with its occurrences, the last of `found`
-/// named after it, and its diagnostics among the run's shown `warnings`, as `settings` ask, under
-/// the output directory `out` unless they name a target; none into a jar `out` (dotty's
-/// `ExtractSemanticDB` and `AppendDiagnostics`).
+/// Writes the SemanticDB file of each of `sources` but those named in `left_out` with its
+/// occurrences, the last of `found` named after it, and its diagnostics among the run's shown
+/// `warnings`, as `settings` ask, under the output directory `out` unless they name a target;
+/// none into a jar `out` (dotty's `ExtractSemanticDB` and `AppendDiagnostics`).
 pub fn write(
     sources: &[SourceFile],
+    left_out: &[&str],
     (mut found, warnings): (Vec<Occurrences>, &Diagnostics),
     settings: &Settings,
     out: &Path,
@@ -132,6 +133,9 @@ pub fn write(
     }
     let diagnostics = diagnostics_by_source(warnings, &Sources::new(sources)?);
     for (source, diagnostics) in sources.iter().zip(&diagnostics) {
+        if left_out.contains(&source.name.as_str()) {
+            continue;
+        }
         let last = found.iter().rposition(|o| o.file == source.name);
         let occurrences = last.map(|i| std::mem::take(&mut found[i])).unwrap_or_default();
         let path = file_path(&source.name, settings, out);
