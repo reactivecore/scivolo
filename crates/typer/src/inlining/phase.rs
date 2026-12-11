@@ -75,17 +75,14 @@ impl Inlining<'_> {
         let changed = map_children(self, t, &mut |i, c| match Some(c) == call {
             true => c,
             false => {
-                let left = outside.contains(&c).then(|| i.typer_calls.pop()).flatten();
                 let owner = constr.filter(|_| parents.contains(&c)).unwrap_or(inner);
-                let transformed = i.transform(c, owner).unwrap_or_else(|e| {
+                i.transform_child(c, owner, outside.contains(&c)).unwrap_or_else(|e| {
                     if package && !i.refusals.contains(&e) {
                         i.refusals.push(e);
                     }
                     failed.get_or_insert(e);
                     c
-                });
-                i.typer_calls.extend(left);
-                transformed
+                })
             }
         });
         if call.is_some() {
@@ -107,6 +104,20 @@ impl Inlining<'_> {
             Some(def) => self.inline_call(t, def, owner),
             None => Ok(t),
         }
+    }
+
+    /// Transforms child `c` of a tree, owned by `owner`, outside the innermost `Inlined` tree from
+    /// the typer if `outside`.
+    fn transform_child(
+        &mut self,
+        c: TNodeId,
+        owner: SymbolId,
+        outside: bool,
+    ) -> Result<TNodeId, Unsupported> {
+        let left = if outside { self.typer_calls.pop() } else { None };
+        let transformed = self.transform(c, owner);
+        self.typer_calls.extend(left);
+        transformed
     }
 
     /// The children of `t` walked outside the innermost `Inlined` tree from the typer around them
