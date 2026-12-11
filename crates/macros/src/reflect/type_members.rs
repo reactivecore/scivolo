@@ -43,6 +43,7 @@ impl Host {
     /// Refused as `completed` refuses.
     fn members(&mut self, s: SymbolId, of: fn(Kind) -> bool, name: Option<&str>) -> Fallible<Vec<SymbolId>> {
         self.completed(s)?;
+        self.not_package(s)?;
         if !self.u.is_class(s) {
             return match self.u.symbol(s).kind.is_type() {
                 true => unsupported("the members of a type that is no class"),

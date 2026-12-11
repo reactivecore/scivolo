@@ -16,6 +16,7 @@ impl Host {
     /// (dotty's `typeRef.decls`); refused as `completed` refuses.
     pub fn declared(&mut self, s: SymbolId, what: String) -> Fallible<Vec<SymbolId>> {
         self.completed(s)?;
+        self.not_package(s)?;
         let (what, name) = what.split_once('\0').unwrap_or((&what, ""));
         let class = match self.u.symbol(s).kind.is_type() && !self.u.is_class(s) {
             true => {
@@ -87,6 +88,7 @@ impl Host {
     /// `Symbol.typeMember`, refused as `completed` refuses.
     pub fn type_member(&mut self, s: SymbolId, name: String) -> Fallible<Option<SymbolId>> {
         self.completed(s)?;
+        self.not_package(s)?;
         let found = match self.u.is_class(s) {
             true => self.u.member_where(s, &name, |u, m| u.symbol(m).kind.is_type()),
             false => Vec::new(),
@@ -103,6 +105,14 @@ impl Host {
             objects.into_iter().find(|&d| self.u.is_module(d)).and_then(|m| self.u.module_class(m))?;
         let vals = self.u.decls_named(object, name);
         vals.into_iter().find(|&v| self.u.symbol(v).kind == Kind::Val)
+    }
+
+    /// Refuses `s` if it is a package: the declarations and members of packages are not listed.
+    pub fn not_package(&self, s: SymbolId) -> Fallible<()> {
+        match self.u.symbol(s).kind == Kind::Package {
+            true => Err(Refusal::gap("the declarations or members of a package")),
+            false => Ok(()),
+        }
     }
 
     /// Whether declaration `d` is of kind `what`: a method other than a constructor, a field,

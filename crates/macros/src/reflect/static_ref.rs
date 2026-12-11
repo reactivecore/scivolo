@@ -6,6 +6,7 @@ use super::symbols::local;
 use super::{Fallible, Refusal};
 use crate::host::Host;
 use names::nme;
+use tasty::tags::PRIVATE;
 use tasty::{Flags, Kind, SymbolId};
 
 /// What a `Symbol.required*` lookup asks for.
@@ -19,6 +20,12 @@ pub enum Required {
 /// The refusal of a path naming no member where dotty answers a stub symbol.
 const STUB: Refusal = Refusal::gap("Symbol.required* of a missing definition, a stub symbol in dotty");
 
+/// The refusal of a `requiredPackage` path naming no package, a new package in dotty.
+const MISSING_PACKAGE: Refusal = Refusal::gap("Symbol.requiredPackage of a missing package");
+
+/// The refusal of a package whose package objects fail to load.
+const UNLOADED: Refusal = Refusal::gap("Symbol.required* in a package whose package objects fail to load");
+
 /// The refusal of an overloaded name of which not exactly one symbol is of the kind asked.
 const AMBIGUOUS: Refusal = Refusal::gap("Symbol.required* of an overloaded name");
 
@@ -29,13 +36,16 @@ impl Host {
     ///   root package, which holds only packages: `requiredModule("Holder.Inner")` does not find
     ///   an object `Holder` of the empty package;
     /// - each next name is a member of the term the path names so far: of a package also of its
-    ///   package objects, for `requiredPackage` only the package's own declaration;
-    /// - a term name a package lacks names a new empty package (dotty's `missingHook`), the same
-    ///   one for the rest of the expansion: the path above gives the package `Holder.Inner`;
+    ///   package objects' non-private ones, inherited too, for `requiredPackage` only the
+    ///   package's own declaration;
+    /// - for `requiredModule` and `requiredClass`, a term name a package lacks names a new empty
+    ///   package (dotty's `missingHook`), the same one for the rest of the expansion: the path
+    ///   above gives the package `Holder.Inner`;
     /// - of several symbols of a name, the one of the kind asked; a single one is taken as it is,
     ///   for `requiredClass` `Any` where it is no class.
     ///
-    /// Refuses a name a class or object lacks, where dotty answers a stub symbol, and an
+    /// Refuses a name a class or object lacks, where dotty answers a stub symbol, a package
+    /// `requiredPackage` does not find, where dotty makes one, and an
     /// overloaded name of which not exactly one symbol is of the kind asked, an error in dotty.
     pub fn required(&mut self, path: &str, asked: Required) -> Fallible<SymbolId> {
         if asked == Required::Class && path == "scala.<repeated>" {
@@ -88,7 +98,7 @@ impl Host {
         } else if in_package {
             let pkg = if empty { root } else { owner };
             let decls = self.u.decls_named(pkg, name);
-            decls
+            let mut found: Vec<SymbolId> = decls
                 .into_iter()
                 .filter(|&d| self.u.symbol(d).kind.is_type() == is_type)
                 .filter(|&d| match self.u.symbol(d).kind == Kind::Package {
@@ -96,7 +106,15 @@ impl Host {
                     false => owner != root || is_type,
                 })
                 .filter(|&d| !is_package || self.u.symbol(d).owner == Some(pkg))
-                .collect()
+                .collect();
+            if !is_package && (owner != root || is_type) {
+                for m in self.package_object_members(pkg, name, is_type)? {
+                    if !found.contains(&m) {
+                        found.push(m);
+                    }
+                }
+            }
+            found
         } else {
             let class = match self.u.module_class(owner) {
                 Some(c) => Some(c),
@@ -113,9 +131,31 @@ impl Host {
         };
         match found.is_empty() {
             false => Ok(found),
+            true if in_package && !is_type && is_package => Err(MISSING_PACKAGE),
             true if in_package && !is_type => Ok(vec![self.missing_package(owner, name)]),
             true => Err(STUB),
         }
+    }
+
+    /// Finds the non-private members named `name` of the package objects of package `pkg`, the
+    /// types if `is_type`, inherited ones too but not those of `Any`, `Matchable`, `Object` and
+    /// `AnyVal` (dotty's `PackageClassDenotation.computeMembersNamed`).
+    fn package_object_members(
+        &mut self,
+        pkg: SymbolId,
+        name: &str,
+        is_type: bool,
+    ) -> Fallible<Vec<SymbolId>> {
+        let defn = self.u.defn();
+        let top = [Some(defn.any), Some(defn.matchable), Some(defn.object), defn.any_val];
+        let mut found = Vec::new();
+        for o in self.u.package_objects(pkg).map_err(|_| UNLOADED)? {
+            found.extend(self.u.member_where(o, name, |u, m| {
+                let s = u.symbol(m);
+                s.kind.is_type() == is_type && !s.flags.has(PRIVATE) && !top.contains(&s.owner)
+            }));
+        }
+        Ok(found)
     }
 
     /// The package `name` dotty's `missingHook` enters into package `owner` lacking it, the same
