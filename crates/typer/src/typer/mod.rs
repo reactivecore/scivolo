@@ -155,6 +155,7 @@ mod legal_paths;
 mod lift;
 mod linter;
 mod literals;
+mod macro_args;
 mod match_trace;
 mod match_type_captures;
 mod match_type_members;
