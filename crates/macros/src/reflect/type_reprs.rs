@@ -93,7 +93,6 @@ impl Host {
         self.u.is_dealiased_singleton(t)
     }
 
-    /// `TypeRepr.baseClasses`, refused as `completed_in` refuses.
     pub fn base_classes(&mut self, t: TypeId) -> Fallible<Vec<SymbolId>> {
         self.completed_in(t)?;
         let d = self.u.dealias(t);
@@ -102,9 +101,8 @@ impl Host {
         Ok(self.u.linearization(c))
     }
 
-    /// The type of member `s` seen from `t`; a parameterless method's as a by-name type, a type
-    /// alias's as its alias, a class's as a reference to it; refused as `completed` and
-    /// `completed_in` refuse.
+    /// The type of member `s` seen from `t`; a parameterless method's as a by-name type, an
+    /// alias's as its alias, a class's as a reference to it; refused as `completed(_in)` refuse.
     pub fn member_type(&mut self, t: TypeId, s: SymbolId) -> Fallible<TypeId> {
         self.completed(s)?;
         self.completed_in(t)?;
