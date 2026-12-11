@@ -117,14 +117,9 @@ impl Typer<'_> {
     /// Whether a value of class `c` may be of unrelated class `sup` at runtime: on Scala.js, where
     /// both are numeric value classes or their boxes (dotty's `typeMightBeSubtypeAtRuntime`).
     fn might_be_subtype_at_runtime(&mut self, c: SymbolId, sup: SymbolId) -> bool {
-        self.u.modes.scala_js && self.is_numeric_class(c) && self.is_numeric_class(sup)
-    }
-
-    /// Whether `c` is a numeric value class, `Char` included, or the class boxing one.
-    fn is_numeric_class(&mut self, c: SymbolId) -> bool {
-        let name = self.u.full_name(c);
-        let p = PrimitiveClass::of_full_name(&name).or_else(|| PrimitiveClass::of_boxed(&name));
-        p.is_some_and(|p| *p != PrimitiveClass::BOOLEAN)
+        self.u.modes.scala_js
+            && PrimitiveClass::is_numeric_or_boxed(&self.u.full_name(c))
+            && PrimitiveClass::is_numeric_or_boxed(&self.u.full_name(sup))
     }
 
     /// The classes a value of type `x` may have (dotty's `foundClasses`): each operand of a
