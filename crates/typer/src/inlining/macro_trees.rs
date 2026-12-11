@@ -1,13 +1,12 @@
 //! Checks of the trees macros return: `this` only of the classes enclosing it, each symbol
-//! defined once, an existing one only in place of the definition it replaces, arguments of their
-//! parameters' types.
+//! defined once, an existing one only in place of the definition it replaces.
 
 use super::macro_definitions::is_definition;
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::FxHashSet;
 use syntax::ast::Span;
-use tasty::{Kind, SymbolId, Type, TypeId, Universe};
+use tasty::{Kind, SymbolId};
 
 /// The error of a macro whose closure refers to a named method under `-Xcheck-macros`.
 const NAMED_CLOSURE: &str = "Exception occurred while executing macro expansion.\njava.lang.AssertionError: Closures must refer to anonymous functions";
@@ -68,62 +67,6 @@ impl Inlining<'_> {
         Ok(())
     }
 
-    /// Reports E007 for each argument of application `t` in a macro's result whose type does not
-    /// conform to its parameter's, as `Apply(Select.unique(a, "foo"), List(stringTerm))` for
-    /// `def foo(x: Int)` (dotty's retyping of an expansion in `Inliner`); applies a polymorphic
-    /// argument to inferred type arguments and converts a constant one as dotty's adaptation
-    /// does, `Literal(IntConstant(1))` for `def foo(x: Long)`. Parameters whose types depend on
-    /// others, repeated and by-name ones are not checked, nor arguments that conform with opaque
-    /// types seen as their right-hand sides. Refused where a polymorphic argument stays a method.
-    pub fn check_macro_args(&mut self, t: TNodeId) -> Result<(), Unsupported> {
-        let T::Apply { fun, args } = *self.tpd.tree(t) else { return Ok(()) };
-        let info = self.u.widen(self.tpd.tpe(fun));
-        let Some(method) = self.u.method(info) else { return Ok(()) };
-        let params: Vec<TypeId> = method.params.iter().map(|&(_, p)| p).collect();
-        if params.len() != self.tpd.items(args).len() {
-            return Ok(());
-        }
-
-        let at = self.tpd.span(t);
-        let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-        self.host.with_poly_args(lent, t, &params).map_err(|r| Unsupported::from((at, r)))?;
-        let T::Apply { args, .. } = *self.tpd.tree(t) else { return Ok(()) };
-        let mut args = self.tpd.items(args).to_vec();
-
-        let mut converted = false;
-        for (arg, param) in args.iter_mut().zip(params) {
-            if self.u.by_name(param).is_some()
-                || self.u.repeated_elem(param).is_some()
-                || self.is_dependent(param)
-                || self.conforms_transparently(self.tpd.tpe(*arg), param)
-            {
-                continue;
-            }
-            let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-            match self.host.conformed_arg(lent, *arg, param) {
-                Some(c) => (*arg, converted) = (c, true),
-                None => self.count_speculative_error(),
-            }
-        }
-
-        if converted {
-            let args = self.tpd.list(&args);
-            self.tpd.get_mut(t).tree = T::Apply { fun, args };
-        }
-        Ok(())
-    }
-
-    /// Whether `found` conforms to `required`, also with opaque types seen as their right-hand
-    /// sides, as dotty's opaque proxies of inlined code make them.
-    fn conforms_transparently(&mut self, found: TypeId, required: TypeId) -> bool {
-        if self.u.is_subtype(found, required) {
-            return true;
-        }
-        let found = self.u.widen(found);
-        let (found, required) = (without_opaques(self.u, found), without_opaques(self.u, required));
-        self.u.is_subtype(found, required)
-    }
-
     /// Whether a closure in tree `t` refers to a method other than an anonymous function, as
     /// `Closure(Ident(namedMethod), None)` makes it (the assertion of dotty's `Closure.apply`
     /// under `-Xcheck-macros`).
@@ -139,11 +82,6 @@ impl Inlining<'_> {
             todo.extend(self.tpd.children(n));
         }
         false
-    }
-
-    /// Whether type `t` refers to a parameter of a method or type lambda.
-    fn is_dependent(&mut self, t: TypeId) -> bool {
-        self.u.any_part(t, &mut |u, x| matches!(u.ty(x), Type::Param(..)))
     }
 
     /// Refuses definitions `made` that a macro annotation on `def` with companion `companion`
@@ -181,12 +119,4 @@ impl Inlining<'_> {
         }
         Ok(())
     }
-}
-
-/// Replaces the opaque types in `t`, at any depth, by their right-hand sides.
-fn without_opaques(u: &mut Universe, t: TypeId) -> TypeId {
-    u.map_type(t, &mut |u, x| {
-        let expanded = u.dealias_opaque(x);
-        (expanded != x).then(|| without_opaques(u, expanded))
-    })
 }

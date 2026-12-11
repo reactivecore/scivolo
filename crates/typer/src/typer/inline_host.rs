@@ -75,7 +75,7 @@ impl Typer<'_> {
         std::mem::swap(&mut *self.fresh, fresh);
     }
 
-    /// `f` run on this typer with the trees and tables of `lent`, given back afterwards.
+    /// Runs `f` on this typer with the trees and tables of `lent`, given back afterwards.
     fn on_lent<R>(&mut self, (u, tpd, names, fresh): Lent<'_>, f: impl FnOnce(&mut Self) -> R) -> R {
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
         let result = catch_unwind(AssertUnwindSafe(|| f(&mut *self)));
@@ -225,6 +225,16 @@ impl Host for Typer<'_> {
 
     fn with_poly_args(&mut self, lent: Lent<'_>, apply: TNodeId, params: &[TypeId]) -> Result<(), Refusal> {
         self.on_lent(lent, |t| t.with_macro_poly_args(apply, params))
+    }
+
+    fn macro_vararg(
+        &mut self,
+        lent: Lent<'_>,
+        arg: TNodeId,
+        param: TypeId,
+        meth: Option<SymbolId>,
+    ) -> TNodeId {
+        self.on_lent(lent, |t| t.macro_vararg(arg, param, meth))
     }
 
     fn inlined_error(&mut self, at: Span, inner: Span, msg: String) {
