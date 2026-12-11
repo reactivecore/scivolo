@@ -1,0 +1,109 @@
+//! Checks and adaptations of the arguments of applications in a macro's result.
+
+use super::{Inlining, Unsupported};
+use crate::tpd::{TNodeId, Tree as T};
+use tasty::{Type, TypeId, Universe};
+
+impl Inlining<'_> {
+    /// Retypes the arguments of application `t` in a macro's result as dotty's retyping of an
+    /// expansion in `Inliner` does:
+    /// - a polymorphic argument is applied to inferred type arguments, `Lib.take(Lib.pick)` to
+    ///   `Lib.take(Lib.pick[String])`;
+    /// - a constant converts, `Literal(IntConstant(1))` for `def foo(x: Long)`;
+    /// - one argument of a repeated parameter becomes its one element, `Lib.f(a)` for
+    ///   `def f(xs: Int*)` the call `Lib.f([a : Int]*)`;
+    /// - an argument whose type does not conform to its parameter's (or element type) is dotty's
+    ///   E007, as `Apply(Select.unique(a, "foo"), List(stringTerm))` for `def foo(x: Int)`.
+    ///
+    /// By-name parameters, ones whose types depend on others and arguments that conform with
+    /// opaque types seen as their right-hand sides are not checked. Refused where a polymorphic
+    /// argument stays a method.
+    pub fn check_macro_args(&mut self, t: TNodeId) -> Result<(), Unsupported> {
+        let T::Apply { fun, args } = *self.tpd.tree(t) else { return Ok(()) };
+        let info = self.u.widen(self.tpd.tpe(fun));
+        let Some(method) = self.u.method(info) else { return Ok(()) };
+        let params: Vec<TypeId> = method.params.iter().map(|&(_, p)| p).collect();
+        let items = self.tpd.items(args);
+        if params.len() != items.len() {
+            return Ok(());
+        }
+
+        let last = items.last().copied();
+        let repeated = params.last().and_then(|&p| self.repeated_param_elem(p));
+        let elem_arg = repeated.is_some() && last.is_some_and(|a| !self.is_sequence_arg(a));
+        let mut formals = params.clone();
+        if let (true, Some(elem), Some(f)) = (elem_arg, repeated, formals.last_mut()) {
+            *f = elem;
+        }
+
+        let at = self.tpd.span(t);
+        let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
+        self.host.with_poly_args(lent, t, &formals).map_err(|r| Unsupported::from((at, r)))?;
+        let T::Apply { args, .. } = *self.tpd.tree(t) else { return Ok(()) };
+        let mut args = self.tpd.items(args).to_vec();
+
+        let mut converted = false;
+        for (arg, &formal) in args.iter_mut().zip(&formals) {
+            if self.u.by_name(formal).is_some()
+                || self.u.repeated_elem(formal).is_some()
+                || self.is_dependent(formal)
+                || self.conforms_transparently(self.tpd.tpe(*arg), formal)
+            {
+                continue;
+            }
+            let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
+            match self.host.conformed_arg(lent, *arg, formal) {
+                Some(c) => (*arg, converted) = (c, true),
+                None => self.count_speculative_error(),
+            }
+        }
+
+        if let (true, Some(last), Some(&param)) = (elem_arg, args.last_mut(), params.last()) {
+            let meth = self.tpd.sym(fun);
+            let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
+            (*last, converted) = (self.host.macro_vararg(lent, *last, param, meth), true);
+        }
+        if converted {
+            let args = self.tpd.list(&args);
+            self.tpd.get_mut(t).tree = T::Apply { fun, args };
+        }
+        Ok(())
+    }
+
+    /// Gives the element type of repeated parameter type `p`, by-name or not.
+    fn repeated_param_elem(&mut self, p: TypeId) -> Option<TypeId> {
+        let value = self.u.by_name(p).unwrap_or(p);
+        self.u.repeated_elem(value)
+    }
+
+    /// Whether argument `a` is a sequence passed to a repeated parameter, as `Typed(xs, <repeated>)`
+    /// or `Repeated(elems, tpt)`.
+    fn is_sequence_arg(&mut self, a: TNodeId) -> bool {
+        let tpe = self.u.widen(self.tpd.tpe(a));
+        matches!(self.tpd.tree(a), T::SeqLiteral { .. }) || self.u.repeated_elem(tpe).is_some()
+    }
+
+    /// Whether `found` conforms to `required`, also with opaque types seen as their right-hand
+    /// sides, as dotty's opaque proxies of inlined code make them.
+    fn conforms_transparently(&mut self, found: TypeId, required: TypeId) -> bool {
+        if self.u.is_subtype(found, required) {
+            return true;
+        }
+        let found = self.u.widen(found);
+        let (found, required) = (without_opaques(self.u, found), without_opaques(self.u, required));
+        self.u.is_subtype(found, required)
+    }
+
+    /// Whether type `t` refers to a parameter of a method or type lambda.
+    fn is_dependent(&mut self, t: TypeId) -> bool {
+        self.u.any_part(t, &mut |u, x| matches!(u.ty(x), Type::Param(..)))
+    }
+}
+
+/// Replaces the opaque types in `t`, at any depth, by their right-hand sides.
+fn without_opaques(u: &mut Universe, t: TypeId) -> TypeId {
+    u.map_type(t, &mut |u, x| {
+        let expanded = u.dealias_opaque(x);
+        (expanded != x).then(|| without_opaques(u, expanded))
+    })
+}
