@@ -209,6 +209,26 @@ inline def found[C]: String = summonFrom {
   println(UnionCodec.found[Int])
 ";
 
+const ILL_TYPED_CANDIDATES: &str = "import macrolib.Boxed
+import scala.compiletime.summonFrom
+inline def found[C]: String = summonFrom {
+  case _: C => \"found\"
+  case _    => \"none\"
+}
+@main def run(): Unit =
+  println(found[Boxed[Int]])
+  println(Boxed.found[Int])
+";
+
+#[test]
+fn an_implicit_whose_macro_builds_an_ill_typed_tree_is_a_failing_candidate() {
+    if libs_missing() {
+        return;
+    }
+    let (stdout, stderr) = run_script("ill_typed_candidates", ILL_TYPED_CANDIDATES);
+    assert_eq!(stdout, "none\nfalse\n", "{stderr}");
+}
+
 #[test]
 fn an_implicit_whose_macro_aborts_after_the_typer_is_a_failing_candidate() {
     if libs_missing() {

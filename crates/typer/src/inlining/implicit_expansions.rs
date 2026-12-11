@@ -7,6 +7,7 @@
 use super::{Inlining, Unsupported};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
+use crate::typer::RefusalKind;
 use syntax::ast::Span;
 use tasty::{SymbolId, TypeId};
 
@@ -60,7 +61,8 @@ impl Inlining<'_> {
     }
 
     /// Whether the expansion of a copy of implicit argument `found`, owned by `owner`, records a
-    /// failed inline call; its errors taken back.
+    /// failed inline call; its errors taken back, a refusal of an error dotty reports there too
+    /// failing it.
     fn fails(&mut self, found: TNodeId, owner: SymbolId) -> Result<bool, Unsupported> {
         let key = self.tpd.sym(self.tpd.meth_part(found)).map(|m| (m, self.tpd.tpe(found)));
         let passed =
@@ -70,23 +72,30 @@ impl Inlining<'_> {
         }
         let failed = self.host.failed_inlines().map_or(0, |f| f.len());
         let copy = self.fresh_copy(found)?;
-        let (mark, reported) = (self.host.error_count(), self.reported);
+        let (mark, reported, refusals) = (self.host.error_count(), self.reported, self.host.refusal_mark());
         let outer = self.speculative_errors.replace(0);
         let expanded = self.transform(copy, owner);
         self.speculative_errors = outer;
         self.host.errors_since(mark);
         self.reported = reported;
-        expanded?;
         let fails = self.host.failed_inlines().is_some_and(|f| f.len() > failed);
-        if let (false, Some((m, t)), Some(f)) = (fails, key, self.host.failed_inlines()) {
-            f.pass(m, t);
+        match expanded {
+            Err(refused) if !(fails && refused.refusal.kind == RefusalKind::DottyError) => {
+                return Err(refused);
+            }
+            _ if fails => refusals.into_iter().for_each(|m| self.host.restore_refusals(m)),
+            _ => {
+                if let (Some((m, t)), Some(f)) = (key, self.host.failed_inlines()) {
+                    f.pass(m, t);
+                }
+            }
         }
         Ok(fails)
     }
 
     /// Call `call` of the inline method `def` expanded by `expand`; in the expansion of a
     /// copy of an implicit argument, the call recorded as failing if its expansion reported an
-    /// error and no call inside it failed.
+    /// error or was refused for one dotty reports, and no call inside it failed.
     pub fn recorded_expansion(
         &mut self,
         call: TNodeId,
@@ -96,7 +105,8 @@ impl Inlining<'_> {
         let Some(errors) = self.speculative_errors else { return expand(self) };
         let failed = self.host.failed_inlines().map_or(0, |f| f.len());
         let expanded = expand(self);
-        let reported = self.speculative_errors.is_some_and(|n| n > errors);
+        let rejected = expanded.as_ref().is_err_and(|e| e.refusal.kind == RefusalKind::DottyError);
+        let reported = rejected || self.speculative_errors.is_some_and(|n| n > errors);
         let inner = self.host.failed_inlines().is_some_and(|f| f.len() > failed);
         if let (true, false, Some(method)) = (reported, inner, self.tpd.sym(def)) {
             let tpe = self.tpd.tpe(call);
@@ -105,6 +115,11 @@ impl Inlining<'_> {
             }
         }
         expanded
+    }
+
+    /// Whether the code being expanded is a copy of an implicit argument, expanded to check it.
+    pub fn speculating(&self) -> bool {
+        self.speculative_errors.is_some()
     }
 
     /// Counts an error reported in the expansion of a copy of an implicit argument.

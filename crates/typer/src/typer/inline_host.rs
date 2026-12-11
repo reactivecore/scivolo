@@ -322,6 +322,14 @@ impl Host for Typer<'_> {
     fn failed_inlines(&mut self) -> Option<&mut crate::typer::FailedInlines> {
         Some(&mut self.history.failed_inlines)
     }
+
+    fn refusal_mark(&self) -> Option<crate::typer::RefusalMark> {
+        Some(Typer::refusal_mark(self))
+    }
+
+    fn restore_refusals(&mut self, mark: crate::typer::RefusalMark) {
+        Typer::restore_refusals(self, mark);
+    }
 }
 
 impl Typer<'_> {

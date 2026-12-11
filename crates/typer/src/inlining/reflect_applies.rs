@@ -10,6 +10,10 @@ use crate::typer::type_apply::instantiate_poly;
 use tasty::tags::CLASSconst;
 use tasty::{Binding, NameId, Type, TypeId};
 
+/// The refusal of `Apply` of a polymorphic term to value arguments, an error dotty reports
+/// (`TypeAssigner`'s `takesNoParamsMsg`).
+const POLY_APPLIED: Refusal = Refusal::dotty_error("Apply of a polymorphic term to value arguments");
+
 /// The refusal of `TypeApply` of a term whose type takes no such type arguments.
 const NO_POLY: Refusal = Refusal::gap("TypeApply of a term that takes no such type arguments");
 
@@ -27,7 +31,10 @@ impl Reflect<'_> {
     pub fn apply_type(&mut self, fun: TNodeId, args: &[TNodeId]) -> Result<TypeId, Refusal> {
         let info = self.u.widen(self.tpd.tpe(fun));
         let Some(Binding { binder, params, result, .. }) = self.u.method(info) else {
-            return Err(Refusal::gap("Apply of a term that takes no arguments"));
+            return Err(match self.u.ty(info) {
+                Type::Poly { .. } => POLY_APPLIED,
+                _ => Refusal::gap("Apply of a term that takes no arguments"),
+            });
         };
         if params.len() != args.len() {
             return Err(Refusal::gap("Apply with another number of arguments than parameters"));

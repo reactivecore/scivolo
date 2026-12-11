@@ -366,6 +366,7 @@ pub use implicits::{AMBIGUOUS, FailedInlines, NOT_FOUND};
 pub use inline_accessors::RETAINED_BODY;
 pub use protos::Pt;
 pub use refusal::{Recorded, Refusal, RefusalKind};
+pub use report::RefusalMark;
 pub use simplify::fully_simplified;
 pub use transparent::InlineDef;
 pub use widen_inferred::Widen;

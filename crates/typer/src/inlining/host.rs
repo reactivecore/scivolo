@@ -7,7 +7,7 @@ use super::{
 };
 use crate::ctx::{self, Ctx};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
-use crate::typer::{AMBIGUOUS, FailedInlines, NOT_FOUND, Refusal, SearchSite};
+use crate::typer::{AMBIGUOUS, FailedInlines, NOT_FOUND, Refusal, RefusalMark, SearchSite};
 use names::nme;
 use syntax::ast::{Span, TName};
 use syntax::diag::Level;
@@ -132,6 +132,12 @@ pub trait Host {
     fn failed_inlines(&mut self) -> Option<&mut FailedInlines> {
         None
     }
+    /// The refusal the typer recorded so far, to restore after a speculative expansion.
+    fn refusal_mark(&self) -> Option<RefusalMark> {
+        None
+    }
+    /// Restores the refusal the typer recorded to `mark`.
+    fn restore_refusals(&mut self, _mark: RefusalMark) {}
 }
 
 impl Inlining<'_> {

@@ -40,3 +40,23 @@ object UnionCodec:
 
   def foundImpl[A: Type](using Quotes): Expr[Boolean] =
     Expr(Expr.summon[UnionCodec[A]].isDefined)
+
+/** A generic case class whose constructor a macro applies to values without type arguments. */
+final case class Parcel[T](value: T)
+
+/** A non-transparent inline given whose macro applies the polymorphic constructor of `Parcel`. */
+sealed trait Boxed[A]
+
+object Boxed:
+  inline given derived[A]: Boxed[A] = ${ impl[A] }
+
+  def impl[A: Type](using Quotes): Expr[Boxed[A]] =
+    import quotes.reflect.*
+    Apply(Select.unique(New(Inferred(TypeRepr.of[Parcel[Int]])), "<init>"), List(Literal(IntConstant(1))))
+    '{ new Boxed[A] {} }
+
+  /** Whether `Expr.summon` finds a `Boxed[A]`. */
+  inline def found[A]: Boolean = ${ foundImpl[A] }
+
+  def foundImpl[A: Type](using Quotes): Expr[Boolean] =
+    Expr(Expr.summon[Boxed[A]].isDefined)
