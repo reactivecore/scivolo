@@ -1,0 +1,16 @@
+# Without enablePlugins, Scivolo compiles the Scala 3.9 project; scalac compiles the 2.13 one, and
+# dotty the project that disables the plugin and the Scala Native one, none retrieving Scivolo's bridge.
+> scivolo/compile
+> scivolo/checkCompiledByScivolo true
+> scala2/compile
+> scala2/checkCompiledByScivolo false
+> dotty/compile
+> dotty/checkCompiledByScivolo false
+> native/compile
+> native/checkCompiledByScivolo false
+> native/checkNir
+
+# A Scala 3.9 project without a distribution fails to compile.
+> scivolo/clean
+> set scivolo / scivoloHome := None
+-> scivolo/compile

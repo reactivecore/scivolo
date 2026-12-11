@@ -154,8 +154,10 @@ python3 -m http.server -d tmp/web-dist 8000  # then open http://localhost:8000
 
 ## sbt
 
-The sbt plugin (sbt 1.x and 2.x) compiles the main and test sources of a Scala 3.9 project with `scivolo-jvm`, or
-with `scivolo-js` where sbt-scalajs (1.22 or later) is enabled. Zinc compiles incrementally. With
+The sbt plugin (sbt 1.x and 2.x) compiles the main and test sources of every Scala 3.9 project of a build with
+`scivolo-jvm`, or with `scivolo-js` where sbt-scalajs (1.22 or later) is enabled. Projects on other Scala
+versions, Scala Native projects and those with `disablePlugins(ScivoloPlugin)` keep their own compiler.
+Zinc compiles incrementally. With
 `semanticdbEnabled := true` it writes dotty's SemanticDB files for scalafix and Metals
 ([differences](docs/conformance.md#jvm-semanticdb)).
 
@@ -171,7 +173,6 @@ addSbtPlugin("net.reactivecore" % "sbt-scivolo" % "0.3.1")
 ```scala
 // build.sbt
 scalaVersion := "3.9.0"
-enablePlugins(ScivoloPlugin)
 scivoloHome := Some(file("/opt/scivolo-0.3.1-macos-arm64"))   // default: the environment's SCIVOLO_HOME
 ```
 
