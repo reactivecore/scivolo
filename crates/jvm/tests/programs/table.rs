@@ -570,6 +570,11 @@ pub const PROGRAMS: &[Program] = &[
     ),
     program("unionargresults", "Unionargresults", "dependent results of union arguments are value types"),
     program(
+        "inlinearggivens",
+        "Inlinearggivens",
+        "a call in an inline argument of a transparent method searches givens from the call site",
+    ),
+    program(
         "quotepathtags",
         "quotepathtags",
         "quotes heal a path dependent type of a lambda parameter by its given Type",
