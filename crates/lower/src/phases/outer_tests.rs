@@ -82,12 +82,17 @@ pub enum OuterTest {
     Nothing,
 }
 
-/// The test of the enclosing instance of a value of type `p.C` of a class `C`, `None` if `C` has
-/// no enclosing instance or `p` is neither a singleton nor a class type.
+/// The test of the enclosing instance of a value of type `p.C` of a class `C`, also a reference
+/// by name read from TASTy, `None` if `C` has no enclosing instance or `p` is neither a singleton
+/// nor a class type.
 pub fn outer_test(l: &mut Lower, target: TypeId) -> Option<OuterTest> {
     let target = l.u.dealias(target);
     let target = l.u.applied(target).map_or(target, |(tycon, _)| tycon);
-    let Some((Some(pre), c)) = l.u.sym_ref(target) else { return None };
+    let (pre, c) = match (l.u.sym_ref(target), l.u.type_ref(target)) {
+        (Some((Some(pre), c)), _) => (pre, c),
+        (None, Some((pre, name))) => (pre, l.u.resolve(pre, name, true)?),
+        _ => return None,
+    };
     if !l.u.is_class(c) || outer_class(l, c).is_none() {
         return None;
     }

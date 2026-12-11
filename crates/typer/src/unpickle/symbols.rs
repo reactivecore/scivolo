@@ -33,6 +33,88 @@ impl Unpickler<'_> {
         Ok(s)
     }
 
+    /// Defines the class at `id`, owned by `owner` and among its declarations if `member`, with
+    /// the members of its template, all entered before the infos of those not classes are checked
+    /// (dotty's `indexStats`), and its local dummy; the one defined before if read already.
+    pub fn define_class(&mut self, id: NodeId, owner: SymbolId, member: bool) -> Result<SymbolId, Refusal> {
+        let mut entered = Vec::new();
+        let class = self.enter_class(id, owner, member, &mut entered)?;
+        for s in entered {
+            self.complete_definition(s)?;
+        }
+        Ok(class)
+    }
+
+    /// Enters the class at `id`, owned by `owner` and among its declarations if `member`, its
+    /// local dummy and the members of its template, those of nested classes too, without checking
+    /// their infos: the members not classes are added to `entered`, to be completed once all
+    /// symbols they may refer to exist (dotty's `indexStats`); the one defined before if read
+    /// already.
+    pub fn enter_class(
+        &mut self,
+        id: NodeId,
+        owner: SymbolId,
+        member: bool,
+        entered: &mut Vec<SymbolId>,
+    ) -> Result<SymbolId, Refusal> {
+        if let Some(s) = self.u.defined_at(self.file, id) {
+            return Ok(s);
+        }
+        let View::TypeDef { rhs, mods, .. } = view(self.ast(), id) else {
+            return Err("class of another kind read from TASTy");
+        };
+        let flags = mods.iter().fold(Flags::default(), |f, &m| f.with(self.tag(m)));
+        let mods = mods.to_vec();
+        let class = self.u.define(Symbol {
+            name: self.name(id),
+            kind: Kind::Class,
+            owner: Some(owner),
+            flags,
+            target: None,
+            is_extern: false,
+            name_kind: self.name_kind(id),
+            decls: Vec::new(),
+            tree: Some((self.file, id)),
+        });
+        if !member {
+            self.u.unenter(class);
+        }
+        self.annotate_quoted(class, &mods);
+        for k in self.kids(rhs) {
+            match (self.tag(k), view(self.ast(), k)) {
+                (TYPEDEF, View::TypeDef { is_class: true, .. }) => {
+                    _ = self.enter_class(k, class, true, entered)?
+                }
+                (TYPEPARAM | PARAM | VALDEF | DEFDEF | TYPEDEF, _)
+                    if self.u.defined_at(self.file, k).is_none() =>
+                {
+                    entered.push(self.enter_definition(k, class, true)?);
+                }
+                _ => {}
+            }
+        }
+        self.local_dummy(class);
+        Ok(class)
+    }
+
+    /// The local dummy of class `class`, which owns the statements of its template.
+    pub fn local_dummy(&mut self, class: SymbolId) -> SymbolId {
+        let name = format!("<local {}>", self.u.symbol(class).name);
+        crate::special::entered(self.u, class, &name, Kind::Val).unwrap_or_else(|| {
+            self.u.define(Symbol {
+                name,
+                kind: Kind::Val,
+                owner: Some(class),
+                flags: Flags::default(),
+                target: None,
+                is_extern: false,
+                name_kind: tasty::NameKind::Simple,
+                decls: Vec::new(),
+                tree: None,
+            })
+        })
+    }
+
     /// Defines the symbol of the definition at `id`, not a class, and those of its parameters,
     /// without checking their infos, as `define_definition` does.
     pub fn enter_definition(
