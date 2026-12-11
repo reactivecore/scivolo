@@ -140,10 +140,10 @@ pub struct Inlining<'a> {
     /// The errors reported while an implicit argument found after the typer is expanded to
     /// check it, `None` outside such an expansion.
     speculative_errors: Option<usize>,
-    /// The span of the outermost `Inlined` tree from the typer around the code being expanded.
-    typer_inlined: Option<Span>,
-    /// The context of the call of that tree, if the typer recorded one, and the tree.
-    typer_ctx: Option<(Ctx, TNodeId)>,
+    /// The `Inlined` trees from the typer whose expansion holds the code being expanded, outermost
+    /// first (dotty's `enclosingInlineds`): each tree's span, and the context of its call if the
+    /// typer recorded one, with the tree.
+    typer_calls: Vec<(Span, Option<(Ctx, TNodeId)>)>,
     /// The implicits that tree defines, while a call inside it without a context of its own
     /// expands in its context and is not found in it.
     pub outer_implicits: Vec<SymbolId>,
@@ -211,8 +211,7 @@ impl<'a> Inlining<'a> {
             checked: false,
             after_typer: false,
             speculative_errors: None,
-            typer_inlined: None,
-            typer_ctx: None,
+            typer_calls: Vec::new(),
             outer_implicits: Vec::new(),
             outer_scopes: Vec::new(),
             local_implicits: false,

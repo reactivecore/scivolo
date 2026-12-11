@@ -156,7 +156,8 @@ impl Inlining<'_> {
             return;
         }
         self.ctx = self.host.call_ctx(call);
-        let Some((ctx, around)) = self.typer_ctx.filter(|_| self.ctx.is_none()) else { return };
+        let outermost = self.typer_calls.first().and_then(|&(_, c)| c);
+        let Some((ctx, around)) = outermost.filter(|_| self.ctx.is_none()) else { return };
         self.ctx = Some(ctx);
         match super::implicit_scopes_at(self.tpd, self.u, (around, call)) {
             Some(scopes) => self.outer_scopes = scopes.into_iter().map(Scope::Implicits).collect(),

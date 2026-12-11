@@ -347,6 +347,52 @@ fn type_check_errors_of_a_failing_inline_candidate() {
     assert_eq!(actual.matches("testing.Error$.apply").count(), 1, "not one error");
 }
 
+/// Errors of the inline expansion of implicit arguments outside the call they are arguments of:
+/// those `summon` finds, at the end of the call (issue #856), and the arguments of the inline
+/// parameters of transparent methods, at the argument; dotty lists columns 15, 33, 8, 8 and 19.
+const ARGUMENT_EXPANSIONS: &str = "import scala.compiletime.error\n\
+    import scala.compiletime.testing.typeCheckErrors\n\
+    trait TC[A] { def name: String }\n\
+    trait Low {\n  given second: TC[Int] = new TC[Int] { def name = \"second\" }\n}\n\
+    object TC extends Low {\n  transparent inline given first: TC[Int] = error(\"first fails\")\n}\n\
+    object D extends Low {\n  inline given firstD: TC[Int] = error(\"firstD fails\")\n}\n\
+    object E {\n  inline given bad: TC[Int] = error(\"bad fails\")\n}\n\
+    transparent inline def twice(inline x: TC[Int]): String = x.name + x.name\n\
+    transparent inline def viaUsing(using inline x: TC[Int]): String = x.name\n\
+    object O {\n  def s = typeCheckErrors(\"summon[TC[Int]].name\")\n  \
+    def d = typeCheckErrors(\"{ import D.given; summon[TC[Int]].name }\")\n  \
+    def t = typeCheckErrors(\"twice(E.bad)\")\n  \
+    def u = typeCheckErrors(\"  viaUsing(using E.bad)\")\n}\n";
+
+#[test]
+fn errors_of_implicit_argument_expansions_lie_at_the_argument() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", ARGUMENT_EXPANSIONS), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let first = |error: &str, tag: &str| error.split(tag).nth(1)?.split('"').next().map(str::to_owned);
+    let errors: Vec<(Option<String>, Option<String>)> = actual
+        .split("testing.Error$.apply")
+        .skip(1)
+        .map(|e| (first(e, "#String:\""), first(e, "#Int:\"")))
+        .collect();
+    let expected = [
+        ("first fails", "15"),
+        ("firstD fails", "33"),
+        ("bad fails", "8"),
+        ("bad fails", "8"),
+        ("bad fails", "19"),
+    ];
+    let expected: Vec<_> =
+        expected.into_iter().map(|(m, c)| (Some(m.to_owned()), Some(c.to_owned()))).collect();
+    assert_eq!(errors, expected, "{actual}");
+}
+
 /// `summonInline`s after the typer whose first candidate fails by `compiletime.error`: an
 /// `inline given` (issue #845), a `transparent inline given`, and an `inline given` whose nested
 /// `summonInline` finds nothing; dotty takes the next candidate of each.
