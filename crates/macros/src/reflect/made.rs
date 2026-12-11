@@ -6,7 +6,7 @@
 use super::{Fallible, unsupported};
 use crate::host::Host;
 use syntax::ast::TName;
-use tasty::tags::CASE;
+use tasty::tags::{CASE, SYNTHETIC};
 use tasty::{Kind, SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree as T};
 
@@ -27,6 +27,8 @@ impl Host {
         self.reflect().new_term((owner, &name, Kind::Val), info, flags)
     }
 
+    /// `Symbol.newMethod`: the method with its parameters made from `info`, synthetic, as
+    /// dotty's `setParamss(paramSymss)`.
     pub fn new_method(
         &mut self,
         owner: SymbolId,
@@ -35,7 +37,14 @@ impl Host {
         name: String,
     ) -> Fallible<SymbolId> {
         let owner = self.made_owner(owner);
-        self.reflect().new_term((owner, &name, Kind::Def), info, flags)
+        let method = self.reflect().new_term((owner, &name, Kind::Def), info, flags)?;
+        let params = self.reflect().method_params(method)?;
+        for p in params.iter().flatten().filter_map(|&p| self.tpd.sym(p)) {
+            let flags = self.u.symbol(p).flags.with(SYNTHETIC);
+            self.u.set_flags(p, flags);
+        }
+        self.made_params.insert(method, params);
+        Ok(method)
     }
 
     pub fn new_type_alias(
