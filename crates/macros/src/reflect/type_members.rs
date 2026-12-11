@@ -3,7 +3,8 @@
 //! The type and field members of classes and types in `quotes.reflect`, and the objects
 //! `Symbol.requiredModule` looks up.
 
-use super::{Fallible, Refusal, unsupported};
+use super::static_ref::Required;
+use super::{Fallible, unsupported};
 use crate::host::Host;
 use tasty::tags::PRIVATE;
 use tasty::{Kind, SymbolId};
@@ -32,17 +33,7 @@ impl Host {
     }
 
     pub fn required_module(&mut self, full: String) -> Fallible<SymbolId> {
-        let (pkg, name) = full.rsplit_once('.').unwrap_or(("", &full));
-        let p = self.u.package(pkg).ok_or("Symbol.requiredModule in a package the frontend lacks")?;
-        let decls = self.u.decls_named(p, name);
-        let module = decls.into_iter().find(|&d| self.u.is_module(d)).or_else(|| {
-            let objects = self.u.decls_named(p, "package");
-            let class =
-                objects.into_iter().find(|&d| self.u.is_module(d)).and_then(|m| self.u.module_class(m))?;
-            let vals = self.u.decls_named(class, name);
-            vals.into_iter().find(|&v| self.u.symbol(v).kind == Kind::Val)
-        });
-        module.ok_or(Refusal::gap("Symbol.requiredModule of an object the frontend lacks"))
+        self.required(&full, Required::Module)
     }
 
     /// The members of class `s` of kinds `of`, named `name` if given, in the order of dotty's
