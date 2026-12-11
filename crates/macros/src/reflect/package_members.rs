@@ -67,7 +67,10 @@ impl Host {
         }
         let is_type = what != "fields";
         let mut found = self.own_members(p, name, is_type)?;
-        found.retain(|&d| what != "memberType" || !self.u.is_module_class(d));
+        found.retain(|&d| match what {
+            "memberType" => !self.u.is_module_class(d),
+            _ => self.u.symbol(d).kind != Kind::Def,
+        });
         let seen = |d: SymbolId, package: bool| Seen { sym: d, package_value: package && !is_type };
         Ok(found.into_iter().map(|d| seen(d, self.u.symbol(d).kind == Kind::Package)).collect())
     }

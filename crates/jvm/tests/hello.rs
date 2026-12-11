@@ -239,6 +239,47 @@ fn required_symbols_refuse_missing_packages_and_package_declarations() {
     }
 }
 
+/// A package answers the named member forms of `quotes.reflect` as dotty (#843): its objects,
+/// top-level values, methods and type aliases, `scala`'s classes, aliases and subpackages (a
+/// value among fields), the constructor proxy of a class without companion (quicklens's
+/// `owner.fieldMember(name)`), no top-level method among its declarations; a class's
+/// `memberType` is a declaration, its `typeMember` never an object class.
+#[test]
+fn package_members_by_name_are_dotty_s() {
+    let lib = "package pk\nimport scala.quoted.*\nobject M:\n  inline def members[T, B]: String = ${ impl[T, B] }\n  \
+               def impl[T: Type, B: Type](using Quotes): Expr[String] =\n    import quotes.reflect.*\n    \
+               val p = Symbol.requiredPackage(\"pk\")\n    val c = p.moduleClass\n    \
+               val s = Symbol.requiredPackage(\"scala\")\n    val t = TypeRepr.of[T].typeSymbol\n    \
+               val proxy = t.owner.fieldMember(t.name)\n    val b = TypeRepr.of[B].typeSymbol\n    \
+               val col = s.fieldMember(\"collection\")\n    \
+               Expr(List(c.fieldMember(\"M\"), p.fieldMember(\"topVal\"), c.typeMember(\"D\"), c.declaredMethod(\"top\"),\n      \
+               p.methodMember(\"top\"), c.memberType(\"D\"), c.declaredField(\"M\"), c.declaredType(\"C\"),\n      \
+               s.moduleClass.typeMember(\"Int\"), s.typeMember(\"List\"), s.moduleClass.declaredType(\"AnyRef\"),\n      \
+               s\"${col.fullName} ${col.isTerm}\", defn.RootPackage.fieldMember(\"pk\").fullName,\n      \
+               s\"$proxy ${proxy.flags.is(Flags.Module)}\", b.memberType(\"X\"), b.typeMember(\"X\"), b.typeMember(\"O$\")\n    \
+               ).mkString(\" | \"))\n\ntype D = Int\ndef top: Int = 1\nval topVal: Int = 2\nclass C\n\
+               class A:\n  type X = Int\n  object O\nclass B extends A\n";
+    let use_ = "class Box(val x: Int)\nobject U:\n  \
+                def main(args: Array[String]): Unit = println(pk.M.members[Box, pk.B])\n";
+    let sources = written("packagemembers-src", &[("M.scala", lib), ("U.scala", use_)]);
+    let (lib_out, compiled) = compile("packagemembers-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (out, compiled) = compile_against("packagemembers", &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        return eprintln!("no java on the PATH: not run");
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), lib_out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "U"]).output();
+    let expected = "object M | val topVal | type D | List() | List(method top) | val <none> | object M | \
+                    List(class C) | class Int | type List | List(type AnyRef) | scala.collection true | pk | \
+                    object Box true | val <none> | type X | val <none>\n";
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
+}
+
 /// `Symbol.tree` of a class member of the unit is made from its symbol, as dotty does without
 /// `-Yretain-trees`: a case class's constructor returns the class, not `Unit`, and only its
 /// inline members keep their right-hand sides; `Symbol.children` names each child once also after
