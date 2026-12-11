@@ -11,8 +11,10 @@ use typer::tpd::{TNodeId, Tree as T, constant_of};
 use vm::Reflected;
 
 impl Host {
-    pub fn type_symbol(&mut self, t: TypeId) -> Option<SymbolId> {
-        self.reflect().type_symbol(t)
+    /// `TypeRepr.typeSymbol`, refused as `completed_in` refuses.
+    pub fn type_symbol(&mut self, t: TypeId) -> Fallible<Option<SymbolId>> {
+        self.completed_in(t)?;
+        Ok(self.reflect().type_symbol(t))
     }
 
     pub fn term_symbol(&mut self, t: TypeId) -> Fallible<Option<SymbolId>> {
@@ -23,16 +25,22 @@ impl Host {
         self.reflect().type_args(t)
     }
 
-    pub fn widen_term_ref_by_name(&mut self, t: TypeId) -> TypeId {
-        self.reflect().widen_term_ref_by_name(t)
+    /// `TypeRepr.widenTermRefByName`, refused as `completed_in` refuses.
+    pub fn widen_term_ref_by_name(&mut self, t: TypeId) -> Fallible<TypeId> {
+        self.completed_in(t)?;
+        Ok(self.reflect().widen_term_ref_by_name(t))
     }
 
-    pub fn class_symbol(&mut self, t: TypeId) -> Option<SymbolId> {
+    /// `TypeRepr.classSymbol`, refused as `completed_in` refuses.
+    pub fn class_symbol(&mut self, t: TypeId) -> Fallible<Option<SymbolId>> {
+        self.completed_in(t)?;
         let t = self.u.widen(t);
-        self.u.class_symbol(t).filter(|&c| self.u.is_class(c))
+        Ok(self.u.class_symbol(t).filter(|&c| self.u.is_class(c)))
     }
 
+    /// `TypeRepr.baseType`, refused as `completed_in` refuses.
     pub fn base_type(&mut self, t: TypeId, base: SymbolId) -> Fallible<TypeId> {
+        self.completed_in(t)?;
         self.u
             .base_type(t, base)
             .ok_or(Refusal::gap("TypeRepr.baseType of a class the type does not derive from"))
@@ -42,8 +50,10 @@ impl Host {
         self.reflect().select_type(t, s)
     }
 
-    pub fn widen(&mut self, t: TypeId) -> TypeId {
-        self.u.widen(t)
+    /// `TypeRepr.widen`, refused as `completed_in` refuses.
+    pub fn widen(&mut self, t: TypeId) -> Fallible<TypeId> {
+        self.completed_in(t)?;
+        Ok(self.u.widen(t))
     }
 
     /// `t` dealiased up to a reference to an opaque type.
@@ -52,15 +62,21 @@ impl Host {
     }
 
     /// Determines whether `a <:< b`, a repeated argument type `<repeated>[T]` below `Seq[T]` (the
-    /// parent dotty's `RepeatedParamClass` has); refused where `decided` refuses a `false`.
+    /// parent dotty's `RepeatedParamClass` has); refused where `decided` refuses a `false` and as
+    /// `completed_in` refuses.
     pub fn is_subtype(&mut self, a: TypeId, b: TypeId) -> Fallible<bool> {
+        self.completed_in(a)?;
+        self.completed_in(b)?;
         let seq = self.u.from_repeated(a);
         let holds =
             self.u.is_subtype_in(a, b, &mut NoVars) || seq != a && self.u.is_subtype_in(seq, b, &mut NoVars);
         self.decided(holds, [a, b])
     }
 
+    /// Determines whether `a =:= b`, refused as `is_subtype` refuses.
     pub fn is_same_type(&mut self, a: TypeId, b: TypeId) -> Fallible<bool> {
+        self.completed_in(a)?;
+        self.completed_in(b)?;
         let holds = self.u.is_same_type_in(a, b, &mut NoVars);
         self.decided(holds, [a, b])
     }

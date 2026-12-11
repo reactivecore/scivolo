@@ -10,8 +10,36 @@ use tasty::Universe;
 use typer::dump::{dump_with, library_jars};
 use vm::{Classpath, Vm};
 
+/// The refusal of a macro reading the flags of a definition whose type is inferred, where dotty
+/// lists `Recursive value a needs type` among the errors of `typeCheckErrors` (#831).
+const COMPLETING: &str = "== unsupported a macro reading the type or members of a definition";
+
+/// The inputs refused as `COMPLETING`: each reads its own `val a` or `def f` by another operation.
+const COMPLETING_INPUTS: &[&str] = &[
+    "completing_base_classes",
+    "completing_children",
+    "completing_class_symbol",
+    "completing_declared_fields",
+    "completing_declared_method",
+    "completing_def",
+    "completing_field_member",
+    "completing_field_members",
+    "completing_is_subtype",
+    "completing_member_type",
+    "completing_method_members",
+    "completing_overridden",
+    "completing_overriding",
+    "completing_owners",
+    "completing_type_member",
+    "completing_type_symbol",
+    "completing_val_def",
+    "completing_widen",
+    "completing_widen_by_name",
+];
+
 /// Expands the inputs with the macro library `jar` of `tests/macros/lib`, its NIR lowered from
-/// its TASTy if `from_tasty`; the inputs of `open` differ from dotty's as they say.
+/// its TASTy if `from_tasty`; the inputs of `open` and `COMPLETING_INPUTS` differ from dotty's as
+/// they say.
 fn run(jar: &str, from_tasty: bool, open: &[(&str, &str)]) -> Result<(), String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let lib = root.join("tests/macros/lib").join(jar);
@@ -46,9 +74,10 @@ fn run(jar: &str, from_tasty: bool, open: &[(&str, &str)]) -> Result<(), String>
         let actual = dump_with(&mut u, &source, &options, (false, true), Some(&mut runner));
         let name = input.file_stem().unwrap_or_default().to_string_lossy().into_owned();
         let failure = difference(&actual, &expected);
-        match (open.iter().find(|(n, _)| *n == name), failure) {
-            (Some((_, what)), Some(f)) if f.contains(what) => {}
-            (Some((_, what)), f) => failures.push(format!("{name}: no longer {what}: {f:?}")),
+        let completing = COMPLETING_INPUTS.contains(&name.as_str()).then_some(COMPLETING);
+        match (open.iter().find(|(n, _)| *n == name).map(|&(_, w)| w).or(completing), failure) {
+            (Some(what), Some(f)) if f.contains(what) => {}
+            (Some(what), f) => failures.push(format!("{name}: no longer {what}: {f:?}")),
             (None, Some(f)) => failures.push(format!("{name}: {f}")),
             (None, None) => {}
         }

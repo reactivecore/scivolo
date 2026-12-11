@@ -37,6 +37,11 @@ pub trait Host {
     fn check_macros(&self, _at: Span) -> bool {
         false
     }
+    /// Lists the values and methods whose inferred type is being typed (dotty's symbols whose
+    /// completion is in progress).
+    fn completing(&self) -> Vec<SymbolId> {
+        Vec::new()
+    }
     /// The context of inline call `call`, outside an inline method, as the typer recorded it.
     fn call_ctx(&self, call: TNodeId) -> Option<Ctx>;
     /// `ctx` inside `level`: a scope of locals by name, or the members of a class.

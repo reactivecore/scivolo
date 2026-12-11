@@ -5,6 +5,7 @@
 mod answers;
 mod class_term_refs;
 mod classes;
+mod completing;
 mod compound_members;
 mod constants;
 mod copies;

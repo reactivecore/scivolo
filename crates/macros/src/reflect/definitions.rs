@@ -12,8 +12,9 @@ use typer::tpd::{TNodeId, Tree as T};
 
 impl Host {
     /// The annotations of `s`, those of class `cls` if given; a member of a Java source has those
-    /// the typer kept; `Any` and `Object` have none.
+    /// the typer kept; `Any` and `Object` have none. Refused as `completed` refuses.
     pub fn annotations(&mut self, s: SymbolId, cls: Option<SymbolId>) -> Fallible<Vec<TNodeId>> {
+        self.completed(s)?;
         let java = self.u.is_java_defined(s).then(|| self.typer.annotations.get(&s).cloned()).flatten();
         let mut trees = match (java, self.definition(s)) {
             (Some(trees), _) => trees,
@@ -41,8 +42,9 @@ impl Host {
     /// `Symbol.tree`: the definition of `s`, one made from its symbol if it has none, is defined
     /// in a macro argument, or is one dotty does not retain (`retainsDefTree`): without
     /// `-Yretain-trees`, a member of a class that is not inline, as `case class C` in an object,
-    /// whose constructor's result is then `C`, not `Unit`.
+    /// whose constructor's result is then `C`, not `Unit`. Refused as `completed` refuses.
     pub fn symbol_tree(&mut self, s: SymbolId) -> Fallible<Option<TNodeId>> {
+        self.completed(s)?;
         if self.in_args(s) || !self.retains_definition(s) {
             return self.definition_from_symbol(s);
         }

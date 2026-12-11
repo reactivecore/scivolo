@@ -12,8 +12,9 @@ use tasty::{Kind, SymbolId};
 impl Host {
     /// The declarations of kind `what` (`methods`, `fields`, `types`, `all`), named as after a
     /// `\0` in it if given, of class `s`, or of the class a type `s` stands for or is bounded by
-    /// (dotty's `typeRef.decls`).
-    pub fn declared(&mut self, s: SymbolId, what: String) -> Vec<SymbolId> {
+    /// (dotty's `typeRef.decls`); refused as `completed` refuses.
+    pub fn declared(&mut self, s: SymbolId, what: String) -> Fallible<Vec<SymbolId>> {
+        self.completed(s)?;
         let (what, name) = what.split_once('\0').unwrap_or((&what, ""));
         let class = match self.u.symbol(s).kind.is_type() && !self.u.is_class(s) {
             true => {
@@ -29,7 +30,7 @@ impl Host {
         let found = decls
             .into_iter()
             .filter(|&d| self.is_declared(d, what) && (name.is_empty() || self.u.symbol(d).name == name));
-        found.collect()
+        Ok(found.collect())
     }
 
     /// Finds the constructor companions dotty enters into class `c`: the constructor proxy object
@@ -91,12 +92,14 @@ impl Host {
         self.u.package(&name).ok_or(Refusal::gap("Symbol.requiredPackage of a package the frontend lacks"))
     }
 
-    pub fn type_member(&mut self, s: SymbolId, name: String) -> Option<SymbolId> {
+    /// `Symbol.typeMember`, refused as `completed` refuses.
+    pub fn type_member(&mut self, s: SymbolId, name: String) -> Fallible<Option<SymbolId>> {
+        self.completed(s)?;
         let found = match self.u.is_class(s) {
             true => self.u.member_where(s, &name, |u, m| u.symbol(m).kind.is_type()),
             false => Vec::new(),
         };
-        found.first().copied()
+        Ok(found.first().copied())
     }
 
     /// Whether `full` names a type alias of a package or its package object.

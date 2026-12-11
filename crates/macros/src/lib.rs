@@ -77,6 +77,7 @@ impl Macros for VmMacros<'_> {
         }
         let mut host = self.host(&mut lent, (call.owner, call.expansion), annotations);
         (host.typer.searched, host.typer.while_typing) = (call.searched.clone(), call.while_typing);
+        host.typer.completing = call.completing.clone();
         let args = args::numbered(flat, &mut host);
         let (host, result) = self.vm.expand_macro(host, (&module, &sig), &args);
         self.finish(lent, host, result.map(|r| vec![r]))
