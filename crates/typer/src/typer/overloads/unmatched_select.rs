@@ -6,10 +6,11 @@ use super::errors::decided;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use crate::typer::implicits::Goal;
+use crate::typer::mismatch_args::CallArg;
 use crate::typer::refusal_errors::NO_MATCHING_OVERLOAD;
 use crate::typer::{Pt, Refusal, Typer};
 use names::nme;
-use syntax::ast::NodeId;
+use syntax::ast::{NodeId, Tree};
 use tasty::{SymbolId, TypeId};
 
 impl Typer<'_> {
@@ -53,20 +54,36 @@ impl Typer<'_> {
 /// called with the arguments of `proto` (dotty's `tryExtensionOrConversion`): `true` unless
 /// `qual`'s type has no type variables and a class, no extension method `name` is visible, no
 /// implicit in `ctx` or in the implicit scope of the qualifier's, an argument's or the expected
-/// result's type may give that class a member `name`, as `double2bigDecimal` for
-/// `1.5f * BigDecimal(2)`, and the view search for a member `name` surely finds nothing.
+/// result's type may give that class a member `name` that takes the first argument, as
+/// `double2bigDecimal` for `1.5f * BigDecimal(2)`, and the view search for a member `name` surely
+/// finds nothing; `false` for a constructor.
 fn viewable(t: &mut Typer<'_>, qual: TNodeId, name: &str, proto: usize, ctx: Ctx) -> bool {
     let tpe = t.tpd.tpe(qual);
+    if name == nme::CONSTRUCTOR {
+        return false;
+    }
     if !t.is_fully_defined(tpe) || t.extension_visible(name, ctx) {
         return true;
     }
     let widened = t.u.widen(tpe);
     let (Some(q), Some(sites)) = (t.u.class_symbol(widened), view_sites(t, tpe, proto)) else { return true };
-    if sites.into_iter().any(|site| t.may_view_member(q, site, name, None, ctx)) {
+    let arg = first_arg(t, proto);
+    if sites.into_iter().any(|site| t.may_view_member(q, site, name, arg, ctx)) {
         return true;
     }
     let (found, clean, _) = t.speculatively(|t| t.viewed(qual, Goal::Member(name), ctx));
     !clean || !matches!(found, Ok(None))
+}
+
+/// Finds the first argument of `proto` if typed and not named, as `true` in `a.f(true, 1)`.
+fn first_arg(t: &Typer<'_>, proto: usize) -> Option<CallArg> {
+    let p = &t.protos[proto];
+    let &first = p.args.first()?;
+    if matches!(t.ast.tree(first), Tree::NamedArg { .. }) {
+        return None;
+    }
+    let typed = (*p.typed.as_ref()?.first()?)?;
+    Some(CallArg { index: 0, found: t.tpd.tpe(typed) })
 }
 
 /// Collects the types whose implicit scope dotty's view search for a call of `proto` on a
