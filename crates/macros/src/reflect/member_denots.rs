@@ -9,7 +9,7 @@ use crate::host::Host;
 use names::nme;
 use std::collections::HashMap;
 use tasty::tags::{OPAQUE, PRIVATE};
-use tasty::{Kind, SymbolId, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// The members named alike that `membersNamed` collected, by class.
 type Collected = HashMap<SymbolId, Vec<SymbolId>>;
@@ -18,8 +18,8 @@ impl Host {
     /// Finds the class whose members a member lookup on `s` sees (dotty's `lookupPrefix`): `s`
     /// for a class, the module class of an object, the class of the widened type of a value, the
     /// class a type alias, abstract type, type parameter or opaque type stands for or is bounded
-    /// by; none for other symbols. Refused for a type that stands for no class, as
-    /// `type T <: A { def g: Int }`.
+    /// by; none for methods with parameters and other symbols. Refused for a type or value type
+    /// that stands for no class, as `type T <: A { def g: Int }` or `val v: A & B`.
     pub fn lookup_class(&mut self, s: SymbolId) -> Fallible<Option<SymbolId>> {
         let kind = self.u.symbol(s).kind;
         if self.u.is_module(s) {
@@ -31,7 +31,13 @@ impl Host {
         let mut info = self.u.info(s);
         if kind.is_term() {
             let widened = self.u.widen(info);
-            return Ok(self.u.class_symbol(widened).filter(|&c| self.u.is_class(c)));
+            if let Some(c) = self.u.class_symbol(widened).filter(|&c| self.u.is_class(c)) {
+                return Ok(Some(c));
+            }
+            return match self.u.ty(widened) {
+                Type::Method { .. } | Type::Poly { .. } => Ok(None),
+                _ => Err("a member of a value whose type stands for no class".into()),
+            };
         }
         if !matches!(kind, Kind::Type | Kind::TypeParam) {
             return Ok(None);
@@ -84,7 +90,7 @@ impl Host {
     }
 
     /// Collects the members named `name` of class `c` (dotty's `membersNamed`): its own
-    /// declarations, then the non-private members of its parents, last parent first, each
+    /// declarations, the last declared first, then the non-private members of its parents, last parent first, each
     /// unless collected before or matched by a declaration of `c`.
     fn members_named(&mut self, c: SymbolId, name: &str, types: bool, seen: &mut Collected) -> Vec<SymbolId> {
         if let Some(found) = seen.get(&c) {
@@ -92,6 +98,7 @@ impl Host {
         }
         let mut own = self.u.decls_named(c, name);
         own.retain(|&d| self.u.symbol(d).kind.is_type() == types);
+        own.reverse();
         let found = match name == nme::CONSTRUCTOR || name == nme::TRAIT_CONSTRUCTOR {
             true => own,
             false => self.add_inherited(c, name, types, own, seen),

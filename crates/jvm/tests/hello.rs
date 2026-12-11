@@ -280,6 +280,83 @@ fn package_members_by_name_are_dotty_s() {
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
 }
 
+/// A macro library listing the overloads `methodMember` gives, and asking the symbol of a value
+/// for its fields; with classes declaring and inheriting overloads.
+const OVERLOADS_LIB: &str = r#"package po
+import scala.quoted.*
+object O:
+  inline def ov[T](inline n: String): String = ${ ovImpl[T]('n) }
+  def ovImpl[T: Type](n: Expr[String])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    def show(x: Symbol) = s"${x.owner.name}.${x.name}(${x.paramSymss.flatten.map(_.name).mkString(",")})"
+    Expr(TypeRepr.of[T].typeSymbol.methodMember(n.valueOrAbort).map(show).mkString(" "))
+  inline def vfields(inline x: Any): String = ${ vfieldsImpl('x) }
+  def vfieldsImpl(x: Expr[Any])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    def sym(t: Term): Symbol = t match
+      case Inlined(_, _, b) => sym(b)
+      case other => other.symbol
+    Expr(sym(x.asTerm).fieldMembers.map(_.name).mkString(" "))
+class Ov:
+  def o(i: Int): Int = i
+  def o(s: String): Int = 1
+  def o(i: Int, j: Int): Int = i
+trait B1:
+  def o(i: Int): Int = 0
+  def o(s: String): Int = 0
+class Ov2 extends B1:
+  override def o(s: String): Int = 1
+  def o(d: Double): Int = 2
+trait P1 { val a: Int = 1 }
+trait P2 { val b: Int = 2 }
+class Both extends P1 with P2
+"#;
+
+/// `methodMember` gives the overloads a class declares the last declared first, as dotty's
+/// `Scope.denotsNamed` (#870); expected output from dotty 3.9.0.
+#[test]
+fn overloads_by_name_come_in_dotty_s_order() {
+    let use_ = "import po.O.*\n@main def u(): Unit =\n  List(ov[po.Ov](\"o\"), ov[po.Ov2](\"o\"), \
+                ov[List[Int]](\"lastIndexWhere\"), ov[List[Int]](\"indexOf\")).foreach(println)\n";
+    let sources = written("overloadorder-src", &[("O.scala", OVERLOADS_LIB), ("U.scala", use_)]);
+    let (lib_out, compiled) = compile("overloadorder-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (out, compiled) = compile_against("overloadorder", &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        return eprintln!("no java on the PATH: not run");
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), lib_out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "u"]).output();
+    let expected = "Ov.o(i,j) Ov.o(s) Ov.o(i)\nOv2.o(d) Ov2.o(s) B1.o(i)\n\
+                    SeqOps.lastIndexWhere(p) LinearSeqOps.lastIndexWhere(p,end)\n\
+                    SeqOps.indexOf(B,elem) SeqOps.indexOf(B,elem,from)\n";
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
+}
+
+/// The fields of a value whose type is an intersection or a refinement are refused: dotty answers
+/// those of each class, `a b` for `val v: P1 & P2`.
+#[test]
+fn members_of_values_of_no_class_are_refused() {
+    let lib = written("noclassvalue-src", &[("O.scala", OVERLOADS_LIB)]);
+    let (lib_out, compiled) = compile("noclassvalue-lib", &lib[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    for (name, tpe) in [("and", "po.P1 & po.P2"), ("refined", "po.P1 { def z: Int }")] {
+        let use_ =
+            format!("object W:\n  val v: {tpe} = ???\n@main def u(): Unit = println(po.O.vfields(W.v))\n");
+        let sources = written(&format!("noclassvalue-{name}"), &[("U.scala", &use_)]);
+        let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+        command.arg("--cp").arg(&lib_out);
+        let (_, compiled) = compile_against(&format!("noclassvalue-{name}-out"), &sources, command);
+        let stderr = String::from_utf8_lossy(&compiled.stderr);
+        let refusal = "a member of a value whose type stands for no class";
+        assert!(!compiled.status.success() && stderr.contains(refusal), "{name}: {stderr}");
+    }
+}
+
 /// A macro library asking the symbol of a type for its type, field and method members of a name,
 /// with aliases, abstract types and classes inheriting a member deferred and concrete.
 const TYPE_MEMBERS_LIB: &str = r#"package p
