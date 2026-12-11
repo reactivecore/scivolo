@@ -75,7 +75,9 @@ impl Typer<'_> {
             _ if matches!(self.ast.tree(reference), Tree::Select { .. }) => return None,
             _ => None,
         };
-        if self.visible_may_view(site.0, nme::APPLY, ctx)?
+        if self.script_extends(nme::APPLY)
+            || qualifier.is_some() && self.script_extends(&name)
+            || self.visible_may_view(site.0, nme::APPLY, ctx)?
             || qualifier.map_or(Some(false), |q| self.visible_may_view(q.0, &name, ctx))?
             || name.contains('$')
             || self.may_view_to(site, nme::APPLY, ctx)?
