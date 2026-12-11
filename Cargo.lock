@@ -804,6 +804,7 @@ dependencies = [
  "scivolo-syntax",
  "scivolo-tasty",
  "scivolo-testprograms",
+ "scivolo-typer",
  "scivolo-version",
  "scivolo-vm",
  "target-lexicon",

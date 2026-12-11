@@ -13,8 +13,8 @@ and adds the run's warnings at the end (`AppendDiagnostics`). The format is prot
 - **Where**: a typer component (ADR 0113) in `crates/typer/src/semanticdb/`, one extractor per
   source, run over the typed trees at the hook of `ExtractDependencies` in `Finish::expand`:
   after typing, before synthetic members, pickling and inline expansion, as dotty's phase.
-  scivolo-jvm writes `META-INF/semanticdb/<path>.semanticdb` under `-semanticdb-target`, else
-  under `-d`; none into a jar.
+  scivolo-jvm, scivolo-js and scivolo-aot (with `-d`) write `META-INF/semanticdb/<path>.semanticdb`
+  under `-semanticdb-target`, else under `-d`; none into a jar.
 - **Encoding**: a hand-written protobuf writer of the few wire types used (varint, length
   delimited), fields in ScalaPB's order, so the files are byte-equal to dotty's.
 - **Diagnostics**: selected from the run's shown warnings when the file is written: those with a
@@ -33,4 +33,5 @@ and adds the run's warnings at the end (`AppendDiagnostics`). The format is prot
 
 ## Consequences
 - `-sourceroot` other than the working directory is refused, since the TASTy of the sources
-  names them relative to the working directory.
+  names them relative to the working directory; so is scivolo-aot's `--sourceroot` with
+  `-Xsemanticdb`.
