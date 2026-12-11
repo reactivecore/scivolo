@@ -495,6 +495,47 @@ fn type_check_errors_of_calls_on_a_call() {
     assert_eq!(actual.matches("testing.Error$.apply").count(), 2, "not two errors");
 }
 
+/// Argument mismatches of calls on qualifiers of generic classes with written type arguments,
+/// `new Box[Int]` and quicklens's `Test1["foo"]("foo").modify["foo"](_.f)`, which dotty lists at
+/// columns 19 and 45, and calls dotty accepts: with a view from `Box[Int]`, on a `Box` whose type
+/// argument is inferred, and on a `modify` whose type argument is inferred.
+const GENERIC_QUALIFIER_CALLS: &str = r#"import scala.language.implicitConversions
+import scala.compiletime.testing.typeCheckErrors
+class Box[A] { def setTo(a: A): Int = 1 }
+object Box { def apply[A](): Box[A] = new Box[A]; def of[A](a: A): Box[A] = new Box[A] }
+class Wrap { def setTo(s: String): Int = 2 }
+case class PathModify[S, A](obj: S) { def setTo(v: A): S = obj }
+extension [S](obj: S) def modify[A](path: S => A): PathModify[S, A] = PathModify(obj)
+case class Test1[A](f: A)
+object O {
+  def b = typeCheckErrors("""new Box[Int].setTo("bar")""")
+  def m = typeCheckErrors("""Test1["foo"]("foo").modify["foo"](_.f).setTo("bar")""")
+  def i = typeCheckErrors("""Box().setTo("bar")""")
+  def o = typeCheckErrors("""Box.of(1).setTo("bar")""")
+  def r = typeCheckErrors("""Test1("foo").modify(_.f).setTo(1)""")
+}
+object V {
+  implicit def toWrap(b: Box[Int]): Wrap = new Wrap
+  def b = typeCheckErrors("""new Box[Int].setTo("bar")""")
+}
+"#;
+
+#[test]
+fn type_check_errors_of_calls_on_generic_qualifiers() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", GENERIC_QUALIFIER_CALLS), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let errors = ["Required: Int", "#Int:\"19\"", "Required: (\\\"foo\\\" : String)", "#Int:\"45\""];
+    assert!(errors.iter().all(|e| actual.contains(e)), "typeCheckErrors without the errors: {actual}");
+    assert_eq!(actual.matches("testing.Error$.apply").count(), 2, "not two errors");
+}
+
 /// Calls of overloaded methods selected from a qualifier that no alternative takes, which dotty
 /// lists as one `NoMatchingOverload` each at the name (columns 8 and 9), and the same call where a
 /// given conversion or an extension method makes it apply, which dotty accepts.
