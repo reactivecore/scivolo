@@ -30,6 +30,7 @@ mod package_values;
 mod positions;
 mod reports;
 mod signatures;
+mod static_ref;
 mod symbol_flags;
 mod symbols;
 mod terms;

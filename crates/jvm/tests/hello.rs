@@ -131,6 +131,72 @@ fn field_members_of_a_term_symbol_are_those_of_its_class() {
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "x\n");
 }
 
+/// A macro answering `Symbol.requiredModule`, `requiredClass` or `requiredPackage` (`kind`) of
+/// `path` with the symbol's `fullName` and `isPackageDef`.
+const REQUIRED_LIB: &str = "package rq\nimport scala.quoted.*\nobject M:\n  \
+    inline def req(inline kind: String, inline path: String): String = ${ impl('kind, 'path) }\n  \
+    def impl(kind: Expr[String], path: Expr[String])(using Quotes): Expr[String] =\n    \
+    import quotes.reflect.*\n    val p = path.valueOrAbort\n    val s = kind.valueOrAbort match\n      \
+    case \"module\" => Symbol.requiredModule(p)\n      case \"class\" => Symbol.requiredClass(p)\n      \
+    case \"owner\" => Symbol.requiredPackage(p).owner\n      \
+    case \"companion\" => Symbol.requiredPackage(p).companionModule\n      \
+    case \"decls\" => Symbol.requiredPackage(p).declarations.headOption.getOrElse(Symbol.noSymbol)\n      \
+    case _ => Symbol.requiredPackage(p)\n    Expr(s\"${s.fullName} ${s.isPackageDef}\")\n";
+
+/// `Symbol.requiredModule` and its siblings look a path up from the root package, as dotty's
+/// `staticRef`: `Holder.Inner` of the empty package names a new package (#834), one of a named
+/// package the object; a package's term names include those its package object inherits; a
+/// package is its own `companionModule`.
+#[test]
+fn required_symbols_start_at_the_root_package() {
+    let use_ = "package probe:\n  object Holder:\n    object Inner\n    type T = Int\nobject Holder:\n  \
+                object Inner:\n    val a = 1\nclass K\npackage pob:\n  trait PoBase:\n    val inh = 5\n\
+                package object po3 extends pob.PoBase\nobject U:\n  import rq.M.req\n  \
+                def main(args: Array[String]): Unit =\n    println(req(\"module\", \"Holder.Inner\"))\n    \
+                println(req(\"module\", \"probe.Holder.Inner\"))\n    println(req(\"class\", \"K\"))\n    \
+                println(req(\"class\", \"probe.Holder.T\"))\n    println(req(\"package\", \"scala.collection\"))\n    \
+                println(req(\"owner\", \"scala\"))\n    println(req(\"module\", \"po3.inh\"))\n    \
+                println(req(\"companion\", \"scala\"))\n    \
+                println(Holder.Inner.a)\n";
+    let sources = written("requiredsymbols-src", &[("M.scala", REQUIRED_LIB), ("U.scala", use_)]);
+    let (lib_out, compiled) = compile("requiredsymbols-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (out, compiled) = compile_against("requiredsymbols", &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        return eprintln!("no java on the PATH: not run");
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), lib_out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "U"]).output();
+    let expected = "Holder.Inner true\nprobe.Holder$.Inner false\nK false\nscala.Any false\n\
+                    scala.collection true\n<root> true\npob.PoBase.inh false\nscala true\n1\n";
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
+}
+
+/// `Symbol.requiredPackage` of a missing package and the declarations of a package are refused.
+#[test]
+fn required_symbols_refuse_missing_packages_and_package_declarations() {
+    let cases = [
+        ("missing", "package", "nope.x", "Symbol.requiredPackage of a missing package"),
+        ("decls", "decls", "scala", "the declarations or members of a package"),
+    ];
+    let lib = written("requiredrefusals-src", &[("M.scala", REQUIRED_LIB)]);
+    let (lib_out, compiled) = compile("requiredrefusals-lib", &lib[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    for (name, kind, path, refusal) in cases {
+        let use_ = format!("@main def u(): Unit = println(rq.M.req(\"{kind}\", \"{path}\"))\n");
+        let sources = written(&format!("requiredrefusals-{name}"), &[("U.scala", &use_)]);
+        let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+        command.arg("--cp").arg(&lib_out);
+        let (_, compiled) = compile_against(&format!("requiredrefusals-{name}-out"), &sources, command);
+        let stderr = String::from_utf8_lossy(&compiled.stderr);
+        assert!(!compiled.status.success() && stderr.contains(refusal), "{name}: {stderr}");
+    }
+}
+
 /// `Symbol.tree` of a class member of the unit is made from its symbol, as dotty does without
 /// `-Yretain-trees`: a case class's constructor returns the class, not `Unit`, and only its
 /// inline members keep their right-hand sides; `Symbol.children` names each child once also after

@@ -12,12 +12,15 @@ use tasty::{Flags, Kind, Symbol, SymbolId, TypeId, Universe};
 pub const METHOD: u32 = 2;
 
 /// The symbols an expansion makes: the owner of its splice, the empty package and the root
-/// package's value; the arguments of the macro; the annotations of the classes it makes.
+/// package's value; the packages `Symbol.required*` makes; the arguments of the macro; the
+/// annotations of the classes it makes.
 #[derive(Default)]
 pub struct Made {
     pub macro_owner: Option<SymbolId>,
     pub empty_package: Option<SymbolId>,
     root_package: Option<SymbolId>,
+    /// The packages `Symbol.required*` made for names a package lacks, by owner and name.
+    pub phantoms: std::collections::HashMap<(SymbolId, String), SymbolId>,
     pub args: super::from_symbol::Args,
     pub annotations: typer::inlining::Annotations,
 }
@@ -44,14 +47,20 @@ impl Host {
         self.made.root_package == Some(s)
     }
 
+    /// `Symbol.companionModule`: of a package the package itself.
     pub fn companion_module(&mut self, s: Option<SymbolId>) -> Option<SymbolId> {
-        self.reflect().companion_module(s?)
+        let s = s?;
+        if self.u.symbol(s).kind == Kind::Package {
+            return Some(s);
+        }
+        self.reflect().companion_module(s)
     }
 
     /// `Symbol.declaredMethod`, refused as `completed` refuses.
     pub fn declared_method(&mut self, s: Option<SymbolId>, name: String) -> Fallible<Vec<SymbolId>> {
         let Some(s) = s else { return Ok(Vec::new()) };
         self.completed(s)?;
+        self.not_package(s)?;
         Ok(self.reflect().declared_methods(s, &name))
     }
 
