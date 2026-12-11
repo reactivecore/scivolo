@@ -3,7 +3,6 @@ mod library;
 
 use clap::Parser;
 use cli::Cli;
-use jsgen::Unit;
 use jsgen::link;
 use jsgen::settings::Settings;
 use jvmgen::macro_vm::LazyVm;
@@ -11,7 +10,7 @@ use jvmgen::{javac, report};
 use lower::Isolated;
 use lower::driver;
 use macros::Macros;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use syntax::ast::Span;
 use syntax::source::SourceFile;
 use tasty::Universe;
@@ -29,6 +28,7 @@ fn main() {
         report,
         zinc_api,
         leave_out_refused,
+        threads,
         files,
         quirks,
     } = Cli::parse();
@@ -55,6 +55,7 @@ fn main() {
     if checked.java_output_version.is_some() {
         fail(lower::UNSUPPORTED_JAVA_OUTPUT_VERSION);
     }
+    let threads = checked.threads(threads);
     let mut config = checked.config;
     let mut settings = std::mem::take(&mut checked.macros);
     settings.quirks = quirks;
@@ -98,7 +99,7 @@ fn main() {
     let classes = unit.classes.iter().map(|c| c.name.as_str());
     javac::check_clashes(&java_sources, classes).unwrap_or_else(|e| fail(&e));
     if !failed || leave_out_refused {
-        write(&out, &unit);
+        jvmgen::files::write(&out, &unit.files(), threads).unwrap_or_else(|e| fail(&e));
         if let Some(settings) = &checked.semanticdb {
             let left_out: Vec<&str> = refused.iter().flat_map(|r| r.file.split(", ")).collect();
             let found = (semanticdb, &warnings);
@@ -114,17 +115,6 @@ fn main() {
         let main =
             link::main_class(&unit.ir, main_class.as_deref(), module_kind).unwrap_or_else(|e| fail(&e));
         link::link(&out, &cp, main.as_deref(), mode, module_kind).unwrap_or_else(|e| fail(&e));
-    }
-}
-
-/// Writes the files of `unit` under directory `out`.
-fn write(out: &Path, unit: &Unit) {
-    for (file, bytes) in unit.files() {
-        let path = out.join(file);
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).unwrap_or_else(|e| fail(&format!("creating {dir:?}: {e}")));
-        }
-        std::fs::write(&path, bytes).unwrap_or_else(|e| fail(&format!("writing {path:?}: {e}")));
     }
 }
 

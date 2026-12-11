@@ -250,11 +250,11 @@ bench-compile codebase="all" runs="3": fetch-libs fetch-scala-native
     cargo build -q --release -p scivolo-jvm -p scivolo-lower
     python3 scripts/bench_compile.py '{{ codebase }}' '{{ runs }}'
 
-# Compile each program of tests/jvm with scivolo-jvm on 1, 2 and 8 threads and require the same
-# exit status, stderr and output bytes (ADR 0147); `compiler` also Scala 3's compiler as
-# bench-compile compiles it. Work files under tmp/par-check.
+# Compile each program of tests/jvm with scivolo-jvm and of tests/js with scivolo-js on 1, 2 and 8
+# threads and require the same exit status, stderr and output bytes (ADR 0147); `compiler` also
+# Scala 3's compiler as bench-compile compiles it. Work files under tmp/par-check.
 par-check *args: fetch-libs
-    cargo build -q --release -p scivolo-jvm
+    cargo build -q --release -p scivolo-jvm -p scivolo-js
     python3 scripts/par_check.py {{ args }}
 
 # Run test program `name` with call and instruction counts on stderr (`SCIVOLO_PROFILE`).
