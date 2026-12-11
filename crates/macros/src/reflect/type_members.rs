@@ -3,11 +3,10 @@
 //! The type and field members of classes and types in `quotes.reflect`, and the objects
 //! `Symbol.requiredModule` looks up.
 
+use super::Fallible;
 use super::package_values::Seen;
 use super::static_ref::Required;
-use super::{Fallible, unsupported};
 use crate::host::Host;
-use tasty::tags::PRIVATE;
 use tasty::{Kind, SymbolId};
 
 impl Host {
@@ -17,7 +16,7 @@ impl Host {
             return self.members(s, |k| k.is_type(), None);
         }
         let info = self.u.info(s);
-        let found = self.members_of_type(info);
+        let found = self.members_of_type(info)?;
         let mut order = Vec::new();
         self.type_sorted_parents(info, &mut order);
         Ok(self.sorted_members(found, &order))
@@ -43,44 +42,39 @@ impl Host {
         self.required_term(&full, Required::Module)
     }
 
-    /// The members of class `s` of kinds `of`, named `name` if given, in the order of dotty's
-    /// `Symbol.typeMembers`: by base class in the order of `sortedParents`, the type parameters
-    /// of each first in their order, then the others by name; a member is left out when one of
-    /// a class earlier in the linearization has its name or it is private to another class.
-    /// Refused as `completed` refuses.
+    /// The members of kinds `of` of the class `lookup_class` gives for `s`, named `name` if given,
+    /// as `class_members` gives them, in the order of dotty's `Symbol.typeMembers`: by base class
+    /// in the order of `sortedParents`, the type parameters of each first in their order, then
+    /// the others by name. Refused as `completed` and `lookup_class` refuse.
     fn members(&mut self, s: SymbolId, of: fn(Kind) -> bool, name: Option<&str>) -> Fallible<Vec<SymbolId>> {
         self.completed(s)?;
         self.not_package(s)?;
-        if !self.u.is_class(s) {
-            return match self.u.symbol(s).kind.is_type() {
-                true => unsupported("the members of a type that is no class"),
-                false => Ok(Vec::new()),
-            };
-        }
-        let found = self.class_members(s, of, name);
+        let Some(c) = self.lookup_class(s)? else { return Ok(Vec::new()) };
+        let found = self.class_members(c, of, name)?;
         let mut order = Vec::new();
-        self.sorted_parents(s, &mut order);
+        self.sorted_parents(c, &mut order);
         Ok(self.sorted_members(found, &order))
     }
 
-    /// The members of class `s` of kinds `of`, named `name` if given: a member is left out when
-    /// one of a class earlier in the linearization has its name or it is private to another class.
-    pub fn class_members(&mut self, s: SymbolId, of: fn(Kind) -> bool, name: Option<&str>) -> Vec<SymbolId> {
-        let mut found: Vec<SymbolId> = Vec::new();
-        for base in self.u.linearization(s) {
-            let own: Vec<SymbolId> = (self.u.symbol(base).decls.clone().into_iter())
-                .filter(|&d| {
-                    let d = self.u.symbol(d);
-                    of(d.kind)
-                        && !d.name.starts_with(names::nme::LOCAL_DUMMY_PREFIX)
-                        && (base == s || !d.flags.has(PRIVATE))
-                })
-                .filter(|&d| name.is_none_or(|n| self.u.symbol(d).name == n))
-                .filter(|&d| !found.iter().any(|&f| self.u.symbol(f).name == self.u.symbol(d).name))
-                .collect();
-            found.extend(own);
+    /// The members of class `s` of kinds `of`, types or terms, named `name` if given: for each
+    /// name those of kinds `of` among the members `members_by_name` merges; refused as it refuses.
+    pub fn class_members(
+        &mut self,
+        s: SymbolId,
+        of: fn(Kind) -> bool,
+        name: Option<&str>,
+    ) -> Fallible<Vec<SymbolId>> {
+        let types = of(Kind::Type);
+        let names = match name {
+            Some(n) => vec![n.to_string()],
+            None => self.member_names(s, of),
+        };
+        let mut found = Vec::new();
+        for n in names {
+            let members = self.members_by_name(s, &n, types)?;
+            found.extend(members.into_iter().filter(|&d| of(self.u.symbol(d).kind)));
         }
-        found
+        Ok(found)
     }
 
     /// `found` in the order of dotty's `Symbol.typeMembers`: by owner in the order of `order`,

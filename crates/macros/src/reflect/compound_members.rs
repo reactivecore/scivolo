@@ -5,6 +5,7 @@
 //! The type members of the types a type symbol stands for: of classes, intersections and
 //! unions, with the order of their base classes.
 
+use super::Fallible;
 use crate::host::Host;
 use tasty::tags::TRAIT;
 use tasty::{Kind, SymbolId, Type, TypeId};
@@ -31,11 +32,11 @@ impl Host {
 
     /// The type members of type `t`: those of the classes it stands for, of two members of a
     /// name the one dotty's `Denotation.meet` keeps.
-    pub fn members_of_type(&mut self, t: TypeId) -> Vec<SymbolId> {
+    pub fn members_of_type(&mut self, t: TypeId) -> Fallible<Vec<SymbolId>> {
         let pre = self.type_base_classes(t);
         let mut found: Vec<SymbolId> = Vec::new();
         for c in self.classes_of(t) {
-            for x in self.class_members(c, |k| k.is_type(), None) {
+            for x in self.class_members(c, |k| k.is_type(), None)? {
                 let name = &self.u.symbol(x).name;
                 match found.iter().position(|&f| self.u.symbol(f).name == *name) {
                     Some(k) if self.sym_score(found[k], x, &pre) < 0 => found[k] = x,
@@ -44,7 +45,7 @@ impl Host {
                 }
             }
         }
-        found
+        Ok(found)
     }
 
     /// The classes whose intersection `t` stands for, a union by its join (dotty's
@@ -105,9 +106,10 @@ impl Host {
         if and { [out, left].concat() } else { out }
     }
 
-    /// Positive to keep type member `a`, negative to keep `b` (dotty's `symScore`): the concrete
-    /// one, else the one whose owner derives from the other's or comes first in `pre`.
-    fn sym_score(&mut self, a: SymbolId, b: SymbolId, pre: &[SymbolId]) -> i32 {
+    /// Scores members `a` and `b` of a name, positive to keep `a`, negative to keep `b` (dotty's
+    /// `symScore`): the concrete one, else the one whose owner derives from the other's or comes
+    /// first in `pre`.
+    pub fn sym_score(&mut self, a: SymbolId, b: SymbolId, pre: &[SymbolId]) -> i32 {
         let (da, db) = (self.is_abstract_type(a), self.is_abstract_type(b));
         if da != db {
             return if da { -1 } else { 1 };
