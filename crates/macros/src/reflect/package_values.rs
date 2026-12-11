@@ -20,17 +20,6 @@ pub const PACKAGE_VALUE: i32 = 1 << 30;
 /// The overlay's kind number of a package value; the other kinds are `Host::symbol_kind`'s.
 const PACKAGE_VALUE_KIND: i32 = 7;
 
-/// The operations on the members and declarations of a symbol, their first argument the symbol.
-const MEMBER_OPS: [&str; 7] = [
-    "declared",
-    "declaredMethod",
-    "fieldMember",
-    "fieldMembers",
-    "typeMember",
-    "typeMembers",
-    "methodMembers",
-];
-
 /// A symbol as `quotes.reflect` sees it: a package's value or any symbol.
 #[derive(Clone, Copy)]
 pub struct Seen {
@@ -124,15 +113,6 @@ impl Host {
         match s.package_value {
             true => Err(Refusal::gap("Symbol.info of a package value")),
             false => self.info(s.sym),
-        }
-    }
-
-    /// Refuses member operation `op` on a package, its first argument.
-    pub fn refuse_package_members(&self, op: &str, args: &[i32]) -> Fallible<()> {
-        let Some(&n) = args.first().filter(|_| MEMBER_OPS.contains(&op)) else { return Ok(()) };
-        match symbol(n).map(|s| self.u.symbol(s).kind) {
-            Ok(Kind::Package) => Err(Refusal::gap("the members and declarations of a package")),
-            _ => Ok(()),
         }
     }
 

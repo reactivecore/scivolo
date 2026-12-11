@@ -654,7 +654,8 @@ fn reflect_lets_and_spliced_selections_run() {
 /// A package's value and its package class are two symbols in a macro, as dotty's (#839): the
 /// value of `Symbol.requiredPackage`, of a quoted qualifier, `defn.RootPackage`, `defn.ScalaPackage`
 /// and a package's `companionModule` is a term with the flags of a lazy module value, its
-/// `moduleClass` a class. The members of a package are refused.
+/// `moduleClass` a class, the `typeSymbol` of a reference to it. The members of a package and the
+/// `typeRef` of a package class are refused.
 #[test]
 fn package_values_are_terms_with_module_value_flags() {
     let lib = "package pv\nimport scala.quoted.*\nobject M:\n  inline def info(): String = ${ impl }\n  \
@@ -663,25 +664,33 @@ fn package_values_are_terms_with_module_value_flags() {
                val p = Symbol.requiredPackage(\"scala.collection\")\n    \
                val q = '{ scala.collection.immutable.Nil }.asTerm.underlyingArgument match\n      \
                case Select(q, _) => q.symbol\n      case _ => Symbol.noSymbol\n    \
+               val qt = '{ scala.collection.immutable.Nil }.asTerm.underlyingArgument match\n      \
+               case Select(q, _) => q.tpe.typeSymbol\n      case _ => Symbol.noSymbol\n    \
                val all = List(p, p.moduleClass, q, defn.RootPackage, defn.RootClass.companionModule, \
                defn.EmptyPackageClass.companionModule, defn.ScalaPackage, defn.ScalaPackageClass)\n    \
-               Expr((all.map(line) :+ s\"${p.moduleClass.companionModule == p} ${p == p.moduleClass}\").mkString(\"\\n\"))\n  \
+               Expr((all.map(line) :+ s\"${p.moduleClass.companionModule == p} ${p == p.moduleClass} ${p.termRef.typeSymbol} $qt\").mkString(\"\\n\"))\n  \
                inline def members(): Int = ${ membersImpl }\n  \
                def membersImpl(using Quotes): Expr[Int] =\n    import quotes.reflect.*\n    \
-               Expr(Symbol.requiredPackage(\"scala\").moduleClass.typeMembers.size)\n";
+               Expr(Symbol.requiredPackage(\"scala\").moduleClass.typeMembers.size)\n  \
+               inline def classRef(): String = ${ classRefImpl }\n  \
+               def classRefImpl(using Quotes): Expr[String] =\n    import quotes.reflect.*\n    \
+               Expr(Symbol.requiredPackage(\"scala\").moduleClass.typeRef.show)\n";
     let use_ = "object U:\n  def main(args: Array[String]): Unit = println(pv.M.info())\n";
     let members = "object V:\n  def main(args: Array[String]): Unit = println(pv.M.members())\n";
-    let sources = written("packagevalues-src", &[("M.scala", lib), ("U.scala", use_), ("V.scala", members)]);
+    let class_ref = "object W:\n  def main(args: Array[String]): Unit = println(pv.M.classRef())\n";
+    let files = [("M.scala", lib), ("U.scala", use_), ("V.scala", members), ("W.scala", class_ref)];
+    let sources = written("packagevalues-src", &files);
     let (lib_out, compiled) = compile("packagevalues-lib", &sources[0]);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
-    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
-    command.arg("--cp").arg(&lib_out);
-    let (_, refused) = compile_against("packagevalues-members", &sources[2..], command);
-    let message = String::from_utf8_lossy(&refused.stderr);
-    assert!(
-        !refused.status.success() && message.contains("members and declarations of a package"),
-        "{message}"
-    );
+    let refusals =
+        [(2, "the declarations or members of a package"), (3, "Symbol.typeRef of a package class")];
+    for (i, refusal) in refusals {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+        command.arg("--cp").arg(&lib_out);
+        let (_, refused) = compile_against("packagevalues-refused", &sources[i..=i], command);
+        let message = String::from_utf8_lossy(&refused.stderr);
+        assert!(!refused.status.success() && message.contains(refusal), "{message}");
+    }
     let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
     command.arg("--cp").arg(&lib_out);
     let (out, compiled) = compile_against("packagevalues", &sources[1..2], command);
@@ -698,7 +707,8 @@ fn package_values_are_terms_with_module_value_flags() {
         "object collection false true true false {value}\nmodule class collection true false false false {class}\n\
          object immutable false true true false {value}\nobject _root_ false true true true {class}\n\
          object <root> false true true true {value}\nobject <empty> false true true false {value}\n\
-         object scala false true true false {value}\nmodule class scala true false false false {class}\ntrue false\n"
+         object scala false true true false {value}\nmodule class scala true false false false {class}\n\
+         true false module class collection module class immutable\n"
     );
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
 }

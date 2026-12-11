@@ -124,6 +124,7 @@ trait ReflectSymbols extends reflectModule, ReflectDeclarations { self: reflect.
       def companionClass: Symbol = sym(ReflectOps.one("companionClass", ReflectOps.id(self)))
       def typeRef: TypeRef =
         if (!self.isType) throw new Unsupported("Symbol.typeRef of a term")
+        else if (kind(self) == 0) throw new Unsupported("Symbol.typeRef of a package class")
         else QuoteHost.tpe(ReflectOps.one("symbolRef", ReflectOps.id(self))).asInstanceOf[TypeRef]
       def termRef: TermRef = QuoteHost.tpe(ReflectOps.one("symbolTermRef", ReflectOps.id(self))).asInstanceOf[TermRef]
       def primaryConstructor: Symbol = sym(ReflectOps.one("primaryConstructor", ReflectOps.id(self)))
