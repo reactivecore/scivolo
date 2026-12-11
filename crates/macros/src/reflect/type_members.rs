@@ -3,7 +3,8 @@
 //! The type and field members of classes and types in `quotes.reflect`, and the objects
 //! `Symbol.requiredModule` looks up.
 
-use super::{Fallible, Refusal, unsupported};
+use super::static_ref::Required;
+use super::{Fallible, unsupported};
 use crate::host::Host;
 use tasty::tags::PRIVATE;
 use tasty::{Kind, SymbolId};
@@ -31,27 +32,8 @@ impl Host {
         self.u.symbol(s).kind.is_type() && !self.u.is_class(s) && self.u.alias_of(s).is_some()
     }
 
-    /// `Symbol.requiredModule`: the object of path `full`, in a package, its package object or an
-    /// object (dotty's `staticRef`).
     pub fn required_module(&mut self, full: String) -> Fallible<SymbolId> {
-        let (pkg, name) = full.rsplit_once('.').unwrap_or(("", &full));
-        let Some(p) = self.u.package(pkg) else {
-            let outer = self.required_module(pkg.to_owned())?;
-            let class =
-                self.u.module_class(outer).ok_or("Symbol.requiredModule in an object without a class")?;
-            let members = self.class_members(class, |k| k.is_term(), Some(name));
-            let module = members.into_iter().find(|&d| self.u.is_module(d));
-            return module.ok_or(Refusal::gap("Symbol.requiredModule of an object the frontend lacks"));
-        };
-        let decls = self.u.decls_named(p, name);
-        let module = decls.into_iter().find(|&d| self.u.is_module(d)).or_else(|| {
-            let objects = self.u.decls_named(p, "package");
-            let class =
-                objects.into_iter().find(|&d| self.u.is_module(d)).and_then(|m| self.u.module_class(m))?;
-            let vals = self.u.decls_named(class, name);
-            vals.into_iter().find(|&v| self.u.symbol(v).kind == Kind::Val)
-        });
-        module.ok_or(Refusal::gap("Symbol.requiredModule of an object the frontend lacks"))
+        self.required(&full, Required::Module)
     }
 
     /// The members of class `s` of kinds `of`, named `name` if given, in the order of dotty's
@@ -61,6 +43,7 @@ impl Host {
     /// Refused as `completed` refuses.
     fn members(&mut self, s: SymbolId, of: fn(Kind) -> bool, name: Option<&str>) -> Fallible<Vec<SymbolId>> {
         self.completed(s)?;
+        self.not_package(s)?;
         if !self.u.is_class(s) {
             return match self.u.symbol(s).kind.is_type() {
                 true => unsupported("the members of a type that is no class"),
