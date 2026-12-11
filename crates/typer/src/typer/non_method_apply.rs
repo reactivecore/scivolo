@@ -75,8 +75,8 @@ impl Typer<'_> {
             _ if matches!(self.ast.tree(reference), Tree::Select { .. }) => return None,
             _ => None,
         };
-        if self.script_may_supply(Some(nme::APPLY))
-            || qualifier.is_some() && self.script_may_supply(Some(&name))
+        if self.visible_may_view(site.0, nme::APPLY, ctx)?
+            || qualifier.map_or(Some(false), |q| self.visible_may_view(q.0, &name, ctx))?
             || name.contains('$')
             || self.may_view_to(site, nme::APPLY, ctx)?
             || qualifier.map_or(Some(false), |q| self.may_view_to(q, &name, ctx))?
@@ -89,6 +89,13 @@ impl Typer<'_> {
             _ => self.location(owner)?,
         };
         Some(self.error(fun, super::errors::does_not_take_parameters(&format!("{kind} {name}{location}"))))
+    }
+
+    /// Whether an implicit visible in `ctx` may give class `q` member `name`; `None` if they are
+    /// not all known.
+    fn visible_may_view(&mut self, q: SymbolId, name: &str, ctx: Ctx) -> Option<bool> {
+        let groups = self.contextual_implicits(ctx, &mut |_, _| true).ok()?;
+        Some(groups.into_iter().flatten().any(|c| self.may_view(c.sym, q, Goal::Member(name))))
     }
 
     /// Whether an extension method visible in `ctx` or a view from the implicit scope of `site`,

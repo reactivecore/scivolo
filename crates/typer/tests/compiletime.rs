@@ -507,6 +507,32 @@ fn type_check_errors_of_a_method_without_parameters_of_an_unshown_type() {
     assert!(error.iter().all(|e| actual.contains(e)), "typeCheckErrors without the error: {actual}");
 }
 
+/// `typeCheckErrors` of a method without parameters applied, beside an implicit that is no view
+/// and beside views that supply `apply`.
+const UNRELATED_IMPLICIT: &str = "import scala.compiletime.testing.typeCheckErrors\n\
+    import scala.language.implicitConversions\n\
+    class Codec[T]\nclass Box\nobject Box { def make: Box = new Box }\n\
+    class Holder { implicit val codec: Codec[String] = new Codec[String]\n\
+      def errors = typeCheckErrors(\"Box.make(1)\") }\n\
+    class Viewed { implicit def toFun(b: Box): Int => Int = _ => 1\n\
+      def errors = typeCheckErrors(\"Box.make(1)\") }\n\
+    class ViewedLater { def errors = typeCheckErrors(\"Box.make(1)\")\n\
+      implicit val toFun: Conversion[Box, Int => Int] = b => _ => 1 }\n";
+
+#[test]
+fn type_check_errors_of_a_method_without_parameters_beside_an_unrelated_implicit() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", UNRELATED_IMPLICIT), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let error = ":#String:\"method make in object Box does not take parameters\"";
+    assert_eq!(actual.matches(error).count(), 1, "typeCheckErrors: {actual}");
+}
+
 /// Code we refuse in the completion of a value defined in the code of `typeChecks`.
 const REFUSED_IN_CHECKED_COMPLETION: &str = "object O { def f(i: Int) = 1; def f(s: String) = 2 }\n\
     object B { def c = scala.compiletime.testing.typeChecks(\"object P { val x = O.f(true) }\") }\n";
