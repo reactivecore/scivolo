@@ -713,6 +713,66 @@ fn package_values_are_terms_with_module_value_flags() {
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
 }
 
+/// `Symbol.noSymbol` answers dotty's `<none>` for `fullName`, no flags, itself for
+/// `moduleClass` and `primaryConstructor`, empty lists for its parameters, case fields, children
+/// and methods (#841).
+#[test]
+fn no_symbol_answers_names_flags_and_members_as_dotty() {
+    let lib = "package ns\nimport scala.quoted.*\nobject M:\n  inline def info(): String = ${ impl }\n  \
+               def impl(using Quotes): Expr[String] =\n    import quotes.reflect.*\n    val n = Symbol.noSymbol\n    \
+               val all = List(n.fullName, n.flags.show, n.moduleClass.isNoSymbol, n.primaryConstructor.isNoSymbol,\n      \
+               n.paramSymss, n.caseFields, n.children, n.methodMembers, n.methodMember(\"x\"))\n    \
+               Expr(all.mkString(\",\"))\n";
+    let use_ = "object U:\n  def main(args: Array[String]): Unit = println(ns.M.info())\n";
+    if let Some(out) = macro_output("nosymbol", lib, use_) {
+        assert_eq!(out, "<none>,,true,true,List(),List(),List(),List(),List()\n");
+    }
+}
+
+/// `TypeRepr.termSymbol` follows proxies as dotty's (#842): through an alias, an abstract type's
+/// bound, an applied alias's constructor (not reduced: `G[x.type]` with `type G[A] = A` has
+/// none), an object's `this` and an opaque type's right-hand side inside its scope; none for an
+/// alias of a class, a class's `this`, an opaque type outside its scope and an intersection.
+#[test]
+fn term_symbol_follows_aliases_bounds_and_this_as_dotty() {
+    let lib = "package ts\nimport scala.quoted.*\nobject D:\n  val x: Int = 1\n  type Alias = Int\n  \
+               type AX = x.type\n  type F[A] = x.type\n  type G[A] = A\n  trait T:\n    type B <: x.type\n  \
+               class C\n  object Ops:\n    opaque type O = x.type\n    inline def inside(): String = ${ insideImpl }\n    \
+               def insideImpl(using Quotes): Expr[String] =\n      import quotes.reflect.*\n      \
+               Expr(TypeRepr.of[O].termSymbol.name)\nobject M:\n  inline def info(): String = ${ impl }\n  \
+               def impl(using Quotes): Expr[String] =\n    import quotes.reflect.*\n    \
+               val d = Symbol.requiredModule(\"ts.D\").moduleClass\n    val x = TypeRepr.of[D.x.type]\n    \
+               val all = List(d.typeMember(\"Alias\").typeRef, d.typeMember(\"AX\").typeRef,\n      \
+               Symbol.requiredClass(\"ts.D.T\").typeMember(\"B\").typeRef, d.typeMember(\"F\").typeRef.appliedTo(TypeRepr.of[Int]),\n      \
+               d.typeMember(\"G\").typeRef.appliedTo(x), This(d).tpe, This(Symbol.requiredClass(\"ts.D.C\")).tpe,\n      \
+               TypeRepr.of[D.Ops.O], AndType(x, TypeRepr.of[Int]))\n    \
+               Expr(all.map(_.termSymbol.name).mkString(\",\"))\n";
+    let use_ = "object U:\n  def main(args: Array[String]): Unit = println(ts.M.info() + \" \" + ts.D.Ops.inside())\n";
+    if let Some(out) = macro_output("termsymbol", lib, use_) {
+        assert_eq!(out, "<none>,x,x,x,<none>,D,<none>,<none>,<none> x\n");
+    }
+}
+
+/// Compiles macro library `lib`, then `use_` against it, and runs its `object U` on the JVM: its
+/// output, or `None` without java.
+fn macro_output(name: &str, lib: &str, use_: &str) -> Option<String> {
+    let sources = written(&format!("{name}-src"), &[("M.scala", lib), ("U.scala", use_)]);
+    let (lib_out, compiled) = compile(&format!("{name}-lib"), &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (out, compiled) = compile_against(name, &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: not run");
+        return None;
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), lib_out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "U"]).output();
+    Some(String::from_utf8_lossy(&run.expect("running java").stdout).into_owned())
+}
+
 /// Compiles `object Main` printing `expr` against library `jar` of tests/macros/lib, whose inline
 /// bodies are read from TASTy, and runs it on the JVM; its output, or `None` without java.
 fn run_inlined(jar: &str, name: &str, expr: &str) -> Option<String> {
