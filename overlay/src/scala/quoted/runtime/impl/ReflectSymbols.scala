@@ -115,22 +115,22 @@ trait ReflectSymbols extends reflectModule, ReflectDeclarations { self: reflect.
       }
       def owner: Symbol = sym(ReflectOps.one("owner", ReflectOps.id(self)))
       def name: String = if (ReflectOps.id(self) < 0) "<none>" else ReflectOps.text("name", ReflectOps.id(self))
-      def fullName: String = ReflectOps.text("fullName", ReflectOps.id(self))
-      def flags: Flags = {
+      def fullName: String = orNone(self, "<none>")(ReflectOps.text("fullName", ReflectOps.id(self)))
+      def flags: Flags = orNone(self, new FlagsImpl(0L).asInstanceOf[Flags]) {
         val id = ReflectOps.id(self)
         new FlagsImpl(ReflectOps.flags(id).bits, ReflectOps.one("flagsKnown", id) != 0).asInstanceOf[Flags]
       }
-      def moduleClass: Symbol = sym(ReflectOps.one("moduleClass", ReflectOps.id(self)))
+      def moduleClass: Symbol = orNone(self, self)(sym(ReflectOps.one("moduleClass", ReflectOps.id(self))))
       def companionClass: Symbol = sym(ReflectOps.one("companionClass", ReflectOps.id(self)))
       def typeRef: TypeRef =
         if (!self.isType) throw new Unsupported("Symbol.typeRef of a term")
         else if (kind(self) == 0) throw new Unsupported("Symbol.typeRef of a package class")
         else QuoteHost.tpe(ReflectOps.one("symbolRef", ReflectOps.id(self))).asInstanceOf[TypeRef]
       def termRef: TermRef = QuoteHost.tpe(ReflectOps.one("symbolTermRef", ReflectOps.id(self))).asInstanceOf[TermRef]
-      def primaryConstructor: Symbol = sym(ReflectOps.one("primaryConstructor", ReflectOps.id(self)))
-      def caseFields: List[Symbol] = ReflectOps.results("caseFields", ReflectOps.id(self)).map(sym)
-      def children: List[Symbol] = ReflectOps.results("children", ReflectOps.id(self)).map(sym)
-      def paramSymss: List[List[Symbol]] = {
+      def primaryConstructor: Symbol = orNone(self, self)(sym(ReflectOps.one("primaryConstructor", ReflectOps.id(self))))
+      def caseFields: List[Symbol] = orNone(self, Nil)(ReflectOps.results("caseFields", ReflectOps.id(self)).map(sym))
+      def children: List[Symbol] = orNone(self, Nil)(ReflectOps.results("children", ReflectOps.id(self)).map(sym))
+      def paramSymss: List[List[Symbol]] = orNone(self, Nil) {
         val r = ReflectOps.results("paramSymss", ReflectOps.id(self))
         val sizes = r.slice(1, 1 + r.head)
         val params = r.drop(1 + r.head).map(sym)
@@ -172,10 +172,13 @@ trait ReflectSymbols extends reflectModule, ReflectDeclarations { self: reflect.
 
     private def sym(id: Int): Symbol = new SymbolImpl(id).asInstanceOf[Symbol]
 
-    private def members(s: Symbol, name: String): List[Symbol] = {
+    private def members(s: Symbol, name: String): List[Symbol] = orNone(s, Nil) {
       val n = ReflectOps.run("methodMembers", Array(ReflectOps.id(s)), name)
       List.tabulate(n)(i => sym(QuoteHost.result(i)))
     }
+
+    /** `none` for `Symbol.noSymbol`, else `op`. */
+    private inline def orNone[T](s: Symbol, inline none: T)(inline op: T): T = if (ReflectOps.id(s) < 0) none else op
 
     /** The annotations of `s`, only those of class `cls` unless it is `-1`. */
     private def annotated(s: Symbol, cls: Int): List[Term] =
