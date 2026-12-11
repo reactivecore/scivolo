@@ -197,7 +197,10 @@ Issues and comments:
   4. `severity::low`: unlikely in practice, e.g. a difference seen only in reflection, a
      missing warning, a latent tree invariant, a CI-only problem.
   5. `severity::cosmetic`: same behaviour as dotty, other bytes, tree sharing or message text.
-- A release needs no open bug of severity medium or higher.
+- A release needs no open bug of severity high or higher, and no open bug of severity medium
+  that affects a library or application in `docs/tested.md`.
+- A release breaks nothing that worked before: no regression, at any severity, in what an
+  earlier release compiled or ran (`docs/tested.md`, snapshots, golden files).
 
 Merge requests:
 
