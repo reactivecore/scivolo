@@ -18,10 +18,6 @@ pub const LISTED: Refusal = Refusal::gap("the declarations or members of a packa
 /// The refusal of a package whose files or package objects fail to load.
 const UNLOADED: Refusal = Refusal::gap("the members of a package whose files fail to load");
 
-/// The refusal of a package member that dotty's package loader enters for a file of the class
-/// path without a definition, as the object of a trait without a companion.
-const ABSENT: Refusal = Refusal::gap("a package member dotty enters for a class file without a definition");
-
 /// The refusal of a member name of a package that several definitions of the kind asked have.
 const SEVERAL: Refusal = Refusal::gap("a member name of a package that several definitions have");
 
@@ -35,21 +31,26 @@ impl Host {
         Ok(found.map(|s| Seen { sym: s, package_value: self.u.symbol(s).kind == Kind::Package }))
     }
 
-    /// `Symbol.typeMember(name)` of package `p`: the class, object class, type alias or package
-    /// class of its members named `name`; refused where several are.
+    /// `Symbol.typeMember(name)` of package `p`: the class, object class of the class path, type
+    /// alias or package class of its members named `name`; refused where several are.
     pub fn package_type_member(&mut self, p: SymbolId, name: &str) -> Fallible<Option<SymbolId>> {
-        let found = self.package_members(p, name, true)?;
+        let mut found = self.package_members(p, name, true)?;
+        found.retain(|&m| !self.u.is_module_class(m) || self.definition(m).is_none());
         one(found)
     }
 
     /// `Symbol.methodMember(name)` of package `p`: the top-level method named `name`; refused
-    /// for overloads and for `methodMembers`.
+    /// for overloads, for a class a package object exports, and for `methodMembers`.
     pub fn package_method_member(&mut self, p: SymbolId, name: &str) -> Fallible<Vec<SymbolId>> {
         if name.is_empty() {
             return Err(LISTED);
         }
         let mut found = self.package_members(p, name, false)?;
         found.retain(|&m| self.u.symbol(m).kind == Kind::Def && !self.u.is_constructor(m));
+        if let Some(pkg) = self.declaring_package(p) {
+            let types = self.package_object_members(pkg, name, true).ok_or(UNLOADED)?;
+            self.exported_class_proxy(&types)?;
+        }
         Ok(one(found)?.into_iter().collect())
     }
 
@@ -76,8 +77,9 @@ impl Host {
     }
 
     /// Finds the members of package `p` named `name`, the types if `is_type`, packages among both
-    /// (dotty's `PackageClassDenotation.computeMembersNamed`): those of its package objects, then
-    /// its own declarations; of `scala` only its own if it has some; of the root only its own.
+    /// (dotty's `PackageClassDenotation.computeMembersNamed`): those of its package objects with
+    /// the constructor proxies of their classes, then its own declarations; of `scala` only its
+    /// own if it has some; of the root only its own.
     fn package_members(&mut self, p: SymbolId, name: &str, is_type: bool) -> Fallible<Vec<SymbolId>> {
         let own = self.own_members(p, name, is_type)?;
         let Some(pkg) = self.declaring_package(p) else { return Ok(own) };
@@ -85,6 +87,10 @@ impl Host {
             return Ok(own);
         }
         let mut found = self.package_object_members(pkg, name, is_type).ok_or(UNLOADED)?;
+        if !is_type {
+            let types = self.package_object_members(pkg, name, true).ok_or(UNLOADED)?;
+            found.extend(self.package_object_proxies(&types));
+        }
         for m in own {
             if !found.contains(&m) {
                 found.push(m);
@@ -118,37 +124,6 @@ impl Host {
         }
     }
 
-    /// Finds what dotty's package loader has for name `name` of package `pkg`, which declares
-    /// `all` of that name but none of the kind asked: the constructor proxy object of a class
-    /// `name` that gets one. Refuses the object of another class `name`, the object class `C$` of
-    /// a class `C` without an object, and the class of an object `name`, which dotty enters
-    /// for the files of the class path without a definition.
-    fn loader_companion(
-        &mut self,
-        pkg: SymbolId,
-        all: &[SymbolId],
-        name: &str,
-        is_type: bool,
-    ) -> Fallible<Vec<SymbolId>> {
-        let is_class = |u: &tasty::Universe, d: SymbolId| u.is_class(d) && !u.is_module_class(d);
-        if !is_type {
-            let Some(&class) = all.iter().find(|&&d| is_class(&self.u, d)) else { return Ok(Vec::new()) };
-            return self.reflect().constructor_proxy(class).map(|m| vec![m]).ok_or(ABSENT);
-        }
-        let absent = match name.strip_suffix('$') {
-            Some(c) => self.u.decls_named(pkg, c).into_iter().any(|d| is_class(&self.u, d)),
-            None => all.iter().any(|&d| self.u.is_module(d)),
-        };
-        if absent { Err(ABSENT) } else { Ok(Vec::new()) }
-    }
-
-    /// Whether `d` is a `java.*` class or object of the library that the JDK of the release
-    /// lacks, which dotty does not find.
-    fn jdk_lacks(&mut self, d: SymbolId) -> bool {
-        let class = if self.u.is_module(d) { self.u.module_class(d) } else { Some(d) };
-        class.is_some_and(|c| self.u.jdk_lacks_class(c))
-    }
-
     /// The package whose declarations package `p` has: the root for `_root_` and the empty
     /// package, whose definitions are the root's here; none for a package `Symbol.required*` made.
     fn declaring_package(&mut self, p: SymbolId) -> Option<SymbolId> {
@@ -166,9 +141,9 @@ impl Host {
     }
 
     /// Finds the non-private members named `name` of the package objects of package `pkg`, the
-    /// types if `is_type`, inherited ones too but not those of `Any`, `Matchable`, `Object` and
-    /// `AnyVal` (dotty's `PackageClassDenotation.computeMembersNamed`); none where the package
-    /// objects fail to load.
+    /// types but object classes if `is_type`, inherited ones too but not those of `Any`,
+    /// `Matchable`, `Object` and `AnyVal` (dotty's `PackageClassDenotation.computeMembersNamed`);
+    /// none where the package objects fail to load.
     pub fn package_object_members(
         &mut self,
         pkg: SymbolId,
@@ -181,7 +156,8 @@ impl Host {
         for o in self.u.package_objects(pkg).ok()? {
             found.extend(self.u.member_where(o, name, |u, m| {
                 let s = u.symbol(m);
-                s.kind.is_type() == is_type && !s.flags.has(PRIVATE) && !top.contains(&s.owner)
+                let kind = s.kind.is_type() == is_type && !u.is_module_class(m);
+                kind && !s.flags.has(PRIVATE) && !top.contains(&s.owner)
             }));
         }
         Some(found)
