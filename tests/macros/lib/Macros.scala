@@ -952,20 +952,27 @@ object Modules:
     Expr(module.fullName)
 
 /** An annotation a macro asks for by its base class. */
-class baseMark extends scala.annotation.StaticAnnotation
+class baseMark(val tag: String = "") extends scala.annotation.StaticAnnotation
 
 /** An annotation of a subclass of `baseMark`. */
-class subMark extends baseMark
+class subMark(tag: String = "") extends baseMark(tag)
 
 object SubAnnotations:
-  /** The parameters of the constructor of `T` with an annotation of class `baseMark` or a subclass. */
+  /** The parameters of the constructor of `T` with an annotation of class `baseMark` or a subclass,
+    * each with the string argument of the one `getAnnotation` finds.
+    */
   inline def marked[T]: List[String] = ${ markedImpl[T] }
 
   def markedImpl[T: Type](using Quotes): Expr[List[String]] =
     import quotes.reflect.*
     val base = TypeRepr.of[baseMark].typeSymbol
     val params = TypeRepr.of[T].typeSymbol.primaryConstructor.paramSymss.flatten
-    Expr(params.filter(p => p.hasAnnotation(base) && p.getAnnotation(base).isDefined).map(_.name))
+    val tag: Term => String = {
+      case Apply(_, List(Literal(StringConstant(s)))) => s
+      case _                                          => "-"
+    }
+    val marked = params.filter(_.hasAnnotation(base))
+    Expr(marked.map(p => p.name + "=" + p.getAnnotation(base).map(tag).getOrElse("none")))
 
 object Cyclic:
   /** Reads whether each owner of the splice is a method, catching what it throws as `form` says;

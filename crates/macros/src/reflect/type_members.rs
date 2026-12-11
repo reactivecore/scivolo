@@ -39,7 +39,8 @@ impl Host {
             let outer = self.required_module(pkg.to_owned())?;
             let class =
                 self.u.module_class(outer).ok_or("Symbol.requiredModule in an object without a class")?;
-            let module = self.u.decls_named(class, name).into_iter().find(|&d| self.u.is_module(d));
+            let members = self.class_members(class, |k| k.is_term(), Some(name));
+            let module = members.into_iter().find(|&d| self.u.is_module(d));
             return module.ok_or(Refusal::gap("Symbol.requiredModule of an object the frontend lacks"));
         };
         let decls = self.u.decls_named(p, name);

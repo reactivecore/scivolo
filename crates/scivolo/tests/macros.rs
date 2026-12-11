@@ -243,9 +243,13 @@ import macrolib.Modules
 object Holder:
   object Inner:
     val a = 1
+trait HasObj:
+  object FromTrait
+object Heir extends HasObj
 @main def run(): Unit =
   println(Modules.required(\"probe.Holder.Inner\"))
   println(Modules.required(\"scala.collection.immutable.List\"))
+  println(Modules.required(\"probe.Heir.FromTrait\"))
 ";
 
 #[test]
@@ -254,11 +258,14 @@ fn required_module_finds_an_object_in_an_object() {
         return;
     }
     let (stdout, stderr) = run_script("required_modules", REQUIRED_MODULES);
-    assert_eq!(stdout, "probe.Holder$.Inner\nscala.collection.immutable.List\n", "{stderr}");
+    assert_eq!(
+        stdout, "probe.Holder$.Inner\nscala.collection.immutable.List\nprobe.HasObj.FromTrait\n",
+        "{stderr}"
+    );
 }
 
 const SUB_ANNOTATIONS: &str = "import macrolib.{SubAnnotations, baseMark, subMark}
-case class C(@subMark a: Int, @baseMark b: Int, c: Int)
+case class C(@subMark(\"s\") @baseMark(\"b\") a: Int, @baseMark(\"b2\") @subMark(\"s2\") b: Int, @subMark c: Int, d: Int)
 @main def run(): Unit =
   println(SubAnnotations.marked[C])
 ";
@@ -269,5 +276,5 @@ fn get_annotation_finds_an_annotation_of_a_subclass() {
         return;
     }
     let (stdout, stderr) = run_script("sub_annotations", SUB_ANNOTATIONS);
-    assert_eq!(stdout, "List(a, b)\n", "{stderr}");
+    assert_eq!(stdout, "List(a=b, b=s2, c=-)\n", "{stderr}");
 }

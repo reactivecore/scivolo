@@ -20,7 +20,15 @@ impl Host {
         let java = self.u.is_java_defined(s).then(|| self.typer.annotations.get(&s).cloned()).flatten();
         let mut trees = match (java, self.definition(s)) {
             (Some(trees), _) => trees,
-            (None, Some(_)) => self.typer.annotations.get(&s).cloned().unwrap_or_default(),
+            (None, Some(_)) => {
+                let mut trees = self.typer.annotations.get(&s).cloned().unwrap_or_default();
+                let own = self.tpd.annotations(s).to_vec();
+                let at: Vec<usize> = (0..trees.len()).filter(|&i| own.contains(&trees[i])).collect();
+                for (&i, &a) in at.iter().zip(own.iter().rev()) {
+                    trees[i] = a;
+                }
+                trees
+            }
             (None, None) if self.u.symbol(s).tree.is_some() => {
                 typer::unpickle::annotations(&mut self.u, &mut self.tpd, &mut self.names, s)?
             }
