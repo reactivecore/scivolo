@@ -7,6 +7,7 @@
 
 use super::decode::{Args, Decode, Num, symbol};
 use super::encode::Encode;
+use super::static_ref::Required;
 use super::{Fallible, Refusal};
 use crate::host::Host;
 use tasty::tags::{LAZY, STABLE};
@@ -63,6 +64,13 @@ impl Host {
     /// `Symbol.requiredPackage`: the value of the package.
     pub fn required_package_value(&mut self, name: String) -> Fallible<Seen> {
         Ok(Seen { sym: self.required_package(name)?, package_value: true })
+    }
+
+    /// Looks up `Symbol.requiredModule` or `requiredMethod` (`asked`) of `name`: a package it
+    /// finds or makes is the package's value, a term as in dotty.
+    pub fn required_term(&mut self, name: &str, asked: Required) -> Fallible<Seen> {
+        let sym = self.required(name, asked)?;
+        Ok(Seen { sym, package_value: self.u.symbol(sym).kind == Kind::Package })
     }
 
     /// `defn.RootPackage`, the value `_root_`.

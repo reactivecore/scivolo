@@ -3,6 +3,7 @@
 //! The type and field members of classes and types in `quotes.reflect`, and the objects
 //! `Symbol.requiredModule` looks up.
 
+use super::package_values::Seen;
 use super::static_ref::Required;
 use super::{Fallible, unsupported};
 use crate::host::Host;
@@ -32,8 +33,8 @@ impl Host {
         self.u.symbol(s).kind.is_type() && !self.u.is_class(s) && self.u.alias_of(s).is_some()
     }
 
-    pub fn required_module(&mut self, full: String) -> Fallible<SymbolId> {
-        self.required(&full, Required::Module)
+    pub fn required_module(&mut self, full: String) -> Fallible<Seen> {
+        self.required_term(&full, Required::Module)
     }
 
     /// The members of class `s` of kinds `of`, named `name` if given, in the order of dotty's

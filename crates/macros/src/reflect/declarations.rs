@@ -4,6 +4,7 @@
 //! `declaredTypes` and their single forms), type members, and the static classes, methods and
 //! packages `Symbol.requiredClass` and its siblings look up.
 
+use super::package_values::Seen;
 use super::static_ref::Required;
 use super::{Fallible, Refusal};
 use crate::host::Host;
@@ -65,8 +66,8 @@ impl Host {
 
     /// Looks up `Symbol.requiredMethod(name)` as dotty's `staticRef(name).requiredSymbol` with
     /// `_.is(Method)`: `scala.Predef.identity` is a member of object `Predef`.
-    pub fn required_method(&mut self, name: String) -> Fallible<SymbolId> {
-        self.required(&name, Required::Method)
+    pub fn required_method(&mut self, name: String) -> Fallible<Seen> {
+        self.required_term(&name, Required::Method)
     }
 
     pub fn required_package(&mut self, name: String) -> Fallible<SymbolId> {
