@@ -98,27 +98,19 @@ impl Host {
         Ok(self.reflect().build()?.this(tpe, span))
     }
 
-    /// Finds the field named `name` of class `s`, or of the class of term `s`'s type (dotty's
-    /// `fieldMember` on the members of `s.namedType`, as for a parameter `in: A` of value class
-    /// `A`), else the constructor proxy of its member class `name`; as `package_field_member` of
-    /// a package; none for other symbols; refused as `completed` refuses.
+    /// Finds the field named `name` of the class `lookup_class` gives for `s` (dotty's
+    /// `fieldMember`, as for a parameter `in: A` of value class `A` or an alias of `A`), the
+    /// first value among the members `members_by_name` merges, else the constructor proxy of its
+    /// member class `name`; as `package_field_member` of a package; none for other symbols;
+    /// refused as `completed` and `lookup_class` refuse.
     pub fn field_member(&mut self, s: SymbolId, name: String) -> Fallible<Option<Seen>> {
         self.completed(s)?;
         if self.u.symbol(s).kind == Kind::Package {
             return self.package_field_member(s, &name);
         }
-        let class = match self.u.is_class(s) {
-            true => Some(s),
-            false if self.u.symbol(s).kind.is_term() => {
-                let info = self.u.info(s);
-                let widened = self.u.widen(info);
-                self.u.class_symbol(widened)
-            }
-            false => None,
-        };
-        let Some(c) = class else { return Ok(None) };
-        let fields =
-            self.u.member_where(c, &name, |u, m| matches!(u.symbol(m).kind, Kind::Val | Kind::Param));
+        let Some(c) = self.lookup_class(s)? else { return Ok(None) };
+        let mut fields = self.members_by_name(c, &name, false)?;
+        fields.retain(|&m| matches!(self.u.symbol(m).kind, Kind::Val | Kind::Param));
         let field = match fields.first() {
             Some(&f) => Some(f),
             None => {

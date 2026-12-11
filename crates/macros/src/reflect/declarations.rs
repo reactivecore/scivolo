@@ -78,18 +78,17 @@ impl Host {
         self.required(&name, Required::Package)
     }
 
-    /// `Symbol.typeMember`: of a class never an object class, whose name dotty derives from the
-    /// object's; as `package_type_member` of a package; refused as `completed` refuses.
+    /// `Symbol.typeMember`: the type member `members_by_name` gives of the class `lookup_class`
+    /// gives for `s`, never an object class, whose name dotty derives from the object's; as
+    /// `package_type_member` of a package; refused as `completed` and `lookup_class` refuse.
     pub fn type_member(&mut self, s: SymbolId, name: String) -> Fallible<Option<SymbolId>> {
         self.completed(s)?;
         if self.u.symbol(s).kind == Kind::Package {
             return self.package_type_member(s, &name);
         }
-        let found = match self.u.is_class(s) {
-            true => self.u.member_where(s, &name, |u, m| u.symbol(m).kind.is_type() && !u.is_module_class(m)),
-            false => Vec::new(),
-        };
-        Ok(found.first().copied())
+        let Some(c) = self.lookup_class(s)? else { return Ok(None) };
+        let found = self.members_by_name(c, &name, true)?;
+        Ok(found.first().copied().filter(|&m| !self.u.is_module_class(m)))
     }
 
     /// Refuses `s` if it is a package: the members of packages are not listed.

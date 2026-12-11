@@ -88,63 +88,30 @@ impl Host {
         Ok(head.chain(params.iter().map(|p| p.0 as i32)).collect())
     }
 
-    /// The methods of class `s` and its base classes named `name` if given but for constructors,
-    /// a member overridden by one of an earlier class, method or value, left out; those of the
-    /// class of its type for a value.
+    /// The methods but constructors of the class `lookup_class` gives for `s`, named `name` if
+    /// given, as `members_by_name` merges them, by name in the order the names first occur in
+    /// its linearization; refused for a method and as `lookup_class` refuses.
     fn methods_of(&mut self, s: SymbolId, name: Option<&str>) -> Fallible<Vec<SymbolId>> {
         let class = match self.u.symbol(s).kind {
-            _ if self.u.is_module(s) => self.u.module_class(s),
-            _ if self.u.is_class(s) => Some(s),
-            Kind::Val | Kind::Param => {
-                let info = self.u.info(s);
-                let info = self.u.widen(info);
-                self.u.class_symbol(info).filter(|&c| self.u.is_class(c))
-            }
-            _ => None,
+            Kind::Def => None,
+            _ => self.lookup_class(s)?,
         };
         let class = class.ok_or("Symbol.methodMembers of a symbol that is no class or object")?;
-        let site = self.u.this_type(class);
-        let mut found: Vec<SymbolId> = Vec::new();
-        for base in self.u.linearization(class) {
-            for d in self.u.symbol(base).decls.clone() {
+        let names = match name {
+            Some(n) => vec![n.to_string()],
+            None => self.member_names(class, |k| k.is_term()),
+        };
+        let mut found = Vec::new();
+        for n in names {
+            for d in self.members_by_name(class, &n, false)? {
                 let sym = self.u.symbol(d);
-                let member =
-                    sym.kind.is_term() && sym.name != nme::CONSTRUCTOR && sym.name != nme::TRAIT_CONSTRUCTOR;
-                if !member || name.is_some_and(|n| tasty::decode(n) != sym.name) {
-                    continue;
-                }
-                if base != class && sym.flags.has(tasty::tags::PRIVATE) {
-                    continue;
-                }
-                let earlier: Vec<SymbolId> = (found.iter().copied())
-                    .filter(|&f| {
-                        self.u.symbol(f).name == self.u.symbol(d).name && self.u.symbol(f).owner != Some(base)
-                    })
-                    .collect();
-                if !earlier.into_iter().any(|f| self.same_member(site, f, d)) {
+                if sym.kind == Kind::Def && sym.name != nme::CONSTRUCTOR && sym.name != nme::TRAIT_CONSTRUCTOR
+                {
                     found.push(d);
                 }
             }
         }
-        Ok(found.into_iter().filter(|&d| self.u.symbol(d).kind == Kind::Def).collect())
-    }
-
-    /// Whether term members `a` and `b` of `site` are the same member, one overriding the other.
-    fn same_member(&mut self, site: tasty::TypeId, a: SymbolId, b: SymbolId) -> bool {
-        match (self.u.symbol(a).kind == Kind::Def, self.u.symbol(b).kind == Kind::Def) {
-            (true, true) => self.u.matches(site, a, b) || self.is_nullary(a) && self.is_nullary(b),
-            (true, false) => self.is_nullary(a),
-            (false, true) => self.is_nullary(b),
-            (false, false) => true,
-        }
-    }
-
-    /// Whether method `m` takes no type parameters and no or one empty non-implicit clause.
-    fn is_nullary(&mut self, m: SymbolId) -> bool {
-        let info = self.u.info(m);
-        let clauses = self.u.param_clauses(info);
-        self.u.poly(info).is_none()
-            && (clauses.is_empty() || clauses.len() == 1 && !clauses[0].0 && clauses[0].1.is_empty())
+        Ok(found)
     }
 
     /// `Symbol.children` of a sealed class: its direct subclasses and objects in the order of

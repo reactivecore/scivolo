@@ -23,6 +23,7 @@ mod lambda_types;
 mod lambda_variances;
 mod lifting;
 mod made;
+mod member_denots;
 mod members;
 mod ops;
 mod overloads;
