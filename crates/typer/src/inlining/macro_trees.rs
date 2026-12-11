@@ -94,8 +94,9 @@ impl Inlining<'_> {
                 continue;
             }
             let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-            if let Some(c) = self.host.conformed_arg(lent, *arg, param) {
-                (*arg, converted) = (c, true);
+            match self.host.conformed_arg(lent, *arg, param) {
+                Some(c) => (*arg, converted) = (c, true),
+                None => self.count_speculative_error(),
             }
         }
 

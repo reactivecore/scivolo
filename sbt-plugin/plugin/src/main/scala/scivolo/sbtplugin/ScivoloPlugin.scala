@@ -4,8 +4,10 @@ import sbt.*
 import sbt.Keys.*
 
 /**
- * Compiles a project's main and test Scala sources with Scivolo's scivolo-jvm instead of dotty, or
- * with scivolo-js where sbt-scalajs compiles for Scala.js (dotty's `-scalajs`).
+ * Compiles the main and test Scala sources of every Scala 3.9 project with Scivolo's scivolo-jvm
+ * instead of dotty, or with scivolo-js where sbt-scalajs compiles for Scala.js (dotty's `-scalajs`);
+ * projects on other Scala versions, with a compiler plugin (Scala Native's too), and those with
+ * `disablePlugins(ScivoloPlugin)` keep their own compiler.
  * Zinc runs Scivolo through its own compiler bridge on the sources it invalidates, which reports
  * the classes' API hashes, dependencies and used names for Zinc's incremental compilation; the
  * option `--scivolo-stamp` changes with the distribution, and a changed option makes Zinc compile
@@ -13,7 +15,7 @@ import sbt.Keys.*
  */
 object ScivoloPlugin extends AutoPlugin {
   override def requires = plugins.JvmPlugin
-  override def trigger = noTrigger
+  override def trigger = allRequirements
 
   object autoImport {
     val scivoloHome = settingKey[Option[File]](
@@ -35,31 +37,48 @@ object ScivoloPlugin extends AutoPlugin {
     (scivoloBridge := Bridge.retrieve(dependencyResolution.value, target.value, streams.value.log)) +:
       (compiledByScivolo(Compile) ++ compiledByScivolo(Test))
 
-  /** Makes Scivolo compile the Scala sources of `config`, its classes going to Zinc with their API. */
+  /**
+   * Makes Scivolo compile the Scala sources of `config` where `isCompiledByScivolo` holds, its classes
+   * going to Zinc with their API; elsewhere, neither the bridge nor the distribution is looked up.
+   */
   private def compiledByScivolo(config: Configuration): Seq[Setting[?]] = {
+    val bridge = Def.taskIf {
+      if (isCompiledByScivolo.value) Some(scivoloBridge.value) else None
+    }
     val options = Def.task {
       val scalaJs = (config / scalacOptions).value.contains(ScalaJsOption)
-      val program = if (scalaJs) "scivolo-js" else "scivolo-jvm"
-      val home = scivoloProgram(scivoloHome.value, scalaVersion.value, program).getParentFile.getParentFile
-      Seq(
-        s"--scivolo-home=$home",
-        s"--scivolo-stamp=${Stamp.of(home)}",
-        "--scivolo-api"
-      )
+      val home = scivoloHome.value
+      if (!isCompiledByScivolo.value) Nil
+      else {
+        val program = if (scalaJs) "scivolo-js" else "scivolo-jvm"
+        val dist = scivoloProgram(home, program).getParentFile.getParentFile
+        Seq(
+          s"--scivolo-home=$dist",
+          s"--scivolo-stamp=${Stamp.of(dist)}",
+          "--scivolo-api"
+        )
+      }
     }
-    Scalac.settings(config, scivoloBridge, options)
+    Scalac.settings(config, bridge, options)
   }
+
+  /**
+   * Determines whether Scivolo compiles a project: one on Scala 3.9 without a compiler plugin
+   * (`addCompilerPlugin`, Scala Native's that sbt-scala-native adds), which Scivolo does not run.
+   */
+  private val isCompiledByScivolo = Def.setting {
+    scalaVersion.value.startsWith(ScalaSeries) && !libraryDependencies.value.exists(isCompilerPlugin)
+  }
+
+  /** Determines whether `module` is a compiler plugin, a dependency in sbt's configuration `plugin`. */
+  private def isCompilerPlugin(module: ModuleID): Boolean =
+    module.configurations.exists(_.split("->").head == Configurations.CompilerPlugin.name)
 
   /** dotty's option compiling for Scala.js, which sbt-scalajs sets. */
   private val ScalaJsOption = "-scalajs"
 
-  /**
-   * Determines `program` of distribution `home`, refusing Scala versions Scivolo does not compile.
-   */
-  private def scivoloProgram(home: Option[File], scalaVersion: String, program: String): File = {
-    if (!scalaVersion.startsWith(ScalaSeries)) {
-      throw new MessageOnlyException(s"Scivolo compiles Scala ${ScalaSeries}x, not $scalaVersion")
-    }
+  /** Determines `program` of distribution `home`, refusing a missing distribution. */
+  private def scivoloProgram(home: Option[File], program: String): File = {
     val dir = home.getOrElse(
       throw new MessageOnlyException("No Scivolo distribution: set scivoloHome or SCIVOLO_HOME")
     )

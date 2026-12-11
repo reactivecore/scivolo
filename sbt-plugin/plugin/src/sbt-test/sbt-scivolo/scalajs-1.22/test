@@ -1,4 +1,6 @@
-# As with dotty 3.9, the sources compile against Scala.js 1.22.0's library and sbt-scalajs 1.22.0 links and runs them.
+# As with dotty 3.9, the sources compile against Scala.js 1.22.0's library and sbt-scalajs 1.22.0 links and runs them;
+# the plugin, not enabled in the build, compiles them with scivolo-js.
+> checkCompiledByScivolo
 > compile
 $ exists target/scala-3.9.0/classes/hello/Main.sjsir
 > fastLinkJS

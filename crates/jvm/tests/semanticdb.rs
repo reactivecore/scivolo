@@ -53,30 +53,7 @@ fn semanticdb_files_are_dotty_s() {
     let root = root();
     let out = root.join("tmp/jvm-test/semanticdb");
     let _ = std::fs::remove_dir_all(&out);
-    let sources = [
-        "tests/semanticdb/Hello.scala",
-        "tests/semanticdb/with space/Ä#%[1].scala",
-        "tests/semanticdb/Definitions.scala",
-        "tests/semanticdb/Excluded.scala",
-        "tests/semanticdb/Symbols.scala",
-        "tests/semanticdb/References.scala",
-        "tests/semanticdb/Selections.scala",
-        "tests/semanticdb/Imports.scala",
-        "tests/semanticdb/EndMarkers.scala",
-        "tests/semanticdb/Infos.scala",
-        "tests/semanticdb/InfoProperties.scala",
-        "tests/semanticdb/Types.scala",
-        "tests/semanticdb/Signatures.scala",
-        "tests/semanticdb/Proxies.scala",
-        "tests/semanticdb/Synthetics.scala",
-        "tests/semanticdb/InlineBodies.scala",
-        "tests/semanticdb/BeanProperties.scala",
-        "tests/semanticdb/MatchTypes.scala",
-        "tests/semanticdb/SequenceWildcards.scala",
-        "tests/semanticdb/Diagnostics.scala",
-        "tests/semanticdb/LocalNames.scala",
-        "tests/semanticdb/AbsentModules.scala",
-    ];
+    let sources = testprograms::semanticdb_sources();
     let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
         .current_dir(&root)
         .args(
@@ -85,13 +62,37 @@ fn semanticdb_files_are_dotty_s() {
         .arg("-d")
         .arg(out.join("classes"))
         .arg(format!("--scalac-option=-semanticdb-target:{}", out.display()))
-        .args(sources)
+        .args(&sources)
         .output()
         .expect("running scivolo-jvm");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    for source in sources {
+    for source in &sources {
         let file = format!("META-INF/semanticdb/{source}.semanticdb");
         let expected = document(&root.join("tests/semanticdb/expected").join(&file));
         assert_eq!(document(&out.join(&file)), expected, "{source}");
     }
+}
+
+#[test]
+fn files_left_out_get_no_semanticdb_file() {
+    let root = root();
+    let out = root.join("tmp/jvm-test/semanticdb-left-out");
+    let _ = std::fs::remove_dir_all(&out);
+    std::fs::create_dir_all(&out).unwrap();
+    let broken = out.join("Broken.scala");
+    std::fs::write(&broken, "object Broken:\n  val x: Int = \"s\"\n").unwrap();
+    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+        .current_dir(&root)
+        .args(["--leave-out-refused", "--scalac-option=-Xsemanticdb"])
+        .arg("-d")
+        .arg(out.join("classes"))
+        .arg("tests/semanticdb/Hello.scala")
+        .arg(&broken)
+        .output()
+        .expect("running scivolo-jvm");
+    let semanticdb = out.join("classes/META-INF/semanticdb");
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(semanticdb.join("tests/semanticdb/Hello.scala.semanticdb").is_file(), "{stderr}");
+    let broken = semanticdb.join("tmp/jvm-test/semanticdb-left-out/Broken.scala.semanticdb");
+    assert!(!broken.exists(), "{stderr}");
 }

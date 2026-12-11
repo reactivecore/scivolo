@@ -21,8 +21,7 @@ Changes in the clones:
   `-Wnonunit-statement` (#658).
 - sttp client4: sbt 2.0.12 → 1.12.15; `build.sbt` holds only `core` with its dependencies and options, and
   the Scala 2.13 test server its tests start.
-- Tapir: its own sbt 2.1.0 build; `core` enables the plugin on its Scala 3 JVM row
-  (`.configureRows(row => Option.when(row.contains(VirtualAxis.jvm) && row.contains(VirtualAxis.scalaABIVersion(scala3)))(_.enablePlugins(ScivoloPlugin)))`).
-  With sbt 1.12.15, `build.sbt` holds only `core` with its dependencies and options, and
+- Tapir: its own sbt 2.1.0 build, tried with the plugin on `core`'s Scala 3 JVM row only, before the
+  plugin turned itself on for all Scala 3.9 projects. With sbt 1.12.15, `build.sbt` holds only `core` with its dependencies and options, and
   `-Xkind-projector`, which its sbt plugins add.
 - Play JSON: `scalaVersion` 3.9.0 (was 2.13.16; `Scala3` was 3.3.3).
