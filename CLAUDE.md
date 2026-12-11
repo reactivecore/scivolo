@@ -21,8 +21,10 @@ Behave as dotty and Scala Native do. A difference is accepted only when:
 The MR names each such difference and which case it is.
 
 A compile error may have another message than dotty's when it says the same and helps as much,
-also where a program sees it (`typeCheckErrors`); it has dotty's error code (`E008` …). User code
-that breaks on such a message gets its own ticket.
+also where a program sees it (`typeCheckErrors`); we use dotty's text where we can, but need not.
+It should have dotty's error code (`E008` …); another code that makes sense is a `severity::low`
+bug. User code that breaks on such a message or code gets its own ticket, with the severity of
+the breakage.
 
 An example in an issue, MR, comment or doc is self-complete: pasted unchanged into a file, it
 shows the claim, so it has every definition, import and compiler flag it needs. It states what
@@ -195,7 +197,8 @@ Issues and comments:
      refused or fails.
   3. `severity::medium`: could break user code, but the case is unlikely in practice.
   4. `severity::low`: unlikely in practice, e.g. a difference seen only in reflection, a
-     missing warning, a latent tree invariant, a CI-only problem.
+     missing warning, a latent tree invariant, a CI-only problem, another error code than
+     dotty's that makes sense and breaks no user code.
   5. `severity::cosmetic`: same behaviour as dotty, other bytes, tree sharing or message text.
 - A release needs no open bug of severity high or higher, and no open bug of severity medium
   that affects a library or application in `docs/tested.md`.
