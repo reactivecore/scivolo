@@ -765,9 +765,10 @@ jvm-check file: (jvm-fixture file) (jvm-build file)
     python3 scripts/jvm_check.py tmp/jvm/$(basename {{ file }} .scala)/ref tmp/jvm/$(basename {{ file }} .scala)/out
 
 # Compare dotty's SemanticDB file of each Scala file under PATHS with scivolo-jvm's, one compile
-# per file; options `--fields N,N` (default: the whole file), `--text`. Shows metap's diff.
+# per file; options `--platform js|native` (scivolo-js, scivolo-aot -d), `--fields N,N` (default:
+# the whole file), `--text`. Shows metap's diff.
 semanticdb-cmp *args:
-    cargo build -q --release -p scivolo-jvm
+    cargo build -q --release -p scivolo-jvm -p scivolo-js -p scivolo-aot
     python3 scripts/semanticdb_cmp.py {{ args }}
 
 # Record dotty's SemanticDB files of tests/semanticdb for crates/jvm/tests/semanticdb.rs.

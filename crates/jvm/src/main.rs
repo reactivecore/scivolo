@@ -135,8 +135,10 @@ fn main() {
     if accepted || leave_out_refused {
         output::write(&out, &entries, (main_class.as_deref(), threads)).unwrap_or_else(|e| fail(&e));
         if let Some(settings) = &checked.semanticdb {
+            let left_out: Vec<&str> = refused.iter().flat_map(|r| r.file.split(", ")).collect();
             let found = (semanticdb, &warnings);
-            output::write_semanticdb(&sources, found, settings, &out).unwrap_or_else(|e| fail(&e));
+            let written = typer::semanticdb::write(&sources, &left_out, found, settings, &out);
+            written.unwrap_or_else(|e| fail(&e));
         }
     }
     timings.add(Stage::Writing, start);

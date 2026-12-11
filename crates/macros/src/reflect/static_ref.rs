@@ -15,6 +15,7 @@ pub enum Required {
     Package,
     Class,
     Module,
+    Method,
 }
 
 /// The refusal of a path naming no member where dotty answers a stub symbol.
@@ -30,8 +31,8 @@ const UNLOADED: Refusal = Refusal::gap("Symbol.required* in a package whose pack
 const AMBIGUOUS: Refusal = Refusal::gap("Symbol.required* of an overloaded name");
 
 impl Host {
-    /// Looks up the symbol of static path `path` for `Symbol.requiredPackage`, `requiredClass` or
-    /// `requiredModule` (dotty's `staticRef` and `requiredSymbol`):
+    /// Looks up the symbol of static path `path` for `Symbol.requiredPackage`, `requiredClass`,
+    /// `requiredModule` or `requiredMethod` (dotty's `staticRef` and `requiredSymbol`):
     /// - a class of one name is looked up in the empty package, every other path starts in the
     ///   root package, which holds only packages: `requiredModule("Holder.Inner")` does not find
     ///   an object `Holder` of the empty package;
@@ -40,9 +41,10 @@ impl Host {
     ///   package's own declaration;
     /// - for `requiredModule` and `requiredClass`, a term name a package lacks names a new empty
     ///   package (dotty's `missingHook`), the same one for the rest of the expansion: the path
-    ///   above gives the package `Holder.Inner`;
-    /// - of several symbols of a name, the one of the kind asked; a single one is taken as it is,
-    ///   for `requiredClass` `Any` where it is no class.
+    ///   above gives the package `Holder.Inner`, `requiredMethod("p.nope")` the package `p.nope`;
+    /// - of several symbols of a name, the one of the kind asked, a method for `requiredMethod`; a
+    ///   single one is taken as it is, for `requiredMethod` also a `val`, for `requiredClass`
+    ///   `Any` where it is no class.
     ///
     /// Refuses a name a class or object lacks, where dotty answers a stub symbol, a package
     /// `requiredPackage` does not find, where dotty makes one, and an
@@ -169,13 +171,14 @@ impl Host {
         p
     }
 
-    /// Whether `s` is of the kind `asked`: a package, a class, or an object or package.
+    /// Whether `s` is of the kind `asked`: a package, a class, an object or package, or a method.
     fn is_required(&self, s: SymbolId, asked: Required) -> bool {
         let kind = self.u.symbol(s).kind;
         match asked {
             Required::Package => kind == Kind::Package,
             Required::Class => self.u.is_class(s),
             Required::Module => kind == Kind::Package || self.u.is_module(s),
+            Required::Method => kind == Kind::Def,
         }
     }
 }

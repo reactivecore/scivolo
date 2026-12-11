@@ -62,6 +62,15 @@ pub fn nir_with_tasty(l: &mut Lower, root: TNodeId, pickles: Pickles) -> Result<
     Ok(Lowered { nir, tasty: tasty.collect(), unpickled: pickles.refused })
 }
 
+/// Generates the NIR files of lowered unit `root`, with the SemanticDB occurrences of `pickles`.
+pub fn nir_with_semanticdb(
+    l: &mut Lower,
+    root: TNodeId,
+    pickles: Pickles,
+) -> Result<(Vec<NirFile>, Vec<typer::semanticdb::Occurrences>)> {
+    Ok((crate::codegen::unit(l, root)?, pickles.semanticdb))
+}
+
 /// Names the TASTy file of `pickled` as dotty writes it beside the class files: the internal name
 /// of the class, an object's without its `$` (`GenBCode`'s `TASTY` file of a top-level class).
 pub fn tasty_name(l: &Lower, pickled: &Pickled) -> String {

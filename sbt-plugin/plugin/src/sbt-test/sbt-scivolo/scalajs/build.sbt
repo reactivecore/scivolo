@@ -4,6 +4,9 @@ scalaVersion := "3.9.0"
 
 scalaJSUseMainModuleInitializer := true
 
+semanticdbEnabled := true
+Compile / semanticdbTargetRoot := baseDirectory.value / "target/meta"
+
 libraryDependencies += "org.scalameta" % "munit_sjs1_3" % "1.0.4" % Test
 
 enablePlugins(ScalaJSPlugin, ScivoloPlugin)

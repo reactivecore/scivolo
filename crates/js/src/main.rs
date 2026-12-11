@@ -59,12 +59,14 @@ fn main() {
     let mut settings = std::mem::take(&mut checked.macros);
     settings.quirks = quirks;
     config.zinc = zinc_api;
+    config.semanticdb = checked.semanticdb.is_some();
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
     let library = jars[..jars.len() - cp.len()].to_vec();
     let mut runner = LazyVm::new((Vec::new(), library, cp.clone()), copies, settings);
-    let mut dependencies = Dependencies::default();
+    let (mut dependencies, mut semanticdb) = (Dependencies::default(), Vec::new());
     let generate = |l: &mut lower::Lower, root, mut pickles: lower::output::Pickles| {
         dependencies = std::mem::take(&mut pickles.dependencies);
+        semanticdb = std::mem::take(&mut pickles.semanticdb);
         lower::refusing_panics(Span::NONE, "this unit", || jsgen::unit(l, root, pickles, zinc_api, &js))
     };
     let macros = Some(&mut runner as &mut dyn Macros);
@@ -97,6 +99,12 @@ fn main() {
     javac::check_clashes(&java_sources, classes).unwrap_or_else(|e| fail(&e));
     if !failed || leave_out_refused {
         write(&out, &unit);
+        if let Some(settings) = &checked.semanticdb {
+            let left_out: Vec<&str> = refused.iter().flat_map(|r| r.file.split(", ")).collect();
+            let found = (semanticdb, &warnings);
+            let written = typer::semanticdb::write(&sources, &left_out, found, settings, &out);
+            written.unwrap_or_else(|e| fail(&e));
+        }
     }
     if failed {
         std::process::exit(1);

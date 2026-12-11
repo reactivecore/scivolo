@@ -47,7 +47,7 @@ ops! {
     "typeMembers" => type_members(s: Sym) -> Fallible<Vec<SymbolId>>;
     "fieldMembers" => field_members(s: Sym, name: Name) -> Fallible<Vec<SymbolId>>;
     "isAliasType" => is_alias_type(s: Sym) -> bool;
-    "requiredModule" => required_module(name: Name) -> Fallible<SymbolId>;
+    "requiredModule" => required_module(name: Name) -> Fallible<Seen>;
     // copies
     "copy" => copy(original: Expr, parts: Rest<OptTree>, name: Name) -> Fallible<i32>;
     // type kinds
@@ -108,7 +108,7 @@ ops! {
     // declarations
     "declared" => declared(s: Sym, what: Name) -> Fallible<Vec<SymbolId>>;
     "requiredClass" => required_class(name: Name) -> Fallible<SymbolId>;
-    "requiredMethod" => required_method(name: Name) -> Fallible<SymbolId>;
+    "requiredMethod" => required_method(name: Name) -> Fallible<Seen>;
     "requiredPackage" => required_package_value(name: Name) -> Fallible<Seen>;
     "typeMember" => type_member(s: Sym, name: Name) -> Fallible<Option<SymbolId>>;
     // implicits
