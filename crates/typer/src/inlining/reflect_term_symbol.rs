@@ -21,9 +21,9 @@ impl Reflect<'_> {
     /// type's upper bound, an opaque type's right-hand side through the `this` of its owner and its
     /// upper bound elsewhere, a type lambda's result and the bound of its parameter, an applied
     /// type's constructor (unreduced, so none for `G[x.type]` with `type G[A] = A`), a match
-    /// type's bound, the object of a module class's `this`, a class's self type. None for classes,
-    /// constants, unions and intersections. Refuses references to packages, to parameters of
-    /// lambdas it did not pass, and unresolved types.
+    /// type's bound, the object of a module class's `this`, a class's self type, `T` of a Java
+    /// member's `T?`. None for classes, constants, unions and intersections. Refuses references to
+    /// packages, to parameters of lambdas it did not pass, and unresolved types.
     pub fn term_symbol(&mut self, mut t: TypeId) -> Result<Option<SymbolId>, Refusal> {
         let mut lambdas = Vec::new();
         for _ in 0..tasty::MAX_STEPS {
@@ -84,12 +84,12 @@ impl Reflect<'_> {
             | Type::Rec(_, u)
             | Type::ByName(u)
             | Type::Super(_, u)
-            | Type::Skolem(_, u) => Step::Under(u),
+            | Type::Skolem(_, u)
+            | Type::Flexible(u) => Step::Under(u),
             Type::Constant(..)
             | Type::Str(_)
             | Type::And(..)
             | Type::Or(..)
-            | Type::Flexible(_)
             | Type::Method { .. }
             | Type::Poly { .. }
             | Type::MatchCase(..)
