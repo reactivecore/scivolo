@@ -347,6 +347,41 @@ fn type_check_errors_of_a_failing_inline_candidate() {
     assert_eq!(actual.matches("testing.Error$.apply").count(), 1, "not one error");
 }
 
+/// `summonInline`s after the typer whose first candidate fails by `compiletime.error`: an
+/// `inline given` (issue #845), a `transparent inline given`, and an `inline given` whose nested
+/// `summonInline` finds nothing; dotty takes the next candidate of each.
+const ERROR_CANDIDATES: &str = "import scala.compiletime.{error, summonInline}\n\
+    import scala.compiletime.testing.{typeCheckErrors, typeChecks}\n\
+    trait TC[A] { def name: String }\ntrait Inner[A]\n\
+    trait LowTC {\n  given second: TC[Int] = new TC[Int] { def name = \"second\" }\n  \
+    given secondS: TC[String] = new TC[String] { def name = \"secondS\" }\n  \
+    given secondL: TC[Long] = new TC[Long] { def name = \"secondL\" }\n}\n\
+    object TC extends LowTC {\n  inline given first: TC[Int] =\n    \
+    inline if typeChecks(\"1 + 1\") then error(\"code type checks\") else new TC[Int] { def name = \"first\" }\n  \
+    transparent inline given firstS: TC[String] = error(\"firstS fails\")\n  \
+    inline given firstL: TC[Long] = new TC[Long] { def name = summonInline[Inner[Long]].toString }\n}\n\
+    inline def which[A]: String = summonInline[TC[A]].name\n\
+    object O {\n  def i = which[Int]\n  def s = which[String]\n  def l = which[Long]\n  \
+    def e = typeCheckErrors(\"which[Int]\")\n}\n";
+
+#[test]
+fn a_candidate_failing_by_compiletime_error_after_the_typer_is_skipped() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", ERROR_CANDIDATES), &[], false, true);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    for name in ["second", "secondS", "secondL"] {
+        assert!(actual.contains(&format!("sym=\"LowTC.{name}\"")), "{name} not chosen: {actual}");
+    }
+    assert!(!actual.contains("sym=\"TC.first"), "a failing candidate chosen: {actual}");
+    assert!(!actual.contains("testing.Error$.apply"), "typeCheckErrors not empty: {actual}");
+}
+
 /// Argument mismatches of calls on a `summon[Box]` and on a call `q()`, which dotty lists at
 /// columns 28 and 27, and the second with a view to a class whose `concat` takes an `Int`, which
 /// dotty accepts.

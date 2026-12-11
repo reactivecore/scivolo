@@ -5,7 +5,7 @@
 
 use super::super::Typer;
 use super::super::refusal::Refusal;
-use crate::tpd::TNodeId;
+use crate::tpd::{TNodeId, Tpd, Tree};
 use rustc_hash::FxHashSet;
 use tasty::{SymbolId, TypeId};
 
@@ -53,13 +53,22 @@ impl FailedInlines {
     }
 }
 
+/// Determines the method that implicit argument `tree` calls, also when its call is already
+/// expanded (a transparent inline candidate).
+pub fn candidate_method(tpd: &Tpd, mut tree: TNodeId) -> Option<SymbolId> {
+    while let Tree::Inlined { call: Some(call), .. } = *tpd.tree(tree) {
+        tree = call;
+    }
+    tpd.sym(tpd.meth_part(tree))
+}
+
 /// Candidate tree `tree`, a misfit if it calls an inline method whose call of the same type
 /// failed.
 pub fn unless_failed(t: &mut Typer<'_>, tree: TNodeId) -> Result<TNodeId, Refusal> {
     if t.history.failed_inlines.is_empty() {
         return Ok(tree);
     }
-    let Some(method) = t.tpd.sym(t.tpd.meth_part(tree)) else { return Ok(tree) };
+    let Some(method) = candidate_method(&t.tpd, tree) else { return Ok(tree) };
     let tpe = t.tpd.tpe(tree);
     let tpe = t.types().zonk(tpe);
     let failed: Vec<TypeId> =

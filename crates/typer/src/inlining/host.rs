@@ -233,6 +233,7 @@ impl Inlining<'_> {
             return Err((span.focus(), NOT_FOUND).into());
         }
         self.reported = true;
+        self.count_speculative_error();
         self.note_error_source(span);
         let name = TName { name: self.names.intern(nme::ERROR), is_type: false };
         let tpe = self.u.intern_type(Type::Error);
