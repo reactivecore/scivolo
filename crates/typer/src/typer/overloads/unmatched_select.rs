@@ -8,6 +8,7 @@ use crate::tpd::TNodeId;
 use crate::typer::implicits::Goal;
 use crate::typer::refusal_errors::NO_MATCHING_OVERLOAD;
 use crate::typer::{Pt, Typer};
+use names::nme;
 use syntax::ast::NodeId;
 use tasty::{SymbolId, TypeId};
 
@@ -20,7 +21,8 @@ impl Typer<'_> {
     /// type the call otherwise: an extension method `name` is visible, an implicit conversion or
     /// a given extension method gives `qual` a member `name`, that search is refused, `qual`'s type
     /// has type variables, or a later argument clause, the arguments' tuple or a value's `apply`
-    /// may decide the alternative.
+    /// may decide the alternative; also for an extractor's `unapply` or `unapplySeq` (dotty's
+    /// `typedUnApply`).
     pub fn unmatched_select(
         &mut self,
         id: NodeId,
@@ -30,7 +32,9 @@ impl Typer<'_> {
         (pt, ctx): (Pt, Ctx),
     ) -> Option<TNodeId> {
         let Pt::Fun(proto) = pt else { return None };
-        if self.unusable_for_inference(pt)
+        if name == nme::UNAPPLY
+            || name == nme::UNAPPLY_SEQ
+            || self.unusable_for_inference(pt)
             || !decided(self, proto, syms, false)
             || viewable(self, qual, name, ctx)
         {
