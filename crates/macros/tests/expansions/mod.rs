@@ -15,11 +15,14 @@ use vm::{Classpath, Vm};
 const COMPLETING: &str = "== unsupported a macro reading the type or members of a definition";
 
 /// The inputs refused as `COMPLETING`: each reads its own `val a` or `def f` by another operation,
-/// or catches dotty's `CyclicReference` but reads its message or lets it leave the macro.
+/// or catches dotty's `CyclicReference` but reads its message or lets it leave the macro, or
+/// reads a type referring to it, which dotty answers.
 const COMPLETING_INPUTS: &[&str] = &[
     "completing_base_classes",
     "completing_caught_message",
+    "completing_caught_nested",
     "completing_caught_runtime",
+    "completing_caught_same",
     "completing_caught_string",
     "completing_caught_wrapped",
     "completing_children",

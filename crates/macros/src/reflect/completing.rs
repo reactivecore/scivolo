@@ -3,13 +3,20 @@
 
 use super::{Fallible, Refusal};
 use crate::host::Host;
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{SymbolId, Type, TypeId, Universe};
 
 /// The refusal of a macro reading a definition whose inferred type is being typed, thrown as
 /// dotty's `CyclicReference` (`vm::CYCLIC`): it refuses the expansion only when the macro reads
 /// the exception's message or does not catch it.
 pub const COMPLETING: Refusal =
     Refusal::gap("a macro reading the type or members of a definition whose type is inferred");
+
+/// The refusal of a macro reading a type with a part referring to a definition whose inferred
+/// type is being typed, or comparing such a type, which dotty may answer without completing it
+/// (`List[a.type].typeSymbol`, `a.type <:< a.type`): thrown as `Unsupported`, never caught.
+const COMPLETING_PART: Refusal = Refusal::gap(
+    "a macro reading the type or members of a definition whose type is inferred, by a type it is part of",
+);
 
 impl Host {
     /// Refuses `s` if it is a value or method whose inferred type is being typed: dotty's
@@ -22,24 +29,37 @@ impl Host {
         }
     }
 
-    /// Refuses `t` if a part of it is a reference to a value or method whose inferred type is
-    /// being typed, which dotty widens there (`widen`, `<:<`, `=:=`, `typeSymbol`, `baseClasses`).
+    /// Refuses `t` if it is a reference to a value or method whose inferred type is being typed,
+    /// which dotty widens there (`widen`, `typeSymbol`, `baseClasses`), as `completed` does; if
+    /// only a part of `t` is one, as `completed_parts` does.
     pub fn completed_in(&mut self, t: TypeId) -> Fallible<()> {
-        if self.typer.completing.is_empty() {
-            return Ok(());
-        }
-        let completing = &self.typer.completing;
-        let refers = self.u.any_part_mut(t, &mut |u, part| {
-            let s = match *u.ty(part) {
-                Type::Sym(_, s) => Some(s),
-                Type::TermRef(..) => u.resolve_ref(part),
-                _ => None,
-            };
-            s.is_some_and(|s| completing.contains(&s))
-        });
-        match refers {
+        match refers(&mut self.u, &self.typer.completing, t) {
             true => Err(COMPLETING),
+            false => self.completed_parts(t),
+        }
+    }
+
+    /// Refuses `t` if a part of it is a reference to a value or method whose inferred type is
+    /// being typed, never as the `CyclicReference` a macro may catch: for a comparison
+    /// (`<:<`, `=:=`) and a part other than `t`, dotty may answer without completing it.
+    pub fn completed_parts(&mut self, t: TypeId) -> Fallible<()> {
+        let completing = &self.typer.completing;
+        match !completing.is_empty() && self.u.any_part_mut(t, &mut |u, part| refers(u, completing, part)) {
+            true => Err(COMPLETING_PART),
             false => Ok(()),
         }
     }
+}
+
+/// Determines whether `t` is a reference to one of the definitions `completing`.
+fn refers(u: &mut Universe, completing: &[SymbolId], t: TypeId) -> bool {
+    if completing.is_empty() {
+        return false;
+    }
+    let s = match *u.ty(t) {
+        Type::Sym(_, s) => Some(s),
+        Type::TermRef(..) => u.resolve_ref(t),
+        _ => None,
+    };
+    s.is_some_and(|s| completing.contains(&s))
 }

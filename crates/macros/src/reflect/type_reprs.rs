@@ -102,10 +102,11 @@ impl Host {
     }
 
     /// The type of member `s` seen from `t`; a parameterless method's as a by-name type, an
-    /// alias's as its alias, a class's as a reference to it; refused as `completed(_in)` refuse.
+    /// alias's as its alias, a class's as a reference to it; refused as `completed` refuses `s`
+    /// and `completed_parts` refuses `t`.
     pub fn member_type(&mut self, t: TypeId, s: SymbolId) -> Fallible<TypeId> {
         self.completed(s)?;
-        self.completed_in(t)?;
+        self.completed_parts(t)?;
         if let Some(p) = self.repeated_param(s)? {
             return Ok(p);
         }

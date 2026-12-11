@@ -910,7 +910,8 @@ object TermRefs:
 
 object Cyclic:
   /** Reads whether each owner of the splice is a method, catching what it throws as `form` says;
-   *  as each form that does not read the exception's text for `all`.
+   *  as each form that does not read the exception's text for `all`; for `nested` and `same`,
+   *  reads a type referring to each term owner, which dotty answers without completing it.
    */
   transparent inline def caught(inline form: String): String = ${ caughtImpl('form) }
   def caughtImpl(form: Expr[String])(using Quotes): Expr[String] =
@@ -933,4 +934,8 @@ object Cyclic:
       case "message" => try read(s) catch case e: Throwable => e.getMessage
       case "string" => try read(s) catch case e: Throwable => e.toString
       case "wrapped" => try read(s) catch case e: Throwable => throw new RuntimeException("wrapped", e)
+      case _ if !s.isTerm => "-"
+      case "nested" =>
+        try TypeRepr.of[List].appliedTo(s.termRef).typeSymbol.name catch case _: Throwable => "caught"
+      case "same" => try (s.termRef =:= s.termRef).toString catch case _: Throwable => "caught"
     Expr(chain.map(s => forms.map(caught(s)).mkString("/")).mkString(" < "))
