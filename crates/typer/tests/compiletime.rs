@@ -378,8 +378,41 @@ fn a_candidate_failing_by_compiletime_error_after_the_typer_is_skipped() {
     for name in ["second", "secondS", "secondL"] {
         assert!(actual.contains(&format!("sym=\"LowTC.{name}\"")), "{name} not chosen: {actual}");
     }
-    assert!(!actual.contains("sym=\"TC.first"), "a failing candidate chosen: {actual}");
+    assert!(!actual.contains("sym=\"TC$.first"), "a failing candidate chosen: {actual}");
     assert!(!actual.contains("testing.Error$.apply"), "typeCheckErrors not empty: {actual}");
+}
+
+/// `summonInline`s after the typer whose first candidate fails by `requireConst` of a value that
+/// is not constant, directly and in a nested `summonInline`; dotty takes `second` and `fallback`.
+const REQUIRE_CONST_CANDIDATES: &str = "import scala.compiletime.{requireConst, summonInline}\n\
+    def nonConst: Int = 1\n\
+    trait Show[A] { def s: String }\n\
+    trait LowShow {\n  given fallback: Show[Long] = new Show[Long] { def s = \"fallback\" }\n}\n\
+    object Show extends LowShow {\n  \
+    inline given bad: Show[Long] = { requireConst(nonConst); new Show[Long] { def s = \"bad\" } }\n}\n\
+    trait TC[A] { def name: String }\n\
+    trait LowTC {\n  given second: TC[Int] = new TC[Int] { def name = \"second\" }\n}\n\
+    object TC extends LowTC {\n  \
+    inline given first: TC[Int] = { requireConst(nonConst); new TC[Int] { def name = \"first\" } }\n  \
+    inline given firstL: TC[Long] = new TC[Long] { def name = summonInline[Show[Long]].s }\n}\n\
+    inline def which[A]: String = summonInline[TC[A]].name\n\
+    object O {\n  def i = which[Int]\n  def l = which[Long]\n}\n";
+
+#[test]
+fn a_candidate_failing_by_require_const_after_the_typer_is_skipped() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", REQUIRE_CONST_CANDIDATES), &[], false, true);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    assert!(actual.contains("sym=\"LowTC.second\""), "second not chosen: {actual}");
+    assert!(actual.contains("sym=\"LowShow.fallback\""), "fallback not chosen: {actual}");
+    assert!(actual.contains("sym=\"TC$.firstL#()\""), "firstL not chosen: {actual}");
+    assert!(!actual.contains("sym=\"Show$.bad"), "a failing candidate chosen: {actual}");
 }
 
 /// Argument mismatches of calls on a `summon[Box]` and on a call `q()`, which dotty lists at
