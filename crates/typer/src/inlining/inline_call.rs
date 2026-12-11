@@ -99,7 +99,7 @@ impl Inlining<'_> {
             return Err((span, "maximal number of successive inlines exceeded").into());
         }
         if self.depth == 0 {
-            self.outermost_span = self.typer_inlined.unwrap_or(span);
+            self.outermost_span = self.typer_calls.first().map_or(span, |&(s, _)| s);
             self.reported = false;
             self.after_typer = false;
             self.enter_outermost_call(call);

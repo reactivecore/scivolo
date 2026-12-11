@@ -60,10 +60,9 @@ impl Inlining<'_> {
         self.expand_macro_annotations(t)?;
         let typer_ctx = self.typer_inlined_ctx(t);
         let call = self.traced_call(t);
-        let (outer, outer_ctx) = (self.typer_inlined, self.typer_ctx);
+        let outside = self.outside_calls(t, call.is_some());
         if call.is_some() {
-            self.typer_inlined = outer.or(Some(self.tpd.span(t)));
-            self.typer_ctx = if outer.is_some() { outer_ctx } else { typer_ctx };
+            self.typer_calls.push((self.tpd.span(t), typer_ctx));
         }
         let level = self.staging_level(t);
         self.staging += level;
@@ -76,7 +75,8 @@ impl Inlining<'_> {
         let changed = map_children(self, t, &mut |i, c| match Some(c) == call {
             true => c,
             false => {
-                i.transform(c, constr.filter(|_| parents.contains(&c)).unwrap_or(inner)).unwrap_or_else(|e| {
+                let owner = constr.filter(|_| parents.contains(&c)).unwrap_or(inner);
+                i.transform_child(c, owner, outside.contains(&c)).unwrap_or_else(|e| {
                     if package && !i.refusals.contains(&e) {
                         i.refusals.push(e);
                     }
@@ -85,7 +85,9 @@ impl Inlining<'_> {
                 })
             }
         });
-        (self.typer_inlined, self.typer_ctx) = (outer, outer_ctx);
+        if call.is_some() {
+            self.typer_calls.pop();
+        }
         self.staging -= level;
         if let Some(e) = failed {
             return Err(e);
@@ -101,6 +103,31 @@ impl Inlining<'_> {
         match self.inline_method(t)? {
             Some(def) => self.inline_call(t, def, owner),
             None => Ok(t),
+        }
+    }
+
+    /// Transforms child `c` of a tree, owned by `owner`, outside the innermost `Inlined` tree from
+    /// the typer if `outside`.
+    fn transform_child(
+        &mut self,
+        c: TNodeId,
+        owner: SymbolId,
+        outside: bool,
+    ) -> Result<TNodeId, Unsupported> {
+        let left = if outside { self.typer_calls.pop() } else { None };
+        let transformed = self.transform(c, owner);
+        self.typer_calls.extend(left);
+        transformed
+    }
+
+    /// The children of `t` walked outside the innermost `Inlined` tree from the typer around them
+    /// (dotty's `inlineContext`): the bindings of `t` if it is such a tree, `traced`, and the
+    /// expansion of code inlined from outside a call.
+    fn outside_calls(&self, t: TNodeId, traced: bool) -> Vec<TNodeId> {
+        match *self.tpd.tree(t) {
+            T::Inlined { call: None, expansion, .. } => vec![expansion],
+            T::Inlined { bindings, .. } if traced => self.tpd.items(bindings).to_vec(),
+            _ => Vec::new(),
         }
     }
 
