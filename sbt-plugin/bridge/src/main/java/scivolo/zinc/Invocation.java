@@ -17,8 +17,8 @@ import xsbti.VirtualFile;
  * The scivolo-jvm command line of a Zinc compile of the sources Zinc passes, or the scivolo-js one
  * under dotty's `-scalajs`: Zinc's options, of which the plugin's own name the distribution, and
  * the class path (with the output directory, whose classes the sources not recompiled left) and
- * source root become arguments, the SemanticDB ones are passed on with the source root to
- * scivolo-jvm and dropped for scivolo-js, the rest compiler options; Java
+ * source root become arguments, the SemanticDB ones are passed on with the source root, the rest
+ * compiler options; Java
  * sources are parsed for their declarations and left to Zinc's javac.
  */
 final class Invocation {
@@ -46,16 +46,12 @@ final class Invocation {
   final Path workingDirectory;
   /** The sources Zinc passed by their path as given to scivolo-jvm; the other listed ones lack. */
   final Map<String, VirtualFile> sources;
-  /** Whether Zinc's options ask for SemanticDB files (`-Xsemanticdb`), which scivolo-js does not write. */
-  final boolean semanticdbDropped;
 
-  private Invocation(
-      List<String> command, Path workingDirectory, Map<String, VirtualFile> sources, boolean semanticdbDropped) {
+  private Invocation(List<String> command, Path workingDirectory, Map<String, VirtualFile> sources) {
     this.program = Paths.get(command.get(0)).getFileName().toString();
     this.command = command;
     this.workingDirectory = workingDirectory;
     this.sources = sources;
-    this.semanticdbDropped = semanticdbDropped;
   }
 
   /**
@@ -133,7 +129,7 @@ final class Invocation {
         }
       }
     }
-    if (semanticdb && !scalaJs) {
+    if (semanticdb) {
       compilerOptions.addAll(semanticdbOptions);
       compilerOptions.add("-sourceroot:" + sourceRoot);
     }
@@ -150,7 +146,7 @@ final class Invocation {
       byPath.put(path, source);
       command.add(path);
     }
-    return new Invocation(command, sourceRoot, byPath, semanticdb && scalaJs);
+    return new Invocation(command, sourceRoot, byPath);
   }
 
   /** The absolute path of `path`, relative to sbt's working directory. */
