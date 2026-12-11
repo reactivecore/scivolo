@@ -71,7 +71,7 @@ const CASES: &[(&str, &str)] = &[
         "object O { val v: Any = 1; def f[T]: Boolean = O.v.isInstanceOf[Array[Array[T]]] }",
         "type tests of generic arrays of arrays of paths other than names",
     ),
-    ("object O { def f(): Boolean = ().isInstanceOf[Unit] }", "type tests of primitive values or of null"),
+    ("object O { def f(): Boolean = ().isInstanceOf[Array[Int]] }", "type tests of primitive values"),
     (
         "object O { def f(x: Int): Nothing = x.asInstanceOf[Nothing] }",
         "casts between primitive values or to references",
