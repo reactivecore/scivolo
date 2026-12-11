@@ -4,21 +4,25 @@
 //! `declaredTypes` and their single forms), type members, and the static classes, methods and
 //! packages `Symbol.requiredClass` and its siblings look up.
 
+use super::Fallible;
+use super::package_members::LISTED;
 use super::package_values::Seen;
 use super::static_ref::Required;
-use super::{Fallible, Refusal};
 use crate::host::Host;
 use names::nme;
 use tasty::{Kind, SymbolId};
 
 impl Host {
-    /// The declarations of kind `what` (`methods`, `fields`, `types`, `all`), named as after a
-    /// `\0` in it if given, of class `s`, or of the class a type `s` stands for or is bounded by
-    /// (dotty's `typeRef.decls`); refused as `completed` refuses.
-    pub fn declared(&mut self, s: SymbolId, what: String) -> Fallible<Vec<SymbolId>> {
+    /// The declarations of kind `what` (`methods`, `fields`, `types`, `memberType` for the types
+    /// but object classes, `all`), named as after a `\0` in it if given, of class `s`, or of the
+    /// class a type `s` stands for or is bounded by (dotty's `typeRef.decls`), as
+    /// `package_declared` of a package; refused as `completed` refuses.
+    pub fn declared(&mut self, s: SymbolId, what: String) -> Fallible<Vec<Seen>> {
         self.completed(s)?;
-        self.not_package(s)?;
         let (what, name) = what.split_once('\0').unwrap_or((&what, ""));
+        if self.u.symbol(s).kind == Kind::Package {
+            return self.package_declared(s, what, name);
+        }
         let class = match self.u.symbol(s).kind.is_type() && !self.u.is_class(s) {
             true => {
                 let info = self.u.info(s);
@@ -33,7 +37,7 @@ impl Host {
         let found = decls
             .into_iter()
             .filter(|&d| self.is_declared(d, what) && (name.is_empty() || self.u.symbol(d).name == name));
-        Ok(found.collect())
+        Ok(found.map(|sym| Seen { sym, package_value: false }).collect())
     }
 
     /// Finds the constructor companions dotty enters into class `c`: the constructor proxy object
@@ -74,27 +78,30 @@ impl Host {
         self.required(&name, Required::Package)
     }
 
-    /// `Symbol.typeMember`, refused as `completed` refuses.
+    /// `Symbol.typeMember`: of a class never an object class, whose name dotty derives from the
+    /// object's; as `package_type_member` of a package; refused as `completed` refuses.
     pub fn type_member(&mut self, s: SymbolId, name: String) -> Fallible<Option<SymbolId>> {
         self.completed(s)?;
-        self.not_package(s)?;
+        if self.u.symbol(s).kind == Kind::Package {
+            return self.package_type_member(s, &name);
+        }
         let found = match self.u.is_class(s) {
-            true => self.u.member_where(s, &name, |u, m| u.symbol(m).kind.is_type()),
+            true => self.u.member_where(s, &name, |u, m| u.symbol(m).kind.is_type() && !u.is_module_class(m)),
             false => Vec::new(),
         };
         Ok(found.first().copied())
     }
 
-    /// Refuses `s` if it is a package: the declarations and members of packages are not listed.
+    /// Refuses `s` if it is a package: the members of packages are not listed.
     pub fn not_package(&self, s: SymbolId) -> Fallible<()> {
         match self.u.symbol(s).kind == Kind::Package {
-            true => Err(Refusal::gap("the declarations or members of a package")),
+            true => Err(LISTED),
             false => Ok(()),
         }
     }
 
     /// Whether declaration `d` is of kind `what`: a method other than a constructor, a field,
-    /// a type, or any of them; never a local dummy.
+    /// a type, a type but an object class, or any of them; never a local dummy.
     fn is_declared(&self, d: SymbolId, what: &str) -> bool {
         let s = self.u.symbol(d);
         if s.name.starts_with(nme::LOCAL_DUMMY_PREFIX) {
@@ -104,6 +111,7 @@ impl Host {
             "methods" => s.kind == Kind::Def && s.name != nme::CONSTRUCTOR,
             "fields" => s.kind.is_term() && s.kind != Kind::Def,
             "types" => s.kind.is_type(),
+            "memberType" => s.kind.is_type() && !self.u.is_module_class(d),
             _ => true,
         }
     }

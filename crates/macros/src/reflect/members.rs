@@ -35,11 +35,13 @@ impl Host {
         }
     }
 
-    /// `methodMember(name)` for a `name`, else `methodMembers`.
-    /// `Symbol.methodMembers`, refused as `completed` refuses.
+    /// `methodMember(name)` for a `name`, else `methodMembers`, as `package_method_member` of a
+    /// package; refused as `completed` refuses.
     pub fn method_members(&mut self, s: SymbolId, name: String) -> Fallible<Vec<SymbolId>> {
         self.completed(s)?;
-        self.not_package(s)?;
+        if self.u.symbol(s).kind == Kind::Package {
+            return self.package_method_member(s, &name);
+        }
         self.methods_of(s, (!name.is_empty()).then_some(&name))
     }
 
