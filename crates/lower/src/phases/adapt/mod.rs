@@ -10,7 +10,7 @@ mod units;
 mod value;
 
 pub use polymorphic::{array_op, is_synchronized, qualify_synchronized, synchronized_type};
-pub use units::{ascription_type, unboxed_ascribed};
+pub use units::{ascription_type, boxed_unit, unboxed_ascribed};
 
 use super::casts::{cast, class_named, conforms, is_cast, is_new_array};
 use super::select_static::is_static_enum_value;
@@ -23,7 +23,6 @@ use syntax::ast::Span;
 use tasty::tags::{FIELDaccessor, OBJECT};
 use tasty::{Erased, Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
-use units::boxed_unit;
 
 /// Whether `t` refers to a method without parameter lists: a getter, a value of a class other
 /// than a field, or a parameterless `def`.
