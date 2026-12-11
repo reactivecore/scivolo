@@ -92,7 +92,7 @@ impl Host {
         }
         let mut own = self.u.decls_named(c, name);
         own.retain(|&d| self.u.symbol(d).kind.is_type() == types);
-        let found = match name == nme::CONSTRUCTOR {
+        let found = match name == nme::CONSTRUCTOR || name == nme::TRAIT_CONSTRUCTOR {
             true => own,
             false => self.add_inherited(c, name, types, own, seen),
         };
