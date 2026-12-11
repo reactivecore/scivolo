@@ -318,6 +318,10 @@ impl Host for Typer<'_> {
             m.expand_annotation(lent, call, annotations)
         })
     }
+
+    fn failed_inlines(&mut self) -> Option<&mut crate::typer::FailedInlines> {
+        Some(&mut self.history.failed_inlines)
+    }
 }
 
 impl Typer<'_> {

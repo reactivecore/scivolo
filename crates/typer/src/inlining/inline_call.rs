@@ -21,7 +21,8 @@ impl Inlining<'_> {
         let span = self.tpd.span(call);
         let mut lifted = Vec::new();
         self.lift_bindings(call, &mut lifted, None);
-        let expanded = self.expand_call(call, def, owner).map_err(|e| self.at_call(e, span))?;
+        let expanded = self.recorded_expansion(call, def, |i| i.expand_call(call, def, owner));
+        let expanded = expanded.map_err(|e| self.at_call(e, span))?;
         if lifted.is_empty() {
             return Ok(expanded);
         }
@@ -155,7 +156,7 @@ impl Inlining<'_> {
 
     /// A reference to an inline method in `t` at staging level `level` of the expansion, outside
     /// the arguments inlined from outside and outside quotes.
-    fn inline_ref_in(&self, t: TNodeId, level: i32) -> Option<TNodeId> {
+    pub fn inline_ref_in(&self, t: TNodeId, level: i32) -> Option<TNodeId> {
         let level = level + self.staging_level(t);
         match *self.tpd.tree(t) {
             T::Inlined { call: None, .. } => return None,

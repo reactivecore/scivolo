@@ -195,3 +195,25 @@ fn macros_see_the_typed_annotations_of_class_parameters_only_on_parameters() {
     let expected = "name: poly[java.lang.String], n: poly[scala.Int], name: , n: \nList(a, 1)\n";
     assert_eq!(stdout, expected, "{stderr}");
 }
+
+const FAILING_CANDIDATES: &str = "import macrolib.UnionCodec
+import scala.compiletime.summonFrom
+inline def found[C]: String = summonFrom {
+  case _: C => \"found\"
+  case _    => \"none\"
+}
+@main def run(): Unit =
+  println(found[UnionCodec[Int | String]])
+  println(found[UnionCodec[Int]])
+  println(UnionCodec.found[Int | String])
+  println(UnionCodec.found[Int])
+";
+
+#[test]
+fn an_implicit_whose_macro_aborts_after_the_typer_is_a_failing_candidate() {
+    if libs_missing() {
+        return;
+    }
+    let (stdout, stderr) = run_script("failing_candidates", FAILING_CANDIDATES);
+    assert_eq!(stdout, "found\nnone\ntrue\nfalse\n", "{stderr}");
+}
