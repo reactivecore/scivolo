@@ -83,7 +83,12 @@ impl Inlining<'_> {
             Err(refused) if !(fails && refused.refusal.kind == RefusalKind::DottyError) => {
                 return Err(refused);
             }
-            _ if fails => refusals.into_iter().for_each(|m| self.host.restore_refusals(m)),
+            _ if fails => {
+                let now = self.host.refusal_mark();
+                if let Some(m) = refusals.filter(|m| now.is_some_and(|n| n.errs_only_since(m))) {
+                    self.host.restore_refusals(m);
+                }
+            }
             _ => {
                 if let (Some((m, t)), Some(f)) = (key, self.host.failed_inlines()) {
                     f.pass(m, t);

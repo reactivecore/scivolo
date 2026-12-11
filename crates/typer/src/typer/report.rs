@@ -1,6 +1,6 @@
 //! Constructs outside the subset and type errors, each with an error tree in its place.
 
-use super::{Recorded, Refusal, Typer, deferred_errors::NotedText, refusal_errors as refusal};
+use super::{Recorded, Refusal, RefusalKind, Typer, deferred_errors::NotedText, refusal_errors as refusal};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, Span, TName};
 use syntax::config::{Migration, Severity};
@@ -33,6 +33,14 @@ impl RefusalMark {
     pub fn fails_only_since(&self, earlier: &RefusalMark) -> bool {
         let failure = self.recorded.as_ref().is_some_and(Recorded::is_failed_trial);
         self == earlier || failure && self.checked_first == earlier.checked_first
+    }
+
+    /// Tells whether `self` is `earlier` or differs only by a refusal of an error dotty reports
+    /// there too (`FailedTrial` or `DottyError`).
+    pub fn errs_only_since(&self, earlier: &RefusalMark) -> bool {
+        let kind = self.recorded.as_ref().map(|r| r.kind);
+        let error = matches!(kind, Some(RefusalKind::FailedTrial | RefusalKind::DottyError));
+        self == earlier || error && self.checked_first == earlier.checked_first
     }
 }
 
