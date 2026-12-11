@@ -132,11 +132,10 @@ final class SymbolImpl(val id: Int) {
       val bits = ReflectOps.flags(id).bits
       val has = (bit: Int) => (bits & 1L << bit) != 0
       val kind = ReflectOps.one("kind", id) match {
-        case 1 if has(19)      => "module class"
+        case 0 | 1 if has(19)  => "module class"
         case 1 if has(20)      => "trait"
         case 1                 => "class"
         case 2 | 3             => "type"
-        case 0                 => "object"
         case _ if has(19)      => "object"
         case 6                 => "method"
         case _                 => "val"

@@ -42,6 +42,11 @@ impl Host {
         *made.get_or_insert_with(|| local(&mut self.u, nme::ROOT_PKG, Kind::Package, root, Flags::default()))
     }
 
+    /// Determines whether `s` is the value `_root_` (dotty's `RootPackage`).
+    pub fn is_root_package(&self, s: SymbolId) -> bool {
+        self.made.root_package == Some(s)
+    }
+
     /// `Symbol.companionModule`: of a package the package itself.
     pub fn companion_module(&mut self, s: Option<SymbolId>) -> Option<SymbolId> {
         let s = s?;

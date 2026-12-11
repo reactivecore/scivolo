@@ -39,6 +39,7 @@ impl Host {
     /// `Symbol.methodMembers`, refused as `completed` refuses.
     pub fn method_members(&mut self, s: SymbolId, name: String) -> Fallible<Vec<SymbolId>> {
         self.completed(s)?;
+        self.not_package(s)?;
         self.methods_of(s, (!name.is_empty()).then_some(&name))
     }
 

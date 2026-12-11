@@ -5,6 +5,7 @@ use super::decode::{
     Args, Bits, Decode, Expr, Name, Num, OptSym, OptTree, Rest, Sym, Tree, Ty, TyShape, Units,
 };
 use super::encode::Encode;
+use super::package_values::Seen;
 use super::{Answer, Fallible, UNKNOWN};
 use crate::host::Host;
 use crate::show_code::printed::Printed;
@@ -108,7 +109,7 @@ ops! {
     "declared" => declared(s: Sym, what: Name) -> Fallible<Vec<SymbolId>>;
     "requiredClass" => required_class(name: Name) -> Fallible<SymbolId>;
     "requiredMethod" => required_method(name: Name) -> Fallible<SymbolId>;
-    "requiredPackage" => required_package(name: Name) -> Fallible<SymbolId>;
+    "requiredPackage" => required_package_value(name: Name) -> Fallible<Seen>;
     "typeMember" => type_member(s: Sym, name: Name) -> Fallible<Option<SymbolId>>;
     // implicits
     "isWhileTyping" => is_while_typing() -> bool;
@@ -154,7 +155,7 @@ ops! {
     "showTreeShort" => show_tree_short(t: Tree) -> Fallible<Printed>;
     "showTreeAnsi" => show_tree_ansi(t: Tree) -> Fallible<Printed>;
     "showStructure" => show_structure(t: Tree) -> Fallible<Printed>;
-    "treeSymbol" => tree_symbol(t: Tree) -> Fallible<Option<SymbolId>>;
+    "treeSymbol" => seen_tree_symbol(t: Tree) -> Fallible<Option<Seen>>;
     "changeOwner" => change_owner(t: Expr, owner: Sym) -> Expr;
     "if" => if_(trees: Rest<Tree>) -> Fallible<TNodeId>;
     // terms
@@ -210,21 +211,21 @@ ops! {
     "literal" => literal(kind: Num, bits: Bits, text: Units) -> Fallible<TNodeId>;
     "constantTypeOf" => constant_type_of(kind: Num, bits: Bits, text: Units) -> Fallible<TypeId>;
     // symbols
-    "companionModule" => companion_module(s: OptSym) -> Option<SymbolId>;
+    "companionModule" => companion_module_seen(s: OptSym) -> Option<Seen>;
     "declaredMethod" => declared_method(s: OptSym, name: Name) -> Fallible<Vec<SymbolId>>;
     "spliceOwner" => splice_owner() -> SymbolId;
     "root" => root() -> SymbolId;
-    "rootPackage" => root_package() -> SymbolId;
+    "rootPackage" => root_package_value() -> Seen;
     "emptyPackage" => empty_package() -> SymbolId;
     "anyRefAlias" => any_ref_alias() -> Fallible<SymbolId>;
     "predefClassOf" => predef_class_of() -> Fallible<SymbolId>;
-    "owner" => owner_of(s: Sym) -> Option<SymbolId>;
+    "owner" => seen_owner(s: Seen) -> Option<SymbolId>;
     "name" => name(s: Sym) -> String;
     "fullName" => full_name(s: Sym) -> String;
-    "info" => info(s: Sym) -> Fallible<TypeId>;
-    "flags" => flags(s: Sym) -> u64;
-    "flagsKnown" => flags_known(s: Sym) -> Fallible<bool>;
-    "kind" => symbol_kind(s: Sym) -> i32;
+    "info" => seen_info(s: Seen) -> Fallible<TypeId>;
+    "flags" => seen_flags(s: Seen) -> u64;
+    "flagsKnown" => seen_flags_known(s: Seen) -> Fallible<bool>;
+    "kind" => seen_kind(s: Seen) -> i32;
     "moduleClass" => module_class(s: Sym) -> Option<SymbolId>;
     // positions
     "expansionPos" => expansion_pos() -> Answer;
