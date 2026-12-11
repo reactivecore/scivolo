@@ -102,6 +102,7 @@ impl Host {
     /// `A`); none for other symbols; refused as `completed` refuses.
     pub fn field_member(&mut self, s: SymbolId, name: String) -> Fallible<Option<SymbolId>> {
         self.completed(s)?;
+        self.not_package(s)?;
         let class = match self.u.is_class(s) {
             true => Some(s),
             false if self.u.symbol(s).kind.is_term() => {
