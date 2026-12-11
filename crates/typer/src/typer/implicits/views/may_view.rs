@@ -31,22 +31,52 @@ impl Typer<'_> {
         arg: Option<CallArg>,
         ctx: Ctx,
     ) -> bool {
-        let (Ok(visible), Ok(scope)) =
-            (self.contextual_implicits(ctx, &mut |_, _| true), ImplicitScope::of(self, site))
-        else {
-            return true;
-        };
-        let named = scope.containers.iter().any(|c| {
-            let class = self.u.module_class(c.sym).unwrap_or(c.sym);
-            self.class_members(class, name).iter().any(|&m| self.u.symbol(m).is_extension())
-        });
-        let mut candidates = visible.into_iter().flatten().chain(scope.implicits);
-        named
-            || candidates.any(|c| {
-                self.is_accessible_from(c.sym, c.prefix, ctx)
-                    && self.may_view(c.sym, q, Goal::Member(name))
-                    && !arg.is_some_and(|a| self.view_misses_arg(c.sym, name, a, ctx))
-            })
+        self.may_view_from(q, &[site], name, arg, ctx, false)
+    }
+
+    /// Tells as `may_view_member` for the implicit scopes of all `sites`; if `no_predef`, left out
+    /// for the view search to decide: the visible implicits of `Predef` and its base classes and,
+    /// for a numeric class `q`, the conversions of a numeric class's companion, as `int2long`,
+    /// whose results have the operators of `q`.
+    pub fn may_view_from(
+        &mut self,
+        q: SymbolId,
+        sites: &[TypeId],
+        name: &str,
+        arg: Option<CallArg>,
+        ctx: Ctx,
+        no_predef: bool,
+    ) -> bool {
+        let Ok(visible) = self.contextual_implicits(ctx, &mut |_, _| true) else { return true };
+        let predef = no_predef.then(|| self.resolve_full_name("scala.Predef$", true)).flatten();
+        let mut candidates = Vec::new();
+        for c in visible.into_iter().flatten() {
+            let owner = self.u.symbol(c.sym).owner;
+            if !owner.zip(predef).is_some_and(|(o, p)| self.u.derives_from(p, o)) {
+                candidates.push(c);
+            }
+        }
+        for &site in sites {
+            let Ok(scope) = ImplicitScope::of(self, site) else { return true };
+            if scope.containers.iter().any(|c| {
+                let class = self.u.module_class(c.sym).unwrap_or(c.sym);
+                self.class_members(class, name).iter().any(|&m| self.u.symbol(m).is_extension())
+            }) {
+                return true;
+            }
+            candidates.extend(scope.implicits);
+        }
+        if no_predef && is_numeric(&self.u.full_name(q)) {
+            candidates.retain(|c| {
+                let owner = self.u.symbol(c.sym).owner.map(|o| self.u.full_name(o));
+                !owner.is_some_and(|o| is_numeric(o.trim_end_matches('$')))
+            });
+        }
+        candidates.into_iter().any(|c| {
+            self.is_accessible_from(c.sym, c.prefix, ctx)
+                && self.may_view(c.sym, q, Goal::Member(name))
+                && !arg.is_some_and(|a| self.view_misses_arg(c.sym, name, a, ctx))
+        })
     }
 
     /// Tells whether member `m` of an object is an extension method named as `goal`'s member, or

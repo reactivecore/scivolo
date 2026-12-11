@@ -19,11 +19,12 @@ impl Typer<'_> {
     /// `new A().f(true)` among `def f(x: Int)` and `def f(x: String)`, and returns an error tree:
     /// dotty's text where `overload_error` shows it, else a plain one (dotty's `adaptOverloaded`
     /// once `tryInsertImplicitOnQualifier` finds nothing). Refuses where dotty may type the call
-    /// otherwise: an extractor's `unapply` or `unapplySeq` (dotty's `typedUnApply`), or a later
-    /// argument clause, the arguments' tuple or a value's `apply` that may decide the alternative;
-    /// also, without reporting the refusal as dotty's error, where an extension method or an
-    /// implicit conversion may give `qual` a member `name`, as an extension method in the
-    /// companion of `qual`'s class.
+    /// otherwise: an extractor's `unapply` or `unapplySeq` (dotty's `typedUnApply`), a later
+    /// argument clause, the arguments' tuple or a value's `apply` that may decide the alternative,
+    /// or a view search for a member `name` that finds one or is unsure; without reporting the
+    /// refusal as dotty's error where an extension method or an implicit conversion may give
+    /// `qual` a member `name` that takes the arguments, as an extension method in the companion
+    /// of `qual`'s class.
     pub fn unmatched_select(
         &mut self,
         (id, qual): (NodeId, TNodeId),
@@ -43,6 +44,9 @@ impl Typer<'_> {
         if viewable(self, qual, name, proto, ctx) {
             return self.refusing_only(|t| t.unchosen(id, what, pt));
         }
+        if name != nme::CONSTRUCTOR && view_searched(self, qual, name, ctx) {
+            return self.unchosen(id, what, pt);
+        }
 
         let resolution = Resolution { prefix: Some(prefix), pt, ctx, member: None, tupling: true };
         let listed = resolution.overload_error(self, id, syms, None);
@@ -55,8 +59,7 @@ impl Typer<'_> {
 /// `qual`'s type has no type variables and a class, no extension method `name` is visible, no
 /// implicit in `ctx` or in the implicit scope of the qualifier's, an argument's or the expected
 /// result's type may give that class a member `name` that takes the first argument, as
-/// `double2bigDecimal` for `1.5f * BigDecimal(2)`, and the view search for a member `name` surely
-/// finds nothing; `false` for a constructor.
+/// `double2bigDecimal` for `1.5f * BigDecimal(2)`; `false` for a constructor.
 fn viewable(t: &mut Typer<'_>, qual: TNodeId, name: &str, proto: usize, ctx: Ctx) -> bool {
     let tpe = t.tpd.tpe(qual);
     if name == nme::CONSTRUCTOR {
@@ -68,9 +71,11 @@ fn viewable(t: &mut Typer<'_>, qual: TNodeId, name: &str, proto: usize, ctx: Ctx
     let widened = t.u.widen(tpe);
     let (Some(q), Some(sites)) = (t.u.class_symbol(widened), view_sites(t, tpe, proto)) else { return true };
     let arg = first_arg(t, proto);
-    if sites.into_iter().any(|site| t.may_view_member(q, site, name, arg, ctx)) {
-        return true;
-    }
+    t.may_view_from(q, &sites, name, arg, ctx, true)
+}
+
+/// Checks whether the view search for a member `name` of `qual` finds something or is unsure.
+fn view_searched(t: &mut Typer<'_>, qual: TNodeId, name: &str, ctx: Ctx) -> bool {
     let (found, clean, _) = t.speculatively(|t| t.viewed(qual, Goal::Member(name), ctx));
     !clean || !matches!(found, Ok(None))
 }
