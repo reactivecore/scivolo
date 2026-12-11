@@ -82,6 +82,7 @@ namedpatterns #680
 namedtupleops #673
 namedtuples #673
 narrowedthis #670
+nestedlocals #671
 nestedobjects #669
 nestedobjlambda #669 #670
 notgiveninner #669
