@@ -2,10 +2,11 @@
 //! on what the typer infers.
 
 use super::Typer;
+use super::written_calls::is_type_param;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::Tree;
-use tasty::tags::{ABSTRACT, INLINE, MACRO, OBJECT, TRAIT, TRANSPARENT};
+use tasty::tags::{INLINE, MACRO, SYNTHETIC, TRANSPARENT};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
@@ -83,11 +84,7 @@ impl Typer<'_> {
     /// earlier clauses without the expected type (`IgnoredProto`).
     fn is_fixed_before_last_clause(&mut self, call: TNodeId, m: SymbolId, info: TypeId) -> bool {
         let Type::Poly { binder, .. } = *self.u.ty(info) else { return false };
-        let is_param = |u: &tasty::Universe, p: TypeId| {
-            u.param_ref(p).is_some_and(|(b, _)| b == binder)
-                || matches!(*u.ty(p), Type::Sym(None, s)
-                    if u.symbol(s).kind == Kind::TypeParam && u.symbol(s).owner == Some(m))
-        };
+        let is_param = |u: &tasty::Universe, p: TypeId| is_type_param(u, p, binder, m);
         let mentions = |u: &tasty::Universe, t: TypeId| u.any_part(t, &mut |u, p| is_param(u, p));
         let (mut applied, mut fun) = (0, call);
         while let T::Apply { fun: f, .. } = *self.tpd.tree(fun) {
@@ -124,13 +121,18 @@ impl Typer<'_> {
     }
 
     /// Whether reference `tree` to `s`, not an inline value or parameter, a transparent inline method
-    /// or a macro and of a settled type, finds no other term or type member, as `s` is, of that name
-    /// in its prefix's class or else its owner, or `s` is local or top-level. dotty's typer expands
-    /// only transparent calls (`Inlines.needsInlining`).
+    /// or a macro, is one `is_only_member` accepts. dotty's typer expands only transparent calls
+    /// (`Inlines.needsInlining`).
     fn is_single_member(&mut self, tree: TNodeId, s: SymbolId) -> bool {
         let (flags, kind) = (self.u.symbol(s).flags, self.u.symbol(s).kind);
         let expanded = kind != Kind::Def || flags.has(TRANSPARENT) || flags.has(MACRO);
-        if flags.has(INLINE) && expanded || !self.type_is_settled(s) {
+        !(flags.has(INLINE) && expanded) && self.is_only_member(tree, s)
+    }
+
+    /// Whether reference `tree` to `s`, of a settled type, finds no other term or type member, as
+    /// `s` is, of that name in its prefix's class or else its owner, or `s` is local or top-level.
+    pub fn is_only_member(&mut self, tree: TNodeId, s: SymbolId) -> bool {
+        if !self.type_is_settled(s) {
             return false;
         }
         let Some(owner) = self.u.symbol(s).owner else { return false };
@@ -155,10 +157,11 @@ impl Typer<'_> {
     }
 
     /// Whether the type of `s` does not rest on what the typer infers for its definition in this
-    /// unit: a constructor's, written, or that of a literal right-hand side; a closure's
-    /// parameter's only if `closure_param_settled`.
+    /// unit: a constructor's, a case class companion's `apply`, written, or that of a literal
+    /// right-hand side; a closure's parameter's only if `closure_param_settled`.
     pub fn type_is_settled(&mut self, s: SymbolId) -> bool {
-        if self.u.symbol(s).name == nme::CONSTRUCTOR {
+        let sym = self.u.symbol(s);
+        if sym.name == nme::CONSTRUCTOR || sym.name == nme::APPLY && sym.flags.has(SYNTHETIC) {
             return true;
         }
         if self.syms.closure_syms.contains(&s) {
@@ -171,28 +174,5 @@ impl Typer<'_> {
         let literal =
             rhs.is_some_and(|r| matches!(self.ast.tree(r), Tree::Literal { .. } | Tree::Number { .. }));
         literal || !self.is_inferred_tpt(tpt)
-    }
-
-    /// Determines the class whose members a selection from term `s` finds, with its type: an
-    /// object's class, or the class without type parameters, of the unit if `unit_only`, of a
-    /// value or parameter whose type is settled.
-    pub fn callee_site(&mut self, s: SymbolId, unit_only: bool) -> Option<(SymbolId, TypeId)> {
-        if self.u.symbol(s).flags.has(OBJECT) {
-            let class = self.u.module_class(s)?;
-            return Some((class, crate::defn::type_ref(self.u, s)));
-        }
-        if !matches!(self.u.symbol(s).kind, Kind::Val | Kind::Param) || !self.type_is_settled(s) {
-            return None;
-        }
-        self.complete(s);
-        let site = self.u.info(s);
-        let site = self.u.widen(site);
-        self.callee_class_site(site, unit_only)
-    }
-
-    /// Whether `new` may instantiate class `c`: neither abstract nor a trait.
-    pub fn is_concrete_class(&self, c: SymbolId) -> bool {
-        let flags = self.u.symbol(c).flags;
-        !flags.has(ABSTRACT) && !flags.has(TRAIT)
     }
 }

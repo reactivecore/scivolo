@@ -344,6 +344,7 @@ mod wildcard_aliases;
 mod wildcard_members;
 mod wildcard_param_bounds;
 mod wildcard_result;
+mod written_calls;
 mod zonk;
 mod zonk_trees;
 

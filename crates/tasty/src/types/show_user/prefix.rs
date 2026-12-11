@@ -89,7 +89,8 @@ impl Printer<'_> {
         }
         if let Some(s) = s {
             let sym = self.u.symbol(s);
-            if sym.kind == Kind::TypeParam || self.bare.contains(&s) {
+            let param = sym.kind == Kind::TypeParam && !prefix.is_some_and(|p| self.is_term_path(p));
+            if param || self.bare.contains(&s) {
                 return simple(&sym.name).to_owned();
             }
             if sym.kind == Kind::Class && sym.flags.has(OBJECT) {
@@ -110,6 +111,15 @@ impl Printer<'_> {
             (None, None) => String::new(),
         };
         format!("{prefix}{}", simple(name))
+    }
+
+    /// Whether prefix `p` is a reference to a term, as `bw` of `bw.A`.
+    fn is_term_path(&self, p: TypeId) -> bool {
+        match *self.u.ty(p) {
+            Type::TermRef(..) => true,
+            Type::Sym(_, t) => self.u.symbol(t).kind.is_term(),
+            _ => false,
+        }
     }
 
     /// The text of prefix `p`, `.` included.
