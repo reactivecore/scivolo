@@ -30,6 +30,8 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 62 | dotty | not reported; related: scala/scala3#25204 |
 | 63 | dotty | not reported |
 | 64 | dotty | scala/scala3#27009 |
+| 65 | dotty | scala/scala3#20245 |
+| 66 | dotty | not reported, not sure it is a bug; related: scala/scala3#11153 |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1627,3 +1629,72 @@ the release binaries, run from the repository root:
     - **Expected**: all three compile, as 1 and 3 do.
     - **Observed**: 2 fails with `[E046] Cyclic reference involving class Context` at 16:57 and
       at 10:7.
+66. **A call in an inline argument of a transparent method sees the givens of the method's body**
+    (dotty 3.9.0 `Inlining.InliningTreeMap`, `TreeMapWithImplicits`).
+    - The typer expands the transparent call and leaves a non-transparent inline call of its
+      inline argument inside the body's block. The Inlining phase enters the givens of every
+      block, also of an expansion, into the implicit scope, so `summonFrom`, `summonInline` or a
+      macro's `Expr.summon` in that call finds the body's local givens before those of the call
+      site. Ours searches from the call site (case 3, #862; `tests/jvm/inlinearggivens`, on the
+      VM and the JVM).
+    - We are not sure that this is a bug. For it: the reference gives inline parameters "call
+      semantics equivalent to by-name parameters", and the first program differs between the two;
+      the second program is a valid call that dotty refuses. Against it: there is no upstream
+      report or maintainer statement, and no program that dotty compiles and that fails at
+      runtime. If upstream confirms the behaviour as intended, we follow dotty.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.compiletime.*
+
+      trait TC[A] { def name: String }
+      object TC:
+        given TC[Long] with { def name = "global" }
+
+      inline def sf: String = summonFrom { case t: TC[Long] => t.name }
+
+      transparent inline def inlineParam(inline s: String): String =
+        given TC[Long] with { def name = "body" }
+        s
+      transparent inline def byName(s: => String): String =
+        given TC[Long] with { def name = "body" }
+        s
+      inline def plainInline(inline s: String): String =
+        given TC[Long] with { def name = "body" }
+        s
+
+      @main def bug(): Unit =
+        println(inlineParam(sf))
+        println(byName(sf))
+        println(plainInline(sf))
+        locally:
+          given TC[Long] with { def name = "site" }
+          println(inlineParam(sf))
+          println(byName(sf))
+      ```
+
+    - **Expected**: `global`, `global`, `global`, `site`, `site`, as the JVM and the VM print.
+    - **Observed**: `body`, `global`, `global`, `body`, `site`.
+    - **Reproduce** (a valid call refused): the same command with
+
+      ```scala
+      import scala.compiletime.*
+
+      trait TC[A] { def name: String }
+      object TC:
+        given TC[Long] with { def name = "global" }
+
+      inline def si: String = summonInline[TC[Long]].name
+
+      transparent inline def twoGivens(inline s: String): String =
+        given a: TC[Long] with { def name = "a" }
+        given b: TC[Long] with { def name = "b" }
+        s
+
+      @main def bug(): Unit =
+        println(twoGivens(si))
+      ```
+
+    - **Expected**: `global`, as the JVM and the VM print.
+    - **Observed**: `[E172] Ambiguous given instances: both object b and object a match type
+      TC[Long]` at the argument `si`, and the compilation fails.
