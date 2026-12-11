@@ -355,7 +355,8 @@ traitvals	passed
 tryfinally	passed		
 tupleops	passed		
 tuplespec	passed		
-tuplexxl	passed		
+tuplexxl	passed
+twoinstances	passed
 twoouters	passed		
 ty24dependent	passed		
 typepatterns	passed		

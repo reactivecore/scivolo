@@ -613,7 +613,8 @@ programs/traitvals	same
 programs/tryfinally	same		
 programs/tupleops	same		
 programs/tuplespec	same		
-programs/tuplexxl	same		
+programs/tuplexxl	same
+programs/twoinstances	same
 programs/twoouters	same		
 programs/ty24dependent	same		
 programs/typepatterns	same		
