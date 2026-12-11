@@ -1005,3 +1005,27 @@ object Cyclic:
         try TypeRepr.of[List].appliedTo(s.termRef).typeSymbol.name catch case _: Throwable => "caught"
       case "same" => try (s.termRef =:= s.termRef).toString catch case _: Throwable => "caught"
     Expr(chain.map(s => forms.map(caught(s)).mkString("/")).mkString(" < "))
+
+object OwnedFills:
+  /** A function `p => (p + 1) * 2 + 1` whose method is made with `Symbol.newMethod`; its body, a
+    * quote whose hole is filled with a quote defining a value, is moved there by `changeOwner`.
+    */
+  inline def plusOne: Int => Int = ${ plusOneImpl }
+
+  def inner(x: Expr[Int])(using Quotes): Expr[Int] = '{
+    val v = $x + 1
+    v * 2
+  }
+
+  def plusOneImpl(using Quotes): Expr[Int => Int] =
+    import quotes.reflect.*
+    val sym = Symbol.newMethod(
+      Symbol.spliceOwner,
+      "f",
+      MethodType(List("p"))(_ => List(TypeRepr.of[Int]), _ => TypeRepr.of[Int])
+    )
+    val dd = DefDef(
+      sym,
+      { case List(List(p: Term)) => Some('{ ${ inner(p.asExprOf[Int]) } + 1 }.asTerm.changeOwner(sym)) }
+    )
+    Block(List(dd), Closure(Ref(sym), None)).asExprOf[Int => Int]
