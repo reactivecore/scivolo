@@ -70,19 +70,25 @@ impl Inlining<'_> {
 
     /// Reports E007 for each argument of application `t` in a macro's result whose type does not
     /// conform to its parameter's, as `Apply(Select.unique(a, "foo"), List(stringTerm))` for
-    /// `def foo(x: Int)` (dotty's retyping of an expansion in `Inliner`); converts a constant
-    /// argument as dotty's adaptation does, `Literal(IntConstant(1))` for `def foo(x: Long)`.
-    /// Parameters whose types depend on others, repeated and by-name ones are not checked, nor
-    /// arguments that conform with opaque types seen as their right-hand sides.
-    pub fn check_macro_args(&mut self, t: TNodeId) {
-        let T::Apply { fun, args } = *self.tpd.tree(t) else { return };
+    /// `def foo(x: Int)` (dotty's retyping of an expansion in `Inliner`); applies a polymorphic
+    /// argument to inferred type arguments and converts a constant one as dotty's adaptation
+    /// does, `Literal(IntConstant(1))` for `def foo(x: Long)`. Parameters whose types depend on
+    /// others, repeated and by-name ones are not checked, nor arguments that conform with opaque
+    /// types seen as their right-hand sides. Refused where a polymorphic argument stays a method.
+    pub fn check_macro_args(&mut self, t: TNodeId) -> Result<(), Unsupported> {
+        let T::Apply { fun, args } = *self.tpd.tree(t) else { return Ok(()) };
         let info = self.u.widen(self.tpd.tpe(fun));
-        let Some(method) = self.u.method(info) else { return };
+        let Some(method) = self.u.method(info) else { return Ok(()) };
         let params: Vec<TypeId> = method.params.iter().map(|&(_, p)| p).collect();
-        let mut args = self.tpd.items(args).to_vec();
-        if params.len() != args.len() {
-            return;
+        if params.len() != self.tpd.items(args).len() {
+            return Ok(());
         }
+
+        let at = self.tpd.span(t);
+        let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
+        self.host.with_poly_args(lent, t, &params).map_err(|r| Unsupported::from((at, r)))?;
+        let T::Apply { args, .. } = *self.tpd.tree(t) else { return Ok(()) };
+        let mut args = self.tpd.items(args).to_vec();
 
         let mut converted = false;
         for (arg, param) in args.iter_mut().zip(params) {
@@ -104,6 +110,7 @@ impl Inlining<'_> {
             let args = self.tpd.list(&args);
             self.tpd.get_mut(t).tree = T::Apply { fun, args };
         }
+        Ok(())
     }
 
     /// Whether `found` conforms to `required`, also with opaque types seen as their right-hand

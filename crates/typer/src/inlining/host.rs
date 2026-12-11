@@ -98,6 +98,10 @@ pub trait Host {
     /// Converts argument `arg` of a macro's result to `required` if it is a constant that
     /// converts (`1` to `1L`), else reports dotty's `TypeMismatch` (E007) at it.
     fn conformed_arg(&mut self, lent: Lent<'_>, arg: TNodeId, required: TypeId) -> Option<TNodeId>;
+    /// Applies each polymorphic argument of application `apply` in a macro's result to type
+    /// arguments inferred from its parameter type in `params` (dotty's `adaptNoArgs` of a
+    /// `PolyType`); refused where one is still a method.
+    fn with_poly_args(&mut self, lent: Lent<'_>, apply: TNodeId, params: &[TypeId]) -> Result<(), Refusal>;
     /// Reports error `msg` at `at` about inlined code at `inner`, which hides later ones there.
     fn inlined_error(&mut self, at: Span, inner: Span, msg: String);
     /// Reports warning `msg` at `at`.

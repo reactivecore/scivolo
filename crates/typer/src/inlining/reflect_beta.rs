@@ -65,6 +65,10 @@ impl Host for NoHost {
         None
     }
 
+    fn with_poly_args(&mut self, _: Lent<'_>, _: TNodeId, _: &[TypeId]) -> Result<(), Refusal> {
+        Ok(())
+    }
+
     fn inlined_error(&mut self, _: Span, _: Span, _: String) {}
 
     fn warning(&mut self, _: Span, _: String) {}

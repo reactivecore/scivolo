@@ -74,6 +74,14 @@ impl Typer<'_> {
         std::mem::swap(&mut *self.names, names);
         std::mem::swap(&mut *self.fresh, fresh);
     }
+
+    /// `f` run on this typer with the trees and tables of `lent`, given back afterwards.
+    fn on_lent<R>(&mut self, (u, tpd, names, fresh): Lent<'_>, f: impl FnOnce(&mut Self) -> R) -> R {
+        self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
+        let result = catch_unwind(AssertUnwindSafe(|| f(&mut *self)));
+        self.swap_lent((u, tpd, names, fresh));
+        result.unwrap_or_else(|panic| resume_unwind(panic))
+    }
 }
 
 impl Host for Typer<'_> {
@@ -171,11 +179,7 @@ impl Host for Typer<'_> {
     }
 
     fn this_call_hides_implicits(&mut self, lent: Lent<'_>, ctx: Ctx) -> Result<bool, Refusal> {
-        let (u, tpd, names, fresh) = lent;
-        self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
-        let hides = catch_unwind(AssertUnwindSafe(|| Typer::this_call_hides_implicits(self, ctx)));
-        self.swap_lent((u, tpd, names, fresh));
-        hides.unwrap_or_else(|panic| resume_unwind(panic))
+        self.on_lent(lent, |t| Typer::this_call_hides_implicits(t, ctx))
     }
 
     fn check_access(
@@ -185,11 +189,7 @@ impl Host for Typer<'_> {
         ctx: Ctx,
         spans: (Span, Span),
     ) -> Result<(), Refusal> {
-        let (u, tpd, names, fresh) = lent;
-        self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
-        let checked = catch_unwind(AssertUnwindSafe(|| self.check_inlined_access(sym, prefix, ctx, spans)));
-        self.swap_lent((u, tpd, names, fresh));
-        checked.unwrap_or_else(|panic| resume_unwind(panic))
+        self.on_lent(lent, |t| t.check_inlined_access(sym, prefix, ctx, spans))
     }
 
     fn error(&mut self, at: Span, msg: String) {
@@ -221,6 +221,10 @@ impl Host for Typer<'_> {
                 None
             }
         }
+    }
+
+    fn with_poly_args(&mut self, lent: Lent<'_>, apply: TNodeId, params: &[TypeId]) -> Result<(), Refusal> {
+        self.on_lent(lent, |t| t.with_macro_poly_args(apply, params))
     }
 
     fn inlined_error(&mut self, at: Span, inner: Span, msg: String) {
@@ -289,11 +293,7 @@ impl Host for Typer<'_> {
     }
 
     fn inline_def(&mut self, lent: Lent<'_>, meth: SymbolId) -> Result<Option<TNodeId>, Refusal> {
-        let (u, tpd, names, fresh) = lent;
-        self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
-        let def = catch_unwind(AssertUnwindSafe(|| self.unit_inline_def(meth)));
-        self.swap_lent((u, tpd, names, fresh));
-        def.unwrap_or_else(|panic| resume_unwind(panic))
+        self.on_lent(lent, |t| t.unit_inline_def(meth))
     }
 
     fn expand_macro(&mut self, lent: Lent<'_>, call: &MacroCall) -> Result<Expanded, MacroError> {
