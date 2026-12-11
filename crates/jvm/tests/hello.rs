@@ -131,13 +131,14 @@ fn field_members_of_a_term_symbol_are_those_of_its_class() {
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "x\n");
 }
 
-/// A macro answering `Symbol.requiredModule`, `requiredClass` or `requiredPackage` (`kind`) of
-/// `path` with the symbol's `fullName` and `isPackageDef`.
+/// A macro answering `Symbol.requiredModule`, `requiredClass`, `requiredMethod` or
+/// `requiredPackage` (`kind`) of `path` with the symbol's `fullName` and `isPackageDef`.
 const REQUIRED_LIB: &str = "package rq\nimport scala.quoted.*\nobject M:\n  \
     inline def req(inline kind: String, inline path: String): String = ${ impl('kind, 'path) }\n  \
     def impl(kind: Expr[String], path: Expr[String])(using Quotes): Expr[String] =\n    \
     import quotes.reflect.*\n    val p = path.valueOrAbort\n    val s = kind.valueOrAbort match\n      \
     case \"module\" => Symbol.requiredModule(p)\n      case \"class\" => Symbol.requiredClass(p)\n      \
+    case \"method\" => Symbol.requiredMethod(p)\n      \
     case \"owner\" => Symbol.requiredPackage(p).owner\n      \
     case \"companion\" => Symbol.requiredPackage(p).companionModule\n      \
     case \"decls\" => Symbol.requiredPackage(p).declarations.headOption.getOrElse(Symbol.noSymbol)\n      \
@@ -176,12 +177,51 @@ fn required_symbols_start_at_the_root_package() {
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
 }
 
-/// `Symbol.requiredPackage` of a missing package and the declarations of a package are refused.
+/// `Symbol.requiredClass` finds a class nested in objects (#846) and `Symbol.requiredMethod` a
+/// member of the term its path names, as dotty's `staticRef` (#838): of an object, of a nested
+/// object, inherited by an object, a top-level def, a Java static, a `val`; a term name a package
+/// lacks is a new package.
+#[test]
+fn required_symbols_select_members_of_objects() {
+    let use_ = "package probe:\n  def topDef(i: Int): Int = i\n  trait Base:\n    def inh: Int = 1\n  \
+                object Obj extends Base\n  object Holder:\n    val v = 1\n    class InC\n    \
+                object Inner:\n      def f: Int = 2\n      class K\nobject U:\n  import rq.M.req\n  \
+                def main(args: Array[String]): Unit =\n    println(req(\"class\", \"probe.Holder.InC\"))\n    \
+                println(req(\"class\", \"probe.Holder.Inner.K\"))\n    \
+                println(req(\"method\", \"scala.Predef.identity\"))\n    \
+                println(req(\"method\", \"java.lang.Math.toRadians\"))\n    \
+                println(req(\"method\", \"probe.topDef\"))\n    \
+                println(req(\"method\", \"probe.Holder.Inner.f\"))\n    \
+                println(req(\"method\", \"probe.Obj.inh\"))\n    println(req(\"method\", \"probe.Holder.v\"))\n    \
+                println(req(\"method\", \"probe.nothing\"))\n";
+    let sources = written("requiredmembers-src", &[("M.scala", REQUIRED_LIB), ("U.scala", use_)]);
+    let (lib_out, compiled) = compile("requiredmembers-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (out, compiled) = compile_against("requiredmembers", &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        return eprintln!("no java on the PATH: not run");
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), lib_out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "U"]).output();
+    let expected = "probe.Holder$.InC false\nprobe.Holder$.Inner$.K false\nscala.Predef$.identity false\n\
+                    java.lang.Math$.toRadians false\nprobe.U$package$.topDef false\n\
+                    probe.Holder$.Inner$.f false\nprobe.Base.inh false\nprobe.Holder$.v false\n\
+                    probe.nothing true\n";
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
+}
+
+/// `Symbol.requiredPackage` of a missing package, `requiredMethod` of an overloaded name, an error
+/// in dotty, and the declarations of a package are refused.
 #[test]
 fn required_symbols_refuse_missing_packages_and_package_declarations() {
     let cases = [
         ("missing", "package", "nope.x", "Symbol.requiredPackage of a missing package"),
         ("decls", "decls", "scala", "the declarations or members of a package"),
+        ("overloaded", "method", "scala.Predef.println", "Symbol.required* of an overloaded name"),
     ];
     let lib = written("requiredrefusals-src", &[("M.scala", REQUIRED_LIB)]);
     let (lib_out, compiled) = compile("requiredrefusals-lib", &lib[0]);
