@@ -13,12 +13,13 @@ use tasty::tags::*;
 use tasty::{Kind, NodeId, SymbolId, Type, TypeId};
 
 impl Unpickler<'_> {
-    /// `IDENT`: an identifier of the type the tree states.
+    /// `IDENT`: an identifier of the type the tree states; a wildcard, also `_*` of a sequence
+    /// pattern, without a symbol of its own.
     pub fn ident(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         let tpe = self.ty(self.kids(id)[0]);
         let tpe = self.resolved(tpe);
         let name = self.tname(id, false);
-        if self.name(id) == nme::WILDCARD {
+        if [nme::WILDCARD, nme::WILDCARD_STAR].contains(&self.name(id).as_str()) {
             let sym = match self.u.type_ref(tpe) {
                 Some((p, n)) => self.u.resolve(p, n, true),
                 None => self.u.sym_of(tpe),

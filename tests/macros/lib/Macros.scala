@@ -637,6 +637,26 @@ object Searches:
     import quotes.reflect.*
     Expr(TypeRepr.of[T].typeSymbol.annotations.map(_.show).mkString(", "))
 
+  /** The types of the annotations of the primary constructor's parameters and of the case fields
+    * of `T`, as Magnolia collects them.
+    */
+  inline def fieldAnnotationsOf[T]: String = ${ fieldAnnotationsOfImpl[T] }
+  def fieldAnnotationsOfImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val cls = TypeRepr.of[T].typeSymbol
+    def shown(s: Symbol) = s.name + ": " + s.annotations.map(_.tpe.show).mkString(" ")
+    val params = cls.primaryConstructor.paramSymss.flatten.map(shown)
+    Expr((params ++ cls.caseFields.map(shown)).mkString(", "))
+
+  /** The annotations of the primary constructor's parameters of `T`, as Magnolia splices them,
+    * expanded while typing.
+    */
+  transparent inline def paramAnnotationValues[T]: List[Any] = ${ paramAnnotationValuesImpl[T] }
+  def paramAnnotationValuesImpl[T: Type](using Quotes): Expr[List[Any]] =
+    import quotes.reflect.*
+    val params = TypeRepr.of[T].typeSymbol.primaryConstructor.paramSymss.flatten
+    Expr.ofList(params.flatMap(_.annotations).map(_.asExpr))
+
   inline def paramsOf[T](inline name: String): String = ${ paramsOfImpl[T]('name) }
   def paramsOfImpl[T: Type](name: Expr[String])(using Quotes): Expr[String] =
     import quotes.reflect.*
@@ -907,6 +927,52 @@ object TermRefs:
     val kind = r match { case _: TypeRef => "TypeRef"; case TermRef(q, n) => s"TermRef ${q.show} $n" }
     Expr(s"${r.qualifier.show} ${r.termSymbol.name} ${r.termSymbol.isClassDef} $kind ${r.show} " +
       s"${r.show(using Printer.TypeReprStructure)} $r ${r.typeSymbol == s} ${r.isSingleton} ${r == s.typeRef}")
+
+/** A method-local enum with cases of parameters, matched with a sequence wildcard, as the macro
+  * implementation of Tapir's `modify` has one.
+  */
+object LocalEnums:
+  def sizes(): Int =
+    enum Element:
+      case Term(name: String, args: String*)
+      case Functor(name: String, method: String)
+    def size(path: List[Element]): Int = path match
+      case Element.Term(name, args @ _*) :: rest => name.length + args.size + rest.size
+      case Element.Functor(name, _) :: _         => name.length
+      case _                                     => 0
+    size(List(Element.Term("abc", "x"), Element.Functor("d", "e")))
+
+/** The objects `Symbol.requiredModule` finds by path. */
+object Modules:
+  inline def required(inline path: String): String = ${ requiredImpl('path) }
+
+  def requiredImpl(path: Expr[String])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val module = Symbol.requiredModule(path.valueOrAbort)
+    Expr(module.fullName)
+
+/** An annotation a macro asks for by its base class. */
+class baseMark(val tag: String = "") extends scala.annotation.StaticAnnotation
+
+/** An annotation of a subclass of `baseMark`. */
+class subMark(tag: String = "") extends baseMark(tag)
+
+object SubAnnotations:
+  /** The parameters of the constructor of `T` with an annotation of class `baseMark` or a subclass,
+    * each with the string argument of the one `getAnnotation` finds.
+    */
+  inline def marked[T]: List[String] = ${ markedImpl[T] }
+
+  def markedImpl[T: Type](using Quotes): Expr[List[String]] =
+    import quotes.reflect.*
+    val base = TypeRepr.of[baseMark].typeSymbol
+    val params = TypeRepr.of[T].typeSymbol.primaryConstructor.paramSymss.flatten
+    val tag: Term => String = {
+      case Apply(_, List(Literal(StringConstant(s)))) => s
+      case _                                          => "-"
+    }
+    val marked = params.filter(_.hasAnnotation(base))
+    Expr(marked.map(p => p.name + "=" + p.getAnnotation(base).map(tag).getOrElse("none")))
 
 object Cyclic:
   /** Reads whether each owner of the splice is a method, catching what it throws as `form` says;

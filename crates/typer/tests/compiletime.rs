@@ -290,6 +290,35 @@ fn type_checks_of_a_refused_summon_beside_a_derives_clause_around() {
     assert!(decided && !actual.contains("E172"), "{actual}");
 }
 
+/// A `summonInline` in the expansion of a non-transparent inline method, directly and under a
+/// transparent one, with an implicit `Other` of the context convertible to the searched type:
+/// dotty searches after its typer and notes no conversion (`Implicits.viewExists`).
+const AFTER_TYPER: &str = "import scala.compiletime.summonInline\n\
+    import scala.compiletime.testing.typeCheckErrors\nimport scala.language.implicitConversions\n\
+    @annotation.implicitNotFound(\"Could not find S for type ${T}\")\ntrait S[T]\n\
+    object S {\n  inline def derived[T]: S[T] = summonInline[S[T]]\n  \
+    transparent inline def around[T]: S[T] = derived[T]\n}\n\
+    class Other\nobject Other { given Conversion[Other, S[Unknown]] = _ => new S[Unknown] {} }\n\
+    case class Unknown(s: String)\nobject Imported { implicit val other: Other = new Other }\n\
+    object O {\n  import Imported.*\n  def d = typeCheckErrors(\"S.derived[Unknown]\")\n  \
+    def a = typeCheckErrors(\"S.around[Unknown]\")\n}\n";
+
+#[test]
+fn type_check_errors_of_a_summon_after_the_typer() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", AFTER_TYPER), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    assert_eq!(actual.matches("#String:\"Could not find S for type Unknown\"").count(), 4, "messages");
+    assert_eq!(actual.matches("#Int:\"44\"").count(), 4, "columns");
+    assert_eq!(actual.matches("testing.Error$.apply").count(), 2, "not one error each");
+}
+
 /// A derivation by `summonInline` whose candidates fail, one of them an inline method whose
 /// expansion mismatches, checked by `typeChecks` and `typeCheckErrors`.
 const INLINE_CANDIDATE: &str = "import scala.compiletime.summonInline\n\
@@ -437,6 +466,88 @@ fn with_inline_lib(code: &str, inlined: bool) -> Option<String> {
     let actual = dump(&mut u, &SourceFile::new("case.scala", code), &[], false, inlined);
     assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
     Some(actual)
+}
+
+/// Code we refuse, an overloaded method applied through a selection to arguments no alternative
+/// takes, in `typeCheckErrors` called by inline library method `errorCount`, as scalatest's
+/// `assertTypeError` calls it.
+const REFUSED_IN_LIBRARY_CHECK: &str = "object O { def f(i: Int) = 1; def f(s: String) = 2 }\n\
+    object B { def e = inl.Checks.errorCount(\"O.f(true)\") }\n";
+
+#[test]
+fn refusal_in_type_checks_code_of_a_library_method_lies_at_the_call() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    jars.push(root.join("tests/inlined/lib/lib.jar"));
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", REFUSED_IN_LIBRARY_CHECK), &[], false, true);
+    assert_eq!(actual.lines().next(), Some("== unsupported no applicable alternative @ 93"), "{actual}");
+}
+
+/// A method without parameters applied, selected from an object of a package not imported,
+/// whose type dotty's message does not show (`MethodDoesNotTakeParameters`).
+const UNSHOWN_SITE: &str = "package p {\n  trait EI[T]\n  \
+    trait Macros { inline def derived[T]: EI[T] = new EI[T] {} }\n  object EI extends Macros\n}\n\
+    package q {\n  object O { def errs = scala.compiletime.testing.typeCheckErrors(\"p.EI.derived[Int](\\\"x\\\")\") }\n}\n";
+
+#[test]
+fn type_check_errors_of_a_method_without_parameters_of_an_unshown_type() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", UNSHOWN_SITE), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let error = ["#String:\"method derived in trait Macros does not take parameters\"", "#Int:\"12\""];
+    assert!(error.iter().all(|e| actual.contains(e)), "typeCheckErrors without the error: {actual}");
+}
+
+/// `typeCheckErrors` of a method without parameters applied, beside an implicit that is no view
+/// and beside views that supply `apply`.
+const UNRELATED_IMPLICIT: &str = "import scala.compiletime.testing.typeCheckErrors\n\
+    import scala.language.implicitConversions\n\
+    class Codec[T]\nclass Box\nobject Box { def make: Box = new Box }\n\
+    class Holder { implicit val codec: Codec[String] = new Codec[String]\n\
+      def errors = typeCheckErrors(\"Box.make(1)\") }\n\
+    class Viewed { implicit def toFun(b: Box): Int => Int = _ => 1\n\
+      def errors = typeCheckErrors(\"Box.make(1)\") }\n\
+    class ViewedLater { def errors = typeCheckErrors(\"Box.make(1)\")\n\
+      implicit val toFun: Conversion[Box, Int => Int] = b => _ => 1 }\n";
+
+#[test]
+fn type_check_errors_of_a_method_without_parameters_beside_an_unrelated_implicit() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", UNRELATED_IMPLICIT), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let error = ":#String:\"method make in object Box does not take parameters\"";
+    assert_eq!(actual.matches(error).count(), 1, "typeCheckErrors: {actual}");
+}
+
+/// Code we refuse in the completion of a value defined in the code of `typeChecks`.
+const REFUSED_IN_CHECKED_COMPLETION: &str = "object O { def f(i: Int) = 1; def f(s: String) = 2 }\n\
+    object B { def c = scala.compiletime.testing.typeChecks(\"object P { val x = O.f(true) }\") }\n";
+
+#[test]
+fn refusal_in_a_completion_of_type_checks_code_lies_at_the_call() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual =
+        dump(&mut u, &SourceFile::new("case.scala", REFUSED_IN_CHECKED_COMPLETION), &[], false, false);
+    assert_eq!(actual.lines().next(), Some("== unsupported no applicable alternative @ 108"), "{actual}");
 }
 
 #[test]

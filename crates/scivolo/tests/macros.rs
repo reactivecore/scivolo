@@ -153,15 +153,7 @@ fn macros_expand_in_a_script() {
     if libs_missing() {
         return;
     }
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("macros");
-    std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join("run.scala");
-    std::fs::write(&file, SCRIPT).unwrap();
-    let cache = dir.join("cache");
-    let _ = std::fs::remove_dir_all(cache.join("scripts"));
-    let env = [("SCIVOLO_CACHE", cache.to_str().unwrap())];
-    let out = scivolo(&[file.to_str().unwrap()], "", &env);
-    let stdout = String::from_utf8_lossy(&out.stdout);
+    let (stdout, stderr) = run_script("macros", SCRIPT);
     let expected = "12\n2\nList(id, name)\n2\n3\n3\n42\nHello, Bob!\n(1.5,1.5)\nList(a, b)\n2\n10\nList(w)\nscala.collection.immutable.List[T]1\n\
         \"a<d800>\\n\" \u{1b}[32m'<dc00>'\u{1b}[0m Literal(StringConstant(\"a<d800>\n\")) \
         Literal(CharConstant('<dc00>')) ConstantType(CharConstant('<dc00>'))\n\
@@ -169,5 +161,120 @@ fn macros_expand_in_a_script() {
         macrolib Cell true TermRef macrolib Cell macrolib.Cell \
         TermRef(ThisType(TypeRef(NoPrefix(), \"macrolib\")), \"Cell\") \
         TermRef(ThisType(TypeRef(NoPrefix,module class macrolib)),class Cell) true true true\n";
-    assert_eq!(stdout, expected, "{}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(stdout, expected, "{stderr}");
+}
+
+/// Runs `script` as a script in directory `name` of the test directory; its stdout and stderr.
+fn run_script(name: &str, script: &str) -> (String, String) {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("run.scala");
+    std::fs::write(&file, script).unwrap();
+    let cache = dir.join("cache");
+    let _ = std::fs::remove_dir_all(cache.join("scripts"));
+    let env = [("SCIVOLO_CACHE", cache.to_str().unwrap())];
+    let out = scivolo(&[file.to_str().unwrap()], "", &env);
+    (String::from_utf8_lossy(&out.stdout).into_owned(), String::from_utf8_lossy(&out.stderr).into_owned())
+}
+
+const PARAM_ANNOTATIONS: &str = "import macrolib.Searches.*
+class V[T](val x: T)
+class poly[T](val v: V[T]) extends scala.annotation.StaticAnnotation
+case class P(@poly(V(\"a\"): V[String]) name: String, @poly(V(1)) n: Int)
+@main @scala.annotation.experimental def run(): Unit =
+  println(fieldAnnotationsOf[P])
+  println(paramAnnotationValues[P].collect { case p: poly[?] => p.v.x })
+";
+
+#[test]
+fn macros_see_the_typed_annotations_of_class_parameters_only_on_parameters() {
+    if libs_missing() {
+        return;
+    }
+    let (stdout, stderr) = run_script("param_annotations", PARAM_ANNOTATIONS);
+    let expected = "name: poly[java.lang.String], n: poly[scala.Int], name: , n: \nList(a, 1)\n";
+    assert_eq!(stdout, expected, "{stderr}");
+}
+
+const FAILING_CANDIDATES: &str = "import macrolib.UnionCodec
+import scala.compiletime.summonFrom
+inline def found[C]: String = summonFrom {
+  case _: C => \"found\"
+  case _    => \"none\"
+}
+@main def run(): Unit =
+  println(found[UnionCodec[Int | String]])
+  println(found[UnionCodec[Int]])
+  println(UnionCodec.found[Int | String])
+  println(UnionCodec.found[Int])
+";
+
+const ILL_TYPED_CANDIDATES: &str = "import macrolib.Boxed
+import scala.compiletime.summonFrom
+inline def found[C]: String = summonFrom {
+  case _: C => \"found\"
+  case _    => \"none\"
+}
+@main def run(): Unit =
+  println(found[Boxed[Int]])
+  println(Boxed.found[Int])
+";
+
+#[test]
+fn an_implicit_whose_macro_builds_an_ill_typed_tree_is_a_failing_candidate() {
+    if libs_missing() {
+        return;
+    }
+    let (stdout, stderr) = run_script("ill_typed_candidates", ILL_TYPED_CANDIDATES);
+    assert_eq!(stdout, "none\nfalse\n", "{stderr}");
+}
+
+#[test]
+fn an_implicit_whose_macro_aborts_after_the_typer_is_a_failing_candidate() {
+    if libs_missing() {
+        return;
+    }
+    let (stdout, stderr) = run_script("failing_candidates", FAILING_CANDIDATES);
+    assert_eq!(stdout, "found\nnone\ntrue\nfalse\n", "{stderr}");
+}
+
+const REQUIRED_MODULES: &str = "package probe
+import macrolib.Modules
+object Holder:
+  object Inner:
+    val a = 1
+trait HasObj:
+  object FromTrait
+object Heir extends HasObj
+@main def run(): Unit =
+  println(Modules.required(\"probe.Holder.Inner\"))
+  println(Modules.required(\"scala.collection.immutable.List\"))
+  println(Modules.required(\"probe.Heir.FromTrait\"))
+";
+
+#[test]
+fn required_module_finds_an_object_in_an_object() {
+    if libs_missing() {
+        return;
+    }
+    let (stdout, stderr) = run_script("required_modules", REQUIRED_MODULES);
+    assert_eq!(
+        stdout, "probe.Holder$.Inner\nscala.collection.immutable.List\nprobe.HasObj.FromTrait\n",
+        "{stderr}"
+    );
+}
+
+const SUB_ANNOTATIONS: &str = "import macrolib.{SubAnnotations, baseMark, subMark}
+case class C(@subMark(\"s\") @baseMark(\"b\") a: Int, @baseMark(\"b2\") @subMark(\"s2\") b: Int, @subMark c: Int, d: Int)
+@main def run(): Unit =
+  println(SubAnnotations.marked[C])
+";
+
+#[test]
+fn get_annotation_finds_an_annotation_of_a_subclass() {
+    if libs_missing() {
+        return;
+    }
+    let (stdout, stderr) = run_script("sub_annotations", SUB_ANNOTATIONS);
+    assert_eq!(stdout, "List(a=b, b=s2, c=-)\n", "{stderr}");
 }

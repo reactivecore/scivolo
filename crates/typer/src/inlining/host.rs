@@ -7,7 +7,7 @@ use super::{
 };
 use crate::ctx::{self, Ctx};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
-use crate::typer::{AMBIGUOUS, NOT_FOUND, Refusal};
+use crate::typer::{AMBIGUOUS, FailedInlines, NOT_FOUND, Refusal, RefusalMark, SearchSite};
 use names::nme;
 use syntax::ast::{Span, TName};
 use syntax::diag::Level;
@@ -68,17 +68,17 @@ pub trait Host {
         at: Span,
         in_ctx: (Ctx, bool),
     ) -> Result<Option<TNodeId>, Refusal>;
-    /// Reports dotty's `MissingImplicitArgument` for `summonInline[pt]` that found nothing in
-    /// `ctx`, at `at` about inlined code at `inner`, where no implicit of `ctx` can supply `pt` and
-    /// dotty's text is known; where each implicit that may supply `pt` fails, without dotty's
-    /// `I found:` note if it cannot be rebuilt, else only in the code of `typeChecks` (`checked`)
-    /// with an error `typeCheckErrors` cannot list; false where it reports nothing.
+    /// Reports dotty's `MissingImplicitArgument` for `summonInline[pt]` that found nothing from
+    /// `site`, at `at` about inlined code at `inner`, where no implicit of its context can supply
+    /// `pt` and dotty's text is known; where each implicit that may supply `pt` fails, without
+    /// dotty's `I found:` note if it cannot be rebuilt, else only in the code of `typeChecks` with
+    /// an error `typeCheckErrors` cannot list; false where it reports nothing.
     fn missing_summoned(
         &mut self,
         lent: Lent<'_>,
         pt: TypeId,
         at_inner: (Span, Span),
-        ctx_checked: (Ctx, bool),
+        site: SearchSite,
     ) -> bool;
     /// Whether `ctx` is in `this(...)` arguments of a class whose body has implicits they do not
     /// see.
@@ -132,6 +132,17 @@ pub trait Host {
     fn copied_symbol(&mut self, s: SymbolId, copy: SymbolId);
     /// The definitions macro annotation call `call` returns (dotty's `MacroAnnotations.callMacro`).
     fn expand_annotation(&mut self, lent: Lent<'_>, call: &AnnotationCall) -> Result<Expanded, MacroError>;
+    /// The inline calls whose expansion failed while an implicit argument found after the typer
+    /// was expanded, which the searches take for failing candidates; `None` where none search.
+    fn failed_inlines(&mut self) -> Option<&mut FailedInlines> {
+        None
+    }
+    /// The refusal the typer recorded so far, to restore after a speculative expansion.
+    fn refusal_mark(&self) -> Option<RefusalMark> {
+        None
+    }
+    /// Restores the refusal the typer recorded to `mark`.
+    fn restore_refusals(&mut self, _mark: RefusalMark) {}
 }
 
 impl Inlining<'_> {
@@ -196,9 +207,7 @@ impl Inlining<'_> {
         force: bool,
     ) -> Result<Option<TNodeId>, Unsupported> {
         let ctx = self.search_ctx(pt, at, defined)?;
-        let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-        let found =
-            self.host.summon(lent, (pt, ignored), at, (ctx, force)).map_err(|refusal| (at, refusal))?;
+        let found = self.found_expanding((pt, ignored), at, (ctx, force))?;
         let locals = self.outer_implicits.clone();
         match found {
             _ if locals.is_empty() => Ok(found),
@@ -219,7 +228,8 @@ impl Inlining<'_> {
         }
         let reported_at = if self.depth == 0 { span } else { self.outermost_span };
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-        if !self.host.missing_summoned(lent, pt, (reported_at, span), (ctx, self.checked)) {
+        let site = SearchSite { ctx, checked: self.checked, after_typer: self.after_typer };
+        if !self.host.missing_summoned(lent, pt, (reported_at, span), site) {
             return Err((span.focus(), NOT_FOUND).into());
         }
         self.reported = true;
@@ -287,6 +297,7 @@ impl Inlining<'_> {
 
     /// Reports error `msg` at `at`.
     pub fn error(&mut self, at: Span, msg: String) {
+        self.count_speculative_error();
         self.host.error(at, msg);
     }
 
@@ -294,7 +305,10 @@ impl Inlining<'_> {
     pub fn report(&mut self, reports: Reports) {
         for (level, at, msg) in reports {
             match level {
-                Level::Error => self.host.error(at, msg),
+                Level::Error => {
+                    self.count_speculative_error();
+                    self.host.error(at, msg);
+                }
                 Level::Warning => self.host.warning(at, msg),
             }
         }
@@ -303,6 +317,7 @@ impl Inlining<'_> {
     /// Reports the warnings `warnings` of a macro that threw `StopMacroExpansion`, and an error at
     /// `at` if none has been reported.
     pub fn aborted(&mut self, warnings: Reports, at: Span) {
+        self.count_speculative_error();
         self.report(warnings);
         if !self.host.has_errors() {
             self.error(at, ABORTED.to_owned());
