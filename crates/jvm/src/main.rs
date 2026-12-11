@@ -136,7 +136,7 @@ fn main() {
         output::write(&out, &entries, (main_class.as_deref(), threads)).unwrap_or_else(|e| fail(&e));
         if let Some(settings) = &checked.semanticdb {
             let found = (semanticdb, &warnings);
-            output::write_semanticdb(&sources, found, settings, &out).unwrap_or_else(|e| fail(&e));
+            typer::semanticdb::write(&sources, found, settings, &out).unwrap_or_else(|e| fail(&e));
         }
     }
     timings.add(Stage::Writing, start);

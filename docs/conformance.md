@@ -445,16 +445,23 @@ class files: [jvm-check.tsv](../tests/conformance/jvm-check.tsv).
 - **Ours failed:** `tests/jvm/refused`, a refusal test: a super accessor's capture set naming
   `Outer.this`, which dotty pickles as `{other}`.
 
-### JVM: SemanticDB
+### SemanticDB
 
-`-Xsemanticdb` writes dotty's SemanticDB files (ADR 0157). `just semanticdb-cmp PATH` compiles
-each file alone with scala-cli 3.9.0 and with `scivolo-jvm` and compares whole files;
-`crates/jvm/tests/semanticdb.rs` checks those of `tests/semanticdb` in CI.
+`-Xsemanticdb` makes `scivolo-jvm`, `scivolo-js` and `scivolo-aot -d` write dotty's SemanticDB
+files (ADR 0157), `scivolo-aot` beside the NIR. `just semanticdb-cmp [--platform js|native] PATH`
+compiles each file alone with scala-cli 3.9.0 (for the JVM, Scala.js or Scala Native) and with
+the Scivolo compiler and compares whole files; `crates/{jvm,js,aot}/tests/semanticdb.rs` check
+those of `tests/semanticdb` in CI. dotty writes the same files on all three platforms.
 
-| Files | Same | Differ | dotty fails |
-|---|---:|---:|---:|
-| `tests/semanticdb` | 22 | 0 | 0 |
-| 40 of `tests/programs` (every ninth) | 29 | 9 | 2 |
+| Compiler | Files | Same | Differ | Ours fails | dotty fails |
+|---|---|---:|---:|---:|---:|
+| `scivolo-jvm` | `tests/semanticdb` | 22 | 0 | 0 | 0 |
+| `scivolo-jvm` | 40 of `tests/programs` (every ninth) | 29 | 9 | 0 | 2 |
+| `scivolo-js` | `tests/semanticdb` | 21 | 0 | 1 | 0 |
+| `scivolo-aot -d` | `tests/semanticdb` | 20 | 2 | 0 | 0 |
+
+`scivolo-js` refuses `Definitions.scala` (#852). `scivolo-aot` names Java statics and the modules
+of some imported library traits unlike dotty, from its library image (#853).
 
 Of the nine, two differ only in the order of fake symbols (below); the others are open bugs
 (#743, #755–#758) and a warning Scivolo lacks (#110). Warnings Scivolo does not report are absent

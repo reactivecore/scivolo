@@ -23,8 +23,8 @@ use md5::{Digest, Md5};
 use proto::Message;
 use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};
-use syntax::diag::Diagnostic;
-use syntax::source::SourceFile;
+use syntax::diag::{Diagnostic, Diagnostics};
+use syntax::source::{SourceFile, Sources};
 
 pub use diagnostics::by_source as diagnostics_by_source;
 pub use extractor::extract;
@@ -115,6 +115,33 @@ pub fn file_path(name: &str, settings: &Settings, out: &Path) -> PathBuf {
         OsString::from(base.join("META-INF/semanticdb").join(relative_path(name, &settings.sourceroot)));
     path.push(".semanticdb");
     PathBuf::from(path)
+}
+
+/// Writes the SemanticDB file of each of `sources` with its occurrences, the last of `found`
+/// named after it, and its diagnostics among the run's shown `warnings`, as `settings` ask, under
+/// the output directory `out` unless they name a target; none into a jar `out` (dotty's
+/// `ExtractSemanticDB` and `AppendDiagnostics`).
+pub fn write(
+    sources: &[SourceFile],
+    (mut found, warnings): (Vec<Occurrences>, &Diagnostics),
+    settings: &Settings,
+    out: &Path,
+) -> Result<(), String> {
+    if settings.target.is_none() && out.extension().is_some_and(|e| e == "jar") {
+        return Ok(());
+    }
+    let diagnostics = diagnostics_by_source(warnings, &Sources::new(sources)?);
+    for (source, diagnostics) in sources.iter().zip(&diagnostics) {
+        let last = found.iter().rposition(|o| o.file == source.name);
+        let occurrences = last.map(|i| std::mem::take(&mut found[i])).unwrap_or_default();
+        let path = file_path(&source.name, settings, out);
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| format!("creating {dir:?}: {e}"))?;
+        }
+        let bytes = TextDocument::of(source, occurrences, diagnostics, settings).bytes();
+        std::fs::write(&path, bytes).map_err(|e| format!("writing {path:?}: {e}"))?;
+    }
+    Ok(())
 }
 
 /// Determines the path of source `name` relative to directory `root`, with `/` between its parts,

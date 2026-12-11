@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""dotty's SemanticDB files compared with scivolo-jvm's (#347).
+"""dotty's SemanticDB files compared with scivolo-jvm's (#347), scivolo-js's or scivolo-aot's (#850).
 
-Usage: scripts/semanticdb_cmp.py [--fields N,N] [--text] [--definitions] [--no-types] [--some-signatures]
-    [--record] [--reuse-dotty] PATH...
+Usage: scripts/semanticdb_cmp.py [--platform jvm|js|native] [--fields N,N] [--text] [--definitions]
+    [--no-types] [--some-signatures] [--record] [--reuse-dotty] PATH...
 
 Each Scala file under PATH (a file or a directory, searched recursively) is compiled alone by
-dotty (scala-cli) and by scivolo-jvm, both with `-Xsemanticdb -sourceroot ROOT`, into
-tmp/semanticdb/{dotty,ours}; `--text` adds `-semanticdb-text`. The listed fields of each file's
+dotty (scala-cli, for `--platform`) and by its scivolo compiler (`scivolo-aot -d` for native, the
+options in a file of `//> using options` beside it), both with `-Xsemanticdb -sourceroot ROOT`, into
+tmp/semanticdb/<platform>/{dotty,ours}; `--text` adds `-semanticdb-text`. The listed fields of each file's
 `TextDocument` are compared (default: the whole file), with `--definitions` of the occurrences only
 the definitions, with `--no-types` the symbol informations without signatures and annotations, with
 `--some-signatures` dotty's signatures only of the symbols scivolo-jvm writes one for; on a
@@ -23,11 +24,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-from versions import SCALA
+from versions import NATIVE, SCALA, SCALAJS
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "tmp/semanticdb"
-SCIVOLO_JVM = ROOT / "target/release/scivolo-jvm"
+OURS = {name: ROOT / "target/release" / f"scivolo-{binary}"
+        for name, binary in [("jvm", "jvm"), ("js", "js"), ("native", "aot")]}
+PLATFORM = {"jvm": [], "js": ["--js", "--js-version", SCALAJS, "--js-cli-version", "1.22.0"],
+            "native": ["--native", "--native-version", NATIVE]}
 EXPECTED = ROOT / "tests/semanticdb/expected"
 METAP = ["coursier", "launch", "org.scalameta:semanticdb-metap_2.13.18:4.15.2", "-M", "scala.meta.cli.Metap", "--"]
 JOBS = 4
@@ -45,20 +49,29 @@ def options(target, text):
             "-sourceroot", str(ROOT)]
 
 
-def dotty(i, source, target, text):
-    """Compiles `source` with dotty; its error output if it fails."""
-    cmd = ["nice", "scala-cli", "--power", "compile", "-S", SCALA, "--server=false", "--quiet",
-           "--workspace", str(WORK / "ws" / str(i)), "-d", str(WORK / "classes/dotty" / str(i))]
+def dotty(i, source, target, text, platform="jvm"):
+    """Compiles `source` with dotty for `platform`; its error output if it fails."""
+    work = WORK / platform
+    cmd = ["nice", "scala-cli", "--power", "compile", "-S", SCALA, *PLATFORM[platform], "--server=false",
+           "--quiet", "--workspace", str(work / "ws" / str(i)), "-d", str(work / "classes/dotty" / str(i))]
     cmd += [a for o in options(target, text) for a in ["-O", o]]
     run = subprocess.run([*cmd, source], cwd=ROOT, capture_output=True, text=True)
     return run.stderr if run.returncode else None
 
 
-def ours(i, source, target, text):
-    """Compiles `source` with scivolo-jvm; its error output if it fails."""
-    cmd = ["nice", str(SCIVOLO_JVM), "-d", str(WORK / "classes/ours" / str(i))]
-    cmd += [f"--scalac-option={o}" for o in options(target, text)]
-    run = subprocess.run([*cmd, source], cwd=ROOT, capture_output=True, text=True)
+def ours(i, source, target, text, platform):
+    """Compiles `source` with the scivolo compiler of `platform`; its error output if it fails."""
+    classes = WORK / platform / "classes/ours" / str(i)
+    cmd = ["nice", str(OURS[platform]), "-d", str(classes)]
+    if platform == "native":
+        directives = WORK / platform / "options" / str(i) / "Options.scala"
+        directives.parent.mkdir(parents=True, exist_ok=True)
+        directives.write_text(f"//> using options {' '.join(options(target, text))}\n")
+        sources = [source, str(directives)]
+    else:
+        cmd += [f"--scalac-option={o}" for o in options(target, text)]
+        sources = [source]
+    run = subprocess.run([*cmd, *sources], cwd=ROOT, capture_output=True, text=True)
     return run.stderr if run.returncode else None
 
 
@@ -175,10 +188,10 @@ def compare(i, source, args):
     rel = Path(source).resolve().relative_to(ROOT).as_posix() + ".semanticdb"
     files = {}
     for name, compile_ in [("dotty", dotty), ("ours", ours)]:
-        target = WORK / name
+        target = WORK / args.platform / name
         files[name] = target / "META-INF/semanticdb" / rel
         reused = name == "dotty" and args.reuse_dotty and files[name].is_file()
-        failed = None if reused else compile_(i, source, target, args.text)
+        failed = None if reused else compile_(i, source, target, args.text, args.platform)
         if failed is not None or not files[name].is_file():
             return f"{name} failed", (failed or "no file").strip().splitlines()[-1:]
     for name in ["dotty", "ours"]:
@@ -198,6 +211,7 @@ def compare(i, source, args):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--platform", choices=sorted(PLATFORM), default="jvm")
     parser.add_argument("--fields", type=lambda s: {int(n) for n in s.split(",")})
     parser.add_argument("--text", action="store_true")
     parser.add_argument("--definitions", action="store_true")
@@ -215,8 +229,8 @@ def main():
         failed = [s for i, s in enumerate(sources) if dotty(i, s, EXPECTED, True) is not None]
         sys.exit(f"dotty failed on {failed}" if failed else 0)
     if not args.reuse_dotty:
-        shutil.rmtree(WORK / "dotty", ignore_errors=True)
-    shutil.rmtree(WORK / "ours", ignore_errors=True)
+        shutil.rmtree(WORK / args.platform / "dotty", ignore_errors=True)
+    shutil.rmtree(WORK / args.platform / "ours", ignore_errors=True)
     with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
         outcomes = list(pool.map(lambda a: compare(a[0], a[1], args), enumerate(sources)))
     counts = {}
