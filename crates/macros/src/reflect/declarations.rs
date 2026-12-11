@@ -4,6 +4,7 @@
 //! `declaredTypes` and their single forms), type members, and the static classes, methods and
 //! packages `Symbol.requiredClass` and its siblings look up.
 
+use super::package_values::Seen;
 use super::static_ref::Required;
 use super::{Fallible, Refusal};
 use crate::host::Host;
@@ -63,22 +64,10 @@ impl Host {
         self.required(&name, Required::Class)
     }
 
-    pub fn required_method(&mut self, full: String) -> Fallible<SymbolId> {
-        let (class, name) = full.rsplit_once('.').ok_or("Symbol.requiredMethod of a name without a class")?;
-        let c = match self.package_object_value(class) {
-            Some(v) => {
-                let t = self.u.info(v);
-                let t = self.u.widen(t);
-                self.u.class_symbol(t)
-            }
-            None => {
-                let c = self.u.class_ref(class);
-                self.u.class_symbol(c)
-            }
-        };
-        let c = c.ok_or("Symbol.requiredMethod in a class the frontend lacks")?;
-        let methods = self.u.member_where(c, name, |u, m| u.symbol(m).kind == Kind::Def);
-        methods.first().copied().ok_or(Refusal::gap("Symbol.requiredMethod of a method the frontend lacks"))
+    /// Looks up `Symbol.requiredMethod(name)` as dotty's `staticRef(name).requiredSymbol` with
+    /// `_.is(Method)`: `scala.Predef.identity` is a member of object `Predef`.
+    pub fn required_method(&mut self, name: String) -> Fallible<Seen> {
+        self.required_term(&name, Required::Method)
     }
 
     pub fn required_package(&mut self, name: String) -> Fallible<SymbolId> {
@@ -94,17 +83,6 @@ impl Host {
             false => Vec::new(),
         };
         Ok(found.first().copied())
-    }
-
-    /// The value named `full` of the package object of its package, if there is one.
-    fn package_object_value(&mut self, full: &str) -> Option<SymbolId> {
-        let (pkg, name) = full.rsplit_once('.')?;
-        let p = self.u.package(pkg)?;
-        let objects = self.u.decls_named(p, "package");
-        let object =
-            objects.into_iter().find(|&d| self.u.is_module(d)).and_then(|m| self.u.module_class(m))?;
-        let vals = self.u.decls_named(object, name);
-        vals.into_iter().find(|&v| self.u.symbol(v).kind == Kind::Val)
     }
 
     /// Refuses `s` if it is a package: the declarations and members of packages are not listed.
