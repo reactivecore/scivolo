@@ -92,8 +92,8 @@ contextfunctions	passed
 continuations	passed		
 control	passed		
 cpu	passed		
-ctorlambdas	passed
-ctorlocalproxy	passed
+ctorlambdas	passed		
+ctorlocalproxy	passed		
 ctornames	passed		
 curried	passed		
 defshapes	passed		
@@ -147,8 +147,8 @@ implicitviews	passed
 impurescrutinee	passed		
 inheritedresult	passed		
 inlinebynames	passed		
-inlinedformaps	passed
-inlinedobjectthis	passed
+inlinedformaps	passed		
+inlinedobjectthis	passed		
 inlineextractors	passed		
 inlinegivens	passed		
 inlineimports	passed		
@@ -176,6 +176,7 @@ jdkurls	passed
 lambdas	passed		
 lastrefusals	passed		
 lazycaptures	passed		
+lazylocals	passed		
 lazyouternames	passed		
 lazyvals	passed		
 legacymatchtypes	passed		
@@ -355,8 +356,8 @@ traitvals	passed
 tryfinally	passed		
 tupleops	passed		
 tuplespec	passed		
-tuplexxl	passed
-twoinstances	passed
+tuplexxl	passed		
+twoinstances	passed		
 twoouters	passed		
 ty24dependent	passed		
 typepatterns	passed		

@@ -92,8 +92,8 @@ contextfunctions	passed
 continuations	type errors		imports scala.scalanative; dotty rejects it (E008)
 control	wrong output as dotty		
 cpu	passed		
-ctorlambdas	passed
-ctorlocalproxy	passed
+ctorlambdas	passed		
+ctorlocalproxy	passed		
 ctornames	passed		
 curried	passed		
 defshapes	passed		
@@ -147,8 +147,8 @@ implicitviews	passed
 impurescrutinee	passed		
 inheritedresult	passed		
 inlinebynames	type errors		imports scala.scalanative; dotty rejects it (E008)
-inlinedformaps	passed
-inlinedobjectthis	passed
+inlinedformaps	passed		
+inlinedobjectthis	passed		
 inlineextractors	passed		
 inlinegivens	passed		
 inlineimports	passed		
@@ -176,6 +176,7 @@ jdkurls	passed
 lambdas	passed		
 lastrefusals	typer refused	ambiguous implicit conversions	imports scala.scalanative; dotty rejects it (E008)
 lazycaptures	passed		
+lazylocals	passed		
 lazyouternames	link failed as dotty		
 lazyvals	passed		
 legacymatchtypes	passed		
@@ -355,8 +356,8 @@ traitvals	passed
 tryfinally	passed		
 tupleops	passed		
 tuplespec	passed		
-tuplexxl	passed
-twoinstances	passed
+tuplexxl	passed		
+twoinstances	passed		
 twoouters	passed		
 ty24dependent	passed		
 typepatterns	passed		
