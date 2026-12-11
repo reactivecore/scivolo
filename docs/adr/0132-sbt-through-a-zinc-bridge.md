@@ -21,8 +21,9 @@ API. Scivolo is a native program (#169).
   compilation needs of the rest is ADR 0148's.
 - The plugin adds the option `--scivolo-stamp`, a hash of the distribution: a new Scivolo makes
   Zinc drop its previous analysis and compile all sources anew.
-- The plugin turns itself on (`allRequirements`) and compiles every Scala 3.9 project of a build
-  but Scala Native ones; the others keep their compiler, `disablePlugins(ScivoloPlugin)` opts out.
+- The plugin is on for every project of a build and compiles its Scala 3.9 projects without a
+  compiler plugin (Scala Native's too); the others keep their compiler, `disablePlugins(ScivoloPlugin)`
+  opts out.
 
 Alternatives: replacing the `compile` task (breaks Zinc's analysis that `run`, Play, test
 discovery and downstream projects read); Scivolo in-process (needs a JNI library per platform);

@@ -1,5 +1,6 @@
 # Without enablePlugins, Scivolo compiles the Scala 3.9 project; scalac compiles the 2.13 one, and
-# dotty the project that disables the plugin and the Scala Native one, none retrieving Scivolo's bridge.
+# dotty the project that disables the plugin and the Scala Native one with its compiler plugin, none
+# retrieving Scivolo's bridge.
 > scivolo/compile
 > scivolo/checkCompiledByScivolo true
 > scala2/compile
