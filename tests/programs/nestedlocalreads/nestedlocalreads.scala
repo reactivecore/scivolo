@@ -78,6 +78,29 @@ object nestedlocalreads {
     new L().r
   }
 
+  def traitInObject(k: Int) = {
+    class L { object O { trait T { val v = k + 12 }; class C extends T }; def c = new O.C }
+    new L().c.v
+  }
+
+  def traitInLambda(k: Int) = {
+    val g = (j: Int) => {
+      class L { trait T { val v = k + j }; class C extends T; def c = new C }
+      new L().c.v
+    }
+    g(13)
+  }
+
+  def traitInMethod(k: Int) = {
+    class L {
+      def f(j: Int) = {
+        class Q { trait T { val v = k + j }; class C extends T; def c = new C }
+        new Q().c.v
+      }
+    }
+    new L().f(14)
+  }
+
   def main(args: Array[String]): Unit = {
     println(objectInObject(42))
     println(classInClass(1))
@@ -93,5 +116,8 @@ object nestedlocalreads {
     println(traitInit(1))
     println(inSuperCtor(1))
     println(objectInSuperCtor("abc"))
+    println(traitInObject(1))
+    println(traitInLambda(1))
+    println(traitInMethod(1))
   }
 }

@@ -53,37 +53,38 @@ fn make_public(l: &mut Lower, s: SymbolId) {
     l.u.set_lowered_kind(s, kind, flags);
 }
 
-/// `expanded_prefix` of trait `t` as `Mixin` sees it, before `LambdaLift`: for a lifted local
-/// trait, its own name without the lifting's prefix and suffix after a `_$` for each term it
-/// was in; for a trait of a lifted local class, that class's so and its own name.
-fn trait_prefix(l: &Lower, t: SymbolId) -> String {
-    let lifted_owner = l.u.symbol(t).owner.filter(|o| l.lifted.local_classes.contains_key(o));
-    match (l.lifted.local_classes.get(&t), lifted_owner) {
-        (Some(&term), _) => {
-            let name = l.u.symbol(t).name.trim_end_matches(|c: char| c.is_ascii_digit());
-            let name = name.strip_suffix('$').unwrap_or(name);
-            local_prefix(l, name.rsplit('$').next().unwrap_or(name), term)
-        }
-        (None, Some(o)) => {
-            let before = l.lifted.local_names.get(&o).map_or("", String::as_str);
-            let owner =
-                local_prefix(l, before.strip_suffix('$').unwrap_or(before), l.lifted.local_classes[&o]);
-            name_kinds::flat(&owner, &l.u.symbol(t).name)
-        }
-        (None, None) => l.u.expanded_prefix(t),
+/// `expanded_prefix` of class `c` as `Mixin` sees it, before `LambdaLift` (dotty's
+/// `fullNameSeparated`): for a lifted local class or a class in one, its enclosing class's, a
+/// `_$` for each term it was in, then its name before lifting, an object's without its `$`.
+fn trait_prefix(l: &Lower, c: SymbolId) -> String {
+    let term = l.lifted.local_classes.get(&c).copied();
+    let Some(mut owner) = term.or(l.u.symbol(c).owner).filter(|_| term.is_some() || in_lifted(l, c)) else {
+        return l.u.expanded_prefix(c);
+    };
+    let mut filler = String::new();
+    while l.u.symbol(owner).kind.is_term() {
+        filler.push_str(name_kinds::TERM_FILLER);
+        let Some(o) = l.u.symbol(owner).owner else { break };
+        owner = o;
     }
+    let enclosing = trait_prefix(l, owner);
+    let name = match l.lifted.local_names.get(&c) {
+        Some(before) => before.as_str(),
+        None if term.is_some() => {
+            let name = l.u.symbol(c).name.trim_end_matches(|c: char| c.is_ascii_digit());
+            let name = name.strip_suffix('$').unwrap_or(name);
+            name.rsplit('$').next().unwrap_or(name)
+        }
+        None => &l.u.symbol(c).name,
+    };
+    let name = tasty::module_name(name).unwrap_or(name);
+    name_kinds::flat(&enclosing, &[filler.as_str(), name].concat())
 }
 
-/// `expanded_prefix` of a lifted local class named `name` before `LambdaLift`, defined in `term`.
-fn local_prefix(l: &Lower, name: &str, term: SymbolId) -> String {
-    let mut filler = String::new();
-    let mut owner = Some(term);
-    while let Some(o) = owner.filter(|&o| l.u.symbol(o).kind.is_term()) {
-        filler.push_str(name_kinds::TERM_FILLER);
-        owner = l.u.symbol(l.lifted.to.get(&o).copied().unwrap_or(o)).owner;
-    }
-    let enclosing = owner.map(|o| l.u.expanded_prefix(o)).unwrap_or_default();
-    name_kinds::flat(&enclosing, &[filler.as_str(), name].concat())
+/// Whether symbol `s` is in a lifted local class.
+fn in_lifted(l: &Lower, s: SymbolId) -> bool {
+    std::iter::successors(l.u.symbol(s).owner, |&o| l.u.symbol(o).owner)
+        .any(|o| l.lifted.local_classes.contains_key(&o))
 }
 
 /// Gives private member `s` other than a constructor its expanded name `p$C$$x` (`p$O$$$x` in
