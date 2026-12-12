@@ -721,7 +721,12 @@ pub const PROGRAMS: &[Program] = &[
         "anonlocalobj",
         "classes and objects local to a method of an anonymous class have dotty's names",
     ),
-    program("namedthendefault", "namedthendefault", "named arguments before a left out default parameter"),
+    program(
+        "inlinedlocaltags",
+        "inlinedlocaltags",
+        "class tags of classes and objects local to inlined code name the classes emitted",
+    ),
+    program("namedthendefault", "namedthendefault","named arguments before a left out default parameter"),
     program("nestednumbereq", "Nestednumbereq", "== on a nested Number subclass calls BoxesRunTime.equals"),
     program("maxinlines", "maxinlines", "-Xmax-inlines 64 lets 40 inline calls expand one inside another"),
     program(
