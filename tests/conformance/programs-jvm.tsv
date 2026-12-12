@@ -224,7 +224,8 @@ mixinlazyfence	passed
 mixins	passed		
 moderate	passed		
 modulewait	passed		
-namedargs	passed		
+namedargs	passed
+namedbackquoted	passed
 namedpatterns	passed		
 namedpfpatterns	passed		
 namedtupleops	passed		

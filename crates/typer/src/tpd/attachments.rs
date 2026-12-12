@@ -15,7 +15,8 @@ pub enum Mark {
     /// The call of a `for`'s generator followed by several value definitions, whose receiver's
     /// `map` alternatives differ in result type (dotty's `TuplingMigrationForMap`).
     TuplingMap,
-    /// A pattern identifier written in back-quotes (dotty's `Backquoted`).
+    /// A pattern identifier written in back-quotes, or made of a path, a stable identifier
+    /// (dotty's `Backquoted`).
     Backquoted,
     /// The `()` of a value discarded to `Unit` (dotty's `SyntheticUnit`).
     SyntheticUnit,

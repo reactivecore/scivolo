@@ -13,7 +13,7 @@ use names::nme;
 use rustc_hash::FxHashSet;
 use tasty::tags::{LAZY, LOCAL, MUTABLE, PRIVATE, STATIC};
 use tasty::{Kind, SymbolId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 
 /// Makes the references to the parameter fields of class definition `td` in its field
 /// initializers, statements and superclass call refer to the constructor's parameters of their
@@ -48,8 +48,7 @@ pub fn transform(l: &mut Lower, td: TNodeId, foreign: &FxHashSet<SymbolId>) -> R
                 && matches!(l.tpd.tree(qualifier), Tree::This { .. })
                 && let Some(value) = l.tpd.sym(t).filter(|v| dropped.contains(v))
             {
-                let ident = l.ident(value, l.tpd.span(t));
-                l.copy_node(t, ident);
+                to_ident(l, t, value);
             }
             let Some(field) = field_ref(l, class, t).filter(|&f| !has(l.u, f, MUTABLE)) else { continue };
             if matches!(l.tpd.tree(t), Tree::Select { .. }) && !is_effectively_final(l.u, class, field) {
@@ -76,8 +75,17 @@ fn to_param(l: &mut Lower, params: &[SymbolId], t: TNodeId, field: SymbolId) {
     let Some(param) = params.iter().copied().find(|&p| l.u.symbol(p).name == name) else {
         return;
     };
-    let ident = l.ident(param, l.tpd.span(t));
+    to_ident(l, t, param);
+}
+
+/// Makes reference `t` an identifier of `sym`; a path made so stays a stable identifier pattern.
+fn to_ident(l: &mut Lower, t: TNodeId, sym: SymbolId) {
+    let path = matches!(l.tpd.tree(t), Tree::Select { .. });
+    let ident = l.ident(sym, l.tpd.span(t));
     l.copy_node(t, ident);
+    if path {
+        l.tpd.mark(t, Mark::Backquoted);
+    }
 }
 
 /// The value parameters of constructor `constr`.
