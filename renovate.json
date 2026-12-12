@@ -8,6 +8,12 @@
     {
       "matchPackageNames": ["cranelift-*"],
       "groupName": "cranelift"
+    },
+    {
+      "description": "sbt 1 plugins are built with Scala 2.12",
+      "matchManagers": ["sbt"],
+      "matchCurrentValue": "/^2\\.12\\./",
+      "allowedVersions": "/^2\\.12\\./"
     }
   ]
 }
