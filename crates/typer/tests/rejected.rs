@@ -4439,6 +4439,18 @@ fn structural_methods_of_dependent_results() {
     );
 }
 
+/// A call of a structural method whose result depends on its parameter, with an argument of
+/// another type, reports only the argument's mismatch, as dotty reports only E007 at the `1`.
+#[test]
+fn structural_call_of_a_dependent_result_reports_its_argument_first() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "import scala.reflect.Selectable.reflectiveSelectable\n\
+                object O { def f(t: AnyRef { def get(x: String): x.type }) = t.get(1) }";
+    assert_eq!(outcome(text), Err(PLAIN_MISMATCH.to_owned()));
+}
+
 #[test]
 fn structural_methods_of_dependencies_through_aliases() {
     let dependent = "Structural access not allowed on method get because it has a method type with inter-parameter dependencies";
@@ -4459,9 +4471,14 @@ fn structural_methods_of_dependencies_through_aliases() {
         program("def get(y: C)(z: Int): y.S", "t.get(c)(1)"),
         program("def get(y: C)(z: y.S): Int", "t.get(c)(\"a\")"),
     ];
-    let rejected: Vec<(&str, &str)> = rejected.iter().map(|p| (p.as_str(), dependent)).collect();
     let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
-    check(&rejected, &accepted);
+    check(&[], &accepted);
+    if universe().is_none() {
+        return;
+    }
+    for p in &rejected {
+        assert_eq!(outcome(p), Err(dependent.to_owned()), "{p}");
+    }
 }
 
 #[test]

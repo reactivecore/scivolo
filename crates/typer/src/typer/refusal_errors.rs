@@ -79,30 +79,20 @@ pub const OUTSIDE_BOUND: DottyError = DottyError::new(
     "Type argument does not conform to its bound",
 );
 
-/// The errors reported for refusals, whose plain texts no other diagnostic has.
-const REFUSAL_ERRORS: [DottyError; 8] = [
-    TYPE_MISMATCH,
-    MISSING_ARGUMENT,
-    NO_PARAMETERS,
-    NO_MATCHING_OVERLOAD,
-    AMBIGUOUS_OVERLOAD,
-    MISSING_GIVEN,
-    AMBIGUOUS_GIVEN,
-    OUTSIDE_BOUND,
-];
-
 impl Typer<'_> {
     /// Drops the diagnostics from `mark` on that report the error of a refusal.
     pub fn retract_refusal_errors(&mut self, mark: usize) {
         let since = self.diags.items.split_off(mark.min(self.diags.items.len()));
-        let kept = since.into_iter().filter(|d| !REFUSAL_ERRORS.iter().any(|e| d.message == e.text));
-        self.diags.items.extend(kept);
+        self.diags.items.extend(since.into_iter().filter(|d| !d.for_refusal));
     }
 
     /// Reports `error`, which dotty reports for a refusal at `at`, if `at` lies in the unit.
     pub fn report_dotty_error(&mut self, at: Span, error: DottyError) {
         if at.exists() && !at.is_in_other_source() {
             self.error_at(error.position(at), error.message());
+            if let Some(d) = self.diags.items.last_mut() {
+                d.for_refusal = true;
+            }
         }
     }
 
@@ -129,7 +119,8 @@ impl Typer<'_> {
     fn reported_at(&self, at: Span, error: DottyError) -> Option<usize> {
         let at = error.position(at);
         self.diags.items.iter().rposition(|d| {
-            d.offset == Some(at.point())
+            d.for_refusal
+                && d.offset == Some(at.point())
                 && (d.start, d.end) == (at.start(), at.end())
                 && d.message == error.text
         })

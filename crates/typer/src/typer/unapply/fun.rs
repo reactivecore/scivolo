@@ -12,7 +12,7 @@ use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
 use names::nme;
 use syntax::ast::{NodeId, Span, TName, Tree};
-use syntax::diag::{ErrorMessageId, Level};
+use syntax::diag::ErrorMessageId;
 
 /// The refusal of an extractor whose selected method is not `unapply` or `unapplySeq`.
 pub const NOT_AN_EXTRACTOR: Refusal = Refusal::gap("not an extractor");
@@ -187,11 +187,6 @@ impl UnapplyPattern {
         }
         Ok((unapp, seq))
     }
-}
-
-/// Whether errors were reported from `mark` on.
-pub fn has_errors_since(t: &Typer<'_>, mark: usize) -> bool {
-    t.diags.items[mark..].iter().any(|d| d.level == Level::Error)
 }
 
 /// Whether extractor `qual`, `C` or `p.C`, refers to several methods taking explicit arguments,
