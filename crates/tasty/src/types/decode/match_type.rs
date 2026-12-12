@@ -19,7 +19,7 @@ impl Decoder<'_> {
         Type::Match { bound, scrutinee, cases: self.types.intern_types(&cases) }
     }
 
-    /// The capture the `BIND` at `id` stands for.
+    /// The capture the `BIND` or parameter at `id` stands for.
     pub fn capture(&self, id: NodeId) -> Option<(Binder, u32)> {
         self.captures.iter().find(|c| c.0 == id).map(|&(_, b, i)| (b, i))
     }
