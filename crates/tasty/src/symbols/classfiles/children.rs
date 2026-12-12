@@ -4,6 +4,7 @@
 
 use super::super::{Kind, SymbolId, Universe};
 use super::signatures::cooked;
+use crate::tags::SEALED;
 use classfile::ACC_ENUM;
 
 /// The children a Java class's class file gives it: its permitted subclasses by internal name or
@@ -37,10 +38,13 @@ impl Universe {
 
     /// The children class file of `c` gives it, as `java_children` describes.
     fn java_children_of(&mut self, c: SymbolId) -> Option<JavaChildren> {
-        if !self.is_class(c) {
+        if !self.is_class(c) || self.is_module_class(c) {
             return None;
         }
         if self.is_from_classfile(c) {
+            if !self.symbol(c).flags.has(SEALED) {
+                return None;
+            }
             if let Some(names) = self.loaders.classfile_permitted.get(&c).cloned() {
                 return Some(JavaChildren::Permitted(names));
             }
