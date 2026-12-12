@@ -23,6 +23,7 @@ mod private_overrides;
 mod result_conformance;
 mod result_types;
 mod type_overrides;
+mod unimplemented_errors;
 mod unroll_clashes;
 mod val_params;
 

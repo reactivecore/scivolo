@@ -33,11 +33,7 @@ impl OverrideChecks {
     ) -> Result<Vec<(Span, Message)>, Refusal> {
         let terms = |s: &&SymbolId| matches!(t.u.symbol(**s).kind, Kind::Def | Kind::Val);
         let defs: Vec<SymbolId> = own.iter().filter(terms).copied().collect();
-        for &d in &defs {
-            if t.u.symbol(d).kind == Kind::Def {
-                t.complete_erased_classes(d);
-            }
-        }
+        defs.iter().for_each(|&d| t.complete_erased_classes(d));
         let mut errors = Vec::new();
         let mut defaults_reported = Vec::new();
         for (k, &a) in defs.iter().enumerate() {
@@ -105,17 +101,15 @@ impl OverrideChecks {
         let (decl_shown, decl_line, span) = located_def(t, decl)?;
         let (previous_shown, previous_line, _) = located_def(t, previous)?;
 
-        if [decl, previous].iter().any(|&m| t.u.symbol(m).kind != Kind::Def) {
-            let text = format!(
-                "Conflicting definitions:\n{previous_shown} in {class} at line {previous_line} and\n{decl_shown} in {class} at line {decl_line}\n"
-            );
-            return Some((span, super::super::errors::double_definition(text)));
-        }
-        let (decl_erased, previous_erased) = (t.u.erased_method(decl), t.u.erased_method(previous));
-        let details = match (decl_erased.1 == previous_erased.1, erased_text(t, decl)) {
-            (true, Some(erased)) => format!("have the same type {erased} after erasure.{TARGET_NAME_HINT}"),
-            (true, None) => format!("have the same type after erasure.{TARGET_NAME_HINT}"),
-            (false, _) => "have matching parameter types.".to_owned(),
+        let methods = [decl, previous].iter().all(|&m| t.u.symbol(m).kind == Kind::Def);
+        let same_result = methods && t.u.erased_method(decl).1 == t.u.erased_method(previous).1;
+        let details = match (methods, same_result, erased_text(t, decl).filter(|_| methods)) {
+            (false, ..) => String::new(),
+            (_, true, Some(erased)) => {
+                format!("have the same type {erased} after erasure.{TARGET_NAME_HINT}")
+            }
+            (_, true, None) => format!("have the same type after erasure.{TARGET_NAME_HINT}"),
+            (_, false, _) => "have matching parameter types.".to_owned(),
         };
         let text = format!(
             "Conflicting definitions:\n{previous_shown} in {class} at line {previous_line} and\n{decl_shown} in {class} at line {decl_line}\n{details}"
