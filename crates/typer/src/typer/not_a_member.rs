@@ -23,8 +23,8 @@ impl Typer<'_> {
     /// type of `qual` nor a conversion or extension gives (dotty's `typedSelect` once
     /// `tryExtensionOrConversion` failed): `List((1, 2)).x`. A member of a package hidden from the
     /// JVM's class path, `new T` of a type parameter and a `Dynamic` qualifier without
-    /// `selectDynamic` get dotty's text for them. Refuses a selection in a pattern, which an
-    /// extractor of an alias may still type, from a type, from a
+    /// `selectDynamic` get dotty's text for them. Refuses a selection in a pattern or an
+    /// extractor, which an alias may still type, from a type, from a
     /// `Selectable`, a tuple, `Nothing` or `Null`, from a type that is no class type, and after
     /// a refusal (`after_refusal`).
     pub fn member_not_found(&mut self, id: NodeId, qual: TNodeId, name: TName, ctx: Ctx) -> TNodeId {
@@ -86,7 +86,7 @@ impl Typer<'_> {
                     | T::RefinedTypeTree { .. }
                     | T::ByNameTypeTree { .. }
             );
-        if type_qual || ctx.mode.is(Mode::PATTERN) {
+        if type_qual || ctx.mode.is(Mode::PATTERN) || ctx.mode.is(Mode::EXTRACTOR) {
             return None;
         }
         let qual_tpe = self.tpd.tpe(qual);
