@@ -812,6 +812,16 @@ fn type_lambda_params_read_from_tasty_are_not_captured_by_name() {
     }
 }
 
+/// The refinement `{ type F[K] = List[K] }` of a parameter of tests/jvm/tastylib/hkrefinement/lib.scala,
+/// read from its TASTy, is pickled in the caller's TASTy with the structural variances dotty gives a
+/// type lambda tree over an alias (#899): dotty prints the same.
+#[test]
+fn alias_type_lambdas_read_from_tasty_are_pickled() {
+    if let Some(out) = lib_and_use_output("hkrefinement") {
+        assert_eq!(out, "7\n");
+    }
+}
+
 /// The classes of tests/jvm/tastylib/hkoverride/use.scala implement the methods with
 /// higher-kinded type parameters bounded by type lambdas of its lib.scala, read from its TASTy,
 /// as their erased signatures agree: dotty prints the same.
