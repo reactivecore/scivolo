@@ -75,7 +75,7 @@ impl Host for NoHost {
 
     fn inlined_error(&mut self, _: Span, _: Span, _: String) {}
 
-    fn warning(&mut self, _: Span, _: String) {}
+    fn warning(&mut self, _: Span, _: String, _: Span) {}
 
     fn has_errors(&self) -> bool {
         false

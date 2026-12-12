@@ -6,12 +6,15 @@ use cli::Cli;
 use jsgen::link;
 use jsgen::settings::Settings;
 use jvmgen::macro_vm::LazyVm;
+use jvmgen::processes::{self, Group};
 use jvmgen::{javac, report};
 use lower::Isolated;
 use lower::driver;
 use macros::Macros;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use syntax::ast::Span;
+use syntax::diag::Level;
 use syntax::source::SourceFile;
 use tasty::Universe;
 use typer::sbt::Dependencies;
@@ -29,9 +32,17 @@ fn main() {
         zinc_api,
         leave_out_refused,
         threads,
+        processes,
+        file_group,
         files,
         quirks,
     } = Cli::parse();
+    let single = file_group.is_some() || link.is_some() || leave_out_refused;
+    let scala_files = files.iter().filter(|f| !javac::is_java(f)).count();
+    if let Some(count) = processes::count(processes, scala_files).filter(|_| !single) {
+        let failed = processes::fan_out(count, report.as_deref()).unwrap_or_else(|e| fail(&e));
+        std::process::exit(i32::from(failed));
+    }
     let quirks = quirks.quirks().unwrap_or_else(|e| fail(&e));
     let cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).collect();
     let class_path = library::class_path(&cp, dependency_classpath).unwrap_or_else(|e| fail(&e));
@@ -61,6 +72,8 @@ fn main() {
     settings.quirks = quirks;
     config.zinc = zinc_api;
     config.semanticdb = checked.semanticdb.is_some();
+    config.file_group = file_group;
+    let group = file_group.map(|g| Group::new(g, &sources));
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
     let library = jars[..jars.len() - cp.len()].to_vec();
     let mut runner = LazyVm::new((Vec::new(), library, cp.clone()), copies, settings);
@@ -74,17 +87,31 @@ fn main() {
     let compiled =
         lower::compile_isolated(&mut open, &sources, config, macros, (lower::Backend::Js, generate));
     let whole = compiled.is_err();
-    let Isolated { out: unit, refused, diags, .. } = compiled.unwrap_or_else(driver::refused_whole);
-    for r in refused.iter().filter(|_| !whole) {
-        eprintln!("{}: {}", r.file, r.refusal.one_line());
+    let Isolated { out: mut unit, refused, diags, .. } = compiled.unwrap_or_else(driver::refused_whole);
+    let mut warnings = checked.shown_warnings(diags);
+    if let Some(group) = &group {
+        let sources_of: HashMap<&str, usize> =
+            unit.classes.iter().map(|c| (c.name.as_str(), c.source)).collect();
+        let source_of = |f: &jsgen::Output| sources_of.get(f.path.trim_end_matches(".sjsir")).copied();
+        if let Some(f) = unit.ir.iter().find(|f| source_of(f).is_none()) {
+            fail(&format!(
+                "{}: of no class, so not written by a group of processes; use one process",
+                f.path
+            ));
+        }
+        unit.ir.retain(|f| source_of(f).is_some_and(|s| group.contains(s)));
+        group.keep_classes(&mut unit.classes, &mut dependencies);
+        group.keep_warnings(&mut warnings, &sources).unwrap_or_else(|e| fail(&e));
     }
-    let warnings = checked.shown_warnings(diags);
-    let warned = driver::print_warnings(&sources, &warnings).unwrap_or_else(|e| fail(&e));
+    let warned = warnings.items.iter().any(|d| d.level == Level::Warning);
     let fatal = checked.fatal_refusal(&warnings).filter(|_| warned);
-    if let Some(message) = fatal {
-        eprintln!("{message}");
-    }
-    let failed = !refused.is_empty() || fatal.is_some();
+    let run =
+        driver::Refused { refused: if whole { &[] } else { &refused }, typings: 0, leave_out_refused: false };
+    let shown = driver::shown(&run, fatal, (&warnings, &sources)).unwrap_or_else(|e| fail(&e));
+    processes::print(&shown, group.as_ref());
+    let accepted = refused.is_empty() && fatal.is_none();
+    let clash = javac::check_clashes(&java_sources, unit.classes.iter().map(|c| c.name.as_str()));
+    let failed = !group.as_ref().map_or(accepted, |g| g.agree(accepted && clash.is_ok()));
     let written = if !failed || leave_out_refused { &unit.classes[..] } else { &[] };
     if let Some(path) = &report {
         let deps = (&dependencies, &jars[..]);
@@ -96,12 +123,12 @@ fn main() {
     if whole {
         fail(&refused[0].refusal.one_line());
     }
-    let classes = unit.classes.iter().map(|c| c.name.as_str());
-    javac::check_clashes(&java_sources, classes).unwrap_or_else(|e| fail(&e));
+    clash.unwrap_or_else(|e| fail(&e));
     if !failed || leave_out_refused {
         jvmgen::files::write(&out, &unit.files(), threads).unwrap_or_else(|e| fail(&e));
         if let Some(settings) = &checked.semanticdb {
-            let left_out: Vec<&str> = refused.iter().flat_map(|r| r.file.split(", ")).collect();
+            let mut left_out: Vec<&str> = refused.iter().flat_map(|r| r.file.split(", ")).collect();
+            left_out.extend(group.iter().flat_map(|g| g.others(&sources)));
             let found = (semanticdb, &warnings);
             let written = typer::semanticdb::write(&sources, &left_out, found, settings, &out);
             written.unwrap_or_else(|e| fail(&e));

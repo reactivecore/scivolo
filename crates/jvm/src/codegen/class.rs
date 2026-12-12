@@ -192,15 +192,4 @@ impl Gen<'_, '_> {
     pub fn class_name(&self, c: SymbolId) -> String {
         internal(&self.l.u.binary_name(c))
     }
-
-    /// The file name of the source defining `t`.
-    pub fn source_name(&self, t: TNodeId) -> String {
-        let (file, _) = self.l.sources.locate(self.l.tpd.span(t).start());
-        file.name.rsplit('/').next().unwrap_or_default().to_owned()
-    }
-
-    /// The index among the unit's files of the file that defines class `t`.
-    pub fn source_index(&self, t: TNodeId) -> usize {
-        self.l.sources.index(self.l.tpd.span(t).start())
-    }
 }

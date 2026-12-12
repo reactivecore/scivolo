@@ -34,6 +34,9 @@ final class Invocation {
   /** The option giving the number of threads of a compile, set by the plugin. */
   static final String THREADS = "--scivolo-threads=";
 
+  /** The option giving the number of processes of a compile, set by the plugin. */
+  static final String PROCESSES = "--scivolo-processes=";
+
   /** The options switching a quirk on or off (ADR 0152), passed to the program as they are. */
   private static final List<String> QUIRKS = Arrays.asList("--quirk=", "--no-quirk=");
 
@@ -66,6 +69,7 @@ final class Invocation {
     boolean api = false;
     boolean scalaJs = false;
     String threads = null;
+    String processes = null;
     Path sourceRoot = Paths.get("").toAbsolutePath();
     List<String> classpath = new ArrayList<>();
     List<String> compilerOptions = new ArrayList<>();
@@ -81,6 +85,8 @@ final class Invocation {
         continue;
       } else if (o.startsWith(THREADS)) {
         threads = o.substring(THREADS.length());
+      } else if (o.startsWith(PROCESSES)) {
+        processes = o.substring(PROCESSES.length());
       } else if (o.equals(API)) {
         api = true;
       } else if (o.equals(SCALA_JS)) {
@@ -124,6 +130,10 @@ final class Invocation {
     if (threads != null) {
       command.add("--threads");
       command.add(threads);
+    }
+    if (processes != null) {
+      command.add("--processes");
+      command.add(processes);
     }
     command.addAll(quirks);
     command.add("--report");

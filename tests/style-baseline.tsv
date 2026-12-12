@@ -34,7 +34,6 @@ crates/jvm/src/codegen/switches.rs	fn-lines	gen_match
 crates/jvm/src/codegen/tries.rs	fn-lines	gen_try
 crates/jvm/src/macro_vm.rs	pub-tuple	new
 crates/jvm/src/main.rs	fn-lines	main
-crates/jvm/src/suspended.rs	fn-lines	compile
 crates/lower/src/bin/scivolo-lower/main.rs	fn-lines	main
 crates/lower/src/codegen/apply.rs	fn-lines	gen_apply
 crates/lower/src/codegen/cast.rs	fn-lines	gen_cast

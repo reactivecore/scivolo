@@ -6,9 +6,20 @@ use crate::suspended_files::suspends;
 use crate::timings::{Stage, Started};
 use crate::{Fallback, Recorded, Typed, Typer, Units, finish, typer};
 use syntax::ast::{Ast, NodeId, Span, Tree};
-use syntax::diag::Diagnostics;
+use syntax::config::FileGroup;
+use syntax::diag::{Diagnostics, Pass, ReportedAt};
 use syntax::names::{FreshNames, Names};
 use tasty::Universe;
+
+/// Leaves out the bodies of the files outside `group`, `file_roots` the definitions of each file,
+/// and records those files as stubbed.
+fn stub_other_groups(typer: &mut Typer, group: FileGroup, file_roots: &[Vec<NodeId>]) {
+    let members = group.members(typer.files.sources.iter().map(|(file, _)| file.text.as_str()));
+    for (file, roots) in file_roots.iter().enumerate().filter(|(file, _)| !members.contains(file)) {
+        crate::stubbed_bodies::stub_bodies(typer.ast, typer.names, roots);
+        typer.files.stubbed.push(file);
+    }
+}
 
 /// A source file of a unit of several: its desugared root, the offset it starts at and the
 /// settings its parser ended with, its language imports added.
@@ -78,8 +89,10 @@ impl Units {
         typer.late.refusals = self.late_refusals.then(Vec::new);
         let ctx = Ctx::root(&mut typer);
         for (file, roots) in file_roots.iter().enumerate() {
+            let from = typer.diags.items.len();
             typer.enter_file(file);
             typer.index(roots, ctx);
+            typer.diags.mark_reported(from, ReportedAt { pass: Pass::Namer, file });
             self.refused.extend(typer.take_refusals());
         }
         if let Some(name) = typer.u.stand_in_left() {
@@ -93,9 +106,14 @@ impl Units {
         let start = Started::now();
         let mut typed = Vec::new();
         self.own_file_suspensions = 0;
+        if let Some(group) = self.file_group {
+            stub_other_groups(&mut typer, group, &file_roots);
+        }
         for (file, roots) in file_roots.iter().enumerate() {
+            let from = typer.diags.items.len();
             typer.enter_file(file);
             typed.extend(roots.iter().map(|&r| typer.typed(r, typer::Pt::Any, ctx)));
+            typer.diags.mark_reported(from, ReportedAt { pass: Pass::Typer, file });
             let refusals = typer.take_refusals();
             self.own_file_suspensions += refusals.iter().filter(|r| suspends(&typer, r, file)).count();
             self.refused.extend(refusals);

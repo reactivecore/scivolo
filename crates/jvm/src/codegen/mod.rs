@@ -62,6 +62,7 @@ use lower::{Lower, Result, Unsupported};
 use names::{name_kinds, nme};
 use std::collections::HashMap;
 use syntax::ast::Span;
+use syntax::source::Offset;
 use tasty::tags::{ABSTRACT, ARTIFACT, ENUM, FIELDaccessor, FINAL, MUTABLE, PRIVATE, STATIC, TRAIT};
 use tasty::{SymbolId, Universe};
 use typer::tpd::{TNodeId, Tree};
@@ -81,6 +82,8 @@ pub struct Gen<'l, 'a> {
     zinc: bool,
     /// What the run's trees use that seals a Java enum; made on first use.
     enum_uses: Option<classfile_class_flags::EnumUses>,
+    /// The offset of the definition of each top-level class of the unit.
+    tops: HashMap<SymbolId, Offset>,
 }
 
 /// The class files of lowered unit `root`, `pickles` the TASTy of its top-level classes.
@@ -108,7 +111,7 @@ fn unit_with(l: &mut Lower, root: TNodeId, pickles: Pickles, zinc: bool) -> Resu
     class_bytes::check_super_accessors(l, &pickles.classes)?;
     let tasty = pickles.classes.into_iter().map(|p| (p.class, p.tasty)).collect();
     let (out, lambdas, classes, jdk) = (Vec::new(), Vec::new(), HashMap::new(), classfile::Jdk::default());
-    let mut g = Gen { l, out, lambdas, classes, tasty, jdk, zinc, enum_uses: None };
+    let mut g = Gen { l, out, lambdas, classes, tasty, jdk, zinc, enum_uses: None, tops: HashMap::new() };
     g.collect_classes(root);
     let mut todo = vec![root];
     while let Some(t) = todo.pop() {
@@ -132,7 +135,8 @@ fn unit_with(l: &mut Lower, root: TNodeId, pickles: Pickles, zinc: bool) -> Resu
 pub fn forwarded_methods(l: &mut Lower, module: SymbolId) -> Vec<SymbolId> {
     let (out, lambdas, classes, tasty) = (Vec::new(), Vec::new(), HashMap::new(), HashMap::new());
     let jdk = classfile::Jdk::default();
-    let mut g = Gen { l, out, lambdas, classes, tasty, jdk, zinc: false, enum_uses: None };
+    let mut g =
+        Gen { l, out, lambdas, classes, tasty, jdk, zinc: false, enum_uses: None, tops: HashMap::new() };
     g.forwarded_as(module, None, true).into_iter().map(|f| f.method).collect()
 }
 

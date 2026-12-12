@@ -13,6 +13,7 @@ pub mod inlining;
 mod kept_files;
 mod main_proxies;
 mod namer;
+mod one_unit;
 mod package_object_selects;
 mod package_paths;
 pub mod pickle;
@@ -24,6 +25,7 @@ pub mod semanticdb;
 mod signatures;
 mod source_units;
 mod special;
+pub mod stubbed_bodies;
 mod suspended_files;
 mod symbols;
 pub mod timings;
@@ -33,7 +35,6 @@ pub mod unpickle;
 mod unpickled_units;
 pub mod workers;
 
-use crate::ctx::Ctx;
 use crate::inlining::Macros;
 use syntax::ast::{Ast, NodeId, Span};
 use syntax::diag::Diagnostics;
@@ -123,6 +124,9 @@ pub struct Units {
     pub zinc_dependencies: bool,
     /// Whether the SemanticDB occurrences of the next unit's source files are extracted.
     pub semanticdb: bool,
+    /// The group of the next unit's files this process compiles; the other files' bodies are
+    /// left out (`stubbed_bodies`).
+    pub file_group: Option<syntax::config::FileGroup>,
     /// The SemanticDB occurrences of the unit being finished, `Typed::semanticdb`.
     occurrences: Vec<semanticdb::Occurrences>,
     /// Whether the refusals of checks dotty makes after `PrepJSInterop` wait in
@@ -154,42 +158,6 @@ impl Units {
     /// Sets whether the next units are typed without expanding their inline calls.
     pub fn set_typer_only(&mut self, typer_only: bool) {
         self.typer_only = typer_only;
-    }
-
-    /// Types unit `root` like `type_unit`, the symbols of the units typed before counting as
-    /// script symbols; its inline calls expand unless `typer_only` is set.
-    pub fn type_unit(
-        &mut self,
-        u: &mut Universe,
-        ast: &mut Ast,
-        (names, fresh): (&mut Names, &mut FreshNames),
-        (root, cfg): (NodeId, syntax::config::Config),
-        macros: Option<&mut dyn Macros>,
-    ) -> Result<Typed, Fallback> {
-        let outer = u.modes.match_type_rules;
-        let typed = self.type_one_unit(u, ast, (names, fresh), (root, cfg), macros);
-        u.modes.match_type_rules = outer;
-        typed
-    }
-
-    fn type_one_unit(
-        &mut self,
-        u: &mut Universe,
-        ast: &mut Ast,
-        (names, fresh): (&mut Names, &mut FreshNames),
-        (root, cfg): (NodeId, syntax::config::Config),
-        macros: Option<&mut dyn Macros>,
-    ) -> Result<Typed, Fallback> {
-        self.refused.clear();
-        self.errors = Diagnostics::default();
-        let mut typer = Typer::new(u, (ast, root), (names, fresh), cfg, &mut self.syms)
-            .map_err(|what| Fallback::from(Recorded::new(Span::NONE, what)))?;
-        typer.macros = macros.map(|m| m as &mut dyn Macros);
-        typer.late.refusals = self.late_refusals.then(Vec::new);
-        typer.files.sources = std::mem::take(&mut self.sources);
-        let ctx = Ctx::root(&mut typer);
-        let typed = typer.typed(root, typer::Pt::Any, ctx);
-        self.finish(typer, typed, &[typed])
     }
 
     /// Removes the object `name` from the root package, and it and the definitions in it from

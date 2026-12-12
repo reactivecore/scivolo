@@ -3,7 +3,7 @@
 use crate::directives::Directives;
 use crate::{FileRefusal, Isolated, Options, Refusal};
 use std::path::Path;
-use syntax::diag::{Diagnostics, Level};
+use syntax::diag::{Diagnostics, Level, Pass};
 use syntax::source::{SourceFile, Sources};
 
 /// Reads the source files `files`, each named by its path from the working directory, and adds
@@ -55,7 +55,7 @@ pub fn checked_options_to_run(options: &[&str]) -> Result<Options, String> {
 pub fn refused_whole<R: Default>(mut refusal: Refusal) -> Isolated<R> {
     let diags = std::mem::take(&mut refusal.warnings);
     let refused = vec![FileRefusal { file: String::new(), refusal, typing: 1 }];
-    Isolated { out: R::default(), diags, refused, typings: 1, timings: Default::default() }
+    Isolated { diags, refused, typings: 1, ..Isolated::default() }
 }
 
 /// The files of a run the frontend refused, and the typings it took.
@@ -66,44 +66,94 @@ pub struct Refused<'a> {
     pub leave_out_refused: bool,
 }
 
-/// Prints the refusals of `run` to stderr, the first of each typing under `--leave-out-refused`
-/// after its number, then the warnings of `warnings` on `sources`, then `fatal`; determines
-/// whether the run fails: it has refusals or `fatal`. Refuses `sources` that do not fit in one
-/// run.
+/// Prints the messages `shown` gives to stderr; determines whether the run fails: it has
+/// refusals or `fatal`. Refuses `sources` that do not fit in one run.
 pub fn report(
     run: &Refused,
     fatal: Option<&str>,
     (warnings, sources): (&Diagnostics, &[SourceFile]),
 ) -> Result<bool, String> {
+    shown(run, fatal, (warnings, sources))?.iter().for_each(|s| eprintln!("{}", s.text));
+    Ok(fatal.is_some() || !run.refused.is_empty())
+}
+
+/// The `Place::pass` of a positioned warning that no `Pass` reported, as the lowering's.
+const LATER_PASS: usize = 2 + Pass::Inlining as usize;
+
+/// A message of a run's outcome, and its place among those of the processes of a run (ADR 0158).
+pub struct Shown {
+    pub place: Place,
+    pub text: String,
+}
+
+/// Where a message goes among those of the processes of a run, in the order of the fields.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Place {
+    /// 0 for a refusal, 1 for a warning, 2 for the refusal of fatal warnings.
+    pub section: usize,
+    /// A warning's `Phase`.
+    pub phase: usize,
+    /// A warning's pass: 0 unpositioned and of no pass, 1 + its `Pass`, else `LATER_PASS`; 0 for
+    /// a refusal, which the process of a file group may mark.
+    pub pass: usize,
+    /// The file of the message: its pass's, else its position's.
+    pub file: usize,
+}
+
+/// Determines the messages of `run` on stderr: the refusals, the first of each typing under
+/// `--leave-out-refused` after its number, then the warnings of `warnings` on `sources`, then
+/// `fatal`. Refuses `sources` that do not fit in one run.
+pub fn shown(
+    run: &Refused,
+    fatal: Option<&str>,
+    (warnings, sources): (&Diagnostics, &[SourceFile]),
+) -> Result<Vec<Shown>, String> {
+    let file_named = |name: &str| sources.iter().position(|s| s.name == name).unwrap_or(0);
+    let mut shown = Vec::new();
     if run.leave_out_refused {
-        eprintln!("typings: {}", run.typings);
+        shown.push(Shown { place: Place::default(), text: format!("typings: {}", run.typings) });
     }
     for (i, r) in run.refused.iter().enumerate() {
-        if run.leave_out_refused && (i == 0 || run.refused[i - 1].typing != r.typing) {
-            eprintln!("typing {}", r.typing);
+        let place = Place { file: file_named(r.file.split(", ").next().unwrap_or("")), ..Place::default() };
+        let text = format!("{}: {}", r.file, r.refusal.one_line());
+        match run.leave_out_refused && (i == 0 || run.refused[i - 1].typing != r.typing) {
+            true => shown.push(Shown { place, text: format!("typing {}\n{text}", r.typing) }),
+            false => shown.push(Shown { place, text }),
         }
-        eprintln!("{}: {}", r.file, r.refusal.one_line());
     }
-    print_warnings(sources, warnings)?;
-    if let Some(message) = fatal {
-        eprintln!("{message}");
-    }
-    Ok(fatal.is_some() || !run.refused.is_empty())
+    shown.extend(warnings_shown(sources, warnings)?);
+    let place = Place { section: 2, ..Place::default() };
+    shown.extend(fatal.map(|message| Shown { place, text: message.to_owned() }));
+    Ok(shown)
 }
 
 /// Prints the warnings of `diags` on `sources` to stderr, each as `warning: FILE:LINE:COLUMN:
 /// message`, and determines whether there is one. Refuses `sources` that do not fit in one run.
 pub fn print_warnings(sources: &[SourceFile], diags: &Diagnostics) -> Result<bool, String> {
+    let warnings = warnings_shown(sources, diags)?;
+    warnings.iter().for_each(|w| eprintln!("{}", w.text));
+    Ok(!warnings.is_empty())
+}
+
+/// Determines the messages of the warnings of `diags` on `sources`, each `warning:
+/// FILE:LINE:COLUMN: message`. Refuses `sources` that do not fit in one run.
+fn warnings_shown(sources: &[SourceFile], diags: &Diagnostics) -> Result<Vec<Shown>, String> {
     let warnings: Vec<_> = diags.items.iter().filter(|d| d.level == Level::Warning).collect();
     if warnings.is_empty() {
-        return Ok(false);
+        return Ok(Vec::new());
     }
     let located = Sources::new(sources)?;
-    for w in &warnings {
+    let shown = warnings.iter().map(|w| {
         let at = w.offset.map_or_else(String::new, |o| format!("{}: ", crate::position(&located, o)));
-        eprintln!("warning: {at}{}", w.message);
-    }
-    Ok(true)
+        let (pass, file) = match (w.reported, w.offset) {
+            (Some(r), _) => (1 + r.pass as usize, r.file),
+            (None, Some(o)) => (LATER_PASS, located.index(o)),
+            (None, None) => (0, 0),
+        };
+        let place = Place { section: 1, phase: w.phase as usize, pass, file };
+        Shown { place, text: format!("warning: {at}{}", w.message) }
+    });
+    Ok(shown.collect())
 }
 
 #[cfg(test)]

@@ -9,7 +9,7 @@ use std::time::Duration;
 use syntax::ast::Ast;
 use syntax::config::Config;
 use syntax::desugar::Desugar;
-use syntax::diag::Diagnostics;
+use syntax::diag::{Diagnostics, Pass, ReportedAt};
 use syntax::names::{FreshNames, Names};
 use syntax::parse::Parser;
 use syntax::source::{SourceFile, Sources};
@@ -102,6 +102,7 @@ pub fn compile_attributed<R>(
             syntax_errors.push(Attributed { refusal, files: vec![i] });
         } else {
             p.s.diags.items.iter_mut().for_each(|d| d.moved(|o| o + base));
+            p.s.diags.mark_reported(0, ReportedAt { pass: Pass::Parser, file: i });
             parsed.items.append(&mut p.s.diags.items);
         }
         p.fresh.uniques.shift(base);
@@ -121,6 +122,7 @@ pub fn compile_attributed<R>(
     typer.unpickled = (backend == crate::Backend::NativeWithTasty).then(Vec::new);
     typer.zinc_dependencies = cfg.zinc;
     typer.semanticdb = cfg.semanticdb;
+    typer.file_group = cfg.file_group;
     typer.late_refusals = backend == crate::Backend::Js;
     typer.keeps_suspended = leaves_out;
     let typed = typer.type_units(u, &mut ast, (&mut names, &mut fresh), &units, macros);

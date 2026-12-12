@@ -4,6 +4,11 @@ $ copy-file changes/added.txt dist/lib/added.txt
 > checkStampChanged
 
 # The compile runs on scivoloThreads threads, 4 where it is not set.
-> checkThreads 4
+> checkOption threads 4
 > set ThisBuild / scivoloThreads := 2
-> checkThreads 2
+> checkOption threads 2
+
+# The compile runs in scivoloProcesses processes, 1 where it is not set.
+> checkOption processes 1
+> set ThisBuild / scivoloProcesses := 4
+> checkOption processes 4
