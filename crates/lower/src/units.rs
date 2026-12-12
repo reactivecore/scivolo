@@ -1,6 +1,8 @@
 //! Several source files through the whole frontend as one unit, each referring to the others.
 
-use crate::attributed::{Attributed, at_point, file_at, java_files, refusal, type_errors, warnings_of};
+use crate::attributed::{
+    Attributed, at_point, file_at, java_files, refusal, type_errors, typer_refusal, warnings_of,
+};
 use crate::output::Pickles;
 use crate::{NirFile, Refusal};
 use std::time::Duration;
@@ -195,12 +197,4 @@ pub fn compile_attributed<R>(
 
 fn refused(what: String) -> Refusal {
     Refusal::new(what)
-}
-
-/// The refusal of the typer's record `r`, in the file of `sources` it lies in, holding the
-/// warnings of `parsed`.
-fn typer_refusal(sources: &Sources, parsed: &Diagnostics, r: Recorded) -> Attributed {
-    let what = format!("the typer does not support {}{}", r.text, at_point(sources, r.at));
-    let refusal = Refusal { warnings: warnings_of(parsed), kind: Some(r.kind), ..refused(what) };
-    Attributed { refusal, files: file_at(sources, r.at) }
 }
