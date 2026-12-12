@@ -280,6 +280,147 @@ fn package_members_by_name_are_dotty_s() {
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
 }
 
+/// Compiles macro library `lib` into tmp/jvm-test/`name`-lib, then `use_` against it, and runs
+/// its object `main` on the JVM: the compilation's output and the run's, `None` without java or
+/// where the compilation fails.
+fn macro_use(name: &str, lib: &str, use_: &str, main: &str) -> (Output, Option<String>) {
+    let sources = written(&format!("{name}-src"), &[("M.scala", lib), ("U.scala", use_)]);
+    let (lib_out, compiled) = compile(&format!("{name}-lib"), &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (out, compiled) = compile_against(name, &sources[1..], command);
+    if !compiled.status.success() || Command::new("java").arg("-version").output().is_err() {
+        return (compiled, None);
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), lib_out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, main]).output();
+    (compiled, Some(String::from_utf8_lossy(&run.expect("running java").stdout).into_owned()))
+}
+
+/// A macro library listing the declarations of package `pl` (`what`), and its definitions: a
+/// type alias, a method and a value at the top level, a class, a trait, a case class, objects with
+/// and without a class, a nested class and an enum.
+const LISTING_LIB: &str = "package pl\nimport scala.quoted.*\nobject M:\n  \
+    inline def list(inline what: String): String = ${ impl('what) }\n  \
+    def impl(what: Expr[String])(using Quotes): Expr[String] =\n    import quotes.reflect.*\n    \
+    val p = Symbol.requiredPackage(\"pl\")\n    val c = p.moduleClass\n    def kinds(ss: List[Symbol]) =\n      \
+    ss.map(s => s.name + (if s.isPackageDef then \"/p\" else if s.isClassDef then \"/c\" else \"/v\")).mkString(\", \")\n    \
+    val out = what.valueOrAbort match\n      case \"declarations\" => kinds(c.declarations)\n      \
+    case \"value\" => kinds(p.declarations)\n      case \"fields\" => kinds(c.declaredFields)\n      \
+    case \"types\" => kinds(c.declaredTypes)\n      case \"memberTypes\" => kinds(c.memberTypes)\n      \
+    case \"methods\" => kinds(c.declaredMethods)\n      case \"fieldMembers\" => kinds(c.fieldMembers)\n      \
+    case \"same\" => s\"${c.declarations == p.declarations} ${c.declarations.map(_.fullName).take(2)}\"\n      \
+    case \"flags\" => c.declarations.filter(_.name == \"M\").map(_.flags.show).mkString(\", \")\n    \
+    Expr(out)\n\ntype D = Int\ndef top: Int = 1\nval v: Int = 2\nclass C\ntrait T\n\
+    case class K(i: Int)\nobject O\nclass A:\n  class B\nenum E:\n  case X, Y\n";
+
+/// The declarations of a package of a directory are listed in dotty's order (#843): per class
+/// file sorted by name the class, object and object class, those of nested classes and package
+/// objects last; the class of an object, the object of a trait and the nested class are stubs,
+/// whose name and kind answer and whose flags are refused. Expected lines from dotty 3.9.0.
+#[test]
+fn package_declarations_are_listed_in_dotty_s_order() {
+    let calls = ["declarations", "value", "fields", "types", "memberTypes", "methods", "same"];
+    let lines: Vec<String> = calls.iter().map(|w| format!("    println(pl.M.list(\"{w}\"))\n")).collect();
+    let use_ = format!("object U:\n  def main(args: Array[String]): Unit =\n{}", lines.concat());
+    let (compiled, run) = macro_use("packagelisting", LISTING_LIB, &use_, "U");
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let all = "A/c, A/v, A$/c, C/c, C/v, C$/c, E/c, E/v, E$/c, K/c, K/v, K$/c, M/c, M/v, M$/c, O/c, O/v, \
+               O$/c, T/c, T/v, T$/c, A$B/c, A$B/v, A$B$/c, E$$anon$1/c, E$$anon$1/v, E$$anon$1$/c, M$package/c, \
+               M$package/v, M$package$/c";
+    let fields = "A/v, C/v, E/v, K/v, M/v, O/v, T/v, A$B/v, E$$anon$1/v, M$package/v";
+    let types = "A/c, A$/c, C/c, C$/c, E/c, E$/c, K/c, K$/c, M/c, M$/c, O/c, O$/c, T/c, T$/c, A$B/c, A$B$/c, \
+                 E$$anon$1/c, E$$anon$1$/c, M$package/c, M$package$/c";
+    let expected = format!("{all}\n{all}\n{fields}\n{types}\n{types}\n\ntrue List(pl.A, pl.A)\n");
+    assert_eq!(run.as_deref().unwrap_or(&expected), expected);
+    for (name, refusal) in
+        [("fieldMembers", "the declarations or members of a package"), ("flags", "beyond its name")]
+    {
+        let use_ =
+            format!("object U:\n  def main(args: Array[String]): Unit = println(pl.M.list(\"{name}\"))\n");
+        let (compiled, _) = macro_use(&format!("packagelisting-{name}"), LISTING_LIB, &use_, "U");
+        let stderr = String::from_utf8_lossy(&compiled.stderr);
+        assert!(!compiled.status.success() && stderr.contains(refusal), "{name}: {stderr}");
+    }
+}
+
+/// The example of #843: a package's declarations, a field, a type and a method by name.
+#[test]
+fn package_declarations_answer_the_issue_s_example() {
+    let lib = "package pm\nimport scala.quoted.*\nobject M:\n  inline def members(): String = ${ impl }\n  \
+               def impl(using Quotes): Expr[String] =\n    import quotes.reflect.*\n    \
+               val c = Symbol.requiredPackage(\"pm\").moduleClass\n    \
+               val decls = c.declarations.map(_.name).filter(n => n == \"M\" || n == \"top\" || n == \"D\").sorted\n    \
+               Expr(s\"$decls ${c.fieldMember(\"M\")} ${c.typeMember(\"D\")} ${c.declaredMethod(\"top\")}\")\n\n\
+               type D = Int\ndef top: Int = 1\n";
+    let use_ = "object U:\n  def main(args: Array[String]): Unit = println(pm.M.members())\n";
+    let (compiled, run) = macro_use("packagemembersissue", lib, use_, "U");
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let expected = "List(M, M) object M type D List()\n";
+    assert_eq!(run.as_deref().unwrap_or(expected), expected);
+}
+
+/// A macro library answering `Symbol.requiredModule`, `requiredClass` or `requiredMethod` (`kind`)
+/// of `path` with accessor `acc` of the symbol.
+const STUB_LIB: &str = "import scala.quoted.*\n\
+    inline def probe(inline kind: String, inline path: String, inline acc: String): String =\n  \
+    ${ probeImpl('kind, 'path, 'acc) }\n\
+    def probeImpl(kind: Expr[String], path: Expr[String], acc: Expr[String])(using Quotes): Expr[String] =\n  \
+    import quotes.reflect.*\n  val p = path.valueOrAbort\n  val s = kind.valueOrAbort match\n    \
+    case \"module\" => Symbol.requiredModule(p)\n    case \"class\" => Symbol.requiredClass(p)\n    \
+    case \"method\" => Symbol.requiredMethod(p)\n  def answer: Any = acc.valueOrAbort match\n    \
+    case \"name\" => s.name\n    case \"fullName\" => s.fullName\n    case \"owner\" => s.owner.fullName\n    \
+    case \"isPackageDef\" => s.isPackageDef\n    case \"isClassDef\" => s.isClassDef\n    \
+    case \"isValDef\" => s.isValDef\n    case \"isTerm\" => s.isTerm\n    \
+    case \"same\" => s == Symbol.requiredClass(p)\n    case \"toString\" => s.toString\n    \
+    case \"flags\" => s.flags.show\n    case \"typeRef\" => s.typeRef.show\n  \
+    Expr(s\"${acc.valueOrAbort} = $answer\")\n";
+
+/// A name `Symbol.required*` does not find in an object, or a type name a package lacks, is a stub
+/// symbol as dotty's (#840): its name, full name, owner and kind answer, a path below it keeps
+/// it, `requiredClass` of such a path is `Any`; its flags and type are refused, an E111 or an
+/// answer in dotty. Expected lines from dotty 3.9.0.
+#[test]
+fn missing_required_symbols_are_stubs() {
+    let probes = [
+        ("class", "scala.Predef", "fullName"),
+        ("class", "scala.Predef", "isPackageDef"),
+        ("module", "scala.Predef.Nope", "fullName"),
+        ("module", "scala.Predef.Nope", "owner"),
+        ("module", "scala.Predef.Nope", "isValDef"),
+        ("module", "scala.Predef.Nope", "isTerm"),
+        ("module", "scala.Predef.Nope", "toString"),
+        ("class", "scala.Nope", "name"),
+        ("class", "scala.Nope", "isClassDef"),
+        ("class", "scala.Nope", "same"),
+        ("class", "scala.Nope", "toString"),
+        ("module", "scala.Predef.Nope.Deeper", "fullName"),
+        ("class", "scala.Predef.Nope.Deeper", "fullName"),
+        ("class", "scala.Predef.Nope", "fullName"),
+        ("method", "scala.Predef.nope", "fullName"),
+    ];
+    let lines: Vec<String> =
+        probes.iter().map(|(k, p, a)| format!("    println(probe(\"{k}\", \"{p}\", \"{a}\"))\n")).collect();
+    let use_ = format!("object U:\n  def main(args: Array[String]): Unit =\n{}", lines.concat());
+    let (compiled, run) = macro_use("stubsymbols", STUB_LIB, &use_, "U");
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let expected = "fullName = scala.Predef\nisPackageDef = false\nfullName = scala.Predef$.Nope\n\
+                    owner = scala.Predef$\nisValDef = true\nisTerm = true\ntoString = object Nope\nname = Nope\n\
+                    isClassDef = true\nsame = false\ntoString = class Nope\nfullName = scala.Predef$.Nope\n\
+                    fullName = scala.Any\nfullName = scala.Predef$.Nope\nfullName = scala.Predef$.nope\n";
+    assert_eq!(run.as_deref().unwrap_or(expected), expected);
+    for acc in ["flags", "typeRef"] {
+        let use_ = format!(
+            "object U:\n  def main(args: Array[String]): Unit = println(probe(\"class\", \"scala.Nope\", \"{acc}\"))\n"
+        );
+        let (compiled, _) = macro_use(&format!("stubsymbols-{acc}"), STUB_LIB, &use_, "U");
+        let stderr = String::from_utf8_lossy(&compiled.stderr);
+        assert!(!compiled.status.success() && stderr.contains("beyond its name"), "{acc}: {stderr}");
+    }
+}
+
 /// A macro library listing the overloads `methodMember` gives, and asking the symbol of a value
 /// for its fields; with classes declaring and inheriting overloads.
 const OVERLOADS_LIB: &str = r#"package po
@@ -942,6 +1083,27 @@ fn a_macro_call_runs_over_the_macro_classpath() {
     let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "MacroCall"]).output();
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "6\n");
+}
+
+/// A quote defining values spliced both into a tree `changeOwner` moves into a method and beside
+/// it keeps its owner beside it (#861): `macrolib.OwnedFills.shared` of macros-jvm.jar prints
+/// dotty's 63, its implementation run from TASTy.
+#[test]
+fn change_owner_leaves_other_splices_of_a_filling_alone() {
+    if Command::new("java").arg("-version").output().is_err() {
+        return eprintln!("no java on the PATH: skipped");
+    }
+    let use_ = "object U:\n  def main(args: Array[String]): Unit = println(macrolib.OwnedFills.shared)\n";
+    let sources = written("sharedfills-src", &[("U.scala", use_)]);
+    let jar = root().join("tests/macros/lib/macros-jvm.jar");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&jar);
+    let (out, compiled) = compile_against("sharedfills", &sources, command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "U"]).output();
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "63\n");
 }
 
 /// `macrolib.Rpc` of tests/macros/lib/macros.jar lets a value in a method of a class

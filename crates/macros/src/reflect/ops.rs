@@ -18,6 +18,7 @@ macro_rules! ops {
         impl Host {
             /// Runs `quotes.reflect` operation `op` on `args` and `text`.
             pub fn run_reflect(&mut self, op: &str, args: &[i32], text: &[u16]) -> Answer {
+                self.refuse_stub_use(op, args)?;
                 if let Some(answer) = self.on_class_term_ref(op, args) {
                     return answer;
                 }
