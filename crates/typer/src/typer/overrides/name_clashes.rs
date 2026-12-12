@@ -20,9 +20,10 @@ impl OverrideChecks {
     /// of a type it does not match, may not be defined together, if they may not: they have the
     /// same name at run time and the same erased signature, as `def f(x: List[Int])` and
     /// `def f(x: List[String])`; or two inherited members of the same name do (`inherited_clash`).
-    /// Two methods of the class whose signatures alone are equal, as `def f(x: Array[Meters])`
-    /// and `def f(x: Array[Double])` for value class `Meters` of a `Double`, get dotty's
-    /// `DoubleDefinition` (E120) where its message is certain.
+    /// Two methods of the class with the same erasure get dotty's `DoubleDefinition` (E120) at
+    /// the later one, noted for `report_refchecks_errors`; those whose signatures alone are
+    /// equal, as `def f(x: Array[Meters])` and `def f(x: Array[Double])` for value class
+    /// `Meters` of a `Double`, get it at once.
     pub fn name_clash(&self, t: &mut Typer<'_>) -> Option<Refusal> {
         let decls = t.u.symbol(self.cls).decls.clone();
         let own: Vec<SymbolId> = decls.into_iter().filter(|&d| at_run_time(t.u, d)).collect();
@@ -35,13 +36,13 @@ impl OverrideChecks {
                     && !super::is_erroneous(t, a)
                     && !super::is_erroneous(t, b)
                 {
-                    if t.u.erased_method(a) == t.u.erased_method(b) {
-                        return Some(DOUBLE_DEFINITION);
-                    }
                     let Some((span, message)) = self.double_definition_error(t, a, b) else {
                         return Some(DOUBLE_DEFINITION);
                     };
-                    t.error_at(span, message);
+                    match t.u.erased_method(a) == t.u.erased_method(b) {
+                        true => t.refchecks_error(span, message),
+                        false => t.error_at(span, message),
+                    }
                     return None;
                 }
             }

@@ -6,6 +6,7 @@
 
 use super::super::Typer;
 use super::clauses::split_bounds;
+use super::override_kinds::report_override_error;
 use super::overriding_aliases::conforms_overridden;
 use super::result_conformance::result_conforms;
 use super::{OverrideChecks, overridable};
@@ -15,18 +16,25 @@ use tasty::tags::TRAIT;
 use tasty::{Kind, SymbolId, Type};
 
 impl OverrideChecks {
-    /// Whether a member of `own`, the class's declarations, or an inherited one overrides another
-    /// with an incompatible type.
-    pub fn incompatible_type(&self, t: &mut Typer<'_>, own: &[SymbolId]) -> bool {
-        self.incompatible_term_member(t, own)
-            || self.incompatible_type_member(t, own)
-            || self.incompatible_inherited_types(t)
+    /// Reports the members of `own`, the class's declarations, that override another with an
+    /// incompatible type at their names, and the first pair of inherited members that do at the
+    /// class (dotty's `overrideError` "has incompatible type", E164); noted for
+    /// `report_refchecks_errors`. Returns whether it reported one.
+    pub fn report_incompatible_types(&self, t: &mut Typer<'_>, own: &[SymbolId]) -> bool {
+        let mut pairs = self.incompatible_term_members(t, own);
+        pairs.extend(self.incompatible_type_members(t, own));
+        pairs.extend(self.incompatible_inherited_types(t));
+        for &pair in &pairs {
+            report_override_error(t, self.site, pair, self.span, "has incompatible type");
+        }
+        !pairs.is_empty()
     }
 
-    /// Whether a type member of `own`, the class's declarations, overrides a type member of a
-    /// base class with bounds that do not lie within the overridden bounds, as
+    /// The type members of `own`, the class's declarations, with a type member of a base class
+    /// each overrides with bounds that do not lie within the overridden bounds, as
     /// `type T = String` overriding `type T <: Int`.
-    fn incompatible_type_member(&self, t: &mut Typer<'_>, own: &[SymbolId]) -> bool {
+    fn incompatible_type_members(&self, t: &mut Typer<'_>, own: &[SymbolId]) -> Vec<(SymbolId, SymbolId)> {
+        let mut pairs = Vec::new();
         for &d in own {
             if t.u.symbol(d).kind != Kind::Type || t.u.symbol(d).is_private() {
                 continue;
@@ -40,13 +48,13 @@ impl OverrideChecks {
                         continue;
                     }
                     t.complete(m);
-                    if !self.bounds_within(t, d, m) {
-                        return true;
+                    if !pairs.iter().any(|&(p, _)| p == d) && !self.bounds_within(t, d, m) {
+                        pairs.push((d, m));
                     }
                 }
             }
         }
-        false
+        pairs
     }
 
     /// Whether the bounds of type member `d`, an alias `(a, a)`, lie within those of `m`, both
@@ -64,30 +72,31 @@ impl OverrideChecks {
         })
     }
 
-    /// Whether a term member of `own` overrides a member of a base class it matches with a result
-    /// type that does not conform to the overridden one, as `def y: String` overriding
+    /// The term members of `own` with a member of a base class each matches and overrides with
+    /// a result type that does not conform to the overridden one, as `def y: String` overriding
     /// `def y: Option[Int]`.
-    fn incompatible_term_member(&self, t: &mut Typer<'_>, own: &[SymbolId]) -> bool {
+    fn incompatible_term_members(&self, t: &mut Typer<'_>, own: &[SymbolId]) -> Vec<(SymbolId, SymbolId)> {
         let own = own.iter().copied().filter(|&d| t.syms.flags.get(&d).is_some_and(|fl| !fl.is(f::PRIVATE)));
-        own.collect::<Vec<_>>().into_iter().any(|d| self.incompatible_with(t, d, &self.bases))
+        let own: Vec<SymbolId> = own.collect();
+        own.into_iter().filter_map(|d| Some((d, self.incompatible_with(t, d)?))).collect()
     }
 
-    /// Whether term member `d` overrides a member of one of classes `bases` it matches with an
-    /// incompatible result type.
-    fn incompatible_with(&self, t: &mut Typer<'_>, d: SymbolId, bases: &[SymbolId]) -> bool {
+    /// The first member of a base class that term member `d` overrides with an incompatible
+    /// result type.
+    fn incompatible_with(&self, t: &mut Typer<'_>, d: SymbolId) -> Option<SymbolId> {
         let name = t.u.symbol(d).name.clone();
         if !is_checked_term(t, d) {
-            return false;
+            return None;
         }
-        for &b in bases {
+        for &b in &self.bases {
             for m in overridable(t.u, b, &name) {
                 t.complete(m);
                 if self.incompatible_pair(t, d, m) {
-                    return true;
+                    return Some(m);
                 }
             }
         }
-        false
+        None
     }
 
     /// Whether member `d` overrides member `m`, which it may match with the same signature, with

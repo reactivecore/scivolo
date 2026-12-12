@@ -12,8 +12,8 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 /// The full name of the class of arrays.
 const ARRAY: &str = "scala.Array";
 
-/// The refusal of a definition that conflicts with another of its owner or scope, or of two
-/// matching methods whose message is not certain.
+/// The refusal of a definition that conflicts with another of its owner or scope where dotty's
+/// error is not reported, or of two methods that match once value classes are erased.
 pub const DOUBLE_DEFINITION: Refusal = Refusal::gap("double definition");
 
 impl Typer<'_> {
@@ -24,7 +24,7 @@ impl Typer<'_> {
     pub fn check_definition(
         &mut self,
         tree: NodeId,
-        name: String,
+        mut name: String,
         kind: Kind,
         ctx: Ctx,
         flags: FlagSet,
@@ -33,12 +33,18 @@ impl Typer<'_> {
         let problem = match self.modifier_problem(&name, kind, owner, flags) {
             Some(problem) => Some(problem),
             None if !self.is_scala2_macro_in_scala3(owner, flags)
-                && self.doubly_defined(tree, &name, kind, ctx).is_some() =>
+                && let Some(other) = self.doubly_defined(tree, &name, kind, ctx) =>
             {
                 if let Some(fresh) = self.checked_local_name(tree, &name, kind, ctx) {
                     return fresh;
                 }
-                Some(DOUBLE_DEFINITION)
+                match self.report_double_definition(tree, (&name, kind), other, owner) {
+                    Some(entered) => {
+                        name = entered;
+                        None
+                    }
+                    None => Some(DOUBLE_DEFINITION),
+                }
             }
             None if self.u.symbol(owner).kind == Kind::Package && self.has_package(owner, &name) => {
                 Some(Refusal::gap("definition named like a package"))

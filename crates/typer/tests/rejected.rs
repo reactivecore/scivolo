@@ -391,7 +391,7 @@ fn java_methods_implemented_with_object_for_any() {
 
 #[test]
 fn implementations_with_other_clauses_access_or_java_parameters() {
-    let incompatible = "override with an incompatible type";
+    let incompatible = "has incompatible type";
     check(
         &[
             (
@@ -418,11 +418,11 @@ fn implementations_with_other_clauses_access_or_java_parameters() {
             ),
             (
                 "class C extends Comparable[Any] { def compareTo(o: Object): Int = 7 }\n",
-                "concrete class with an unimplemented member",
+                "class C needs to be abstract",
             ),
             (
                 "trait TB { def f[A <: AnyRef](x: A): A }\nclass C extends TB { def f[A <: String](x: A): A = x }\n",
-                "concrete class with an unimplemented member",
+                "class C needs to be abstract",
             ),
         ],
         &[
@@ -1079,7 +1079,7 @@ fn private_members_out_of_reach() {
 
 #[test]
 fn overrides_with_higher_kinded_or_refined_types() {
-    let error = "unsupported override with an incompatible type";
+    let error = "has incompatible type";
     check(
         &[
             ("class A { type F[X] <: List[X] }\nclass B extends A { type F[X] = Option[X] }\n", error),
@@ -1117,7 +1117,7 @@ fn overrides_with_higher_kinded_or_refined_types() {
 
 #[test]
 fn type_members_inherited_from_two_traits_with_disjoint_bounds() {
-    let error = "unsupported override with an incompatible type";
+    let error = "has incompatible type";
     check(
         &[
             (
@@ -4108,8 +4108,7 @@ fn overrides_of_val_parameters_of_library_classes() {
     let unmarked = format!("class U extends {nlrc}(new Object, 1):\n  val value = 2\n");
     let future = "import scala.language.future\n";
     let message = "cannot override val parameter value value in class NonLocalReturnControl";
-    let rejected =
-        [(&*format!("{future}{overriding}"), message), (&*unmarked, "override without override modifier")];
+    let rejected = [(&*format!("{future}{overriding}"), message), (&*unmarked, "needs `override` modifier")];
     check(&rejected, &[&format!("{future}{forwarding}")]);
     let Some(got) = warnings(&overriding) else { return };
     assert_eq!(got, [(2, 0, message.to_owned())]);
@@ -5083,4 +5082,45 @@ fn enum_and_generic_companion_ordinals() {
             "enum E { case A, B }\nobject E { def ordinal(x: Int): String = \"i\" }\n",
         ],
     );
+}
+
+/// Definition checks report dotty's error with its code at the member, or at the class name for
+/// unimplemented members, instead of refusing the class (#764).
+#[test]
+fn definition_check_errors_are_at_the_member_with_dottys_code() {
+    let cases: [(&str, Option<u16>, &str); 9] = [
+        ("trait A { def f: Int }\nclass B extends A\n", Some(231), "B extends"),
+        ("enum E { case X; def f: Int }\n", Some(231), "X;"),
+        ("class A { def f = 1 }\nclass B extends A { def f = 2 }\n", Some(164), "f = 2"),
+        (
+            "class A { def y: Int = 1 }\nclass B extends A { override def y: String = \"\" }\n",
+            Some(164),
+            "y: String",
+        ),
+        ("class A\nclass B extends A { override def g = 1 }\n", Some(37), "g = 1"),
+        (
+            "class A { def g(x: Int) = 1 }\nclass B extends A { override def g(x: String) = 1 }\n",
+            Some(38),
+            "g(x: String",
+        ),
+        ("class C { val x = 1; val x = 2 }\n", Some(120), "x = 2"),
+        (
+            "object O {\n  def r(a: Int, b: Int = 0) = a\n  def r(a: String, b: Int = 0) = a\n}\n",
+            None,
+            "r(a: String",
+        ),
+        ("object O\nobject O\n", Some(161), "O"),
+    ];
+    for (text, code, at) in cases {
+        let Some(Err(Fallback::Errors(d))) = typed(text) else {
+            assert!(universe().is_none(), "no errors for {text}");
+            return;
+        };
+        let first = d.unique()[0];
+        assert_eq!(first.id.map(|id| id.code.number()), code, "{text}: {}", first.message);
+        let line = |offset: usize| text[..offset].matches('\n').count();
+        let expected = text.rfind(at).expect("the member");
+        let got = first.offset.expect("a position") as usize;
+        assert_eq!(line(got), line(expected), "{text}: {}", first.message);
+    }
 }

@@ -40,12 +40,12 @@ const UNCHECKED_OVERRIDE: &str = "scala.annotation.unchecked.uncheckedOverride";
 /// methods that match, a private member matching an inherited one, a class or opaque type alias
 /// overridden, a member overriding a final one, by accident or differing in being an extension
 /// method or in its `@experimental`, `@publicInBinary` or `@preview` mark, with weaker access or
-/// a `val` parameter, a bridge clashing with its member (`Bridges`), and inherited members in
-/// conflict or with incompatible types as dotty does;
+/// a `val` parameter, a bridge clashing with its member (`Bridges`), inherited members in
+/// conflict or with incompatible types, a member without `override` or with an incompatible
+/// type, an `override` member overriding nothing and a concrete class with an abstract member
+/// left unimplemented as dotty does;
 /// and refuses the class at its span when two of its methods clash otherwise, a member overrides
-/// another it may not or without `override` or with an incompatible type, an
-/// `override` member overrides nothing, it inherits conflicting members, or it is concrete with
-/// an abstract member left unimplemented. A class with a macro annotation keeps its
+/// another it may not, or it inherits conflicting members. A class with a macro annotation keeps its
 /// last check until the annotations expanded; the check of `val` parameters waits until all
 /// classes were typed.
 #[derive(Clone)]
@@ -70,8 +70,8 @@ pub struct WaitingChecks {
 }
 
 impl Typer<'_> {
-    /// Refuses class `cls`, defined at `span`, if dotty's override checks reject it, as for
-    /// `class A { def f = 1 }; class B extends A { def f = 2 }` without `override`.
+    /// Reports or refuses class `cls`, defined at `span`, if dotty's override checks reject it,
+    /// as for `class A { def f = 1 }; class B extends A { def f = 2 }` without `override`.
     pub fn check_overrides(&mut self, cls: SymbolId, span: Span) {
         let site = crate::defn::type_ref(self.u, cls);
         let bases = self.u.linearization(cls).into_iter().skip(1).collect();
@@ -82,8 +82,8 @@ impl Typer<'_> {
     /// members, as dotty's `RefChecks` does after `MacroAnnotations`.
     pub fn check_macro_annotated(&mut self) {
         for checks in std::mem::take(&mut self.waiting_overrides.macro_annotated) {
-            if let Some(what) = checks.unimplemented(self, true) {
-                self.unsupported_at(checks.span, what);
+            if !self.diags.has_errors() {
+                checks.report_unimplemented(self, true, true);
             }
         }
     }
@@ -103,8 +103,7 @@ impl OverrideChecks {
             Ok(_) => {}
         }
         if let Some(what) = self.name_clash(t) {
-            let unimplemented = if self.is_concrete(t) { self.unimplemented(t, false) } else { None };
-            t.unsupported_at(self.span, unimplemented.unwrap_or(what));
+            t.unsupported_at(self.span, what);
         }
         self.private_overrides(t, &own);
         if self.type_overrides(t, &own) {
@@ -117,16 +116,14 @@ impl OverrideChecks {
         if self.weaker_access(t, &own) {
             return;
         }
-        if !t.diags.has_errors() && self.incompatible_type(t, &own) {
-            return t.unsupported_at(self.span, "override with an incompatible type");
+        let incompatible = !t.diags.has_errors() && self.report_incompatible_types(t, &own);
+        if !incompatible {
+            t.waiting_overrides.val_params.push(self.clone());
+            self.bridge_clashes(t, &own);
+            self.unroll_clashes(t, &own);
         }
-        t.waiting_overrides.val_params.push(self.clone());
-        self.bridge_clashes(t, &own);
-        self.unroll_clashes(t, &own);
-        if self.overrides_nothing(t) {
-            return t.unsupported_at(self.span, "member overriding nothing");
-        }
-        if !inherited_errors && self.inherited_conflict(t) {
+        self.report_overrides_nothing(t);
+        if !inherited_errors && !incompatible && self.inherited_conflict(t) {
             t.unsupported_at(self.span, "conflicting inherited members");
         }
         let class = t.u.symbol(self.cls);
@@ -139,9 +136,7 @@ impl OverrideChecks {
                 None => t.unsupported_at(self.span, "macro call"),
             };
         }
-        if let Some(what) = self.unimplemented(t, false) {
-            t.unsupported_after_prep(self.span, what);
-        }
+        self.report_unimplemented(t, false, false);
     }
 
     /// The prefix to match the class's members from: its `this` if it has a self type, whose
@@ -151,12 +146,6 @@ impl OverrideChecks {
             Some(_) => t.u.intern_type(tasty::Type::This(self.site)),
             None => self.site,
         }
-    }
-
-    /// Whether the class is neither abstract, a trait nor annotated by a macro.
-    fn is_concrete(&self, t: &mut Typer<'_>) -> bool {
-        let class = t.u.symbol(self.cls);
-        !class.flags.has(ABSTRACT) && !class.flags.has(TRAIT) && !has_macro_annotation(t.u, self.cls)
     }
 }
 
