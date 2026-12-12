@@ -2,6 +2,7 @@
 //! from the JDK's class files when a universe has a JDK (ADR 0107).
 
 mod annotation;
+mod children;
 mod class;
 mod classpath;
 mod companion;
