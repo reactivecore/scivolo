@@ -20,7 +20,7 @@ impl Cmp<'_> {
             (0..a.1.len() as u32).map(|i| self.u.intern_type(Type::Param(common, i))).collect();
         let bounds_ok = a.1.iter().zip(b.1).all(|(&(_, bound_a), &(_, bound_b))| {
             let (bound_a, bound_b) = (self.renamed(a, bound_a, &refs), self.renamed(b, bound_b, &refs));
-            let (bound_a, bound_b) = (self.lambda_bounds(bound_a), self.lambda_bounds(bound_b));
+            let (bound_a, bound_b) = (self.u.lambda_bounds(bound_a), self.u.lambda_bounds(bound_b));
             self.recur_fresh(bound_b, bound_a)
         });
         if !bounds_ok {
@@ -54,21 +54,8 @@ impl Cmp<'_> {
         let Type::Param(binder, i) = *self.u.ty(t) else { return None };
         let (_, bounds) = self.compared_bounds.iter().rev().find(|(b, _)| *b == binder)?;
         let bound = *bounds.get(i as usize)?;
-        let bound = self.lambda_bounds(bound);
+        let bound = self.u.lambda_bounds(bound);
         self.u.bounds(bound)
-    }
-
-    /// Higher-kinded bounds `[X] =>> >: L <: H` as `>: [X] =>> L <: [X] =>> H`, `Nothing` as
-    /// the lower bound for a lower bound `Nothing`.
-    fn lambda_bounds(&mut self, t: TypeId) -> TypeId {
-        let Type::Lambda { binder, params, result } = *self.u.ty(t) else { return t };
-        let Type::Bounds(lo, hi) = *self.u.ty(result) else { return t };
-        let hi = self.u.intern_type(Type::Lambda { binder, params, result: hi });
-        let lo = match lo == crate::NOTHING {
-            true => lo,
-            false => self.u.intern_type(Type::Lambda { binder, params, result: lo }),
-        };
-        self.u.intern_type(Type::Bounds(lo, hi))
     }
 
     /// `t` with the parameters of binding `binding` replaced by `refs`: its parameter
