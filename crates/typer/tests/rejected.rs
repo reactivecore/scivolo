@@ -5125,3 +5125,64 @@ fn definition_check_errors_are_at_the_member_with_dottys_code() {
         assert_eq!(line(got), line(expected), "{text}: {}", first.message);
     }
 }
+
+/// The last line of `DoubleDefinition` follows how the signatures match, an override whose
+/// inherited alternatives are all overridden in the class overrides nothing (E037), and a
+/// concrete class inheriting type members with conflicting bounds stays refused (#764).
+#[test]
+fn double_definition_details_and_overrides_of_overridden_alternatives() {
+    let same_type = "have the same type (): String after erasure.\n\nConsider adding";
+    check(
+        &[
+            ("object O {\n  def x: Int = 1\n  def x: String = \"\"\n}\n", same_type),
+            (
+                "object O {\n  def x[T]: Int = 1\n  def x: Int = 2\n}\n",
+                "have the same type (): Int after erasure.",
+            ),
+            (
+                "object O {\n  def x: Int = 1\n  def x(): String = \"\"\n}\n",
+                "line 3\nneither has parameters.",
+            ),
+            (
+                "object O {\n  def x(): Int = 1\n  def x(): String = \"\"\n}\n",
+                "have matching parameter types.",
+            ),
+            (
+                "class C {\n  var x = 1\n  def x_=(v: Int) = ()\n}\n",
+                "def x_=(v: Int): Unit in class C at line 3\n",
+            ),
+            (
+                "import scala.annotation.targetName\nobject O {\n  @targetName(\"z\") def f(x: List[Int]) = 1\n  \
+                 @targetName(\"z\") def f(x: List[String]) = 2\n}\n",
+                "have the same type (x: List): Int after erasure.",
+            ),
+            (
+                "def f(x: List[Int]) = 1\ndef f(x: List[String]) = 2\n",
+                "in the top-level definitions in package <empty>",
+            ),
+            (
+                "trait A { def g(x: Int): Int }\nclass B extends A {\n  override def g(x: String): Int = 1\n  \
+                 def g(x: Int): Int = 2\n}\n",
+                "method g overrides nothing",
+            ),
+            (
+                "trait A { type T = Int }\ntrait B { type T = String }\nclass C extends A with B\n",
+                "unsupported concrete class with conflicting bounds of an inherited type member",
+            ),
+        ],
+        &[],
+    );
+    let Some(Err(Fallback::Errors(d))) =
+        typed("class C {\n  var x = 1\n  def x_=(v: Int) = ()\n}\n").filter(|_| universe().is_some())
+    else {
+        return;
+    };
+    assert!(d.unique()[0].message.ends_with("at line 3\n"), "{}", d.unique()[0].message);
+    let Some(Err(Fallback::Errors(d))) = typed(
+        "import scala.annotation.targetName\nobject O {\n  @targetName(\"z\") def f(x: List[Int]) = 1\n  \
+         @targetName(\"z\") def f(x: List[String]) = 2\n}\n",
+    ) else {
+        panic!("no errors");
+    };
+    assert!(!d.unique()[0].message.contains("Consider"), "{}", d.unique()[0].message);
+}

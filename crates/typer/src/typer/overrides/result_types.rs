@@ -12,18 +12,29 @@ use super::result_conformance::result_conforms;
 use super::{OverrideChecks, overridable};
 use names::{name_kinds, nme};
 use syntax::ast::flags as f;
-use tasty::tags::TRAIT;
+use tasty::tags::{ABSTRACT, TRAIT};
 use tasty::{Kind, SymbolId, Type};
 
 impl OverrideChecks {
     /// Reports the members of `own`, the class's declarations, that override another with an
     /// incompatible type at their names, and the first pair of inherited members that do at the
     /// class (dotty's `overrideError` "has incompatible type", E164); noted for
-    /// `report_refchecks_errors`. Returns whether it reported one.
+    /// `report_refchecks_errors`. A concrete class inheriting such a pair is refused instead, as
+    /// dotty's `checkRealizableBounds` rejects it first. Returns whether it reported or refused.
     pub fn report_incompatible_types(&self, t: &mut Typer<'_>, own: &[SymbolId]) -> bool {
         let mut pairs = self.incompatible_term_members(t, own);
         pairs.extend(self.incompatible_type_members(t, own));
-        pairs.extend(self.incompatible_inherited_types(t));
+        if let Some(pair) = self.incompatible_inherited_types(t) {
+            let class = t.u.symbol(self.cls);
+            if !class.flags.has(ABSTRACT) && !class.flags.has(TRAIT) {
+                t.unsupported_at(
+                    self.span,
+                    "concrete class with conflicting bounds of an inherited type member",
+                );
+                return true;
+            }
+            pairs.push(pair);
+        }
         for &pair in &pairs {
             report_override_error(t, self.site, pair, self.span, "has incompatible type");
         }
