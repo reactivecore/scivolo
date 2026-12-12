@@ -12,7 +12,7 @@ use super::super::super::type_ops::TypeOps;
 use super::super::super::widening::{is_numeric, widens};
 use super::super::scope::ImplicitScope;
 use super::Goal;
-use super::view_kinds::{is_view_type, opaque_no_view, value_core};
+use super::view_kinds::{apply_may_view, is_view_type, opaque_no_view, value_core};
 use crate::ctx::Ctx;
 use crate::protected_access::in_jdk_package;
 use tasty::{Binding, Kind, SymbolId, Type, TypeId};
@@ -96,15 +96,8 @@ impl Typer<'_> {
         }
         let info = self.u.info(m);
         let info = self.u.strip_poly(info);
-        if let Some(Binding { params, result, implicit: false, .. }) = self.u.method(info) {
-            let [(_, param)] = *params else { return false };
-            let mut ty = self.types();
-            let result = ty.strip_implicit(result);
-            return ty.may_accept(param, q, matches!(goal, Goal::Conform(_)))
-                && match goal {
-                    Goal::Conform(to) => ty.may_conform(result, param, to),
-                    _ => goal.member().is_none_or(|name| ty.may_have(result, param, name)),
-                };
+        if let Some(fits) = self.types().method_may_view(info, q, goal) {
+            return fits;
         }
         let value = self.strip_implicit(info);
         let value = value_core(self, value);
@@ -116,11 +109,28 @@ impl Typer<'_> {
         }
         let is_view = is_view_type(self, value);
         let identity = self.u.applied(value).is_some_and(|(_, args)| args.len() == 2 && args[0] == args[1]);
-        is_view && !(identity && ["scala.<:<", "scala.=:="].contains(&&*self.u.full_name(c)))
+        is_view
+            && !(identity && ["scala.<:<", "scala.=:="].contains(&&*self.u.full_name(c)))
+            && apply_may_view(self, value, q, goal)
     }
 }
 
 impl TypeOps<'_> {
+    /// Tells whether method type `info`, its type parameters stripped, may convert class `q` to fit
+    /// `goal` by its one explicit parameter; `None` if `info` has no explicit parameter clause.
+    pub fn method_may_view(&mut self, info: TypeId, q: SymbolId, goal: Goal) -> Option<bool> {
+        let Binding { params, result, implicit: false, .. } = self.u.method(info)? else { return None };
+        let [(_, param)] = *params else { return Some(false) };
+        let result = self.strip_implicit(result);
+        Some(
+            self.may_accept(param, q, matches!(goal, Goal::Conform(_)))
+                && match goal {
+                    Goal::Conform(to) => self.may_conform(result, param, to),
+                    _ => goal.member().is_none_or(|name| self.may_have(result, param, name)),
+                },
+        )
+    }
+
     /// Tells whether class `q`, whose base classes the universe knows, may conform or widen
     /// numerically (only to a wider class if `widening`) to view parameter type `param`; not to a
     /// class of a package the universe lacks.

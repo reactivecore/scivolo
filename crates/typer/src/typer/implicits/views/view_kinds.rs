@@ -6,8 +6,9 @@
 
 use super::super::super::{Refusal, Typer};
 use super::super::candidates::Candidate;
+use super::Goal;
 use names::nme;
-use tasty::{Binding, Kind, SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// How an implicit converts a tree.
 #[derive(Clone, Copy, PartialEq)]
@@ -88,19 +89,19 @@ impl Typer<'_> {
         self.complete(m);
         let info = self.u.info(m);
         let value = value_core(self, info);
-        let Some(c) = self.u.class_symbol(value) else { return true };
-        self.class_members(c, nme::APPLY).into_iter().any(|a| {
-            let info = self.u.member_info(value, a);
-            let info = self.u.strip_poly(info);
-            let Some(Binding { params, result, implicit: false, .. }) = self.u.method(info) else {
-                return false;
-            };
-            let [(_, param)] = *params else { return false };
-            let mut ty = self.types();
-            let result = ty.strip_implicit(result);
-            ty.may_accept(param, q, true) && ty.may_conform(result, param, to)
-        })
+        apply_may_view(self, value, q, Goal::Conform(to))
     }
+}
+
+/// Tells whether a value of type `value`, as `value_core` gives it, has an `apply` member that may
+/// convert class `q` to fit `goal`, as `Conversion[String, B]` does not for an `Int`.
+pub fn apply_may_view(t: &mut Typer<'_>, value: TypeId, q: SymbolId, goal: Goal) -> bool {
+    let Some(c) = t.u.class_symbol(value) else { return true };
+    t.class_members(c, nme::APPLY).into_iter().any(|a| {
+        let info = t.u.member_info(value, a);
+        let info = t.u.strip_poly(info);
+        t.types().method_may_view(info, q, goal) == Some(true)
+    })
 }
 
 /// Tells whether `v` is an opaque type from TASTy whose upper bound and right-hand side are both
