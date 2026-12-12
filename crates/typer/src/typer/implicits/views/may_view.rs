@@ -168,12 +168,13 @@ impl TypeOps<'_> {
 
     /// Tells whether result type `result` of a view of parameter type `param` may conform to `to`;
     /// a class type conforms to a match alias application that does not reduce only if `Nothing`
-    /// or `Null`, else as `class_may_conform` tells.
+    /// or `Null`, else as `class_may_conform` tells; an opaque result as its right-hand side.
     pub fn may_conform(&mut self, result: TypeId, param: TypeId, to: TypeId) -> bool {
         let result = self.u.dealias(result);
         if result == param && self.u.param_ref(result).is_some() {
             return false;
         }
+        let result = self.opaque_rhs_of(result).unwrap_or(result);
         let b = self.u.defn();
         if let Some(r) = self.direct_class(result)
             && self.u.stuck_case(to).is_some()

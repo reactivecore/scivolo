@@ -29,8 +29,9 @@ impl TypeOps<'_> {
     }
 
     /// Finds the right-hand side of the opaque type without parameters `t` refers to: a class
-    /// conforms to the opaque type, inside its scope or outside, only if it conforms to it.
-    fn opaque_rhs_of(&mut self, t: TypeId) -> Option<TypeId> {
+    /// conforms to the opaque type, and the opaque type to a class type, inside its scope or
+    /// outside, only if the class conforms to it or it to the class type.
+    pub fn opaque_rhs_of(&mut self, t: TypeId) -> Option<TypeId> {
         let s = match *self.u.ty(t) {
             Type::Sym(_, s) => s,
             Type::TypeRef(p, n) => self.u.resolve(p, n, true)?,

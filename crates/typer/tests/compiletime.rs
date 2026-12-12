@@ -946,10 +946,15 @@ fn type_checks_with_a_suggested_import() {
 /// Objects with an implicit of an alias type beside a mismatch `f(1)(w)` of `W[Int]` for
 /// `OW[Int]`, and whether dotty's message suggests importing it, so that ours is not listed: an
 /// alias of a refined type (Play JSON's `JsonConfiguration.Aux`), of a function type, of a
-/// `Conversion` type, a class whose `apply` takes a `W[Int]`, and a `Conversion` from `String`
-/// (dotty's `given_Conversion_String_SettingAlias` on Play JSON's test class path).
+/// `Conversion` type, a class whose `apply` takes a `W[Int]`, a `Conversion` from `String` and
+/// one to an opaque type of `Any` (dotty's `given_Conversion_String_SettingAlias` and
+/// `Formatting.ShownDef.Shown`, on Play JSON's test class path).
 const VIEW_ALIASES: &[(&str, bool)] = &[
     ("object Sv { given Conversion[String, OW[Int]] = null }", false),
+    (
+        "object ShownDef { opaque type Shown = Any; object Shown { given [A]: Conversion[A, Shown] = null } }",
+        false,
+    ),
     (
         "trait Cfg { type Opts }\nobject Cfg { type Aux[O] = Cfg { type Opts = O }; implicit def default[O]: Cfg.Aux[O] = null }",
         false,
