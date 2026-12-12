@@ -2789,6 +2789,27 @@ fn mismatches_of_null_ascriptions_and_abstract_expected_types_are_e007_errors() 
     }
 }
 
+/// A value of `Int | Null` is no `Int` (dotty's `tests/neg/null-anyval.scala`), and `AnyVal`, but
+/// not `AnyVal | Null`, keeps dotty from searching a conversion (`adaptToSubType`,
+/// `isUnderspecified`): `"s"` becomes a `StringOps` there.
+#[test]
+fn nullable_unions_of_value_classes_mismatch_and_only_any_val_itself_is_too_unspecific() {
+    let unspecific = "\nNote that implicit conversions were not tried because the result of an implicit conversion\n\
+                      must be more specific than";
+    check(
+        &[
+            (
+                "object Test:\n  val y: Int | Null = 0\n  val z0: Int = identity(y)\n",
+                "Found:    (Test.y : Int | Null)\nRequired: Int",
+            ),
+            ("def f(y: Long | Null): Long = y\n", "Found:    (y : Long | Null)\nRequired: Long"),
+            ("val a: AnyVal = \"t\"\n", &format!("Required: AnyVal{unspecific} AnyVal")),
+            ("val b: AnyRef | Null = 1\n", &format!("Required: AnyRef | Null{unspecific} AnyRef | Null")),
+        ],
+        &["val s: AnyVal | Null = \"s\"\n", "def f(y: String | Null): String = y\n"],
+    );
+}
+
 #[test]
 fn mismatches_of_assignments_to_member_variables_and_of_unions_are_e007_errors() {
     check(
