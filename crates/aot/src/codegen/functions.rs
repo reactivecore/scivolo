@@ -1,5 +1,5 @@
 //! The reached functions: each translated to Cranelift IR in turn, then a batch of them compiled
-//! on all cores and defined in the object.
+//! on worker threads and defined in the object.
 
 use super::{Decls, body, replaced, stubs};
 use crate::R;
@@ -72,19 +72,18 @@ pub fn translate(
     Ok(Translated { id, g, ctx })
 }
 
-/// Compiles the functions of `batch` on all cores, then defines them in `module` and records
-/// them in the code-address table.
+/// Compiles the functions of `batch` on at most `threads` threads, then defines them in `module`
+/// and records them in the code-address table.
 pub fn compile(
     module: &mut ObjectModule,
     reach: &Reach,
     decls: &mut Decls,
-    batch: &mut Vec<Translated>,
+    (batch, threads): (&mut Vec<Translated>, usize),
     timings: &mut Timings,
 ) -> R<()> {
     let clock = Instant::now();
     let isa = module.isa();
-    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-    let threads = cores.min(batch.len().div_ceil(PER_THREAD));
+    let threads = threads.min(batch.len().div_ceil(PER_THREAD));
     let (todo, next) = (batch.iter_mut().map(Mutex::new).collect::<Vec<_>>(), AtomicUsize::new(0));
     let work = || -> Option<(GlobalId, String)> {
         while let Some(cell) = todo.get(next.fetch_add(1, Ordering::Relaxed)) {

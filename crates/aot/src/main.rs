@@ -53,6 +53,10 @@ struct Args {
     /// Print the wall time of each phase to stderr.
     #[arg(long)]
     timings: bool,
+    /// The number of threads functions are compiled on; the executable is the same for any
+    /// number. Default: one per core.
+    #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
+    threads: Option<u16>,
     #[command(flatten)]
     quirks: lower::QuirkSwitches,
     /// `.scala` files and directories of them; without any, a main class of the classpath.
@@ -135,7 +139,9 @@ fn run(args: &Args) -> R<()> {
         (None, None) => return Err("a main class or --entry is required".into()),
     };
     timings.lap("load");
-    let (object, shims) = codegen::compile(&mut world, root, &mut timings)?;
+    let cores = || std::thread::available_parallelism().map_or(1, |n| n.get());
+    let threads = args.threads.map_or_else(cores, usize::from);
+    let (object, shims) = codegen::compile(&mut world, root, threads, &mut timings)?;
     link::executable(&object, &shims, stub, output)?;
     timings.lap("link");
     if args.timings {

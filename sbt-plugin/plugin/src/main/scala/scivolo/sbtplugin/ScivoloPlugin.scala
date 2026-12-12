@@ -21,6 +21,9 @@ object ScivoloPlugin extends AutoPlugin {
     val scivoloHome = settingKey[Option[File]](
       "The Scivolo distribution that compiles the main and test sources (default: the environment's SCIVOLO_HOME)"
     )
+    val scivoloThreads = settingKey[Int](
+      "The number of threads of a Scivolo compile, at least 1; its output is the same for any number (default: 4)"
+    )
     @transient
     val scivoloBridge = taskKey[File]("The compiler bridge jar through which Zinc runs Scivolo")
   }
@@ -29,8 +32,12 @@ object ScivoloPlugin extends AutoPlugin {
   /** The Scala versions Scivolo compiles. */
   private val ScalaSeries = "3.9."
 
+  /** The number of threads of a compile where `scivoloThreads` is not set. */
+  private val DefaultThreads = 4
+
   override def buildSettings: Seq[Setting[?]] = Seq(
-    scivoloHome := sys.env.get("SCIVOLO_HOME").map(file)
+    scivoloHome := sys.env.get("SCIVOLO_HOME").map(file),
+    scivoloThreads := DefaultThreads
   )
 
   override def projectSettings: Seq[Setting[?]] =
@@ -48,13 +55,16 @@ object ScivoloPlugin extends AutoPlugin {
     val options = Def.task {
       val scalaJs = (config / scalacOptions).value.contains(ScalaJsOption)
       val home = scivoloHome.value
+      val threads = scivoloThreads.value
       if (!isCompiledByScivolo.value) Nil
       else {
         val program = if (scalaJs) "scivolo-js" else "scivolo-jvm"
         val dist = scivoloProgram(home, program).getParentFile.getParentFile
+        if (threads < 1) throw new MessageOnlyException(s"scivoloThreads is $threads, not at least 1")
         Seq(
           s"--scivolo-home=$dist",
           s"--scivolo-stamp=${Stamp.of(dist)}",
+          s"--scivolo-threads=$threads",
           "--scivolo-api"
         )
       }

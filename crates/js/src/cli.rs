@@ -54,6 +54,10 @@ pub struct Cli {
     /// files that need them, then fails; for tests and measurements only.
     #[arg(long)]
     pub leave_out_refused: bool,
+    /// The number of threads of the run; the output is the same for any number (ADR 0147).
+    /// Default: `-Ybackend-parallelism`'s, else 1.
+    #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
+    pub threads: Option<u16>,
     /// The Scala files, and Java files whose declarations the Scala files see; as dotty, nothing
     /// is written for a Java file.
     #[arg(required = true)]

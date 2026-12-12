@@ -2,3 +2,8 @@
 > recordStamp
 $ copy-file changes/added.txt dist/lib/added.txt
 > checkStampChanged
+
+# The compile runs on scivoloThreads threads, 4 where it is not set.
+> checkThreads 4
+> set ThisBuild / scivoloThreads := 2
+> checkThreads 2

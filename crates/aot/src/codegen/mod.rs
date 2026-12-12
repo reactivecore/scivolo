@@ -72,8 +72,9 @@ pub enum Root {
     Main(GlobalId),
 }
 
-/// The object file and the C source of the variadic call shims it calls.
-pub fn compile(world: &mut World, root: Root, timings: &mut Timings) -> R<(Vec<u8>, String)> {
+/// Compiles the program of `root` into the object file and the C source of the variadic call
+/// shims it calls, compiling functions with Cranelift on at most `threads` threads.
+pub fn compile(world: &mut World, root: Root, threads: usize, timings: &mut Timings) -> R<(Vec<u8>, String)> {
     let mut module = object_module()?;
     let mut reach = Reach::new(world);
     let rtti = RttiLayout::new(&mut reach)?;
@@ -106,10 +107,10 @@ pub fn compile(world: &mut World, root: Root, timings: &mut Timings) -> R<(Vec<u
         while let Some(g) = reach.queue.pop() {
             batch.push(functions::translate(&mut module, &mut reach, &mut decls, &mut fb, g)?);
             if batch.len() >= functions::BATCH {
-                functions::compile(&mut module, &reach, &mut decls, &mut batch, timings)?;
+                functions::compile(&mut module, &reach, &mut decls, (&mut batch, threads), timings)?;
             }
         }
-        functions::compile(&mut module, &reach, &mut decls, &mut batch, timings)?;
+        functions::compile(&mut module, &reach, &mut decls, (&mut batch, threads), timings)?;
         let clock = Instant::now();
         for g in reach.dispatch_targets()? {
             decls.func(&mut module, &mut reach, g)?;

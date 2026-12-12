@@ -84,8 +84,7 @@ fn main() {
         open(&[]).scala2_report().iter().for_each(|line| println!("{line}"));
         return;
     }
-    let threads =
-        threads.map(usize::from).or(checked.backend_parallelism).unwrap_or(typer::workers::DEFAULT_THREADS);
+    let threads = checked.threads(threads);
     let nowarn = config.warnings.nowarn;
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
     let mut runner = LazyVm::new((macro_cp, library.clone(), cp.clone()), copies, settings);
