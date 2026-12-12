@@ -170,9 +170,9 @@ impl StrictReducer<'_> {
                 self.reduces(u, parent) && self.reduces_arg(u, alias)
             }
             Type::Applied(..) | Type::Bounds(..) => {
-                self.nested(u, |r, u| children(u, t).into_iter().all(|c| r.reduces(u, c)))
+                self.nested(u, |r, u| u.parts(t).collect::<Vec<_>>().into_iter().all(|c| r.reduces(u, c)))
             }
-            _ => children(u, t).into_iter().all(|c| self.reduces(u, c)),
+            _ => u.parts(t).collect::<Vec<_>>().into_iter().all(|c| self.reduces(u, c)),
         }
     }
 
@@ -214,9 +214,4 @@ fn is_class_tycon(u: &mut Universe, c: TypeId) -> bool {
     let result = u.lambda(d).map(|l| l.result);
     let body = result.and_then(|r| u.applied(r).map(|(t, _)| t));
     d != c && (is_class(u, d) || body.is_some_and(|t| is_class(u, t)))
-}
-
-/// Lists the immediate parts of `t`.
-fn children(u: &Universe, t: TypeId) -> Vec<TypeId> {
-    u.parts(t).collect()
 }
