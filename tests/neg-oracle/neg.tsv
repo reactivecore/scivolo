@@ -1551,7 +1551,7 @@ notfound-term-but-type.scala	passed
 notfound-type-but-term.scala	passed			
 nowarn-parser-error.scala	passed			
 nowarn-typer-error.scala	refused	the typer does not support unresolved name /	typer	gap
-null-anyval.scala	missing errors	null-anyval.scala:4 null-anyval.scala:6		
+null-anyval.scala	passed	
 nullless.scala	passed			
 old-givens.scala	passed			
 opaque-bounds-1.scala	refused	the typer does not support opaque alias outside its bounds	typer	gap
