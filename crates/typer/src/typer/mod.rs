@@ -284,6 +284,7 @@ mod structural_calls;
 mod structural_class_ofs;
 mod summon_from;
 mod supers;
+mod supplier_args;
 mod synthetic_parents;
 mod tasty_call_ctxs;
 mod testable_types;

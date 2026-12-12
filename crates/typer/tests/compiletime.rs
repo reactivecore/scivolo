@@ -1062,12 +1062,17 @@ fn missing_implicit_with_an_open_variable() {
     assert!(actual.contains(message), "{actual}");
 }
 
-/// `OPEN_FORMAL` with an implicit conversion whose result is its type parameter, never a
-/// candidate for a `Conversion[UC, P]`, as `ScopedVar.toValue` of the compiler's jar.
+/// `OPEN_FORMAL` beside implicits that never supply a `Conversion[UC, P]`, as three of the
+/// compiler's jar: a conversion whose result is its type parameter (`ScopedVar.toValue`), a given
+/// `Conversion[String, A]` (`SettingAlias`'s) and a given `Conversion[A, Shown]` of an opaque
+/// `Shown`, not a `Product` (`Formatting.ShownDef`'s).
 const OPEN_FORMAL_CONVERSION: &str = "package qq\nclass UC(val name: String, val age: Int)\nobject M {\n  \
     inline def tw[T <: Product](pure: T): String = \"a\"\n  \
     inline def tw[T, P <: Product](pure: T)(using conv: Conversion[T, P]): String = \"b\"\n}\n\
     object SV { class V[T](val value: T); implicit def toValue[T <: AnyRef](v: V[T]): T = v.value }\n\
+    object SA { class A; given Conversion[String, A] = _ => new A }\n\
+    object SH { opaque type Shown = Any; object Shown { trait Show[A]; \
+    given [A: Show]: Conversion[A, Shown] = a => a } }\n\
     object O { def f = scala.compiletime.testing.typeChecks(\"M.tw(new UC(\\\"n\\\", 2))\"); \
     def g = scala.compiletime.testing.typeCheckErrors(\"M.tw(new UC(\\\"n\\\", 2))\").map(_.message) }\n";
 
