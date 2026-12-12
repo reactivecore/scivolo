@@ -388,11 +388,15 @@ fn refuses_warnings_under_fatal_warnings() {
 
 #[test]
 fn reports_the_kind_of_a_refusal() {
-    let twice = "package foo { trait identifier }\npackage foo { class identifier }\n";
-    let (run, records, _, _) = report("refusal-kind", &[], &[("A.scala", twice)]);
+    let finalize = "trait T { def finalize(): String }\n";
+    let (run, records, _, _) = report("refusal-kind", &[], &[("A.scala", finalize)]);
     assert!(!run.status.success());
     let refusals: Vec<[&str; 2]> = (records.iter().filter(|r| r[0] == "problem"))
         .map(|r| [r[8].split(" at ").next().unwrap_or_default(), r[9].as_str()])
         .collect();
-    assert_eq!(refusals, [["the typer does not support double definition", "gap"]], "{records:?}");
+    assert_eq!(
+        refusals,
+        [["the typer does not support abstract member overriding a concrete one", "gap"]],
+        "{records:?}"
+    );
 }

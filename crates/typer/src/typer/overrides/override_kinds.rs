@@ -38,7 +38,8 @@ pub fn located(t: &mut Typer<'_>, m: SymbolId) -> String {
 
 /// Reports declaration `d` of a class, seen from `site`, overriding member `m` against the rule
 /// `reason` breaks (dotty's `overrideError`, E164), as `is an extension method, cannot override
-/// a normal method`; at the name of `d`'s definition if the class of `site` declares `d`, else
+/// a normal method`; at the name of `d`'s definition or the selector of its export clause if
+/// the class of `site` declares `d`, else
 /// at `span` with `d`'s owner shown; noted for `report_refchecks_errors`.
 pub fn report_override_error(
     t: &mut Typer<'_>,
@@ -80,9 +81,10 @@ pub fn report_override_error(
         false => String::new(),
     };
     let text = format!("error overriding {located_m}{other};\n  {described}{member} {reason}{note}");
-    let tree = t.syms.def_trees.get(&d).copied().filter(|_| own);
-    let at = tree.map_or(span, |tree| {
-        let point = t.ast.span(tree).point();
+    let tree = t.syms.def_trees.get(&d).map(|&tree| t.ast.span(tree));
+    let forwarder = || t.exports.values().flat_map(|e| &e.forwarders).find(|f| f.sym == d).map(|f| f.span);
+    let at = tree.or_else(forwarder).filter(|_| own).map_or(span, |s| {
+        let point = s.point();
         Span::new(point, point, point)
     });
     let id = MessageId { code: ErrorMessageId::OverrideError, kind: "Declaration", explained: false };

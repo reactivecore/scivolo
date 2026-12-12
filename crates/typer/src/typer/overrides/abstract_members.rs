@@ -4,7 +4,7 @@
 //! Concrete classes with abstract members left unimplemented, which dotty's
 //! `checkNoAbstractMembers` rejects.
 
-use super::super::{Refusal, Typer};
+use super::super::Typer;
 use super::OverrideChecks;
 use crate::defn::{EQUALS, PRODUCT};
 use crate::symbols::Syms;
@@ -14,18 +14,19 @@ use tasty::tags::{ARTIFACT, CASE, ENUM, MUTABLE, PRIVATE, TRACKED};
 use tasty::{Kind, SymbolId, Type, Universe};
 
 impl OverrideChecks {
-    /// Why the class, which is concrete, may not be defined, if it may not: an abstract term
-    /// member of it or of a base class has no concrete member of the class matching it, as `f` in
-    /// `trait A { def f: Int }; class B extends A`; tracked members and those of javalib classes
-    /// the JDK lacks (`SequencedCollection` under `-java-output-version 17`) do not count, nor
-    /// those of Java classes where only TASTy is written (dotty's `hasJavaErasedOverriding` without
-    /// an erasure phase). Once macro
-    /// annotations `expanded`, the members a macro made count as concrete.
-    pub fn unimplemented(&self, t: &mut Typer<'_>, expanded: bool) -> Option<Refusal> {
+    /// The abstract term members of the class, which is concrete, or of a base class that no
+    /// concrete member of the class matches, as `f` in `trait A { def f: Int }; class B extends
+    /// A`; one of those that match each other, and no setter of a variable whose getter is
+    /// listed. Tracked members and those of javalib classes the JDK lacks (`SequencedCollection`
+    /// under `-java-output-version 17`) do not count, nor those of Java classes where only TASTy
+    /// is written (dotty's `hasJavaErasedOverriding` without an erasure phase). Once macro
+    /// annotations `expanded`, the members a macro made count as concrete (dotty's
+    /// `missingTermSymbols`, `lastOverrides`, `isDuplicateSetter`).
+    pub fn unimplemented(&self, t: &mut Typer<'_>, expanded: bool) -> Vec<SymbolId> {
+        let mut missing: Vec<SymbolId> = Vec::new();
         let bases = t.u.linearization(self.cls);
         let case = bases.iter().any(|&b| t.u.symbol(b).flags.has(CASE));
         let enum_ = bases.iter().any(|&b| t.u.symbol(b).flags.has(ENUM));
-        let site = t.u.intern_type(Type::This(self.site));
         for base in bases {
             let synthesized = match t.u.full_name(base).as_str() {
                 PRODUCT | EQUALS => case,
@@ -37,42 +38,54 @@ impl OverrideChecks {
             if synthesized || unchecked || t.u.jdk_lacks_class(base) {
                 continue;
             }
-            let decls = t.u.jdk_viewed_decls(base);
-            for d in decls {
-                let (kind, name) = (t.u.symbol(d).kind, t.u.symbol(d).name.clone());
-                let accessor = t.u.symbol(d).flags.has(ARTIFACT) && name.contains("$super$");
-                let mixin =
-                    !t.syms.is_script(d) && (accessor || name.contains(name_kinds::TRAIT_SETTER_SEPARATOR));
-                if !matches!(kind, Kind::Val | Kind::Def)
-                    || name == nme::CONSTRUCTOR
-                    || mixin
-                    || t.is_concrete(d)
-                    || t.u.symbol(d).flags.has(TRACKED)
-                    || expanded && is_made(&t.syms, t.u, d)
-                    || t.is_deferred_given(d)
-                {
-                    continue;
-                }
-                if let Some(getter) = var_of_setter(t.u, base, d)
-                    && members_named(t, self.cls, &getter, &mut FxHashMap::default())
-                        .into_iter()
-                        .any(|m| t.u.symbol(m).flags.has(MUTABLE))
-                {
-                    continue;
-                }
-                let members = members_named(t, self.cls, &name, &mut FxHashMap::default());
-                t.complete(d);
-                let implemented = members.into_iter().any(|m| {
-                    t.complete(m);
-                    let concrete = t.is_concrete(m) || expanded && is_made(&t.syms, t.u, m);
-                    concrete && t.implements(site, m, d)
-                });
-                if !implemented {
-                    return Some(Refusal::gap("concrete class with an unimplemented member"));
+            for d in t.u.jdk_viewed_decls(base) {
+                if self.is_missing(t, (base, d), expanded, &missing) {
+                    missing.push(d);
                 }
             }
         }
-        None
+        missing
+    }
+
+    /// Whether abstract declaration `d` of `base` is unimplemented in the class and not listed
+    /// in `missing` already, as `unimplemented` takes it.
+    fn is_missing(
+        &self,
+        t: &mut Typer<'_>,
+        (base, d): (SymbolId, SymbolId),
+        expanded: bool,
+        missing: &[SymbolId],
+    ) -> bool {
+        let (kind, name) = (t.u.symbol(d).kind, t.u.symbol(d).name.clone());
+        let accessor = t.u.symbol(d).flags.has(ARTIFACT) && name.contains("$super$");
+        let mixin = !t.syms.is_script(d) && (accessor || name.contains(name_kinds::TRAIT_SETTER_SEPARATOR));
+        if !matches!(kind, Kind::Val | Kind::Def)
+            || name == nme::CONSTRUCTOR
+            || mixin
+            || t.is_concrete(d)
+            || t.u.symbol(d).flags.has(TRACKED)
+            || expanded && is_made(&t.syms, t.u, d)
+            || t.is_deferred_given(d)
+        {
+            return false;
+        }
+        if let Some(getter) = var_of_setter(t.u, base, d) {
+            let listed = missing.iter().any(|&m| t.u.symbol(m).name == getter);
+            let members = members_named(t, self.cls, &getter, &mut FxHashMap::default());
+            if listed || members.into_iter().any(|m| t.u.symbol(m).flags.has(MUTABLE)) {
+                return false;
+            }
+        }
+
+        let site = t.u.intern_type(Type::This(self.site));
+        let members = members_named(t, self.cls, &name, &mut FxHashMap::default());
+        t.complete(d);
+        let implemented = members.into_iter().any(|m| {
+            t.complete(m);
+            let concrete = t.is_concrete(m) || expanded && is_made(&t.syms, t.u, m);
+            concrete && t.implements(site, m, d)
+        });
+        !implemented && !missing.iter().any(|&m| t.u.symbol(m).name == name && t.same_member(site, m, d))
     }
 }
 

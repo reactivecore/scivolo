@@ -16,8 +16,9 @@ use tasty::{Kind, SymbolId};
 impl OverrideChecks {
     /// Why a member of `own`, the class's declarations, may not override a member of a base
     /// class, if one may not: as a non-inline member overriding an inline method, a member of
-    /// another `@targetName` or kind or with other empty parameter lists, a member without
-    /// `override`, or an abstract member overriding a concrete one.
+    /// another `@targetName` or kind or with other empty parameter lists, or an abstract member
+    /// overriding a concrete one; reports a member without `override` (dotty's `overrideError`,
+    /// E164), refused under `-source 3.0-migration` for a Java interface's default method.
     pub fn member_refusal(&self, t: &mut Typer<'_>, own: Vec<SymbolId>) -> Option<Refusal> {
         let site = self.site;
         for d in own {
@@ -84,7 +85,16 @@ impl OverrideChecks {
                         && !flags.is(f::ABS_OVERRIDE)
                         && !t.u.is_annotated(d, UNCHECKED_OVERRIDE)
                     {
-                        return Some("override without override modifier".into());
+                        let java_default =
+                            t.u.symbol(m).owner.is_some_and(|o| t.u.is_java_defined(o) && t.u.is_trait(o));
+                        if java_default && t.source_version.migrate_to_3() {
+                            return Some("override without override modifier".into());
+                        }
+                        let reason = match flags.is(f::EXPORTED) {
+                            true => "cannot override since it comes from an export",
+                            false => "needs `override` modifier",
+                        };
+                        report_override_error(t, site, (d, m), self.span, reason);
                     }
                 }
             }

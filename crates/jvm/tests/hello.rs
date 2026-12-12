@@ -968,11 +968,15 @@ fn a_new_array_of_an_applied_higher_kinded_parameter_without_a_class_tag_is_refu
 }
 
 #[test]
-fn an_override_of_a_jdk_generic_array_method_matching_nothing_is_refused() {
+fn an_override_of_a_jdk_generic_array_method_matching_nothing_is_rejected() {
     let code = "class Coll[E] extends java.util.AbstractCollection[E]:\n  \
                 def iterator(): java.util.Iterator[E] = null\n  def size(): Int = 0\n  \
                 override def toArray[T](a: Array[T]): Array[T] = a\n";
-    refuses("jdkarrayoverride", code, "member overriding nothing");
+    refuses(
+        "jdkarrayoverride",
+        code,
+        "method toArray has a different signature than the overridden declaration",
+    );
 }
 
 #[test]
@@ -2315,7 +2319,7 @@ fn a_javalib_member_the_jdk_lacks_is_not_found() {
 }
 
 /// The JDK's concrete `FilterReader.close`, abstract in javalib's `Reader`, is a member of
-/// `FilterReader`: a `close` without `override` is refused, as dotty rejects it (E164).
+/// `FilterReader`: a `close` without `override` is rejected, as dotty rejects it (E164).
 #[test]
 fn an_override_of_a_concrete_jdk_member_javalib_leaves_abstract_needs_the_modifier() {
     if Command::new("java").arg("-version").output().is_err() {
@@ -2323,7 +2327,7 @@ fn an_override_of_a_concrete_jdk_member_javalib_leaves_abstract_needs_the_modifi
         return;
     }
     let code = "object R { val r = new java.io.FilterReader(new java.io.StringReader(\"a\")) { def close(): Unit = () } }";
-    refuses("refusedjdkclose", code, "override without override modifier");
+    refuses("refusedjdkclose", code, "needs `override` modifier");
 }
 
 #[test]
