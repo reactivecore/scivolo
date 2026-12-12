@@ -211,12 +211,16 @@ impl Translator<'_, '_> {
                 })
             }
             _ if self.is_wildcard(pat) || matches!(self.l.tpd.tree(pat), Tree::This { .. }) => Ok(on_success),
-            _ => {
-                let scrutinee = self.l.ident(scrutinee, Span::NONE);
-                let span = self.l.tpd.inlined_span(pat).unwrap_or(span);
-                Ok(self.add(Plan::Test { test: Test::Equal(pat), scrutinee, span, on_success }))
-            }
+            _ => Ok(self.equal_plan(scrutinee, pat, span, on_success)),
         }
+    }
+
+    /// The test of the value of `scrutinee` equal to pattern `pat` at `span`, an argument inlined
+    /// from outside at the `Inlined` tree's, then `on_success`.
+    fn equal_plan(&mut self, scrutinee: SymbolId, pat: TNodeId, span: Span, on_success: PlanId) -> PlanId {
+        let scrutinee = self.l.ident(scrutinee, Span::NONE);
+        let span = self.l.tpd.inlined_span(pat).unwrap_or(span);
+        self.add(Plan::Test { test: Test::Equal(pat), scrutinee, span, on_success })
     }
 
     /// Whether pattern `pat` matches anything without binding a value (dotty's
