@@ -4,9 +4,8 @@
 //! The children of sealed source classes as proofs of disjointness and sum mirrors see them
 //! (dotty's `children` and `addChild`).
 
-use super::child_annotations::is_accessible_child;
 use super::{Refusal, Typer};
-use crate::sealed;
+use crate::sealed::{self, is_accessible_child};
 use crate::symbols::Completion;
 use names::nme;
 use syntax::ast::{NodeId, Span};
@@ -52,8 +51,8 @@ impl Typer<'_> {
         }
     }
 
-    /// Lists the children of sealed class `s` as a sum mirror sees them (dotty's `children` in
-    /// `whyNotGenericSum` and `Synthesizer`): for a class defined in source, the recorded ones in
+    /// Lists the children of sealed class `s` as a sum mirror and a macro's `Symbol.children` see
+    /// them (dotty's `children`): for a class defined in source, the recorded ones in
     /// the order of their definitions, recorded first as `record_sealed_children` does if its
     /// statements are not typed yet, after completing the classes beside it and in its companion;
     /// marks them queried, so that a child found later is dotty's error. Else `sealed_children`.
@@ -72,7 +71,10 @@ impl Typer<'_> {
         let mut keyed: Vec<(u32, SymbolId)> = children
             .into_iter()
             .map(|c| {
-                let class = self.u.module_class(c).unwrap_or(c);
+                let class = match self.u.is_class(c) {
+                    true => c,
+                    false => self.u.module_class(c).unwrap_or(c),
+                };
                 (self.syms.def_trees.get(&class).map_or(0, |&n| self.ast.span(n).start()), c)
             })
             .collect();

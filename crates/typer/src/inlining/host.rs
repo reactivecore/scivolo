@@ -3,7 +3,7 @@
 
 use super::local_implicits::Scope;
 use super::{
-    AnnotationCall, Answer, Expanded, Inlining, MacroCall, MacroError, Reports, Search, Unsupported,
+    AnnotationCall, Answer, Expanded, Inlining, MacroCall, MacroError, Question, Reports, Unsupported,
 };
 use crate::ctx::{self, Ctx};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
@@ -139,6 +139,11 @@ pub trait Host {
     fn inline_def(&mut self, lent: Lent<'_>, meth: SymbolId) -> Result<Option<TNodeId>, Refusal>;
     /// What macro call `call` expands to (dotty's `Splicer.splice`).
     fn expand_macro(&mut self, lent: Lent<'_>, call: &MacroCall) -> Result<Expanded, MacroError>;
+    /// Lists the children of sealed class `s` without TASTy as a macro's `Symbol.children` sees
+    /// them, after completing the classes beside it (dotty's `SymDenotation.children`).
+    fn macro_children(&mut self, _lent: Lent<'_>, _s: SymbolId) -> Result<Vec<SymbolId>, Refusal> {
+        Err(Refusal::gap("Symbol.children of a sealed class outside the typer"))
+    }
     /// The typed annotations on `s`, a symbol of the unit, in source order.
     fn annotations(&self, s: SymbolId) -> Vec<TNodeId>;
     /// Records `copy` as a fresh copy of symbol `s` and gives it the annotations of `s`.
@@ -195,10 +200,19 @@ impl Inlining<'_> {
         self.summon_ignoring(pt, at, (&[], &[]), false)
     }
 
-    /// Answers implicit search `search` of a macro, an argument found placed at the start of the
-    /// outermost call (dotty's `Implicits.search` in `QuotesImpl`).
-    pub fn answer(&mut self, search: &Search) -> Result<Answer, Unsupported> {
+    /// Answers question `asked` of a macro: an implicit search, an argument found placed at the
+    /// start of the outermost call (dotty's `Implicits.search` in `QuotesImpl`), or the children
+    /// of a sealed class.
+    pub fn answer(&mut self, asked: &Question) -> Result<Answer, Unsupported> {
         let at = self.outermost_span;
+        let search = match asked {
+            Question::Implicit(search) => search,
+            &Question::Children(s) => {
+                let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
+                let children = self.host.macro_children(lent, s).map_err(|r| Unsupported::from((at, r)))?;
+                return Ok(Answer::Children(children));
+            }
+        };
         match self.summon_ignoring(search.pt, at, (&search.ignored, &search.locals), true) {
             Ok(Some(f)) => {
                 self.tpd.get_mut(f).span = Span::at(at.start());

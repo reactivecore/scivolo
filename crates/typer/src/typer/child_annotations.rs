@@ -8,13 +8,14 @@
 use super::{Refusal, Typer};
 use crate::defn::type_ref;
 use crate::sealed;
+use crate::sealed::is_accessible_child;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use tasty::defn::{CHILD, EXPERIMENTAL, SOURCE_FILE};
 use tasty::tags::{ENUM, SEALED};
-use tasty::{Kind, SymbolId, Universe};
+use tasty::{Kind, SymbolId};
 
 impl Typer<'_> {
     /// Collects the annotation trees of each definition for its TASTy: a sealed class under
@@ -144,25 +145,6 @@ impl Typer<'_> {
         }
         defined.then(|| sealed::direct_children(self.u, s, &classes))
     }
-}
-
-/// Whether child `c` of sealed class `parent` is neither anonymous nor local to a term the
-/// parent is not (dotty's `isInaccessibleChildOf`).
-pub fn is_accessible_child(u: &Universe, c: SymbolId, parent: SymbolId) -> bool {
-    let is_type = |s: SymbolId| u.symbol(s).kind.is_type() && u.symbol(s).kind != Kind::Package;
-    let owner = |s: SymbolId| u.symbol(s).owner;
-    let mut base = owner(parent);
-    while let Some(b) = base.filter(|&b| is_type(b)) {
-        base = owner(b);
-    }
-    let mut s = owner(c);
-    while let Some(o) = s {
-        if Some(o) == base || u.symbol(o).kind == Kind::Package {
-            return !u.symbol(c).name.starts_with(nme::ANON_CLASS);
-        }
-        s = owner(o).filter(|_| is_type(o));
-    }
-    false
 }
 
 /// `new Child[c.type]()` of object or value `c`, `new Child[c]()` of class `c`, at `at`.

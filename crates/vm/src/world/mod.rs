@@ -74,9 +74,11 @@ impl World {
         self.classpath.add(path)
     }
 
-    /// Asks `missing` for the NIR files of the top-level names no classpath root defines.
+    /// Asks `missing` for the NIR files of the top-level names no classpath root defines, also
+    /// those looked up before and not found.
     pub fn set_missing(&mut self, missing: Box<dyn crate::MissingClasses>) {
         self.classpath.set_missing(missing);
+        self.loaded.retain(|_, f| f.is_some());
     }
 
     /// Takes the refusals the provider of missing names recorded since the last call.

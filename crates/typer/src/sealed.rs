@@ -28,7 +28,7 @@ pub fn enum_cases(u: &mut Universe, e: SymbolId) -> Vec<SymbolId> {
 pub fn direct_children(u: &mut Universe, s: SymbolId, classes: &[(u32, SymbolId)]) -> Vec<SymbolId> {
     let mut found: Vec<(u32, SymbolId)> = Vec::new();
     for &(start, c) in classes {
-        if c == s || !u.parents(c).into_iter().any(|p| u.class_symbol(p) == Some(s)) {
+        if !is_direct_child(u, s, c) {
             continue;
         }
         let module = u.is_module_class(c).then(|| u.source_module(c)).flatten();
@@ -37,6 +37,50 @@ pub fn direct_children(u: &mut Universe, s: SymbolId, classes: &[(u32, SymbolId)
     found.sort_by_key(|&(start, _)| start);
     let mut seen = rustc_hash::FxHashSet::default();
     found.into_iter().map(|(_, c)| c).filter(|&c| seen.insert(c)).collect()
+}
+
+/// Lists the children of sealed class `s` among `classes` as dotty's `Child` annotations name
+/// them: `direct_children`, with `s` itself, at its own definition, for anonymous and local
+/// children.
+pub fn named_children(u: &mut Universe, s: SymbolId, classes: &[(u32, SymbolId)]) -> Vec<SymbolId> {
+    let own = classes.iter().find(|&&(_, c)| c == s).map_or(0, |&(start, _)| start);
+    let mut named: Vec<(u32, SymbolId)> = Vec::new();
+    for &(start, c) in classes {
+        if !is_direct_child(u, s, c) {
+            continue;
+        }
+        named.push(match is_accessible_child(u, c, s) {
+            true => (start, u.is_module_class(c).then(|| u.source_module(c)).flatten().unwrap_or(c)),
+            false => (own, s),
+        });
+    }
+    named.sort_by_key(|&(start, _)| start);
+    let mut seen = rustc_hash::FxHashSet::default();
+    named.into_iter().map(|(_, c)| c).filter(|&c| seen.insert(c)).collect()
+}
+
+/// Whether class `c`, not `s`, has `s` as a parent.
+fn is_direct_child(u: &mut Universe, s: SymbolId, c: SymbolId) -> bool {
+    c != s && u.parents(c).into_iter().any(|p| u.class_symbol(p) == Some(s))
+}
+
+/// Whether child `c` of sealed class `parent` is neither anonymous nor local to a term the
+/// parent is not (dotty's `isInaccessibleChildOf`).
+pub fn is_accessible_child(u: &Universe, c: SymbolId, parent: SymbolId) -> bool {
+    let is_type = |s: SymbolId| u.symbol(s).kind.is_type() && u.symbol(s).kind != Kind::Package;
+    let owner = |s: SymbolId| u.symbol(s).owner;
+    let mut base = owner(parent);
+    while let Some(b) = base.filter(|&b| is_type(b)) {
+        base = owner(b);
+    }
+    let mut s = owner(c);
+    while let Some(o) = s {
+        if Some(o) == base || u.symbol(o).kind == Kind::Package {
+            return !u.symbol(c).name.starts_with(nme::ANON_CLASS);
+        }
+        s = owner(o).filter(|_| is_type(o));
+    }
+    false
 }
 
 /// Whether `owner`, where a child of `s` is defined, encloses `s` or is an object visible so.
