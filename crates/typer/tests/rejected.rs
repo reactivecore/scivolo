@@ -80,6 +80,19 @@ fn check(rejected: &[(&str, &str)], accepted: &[&str]) {
     }
 }
 
+/// Each error of a method body is reported where it is found, as dotty reports E171 at 4:5 and
+/// 5:5 for both calls `f()`, not only the first.
+#[test]
+fn every_error_of_a_body_is_reported() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "object A:\n  def f(x: Int): Int = x\n  def g: Unit =\n    f()\n    f()\n";
+    let Some(Err(Fallback::Errors(d))) = typed(text) else { panic!("{text}: not rejected") };
+    let errors: Vec<_> = d.unique().iter().map(|d| (d.id.map(|i| i.code.number()), d.offset)).collect();
+    assert_eq!(errors, [(Some(171), Some(56)), (Some(171), Some(64))]);
+}
+
 /// A type lambda alias of a match type applied to a skolem in an inferred type reduces with the
 /// skolem's type as its scrutinee, as `Tuple.Union` in `toList` on a value that is not a path
 /// (#794, `16583.scala` of dotty's `tests/pos`).
@@ -4426,6 +4439,18 @@ fn structural_methods_of_dependent_results() {
     );
 }
 
+/// A call of a structural method whose result depends on its parameter, with an argument of
+/// another type, reports only the argument's mismatch, as dotty reports only E007 at the `1`.
+#[test]
+fn structural_call_of_a_dependent_result_reports_its_argument_first() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "import scala.reflect.Selectable.reflectiveSelectable\n\
+                object O { def f(t: AnyRef { def get(x: String): x.type }) = t.get(1) }";
+    assert_eq!(outcome(text), Err(PLAIN_MISMATCH.to_owned()));
+}
+
 #[test]
 fn structural_methods_of_dependencies_through_aliases() {
     let dependent = "Structural access not allowed on method get because it has a method type with inter-parameter dependencies";
@@ -4446,9 +4471,14 @@ fn structural_methods_of_dependencies_through_aliases() {
         program("def get(y: C)(z: Int): y.S", "t.get(c)(1)"),
         program("def get(y: C)(z: y.S): Int", "t.get(c)(\"a\")"),
     ];
-    let rejected: Vec<(&str, &str)> = rejected.iter().map(|p| (p.as_str(), dependent)).collect();
     let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
-    check(&rejected, &accepted);
+    check(&[], &accepted);
+    if universe().is_none() {
+        return;
+    }
+    for p in &rejected {
+        assert_eq!(outcome(p), Err(dependent.to_owned()), "{p}");
+    }
 }
 
 #[test]

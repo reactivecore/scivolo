@@ -4,8 +4,7 @@
 //! `altImports`): each tried, the one that fits kept.
 
 use super::idents::Found;
-use super::unapply::has_errors_since;
-use super::{Pt, Typer};
+use super::{Pt, Typer, trial::Trial};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use syntax::ast::{NodeId, TName, Tree};
@@ -38,12 +37,12 @@ impl Typer<'_> {
             if self.receivers_reject(qual, alt.clone(), pt, ctx) {
                 continue;
             }
-            let reported = self.diags.items.len();
+            let trial = Trial::start(self);
             let (fit, clean, linked) = self.speculatively(|t| {
                 let call = t.preset_ext_apply(id, qual, name, alt, pt, ctx);
-                !has_errors_since(t, reported) && !t.is_error(call)
+                !trial.erred(t) && !t.is_error(call)
             });
-            self.retract_diags(reported);
+            trial.rollback(self);
             if !clean || linked {
                 return self.unsupported(id, ALTERNATIVE_OUTSIDE);
             }

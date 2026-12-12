@@ -15,7 +15,8 @@ impl Typer<'_> {
     /// Selection `id` of member `name` of `qual`, which only a term refinement of its type `pre`
     /// declares, `qual` made a `Selectable`: a method left for `structural_call`, a value
     /// `qual.selectDynamic("name").$asInstanceOf$[T]`, as `pt` expects; an error if several
-    /// refinements declare it with different parameters; `None` if none does.
+    /// refinements declare it with different parameters or a method's parameters depend on its
+    /// parameters (`structural_params`, before its arguments are typed); `None` if none does.
     pub fn structural_select(
         &mut self,
         id: NodeId,
@@ -49,6 +50,9 @@ impl Typer<'_> {
         };
         let span = self.ast.span(id);
         if method {
+            if let Err(error) = self.structural_params(info, (name, span.end_pos()), false, ctx) {
+                return Some(error);
+            }
             return Some(self.structural_method(qual, name, info, span));
         }
         let tpe = self.u.intern_type(Type::TermRef(pre, n));

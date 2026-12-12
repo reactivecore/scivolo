@@ -8,18 +8,18 @@ use syntax::diag::{Message, rewrite_notice};
 use tasty::Type;
 
 /// The refusal of a value that does not conform to the expected type and has no conversion to it.
-pub const MISMATCH: Refusal = Refusal::failed_trial("adaptation").reported_as(refusal::TYPE_MISMATCH);
+pub const MISMATCH: Refusal = Refusal::error("adaptation").reported_as(refusal::TYPE_MISMATCH);
 /// The refusal of a value that does not conform to the expected type where dotty may still
 /// conform or convert it (`Typer::mismatch_uncertain`).
 pub const UNCERTAIN_MISMATCH: Refusal = Refusal::gap("adaptation dotty may make");
-/// The refusal of a call without an argument for a parameter that has no default.
+/// The error of a call without an argument for a parameter that has no default.
 pub const MISSING_ARGUMENT: Refusal =
-    Refusal::failed_trial("missing argument").reported_as(refusal::MISSING_ARGUMENT);
-/// The refusal of a call with more positional arguments than parameters.
-pub const WRONG_ARITY: Refusal = Refusal::failed_trial("wrong arity");
-/// The refusal of arguments applied to a value that neither is a method nor has an `apply`.
+    Refusal::error("missing argument").reported_as(refusal::MISSING_ARGUMENT);
+/// The error of a call with more positional arguments than parameters.
+pub const WRONG_ARITY: Refusal = Refusal::error("wrong arity");
+/// The error of arguments applied to a value that neither is a method nor has an `apply`.
 pub const NON_METHOD: Refusal =
-    Refusal::failed_trial("application of a non-method").reported_as(refusal::NO_PARAMETERS);
+    Refusal::error("application of a non-method").reported_as(refusal::NO_PARAMETERS);
 
 /// The refusal recorded at a point and the first refusal of the code of `typeChecks` then.
 #[derive(Clone, PartialEq)]
@@ -29,18 +29,17 @@ pub struct RefusalMark {
 }
 
 impl RefusalMark {
-    /// Tells whether `self` is `earlier` or differs only by a `FailedTrial` refusal.
-    pub fn fails_only_since(&self, earlier: &RefusalMark) -> bool {
-        let failure = self.recorded.as_ref().is_some_and(Recorded::is_failed_trial);
-        self == earlier || failure && self.checked_first == earlier.checked_first
+    /// Tells whether `self` and `other` have the same first refusal of the code of `typeChecks`.
+    pub fn same_checked_first(&self, other: &RefusalMark) -> bool {
+        self.checked_first == other.checked_first
     }
 
-    /// Tells whether `self` is `earlier` or differs only by a refusal of an error dotty reports
-    /// there too (`FailedTrial` or `DottyError`).
+    /// Tells whether `self` is `earlier` or differs only by the record of an error dotty reports
+    /// there too (`Error` or `DottyError`).
     pub fn errs_only_since(&self, earlier: &RefusalMark) -> bool {
         let kind = self.recorded.as_ref().map(|r| r.kind);
-        let error = matches!(kind, Some(RefusalKind::FailedTrial | RefusalKind::DottyError));
-        self == earlier || error && self.checked_first == earlier.checked_first
+        let error = matches!(kind, Some(RefusalKind::Error | RefusalKind::DottyError));
+        self == earlier || error && self.same_checked_first(earlier)
     }
 }
 
@@ -60,12 +59,6 @@ impl Typer<'_> {
         if let Some((_, first)) = &mut self.checked_code {
             *first = mark.checked_first;
         }
-    }
-
-    /// Tells whether a refusal was recorded since `mark` other than a `FailedTrial` one: a
-    /// call tried and refused so is refused, not failed, as dotty's trial of it may succeed.
-    pub fn refused_since(&self, mark: &RefusalMark) -> bool {
-        self.unsupported != mark.recorded && self.unsupported.as_ref().is_some_and(|r| !r.is_failed_trial())
     }
 
     /// Records that `id` is outside the subset; an error tree in its place.
@@ -120,9 +113,12 @@ impl Typer<'_> {
     }
 
     /// Records that the construct at `span` is outside the subset, an implicit attempt's refusal
-    /// with the construct that attempt met.
+    /// with the construct that attempt met; reports the error of an `Error` record at once.
     pub fn unsupported_at(&mut self, span: Span, what: impl Into<Refusal>) {
         let what = what.into();
+        if let Some(error) = what.error.filter(|_| what.kind == RefusalKind::Error) {
+            self.report_dotty_error(span, error);
+        }
         self.record_refusal(span, |undone| Recorded::with_undone(span, what, undone));
     }
 

@@ -3,7 +3,7 @@
 //! The arguments of a call of one method typed against their parameter types before they are
 //! adapted to them, kept if the call fails (dotty's `FunProto.typedArg` with `cacheTypedArg`).
 
-use super::super::{Pt, Typer};
+use super::super::{Pt, Typer, trial::Trial};
 use super::mark::TyperMark;
 use super::trial::{CallTrial, TrialArgs};
 use crate::constraint::attempt::Attempt;
@@ -81,7 +81,7 @@ impl Typer<'_> {
         formal: TypeId,
         ctx: Ctx,
     ) -> TNodeId {
-        let before = self.arg_reports();
+        let before = Trial::start(self);
         let arg = self.unadapted_arg_against((proto, i), (a, pre), formal, ctx);
         self.note_typed_arg((proto, a), before);
         arg

@@ -5,14 +5,7 @@
 //! arguments in `FunProto`).
 
 use super::super::implicits::is_plain_arg;
-use super::super::{Recorded, Typer};
-use syntax::diag::Level;
-
-/// The reports before an argument is typed: the number of diagnostics and the refusal.
-pub struct ArgReports {
-    diags: usize,
-    unsupported: Option<Recorded>,
-}
+use super::super::{Typer, trial::Trial};
 
 /// How an argument fared when typed against its parameter type.
 #[derive(Clone, Copy)]
@@ -25,22 +18,14 @@ pub enum ArgOutcome {
 }
 
 impl Typer<'_> {
-    /// Records the reports before an argument is typed against its parameter type.
-    pub fn arg_reports(&self) -> ArgReports {
-        ArgReports { diags: self.diags.items.len(), unsupported: self.unsupported.clone() }
-    }
-
     /// Records how argument `a` of `proto`, typed against its parameter type since `before`,
     /// fared: an error or refusal reported since makes it erroneous. Records nothing unless a
     /// trial of the call to `proto` is open.
-    pub fn note_typed_arg(&mut self, (proto, a): (usize, syntax::ast::NodeId), before: ArgReports) {
+    pub fn note_typed_arg(&mut self, (proto, a): (usize, syntax::ast::NodeId), before: Trial) {
         if !self.late_views.trials.contains_key(&proto) {
             return;
         }
-        let errors = self.diags.items[before.diags.min(self.diags.items.len())..]
-            .iter()
-            .any(|d| d.level == Level::Error);
-        let outcome = match errors || self.unsupported != before.unsupported {
+        let outcome = match before.failed(self) {
             true => ArgOutcome::Erroneous,
             false => ArgOutcome::Clean,
         };

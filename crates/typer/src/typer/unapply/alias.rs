@@ -4,10 +4,9 @@
 //! Extractors named by a type alias of a class, as `Block(stats, expr)` for
 //! `type Block = Trees.Block[Int]` (dotty's `followTypeAlias` in `typedUnApply`).
 
-use super::super::Typer;
 use super::super::refusal::Refusal;
+use super::super::{Typer, trial::Trial};
 use super::UnapplyPattern;
-use super::fun::has_errors_since;
 use crate::ctx::Mode;
 use syntax::ast::{NodeId, TName, Tree};
 use tasty::tags::OPAQUE;
@@ -30,13 +29,13 @@ impl UnapplyPattern {
         t.ast.with_span(renamed, span);
 
         let ctx = self.ctx.with_mode(Mode::NONE);
-        let reported = t.diags.items.len();
+        let trial = Trial::start(t);
         let (tpe, clean, _) = t.speculatively(|t| {
             let typed = t.typed_type(renamed, ctx);
             t.tpd.tpe(typed)
         });
-        let errors = has_errors_since(t, reported);
-        t.retract_diags(reported);
+        let errors = trial.erred(t);
+        trial.rollback(t);
         if !clean {
             return Err(Refusal::gap("extractor type alias outside the subset"));
         }

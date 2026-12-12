@@ -85,6 +85,8 @@ pub struct Diagnostic {
     pub logged: (Offset, Offset),
     /// The phase of dotty that reports it.
     pub phase: Phase,
+    /// Whether it reports the error of a refusal of the typer, taken back with a failed trial.
+    pub for_refusal: bool,
 }
 
 /// The phases of dotty in which its reporter receives diagnostics, in their order.
@@ -157,8 +159,9 @@ impl Diagnostics {
         incomplete: bool,
     ) {
         let Message { text: message, id } = m;
-        let (logged, phase) = ((start, end), Phase::Typer);
-        self.items.push(Diagnostic { level, start, end, offset, message, id, incomplete, logged, phase });
+        let (logged, phase, for_refusal) = ((start, end), Phase::Typer, false);
+        let d = Diagnostic { level, start, end, offset, message, id, incomplete, logged, phase, for_refusal };
+        self.items.push(d);
     }
 
     /// Orders the diagnostics by the phase that reports them, keeping the order within a phase.
