@@ -109,7 +109,7 @@ impl World {
             }
         }
         let file = self.files.len() as u32;
-        self.files.push(File { data: std::borrow::Cow::Borrowed(data), caches, table: None });
+        self.files.push(File { data: std::borrow::Cow::Borrowed(data), caches, table: None, library: true });
         for (g, offset, defn, in_library) in replacements {
             if !in_library {
                 self.members(top)?;
@@ -144,8 +144,8 @@ mod tests {
             }
         }
         for (top, sig) in ADDED.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once(' ')) {
-            let (data, _) =
-                library.find(top).unwrap_or_else(|| panic!("overlay/added.txt: no library class {top}"));
+            let data =
+                library.find(top).unwrap_or_else(|| panic!("overlay/added.txt: no library class {top}")).data;
             let table = crate::member_table::build(&data, top).expect("a member table");
             let table = crate::member_table::Table(Box::leak(table.into_boxed_slice()));
             assert!(table.find(sig).is_none(), "overlay/added.txt: {top} {sig} is in the library");

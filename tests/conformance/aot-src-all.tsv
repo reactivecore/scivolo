@@ -57,7 +57,8 @@ aliasextractors	passed
 andarray	passed		
 andjoint	passed		
 andrefined	passed		
-anonlocalobj	passed		
+anonlocalobj	passed
+anonouterread	passed
 apps	passed		
 argclauses	passed		
 arith	passed		
@@ -235,7 +236,8 @@ negzeroarrays	passed
 nested	passed		
 nestedanonouter	passed		
 nestedinterp	passed		
-nestedlocals	passed		
+nestedlocalreads	passed
+nestedlocals	passed
 nestedmirrors	passed		
 nestedobjects	passed		
 nestedobjlambda	passed		
@@ -278,7 +280,8 @@ polyfromproduct	passed
 polyfunctions	passed		
 positionsnames	passed		
 positionsscopes	passed		
-primitivecasts	passed		
+primitivecasts	passed
+primnullcast	passed
 privategetters	passed		
 privatemembers	passed		
 privatetraits	passed		

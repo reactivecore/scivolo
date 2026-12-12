@@ -5,10 +5,10 @@ use crate::inlining::Lent;
 use crate::pickle::Pickled;
 use crate::sbt::{Dependencies, ExtractApi, ExtractDependencies};
 use crate::tpd::TNodeId;
-use crate::{Fallback, Recorded, Typed, Units};
+use crate::{Fallback, Typed, Units};
 use crate::{SourceFiles, Typer};
 use syntax::ast::Span;
-use syntax::diag::{Diagnostic, Diagnostics, Level, Phase};
+use syntax::diag::{Diagnostics, Phase};
 
 /// Adds the synthetic members of the classes of typed unit `root` of files `SourceFiles` (dotty's
 /// `SyntheticMembers` as PostTyper runs it), on Scala.js also the exporters of `PrepJSInterop`
@@ -67,9 +67,10 @@ impl Units {
         }
         typer.report_post_typer_errors(typed_diags);
         let expanding = self.refused.len();
+        let own_suspensions = self.suspend_own_files(expanding);
         let expanded = (!self.typer_only).then(|| self.expand(&mut typer, (typed, files), &mut pickles));
         typer.report_post_typer_errors(typed_diags);
-        typer.report_refchecks_errors();
+        typer.report_refchecks_errors(!self.refused.is_empty());
         if let Some(root) = self.kept_root(&mut typer, typed, files) {
             typer.check_macro_annotated();
             typer.check_forward_refs(root);
@@ -84,6 +85,10 @@ impl Units {
         if self.errors_first && typer.diags.has_errors() {
             return Err(Fallback::Errors(typer.diags));
         }
+        let (root, suspended) = match own_suspensions {
+            true => self.without_suspended(&mut typer, typed, files),
+            false => (typed, Vec::new()),
+        };
         if let Some(first) = self.refused.first().cloned() {
             if typer.diags.has_errors() {
                 self.errors = typer.diags;
@@ -103,8 +108,18 @@ impl Units {
         let late_refusal = late.map(|r| (r.at, r.text));
         let dependencies = expanded.unwrap_or_default();
         let (export_diags, semanticdb) = (self.export_diags.take(), std::mem::take(&mut self.occurrences));
-        let (tpd, root) = (typer.tpd, typed);
-        Ok(Typed { tpd, root, diags, pickles, dependencies, semanticdb, late_refusal, export_diags })
+        let tpd = typer.tpd;
+        Ok(Typed {
+            tpd,
+            root,
+            diags,
+            pickles,
+            dependencies,
+            semanticdb,
+            late_refusal,
+            export_diags,
+            suspended,
+        })
     }
 
     /// Flattens the spreads of the files `at.1` of unit `at.0` not refused, adds their synthetic
@@ -130,27 +145,19 @@ impl Units {
             self.occurrences = crate::semanticdb::extract(typer, &kept);
         }
         typer.quote_bodies.iter().for_each(|&body| typer.tpd.keep_typer_templates(body));
-        if let Some(root) = self.kept_root(typer, typed, files) {
-            let lent = (&mut *typer.u, &mut typer.tpd, &mut *typer.names, &mut *typer.fresh);
-            match self.synthetic_members.map_or(Ok(None), |add| add(lent, root, &typer.files)) {
-                Ok(diags) => self.export_diags = diags,
-                Err((at, what)) => {
-                    typer.unsupported_text_at(at, what);
-                    self.note(typer);
-                }
-            }
-        }
+        self.add_synthetic_members(typer, typed, files);
         if let Err((at, what)) = typer.record_quote_child_annotations() {
             typer.unsupported_at(at, what);
             self.note(typer);
         }
         let mut apis = Vec::new();
-        if let Some(kept) = self.kept_files(typer, files) {
+        let pickled = self.kept_files(typer, files);
+        if let Some(kept) = &pickled {
             let start = crate::timings::Started::now();
-            self.pickle_files(typer, &kept, out);
+            self.pickle_files(typer, kept, out);
             self.timings.add(crate::timings::Stage::Pickling, start);
             if deps.is_some() {
-                apis = ExtractApi::default().run(typer, &kept);
+                apis = ExtractApi::default().run(typer, kept);
             }
         }
         if let Some(root) = self.kept_root(typer, typed, files) {
@@ -165,38 +172,32 @@ impl Units {
             self.note(typer);
             self.refused.extend(refusals);
         }
-        if let (Some(deps), Some(kept)) = (&mut deps, self.kept_files(typer, files)) {
+        let kept = self.kept_files(typer, files);
+        if let (Some(pickled), Some(kept)) = (&pickled, &kept) {
+            let left_out: Vec<TNodeId> = pickled.iter().copied().filter(|f| !kept.contains(f)).collect();
+            self.forget_left_out(typer, &left_out, (out, &mut apis), deps.as_mut());
+        }
+        if let (Some(deps), Some(kept)) = (&mut deps, kept) {
             deps.inlined(typer, &kept);
         }
         deps.map(|d| Dependencies { apis, ..d.finish(typer) }).unwrap_or_default()
     }
 
+    /// Adds the synthetic members of the files of unit `typed` among `files` no refusal lies in.
+    fn add_synthetic_members(&mut self, typer: &mut Typer, typed: TNodeId, files: &[TNodeId]) {
+        let Some(root) = self.kept_root(typer, typed, files) else { return };
+        let lent = (&mut *typer.u, &mut typer.tpd, &mut *typer.names, &mut *typer.fresh);
+        match self.synthetic_members.map_or(Ok(None), |add| add(lent, root, &typer.files)) {
+            Ok(diags) => self.export_diags = diags,
+            Err((at, what)) => {
+                typer.unsupported_text_at(at, what);
+                self.note(typer);
+            }
+        }
+    }
+
     /// Moves the typer's refusals into `refused`.
     fn note(&mut self, typer: &mut Typer) {
         self.refused.extend(typer.take_refusals());
-    }
-
-    /// The top-level trees among `files` of the files no refusal or type error lies in, none if a
-    /// refusal or type error lies in no file, or there is no such file.
-    fn kept_files(&self, typer: &Typer, files: &[TNodeId]) -> Option<Vec<TNodeId>> {
-        let in_file = |&Recorded { at, .. }: &Recorded| {
-            (at.exists() && !at.is_in_other_source()).then(|| typer.file_of(at))
-        };
-        let mut refused = self.refused.iter().map(in_file).collect::<Option<Vec<usize>>>()?;
-        let errors = typer.diags.items.iter().filter(|d| d.level == Level::Error);
-        let error_file = |d: &Diagnostic| d.offset.map(|o| typer.files.file_at(o));
-        refused.extend(errors.map(error_file).collect::<Option<Vec<usize>>>()?);
-        let kept: Vec<TNodeId> =
-            files.iter().copied().filter(|&f| !refused.contains(&typer.file_of(typer.tpd.span(f)))).collect();
-        (!kept.is_empty()).then_some(kept)
-    }
-
-    /// `typed` if no refusal lies in its files `files`, else a package clause of the kept ones.
-    fn kept_root(&self, typer: &mut Typer, typed: TNodeId, files: &[TNodeId]) -> Option<TNodeId> {
-        let kept = self.kept_files(typer, files)?;
-        Some(match kept.len() == files.len() {
-            true => typed,
-            false => root_package(typer, &kept),
-        })
     }
 }

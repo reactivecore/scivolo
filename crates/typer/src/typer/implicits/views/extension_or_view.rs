@@ -6,7 +6,7 @@
 use super::super::super::late_views::trial::CallTrial;
 use super::super::super::overloads::NO_APPLICABLE;
 use super::super::super::report::MISMATCH;
-use super::super::super::{Pt, Typer};
+use super::super::super::{Pt, Typer, trial::Trial};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use syntax::ast::{NodeId, TName};
@@ -36,17 +36,13 @@ impl Typer<'_> {
             Pt::Fun(proto) => Some((CallTrial::start_keeping_args(self, proto), proto)),
             _ => None,
         };
-        let before = self.refusal_mark();
-        let (attempt, dictionary, diags) =
-            (self.constraint.attempt(), self.history.snapshot(), self.diags.items.len());
+        let (reports, attempt, dictionary) =
+            (Trial::start(self), self.constraint.attempt(), self.history.snapshot());
         let call = self.extension_select(id, qual, name, pt, ctx);
-        let overloaded = self.unsupported.as_ref().is_some_and(|r| r.is(NO_APPLICABLE));
-        let mismatched = self.unsupported.as_ref().is_some_and(|r| r.is(MISMATCH));
+        let overloaded = reports.recorded_as(self, NO_APPLICABLE);
+        let mismatched = reports.recorded_as(self, MISMATCH);
         let applied = trial.is_some();
-        if self.unsupported == before.recorded
-            || !(overloaded || mismatched)
-            || !(applied || matches!(pt, Pt::Type(_)))
-        {
+        if !(overloaded || mismatched) || !(applied || matches!(pt, Pt::Type(_))) {
             if let Some((trial, proto)) = trial {
                 trial.succeed(self, proto);
             }
@@ -56,24 +52,23 @@ impl Typer<'_> {
         match trial {
             Some((trial, proto)) => trial.undo(self, proto),
             None => {
-                self.restore_refusals(before.clone());
+                reports.rollback(self);
                 self.constraint.abandon(attempt);
-                self.history.restore(dictionary.clone());
-                self.diags.items.truncate(diags);
+                self.history.restore(dictionary);
             }
         }
         let text = self.text(name.name).to_owned();
         if applied && !overloaded && !self.extensions_reject(qual, &text, pt, ctx) {
             return self.extension_select(id, qual, name, pt, ctx);
         }
-        let (attempt, viewing) = (self.constraint.attempt(), self.history.snapshot());
+        let (viewing, attempt, dictionary) =
+            (Trial::start(self), self.constraint.attempt(), self.history.snapshot());
         match self.view_select(id, qual, name, pt, ctx) {
-            Ok(Some(viewed)) if self.unsupported == before.recorded => viewed,
+            Ok(Some(viewed)) if !viewing.failed(self) => viewed,
             _ => {
-                self.restore_refusals(before);
+                viewing.rollback(self);
                 self.constraint.abandon(attempt);
-                self.history.restore(viewing);
-                self.diags.items.truncate(diags);
+                self.history.restore(dictionary);
                 self.extension_select(id, qual, name, pt, ctx)
             }
         }

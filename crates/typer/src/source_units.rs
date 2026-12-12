@@ -2,6 +2,7 @@
 
 use crate::ctx::Ctx;
 use crate::inlining::Macros;
+use crate::suspended_files::suspends;
 use crate::timings::{Stage, Started};
 use crate::{Fallback, Recorded, Typed, Typer, Units, finish, typer};
 use syntax::ast::{Ast, NodeId, Span, Tree};
@@ -91,10 +92,13 @@ impl Units {
 
         let start = Started::now();
         let mut typed = Vec::new();
+        self.own_file_suspensions = 0;
         for (file, roots) in file_roots.iter().enumerate() {
             typer.enter_file(file);
             typed.extend(roots.iter().map(|&r| typer.typed(r, typer::Pt::Any, ctx)));
-            self.refused.extend(typer.take_refusals());
+            let refusals = typer.take_refusals();
+            self.own_file_suspensions += refusals.iter().filter(|r| suspends(&typer, r, file)).count();
+            self.refused.extend(refusals);
         }
         typer.typed_java_source_annotations(ctx);
         typer.check_java_source_bounds();

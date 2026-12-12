@@ -41,7 +41,7 @@ impl Typer<'_> {
         if !self.late_views.failed.contains(&id) {
             let trial = CallTrial::start_keeping_args(self, proto);
             let chosen = self.choose_reference(id, (syms, Some(prefix)), pt, ctx);
-            let failed = chosen.as_ref().is_err_and(|e| e.what.kind == RefusalKind::FailedTrial);
+            let failed = chosen.as_ref().is_err_and(|e| e.what.kind == RefusalKind::Error);
             if !failed || trial.refused(self) {
                 trial.succeed(self, proto);
                 self.late_views.deferred.extend(chosen.is_ok().then_some((id, d)));

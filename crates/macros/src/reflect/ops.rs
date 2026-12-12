@@ -21,7 +21,7 @@ macro_rules! ops {
                 if let Some(answer) = self.on_class_term_ref(op, args) {
                     return answer;
                 }
-                let mut args = Args::new(args, text);
+                let mut args = Args::new(args, text, super::stubs::ANSWERED.contains(&op));
                 let mut out = (Vec::new(), None);
                 match op {
                     $($op => {

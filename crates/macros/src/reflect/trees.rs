@@ -36,20 +36,24 @@ impl Host {
         self.show_code(t, TreePrinter::Structure)
     }
 
-    /// `Tree.changeOwner(owner)` of `e` with the trees filling the holes under it, transitively,
-    /// as dotty sees a quote with its holes spliced in.
+    /// `Tree.changeOwner(owner)` of `e`, as dotty sees a quote with its holes spliced in: the
+    /// definitions of `e` get `owner`, and so do the copies of the trees filling the holes under
+    /// it but not under its definitions, the fillings themselves left as they are for their other
+    /// splices (dotty's `changeNonLocalOwners` copies them).
     pub fn change_owner(&mut self, e: Expr, owner: SymbolId) -> Expr {
         let fills: HashMap<TNodeId, TNodeId> =
             self.hole_fills().into_iter().filter_map(|(hole, fill)| Some((hole, fill?))).collect();
-        let (mut trees, mut todo) = (vec![e.tree], vec![e.tree]);
+        let mut todo = vec![e.tree];
         while let Some(n) = todo.pop() {
-            if let Some(&fill) = fills.get(&n).filter(|f| !trees.contains(f)) {
-                trees.push(fill);
-                todo.push(fill);
+            if fills.contains_key(&n) {
+                self.made.reowned.insert(n, owner);
             }
-            todo.extend(self.tpd.children(n));
+            let defines = matches!(self.tpd.tree(n), T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. });
+            if !defines {
+                todo.extend(self.tpd.children(n));
+            }
         }
-        self.reflect().change_owner(&trees, owner);
+        self.reflect().change_owner(&[e.tree], owner);
         e
     }
 

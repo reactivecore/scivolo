@@ -14,8 +14,6 @@ mod seq_patterns;
 mod transparent;
 mod type_args;
 
-pub use fun::has_errors_since;
-
 use super::refusal::Refusal;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};

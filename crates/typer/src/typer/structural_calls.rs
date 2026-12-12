@@ -44,7 +44,7 @@ impl Typer<'_> {
         }
         let T::Select { qualifier: qual, name } = *self.tpd.tree(f) else { return tree };
         let span = self.tpd.span(tree);
-        let params = match self.structural_params(self.tpd.tpe(f), (name, span), ctx) {
+        let params = match self.structural_params(self.tpd.tpe(f), (name, span), true, ctx) {
             Ok(params) => params,
             Err(error) => return error,
         };
@@ -83,13 +83,15 @@ impl Typer<'_> {
     }
 
     /// Flattens the parameter types of all clauses of structural method `name` of type `method`
-    /// called at `span`; an error tree if a parameter is repeated, or if a parameter or the result
-    /// refers to a parameter, as `def get(x: String): x.type`, but not through an alias, as
-    /// `def get(y: C): y.S` of `class C { type S = String }` (dotty's `isDependentMethod`).
-    fn structural_params(
+    /// called at `span`; an error tree if a parameter is repeated, or if a parameter or, with
+    /// `result`, the result refers to a parameter, as `def get(x: String): x.type`, but not
+    /// through an alias, as `def get(y: C): y.S` of `class C { type S = String }` (dotty's
+    /// `isDependentMethod`).
+    pub fn structural_params(
         &mut self,
         mut method: TypeId,
         (name, span): (TName, Span),
+        result: bool,
         ctx: Ctx,
     ) -> Result<Vec<TypeId>, TNodeId> {
         let (mut params, mut clauses) = (Vec::new(), Vec::new());
@@ -109,7 +111,7 @@ impl Typer<'_> {
             method = result;
         }
 
-        if self.without_deps(method, &clauses, ctx).is_none() {
+        if result && self.without_deps(method, &clauses, ctx).is_none() {
             return Err(self.dependent_structural(name, span));
         }
         Ok(params)

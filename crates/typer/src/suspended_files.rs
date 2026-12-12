@@ -1,0 +1,88 @@
+//! Files of a unit suspended for the macros of the run they call, left out while the others
+//! compile, as dotty's run goes on without its suspended units.
+
+use crate::finish::root_package;
+use crate::pickle::Pickled;
+use crate::sbt::{ClassHashes, ExtractDependencies};
+use crate::tpd::{TNodeId, Tree};
+use crate::typer::RefusalKind;
+use crate::{Recorded, Typer, Units};
+use rustc_hash::FxHashSet;
+use tasty::SymbolId;
+
+/// Determines whether `r`, recorded while file `file` was typed, suspends that file.
+pub fn suspends(typer: &Typer, r: &Recorded, file: usize) -> bool {
+    is_suspension(r) && typer.file_of(r.at) == file
+}
+
+/// Determines whether `r` suspends the file it lies in.
+fn is_suspension(r: &Recorded) -> bool {
+    r.kind == RefusalKind::Suspended && r.at.exists() && !r.at.is_in_other_source()
+}
+
+impl Units {
+    /// Determines whether the first `typed` refusals each suspend the file that was being typed
+    /// when it was recorded: a file suspended while another one was typed may have left a
+    /// definition the other uses without its type.
+    pub fn suspend_own_files(&self, typed: usize) -> bool {
+        self.refused[..typed].iter().all(is_suspension) && typed == self.own_file_suspensions
+    }
+
+    /// Takes the refusals out of `refused` if `keeps_suspended` is set and each of them suspends
+    /// a file, there are no type errors and some file of `files` is left; with the package clause
+    /// of the files left of unit `typed`. Else `typed` and none.
+    pub fn without_suspended(
+        &mut self,
+        typer: &mut Typer,
+        typed: TNodeId,
+        files: &[TNodeId],
+    ) -> (TNodeId, Vec<Recorded>) {
+        let only_suspended = self.refused.iter().all(is_suspension);
+        if !self.keeps_suspended || self.refused.is_empty() || !only_suspended || typer.diags.has_errors() {
+            return (typed, Vec::new());
+        }
+        let Some(kept) = self.kept_files(typer, files) else { return (typed, Vec::new()) };
+        (root_package(typer, &kept), std::mem::take(&mut self.refused))
+    }
+
+    /// Forgets what pickling and the extraction of the dependencies and SemanticDB occurrences
+    /// learnt of files `left_out`, suspended after it: their classes' TASTy in `out.0`, their API
+    /// hashes in `out.1`, what they depend on and their occurrences.
+    pub fn forget_left_out(
+        &mut self,
+        typer: &Typer,
+        left_out: &[TNodeId],
+        (pickles, apis): (&mut Vec<Pickled>, &mut Vec<ClassHashes>),
+        deps: Option<&mut ExtractDependencies>,
+    ) {
+        if left_out.is_empty() {
+            return;
+        }
+        let classes = classes_in(typer, left_out);
+        pickles.retain(|p| !classes.contains(&p.class));
+        crate::sbt::forget_apis(typer.u, apis, &classes);
+        if let Some(deps) = deps {
+            deps.forget(&classes);
+        }
+        let sources = &typer.files.sources;
+        let file_name = |&f: &TNodeId| sources.get(typer.file_of(typer.tpd.span(f))).map(|(s, _)| &s.name);
+        let names: Vec<&String> = left_out.iter().filter_map(file_name).collect();
+        self.occurrences.retain(|o| !names.contains(&&o.file));
+    }
+}
+
+/// Collects the classes, traits and objects defined in trees `trees`.
+fn classes_in(typer: &Typer, trees: &[TNodeId]) -> FxHashSet<SymbolId> {
+    let tpd = &typer.tpd;
+    let mut classes = FxHashSet::default();
+    let mut todo = trees.to_vec();
+    while let Some(t) = todo.pop() {
+        if let (Tree::TypeDef { rhs, .. }, Some(s)) = (tpd.tree(t), tpd.sym(t))
+            && matches!(tpd.tree(*rhs), Tree::Template { .. })
+        {
+            classes.insert(s);
+        }
+        todo.extend(tpd.children(t).iter());
+    }
+    classes
+}

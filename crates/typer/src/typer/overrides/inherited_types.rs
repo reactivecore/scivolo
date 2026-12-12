@@ -56,24 +56,30 @@ fn independent(t: &mut Typer<'_>, a: SymbolId, b: SymbolId) -> bool {
 }
 
 impl OverrideChecks {
-    /// Whether the class inherits type members of the same name from two base classes, neither
-    /// deriving from the other nor both from one parent, of different kinds or whose bounds have
-    /// an empty intersection, as `type Env = R` and `type Env <: AnyRef` for an unbounded `R`.
-    pub fn incompatible_inherited_types(&self, t: &mut Typer<'_>) -> bool {
+    /// The first two type members of the same name the class inherits from two base classes,
+    /// neither deriving from the other nor both from one parent, of different kinds or whose
+    /// bounds have an empty intersection, as `type Env = R` and `type Env <: AnyRef` for an
+    /// unbounded `R`; the one of the nearer base class first.
+    pub fn incompatible_inherited_types(&self, t: &mut Typer<'_>) -> Option<(SymbolId, SymbolId)> {
         let own: FxHashSet<String> =
             t.u.symbol(self.cls).decls.iter().map(|&d| t.u.symbol(d).name.clone()).collect();
         let mut by_name: FxHashMap<String, Vec<SymbolId>> = FxHashMap::default();
+        let mut names = Vec::new();
         for &b in &self.bases {
             for &d in &t.u.symbol(b).decls {
                 let s = t.u.symbol(d);
                 if s.kind == Kind::Type && !s.is_private() && !own.contains(&s.name) {
-                    by_name.entry(s.name.clone()).or_default().push(d);
+                    let named = by_name.entry(s.name.clone()).or_default();
+                    if named.is_empty() {
+                        names.push(s.name.clone());
+                    }
+                    named.push(d);
                 }
             }
         }
         let parents: Vec<SymbolId> =
             t.u.parents(self.cls).into_iter().filter_map(|p| t.u.class_symbol(p)).collect();
-        for members in by_name.values().filter(|m| m.len() > 1) {
+        for members in names.iter().map(|n| &by_name[n]).filter(|m| m.len() > 1) {
             let via: Vec<Vec<bool>> = members.iter().map(|&m| inherited_via(t, &parents, m)).collect();
             for (k, &a) in members.iter().enumerate() {
                 for (l, &b) in members.iter().enumerate().skip(k + 1) {
@@ -82,13 +88,13 @@ impl OverrideChecks {
                         t.complete(a);
                         t.complete(b);
                         if !self.bounds_intersect(t, a, b) {
-                            return true;
+                            return Some((a, b));
                         }
                     }
                 }
             }
         }
-        false
+        None
     }
 
     /// Whether the bounds of type members `a` and `b`, seen from the class's `this` or else from

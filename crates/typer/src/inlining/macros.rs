@@ -118,6 +118,8 @@ pub struct Expanded {
     pub found: Vec<TNodeId>,
     /// The annotations of the classes it made (`Symbol.newClass(.., clsAnnotations = ..)`).
     pub annotations: Annotations,
+    /// The owners `Tree.changeOwner` gave the copies of the holes it reached, by placeholder.
+    pub reowned: Vec<(TNodeId, SymbolId)>,
 }
 
 /// The errors and warnings a macro reported (`quotes.reflect.report`), with their spans.

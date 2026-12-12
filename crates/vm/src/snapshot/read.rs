@@ -104,7 +104,19 @@ impl Vm {
         }
         let field_order = fields.iter().map(|f| f.0).collect();
         let fields: FxHashMap<_, _> = fields.into_iter().collect();
-        Ok(Class { name, kind, parent, traits, ancestors, fields, field_order, size, array_elem, rtti })
+        Ok(Class {
+            name,
+            kind,
+            parent,
+            traits,
+            ancestors,
+            fields,
+            field_order,
+            size,
+            array_elem,
+            rtti,
+            instantiated: true,
+        })
     }
 
     /// The value in this process of what `target` names.

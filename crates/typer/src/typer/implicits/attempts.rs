@@ -1,9 +1,9 @@
 //! Implicit searches and candidates tried speculatively: the constraint, the recorded fallback
 //! and the dictionary of by-name implicits restored afterwards.
 
-use super::super::Typer;
 use super::super::refusal::Refusal;
 use super::super::report::RefusalMark;
+use super::super::{Typer, trial::Trial};
 use super::candidates::Candidate;
 use super::history::STALE;
 use super::misfits::OTHER_TYPE;
@@ -61,16 +61,17 @@ impl Typer<'_> {
         }
     }
 
-    /// The result of `f` run with the constraint, the recorded fallback and the dictionary
-    /// restored afterwards; whether it recorded no fallback, and whether it changed the dictionary.
+    /// The result of `f` run with the constraint, the recorded fallback, the dictionary and the
+    /// errors reported for refusals restored afterwards; whether it recorded no fallback, and
+    /// whether it changed the dictionary.
     pub fn speculatively<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> (T, bool, bool) {
-        let (before, unsupported) = (self.constraint.attempt(), self.refusal_mark());
-        let dictionary = self.history.snapshot();
+        let (before, trial, dictionary) =
+            (self.constraint.attempt(), Trial::start(self), self.history.snapshot());
         let result = f(self);
-        let clean = self.unsupported == unsupported.recorded;
+        let clean = !trial.recorded(self);
         let linked = self.history.changed(&dictionary);
         self.constraint.abandon(before);
-        self.restore_unsupported(unsupported);
+        trial.rollback_attempt(self);
         self.history.restore(dictionary);
         (result, clean, linked)
     }
@@ -102,11 +103,9 @@ impl ImplicitSearch {
     pub fn best_first(&self, t: &mut Typer<'_>, group: &[Candidate]) -> Result<BestFirst, Refusal> {
         let Some(best) = most_specific(t, group, self.ctx) else { return Ok(BestFirst::Skipped) };
         complete_candidate(t, best)?;
-        let (before, unsupported) = (t.constraint.attempt(), t.refusal_mark());
-        let dictionary = t.history.snapshot();
+        let (before, trial, dictionary) = (t.constraint.attempt(), Trial::start(t), t.history.snapshot());
         let result = self.tried(t, best, false);
-        let clean = t.unsupported == unsupported.recorded;
-        let linked = t.history.changed(&dictionary);
+        let (clean, linked) = (!trial.recorded(t), t.history.changed(&dictionary));
         let outcome = match result {
             _ if !clean => Err(CANDIDATE_OUTSIDE),
             Ok(tree) if !linked || group.len() == 1 => return Ok(BestFirst::Found(tree)),
@@ -116,7 +115,7 @@ impl ImplicitSearch {
             Err(r) => Err(r),
         };
         t.constraint.abandon(before);
-        t.restore_unsupported(unsupported);
+        trial.rollback_attempt(t);
         t.history.restore(dictionary);
         outcome
     }
@@ -126,11 +125,9 @@ impl ImplicitSearch {
     pub fn first_fitting(&self, t: &mut Typer<'_>, group: &[Candidate]) -> Result<Option<TNodeId>, Refusal> {
         for &c in group {
             complete_candidate(t, c)?;
-            let (before, unsupported) = (t.constraint.attempt(), t.refusal_mark());
-            let dictionary = t.history.snapshot();
+            let (before, trial, dictionary) = (t.constraint.attempt(), Trial::start(t), t.history.snapshot());
             let result = self.tried(t, c, false);
-            let clean = t.unsupported == unsupported.recorded;
-            let linked = t.history.changed(&dictionary);
+            let (clean, linked) = (!trial.recorded(t), t.history.changed(&dictionary));
             let outcome = match result {
                 _ if !clean => Err(CANDIDATE_OUTSIDE),
                 Ok(tree) => return Ok(Some(tree)),
@@ -139,7 +136,7 @@ impl ImplicitSearch {
                 Err(r) => Err(r),
             };
             t.constraint.abandon(before);
-            t.restore_unsupported(unsupported);
+            trial.rollback_attempt(t);
             t.history.restore(dictionary);
             outcome?;
         }

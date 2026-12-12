@@ -142,23 +142,39 @@ impl Classpath {
         })
     }
 
-    /// The bytes of the file defining `top`, e.g. `scala.Predef$` → `scala/Predef$.nir`, from
-    /// the roots, else from the provider of missing names.
-    pub fn find(&mut self, top: &str) -> Option<(Cow<'static, [u8]>, Option<Table>)> {
+    /// Finds the file defining `top`, e.g. `scala.Predef$` → `scala/Predef$.nir`, in the roots,
+    /// else from the provider of missing names.
+    pub fn find(&mut self, top: &str) -> Option<Found> {
         let rel = format!("{}.nir", top.replace('.', "/"));
         if let Some(data) = self.read_ahead.remove(&rel) {
-            return Some((Cow::Owned(data), None));
+            return Some(Found { data: Cow::Owned(data), table: None, library: false });
         }
+        let own = self.own;
         keep_errno(|| {
-            let found = self.roots.iter_mut().find_map(|root| match root {
-                Root::Image(image) => {
-                    image.find(&rel).map(|(data, table)| (Cow::Borrowed(data), table.map(Table)))
-                }
-                root => read(root, &rel).map(|data| (Cow::Owned(data), None)),
+            let found = self.roots.iter_mut().enumerate().find_map(|(i, root)| {
+                let (data, table) = match root {
+                    Root::Image(image) => {
+                        image.find(&rel).map(|(data, table)| (Cow::Borrowed(data), table.map(Table)))?
+                    }
+                    root => (Cow::Owned(read(root, &rel)?), None),
+                };
+                Some(Found { data, table, library: i >= own })
             });
-            found.or_else(|| Some((Cow::Owned(self.missing.as_mut()?.nir(top)?), None)))
+            if found.is_some() {
+                return found;
+            }
+            let data = Cow::Owned(self.missing.as_mut()?.nir(top)?);
+            Some(Found { data, table: None, library: false })
         })
     }
+}
+
+/// The file defining a top-level name: its bytes, its member table if it has one, and whether
+/// it is the library's rather than of a root before it or of the provider of missing names.
+pub struct Found {
+    pub data: Cow<'static, [u8]>,
+    pub table: Option<Table>,
+    pub library: bool,
 }
 
 /// `f`, leaving C's `errno` as it was.

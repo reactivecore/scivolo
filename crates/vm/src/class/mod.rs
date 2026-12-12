@@ -35,6 +35,9 @@ pub struct Class {
     pub size: u32,
     pub array_elem: Option<u32>,
     pub rtti: usize,
+    /// Whether an instance was allocated in the collected heap (`Vm::alloc_object`), or may
+    /// have been (restored from a snapshot).
+    pub instantiated: bool,
 }
 
 struct InstanceLayout {
@@ -103,6 +106,7 @@ impl Vm {
             size,
             array_elem,
             rtti: 0,
+            instantiated: false,
         });
         self.classes.by_name.insert(name, id);
         self.init_rtti(id)?;

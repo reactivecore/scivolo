@@ -6,7 +6,7 @@
 use super::super::{Refusal, Typer, protos::FunProto};
 use super::mark::TyperMark;
 use crate::tpd::TNodeId;
-use syntax::{ast::NodeId, diag::Level};
+use syntax::ast::NodeId;
 
 /// The state before a call to the arguments of a prototype is typed (dotty's `TyperState` of
 /// `tryEither`).
@@ -47,15 +47,12 @@ impl CallTrial {
 
     /// Tells whether typing the call reported an error or a refusal, or gave an erroneous `call`.
     pub fn failed(&self, t: &mut Typer<'_>, call: TNodeId) -> bool {
-        let diags = self.state.diags;
-        t.diags.items[diags.min(t.diags.items.len())..].iter().any(|d| d.level == Level::Error)
-            || t.unsupported != self.state.unsupported.recorded
-            || t.is_error(call)
+        self.state.reports.failed(t) || t.is_error(call)
     }
 
-    /// Tells whether typing the call was refused (`Typer::refused_since`), so is kept.
+    /// Tells whether typing the call was refused (`Trial::refused`), so is kept.
     pub fn refused(&self, t: &Typer<'_>) -> bool {
-        t.refused_since(&self.state.unsupported)
+        self.state.reports.refused(t)
     }
 
     /// Ends the trial of a call that did not fail or was refused.

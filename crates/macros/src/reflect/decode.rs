@@ -7,22 +7,32 @@ use tasty::{SymbolId, TypeId};
 use typer::Refusal;
 use typer::tpd::TNodeId;
 
-/// The numbers and the text of an operation, the numbers from `at` on not yet decoded.
+/// The numbers and the text of an operation, the numbers from `at` on not yet decoded; `stubs`
+/// whether the operation answers stub symbols.
 pub struct Args<'a> {
     numbers: &'a [i32],
     at: usize,
     text: &'a [u16],
+    stubs: bool,
 }
 
 impl<'a> Args<'a> {
-    pub fn new(numbers: &'a [i32], text: &'a [u16]) -> Self {
-        Args { numbers, at: 0, text }
+    pub fn new(numbers: &'a [i32], text: &'a [u16], stubs: bool) -> Self {
+        Args { numbers, at: 0, text, stubs }
     }
 
     fn next(&mut self) -> Fallible<i32> {
         let n = self.numbers.get(self.at).copied().ok_or(NO_ARGUMENTS)?;
         self.at += 1;
         Ok(n)
+    }
+
+    /// Passes symbol argument `s` on, refused if it is a stub the operation does not answer.
+    pub fn checked(&self, h: &Host, s: SymbolId) -> Fallible<SymbolId> {
+        match !self.stubs && h.is_stub(s) {
+            true => Err(super::stubs::STUB_USE),
+            false => Ok(s),
+        }
     }
 }
 
@@ -81,15 +91,17 @@ impl Decode for Bits {
 
 impl Decode for Sym {
     type Out = SymbolId;
-    fn decode(_: &Host, args: &mut Args<'_>) -> Fallible<SymbolId> {
-        symbol(args.next()?)
+    fn decode(h: &Host, args: &mut Args<'_>) -> Fallible<SymbolId> {
+        let s = symbol(args.next()?)?;
+        args.checked(h, s)
     }
 }
 
 impl Decode for OptSym {
     type Out = Option<SymbolId>;
-    fn decode(_: &Host, args: &mut Args<'_>) -> Fallible<Option<SymbolId>> {
-        Ok(symbol(args.next()?).ok())
+    fn decode(h: &Host, args: &mut Args<'_>) -> Fallible<Option<SymbolId>> {
+        let s = symbol(args.next()?).ok();
+        s.map(|s| args.checked(h, s)).transpose()
     }
 }
 

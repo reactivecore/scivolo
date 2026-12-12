@@ -297,6 +297,7 @@ mod tracked_params;
 mod trait_params;
 mod transparent;
 mod transparent_traits;
+mod trial;
 mod tries;
 mod try_capabilities;
 mod try_handlers;

@@ -215,13 +215,14 @@ fn a_protected_java_method_in_a_trait_method_is_refused() {
     assert!(!refused.status.success() && stderr.contains("protected Java members"), "{stderr}");
 }
 
-/// A Scala `String*` method does not implement an abstract Java method taking `String[]`.
+/// A Scala `String*` method does not implement an abstract Java method taking `String[]` (dotty:
+/// E231).
 #[test]
 fn a_scala_repeated_parameter_does_not_implement_a_java_array_parameter() {
     let Some((mut scivolo, _)) = scivolo("arrayimpl") else { return };
     let refused = output(&mut scivolo);
     let stderr = String::from_utf8_lossy(&refused.stderr);
-    assert!(!refused.status.success() && stderr.contains("unimplemented member"), "{stderr}");
+    assert!(!refused.status.success() && stderr.contains("class ArrImpl needs to be abstract"), "{stderr}");
 }
 
 /// A lambda is not converted to a Java SAM type whose method has a repeated parameter, neither

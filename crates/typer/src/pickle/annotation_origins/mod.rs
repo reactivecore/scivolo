@@ -76,26 +76,7 @@ impl AnnotationOrigins {
                 origins.rhs_of.insert(tpt, rhs);
             }
         }
-        origins.merge_retyped();
         origins
-    }
-
-    /// Takes the annotated type trees of one span and type as one, the first typed: a type tree
-    /// that desugaring shares, typed once in a pattern and once more as a definition's (dotty's
-    /// `makePatDef` shares the tree).
-    fn merge_retyped(&mut self) {
-        let mut first: FxHashMap<(Offset, Offset, TypeId), TNodeId> = FxHashMap::default();
-        for &(start, end, tpe, annot) in self.annotated_at.iter().filter(|e| e.0 < e.1) {
-            let kept = first.entry((start, end, tpe)).or_insert(annot);
-            if annot.index() < kept.index() {
-                *kept = annot;
-            }
-        }
-        for entry in &mut self.annotated_at {
-            if let Some(&kept) = first.get(&(entry.0, entry.1, entry.2)) {
-                entry.3 = kept;
-            }
-        }
     }
 
     /// The annotation tree of `annotated`, of annotation class `annot` and a part of the type of

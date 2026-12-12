@@ -163,8 +163,19 @@ impl ExtractDependencies {
         }
     }
 
+    /// Forgets the names and classes classes `classes` use, of files left out of the unit.
+    pub fn forget(&mut self, classes: &FxHashSet<SymbolId>) {
+        self.found.retain(|c, _| !classes.contains(c));
+    }
+
     /// Ends the extraction with what Zinc is told.
     pub fn finish(self, typer: &mut Typer) -> Dependencies {
         self.dependencies(typer.u)
     }
+}
+
+/// Removes the API hashes of classes `classes` from `apis`.
+pub fn forget_apis(u: &tasty::Universe, apis: &mut Vec<ClassHashes>, classes: &FxHashSet<SymbolId>) {
+    let names: FxHashSet<String> = classes.iter().map(|&c| zinc_names::class_name(u, c)).collect();
+    apis.retain(|a| !names.contains(&a.name));
 }

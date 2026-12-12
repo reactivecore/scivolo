@@ -73,7 +73,7 @@ const CASES: &[(&str, &str)] = &[
     ),
     ("object O { def f(): Boolean = ().isInstanceOf[Array[Int]] }", "type tests of primitive values"),
     (
-        "object O { def f(x: Int): Nothing = x.asInstanceOf[Nothing] }",
+        "import scala.scalanative.runtime.RawPtr\nobject O { def f: RawPtr = null.asInstanceOf[RawPtr] }",
         "casts between primitive values or to references",
     ),
     (
@@ -112,10 +112,6 @@ const CASES: &[(&str, &str)] = &[
     (
         "trait U { def f: Int ?=> Int }; trait T { def f: Int ?=> Int = 1 }; class X extends U with T",
         "overriding methods with context function results flattened otherwise",
-    ),
-    (
-        "object O { def f(k: Int) = { object L { object M { val v = k } }; L.M.v } }",
-        "classes in local classes capturing values",
     ),
     (
         "import scala.reflect.Selectable.reflectiveSelectable\n\
@@ -232,12 +228,6 @@ const CASES: &[(&str, &str)] = &[
         "annotation @scala.scalanative.unsafe.link without a string literal",
     ),
     ("trait T { def finalize(): String }", "abstract member overriding a concrete one"),
-    ("class C { override def f = 1 }", "member overriding nothing"),
-    ("class C { override type T = Int }", "member overriding nothing"),
-    (
-        "class A { def f(x: Int) = 1 }; class B extends A { override def f(x: String) = 2 }",
-        "member overriding nothing",
-    ),
     (
         "class A { def f(): Int = 1 }; class B extends A { override def f: Int = 2 }",
         "override changing empty parameter lists",
@@ -251,7 +241,6 @@ const CASES: &[(&str, &str)] = &[
         "override changing empty parameter lists",
     ),
     ("class A { val f: Int = 1 }; class B extends A { override def f(): Int = 2 }", "unstable member"),
-    ("object O { def f(): Int = 1; def f: String = \"\" }", "double definition"),
     (
         "class A { def f(x: List[Int]) = 1 }; class B extends A { override def f(x: List[String]) = 2 }",
         "name clash between defined and inherited member",

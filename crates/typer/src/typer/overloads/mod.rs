@@ -50,10 +50,9 @@ const VALUE_APPLY: Refusal = Refusal::gap("overloaded value with an apply method
 const MODIFIED_FUNCTION: Refusal = Refusal::gap("function argument with modifiers of an overload");
 /// The error of arguments no alternative applies to, as `f(true)` among `def f(x: Int)` and
 /// `def f(x: String)`.
-pub const NO_APPLICABLE: Refusal = Refusal::failed_trial("no applicable alternative").reported_as(NO_MATCH);
+pub const NO_APPLICABLE: Refusal = Refusal::error("no applicable alternative").reported_as(NO_MATCH);
 /// The error of arguments no alternative may take as many of.
-pub const NO_SIZE: Refusal =
-    Refusal::failed_trial("no alternative with that many arguments").reported_as(NO_MATCH);
+pub const NO_SIZE: Refusal = Refusal::error("no alternative with that many arguments").reported_as(NO_MATCH);
 /// The error of arguments several alternatives apply to equally well.
 pub const AMBIGUOUS: Refusal = Refusal::dotty_error("ambiguous overload").reported_as(AMBIGUOUS_OVERLOAD);
 /// Why no alternative or several are chosen for a reference that is not applied.
