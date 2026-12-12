@@ -82,6 +82,7 @@ jvm/importedproxyterms	same
 jvm/importpaths	same		
 jvm/inheritedreturns	same		
 jvm/inlinearggivens	scalac failed		dotty refuses, suspected dotty bug, upstream bug 66 (case 3), #862
+jvm/inlinedlocaltags	same
 jvm/inlinedsingletons	same		
 jvm/inlinegivens	same		
 jvm/inlinematchalias	same		
