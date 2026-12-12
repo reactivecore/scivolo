@@ -6,8 +6,9 @@
 
 use super::{Inlining, Unsupported};
 use crate::ctx::Ctx;
-use crate::tpd::TNodeId;
-use crate::typer::{RefusalKind, candidate_method};
+use crate::tpd::{TNodeId, Tree as T};
+use crate::typer::{ExpansionFailure, RefusalKind, candidate_method};
+use names::nme;
 use syntax::ast::Span;
 use tasty::{SymbolId, TypeId};
 
@@ -23,8 +24,9 @@ impl Inlining<'_> {
     /// The implicit argument of type `pt` without the candidates `ignored` at `at` in `ctx`, its
     /// type variables instantiated if `force`; after the typer, one whose inline expansion reports
     /// an error failing as a candidate and the search made again (dotty's `typedImplicit` in the
-    /// inlining phase, where `adapt` inlines the candidate). Refused once `MAX_FAILED_EXPANSIONS`
-    /// candidates failed so.
+    /// inlining phase, where `adapt` inlines the candidate); the candidates that failed so are
+    /// kept for the message of a search that finds none (`FailedInlines::expanded`). Refused once
+    /// `MAX_FAILED_EXPANSIONS` candidates failed so.
     pub fn found_expanding(
         &mut self,
         (pt, ignored): (TypeId, &[SymbolId]),
@@ -34,6 +36,7 @@ impl Inlining<'_> {
         let before = self.host.failed_inlines().map(|f| f.len());
         let checks = self.after_typer && before.is_some();
         let mut result = Ok(None);
+        let mut expanded = Vec::new();
         for tries in 0..=MAX_FAILED_EXPANSIONS {
             let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
             result = self
@@ -46,7 +49,10 @@ impl Inlining<'_> {
             }
             match self.fails(found, ctx.owner) {
                 Ok(false) => break,
-                Ok(true) if tries < MAX_FAILED_EXPANSIONS => {}
+                Ok(true) if tries < MAX_FAILED_EXPANSIONS => {
+                    let body = self.error_body_size(found);
+                    expanded.extend(ExpansionFailure::of(self.u, self.tpd, found, body))
+                }
                 Ok(true) => result = Err((at, REPEATED_FAILURES).into()),
                 Err(refused) => {
                     result = Err(refused);
@@ -56,8 +62,25 @@ impl Inlining<'_> {
         }
         if let (Some(len), Some(failed)) = (before, self.host.failed_inlines()) {
             failed.truncate(len);
+            failed.set_expanded(expanded);
         }
         result
+    }
+
+    /// How many nodes the body of the inline method `found` calls has if the body is only a
+    /// `compiletime.error` of a literal, as in `inline given g: T = error("g fails")`.
+    fn error_body_size(&mut self, found: TNodeId) -> Option<usize> {
+        let def = self.inline_method(found).ok()??;
+        let T::DefDef { rhs: Some(rhs), .. } = *self.tpd.tree(def) else { return None };
+        let call = match *self.tpd.tree(rhs) {
+            T::Typed { expr, .. } => expr,
+            _ => rhs,
+        };
+        let T::Apply { args, .. } = *self.tpd.tree(call) else { return None };
+        let &[msg] = self.tpd.items(args) else { return None };
+        let literal = matches!(self.tpd.tree(msg), T::Literal { .. });
+        let error = self.compiletime_op(call).as_deref() == Some(nme::ERROR_METHOD);
+        (literal && error).then(|| self.tpd.subtrees(rhs).len())
     }
 
     /// Whether the expansion of a copy of implicit argument `found`, owned by `owner`, records a

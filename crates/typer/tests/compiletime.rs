@@ -428,6 +428,69 @@ fn a_candidate_failing_by_compiletime_error_after_the_typer_is_skipped() {
     assert!(!actual.contains("testing.Error$.apply"), "typeCheckErrors not empty: {actual}");
 }
 
+/// `summonInline`s after the typer whose every candidate fails by `compiletime.error` (issue
+/// #854): two of one prefix, one alone; dotty names the first it tried, at column 40 and 39.
+const ALL_CANDIDATES_FAIL: &str = "import scala.compiletime.{error, summonInline}\n\
+    import scala.compiletime.testing.typeCheckErrors\n\
+    trait TD[A] { def name: String }\n\
+    trait LowD:\n  inline given secondD: TD[Int] = error(\"secondD fails\")\n\
+    object TD extends LowD:\n  inline given firstD: TD[Int] = error(\"firstD fails\")\n\
+    inline def whichD: String = summonInline[TD[Int]].name\n\
+    trait TC[A] { def name: String }\n\
+    object TC:\n  inline given first: TC[Int] = error(\"first fails\")\n\
+    inline def which: String = summonInline[TC[Int]].name\n\
+    object O:\n  def d = typeCheckErrors(\"whichD\")\n  def c = typeCheckErrors(\"which\")\n";
+
+#[test]
+fn a_summon_whose_candidates_all_fail_their_expansion_names_the_first() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", ALL_CANDIDATES_FAIL), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    for (name, owner, column) in [("firstD", "TD", "40"), ("first", "TC", "39")] {
+        let found =
+            format!("I found:\\n\\n    {owner}.{name}\\n\\nBut given instance {name} in object {owner}");
+        assert!(actual.contains(&found), "{name} not named: {actual}");
+        assert!(actual.contains(&format!("#Int:\"{column}\"")), "column {column}: {actual}");
+    }
+    assert_eq!(actual.matches("testing.Error$.apply").count(), 2, "not one error each");
+}
+
+/// `summonInline`s after the typer whose two candidates fail by `compiletime.error`, the second
+/// with the larger body, a statement more or the error's full name: dotty names `TD.secondD` and
+/// `TE.secondE`, the failures with the largest tree.
+const LARGER_SECOND_FAILURE: &str = "import scala.compiletime.{error, summonInline}\n\
+    import scala.compiletime.testing.typeCheckErrors\n\
+    trait TD[A] { def name: String }\n\
+    trait LowD:\n  inline given secondD: TD[Int] = { println(1); error(\"secondD fails\") }\n\
+    object TD extends LowD:\n  inline given firstD: TD[Int] = error(\"firstD fails\")\n\
+    inline def whichD: String = summonInline[TD[Int]].name\n\
+    trait TE[A] { def name: String }\n\
+    trait LowE:\n  inline given secondE: TE[Int] = scala.compiletime.error(\"secondE fails\")\n\
+    object TE extends LowE:\n  inline given firstE: TE[Int] = error(\"firstE fails\")\n\
+    inline def whichE: String = summonInline[TE[Int]].name\n\
+    object O:\n  def d = typeCheckErrors(\"whichD\")\n  def e = typeCheckErrors(\"whichE\")\n";
+
+#[test]
+fn a_summon_whose_failed_candidates_differ_in_size_does_not_name_the_first() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", LARGER_SECOND_FAILURE), &[], false, false);
+    for smaller in ["TD.firstD\\n", "TE.firstE\\n"] {
+        assert!(!actual.contains(smaller), "names the smaller failure {smaller}: {actual}");
+    }
+}
+
 /// `summonInline`s after the typer whose first candidate fails by `requireConst` of a value that
 /// is not constant, directly and in a nested `summonInline`; dotty takes `second` and `fallback`.
 const REQUIRE_CONST_CANDIDATES: &str = "import scala.compiletime.{requireConst, summonInline}\n\
