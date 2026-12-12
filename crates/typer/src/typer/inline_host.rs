@@ -2,7 +2,7 @@
 //! context of each inline call and searches implicit arguments for them.
 
 use super::deferred_errors::NotedText;
-use super::implicits::summoned_not_found_text;
+use super::implicits::{summoned_expansion_failure_text, summoned_not_found_text};
 use super::{Refusal, SearchSite, Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
@@ -159,13 +159,15 @@ impl Host for Typer<'_> {
         let (u, tpd, names, fresh) = lent;
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
         let reported = catch_unwind(AssertUnwindSafe(|| {
-            let unsupplied = self.summon_unsupplied(pt, site);
+            let failed = summoned_expansion_failure_text(self, pt, site);
+            let unsupplied = failed.is_some() || self.summon_unsupplied(pt, site);
             let fails = !unsupplied && self.summon_fails(pt, inner, site);
             let listed = unsupplied || fails && self.found_note_unknown(pt, site);
             if !listed && !(site.checked && fails) {
                 return false;
             }
-            let text = summoned_not_found_text(self, pt).or_else(|| (!listed).then(|| UNLISTED.to_owned()));
+            let text = failed.or_else(|| summoned_not_found_text(self, pt));
+            let text = text.or_else(|| (!listed).then(|| UNLISTED.to_owned()));
             let Some(text) = text else { return false };
             if listed {
                 let at = if inner.exists() { inner } else { at };

@@ -37,8 +37,8 @@ mod using_args;
 mod views;
 
 pub use attempts::{CANDIDATE_OUTSIDE, NESTED_OUTSIDE};
-pub use clauses::{SelectionProto, summoned_not_found_text};
-pub use failed_inlines::{FailedInlines, candidate_method};
+pub use clauses::{SelectionProto, summoned_expansion_failure_text, summoned_not_found_text};
+pub use failed_inlines::{ExpansionFailure, FailedInlines, candidate_method};
 pub use false_deps::method_without_false_deps;
 pub use history::{History, Snapshot};
 pub use memos::ImplicitMemos;

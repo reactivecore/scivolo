@@ -7,7 +7,7 @@ use super::super::Typer;
 use super::super::refusal::Refusal;
 use crate::tpd::{TNodeId, Tpd, Tree};
 use rustc_hash::FxHashSet;
-use tasty::{SymbolId, TypeId};
+use tasty::{SymbolId, Type, TypeId, Universe};
 
 /// The failure of a candidate whose inline expansion reports an error (dotty's search typing
 /// the candidate in the inlining phase, where its expansion's errors fail it).
@@ -19,9 +19,44 @@ pub const FAILED_EXPANSION: Refusal = Refusal::misfit("implicit whose inline exp
 pub struct FailedInlines {
     failed: Vec<(SymbolId, TypeId)>,
     passed: FxHashSet<(SymbolId, TypeId)>,
+    /// The candidates of the last search after the typer that failed their inline expansion, in
+    /// the order found.
+    expanded: Vec<ExpansionFailure>,
+}
+
+/// A candidate whose inline expansion failed: its method and, if its tree is a reference such as
+/// `TD.firstD`, the prefix it is selected from (`TD`).
+#[derive(Clone, Copy)]
+pub struct ExpansionFailure {
+    pub method: SymbolId,
+    pub prefix: Option<TypeId>,
+}
+
+impl ExpansionFailure {
+    /// Describes candidate tree `tree`, which failed its expansion.
+    pub fn of(u: &Universe, tpd: &Tpd, tree: TNodeId) -> Option<Self> {
+        let method = candidate_method(tpd, tree)?;
+        let reference = matches!(tpd.tree(tree), Tree::Ident { .. } | Tree::Select { .. });
+        let prefix = match *u.ty(tpd.tpe(tree)) {
+            Type::Sym(Some(p), _) | Type::TermRef(p, _) if reference => Some(p),
+            _ => None,
+        };
+        Some(ExpansionFailure { method, prefix })
+    }
 }
 
 impl FailedInlines {
+    /// Records the candidates of the last search after the typer that failed their expansion.
+    pub fn set_expanded(&mut self, candidates: Vec<ExpansionFailure>) {
+        self.expanded = candidates;
+    }
+
+    /// The candidates of the last search after the typer that failed their expansion, in the
+    /// order found.
+    pub fn expanded(&self) -> &[ExpansionFailure] {
+        &self.expanded
+    }
+
     /// Records that the call of inline method `method` of type `tpe` failed.
     pub fn add(&mut self, method: SymbolId, tpe: TypeId) {
         self.failed.push((method, tpe));

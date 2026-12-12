@@ -366,7 +366,7 @@ use tasty::{Kind, SymbolId, Universe};
 pub use const_ops::{fold_binop, fold_unop};
 pub use failing_candidates::SearchSite;
 pub use features::source_versions;
-pub use implicits::{AMBIGUOUS, FailedInlines, NOT_FOUND, candidate_method};
+pub use implicits::{AMBIGUOUS, ExpansionFailure, FailedInlines, NOT_FOUND, candidate_method};
 pub use inline_accessors::RETAINED_BODY;
 pub use protos::Pt;
 pub use refusal::{Recorded, Refusal, RefusalKind};
