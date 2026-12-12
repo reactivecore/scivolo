@@ -165,7 +165,19 @@ impl Diagnostics {
     ) {
         let Message { text: message, id } = m;
         let (logged, phase, for_refusal, reported) = ((start, end), Phase::Typer, false, None);
-        let d = Diagnostic { level, start, end, offset, message, id, incomplete, logged, phase, for_refusal, reported };
+        let d = Diagnostic {
+            level,
+            start,
+            end,
+            offset,
+            message,
+            id,
+            incomplete,
+            logged,
+            phase,
+            for_refusal,
+            reported,
+        };
         self.items.push(d);
     }
 
