@@ -59,6 +59,8 @@ pub struct Syms {
     pub package_object_defs: FxHashMap<SymbolId, Vec<SymbolId>>,
     /// The type definitions whose infos are being checked for cycles (dotty's `NoCompleter`).
     pub checking: Vec<SymbolId>,
+    /// The script symbols being completed, innermost last.
+    pub completing: Vec<SymbolId>,
     /// The type definitions whose type parameters are being completed, before they have an info
     /// (dotty's `completerTypeParams`).
     pub params_completing: Vec<SymbolId>,

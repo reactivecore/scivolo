@@ -5088,7 +5088,12 @@ fn enum_and_generic_companion_ordinals() {
 /// unimplemented members, instead of refusing the class (#764).
 #[test]
 fn definition_check_errors_are_at_the_member_with_dottys_code() {
-    let cases: [(&str, Option<u16>, &str); 9] = [
+    let recursive = "class A {\n  def odd(x: Int) = if x == 0 then false else !even(x - 1)\n  \
+        def even(x: Int) = if x == 0 then true else !odd(x - 1)\n}\n";
+    let cases: [(&str, Option<u16>, &str); 12] = [
+        (recursive, Some(44), "odd(x - 1)"),
+        ("class C {\n  def apply: C\n}\nobject T {\n  (new C)(22)\n}\n", Some(50), "(22)"),
+        ("class B {\n  lazy val x = x\n}\n", Some(45), "x\n"),
         ("trait A { def f: Int }\nclass B extends A\n", Some(231), "B extends"),
         ("enum E { case X; def f: Int }\n", Some(231), "X;"),
         ("class A { def f = 1 }\nclass B extends A { def f = 2 }\n", Some(164), "f = 2"),
