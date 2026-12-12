@@ -1,15 +1,14 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/TyperState.scala
 
-use super::super::{Typer, implicits::Snapshot, report::RefusalMark, unique_names::UniqueMark};
+use super::super::{Typer, implicits::Snapshot, trial::Trial, unique_names::UniqueMark};
 use crate::constraint::attempt::Attempt;
-use syntax::{diag::Level, names::FreshCounters};
+use syntax::names::FreshCounters;
 
 /// The parts of the typer's state that typing a call changes and a failed call restores.
 #[derive(Clone)]
 pub struct TyperMark {
-    pub diags: usize,
-    pub unsupported: RefusalMark,
+    pub reports: Trial,
     pub constraint: Attempt,
     pub dictionary: Snapshot,
     pub uniques: UniqueMark,
@@ -20,8 +19,7 @@ impl TyperMark {
     /// Records the typer's current state.
     pub fn take(t: &Typer<'_>) -> Self {
         TyperMark {
-            diags: t.diags.items.len(),
-            unsupported: t.refusal_mark(),
+            reports: Trial::start(t),
             constraint: t.constraint.attempt(),
             dictionary: t.history.snapshot(),
             uniques: t.syms.uniques.mark(),
@@ -31,9 +29,8 @@ impl TyperMark {
 
     /// Takes the typer back to the state recorded.
     pub fn restore(self, t: &mut Typer<'_>) {
-        t.retract_diags(self.diags);
+        self.reports.rollback_attempt(t, false);
         t.constraint.abandon(self.constraint);
-        t.restore_unsupported(self.unsupported);
         t.history.restore(self.dictionary);
         t.syms.uniques.rollback(self.uniques);
         t.fresh.reset_counters(self.counters);
@@ -41,7 +38,7 @@ impl TyperMark {
 
     /// Tells whether nothing was reported or refused between `before` and `self`.
     pub fn reports_nothing_since(&self, before: &TyperMark) -> bool {
-        self.diags == before.diags && self.unsupported == before.unsupported
+        self.reports == before.reports
     }
 
     /// Tells whether constraints changed between `before` and `self`.
@@ -50,21 +47,18 @@ impl TyperMark {
     }
 
     /// Tells whether nothing a trial undoes changed between `earlier` and `self` but constraints,
-    /// diagnostics after those of `earlier`, and the refusal by a failure of a call tried.
+    /// diagnostics after those of `earlier`, and the record of an error.
     pub fn fails_only_since(&self, earlier: &TyperMark) -> bool {
-        let unsupported = self.unsupported.fails_only_since(&earlier.unsupported);
-        let rest =
-            TyperMark { diags: earlier.diags, unsupported: earlier.unsupported.clone(), ..self.clone() };
-        self.diags >= earlier.diags && unsupported && rest.is_same_but_constraint(earlier)
+        let rest = TyperMark { reports: earlier.reports.clone(), ..self.clone() };
+        self.reports.diags() >= earlier.reports.diags()
+            && earlier.reports.only_errs_before(&self.reports)
+            && rest.is_same_but_constraint(earlier)
     }
 
     /// Tells whether an adaptation failed between `earlier` and `self` and changed nothing else
-    /// a trial undoes but constraints: it reported an error or a refusal of a call tried.
+    /// a trial undoes but constraints: it reported an error or recorded one.
     pub fn failed_since(&self, earlier: &TyperMark, t: &Typer<'_>) -> bool {
-        let errors = t.diags.items.get(earlier.diags..self.diags).unwrap_or_default();
-        let failed =
-            self.unsupported != earlier.unsupported || errors.iter().any(|d| d.level == Level::Error);
-        failed && self.fails_only_since(earlier)
+        earlier.reports.failed_before(&self.reports, t) && self.fails_only_since(earlier)
     }
 
     /// Tells whether nothing a trial undoes but constraints changed between `self` and `other`.
@@ -72,8 +66,7 @@ impl TyperMark {
         let lazies = |m: &TyperMark| -> Vec<_> {
             m.dictionary.0.iter().map(|l| (l.tpe, l.number, l.rhs, l.refs.len())).collect()
         };
-        self.diags == other.diags
-            && self.unsupported == other.unsupported
+        self.reports == other.reports
             && self.dictionary.1 == other.dictionary.1
             && lazies(self) == lazies(other)
             && self.uniques == other.uniques

@@ -5,7 +5,7 @@
 use super::super::implicits::Goal;
 use super::super::not_a_member::MEMBER_NOT_FOUND;
 use super::super::refusal::Refusal;
-use super::super::{Pt, Typer};
+use super::super::{Pt, Typer, trial::Trial};
 use super::eta_extract::eta_may_extract;
 use super::{UnapplyPattern, proto};
 use crate::ctx::{Ctx, Mode};
@@ -32,39 +32,35 @@ impl UnapplyPattern {
     /// term, or `qual` has no `unapply` or `unapplySeq` and `qual` names a type alias of a
     /// class, that of the class's companion object, as `Block` for
     /// `type Block = Trees.Block[Int]`; the errors of the first try if both fail, the second if it
-    /// is refused (`Typer::refused_since`). Each failed try
+    /// is refused (`Trial::refused`). Each failed try
     /// followed by another has its changes to the constraint and the implicit dictionary undone.
     pub fn unapply_fun(&self, t: &mut Typer<'_>, qual: NodeId) -> Result<(TNodeId, bool), Refusal> {
-        let (reported, unsupported) = (t.diags.items.len(), t.refusal_mark());
-        let (before, dictionary) = (t.constraint.attempt(), t.history.snapshot());
+        let (trial, before, dictionary) = (Trial::start(t), t.constraint.attempt(), t.history.snapshot());
         let first = self.select_unapply(t, qual, true);
         let first_refusal = t.refusal_mark();
-        let missing = unsupported.recorded.is_none()
-            && first_refusal.recorded.as_ref().is_some_and(|r| r.is(MISSING_MEMBER));
+        let missing = trial.recorded_as(t, MISSING_MEMBER);
         let failed = missing
             || match first {
-                Ok(_) => has_errors_since(t, reported),
+                Ok(_) => trial.erred(t),
                 Err(what) => what == NOT_AN_EXTRACTOR || what == NO_EXTRACTOR_METHOD,
             };
-        if !failed || t.unsupported != unsupported.recorded && !missing {
+        if !failed || trial.recorded(t) && !missing {
             return first;
         }
-        t.restore_refusals(unsupported.clone());
 
-        let first_diags = t.diags.items[reported..].to_vec();
-        t.retract_diags(reported);
-        let kept = t.diags.items.len();
+        let (reported, first_diags) = (trial.diags(), t.diags.items[trial.diags()..].to_vec());
+        trial.rollback(t);
+        let second_trial = Trial::start(t);
+        let kept = second_trial.diags();
         let alias = self.followed_type_alias(t, qual);
         if let Ok(Some(companion)) = alias {
             t.constraint.abandon(before);
             t.history.restore(dictionary.clone());
             let second = self.select_unapply(t, companion, false);
-            let clean = t.unsupported == unsupported.recorded;
-            if second.is_ok() && !has_errors_since(t, kept) && clean || t.refused_since(&unsupported) {
+            if second.is_ok() && !second_trial.failed(t) || second_trial.refused(t) {
                 return second;
             }
-            t.retract_diags(kept);
-            t.restore_refusals(unsupported);
+            second_trial.rollback(t);
             t.constraint.abandon(before);
             t.history.restore(dictionary);
         }
@@ -141,16 +137,16 @@ impl UnapplyPattern {
         typed: TNodeId,
         ctx: Ctx,
     ) -> Result<bool, Refusal> {
-        let (reported, mark) = (t.diags.items.len(), t.refusal_mark());
+        let trial = Trial::start(t);
         let ((tried, refused), clean, _) = t.speculatively(|t| {
             let tried = self.select_named(t, qual, typed, false, ctx);
-            (tried, t.refused_since(&mark))
+            (tried, trial.refused(t))
         });
-        let errors = has_errors_since(t, reported);
-        let ambiguous = t.diags.items[reported..]
+        let errors = trial.erred(t);
+        let ambiguous = t.diags.items[trial.diags()..]
             .iter()
             .any(|d| d.id.is_some_and(|i| i.code == ErrorMessageId::AmbiguousOverload));
-        t.retract_diags(reported);
+        trial.rollback(t);
         let applies = tried.is_ok() && clean && !errors;
         if refused || ambiguous {
             return Err(Refusal::gap("extension unapply beside unapplySeq"));
@@ -208,8 +204,7 @@ fn names_no_extractor(t: &mut Typer<'_>, qual: NodeId, ctx: Ctx) -> bool {
         Tree::Select { qualifier, name } => (Some(qualifier), name),
         _ => return false,
     };
-    let text = t.text(name.name).to_owned();
-    let reported = t.diags.items.len();
+    let (text, trial) = (t.text(name.name).to_owned(), Trial::start(t));
     let (found, clean, _) = t.speculatively(|t| match prefix {
         None => t.find_ref(&text, false, ctx.with_mode(Mode::EXTRACTOR)),
         Some(p) => {
@@ -219,8 +214,8 @@ fn names_no_extractor(t: &mut Typer<'_>, qual: NodeId, ctx: Ctx) -> bool {
             Ok(t.members_found(tpe, &text, false))
         }
     });
-    let errors = has_errors_since(t, reported);
-    t.retract_diags(reported);
+    let errors = trial.erred(t);
+    trial.rollback(t);
     let Some(found) = found.ok().filter(|_| clean && !errors) else { return false };
     let Some(found) = found else { return prefix.is_none() };
     match *found.syms {
@@ -232,9 +227,9 @@ fn names_no_extractor(t: &mut Typer<'_>, qual: NodeId, ctx: Ctx) -> bool {
 /// Whether an implicit conversion or an extension method of an implicit value may give `qual`
 /// a member `name`.
 pub fn view_may_supply(t: &mut Typer<'_>, qual: TNodeId, name: &str, ctx: Ctx) -> bool {
-    let reported = t.diags.items.len();
+    let trial = Trial::start(t);
     let (found, clean, _) = t.speculatively(|t| t.viewed(qual, Goal::Member(name), ctx));
-    t.retract_diags(reported);
+    trial.rollback(t);
     match found {
         Ok(None) if clean => false,
         Ok(Some(_)) => true,

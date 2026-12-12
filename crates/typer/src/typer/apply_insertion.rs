@@ -4,7 +4,7 @@
 //! method `apply` if the member does not apply (`tryWithImplicitOnQualifier`).
 
 use super::implicits::{Goal, QualifierView, Viewed};
-use super::{Pt, Refusal, Typer};
+use super::{Pt, Refusal, Typer, trial::Trial};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
@@ -159,14 +159,14 @@ impl Typer<'_> {
         if self.extension_visible(nme::APPLY, ctx) {
             return Some(self.extension_select(id, f, name, pt, ctx));
         }
-        let unsupported = self.refusal_mark();
+        let trial = Trial::start(self);
         match self.viewed(f, Goal::Member(nme::APPLY), ctx) {
             Ok(Some(Viewed::Extension(c))) => Some(self.implicit_extension_select(id, f, c, name, pt, ctx)),
             Ok(Some(Viewed::Converted(converted))) => self.with_apply(converted, pt, ctx).ok(),
             Err(what) => Some(self.unsupported_tree(span, what)),
-            Ok(None) if self.refused_since(&unsupported) => Some(self.error_tree(span)),
+            Ok(None) if trial.refused(self) => Some(self.error_tree(span)),
             Ok(None) => {
-                self.restore_refusals(unsupported);
+                trial.rollback(self);
                 None
             }
         }

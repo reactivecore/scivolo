@@ -80,6 +80,19 @@ fn check(rejected: &[(&str, &str)], accepted: &[&str]) {
     }
 }
 
+/// Each error of a method body is reported where it is found, as dotty reports E171 at 4:5 and
+/// 5:5 for both calls `f()`, not only the first.
+#[test]
+fn every_error_of_a_body_is_reported() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "object A:\n  def f(x: Int): Int = x\n  def g: Unit =\n    f()\n    f()\n";
+    let Some(Err(Fallback::Errors(d))) = typed(text) else { panic!("{text}: not rejected") };
+    let errors: Vec<_> = d.unique().iter().map(|d| (d.id.map(|i| i.code.number()), d.offset)).collect();
+    assert_eq!(errors, [(Some(171), Some(55)), (Some(171), Some(63))]);
+}
+
 /// A type lambda alias of a match type applied to a skolem in an inferred type reduces with the
 /// skolem's type as its scrutinee, as `Tuple.Union` in `toList` on a value that is not a path
 /// (#794, `16583.scala` of dotty's `tests/pos`).

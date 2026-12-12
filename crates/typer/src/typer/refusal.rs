@@ -14,8 +14,9 @@ pub enum RefusalKind {
     DottyError,
     /// An implicit candidate does not fit; the search goes on with the next one.
     Misfit,
-    /// Dotty reports an error too, which fails a call it tries (`report::MISMATCH`).
-    FailedTrial,
+    /// An error dotty reports too (`report::MISMATCH`), reported where found; its record fails
+    /// the trial around it (`Trial`), else reports the error once typing ends.
+    Error,
     /// The typer reached a state it does not expect.
     Internal,
     /// A macro needs an implicit search the typer makes; its run is repeated with the answer.
@@ -32,7 +33,7 @@ impl RefusalKind {
             RefusalKind::Gap => "gap",
             RefusalKind::DottyError => "dotty_error",
             RefusalKind::Misfit => "misfit",
-            RefusalKind::FailedTrial => "failed_trial",
+            RefusalKind::Error => "error",
             RefusalKind::Internal => "internal",
             RefusalKind::Search => "search",
             RefusalKind::Suspended => "suspended",
@@ -74,9 +75,9 @@ impl Refusal {
         Refusal::of(text, RefusalKind::Internal)
     }
 
-    /// Creates the refusal of an error dotty reports too, failing a call it tries.
-    pub const fn failed_trial(text: &'static str) -> Self {
-        Refusal::of(text, RefusalKind::FailedTrial)
+    /// Creates the record of an error dotty reports too, failing a call it tries.
+    pub const fn error(text: &'static str) -> Self {
+        Refusal::of(text, RefusalKind::Error)
     }
 
     /// Creates the refusal that stops a macro's run for an implicit search the typer makes.
@@ -141,9 +142,9 @@ impl Recorded {
         Recorded { at, text: format!("{}: {}", what.text, inner.text), kind, error: None }
     }
 
-    /// Tells whether the refusal stands for an error that fails a call dotty tries.
-    pub fn is_failed_trial(&self) -> bool {
-        self.kind == RefusalKind::FailedTrial
+    /// Tells whether the record stands for an error, which fails a call dotty tries.
+    pub fn is_error(&self) -> bool {
+        self.kind == RefusalKind::Error
     }
 
     /// Tells whether this is a record of `refusal`.
@@ -183,7 +184,7 @@ mod tests {
         let suspended = Recorded::with_undone(Span::NONE, CANDIDATE_OUTSIDE, undone(SUSPENDED));
         assert_eq!(suspended.text, format!("{}: {}", CANDIDATE_OUTSIDE.text, SUSPENDED.text));
         assert_eq!(suspended.kind, RefusalKind::Suspended);
-        let trial = Recorded::with_undone(Span::NONE, NESTED_OUTSIDE, undone(Refusal::failed_trial("x")));
+        let trial = Recorded::with_undone(Span::NONE, NESTED_OUTSIDE, undone(Refusal::error("x")));
         assert_eq!(trial.kind, RefusalKind::Gap);
         let other = Recorded::with_undone(Span::NONE, "a construct".into(), undone(SUSPENDED));
         assert_eq!((other.text.as_str(), other.kind), ("a construct", RefusalKind::Gap));
