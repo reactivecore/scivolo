@@ -11,6 +11,10 @@ use vm::{Classpath, Vm};
 /// the depth of nested macro runs, as dotty's `-Xmax-inlines` bounds nested inline calls.
 const MAX_NESTED_MACRO_FILES: usize = 32;
 
+/// Says why a third run of suspended files is refused once the macro VM has started.
+const THIRD_RUN: &str = "unsupported: a third run of suspended files after the macro VM started, which dotty \
+                         runs with a new macro class loader";
+
 /// Runs macro calls in a VM over the library's NIR, the `--macro-cp` entries' and the NIR
 /// lowered from the TASTy of the `--cp` entries, started when the first call expands.
 pub struct LazyVm {
@@ -96,10 +100,15 @@ impl LazyVm {
     /// Puts directory `dir` of an earlier run's classes before the `--cp` entries, also on the
     /// class path of the VM if it has started: the VM keeps the classes and modules it has loaded,
     /// as dotty's suspended run keeps the macro class loader, and loads the earlier run's classes
-    /// from their TASTy as those of the `--cp` entries.
+    /// from their TASTy as those of the `--cp` entries. Refuses a third or later run once the VM
+    /// has started: dotty runs it with a new macro class loader, whose objects of the class path
+    /// start again, which a VM kept with its objects cannot give.
     pub fn add_earlier(&mut self, dir: &Path) -> Result<(), String> {
         if self.cp.iter().any(|p| p == dir) {
-            return Ok(());
+            return match self.vm {
+                Some(_) => Err(THIRD_RUN.to_owned()),
+                None => Ok(()),
+            };
         }
         self.cp.insert(0, dir.to_owned());
         let Some(vm) = self.vm.as_mut() else { return Ok(()) };

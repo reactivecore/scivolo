@@ -452,6 +452,52 @@ object Main:
     assert_eq!(String::from_utf8_lossy(&run.stdout), "(2,2)\n");
 }
 
+/// A class path macro counting its expansions, called in a file that a chain of local macros
+/// (`Main` calls `B.mb`, `B` calls `A.ma`) suspends twice: dotty compiles the third run with a new
+/// macro class loader and prints `(1,20,10)`; the VM kept with its count is refused there (#891).
+#[test]
+fn third_runs_of_suspended_files_after_the_macro_vm_started_are_refused() {
+    let dir = root().join("tmp/jvm-test/samerunmacro-third");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a test directory");
+    let lib_code = "package lib
+import scala.quoted.*
+object Lib:
+  var n = 0
+  inline def one: Int = ${ oneImpl }
+  def oneImpl(using Quotes): Expr[Int] = { n += 1; Expr(n) }
+";
+    let a = "package app
+import scala.quoted.*
+object A:
+  inline def ma: Int = ${ maImpl }
+  def maImpl(using Quotes): Expr[Int] = Expr(10)
+";
+    let b = "package app
+import scala.quoted.*
+object B:
+  val fromA: Int = A.ma
+  inline def mb: Int = ${ mbImpl }
+  def mbImpl(using Quotes): Expr[Int] = Expr(20)
+";
+    let main = "package app
+object Main:
+  def main(args: Array[String]): Unit = println((lib.Lib.one, B.mb, B.fromA))
+";
+    let paths = ["Lib.scala", "A.scala", "B.scala", "Main.scala"].map(|n| dir.join(n));
+    for (path, code) in paths.iter().zip([lib_code, a, b, main]) {
+        std::fs::write(path, code).expect("a source");
+    }
+    let files = paths.each_ref().map(|p| p.to_str().expect("a path"));
+    let (lib, out) = (dir.join("lib"), dir.join("out"));
+    let run = compile_with(&["--no-javac"], &lib, &files[..1]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let run = compile_with(&["--no-javac", "--cp", lib.to_str().expect("a path")], &out, &files[1..]);
+    assert!(!run.status.success());
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(stderr.contains("a third run of suspended files after the macro VM started"), "{stderr}");
+}
+
 /// A `transparent inline given` expanding a macro of the run, found by `summon` in another file:
 /// the caller compiles after the macro's file, as dotty suspends it, and runs.
 #[test]
