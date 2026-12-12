@@ -396,7 +396,7 @@ i11430.scala	refused	the typer does not support package used as a value	typer	ga
 i11437.scala	passed			
 i1145.scala	refused	the typer does not support ambiguous reference	typer	gap
 i11457.scala	passed			
-i11466.scala	refused	the typer does not support inaccessible member	typer	gap
+i11466.scala	passed			
 i11487.scala	passed			
 i11544.scala	passed			
 i11561.scala	refused	the typer does not support function parameter without a type	typer	gap
@@ -957,7 +957,7 @@ i25248.scala	missing errors	i25248.scala:1
 i25260.scala	refused	the typer does not support type variable definitions in a quote pattern	typer	gap
 i2533.scala	refused	the typer does not support refinement alias referring to itself	typer	gap
 i2539.scala	passed			
-i25442	refused	the typer does not support inaccessible member	typer	gap
+i25442	missing errors	protected-constructors.scala:10 protected-constructors.scala:18 protected-constructors.scala:7		
 i25456.scala	skipped	warnings as errors		
 i25500.scala	passed			
 i25531.scala	passed			
