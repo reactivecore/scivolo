@@ -15,7 +15,7 @@ use super::Goal;
 use super::view_kinds::{apply_may_view, is_view_type, opaque_no_view, value_core};
 use crate::ctx::Ctx;
 use crate::protected_access::in_jdk_package;
-use tasty::{Binding, Kind, SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Tells whether an implicit of `ctx` or of the implicit scope of `site`, or an extension
@@ -116,21 +116,6 @@ impl Typer<'_> {
 }
 
 impl TypeOps<'_> {
-    /// Tells whether method type `info`, its type parameters stripped, may convert class `q` to fit
-    /// `goal` by its one explicit parameter; `None` if `info` has no explicit parameter clause.
-    pub fn method_may_view(&mut self, info: TypeId, q: SymbolId, goal: Goal) -> Option<bool> {
-        let Binding { params, result, implicit: false, .. } = self.u.method(info)? else { return None };
-        let [(_, param)] = *params else { return Some(false) };
-        let result = self.strip_implicit(result);
-        Some(
-            self.may_accept(param, q, matches!(goal, Goal::Conform(_)))
-                && match goal {
-                    Goal::Conform(to) => self.may_conform(result, param, to),
-                    _ => goal.member().is_none_or(|name| self.may_have(result, param, name)),
-                },
-        )
-    }
-
     /// Tells whether class `q`, whose base classes the universe knows, may conform or widen
     /// numerically (only to a wider class if `widening`) to view parameter type `param`; not to a
     /// class of a package the universe lacks.
@@ -157,7 +142,7 @@ impl TypeOps<'_> {
     }
 
     /// Whether result type `result` of a view of parameter type `param` may have member `name`.
-    fn may_have(&mut self, result: TypeId, param: TypeId, name: &str) -> bool {
+    pub fn may_have(&mut self, result: TypeId, param: TypeId, name: &str) -> bool {
         let result = self.u.dealias(result);
         if result == param && self.u.param_ref(result).is_some() {
             return false;

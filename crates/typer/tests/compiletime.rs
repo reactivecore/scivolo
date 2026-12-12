@@ -943,13 +943,24 @@ fn type_checks_with_a_suggested_import() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// Objects with an implicit of an alias type beside a mismatch `f(1)(w)` of `W[Int]` for
-/// `OW[Int]`, and whether dotty's message suggests importing it, so that ours is not listed: an
-/// alias of a refined type (Play JSON's `JsonConfiguration.Aux`), of a function type, of a
-/// `Conversion` type, a class whose `apply` takes a `W[Int]`, a `Conversion` from `String` and
-/// one to an opaque type of `Any` (dotty's `given_Conversion_String_SettingAlias` and
+/// Objects with an implicit beside a mismatch `f(1)(w)` of `W[Int]` for `OW[Int]`, and whether
+/// dotty's message suggests importing it, so that ours is not listed: an alias of a refined type
+/// (Play JSON's `JsonConfiguration.Aux`), a function type, an alias of a `Conversion` type, a
+/// class whose `apply` takes a `W[Int]` (also with a default parameter after it or repeated), a
+/// refinement of `apply`, a method with a default parameter or a repeated one, a method without
+/// parameters giving a class with such an `apply`, a `Conversion` from `String` and one to an
+/// opaque type of `Any` (dotty's `given_Conversion_String_SettingAlias` and
 /// `Formatting.ShownDef.Shown`, on Play JSON's test class path).
 const VIEW_ALIASES: &[(&str, bool)] = &[
+    (
+        "class Dp { def apply(w: W[Int], n: Int = 0): OW[Int] = null }\nobject Dv { implicit val dp: Dp = null }",
+        true,
+    ),
+    ("class Vr { def apply(ws: W[Int]*): OW[Int] = null }\nobject Rv { implicit val vr: Vr = null }", true),
+    ("object Rs { implicit val st: AnyRef { def apply(w: W[Int]): OW[Int] } = null }", true),
+    ("object Mv { implicit def c(w: W[Int], n: Int = 0): OW[Int] = null }", true),
+    ("object Mr { implicit def c(ws: W[Int]*): OW[Int] = null }", true),
+    ("class Ap { def apply(w: W[Int]): OW[Int] = null }\nobject Pv { implicit def ds: Ap = null }", false),
     ("object Sv { given Conversion[String, OW[Int]] = null }", false),
     (
         "object ShownDef { opaque type Shown = Any; object Shown { given [A]: Conversion[A, Shown] = null } }",
@@ -959,7 +970,7 @@ const VIEW_ALIASES: &[(&str, bool)] = &[
         "trait Cfg { type Opts }\nobject Cfg { type Aux[O] = Cfg { type Opts = O }; implicit def default[O]: Cfg.Aux[O] = null }",
         false,
     ),
-    ("object Fv { type F = W[Int] => OW[Int]; implicit val fa: F = null }", true),
+    ("object Fv { implicit val fa: W[Int] => OW[Int] = null }", true),
     ("object Cv { type C = Conversion[W[Int], OW[Int]]; implicit val c: C = null }", true),
     ("class Ap { def apply(w: W[Int]): OW[Int] = null }\nobject Av { implicit val ap: Ap = new Ap }", true),
 ];

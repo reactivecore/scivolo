@@ -112,7 +112,7 @@ impl Typer<'_> {
         let goal = Goal::Conform(to);
         classes
             .into_iter()
-            .any(|q| self.any_root_member(ctx, |t, d| t.may_view(d, q, goal) || t.applies_as_value(d, q, to)))
+            .any(|q| self.any_root_member(ctx, |t, d| t.may_view(d, q, goal) || t.applies_as_view(d, q, to)))
     }
 
     /// Tells whether a script base class of a class of `widened` has two parents deriving from a
