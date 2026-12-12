@@ -480,6 +480,14 @@ fn quoted_enums_pickle_as_dotty_s() {
     assert_quotes_as_dotty_s("enumquotes", "EnumQuotes$");
 }
 
+/// The quote of tests/jvm/tastylib/exportquotes.scala, whose local object exports a value's
+/// methods, shares the export's path with the forwarders as dotty's quote in exportquotes.quotes,
+/// from the class file of `just jvm-fixture tests/jvm/tastylib/exportquotes.scala` (#590).
+#[test]
+fn quoted_export_forwarders_pickle_as_dotty_s() {
+    assert_quotes_as_dotty_s("exportquotes", "ExportQuotes$");
+}
+
 /// The quote of the inline method of tests/jvm/tastylib/inlinedquote.scala, inlined into `user`,
 /// pickles its enum as the method's body was typed, with its `@Child` annotations, without the
 /// synthetic members and with each mirror parent twice, as dotty's quote in inlinedquote.quotes,
