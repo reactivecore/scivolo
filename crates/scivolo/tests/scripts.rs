@@ -94,7 +94,7 @@ fn scripts_run_or_fail_with_their_errors() {
     let dir = scratch("scripts");
     let fatal = format!("//> using options -Werror\n{WARN}");
     let unused = "def one(): Int = 1\n@main def unused(): Unit =\n  one()\n  println(1)\n";
-    let refused = "def f = classOf[List[Int]].nope\n";
+    let refused = "def f(x: Any) = x match { case Nope(y) => y }\n";
     let directive = format!("//> using resourceDir res\n{GOOD}");
     let three = GOOD.replace("using scala 3.9.0", "using scala 3");
     let old = GOOD.replace("using scala 3.9.0", "using scala 3.3");

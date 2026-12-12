@@ -2515,7 +2515,7 @@ fn members_of_javalib_classes_an_older_jdk_lacks_are_not_found() {
     }
     let code = "//> using options -java-output-version 17\n\
                 object First:\n  def f = new java.util.ArrayList[Int]().getFirst()\n";
-    refuses("javaoutputversiongetfirst", code, "member not found");
+    refuses("javaoutputversiongetfirst", code, "value getFirst is not a member of java.util.ArrayList[Int]");
 }
 
 /// javalib's `SequencedCollection`, which JDK 17 lacks, is not found under
