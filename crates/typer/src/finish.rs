@@ -70,7 +70,7 @@ impl Units {
         let own_suspensions = self.suspend_own_files(expanding);
         let expanded = (!self.typer_only).then(|| self.expand(&mut typer, (typed, files), &mut pickles));
         typer.report_post_typer_errors(typed_diags);
-        typer.report_refchecks_errors();
+        typer.report_refchecks_errors(!self.refused.is_empty());
         if let Some(root) = self.kept_root(&mut typer, typed, files) {
             typer.check_macro_annotated();
             typer.check_forward_refs(root);

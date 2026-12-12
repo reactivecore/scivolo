@@ -72,10 +72,13 @@ impl Typer<'_> {
     }
 
     /// Reports the errors of dotty's `RefChecks` noted while typing, if no error was reported
-    /// before them.
-    pub fn report_refchecks_errors(&mut self) {
+    /// before them and the unit has no refusal (`refused`), which becomes an earlier error or
+    /// refuses the unit.
+    pub fn report_refchecks_errors(&mut self, refused: bool) {
         let noted = std::mem::take(&mut self.late.refchecks);
-        self.report_if_no_errors(noted, 0);
+        if !refused && self.unsupported.is_none() {
+            self.report_if_no_errors(noted, 0);
+        }
     }
 
     /// Counts the `PostTyper` and `RefChecks` errors and the pending `val` parameter checks noted
