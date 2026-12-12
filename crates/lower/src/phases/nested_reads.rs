@@ -53,7 +53,8 @@ pub struct Nested {
 /// `class`, which they are lifted into unless they need `this` of their own class
 /// (`narrowed::check`, which then redirects them as `NarrowedRead`s; on Scala.js through their
 /// enclosing instances, staying in their class); but not those to the values `own` lists for a
-/// nested local class, which captures them itself; fails where not in methods. The local
+/// nested class, which captures them itself in its constructors, the local functions there
+/// still lifted into `class`; fails where not in methods. The local
 /// classes that read fields are named in `class` (dotty's `narrowLogicOwner`), put in
 /// `named_in`.
 pub fn redirect(
@@ -73,11 +74,20 @@ pub fn redirect(
         let stats: Vec<TNodeId> =
             stats.into_iter().filter(|&s| !matches!(l.tpd.tree(s), Tree::TypeDef { .. })).collect();
         for s in stats {
+            if own.contains_key(&inner) && l.tpd.sym(s).is_some_and(|c| l.u.is_constructor(c)) {
+                continue;
+            }
             let method = matches!(l.tpd.tree(s), Tree::DefDef { .. }) && is_method(l, l.tpd.sym(s));
             for (t, functions) in in_functions(l, s) {
                 let used = l.tpd.sym(t).filter(|_| matches!(l.tpd.tree(t), Tree::Ident { .. }));
-                let used = used.filter(|v| !in_fields.contains(v) && (method || !in_ctor.contains(v)));
+                let used = used.filter(|v| !in_fields.contains(v));
                 let Some(i) = used.and_then(|v| values.iter().position(|&w| w == v)) else { continue };
+                if !method && in_ctor.contains(&values[i]) {
+                    if l.backend != crate::Backend::Js {
+                        l.lifted.narrowed.extend(functions.into_iter().map(|f| (f, class)));
+                    }
+                    continue;
+                }
                 let span = l.tpd.span(t);
                 let chain = outer_chain(l, inner, class).unwrap_or_default();
                 let has_accessor = |c: &SymbolId| {

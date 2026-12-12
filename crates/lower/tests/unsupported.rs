@@ -114,10 +114,6 @@ const CASES: &[(&str, &str)] = &[
         "overriding methods with context function results flattened otherwise",
     ),
     (
-        "object O { def f(k: Int) = { object L { object M { val v = k } }; L.M.v } }",
-        "classes in local classes capturing values",
-    ),
-    (
         "import scala.reflect.Selectable.reflectiveSelectable\n\
          class Meter(val v: Double) extends AnyVal\n\
          object O { def f(h: { def g(x: Meter): Int }) = h.g(Meter(1.0)) }",

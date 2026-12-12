@@ -31,10 +31,10 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
     for &td in classes {
         let class = l.tpd.sym(td).expect("a class definition's symbol");
         let values = deps.of(constructor(l, td));
-        let member = !l.u.is_trait(class)
-            && !l.u.is_module_class(class)
-            && super::explicit_outer::in_term(l, class)
-            && values.iter().any(|&v| !within(l, v, class));
+        let outside = |v: SymbolId| !within(l, v, class);
+        let member = super::explicit_outer::in_term(l, class)
+            && (values.iter().any(|&v| outside(v))
+                || secondaries(l, td, &deps, outside).iter().any(|s| !s.values.is_empty()));
         let Some(owner) =
             l.u.symbol(class).owner.filter(|_| member || super::dependencies::is_local(l, class))
         else {
@@ -52,7 +52,7 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
         if l.u.is_trait(class) {
             traits.push(td);
         }
-        if !is_term(l, owner) && l.u.is_trait(class) {
+        if !is_term(l, owner) && l.u.is_trait(class) && !member {
             continue;
         }
         let in_trait = l.u.is_trait(outer) && is_local(l, outer) && uses_outside(l, &deps, class, outer);

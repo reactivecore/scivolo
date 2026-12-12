@@ -100,7 +100,7 @@ pub fn dependencies(l: &mut Lower, root: TNodeId) -> Dependencies {
             _ => {}
         }
     }
-    let local_trait = |l: &Lower, m: SymbolId| l.u.is_trait(m) && is_local(l, m);
+    let local_trait = |l: &Lower, m: SymbolId| l.u.is_trait(m) && (is_local(l, m) || in_term(l, m));
     let classes: Vec<SymbolId> =
         ctors.keys().copied().filter(|&c| !l.u.is_trait(c) && in_term(l, c)).collect();
     let mut inits = FxHashMap::default();
