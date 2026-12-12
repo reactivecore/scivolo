@@ -45,7 +45,9 @@ fn accessor_name(u: &Universe, s: SymbolId, text: &str) -> Option<Name> {
         .then(|| Some((digits.strip_suffix(UNIQUE_INLINE)?, base[digits.len()..].parse().ok()?)))
         .flatten();
     let inner = match unique {
-        Some((under, num)) => Name::Unique { under: utf8(under), sep: UNIQUE_INLINE.to_owned(), num },
+        Some((under, num)) => {
+            Name::Unique { under: accessed_name(under), sep: UNIQUE_INLINE.to_owned(), num }
+        }
         None => Name::utf8(base),
     };
     let inner = match prefix {
@@ -53,6 +55,17 @@ fn accessor_name(u: &Universe, s: SymbolId, text: &str) -> Option<Name> {
         None => inner,
     };
     Some(Name::InlineAccessor(Box::new(inner)))
+}
+
+/// Determines the name of the member `text` that a receiver passing accessor calls: a default
+/// getter's as dotty's `DefaultGetterName`, else simple.
+fn accessed_name(text: &str) -> Box<Name> {
+    match NameKind::default_getter(text) {
+        Some(kind @ NameKind::DefaultGetter(num)) => {
+            Box::new(Name::DefaultGetter(utf8(kind.base(text).unwrap_or(text)), num))
+        }
+        _ => utf8(text),
+    }
 }
 
 /// The name of definition `s` of a quote, `names` those of the unit: as the kind of its name gives
@@ -413,5 +426,10 @@ mod tests {
         let step = Name::Expanded(Box::new(c_name), utf8("step"));
         let expected = inline(Name::DefaultGetter(Box::new(step), 0));
         assert_eq!(local_name(&u, &names, default), expected);
+
+        let passing_default = synthetic_def(&mut u, "inline$next$default$1$i1", o);
+        let next_default = Name::DefaultGetter(utf8("next"), 0);
+        let expected = Name::Unique { under: Box::new(next_default), sep: "$i".to_owned(), num: 1 };
+        assert_eq!(sym_name(&u, passing_default), inline(expected));
     }
 }

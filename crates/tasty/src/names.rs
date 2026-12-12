@@ -265,25 +265,30 @@ mod tests {
             Name::Utf8("$i"),
             Name::Unique { sep: NameRef(7), num: 2, under: Some(NameRef(4)) },
             Name::InlineAccessor(NameRef(8)),
-            Name::InlineAccessor(NameRef(4)),
-            Name::SuperAccessor(NameRef(10)),
+            Name::SuperAccessor(NameRef(4)),
+            Name::InlineAccessor(NameRef(10)),
             Name::BodyRetainer(NameRef(4)),
             Name::InlineAccessor(NameRef(12)),
             Name::ObjectClass(NameRef(4)),
             Name::InlineAccessor(NameRef(14)),
             Name::InlineAccessor(NameRef(3)),
+            Name::Utf8("next"),
+            Name::DefaultGetter(NameRef(17), 0),
+            Name::Unique { sep: NameRef(7), num: 1, under: Some(NameRef(18)) },
+            Name::InlineAccessor(NameRef(19)),
         ];
         let names = Names { entries };
-        let shown = [6, 9, 11, 13, 15, 16].map(|i| names.show(NameRef(i)));
+        let shown = [6, 9, 11, 13, 15, 16, 20].map(|i| names.show(NameRef(i)));
         assert_eq!(
             shown,
             [
                 "lib$Base$$inline$step$default$1",
                 "lib$Base$$inline$step$i2",
-                "lib$Base$$super$inline$step",
+                "lib$Base$$inline$super$step",
                 "lib$Base$$inline$step$retainedBody",
                 "lib$Base$$inline$step$",
                 "inline$step",
+                "inline$next$default$1$i1",
             ]
         );
     }
