@@ -114,9 +114,11 @@ impl Host {
         Ok(found)
     }
 
-    /// `Symbol.children` of a sealed class: its direct subclasses and objects in the order of
-    /// their definitions, of a library class as its TASTy names them; an enum's cases; none for
-    /// other symbols; refused as `completed` refuses.
+    /// `Symbol.children` of a sealed class: of a library class, as its TASTy names them; else as
+    /// the typer answers them, after completing the classes beside it, also while the unit is
+    /// typed (dotty's `SymDenotation.children`), and in a macro annotation, which cannot ask the
+    /// typer, the typed classes with it as a parent in the order of their definitions; an enum's
+    /// cases; none for other symbols; refused as `completed` refuses.
     pub fn children(&mut self, s: SymbolId) -> Fallible<Vec<SymbolId>> {
         self.completed(s)?;
         let flags = self.u.symbol(s).flags;
@@ -137,6 +139,9 @@ impl Host {
             return children
                 .collect::<Option<_>>()
                 .ok_or(Refusal::gap("Symbol.children naming a type of another kind"));
+        }
+        if !self.annotating {
+            return self.answered_children(s);
         }
         let classes: Vec<(u32, SymbolId)> = (0..self.tpd.len())
             .map(typer::tpd::TNodeId::new)

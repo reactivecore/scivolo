@@ -8,19 +8,19 @@ use super::{Fallible, Refusal};
 use crate::host::Host;
 use tasty::tags::{GIVEN, IMPLICIT};
 use tasty::{Kind, SymbolId, Type, TypeId};
-use typer::inlining::{Annotations, Answer, Search};
+use typer::inlining::{Annotations, Answer, Question, Search};
 use typer::tpd::{TNodeId, Tree as T};
 
-/// What the typer gives an expansion: the unit's annotations, the implicit searches answered
-/// so far, whether it expands while typing and the definitions being completed; the search the
-/// expansion asks for next.
+/// What the typer gives an expansion: the unit's annotations, the questions answered so far,
+/// whether it expands while typing and the definitions being completed; the question the
+/// expansion asks next.
 #[derive(Default)]
 pub struct FromTyper {
     pub annotations: Annotations,
-    pub searched: Vec<(Search, Answer)>,
+    pub searched: Vec<(Question, Answer)>,
     pub while_typing: bool,
     pub completing: Vec<SymbolId>,
-    pub wanted: Option<Search>,
+    pub wanted: Option<Question>,
 }
 
 /// The refusal that stops a run asking for a search.

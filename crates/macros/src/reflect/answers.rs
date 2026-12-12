@@ -1,11 +1,14 @@
-//! The answers of the typer to the implicit searches of earlier runs of an expansion, reused in
-//! the next run.
+//! The answers of the typer to the implicit searches and questions of sealed children of earlier
+//! runs of an expansion, reused in the next run.
 
 use super::implicits::SEARCH;
 use super::{Fallible, Refusal};
 use crate::host::Host;
 use tasty::SymbolId;
-use typer::inlining::{Answer, Search};
+use typer::inlining::{Answer, Question, Search};
+
+/// The refusal that stops a run asking the typer for the children of a sealed class.
+const CHILDREN: Refusal = Refusal::search("the children of a sealed class the typer answers");
 use typer::tpd::{TNodeId, Tree as T};
 
 impl Host {
@@ -14,7 +17,7 @@ impl Host {
     pub fn answered(&mut self, search: Search) -> Fallible<Vec<i32>> {
         let at = self.typer.searched.iter().position(|(s, _)| self.same_search(s, &search));
         let answered = match at.map(|k| self.typer.searched[k].clone()) {
-            Some((earlier, Answer::Found(t))) => {
+            Some((Question::Implicit(earlier), Answer::Found(t))) => {
                 let t = self.relocated(t, &earlier.locals.concat(), &search.locals.concat())?;
                 self.typer.searched[at.expect("found")].1 = Answer::Found(t);
                 Some(Answer::Found(t))
@@ -25,16 +28,30 @@ impl Host {
             Some(Answer::Found(t)) => Ok(vec![1, self.add_tree(t) as i32]),
             Some(Answer::Missing) => Ok(vec![0]),
             Some(Answer::Ambiguous) => Ok(vec![2]),
-            None => {
-                self.typer.wanted.get_or_insert(search);
+            Some(Answer::Children(_)) | None => {
+                self.typer.wanted.get_or_insert(Question::Implicit(search));
                 Err(SEARCH)
             }
         }
     }
 
-    /// Whether `earlier`, a search of an earlier run, is `search`, whose local candidates are
+    /// Lists the children of sealed class `s` as the typer answered them in this or an earlier
+    /// run; `CHILDREN` asking the typer if no run asked it.
+    pub fn answered_children(&mut self, s: SymbolId) -> Fallible<Vec<SymbolId>> {
+        let asked = Question::Children(s);
+        match self.typer.searched.iter().find(|(q, _)| *q == asked) {
+            Some((_, Answer::Children(children))) => Ok(children.clone()),
+            _ => {
+                self.typer.wanted.get_or_insert(asked);
+                Err(CHILDREN)
+            }
+        }
+    }
+
+    /// Whether `earlier`, a question of an earlier run, is `search`, whose local candidates are
     /// those of this run in the same scopes and order.
-    fn same_search(&self, earlier: &Search, search: &Search) -> bool {
+    fn same_search(&self, earlier: &Question, search: &Search) -> bool {
+        let Question::Implicit(earlier) = earlier else { return false };
         let names = |s: &Search| {
             let level =
                 |l: &Vec<SymbolId>| l.iter().map(|&d| self.u.symbol(d).name.clone()).collect::<Vec<_>>();

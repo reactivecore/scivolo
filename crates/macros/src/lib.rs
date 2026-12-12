@@ -155,7 +155,7 @@ impl VmMacros<'_> {
                 }
                 let warnings = std::mem::take(&mut host.reported);
                 let found = (host.typer.searched.iter())
-                    .filter_map(|&(_, a)| if let Answer::Found(f) = a { Some(f) } else { None })
+                    .filter_map(|(_, a)| if let &Answer::Found(f) = a { Some(f) } else { None })
                     .collect();
                 let annotations = std::mem::take(&mut host.made.annotations);
                 let exprs = host.quoted().map_err(|r| MacroError::Unsupported(r.into()))?;

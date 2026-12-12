@@ -52,8 +52,8 @@ impl Typer<'_> {
         }
     }
 
-    /// Lists the children of sealed class `s` as a sum mirror sees them (dotty's `children` in
-    /// `whyNotGenericSum` and `Synthesizer`): for a class defined in source, the recorded ones in
+    /// Lists the children of sealed class `s` as a sum mirror and a macro's `Symbol.children` see
+    /// them (dotty's `children`): for a class defined in source, the recorded ones in
     /// the order of their definitions, recorded first as `record_sealed_children` does if its
     /// statements are not typed yet, after completing the classes beside it and in its companion;
     /// marks them queried, so that a child found later is dotty's error. Else `sealed_children`.

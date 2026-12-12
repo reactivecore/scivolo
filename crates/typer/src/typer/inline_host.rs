@@ -306,6 +306,10 @@ impl Host for Typer<'_> {
         self.on_lent(lent, |t| t.unit_inline_def(meth))
     }
 
+    fn macro_children(&mut self, lent: Lent<'_>, s: SymbolId) -> Result<Vec<SymbolId>, Refusal> {
+        self.on_lent(lent, |t| t.mirror_children(s))
+    }
+
     fn expand_macro(&mut self, lent: Lent<'_>, call: &MacroCall) -> Result<Expanded, MacroError> {
         let module = lent.0.module_class(call.receiver);
         let defined_here =
