@@ -6,7 +6,8 @@
 
 use super::super::super::{Refusal, Typer};
 use super::super::candidates::Candidate;
-use tasty::{Kind, SymbolId, Type, TypeId};
+use names::nme;
+use tasty::{Binding, Kind, SymbolId, Type, TypeId};
 
 /// How an implicit converts a tree.
 #[derive(Clone, Copy, PartialEq)]
@@ -61,6 +62,45 @@ pub fn is_view_type(t: &mut Typer<'_>, v: TypeId) -> bool {
     ["scala.Conversion", "scala.<:<"]
         .iter()
         .any(|name| t.resolve_full_name(name, true).is_some_and(|b| t.u.base_type(v, b).is_some()))
+}
+
+/// Strips the aliases, refinements and annotations of the widened type `v` of an implicit value,
+/// as `Cfg` of `Cfg.Aux[O]` with `type Aux[O] = Cfg { type Opts = O }`; an opaque type stays.
+pub fn value_core(t: &mut Typer<'_>, v: TypeId) -> TypeId {
+    let v = t.u.widen(v);
+    let mut v = t.u.dealias(v);
+    while let Type::Refined(r, ..) | Type::Rec(_, r) | Type::Annotated(r, _) = *t.u.ty(v) {
+        v = t.u.dealias(r);
+    }
+    v
+}
+
+impl Typer<'_> {
+    /// Tells whether `m` is an implicit value, not a method, whose type may have an `apply`
+    /// member of one parameter that accepts class `q` and gives a result conforming to `to`, which
+    /// dotty's import suggestions take for a view (`ViewProto.isMatchedBy`), as
+    /// `implicit val f: W[Int] => OW[Int]` for `W[Int]` and `OW[Int]`.
+    pub fn applies_as_value(&mut self, m: SymbolId, q: SymbolId, to: TypeId) -> bool {
+        let sym = self.u.symbol(m);
+        if !sym.is_implicit() || sym.kind != Kind::Val {
+            return false;
+        }
+        self.complete(m);
+        let info = self.u.info(m);
+        let value = value_core(self, info);
+        let Some(c) = self.u.class_symbol(value) else { return true };
+        self.class_members(c, nme::APPLY).into_iter().any(|a| {
+            let info = self.u.member_info(value, a);
+            let info = self.u.strip_poly(info);
+            let Some(Binding { params, result, implicit: false, .. }) = self.u.method(info) else {
+                return false;
+            };
+            let [(_, param)] = *params else { return false };
+            let mut ty = self.types();
+            let result = ty.strip_implicit(result);
+            ty.may_accept(param, q, true) && ty.may_conform(result, param, to)
+        })
+    }
 }
 
 /// Tells whether `v` is an opaque type from TASTy whose upper bound and right-hand side are both

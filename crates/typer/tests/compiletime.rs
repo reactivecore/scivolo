@@ -943,6 +943,45 @@ fn type_checks_with_a_suggested_import() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// Objects with an implicit of an alias type beside a mismatch `f(1)(w)` of `W[Int]` for
+/// `OW[Int]`, and whether dotty's message suggests importing it, so that ours is not listed: an
+/// alias of a refined type (Play JSON's `JsonConfiguration.Aux`), of a function type, of a
+/// `Conversion` type, and a class whose `apply` takes a `W[Int]`.
+const VIEW_ALIASES: &[(&str, bool)] = &[
+    (
+        "trait Cfg { type Opts }\nobject Cfg { type Aux[O] = Cfg { type Opts = O }; implicit def default[O]: Cfg.Aux[O] = null }",
+        false,
+    ),
+    ("object Fv { type F = W[Int] => OW[Int]; implicit val fa: F = null }", true),
+    ("object Cv { type C = Conversion[W[Int], OW[Int]]; implicit val c: C = null }", true),
+    ("class Ap { def apply(w: W[Int]): OW[Int] = null }\nobject Av { implicit val ap: Ap = new Ap }", true),
+];
+
+#[test]
+fn type_check_errors_beside_implicits_of_alias_types() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut failures = Vec::new();
+    for &(objects, suggested) in VIEW_ALIASES {
+        let mut u = Universe::open(&jars).expect("the library");
+        let text = format!(
+            "package va\ntrait W[A]; trait OW[A] extends W[A]\n{objects}\n\
+             object O {{ def f[T](t: T)(implicit w: OW[T]): Int = 1\n\
+             def g(w: W[Int]) = scala.compiletime.testing.typeCheckErrors(\"f(1)(w)\").map(_.message) }}\n"
+        );
+        let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
+        let listed = actual.contains("Found:    (w : va.W[Int])\\nRequired: va.OW[Int]\"");
+        if actual.contains(UNLISTED) != suggested || listed == suggested {
+            failures.push(format!("{objects}: {actual}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
 /// Code with an error of an argument, `x: Int`, and whether its messages are not listed: dotty
 /// lists the error twice, for a method on a qualifier that is not overloaded and an error not
 /// only inside the argument, or the error is inside a selection in the argument.

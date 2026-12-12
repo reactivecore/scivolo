@@ -106,11 +106,13 @@ impl Typer<'_> {
 
     /// Tells whether dotty's message of a type mismatch may suggest importing an implicit that
     /// converts `from`, by one of its `found_classes`, to `to`: one of an object `any_root_member`
-    /// searches in `ctx`.
+    /// searches in `ctx`, or a value of a type with an `apply` member there.
     pub fn view_suggested(&mut self, from: TypeId, to: TypeId, ctx: Ctx) -> bool {
         let Some(classes) = self.found_classes(from) else { return true };
         let goal = Goal::Conform(to);
-        classes.into_iter().any(|q| self.any_root_member(ctx, |t, d| t.may_view(d, q, goal)))
+        classes
+            .into_iter()
+            .any(|q| self.any_root_member(ctx, |t, d| t.may_view(d, q, goal) || t.applies_as_value(d, q, to)))
     }
 
     /// Tells whether a script base class of a class of `widened` has two parents deriving from a

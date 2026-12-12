@@ -12,7 +12,7 @@ use super::super::super::type_ops::TypeOps;
 use super::super::super::widening::{is_numeric, widens};
 use super::super::scope::ImplicitScope;
 use super::Goal;
-use super::view_kinds::{is_view_type, opaque_no_view};
+use super::view_kinds::{is_view_type, opaque_no_view, value_core};
 use crate::ctx::Ctx;
 use crate::protected_access::in_jdk_package;
 use tasty::{Binding, Kind, SymbolId, Type, TypeId};
@@ -107,10 +107,7 @@ impl Typer<'_> {
                 };
         }
         let value = self.strip_implicit(info);
-        let mut value = self.u.widen(value);
-        while let Type::Refined(t, ..) | Type::Rec(_, t) | Type::Annotated(t, _) = *self.u.ty(value) {
-            value = t;
-        }
+        let value = value_core(self, value);
         let Some(c) = self.u.class_symbol(value) else { return !opaque_no_view(self, value) };
         if let Some(name) = goal.member()
             && self.class_members(c, name).iter().any(|&e| self.u.symbol(e).is_extension())
@@ -124,10 +121,10 @@ impl Typer<'_> {
 }
 
 impl TypeOps<'_> {
-    /// Whether class `q`, whose base classes the universe knows, may conform or widen
+    /// Tells whether class `q`, whose base classes the universe knows, may conform or widen
     /// numerically (only to a wider class if `widening`) to view parameter type `param`; not to a
     /// class of a package the universe lacks.
-    fn may_accept(&mut self, param: TypeId, q: SymbolId, widening: bool) -> bool {
+    pub fn may_accept(&mut self, param: TypeId, q: SymbolId, widening: bool) -> bool {
         let param = self.u.widen(param);
         let param = self.u.dealias(param);
         match *self.u.ty(param) {
@@ -159,10 +156,10 @@ impl TypeOps<'_> {
         self.view_result_names(c).is_none_or(|names| names.iter().any(|n| n == name))
     }
 
-    /// Whether result type `result` of a view of parameter type `param` may conform to `to`; a
-    /// class type conforms to a match alias application that does not reduce only if `Nothing`
+    /// Tells whether result type `result` of a view of parameter type `param` may conform to `to`;
+    /// a class type conforms to a match alias application that does not reduce only if `Nothing`
     /// or `Null`, else as `class_may_conform` tells.
-    fn may_conform(&mut self, result: TypeId, param: TypeId, to: TypeId) -> bool {
+    pub fn may_conform(&mut self, result: TypeId, param: TypeId, to: TypeId) -> bool {
         let result = self.u.dealias(result);
         if result == param && self.u.param_ref(result).is_some() {
             return false;
