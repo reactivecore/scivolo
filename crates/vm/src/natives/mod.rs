@@ -12,6 +12,7 @@ mod output;
 mod parking;
 mod quotes;
 mod reflect;
+mod reload;
 mod repl;
 mod resources;
 mod runtime;

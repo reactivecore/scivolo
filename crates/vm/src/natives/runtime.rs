@@ -123,7 +123,7 @@ mod tests {
         let mut library = Classpath::open(&jars).unwrap();
         let mut found = Vec::new();
         for top in library.tops_ending("") {
-            let (data, _) = library.find(&top).expect("a listed file");
+            let data = library.find(&top).expect("a listed file").data;
             let Some(table) = build(&data, &top) else { continue };
             let table = Table(Box::leak(table.into_boxed_slice()));
             let overridden = table.members().filter(|(sig, ..)| method(&top, sig).is_some());
