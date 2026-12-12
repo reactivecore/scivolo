@@ -137,18 +137,25 @@ impl Tpd {
         sym: Option<SymbolId>,
     ) -> TNodeId {
         let copy = self.node(tree, self.span(t), tpe, sym);
-        let a = &mut self.attachments;
-        let sticky = a.marks.get(&t).map_or(0, |&bits| bits & sticky_bits());
-        if sticky != 0 {
-            a.marks.insert(copy, sticky);
-        }
-        if let Some(&span) = a.inlined_spans.get(&t) {
-            a.inlined_spans.insert(copy, span);
-        }
-        if let Some(&path) = a.path_types.get(&t).filter(|_| self.nodes[t.index()].tpe == tpe) {
-            a.path_types.insert(copy, path);
-        }
+        self.add_sticky_attachments(t, copy);
         copy
+    }
+
+    /// Gives tree `to` the sticky attachments of tree `from` as `copy_node` gives them to a copy,
+    /// beside its own: for `to` made `from` in place.
+    pub fn add_sticky_attachments(&mut self, from: TNodeId, to: TNodeId) {
+        let same_type = self.get(from).tpe == self.get(to).tpe;
+        let a = &mut self.attachments;
+        let sticky = a.marks.get(&from).map_or(0, |&bits| bits & sticky_bits());
+        if sticky != 0 {
+            *a.marks.entry(to).or_default() |= sticky;
+        }
+        if let Some(&span) = a.inlined_spans.get(&from) {
+            a.inlined_spans.insert(to, span);
+        }
+        if let Some(&path) = a.path_types.get(&from).filter(|_| same_type) {
+            a.path_types.insert(to, path);
+        }
     }
 }
 
