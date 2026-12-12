@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/core/TypeOps.scala
 
 use super::class_bound::class_bound;
-use tasty::{ANY, Kind, NOTHING, NameId, SymbolId, Type, TypeId, Universe};
+use tasty::{ANY, Kind, NOTHING, SymbolId, Type, TypeId, Universe};
 use typer::approx::{self, Approx};
 
 /// `t` with each abstract type that is not static, or reached through a value that is not,
@@ -27,22 +27,15 @@ fn avoided_at(u: &mut Universe, t: TypeId, v: i8) -> Approx {
                 (a, b) => u.intern_type(Type::And(a, b)),
             })
         }
-        Type::Or(a, b, soft) => {
+        Type::Or(a, b, _) => {
             let parts = [avoided_at(u, a, v), avoided_at(u, b, v)];
-            approx::derived(u, &parts, &[], v, &mut |u, p| u.intern_type(Type::Or(p[0], p[1], soft)))
+            approx::and_or(u, t, parts, v)
         }
         Type::Applied(tycon, args) if u.lambda(tycon).is_none() => {
             let args = u.types_of(args).to_vec();
             avoided_applied(u, t, tycon, &args, v)
         }
-        Type::Bounds(lo, hi) => {
-            let (l, h) = (avoided_at(u, lo, -v), avoided_at(u, hi, v));
-            approx::bounds(u, l, h, v)
-        }
-        Type::Alias(x) => {
-            let x = avoided_at(u, x, 0);
-            approx::alias(u, x, v)
-        }
+        Type::Bounds(..) | Type::Alias(_) | Type::Annotated(..) => approx::map_over(u, t, v, &mut avoided_at),
         Type::Refined(parent, name, info) => {
             let (p, i) = (avoided_at(u, parent, v), avoided_at(u, info, v));
             if (p, i) == (Approx::Exact(parent), Approx::Exact(info)) {
@@ -50,15 +43,11 @@ fn avoided_at(u: &mut Universe, t: TypeId, v: i8) -> Approx {
             }
             approx::refined(u, p, name, i, v)
         }
-        Type::Annotated(x, annot) => {
-            let parts = [avoided_at(u, x, v)];
-            approx::derived(u, &parts, &[], v, &mut |u, p| u.intern_type(Type::Annotated(p[0], annot)))
-        }
         Type::Sym(..) | Type::TypeRef(..) => avoided_ref(u, t, v),
         Type::Method { params, result, .. }
         | Type::Poly { params, result, .. }
         | Type::Lambda { params, result, .. } => {
-            let params = u.params_of(params).to_vec();
+            let params: Vec<TypeId> = u.params_of(params).iter().map(|&(_, p)| p).collect();
             avoided_lambda(u, t, &params, result, v)
         }
         _ => Approx::Exact(children_avoided(u, t, v)),
@@ -73,8 +62,8 @@ fn avoided_applied(u: &mut Universe, t: TypeId, tycon: TypeId, args: &[TypeId], 
         .iter()
         .zip(&variances)
         .map(|(&a, &pv)| {
-            let wildcard = matches!(u.ty(a), Type::Bounds(..) | Type::Wildcard(_));
-            avoided_at(u, a, if wildcard { v } else { v * pv })
+            let av = u.arg_variance(a, pv, v);
+            avoided_at(u, a, av)
         })
         .collect();
     if let Some(c) = avoided_class(u, tycon) {
@@ -92,27 +81,14 @@ fn avoided_applied(u: &mut Universe, t: TypeId, tycon: TypeId, args: &[TypeId], 
 
 /// Method, polymorphic or lambda type `t` with its parameters avoided contravariantly and its
 /// result covariantly (dotty's `derivedLambdaType`).
-fn avoided_lambda(u: &mut Universe, t: TypeId, params: &[(NameId, TypeId)], result: TypeId, v: i8) -> Approx {
-    let mut parts: Vec<Approx> = params.iter().map(|&(_, p)| avoided_at(u, p, -v)).collect();
-    parts.push(avoided_at(u, result, v));
-    if parts.iter().zip(params.iter().map(|p| p.1).chain([result])).all(|(m, x)| *m == Approx::Exact(x)) {
+fn avoided_lambda(u: &mut Universe, t: TypeId, params: &[TypeId], result: TypeId, v: i8) -> Approx {
+    let mapped: Vec<Approx> = params.iter().map(|&p| avoided_at(u, p, -v)).collect();
+    let mapped_result = avoided_at(u, result, v);
+    let parts = mapped.iter().chain([&mapped_result]).zip(params.iter().chain([&result]));
+    if parts.into_iter().all(|(m, &x)| *m == Approx::Exact(x)) {
         return Approx::Exact(t);
     }
-    let flip: Vec<bool> = (0..parts.len()).map(|i| i < params.len()).collect();
-    let node = *u.ty(t);
-    approx::derived(u, &parts, &flip, v, &mut |u, p| {
-        let (ps, r) = p.split_at(params.len());
-        let ps: Vec<_> = params.iter().zip(ps).map(|(&(n, _), &x)| (n, x)).collect();
-        let ps = u.intern_params(&ps);
-        u.intern_type(match node {
-            Type::Method { binder, implicit, contextual, .. } => {
-                Type::Method { binder, params: ps, result: r[0], implicit, contextual }
-            }
-            Type::Poly { binder, .. } => Type::Poly { binder, params: ps, result: r[0] },
-            Type::Lambda { binder, .. } => Type::Lambda { binder, params: ps, result: r[0] },
-            other => other,
-        })
-    })
+    approx::lambda(u, t, &mapped, mapped_result, v)
 }
 
 /// Reference `t` avoided at variance `v`.

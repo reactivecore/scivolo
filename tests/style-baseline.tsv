@@ -277,7 +277,6 @@ crates/typer/src/typer/type_checks.rs	fn-lines	typed_code_in
 crates/typer/src/typer/type_lambdas.rs	fn-lines	typed_lambda_type
 crates/typer/src/typer/type_trees.rs	fn-lines	typed_type_tree
 crates/typer/src/typer/untupled.rs	fn-lines	untupled_function
-crates/typer/src/typer/variance_ops/mod.rs	fn-lines	misplaced
 crates/typer/src/unpickle/quotes.rs	pub-tuple	quote
 crates/typer/src/unpickle/quotes.rs	pub-tuple	quoted_type
 crates/typer/src/unpickle/terms.rs	fn-lines	term

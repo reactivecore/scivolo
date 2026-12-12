@@ -128,55 +128,22 @@ impl VarianceOps<'_> {
             (Type::TypeRef(p, _), Checked::Definition(base)) => {
                 self.misplaced_ref(base, t, Some(p), v, depth)
             }
-            (Type::TypeRef(p, _) | Type::TermRef(p, _), _) => go(self, p, v.max(0)),
-            (Type::Applied(tycon, args), _) => {
-                let variances = match (self.u.param_ref(tycon), checked) {
-                    (Some((b, i)), Checked::Definition(base)) => self.poly_param_variances(base, b, i),
-                    _ => self.tycon_variances(tycon),
-                };
-                go(self, tycon, v).or_else(|| {
-                    (0..self.u.types_of(args).len()).find_map(|i| {
-                        let a = self.u.types_of(args)[i];
-                        let av = match *self.u.ty(a) {
-                            Type::Bounds(..) | Type::Wildcard(_) => v,
-                            _ => v * variances.get(i).copied().unwrap_or(0),
-                        };
-                        go(self, a, av)
-                    })
-                })
-            }
             (Type::Annotated(_, annot), _) if is_unchecked_variance(self.u, annot) => None,
-            (Type::Annotated(inner, _), _) => go(self, inner, v),
-            (Type::Bounds(lo, hi), _) if lo == hi => go(self, lo, 0),
-            (Type::Bounds(lo, hi), _) => go(self, lo, -v).or_else(|| go(self, hi, v)),
-            (Type::Alias(a), _) => go(self, a, 0),
-            (Type::And(a, b) | Type::Or(a, b, _) | Type::Super(a, b), _) => {
-                go(self, a, v).or_else(|| go(self, b, v))
-            }
-            (Type::Refined(p, _, info), _) => go(self, p, v).or_else(|| go(self, info, v)),
-            (Type::Method { params, result, .. } | Type::Poly { params, result, .. }, _) => {
-                let params = self.u.params_of(params).to_vec();
-                params.into_iter().find_map(|(_, p)| go(self, p, -v)).or_else(|| go(self, result, v))
-            }
-            (Type::Lambda { params, result, .. }, _) => {
-                let pv = if matches!(self.u.ty(result), Type::MatchCase(..)) { 0 } else { -v };
-                let params = self.u.params_of(params).to_vec();
-                params.into_iter().find_map(|(_, p)| go(self, p, pv)).or_else(|| go(self, result, v))
-            }
-            (Type::Match { bound, scrutinee, cases }, _) => go(self, bound, v)
-                .or_else(|| go(self, scrutinee, 0))
-                .or_else(|| self.u.types_of(cases).to_vec().into_iter().find_map(|c| go(self, c, v))),
-            (Type::MatchCase(pat, body), _) => go(self, pat, 0).or_else(|| go(self, body, v)),
             (Type::Rec(b, x), _) => {
                 self.recs.push((b, t));
                 let found = go(self, x, v);
                 self.recs.pop();
                 found
             }
-            (Type::Flexible(x) | Type::ByName(x) | Type::Skolem(_, x) | Type::Wildcard(Some(x)), _) => {
-                go(self, x, v)
+            (Type::Applied(tycon, _), _) => {
+                let signs = match (self.u.param_ref(tycon), checked) {
+                    (Some((b, i)), Checked::Definition(base)) => self.poly_param_variances(base, b, i),
+                    _ => self.tycon_variances(tycon),
+                };
+                let parts = self.u.parts_at_args(t, v, &signs);
+                parts.into_iter().find_map(|(x, v)| go(self, x, v))
             }
-            _ => None,
+            _ => self.u.parts_at(t, v).into_iter().find_map(|(x, v)| go(self, x, v)),
         }
     }
 }

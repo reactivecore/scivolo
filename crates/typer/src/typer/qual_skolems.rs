@@ -48,8 +48,8 @@ fn approximated(u: &mut Universe, t: TypeId, v: i8, (p, owner): (TypeId, SymbolI
             m(u, tycon, v)
                 || variances.into_iter().enumerate().any(|(i, pv)| {
                     let a = u.types_of(args)[i];
-                    let wildcard = matches!(u.ty(a), Type::Bounds(..) | Type::Wildcard(_));
-                    m(u, a, if wildcard { v } else { v * pv })
+                    let av = u.arg_variance(a, pv, v);
+                    m(u, a, av)
                 })
         }
         Type::Alias(x) => m(u, x, 0),

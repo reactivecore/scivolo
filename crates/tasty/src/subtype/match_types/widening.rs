@@ -104,9 +104,7 @@ impl Cmp<'_> {
             | Type::Method { .. }
             | Type::Poly { .. } => self.invariant_captures(t, out),
             _ => {
-                let mut parts = Vec::new();
-                self.u.fold_over(t, variance, &mut |_, x, v| parts.push((x, v)));
-                for (x, v) in parts {
+                for (x, v) in self.u.parts_at(t, variance) {
                     self.capture_variances(x, v, out);
                 }
             }

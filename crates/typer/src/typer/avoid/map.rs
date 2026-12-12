@@ -37,12 +37,12 @@ impl Avoid<'_> {
             }
             Type::Applied(tycon, args) => {
                 let c = m(t, tycon, v)?;
-                let variances = t.u.tycon_variances(tycon, t.u.types_of(args).len());
-                let mut mapped = Vec::with_capacity(variances.len());
-                for (i, &pv) in variances.iter().enumerate() {
-                    let arg = t.u.types_of(args)[i];
-                    let wildcard = matches!(t.u.ty(arg), Type::Bounds(..) | Type::Wildcard(_));
-                    mapped.push(m(t, arg, if wildcard { v } else { v * pv })?);
+                let args = t.u.types_of(args).to_vec();
+                let variances = t.u.tycon_variances(tycon, args.len());
+                let mut mapped = Vec::with_capacity(args.len());
+                for (&arg, &pv) in args.iter().zip(&variances) {
+                    let av = t.u.arg_variance(arg, pv, v);
+                    mapped.push(m(t, arg, av)?);
                 }
                 let applied = approx::applied(t.u, c, &mapped, &variances, v);
                 Some(if c == Approx::Exact(tycon) { applied } else { super::reduced(t.u, applied) })
@@ -63,11 +63,7 @@ impl Avoid<'_> {
             }
             Type::And(x, y) | Type::Or(x, y, _) => {
                 let parts = [m(t, x, v)?, m(t, y, v)?];
-                let node = *t.u.ty(tpe);
-                Some(approx::derived(t.u, &parts, &[], v, &mut |u, p| match node {
-                    Type::Or(_, _, soft) => u.intern_type(Type::Or(p[0], p[1], soft)),
-                    _ => u.intern_type(Type::And(p[0], p[1])),
-                }))
+                Some(approx::and_or(t.u, tpe, parts, v))
             }
             Type::ByName(x) => self.unary(t, tpe, x, v, Type::ByName),
             Type::Annotated(x, an) => self.unary(t, tpe, x, v, |x| Type::Annotated(x, an)),

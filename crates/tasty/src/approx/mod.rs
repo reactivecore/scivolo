@@ -87,6 +87,16 @@ pub fn derived(
     range(u, Approx::Exact(lo), Approx::Exact(hi), v)
 }
 
+/// Rebuilds intersection or union `t` from its sides approximated as `parts`, the range of the
+/// rebuilt lower and upper sides where one is a range.
+pub fn and_or(u: &mut Universe, t: TypeId, parts: [Approx; 2], v: i8) -> Approx {
+    let node = *u.ty(t);
+    derived(u, &parts, &[], v, &mut |u, p| match node {
+        Type::Or(_, _, soft) => u.intern_type(Type::Or(p[0], p[1], soft)),
+        _ => u.intern_type(Type::And(p[0], p[1])),
+    })
+}
+
 /// `tycon[args]` (dotty's `derivedAppliedType`): range arguments become wildcards at a
 /// positive variance unless `tycon` is higher-kinded and not a type lambda reduced with them
 /// (`Universe::wildcard_applied`), are distributed over variant parameters otherwise, and give `Nothing ..

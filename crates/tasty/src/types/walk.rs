@@ -146,16 +146,39 @@ impl Universe {
         }
         for i in 0.. {
             let Some((x, at)) = self.part(t, i) else { break };
-            let wildcard = matches!(self.ty(x), Type::Bounds(..) | Type::Wildcard(_));
             let inner = match at {
                 At::Same => v,
-                At::Arg(_) if wildcard => v,
-                At::Arg(i) => v * signs.get(i).copied().unwrap_or(0),
+                At::Arg(i) => self.arg_variance(x, signs.get(i).copied().unwrap_or(0), v),
                 At::Negated => -v,
                 At::Invariant => 0,
                 At::Prefix => v.max(0),
             };
             f(self, x, inner);
         }
+    }
+
+    /// Determines the variance of argument `arg` of an applied type at variance `v` whose
+    /// parameter has variance `pv`: `v` for a wildcard argument, else `v * pv`.
+    pub fn arg_variance(&self, arg: TypeId, pv: i8, v: i8) -> i8 {
+        match self.ty(arg) {
+            Type::Bounds(..) | Type::Wildcard(_) => v,
+            _ => v * pv,
+        }
+    }
+
+    /// Determines the parts of `t` with their variances as `fold_over` passes them, for a walk
+    /// that needs more than the `Universe` on each part.
+    pub fn parts_at(&mut self, t: TypeId, v: i8) -> Vec<(TypeId, i8)> {
+        let mut parts = Vec::new();
+        self.fold_over(t, v, &mut |_, x, v| parts.push((x, v)));
+        parts
+    }
+
+    /// Determines what `parts_at` does, the arguments of an applied type `t` at the variances
+    /// `signs`.
+    pub fn parts_at_args(&mut self, t: TypeId, v: i8, signs: &[i8]) -> Vec<(TypeId, i8)> {
+        let mut parts = Vec::new();
+        self.fold_over_args(t, v, signs, &mut |_, x, v| parts.push((x, v)));
+        parts
     }
 }
