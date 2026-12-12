@@ -28,7 +28,7 @@ impl FnBuilder<'_, '_> {
                 self.bin(*bin, l, r, nonzero)?
             }
             Op::Comp { comp, ty, l, r } => {
-                let (l, r) = (self.arg_of(*l, *ty)?, self.arg_of(*r, *ty)?);
+                let (l, r) = self.comp_operands(*l, *r, *ty)?;
                 match comp_cc(*comp) {
                     Ok(cc) => self.b.ins().icmp(cc, l, r),
                     Err(cc) => self.b.ins().fcmp(cc, l, r),

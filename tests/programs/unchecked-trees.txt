@@ -101,6 +101,7 @@ parentargscope #669 #671
 pkglazyval #669
 positionsnames #669
 positionsscopes #671
+primnullcast #669
 privatemembers #669
 protectedpackages #669 #671
 protectedpaths #671

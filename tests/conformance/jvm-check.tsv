@@ -319,7 +319,8 @@ programs/aliasextractors	same
 programs/andarray	same		
 programs/andjoint	same		
 programs/andrefined	same		
-programs/anonlocalobj	same		
+programs/anonlocalobj	same
+programs/anonouterread	same
 programs/apps	same		
 programs/argclauses	same		
 programs/arith	same		
@@ -540,7 +541,8 @@ programs/polyfromproduct	same
 programs/polyfunctions	same		
 programs/positionsnames	same		
 programs/positionsscopes	scalac failed		imports scala.scalanative; dotty rejects it (E008)
-programs/primitivecasts	same		
+programs/primitivecasts	same
+programs/primnullcast	same
 programs/privategetters	same		
 programs/privatemembers	same		
 programs/privatetraits	same		
