@@ -42,6 +42,27 @@ impl Typer<'_> {
         }
     }
 
+    /// Tells whether dotty searches no conversion from `widened` to `pt` (`TooUnspecific`): `pt`,
+    /// but for `| Null`, is `Any`, `AnyRef` or `AnyVal`, or `widened` is `Null` or `Nothing`
+    /// (dotty's `adaptToSubType` and `isUnderspecified`).
+    pub fn too_unspecific(&mut self, widened: TypeId, pt: TypeId) -> bool {
+        let b = self.u.defn();
+        if matches!(self.u.class_symbol(widened), Some(c) if c == b.null || c == b.nothing) {
+            return true;
+        }
+        let mut pt = self.u.dealias(pt);
+        if let Type::Or(l, r, _) = *self.u.ty(pt) {
+            let null = |t: &mut Self, x: TypeId| t.types().direct_class(x) == Some(b.null);
+            pt = match (null(self, l), null(self, r)) {
+                (false, true) => self.u.dealias(l),
+                (true, false) => self.u.dealias(r),
+                _ => pt,
+            };
+        }
+        let Some(c) = self.types().direct_class(pt) else { return false };
+        c == b.any || c == b.any_ref || c == b.object || Some(c) == b.any_val
+    }
+
     /// Tells whether an implicit in the unit, the implicit scope of `from` or `to`, or an object
     /// dotty's import suggestions search may convert `from`, by one of its `found_classes`, to `to`;
     /// in the code of `typeChecks`, whose messages are dropped, an implicit of `ctx` or of those

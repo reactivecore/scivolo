@@ -22,15 +22,4 @@ impl Typer<'_> {
             .filter_map(|(exhausted, refusal)| exhausted.then_some(Refusal::gap(refusal)))
             .collect()
     }
-
-    /// Tells whether typing exhausted a budget `take_exhausted_budgets` takes.
-    pub fn budget_exhausted(&self) -> bool {
-        let u = &self.u.budgets;
-        u.reductions_exhausted
-            || u.aliases_exhausted
-            || u.subtypes_exhausted
-            || u.betas_exhausted
-            || u.erasure_exhausted
-            || self.constraint.is_exhausted()
-    }
 }

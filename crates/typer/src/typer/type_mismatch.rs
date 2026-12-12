@@ -2,8 +2,7 @@
 //   compiler/src/dotty/tools/dotc/reporting/messages.scala
 //   compiler/src/dotty/tools/dotc/typer/Implicits.scala
 //! Trees whose type conforms neither to the expected type nor converts to it (dotty's
-//! `TypeMismatch`), reported where dotty adapts no further, with the note of a `null` no view was
-//! searched for or of a match type that does not reduce.
+//! `TypeMismatch`), with the note of a conversion not searched or a match type that does not reduce.
 
 use super::Typer;
 use super::constants::{is_numeric, of_type};
@@ -21,31 +20,27 @@ impl Typer<'_> {
     /// Reports dotty's `TypeMismatch` for `tree` in `ctx`, whose type neither conforms to `pt`
     /// nor converts to it, with the note of a conversion not searched (`TooUnspecific`) and of a
     /// match type that does not reduce; an error tree. `None`, a refusal, after a refusal that is
-    /// no error's or an exhausted budget, where the tree is synthetic, dotty may still conform or convert it (`mismatch_uncertain`), `pt` is a context
-    /// function type, the found type holds open type variables, or, outside the code of
-    /// `typeChecks`, dotty's message shows the types otherwise (`mismatch_text`). In the code of
-    /// `typeCheckErrors`, its messages are unknown where dotty's may suggest an import.
+    /// no error's or bounds propagated too deeply, where the tree is synthetic, dotty may still
+    /// conform or convert it (`mismatch_uncertain`), `pt` is a context function type, the found
+    /// type holds open type variables, or, outside the code of `typeChecks`, dotty's message
+    /// shows the types otherwise (`mismatch_text`). In the code of `typeCheckErrors`, its
+    /// messages are unknown where dotty's may suggest an import.
     pub fn type_mismatch(&mut self, tree: TNodeId, pt: TypeId, ctx: Ctx) -> Option<TNodeId> {
         let span = self.written_span(tree);
         let found = self.tpd.tpe(tree);
-        let refused = self.unsupported.as_ref().is_some_and(|r| !r.is_error()) || self.budget_exhausted();
+        let refused =
+            self.unsupported.as_ref().is_some_and(|r| !r.is_error()) || self.constraint.is_exhausted();
         if refused || span.is_synthetic() || !span.exists() || self.mismatch_uncertain(tree, pt) {
             return None;
         }
-        let pt = self.reported_pt(found, pt)?;
-        if self.is_context_function_type(pt) {
-            return None;
-        }
+        let pt = self.reported_pt(found, pt).filter(|&p| !self.is_context_function_type(p))?;
 
         let widened = self.u.widen(found);
         let note = self.match_reduction_note(found, pt)?;
         let stuck_pt = self.u.stuck_case(pt).is_some();
         let unspecific = self.too_unspecific(widened, pt);
-        if unspecific && !note.is_empty() {
-            return None;
-        }
-
         let text = match self.mismatch_text(found, widened, pt, stuck_pt) {
+            _ if unspecific && !note.is_empty() => return None,
             None if self.checked_code.is_none() => return None,
             text => text,
         };
@@ -60,27 +55,6 @@ impl Typer<'_> {
             self.unlisted_messages();
         }
         Some(self.error_tree(span))
-    }
-
-    /// Tells whether dotty searches no conversion from `widened` to `pt` (`TooUnspecific`): `pt`,
-    /// but for `| Null`, is `Any`, `AnyRef` or `AnyVal`, or `widened` is `Null` or `Nothing`
-    /// (dotty's `adaptToSubType` and `isUnderspecified`).
-    fn too_unspecific(&mut self, widened: TypeId, pt: TypeId) -> bool {
-        let b = self.u.defn();
-        if matches!(self.u.class_symbol(widened), Some(c) if c == b.null || c == b.nothing) {
-            return true;
-        }
-        let mut pt = self.u.dealias(pt);
-        if let Type::Or(l, r, _) = *self.u.ty(pt) {
-            let null = |t: &mut Self, x: TypeId| t.types().direct_class(x) == Some(b.null);
-            pt = match (null(self, l), null(self, r)) {
-                (false, true) => self.u.dealias(l),
-                (true, false) => self.u.dealias(r),
-                _ => pt,
-            };
-        }
-        let Some(c) = self.types().direct_class(pt) else { return false };
-        c == b.any || c == b.any_ref || c == b.object || Some(c) == b.any_val
     }
 
     /// Tells whether dotty may still type `tree`, which neither conforms to `pt` nor converts to
