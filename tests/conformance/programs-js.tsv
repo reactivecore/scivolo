@@ -236,7 +236,8 @@ negzeroarrays	wrong output as dotty
 nested	passed		
 nestedanonouter	passed		
 nestedinterp	passed		
-nestedlocals	passed		
+nestedlocalreads	passed
+nestedlocals	passed
 nestedmirrors	passed		
 nestedobjects	passed		
 nestedobjlambda	passed		

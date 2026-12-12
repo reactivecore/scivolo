@@ -498,7 +498,8 @@ programs/negzeroarrays	same
 programs/nested	same		
 programs/nestedanonouter	same		
 programs/nestedinterp	same		
-programs/nestedlocals	same		
+programs/nestedlocalreads	same
+programs/nestedlocals	same
 programs/nestedmirrors	same		
 programs/nestedobjects	same		
 programs/nestedobjlambda	same		
