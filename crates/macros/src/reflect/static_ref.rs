@@ -17,9 +17,6 @@ pub enum Required {
     Method,
 }
 
-/// The refusal of a path naming no member where dotty answers a stub symbol.
-const STUB: Refusal = Refusal::gap("Symbol.required* of a missing definition, a stub symbol in dotty");
-
 /// The refusal of a `requiredPackage` path naming no package, a new package in dotty.
 const MISSING_PACKAGE: Refusal = Refusal::gap("Symbol.requiredPackage of a missing package");
 
@@ -43,10 +40,13 @@ impl Host {
     ///   above gives the package `Holder.Inner`, `requiredMethod("p.nope")` the package `p.nope`;
     /// - of several symbols of a name, the one of the kind asked, a method for `requiredMethod`; a
     ///   single one is taken as it is, for `requiredMethod` also a `val`, for `requiredClass`
-    ///   `Any` where it is no class.
+    ///   `Any` where it is no class;
+    /// - a name a class or object lacks, or a type name a package lacks, gives a stub symbol
+    ///   (dotty's `newStubSymbol`): `requiredClass("scala.Predef")` the class stub
+    ///   `scala.Predef`, `requiredModule("scala.Predef.Nope.Deeper")` the object stub
+    ///   `scala.Predef$.Nope`, `requiredClass` of that path `Any`.
     ///
-    /// Refuses a name a class or object lacks, where dotty answers a stub symbol, a package
-    /// `requiredPackage` does not find, where dotty makes one, and an
+    /// Refuses a package `requiredPackage` does not find, where dotty makes one, and an
     /// overloaded name of which not exactly one symbol is of the kind asked, an error in dotty.
     pub fn required(&mut self, path: &str, asked: Required) -> Fallible<SymbolId> {
         if asked == Required::Class && path == "scala.<repeated>" {
@@ -80,7 +80,8 @@ impl Host {
     }
 
     /// Finds the members of term `owner` named `name`, the types if `is_type` (dotty's `select`
-    /// in `staticRef`): never empty, a new package where a package lacks a term name.
+    /// in `staticRef`): never empty, a new package where a package lacks a term name, else a
+    /// stub (dotty's `MissingRef`), which the rest of the path keeps.
     fn static_member(
         &mut self,
         owner: SymbolId,
@@ -88,6 +89,9 @@ impl Host {
         is_type: bool,
         is_package: bool,
     ) -> Fallible<Vec<SymbolId>> {
+        if self.is_stub(owner) {
+            return Ok(vec![owner]);
+        }
         let root = self.u.root();
         if owner == root && name == nme::EMPTY_PACKAGE && !is_type {
             return Ok(vec![self.empty_package()]);
@@ -134,7 +138,7 @@ impl Host {
             false => Ok(found),
             true if in_package && !is_type && is_package => Err(MISSING_PACKAGE),
             true if in_package && !is_type => Ok(vec![self.missing_package(owner, name)]),
-            true => Err(STUB),
+            true => Ok(vec![self.stub(owner, name, is_type)]),
         }
     }
 

@@ -16,6 +16,7 @@ mod jdk_parents;
 mod loaders;
 mod method_type;
 mod nullness;
+mod package_files;
 mod params;
 mod scala2_links;
 mod signature_polymorphic;
@@ -27,6 +28,7 @@ pub use classpath::JavaClasses;
 pub use java_sources::{JavaSources, SourceAnnotation, SourceArg, WrittenSignatures, WrittenType};
 pub use loaders::Loaders;
 pub use nullness::Nullness;
+pub use package_files::PackageFiles;
 pub use signature_polymorphic::SignaturePolymorphic;
 
 use super::{Kind, SymbolId, Universe};

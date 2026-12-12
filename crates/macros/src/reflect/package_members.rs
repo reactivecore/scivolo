@@ -57,13 +57,16 @@ impl Host {
     /// The declarations of package `p` of kind `what` named `name` (dotty's `typeRef.decls`):
     /// its classes, objects, object classes, packages and package objects, never a method or a
     /// top-level type alias; `memberType` leaves object classes out, whose names differ from
-    /// the one asked in dotty. A package is a value among fields, a class among types. Refuses
-    /// the listings but `declaredMethods`, which is empty.
+    /// the one asked in dotty. A package is a value among fields, a class among types. Lists
+    /// them as `package_listing` for an empty `name`; `declaredMethods` is empty.
     pub fn package_declared(&mut self, p: SymbolId, what: &str, name: &str) -> Fallible<Vec<Seen>> {
         if what == "methods" {
             return Ok(Vec::new());
         }
-        if name.is_empty() || !matches!(what, "fields" | "types" | "memberType") {
+        if name.is_empty() {
+            return self.package_listing(p, what);
+        }
+        if !matches!(what, "fields" | "types" | "memberType") {
             return Err(LISTED);
         }
         let is_type = what != "fields";
@@ -126,7 +129,7 @@ impl Host {
 
     /// The package whose declarations package `p` has: the root for `_root_` and the empty
     /// package, whose definitions are the root's here; none for a package `Symbol.required*` made.
-    fn declaring_package(&mut self, p: SymbolId) -> Option<SymbolId> {
+    pub fn declaring_package(&mut self, p: SymbolId) -> Option<SymbolId> {
         let root = self.u.root();
         match () {
             _ if self.made.phantoms.values().any(|&q| q == p) => None,
