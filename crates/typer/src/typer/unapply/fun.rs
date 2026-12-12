@@ -42,6 +42,7 @@ impl UnapplyPattern {
         let failed = missing
             || match first {
                 Ok(_) => trial.erred(t),
+                Err(ERRONEOUS_EXTRACTOR) => trial.erred(t),
                 Err(what) => what == NOT_AN_EXTRACTOR || what == NO_EXTRACTOR_METHOD,
             };
         if !failed || trial.recorded(t) && !missing {
@@ -94,7 +95,8 @@ impl UnapplyPattern {
         if stop_without && names_no_extractor(t, qual, ctx) {
             return Err(NO_EXTRACTOR_METHOD);
         }
-        let typed = t.typed(qual, Pt::Any, ctx.with_mode(Mode::EXTRACTOR));
+        let ident = matches!(t.ast.tree(qual), Tree::Ident { .. });
+        let typed = t.typed(qual, Pt::Any, if ident { ctx.with_mode(Mode::EXTRACTOR) } else { ctx });
         if t.splices.contains_key(&qual) {
             t.tpd.get_mut(typed).span = t.ast.span(qual).start_pos();
         }
