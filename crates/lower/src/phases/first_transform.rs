@@ -19,7 +19,7 @@ use tasty::tags::{
     MUTABLE, SHORTconst, STRINGconst, TRUEconst,
 };
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
-use typer::tpd::{TNodeId, Tree, Walk};
+use typer::tpd::{Mark, TNodeId, Tree, Walk};
 
 /// How many references `term_ref_underlying` looks through.
 const MAX_REFS: u32 = 64;
@@ -37,7 +37,8 @@ pub fn transform(l: &mut Lower, td: TNodeId, inits: &FxHashSet<SymbolId>) {
     walk_class_up(l, td, &mut |_, _, _| Walk::Children, &mut |l, t, _| {
         if let Tree::NamedArg { arg, .. } = *l.tpd.tree(t) {
             l.copy_node(t, arg);
-            l.was_named_args.insert(t);
+            l.tpd.add_sticky_attachments(arg, t);
+            l.tpd.mark(t, Mark::WasNamedArg);
         }
         super::fold_condition::fold(l, t);
         if !assigned.contains(&t) {

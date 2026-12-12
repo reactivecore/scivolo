@@ -34,20 +34,10 @@ pub fn copy(l: &mut Lower, m: &mut TreeTypeMap, t: TNodeId) -> Result<TNodeId> {
 
 fn copy_node(l: &mut Lower, m: &TreeTypeMap, t: TNodeId) -> TNodeId {
     let node = l.tpd.get(t);
-    let (tree, span, tpe, sym) = (node.tree.clone(), node.span, node.tpe, node.sym);
+    let (tree, tpe, sym) = (node.tree.clone(), node.tpe, node.sym);
     let tpe = tpe.map(|t| map_type(l, m, t));
     let sym = sym.map(|s| m.syms.get(&s).copied().unwrap_or(s));
-    let copy = l.tpd.node(tree, span, tpe, sym);
-    if let Some(&at) = l.inlined.spans.get(&t) {
-        l.inlined.spans.insert(copy, at);
-    }
-    if l.inlined.blocks.contains(&t) {
-        l.inlined.blocks.insert(copy);
-    }
-    if l.was_named_args.contains(&t) {
-        l.was_named_args.insert(copy);
-    }
-    l.tpd.copy_marks(t, copy);
+    let copy = l.tpd.copy_node(t, tree, tpe, sym);
     tpd::map_children(l, copy, &mut |l, c| copy_node(l, m, c));
     copy
 }

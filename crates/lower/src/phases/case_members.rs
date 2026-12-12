@@ -13,7 +13,7 @@ use crate::{Lower, Result};
 use syntax::ast::Span;
 use tasty::tags::{CASE, CASEaccessor, OVERRIDE, SYNTHETIC};
 use tasty::{Flags, Kind, SymbolId, Type, TypeId};
-use typer::tpd::{MatchKind, TNodeId, Tree};
+use typer::tpd::{Mark, MatchKind, TNodeId, Tree};
 
 /// The synthetic members of case class or object `class`, at `span`'s point.
 pub fn case_members(l: &mut Lower, class: SymbolId, span: Span) -> Result<Vec<TNodeId>> {
@@ -89,7 +89,7 @@ fn body(
             let test = l.is_instance(args[0], tpe);
             if let Tree::TypeApply { args, .. } = *l.tpd.tree(test) {
                 let tpt = l.tpd.items(args)[0];
-                l.tpd.mark_fresh_type(tpt);
+                l.tpd.mark(tpt, Mark::FreshType);
             }
             test
         }

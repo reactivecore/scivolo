@@ -10,7 +10,7 @@ use names::nme;
 use syntax::ast::Span;
 use tasty::tags::{FALSEconst, TRUEconst};
 use tasty::{Kind, SymbolId, Type, TypeId};
-use typer::tpd::TNodeId;
+use typer::tpd::{Mark, TNodeId};
 
 impl Translator<'_, '_> {
     /// `!scrutinee.isEmpty`; for an `isEmpty` of a constant type, `{ scrutinee.isEmpty; c }` of
@@ -55,7 +55,7 @@ impl Translator<'_, '_> {
     /// `wasUnaryNamedTupleSelectArgForNamedTuple`).
     pub fn is_named_field_of_get(&mut self, result: TypeId, args: &[TNodeId]) -> bool {
         let [arg] = args else { return false };
-        if !self.l.was_named_args.contains(arg) {
+        if !self.l.tpd.has_mark(*arg, Mark::WasNamedArg) {
             return false;
         }
         let Some(get) = self.member_named(result, nme::GET) else { return false };

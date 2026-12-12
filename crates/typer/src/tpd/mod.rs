@@ -1,11 +1,11 @@
 //! Typed trees: dotty's `tpd` trees in an arena per unit, each node with its type and, for
 //! references and definitions, its symbol.
 
+mod attachments;
 mod build;
 mod children;
 mod context_params;
 mod envelope;
-mod for_maps;
 mod format_views;
 mod info;
 mod inlined_copies;
@@ -19,6 +19,7 @@ mod tree_type_map;
 mod type_trees;
 mod walk;
 
+pub use attachments::Mark;
 pub use build::{Build, constant_of, constant_type_of};
 pub use children::{Children, MapChild, TryMapChild, map_children, try_map_children};
 pub use format_views::{FormatView, Target};
@@ -30,7 +31,7 @@ pub use tree_type_map::TreeTypeMap;
 pub use walk::{Leave, Visit, Walk, traverse, traverse_up};
 
 use crate::typer::Refusal;
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use tasty::{SymbolId, TypeId};
 
@@ -50,11 +51,7 @@ pub struct Tpd {
     nodes: Vec<Node>,
     lists: Vec<TNodeId>,
     clauses: Vec<List>,
-    trailing_maps: FxHashSet<TNodeId>,
-    tupling_maps: FxHashSet<TNodeId>,
-    backquoted: FxHashSet<TNodeId>,
-    synthetic_units: FxHashSet<TNodeId>,
-    spliced_in_call: FxHashSet<TNodeId>,
+    attachments: attachments::Attachments,
     anon_mirrors: FxHashMap<SymbolId, AnonMirror>,
     mirror_methods: FxHashMap<SymbolId, Option<SymbolId>>,
     quote_tags: FxHashMap<TNodeId, Vec<(TypeId, TypeId)>>,
@@ -66,8 +63,6 @@ pub struct Tpd {
     /// The annotation trees of the sealed classes defined in quotes, with their `@Child`s.
     quote_annotations: FxHashMap<SymbolId, Vec<TNodeId>>,
     inlined_copies: inlined_copies::InlinedCopies,
-    /// The annotation trees the compiler adds, which no source writes.
-    internal_annotations: FxHashSet<TNodeId>,
     copies: FxHashMap<TNodeId, TNodeId>,
     read_from: FxHashMap<TNodeId, SymbolId>,
     /// The annotation tree of each annotated type an annotated expression `e: @a(args)` gave;
@@ -75,15 +70,10 @@ pub struct Tpd {
     type_annotations: FxHashMap<TypeId, Option<TNodeId>>,
     /// The annotation tree of each type tree an annotated expression gave.
     tpt_annotations: FxHashMap<TNodeId, TNodeId>,
-    /// The type trees whose type is pickled anew, not shared.
-    fresh_types: FxHashSet<TNodeId>,
     /// The span of the annotation of each type tree whose annotated type has no annotation tree.
     annotation_spans: FxHashMap<TNodeId, Span>,
     /// The type with capture-set annotations of each inferred type tree whose type lost them.
     captured_types: FxHashMap<TNodeId, TypeId>,
-    /// The type with its packages as references through the path before them, as dotty's
-    /// quotes see it, of each reference to an inline argument written as such a path.
-    path_types: FxHashMap<TNodeId, TypeId>,
     /// For each extractor pattern against a tuple, which of its patterns' type trees gave the
     /// tuple's element types.
     selector_patterns: FxHashMap<TNodeId, Vec<bool>>,
@@ -164,62 +154,12 @@ impl Tpd {
         &self.clauses[c.range()]
     }
 
-    /// Marks `id`, a pattern identifier written in back-quotes (dotty's `Backquoted`).
-    pub fn mark_backquoted(&mut self, id: TNodeId) {
-        self.backquoted.insert(id);
-    }
-
-    pub fn is_backquoted(&self, id: TNodeId) -> bool {
-        self.backquoted.contains(&id)
-    }
-
-    /// Marks `id`, the `()` of a value discarded to `Unit` (dotty's `SyntheticUnit`).
-    pub fn mark_synthetic_unit(&mut self, id: TNodeId) {
-        self.synthetic_units.insert(id);
-    }
-
-    pub fn is_synthetic_unit(&self, id: TNodeId) -> bool {
-        self.synthetic_units.contains(&id)
-    }
-
-    /// Marks `id`, a macro's result made in the call's source (by reflection, or an argument of
-    /// the call), with the span of the splice in the macro's source: dotty's tree of the call's
-    /// source at the splice's offsets.
-    pub fn mark_spliced_in_call(&mut self, id: TNodeId) {
-        self.spliced_in_call.insert(id);
-    }
-
     /// Gives macro result `id` the span `splice` of its splice; tells whether it was made in the
-    /// call's source and the splice is in another, so that `mark_spliced_in_call` applies.
+    /// call's source and the splice is in another, so that `Mark::SplicedInCall` applies.
     pub fn respan_macro_result(&mut self, id: TNodeId, splice: Span) -> bool {
         let made_in_call = !self.span(id).is_in_other_source() && splice.is_in_other_source();
         self.get_mut(id).span = splice;
         made_in_call
-    }
-
-    /// Tells whether `id` is a macro's result marked by `mark_spliced_in_call`.
-    pub fn is_spliced_in_call(&self, id: TNodeId) -> bool {
-        self.spliced_in_call.contains(&id)
-    }
-
-    /// Gives `copy` the marks of tree `t`: trailing or tupling map, back-quoted, synthetic unit,
-    /// spliced in the call, and its path type if `copy` has `t`'s type.
-    pub fn copy_marks(&mut self, t: TNodeId, copy: TNodeId) {
-        let marks = [
-            &mut self.trailing_maps,
-            &mut self.tupling_maps,
-            &mut self.backquoted,
-            &mut self.synthetic_units,
-            &mut self.spliced_in_call,
-        ];
-        for marked in marks {
-            if marked.contains(&t) {
-                marked.insert(copy);
-            }
-        }
-        if let Some(&path) = self.path_types.get(&t).filter(|_| self.get(t).tpe == self.get(copy).tpe) {
-            self.path_types.insert(copy, path);
-        }
     }
 
     /// Marks anonymous class `class` as a mirror of kind `kind`.
@@ -265,12 +205,7 @@ impl Tpd {
     /// Records annotation tree `annot` of definition `sym`, which the compiler adds.
     pub fn annotate_internal(&mut self, sym: SymbolId, annot: TNodeId) {
         self.annotate(sym, annot);
-        self.internal_annotations.insert(annot);
-    }
-
-    /// Tells whether the compiler added annotation tree `annot`.
-    pub fn is_internal_annotation(&self, annot: TNodeId) -> bool {
-        self.internal_annotations.contains(&annot)
+        self.mark(annot, Mark::InternalAnnotation);
     }
 
     /// Records `t` as a tree read from the TASTy of library definition `sym`.
@@ -338,24 +273,6 @@ impl Tpd {
     /// The type with capture-set annotations inferred type tree `tpt` has, if recorded.
     pub fn captured_type(&self, tpt: TNodeId) -> Option<TypeId> {
         self.captured_types.get(&tpt).copied()
-    }
-
-    /// Records `path`, the type of `t` with the packages of its path as references through it.
-    pub fn set_path_type(&mut self, t: TNodeId, path: TypeId) {
-        self.path_types.insert(t, path);
-    }
-
-    /// The type of `t` with the packages of its path as references through it, if recorded for
-    /// `t` or for the argument inlined from outside it wraps.
-    pub fn path_type(&self, t: TNodeId) -> Option<TypeId> {
-        match *self.tree(t) {
-            Tree::Inlined { call: None, bindings, expansion }
-                if bindings.is_empty() && self.get(expansion).tpe == self.get(t).tpe =>
-            {
-                self.path_type(expansion)
-            }
-            _ => self.path_types.get(&t).copied(),
-        }
     }
 
     /// Records which patterns of extractor pattern `unapply` had their type trees typed again for

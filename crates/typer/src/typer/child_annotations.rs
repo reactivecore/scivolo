@@ -9,7 +9,7 @@ use super::{Refusal, Typer};
 use crate::defn::type_ref;
 use crate::sealed;
 use crate::sealed::is_accessible_child;
-use crate::tpd::{TNodeId, Tree as T};
+use crate::tpd::{Mark, TNodeId, Tree as T};
 use names::nme;
 use rustc_hash::FxHashMap;
 use syntax::ast::Span;
@@ -67,7 +67,7 @@ impl Typer<'_> {
             let added_later = annots
                 .iter()
                 .take_while(|&&a| {
-                    if self.tpd.is_internal_annotation(a) {
+                    if self.tpd.has_mark(a, Mark::InternalAnnotation) {
                         return true;
                     }
                     let class = self.u.class_symbol(self.tpd.tpe(a)).map(|c| self.u.full_name(c));

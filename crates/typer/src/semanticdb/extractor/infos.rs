@@ -6,7 +6,7 @@ use super::Extractor;
 use crate::Typer;
 use crate::semanticdb::infos::{InfoContext, SymbolInformation, SymbolKinds, TypedParts};
 use crate::semanticdb::types::SemanticTypes;
-use crate::tpd::{TNodeId, Tree};
+use crate::tpd::{Mark, TNodeId, Tree};
 use names::nme;
 use rustc_hash::{FxHashMap, FxHashSet};
 use tasty::tags::{FIELDaccessor, MUTABLE, PARAMsetter, PRIVATE, SYNTHETIC};
@@ -64,7 +64,12 @@ impl Extractor<'_> {
     /// Translates the signature and annotations of `sym`: the annotations written on it, the
     /// last first, as dotty prepends each to the symbol's.
     fn typed_parts(&mut self, sym: SymbolId) -> TypedParts {
-        let annots = self.tpd.annotations(sym).iter().rev().filter(|&&a| !self.tpd.is_internal_annotation(a));
+        let annots = self
+            .tpd
+            .annotations(sym)
+            .iter()
+            .rev()
+            .filter(|&&a| !self.tpd.has_mark(a, Mark::InternalAnnotation));
         let annots: Vec<_> = annots.map(|&a| self.tpd.tpe(a)).collect();
         let mut types = SemanticTypes::new(self.u, &mut self.symbols, &mut self.scopes, sym);
         TypedParts::of(&mut types, sym, &annots)

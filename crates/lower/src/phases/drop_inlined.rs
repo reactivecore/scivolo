@@ -6,25 +6,21 @@
 //! definitions take its span (`reposition`).
 
 use crate::{Lower, Result};
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use syntax::source::Offset;
 use tasty::SymbolId;
-use typer::tpd::{TNodeId, Tree, map_children};
+use typer::tpd::{Mark, TNodeId, Tree, map_children};
 
 /// The spans of inlined code `drop_inlined` records and later phases extend.
 #[derive(Default)]
 pub struct InlinedSpans {
-    /// The span of the outermost `Inlined` tree without bindings each tree was the expansion of.
-    pub spans: FxHashMap<TNodeId, Span>,
     /// The spans in another source of the trees given the span of an inline call.
     pub own: FxHashMap<TNodeId, Span>,
     /// The trees given the span of an inline call with their span in another file or source (of a
     /// pattern-bound value's initializer, that of its pattern); `Span::NONE` for the value
     /// definitions later phases made there without one.
     pub foreign: FxHashMap<TNodeId, Span>,
-    /// The blocks made of `Inlined` trees with bindings.
-    pub blocks: FxHashSet<TNodeId>,
     /// The start of the outermost inline call each definition of an expansion was inlined at.
     pub at: FxHashMap<SymbolId, Offset>,
 }
@@ -58,7 +54,7 @@ fn drop(l: &mut Lower, t: TNodeId, call: Option<Span>, depth: u32) -> TNodeId {
         let stats: Vec<TNodeId> = stats.into_iter().map(|b| drop(l, b, call, depth)).collect();
         let expansion = drop(l, expansion, call, inner);
         if stats.is_empty() {
-            l.inlined.spans.insert(expansion, l.tpd.span(t));
+            l.tpd.set_inlined_span(expansion, l.tpd.span(t));
             match l.inlined.own.get(&t).copied() {
                 Some(own) => l.inlined.own.insert(expansion, own),
                 None => l.inlined.own.remove(&expansion),
@@ -67,7 +63,7 @@ fn drop(l: &mut Lower, t: TNodeId, call: Option<Span>, depth: u32) -> TNodeId {
         }
         let stats = l.tpd.list(&stats);
         l.tpd.get_mut(t).tree = Tree::Block { stats, expr: expansion };
-        l.inlined.blocks.insert(t);
+        l.tpd.mark(t, Mark::InlinedBlock);
         return t;
     }
     map_children(l, t, &mut |l, c| drop(l, c, call, depth));
@@ -106,15 +102,13 @@ pub fn unmark_calls(l: &mut Lower) {
         }
         l.tpd.get_mut(t).span = span.without_inlined_call();
     }
-    for span in l.inlined.spans.values_mut() {
-        *span = span.without_inlined_call();
-    }
+    l.tpd.map_inlined_spans(Span::without_inlined_call);
 }
 
 /// The span of `t` as phases before erasure see it: that of the outermost `Inlined` tree it was
 /// the expansion of, if any.
 pub fn span_before_erasure(l: &Lower, t: TNodeId) -> Span {
-    l.inlined.spans.get(&t).copied().unwrap_or_else(|| l.tpd.span(t))
+    l.tpd.inlined_span(t).unwrap_or_else(|| l.tpd.span(t))
 }
 
 /// Gives the trees of `adapted` around `t` the span of the inline call `t` is an argument inlined
@@ -143,5 +137,5 @@ pub fn naming_order(l: &Lower, sym: SymbolId, at: Offset) -> (Offset, Offset) {
 
 /// Whether `t` stands for an `Inlined` tree phases before erasure see.
 pub fn is_inlined(l: &Lower, t: TNodeId) -> bool {
-    l.inlined.spans.contains_key(&t) || l.inlined.blocks.contains(&t)
+    l.tpd.inlined_span(t).is_some() || l.tpd.has_mark(t, Mark::InlinedBlock)
 }

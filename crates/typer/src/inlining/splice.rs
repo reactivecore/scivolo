@@ -6,7 +6,7 @@
 
 use super::macros::{MacroArg, MacroError};
 use super::{Inlining, Unsupported};
-use crate::tpd::{TNodeId, Tree as T, map_children};
+use crate::tpd::{Mark, TNodeId, Tree as T, map_children};
 use crate::typer::RefusalKind;
 use rustc_hash::FxHashMap;
 use tasty::defn::{RUNTIME_EXPR, TYPE_OF};
@@ -62,7 +62,7 @@ impl Inlining<'_> {
         let retyped = self.retype(tree, &FxHashMap::default(), owner);
         self.in_macro_result = outer;
         if made_in_call && let Ok(r) = retyped {
-            self.tpd.mark_spliced_in_call(r);
+            self.tpd.mark(r, Mark::SplicedInCall);
         }
         retyped.map(Some)
     }
