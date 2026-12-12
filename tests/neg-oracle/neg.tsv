@@ -431,7 +431,7 @@ i12207.scala	passed
 i12208.scala	passed			
 i12211.scala	passed			
 i12220.scala	refused	the typer does not support type argument of another kind	typer	gap
-i12232.scala	missing errors	i12232.scala:19		
+i12232.scala	passed			
 i12245.scala	refused	the typer does not support double definition	typer	gap
 i12284.scala	refused	the typer does not support local type escaping through a type variable	typer	gap
 i12299.scala	refused	the typer does not support export of no eligible member	typer	gap
