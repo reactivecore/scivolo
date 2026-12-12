@@ -15,7 +15,8 @@ use tasty::TypeId;
 /// with the largest tree (`rfailures.reverse.maxBy(_.tree.treeSize)` in `Implicits.rank`), named
 /// by its path and reported as not matching `formal`. `None` unless each implicit that may
 /// supply `formal` is such a candidate, all given values (no type or term parameters) selected
-/// from one prefix, so of one tree size, the first a member of an object, and `formal` has no
+/// from one prefix, several only if each body is a `compiletime.error` of a literal of one size,
+/// so all of one tree size, the first a member of an object, and `formal` has no
 /// `implicitNotFound` message.
 pub fn summoned_expansion_failure_text(
     t: &mut Typer<'_>,
@@ -28,7 +29,9 @@ pub fn summoned_expansion_failure_text(
     }
     let c = t.searched_class(formal)?;
     let suppliers = t.suppliers(formal, c, site)?;
-    let only_failed = suppliers.found.iter().all(|&(s, _)| failed.iter().any(|f| f.method == s));
+    let supplies = |m| suppliers.found.iter().any(|&(s, _)| s == m);
+    let only_failed = suppliers.found.iter().all(|&(s, _)| failed.iter().any(|f| f.method == s))
+        && failed.iter().all(|f| supplies(f.method));
     if !only_failed || suppliers.convertible || suppliers.suggested || !suppliers.bounded.is_empty() {
         return None;
     }
@@ -38,6 +41,7 @@ pub fn summoned_expansion_failure_text(
         let info = t.u.info(f.method);
         f.prefix.is_some()
             && f.prefix == first.prefix
+            && (failed.len() == 1 || f.error_body.is_some() && f.error_body == first.error_body)
             && t.u.method(info).is_none()
             && t.u.poly(info).is_none()
     });

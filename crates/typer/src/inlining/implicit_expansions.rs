@@ -6,8 +6,9 @@
 
 use super::{Inlining, Unsupported};
 use crate::ctx::Ctx;
-use crate::tpd::TNodeId;
+use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::{ExpansionFailure, RefusalKind, candidate_method};
+use names::nme;
 use syntax::ast::Span;
 use tasty::{SymbolId, TypeId};
 
@@ -49,7 +50,8 @@ impl Inlining<'_> {
             match self.fails(found, ctx.owner) {
                 Ok(false) => break,
                 Ok(true) if tries < MAX_FAILED_EXPANSIONS => {
-                    expanded.extend(ExpansionFailure::of(self.u, self.tpd, found))
+                    let body = self.error_body_size(found);
+                    expanded.extend(ExpansionFailure::of(self.u, self.tpd, found, body))
                 }
                 Ok(true) => result = Err((at, REPEATED_FAILURES).into()),
                 Err(refused) => {
@@ -63,6 +65,22 @@ impl Inlining<'_> {
             failed.set_expanded(expanded);
         }
         result
+    }
+
+    /// How many nodes the body of the inline method `found` calls has if the body is only a
+    /// `compiletime.error` of a literal, as in `inline given g: T = error("g fails")`.
+    fn error_body_size(&mut self, found: TNodeId) -> Option<usize> {
+        let def = self.inline_method(found).ok()??;
+        let T::DefDef { rhs: Some(rhs), .. } = *self.tpd.tree(def) else { return None };
+        let call = match *self.tpd.tree(rhs) {
+            T::Typed { expr, .. } => expr,
+            _ => rhs,
+        };
+        let T::Apply { args, .. } = *self.tpd.tree(call) else { return None };
+        let &[msg] = self.tpd.items(args) else { return None };
+        let literal = matches!(self.tpd.tree(msg), T::Literal { .. });
+        let error = self.compiletime_op(call).as_deref() == Some(nme::ERROR_METHOD);
+        (literal && error).then(|| self.tpd.subtrees(rhs).len())
     }
 
     /// Whether the expansion of a copy of implicit argument `found`, owned by `owner`, records a

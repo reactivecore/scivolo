@@ -24,24 +24,27 @@ pub struct FailedInlines {
     expanded: Vec<ExpansionFailure>,
 }
 
-/// A candidate whose inline expansion failed: its method and, if its tree is a reference such as
-/// `TD.firstD`, the prefix it is selected from (`TD`).
+/// A candidate whose inline expansion failed: its method, if its tree is a reference such as
+/// `TD.firstD`, the prefix it is selected from (`TD`), and the size of its method's body if that
+/// is only a `compiletime.error` of a literal.
 #[derive(Clone, Copy)]
 pub struct ExpansionFailure {
     pub method: SymbolId,
     pub prefix: Option<TypeId>,
+    pub error_body: Option<usize>,
 }
 
 impl ExpansionFailure {
-    /// Describes candidate tree `tree`, which failed its expansion.
-    pub fn of(u: &Universe, tpd: &Tpd, tree: TNodeId) -> Option<Self> {
+    /// Describes candidate tree `tree`, which failed its expansion, its method's body of
+    /// `error_body` nodes if that is only a `compiletime.error`.
+    pub fn of(u: &Universe, tpd: &Tpd, tree: TNodeId, error_body: Option<usize>) -> Option<Self> {
         let method = candidate_method(tpd, tree)?;
         let reference = matches!(tpd.tree(tree), Tree::Ident { .. } | Tree::Select { .. });
         let prefix = match *u.ty(tpd.tpe(tree)) {
             Type::Sym(Some(p), _) | Type::TermRef(p, _) if reference => Some(p),
             _ => None,
         };
-        Some(ExpansionFailure { method, prefix })
+        Some(ExpansionFailure { method, prefix, error_body })
     }
 }
 
