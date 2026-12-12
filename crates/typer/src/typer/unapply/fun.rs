@@ -94,8 +94,7 @@ impl UnapplyPattern {
         if stop_without && names_no_extractor(t, qual, ctx) {
             return Err(NO_EXTRACTOR_METHOD);
         }
-        let ident = matches!(t.ast.tree(qual), Tree::Ident { .. });
-        let typed = t.typed(qual, Pt::Any, if ident { ctx.with_mode(Mode::EXTRACTOR) } else { ctx });
+        let typed = t.typed(qual, Pt::Any, ctx.with_mode(Mode::EXTRACTOR));
         if t.splices.contains_key(&qual) {
             t.tpd.get_mut(typed).span = t.ast.span(qual).start_pos();
         }
