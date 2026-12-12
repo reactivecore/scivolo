@@ -1119,6 +1119,35 @@ fn missing_implicit_with_an_open_variable() {
     assert!(actual.contains(message), "{actual}");
 }
 
+/// `OPEN_FORMAL` beside implicits that never supply a `Conversion[UC, P]`, as three of the
+/// compiler's jar: a conversion whose result is its type parameter (`ScopedVar.toValue`), a given
+/// `Conversion[String, A]` (`SettingAlias`'s) and a given `Conversion[A, Shown]` of an opaque
+/// `Shown`, not a `Product` (`Formatting.ShownDef`'s).
+const OPEN_FORMAL_CONVERSION: &str = "package qq\nclass UC(val name: String, val age: Int)\nobject M {\n  \
+    inline def tw[T <: Product](pure: T): String = \"a\"\n  \
+    inline def tw[T, P <: Product](pure: T)(using conv: Conversion[T, P]): String = \"b\"\n}\n\
+    object SV { class V[T](val value: T); implicit def toValue[T <: AnyRef](v: V[T]): T = v.value }\n\
+    object SA { class A; given Conversion[String, A] = _ => new A }\n\
+    object SH { opaque type Shown = Any; object Shown { trait Show[A]; \
+    given [A: Show]: Conversion[A, Shown] = a => a } }\n\
+    object O { def f = scala.compiletime.testing.typeChecks(\"M.tw(new UC(\\\"n\\\", 2))\"); \
+    def g = scala.compiletime.testing.typeCheckErrors(\"M.tw(new UC(\\\"n\\\", 2))\").map(_.message) }\n";
+
+#[test]
+fn missing_implicit_with_an_open_variable_beside_a_conversion() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", OPEN_FORMAL_CONVERSION), &[], false, false);
+    let message = "No given instance of type Conversion[qq.UC, P] was found for parameter conv of method tw in \
+                   object M\\n\\nwhere:    P is a type variable with constraint <: Product\\n";
+    assert!(actual.contains("#Boolean:\"false\""), "{}", actual.lines().next().unwrap_or_default());
+    assert!(actual.contains(message), "{actual}");
+}
+
 #[test]
 fn local_givens_in_inline_searches() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));

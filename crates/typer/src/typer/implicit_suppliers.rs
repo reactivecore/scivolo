@@ -4,20 +4,9 @@ use super::implicits::class_through_opaque;
 use super::refl_supplier::REFL;
 use super::{SearchSite, Typer};
 use crate::ctx::Ctx;
-use tasty::tags::{ABSTRACT, FINAL, GIVEN, IMPLICIT, TRAIT};
+use tasty::tags::{GIVEN, IMPLICIT};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
-/// The classes a type argument may conform to or from without deriving: the top and bottom
-/// classes, and the universal traits of value classes.
-const UNRELATABLE: &[&str] = &[
-    "scala.Any",
-    "scala.AnyVal",
-    "scala.Matchable",
-    "scala.Nothing",
-    "scala.Null",
-    "java.lang.Object",
-    "scala.Singleton",
-];
 /// The implicit conversion of `Predef` that dotty's message never names as convertible.
 const CONFORMS: &str = "scala.Predef$.$conforms";
 
@@ -113,16 +102,16 @@ impl Typer<'_> {
     }
 
     /// Whether implicit `s` is of a class not deriving from `c`, of a monomorphic type other than
-    /// `formal` if fully defined, of type arguments no instantiation fits to those of `formal` (within the bounds
-    /// of its type parameters if `bounds`), or a conversion while `c`, a concrete class, is no
-    /// function type it may expand to.
+    /// `formal` if both are fully defined, else of type arguments no instantiation fits to those of
+    /// `formal` (within the bounds of its type parameters if `bounds`), or a conversion: dotty's
+    /// `valueTypeCandidateKind` tries one only for a function type, and `c` is a class of
+    /// `searched_class`, never a function.
     pub fn cannot_supply(&mut self, s: SymbolId, c: SymbolId, formal: TypeId, bounds: bool) -> bool {
         self.complete_declared(s);
         let info = self.u.info(s);
         let poly = matches!(self.u.ty(info), Type::Poly { .. });
         let (t, conversion) = self.implicit_result(s);
-        let flags = self.u.symbol(c).flags;
-        if conversion && !flags.has(TRAIT) && (!flags.has(ABSTRACT) || flags.has(FINAL)) {
+        if conversion {
             return true;
         }
         let mut parent = t;
@@ -136,65 +125,8 @@ impl Typer<'_> {
         if self.u.full_name(s) == REFL {
             return self.unrelated_args(formal).unwrap_or(false);
         }
-        !poly && self.is_fully_defined(t) && self.is_fully_defined(formal) && !self.u.is_subtype(t, formal)
-            || poly && self.unrelated_class_args(t, (c, s), formal, bounds)
-    }
-
-    /// Whether `t`, the result of polymorphic implicit `s`, and `formal`, both seen as class `c`,
-    /// have type arguments at one position that no instantiation of `t` relates: classes neither
-    /// of which derives from the other, as `Ord[List[T]]` and `Ord[Foo]`; or, if `bounds`, at a
-    /// position not covariant, a type parameter of `s` (or one applied) whose upper bound is of a class that
-    /// the class of `formal`'s argument does not derive from, as `W[M[K, V]]` with
-    /// `M[A, B] <: Map[A, B]` and `W[Int]`.
-    fn unrelated_class_args(
-        &mut self,
-        t: TypeId,
-        (c, s): (SymbolId, SymbolId),
-        formal: TypeId,
-        bounds: bool,
-    ) -> bool {
-        let (Some(a), Some(b)) = (self.u.base_type(t, c), self.u.base_type(formal, c)) else { return false };
-        let (Some((_, a)), Some((_, b))) = (
-            self.u.applied(a).map(|(x, y)| (x, y.to_vec())),
-            self.u.applied(b).map(|(x, y)| (x, y.to_vec())),
-        ) else {
-            return false;
-        };
-        let variances = self.u.variances(c);
-        let ordinary = |u: &mut tasty::Universe, k: SymbolId| !UNRELATABLE.contains(&u.full_name(k).as_str());
-        a.into_iter().zip(b).enumerate().any(|(i, (x, y))| {
-            let x = self.u.dealias(x);
-            let y = self.u.dealias(y);
-            let Some(cy) = self.types().direct_class(y).filter(|&k| ordinary(self.u, k)) else {
-                return false;
-            };
-            if let Some(cx) = self.types().direct_class(x) {
-                return ordinary(self.u, cx) && !self.u.derives_from(cx, cy) && !self.u.derives_from(cy, cx);
-            }
-            let bound = self.bound_class(x, s).filter(|&k| bounds && ordinary(self.u, k));
-            matches!(variances.get(i), Some(0 | -1)) && bound.is_some_and(|k| !self.u.derives_from(cy, k))
-        })
-    }
-
-    /// The class of the upper bound of `x`, a type parameter of polymorphic implicit `s` or one
-    /// applied, as `Map` for `M[K, V]` of `[K, V, M[A, B] <: Map[A, B]]`: a parameter of its
-    /// polymorphic type, or the symbol of one of its type parameters, as read from TASTy.
-    fn bound_class(&mut self, x: TypeId, s: SymbolId) -> Option<SymbolId> {
-        let tycon = self.u.applied(x).map_or(x, |(tycon, _)| tycon);
-        let info = self.u.info(s);
-        let bounds = match (*self.u.ty(tycon), *self.u.ty(info)) {
-            (Type::Sym(None, p), _) if self.u.symbol(p).owner == Some(s) => self.u.info(p),
-            (_, Type::Poly { binder, params, .. }) => {
-                let (_, i) = self.u.param_ref(tycon).filter(|&(b, _)| b == binder)?;
-                self.u.params_of(params).get(i as usize)?.1
-            }
-            _ => return None,
-        };
-        let upper = |u: &tasty::Universe, t: TypeId| u.bounds(t).map_or(t, |(_, hi)| hi);
-        let hi = upper(self.u, bounds);
-        let hi = self.u.lambda(hi).map_or(hi, |l| l.result);
-        let hi = upper(self.u, hi);
-        let hi = self.u.dealias(hi);
-        self.types().direct_class(hi)
+        let defined = !poly && self.is_fully_defined(t) && self.is_fully_defined(formal);
+        defined && !self.u.is_subtype(t, formal)
+            || !defined && self.unrelated_class_args(t, (c, s), formal, bounds)
     }
 }
