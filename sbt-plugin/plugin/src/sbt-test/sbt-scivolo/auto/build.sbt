@@ -1,6 +1,6 @@
 // No enablePlugins(ScivoloPlugin): the plugin turns itself on.
 lazy val scivolo = project.settings(scalaVersion := "3.9.0", checks)
-lazy val scala2  = project.settings(scalaVersion := "2.13.16", checks)
+lazy val scala2  = project.settings(scalaVersion := "2.13.18", checks)
 lazy val dotty   = project.settings(scalaVersion := "3.9.0", checks).disablePlugins(ScivoloPlugin)
 lazy val native  = project.settings(scalaVersion := "3.9.0", checks).enablePlugins(ScalaNativePlugin)
 
