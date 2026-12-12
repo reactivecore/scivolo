@@ -411,16 +411,6 @@ object StackOverflowMacro:
 /// keeps its macro class loader, and the program prints `(2,2)`, as dotty's does.
 #[test]
 fn macros_of_the_class_path_and_of_the_run_expand_in_one_vm() {
-    let dir = root().join("tmp/jvm-test/samerunmacro-classpath");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("a test directory");
-    let lib_code = "package lib
-import scala.quoted.*
-object Lib:
-  var n = 0
-  inline def one: Int = ${ oneImpl }
-  def oneImpl(using Quotes): Expr[Int] = { n += 1; Expr(n) }
-";
     let local = "package app
 import scala.quoted.*
 object Local:
@@ -431,42 +421,78 @@ object Local:
 object Main:
   def main(args: Array[String]): Unit = println((lib.Lib.one, Local.two))
 ";
-    let paths = ["Lib.scala", "Local.scala", "Main.scala"].map(|n| dir.join(n));
-    for (path, code) in paths.iter().zip([lib_code, local, main]) {
+    let dir = root().join("tmp/jvm-test/samerunmacro-classpath");
+    let sources = [("Local.scala", local), ("Main.scala", main)];
+    let Some(out) = run_against_lib(&dir, COUNTING_LIB, &sources) else { return };
+    assert_eq!(out, "(2,2)\n");
+}
+
+/// Compiles `lib_code` into `dir`/lib, then the other `sources` (name and code) against it into
+/// `dir`/out, and runs `app.Main`; its output, or none without `java`.
+fn run_against_lib(dir: &Path, lib_code: &str, sources: &[(&str, &str)]) -> Option<String> {
+    let _ = std::fs::remove_dir_all(dir);
+    std::fs::create_dir_all(dir).expect("a test directory");
+    let lib_file = dir.join("Lib.scala");
+    std::fs::write(&lib_file, lib_code).expect("a source");
+    let paths: Vec<PathBuf> = sources.iter().map(|(name, _)| dir.join(name)).collect();
+    for (path, (_, code)) in paths.iter().zip(sources) {
         std::fs::write(path, code).expect("a source");
     }
-    let files = paths.each_ref().map(|p| p.to_str().expect("a path"));
+    let files: Vec<&str> = paths.iter().map(|p| p.to_str().expect("a path")).collect();
     let (lib, out) = (dir.join("lib"), dir.join("out"));
-    let run = compile_with(&["--no-javac"], &lib, &files[..1]);
+    let run = compile_with(&["--no-javac"], &lib, &[lib_file.to_str().expect("a path")]);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    let run = compile_with(&["--no-javac", "--cp", lib.to_str().expect("a path")], &out, &files[1..]);
+    let run = compile_with(&["--no-javac", "--cp", lib.to_str().expect("a path")], &out, &files);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: not run");
-        return;
+        return None;
     }
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
     let classpath = format!("{}:{}:{}", out.display(), lib.display(), library.display());
     let run = Command::new("java").args(["-cp", &classpath, "app.Main"]).output().expect("java");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    assert_eq!(String::from_utf8_lossy(&run.stdout), "(2,2)\n");
+    Some(String::from_utf8_lossy(&run.stdout).into_owned())
 }
 
-/// A class path macro counting its expansions, called in a file that a chain of local macros
-/// (`Main` calls `B.mb`, `B` calls `A.ma`) suspends twice: dotty compiles the third run with a new
-/// macro class loader and prints `(1,20,10)`; the VM kept with its count is refused there (#891).
+/// A class path macro counting its expansions, called in a file of the first run and in one it
+/// suspends (`Main` calls `Local.two`): the first file is typed once, its call expanding once, and
+/// the suspended one's calls expand in both runs, so that the program prints `(1,3,2)`, as dotty's
+/// does (#890).
 #[test]
-fn third_runs_of_suspended_files_after_the_macro_vm_started_are_refused() {
-    let dir = root().join("tmp/jvm-test/samerunmacro-third");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("a test directory");
-    let lib_code = "package lib
+fn files_kept_beside_suspended_ones_expand_their_macros_once() {
+    let local = "package app
+import scala.quoted.*
+object Local:
+  val first: Int = lib.Lib.one
+  inline def two: Int = ${ twoImpl }
+  def twoImpl(using Quotes): Expr[Int] = Expr(2)
+";
+    let main = "package app
+object Main:
+  def main(args: Array[String]): Unit = println((Local.first, lib.Lib.one, Local.two))
+";
+    let dir = root().join("tmp/jvm-test/samerunmacro-kept");
+    let sources = [("Local.scala", local), ("Main.scala", main)];
+    let Some(out) = run_against_lib(&dir, COUNTING_LIB, &sources) else { return };
+    assert_eq!(out, "(1,3,2)\n");
+}
+
+/// A class path macro counting its expansions in a module.
+const COUNTING_LIB: &str = "package lib
 import scala.quoted.*
 object Lib:
   var n = 0
   inline def one: Int = ${ oneImpl }
   def oneImpl(using Quotes): Expr[Int] = { n += 1; Expr(n) }
 ";
+
+/// A class path macro counting its expansions, called in a file that a chain of local macros
+/// (`Main` calls `B.mb`, `B` calls `A.ma`) suspends twice: dotty compiles the third run with a new
+/// macro class loader, whose module of the class path counts from 0 again, and prints
+/// `(1,20,10)`; so does the program, its macro VM starting the class path's classes again (#891).
+#[test]
+fn third_runs_of_suspended_files_start_the_class_path_again() {
     let a = "package app
 import scala.quoted.*
 object A:
@@ -484,18 +510,10 @@ object B:
 object Main:
   def main(args: Array[String]): Unit = println((lib.Lib.one, B.mb, B.fromA))
 ";
-    let paths = ["Lib.scala", "A.scala", "B.scala", "Main.scala"].map(|n| dir.join(n));
-    for (path, code) in paths.iter().zip([lib_code, a, b, main]) {
-        std::fs::write(path, code).expect("a source");
-    }
-    let files = paths.each_ref().map(|p| p.to_str().expect("a path"));
-    let (lib, out) = (dir.join("lib"), dir.join("out"));
-    let run = compile_with(&["--no-javac"], &lib, &files[..1]);
-    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    let run = compile_with(&["--no-javac", "--cp", lib.to_str().expect("a path")], &out, &files[1..]);
-    assert!(!run.status.success());
-    let stderr = String::from_utf8_lossy(&run.stderr);
-    assert!(stderr.contains("a third run of suspended files after the macro VM started"), "{stderr}");
+    let dir = root().join("tmp/jvm-test/samerunmacro-third");
+    let sources = [("A.scala", a), ("B.scala", b), ("Main.scala", main)];
+    let Some(out) = run_against_lib(&dir, COUNTING_LIB, &sources) else { return };
+    assert_eq!(out, "(1,20,10)\n");
 }
 
 /// A `transparent inline given` expanding a macro of the run, found by `summon` in another file:

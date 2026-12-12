@@ -45,23 +45,32 @@ pub fn compile_units<R>(
     ),
 ) -> Result<(R, Diagnostics), Refusal> {
     let mut timings = Timings::default();
-    let compiled = compile_attributed(u, files, cfg, macros, (backend, generate), &mut timings);
-    compiled.map_err(|mut r| r.swap_remove(0).refusal)
+    let compiled = compile_attributed(u, files, cfg, (macros, false), (backend, generate), &mut timings);
+    compiled.map(|a| (a.out, a.diags)).map_err(|mut r| r.swap_remove(0).refusal)
+}
+
+/// What `compile_attributed` makes of a unit: the output and warnings of the files it compiles,
+/// and the refusals of the files it left out, suspended for macros of the run they call.
+pub struct Attempt<R> {
+    pub out: R,
+    pub diags: Diagnostics,
+    pub suspended: Vec<Attributed>,
 }
 
 /// `compile_units`, its refusals attributed to the files they lie in: one or more, the first
-/// the one `compile_units` gives; adds the time of its stages to `timings`.
+/// the one `compile_units` gives; adds the time of its stages to `timings`. With `leaves_out`,
+/// a unit whose only refusals suspend some files compiles the others without them.
 pub fn compile_attributed<R>(
     u: &mut Universe,
     files: &[SourceFile],
     cfg: Config,
-    macros: Option<&mut dyn Macros>,
+    (macros, leaves_out): (Option<&mut dyn Macros>, bool),
     (backend, generate): (
         crate::Backend,
         impl FnOnce(&mut crate::Lower, TNodeId, Pickles) -> crate::Result<R>,
     ),
     timings: &mut Timings,
-) -> Result<(R, Diagnostics), Vec<Attributed>> {
+) -> Result<Attempt<R>, Vec<Attributed>> {
     let start = Started::now();
     if backend.as_jvm() {
         u.set_jvm_target();
@@ -111,6 +120,7 @@ pub fn compile_attributed<R>(
     typer.zinc_dependencies = cfg.zinc;
     typer.semanticdb = cfg.semanticdb;
     typer.late_refusals = backend == crate::Backend::Js;
+    typer.keeps_suspended = leaves_out;
     let typed = typer.type_units(u, &mut ast, (&mut names, &mut fresh), &units, macros);
     timings.include(&typer.timings);
     drop(ast);
@@ -121,11 +131,7 @@ pub fn compile_attributed<R>(
                 true => vec![Recorded { at, text: what, kind, error: None }],
                 false => std::mem::take(&mut typer.refused),
             };
-            let attributed = all.into_iter().map(|Recorded { at, text, kind, .. }| {
-                let what = format!("the typer does not support {text}{}", at_point(&sources, at));
-                let refusal = Refusal { warnings: warnings_of(&parsed), kind: Some(kind), ..refused(what) };
-                Attributed { refusal, files: file_at(&sources, at) }
-            });
+            let attributed = all.into_iter().map(|r| typer_refusal(&sources, &parsed, r));
             let mut attributed: Vec<Attributed> = attributed.collect();
             typer.errors.preceded_by(&parsed);
             attributed.extend(type_errors(&typer.errors, errors_in));
@@ -137,6 +143,10 @@ pub fn compile_attributed<R>(
         }
     };
     typed.diags.preceded_by(&parsed);
+    let suspended = std::mem::take(&mut typed.suspended).into_iter();
+    let suspended: Vec<Attributed> = suspended.map(|r| typer_refusal(&sources, &parsed, r)).collect();
+    let left_out: Vec<usize> = suspended.iter().flat_map(|a| a.files.iter().copied()).collect();
+    typed.diags.items.retain(|d| !d.offset.is_some_and(|o| left_out.contains(&with_java.index(o))));
     let located = Sources::new(files).map_err(|e| whole(refused(e)))?;
     let cfgs: Vec<Config> = match units.is_empty() {
         true => vec![cfg],
@@ -180,9 +190,17 @@ pub fn compile_attributed<R>(
         let refusal = Refusal { warnings: warnings_of(&typed.diags), ..refused(what) };
         vec![Attributed { refusal, files: file_at(&located, e.at) }]
     })?;
-    Ok((out, typed.diags))
+    Ok(Attempt { out, diags: typed.diags, suspended })
 }
 
 fn refused(what: String) -> Refusal {
     Refusal::new(what)
+}
+
+/// The refusal of the typer's record `r`, in the file of `sources` it lies in, holding the
+/// warnings of `parsed`.
+fn typer_refusal(sources: &Sources, parsed: &Diagnostics, r: Recorded) -> Attributed {
+    let what = format!("the typer does not support {}{}", r.text, at_point(sources, r.at));
+    let refusal = Refusal { warnings: warnings_of(parsed), kind: Some(r.kind), ..refused(what) };
+    Attributed { refusal, files: file_at(sources, r.at) }
 }

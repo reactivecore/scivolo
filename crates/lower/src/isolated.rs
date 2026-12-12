@@ -3,7 +3,7 @@
 
 use crate::Refusal;
 use crate::attributed::Attributed;
-use crate::units::compile_attributed;
+use crate::units::{Attempt, compile_attributed};
 use syntax::config::Config;
 use syntax::diag::{Diagnostic, Diagnostics};
 use syntax::source::{SourceFile, Sources};
@@ -43,7 +43,9 @@ pub fn compile_sources_isolated(
 /// Compiles `files` as `compile_units` does, each attempt in a universe from `open`; the
 /// refusals of an attempt that lie in some files leave them out, blanked so that the others keep
 /// their offsets, and the rest is compiled again, so that a file needing a refused one is
-/// refused in turn. Refuses the whole unit where it has one file, or no refusal of an attempt
+/// refused in turn. An attempt whose only refusals suspend some files for macros of the run they
+/// call compiles the others without them, not typed again, as dotty's run goes on without its
+/// suspended units. Refuses the whole unit where it has one file, or no refusal of an attempt
 /// lies in a file not left out already, naming the first file refused before, if any. The warnings
 /// of the files left out come before those of the outcome, in the unit's warnings or the whole
 /// unit's refusal.
@@ -57,13 +59,16 @@ pub fn compile_isolated<R>(
         impl FnMut(&mut crate::Lower, TNodeId, crate::output::Pickles) -> crate::Result<R>,
     ),
 ) -> Result<Isolated<R>, Refusal> {
-    let mut kept: Vec<SourceFile> = files.iter().map(|f| with_text(f, f.text.clone())).collect();
-    let mut left_out = vec![false; files.len()];
-    let mut refused = Vec::new();
+    let mut left = LeftOut {
+        files,
+        located: Sources::new(files).ok(),
+        kept: files.iter().map(|f| with_text(f, f.text.clone())).collect(),
+        left_out: vec![false; files.len()],
+        refused: Vec::new(),
+        warnings: Vec::new(),
+    };
     let mut typings = 0;
     let mut timings = Timings::default();
-    let located = Sources::new(files).ok();
-    let mut left_out_warnings = Vec::new();
     loop {
         typings += 1;
         let start = Started::now();
@@ -71,44 +76,72 @@ pub fn compile_isolated<R>(
         timings.add(Stage::Open, start);
         let generate = (backend, &mut generate);
         let lent = macros.as_deref_mut().map(|m| m as &mut dyn Macros);
-        match compile_attributed(&mut u, &kept, cfg, lent, generate, &mut timings) {
-            Ok((out, mut diags)) => {
-                diags.items.splice(0..0, left_out_warnings);
-                return Ok(Isolated { out, diags, refused, typings, timings });
-            }
-            Err(mut refusals) => {
-                let before = refused.len();
-                for Attributed { mut refusal, files: at } in std::mem::take(&mut refusals) {
-                    let at: Vec<usize> = at.into_iter().filter(|&i| !left_out[i]).collect();
-                    if at.is_empty() || files.len() == 1 {
-                        refusals.push(Attributed { refusal, files: at });
-                        continue;
-                    }
-                    for &i in &at {
-                        left_out[i] = true;
-                        kept[i] = with_text(&files[i], blank(&files[i].text));
-                    }
-                    let warnings = std::mem::take(&mut refusal.warnings.items);
-                    let in_file = |d: &Diagnostic| {
-                        d.offset.zip(located.as_ref()).is_some_and(|(o, s)| at.contains(&s.index(o)))
-                    };
-                    left_out_warnings.extend(warnings.into_iter().filter(in_file));
-                    let names = at.iter().map(|&i| files[i].name.clone()).collect::<Vec<_>>().join(", ");
-                    refused.push(FileRefusal { file: names, refusal, typing: typings });
+        let refusals = match compile_attributed(&mut u, &left.kept, cfg, (lent, true), generate, &mut timings)
+        {
+            Ok(Attempt { out, mut diags, suspended }) => {
+                let unplaced = left.leave_out(suspended, typings);
+                if unplaced.iter().all(|a| left.covers(&a.files)) {
+                    diags.items.splice(0..0, left.warnings);
+                    return Ok(Isolated { out, diags, refused: left.refused, typings, timings });
                 }
-                if refused.len() == before {
-                    let mut refusal = refusals.swap_remove(0).refusal;
-                    if let Some(first) = refused.first() {
-                        refusal.what = format!(
-                            "{}, after refusing {}: {}",
-                            refusal.what, first.file, first.refusal.what
-                        );
-                    }
-                    refusal.warnings.items.splice(0..0, left_out_warnings);
-                    return Err(refusal);
-                }
+                unplaced
             }
+            Err(refusals) => refusals,
+        };
+        let before = left.refused.len();
+        let mut refusals = left.leave_out(refusals, typings);
+        if left.refused.len() == before {
+            let mut refusal = refusals.swap_remove(0).refusal;
+            if let Some(first) = left.refused.first() {
+                refusal.what =
+                    format!("{}, after refusing {}: {}", refusal.what, first.file, first.refusal.what);
+            }
+            refusal.warnings.items.splice(0..0, left.warnings);
+            return Err(refusal);
         }
+    }
+}
+
+/// The files of a unit, those left out blanked in `kept`, why they were left out and their
+/// warnings.
+struct LeftOut<'a> {
+    files: &'a [SourceFile],
+    located: Option<Sources<'a>>,
+    kept: Vec<SourceFile>,
+    left_out: Vec<bool>,
+    refused: Vec<FileRefusal>,
+    warnings: Vec<Diagnostic>,
+}
+
+impl LeftOut<'_> {
+    /// Determines whether `files` are some files of several, all left out.
+    fn covers(&self, files: &[usize]) -> bool {
+        self.files.len() > 1 && !files.is_empty() && files.iter().all(|&i| self.left_out[i])
+    }
+
+    /// Leaves out the files `refusals` of typing `typing` lie in, with their warnings; the
+    /// refusals that lie in no file not left out already, or in the only file, stay.
+    fn leave_out(&mut self, refusals: Vec<Attributed>, typing: usize) -> Vec<Attributed> {
+        let mut stay = Vec::new();
+        for Attributed { mut refusal, files } in refusals {
+            let at: Vec<usize> = files.iter().copied().filter(|&i| !self.left_out[i]).collect();
+            if at.is_empty() || self.files.len() == 1 {
+                stay.push(Attributed { refusal, files });
+                continue;
+            }
+            for &i in &at {
+                self.left_out[i] = true;
+                self.kept[i] = with_text(&self.files[i], blank(&self.files[i].text));
+            }
+            let warnings = std::mem::take(&mut refusal.warnings.items);
+            let located = self.located.as_ref();
+            let in_file =
+                |d: &Diagnostic| d.offset.zip(located).is_some_and(|(o, s)| at.contains(&s.index(o)));
+            self.warnings.extend(warnings.into_iter().filter(in_file));
+            let names = at.iter().map(|&i| self.files[i].name.clone()).collect::<Vec<_>>().join(", ");
+            self.refused.push(FileRefusal { file: names, refusal, typing });
+        }
+        stay
     }
 }
 
