@@ -3,6 +3,7 @@
 
 use super::as_instance_of::is_boxed_target;
 use crate::Lower;
+use crate::phases::adapt::is_pure_unit;
 use crate::phases::casts::conforms;
 use syntax::ast::Span;
 use syntax::diag::Phase;
@@ -30,7 +31,7 @@ fn conversion(l: &mut Lower, from: &Erased, to: &Erased) -> Option<SymbolId> {
 
 /// Whether erasure makes cast `t` a `ClassCastException` that drops its operand: a cast between
 /// primitive types without a conversion, as `true.asInstanceOf[Int]`, or of `Unit` to one; or a
-/// cast of a `Unit` literal, value or `this` to a reference type `BoxedUnit` does not conform to,
+/// cast of a pure `Unit` value (`is_pure_unit`) to a reference type `BoxedUnit` does not conform to,
 /// which casts `BoxedUnit.UNIT` instead (dotty's `box` of a pure tree).
 pub fn drops_operand(l: &mut Lower, t: TNodeId) -> bool {
     let Tree::TypeApply { fun, args } = *l.tpd.tree(t) else { return false };
@@ -47,9 +48,7 @@ pub fn drops_operand(l: &mut Lower, t: TNodeId) -> bool {
         (a, b) if a.is_primitive() && b.is_primitive() => a != b && conversion(l, &a, &b).is_none(),
         (Erased::Unit, b) if b.is_primitive() => true,
         (Erased::Unit, b) => {
-            let pure =
-                matches!(l.tpd.tree(expr), Tree::Literal { .. } | Tree::Ident { .. } | Tree::This { .. });
-            pure && is_boxed_target(&b) && !conforms(l, &Erased::boxed_unit(), &b)
+            is_pure_unit(l, expr) && is_boxed_target(&b) && !conforms(l, &Erased::boxed_unit(), &b)
         }
         _ => false,
     }

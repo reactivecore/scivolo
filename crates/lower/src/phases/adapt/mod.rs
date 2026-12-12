@@ -10,7 +10,7 @@ mod units;
 mod value;
 
 pub use polymorphic::{array_op, is_synchronized, qualify_synchronized, synchronized_type};
-pub use units::{ascription_type, boxed_unit, unboxed_ascribed};
+pub use units::{ascription_type, boxed_unit, is_pure_unit, unboxed_ascribed};
 
 use super::casts::{cast, class_named, conforms, is_cast, is_new_array};
 use super::select_static::is_static_enum_value;

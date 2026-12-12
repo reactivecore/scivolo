@@ -6,3 +6,9 @@ char null: cce
 double nothing: cce
 unit string: cce
 nothing int: nie
+def string: cce
+def null: cce
+def nothing: cce
+lazy string: cce
+def any: ()
+14

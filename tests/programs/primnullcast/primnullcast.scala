@@ -5,6 +5,10 @@ object primnullcast {
 
   def nothingInt: Int = (??? : Nothing).asInstanceOf[Int]
 
+  var count = 0
+  def f: Unit = count += 1
+  lazy val lz: Unit = count += 10
+
   def main(args: Array[String]): Unit = {
     val u: Unit = ()
     val i: Int = 1
@@ -19,5 +23,11 @@ object primnullcast {
     t("unit string")(u.asInstanceOf[String])
     try println(nothingInt)
     catch { case _: NotImplementedError => println("nothing int: nie") }
+    t("def string")(f.asInstanceOf[String])
+    t("def null")(f.asInstanceOf[Null])
+    t("def nothing")(f.asInstanceOf[Nothing])
+    t("lazy string")(lz.asInstanceOf[String])
+    t("def any")(f.asInstanceOf[Any])
+    println(count)
   }
 }

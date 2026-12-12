@@ -58,12 +58,23 @@ fn type_symbol(l: &mut Lower, mut t: TypeId) -> Option<SymbolId> {
 pub fn boxed_unit(l: &mut Lower, t: TNodeId) -> TNodeId {
     let span = l.tpd.span(t);
     let unit = l.defs.boxed_unit_unit;
-    match l.tpd.tree(t) {
-        Tree::Literal { .. } | Tree::Ident { .. } | Tree::This { .. } => l.ident(unit, from_start(span)),
-        _ => {
+    match is_pure_unit(l, t) {
+        true => l.ident(unit, from_start(span)),
+        false => {
             let unit = l.ident(unit, span.end_pos());
             l.block(&[t], unit, span)
         }
+    }
+}
+
+/// Whether `boxed_unit` drops unit value `t`: a literal, `this`, or a reference to a parameter
+/// (not by-name) or an immutable, not lazy value; not a call of a method or a read of a `var`
+/// (dotty's `isPureExpr`).
+pub fn is_pure_unit(l: &Lower, t: TNodeId) -> bool {
+    match l.tpd.tree(t) {
+        Tree::Literal { .. } | Tree::This { .. } => true,
+        Tree::Ident { .. } => crate::phases::first_transform::is_pure_with_by_name(l, t),
+        _ => false,
     }
 }
 
