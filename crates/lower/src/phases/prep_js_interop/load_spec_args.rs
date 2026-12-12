@@ -7,7 +7,7 @@ use crate::Lower;
 use syntax::ast::Span;
 use syntax::ast::constant::Constant;
 use tasty::{SymbolId, Type};
-use typer::tpd::Tree;
+use typer::tpd::{Mark, Tree};
 
 /// The module `JSImport.Namespace`, the name an `@JSImport` gives to import a whole module.
 const JS_IMPORT_NAMESPACE: &str = "scala.scalajs.js.annotation.JSImport$.Namespace";
@@ -62,7 +62,7 @@ pub fn load_spec_annotation(l: &mut Lower, sym: SymbolId, full: &str) -> Option<
 pub fn annotations_of(l: &mut Lower, sym: SymbolId, fulls: &[&str]) -> Vec<(usize, LoadSpecAnnotation)> {
     let mut out = Vec::new();
     for annot in l.tpd.annotations(sym).to_vec() {
-        if l.tpd.is_internal_annotation(annot) {
+        if l.tpd.has_mark(annot, Mark::InternalAnnotation) {
             continue;
         }
         let Some(class) = l.u.class_symbol(l.tpd.tpe(annot)) else { continue };

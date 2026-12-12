@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/transform/localopt/DropForMap.scala
 
 use super::Typer;
-use crate::tpd::{TNodeId, Tree as T};
+use crate::tpd::{Mark, TNodeId, Tree as T};
 use names::nme;
 
 impl Typer<'_> {
@@ -25,7 +25,7 @@ impl Typer<'_> {
 
         let Some((&head, tail)) = results.split_first() else { return };
         if tail.iter().any(|&r| !self.u.is_subtype(r, head) || !self.u.is_subtype(head, r)) {
-            self.tpd.mark_tupling_map(apply);
+            self.tpd.mark(apply, Mark::TuplingMap);
         }
     }
 }

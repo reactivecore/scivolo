@@ -226,8 +226,6 @@ pub struct Lower<'a> {
     erasure_owner: Option<SymbolId>,
     /// The values `ev$N` not yet renumbered, with their spans, whether `Erasure` made them.
     evaluated_once: Vec<(SymbolId, Span, bool)>,
-    /// The trees `FirstTransform` made of named arguments (dotty's `WasNamedArg`).
-    was_named_args: FxHashSet<TNodeId>,
     /// The local methods, lambdas among them, in the values `PatternMatcher` binds, which
     /// `Erasure` sees owned by the value.
     in_match_values: FxHashSet<SymbolId>,
@@ -479,7 +477,6 @@ impl<'a> Lower<'a> {
             impure_modules: FxHashSet::default(),
             erasure_owner: None,
             evaluated_once: Vec::new(),
-            was_named_args: FxHashSet::default(),
             in_match_values: FxHashSet::default(),
             non_erased: FxHashMap::default(),
             tail_vars: FxHashMap::default(),

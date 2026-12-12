@@ -13,7 +13,7 @@ use syntax::ast::Span;
 use tasty::defn::META_TARGETS;
 use tasty::tags::{ARTIFACT, GIVEN, IMPLICIT, SYNTHETIC};
 use tasty::{Kind, SymbolId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 
 /// The full name of the annotation the `Deprecated` attribute stands for.
 const DEPRECATED: &str = "scala.deprecated";
@@ -138,7 +138,7 @@ impl Gen<'_, '_> {
     /// Marks the code from here as of the source line of `t` (dotty's `lineNumber`); a value
     /// definition inlined from another file at an unknown offset there gets a new mark.
     pub fn line(&mut self, b: &mut Body, t: TNodeId) {
-        if self.l.tpd.is_synthetic_unit(t) {
+        if self.l.tpd.has_mark(t, Mark::SyntheticUnit) {
             return;
         }
         match self.line_of(t) {
@@ -156,7 +156,8 @@ impl Gen<'_, '_> {
         if !span.exists() {
             return None;
         }
-        let kept = matches!(self.l.tpd.tree(t), Tree::ValDef { .. }) || self.l.tpd.is_spliced_in_call(t);
+        let kept =
+            matches!(self.l.tpd.tree(t), Tree::ValDef { .. }) || self.l.tpd.has_mark(t, Mark::SplicedInCall);
         let foreign = self.l.foreign_span(t).filter(|_| kept);
         let Some(own) = foreign else {
             return Some(self.line_at(span.point()));

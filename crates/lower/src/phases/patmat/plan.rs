@@ -10,7 +10,7 @@ use names::nme;
 use syntax::ast::Span;
 use syntax::names::is_var_pattern_name;
 use tasty::SymbolId;
-use typer::tpd::{MatchKind, TNodeId, Tree};
+use typer::tpd::{Mark, MatchKind, TNodeId, Tree};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct PlanId(pub usize);
@@ -224,7 +224,7 @@ impl Translator<'_, '_> {
             Tree::Ident { name } => {
                 let text = self.l.names.text(name.name);
                 matches!(text, nme::WILDCARD | nme::WILDCARD_STAR)
-                    || is_var_pattern_name(text) && !self.l.tpd.is_backquoted(pat)
+                    || is_var_pattern_name(text) && !self.l.tpd.has_mark(pat, Mark::Backquoted)
             }
             Tree::Bind { name, body } => {
                 self.l.names.text(name.name) == nme::WILDCARD && self.is_wildcard(body)

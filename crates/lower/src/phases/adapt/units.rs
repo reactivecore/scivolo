@@ -10,7 +10,7 @@ use crate::symbols::has;
 use syntax::ast::Span;
 use tasty::tags::{LAZY, MUTABLE};
 use tasty::{Erased, Kind, SymbolId, Type, TypeId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 
 /// How many proxies `type_symbol` looks through.
 const MAX_PROXIES: u32 = 64;
@@ -82,7 +82,7 @@ pub fn is_pure_unit(l: &Lower, t: TNodeId) -> bool {
 pub fn discarded(l: &mut Lower, t: TNodeId) -> TNodeId {
     let span = l.tpd.span(t);
     let unit = l.unit_literal(span);
-    l.tpd.mark_synthetic_unit(unit);
+    l.tpd.mark(unit, Mark::SyntheticUnit);
     if is_pure(l, t) { unit } else { l.block(&[t], unit, span) }
 }
 

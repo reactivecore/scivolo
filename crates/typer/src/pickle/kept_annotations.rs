@@ -5,7 +5,7 @@
 //! parts of them pickled anew.
 
 use super::TreePickler;
-use crate::tpd::{TNodeId, Tpd, Tree as T};
+use crate::tpd::{Mark, TNodeId, Tpd, Tree as T};
 use crate::typer::patterns::MAX_ALIAS_STEPS;
 use names::name_kinds::SETTER_SUFFIX;
 use tasty::defn::{NON_BEAN_TARGETS, UNUSED};
@@ -61,7 +61,7 @@ pub fn post_typer_annotations(
             (None, Some(_)) => false,
         };
         carried
-            || tpd.is_internal_annotation(a)
+            || tpd.has_mark(a, Mark::InternalAnnotation)
             || param && u.is_class_named(t, UNUSED)
             || accessor && !param && PARAM_ACCESSOR_ALSO.iter().any(|&n| u.is_class_named(t, n))
     });

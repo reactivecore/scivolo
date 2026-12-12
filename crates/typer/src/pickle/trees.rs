@@ -4,7 +4,7 @@
 
 use super::{Refusal, TreePickler};
 use crate::special::throw_method;
-use crate::tpd::{List, TNodeId, Tree as T, constant_type_of};
+use crate::tpd::{List, Mark, TNodeId, Tree as T, constant_type_of};
 use tasty::Type;
 use tasty::tags::*;
 
@@ -149,7 +149,7 @@ impl TreePickler<'_> {
                 self.empty_inferred_captures(id, typed()?);
                 self.type_tree = Some(id);
                 let tpe = self.kept_captures.get(&id).copied().map_or_else(typed, Ok)?;
-                let pickled = match self.tpd.has_fresh_type(id) {
+                let pickled = match self.tpd.has_mark(id, Mark::FreshType) {
                     true => self.new_type(tpe, false, self.buf.buf.current_addr()),
                     false => self.ty(tpe, false),
                 };

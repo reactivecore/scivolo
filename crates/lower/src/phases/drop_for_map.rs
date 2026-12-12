@@ -10,7 +10,7 @@ use crate::{Lower, Result};
 use names::nme;
 use tasty::tags::{EXTENSION, IMPLICIT};
 use tasty::{SymbolId, Type, TypeId};
-use typer::tpd::{List, TNodeId, Tree};
+use typer::tpd::{List, Mark, TNodeId, Tree};
 
 /// dotty's warning at a `for` with several value definitions whose result type tupling may change.
 const TUPLING_MIGRATION: &str =
@@ -24,7 +24,7 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
     for t in subtrees(l.tpd, root).into_iter().rev() {
         match *l.tpd.tree(t) {
             Tree::Apply { .. } => {
-                if l.tpd.is_tupling_map(t) {
+                if l.tpd.has_mark(t, Mark::TuplingMap) {
                     tupling.push(l.tpd.span(t));
                 }
                 if let Some(r) = dropped(l, t) {
@@ -70,10 +70,10 @@ fn dropped(l: &mut Lower, t: TNodeId) -> Option<TNodeId> {
 fn unmapped(l: &mut Lower, t: TNodeId) -> Option<(Option<TNodeId>, SymbolId, Vec<TNodeId>)> {
     match *l.tpd.tree(t) {
         Tree::Apply { fun, args } if l.tpd.items(args).len() == 1 && is_lambda(l, l.tpd.items(args)[0]) => {
-            if !l.tpd.is_trailing_map(t) {
+            if !l.tpd.has_mark(t, Mark::TrailingMap) {
                 return None;
             }
-            l.tpd.unmark_trailing_map(t);
+            l.tpd.unmark(t, Mark::TrailingMap);
             map_call(l, fun, Vec::new())
         }
         Tree::Apply { fun, .. } => {
@@ -194,7 +194,7 @@ fn converted(l: &mut Lower, t: TNodeId) -> Option<TNodeId> {
 
 /// Whether `call`, past its applications, is a trailing `map` of a `for`.
 fn marked_call(l: &Lower, call: TNodeId) -> bool {
-    l.tpd.is_trailing_map(call)
+    l.tpd.has_mark(call, Mark::TrailingMap)
         || match *l.tpd.tree(call) {
             Tree::Apply { fun, .. } | Tree::TypeApply { fun, .. } => marked_call(l, fun),
             _ => false,
