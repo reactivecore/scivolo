@@ -539,10 +539,43 @@ object Lib:
   inline def one: Int = ${ oneImpl }
   def oneImpl(using Quotes): Expr[Int] = { n += 1; Expr(base + n) }
 ";
+    let dir = root().join("tmp/jvm-test/samerunmacro-third-static");
+    assert_third_run_refused(&dir, lib, "lib.Lib has a static initializer");
+}
+
+/// A class path macro keeping an object of its class `Box` in the system properties and testing
+/// the one kept before, called in each of three runs of suspended files: dotty's new macro class
+/// loader of the third run sees an object of another loader's `Box` and prints
+/// `(none,other,20,10)`; the macro VM, whose `Box` would stay the same class, refuses the third
+/// run, as it does once any object of a class path class other than a module was made.
+#[test]
+fn third_runs_after_objects_of_the_class_path_were_made_are_refused() {
+    let lib = "package lib
+import scala.quoted.*
+final class Box(val n: Int)
+object Lib:
+  inline def one: String = ${ oneImpl }
+  def oneImpl(using Quotes): Expr[String] =
+    val props = System.getProperties
+    val seen = props.get(\"lib.box\") match
+      case b: Box => s\"box${b.n}\"
+      case null => \"none\"
+      case _ => \"other\"
+    props.put(\"lib.box\", new Box(seen.length))
+    Expr(seen)
+";
+    let dir = root().join("tmp/jvm-test/samerunmacro-third-objects");
+    assert_third_run_refused(&dir, lib, "objects of lib.Box were made");
+}
+
+/// Compiles `lib_code` into `dir`/lib, then against it a chain of local macros (`Main` calls
+/// `B.mb`, `B` calls `A.ma`) that suspends `Main` twice, each file calling `lib.Lib.one`, and
+/// checks that the third run is refused for `why`.
+fn assert_third_run_refused(dir: &Path, lib_code: &str, why: &str) {
     let a = "package app
 import scala.quoted.*
 object A:
-  val fromLib: Int = lib.Lib.one
+  val fromLib = lib.Lib.one
   inline def ma: Int = ${ maImpl }
   def maImpl(using Quotes): Expr[Int] = Expr(10)
 ";
@@ -557,12 +590,11 @@ object B:
 object Main:
   def main(args: Array[String]): Unit = println((A.fromLib, lib.Lib.one, B.mb, B.fromA))
 ";
-    let dir = root().join("tmp/jvm-test/samerunmacro-third-static");
-    let run = compile_against_lib(&dir, lib, &[("A.scala", a), ("B.scala", b), ("Main.scala", main)]);
+    let run = compile_against_lib(dir, lib_code, &[("A.scala", a), ("B.scala", b), ("Main.scala", main)]);
     assert!(!run.status.success());
     let stderr = String::from_utf8_lossy(&run.stderr);
-    assert!(stderr.contains("a third run of suspended files after the macro VM linked"), "{stderr}");
-    assert!(stderr.contains("lib.Lib"), "{stderr}");
+    assert!(stderr.contains("a third run of suspended files, which dotty runs with a new"), "{stderr}");
+    assert!(stderr.contains(why), "{stderr}");
 }
 
 /// A `transparent inline given` expanding a macro of the run, found by `summon` in another file:

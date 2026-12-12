@@ -23,7 +23,10 @@ impl Vm {
         let (size, rtti) = (c.size as usize, c.rtti);
         debug_assert!(rtti != 0, "instance of a class without metadata");
         match space {
-            Space::Gc => self.heap.object(rtti, size),
+            Space::Gc => {
+                self.classes.all[cls as usize].instantiated = true;
+                self.heap.object(rtti, size)
+            }
             Space::Permanent => {
                 let obj = self.heap.permanent(size, heap::Blob::Object);
                 heap::write(obj, rtti);
