@@ -10,6 +10,7 @@ use super::super::super::{Pt, Typer, trial::Trial};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use syntax::ast::{NodeId, TName};
+use syntax::diag::ErrorMessageId;
 
 impl Typer<'_> {
     /// Types selection `id` of `name` from `qual` as a call of the extension methods named `name`
@@ -40,7 +41,8 @@ impl Typer<'_> {
             (Trial::start(self), self.constraint.attempt(), self.history.snapshot());
         let call = self.extension_select(id, qual, name, pt, ctx);
         let overloaded = reports.recorded_as(self, NO_APPLICABLE);
-        let mismatched = reports.recorded_as(self, MISMATCH);
+        let mismatched =
+            reports.recorded_as(self, MISMATCH) || reports.first_error_is(self, ErrorMessageId::TypeMismatch);
         let applied = trial.is_some();
         if !(overloaded || mismatched) || !(applied || matches!(pt, Pt::Type(_))) {
             if let Some((trial, proto)) = trial {

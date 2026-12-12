@@ -38,8 +38,9 @@ impl Universe {
                     (x, y) => x.or(y),
                 };
             }
-            Type::Or(a, b, _) if self.is_bottom_ref(a) => return self.base_type_within(b, base, depth),
-            Type::Or(a, b, _) if self.is_bottom_ref(b) => return self.base_type_within(a, base, depth),
+            Type::Or(a, b, _) if let Some(kept) = self.without_bottom(a, b) => {
+                return self.base_type_within(kept, base, depth);
+            }
             Type::Or(a, b, _) => {
                 let x = self.base_type_within(a, base, depth)?;
                 let y = self.base_type_within(b, base, depth)?;
@@ -177,11 +178,13 @@ impl Universe {
         joined
     }
 
-    /// Whether `t` refers to `Nothing`, or to `Null` without safe nulls.
-    fn is_bottom_ref(&self, t: TypeId) -> bool {
-        let b = self.defn();
-        let safe = self.modes.null_mode.safe;
-        matches!(*self.ty(t), Type::Sym(_, s) if s == b.nothing || s == b.null && !safe)
+    /// Finds the part of union `a | b` other than a bottom part below it: `Nothing`, or `Null`
+    /// without safe nulls (dotty's `isBottomType`).
+    fn without_bottom(&mut self, a: TypeId, b: TypeId) -> Option<TypeId> {
+        let (d, safe) = (self.defn(), self.modes.null_mode.safe);
+        let bottom =
+            |u: &Self, t| matches!(*u.ty(t), Type::Sym(_, s) if s == d.nothing || s == d.null && !safe);
+        [(a, b), (b, a)].into_iter().find(|&(x, y)| bottom(self, x) && self.is_subtype(x, y)).map(|(_, y)| y)
     }
 
     /// Whether `c` is `Null` under explicit nulls, whose parents are `Any` and `Matchable`, and

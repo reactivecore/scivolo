@@ -44,7 +44,7 @@
 6570-1.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 6570.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 6571.scala	refused	the typer does not support match type that may reduce	typer	gap
-6709.scala	missing errors	6709.scala:18 6709.scala:19 6709.scala:23 6709.scala:24 6709.scala:56		
+6709.scala	refused	the typer does not support case pattern other than its match type's	typer	gap
 6890.scala	passed			
 7043.scala	passed			
 7380.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	gap
@@ -298,7 +298,7 @@ firstError.scala	passed
 floatlits.scala	passed			
 foldinf-ill-kinded.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 function-arity-2.scala	refused	the typer does not support function parameter without a type	typer	gap
-function-arity.scala	missing errors	function-arity.scala:12 function-arity.scala:17 function-arity.scala:19		
+function-arity.scala	refused	the typer does not support function parameter without a type	typer	gap
 gadt-alias-injectivity.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 gadt-alt-expr1.scala	passed			
 gadt-alt-expr2.scala	passed			
@@ -319,7 +319,7 @@ gadt-no-approx.scala	refused	the typer does not support adaptation dotty may mak
 gadt-sngl-refined.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 gadt-uninjectivity.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 gadt-variant-hkt.scala	refused	the typer does not support adaptation dotty may make	typer	gap
-genericNumbers.scala	missing errors	genericNumbers.scala:36		
+genericNumbers.scala	refused	the typer does not support comparison of unrelated types	typer	gap
 genericTupleMembers.scala	refused	the typer does not support member not found	typer	gap
 given-ambiguous-1.scala	passed			
 given-ambiguous-2.scala	passed			
@@ -363,7 +363,7 @@ i10715a.scala	passed
 i10715b.scala	passed			
 i10757.scala	refused	the typer does not support wrong number of patterns	typer	gap
 i10817.scala	refused	the typer does not support @static outside an object with a companion class	typer	gap
-i10857.scala	missing errors	i10857.scala:42		
+i10857.scala	passed			
 i10870.scala	refused	the typer does not support cyclic reference	typer	gap
 i10901.scala	missing errors	i10901.scala:48		
 i10927.scala	passed			
@@ -527,7 +527,7 @@ i14177a.scala	refused	the typer does not support tuple element types not known a
 i14177c.scala	passed			
 i14187.scala	refused	the typer does not support inaccessible member	typer	gap
 i1424.scala	passed			
-i1430.scala	missing errors	i1430.scala:10 i1430.scala:12		
+i1430.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 i14303	skipped	other compiler		
 i14363.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 i14367.scala	passed			
@@ -1551,7 +1551,7 @@ notfound-term-but-type.scala	passed
 notfound-type-but-term.scala	passed			
 nowarn-parser-error.scala	passed			
 nowarn-typer-error.scala	passed			
-null-anyval.scala	missing errors	null-anyval.scala:4 null-anyval.scala:6		
+null-anyval.scala	passed			
 nullless.scala	passed			
 old-givens.scala	passed			
 opaque-bounds-1.scala	refused	the typer does not support opaque alias outside its bounds	typer	gap
@@ -1689,11 +1689,11 @@ static-implements.scala	passed
 static-no-companion.scala	refused	the typer does not support @static outside an object with a companion class	typer	gap
 struct-given.scala	passed			
 structural-2.scala	refused	the typer does not support polymorphic refinement without a parent member	typer	gap
-structural-gadt.scala	missing errors	structural-gadt.scala:14 structural-gadt.scala:18 structural-gadt.scala:22 structural-gadt.scala:26 structural-gadt.scala:32 structural-gadt.scala:36 structural		
-structural-recursive-both1-gadt.scala	missing errors	structural-recursive-both1-gadt.scala:31 structural-recursive-both1-gadt.scala:35 structural-recursive-both1-gadt.scala:39 structural-recursive-both1-gadt.scala		
-structural-recursive-both2-gadt.scala	missing errors	structural-recursive-both2-gadt.scala:31 structural-recursive-both2-gadt.scala:35 structural-recursive-both2-gadt.scala:39 structural-recursive-both2-gadt.scala		
-structural-recursive-pattern-gadt.scala	missing errors	structural-recursive-pattern-gadt.scala:31 structural-recursive-pattern-gadt.scala:35 structural-recursive-pattern-gadt.scala:39 structural-recursive-pattern-ga		
-structural-recursive-scrutinee-gadt.scala	missing errors	structural-recursive-scrutinee-gadt.scala:31 structural-recursive-scrutinee-gadt.scala:35 structural-recursive-scrutinee-gadt.scala:39 structural-recursive-scru		
+structural-gadt.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+structural-recursive-both1-gadt.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+structural-recursive-both2-gadt.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+structural-recursive-pattern-gadt.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+structural-recursive-scrutinee-gadt.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 structural.scala	missing errors	structural.scala:11 structural.scala:11 structural.scala:12 structural.scala:19 structural.scala:22 structural.scala:3 structural.scala:35 structural.scala:37 s		
 structuralNoSuchMethod.scala	passed			
 subtyping.scala	missing errors	subtyping.scala:12		

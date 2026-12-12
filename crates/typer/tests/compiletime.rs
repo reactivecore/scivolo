@@ -86,10 +86,6 @@ const CASES: &[(&str, &str)] = &[
         "adaptation",
     ),
     (
-        "object O { class C[T](x: T, y: Int); def g = testing.typeCheckErrors(\"C(1, \\\"a\\\")\") }",
-        "adaptation",
-    ),
-    (
         "object O { def f[T <: AnyVal](x: Array[T]): Int = 0; \
          def g = testing.typeCheckErrors(\"val a: Array[String] = Array(\\\"a\\\"); f(a)\") }",
         "adaptation",
@@ -345,6 +341,54 @@ fn type_check_errors_of_a_failing_inline_candidate() {
     let error = ["#String:\"Could not find Sc for type Unknown\"", "#Int:\"45\"", "ErrorKind$.Typer"];
     assert!(error.iter().all(|e| actual.contains(e)), "typeCheckErrors without the error: {actual}");
     assert_eq!(actual.matches("testing.Error$.apply").count(), 1, "not one error");
+}
+
+/// A wrong explicit argument to an implicit clause of a call on a local `val` of inferred type,
+/// checked by `typeCheckErrors` (#885).
+const INFERRED_QUALIFIER: &str = "import scala.compiletime.testing.typeCheckErrors\n\
+    trait W[A]\ntrait OW[A] extends W[A]\nclass Js { def f[T](t: T)(implicit w: OW[T]): Int = 1 }\n\
+    object O {\n  def g = {\n    val js = new Js\n    val w: W[Int] = new W[Int] {}\n    \
+    typeCheckErrors(\"js.f(1)(w)\")\n  }\n}\n";
+
+#[test]
+fn type_check_errors_of_a_mismatch_on_an_inferred_qualifier() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", INFERRED_QUALIFIER), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let message = "#String:\"Found:    (w : W[Int])\\nRequired: OW[Int]\"";
+    assert!(actual.contains(message), "typeCheckErrors without dotty's message: {actual}");
+    assert_eq!(actual.matches("testing.Error$.apply").count(), 1, "not one error");
+}
+
+/// Mismatches of arguments of generic calls checked by `typeCheckErrors`, with dotty's messages
+/// at column 5.
+const GENERIC_ARGS: &[(&str, &str)] = &[(
+    "object O { class C[T](x: T, y: Int); def g = testing.typeCheckErrors(\"C(1, \\\"a\\\")\") }",
+    "#String:\"Found:    (\\\"a\\\" : String)\\nRequired: Int\"",
+)];
+
+#[test]
+fn type_check_errors_of_mismatching_arguments_of_generic_calls() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut failures = Vec::new();
+    for &(case, message) in GENERIC_ARGS {
+        let mut u = Universe::open(&jars).expect("the library");
+        let text = format!("{PRELUDE}{case}\n");
+        let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
+        if actual.starts_with("== ") || !actual.contains(message) || !actual.contains("#Int:\"5\"") {
+            failures.push(format!("{case}: {actual}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 /// Errors of the inline expansion of implicit arguments outside the call they are arguments of:

@@ -986,7 +986,7 @@ trait L
 trait R
 def g[T](f: T => Unit, h: T => Unit): T => Unit = f
 def use(x: P[L, Int] & P[R, Int]) = g((y: P[L, Int]) => (), (y: P[? <: R, Int]) => ())(x)\n";
-    check(&[(program, PLAIN_MISMATCH)], &[]);
+    check(&[(program, "Found:    (x : P[L, Int] & P[R, Int])\nRequired: P[? >: L <: L & R, Int]")], &[]);
 }
 
 #[test]
@@ -1926,7 +1926,10 @@ object Main:
         &[
             (&format!("{opaque}def outside: Int = M.same(M.t)\n"), "Found:    M.T\nRequired: Int"),
             (&format!("{members}  def c(x: C): Int = x.get\n"), "Found:    x.T\nRequired: Int"),
-            (&format!("{gadt}  def after[A](b: Box {{ type T = A }}): Int = b.t\n"), PLAIN_MISMATCH),
+            (
+                &format!("{gadt}  def after[A](b: Box {{ type T = A }}): Int = b.t\n"),
+                "Found:    b.T\nRequired: Int",
+            ),
         ],
         &[
             &format!("{opaque}def outside: M.T = M.same(M.t)\n"),
@@ -2729,7 +2732,7 @@ fn closures_of_written_parameter_types_that_do_not_conform_are_e007_errors() {
                 "Found:    Array[AnyRef] => Any\nRequired: O.A",
             ),
             ("val s: String = (x: Int) => List(x)\n", "Found:    Int => List[Int]\nRequired: String"),
-            ("val s: String = (x: Int) ?=> x\n", PLAIN_MISMATCH),
+            ("val s: String = (x: Int) ?=> x\n", "Found:    (Int) ?=> Int\nRequired: String"),
             (
                 &format!("{sam}  def h[T](a: A, t: T) = 1\n  def t = h((x: Array[AnyRef]) => x, 1)\n"),
                 "Found:    Array[AnyRef] => Any\nRequired: O.A",
@@ -2811,6 +2814,27 @@ fn mismatches_of_null_ascriptions_and_abstract_expected_types_are_e007_errors() 
         let got = outcome(converted);
         assert!(!got.as_ref().is_err_and(|e| e.contains("Found:")), "{converted}: {got:?}");
     }
+}
+
+/// A value of `Int | Null` is no `Int` (dotty's `tests/neg/null-anyval.scala`), and `AnyVal`, but
+/// not `AnyVal | Null`, keeps dotty from searching a conversion (`adaptToSubType`,
+/// `isUnderspecified`): `"s"` becomes a `StringOps` there.
+#[test]
+fn nullable_unions_of_value_classes_mismatch_and_only_any_val_itself_is_too_unspecific() {
+    let unspecific = "\nNote that implicit conversions were not tried because the result of an implicit conversion\n\
+                      must be more specific than";
+    check(
+        &[
+            (
+                "object Test:\n  val y: Int | Null = 0\n  val z0: Int = identity(y)\n",
+                "Found:    (Test.y : Int | Null)\nRequired: Int",
+            ),
+            ("def f(y: Long | Null): Long = y\n", "Found:    (y : Long | Null)\nRequired: Long"),
+            ("val a: AnyVal = \"t\"\n", &format!("Required: AnyVal{unspecific} AnyVal")),
+            ("val b: AnyRef | Null = 1\n", &format!("Required: AnyRef | Null{unspecific} AnyRef | Null")),
+        ],
+        &["val s: AnyVal | Null = \"s\"\n", "def f(y: String | Null): String = y\n"],
+    );
 }
 
 #[test]
@@ -4478,7 +4502,7 @@ fn structural_call_of_a_dependent_result_reports_its_argument_first() {
     }
     let text = "import scala.reflect.Selectable.reflectiveSelectable\n\
                 object O { def f(t: AnyRef { def get(x: String): x.type }) = t.get(1) }";
-    assert_eq!(outcome(text), Err(PLAIN_MISMATCH.to_owned()));
+    assert_eq!(outcome(text), Err("Found:    (1 : Int)\nRequired: String".to_owned()));
 }
 
 #[test]
