@@ -7,7 +7,7 @@ use super::Typer;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::nme;
-use syntax::ast::{NodeId, TName};
+use syntax::ast::{NodeId, TName, Tree};
 use syntax::diag::Message;
 use tasty::tags::{FINAL, PRIVATE, PROTECTED};
 use tasty::{Kind, SymbolId, TypeId};
@@ -58,8 +58,8 @@ impl Typer<'_> {
 
     /// Reports `CannotBeAccessed` for selection `id` of `name` from `qual` of type `prefix` in
     /// `ctx`, whose members `syms` are inaccessible there: `B.p` of `object B { private val p = 1
-    /// }`. Refuses a type selected from an unstable path, a selection the parser made, as of a
-    /// parent's constructor, and after a refusal (`after_refusal`).
+    /// }`. Refuses a type selected from an unstable path, the constructor of a parent or of an
+    /// applied constructor type (`News::unchecked`), and after a refusal (`after_refusal`).
     pub fn inaccessible_select(
         &mut self,
         id: NodeId,
@@ -68,10 +68,8 @@ impl Typer<'_> {
         syms: &[SymbolId],
         ctx: Ctx,
     ) -> TNodeId {
-        if name.is_type && !self.is_stable_path(qual)
-            || self.ast.span(id).is_synthetic()
-            || self.after_refusal()
-        {
+        let unchecked_new = matches!(*self.ast.tree(id), Tree::Select { qualifier, .. } if self.news.unchecked.contains(&qualifier));
+        if name.is_type && !self.is_stable_path(qual) || unchecked_new || self.after_refusal() {
             return self.unsupported(id, super::access::INACCESSIBLE_MEMBER);
         }
         let text = self.text(name.name).to_owned();
