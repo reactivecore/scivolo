@@ -175,6 +175,7 @@ addSbtPlugin("net.reactivecore" % "sbt-scivolo" % "0.3.2")
 // build.sbt
 scalaVersion := "3.9.0"
 scivoloHome := Some(file("/opt/scivolo-0.3.2-macos-arm64"))   // default: the environment's SCIVOLO_HOME
+ThisBuild / scivoloThreads := 8                                // threads of a compile; default: 4
 ```
 
 `sbt run` then prints `Hello, world!` with `hello.scala` in `src/main/scala`.

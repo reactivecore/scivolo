@@ -42,8 +42,10 @@ several threads.
   stages, no locks around the universe.
 - **One code path**: one thread runs the same tasks inline, one after the other; so does the
   browser build (`crates/web`).
-- **Thread count**: `scivolo-jvm --threads N`, else dotty's `-Ybackend-parallelism N`, else 1 as
-  dotty. Under sbt, which compiles independent subprojects at once, the plugin decides.
+- **Thread count**: `scivolo-jvm` and `scivolo-js --threads N`, else dotty's
+  `-Ybackend-parallelism N`, else 1 as dotty. Under sbt, which compiles independent subprojects at
+  once, the plugin's `scivoloThreads` decides, default 4. `scivolo-aot --threads N` bounds its
+  Cranelift workers, else one per core.
 - Stages move onto forks one at a time, each with `just par-check` (output of 1, 2 and 8 threads
   compared byte by byte): code generation and pickling first, then lowering and typing.
 - **Not taken:**

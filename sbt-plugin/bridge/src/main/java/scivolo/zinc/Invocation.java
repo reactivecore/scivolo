@@ -31,6 +31,9 @@ final class Invocation {
   /** The option that changes with the distribution, set by the plugin. */
   static final String STAMP = "--scivolo-stamp=";
 
+  /** The option giving the number of threads of a compile, set by the plugin. */
+  static final String THREADS = "--scivolo-threads=";
+
   /** The options switching a quirk on or off (ADR 0152), passed to the program as they are. */
   private static final List<String> QUIRKS = Arrays.asList("--quirk=", "--no-quirk=");
 
@@ -62,6 +65,7 @@ final class Invocation {
     boolean semanticdb = false;
     boolean api = false;
     boolean scalaJs = false;
+    String threads = null;
     Path sourceRoot = Paths.get("").toAbsolutePath();
     List<String> classpath = new ArrayList<>();
     List<String> compilerOptions = new ArrayList<>();
@@ -75,6 +79,8 @@ final class Invocation {
         home = Paths.get(o.substring(HOME.length()));
       } else if (o.startsWith(STAMP)) {
         continue;
+      } else if (o.startsWith(THREADS)) {
+        threads = o.substring(THREADS.length());
       } else if (o.equals(API)) {
         api = true;
       } else if (o.equals(SCALA_JS)) {
@@ -114,6 +120,10 @@ final class Invocation {
     }
     if (api) {
       command.add("--zinc-api");
+    }
+    if (threads != null) {
+      command.add("--threads");
+      command.add(threads);
     }
     command.addAll(quirks);
     command.add("--report");

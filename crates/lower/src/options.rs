@@ -116,6 +116,12 @@ impl Options {
         release.map_or(Ok(checked), |release| Err(format!("{} {release}", JAVA_OUTPUT_VERSION[0])))
     }
 
+    /// Determines the threads of a run: `given` by the program's `--threads`, else
+    /// `-Ybackend-parallelism`'s, else `typer::workers::DEFAULT_THREADS` (ADR 0147).
+    pub fn threads(&self, given: Option<u16>) -> usize {
+        given.map(usize::from).or(self.backend_parallelism).unwrap_or(typer::workers::DEFAULT_THREADS)
+    }
+
     /// Determines the warnings a run shows: those of `diags` dotty's reporter shows
     /// (`Diagnostics::unique`) unless `-nowarn` is given, after dotty's warnings about the options.
     pub fn shown_warnings(&self, diags: Diagnostics) -> Diagnostics {
