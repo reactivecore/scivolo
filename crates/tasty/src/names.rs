@@ -94,13 +94,21 @@ impl<'a> Names<'a> {
     }
 
     fn write(&self, s: &mut String, r: NameRef, sig: bool) {
+        self.write_part(s, r, sig, false);
+    }
+
+    /// Writes name `r`, only its last part with the names derived from it if `last` (the suffix of
+    /// dotty's `DerivedName.split`).
+    fn write_part(&self, s: &mut String, r: NameRef, sig: bool, last: bool) {
         let Some(n) = self.get(r) else {
             let _ = write!(s, "<bad name {}>", r.0);
             return;
         };
         let pair = |s: &mut String, a, sep: &str, b| {
-            self.write(s, a, sig);
-            s.push_str(sep);
+            if !last {
+                self.write(s, a, sig);
+                s.push_str(sep);
+            }
             self.write(s, b, sig);
         };
         match n {
@@ -110,23 +118,23 @@ impl<'a> Names<'a> {
             Name::ExpandPrefix(a, b) => pair(s, *a, "$", *b),
             Name::Unique { sep, num, under } => {
                 if let Some(u) = under {
-                    self.write(s, *u, sig);
+                    self.write_part(s, *u, sig, last);
                 }
                 self.write(s, *sep, sig);
                 let _ = write!(s, "{num}");
             }
             Name::DefaultGetter(u, i) => {
-                self.write(s, *u, sig);
+                self.write_part(s, *u, sig, last);
                 let _ = write!(s, "$default${}", i + 1);
             }
-            Name::SuperAccessor(u) => self.write_prefixed(s, name_kinds::SUPER_PREFIX, *u, sig),
-            Name::InlineAccessor(u) => self.write_prefixed(s, name_kinds::INLINE_PREFIX, *u, sig),
+            Name::SuperAccessor(u) => self.write_prefixed(s, name_kinds::SUPER_PREFIX, *u, sig, last),
+            Name::InlineAccessor(u) => self.write_prefixed(s, name_kinds::INLINE_PREFIX, *u, sig, last),
             Name::BodyRetainer(u) => {
-                self.write(s, *u, sig);
+                self.write_part(s, *u, sig, last);
                 s.push_str("$retainedBody");
             }
             Name::ObjectClass(u) => {
-                self.write(s, *u, sig);
+                self.write_part(s, *u, sig, last);
                 s.push('$');
             }
             Name::Signed { orig, target, result, params } => {
@@ -156,25 +164,33 @@ impl<'a> Names<'a> {
         }
     }
 
-    /// `prefix` before the last segment of `u`: `p$C$$inline$f` for `inline$` and `p$C$$f`
-    /// (dotty's `qualToString`).
-    fn write_prefixed(&self, s: &mut String, prefix: &str, u: NameRef, sig: bool) {
-        let split = match self.get(u) {
-            Some(Name::Qualified(a, b)) => Some((*a, ".", *b)),
-            Some(Name::Expanded(a, b)) => Some((*a, name_kinds::EXPAND_SEPARATOR, *b)),
-            Some(Name::ExpandPrefix(a, b)) => Some((*a, "$", *b)),
-            _ => None,
-        };
-        let last = match split {
-            Some((first, sep, last)) => {
-                self.write(s, first, sig);
-                s.push_str(sep);
-                last
-            }
-            None => u,
-        };
+    /// Writes `prefix` before the last part of `u`, also under the names derived from that part:
+    /// `p$C$$inline$f` for `inline$` and `p$C$$f`, `p$C$$inline$f$default$1` for `inline$` and
+    /// `p$C$$f$default$1`; only from the last part on if `last` (dotty's `qualToString`).
+    fn write_prefixed(&self, s: &mut String, prefix: &str, u: NameRef, sig: bool, last: bool) {
+        if let Some((first, sep)) = self.qualifier(u).filter(|_| !last) {
+            self.write(s, first, sig);
+            s.push_str(sep);
+        }
         s.push_str(prefix);
-        self.write(s, last, sig);
+        self.write_part(s, u, sig, true);
+    }
+
+    /// Determines the qualifier of the last part of `u` and the separator after it, through the
+    /// names derived from that part (the prefix of dotty's `DerivedName.split`).
+    fn qualifier(&self, u: NameRef) -> Option<(NameRef, &'static str)> {
+        match self.get(u)? {
+            Name::Qualified(a, _) => Some((*a, ".")),
+            Name::Expanded(a, _) => Some((*a, name_kinds::EXPAND_SEPARATOR)),
+            Name::ExpandPrefix(a, _) => Some((*a, "$")),
+            Name::Unique { under: Some(v), .. }
+            | Name::DefaultGetter(v, _)
+            | Name::SuperAccessor(v)
+            | Name::InlineAccessor(v)
+            | Name::BodyRetainer(v)
+            | Name::ObjectClass(v) => self.qualifier(*v),
+            _ => None,
+        }
     }
 }
 
@@ -225,4 +241,45 @@ fn read_name<'a>(cur: &mut Cursor<'a>, next: u32) -> Result<Name<'a>> {
         return cur.err(format!("name tag {tag} length mismatch"));
     }
     Ok(name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Name, NameRef, Names};
+
+    #[test]
+    fn accessor_prefixes_go_before_the_last_part_under_its_derived_names() {
+        let entries = vec![
+            Name::Utf8("lib"),
+            Name::Utf8("Base"),
+            Name::ExpandPrefix(NameRef(0), NameRef(1)),
+            Name::Utf8("step"),
+            Name::Expanded(NameRef(2), NameRef(3)),
+            Name::DefaultGetter(NameRef(4), 0),
+            Name::InlineAccessor(NameRef(5)),
+            Name::Utf8("$i"),
+            Name::Unique { sep: NameRef(7), num: 2, under: Some(NameRef(4)) },
+            Name::InlineAccessor(NameRef(8)),
+            Name::InlineAccessor(NameRef(4)),
+            Name::SuperAccessor(NameRef(10)),
+            Name::BodyRetainer(NameRef(4)),
+            Name::InlineAccessor(NameRef(12)),
+            Name::ObjectClass(NameRef(4)),
+            Name::InlineAccessor(NameRef(14)),
+            Name::InlineAccessor(NameRef(3)),
+        ];
+        let names = Names { entries };
+        let shown = [6, 9, 11, 13, 15, 16].map(|i| names.show(NameRef(i)));
+        assert_eq!(
+            shown,
+            [
+                "lib$Base$$inline$step$default$1",
+                "lib$Base$$inline$step$i2",
+                "lib$Base$$super$inline$step",
+                "lib$Base$$inline$step$retainedBody",
+                "lib$Base$$inline$step$",
+                "inline$step",
+            ]
+        );
+    }
 }

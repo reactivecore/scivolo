@@ -900,6 +900,16 @@ fn package_typed_accessors_match_dotty_s_signature() {
     }
 }
 
+/// An inline method of a trait of tests/jvm/tastylib/defaultaccessorlib.jar, dotty's classes of
+/// defaultaccessorlib/, reaches a protected inline method's default through dotty's accessor
+/// `defaultaccessorlib$Base$$inline$step$default$1`: defaultaccessors.scala inlines it.
+#[test]
+fn accessors_of_default_getters_have_dotty_s_names() {
+    if let Some(out) = jar_user_output("defaultaccessorlib", "defaultaccessors", "DefaultAccessors") {
+        assert_eq!(out, "42\n");
+    }
+}
+
 /// The call of a transparent inline macro of tests/jvm/tastylib/macrolib.jar, dotty's classes of
 /// macrolib/, pickles as dotty's in tests/jvm/tastylib/macrocalls.scala: its trace selects the
 /// macro's class from its package, and the trees the macro makes lie in the caller's source.
