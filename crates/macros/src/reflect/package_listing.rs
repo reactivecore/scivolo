@@ -19,15 +19,15 @@ impl Host {
     /// Lists the declarations of package `p` of kind `what` (`all`, `fields`, `types`) as
     /// dotty's `PackageLoader.doComplete` enters them for a directory of the class path, its
     /// files sorted by name: for each class file `C` not of a nested class, the class `C`, the
-    /// object `C` and its class `C$`; then the one subpackage; then the same for the files of
-    /// nested classes (`Outer$Inner`, `pkg$package`). Of these, those without a definition (the
-    /// class `M` of an object `M`, the object of a trait, `Outer$Inner`) are stubs; the object of
-    /// a class without one is its constructor proxy. A package `Symbol.required*` made has none.
+    /// object `C` and its class `C$`; then per subdirectory the package value and class; then the
+    /// same for the files of nested classes (`Outer$Inner`, `pkg$package`). Of these, those
+    /// without a definition (the class `M` of an object `M`, the object of a trait,
+    /// `Outer$Inner`) are stubs; the object of a class without one is its constructor proxy. A
+    /// package `Symbol.required*` made has none.
     ///
     /// Refuses the root and the empty package, a package of a jar, of the JDK or of several
-    /// directories, a package of several subpackages, whose order dotty takes from a hash set,
-    /// one with a Java class file, and one with a definition no file of its directory has, as one
-    /// of the run's sources.
+    /// directories, one with a Java class file, and one with a definition no file of its
+    /// directory has, as one of the run's sources.
     pub fn package_listing(&mut self, p: SymbolId, what: &str) -> Fallible<Vec<Seen>> {
         let Some(pkg) = self.declaring_package(p) else { return Ok(Vec::new()) };
         if pkg == self.u.root() || !matches!(what, "all" | "fields" | "types") {
@@ -49,13 +49,15 @@ impl Host {
                 listed.extend(self.loader_entries(pkg, &name)?);
             }
             if !flat {
-                listed.extend(self.subpackage(pkg, &files.packages)?);
+                for name in &files.packages {
+                    listed.extend(self.subpackage(pkg, name)?);
+                }
             }
         }
         self.all_listed(pkg, &listed)?;
-        let wanted = |u: &tasty::Universe, s: &Seen| match what {
-            "fields" => s.package_value || u.symbol(s.sym).kind == Kind::Val,
-            "types" => !s.package_value && u.symbol(s.sym).kind.is_type(),
+        let wanted = |u: &tasty::Universe, s: &Seen| match (what, u.symbol(s.sym).kind) {
+            ("fields", kind) => s.package_value || kind == Kind::Val,
+            ("types", kind) => !s.package_value && (kind.is_type() || kind == Kind::Package),
             _ => true,
         };
         Ok(listed.into_iter().filter(|s| wanted(&self.u, s)).collect())
@@ -81,18 +83,12 @@ impl Host {
         Ok([class, module, module_class].map(|sym| Seen { sym, package_value: false }))
     }
 
-    /// The subpackage of package `pkg` among `packages`, the subdirectories of its directory;
-    /// refused for several, whose order dotty takes from a hash set.
-    fn subpackage(&mut self, pkg: SymbolId, packages: &[String]) -> Fallible<Option<Seen>> {
-        match packages {
-            [] => Ok(None),
-            [name] => {
-                let found = self.u.decl(pkg, name).map_err(|_| UNLOADED)?;
-                let sub = found.into_iter().find(|&d| self.u.symbol(d).kind == Kind::Package);
-                Ok(Some(Seen { sym: sub.ok_or(LISTED)?, package_value: true }))
-            }
-            _ => Err(LISTED),
-        }
+    /// The package value and package class dotty's `enterPackage` enters into package `pkg` for
+    /// its subdirectory `name`.
+    fn subpackage(&mut self, pkg: SymbolId, name: &str) -> Fallible<[Seen; 2]> {
+        let found = self.u.decl(pkg, name).map_err(|_| UNLOADED)?;
+        let sub = found.into_iter().find(|&d| self.u.symbol(d).kind == Kind::Package).ok_or(LISTED)?;
+        Ok([true, false].map(|package_value| Seen { sym: sub, package_value }))
     }
 
     /// Refuses package `pkg` if it declares a symbol `listed` lacks.

@@ -362,6 +362,45 @@ fn package_declarations_answer_the_issue_s_example() {
     assert_eq!(run.as_deref().unwrap_or(expected), expected);
 }
 
+/// The declarations of a package two directories hold list the first one's files, then the
+/// second one's new ones, then each subpackage once in that order, as its value and its class.
+/// Expected line from dotty 3.9.0.
+#[test]
+fn package_declarations_of_several_directories_list_their_subpackages() {
+    let lib = "package ps\nimport scala.quoted.*\nobject M:\n  inline def list: String = ${ impl }\n  \
+               def impl(using Quotes): Expr[String] =\n    import quotes.reflect.*\n    \
+               val c = Symbol.requiredPackage(\"ps\").moduleClass\n    \
+               def show(ss: List[Symbol]) = ss.map(s => s\"${s.name}/${s.isPackageDef}/${s.isTerm}\").mkString(\", \")\n    \
+               Expr(s\"${show(c.declarations)}; ${show(c.declaredFields)}; ${show(c.declaredTypes)}\")\n\n\
+               package zz { class Z }\npackage b { class B }\n";
+    let second = "package ps\nclass A\npackage a { class B }\npackage b { class C }\n";
+    let use_ = "object U:\n  def main(args: Array[String]): Unit = println(ps.M.list)\n";
+    let sources = written("packagedirs-src", &[("M.scala", lib), ("A.scala", second), ("U.scala", use_)]);
+    let (first_out, compiled) = compile("packagedirs-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&first_out);
+    let (second_out, compiled) = compile_against("packagedirs-second", &sources[1..2], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&first_out).arg("--cp").arg(&second_out);
+    let (out, compiled) = compile_against("packagedirs", &sources[2..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        return eprintln!("no java on the PATH: skipped");
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath =
+        format!("{}:{}:{}:{}", out.display(), first_out.display(), second_out.display(), library.display());
+    let run = Command::new("java").args(["-cp", &classpath, "U"]).output();
+    let expected = "M/false/false, M/false/true, M$/false/false, A/false/false, A/false/true, A$/false/false, \
+                    b/true/true, b/true/false, zz/true/true, zz/true/false, a/true/true, a/true/false; \
+                    M/false/true, A/false/true, b/true/true, zz/true/true, a/true/true; \
+                    M/false/false, M$/false/false, A/false/false, A$/false/false, b/true/false, zz/true/false, \
+                    a/true/false\n";
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
+}
+
 /// A macro library answering `Symbol.requiredModule`, `requiredClass` or `requiredMethod` (`kind`)
 /// of `path` with accessor `acc` of the symbol.
 const STUB_LIB: &str = "import scala.quoted.*\n\
@@ -375,13 +414,14 @@ const STUB_LIB: &str = "import scala.quoted.*\n\
     case \"isPackageDef\" => s.isPackageDef\n    case \"isClassDef\" => s.isClassDef\n    \
     case \"isValDef\" => s.isValDef\n    case \"isTerm\" => s.isTerm\n    \
     case \"same\" => s == Symbol.requiredClass(p)\n    case \"toString\" => s.toString\n    \
-    case \"flags\" => s.flags.show\n    case \"typeRef\" => s.typeRef.show\n  \
+    case \"flags\" => s.flags.show\n    case \"typeRef\" => s.typeRef.show\n    \
+    case \"literal\" => Literal(IntConstant(s.hashCode)).show.nonEmpty\n  \
     Expr(s\"${acc.valueOrAbort} = $answer\")\n";
 
 /// A name `Symbol.required*` does not find in an object, or a type name a package lacks, is a stub
 /// symbol as dotty's (#840): its name, full name, owner and kind answer, a path below it keeps
 /// it, `requiredClass` of such a path is `Any`; its flags and type are refused, an E111 or an
-/// answer in dotty. Expected lines from dotty 3.9.0.
+/// answer in dotty, but not a literal of its number. Expected lines from dotty 3.9.0.
 #[test]
 fn missing_required_symbols_are_stubs() {
     let probes = [
@@ -400,6 +440,7 @@ fn missing_required_symbols_are_stubs() {
         ("class", "scala.Predef.Nope.Deeper", "fullName"),
         ("class", "scala.Predef.Nope", "fullName"),
         ("method", "scala.Predef.nope", "fullName"),
+        ("class", "scala.Nope", "literal"),
     ];
     let lines: Vec<String> =
         probes.iter().map(|(k, p, a)| format!("    println(probe(\"{k}\", \"{p}\", \"{a}\"))\n")).collect();
@@ -409,7 +450,7 @@ fn missing_required_symbols_are_stubs() {
     let expected = "fullName = scala.Predef\nisPackageDef = false\nfullName = scala.Predef$.Nope\n\
                     owner = scala.Predef$\nisValDef = true\nisTerm = true\ntoString = object Nope\nname = Nope\n\
                     isClassDef = true\nsame = false\ntoString = class Nope\nfullName = scala.Predef$.Nope\n\
-                    fullName = scala.Any\nfullName = scala.Predef$.Nope\nfullName = scala.Predef$.nope\n";
+                    fullName = scala.Any\nfullName = scala.Predef$.Nope\nfullName = scala.Predef$.nope\nliteral = true\n";
     assert_eq!(run.as_deref().unwrap_or(expected), expected);
     for acc in ["flags", "typeRef"] {
         let use_ = format!(

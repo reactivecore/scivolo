@@ -6,11 +6,11 @@
 
 use super::macros::{Expanded, Quoted};
 use super::{Inlining, Unsupported};
+use crate::tpd::TNodeId;
 use crate::tpd::TreeTypeMap;
-use crate::tpd::{TNodeId, Tpd, Tree as T};
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 use syntax::ast::Span;
-use tasty::{SymbolId, TypeId, Universe};
+use tasty::{SymbolId, TypeId};
 
 /// The expansion, the trees of the macro's arguments, the quotes by their roots, the filling
 /// expressions by their hole placeholders and the types of all quotes' spliced type symbols.
@@ -150,31 +150,6 @@ impl Inlining<'_> {
         }
     }
 
-    /// Records the innermost definition enclosing each hole of `holes` in `t`, `owner` outside.
-    fn hole_owners(
-        &self,
-        t: TNodeId,
-        owner: Option<SymbolId>,
-        holes: &FxHashMap<TNodeId, TNodeId>,
-        out: &mut FxHashMap<TNodeId, SymbolId>,
-    ) {
-        if let Some(o) = owner.filter(|_| holes.contains_key(&t)) {
-            out.insert(t, o);
-        }
-        let inner = match self.tpd.tree(t) {
-            T::DefDef { .. } | T::ValDef { .. } => self.tpd.sym(t).or(owner),
-            _ => owner,
-        };
-        for c in self.tpd.children(t) {
-            self.hole_owners(c, inner, holes, out);
-        }
-    }
-
-    /// Gives the outermost definitions in copy `t` owner `owner`.
-    pub fn reown(&mut self, t: TNodeId, owner: SymbolId) {
-        reown(self.tpd, self.u, t, owner);
-    }
-
     /// Gives the trees in `t` without a span `span`: the type trees of `TypeTree.of`.
     fn position_unpositioned(&mut self, t: TNodeId, span: Span) {
         for c in self.tpd.children(t) {
@@ -182,23 +157,6 @@ impl Inlining<'_> {
                 self.tpd.get_mut(c).span = span;
             }
             self.position_unpositioned(c, span);
-        }
-    }
-}
-
-/// Gives the outermost definitions in `t` owner `owner`.
-pub fn reown(tpd: &Tpd, u: &mut Universe, t: TNodeId, owner: SymbolId) {
-    let (mut todo, mut defs) = (vec![t], Vec::new());
-    while let Some(n) = todo.pop() {
-        if matches!(tpd.tree(n), T::DefDef { .. } | T::ValDef { .. } | T::TypeDef { .. } | T::Bind { .. }) {
-            defs.extend(tpd.sym(n));
-        }
-        todo.extend(tpd.children(n));
-    }
-    let defined: FxHashSet<SymbolId> = defs.iter().copied().collect();
-    for s in defs {
-        if u.symbol(s).owner.is_some_and(|o| !defined.contains(&o)) {
-            u.set_owner(s, owner);
         }
     }
 }

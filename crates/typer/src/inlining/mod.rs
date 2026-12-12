@@ -48,6 +48,7 @@ mod proxies;
 mod purity;
 mod quote_match;
 mod quote_matcher;
+mod quote_owners;
 mod quoted;
 mod reduce;
 mod reflect;
