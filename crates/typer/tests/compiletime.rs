@@ -347,6 +347,120 @@ fn type_check_errors_of_a_failing_inline_candidate() {
     assert_eq!(actual.matches("testing.Error$.apply").count(), 1, "not one error");
 }
 
+/// Errors of the inline expansion of implicit arguments outside the call they are arguments of:
+/// those `summon` finds, at the end of the call (issue #856), and the arguments of the inline
+/// parameters of transparent methods, at the argument; dotty lists columns 15, 33, 8, 8 and 19.
+const ARGUMENT_EXPANSIONS: &str = "import scala.compiletime.error\n\
+    import scala.compiletime.testing.typeCheckErrors\n\
+    trait TC[A] { def name: String }\n\
+    trait Low {\n  given second: TC[Int] = new TC[Int] { def name = \"second\" }\n}\n\
+    object TC extends Low {\n  transparent inline given first: TC[Int] = error(\"first fails\")\n}\n\
+    object D extends Low {\n  inline given firstD: TC[Int] = error(\"firstD fails\")\n}\n\
+    object E {\n  inline given bad: TC[Int] = error(\"bad fails\")\n}\n\
+    transparent inline def twice(inline x: TC[Int]): String = x.name + x.name\n\
+    transparent inline def viaUsing(using inline x: TC[Int]): String = x.name\n\
+    object O {\n  def s = typeCheckErrors(\"summon[TC[Int]].name\")\n  \
+    def d = typeCheckErrors(\"{ import D.given; summon[TC[Int]].name }\")\n  \
+    def t = typeCheckErrors(\"twice(E.bad)\")\n  \
+    def u = typeCheckErrors(\"  viaUsing(using E.bad)\")\n}\n";
+
+#[test]
+fn errors_of_implicit_argument_expansions_lie_at_the_argument() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", ARGUMENT_EXPANSIONS), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let first = |error: &str, tag: &str| error.split(tag).nth(1)?.split('"').next().map(str::to_owned);
+    let errors: Vec<(Option<String>, Option<String>)> = actual
+        .split("testing.Error$.apply")
+        .skip(1)
+        .map(|e| (first(e, "#String:\""), first(e, "#Int:\"")))
+        .collect();
+    let expected = [
+        ("first fails", "15"),
+        ("firstD fails", "33"),
+        ("bad fails", "8"),
+        ("bad fails", "8"),
+        ("bad fails", "19"),
+    ];
+    let expected: Vec<_> =
+        expected.into_iter().map(|(m, c)| (Some(m.to_owned()), Some(c.to_owned()))).collect();
+    assert_eq!(errors, expected, "{actual}");
+}
+
+/// `summonInline`s after the typer whose first candidate fails by `compiletime.error`: an
+/// `inline given` (issue #845), a `transparent inline given`, and an `inline given` whose nested
+/// `summonInline` finds nothing; dotty takes the next candidate of each.
+const ERROR_CANDIDATES: &str = "import scala.compiletime.{error, summonInline}\n\
+    import scala.compiletime.testing.{typeCheckErrors, typeChecks}\n\
+    trait TC[A] { def name: String }\ntrait Inner[A]\n\
+    trait LowTC {\n  given second: TC[Int] = new TC[Int] { def name = \"second\" }\n  \
+    given secondS: TC[String] = new TC[String] { def name = \"secondS\" }\n  \
+    given secondL: TC[Long] = new TC[Long] { def name = \"secondL\" }\n}\n\
+    object TC extends LowTC {\n  inline given first: TC[Int] =\n    \
+    inline if typeChecks(\"1 + 1\") then error(\"code type checks\") else new TC[Int] { def name = \"first\" }\n  \
+    transparent inline given firstS: TC[String] = error(\"firstS fails\")\n  \
+    inline given firstL: TC[Long] = new TC[Long] { def name = summonInline[Inner[Long]].toString }\n}\n\
+    inline def which[A]: String = summonInline[TC[A]].name\n\
+    object O {\n  def i = which[Int]\n  def s = which[String]\n  def l = which[Long]\n  \
+    def e = typeCheckErrors(\"which[Int]\")\n}\n";
+
+#[test]
+fn a_candidate_failing_by_compiletime_error_after_the_typer_is_skipped() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", ERROR_CANDIDATES), &[], false, true);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    for name in ["second", "secondS", "secondL"] {
+        assert!(actual.contains(&format!("sym=\"LowTC.{name}\"")), "{name} not chosen: {actual}");
+    }
+    assert!(!actual.contains("sym=\"TC$.first"), "a failing candidate chosen: {actual}");
+    assert!(!actual.contains("testing.Error$.apply"), "typeCheckErrors not empty: {actual}");
+}
+
+/// `summonInline`s after the typer whose first candidate fails by `requireConst` of a value that
+/// is not constant, directly and in a nested `summonInline`; dotty takes `second` and `fallback`.
+const REQUIRE_CONST_CANDIDATES: &str = "import scala.compiletime.{requireConst, summonInline}\n\
+    def nonConst: Int = 1\n\
+    trait Show[A] { def s: String }\n\
+    trait LowShow {\n  given fallback: Show[Long] = new Show[Long] { def s = \"fallback\" }\n}\n\
+    object Show extends LowShow {\n  \
+    inline given bad: Show[Long] = { requireConst(nonConst); new Show[Long] { def s = \"bad\" } }\n}\n\
+    trait TC[A] { def name: String }\n\
+    trait LowTC {\n  given second: TC[Int] = new TC[Int] { def name = \"second\" }\n}\n\
+    object TC extends LowTC {\n  \
+    inline given first: TC[Int] = { requireConst(nonConst); new TC[Int] { def name = \"first\" } }\n  \
+    inline given firstL: TC[Long] = new TC[Long] { def name = summonInline[Show[Long]].s }\n}\n\
+    inline def which[A]: String = summonInline[TC[A]].name\n\
+    object O {\n  def i = which[Int]\n  def l = which[Long]\n}\n";
+
+#[test]
+fn a_candidate_failing_by_require_const_after_the_typer_is_skipped() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", REQUIRE_CONST_CANDIDATES), &[], false, true);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    assert!(actual.contains("sym=\"LowTC.second\""), "second not chosen: {actual}");
+    assert!(actual.contains("sym=\"LowShow.fallback\""), "fallback not chosen: {actual}");
+    assert!(actual.contains("sym=\"TC$.firstL#()\""), "firstL not chosen: {actual}");
+    assert!(!actual.contains("sym=\"Show$.bad"), "a failing candidate chosen: {actual}");
+}
+
 /// Argument mismatches of calls on a `summon[Box]` and on a call `q()`, which dotty lists at
 /// columns 28 and 27, and the second with a view to a class whose `concat` takes an `Int`, which
 /// dotty accepts.
@@ -379,6 +493,110 @@ fn type_check_errors_of_calls_on_a_call() {
     ];
     assert!(errors.iter().all(|e| actual.contains(e)), "typeCheckErrors without the errors: {actual}");
     assert_eq!(actual.matches("testing.Error$.apply").count(), 2, "not two errors");
+}
+
+/// Argument mismatches of calls on qualifiers of generic classes with written type arguments,
+/// `new Box[Int]` and quicklens's `Test1["foo"]("foo").modify["foo"](_.f)`, which dotty lists at
+/// columns 19 and 45, and calls dotty accepts: with a view from `Box[Int]`, on a `Box` whose type
+/// argument is inferred, and on a `modify` whose type argument is inferred.
+const GENERIC_QUALIFIER_CALLS: &str = r#"import scala.language.implicitConversions
+import scala.compiletime.testing.typeCheckErrors
+class Box[A] { def setTo(a: A): Int = 1 }
+object Box { def apply[A](): Box[A] = new Box[A]; def of[A](a: A): Box[A] = new Box[A] }
+class Wrap { def setTo(s: String): Int = 2 }
+case class PathModify[S, A](obj: S) { def setTo(v: A): S = obj }
+extension [S](obj: S) def modify[A](path: S => A): PathModify[S, A] = PathModify(obj)
+case class Test1[A](f: A)
+object O {
+  def b = typeCheckErrors("""new Box[Int].setTo("bar")""")
+  def m = typeCheckErrors("""Test1["foo"]("foo").modify["foo"](_.f).setTo("bar")""")
+  def i = typeCheckErrors("""Box().setTo("bar")""")
+  def o = typeCheckErrors("""Box.of(1).setTo("bar")""")
+  def r = typeCheckErrors("""Test1("foo").modify(_.f).setTo(1)""")
+}
+object V {
+  implicit def toWrap(b: Box[Int]): Wrap = new Wrap
+  def b = typeCheckErrors("""new Box[Int].setTo("bar")""")
+}
+"#;
+
+#[test]
+fn type_check_errors_of_calls_on_generic_qualifiers() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", GENERIC_QUALIFIER_CALLS), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let errors = ["Required: Int", "#Int:\"19\"", "Required: (\\\"foo\\\" : String)", "#Int:\"45\""];
+    assert!(errors.iter().all(|e| actual.contains(e)), "typeCheckErrors without the errors: {actual}");
+    assert_eq!(actual.matches("testing.Error$.apply").count(), 2, "not two errors");
+}
+
+/// Calls of overloaded methods selected from a qualifier that no alternative takes, which dotty
+/// lists as one `NoMatchingOverload` each at the name (columns 8 and 9), and the same call where a
+/// given conversion or an extension method makes it apply, which dotty accepts.
+const UNMATCHED_SELECTIONS: &str = "import scala.compiletime.testing.typeCheckErrors\n\
+    import scala.language.implicitConversions\n\
+    class A { def f(x: Int): Int = 1; def f(x: String): Int = 2 }\n\
+    class B { def f(x: Boolean): Int = 3 }\n\
+    trait Output[T]; trait Stream[S, T] extends Output[T]; class Query[T]\n\
+    class E[O] { def out[P](i: Output[P])(implicit s: String): E[P] = new E\n\
+    def out[S, P](i: Stream[S, P])(implicit s: String): E[P] = new E }\n\
+    object Api { val endpoint: E[Unit] = new E; def query[T]: Query[T] = new Query }\n\
+    object Conv { given Conversion[A, B] = _ => new B }\n\
+    object Ext { extension (a: A) def f(x: Boolean): Int = 4 }\n\
+    object O { def plain = typeCheckErrors(\"new A().f(true)\")\n\
+    def poly = typeCheckErrors(\"import Api._\\nendpoint.out(query[String])\")\n\
+    def converted = typeCheckErrors(\"import Conv.given\\nnew A().f(true)\")\n\
+    def extended = typeCheckErrors(\"import Ext.*\\nnew A().f(true)\") }\n";
+
+#[test]
+fn type_check_errors_of_unmatched_overloaded_selections() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", UNMATCHED_SELECTIONS), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let errors = ["None of the overloaded alternatives", "#Int:\"8\"", "#Int:\"9\""];
+    assert!(errors.iter().all(|e| actual.contains(e)), "typeCheckErrors without the errors: {actual}");
+    assert_eq!(actual.matches("testing.Error$.apply").count(), 2, "not two errors");
+}
+
+/// Overloaded selections no alternative takes but an extension method or conversion from the
+/// implicit scope of the qualifier, an argument or a given in scope makes apply, which dotty
+/// compiles: extensions in the companion, in a given, in an opaque type's companion and in a
+/// companion's type class instance, and `BigDecimal.double2bigDecimal` for a `Float` receiver.
+const VIEWED_SELECTIONS: &str = "class A { def f(x: Int): Int = 1; def f(x: String): Int = 2 }\n\
+    object A { extension (a: A) def f(x: Boolean): Int = 9 }\n\
+    class C { def f(x: Int): Int = 1; def f(x: String): Int = 2 }\n\
+    given Ops: AnyRef with { extension (c: C) def f(x: Boolean): Int = 6 }\n\
+    object M { opaque type O <: A = A; object O { def apply(): O = new A\n\
+    extension (o: O) def f(x: Char): Int = 10 } }\n\
+    class D { def f(x: Int): Int = 1; def f(x: String): Int = 2 }\n\
+    trait Show[T] { extension (t: T) def f(x: Boolean): Int }\n\
+    object D { given Show[D] with { extension (t: D) def f(x: Boolean): Int = 8 } }\n\
+    object Use { def a = new A().f(true); def c = new C().f(true); def o = M.O().f('c')\n\
+    def d = new D().f(true); def b = 1.5f * BigDecimal(2) }\n";
+
+#[test]
+fn viewed_overloaded_selections_are_not_listed() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", VIEWED_SELECTIONS), &[], false, false);
+    assert!(!actual.contains("overloaded alternatives"), "a false NoMatchingOverload: {actual}");
 }
 
 /// Mismatches against `T => T` and `Box[T, T]` of an open `T <: AnyVal`, which dotty reports with
@@ -468,11 +686,11 @@ fn with_inline_lib(code: &str, inlined: bool) -> Option<String> {
     Some(actual)
 }
 
-/// Code we refuse, an overloaded method applied through a selection to arguments no alternative
-/// takes, in `typeCheckErrors` called by inline library method `errorCount`, as scalatest's
+/// Code we refuse, an overloaded method of unary alternatives applied through a selection to two
+/// arguments none takes, in `typeCheckErrors` called by inline library method `errorCount`, as scalatest's
 /// `assertTypeError` calls it.
 const REFUSED_IN_LIBRARY_CHECK: &str = "object O { def f(i: Int) = 1; def f(s: String) = 2 }\n\
-    object B { def e = inl.Checks.errorCount(\"O.f(true)\") }\n";
+    object B { def e = inl.Checks.errorCount(\"O.f(1, 2)\") }\n";
 
 #[test]
 fn refusal_in_type_checks_code_of_a_library_method_lies_at_the_call() {
@@ -535,7 +753,7 @@ fn type_check_errors_of_a_method_without_parameters_beside_an_unrelated_implicit
 
 /// Code we refuse in the completion of a value defined in the code of `typeChecks`.
 const REFUSED_IN_CHECKED_COMPLETION: &str = "object O { def f(i: Int) = 1; def f(s: String) = 2 }\n\
-    object B { def c = scala.compiletime.testing.typeChecks(\"object P { val x = O.f(true) }\") }\n";
+    object B { def c = scala.compiletime.testing.typeChecks(\"object P { val x = O.f(1, 2) }\") }\n";
 
 #[test]
 fn refusal_in_a_completion_of_type_checks_code_lies_at_the_call() {

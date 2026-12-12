@@ -63,6 +63,13 @@ impl PrimitiveClass {
         Self::ALL.iter().find(|p| p.boxed == full)
     }
 
+    /// Determines whether full name `full` names a numeric value class, `Char` included, or its
+    /// box class (dotty's `ScalaNumericValueClasses` and `ScalaNumericBoxedClasses`).
+    pub fn is_numeric_or_boxed(full: &str) -> bool {
+        let p = Self::of_full_name(full).or_else(|| Self::of_boxed(full));
+        p.is_some_and(|p| *p != Self::BOOLEAN)
+    }
+
     /// Names the box class without its package: `Integer`.
     pub fn boxed_simple_name(&self) -> &'static str {
         self.boxed.trim_start_matches("java.lang.")

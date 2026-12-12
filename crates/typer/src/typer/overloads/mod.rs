@@ -26,6 +26,7 @@ mod shapes;
 mod specific;
 mod told_apart;
 mod tupled_args;
+mod unmatched_select;
 mod values;
 
 pub use applicability::ArgMatch;

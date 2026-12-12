@@ -30,8 +30,8 @@ impl Unpickler<'_> {
     }
 
     /// Defines the symbols of the local definitions among statements `stats`: those of the others
-    /// entered first, then the classes defined, then the others' infos checked (dotty's
-    /// `indexStats`).
+    /// entered first, then the classes with their members, then the infos of all but the classes
+    /// checked (dotty's `indexStats`).
     fn define_locals(&mut self, stats: &[NodeId]) -> Result<Vec<SymbolId>, Refusal> {
         let is_class = |p: &Self, s: NodeId| matches!(view(p.ast(), s), View::TypeDef { is_class: true, .. });
         let others: Vec<NodeId> = stats
@@ -45,12 +45,13 @@ impl Unpickler<'_> {
                 entered.push(self.enter_definition(s, self.owner, false)?);
             }
         }
+        let mut members = Vec::new();
         for &s in stats {
             if is_class(self, s) {
-                self.define_local(s)?;
+                self.enter_class(s, self.owner, false, &mut members)?;
             }
         }
-        for s in entered {
+        for s in members.into_iter().chain(entered) {
             self.complete_definition(s)?;
         }
 

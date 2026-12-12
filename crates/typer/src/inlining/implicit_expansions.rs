@@ -7,7 +7,7 @@
 use super::{Inlining, Unsupported};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
-use crate::typer::RefusalKind;
+use crate::typer::{RefusalKind, candidate_method};
 use syntax::ast::Span;
 use tasty::{SymbolId, TypeId};
 
@@ -61,10 +61,11 @@ impl Inlining<'_> {
     }
 
     /// Whether the expansion of a copy of implicit argument `found`, owned by `owner`, records a
-    /// failed inline call; its errors taken back, a refusal of an error dotty reports there too
-    /// failing it.
+    /// failed inline call, `found` itself recorded if its expansion reports an error and no
+    /// implicit's call inside it failed; its errors taken back, a refusal of an error dotty
+    /// reports there too failing it.
     fn fails(&mut self, found: TNodeId, owner: SymbolId) -> Result<bool, Unsupported> {
-        let key = self.tpd.sym(self.tpd.meth_part(found)).map(|m| (m, self.tpd.tpe(found)));
+        let key = candidate_method(self.tpd, found).map(|m| (m, self.tpd.tpe(found)));
         let passed =
             |i: &mut Self| key.is_some_and(|(m, t)| i.host.failed_inlines().is_some_and(|f| f.passed(m, t)));
         if self.inline_ref_in(found, 0).is_none() || passed(self) {
@@ -75,9 +76,16 @@ impl Inlining<'_> {
         let (mark, reported, refusals) = (self.host.error_count(), self.reported, self.host.refusal_mark());
         let outer = self.speculative_errors.replace(0);
         let expanded = self.transform(copy, owner);
-        self.speculative_errors = outer;
+        let errors = std::mem::replace(&mut self.speculative_errors, outer).unwrap_or(0);
         self.host.errors_since(mark);
         self.reported = reported;
+        let rejected = expanded.as_ref().is_err_and(|e| e.refusal.kind == RefusalKind::DottyError);
+        if let (Some((m, t)), Some(f)) = (key, self.host.failed_inlines())
+            && f.len() == failed
+            && (errors > 0 || rejected)
+        {
+            f.add(m, t);
+        }
         let fails = self.host.failed_inlines().is_some_and(|f| f.len() > failed);
         match expanded {
             Err(refused) if !(fails && refused.refusal.kind == RefusalKind::DottyError) => {
@@ -99,8 +107,9 @@ impl Inlining<'_> {
     }
 
     /// Call `call` of the inline method `def` expanded by `expand`; in the expansion of a
-    /// copy of an implicit argument, the call recorded as failing if its expansion reported an
-    /// error or was refused for one dotty reports, and no call inside it failed.
+    /// copy of an implicit argument, the call recorded as failing if `def` is an implicit, its
+    /// expansion reported an error or was refused for one dotty reports, and no implicit's call
+    /// inside it failed (a `compiletime.error` in a candidate fails the candidate).
     pub fn recorded_expansion(
         &mut self,
         call: TNodeId,
@@ -113,7 +122,8 @@ impl Inlining<'_> {
         let rejected = expanded.as_ref().is_err_and(|e| e.refusal.kind == RefusalKind::DottyError);
         let reported = rejected || self.speculative_errors.is_some_and(|n| n > errors);
         let inner = self.host.failed_inlines().is_some_and(|f| f.len() > failed);
-        if let (true, false, Some(method)) = (reported, inner, self.tpd.sym(def)) {
+        let implicit = self.tpd.sym(def).filter(|&m| self.u.symbol(m).is_implicit());
+        if let (true, false, Some(method)) = (reported, inner, implicit) {
             let tpe = self.tpd.tpe(call);
             if let Some(f) = self.host.failed_inlines() {
                 f.add(method, tpe);

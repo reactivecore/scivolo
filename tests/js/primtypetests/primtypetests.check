@@ -1,0 +1,32 @@
+none
+int 3
+long 0
+double 0.5
+float 1.5
+char a
+byte 0
+short 0
+boolean true
+unit undefined
+anyval undefined
+double
+int
+other
+int 0
+long 0
+double 0.5
+int 2
+char c
+boolean true
+unit undefined
+other
+int 0
+string s
+int
+double
+other
+true
+false
+true
+true
+true

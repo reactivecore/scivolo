@@ -1,12 +1,11 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/tasty/TreeUnpickler.scala
-//! Classes and type aliases: the symbols of local ones with the members of the template (dotty's
-//! `createMemberSymbol`, `indexStats`), and the definitions of all (`readTemplate`).
+//! The definitions of classes and type aliases (dotty's `readTemplate`).
 
 use super::{Refusal, Unpickler};
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::tags::*;
-use tasty::{Flags, Kind, NodeId, Symbol, SymbolId, Type, TypeId, View, view};
+use tasty::{Kind, NodeId, SymbolId, Type, TypeId, View, view};
 
 /// The parts of a template read so far.
 struct TemplateParts {
@@ -18,70 +17,6 @@ struct TemplateParts {
 }
 
 impl Unpickler<'_> {
-    /// Defines the class at `id`, owned by `owner` and among its declarations if `member`, with
-    /// the members of its template, all entered before the infos of those not classes are checked
-    /// (dotty's `indexStats`), and its local dummy; the one defined before if read already.
-    pub fn define_class(&mut self, id: NodeId, owner: SymbolId, member: bool) -> Result<SymbolId, Refusal> {
-        if let Some(s) = self.u.defined_at(self.file, id) {
-            return Ok(s);
-        }
-        let View::TypeDef { rhs, mods, .. } = view(self.ast(), id) else {
-            return Err("class of another kind read from TASTy");
-        };
-        let flags = mods.iter().fold(Flags::default(), |f, &m| f.with(self.tag(m)));
-        let mods = mods.to_vec();
-        let class = self.u.define(Symbol {
-            name: self.name(id),
-            kind: Kind::Class,
-            owner: Some(owner),
-            flags,
-            target: None,
-            is_extern: false,
-            name_kind: self.name_kind(id),
-            decls: Vec::new(),
-            tree: Some((self.file, id)),
-        });
-        if !member {
-            self.u.unenter(class);
-        }
-        self.annotate_quoted(class, &mods);
-        let mut entered = Vec::new();
-        for k in self.kids(rhs) {
-            match (self.tag(k), view(self.ast(), k)) {
-                (TYPEDEF, View::TypeDef { is_class: true, .. }) => _ = self.define_class(k, class, true)?,
-                (TYPEPARAM | PARAM | VALDEF | DEFDEF | TYPEDEF, _)
-                    if self.u.defined_at(self.file, k).is_none() =>
-                {
-                    entered.push(self.enter_definition(k, class, true)?);
-                }
-                _ => {}
-            }
-        }
-        for s in entered {
-            self.complete_definition(s)?;
-        }
-        self.local_dummy(class);
-        Ok(class)
-    }
-
-    /// The local dummy of class `class`, which owns the statements of its template.
-    fn local_dummy(&mut self, class: SymbolId) -> SymbolId {
-        let name = format!("<local {}>", self.u.symbol(class).name);
-        crate::special::entered(self.u, class, &name, Kind::Val).unwrap_or_else(|| {
-            self.u.define(Symbol {
-                name,
-                kind: Kind::Val,
-                owner: Some(class),
-                flags: Flags::default(),
-                target: None,
-                is_extern: false,
-                name_kind: tasty::NameKind::Simple,
-                decls: Vec::new(),
-                tree: None,
-            })
-        })
-    }
-
     /// The definition of the class or type alias at `id`.
     pub fn type_def(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         let sym = self.u.defined_at(self.file, id).ok_or("a type definition without a symbol")?;

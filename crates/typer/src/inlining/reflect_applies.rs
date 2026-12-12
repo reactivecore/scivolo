@@ -45,8 +45,11 @@ impl Reflect<'_> {
         Ok(crate::typer::dependent_params::applied_result(self.u, result, (binder, &names), meth, &tpes))
     }
 
-    /// `Term.appliedToTypes(args)`.
+    /// `Term.appliedToTypes(args)`, `fun` itself for no arguments (dotty's `appliedToTypeTrees`).
     pub fn applied_to_types(&mut self, fun: TNodeId, args: &[TypeId]) -> Result<TNodeId, Refusal> {
+        if args.is_empty() {
+            return Ok(fun);
+        }
         let span = self.span;
         if let (Some(f), &[arg]) = (self.tpd.sym(fun), args)
             && self.u.full_name(f) == crate::defn::CLASS_OF

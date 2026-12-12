@@ -7,7 +7,7 @@ use super::reachability::unreachable_case;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use syntax::source::Offset;
-use tasty::defn::PAIR;
+use tasty::defn::{PAIR, PrimitiveClass};
 use tasty::{Erased, SymbolId, Type, TypeId};
 
 /// The classes whose type tests erasure makes runtime calls, which it does not check.
@@ -111,6 +111,15 @@ impl Typer<'_> {
             && !self.is_derived_value_class(found)
             && !self.is_derived_value_class(test)
             && Some(test) != serializable
+            && !self.might_be_subtype_at_runtime(found, test)
+    }
+
+    /// Whether a value of class `c` may be of unrelated class `sup` at runtime: on Scala.js, where
+    /// both are numeric value classes or their boxes (dotty's `typeMightBeSubtypeAtRuntime`).
+    fn might_be_subtype_at_runtime(&mut self, c: SymbolId, sup: SymbolId) -> bool {
+        self.u.modes.scala_js
+            && PrimitiveClass::is_numeric_or_boxed(&self.u.full_name(c))
+            && PrimitiveClass::is_numeric_or_boxed(&self.u.full_name(sup))
     }
 
     /// The classes a value of type `x` may have (dotty's `foundClasses`): each operand of a

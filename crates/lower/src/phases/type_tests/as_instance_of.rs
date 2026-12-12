@@ -14,8 +14,8 @@ use typer::tpd::{TNodeId, Tree};
 
 /// Cast `t` of `expr` to `target`: an ascription if `expr`'s type erases to `target`'s primitive
 /// or lowered `expr` already is one, as the GADT cast of `{ t.asInstanceOf[t.type & Int] }`,
-/// `expr` then `()` for `Unit` and a source cast to `BoxedUnit`, a conversion (else a
-/// `ClassCastException`) or a cast of the boxed value from a primitive or `Unit`,
+/// `expr` then `()` for `Unit` and a source cast of a value other than `Unit` to `BoxedUnit`, a
+/// conversion (else a `ClassCastException`) or a cast of the boxed value from a primitive or `Unit`,
 /// unboxing from a reference or `null` to a primitive, a `ClassCastException` for `Nothing`,
 /// an ascription if `expr`'s erasure conforms to `target`'s (of a cast at `expr` if only its self
 /// type's does), else `t`; casts from or to value classes as `value_cast`.
@@ -51,7 +51,9 @@ pub fn cast(l: &mut Lower, t: TNodeId, expr: TNodeId, tpt: TNodeId) -> Result<TN
             None => return refused(),
         },
         (found, Erased::Unit) if *found != Erased::Unit => unit_after(l, expr),
-        (_, Erased::Class(c)) if c == "scala.runtime.BoxedUnit" && !upcast && !span.is_synthetic() => {
+        (f, Erased::Class(c))
+            if c == "scala.runtime.BoxedUnit" && *f != Erased::Unit && !upcast && !span.is_synthetic() =>
+        {
             unit_after(l, expr)
         }
         (a, b) if a.is_primitive() && b.is_primitive() => match primitive_conversion(l, expr, a, b) {
@@ -71,10 +73,15 @@ pub fn cast(l: &mut Lower, t: TNodeId, expr: TNodeId, tpt: TNodeId) -> Result<TN
         },
         (Erased::Unit, Erased::Class(_) | Erased::Array(_)) => {
             let boxed_unit = Erased::boxed_unit();
-            let boxed = adapt(l, expr, &boxed_unit);
             match conforms(l, &boxed_unit, &to) {
-                true => l.tpd.node(Tree::Typed { expr: boxed, tpt }, span, Some(target), None),
-                false => recast(l, t, expr, boxed),
+                true => {
+                    let boxed = adapt(l, expr, &boxed_unit);
+                    l.tpd.node(Tree::Typed { expr: boxed, tpt }, span, Some(target), None)
+                }
+                false => {
+                    let boxed = crate::phases::adapt::boxed_unit(l, expr);
+                    recast(l, t, expr, boxed)
+                }
             }
         }
         (a, _) if a.is_primitive() => return refused(),

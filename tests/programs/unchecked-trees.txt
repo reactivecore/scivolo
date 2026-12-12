@@ -56,6 +56,7 @@ javafields #671
 jdkapi #671
 lambdas #670
 lastrefusals #670
+lazylocals #860
 lazyouternames #669
 lazyvals #669
 librarytraits #669 #670 #671
@@ -82,6 +83,7 @@ namedpatterns #680
 namedtupleops #673
 namedtuples #673
 narrowedthis #670
+nestedlocals #671
 nestedobjects #669
 nestedobjlambda #669 #670
 notgiveninner #669

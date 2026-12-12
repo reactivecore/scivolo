@@ -6,7 +6,7 @@ use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, Tree};
-use tasty::tags::MACRO;
+use tasty::tags::{ABSTRACT, MACRO, OBJECT, TRAIT};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
@@ -25,9 +25,9 @@ impl Typer<'_> {
 
     /// Determines the class and type of qualifier `q` of a call `q.m(..)` from its last typed tree
     /// (`typed_qualifiers`): `this`, `new C`, a literal, a reference or application
-    /// `is_plain_tree` accepts whose qualifiers are such trees, as `b().self()`, or the expansion
-    /// of a transparent inline call with written type arguments whose type is the call's, as
-    /// `summon[Box]`; `callee_class_site` of its type.
+    /// `is_plain_tree` or `is_written_call` accepts whose qualifiers are such trees, as
+    /// `b().self()` or `new Box[Int]`, or the expansion of a transparent inline call with written
+    /// type arguments whose type is the call's, as `summon[Box]`; `callee_class_site` of its type.
     pub fn qualifier_site(&mut self, q: NodeId, unit_only: bool) -> Option<(SymbolId, TypeId)> {
         let typed = *self.typed_qualifiers.get(&q)?;
         if !self.is_fixed_qualifier(typed) {
@@ -45,25 +45,48 @@ impl Typer<'_> {
         qual
     }
 
-    /// Determines the class of `site`, a class type without type parameters, of the unit if
-    /// `unit_only`, with `site`.
+    /// Determines the class whose members a selection from term `s` finds, with its type: an
+    /// object's class, or the `callee_class_site` of a value or parameter whose type is settled.
+    pub fn callee_site(&mut self, s: SymbolId, unit_only: bool) -> Option<(SymbolId, TypeId)> {
+        if self.u.symbol(s).flags.has(OBJECT) {
+            let class = self.u.module_class(s)?;
+            return Some((class, crate::defn::type_ref(self.u, s)));
+        }
+        if !matches!(self.u.symbol(s).kind, Kind::Val | Kind::Param) || !self.type_is_settled(s) {
+            return None;
+        }
+        self.complete(s);
+        let site = self.u.info(s);
+        let site = self.u.widen(site);
+        self.callee_class_site(site, unit_only)
+    }
+
+    /// Whether `new` may instantiate class `c`: neither abstract nor a trait.
+    pub fn is_concrete_class(&self, c: SymbolId) -> bool {
+        let flags = self.u.symbol(c).flags;
+        !flags.has(ABSTRACT) && !flags.has(TRAIT)
+    }
+
+    /// Determines the class of `site`, a fully defined class type, of the unit if `unit_only`, with
+    /// `site`.
     pub fn callee_class_site(&mut self, site: TypeId, unit_only: bool) -> Option<(SymbolId, TypeId)> {
         let dealiased = self.u.dealias(site);
         let class = self.types().direct_class(dealiased)?;
         let unit_class = self.syms.flags.contains_key(&class) && !self.u.is_module_class(class);
-        ((unit_class || !unit_only) && self.u.type_params(class).is_empty()).then_some((class, site))
+        let defined = self.types().is_fully_defined(site);
+        ((unit_class || !unit_only) && defined).then_some((class, site))
     }
 
     /// Whether dotty gives typed qualifier `t` the type the typer does (`qualifier_site`).
-    fn is_fixed_qualifier(&mut self, t: TNodeId) -> bool {
+    pub fn is_fixed_qualifier(&mut self, t: TNodeId) -> bool {
         match *self.tpd.tree(t) {
             T::This { .. } | T::New { .. } | T::Literal { .. } => true,
             T::Inlined { call: Some(call), .. } => {
                 let same = self.tpd.tpe(t) == self.tpd.tpe(call);
                 same && self.is_fixed_expansion(call)
             }
-            T::Ident { .. } | T::Select { .. } | T::Apply { .. } => {
-                self.is_plain_tree(t) && self.is_fixed_prefix(t)
+            T::Ident { .. } | T::Select { .. } | T::Apply { .. } | T::TypeApply { .. } => {
+                (self.is_plain_tree(t) || self.is_written_call(t)) && self.is_fixed_prefix(t)
             }
             _ => false,
         }

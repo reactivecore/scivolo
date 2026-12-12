@@ -47,11 +47,9 @@ fn checkable(l: &mut Lower, found: SymbolId, test: SymbolId) -> bool {
 /// though `c` does not derive from it: on Scala.js, numeric classes or their boxes, as numbers
 /// are JS numbers (dotty's `SJSPlatform.typeMightBeSubtypeAtRuntime`).
 pub fn might_be_subtype_at_runtime(l: &Lower, c: &str, sup: &str) -> bool {
-    let numeric = |name: &str| {
-        let p = PrimitiveClass::of_full_name(name).or_else(|| PrimitiveClass::of_boxed(name));
-        p.is_some_and(|p| *p != PrimitiveClass::BOOLEAN)
-    };
-    l.backend == crate::Backend::Js && numeric(c) && numeric(sup)
+    l.backend == crate::Backend::Js
+        && PrimitiveClass::is_numeric_or_boxed(c)
+        && PrimitiveClass::is_numeric_or_boxed(sup)
 }
 
 /// The classes of the values of type `tpe`, `AnyVal` as `Any` and `*:` as its erasure's; none

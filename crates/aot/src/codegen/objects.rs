@@ -53,7 +53,7 @@ impl FnBuilder<'_, '_> {
             }
             Op::Method { obj, sig } => self.method(id, *obj, *sig)?,
             Op::Is { ty, obj } => {
-                let o = self.val(*obj)?;
+                let o = self.arg_of(*obj, *ty)?;
                 self.is_instance(o, *ty)?
             }
             Op::Arrayalloc { zone: Some(_), .. } => {

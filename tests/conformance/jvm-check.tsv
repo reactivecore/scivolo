@@ -434,6 +434,7 @@ programs/jdkurls	same
 programs/lambdas	same		
 programs/lastrefusals	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/lazycaptures	same		
+programs/lazylocals	differ	ByName.class	#859
 programs/lazyouternames	same		
 programs/lazyvals	same		
 programs/legacymatchtypes	same		
@@ -492,6 +493,7 @@ programs/negzeroarrays	same
 programs/nested	same		
 programs/nestedanonouter	same		
 programs/nestedinterp	same		
+programs/nestedlocals	same		
 programs/nestedmirrors	same		
 programs/nestedobjects	same		
 programs/nestedobjlambda	same		
@@ -613,8 +615,8 @@ programs/traitvals	same
 programs/tryfinally	same		
 programs/tupleops	same		
 programs/tuplespec	same		
-programs/tuplexxl	same
-programs/twoinstances	same
+programs/tuplexxl	same		
+programs/twoinstances	same		
 programs/twoouters	same		
 programs/ty24dependent	same		
 programs/typepatterns	same		
@@ -629,6 +631,7 @@ programs/uniquenames	same
 programs/unitarrays	same		
 programs/unitcases	same		
 programs/unitfields	same		
+programs/unittypetests	same		
 programs/universaljoins	same		
 programs/unsafelazy	same		
 programs/usercopy	same		

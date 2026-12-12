@@ -137,6 +137,8 @@ fn is_instance_of(
             None
         }
         Erased::Null if erased_type(l, expr) == Erased::Null => None,
+        Erased::Unit if in_match && boxed_unit_conforms(l, &test) => return Ok(constant(l, expr, true)),
+        Erased::Unit => Some(Erased::Unit),
         _ => return unsupported(span, "type tests of primitive values or of null"),
     };
     let expr_tpe = l.tpd.tpe(expr);
@@ -144,9 +146,6 @@ fn is_instance_of(
     let boxed = found.as_ref().and_then(Erased::primitive_class).map(|p| l.u.class_ref(p.boxed));
     let array = matches!(test, Erased::Array(_));
     if in_match && !array && conforms_to_test(l, boxed.unwrap_or(expr_tpe), test_tpe) {
-        if found.is_some() {
-            return unsupported(span, "type tests of primitive values");
-        }
         if not_null::is_not_null(l, expr_tpe, false) {
             return Ok(constant(l, expr, true));
         }
@@ -186,6 +185,13 @@ fn is_instance_of(
     let args = l.tpd.list(&[tpt]);
     let boolean = l.u.class_ref(tasty::defn::BOOLEAN);
     Ok(l.tpd.node(Tree::TypeApply { fun, args }, span, Some(boolean), Some(l.defs.is_instance_of)))
+}
+
+/// Whether a boxed `Unit` conforms to erased class `test`, as dotty boxes a `Unit` scrutinee.
+fn boxed_unit_conforms(l: &mut Lower, test: &Erased) -> bool {
+    let boxed = type_of(l, &Erased::boxed_unit());
+    let test = type_of(l, test);
+    conforms_to_test(l, boxed, test)
 }
 
 /// Whether `tpe` conforms to `test`, an erased class type; a parameterized Java class is a raw

@@ -11,6 +11,7 @@ use super::{Answer, Fallible};
 use crate::host::Host;
 use crate::show_code::TreePrinter;
 use crate::show_code::printed::Printed;
+use std::collections::HashMap;
 use tasty::{SymbolId, Type};
 use typer::tpd::{TNodeId, Tree as T};
 
@@ -35,8 +36,20 @@ impl Host {
         self.show_code(t, TreePrinter::Structure)
     }
 
+    /// `Tree.changeOwner(owner)` of `e` with the trees filling the holes under it, transitively,
+    /// as dotty sees a quote with its holes spliced in.
     pub fn change_owner(&mut self, e: Expr, owner: SymbolId) -> Expr {
-        self.reflect().change_owner(e.tree, owner);
+        let fills: HashMap<TNodeId, TNodeId> =
+            self.hole_fills().into_iter().filter_map(|(hole, fill)| Some((hole, fill?))).collect();
+        let (mut trees, mut todo) = (vec![e.tree], vec![e.tree]);
+        while let Some(n) = todo.pop() {
+            if let Some(&fill) = fills.get(&n).filter(|f| !trees.contains(f)) {
+                trees.push(fill);
+                todo.push(fill);
+            }
+            todo.extend(self.tpd.children(n));
+        }
+        self.reflect().change_owner(&trees, owner);
         e
     }
 

@@ -232,6 +232,121 @@ object O:
     assert_eq!(String::from_utf8_lossy(&run.stdout), "1\n2.0\n");
 }
 
+/// Polymorphic arguments of a macro's application without type arguments, as quicklens's
+/// `copy$default$2` of a generic case class or tuple, are applied to inferred ones in transparent
+/// and plain inline calls, and the program runs, as in dotty (#875).
+#[test]
+fn polymorphic_arguments_in_an_expansion_get_type_arguments() {
+    let dir = root().join("tmp/jvm-test/samerunmacro-polyargs");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a test directory");
+    let mac = r#"import scala.quoted.*
+object Lib:
+  def pick[T]: List[T] = Nil
+  def take(xs: List[String]): Int = xs.size
+  def bounded[T <: Comparable[T]]: Int = 7
+  def takeInt(i: Int): Int = i
+object Mac:
+  inline def same[A](inline obj: A): A = ${ sameImpl('obj) }
+  transparent inline def sameT[A](inline obj: A): A = ${ sameImpl('obj) }
+  inline def picked: Int = ${ callImpl('{ "take" }, '{ "pick" }) }
+  inline def bound: Int = ${ callImpl('{ "takeInt" }, '{ "bounded" }) }
+  def sameImpl[A: Type](obj: Expr[A])(using Quotes): Expr[A] =
+    import quotes.reflect.*
+    val cls = TypeRepr.of[A].widen.typeSymbol
+    val copy = cls.methodMember("copy").head
+    ValDef.let(Symbol.spliceOwner, obj.asTerm) { ref =>
+      val defaults = copy.paramSymss.filter(_.forall(_.isTerm)).head.indices.toList.map: i =>
+        ref.select(cls.methodMember("copy$default$" + (i + 1)).head)
+      Apply(ref.select(copy).appliedToTypes(TypeRepr.of[A].widen.typeArgs), defaults)
+    }.asExprOf[A]
+  def callImpl(f: Expr[String], arg: Expr[String])(using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    val lib = '{ Lib }.asTerm
+    Apply(Select.unique(lib, f.valueOrAbort), List(Select.unique(lib, arg.valueOrAbort))).asExprOf[Int]
+"#;
+    let code = "case class APoly[T](poly: T, i: Int)
+object Use:
+  def main(args: Array[String]): Unit =
+    println(Mac.same(APoly(\"data\", 1)))
+    println(Mac.sameT(APoly(\"data\", 2)))
+    println(Mac.same((0, \"a\")))
+    println(Mac.picked)
+    println(Mac.bound)
+";
+    let (mac_file, use_file) = (dir.join("Mac.scala"), dir.join("Use.scala"));
+    std::fs::write(&mac_file, mac).expect("Mac.scala");
+    std::fs::write(&use_file, code).expect("Use.scala");
+    let files = [mac_file.to_str().expect("a path"), use_file.to_str().expect("a path")];
+    let out = dir.join("out");
+    let run = compile(&out, &files);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: not run");
+        return;
+    }
+    let classpath =
+        format!("{}:{}", out.display(), root().join("ref/libs/scala-library-3.9.0.jar").display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Use"]).output().expect("java");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "APoly(data,1)\nAPoly(data,2)\n(0,a)\n0\n7\n");
+}
+
+/// One argument of a repeated parameter in a macro's application, also a polymorphic one and one
+/// of a Java method, becomes its one element, `Lib.takeArrs([Lib.arr[Int] : Array[Int]]*)`, and
+/// the program runs, as in dotty.
+#[test]
+fn single_arguments_of_repeated_parameters_in_an_expansion_are_elements() {
+    let dir = root().join("tmp/jvm-test/samerunmacro-varargs");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a test directory");
+    let mac = r#"import scala.quoted.*
+object Lib:
+  def arr[T]: Array[T] = Array(1, 2).asInstanceOf[Array[T]]
+  def arrI: Array[Int] = Array(3)
+  def takeArrs(a: Array[Int]*): Int = a.map(_.sum).sum
+  def takeLongs(xs: Long*): String = xs.map(_.getClass).mkString
+object Mac:
+  inline def call(inline f: String, inline arg: String): Any = ${ callImpl('f, 'arg) }
+  inline def lit(inline f: String): Any = ${ litImpl('f) }
+  inline def fmt: String = ${ fmtImpl }
+  def callImpl(f: Expr[String], arg: Expr[String])(using Quotes): Expr[Any] =
+    import quotes.reflect.*
+    val lib = '{ Lib }.asTerm
+    Apply(Select.unique(lib, f.valueOrAbort), List(Select.unique(lib, arg.valueOrAbort))).asExpr
+  def litImpl(f: Expr[String])(using Quotes): Expr[Any] =
+    import quotes.reflect.*
+    Apply(Select.unique('{ Lib }.asTerm, f.valueOrAbort), List(Literal(IntConstant(1)))).asExpr
+  def fmtImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val mf = Ref(Symbol.requiredModule("java.text.MessageFormat"))
+    Apply(Select.unique(mf, "format"), List('{ "{0}-x" }.asTerm, '{ 2 }.asTerm)).asExprOf[String]
+"#;
+    let code = "object Use:
+  def main(args: Array[String]): Unit =
+    println(Mac.call(\"takeArrs\", \"arrI\"))
+    println(Mac.call(\"takeArrs\", \"arr\"))
+    println(Mac.lit(\"takeLongs\"))
+    println(Mac.fmt)
+";
+    let (mac_file, use_file) = (dir.join("Mac.scala"), dir.join("Use.scala"));
+    std::fs::write(&mac_file, mac).expect("Mac.scala");
+    std::fs::write(&use_file, code).expect("Use.scala");
+    let files = [mac_file.to_str().expect("a path"), use_file.to_str().expect("a path")];
+    let out = dir.join("out");
+    let run = compile(&out, &files);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: not run");
+        return;
+    }
+    let classpath =
+        format!("{}:{}", out.display(), root().join("ref/libs/scala-library-3.9.0.jar").display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Use"]).output().expect("java");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "3\n3\nlong\n2-x\n");
+}
+
 /// A macro returning `Closure(Ident(m), None)` of a named method `m` is an error at its call under
 /// `-Xcheck-macros` and compiles without it, as in dotty (`tests/neg/25198`).
 #[test]

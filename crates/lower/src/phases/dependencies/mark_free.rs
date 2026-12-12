@@ -10,8 +10,14 @@ use tasty::tags::LAZY;
 use tasty::{Kind, SymbolId};
 
 impl Collect<'_, '_> {
+    /// `s`, or the `$lzyINIT` method of `s` if a lazy value of a class: the one enclosure of the
+    /// definitions of the value's right-hand side, some owned by each.
+    pub fn lazy_init(&self, s: SymbolId) -> SymbolId {
+        self.l.lazies.members.get(&s).map_or(s, |m| m.init)
+    }
+
     /// The closest method or class `s` is or is in, a class's constructor for a field or its
-    /// getter (dotty's `enclosingMethodOrClass`).
+    /// getter (dotty's `enclosingMethodOrClass`), a lazy value as `lazy_init`.
     fn method_or_class(&self, mut s: SymbolId) -> Option<SymbolId> {
         let l = self.l;
         loop {
@@ -21,9 +27,11 @@ impl Collect<'_, '_> {
             match sym.kind {
                 Kind::Package => return None,
                 Kind::Class => return Some(s),
-                Kind::Def if l.u.is_constructor(s) || is_method(l, Some(s)) => return Some(s),
+                Kind::Def if l.u.is_constructor(s) || is_method(l, Some(s)) => {
+                    return Some(self.lazy_init(s));
+                }
                 Kind::Def | Kind::Val if field => return owner.and_then(|o| self.ctors.get(&o).copied()),
-                Kind::Val if has(l.u, s, LAZY) => return Some(s),
+                Kind::Val if has(l.u, s, LAZY) => return Some(self.lazy_init(s)),
                 _ => s = owner?,
             }
         }

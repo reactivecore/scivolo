@@ -173,11 +173,7 @@ fn closure(l: &mut Lower, arg: TNodeId, owner: SymbolId, formal: tasty::TypeId) 
         })
         .filter_map(|s| l.tpd.sym(s))
         .collect();
-    for &sym in &defined {
-        if l.u.symbol(sym).owner.is_none_or(|o| !defined.contains(&o)) {
-            l.u.set_owner(sym, anon);
-        }
-    }
+    super::reown::reown_outermost(l, &defined, anon);
     let tpt = l.type_tree(result, span.start_pos());
     let def_span = super::drop_inlined::own_span(l, arg);
     if span.is_inlined_call() {
