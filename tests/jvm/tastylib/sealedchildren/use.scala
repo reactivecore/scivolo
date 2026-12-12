@@ -1,3 +1,4 @@
+import scala.annotation.experimental
 import scala.compiletime.testing.typeChecks
 
 object Before:
@@ -20,9 +21,29 @@ object Outer:
     case object Sq extends Shape
   case class Tri(a: Int) extends Shape
 
-object Use:
+sealed trait Pair
+case class First() extends Pair
+case class Second() extends Pair
+object First
+
+sealed trait Opened
+case class Inside() extends Opened
+class Maker:
+  def make: Opened =
+    class Local extends Opened
+    new Local
+object Opened
+
+@experimental object Use:
+  @kids def names(o: Opened): String = ""
+
   def main(args: Array[String]): Unit =
     Before.show()
     println(typeChecks("Children.refuseIfChildren[Colors]"))
     println(Children.names[Colors])
     println(Children.names[Outer.Shape])
+    println(Children.names[Pair])
+    val m = summon[scala.deriving.Mirror.SumOf[Pair]]
+    println(scala.compiletime.constValueTuple[m.MirroredElemLabels])
+    println(Children.names[Opened])
+    println(names(Inside()))

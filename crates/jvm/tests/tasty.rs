@@ -702,12 +702,18 @@ fn macro_splices_and_quotes_pickle_as_dotty_s() {
 
 /// The macros of tests/jvm/tastylib/sealedchildren/lib.scala, expanding while use.scala is typed
 /// (a transparent macro, a macro inside `typeChecks`), see the children of sealed traits defined
-/// later in the file, in the order of their definitions, and a sum mirror their ordinals (#886):
-/// dotty prints the same.
+/// later in the file, in the order of their definitions, and a sum mirror their ordinals (#886);
+/// a companion object defined after the children moves none of them, also in a sum mirror's
+/// labels; a macro and a macro annotation see a local child as the sealed trait itself, at its
+/// definition: dotty prints the same.
 #[test]
 fn macros_while_typing_see_later_sealed_children() {
     if let Some(out) = lib_and_use_output("sealedchildren") {
-        assert_eq!(out, "false\nBlue,Red\nCircle,Sq,Tri\n1\nfalse\nBlue,Red\nCircle,Sq,Tri\n");
+        let after = "First,Second\n(First,Second)\nOpened,Inside\nOpened,Inside\n";
+        assert_eq!(
+            out,
+            format!("false\nBlue,Red\nCircle,Sq,Tri\n1\nfalse\nBlue,Red\nCircle,Sq,Tri\n{after}")
+        );
     }
 }
 

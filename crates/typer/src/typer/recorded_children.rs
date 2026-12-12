@@ -4,9 +4,8 @@
 //! The children of sealed source classes as proofs of disjointness and sum mirrors see them
 //! (dotty's `children` and `addChild`).
 
-use super::child_annotations::is_accessible_child;
 use super::{Refusal, Typer};
-use crate::sealed;
+use crate::sealed::{self, is_accessible_child};
 use crate::symbols::Completion;
 use names::nme;
 use syntax::ast::{NodeId, Span};
@@ -72,7 +71,10 @@ impl Typer<'_> {
         let mut keyed: Vec<(u32, SymbolId)> = children
             .into_iter()
             .map(|c| {
-                let class = self.u.module_class(c).unwrap_or(c);
+                let class = match self.u.is_class(c) {
+                    true => c,
+                    false => self.u.module_class(c).unwrap_or(c),
+                };
                 (self.syms.def_trees.get(&class).map_or(0, |&n| self.ast.span(n).start()), c)
             })
             .collect();
