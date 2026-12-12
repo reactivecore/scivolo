@@ -52,8 +52,13 @@ impl ViewSearch<'_> {
         let fun = candidate_ref(t, c, span.start_pos(), ctx)?;
         let from = t.constraint.count();
         let mut fun = t.with_type_vars(fun)?;
+        let fun_tpe = t.tpd.tpe(fun);
+        let info = t.method_info(fun_tpe).unwrap_or(fun_tpe);
         if kind == ViewKind::Value {
             fun = t.viewing(c, goal, |t| self.conversion_apply(t, fun, from))?;
+        } else if t.u.method(info).is_some_and(|m| m.implicit) {
+            let at = span.start_pos();
+            fun = t.viewing(c, goal, |t| t.with_implicit_args(fun, (at, at), ctx, 1))?;
         }
         let fun_tpe = t.tpd.tpe(fun);
         let info = t.method_info(fun_tpe).unwrap_or(fun_tpe);

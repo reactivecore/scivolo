@@ -1133,7 +1133,7 @@ fn type_check_errors_with_a_suggestion_in_another_package() {
         return;
     }
     let mut failures = Vec::new();
-    for code in ["p", "val b: Far[String] = \\\"s\\\""] {
+    for code in ["p", "val b: Far[String] = \\\"s\\\"", "1.twice"] {
         let mut u = Universe::open(&jars).expect("the library");
         for &(name, unit) in FAR {
             dump(&mut u, &SourceFile::new(name, unit), &[], false, false);
