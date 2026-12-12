@@ -202,7 +202,7 @@ impl Typer<'_> {
                     let dynamic = dynamic.or_else(|| self.selectable_field(id, (qual, qual_tpe), name, ctx));
                     return dynamic.unwrap_or_else(|| self.member_not_found(id, qual, name, ctx));
                 }
-                Ok(None) => return self.unsupported(id, MEMBER_NOT_FOUND),
+                Ok(None) => return self.member_not_found(id, qual, name, ctx),
                 Err(what) => return self.unsupported(id, what),
             }
             converted = true;
@@ -218,6 +218,9 @@ impl Typer<'_> {
         }
         if let Some(refined) = self.refined_member(id, (qual, qual_tpe), name, (&syms, widened), ctx) {
             return refined;
+        }
+        if syms.is_empty() && !converted {
+            return self.member_not_found(id, qual, name, ctx);
         }
         if syms.is_empty() {
             return self.unsupported(id, MEMBER_NOT_FOUND);

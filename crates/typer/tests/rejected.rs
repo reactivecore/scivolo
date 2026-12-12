@@ -93,6 +93,31 @@ fn every_error_of_a_body_is_reported() {
     assert_eq!(errors, [(Some(171), Some(56)), (Some(171), Some(64))]);
 }
 
+/// The codes and offsets of the errors of `text`, which typing rejects.
+fn error_codes(text: &str) -> Vec<(Option<u16>, Option<usize>)> {
+    let Some(Err(Fallback::Errors(d))) = typed(text) else { panic!("{text}: not rejected") };
+    d.unique().iter().map(|d| (d.id.map(|i| i.code.number()), d.offset.map(|o| o as usize))).collect()
+}
+
+/// A member no conversion or extension gives (E008, dotty's `i1640.scala` at 3:15), an unbound
+/// function of an application (E006) and overloaded inaccessible members (E173) are reported as
+/// dotty reports them, not refused.
+#[test]
+fn members_and_names_not_found_or_inaccessible_are_errors() {
+    if universe().is_none() {
+        return;
+    }
+    let member = "object Test extends App {\n  List(1, 2, 3) map (_ match { case x => x + 1 })\n  List((1, 2)) x (_ match { case (x, z) => x + z })\n}\n";
+    let at = member.find("List((").unwrap();
+    assert_eq!(error_codes(member), [(Some(8), Some(at + 13))]);
+    let name = "object A:\n  def g: Int = f(1) + missing\n";
+    assert_eq!(error_codes(name), [(Some(6), name.find("f(1)"))]);
+    let access = "object B:\n  private def p(x: Int): Int = x\n  private def p(x: String): Int = 1\nobject C:\n  def q: Int = B.p(1)\n";
+    assert_eq!(error_codes(access), [(Some(173), access.find("p(1)"))]);
+    let got = outcome(access).unwrap_err();
+    assert!(got.starts_with("none of the overloaded alternatives named p can be accessed"), "{got}");
+}
+
 /// A type lambda alias of a match type applied to a skolem in an inferred type reduces with the
 /// skolem's type as its scrutinee, as `Tuple.Union` in `toList` on a value that is not a path
 /// (#794, `16583.scala` of dotty's `tests/pos`).
@@ -1070,7 +1095,8 @@ fn private_members_out_of_reach() {
                  class G { class N private[G](val i: Int) }\n\
                  object S { implicit def c[T](x: T): E[T] = new E(x)\n  object g extends G\n  \
                  import g.N\n  val m = new N(1) }\n",
-                "inaccessible member",
+                "constructor N cannot be accessed as a member of S.g.N from object S.
+  private[G] constructor N can only be accessed from class G.",
             ),
             (
                 "trait S { private type V = String\n  case class C(v: List[V]) }\n\
@@ -1859,7 +1885,8 @@ object L:
             ),
             (
                 "class P private (val x: Int)\nobject Q:\n  val f = new Object:\n    def g: P = new P(1)\n",
-                "unsupported inaccessible member",
+                "constructor P cannot be accessed as a member of P from anonymous class Object {...}.
+  private constructor P can only be accessed from class P.",
             ),
         ],
         &["final class L private (val x: Long) extends AnyVal
@@ -2936,7 +2963,10 @@ fn missing_dynamic_methods_are_e008_errors() {
                 &format!("{foo}object T:\n  new Foo().selectDynamic(\"baz\")\n"),
                 &format!("value selectDynamic {cause}"),
             ),
-            (&format!("{foo}object T:\n  new Foo().baz(\"1\" -> 2)\n"), "unsupported member not found"),
+            (
+                &format!("{foo}object T:\n  new Foo().baz(\"1\" -> 2)\n"),
+                &format!("value applyDynamic {cause}"),
+            ),
         ],
         &[],
     );
@@ -4182,8 +4212,8 @@ fn missing_members_named_with_dollars() {
     check(
         &[
             (&format!("{o}  O.`a$b`\n"), "value a$b is not a member of object O"),
-            (&format!("{o}  O.`a$`\n"), "unsupported member not found"),
-            (&format!("{o}  O.`Inner$`\n"), "unsupported member not found"),
+            (&format!("{o}  O.`a$`\n"), "value a is not a member of object O"),
+            (&format!("{o}  O.`Inner$`\n"), "value Inner is not a member of object O"),
         ],
         &[],
     );

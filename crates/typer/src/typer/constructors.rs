@@ -41,7 +41,7 @@ impl Typer<'_> {
             self.complete(s);
         }
         if self.is_abstract_new_type(tpe) {
-            self.check_new_of_abstract_type(id, tpe, ctx);
+            self.check_new_of_abstract_type(id, tpe);
         }
         if let Some(c) = self.u.class_symbol(tpe)
             && !self.is_abstract_type(tpe)
