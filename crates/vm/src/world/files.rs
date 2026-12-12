@@ -1,17 +1,19 @@
 //! The NIR files behind the world: loading them and finding a definition's place in them.
 
 use super::{LoadError, World};
+use crate::classpath::Found;
 use crate::member_table::Table;
 use nir::{Caches, Global, GlobalId, Reader, StrId};
 use std::borrow::Cow;
 use std::collections::hash_map::Entry;
 
 /// A loaded NIR file, whose definitions decode on first use; with a member table, its index
-/// is not decoded.
+/// is not decoded. `library` if the library or the VM has it.
 pub struct File {
     pub data: Cow<'static, [u8]>,
     pub caches: Caches,
     pub table: Option<Table>,
+    pub library: bool,
 }
 
 impl World {
@@ -82,11 +84,10 @@ impl World {
         };
         let (found, overlaid) = match (on_classpath, overlay) {
             (Some(found), overlay) => (found, overlay),
-            (None, Some(data)) => ((Cow::Borrowed(data), None), None),
+            (None, Some(data)) => (Found { data: Cow::Borrowed(data), table: None, library: true }, None),
             (None, None) => return Ok(None),
         };
-        let (data, table) = found;
-        let file = self.index(name, text, data, table)?;
+        let file = self.index(name, text, found)?;
         if let Some(data) = overlaid {
             self.merge(top, data)?;
         }
@@ -100,19 +101,25 @@ impl World {
         if self.loaded.contains_key(&name) || self.broken.contains_key(&name) {
             return Err(LoadError::Defined(top.to_owned()));
         }
-        self.index(name, top.to_owned(), Cow::Owned(data), None).map(drop)
+        let found = Found { data: Cow::Owned(data), table: None, library: false };
+        self.index(name, top.to_owned(), found).map(drop)
     }
 
-    /// Adds `data` as the file of top-level name `name` (`text`), indexing its definitions unless
-    /// it has a member table; of definitions with one name, the last counts (Scala Native's
-    /// `Reach.lookup`).
-    fn index(
-        &mut self,
-        name: StrId,
-        text: String,
-        data: Cow<'static, [u8]>,
-        table: Option<Table>,
-    ) -> Result<u32, LoadError> {
+    /// Determines whether top-level `top`'s file is the library's, or the VM's own; true for a
+    /// name not loaded.
+    pub fn of_library(&self, top: GlobalId) -> bool {
+        let Global::Top(name) = *self.pool.global(top) else { return true };
+        match self.loaded.get(&name) {
+            Some(&Some(file)) => self.files[file as usize].library,
+            _ => true,
+        }
+    }
+
+    /// Adds file `found` as the file of top-level name `name` (`text`), indexing its definitions
+    /// unless it has a member table; of definitions with one name, the last counts (Scala
+    /// Native's `Reach.lookup`).
+    fn index(&mut self, name: StrId, text: String, found: Found) -> Result<u32, LoadError> {
+        let Found { data, table, library } = found;
         let file = self.files.len() as u32;
         let mut caches = Caches::default();
         let mut reader = Reader::new(&data, &mut caches, &mut self.pool)
@@ -131,7 +138,7 @@ impl World {
                 }
             }
         }
-        self.files.push(File { data, caches, table });
+        self.files.push(File { data, caches, table, library });
         self.loaded.insert(name, Some(file));
         Ok(file)
     }

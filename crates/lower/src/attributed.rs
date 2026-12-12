@@ -24,6 +24,14 @@ pub fn type_errors(diags: &Diagnostics, (sources, scala): (&Sources, usize)) -> 
     vec![Attributed { refusal: refusal("type errors", diags, sources), files }]
 }
 
+/// Makes the refusal of the typer's record `r` in the file of `sources` it lies in, holding the
+/// warnings of `parsed`.
+pub fn typer_refusal(sources: &Sources, parsed: &Diagnostics, r: typer::Recorded) -> Attributed {
+    let what = format!("the typer does not support {}{}", r.text, at_point(sources, r.at));
+    let refusal = Refusal { warnings: warnings_of(parsed), kind: Some(r.kind), ..Refusal::new(what) };
+    Attributed { refusal, files: file_at(sources, r.at) }
+}
+
 /// Copies the Java sources of `u`, which follow a run's Scala files in its offsets.
 pub fn java_files(u: &tasty::Universe) -> Vec<SourceFile> {
     let sources = u.java_sources().unwrap_or_default();

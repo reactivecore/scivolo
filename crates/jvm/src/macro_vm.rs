@@ -11,9 +11,10 @@ use vm::{Classpath, Vm};
 /// the depth of nested macro runs, as dotty's `-Xmax-inlines` bounds nested inline calls.
 const MAX_NESTED_MACRO_FILES: usize = 32;
 
-/// Says why a third run of suspended files is refused once the macro VM has started.
-const THIRD_RUN: &str = "unsupported: a third run of suspended files after the macro VM started, which dotty \
-                         runs with a new macro class loader";
+/// Says why a third run of suspended files is refused once the macro VM cannot start the class
+/// path's classes again (`Vm::reload_class_path`), as dotty's new macro class loader does.
+const THIRD_RUN: &str = "unsupported: a third run of suspended files, which dotty runs with a new macro class \
+                         loader, after";
 
 /// Runs macro calls in a VM over the library's NIR, the `--macro-cp` entries' and the NIR
 /// lowered from the TASTy of the `--cp` entries, started when the first call expands.
@@ -98,21 +99,22 @@ impl LazyVm {
     }
 
     /// Puts directory `dir` of an earlier run's classes before the `--cp` entries, also on the
-    /// class path of the VM if it has started: the VM keeps the classes and modules it has loaded,
-    /// as dotty's suspended run keeps the macro class loader, and loads the earlier run's classes
-    /// from their TASTy as those of the `--cp` entries. Refuses a third or later run once the VM
-    /// has started: dotty runs it with a new macro class loader, whose objects of the class path
-    /// start again, which a VM kept with its objects cannot give.
+    /// class path of the VM if it has started, which loads the earlier runs' classes from their
+    /// TASTy as those of the `--cp` entries. On the second run the VM keeps the classes and
+    /// modules it has loaded, as dotty's first suspended run keeps the macro class loader; on a
+    /// later one, whose `dir` holds the classes of all runs before, it starts the classes of the
+    /// class path again, as dotty runs it with a new macro class loader (`Driver.finish`); refused
+    /// where `Vm::reload_class_path` refuses.
     pub fn add_earlier(&mut self, dir: &Path) -> Result<(), String> {
-        if self.cp.iter().any(|p| p == dir) {
-            return match self.vm {
-                Some(_) => Err(THIRD_RUN.to_owned()),
-                None => Ok(()),
-            };
+        let later = self.cp.iter().any(|p| p == dir);
+        if !later {
+            self.cp.insert(0, dir.to_owned());
         }
-        self.cp.insert(0, dir.to_owned());
         let Some(vm) = self.vm.as_mut() else { return Ok(()) };
-        vm.world.add_classpath(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        match later {
+            true => vm.reload_class_path().map_err(|why| format!("{THIRD_RUN} {why}"))?,
+            false => vm.world.add_classpath(dir).map_err(|e| format!("{}: {e}", dir.display()))?,
+        }
         let library = tasty_library(&self.library)?;
         vm.world.set_missing(Box::new(lower::TastyNir::new(&library, &self.cp)));
         self.files = Some(TastyFiles::new(&library, &self.cp));

@@ -32,7 +32,7 @@ impl Decode for Seen {
     type Out = Seen;
     fn decode(h: &Host, args: &mut Args<'_>) -> Fallible<Seen> {
         let n = Num::decode(h, args)?;
-        Ok(Seen { sym: symbol(n)?, package_value: n & PACKAGE_VALUE != 0 })
+        Ok(Seen { sym: args.checked(h, symbol(n)?)?, package_value: n & PACKAGE_VALUE != 0 })
     }
 }
 

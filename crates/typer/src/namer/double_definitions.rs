@@ -89,4 +89,32 @@ impl Typer<'_> {
         let fresh = self.fresh_name(self.ast.span(tree), name, name_kinds::UNIQUE);
         Some(self.text(fresh).to_owned())
     }
+
+    /// Reports definition `tree` of `name` and `kind` in `owner`, a package or class, that
+    /// conflicts with `other`, entered already, and returns the name to enter it with: in a
+    /// package dotty's `AlreadyDefined` (E161, `checkNoConflict`) and a fresh name, as for two
+    /// `object O` in one file; a term member of a class is entered with `name`, its
+    /// `DoubleDefinition` left to `check_overrides` (`checkNoDoubleDeclaration`). `None` for
+    /// the package objects of top-level definitions and elsewhere.
+    pub fn report_double_definition(
+        &mut self,
+        tree: NodeId,
+        (name, kind): (&str, Kind),
+        other: SymbolId,
+        owner: SymbolId,
+    ) -> Option<String> {
+        let span = self.ast.span(tree);
+        match self.u.symbol(owner).kind {
+            Kind::Package if !name.trim_end_matches('$').ends_with(nme::TOPLEVEL_SUFFIX) => {
+                if !(kind == Kind::Class && name.ends_with('$')) {
+                    let text = self.already_defined(name, !kind.is_term(), other, None);
+                    self.error_at(span, super::toplevel_conflicts::already_defined_message(text));
+                }
+                let fresh = self.fresh_name(span, name, name_kinds::UNIQUE);
+                Some(self.text(fresh).to_owned())
+            }
+            Kind::Class if kind.is_term() => Some(name.to_owned()),
+            _ => None,
+        }
+    }
 }

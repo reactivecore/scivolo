@@ -177,6 +177,19 @@ fn run_script(name: &str, script: &str) -> (String, String) {
     (String::from_utf8_lossy(&out.stdout).into_owned(), String::from_utf8_lossy(&out.stderr).into_owned())
 }
 
+/// A quote defining values spliced both into a tree `changeOwner` moves into a method and beside
+/// it keeps its owner beside it (#861), its implementation run from the NIR of macros.jar: dotty's
+/// 63.
+#[test]
+fn change_owner_leaves_other_splices_of_a_filling_alone() {
+    if libs_missing() {
+        return;
+    }
+    let (stdout, stderr) =
+        run_script("shared_fills", "@main def run(): Unit = println(macrolib.OwnedFills.shared)\n");
+    assert_eq!(stdout, "63\n", "{stderr}");
+}
+
 const PARAM_ANNOTATIONS: &str = "import macrolib.Searches.*
 class V[T](val x: T)
 class poly[T](val v: V[T]) extends scala.annotation.StaticAnnotation

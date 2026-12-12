@@ -57,7 +57,8 @@ aliasextractors	passed
 andarray	passed		
 andjoint	passed		
 andrefined	passed		
-anonlocalobj	wrong output as dotty		
+anonlocalobj	wrong output as dotty
+anonouterread	passed
 apps	passed		
 argclauses	passed		
 arith	passed		
@@ -278,7 +279,8 @@ polyfromproduct	passed
 polyfunctions	passed		
 positionsnames	passed		
 positionsscopes	type errors		imports scala.scalanative; dotty rejects it (E008)
-primitivecasts	passed		
+primitivecasts	passed
+primnullcast	crashed as dotty
 privategetters	wrong output as dotty		
 privatemembers	passed		
 privatetraits	passed		

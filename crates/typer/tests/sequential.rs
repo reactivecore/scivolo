@@ -798,11 +798,8 @@ fn overrides_with_incompatible_types() {
         "class T { type This[X] <: T }\nclass A { def p(t: T)(u: T): t.This[String] = ??? }\nclass B extends A { override def p(t: T)(u: T): u.This[String] = ??? }\n",
     ];
     for text in incompatible {
-        assert_eq!(
-            errors_first(text),
-            Err("unsupported override with an incompatible type".into()),
-            "{text}"
-        );
+        let got = errors_first(text).expect_err(text);
+        assert!(got.contains("has incompatible type"), "{text}: {got}");
     }
     let inherited = [
         "abstract class A { def y: Int }\ntrait T { def y: String = \"\" }\nclass B extends A with T\n",
@@ -899,28 +896,22 @@ fn no_false_errors_behind_unsupported_constructs() {
             "override of a mutable variable",
         ),
         (
-            "abstract class A { def f: Int }\nclass C extends A\n",
-            "concrete class with an unimplemented member",
-        ),
-        (
-            "class A { def f = 1 }\nabstract class B extends A { def f: Int }\nclass C extends B\n",
-            "concrete class with an unimplemented member",
-        ),
-        (
-            "trait A { def f(x: Int): Int }\nclass C extends A { def f(x: String) = 1 }\n",
-            "concrete class with an unimplemented member",
-        ),
-        (
-            "trait A { def a$$super$f: Int }\nclass C extends A\n",
-            "concrete class with an unimplemented member",
-        ),
-        (
             "class C:\n  val n = 1\nobject C:\n  extension (c: C) def n(i: Int) = i\nobject M:\n  val x = (new C).n(1)\n",
             "application of a non-method",
         ),
     ];
     for (text, what) in cases {
         assert_eq!(errors_first(text), Err(format!("unsupported {what}")), "{text}");
+    }
+    let unimplemented = [
+        "abstract class A { def f: Int }\nclass C extends A\n",
+        "class A { def f = 1 }\nabstract class B extends A { def f: Int }\nclass C extends B\n",
+        "trait A { def f(x: Int): Int }\nclass C extends A { def f(x: String) = 1 }\n",
+        "trait A { def a$$super$f: Int }\nclass C extends A\n",
+    ];
+    for text in unimplemented {
+        let got = errors_first(text).expect_err(text);
+        assert!(got.contains("class C needs to be abstract"), "{text}: {got}");
     }
     let empty_package = "object I:\n  class P(x: Int)\nobject P:\n  def apply(x: Int) = 0\nobject M:\n  export I.P\n  val p = P(1)\n";
     assert_eq!(errors_first(empty_package), Ok(()));

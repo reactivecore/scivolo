@@ -112,6 +112,19 @@ impl FnBuilder<'_, '_> {
         }
     }
 
+    /// Operands `l` and `r` of a comparison of NIR type `ty`: of type `unit` the `BoxedUnit`
+    /// instance, or `null`.
+    pub fn comp_operands(&mut self, l: ValId, r: ValId, ty: TypeId) -> R<(Value, Value)> {
+        if !matches!(self.reach.world.pool.ty(ty), Type::Unit) {
+            return Ok((self.arg_of(l, ty)?, self.arg_of(r, ty)?));
+        }
+        let mut unit_ref = |v: ValId| match matches!(self.reach.world.pool.val(v), Val::Null) {
+            true => Ok(self.b.ins().iconst(self.decls.ptr, 0)),
+            false => self.boxed_unit(),
+        };
+        Ok((unit_ref(l)?, unit_ref(r)?))
+    }
+
     /// `v` where a value of Cranelift type `t` is expected: `null`, `unit` and `nothing` become
     /// zero of type `t`.
     pub fn arg(&mut self, v: ValId, t: types::Type) -> R<Value> {

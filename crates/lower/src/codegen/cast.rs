@@ -120,7 +120,7 @@ impl Gen<'_, '_> {
         };
         let v = match () {
             _ if same || f == Type::Nothing => value,
-            _ if ty == Type::Nothing && (reference(&f) || f == Type::Null) => {
+            _ if ty == Type::Nothing && (reference(&f) || matches!(f, Type::Null | Type::Unit)) => {
                 self.gen_cast_to_nothing(value, from)
             }
             _ if null_conforms || (subtype && (reference(&f) || f == Type::Null)) => value,
@@ -129,7 +129,7 @@ impl Gen<'_, '_> {
             {
                 self.emit(Op::As { ty: to, obj: value })
             }
-            _ if ty == Type::Null && reference(&f) => {
+            _ if ty == Type::Null && (reference(&f) || f == Type::Unit) => {
                 let ty = self.bottom_box(to).expect("`Null$`");
                 self.emit(Op::As { ty, obj: value })
             }

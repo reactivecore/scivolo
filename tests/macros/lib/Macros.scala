@@ -1029,3 +1029,16 @@ object OwnedFills:
       { case List(List(p: Term)) => Some('{ ${ inner(p.asExprOf[Int]) } + 1 }.asTerm.changeOwner(sym)) }
     )
     Block(List(dd), Closure(Ref(sym), None)).asExprOf[Int => Int]
+
+  /** `x() + f()`, 63, where the quote `x` defining values is spliced both into the body of a
+    * method `f` made with `Symbol.newMethod` and moved there by `changeOwner`, and beside it.
+    */
+  inline def shared: Int = ${ sharedImpl }
+
+  def sharedImpl(using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    val x = '{ val a = 10; var b = a; b = b + 1; () => b + a }
+    val sym = Symbol.newMethod(Symbol.spliceOwner, "f", MethodType(Nil)(_ => Nil, _ => TypeRepr.of[Int]))
+    val dd = DefDef(sym, _ => Some('{ $x() * 2 }.asTerm.changeOwner(sym)))
+    val call = Apply(Ref(sym), Nil).asExprOf[Int]
+    Block(List(dd), '{ $x() + $call }.asTerm).asExprOf[Int]

@@ -10,6 +10,7 @@ mod defn;
 pub mod dump;
 mod finish;
 pub mod inlining;
+mod kept_files;
 mod main_proxies;
 mod namer;
 mod package_object_selects;
@@ -23,6 +24,7 @@ pub mod semanticdb;
 mod signatures;
 mod source_units;
 mod special;
+mod suspended_files;
 mod symbols;
 pub mod timings;
 pub mod tpd;
@@ -80,6 +82,9 @@ pub struct Typed {
     /// The diagnostics of the exports of `PrepJSInterop` if the synthetic members pass defined
     /// their exporters before pickling (Scala.js), for the lowering to report in their place.
     pub export_diags: Option<Diagnostics>,
+    /// Where and why the files left out of the unit were suspended, if `Units::keeps_suspended`
+    /// let the others compile without them.
+    pub suspended: Vec<Recorded>,
 }
 
 /// Types the desugared unit `root` of `ast`, parsed with options `cfg`, defining its symbols in
@@ -128,6 +133,11 @@ pub struct Units {
     /// Where and why the last unit was refused, the first refusal first: at most one per file and
     /// stage, and per definition the inline calls of which do not expand.
     pub refused: Vec<Recorded>,
+    /// Whether a unit whose only refusals suspend some of its files compiles the others without
+    /// them, as dotty's run goes on without its suspended units (`Typed::suspended`).
+    pub keeps_suspended: bool,
+    /// How many files the unit being typed suspended while typing their own trees.
+    own_file_suspensions: usize,
     /// The type errors of the last unit if it was refused for a construct it does not support.
     pub errors: Diagnostics,
     /// The time spent indexing, typing bodies, pickling and finishing the units so far.

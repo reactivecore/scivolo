@@ -177,7 +177,7 @@ impl Typer<'_> {
     /// Class `c` as dotty shows where an access is from: `object Q`, `the top-level definitions
     /// in package <empty>`, `object rs$line$3`; `None` for an anonymous class or the top-level
     /// definitions of a nested package.
-    fn shown_from(&self, c: SymbolId) -> Option<String> {
+    pub fn shown_from(&self, c: SymbolId) -> Option<String> {
         let owner = self.u.symbol(c).owner?;
         if self.u.is_package_object(c) {
             if self.is_empty_package(owner) {
