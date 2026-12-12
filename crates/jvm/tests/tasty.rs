@@ -612,6 +612,11 @@ fn compile_fixture(dir: &str, dest: &Path, flags: &[&str], source: &str) {
 fn use_output(dir: &str, out: &Path, lib: &Path) -> Option<String> {
     let user = out.join("use");
     compile_fixture(dir, &user, &["--cp", lib.to_str().expect("a path")], "use");
+    run_use(&user, lib)
+}
+
+/// The output of `Use` of `user` against library `lib` on `java -Xverify:all`, `None` without java.
+fn run_use(user: &Path, lib: &Path) -> Option<String> {
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: not run");
         return None;
@@ -722,6 +727,33 @@ fn macros_while_typing_see_later_sealed_children() {
             format!("false\nBlue,Red\nCircle,Sq,Tri\n1\nfalse\nBlue,Red\nCircle,Sq,Tri\n{after}")
         );
     }
+}
+
+/// The macro of tests/jvm/tastylib/javachildren/lib.scala lists `Symbol.children` of a sealed JDK
+/// interface, its `PermittedSubclasses` last first, of a JDK enum, its constants, and of the
+/// sealed interface and the enum of the Java sources beside use.scala, the nested classes in their
+/// order (#888): dotty prints the same on JDK 21.
+#[test]
+fn macro_children_of_java_classes_come_from_class_files() {
+    let out = root().join("tmp/jvm-test/javachildren");
+    let _ = std::fs::remove_dir_all(&out);
+    let lib = out.join("lib");
+    compile_fixture("javachildren", &lib, &[], "lib");
+    let java = ["tests/jvm/tastylib/javachildren/Shape.java", "tests/jvm/tastylib/javachildren/Color.java"];
+    let flags = [&["--cp", lib.to_str().expect("a path")][..], &java].concat();
+    let user = out.join("use");
+    compile_fixture("javachildren", &user, &flags, "use");
+    let Some(out) = run_use(&user, &lib) else { return };
+
+    let descs = "java.lang.String,java.lang.Long,java.lang.Integer,java.lang.Float,\
+                 java.lang.constant.DynamicConstantDesc,java.lang.Double,\
+                 java.lang.constant.MethodTypeDesc,java.lang.constant.MethodHandleDesc,\
+                 java.lang.constant.ClassDesc";
+    let units = ["NANOSECONDS", "MICROSECONDS", "MILLISECONDS", "SECONDS", "MINUTES", "HOURS", "DAYS"];
+    let units = units.map(|u| format!("java.util.concurrent.TimeUnit$.{u}")).join(",");
+    let shapes = "jsrc.Shape$.Circle,jsrc.Shape$.Square,jsrc.Shape$.Tri";
+    let colors = "jsrc.Color$.RED,jsrc.Color$.GREEN,jsrc.Color$.BLUE";
+    assert_eq!(out, format!("{descs}\n{units}\n{shapes}\n{colors}\n"));
 }
 
 /// A named tuple type of tests/jvm/tastylib/exportedaliases/lib.scala, read from its TASTy, reduces
