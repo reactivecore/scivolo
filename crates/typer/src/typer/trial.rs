@@ -65,12 +65,10 @@ impl Trial {
         t.restore_refusals(self.refusals);
     }
 
-    /// Undoes the trial's refusal as `rollback` does, keeping the one recorded as the refusal an
-    /// undone implicit attempt met; its diagnostics too unless `keep_diags`.
-    pub fn rollback_attempt(self, t: &mut Typer<'_>, keep_diags: bool) {
-        if !keep_diags {
-            t.retract_diags(self.diags);
-        }
+    /// Undoes the trial's refusal and the errors reported for refusals, keeping the one recorded
+    /// as the refusal an undone implicit attempt met, and its other diagnostics.
+    pub fn rollback_attempt(self, t: &mut Typer<'_>) {
+        t.retract_refusal_errors(self.diags);
         t.restore_unsupported(self.refusals);
     }
 

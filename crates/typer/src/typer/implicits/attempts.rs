@@ -51,22 +51,19 @@ impl Typer<'_> {
         (at, ctx): (Span, Ctx),
         shallow: bool,
     ) -> Option<bool> {
-        let (search, trial) = (ImplicitSearch::new(pt, at, ctx, 0, Vec::new()), Trial::start(self));
+        let search = ImplicitSearch::new(pt, at, ctx, 0, Vec::new());
         let (result, clean, linked) = self.speculatively(|t| search.tried(t, c, shallow));
         match result {
-            _ if !clean => {
-                trial.rollback(self);
-                None
-            }
-            _ if linked => None,
+            _ if !clean || linked => None,
             Ok(_) => Some(true),
             Err(r) if r == OTHER_TYPE || !shallow && r.is_misfit() => Some(false),
             Err(_) => None,
         }
     }
 
-    /// The result of `f` run with the constraint, the recorded fallback and the dictionary
-    /// restored afterwards; whether it recorded no fallback, and whether it changed the dictionary.
+    /// The result of `f` run with the constraint, the recorded fallback, the dictionary and the
+    /// errors reported for refusals restored afterwards; whether it recorded no fallback, and
+    /// whether it changed the dictionary.
     pub fn speculatively<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> (T, bool, bool) {
         let (before, trial, dictionary) =
             (self.constraint.attempt(), Trial::start(self), self.history.snapshot());
@@ -74,7 +71,7 @@ impl Typer<'_> {
         let clean = !trial.recorded(self);
         let linked = self.history.changed(&dictionary);
         self.constraint.abandon(before);
-        trial.rollback_attempt(self, true);
+        trial.rollback_attempt(self);
         self.history.restore(dictionary);
         (result, clean, linked)
     }
@@ -118,7 +115,7 @@ impl ImplicitSearch {
             Err(r) => Err(r),
         };
         t.constraint.abandon(before);
-        trial.rollback_attempt(t, clean);
+        trial.rollback_attempt(t);
         t.history.restore(dictionary);
         outcome
     }
@@ -139,7 +136,7 @@ impl ImplicitSearch {
                 Err(r) => Err(r),
             };
             t.constraint.abandon(before);
-            trial.rollback_attempt(t, clean);
+            trial.rollback_attempt(t);
             t.history.restore(dictionary);
             outcome?;
         }

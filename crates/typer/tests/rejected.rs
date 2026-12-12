@@ -90,7 +90,7 @@ fn every_error_of_a_body_is_reported() {
     let text = "object A:\n  def f(x: Int): Int = x\n  def g: Unit =\n    f()\n    f()\n";
     let Some(Err(Fallback::Errors(d))) = typed(text) else { panic!("{text}: not rejected") };
     let errors: Vec<_> = d.unique().iter().map(|d| (d.id.map(|i| i.code.number()), d.offset)).collect();
-    assert_eq!(errors, [(Some(171), Some(55)), (Some(171), Some(63))]);
+    assert_eq!(errors, [(Some(171), Some(56)), (Some(171), Some(64))]);
 }
 
 /// A type lambda alias of a match type applied to a skolem in an inferred type reduces with the

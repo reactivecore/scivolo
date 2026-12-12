@@ -86,7 +86,7 @@ impl Typer<'_> {
     /// called at `span`; an error tree if a parameter is repeated, or if a parameter or the result
     /// refers to a parameter, as `def get(x: String): x.type`, but not through an alias, as
     /// `def get(y: C): y.S` of `class C { type S = String }` (dotty's `isDependentMethod`).
-    fn structural_params(
+    pub fn structural_params(
         &mut self,
         mut method: TypeId,
         (name, span): (TName, Span),

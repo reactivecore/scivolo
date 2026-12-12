@@ -29,7 +29,8 @@ impl TyperMark {
 
     /// Takes the typer back to the state recorded.
     pub fn restore(self, t: &mut Typer<'_>) {
-        self.reports.rollback_attempt(t, false);
+        t.retract_diags(self.reports.diags());
+        self.reports.rollback_attempt(t);
         t.constraint.abandon(self.constraint);
         t.history.restore(self.dictionary);
         t.syms.uniques.rollback(self.uniques);
