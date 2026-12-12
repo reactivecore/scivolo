@@ -6,10 +6,10 @@ use super::{Fallible, Refusal};
 use crate::host::Host;
 use tasty::SymbolId;
 use typer::inlining::{Answer, Question, Search};
+use typer::tpd::{TNodeId, Tree as T};
 
 /// The refusal that stops a run asking the typer for the children of a sealed class.
 const CHILDREN: Refusal = Refusal::search("the children of a sealed class the typer answers");
-use typer::tpd::{TNodeId, Tree as T};
 
 impl Host {
     /// Answers `search` as an earlier run's answer of the same search: `[1, tree]` for the one
