@@ -108,7 +108,7 @@ byname-implicits-26.scala	passed
 cannot-call-java-enum-constructor.scala	refused	the typer does not support explicit call of the constructor of java.lang.Enum	typer	gap
 cannot-reduce-inline-match.scala	refused	the typer does not support inline match that does not reduce	typer	gap
 cannot-reduce-summonFrom.scala	refused	the typer does not support inline match that does not reduce	typer	gap
-capture-vars-subtyping.scala	errors elsewhere	capture-vars-subtyping.scala:13 Expected a term, but found a type: D		
+capture-vars-subtyping.scala	refused	the typer does not support unresolved name C	typer	gap
 capture1.scala	passed			
 caseclass-access.scala	refused	the typer does not support inaccessible member	typer	gap
 cb-companion-leaks.scala	refused	the typer does not support context bound companion	typer	gap
@@ -396,7 +396,7 @@ i11430.scala	refused	the typer does not support package used as a value	typer	ga
 i11437.scala	passed			
 i1145.scala	refused	the typer does not support ambiguous reference	typer	gap
 i11457.scala	passed			
-i11466.scala	passed			
+i11466.scala	refused	the typer does not support inaccessible member	typer	gap
 i11487.scala	passed			
 i11544.scala	passed			
 i11561.scala	refused	the typer does not support function parameter without a type	typer	gap
@@ -539,7 +539,7 @@ i14415.scala	refused	the lowering does not support a super accessor without a co
 i14432.scala	passed			
 i14432a.scala	passed			
 i14432b.scala	passed			
-i14432c.scala	errors elsewhere	i14432c.scala:12 constructor Foo cannot be accessed as a member of example.Foo from class Bar.		
+i14432c.scala	refused	the typer does not support inaccessible member	typer	gap
 i14432d.scala	passed			
 i14507.scala	passed			
 i14544.scala	refused	the typer does not support comparison of unrelated types	typer	gap
@@ -957,7 +957,7 @@ i25248.scala	missing errors	i25248.scala:1
 i25260.scala	refused	the typer does not support type variable definitions in a quote pattern	typer	gap
 i2533.scala	refused	the typer does not support refinement alias referring to itself	typer	gap
 i2539.scala	passed			
-i25442	missing errors	protected-constructors.scala:10 protected-constructors.scala:18 protected-constructors.scala:7		
+i25442	refused	the typer does not support inaccessible member	typer	gap
 i25456.scala	skipped	warnings as errors		
 i25500.scala	passed			
 i25531.scala	passed			
