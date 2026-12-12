@@ -101,7 +101,13 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("typeparamannotations", &["scala/probe/TgLengths", "scala/probe/TgGeneric"]),
     (
         "inlineaccessors",
-        &["scala/probe/Counter", "scala/probe/Counters", "scala/probe/Outer", "scala/probe/Derived"],
+        &[
+            "scala/probe/Counter",
+            "scala/probe/Counters",
+            "scala/probe/Outer",
+            "scala/probe/Derived",
+            "scala/probe/Steps",
+        ],
     ),
     ("constructors", &["scala/probe/Base", "scala/probe/Derived"]),
     ("beanproperties", &["scala/probe/Beans"]),
@@ -260,7 +266,8 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// value class over `Unit` and a method returning a type bounded by `Unit` are signed with result
 /// `BoxedUnit`, the class's `hashCode` calls its value's (unitvalueclasses.scala), and the
 /// companion object of an `@experimental` class, also a nested one, carries a copy of that
-/// annotation with its message (experimentalcompanions.scala).
+/// annotation with its message (experimentalcompanions.scala), and a trait's inline accessor of a
+/// default getter has dotty's derived name (`Steps` of inlineaccessors.scala).
 /// Needs a JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {
@@ -897,6 +904,16 @@ fn quotes_declarations_of_aliases_and_constructor_companions() {
 fn package_typed_accessors_match_dotty_s_signature() {
     if let Some(out) = jar_user_output("pkgaccessorlib", "pkgaccessors", "PkgAccessors") {
         assert_eq!(out, "1\n");
+    }
+}
+
+/// An inline method of a trait of tests/jvm/tastylib/defaultaccessorlib.jar, dotty's classes of
+/// defaultaccessorlib/, reaches a protected inline method's default through dotty's accessor
+/// `defaultaccessorlib$Base$$inline$step$default$1`: defaultaccessors.scala inlines it.
+#[test]
+fn accessors_of_default_getters_have_dotty_s_names() {
+    if let Some(out) = jar_user_output("defaultaccessorlib", "defaultaccessors", "DefaultAccessors") {
+        assert_eq!(out, "42\n");
     }
 }
 
