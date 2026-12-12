@@ -4,7 +4,7 @@ use super::implicits::class_through_opaque;
 use super::refl_supplier::REFL;
 use super::{SearchSite, Typer};
 use crate::ctx::Ctx;
-use tasty::tags::{ABSTRACT, FINAL, GIVEN, IMPLICIT, TRAIT};
+use tasty::tags::{GIVEN, IMPLICIT};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// The classes a type argument may conform to or from without deriving: the top and bottom
@@ -114,15 +114,14 @@ impl Typer<'_> {
 
     /// Whether implicit `s` is of a class not deriving from `c`, of a monomorphic type other than
     /// `formal` if fully defined, of type arguments no instantiation fits to those of `formal` (within the bounds
-    /// of its type parameters if `bounds`), or a conversion while `c`, a concrete class, is no
-    /// function type it may expand to.
+    /// of its type parameters if `bounds`), or a conversion: dotty's `valueTypeCandidateKind` tries
+    /// one only for a function type, and `c` is a class of `searched_class`, never a function.
     pub fn cannot_supply(&mut self, s: SymbolId, c: SymbolId, formal: TypeId, bounds: bool) -> bool {
         self.complete_declared(s);
         let info = self.u.info(s);
         let poly = matches!(self.u.ty(info), Type::Poly { .. });
         let (t, conversion) = self.implicit_result(s);
-        let flags = self.u.symbol(c).flags;
-        if conversion && !flags.has(TRAIT) && (!flags.has(ABSTRACT) || flags.has(FINAL)) {
+        if conversion {
             return true;
         }
         let mut parent = t;
