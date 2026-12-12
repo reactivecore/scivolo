@@ -103,6 +103,7 @@ impl<'a> Inlining<'a> {
             T::Inlined { call, bindings, expansion } => {
                 (T::Inlined { call: None, bindings, expansion }, call)
             }
+            T::ClassLiteral { tpe } => (T::ClassLiteral { tpe: self.map_type(m, tpe) }, None),
             tree => (tree, None),
         };
         let is_class_def =
