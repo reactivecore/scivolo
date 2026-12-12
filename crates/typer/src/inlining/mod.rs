@@ -86,7 +86,7 @@ pub use implicit_scopes::implicit_scopes_at;
 pub use local_implicits::{import_selectors, is_implicit_def};
 pub use macros::{
     AnnotationCall, Annotations, Answer, Expanded, MacroArg, MacroCall, MacroError, MacroRefusal, Macros,
-    ParkedRun, Quoted, Reports, SUSPENDED, Search,
+    ParkedRun, Question, Quoted, Reports, SUSPENDED, Search,
 };
 pub use purity::Purity;
 pub use quote_match::bound_types;

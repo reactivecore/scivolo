@@ -17,6 +17,9 @@ of the searches. dotty runs the macro once and has no limit.
   expansion's number). The typer answers the search, possibly running other macros meanwhile,
   and calls the expansion again with the answer and the handle; the runner lends the tables
   again and resumes the thread, whose `reflect` native asks the host again.
+- **Children**: `Symbol.children` of a sealed class without TASTy is a question of the same kind
+  (`Question::Children`): the typer completes the classes beside it as dotty's `children` does,
+  also while the unit is typed. A macro annotation reads the typed classes instead.
 - **State**: what belongs to one expansion (arguments, number, unsupported feature, failed
   modules, result cell) is one `Expansion`, moved into the parked run and back, so a nested
   expansion does not overwrite it. The parked runs form a stack, innermost last.

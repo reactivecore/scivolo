@@ -47,11 +47,11 @@ pub struct MacroCall {
     pub span: Span,
     /// The span of the outermost inline call expanded (dotty's `Position.ofMacroExpansion`).
     pub expansion: Span,
-    /// The implicit searches of earlier runs of the expansion, with their answers.
-    pub searched: Vec<(Search, Answer)>,
+    /// The questions of earlier runs of the expansion, with their answers.
+    pub searched: Vec<(Question, Answer)>,
     /// Whether it expands while the typer runs (dotty's `CompilationInfo.isWhileTyping`).
     pub while_typing: bool,
-    /// The run parked in the last search, which `searched` answers.
+    /// The run parked in the last question, which `searched` answers.
     pub parked: Option<ParkedRun>,
     /// Whether the parked run is given up rather than resumed.
     pub abandon: bool,
@@ -69,13 +69,23 @@ pub struct Search {
     pub locals: Vec<Vec<SymbolId>>,
 }
 
-/// The typer's answer to a macro's implicit search: the argument found, none fitting, or several
-/// fitting with none ranking above the others (dotty's `AmbiguousImplicits`).
-#[derive(Clone, Copy, PartialEq, Debug)]
+/// What a macro asks the typer between runs: an implicit search, or the children of a sealed
+/// class without TASTy, which dotty's `children` finds after completing the classes beside it.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Question {
+    Implicit(Search),
+    Children(SymbolId),
+}
+
+/// The typer's answer to a macro's question: of a search, the argument found, none fitting, or
+/// several fitting with none ranking above the others (dotty's `AmbiguousImplicits`); the
+/// children asked for.
+#[derive(Clone, PartialEq, Debug)]
 pub enum Answer {
     Found(TNodeId),
     Missing,
     Ambiguous,
+    Children(Vec<SymbolId>),
 }
 
 /// The call of `transform` of macro annotation `annotation`, a typed `new`, on `definition` and
@@ -147,12 +157,12 @@ pub enum MacroError {
     Reported(Reports),
     /// The macro threw `StopMacroExpansion` without reporting an error, with its warnings.
     Aborted(Reports),
-    /// The macro made a search `searched` lacks: its run parked in it, resumed with the answer,
-    /// or, if none parked, run again once the typer has made it (ADR 0156).
-    Search(Search, Option<ParkedRun>),
+    /// The macro asked a question `searched` lacks: its run parked in it, resumed with the answer,
+    /// or, if none parked, run again once the typer has answered it (ADR 0156).
+    Search(Question, Option<ParkedRun>),
 }
 
-/// A run of a macro parked in an implicit search, by the number of its expansion.
+/// A run of a macro parked in a question to the typer, by the number of its expansion.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct ParkedRun(pub u32);
 

@@ -8,20 +8,20 @@ use super::{Inlining, Unsupported};
 const MAX_SEARCHES: usize = 64;
 
 impl Inlining<'_> {
-    /// Runs the expansion of `call` until it returns, answering the implicit searches it makes;
-    /// `MacroError::Search` once a macro whose run cannot park (in the browser build, a search
-    /// off the macro's main thread) made `MAX_SEARCHES` of them. A search
-    /// the typer refuses refuses the expansion, its parked run given up.
+    /// Runs the expansion of `call` until it returns, answering the implicit searches and
+    /// questions of sealed children it makes; `MacroError::Search` once a macro whose run cannot
+    /// park (in the browser build, a search off the macro's main thread) made `MAX_SEARCHES` of
+    /// them. A question the typer refuses refuses the expansion, its parked run given up.
     pub fn run_macro(&mut self, call: &mut MacroCall) -> Result<Result<Expanded, MacroError>, Unsupported> {
         loop {
             let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
             match self.host.expand_macro(lent, call) {
-                Err(MacroError::Search(search, parked))
+                Err(MacroError::Search(asked, parked))
                     if parked.is_some() || call.searched.len() < MAX_SEARCHES =>
                 {
                     call.parked = parked;
-                    match self.answer(&search) {
-                        Ok(answer) => call.searched.push((search, answer)),
+                    match self.answer(&asked) {
+                        Ok(answer) => call.searched.push((asked, answer)),
                         Err(refused) => {
                             self.abandon(call);
                             return Err(refused);
