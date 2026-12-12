@@ -10,7 +10,7 @@ use names::nme;
 use syntax::ast::{NodeId, TName, Tree};
 use syntax::diag::Message;
 use tasty::tags::{FINAL, PRIVATE, PROTECTED};
-use tasty::{Kind, SymbolId, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// How dotty shows the class of the top-level definitions of the empty package.
 const TOP_LEVEL_OF_EMPTY: &str = "the top-level definitions in package <empty>";
@@ -86,7 +86,10 @@ impl Typer<'_> {
     /// `CannotBeAccessed` for `alts`, the members `name` of `prefix`, inaccessible in `ctx`.
     fn inaccessible_message(&mut self, alts: &[SymbolId], name: &str, prefix: TypeId, ctx: Ctx) -> Message {
         let widened = self.u.widen(prefix);
-        let site = self.u.class_symbol(widened);
+        let site = match *self.u.ty(widened) {
+            Type::Package(p) => Some(p),
+            _ => self.u.class_symbol(widened),
+        };
         let what_cannot = match alts {
             [] => format!("{name} cannot"),
             &[sym] if self.u.symbol(sym).owner == site => {
