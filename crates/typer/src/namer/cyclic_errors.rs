@@ -15,7 +15,7 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 const MAX_ALIASES: usize = 32;
 
 /// The end of a cyclic reference error without `-explain-cyclic` (dotty's `CyclicMsg.context`).
-pub const EXPLAIN_CYCLIC: &str = "\n\n Run with -explain-cyclic for more details.";
+const EXPLAIN_CYCLIC: &str = "\n\n Run with -explain-cyclic for more details.";
 
 impl Typer<'_> {
     /// Reports at `span` that the info of `denot`, `class C` or `type T`, is needed while it is

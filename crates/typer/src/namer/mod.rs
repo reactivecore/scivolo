@@ -43,7 +43,6 @@ mod param_infos;
 mod params;
 mod private_leaks;
 mod provisional;
-mod recursive_refs;
 pub(crate) mod replaced_members;
 mod scala2_parents;
 mod split_companions;

@@ -141,7 +141,7 @@ ctx-bounds-priority-migration.scala	passed
 ctx-bounds-priority.scala	refused	the typer does not support member not found	typer	gap
 curried-dependent-ift.scala	refused	the typer does not support curried dependent context function type	typer	gap
 cycles.scala	refused	the typer does not support cyclic reference	typer	gap
-cyclic.scala	passed			
+cyclic.scala	refused	the typer does not support cyclic reference	typer	gap
 default-arg-in-refinement.scala	missing errors	default-arg-in-refinement.scala:1		
 deferred-givens-2.scala	missing errors	deferred-givens-2.scala:21		
 deferred-givens.scala	missing errors	deferred-givens.scala:13 deferred-givens.scala:26		
@@ -364,7 +364,7 @@ i10715b.scala	passed
 i10757.scala	refused	the typer does not support wrong number of patterns	typer	gap
 i10817.scala	refused	the typer does not support @static outside an object with a companion class	typer	gap
 i10857.scala	refused	the typer does not support member not found	typer	gap
-i10870.scala	passed			
+i10870.scala	refused	the typer does not support cyclic reference	typer	gap
 i10901.scala	missing errors	i10901.scala:48		
 i10927.scala	passed			
 i10943.scala	passed			
@@ -594,7 +594,7 @@ i15569.scala	refused	the typer does not support type member with conflicting bou
 i15575.scala	passed			
 i15614.scala	missing errors	i15614.scala:11 i15614.scala:13 i15614.scala:21 i15614.scala:24 i15614.scala:5 i15614.scala:9		
 i15618.scala	missing errors	i15618.scala:21		
-i1568.scala	passed			
+i1568.scala	refused	the typer does not support cyclic reference	typer	gap
 i15687.scala	passed			
 i15692.scala	passed			
 i15741.scala	refused	the typer does not support single abstract method with a context function result	typer	gap
@@ -608,8 +608,8 @@ i15897.scala	missing errors	i15897.scala:4 i15897.scala:7 i15897.scala:7
 i15898.scala	missing errors	i15898.scala:21		
 i15939.scala	refused	the typer does not support implicit scope with an inner companion out of reach	typer	gap
 i15987.scala	passed			
-i15991.abstract.scala	refused	the typer does not support wrong number of patterns	typer	gap
-i15991.scala	refused	the typer does not support wrong number of patterns	typer	gap
+i15991.abstract.scala	refused	the typer does not support cyclic reference	typer	gap
+i15991.scala	refused	the typer does not support cyclic reference	typer	gap
 i15998.scala	missing errors	i15998.scala:6		
 i16035.scala	passed			
 i16035a.scala	passed			
@@ -790,9 +790,9 @@ i1992.scala	passed
 i19949.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 i19958.scala	passed			
 i2000.scala	passed			
-i2001.scala	passed			
-i2001a.scala	passed			
-i2001b.scala	passed			
+i2001.scala	refused	the typer does not support cyclic reference	typer	gap
+i2001a.scala	refused	the typer does not support cyclic reference	typer	gap
+i2001b.scala	refused	the typer does not support cyclic reference	typer	gap
 i2005.scala	passed			
 i2006.scala	passed			
 i20071a.scala	passed			

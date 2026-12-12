@@ -16,10 +16,13 @@ impl Typer<'_> {
         let (tree, ctx) = match self.syms.completions.get(&sym).copied() {
             Some(Completion::Pending { tree, ctx }) => (tree, ctx),
             Some(Completion::Completing(tree)) if !matches!(self.ast.tree(tree), Tree::TypeDef { .. }) => {
-                return self.report_recursive_reference(sym, tree);
+                self.unsupported(tree, "cyclic reference");
+                let error = self.u.intern_type(Type::Error);
+                return self.u.set_info(sym, error);
             }
             Some(Completion::Completing(tree)) if self.syms.checking.contains(&sym) => {
-                return self.unsupported_at(self.ast.span(tree), "cyclic reference");
+                self.unsupported(tree, "cyclic reference");
+                return;
             }
             _ if self.syms.incomplete.contains(&sym) => {
                 return self.unsupported_at(Span::NONE, "definition left incomplete by a failed unit");
@@ -32,7 +35,6 @@ impl Typer<'_> {
 
     fn complete_pending(&mut self, sym: SymbolId, tree: NodeId, ctx: Ctx) {
         self.syms.completions.insert(sym, Completion::Completing(tree));
-        self.syms.completing.push(sym);
         let object_val = self.is_module_val(sym);
         let import_path_objects = if object_val { None } else { self.scope_levels.path_objects.take() };
         let span = self.ast.span(tree);
@@ -85,7 +87,6 @@ impl Typer<'_> {
         self.avoid_private_leaks(sym, span);
         self.u.set_comparison_owner(outer);
         self.u.set_null_mode(outer_nulls);
-        self.syms.completing.pop();
         self.syms.completions.insert(sym, Completion::Done);
         if !object_val {
             self.scope_levels.path_objects = import_path_objects;
