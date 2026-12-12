@@ -7,33 +7,39 @@ use super::signatures::cooked;
 use crate::tags::SEALED;
 use classfile::ACC_ENUM;
 
-/// The children a Java class's class file gives it: its permitted subclasses by internal name or
-/// its enum constants, by field.
-enum JavaChildren {
-    Permitted(Vec<String>),
-    Constants(Vec<SymbolId>),
-    ConstantNames(Vec<String>),
+/// The children a Java class's class file gives it: its permitted subclasses by internal name,
+/// then its enum constants.
+struct JavaChildren {
+    permitted: Vec<String>,
+    constants: Constants,
+}
+
+/// The constants of a Java enum: its fields entered from its class file, or the names of the
+/// fields of its JDK class file.
+enum Constants {
+    Fields(Vec<SymbolId>),
+    Names(Vec<String>),
 }
 
 impl Universe {
     /// Lists the children of class `c` that its Java class file gives it, as dotty's `children`
     /// lists the `Child` annotations `ClassfileParser` adds: the classes of its
-    /// `PermittedSubclasses`, the last first, else the constants of a Java enum in the order of
+    /// `PermittedSubclasses`, the last first, then the constants of a Java enum in the order of
     /// their fields. The class file is the one `c` was entered from, else the JDK's of a `java.*`
     /// class of the library. `None` if it is neither sealed nor an enum; the name of a child not
     /// found as the error.
     pub fn java_children(&mut self, c: SymbolId) -> Option<Result<Vec<SymbolId>, String>> {
-        let children = self.java_children_of(c)?;
-        let resolved = match children {
-            JavaChildren::Permitted(names) => self.permitted_children(names),
-            JavaChildren::Constants(fields) => Ok(fields),
-            JavaChildren::ConstantNames(names) => {
-                let statics = self.companion_module(c).and_then(|m| self.module_class(m));
-                let Some(statics) = statics else { return Some(Err(self.full_name(c))) };
-                names.iter().map(|n| self.java_constant(statics, n).ok_or_else(|| n.clone())).collect()
-            }
+        let JavaChildren { permitted, constants } = self.java_children_of(c)?;
+        let constants = match constants {
+            Constants::Fields(fields) => Ok(fields),
+            Constants::Names(names) if names.is_empty() => Ok(Vec::new()),
+            Constants::Names(names) => self.jdk_constants(c, &names),
         };
-        Some(resolved)
+        let children = self.permitted_children(permitted).and_then(|mut children| {
+            children.extend(constants?);
+            Ok(children)
+        });
+        Some(children)
     }
 
     /// The children class file of `c` gives it, as `java_children` describes.
@@ -41,28 +47,36 @@ impl Universe {
         if !self.is_class(c) || self.is_module_class(c) {
             return None;
         }
-        if self.is_from_classfile(c) {
+        let children = if self.is_from_classfile(c) {
             if !self.symbol(c).flags.has(SEALED) {
                 return None;
             }
-            if let Some(names) = self.loaders.classfile_permitted.get(&c).cloned() {
-                return Some(JavaChildren::Permitted(names));
-            }
-            let statics = self.companion_module(c).and_then(|m| self.module_class(m))?;
-            let decls = self.decls(statics).ok()?;
-            let fields: Vec<SymbolId> =
-                decls.into_iter().filter(|d| self.loaders.classfile_enum_fields.contains(d)).collect();
-            return (!fields.is_empty()).then_some(JavaChildren::Constants(fields));
-        }
+            let permitted = self.loaders.classfile_permitted.get(&c).cloned().unwrap_or_default();
+            let statics = self.companion_module(c).and_then(|m| self.module_class(m));
+            let decls = statics.and_then(|s| self.decls(s).ok()).unwrap_or_default();
+            let fields = decls.into_iter().filter(|d| self.loaders.classfile_enum_fields.contains(d));
+            JavaChildren { permitted, constants: Constants::Fields(fields.collect()) }
+        } else {
+            let info = self.jdk_class_of(c)?;
+            let constants =
+                info.fields.iter().filter(|f| info.access & ACC_ENUM != 0 && f.access & ACC_ENUM != 0);
+            let names = constants.map(|f| f.name.clone()).collect();
+            JavaChildren { permitted: info.permitted.clone(), constants: Constants::Names(names) }
+        };
 
-        let info = self.jdk_class_of(c)?;
-        if !info.permitted.is_empty() {
-            return Some(JavaChildren::Permitted(info.permitted.clone()));
-        }
-        let constants = info.fields.iter().filter(|f| f.access & ACC_ENUM != 0);
-        let names: Vec<String> = constants.map(|f| f.name.clone()).collect();
-        let enum_class = info.access & ACC_ENUM != 0 && !names.is_empty();
-        enum_class.then_some(JavaChildren::ConstantNames(names))
+        let empty = match &children.constants {
+            Constants::Fields(fields) => fields.is_empty(),
+            Constants::Names(names) => names.is_empty(),
+        };
+        (!children.permitted.is_empty() || !empty).then_some(children)
+    }
+
+    /// The constants `names` of JDK enum `c`, as values of its object; the error names one not
+    /// found.
+    fn jdk_constants(&mut self, c: SymbolId, names: &[String]) -> Result<Vec<SymbolId>, String> {
+        let statics = self.companion_module(c).and_then(|m| self.module_class(m));
+        let Some(statics) = statics else { return Err(self.full_name(c)) };
+        names.iter().map(|n| self.java_constant(statics, n).ok_or_else(|| n.clone())).collect()
     }
 
     /// The classes of internal names `names`, a `PermittedSubclasses`, as dotty's `children` lists
@@ -70,6 +84,9 @@ impl Universe {
     /// their file, as dotty's `addChild` enters them. The error names a class not found, or the
     /// classes of Java sources in several files, whose order dotty takes from its compile order.
     fn permitted_children(&mut self, mut names: Vec<String>) -> Result<Vec<SymbolId>, String> {
+        if names.is_empty() {
+            return Ok(Vec::new());
+        }
         let sources = self.java_sources();
         let positions: Option<Vec<(usize, Vec<usize>)>> =
             names.iter().map(|n| sources.as_ref()?.position(n)).collect();
