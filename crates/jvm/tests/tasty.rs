@@ -101,7 +101,13 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("typeparamannotations", &["scala/probe/TgLengths", "scala/probe/TgGeneric"]),
     (
         "inlineaccessors",
-        &["scala/probe/Counter", "scala/probe/Counters", "scala/probe/Outer", "scala/probe/Derived"],
+        &[
+            "scala/probe/Counter",
+            "scala/probe/Counters",
+            "scala/probe/Outer",
+            "scala/probe/Derived",
+            "scala/probe/Steps",
+        ],
     ),
     ("constructors", &["scala/probe/Base", "scala/probe/Derived"]),
     ("beanproperties", &["scala/probe/Beans"]),
@@ -260,7 +266,8 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// value class over `Unit` and a method returning a type bounded by `Unit` are signed with result
 /// `BoxedUnit`, the class's `hashCode` calls its value's (unitvalueclasses.scala), and the
 /// companion object of an `@experimental` class, also a nested one, carries a copy of that
-/// annotation with its message (experimentalcompanions.scala).
+/// annotation with its message (experimentalcompanions.scala), and a trait's inline accessor of a
+/// default getter has dotty's derived name (`Steps` of inlineaccessors.scala).
 /// Needs a JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {
