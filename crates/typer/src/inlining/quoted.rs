@@ -97,7 +97,8 @@ impl Inlining<'_> {
         Ok(copy)
     }
 
-    /// The tree of expression `id`: a quote's built once, its holes' first.
+    /// The tree of expression `id`: a quote's built once, its holes' first, owned as `hole_owners` gives,
+    /// else as `Tree.changeOwner` did.
     fn quoted_tree(
         &mut self,
         cx: Context<'_>,
@@ -127,7 +128,8 @@ impl Inlining<'_> {
                 let mut failed = None;
                 let tree = self.copy(&mut m, *root, &mut |i, m, hole| {
                     let filled = *fills.get(&hole)?;
-                    let owner = owners.get(&hole).map(|o| m.syms.get(o).copied().unwrap_or(*o));
+                    let reowned = expanded.reowned.iter().find(|&&(h, _)| h == hole).map(|&(_, o)| o);
+                    let owner = owners.get(&hole).map(|o| m.syms.get(o).copied().unwrap_or(*o)).or(reowned);
                     let copy = i.with_quotes(cx, built, (m, owner), filled, Some(id)).unwrap_or_else(|e| {
                         failed.get_or_insert(e);
                         filled
