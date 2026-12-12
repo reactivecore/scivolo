@@ -7,6 +7,7 @@ use clap::Parser;
 use cli::Cli;
 use inputs::library_jars;
 use jvmgen::macro_vm::LazyVm;
+use jvmgen::processes::{self, Group};
 use jvmgen::{ClassBytes, javac, report};
 use lower::Isolated;
 use lower::driver::{self, Refused};
@@ -36,9 +37,19 @@ fn main() {
         scala2_report,
         print_timings,
         threads,
+        processes,
+        file_group,
         files,
         quirks,
     } = Cli::parse();
+    let to_jar = out.extension().is_some_and(|e| e == "jar");
+    let javac_runs = !no_javac && !tasty_only && files.iter().any(|f| javac::is_java(f));
+    let single = file_group.is_some() || to_jar || javac_runs || scala2_report || leave_out_refused;
+    let scala_files = files.iter().filter(|f| !javac::is_java(f)).count();
+    if let Some(count) = processes::count(processes, scala_files).filter(|_| !single) {
+        let failed = processes::fan_out(count, report.as_deref()).unwrap_or_else(|e| fail(&e));
+        std::process::exit(i32::from(failed));
+    }
     let quirks = quirks.quirks().unwrap_or_else(|e| fail(&e));
     let begun = Started::now();
     let cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).collect();
@@ -98,13 +109,15 @@ fn main() {
     };
     config.zinc = zinc_api;
     config.semanticdb = checked.semanticdb.is_some();
+    config.file_group = file_group;
+    let group = file_group.map(|g| Group::new(g, &sources));
     let backend = (lower::Backend::Jvm, &mut generate as &mut suspended::Backend<'_>);
     let compiled = suspended::compile(&mut open, &sources, (config, backend), &mut runner, (&out, threads));
     let jars = [&library[..], &cp].concat();
     let whole = compiled.is_err();
     let (Isolated { out: mut classes, refused, typings, diags, mut timings }, learned) =
         compiled.unwrap_or_else(|r| (driver::refused_whole(r), Default::default()));
-    let suspended::Learned { dependencies, semanticdb } = learned;
+    let suspended::Learned { mut dependencies, semanticdb } = learned;
     if let Some(release) = java_output_version {
         classes.iter_mut().for_each(|c| classfile::set_release(&mut c.bytes, release));
     }
@@ -112,8 +125,14 @@ fn main() {
     if !nowarn && !tasty_only {
         output::warn_case_collisions(&classes, &sources, &mut warnings);
     }
+    if let Some(group) = &group {
+        group.keep_classes(&mut classes, &mut dependencies);
+        group.keep_warnings(&mut warnings, &sources).unwrap_or_else(|e| fail(&e));
+    }
     let fatal = (checked.fatal && !warnings.items.is_empty()).then_some(lower::UNSUPPORTED_FATAL_WARNINGS);
     let accepted = refused.is_empty() && fatal.is_none();
+    let clash = javac::check_clashes(&java_sources, classes.iter().map(|c| c.name.as_str()));
+    let accepted = group.as_ref().map_or(accepted, |g| g.agree(accepted && clash.is_ok()));
     let written = if accepted || leave_out_refused { &classes[..] } else { &[] };
     if let Some(path) = &report {
         let warnings = &warnings.items;
@@ -128,13 +147,14 @@ fn main() {
     if whole {
         fail(&refused[0].refusal.one_line());
     }
-    javac::check_clashes(&java_sources, classes.iter().map(|c| c.name.as_str())).unwrap_or_else(|e| fail(&e));
+    clash.unwrap_or_else(|e| fail(&e));
     let mut entries = output::entries(written);
     let start = Started::now();
     if accepted || leave_out_refused {
         output::write(&out, &entries, (main_class.as_deref(), threads)).unwrap_or_else(|e| fail(&e));
         if let Some(settings) = &checked.semanticdb {
-            let left_out: Vec<&str> = refused.iter().flat_map(|r| r.file.split(", ")).collect();
+            let mut left_out: Vec<&str> = refused.iter().flat_map(|r| r.file.split(", ")).collect();
+            left_out.extend(group.iter().flat_map(|g| g.others(&sources)));
             let found = (semanticdb, &warnings);
             let written = typer::semanticdb::write(&sources, &left_out, found, settings, &out);
             written.unwrap_or_else(|e| fail(&e));
@@ -158,7 +178,9 @@ fn main() {
         timings.lines(begun.elapsed()).iter().for_each(|line| eprintln!("{line}"));
     }
     let run = Refused { refused: &refused, typings, leave_out_refused };
-    if driver::report(&run, fatal, (&warnings, &sources)).unwrap_or_else(|e| fail(&e)) {
+    let shown = driver::shown(&run, fatal, (&warnings, &sources)).unwrap_or_else(|e| fail(&e));
+    processes::print(&shown, group.as_ref());
+    if fatal.is_some() || !refused.is_empty() {
         std::process::exit(1);
     }
 }

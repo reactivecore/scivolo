@@ -124,6 +124,9 @@ java -cp "out:$SCIVOLO_HOME/lib/scala/scala-library-3.9.0.jar" hello   # Hello, 
 - `--cp` names jars and directories to compile against.
 - `.java` files among the inputs are compiled by `javac`.
 - `--threads` compiles on several threads.
+- `--processes 4` (experimental) compiles in four processes, each writing the classes of a
+  quarter of the sources; the others are typed without their method bodies. TASTy UUIDs then
+  depend on the split.
 - [examples/bootstrap-scala-compiler](examples/bootstrap-scala-compiler/README.md) builds the
   Scala 3 library and compiler from their sources, then compiles with the result.
 
@@ -176,6 +179,7 @@ addSbtPlugin("net.reactivecore" % "sbt-scivolo" % "0.3.2")
 scalaVersion := "3.9.0"
 scivoloHome := Some(file("/opt/scivolo-0.3.2-macos-arm64"))   // default: the environment's SCIVOLO_HOME
 ThisBuild / scivoloThreads := 8                                // threads of a compile; default: 4
+ThisBuild / scivoloProcesses := 4                              // experimental: processes of a compile; default: 1
 ```
 
 `sbt run` then prints `Hello, world!` with `hello.scala` in `src/main/scala`.

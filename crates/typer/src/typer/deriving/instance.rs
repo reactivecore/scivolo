@@ -28,7 +28,8 @@ struct TypeClass {
 
 impl Deriver {
     /// Makes the definition of the instance for type class tree `d`, as
-    /// `given derived$Eq: Eq[C] = Eq.derived` for `derives Eq`; `None`, reported, if `d` is no
+    /// `given derived$Eq: Eq[C] = Eq.derived` for `derives Eq`, its body `???` in a file whose
+    /// bodies are left out (ADR 0158); `None`, reported, if `d` is no
     /// class type, derived twice, or of a shape the class cannot be unified with.
     pub fn instance(&mut self, t: &mut Typer<'_>, d: NodeId) -> Option<DerivedInstance> {
         let typed = t.typed_type(d, self.ctx);
@@ -55,7 +56,10 @@ impl Deriver {
 
         let span = Span::at(t.ast.span(d).point()).to_synthetic();
         let instance = self.shape(t, d, tc.cls, span)?;
-        let (rhs, problem) = derived_rhs(t, d, &tc, span)?;
+        let (mut rhs, problem) = derived_rhs(t, d, &tc, span)?;
+        if t.files.stubbed.binary_search(&t.file_of(t.ast.span(d))).is_ok() {
+            rhs = crate::stubbed_bodies::stub_body(t.ast, t.names, span);
+        }
         let def = instance_def(t, &tc, &name, instance, rhs, span);
         Some(DerivedInstance { def, problem })
     }

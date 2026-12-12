@@ -21,16 +21,27 @@ pub struct Cache {
     dir: PathBuf,
 }
 
+/// Hashes the canonical path, size and time of `entry` into `h`.
+fn hash_entry(entry: &Path, h: &mut DefaultHasher) {
+    let meta = std::fs::metadata(entry).ok();
+    (entry.canonicalize().ok(), meta.as_ref().map(|m| (m.len(), m.modified().ok()))).hash(h);
+}
+
+/// Determines the part of the cache keys that the universe's jars `jars` and our build give.
+pub fn classpath_key(jars: &[PathBuf]) -> u64 {
+    let mut h = DefaultHasher::new();
+    (BUILD, SCALA, NATIVE).hash(&mut h);
+    jars.iter().for_each(|j| hash_entry(j, &mut h));
+    h.finish()
+}
+
 impl Cache {
-    /// Opens the entry of `jar` read in a universe over `jars`, keyed with their paths, sizes and
-    /// times and our build, and marks it used; prunes entries that went unused.
-    pub fn open(jar: &Path, jars: &[PathBuf]) -> Cache {
+    /// Opens the entry of `jar` read in a universe whose jars give `classpath_key`, keyed with
+    /// that, the jar's path, size and time, and marks it used; prunes entries that went unused.
+    pub fn open(jar: &Path, classpath_key: u64) -> Cache {
         let mut h = DefaultHasher::new();
-        (BUILD, SCALA, NATIVE).hash(&mut h);
-        for entry in std::iter::once(jar).chain(jars.iter().map(PathBuf::as_path)) {
-            let meta = std::fs::metadata(entry).ok();
-            (entry.canonicalize().ok(), meta.as_ref().map(|m| (m.len(), m.modified().ok()))).hash(&mut h);
-        }
+        classpath_key.hash(&mut h);
+        hash_entry(jar, &mut h);
         let root = cache_dir().join("tasty-nir");
         if cache::prune_due(&root) {
             cache::prune(&root, cache::UNUSED, cache::is_key);

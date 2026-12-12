@@ -15,6 +15,8 @@ pub struct SourceFiles {
     pub sources: Vec<(SourceFile, Offset)>,
     /// The index of the source file whose settings are in use.
     pub current: usize,
+    /// The files whose members' bodies are left out (`stubbed_bodies`), in increasing order.
+    pub stubbed: Vec<usize>,
 }
 
 impl SourceFiles {

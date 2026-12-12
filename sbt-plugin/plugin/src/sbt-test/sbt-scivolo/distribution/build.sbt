@@ -11,9 +11,10 @@ lazy val stampOption = Def.task {
 lazy val recordStamp = inputKey[Unit]("Writes the option --scivolo-stamp to target/stamp")
 recordStamp := IO.write(target.value / "stamp", stampOption.value)
 
-lazy val checkThreads = inputKey[Unit]("Checks that the option --scivolo-threads gives the argument")
-checkThreads := {
-  val expected = s"--scivolo-threads=${complete.Parsers.spaceDelimited("<threads>").parsed.head}"
+lazy val checkOption = inputKey[Unit]("Checks that the option --scivolo-NAME gives the value: NAME VALUE")
+checkOption := {
+  val Seq(name, value) = complete.Parsers.spaceDelimited("<name> <value>").parsed
+  val expected = s"--scivolo-$name=$value"
   val options  = (Compile / compile / scalacOptions).value
   assert(options.contains(expected), s"$expected missing from $options")
 }

@@ -113,8 +113,8 @@ pub trait Host {
     ) -> TNodeId;
     /// Reports error `msg` at `at` about inlined code at `inner`, which hides later ones there.
     fn inlined_error(&mut self, at: Span, inner: Span, msg: String);
-    /// Reports warning `msg` at `at`.
-    fn warning(&mut self, at: Span, msg: String);
+    /// Reports warning `msg` at `at`, of the expansion of the outermost inline call at `call`.
+    fn warning(&mut self, at: Span, msg: String, call: Span);
     /// Whether an error has been reported.
     fn has_errors(&self) -> bool;
     /// Determines the index of the file of the unit that `at` is in.
@@ -338,7 +338,7 @@ impl Inlining<'_> {
                     self.count_speculative_error();
                     self.host.error(at, msg);
                 }
-                Level::Warning => self.host.warning(at, msg),
+                Level::Warning => self.host.warning(at, msg, self.outermost_span),
             }
         }
     }

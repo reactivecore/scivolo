@@ -1,11 +1,13 @@
-//! The classes the class files name, by internal name.
+//! The classes the class files name, by internal name, and the source files of the unit's classes.
 
 use super::Gen;
+use syntax::source::Offset;
 use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
 impl Gen<'_, '_> {
-    /// Records the classes unit `root` defines by internal name.
+    /// Records the classes unit `root` defines by internal name, and where its top-level classes
+    /// are defined.
     pub fn collect_classes(&mut self, root: TNodeId) {
         let mut todo = vec![root];
         while let Some(t) = todo.pop() {
@@ -14,11 +16,34 @@ impl Gen<'_, '_> {
                 Tree::TypeDef { .. } if let Some(template) = self.l.tpd.class_template(t) => {
                     let c = self.l.tpd.sym(t).expect("a class definition's symbol");
                     self.classes.insert(self.class_name(c), Some(c));
+                    if self.original_top(c) == c {
+                        self.tops.insert(c, self.l.tpd.span(t).start());
+                    }
                     todo.extend(self.l.tpd.items(template.body));
                 }
                 _ => {}
             }
         }
+    }
+
+    /// The file name of the source of class `t`, as `source_index`.
+    pub fn source_name(&self, t: TNodeId) -> String {
+        let (file, _) = self.l.sources.locate(self.defined_at(t));
+        file.name.rsplit('/').next().unwrap_or_default().to_owned()
+    }
+
+    /// The index among the unit's files of the source of class `t`: the file of the top-level
+    /// class it is in or was lifted out of, also for a class of inlined code (dotty's compilation
+    /// unit).
+    pub fn source_index(&self, t: TNodeId) -> usize {
+        self.l.sources.index(self.defined_at(t))
+    }
+
+    /// The offset of the definition of the top-level class that class `t` is in or was lifted
+    /// out of, else of `t`.
+    fn defined_at(&self, t: TNodeId) -> Offset {
+        let top = self.l.tpd.sym(t).map(|c| self.original_top(c));
+        top.and_then(|c| self.tops.get(&c).copied()).unwrap_or_else(|| self.l.tpd.span(t).start())
     }
 
     /// The class of internal name `name`, if the unit defines it or the universe has it.

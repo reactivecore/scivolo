@@ -74,6 +74,7 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 | [0145](0145-library-well-known-symbols-from-its-sources.md) | Well-known symbols of the library | They come from its sources when it is compiled alone | |
 | [0147](0147-parallel-compilation-on-universe-forks.md) | Parallel compilation | Stages run on forks of the universe | |
 | [0155](0155-lambda-lifting-moves-in-steps.md) | Lambda lifting moves in steps | Towards `Constructors` one phase group per MR, behind the oracle | |
+| [0158](0158-file-groups-in-processes.md) | File groups in processes | Each process writes one group's output, the other files' bodies `???` | |
 
 ## Macros
 

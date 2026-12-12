@@ -107,22 +107,18 @@ pub struct Learned {
 /// in a directory of this process beside output `out`, emptied first and written on `threads`
 /// threads, on the class path of the universe and of the macro VM `runner`; that directory is
 /// removed afterwards. The timings of the runs add up, and so does what Zinc learns of them, as
-/// dotty's runs tell one callback.
+/// dotty's runs tell one callback. A run of a file group (ADR 0158) that suspends starts over
+/// with all bodies, as the earlier runs' classes would hold the other groups' left-out bodies.
 pub fn compile(
     open: &mut dyn FnMut(&[PathBuf]) -> Universe,
     sources: &[SourceFile],
-    (config, (backend, generate)): (Config, (lower::Backend, &mut Backend<'_>)),
+    (mut config, (backend, generate)): (Config, (lower::Backend, &mut Backend<'_>)),
     runner: &mut LazyVm,
     (out, threads): (&Path, usize),
 ) -> Result<(Isolated<Vec<ClassBytes>>, Learned), Refusal> {
-    let mut kept: Vec<SourceFile> = sources.iter().map(|s| lower::copied(s, false)).collect();
-    let mut done: Isolated<Vec<ClassBytes>> = Isolated {
-        out: Vec::new(),
-        diags: Default::default(),
-        refused: Vec::new(),
-        typings: 0,
-        timings: Default::default(),
-    };
+    let kept_all = || sources.iter().map(|s| lower::copied(s, false)).collect::<Vec<SourceFile>>();
+    let mut kept = kept_all();
+    let mut done: Isolated<Vec<ClassBytes>> = Isolated::default();
     let mut learned = Learned::default();
     let mut extra = Vec::new();
     let mut earlier = EarlierRuns::beside(out);
@@ -155,6 +151,10 @@ pub fn compile(
         if !suspended || !progress {
             break Ok(());
         }
+        if config.file_group.take().is_some() {
+            (kept, done, learned) = (kept_all(), Isolated::default(), Learned::default());
+            continue;
+        }
         let refused: Vec<&str> = done.refused.iter().flat_map(|r| r.file.split(", ")).collect();
         for (k, s) in kept.iter_mut().zip(sources) {
             if !refused.contains(&s.name.as_str()) {
@@ -166,6 +166,5 @@ pub fn compile(
             break Err(Refusal::new(e));
         }
     };
-    drop(earlier);
     outcome.map(|()| (done, learned))
 }

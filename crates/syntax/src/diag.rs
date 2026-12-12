@@ -5,8 +5,10 @@
 //! Errors and warnings, positioned at a point within a range of the source, or unpositioned.
 
 mod error_message_id;
+mod reported;
 
 pub use error_message_id::ErrorMessageId;
+pub use reported::{Pass, ReportedAt};
 
 use crate::source::Offset;
 
@@ -87,6 +89,9 @@ pub struct Diagnostic {
     pub phase: Phase,
     /// Whether it reports the error of a refusal of the typer, taken back with a failed trial.
     pub for_refusal: bool,
+    /// The pass over the unit's files and the file at which it was reported, if one of those
+    /// passes reported it.
+    pub reported: Option<ReportedAt>,
 }
 
 /// The phases of dotty in which its reporter receives diagnostics, in their order.
@@ -159,8 +164,20 @@ impl Diagnostics {
         incomplete: bool,
     ) {
         let Message { text: message, id } = m;
-        let (logged, phase, for_refusal) = ((start, end), Phase::Typer, false);
-        let d = Diagnostic { level, start, end, offset, message, id, incomplete, logged, phase, for_refusal };
+        let (logged, phase, for_refusal, reported) = ((start, end), Phase::Typer, false, None);
+        let d = Diagnostic {
+            level,
+            start,
+            end,
+            offset,
+            message,
+            id,
+            incomplete,
+            logged,
+            phase,
+            for_refusal,
+            reported,
+        };
         self.items.push(d);
     }
 

@@ -4,6 +4,7 @@
 //   compiler/src/dotty/tools/dotc/parsing/Scanners.scala
 //! What the compiler settings and language imports decide about syntax.
 
+mod file_group;
 mod migration;
 mod options;
 mod version;
@@ -11,6 +12,7 @@ mod warnings;
 
 use names::nme;
 
+pub use file_group::FileGroup;
 pub use migration::{Migration, Severity};
 pub use version::SourceVersion;
 pub use warnings::{Lints, Warnings};
@@ -127,6 +129,9 @@ pub struct Config {
     pub zinc: bool,
     /// The SemanticDB occurrences are extracted (dotty's `-Xsemanticdb`).
     pub semanticdb: bool,
+    /// The group of the unit's files this process compiles; the bodies of the other files'
+    /// members are left out where they cannot change this group's output (ADR 0158).
+    pub file_group: Option<FileGroup>,
     /// How many inline calls may expand one inside another (`-Xmax-inlines`).
     pub max_inlines: u32,
     /// `-Xcheck-macros`: the trees macros build are checked as dotty's `QuotesImpl` checks them.
@@ -158,6 +163,7 @@ impl Default for Config {
             rewrite: false,
             zinc: false,
             semanticdb: false,
+            file_group: None,
             max_inlines: MAX_INLINES,
             check_macros: false,
             check_trees: false,

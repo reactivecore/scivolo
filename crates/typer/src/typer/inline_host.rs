@@ -13,6 +13,7 @@ use crate::pickle::post_typer_annotations;
 use crate::tpd::{TNodeId, Tree as T};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use syntax::ast::Span;
+use syntax::diag::{Pass, ReportedAt};
 use tasty::tags::{INLINE, MACRO};
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
@@ -243,8 +244,11 @@ impl Host for Typer<'_> {
         self.inlined_error_at(at, inner, msg);
     }
 
-    fn warning(&mut self, at: Span, msg: String) {
+    fn warning(&mut self, at: Span, msg: String, call: Span) {
+        let from = self.diags.items.len();
         self.warning_at(at, msg);
+        let file = Typer::file_of(self, call);
+        self.diags.mark_reported(from, ReportedAt { pass: Pass::Inlining, file });
     }
 
     fn has_errors(&self) -> bool {

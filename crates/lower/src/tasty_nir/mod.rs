@@ -20,13 +20,13 @@ enum Source {
 }
 
 impl Source {
-    /// Opens `path`, a directory or a jar cached for universes over `jars`.
-    fn open(path: &Path, jars: &[PathBuf]) -> Option<Source> {
+    /// Opens `path`, a directory or a jar cached for universes whose jars give `classpath_key`.
+    fn open(path: &Path, classpath_key: u64) -> Option<Source> {
         if path.is_dir() {
             return Some(Source::Dir(path.to_owned()));
         }
         let zip = ZipArchive::new(File::open(path).ok()?).ok()?;
-        Some(Source::Jar { zip, cache: Cache::open(path, jars) })
+        Some(Source::Jar { zip, cache: Cache::open(path, classpath_key) })
     }
 
     /// Whether the source holds the file at `rel`.
@@ -129,8 +129,10 @@ impl TastyNir {
     /// whether it is a Java class file instead: that of `top`, a top-level class without TASTy.
     fn tasty_of(&mut self, top: &str) -> Option<(usize, String, bool)> {
         let (paths, jars) = (&self.source_paths, self.files.jars());
-        let sources =
-            self.sources.get_or_insert_with(|| paths.iter().filter_map(|p| Source::open(p, jars)).collect());
+        let sources = self.sources.get_or_insert_with(|| {
+            let key = cache::classpath_key(jars);
+            paths.iter().filter_map(|p| Source::open(p, key)).collect()
+        });
         let tasty = tasty_names(top).into_iter().find_map(|name| {
             let rel = format!("{}.tasty", name.replace('.', "/"));
             let at = sources.iter().position(|s| s.holds(&rel))?;

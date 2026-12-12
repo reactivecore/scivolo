@@ -14,6 +14,7 @@ use typer::tpd::TNodeId;
 
 /// The output of the files a unit accepts, its warnings, the refusals of the others, the
 /// number of times the unit was typed and the time of its stages over all typings.
+#[derive(Default)]
 pub struct Isolated<R> {
     pub out: R,
     pub diags: Diagnostics,
