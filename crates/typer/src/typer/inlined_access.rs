@@ -17,7 +17,6 @@ impl Typer<'_> {
     /// its private class, called outside `Test`. Accepts a type alias whose alias is accessible,
     /// a stable member of a constant type, a `@publicInBinary` term and an accessible inherited
     /// member of the same name (dotty's `InlineTyper.ensureAccessible`, `accessibleType`).
-    /// Refuses an inaccessible reference whose message it does not show.
     pub fn check_inlined_access(
         &mut self,
         sym: SymbolId,
@@ -29,9 +28,7 @@ impl Typer<'_> {
         if self.is_accessible_from(sym, Some(prefix), ctx) || self.inlined_access_allowed(sym, prefix, ctx) {
             return Ok(());
         }
-        let Some(message) = self.cannot_be_accessed_message(sym, prefix, ctx) else {
-            return Err(Refusal::gap("an inaccessible reference in inlined code"));
-        };
+        let message = self.cannot_be_accessed_message(sym, prefix, ctx);
         self.inlined_error_at(at, inner, message);
         Ok(())
     }

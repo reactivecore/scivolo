@@ -6,7 +6,6 @@
 
 use super::Typer;
 use super::not_found::path_to;
-use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
 use names::nme;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -35,25 +34,25 @@ impl Typer<'_> {
         self.u.sym_of(tycon).is_some_and(|s| matches!(self.u.symbol(s).kind, Kind::TypeParam | Kind::Type))
     }
 
-    /// Reports dotty's `NotClassType` for `new` `id` of `tpe` in `ctx`, a type parameter or
-    /// abstract type member whose upper bound is a class with a constructor: `new T` of `type T
-    /// <: B`; at the start of the constructor call.
-    pub fn check_new_of_abstract_type(&mut self, id: NodeId, tpe: TypeId, ctx: Ctx) {
+    /// Reports dotty's `NotClassType` for `new` `id` of `tpe`, a type parameter or abstract type
+    /// member whose upper bound is a class with a constructor: `new T` of `type T <: B`; at the
+    /// start of the constructor call.
+    pub fn check_new_of_abstract_type(&mut self, id: NodeId, tpe: TypeId) {
         let Some(c) = self.u.class_symbol(tpe) else { return };
         if self.class_members(c, nme::CONSTRUCTOR).is_empty() {
             return;
         }
         let shown = self.u.show_user(tpe);
-        let span = self.constructor_call(id, ctx).map_or(self.ast.span(id), |call| self.ast.span(call));
+        let span = self.constructor_call(id).map_or(self.ast.span(id), |call| self.ast.span(call));
         self.post_typer_error(span.start_pos(), super::errors::not_class_type(&shown));
     }
 
-    /// The outermost application of the constructor selected from `new` `id` in `ctx`: `new
-    /// T(1)(2)` for `new T`.
-    fn constructor_call(&mut self, id: NodeId, ctx: Ctx) -> Option<NodeId> {
-        let root = self.enclosing_definition(id, ctx)?;
+    /// The outermost application of the constructor selected from `new` `id`: `new T(1)(2)` for
+    /// `new T`.
+    fn constructor_call(&mut self, id: NodeId) -> Option<NodeId> {
         let mut path = Vec::new();
-        if !path_to(self.ast, root, id, &mut path) {
+        let mut roots = self.checked_code.map(|(r, _)| r).into_iter().chain([self.unit]);
+        if !roots.any(|r| path_to(self.ast, r, id, &mut path)) {
             return None;
         }
         let mut call = None;
@@ -67,16 +66,10 @@ impl Typer<'_> {
         call
     }
 
-    /// Dotty's error for selection `id` of the constructor of `qual_tpe`, which has none, in
-    /// `ctx`: `new T` of a type parameter `T` or of an abstract type member of `this`; `None`
-    /// for other types, a type parameter with bounds, or where the path to it is not certain.
-    pub fn no_constructor(&mut self, id: NodeId, qual_tpe: TypeId, ctx: Ctx) -> Option<TNodeId> {
-        if ctx.mode.is(Mode::PATTERN)
-            || self.u.symbol(ctx.owner).name == nme::CONSTRUCTOR
-            || !self.certain_path(id, ctx, false)
-        {
-            return None;
-        }
+    /// Reports dotty's error for selection `id` of the constructor of `qual_tpe`, which has none:
+    /// `new T` of a type parameter `T` or of an abstract type member of `this`; `None` for other
+    /// types and a type parameter with bounds.
+    pub fn no_constructor(&mut self, id: NodeId, qual_tpe: TypeId) -> Option<TNodeId> {
         let t = self.zonk(qual_tpe);
         let prefix = match *self.u.ty(t) {
             Type::Sym(prefix, _) => prefix,

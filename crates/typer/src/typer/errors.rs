@@ -268,10 +268,12 @@ pub fn private_constructor(class: &str, pre: &str, from: &str) -> Message {
     message(CannotBeAccessed, "Reference", false, text)
 }
 
-/// `CannotBeAccessed` for the member shown as `what`, selected from a path of the type shown as
-/// `pre` in the class shown as `from`, inaccessible for the reason `why`.
-pub fn cannot_be_accessed(what: &str, pre: &str, from: &str, why: &str) -> Message {
-    let text = format!("{what} cannot be accessed as a member of {pre} from {from}.{why}");
+/// `CannotBeAccessed` for the members that `what_cannot` names with its verb (`value x cannot`),
+/// selected from a path of the type shown as `pre` in the class shown as `from`, if any,
+/// inaccessible for the reasons `why`.
+pub fn cannot_be_accessed(what_cannot: &str, pre: &str, from: Option<&str>, why: &str) -> Message {
+    let from = from.map_or(String::new(), |f| format!(" from {f}"));
+    let text = format!("{what_cannot} be accessed as a member of {pre}{from}.{why}");
     message(CannotBeAccessed, "Reference", false, text)
 }
 

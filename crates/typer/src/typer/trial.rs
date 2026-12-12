@@ -2,7 +2,7 @@
 //! fails.
 
 use super::{Refusal, Typer, report::RefusalMark};
-use syntax::diag::Level;
+use syntax::diag::{ErrorMessageId, Level};
 
 /// The reports before a trial: the diagnostics and the refusal mark (dotty's `TyperState` of
 /// `tryEither`). An error fails the trial; a refusal that is no error's refuses it.
@@ -32,6 +32,13 @@ impl Trial {
     /// Tells whether the trial recorded a refusal or an error (`Typer::unsupported` changed).
     pub fn recorded(&self, t: &Typer<'_>) -> bool {
         t.unsupported != self.refusals.recorded
+    }
+
+    /// Tells whether the first error the trial reported is dotty's `code`.
+    pub fn first_error_is(&self, t: &Typer<'_>, code: ErrorMessageId) -> bool {
+        let reported = t.diags.items.get(self.diags..).unwrap_or_default();
+        let first = reported.iter().find(|d| d.level == Level::Error);
+        first.is_some_and(|d| d.id.is_some_and(|id| id.code == code))
     }
 
     /// Tells whether the trial recorded `what` first.

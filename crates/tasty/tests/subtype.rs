@@ -27,6 +27,25 @@ fn subtyping_matches_dotc() {
     assert!(wrong.is_empty(), "{} of {total} pairs differ", wrong.len());
 }
 
+/// A value `y: Int | Null` is no `Int`: its base type as `Int` does not exist, as `Null` is not
+/// below `Int`; `s: String | Null` is a `String` (dotc, tests/neg/null-anyval.scala).
+#[test]
+fn references_to_nullable_unions_of_value_classes_are_no_values_of_the_class() {
+    let Some(mut u) = universe() else { return };
+    let root = u.root();
+    for (union, class, expected) in [
+        ("scala.Int | scala.Null", "scala.Int", false),
+        ("scala.Null | scala.Long", "scala.Long", false),
+        ("java.lang.String | scala.Null", "java.lang.String", true),
+        ("scala.Null | java.lang.String", "java.lang.String", true),
+    ] {
+        let (union_type, class_type) = (parse(&mut u, union), parse(&mut u, class));
+        let y = define(&mut u, "y", Kind::Val, root, union_type);
+        let y_ref = u.intern_type(Type::Sym(None, y));
+        assert_eq!(u.is_subtype(y_ref, class_type), expected, "(y: {union}) <: {class}");
+    }
+}
+
 #[test]
 fn unions_of_singletons_compare_by_atoms() {
     let Some(mut u) = universe() else { return };

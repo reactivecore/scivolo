@@ -91,7 +91,8 @@ fn a_package_private_jdk_constructor_is_inaccessible_elsewhere() {
     let run = compiled("jdkconstructor", &[], code);
     assert!(!run.status.success());
     let stderr = String::from_utf8_lossy(&run.stderr);
-    assert!(stderr.contains("inaccessible member"), "{stderr}");
+    let why = "private[reflect] constructor Parameter can only be accessed from package java.lang.reflect in package java.lang.";
+    assert!(stderr.contains(why), "{stderr}");
 }
 
 #[test]

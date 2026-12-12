@@ -1,16 +1,13 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/reporting/messages.scala
-//! Selections of a member the qualifier's type lacks (dotty's `NotAMember`), reported where
-//! dotty finds no member, conversion or extension either and adds no addendum but the one for
-//! `Dynamic`.
+//! Selections of a member the qualifier's type lacks (dotty's `NotAMember`, E008), reported once
+//! neither a conversion nor an extension gives it.
 
 use super::Typer;
-use super::not_found::{path_to, uncertain_edge};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
-use syntax::ast::tree::NumberKind;
-use syntax::ast::{Attrs, NodeId, TName, Tree};
+use syntax::ast::{NodeId, TName};
 use tasty::tags::OBJECT;
 use tasty::{SymbolId, Type, TypeId};
 
@@ -22,8 +19,18 @@ pub const MEMBER_NOT_FOUND: &str = "member not found";
 const DYNAMIC_ADDENDUM: &str = "\npossible cause: maybe a wrong Dynamic method signature?";
 
 impl Typer<'_> {
-    /// `not_a_member`, else refused as a missing member.
+    /// Reports `NotAMember` for selection `id` of `name` from `qual` in `ctx`, which neither the
+    /// type of `qual` nor a conversion or extension gives (dotty's `typedSelect` once
+    /// `tryExtensionOrConversion` failed): `List((1, 2)).x`. A member of a package hidden from the
+    /// JVM's class path, `new T` of a type parameter and a `Dynamic` qualifier without
+    /// `selectDynamic` get dotty's text for them. Refuses a selection in a pattern or an
+    /// extractor, which an alias may still type, from a type, from a
+    /// `Selectable`, a tuple, `Nothing` or `Null`, from a type that is no class type, and after
+    /// a refusal (`after_refusal`).
     pub fn member_not_found(&mut self, id: NodeId, qual: TNodeId, name: TName, ctx: Ctx) -> TNodeId {
+        if self.after_refusal() {
+            return self.unsupported(id, MEMBER_NOT_FOUND);
+        }
         if let Some(site) = self.hidden_package_site(qual, name) {
             let text = self.text(name.name).to_owned();
             return self.error(id, super::errors::not_a_member(&text, false, &site, ""));
@@ -36,8 +43,7 @@ impl Typer<'_> {
 
     /// `NotAMember` with dotty's addendum for a `Dynamic` qualifier, for selection `id` of term
     /// `name` from `qual`, whose type derives from `Dynamic`: `new Foo().baz` where `class Foo
-    /// extends Dynamic` lacks `selectDynamic`; the selection of `selectDynamic` stands for
-    /// `.baz`. `None` where the path to the selection written is not certain.
+    /// extends Dynamic` lacks `selectDynamic`; the selection of `selectDynamic` stands for `.baz`.
     fn dynamic_not_a_member(&mut self, id: NodeId, qual: TNodeId, name: TName, ctx: Ctx) -> Option<TNodeId> {
         if name.is_type
             || ctx.mode.is(Mode::PATTERN)
@@ -46,15 +52,14 @@ impl Typer<'_> {
         {
             return None;
         }
-        let origin = self.dynamic.origins.get(&id).copied().unwrap_or(id);
-        if !matches!(self.ast.tree(origin), Tree::Select { .. }) || !self.certain_path(origin, ctx, true) {
-            return None;
-        }
 
         let qual_tpe = self.tpd.tpe(qual);
         let qual_tpe = self.widen_if_unstable(qual_tpe);
-        let (class, site) = self.class_site(qual_tpe)?;
-        let shown = self.site_shown(class, site)?;
+        let qual_tpe = self.zonk(qual_tpe);
+        let site = self.u.widen(qual_tpe);
+        let dealiased = self.u.dealias(site);
+        let class = self.types().direct_class(dealiased)?;
+        let shown = self.site_shown(class, site);
         let text = self.text(name.name).to_owned();
         Some(self.error(id, super::errors::not_a_member(&text, false, &shown, DYNAMIC_ADDENDUM)))
     }
@@ -68,9 +73,10 @@ impl Typer<'_> {
     }
 
     /// `NotAMember` for selection `id` of `name` from term `qual` in `ctx`, whose type has no
-    /// such member, an error tree; `None` where dotty may still find, convert or
-    /// extend it, words the message otherwise, or types trees that typing skips after the error.
-    pub fn not_a_member(&mut self, id: NodeId, qual: TNodeId, name: TName, ctx: Ctx) -> Option<TNodeId> {
+    /// such member, an error tree, with dotty's "did you mean" hint where it is known; `None`
+    /// for the qualifiers `member_not_found` refuses. In the code of `typeCheckErrors`, the
+    /// messages are not listed where the hint is not known or dotty may suggest an import.
+    fn not_a_member(&mut self, id: NodeId, qual: TNodeId, name: TName, ctx: Ctx) -> Option<TNodeId> {
         let this = matches!(self.tpd.tree(qual), T::This { .. });
         let type_qual = !this && self.tpd.sym(qual).is_some_and(|q| self.u.is_type_symbol(q))
             || matches!(
@@ -81,92 +87,38 @@ impl Typer<'_> {
                     | T::RefinedTypeTree { .. }
                     | T::ByNameTypeTree { .. }
             );
-        if type_qual {
+        if type_qual || ctx.mode.is(Mode::PATTERN) || ctx.mode.is(Mode::EXTRACTOR) {
             return None;
         }
         let qual_tpe = self.tpd.tpe(qual);
         let qual_tpe = self.widen_if_unstable(qual_tpe);
         let text = self.text(name.name).to_owned();
         if text == nme::CONSTRUCTOR {
-            return self.no_constructor(id, qual_tpe, ctx);
+            return self.no_constructor(id, qual_tpe);
         }
-        let plain = text.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
-            && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
-            && text.chars().any(|c| c != '_')
-            && !text.ends_with('$');
-        if !plain
-            || matches!(&*text, nme::VALUES | nme::VALUE_OF)
-            || !matches!(self.ast.tree(id), Tree::Select { .. })
-            || self.ast.attrs(id).contains(Attrs::MULTI_LINE_INFIX)
-            || ctx.mode.is(Mode::PATTERN)
-            || self.u.symbol(ctx.owner).name == nme::CONSTRUCTOR
-            || !self.certain_path(id, ctx, false)
-        {
-            return None;
-        }
-        let (class, site) = self.member_site(qual_tpe)?;
-        let checked = self.in_checked_code(id);
-        let suggested = !name.is_type && self.may_supply((class, site), &text, ctx);
-        if suggested && (!checked || self.may_extend_or_view((class, site), &text, None, ctx)) {
-            return None;
-        }
+
+        let (class, site) = self.unshown_member_site(qual_tpe)?;
         let path = self.zonk(qual_tpe);
-        let (hint, shown) =
-            (self.member_hint(class, path, &text, name.is_type, ctx), self.site_shown(class, site));
-        if let (false, Some(hint), Some(shown)) = (suggested, &hint, &shown) {
-            return Some(self.error(id, super::errors::not_a_member(&text, name.is_type, shown, hint)));
+        let hint = self.member_hint(class, path, &text, name.is_type, ctx);
+        let shown = self.site_shown(class, site);
+        let missing = text.strip_suffix('$').unwrap_or(&text);
+        let message =
+            super::errors::not_a_member(missing, name.is_type, &shown, hint.as_deref().unwrap_or(""));
+        let error = self.error(id, message);
+        if self.in_checked_code(id)
+            && (hint.is_none() || !name.is_type && self.may_supply((class, site), &text, ctx))
+        {
+            self.unlisted_messages();
         }
-        if !checked {
-            return None;
-        }
-        let shown = self.u.show_user(site);
-        let error = self.error(id, super::errors::not_a_member(&text, name.is_type, &shown, ""));
-        self.unlisted_messages();
         Some(error)
     }
 
     /// Shows the type of a qualifier of class `class`, `site`, as dotty's `NotAMember` does.
-    fn site_shown(&mut self, class: SymbolId, site: TypeId) -> Option<String> {
-        Some(match self.u.symbol(class).flags.has(OBJECT) {
-            true => format!("object {}", self.u.show_user(site).strip_suffix(".type")?),
-            false => self.u.show_user(site),
-        })
-    }
-
-    /// Whether the trees from the outermost definition enclosing `id` down to it are typed as
-    /// dotty types them, function parts of applications to literals included; in the code of
-    /// `typeChecks`, from its root. For a `dynamic` call, also applications to literals passed
-    /// by name and the left-hand sides of assignments of literals.
-    pub fn certain_path(&mut self, id: NodeId, ctx: Ctx, dynamic: bool) -> bool {
-        let root = match self.checked_code {
-            Some((root, _)) if self.in_checked_code(id) => Some(root),
-            _ => self.enclosing_definition(id, ctx),
-        };
-        let Some(root) = root else { return false };
-        let mut path = Vec::new();
-        if !path_to(self.ast, root, id, &mut path) {
-            return false;
-        }
-        path.windows(2).all(|w| match *self.ast.tree(w[0]) {
-            Tree::Apply { fun, args } if fun == w[1] => {
-                self.ast.items(args).iter().all(|&a| match self.ast.tree(a) {
-                    Tree::NamedArg { arg, .. } if dynamic => self.is_literal(*arg),
-                    _ => self.is_literal(a),
-                })
-            }
-            Tree::Assign { lhs, rhs } if dynamic && lhs == w[1] => self.is_literal(rhs),
-            _ => !uncertain_edge(self.ast, w),
-        })
-    }
-
-    /// Whether `t` is a literal, a decimal number one of at most nine digits.
-    fn is_literal(&self, t: NodeId) -> bool {
-        match self.ast.tree(t) {
-            Tree::Literal { .. } => true,
-            Tree::Number { digits, kind: NumberKind::Whole(10) } => {
-                digits.len() <= 9 && digits.bytes().all(|b| b.is_ascii_digit())
-            }
-            _ => false,
+    fn site_shown(&mut self, class: SymbolId, site: TypeId) -> String {
+        let shown = self.u.show_user(site);
+        match self.u.symbol(class).flags.has(OBJECT) {
+            true => shown.strip_suffix(".type").map_or_else(|| shown.clone(), |o| format!("object {o}")),
+            false => shown,
         }
     }
 }

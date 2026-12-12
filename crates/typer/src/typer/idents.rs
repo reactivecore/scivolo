@@ -80,13 +80,7 @@ impl Typer<'_> {
                 if let Some(t) = self.unresolved_term(id, name, ctx) {
                     return t;
                 }
-                return match self.not_found(id, name, ctx) {
-                    Some(error) => error,
-                    None => match self.unbound_in_checked_code(id, name, ctx) {
-                        Some(error) => error,
-                        None => self.unsupported_text(id, format!("unresolved name {text}")),
-                    },
-                };
+                return self.not_found(id, name, ctx);
             }
             Err(CONSTRUCTOR_PROXY) if matches!(pt, Pt::Fun(_) | Pt::PolyFun(_)) => {
                 return self.proxy_ident(id, name, pt, ctx);

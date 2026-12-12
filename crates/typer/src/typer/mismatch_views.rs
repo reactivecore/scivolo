@@ -9,10 +9,6 @@ use super::implicits::Goal;
 use crate::ctx::Ctx;
 use tasty::{SymbolId, Type, TypeId, TypeVars};
 
-/// The classes an expected type may not be for dotty to search a conversion.
-const UNSPECIFIC: [&str; 5] =
-    ["scala.Any", "scala.AnyVal", "scala.Matchable", "java.lang.Object", "scala.Unit"];
-
 impl Typer<'_> {
     /// Tells whether no case of a match is being typed, where GADT bounds the typer may lack
     /// could make more types conform.
@@ -46,37 +42,28 @@ impl Typer<'_> {
         }
     }
 
-    /// Determines the class of class type `pt`, or outside the cases of a match the classes `pt`
-    /// is made of (`target_classes`); `None` where it is made of other types.
-    pub fn pt_classes(&mut self, pt: TypeId) -> Option<Vec<SymbolId>> {
-        let pt = self.u.dealias(pt);
-        if let Some(c) = self.types().direct_class(pt) {
-            return Some(vec![c]);
-        }
-        if !self.outside_cases() {
-            return None;
-        }
-        let mut targets = Vec::new();
-        self.types().target_classes(pt, &mut targets).then_some(targets)
-    }
-
-    /// Tells whether dotty searches no conversion from `widened` to `pt` (dotty's
-    /// `isUnderspecified`, `TooUnspecific`), or the expected type has a special adaptation; a
-    /// match alias application that does not reduce, if `stuck_pt`, is specific.
-    pub fn unspecific(&mut self, widened: TypeId, pt: TypeId, stuck_pt: bool) -> bool {
+    /// Tells whether dotty searches no conversion from `widened` to `pt` (`TooUnspecific`): `pt`
+    /// is `AnyRef` or `AnyVal`, or, but for `| Null`, `Any` or `AnyRef`, or `widened` is `Null`
+    /// or `Nothing` (dotty's `adaptToSubType` and `isUnderspecified`).
+    pub fn too_unspecific(&mut self, widened: TypeId, pt: TypeId) -> bool {
         let b = self.u.defn();
-        let Some(from) = self.found_classes(widened) else { return true };
-        if from.iter().any(|&c| c == b.null || c == b.nothing) {
+        if matches!(self.u.class_symbol(widened), Some(c) if c == b.null || c == b.nothing) {
             return true;
         }
-        if stuck_pt {
-            return false;
+        let pt = self.u.dealias(pt);
+        let class = self.types().direct_class(pt);
+        if class.is_some_and(|c| c == b.any_ref || c == b.object || Some(c) == b.any_val) {
+            return true;
         }
-        let Some(targets) = self.pt_classes(pt) else { return true };
-        targets.into_iter().any(|to| {
-            let full = self.u.full_name(to);
-            UNSPECIFIC.contains(&&*full) || full.starts_with("scala.ContextFunction")
-        })
+        let Type::Or(l, r, _) = *self.u.ty(pt) else { return false };
+        let null = |t: &mut Self, x: TypeId| t.types().direct_class(x) == Some(b.null);
+        let other = match (null(self, l), null(self, r)) {
+            (false, true) => self.u.dealias(l),
+            (true, false) => self.u.dealias(r),
+            _ => return false,
+        };
+        let class = self.types().direct_class(other);
+        class.is_some_and(|c| c == b.any || c == b.any_ref || c == b.object)
     }
 
     /// Tells whether an implicit in the unit, the implicit scope of `from` or `to`, or an object

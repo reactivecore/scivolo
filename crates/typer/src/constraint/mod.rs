@@ -92,6 +92,12 @@ impl Constraint {
         std::mem::take(&mut self.exhausted)
     }
 
+    /// Tells whether a check failed for being nested too deeply or one of too many since the last
+    /// `take_exhausted`.
+    pub fn is_exhausted(&self) -> bool {
+        self.exhausted
+    }
+
     /// A fresh variable without bounds, of any kind until it gets an upper bound other than `Any`.
     pub fn fresh(&mut self, u: &mut Universe) -> TypeId {
         let at = At { born: u.next_symbol(), nesting: self.nesting };

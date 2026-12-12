@@ -14,7 +14,8 @@ use tasty::{Binding, Kind, SymbolId, Type, TypeId};
 /// How an implicit converts a tree.
 #[derive(Clone, Copy, PartialEq)]
 pub enum ViewKind {
-    /// A method applied to the tree, as `implicit def toBig(i: Int): BigInt`.
+    /// A method applied to the tree after its leading implicit clauses, as `implicit def toBig(i:
+    /// Int): BigInt` or `implicit class Ops(using Foo)(x: Any)`.
     Method,
     /// A value whose `apply` is applied to the tree, as `given Conversion[Int, BigInt]`.
     Value,
@@ -177,7 +178,7 @@ pub fn opaque_no_view(t: &mut Typer<'_>, v: TypeId) -> bool {
 }
 
 /// The type of the value candidate `c` gives after its type and implicit parameters, or the
-/// number of parameters of its first explicit clause.
+/// number of parameters of its first explicit clause, also one after leading implicit clauses.
 fn candidate_value(t: &mut Typer<'_>, c: Candidate) -> Result<TypeId, usize> {
     t.complete(c.sym);
     let tpe = t.ref_type(c.prefix, c.sym);
@@ -189,7 +190,8 @@ fn candidate_value(t: &mut Typer<'_>, c: Candidate) -> Result<TypeId, usize> {
     let value = t.strip_implicit(info);
     match *t.u.ty(value) {
         Type::ByName(r) => Ok(r),
-        Type::Method { .. } | Type::Poly { .. } => Err(0),
+        Type::Method { .. } => Err(t.u.method(value).map_or(0, |m| m.params.len())),
+        Type::Poly { .. } => Err(0),
         _ => Ok(value),
     }
 }
