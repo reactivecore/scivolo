@@ -430,6 +430,23 @@ object Main:
 /// Compiles `lib_code` into `dir`/lib, then the other `sources` (name and code) against it into
 /// `dir`/out, and runs `app.Main`; its output, or none without `java`.
 fn run_against_lib(dir: &Path, lib_code: &str, sources: &[(&str, &str)]) -> Option<String> {
+    let run = compile_against_lib(dir, lib_code, sources);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: not run");
+        return None;
+    }
+    let (lib, out) = (dir.join("lib"), dir.join("out"));
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), lib.display(), library.display());
+    let run = Command::new("java").args(["-cp", &classpath, "app.Main"]).output().expect("java");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    Some(String::from_utf8_lossy(&run.stdout).into_owned())
+}
+
+/// Compiles `lib_code` into `dir`/lib, then the other `sources` (name and code) against it into
+/// `dir`/out; the second compile's outcome.
+fn compile_against_lib(dir: &Path, lib_code: &str, sources: &[(&str, &str)]) -> Output {
     let _ = std::fs::remove_dir_all(dir);
     std::fs::create_dir_all(dir).expect("a test directory");
     let lib_file = dir.join("Lib.scala");
@@ -442,17 +459,7 @@ fn run_against_lib(dir: &Path, lib_code: &str, sources: &[(&str, &str)]) -> Opti
     let (lib, out) = (dir.join("lib"), dir.join("out"));
     let run = compile_with(&["--no-javac"], &lib, &[lib_file.to_str().expect("a path")]);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    let run = compile_with(&["--no-javac", "--cp", lib.to_str().expect("a path")], &out, &files);
-    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    if Command::new("java").arg("-version").output().is_err() {
-        eprintln!("no java on the PATH: not run");
-        return None;
-    }
-    let library = root().join("ref/libs/scala-library-3.9.0.jar");
-    let classpath = format!("{}:{}:{}", out.display(), lib.display(), library.display());
-    let run = Command::new("java").args(["-cp", &classpath, "app.Main"]).output().expect("java");
-    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    Some(String::from_utf8_lossy(&run.stdout).into_owned())
+    compile_with(&["--no-javac", "--cp", lib.to_str().expect("a path")], &out, &files)
 }
 
 /// A class path macro counting its expansions, called in a file of the first run and in one it
@@ -514,6 +521,48 @@ object Main:
     let sources = [("A.scala", a), ("B.scala", b), ("Main.scala", main)];
     let Some(out) = run_against_lib(&dir, COUNTING_LIB, &sources) else { return };
     assert_eq!(out, "(1,20,10)\n");
+}
+
+/// A class path macro reading an `@static` value, which its companion class's static initializer
+/// sets, called in each of three runs of suspended files: dotty's new macro class loader of the
+/// third run sets it again and prints `(101,101,20,10)`; the macro VM, which runs no static
+/// initializer again, refuses the third run.
+#[test]
+fn third_runs_after_static_initializers_of_the_class_path_are_refused() {
+    let lib = "package lib
+import scala.quoted.*
+import scala.annotation.static
+class Lib
+object Lib:
+  @static val base: Int = 100
+  var n = 0
+  inline def one: Int = ${ oneImpl }
+  def oneImpl(using Quotes): Expr[Int] = { n += 1; Expr(base + n) }
+";
+    let a = "package app
+import scala.quoted.*
+object A:
+  val fromLib: Int = lib.Lib.one
+  inline def ma: Int = ${ maImpl }
+  def maImpl(using Quotes): Expr[Int] = Expr(10)
+";
+    let b = "package app
+import scala.quoted.*
+object B:
+  val fromA: Int = A.ma
+  inline def mb: Int = ${ mbImpl }
+  def mbImpl(using Quotes): Expr[Int] = Expr(20)
+";
+    let main = "package app
+object Main:
+  def main(args: Array[String]): Unit = println((A.fromLib, lib.Lib.one, B.mb, B.fromA))
+";
+    let dir = root().join("tmp/jvm-test/samerunmacro-third-static");
+    let run = compile_against_lib(&dir, lib, &[("A.scala", a), ("B.scala", b), ("Main.scala", main)]);
+    assert!(!run.status.success());
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(stderr.contains("a third run of suspended files after the macro VM linked"), "{stderr}");
+    assert!(stderr.contains("lib.Lib"), "{stderr}");
 }
 
 /// A `transparent inline given` expanding a macro of the run, found by `summon` in another file:
