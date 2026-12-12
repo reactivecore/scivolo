@@ -822,12 +822,28 @@ fn type_lambda_params_read_from_tasty_are_not_captured_by_name() {
 
 /// The refinement `{ type F[K] = List[K] }` of a parameter of tests/jvm/tastylib/hkrefinement/lib.scala,
 /// read from its TASTy, is pickled in the caller's TASTy with the structural variances dotty gives a
-/// type lambda tree over an alias (#899): dotty prints the same.
+/// type lambda tree over an alias (#899): dotty prints the same. The inferred type
+/// `{ type G[X] <: Seq[X] }` of `Use.w` is pickled as dotty's: bounds over a type lambda with its
+/// declared variance, not a type lambda over bounds.
 #[test]
 fn alias_type_lambdas_read_from_tasty_are_pickled() {
+    use tasty::tags::{REFINEDtype, STABLE, TYPEBOUNDS, TYPELAMBDAtype};
     if let Some(out) = lib_and_use_output("hkrefinement") {
         assert_eq!(out, "7\n");
     }
+    let bytes = std::fs::read(root().join("tmp/jvm-test/hkrefinement/use/Use.tasty")).expect("Use.tasty");
+    let file = tasty::Tasty::parse(&bytes).expect("a TASTy file");
+    let ast = tasty::Ast::parse(file.section("ASTs").expect("ASTs").bytes).expect("trees");
+    let infos: Vec<_> = (ast.nodes())
+        .filter(|&(id, _)| ast.tag(id) == REFINEDtype)
+        .filter_map(|(id, _)| ast.kids(id).last().map(|&k| ast.deref(k)))
+        .collect();
+    assert!(infos.iter().all(|&i| ast.tag(i) != TYPELAMBDAtype), "a refinement's info is a type lambda");
+    let invariant = |&i: &tasty::NodeId| {
+        let kids = ast.kids(i);
+        ast.tag(i) == TYPEBOUNDS && kids.last().is_some_and(|&k| ast.tag(k) == STABLE)
+    };
+    assert!(infos.iter().any(invariant), "no bounds of `G` with its variance");
 }
 
 /// The classes of tests/jvm/tastylib/hkoverride/use.scala implement the methods with

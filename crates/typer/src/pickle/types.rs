@@ -64,6 +64,7 @@ impl TreePickler<'_> {
                 let name = Name::utf8(p.u.name(name));
                 p.name(&name);
                 p.ty(parent, false)?;
+                let info = p.bounds_from_params(info);
                 p.ty(info, true)
             }),
             Type::Rec(binder, parent) => {
