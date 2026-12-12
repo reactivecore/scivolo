@@ -770,6 +770,26 @@ fn type_lambda_bounds_read_from_tasty_conform_to_their_constructor() {
     }
 }
 
+/// The type lambda bound `M[K, V] <: Map[K, V]` of `keyMapW` of
+/// tests/jvm/tastylib/hkboundnames/lib.scala, read from its TASTy, keeps its own `K` and `V`
+/// apart from the method's, so the implicit search picks `keyMapW` (#892): dotty prints the same.
+#[test]
+fn type_lambda_params_read_from_tasty_are_not_captured_by_name() {
+    if let Some(out) = lib_and_use_output("hkboundnames") {
+        assert_eq!(out, "{\"1\":\"one\"}\n{\"2\":\"two\"}\n{\"3\":\"three\"}\nList(4)\n");
+    }
+}
+
+/// The classes of tests/jvm/tastylib/hkoverride/use.scala implement the methods with
+/// higher-kinded type parameters bounded by type lambdas of its lib.scala, read from its TASTy,
+/// as their erased signatures agree: dotty prints the same.
+#[test]
+fn methods_with_bounded_higher_kinded_params_read_from_tasty_are_implemented() {
+    if let Some(out) = lib_and_use_output("hkoverride") {
+        assert_eq!(out, "1\n2\n3\n");
+    }
+}
+
 /// Assignments to abstract `var`s of tests/jvm/tastylib/abstractvars/lib.scala, read from its
 /// TASTy, call their setters: dotty prints the same (#426).
 #[test]

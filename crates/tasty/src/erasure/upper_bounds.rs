@@ -29,8 +29,6 @@ impl Universe {
         bounds: &[(Binder, Vec<TypeId>)],
         reduced: &[(Binder, u32)],
     ) -> TypeId {
-        let bound =
-            |b: Binder, i: u32| bounds.iter().find(|(binder, _)| *binder == b)?.1.get(i as usize).copied();
         let mut t = self.map_type(t, &mut |u, x| {
             if u.is_match_type(x) {
                 let m = u.dealias(x);
@@ -42,7 +40,7 @@ impl Universe {
             u.upper_bound_part(x, bounds, reduced)
         });
         while let Some((b, i)) = self.param_ref(t) {
-            let Some(bound) = bound(b, i) else { break };
+            let Some(bound) = param_bound(self, bounds, (b, i)) else { break };
             t = self.bounds(bound).map_or(bound, |(_, hi)| hi);
         }
         t
@@ -55,12 +53,10 @@ impl Universe {
         bounds: &[(Binder, Vec<TypeId>)],
         reduced: &[(Binder, u32)],
     ) -> Option<TypeId> {
-        let bound =
-            |b: Binder, i: u32| bounds.iter().find(|(binder, _)| *binder == b)?.1.get(i as usize).copied();
         let u = self;
         match *u.ty(x) {
             Type::Param(b, i) if !reduced.contains(&(b, i)) => {
-                let param_bounds = bound(b, i)?;
+                let param_bounds = param_bound(u, bounds, (b, i))?;
                 let (lo, hi) = u.bounds(param_bounds)?;
                 let seen = [reduced, &[(b, i)]].concat();
                 let hi = u.upper_bound_except(hi, bounds, &seen);
@@ -76,8 +72,8 @@ impl Universe {
                 while let Type::Applied(tycon, args) = *u.ty(applied)
                     && let Some((b, i)) = u.param_ref(tycon)
                     && !seen.contains(&(b, i))
-                    && let Some(bounds) = bound(b, i)
-                    && let Some((_, hi)) = u.bounds(bounds)
+                    && let Some(bound) = param_bound(u, bounds, (b, i))
+                    && let Some((_, hi)) = u.bounds(bound)
                     && let Some((binder, names, result)) =
                         u.lambda(hi).map(|l| (l.binder, l.names(), l.result))
                 {
@@ -121,10 +117,8 @@ impl Universe {
         reduced: &[(Binder, u32)],
     ) -> TypeId {
         let param = self.param_ref(p).filter(|r| !reduced.contains(r));
-        let Some(((b, i), param_bounds)) = param.and_then(|(b, i)| {
-            let found = bounds.iter().find(|(binder, _)| *binder == b)?.1.get(i as usize)?;
-            Some(((b, i), *found))
-        }) else {
+        let Some(((b, i), param_bounds)) = param.and_then(|r| Some((r, param_bound(self, bounds, r)?)))
+        else {
             return self.upper_bound_except(p, bounds, reduced);
         };
 
@@ -137,4 +131,15 @@ impl Universe {
             _ => hi,
         }
     }
+}
+
+/// The bounds of parameter `i` of `binder` among `bounds`, higher-kinded bounds read from TASTy
+/// (`[X] =>> >: L <: H`) as `lambda_bounds` gives them.
+fn param_bound(
+    u: &mut Universe,
+    bounds: &[(Binder, Vec<TypeId>)],
+    (binder, i): (Binder, u32),
+) -> Option<TypeId> {
+    let bound = *bounds.iter().find(|(b, _)| *b == binder)?.1.get(i as usize)?;
+    Some(u.lambda_bounds(bound))
 }

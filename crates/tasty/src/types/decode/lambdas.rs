@@ -39,8 +39,27 @@ impl Decoder<'_> {
     pub fn lambda_tpt(&mut self, id: NodeId) -> Type {
         let k = self.ast.kids(id);
         let (params, body) = k.split_at(k.len() - 1);
-        let params: Vec<_> = params.iter().map(|&p| (self.name(p), self.kid(p, 0))).collect();
+        let binder = self.binder(id);
+        let (params, result) = self.with_lambda_params(id, |d| {
+            let params: Vec<_> = params.iter().map(|&p| (d.name(p), d.kid(p, 0))).collect();
+            (params, d.ty(body[0]))
+        });
         let params = self.types.intern_params(&params);
-        Type::Lambda { binder: self.binder(id), params, result: self.ty(body[0]) }
+        Type::Lambda { binder, params, result }
+    }
+
+    /// Runs `f` with the references to the parameters of `LAMBDAtpt` `id` decoded as parameters
+    /// of its binder, not by name, so that an outer parameter of the same name does not capture
+    /// them.
+    pub fn with_lambda_params<R>(&mut self, id: NodeId, f: impl FnOnce(&mut Self) -> R) -> R {
+        let k = self.ast.kids(id);
+        let binder = self.binder(id);
+        let outer = self.captures.len();
+        let params = &k[..k.len().saturating_sub(1)];
+        let captured = params.iter().enumerate().map(|(i, &p)| (p, binder, i as u32));
+        self.captures.extend(captured);
+        let r = f(self);
+        self.captures.truncate(outer);
+        r
     }
 }
