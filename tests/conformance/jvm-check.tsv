@@ -81,6 +81,7 @@ jvm/importedimplicits	same
 jvm/importedproxyterms	same		
 jvm/importpaths	same		
 jvm/inheritedreturns	same		
+jvm/inlinedlocaltags	same		
 jvm/inlinedsingletons	same		
 jvm/inlinegivens	same		
 jvm/inlinematchalias	same		
