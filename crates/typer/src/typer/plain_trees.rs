@@ -2,12 +2,11 @@
 //! on what the typer infers.
 
 use super::Typer;
-use super::written_calls::is_type_param;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::Tree;
 use tasty::tags::{INLINE, MACRO, SYNTHETIC, TRANSPARENT};
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId};
 
 impl Typer<'_> {
     /// Whether dotty types `tree` the same whatever the expected type: a literal, `this`, an
@@ -41,83 +40,6 @@ impl Typer<'_> {
             }
             _ => false,
         }
-    }
-
-    /// Whether `tree` is the expansion of a call of a transparent inline method, or a call of an
-    /// inline or a generic method that is not transparent, not a macro and without implicit
-    /// clauses, whose result type as the call instantiates it is fully defined and does not conform
-    /// to `pt`: as `fail1.ok()` of `ok[E, A](t: Either[E, A])(): A` with
-    /// `fail1: Either[Int, String]` and `pt` `Int`. dotty's constraint of the result by `pt` fails
-    /// then, so it types the call without `pt` and adapts it, or its expansion if transparent, to
-    /// `pt`; its typer expands only transparent calls (`Inlines.needsInlining`). A method that is
-    /// not inline needs `is_fixed_before_last_clause`.
-    pub fn is_unconstrained_expansion(&mut self, tree: TNodeId, pt: TypeId) -> bool {
-        let (call, transparent) = match *self.tpd.tree(tree) {
-            T::Inlined { call: Some(call), .. } => (call, true),
-            T::Apply { .. } => (tree, false),
-            _ => return false,
-        };
-        let Some(m) = self.tpd.sym(self.tpd.meth_part(call)) else { return false };
-        let flags = self.u.symbol(m).flags;
-        let info = self.u.info(m);
-        let generic = matches!(self.u.ty(info), Type::Poly { .. });
-        if flags.has(TRANSPARENT) != transparent || !flags.has(INLINE) && !generic || flags.has(MACRO) {
-            return false;
-        }
-        if !flags.has(INLINE) && !self.is_fixed_before_last_clause(call, m, info) {
-            return false;
-        }
-        let mut info = self.u.strip_poly(info);
-        while let Some(clause) = self.u.method(info) {
-            if clause.implicit {
-                return false;
-            }
-            info = clause.result;
-        }
-        let tpe = self.tpd.tpe(call);
-        self.types().is_fully_defined(tpe) && !self.types().frozen_conforms(tpe, pt)
-    }
-
-    /// Whether `call` applies every parameter clause of generic method `m` of type `info`, more
-    /// than one, and its type parameters occur in no parameter of the last clause and in its
-    /// result type only as all of it, as `A` in `ok[E, A](t: Either[E, A])(): A`: dotty types the
-    /// earlier clauses without the expected type (`IgnoredProto`).
-    fn is_fixed_before_last_clause(&mut self, call: TNodeId, m: SymbolId, info: TypeId) -> bool {
-        let Type::Poly { binder, .. } = *self.u.ty(info) else { return false };
-        let is_param = |u: &tasty::Universe, p: TypeId| is_type_param(u, p, binder, m);
-        let mentions = |u: &tasty::Universe, t: TypeId| u.any_part(t, &mut |u, p| is_param(u, p));
-        let (mut applied, mut fun) = (0, call);
-        while let T::Apply { fun: f, .. } = *self.tpd.tree(fun) {
-            (applied, fun) = (applied + 1, f);
-        }
-        let (mut clauses, mut last_free, mut result) = (0, true, self.u.strip_poly(info));
-        while let Some(clause) = self.u.method(result) {
-            last_free = clause.params.iter().all(|&(_, p)| !mentions(self.u, p));
-            (clauses, result) = (clauses + 1, clause.result);
-        }
-        let shape = !matches!(self.u.ty(result), Type::Poly { .. }) && applied == clauses;
-        let bare = is_param(self.u, result) || !mentions(self.u, result);
-        clauses > 1 && shape && last_free && bare
-    }
-
-    /// Whether `tree` is a closure `(x: T) => e` of a `FunctionN` type whose parameter types are
-    /// all written, which dotty types as the same function when its expected type is no function
-    /// or a single abstract method type the closure's method does not conform to.
-    pub fn is_written_closure(&mut self, tree: TNodeId) -> bool {
-        let T::Block { stats, expr } = *self.tpd.tree(tree) else { return false };
-        let (T::Closure { tpt: None, .. }, &[def]) = (self.tpd.tree(expr), self.tpd.items(stats)) else {
-            return false;
-        };
-        let T::DefDef { paramss, .. } = *self.tpd.tree(def) else { return false };
-        let params: Vec<TNodeId> =
-            self.tpd.clause_items(paramss).iter().flat_map(|&l| self.tpd.items(l)).copied().collect();
-        let written = params.iter().all(|&p| {
-            let T::ValDef { tpt, .. } = *self.tpd.tree(p) else { return false };
-            let span = self.tpd.span(tpt);
-            !span.is_synthetic() && span.start() < span.end()
-        });
-        let tpe = self.tpd.tpe(tree);
-        written && self.types().is_function_type(tpe)
     }
 
     /// Whether reference `tree` to `s`, not an inline value or parameter, a transparent inline method

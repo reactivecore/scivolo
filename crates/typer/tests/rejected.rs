@@ -961,7 +961,7 @@ trait L
 trait R
 def g[T](f: T => Unit, h: T => Unit): T => Unit = f
 def use(x: P[L, Int] & P[R, Int]) = g((y: P[L, Int]) => (), (y: P[? <: R, Int]) => ())(x)\n";
-    check(&[(program, PLAIN_MISMATCH)], &[]);
+    check(&[(program, "Found:    (x : P[L, Int] & P[R, Int])\nRequired: P[? >: L <: L & R, Int]")], &[]);
 }
 
 #[test]
@@ -1899,7 +1899,10 @@ object Main:
         &[
             (&format!("{opaque}def outside: Int = M.same(M.t)\n"), "Found:    M.T\nRequired: Int"),
             (&format!("{members}  def c(x: C): Int = x.get\n"), "Found:    x.T\nRequired: Int"),
-            (&format!("{gadt}  def after[A](b: Box {{ type T = A }}): Int = b.t\n"), PLAIN_MISMATCH),
+            (
+                &format!("{gadt}  def after[A](b: Box {{ type T = A }}): Int = b.t\n"),
+                "Found:    b.T\nRequired: Int",
+            ),
         ],
         &[
             &format!("{opaque}def outside: M.T = M.same(M.t)\n"),
@@ -2702,7 +2705,7 @@ fn closures_of_written_parameter_types_that_do_not_conform_are_e007_errors() {
                 "Found:    Array[AnyRef] => Any\nRequired: O.A",
             ),
             ("val s: String = (x: Int) => List(x)\n", "Found:    Int => List[Int]\nRequired: String"),
-            ("val s: String = (x: Int) ?=> x\n", PLAIN_MISMATCH),
+            ("val s: String = (x: Int) ?=> x\n", "Found:    (Int) ?=> Int\nRequired: String"),
             (
                 &format!("{sam}  def h[T](a: A, t: T) = 1\n  def t = h((x: Array[AnyRef]) => x, 1)\n"),
                 "Found:    Array[AnyRef] => Any\nRequired: O.A",
@@ -4448,7 +4451,7 @@ fn structural_call_of_a_dependent_result_reports_its_argument_first() {
     }
     let text = "import scala.reflect.Selectable.reflectiveSelectable\n\
                 object O { def f(t: AnyRef { def get(x: String): x.type }) = t.get(1) }";
-    assert_eq!(outcome(text), Err(PLAIN_MISMATCH.to_owned()));
+    assert_eq!(outcome(text), Err("Found:    (1 : Int)\nRequired: String".to_owned()));
 }
 
 #[test]

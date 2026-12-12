@@ -9,10 +9,6 @@ use super::implicits::Goal;
 use crate::ctx::Ctx;
 use tasty::{SymbolId, Type, TypeId, TypeVars};
 
-/// The classes an expected type may not be for dotty to search a conversion.
-const UNSPECIFIC: [&str; 5] =
-    ["scala.Any", "scala.AnyVal", "scala.Matchable", "java.lang.Object", "scala.Unit"];
-
 impl Typer<'_> {
     /// Tells whether no case of a match is being typed, where GADT bounds the typer may lack
     /// could make more types conform.
@@ -44,39 +40,6 @@ impl Typer<'_> {
             _ if self.outside_cases() => self.u.class_symbol(t).map(|c| vec![c]),
             _ => None,
         }
-    }
-
-    /// Determines the class of class type `pt`, or outside the cases of a match the classes `pt`
-    /// is made of (`target_classes`); `None` where it is made of other types.
-    pub fn pt_classes(&mut self, pt: TypeId) -> Option<Vec<SymbolId>> {
-        let pt = self.u.dealias(pt);
-        if let Some(c) = self.types().direct_class(pt) {
-            return Some(vec![c]);
-        }
-        if !self.outside_cases() {
-            return None;
-        }
-        let mut targets = Vec::new();
-        self.types().target_classes(pt, &mut targets).then_some(targets)
-    }
-
-    /// Tells whether dotty searches no conversion from `widened` to `pt` (dotty's
-    /// `isUnderspecified`, `TooUnspecific`), or the expected type has a special adaptation; a
-    /// match alias application that does not reduce, if `stuck_pt`, is specific.
-    pub fn unspecific(&mut self, widened: TypeId, pt: TypeId, stuck_pt: bool) -> bool {
-        let b = self.u.defn();
-        let Some(from) = self.found_classes(widened) else { return true };
-        if from.iter().any(|&c| c == b.null || c == b.nothing) {
-            return true;
-        }
-        if stuck_pt {
-            return false;
-        }
-        let Some(targets) = self.pt_classes(pt) else { return true };
-        targets.into_iter().any(|to| {
-            let full = self.u.full_name(to);
-            UNSPECIFIC.contains(&&*full) || full.starts_with("scala.ContextFunction")
-        })
     }
 
     /// Tells whether an implicit in the unit, the implicit scope of `from` or `to`, or an object
