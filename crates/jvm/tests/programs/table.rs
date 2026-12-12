@@ -727,7 +727,7 @@ pub const PROGRAMS: &[Program] = &[
         "inlinedlocaltags",
         "class tags of classes and objects local to inlined code name the classes emitted",
     ),
-    program("namedthendefault", "namedthendefault","named arguments before a left out default parameter"),
+    program("namedthendefault", "namedthendefault", "named arguments before a left out default parameter"),
     program("nestednumbereq", "Nestednumbereq", "== on a nested Number subclass calls BoxesRunTime.equals"),
     program("maxinlines", "maxinlines", "-Xmax-inlines 64 lets 40 inline calls expand one inside another"),
     program(
