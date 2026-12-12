@@ -12,10 +12,10 @@ use super::super::super::type_ops::TypeOps;
 use super::super::super::widening::{is_numeric, widens};
 use super::super::scope::ImplicitScope;
 use super::Goal;
-use super::view_kinds::{is_view_type, opaque_no_view};
+use super::view_kinds::{apply_may_view, is_view_type, opaque_no_view, value_core};
 use crate::ctx::Ctx;
 use crate::protected_access::in_jdk_package;
-use tasty::{Binding, Kind, SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Tells whether an implicit of `ctx` or of the implicit scope of `site`, or an extension
@@ -96,21 +96,11 @@ impl Typer<'_> {
         }
         let info = self.u.info(m);
         let info = self.u.strip_poly(info);
-        if let Some(Binding { params, result, implicit: false, .. }) = self.u.method(info) {
-            let [(_, param)] = *params else { return false };
-            let mut ty = self.types();
-            let result = ty.strip_implicit(result);
-            return ty.may_accept(param, q, matches!(goal, Goal::Conform(_)))
-                && match goal {
-                    Goal::Conform(to) => ty.may_conform(result, param, to),
-                    _ => goal.member().is_none_or(|name| ty.may_have(result, param, name)),
-                };
+        if let Some(fits) = self.types().method_may_view(info, q, goal) {
+            return fits;
         }
         let value = self.strip_implicit(info);
-        let mut value = self.u.widen(value);
-        while let Type::Refined(t, ..) | Type::Rec(_, t) | Type::Annotated(t, _) = *self.u.ty(value) {
-            value = t;
-        }
+        let value = value_core(self, value);
         let Some(c) = self.u.class_symbol(value) else { return !opaque_no_view(self, value) };
         if let Some(name) = goal.member()
             && self.class_members(c, name).iter().any(|&e| self.u.symbol(e).is_extension())
@@ -119,15 +109,17 @@ impl Typer<'_> {
         }
         let is_view = is_view_type(self, value);
         let identity = self.u.applied(value).is_some_and(|(_, args)| args.len() == 2 && args[0] == args[1]);
-        is_view && !(identity && ["scala.<:<", "scala.=:="].contains(&&*self.u.full_name(c)))
+        is_view
+            && !(identity && ["scala.<:<", "scala.=:="].contains(&&*self.u.full_name(c)))
+            && apply_may_view(self, value, q, goal)
     }
 }
 
 impl TypeOps<'_> {
-    /// Whether class `q`, whose base classes the universe knows, may conform or widen
+    /// Tells whether class `q`, whose base classes the universe knows, may conform or widen
     /// numerically (only to a wider class if `widening`) to view parameter type `param`; not to a
     /// class of a package the universe lacks.
-    fn may_accept(&mut self, param: TypeId, q: SymbolId, widening: bool) -> bool {
+    pub fn may_accept(&mut self, param: TypeId, q: SymbolId, widening: bool) -> bool {
         let param = self.u.widen(param);
         let param = self.u.dealias(param);
         match *self.u.ty(param) {
@@ -150,7 +142,7 @@ impl TypeOps<'_> {
     }
 
     /// Whether result type `result` of a view of parameter type `param` may have member `name`.
-    fn may_have(&mut self, result: TypeId, param: TypeId, name: &str) -> bool {
+    pub fn may_have(&mut self, result: TypeId, param: TypeId, name: &str) -> bool {
         let result = self.u.dealias(result);
         if result == param && self.u.param_ref(result).is_some() {
             return false;
@@ -159,14 +151,15 @@ impl TypeOps<'_> {
         self.view_result_names(c).is_none_or(|names| names.iter().any(|n| n == name))
     }
 
-    /// Whether result type `result` of a view of parameter type `param` may conform to `to`; a
-    /// class type conforms to a match alias application that does not reduce only if `Nothing`
-    /// or `Null`, else as `class_may_conform` tells.
-    fn may_conform(&mut self, result: TypeId, param: TypeId, to: TypeId) -> bool {
+    /// Tells whether result type `result` of a view of parameter type `param` may conform to `to`;
+    /// a class type conforms to a match alias application that does not reduce only if `Nothing`
+    /// or `Null`, else as `class_may_conform` tells; an opaque result as its right-hand side.
+    pub fn may_conform(&mut self, result: TypeId, param: TypeId, to: TypeId) -> bool {
         let result = self.u.dealias(result);
         if result == param && self.u.param_ref(result).is_some() {
             return false;
         }
+        let result = self.opaque_rhs_of(result).unwrap_or(result);
         let b = self.u.defn();
         if let Some(r) = self.direct_class(result)
             && self.u.stuck_case(to).is_some()
