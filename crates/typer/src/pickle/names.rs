@@ -24,15 +24,20 @@ pub fn sym_name(u: &Universe, s: SymbolId) -> Name {
 /// extensible class, `p$C$$inline$m`, as dotty's `InlineAccessorName` of a simple,
 /// `UniqueInlineName` or `ExpandedName` (`accessorNameOf`).
 pub fn inline_accessor_name(u: &Universe, s: SymbolId) -> Option<Name> {
+    accessor_name(u, s, &u.symbol(s).name)
+}
+
+/// Determines the name of `s` as `inline_accessor_name` does, its text taken as `text`.
+fn accessor_name(u: &Universe, s: SymbolId, text: &str) -> Option<Name> {
     let sym = u.symbol(s);
     if sym.kind != Kind::Def || !sym.flags.has(SYNTHETIC) {
         return None;
     }
     let owner = sym.owner?;
     let expanded = format!("{}{}", u.expanded_prefix(owner), name_kinds::EXPAND_SEPARATOR);
-    let (prefix, name) = match sym.name.strip_prefix(&expanded) {
+    let (prefix, name) = match text.strip_prefix(&expanded) {
         Some(rest) => (Some(owner), rest),
-        None => (None, sym.name.as_str()),
+        None => (None, text),
     };
     let base = name.strip_prefix(name_kinds::INLINE_PREFIX)?;
     let digits = base.trim_end_matches(|c: char| c.is_ascii_digit());
@@ -40,7 +45,9 @@ pub fn inline_accessor_name(u: &Universe, s: SymbolId) -> Option<Name> {
         .then(|| Some((digits.strip_suffix(UNIQUE_INLINE)?, base[digits.len()..].parse().ok()?)))
         .flatten();
     let inner = match unique {
-        Some((under, num)) => Name::Unique { under: utf8(under), sep: UNIQUE_INLINE.to_owned(), num },
+        Some((under, num)) => {
+            Name::Unique { under: accessed_name(under), sep: UNIQUE_INLINE.to_owned(), num }
+        }
         None => Name::utf8(base),
     };
     let inner = match prefix {
@@ -48,6 +55,17 @@ pub fn inline_accessor_name(u: &Universe, s: SymbolId) -> Option<Name> {
         None => inner,
     };
     Some(Name::InlineAccessor(Box::new(inner)))
+}
+
+/// Determines the name of the member `text` that a receiver passing accessor calls: a default
+/// getter's as dotty's `DefaultGetterName`, else simple.
+fn accessed_name(text: &str) -> Box<Name> {
+    match NameKind::default_getter(text) {
+        Some(kind @ NameKind::DefaultGetter(num)) => {
+            Box::new(Name::DefaultGetter(utf8(kind.base(text).unwrap_or(text)), num))
+        }
+        _ => utf8(text),
+    }
 }
 
 /// The name of definition `s` of a quote, `names` those of the unit: as the kind of its name gives
@@ -78,8 +96,21 @@ fn kind_name(u: &Universe, names: &Names, s: SymbolId) -> Option<Name> {
             let (under, sep) = (sym.name_kind.base(&sym.name)?, sym.name_kind.separator()?);
             Some(Name::Unique { under: utf8(under), sep: sep.to_owned(), num })
         }
+        NameKind::DefaultGetter(num) if let Some(accessor) = default_accessor_name(u, s, num) => {
+            Some(accessor)
+        }
         kind => text_kind_name(names, &sym.name, kind),
     }
+}
+
+/// Determines the name of `s` if it is the inline accessor of default getter `num`:
+/// `p$C$$inline$m$default$1` as dotty's `InlineAccessorName` of the `DefaultGetterName` of `m`.
+fn default_accessor_name(u: &Universe, s: SymbolId, num: u32) -> Option<Name> {
+    let sym = u.symbol(s);
+    let Name::InlineAccessor(inner) = accessor_name(u, s, sym.name_kind.base(&sym.name)?)? else {
+        return None;
+    };
+    Some(Name::InlineAccessor(Box::new(Name::DefaultGetter(inner, num))))
 }
 
 /// Tells whether `name` is dotty's synthetic parameter name `x$N`, a simple name.
@@ -386,9 +417,19 @@ mod tests {
         let written = define(&mut u, "inline$n", Kind::Def, o);
         let inline = |n: Name| Name::InlineAccessor(Box::new(n));
         let c_name = prefixed(Name::ExpandPrefix(utf8("p"), utf8("q")), "C");
-        let n_setter = Name::Expanded(Box::new(c_name), utf8("n_="));
+        let n_setter = Name::Expanded(Box::new(c_name.clone()), utf8("n_="));
         assert_eq!(sym_name(&u, expanded), inline(n_setter));
         assert_eq!(sym_name(&u, passing), inline(unique("n", "$i", 2)));
         assert_eq!(sym_name(&u, written), Name::utf8("inline$n"));
+
+        let default = synthetic_def(&mut u, "p$q$C$$inline$step$default$1", c);
+        let step = Name::Expanded(Box::new(c_name), utf8("step"));
+        let expected = inline(Name::DefaultGetter(Box::new(step), 0));
+        assert_eq!(local_name(&u, &names, default), expected);
+
+        let passing_default = synthetic_def(&mut u, "inline$next$default$1$i1", o);
+        let next_default = Name::DefaultGetter(utf8("next"), 0);
+        let expected = Name::Unique { under: Box::new(next_default), sep: "$i".to_owned(), num: 1 };
+        assert_eq!(sym_name(&u, passing_default), inline(expected));
     }
 }

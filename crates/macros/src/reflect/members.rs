@@ -114,13 +114,21 @@ impl Host {
         Ok(found)
     }
 
-    /// `Symbol.children` of a sealed class: its direct subclasses and objects in the order of
-    /// their definitions, of a library class as its TASTy names them; an enum's cases; none for
-    /// other symbols; refused as `completed` refuses.
+    /// `Symbol.children` of a sealed class: of a sealed Java class or Java enum, the permitted
+    /// subclasses or constants of its class file; of a library class, as its TASTy names them; else as
+    /// the typer answers them, after completing the classes beside it, also while the unit is
+    /// typed (dotty's `SymDenotation.children`), and in a macro annotation, which cannot ask the
+    /// typer, the typed classes with it as a parent in the order of their definitions, itself for
+    /// an anonymous or local one; an enum's
+    /// cases; none for other symbols; refused as `completed` refuses.
     pub fn children(&mut self, s: SymbolId) -> Fallible<Vec<SymbolId>> {
         self.completed(s)?;
         let flags = self.u.symbol(s).flags;
         let enum_class = flags.has(ENUM) && !flags.has(CASE);
+        if let Some(children) = self.u.java_children(s) {
+            return children
+                .map_err(|_| Refusal::gap("Symbol.children of a Java class with a child not found or children in several Java sources"));
+        }
         if !self.u.is_class(s) || !enum_class && !flags.has(SEALED) {
             return Ok(Vec::new());
         }
@@ -138,13 +146,16 @@ impl Host {
                 .collect::<Option<_>>()
                 .ok_or(Refusal::gap("Symbol.children naming a type of another kind"));
         }
+        if !self.annotating {
+            return self.answered_children(s);
+        }
         let classes: Vec<(u32, SymbolId)> = (0..self.tpd.len())
             .map(typer::tpd::TNodeId::new)
             .filter(|&t| matches!(self.tpd.tree(t), T::TypeDef { .. }))
             .filter_map(|t| Some((self.tpd.span(t).start(), self.tpd.sym(t)?)))
             .filter(|&(_, c)| self.u.is_class(c))
             .collect();
-        Ok(typer::sealed::direct_children(&mut self.u, s, &classes))
+        Ok(typer::sealed::named_children(&mut self.u, s, &classes))
     }
 
     /// The span of the name in the definition of `s` in the unit's trees (dotty's `nameSpan`).

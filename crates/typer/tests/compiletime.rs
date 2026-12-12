@@ -943,6 +943,63 @@ fn type_checks_with_a_suggested_import() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// Objects with an implicit beside a mismatch `f(1)(w)` of `W[Int]` for `OW[Int]`, and whether
+/// dotty's message suggests importing it, so that ours is not listed: an alias of a refined type
+/// (Play JSON's `JsonConfiguration.Aux`), a function type, an alias of a `Conversion` type, a
+/// class whose `apply` takes a `W[Int]` (also with a default parameter after it or repeated), a
+/// refinement of `apply`, a method with a default parameter or a repeated one, a method without
+/// parameters giving a class with such an `apply`, a `Conversion` from `String` and one to an
+/// opaque type of `Any` (dotty's `given_Conversion_String_SettingAlias` and
+/// `Formatting.ShownDef.Shown`, on Play JSON's test class path).
+const VIEW_ALIASES: &[(&str, bool)] = &[
+    (
+        "class Dp { def apply(w: W[Int], n: Int = 0): OW[Int] = null }\nobject Dv { implicit val dp: Dp = null }",
+        true,
+    ),
+    ("class Vr { def apply(ws: W[Int]*): OW[Int] = null }\nobject Rv { implicit val vr: Vr = null }", true),
+    ("object Rs { implicit val st: AnyRef { def apply(w: W[Int]): OW[Int] } = null }", true),
+    ("object Mv { implicit def c(w: W[Int], n: Int = 0): OW[Int] = null }", true),
+    ("object Mr { implicit def c(ws: W[Int]*): OW[Int] = null }", true),
+    ("class Ap { def apply(w: W[Int]): OW[Int] = null }\nobject Pv { implicit def ds: Ap = null }", false),
+    ("object Sv { given Conversion[String, OW[Int]] = null }", false),
+    (
+        "object ShownDef { opaque type Shown = Any; object Shown { given [A]: Conversion[A, Shown] = null } }",
+        false,
+    ),
+    (
+        "trait Cfg { type Opts }\nobject Cfg { type Aux[O] = Cfg { type Opts = O }; implicit def default[O]: Cfg.Aux[O] = null }",
+        false,
+    ),
+    ("object Fv { implicit val fa: W[Int] => OW[Int] = null }", true),
+    ("object Cv { type C = Conversion[W[Int], OW[Int]]; implicit val c: C = null }", true),
+    ("class Ap { def apply(w: W[Int]): OW[Int] = null }\nobject Av { implicit val ap: Ap = new Ap }", true),
+];
+
+#[test]
+fn type_check_errors_beside_implicits_of_alias_types() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return;
+    }
+    let mut failures = Vec::new();
+    for &(objects, suggested) in VIEW_ALIASES {
+        let mut u = Universe::open(&jars).expect("the library");
+        let text = format!(
+            "package va\ntrait W[A]; trait OW[A] extends W[A]\n{objects}\n\
+             object O {{ def f[T](t: T)(implicit w: OW[T]): Int = 1\n\
+             def g(w: W[Int]) = scala.compiletime.testing.typeCheckErrors(\"f(1)(w)\").map(_.message) }}\n"
+        );
+        let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
+        let listed = actual.contains("Found:    (w : va.W[Int])\\nRequired: va.OW[Int]\"");
+        if actual.contains(UNLISTED) != suggested || listed == suggested {
+            failures.push(format!("{objects}: {actual}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
 /// Code with an error of an argument, `x: Int`, and whether its messages are not listed: dotty
 /// lists the error twice, for a method on a qualifier that is not overloaded and an error not
 /// only inside the argument, or the error is inside a selection in the argument.
@@ -1056,6 +1113,35 @@ fn missing_implicit_with_an_open_variable() {
     let mut u = Universe::open(&jars).expect("the library");
     dump(&mut u, &SourceFile::new("qh.scala", QH), &[], false, false);
     let actual = dump(&mut u, &SourceFile::new("case.scala", OPEN_FORMAL), &[], false, false);
+    let message = "No given instance of type Conversion[qq.UC, P] was found for parameter conv of method tw in \
+                   object M\\n\\nwhere:    P is a type variable with constraint <: Product\\n";
+    assert!(actual.contains("#Boolean:\"false\""), "{}", actual.lines().next().unwrap_or_default());
+    assert!(actual.contains(message), "{actual}");
+}
+
+/// `OPEN_FORMAL` beside implicits that never supply a `Conversion[UC, P]`, as three of the
+/// compiler's jar: a conversion whose result is its type parameter (`ScopedVar.toValue`), a given
+/// `Conversion[String, A]` (`SettingAlias`'s) and a given `Conversion[A, Shown]` of an opaque
+/// `Shown`, not a `Product` (`Formatting.ShownDef`'s).
+const OPEN_FORMAL_CONVERSION: &str = "package qq\nclass UC(val name: String, val age: Int)\nobject M {\n  \
+    inline def tw[T <: Product](pure: T): String = \"a\"\n  \
+    inline def tw[T, P <: Product](pure: T)(using conv: Conversion[T, P]): String = \"b\"\n}\n\
+    object SV { class V[T](val value: T); implicit def toValue[T <: AnyRef](v: V[T]): T = v.value }\n\
+    object SA { class A; given Conversion[String, A] = _ => new A }\n\
+    object SH { opaque type Shown = Any; object Shown { trait Show[A]; \
+    given [A: Show]: Conversion[A, Shown] = a => a } }\n\
+    object O { def f = scala.compiletime.testing.typeChecks(\"M.tw(new UC(\\\"n\\\", 2))\"); \
+    def g = scala.compiletime.testing.typeCheckErrors(\"M.tw(new UC(\\\"n\\\", 2))\").map(_.message) }\n";
+
+#[test]
+fn missing_implicit_with_an_open_variable_beside_a_conversion() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", OPEN_FORMAL_CONVERSION), &[], false, false);
     let message = "No given instance of type Conversion[qq.UC, P] was found for parameter conv of method tw in \
                    object M\\n\\nwhere:    P is a type variable with constraint <: Product\\n";
     assert!(actual.contains("#Boolean:\"false\""), "{}", actual.lines().next().unwrap_or_default());

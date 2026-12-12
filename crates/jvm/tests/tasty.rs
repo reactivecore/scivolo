@@ -101,7 +101,13 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("typeparamannotations", &["scala/probe/TgLengths", "scala/probe/TgGeneric"]),
     (
         "inlineaccessors",
-        &["scala/probe/Counter", "scala/probe/Counters", "scala/probe/Outer", "scala/probe/Derived"],
+        &[
+            "scala/probe/Counter",
+            "scala/probe/Counters",
+            "scala/probe/Outer",
+            "scala/probe/Derived",
+            "scala/probe/Steps",
+        ],
     ),
     ("constructors", &["scala/probe/Base", "scala/probe/Derived"]),
     ("beanproperties", &["scala/probe/Beans"]),
@@ -260,7 +266,8 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// value class over `Unit` and a method returning a type bounded by `Unit` are signed with result
 /// `BoxedUnit`, the class's `hashCode` calls its value's (unitvalueclasses.scala), and the
 /// companion object of an `@experimental` class, also a nested one, carries a copy of that
-/// annotation with its message (experimentalcompanions.scala).
+/// annotation with its message (experimentalcompanions.scala), and a trait's inline accessor of a
+/// default getter has dotty's derived name (`Steps` of inlineaccessors.scala).
 /// Needs a JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {
@@ -605,6 +612,11 @@ fn compile_fixture(dir: &str, dest: &Path, flags: &[&str], source: &str) {
 fn use_output(dir: &str, out: &Path, lib: &Path) -> Option<String> {
     let user = out.join("use");
     compile_fixture(dir, &user, &["--cp", lib.to_str().expect("a path")], "use");
+    run_use(&user, lib)
+}
+
+/// The output of `Use` of `user` against library `lib` on `java -Xverify:all`, `None` without java.
+fn run_use(user: &Path, lib: &Path) -> Option<String> {
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: not run");
         return None;
@@ -700,6 +712,50 @@ fn macro_splices_and_quotes_pickle_as_dotty_s() {
     }
 }
 
+/// The macros of tests/jvm/tastylib/sealedchildren/lib.scala, expanding while use.scala is typed
+/// (a transparent macro, a macro inside `typeChecks`), see the children of sealed traits defined
+/// later in the file, in the order of their definitions, and a sum mirror their ordinals (#886);
+/// a companion object defined after the children moves none of them, also in a sum mirror's
+/// labels; a macro and a macro annotation see a local child as the sealed trait itself, at its
+/// definition: dotty prints the same.
+#[test]
+fn macros_while_typing_see_later_sealed_children() {
+    if let Some(out) = lib_and_use_output("sealedchildren") {
+        let after = "First,Second\n(First,Second)\nOpened,Inside\nOpened,Inside\n";
+        assert_eq!(
+            out,
+            format!("false\nBlue,Red\nCircle,Sq,Tri\n1\nfalse\nBlue,Red\nCircle,Sq,Tri\n{after}")
+        );
+    }
+}
+
+/// The macro of tests/jvm/tastylib/javachildren/lib.scala lists `Symbol.children` of a sealed JDK
+/// interface, its `PermittedSubclasses` last first, of a JDK enum, its constants, and of the
+/// sealed interface and the enum of the Java sources beside use.scala, the nested classes in their
+/// order (#888): dotty prints the same on JDK 21.
+#[test]
+fn macro_children_of_java_classes_come_from_class_files() {
+    let out = root().join("tmp/jvm-test/javachildren");
+    let _ = std::fs::remove_dir_all(&out);
+    let lib = out.join("lib");
+    compile_fixture("javachildren", &lib, &[], "lib");
+    let java = ["tests/jvm/tastylib/javachildren/Shape.java", "tests/jvm/tastylib/javachildren/Color.java"];
+    let flags = [&["--cp", lib.to_str().expect("a path")][..], &java].concat();
+    let user = out.join("use");
+    compile_fixture("javachildren", &user, &flags, "use");
+    let Some(out) = run_use(&user, &lib) else { return };
+
+    let descs = "java.lang.String,java.lang.Long,java.lang.Integer,java.lang.Float,\
+                 java.lang.constant.DynamicConstantDesc,java.lang.Double,\
+                 java.lang.constant.MethodTypeDesc,java.lang.constant.MethodHandleDesc,\
+                 java.lang.constant.ClassDesc";
+    let units = ["NANOSECONDS", "MICROSECONDS", "MILLISECONDS", "SECONDS", "MINUTES", "HOURS", "DAYS"];
+    let units = units.map(|u| format!("java.util.concurrent.TimeUnit$.{u}")).join(",");
+    let shapes = "jsrc.Shape$.Circle,jsrc.Shape$.Square,jsrc.Shape$.Tri";
+    let colors = "jsrc.Color$.RED,jsrc.Color$.GREEN,jsrc.Color$.BLUE";
+    assert_eq!(out, format!("{descs}\n{units}\n{shapes}\n{colors}\n"));
+}
+
 /// A named tuple type of tests/jvm/tastylib/exportedaliases/lib.scala, read from its TASTy, reduces
 /// through the export forwarders of match type aliases: use.scala selects a field of it.
 #[test]
@@ -743,6 +799,26 @@ fn higher_kinded_bounds_read_from_tasty_select_overloads() {
 fn type_lambda_bounds_read_from_tasty_conform_to_their_constructor() {
     if let Some(out) = lib_and_use_output("hklambdabounds") {
         assert_eq!(out, "List(1, 2, 3)\n");
+    }
+}
+
+/// The type lambda bound `M[K, V] <: Map[K, V]` of `keyMapW` of
+/// tests/jvm/tastylib/hkboundnames/lib.scala, read from its TASTy, keeps its own `K` and `V`
+/// apart from the method's, so the implicit search picks `keyMapW` (#892): dotty prints the same.
+#[test]
+fn type_lambda_params_read_from_tasty_are_not_captured_by_name() {
+    if let Some(out) = lib_and_use_output("hkboundnames") {
+        assert_eq!(out, "{\"1\":\"one\"}\n{\"2\":\"two\"}\n{\"3\":\"three\"}\nList(4)\n");
+    }
+}
+
+/// The classes of tests/jvm/tastylib/hkoverride/use.scala implement the methods with
+/// higher-kinded type parameters bounded by type lambdas of its lib.scala, read from its TASTy,
+/// as their erased signatures agree: dotty prints the same.
+#[test]
+fn methods_with_bounded_higher_kinded_params_read_from_tasty_are_implemented() {
+    if let Some(out) = lib_and_use_output("hkoverride") {
+        assert_eq!(out, "1\n2\n3\n");
     }
 }
 
@@ -897,6 +973,16 @@ fn quotes_declarations_of_aliases_and_constructor_companions() {
 fn package_typed_accessors_match_dotty_s_signature() {
     if let Some(out) = jar_user_output("pkgaccessorlib", "pkgaccessors", "PkgAccessors") {
         assert_eq!(out, "1\n");
+    }
+}
+
+/// An inline method of a trait of tests/jvm/tastylib/defaultaccessorlib.jar, dotty's classes of
+/// defaultaccessorlib/, reaches a protected inline method's default through dotty's accessor
+/// `defaultaccessorlib$Base$$inline$step$default$1`: defaultaccessors.scala inlines it.
+#[test]
+fn accessors_of_default_getters_have_dotty_s_names() {
+    if let Some(out) = jar_user_output("defaultaccessorlib", "defaultaccessors", "DefaultAccessors") {
+        assert_eq!(out, "42\n");
     }
 }
 

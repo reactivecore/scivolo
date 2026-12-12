@@ -26,8 +26,8 @@ pub struct Decoder<'a> {
     depth: u32,
     /// The refinements being decoded; a reference back to one decodes as `Other`.
     refining: Vec<NodeId>,
-    /// The captures of the match type cases being decoded: the `BIND` tree, the case's binder
-    /// and the capture's index.
+    /// The captures of the match type cases, type lambdas and refined methods being decoded: the
+    /// `BIND` or parameter tree, the binder and the index.
     captures: Vec<(NodeId, Binder, u32)>,
     /// The members of the refinements being decoded, by the binder of their recursive type, and
     /// whether a member refers to one of them.

@@ -25,6 +25,9 @@ pub struct Loaders {
     pub classfile_descriptors: SharedMap<SymbolId, String>,
     /// The fields entered from them that are enum constants (`ACC_ENUM`).
     pub classfile_enum_fields: SharedSet<SymbolId>,
+    /// The internal names of the permitted subclasses of each sealed class entered from them,
+    /// as its `PermittedSubclasses` lists them.
+    pub classfile_permitted: SharedMap<SymbolId, Vec<String>>,
     /// The nullness that annotations give the members entered from them.
     pub classfile_nullness: SharedMap<SymbolId, Nullness>,
     /// The retention of each annotation class entered from them.

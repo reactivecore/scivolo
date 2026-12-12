@@ -2,7 +2,7 @@
 
 use lower::{Compiled, MacroCalls, SourcedMacros, TastyFiles};
 use macros::{Macros, Settings, VmMacros};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use syntax::source::SourceFile;
 use typer::inlining::{AnnotationCall, Annotations, Expanded, Lent, MacroCall, MacroError, MacroRefusal};
 use vm::{Classpath, Vm};
@@ -10,6 +10,10 @@ use vm::{Classpath, Vm};
 /// The most files lowered at once that run macros, each inside the lowering of the one before:
 /// the depth of nested macro runs, as dotty's `-Xmax-inlines` bounds nested inline calls.
 const MAX_NESTED_MACRO_FILES: usize = 32;
+
+/// Says why a third run of suspended files is refused once the macro VM has started.
+const THIRD_RUN: &str = "unsupported: a third run of suspended files after the macro VM started, which dotty \
+                         runs with a new macro class loader";
 
 /// Runs macro calls in a VM over the library's NIR, the `--macro-cp` entries' and the NIR
 /// lowered from the TASTy of the `--cp` entries, started when the first call expands.
@@ -93,21 +97,49 @@ impl LazyVm {
         supplied
     }
 
+    /// Puts directory `dir` of an earlier run's classes before the `--cp` entries, also on the
+    /// class path of the VM if it has started: the VM keeps the classes and modules it has loaded,
+    /// as dotty's suspended run keeps the macro class loader, and loads the earlier run's classes
+    /// from their TASTy as those of the `--cp` entries. Refuses a third or later run once the VM
+    /// has started: dotty runs it with a new macro class loader, whose objects of the class path
+    /// start again, which a VM kept with its objects cannot give.
+    pub fn add_earlier(&mut self, dir: &Path) -> Result<(), String> {
+        if self.cp.iter().any(|p| p == dir) {
+            return match self.vm {
+                Some(_) => Err(THIRD_RUN.to_owned()),
+                None => Ok(()),
+            };
+        }
+        self.cp.insert(0, dir.to_owned());
+        let Some(vm) = self.vm.as_mut() else { return Ok(()) };
+        vm.world.add_classpath(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let library = tasty_library(&self.library)?;
+        vm.world.set_missing(Box::new(lower::TastyNir::new(&library, &self.cp)));
+        self.files = Some(TastyFiles::new(&library, &self.cp));
+        Ok(())
+    }
+
     /// The VM over the `--macro-cp` entries, then the `--cp` entries for their resources, its
-    /// missing classes lowered from the TASTy of the `--cp` entries against the library with
-    /// Scala Native's nativelib, which the lowering to NIR refers to; and that lowering.
+    /// missing classes lowered from the TASTy of the `--cp` entries against `tasty_library`; and
+    /// that lowering.
     fn start(&self) -> Result<(Vm, TastyFiles), String> {
         let nir = libs::jars()?;
         let own = [&self.macro_cp[..], &self.cp[..]].concat();
         let classpath = Classpath::with_jars(&own, &nir).map_err(|e| format!("{own:?}: {e}"))?;
         let mut vm = Vm::new(classpath).map_err(|e| format!("the macro VM: {e}"))?;
-        let mut library = self.library.clone();
-        let javalib =
-            library.iter().position(|j| j.ends_with(libs::JAVALIB_TASTY_JAR)).unwrap_or(library.len());
-        library.insert(javalib, libs::jar("nativelib")?);
+        let library = tasty_library(&self.library)?;
         vm.world.set_missing(Box::new(lower::TastyNir::new(&library, &self.cp)));
         Ok((vm, TastyFiles::new(&library, &self.cp)))
     }
+}
+
+/// Returns `library` with Scala Native's nativelib, which the lowering to NIR refers to, before
+/// the javalib's TASTy.
+fn tasty_library(library: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
+    let mut library = library.to_vec();
+    let javalib = library.iter().position(|j| j.ends_with(libs::JAVALIB_TASTY_JAR)).unwrap_or(library.len());
+    library.insert(javalib, libs::jar("nativelib")?);
+    Ok(library)
 }
 
 impl Macros for LazyVm {

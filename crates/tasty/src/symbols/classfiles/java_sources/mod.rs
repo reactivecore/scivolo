@@ -134,6 +134,12 @@ impl JavaSources {
         Some(Located { unit: self.units[file].clone(), file, path, internal })
     }
 
+    /// The index of the file declaring class `internal` and the indices of it and its outer
+    /// classes from the top level, if the sources declare it.
+    pub fn position(&self, internal: &str) -> Option<(usize, Vec<usize>)> {
+        self.classes.get(internal).cloned()
+    }
+
     /// The classes of the sources, nested ones included, by internal name.
     pub fn classes(&self) -> Vec<Located> {
         let mut names: Vec<&String> = self.classes.keys().collect();

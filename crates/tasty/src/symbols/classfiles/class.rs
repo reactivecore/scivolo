@@ -61,6 +61,9 @@ pub fn enter(
     entered.into_iter().for_each(|s| visibility::qualify(u, s, access));
     u.loaders.java_stubs.extend(entered);
     u.loaders.classfile_classes.extend(entered);
+    if !info.permitted.is_empty() {
+        u.loaders.classfile_permitted.insert(class, info.permitted.clone());
+    }
     let default = interface_constructor(info, access);
     let members =
         info.fields.iter().map(|f| (f, false)).chain(info.methods.iter().chain(&default).map(|m| (m, true)));

@@ -96,6 +96,20 @@ impl Universe {
         }
     }
 
+    /// Determines higher-kinded bounds `[X] =>> >: L <: H` as `>: [X] =>> L <: [X] =>> H`, `Nothing`
+    /// as the lower bound for a lower bound `Nothing` (dotty's `HKTypeLambda.boundsFromParams`);
+    /// any other type unchanged.
+    pub fn lambda_bounds(&mut self, t: TypeId) -> TypeId {
+        let Type::Lambda { binder, params, result } = *self.ty(t) else { return t };
+        let Type::Bounds(lo, hi) = *self.ty(result) else { return t };
+        let hi = self.intern_type(Type::Lambda { binder, params, result: hi });
+        let lo = match lo == crate::NOTHING {
+            true => lo,
+            false => self.intern_type(Type::Lambda { binder, params, result: lo }),
+        };
+        self.intern_type(Type::Bounds(lo, hi))
+    }
+
     /// The aliased type of an `Alias` type.
     pub fn type_alias(&self, t: TypeId) -> Option<TypeId> {
         match *self.ty(t) {

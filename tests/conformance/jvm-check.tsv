@@ -81,6 +81,8 @@ jvm/importedimplicits	same
 jvm/importedproxyterms	same		
 jvm/importpaths	same		
 jvm/inheritedreturns	same		
+jvm/inlinearggivens	scalac failed		dotty refuses, suspected dotty bug, upstream bug 66 (case 3), #862
+jvm/inlinedlocaltags	same
 jvm/inlinedsingletons	same		
 jvm/inlinegivens	same		
 jvm/inlinematchalias	same		
@@ -353,6 +355,7 @@ programs/continuations	scalac failed		imports scala.scalanative; dotty rejects i
 programs/control	same		
 programs/cpu	same		
 programs/ctorlambdas	same		
+programs/ctorlocalproxy	same		
 programs/ctornames	same		
 programs/curried	same		
 programs/defshapes	same		
@@ -407,6 +410,7 @@ programs/impurescrutinee	same
 programs/inheritedresult	same		
 programs/inlinebynames	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/inlinedformaps	same		
+programs/inlinedobjectthis	same		
 programs/inlineextractors	same		
 programs/inlinegivens	same		
 programs/inlineimports	same		

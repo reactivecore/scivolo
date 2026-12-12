@@ -155,9 +155,12 @@ impl Decoder<'_> {
             return self.bounds_with_alias(rhs);
         }
         let (body, params) = ast.kids(rhs).split_last()?;
-        let (lo, hi) = self.bounds_with_alias(*body)?;
         let binder = self.binder(rhs);
-        let params: Vec<_> = params.iter().map(|&p| (self.name(p), self.kid(p, 0))).collect();
+        let (params, bounds) = self.with_lambda_params(rhs, |d| {
+            let params: Vec<_> = params.iter().map(|&p| (d.name(p), d.kid(p, 0))).collect();
+            (params, d.bounds_with_alias(*body))
+        });
+        let (lo, hi) = bounds?;
         let lambda = |d: &mut Self, result| d.types.intern_lambda(binder, &params, result);
         Some((lambda(self, lo), lambda(self, hi)))
     }
