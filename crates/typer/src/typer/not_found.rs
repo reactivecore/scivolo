@@ -5,7 +5,7 @@
 use super::did_you_mean::JDK_ROOTS;
 use super::imported_proxies::CONSTRUCTOR_PROXY;
 use super::{RefusalKind, Typer};
-use crate::ctx::Ctx;
+use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
 use syntax::ast::children::Child;
 use syntax::ast::{Ast, NodeId, TName};
@@ -37,10 +37,11 @@ impl Typer<'_> {
     }
 
     /// `MissingIdent` for `id` named `name`, the function of an application to arguments if
-    /// `applied`; refused where dotty may still find the name.
+    /// `applied`; refused in a pattern, which an extractor of an alias may still type, and where
+    /// dotty may still find the name.
     fn missing(&mut self, id: NodeId, name: TName, applied: bool, ctx: Ctx) -> TNodeId {
         let text = self.text(name.name).to_owned();
-        if self.after_refusal() {
+        if ctx.mode.is(Mode::PATTERN) || self.after_refusal() {
             return self.unsupported_text(id, format!("{UNRESOLVED_NAME} {text}"));
         }
         let message = match self.missing_ident(&text, name.is_type, applied, ctx) {
