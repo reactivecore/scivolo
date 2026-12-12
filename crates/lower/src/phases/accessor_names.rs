@@ -55,18 +55,33 @@ fn make_public(l: &mut Lower, s: SymbolId) {
 
 /// `expanded_prefix` of trait `t` as `Mixin` sees it, before `LambdaLift`: for a lifted local
 /// trait, its own name without the lifting's prefix and suffix after a `_$` for each term it
-/// was in.
+/// was in; for a trait of a lifted local class, that class's so and its own name.
 fn trait_prefix(l: &Lower, t: SymbolId) -> String {
-    let Some(&term) = l.lifted.local_classes.get(&t) else { return l.u.expanded_prefix(t) };
+    let lifted_owner = l.u.symbol(t).owner.filter(|o| l.lifted.local_classes.contains_key(o));
+    match (l.lifted.local_classes.get(&t), lifted_owner) {
+        (Some(&term), _) => {
+            let name = l.u.symbol(t).name.trim_end_matches(|c: char| c.is_ascii_digit());
+            let name = name.strip_suffix('$').unwrap_or(name);
+            local_prefix(l, name.rsplit('$').next().unwrap_or(name), term)
+        }
+        (None, Some(o)) => {
+            let before = l.lifted.local_names.get(&o).map_or("", String::as_str);
+            let owner =
+                local_prefix(l, before.strip_suffix('$').unwrap_or(before), l.lifted.local_classes[&o]);
+            name_kinds::flat(&owner, &l.u.symbol(t).name)
+        }
+        (None, None) => l.u.expanded_prefix(t),
+    }
+}
+
+/// `expanded_prefix` of a lifted local class named `name` before `LambdaLift`, defined in `term`.
+fn local_prefix(l: &Lower, name: &str, term: SymbolId) -> String {
     let mut filler = String::new();
     let mut owner = Some(term);
     while let Some(o) = owner.filter(|&o| l.u.symbol(o).kind.is_term()) {
         filler.push_str(name_kinds::TERM_FILLER);
         owner = l.u.symbol(l.lifted.to.get(&o).copied().unwrap_or(o)).owner;
     }
-    let name = l.u.symbol(t).name.trim_end_matches(|c: char| c.is_ascii_digit());
-    let name = name.strip_suffix('$').unwrap_or(name);
-    let name = name.rsplit('$').next().unwrap_or(name);
     let enclosing = owner.map(|o| l.u.expanded_prefix(o)).unwrap_or_default();
     name_kinds::flat(&enclosing, &[filler.as_str(), name].concat())
 }
