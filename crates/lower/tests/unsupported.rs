@@ -73,7 +73,7 @@ const CASES: &[(&str, &str)] = &[
     ),
     ("object O { def f(): Boolean = ().isInstanceOf[Array[Int]] }", "type tests of primitive values"),
     (
-        "object O { def f(x: Int): Nothing = x.asInstanceOf[Nothing] }",
+        "object O { def f: Int = (??? : Nothing).asInstanceOf[Int] }",
         "casts between primitive values or to references",
     ),
     (

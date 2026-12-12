@@ -67,11 +67,11 @@ pub fn cast(l: &mut Lower, t: TNodeId, expr: TNodeId, tpt: TNodeId) -> Result<TN
             let from = l.u.show_user(widened);
             failed_conversion(l, expr, &from, b)
         }
-        (a, Erased::Class(_) | Erased::Array(_)) if a.is_primitive() => match boxed_cast(l, t, expr, a) {
+        (a, b) if a.is_primitive() && is_boxed_target(b) => match boxed_cast(l, t, expr, a) {
             Some(t) => t,
             None => return refused(),
         },
-        (Erased::Unit, Erased::Class(_) | Erased::Array(_)) => {
+        (Erased::Unit, b) if is_boxed_target(b) => {
             let boxed_unit = Erased::boxed_unit();
             match conforms(l, &boxed_unit, &to) {
                 true => {
@@ -215,6 +215,12 @@ fn innermost(l: &Lower, mut t: TNodeId) -> TNodeId {
         t = expr;
     }
     t
+}
+
+/// Whether a primitive or `Unit` value cast to erased type `to` is boxed and the box cast: `to` is
+/// a class, an array, `Null` or `Nothing`.
+pub fn is_boxed_target(to: &Erased) -> bool {
+    matches!(to, Erased::Class(_) | Erased::Array(_) | Erased::Null | Erased::Nothing)
 }
 
 /// `{ expr; () }` at `expr`'s span.

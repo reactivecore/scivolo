@@ -1,7 +1,9 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/ast/tpd.scala
 
+use super::as_instance_of::is_boxed_target;
 use crate::Lower;
+use crate::phases::casts::conforms;
 use syntax::ast::Span;
 use syntax::diag::Phase;
 use tasty::{Erased, SymbolId};
@@ -27,7 +29,9 @@ fn conversion(l: &mut Lower, from: &Erased, to: &Erased) -> Option<SymbolId> {
 }
 
 /// Whether erasure makes cast `t` a `ClassCastException` that drops its operand: a cast between
-/// primitive types without a conversion, as `true.asInstanceOf[Int]`, or of `Unit` to one.
+/// primitive types without a conversion, as `true.asInstanceOf[Int]`, or of `Unit` to one; or a
+/// cast of a `Unit` literal, value or `this` to a reference type `BoxedUnit` does not conform to,
+/// which casts `BoxedUnit.UNIT` instead (dotty's `box` of a pure tree).
 pub fn drops_operand(l: &mut Lower, t: TNodeId) -> bool {
     let Tree::TypeApply { fun, args } = *l.tpd.tree(t) else { return false };
     let cast = l.tpd.sym(fun).is_some_and(|s| s == l.defs.as_instance_of || s == l.defs.type_cast);
@@ -41,7 +45,12 @@ pub fn drops_operand(l: &mut Lower, t: TNodeId) -> bool {
     }
     match (l.u.erase(widened), l.u.erase(target)) {
         (a, b) if a.is_primitive() && b.is_primitive() => a != b && conversion(l, &a, &b).is_none(),
-        (Erased::Unit, b) => b.is_primitive(),
+        (Erased::Unit, b) if b.is_primitive() => true,
+        (Erased::Unit, b) => {
+            let pure =
+                matches!(l.tpd.tree(expr), Tree::Literal { .. } | Tree::Ident { .. } | Tree::This { .. });
+            pure && is_boxed_target(&b) && !conforms(l, &Erased::boxed_unit(), &b)
+        }
         _ => false,
     }
 }

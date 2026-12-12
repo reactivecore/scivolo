@@ -1,0 +1,7 @@
+unit null: cce
+unit nothing: cce
+int null: cce
+int nothing: cce
+char null: cce
+double nothing: cce
+unit string: cce
