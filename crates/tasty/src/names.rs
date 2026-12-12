@@ -145,23 +145,28 @@ impl<'a> Names<'a> {
                     s.push(')');
                 }
                 if sig {
-                    s.push('(');
-                    for (i, p) in params.iter().enumerate() {
-                        if i > 0 {
-                            s.push(',');
-                        }
-                        match p {
-                            ParamSig::TypeParams(n) => {
-                                let _ = write!(s, "[{n}]");
-                            }
-                            ParamSig::Term(t) => self.write(s, *t, sig),
-                        }
-                    }
-                    s.push(')');
-                    self.write(s, *result, sig);
+                    self.write_signature(s, params, *result);
                 }
             }
         }
+    }
+
+    /// Writes signature `(p1,p2)result` of parameters `params` and result `result`.
+    fn write_signature(&self, s: &mut String, params: &[ParamSig], result: NameRef) {
+        s.push('(');
+        for (i, p) in params.iter().enumerate() {
+            if i > 0 {
+                s.push(',');
+            }
+            match p {
+                ParamSig::TypeParams(n) => {
+                    let _ = write!(s, "[{n}]");
+                }
+                ParamSig::Term(t) => self.write(s, *t, true),
+            }
+        }
+        s.push(')');
+        self.write(s, result, true);
     }
 
     /// Writes `prefix` before the last part of `u`, also under the names derived from that part:
