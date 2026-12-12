@@ -17,6 +17,7 @@ pub const ALONE: &[&str] = &[
     "boundvalueclasses",
     "enumcompanionanon",
     "erasedcontexts",
+    "inlinedlocaltags",
     "javaannotations",
     "javafieldforwarders",
     "lambdaclassnames",
