@@ -115,7 +115,6 @@ pub fn compile(
     runner: &mut LazyVm,
     (out, threads): (&Path, usize),
 ) -> Result<(Isolated<Vec<ClassBytes>>, Learned), Refusal> {
-    let cp = runner.cp.clone();
     let mut kept: Vec<SourceFile> = sources.iter().map(|s| lower::copied(s, false)).collect();
     let mut done: Isolated<Vec<ClassBytes>> = Isolated {
         out: Vec::new(),
@@ -163,11 +162,9 @@ pub fn compile(
             }
         }
         extra = vec![earlier.dir.clone()];
-        if let Err(e) = earlier.write(&done.out, threads) {
+        if let Err(e) = earlier.write(&done.out, threads).and_then(|()| runner.add_earlier(&earlier.dir)) {
             break Err(Refusal::new(e));
         }
-        runner.cp = [&extra[..], &cp[..]].concat();
-        runner.vm = None;
     };
     drop(earlier);
     outcome.map(|()| (done, learned))
