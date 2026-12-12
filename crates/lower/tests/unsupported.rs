@@ -73,7 +73,7 @@ const CASES: &[(&str, &str)] = &[
     ),
     ("object O { def f(): Boolean = ().isInstanceOf[Array[Int]] }", "type tests of primitive values"),
     (
-        "object O { def f: Int = (??? : Nothing).asInstanceOf[Int] }",
+        "import scala.scalanative.runtime.RawPtr\nobject O { def f: RawPtr = null.asInstanceOf[RawPtr] }",
         "casts between primitive values or to references",
     ),
     (

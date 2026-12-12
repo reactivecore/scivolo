@@ -5,3 +5,4 @@ int nothing: cce
 char null: cce
 double nothing: cce
 unit string: cce
+nothing int: nie

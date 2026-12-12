@@ -86,7 +86,9 @@ pub fn cast(l: &mut Lower, t: TNodeId, expr: TNodeId, tpt: TNodeId) -> Result<TN
         }
         (a, _) if a.is_primitive() => return refused(),
         (Erased::Unit, _) | (_, Erased::Unit) => return refused(),
-        (_, b) if b.is_primitive() && matches!(from, Erased::Class(_) | Erased::Array(_)) => {
+        (_, b)
+            if b.is_primitive() && matches!(from, Erased::Class(_) | Erased::Array(_) | Erased::Nothing) =>
+        {
             adapt(l, expr, &to)
         }
         (_, b) if b.is_primitive() && from == to => {
