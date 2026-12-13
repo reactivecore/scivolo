@@ -5245,7 +5245,7 @@ fn definition_check_errors_are_at_the_member_with_dottys_code() {
 }
 
 /// The type of a block that applies an alias to a type member of a local value takes no list of
-/// another element type, where dotty's `Cell[List[?]]` does (docs/upstream-bugs.md, 68).
+/// another element type, where dotty's `Cell[List[?]]` does (docs/upstream-bugs.md, 67).
 #[test]
 fn a_block_s_aliased_invariant_type_stays_sound() {
     let program = |arg: &str| {

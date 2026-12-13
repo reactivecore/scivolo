@@ -32,7 +32,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 64 | dotty | scala/scala3#27009 |
 | 65 | dotty | scala/scala3#20245 |
 | 66 | dotty | not reported, not sure it is a bug; related: scala/scala3#11153 |
-| 68 | dotty | not reported |
+| 67 | dotty | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1700,7 +1700,7 @@ the release binaries, run from the repository root:
     - **Observed**: `[E172] Ambiguous given instances: both object b and object a match type
       TC[Long]` at the argument `si`, and the compilation fails.
 
-68. **A block type that applies an alias to a local value's type member is unsound** (dotty 3.9.0
+67. **A block type that applies an alias to a local value's type member is unsound** (dotty 3.9.0
     `ApproximatingTypeMap.derivedAppliedType`, `TypeApplications.appliedTo`).
     - `Lam[x.H]` with `x` going out of scope becomes `Lam[?]`, which reduces to `Cell[List[?]]`,
       although `Cell[List[x.H]]` does not conform to it: `Cell` is invariant. With
