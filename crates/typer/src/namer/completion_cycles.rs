@@ -6,7 +6,7 @@
 
 use super::cyclic_errors::EXPLAIN_CYCLIC;
 use crate::ctx::Ctx;
-use crate::symbols::{Completion, Cycle};
+use crate::symbols::{Completion, Computed, Cycle};
 use crate::tpd::TNodeId;
 use crate::typer::Typer;
 use crate::typer::errors::message;
@@ -21,11 +21,11 @@ impl Typer<'_> {
     /// Reports at the point of tree `id`, typed in `ctx`, an application's function, that it needs
     /// the info of the definition of `cycle` while that is being computed, and returns an error
     /// tree: E044 for a method and E045 for a value if the type of a definition around `id` is
-    /// being inferred, else E046. Refuses a local given or implicit value, and a cycle through the
-    /// completion of a class.
+    /// being inferred, else E046. Refuses a local given or implicit value, and a cycle that not only
+    /// references lead through, as one through a class.
     pub fn cyclic_reference_tree(&mut self, id: NodeId, cycle: Cycle, ctx: Ctx) -> TNodeId {
-        if cycle.through_class {
-            return self.unsupported(id, "cyclic reference through a class");
+        if !cycle.by_references {
+            return self.unsupported(id, "cyclic reference through a class, check or extension method");
         }
         let cyclic = cycle.sym;
         let denot = self.syms.described(self.u, cyclic);
@@ -45,12 +45,28 @@ impl Typer<'_> {
             _ => (CyclicReferenceInvolving, format!("Cyclic reference involving {denot}")),
         };
 
+        let at = self.ast.span(self.applied_function(id)).focus();
+        self.error_at(at, message(code, "Cyclic", true, text + EXPLAIN_CYCLIC));
+        self.error_tree(self.ast.span(id))
+    }
+
+    /// The function of application `id`, as `a.f` of `a.f[T](x)(y)`; another tree itself.
+    fn applied_function(&self, id: NodeId) -> NodeId {
         let mut at = id;
         while let Tree::Apply { fun, .. } | Tree::TypeApply { fun, .. } = *self.ast.tree(at) {
             at = fun;
         }
-        self.error_at(self.ast.span(at).focus(), message(code, "Cyclic", true, text + EXPLAIN_CYCLIC));
-        self.error_tree(self.ast.span(id))
+        at
+    }
+
+    /// Determines whether the tree being typed, or its function, names `sym`, whose info it needs.
+    pub fn needed(&self, sym: SymbolId) -> Computed {
+        let name = self.syms.naming.and_then(|id| match *self.ast.tree(self.applied_function(id)) {
+            Tree::Ident { name } | Tree::Select { name, .. } => Some(name),
+            _ => None,
+        });
+        let referenced = name.is_some_and(|n| self.text(n.name) == self.u.symbol(sym).name);
+        Computed { sym, referenced }
     }
 
     /// Whether the type of `owner` or of a definition around it is being inferred (dotty's

@@ -16,12 +16,12 @@ impl Typer<'_> {
         let (tree, ctx) = match self.syms.completions.get(&sym).copied() {
             Some(Completion::Pending { tree, ctx }) => (tree, ctx),
             Some(Completion::Completing(tree)) if !matches!(self.ast.tree(tree), Tree::TypeDef { .. }) => {
-                self.syms.record_cycle(self.u, sym);
+                self.syms.record_cycle(self.u, self.needed(sym));
                 let error = self.u.intern_type(Type::Error);
                 return self.u.set_info(sym, error);
             }
             Some(Completion::Completing(_)) if self.syms.checking.contains(&sym) => {
-                return self.syms.record_cycle(self.u, sym);
+                return self.syms.record_cycle(self.u, self.needed(sym));
             }
             _ if self.syms.incomplete.contains(&sym) => {
                 return self.unsupported_at(Span::NONE, "definition left incomplete by a failed unit");
@@ -29,8 +29,10 @@ impl Typer<'_> {
             _ if self.complete_pending_type(sym) => return,
             _ => return self.complete_forwarded(sym),
         };
-        self.syms.completing.push(sym);
+        self.syms.completing.push(self.needed(sym));
+        let naming = self.syms.naming.take();
         self.outside_gadt_cases(ctx.level, |t| t.complete_pending(sym, tree, ctx));
+        self.syms.naming = naming;
         self.syms.completing.pop();
     }
 

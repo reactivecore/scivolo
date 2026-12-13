@@ -53,9 +53,18 @@ pub struct LateForwarder {
 #[derive(Clone, Copy)]
 pub struct Cycle {
     pub sym: SymbolId,
-    /// Whether computing its info completed a class that needed it, which dotty may complete
-    /// later, as `R` for `def q: Any = M.R`.
-    pub through_class: bool,
+    /// Whether references alone lead from its definition back to it, as `g` in
+    /// `def g(n: Int) = g(n - 1)`: no class, check of overrides or extension method on the way
+    /// needed an info that dotty may compute later or not at all.
+    pub by_references: bool,
+}
+
+/// A definition whose info is being computed.
+#[derive(Clone, Copy)]
+pub struct Computed {
+    pub sym: SymbolId,
+    /// Whether an identifier or selection that names it needed the info.
+    pub referenced: bool,
 }
 
 #[derive(Clone, Default)]
@@ -147,7 +156,9 @@ pub struct Syms {
     /// The definition whose info the tree being typed needed while it was being computed.
     pub cycle: Option<Cycle>,
     /// The definitions whose infos are being computed, the innermost last.
-    pub completing: Vec<SymbolId>,
+    pub completing: Vec<Computed>,
+    /// The innermost tree being typed in the definition being completed.
+    pub naming: Option<NodeId>,
     pub uniques: crate::typer::unique_names::UniqueOrder,
     binders: u32,
 }
@@ -181,12 +192,15 @@ impl Syms {
         s
     }
 
-    /// Records that the info of `sym` is needed while it is being computed, unless a cycle is
+    /// Records that the info of `needed` is needed while it is being computed, unless a cycle is
     /// recorded.
-    pub fn record_cycle(&mut self, u: &Universe, sym: SymbolId) {
-        let inner = self.completing.iter().rev().take_while(|&&s| s != sym);
-        let through_class = inner.into_iter().any(|&s| u.symbol(s).kind == Kind::Class);
-        self.cycle.get_or_insert(Cycle { sym, through_class });
+    pub fn record_cycle(&mut self, u: &Universe, needed: Computed) {
+        let inner = self.completing.iter().rev().take_while(|c| c.sym != needed.sym);
+        let by_references = inner.chain([&needed]).all(|c| {
+            let extension = self.flags_of(c.sym).is(f::EXTENSION_METHOD);
+            c.referenced && !extension && u.symbol(c.sym).kind != Kind::Class
+        });
+        self.cycle.get_or_insert(Cycle { sym: needed.sym, by_references });
     }
 
     /// Gives script symbol `s` dotty flags `flags`.

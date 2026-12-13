@@ -136,11 +136,11 @@ context-function-syntax.scala	missing errors	context-function-syntax.scala:2 con
 creative-gadt-constraints.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 creator-ambiguous.scala	missing errors	creator-ambiguous.scala:19		
 creator-applys.scala	refused	the typer does not support new with an unstable prefix	typer	gap
-creator-applys2.scala	refused	the typer does not support wrong arity	typer	error
+creator-applys2.scala	refused	the typer does not support cyclic reference through a class, check or extension method	typer	gap
 ctx-bounds-priority-migration.scala	passed			
 ctx-bounds-priority.scala	refused	the typer does not support member not found	typer	gap
 curried-dependent-ift.scala	refused	the typer does not support curried dependent context function type	typer	gap
-cycles.scala	refused	the typer does not support RefinedTypeTree	typer	gap
+cycles.scala	refused	the typer does not support cyclic reference through a class, check or extension method	typer	gap
 cyclic.scala	passed			
 default-arg-in-refinement.scala	missing errors	default-arg-in-refinement.scala:1		
 deferred-givens-2.scala	missing errors	deferred-givens-2.scala:21		
@@ -364,7 +364,7 @@ i10715b.scala	passed
 i10757.scala	refused	the typer does not support wrong number of patterns	typer	gap
 i10817.scala	refused	the typer does not support @static outside an object with a companion class	typer	gap
 i10857.scala	passed			
-i10870.scala	passed			
+i10870.scala	refused	the typer does not support cyclic reference through a class, check or extension method	typer	gap
 i10901.scala	missing errors	i10901.scala:48		
 i10927.scala	passed			
 i10943.scala	passed			
@@ -791,8 +791,8 @@ i19949.scala	refused	the typer does not support adaptation dotty may make	typer	
 i19958.scala	passed			
 i2000.scala	passed			
 i2001.scala	passed			
-i2001a.scala	passed			
-i2001b.scala	passed			
+i2001a.scala	refused	the typer does not support cyclic reference through a class, check or extension method	typer	gap
+i2001b.scala	refused	the typer does not support cyclic reference through a class, check or extension method	typer	gap
 i2005.scala	passed			
 i2006.scala	passed			
 i20071a.scala	passed			
@@ -1060,8 +1060,8 @@ i4339.scala	refused	the typer does not support adaptation dotty may make	typer	g
 i4368.scala	refused	the typer does not support projection of a type alias referring to its owner	typer	gap
 i4369a.scala	passed			
 i4369b.scala	passed			
-i4369c.scala	errors elsewhere	i4369c.scala:6 Cyclic reference involving type R		
-i4370.scala	passed			
+i4369c.scala	refused	the typer does not support cyclic reference through a class, check or extension method	typer	gap
+i4370.scala	refused	the typer does not support cyclic reference through a class, check or extension method	typer	gap
 i4371a.scala	passed			
 i4373.scala	missing errors	i4373.scala:37 i4373.scala:38 i4373.scala:39 i4373.scala:4 i4373.scala:40 i4373.scala:42 i4373.scala:43 i4373.scala:44 i4373.scala:45 i4373.scala:47 i4373.scala		
 i4373a.scala	missing errors	i4373a.scala:3 i4373a.scala:3		
@@ -1079,7 +1079,7 @@ i4496b.scala	passed
 i4520.scala	passed			
 i4557.scala	passed			
 i4557a.scala	refused	the typer does not support type constructor without arguments	typer	gap
-i4564.scala	passed			
+i4564.scala	refused	the typer does not support cyclic reference through a class, check or extension method	typer	gap
 i4564a.scala	passed			
 i4611a.scala	refused	the typer does not support single abstract method with a context function result	typer	gap
 i4611b.scala	refused	the typer does not support single abstract method with a context function result	typer	gap
@@ -1115,7 +1115,7 @@ i5041.scala	refused	the typer does not support member not found	typer	gap
 i5044.scala	passed			
 i5052.scala	passed			
 i5083.scala	passed			
-i5083b.scala	refused	the typer does not support cyclic reference through a class	typer	gap
+i5083b.scala	refused	the typer does not support cyclic reference through a class, check or extension method	typer	gap
 i5083c.scala	refused	the typer does not support unresolved name m	typer	gap
 i5094.scala	passed			
 i5101.scala	refused	the typer does not support unresolved name A0	typer	gap

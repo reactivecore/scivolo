@@ -5454,6 +5454,35 @@ fn recursive_definitions_without_a_type_are_reported_at_the_reference() {
     );
 }
 
+/// A cycle that dotty does not meet, as it checks overrides once all is typed and passes over an
+/// extension method being completed, is not an error; nor is the protected body retainer of a
+/// protected inline method (#765).
+#[test]
+fn cycles_only_our_order_meets_are_no_errors() {
+    if universe().is_none() {
+        return;
+    }
+    let accepted = [
+        "def foo =\n  class Bar {\n    lazy val c =\n      class Baz extends Foo\n      new Baz()\n  }\n  \
+         val bar: Bar = new Bar()\n  trait Foo {\n    def s = bar.c\n  }\n",
+        "trait Env {\n  def look(n: String): Int\n  def rec(name: String, expr: Env => Int) =\n    new Env {\n      \
+         def look(n: String): Int = if n == name then expr(this) else Env.this.look(n)\n    }\n  \
+         def extend(name: String, v: Int) = rec(name, env => v)\n}\n",
+        "opaque type Inlined[T] = T\nobject Inlined:\n  extension [T](inlined: Inlined[T]) def value: T = inlined\n  \
+         def forced[T](value: Any): Inlined[T] = value.asInstanceOf[T]\n  extension [T <: Int](lhs: Inlined[T])\n    \
+         def max[R <: Int](rhs: Inlined[R]) =\n      forced[Int](lhs.value max rhs.value)\n",
+    ];
+    for text in accepted {
+        assert!(!matches!(typed(text), Some(Err(Fallback::Errors(_)))), "{text}");
+    }
+    check(
+        &[],
+        &[
+            "trait V { protected def m: Int; def n: Int = m }\nobject O extends V { protected inline def m: Int = 3 }\n",
+        ],
+    );
+}
+
 /// A type member whose bounds exclude each other is an error at the concrete class, local type or
 /// opaque type, not in a trait or abstract class (#765).
 #[test]
