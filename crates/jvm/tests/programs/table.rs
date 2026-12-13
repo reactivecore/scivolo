@@ -806,4 +806,9 @@ pub const PROGRAMS: &[Program] = &[
     program("aliasavoid", "Test", "block types of aliases applied to a local value's type members"),
     program("refinedunrelated", "Test", "refinements of members by unrelated types give both types"),
     program("refinedprimitives", "Test", "members refined by other primitive types keep their own value"),
+    program(
+        "refinedselves",
+        "refinedselves",
+        "parents with a refined self type, its members by simple name, members of a structural path",
+    ),
 ];

@@ -155,14 +155,22 @@ impl Typer<'_> {
         self.diags.items.iter().any(|d| d.level == DiagLevel::Error && within(d))
     }
 
-    /// Completes the members of `t`'s class that the refinements of `pt`, dealiased, name, and for
-    /// `t` or `pt` a type member `p.T`, the members `T` of the class of `p`.
+    /// Completes the members of `t`'s class that the refinements of `pt`, dealiased, also of a side
+    /// of an intersection, name, and for `t` or `pt` a type member `p.T`, the members `T` of the
+    /// class of `p`.
     pub fn complete_refined_members(&mut self, t: TypeId, pt: TypeId) {
-        let mut names = Vec::new();
-        let mut r = self.u.dealias(pt);
-        while let Type::Refined(parent, name, _) = *self.u.ty(r) {
-            names.push(name);
-            r = parent;
+        let (mut names, mut rest) = (Vec::new(), vec![pt]);
+        while let Some(r) = rest.pop() {
+            let r = self.u.dealias(r);
+            match *self.u.ty(r) {
+                Type::Refined(parent, name, _) => {
+                    names.push(name);
+                    rest.push(parent);
+                }
+                Type::And(a, b) => rest.extend([a, b]),
+                Type::Rec(_, parent) => rest.push(parent),
+                _ => {}
+            }
         }
         let class = names.first().and_then(|_| self.u.class_symbol(t));
         let mut wanted: Vec<(SymbolId, String)> =

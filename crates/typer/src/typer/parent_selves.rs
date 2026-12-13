@@ -3,7 +3,6 @@
 //! Classes not conforming to a parent's self type (dotty's `RefChecks.checkSelfAgainstParents`).
 
 use super::{Refusal, Typer};
-use names::nme;
 use syntax::ast::Span;
 use tasty::{SymbolId, Type};
 
@@ -33,15 +32,11 @@ impl Typer<'_> {
             }
 
             self.complete_named_type_members(own, s);
+            self.complete_refined_members(own, s);
             let outer = self.u.set_checks_bounds_or_self_type(true);
             let conforms = self.u.is_subtype(own, s);
             self.u.set_checks_bounds_or_self_type(outer);
             if !own_module && !conforms {
-                if self.u.symbol(cls).name == nme::ANON_CLASS || module.is_some() {
-                    return Err(Refusal::gap(
-                        "anonymous class or object not conforming to a parent's self type",
-                    ));
-                }
                 let (own_s, s) = (self.u.show_user(own), self.u.show_user(s));
                 let (c, p) = (self.syms.described(self.u, cls), self.syms.described(self.u, pc));
                 let msg = super::errors::illegal_self_inheritance(&own_s, &c, &s, &p);

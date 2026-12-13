@@ -67,7 +67,8 @@ impl Universe {
 
     /// Finds what `t` stands for or is bounded by: an alias's right-hand side, the upper bound of
     /// bounds or of an abstract type or type parameter, also an applied one, as `Box[Int]` for
-    /// `F[Int]` with `F[X] <: Box[X]`.
+    /// `F[Int]` with `F[X] <: Box[X]`, or one only a refinement declares, as `x.I` for
+    /// `x: AnyRef { type I <: Box[Int] }`.
     pub fn upper_step(&mut self, t: TypeId) -> Option<TypeId> {
         let applied = self.applied(t).map(|(tycon, args)| (tycon, args.to_vec()));
         if let Some((tycon, args)) = &applied
@@ -82,6 +83,13 @@ impl Universe {
         match (*self.ty(t), applied) {
             (Type::Bounds(_, hi), _) => Some(hi),
             (_, Some((tycon, args))) => self.expand_upper(tycon, &args),
+            (Type::TypeRef(p, name), _) => match self.resolve_ref(t) {
+                Some(s) => {
+                    let named = self.intern_type(Type::Sym(Some(p), s));
+                    self.abstract_upper(named)
+                }
+                None => self.refinement_named(p, name).and_then(|i| self.bounds(i)).map(|(_, hi)| hi),
+            },
             _ => self.abstract_upper(t),
         }
     }

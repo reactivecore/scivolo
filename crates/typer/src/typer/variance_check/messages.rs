@@ -3,6 +3,7 @@
 //! The messages of variance errors (dotty's `Traverser.checkVariance`) and of checks that do
 //! not end.
 
+use super::super::cyclic_bounds::RECURSION_LIMIT;
 use super::super::variance_ops::{Misplaced, VarianceOps, declared, label};
 use super::VarianceCheck;
 use crate::tpd::TNodeId;
@@ -10,10 +11,6 @@ use syntax::ast::flags as f;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 const ENUM_EXAMPLE: &str = "See an example at https://docs.scala-lang.org/scala3/reference/enums/adts.html#parameter-variance-of-enums";
-
-/// The error where dotty's variance check of an alias expanding to itself overflows the stack
-/// (dotty's `handleRecursive`).
-const RECURSION_LIMIT: &str = "Recursion limit exceeded.\nMaybe there is an illegal cyclic reference?";
 
 /// The refusal of a variance check of a type nested deeper than it goes.
 const TOO_DEEP: &str = "variance check of a type nested too deep";
