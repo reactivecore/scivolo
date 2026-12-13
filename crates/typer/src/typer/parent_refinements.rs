@@ -74,9 +74,9 @@ impl Typer<'_> {
                 }
                 parent
             }
-            Type::Annotated(inner, annot) => {
+            Type::Annotated(inner, _) => {
                 let inner = self.separated(inner, out);
-                self.u.intern_type(Type::Annotated(inner, annot))
+                self.u.derived_annotated(t, inner)
             }
             _ => t,
         }

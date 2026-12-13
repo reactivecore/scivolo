@@ -47,13 +47,9 @@ impl Universe {
                 let lifted = self.lift_to_this(tycon);
                 return if lifted == tycon { t } else { self.intern_type(Type::Applied(lifted, args)) };
             }
-            Type::Annotated(p, a) => {
+            Type::Annotated(p, _) => {
                 let q = self.lift_to_this(p);
-                if q == p {
-                    return t;
-                }
-                let lifted = self.intern_type(Type::Annotated(q, a));
-                return self.carry_annotation_tree(t, lifted);
+                return self.derived_annotated(t, q);
             }
             _ => None,
         };

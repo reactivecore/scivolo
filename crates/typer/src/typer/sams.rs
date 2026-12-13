@@ -73,8 +73,7 @@ impl Typer<'_> {
 
     /// Finds the single abstract method of `t`, a class type maybe refined by terms, and `t`'s
     /// base type of the method's class, its wildcard arguments approximated (dotty's `samClass`,
-    /// `possibleSamMethods`, `samParent` before its subtype test); `Err` for an inline method or
-    /// wildcard arguments outside the subset.
+    /// `possibleSamMethods`, `samParent` before its subtype test); `Err` for an inline method.
     pub fn sam_base(&mut self, t: TypeId) -> Result<Option<SamBase>, Refusal> {
         let t = self.zonk(t);
         let dealiased = self.u.dealias(t);
@@ -95,10 +94,8 @@ impl Typer<'_> {
             return Ok(None);
         }
         let parent = self.u.base_type(unrefined, class).ok_or(OUTSIDE)?;
-        let parent = self
-            .without_wildcard_args(parent, class, method)
-            .ok_or(Refusal::gap("single abstract method type of a wildcard argument outside the subset"))?;
         self.complete(method);
+        let parent = self.without_wildcard_args(parent, class, method);
         Ok(Some(SamBase { dealiased, unrefined, term_refined, parent, method }))
     }
 

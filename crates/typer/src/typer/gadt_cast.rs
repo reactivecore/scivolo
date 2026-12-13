@@ -10,6 +10,7 @@ use super::gadt_cases::Gadt;
 use super::stability::is_stable_path;
 use super::type_ops::TypeOps;
 use crate::tpd::{TNodeId, Tree as T};
+use tasty::approx::{self, Approx};
 use tasty::{Type, TypeId, Universe};
 
 pub const GADT_HEALED_VIEW: &str = "implicit conversion of a GADT-approximated qualifier";
@@ -166,35 +167,6 @@ impl Gadt {
         {
             return self.bound(u, s, variance);
         }
-        match *u.ty(t) {
-            Type::Applied(tycon, args) => {
-                let n = u.types_of(args).len();
-                let variances = u.tycon_variances(tycon, n);
-                let args: Vec<_> = (0..n)
-                    .map(|i| {
-                        let a = u.types_of(args)[i];
-                        self.approximate(u, a, variance * variances[i])
-                    })
-                    .collect();
-                let tycon = match plain_type_ref(u, tycon) {
-                    Some(s) if variance != 0 && u.gadt().contains(s) => self.bound(u, s, variance),
-                    _ => tycon,
-                };
-                let applied = u.intern_applied(tycon, &args);
-                match u.lambda(tycon) {
-                    Some(_) => u.beta_reduced(applied),
-                    None => applied,
-                }
-            }
-            Type::And(a, b) => {
-                let (a, b) = (self.approximate(u, a, variance), self.approximate(u, b, variance));
-                u.intern_type(Type::And(a, b))
-            }
-            Type::Or(a, b, soft) => {
-                let (a, b) = (self.approximate(u, a, variance), self.approximate(u, b, variance));
-                u.intern_type(Type::Or(a, b, soft))
-            }
-            _ => t,
-        }
+        approx::map_over(u, t, variance, &mut |u, part, v| Approx::Exact(self.approximate(u, part, v))).hi()
     }
 }

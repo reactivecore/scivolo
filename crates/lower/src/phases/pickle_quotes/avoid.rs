@@ -35,7 +35,9 @@ fn avoided_at(u: &mut Universe, t: TypeId, v: i8) -> Approx {
             let args = u.types_of(args).to_vec();
             avoided_applied(u, t, tycon, &args, v)
         }
-        Type::Bounds(..) | Type::Alias(_) | Type::Annotated(..) => approx::map_over(u, t, v, &mut avoided_at),
+        Type::Bounds(..) | Type::Alias(_) | Type::Annotated(..) | Type::Flexible(_) => {
+            approx::map_over(u, t, v, &mut avoided_at)
+        }
         Type::Refined(parent, name, info) => {
             let (p, i) = (avoided_at(u, parent, v), avoided_at(u, info, v));
             if (p, i) == (Approx::Exact(parent), Approx::Exact(info)) {

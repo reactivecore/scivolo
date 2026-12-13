@@ -96,13 +96,17 @@ impl Reducer<'_> {
                 let tycon = self.reduce(u, tycon, v)?;
                 let mut reduced = Vec::with_capacity(args.len());
                 for (&a, &av) in args.iter().zip(&variances) {
-                    reduced.push(if class { self.arg(u, a, v)? } else { self.reduce(u, a, v * av)? });
+                    let av = u.arg_variance(a, av, v);
+                    reduced.push(if class { self.arg(u, a, v)? } else { self.reduce(u, a, av)? });
                 }
                 return Some(u.intern_applied(tycon, &reduced));
             }
             Type::And(a, b) => Type::And(self.reduce(u, a, v)?, self.reduce(u, b, v)?),
             Type::Or(a, b, soft) => Type::Or(self.reduce(u, a, v)?, self.reduce(u, b, v)?, soft),
-            Type::Annotated(a, annot) => Type::Annotated(self.reduce(u, a, v)?, annot),
+            Type::Annotated(a, _) => {
+                let parent = self.reduce(u, a, v)?;
+                return Some(u.derived_annotated(t, parent));
+            }
             Type::Bounds(lo, hi) => Type::Bounds(self.reduce(u, lo, -v)?, self.reduce(u, hi, v)?),
             Type::Match { bound, scrutinee, cases } => {
                 let cases = u.types_of(cases).to_vec();

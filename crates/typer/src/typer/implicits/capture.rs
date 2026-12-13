@@ -96,10 +96,9 @@ fn captured(t: &mut Typer<'_>, tpe: TypeId, java_unbounded: bool) -> Option<Type
             let hi = captured(t, hi, java_unbounded)?;
             return Some(t.u.flexible(hi));
         }
-        Type::Annotated(p, annot) => {
+        Type::Annotated(p, _) => {
             let p = captured(t, p, java_unbounded)?;
-            let annotated = t.u.intern_type(Type::Annotated(p, annot));
-            return Some(t.u.carry_annotation_tree(tpe, annotated));
+            return Some(t.u.derived_annotated(tpe, p));
         }
         Type::Refined(p, name, info) => {
             let p = captured(t, p, java_unbounded)?;

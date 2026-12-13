@@ -66,7 +66,14 @@ impl Avoid<'_> {
                 Some(approx::and_or(t.u, tpe, parts, v))
             }
             Type::ByName(x) => self.unary(t, tpe, x, v, Type::ByName),
-            Type::Annotated(x, an) => self.unary(t, tpe, x, v, |x| Type::Annotated(x, an)),
+            Type::Annotated(x, _) => {
+                let x = m(t, x, v)?;
+                Some(approx::annotated(t.u, tpe, x, v))
+            }
+            Type::Flexible(x) => {
+                let x = m(t, x, v)?;
+                Some(approx::flexible(t.u, x, v))
+            }
             Type::Rec(b, x) => self.unary(t, tpe, x, v, |x| Type::Rec(b, x)),
             Type::Wildcard(Some(b)) => {
                 let b = m(t, b, v)?.to_bounds(t.u);

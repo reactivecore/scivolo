@@ -69,7 +69,7 @@ impl Typer<'_> {
             }
             provisional |= self.is_provisional_type(body);
             if !provisional && lub != ANY {
-                let avoided = self.types().avoid_captures(body, &captures, 1);
+                let avoided = self.types().avoid_captures(body, &captures);
                 lub = self.u.lub(lub, avoided);
             }
             case_types.push(case);

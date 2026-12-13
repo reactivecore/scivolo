@@ -94,7 +94,7 @@ pub fn relaxed_conforms(ty: &mut TypeOps<'_>, a: TypeId, b: TypeId) -> bool {
 /// `tpe` at variance `v` with each argument of a contravariant parameter in a covariant
 /// position replaced by a function from it to `Unit` (dotty's `flip`); `None` where the
 /// variance of a type constructor's parameters is unknown.
-fn flipped(t: &mut Typer<'_>, tpe: TypeId, v: i32) -> Option<TypeId> {
+fn flipped(t: &mut Typer<'_>, tpe: TypeId, v: i8) -> Option<TypeId> {
     if v == 0 {
         return Some(tpe);
     }
@@ -116,12 +116,14 @@ fn flipped(t: &mut Typer<'_>, tpe: TypeId, v: i32) -> Option<TypeId> {
             for (i, pv) in signs.into_iter().enumerate() {
                 let arg = t.u.types_of(args)[i];
                 out.push(if v > 0 && pv < 0 {
-                    let arg = flipped(t, arg, 1)?;
+                    let av = t.u.arg_variance(arg, -1, -1);
+                    let arg = flipped(t, arg, av)?;
                     let unit = crate::defn::type_ref(t.u, t.defn.unit);
                     let function = t.function_class(1)?;
                     t.u.intern_applied(function, &[arg, unit])
                 } else {
-                    flipped(t, arg, v * pv)?
+                    let av = t.u.arg_variance(arg, pv, v);
+                    flipped(t, arg, av)?
                 });
             }
             Some(t.u.intern_applied(tycon, &out))
@@ -134,9 +136,13 @@ fn flipped(t: &mut Typer<'_>, tpe: TypeId, v: i32) -> Option<TypeId> {
             let (x, y) = (flipped(t, x, v)?, flipped(t, y, v)?);
             Some(t.u.intern_type(Type::Or(x, y, soft)))
         }
-        Type::Annotated(x, annot) => {
+        Type::Annotated(x, _) => {
             let x = flipped(t, x, v)?;
-            Some(t.u.intern_type(Type::Annotated(x, annot)))
+            Some(t.u.derived_annotated(tpe, x))
+        }
+        Type::Flexible(x) => {
+            let x = flipped(t, x, v)?;
+            Some(t.u.flexible(x))
         }
         Type::Refined(parent, name, info) => {
             let (parent, info) = (flipped(t, parent, v)?, flipped(t, info, v)?);
@@ -157,12 +163,12 @@ fn flipped(t: &mut Typer<'_>, tpe: TypeId, v: i32) -> Option<TypeId> {
 /// The variance signs of the `n` type parameters of `tycon`, which names `class`: those of the
 /// type lambda it is an alias of, structural without variance annotations, else its declared
 /// ones; `None` if unknown (dotty's `tycon.typeParams` with `paramVarianceSign`).
-fn param_variances(t: &mut Typer<'_>, tycon: TypeId, class: SymbolId, n: usize) -> Option<Vec<i32>> {
+fn param_variances(t: &mut Typer<'_>, tycon: TypeId, class: SymbolId, n: usize) -> Option<Vec<i8>> {
     t.complete(class);
     let alias = t.u.referenced_alias(tycon);
     if alias.and_then(|a| t.u.lambda(a)).is_some_and(|l| l.params.len() == n) {
-        return Some(t.u.tycon_variances(tycon, n).into_iter().map(i32::from).collect());
+        return Some(t.u.tycon_variances(tycon, n));
     }
     let params = t.u.type_params(class);
-    (params.len() == n).then(|| params.iter().map(|&p| t.u.symbol(p).variance()).collect())
+    (params.len() == n).then(|| params.iter().map(|&p| t.u.symbol(p).variance() as i8).collect())
 }

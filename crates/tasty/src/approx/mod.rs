@@ -7,7 +7,7 @@ mod match_types;
 mod select;
 
 use crate::{ANY, NOTHING, NameId, Type, TypeId, Universe};
-pub use map::{PartMap, map_over};
+pub use map::{PartMap, annotated, flexible, map_over};
 pub use select::{arg, derived_select};
 
 /// A mapped type, or the range of types between a lower and an upper bound.

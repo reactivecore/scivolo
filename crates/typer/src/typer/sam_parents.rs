@@ -4,7 +4,7 @@
 //! `SAMType.samParent`).
 
 use super::Typer;
-use tasty::{Binding, SymbolId, Type, TypeId};
+use tasty::{Binding, SymbolId, Type, TypeId, Universe};
 
 impl Typer<'_> {
     /// Determines the declared parameter and result types of the single abstract method of `t`,
@@ -36,16 +36,15 @@ impl Typer<'_> {
         true
     }
 
-    /// `parent`, an application of class `c`, its wildcard arguments replaced by their lower
-    /// bound where the type parameter is a parameter type of `method` and occurs nowhere else,
-    /// by their upper bound otherwise and where `method` is inherited (dotty's `samParent`);
-    /// `None` for an occurrence in a form not followed.
-    pub fn without_wildcard_args(&mut self, parent: TypeId, c: SymbolId, method: SymbolId) -> Option<TypeId> {
+    /// Replaces the wildcard arguments of `parent`, an application of class `c`, by their lower
+    /// bound where the type parameter occurs only contravariantly in the type of `method`, by
+    /// their upper bound otherwise and where `method` is inherited (dotty's `samParent`).
+    pub fn without_wildcard_args(&mut self, parent: TypeId, c: SymbolId, method: SymbolId) -> TypeId {
         let Some((tycon, args)) = self.u.applied(parent).map(|(tycon, args)| (tycon, args.to_vec())) else {
-            return Some(parent);
+            return parent;
         };
         if !args.iter().any(|&a| self.u.bounds(a).is_some()) {
-            return Some(parent);
+            return parent;
         }
         let declared = self.u.symbol(method).owner == Some(c);
         let tparams = self.u.type_params(c);
@@ -56,44 +55,23 @@ impl Typer<'_> {
                 new_args.push(a);
                 continue;
             };
-            let p = tparams.get(i).copied()?;
             let mut seen = (false, false);
-            if declared {
-                self.occurrences(info, p, 1, &mut seen).then_some(())?;
+            if let Some(&p) = tparams.get(i).filter(|_| declared) {
+                occurrences(self.u, info, p, 1, &mut seen);
             }
             new_args.push(if seen == (false, true) { lo } else { hi });
         }
-        Some(self.u.intern_applied(tycon, &new_args))
+        self.u.intern_applied(tycon, &new_args)
     }
+}
 
-    /// Records in `seen` whether type parameter `p` occurs in `t` at variance `v` covariantly and
-    /// whether contravariantly, an invariant occurrence as both; `false` for a form not followed.
-    fn occurrences(&mut self, t: TypeId, p: SymbolId, v: i8, seen: &mut (bool, bool)) -> bool {
-        match *self.u.ty(t) {
-            Type::Sym(_, s) if s == p => {
-                seen.0 |= v >= 0;
-                seen.1 |= v <= 0;
-                true
-            }
-            Type::Applied(tycon, args) => {
-                let Some(class) = self.u.class_symbol(tycon) else { return !self.refers_to(t, &[p]) };
-                let variances = self.u.variances(class);
-                (0..self.u.types_of(args).len()).all(|i| {
-                    let w = variances.get(i).copied().unwrap_or(0);
-                    self.occurrences(self.u.types_of(args)[i], p, v * w, seen)
-                })
-            }
-            Type::Method { params, result, .. } => {
-                (0..self.u.params_of(params).len())
-                    .all(|i| self.occurrences(self.u.params_of(params)[i].1, p, -v, seen))
-                    && self.occurrences(result, p, v, seen)
-            }
-            Type::Bounds(lo, hi) => self.occurrences(lo, p, -v, seen) && self.occurrences(hi, p, v, seen),
-            Type::ByName(r) | Type::Flexible(r) => self.occurrences(r, p, v, seen),
-            Type::And(a, b) | Type::Or(a, b, _) => {
-                self.occurrences(a, p, v, seen) && self.occurrences(b, p, v, seen)
-            }
-            _ => !self.refers_to(t, &[p]),
-        }
+/// Records in `seen` whether type parameter `p` occurs in `t` at variance `v` covariantly and
+/// whether contravariantly, an invariant occurrence as both.
+fn occurrences(u: &mut Universe, t: TypeId, p: SymbolId, v: i8, seen: &mut (bool, bool)) {
+    if u.sym_of(t) == Some(p) {
+        seen.0 |= v >= 0;
+        seen.1 |= v <= 0;
+        return;
     }
+    u.fold_over(t, v, &mut |u, part, v| occurrences(u, part, p, v, seen));
 }

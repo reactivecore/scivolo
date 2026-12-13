@@ -2,6 +2,7 @@
 //! entered when a name it defines is first looked up.
 
 mod aligned;
+mod annotated_types;
 mod annotations;
 mod any_members;
 mod arena;
@@ -345,11 +346,6 @@ impl Universe {
 
     pub fn intern_type(&mut self, t: crate::Type) -> TypeId {
         self.types.intern(t)
-    }
-
-    /// Returns `to`, annotated type `from` with its parent mapped, with `from`'s annotation tree.
-    pub fn carry_annotation_tree(&mut self, from: TypeId, to: TypeId) -> TypeId {
-        self.types.carry_annotation_tree(from, to)
     }
 
     /// The id of name `text` in the name table of the types.

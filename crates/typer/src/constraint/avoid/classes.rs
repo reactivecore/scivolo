@@ -12,8 +12,9 @@ use tasty::{NOTHING, SymbolId, Type, TypeId, TypeList, Universe};
 
 impl Constraint {
     /// Applied class `tycon[args]` at variance `v` with its arguments avoided: an invariant
-    /// argument by the wildcard of its avoided bounds where covariant, the others at their
-    /// parameter's variance. `None` if `tycon` refers to a local symbol.
+    /// argument by the wildcard of its avoided bounds where covariant, a wildcard argument's bounds
+    /// at `v` and its opposite, the others at their parameter's variance. `None` if `tycon` refers
+    /// to a local symbol.
     pub fn avoided_class_args(
         &mut self,
         u: &mut Universe,
@@ -34,17 +35,17 @@ impl Constraint {
                 out.push(self.avoided(u, a, at, 0)?);
                 continue;
             }
+            if let Some((lo, hi)) = u.bounds(a) {
+                let (lo, hi) = (self.avoided(u, lo, at, -v)?, self.avoided(u, hi, at, v)?);
+                out.push(u.intern_type(Type::Bounds(lo, hi)));
+                continue;
+            }
             if pv == 0 && self.refers_to_local(u, a, at, LOCAL_REF_DEPTH) {
-                let (bounds, wildcard) = match u.bounds(a) {
-                    Some(bounds) => (bounds, true),
-                    None => ((a, a), false),
-                };
-                let lo = self.avoided(u, bounds.0, at, -1)?;
-                let hi = self.avoided(u, bounds.1, at, 1)?;
-                match (wildcard, lo == hi) {
-                    (false, true) => out.push(lo),
-                    (false, false) if v <= 0 => return None,
-                    _ => out.push(u.intern_type(Type::Bounds(lo, hi))),
+                let (lo, hi) = (self.avoided(u, a, at, -1)?, self.avoided(u, a, at, 1)?);
+                match lo == hi {
+                    true => out.push(lo),
+                    false if v <= 0 => return None,
+                    false => out.push(u.intern_type(Type::Bounds(lo, hi))),
                 }
                 continue;
             }
