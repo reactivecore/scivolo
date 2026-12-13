@@ -151,7 +151,8 @@ fn adapt_plain(l: &mut Lower, t: TNodeId, from: &Erased, pt: &Erased) -> TNodeId
             Some(select) => applied_to_none(l, select),
             None => failed_conversion(l, t, a.primitive_class().map_or("", |p| p.name), b),
         },
-        (Erased::Class(_), to) if to.is_primitive() => match l.erased_primitive(to) {
+        (Erased::Unit, to) if to.is_primitive() => failed_conversion(l, t, "Unit", to),
+        (Erased::Class(_) | Erased::Array(_), to) if to.is_primitive() => match l.erased_primitive(to) {
             Some(p) => converted(l, t, p.module, p.unbox_method),
             None => t,
         },

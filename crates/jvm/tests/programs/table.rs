@@ -790,4 +790,5 @@ pub const PROGRAMS: &[Program] = &[
     program("annotationtrees", "Test", "annotated types keep the arguments of their own annotation"),
     program("aliasavoid", "Test", "block types of aliases applied to a local value's type members"),
     program("refinedunrelated", "Test", "refinements of members by unrelated types give both types"),
+    program("refinedprimitives", "Test", "members refined by other primitive types keep their own value"),
 ];

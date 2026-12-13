@@ -12,7 +12,7 @@ impl Avoid<'_> {
     /// Approximates application `tpe` of `tycon` to `args`: an alias that cannot take a wildcard
     /// for an approximated argument by its right-hand side, as `Lam[x.H]` of
     /// `type Lam[X] = Cell[List[X]]` by `Cell[? <: List[Any]]`, where dotty gives the unsound
-    /// `Cell[List[?]]` (docs/upstream-bugs.md, 67).
+    /// `Cell[List[?]]` (docs/upstream-bugs.md, 68).
     pub fn applied(
         self,
         t: &mut Typer,
