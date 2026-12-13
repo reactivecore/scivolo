@@ -785,4 +785,9 @@ pub const PROGRAMS: &[Program] = &[
         "singletonarrays",
         "arrays of a generic parameter's singleton type and of a match type's values erase as dotty's",
     ),
+    program(
+        "wildcardaliases",
+        "wildcardaliases",
+        "aliases applied to wildcards, a refined self type's givens, members of refined upper bounds",
+    ),
 ];
