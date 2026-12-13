@@ -124,9 +124,9 @@ fn mismatches_in_cases_missing_givens_and_members_of_any_type_are_errors() {
     }
 }
 
-/// An operation of `compiletime.ops` the typer does not evaluate, where dotty accepts the program,
-/// and a member only the bound of an applied opaque type declares are refused, not reported as
-/// errors.
+/// An operation of `compiletime.ops` the typer does not evaluate is refused, not reported as an
+/// error, where dotty accepts the program; a member only the bound of an applied opaque type
+/// declares is found.
 #[test]
 fn types_the_typer_does_not_evaluate_are_refused() {
     let opaque = "object O:\n  opaque type P[S] <: S = S\n  object P:\n    \
@@ -136,7 +136,7 @@ fn types_the_typer_does_not_evaluate_are_refused() {
     let mult = "import scala.compiletime.ops.int.*\nobject T:\n  val a: Int = 5\n  \
                 def mult(x: Int, y: Int): x.type * y.type = (x * y).asInstanceOf\n  \
                 val b: a.type * a.type * a.type = mult(mult(a, a), a)\n";
-    check(&[(mult, "unsupported adaptation dotty may make"), (opaque, "unsupported member not found")], &[]);
+    check(&[(mult, "unsupported adaptation dotty may make")], &[opaque]);
 }
 
 /// A mismatch with a match type whose cases apply its alias twice each is decided without expanding
