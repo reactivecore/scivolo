@@ -126,8 +126,9 @@ pub fn adapt(l: &mut Lower, t: TNodeId, pt: &Erased) -> TNodeId {
     value::adapt_from(l, t, from, pt)
 }
 
-/// `adapt` between erased types without value classes.
-fn adapt_plain(l: &mut Lower, t: TNodeId, from: &Erased, pt: &Erased) -> TNodeId {
+/// Adapts `t`, of erased type `from`, to `pt`, neither a value class that still has its wrapper
+/// type: casts, boxes, unboxes or converts as `adapt` does.
+pub fn adapt_plain(l: &mut Lower, t: TNodeId, from: &Erased, pt: &Erased) -> TNodeId {
     let reference = |e: &Erased| matches!(e, Erased::Class(_) | Erased::Array(_));
     if from.is_primitive()
         && reference(pt)

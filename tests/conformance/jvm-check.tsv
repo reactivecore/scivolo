@@ -268,6 +268,7 @@ jvm/valtrystash	same
 jvm/valueclassbranches	same		
 jvm/valueclassctors	same		
 jvm/valueclasstry	scalac failed		dotty crashes, upstream bug (case 3)
+jvm/valuevars	differ	valuevars/Contexts$Fresh$.class	#954
 jvm/viewargconstraints	same		
 jvm/viewargretyped	scalac failed		dotty rejects it, upstream bug (case 3)
 jvm/viewdivergence	same		

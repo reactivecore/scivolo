@@ -6,7 +6,7 @@
 //! own accessors come first, then those `Mixin` added, in its order.
 
 use super::accessor_names::setter_getter_name;
-use super::adapt::adapt;
+use super::adapt::adapt_plain;
 use super::getters::{is_const_final, is_param_accessor, is_setter};
 use super::literals::is_wildcard;
 use super::trait_fields::implemented_by;
@@ -194,8 +194,8 @@ pub fn bottom(l: &mut Lower, getter: SymbolId) -> Option<Erased> {
 
 /// Makes setter definition `stat` store its argument, cast or unboxed to the field's type, in the
 /// field of its getter `getter`, if there is one and it is not a class parameter's `val`; else its
-/// body stays `()`. A `val`'s field
-/// becomes mutable, and `fence` true (dotty's `classesThatNeedReleaseFence`).
+/// body stays `()`. The parameter of a value class holds the underlying value, as the field does.
+/// A `val`'s field becomes mutable, and `fence` true (dotty's `classesThatNeedReleaseFence`).
 fn setter(l: &mut Lower, stat: TNodeId, getter: Option<SymbolId>, fence: &mut bool) {
     let Tree::DefDef { name, paramss, tpt, rhs } = *l.tpd.tree(stat) else { unreachable!("a setter") };
     let unit_body = |l: &mut Lower| rhs.unwrap_or_else(|| l.unit_literal(l.tpd.span(stat)));
@@ -227,7 +227,9 @@ fn setter(l: &mut Lower, stat: TNodeId, getter: Option<SymbolId>, fence: &mut bo
             let value = l.ident(param, span);
             let field_info = l.u.info(field);
             let field_type = l.u.erase(field_info);
-            let value = adapt(l, value, &field_type);
+            let param_info = l.u.info(param);
+            let param_type = l.u.erase(param_info);
+            let value = adapt_plain(l, value, &param_type, &field_type);
             let unit = l.u.intern_type(tasty::Type::Constant(tasty::tags::UNITconst, 0));
             l.tpd.node(Tree::Assign { lhs, rhs: value }, span, Some(unit), None)
         }
