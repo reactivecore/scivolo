@@ -5,6 +5,7 @@
 //! `tryCompiletimeConstantFold`, see `folds.rs`), and compared (`compareCompiletimeAppliedType`).
 
 use super::super::Cmp;
+use super::any_folds::{ANY_OPS, TO_STRING};
 use super::folds::{C, failure, fold};
 use super::string_folds::STRING_OPS;
 use crate::Kind;
@@ -35,6 +36,16 @@ impl Cmp<'_> {
         self.compiletime_op(tycon).is_some_and(|(m, n)| m == "int" && n == "S")
     }
 
+    /// Whether `t` is a path, a constant, or an operation on such types only, as
+    /// `a.type + 1` (dotty's `AppliedType.computeIsStable`).
+    pub fn is_stable_operand(&mut self, t: TypeId) -> bool {
+        if self.is_stable(t) {
+            return true;
+        }
+        let Some((tycon, args)) = self.u.applied(t).map(|(c, a)| (c, a.to_vec())) else { return false };
+        self.compiletime_op(tycon).is_some() && args.into_iter().all(|a| self.is_stable_operand(a))
+    }
+
     /// The constant type operation application `t` folds to.
     pub fn fold_compiletime(&mut self, t: TypeId) -> Option<TypeId> {
         let (tycon, args) = self.u.applied(t)?;
@@ -45,11 +56,17 @@ impl Cmp<'_> {
             return self.fields_of(tycon, arg);
         }
         let (module, name) = self.compiletime_op(tycon)?;
-        let normal = self.normal_args(args);
+        let normal = self.normal_args(args.clone());
         if module == STRING_OPS {
             return self.fold_string(&name, &normal);
         }
-        let values: Vec<C> = normal.into_iter().map(|a| self.const_value(a)).collect::<Option<_>>()?;
+        if module == ANY_OPS {
+            return self.fold_any(&name, &args, &normal);
+        }
+        let values: Vec<C> = normal.iter().map(|&a| self.const_value(a)).collect::<Option<_>>()?;
+        if name == TO_STRING && matches!(values[..], [C::Int(_)]) {
+            return self.fold_any(&name, &args, &normal);
+        }
         let folded = fold(&module, &name, &values)?;
         Some(self.u.intern_type(folded.to_type()))
     }
@@ -79,7 +96,7 @@ impl Cmp<'_> {
 
     /// The constant `t` conforms to: a constant type, or one part of an intersection (dotty's
     /// `constValue`).
-    fn const_value(&self, t: TypeId) -> Option<C> {
+    pub fn const_value(&self, t: TypeId) -> Option<C> {
         match *self.u.ty(t) {
             Type::Constant(tag, bits) => C::of(tag, bits),
             Type::And(a, b) => self.const_value(a).or_else(|| self.const_value(b)),

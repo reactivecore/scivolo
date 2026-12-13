@@ -18,8 +18,10 @@ type Clause<'a> = ((Binder, &'a [NameId]), Option<SymbolId>);
 
 impl Typer<'_> {
     /// Call `f` of `method` and its arguments `aligned`, typed against `formals`, the types of
-    /// `params`, a missing one its default, with the definitions lifted out of them (dotty's
-    /// `TypedApply` with `liftFun` and `liftArgs`). The arguments after the slots of the
+    /// `params`, a missing one its default, else in a `using` clause, or an `implicit` one applied
+    /// to `using` arguments as `f(using j = 1)`, the implicit found (dotty's `canSupplyImplicits`),
+    /// with the definitions lifted out of them (dotty's `TypedApply` with `liftFun` and
+    /// `liftArgs`). The arguments after the slots of the
     /// parameters before repeated parameter `varargs` are packed into its sequence. If the
     /// formals depend on the parameters of clause `dependent`, each formal has the types of the
     /// arguments before it substituted (dotty's `safeSubstParam` in `matchArgs`).
@@ -28,14 +30,14 @@ impl Typer<'_> {
         (mut f, method, varargs): (TNodeId, Option<SymbolId>, Option<&Varargs>),
         (args, aligned, pretyped): (&[NodeId], &Aligned, Option<&[Option<TNodeId>]>),
         (params, formals): (&[(NameId, TypeId)], &[TypeId]),
-        dependent: Option<Clause>,
+        (dependent, using): (Option<Clause>, bool),
         ctx: Ctx,
     ) -> Result<(TNodeId, Vec<TNodeId>, Vec<TNodeId>), Refusal> {
         let pre = |a: NodeId| pretyped.and_then(|p| args.iter().position(|&b| b == a).and_then(|i| p[i]));
         let args_typed = pretyped.map_or(args.is_empty(), |p| p.iter().all(Option::is_some));
         let method = method.or_else(|| self.tpd.sym(self.tpd.meth_part(f)));
         let complex = method.is_some_and(|m| self.has_defaults(m));
-        let contextual = self.takes_using(f);
+        let supplied = self.takes_using(f) || using;
         let at = self.tpd.span(f).start_pos();
         let mut defs = Vec::new();
         let lifted_fun = aligned.contains(&None);
@@ -75,7 +77,7 @@ impl Typer<'_> {
                 None => {
                     let method = method.ok_or(DEFAULT_ARGUMENT)?;
                     let defaulted = self.may_default(f, method, i);
-                    if contextual && !defaulted {
+                    if supplied && !defaulted {
                         typed.push(self.implicit_arg(formal, at, ctx, 0)?);
                         continue;
                     }

@@ -133,19 +133,55 @@ fn types_the_typer_does_not_evaluate_are_refused() {
                   implicit class Sel[S](private val f: P[S]) extends Selectable:\n      \
                   def applyDynamic(name: String)(): Any = 1\n\
                   def f(p: O.P[AnyRef { def boom(): Int }]) = p.boom()\n";
-    let any = "import scala.compiletime.ops.any.*\n";
     let mult = "import scala.compiletime.ops.int.*\nobject T:\n  val a: Int = 5\n  \
                 def mult(x: Int, y: Int): x.type * y.type = (x * y).asInstanceOf\n  \
                 val b: a.type * a.type * a.type = mult(mult(a, a), a)\n";
+    check(&[(mult, "unsupported adaptation dotty may make"), (opaque, "unsupported member not found")], &[]);
+}
+
+/// `using` arguments for some parameters only do not select an overloaded alternative (E134), as
+/// those for all, or all without a default, do.
+#[test]
+fn overloads_take_using_arguments_for_every_parameter() {
+    let call = |clause: &str, args: &str| {
+        format!(
+            "object O:\n  def g({clause}): String = j * i\n  def g(x: Boolean): String = \"b\"\n\
+             def f(using Int) = O.g(using {args})\n"
+        )
+    };
+    let no_size = "no alternative with that many arguments";
     check(
         &[
-            (&format!("{any}val a: ToString[1] = \"1\"\n"), "unsupported adaptation dotty may make"),
-            (&format!("{any}val a: IsConst[1] = true\n"), "unsupported adaptation dotty may make"),
-            (&format!("{any}val a = summon[IsConst[1] =:= true]\n"), "unsupported implicit argument of"),
-            (mult, "unsupported adaptation dotty may make"),
-            (opaque, "unsupported member not found"),
+            (&call("using i: Int, j: String", "j = \"a\""), no_size),
+            (&call("implicit i: Int, j: String", "j = \"a\""), no_size),
         ],
-        &[],
+        &[
+            &call("using i: Int, j: String", "1, \"a\""),
+            &call("implicit i: Int, j: String", "1, \"a\""),
+            &call("implicit i: Int, j: String = \"d\"", "1"),
+        ],
+    );
+}
+
+/// `ToString`, `IsConst`, `==` and `!=` of `compiletime.ops.any` fold on constants, `IsConst` also
+/// on class types, and stay for a type parameter.
+#[test]
+fn operations_of_ops_any_fold() {
+    let any = |text: &str| format!("import scala.compiletime.ops.any.*\n{text}\n");
+    check(
+        &[
+            (&any("val a: ToString[1] = \"2\""), "Required: (\"1\" : String)"),
+            (&any("val a: IsConst[Int] = true"), "Required: (false : Boolean)"),
+            (&any("def f[T]: IsConst[T] = true"), ""),
+        ],
+        &[
+            &any("val a: ToString[1] = \"1\""),
+            &any("val a: ToString[1L] = \"1\""),
+            &any("val a: IsConst[1] = true"),
+            &any("val a = summon[IsConst[1] =:= true]"),
+            &any("val a = summon[IsConst[Int] =:= false]"),
+            &any("type E[A, B] = A == B\nval a: E[\"a\", \"a\"] = true"),
+        ],
     );
 }
 
