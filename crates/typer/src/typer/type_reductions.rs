@@ -6,11 +6,9 @@ use crate::ctx::{Ctx, Mode};
 use crate::defn::COMPILETIME_OPS;
 use crate::tpd::TNodeId;
 use syntax::ast::NodeId;
-use tasty::tags::{CASE, FINAL, OBJECT};
-use tasty::{Kind, Type, TypeId, Universe};
+use tasty::tags::{FINAL, OBJECT};
+use tasty::{Kind, Type, TypeId};
 
-/// The type `NamedTuple.From`.
-const NAMED_TUPLE_FROM: &str = "scala.NamedTuple$.From";
 /// The operations of `scala.compiletime.ops` the typer never evaluates.
 const UNEVALUATED_OPS: [&str; 3] = [
     "scala.compiletime.ops.any$.ToString",
@@ -54,8 +52,8 @@ impl Typer<'_> {
 
     /// Tells whether a part of `t` is an operation dotty evaluates and the typer does not:
     /// `ops.any.ToString[A]`, `ops.any.IsConst[A]` or `ops.int.ToString[A]` with `A` no type
-    /// parameter or abstract type, an operation of an unknown value, as `x.type * y.type` of
-    /// `mult(mult(1, 1), 1)`, or `NamedTuple.From[a.type]` of a value of a case class.
+    /// parameter or abstract type, or an operation of an unknown value, as `x.type * y.type` of
+    /// `mult(mult(1, 1), 1)`.
     pub fn has_unevaluated_op(&mut self, t: TypeId) -> bool {
         let t = self.zonk(t);
         self.type_parts(t).into_iter().any(|p| self.is_unevaluated_op(p))
@@ -65,19 +63,14 @@ impl Typer<'_> {
         let Some((tycon, args)) = self.u.applied(t).map(|(f, a)| (f, a.to_vec())) else { return false };
         let Some(op) = self.u.sym_of(tycon) else { return false };
         let name = self.u.full_name(op);
-        if name == NAMED_TUPLE_FROM {
-            let case = |u: &mut Universe, a| u.class_symbol(a).is_some_and(|c| u.symbol(c).flags.has(CASE));
-            return self.u.try_normalize(t).is_none() && args.into_iter().any(|a| case(self.u, a));
-        }
         if !name.starts_with(COMPILETIME_OPS) || self.u.try_normalize(t).is_some() {
             return false;
         }
         match UNEVALUATED_OPS.contains(&name.as_str()) {
             true => !args.into_iter().any(|a| self.refers_to_abstract(a, false)),
-            false => args.into_iter().any(|a| {
-                let skolem = |u: &mut Universe, p| matches!(u.ty(p), Type::Skolem(..));
-                self.u.any_part_mut(a, &mut |u, p| skolem(u, p))
-            }),
+            false => args
+                .into_iter()
+                .any(|a| self.u.any_part_mut(a, &mut |u, p| matches!(u.ty(p), Type::Skolem(..)))),
         }
     }
 

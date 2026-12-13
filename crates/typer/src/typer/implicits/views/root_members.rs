@@ -1,37 +1,20 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/ImportSuggestions.scala
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
-//! Whether dotty may supply a member a qualifier lacks through an extension method or an implicit
-//! view, or suggest an import of one (dotty's `tryExtensionOrConversion`, `ImportSuggestions`):
-//! one named so, or one whose result may have the member, in the script or a Scala library object;
-//! and the objects whose members those searches see.
+//! The objects whose members dotty's import suggestions search (`ImportSuggestions`), and whether
+//! the unit defines an implicit.
 
 use super::super::super::Typer;
-use super::Goal;
 use super::root_classes::{class_path_objects, library_objects, object_class, script_classes};
 use crate::ctx::{Ctx, Level};
 use crate::defn::is_pseudo_union_module;
-use crate::symbols::Completion;
 use names::nme;
 use rustc_hash::FxHashSet;
 use syntax::ast::flags as f;
-use syntax::ast::{Ast, NodeId, TName, Tree};
-use tasty::{Kind, SymbolId, TypeId, Universe};
+use syntax::ast::{Ast, NodeId, Tree};
+use tasty::{Kind, SymbolId, Universe};
 
 impl Typer<'_> {
-    /// Tells whether an extension method or implicit view may give class `q` of type `site`
-    /// member `name` in `ctx`, or dotty's import suggestions may name one, as for `1.twice`.
-    pub fn may_supply(&mut self, (q, site): (SymbolId, TypeId), name: &str, ctx: Ctx) -> bool {
-        self.extension_visible(name, ctx)
-            || finds_completing(self, name, ctx)
-            || self.script_may_supply(Some(name))
-            || match self.implicit_scope(site) {
-                Ok(scope) => scope.into_iter().any(|c| self.may_view(c.sym, q, Goal::Member(name))),
-                Err(_) => true,
-            }
-            || self.any_root_member(ctx, |t, d| t.may_view(d, q, Goal::Member(name)))
-    }
-
     /// Tells whether `f` holds for a member of an object in the script, a Scala library object or
     /// an object imported in `ctx`, in the code of `typeChecks` of any object of the class path
     /// (`class_path_objects`), Scala.js's `js.|` left out, or those are not all known.
@@ -83,30 +66,11 @@ impl Typer<'_> {
         false
     }
 
-    /// Tells whether the file typed has a given or implicit definition or parameter, or an
-    /// extension method named `name` if one is given, entered or not; or another file of the unit
-    /// has such a member of a package, class or object.
-    pub fn script_may_supply(&self, name: Option<&str>) -> bool {
-        self.script_has(name, true)
-    }
-
-    /// Tells whether the unit has an extension method named `name`, as `script_may_supply` reads it.
-    pub fn script_extends(&self, name: &str) -> bool {
-        self.script_has(Some(name), false)
-    }
-
-    /// Whether `script_may_supply(name)` holds, with givens and implicits if `implicits`.
-    fn script_has(&self, name: Option<&str>, implicits: bool) -> bool {
+    /// Tells whether the file typed has a given or implicit definition or parameter, entered or not;
+    /// or another file of the unit has such a member of a package, class or object.
+    pub fn script_may_supply(&self) -> bool {
         let supplies = |ast: &Ast, n: NodeId| {
-            match *ast.tree(n) {
-            Tree::ExtMethods { methods, .. } => ast.items(methods).iter().any(|&m| {
-                matches!(*ast.tree(m), Tree::DefDef { name: TName { name: n, .. }, .. } if Some(self.text(n)) == name)
-            }),
-            Tree::DefDef { name: n, mods, .. } if ast.modifiers(mods).flags.is(f::EXTENSION_METHOD) => {
-                Some(self.text(n.name)) == name
-            }
-            _ => implicits && ast.mods_of(n).is_some_and(|m| ast.modifiers(m).flags.is(f::GIVEN_OR_IMPLICIT)),
-        }
+            ast.mods_of(n).is_some_and(|m| ast.modifiers(m).flags.is(f::GIVEN_OR_IMPLICIT))
         };
         let Tree::Thicket { trees } = *self.ast.tree(self.unit) else {
             return self.ast.exists_subtree(self.unit, &supplies);
@@ -146,18 +110,6 @@ impl Typer<'_> {
             level = self.levels.outer(l);
         }
         Some(())
-    }
-}
-
-/// Whether `name` in `ctx` refers to a definition whose completion is in progress, which dotty's
-/// search for an extension method may find cyclic.
-pub fn finds_completing(t: &mut Typer<'_>, name: &str, ctx: Ctx) -> bool {
-    match t.find_ref(name, false, ctx) {
-        Err(_) => true,
-        Ok(None) => false,
-        Ok(Some(found)) => {
-            found.syms.iter().any(|s| matches!(t.syms.completions.get(s), Some(Completion::Completing(_))))
-        }
     }
 }
 

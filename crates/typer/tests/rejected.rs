@@ -145,6 +145,21 @@ fn types_the_typer_does_not_evaluate_are_refused() {
     );
 }
 
+/// `NamedTuple.From[f.type]` is the fields of the case class of a local value `f`, and stays for a
+/// parameter `f` (E007).
+#[test]
+fn named_tuples_from_a_value_of_a_case_class() {
+    let from = |f: &str, body: &str| {
+        format!(
+            "import NamedTuple.From\ncase class Foo[+T](elem: T)\ntrait Base[M[_]]:\n  \
+             def dep(foo: Foo[Any]): M[foo.type]\ndef run(b: Base[From]{f}): Any =\n  {body}\
+             val nt: (elem: Int) = b.dep(f)\n  nt\n"
+        )
+    };
+    let value = from("", "val f: Foo[Int] = Foo(elem = 1)\n  ");
+    check(&[(&from(", f: Foo[Int]", ""), PLAIN_MISMATCH)], &[&value]);
+}
+
 /// The codes and offsets of the errors of `text`, which typing rejects.
 fn error_codes(text: &str) -> Vec<(Option<u16>, Option<usize>)> {
     let Some(Err(Fallback::Errors(d))) = typed(text) else { panic!("{text}: not rejected") };

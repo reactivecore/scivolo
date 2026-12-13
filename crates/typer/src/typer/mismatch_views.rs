@@ -82,7 +82,7 @@ impl Typer<'_> {
             scope.extend(visible.into_iter().flatten());
             return classes.into_iter().any(|q| scope.iter().any(|c| self.may_view(c.sym, q, goal)));
         }
-        if self.script_may_supply(None) {
+        if self.script_may_supply() {
             return true;
         }
         classes.into_iter().any(|q| {

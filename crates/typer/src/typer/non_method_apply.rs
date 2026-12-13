@@ -2,17 +2,15 @@
 //   compiler/src/dotty/tools/dotc/reporting/messages.scala
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Applications of a value without `apply` (dotty's `MethodDoesNotTakeParameters` from
-//! `adaptToArgs`), reported where no extension method or implicit view may supply one.
+//! `adaptToArgs`), reported once no extension method or implicit view supplies one.
 
-use super::implicits::Goal;
 use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
-use names::nme;
 use syntax::ast::flags as f;
 use syntax::ast::{NodeId, Tree};
-use tasty::tags::{EXTENSION, LAZY, MUTABLE, OBJECT, TRANSPARENT};
-use tasty::{Kind, SymbolId, TypeId};
+use tasty::Kind;
+use tasty::tags::{LAZY, MUTABLE, OBJECT, TRANSPARENT};
 
 impl Typer<'_> {
     /// For application `id` of `fun`, typed as `f` without `apply`, to the arguments of `proto`:
@@ -31,7 +29,7 @@ impl Typer<'_> {
             return Ok(applied);
         }
         let n = self.protos[proto].args.len();
-        Err(match self.does_not_take_parameters(fun, f, n, ctx) {
+        Err(match self.does_not_take_parameters(fun, f, n) {
             Some(error) => error,
             None => self.refusing_only(|t| t.unsupported(id, super::report::NON_METHOD)),
         })
@@ -39,16 +37,10 @@ impl Typer<'_> {
 
     /// `MethodDoesNotTakeParameters` for the application of reference `fun`, typed as `f`, to
     /// `n` arguments: a value, a parameter or a method other than a transparent inline one, as
-    /// `box(1)` and `make[Int](1)` for `def make[T]: Box`; `None` where dotty may still apply it
-    /// or word it otherwise.
-    pub fn does_not_take_parameters(
-        &mut self,
-        fun: NodeId,
-        f: TNodeId,
-        n: usize,
-        ctx: Ctx,
-    ) -> Option<TNodeId> {
-        let site = self.member_site(self.tpd.tpe(f))?;
+    /// `box(1)` and `make[Int](1)` for `def make[T]: Box`; `None` where dotty may word it
+    /// otherwise.
+    fn does_not_take_parameters(&mut self, fun: NodeId, f: TNodeId, n: usize) -> Option<TNodeId> {
+        self.member_site(self.tpd.tpe(f))?;
         let (reference, typed) = match (self.ast.tree(fun), self.tpd.tree(f)) {
             (Tree::TypeApply { fun: inner, .. }, T::TypeApply { fun: typed, .. }) => (*inner, *typed),
             _ => (fun, f),
@@ -70,19 +62,9 @@ impl Typer<'_> {
             _ => return None,
         };
         let (name, owner) = (sym.name.clone(), sym.owner?);
-        let qualifier = match *self.tpd.tree(typed) {
-            T::Select { qualifier, .. } => Some(self.member_site(self.tpd.tpe(qualifier))?),
-            _ if matches!(self.ast.tree(reference), Tree::Select { .. }) => return None,
-            _ => None,
-        };
-        if self.script_extends(nme::APPLY)
-            || qualifier.is_some() && self.script_extends(&name)
-            || self.visible_may_view(site.0, nme::APPLY, ctx)?
-            || qualifier.map_or(Some(false), |q| self.visible_may_view(q.0, &name, ctx))?
-            || name.contains('$')
-            || self.may_view_to(site, nme::APPLY, ctx)?
-            || qualifier.map_or(Some(false), |q| self.may_view_to(q, &name, ctx))?
-        {
+        let converted = matches!(self.ast.tree(reference), Tree::Select { .. })
+            && !matches!(self.tpd.tree(typed), T::Select { .. });
+        if converted || name.contains('$') {
             return None;
         }
         let location = match self.u.symbol(owner).kind {
@@ -91,38 +73,5 @@ impl Typer<'_> {
             _ => self.location(owner)?,
         };
         Some(self.error(fun, super::errors::does_not_take_parameters(&format!("{kind} {name}{location}"))))
-    }
-
-    /// Whether an implicit visible in `ctx` may give class `q` member `name`; `None` if they are
-    /// not all known.
-    fn visible_may_view(&mut self, q: SymbolId, name: &str, ctx: Ctx) -> Option<bool> {
-        let groups = self.contextual_implicits(ctx, &mut |_, _| true).ok()?;
-        Some(groups.into_iter().flatten().any(|c| self.may_view(c.sym, q, Goal::Member(name))))
-    }
-
-    /// Whether an extension method visible in `ctx` or a view from the implicit scope of `site`,
-    /// Predef or an object imported in `ctx` may give class `q` member `name`; `None` if those are
-    /// not all known.
-    pub fn may_view_to(&mut self, (q, site): (SymbolId, TypeId), name: &str, ctx: Ctx) -> Option<bool> {
-        let goal = Goal::Member(name);
-        if self.extension_visible(name, ctx)
-            || self
-                .implicit_scope(site)
-                .map_or(true, |s| s.into_iter().any(|c| self.may_view(c.sym, q, goal)))
-        {
-            return Some(true);
-        }
-        let mut objects = vec![self.resolve_full_name("scala.Predef$", true)?];
-        self.imported_objects(ctx, &mut objects, true)?;
-        for o in objects {
-            for base in self.u.linearization(o) {
-                for d in self.u.decls(base).ok()? {
-                    if !self.u.symbol(d).flags.has(EXTENSION) && self.may_view(d, q, goal) {
-                        return Some(true);
-                    }
-                }
-            }
-        }
-        Some(false)
     }
 }

@@ -110,7 +110,7 @@ impl Typer<'_> {
     fn certainly_incomparable(&mut self, a: TypeId, b: TypeId, ctx: Ctx) -> bool {
         let derives = |ast: &Ast, n: NodeId| matches!(*ast.tree(n), Tree::Template { derived: Some(_), .. });
         if self.is_strict_equality(ctx)
-            || self.script_may_supply(None)
+            || self.script_may_supply()
             || self.ast.exists_subtree(self.unit, &derives)
         {
             return false;

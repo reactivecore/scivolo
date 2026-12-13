@@ -4,6 +4,7 @@
 //! neither a conversion nor an extension gives it.
 
 use super::Typer;
+use super::implicits::Goal;
 use super::type_mismatch::UNSHOWN;
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
@@ -118,9 +119,11 @@ impl Typer<'_> {
         let message =
             super::errors::not_a_member(missing, name.is_type, &shown, hint.as_deref().unwrap_or(""));
         let error = self.error(id, message);
-        if self.in_checked_code(id)
-            && (hint.is_none() || !name.is_type && self.may_supply((class, site), &text, ctx))
-        {
+        let suggested = |t: &mut Self| {
+            let goal = Goal::Member(&text);
+            !name.is_type && t.any_root_member(ctx, |t, d| t.may_view(d, class, goal))
+        };
+        if self.in_checked_code(id) && (hint.is_none() || suggested(self)) {
             self.unlisted_messages();
         }
         Some(error)
