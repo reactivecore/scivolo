@@ -5,12 +5,13 @@
 
 use super::exports::{Export, Forwarder};
 use crate::typer::Typer;
-use tasty::Kind;
+use syntax::ast::Span;
+use tasty::{Kind, SymbolId, TypeId};
 
 impl Typer<'_> {
     /// Drops from `e`'s forwarders each one that erases like a later one of the same name and
     /// whose target overloading resolution prefers less, the kept one in the place of the first;
-    /// refuses two that it cannot order (dotty's `avoidClashes`).
+    /// reports two that it cannot order (dotty's `avoidClashes`).
     pub fn avoid_clashes(&mut self, e: &mut Export) {
         let mut i = 0;
         while i < e.out.len() {
@@ -23,10 +24,13 @@ impl Typer<'_> {
                     }
                     let (a, b) = (e.out[i], e.out[j]);
                     let cmp = self.compare_members(e.path, (a.target, b.target), e.ctx);
-                    let Some(cmp) = cmp.filter(|&c| c != 0) else {
+                    let Some(cmp) = cmp else {
                         self.unsupported_at(b.span, "export forwarders that erase alike");
                         return;
                     };
+                    if cmp == 0 {
+                        self.report_clashing_exports(e.path, (a.target, b.target), b.span);
+                    }
                     let (kept, dropped) = if cmp < 0 { (b, a) } else { (a, b) };
                     self.u.unenter(dropped.sym);
                     e.out[i] = kept;
@@ -35,6 +39,21 @@ impl Typer<'_> {
             }
             i += 1;
         }
+    }
+
+    /// Reports at `span` members `a` and `b` of `path` exported with one name and erasure.
+    fn report_clashing_exports(&mut self, path: TypeId, (a, b): (SymbolId, SymbolId), span: Span) {
+        let mut shown = |m: SymbolId| {
+            let info = self.u.member_info(path, m);
+            format!("{}: {}", self.syms.described(self.u, m), self.u.show_user(info))
+        };
+        let text = format!(
+            "Clashing exports: The exported\n     {}\nand  {}\nhave the same signature after erasure and \
+             overloading resolution could not disambiguate.",
+            shown(a),
+            shown(b)
+        );
+        self.error_at(span, text);
     }
 
     fn same_name(&self, a: Forwarder, b: Forwarder) -> bool {

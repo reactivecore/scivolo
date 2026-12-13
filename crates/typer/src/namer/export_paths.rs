@@ -16,18 +16,14 @@ impl Typer<'_> {
     pub fn process_exports(&mut self, cls: SymbolId, body: &[NodeId], mut ctx: Ctx) {
         for &stat in body {
             if let Tree::Export { expr, selectors, ext } = *self.ast.tree(stat) {
-                let path_method = match ext {
-                    None => None,
-                    Some(ext) => match self.export_path_method(cls, expr, ext) {
-                        Some(m) => Some(m),
-                        None => continue,
-                    },
-                };
+                let path_method = ext.and_then(|ext| self.export_path_method(cls, expr, ext));
                 let wildcard = self.ast.items(selectors).iter().any(|&s| self.is_wildcard_selector(s));
-                let Some(path) = self.export_path_type((expr, wildcard), path_method, ctx) else {
-                    continue;
+                let path = match ext.is_some() && path_method.is_none() {
+                    true => None,
+                    false => self.export_path_type((expr, wildcard), path_method, ctx),
                 };
-                let forwarders = self.export_forwarders(cls, (path, selectors), path_method, ctx);
+                let forwarders = path.map(|p| self.export_forwarders(cls, (p, selectors), path_method, ctx));
+                let forwarders = forwarders.unwrap_or_default();
                 self.exports.insert(stat, Exported { path_method, forwarders });
             }
             ctx = self.after_stat(stat, ctx);
@@ -50,9 +46,19 @@ impl Typer<'_> {
         }
         let path = self.typed(expr, Pt::Any, ctx.with_mode(Mode::QUALIFIER));
         self.typed_ahead(expr, path, ctx);
-        let package = self.tpd.sym(path).is_some_and(|s| self.u.symbol(s).kind == Kind::Package);
-        if package && wildcard || !package && !self.is_stable_path(path) {
-            self.unsupported(expr, "export prefix that is not a stable path to a value");
+        let at = self.ast.span(expr);
+        let package = self.tpd.sym(path).filter(|&s| self.u.symbol(s).kind == Kind::Package);
+        if package.is_none() && !self.is_stable_path(path) {
+            self.report_unstable_prefix(path, "export prefix");
+            return None;
+        }
+        if let Some(p) = package.filter(|_| wildcard) {
+            let name = &self.u.symbol(p).name;
+            let text = format!(
+                "Implementation restriction: package {name} is not a valid prefix for a wildcard export, as it \
+                 is a package"
+            );
+            self.error_at(at, text);
             return None;
         }
         if !self.is_idempotent_expr(path) {
@@ -69,7 +75,7 @@ impl Typer<'_> {
     }
 
     /// The extension method of class `cls` that path `expr` of an export in extension `ext`
-    /// refers to: one of `ext` without clauses of its own.
+    /// refers to: one of `ext` without clauses of its own; reports a path that is none.
     fn export_path_method(&mut self, cls: SymbolId, expr: NodeId, ext: NodeId) -> Option<SymbolId> {
         let found = match (self.ast.tree(expr).clone(), self.ast.tree(ext).clone()) {
             (Tree::Ident { name }, Tree::ExtMethods { paramss, methods }) => {
@@ -99,10 +105,14 @@ impl Typer<'_> {
         match found[..] {
             [m] => Some(m),
             _ => {
-                self.unsupported(
-                    expr,
-                    "export qualifier that is not one parameterless method of its extension",
-                );
+                let why = match *self.ast.tree(expr) {
+                    Tree::Ident { name } if found.is_empty() => {
+                        format!("{} is not a parameterless companion extension method", self.text(name.name))
+                    }
+                    Tree::Ident { name } => format!("{} cannot be overloaded", self.text(name.name)),
+                    _ => "must be a simple reference to a companion extension method".into(),
+                };
+                self.error_at(self.ast.span(expr), format!("export qualifier {why}"));
                 None
             }
         }
