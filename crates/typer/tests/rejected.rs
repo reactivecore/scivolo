@@ -5494,6 +5494,7 @@ fn conflicting_bounds_are_reported_where_the_class_is_concrete() {
         ("object O { def f = {\n  type T >: Any <: Nothing\n  1 } }\n", None, "T"),
         ("class A\nobject O { opaque type T <: String = Int }\n", None, "O"),
         ("trait O {\n  opaque type T <: String = Int\n}\n", None, "T"),
+        ("trait P { opaque type A = Int; type B >: Int <: A }\nobject Q extends P\n", None, "Q"),
     ]);
     check(
         &[],
@@ -5502,6 +5503,8 @@ fn conflicting_bounds_are_reported_where_the_class_is_concrete() {
             "trait A { type T >: Nothing <: Int }\nclass B extends A { type T = Int }\nobject O extends A\n",
             "trait I[+A]\ntrait A extends I[Int]\ntrait B extends I[Any]\nclass C extends A with B\n",
             "object O { opaque type T <: AnyVal = Int; opaque type S >: Int = Any }\n",
+            "object O {\n  opaque type A = Any\n  opaque type B[N <: Tuple, +V <: Tuple] >: V <: A = V\n  type C[X] >: X <: A\n}\n",
+            "opaque type A = Any\nopaque type B >: Int <: A = Int\nclass C { opaque type A = Any; type B >: Int <: A }\n",
         ],
     );
 }

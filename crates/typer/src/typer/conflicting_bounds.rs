@@ -17,7 +17,11 @@ impl Typer<'_> {
         }
         let bases = self.u.linearization(cls).into_iter().filter(|&b| self.syms.is_script(b));
         let decls: Vec<SymbolId> = bases.flat_map(|b| self.u.symbol(b).decls.iter().copied()).collect();
-        if decls.into_iter().any(|d| self.u.symbol(d).kind == Kind::Type && self.has_conflicting_bounds(d)) {
+        let outer = self.u.set_comparison_owner(Some(cls));
+        let conflicting =
+            decls.into_iter().any(|d| self.u.symbol(d).kind == Kind::Type && self.has_conflicting_bounds(d));
+        self.u.set_comparison_owner(outer);
+        if conflicting {
             self.report_bounds_problem(cls, at);
         }
     }
@@ -37,11 +41,14 @@ impl Typer<'_> {
         !flags.has(ABSTRACT) && !flags.has(TRAIT)
     }
 
-    /// Reports at `at` that `cls` has conflicting bounds or base types, if it has; returns
-    /// whether it has.
+    /// Reports at `at` that `cls` has conflicting bounds or base types, if it has, seen from
+    /// inside, where its opaque types are their aliases; returns whether it has.
     fn report_bounds_problem(&mut self, cls: SymbolId, at: Span) -> bool {
         let this = self.u.this_type(cls);
-        let Some(why) = self.member_or_base_problem(this) else { return false };
+        let outer = self.u.set_comparison_owner(Some(cls));
+        let problem = self.member_or_base_problem(this);
+        self.u.set_comparison_owner(outer);
+        let Some(why) = problem else { return false };
         let class = self.syms.described(self.u, cls);
         self.error_at(at, format!("{class} cannot be instantiated since it{why}"));
         true
