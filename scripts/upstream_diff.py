@@ -10,7 +10,8 @@ import filecmp
 import re
 import sys
 
-from port_map import PROJECTS, ROOT, by_upstream, major, notices
+from harness import ROOT
+from port_map import PROJECTS, by_upstream, major, notices
 from versions import VERSIONS
 
 SUFFIX = re.compile(r"^(?P<base>.+?)-(?P<version>\d[\w.-]*)$")

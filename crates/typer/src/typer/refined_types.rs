@@ -73,12 +73,6 @@ impl Typer<'_> {
             if !matches!(self.ast.tree(rhs), Tree::TypeBoundsTree { .. }) && self.refines_class(tpe, &text) {
                 return self.unsupported(r, "refinement of a class member other than by bounds");
             }
-            if self.type_members(tpe, &text).is_empty()
-                && self.has_variant_params(rhs)
-                && !self.is_mirror_type(tpe)
-            {
-                return self.unsupported(r, "new higher-kinded refinement with variances");
-            }
             let (text, info, tree) = match self.type_refinement(r, ctx) {
                 Ok(refinement) => refinement,
                 Err(refused) => return refused,
@@ -148,26 +142,6 @@ impl Typer<'_> {
         let tpe = self.u.intern_type(Type::TypeRef(pre, text));
         let span = self.ast.span(id);
         Some(self.tpd.node(T::Select { qualifier: qual, name }, span, Some(tpe), None))
-    }
-
-    /// Whether `t` is a refinement of `Mirror` or one of its subtraits, whose type members
-    /// `MirroredType` and `MirroredElemTypes` exist only as refinements.
-    fn is_mirror_type(&mut self, mut t: TypeId) -> bool {
-        while let Type::Refined(parent, ..) = *self.u.ty(t) {
-            t = parent;
-        }
-        self.u.class_symbol(t).is_some_and(|c| self.u.full_name(c).starts_with("scala.deriving.Mirror"))
-    }
-
-    /// Whether type lambda tree `rhs` has a covariant or contravariant type parameter.
-    fn has_variant_params(&self, rhs: NodeId) -> bool {
-        use syntax::ast::flags::{CONTRAVARIANT, COVARIANT};
-        let Tree::LambdaTypeTree { tparams, .. } = *self.ast.tree(rhs) else { return false };
-        self.ast.items(tparams).iter().any(|&p| {
-            self.ast
-                .mods_of(p)
-                .is_some_and(|m| self.ast.modifiers(m).flags.is_one_of(COVARIANT.or(CONTRAVARIANT)))
-        })
     }
 
     /// Whether `t` has a member class named `name`.

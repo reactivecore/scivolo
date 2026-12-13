@@ -4,7 +4,7 @@ use crate::ctx::Ctx;
 use crate::inlining::Macros;
 use crate::suspended_files::suspends;
 use crate::timings::{Stage, Started};
-use crate::{Fallback, Recorded, Typed, Typer, Units, finish, typer};
+use crate::{Fallback, Recorded, SyntheticMembers, Typed, Typer, Units, finish, typer};
 use syntax::ast::{Ast, NodeId, Span, Tree};
 use syntax::config::FileGroup;
 use syntax::diag::{Diagnostics, Pass, ReportedAt};
@@ -30,7 +30,7 @@ pub struct SourceUnit {
     pub cfg: syntax::config::Config,
 }
 
-impl Units {
+impl<S: SyntheticMembers> Units<S> {
     /// Types `units`, the source files of one `ast` in increasing order of their starts, as
     /// dotty's namer and typer do: enters the symbols of all, then types each, under its file's
     /// features and source version, expanding macro calls through `macros`. The result's root is

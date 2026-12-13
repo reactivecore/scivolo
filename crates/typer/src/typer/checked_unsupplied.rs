@@ -1,12 +1,13 @@
-//! Implicit arguments no implicit supplies in the code of `typeChecks`, and whether
-//! `typeCheckErrors` lists dotty's message for them.
+//! Whether `typeCheckErrors` lists dotty's message of an implicit argument no implicit supplies in
+//! the code of `typeChecks`.
 
 use super::Typer;
+use super::implicit_suppliers::Suppliers;
 use super::implicits::candidates::Candidate;
-use super::implicits::not_given_arg;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use syntax::ast::Span;
+use tasty::tags::{EXTENSION, GIVEN, IMPLICIT};
 use tasty::{SymbolId, TypeId};
 
 /// Whether `typeCheckErrors` lists dotty's message of a missing implicit argument.
@@ -17,42 +18,44 @@ pub enum Listing {
 }
 
 impl Typer<'_> {
-    /// Determines whether no implicit supplies `formal` in the code of `typeChecks`, and if so
-    /// whether `typeCheckErrors` may list dotty's message for it: listed where `unsuppliable`
-    /// holds but for an implicit of an object dotty's message suggests to import, with the
-    /// addendum `import_suggestion_addendum` determines; unlisted where that refuses, where an
-    /// implicit of `ctx` may be converted to `formal` while one is suggested, an implicit may fit but for the
-    /// bounds of its type parameters (while one is suggested: unless `none_fits`), or the one
-    /// candidate fails on its `NotGiven` argument (`negation_given`), whose messages dotty words
-    /// otherwise.
-    pub fn unsupplied_in_checked_code(
+    /// Whether dotty's message of a missing argument of type `formal` for method `meth` is the one
+    /// the typer knows: not of an implicit or extension method, not by name, of no object's class,
+    /// in a unit and `typeChecks` code that derive no instance.
+    pub fn unsupplied_is_certain(&mut self, formal: TypeId, meth: Option<SymbolId>, ctx: Ctx) -> bool {
+        let Some(m) = meth else { return false };
+        let flags = self.u.symbol(m).flags;
+        !([GIVEN, IMPLICIT, EXTENSION].into_iter().any(|f| flags.has(f))
+            || self.u.by_name(formal).is_some()
+            || self.types().direct_class(formal).is_some_and(|c| self.u.is_module_class(c)))
+            && self.derives_nothing(ctx)
+    }
+
+    /// Determines whether `typeCheckErrors` may list dotty's message for the search of `formal`,
+    /// fully defined, which `suppliers` do not supply, for `tree` in `ctx`: listed where none may
+    /// but an implicit of an object dotty's message suggests to import, with the addendum
+    /// `import_suggestion_addendum` determines; unlisted where that refuses, where an implicit of
+    /// `ctx` may be converted to `formal` while one is suggested, or an implicit may fit, but for
+    /// the bounds of its type parameters while one is suggested only unless `none_fits`.
+    pub fn unsupplied_listing(
         &mut self,
         formal: TypeId,
-        meth_tree: (Option<SymbolId>, TNodeId),
-        ctx: Ctx,
-    ) -> Option<Listing> {
-        if self.checked_code.is_none() || !self.searched_for_unsupplied(formal, meth_tree, ctx) {
-            return None;
+        suppliers: Suppliers,
+        (tree, ctx): (TNodeId, Ctx),
+    ) -> Listing {
+        let Some(c) = self.searched_class(formal).filter(|_| suppliers.found.is_empty()) else {
+            return Listing::Unlisted;
+        };
+        let at = self.tpd.span(tree);
+        let unfit = match suppliers.suggested {
+            true => !suppliers.convertible && self.none_fits(&suppliers.bounded, formal, (at, ctx)),
+            false => suppliers.bounded.is_empty(),
+        };
+        if !unfit {
+            return Listing::Unlisted;
         }
-        let c = self.searched_class(formal)?;
-        let suppliers = self.suppliers(formal, c, ctx.into())?;
-        let at = self.tpd.span(meth_tree.1);
-        match suppliers.found[..] {
-            [] if !suppliers.suggested && !suppliers.bounded.is_empty() => Some(Listing::Unlisted),
-            [] if suppliers.suggested
-                && (suppliers.convertible || !self.none_fits(&suppliers.bounded, formal, (at, ctx))) =>
-            {
-                Some(Listing::Unlisted)
-            }
-            [] => {
-                let addendum = self.import_suggestion_addendum((formal, c), (at, ctx), suppliers.seen);
-                Some(match addendum {
-                    Some(a) if a.is_empty() || !suppliers.convertible => Listing::Listed(a),
-                    _ => Listing::Unlisted,
-                })
-            }
-            [(s, true)] if self.negation_given(s, meth_tree.1, ctx) => Some(Listing::Unlisted),
-            _ => None,
+        match self.import_suggestion_addendum((formal, c), (at, ctx), suppliers.seen) {
+            Some(a) if a.is_empty() || !suppliers.convertible => Listing::Listed(a),
+            _ => Listing::Unlisted,
         }
     }
 
@@ -66,20 +69,5 @@ impl Typer<'_> {
         let candidates: Vec<Candidate> =
             visible.into_iter().flatten().chain(scope).filter(|c| bounded.contains(&c.sym)).collect();
         candidates.into_iter().all(|c| self.candidate_passes((formal, c), (at, ctx), true) == Some(false))
-    }
-
-    /// Whether candidate `s`, a monomorphic given or implicit method, takes a `NotGiven[X]` first
-    /// whose `X` an implicit of `ctx` supplies at `tree`, as `given (using NotGiven[Ox]): Scope`
-    /// inside `supervised { ... }`, which gives an `Ox`: the candidate cannot supply its type.
-    fn negation_given(&mut self, s: SymbolId, tree: TNodeId, ctx: Ctx) -> bool {
-        let info = self.u.info(s);
-        let Some(m) = self.u.method(info).filter(|m| m.implicit) else { return false };
-        let Some(&first) = m.param_types().first() else { return false };
-        let Some(negated) = not_given_arg(&mut self.types(), first) else { return false };
-        if !self.is_fully_defined(negated) {
-            return false;
-        }
-        let at = self.tpd.span(tree);
-        matches!(self.implicit_exists(negated, at, ctx, 1), Ok(true))
     }
 }

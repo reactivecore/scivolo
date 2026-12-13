@@ -31,6 +31,12 @@ impl Inlining<'_> {
         expanded: &Expanded,
         args: &[TNodeId],
     ) -> Result<Vec<TNodeId>, Unsupported> {
+        for &(original, copy) in &expanded.copied.trees {
+            self.host.copied_call(original, copy);
+        }
+        for &(s, copy) in &expanded.copied.symbols {
+            self.host.copied_symbol(s, copy);
+        }
         let mut built = vec![None; expanded.exprs.len()];
         let roots: FxHashMap<TNodeId, u32> = (expanded.exprs.iter().enumerate())
             .filter_map(|(e, q)| match q {
@@ -97,8 +103,8 @@ impl Inlining<'_> {
         Ok(copy)
     }
 
-    /// The tree of expression `id`: a quote's built once, its holes' first, owned as `hole_owners` gives,
-    /// else as `Tree.changeOwner` did.
+    /// The tree of expression `id`: a quote's built once, its holes' first, owned as `hole_owners`
+    /// gives.
     fn quoted_tree(
         &mut self,
         cx: Context<'_>,
@@ -128,8 +134,7 @@ impl Inlining<'_> {
                 let mut failed = None;
                 let tree = self.copy(&mut m, *root, &mut |i, m, hole| {
                     let filled = *fills.get(&hole)?;
-                    let reowned = expanded.reowned.iter().find(|&&(h, _)| h == hole).map(|&(_, o)| o);
-                    let owner = owners.get(&hole).map(|o| m.syms.get(o).copied().unwrap_or(*o)).or(reowned);
+                    let owner = owners.get(&hole).map(|o| m.syms.get(o).copied().unwrap_or(*o));
                     let copy = i.with_quotes(cx, built, (m, owner), filled, Some(id)).unwrap_or_else(|e| {
                         failed.get_or_insert(e);
                         filled
@@ -137,9 +142,7 @@ impl Inlining<'_> {
                     if args.contains(&filled)
                         || from_call.contains(&filled) && !expanded.found.contains(&filled)
                     {
-                        let span = i.tpd.span(hole);
-                        i.tpd.get_mut(copy).span = span;
-                        i.position_unpositioned(copy, span);
+                        i.position_at(copy, i.tpd.span(hole));
                     }
                     Some(copy)
                 })?;
@@ -148,6 +151,12 @@ impl Inlining<'_> {
                 Ok(tree)
             }
         }
+    }
+
+    /// Gives `t` and the trees in it without a span `span`.
+    pub fn position_at(&mut self, t: TNodeId, span: Span) {
+        self.tpd.get_mut(t).span = span;
+        self.position_unpositioned(t, span);
     }
 
     /// Gives the trees in `t` without a span `span`: the type trees of `TypeTree.of`.

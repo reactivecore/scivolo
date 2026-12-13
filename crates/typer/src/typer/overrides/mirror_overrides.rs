@@ -4,10 +4,10 @@
 //! dotty's `checkOverride` and `checkNoClashes` of the method of `Mirror.Product` or `Mirror.Sum`
 //! that a companion object inherits once it becomes its class's mirror after the typer.
 
-use super::super::{Refusal, Typer};
+use super::super::Typer;
 use super::OverrideChecks;
 use super::name_clashes::at_run_time;
-use super::override_kinds::report_override_error;
+use super::override_kinds::{INCOMPATIBLE, report_override_error};
 use crate::defn::MIRRORED_MONO_TYPE;
 use crate::typer::implicits::CompanionMirror;
 use names::{name_kinds, nme};
@@ -17,7 +17,7 @@ impl OverrideChecks {
     /// Records the method a companion object that becomes its class's mirror has as the
     /// mirror's (`Tpd::mark_mirror_method`). Notes an error (E164) when its own or an inherited
     /// `fromProduct(p: Product)` does not return its class, or `ordinal(x: K)` an `Int`, as `object C extends B[Product]` with
-    /// `trait B[T] { def fromProduct(p: T): Any }`; else refuses it when the mirror's method
+    /// `trait B[T] { def fromProduct(p: T): Any }`; else one (E120) when the mirror's method
     /// clashes with one of its methods (`mirror_clash`). Runs once the classes of the unit are
     /// typed: whether a sealed class is a generic sum depends on its children.
     pub fn mirror_override(&self, t: &mut Typer<'_>) {
@@ -35,17 +35,18 @@ impl OverrideChecks {
             let info = t.u.member_info(self.site, d);
             let result = t.u.result_type(info);
             if !t.conforms(result, mirror.result) {
-                return report_override_error(t, self.site, (d, m), self.span, "has incompatible type");
+                return report_override_error(t, self.site, (d, m), self.span, INCOMPATIBLE);
             }
         }
         let synthesized = existing.is_none().then(|| synthesized_erasure(t, &mirror));
-        if let Some(what) = self.mirror_clash(t, &mirror, m, synthesized) {
-            t.unsupported_at(self.span, what);
+        if let Some(d) = self.mirror_clash(t, &mirror, m, synthesized) {
+            let message = self.double_definition_error(t, d, m);
+            t.name_clash_error(self.span, message);
         }
     }
 
-    /// Why the class may not inherit `m`, the mirror's method, if it may not (E120): one of its
-    /// own or inherited methods has the same run-time name and the erased signature of `m` or of
+    /// The own or inherited method of the class with which `m`, the mirror's method, clashes
+    /// (E120): it has the same run-time name and the erased signature of `m` or of
     /// `synthesized`, the erasure of the method the mirror gets, and does not match `m`, as
     /// `ordinal(x: Any)` of `trait O` in `object K extends O` for sealed `K`, `ordinal(x: K[Int]):
     /// Int` in `object K` for sealed `K[T]`, or `fromProduct(p: P)` of `trait B[P <: Product]` in
@@ -57,7 +58,7 @@ impl OverrideChecks {
         mirror: &CompanionMirror,
         m: SymbolId,
         synthesized: Option<ErasedMethod>,
-    ) -> Option<Refusal> {
+    ) -> Option<SymbolId> {
         if self.bases.contains(&mirror.mirror) {
             return None;
         }
@@ -75,11 +76,7 @@ impl OverrideChecks {
                 let own = t.u.erased_method(d);
                 let same = own == erased || synthesized.as_ref() == Some(&own);
                 if same && !t.matches_mirror_method(self.cls, mirror, d) {
-                    let what = match c == self.cls {
-                        true => "name clash between defined and inherited member",
-                        false => "name clash between inherited members",
-                    };
-                    return Some(what.into());
+                    return Some(d);
                 }
             }
         }

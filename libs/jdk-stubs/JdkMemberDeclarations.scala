@@ -22,6 +22,52 @@ package java.lang {
 
   final class System
   object System { @static def console(): java.io.Console = null }
+
+  final class _String
+  object _String {
+    @static def join(delimiter: CharSequence, elements: CharSequence*): String = null
+    @static def join(delimiter: CharSequence, elements: Iterable[? <: CharSequence]): String = null
+  }
+}
+
+// The members of `Object` the JDK's interfaces redeclare, which dotty finds in them.
+package java.lang {
+  trait CharSequence { def toString(): String }
+  trait ProcessHandle {
+    def equals(other: Any): scala.Boolean
+    def hashCode(): Int
+  }
+}
+
+package java.security {
+  trait Principal {
+    def equals(another: Any): scala.Boolean
+    def hashCode(): Int
+    def toString(): String
+  }
+}
+
+package java.util {
+  trait Comparator[T] { def equals(obj: Any): scala.Boolean }
+  trait Collection[E] {
+    def equals(o: Any): scala.Boolean
+    def hashCode(): Int
+  }
+  trait Set[E] extends Collection[E] {
+    def equals(o: Any): scala.Boolean
+    def hashCode(): Int
+  }
+  trait Map[K, V] {
+    def equals(o: Any): scala.Boolean
+    def hashCode(): Int
+  }
+  object Map {
+    trait Entry[K, V] {
+      def equals(o: Any): scala.Boolean
+      def hashCode(): Int
+    }
+    @static def ofEntries[K, V](entries: Entry[? <: K, ? <: V]*): Map[K, V] = null
+  }
 }
 
 package java.lang.ref {
@@ -48,7 +94,12 @@ package java.lang.reflect {
 }
 
 package java.nio.file {
-  trait Path { def toRealPath(options: LinkOption*): Path }
+  trait Path {
+    def toRealPath(options: LinkOption*): Path
+    def equals(other: Any): scala.Boolean
+    def hashCode(): Int
+    def toString(): String
+  }
 }
 
 package java.util {
@@ -94,6 +145,10 @@ package java.util {
 }
 
 package java.util {
+  final class Optional[T] private () {
+    def flatMap[U](mapper: function.Function[? >: T, ? <: Optional[? <: U]]): Optional[U] = null
+  }
+
   abstract class ResourceBundle
   object ResourceBundle { @static def getBundle(baseName: String): ResourceBundle = null }
 
@@ -133,7 +188,31 @@ package java.util {
   }
 }
 
+package java.util.function {
+  trait BiConsumer[T, U] {
+    def accept(t: T, u: U): Unit
+    def andThen(after: BiConsumer[? >: T, ? >: U]): BiConsumer[T, U] = null
+  }
+}
+
 package java.util.stream {
+  import java.util.function.{BiFunction, Function as JFunction, Predicate, Supplier, UnaryOperator}
+
+  trait Stream[T] extends BaseStream[T, Stream[T]]
+  object Stream {
+    @static def iterate[T](seed: T, f: UnaryOperator[T]): Stream[T] = null
+    @static def iterate[T](seed: T, hasNext: Predicate[? >: T], next: UnaryOperator[T]): Stream[T] = null
+    @static def generate[T](s: Supplier[? <: T]): Stream[T] = null
+  }
+
+  final class Collectors
+  object Collectors {
+    @static def flatMapping[T, U, A, R](mapper: JFunction[? >: T, ? <: Stream[? <: U]], downstream: Collector[? >: U, A, R]):
+      Collector[T, ?, R] = null
+    @static def teeing[T, R1, R2, R](downstream1: Collector[? >: T, ?, R1], downstream2: Collector[? >: T, ?, R2],
+        merger: BiFunction[? >: R1, ? >: R2, R]): Collector[T, ?, R] = null
+  }
+
   trait IntStream extends BaseStream[Integer, IntStream] {
     def sequential(): IntStream
     def parallel(): IntStream
@@ -182,6 +261,13 @@ package java.util.concurrent {
       CompletableFuture[U] = null
     override def applyToEitherAsync[U <: Object](other: CompletionStage[? <: T], fn: JFunction[? >: T, U], executor: Executor):
       CompletableFuture[U] = null
+  }
+  abstract class ForkJoinTask[V]
+  object ForkJoinTask {
+    @static def adapt(runnable: Runnable): ForkJoinTask[?] = null
+    @static def adapt[T](runnable: Runnable, result: T): ForkJoinTask[T] = null
+    @static def adapt[T](callable: Callable[? <: T]): ForkJoinTask[T] = null
+    @static def adaptInterruptible[T](callable: Callable[? <: T]): ForkJoinTask[T] = null
   }
   class ThreadLocalRandom extends java.util.Random {
     override def nextInt(): Int = 0

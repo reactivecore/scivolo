@@ -36,7 +36,7 @@ impl Gen<'_, '_> {
             _ if self.is_extern_body(rhs) => sym,
             _ if has(self.l.u, sym, SYNTHETIC) && !self.l.bridges.contains(&sym) => return Ok(None),
             _ if has(self.l.u, sym, FIELDaccessor) && !self.l.bridges.contains(&sym) => return Ok(None),
-            _ if self.l.forwarded.contains_key(&sym) => return Ok(None),
+            _ if self.l.mixin.forwarders.contains_key(&sym) => return Ok(None),
             Some(t) if self.extern_id(t, span)? == self.extern_id(sym, span)? => t,
             _ => return unsupported(span, "methods in extern objects without an extern body"),
         };

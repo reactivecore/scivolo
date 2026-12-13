@@ -5,7 +5,7 @@ use crate::tpd::TNodeId;
 use crate::{Recorded, Typer, Units};
 use syntax::diag::{Diagnostic, Level};
 
-impl Units {
+impl<S> Units<S> {
     /// The top-level trees among `files` of the files no refusal or type error lies in, none if a
     /// refusal or type error lies in no file, or there is no such file.
     pub fn kept_files(&self, typer: &Typer, files: &[TNodeId]) -> Option<Vec<TNodeId>> {

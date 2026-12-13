@@ -29,7 +29,7 @@ Ni26intrinsics	type errors		imports scala.scalanative; dotty rejects it (E008)
 Ni26links	type errors		imports scala.scalanative; dotty rejects it (E008)
 Ni26linktime	type errors		imports scala.scalanative; dotty rejects it (E008)
 Ni26services	link failed as dotty		
-Ni26stackalloc	typer refused	assignment to a non-variable	imports scala.scalanative; dotty rejects it (E008)
+Ni26stackalloc	type errors		imports scala.scalanative; dotty rejects it (E008)
 Ni26struct	type errors		imports scala.scalanative; dotty rejects it (E008)
 Nj26members	passed		
 Nj26wildcards	passed		
@@ -57,8 +57,8 @@ aliasextractors	passed
 andarray	passed		
 andjoint	passed		
 andrefined	passed		
-anonlocalobj	wrong output as dotty
-anonouterread	passed
+anonlocalobj	wrong output as dotty		
+anonouterread	passed		
 apps	passed		
 argclauses	passed		
 arith	passed		
@@ -173,6 +173,7 @@ jdkabstractlist	passed
 jdkapi	passed		
 jdkconstants	passed		
 jdklist	passed		
+jdkredeclared	link failed as dotty		
 jdkurls	passed		
 lambdas	passed		
 lastrefusals	typer refused	ambiguous implicit conversions	imports scala.scalanative; dotty rejects it (E008)
@@ -224,8 +225,8 @@ mixinlazyfence	passed
 mixins	passed		
 moderate	passed		
 modulewait	link failed as dotty		
-namedargs	passed
-namedbackquoted	passed
+namedargs	passed		
+namedbackquoted	passed		
 namedpatterns	passed		
 namedpfpatterns	passed		
 namedtupleops	passed		
@@ -237,8 +238,8 @@ negzeroarrays	wrong output as dotty
 nested	passed		
 nestedanonouter	passed		
 nestedinterp	passed		
-nestedlocalreads	passed
-nestedlocals	passed
+nestedlocalreads	passed		
+nestedlocals	passed		
 nestedmirrors	passed		
 nestedobjects	passed		
 nestedobjlambda	passed		
@@ -281,8 +282,8 @@ polyfromproduct	passed
 polyfunctions	passed		
 positionsnames	passed		
 positionsscopes	type errors		imports scala.scalanative; dotty rejects it (E008)
-primitivecasts	passed
-primnullcast	crashed as dotty
+primitivecasts	passed		
+primnullcast	crashed as dotty		
 privategetters	wrong output as dotty		
 privatemembers	passed		
 privatetraits	passed		
@@ -290,7 +291,7 @@ projectionthis	passed
 protectedaccess	passed		
 protectedpackages	passed		
 protectedpaths	passed		
-ptrassign	typer refused	assignment to a non-variable	imports scala.scalanative; dotty rejects it (E008)
+ptrassign	type errors		imports scala.scalanative; dotty rejects it (E008)
 qualifiedaccess	passed		
 quotecaptures	passed		
 quotecaptures2	passed		

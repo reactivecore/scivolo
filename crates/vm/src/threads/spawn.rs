@@ -94,6 +94,11 @@ impl Vm {
         self.threads.free.push(id);
     }
 
+    /// Determines whether a thread has not ended yet, called while none runs.
+    pub fn has_threads(&self) -> bool {
+        self.threads.all.iter().any(Option::is_some)
+    }
+
     /// Records that the running thread's `NativeThread` object is `native`.
     pub fn set_native_thread(&mut self, native: usize) {
         let id = self.threads.sched.current;

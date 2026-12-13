@@ -2,7 +2,7 @@
 //! runs each and its result.
 
 use super::decode::{
-    Args, Bits, Decode, Expr, Name, Num, OptSym, OptTree, Rest, Sym, Tree, Ty, TyShape, Units,
+    Args, Bits, Compared, Decode, Expr, Name, Num, OptSym, OptTree, Rest, Sym, Tree, Ty, TyShape, Units,
 };
 use super::encode::Encode;
 use super::package_values::Seen;
@@ -18,7 +18,8 @@ macro_rules! ops {
         impl Host {
             /// Runs `quotes.reflect` operation `op` on `args` and `text`.
             pub fn run_reflect(&mut self, op: &str, args: &[i32], text: &[u16]) -> Answer {
-                if let Some(answer) = self.on_class_term_ref(op, args) {
+                let apart = self.on_class_term_ref(op, args);
+                if let Some(answer) = apart.or_else(|| self.on_package_type(op, args)) {
                     return answer;
                 }
                 let mut args = Args::new(args, text, super::stubs::ANSWERED.contains(&op));
@@ -100,7 +101,7 @@ ops! {
     "typeIdent" => type_ident(s: Sym) -> Fallible<TNodeId>;
     "applied" => applied(tpt: Tree, args: Rest<Tree>) -> TNodeId;
     "typeBoundsTree" => type_bounds_tree(lo: Tree, hi: Tree) -> TNodeId;
-    "this" => this(cls: Sym) -> Fallible<TNodeId>;
+    "this" => seen_this(cls: Seen) -> Fallible<TNodeId>;
     "fieldMember" => field_member(cls: Sym, name: Name) -> Fallible<Option<Seen>>;
     "overridingSymbol" => overriding_symbol(m: Sym, cls: Sym) -> Fallible<Option<SymbolId>>;
     "allOverriddenSymbols" => all_overridden_symbols(m: Sym) -> Fallible<Vec<SymbolId>>;
@@ -137,8 +138,8 @@ ops! {
     "termRef" => term_ref(qual: Ty, name: Name) -> Fallible<TypeId>;
     "annotation" => annotation(t: Ty) -> Fallible<TNodeId>;
     "annotatedType" => annotated_type(underlying: Ty, annot: Tree) -> TypeId;
-    "symbolRef" => symbol_ref(s: Sym) -> TypeId;
-    "symbolTermRef" => symbol_term_ref(s: Sym) -> Fallible<i32>;
+    "symbolRef" => symbol_type_ref(s: Seen) -> Fallible<i32>;
+    "symbolTermRef" => symbol_term_ref(s: Seen) -> Fallible<i32>;
     // members
     "primaryConstructor" => primary_constructor(s: Sym) -> Option<SymbolId>;
     "paramSymss" => param_symss(s: Sym) -> Fallible<Vec<i32>>;
@@ -156,19 +157,19 @@ ops! {
     "showTreeAnsi" => show_tree_ansi(t: Tree) -> Fallible<Printed>;
     "showStructure" => show_structure(t: Tree) -> Fallible<Printed>;
     "treeSymbol" => seen_tree_symbol(t: Tree) -> Fallible<Option<Seen>>;
-    "changeOwner" => change_owner(t: Expr, owner: Sym) -> Expr;
+    "changeOwner" => change_owner(t: Expr, owner: Sym) -> Fallible<i32>;
     "if" => if_(trees: Rest<Tree>) -> Fallible<TNodeId>;
     // terms
     "underlying" => underlying(t: Tree) -> TNodeId;
     "underlyingArgument" => underlying_argument(t: Tree) -> TNodeId;
-    "tpe" => tpe(t: Tree) -> Fallible<TypeId>;
+    "tpe" => tpe_number(t: Tree) -> Fallible<i32>;
     "isExprOf" => is_expr_of(t: Tree, of: Ty) -> Fallible<bool>;
     "typeTree" => type_tree(t: Ty) -> TNodeId;
     "typeTreeOf" => type_tree_of(n: Num) -> Fallible<TNodeId>;
     "asType" => as_type(n: Num) -> Fallible<i32>;
     "typeRepr" => type_repr(n: Num) -> Fallible<i32>;
     "repeated" => repeated(trees: Rest<Tree>) -> Fallible<TNodeId>;
-    "ref" => ref_(s: Sym) -> Fallible<TNodeId>;
+    "ref" => seen_ref(s: Seen) -> Fallible<TNodeId>;
     "closureOf" => closure_of(meth: Tree) -> Fallible<TNodeId>;
     "identRef" => ident_ref(t: Ty) -> Fallible<TNodeId>;
     "selectUnique" => select_unique(qual: Tree, name: Name) -> Fallible<TNodeId>;
@@ -190,7 +191,7 @@ ops! {
     "block" => block(trees: Rest<Tree>) -> Fallible<TNodeId>;
     // types
     "typeSymbol" => type_symbol(t: Ty) -> Fallible<Option<SymbolId>>;
-    "termSymbol" => term_symbol(t: Ty) -> Fallible<Option<SymbolId>>;
+    "termSymbol" => seen_term_symbol(t: Ty) -> Fallible<Option<Seen>>;
     "typeArgs" => type_args(t: Ty) -> Vec<TypeId>;
     "widenTermRefByName" => widen_term_ref_by_name(t: Ty) -> Fallible<TypeId>;
     "classSymbol" => class_symbol(t: Ty) -> Fallible<Option<SymbolId>>;
@@ -199,8 +200,8 @@ ops! {
     "widen" => widen(t: Ty) -> Fallible<TypeId>;
     "refined" => refined(tpt: Tree, cls: Sym, defs: Rest<Tree>) -> Fallible<TNodeId>;
     "dealiasKeepOpaques" => dealias_keep_opaques(t: Ty) -> TypeId;
-    "isSubtype" => is_subtype(a: Ty, b: Ty) -> Fallible<bool>;
-    "isSameType" => is_same_type(a: Ty, b: Ty) -> Fallible<bool>;
+    "isSubtype" => is_subtype(a: Compared, b: Compared) -> Fallible<bool>;
+    "isSameType" => is_same_type(a: Compared, b: Compared) -> Fallible<bool>;
     "typeIdentity" => type_identity(t: Ty) -> i32;
     "constantType" => constant_type(t: Ty) -> Fallible<Reflected>;
     "typeConstructorOf" => type_constructor_of(name: Name) -> Fallible<TypeId>;

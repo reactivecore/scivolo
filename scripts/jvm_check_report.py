@@ -10,19 +10,19 @@ not compiled, and the differing class files grouped by their first differing jav
 a substring of `suite/program`; its rows replace those of the last run.
 """
 import collections
-import concurrent.futures
 import hashlib
 import re
 import shutil
 import sys
 
 import jvm_check
-from dotty_jvm import JOBS, ROOT, TIMEOUT, run, scivolo
-from versions import SCALA
+import scala_cli
+from dotty_jvm import TIMEOUT, scivolo
+from harness import DETAIL, ROOT, each, outcome_table, read_tsv, run, table, write_tsv
 
 SUITES = ["programs", "jvm"]
 WORK = ROOT / "tmp/jvm-check"
-OUTCOMES = ["same", "differ", "scalac failed", "ours failed"]
+OUTCOMES = ["same", "differ", "scalac failed", "ours failed", "skipped"]
 TOP = 40
 
 
@@ -37,24 +37,23 @@ def sources(dir):
 def oracle(key, files):
     """The class directory scala-cli compiles `files` to, or None and why it failed."""
     out, stamp = WORK / key / "ref", WORK / key / "ref.sha"
-    options = ["-O", "-sourceroot", "-O", str(ROOT)]
+    options = scala_cli.scalac(["-sourceroot", str(ROOT)])
     digest = hashlib.sha256(b"".join(f.read_bytes() for f in files) + " ".join(options).encode()).hexdigest()
     if stamp.exists() and stamp.read_text() == digest:
         return out, ""
     shutil.rmtree(out, ignore_errors=True)
-    cmd = ["scala-cli", "--power", "compile", "-S", SCALA, "--server=false", "--quiet", "--workspace",
-           str(WORK / key / "ws"), *options, "-d", str(out), *map(str, files)]
-    code, stdout, stderr = run(cmd, TIMEOUT * 5)
+    code, stdout, stderr = run(scala_cli.command("compile", "jvm", WORK / key / "ws", scala_cli.NO_SERVER, *options, "-d", out,
+                                                 *files), TIMEOUT * 5)
     if code != 0:
         error = next((l for l in (stdout + stderr).splitlines() if "rror" in l), "")
-        return None, re.sub(r"\x1b\[\d+m|\S*/", "", error).strip()[:160]
+        return None, re.sub(r"\x1b\[\d+m|\S*/", "", error).strip()[:DETAIL]
     stamp.write_text(digest)
     return out, ""
 
 
 def first_change(diff):
     """The first removed or added line of a unified diff, or its only line."""
-    return next((l for l in diff[2:] if l[:1] in "-+"), diff[0]).strip()[:160]
+    return next((l for l in diff[2:] if l[:1] in "-+"), diff[0]).strip()[:DETAIL]
 
 
 def group(change):
@@ -79,17 +78,14 @@ def one(key):
 
 def write(filter_, new):
     """Writes the rows `new` over those of the last run and the report of all rows."""
-    path, report = WORK / "jvm-check-results.tsv", WORK / "jvm-check-report.md"
-    old = [l.split("\t") for l in path.read_text().splitlines()] if filter_ and path.exists() else []
+    path = WORK / "jvm-check-results.tsv"
     rows = collections.defaultdict(list)
-    for key, outcome, detail, *change in old:
+    for key, outcome, detail, *change in read_tsv(path) if filter_ else []:
         rows[key].append((outcome, detail, *change))
     for key, (outcome, detail, changes) in new.items():
         rows[key] = [(outcome, detail, *c) for c in changes] or [(outcome, detail, "", "")]
-    lines = [f"{k}\t" + "\t".join(r) + "\n" for k in sorted(rows) for r in rows[k]]
-    path.write_text("".join(lines))
-    counts = collections.Counter(r[0][0] for r in rows.values())
-    md = "| Outcome | Programs |\n|---|---:|\n" + "".join(f"| {o} | {counts[o]} |\n" for o in [*OUTCOMES, "skipped"])
+    write_tsv(path, ([k, *r] for k in sorted(rows) for r in rows[k]))
+    md = outcome_table(OUTCOMES, collections.Counter(r[0][0] for r in rows.values()))
     groups = collections.Counter(group(r[3]) for rs in rows.values() for r in rs if r[0] == "differ")
     examples = {}
     for key in sorted(rows):
@@ -97,22 +93,19 @@ def write(filter_, new):
             if r[0] == "differ":
                 examples.setdefault(group(r[3]), f"{key} {r[2]}")
     md += f"\n### Class files by first change (top {TOP} of {len(groups)}, {groups.total()} files)\n\n"
-    md += "| Files | First change | Example |\n|---:|---|---|\n"
-    md += "".join(f"| {c} | `{g.replace('|', '\\|')}` | {examples[g]} |\n" for g, c in groups.most_common(TOP))
+    md += table(["Files", "First change", "Example"], "rll", [(c, f"`{g}`", examples[g]) for g, c in groups.most_common(TOP)])
     failed = collections.Counter(r[0][:2] for r in rows.values() if r[0][0] in ("scalac failed", "ours failed"))
-    md += "\n### Not compiled\n\n| Programs | Outcome | Reason |\n|---:|---|---|\n"
-    md += "".join(f"| {c} | {o} | {r.replace('|', '\\|')} |\n" for (o, r), c in failed.most_common(TOP))
-    report.write_text(md)
+    md += "\n### Not compiled\n\n" + table(["Programs", "Outcome", "Reason"], "rll",
+                                          [(c, *why) for why, c in failed.most_common(TOP)])
+    (WORK / "jvm-check-report.md").write_text(md)
     print(md)
 
 
-def main(filter_):
+def main(filter_=""):
     keys = [f"{s}/{p.name}" for s in SUITES for p in sorted((ROOT / "tests" / s).iterdir()) if p.is_dir()]
     keys = [k for k in keys if filter_ in k]
-    with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
-        results = list(pool.map(one, keys))
-    write(filter_, dict(zip(keys, results)))
+    write(filter_, dict(zip(keys, each(one, keys))))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "")
+    main(*sys.argv[1:])

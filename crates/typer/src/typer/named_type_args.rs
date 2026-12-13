@@ -68,6 +68,7 @@ impl Typer<'_> {
         let span = self.ast.span(id);
         let mut args: Vec<Option<TypeId>> = vec![None; params.len()];
         let mut named_trees = Vec::new();
+        let mut arg_spans = vec![span; params.len()];
         for (a, (name, arg)) in arg_ids.iter().zip(named) {
             let Some(i) = params.iter().position(|&(n, _)| self.u.name(n) == name) else {
                 return self.unsupported(id, "named type argument of no type parameter");
@@ -81,6 +82,7 @@ impl Typer<'_> {
                 Err(what) => return self.unsupported(id, what),
             };
             args[i] = Some(tpe);
+            arg_spans[i] = self.tpd.span(typed);
             let name = syntax::ast::TName { name: self.name(&name), is_type: true };
             let node = T::NamedArg { name, arg: typed };
             named_trees.push(self.tpd.node(node, self.ast.span(*a), Some(tpe), None));
@@ -91,10 +93,17 @@ impl Typer<'_> {
         let types: Vec<TypeId> = (0..params.len())
             .map(|i| gaps.iter().position(|&g| g == i).map_or(types[i], |k| vars[k]))
             .collect();
-        let tpe = match self.instantiated_with(f, &types, true) {
+        let mut outside = Vec::new();
+        let tpe = match self.instantiation(f, &types, true, Some(&mut outside)) {
             Ok(tpe) => tpe,
             Err(what) => return self.unsupported(id, what),
         };
+        if self.wrong_kinds(&types, &arg_spans, &outside) {
+            return self.error_tree(span);
+        }
+        if !outside.is_empty() {
+            return self.unsupported(id, super::implicits::OUTSIDE_BOUNDS);
+        }
         let named_list = self.tpd.list(&named_trees);
         if gaps.is_empty() {
             return self.tpd.node(T::TypeApply { fun: f, args: named_list }, span, Some(tpe), None);

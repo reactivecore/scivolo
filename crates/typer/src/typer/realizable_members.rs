@@ -34,15 +34,9 @@ impl Typer<'_> {
         if self.u.is_singleton(t) {
             return None;
         }
-        for member in self.member_bounds(t) {
-            if let Some(why) = self.conflicting_bounds(&member) {
-                return Some(why);
-            }
-        }
-        if let Some(why) = self.base_problem(t) {
+        if let Some(why) = self.member_or_base_problem(t) {
             return Some(why);
         }
-
         if !self.source_version.is_at_least(SourceVersion::FUTURE_VERSION) {
             return None;
         }
@@ -62,6 +56,13 @@ impl Typer<'_> {
             }
         }
         None
+    }
+
+    /// Determines why a type member or a base type of `t` has conflicting bounds (dotty's
+    /// `boundsRealizability`).
+    pub fn member_or_base_problem(&mut self, t: TypeId) -> Option<String> {
+        let members = self.member_bounds(t);
+        members.iter().find_map(|m| self.conflicting_bounds(m)).or_else(|| self.base_problem(t))
     }
 
     /// The message for the bounds of `member` if a lower bound does not conform to an upper one.

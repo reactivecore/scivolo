@@ -2,6 +2,7 @@
 //! entered when a name it defines is first looked up.
 
 mod aligned;
+mod annotated_types;
 mod annotations;
 mod any_members;
 mod arena;
@@ -51,6 +52,7 @@ mod origins;
 mod outside;
 mod overrides;
 mod packages;
+mod param_args;
 mod pending;
 mod predicates;
 mod repeated;
@@ -74,7 +76,7 @@ use crate::library::Library;
 use crate::shared::Shared;
 use crate::shared_map::{SharedMap, SharedSet};
 use crate::subtype::Unions;
-use crate::types::{TypeId, Types};
+use crate::types::{NameId, TypeId, Types};
 use crate::{Ast, NodeId};
 use names::nme;
 use std::io;
@@ -139,6 +141,8 @@ pub struct Universe {
     base_types: context_memo::ContextMemo<(TypeId, SymbolId), Option<TypeId>>,
     /// The types of members as seen from prefixes, by prefix and member.
     member_infos: context_memo::ContextMemo<(TypeId, SymbolId), TypeId>,
+    /// The infos refinements give members, by prefix, name and whether the member is a type.
+    refinements: context_memo::ContextMemo<(TypeId, (NameId, bool)), Option<TypeId>>,
     /// The prefixes and type members whose refinements `member_info` is looking up.
     refining: Vec<(TypeId, SymbolId)>,
     /// What type symbols stand for through prefixes, by symbol and prefix.
@@ -164,6 +168,8 @@ pub struct Universe {
     stand_ins: SharedSet<SymbolId>,
     /// How many `resolve` calls are in progress.
     resolving: u32,
+    /// The abstract types and aliases whose owners of members are being found (`symbol_owner`).
+    resolving_bounds: Vec<SymbolId>,
     /// The intersections and unions whose base types `base_type` is merging, with the base class.
     merging_bases: SharedSet<(TypeId, SymbolId)>,
     /// The base class of a cycle through the parents of a source class, until it is reported.
@@ -345,11 +351,6 @@ impl Universe {
 
     pub fn intern_type(&mut self, t: crate::Type) -> TypeId {
         self.types.intern(t)
-    }
-
-    /// Returns `to`, annotated type `from` with its parent mapped, with `from`'s annotation tree.
-    pub fn carry_annotation_tree(&mut self, from: TypeId, to: TypeId) -> TypeId {
-        self.types.carry_annotation_tree(from, to)
     }
 
     /// The id of name `text` in the name table of the types.

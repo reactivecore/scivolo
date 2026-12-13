@@ -65,7 +65,7 @@ impl Code<'_> {
 
     /// The symbol of tree `t` (dotty's `visitSymbol`).
     pub fn symbol_structure(&mut self, t: TNodeId) {
-        let Some(s) = self.h.tpd.sym(self.r(t)) else { return self.push("NoSymbol()") };
+        let Some(s) = self.h.tpd.sym(t) else { return self.push("NoSymbol()") };
         let what = match self.h.u.symbol(s).kind {
             Kind::Package => "IsPackageDefSymbol",
             Kind::Class => "IsClassDefSymbol",

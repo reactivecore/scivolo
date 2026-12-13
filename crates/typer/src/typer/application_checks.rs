@@ -131,10 +131,16 @@ impl Typer<'_> {
 
 /// Tells whether type lambda `lambda` applied to `args` reduces with each wildcard argument
 /// replacing its parameter where that stands once as an argument of a class application at the
-/// top of the lambda's result (dotty's `Reducer` under `AllowLambdaWildcardApply`).
+/// top of the lambda's result, an applied alias there other than one of a match type replaced by its
+/// right-hand side, as `Opt[X]` of `type Opt[X] = Option[X]` (dotty's `Reducer` under
+/// `AllowLambdaWildcardApply`).
 fn reduces_strictly(u: &mut Universe, lambda: TypeId, args: &[TypeId]) -> bool {
     let Some(l) = u.lambda(lambda) else { return true };
     let (binder, names, result) = (l.binder, l.names(), l.result);
+    let result = match u.dealias(result) {
+        d if u.applied(result).is_some() && !matches!(u.ty(d), Type::Match { .. }) => d,
+        _ => result,
+    };
     let wild: Vec<bool> = args.iter().map(|&a| u.bounds(a).is_some()).collect();
     let param = move |u: &Universe, t: TypeId| match *u.ty(t) {
         Type::Param(b, i) if b == binder => Some(i as usize),

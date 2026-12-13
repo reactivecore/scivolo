@@ -8,7 +8,7 @@ use crate::definitions::symbol;
 use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
 use names::name_kinds;
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
 use tasty::tags::{
     ERASED, FIELDaccessor, FINAL, LAZY, LOCAL, MUTABLE, PARAMsetter, PRIVATE, STATIC, SYNTHETIC,
@@ -18,6 +18,16 @@ use typer::tpd::{TNodeId, Template, Tree};
 
 /// The annotation of a class parameter that may not become a field.
 const CONSTRUCTOR_ONLY: &str = "scala.annotation.constructorOnly";
+
+/// What `Getters` records of a unit's values.
+#[derive(Default)]
+pub struct GetterTables {
+    /// The span of each getter's right-hand side, its point at its start.
+    pub rhs: FxHashMap<SymbolId, Span>,
+    /// The owner of each field made a local of its class's constructor, and of each symbol
+    /// declared in such a field, before.
+    pub owners_before: FxHashMap<SymbolId, SymbolId>,
+}
 
 /// Makes the values of class definition `td` getters, an object's lazy ones in a class; drops the
 /// private parameter fields not in `retained`; makes the private local values not in `retained`
@@ -79,11 +89,11 @@ pub fn transform(l: &mut Lower, td: TNodeId, retained: &FxHashSet<SymbolId>) -> 
         }
         if private_local && !is_param_accessor(l, sym) && !retained.contains(&sym) {
             if let Some(class) = l.u.symbol(sym).owner {
-                l.owners_before_constructors.insert(sym, class);
+                l.getters.owners_before.insert(sym, class);
             }
             l.u.set_owner(sym, constructor);
             for local in l.u.symbol(sym).decls.clone() {
-                l.owners_before_constructors.insert(local, sym);
+                l.getters.owners_before.insert(local, sym);
                 l.u.set_owner(local, constructor);
             }
             continue;
@@ -149,7 +159,7 @@ pub fn record_rhs(l: &mut Lower, td: TNodeId) {
         };
         let r = l.tpd.span(*rhs).without_inlined_call();
         if has(l.u, s, FIELDaccessor) && r.exists() {
-            l.getter_rhs.insert(s, r.with_point(r.start()));
+            l.getters.rhs.insert(s, r.with_point(r.start()));
         }
     }
 }

@@ -4,26 +4,22 @@
 Usage: scripts/m5-tests.py build|report [FILTER]
 """
 import collections
-import concurrent.futures
 import os
 import re
 import shutil
-import subprocess
 import sys
-from pathlib import Path
 
+from harness import DETAIL, RELEASE, ROOT, each, first_line, run, table, time_limit, write_tsv
 from versions import NATIVE, SCALA
 
 SCALA2 = "2.13.18"
-ROOT = Path(__file__).resolve().parent.parent
 JUNIT = ROOT / "ref/scala2/test/junit"
 DENYLIST = ROOT / f"ref/scala-native/scala-partest-junit-tests/src/test/resources/{SCALA2}/DenylistedTests.txt"
 HELPERS = [ROOT / "ref/scala2/src/testkit/scala/tools/testkit/AssertUtil.scala", ROOT / "tests/junit/runner.scala"]
 WORK = ROOT / "tmp/m5" / f"{SCALA}-{NATIVE}"
 LIBS = ROOT / "ref/libs"
-SCIVOLO = ROOT / "target/release/scivolo"
-JOBS = max(2, (os.cpu_count() or 4) // 2)
-TIMEOUT = int(os.environ.get("SCIVOLO_TIMEOUT", "900"))
+SCIVOLO = RELEASE / "scivolo"
+TIMEOUT = time_limit(900)
 # Helper source changes Scala 3 needs, by file name.
 PATCHES = {"AssertUtil.scala": [("new Thread(group, () => test())", "new Thread(group, (() => test()): Runnable)")]}
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -55,9 +51,9 @@ def compile_all(files):
     cmd = ["scala-cli", "--power", "compile", "--native", "--native-version", NATIVE, "--scala", SCALA,
            "--dep", f"org.scala-native::junit-runtime::{NATIVE}",
            "--compiler-plugin", f"org.scala-native:::junit-plugin:{NATIVE}",
-           "--scalac-option", "-Wconf:any:s", "--workspace", str(WORK / "ws"), "-d", str(nir), str(src)]
-    r = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
-    return None if r.returncode == 0 else ANSI.sub("", r.stdout + r.stderr)
+           "--scalac-option", "-Wconf:any:s", "--workspace", WORK / "ws", "-d", nir, src]
+    code, out, err = run(cmd, cwd=ROOT)
+    return None if code == 0 else ANSI.sub("", out + err)
 
 
 def build(_filter):
@@ -76,29 +72,22 @@ def build(_filter):
         failed.update(new)
         print(f"dropping {len(new)} files with errors", flush=True)
     rows = [(f, "compile failed", failed[f]) if f in failed else (f, "compiled", "") for f in files]
-    (WORK / "compile.tsv").write_text("".join(f"{f}\t{o}\t{d}\n" for f, o, d in rows))
+    write_tsv(WORK / "compile.tsv", rows)
     print(f"{len(files)} files: {dict(collections.Counter(o for _, o, _ in rows))}")
-
-
-def text(out):
-    return out.decode(errors="replace") if isinstance(out, bytes) else out or ""
 
 
 def run_class(cls):
     """PASS/FAIL/SKIP lines of test class `cls`, then `ENDED cls: reason` if its run ended early."""
-    cmd = [str(SCIVOLO), "--cp", str(WORK / "nir"), "--cp", str(LIBS / f"junit-runtime_native0.5_3-{NATIVE}.jar"),
-           "--cp", str(LIBS / f"test-interface-sbt-defs_native0.5_3-{NATIVE}.jar"), "runner", cls]
-    env = dict(os.environ, SCIVOLO_TIMEOUT=str(TIMEOUT))
-    try:
-        r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", env=env, timeout=TIMEOUT + 10)
-        out, err, code = r.stdout, r.stderr, r.returncode
-    except subprocess.TimeoutExpired as e:
-        out, err, code = text(e.stdout), text(e.stderr) + "\nscivolo: timed out", None
+    cmd = [SCIVOLO, "--cp", WORK / "nir", "--cp", LIBS / f"junit-runtime_native0.5_3-{NATIVE}.jar",
+           "--cp", LIBS / f"test-interface-sbt-defs_native0.5_3-{NATIVE}.jar", "runner", cls]
+    code, out, err = run(cmd, TIMEOUT + 10, env=dict(os.environ, SCIVOLO_TIMEOUT=str(TIMEOUT)))
+    if code is None:
+        err += "\nscivolo: timed out"
     (WORK / "logs" / (cls + ".log")).write_text(out + "\n--- stderr ---\n" + err)
     lines = [l for l in out.splitlines() if re.match(rf"(PASS|FAIL|SKIP) {re.escape(cls)}[.: ]", l)]
     if code != 0 or not re.search(r"^passed \d+, failed \d+, skipped \d+$", out, re.M):
-        reason = "timeout" if "scivolo: timed out" in err else next((l for l in err.splitlines() if l.strip()), f"exit {code}")
-        lines.append(f"ENDED {cls}: {reason[:160]}")
+        reason = "timeout" if "scivolo: timed out" in err else first_line(err) or f"exit {code}"
+        lines.append(f"ENDED {cls}: {reason[:DETAIL]}")
     return lines
 
 
@@ -110,20 +99,19 @@ def report(filter_):
     built = sorted(str(p.relative_to(WORK / "nir"))[: -len(BOOTSTRAPPER)].replace("/", ".")
                    for p in (WORK / "nir").rglob("*" + BOOTSTRAPPER))
     selected = [c for c in built if filter_ in c]
-    with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
-        for cls, ls in zip(selected, pool.map(run_class, selected)):
-            (WORK / "results" / (cls + ".txt")).write_text("".join(l + "\n" for l in ls))
+    for cls, ls in zip(selected, each(run_class, selected)):
+        (WORK / "results" / (cls + ".txt")).write_text("".join(l + "\n" for l in ls))
     runs = [WORK / "results" / (c + ".txt") for c in built]
     lines = [l for p in runs if p.exists() for l in p.read_text().splitlines()]
     (WORK / "results.txt").write_text("".join(l + "\n" for l in lines))
     counts = collections.Counter(l.split(" ", 1)[0] for l in lines)
     not_compiled = sum(1 for l in (WORK / "compile.tsv").read_text().splitlines() if "\tcompile failed\t" in l)
-    table = ("| Outcome | Count |\n|---|---:|\n"
-             f"| passed | {counts['PASS']} |\n| failed | {counts['FAIL']} |\n| skipped | {counts['SKIP']} |\n"
-             f"| classes ending early | {counts['ENDED']} |\n| classes run | {sum(p.exists() for p in runs)} "
-             f"of {len(built)} |\n| files not compiling | {not_compiled} |\n")
-    (WORK / "report.md").write_text(table)
-    print(table + (f"\nThis run: {len(selected)} classes matching `{filter_}`." if filter_ else ""))
+    md = table(["Outcome", "Count"], "lr", [
+        ("passed", counts["PASS"]), ("failed", counts["FAIL"]), ("skipped", counts["SKIP"]),
+        ("classes ending early", counts["ENDED"]), ("classes run", f"{sum(p.exists() for p in runs)} of {len(built)}"),
+        ("files not compiling", not_compiled)])
+    (WORK / "report.md").write_text(md)
+    print(md + (f"\nThis run: {len(selected)} classes matching `{filter_}`." if filter_ else ""))
 
 
 if __name__ == "__main__":

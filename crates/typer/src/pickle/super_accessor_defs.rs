@@ -5,7 +5,6 @@
 
 use super::{Refusal, TreePickler};
 use crate::defn::type_ref;
-use crate::tpd::TNodeId;
 use names::nme;
 use syntax::ast::Span;
 use tasty::tags::{
@@ -19,7 +18,6 @@ impl TreePickler<'_> {
     /// Super accessor `acc`, declared without a body, the types of its parameters and result with
     /// the annotation trees of its member's.
     pub fn super_accessor_def(&mut self, acc: SymbolId) -> Result<(), Refusal> {
-        let mut member_tpts = self.accessor_tpts.get(&acc).cloned().unwrap_or_default().into_iter();
         self.defs.entry(acc).or_insert(None);
         self.register_def(acc);
         let name = self.accessor_name(acc).ok_or("a super accessor without a name")?;
@@ -31,20 +29,19 @@ impl TreePickler<'_> {
             let this_ = type_ref(self.u, class);
             self.accessor_seen = Some((self.u.intern_type(Type::This(this_)), owner));
         }
-        let pickled = self.accessor_def(acc, &name, info, (span, member), &mut member_tpts);
+        let pickled = self.accessor_def(acc, &name, info, (span, member));
         (self.accessor_class, self.accessor_seen) = (None, None);
         pickled
     }
 
     /// The `DEFDEF` of super accessor `acc` named `name` of type `info`, at `spans` (its own and
-    /// its member's point), its types taking the annotation trees of `member_tpts`.
+    /// its member's point).
     fn accessor_def(
         &mut self,
         acc: SymbolId,
         name: &Name,
         info: TypeId,
         (span, member): (Span, Span),
-        member_tpts: &mut dyn Iterator<Item = Vec<TNodeId>>,
     ) -> Result<(), Refusal> {
         self.with_length(DEFDEF, &mut |p| {
             p.name(name);
@@ -61,14 +58,13 @@ impl TreePickler<'_> {
                 }
                 let syms = p.accessor_params(acc, binder, Kind::Param, &params);
                 for (&(name, tpe), s) in params.iter().zip(syms) {
-                    let tpts = member_tpts.next().unwrap_or_default();
                     p.synthetic_here(span, None);
                     p.register_def(s);
                     p.with_length(PARAM, &mut |p| {
                         let name = Name::utf8(p.u.name(name));
                         p.name(&name);
                         p.synthetic_here(span, None);
-                        p.with_member_tpts(tpts.clone(), &mut |p| p.ty(tpe, false))?;
+                        p.ty(tpe, false)?;
                         modifier.into_iter().for_each(|m| p.byte(m));
                         Ok(())
                     })?;
@@ -80,8 +76,7 @@ impl TreePickler<'_> {
             }
             let tpt = p.synthetic.len();
             p.synthetic_here(span, None);
-            let tpts = member_tpts.next().unwrap_or_default();
-            p.with_member_tpts(tpts, &mut |p| p.ty(t, false))?;
+            p.ty(t, false)?;
             p.byte(ARTIFACT);
             if let Some(target) = p.u.symbol(acc).target.clone() {
                 p.target_name_annotation(&target, member)?;

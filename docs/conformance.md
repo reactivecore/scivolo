@@ -65,14 +65,14 @@ once more. The `conformance:linux` job runs it.
 
 | Outcome | tests/neg |
 |---|---:|
-| passed | 763 |
-| missing errors | 220 |
-| errors elsewhere | 10 |
-| refused | 825 |
+| passed | 1216 |
+| missing errors | 143 |
+| errors elsewhere | 18 |
+| refused | 438 |
 | accepted (missing warning error, deferred, dotty limit) | 17 |
 | crashed | 0 |
 | timeout | 0 |
-| skipped | 37 |
+| skipped | 40 |
 
 ### Frontend differences
 
@@ -402,13 +402,12 @@ differs (`just programs-jvm-record NAME`), else with its `.check`. Rows:
 | Outcome | Programs |
 |---|---:|
 | passed | 355 |
-| type errors (Scala Native APIs) | 17 |
-| typer refused | 3 |
+| type errors (Scala Native APIs) | 19 |
+| typer refused | 1 |
 | **total** | **375** |
 
 The 20 that do not pass import `scala.scalanative`, which dotty rejects on the JVM too (E008). The
-typer refuses three of them for another reason (`assignment to a non-variable`,
-`ambiguous implicit conversions`).
+typer refuses one of them for another reason (`ambiguous implicit conversions`).
 
 Programs with a `.jvm.check`:
 

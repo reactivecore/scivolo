@@ -7,7 +7,8 @@ use tasty::{Kind, Type, TypeId, TypeVars};
 impl Typer<'_> {
     /// Tells whether the mismatch of `found` and `pt` may be the typer's own: either, or the
     /// bounds of a type variable in them, holds a match type that may still reduce or an
-    /// intersection of `Nothing` and a member of an applied type; `found` a plain type alias
+    /// intersection of `Nothing` and a member of an applied type; either holds an operation the
+    /// typer does not evaluate (`has_unevaluated_op`); `found` a plain type alias
     /// applied to a wildcard (`Union[? <: L]`, which dotty expands) or an intersection or union
     /// of type variables (`?A & ?B`); both hold a recursive refinement
     /// (`C { type B; val y: this.B }`); or both show as the same type, with no two type symbols
@@ -26,7 +27,8 @@ impl Typer<'_> {
         let unexpanded = found_parts.iter().any(|&p| self.is_wild_alias_application(p) || self.joins_vars(p));
         let rec = |t: &mut Self, parts: &[TypeId]| parts.iter().any(|&p| matches!(t.u.ty(p), Type::Rec(..)));
         let recursive = rec(self, &found_parts) && rec(self, &pt_parts);
-        if reducible || unexpanded || recursive {
+        let unevaluated = self.has_unevaluated_op(found) || self.has_unevaluated_op(pt);
+        if reducible || unexpanded || recursive || unevaluated {
             return true;
         }
         let same = self.u.show(found) == self.u.show(pt);

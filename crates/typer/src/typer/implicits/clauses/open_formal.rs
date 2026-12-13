@@ -3,9 +3,9 @@
 //! Missing implicit arguments whose type has open type variables, reported with dotty's
 //! `where:` clause on them.
 
-use super::super::super::{Typer, errors};
+use super::super::super::Typer;
 use super::ImplicitClause;
-use crate::tpd::{TNodeId, Tree as T};
+use crate::tpd::Tree as T;
 use crate::typer::errors::WHERE;
 use tasty::{ANY, NOTHING, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 
@@ -18,16 +18,13 @@ pub struct NamedVars {
 }
 
 impl ImplicitClause {
-    /// Reports that no implicit argument was found for parameter `param` of type `formal`, which
-    /// has open type variables of the method's type parameters, as `Conversion[UC, P]` for
+    /// Words that no implicit argument was found for parameter `param` of type `formal`, which has
+    /// open type variables of the method's type parameters, as `Conversion[UC, P]` for
     /// `def tw[T, P <: Product](pure: T)(using conv: Conversion[T, P])` applied to a `UC`, with
-    /// dotty's `where:` clause, and returns an error tree; `None` where an implicit may supply
-    /// it, `implicitNotFound` gives the message or dotty may show a variable otherwise.
-    pub fn open_unsupplied(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<TNodeId> {
+    /// dotty's `where:` clause, or by an `implicitNotFound` message, which shows none of them;
+    /// `None` where dotty may show a variable otherwise.
+    pub fn open_unsupplied(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<String> {
         let vars = t.open_vars(formal);
-        if vars.is_empty() || !t.unsuppliable_open(formal, (self.meth, self.tree), self.ctx) {
-            return None;
-        }
         let clause = self.where_clause(t, &vars)?;
         let place = self.place(t, param)?;
         let mut default = false;
@@ -35,10 +32,7 @@ impl ImplicitClause {
             default = true;
             self.open_formal_text(t, formal)
         })?;
-        if !default {
-            return None;
-        }
-        self.reported(t, errors::missing_implicit(format!("{text}\n\n{clause}")))
+        Some(if default { format!("{text}\n\n{clause}") } else { text })
     }
 
     /// `formal` as dotty's message shows it, its open type variables of the method's type

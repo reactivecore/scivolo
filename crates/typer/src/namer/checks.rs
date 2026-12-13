@@ -3,10 +3,14 @@
 //! Definitions outside the subset, or that dotty's checks (`Checking`, `RefChecks`) reject and the
 //! typer does not report yet: both fall back.
 
+use super::modifier_errors::Modified;
+use super::private_leaks::located;
 use crate::ctx::Ctx;
+use crate::typer::errors::message;
 use crate::typer::{Refusal, Typer};
 use syntax::ast::NodeId;
 use syntax::ast::flags::{self as f, FlagSet};
+use syntax::diag::ErrorMessageId::CannotHaveSameNameAs;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// The full name of the class of arrays.
@@ -30,7 +34,10 @@ impl Typer<'_> {
         flags: FlagSet,
     ) -> String {
         let owner = ctx.owner;
-        let problem = match self.modifier_problem(&name, kind, owner, flags) {
+        let absent = if self.is_package_level(owner) { f::PRIVATE_LOCAL } else { f::EMPTY };
+        let absent = if flags.is_all_of(f::DEFERRED_GIVEN_FLAGS) { absent.or(f::FINAL) } else { absent };
+        self.check_modifiers(tree, Modified { name: &name, kind, owner, flags: flags.and_not(absent) });
+        let problem = match self.inline_problem(kind, owner, flags) {
             Some(problem) => Some(problem),
             None if !self.is_scala2_macro_in_scala3(owner, flags)
                 && let Some(other) = self.doubly_defined(tree, &name, kind, ctx) =>
@@ -57,64 +64,9 @@ impl Typer<'_> {
         self.checked_toplevel_name(self.ast.span(tree), name, kind, owner)
     }
 
-    /// The refusal of a definition of `name` and `kind` with the dotty flags `flags` in `owner`
-    /// for modifiers outside the subset or that dotty rejects.
-    fn modifier_problem(
-        &mut self,
-        name: &str,
-        kind: Kind,
-        owner: SymbolId,
-        flags: FlagSet,
-    ) -> Option<Refusal> {
-        let is_type = !kind.is_term();
-        let applicable = if is_type { flags.is_type_flags() } else { flags.is_term_flags() };
-        let combinations = [
-            (f::FINAL, f::OPEN),
-            (f::SEALED, f::OPEN),
-            (f::FINAL, f::SEALED),
-            (f::PRIVATE, f::PROTECTED),
-            (f::ABSTRACT, f::OVERRIDE),
-            (f::PRIVATE, f::OVERRIDE),
-            (f::LAZY, f::INLINE),
-            (f::ERASED, f::INLINE),
-            (f::TRACKED, f::MUTABLE),
-            (f::LAZY, f::PARAM_ACCESSOR),
-        ];
-        let flags = if is_type { flags.to_type_flags() } else { flags.to_term_flags() };
-        let flags = if self.is_package_level(owner) { flags.and_not(f::PRIVATE_LOCAL) } else { flags };
-        let problem = if !applicable && !flags.is_empty() {
-            "modifier incompatible with the definition"
-        } else if combinations.iter().any(|&(a, b)| flags.is_all_of(a.or(b))) {
-            "illegal combination of modifiers"
-        } else if let Some(problem) = self.inline_problem(kind, owner, flags) {
-            return Some(problem);
-        } else if kind == Kind::Type && flags.is_all_of(f::PRIVATE.or(f::OPAQUE)) {
-            "illegal combination of modifiers"
-        } else if flags.is_all_of(f::DEFERRED_GIVEN_FLAGS) && !self.u.is_trait(owner) {
-            "deferred given"
-        } else if flags.is(f::TRAIT) && flags.is_one_of(f::FINAL.or(f::OPEN)) {
-            "final or open trait"
-        } else if kind != Kind::Class && flags.is(f::ABSTRACT) {
-            "abstract non-class"
-        } else if kind == Kind::Val && !flags.is(f::TERM_PARAM) && name.ends_with("_=") {
-            "value name ending in _="
-        } else if !is_type && flags.is(f::DEFERRED) && !self.is_class_owner(owner) {
-            "abstract member outside a class"
-        } else if !is_type && flags.is(f::DEFERRED) && flags.is(f::PRIVATE) {
-            "private abstract member"
-        } else if kind == Kind::Def && flags.is(f::LAZY) {
-            "lazy method"
-        } else if !is_type && flags.is(f::TRANSPARENT) && !flags.is(f::INLINE) {
-            "transparent without inline"
-        } else {
-            return None;
-        };
-        Some(Refusal::gap(problem))
-    }
-
-    /// Checks that no class or type alias of class `cls`, whose parents are set, has the name of
-    /// a class it inherits (dotty's `CannotHaveSameNameAs`).
-    pub fn check_member_classes(&mut self, cls: SymbolId, rhs: NodeId) {
+    /// Reports each class or type alias of class `cls`, whose parents are set, that has the name of
+    /// a class `cls` inherits, at its name (dotty's `CannotHaveSameNameAs`, E069).
+    pub fn check_member_classes(&mut self, cls: SymbolId) {
         let members: Vec<SymbolId> = self.u.symbol(cls).decls.clone();
         for m in members {
             let kind = self.u.symbol(m).kind;
@@ -123,8 +75,16 @@ impl Typer<'_> {
                 continue;
             }
             let name = self.u.symbol(m).name.clone();
-            if matches!(kind, Kind::Class | Kind::Type) && self.inherits_class(cls, &name) {
-                return self.unsupported_at(self.ast.span(rhs), "type shadowing an inherited class");
+            if matches!(kind, Kind::Class | Kind::Type)
+                && let Some(inherited) = self.inherited_class(cls, &name)
+                && let Some(&tree) = self.syms.def_trees.get(&m)
+            {
+                let (shown, located) = (self.syms.described(self.u, m), located(self, inherited));
+                let text = format!(
+                    "{shown} cannot have the same name as {located} -- class definitions cannot be overridden"
+                );
+                let at = self.ast.span(tree).focus();
+                self.error_at(at, message(CannotHaveSameNameAs, "Naming", false, text));
             }
         }
     }
@@ -169,24 +129,18 @@ impl Typer<'_> {
         self.u.sym_of(head) == Some(sym) || self.is_array_of(elem, sym)
     }
 
-    /// Whether `owner` is a class that may declare abstract members: not an object.
-    fn is_class_owner(&self, owner: SymbolId) -> bool {
-        let s = self.u.symbol(owner);
-        s.kind == Kind::Class && !s.flags.has(tasty::tags::OBJECT)
-    }
-
     /// Whether package `owner` has a subpackage named `name`.
     fn has_package(&mut self, owner: SymbolId, name: &str) -> bool {
         let decls = self.u.decls_named(owner, name);
         decls.into_iter().any(|d| self.u.symbol(d).kind == Kind::Package)
     }
 
-    /// Whether a base class of class `c` other than `c` has a non-private member class named `name`.
-    fn inherits_class(&mut self, c: SymbolId, name: &str) -> bool {
+    /// The first non-private member class named `name` of a base class of class `c` other than `c`.
+    fn inherited_class(&mut self, c: SymbolId, name: &str) -> Option<SymbolId> {
         let bases = self.u.linearization(c);
-        bases.iter().skip(1).any(|&b| {
+        bases.iter().skip(1).find_map(|&b| {
             let decls = &self.u.symbol(b).decls;
-            decls.iter().any(|&d| {
+            decls.iter().copied().find(|&d| {
                 let d = self.u.symbol(d);
                 d.kind == Kind::Class && d.name == name && !d.flags.has(tasty::tags::PRIVATE)
             })

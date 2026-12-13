@@ -1,0 +1,16 @@
+long 5 java.lang.Long
+long boxed 5 java.lang.Long
+long == true java.lang.Boolean
+long < true java.lang.Boolean
+long + 6 java.lang.Integer
+long Int 5 java.lang.Integer
+long val 5 java.lang.Integer
+long string a5 java.lang.String
+int 6 java.lang.Integer
+int boxed 6 java.lang.Integer
+int Long 6 java.lang.Long
+int + 7 java.lang.Long
+arr 1 java.lang.Integer
+arr Int CCE
+unit Int CCE
+string val s java.lang.String

@@ -8,7 +8,7 @@ use super::Typer;
 use crate::ctx::{Ctx, Mode};
 use names::nme;
 use syntax::ast::{NodeId, Tree};
-use tasty::{SymbolId, TypeId};
+use tasty::{SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// The type tree of a parent: the class of a constructor call, whose `new` it records as a
@@ -106,22 +106,23 @@ impl Typer<'_> {
                 self.unsupported(p, "cyclic reference");
             }
             self.check_simple_kinded(tpe, tpt);
+            let composed = self.u.is_singleton(tpe) || matches!(self.u.ty(tpe), Type::And(..) | Type::Or(..));
             if self.is_opaque_ref(tpe) {
                 self.unsupported(p, "parent that is not a class type");
-            } else if alias && self.is_abstract_type(tycon) {
+            } else if composed || alias && self.is_abstract_type(tycon) {
                 let shown = self.u.show_user(tpe);
                 self.error_at(self.ast.span(tpt), super::errors::not_class_type(&shown));
                 continue;
             }
             if let Some(c) = self.u.class_symbol(tpe) {
                 self.complete(c);
-                if self.ast.span(p).is_source_derived()
-                    && types.iter().any(|&t| self.u.class_symbol(t) == Some(c))
-                {
-                    self.unsupported(p, "class extended twice");
+                if !self.check_parent((cls, tree), p, tpe, &types) {
+                    continue;
                 }
-                if !types.is_empty() && !self.u.is_trait(c) {
-                    self.unsupported(p, "class used as a mixin");
+                if matches!(self.ast.tree(p), Tree::Apply { .. }) && self.u.is_trait(cls) {
+                    let (cls, c) = (self.syms.described(self.u, cls), self.syms.described(self.u, c));
+                    let text = format!("{cls} may not call constructor of {c}");
+                    self.error_at(self.ast.span(p), text);
                 }
                 let ctors =
                     if self.u.is_trait(c) { self.u.decls_named(c, nme::CONSTRUCTOR) } else { Vec::new() };

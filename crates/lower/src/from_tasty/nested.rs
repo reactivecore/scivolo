@@ -84,7 +84,7 @@ impl Macros for Nested<'_> {
             warnings: Vec::new(),
             found: Vec::new(),
             annotations: Default::default(),
-            reowned: Vec::new(),
+            copied: Default::default(),
         })
     }
 
@@ -120,7 +120,7 @@ fn failure(e: MacroError) -> String {
     match e {
         MacroError::Unsupported(why) => why.text,
         MacroError::Failed(_, msg) => msg.lines().next().unwrap_or_default().to_owned(),
-        MacroError::Reported(reports) => {
+        MacroError::Reported(reports, _) => {
             let first = reports.into_iter().find(|r| r.0 == Level::Error);
             first.map_or_else(|| "an error reported".to_owned(), |r| r.2)
         }

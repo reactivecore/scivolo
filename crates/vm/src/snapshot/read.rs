@@ -115,7 +115,8 @@ impl Vm {
             size,
             array_elem,
             rtti,
-            instantiated: true,
+            instantiated: false,
+            restored: true,
         })
     }
 

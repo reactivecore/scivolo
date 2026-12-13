@@ -17,7 +17,8 @@ enum Holder {
 }
 
 impl Universe {
-    /// Whether an array of `t` erases to `Object`: no JVM array holds all its values.
+    /// Whether an array of `t` erases to `Object`: no JVM array holds all its values, as of `x.type`
+    /// for `x: T` of a type parameter `T`.
     pub fn is_generic(&mut self, t: TypeId) -> bool {
         match *self.ty(t) {
             Type::Param(..) | Type::Local(..) => true,
@@ -45,13 +46,10 @@ impl Universe {
             Type::Applied(tycon, list) => {
                 let args = self.types_of(list).to_vec();
                 match self.expand_opaque(tycon, &args).or_else(|| self.expand(tycon, &args)) {
-                    Some(alias) => match *self.ty(alias) {
-                        Type::Match { bound, .. } => {
-                            let upper = self.try_normalize(alias).unwrap_or(bound);
-                            self.holder(upper) == Holder::None
-                        }
-                        _ => self.is_generic(alias),
-                    },
+                    Some(alias) if matches!(self.ty(alias), Type::Match { .. }) => {
+                        self.holder(alias) == Holder::None
+                    }
+                    Some(alias) => self.is_generic(alias),
                     None if let Some(alias) = self.overriding_member(tycon) => {
                         let applied = self.intern_type(Type::Applied(alias, list));
                         let reduced = self.dealias_step(applied);
@@ -74,9 +72,9 @@ impl Universe {
                         _ => self.is_generic(info),
                     }
                 }
-                _ => false,
+                _ => self.widen_once(t).is_some_and(|w| self.is_generic(w)),
             },
-            _ => false,
+            _ => self.widen_once(t).is_some_and(|w| self.is_generic(w)),
         }
     }
 
@@ -108,7 +106,8 @@ impl Universe {
         matches!(self.symbol(s).kind, Kind::Type | Kind::TypeParam) && self.bounds(info).is_some()
     }
 
-    /// The kind of array that can hold every value of type `t`.
+    /// The kind of array that can hold every value of type `t`, of a match type that does not reduce
+    /// those of its bound.
     fn holder(&mut self, t: TypeId) -> Holder {
         match *self.ty(t) {
             Type::Annotated(u, _)
@@ -159,16 +158,11 @@ impl Universe {
                 let info = self.seen_info(t, s);
                 if self.lambda(info).is_some() { Holder::None } else { self.holder(info) }
             }
-            Type::TermRef(..)
-            | Type::Constant(..)
-            | Type::Str(_)
-            | Type::This(_)
-            | Type::Super(..)
-            | Type::Skolem(..) => match self.widen_once(t) {
-                Some(w) => self.holder(w),
-                None => Holder::None,
-            },
-            _ => Holder::None,
+            Type::Match { bound, .. } => {
+                let upper = self.try_normalize(t).unwrap_or(bound);
+                self.holder(upper)
+            }
+            _ => self.widen_once(t).map_or(Holder::None, |w| self.holder(w)),
         }
     }
 
@@ -188,9 +182,15 @@ impl Universe {
             return alias;
         }
         let prefix = match *self.ty(t) {
-            Type::Sym(Some(p), _) | Type::TypeRef(p, _) if self.symbol(s).kind == Kind::Type => p,
+            Type::Sym(Some(p), _) | Type::TypeRef(p, _) => p,
             _ => return self.info(s),
         };
-        self.member_info(prefix, s)
+        if self.symbol(s).kind == Kind::Type {
+            return self.member_info(prefix, s);
+        }
+        match self.wildcard_param_upper(prefix, s) {
+            Some(hi) => self.intern_type(Type::Bounds(crate::NOTHING, hi)),
+            None => self.info(s),
+        }
     }
 }

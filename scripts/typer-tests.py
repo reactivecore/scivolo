@@ -7,11 +7,12 @@ Usage: scripts/typer-tests.py oracle|report|stress [FILTER] | diff PATH | checks
 """
 import difflib
 import re
-import subprocess
 import sys
 from pathlib import Path
 
-from typer_corpus import DUMP_JVM, WORK, load_expected, relative, selected, split, write_list
+from harness import run
+from oracle_records import relative, split
+from typer_corpus import DUMP_JVM, WORK, load_expected, selected, write_list
 from typer_oracle import checks, oracle, stats
 from typer_report import report
 from typer_stress import stress
@@ -20,9 +21,8 @@ from typer_stress import stress
 def diff(path):
     rel = relative(str(Path(path).resolve()))
     opts = next((o for r, o, _ in selected(rel) if r == rel), "")
-    lst = write_list("one.tsv", [(rel, opts)])
-    out = subprocess.run([*DUMP_JVM, "--list", str(lst)], capture_output=True, text=True, encoding="utf-8")
-    actual = split(out.stdout).get(rel, "")
+    _, out, _ = run([*DUMP_JVM, "--list", write_list("one.tsv", [(rel, opts)])], errors="strict")
+    actual = split(out).get(rel, "")
     expected = load_expected().get(rel, "")
     lines = lambda s: [l + "\n" for l in re.sub(r"(\((?=[A-Z]))", r"\n\1", s).splitlines() if not l.startswith("== stats")]
     sys.stdout.writelines(difflib.unified_diff(lines(expected), lines(actual), "dotty", "rust"))

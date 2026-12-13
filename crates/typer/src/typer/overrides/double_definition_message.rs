@@ -5,6 +5,7 @@
 
 use super::super::Typer;
 use super::OverrideChecks;
+use super::override_kinds::definition_span;
 use syntax::ast::Span;
 use syntax::ast::flags as f;
 use syntax::diag::Message;
@@ -16,25 +17,27 @@ const TARGET_NAME_HINT: &str =
     "\n\nConsider adding a @targetName annotation to one of the conflicting definitions\nfor disambiguation.";
 
 impl OverrideChecks {
-    /// Dotty's `DoubleDefinition` for method `decl` of the class and the method `previous` it
-    /// conflicts with, at the span of `decl`; where a definition or type may be shown otherwise
-    /// than dotty shows it, as `show_def` and `show_user` show it; `None` for a method without a
-    /// definition tree.
-    pub fn double_definition_error(
-        &self,
-        t: &mut Typer<'_>,
-        decl: SymbolId,
-        previous: SymbolId,
-    ) -> Option<(Span, Message)> {
-        let class = t.shown_from(self.cls).unwrap_or_else(|| t.shown_class(self.cls));
-        let (decl_shown, decl_line, span) = located_def(t, decl)?;
-        let (previous_shown, previous_line, _) = located_def(t, previous)?;
-
+    /// Makes dotty's `DoubleDefinition` for member `decl`, of the class or inherited, and the
+    /// member `previous` it conflicts with; where a definition or type may be shown otherwise than
+    /// dotty shows it, as `show_def` and `show_user` show it.
+    pub fn double_definition_error(&self, t: &mut Typer<'_>, decl: SymbolId, previous: SymbolId) -> Message {
+        let (owner, previous_owner) = (t.u.symbol(decl).owner, t.u.symbol(previous).owner);
+        let clash = if owner == previous_owner {
+            "Conflicting definitions"
+        } else if owner == Some(self.cls) {
+            "Name clash between defined and inherited member"
+        } else {
+            "Name clash between inherited members"
+        };
         let details = details(t, decl, previous);
-        let text = format!(
-            "Conflicting definitions:\n{previous_shown} in {class} at line {previous_line} and\n{decl_shown} in {class} at line {decl_line}\n{details}"
-        );
-        Some((span, super::super::errors::double_definition(text)))
+        let (decl, previous) = (located_def(t, decl), located_def(t, previous));
+        super::super::errors::double_definition(format!("{clash}:\n{previous} and\n{decl}\n{details}"))
+    }
+
+    /// Determines the span of the definition of `decl` or of the export selector that defines it,
+    /// that of the class for a member without one.
+    pub fn decl_span(&self, t: &Typer<'_>, decl: SymbolId) -> Span {
+        definition_span(t, decl).unwrap_or(self.span)
     }
 }
 
@@ -68,20 +71,24 @@ fn details(t: &mut Typer<'_>, decl: SymbolId, previous: SymbolId) -> String {
     }
     let targeted = [decl, previous].iter().any(|&m| t.u.symbol(m).target.is_some());
     let hint = if targeted { "" } else { TARGET_NAME_HINT };
+    let name = if t.u.symbol(decl).name == t.u.symbol(previous).name { "" } else { " name and" };
     match erased_text(t, decl) {
-        Some(erased) => format!("have the same type {erased} after erasure.{hint}"),
-        None => format!("have the same type after erasure.{hint}"),
+        Some(erased) => format!("have the same{name} type {erased} after erasure.{hint}"),
+        None => format!("have the same{name} type after erasure.{hint}"),
     }
 }
 
-/// Method `def` as `show_def` shows its definition, the line of its name and its span; `None`
-/// for a method without a definition tree.
-fn located_def(t: &mut Typer<'_>, def: SymbolId) -> Option<(String, usize, Span)> {
-    let tree = *t.syms.def_trees.get(&def)?;
-    let span = t.ast.span(tree);
-    let start = t.files.start(t.file_of(span));
-    let line = t.ast.line(span.point(), start)?;
-    Some((t.u.show_def(def), line, span))
+/// Shows member `def` with its owner and, if the unit defines it, the line of its name, as
+/// `def f: Int in class A at line 2`.
+fn located_def(t: &mut Typer<'_>, def: SymbolId) -> String {
+    let owner = t.u.symbol(def).owner;
+    let owner = owner.map(|o| t.shown_from(o).unwrap_or_else(|| t.shown_class(o))).unwrap_or_default();
+    let line = t.syms.def_trees.get(&def).and_then(|&tree| {
+        let span = t.ast.span(tree);
+        t.ast.line(span.point(), t.files.start(t.file_of(span)))
+    });
+    let line = line.map(|l| format!(" at line {l}")).unwrap_or_default();
+    format!("{} in {owner}{line}", t.u.show_def(def))
 }
 
 /// The erased type of method `def` as dotty shows it: `(x: List, y: Int): Unit`; `None` where a

@@ -15,7 +15,7 @@ use tasty::SymbolId;
 impl Typer<'_> {
     /// The parent trees of class `cls`: those of `parents` typed in `ctx` without the duplicates
     /// desugaring added, and calls for the parent types the completer added, at the class name
-    /// `name_span` (dotty's `parentTrees`).
+    /// `name_span` (dotty's `parentTrees`), mere type trees if one of `parents` is erroneous.
     pub fn parent_trees(&mut self, cls: SymbolId, t: &Template, ctx: Ctx, name_span: Span) -> Vec<TNodeId> {
         let (parents, super_ctx) = (&t.parents, self.super_call_ctx(t.constr, ctx));
         let mut trees: Vec<TNodeId> = Vec::new();
@@ -30,6 +30,7 @@ impl Typer<'_> {
             trees.push(tree);
         }
         let types = self.u.parents(cls);
+        let failed = trees.iter().any(|&tree| self.is_error(tree));
         let mut out = Vec::new();
         let mut rest = trees.as_slice();
         for t in types {
@@ -39,7 +40,10 @@ impl Typer<'_> {
                 rest = &rest[k + 1..];
             } else {
                 let tpt = self.type_tree(t, name_span, false);
-                out.push(self.ensure_constr_call(cls, tpt, super_ctx));
+                out.push(match failed {
+                    true => tpt,
+                    false => self.ensure_constr_call(cls, tpt, super_ctx),
+                });
             }
         }
         out.extend_from_slice(rest);

@@ -101,12 +101,25 @@ fn classes_of_earlier_units() {
     type_lines(
         &mut u,
         &[
-            "sealed trait S; case class P(x: Int) extends S; class C(val a: Int)",
+            "trait S; case class P(x: Int) extends S; class C(val a: Int)",
             "case class Q(y: Int) extends S; def h(s: S): Int = s match { case P(n) => n; case _ => 0 }",
             "val y = h(P(1)) + P(2).x + C(3).a + h(Q(4))",
         ],
     );
     assert_eq!(member_type(&mut u, "rs$line$3", "y"), "scala.Int");
+}
+
+/// A sealed class of an earlier REPL line is of another file (E112).
+#[test]
+fn sealed_classes_of_earlier_units_are_not_extended() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let sealed = "object rs$line$1 { sealed trait S; case class P(x: Int) extends S }";
+    assert_eq!(type_unit(&mut u, &mut units, "line.scala", sealed), Ok(()));
+    let extending = "object rs$line$2 { import rs$line$1.*; class Q extends S }";
+    let got = type_unit(&mut u, &mut units, "line.scala", extending);
+    let text = "Cannot extend sealed trait S in a different source file";
+    assert!(got.as_ref().is_err_and(|e| e.contains(text)), "{got:?}");
 }
 
 #[test]
@@ -348,7 +361,6 @@ fn transparent_inline_refusals() {
     let Some(mut u) = universe() else { return };
     let mut units = Units::default();
     let refusals = [
-        ("object A { val v = a(1); transparent inline def a(x: Int): Any = v }", "cyclic reference"),
         (
             "object B { transparent inline def unapply(x: Int): Option[Int] = Some(x) }
              object C { def f(x: Int) = x match { case B(y) => y } }",
@@ -396,10 +408,6 @@ fn match_types_reduce_in_conformance() {
             "match type pattern outside the subset",
         ),
         (
-            "object P { type M[X] = X match { case Array[t] => t => Unit }; def f[X](m: M[X]): Any => Unit = m }",
-            "adaptation dotty may make",
-        ),
-        (
             "object Q3 { class A; class B extends A; class C extends A
              type F[X, Y] <: A = X match { case Int => Y match { case Int => B; case _ => C }; case _ => B }
              def a[Y](f: F[Int, Y]): A = f; def bc[Y](f: F[Int, Y]): B | C = f }",
@@ -410,6 +418,10 @@ fn match_types_reduce_in_conformance() {
         let expected = if what.is_empty() { Ok(()) } else { Err(format!("unsupported {what}")) };
         assert_eq!(type_unit(&mut u, &mut units, "t.scala", text), expected, "{text}");
     }
+    let text =
+        "object P { type M[X] = X match { case Array[t] => t => Unit }; def f[X](m: M[X]): Any => Unit = m }";
+    let mismatch = "type errors [\"Found:    (m : P.M[X])\\nRequired: Any => Unit\"]";
+    assert_eq!(type_unit(&mut u, &mut units, "t.scala", text), Err(mismatch.to_owned()));
     let text = "object R { val b: scala.compiletime.ops.any.==[1, 1L] = false }";
     let mismatch = "type errors [\"Found:    (false : Boolean)\\nRequired: (true : Boolean)\"]";
     assert_eq!(type_unit(&mut u, &mut units, "t.scala", text), Err(mismatch.into()));
@@ -864,14 +876,6 @@ fn no_false_errors_behind_unsupported_constructs() {
             "constructor proxy shadowing a term",
         ),
         (
-            "trait B\ntrait A { self: B => }\nobject M:\n  val a = new A {}\n",
-            "anonymous class or object not conforming to a parent's self type",
-        ),
-        (
-            "trait B\ntrait A { self: B => }\nobject O extends A\n",
-            "anonymous class or object not conforming to a parent's self type",
-        ),
-        (
             "trait B\nclass A { self: B => }\nobject M:\n  val a = new A()\n",
             "new of a class not conforming to its self type",
         ),
@@ -880,28 +884,20 @@ fn no_false_errors_behind_unsupported_constructs() {
             "type pattern needing a type test or type binding",
         ),
         (
-            "class A { val x = 1 }\nclass B extends A { override lazy val x = 2 }\n",
-            "lazy value overriding a non-lazy value",
-        ),
-        (
-            "trait A { lazy val x = 1 }\nclass B extends A { override val x = 2 }\n",
-            "non-lazy value overriding a lazy value",
-        ),
-        (
-            "class A(val x: Int)\nclass B extends A(1) { override def x = 2 }\n",
-            "unstable member overriding a stable value",
-        ),
-        (
-            "class A { var x = 1 }\nclass B extends A { override def x = 2 }\n",
-            "override of a mutable variable",
-        ),
-        (
             "class C:\n  val n = 1\nobject C:\n  extension (c: C) def n(i: Int) = i\nobject M:\n  val x = (new C).n(1)\n",
             "application of a non-method",
         ),
     ];
     for (text, what) in cases {
         assert_eq!(errors_first(text), Err(format!("unsupported {what}")), "{text}");
+    }
+    let otherwise_supplied = [
+        "class C:\n  val n = 1\nclass D:\n  def n(i: Int) = i\nimplicit def toD(c: C): D = new D\nobject M:\n  val x = (new C).n(1)\n",
+        "class C:\n  val n = 1\nextension (c: C) def n(i: Int) = i\nobject M:\n  val x = (new C).n(1)\n",
+        "class C\nobject C:\n  extension (c: C) def apply(i: Int) = i\nobject M:\n  val c = new C\n  val x = c(1)\n",
+    ];
+    for text in otherwise_supplied {
+        assert_eq!(errors_first(text), Ok(()), "{text}");
     }
     let unimplemented = [
         "abstract class A { def f: Int }\nclass C extends A\n",
@@ -945,7 +941,8 @@ fn no_false_errors_behind_unsupported_constructs() {
     let untyped = "import scala.language.experimental.genericNumberLiterals\nobject M:\n  val x = 1\n";
     assert_eq!(errors_first(untyped), Ok(()));
     let strict = "import scala.language.strictEquality\nclass A\nclass B\nobject M:\n  val b = A() == B()\n";
-    assert_eq!(errors_first(strict), Err("unsupported comparison of unrelated types".into()));
+    let incomparable = "Values of types A and B cannot be compared with == or !=";
+    assert_eq!(errors_first(strict), Err(format!("type errors [\"{incomparable}\"]")));
     let unimported =
         strict.replace("object M:\n", "object M:\n  import scala.language.strictEquality as _\n");
     assert_eq!(errors_first(&unimported), Ok(()));
@@ -1038,11 +1035,6 @@ fn constructs_diverging_from_dotty_are_refused() {
             "untupled parameters of a wildcard formal",
         ),
         (
-            "class CS extends CharSequence { def length = 0; def charAt(i: Int) = 'a'
-             def subSequence(a: Int, b: Int): CharSequence = this; def s = toString }",
-            "Object member a JDK interface redeclares",
-        ),
-        (
             "class A(x: Int) { def this(s: String) = this(); def this() = this(0) }",
             "secondary constructor calling a later constructor",
         ),
@@ -1050,28 +1042,31 @@ fn constructs_diverging_from_dotty_are_refused() {
             "class O(x: Int) { def this(s: String) = this(this.hashCode) }",
             "this in the arguments of a self-constructor call",
         ),
-        (
-            "trait En[A]; object En { implicit def lit[L <: Int](implicit v: ValueOf[L]): En[L] = new En[L] {} }
-             object Ve { def f[A <: 1](implicit e: En[A]): Int = 1; val x = f }",
-            "adaptation dotty may make",
-        ),
         ("object N { @native def f(): Int = 1 }", "annotation @scala.native"),
         ("object Lv { def f() = { var x: Int = _; x } }", "`_` other than as a variable field's value"),
         (
             "class Fi(i: java.io.InputStream) extends java.io.FilterInputStream(i) { def d(): Unit = in = null }",
-            "assignment to a non-variable",
+            "assignment to a non-variable of javalib",
         ),
     ];
+    let no_value = "type errors [\"No singleton value available for";
     let missing = [
-        "object Vg { def g[L <: 1](implicit v: ValueOf[L]) = v.value; val a = g }",
-        "object Sg { val a = 1 }
-         object Vs { def s[L <: Sg.type](implicit v: ValueOf[L]): L = v.value; val b = s }",
-        "object Vu { def u[L <: Unit](implicit v: ValueOf[L]): L = v.value; val c = u }",
+        ("object Vg { def g[L <: 1](implicit v: ValueOf[L]) = v.value; val a = g }", no_value),
+        (
+            "object Sg { val a = 1 }
+             object Vs { def s[L <: Sg.type](implicit v: ValueOf[L]): L = v.value; val b = s }",
+            no_value,
+        ),
+        ("object Vu { def u[L <: Unit](implicit v: ValueOf[L]): L = v.value; val c = u }", no_value),
+        (
+            "trait En[A]; object En { implicit def lit[L <: Int](implicit v: ValueOf[L]): En[L] = new En[L] {} }
+             object Ve { def f[A <: 1](implicit e: En[A]): Int = 1; val x = f }",
+            "type errors [\"No given instance of type En[A] was found for parameter e of method f",
+        ),
     ];
-    let error = "type errors [\"No given instance of the required type was found\"]";
-    for text in missing {
-        let outcome = type_unit(&mut u, &mut Units::default(), "t.scala", text);
-        assert_eq!(outcome, Err(error.to_owned()), "{text}");
+    for (text, error) in missing {
+        let outcome = type_unit(&mut u, &mut Units::default(), "t.scala", text).unwrap_err();
+        assert!(outcome.starts_with(error), "{text}: {outcome}");
     }
     for (text, what) in cases {
         let outcome = type_unit(&mut u, &mut Units::default(), "t.scala", text);

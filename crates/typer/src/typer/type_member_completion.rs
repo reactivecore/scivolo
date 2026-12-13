@@ -8,20 +8,18 @@ impl Typer<'_> {
     /// Completes the unit's type members not yet completed that `a` or `b`, also widened, refer to
     /// by name, as library types do, or by symbol on a prefix, as `C.this.T` for `C`'s
     /// `type T = D` declared after the reference, or select from a prefix whose class overrides
-    /// them, as `p.T` for `p: C` and `C`'s `type T = D`, or that a refinement of `b` names in the
-    /// class of `a`, as `type E = Int` of `C` against `Self { type E = Int }`; whether there were
-    /// any.
+    /// them, as `p.T` for `p: C` and `C`'s `type T = D`, or that a refinement of `b`, also
+    /// dealiased, names in the class of `a`, as `type E = Int` of `C` against
+    /// `Self { type E = Int }`; whether there were any.
     pub fn complete_named_type_members(&mut self, a: TypeId, b: TypeId) -> bool {
         let (mut named, mut refined) = (Vec::new(), Vec::new());
         let (wa, wb) = (self.u.widen(a), self.u.widen(b));
-        for t in [a, b, wa, wb] {
-            self.u.map_type(t, &mut |u, part| {
-                match *u.ty(part) {
-                    Type::TypeRef(..) | Type::Sym(Some(_), _) => named.push(part),
-                    Type::Refined(_, name, _) if t == b || t == wb => refined.push(name),
-                    _ => {}
-                }
-                None
+        let db = self.u.dealias(wb);
+        for t in [a, b, wa, wb, db] {
+            self.u.for_each_part(t, &mut |u, part| match *u.ty(part) {
+                Type::TypeRef(..) | Type::Sym(Some(_), _) => named.push(part),
+                Type::Refined(_, name, _) if [b, wb, db].contains(&t) => refined.push(name),
+                _ => {}
             });
         }
         let mut members = Vec::new();

@@ -94,6 +94,8 @@ impl Universe {
             && self.linearization(class).into_iter().any(|b| self.full_name(b) == super::defn::JAVA_ENUM)
     }
 
+    /// Makes the references in `t` nullable as `modes` say (dotty's `ImplicitNullMap`): in its type
+    /// arguments, parameters, result, bounds and sides, and a refinement's parent, not its info.
     fn nullify(&mut self, t: TypeId, modes: Modes) -> TypeId {
         match *self.ty(t) {
             Type::Sym(..) | Type::TypeRef(..) | Type::Param(..) => self.nullified(t, modes),
@@ -137,17 +139,8 @@ impl Universe {
                     self.nullify(result, Modes { current: modes.result, result: NullMode::Flexible });
                 self.intern_method(binder, &params, result, implicit, contextual)
             }
-            Type::ByName(r) => {
-                let r = self.nullify(r, modes);
-                self.intern_type(Type::ByName(r))
-            }
-            Type::Alias(a) => {
-                let a = self.nullify(a, modes);
-                self.intern_type(Type::Alias(a))
-            }
-            Type::Bounds(lo, hi) => {
-                let (lo, hi) = (self.nullify(lo, modes), self.nullify(hi, modes));
-                self.intern_type(Type::Bounds(lo, hi))
+            Type::ByName(_) | Type::Alias(_) | Type::Bounds(..) => {
+                self.map_type(t, &mut |u, x| (x != t).then(|| u.nullify(x, modes)))
             }
             Type::And(a, b) | Type::Or(a, b, _) => {
                 let (x, y) = (self.nullify(a, modes), self.nullify(b, modes));

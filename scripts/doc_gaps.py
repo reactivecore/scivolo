@@ -8,9 +8,9 @@ Scans crates/*/src (or the named crates), tests and `#[cfg(test)]` items left ou
 """
 import re
 import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+from harness import ROOT
+
 MIN_LINES = 30
 PUB_FN = re.compile(r"^\s*pub\s+(?:const\s+)?(?:unsafe\s+)?(?:extern\s+\"C\"\s+)?fn\s+(\w+)")
 

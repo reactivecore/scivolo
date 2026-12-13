@@ -48,7 +48,7 @@ pub fn check(l: &mut Lower, s: SymbolId) {
     } else if let Some(arg) = first.args.first() {
         match &arg.value {
             LoadSpecValue::String(name) => {
-                l.js_name_strings.insert(s, name.clone());
+                l.js.name_strings.insert(s, name.clone());
             }
             _ if arg.is_string => {
                 l.report_error(arg.span, "A String argument to JSName must be a literal string")
@@ -71,7 +71,7 @@ pub fn check(l: &mut Lower, s: SymbolId) {
 /// at it where it is a member of `owner` and `owner` is not native.
 fn symbol_name(l: &mut Lower, s: SymbolId, owner: SymbolId, arg: &LoadSpecArg) {
     let Some(sym) = arg.sym else { return };
-    l.js_name_symbols.insert(s, sym);
+    l.js.name_symbols.insert(s, sym);
     if !l.u.is_annotated(owner, JS_NATIVE) && l.u.symbol(sym).owner == Some(owner) {
         let at = arg.span;
         l.warnings.warning_at(at.start(), at.end(), at.point(), SAME_OBJECT);

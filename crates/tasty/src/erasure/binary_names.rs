@@ -9,9 +9,9 @@ use crate::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl Universe {
     /// The binary name of class `c`: `pkg.Name`, `Outer$Inner`, `Object$Inner`; target names encoded,
-    /// a JDK class Scala Native renames under its defined name when outer, a nested one it renames
-    /// (`VarHandle$AccessMode`) under its JDK name; a nested name `compactify`d unless its owner
-    /// is Java-defined.
+    /// a JDK class Scala Native renames under its defined name when outer, unless the nested class
+    /// is a class file's (`Enum$EnumDesc`), a nested one it renames (`VarHandle$AccessMode`) under
+    /// its JDK name; a nested name `compactify`d unless its owner is Java-defined.
     pub fn binary_name(&self, c: SymbolId) -> String {
         self.class_name_with(c, compactify)
     }
@@ -81,7 +81,8 @@ impl Universe {
             Some(o) if self.symbol(o).kind == Kind::Class => {
                 let mut outer = self.class_name_with(o, compactify);
                 let module = module_name(&outer);
-                match defined_name(module.unwrap_or(&outer)).filter(|_| !self.is_from_jdk_jars(o)) {
+                let jdk = self.is_from_jdk_jars(o) || self.is_from_classfile(c);
+                match defined_name(module.unwrap_or(&outer)).filter(|_| !jdk) {
                     Some(d) if module.is_some() => outer = module_class_name(d),
                     Some(d) => outer = d.to_owned(),
                     None => {}

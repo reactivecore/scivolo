@@ -8,14 +8,14 @@ use std::process::{Command, Output};
 const REFUSED: [(&str, &str); 19] = [
     ("val x = O.mkF != null", "compar"),
     ("val x = VF.op != null", "compar"),
-    ("val x: V.OI[String] = Nil", "adaptation"),
-    ("val x = summon[O.G[Int] <:< Seq[Int]]", "No given instance of the required type was found"),
-    ("val x = summon[O.F[Int] =:= List[Int]]", "No given instance of the required type was found"),
+    ("val x: V.OI[String] = Nil", "Found type does not conform to the required type"),
+    ("val x = summon[O.G[Int] <:< Seq[Int]]", "No given instance of type"),
+    ("val x = summon[O.F[Int] =:= List[Int]]", "No given instance of type"),
     ("val x: R[O.F[String]] = \"\"", "match type"),
     ("val x = O.mkF.head", "member"),
     ("val x: List[Int] = O.mkB", "Found:    lib.O.B[Int]\nRequired: List[Int]"),
-    ("val x = new TF { def f(x: List[Int]) = 1 }", "name clash"),
-    ("val x = new TI { def f(x: PF.FB[Int]) = 1 }", "name clash"),
+    ("val x = new TF { def f(x: List[Int]) = 1 }", "object creation impossible"),
+    ("val x = new TI { def f(x: PF.FB[Int]) = 1 }", "object creation impossible"),
     ("class C extends O.F[Int]", "parent that is not a class type"),
     ("class C extends Prim.M", "parent that is not a class type"),
     (
@@ -28,11 +28,11 @@ const REFUSED: [(&str, &str); 19] = [
     ),
     ("class C extends TB { def f[A <: String](x: A): A = x }", "class C needs to be abstract"),
     ("class C extends TV { val w = 1 }", "class C needs to be abstract"),
-    ("class I { def f(x: List[Int]) = 1 }; val x = new I with TF {}", "name clash"),
-    ("class I { def f(x: PF.FB[Int]) = 1 }; val x = new I with TI {}", "name clash"),
+    ("class I { def f(x: List[Int]) = 1 }; val x = new I with TF {}", "object creation impossible"),
+    ("class I { def f(x: PF.FB[Int]) = 1 }; val x = new I with TI {}", "object creation impossible"),
     (
         "class A { def f(x: O.F[Int]) = 1 }; class B extends A { override def f(x: List[Int]) = 2 }",
-        "name clash",
+        "Name clash",
     ),
 ];
 

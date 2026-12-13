@@ -1,62 +1,23 @@
 """The tests of dotty's tests/run: their sources in compilation groups, check files and skip reasons;
-the work directory of their builds, its result files, and running a command with a timeout."""
+the work directory of their builds, and compiling groups with scala-cli."""
 import os
 import re
-import signal
-import subprocess
+import shutil
 import sys
-from pathlib import Path
 
+import scala_cli
+from harness import ROOT, first_line, lines, run, shared, time_limit
 from versions import NATIVE, SCALA
-ROOT = Path(__file__).resolve().parent.parent
-# The main checkout, whose ref/ and tmp/dotty a worktree without its own uses.
-MAIN = (ROOT / subprocess.run(["git", "rev-parse", "--git-common-dir"], cwd=ROOT, capture_output=True,
-                              text=True).stdout.strip()).resolve().parent
-
-
-def shared(rel):
-    """`rel` in this checkout, else in the main checkout when only that has it."""
-    return ROOT / rel if (ROOT / rel).exists() or not (MAIN / rel).exists() else MAIN / rel
-
 
 WORK = shared(f"tmp/dotty/{SCALA}-{NATIVE}")
-
-
-def lines(text):
-    return text.rstrip("\n").splitlines()
-
-
-def run(cmd, timeout, stderr=subprocess.PIPE, **kwargs):
-    """Exit code (None on timeout), stdout and stderr of `cmd` (stderr "" with `stderr=STDOUT`); on
-    timeout its whole process group is killed, so no child (cc, ld) outlives it."""
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=stderr, text=True, errors="replace",
-                         start_new_session=True, **kwargs)
-    try:
-        out, err = p.communicate(timeout=timeout)
-        return p.returncode, out, err or ""
-    except subprocess.TimeoutExpired:
-        os.killpg(p.pid, signal.SIGKILL)
-        out, err = p.communicate()
-        return None, out, err or ""
-
-
-def load(file):
-    """The rows of result file `file` in WORK: test → (outcome, detail)."""
-    path = WORK / file
-    rows = [l.split("\t") + [""] for l in path.read_text().splitlines()] if path.exists() else []
-    return {r[0]: (r[1], r[2]) for r in rows}
-
-
-def save(path, rows):
-    path.write_text("".join(f"{n}\t{o}\t{d}\n" for n, (o, d) in sorted(rows.items())))
-
+TIMEOUT = time_limit(60)
 # Code outside comments using APIs the Scala Native javalib lacks.
 JVM_ONLY = re.compile(
     r"java\.lang\.reflect|getDeclared|\.getMethods?\b|\.getFields?\b|scala\.tools\.|scala\.sys\.process"
     r"|java\.lang\.invoke|javax\.|ObjectOutputStream"
 )
 COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
-OTHER_COMPILER =re.compile(r"_c[\d.]+\.scala$")
+OTHER_COMPILER = re.compile(r"_c[\d.]+\.scala$")
 
 
 def group(source):
@@ -80,11 +41,6 @@ def skip_reason(files, sources):
     return None
 
 
-def scala_cli(command, name, sources, *extra):
-    return ["scala-cli", "--power", command, "--quiet", "--native", "--native-version", NATIVE,
-            "--scala", SCALA, "--workspace", str(WORK / "ws" / name), *extra, *map(str, sources)]
-
-
 def using_options(sources):
     """The options of the `//> using options` directives of `sources`."""
     texts = (s.read_text(errors="replace") for s in sources)
@@ -101,18 +57,53 @@ def quoted_files(sources):
     return quoted
 
 
-def compile_groups(name, groups, out, timeout=None, options=()):
+def split(groups):
+    """`groups` with the macro definitions of the last one in a group of their own before the rest;
+    None if that has none or nothing else."""
+    quoted = quoted_files(groups[-1])
+    if not 0 < len(quoted) < len(groups[-1]):
+        return None
+    return [*groups[:-1], quoted, [s for s in groups[-1] if s not in quoted]]
+
+
+def compile_groups(workspace, groups, out, timeout=None, options=(), platform="native"):
     """Compiles the groups in order into directory `out`, each seeing the output before it and
     given `options`; the exit code of the last compile (None on timeout) and the compilers' output."""
     code, log = 0, ""
     for i, sources in enumerate(groups):
-        extra = ["--extra-jars", str(out)] if i else []
-        extra += [a for o in options for a in ("-O", o)]
-        code, stdout, stderr = run(scala_cli("compile", name, sources, *extra, "-d", str(out)), timeout)
+        args = [*scala_cli.jars([out] if i else []), *scala_cli.scalac(options), "-d", out, *sources]
+        code, stdout, stderr = run(scala_cli.command("compile", platform, workspace, *args), timeout)
         log += stdout + stderr
         if code != 0:
             break
     return code, log
+
+
+def earlier(out, workspace, groups, timeout, options=(), platform="native"):
+    """None once scala-cli compiled all `groups` but the last into `out`, kept from an earlier run,
+    else why it failed."""
+    if not (out / ".done").exists():
+        shutil.rmtree(out, ignore_errors=True)
+        out.mkdir(parents=True)
+        code, log = compile_groups(workspace, groups[:-1], out, timeout, options, platform)
+        if code != 0:
+            return first_line("\n".join(l for l in log.splitlines() if "error" in l) or log) or "timeout"
+        (out / ".done").touch()
+    return None
+
+
+def run_test(cmd, check):
+    """Runs `cmd`, the VM or an executable, whose VM stops itself after TIMEOUT seconds: the outcome
+    and detail against the file `check`, if any, and what it printed."""
+    code, out, err = run(cmd, TIMEOUT + 10, env=dict(os.environ, SCIVOLO_TIMEOUT=str(TIMEOUT)))
+    printed = out + "\n--- stderr ---\n" + err
+    if code is None or "scivolo: timed out" in err:
+        return ("timeout", ""), printed
+    if code != 0:
+        return ("crashed", first_line(err)), printed
+    if check and lines(out) != lines(check.read_text(errors="replace")):
+        return ("wrong output", ""), printed
+    return ("passed", ""), printed
 
 
 def tests(filter_, dir="run"):
@@ -134,3 +125,14 @@ def tests(filter_, dir="run"):
         groups = [[s for s in compiled if group(s) == g] for g in ordinals] if path.is_dir() else [sources]
         check = next((c for c in (RECORDED / (name + ".check"), TESTS / (name + ".check")) if c.exists()), None)
         yield name, groups, check, skip_reason(files, sources)
+
+
+def unique_tests(filter_, dir="run"):
+    """`tests` with the name of a directory test that is also that of a file test as `NAME-dir`."""
+    def is_directory(groups):
+        return bool(groups and groups[0]) and groups[0][0].parent.name != dir
+
+    found = list(tests(filter_, dir))
+    files = {name for name, groups, _, _ in found if not is_directory(groups)}
+    return [(f"{name}-dir" if name in files and is_directory(groups) else name, groups, check, reason)
+            for name, groups, check, reason in found]

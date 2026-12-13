@@ -32,7 +32,7 @@ pub fn js_object_getter(
     let name = format!("{}{JS_OBJECT_GETTER_SUFFIX}", l.u.symbol(module).name);
     let flags = Flags::default().with(SYNTHETIC).with(ARTIFACT);
     let getter = l.u.define(symbol(&name, Kind::Def, class, flags));
-    l.js_class_fields.insert(getter, module);
+    l.js.class_fields.insert(getter, module);
     let any_ref = l.u.class_ref(tasty::defn::OBJECT);
     let binder = l.u.fresh_binder();
     let info = l.u.intern_method(binder, &[], any_ref, false, false);

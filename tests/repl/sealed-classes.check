@@ -1,0 +1,39 @@
+scala> sealed trait S; class S1 extends S
+// defined trait S
+// defined class S1
+
+scala> class S2 extends S
+-- [E112] Syntax Error: --------------------------------------------------------
+1 |class S2 extends S
+  |      ^
+  |      Cannot extend sealed trait S in a different source file
+  |
+  | longer explanation available when compiling with `-explain`
+1 error found
+
+scala> enum E { case A, B }
+// defined class E
+
+scala> class F extends E
+-- [E112] Syntax Error: --------------------------------------------------------
+1 |class F extends E
+  |      ^
+  |      Cannot extend sealed class E in a different source file
+  |
+  | longer explanation available when compiling with `-explain`
+1 error found
+
+scala> final class K
+// defined class K
+
+scala> class L extends K
+-- [E093] Syntax Error: --------------------------------------------------------
+1 |class L extends K
+  |      ^
+  |      class L cannot extend final class K
+  |
+  | longer explanation available when compiling with `-explain`
+1 error found
+
+scala> infix def twice(x: Int) = x + x
+def twice(x: Int): Int

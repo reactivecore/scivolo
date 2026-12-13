@@ -39,10 +39,10 @@ impl Universe {
     }
 
     /// Whether `a` comes before `b` in dotty's order for intersections: value classes, arrays
-    /// (by element), primitives, classes, traits, `Object`; `Nothing`, then `Null` before other
-    /// classes, subclasses before their bases, then by name.
+    /// (by element), primitives, classes with `Unit` as `BoxedUnit`, traits, `Object`; `Nothing`,
+    /// then `Null` before other classes, subclasses before their bases, then by name.
     fn glb_prefers(&mut self, a: TypeId, b: TypeId) -> bool {
-        let (ea, eb) = (self.erase(a), self.erase(b));
+        let (ea, eb) = (self.erase(a).boxing_unit(), self.erase(b).boxing_unit());
         if ea == eb {
             return true;
         }

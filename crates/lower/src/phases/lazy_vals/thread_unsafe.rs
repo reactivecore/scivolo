@@ -56,7 +56,7 @@ pub fn is_thread_unsafe(l: &mut Lower, accessor: SymbolId) -> bool {
         return true;
     }
     let annotated = |l: &mut Lower, s| l.u.is_annotated(s, "scala.annotation.threadUnsafe");
-    if !l.mixed_in.contains(&accessor) {
+    if !l.is_mixin_accessor(accessor) {
         return annotated(l, accessor);
     }
     let (Some(class), name) = (l.u.symbol(accessor).owner, l.u.symbol(accessor).name.clone()) else {

@@ -10,7 +10,7 @@ use crate::ctx::Ctx;
 use crate::defn::type_ref;
 use crate::tpd::{List as TList, TNodeId, Tree as T};
 use syntax::ast::{NodeId, Tree};
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// The info of type definition `sym` with right-hand side `rhs`: bounds for an abstract type
@@ -38,7 +38,7 @@ impl Typer<'_> {
             }
         }
         match *self.u.ty(tpe) {
-            Type::Bounds(..) => tpe,
+            Type::Bounds(..) => self.bounds_not_cyclic(tpe, rhs, ctx),
             Type::Lambda { .. } if lambda => tpe,
             _ if matches!(self.ast.tree(rhs), Tree::DerivedTypeTree { .. }) => tpe,
             _ => self.u.intern_type(Type::Alias(tpe)),
@@ -74,8 +74,12 @@ impl Typer<'_> {
             return error;
         }
         if !self.u.is_subtype(lo, alias) || !self.u.is_subtype(alias, hi) {
-            self.unsupported(rhs, "opaque alias outside its bounds");
-            return error;
+            let this = self.u.intern_type(Type::Sym(None, sym));
+            if lambda || self.u.any_part(hi, &mut |u, x| x == this || u.sym_of(x) == Some(sym)) {
+                self.unsupported(rhs, "opaque alias outside its bounds");
+                return error;
+            }
+            self.report_opaque_outside_bounds(sym, self.ast.span(rhs), alias, (lo, hi));
         }
         self.u.set_opaque_alias(sym, alias);
         self.u.intern_type(Type::Bounds(lo, hi))
@@ -107,12 +111,9 @@ impl Typer<'_> {
         let sym = self.syms.by_tree.get(&id).copied();
         if let Some(s) = sym {
             self.complete(s);
-            let info = self.u.info(s);
-            if self.u.symbol(s).kind == tasty::Kind::Type
-                && let Some((lo, hi)) = self.u.bounds(info)
-                && !self.u.is_subtype(lo, hi)
-            {
-                return self.unsupported(id, "type member with conflicting bounds");
+            let def = self.u.symbol(s);
+            if def.kind == Kind::Type && def.owner.is_some_and(|o| !self.u.is_type_symbol(o)) {
+                self.check_good_bounds(s, self.ast.span(id).focus());
             }
         }
         let rhs = self.typed_type(rhs, sym.map_or(ctx, |s| ctx.with_owner(s)));

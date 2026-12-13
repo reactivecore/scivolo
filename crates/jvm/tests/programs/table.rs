@@ -120,6 +120,17 @@ pub const PROGRAMS: &[Program] = &[
         "jdk members, access and closure types where javalib's classes differ from the jdk's",
     ),
     program(
+        "jdkinherited",
+        "jdkinherited",
+        "jdk methods inherited from package-private parents, or that javalib's bases hide, are found",
+    ),
+    program("jdknested", "jdknested", "nested classes of jdk classes javalib renames keep their names"),
+    program(
+        "wildcardmembers",
+        "wildcardmembers",
+        "members typed by a wildcard's parameter erase to its bounds, an interface's clone is found",
+    ),
+    program(
         "ctorlocalclasses",
         "ctorlocalclasses",
         "classes in initializers of fields made constructor locals have no enclosing method",
@@ -780,4 +791,36 @@ pub const PROGRAMS: &[Program] = &[
         "andjointerasure",
         "abstract type members both parts of an intersection declare erase to their met upper bound",
     ),
+    program(
+        "singletonarrays",
+        "singletonarrays",
+        "arrays of a parameter's singleton type and of a match type's values erase as dotty's",
+    ),
+    program(
+        "wildcardaliases",
+        "wildcardaliases",
+        "aliases applied to wildcards, a refined self type's givens, members of refined upper bounds",
+    ),
+    program(
+        "unionjoins",
+        "unionjoins",
+        "a member both dominating classes of a union's parts declare has the meet of its types",
+    ),
+    program(
+        "wildcardvariances",
+        "Test",
+        "function literals, dependent functions and `into` parameters of wildcard arguments take their bounds",
+    ),
+    program("flexibleavoid", "Test", "a block's local class under a Java type avoids to `Object?`"),
+    program("refinementvariances", "Test", "new higher-kinded members of refinements declare variances"),
+    program("annotationtrees", "Test", "annotated types keep the arguments of their own annotation"),
+    program("aliasavoid", "Test", "block types of aliases applied to a local value's type members"),
+    program("refinedunrelated", "Test", "refinements of members by unrelated types give both types"),
+    program("refinedprimitives", "Test", "members refined by other primitive types keep their own value"),
+    program(
+        "refinedselves",
+        "refinedselves",
+        "parents with a refined self type, its members by simple name, members of a structural path",
+    ),
+    program("valuevars", "valuevars.Main", "setters of value class variables store the underlying value"),
 ];

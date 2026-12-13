@@ -53,9 +53,9 @@ impl Typer<'_> {
     /// - an explicit import from `Predef` that does not supply the name hides the root import
     ///   of `Predef`.
     ///
-    /// `Err` names the refused case: an ambiguous reference, a member of an intersection type,
-    /// or a constructor proxy (`C(...)` for a class without `apply`) and the proxy of an exported
-    /// class.
+    /// `Err` names the refused case: an ambiguous reference, a member of an intersection type or of
+    /// a class's refined self type, or a constructor proxy (`C(...)` for a class without `apply`)
+    /// and the proxy of an exported class.
     pub fn find_ref(&mut self, name: &str, is_type: bool, ctx: Ctx) -> Result<Option<Found>, Refusal> {
         self.find_ref_with(name, is_type, ctx, None)
     }
@@ -88,6 +88,7 @@ impl Typer<'_> {
                     let Some(found) = self.defined(l, name, ctx).and_then(|f| self.qualifying(f, l, ctx))
                     else {
                         self.check_no_cb_companion(l, name, ctx)?;
+                        self.check_no_refined_self(l, name, prev.as_ref())?;
                         if let Level::Members(owner) = *self.levels.get(l)
                             && !name.is_type
                         {
@@ -200,12 +201,7 @@ impl Typer<'_> {
                         level = self.levels.outer(last);
                         continue;
                     } else {
-                        let term = !name.is_type && !ctx.mode.is(Mode::EXTENSION_METHOD);
-                        let named = term.then(|| self.named_import_ref(i, name.text, true)).flatten();
-                        let prec = if named.is_some() { Prec::NamedImport } else { Prec::WildImport };
-                        let types = named
-                            .or_else(|| term.then(|| self.wild_import_ref(i, name.text, true)).flatten());
-                        let classes = types.map(|f| f.syms).unwrap_or_default();
+                        let (classes, prec) = self.imported_companions(i, name, ctx);
                         if classes.iter().any(|&s| self.is_exported_class(s)) {
                             return Err(EXPORTED_PROXY);
                         }

@@ -26,7 +26,6 @@ impl Code<'_> {
     }
 
     pub fn type_tree(&mut self, t: TNodeId) -> Shown {
-        let t = self.r(t);
         let tpe = self.h.tpd.get(t).tpe;
         match self.tree_of(t) {
             T::TypeTree { inferred } => {
@@ -70,11 +69,11 @@ impl Code<'_> {
                 self.in_block(|c| c.trees(&refinements, "; "))?;
             }
             T::Annotated { arg, annot } => {
-                let class = self.h.tpd.get(self.r(annot)).tpe.and_then(|a| self.h.u.class_symbol(a));
+                let class = self.h.tpd.get(annot).tpe.and_then(|a| self.h.u.class_symbol(a));
                 if class.is_none_or(|c| self.h.u.full_name(c) != "scala.annotation.internal.Repeated") {
                     return Err(REFUSED);
                 }
-                let seq = self.h.tpd.tpe(self.r(arg));
+                let seq = self.h.tpd.tpe(arg);
                 let Some((_, &[elem])) = self.h.u.applied(seq) else { return Err(REFUSED) };
                 self.ty(elem)?;
                 self.push("*");
@@ -108,7 +107,6 @@ impl Code<'_> {
     /// The right-hand side of a type parameter's definition (dotty's `printTargDef` without
     /// `isMember`): bounds, the parameters of a type lambda, or `= T`.
     pub fn type_def_rhs(&mut self, rhs: TNodeId) -> Shown {
-        let rhs = self.r(rhs);
         if self.bounds_rhs(rhs)? {
             return Ok(());
         }
@@ -133,7 +131,6 @@ impl Code<'_> {
 
     /// The bounds of `rhs` if it is a bounds tree or an inferred type tree of bounds; whether it is.
     fn bounds_rhs(&mut self, rhs: TNodeId) -> crate::reflect::Fallible<bool> {
-        let rhs = self.r(rhs);
         if let T::TypeBoundsTree { lo, hi, alias: None } = self.tree_of(rhs) {
             self.bounds_tree(Bound::Tree(lo), Bound::Tree(hi))?;
             return Ok(true);
@@ -175,7 +172,7 @@ impl Code<'_> {
 
     fn bound_type(&self, b: Bound) -> TypeId {
         match b {
-            Bound::Tree(t) => self.h.tpd.tpe(self.r(t)),
+            Bound::Tree(t) => self.h.tpd.tpe(t),
             Bound::Inferred(t) => t,
         }
     }

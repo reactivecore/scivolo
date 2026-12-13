@@ -11,7 +11,7 @@ use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
 use tasty::tags::MUTABLE;
 use tasty::{Erased, SymbolId, TypeId};
-use typer::tpd::{TNodeId, Template, Tree};
+use typer::tpd::{Mark, TNodeId, Template, Tree};
 
 pub fn transform(l: &mut Lower, td: TNodeId) {
     let Some(Template { body, .. }) = l.tpd.class_template(td) else { return };
@@ -50,7 +50,7 @@ pub fn drop_wildcard(l: &mut Lower, stat: TNodeId, class: SymbolId) {
             erased @ (Erased::Class(_) | Erased::Array(_)) => {
                 let null = l.null_literal(l.tpd.span(tpt).end_pos());
                 let c = cast(l, null, &erased);
-                l.null_casts.insert(c);
+                l.tpd.mark(c, Mark::NullCast);
                 c
             }
             erased => l.default_value(&erased, l.tpd.span(rhs)),

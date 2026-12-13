@@ -37,7 +37,7 @@ impl Gen<'_, '_> {
         if self.is_final_method(sym) {
             attrs.push(Attr::Final);
         }
-        let mut attrs = self.method_attrs(self.l.forwarded.get(&sym).copied().unwrap_or(sym), attrs);
+        let mut attrs = self.method_attrs(self.l.mixin.forwarders.get(&sym).copied().unwrap_or(sym), attrs);
         let Some(rhs) = rhs else {
             return Ok(Defn { name, attrs, pos, kind: DefnKind::Declare { ty } });
         };

@@ -1,3 +1,4 @@
+jvm/aliasavoid	same		
 jvm/aliasedtypequotes	same		
 jvm/aliasextractorobjects	same		
 jvm/aliasextractors	same		
@@ -12,9 +13,11 @@ jvm/annotatedequality	same
 jvm/annotatedextractorargs	same		
 jvm/annotatedmemberargs	same		
 jvm/annotationimpls	same		
+jvm/annotationtrees	differ	Inlined$.class	#954
 jvm/anonlocalobj	same		
 jvm/anonparentargs	same		
 jvm/anykindclassargs	same		
+jvm/anyops	differ	Kind$const.class Show$one.class anyops$package$.class	#954
 jvm/arith	same		
 jvm/arityviews	same		
 jvm/attributes	same		
@@ -61,6 +64,7 @@ jvm/extbesidenullary	same
 jvm/extensionalternatives	same		
 jvm/extensiontupling	differ	extensiontupling$package$.class	upstream bug 36 (case 3)
 jvm/extensionusingfallback	same		
+jvm/flexibleavoid	same		
 jvm/flexibleescapes	same		
 jvm/flexiblemembers	same		
 jvm/flexiblesignatures	same		
@@ -76,13 +80,15 @@ jvm/hkarraynew	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/hkarrays	same		
 jvm/hkmemberarrays	same		
 jvm/implicitclassapply	same		
+jvm/implicitclauseargs	same		
+jvm/implicitctorusing	same		
 jvm/importedaliases	same		
 jvm/importedimplicits	same		
 jvm/importedproxyterms	same		
 jvm/importpaths	same		
 jvm/inheritedreturns	same		
 jvm/inlinearggivens	scalac failed		dotty refuses, suspected dotty bug, upstream bug 66 (case 3), #862
-jvm/inlinedlocaltags	same
+jvm/inlinedlocaltags	same		
 jvm/inlinedsingletons	same		
 jvm/inlinegivens	same		
 jvm/inlinematchalias	same		
@@ -99,6 +105,7 @@ jvm/javagenericsams	same
 jvm/javainterfaceparents	same		
 jvm/javajar	scalac failed		compiles against its jar
 jvm/javalibhelperparents	same		
+jvm/javalibwildcards	same		
 jvm/javaoutputversion	same		
 jvm/javaoutputversioninherit	same		
 jvm/javaparamfields	same		
@@ -107,9 +114,11 @@ jvm/javastaticplaceholders	same
 jvm/jdkclasses	same		
 jvm/jdkenumstatics	same		
 jvm/jdkgenericarrays	same		
+jvm/jdkinherited	same		
 jvm/jdkjarctors	same		
 jvm/jdkjavalibgaps	same		
 jvm/jdkmixins	same		
+jvm/jdknested	same		
 jvm/jdknullary	same		
 jvm/jdkonlymembers	same		
 jvm/jdkoverloads	same		
@@ -169,6 +178,7 @@ jvm/overriddenbounds	scalac failed		compiles against its lib
 jvm/packagedtypecheckerrors	same		
 jvm/packageobjectviews	same		
 jvm/paramforwarders	same		
+jvm/paramsetters	same		
 jvm/parentrefinements	same		
 jvm/partialapply	same		
 jvm/patterntypecases	same		
@@ -184,6 +194,10 @@ jvm/recompiledprefix	scalac failed		compiles against its lib
 jvm/recompiledselfprefix	scalac failed		compiles against its lib
 jvm/refinedargs	same		
 jvm/refinedimplicitimports	same		
+jvm/refinedprimitives	differ	Test$.class	#954
+jvm/refinedselves	same		
+jvm/refinedunrelated	differ	Test$.class	#954
+jvm/refinementvariances	same		
 jvm/refused	ours failed		a refusal test
 jvm/requireconsterrors	same		
 jvm/sambridgesgeneric	same		
@@ -202,6 +216,7 @@ jvm/shownargs	same
 jvm/shownsettings	same		
 jvm/sigpoly	same		
 jvm/singleargviews	same		
+jvm/singletonarrays	same		
 jvm/singletonbounds	same		
 jvm/singletongivens	same		
 jvm/singletonunionimplicit	same		
@@ -222,6 +237,7 @@ jvm/subset	skipped		not only Scala sources of one run (its own Java, class or re
 jvm/summonallmap	same		
 jvm/superaccessors	same		
 jvm/superargclasses	same		
+jvm/targetnamevars	scalac failed		upstream bug 70 (case 3)
 jvm/tastylib	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/thiscallsearch	same		
 jvm/thistrees	same		
@@ -229,6 +245,7 @@ jvm/topunionpatterns	same
 jvm/traitjavafields	same		
 jvm/traitparams	scalac failed		compiles against its lib
 jvm/traits	same		
+jvm/traitvalues	same		
 jvm/treeshortcode	same		
 jvm/trycatch	same		
 jvm/twoouters	same		
@@ -239,6 +256,7 @@ jvm/typechecksboundedparams	same
 jvm/typechecksnotgiven	differ	opaques$NoScope$.class	upstream bug 21 (case 3)
 jvm/unionargresults	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/unionclauses	same		
+jvm/unionjoins	differ	unionjoins$.class	#954
 jvm/unitaliases	scalac failed		compiles against its lib
 jvm/units	same		
 jvm/universalcycleparents	same		
@@ -250,6 +268,7 @@ jvm/valtrystash	same
 jvm/valueclassbranches	same		
 jvm/valueclassctors	same		
 jvm/valueclasstry	scalac failed		dotty crashes, upstream bug (case 3)
+jvm/valuevars	differ	valuevars/Contexts$Fresh$.class	#954
 jvm/viewargconstraints	same		
 jvm/viewargretyped	scalac failed		dotty rejects it, upstream bug (case 3)
 jvm/viewdivergence	same		
@@ -257,8 +276,11 @@ jvm/viewparamclasses	same
 jvm/viewscopeonce	scalac failed		compiles against its lib
 jvm/viewtupledargs	same		
 jvm/widejumps	same		
+jvm/wildcardaliases	same		
 jvm/wildcardextensions	same		
+jvm/wildcardmembers	same		
 jvm/wildcardoverloads	same		
+jvm/wildcardvariances	same		
 jvm/withoutnativelib	same		
 programs/Er26erased	same		
 programs/Jl30calls	same		
@@ -319,8 +341,8 @@ programs/aliasextractors	same
 programs/andarray	same		
 programs/andjoint	same		
 programs/andrefined	same		
-programs/anonlocalobj	same
-programs/anonouterread	same
+programs/anonlocalobj	same		
+programs/anonouterread	same		
 programs/apps	same		
 programs/argclauses	same		
 programs/arith	same		
@@ -435,6 +457,7 @@ programs/jdkabstractlist	same
 programs/jdkapi	same		
 programs/jdkconstants	same		
 programs/jdklist	same		
+programs/jdkredeclared	differ	jdkredeclared$Same.class	#954
 programs/jdkurls	same		
 programs/lambdas	same		
 programs/lastrefusals	scalac failed		imports scala.scalanative; dotty rejects it (E008)
@@ -486,7 +509,7 @@ programs/mixinlazyfence	same
 programs/mixins	same		
 programs/moderate	same		
 programs/modulewait	same		
-programs/namedargs	same
+programs/namedargs	same		
 programs/namedbackquoted	differ	namedbackquoted$.class	line numbers of an inline parameter as a stable identifier pattern (cosmetic, #911)
 programs/namedpatterns	same		
 programs/namedpfpatterns	same		
@@ -499,8 +522,8 @@ programs/negzeroarrays	same
 programs/nested	same		
 programs/nestedanonouter	same		
 programs/nestedinterp	same		
-programs/nestedlocalreads	same
-programs/nestedlocals	same
+programs/nestedlocalreads	same		
+programs/nestedlocals	same		
 programs/nestedmirrors	same		
 programs/nestedobjects	same		
 programs/nestedobjlambda	same		
@@ -543,8 +566,8 @@ programs/polyfromproduct	same
 programs/polyfunctions	same		
 programs/positionsnames	same		
 programs/positionsscopes	scalac failed		imports scala.scalanative; dotty rejects it (E008)
-programs/primitivecasts	same
-programs/primnullcast	same
+programs/primitivecasts	same		
+programs/primnullcast	same		
 programs/privategetters	same		
 programs/privatemembers	same		
 programs/privatetraits	same		

@@ -58,7 +58,7 @@ use syntax::source::Sources;
 use tasty::{SymbolId, Universe};
 pub use tasty_nir::{CACHE_SOURCE, TastyFiles, TastyNir};
 use typer::inlining::Lent;
-use typer::tpd::{TNodeId, Tpd};
+use typer::tpd::{Mark, TNodeId, Tpd};
 pub use units::{compile_sources, compile_units};
 
 /// A construct the lowering does not support yet.
@@ -136,84 +136,34 @@ pub struct Lower<'a> {
     extensions: FxHashMap<SymbolId, SymbolId>,
     /// The members made for lazy values and local objects.
     lazies: phases::lazy_vals::LazyTables,
-    /// The coordinate of the local of each local JS class's value, the span of the class's
-    /// definition (Scala.js).
-    js_class_local_coords: FxHashMap<SymbolId, Span>,
     /// What `LambdaLift` records of the local classes and functions it lifts.
     lifted: phases::local_lift::LiftedTables,
     /// The methods whose context closures became parameter clauses: each one's type before, and
     /// how many closures.
     context_results: FxHashMap<SymbolId, (tasty::TypeId, usize)>,
-    /// The casts phases make that codegen keeps even to a supertype (dotty's `cast`).
-    explicit_casts: FxHashSet<TNodeId>,
-    /// The casts of `null` codegen keeps: unboxed nulls of value classes.
-    null_casts: FxHashSet<TNodeId>,
-    /// The trees whose types erase with value classes boxed: erasure's boxings `new C(v)`,
-    /// conditionals and `try`s typed against a reference (`erasedLub`).
-    boxed_types: FxHashSet<TNodeId>,
-    /// The type trees of the ascriptions to a value class that erasure's unboxing makes, which
-    /// erase to the unboxed value (dotty's `ErasedValueType`).
-    unboxed_types: FxHashSet<TNodeId>,
-    /// The static references `SelectStatic` made of selections (dotty's new `ref`s and blocks).
-    static_selects: FxHashSet<TNodeId>,
-    /// The qualifiers `SelectStatic` kept as statements, after `PureStats`.
-    static_qualifiers: FxHashSet<TNodeId>,
     /// The definitions in moved method bodies given the new method as owner, each with its
     /// owner before (`phases::owners::reown`).
     reowned: FxHashMap<SymbolId, SymbolId>,
-    /// The `while` loops without a condition (dotty's `WhileDo(EmptyTree, _)`) that phases made.
-    endless_loops: FxHashSet<TNodeId>,
-    /// The type quotes `Splicing` gave the tags of types of their quote, pickled even when
-    /// one tag's type.
-    spliced_type_quotes: FxHashSet<TNodeId>,
-    /// The accessors `Mixin` made in classes for the values of their traits, without a position.
-    mixed_in: FxHashSet<SymbolId>,
-    /// Those accessors, each with the trait member it copies.
-    mixed_from: FxHashMap<SymbolId, SymbolId>,
-    /// The specialized `apply` methods `SpecializeFunctions` made, without a position.
-    specialized: FxHashSet<SymbolId>,
+    /// The members `Mixin` made in classes.
+    mixin: phases::mixin::MixinTables,
+    /// The `apply` methods `SpecializeFunctions` made and emptied.
+    specialized: phases::specialize::SpecializedApplies,
     /// The constructor each `$superArg$` method of `HoistSuperArgs` took its argument from.
     super_args: FxHashMap<SymbolId, SymbolId>,
-    /// The `apply` methods whose bodies `SpecializeFunctions` moved to specialized ones.
-    moved_to_specialized: FxHashSet<SymbolId>,
-    /// The owner of each field made a local of its class's constructor, and of each symbol
-    /// declared in such a field, before.
-    owners_before_constructors: FxHashMap<SymbolId, SymbolId>,
-    /// The method each forwarder `Mixin` made calls, but for a JDK trait's.
-    forwarded: FxHashMap<SymbolId, SymbolId>,
-    /// The JDK trait method each forwarder `Mixin` made calls.
-    jdk_forwarded: FxHashMap<SymbolId, SymbolId>,
-    /// The JS class whose value each field `ExplicitJSClasses` made in a JS type holds.
-    pub js_class_fields: FxHashMap<SymbolId, SymbolId>,
-    /// The `js.Symbol` value each member's `@JSName` names, as `PrepJSInterop` read it.
-    pub js_name_symbols: FxHashMap<SymbolId, SymbolId>,
-    /// The string constant each member's `@JSName` names, as `PrepJSInterop` read it.
-    pub js_name_strings: FxHashMap<SymbolId, String>,
-    /// The span of each getter's right-hand side as `Getters` made it, its point at its start.
-    getter_rhs: FxHashMap<SymbolId, Span>,
+    /// What the Scala.js phases record.
+    pub js: phases::prep_js_interop::JsTables,
+    /// What `Getters` records of the unit's values.
+    getters: phases::getters::GetterTables,
     /// The given aliases `UncacheGivenAliases` made methods, lazy values again once lowered.
     uncached_givens: Vec<SymbolId>,
     /// The enclosing instances classes hold, with their accessors.
     outers: phases::explicit_outer::Outers,
     /// The positions of the methods whose symbols dotty places elsewhere than their definitions.
     coords: FxHashMap<SymbolId, Span>,
-    /// The diagnostics of the exports of the unit if its exporters were defined before pickling,
-    /// which `PrepJSInterop` reports.
-    export_diags: Option<Diagnostics>,
-    /// The file of the unit each top-level class is defined in.
-    class_files: FxHashMap<SymbolId, usize>,
-    /// The offsets the unit's files start at, but the first.
-    file_starts: Vec<syntax::source::Offset>,
+    files: unit_files::UnitFiles,
     /// The part after the `$$` of the name of each private member made public and of each outer
     /// accessor.
     unexpanded: FxHashMap<SymbolId, String>,
-    /// The qualifiers made where dotty refers by an identifier whose type holds the prefix, as the
-    /// object in the forwarders of a value class's methods.
-    implicit_qualifiers: FxHashSet<TNodeId>,
-    /// The casts whose operand erasure drops, which lifted functions do not capture.
-    dropped_operands: FxHashSet<TNodeId>,
-    /// The closures `ElimByName` made of by-name arguments, typed `() ?=> T` in dotty.
-    by_name_closures: FxHashSet<TNodeId>,
     /// The object class each static member `MoveStatics` moved was defined in.
     moved_from: FxHashMap<SymbolId, SymbolId>,
     /// The member each super accessor of the unit accesses, whether through a named mixin.
@@ -222,27 +172,12 @@ pub struct Lower<'a> {
     inlined: phases::drop_inlined::InlinedSpans,
     /// The objects the unit refers to whose creation runs code.
     impure_modules: FxHashSet<SymbolId>,
-    /// The method or constructor whose trees `Erasure` types, owning the values it defines.
-    erasure_owner: Option<SymbolId>,
-    /// The values `ev$N` not yet renumbered, with their spans, whether `Erasure` made them.
-    evaluated_once: Vec<(SymbolId, Span, bool)>,
-    /// The local methods, lambdas among them, in the values `PatternMatcher` binds, which
-    /// `Erasure` sees owned by the value.
-    in_match_values: FxHashSet<SymbolId>,
+    erasure: phases::erasure::ErasureState,
     /// The types before erasure of the native intrinsics' calls, with the span of the type
     /// application, by the method reference (nscplugin's `NonErasedType(s)` attachments).
     non_erased: FxHashMap<TNodeId, (Vec<tasty::TypeId>, Span)>,
-    /// The variables `TailRec` named for members before `LambdaLift`, by parameter, and by
-    /// method for the receiver.
-    tail_vars: FxHashMap<SymbolId, SymbolId>,
-    /// The variables `TailRec` made in local methods or named for members, which `LambdaLift`
-    /// passes by value.
-    tail_locals: FxHashSet<SymbolId>,
-    /// The object classes `FirstTransform` moved after their companion classes, with their spans
-    /// and the end of that class.
-    moved_classes: Vec<(SymbolId, Span, syntax::source::Offset)>,
-    /// The packages whose top-level definitions dotty's `Desugar` moves into a package object.
-    package_layouts: Vec<phases::package_order::PackageLayout>,
+    tail_vars: phases::tailrec::TailVars,
+    moved_stats: phases::companion_order::MovedStats,
     /// The settings of the unit's files.
     options: unit_options::UnitOptions,
     pub backend: Backend,
@@ -260,12 +195,12 @@ const _: () = {
 pub fn lower_sources(
     u: &mut Universe,
     (tpd, warnings): (&mut Tpd, &mut Diagnostics),
-    root: TNodeId,
+    (root, waiting): (TNodeId, Waiting),
     (names, fresh): (&mut Names, &mut FreshNames),
     (sources, cfg): (Sources, Config),
 ) -> Result<Vec<NirFile>> {
-    let generate = (Backend::Native, codegen::unit);
-    lower_trees(u, (tpd, warnings), root, (names, fresh), (sources, &[cfg]), generate)
+    let (unit, generate) = ((root, waiting), (Backend::Native, codegen::unit));
+    lower_trees_after_prep(u, (tpd, warnings), unit, (names, fresh), (sources, &[cfg]), generate)
 }
 
 /// Runs the phases for `backend` over typed unit `root`, compiled under the settings `cfgs` of
@@ -289,13 +224,26 @@ pub fn lower_trees<R>(
     )
 }
 
-/// What the typer left for the lowering of a unit on Scala.js.
+/// What the typer left for the lowering of a unit.
 #[derive(Default)]
 pub struct Waiting {
-    /// A refusal the typer let wait, unless `PrepJSInterop` reports errors first.
-    pub refusal: Option<(Span, String)>,
-    /// The diagnostics of the exporters the typer defined (`Typed::export_diags`).
-    pub export_diags: Option<Diagnostics>,
+    /// A refusal the typer let wait, unless `PrepJSInterop` reports errors first (Scala.js).
+    refusal: Option<(Span, String)>,
+    prepared: Option<Prepared>,
+}
+
+impl Waiting {
+    /// Takes what typing the last unit of `units` left in them and in its `typed` trees.
+    pub fn of(typed: &mut typer::Typed, units: &mut TyperUnits) -> Self {
+        Waiting { refusal: typed.late_refusal.take(), prepared: units.synthetic_members.0.take() }
+    }
+}
+
+/// What `Synthesis` leaves for the lowering of a unit.
+struct Prepared {
+    definitions: Definitions,
+    /// The diagnostics of the exporters it defined (Scala.js).
+    export_diags: Option<Diagnostics>,
 }
 
 /// Runs `lower_trees` with what the typer left `waiting`.
@@ -310,9 +258,14 @@ pub fn lower_trees_after_prep<R>(
     let rules = file_match_type_rules(cfgs);
     let outer = std::mem::replace(&mut u.modes.match_type_rules, rules);
     let outer_view = u.set_view(tasty::SymbolView::Lowering);
-    let lowered = definitions(u).and_then(|mut defs| {
-        let lower = Lower::new((u, &mut defs), tpd, (names, fresh), sources);
-        lower_with_rules(lower, warnings, (root, waiting), cfgs, (backend, generate))
+    let prepared = match waiting.prepared {
+        Some(prepared) => Ok(prepared),
+        None => definitions(u).map(|definitions| Prepared { definitions, export_diags: None }),
+    };
+    let lowered = prepared.and_then(|mut prepared| {
+        let mut lower = Lower::new((u, &mut prepared.definitions), tpd, (names, fresh), sources);
+        lower.js.export_diags = prepared.export_diags;
+        lower_with_rules(lower, warnings, (root, waiting.refusal), cfgs, (backend, generate))
     });
     u.set_view(outer_view);
     u.modes.match_type_rules = outer;
@@ -338,11 +291,10 @@ fn definitions(u: &mut Universe) -> Result<Definitions> {
 fn lower_with_rules<R>(
     mut l: Lower,
     warnings: &mut Diagnostics,
-    (root, waiting): (TNodeId, Waiting),
+    (root, late): (TNodeId, Option<(Span, String)>),
     cfgs: &[Config],
     (backend, generate): (Backend, impl FnOnce(&mut Lower, TNodeId) -> Result<R>),
 ) -> Result<R> {
-    l.export_diags = waiting.export_diags;
     l.options = unit_options::UnitOptions::of(cfgs);
     l.backend = backend.phases();
     let starts: Vec<_> = l.sources.files().iter().skip(1).map(|&(base, _)| base).collect();
@@ -351,9 +303,8 @@ fn lower_with_rules<R>(
         Backend::Js => phases::prep_js_interop::check(&mut l, root),
         _ => Ok(()),
     };
-    let late = waiting
-        .refusal
-        .map_or(Ok(()), |(at, what)| Err(Unsupported { by_typer: true, ..Unsupported::new(at, what) }));
+    let late =
+        late.map_or(Ok(()), |(at, what)| Err(Unsupported { by_typer: true, ..Unsupported::new(at, what) }));
     let out = prep
         .and(late)
         .and_then(|()| codegen::annotations::check_annotations(&mut l, root))
@@ -382,37 +333,40 @@ fn lower_with_rules<R>(
 }
 
 /// Typer units whose synthetic members are added before their inline calls expand.
-pub fn typer_units() -> typer::Units {
-    let mut units = typer::Units::default();
-    units.synthetic_members = Some(synthetic_members);
-    units
-}
+pub type TyperUnits = typer::Units<Synthesis>;
 
-/// Adds the synthetic members of the classes of typed unit `root` (dotty's `SyntheticMembers` as
-/// PostTyper runs it), on Scala.js then the exporters of `PrepJSInterop`, which runs before
-/// pickling, with the diagnostics of their exports.
-fn synthetic_members(
-    lent: Lent<'_>,
-    root: TNodeId,
-    files: &typer::SourceFiles,
-) -> std::result::Result<Option<Diagnostics>, (Span, String)> {
-    let (u, tpd, names, fresh) = lent;
-    let sources = Sources::new(files.sources.iter().map(|(f, _)| f)).map_err(|what| (Span::NONE, what))?;
-    definitions(u)
-        .and_then(|mut defs| {
-            let mut l = Lower::new((u, &mut defs), tpd, (names, fresh), sources);
+/// Adds the synthetic members of a unit, on Scala.js then the exporters of `PrepJSInterop`, which
+/// runs before pickling; holds what it left for the lowering of the last unit until that takes it.
+#[derive(Default)]
+pub struct Synthesis(Option<Prepared>);
+
+impl typer::SyntheticMembers for Synthesis {
+    fn add(
+        &mut self,
+        (u, tpd, names, fresh): Lent<'_>,
+        root: TNodeId,
+        files: &typer::SourceFiles,
+    ) -> std::result::Result<(), (Span, String)> {
+        let sources =
+            Sources::new(files.sources.iter().map(|(f, _)| f)).map_err(|what| (Span::NONE, what))?;
+        let prepare = || {
+            let mut definitions = definitions(u)?;
+            let mut l = Lower::new((u, &mut definitions), tpd, (names, fresh), sources);
             l.before_inlining = true;
             l.options.capture_checked = unit_options::capture_checked(&files.cfgs);
             l.record_files(root, &files.starts);
             phases::synthetic::add_all(&mut l, root)?;
-            if !l.u.modes.scala_js {
-                return Ok(None);
+            let mut export_diags = None;
+            if l.u.modes.scala_js {
+                l.warnings = Diagnostics::default();
+                phases::prep_js_interop::add_exporters(&mut l, root)?;
+                export_diags = Some(std::mem::take(&mut l.warnings));
             }
-            l.warnings = Diagnostics::default();
-            phases::prep_js_interop::add_exporters(&mut l, root)?;
-            Ok(Some(std::mem::take(&mut l.warnings)))
-        })
-        .map_err(|e| (e.at, e.what))
+            Ok(Prepared { definitions, export_diags })
+        };
+        self.0 = Some(prepare().map_err(|e: Unsupported| (e.at, e.what))?);
+        Ok(())
+    }
 }
 
 impl<'a> Lower<'a> {
@@ -437,52 +391,27 @@ impl<'a> Lower<'a> {
             library_bridges: FxHashMap::default(),
             extensions: FxHashMap::default(),
             lazies: Default::default(),
-            js_class_local_coords: FxHashMap::default(),
-            endless_loops: FxHashSet::default(),
-            spliced_type_quotes: FxHashSet::default(),
             lifted: Default::default(),
             context_results: FxHashMap::default(),
             reowned: FxHashMap::default(),
-            explicit_casts: FxHashSet::default(),
-            null_casts: FxHashSet::default(),
-            boxed_types: FxHashSet::default(),
-            unboxed_types: FxHashSet::default(),
-            static_selects: FxHashSet::default(),
-            static_qualifiers: FxHashSet::default(),
-            mixed_in: FxHashSet::default(),
-            mixed_from: FxHashMap::default(),
-            specialized: FxHashSet::default(),
-            moved_to_specialized: FxHashSet::default(),
-            owners_before_constructors: FxHashMap::default(),
+            mixin: Default::default(),
+            specialized: Default::default(),
             super_args: FxHashMap::default(),
-            forwarded: FxHashMap::default(),
-            jdk_forwarded: FxHashMap::default(),
-            js_class_fields: FxHashMap::default(),
-            js_name_symbols: FxHashMap::default(),
-            js_name_strings: FxHashMap::default(),
-            getter_rhs: FxHashMap::default(),
+            js: Default::default(),
+            getters: Default::default(),
             uncached_givens: Vec::new(),
             outers: Default::default(),
             coords: FxHashMap::default(),
-            export_diags: None,
-            class_files: FxHashMap::default(),
-            file_starts: Vec::new(),
+            files: Default::default(),
             unexpanded: FxHashMap::default(),
-            implicit_qualifiers: FxHashSet::default(),
-            dropped_operands: FxHashSet::default(),
-            by_name_closures: FxHashSet::default(),
             moved_from: FxHashMap::default(),
             super_accessors: FxHashMap::default(),
             inlined: Default::default(),
             impure_modules: FxHashSet::default(),
-            erasure_owner: None,
-            evaluated_once: Vec::new(),
-            in_match_values: FxHashSet::default(),
+            erasure: Default::default(),
             non_erased: FxHashMap::default(),
-            tail_vars: FxHashMap::default(),
-            tail_locals: FxHashSet::default(),
-            moved_classes: Vec::new(),
-            package_layouts: Vec::new(),
+            tail_vars: Default::default(),
+            moved_stats: Default::default(),
             options: Default::default(),
             backend: Backend::Native,
             warnings: Diagnostics::default(),
@@ -491,7 +420,7 @@ impl<'a> Lower<'a> {
 
     /// Whether `while` loop `t` has no condition (dotty's `WhileDo(EmptyTree, _)`).
     pub fn is_endless_loop(&self, t: TNodeId) -> bool {
-        self.endless_loops.contains(&t)
+        self.tpd.has_mark(t, Mark::EndlessLoop)
     }
 
     /// Reports compile error `message` at `at`, as dotty's `report.error` in a phase or backend
@@ -629,13 +558,13 @@ impl<'a> Lower<'a> {
 
     /// Whether `apply` method `m` had its body moved to a specialized `apply$mc…$sp`.
     pub fn is_moved_to_specialized(&self, m: SymbolId) -> bool {
-        self.moved_to_specialized.contains(&m)
+        self.specialized.moved.contains(&m)
     }
 
     /// Gives the owner `s` had before it became a local of a constructor, as a `private val` only
     /// its constructor reads and the classes its initializer defines (dotty's `originalOwner`).
     pub fn owner_before_constructors(&self, s: SymbolId) -> Option<SymbolId> {
-        self.owners_before_constructors.get(&s).copied()
+        self.getters.owners_before.get(&s).copied()
     }
 
     /// The method local function `f` became when `LambdaLift` lifted it, else `f`.
@@ -651,12 +580,12 @@ impl<'a> Lower<'a> {
 
     /// The trait member that mixin accessor or forwarder `m` copies or calls.
     pub fn mixed_in_from(&self, m: SymbolId) -> Option<SymbolId> {
-        self.mixed_from.get(&m).or_else(|| self.forwarded.get(&m)).copied()
+        self.mixin.accessors.get(&m).or_else(|| self.mixin.forwarders.get(&m)).copied()
     }
 
     /// The JDK trait method that forwarder `m` calls.
     pub fn jdk_forwarded_from(&self, m: SymbolId) -> Option<SymbolId> {
-        self.jdk_forwarded.get(&m).copied()
+        self.mixin.jdk_forwarders.get(&m).copied()
     }
 
     /// Determines the member whose annotations `m` carries: the trait member of a mixin accessor
@@ -686,7 +615,7 @@ impl<'a> Lower<'a> {
 
     /// Whether `m` is an accessor `Mixin` made for a trait value, not a forwarder.
     pub fn is_mixin_accessor(&self, m: SymbolId) -> bool {
-        self.mixed_from.contains_key(&m)
+        self.mixin.accessors.contains_key(&m)
     }
 
     /// The name of `s`, of a lifted local class the one before lifting.
@@ -733,6 +662,6 @@ impl<'a> Lower<'a> {
     /// Whether erasure typed the branches of conditional or `try` `t` against a reference, its
     /// type's value class then boxed.
     pub fn has_boxed_type(&self, t: TNodeId) -> bool {
-        self.boxed_types.contains(&t)
+        self.tpd.has_mark(t, Mark::BoxedType)
     }
 }

@@ -104,6 +104,14 @@ pub fn deskolemized(u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
             let (a, b) = (deskolemized(u, a, v)?, deskolemized(u, b, v)?);
             u.intern_type(Type::Or(a, b, soft))
         }
+        Type::Bounds(lo, hi) => {
+            let (lo, hi) = (deskolemized(u, lo, -v)?, deskolemized(u, hi, v)?);
+            u.intern_type(Type::Bounds(lo, hi))
+        }
+        Type::Flexible(a) => {
+            let a = deskolemized(u, a, v)?;
+            u.flexible(a)
+        }
         _ => return None,
     })
 }
@@ -120,7 +128,8 @@ fn range(u: &mut Universe, lo: TypeId, hi: TypeId, v: i8) -> TypeId {
 }
 
 /// `tycon[args]` without skolems at variance `v`, not 0: its arguments approximated at the
-/// variances of its parameters; a type lambda alias given a wildcard at `v` 1 reduced as
+/// variances of its parameters, a wildcard's bounds at `v` (`Class[? <: x.CAP]`
+/// of `Class.asSubclass`); a type lambda alias given a wildcard at `v` 1 reduced as
 /// `Universe::wildcard_applied` does (dotty's `derivedAppliedType`, whose `appliedTo` reduces it);
 /// at `v` -1, where an invariant parameter's argument needs bounds, `Nothing & Any` for a type
 /// lambda and `Nothing & C[? …]` for a class (dotty's `range` of `Nothing` and those).
@@ -143,8 +152,9 @@ fn applied_deskolemized(u: &mut Universe, tycon: TypeId, args: TypeList, v: i8) 
     let mut ranged = false;
     for i in 0..n {
         let a = u.types_of(args)[i];
-        let m = deskolemized(u, a, variances.get(i).copied().unwrap_or(0) * v)?;
-        ranged |= m != a && matches!(u.ty(m), Type::Bounds(..));
+        let at = u.arg_variance(a, variances.get(i).copied().unwrap_or(0), v);
+        let m = deskolemized(u, a, at)?;
+        ranged |= u.bounds(a).is_none() && matches!(u.ty(m), Type::Bounds(..));
         mapped.push(m);
     }
 

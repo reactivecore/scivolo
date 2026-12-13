@@ -10,7 +10,6 @@ target/
 .DS_Store
 .scalino-build/
 spikes/*/work/
-spikes/*/corpus/
 *.dSYM/
 .claude/scheduled_tasks.lock
 .claude/settings.local.json

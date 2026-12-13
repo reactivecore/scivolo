@@ -2,7 +2,7 @@
 //! context of each inline call and searches implicit arguments for them.
 
 use super::deferred_errors::NotedText;
-use super::implicits::{summoned_expansion_failure_text, summoned_not_found_text};
+use super::implicits::{UNLISTED, summoned_expansion_failure_text, summoned_not_found_text};
 use super::{Refusal, SearchSite, Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
@@ -16,10 +16,6 @@ use syntax::ast::Span;
 use syntax::diag::{Pass, ReportedAt};
 use tasty::tags::{INLINE, MACRO};
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
-
-/// The text of a missing `summonInline` in the code of `typeChecks` that `typeCheckErrors` does
-/// not list.
-const UNLISTED: &str = "No given instance was found";
 
 impl Typer<'_> {
     /// `f` run on an inlining of this typer's trees and tables, the typer its host; with
@@ -277,10 +273,14 @@ impl Host for Typer<'_> {
         (self.diags.items.len(), self.late.expansions.len())
     }
 
+    fn repeat_errors(&mut self, (diags, expansions): (usize, usize)) {
+        self.diags.items.extend_from_within(diags..);
+        self.late.expansions.extend_from_within(expansions..);
+    }
+
     fn errors_since(&mut self, (diags, expansions): (usize, usize)) -> CheckedErrors {
-        let errors = self.diags.items[diags..].iter().filter(|d| d.level == syntax::diag::Level::Error);
+        let errors = self.diags.items.drain(diags..).filter(|d| d.level == syntax::diag::Level::Error);
         let errors = errors.count();
-        self.diags.items.truncate(diags);
         let reported = self.late.expansions.split_off(expansions).into_iter();
         let reported = reported.map(|e| CodeError { at: e.at, message: e.text, kind: ErrorKind::Typer });
         (reported.len() == errors).then(|| reported.collect())

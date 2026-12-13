@@ -14,12 +14,13 @@ use tasty::{Kind, Type, TypeId};
 
 /// Parts of a type's text that dotty's message shows otherwise: no Scala type, an anonymous
 /// class (`Object with B {...}`), a wildcard's Java `Object` bound (`? >: B`).
-const UNSHOWN: [&str; 5] = ["<notype", "<error", "<none", "$anon", "<: Object"];
+pub const UNSHOWN: [&str; 6] = ["<notype", "<error", "<none", "<TEMPLATE", "$anon", "<: Object"];
 
 impl Typer<'_> {
     /// Reports dotty's `TypeMismatch` for `tree` in `ctx`, whose type neither conforms to `pt`
     /// nor converts to it, with the note of a conversion not searched (`TooUnspecific`) and of a
-    /// match type that does not reduce; an error tree. `None`, a refusal, after a refusal that is
+    /// match type that does not reduce; an error tree, also, without a report, where an error
+    /// reported before is part of one of the types. `None`, a refusal, after a refusal that is
     /// no error's or bounds propagated too deeply, where the tree is synthetic, dotty may still
     /// conform or convert it (`mismatch_uncertain`), `pt` is a context function type, the found
     /// type holds open type variables, or, outside the code of `typeChecks`, dotty's message
@@ -28,6 +29,10 @@ impl Typer<'_> {
     pub fn type_mismatch(&mut self, tree: TNodeId, pt: TypeId, ctx: Ctx) -> Option<TNodeId> {
         let span = self.written_span(tree);
         let found = self.tpd.tpe(tree);
+        let parts = [self.type_parts(found), self.type_parts(pt)].concat();
+        if self.diags.has_errors() && parts.into_iter().any(|p| matches!(self.u.ty(p), Type::Error)) {
+            return Some(self.error_tree(span));
+        }
         let refused =
             self.unsupported.as_ref().is_some_and(|r| !r.is_error()) || self.constraint.is_exhausted();
         if refused || span.is_synthetic() || !span.exists() || self.mismatch_uncertain(tree, pt) {
@@ -60,8 +65,7 @@ impl Typer<'_> {
     /// Tells whether dotty may still type `tree`, which neither conforms to `pt` nor converts to
     /// it, with `pt`: it conforms to `pt` with the open type variables of `pt` approximated by
     /// wildcards, the typer decides the conformance with less than dotty
-    /// (`mismatch_beyond_typer`, `mismatch_doubtful`), a numeric constant converts, or a base
-    /// class inherits a class of `pt` twice.
+    /// (`mismatch_beyond_typer`, `mismatch_doubtful`), or a numeric constant converts.
     pub fn mismatch_uncertain(&mut self, tree: TNodeId, pt: TypeId) -> bool {
         let found = self.tpd.tpe(tree);
         if self.mismatch_beyond_typer(pt) {
@@ -77,10 +81,7 @@ impl Typer<'_> {
         if self.mismatch_doubtful(found, pt) {
             return true;
         }
-        let widened = self.u.widen(found);
-        let null_found = self.u.class_symbol(widened) == Some(self.u.defn().null);
-        let viewable = !null_found && self.u.stuck_case(pt).is_none();
-        viewable && (self.inherits_twice(widened, pt) || self.constant_converts(tree, found, pt))
+        self.u.stuck_case(pt).is_none() && self.constant_converts(tree, found, pt)
     }
 
     /// Determines the found and required types as dotty's message shows them, or as `show_user`

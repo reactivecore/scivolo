@@ -72,21 +72,13 @@ impl Cmp<'_> {
     }
 
     /// Adds to `out` each occurrence in `t`, at `variance`, of a capture of the legacy case
-    /// being matched, with its variance (dotty's `TypeAccumulator` variances, but for a wildcard
-    /// argument at that of its parameter, a lambda's bounds always contravariant, and references,
-    /// `this`, skolems, wildcard types and methods invariant).
+    /// being matched, with its variance (dotty's `TypeAccumulator` variances, but a lambda's bounds
+    /// always contravariant, and references, `this`, skolems, wildcard types and methods
+    /// invariant).
     pub fn capture_variances(&mut self, t: TypeId, variance: i8, out: &mut Vec<(usize, i8)>) {
         let Some(l) = &self.legacy else { return };
         match *self.u.ty(t) {
             Type::Var(v) => out.extend(l.index(v).map(|i| (i, variance))),
-            Type::Applied(tycon, args) => {
-                let args = self.u.types_of(args).to_vec();
-                let variances = self.u.tycon_variances(tycon, args.len());
-                self.capture_variances(tycon, variance, out);
-                for (a, v) in args.into_iter().zip(variances) {
-                    self.capture_variances(a, variance * v, out);
-                }
-            }
             Type::Bounds(lo, hi) if lo == hi => self.capture_variances(lo, 0, out),
             Type::Lambda { params, result, .. } => {
                 for (_, b) in self.u.params_of(params).to_vec() {

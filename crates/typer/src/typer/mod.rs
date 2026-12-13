@@ -32,7 +32,6 @@ mod base_completion;
 pub(crate) mod bean_properties;
 mod by_name_repeated;
 mod call_types;
-mod callee_sites;
 mod callee_types;
 mod cannot_be_accessed;
 pub(crate) mod capture_types;
@@ -49,10 +48,12 @@ mod class_parent;
 mod class_seen_types;
 mod classes;
 mod classes_on_self;
+mod closure_arity;
 mod closure_params;
 mod closure_trees;
 mod closures;
 mod completion_diags;
+mod conflicting_bounds;
 mod const_fold;
 pub(crate) mod const_ops;
 mod constants;
@@ -64,6 +65,7 @@ mod context_bounds;
 mod context_functions;
 mod control;
 mod copied_sums;
+mod cyclic_bounds;
 mod default_args;
 mod default_getter_companions;
 mod default_params;
@@ -169,12 +171,11 @@ mod member_matching;
 mod members;
 mod message_texts;
 mod migrations;
-mod mismatch_args;
-mod mismatch_context;
 mod mismatch_doubts;
 mod mismatch_gaps;
 mod mismatch_text;
 mod mismatch_views;
+mod missing_args;
 mod missing_types;
 mod named_args;
 mod named_tuple_from;
@@ -216,12 +217,12 @@ mod pattern_bounds;
 mod pattern_state;
 mod pattern_tpts;
 pub(crate) mod patterns;
-mod plain_trees;
 mod poly_context_bounds;
 mod poly_function_checks;
 mod poly_function_values;
 mod poly_functions;
 mod protos;
+mod proxy_access;
 mod pure_applies;
 mod purity;
 mod purity_warnings;
@@ -234,10 +235,12 @@ mod quote_tags;
 mod quote_type_bindings;
 mod reachability;
 mod realizable_members;
+mod reassignment;
 mod recorded_children;
 mod refined_lookups;
 mod refined_method_params;
 mod refined_projections;
+mod refined_self_names;
 mod refined_types;
 mod refined_vars;
 mod refinement_cores;
@@ -264,7 +267,6 @@ mod selected_vars;
 mod selves;
 mod sequence_args;
 mod settle;
-pub(crate) mod settled_params;
 mod shown_prefix;
 mod shown_types;
 mod signature_polymorphic;
@@ -307,6 +309,7 @@ mod tupling_maps;
 mod type_applications;
 pub(crate) mod type_apply;
 mod type_arg_bounds;
+mod type_arg_instantiation;
 mod type_args;
 mod type_args_determinable;
 mod type_arity;
@@ -330,7 +333,6 @@ mod unknown_params;
 mod unrelated_tests;
 mod unresolved_terms;
 mod unsafe_nulls;
-mod unsupplied_implicits;
 mod untupled;
 mod valid_infix;
 mod varargs;
@@ -346,7 +348,6 @@ mod wildcard_aliases;
 mod wildcard_members;
 mod wildcard_param_bounds;
 mod wildcard_result;
-mod written_calls;
 mod zonk;
 mod zonk_trees;
 
@@ -426,8 +427,6 @@ pub struct Typer<'a> {
     /// The term member each qualifier being typed is selected for, and what is expected of the
     /// member (dotty's `SelectionProto`).
     pub selected_members: FxHashMap<NodeId, (syntax::names::Name, Pt)>,
-    /// The tree each term selection's qualifier was last typed to, without a view.
-    pub typed_qualifiers: FxHashMap<NodeId, TNodeId>,
     /// The selections whose qualifier view is tried after their call fails.
     pub late_views: late_views::LateViews,
     /// The qualifiers being typed for a call of their member, innermost last.
@@ -593,7 +592,6 @@ impl<'a> Typer<'a> {
             extension_receivers: Default::default(),
             preset_refs: FxHashMap::default(),
             selected_members: FxHashMap::default(),
-            typed_qualifiers: FxHashMap::default(),
             late_views: Default::default(),
             selection_protos: Vec::new(),
             news: Default::default(),
@@ -652,6 +650,8 @@ impl<'a> Typer<'a> {
         if self.depth >= MAX_DEPTH {
             return self.unsupported(id, "nesting too deep");
         }
+        let outer_cycle = self.syms.cycle.take();
+        let outer_naming = self.syms.naming.replace(id);
         self.depth += 1;
         let capture = self.unadapted_capture(id);
         self.type_uniques(id);
@@ -708,6 +708,10 @@ impl<'a> Typer<'a> {
         self.u.set_null_mode(outer_nulls);
         self.constraint.set_nesting(outer_nesting);
         self.depth -= 1;
-        adapted
+        self.syms.naming = outer_naming;
+        match std::mem::replace(&mut self.syms.cycle, outer_cycle) {
+            Some(cyclic) => self.cyclic_reference_tree(id, cyclic, ctx),
+            None => adapted,
+        }
     }
 }

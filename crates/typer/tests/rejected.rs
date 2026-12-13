@@ -62,8 +62,9 @@ fn typed_unit(text: &str, mut units: Units) -> Option<Result<typer::Typed, Fallb
 
 /// The plain text of a final `adaptation` refusal reported as dotty's E007.
 const PLAIN_MISMATCH: &str = "Found type does not conform to the required type";
-/// The plain text of a final `no implicit argument` refusal reported as dotty's E172.
-const PLAIN_MISSING_GIVEN: &str = "No given instance of the required type was found";
+/// The text of a missing `Sc[U]` whose failed candidates are not shown.
+const NO_SC: &str =
+    "No given instance of type Sc[U] was found for parameter x of method summon in object Predef";
 
 /// Checks that each of `rejected`, a program and a part of its error, fails with that error and
 /// that each of `accepted` is typed.
@@ -80,6 +81,278 @@ fn check(rejected: &[(&str, &str)], accepted: &[&str]) {
     }
 }
 
+/// Checks that each program fails with exactly its errors, each a code, 0 for none, and the text
+/// at whose first occurrence dotty reports it.
+fn check_codes(rejected: &[(&str, &[(u16, &str)])]) {
+    if universe().is_none() {
+        return;
+    }
+    for (text, errors) in rejected {
+        let expected: Vec<_> =
+            errors.iter().map(|&(code, at)| (Some(code).filter(|&c| c > 0), text.find(at))).collect();
+        assert_eq!(error_codes(text), expected, "{text}");
+    }
+}
+
+/// A function parameter without a type that neither the expected type nor the body gives is E081,
+/// a function of another number of parameters than expected E086, and one untupled from a by-name
+/// tuple an error at each parameter.
+#[test]
+fn function_parameters_without_a_type() {
+    check_codes(&[
+        ("val f = x => x\n", &[(81, "x =>")]),
+        ("def k(x: Int) = x\nval f = k(y => y)\n", &[(81, "y =>")]),
+        ("def f: (Int => Int) | (Int => String) = x => ???\n", &[(81, "x =>")]),
+        ("trait F { def apply(a: Int)(using Int): Int }\nval f: F = a => 1\n", &[(81, "a =>")]),
+        ("val f = { case 1 => 2 }\n", &[(81, "case")]),
+        ("val f: Int => Int = (x, y) => x\n", &[(86, "=> x\n")]),
+        ("val f = List((1, 2)).map((x, y, z) => x)\n", &[(86, "=> x)")]),
+        ("val f: (a: Int, b: Int) => Int = x => 1\n", &[(86, "=> 1")]),
+        ("def k(f: (=> (Int, Int)) => Int) = 1\nval a = k((x, y) => x)\n", &[(0, "x, y"), (0, "y) =>")]),
+    ]);
+    check(
+        &[],
+        &["def ov(f: Int => Int): Int = 1\ndef ov(f: (Int, Int) => Int): Int = 2\n\
+           def ow(x: Int, f: Int => String): Int = 1\ndef ow(x: Int, f: (Int, String) => String): Int = 2\n\
+           extension (n: Int) def each(f: Int => Int): Int = f(n)\n\
+           extension (n: Int) def each(f: (Int, Int) => Int): Int = f(n, n)\n\
+           val a = ov(x => x) + ov((x, y) => x) + ov(_ + _) + ow(1, _.toString) + ow(1, (a, b) => b)\n\
+           val b = 1.each(x => x) + 1.each((x, y) => x + y) + List((1, 2)).map((a, b) => a + b).head\n\
+           val c: (Int => Int) | Null = x => x\ndef neg(n: Int) = -n\nval d = x => neg(x)\nval e: ((Int, Int)) => Int = (x, y) => x\n"],
+    );
+}
+
+/// Function parameters without a type that dotty infers and the typer does not are refused, not an
+/// error: from the method the body applies, in a block passed to an overloaded method, and of a
+/// tuple that a match type gives.
+#[test]
+fn function_parameters_dotty_infers_are_refused() {
+    if universe().is_none() {
+        return;
+    }
+    for text in [
+        "val f = [R] => () => [A] => (a: A => R, b: A) => a(b)\nval x = f[Int]()(_, 3)\n",
+        "val s = collection.immutable.SortedSet.empty[String]\n\
+         val a = s.collect { val n = 0; { case m => m } }\n",
+        "def foo[T <: Tuple : Tuple.IsMappedBy[Option]](t: T)(f: Tuple.InverseMap[T, Option] => Int) = null\n\
+         val y = foo(Option(1), Option(2), Option(3))(_ + _ + _)\n",
+    ] {
+        assert_eq!(outcome(text), Err("unsupported function parameter without a type".to_owned()), "{text}");
+    }
+}
+
+/// A type argument of another kind than its parameter is an error: E056 for a type constructor
+/// without arguments, E141 for one to a simple type parameter, E057 for a class to a higher-kinded
+/// one, without a code in a type.
+#[test]
+fn type_arguments_of_another_kind() {
+    check_codes(&[
+        ("def f[A]: Int = 1\nval a = f[List]\n", &[(141, "List")]),
+        (
+            "import scala.language.experimental.namedTypeArguments\ndef f[A, B](b: B): B = b\n\
+             def g = f[A = List](1)\n",
+            &[(141, "List")],
+        ),
+        ("def f[F[_]]: Int = 1\nval a = f[Int]\n", &[(57, "Int]")]),
+        ("class H[F[_]]\ndef a: H[Int] = ???\n", &[(0, "Int]")]),
+        ("class H[F[_]]\ndef a: H[Map] = ???\n", &[(0, "Map]")]),
+        ("def a: List = ???\n", &[(56, "List")]),
+        ("def a(x: => List): Any = 1\n", &[(56, "=> List")]),
+    ]);
+    check(
+        &[],
+        &["trait Fu[F[_]]\ngiven Fu[List]()\ngiven fe: [E] => Fu[[X] =>> Either[E, X]]()\n\
+           trait K[T <: AnyKind]\ngiven kl: K[List]()\ngiven ki: K[Int]()\n\
+           def kind[T <: AnyKind](using K[T]): Int = 1\ndef hk[F[_]: Fu]: Int = 1\ndef no[F[_]]: Int = 2\n\
+           type Id[X] = X\ntype Const[A] = [B] =>> A\nclass Fix[F[_]](val x: F[Int])\n\
+           val a = kind[List] + kind[Int] + hk[List] + hk[[X] =>> Either[Int, X]] + no[Nothing] + no[Const[Int]]\n\
+           val b = Fix[Id](3).x\n"],
+    );
+}
+
+/// A type application of another number of arguments than the method or type has parameters is
+/// E023, of a type without parameters E053, of a method without parameters an error without code.
+#[test]
+fn wrong_number_of_type_arguments() {
+    check_codes(&[
+        ("def f[X, Y](x: X, y: Y) = x\nval a = f[Int](1, 2)\n", &[(23, "[Int]")]),
+        ("def f[X](x: X) = x\nval a = f[Int, List[Int]](1)\n", &[(23, "[Int")]),
+        ("def g(x: Int) = x\nval a = g[Int](1)\n", &[(0, "[Int]")]),
+        ("type T = List[Int]\ndef a: T[List[Int]] = ???\n", &[(53, "T[List")]),
+        ("trait C { type T; def a: T[Int] }\n", &[(53, "T[Int]")]),
+        ("def a: Map[List[Int]] = ???\n", &[(23, "Map[")]),
+    ]);
+    check(
+        &[],
+        &["class App { def apply[T](x: T): T = x }\nval app = new App\ndef mk[T]: App = app\n\
+           def ov[A](a: A): Int = 1\ndef ov[A, B](a: A, b: B): Int = 2\ndef c[T](using T): App = app\ngiven Int = 1\n\
+           val a = app[Int](3) + mk[Int](4) + ov[Int](1) + ov[Int, Int](1, 2) + c[Int](5)\n"],
+    );
+}
+
+/// A comparison of values without a `CanEqual` is E172, also of classes of the unit and under
+/// strict equality.
+#[test]
+fn comparisons_of_unrelated_types() {
+    check_codes(&[
+        ("class A\nclass B\nval a = new A\nval b = a == 1\n", &[(172, "a == 1")]),
+        ("case class A(i: Int) derives CanEqual\nval a = A(1)\nval b = a == \"\"\n", &[(172, "a == \"")]),
+        (
+            "import scala.language.strictEquality\nclass A\nval a = new A\nval b = a != a\n",
+            &[(172, "a != a")],
+        ),
+        (
+            "case class A(i: Int) derives CanEqual\ndef f(x: A) = x match { case None => 1 }\n",
+            &[(172, "None")],
+        ),
+    ]);
+    check(
+        &[],
+        &[
+            "case class A(i: Int) derives CanEqual\nclass E1\nclass E2\ngiven CanEqual[E1, E2] = CanEqual.derived\n\
+           enum Col { case R, G }\ndef cmp[T](x: T, y: Any): Boolean = x == y\n\
+           def m(x: Any) = x match { case 1 => 1; case \"a\" => 2; case Nil => 3; case Col.R => 4; case _ => 5 }\n\
+           val a = List(A(1) == A(1), new E1 == new E2, Col.R == Col.G, cmp(1, \"a\"), 1 == 1L, 'a' == 97, \
+           (1: Any) == \"a\", null == \"a\", \"a\" == null, Some(1) == None, List(1) == Vector(1), A(1) != null)\n",
+            "import scala.language.strictEquality\nimport scala.language.experimental.strictEqualityPatternMatching\n\
+           sealed trait F[A]\nobject F { object B extends F[Int] }\nenum E { case X, Y }\n\
+           def a[A](x: F[A]) = x match { case F.B => 1 }\ndef b(x: E) = x match { case E.X => 1; case E.Y => 2 }\n",
+        ],
+    );
+}
+
+/// A method of an empty clause without its arguments is E100, one of parameters E178 against a
+/// singleton type and in statement position.
+#[test]
+fn methods_without_their_arguments() {
+    check_codes(&[
+        ("object O\ndef f(x: Int): O.type = O\nval a: O.type = f\n", &[(178, "f\n")]),
+        ("def f(x: Int) = x\ndef g = { f; 2 }\n", &[(178, "f; 2")]),
+        ("def f(): Int = 1\nval a: Int = f\n", &[(100, "f\n")]),
+        ("def f() = 1\ndef g = { f; 2 }\n", &[(100, "f; 2")]),
+    ]);
+    check(
+        &[],
+        &["class J extends java.util.ArrayList[Int] { override def size() = 3 }\n\
+           trait P { def f: Int = 1 }\ntrait Q { def g(): Int = 2; def h(n: Int): Int = n }\n\
+           class PQ extends P, Q\ndef vs(xs: Int*): Int = xs.sum\n\
+           def c0(f: () => Int): Int = f()\ndef c1(f: Int => Int): Int = f(1)\ndef cs(f: Seq[Int] => Int): Int = f(Nil)\n\
+           def ov(f: Int => Int): Int = 1\ndef ov(s: String): Int = 2\nval pq: P & Q = new PQ\n\
+           val a = new J().size + \"a\".length + pq.f + pq.g() + c0(pq.g) + c1(pq.h) + cs(vs) + ov(pq.h) + ov(\"a\")\n"],
+    );
+}
+
+/// A member that is not accessible is E173, the constructor proxies of an inaccessible class with
+/// a public companion E050.
+#[test]
+fn inaccessible_members() {
+    check_codes(&[
+        ("class C { private val x = 1 }\nval a = new C().x\n", &[(173, "x\n")]),
+        ("class C { protected def x = 1 }\nclass D { def a(c: C) = c.x }\n", &[(173, "x }\n")]),
+        ("object O { private[O] class C(i: Int) }\nval a = O.C(1)\n", &[(173, "C(1")]),
+        (
+            "class E { protected class V(i: Int); object V }\nclass T extends E { val a = V(27) }\n",
+            &[(50, "V(27)")],
+        ),
+        ("object O { private[O] class C(i: Int); object C }\nval a = O.C(1)\n", &[(50, "C(1")]),
+        ("object O { private def apply(i: Int) = i }\nval a = O(1)\n", &[(50, "O(1)")]),
+        ("object O { class C private[O] (i: Int) }\nclass D extends O.C(1)\n", &[(173, "O.C(1)")]),
+    ]);
+    check(
+        &[],
+        &["class P protected (val n: Int) { protected class In(val k: Int); protected def s = n }\n\
+           class Sub extends P(4) { def in = new In(s).k + In(2).k; class In2 extends In(5) }\n\
+           object O { private[O] class C(val i: Int); object C { def one = C(1).i }; def two = C(2).i }\n\
+           class E { protected class V(val i: Int) { def w = V(3).i }; object V { def one = V(1).i } }\n\
+           case class S private (n: Int)\nobject S { def apply(s: String): S = new S(s.length); def two = S(2) }\n\
+           val a = (new Sub).in + O.C.one + O.two + S(\"abc\").n\n"],
+    );
+}
+
+/// An assignment to a value or method without a setter is E052.
+#[test]
+fn assignments_to_values() {
+    check_codes(&[
+        ("def f = { val x = 1; x = 2 }\n", &[(52, "= 2 }")]),
+        ("class C { val x = 1 }\ndef f(c: C) = c.x = 2\n", &[(52, "= 2\n")]),
+        ("def f(x: Int) = { x = 2 }\n", &[(52, "= 2 }")]),
+        ("object O\ndef f = { O = 2 }\n", &[(52, "= 2 }")]),
+    ]);
+    check(
+        &[],
+        &[
+            "import scala.language.dynamics\nclass S { private var v = 0; def x: Int = v; def x_=(n: Int): Unit = v = n; var y = 1 }\n\
+           class D extends Dynamic { def selectDynamic(n: String): Int = 1; def updateDynamic(n: String)(v: Int): Unit = () }\n\
+           case class Ce(var c: Int)\nextension (c: Ce) { def tw: Int = c.c; def tw_=(n: Int): Unit = c.c = n }\n\
+           def f(s: S, d: D, c: Ce, a: Array[Int]) = { s.x = 5; s.x += 2; s.y = 7; d.foo = 3; c.tw = 8; c.c += 1; a(0) = 9; a(1) += 1 }\n",
+        ],
+    );
+}
+
+/// The application of a value without `apply` is E050, also without arguments and of an applied
+/// method.
+#[test]
+fn applications_of_values() {
+    check_codes(&[
+        ("object O\nval a = O()\n", &[(50, "O()")]),
+        ("class B\nlazy val b = new B\nval a = b(1)\n", &[(50, "b(1)")]),
+        ("class B\ndef g(x: Int) = new B\nval a = g(1)(2)\n", &[(50, "(1)(2)")]),
+        ("class B\nval a = (new B)(1)\n", &[(50, "new B)(1)")]),
+    ]);
+    check(
+        &[],
+        &[
+            "class App { def apply[T](x: T): T = x }\nval app = new App\nclass N(val k: Int)\n\
+           extension (n: N) def apply(m: Int): Int = n.k + m\n\
+           def rf: { def apply(c: Int): Int } = new Selectable { def apply(c: Int): Int = c }\n\
+           def cur(a: Int)(b: Int): Int = a + b\ndef fn(a: Int): Int => Int = a + _\n\
+           val a = app(5) + (new N(1))(2) + cur(1)(2) + fn(1)(2) + List(1, 2)(1) + Map(1 -> 2)(1)\n",
+            "class J\ngiven Conversion[J, Int => Int] = _ => _ + 1\nval j = new J\nval a = j(3) + \"abc\"(1)\n",
+            "case class F(value: Int => Int)\nobject F { given Conversion[F, Int => Int] = _.value }\n\
+           val f = F(_ + 1)\nval a = f(2)\n",
+        ],
+    );
+}
+
+/// An extension method `apply` in scope that does not take the applied value leaves it to a view,
+/// an extension method in its implicit scope or `applyDynamic`.
+#[test]
+fn applications_beside_an_unrelated_extension_apply() {
+    let unrelated = "import scala.language.dynamics\nclass N(val k: Int)\n\
+         extension (n: N) def apply(m: Int): Int = n.k + m\n";
+    let accepted = [
+        "class J\ngiven Conversion[J, Int => Int] = _ => _ + 1\nval j = new J\nval a = j(3)\n",
+        "val a: Char = \"abc\"(1)\nval b = new N(1)(2)\n",
+        "class O(val s: String)\nobject O { extension (o: O) def apply(i: Int): Int = i }\nval a = (new O(\"a\"))(1)\n",
+        "class D extends Dynamic { def applyDynamic(n: String)(a: Int*): Int = a.sum }\nval a = (new D)(1, 2)\n",
+    ]
+    .map(|text| format!("{unrelated}{text}"));
+    check(&[], &accepted.each_ref().map(String::as_str));
+    check_codes(&[(
+        "class N\nclass J\nextension (n: N) def apply(m: Int): Int = m\nval a = (new N)(\"a\")\n",
+        &[(7, "\"a\"")],
+    )]);
+}
+
+/// An extension method in scope named as an inaccessible member, but not taking its qualifier,
+/// leaves the selection to `selectDynamic` or a view, else it is E173.
+#[test]
+fn inaccessible_members_beside_an_unrelated_extension() {
+    let unrelated = "import scala.language.dynamics\nclass N\nextension (n: N) def m: Int = 1\n";
+    let accepted = [
+        "class D extends Dynamic { private val m = 1; def selectDynamic(s: String): String = s }\n\
+         val a: String = (new D).m\nval b = (new D).m\n",
+        "class P { private val m = 1 }\nclass Q { def m: String = \"\" }\n\
+         given Conversion[P, Q] = _ => new Q\nval a = (new P).m\nval b: String = (new P).m\n",
+    ]
+    .map(|text| format!("{unrelated}{text}"));
+    check(&[], &accepted.each_ref().map(String::as_str));
+    check_codes(&[(
+        "class N\nclass P { private val m = 1 }\nextension (n: N) def m: Int = 1\nval a = (new P).m\n",
+        &[(173, "m\n")],
+    )]);
+}
+
 /// Each error of a method body is reported where it is found, as dotty reports E171 at 4:5 and
 /// 5:5 for both calls `f()`, not only the first.
 #[test]
@@ -91,6 +364,122 @@ fn every_error_of_a_body_is_reported() {
     let Some(Err(Fallback::Errors(d))) = typed(text) else { panic!("{text}: not rejected") };
     let errors: Vec<_> = d.unique().iter().map(|d| (d.id.map(|i| i.code.number()), d.offset)).collect();
     assert_eq!(errors, [(Some(171), Some(56)), (Some(171), Some(64))]);
+}
+
+/// A mismatch in a GADT case (E007 at both cases), a missing given whose failed candidate is not
+/// shown followed by a mismatch (E172, E007), and members of types that are no class types (E008)
+/// or `Nothing` (E007 at the qualifier) are reported, not refused.
+#[test]
+fn mismatches_in_cases_missing_givens_and_members_of_any_type_are_errors() {
+    if universe().is_none() {
+        return;
+    }
+    let gadt = "enum E[T]:\n  case I extends E[Int]\n  case S extends E[String]\n\
+                def f[T](e: E[T]): T = e match\n  case E.I => \"a\"\n  case E.S => \"b\"\n";
+    assert_eq!(error_codes(gadt), [(Some(7), gadt.find("\"a\""))]);
+
+    let given = "trait Bar\ntrait Baz\ntrait Sc[T]\nobject Sc {\n  given b[T](using Baz, Bar): Sc[T] = ???\n}\n\
+                 object M {\n  val m = summon[Sc[String]]\n  val n: Int = \"\"\n}\n";
+    let end = given.find("ring]]").map(|i| i + 6);
+    assert_eq!(error_codes(given), [(Some(172), end), (Some(7), given.find("\"\""))]);
+
+    for (tpe, code, at) in [
+        ("Int | String", 8, 2),
+        ("(Int, Int)", 8, 2),
+        ("(foo: Int, b: String) & (b: String, foo: Int)", 8, 2),
+        ("scala.reflect.Selectable", 8, 2),
+        ("Nothing", 7, 0),
+    ] {
+        let text = format!("def f(x: {tpe}) = x.foo\n");
+        let found = text.find("x.foo").map(|i| i + at);
+        assert_eq!(error_codes(&text), [(Some(code), found)], "{text}");
+    }
+}
+
+/// An operation of `compiletime.ops` the typer does not evaluate is refused, not reported as an
+/// error, where dotty accepts the program; a member only the bound of an applied opaque type
+/// declares is found.
+#[test]
+fn types_the_typer_does_not_evaluate_are_refused() {
+    let opaque = "object O:\n  opaque type P[S] <: S = S\n  object P:\n    \
+                  implicit class Sel[S](private val f: P[S]) extends Selectable:\n      \
+                  def applyDynamic(name: String)(): Any = 1\n\
+                  def f(p: O.P[AnyRef { def boom(): Int }]) = p.boom()\n";
+    let mult = "import scala.compiletime.ops.int.*\nobject T:\n  val a: Int = 5\n  \
+                def mult(x: Int, y: Int): x.type * y.type = (x * y).asInstanceOf\n  \
+                val b: a.type * a.type * a.type = mult(mult(a, a), a)\n";
+    check(&[(mult, "unsupported adaptation dotty may make")], &[opaque]);
+}
+
+/// A mismatch with a match type whose cases apply its alias twice each is decided without expanding
+/// them (dotty's `i19445.scala` of `tests/neg`).
+#[test]
+fn mismatches_with_recursive_match_types() {
+    let text = "trait Foo:\n  case class Bar[A](value: A)\nobject FooBar extends Foo\nobject BarFoo extends Foo\n\
+                object Test:\n  type U[Xs] = Xs match\n    case EmptyTuple => Xs\n    case x *: xs => U[x] *: U[xs]\n    \
+                case BarFoo.Bar[x] => U[x]\n  val x: Int = ??? : U[FooBar.Bar[Int]]\n";
+    check(&[(text, "unsupported match type that may reduce")], &[]);
+}
+
+/// `using` arguments for some parameters only do not select an overloaded alternative (E134), as
+/// those for all, or all without a default, do.
+#[test]
+fn overloads_take_using_arguments_for_every_parameter() {
+    let call = |clause: &str, args: &str| {
+        format!(
+            "object O:\n  def g({clause}): String = j * i\n  def g(x: Boolean): String = \"b\"\n\
+             def f(using Int) = O.g(using {args})\n"
+        )
+    };
+    let no_size = "no alternative with that many arguments";
+    check(
+        &[
+            (&call("using i: Int, j: String", "j = \"a\""), no_size),
+            (&call("implicit i: Int, j: String", "j = \"a\""), no_size),
+        ],
+        &[
+            &call("using i: Int, j: String", "1, \"a\""),
+            &call("implicit i: Int, j: String", "1, \"a\""),
+            &call("implicit i: Int, j: String = \"d\"", "1"),
+        ],
+    );
+}
+
+/// `ToString`, `IsConst`, `==` and `!=` of `compiletime.ops.any` fold on constants, `IsConst` also
+/// on class types, and stay for a type parameter.
+#[test]
+fn operations_of_ops_any_fold() {
+    let any = |text: &str| format!("import scala.compiletime.ops.any.*\n{text}\n");
+    check(
+        &[
+            (&any("val a: ToString[1] = \"2\""), "Required: (\"1\" : String)"),
+            (&any("val a: IsConst[Int] = true"), "Required: (false : Boolean)"),
+            (&any("def f[T]: IsConst[T] = true"), ""),
+        ],
+        &[
+            &any("val a: ToString[1] = \"1\""),
+            &any("val a: ToString[1L] = \"1\""),
+            &any("val a: IsConst[1] = true"),
+            &any("val a = summon[IsConst[1] =:= true]"),
+            &any("val a = summon[IsConst[Int] =:= false]"),
+            &any("type E[A, B] = A == B\nval a: E[\"a\", \"a\"] = true"),
+        ],
+    );
+}
+
+/// `NamedTuple.From[f.type]` is the fields of the case class of a local value `f`, and stays for a
+/// parameter `f` (E007).
+#[test]
+fn named_tuples_from_a_value_of_a_case_class() {
+    let from = |f: &str, body: &str| {
+        format!(
+            "import NamedTuple.From\ncase class Foo[+T](elem: T)\ntrait Base[M[_]]:\n  \
+             def dep(foo: Foo[Any]): M[foo.type]\ndef run(b: Base[From]{f}): Any =\n  {body}\
+             val nt: (elem: Int) = b.dep(f)\n  nt\n"
+        )
+    };
+    let value = from("", "val f: Foo[Int] = Foo(elem = 1)\n  ");
+    check(&[(&from(", f: Foo[Int]", ""), PLAIN_MISMATCH)], &[&value]);
 }
 
 /// The codes and offsets of the errors of `text`, which typing rejects.
@@ -332,6 +721,40 @@ object B { export A.M.k }\n"],
     );
 }
 
+/// The alias `[X] =>> Array[X]` is no member `G[+X]`, `[X] =>> List[X]` is.
+#[test]
+fn refinement_members_conform_by_the_variances_they_declare() {
+    check(
+        &[(
+            "object O { def v: { type G[+X] <: Any } = new { type G[X] = Array[X] } }\n",
+            "does not conform to the required type",
+        )],
+        &["object O {
+  def w: { type G[+X] <: Seq[X] } = new { type G[X] = List[X] }
+  def c: { type G[-X] <: X => Any } = new { type G[-X] = X => Any }
+}\n"],
+    );
+}
+
+/// The refinements of both sides of an intersection conform together to one refinement.
+#[test]
+fn an_intersection_s_refinements_conform_together() {
+    let program = |result: &str| {
+        format!(
+            "trait R {{ type T; def w: AnyRef }}\nobject O {{\n  \
+             def f(x: R {{ type T <: String; def w: List[Any] }} & R {{ type T <: Seq[Int]; def w: Seq[Int] }}): \
+             R {{ {result} }} = x\n}}\n"
+        )
+    };
+    check(
+        &[
+            (&program("type T <: String & List[Int]"), "Required: R{type T <: String & List[Int]}"),
+            (&program("def w: Vector[Any]"), "Required: R{def w: Vector[Any]}"),
+        ],
+        &[&program("type T <: String & Seq[Int]; def w: List[Any] & Seq[Int]")],
+    );
+}
+
 #[test]
 fn pattern_bounds_map_wildcard_arguments_at_the_outer_variance() {
     check(
@@ -344,7 +767,7 @@ trait T3[A <: Con[? >: B], B]:
 def f(x: Any, y: T3[?, ?]): String = x match
   case x: T3[a, b] => x.a.take(y.b)
   case _ => \"none\"\n",
-            "adaptation",
+            "Found:    y.B\nRequired: X",
         )],
         &["class Box[X](val x: X)
 trait W[A <: Box[? <: B], B <: Box[Int]]:
@@ -365,7 +788,7 @@ final case class CC[T](v: T) extends Contra[T]
 def get(x: Contra[? <: String]): String = x match
   case c: CC[t] => c.v
   case _ => \"\"\n",
-                "adaptation",
+                "Found:    (c.v : t)\nRequired: String",
             ),
             (
                 "def nested[K](m: java.util.Map[? <: java.util.List[? <: K], ?]): K = m match
@@ -412,7 +835,7 @@ trait W[V <: CharSequence] extends R[V]\n";
   case t: W[v] => summon[ClassTag[v]].toString
   case _ => \"\"\n"
     );
-    check(&[(&declared, PLAIN_MISSING_GIVEN)], &[&unbounded, &same]);
+    check(&[(&declared, "No given instance of type reflect.ClassTag[v] was found")], &[&unbounded, &same]);
 }
 
 #[test]
@@ -628,7 +1051,7 @@ trait XProducer extends Producer[X] { def produce = new X(null) }\n",
 
 #[test]
 fn forwarders_and_members_of_any_clashing_after_erasure() {
-    let defined = "name clash between defined and inherited member";
+    let defined = "Name clash between defined and inherited member";
     check(
         &[
             (
@@ -663,8 +1086,8 @@ class Foo { final def foo(x: Int, @unroll y: Int = 0) = x + y; def foo(x: String
 }
 
 #[test]
-fn inherited_methods_clashing_after_erasure_are_refused() {
-    let clash = "name clash between inherited members";
+fn inherited_methods_clashing_after_erasure_are_reported() {
+    let clash = "Name clash between inherited members";
     check(
         &[
             (
@@ -691,7 +1114,7 @@ fn inherited_methods_clashing_after_erasure_are_refused() {
 
 #[test]
 fn methods_clashing_after_erasure_with_java_generic_members() {
-    let clash = "name clash between defined and inherited member";
+    let clash = "Name clash between defined and inherited member";
     check(
         &[
             (
@@ -2139,7 +2562,7 @@ fn function_arguments_of_another_arity_using_their_parameters_are_not_retried_on
     check(
         &[(
             &format!("{zip3}.map(x => x match {{ case (x, y, z) => x + y + z }})\n"),
-            "unsupported function parameter without a type",
+            "Wrong number of parameters, expected: 3",
         )],
         &[&format!("{zip3}.map(x => 1)\n"), &format!("{zip3}.map((x: (Int, Int, Int)) => x._1)\n")],
     );
@@ -2154,7 +2577,7 @@ object Query {
 }
 val two = new Query[(Int, String)] {}
 def f: String = two.map";
-    let refused = "unsupported function parameter without a type";
+    let refused = "Wrong number of parameters, expected: 1";
     check(
         &[
             (&format!("{query}((a, b) => {{ val c = a; c.name }})\n"), refused),
@@ -2965,9 +3388,9 @@ fn mirrors_the_compiler_fails_to_synthesize_are_e172_errors() {
 }
 
 #[test]
-fn implicit_arguments_a_library_object_may_supply_are_plain_e172_errors() {
+fn implicit_arguments_a_library_object_may_supply_are_e172_errors() {
     let suggested = "object T {\n  def f(using ec: scala.concurrent.ExecutionContext) = ec\n  val a = f\n}\n";
-    check(&[(suggested, PLAIN_MISSING_GIVEN)], &[]);
+    check(&[(suggested, "Cannot find an implicit ExecutionContext. You might add")], &[]);
 }
 
 #[test]
@@ -4216,7 +4639,7 @@ fn a_later_implicit_parameter_of_a_named_type_is_not_shown_as_a_dummy() {
     );
     let applied_msg =
         "Sc.b[U](/* missing */summon[Baz], ???)\n\nBut no implicit values were found that match type Baz.";
-    check(&[(&sole, PLAIN_MISSING_GIVEN), (&several, PLAIN_MISSING_GIVEN), (&applied, applied_msg)], &[]);
+    check(&[(&sole, NO_SC), (&several, NO_SC), (&applied, applied_msg)], &[]);
 }
 
 #[test]
@@ -4227,7 +4650,7 @@ fn equally_large_failures_are_found_in_declaration_order_of_up_to_four_implicit_
     let others = "  given i1: Sc[Int] = ???\n  given i2: Sc[Long] = ???\n  given i3: Sc[Short] = ???\n";
     let more = format!("{defs}object Sc {{\n{others}{givens}}}\nobject M {{ val m = summon[Sc[U]] }}\n");
     let zeta = "Sc.zeta(/* missing */summon[Bar])\n\nBut no implicit values were found that match type Bar.";
-    check(&[(&four, zeta), (&more, PLAIN_MISSING_GIVEN)], &[]);
+    check(&[(&four, zeta), (&more, NO_SC)], &[]);
 }
 
 #[test]
@@ -4364,6 +4787,92 @@ fn structural_parameters_of_abstract_types_through_a_bound() {
            trait C { type A <: AnyRef { def put(x: Int): Int } }\n\
            object O { def f(c: C)(a: c.A) = a.put(1) }"],
     );
+}
+
+#[test]
+fn structural_members_of_a_type_bounded_by_itself() {
+    check(
+        &[(
+            "type Semi[A] = A & { def combine(a: A): A }\n\
+             def all[A <: Semi[A]](i: A, l: List[A]): A = l.foldLeft(i)(_.combine(_))",
+            "",
+        )],
+        &[],
+    );
+}
+
+/// dotty overflows its stack on each rejected program, reported or as a crash.
+#[test]
+fn types_bounded_by_themselves_through_an_alias_exceed_the_recursion_limit() {
+    let rejected = [
+        "type Semi[A] = A & { type R; def r: Int }\ndef f[A <: Semi[A]](x: A): x.R = ???\n",
+        "import scala.reflect.Selectable.reflectiveSelectable\ntype Sem[A] = A & { def size: Int }\n\
+         def f[A <: Sem[A]](i: A): Int = i.size\n",
+        "type Sem[A] = A & Comparable[A]\ndef f[A <: Sem[A]]: Int = 1\n",
+        "type Sem[A] = A & { def size: Int }\nclass K[A <: Sem[A]]\n",
+        "type Sem[A] = A | String\ndef f[A <: Sem[A]](x: A): Any = x\n",
+        "type Id[A] = A\ndef f[A <: Id[A]](x: A): Any = x\n",
+        "type Sem[A] = A & Comparable[String]\ndef f[A <: Sem[B], B <: Sem[A]](x: A): Any = x\n",
+        "type Sem[A] = A & Comparable[String]\ntrait T { type A <: Sem[A]; def a: A }\n",
+    ];
+    let accepted = [
+        "type Cmp[A] = Comparable[A] & { def hashCode(): Int }\ndef f[A <: Cmp[A]](x: A): Int = x.compareTo(x)\n",
+        "type Or[A] = List[A] | Comparable[A]\ndef f[A <: Or[A]](x: A): Any = x\n",
+        "type Two[A, B] = A & Comparable[B]\ndef f[B, A <: Two[B, A]](x: A): Int = x.compareTo(x)\n",
+        "type Sem[A] = A & Comparable[A]\ndef f[A <: List[? <: Sem[A]]](x: A): Any = x\n",
+    ];
+    check(&rejected.map(|t| (t, "Recursion limit exceeded")), &accepted);
+}
+
+#[test]
+fn objects_and_anonymous_classes_not_conforming_to_a_refined_parent_self_type_are_e058_errors() {
+    let lib = "trait Env { type Q }\ntrait S8 { self: Env { def extra: Int } => }\n";
+    let error = "does not conform to self type Env{def extra: Int}\nof parent trait S8";
+    let rejected = [
+        "object O extends Env, S8 { type Q = Int }\n",
+        "object O extends Env, S8 { type Q = Int; def extra = \"a\" }\n",
+        "class C extends Env, S8 { type Q = Int; def extra(i: Int) = 1 }\n",
+        "def f = new Env with S8 { type Q = Int; def extra = \"a\" }\n",
+        "def f = { object O extends Env, S8 { type Q = Int }; O }\n",
+    ]
+    .map(|t| format!("{lib}{t}"));
+    check(&rejected.each_ref().map(|t| (t.as_str(), error)), &[]);
+    let plain = ["object M:\n  val a = new A {}\n", "object O extends A\n"]
+        .map(|t| format!("trait B\ntrait A {{ self: B => }}\n{t}"));
+    let error = "does not conform to self type B\nof parent trait A";
+    check(&plain.each_ref().map(|t| (t.as_str(), error)), &[]);
+
+    let Some(Err(Fallback::Errors(d))) = typed(&rejected[0]) else { return };
+    let first = d.unique()[0];
+    assert_eq!(first.id.map(|id| id.code.number()), Some(58));
+    assert_eq!(first.offset, rejected[0].find("O extends").map(|at| at as u32));
+}
+
+/// dotty calls `S.this.extra(3)`, and rejects `3.extra` if `extra` takes no argument.
+#[test]
+fn a_member_of_a_refined_self_type_hides_outer_extension_methods() {
+    let lib = "import scala.reflect.Selectable.reflectiveSelectable\ntrait Env\n\
+               extension (i: Int) def extra: Int = i + 1000\n";
+    let refused = [
+        "trait S { self: Env { def extra(i: Int): Int } => def x = 3.extra }\n",
+        "trait S { self: Env { def extra: Int => Int } => def x = 3.extra }\n",
+        "trait S { self: Env { def extra: Int } => def x = 3.extra }\n",
+    ];
+    for text in refused.map(|t| format!("{lib}{t}")) {
+        if universe().is_some() {
+            assert!(outcome(&text).is_err(), "{text}");
+        }
+    }
+    check(&[], &[&format!("{lib}trait S {{ self: Env {{ def other: Int }} => def x = 3.extra + other }}\n")]);
+}
+
+#[test]
+fn simple_names_of_a_refined_self_type_need_a_selectable() {
+    let text = "trait Env\ntrait S8 { self: Env { def extra: Int } => def r = extra }\n";
+    if universe().is_some() {
+        assert!(outcome(text).is_err(), "{text}");
+    }
+    check(&[], &[&format!("import scala.reflect.Selectable.reflectiveSelectable\n{text}")]);
 }
 
 #[test]
@@ -4651,7 +5160,7 @@ fn method_references_against_singleton_types_are_not_eta_expanded() {
   val default = this
   def foo(a: Int)(b: Foo = default): b.type = b
   val s2: default.type = foo(1)\n";
-    check(&[(text, "unsupported method value")], &[]);
+    check(&[(text, "missing argument list for method foo in class Foo")], &[]);
 }
 
 /// Two eta-expansions that do not conform are both reported, at their method references
@@ -5112,8 +5621,8 @@ fn companion_mirror_methods_override_the_mirrors() {
 /// with a method it has or inherits of the same erased signature that does not match it (#808).
 #[test]
 fn companion_mirror_methods_clash_after_erasure() {
-    let inherited = "name clash between inherited members";
-    let defined = "name clash between defined and inherited member";
+    let inherited = "Name clash between inherited members";
+    let defined = "Name clash between defined and inherited member";
     let sum = |o: &str| format!("sealed trait K\n{o}\ncase class K1() extends K\n");
     let (any, any_ref) = (
         sum("trait O { def ordinal(x: Any): Int = 3 }\nobject K extends O"),
@@ -5158,7 +5667,7 @@ fn enum_and_generic_companion_ordinals() {
             (
                 "sealed trait K[T]\nobject K { def ordinal(x: K[Int]): Int = 9 }\n\
                  case class K1() extends K[Int]\ncase class K2() extends K[Int]\n",
-                "name clash between defined and inherited member",
+                "Name clash between defined and inherited member",
             ),
         ],
         &[
@@ -5172,7 +5681,7 @@ fn enum_and_generic_companion_ordinals() {
 /// unimplemented members, instead of refusing the class (#764).
 #[test]
 fn definition_check_errors_are_at_the_member_with_dottys_code() {
-    let cases: [(&str, Option<u16>, &str); 10] = [
+    check_first_errors(&[
         ("class C {\n  def apply: C\n}\nobject T {\n  (new C)(22)\n}\n", Some(50), "(22)"),
         ("trait A { def f: Int }\nclass B extends A\n", Some(231), "B extends"),
         ("enum E { case X; def f: Int }\n", Some(231), "X;"),
@@ -5195,11 +5704,20 @@ fn definition_check_errors_are_at_the_member_with_dottys_code() {
             "r(a: String",
         ),
         ("object O\nobject O\n", Some(161), "O"),
-    ];
-    for (text, code, at) in cases {
-        let Some(Err(Fallback::Errors(d))) = typed(text) else {
-            assert!(universe().is_none(), "no errors for {text}");
-            return;
+    ]);
+}
+
+/// Checks the code of the first error of each program and that it is on the line of the last
+/// occurrence of the given text.
+fn check_first_errors(cases: &[(&str, Option<u16>, &str)]) {
+    if universe().is_none() {
+        return;
+    }
+    for &(text, code, at) in cases {
+        let d = match typed(text) {
+            Some(Err(Fallback::Errors(d))) => d,
+            Some(Err(Fallback::Unsupported { what, .. })) => panic!("refused: {what}\n{text}"),
+            _ => panic!("no errors for {text}"),
         };
         let first = d.unique()[0];
         assert_eq!(first.id.map(|id| id.code.number()), code, "{text}: {}", first.message);
@@ -5210,9 +5728,377 @@ fn definition_check_errors_are_at_the_member_with_dottys_code() {
     }
 }
 
+/// The type of a block that applies an alias to a type member of a local value takes no list of
+/// another element type, where dotty's `Cell[List[?]]` does (docs/upstream-bugs.md, 67).
+#[test]
+fn a_block_s_aliased_invariant_type_stays_sound() {
+    let program = |arg: &str| {
+        format!(
+            "class Cell[A](var a: A)\nobject O {{\n  type Lam[X] = Cell[List[X]]\n  \
+             trait Holder {{ type H; def lam: Lam[H] }}\n  def h: Holder = ???\n  \
+             val a = {{ val x: Holder = h; x.lam }}\n  def f(c: {arg}): Any = ???\n  val r = f(a)\n}}\n"
+        )
+    };
+    let error = "Found:    (O.a : Cell[? >: List[Nothing] <: List[Any]])\nRequired: Cell[List[?]]";
+    check(&[(&program("Cell[List[?]]"), error)], &[&program("Cell[? <: List[Any]]")]);
+}
+
+/// Modifiers a definition may not have are errors at its name (#765).
+#[test]
+fn misplaced_modifiers_are_reported_at_the_definition() {
+    check_first_errors(&[
+        ("object O {\n  def f: Int\n}\n", Some(67), "f"),
+        ("trait T {\n  private def f: Int\n}\n", Some(60), "f"),
+        ("class C {\n  lazy def f = 1\n}\n", Some(156), "f"),
+        ("class C {\n  lazy type X = Int\n}\n", None, "X"),
+        ("class C {\n  abstract val f = 1\n}\n", Some(63), "f"),
+        ("class A { def f = 1 }\nclass B extends A {\n  abstract override def f = 2\n}\n", Some(64), "f"),
+        ("sealed trait S\nfinal trait T\n", Some(65), "T"),
+        ("class A\nfinal sealed class C\n", None, "C"),
+        ("class C(\n  inline x: Int)\n", Some(118), "x"),
+        ("object O {\n  transparent def f = 1\n}\n", None, "f"),
+        ("class C {\n  inline type T = Int\n}\n", Some(156), "T"),
+        ("class C(\n  lazy val x: Int)\n", None, "x"),
+    ]);
+    check(
+        &[],
+        &[
+            "open abstract class A { protected[this] def x: Int; private[this] val y = 1 }\n\
+             final case class CC(private val x: Int, protected var y: Int, final val z: Int)\n\
+             transparent trait TT\ntransparent abstract class TA\nprivate class P\n",
+            "trait T { final def f = 1; private lazy val x = 1; sealed trait I; final class J; private[T] var v = 1 }\n\
+             trait U extends T { abstract override def toString: String = super.toString }\n",
+            "object O { inline val x = 1; inline def f(inline a: Int) = a; transparent inline def g = 1 }\n\
+             object X { def m = { lazy val x = 1; final class Y; implicit val z: Int = 1; inline def i = 1; implicit class IC(x: Int) } }\n",
+        ],
+    );
+}
+
+/// Parents a class may not have are errors at the parent or class; the singleton type of a value
+/// and an intersection are no class types (#765).
+#[test]
+fn illegal_parents_are_reported() {
+    check_first_errors(&[
+        ("trait T\nclass B extends T with T\n", None, "B"),
+        ("final class A\nclass B extends A\n", Some(93), "B"),
+        ("case class A(x: Int)\ncase class B(y: Int) extends A(y)\n", None, "B"),
+        ("class A\nclass B\nclass C extends A with B\n", Some(104), "C"),
+        ("enum E { case A }\nclass C(x: Int) extends E\n", Some(125), "C"),
+        ("enum E { case A }\nobject C extends E\n", Some(125), "C"),
+        ("object O {\n  val x = new Object\n  class X extends x.type\n}\n", Some(170), "X"),
+        ("trait A\ntrait B\ntype C = A & B\nclass X extends C\n", Some(170), "X"),
+    ]);
+    check(
+        &[],
+        &[
+            "class A; trait T; trait U extends T; class B extends A with T with U\n",
+            "class A(x: Int); trait T extends A; class B extends A(1) with T\n",
+            "trait T(x: Int); class B extends T(1); class C extends B with T\n",
+            "class A; type B = A; class C extends B\n",
+            "trait T; enum F extends T { case A }; class G extends T\n",
+            "enum F { case A; case B(x: Int); case C extends F }\nobject O { val f = F.B(1) }\n",
+        ],
+    );
+}
+
+/// An override that changes the kind, the parameters' `inline` or the `@targetName` of a member is
+/// an error at it; the setter of a `var` parameter implements a declared one (#765).
+#[test]
+fn incompatible_overrides_are_reported_at_the_member() {
+    check_first_errors(&[
+        ("class A { val x: Int = 1 }\nclass B extends A {\n  override lazy val x = 1\n}\n", Some(164), "x"),
+        ("class A { lazy val x: Int = 1 }\nclass B extends A {\n  override val x = 1\n}\n", Some(164), "x"),
+        ("trait A { val x: Int }\nclass B extends A {\n  def x: Int = 2\n}\n", Some(164), "x"),
+        ("class A { var x: Int = 1 }\nclass B extends A {\n  override var x: Int = 2\n}\n", Some(164), "x"),
+        ("trait A { inline def f: Int }\nclass B extends A {\n  def f: Int = 1\n}\n", Some(164), "f"),
+        (
+            "trait A { inline def f(x: Int): Int }\nclass B extends A {\n  inline def f(inline x: Int): Int = x\n}\n",
+            None,
+            "f",
+        ),
+        (
+            "import scala.annotation.targetName\ntrait A { def f: Int }\nclass B extends A {\n  \
+             @targetName(\"g\") def f: Int = 1\n}\n",
+            Some(164),
+            "f",
+        ),
+        (
+            "object O { opaque type I = Int; trait T { def f: I } }\nclass C extends O.T {\n  def f: Int = 1\n}\n",
+            Some(164),
+            "f",
+        ),
+        ("class A { def x: Int = 1 }\nabstract class B extends A {\n  val x: Int\n}\n", Some(164), "B"),
+        ("class A { var x = 1 }\nclass B extends A {\n  override def x = 2\n}\n", Some(164), "x"),
+        ("trait A { def f: Int }\nclass B extends A {\n  def f(): Int = 1\n}\n", Some(164), "f"),
+        (
+            "class A { def f()(): Int = 1 }\nclass B extends A {\n  override def f: Int = 2\n}\n",
+            Some(164),
+            "f",
+        ),
+        (
+            "trait A { def f(x: List[Int]) = 1 }\nclass B extends A {\n  def f(x: List[String]) = 2\n}\n",
+            Some(120),
+            "B",
+        ),
+        (
+            "class A { def f(x: Int, y: Int) = 1 }\nclass B extends A {\n  def f(x: Int)(y: Int) = 2\n}\n",
+            Some(120),
+            "B",
+        ),
+        (
+            "trait A { def f(x: List[Int]) = 1; def g = 1 }\nclass B extends A {\n  def f(x: List[String]) = 2\n  \
+             def g = 2\n}\n",
+            Some(164),
+            "g = 2",
+        ),
+    ]);
+    check(
+        &[],
+        &[
+            "class A { def x: Any = 1 }\nclass B extends A { override object x }\ninline object O\n",
+            "trait A { def x: Int }\nclass B extends A { var x: Int = 2 }\n",
+            "class A { def x: Int = 1 }\nabstract class B extends A { def x: Int }\n",
+            "trait A { def f(x: Int): Int }\nclass B extends A { inline def f(x: Int): Int = x }\n",
+            "import scala.annotation.targetName\ntrait A { @targetName(\"gg\") def f(x: Int): Int = 1 }\n\
+             class B extends A { @targetName(\"ff\") def f(x: String): Int = 1 }\n",
+            "trait H { def id: String; def id_=(x: String): Unit }\nclass E(var id: String) extends H\n",
+            "class M(val d: Double) extends AnyVal\ntrait A[T] { def f(x: T) = 1 }\n\
+             class B extends A[M] { def f(x: Double) = 2 }\n",
+        ],
+    );
+}
+
+/// A member inherited from one parent that changes the kind of another parent's is an error at the
+/// class (#765).
+#[test]
+fn incompatible_inherited_overrides_are_reported_at_the_class() {
+    check_first_errors(&[
+        ("trait A { val f: Int }\ntrait B { def f: Int = 1 }\nclass C extends B with A\n", Some(164), "C"),
+        ("trait A { val f: Int }\ntrait B { var f: Int = 1 }\nclass C extends B with A\n", Some(164), "C"),
+        (
+            "trait A { val f: Int }\ntrait B { lazy val f: Int = 1 }\nclass C extends B with A\n",
+            Some(164),
+            "C",
+        ),
+        (
+            "trait A { inline def f: Int }\ntrait B { def f: Int = 1 }\nclass C extends B with A\n",
+            Some(164),
+            "C",
+        ),
+        ("trait A { def f: Int }\ntrait B { def f(): Int = 1 }\nclass C extends B with A\n", Some(164), "C"),
+    ]);
+    check(
+        &[],
+        &[
+            "trait A { def f: Int }\ntrait B { val f: Int = 1 }\nclass C extends B with A\n",
+            "trait A { val f: Any }\ntrait B { object f }\nclass C extends B with A\n",
+            "trait A { val f: Int }\nabstract class B { def f: Int }\ntrait C extends B with A\n",
+        ],
+    );
+}
+
+/// Exports with nothing to forward are errors at the selector, clashing forwarders at the later
+/// one (#765).
+#[test]
+fn exports_of_no_eligible_member_are_reported_at_the_selector() {
+    check_first_errors(&[
+        ("class A\nclass B {\n  val a = new A\n  export a.f\n}\n", None, "f"),
+        ("class A { private def f = 1 }\nclass B {\n  val a = new A\n  export a.f\n}\n", None, "f"),
+        ("class A { def f = 1 }\nclass B extends A {\n  val a = new A\n  export a.f\n}\n", None, "f"),
+        ("trait P { def foo: Int }\nclass A extends P {\n  export this.foo\n}\n", None, "foo"),
+        ("trait P { def foo: Int }\nabstract class A { self: P =>\n  export self.foo\n}\n", None, "foo"),
+        ("class A { def f = 1 }\nclass B {\n  var a = new A\n  export a.f\n}\n", Some(83), "a.f"),
+        (
+            "class A { def f = 1 }\nclass B {\n  val a = new A; val b = new A\n  export a.f\n  export b.f\n}\n",
+            Some(120),
+            "b.f",
+        ),
+    ]);
+    check(
+        &[],
+        &[
+            "class A { def f = 1; private def g = 2; override def toString = \"a\" }\n\
+             class B { val a = new A; export a.* }\n",
+            "class A { def f = 1; def g = 2 }\nclass B { val a = new A; export a.{f as h, g as _, *} }\n",
+            "trait T { def f: Int }\nclass A extends T { def f = 1 }\nclass B extends T { val a = new A; export a.f }\n",
+            "class A { def f(x: Int) = 1 }\nclass C { def f(x: String) = 1 }\n\
+             class B { val a = new A; val c = new C; export a.f; export c.f }\n",
+            "trait P { def foo: Int }\nclass G(p: P) { self: P => export p.foo }\n",
+            "class B { val a = new java.util.ArrayList[Int]; export a.* }\n",
+        ],
+    );
+}
+
+/// A `@targetName` or `@unroll` dotty does not take is an error at its argument or definition
+/// (#765).
+#[test]
+fn misplaced_target_names_and_unrolls_are_reported() {
+    check_first_errors(&[
+        (
+            "import scala.annotation.targetName\nobject O {\n  @targetName(\"a\" + \"b\") def a = 1\n}\n",
+            None,
+            "def a",
+        ),
+        ("import scala.annotation.targetName\nobject O {\n  @targetName(\"\") def a = 1\n}\n", None, "def a"),
+        (
+            "import scala.annotation.targetName\nobject O {\n  @targetName(name = \"b\") def a = 1\n}\n",
+            None,
+            "def a",
+        ),
+        ("import scala.annotation.targetName\n@targetName(\"B\") class A\n", Some(169), "A"),
+        (
+            "import scala.annotation.targetName\nclass A(x: Int) {\n  @targetName(\"c\") def this() = this(1)\n}\n",
+            None,
+            "this()",
+        ),
+        (
+            "//> using options -experimental\nimport scala.annotation.unroll\nobject A {\n  \
+             def f(x: Int, @unroll y: Int) = x\n}\n",
+            None,
+            "y",
+        ),
+        (
+            "//> using options -experimental\nimport scala.annotation.unroll\nobject A {\n  \
+             def f(x: Int, @unroll y: Int = 0)(a: Int, @unroll b: Int = 0) = x\n}\n",
+            None,
+            "f",
+        ),
+        (
+            "//> using options -experimental\nimport scala.annotation.unroll\nclass C {\n  @unroll val x = 1\n}\n",
+            Some(207),
+            "x",
+        ),
+        (
+            "import scala.annotation.targetName\ntrait T { def y: Int; @targetName(\"b\") def y_=(x: Int): Unit }\n\
+             class A extends T {\n  var y = 1\n}\n",
+            Some(164),
+            "y",
+        ),
+    ]);
+    check(
+        &[],
+        &[
+            "import scala.annotation.targetName\ntrait T { @targetName(\"b\") var y = 1; def b(x: Int): Unit = () }\n\
+             trait U { @targetName(\"b\") def y: Int; def y_=(x: Int): Unit }\n\
+             class A extends U { @targetName(\"b\") var y = 1 }\n",
+            "import scala.annotation.targetName\nclass A { @targetName(\"plus\") def +(x: Int): Int = x }\n\
+             object O { final val N = \"n\"; @targetName(\"foo\") def bar = 1 }\n",
+            "//> using options -experimental\nimport scala.annotation.unroll\n\
+             class A { final def f(x: Int, @unroll y: Int = 0) = x }\n\
+             object B { def f(x: Int, @unroll y: Int = 0, @unroll z: Int = 1)(a: Int) = x }\n\
+             case class E(x: Int, @unroll y: Int = 0)\n",
+        ],
+    );
+}
+
+/// A definition whose inferred type needs itself is an error at the reference (#765).
+#[test]
+fn recursive_definitions_without_a_type_are_reported_at_the_reference() {
+    check_first_errors(&[
+        ("object A {\n  def f(n: Int) =\n    f(n - 1)\n}\n", Some(44), "f"),
+        ("object A {\n  val x =\n    y\n  def g = 1; val y = x\n}\n", Some(45), "x\n}"),
+        ("class A {\n  def h: Int = {\n    def f(x: Int) = f(x); 1 }\n}\n", Some(44), "f"),
+        (
+            "object A {\n  def f(x: Any) = x match {\n    case 1 => f(2)\n    case _ => 3 }\n}\n",
+            Some(44),
+            "f(",
+        ),
+        ("class A {\n  val x: y.type = ???\n  val y: x.type = ???\n}\n", Some(46), "y: x"),
+        (
+            "object A {\n  val v = a(1)\n  transparent inline def a(x: Int): Any = v\n}\n",
+            Some(46),
+            "transparent",
+        ),
+    ]);
+    check(
+        &[],
+        &[
+            "object A { def f(x: Int): Int = if x == 0 then 1 else g(x - 1); def g(x: Int) = f(x) }\n",
+            "object A { lazy val x: Int = y; lazy val y = x }\n",
+            "class A { def f(x: Int) = x }\nclass B extends A { override def f(x: Int) = super.f(x) }\n",
+            "object A { val x = 1; def f = { val x = A.x; x } }\n",
+            "object A { given g: Int = h; def h = summon[Int] }\n",
+            "object A { implicit val s: String = \"a\"; val t = implicitly[String] }\n",
+        ],
+    );
+}
+
+/// A cycle that dotty does not meet, as it checks overrides once all is typed and passes over an
+/// extension method being completed, is not an error; nor is the protected body retainer of a
+/// protected inline method (#765).
+#[test]
+fn cycles_only_our_order_meets_are_no_errors() {
+    if universe().is_none() {
+        return;
+    }
+    let accepted = [
+        "def foo =\n  class Bar {\n    lazy val c =\n      class Baz extends Foo\n      new Baz()\n  }\n  \
+         val bar: Bar = new Bar()\n  trait Foo {\n    def s = bar.c\n  }\n",
+        "trait Env {\n  def look(n: String): Int\n  def rec(name: String, expr: Env => Int) =\n    new Env {\n      \
+         def look(n: String): Int = if n == name then expr(this) else Env.this.look(n)\n    }\n  \
+         def extend(name: String, v: Int) = rec(name, env => v)\n}\n",
+        "opaque type Inlined[T] = T\nobject Inlined:\n  extension [T](inlined: Inlined[T]) def value: T = inlined\n  \
+         def forced[T](value: Any): Inlined[T] = value.asInstanceOf[T]\n  extension [T <: Int](lhs: Inlined[T])\n    \
+         def max[R <: Int](rhs: Inlined[R]) =\n      forced[Int](lhs.value max rhs.value)\n",
+    ];
+    for text in accepted {
+        assert!(!matches!(typed(text), Some(Err(Fallback::Errors(_)))), "{text}");
+    }
+    check(
+        &[],
+        &[
+            "trait V { protected def m: Int; def n: Int = m }\nobject O extends V { protected inline def m: Int = 3 }\n",
+        ],
+    );
+}
+
+/// A type member whose bounds exclude each other is an error at the concrete class, local type or
+/// opaque type, not in a trait or abstract class (#765).
+#[test]
+fn conflicting_bounds_are_reported_where_the_class_is_concrete() {
+    check_first_errors(&[
+        ("class A\nobject O { type T >: Any <: Nothing }\n", None, "O"),
+        ("trait A { type T >: String <: Int }\nclass B extends A\n", None, "B"),
+        ("trait A { type T >: String <: Int }\nobject O {\n  val x = new A {}\n}\n", None, "x"),
+        ("object O { def f = {\n  type T >: Any <: Nothing\n  1 } }\n", None, "T"),
+        ("class A\nobject O { opaque type T <: String = Int }\n", None, "O"),
+        ("trait O {\n  opaque type T <: String = Int\n}\n", None, "T"),
+        ("trait P { opaque type A = Int; type B >: Int <: A }\nobject Q extends P\n", None, "Q"),
+    ]);
+    check(
+        &[],
+        &[
+            "trait A { type T >: Any <: Nothing }\nabstract class B { type T >: String <: Int }\n",
+            "trait A { type T >: Nothing <: Int }\nclass B extends A { type T = Int }\nobject O extends A\n",
+            "trait I[+A]\ntrait A extends I[Int]\ntrait B extends I[Any]\nclass C extends A with B\n",
+            "object O { opaque type T <: AnyVal = Int; opaque type S >: Int = Any }\n",
+            "object O {\n  opaque type A = Any\n  opaque type B[N <: Tuple, +V <: Tuple] >: V <: A = V\n  type C[X] >: X <: A\n}\n",
+            "opaque type A = Any\nopaque type B >: Int <: A = Int\nclass C { opaque type A = Any; type B >: Int <: A }\n",
+        ],
+    );
+}
+
+/// Two definitions of a block with one name conflict also where a class could overload them.
+#[test]
+fn local_definitions_of_one_name_conflict() {
+    check_first_errors(&[(
+        "object A { def f = {\n  def g(x: Int) = 1\n  def g(x: String) = 2\n  g(1) } }\n",
+        Some(161),
+        "g(x: String",
+    )]);
+    check(
+        &[],
+        &[
+            "object A { def f = { def g(x: Int) = 1; { def g(x: String) = 2; g(\"\") } } }\n",
+            "object A { def f = { class C; object C; val x = new C; x } }\n",
+            "object A { def f = { given [A] => List[A] = ???; given [A] => Option[A] = ???; 3 } }\n",
+        ],
+    );
+}
+
 /// The last line of `DoubleDefinition` follows how the signatures match, an override whose
 /// inherited alternatives are all overridden in the class overrides nothing (E037), and a
-/// concrete class inheriting type members with conflicting bounds stays refused (#764).
+/// concrete class inheriting type members with conflicting bounds cannot be instantiated (#764).
 #[test]
 fn double_definition_details_and_overrides_of_overridden_alternatives() {
     let same_type = "have the same type (): String after erasure.\n\nConsider adding";
@@ -5251,7 +6137,7 @@ fn double_definition_details_and_overrides_of_overridden_alternatives() {
             ),
             (
                 "trait A { type T = Int }\ntrait B { type T = String }\nclass C extends A with B\n",
-                "unsupported concrete class with conflicting bounds of an inherited type member",
+                "class C cannot be instantiated since it has a member T with possibly conflicting bounds",
             ),
         ],
         &[],

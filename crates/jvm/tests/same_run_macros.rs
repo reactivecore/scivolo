@@ -497,12 +497,46 @@ object Lib:
 /// A class path macro counting its expansions, called in a file that a chain of local macros
 /// (`Main` calls `B.mb`, `B` calls `A.ma`) suspends twice: dotty compiles the third run with a new
 /// macro class loader, whose module of the class path counts from 0 again, and prints
-/// `(1,20,10)`; so does the program, its macro VM starting the class path's classes again (#891).
+/// `(1,20,10,1)`; so does the program, its macro VM starting the class path's classes again (#891).
 #[test]
 fn third_runs_of_suspended_files_start_the_class_path_again() {
+    let dir = root().join("tmp/jvm-test/samerunmacro-third");
+    let Some(out) = run_third_run(&dir, COUNTING_LIB) else { return };
+    assert_eq!(out, "(1,20,10,1)\n");
+}
+
+/// The same with a class path macro that runs a lambda, makes an object it drops and keeps
+/// objects of its class `Box` in its own module, where each new module makes them again: dotty
+/// prints `(203,20,10,203)` (#901).
+#[test]
+fn third_runs_start_the_class_path_again_once_its_objects_are_dead() {
+    let lib = "package lib
+import scala.quoted.*
+final class Box(val n: Int)
+object Boxes:
+  var made: List[Box] = Nil
+  val first = Box(1)
+object Lib:
+  var n = 0
+  inline def one: Int = ${ oneImpl }
+  def oneImpl(using Quotes): Expr[Int] =
+    n += 1
+    Boxes.made ::= Box(n)
+    Expr(List(n).map(_ + 100).head + Boxes.made.map(_.n + 100).sum + Boxes.first.n)
+";
+    let dir = root().join("tmp/jvm-test/samerunmacro-third-dead");
+    let Some(out) = run_third_run(&dir, lib) else { return };
+    assert_eq!(out, "(203,20,10,203)\n");
+}
+
+/// Compiles `lib_code` into `dir`/lib, then against it a chain of local macros (`Main` calls
+/// `B.mb`, `B` calls `A.ma`) that suspends `Main` twice, `A` and `Main` calling `lib.Lib.one`, and
+/// runs `Main`; its output, unless a tool is missing.
+fn run_third_run(dir: &Path, lib_code: &str) -> Option<String> {
     let a = "package app
 import scala.quoted.*
 object A:
+  val fromLib: Int = lib.Lib.one
   inline def ma: Int = ${ maImpl }
   def maImpl(using Quotes): Expr[Int] = Expr(10)
 ";
@@ -515,12 +549,9 @@ object B:
 ";
     let main = "package app
 object Main:
-  def main(args: Array[String]): Unit = println((lib.Lib.one, B.mb, B.fromA))
+  def main(args: Array[String]): Unit = println((lib.Lib.one, B.mb, B.fromA, A.fromLib))
 ";
-    let dir = root().join("tmp/jvm-test/samerunmacro-third");
-    let sources = [("A.scala", a), ("B.scala", b), ("Main.scala", main)];
-    let Some(out) = run_against_lib(&dir, COUNTING_LIB, &sources) else { return };
-    assert_eq!(out, "(1,20,10)\n");
+    run_against_lib(dir, lib_code, &[("A.scala", a), ("B.scala", b), ("Main.scala", main)])
 }
 
 /// A class path macro reading an `@static` value, which its companion class's static initializer
@@ -547,7 +578,7 @@ object Lib:
 /// the one kept before, called in each of three runs of suspended files: dotty's new macro class
 /// loader of the third run sees an object of another loader's `Box` and prints
 /// `(none,other,20,10)`; the macro VM, whose `Box` would stay the same class, refuses the third
-/// run, as it does once any object of a class path class other than a module was made.
+/// run, as it does while any object of a class path class other than a module is alive.
 #[test]
 fn third_runs_after_objects_of_the_class_path_were_made_are_refused() {
     let lib = "package lib
@@ -565,7 +596,31 @@ object Lib:
     Expr(seen)
 ";
     let dir = root().join("tmp/jvm-test/samerunmacro-third-objects");
-    assert_third_run_refused(&dir, lib, "objects of lib.Box were made");
+    assert_third_run_refused(&dir, lib, "objects of lib.Box are still alive");
+}
+
+/// A class path macro keeping its module in the system properties beside an object of its class
+/// `Box` in that module: dotty prints `(0,1,20,10)`, the old module's `Box` read in the third run;
+/// the macro VM, which clears the old module to free the object, refuses the third run.
+#[test]
+fn third_runs_after_a_module_of_the_class_path_was_kept_are_refused() {
+    let lib = "package lib
+import scala.quoted.*
+final class Box(val n: Int)
+object Lib extends java.util.function.Supplier[Integer]:
+  val box = Box(1)
+  def get: Integer = box.n
+  inline def one: Int = ${ oneImpl }
+  def oneImpl(using Quotes): Expr[Int] =
+    val props = System.getProperties
+    val seen = props.get(\"lib.module\") match
+      case s: java.util.function.Supplier[?] => s.get.asInstanceOf[Integer].intValue
+      case _ => 0
+    props.put(\"lib.module\", this)
+    Expr(seen)
+";
+    let dir = root().join("tmp/jvm-test/samerunmacro-third-module");
+    assert_third_run_refused(&dir, lib, "lib.Lib$ is still referred to");
 }
 
 /// Compiles `lib_code` into `dir`/lib, then against it a chain of local macros (`Main` calls

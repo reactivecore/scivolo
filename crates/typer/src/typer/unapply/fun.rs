@@ -220,19 +220,11 @@ fn names_no_extractor(t: &mut Typer<'_>, qual: NodeId, ctx: Ctx) -> bool {
     }
 }
 
-/// Whether an implicit conversion or an extension method of an implicit value may give `qual`
-/// a member `name`.
+/// Whether the search for an implicit conversion or an extension method of an implicit value that
+/// gives `qual` a member `name` finds one or is refused.
 pub fn view_may_supply(t: &mut Typer<'_>, qual: TNodeId, name: &str, ctx: Ctx) -> bool {
     let trial = Trial::start(t);
     let (found, clean, _) = t.speculatively(|t| t.viewed(qual, Goal::Member(name), ctx));
     trial.rollback(t);
-    match found {
-        Ok(None) if clean => false,
-        Ok(Some(_)) => true,
-        _ => {
-            let site = t.u.widen(t.tpd.tpe(qual));
-            let q = t.u.class_symbol(site);
-            q.is_none_or(|q| t.may_view_to((q, site), name, ctx) != Some(false))
-        }
-    }
+    !(clean && matches!(found, Ok(None)))
 }

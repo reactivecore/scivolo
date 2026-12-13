@@ -117,10 +117,9 @@ impl Universe {
     /// in `OrderingConstraint.replace`).
     pub fn replacement(&mut self, mut t: TypeId) -> TypeId {
         for _ in 0..MAX_STEPS {
-            if let Type::Annotated(parent, annot) = *self.ty(t) {
+            if let Type::Annotated(parent, _) = *self.ty(t) {
                 let parent = self.replacement(parent);
-                let replaced = self.intern_type(Type::Annotated(parent, annot));
-                return self.carry_annotation_tree(t, replaced);
+                return self.derived_annotated(t, parent);
             }
             match self.dealias_step(t) {
                 next if next == t || self.is_match_body(next) => return t,

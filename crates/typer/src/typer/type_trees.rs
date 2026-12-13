@@ -7,7 +7,7 @@ use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, Tree};
-use tasty::{Kind, TypeId};
+use tasty::TypeId;
 
 impl Typer<'_> {
     /// Types type tree `id`, e.g. `List[Int]`, `x.type`, `42` or `A => B` (dotty's `typedType`);
@@ -82,6 +82,9 @@ impl Typer<'_> {
                 if let Some(refused) = self.check_compiletime_op(id, tpt, &arg_types, ctx) {
                     return refused;
                 }
+                if self.report_wrong_kinds(tycon, &typed_args, &arg_types) {
+                    return self.error_tree(span);
+                }
                 if let Some(what) = self.type_args_problem(tycon, arity, &arg_types) {
                     return self.unsupported(id, what);
                 }
@@ -99,20 +102,8 @@ impl Typer<'_> {
                         self.check_simple_kinded(t, a);
                     }
                 }
-                let wildcard =
-                    !ctx.mode.is(Mode::PATTERN_TYPE) && arg_types.iter().any(|&a| self.u.bounds(a).is_some());
-                let mut reduced = false;
-                if wildcard
-                    && let Some(s) = self.u.sym_of(tycon)
-                    && self.u.symbol(s).kind == Kind::Type
-                    && self.syms.flags.contains_key(&s)
-                    && !self.is_unreducible_wild(tycon, &arg_types)
-                {
-                    if !self.reduces_with_wildcards(s) {
-                        return self.unsupported(id, "parameterized type alias applied to a wildcard");
-                    }
-                    reduced = true;
-                }
+                let reduced =
+                    !ctx.mode.is(Mode::PATTERN_TYPE) && self.reduces_with_wildcards(tycon, &arg_types);
                 let arg_types = self.pattern_bound_args(tycon, &mut typed_args, &vars, arg_types, ctx);
                 let and_or = match (and_or, self.u.sym_of(tycon), &arg_types[..]) {
                     (Some(_), Some(s), &[a, b]) => self.and_or_applied(s, a, b),
@@ -184,11 +175,13 @@ impl Typer<'_> {
         }
     }
 
-    /// Checks that type tree `id` of type `t` is not a type constructor missing its arguments
-    /// (dotty's `checkSimpleKinded`).
+    /// Reports type tree `id` of type `t` if it is a type constructor missing its arguments, as
+    /// `def f: List` or `def f(x: => List)` (dotty's `checkSimpleKinded`).
     pub fn check_simple_kinded(&mut self, t: TypeId, id: NodeId) {
+        let t = self.u.by_name(t).unwrap_or(t);
         if self.type_arity(t) > 0 {
-            self.unsupported(id, "type constructor without arguments");
+            let shown = self.u.show_user(t);
+            self.error(id, super::errors::missing_type_parameter(&shown));
         }
     }
 

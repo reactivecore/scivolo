@@ -32,6 +32,10 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 64 | dotty | scala/scala3#27009 |
 | 65 | dotty | scala/scala3#20245 |
 | 66 | dotty | not reported, not sure it is a bug; related: scala/scala3#11153 |
+| 67 | dotty | not reported |
+| 68 | dotty | not reported |
+| 69 | dotty | not reported |
+| 70 | dotty | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1217,7 +1221,7 @@ the release binaries, run from the repository root:
 50. **A refinement with conflicting bounds is accepted, which casts any type to any other**
     (dotty 3.9.0).
     - `x: N { type F >: String <: Int }` makes `String <: x.F <: Int`; `c(null)` passes the check.
-    - Ours refuses (`the typer does not support type member with conflicting bounds` at 3:18).
+    - Ours refuses (`the typer does not support refinement with conflicting bounds` at 3:18).
     - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 Conflict2.scala`
 
       ```scala
@@ -1698,3 +1702,118 @@ the release binaries, run from the repository root:
     - **Expected**: `global`, as the JVM and the VM print.
     - **Observed**: `[E172] Ambiguous given instances: both object b and object a match type
       TC[Long]` at the argument `si`, and the compilation fails.
+
+68. **A macro's selection of a top-level definition from its package fails at runtime** (dotty
+    3.9.0 `QuotesImpl`, `Select.unique`).
+    - `Select.unique(Ref(pkg), "topLevel")` finds the method in the package object and selects it
+      from the package itself, also under `-Xcheck-macros`. Ours calls it on the package object
+      (case 3, #844; `package_references_are_dotty_s` in `crates/jvm/tests/hello.rs`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 M.scala U.scala`
+
+      ```scala
+      // M.scala
+      package pt
+      import scala.quoted.*
+
+      def topLevel(n: Int): Int = n + 1
+
+      object M:
+        inline def three(): Int = ${ impl }
+        def impl(using Quotes): Expr[Int] =
+          import quotes.reflect.*
+          val fun = Select.unique(Ref(Symbol.requiredPackage("pt")), "topLevel")
+          fun.appliedTo(Literal(IntConstant(2))).asExprOf[Int]
+      ```
+
+      ```scala
+      // U.scala
+      @main def bug(): Unit = println(pt.M.three())
+      ```
+
+    - **Expected**: `3`, as our JVM compiler gives.
+    - **Observed**: `java.lang.NoClassDefFoundError: pt` at `U.scala:1`.
+
+67. **A block type that applies an alias to a local value's type member is unsound** (dotty 3.9.0
+    `ApproximatingTypeMap.derivedAppliedType`, `TypeApplications.appliedTo`).
+    - `Lam[x.H]` with `x` going out of scope becomes `Lam[?]`, which reduces to `Cell[List[?]]`,
+      although `Cell[List[x.H]]` does not conform to it: `Cell` is invariant. With
+      `def lam: Cell[List[H]]` dotty infers `Cell[? >: List[Nothing] <: List[Any]]` and reports
+      the assignment below; ours does so for the alias too (case 3, #916; `tests/jvm/aliasavoid`).
+      So we refuse `a` as an argument for `Cell[List[?]]` or a `Cell[List[T]]`, as dotty does
+      without the alias.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Cell[A](var a: A)
+      object bug:
+        type Lam[X] = Cell[List[X]]
+        trait Holder { type H; def lam: Lam[H] }
+        class Impl extends Holder { type H = Int; val lam = Cell(List(3)) }
+        def main(args: Array[String]): Unit =
+          val i = new Impl
+          val a = { val x: Holder = i; x.lam }
+          a.a = List("s")
+          val n: Int = i.lam.a.head
+          println(n)
+      ```
+
+    - **Expected**: a type error at `a.a = List("s")`.
+    - **Observed**: compiles and throws `ClassCastException: class java.lang.String cannot be cast
+      to class java.lang.Integer`.
+
+69. **An override outside an object sees through the object's opaque type** (dotty 3.9.0
+    `RefChecks.checkOverride`).
+    - An opaque type is equal to its right-hand side only in the object that defines it. A member
+      of a trait nested in that object, typed with the opaque type, is nevertheless implemented by
+      one of the right-hand side outside. The same override is an E164 error when the opaque type
+      is top-level or in a class instead of an object. Ours reports an error in all three (case 3,
+      #765).
+    - **Reproduce**: `scala-cli compile --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      object O:
+        opaque type I = Int
+        trait T { def f: I }
+
+      class C extends O.T { def f: Int = 1 }
+      ```
+
+    - **Expected**: `[E164]`, `f` has an incompatible type, as `val x: O.I = 1` outside `O` is an
+      E007 error.
+    - **Observed**: it compiles.
+70. **Assignments to a variable with a `@targetName` are lost** (dotty 3.9.0 `PostTyper`,
+    `Memoize`).
+    - `PostTyper` drops the annotation from the setter, so after erasure the getter and field of
+      `@targetName("b") var y` are named `b` and the setter `y_=`. `Memoize` looks for the setter's
+      field as `y`, finds none and leaves its body empty. With two variables of a trait whose
+      target names are swapped, the setter of one stores in the field of the other. Ours finds the
+      getter by its source name, and gives the class the same members (case 3, #936;
+      `tests/jvm/targetnamevars`, on the VM and the JVM).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.annotation.targetName
+
+      class A { @targetName("b") var y = 2 }
+      trait T { @targetName("b") var y = 2 }
+      class B extends T
+      trait U { @targetName("b") var a = 1; @targetName("a") var b = 2 }
+      class C extends U
+
+      @main def bug(): Unit =
+        val a = new A
+        a.y = 3
+        println(a.y)
+        val b = new B
+        b.y = 3
+        println(b.y)
+        val c = new C
+        c.a = 3
+        println((c.a, c.b))
+      ```
+
+    - **Expected**: `3`, `3`, `(3,2)`, as the JVM and the VM print.
+    - **Observed**: `2`, `2`, `(1,3)`.
+    - The same lookup crashes the compiler (`Failure to disambiguate overloaded reference`) on
+      `import scala.annotation.targetName; class C { @targetName("b") var y = 1; var b = "s" }`;
+      expected: it compiles, as with `val`s.

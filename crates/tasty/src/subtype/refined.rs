@@ -8,12 +8,25 @@ use crate::types::{Type, TypeId};
 impl Cmp<'_> {
     /// Determines whether `a` has a member that conforms to the last refinement of `refined`: a
     /// refinement of `a` itself, else a member of its class under its own target name. A `def` or
-    /// `var` does not conform to `{ val x: T }`, a `val`, `var` or `def x()` does to `{ def x: T }`.
+    /// `var` does not conform to `{ val x: T }` unless `T` is `Any`, a `val`, `var` or `def x()` does to `{ def x: T }`.
     /// A method only the refinement declares must have its erased parameter types, except in
     /// bounds and self types (dotty's `hasMatchingMember`).
     pub fn has_matching_member(&mut self, a: TypeId, refined: TypeId) -> bool {
         let t = self.u.widen(a);
         self.has_matching_member_in(a, t, refined)
+            || matches!(self.u.ty(t), Type::And(..)) && self.has_matching_joint_member(a, refined)
+    }
+
+    /// Determines whether the member the refinements of both sides of `a`'s intersection give
+    /// together conforms to the last refinement of `refined`, as `T` of `R { type T <: A } &
+    /// R { type T <: B }` to `R { type T <: A & B }` (dotty's `infoMeet`).
+    fn has_matching_joint_member(&mut self, a: TypeId, refined: TypeId) -> bool {
+        let Type::Refined(_, name, info) = *self.u.ty(refined) else { return false };
+        let have = match self.u.ty(info) {
+            Type::Alias(_) | Type::Bounds(..) => self.u.refinement_named(a, name),
+            _ => self.u.term_refinement_named(a, name),
+        };
+        have.is_some_and(|have| self.sub_info(a, have, info) && self.signatures_ok(None, have, refined))
     }
 
     /// `has_matching_member` of `a` found in `t`, `a`'s widened type or a part of its
@@ -148,7 +161,10 @@ impl Cmp<'_> {
             }
             (Type::Method { .. } | Type::Poly { .. }, _) => false,
             (Type::ByName(have), Type::ByName(want)) => self.recur_fresh(have, want),
-            (Type::ByName(_), _) => false,
+            (Type::ByName(_), _) => {
+                let want = self.u.dealias(want);
+                self.u.is_any(want)
+            }
             (_, Type::ByName(want)) => self.recur_fresh(have, want),
             _ => self.recur_fresh(have, want),
         }

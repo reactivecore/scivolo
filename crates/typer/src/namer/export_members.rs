@@ -4,12 +4,21 @@
 //! be forwarded at all (dotty's `addWildcardForwarders`, `canForward`), and default getters.
 
 use super::exports::Export;
+use super::private_leaks::located;
 use crate::case_members::is_synthesized_override;
 use crate::typer::Typer;
 use names::{name_kinds, nme};
 use syntax::ast::Span;
 use tasty::tags as t;
 use tasty::{Kind, SymbolId};
+
+/// Whether a member of an export's path gets a forwarder: `No` says why not, `Skip` is silent.
+#[derive(PartialEq)]
+pub enum CanForward {
+    Yes,
+    No(String),
+    Skip,
+}
 
 impl Typer<'_> {
     /// Adds the forwarders of a wildcard selector at `span` of `e`, of givens if `given`, of the
@@ -61,15 +70,15 @@ impl Typer<'_> {
         s.owner.is_some_and(|o| is_synthesized_override(self.u, &s.name, o))
     }
 
-    /// Whether member `m` gets a forwarder named `alias` in `e` (dotty's `canForward`); `None`
-    /// if it is skipped silently.
-    pub fn can_forward(&mut self, e: &Export, m: SymbolId, alias: &str) -> Option<bool> {
+    /// Determines whether member `m` gets a forwarder named `alias` in `e` (dotty's `canForward`).
+    pub fn can_forward(&mut self, e: &Export, m: SymbolId, alias: &str) -> CanForward {
         let (name, kind, flags, owner) = {
             let s = self.u.symbol(m);
             (s.name.clone(), s.kind, s.flags, s.owner)
         };
+        let no = |why: &str| CanForward::No(why.to_owned());
         if !self.is_accessible(m, e.ctx) {
-            return Some(false);
+            return no("is not accessible");
         }
         let java_module = kind == Kind::Package || flags.has(t::OBJECT) && self.is_java_member(m);
         if name == nme::CONSTRUCTOR
@@ -77,28 +86,36 @@ impl Typer<'_> {
             || flags.has(t::INVISIBLE)
             || java_module
         {
-            return None;
+            return CanForward::Skip;
         }
-        let owner = owner?;
+        let Some(owner) = owner else { return CanForward::Skip };
         let deferred = !self.is_concrete(m) && (self.syms.is_script(m) || self.u.symbol(m).tree.is_some());
-        if self.u.derives_from(e.cls, owner) && (owner == e.cls || !deferred) {
-            return Some(false);
+        let derives = self.u.derives_from(e.cls, owner) || self.u.self_type_bases(e.cls).contains(&owner);
+        let own_path = e.path == self.u.this_path(e.cls);
+        if derives && (owner == e.cls || !deferred || own_path) {
+            return CanForward::No(format!("is already a member of {}", self.syms.described(self.u, e.cls)));
         }
-        if e.path_method.is_some() && (kind.is_type() || flags.has(t::EXTENSION)) {
-            return Some(false);
+        if e.path_method.is_some() && kind.is_type() {
+            return no("is a type, so it cannot be exported as extension method");
+        }
+        if e.path_method.is_some() && flags.has(t::EXTENSION) {
+            return no("is already an extension method, cannot be exported into another one");
         }
         if e.has_target(alias) {
-            return Some(false);
+            return no("clashes with another export in the same export clause");
         }
-        if flags.has(t::OVERRIDE) && self.overrides_inherited(e.cls, m) {
-            return Some(false);
+        if (flags.has(t::OVERRIDE) || self.is_java_member(m))
+            && let Some(other) = self.overridden_inherited(e.cls, m)
+        {
+            let (other, cls) = (located(self, other), self.syms.described(self.u, e.cls));
+            return CanForward::No(format!("overrides {other}, which is already a member of {cls}"));
         }
-        Some(true)
+        CanForward::Yes
     }
 
-    /// Whether `m` overrides a concrete member of a base class of `cls`.
-    fn overrides_inherited(&mut self, cls: SymbolId, m: SymbolId) -> bool {
-        let Some(owner) = self.u.symbol(m).owner else { return false };
+    /// The concrete member of a base class of `cls` that `m` overrides.
+    fn overridden_inherited(&mut self, cls: SymbolId, m: SymbolId) -> Option<SymbolId> {
+        let owner = self.u.symbol(m).owner?;
         let name = self.u.symbol(m).name.clone();
         let site = crate::defn::type_ref(self.u, owner);
         for base in self.u.linearization(owner).into_iter().skip(1) {
@@ -107,11 +124,11 @@ impl Typer<'_> {
             }
             for o in self.u.decls_named(base, &name) {
                 if !self.u.is_type_symbol(o) && self.is_concrete(o) && self.same_member(site, m, o) {
-                    return true;
+                    return Some(o);
                 }
             }
         }
-        false
+        None
     }
 
     /// Adds the forwarders of the default getters of method `m`, forwarded as `alias` (dotty's

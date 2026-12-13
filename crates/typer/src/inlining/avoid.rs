@@ -3,7 +3,7 @@
 //! Types of inlined trees widened to avoid their bindings (dotty's `TypeOps.avoid`).
 
 use super::Inlining;
-use tasty::tags::{CONTRAVARIANT, COVARIANT, INLINEPROXY};
+use tasty::tags::INLINEPROXY;
 use tasty::{SymbolId, Type, TypeId};
 
 impl Inlining<'_> {
@@ -128,19 +128,18 @@ impl Inlining<'_> {
             }
             Type::Applied(tycon, args) => {
                 let class = self.u.class_symbol(tycon).filter(|&c| self.u.is_class(c));
-                let params = class.map(|c| self.u.type_params(c)).unwrap_or_default();
+                let variances = class.map(|c| self.u.variances(c)).unwrap_or_default();
                 let mut found = self.misplaced_local(tycon, locals, 0, depth - 1);
                 for i in 0..self.u.types_of(args).len() {
                     let a = self.u.types_of(args)[i];
-                    let flags = params.get(i).map(|&p| self.u.symbol(p).flags);
-                    let param = match flags {
-                        Some(f) if f.has(COVARIANT) => 1,
-                        Some(f) if f.has(CONTRAVARIANT) => -1,
-                        _ => 0,
-                    };
-                    found = found || self.misplaced_local(a, locals, variance * param, depth - 1);
+                    let at = self.u.arg_variance(a, variances.get(i).copied().unwrap_or(0), variance);
+                    found = found || self.misplaced_local(a, locals, at, depth - 1);
                 }
                 found
+            }
+            Type::Bounds(lo, hi) => {
+                self.misplaced_local(lo, locals, -variance, depth - 1)
+                    || self.misplaced_local(hi, locals, variance, depth - 1)
             }
             Type::Or(a, b, _) | Type::And(a, b) => {
                 self.misplaced_local(a, locals, variance, depth - 1)

@@ -4,7 +4,8 @@
 //! Missing implicit arguments whose several candidates of the implicit scope fail, which
 //! dotty's `MissingImplicitArgument` shows by the failure of the largest tree after `I found:`.
 
-use super::super::super::{Typer, errors};
+use super::super::super::Typer;
+use super::super::super::implicit_suppliers::Suppliers;
 use super::super::candidates::Candidate;
 use super::super::member_names::{ORDERED_NAMES, implicit_names};
 use super::super::rank::in_eligible_order;
@@ -12,7 +13,6 @@ use super::ImplicitClause;
 use super::found_candidate::{applied_text, out_of_bounds, static_path};
 use super::missing_given::candidate_shown;
 use crate::ctx::Ctx;
-use crate::tpd::TNodeId;
 use crate::typer::shown_types::MAX_ONE_LINE;
 use tasty::{SymbolId, TypeId, TypeVars};
 
@@ -27,17 +27,28 @@ struct Failure {
 }
 
 impl ImplicitClause {
-    /// Reports that no implicit supplies parameter `param` of type `formal` where several
-    /// candidates of its implicit scope fit `formal` and each fails: on a first implicit argument
-    /// no implicit supplies, or on the bounds of its type parameters; dotty shows the failure of
-    /// the largest tree, the first tried of those (`rank`'s `rfailures.maxBy(_.tree.treeSize)`).
-    /// Returns an error tree; `None` where an implicit of the context may supply `formal`, a
-    /// candidate fails otherwise, or the largest tree is first only in an order of dotty's hash
-    /// tables.
-    pub fn largest_failure(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<TNodeId> {
-        let suppliers = t.suppliers_of_scope(formal, (self.meth, self.tree), self.ctx)?;
+    /// Words that no implicit supplies parameter `param` of type `formal` where several of
+    /// `suppliers`, all of its implicit scope, fit `formal` and each fails: on a first implicit
+    /// argument no implicit supplies, or on the bounds of its type parameters; dotty shows the
+    /// failure of the largest tree, the first tried of those (`rank`'s
+    /// `rfailures.maxBy(_.tree.treeSize)`). `None` where an implicit of the context or one the
+    /// search does not see may supply `formal`, a candidate fails otherwise, or the largest tree
+    /// is first only in an order of dotty's hash tables.
+    pub fn largest_failure(
+        &self,
+        t: &mut Typer<'_>,
+        param: &str,
+        formal: TypeId,
+        suppliers: &Suppliers,
+    ) -> Option<String> {
+        let found = suppliers.found.iter().map(|&(s, seen)| seen.then_some(s)).collect::<Option<Vec<_>>>()?;
+        let fitting: Vec<SymbolId> = found.into_iter().chain(suppliers.bounded.iter().copied()).collect();
+        let visible = t.contextual_implicits(self.ctx, &mut |_, _| true).ok()?;
+        if visible.iter().flatten().any(|v| fitting.contains(&v.sym)) {
+            return None;
+        }
         let scope = t.implicit_scope(formal).ok()?;
-        let tried: Vec<Candidate> = scope.into_iter().filter(|c| suppliers.contains(&c.sym)).collect();
+        let tried: Vec<Candidate> = scope.into_iter().filter(|c| fitting.contains(&c.sym)).collect();
         if tried.len() < 2 {
             return None;
         }
@@ -55,8 +66,7 @@ impl ImplicitClause {
         let Failure { tree, reason, .. } = failures.into_iter().find(|(s, _)| *s == first)?.1;
         let place = self.place(t, param)?;
         let headline = self.not_found_text(t, param, formal, &place)?;
-        let text = format!("{headline}.\nI found:\n\n    {tree}\n\nBut {reason}.");
-        self.reported(t, errors::missing_implicit(text))
+        Some(format!("{headline}.\nI found:\n\n    {tree}\n\nBut {reason}."))
     }
 }
 

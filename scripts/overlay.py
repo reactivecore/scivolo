@@ -9,11 +9,11 @@ forwarders and members differently from run to run.
 """
 import filecmp
 import shutil
-import subprocess
 import sys
-from pathlib import Path
 
-from programs import NATIVE, ROOT, SCALA, definitions
+import scala_cli
+from harness import ROOT, run
+from programs import definitions, nir
 
 SOURCES = ROOT / "overlay/src"
 NIR = ROOT / "overlay/nir"
@@ -24,16 +24,10 @@ def compile_all():
     """Compiles a copy of overlay/src in tmp/overlay/src into tmp/overlay/out."""
     shutil.rmtree(WORK, ignore_errors=True)
     shutil.copytree(SOURCES, WORK / "src")
-    cmd = ["scala-cli", "--power", "compile", "--quiet", "--server=false", "--native", "--native-version", NATIVE,
-           "--scala", SCALA, "--workspace", str(WORK), "-d", str(WORK / "out"), "src"]
-    r = subprocess.run(cmd, capture_output=True, text=True, cwd=WORK)
-    if r.returncode != 0:
-        sys.exit(f"scala-cli failed\n{r.stdout}{r.stderr}")
+    code, out, err = run(scala_cli.command("compile", "native", WORK, scala_cli.NO_SERVER, "-d", WORK / "out", "src"), cwd=WORK)
+    if code != 0:
+        sys.exit(f"scala-cli failed\n{out}{err}")
     return WORK / "out"
-
-
-def nir(directory):
-    return {str(p.relative_to(directory)) for p in directory.rglob("*.nir")}
 
 
 def differences(out):

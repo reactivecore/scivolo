@@ -5,14 +5,13 @@ must be JDK 21. Classes the other files of libs/jdk-stubs declare are left out; 
 constants are printed."""
 import re
 import shutil
-import subprocess
 import sys
 import zipfile
 from pathlib import Path
 
+from harness import ROOT, run
 from versions import NATIVE
 
-ROOT = Path(__file__).resolve().parent.parent
 JAVALIB = ROOT / f"libs/javalib-tasty-{NATIVE}.jar"
 STUBS = ROOT / "libs/jdk-stubs"
 OUT = STUBS / "JdkConstants.scala"
@@ -43,7 +42,7 @@ def javalib_classes():
 def lang_classes():
     """java.base's top-level classes of `java.lang`, javalib's or not."""
     modules = Path(shutil.which("javap")).resolve().parent.parent / "lib/modules"
-    out = subprocess.run(["jimage", "list", str(modules)], capture_output=True, text=True).stdout
+    _, out, _ = run(["jimage", "list", modules], errors="strict")
     module, names = "", []
     for line in out.splitlines():
         if line.startswith("Module: "):
@@ -87,7 +86,7 @@ def literal(kind, value):
 
 def constants(classes):
     """Per class its kind (`class` or `trait`) and its constants as Scala declarations."""
-    out = subprocess.run(["javap", "-constants", "-public", *classes], capture_output=True, text=True).stdout
+    _, out, _ = run(["javap", "-constants", "-public", *classes], errors="strict")
     result, current = {}, None
     for line in out.splitlines():
         if m := CLASS.match(line):
@@ -101,7 +100,7 @@ def constants(classes):
 
 
 def main():
-    version = subprocess.run(["javap", "-version"], capture_output=True, text=True).stdout.strip()
+    version = run(["javap", "-version"], errors="strict")[1].strip()
     if version.split(".")[0] != JDK:
         sys.exit(f"javap of JDK {JDK} expected, found {version}")
     javalib = set(javalib_classes())

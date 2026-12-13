@@ -14,7 +14,7 @@ use crate::phases::vc_elide::elided;
 use names::nme;
 use syntax::ast::Span;
 use tasty::{Erased, SymbolId};
-use typer::tpd::{TNodeId, Tree, TreeTypeMap};
+use typer::tpd::{Mark, TNodeId, Tree, TreeTypeMap};
 
 /// `adapt` of `t` of erased type `from`, value classes boxed into references and unboxed from
 /// them first; a wildcard stays.
@@ -62,7 +62,7 @@ fn boxed(l: &mut Lower, t: TNodeId, class: &str) -> TNodeId {
     let fun = l.select(new, ctor, span);
     let tpe = type_ref(l.u, class);
     let boxed = l.apply(fun, &[value], tpe, span);
-    l.boxed_types.insert(boxed);
+    l.tpd.mark(boxed, Mark::BoxedType);
     boxed
 }
 
@@ -84,7 +84,7 @@ fn unboxed(l: &mut Lower, t: TNodeId, from: &Erased, class: &str, underlying: &E
     let (value, def) = if local {
         (t, None)
     } else {
-        let owner = l.erasure_owner.expect("the method an unboxed value is evaluated in");
+        let owner = l.erasure.owner.expect("the method an unboxed value is evaluated in");
         let tpe = type_of(l, from);
         let (ev, def) = eval_once_as(l, t, owner, tpe);
         (l.ident(ev, Span::NONE), Some(def))
@@ -100,7 +100,7 @@ fn unboxed(l: &mut Lower, t: TNodeId, from: &Erased, class: &str, underlying: &E
     let again = if matches!(l.tpd.tree(value), Tree::Ident { .. }) {
         l.copy_ident(value)
     } else {
-        let owner = l.erasure_owner.expect("the method an unboxed value is evaluated in");
+        let owner = l.erasure.owner.expect("the method an unboxed value is evaluated in");
         let mut copier = TreeTypeMap::changing_owner(owner, owner);
         copy(l, &mut copier, value).unwrap_or(value)
     };
@@ -143,7 +143,7 @@ fn cast_generic(l: &mut Lower, t: TNodeId, class: &str, underlying: &Erased, spa
     }
     let c = cast(l, t, underlying);
     l.tpd.get_mut(c).span = span;
-    l.explicit_casts.insert(c);
+    l.tpd.mark(c, Mark::ExplicitCast);
     let class = class_named(l, class).expect("a value class");
     let tpe = type_ref(l.u, class);
     super::unboxed_ascribed(l, c, tpe, span)
@@ -159,7 +159,7 @@ fn null_as(l: &mut Lower, null: TNodeId, to: &Erased) -> TNodeId {
         }
         Erased::Array(_) => {
             let c = cast(l, null, to);
-            l.null_casts.insert(c);
+            l.tpd.mark(c, Mark::NullCast);
             c
         }
         Erased::Class(_) => super::adapt_plain(l, null, &Erased::Null, to),

@@ -4,6 +4,7 @@
 
 use super::imported_proxies::{CONSTRUCTOR_PROXY, applied_name};
 use super::overloads::{AMBIGUOUS, NO_APPLICABLE, NO_SIZE, OVERLOADED_REFERENCE, Unchosen};
+use super::refined_self_names::REFINED_SELF;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
@@ -85,6 +86,7 @@ impl Typer<'_> {
             Err(CONSTRUCTOR_PROXY) if matches!(pt, Pt::Fun(_) | Pt::PolyFun(_)) => {
                 return self.proxy_ident(id, name, pt, ctx);
             }
+            Err(REFINED_SELF) => return self.refined_self_ident(id, name, pt, ctx),
             Err(what) => return self.unsupported(id, what),
         };
         if let [s] = found.syms[..]
@@ -128,9 +130,6 @@ impl Typer<'_> {
             let qual = self.typed_ident(id, name, Pt::Any, ctx.with_mode(ctx.mode.with(Mode::QUALIFIER)));
             let span = self.ast.span(id);
             return self.build().select(qual, object, span);
-        }
-        if found.prefix.is_some_and(|p| self.jdk_redeclares(sym, p)) {
-            return self.unsupported(id, "Object member a JDK interface redeclares");
         }
         if name.is_type && self.u.full_name(sym).starts_with("scala.Impure") {
             return self.unsupported(id, "impure function type");

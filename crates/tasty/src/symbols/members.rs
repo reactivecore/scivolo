@@ -1,12 +1,11 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 //! Members of types (dotty's `Type.member`): through `this` and paths, of a class type, through
-//! aliases and upper bounds, both sides of an intersection, the first base class common to all
-//! parts of a union that declares the name, a match type's reduction or else its bound.
+//! aliases and upper bounds, both sides of an intersection, the join of a union's parts, a match
+//! type's reduction or else its bound.
 //! Refinements carry no symbols, so a refinement's parent answers for it.
 
 use super::{Kind, LookupName, SymbolId, Universe};
-use crate::tags::PRIVATE;
 use crate::types::{NameId, Type, TypeId};
 
 /// How many types `member_of_type` looks through.
@@ -31,13 +30,10 @@ impl Universe {
                 }
                 found
             }
-            Type::Or(..) => {
-                let mut classes = Vec::new();
-                match self.union_classes(t, &mut classes, steps) {
-                    true => self.common_member(&classes, name),
-                    false => Vec::new(),
-                }
-            }
+            Type::Or(..) => match self.join(t) {
+                Some(joined) if joined != t => self.member_of_type_within(joined, name, steps),
+                _ => Vec::new(),
+            },
             Type::Refined(p, ..) | Type::Annotated(p, _) | Type::Flexible(p) | Type::Rec(_, p) => {
                 self.member_of_type_within(p, name, steps)
             }
@@ -83,42 +79,5 @@ impl Universe {
         }
         let info = self.info(s);
         self.bounds(info).map(|(_, hi)| hi)
-    }
-
-    /// Adds the class of each part of union `t` to `classes`; `false` if a part has none.
-    fn union_classes(&mut self, t: TypeId, classes: &mut Vec<SymbolId>, steps: u32) -> bool {
-        let Some(steps) = steps.checked_sub(1) else { return false };
-        match *self.ty(t) {
-            Type::Or(a, b, _) => {
-                self.union_classes(a, classes, steps) && self.union_classes(b, classes, steps)
-            }
-            Type::And(a, _)
-            | Type::Refined(a, ..)
-            | Type::Annotated(a, _)
-            | Type::Flexible(a)
-            | Type::Rec(_, a) => self.union_classes(a, classes, steps),
-            _ => match self.class_symbol(t) {
-                Some(c) => {
-                    classes.push(c);
-                    true
-                }
-                None => self.bound_of(t).is_some_and(|u| self.union_classes(u, classes, steps)),
-            },
-        }
-    }
-
-    /// The members named `name` of the first base class common to `classes` that declares any.
-    fn common_member(&mut self, classes: &[SymbolId], name: NameId) -> Vec<SymbolId> {
-        let Some(&first) = classes.first() else { return Vec::new() };
-        for base in self.linearization(first) {
-            if !classes.iter().all(|&c| self.derives_from(c, base)) {
-                continue;
-            }
-            let found = self.member_where(base, name, |u, m| !u.symbol(m).flags.has(PRIVATE));
-            if !found.is_empty() {
-                return found;
-            }
-        }
-        Vec::new()
     }
 }

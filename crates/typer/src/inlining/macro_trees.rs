@@ -24,8 +24,8 @@ impl Inlining<'_> {
 
     /// Refuses tree `t`, owned by `owner`, if it defines a symbol twice, defines a value or method
     /// that is neither local, nor a member of a class `t` defines, nor one of `members_of`, or
-    /// refers to the `this` of a class other than a static object that does not enclose the
-    /// reference.
+    /// refers to the `this` of a class other than a static object or a package that does not
+    /// enclose the reference.
     pub fn check_macro_tree(
         &self,
         t: TNodeId,
@@ -49,6 +49,7 @@ impl Inlining<'_> {
             let tree = self.tpd.tree(n);
             if let (T::This { .. }, Some(c)) = (tree, self.tpd.sym(n))
                 && !(self.u.is_module_class(c) && self.u.is_static_symbol(c))
+                && self.u.symbol(c).kind != tasty::Kind::Package
                 && !std::iter::successors(Some(owner), |&o| self.u.symbol(o).owner).any(|o| o == c)
             {
                 return Err((self.tpd.span(n), "a macro's this of a class not enclosing it").into());

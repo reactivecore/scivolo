@@ -737,6 +737,63 @@ fn tree_short_code_shows_types_without_prefixes() {
     runs_on_the_jvm("treeshortcode", "treeshortcode");
 }
 
+/// The setter of a `var` parameter is called through a generic trait's setter (#765).
+#[test]
+fn setters_of_class_parameters_implement_generic_ones() {
+    runs_on_the_jvm("paramsetters", "Paramsetters");
+}
+
+/// The variables of classes and traits with a `@targetName` are initialized and assigned, which
+/// dotty loses (#936).
+#[test]
+fn variables_with_target_names_are_assigned() {
+    runs_on_the_jvm("targetnamevars", "Targetnamevars");
+}
+
+/// The values of a trait beside methods of their names, a handwritten `x_=` among them, and
+/// overridden by values of narrower types (#936).
+#[test]
+fn trait_values_beside_overloads_and_narrower_ones_are_initialized() {
+    runs_on_the_jvm("traitvalues", "Traitvalues");
+}
+
+/// The trait setter of a value named as another of the class at run time is refused, as by dotty
+/// ("Failure to disambiguate overloaded reference"), else it stored in the field of the other.
+#[test]
+fn trait_setters_of_one_of_two_values_with_one_run_time_name_are_refused() {
+    let text = "import scala.annotation.targetName\ntrait T1 { @targetName(\"b\") val y: Int = 1 }\n\
+                trait T2 { val b: String = \"s\" }\nclass C extends T1, T2\n";
+    let sources = written("onesettername-src", &[("C.scala", text)]);
+    let (_, compiled) = compile("onesettername", &sources[0]);
+    let errors = String::from_utf8_lossy(&compiled.stderr);
+    assert!(!compiled.status.success() && errors.contains("a trait's value named b as another"), "{errors}");
+}
+
+/// A class mixing in a trait compiled before gets the trait setters of its values with a
+/// `@targetName`, variables included, which the trait's initializer calls (#936).
+#[test]
+fn values_with_target_names_of_library_traits_are_initialized() {
+    let lib = "import scala.annotation.targetName\ntrait T {\n  @targetName(\"b\") var y = 2\n  \
+               @targetName(\"w\") val v = 3\n  @targetName(\"p\") private var z = 4\n  \
+               def up(): Int = { z += 1; y += 1; z }\n}\n";
+    let use_ = "class A extends T\nobject U:\n  def main(args: Array[String]): Unit =\n    val a = new A\n    \
+                print((a.y, a.v))\n    a.y = 5\n    println((a.up(), a.y))\n";
+    let sources = written("targetnames-src", &[("T.scala", lib), ("U.scala", use_)]);
+    let (lib_out, compiled) = compile("targetnames-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (out, compiled) = compile_against("targetnames", &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        return eprintln!("no java on the PATH: not run");
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), lib_out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "U"]).output();
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "(2,3)(5,6)\n");
+}
+
 /// A scivolo-jvm command that finds no library jar but those copied from `jars` into
 /// tmp/jvm-test/`name`-libs.
 fn only_with(name: &str, jars: &[PathBuf]) -> Command {
@@ -789,6 +846,16 @@ fn runs_compiled_by(name: &str, main: &str, command: Command) {
 #[test]
 fn java_interfaces_read_from_class_files_are_parents_called_with_no_arguments() {
     runs_on_the_jvm("javainterfaceparents", "javainterfaceparents");
+}
+
+#[test]
+fn using_arguments_of_implicit_clauses_leave_the_others_implicit() {
+    runs_on_the_jvm("implicitclauseargs", "implicitclauseargs");
+}
+
+#[test]
+fn operations_of_ops_any_select_givens_and_members() {
+    runs_on_the_jvm("anyops", "anyops");
 }
 
 #[test]
@@ -1131,15 +1198,16 @@ fn a_macro_call_runs_over_the_macro_classpath() {
 }
 
 /// A quote defining values spliced both into a tree `changeOwner` moves into a method and beside
-/// it keeps its owner beside it (#861): `macrolib.OwnedFills.shared` of macros-jvm.jar prints
-/// dotty's 63, its implementation run from TASTy.
+/// it keeps its owner beside it (#861), and so does the tree `changeOwner` is called on, a quote or
+/// an argument (#902), whose copy has symbols of its own; a tree walk of a quote finds the
+/// definitions of the quotes filling its holes (#919): the program over `macrolib.OwnedFills`
+/// of macros-jvm.jar prints what dotty's does, the macros run from TASTy.
 #[test]
-fn change_owner_leaves_other_splices_of_a_filling_alone() {
+fn quotes_with_filled_holes_own_their_fillings() {
     if Command::new("java").arg("-version").output().is_err() {
         return eprintln!("no java on the PATH: skipped");
     }
-    let use_ = "object U:\n  def main(args: Array[String]): Unit = println(macrolib.OwnedFills.shared)\n";
-    let sources = written("sharedfills-src", &[("U.scala", use_)]);
+    let sources = [root().join("tests/macros/OwnedFills.scala")];
     let jar = root().join("tests/macros/lib/macros-jvm.jar");
     let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
     command.arg("--cp").arg(&jar);
@@ -1147,8 +1215,13 @@ fn change_owner_leaves_other_splices_of_a_filling_alone() {
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
     let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
-    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "U"]).output();
-    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "63\n");
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "ownedFills"]).output();
+    let expected = "(63,42,84)\n42\n36\n14\n8\n126\n\
+                    g of f, p of g, q of g; g of macro, p of g, q of g; false; g of f, p of g, q of g\n\
+                    68\na of macro\nb of macro, c of b, d of macro, c of d\n\
+                    e of macro, m of e, p of m, q of m, c of q\nb of macro, i of b\n\
+                    $anonfun of macro, p of $anonfun, z of $anonfun\nc of macro\nc of b\n";
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
 }
 
 /// `macrolib.Rpc` of tests/macros/lib/macros.jar lets a value in a method of a class
@@ -1180,8 +1253,8 @@ fn reflect_lets_and_spliced_selections_run() {
 /// A package's value and its package class are two symbols in a macro, as dotty's (#839): the
 /// value of `Symbol.requiredPackage`, of a quoted qualifier, `defn.RootPackage`, `defn.ScalaPackage`
 /// and a package's `companionModule` is a term with the flags of a lazy module value, its
-/// `moduleClass` a class, the `typeSymbol` of a reference to it. The members of a package and the
-/// `typeRef` of a package class are refused.
+/// `moduleClass` a class, the `typeSymbol` of a reference to it. The members of a package and
+/// taking apart the `typeRef` of a package value, where dotty throws, are refused.
 #[test]
 fn package_values_are_terms_with_module_value_flags() {
     let lib = "package pv\nimport scala.quoted.*\nobject M:\n  inline def info(): String = ${ impl }\n  \
@@ -1200,7 +1273,7 @@ fn package_values_are_terms_with_module_value_flags() {
                Expr(Symbol.requiredPackage(\"scala\").moduleClass.typeMembers.size)\n  \
                inline def classRef(): String = ${ classRefImpl }\n  \
                def classRefImpl(using Quotes): Expr[String] =\n    import quotes.reflect.*\n    \
-               Expr(Symbol.requiredPackage(\"scala\").moduleClass.typeRef.show)\n";
+               Symbol.requiredPackage(\"scala\").typeRef match\n      case TypeRef(_, n) => Expr(n)\n";
     let use_ = "object U:\n  def main(args: Array[String]): Unit = println(pv.M.info())\n";
     let members = "object V:\n  def main(args: Array[String]): Unit = println(pv.M.members())\n";
     let class_ref = "object W:\n  def main(args: Array[String]): Unit = println(pv.M.classRef())\n";
@@ -1209,7 +1282,7 @@ fn package_values_are_terms_with_module_value_flags() {
     let (lib_out, compiled) = compile("packagevalues-lib", &sources[0]);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let refusals =
-        [(2, "the declarations or members of a package"), (3, "Symbol.typeRef of a package class")];
+        [(2, "the declarations or members of a package"), (3, "Symbol.typeRef of a package value")];
     for (i, refusal) in refusals {
         let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
         command.arg("--cp").arg(&lib_out);
@@ -1237,6 +1310,40 @@ fn package_values_are_terms_with_module_value_flags() {
          true false module class collection module class immutable\n"
     );
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
+}
+
+/// `typeRef` and `termRef` of a package class and value, `This` of the class and `Ref` of the value
+/// (#844) are the types dotty has, told apart by the extractors, `show` and `==`; code selecting
+/// from `This` and `Ref` runs, also a method of the package object, where dotty's fails
+/// (docs/upstream-bugs.md 68).
+#[test]
+fn package_references_are_dotty_s() {
+    let lib = std::fs::read_to_string(root().join("tests/macros/PackageTypes.scala"));
+    let use_ = "object U:\n  def main(args: Array[String]): Unit =\n    println(pt.M.refs(0))\n    \
+                println(pt.M.refs(1))\n    println(pt.M.refs(2))\n    println(pt.M.refs(3))\n    \
+                println(pt.M.types())\n    println(pt.M.ownX())\n    println(pt.M.topLevelOf2())\n";
+    let Some(out) = macro_output("packagetypes", &lib.expect("the macros"), use_) else { return };
+    let (scala, class) = ("ThisType(TypeRef(NoPrefix,module class scala))", "module class collection");
+    let expected = [
+        "TypeRef collection scala.collection <root>".to_owned(),
+        "scala.collection scala.collection".to_owned(),
+        "collection.this".to_owned(),
+        "scala.collection".to_owned(),
+        format!("TypeRef({scala},{class}) scala.collection {class} val <none> {class} false List({class})"),
+        format!("TypeRef({scala},object collection) scala.collection object collection val <none> {class} false List({class})"),
+        format!("TermRef({scala},object collection) scala.collection {class} object collection {class} true List({class})"),
+        format!("TermRef({scala},{class}) scala.collection {class} {class} {class} true List({class})"),
+        format!("ThisType(TypeRef(NoPrefix,{class})) scala.collection {class} object collection {class} true List({class})"),
+        format!("TermRef(TermRef(NoPrefix,object scala),object collection) scala.collection {class} object collection {class} true List({class})"),
+        "TypeRef(NoPrefix,module class <root>) <root> module class <root> val <none> module class <root> false List(module class <root>)".to_owned(),
+        "TermRef(TermRef(NoPrefix,object <root>),object scala) <root>.scala module class scala object scala module class scala true List(module class scala)".to_owned(),
+        "true false true false".to_owned(),
+        "true true false".to_owned(),
+        format!("scala.collection.Seq Ident(\"collection\") object collection {class} TypeRef({scala},{class})"),
+        "(5,5)".to_owned(),
+        "3".to_owned(),
+    ];
+    assert_eq!(out.lines().collect::<Vec<_>>(), expected);
 }
 
 /// `Symbol.noSymbol` answers dotty's `<none>` for `fullName`, no flags, itself for
@@ -1276,6 +1383,33 @@ fn term_symbol_follows_aliases_bounds_and_this_as_dotty() {
     let use_ = "object U:\n  def main(args: Array[String]): Unit = println(ts.M.info() + \" \" + ts.D.Ops.inside())\n";
     if let Some(out) = macro_output("termsymbol", lib, use_) {
         assert_eq!(out, "<none>,x,x,x,<none>,D,<none>,<none>,<none> x\n");
+    }
+}
+
+/// `typeCheckErrors` lists the error of a macro in an argument of a selected method as often as
+/// dotty (#864): once if the macro stops, twice if its call is transparent or the macro goes on.
+#[test]
+fn type_check_errors_lists_errors_of_macros_in_arguments_as_often_as_dotty() {
+    let lib = "import scala.quoted.*\n\
+        object M:\n  \
+          inline def stop: Int = ${ stopImpl }\n  \
+          transparent inline def clear: Int = ${ stopImpl }\n  \
+          def stopImpl(using Quotes): Expr[Int] = quotes.reflect.report.errorAndAbort(\"no\")\n  \
+          inline def goOn: Int = ${ goOnImpl }\n  \
+          def goOnImpl(using Quotes): Expr[Int] = { quotes.reflect.report.error(\"no\"); '{ 1 } }\n";
+    let use_ = "import scala.compiletime.testing.typeCheckErrors\n\
+        class Box { def and(x: Int): Box = this }\n\
+        object I:\n  \
+          inline def stop: Box = new Box().and(M.stop)\n  \
+          inline def clear: Box = new Box().and(M.clear)\n  \
+          inline def goOn: Box = new Box().and(M.goOn)\n\
+        object U:\n  \
+          def main(args: Array[String]): Unit =\n    \
+            println(typeCheckErrors(\"I.stop\").map(_.message))\n    \
+            println(typeCheckErrors(\"I.clear\").map(_.message))\n    \
+            println(typeCheckErrors(\"I.goOn\").map(_.message))\n";
+    if let Some(out) = macro_output("argumenterrors", lib, use_) {
+        assert_eq!(out, "List(no)\nList(no, no)\nList(no, no)\n");
     }
 }
 
@@ -1840,16 +1974,13 @@ fn a_jdk_method_s_signature_erases_a_type_parameter_to_its_bound() {
 
 #[test]
 fn a_definition_the_tasty_pickler_lacks_is_refused() {
-    let code = "class tag extends scala.annotation.StaticAnnotation\n\
-                trait B { def f: Int @tag = 1; def g: Int @tag = 2; def h(b: Boolean) = if b then f else g }";
-    refuses("refusedtasty", code, "an annotated type of several annotation trees");
-    let code = "import scala.annotation.unchecked.uncheckedVariance as uV\n\
-                class C[+A](val m: Map[A @uV, A @uV])";
-    refuses("refusedaccessor", code, "an annotated type of several annotation trees");
-    let code = "class ann(x: String) extends scala.annotation.StaticAnnotation\n\
-                class Box[A](val v: (A, Int @ann(\"a\")))\n\
-                object M { def b: Box[Int @ann(\"b\")] = ???; val r = b.v }";
-    refuses("refusedtraced", code, "traced to one of several annotation trees with arguments");
+    let code = "class tg[T] extends scala.annotation.StaticAnnotation\n\
+                object M { def h[T](x: T): T @tg[T] = x; val b = h(\"b\") }";
+    refuses("refusedtasty", code, "refers to a type parameter outside its definition");
+    let code = "class ann(n: Int) extends scala.annotation.StaticAnnotation\n\
+                object M {\n  inline def one[T](n: Int, x: T) = { val a: List[T @ann(n)] = List(x); a }\n  \
+                val r = one(3, \"x\")\n}";
+    refuses("refusedexpanded", code, "refers to a definition of an expanded inline method");
 }
 
 /// Writes `files`, each a name and its code, into tmp/jvm-test/`name`.
@@ -1873,7 +2004,7 @@ fn an_annotated_type_other_files_give_too_pickles_as_alone() {
                 "a.scala",
                 "class tag extends scala.annotation.StaticAnnotation\ntrait A { def f: Int @tag = 1; def h = f }\n",
             ),
-            ("b.scala", "trait B { def g: Int @tag = 2 }\n"),
+            ("b.scala", "trait B { def g: Int @tag = 2; def a: A; def other = a.f }\n"),
         ],
     );
     let (unit, compiled) = compile_all("annotatedunit-unit", &sources);
@@ -1884,23 +2015,6 @@ fn an_annotated_type_other_files_give_too_pickles_as_alone() {
         let bytes = |out: &Path| std::fs::read(out.join(name)).expect("an output file");
         assert!(bytes(&unit) == bytes(&alone), "{name} differs");
     }
-}
-
-#[test]
-fn an_annotated_type_inferred_from_another_file_with_its_own_tree_is_refused() {
-    let sources = written(
-        "annotatedfrom",
-        &[
-            (
-                "a.scala",
-                "class tag(n: Int) extends scala.annotation.StaticAnnotation\nobject A { def x: Int @tag(1) = 1 }\n",
-            ),
-            ("b.scala", "object B { def y: Int @tag(2) = 2; def f = A.x }\n"),
-        ],
-    );
-    let (_, compiled) = compile_all("annotatedfrom-out", &sources);
-    let stderr = String::from_utf8_lossy(&compiled.stderr);
-    assert!(stderr.contains("b.scala: ") && stderr.contains("several annotation trees"), "{stderr}");
 }
 
 #[test]
@@ -2322,6 +2436,35 @@ fn a_javalib_member_the_jdk_lacks_is_not_found() {
     );
 }
 
+/// Package-private JDK classes, whose members their public subclasses inherit, are inaccessible
+/// (dotty's E173), and wildcard imports leave them out.
+#[test]
+fn package_private_jdk_classes_are_inaccessible() {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return;
+    }
+    let code = "object R { def f(x: java.time.chrono.ChronoLocalDateImpl[?]) = x }";
+    let expected =
+        "class ChronoLocalDateImpl cannot be accessed as a member of java.time.chrono.type from object R.";
+    refuses("refusedjdkprivate", code, expected);
+    let sources = written(
+        "jdkprivateimport",
+        &[
+            ("a.scala", "package p\nobject Comparators { def x = 1 }\n"),
+            ("b.scala", "package p\nimport java.util.*\nobject B { def y = Comparators.x }\n"),
+        ],
+    );
+    let (_, compiled) = compile_all("jdkprivateimport-out", &sources);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+
+    let same_file = "package p\nimport java.util.*\nobject B { def y = Comparators.x }\n\
+                     object Comparators { def x = 1 }\n";
+    let sources = written("jdkprivateimportsame", &[("a.scala", same_file)]);
+    let (_, compiled) = compile_all("jdkprivateimportsame-out", &sources);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+}
+
 /// The JDK's concrete `FilterReader.close`, abstract in javalib's `Reader`, is a member of
 /// `FilterReader`: a `close` without `override` is rejected, as dotty rejects it (E164).
 #[test]
@@ -2531,7 +2674,8 @@ fn javalib_classes_an_older_jdk_lacks_are_not_found() {
     }
     let selected = "//> using options -java-output-version 17\n\
                     object Seq17:\n  def f(s: java.util.SequencedCollection[Int]) = s.size\n";
-    refuses("javaoutputversionsequenced", selected, "member not found");
+    let missing = "type SequencedCollection is not a member of java.util\n";
+    refuses("javaoutputversionsequenced", selected, missing);
     let imported = "//> using options -java-output-version 17\nimport java.util.*\n\
                     object Seq17b:\n  def f(s: SequencedCollection[Int]) = s.size\n";
     refuses("javaoutputversionsequencedimport", imported, "unresolved name SequencedCollection");
@@ -2567,4 +2711,11 @@ fn java_output_version_sets_the_release_of_javac() {
         let bytes = std::fs::read(out.join(class)).expect(class);
         assert_eq!(u16::from_be_bytes([bytes[6], bytes[7]]), 61, "{class}");
     }
+}
+
+/// `new C(using 1)` where the only clause of `C` is `implicit`, also of a parent class, trait and
+/// enum case, passes the arguments after the empty clause dotty puts first.
+#[test]
+fn using_arguments_reach_an_implicit_constructor_clause() {
+    runs_on_the_jvm("implicitctorusing", "implicitctorusing");
 }

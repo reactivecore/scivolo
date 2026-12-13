@@ -16,7 +16,7 @@ mod unsynthesized;
 
 pub use deepen::SelectionProto;
 pub use failed_expansions::summoned_expansion_failure_text;
-pub use not_found::summoned_not_found_text;
+pub use not_found::{UNLISTED, summoned_not_found_text};
 
 use super::super::dependent_params::{applied_result, mentions_clause_params};
 use super::super::{Pt, Refusal, Typer};
@@ -26,6 +26,9 @@ use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
 use tasty::{Binder, Binding, NameId, SymbolId, TypeId};
+
+/// The refusal of a search that finds nothing for a type `has_unevaluated_op` tells of.
+const UNEVALUATED: Refusal = Refusal::gap("implicit argument of a compile-time operation type");
 
 /// The application of one implicit parameter clause of a tree to the arguments the searches find
 /// for it, as `summon[Ordering[Int]]` gets `(using Ordering.Int)` (dotty's `addImplicitArgs` in
@@ -117,9 +120,11 @@ impl ImplicitClause {
         Some(ImplicitClause { tree, meth, binder, params, names, result, at, span, ctx, depth, pt: Pt::Any })
     }
 
-    /// Applies the tree to an argument per parameter: the one found, else its default, else an
-    /// error tree for a `given` no definition of the program can supply; fails when an argument
-    /// is missing or ambiguous in a way dotty would report otherwise.
+    /// Applies the tree to an argument per parameter: the one found, else its default; an error
+    /// tree where the search of an argument, outside any other, finds none or several. Fails
+    /// where a search meets a construct outside the subset, where it finds none for a type the
+    /// typer does not evaluate (`has_unevaluated_op`), and for a missing or ambiguous
+    /// argument while another search is open, whose candidate then does not fit.
     fn applied(self, t: &mut Typer<'_>) -> Result<TNodeId, Refusal> {
         let mut found: Vec<Option<TNodeId>> = Vec::new();
         let mut ambiguous = false;
@@ -145,14 +150,14 @@ impl ImplicitClause {
                 {
                     return Err(Refusal::gap("nested implicit argument left to its default"));
                 }
-                Err(what @ NOT_FOUND) if self.depth == 0 => {
-                    let name = t.u.name(name).to_owned();
-                    return self.unsupplied(t, &name, formal).ok_or(what);
-                }
                 Err(AMBIGUOUS) if self.depth > 0 => ambiguous = true,
-                Err(AMBIGUOUS) => {
+                Err(what @ (NOT_FOUND | AMBIGUOUS)) if self.depth == 0 && t.history.open.is_empty() => {
                     let name = t.u.name(name).to_owned();
-                    return self.ambiguous(t, &name, formal).ok_or(AMBIGUOUS);
+                    return match what {
+                        AMBIGUOUS => Ok(self.ambiguous(t, &name, formal)),
+                        _ if t.has_unevaluated_op(formal) => Err(UNEVALUATED),
+                        _ => Ok(self.unsupplied(t, &name, formal)),
+                    };
                 }
                 arg => found.push(Some(arg?)),
             }

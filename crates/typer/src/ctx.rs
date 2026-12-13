@@ -147,11 +147,17 @@ impl Levels {
 
     /// The symbol entered as `name` that `keep` accepts in the scope level `sym` is entered in.
     pub fn scope_mate(&self, sym: SymbolId, name: &str, keep: impl Fn(SymbolId) -> bool) -> Option<SymbolId> {
-        let entries = self.all.iter().find_map(|e| match &e.level {
-            Level::Scope(entries) if entries.iter().any(|&(_, s)| s == sym) => Some(entries),
+        let mut entries = self.scope_of(sym).iter();
+        entries.find(|&&(ref n, s)| n == name && s != sym && keep(s)).map(|&(_, s)| s)
+    }
+
+    /// The symbols of the scope level `sym` is entered in, with the names they are entered as.
+    pub fn scope_of(&self, sym: SymbolId) -> &[(String, SymbolId)] {
+        let scope = self.all.iter().find_map(|e| match &e.level {
+            Level::Scope(entries) if entries.iter().any(|&(_, s)| s == sym) => Some(&entries[..]),
             _ => None,
-        })?;
-        entries.iter().find(|&&(ref n, s)| n == name && s != sym && keep(s)).map(|&(_, s)| s)
+        });
+        scope.unwrap_or_default()
     }
 
     /// Enters `sym` as `name` in scope level `id`.

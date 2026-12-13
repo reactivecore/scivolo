@@ -21,6 +21,19 @@ impl Universe {
     /// The info a refinement of `prefix`'s widened type gives type member `name`, a member
     /// that need not have a symbol: its bounds or alias.
     pub fn refinement_named(&mut self, prefix: TypeId, name: NameId) -> Option<TypeId> {
+        self.remembered_refinement(prefix, (name, true), |u| {
+            u.type_refinement_in(prefix, name, &mut Vec::new())
+        })
+    }
+
+    /// `refinement_named`, with each type of `bounded` already replaced by what it stands for or its
+    /// upper bound, as `A` with `A <: A & { type R }`.
+    fn type_refinement_in(
+        &mut self,
+        prefix: TypeId,
+        name: NameId,
+        bounded: &mut Vec<TypeId>,
+    ) -> Option<TypeId> {
         let mut t = self.widen(prefix);
         let mut recs = Vec::new();
         for _ in 0..MAX_STEPS {
@@ -37,21 +50,59 @@ impl Universe {
                 }
                 Type::Refined(p, ..) | Type::Annotated(p, _) | Type::Flexible(p) => t = p,
                 Type::And(a, b) => {
-                    let (a, b) = (self.refinement_named(a, name), self.refinement_named(b, name));
+                    let a = self.type_refinement_in(a, name, bounded);
+                    let b = self.type_refinement_in(b, name, bounded);
                     let (Some(a), Some(b)) = (a, b) else { return a.or(b) };
                     return Some(self.type_bounds_and(a, b));
                 }
-                Type::Applied(tycon, args) if self.is_abstract_ref(tycon) => {
-                    let args = self.types_of(args).to_vec();
-                    t = self.expand_upper(tycon, &args)?;
+                _ if bounded.contains(&t) => return None,
+                _ => {
+                    bounded.push(t);
+                    t = self.upper_step(t)?;
                 }
-                _ => match self.dealias(t) {
-                    d if d != t => t = d,
-                    _ => t = self.abstract_upper(t)?,
-                },
             }
         }
         None
+    }
+
+    /// Finds what `t` stands for or is bounded by: an alias's right-hand side, the upper bound of
+    /// bounds or of an abstract type or type parameter, also an applied one, as `Box[Int]` for
+    /// `F[Int]` with `F[X] <: Box[X]`, or one only a refinement declares, as `x.I` for
+    /// `x: AnyRef { type I <: Box[Int] }`.
+    pub fn upper_step(&mut self, t: TypeId) -> Option<TypeId> {
+        let applied = self.applied(t).map(|(tycon, args)| (tycon, args.to_vec()));
+        if let Some((tycon, args)) = &applied
+            && self.is_abstract_ref(*tycon)
+        {
+            return self.expand_upper(*tycon, args);
+        }
+        let dealiased = self.dealias(t);
+        if dealiased != t {
+            return Some(dealiased);
+        }
+        match (*self.ty(t), applied) {
+            (Type::Bounds(_, hi), _) => Some(hi),
+            (_, Some((tycon, args))) => self.expand_upper(tycon, &args),
+            (Type::TypeRef(p, name), _) => match self.resolve_ref(t) {
+                Some(s) => {
+                    let named = self.intern_type(Type::Sym(Some(p), s));
+                    self.abstract_upper(named)
+                }
+                None => self.refinement_named(p, name).and_then(|i| self.bounds(i)).map(|(_, hi)| hi),
+            },
+            _ => self.abstract_upper(t),
+        }
+    }
+
+    /// Whether `t` refers to an abstract type member, not an opaque type or alias.
+    fn is_abstract_ref(&mut self, t: TypeId) -> bool {
+        let Some((_, s)) = self.sym_ref(t) else { return false };
+        let sym = self.symbol(s);
+        if sym.kind != Kind::Type || sym.flags.has(crate::tags::OPAQUE) {
+            return false;
+        }
+        let info = self.info(s);
+        matches!(self.ty(info), Type::Bounds(..))
     }
 
     /// Intersects type bounds or aliases `a` and `b`: the one within the other, else the bounds
@@ -91,17 +142,6 @@ impl Universe {
         self.bounds(info).map(|(_, hi)| hi)
     }
 
-    /// Whether `t` refers to an abstract type member, not an opaque type or alias.
-    fn is_abstract_ref(&mut self, t: TypeId) -> bool {
-        let Some((_, s)) = self.sym_ref(t) else { return false };
-        let sym = self.symbol(s);
-        if sym.kind != Kind::Type || sym.flags.has(crate::tags::OPAQUE) {
-            return false;
-        }
-        let info = self.info(s);
-        matches!(self.ty(info), Type::Bounds(..))
-    }
-
     /// `t` without its refinements, and whether one of them refines a term member.
     pub fn without_refinements(&mut self, mut t: TypeId) -> (TypeId, bool) {
         let mut term = false;
@@ -128,64 +168,5 @@ impl Universe {
         let Type::Method { binder, result, .. } = *self.ty(info) else { return None };
         let own = |u: &Self, x| matches!(*u.ty(x), Type::Param(b, _) if b == binder);
         self.any_part(result, &mut |u, x| own(u, x)).then_some(info)
-    }
-
-    /// The info a refinement of `prefix`'s widened type gives term member `name`.
-    pub fn term_refinement_named(&mut self, prefix: TypeId, name: NameId) -> Option<TypeId> {
-        let t = self.widen(prefix);
-        self.term_refinement_of(prefix, t, name)
-    }
-
-    /// Finds the info a refinement of `t`, a type of `prefix`, gives term member `name`, the `this`
-    /// of a recursive refinement replaced by `prefix` (dotty's `substRecThis`): `=> t.A` for `a`
-    /// of `t: T` with `T <: AnyRef { type A; def a: A }`.
-    pub fn term_refinement_of(&mut self, prefix: TypeId, t: TypeId, name: NameId) -> Option<TypeId> {
-        self.term_refinement_in(t, name, (prefix, Vec::new()))
-    }
-
-    /// The info a refinement of `t`, a part of `prefix`'s widened type inside recursive types
-    /// `recs`, gives term member `name`; of both sides of an intersection, their infos
-    /// intersected, a by-name one widened if the other is not, unless one is a method's (dotty's
-    /// `infoMeet`).
-    fn term_refinement_in(
-        &mut self,
-        mut t: TypeId,
-        name: NameId,
-        (prefix, mut recs): (TypeId, Vec<Binder>),
-    ) -> Option<TypeId> {
-        for _ in 0..MAX_STEPS {
-            match *self.ty(t) {
-                Type::Refined(_, n, info)
-                    if n == name && !matches!(self.ty(info), Type::Alias(_) | Type::Bounds(..)) =>
-                {
-                    return Some(self.rec_this_replaced(info, &recs, prefix));
-                }
-                Type::Rec(b, p) => {
-                    recs.push(b);
-                    t = p;
-                }
-                Type::Refined(p, ..) | Type::Annotated(p, _) | Type::Flexible(p) => t = p,
-                Type::And(a, b) => {
-                    let a = self.term_refinement_in(a, name, (prefix, recs.clone()));
-                    let b = self.term_refinement_in(b, name, (prefix, recs));
-                    let (Some(a), Some(b)) = (a, b) else { return a.or(b) };
-                    let method =
-                        |u: &Self, x: TypeId| matches!(u.ty(x), Type::Method { .. } | Type::Poly { .. });
-                    return match (*self.ty(a), *self.ty(b)) {
-                        _ if a == b => Some(a),
-                        _ if method(self, a) || method(self, b) => None,
-                        (Type::ByName(_), Type::ByName(_)) => Some(self.glb(a, b)),
-                        (Type::ByName(x), _) => Some(self.glb(x, b)),
-                        (_, Type::ByName(y)) => Some(self.glb(a, y)),
-                        _ => Some(self.glb(a, b)),
-                    };
-                }
-                _ => match self.dealias(t) {
-                    d if d != t => t = d,
-                    _ => return None,
-                },
-            }
-        }
-        None
     }
 }

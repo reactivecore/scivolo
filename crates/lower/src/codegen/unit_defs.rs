@@ -32,7 +32,8 @@ pub fn definition_spans(l: &Lower, type_defs: &[TNodeId]) -> FxHashMap<SymbolId,
         out.extend(l.tpd.sym(td).map(|s| (s, l.tpd.span(td))));
         let Some(Template { body, .. }) = l.tpd.class_template(td) else { continue };
         for &stat in l.tpd.items(body) {
-            let sym = l.tpd.sym(stat).filter(|s| !l.mixed_in.contains(s) && !l.specialized.contains(s));
+            let placed = |s: &SymbolId| !l.is_mixin_accessor(*s) && !l.specialized.made.contains(s);
+            let sym = l.tpd.sym(stat).filter(placed);
             out.extend(sym.map(|s| (s, l.tpd.span(stat))));
         }
     }

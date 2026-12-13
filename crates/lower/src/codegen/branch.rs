@@ -105,7 +105,7 @@ impl<'l, 'a> Gen<'l, 'a> {
         self.jump(cond_l, Vec::new());
         self.at_span(self.l.tpd.span(cond));
         self.label(cond_l, Vec::new());
-        let endless = self.l.endless_loops.contains(&t);
+        let endless = self.l.is_endless_loop(t);
         let c = if endless { self.val(nir::Val::True) } else { self.gen_expr(cond)? };
         self.branch(c, body_l, exit_l);
         self.at_span(self.l.tpd.span(body));

@@ -11,10 +11,11 @@ use std::collections::HashSet;
 use tasty::{Kind, SymbolId};
 
 impl OverrideChecks {
-    /// Whether the class inherits two methods of the same name and erased signature from base
-    /// classes no parent derives from both as the class does, and they do not match, as `get` of
-    /// `trait B extends A[Base]` and of `A[Sub]` in `class C extends B with A[Sub]`.
-    pub fn inherited_clash(&self, t: &mut Typer<'_>) -> bool {
+    /// Determines the first two methods of the same name and erased signature that the class
+    /// inherits from base classes no parent derives from both as the class does, and that do not
+    /// match, as `get` of `trait B extends A[Base]` and of `A[Sub]` in
+    /// `class C extends B with A[Sub]`.
+    pub fn inherited_clash(&self, t: &mut Typer<'_>) -> Option<(SymbolId, SymbolId)> {
         let mut parents = Parents::of(t, self.cls);
         let names_of: Vec<HashSet<String>> = self.bases.iter().map(|&b| method_names(t, b)).collect();
         let mut names = Vec::new();
@@ -41,12 +42,12 @@ impl OverrideChecks {
                     if self.common_sub_parents(t, &mut parents, (od, om)).is_empty()
                         && !self.matches_after_elim_repeated(t, d, m)
                     {
-                        return true;
+                        return Some((d, m));
                     }
                 }
             }
         }
-        false
+        None
     }
 
     /// The methods of the base classes with run-time name `name`, completed with their

@@ -12,21 +12,33 @@ mod members;
 mod receivers;
 
 use super::adapt::{adapt, applied_to_none, ascription_type, erased_type, is_parameterless_ref};
+use super::casts::type_of;
 use super::erased_branches::{typed_branches, typed_switch, typed_try};
+use super::eval_once::EvaluatedOnce;
 use super::poly_functions::poly_function_member;
 use super::type_tests::{intercept, is_test_or_cast};
 use super::vc_elide::elided;
 use crate::{Lower, Result, unsupported};
 use receivers::receiver_type;
-use tasty::{Erased, Kind};
-use typer::tpd::{TNodeId, Tree, try_map_children};
+use tasty::{Erased, Kind, SymbolId, Type};
+use typer::tpd::{Mark, TNodeId, Tree, try_map_children};
+
+/// What the code `Erasure` types is evaluated in.
+#[derive(Default)]
+pub struct ErasureState {
+    /// The method or constructor whose trees are typed, owning the values it defines; none
+    /// outside `Erasure`.
+    pub owner: Option<SymbolId>,
+    /// The values `ev$N` not yet renumbered, those of earlier phases among them.
+    pub evaluated_once: Vec<EvaluatedOnce>,
+}
 
 /// Types the methods of class definition `td` against their erased result types, and the
 /// statements and field initializers of its body, after `ArrayConstructors`.
 pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
     super::array_constructors::transform(l, td);
     let result = members::transform_class(l, td);
-    l.erasure_owner = None;
+    l.erasure.owner = None;
     result
 }
 
@@ -154,7 +166,8 @@ pub fn typed(l: &mut Lower, t: TNodeId, pt: Option<&Erased>) -> Result<TNodeId> 
                 return Ok(pt.map_or(expr, |pt| adapt(l, expr, pt)));
             }
             typed_except(l, t, tpt, Some(&ascribed))?;
-            if let (true, &Tree::Typed { expr, .. }) = (l.unboxed_types.contains(&tpt), l.tpd.tree(t)) {
+            if let (true, &Tree::Typed { expr, .. }) = (l.tpd.has_mark(tpt, Mark::UnboxedType), l.tpd.tree(t))
+            {
                 l.tpd.get_mut(t).span = l.tpd.span(expr);
             }
             None
@@ -185,6 +198,7 @@ pub fn typed(l: &mut Lower, t: TNodeId, pt: Option<&Erased>) -> Result<TNodeId> 
         super::ident_prefix::qualify(l, t, span);
     }
     let t = if applied { applied_to_none(l, t) } else { t };
+    retype_primitive_call(l, t);
     let (span, e) = (l.tpd.span(t), elided(l, t));
     let Some(pt) = pt else { return Ok(e) };
     let adapted = adapt(l, e, pt);
@@ -192,6 +206,22 @@ pub fn typed(l: &mut Lower, t: TNodeId, pt: Option<&Erased>) -> Result<TNodeId> 
         l.tpd.get_mut(adapted).span = super::adapt::from_start(span);
     }
     Ok(adapted)
+}
+
+/// Gives call `t`, if of an intersection type, the primitive type its method returns, as `Long` to
+/// `b.num`, of type `Long & Int`, for `b: Box { def num: Int }` and `def num: Long` in `Box`.
+fn retype_primitive_call(l: &mut Lower, t: TNodeId) {
+    if !matches!(l.tpd.tree(t), Tree::Apply { .. }) {
+        return;
+    }
+    let widened = l.u.widen(l.tpd.tpe(t));
+    if !matches!(l.u.ty(widened), Type::And(..)) {
+        return;
+    }
+    let erased = erased_type(l, t);
+    if erased.is_primitive() {
+        l.tpd.get_mut(t).tpe = Some(type_of(l, &erased));
+    }
 }
 
 /// Whether `t` refers to a `Unit` value or getter of a class.

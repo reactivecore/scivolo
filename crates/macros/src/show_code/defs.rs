@@ -59,7 +59,7 @@ impl Code<'_> {
                     self.tree(rhs)?;
                 }
             }
-            T::TypeDef { name, rhs } if !matches!(self.tree_of(self.r(rhs)), T::LambdaTypeTree { .. }) => {
+            T::TypeDef { name, rhs } if !matches!(self.tree_of(rhs), T::LambdaTypeTree { .. }) => {
                 self.keyword("type ");
                 self.variance(s);
                 self.push(&self.name(name));

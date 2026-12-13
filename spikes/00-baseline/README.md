@@ -1,5 +1,7 @@
 # Spike 00: Baseline
 
+Kept: `docs/performance.md` quotes its scala-cli and python3 times, and `run.sh` measures them again.
+
 This spike measures how long it takes today to run small Scala 3 scripts, so we know what latency a Rust-hosted
 interpreter has to beat. It also records the sizes of the TASTy, class and NIR files and of the stdlib jars.
 

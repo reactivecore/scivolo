@@ -1,17 +1,18 @@
 //! The owners of the definitions in the copies of a macro's quotes and of their hole fillings.
 
 use super::Inlining;
+use super::changed_owners::is_kept_call;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use rustc_hash::{FxHashMap, FxHashSet};
 use tasty::{SymbolId, Universe};
 
 impl Inlining<'_> {
     /// Records the innermost definition enclosing each hole of `holes` in `t`, `owner` outside.
-    pub fn hole_owners(
+    pub fn hole_owners<V>(
         &self,
         t: TNodeId,
         owner: Option<SymbolId>,
-        holes: &FxHashMap<TNodeId, TNodeId>,
+        holes: &FxHashMap<TNodeId, V>,
         out: &mut FxHashMap<TNodeId, SymbolId>,
     ) {
         if let Some(o) = owner.filter(|_| holes.contains_key(&t)) {
@@ -32,14 +33,15 @@ impl Inlining<'_> {
     }
 }
 
-/// Gives the outermost definitions in `t` owner `owner`.
+/// Gives the outermost definitions in `t`, but in the calls of `Inlined` trees, owner `owner`.
 pub fn reown(tpd: &Tpd, u: &mut Universe, t: TNodeId, owner: SymbolId) {
     let (mut todo, mut defs) = (vec![t], Vec::new());
     while let Some(n) = todo.pop() {
-        if matches!(tpd.tree(n), T::DefDef { .. } | T::ValDef { .. } | T::TypeDef { .. } | T::Bind { .. }) {
+        let tree = tpd.tree(n);
+        if matches!(tree, T::DefDef { .. } | T::ValDef { .. } | T::TypeDef { .. } | T::Bind { .. }) {
             defs.extend(tpd.sym(n));
         }
-        todo.extend(tpd.children(n));
+        todo.extend(tpd.children(n).into_iter().filter(|&c| !is_kept_call(tree, c)));
     }
     let defined: FxHashSet<SymbolId> = defs.iter().copied().collect();
     for s in defs {

@@ -1,25 +1,22 @@
 """The typer's stress mode: errors taking precedence over unsupported constructs, and its false errors."""
 import collections
-import concurrent.futures
 import os
-import subprocess
 import sys
 
-from typer_corpus import CORPORA, DUMP_JVM, ROOT, WORK, corpus, errors, load_expected, selected, split
+from harness import ROOT, each, run
+from oracle_records import split
+from typer_corpus import CORPORA, DUMP_JVM, WORK, corpus, errors, load_expected, selected, write_list
 
 STRESS_TIMEOUT = 60
 
 
 def dump_one(rel, opts):
     """The stress-mode record of one file, or a crash line when it does not finish in time."""
-    lst = WORK / "stress" / (rel.replace("/", "_") + ".tsv")
-    lst.write_text(f"{ROOT / rel}\t{opts}\n")
-    try:
-        out = subprocess.run([*DUMP_JVM, "--errors-first", "--list", str(lst)], capture_output=True, text=True,
-                             encoding="utf-8", errors="replace", timeout=STRESS_TIMEOUT)
-    except subprocess.TimeoutExpired:
+    lst = write_list("stress/" + rel.replace("/", "_") + ".tsv", [(rel, opts)])
+    code, out, _ = run([*DUMP_JVM, "--errors-first", "--list", lst], STRESS_TIMEOUT)
+    if code is None:
         return f"== crash timeout after {STRESS_TIMEOUT} s\n"
-    return split(out.stdout).get(rel, "== crash no output\n")
+    return split(out).get(rel, "== crash no output\n")
 
 
 def stress(filter_):
@@ -31,8 +28,7 @@ def stress(filter_):
     runnable = [(rel, opts) for rel, opts, reason in selected(filter_)
                 if reason is None and (rel in expected or corpus(rel) != "neg")]
     (WORK / "stress").mkdir(exist_ok=True)
-    with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
-        records = dict(zip(runnable, pool.map(lambda r: dump_one(*r), runnable)))
+    records = dict(zip(runnable, each(lambda r: dump_one(*r), runnable, os.cpu_count())))
     false, crashed, rows = collections.Counter(), [], []
     for (rel, _), got in records.items():
         if got.startswith("== crash"):

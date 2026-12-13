@@ -17,24 +17,20 @@ classes of no Scala file), and prints a summary. With FILTER, the rows of the fi
 those of the last run. Files worse than in baseline.tsv are listed.
 """
 import collections
-import concurrent.futures
 import difflib
 import os
 import re
 import shutil
-import subprocess
 import sys
-from pathlib import Path
 
 import jvm_check
 import jvm_lib_oracle
+from harness import LIBS, RELEASE, ROOT, each, frontend, other_rows, read_tsv, write_tsv
 from versions import SCALA
 
-ROOT = Path(__file__).resolve().parent.parent
-LIBS = Path(os.environ.get("SCIVOLO_LIBS", ROOT / "ref/libs"))
 WORK = ROOT / "tmp/lib-jvm/scalalib"
 SRC, ORACLE = WORK / "sources", WORK / "dotty"
-JVM = ROOT / "target/release/scivolo-jvm"
+JVM = RELEASE / "scivolo-jvm"
 # The options scivolo-jvm does not take: it reads UTF-8 and writes Java 17 class files only.
 FIXED = {"-encoding", "UTF8", "--java-output-version:17"}
 OPTIONS = ["--scalalib", "--cp", str(LIBS / f"scala-library-{SCALA}.jar"),
@@ -47,16 +43,8 @@ TIMEOUT = 60
 def run(file, out):
     """(state, reason) of compiling `file` (relative to SRC) into `out`."""
     shutil.rmtree(out, ignore_errors=True)
-    cmd = [str(JVM), *OPTIONS, "-d", str(out), file]
-    try:
-        r = subprocess.run(cmd, cwd=SRC, capture_output=True, text=True, errors="replace", timeout=TIMEOUT)
-    except subprocess.TimeoutExpired:
-        return "timeout", ""
-    if r.returncode == 0:
-        return "ok", ""
-    if m := re.search(r"panicked at (\S+):\n(.*)", r.stderr):
-        return "crashed", f"{m[2]} at {m[1]}".replace("\t", " ")[:200]
-    return "refused", next((l for l in r.stderr.splitlines() if l.strip()), "").replace("\t", " ")[:200]
+    state, reason, _ = frontend([JVM, *OPTIONS, "-d", out, file], TIMEOUT, cwd=SRC)
+    return state, reason
 
 
 def first_change(diff):
@@ -100,14 +88,6 @@ def one(file, expected):
     return [file, state, "", *(counts[k] for k in keys)], cmp
 
 
-def read_tsv(path):
-    return [l.split("\t") for l in path.read_text().splitlines()] if path.exists() else []
-
-
-def write_tsv(path, rows):
-    path.write_text("".join("\t".join(map(str, r)) + "\n" for r in rows))
-
-
 def grouped(path, keys):
     """Writes the count of each of `keys` to `path`; its 10 largest lines."""
     lines = [f"{c:5} {k}" for k, c in collections.Counter(keys).most_common()]
@@ -116,8 +96,7 @@ def grouped(path, keys):
 
 
 def compile_module(filter_):
-    keep = filter_ != ""
-    if not keep:
+    if not filter_:
         shutil.rmtree(WORK / "diffs", ignore_errors=True)
     WORK.mkdir(parents=True, exist_ok=True)
     src = jvm_lib_oracle.sources(LIBS / f"scala-library-{SCALA}-sources.jar", SRC)
@@ -125,14 +104,11 @@ def compile_module(filter_):
     files = [str(f.relative_to(src)) for f in sorted(src.rglob("*.scala"))]
     by_file = jvm_lib_oracle.origins(theirs, set(files))
     todo = [f for f in files if filter_ in f]
-    with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
-        done = list(pool.map(lambda f: one(f, by_file[f]), todo))
-    rows = {r[0]: r for r in read_tsv(WORK / "results.tsv")} if keep else {}
-    rows |= {r[0]: r for r, _ in done}
+    done = each(lambda f: one(f, by_file[f]), todo, JOBS)
+    ran = {r[0]: r for r, _ in done}
+    rows = {r[0]: r for r in other_rows(WORK / "results.tsv", filter_, ran)} | ran
     write_tsv(WORK / "results.tsv", sorted(rows.values()))
-    ran = {r[0] for r, _ in done}
-    old_cmp = [c for c in read_tsv(WORK / "cmp.tsv") if c[0] not in ran] if keep else []
-    compared = sorted(old_cmp + [c for _, cmp in done for c in cmp])
+    compared = sorted(other_rows(WORK / "cmp.tsv", filter_, ran) + [c for _, cmp in done for c in cmp])
     write_tsv(WORK / "cmp.tsv", compared)
     failed = [r for r in rows.values() if r[1] in ("refused", "crashed", "timeout")]
     refusals = grouped(WORK / "refusals.txt", (f"{r[1]}: " + re.sub(r" at ([^ ]+:)?\d+:\d+", "", r[2]) for r in failed))

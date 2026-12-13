@@ -3,6 +3,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Namer.scala
 //! Export clauses: the forwarders they define in their class (dotty's `Namer.exportForwarders`).
 
+use super::export_members::CanForward;
 use crate::ctx::Ctx;
 use crate::typer::Typer;
 use crate::typer::stability::is_stable_path;
@@ -118,22 +119,35 @@ impl Typer<'_> {
         Some(out)
     }
 
+    /// Adds the forwarders of named selector `sel`, or reports at it that no member of its name may
+    /// be exported and why the first that may not is not.
     fn add_forwarders_named(&mut self, e: &mut Export, sel: &Selector) {
         let before = e.out.len();
-        for m in self.terms_then_types(e.path, &sel.name) {
+        let members = self.terms_then_types(e.path, &sel.name);
+        for &m in &members {
             self.add_forwarder(e, &sel.rename, m, sel.span);
         }
-        if e.out.len() == before {
-            self.unsupported_at(sel.span, "export of no eligible member");
-        } else {
-            e.targets.push(sel.rename.clone());
+        if e.out.len() != before {
+            return e.targets.push(sel.rename.clone());
         }
+
+        let shown = self.u.show_user(e.path);
+        let path = shown.strip_suffix(".type").unwrap_or(&shown);
+        let name = &sel.name;
+        let mut text = format!("no eligible member {name} at {path}");
+        for m in members {
+            if let CanForward::No(why) = self.can_forward(e, m, &sel.rename) {
+                text += &format!("\n{path}.{name} cannot be exported because it {why}");
+                break;
+            }
+        }
+        self.error_at(sel.span, text);
     }
 
     /// Adds a forwarder named `alias` to member `m` of `e`'s path if it may have one (dotty's
     /// `addForwarder`).
     pub fn add_forwarder(&mut self, e: &mut Export, alias: &str, m: SymbolId, span: Span) {
-        if self.can_forward(e, m, alias) != Some(true) {
+        if self.can_forward(e, m, alias) != CanForward::Yes {
             return;
         }
         if self.u.is_type_symbol(m) {

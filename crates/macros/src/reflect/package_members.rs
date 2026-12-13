@@ -83,7 +83,7 @@ impl Host {
     /// (dotty's `PackageClassDenotation.computeMembersNamed`): those of its package objects with
     /// the constructor proxies of their classes, then its own declarations; of `scala` only its
     /// own if it has some; of the root only its own.
-    fn package_members(&mut self, p: SymbolId, name: &str, is_type: bool) -> Fallible<Vec<SymbolId>> {
+    pub fn package_members(&mut self, p: SymbolId, name: &str, is_type: bool) -> Fallible<Vec<SymbolId>> {
         let own = self.own_members(p, name, is_type)?;
         let Some(pkg) = self.declaring_package(p) else { return Ok(own) };
         if self.at_root(p) || pkg == self.u.defn().scala && !own.is_empty() {

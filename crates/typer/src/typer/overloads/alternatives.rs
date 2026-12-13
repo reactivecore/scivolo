@@ -101,6 +101,11 @@ impl Resolution {
             let implicit: Vec<SymbolId> =
                 methods.iter().copied().filter(|&s| leading_implicit(t.u, s).is_some()).collect();
             if implicit.len() < methods.len() {
+                if let [s] = implicit[..]
+                    && !takes_count(t, s, t.protos[proto].args.len())
+                {
+                    return Err(NO_SIZE.into());
+                }
                 return self.choose(t, &implicit);
             }
         } else if methods.iter().any(|&s| leading_implicit(t.u, s) == Some(true)) {
@@ -167,6 +172,13 @@ fn by_size(
         }
     }
     Ok((fitting, applies))
+}
+
+/// Checks whether the first clause of method `s` may take `n` arguments, as `size_fits`.
+fn takes_count(t: &mut Typer, s: SymbolId, n: usize) -> bool {
+    let info = t.u.info(s);
+    let clause = t.u.param_clauses(info).into_iter().next();
+    clause.is_none_or(|(_, ps)| size_fits(t, s, &ps, n))
 }
 
 /// Checks whether method `s` of first-clause parameter types `ps` may take `n` arguments,

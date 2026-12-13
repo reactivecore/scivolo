@@ -3,8 +3,8 @@
 //! `Term.betaReduce` of `quotes.reflect`: the inlining's beta reduction, run without a typer.
 
 use super::{
-    AnnotationCall, CheckedErrors, Expanded, Host, ImportSelector, Inlining, Lent, MacroCall, MacroError,
-    Reflect,
+    AnnotationCall, CheckedErrors, Copies, Expanded, Host, ImportSelector, Inlining, Lent, MacroCall,
+    MacroError, Reflect,
 };
 use crate::ctx::{Ctx, Level};
 use crate::tpd::{TNodeId, Tree as T};
@@ -13,8 +13,12 @@ use syntax::ast::Span;
 use syntax::names::FreshNames;
 use tasty::{SymbolId, TypeId};
 
-/// The host of a reduction, which searches no implicits and expands no macros.
-pub struct NoHost;
+/// The host of a reduction or copy, which searches no implicits and expands no macros, and lists
+/// what it copies.
+#[derive(Default)]
+pub struct NoHost {
+    pub copied: Copies,
+}
 
 impl Host for NoHost {
     fn call_ctx(&self, _: TNodeId) -> Option<Ctx> {
@@ -29,7 +33,9 @@ impl Host for NoHost {
         ctx
     }
 
-    fn copied_call(&mut self, _: TNodeId, _: TNodeId) {}
+    fn copied_call(&mut self, original: TNodeId, copy: TNodeId) {
+        self.copied.trees.push((original, copy));
+    }
 
     fn summon(
         &mut self,
@@ -113,7 +119,9 @@ impl Host for NoHost {
         Vec::new()
     }
 
-    fn copied_symbol(&mut self, _: SymbolId, _: SymbolId) {}
+    fn copied_symbol(&mut self, s: SymbolId, copy: SymbolId) {
+        self.copied.symbols.push((s, copy));
+    }
 
     fn expand_annotation(&mut self, _: Lent<'_>, _: &AnnotationCall) -> Result<Expanded, MacroError> {
         Err(MacroError::Unsupported(Refusal::gap("a macro annotation in Term.betaReduce").into()))
@@ -132,7 +140,7 @@ impl Reflect<'_> {
             _ => {}
         }
         let mut fresh = FreshNames::default();
-        let mut host = NoHost;
+        let mut host = NoHost::default();
         let mut i =
             Inlining::new((&mut *self.u, &mut *self.tpd), (&mut *self.names, &mut fresh), &mut host, false);
         let reduced = i.beta_reduce(t, owner).map_err(|e| e.refusal)?;

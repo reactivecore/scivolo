@@ -21,20 +21,18 @@ slots were aligned), diffs/ORACLE/; under tmp/srclib/LIBRARY/tests/TEST: TEST.ou
 summary lines.
 """
 import collections
-import importlib
 import os
 import shutil
-import subprocess
 import sys
 import zipfile
 from pathlib import Path
 
 import maven
+import scala_cli
+from harness import RELEASE, ROOT, frontend, run, write_tsv
+from nir_compare import compare
 
-lib = importlib.import_module("lib-compile")
-
-ROOT = lib.ROOT
-AOT = ROOT / "target/release/scivolo-aot"
+AOT = RELEASE / "scivolo-aot"
 LIBRARIES = {
     "sourcecode": (["com.lihaoyi:sourcecode_native0.5_3:0.4.4"], ["sourcecode"]),
     "geny": (["com.lihaoyi:geny_native0.5_3:1.1.1"], []),
@@ -46,7 +44,6 @@ LIBRARIES = {
     "fastparse": (["com.lihaoyi:fastparse_native0.5_3:3.1.1"], ["fastparse", "fastparsews"]),
     "os-lib": (["com.lihaoyi:os-lib_native0.5_3:0.11.9-M8"], ["oslib", "Lh24oslib"]),
 }
-from versions import NATIVE, SCALA
 TIMEOUT = 120
 
 
@@ -63,22 +60,19 @@ def fetch(coordinate):
     return published, sources, [j for j in deps if j != published]
 
 
-def scala_cli(src, root, out, deps):
+def compile_native(src, root, out, deps):
     """The NIR directory `out` of `src` (a file or a directory under `root`) compiled by scala-cli, or None
     with its error printed."""
-    jars = [a for j in deps for a in ("--extra-jars", str(j))]
-    r = subprocess.run(["scala-cli", "--power", "compile", "--quiet", "--server=false", "--native", "--native-version",
-                        NATIVE, "--scala", SCALA, "--scalac-option", "-sourceroot", "--scalac-option", str(root),
-                        *jars, "--workspace", str(out.with_name(out.name + "-work")), "-d", str(out), str(src)],
-                       capture_output=True, text=True, errors="replace")
-    if r.returncode != 0:
-        print(f"  scala-cli failed on {src.relative_to(root.parent)}: {r.stderr.strip()[-300:]}")
+    code, _, err = run(scala_cli.command("compile", "native", out.with_name(out.name + "-work"), scala_cli.NO_SERVER,
+                                         *scala_cli.scalac(["-sourceroot", root]), *scala_cli.jars(deps), "-d", out, src))
+    if code != 0:
+        print(f"  scala-cli failed on {src.relative_to(root.parent)}: {err.strip()[-300:]}")
         return None
     return out
 
 
 def classpath(jars):
-    return [a for j in jars for a in ("--cp", str(j))]
+    return [a for j in jars for a in ("--cp", j)]
 
 
 def compile_files(work, jars, src):
@@ -87,8 +81,7 @@ def compile_files(work, jars, src):
     for f in sorted(src.rglob("*.scala")):
         rel = str(f.relative_to(src))
         out = work / "out" / rel.removesuffix(".scala")
-        state, reason, _ = lib.run([str(AOT), *classpath(jars), "--sourceroot", str(src), "-d", str(out), str(f)],
-                                   TIMEOUT)
+        state, reason, _ = frontend([AOT, *classpath(jars), "--sourceroot", src, "-d", out, f], TIMEOUT)
         results.append([rel, state, reason, sum(1 for _ in out.rglob("*.nir")) if state == "ok" else 0])
         if state == "ok":
             outs.append(out)
@@ -99,7 +92,7 @@ def compare_with(name, oracle, out, paths, work):
     """The rows of cmp.tsv for the NIR files `paths` under `out` against NIR directory `oracle`."""
     rows = []
     for path in paths:
-        state, lines, reordered = lib.compare(out / path, oracle / path, work / "diffs" / name / f"{path}.diff")
+        state, lines, reordered = compare(out / path, oracle / path, work / "diffs" / name / f"{path}.diff")
         rows.append([name, path, state, lines, int(reordered)])
     return rows
 
@@ -122,7 +115,7 @@ def compare_per_file(src, outs, joint, work, jars):
     for out in outs:
         paths = [p for p in nir_files(out) if p in differ]
         rel = out.relative_to(work / "out")
-        if paths and (nir := scala_cli(src / f"{rel}.scala", src, work / "scala-cli-file" / rel, jars)):
+        if paths and (nir := compile_native(src / f"{rel}.scala", src, work / "scala-cli-file" / rel, jars)):
             rows += compare_with("scala-cli-file", nir, out, paths, work)
     return rows
 
@@ -145,17 +138,16 @@ def run_test(name, work, jars):
         lines = f.read_text().splitlines(keepends=True)
         (copy / f.name).write_text("".join("\n" if l.startswith("//> using dep") else l for l in lines))
     exe, env = work / name, os.environ | {"SCIVOLO_CACHE": str(work / "cache")}
-    state, reason, _ = lib.run([str(AOT), *classpath(jars), "-o", str(exe), str(copy)], TIMEOUT, env)
+    state, reason, _ = frontend([AOT, *classpath(jars), "-o", exe, copy], TIMEOUT, env=env)
     if state != "ok":
         return f"compile {state}: {reason}"
-    try:
-        r = subprocess.run([str(exe)], capture_output=True, text=True, errors="replace", timeout=TIMEOUT, cwd=work)
-    except subprocess.TimeoutExpired:
+    code, out, err = run([exe], TIMEOUT, cwd=work)
+    if code is None:
         return "timeout"
-    (work / f"{name}.out").write_text(r.stdout + r.stderr)
-    if r.returncode != 0:
-        return f"exit code {r.returncode} ({name}.out)"
-    return "passed" if r.stdout == (test / f"{name}.check").read_text() else f"output differs ({name}.out)"
+    (work / f"{name}.out").write_text(out + err)
+    if code != 0:
+        return f"exit code {code} ({name}.out)"
+    return "passed" if out == (test / f"{name}.check").read_text() else f"output differs ({name}.out)"
 
 
 def build_module(coordinate, work):
@@ -166,7 +158,7 @@ def build_module(coordinate, work):
         with zipfile.ZipFile(jar) as z:
             z.extractall(into)
     results, outs = compile_files(work, [published, *deps], src)
-    lib.write_tsv(work / "results.tsv", results)
+    write_tsv(work / "results.tsv", results)
     states = collections.Counter(r[1] for r in results)
     print(f"{work.name}: {states['ok']} ok, {states['refused']} refused, {states['timeout']} timeout, "
           f"{states['crashed']} crashed; "
@@ -174,7 +166,7 @@ def build_module(coordinate, work):
     for r in results:
         if r[1] != "ok":
             print(f"  {r[0]}: {r[1]} {r[2]}")
-    oracles = {"published": theirs, "scala-cli": scala_cli(src, src, work / "scala-cli", [published, *deps])}
+    oracles = {"published": theirs, "scala-cli": compile_native(src, src, work / "scala-cli", [published, *deps])}
     cmp = []
     for oracle, nir in oracles.items():
         if nir:
@@ -187,7 +179,7 @@ def build_module(coordinate, work):
         matched = sum(r[2] in ("same", "var-order", "quote-pos") for r in rows)
         both = sum(r[0] == "scala-cli" and r[2] == "differ" for r in cmp) - matched
         print(f"{summary('scala-cli-file', rows)} (the differing files compiled alone); {both} differ from both")
-    lib.write_tsv(work / "cmp.tsv", cmp)
+    write_tsv(work / "cmp.tsv", cmp)
     ours = work / f"{work.name}.jar"
     write_jar(ours, published, outs)
     return published, ours, deps

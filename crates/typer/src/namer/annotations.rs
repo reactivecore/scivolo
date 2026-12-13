@@ -9,7 +9,6 @@ use crate::ctx::Ctx;
 use crate::defn::PUBLIC_IN_BINARY;
 use crate::typer::Typer;
 use crate::typer::patterns::MAX_ALIAS_STEPS;
-use names::nme;
 use syntax::ast::constant::Constant;
 use syntax::ast::{NodeId, Tree};
 use tasty::{Kind, SymbolId, TypeId};
@@ -50,8 +49,8 @@ impl Typer<'_> {
             }
             self.check_java_annotation_args(annot, class);
             match name.as_str() {
-                "scala.annotation.targetName" => self.enter_target_name(sym, annot),
-                "scala.annotation.unroll" => self.check_unroll(sym, tree, annot),
+                "scala.annotation.targetName" => self.enter_target_name(sym, tree, annot),
+                tasty::defn::UNROLL => self.check_unroll(sym, tree, annot),
                 PUBLIC_IN_BINARY => self.check_public_in_binary(sym, tree),
                 _ => {}
             }
@@ -123,21 +122,6 @@ impl Typer<'_> {
         self.complete(s);
         let info = self.u.info(s);
         self.u.type_alias(info).unwrap_or(t)
-    }
-
-    /// Gives method or value `sym` the run-time name of `@targetName` annotation `annot`, whose
-    /// argument must be a nonempty string literal.
-    fn enter_target_name(&mut self, sym: SymbolId, annot: NodeId) {
-        let name = self.string_arg(annot).filter(|n| !n.is_empty());
-        let s = self.u.symbol(sym);
-        let in_class = s.owner.is_some_and(|o| self.u.symbol(o).kind == Kind::Class);
-        let member = in_class && matches!(s.kind, Kind::Def | Kind::Val) && s.name != nme::CONSTRUCTOR;
-        match name {
-            Some(n) if member && !self.u.is_module(sym) => self.u.set_target(sym, &n),
-            _ => {
-                self.unsupported(annot, "@targetName other than a string on a method or value member");
-            }
-        }
     }
 
     /// Whether annotation `annot` is applied to arguments.

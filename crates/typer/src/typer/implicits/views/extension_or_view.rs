@@ -7,12 +7,21 @@ use super::super::super::late_views::trial::CallTrial;
 use super::super::super::overloads::NO_APPLICABLE;
 use super::super::super::report::MISMATCH;
 use super::super::super::{Pt, Typer, trial::Trial};
+use super::Goal;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use syntax::ast::{NodeId, TName};
 use syntax::diag::ErrorMessageId;
 
 impl Typer<'_> {
+    /// Checks whether the view search for a member `name` of `qual`, which may have one, finds
+    /// something or is unsure, as for `n` of `c.n(1)` with `val n: Int` and an extension method
+    /// `n` in the companion of `C`.
+    pub fn may_view_member_of(&mut self, qual: TNodeId, name: &str, ctx: Ctx) -> bool {
+        let (found, clean, _) = self.speculatively(|t| t.viewed(qual, Goal::Member(name), ctx));
+        !clean || !matches!(found, Ok(None))
+    }
+
     /// Types selection `id` of `name` from `qual` as a call of the extension methods named `name`
     /// that `ctx` sees; where none of several applies to the arguments of `pt`, none takes
     /// `qual`, or the call does not conform to expected type `pt` (`val f: Int => String =

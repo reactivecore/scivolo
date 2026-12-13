@@ -6,21 +6,25 @@ MODE = tokens|trees|desugar
 """
 import collections
 import difflib
-import re
-import subprocess
 import sys
 from pathlib import Path
 
+import oracle_records as records
+from harness import RELEASE, ROOT, outcomes_by, run, save
+from oracle_records import options_of, run_oracle, write_list
 from versions import SCALA
 
-ROOT = Path(__file__).resolve().parent.parent
 TESTS = ROOT / "ref/dotty/tests"
 CORPORA = ("pos", "neg")
 WORK = ROOT / f"tmp/syntax/{SCALA}"
 MODE = "tokens"
-DUMP = ROOT / "target/release/scivolo-syntax-dump"
+DUMP = RELEASE / "scivolo-syntax-dump"
 OUTCOMES = ["passed", "differ", "errors differ", "messages differ", "warnings differ", "crashed", "skipped"]
-USING = re.compile(r"^//> using options (.*)$", re.M)
+
+
+def repository(rel):
+    """The path from the repository root of `rel`, a path relative to tests/."""
+    return str((TESTS / rel).relative_to(ROOT))
 
 
 def tests(filter_):
@@ -30,55 +34,26 @@ def tests(filter_):
     for corpus in CORPORA:
         for top in sorted((TESTS / corpus).iterdir()):
             files = sorted(top.rglob("*.scala")) if top.is_dir() else [top] if top.suffix == ".scala" else []
-            options = [o for f in files for u in USING.findall(f.read_text(errors="replace")) for o in u.split()]
-            reason = "magic offset header" if any(o.startswith("-Ymagic-offset-header") for o in options) else None
+            options = " ".join(filter(None, (options_of(f.read_text(errors="replace")) for f in files)))
+            reason = "magic offset header" if any(o.startswith("-Ymagic-offset-header") for o in options.split()) else None
             for f in files:
                 rel = str(f.relative_to(TESTS))
                 if filter_ in rel:
-                    yield rel, " ".join(options), reason
+                    yield rel, options, reason
 
 
-def write_list(filter_):
-    rows = [(rel, opts) for rel, opts, reason in tests(filter_) if reason is None]
-    path = WORK / "list.tsv"
-    path.write_text("".join(f"{TESTS / rel}\t{opts}\n" for rel, opts in rows))
-    return path
+def dump(lst):
+    """The records of the Rust program for the files of the list `lst`."""
+    return records.split(run([DUMP, MODE, "--list", lst])[1])
 
 
-def split(output):
-    """{path relative to tests/: record text} from dump or oracle output, recorded in any checkout."""
-    records = {}
-    for chunk in output.split("== file ")[1:]:
-        path, _, body = chunk.partition("\n")
-        records[relative(path)] = body
-    return records
-
-
-def relative(path):
-    """`path` relative to tests/, also for a path from another checkout."""
-    if Path(path).is_relative_to(TESTS):
-        return str(Path(path).relative_to(TESTS))
-    marker = "/ref/dotty/tests/"
-    if marker not in path:
-        sys.exit(f"{path}: not in {TESTS}")
-    return path.split(marker, 1)[1]
+def listed(filter_):
+    return write_list(WORK / "list.tsv", [(repository(rel), opts) for rel, opts, reason in tests(filter_) if reason is None])
 
 
 def oracle(filter_):
-    lst = write_list(filter_)
-    cmd = ["scala-cli", "--power", "run", "--server=false", "--quiet", "--workspace", str(WORK / "oracle-ws"),
-           str(ROOT / "scripts/syntax-oracle"), "--", MODE, "--list", str(lst)]
-    out = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if out.returncode != 0:
-        sys.exit(out.stderr)
-    expected = load_expected() | split(out.stdout)
-    (WORK / "expected.txt").write_text("".join(f"== file {TESTS / p}\n{b}" for p, b in sorted(expected.items())))
-    print(f"{len(split(out.stdout))} files")
-
-
-def load_expected():
-    path = WORK / "expected.txt"
-    return split(path.read_text(encoding="utf-8")) if path.exists() else {}
+    out = run_oracle("syntax-oracle", WORK / "oracle-ws", MODE, "--list", listed(filter_))
+    records.update_expected(WORK / "expected.txt", out)
 
 
 def classify(expected, actual):
@@ -100,24 +75,18 @@ def classify(expected, actual):
 
 
 def report(filter_):
-    lst = write_list(filter_)
-    expected = load_expected()
-    out = subprocess.run([str(DUMP), MODE, "--list", str(lst)], capture_output=True, text=True,
-                         encoding="utf-8", errors="replace")
-    actual = split(out.stdout)
+    expected, actual = records.load_expected(WORK / "expected.txt"), dump(listed(filter_))
     rows = {}
     for rel, _, reason in tests(filter_):
         if reason:
             rows[rel] = ("skipped", reason)
-        elif rel not in expected:
+        elif repository(rel) not in expected:
             rows[rel] = ("skipped", "no oracle output: run `just syntax-oracle`")
         else:
-            rows[rel] = classify(expected[rel], actual.get(rel, "== crash no output"))
-    (WORK / "results.tsv").write_text("".join(f"{n}\t{o}\t{d}\n" for n, (o, d) in sorted(rows.items())))
-    table = "| Outcome | " + " | ".join(CORPORA) + " |\n|---|" + "---:|" * len(CORPORA) + "\n"
+            rows[rel] = classify(expected[repository(rel)], actual.get(repository(rel), "== crash no output"))
+    save(WORK / "results.tsv", rows)
     counts = collections.Counter((n.split("/")[0], o) for n, (o, _) in rows.items())
-    for o in OUTCOMES:
-        table += f"| {o} | " + " | ".join(str(counts[c, o]) for c in CORPORA) + " |\n"
+    table = outcomes_by(CORPORA, OUTCOMES, counts)
     (WORK / "report.md").write_text(table)
     print(table)
 
@@ -125,29 +94,19 @@ def report(filter_):
 def checks(directory):
     """Write dotty's output for each DIR/*.scala to DIR/*.check (golden tests)."""
     files = sorted(Path(directory).resolve().glob("*.scala"))
-    lst = WORK / "checks.tsv"
-    lst.write_text("".join(f"{f}\t{' '.join(o for u in USING.findall(f.read_text()) for o in u.split())}\n"
-                           for f in files))
-    cmd = ["scala-cli", "--power", "run", "--server=false", "--quiet", "--workspace", str(WORK / "oracle-ws"),
-           str(ROOT / "scripts/syntax-oracle"), "--", MODE, "--list", str(lst)]
-    out = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if out.returncode != 0:
-        sys.exit(out.stderr)
-    for chunk in out.stdout.split("== file ")[1:]:
-        path, _, body = chunk.partition("\n")
-        Path(path).with_suffix(".check").write_text(body, encoding="utf-8")
+    lst = write_list(WORK / "checks.tsv", [(f, options_of(f.read_text())) for f in files])
+    out = run_oracle("syntax-oracle", WORK / "oracle-ws", MODE, "--list", lst)
+    for path, body in records.split(out, Path).items():
+        path.with_suffix(".check").write_text(body, encoding="utf-8")
     print(f"{len(files)} checks")
 
 
 def diff(path):
-    rel = relative(str(Path(path).resolve())) if Path(path).exists() else path
-    lst = WORK / "one.tsv"
-    opts = next((o for r, o, _ in tests(rel) if r == rel), "")
-    lst.write_text(f"{TESTS / rel}\t{opts}\n")
-    out = subprocess.run([str(DUMP), MODE, "--list", str(lst)], capture_output=True, text=True)
-    actual = split(out.stdout).get(rel, "")
-    sys.stdout.writelines(difflib.unified_diff(load_expected().get(rel, "").splitlines(True),
-                                               actual.splitlines(True), "dotty", "rust"))
+    rel = records.relative(str(Path(path).resolve())) if Path(path).exists() else repository(path)
+    opts = next((o for r, o, _ in tests(rel.removeprefix(repository("") + "/")) if repository(r) == rel), "")
+    actual = dump(write_list(WORK / "one.tsv", [(rel, opts)])).get(rel, "")
+    expected = records.load_expected(WORK / "expected.txt").get(rel, "")
+    sys.stdout.writelines(difflib.unified_diff(expected.splitlines(True), actual.splitlines(True), "dotty", "rust"))
 
 
 if __name__ == "__main__":

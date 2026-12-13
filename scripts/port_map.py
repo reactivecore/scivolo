@@ -5,14 +5,12 @@ regular expression, only lines whose upstream file or one of ours matches. Notic
 upstream file or with another version than versions.env's are listed on stderr.
 """
 import re
-import subprocess
 import sys
 from collections import defaultdict
-from pathlib import Path
 
+from harness import ROOT, output
 from versions import VERSIONS
 
-ROOT = Path(__file__).resolve().parent.parent
 NOTICE = re.compile(r"^// Derived from (?P<project>.+?)(?: (?P<version>\d[^ ]*))? \(")
 # A line of upstream files and members; the members of a file may continue on the next lines.
 LISTED = "//   "
@@ -69,8 +67,7 @@ def head_notices(path, head):
 
 def notices():
     """Reads the notices of all tracked files that carry one."""
-    args = ["git", "grep", "-l", "^// Derived from "]
-    listed = subprocess.run(args, cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True).stdout
+    listed = output(["git", "grep", "-l", "^// Derived from "], cwd=ROOT)
     return [n for p in listed.split() for n in file_notices(p)]
 
 

@@ -131,6 +131,13 @@ impl Typer<'_> {
                 _ if self.u.dealias(a) == self.u.dealias(b) => self.members_within(a, name, within),
                 _ => Vec::new(),
             },
+            Type::TypeRef(p, n) => {
+                let under = match self.u.resolve_ref(t) {
+                    Some(s) => Some(self.u.intern_type(Type::Sym(Some(p), s))),
+                    None => self.u.refinement_named(p, n),
+                };
+                under.map_or_else(Vec::new, |under| self.members_within(under, name, within))
+            }
             _ => match self.abstract_applied_upper(t) {
                 Some(upper) => self.members_within(upper, name, within),
                 None => self.u.class_symbol(t).map_or_else(Vec::new, |c| self.class_members(c, name)),

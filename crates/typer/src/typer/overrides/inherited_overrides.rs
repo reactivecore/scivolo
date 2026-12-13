@@ -3,18 +3,22 @@
 //! dotty's `checkOverride` for the overriding pairs of two inherited members.
 
 use super::super::Typer;
-use super::override_kinds::{is_final_for_override, located, report_override_error};
-use super::{OverrideChecks, UNCHECKED_OVERRIDE, overridable};
+use super::override_kinds::{
+    INCOMPATIBLE, final_error, is_final_for_override, is_marked_override, kind_error, located,
+    report_override_error,
+};
+use super::{OverrideChecks, overridable};
 use names::name_kinds;
 use syntax::ast::flags as f;
-use tasty::tags::{OVERRIDE, SYNTHETIC};
+use tasty::tags::SYNTHETIC;
 use tasty::{SymbolId, Type};
 
 impl OverrideChecks {
     /// Notes an error (E164) for each pair of inherited members the class's parents do not check
     /// whose overriding member overrides a final member, inherits in conflict, overrides by
-    /// accident or has an incompatible type, as `foo` of `trait B[X] extends A[X]` over `foo` of
-    /// `A` in `object C extends B[Int]`; whether it noted one.
+    /// accident, is of another kind, as a `def` implementing a `val`, or has an incompatible type,
+    /// as `foo` of `trait B[X] extends A[X]` over `foo` of `A` in `object C extends B[Int]`; whether
+    /// it noted one.
     pub fn inherited_overrides(&self, t: &mut Typer<'_>) -> bool {
         let mut reported = false;
         for (d, m) in self.inherited_pairs(t) {
@@ -32,11 +36,11 @@ impl OverrideChecks {
             return None;
         }
         if is_final_for_override(t, m) {
-            return Some(format!("cannot override final member {}", located(t, m)));
+            return Some(final_error(t, m));
         }
         let (Some(od), Some(om)) = (t.u.symbol(d).owner, t.u.symbol(m).owner) else { return None };
         if both_concrete_scala(t, d, m) {
-            let marked = marked_override(t, d);
+            let marked = is_marked_override(t, d);
             if !marked && !t.u.derives_from(om, od) {
                 let class = t.syms.described(t.u, self.cls);
                 let (other, member) = (located(t, m), located(t, d));
@@ -53,7 +57,11 @@ impl OverrideChecks {
                 );
             }
         }
-        self.incompatible_pair(t, d, m).then(|| "has incompatible type".to_string())
+        if let Some(reason) = kind_error(t, d, m) {
+            return Some(reason.to_string());
+        }
+        let incompatible = t.overrides_other_nullary(self.cls, d, m) || self.incompatible_pair(t, d, m);
+        incompatible.then(|| INCOMPATIBLE.to_string())
     }
 }
 
@@ -95,14 +103,4 @@ fn both_concrete_scala(t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> bool {
         let plain = !synthetic && !sym.name.contains(name_kinds::DEFAULT_GETTER);
         plain && t.is_concrete(s) && !t.is_java_member(s)
     })
-}
-
-/// Whether member `s` is declared `override` or `abstract override` or marked
-/// `@uncheckedOverride` (dotty's `isMarkedOverride`).
-fn marked_override(t: &mut Typer<'_>, s: SymbolId) -> bool {
-    let declared = match t.syms.flags.get(&s) {
-        Some(fl) => fl.is(f::OVERRIDE) || fl.is(f::ABS_OVERRIDE),
-        None => t.u.symbol(s).flags.has(OVERRIDE),
-    };
-    declared || t.u.is_annotated(s, UNCHECKED_OVERRIDE)
 }

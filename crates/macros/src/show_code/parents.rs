@@ -12,9 +12,9 @@ impl Code<'_> {
     pub fn is_elided_parent(&mut self, p: TNodeId) -> bool {
         match self.tree_of(p) {
             T::Apply { fun, .. } => {
-                let T::Select { qualifier, .. } = self.tree_of(self.r(fun)) else { return false };
-                let T::New { tpt } = self.tree_of(self.r(qualifier)) else { return false };
-                let tpe = self.h.tpd.tpe(self.r(tpt));
+                let T::Select { qualifier, .. } = self.tree_of(fun) else { return false };
+                let T::New { tpt } = self.tree_of(qualifier) else { return false };
+                let tpe = self.h.tpd.tpe(tpt);
                 self.h.u.is_class_named(tpe, tasty::defn::OBJECT)
             }
             T::Select { qualifier, name } if matches!(&*self.name(name), "Product" | "Serializable") => {
@@ -27,14 +27,13 @@ impl Code<'_> {
     }
 
     pub fn parent(&mut self, p: TNodeId, need_empty_parens: bool) -> Shown {
-        let p = self.r(p);
         if self.is_type_tree(p) {
             return self.type_tree(p);
         }
         match self.tree_of(p) {
             T::TypeApply { fun, .. } => self.parent(fun, false),
             T::Apply { fun, args } => {
-                let nested = matches!(self.tree_of(self.r(fun)), T::Apply { .. });
+                let nested = matches!(self.tree_of(fun), T::Apply { .. });
                 self.parent(fun, nested)?;
                 let args = self.items(args);
                 if !args.is_empty() || need_empty_parens {
@@ -44,8 +43,8 @@ impl Code<'_> {
                 }
                 Ok(())
             }
-            T::Select { qualifier, .. } if matches!(self.tree_of(self.r(qualifier)), T::New { .. }) => {
-                self.ty(self.h.tpd.tpe(self.r(qualifier)))
+            T::Select { qualifier, .. } if matches!(self.tree_of(qualifier), T::New { .. }) => {
+                self.ty(self.h.tpd.tpe(qualifier))
             }
             _ => Err(REFUSED),
         }

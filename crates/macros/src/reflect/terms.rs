@@ -5,10 +5,9 @@
 use super::decode::NO_ARGUMENTS;
 use super::{Fallible, unsupported};
 use crate::host::Host;
-use std::collections::HashMap;
 use syntax::ast::TName;
 use tasty::{SymbolId, TypeId};
-use typer::tpd::{TNodeId, Tpd, Tree as T, map_children};
+use typer::tpd::{TNodeId, Tree as T};
 
 impl Host {
     pub fn underlying(&mut self, t: TNodeId) -> TNodeId {
@@ -83,8 +82,13 @@ impl Host {
 
     pub fn select_unique(&mut self, qual: TNodeId, name: String) -> Fallible<TNodeId> {
         let tpe = self.tpd.tpe(qual);
-        let found = self.u.member_of_type(tpe, &name);
-        let terms: Vec<_> = found.into_iter().filter(|&s| self.u.symbol(s).kind.is_term()).collect();
+        let terms: Vec<_> = match self.package_of_type(tpe) {
+            Some(p) => self.package_members(p, &name, false)?,
+            None => {
+                let found = self.u.member_of_type(tpe, &name);
+                found.into_iter().filter(|&s| self.u.symbol(s).kind.is_term()).collect()
+            }
+        };
         let [m] = terms[..] else { return unsupported("Select.unique of no or an overloaded member") };
         self.reflect().select(qual, m)
     }
@@ -146,12 +150,10 @@ impl Host {
         Ok([vdef, r])
     }
 
-    /// `t` with its holes filled, beta-reduced; `None` if it does not reduce.
+    /// `t` beta-reduced; `None` if it does not reduce.
     pub fn beta_reduce(&mut self, t: TNodeId) -> Fallible<Option<TNodeId>> {
-        let fills: HashMap<_, _> = self.hole_fills().into_iter().filter_map(|(h, f)| Some((h, f?))).collect();
-        let filled = filled(&mut self.tpd, &fills, t);
         let owner = self.owner;
-        self.reflect().beta_reduce(filled, owner)
+        self.reflect().beta_reduce(t, owner)
     }
 
     /// `Block` of the first of `trees` as its expression and the others as its statements.
@@ -159,21 +161,4 @@ impl Host {
         let (&expr, stats) = trees.split_first().ok_or("Block.apply without its expression")?;
         self.reflect().block(stats, expr)
     }
-}
-
-/// `t` with the hole placeholders in it replaced by the trees in `fills` filling them, the trees
-/// on their paths copied.
-fn filled(tpd: &mut Tpd, fills: &HashMap<TNodeId, TNodeId>, t: TNodeId) -> TNodeId {
-    if let Some(&f) = fills.get(&t) {
-        return filled(tpd, fills, f);
-    }
-    let kids = tpd.children(t).to_vec();
-    let new: Vec<_> = kids.iter().map(|&c| filled(tpd, fills, c)).collect();
-    if new == kids {
-        return t;
-    }
-    let n = tpd.node(tpd.tree(t).clone(), tpd.span(t), tpd.get(t).tpe, tpd.sym(t));
-    let mut new = new.into_iter();
-    map_children(tpd, n, &mut |_, c| new.next().unwrap_or(c));
-    n
 }

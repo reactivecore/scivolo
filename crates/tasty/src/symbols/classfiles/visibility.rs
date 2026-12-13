@@ -27,6 +27,16 @@ pub fn is_seen(m: &MemberInfo) -> bool {
     constructor || m.access & (ACC_PUBLIC | ACC_PROTECTED) != 0
 }
 
+/// Makes library member `s` public if the Java access flags `access` of its JDK declaration are.
+pub fn widen(u: &mut Universe, s: SymbolId, access: u16) {
+    if access & ACC_PUBLIC != 0 {
+        let flags = &mut u.symbols.get_mut(s).flags;
+        *flags = [PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified]
+            .into_iter()
+            .fold(*flags, |flags, tag| flags.without(tag));
+    }
+}
+
 /// Gives `s`, entered with the `modifiers` of `access`, its package as access qualifier unless
 /// it is public or private.
 pub fn qualify(u: &mut Universe, s: SymbolId, access: u16) {

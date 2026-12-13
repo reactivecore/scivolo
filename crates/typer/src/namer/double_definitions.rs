@@ -14,8 +14,8 @@ use tasty::{Kind, SymbolId};
 impl Typer<'_> {
     /// The definition this unit entered already that definition `tree` of `name` and `kind` in
     /// `ctx` conflicts with, if any: in the owner if it is a class or package, else in the scope
-    /// of `ctx`. Two methods are left to `check_overrides`; in a class, a value and a method
-    /// conflict only when all clauses of the method are empty.
+    /// of `ctx`. Two methods of a class or package are left to `check_overrides`; in a class, a
+    /// value and a method conflict only when all clauses of the method are empty.
     pub fn doubly_defined(&mut self, tree: NodeId, name: &str, kind: Kind, ctx: Ctx) -> Option<SymbolId> {
         if name == nme::ANON_CLASS {
             return None;
@@ -37,6 +37,7 @@ impl Typer<'_> {
             _ => false,
         };
         let retractable = in_class && self.is_retractable_name(owner, name);
+        let is_local = !in_class && scope.is_some();
         for d in decls {
             let s = self.u.symbol(d);
             if !self.syms.flags.contains_key(&d) || s.name != name || self.u.is_type_symbol(d) != is_type {
@@ -49,6 +50,7 @@ impl Typer<'_> {
             let conflicts = match (kind, s.kind) {
                 _ if is_type || getter => true,
                 (Kind::Def, Kind::Val) => !in_class || self.is_nullary_def(tree),
+                (Kind::Def, Kind::Def) => is_local,
                 (Kind::Def, _) => false,
                 (_, Kind::Def) => !in_class || self.is_nullary(d),
                 _ => true,
@@ -63,8 +65,7 @@ impl Typer<'_> {
     /// Reports dotty's `AlreadyDefined` for definition `tree` of `name` and `kind` in `ctx` that
     /// conflicts with a definition of a local scope, or a type with one of a class, as `{ val a
     /// = 1; object a }`, and returns the fresh name to enter it with (dotty's `checkNoConflict`
-    /// and `freshened`); `None` where it conflicts with nothing so, with an anonymous given or a
-    /// synthetic definition.
+    /// and `freshened`); `None` where it conflicts with nothing so or with a synthetic definition.
     pub fn checked_local_name(&mut self, tree: NodeId, name: &str, kind: Kind, ctx: Ctx) -> Option<String> {
         let owner = ctx.owner;
         let is_type = !kind.is_term();
@@ -77,10 +78,7 @@ impl Typer<'_> {
         }
         let other = self.doubly_defined(tree, name, kind, ctx)?;
         let flags = self.syms.flags_of(other);
-        if self.u.symbol(other).owner != Some(owner)
-            || flags.is(f::SYNTHETIC)
-            || flags.is(f::GIVEN) && name.starts_with("given_")
-        {
+        if self.u.symbol(other).owner != Some(owner) || flags.is(f::SYNTHETIC) {
             return None;
         }
 
@@ -114,6 +112,10 @@ impl Typer<'_> {
                 Some(self.text(fresh).to_owned())
             }
             Kind::Class if kind.is_term() => Some(name.to_owned()),
+            Kind::Class if kind == Kind::Class && name.ends_with('$') => {
+                let fresh = self.fresh_name(span, name, name_kinds::UNIQUE);
+                Some(self.text(fresh).to_owned())
+            }
             _ => None,
         }
     }

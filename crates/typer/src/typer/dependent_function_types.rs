@@ -161,13 +161,21 @@ impl Typer<'_> {
                 let args: Vec<_> = (0..self.u.types_of(args).len())
                     .map(|i| {
                         let a = self.u.types_of(args)[i];
-                        match variances.get(i).copied().unwrap_or(0) {
+                        match self.u.arg_variance(a, variances.get(i).copied().unwrap_or(0), v) {
                             0 => a,
-                            w => self.projected(a, params, v * w),
+                            w => self.projected(a, params, w),
                         }
                     })
                     .collect();
                 self.u.intern_applied(tycon, &args)
+            }
+            Type::Bounds(lo, hi) => {
+                let (lo, hi) = (self.projected(lo, params, -v), self.projected(hi, params, v));
+                self.u.intern_type(Type::Bounds(lo, hi))
+            }
+            Type::Flexible(a) => {
+                let a = self.projected(a, params, v);
+                self.u.flexible(a)
             }
             Type::Refined(parent, name, info) => {
                 let parent = self.projected(parent, params, v);

@@ -8,7 +8,9 @@ use syntax::diag::{Message, MessageId};
 /// The text after which dotty's message lists what it explains (`Seen.explanations`).
 pub const WHERE: &str = "where:    ";
 
-fn message(code: ErrorMessageId, kind: &'static str, explained: bool, text: String) -> Message {
+/// Creates the message `text` of dotty's error `code`, labelled `kind`, with a longer explanation
+/// if `explained`.
+pub fn message(code: ErrorMessageId, kind: &'static str, explained: bool, text: String) -> Message {
     Message { text, id: Some(MessageId { code, kind, explained }) }
 }
 
@@ -20,6 +22,13 @@ pub fn missing_parameter_type(param: &str, expected: Option<&str>) -> Message {
     let text =
         format!("Missing parameter type\n\nI could not infer the type of the parameter {param}{expected}");
     message(AnonymousFunctionMissingParamType, "Type", false, text)
+}
+
+/// `WrongNumberOfParameters` for a function written by hand where one of `expected` parameters is
+/// expected.
+pub fn wrong_number_of_parameters(expected: usize) -> Message {
+    let text = format!("Wrong number of parameters, expected: {expected}");
+    message(WrongNumberOfParameters, "Syntax", true, text)
 }
 
 /// `MissingIdent` for identifier `name`, a type if `is_type`, followed by `hint`.
@@ -130,26 +139,15 @@ pub fn cannot_compare(l: &str, r: &str) -> Message {
     )
 }
 
-/// `MissingImplicitArgument` for the type shown as `tpe`, searched for `place`, with no addendum.
-pub fn missing_given(tpe: &str, place: &str) -> Message {
-    message(
-        MissingImplicitArgument,
-        "Type",
-        false,
-        format!("No given instance of type {tpe} was found for {place}"),
-    )
-}
-
 /// `MissingImplicitArgument` with the text `text`.
 pub fn missing_implicit(text: String) -> Message {
     message(MissingImplicitArgument, "Type", false, text)
 }
 
-/// `MissingImplicitArgument` for candidates `a` and `b`, shown with location, both of the type
-/// shown as `tpe`, searched for `place`, with no `implicitAmbiguous` message.
-pub fn ambiguous_givens(a: &str, b: &str, tpe: &str, place: &str) -> Message {
-    let text = format!("Ambiguous given instances: both {a} and {b} match type {tpe} of {place}");
-    message(MissingImplicitArgument, "Type", false, text)
+/// The text of `MissingImplicitArgument` for candidates `a` and `b`, shown with location, both of
+/// the type shown as `tpe`, searched for `place`, with no `implicitAmbiguous` message.
+pub fn ambiguous_givens(a: &str, b: &str, tpe: &str, place: &str) -> String {
+    format!("Ambiguous given instances: both {a} and {b} match type {tpe} of {place}")
 }
 
 /// `DuplicateBind` for pattern variable `name`.
@@ -200,14 +198,48 @@ pub fn wrong_number_of_type_args(tycon: &str, expected: &[String], actual: &[Str
     message(WrongNumberOfTypeArgs, "Syntax", true, text)
 }
 
+/// `MissingTypeParameterFor` for the type constructor shown as `tycon`, used as a type.
+pub fn missing_type_parameter(tycon: &str) -> Message {
+    message(MissingTypeParameterFor, "Syntax", false, format!("Missing type parameter for {tycon}"))
+}
+
+/// `MissingTypeParameterInTypeApp` for the type constructor shown as `tycon`, the argument of a
+/// type application.
+pub fn missing_type_parameter_in_type_app(tycon: &str) -> Message {
+    message(MissingTypeParameterInTypeApp, "Type", false, format!("Missing type parameter for {tycon}"))
+}
+
+/// The error of a type argument shown as `arg` of another kind than its type parameter.
+pub fn wrong_kind_of_type_arg(arg: &str) -> Message {
+    format!("Type argument {arg} does not have the same kind as its bound").into()
+}
+
 /// `TypeDoesNotTakeParameters` for the type shown as `tpe`, not an F-bounded type parameter.
 pub fn type_does_not_take_parameters(tpe: &str) -> Message {
     message(TypeDoesNotTakeParameters, "Type", true, format!("{tpe} does not take type parameters"))
 }
 
-/// `MethodDoesNotTakeParameters` for a reference to `what`, shown with location, applied once.
-pub fn does_not_take_parameters(what: &str) -> Message {
-    message(MethodDoesNotTakeParameters, "Type", true, format!("{what} does not take parameters"))
+/// `MethodDoesNotTakeParameters` for a reference to `what`, shown with location, applied before
+/// if `more`.
+pub fn does_not_take_parameters(what: &str, more: bool) -> Message {
+    let more = if more { " more" } else { "" };
+    message(MethodDoesNotTakeParameters, "Type", true, format!("{what} does not take{more} parameters"))
+}
+
+/// `MissingEmptyArgumentList` for method `what`, shown with location.
+pub fn missing_empty_argument_list(what: &str) -> Message {
+    message(MissingEmptyArgumentList, "Syntax", true, format!("{what} must be called with () argument"))
+}
+
+/// `MissingArgumentList` for method `what`, shown with location.
+pub fn missing_argument_list(what: &str) -> Message {
+    message(MissingArgumentList, "Type", true, format!("missing argument list for {what}"))
+}
+
+/// `ReassignmentToVal` for `name`, where a `Boolean` is expected if `boolean`.
+pub fn reassignment_to_val(name: &str, boolean: bool) -> Message {
+    let note = if boolean { ". Maybe you meant to write an equality test using `==`?" } else { "" };
+    message(ReassignmentToVal, "Type", true, format!("Reassignment to val {name}{note}"))
 }
 
 /// `CantInstantiateAbstractClassOrTrait` for class `name`, a trait if `is_trait`.

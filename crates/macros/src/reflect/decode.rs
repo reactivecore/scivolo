@@ -42,7 +42,7 @@ pub const NO_ARGUMENTS: Refusal = Refusal::internal("a quotes.reflect operation 
 /// A kind of argument and how to decode it.
 pub trait Decode {
     type Out;
-    fn decode(h: &Host, args: &mut Args<'_>) -> Fallible<Self::Out>;
+    fn decode(h: &mut Host, args: &mut Args<'_>) -> Fallible<Self::Out>;
 }
 
 /// A number as it is.
@@ -57,6 +57,8 @@ pub struct OptSym;
 pub struct Ty;
 /// A type number of a type test or extractor.
 pub struct TyShape;
+/// A type compared with another, a package's path for each reference to the package.
+pub struct Compared;
 /// An expression number.
 pub struct Tree;
 /// An expression number, `None` for a negative one.
@@ -77,21 +79,21 @@ pub struct Expr {
 
 impl Decode for Num {
     type Out = i32;
-    fn decode(_: &Host, args: &mut Args<'_>) -> Fallible<i32> {
+    fn decode(_: &mut Host, args: &mut Args<'_>) -> Fallible<i32> {
         args.next()
     }
 }
 
 impl Decode for Bits {
     type Out = u64;
-    fn decode(_: &Host, args: &mut Args<'_>) -> Fallible<u64> {
+    fn decode(_: &mut Host, args: &mut Args<'_>) -> Fallible<u64> {
         Ok((args.next()? as u32 as u64) | ((args.next()? as u32 as u64) << 32))
     }
 }
 
 impl Decode for Sym {
     type Out = SymbolId;
-    fn decode(h: &Host, args: &mut Args<'_>) -> Fallible<SymbolId> {
+    fn decode(h: &mut Host, args: &mut Args<'_>) -> Fallible<SymbolId> {
         let s = symbol(args.next()?)?;
         args.checked(h, s)
     }
@@ -99,7 +101,7 @@ impl Decode for Sym {
 
 impl Decode for OptSym {
     type Out = Option<SymbolId>;
-    fn decode(h: &Host, args: &mut Args<'_>) -> Fallible<Option<SymbolId>> {
+    fn decode(h: &mut Host, args: &mut Args<'_>) -> Fallible<Option<SymbolId>> {
         let s = symbol(args.next()?).ok();
         s.map(|s| args.checked(h, s)).transpose()
     }
@@ -107,58 +109,65 @@ impl Decode for OptSym {
 
 impl Decode for Ty {
     type Out = TypeId;
-    fn decode(h: &Host, args: &mut Args<'_>) -> Fallible<TypeId> {
+    fn decode(h: &mut Host, args: &mut Args<'_>) -> Fallible<TypeId> {
         h.type_of(args.next()? as u32)
+    }
+}
+
+impl Decode for Compared {
+    type Out = TypeId;
+    fn decode(h: &mut Host, args: &mut Args<'_>) -> Fallible<TypeId> {
+        h.compared_type_of(args.next()? as u32)
     }
 }
 
 impl Decode for TyShape {
     type Out = TypeId;
-    fn decode(h: &Host, args: &mut Args<'_>) -> Fallible<TypeId> {
+    fn decode(h: &mut Host, args: &mut Args<'_>) -> Fallible<TypeId> {
         h.type_shape_of(args.next()? as u32)
     }
 }
 
 impl Decode for Tree {
     type Out = TNodeId;
-    fn decode(h: &Host, args: &mut Args<'_>) -> Fallible<TNodeId> {
-        h.tree(args.next()? as u32)
+    fn decode(h: &mut Host, args: &mut Args<'_>) -> Fallible<TNodeId> {
+        h.seen_tree(args.next()? as u32)
     }
 }
 
 impl Decode for OptTree {
     type Out = Option<TNodeId>;
-    fn decode(h: &Host, args: &mut Args<'_>) -> Fallible<Option<TNodeId>> {
+    fn decode(h: &mut Host, args: &mut Args<'_>) -> Fallible<Option<TNodeId>> {
         let n = args.next()?;
-        (n >= 0).then(|| h.tree(n as u32)).transpose()
+        (n >= 0).then(|| h.seen_tree(n as u32)).transpose()
     }
 }
 
 impl Decode for Expr {
     type Out = Expr;
-    fn decode(h: &Host, args: &mut Args<'_>) -> Fallible<Expr> {
+    fn decode(h: &mut Host, args: &mut Args<'_>) -> Fallible<Expr> {
         let number = args.next()?;
-        Ok(Expr { number, tree: h.tree(number as u32)? })
+        Ok(Expr { number, tree: h.seen_tree(number as u32)? })
     }
 }
 
 impl Decode for Name {
     type Out = String;
-    fn decode(_: &Host, args: &mut Args<'_>) -> Fallible<String> {
+    fn decode(_: &mut Host, args: &mut Args<'_>) -> Fallible<String> {
         Ok(String::from_utf16_lossy(args.text))
     }
 }
 
 impl Decode for Units {
     type Out = Vec<u16>;
-    fn decode(_: &Host, args: &mut Args<'_>) -> Fallible<Vec<u16>> {
+    fn decode(_: &mut Host, args: &mut Args<'_>) -> Fallible<Vec<u16>> {
         Ok(args.text.to_vec())
     }
 }
 
 impl<K: Decode> Decode for Rest<K> {
     type Out = Vec<K::Out>;
-    fn decode(h: &Host, args: &mut Args<'_>) -> Fallible<Vec<K::Out>> {
+    fn decode(h: &mut Host, args: &mut Args<'_>) -> Fallible<Vec<K::Out>> {
         let mut rest = Vec::new();
         while args.at < args.numbers.len() {
             rest.push(K::decode(h, args)?);
@@ -169,7 +178,7 @@ impl<K: Decode> Decode for Rest<K> {
 
 impl<A: Decode, B: Decode> Decode for (A, B) {
     type Out = (A::Out, B::Out);
-    fn decode(h: &Host, args: &mut Args<'_>) -> Fallible<Self::Out> {
+    fn decode(h: &mut Host, args: &mut Args<'_>) -> Fallible<Self::Out> {
         Ok((A::decode(h, args)?, B::decode(h, args)?))
     }
 }

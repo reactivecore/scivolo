@@ -6,6 +6,7 @@ use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{Attrs, NodeId};
+use tasty::defn::UNROLL;
 use tasty::{Type, TypeId};
 
 /// The meta-annotations of `scala.annotation.meta` that choose the definitions a field's
@@ -22,8 +23,11 @@ impl Typer<'_> {
     pub fn typed_annotated(&mut self, id: NodeId, arg: NodeId, annot: NodeId, pt: Pt, ctx: Ctx) -> TNodeId {
         let annot = self.typed_annotation(annot, ctx);
         let annot_tpe = self.tpd.tpe(annot);
-        if self.u.class_symbol(annot_tpe).is_none() {
+        let Some(annot_class) = self.u.class_symbol(annot_tpe) else {
             return self.unsupported(id, "annotation of an unknown class");
+        };
+        if self.u.full_name(annot_class) == UNROLL {
+            self.report_misplaced_unroll(self.ast.span(id).focus());
         }
         let arg = self.typed(arg, pt, ctx);
         let tpe = self.tpd.tpe(arg);
@@ -35,10 +39,10 @@ impl Typer<'_> {
             T::Typed { expr, tpt } if self.u.annotated(self.tpd.tpe(tpt)).is_some() => expr,
             _ => arg,
         };
-        let annotated = self.u.intern_type(Type::Annotated(arg_tpe, annot_tpe));
+        let annotated = self.tpd.annotated_by(self.u, arg_tpe, annot);
         let span = self.ast.span(id);
         let tpt = self.type_tree(annotated, self.tpd.span(expr).end_pos(), false);
-        self.tpd.set_type_annotation(annotated, annot, tpt);
+        self.tpd.set_tpt_annotation(tpt, annot);
         self.tpd.node(T::Typed { expr, tpt }, span, Some(annotated), None)
     }
 
@@ -55,15 +59,16 @@ impl Typer<'_> {
         };
         let arg_class = self.u.class_symbol(self.tpd.tpe(arg));
         let meta = self.u.full_name(annot_class);
+        if meta == UNROLL {
+            self.report_misplaced_unroll(self.ast.span(id).focus());
+        }
         if meta.strip_prefix("scala.annotation.meta.").is_some_and(|m| !ACCESSOR_METAS.contains(&m))
             && arg_class.is_none_or(|c| self.u.full_name(c) != "scala.deprecated")
         {
             return self.unsupported(id, "meta-annotated annotation other than deprecated");
         }
-        let tpe = self.u.intern_type(Type::Annotated(self.tpd.tpe(arg), annot_tpe));
-        let tree = self.tpd.node(T::Annotated { arg, annot }, self.ast.span(id), Some(tpe), None);
-        self.tpd.set_type_annotation(tpe, annot, tree);
-        tree
+        let tpe = self.tpd.annotated_by(self.u, self.tpd.tpe(arg), annot);
+        self.tpd.node(T::Annotated { arg, annot }, self.ast.span(id), Some(tpe), None)
     }
 
     /// `t` without its annotations (dotty's `stripped`).
@@ -97,8 +102,7 @@ impl Typer<'_> {
             return inner;
         }
         let inner = self.without_annotation(inner, name);
-        let without = self.u.intern_type(Type::Annotated(inner, annot));
-        self.u.carry_annotation_tree(t, without)
+        self.u.derived_annotated(t, inner)
     }
 
     /// Dealiases `t`, keeping the annotations whose class derives from `RefiningAnnotation`
@@ -109,7 +113,7 @@ impl Typer<'_> {
                 && self.is_refining_annotation(annot)
             {
                 let inner = self.dealias_keep_refining(inner);
-                return self.u.intern_type(Type::Annotated(inner, annot));
+                return self.u.derived_annotated(t, inner);
             }
             let next = self.u.dealias_step(t);
             if next == t {

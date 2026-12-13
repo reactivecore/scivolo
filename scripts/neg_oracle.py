@@ -16,8 +16,6 @@ a test whose outcome, or the missing errors or the first error elsewhere, differ
 tests/neg-oracle/neg.tsv.
 """
 import collections
-import concurrent.futures
-import os
 import re
 import shutil
 import sys
@@ -25,16 +23,16 @@ import tempfile
 import time
 from pathlib import Path
 
-from dotty_sources import OTHER_COMPILER, ROOT, group, run, shared
+from dotty_sources import OTHER_COMPILER, group
+from harness import RELEASE, ROOT, each, run, shared, write_tsv
 from neg_outcomes import (LISTED, Compiled, baseline_rows, changed, classify, markers, problems, refusal_counts,
                           relabel, results_tsv, timed_out)
 
 TESTS = shared("ref/dotty") / "tests/neg"
-SCIVOLO_JVM = ROOT / "target/release/scivolo-jvm"
+SCIVOLO_JVM = RELEASE / "scivolo-jvm"
 WORK = ROOT / "tmp/neg-oracle"
 ACCEPTED = ROOT / "tests/neg-oracle/accepted.tsv"
 BASELINE = ROOT / "tests/neg-oracle/neg.tsv"
-JOBS = max(2, (os.cpu_count() or 4) // 2)
 TIMEOUT = 29
 MESSAGE_OPTIONS = re.compile(rb" --?(explain(-cyclic)?|Xprint-types|Vprint:\S+)(?=\s|$)")
 
@@ -47,7 +45,7 @@ def without_message_options(source):
 def compile_group(sources, out, earlier, timeout):
     """Compiles `sources` with scivolo-jvm into `out`, the directories `earlier` on the class path."""
     report = out.with_suffix(".report")
-    flags = [a for d in earlier for a in ("--cp", str(d))]
+    flags = [a for d in earlier for a in ("--cp", d)]
     files, texts, copies = [str(s.relative_to(TESTS)) for s in sources], {}, out.with_suffix(".src")
     for s, file in zip(sources, files):
         source = without_message_options(s.read_bytes())
@@ -55,8 +53,7 @@ def compile_group(sources, out, earlier, timeout):
         (copies / file).write_bytes(source)
         texts[s.name] = source.decode(errors="replace")
 
-    cmd = [str(SCIVOLO_JVM), *flags, "--report", str(report), "-d", str(out), *files]
-    code, _, err = run(cmd, timeout, cwd=copies)
+    code, _, err = run([SCIVOLO_JVM, *flags, "--report", report, "-d", out, *files], timeout, cwd=copies)
     errors, refusals = problems(report.read_text(), texts) if report.exists() else ([], [])
     if code == 1 and not errors and not refusals:
         refusals = [(err.strip(), "")]
@@ -96,14 +93,13 @@ def main(filter_):
     start, before = time.monotonic(), baseline_rows(BASELINE.read_text())
     tests = (p for p in sorted(TESTS.iterdir()) if p.is_dir() or p.suffix == ".scala")
     paths = [p for p in tests if filter_ in p.name and not p.name.startswith(".")]
-    with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
-        rows = dict(zip((p.name for p in paths), pool.map(one, paths)))
-        again = [p for p in paths if p.name in timed_out(rows, before)]
-        rows.update(zip((p.name for p in again), pool.map(one, again)))
+    rows = dict(zip((p.name for p in paths), each(one, paths)))
+    again = [p for p in paths if p.name in timed_out(rows, before)]
+    rows.update(zip((p.name for p in again), each(one, again)))
     unlisted, stale = relabel(rows, listed_outcomes())
     (WORK / "results.tsv").write_text(results_tsv(rows))
     refusals = refusal_counts(rows)
-    (WORK / "refusals.tsv").write_text("".join(f"{n}\t{p}\t{k}\t{t}\n" for (p, k, t), n in refusals.most_common()))
+    write_tsv(WORK / "refusals.tsv", ((n, *key) for key, n in refusals.most_common()))
 
     counts = collections.Counter(o for o, *_ in rows.values())
     print(*(f"{n:5} {o}" for o, n in counts.most_common()), sep="\n")

@@ -2,31 +2,35 @@
 classes declare that the JDK's classes inherit from a superclass (`scripts/JdkInherited.java`, by
 name), as `java` of JDK 21 on the path loads them, from the NIR of ref/libs's javalib."""
 import re
-import subprocess
 import sys
-from pathlib import Path
 
+from harness import RELEASE, ROOT, output, run, write_tsv
 from versions import NATIVE
 
-ROOT = Path(__file__).resolve().parent.parent
 JAVALIB = ROOT / f"ref/libs/javalib_native0.5_3-{NATIVE}.jar"
 OUT = ROOT / "crates/lower/src/symbols/jdk_inherited.rs"
-DUMP = ROOT / "target/release/scivolo-nir-dump"
+DUMP = RELEASE / "scivolo-nir-dump"
 METHODS = ROOT / "tmp/jdk-inherited/methods.tsv"
 JDK = "21"
 DEF = re.compile(r"^(?:[a-z]+ )*def @((?:java|javax)\.[\w.]+)::(\w+)\(")
 
 
-def main():
-    version = subprocess.run(["java", "-version"], capture_output=True, text=True).stderr
+def javalib_methods(definition, path):
+    """The groups of `definition` in the lines of javalib's NIR it matches, sorted and written to
+    `path`; exits unless `java` is JDK's."""
+    version = run(["java", "-version"])[2]
     if f'version "{JDK}' not in version:
         sys.exit(f"java of JDK {JDK} expected, found {version.splitlines()[0]}")
-    nir = subprocess.run([str(DUMP), "--dump", str(JAVALIB)], capture_output=True, text=True, check=True).stdout
-    methods = sorted({m.groups() for line in nir.splitlines() if (m := DEF.match(line))})
-    METHODS.parent.mkdir(parents=True, exist_ok=True)
-    METHODS.write_text("".join(f"{c}\t{n}\n" for c, n in methods))
-    out = subprocess.run(["java", str(ROOT / "scripts/JdkInherited.java"), str(METHODS)],
-                         capture_output=True, text=True, check=True).stdout
+    nir = output([DUMP, "--dump", JAVALIB])
+    methods = sorted({m.groups() for line in nir.splitlines() if (m := definition.match(line))})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_tsv(path, methods)
+    return methods
+
+
+def main():
+    javalib_methods(DEF, METHODS)
+    out = output(["java", ROOT / "scripts/JdkInherited.java", METHODS])
     rows = sorted(tuple(line.split("\t")) for line in out.splitlines())
     lines = [f'    ("{c}", "{n}", "{s}"),' for c, s, n in rows]
     OUT.write_text(f"""\
@@ -41,4 +45,5 @@ pub const INHERITED: [(&str, &str, &str); {len(rows)}] = [
     print(f"{len(rows)} methods in {OUT.relative_to(ROOT)}")
 
 
-main()
+if __name__ == "__main__":
+    main()

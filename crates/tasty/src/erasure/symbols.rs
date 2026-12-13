@@ -12,11 +12,13 @@ impl Universe {
     /// refinement of the prefix's type gives abstract type `s`, of the alias by which the prefix's
     /// class overrides it, of abstract type `s`'s bounds seen from the prefix and met with those
     /// of the members of the prefix's type it meets (`overriding_bounds`), of the argument the
-    /// prefix's type gives class type parameter `s`, of value `s`'s type seen from the prefix,
-    /// else of `s`.
+    /// prefix's type gives class type parameter `s`, for a wildcard met with the bounds of `s`
+    /// (`x.T` of `x: EventListenerProxy[?]` is an `EventListener`), of value `s`'s type seen from
+    /// the prefix, else of `s`.
     pub fn erase_member(&mut self, prefix: TypeId, s: SymbolId) -> Erased {
         if let Some(arg) = self.arg_for_param(prefix, s) {
-            return self.erase(arg);
+            let seen = self.wildcard_param_alias(prefix, s).or_else(|| self.wildcard_param_upper(prefix, s));
+            return self.erase(seen.unwrap_or(arg));
         }
         let (kind, flags) = (self.symbol(s).kind, self.symbol(s).flags);
         if matches!(kind, Kind::Val | Kind::Def) && !flags.has(MODULE) {

@@ -17,7 +17,7 @@ use syntax::ast::{Span, TName};
 use tasty::tags::{PRIVATE, PROTECTED};
 use tasty::{Flags, Kind, SymbolId};
 use typer::RETAINED_BODY;
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 
 /// The definitions of a forwarder and its extension method, and the span of the moved body
 /// unless it is a match.
@@ -271,7 +271,7 @@ fn defines(l: &Lower, t: TNodeId) -> bool {
 fn forwarder(l: &mut Lower, class: SymbolId, ext: SymbolId, params: &[Vec<SymbolId>]) -> TNodeId {
     let module = l.u.companion_module(class).expect("a value class's companion");
     let module_ref = l.ident(module, Span::NONE);
-    l.implicit_qualifiers.insert(module_ref);
+    l.tpd.mark(module_ref, Mark::ImplicitQualifier);
     let mut call = l.select(module_ref, ext, Span::NONE);
     let tpe = l.u.info(ext);
     let mut tpe = l.u.strip_poly(tpe);

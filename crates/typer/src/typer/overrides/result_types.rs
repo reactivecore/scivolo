@@ -6,7 +6,7 @@
 
 use super::super::Typer;
 use super::clauses::split_bounds;
-use super::override_kinds::report_override_error;
+use super::override_kinds::{INCOMPATIBLE, report_override_error};
 use super::overriding_aliases::conforms_overridden;
 use super::result_conformance::result_conforms;
 use super::{OverrideChecks, overridable};
@@ -19,24 +19,21 @@ impl OverrideChecks {
     /// Reports the members of `own`, the class's declarations, that override another with an
     /// incompatible type at their names, and the first pair of inherited members that do at the
     /// class (dotty's `overrideError` "has incompatible type", E164); noted for
-    /// `report_refchecks_errors`. A concrete class inheriting such a pair is refused instead, as
-    /// dotty's `checkRealizableBounds` rejects it first. Returns whether it reported or refused.
+    /// `report_refchecks_errors`. A concrete class inheriting such a pair cannot be instantiated
+    /// (dotty's `checkRealizableBounds`). Returns whether it reported or refused.
     pub fn report_incompatible_types(&self, t: &mut Typer<'_>, own: &[SymbolId]) -> bool {
         let mut pairs = self.incompatible_term_members(t, own);
         pairs.extend(self.incompatible_type_members(t, own));
         if let Some(pair) = self.incompatible_inherited_types(t) {
             let class = t.u.symbol(self.cls);
             if !class.flags.has(ABSTRACT) && !class.flags.has(TRAIT) {
-                t.unsupported_at(
-                    self.span,
-                    "concrete class with conflicting bounds of an inherited type member",
-                );
+                t.report_unrealizable(self.cls, self.span.focus());
                 return true;
             }
             pairs.push(pair);
         }
         for &pair in &pairs {
-            report_override_error(t, self.site, pair, self.span, "has incompatible type");
+            report_override_error(t, self.site, pair, self.span, INCOMPATIBLE);
         }
         !pairs.is_empty()
     }

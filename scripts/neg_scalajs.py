@@ -17,7 +17,9 @@ import re
 import subprocess
 import sys
 import urllib.request
+from pathlib import Path
 
+from harness import run, write_tsv
 from versions import SCALA
 
 OUT = "tmp/js/neg-scalajs"
@@ -74,16 +76,9 @@ def check_errors(path):
 
 
 def ours(scivolo, path):
-    try:
-        p = subprocess.run(
-            [scivolo, "-d", os.path.join(OUT, "out"), path],
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT,
-        )
-    except subprocess.TimeoutExpired:
+    code, text, _ = run([scivolo, "-d", os.path.join(OUT, "out"), path], TIMEOUT, subprocess.STDOUT, "strict")
+    if code is None:
         return None, "timeout"
-    text = p.stdout + p.stderr
     name = re.escape(os.path.basename(path))
     found = [(int(m.group(2)), int(m.group(3)), m.end(), m.group(1) is not None)
              for m in re.finditer(r"(?:^(warning: )\S*)?" + name + r":(\d+):(\d+): ", text, re.M)]
@@ -91,7 +86,7 @@ def ours(scivolo, path):
     for k, (line, col, start, warning) in enumerate(found):
         end = len(text) if k + 1 == len(found) else text.rfind(" ", start, text.find(os.path.basename(path), start))
         errors.append((line, col, text[start:end], warning))
-    if not errors and p.returncode != 0:
+    if not errors and code != 0:
         return [], "refused: " + text.strip().splitlines()[0][:200] if text.strip() else "failed"
     return errors, ""
 
@@ -139,9 +134,7 @@ def main():
             results.append((name, "message", "; ".join(wrong)))
         else:
             results.append((name, "match", ""))
-    with open(os.path.join(OUT, "results.tsv"), "w", encoding="utf-8") as f:
-        for row in results:
-            f.write("\t".join(row) + "\n")
+    write_tsv(Path(OUT, "results.tsv"), results)
     counts = collections.Counter(s for _, s, _ in results)
     print(f"{counts['match']} of {len(results)} match; " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
 

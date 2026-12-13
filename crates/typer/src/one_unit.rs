@@ -2,13 +2,13 @@
 
 use crate::ctx::Ctx;
 use crate::inlining::Macros;
-use crate::{Fallback, Recorded, Typed, Typer, Units, typer};
+use crate::{Fallback, Recorded, SyntheticMembers, Typed, Typer, Units, typer};
 use syntax::ast::{Ast, NodeId, Span};
 use syntax::diag::Diagnostics;
 use syntax::names::{FreshNames, Names};
 use tasty::Universe;
 
-impl Units {
+impl<S: SyntheticMembers> Units<S> {
     /// Types unit `root` like `type_unit`, the symbols of the units typed before counting as
     /// script symbols; its inline calls expand unless `typer_only` is set.
     pub fn type_unit(

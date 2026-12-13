@@ -44,8 +44,12 @@ impl Typer<'_> {
             let this = self.u.this_type(cls);
             let seen = self.u.base_type(this, base);
             if !self.same_types(joined, seen) {
-                self.unsupported_at(name_span, "parents giving a base class different type arguments");
-                return;
+                return match concrete {
+                    true => self.report_unrealizable(cls, name_span),
+                    false => {
+                        self.unsupported_at(name_span, "parents giving a base class different type arguments")
+                    }
+                };
             }
         }
     }

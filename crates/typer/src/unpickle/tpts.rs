@@ -73,8 +73,7 @@ impl Unpickler<'_> {
             ANNOTATEDtpt => {
                 let arg = self.tpt(k[0])?;
                 let annot = self.term(k[1])?;
-                let annot_tpe = self.tpd.tpe(annot);
-                let tpe = self.u.intern_type(Type::Annotated(self.tpd.tpe(arg), annot_tpe));
+                let tpe = self.tpd.annotated_by(self.u, self.tpd.tpe(arg), annot);
                 self.bare(T::Annotated { arg, annot }, Some(tpe), None)
             }
             LAMBDAtpt => {

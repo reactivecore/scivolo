@@ -48,7 +48,7 @@ impl Host {
     ) -> Fallible<TNodeId> {
         let (targs, terms) = rest.split_at((n as usize).min(rest.len()));
         let targs = targs.iter().map(|&t| self.type_of(t as u32)).collect::<Result<Vec<_>, _>>()?;
-        let terms = terms.iter().map(|&t| self.tree(t as u32)).collect::<Result<Vec<_>, _>>()?;
+        let terms = terms.iter().map(|&t| self.seen_tree(t as u32)).collect::<Result<Vec<_>, _>>()?;
         let tpe = self.tpd.tpe(qual);
         let mut members = self.u.member_of_type(tpe, &name);
         members.retain(|&m| self.u.symbol(m).kind.is_term());

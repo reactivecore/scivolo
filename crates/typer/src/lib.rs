@@ -80,9 +80,6 @@ pub struct Typed {
     /// The first refusal of a check dotty makes after `PrepJSInterop`, if `Units::late_refusals`
     /// let it wait: the unit is refused unless `PrepJSInterop` reports errors.
     pub late_refusal: Option<(Span, String)>,
-    /// The diagnostics of the exports of `PrepJSInterop` if the synthetic members pass defined
-    /// their exporters before pickling (Scala.js), for the lowering to report in their place.
-    pub export_diags: Option<Diagnostics>,
     /// Where and why the files left out of the unit were suspended, if `Units::keeps_suspended`
     /// let the others compile without them.
     pub suspended: Vec<Recorded>,
@@ -98,20 +95,19 @@ pub fn type_unit(
     (root, cfg): (NodeId, syntax::config::Config),
     macros: Option<&mut dyn Macros>,
 ) -> Result<Typed, Fallback> {
-    Units::default().type_unit(u, ast, (names, fresh), (root, cfg), macros)
+    <Units>::default().type_unit(u, ast, (names, fresh), (root, cfg), macros)
 }
 
 /// The typer's knowledge of the script symbols of the units typed so far into one universe.
 #[derive(Default)]
-pub struct Units {
+pub struct Units<S = ()> {
     syms: symbols::Syms,
     errors_first: bool,
     /// Whether typing stops before the inline calls expand (dotty's `-Ystop-after:typer`).
     typer_only: bool,
     /// The paths of the next unit's source files, relative to the source root.
     pub source_names: Vec<String>,
-    /// What adds the synthetic members of a unit's classes before its inline calls expand.
-    pub synthetic_members: Option<SyntheticMembers>,
+    pub synthetic_members: S,
     /// The next unit's source files, each at its offset among the sources, if known.
     pub sources: Vec<(SourceFile, syntax::source::Offset)>,
     /// Whether the TASTy of the next unit's top-level classes is pickled before its inline calls
@@ -132,8 +128,6 @@ pub struct Units {
     /// Whether the refusals of checks dotty makes after `PrepJSInterop` wait in
     /// `Typed::late_refusal` (Scala.js).
     pub late_refusals: bool,
-    /// The diagnostics of the exports of the unit being finished, `Typed::export_diags`.
-    export_diags: Option<Diagnostics>,
     /// Where and why the last unit was refused, the first refusal first: at most one per file and
     /// stage, and per definition the inline calls of which do not expand.
     pub refused: Vec<Recorded>,
@@ -154,7 +148,9 @@ impl Units {
     pub fn errors_first() -> Self {
         Self { errors_first: true, ..Self::default() }
     }
+}
 
+impl<S> Units<S> {
     /// Sets whether the next units are typed without expanding their inline calls.
     pub fn set_typer_only(&mut self, typer_only: bool) {
         self.typer_only = typer_only;

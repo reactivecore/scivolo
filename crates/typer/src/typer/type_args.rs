@@ -5,11 +5,35 @@
 
 use super::param_kinds::ParamKind;
 use super::{Refusal, Typer};
+use crate::symbols::Completion;
 use crate::tpd::TNodeId;
 use syntax::ast::{NodeId, Tree};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
+    /// Reports each of `args`, of types `types`, that has another kind than its parameter of type
+    /// constructor `tycon`, as `Array` in `Array[Array]` or `Int` in `Functor[Int]` (dotty's
+    /// `preCheckKind`); whether there is one. Accepts `Nothing`, any-kinded types and wildcards.
+    pub fn report_wrong_kinds(&mut self, tycon: TypeId, args: &[TNodeId], types: &[TypeId]) -> bool {
+        if matches!(self.u.ty(tycon), Type::Annotated(..)) {
+            return false;
+        }
+        let mut found = false;
+        for (i, (&arg, &t)) in args.iter().zip(types).enumerate() {
+            let ParamKind::Arity(expected) = self.param_kind(tycon, i) else { continue };
+            let any_kinded = self.u.class_symbol(t) == Some(self.u.defn().any_kind);
+            if any_kinded || self.is_nothing_arg(t) || self.u.bounds(t).is_some() || self.is_error(arg) {
+                continue;
+            }
+            if self.type_arity(t) != expected {
+                let shown = self.u.show_user(t);
+                self.error_at(self.tpd.span(arg), super::errors::wrong_kind_of_type_arg(&shown));
+                found = true;
+            }
+        }
+        found
+    }
+
     /// What about type arguments `args` of type constructor `tycon` taking `arity` is outside
     /// the subset: their number, an annotated `tycon`, `AnyKind` for a type other than a class, a
     /// constructor where a parameter of another kind is, or a class constructor where the
@@ -50,11 +74,18 @@ impl Typer<'_> {
         None
     }
 
-    /// `WrongNumberOfTypeArgs` for applied type `id` of type constructor `tycon` to `args`, if
-    /// `tycon` takes type parameters and dotty shows it and the arguments as `show_user` does.
+    /// Reports applied type `id` of type constructor `tycon` to `args`, of another number than
+    /// `tycon` takes, as `List[Int, Int]` (`WrongNumberOfTypeArgs`), or of any if it takes none, as
+    /// `Int[Int]` (`TypeDoesNotTakeParameters`). `None` for a type constructor whose parameters the
+    /// typer does not know: one applied already, as `F[Int][A]` of `F[X] <: [A] =>> Any`, or still
+    /// completing.
     pub fn wrong_type_arg_count(&mut self, id: NodeId, tycon: TypeId, args: &[NodeId]) -> Option<TNodeId> {
         let dealiased = self.u.dealias(tycon);
         let ty = *self.u.ty(dealiased);
+        let completing = |t: &Self, s| matches!(t.syms.completions.get(&s), Some(Completion::Completing(_)));
+        if self.u.sym_of(tycon).is_some_and(|s| !self.u.is_class(s) && completing(self, s)) {
+            return None;
+        }
         let params: Vec<String> = match ty {
             Type::Sym(_, c) if self.u.full_name(c) == crate::defn::THROWS => return None,
             Type::Sym(_, c) if self.u.symbol(c).kind == Kind::Class => {
@@ -63,40 +94,31 @@ impl Typer<'_> {
             Type::Lambda { params, .. } => {
                 self.u.params_of(params).iter().map(|&(n, _)| self.u.name(n).to_owned()).collect()
             }
+            Type::Applied(..) if !self.u.sym_of(tycon).is_some_and(|s| !self.u.is_class(s)) => return None,
             _ if self.type_arity(tycon) == 0 => Vec::new(),
             _ => return None,
         };
-        let mut actual = Vec::new();
-        for &a in args {
-            let Tree::Ident { name } = *self.ast.tree(a) else { return None };
-            actual.push(self.text(name.name).to_owned());
-        }
-        let plain = |n: &String| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-        let param = match self.u.sym_of(tycon) {
-            Some(s) if matches!(self.u.symbol(s).kind, Kind::Type | Kind::TypeParam) => {
-                let info = self.u.info(s);
-                self.u.bounds(info).is_some() && self.u.show_user(tycon) == self.u.symbol(s).name
-            }
-            _ => false,
-        };
-        let parts = self.type_parts(tycon);
-        if !params.iter().all(plain)
-            || !param
-                && !parts
-                    .iter()
-                    .all(|&p| super::shown_types::is_concrete_part(self.u, p) && self.shown_as_dotty(p))
-        {
+        if params.len() == args.len() {
             return None;
         }
         let shown = self.u.show_user(tycon);
-        if shown.contains(['<', '?', '[', ' ']) {
-            return None;
-        }
         let msg = match params.is_empty() {
             true => super::errors::type_does_not_take_parameters(&shown),
-            false => super::errors::wrong_number_of_type_args(&shown, &params, &actual),
+            false => {
+                let actual = self.written_type_args(args);
+                super::errors::wrong_number_of_type_args(&shown, &params, &actual)
+            }
         };
         Some(self.error(id, msg))
+    }
+
+    /// Shows type argument trees `args` for a message: a name as written, another type as `...`.
+    pub fn written_type_args(&self, args: &[NodeId]) -> Vec<String> {
+        let shown = |&a: &NodeId| match *self.ast.tree(a) {
+            Tree::Ident { name } => self.text(name.name).to_owned(),
+            _ => "...".to_owned(),
+        };
+        args.iter().map(shown).collect()
     }
 
     /// Whether type constructor `t` is a type lambda with a parameter bounded by more than `Any`.

@@ -129,7 +129,7 @@ impl Typer<'_> {
                 }
                 return typed;
             }
-            return self.unsupported(id, "assignment to a non-variable");
+            return self.reassignment_to_val(id, (lhs, lhs_tree), rhs, (pt, ctx));
         };
         self.complete(var);
         self.note_assignment(var, lhs);
@@ -161,8 +161,8 @@ impl Typer<'_> {
                 let variances = self.u.variances(c);
                 let mut mapped = Vec::new();
                 for (i, a) in self.u.types_of(args).to_vec().into_iter().enumerate() {
-                    let variance = variances.get(i).copied().unwrap_or(0);
-                    let x = self.approximate_wildcard_selections(a, v * variance.signum());
+                    let variance = self.u.arg_variance(a, variances.get(i).copied().unwrap_or(0), v);
+                    let x = self.approximate_wildcard_selections(a, variance);
                     if variance == 0 && self.approximate_wildcard_selections(a, 1) != a {
                         return if v < 0 { tasty::NOTHING } else { tasty::ANY };
                     }
@@ -179,6 +179,13 @@ impl Typer<'_> {
                 let (x, y) =
                     (self.approximate_wildcard_selections(a, v), self.approximate_wildcard_selections(b, v));
                 self.u.intern_type(Type::Or(x, y, soft))
+            }
+            Type::Bounds(lo, hi) => {
+                let (x, y) = (
+                    self.approximate_wildcard_selections(lo, -v),
+                    self.approximate_wildcard_selections(hi, v),
+                );
+                self.u.intern_type(Type::Bounds(x, y))
             }
             _ => t,
         }

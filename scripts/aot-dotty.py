@@ -15,16 +15,12 @@ import os
 import re
 import sys
 
-from dotty_sources import NATIVE, ROOT, SCALA, WORK, lines, load, run, save, shared, tests
+from dotty_sources import WORK, tests
+from harness import RELEASE, ROOT, first_line, lines, load, run, save
 
-AOT = ROOT / "target/release/scivolo-aot"
-NIR = shared(f"tmp/dotty/{SCALA}-{NATIVE}/nir")
+AOT = RELEASE / "scivolo-aot"
 OUT = ROOT / "tmp/aot/dotty"
 JOBS, TIMEOUT = 4, int(os.environ.get("AOT_TIMEOUT", "20"))
-
-
-def first_line(text):
-    return next((l.strip() for l in text.splitlines() if l.strip()), "").replace("\t", " ")[:200]
 
 
 def compile_one(name):
@@ -32,20 +28,20 @@ def compile_one(name):
     binary, out = OUT / "bin" / name, OUT / "logs" / f"{name}.out"
     binary.unlink(missing_ok=True)
     out.unlink(missing_ok=True)
-    code, stdout, stderr = run([str(AOT), "--cp", str(NIR / name), "-o", str(binary), "Test"], TIMEOUT)
+    code, stdout, stderr = run([AOT, "--cp", WORK / "nir" / name, "-o", binary, "Test"], TIMEOUT)
     (OUT / "logs" / f"{name}.compile").write_text(stdout + "\n--- stderr ---\n" + stderr)
     if code is None:
         return "compile timeout", ""
-    return None if code == 0 else ("compile failed", first_line(stderr))
+    return None if code == 0 else ("compile failed", first_line(stderr, 200))
 
 
 def run_one(name, check):
-    code, out, err = run([str(OUT / "bin" / name)], TIMEOUT)
+    code, out, err = run([OUT / "bin" / name], TIMEOUT)
     (OUT / "logs" / f"{name}.out").write_text(out + "\n--- stderr ---\n" + err)
     if code is None:
         return "timeout", ""
     if code != 0:
-        return "crashed", first_line(err) or f"exit {code}"
+        return "crashed", first_line(err, 200) or f"exit {code}"
     if check and lines(out) != lines(check.read_text(errors="replace")):
         return "wrong output", ""
     return "passed", ""
@@ -70,11 +66,11 @@ def selected(passing, arg):
     return names
 
 
-def main():
+def main(which="0"):
     if not (WORK / "results.tsv").exists():
         sys.exit(f"{WORK / 'results.tsv'} missing: run `just dotty-build` and `just dotty-report`")
-    passing = sorted(n for n, (o, _) in load("results.tsv").items() if o == "passed")
-    todo = selected(passing, sys.argv[1] if len(sys.argv) > 1 else "0")
+    passing = sorted(n for n, (o, _) in load(WORK / "results.tsv").items() if o == "passed")
+    todo = selected(passing, which)
     checks = {name: check for name, _, check, _ in tests("")}
     (OUT / "bin").mkdir(parents=True, exist_ok=True)
     (OUT / "logs").mkdir(exist_ok=True)
@@ -100,4 +96,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(*sys.argv[1:])

@@ -11,7 +11,6 @@ forwarders and local variables differently on other machines: definitions and th
 any order, value numbers erased. A program
 with a `.check-by-hand` marker keeps its hand-written `.check`.
 """
-import concurrent.futures
 import filecmp
 import os
 import re
@@ -19,25 +18,22 @@ import shutil
 import subprocess
 import sys
 import time
-from pathlib import Path
 
-import native_modules as lib
-from versions import NATIVE, SCALA
-ROOT = Path(__file__).resolve().parent.parent
-PROGRAMS = ROOT / "tests/programs"
+import scala_cli
+from harness import PROGRAMS, RELEASE, ROOT, changed_programs, each, output, program_names, run
+from native_modules import LINK_ATTEMPTS, SPURIOUS
+
 WORK = ROOT / "tmp/programs"
-NIR_DUMP = ROOT / "target/release/scivolo-nir-dump"
-JOBS = max(2, (os.cpu_count() or 4) // 2)
+NIR_DUMP = RELEASE / "scivolo-nir-dump"
 # The environment of scala-cli, whose JVMs JIT-compile with C1 only.
 SCALA_CLI_ENV = {**os.environ, "JAVA_TOOL_OPTIONS": "-XX:TieredStopAtLevel=1"}
 # Changing these changes every program's Scala Native build.
-BUILD_FILES = {"scripts/programs.py", "ci/Dockerfile"}
+BUILD_FILES = {"scripts/programs.py", "scripts/scala_cli.py", "scripts/harness.py", "ci/Dockerfile"}
 
 
-def scala_cli(command, name, *extra):
+def native(command, name, *extra):
     work = WORK / name
-    return ["scala-cli", "--power", command, "--quiet", "--server=false", "-S", SCALA, "--native", "--native-version", NATIVE,
-            "--workspace", str(work), *extra, str(work / f"{name}.scala")]
+    return scala_cli.command(command, "native", work, scala_cli.NO_SERVER, *extra, work / f"{name}.scala")
 
 
 def by_hand(name):
@@ -52,14 +48,14 @@ def scala_cli_run(name, cmd):
     """Runs scala-cli command `cmd` of program NAME, again while Scala Native's linker fails with
     one of its SPURIOUS errors (at most LINK_ATTEMPTS times, each retry printed); raises Failed if
     it fails."""
-    for attempt in range(lib.LINK_ATTEMPTS):
-        r = subprocess.run(cmd, capture_output=True, text=True, env=SCALA_CLI_ENV)
-        if r.returncode == 0:
+    for _ in range(LINK_ATTEMPTS):
+        code, out, err = run(cmd, env=SCALA_CLI_ENV)
+        if code == 0:
             return
-        if not any(s in r.stdout + r.stderr for s in lib.SPURIOUS):
+        if not any(s in out + err for s in SPURIOUS):
             break
-        print(f"retried {name}: scala-cli {cmd[2]} failed with one of {' or '.join(lib.SPURIOUS)}", flush=True)
-    raise Failed(f"scala-cli failed\n{r.stdout}{r.stderr}")
+        print(f"retried {name}: scala-cli {cmd[2]} failed with one of {' or '.join(SPURIOUS)}", flush=True)
+    raise Failed(f"scala-cli failed\n{out}{err}")
 
 
 def build(name):
@@ -74,20 +70,19 @@ def build(name):
         time.sleep(1)
     work.mkdir(parents=True)
     shutil.copy(source, work)
-    cmds = [scala_cli("compile", name, "-d", str(work / "out"))]
+    cmds = [native("compile", name, "-d", work / "out")]
     if not by_hand(name):
-        cmds.append(scala_cli("package", name, "-f", "-o", str(work / "bin")))
+        cmds.append(native("package", name, "-f", "-o", work / "bin"))
     for cmd in cmds:
         scala_cli_run(name, cmd)
     if by_hand(name):
         return None
-    try:
-        r = subprocess.run([str(work / "bin")], cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=600)
-    except subprocess.TimeoutExpired:
+    code, out, _ = run([work / "bin"], 600, subprocess.STDOUT, errors="strict", cwd=work)
+    if code is None:
         raise Failed("binary timed out")
-    if r.returncode != 0:
-        raise Failed(f"binary exited with {r.returncode}\n{r.stdout}")
-    return r.stdout
+    if code != 0:
+        raise Failed(f"binary exited with {code}\n{out}")
+    return out
 
 
 def nir(directory):
@@ -96,8 +91,7 @@ def nir(directory):
 
 def definitions(path, *flags):
     """The decoded definitions of a NIR file, each as its sorted lines without value numbers."""
-    out = subprocess.run([str(NIR_DUMP), "--dump", *flags, str(path)], capture_output=True, text=True, check=True).stdout
-    blocks = "\n".join(out.splitlines()[3:]).split("\n\n")
+    blocks = "\n".join(output([NIR_DUMP, "--dump", *flags, path]).splitlines()[3:]).split("\n\n")
     return sorted(sorted(unnumbered(l) for l in d.strip().splitlines()) for d in blocks if d.strip())
 
 
@@ -141,20 +135,12 @@ def differences(name):
 
 def changed(ref):
     """The programs changed since commit REF; None (all) if their build changed or git fails."""
-    r = subprocess.run(["git", "diff", "--name-only", ref, "HEAD"], capture_output=True, text=True, cwd=ROOT)
-    if r.returncode != 0:
-        return None
-    files = r.stdout.split()
-    if any(f in BUILD_FILES for f in files):
-        return None
-    names = {f.split("/")[2] for f in files if f.startswith("tests/programs/") and f.count("/") >= 3}
-    return sorted(n for n in names if (PROGRAMS / n).is_dir())
+    names = changed_programs(ref, BUILD_FILES)
+    return None if names is None else sorted(n for n in names if (PROGRAMS / n).is_dir())
 
 
 def stale(names):
-    names = names or sorted(p.name for p in PROGRAMS.iterdir() if p.is_dir())
-    with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
-        lines = list(pool.map(differences, names))
+    lines = each(differences, names or program_names())
     print("\n".join(lines))
     sys.exit(0 if all(l.startswith("ok ") for l in lines) else 1)
 

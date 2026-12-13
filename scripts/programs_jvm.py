@@ -12,24 +12,23 @@ program names to run, whose rows replace those of the last run. `--record` compi
 (default: those with a `.jvm.check`) with scala-cli 3.9.0, runs it as above and writes its output
 to `NAME.jvm.check`.
 """
-import concurrent.futures
 import re
 import shutil
 import subprocess
 import sys
 
-from dotty_jvm import JOBS, LIBRARY, ROOT, SCALA, STACK, TIMEOUT, ran, run, scivolo, write
+import dotty_jvm
+import scala_cli
+from dotty_jvm import LIBRARY, STACK, ran, scivolo, write
+from harness import PROGRAMS, ROOT, each, program_names
 
-PROGRAMS = ROOT / "tests/programs"
 WORK = ROOT / "tmp/jvm"
 FRAME = re.compile(r"\t(at |\.\.\. \d+ more)")
 
 
 def java(name, out):
     """The exit code and output of program `name`'s classes in `out` on the JVM."""
-    cp = f"{out}:{PROGRAMS / name}:{LIBRARY}"
-    cmd = ["java", "-Xverify:all", STACK, "-Duser.language=en", "-Duser.country=US", "-cp", cp, name]
-    code, output, _ = run(cmd, TIMEOUT, stderr=subprocess.STDOUT, cwd=PROGRAMS / name)
+    code, output, _ = dotty_jvm.java([out, PROGRAMS / name, LIBRARY], STACK, name, stderr=subprocess.STDOUT, cwd=PROGRAMS / name)
     return code, output
 
 
@@ -58,8 +57,7 @@ def record(name):
     out, ws = WORK / "dotty-programs" / name, WORK / "dotty-programs-ws" / name
     shutil.rmtree(out, ignore_errors=True)
     source = PROGRAMS / name / f"{name}.scala"
-    compile_ = ["scala-cli", "--power", "compile", "-S", SCALA, "--server=false", "--quiet"]
-    subprocess.run([*compile_, "--workspace", str(ws), "-d", str(out), str(source)], check=True)
+    subprocess.run(scala_cli.command("compile", "jvm", ws, scala_cli.NO_SERVER, "-d", out, source), check=True)
     _, output = java(name, out)
     (PROGRAMS / name / f"{name}.jvm.check").write_text(without_frames(output))
     print(f"{name}: recorded")
@@ -73,10 +71,8 @@ def main(args):
         return
     filter_ = args[0] if args else ""
     (WORK / "programs-logs").mkdir(parents=True, exist_ok=True)
-    names = sorted(p.name for p in PROGRAMS.iterdir() if p.is_dir() and filter_ in p.name)
-    with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
-        results = list(pool.map(one, names))
-    write(WORK / "programs-results.tsv", WORK / "programs-report.md", filter_, dict(zip(names, results)))
+    names = program_names(filter_)
+    write(WORK / "programs-results.tsv", WORK / "programs-report.md", filter_, dict(zip(names, each(one, names))))
 
 
 if __name__ == "__main__":

@@ -27,8 +27,7 @@ impl TreePickler<'_> {
         })
     }
 
-    /// A case, its pattern pickled with the type trees in it, of its match's ascribed selector,
-    /// and its match's selector.
+    /// A case, its pattern pickled with the type trees in it and of its match's ascribed selector.
     pub fn case_def(&mut self, pat: TNodeId, guard: Option<TNodeId>, body: TNodeId) -> Result<(), Refusal> {
         let selector = self.scrutinee.take();
         let ascribed: Vec<TNodeId> = (selector.map(|s| self.tpd.tree(s)))
@@ -37,12 +36,9 @@ impl TreePickler<'_> {
             .collect();
         let tpts = self.annotated_tpts(pat);
         self.with_length(CASEDEF, &mut |p| {
-            let outer = std::mem::replace(&mut p.pattern_selector, selector);
-            let pickled = p.with_typed_tpts(ascribed.clone(), &mut |p| {
+            p.with_typed_tpts(ascribed.clone(), &mut |p| {
                 p.with_typed_tpts(tpts.clone(), &mut |p| p.tree(pat))
-            });
-            p.pattern_selector = outer;
-            pickled?;
+            })?;
             [Some(body), guard].into_iter().flatten().try_for_each(|t| p.tree(t))
         })
     }
@@ -132,30 +128,8 @@ impl TreePickler<'_> {
         self.tpd.subtrees(t).into_iter().filter_map(tpt).collect()
     }
 
-    /// Of the different annotation trees `last_first` of a pattern's type trees, last first, the
-    /// one in source order for the next occurrence of `annotated` (dotty's type of the pattern
-    /// variable has an annotated type of each type tree); none if they are one tree.
-    pub fn nth_tpt_use(&self, annotated: TypeId, last_first: &[TNodeId]) -> Option<TNodeId> {
-        let mut trees: Vec<TNodeId> = Vec::new();
-        for &t in last_first.iter().rev() {
-            if !trees.contains(&t) {
-                trees.push(t);
-            }
-        }
-        let nth = self.tpt_uses.get(&annotated).copied().unwrap_or(0);
-        trees.get(nth).copied().filter(|_| trees.len() > 1)
-    }
-
-    /// Counts an occurrence of `annotated` pickled with an annotation tree of the innermost
-    /// pattern's type trees.
-    pub fn count_tpt_use(&mut self, annotated: TypeId) {
-        if !self.keying && self.typed_tpts.last().is_some_and(|layer| !layer.is_empty()) {
-            *self.tpt_uses.entry(annotated).or_insert(0) += 1;
-        }
-    }
-
-    /// Pickles `pickle` inside the pattern or super accessor parameter of type trees `tpts`, keying
-    /// anew the types keyed with an annotation tree of earlier patterns' type trees.
+    /// Pickles `pickle` inside the pattern of type trees `tpts`, keying anew the types keyed with an
+    /// annotation tree of earlier patterns' type trees.
     pub fn with_typed_tpts(
         &mut self,
         tpts: Vec<TNodeId>,
@@ -165,9 +139,7 @@ impl TreePickler<'_> {
         for t in std::mem::take(&mut self.tpt_keyed) {
             self.keys.remove(&t);
         }
-        let outer = std::mem::take(&mut self.tpt_uses);
         let pickled = pickle(self);
-        self.tpt_uses = outer;
         self.typed_tpts.pop();
         pickled
     }

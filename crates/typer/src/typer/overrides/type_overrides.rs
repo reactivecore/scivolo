@@ -6,7 +6,7 @@
 use super::super::Typer;
 use super::OverrideChecks;
 use super::clauses::split_bounds;
-use super::override_kinds::report_override_error;
+use super::override_kinds::{INCOMPATIBLE, report_override_error};
 use super::overriding_aliases::conforms_overridden;
 use tasty::tags::OPAQUE;
 use tasty::{Kind, SymbolId, Type};
@@ -92,7 +92,7 @@ impl OverrideChecks {
             let class = t.u.intern_type(Type::Sym(Some(prefix), d));
             conforms_overridden(t, self.site, lo, class) && conforms_overridden(t, self.site, class, hi)
         });
-        (!within && t.u.type_params(d).is_empty()).then_some("has incompatible type")
+        (!within && t.u.type_params(d).is_empty()).then_some(INCOMPATIBLE)
     }
 }
 

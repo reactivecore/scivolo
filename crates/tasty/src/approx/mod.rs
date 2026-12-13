@@ -7,7 +7,7 @@ mod match_types;
 mod select;
 
 use crate::{ANY, NOTHING, NameId, Type, TypeId, Universe};
-pub use map::{PartMap, map_over};
+pub use map::{PartMap, annotated, flexible, map_over};
 pub use select::{arg, derived_select};
 
 /// A mapped type, or the range of types between a lower and an upper bound.
@@ -98,9 +98,10 @@ pub fn and_or(u: &mut Universe, t: TypeId, parts: [Approx; 2], v: i8) -> Approx 
 }
 
 /// `tycon[args]` (dotty's `derivedAppliedType`): range arguments become wildcards at a
-/// positive variance unless `tycon` is higher-kinded and not a type lambda reduced with them
-/// (`Universe::wildcard_applied`), are distributed over variant parameters otherwise, and give `Nothing ..
-/// tycon[wildcards]` at an invariant one.
+/// positive variance unless `tycon` is higher-kinded and neither a type lambda nor an alias of one
+/// reduced with them (`Universe::wildcard_applied`), as `Lam[?]` of `type Lam[X] = Cell[List[X]]` to
+/// `Cell[List[?]]`, are distributed over variant parameters otherwise, and give
+/// `Nothing .. tycon[wildcards]` at an invariant one.
 pub fn applied(u: &mut Universe, tycon: Approx, args: &[Approx], variances: &[i8], v: i8) -> Approx {
     if let Approx::Range(lo, hi) = tycon {
         let lo = applied(u, Approx::Exact(lo), args, variances, v);
@@ -112,18 +113,16 @@ pub fn applied(u: &mut Universe, tycon: Approx, args: &[Approx], variances: &[i8
         let args: Vec<_> = args.iter().map(|a| a.hi()).collect();
         return Approx::Exact(u.intern_applied(tycon, &args));
     }
-    let wild = |u: &mut Universe| {
-        let wild: Vec<TypeId> = args.iter().map(|a| a.to_bounds(u)).collect();
-        u.intern_applied(tycon, &wild)
-    };
+    let wild_args: Vec<TypeId> = args.iter().map(|a| a.to_bounds(u)).collect();
     let lambda_sub = u.is_lambda_sub(tycon);
-    if v > 0 && !lambda_sub {
-        return Approx::Exact(wild(u));
-    }
     if v > 0 {
-        let wild_args: Vec<TypeId> = args.iter().map(|a| a.to_bounds(u)).collect();
-        if let Some(reduced) = u.wildcard_applied(tycon, &wild_args) {
+        let lambda = u.dealias(tycon);
+        let reduces = u.lambda(lambda).is_some_and(|l| !matches!(u.ty(l.result), Type::Match { .. }));
+        if reduces && let Some(reduced) = u.wildcard_applied(lambda, &wild_args) {
             return Approx::Exact(reduced);
+        }
+        if !reduces && !lambda_sub {
+            return Approx::Exact(u.intern_applied(tycon, &wild_args));
         }
     }
     let variance = |i: usize| variances.get(i).copied().unwrap_or(0);
@@ -133,7 +132,7 @@ pub fn applied(u: &mut Universe, tycon: Approx, args: &[Approx], variances: &[i8
     }
     let hi = match lambda_sub || args.iter().any(|&a| is_range_of_bounds(u, a)) {
         true => ANY,
-        false => wild(u),
+        false => u.intern_applied(tycon, &wild_args),
     };
     range(u, Approx::Exact(NOTHING), Approx::Exact(hi), v)
 }

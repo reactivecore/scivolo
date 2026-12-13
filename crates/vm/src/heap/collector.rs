@@ -1,7 +1,7 @@
 //! The collector's entry points in the C runtime, and the VM's calls through them that are not
 //! allocations.
 
-use super::{Heap, ThreadRoots, read, write};
+use super::{Heap, LiveObject, ThreadRoots, read, write};
 
 pub struct Collector {
     alloc: extern "C" fn(usize, usize) -> usize,
@@ -10,6 +10,8 @@ pub struct Collector {
     watch_weak_refs: extern "C" fn(),
     set_threads: extern "C" fn(*const ThreadRoots, i32),
     switch_stack: extern "C" fn(usize, usize),
+    collect: extern "C" fn() -> usize,
+    live_objects: extern "C" fn(*mut LiveObject, usize),
     /// The `int` the collector sets when it has cleared weak references.
     weak_refs_collected: usize,
     init: extern "C" fn(usize, usize),
@@ -30,6 +32,8 @@ impl Collector {
                 watch_weak_refs: c_fn(find("scivolo_GC_watch_weak_refs")?),
                 set_threads: c_fn(find("scivolo_GC_set_threads")?),
                 switch_stack: c_fn(find("scivolo_GC_switch_stack")?),
+                collect: c_fn(find("scivolo_GC_collect")?),
+                live_objects: c_fn(find("scivolo_GC_live_objects")?),
                 weak_refs_collected: find("scivolo_weak_refs_collected")?,
             })
         }
@@ -75,6 +79,14 @@ impl Heap {
     /// Makes the collector scan the running code's native stack within `low..high`.
     pub fn switch_stack(&self, (low, high): (usize, usize)) {
         (self.gc.switch_stack)(low, high);
+    }
+
+    /// Collects, then lists every object of the collected heap that stayed. Called while no VM code
+    /// runs on this thread: objects only its native stack refers to are freed.
+    pub fn live_objects(&mut self) -> Vec<LiveObject> {
+        let mut live = vec![LiveObject::default(); (self.gc.collect)()];
+        (self.gc.live_objects)(live.as_mut_ptr(), live.len());
+        live
     }
 
     /// Makes collections that clear weak references raise a flag instead of calling back.

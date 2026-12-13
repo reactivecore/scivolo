@@ -13,7 +13,7 @@ use crate::{Lower, Result, unsupported};
 use rustc_hash::FxHashMap;
 use tasty::tags::MUTABLE;
 use tasty::{Kind, SymbolId, Type, TypeId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 
 /// A step of the walk: a tree, or the definition of a lifted local class, with the values it uses.
 enum Step<'p> {
@@ -71,7 +71,7 @@ pub fn dependencies(
         let enclosure = defs.get(&t).copied().or(enclosure);
         let skipped = matches!(l.tpd.tree(t), Tree::TypeDef { .. })
             || is_type_tree(l, t)
-            || l.dropped_operands.contains(&t);
+            || l.tpd.has_mark(t, Mark::DroppedOperand);
         if skipped {
             continue;
         }
@@ -128,7 +128,7 @@ pub fn dependencies(
                 if local
                     && mark_free(l, functions, s, i)
                     && has(l.u, s, MUTABLE)
-                    && !l.tail_locals.contains(&s)
+                    && !l.tail_vars.by_value.contains(&s)
                 {
                     return unsupported(l.tpd.span(t), "local methods capturing variables");
                 }

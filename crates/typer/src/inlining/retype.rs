@@ -152,14 +152,21 @@ impl Inlining<'_> {
                     _ => None,
                 };
                 let selected = unadapted.map(|f| self.tpd.sym(self.tpd.meth_part(f)));
+                let mut errors = self.host.error_count();
                 let mapped = try_map_children(self, t, &mut |i, c| match Some(c) == call {
                     true => Ok(c),
-                    false => i.in_class_part((t, c), |i| i.retype_part(c, args, inner, Some(c) != unadapted)),
+                    false if Some(c) == unadapted => {
+                        let fun = i.in_class_part((t, c), |i| i.retype_part(c, args, inner, false));
+                        errors = i.host.error_count();
+                        fun
+                    }
+                    false => i.in_class_part((t, c), |i| i.retype_part(c, args, inner, true)),
                 });
                 self.scopes.truncate(mark);
                 self.enclosing_class = outer_class;
                 self.owner = outer_owner;
                 mapped?;
+                self.repeat_argument_errors(t, errors);
                 if let Some(before) = selected {
                     self.reapply(t, before);
                 }

@@ -17,11 +17,11 @@ TASTy file's UUID. libs/jar.tsv lists each entry and its origin; prints the coun
 import collections
 import sys
 import zipfile
-from pathlib import Path
 
 import jvm_check
 import jvm_lib_oracle
-from jvm_lib_compile import LIBS, ORACLE, WORK, read_tsv, write_tsv
+from harness import LIBS, read_tsv, write_tsv
+from jvm_lib_compile import ORACLE, WORK
 from versions import SCALA
 
 PUBLISHED = LIBS / f"scala-library-{SCALA}.jar"
@@ -149,7 +149,7 @@ def shares(jar):
     tsv = jar.parent / ORIGINS_TSV
     if not tsv.exists():
         return f"origins unknown, no {ORIGINS_TSV} beside it"
-    counts = collections.Counter(l.split("\t")[1] for l in tsv.read_text().splitlines())
+    counts = collections.Counter(origin for _, origin in read_tsv(tsv))
     return f"{sum(counts.values())}: " + ", ".join(f"{counts[o]} {o}" for o in ORIGINS)
 
 

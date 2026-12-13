@@ -25,7 +25,7 @@ pub fn test(
     if matches!(l.tpd.tree(expr), Tree::Ident { .. }) && is_pure(l, expr) {
         return both(l, expr, parts, or, in_match, span);
     }
-    let Some(owner) = l.erasure_owner.filter(|_| !is_pure(l, expr)) else {
+    let Some(owner) = l.erasure.owner.filter(|_| !is_pure(l, expr)) else {
         return unsupported(span, "type tests of unions or intersections of paths other than names");
     };
     let (ev, def) = eval_once(l, expr, owner);

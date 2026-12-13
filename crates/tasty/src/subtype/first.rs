@@ -158,7 +158,7 @@ impl Cmp<'_> {
                 if self.u.lambda(a).is_some() {
                     return false;
                 }
-                if c == builtins.any || c == builtins.singleton && self.is_stable(a) {
+                if c == builtins.any || c == builtins.singleton && self.is_stable_operand(a) {
                     return true;
                 }
                 self.try_base_type(a, b, c)

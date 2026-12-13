@@ -146,7 +146,7 @@ impl Typer<'_> {
         let flags = self.ast.modifiers(mods).flags.or(extra);
         let flags = if kind == Kind::Param { flags.to_term_flags() } else { flags.to_type_flags() };
         if flags.is(f::INLINE) && !self.u.symbol(method).flags.has(tasty::tags::INLINE) {
-            self.unsupported(p, "inline parameter of a method that is not inline");
+            self.error_at(self.ast.span(p).focus(), super::modifier_errors::params_no_inline());
         }
         let text = self.text(name.name).to_owned();
         self.check_def_name(p, &text, flags, method);

@@ -344,6 +344,8 @@ package java.util {
     def listIterator(): ListIterator[E]
     def listIterator(index: Int): ListIterator[E]
     def subList(fromIndex: Int, toIndex: Int): List[E]
+    def equals(o: Any): scala.Boolean
+    def hashCode(): Int
   }
 
   class ArrayList[E](initialCapacity: Int) extends AbstractList[E] with List[E] with RandomAccess {
@@ -374,6 +376,8 @@ package java.util {
     override def listIterator(index: Int): ListIterator[E] = null
     override def iterator(): Iterator[E] = null
     override def subList(fromIndex: Int, toIndex: Int): List[E] = null
+    override def equals(o: Any): scala.Boolean = false
+    override def hashCode(): Int = 0
   }
 
   class LinkedHashMap[K, V](initialCapacity: Int, loadFactor: scala.Float, accessOrder: scala.Boolean)

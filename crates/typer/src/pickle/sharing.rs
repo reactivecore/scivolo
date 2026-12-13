@@ -47,7 +47,7 @@ impl TreePickler<'_> {
     /// package told from the package's reference, definitions and names by identity; inside a
     /// super accessor's parameter or result, its member's annotation trees too.
     fn key(&mut self, t: TypeId, rich: bool) -> Result<Vec<u8>, Refusal> {
-        let own_tree = self.tpt_annotation(t).is_some() || !self.member_tpts.is_empty() || self.tasty_this;
+        let own_tree = self.tpt_annotation(t).is_some() || self.accessor_seen.is_some() || self.tasty_this;
         if let Some(k) = self.keys.get(&t).filter(|_| !own_tree) {
             return Ok(k.clone());
         }

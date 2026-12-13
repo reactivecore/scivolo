@@ -1,6 +1,7 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/reporting/messages.scala
 //   compiler/src/dotty/tools/dotc/typer/Checking.scala
+//   compiler/src/dotty/tools/dotc/core/TypeErrors.scala
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 //! Cyclic reference errors (dotty's `CyclicReferenceInvolving`, `IllegalCyclicTypeReference`)
 //! and the completions of abstract types that decide whether one occurs.
@@ -15,7 +16,7 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 const MAX_ALIASES: usize = 32;
 
 /// The end of a cyclic reference error without `-explain-cyclic` (dotty's `CyclicMsg.context`).
-const EXPLAIN_CYCLIC: &str = "\n\n Run with -explain-cyclic for more details.";
+pub const EXPLAIN_CYCLIC: &str = "\n\n Run with -explain-cyclic for more details.";
 
 impl Typer<'_> {
     /// Reports at `span` that the info of `denot`, `class C` or `type T`, is needed while it is

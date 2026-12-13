@@ -1,22 +1,21 @@
 """Maven artifacts for the build steps, fetched by scivolo-fetch, which is built once per run."""
-import subprocess
 import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-PROGRAM = ROOT / "target/release/scivolo-fetch"
+from harness import RELEASE, ROOT, output, run
+
+PROGRAM = RELEASE / "scivolo-fetch"
 _built = []
 
 
 def fetch(*args):
     """The files `scivolo-fetch ARGS` lists, as `coursier fetch ARGS` does; exits if it fails."""
     if not _built:
-        subprocess.run(["cargo", "build", "-q", "--release", "-p", "scivolo-fetch"], cwd=ROOT, check=True)
+        output(["cargo", "build", "-q", "--release", "-p", "scivolo-fetch"], stderr=None, cwd=ROOT)
         _built.append(True)
-    r = subprocess.run([PROGRAM, *args], stdout=subprocess.PIPE, text=True)
-    if r.returncode != 0:
+    code, out, _ = run([PROGRAM, *args], stderr=None, errors="strict")
+    if code != 0:
         sys.exit(f"scivolo-fetch {' '.join(args)} failed")
-    return r.stdout.splitlines()
+    return out.splitlines()
 
 
 def classpath(coordinate):

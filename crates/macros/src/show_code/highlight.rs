@@ -96,16 +96,15 @@ impl Code<'_> {
 
     /// An annotation `new A(args)` as `@A(args)`.
     fn annotation(&mut self, a: TNodeId) -> Shown {
-        let a = self.r(a);
         let (mut fun, mut args) = (a, Vec::new());
         loop {
             match self.tree_of(fun) {
                 T::Apply { fun: f, args: a } => {
                     args.splice(0..0, self.items(a));
-                    fun = self.r(f);
+                    fun = f;
                 }
-                T::TypeApply { fun: f, .. } => fun = self.r(f),
-                T::Select { qualifier, .. } => fun = self.r(qualifier),
+                T::TypeApply { fun: f, .. } => fun = f,
+                T::Select { qualifier, .. } => fun = qualifier,
                 T::New { tpt } => {
                     self.push("@");
                     self.type_tree(tpt)?;

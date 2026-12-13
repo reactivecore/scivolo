@@ -4,6 +4,7 @@
 //! method and a `Closure` of it in a block, its parameter types from the declarations or the
 //! expected function or single abstract method type.
 
+use super::unknown_params::UNTYPED_PARAM;
 use super::{Pt, Typer, Widen};
 use crate::ctx::{Ctx, Level};
 use crate::tpd::TNodeId;
@@ -39,6 +40,12 @@ impl Typer<'_> {
                 Err(refused) => return refused,
             },
         };
+        if expected.is_none()
+            && !contextual
+            && let Some(error) = self.wrong_parameter_count(id, &params, pt)
+        {
+            return error;
+        }
         let class = if contextual { self.context_function_class(n) } else { self.function_class(n) };
         let Some(class) = class else {
             return self.unsupported(id, "function of that many parameters");
@@ -79,12 +86,12 @@ impl Typer<'_> {
             };
             let tpt = match self.closure_param_tpt((p, tpt), (formal(i), pt), callee_type, ctx) {
                 Ok(Some(tpt)) => tpt,
+                Ok(None) if callee.is_none() && self.may_infer_from_callee(&params, body) => {
+                    return self.unsupported(p, UNTYPED_PARAM);
+                }
                 Ok(None) => {
-                    let Some(error) = self.missing_param_type((id, p), (&params, body), pt, ctx) else {
-                        return self.unsupported(p, "function parameter without a type");
-                    };
                     missing = true;
-                    error
+                    self.missing_param_type(p, pt)
                 }
                 Err(refused) => return refused,
             };
@@ -100,8 +107,6 @@ impl Typer<'_> {
             let info = self.suppress_into(tpe);
             self.u.set_info(sym, info);
             self.syms.closure_syms.push(sym);
-            let site = super::settled_params::ClosureParam { closure: id, param: p, index: i, ctx };
-            self.syms.closure_params.insert(sym, site);
             let hidden = self.hidden_params.get(&p).copied();
             if let Some(num) = hidden {
                 self.tpd.mark_context_param(sym, num);

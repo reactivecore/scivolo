@@ -30,8 +30,14 @@ use typer::tpd::{MatchKind, TNodeId, Tree};
 
 /// Compiles the matches in unit `root` in the order of its trees, inner matches first, those of
 /// an extension method of `moved` at its forwarder; those outside methods with their variables
-/// owned by the constructor.
-pub fn transform(l: &mut Lower, root: TNodeId, owner: SymbolId, moved: &[Moved]) -> Result<()> {
+/// owned by the constructor. Returns the local methods, lambdas among them, in the values bound,
+/// which `Erasure` sees owned by the value.
+pub fn transform(
+    l: &mut Lower,
+    root: TNodeId,
+    owner: SymbolId,
+    moved: &[Moved],
+) -> Result<FxHashSet<SymbolId>> {
     let mut matches = Vec::new();
     let mut case_bodies = FxHashSet::default();
     let extensions: FxHashSet<TNodeId> = moved.iter().map(|m| m.1).collect();
@@ -69,11 +75,12 @@ pub fn transform(l: &mut Lower, root: TNodeId, owner: SymbolId, moved: &[Moved])
         let kids = children(l.tpd, t).into_iter().filter(|c| !extensions.contains(c));
         todo.extend(kids.rev().map(|c| (c, inner, false)));
     }
+    let mut in_values = FxHashSet::default();
     for (m, owner) in matches {
         let defs = l.patmat()?;
-        Translator::new(l, m, owner, defs).translate(m)?;
+        in_values.extend(Translator::new(l, m, owner, defs).translate(m)?);
     }
-    Ok(())
+    Ok(in_values)
 }
 
 /// Whether `t` defines an inline method, which erasure drops, with a sub match or a `summonFrom`
@@ -96,6 +103,8 @@ pub struct Translator<'t, 'a> {
     generated: FxHashSet<SymbolId>,
     /// The variables known not to be null: those of type patterns.
     non_null: FxHashSet<SymbolId>,
+    /// The local methods in the values bound.
+    in_values: Vec<SymbolId>,
     owner: SymbolId,
     result_label: SymbolId,
     defs: Patmat,
@@ -111,6 +120,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             spans: FxHashMap::default(),
             generated: FxHashSet::default(),
             non_null: FxHashSet::default(),
+            in_values: Vec::new(),
             owner,
             result_label: owner,
         };
@@ -120,8 +130,8 @@ impl<'t, 'a> Translator<'t, 'a> {
         t
     }
 
-    /// Replaces match `m` by its translation.
-    fn translate(mut self, m: TNodeId) -> Result<()> {
+    /// Replaces match `m` by its translation; the local methods in the values it binds.
+    fn translate(mut self, m: TNodeId) -> Result<Vec<SymbolId>> {
         let plan = self.match_plan(m)?;
         let plan = self.merge_tests(plan);
         let plan = self.inline_vars(plan);
@@ -129,7 +139,7 @@ impl<'t, 'a> Translator<'t, 'a> {
         let node = self.l.tpd.get_mut(m);
         (node.tree, node.sym, node.span) = (Tree::Labeled { expr }, Some(self.result_label), Span::NONE);
         self.l.positioned(m);
-        Ok(())
+        Ok(self.in_values)
     }
 
     fn add(&mut self, plan: Plan) -> PlanId {
@@ -167,7 +177,7 @@ impl<'t, 'a> Translator<'t, 'a> {
         while let Some(t) = todo.pop() {
             match (self.l.tpd.tree(t), self.l.tpd.sym(t)) {
                 (Tree::DefDef { .. }, Some(m)) if self.l.u.symbol(m).owner == Some(self.owner) => {
-                    self.l.in_match_values.insert(m);
+                    self.in_values.push(m);
                 }
                 (Tree::DefDef { .. } | Tree::Ident { .. } | Tree::Literal { .. } | Tree::This { .. }, _) => {}
                 _ => todo.extend(self.l.tpd.children(t)),

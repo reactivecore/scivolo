@@ -6,9 +6,11 @@ use super::{Type, TypeId};
 use crate::{SymbolId, Universe};
 
 impl Universe {
-    /// The info a refinement of `prefix`'s widened type, or of its upper bound if that type is
-    /// abstract, gives term member `m` of type `info`, if it narrows `info` with the same parameters
-    /// (dotty's `infoMeet` of the refined member).
+    /// Determines the info a refinement of `prefix`'s widened type, or of its upper bound if that
+    /// type is abstract, gives term member `m` of type `info`: the refinement's if it narrows
+    /// `info` with the same parameters, else their intersection, as `=> Int & String` of
+    /// `Box { def num: String }` with `def num: Int` in `Box` (dotty's `infoMeet` of the refined
+    /// member); `None` without a refinement or where the parameters differ.
     pub fn narrowing_refinement(&mut self, prefix: TypeId, m: SymbolId, info: TypeId) -> Option<TypeId> {
         let name = self.interned_name(m);
         let refined = self.refinement_or_bound_named(prefix, name).filter(|&r| r != info)?;
@@ -46,7 +48,7 @@ impl Universe {
             (Type::ByName(r), _) => (self.is_subtype(r, info), r),
             _ => (self.is_subtype(refined, info), refined),
         };
-        narrows.then_some(refined)
+        if narrows { Some(refined) } else { self.info_meet(info, refined) }
     }
 
     /// Whether method type `a` has the parameter types of `b` and a result conforming to its, or

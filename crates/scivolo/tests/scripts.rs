@@ -289,3 +289,21 @@ object order:
     assert_eq!(r.stdout, "A\nB\nstart\n3\n", "{}", r.stderr);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// Calls of the JDK methods whose parameters javalib declares without the JDK's wildcards, as
+/// `String.join(",", list)` of a `java.util.List[String]`.
+#[test]
+fn javalib_methods_take_the_jdks_wildcards() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    if !typer::dump::library_jars(&root.join("ref/libs"))[0].exists() && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: the library jars are not in ref/libs");
+        return;
+    }
+    let dir = scratch("wildcards");
+    let text = include_str!("../../../tests/jvm/javalibwildcards/javalibwildcards.scala");
+    std::fs::write(dir.join("wildcards.scala"), text).unwrap();
+    let r = scivolo(&dir, "wildcards.scala");
+    let expected = include_str!("../../../tests/jvm/javalibwildcards/javalibwildcards.check");
+    assert_eq!((r.stdout.as_str(), r.stderr.as_str()), (expected, ""));
+    std::fs::remove_dir_all(&dir).unwrap();
+}

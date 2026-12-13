@@ -22,7 +22,7 @@ use names::nme;
 use syntax::ast::Span;
 use tasty::tags::{FIELDaccessor, OBJECT};
 use tasty::{Erased, Kind, SymbolId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 
 /// Whether `t` refers to a method without parameter lists: a getter, a value of a class other
 /// than a field, or a parameterless `def`.
@@ -73,7 +73,7 @@ pub fn erased_type(l: &mut Lower, t: TNodeId) -> Erased {
             _ => l.u.erase_boxed(l.tpd.tpe(t)),
         },
         Tree::Block { expr, .. } => erased_type(l, expr),
-        Tree::If { .. } | Tree::Try { .. } if l.boxed_types.contains(&t) => l.u.erase_boxed(l.tpd.tpe(t)),
+        Tree::If { .. } | Tree::Try { .. } if l.has_boxed_type(t) => l.u.erase_boxed(l.tpd.tpe(t)),
         Tree::Typed { tpt, .. } => ascription_type(l, tpt),
         Tree::Ident { .. } | Tree::Select { .. } if sym.is_some_and(|s| l.defs.is_boxed_unit(s)) => {
             Erased::boxed_unit()
@@ -126,8 +126,9 @@ pub fn adapt(l: &mut Lower, t: TNodeId, pt: &Erased) -> TNodeId {
     value::adapt_from(l, t, from, pt)
 }
 
-/// `adapt` between erased types without value classes.
-fn adapt_plain(l: &mut Lower, t: TNodeId, from: &Erased, pt: &Erased) -> TNodeId {
+/// Adapts `t`, of erased type `from`, to `pt`, neither a value class that still has its wrapper
+/// type: casts, boxes, unboxes or converts as `adapt` does.
+pub fn adapt_plain(l: &mut Lower, t: TNodeId, from: &Erased, pt: &Erased) -> TNodeId {
     let reference = |e: &Erased| matches!(e, Erased::Class(_) | Erased::Array(_));
     if from.is_primitive()
         && reference(pt)
@@ -151,7 +152,8 @@ fn adapt_plain(l: &mut Lower, t: TNodeId, from: &Erased, pt: &Erased) -> TNodeId
             Some(select) => applied_to_none(l, select),
             None => failed_conversion(l, t, a.primitive_class().map_or("", |p| p.name), b),
         },
-        (Erased::Class(_), to) if to.is_primitive() => match l.erased_primitive(to) {
+        (Erased::Unit, to) if to.is_primitive() => failed_conversion(l, t, "Unit", to),
+        (Erased::Class(_) | Erased::Array(_), to) if to.is_primitive() => match l.erased_primitive(to) {
             Some(p) => converted(l, t, p.module, p.unbox_method),
             None => t,
         },
@@ -171,12 +173,12 @@ fn adapt_plain(l: &mut Lower, t: TNodeId, from: &Erased, pt: &Erased) -> TNodeId
                 .is_some_and(|c| l.u.symbol(c).flags.has(OBJECT) || l.u.underlying(c).is_some()) =>
         {
             let c = cast(l, t, pt);
-            l.null_casts.insert(c);
+            l.tpd.mark(c, Mark::NullCast);
             c
         }
         (Erased::Array(_), Erased::Array(_)) if from != pt && is_new_array(l, t) => {
             let c = cast(l, t, pt);
-            l.explicit_casts.insert(c);
+            l.tpd.mark(c, Mark::ExplicitCast);
             c
         }
         _ => t,

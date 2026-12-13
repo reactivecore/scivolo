@@ -20,7 +20,7 @@ fn is_suspension(r: &Recorded) -> bool {
     r.kind == RefusalKind::Suspended && r.at.exists() && !r.at.is_in_other_source()
 }
 
-impl Units {
+impl<S> Units<S> {
     /// Determines whether the first `typed` refusals each suspend the file that was being typed
     /// when it was recorded: a file suspended while another one was typed may have left a
     /// definition the other uses without its type.

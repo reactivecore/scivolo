@@ -85,8 +85,7 @@ impl Typer<'_> {
             }
         }
         if matches!(method, Some(Type::Method { .. } | Type::Poly { .. })) {
-            self.unsupported_at(span, "method value");
-            return tree;
+            return self.missing_args(tree);
         }
         if !apply_selected && let Some(applied) = self.context_function_applied(tree, pt, ctx) {
             return applied.unwrap_or_else(|what| {
