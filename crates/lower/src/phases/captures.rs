@@ -128,7 +128,7 @@ pub fn dependencies(
                 if local
                     && mark_free(l, functions, s, i)
                     && has(l.u, s, MUTABLE)
-                    && !l.tail_locals.contains(&s)
+                    && !l.tail_vars.by_value.contains(&s)
                 {
                     return unsupported(l.tpd.span(t), "local methods capturing variables");
                 }

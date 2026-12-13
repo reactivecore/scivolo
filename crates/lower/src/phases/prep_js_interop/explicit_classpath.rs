@@ -24,7 +24,7 @@ pub fn js_class_field(l: &mut Lower, owner: SymbolId, class: SymbolId) -> Option
     let flags = Flags::default().with(SYNTHETIC).with(ARTIFACT);
     let field = l.u.define(symbol(&name, Kind::Val, owner, flags));
     if is_js_type(l, owner) {
-        l.js_class_fields.insert(field, class);
+        l.js.class_fields.insert(field, class);
     }
     let any_ref = l.u.class_ref(tasty::defn::OBJECT);
     l.u.set_info(field, any_ref);

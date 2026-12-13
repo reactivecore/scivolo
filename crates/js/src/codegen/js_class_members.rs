@@ -74,7 +74,7 @@ impl Gen<'_, '_> {
                 let field_def =
                     items.iter().copied().find(|&s| field.is_some() && self.l.tpd.sym(s) == field);
                 let object = match *self.l.tpd.tree(stat) {
-                    T::DefDef { tpt, .. } if self.l.js_class_fields.contains_key(&m) => Some(tpt),
+                    T::DefDef { tpt, .. } if self.l.js.class_fields.contains_key(&m) => Some(tpt),
                     _ => None,
                 };
                 out.exposed.push((m, field_def.or(object).unwrap_or(stat)));

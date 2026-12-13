@@ -34,7 +34,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
                 .tpd
                 .sym(stat)
                 .filter(|&s| has(l.u, s, FIELDaccessor) && (!l.u.is_deferred(s) || param_setter(l, s)));
-            let Some(accessor) = accessor.filter(|s| l.mixed_in.contains(s) == mixed) else { continue };
+            let Some(accessor) = accessor.filter(|&s| l.is_mixin_accessor(s) == mixed) else { continue };
             if is_setter(l, accessor) {
                 l.u.set_deferred(accessor, false);
                 setter(l, class, stat, accessor, &memoized, &mut fence);
@@ -73,7 +73,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
 /// uninitialized getter of such a type.
 fn getter(l: &mut Lower, class: SymbolId, stat: TNodeId, getter: SymbolId) -> Option<TNodeId> {
     let Tree::DefDef { name, paramss, tpt, rhs } = *l.tpd.tree(stat) else { unreachable!("a getter") };
-    let mixed_in = l.mixed_in.contains(&getter);
+    let mixed_in = l.is_mixin_accessor(getter);
     let bottom = bottom(l, getter);
     let span = l.tpd.span(stat);
     let init = rhs.filter(|&r| !is_wildcard(l, r));
@@ -95,7 +95,7 @@ fn getter(l: &mut Lower, class: SymbolId, stat: TNodeId, getter: SymbolId) -> Op
     });
     let tpt_span = l.tpd.span(tpt);
     let inferred = matches!(l.tpd.tree(tpt), Tree::TypeTree { inferred: true });
-    let recorded = l.getter_rhs.get(&getter).copied();
+    let recorded = l.getters.rhs.get(&getter).copied();
     let read_span = match (recorded, rhs.map(|r| l.tpd.span(r))) {
         _ if inferred && tpt_span.exists() => tpt_span.end_pos(),
         (Some(r), _) => r,

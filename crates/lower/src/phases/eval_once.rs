@@ -58,6 +58,15 @@ pub fn is_idempotent(l: &mut Lower, t: TNodeId) -> bool {
     }
 }
 
+/// A value `eval_once` bound.
+pub struct EvaluatedOnce {
+    value: SymbolId,
+    /// The span of the expression bound.
+    span: Span,
+    /// Whether `Erasure` bound it.
+    in_erasure: bool,
+}
+
 /// `val ev$N = expr` in `owner` (dotty's `evalOnce`), with its symbol; the definition's position
 /// is at the start of `expr`.
 pub fn eval_once(l: &mut Lower, expr: TNodeId, owner: SymbolId) -> (SymbolId, TNodeId) {
@@ -75,7 +84,8 @@ pub fn eval_once_as(l: &mut Lower, expr: TNodeId, owner: SymbolId, tpe: TypeId) 
     let term = l.term_name(&name);
     let at = if span.exists() { span.with_point(span.start()) } else { span };
     let def = l.tpd.node(Tree::ValDef { name: term, tpt, rhs: Some(expr) }, at, Some(tpe), Some(ev));
-    l.evaluated_once.push((ev, span, l.erasure_owner.is_some()));
+    let in_erasure = l.erasure.owner.is_some();
+    l.erasure.evaluated_once.push(EvaluatedOnce { value: ev, span, in_erasure });
     (ev, def)
 }
 
@@ -84,11 +94,11 @@ pub fn eval_once_as(l: &mut Lower, expr: TNodeId, owner: SymbolId, tpe: TypeId) 
 /// trees, inner trees first, a value at the tree its block yields; a value without a span after
 /// the one made before it.
 pub fn renumber(l: &mut Lower, root: TNodeId) {
-    let values = std::mem::take(&mut l.evaluated_once);
+    let values = std::mem::take(&mut l.erasure.evaluated_once);
     if values.is_empty() {
         return;
     }
-    let syms: FxHashSet<SymbolId> = values.iter().map(|&(v, ..)| v).collect();
+    let syms: FxHashSet<SymbolId> = values.iter().map(|e| e.value).collect();
     let mut at = FxHashMap::default();
     for t in subtrees(l.tpd, root) {
         let Tree::Block { stats, expr } = *l.tpd.tree(t) else { continue };
@@ -97,9 +107,9 @@ pub fn renumber(l: &mut Lower, root: TNodeId) {
             at.extend(l.tpd.sym(s).filter(|v| span.exists() && syms.contains(v)).map(|v| (v, span)));
         }
     }
-    let mut files: FxHashMap<usize, Vec<(SymbolId, Span, bool)>> = FxHashMap::default();
+    let mut files: FxHashMap<usize, Vec<EvaluatedOnce>> = FxHashMap::default();
     for value in values {
-        files.entry(l.file_of(value.0)).or_default().push(value);
+        files.entry(l.file_of(value.value)).or_default().push(value);
     }
     for values in files.into_values() {
         renumber_file(l, values, &at);
@@ -107,20 +117,20 @@ pub fn renumber(l: &mut Lower, root: TNodeId) {
 }
 
 /// `renumber` of the values of one file, `at` the span of the tree each value's block yields.
-fn renumber_file(l: &mut Lower, values: Vec<(SymbolId, Span, bool)>, at: &FxHashMap<SymbolId, Span>) {
+fn renumber_file(l: &mut Lower, values: Vec<EvaluatedOnce>, at: &FxHashMap<SymbolId, Span>) {
     let number = |n: &str| n.trim_start_matches(name_kinds::TEMP_RESULT).parse::<u32>().unwrap_or(0);
-    let mut names: Vec<String> = values.iter().map(|&(v, ..)| l.u.symbol(v).name.clone()).collect();
+    let mut names: Vec<String> = values.iter().map(|e| l.u.symbol(e.value).name.clone()).collect();
     names.sort_by_key(|n| number(n));
     let mut key = (false, 0, Reverse(0));
     let mut keyed: Vec<_> = values
         .into_iter()
-        .map(|(v, span, erasure)| {
-            let span = at.get(&v).copied().unwrap_or(span);
+        .map(|EvaluatedOnce { value, span, in_erasure }| {
+            let span = at.get(&value).copied().unwrap_or(span);
             if span.exists() {
-                let at = |o| tree_offset(l, o, Some(v));
-                key = (erasure, at(span.end()), Reverse(at(span.start())));
+                let at = |o| tree_offset(l, o, Some(value));
+                key = (in_erasure, at(span.end()), Reverse(at(span.start())));
             }
-            (key, v)
+            (key, value)
         })
         .collect();
     keyed.sort_by_key(|&(key, _)| key);

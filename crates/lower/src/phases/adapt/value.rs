@@ -84,7 +84,7 @@ fn unboxed(l: &mut Lower, t: TNodeId, from: &Erased, class: &str, underlying: &E
     let (value, def) = if local {
         (t, None)
     } else {
-        let owner = l.erasure_owner.expect("the method an unboxed value is evaluated in");
+        let owner = l.erasure.owner.expect("the method an unboxed value is evaluated in");
         let tpe = type_of(l, from);
         let (ev, def) = eval_once_as(l, t, owner, tpe);
         (l.ident(ev, Span::NONE), Some(def))
@@ -100,7 +100,7 @@ fn unboxed(l: &mut Lower, t: TNodeId, from: &Erased, class: &str, underlying: &E
     let again = if matches!(l.tpd.tree(value), Tree::Ident { .. }) {
         l.copy_ident(value)
     } else {
-        let owner = l.erasure_owner.expect("the method an unboxed value is evaluated in");
+        let owner = l.erasure.owner.expect("the method an unboxed value is evaluated in");
         let mut copier = TreeTypeMap::changing_owner(owner, owner);
         copy(l, &mut copier, value).unwrap_or(value)
     };

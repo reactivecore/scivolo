@@ -46,7 +46,7 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
         free.values = values.iter().copied().filter(|&v| keep(v)).collect();
         let secondaries = secondaries(l, td, &deps, keep);
         free.in_methods = deps.of(class).to_vec();
-        if free.values.iter().any(|&v| has(l.u, v, MUTABLE) && !l.tail_locals.contains(&v)) {
+        if free.values.iter().any(|&v| has(l.u, v, MUTABLE) && !l.tail_vars.by_value.contains(&v)) {
             return unsupported(l.tpd.span(td), "local classes capturing variables");
         }
         if l.u.is_trait(class) {

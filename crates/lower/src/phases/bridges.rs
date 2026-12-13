@@ -103,7 +103,7 @@ fn bridge(l: &mut Lower, class: SymbolId, m: SymbolId, other: SymbolId, span: Sp
     let (params, other_params) = (l.u.erased_method(m).0, l.u.erased_method(other).0);
     let value_params = l.u.erased_method_value(m).0;
     let other_result = l.u.erased_method_value(other).1;
-    let previous = l.erasure_owner.replace(m);
+    let previous = l.erasure.owner.replace(m);
     let made = l.method_like(class, other, flags, info, span, |l, args, _| {
         let args: Vec<TNodeId> = args
             .iter()
@@ -118,7 +118,7 @@ fn bridge(l: &mut Lower, class: SymbolId, m: SymbolId, other: SymbolId, span: Sp
         };
         adapt(l, call, &other_result)
     });
-    l.erasure_owner = previous;
+    l.erasure.owner = previous;
     let (sym, def) = made?;
     if l.u.erased_as_scala2(other) {
         l.u.set_scala2_bridge(sym);

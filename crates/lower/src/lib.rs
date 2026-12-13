@@ -136,9 +136,6 @@ pub struct Lower<'a> {
     extensions: FxHashMap<SymbolId, SymbolId>,
     /// The members made for lazy values and local objects.
     lazies: phases::lazy_vals::LazyTables,
-    /// The coordinate of the local of each local JS class's value, the span of the class's
-    /// definition (Scala.js).
-    js_class_local_coords: FxHashMap<SymbolId, Span>,
     /// What `LambdaLift` records of the local classes and functions it lifts.
     lifted: phases::local_lift::LiftedTables,
     /// The methods whose context closures became parameter clauses: each one's type before, and
@@ -147,44 +144,23 @@ pub struct Lower<'a> {
     /// The definitions in moved method bodies given the new method as owner, each with its
     /// owner before (`phases::owners::reown`).
     reowned: FxHashMap<SymbolId, SymbolId>,
-    /// The accessors `Mixin` made in classes for the values of their traits, without a position.
-    mixed_in: FxHashSet<SymbolId>,
-    /// Those accessors, each with the trait member it copies.
-    mixed_from: FxHashMap<SymbolId, SymbolId>,
-    /// The specialized `apply` methods `SpecializeFunctions` made, without a position.
-    specialized: FxHashSet<SymbolId>,
+    /// The members `Mixin` made in classes.
+    mixin: phases::mixin::MixinTables,
+    /// The `apply` methods `SpecializeFunctions` made and emptied.
+    specialized: phases::specialize::SpecializedApplies,
     /// The constructor each `$superArg$` method of `HoistSuperArgs` took its argument from.
     super_args: FxHashMap<SymbolId, SymbolId>,
-    /// The `apply` methods whose bodies `SpecializeFunctions` moved to specialized ones.
-    moved_to_specialized: FxHashSet<SymbolId>,
-    /// The owner of each field made a local of its class's constructor, and of each symbol
-    /// declared in such a field, before.
-    owners_before_constructors: FxHashMap<SymbolId, SymbolId>,
-    /// The method each forwarder `Mixin` made calls, but for a JDK trait's.
-    forwarded: FxHashMap<SymbolId, SymbolId>,
-    /// The JDK trait method each forwarder `Mixin` made calls.
-    jdk_forwarded: FxHashMap<SymbolId, SymbolId>,
-    /// The JS class whose value each field `ExplicitJSClasses` made in a JS type holds.
-    pub js_class_fields: FxHashMap<SymbolId, SymbolId>,
-    /// The `js.Symbol` value each member's `@JSName` names, as `PrepJSInterop` read it.
-    pub js_name_symbols: FxHashMap<SymbolId, SymbolId>,
-    /// The string constant each member's `@JSName` names, as `PrepJSInterop` read it.
-    pub js_name_strings: FxHashMap<SymbolId, String>,
-    /// The span of each getter's right-hand side as `Getters` made it, its point at its start.
-    getter_rhs: FxHashMap<SymbolId, Span>,
+    /// What the Scala.js phases record.
+    pub js: phases::prep_js_interop::JsTables,
+    /// What `Getters` records of the unit's values.
+    getters: phases::getters::GetterTables,
     /// The given aliases `UncacheGivenAliases` made methods, lazy values again once lowered.
     uncached_givens: Vec<SymbolId>,
     /// The enclosing instances classes hold, with their accessors.
     outers: phases::explicit_outer::Outers,
     /// The positions of the methods whose symbols dotty places elsewhere than their definitions.
     coords: FxHashMap<SymbolId, Span>,
-    /// The diagnostics of the exports of the unit if its exporters were defined before pickling,
-    /// which `PrepJSInterop` reports.
-    export_diags: Option<Diagnostics>,
-    /// The file of the unit each top-level class is defined in.
-    class_files: FxHashMap<SymbolId, usize>,
-    /// The offsets the unit's files start at, but the first.
-    file_starts: Vec<syntax::source::Offset>,
+    files: unit_files::UnitFiles,
     /// The part after the `$$` of the name of each private member made public and of each outer
     /// accessor.
     unexpanded: FxHashMap<SymbolId, String>,
@@ -196,27 +172,12 @@ pub struct Lower<'a> {
     inlined: phases::drop_inlined::InlinedSpans,
     /// The objects the unit refers to whose creation runs code.
     impure_modules: FxHashSet<SymbolId>,
-    /// The method or constructor whose trees `Erasure` types, owning the values it defines.
-    erasure_owner: Option<SymbolId>,
-    /// The values `ev$N` not yet renumbered, with their spans, whether `Erasure` made them.
-    evaluated_once: Vec<(SymbolId, Span, bool)>,
-    /// The local methods, lambdas among them, in the values `PatternMatcher` binds, which
-    /// `Erasure` sees owned by the value.
-    in_match_values: FxHashSet<SymbolId>,
+    erasure: phases::erasure::ErasureState,
     /// The types before erasure of the native intrinsics' calls, with the span of the type
     /// application, by the method reference (nscplugin's `NonErasedType(s)` attachments).
     non_erased: FxHashMap<TNodeId, (Vec<tasty::TypeId>, Span)>,
-    /// The variables `TailRec` named for members before `LambdaLift`, by parameter, and by
-    /// method for the receiver.
-    tail_vars: FxHashMap<SymbolId, SymbolId>,
-    /// The variables `TailRec` made in local methods or named for members, which `LambdaLift`
-    /// passes by value.
-    tail_locals: FxHashSet<SymbolId>,
-    /// The object classes `FirstTransform` moved after their companion classes, with their spans
-    /// and the end of that class.
-    moved_classes: Vec<(SymbolId, Span, syntax::source::Offset)>,
-    /// The packages whose top-level definitions dotty's `Desugar` moves into a package object.
-    package_layouts: Vec<phases::package_order::PackageLayout>,
+    tail_vars: phases::tailrec::TailVars,
+    moved_stats: phases::companion_order::MovedStats,
     /// The settings of the unit's files.
     options: unit_options::UnitOptions,
     pub backend: Backend,
@@ -316,7 +277,7 @@ fn lower_with_rules<R>(
     cfgs: &[Config],
     (backend, generate): (Backend, impl FnOnce(&mut Lower, TNodeId) -> Result<R>),
 ) -> Result<R> {
-    l.export_diags = waiting.export_diags;
+    l.js.export_diags = waiting.export_diags;
     l.options = unit_options::UnitOptions::of(cfgs);
     l.backend = backend.phases();
     let starts: Vec<_> = l.sources.files().iter().skip(1).map(|&(base, _)| base).collect();
@@ -411,41 +372,27 @@ impl<'a> Lower<'a> {
             library_bridges: FxHashMap::default(),
             extensions: FxHashMap::default(),
             lazies: Default::default(),
-            js_class_local_coords: FxHashMap::default(),
             lifted: Default::default(),
             context_results: FxHashMap::default(),
             reowned: FxHashMap::default(),
-            mixed_in: FxHashSet::default(),
-            mixed_from: FxHashMap::default(),
-            specialized: FxHashSet::default(),
-            moved_to_specialized: FxHashSet::default(),
-            owners_before_constructors: FxHashMap::default(),
+            mixin: Default::default(),
+            specialized: Default::default(),
             super_args: FxHashMap::default(),
-            forwarded: FxHashMap::default(),
-            jdk_forwarded: FxHashMap::default(),
-            js_class_fields: FxHashMap::default(),
-            js_name_symbols: FxHashMap::default(),
-            js_name_strings: FxHashMap::default(),
-            getter_rhs: FxHashMap::default(),
+            js: Default::default(),
+            getters: Default::default(),
             uncached_givens: Vec::new(),
             outers: Default::default(),
             coords: FxHashMap::default(),
-            export_diags: None,
-            class_files: FxHashMap::default(),
-            file_starts: Vec::new(),
+            files: Default::default(),
             unexpanded: FxHashMap::default(),
             moved_from: FxHashMap::default(),
             super_accessors: FxHashMap::default(),
             inlined: Default::default(),
             impure_modules: FxHashSet::default(),
-            erasure_owner: None,
-            evaluated_once: Vec::new(),
-            in_match_values: FxHashSet::default(),
+            erasure: Default::default(),
             non_erased: FxHashMap::default(),
-            tail_vars: FxHashMap::default(),
-            tail_locals: FxHashSet::default(),
-            moved_classes: Vec::new(),
-            package_layouts: Vec::new(),
+            tail_vars: Default::default(),
+            moved_stats: Default::default(),
             options: Default::default(),
             backend: Backend::Native,
             warnings: Diagnostics::default(),
@@ -592,13 +539,13 @@ impl<'a> Lower<'a> {
 
     /// Whether `apply` method `m` had its body moved to a specialized `apply$mc…$sp`.
     pub fn is_moved_to_specialized(&self, m: SymbolId) -> bool {
-        self.moved_to_specialized.contains(&m)
+        self.specialized.moved.contains(&m)
     }
 
     /// Gives the owner `s` had before it became a local of a constructor, as a `private val` only
     /// its constructor reads and the classes its initializer defines (dotty's `originalOwner`).
     pub fn owner_before_constructors(&self, s: SymbolId) -> Option<SymbolId> {
-        self.owners_before_constructors.get(&s).copied()
+        self.getters.owners_before.get(&s).copied()
     }
 
     /// The method local function `f` became when `LambdaLift` lifted it, else `f`.
@@ -614,12 +561,12 @@ impl<'a> Lower<'a> {
 
     /// The trait member that mixin accessor or forwarder `m` copies or calls.
     pub fn mixed_in_from(&self, m: SymbolId) -> Option<SymbolId> {
-        self.mixed_from.get(&m).or_else(|| self.forwarded.get(&m)).copied()
+        self.mixin.accessors.get(&m).or_else(|| self.mixin.forwarders.get(&m)).copied()
     }
 
     /// The JDK trait method that forwarder `m` calls.
     pub fn jdk_forwarded_from(&self, m: SymbolId) -> Option<SymbolId> {
-        self.jdk_forwarded.get(&m).copied()
+        self.mixin.jdk_forwarders.get(&m).copied()
     }
 
     /// Determines the member whose annotations `m` carries: the trait member of a mixin accessor
@@ -649,7 +596,7 @@ impl<'a> Lower<'a> {
 
     /// Whether `m` is an accessor `Mixin` made for a trait value, not a forwarder.
     pub fn is_mixin_accessor(&self, m: SymbolId) -> bool {
-        self.mixed_from.contains_key(&m)
+        self.mixin.accessors.contains_key(&m)
     }
 
     /// The name of `s`, of a lifted local class the one before lifting.

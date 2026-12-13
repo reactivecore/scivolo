@@ -32,7 +32,7 @@ pub fn record(l: &mut Lower, stats: List) {
     definitions.sort_by_key(|s| s.start());
     definitions.dedup_by(|s, before| s.start() < before.end());
     if !definitions.is_empty() {
-        l.package_layouts.push(PackageLayout { definitions, end });
+        l.moved_stats.packages.push(PackageLayout { definitions, end });
     }
 }
 
@@ -45,7 +45,7 @@ fn is_top_level_object(name: &str) -> bool {
 /// of the recorded layouts: the top-level definitions of a package after its other statements,
 /// those of nested packages first.
 pub fn tree_offset(l: &Lower, mut at: Offset, moved: impl Fn(Offset) -> Offset) -> Offset {
-    for layout in l.package_layouts.iter().rev() {
+    for layout in l.moved_stats.packages.iter().rev() {
         let spans: Vec<(Offset, Offset)> =
             layout.definitions.iter().map(|s| (moved(s.start()), s.end() - s.start())).collect();
         let total: Offset = spans.iter().map(|&(_, len)| len).sum();

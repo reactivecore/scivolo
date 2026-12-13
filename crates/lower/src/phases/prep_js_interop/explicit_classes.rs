@@ -147,7 +147,7 @@ fn js_class_field(
     let flags = Flags::default().with(SYNTHETIC).with(ARTIFACT);
     let field = l.u.define(symbol(&name, Kind::Val, class, flags));
     if is_js_type(l, class) {
-        l.js_class_fields.insert(field, inner);
+        l.js.class_fields.insert(field, inner);
     }
     let any_ref = l.u.class_ref(tasty::defn::OBJECT);
     l.u.set_info(field, any_ref);
