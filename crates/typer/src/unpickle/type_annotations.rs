@@ -21,9 +21,6 @@ pub fn type_annotation(
     names: &mut Names,
     tree: AnnotationTree,
 ) -> Result<TNodeId, Refusal> {
-    if tree.file == Universe::FRESH_BINDERS {
-        return Err("an annotated type whose annotation tree another file gives");
-    }
     if u.body_info(tree.file).is_err() {
         return Err("a library annotation of an unreadable TASTy file");
     }

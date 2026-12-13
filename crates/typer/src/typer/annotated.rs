@@ -38,7 +38,7 @@ impl Typer<'_> {
         let annotated = self.tpd.annotated_by(self.u, arg_tpe, annot);
         let span = self.ast.span(id);
         let tpt = self.type_tree(annotated, self.tpd.span(expr).end_pos(), false);
-        self.tpd.set_type_annotation(annotated, annot, tpt);
+        self.tpd.set_tpt_annotation(tpt, annot);
         self.tpd.node(T::Typed { expr, tpt }, span, Some(annotated), None)
     }
 
@@ -61,9 +61,7 @@ impl Typer<'_> {
             return self.unsupported(id, "meta-annotated annotation other than deprecated");
         }
         let tpe = self.tpd.annotated_by(self.u, self.tpd.tpe(arg), annot);
-        let tree = self.tpd.node(T::Annotated { arg, annot }, self.ast.span(id), Some(tpe), None);
-        self.tpd.set_type_annotation(tpe, annot, tree);
-        tree
+        self.tpd.node(T::Annotated { arg, annot }, self.ast.span(id), Some(tpe), None)
     }
 
     /// `t` without its annotations (dotty's `stripped`).

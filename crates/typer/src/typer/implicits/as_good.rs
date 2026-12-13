@@ -115,16 +115,7 @@ fn flipped(t: &mut Typer<'_>, tpe: TypeId, v: i8) -> Option<TypeId> {
             let mut out = Vec::new();
             for (i, pv) in signs.into_iter().enumerate() {
                 let arg = t.u.types_of(args)[i];
-                out.push(if v > 0 && pv < 0 {
-                    let av = t.u.arg_variance(arg, -1, -1);
-                    let arg = flipped(t, arg, av)?;
-                    let unit = crate::defn::type_ref(t.u, t.defn.unit);
-                    let function = t.function_class(1)?;
-                    t.u.intern_applied(function, &[arg, unit])
-                } else {
-                    let av = t.u.arg_variance(arg, pv, v);
-                    flipped(t, arg, av)?
-                });
+                out.push(flipped_arg(t, arg, pv, v)?);
             }
             Some(t.u.intern_applied(tycon, &out))
         }
@@ -158,6 +149,20 @@ fn flipped(t: &mut Typer<'_>, tpe: TypeId, v: i8) -> Option<TypeId> {
             (!applied).then_some(tpe)
         }
     }
+}
+
+/// Flips argument `arg` of a parameter of variance `pv` in an application at variance `v`
+/// (`flipped`).
+fn flipped_arg(t: &mut Typer<'_>, arg: TypeId, pv: i8, v: i8) -> Option<TypeId> {
+    if v <= 0 || pv >= 0 {
+        let av = t.u.arg_variance(arg, pv, v);
+        return flipped(t, arg, av);
+    }
+    let av = t.u.arg_variance(arg, -1, -1);
+    let arg = flipped(t, arg, av)?;
+    let unit = crate::defn::type_ref(t.u, t.defn.unit);
+    let function = t.function_class(1)?;
+    Some(t.u.intern_applied(function, &[arg, unit]))
 }
 
 /// The variance signs of the `n` type parameters of `tycon`, which names `class`: those of the

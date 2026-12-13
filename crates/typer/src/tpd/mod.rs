@@ -66,9 +66,6 @@ pub struct Tpd {
     inlined_copies: inlined_copies::InlinedCopies,
     copies: FxHashMap<TNodeId, TNodeId>,
     read_from: FxHashMap<TNodeId, SymbolId>,
-    /// The annotation tree of each annotated type an annotated expression `e: @a(args)` gave;
-    /// `None` for one that several trees gave.
-    type_annotations: FxHashMap<TypeId, Option<TNodeId>>,
     /// The annotation tree of each type tree an annotated expression gave.
     tpt_annotations: FxHashMap<TNodeId, TNodeId>,
     /// The span of the annotation of each type tree whose annotated type has no annotation tree.
@@ -238,19 +235,9 @@ impl Tpd {
         self.quote_annotations.get(&sym).map(Vec::as_slice)
     }
 
-    /// Records `annot` as the annotation tree of annotated type `annotated` and of type tree `tpt`.
-    pub fn set_type_annotation(&mut self, annotated: TypeId, annot: TNodeId, tpt: TNodeId) {
+    /// Records `annot` as the annotation tree of type tree `tpt`.
+    pub fn set_tpt_annotation(&mut self, tpt: TNodeId, annot: TNodeId) {
         self.tpt_annotations.insert(tpt, annot);
-        let tree = self.type_annotations.entry(annotated).or_insert(Some(annot));
-        if *tree != Some(annot) {
-            *tree = None;
-        }
-    }
-
-    /// The annotation tree of annotated type `annotated`: `Some(None)` if several annotated
-    /// expressions gave it, `None` if none did.
-    pub fn type_annotation(&self, annotated: TypeId) -> Option<Option<TNodeId>> {
-        self.type_annotations.get(&annotated).copied()
     }
 
     /// Records `read`, the typed tree of annotation tree `tree` an annotated type holds, typed from

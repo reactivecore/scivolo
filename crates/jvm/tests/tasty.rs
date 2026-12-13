@@ -1021,19 +1021,22 @@ fn accessors_of_default_getters_have_dotty_s_names() {
 }
 
 /// The TASTy of the programs tests/jvm/annotationtrees, whose annotated types keep the arguments
-/// of their own annotation in pattern definitions, inlined ones too, and
+/// of their own annotation in pattern definitions, inlined ones too, and in another file, and
 /// tests/jvm/refinementvariances, whose refinements declare the variances of new members, means
 /// the same as dotty's in their `tasty` directories (ADR 0153).
 #[test]
 fn annotation_trees_and_refinement_variances_mean_dotty_s() {
-    for name in ["annotationtrees", "refinementvariances"] {
+    for (name, files) in [
+        ("annotationtrees", &["annotationtrees", "otherfile"][..]),
+        ("refinementvariances", &["refinementvariances"]),
+    ] {
         let out = root().join("tmp/jvm-test/meaning").join(name);
         let _ = std::fs::remove_dir_all(&out);
         let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
             .current_dir(root())
             .arg("-d")
             .arg(&out)
-            .arg(format!("tests/jvm/{name}/{name}.scala"))
+            .args(files.iter().map(|f| format!("tests/jvm/{name}/{f}.scala")))
             .output()
             .expect("running scivolo-jvm");
         assert!(run.status.success(), "{name}: {}", String::from_utf8_lossy(&run.stderr));
