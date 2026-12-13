@@ -77,10 +77,10 @@ object jdkredeclared:
     bounded(linked)
     println(wildcard(linked))
     println(closures(linked))
-    set(java.util.TreeSet[String](linked))
+    set(new java.util.TreeSet[String](linked))
     arrayList(ArrayList[String](linked))
 
-    val sorted = TreeMap[String, String]()
+    val sorted = new TreeMap[String, String]
     sorted.put("a", "b")
     map(sorted)
     entry(sorted.firstEntry())
