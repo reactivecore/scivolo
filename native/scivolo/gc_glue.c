@@ -9,6 +9,7 @@
 #include "shared/GCHooks.h"
 
 void scalanative_GC_init(void);
+void scalanative_GC_collect(void);
 void Heap_exitWithOutOfMemory(const char *details);
 
 SN_ThreadLocal ThreadInfo currentThreadInfo;
@@ -89,6 +90,38 @@ static void scivolo_set_stack(void *low, void *high) {
 void scivolo_GC_switch_stack(void *low, void *high) {
     scivolo_set_stack(low, high);
     currentMutatorThread->stackBottom = (word_t **)high;
+}
+
+// An object's address and size in bytes.
+typedef struct {
+    uintptr_t addr, size;
+} ScivoloLiveObject;
+
+// Writes the first `count` allocated objects to `out`, if not NULL, and returns how many there
+// are; right after a collection, which sweeps every block, these are the live ones.
+static size_t scivolo_allocated_objects(ScivoloLiveObject *out, size_t count) {
+    size_t found = 0;
+    for (word_t *at = heap.heapStart; at < heap.heapEnd; at += ALLOCATION_ALIGNMENT_WORDS) {
+        if (!ObjectMeta_IsAllocated(Bytemap_Get(heap.bytemap, at))) {
+            continue;
+        }
+        if (out != NULL && found < count) {
+            out[found] = (ScivoloLiveObject){(uintptr_t)at, Object_Size((Object *)at)};
+        }
+        found++;
+    }
+    return found;
+}
+
+// Collects and returns how many objects stay.
+size_t scivolo_GC_collect(void) {
+    scalanative_GC_collect();
+    return scivolo_allocated_objects(NULL, 0);
+}
+
+// Writes the first `count` objects to `out`, called right after `scivolo_GC_collect`.
+void scivolo_GC_live_objects(ScivoloLiveObject *out, size_t count) {
+    scivolo_allocated_objects(out, count);
 }
 
 // Starts the collector on the calling thread, whose stack spans [low, high), marked
