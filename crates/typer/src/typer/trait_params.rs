@@ -14,8 +14,8 @@ use syntax::ast::Span;
 use tasty::{SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// The primary constructor of class `c`.
-    fn primary_ctor(&mut self, c: SymbolId) -> Option<SymbolId> {
+    /// Finds the primary constructor of class `c`.
+    pub fn primary_ctor(&mut self, c: SymbolId) -> Option<SymbolId> {
         self.complete(c);
         if let Some(&ctor) = self.syms.primary_ctors.get(&c) {
             return Some(ctor);
