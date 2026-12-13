@@ -109,7 +109,9 @@ impl Typer<'_> {
         if inherited.is_empty() { syms } else { inherited }
     }
 
-    /// The non-private members `name` of `qual_tpe` of the kind of `syms`, accessible in `ctx`.
+    /// The non-private members `name` of `qual_tpe` of the kind of `syms`, accessible in `ctx`,
+    /// else those an inaccessible concrete member hides, as `Object.clone` hides that of
+    /// `java.text.CharacterIterator` in an interface extending it (`isHidden` of dotty's `meet`).
     fn inherited_selectable(
         &mut self,
         syms: &[SymbolId],
@@ -118,11 +120,17 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> Vec<SymbolId> {
         let is_type = syms.first().is_some_and(|&s| self.u.is_type_symbol(s));
+        let selectable = |t: &mut Self, mut members: Vec<SymbolId>| {
+            members.retain(|&s| t.u.is_type_symbol(s) == is_type && t.is_selectable(s, qual_tpe, ctx));
+            members
+        };
         let members = self.non_private_members(qual_tpe, name);
-        members
-            .into_iter()
-            .filter(|&s| self.u.is_type_symbol(s) == is_type && self.is_selectable(s, qual_tpe, ctx))
-            .collect()
+        let found = selectable(self, members);
+        if !found.is_empty() {
+            return found;
+        }
+        let first = self.u.member_of_type(qual_tpe, name);
+        selectable(self, first)
     }
 
     /// Drops `Local` from member `sym` accessed through `prefix`, not its owner's `this`, from

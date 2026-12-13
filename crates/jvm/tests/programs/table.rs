@@ -124,6 +124,12 @@ pub const PROGRAMS: &[Program] = &[
         "jdkinherited",
         "jdk methods inherited from package-private parents, or that javalib's bases hide, are found",
     ),
+    program("jdknested", "jdknested", "nested classes of jdk classes javalib renames keep their names"),
+    program(
+        "wildcardmembers",
+        "wildcardmembers",
+        "members typed by a wildcard's parameter erase to its bounds, an interface's clone is found",
+    ),
     program(
         "ctorlocalclasses",
         "ctorlocalclasses",

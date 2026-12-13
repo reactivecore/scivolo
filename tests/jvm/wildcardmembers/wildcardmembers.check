@@ -1,0 +1,16 @@
+copied: Object
+copy: Object
+covariant: Named
+dependent: Named
+key: Enum
+listener: EventListener
+narrowed: Person
+recursive: Comparable
+unbounded: Object
+value: Named
+values: Named[]
+wildcardBound: Named[]
+ppp
+pp
+true
+true
