@@ -8,6 +8,7 @@
 use crate::typer::Typer;
 use crate::typer::errors::message;
 use names::nme;
+use syntax::ast::flags as f;
 use syntax::ast::{NodeId, Tree};
 use syntax::diag::ErrorMessageId::TargetNameOnTopLevelClass;
 use tasty::{Kind, SymbolId};
@@ -21,7 +22,8 @@ impl Typer<'_> {
     /// - a local definition whose new name another one of its block has
     ///   (`checkNoTargetNameConflict`).
     ///
-    /// Refuses another local definition and a type, class or object in a class.
+    /// The setter `y_=` of `@targetName("b") var y` keeps its name, as `PostTyper` drops the
+    /// annotation from it. Refuses another local definition and a type, class or object in a class.
     pub fn enter_target_name(&mut self, sym: SymbolId, tree: NodeId, annot: NodeId) {
         let refused = self.ast.span(annot);
         let Some(arg) = self.sole_arg(annot) else {
@@ -58,7 +60,9 @@ impl Typer<'_> {
         } else if !matches!(kind, Kind::Def | Kind::Val) || self.u.is_module(sym) {
             self.unsupported_at(refused, "@targetName on a type, class or object in a class");
         } else if owner_kind == Some(Kind::Class) {
-            self.u.set_target(sym, &name);
+            if kind == Kind::Val || !self.syms.flags_of(sym).is(f::ACCESSOR) {
+                self.u.set_target(sym, &name);
+            }
         } else if self.clashes_in_scope(sym, &name) {
             let text =
                 format!("@targetName annotation \"{name}\" clashes with other definition in same scope");

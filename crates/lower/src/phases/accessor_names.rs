@@ -24,23 +24,36 @@ pub fn setter_getter_name(setter: &str) -> &str {
     name.strip_suffix(name_kinds::SETTER_SUFFIX).unwrap_or(name)
 }
 
-/// The name of accessor `s` outside its class: a private trait member's expanded.
+/// The run-time name of accessor `s` outside its class: a private trait member's expanded.
 pub fn accessor_name(l: &Lower, s: SymbolId) -> String {
-    let sym = l.u.symbol(s);
-    match sym.owner {
-        Some(o) if has(l.u, s, PRIVATE) && l.u.is_trait(o) => {
-            name_kinds::expanded(&trait_prefix(l, o), sym.run_name())
-        }
-        _ => sym.run_name().to_owned(),
+    outside_name(l, s, l.u.symbol(s).run_name())
+}
+
+/// Expands `name`, the name or run-time name of accessor `s`, if `s` is a private trait member.
+pub fn outside_name(l: &Lower, s: SymbolId, name: &str) -> String {
+    match l.u.symbol(s).owner {
+        Some(o) if has(l.u, s, PRIVATE) && l.u.is_trait(o) => name_kinds::expanded(&trait_prefix(l, o), name),
+        _ => name.to_owned(),
     }
+}
+
+/// Tells whether the getter `s` has another name at run time, as `y` of `@targetName("b") var y`,
+/// so that dotty's `Mixin`, which looks for a setter `b_=`, adds a trait setter beside `y_=`.
+pub fn is_renamed(l: &Lower, s: SymbolId) -> bool {
+    let s = l.u.symbol(s);
+    s.run_name() != s.name
 }
 
 /// Gives the private accessors of trait `trait_` their expanded names and makes them public.
 pub fn expand_private(l: &mut Lower, trait_: SymbolId) {
     for s in l.u.decls(trait_).unwrap_or_default() {
         if has(l.u, s, FIELDaccessor) && has(l.u, s, PRIVATE) {
-            let name = name_kinds::expanded(&trait_prefix(l, trait_), &l.u.symbol(s).name);
+            let name = outside_name(l, s, &l.u.symbol(s).name);
+            let target = l.u.symbol(s).target.as_deref().map(|t| outside_name(l, s, t));
             l.u.set_lowered_name(s, &name);
+            if let Some(target) = target {
+                l.u.set_lowered_target(s, &target);
+            }
             make_public(l, s);
         }
     }

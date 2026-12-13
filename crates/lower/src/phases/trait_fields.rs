@@ -6,7 +6,7 @@
 //! it does not override, the call of the trait's initializer `$init$` and its setters, which
 //! `Memoize` makes store fields.
 
-use super::accessor_names::{accessor_name, trait_setter_name};
+use super::accessor_names::{accessor_name, is_renamed, outside_name, trait_setter_name};
 use super::function_classes::function_class_arity;
 use super::getters::{is_abstract_var_setter, is_const_final, is_param_accessor, is_setter};
 use super::library_traits::define_setter;
@@ -90,7 +90,7 @@ fn vals_without_setters(
         }
         let getter_name = l.u.symbol(s).name.clone();
         let has_setter = l.u.decl(trait_, &format!("{getter_name}_=")).is_ok_and(|d| !d.is_empty());
-        if !has_setter {
+        if !has_setter || is_renamed(l, s) {
             vals.push((out.len(), s));
         }
     }
@@ -194,10 +194,10 @@ pub fn implemented_by(l: &mut Lower, class: SymbolId, getter: SymbolId) -> bool 
 /// span.
 pub fn forwarder(l: &mut Lower, class: SymbolId, member: SymbolId, rhs: Option<TNodeId>) -> TNodeId {
     let span = Span::NONE;
-    let name = accessor_name(l, member);
     let m = l.u.symbol(member);
+    let name = outside_name(l, member, &m.name);
+    let target = m.target.as_deref().map(|t| outside_name(l, member, t));
     let (kind, flags) = (m.kind, m.flags.with(SYNTHETIC).without(PRIVATE).without(PARAMsetter));
-    let target = m.target.clone();
     let sym = l.u.define(symbol(&name, kind, class, flags));
     if let Some(target) = target {
         l.u.set_target(sym, &target);

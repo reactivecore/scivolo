@@ -11,6 +11,7 @@ use crate::symbols::{has, is_java_field};
 use crate::{Result, unsupported};
 use nir::sig::{Scope, Sig};
 use nir::{Attr, Defn, DefnKind, GlobalId, Op, PosId, Val, ValId};
+use rustc_hash::FxHashSet;
 use syntax::ast::Span;
 use tasty::SymbolId;
 use tasty::tags::{MUTABLE, PRIVATE, STATIC};
@@ -24,7 +25,8 @@ impl Gen<'_, '_> {
 
     /// A `var` for each field of class `c` with template `template`, in the order of their
     /// definitions there, then of declaration; of an object's class, the fields of the
-    /// `VarHandle`s of its lazy values after those `LambdaLift` made.
+    /// `VarHandle`s of its lazy values after those `LambdaLift` made. Panics, which refuses the
+    /// class, if two have one name.
     pub fn gen_class_fields(&mut self, c: SymbolId, template: TNodeId, class_pos: PosId) -> Result<()> {
         let decls = self.l.u.decls(c).unwrap_or_default();
         let mut fields: Vec<SymbolId> = decls.into_iter().filter(|&f| self.is_field(f)).collect();
@@ -35,6 +37,8 @@ impl Gen<'_, '_> {
         let defined: Vec<SymbolId> = stats.iter().filter_map(|&s| self.l.tpd.sym(s)).collect();
         fields.sort_by_key(|f| defined.iter().position(|d| d == f).unwrap_or(usize::MAX));
         fields.retain(|&f| !self.is_scala_static_field(f));
+        let names: FxHashSet<GlobalId> = fields.iter().map(|&f| self.field_name(f)).collect();
+        assert_eq!(names.len(), fields.len(), "two fields of one name in {}", self.l.u.symbol(c).name);
         let lifted =
             fields.iter().take_while(|&&f| self.l.lifted.proxies.iter().any(|p| p.field == f)).count();
         for &f in &fields[..lifted] {

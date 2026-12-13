@@ -12,11 +12,37 @@ use super::trait_fields::implemented_by;
 use crate::definitions::symbol;
 use crate::symbols::has;
 use crate::{Lower, Result};
-use rustc_hash::{FxHashMap, FxHashSet};
+use names::name_kinds;
+use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use tasty::tags::{FIELDaccessor, INLINE, LAZY, LOCAL, MUTABLE, PRIVATE};
 use tasty::{Erased, Flags, Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
+
+/// The getters of a class `Memoize` gave fields, by their names and by their run-time names.
+#[derive(Default)]
+struct Memoized {
+    by_name: FxHashMap<String, SymbolId>,
+    by_run_name: FxHashMap<String, SymbolId>,
+}
+
+impl Memoized {
+    fn insert(&mut self, l: &Lower, getter: SymbolId) {
+        let s = l.u.symbol(getter);
+        self.by_name.entry(s.name.clone()).or_insert(getter);
+        self.by_run_name.entry(s.run_name().to_owned()).or_insert(getter);
+    }
+
+    /// Finds the getter whose field `setter` stores in: that of `y_=` is named `y`, that of trait
+    /// setter `T$_setter_$b_=` is named `b` at run time, as `@targetName("b") val y`.
+    fn getter(&self, setter: &str) -> Option<SymbolId> {
+        let getters = match setter.contains(name_kinds::TRAIT_SETTER_SEPARATOR) {
+            true => &self.by_run_name,
+            false => &self.by_name,
+        };
+        getters.get(setter_getter_name(setter)).copied()
+    }
+}
 
 pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
     let class = l.tpd.sym(td).expect("a class definition's symbol");
@@ -24,7 +50,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
     let Tree::Template { constr, parents, self_, body } = *l.tpd.tree(template) else { return Ok(()) };
     let items = l.tpd.items(body).to_vec();
     let mut fields: FxHashMap<TNodeId, TNodeId> = FxHashMap::default();
-    let mut memoized = FxHashSet::default();
+    let mut memoized = Memoized::default();
     let mut fence = false;
     for mixed in [false, true] {
         for &stat in &items {
@@ -37,13 +63,13 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
             let Some(accessor) = accessor.filter(|s| l.mixed_in.contains(s) == mixed) else { continue };
             if is_setter(l, accessor) {
                 l.u.set_deferred(accessor, false);
-                setter(l, class, stat, accessor, &memoized, &mut fence);
+                setter(l, stat, accessor, &memoized, &mut fence);
             } else if !is_const_final(l, accessor)
                 && !has(l.u, accessor, LAZY)
                 && !(has(l.u, accessor, INLINE) && !mixed)
             {
                 fields.extend(getter(l, class, stat, accessor).map(|f| (stat, f)));
-                memoized.insert(l.u.symbol(accessor).name.clone());
+                memoized.insert(l, accessor);
             }
         }
     }
@@ -151,21 +177,11 @@ pub fn bottom(l: &mut Lower, getter: SymbolId) -> Option<Erased> {
 /// Makes setter definition `stat` of `setter` store its argument in the field of its getter, if
 /// that getter is among `memoized` and not a class parameter's; else its body stays `()`. A
 /// `val`'s field becomes mutable, and `fence` true (dotty's `classesThatNeedReleaseFence`).
-fn setter(
-    l: &mut Lower,
-    class: SymbolId,
-    stat: TNodeId,
-    setter: SymbolId,
-    memoized: &FxHashSet<String>,
-    fence: &mut bool,
-) {
+fn setter(l: &mut Lower, stat: TNodeId, setter: SymbolId, memoized: &Memoized, fence: &mut bool) {
     let Tree::DefDef { name, paramss, tpt, rhs } = *l.tpd.tree(stat) else { unreachable!("a setter") };
     let unit_body = |l: &mut Lower| rhs.unwrap_or_else(|| l.unit_literal(l.tpd.span(stat)));
-    let getter_name = setter_getter_name(&l.u.symbol(setter).name).to_owned();
-    let getters = l.u.decls_named(class, &getter_name);
-    let getter = getters.into_iter().find(|&g| !is_setter(l, g) && !l.bridges.contains(&g));
-    let param_val = getter.is_some_and(|g| is_param_accessor(l, g) && !has(l.u, g, MUTABLE));
-    let Some(getter) = getter.filter(|_| memoized.contains(&getter_name) && !param_val) else {
+    let getter = memoized.getter(&l.u.symbol(setter).name);
+    let Some(getter) = getter.filter(|&g| !is_param_accessor(l, g) || has(l.u, g, MUTABLE)) else {
         let rhs = unit_body(l);
         l.tpd.get_mut(stat).tree = Tree::DefDef { name, paramss, tpt, rhs: Some(rhs) };
         return;
