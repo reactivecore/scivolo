@@ -80,6 +80,10 @@ pub struct Host {
     /// The numbers of the term references to classes (`Symbol.termRef` of a class), with their
     /// classes.
     pub class_term_refs: std::collections::HashMap<u32, SymbolId>,
+    /// The numbers of the types of packages the frontend has no type for.
+    pub package_types: std::collections::HashMap<u32, crate::reflect::PackageType>,
+    /// The identifiers `Ref` of package values made.
+    pub package_refs: std::collections::HashSet<TNodeId>,
     /// The spans of the type trees of the type arguments and type quotes, by number.
     pub type_spans: std::collections::HashMap<u32, Span>,
 }
@@ -115,6 +119,8 @@ impl Host {
             made_params: Default::default(),
             package_paths: Default::default(),
             class_term_refs: Default::default(),
+            package_types: Default::default(),
+            package_refs: Default::default(),
             type_spans: Default::default(),
         }
     }

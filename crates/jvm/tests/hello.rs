@@ -1182,8 +1182,8 @@ fn reflect_lets_and_spliced_selections_run() {
 /// A package's value and its package class are two symbols in a macro, as dotty's (#839): the
 /// value of `Symbol.requiredPackage`, of a quoted qualifier, `defn.RootPackage`, `defn.ScalaPackage`
 /// and a package's `companionModule` is a term with the flags of a lazy module value, its
-/// `moduleClass` a class, the `typeSymbol` of a reference to it. The members of a package and the
-/// `typeRef` of a package class are refused.
+/// `moduleClass` a class, the `typeSymbol` of a reference to it. The members of a package and
+/// taking apart the `typeRef` of a package value, where dotty throws, are refused.
 #[test]
 fn package_values_are_terms_with_module_value_flags() {
     let lib = "package pv\nimport scala.quoted.*\nobject M:\n  inline def info(): String = ${ impl }\n  \
@@ -1202,7 +1202,7 @@ fn package_values_are_terms_with_module_value_flags() {
                Expr(Symbol.requiredPackage(\"scala\").moduleClass.typeMembers.size)\n  \
                inline def classRef(): String = ${ classRefImpl }\n  \
                def classRefImpl(using Quotes): Expr[String] =\n    import quotes.reflect.*\n    \
-               Expr(Symbol.requiredPackage(\"scala\").moduleClass.typeRef.show)\n";
+               Symbol.requiredPackage(\"scala\").typeRef match\n      case TypeRef(_, n) => Expr(n)\n";
     let use_ = "object U:\n  def main(args: Array[String]): Unit = println(pv.M.info())\n";
     let members = "object V:\n  def main(args: Array[String]): Unit = println(pv.M.members())\n";
     let class_ref = "object W:\n  def main(args: Array[String]): Unit = println(pv.M.classRef())\n";
@@ -1211,7 +1211,7 @@ fn package_values_are_terms_with_module_value_flags() {
     let (lib_out, compiled) = compile("packagevalues-lib", &sources[0]);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let refusals =
-        [(2, "the declarations or members of a package"), (3, "Symbol.typeRef of a package class")];
+        [(2, "the declarations or members of a package"), (3, "Symbol.typeRef of a package value")];
     for (i, refusal) in refusals {
         let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
         command.arg("--cp").arg(&lib_out);
@@ -1239,6 +1239,40 @@ fn package_values_are_terms_with_module_value_flags() {
          true false module class collection module class immutable\n"
     );
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
+}
+
+/// `typeRef` and `termRef` of a package class and value, `This` of the class and `Ref` of the value
+/// (#844) are the types dotty has, told apart by the extractors, `show` and `==`; code selecting
+/// from `This` and `Ref` runs, also a method of the package object, where dotty's fails
+/// (docs/upstream-bugs.md 67).
+#[test]
+fn package_references_are_dotty_s() {
+    let lib = std::fs::read_to_string(root().join("tests/macros/PackageTypes.scala"));
+    let use_ = "object U:\n  def main(args: Array[String]): Unit =\n    println(pt.M.refs(0))\n    \
+                println(pt.M.refs(1))\n    println(pt.M.refs(2))\n    println(pt.M.refs(3))\n    \
+                println(pt.M.types())\n    println(pt.M.ownX())\n    println(pt.M.topLevelOf2())\n";
+    let Some(out) = macro_output("packagetypes", &lib.expect("the macros"), use_) else { return };
+    let (scala, class) = ("ThisType(TypeRef(NoPrefix,module class scala))", "module class collection");
+    let expected = [
+        "TypeRef collection scala.collection <root>".to_owned(),
+        "scala.collection scala.collection".to_owned(),
+        "collection.this".to_owned(),
+        "scala.collection".to_owned(),
+        format!("TypeRef({scala},{class}) scala.collection {class} val <none> {class} false List({class})"),
+        format!("TypeRef({scala},object collection) scala.collection object collection val <none> {class} false List({class})"),
+        format!("TermRef({scala},object collection) scala.collection {class} object collection {class} true List({class})"),
+        format!("TermRef({scala},{class}) scala.collection {class} {class} {class} true List({class})"),
+        format!("ThisType(TypeRef(NoPrefix,{class})) scala.collection {class} object collection {class} true List({class})"),
+        format!("TermRef(TermRef(NoPrefix,object scala),object collection) scala.collection {class} object collection {class} true List({class})"),
+        "TypeRef(NoPrefix,module class <root>) <root> module class <root> val <none> module class <root> false List(module class <root>)".to_owned(),
+        "TermRef(TermRef(NoPrefix,object <root>),object scala) <root>.scala module class scala object scala module class scala true List(module class scala)".to_owned(),
+        "true false true false".to_owned(),
+        "true true false".to_owned(),
+        format!("scala.collection.Seq Ident(\"collection\") object collection {class} TypeRef({scala},{class})"),
+        "(5,5)".to_owned(),
+        "3".to_owned(),
+    ];
+    assert_eq!(out.lines().collect::<Vec<_>>(), expected);
 }
 
 /// `Symbol.noSymbol` answers dotty's `<none>` for `fullName`, no flags, itself for

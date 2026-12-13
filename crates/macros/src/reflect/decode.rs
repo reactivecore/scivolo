@@ -57,6 +57,8 @@ pub struct OptSym;
 pub struct Ty;
 /// A type number of a type test or extractor.
 pub struct TyShape;
+/// A type compared with another, a package's path for each reference to the package.
+pub struct Compared;
 /// An expression number.
 pub struct Tree;
 /// An expression number, `None` for a negative one.
@@ -109,6 +111,13 @@ impl Decode for Ty {
     type Out = TypeId;
     fn decode(h: &Host, args: &mut Args<'_>) -> Fallible<TypeId> {
         h.type_of(args.next()? as u32)
+    }
+}
+
+impl Decode for Compared {
+    type Out = TypeId;
+    fn decode(h: &Host, args: &mut Args<'_>) -> Fallible<TypeId> {
+        h.compared_type_of(args.next()? as u32)
     }
 }
 

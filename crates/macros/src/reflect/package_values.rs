@@ -7,9 +7,11 @@
 
 use super::decode::{Args, Decode, Num, symbol};
 use super::encode::Encode;
+use super::package_types::Form;
 use super::static_ref::Required;
-use super::{Fallible, Refusal};
+use super::{Fallible, Refusal, unsupported};
 use crate::host::Host;
+use syntax::ast::TName;
 use tasty::tags::{LAZY, STABLE};
 use tasty::{Kind, SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree as T};
@@ -121,6 +123,61 @@ impl Host {
         match s.package_value {
             true => Err(Refusal::gap("Symbol.info of a package value")),
             false => self.info(s.sym),
+        }
+    }
+
+    /// `Symbol.typeRef` of `s`, refused for a term but a package value.
+    pub fn symbol_type_ref(&mut self, s: Seen) -> Fallible<i32> {
+        match self.u.symbol(s.sym).kind {
+            Kind::Package if s.package_value => Ok(self.package_type_number(s.sym, Form::ValueTypeRef)),
+            Kind::Package => Ok(self.package_type_number(s.sym, Form::ClassRef)),
+            kind if kind.is_term() => unsupported("Symbol.typeRef of a term"),
+            _ => {
+                let t = self.symbol_ref(s.sym);
+                Ok(self.add_type(t) as i32)
+            }
+        }
+    }
+
+    /// `TypeRepr.termSymbol` of `t`: a package's value for a reference to a package.
+    pub fn seen_term_symbol(&mut self, t: TypeId) -> Fallible<Option<Seen>> {
+        let sym = self.term_symbol(t)?;
+        Ok(sym.map(|sym| Seen { sym, package_value: self.u.symbol(sym).kind == Kind::Package }))
+    }
+
+    /// `Ref(s)`, of a package's value an identifier; refused for a package class, which dotty
+    /// asserts is none.
+    pub fn seen_ref(&mut self, s: Seen) -> Fallible<TNodeId> {
+        if !s.package_value {
+            return self.ref_(s.sym);
+        }
+        let name = TName { name: self.names.intern(&self.name(s.sym)), is_type: false };
+        let tpe = self.symbol_ref(s.sym);
+        let t = self.tpd.node(T::Ident { name }, self.expansion, Some(tpe), Some(s.sym));
+        self.package_refs.insert(t);
+        Ok(t)
+    }
+
+    /// `This(s)`, refused for a package's value, which dotty casts to a class.
+    pub fn seen_this(&mut self, s: Seen) -> Fallible<TNodeId> {
+        if s.package_value || self.u.symbol(s.sym).kind != Kind::Package {
+            return self.this(s.sym);
+        }
+        let qual = TName { name: self.names.intern(&self.name(s.sym)), is_type: true };
+        let at = self.expansion.start_pos();
+        let qual = self.tpd.node(T::Ident { name: qual }, at, None, None);
+        let tpe = self.package_this_of(s.sym);
+        Ok(self.tpd.node(T::This { qual }, at, Some(tpe), Some(s.sym)))
+    }
+
+    /// `Term.tpe` of `t`, numbered.
+    pub fn tpe_number(&mut self, t: TNodeId) -> Fallible<i32> {
+        match self.tpd.sym(t).filter(|_| self.package_refs.contains(&t)) {
+            Some(p) => Ok(self.package_type_number(p, Form::Ref)),
+            None => {
+                let tpe = self.tpe(t)?;
+                Ok(self.add_type(tpe) as i32)
+            }
         }
     }
 

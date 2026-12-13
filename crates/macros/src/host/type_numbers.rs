@@ -38,11 +38,29 @@ impl Host {
         Ok(self.package_paths.get(&t).copied().unwrap_or(t))
     }
 
-    /// Type `id` as the type tests and extractors see it; refuses a term reference to a class.
+    /// Type `id` as `<:<` and `=:=` compare it: as `type_of`, and a type reference to a package as
+    /// the package's path.
+    pub fn compared_type_of(&self, id: u32) -> Fallible<TypeId> {
+        match self.package_types.contains_key(&id) {
+            true => self.numbered(id),
+            false => self.type_of(id),
+        }
+    }
+
+    /// Type `id` as the type tests and extractors see it; refuses a term reference to a class and
+    /// a type reference to a package.
     pub fn type_shape_of(&self, id: u32) -> Fallible<TypeId> {
         if self.class_term_refs.contains_key(&id) {
             return Err(crate::reflect::CLASS_TERM_REF);
         }
+        if self.package_types.get(&id).is_some_and(|t| !t.is_path()) {
+            return Err(crate::reflect::PACKAGE_TYPE_REF);
+        }
+        self.numbered(id)
+    }
+
+    /// Type `id` as the host numbered it, a package's path for each of its types numbered apart.
+    pub fn numbered(&self, id: u32) -> Fallible<TypeId> {
         self.types.get(id as usize).copied().ok_or(Refusal::internal("a Type the frontend did not make"))
     }
 

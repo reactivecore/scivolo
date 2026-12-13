@@ -16,14 +16,14 @@ enum Step {
 }
 
 impl Reflect<'_> {
-    /// `TypeRepr.termSymbol` (dotty's `Type.termSymbol`): the term a term reference names; for
+    /// `TypeRepr.termSymbol` (dotty's `Type.termSymbol`): the term or package a term reference names; for
     /// a proxy, the term symbol of the type it stands for: an alias's right-hand side, an abstract
     /// type's upper bound, an opaque type's right-hand side through the `this` of its owner and its
     /// upper bound elsewhere, a type lambda's result and the bound of its parameter, an applied
     /// type's constructor (unreduced, so none for `G[x.type]` with `type G[A] = A`), a match
     /// type's bound, the object of a module class's `this`, a class's self type, `T` of a Java
     /// member's `T?`. None for classes, constants, unions and intersections. Refuses references to
-    /// packages, to parameters of lambdas it did not pass, and unresolved types.
+    /// parameters of lambdas it did not pass, and unresolved types.
     pub fn term_symbol(&mut self, mut t: TypeId) -> Result<Option<SymbolId>, Refusal> {
         let mut lambdas = Vec::new();
         for _ in 0..tasty::MAX_STEPS {
@@ -66,6 +66,7 @@ impl Reflect<'_> {
         Ok(match *self.u.ty(t) {
             Type::Sym(_, s) if self.u.symbol(s).kind.is_term() => Step::Found(Some(s)),
             Type::TermRef(..) => Step::Found(self.u.resolve_ref(t)),
+            Type::Package(p) => Step::Found(Some(p)),
             Type::Sym(prefix, s) => return self.type_ref_underlying(t, prefix, s),
             Type::TypeRef(prefix, _) => {
                 let s =
@@ -97,7 +98,7 @@ impl Reflect<'_> {
             | Type::Wildcard(None) => Step::Found(None),
             _ => {
                 return Err(Refusal::gap(
-                    "TypeRepr.termSymbol of a type parameter reference, a package or an unresolved type",
+                    "TypeRepr.termSymbol of a type parameter reference or an unresolved type",
                 ));
             }
         })

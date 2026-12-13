@@ -31,6 +31,8 @@ mod overloads;
 mod package_listing;
 mod package_loader;
 mod package_members;
+mod package_type_text;
+mod package_types;
 mod package_values;
 mod positions;
 mod reports;
@@ -52,6 +54,7 @@ mod types;
 pub use class_term_refs::CLASS_TERM_REF;
 pub use completing::COMPLETING;
 pub use implicits::FromTyper;
+pub use package_types::{PACKAGE_TYPE_REF, PackageType};
 pub use symbols::Made;
 
 use crate::host::Host;
