@@ -12,12 +12,22 @@ use crate::definitions::{specialized_apply, symbol};
 use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
 use names::nme;
+use rustc_hash::FxHashSet;
 use std::ops::ControlFlow;
 use syntax::ast::Span;
 use tasty::defn::PrimitiveClass;
 use tasty::tags::{INLINE, PRIVATE, SYNTHETIC};
 use tasty::{Erased, Kind, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree, Walk};
+
+/// The `apply` methods `SpecializeFunctions` worked on.
+#[derive(Default)]
+pub struct SpecializedApplies {
+    /// The specialized methods made, without a position.
+    pub made: FxHashSet<SymbolId>,
+    /// The methods whose bodies moved to specialized ones.
+    pub moved: FxHashSet<SymbolId>,
+}
 
 /// Specializes the `apply` methods of class definition `td` and the calls of functions' `apply`
 /// in it, each method after the calls in it; none in a file behaving as the Scala 2 library.
@@ -181,8 +191,8 @@ fn specialize_def(l: &mut Lower, class: SymbolId, dd: TNodeId) -> Result<Option<
         l.tpd.get_mut(p).span = Span::NONE;
     }
     super::owners::reown(l, rhs, sym, spec);
-    l.specialized.insert(spec);
-    l.moved_to_specialized.insert(sym);
+    l.specialized.made.insert(spec);
+    l.specialized.moved.insert(sym);
     let rhs_span = l.tpd.span(rhs).to_synthetic();
     let def = l.build().def_def(spec, &[&old_params], tpt, Some(rhs), rhs_span);
     let this = l.this(class, Span::NONE);

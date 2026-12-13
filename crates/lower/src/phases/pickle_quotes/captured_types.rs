@@ -10,7 +10,7 @@ use crate::Lower;
 use rustc_hash::FxHashSet;
 use syntax::ast::Span;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 
 impl Splicer<'_> {
     /// Whether `t` at quote level `level` is a type tree that may refer to a type of the quote: a
@@ -83,7 +83,7 @@ impl Splicer<'_> {
             self.walk(l, (q.body, Span::NONE), 1, owner);
             return;
         }
-        l.spliced_type_quotes.insert(q.of);
+        l.tpd.mark(q.of, Mark::SplicedTypeQuote);
         let outer = self.quote.replace(q.of);
         for s in found {
             self.tag(l, s);

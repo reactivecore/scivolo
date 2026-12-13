@@ -12,10 +12,21 @@ use super::trait_fields::{mixed_in, trait_defs};
 use crate::definitions::specialized_applies;
 use crate::{Lower, Result, unsupported};
 use names::name_kinds;
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
 use tasty::{SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Template, Tree};
+
+/// The members `Mixin` made in classes, each with the trait member it stands for.
+#[derive(Default)]
+pub struct MixinTables {
+    /// The accessors of the traits' values, copies of the traits', without a position.
+    pub accessors: FxHashMap<SymbolId, SymbolId>,
+    /// The forwarders, but of methods of JDK traits.
+    pub forwarders: FxHashMap<SymbolId, SymbolId>,
+    /// The forwarders of methods of JDK traits.
+    pub jdk_forwarders: FxHashMap<SymbolId, SymbolId>,
+}
 
 /// Whether member `s` has a body: in its TASTy for the library's, else unless deferred.
 pub fn has_body(l: &mut Lower, s: SymbolId) -> bool {
@@ -171,10 +182,10 @@ fn forwarder(
         l.apply(fun, &all, result, span)
     })?;
     match jdk {
-        true => l.jdk_forwarded.insert(sym, meth),
+        true => l.mixin.jdk_forwarders.insert(sym, meth),
         false => {
             l.u.copy_annotations(meth, sym, tasty::defn::TAILREC);
-            l.forwarded.insert(sym, meth)
+            l.mixin.forwarders.insert(sym, meth)
         }
     };
     Ok(def)

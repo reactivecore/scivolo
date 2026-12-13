@@ -10,7 +10,7 @@ use crate::phases::mixin::is_jdk;
 use crate::{Lower, Result, unsupported};
 use syntax::ast::Span;
 use tasty::{Erased, SymbolId, TypeId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 
 /// Cast `t` of `expr` to `target`: an ascription if `expr`'s type erases to `target`'s primitive
 /// or lowered `expr` already is one, as the GADT cast of `{ t.asInstanceOf[t.type & Int] }`,
@@ -38,9 +38,9 @@ pub fn cast(l: &mut Lower, t: TNodeId, expr: TNodeId, tpt: TNodeId) -> Result<TN
     let upcast = conforms_to_class_file(l, &erased_expr, &to)
         && !to_raw_generic(l, &erased_expr, &to)
         && !universal_to_object(l, &erased_expr, &to);
-    let made = l.explicit_casts.contains(&t);
+    let made = l.tpd.has_mark(t, Mark::ExplicitCast);
     if !upcast && conforms(l, &erased_expr, &to) {
-        l.explicit_casts.insert(t);
+        l.tpd.mark(t, Mark::ExplicitCast);
     }
     let ascription = found.is_primitive() && found == to
         || (matches!(found, Erased::Null | Erased::Unit) && to == Erased::Unit);
@@ -105,7 +105,7 @@ pub fn cast(l: &mut Lower, t: TNodeId, expr: TNodeId, tpt: TNodeId) -> Result<TN
             && conforms_to_class_file(l, &found, &to) =>
         {
             let expr = crate::phases::casts::cast(l, expr, &to);
-            l.explicit_casts.insert(expr);
+            l.tpd.mark(expr, Mark::ExplicitCast);
             l.tpd.node(Tree::Typed { expr, tpt }, span, Some(target), None)
         }
         _ => t,
@@ -196,7 +196,7 @@ fn value_cast(l: &mut Lower, t: TNodeId, expr: TNodeId, tpt: TNodeId) -> Result<
             let object = Erased::object();
             let boxed = adapt(l, expr, &object);
             let object = crate::phases::casts::cast(l, boxed, &object);
-            l.explicit_casts.insert(object);
+            l.tpd.mark(object, Mark::ExplicitCast);
             adapt(l, object, &test)
         }
         (Erased::Class(_), _) if to_value && l.u.value_class(widened).is_some() => {
@@ -204,7 +204,7 @@ fn value_cast(l: &mut Lower, t: TNodeId, expr: TNodeId, tpt: TNodeId) -> Result<
         }
         _ if to_value => expr,
         _ => {
-            l.explicit_casts.insert(t);
+            l.tpd.mark(t, Mark::ExplicitCast);
             t
         }
     })
@@ -247,7 +247,7 @@ fn recast(l: &mut Lower, t: TNodeId, expr: TNodeId, boxed: TNodeId) -> TNodeId {
     let Tree::Select { name, .. } = *l.tpd.tree(fun) else { unreachable!("a selection") };
     l.tpd.get_mut(fun).tree = Tree::Select { qualifier: boxed, name };
     l.tpd.get_mut(fun).span = l.tpd.span(expr);
-    l.explicit_casts.insert(t);
+    l.tpd.mark(t, Mark::ExplicitCast);
     t
 }
 

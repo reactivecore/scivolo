@@ -13,7 +13,7 @@ use names::nme;
 use syntax::ast::Span;
 use tasty::defn::TYPE_OF;
 use tasty::{SymbolId, Type};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 
 /// A type quote: `Type.of[body]`, the type application the typer recorded the tags of, and the
 /// `Quotes` it is applied to.
@@ -44,7 +44,7 @@ pub fn pickle(l: &mut Lower, t: TNodeId, q: TypeQuote, owner: SymbolId, at: &Pla
     let used = heal(l, q.body, &tags)?;
     let underlying = l.u.intern_name(UNDERLYING);
     if let &[tag] = &used[..]
-        && !l.spliced_type_quotes.contains(&q.of)
+        && !l.tpd.has_mark(q.of, Mark::SplicedTypeQuote)
         && l.tpd.tpe(q.body) == l.u.intern_type(Type::TypeRef(tag, underlying))
     {
         let tag = tag_ref(l, tag, l.tpd.span(t)).or_else(|()| unsupported(span, TAG_PATH))?;

@@ -23,7 +23,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
 use tasty::tags::{LAZY, MUTABLE, PRIVATE, SYNTHETIC};
 use tasty::{Flags, Kind, SymbolId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 use var_handles::VarHandle;
 
 /// The members `LazyVals` made for lazy values and local objects, and the names of those a class
@@ -99,7 +99,7 @@ pub fn transform(
             stats.extend(eager_module(l, accessor, stat, rhs));
             continue;
         }
-        let field_span = match l.mixed_in.contains(&accessor) {
+        let field_span = match l.is_mixin_accessor(accessor) {
             true => Span::at(l.tpd.span(td).point()),
             false => span,
         };
@@ -122,12 +122,13 @@ pub fn transform(
             Backend::Native | Backend::NativeWithTasty | Backend::Js => None,
         };
         if let Some(handle) = handle {
-            match l.mixed_in.contains(&accessor) {
+            match l.is_mixin_accessor(accessor) {
                 true => mixed_in_handles.insert(0, handle),
                 false => handles.insert(0, handle),
             }
         }
-        let selected = l.getter_rhs.get(&accessor).copied().filter(|_| l.static_selects.contains(&rhs));
+        let static_select = l.tpd.has_mark(rhs, Mark::StaticSelect);
+        let selected = l.getters.rhs.get(&accessor).copied().filter(|_| static_select);
         if let Some(r) = selected {
             l.tpd.get_mut(rhs).span = r;
         }
@@ -149,7 +150,7 @@ pub fn transform(
         stats.push(init);
         l.lazies.thread_safe_fields.insert(lazy.field);
         let field = LazyField { class, field: lazy.field, accessor, span };
-        match l.mixed_in.contains(&accessor) {
+        match l.is_mixin_accessor(accessor) {
             true => mixed_in.push(field),
             false => l.lazies.fields.push(field),
         }
@@ -233,7 +234,7 @@ fn is_eager_module(l: &Lower, accessor: SymbolId) -> bool {
     class.is_some()
         && l.u.is_module(accessor)
         && has(l.u, accessor, SYNTHETIC)
-        && !l.mixed_in.contains(&accessor)
+        && !l.is_mixin_accessor(accessor)
 }
 
 /// Whether `field` holds an eager object.

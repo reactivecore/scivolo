@@ -43,7 +43,7 @@ pub fn has_value_class_this(l: &mut Lower, tp: TypeId) -> bool {
 /// The value of singleton type `tp` without a span in the method `Erasure` types, if any: a
 /// reference, `this` or a literal (dotty's `singleton`).
 pub fn singleton(l: &mut Lower, tp: TypeId) -> Option<TNodeId> {
-    singleton_in(l, tp, l.erasure_owner)
+    singleton_in(l, tp, l.erasure.owner)
 }
 
 /// The value of singleton type `tp` without a span in `owner`, if known (dotty's `singleton`).

@@ -20,7 +20,16 @@ use syntax::diag::{ErrorMessageId, Message};
 use tasty::defn::TAILREC;
 use tasty::tags::{FIELDaccessor, STATIC};
 use tasty::{Kind, SymbolId};
-use typer::tpd::{TNodeId, Template, Tree, Walk, traverse_up};
+use typer::tpd::{Mark, TNodeId, Template, Tree, Walk, traverse_up};
+
+/// The variables `TailRec` makes.
+#[derive(Default)]
+pub struct TailVars {
+    /// Those named for members before `LambdaLift`, by parameter, and by method for the receiver.
+    named: FxHashMap<SymbolId, SymbolId>,
+    /// Those of local methods or named for members, which `LambdaLift` passes by value.
+    pub by_value: FxHashSet<SymbolId>,
+}
 
 /// Makes the tail recursive methods of class definition `td` loops.
 pub fn transform(l: &mut Lower, td: TNodeId) {
@@ -56,7 +65,7 @@ pub fn name_vars(l: &mut Lower, root: TNodeId, owner: SymbolId) {
         } else if local || is_effectively_final(l.u, class, m) {
             let vars = rewrite(l, t, class, m, Mode { dry: !local, mandatory });
             if local {
-                l.tail_locals.extend(vars);
+                l.tail_vars.by_value.extend(vars);
             }
         } else if mandatory {
             not_applicable(l, t, m, "is neither private nor final so can be overridden");
@@ -111,9 +120,9 @@ fn rewrite(l: &mut Lower, stat: TNodeId, class: SymbolId, m: SymbolId, mode: Mod
         not_applicable(l, stat, m, NO_RECURSIVE_CALLS);
     }
     if dry {
-        l.tail_vars.extend(calls.vars.iter().copied());
-        l.tail_vars.extend(calls.this_var.map(|v| (m, v)));
-        l.tail_locals.extend(calls.vars.iter().map(|&(_, v)| v).chain(calls.this_var));
+        l.tail_vars.named.extend(calls.vars.iter().copied());
+        l.tail_vars.named.extend(calls.this_var.map(|v| (m, v)));
+        l.tail_vars.by_value.extend(calls.vars.iter().map(|&(_, v)| v).chain(calls.this_var));
         for def in nested_defs(l, rhs) {
             substitute(l, def, &calls);
         }
@@ -139,7 +148,7 @@ fn rewrite(l: &mut Lower, stat: TNodeId, class: SymbolId, m: SymbolId, mode: Mod
     let tpe = if local { tasty::NOTHING } else { unit };
     let looped = l.tpd.node(Tree::WhileDo { cond, body }, Span::NONE, Some(tpe), None);
     let looped = l.positioned(looped);
-    l.endless_loops.insert(looped);
+    l.tpd.mark(looped, Mark::EndlessLoop);
     let rhs = block(l, &defs, looped);
     l.tpd.get_mut(stat).tree = Tree::DefDef { name, paramss, tpt, rhs: Some(rhs) };
     calls.vars.iter().map(|&(_, v)| v).chain(calls.this_var).collect()
@@ -163,7 +172,7 @@ impl TailCalls {
         if let Some(v) = self.this_var {
             return v;
         }
-        let v = l.tail_vars.remove(&self.method).unwrap_or_else(|| {
+        let v = l.tail_vars.named.remove(&self.method).unwrap_or_else(|| {
             let name = l.fresh_name(self.method, &name_kinds::tail_local(nme::SELF));
             let tpe = l.u.this_type(self.class);
             local(l, self.method, &name, tpe, true)
@@ -178,7 +187,7 @@ impl TailCalls {
             return v;
         }
         let info = l.u.info(param);
-        let v = match l.tail_vars.remove(&param) {
+        let v = match l.tail_vars.named.remove(&param) {
             Some(v) => {
                 l.u.set_info(v, info);
                 v

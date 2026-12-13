@@ -21,7 +21,7 @@ const MAX_PROXIES: u32 = 64;
 pub fn ascription_type(l: &mut Lower, tpt: TNodeId) -> Erased {
     let tpe = l.tpd.tpe(tpt);
     match l.u.erase_value(tpe) {
-        Erased::Value(..) if !l.unboxed_types.contains(&tpt) => l.u.erase_boxed(tpe),
+        Erased::Value(..) if !l.tpd.has_mark(tpt, Mark::UnboxedType) => l.u.erase_boxed(tpe),
         Erased::Unit if type_symbol(l, tpe) != Some(l.u.defn().unit) => {
             Erased::Class(tasty::defn::BOXED_UNIT.into())
         }
@@ -33,7 +33,7 @@ pub fn ascription_type(l: &mut Lower, tpt: TNodeId) -> Erased {
 pub fn unboxed_ascribed(l: &mut Lower, t: TNodeId, tpe: TypeId, span: Span) -> TNodeId {
     let typed = super::ascribed(l, t, tpe, span);
     let Tree::Typed { tpt, .. } = *l.tpd.tree(typed) else { unreachable!("an ascription") };
-    l.unboxed_types.insert(tpt);
+    l.tpd.mark(tpt, Mark::UnboxedType);
     typed
 }
 

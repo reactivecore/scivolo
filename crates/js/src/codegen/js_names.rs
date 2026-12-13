@@ -27,7 +27,7 @@ impl Gen<'_, '_> {
     /// class's. Refuses a `@JSName` whose argument is neither a
     /// string constant nor a path to a `js.Symbol` in TASTy, a pickle or this run.
     pub fn js_name(&mut self, sym: SymbolId, span: Span) -> Result<JsName> {
-        if let Some(&class) = self.l.js_class_fields.get(&sym) {
+        if let Some(&class) = self.l.js.class_fields.get(&sym) {
             return self.js_name(class, span);
         }
         if !self.l.u.is_annotated(sym, JS_NAME_ANNOT) {
@@ -36,10 +36,10 @@ impl Gen<'_, '_> {
         let getter = self.getter_of_setter(sym);
         let module_class = self.l.u.is_module(sym).then(|| self.l.u.module_class(sym)).flatten();
         for s in std::iter::once(sym).chain(getter).chain(module_class) {
-            if let Some(&symbol) = self.l.js_name_symbols.get(&s) {
+            if let Some(&symbol) = self.l.js.name_symbols.get(&s) {
                 return Ok(JsName::Computed(symbol));
             }
-            if let Some(name) = self.l.js_name_strings.get(&s) {
+            if let Some(name) = self.l.js.name_strings.get(&s) {
                 return Ok(JsName::Literal(name.clone()));
             }
         }

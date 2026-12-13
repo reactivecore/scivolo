@@ -8,7 +8,7 @@ use crate::phases::walk::{children, is_type_tree};
 use crate::symbols::has;
 use tasty::tags::LAZY;
 use tasty::{Kind, SymbolId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 
 impl Collect<'_, '_> {
     pub fn visit(&mut self, t: TNodeId, encl: Option<SymbolId>) {
@@ -21,7 +21,7 @@ impl Collect<'_, '_> {
                 }
                 return;
             }
-            _ if is_type_tree(l, t) || l.dropped_operands.contains(&t) => return,
+            _ if is_type_tree(l, t) || l.tpd.has_mark(t, Mark::DroppedOperand) => return,
             Tree::Block { stats, expr } => {
                 for s in l.tpd.items(stats).to_vec() {
                     self.visit(s, encl);

@@ -12,7 +12,7 @@ use super::proxy_names::Adapted;
 use super::walk::children;
 use crate::definitions::{symbol, type_ref};
 use crate::{Lower, Result};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
 use tasty::tags::{ARTIFACT, FINAL, PRIVATE, STATIC};
 use tasty::{Flags, Kind, NameId, SymbolId, Type, TypeId};
@@ -105,12 +105,14 @@ pub fn value_info(l: &mut Lower, m: SymbolId) -> TypeId {
 /// Lifts named `methods` of `functions` of `class` of definition `td`, inner functions first,
 /// each lambda's followed by its `$adapted` method, and the proxies of the `$adapted` methods, to
 /// name last in the unit; the lambdas' blocks become closures, the local methods leave their
-/// blocks and calls of them in `td` call the lifted methods.
+/// blocks and calls of them in `td` call the lifted methods. `in_match_values` are the functions
+/// in the values `PatternMatcher` bound.
 pub fn lift(
     l: &mut Lower,
     (td, class): (TNodeId, SymbolId),
     functions: &[Function],
     methods: &[Method],
+    in_match_values: &FxHashSet<SymbolId>,
 ) -> Result<(Vec<TNodeId>, Vec<Adapted>)> {
     let mut plans: Vec<Option<Plan>> = Vec::new();
     let defined = definition_spans(l, td);
@@ -119,7 +121,7 @@ pub fn lift(
         if let Some(all) = method.all_args {
             params = vec![(all, l.u.info(all))];
         }
-        let in_value = l.in_match_values.contains(&f.sym) && !f.ctor;
+        let in_value = in_match_values.contains(&f.sym) && !f.ctor;
         let prefix = if in_value { String::new() } else { prefix(l, class, functions, methods, f) };
         let closure = f.closure.map(|_| plan(l, class, f, &prefix, &params, result));
         plans.push(closure.transpose()?);

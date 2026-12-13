@@ -44,7 +44,6 @@ crates/lower/src/codegen/ops.rs	fn-lines	resty
 crates/lower/src/codegen/primitives.rs	fn-lines	gen_primitive
 crates/lower/src/codegen/statics.rs	fn-lines	forwarders_from_module_class
 crates/lower/src/definitions/case_classes.rs	fn-lines	new
-crates/lower/src/lib.rs	fn-lines	new
 crates/lower/src/phases/adapted.rs	pub-tuple	erased_adapted_def
 crates/lower/src/phases/bridges.rs	fn-lines	transform
 crates/lower/src/phases/captures.rs	fn-lines	dependencies

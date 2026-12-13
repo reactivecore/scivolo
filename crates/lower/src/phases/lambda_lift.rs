@@ -15,7 +15,7 @@ use super::walk::children;
 use crate::symbols::{has, is_static};
 use crate::{Lower, Result, unsupported};
 use names::nme;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use tasty::tags::STATIC;
 use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
@@ -70,7 +70,13 @@ struct Lifting {
 /// Lifts the lambdas and local methods of class definitions `classes` into methods of their
 /// classes, naming them with the proxies and local classes of `pending`; the proxies are named
 /// first, those found by dotty's `computeFreeVars` and of `$adapted` methods last.
-pub fn transform(l: &mut Lower, classes: &[TNodeId], mut pending: Pending) -> Result<()> {
+/// `in_match_values` are the functions in the values `PatternMatcher` bound.
+pub fn transform(
+    l: &mut Lower,
+    classes: &[TNodeId],
+    mut pending: Pending,
+    in_match_values: &FxHashSet<SymbolId>,
+) -> Result<()> {
     let (mut liftings, mut lifted_before) = (Vec::<Lifting>::new(), FxHashMap::default());
     for &td in classes {
         let Some(c) = prepare(l, td, &pending, &lifted_before)? else { continue };
@@ -98,7 +104,7 @@ pub fn transform(l: &mut Lower, classes: &[TNodeId], mut pending: Pending) -> Re
         .collect();
     let (mut deferred, mut placed) = (Vec::new(), Vec::new());
     for c in liftings {
-        let (lifted, adapted) = lift(l, (c.td, c.class), &c.functions, &c.methods)?;
+        let (lifted, adapted) = lift(l, (c.td, c.class), &c.functions, &c.methods, in_match_values)?;
         deferred.extend(adapted);
         let path = class_path(l, c.td, classes, &spans);
         let order = post_order(&c.functions);

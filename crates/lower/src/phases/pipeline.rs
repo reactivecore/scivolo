@@ -62,7 +62,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
         hoist_super_args::transform(l, root, td, &mut enclosing)?;
         super_self_refs::check(l, td)?;
     }
-    patmat::transform(l, root, unit_owner, &moved)?;
+    let in_match_values = patmat::transform(l, root, unit_owner, &moved)?;
     for &td in &classes {
         interpolators::transform(l, td)?;
     }
@@ -104,7 +104,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
         let_over_apply::transform(l, td);
     }
     let pending = local_classes::transform(l, root, &classes)?;
-    lambda_lift::transform(l, &classes, pending)?;
+    lambda_lift::transform(l, &classes, pending, &in_match_values)?;
     for &td in &classes {
         local_ctors::own_params(l, td)?;
         erasure::transform(l, td)?;

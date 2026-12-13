@@ -53,6 +53,6 @@ fn is_jvm_accessible(l: &mut Lower, c: SymbolId) -> bool {
     if !jdk && !java || renamed || java && l.u.symbol(c).flags.has(PROTECTED) || l.u.is_jdk_public_object(c) {
         return true;
     }
-    let site = l.erasure_owner.unwrap_or(l.u.root());
+    let site = l.erasure.owner.unwrap_or(l.u.root());
     l.u.is_class_accessible_from(c, site)
 }

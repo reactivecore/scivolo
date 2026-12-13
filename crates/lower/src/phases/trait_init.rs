@@ -12,7 +12,7 @@ use crate::symbols::has;
 use crate::{Lower, Result};
 use syntax::ast::Span;
 use tasty::tags::{EXTENSION, FIELDaccessor, LAZY, SYNTHETIC};
-use typer::tpd::{TNodeId, Template, Tree};
+use typer::tpd::{Mark, TNodeId, Template, Tree};
 
 /// Records the unit's traits among `classes` whose bodies have values, statements or extension
 /// methods; in a Scala 2 library trait, also concrete methods and classes.
@@ -116,7 +116,7 @@ fn set(l: &mut Lower, class: tasty::SymbolId, getter: tasty::SymbolId, rhs: TNod
     let own = std::mem::replace(&mut l.tpd.get_mut(rhs).span, span);
     let call = l.apply(fun, &[rhs], unit, Span::NONE);
     l.positioned(call);
-    if l.static_selects.contains(&rhs) || super::casts::is_new_array(l, rhs) {
+    if l.tpd.has_mark(rhs, Mark::StaticSelect) || super::casts::is_new_array(l, rhs) {
         l.tpd.get_mut(rhs).span = own;
     }
     call

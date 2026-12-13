@@ -1,72 +1,15 @@
 //! The marks and values phases attach to trees, and the copy of a tree that keeps the sticky ones
 //! (dotty's attachments and `withAttachmentsFrom`).
 
-use super::{TNodeId, Tpd, Tree};
+use super::{Mark, TNodeId, Tpd, Tree};
 use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use tasty::{SymbolId, TypeId};
 
-/// A mark on a tree (dotty's attachment of a `Unit` value).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Mark {
-    /// The `map` call a `for` ends in, returning its generator's pattern or `()` (dotty's
-    /// `TrailingForMap`).
-    TrailingMap,
-    /// The call of a `for`'s generator followed by several value definitions, whose receiver's
-    /// `map` alternatives differ in result type (dotty's `TuplingMigrationForMap`).
-    TuplingMap,
-    /// A pattern identifier written in back-quotes, or made of a path, a stable identifier
-    /// (dotty's `Backquoted`).
-    Backquoted,
-    /// The `()` of a value discarded to `Unit` (dotty's `SyntheticUnit`).
-    SyntheticUnit,
-    /// A macro's result made in the call's source (by reflection, or an argument of the call),
-    /// spanned as the splice in the macro's source: dotty's tree of the call's source at the
-    /// splice's offsets.
-    SplicedInCall,
-    /// A tree `FirstTransform` made of a named argument (dotty's `WasNamedArg`).
-    WasNamedArg,
-    /// A block `DropInlined` made of an `Inlined` tree with bindings.
-    InlinedBlock,
-    /// A type tree whose type is pickled anew: in dotty's, a type no other tree shares.
-    FreshType,
-    /// An annotation tree the compiler adds, which no source writes.
-    InternalAnnotation,
-}
-
-impl Mark {
-    /// Lists every mark.
-    pub const ALL: [Mark; 9] = [
-        Mark::TrailingMap,
-        Mark::TuplingMap,
-        Mark::Backquoted,
-        Mark::SyntheticUnit,
-        Mark::SplicedInCall,
-        Mark::WasNamedArg,
-        Mark::InlinedBlock,
-        Mark::FreshType,
-        Mark::InternalAnnotation,
-    ];
-
-    /// Tells whether a copy of a tree keeps the mark (dotty's `StickyKey`).
-    pub fn is_sticky(self) -> bool {
-        use Mark::*;
-        match self {
-            TrailingMap | TuplingMap | Backquoted | SyntheticUnit | SplicedInCall | WasNamedArg
-            | InlinedBlock => true,
-            FreshType | InternalAnnotation => false,
-        }
-    }
-
-    fn bit(self) -> u16 {
-        1 << self as u16
-    }
-}
-
 /// The marks and values attached to trees.
 #[derive(Default)]
 pub struct Attachments {
-    marks: FxHashMap<TNodeId, u16>,
+    marks: FxHashMap<TNodeId, u32>,
     /// The type with its packages as references through the path before them, as dotty's
     /// quotes see it, of each reference to an inline argument written as such a path.
     path_types: FxHashMap<TNodeId, TypeId>,
@@ -147,7 +90,7 @@ impl Tpd {
     pub fn add_sticky_attachments(&mut self, from: TNodeId, to: TNodeId) {
         let same_type = self.get(from).tpe == self.get(to).tpe;
         let a = &mut self.attachments;
-        let sticky = a.marks.get(&from).map_or(0, |&bits| bits & sticky_bits());
+        let sticky = a.marks.get(&from).map_or(0, |&bits| bits & Mark::sticky_bits());
         if sticky != 0 {
             *a.marks.entry(to).or_default() |= sticky;
         }
@@ -158,9 +101,4 @@ impl Tpd {
             a.path_types.insert(to, path);
         }
     }
-}
-
-/// The bits of the sticky marks.
-fn sticky_bits() -> u16 {
-    Mark::ALL.iter().filter(|m| m.is_sticky()).fold(0, |bits, m| bits | m.bit())
 }

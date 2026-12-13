@@ -16,11 +16,11 @@ pub fn transform_class(l: &mut Lower, td: TNodeId) -> Result<()> {
     let mut stats = Vec::new();
     let constructor = l.tpd.sym(constr);
     for stat in std::iter::once(constr).chain(l.tpd.items(body).iter().copied()).collect::<Vec<_>>() {
-        l.erasure_owner = constructor;
+        l.erasure.owner = constructor;
         match *l.tpd.tree(stat) {
             Tree::DefDef { name, paramss, tpt, rhs: Some(rhs) } => {
                 let sym = l.tpd.sym(stat).expect("a method definition's symbol");
-                l.erasure_owner = Some(sym);
+                l.erasure.owner = Some(sym);
                 let pt = if l.u.is_constructor(sym) { Erased::Unit } else { l.u.erased_method_value(sym).1 };
                 let before = l.tpd.span(rhs);
                 let rhs = typed(l, rhs, Some(&pt))?;
@@ -38,7 +38,7 @@ pub fn transform_class(l: &mut Lower, td: TNodeId) -> Result<()> {
         }
     }
     let body = l.tpd.list(&stats[1..]);
-    l.erasure_owner = constructor;
+    l.erasure.owner = constructor;
     let mut typed_parents = Vec::new();
     for parent in l.tpd.items(parents).to_vec() {
         let call = matches!(l.tpd.tree(parent), Tree::Apply { .. } | Tree::Block { .. });

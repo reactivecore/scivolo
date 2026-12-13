@@ -115,7 +115,7 @@ impl Gen<'_, '_> {
             return Ok(Convention::BracketCall);
         }
         let name = self.l.u.symbol(m).name.clone();
-        if self.l.js_class_fields.contains_key(&m) {
+        if self.l.js.class_fields.contains_key(&m) {
             let js_name = self.js_name(m, at)?;
             return Ok(Convention::Property(js_name));
         }

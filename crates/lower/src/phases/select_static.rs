@@ -14,7 +14,7 @@ use rustc_hash::FxHashSet;
 use syntax::ast::Span;
 use tasty::tags::{ENUM, FIELDaccessor, LAZY, STATIC};
 use tasty::{Kind, SymbolId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 
 pub fn transform(l: &mut Lower, td: TNodeId) {
     for parent in subtrees(l.tpd, td) {
@@ -49,12 +49,12 @@ pub fn transform(l: &mut Lower, td: TNodeId) {
             let new = if owner_ref {
                 r
             } else {
-                l.static_qualifiers.insert(qualifier);
+                l.tpd.mark(qualifier, Mark::StaticQualifier);
                 let block = l.block(&[qualifier], r, Span::NONE);
                 l.positioned(block)
             };
             l.copy_node(c, new);
-            l.static_selects.insert(c);
+            l.tpd.mark(c, Mark::StaticSelect);
             changed = true;
         }
         if changed {
@@ -78,8 +78,8 @@ pub fn assign_after_qualifier(l: &mut Lower, assign: TNodeId, qualifier: TNodeId
 }
 
 /// Makes `{ qual; g }(args)` `{ qual; g(args) }`, and a closure of `{ qual; g }` a block of the
-/// closure of `g`, for a block `transform` made, or one in
-/// `lifted`, which then holds `t` (dotty's `SelectStatic.normalize`).
+/// closure of `g`, for a block `transform` made, or one in `lifted`, which then holds `t` (dotty's
+/// `SelectStatic.normalize`).
 pub fn normalize(l: &mut Lower, t: TNodeId, lifted: &mut FxHashSet<TNodeId>) {
     let fun = match *l.tpd.tree(t) {
         Tree::Apply { fun, .. } | Tree::TypeApply { fun, .. } => fun,
@@ -87,7 +87,7 @@ pub fn normalize(l: &mut Lower, t: TNodeId, lifted: &mut FxHashSet<TNodeId>) {
         _ => return,
     };
     let Tree::Block { stats, expr } = *l.tpd.tree(fun) else { return };
-    if !l.static_selects.contains(&fun) && !lifted.contains(&fun) {
+    if !l.tpd.has_mark(fun, Mark::StaticSelect) && !lifted.contains(&fun) {
         return;
     }
     let tree = match *l.tpd.tree(t) {
@@ -133,14 +133,6 @@ fn super_ref_span(l: &mut Lower, call: TNodeId) {
     let span = l.tpd.span(call);
     if matches!(l.tpd.tree(qualifier), Tree::New { .. }) && span.exists() {
         l.tpd.get_mut(fun).span = span;
-    }
-}
-
-impl Lower<'_> {
-    /// Whether statement `t` is the qualifier `SelectStatic` kept of a static selection, which
-    /// `PureStats` does not drop.
-    pub fn is_static_qualifier(&self, t: TNodeId) -> bool {
-        self.static_qualifiers.contains(&t)
     }
 }
 

@@ -19,7 +19,7 @@ use typer::tpd::{TNodeId, Tree};
 pub fn unsupported_test(l: &mut Lower, target: TypeId, in_match: bool) -> Option<&'static str> {
     let dealiased = l.u.dealias(target);
     if let Some(value) = singleton(l, dealiased) {
-        let class = l.erasure_owner.map(|m| enclosing_class(l, m));
+        let class = l.erasure.owner.map(|m| enclosing_class(l, m));
         if outer_root(l, value, class).is_some() {
             return Some("type tests of paths through an enclosing instance");
         }
