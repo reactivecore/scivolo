@@ -24,8 +24,8 @@ LIB_MODULES := "nativelib clib posixlib windowslib javalib auxlib scalalib test-
 # The Scala Native version whose library, plugin and toolchain the recipes use (versions.env).
 NATIVE := env("UPSTREAM_SCALA_NATIVE")
 
-# Runs a command for at most 20 s.
-limited := "perl -e 'alarm 20; exec @ARGV'"
+# Runs a command for at most 20 s; fails when there is no such command.
+limited := "perl -e 'alarm 20; exec @ARGV or die \"@ARGV: $!\\n\"'"
 
 # Compiles with Scala Native, as its NIR in the repository is compiled.
 sn_compile := "scala-cli --power compile --quiet --native --native-version " + NATIVE + " --scala " + SCALA + " --server=false"

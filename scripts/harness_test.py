@@ -42,6 +42,13 @@ class RunTest(unittest.TestCase):
             h.each(lambda i: h.output(["sh", "-c", f"exit {i}"]), range(3))
 
 
+class JustfileTest(unittest.TestCase):
+    def test_the_limited_command_fails_when_the_program_is_missing_or_fails(self):
+        limited = h.output(["just", "--evaluate", "limited"], cwd=h.ROOT)
+        for command, ok in [("/nonexistent", False), ("false", False), ("true", True)]:
+            self.assertEqual(h.run(["sh", "-c", f"{limited} {command}"])[0] == 0, ok, command)
+
+
 class ResultsTest(unittest.TestCase):
     def test_a_filtered_run_keeps_the_other_rows_and_a_full_one_drops_them(self):
         with tempfile.TemporaryDirectory() as d:
