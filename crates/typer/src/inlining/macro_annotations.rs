@@ -129,7 +129,7 @@ impl Inlining<'_> {
                 self.report(warnings);
                 self.error(span, msg);
             }
-            Err(MacroError::Reported(reports)) => self.report(reports),
+            Err(MacroError::Reported(reports, _)) => self.report(reports),
             Err(MacroError::Aborted(warnings)) => self.aborted(warnings, span),
         }
         Ok(None)

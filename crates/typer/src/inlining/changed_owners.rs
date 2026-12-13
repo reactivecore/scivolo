@@ -1,16 +1,15 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/ast/tpd.scala
 //   compiler/src/dotty/tools/dotc/quoted/PickledQuotes.scala
-//! `Tree.changeOwner` of `quotes.reflect`.
+//! `Tree.changeOwner` of `quotes.reflect`, and quotes with their holes filled.
 
 use super::reflect_beta::NoHost;
-use super::spliced_types::resolved;
 use super::{Inlining, Reflect, Unsupported};
 use crate::tpd::{TNodeId, Tree as T, TreeTypeMap};
 use crate::typer::Refusal;
 use rustc_hash::FxHashMap;
 use syntax::names::FreshNames;
-use tasty::{Kind, SymbolId, TypeId};
+use tasty::SymbolId;
 
 /// The tree filling a quote's hole, and whether it takes the hole's span, as a tree from the
 /// file of the macro call does.
@@ -20,12 +19,8 @@ pub struct Filling {
     pub at_hole: bool,
 }
 
-/// What a macro filled its quotes with: the filling of each hole by placeholder, none for an open
-/// one, and the type of each spliced type symbol.
-pub struct Fillings {
-    pub holes: FxHashMap<TNodeId, Option<Filling>>,
-    pub spliced: FxHashMap<SymbolId, TypeId>,
-}
+/// The fillings of quotes' holes by placeholder, none for an open hole.
+pub type Fillings = FxHashMap<TNodeId, Option<Filling>>;
 
 /// The trees and symbols copied while a macro ran, each with its copy.
 #[derive(Clone, Default)]
@@ -36,28 +31,40 @@ pub struct Copies {
 
 impl Reflect<'_> {
     /// Copies `t` with fresh symbols for its definitions, the outermost ones owned by `new`
-    /// (dotty's `changeNonLocalOwners`, a `TreeTypeMap`), the holes of its quotes replaced by
-    /// copies of their fillings; `t` itself if it is a definition owned by a package. Refuses a
-    /// quote with an open hole. Gives the copy and what was copied for it.
-    pub fn change_owner(
-        &mut self,
-        t: TNodeId,
-        new: SymbolId,
-        mut fillings: Fillings,
-    ) -> Result<(TNodeId, Copies), Refusal> {
-        let defined = self.tpd.sym(t).filter(|_| super::macro_definitions::is_definition(self.tpd.tree(t)));
-        let owner = defined.and_then(|s| self.u.symbol(s).owner);
-        if owner.is_some_and(|o| self.u.symbol(o).kind == Kind::Package) {
+    /// (dotty's `changeNonLocalOwners`, a `TreeTypeMap`); `t` itself if it is a definition, which
+    /// keeps its symbol and owner. Gives the copy and what was copied for it.
+    pub fn change_owner(&mut self, t: TNodeId, new: SymbolId) -> Result<(TNodeId, Copies), Refusal> {
+        if super::macro_definitions::is_definition(self.tpd.tree(t)) {
             return Ok((t, Copies::default()));
         }
+        self.copying(|i| {
+            let copy = i.fresh_copy(t)?;
+            i.reown(copy, new);
+            Ok(copy)
+        })
+    }
+
+    /// Copies quote `t`, whose definitions keep their symbols, with its holes replaced by copies
+    /// of their `fillings` with fresh symbols (dotty's `PickledQuotes.spliceTerms`). Refuses an
+    /// open hole. Gives the copy and what was copied for it.
+    pub fn fill_holes(&mut self, t: TNodeId, fillings: &Fillings) -> Result<(TNodeId, Copies), Refusal> {
+        self.copying(|i| {
+            let kept = i.symbols_defined_in(t).into_iter().map(|s| (s, s)).collect();
+            i.copy_filled(fillings, &TreeTypeMap { syms: kept, ..TreeTypeMap::default() }, t)
+        })
+    }
+
+    /// Runs `copy`; gives the tree it makes and what it copied.
+    pub fn copying(
+        &mut self,
+        copy: impl FnOnce(&mut Inlining<'_>) -> Result<TNodeId, Unsupported>,
+    ) -> Result<(TNodeId, Copies), Refusal> {
         let mut fresh = FreshNames::default();
         let mut host = NoHost::default();
-        fillings.spliced = resolved(self.u, &fillings.spliced);
         let mut i =
             Inlining::new((&mut *self.u, &mut *self.tpd), (&mut *self.names, &mut fresh), &mut host, false);
-        let copy = i.copy_filled(&fillings, &TreeTypeMap::default(), t).map_err(|e| e.refusal)?;
-        i.reown(copy, new);
-        Ok((copy, host.copied))
+        let made = copy(&mut i).map_err(|e| e.refusal)?;
+        Ok((made, host.copied))
     }
 }
 
@@ -71,19 +78,15 @@ impl Inlining<'_> {
         t: TNodeId,
     ) -> Result<TNodeId, Unsupported> {
         let mut owners = FxHashMap::default();
-        self.hole_owners(t, None, &fillings.holes, &mut owners);
-        let mut m = TreeTypeMap {
-            refs: fillings.spliced.clone(),
-            syms: outer.syms.clone(),
-            classes: outer.classes,
-            ..TreeTypeMap::default()
-        };
+        self.hole_owners(t, None, fillings, &mut owners);
+        let mut m =
+            TreeTypeMap { syms: outer.syms.clone(), classes: outer.classes, ..TreeTypeMap::default() };
         let mut failed = None;
 
         let copy = self.copy(&mut m, t, &mut |i, m, hole| {
-            let &filling = fillings.holes.get(&hole)?;
+            let &filling = fillings.get(&hole)?;
             let Some(Filling { tree, at_hole }) = filling else {
-                let open = (i.tpd.span(hole), "Tree.changeOwner of a quote with an open hole");
+                let open = (i.tpd.span(hole), "quotes.reflect on a quote with an open hole");
                 failed.get_or_insert(open.into());
                 return Some(hole);
             };

@@ -1132,10 +1132,11 @@ fn a_macro_call_runs_over_the_macro_classpath() {
 
 /// A quote defining values spliced both into a tree `changeOwner` moves into a method and beside
 /// it keeps its owner beside it (#861), and so does the tree `changeOwner` is called on, a quote or
-/// an argument (#902), whose copy has symbols of its own: the program over `macrolib.OwnedFills`
+/// an argument (#902), whose copy has symbols of its own; a tree walk of a quote finds the
+/// definitions of the quotes filling its holes (#919): the program over `macrolib.OwnedFills`
 /// of macros-jvm.jar prints what dotty's does, the macros run from TASTy.
 #[test]
-fn change_owner_leaves_other_splices_alone() {
+fn quotes_with_filled_holes_own_their_fillings() {
     if Command::new("java").arg("-version").output().is_err() {
         return eprintln!("no java on the PATH: skipped");
     }
@@ -1149,7 +1150,10 @@ fn change_owner_leaves_other_splices_alone() {
     let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "ownedFills"]).output();
     let expected = "(63,42,84)\n42\n36\n14\n8\n126\n\
-                    g of f, p of g, q of g; g of macro, p of g, q of g; false; g of f, p of g, q of g\n";
+                    g of f, p of g, q of g; g of macro, p of g, q of g; false; g of f, p of g, q of g\n\
+                    68\na of macro\nb of macro, c of b, d of macro, c of d\n\
+                    e of macro, m of e, p of m, q of m, c of q\nb of macro, i of b\n\
+                    $anonfun of macro, p of $anonfun, z of $anonfun\nc of macro\nc of b\n";
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
 }
 
@@ -1312,6 +1316,33 @@ fn term_symbol_follows_aliases_bounds_and_this_as_dotty() {
     let use_ = "object U:\n  def main(args: Array[String]): Unit = println(ts.M.info() + \" \" + ts.D.Ops.inside())\n";
     if let Some(out) = macro_output("termsymbol", lib, use_) {
         assert_eq!(out, "<none>,x,x,x,<none>,D,<none>,<none>,<none> x\n");
+    }
+}
+
+/// `typeCheckErrors` lists the error of a macro in an argument of a selected method as often as
+/// dotty (#864): once if the macro stops, twice if its call is transparent or the macro goes on.
+#[test]
+fn type_check_errors_lists_errors_of_macros_in_arguments_as_often_as_dotty() {
+    let lib = "import scala.quoted.*\n\
+        object M:\n  \
+          inline def stop: Int = ${ stopImpl }\n  \
+          transparent inline def clear: Int = ${ stopImpl }\n  \
+          def stopImpl(using Quotes): Expr[Int] = quotes.reflect.report.errorAndAbort(\"no\")\n  \
+          inline def goOn: Int = ${ goOnImpl }\n  \
+          def goOnImpl(using Quotes): Expr[Int] = { quotes.reflect.report.error(\"no\"); '{ 1 } }\n";
+    let use_ = "import scala.compiletime.testing.typeCheckErrors\n\
+        class Box { def and(x: Int): Box = this }\n\
+        object I:\n  \
+          inline def stop: Box = new Box().and(M.stop)\n  \
+          inline def clear: Box = new Box().and(M.clear)\n  \
+          inline def goOn: Box = new Box().and(M.goOn)\n\
+        object U:\n  \
+          def main(args: Array[String]): Unit =\n    \
+            println(typeCheckErrors(\"I.stop\").map(_.message))\n    \
+            println(typeCheckErrors(\"I.clear\").map(_.message))\n    \
+            println(typeCheckErrors(\"I.goOn\").map(_.message))\n";
+    if let Some(out) = macro_output("argumenterrors", lib, use_) {
+        assert_eq!(out, "List(no)\nList(no, no)\nList(no, no)\n");
     }
 }
 

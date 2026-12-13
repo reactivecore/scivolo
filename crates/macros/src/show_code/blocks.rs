@@ -9,7 +9,7 @@ use typer::tpd::{TNodeId, Tree as T};
 
 impl Code<'_> {
     pub fn apply(&mut self, fun: TNodeId, args: &[TNodeId]) -> Shown {
-        let callee = self.h.tpd.sym(self.r(fun));
+        let callee = self.h.tpd.sym(fun);
         let special = callee
             .and_then(|s| self.h.u.symbol(s).owner)
             .is_some_and(|o| self.h.u.symbol(o).name == nme::OPS_PACKAGE);
@@ -49,7 +49,6 @@ impl Code<'_> {
     }
 
     pub fn typed(&mut self, expr: TNodeId, tpt: TNodeId) -> Shown {
-        let tpt = self.r(tpt);
         if self.is_repeated(tpt) {
             self.tree(expr)?;
             let seq = match self.tree_of(expr) {
@@ -84,7 +83,7 @@ impl Code<'_> {
         let [def] = self.items(stats)[..] else { return None };
         let T::DefDef { paramss, rhs: Some(body), .. } = self.tree_of(def) else { return None };
         let T::Closure { meth, .. } = self.tree_of(expr) else { return None };
-        if self.h.tpd.sym(self.r(meth)) != self.h.tpd.sym(def) || self.h.tpd.sym(def).is_none() {
+        if self.h.tpd.sym(meth) != self.h.tpd.sym(def) || self.h.tpd.sym(def).is_none() {
             return None;
         }
         let [params] = self.h.tpd.clause_items(paramss)[..] else { return None };
@@ -109,12 +108,11 @@ impl Code<'_> {
 
     /// The statements and expression of `stats` and `expr` with nested blocks and inlined
     /// trees flattened and unit literals dropped (dotty's `flatBlock`).
-    fn flatten(&self, stats: &[TNodeId], expr: TNodeId) -> (Vec<TNodeId>, TNodeId) {
+    fn flatten(&self, stats: &[TNodeId], mut expr: TNodeId) -> (Vec<TNodeId>, TNodeId) {
         let mut flat = Vec::new();
         for &s in stats {
             self.flat_stat(s, &mut flat);
         }
-        let mut expr = self.r(expr);
         loop {
             match self.tree_of(expr) {
                 _ if self.lambda(expr).is_some() => break,
@@ -122,7 +120,7 @@ impl Code<'_> {
                     for s in self.items(stats) {
                         self.flat_stat(s, &mut flat);
                     }
-                    expr = self.r(e);
+                    expr = e;
                 }
                 _ => break,
             }
@@ -131,7 +129,6 @@ impl Code<'_> {
     }
 
     fn flat_stat(&self, s: TNodeId, flat: &mut Vec<TNodeId>) {
-        let s = self.r(s);
         match self.tree_of(s) {
             _ if self.lambda(s).is_some() => flat.push(s),
             T::Block { stats, expr: e } | T::Inlined { bindings: stats, expansion: e, .. } => {
@@ -170,7 +167,6 @@ impl Code<'_> {
 
     /// The break before statement `next`, double where a `{` could apply to the line before.
     fn separator(&mut self, next: TNodeId) {
-        let next = self.r(next);
         if matches!(
             self.tree_of(next),
             T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } | T::Import { .. }
@@ -185,7 +181,7 @@ impl Code<'_> {
                 T::Block { stats, .. } => break !stats.is_empty(),
                 T::Inlined { bindings, .. } => break !bindings.is_empty(),
                 T::Select { qualifier: f, .. } | T::Apply { fun: f, .. } | T::TypeApply { fun: f, .. } => {
-                    t = self.r(f)
+                    t = f
                 }
                 T::Typed { .. } => break true,
                 _ => break false,

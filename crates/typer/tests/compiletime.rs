@@ -347,7 +347,7 @@ fn type_check_errors_of_a_failing_inline_candidate() {
 const ARGUMENT_ERRORS: &str = "import scala.compiletime.{codeOf, error, summonInline}\n\
     import scala.compiletime.testing.typeCheckErrors\ntrait K[T] { def v: String }\n\
     class Box(s: String) {\n  def and(t: String): Box = this\n  def gen[T](t: T): T = t\n  \
-    def curried(a: String)(b: String): Box = this\n}\n\
+    def curried(a: String)(b: String): Box = this\n  def on(f: Int => K[Long]): Box = this\n}\n\
     object I {\n  inline def code(inline x: Int): String = codeOf(x) + error(\"code \" + codeOf(x))\n  \
     inline def nested(inline x: Int): String = \"a\" + (\"b\" + error(\"nested\"))\n  \
     inline def inferred(inline x: Int): String = new Box(\"\").gen(error(\"inferred\"))\n  \
@@ -356,12 +356,14 @@ const ARGUMENT_ERRORS: &str = "import scala.compiletime.{codeOf, error, summonIn
     inline def second(inline x: Int): Box = new Box(\"\").curried(\"a\")(error(\"second\"))\n  \
     inline def ctor(inline x: Int): Box = new Box(error(\"ctor\"))\n  \
     inline def stat(inline x: Int): Unit = { codeOf(x); error(\"stat\") }\n  \
-    inline def erroneous(inline x: Int): Box = new Box(\"\").and(summonInline[K[Int]].v)\n}\n\
+    inline def erroneous(inline x: Int): Box = new Box(\"\").and(summonInline[K[Int]].v)\n  \
+    inline def closure(inline x: Int): Box = new Box(\"\").on(y => summonInline[K[Long]])\n}\n\
     object O {\n  import I.*\n  def a = typeCheckErrors(\"code(1 + 2)\")\n  \
     def b = typeCheckErrors(\"nested(1)\")\n  def c = typeCheckErrors(\"inferred(1)\")\n  \
     def d = typeCheckErrors(\"explicit(1)\")\n  def e = typeCheckErrors(\"first(1)\")\n  \
     def f = typeCheckErrors(\"second(1)\")\n  def g = typeCheckErrors(\"ctor(1)\")\n  \
-    def h = typeCheckErrors(\"stat(1)\")\n  def i = typeCheckErrors(\"erroneous(1)\")\n}\n";
+    def h = typeCheckErrors(\"stat(1)\")\n  def i = typeCheckErrors(\"erroneous(1)\")\n  \
+    def j = typeCheckErrors(\"closure(1)\")\n}\n";
 
 /// Checks that `typeCheckErrors` lists an error in an argument of a selected method as often as
 /// dotty, which retypes the arguments to search a conversion of the qualifier: twice, once more
@@ -389,6 +391,7 @@ fn type_check_errors_lists_errors_in_arguments_as_often_as_dotty() {
         ("ctor", 1),
         ("stat", 1),
         ("No given instance of type K[Int] was found", 1),
+        ("No given instance of type K[Long] was found", 2),
     ];
     let expected: Vec<&str> = expected.iter().flat_map(|&(message, n)| vec![message; n]).collect();
     assert_eq!(listed, expected);

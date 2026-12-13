@@ -178,16 +178,20 @@ fn run_script(name: &str, script: &str) -> (String, String) {
 }
 
 /// A quote defining values spliced both into a tree `changeOwner` moves into a method and beside
-/// it keeps its owner beside it (#861), and so does the tree `changeOwner` is called on (#902), the
-/// macros run from the NIR of macros.jar: the program prints what dotty's does.
+/// it keeps its owner beside it (#861), and so does the tree `changeOwner` is called on (#902); a
+/// tree walk of a quote finds the definitions of the quotes filling its holes (#919), the macros
+/// run from the NIR of macros.jar: the program prints what dotty's does.
 #[test]
-fn change_owner_leaves_other_splices_alone() {
+fn quotes_with_filled_holes_own_their_fillings() {
     if libs_missing() {
         return;
     }
     let (stdout, stderr) = run_script("shared_fills", include_str!("../../../tests/macros/OwnedFills.scala"));
     let expected = "(63,42,84)\n42\n36\n14\n8\n126\n\
-                    g of f, p of g, q of g; g of macro, p of g, q of g; false; g of f, p of g, q of g\n";
+                    g of f, p of g, q of g; g of macro, p of g, q of g; false; g of f, p of g, q of g\n\
+                    68\na of macro\nb of macro, c of b, d of macro, c of d\n\
+                    e of macro, m of e, p of m, q of m, c of q\nb of macro, i of b\n\
+                    $anonfun of macro, p of $anonfun, z of $anonfun\nc of macro\nc of b\n";
     assert_eq!(stdout, expected, "{stderr}");
 }
 

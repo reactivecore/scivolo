@@ -11,7 +11,7 @@ use crate::typer::RefusalKind;
 use rustc_hash::FxHashMap;
 use tasty::defn::{RUNTIME_EXPR, TYPE_OF};
 use tasty::tags::INLINEPROXY;
-use tasty::{Kind, SymbolId};
+use tasty::{Kind, SymbolId, Type};
 
 impl Inlining<'_> {
     /// The expansion of `t`, owned by `owner`, if it is a splice: the macro's result, retyped
@@ -39,15 +39,15 @@ impl Inlining<'_> {
             Err(MacroError::Failed(warnings, msg)) => {
                 self.report(warnings);
                 self.error(self.outermost_span, msg);
-                return Ok(Some(t));
+                return Ok(Some(self.stopped_splice(t)));
             }
-            Err(MacroError::Reported(reports)) => {
+            Err(MacroError::Reported(reports, stopped)) => {
                 self.report(reports);
-                return Ok(Some(t));
+                return Ok(Some(if stopped { self.stopped_splice(t) } else { t }));
             }
             Err(MacroError::Aborted(warnings)) => {
                 self.aborted(warnings, span);
-                return Ok(Some(t));
+                return Ok(Some(self.stopped_splice(t)));
             }
         };
         let [tree] = self.quoted_trees(&expanded, &MacroArg::exprs(&call.args))?[..] else {
@@ -65,6 +65,12 @@ impl Inlining<'_> {
             self.tpd.mark(r, Mark::SplicedInCall);
         }
         retyped.map(Some)
+    }
+
+    /// Makes splice `t`, whose macro stopped, erroneous, as dotty's expansion of it is.
+    fn stopped_splice(&mut self, t: TNodeId) -> TNodeId {
+        self.tpd.get_mut(t).tpe = Some(self.u.intern_type(Type::Error));
+        t
     }
 
     /// 1 if `t` quotes its argument or is a quote pattern, -1 if it splices it, else 0.

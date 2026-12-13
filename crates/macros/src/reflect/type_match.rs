@@ -42,11 +42,10 @@ impl Host {
     /// Matches expression `scrutinee` against quote pattern `pattern`: the number of things
     /// matched, `u32::MAX` if it does not match.
     pub fn match_expr(&mut self, scrutinee: u32, pattern: u32) -> Fallible<u32> {
-        let s = self.tree(scrutinee)?;
+        let s = self.seen_tree(scrutinee)?;
         let pattern = self.pattern(pattern).ok_or("a quote pattern the frontend did not unpickle")?;
-        let fills = self.hole_fills();
         let lent = (&mut self.u, &mut self.tpd, &mut self.names);
-        let Some((types, exprs)) = quote_match(lent, (s, &fills), &pattern, self.owner)? else {
+        let Some((types, exprs)) = quote_match(lent, s, &pattern, self.owner)? else {
             return Ok(u32::MAX);
         };
         self.matched = types.into_iter().map(|t| Err(self.add_type(t))).collect();

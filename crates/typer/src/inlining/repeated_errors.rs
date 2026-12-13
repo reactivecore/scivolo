@@ -39,11 +39,16 @@ impl Inlining<'_> {
         }
     }
 
-    /// Whether argument `t` has an erroneous tree inside that is not `t` itself by its span or its
-    /// type (dotty's `FunProto.hasInnerErrors`).
+    /// Whether argument `t`, or the result of a closure, has an erroneous tree inside that is not
+    /// `t` itself by its span or its type (dotty's `FunProto.hasInnerErrors`).
     fn has_inner_error(&self, t: TNodeId) -> bool {
         if let T::Typed { expr, .. } = *self.tpd.tree(t) {
             return self.has_inner_error(expr);
+        }
+        if let Some(def) = self.tpd.closure_def(t)
+            && let T::DefDef { rhs: Some(rhs), .. } = *self.tpd.tree(def)
+        {
+            return self.has_inner_error(rhs);
         }
         let (span, tpe) = (self.tpd.span(t).to_synthetic(), self.tpd.get(t).tpe);
         self.tpd.exists(t, |n| {

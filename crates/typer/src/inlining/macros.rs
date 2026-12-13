@@ -155,8 +155,9 @@ pub enum MacroError {
     Unsupported(MacroRefusal),
     /// The macro failed, with the message dotty reports and the warnings before.
     Failed(Reports, String),
-    /// The macro reported errors (`report.error`, `errorAndAbort`), and maybe warnings.
-    Reported(Reports),
+    /// The macro reported errors (`report.error`, `errorAndAbort`), and maybe warnings; `true` if
+    /// it stopped with an exception.
+    Reported(Reports, bool),
     /// The macro threw `StopMacroExpansion` without reporting an error, with its warnings.
     Aborted(Reports),
     /// The macro asked a question `searched` lacks: its run parked in it, resumed with the answer,

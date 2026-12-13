@@ -76,7 +76,8 @@ fn unsupported<T>(text: &'static str) -> Fallible<T> {
 }
 
 impl Host {
-    fn reflect(&mut self) -> Reflect<'_> {
+    /// Lends the trees and tables to an operation of the typer.
+    pub fn reflect(&mut self) -> Reflect<'_> {
         let span = self.expansion;
         Reflect { u: &mut self.u, tpd: &mut self.tpd, names: &mut self.names, span }
     }

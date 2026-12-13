@@ -1087,3 +1087,43 @@ object OwnedFills:
     val (before, after) = (definitions(x), definitions(x.changeOwner(Symbol.spliceOwner)))
     def show(symbols: List[Symbol]) = symbols.map(s => s"${s.name} of ${s.owner.name}").mkString(", ")
     Expr(s"${show(before)}; ${show(after)}; ${before.exists(after.contains)}; ${show(definitions(x))}")
+
+  /** The names and owners of the definitions a `TreeAccumulator` finds in quotes: one without
+    * holes, then ones whose holes are filled with a quote, twice, with a quote with a filled hole,
+    * with the argument `x` and with a quote over a parameter; then in what patterns match of them.
+    */
+  inline def filledDefinitions(inline x: Int): String = ${ filledDefinitionsImpl('x) }
+
+  def filledDefinitionsImpl(x: Expr[Int])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    def definitions(e: Expr[Any]): String =
+      val all = new TreeAccumulator[List[String]]:
+        def foldTree(found: List[String], t: Tree)(owner: Symbol): List[String] = t match
+          case d: Definition => foldOverTree(found :+ s"${d.symbol.name} of ${d.symbol.owner.name}", t)(owner)
+          case _ => foldOverTree(found, t)(owner)
+      all.foldTree(Nil, e.asTerm)(Symbol.spliceOwner).mkString(", ")
+    val c = '{ val c = 1; c }
+    val twice = '{ val b = $c; val d = $c; b + d }
+    val nested = '{ def m(p: Int) = { val q = $c; q + p }; m(3) }
+    def doubled(p: Expr[Int]) = '{ val z = $p; z * 2 }
+    val matched = '{ val b = $c; b + 1 } match
+      case '{ val y: Int = $rhs; y + 1 } => definitions(rhs)
+    val all = List('{ val a = 2; a }, twice, '{ val e = $nested; e }, '{ val b = $x; b }, '{ (p: Int) => ${ doubled('p) } }, c)
+    Expr((all.map(definitions) :+ matched).mkString("\n"))
+
+  /** `f()`, 68, whose value and method are definitions `changeOwner` is called on: they keep the
+    * symbols the body of `f` refers to.
+    */
+  inline def changedDefinitions: Int = ${ changedDefinitionsImpl }
+
+  def changedDefinitionsImpl(using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    val int = TypeRepr.of[Int]
+    val f = Symbol.newMethod(Symbol.spliceOwner, "f", MethodType(Nil)(_ => Nil, _ => int))
+    val v = Symbol.newVal(f, "v", int, Flags.EmptyFlags, Symbol.noSymbol)
+    val g = Symbol.newMethod(f, "g", MethodType(List("p"))(_ => List(int), _ => int))
+    val value = ValDef(v, Some('{ val x = 20; x + 1 }.asTerm.changeOwner(v))).changeOwner(f)
+    val method = DefDef(g, ps => Some('{ ${ ps.head.head.asInstanceOf[Term].asExprOf[Int] } + 5 }.asTerm)).changeOwner(f)
+    val result = '{ ${ Ref(v).asExprOf[Int] } * 2 + ${ Apply(Ref(g), List(Ref(v))).asExprOf[Int] } }
+    val fd = DefDef(f, _ => Some(Block(List(value, method), result.asTerm)))
+    Block(List(fd), Apply(Ref(f), Nil)).asExprOf[Int]

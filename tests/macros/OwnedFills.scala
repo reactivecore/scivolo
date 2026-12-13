@@ -23,3 +23,5 @@ inline def default[T]: T = summonInline[Default[T]].value
   })
   println(sharedArg(shared))
   println(changedSymbols)
+  println(changedDefinitions)
+  println(filledDefinitions { val i = 4; i + 1 })

@@ -145,8 +145,8 @@ impl VmMacros<'_> {
             _ if let Some(what) = unsupported => {
                 Err(refused(&format!("a macro implementation the VM cannot run: {what}")))
             }
-            _ if host.reported.iter().any(|r| r.0 == Level::Error) => {
-                Err(MacroError::Reported(std::mem::take(&mut host.reported)))
+            (result, None) if host.reported.iter().any(|r| r.0 == Level::Error) => {
+                Err(MacroError::Reported(std::mem::take(&mut host.reported), result.is_err()))
             }
             (Ok(mut results), None) => {
                 if results.is_empty() {

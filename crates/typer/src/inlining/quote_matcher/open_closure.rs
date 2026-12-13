@@ -3,9 +3,8 @@
 //! The closure a higher-order hole's open term is made (dotty's `MatchResult.toExpr` of an
 //! `OpenTree`), polymorphic over the type parameters the hole captures.
 
+use super::super::Reflect;
 use super::super::quote_owners::reown;
-use super::super::reflect_beta::NoHost;
-use super::super::{Inlining, Reflect};
 use super::Captured;
 use crate::tpd::TreeTypeMap;
 use crate::tpd::{TNodeId, Tree as T};
@@ -13,7 +12,6 @@ use crate::typer::Refusal;
 use names::nme;
 use rustc_hash::FxHashMap;
 use syntax::ast::TName;
-use syntax::names::FreshNames;
 use tasty::tags::SYNTHETIC;
 use tasty::{ANY, Flags, Kind, NOTHING, Symbol, SymbolId, Type, TypeId};
 
@@ -26,7 +24,6 @@ impl Reflect<'_> {
         owner: SymbolId,
         t: TNodeId,
         (params, tparams): (&[Captured], &[SymbolId]),
-        fills: &[(TNodeId, Option<TNodeId>)],
     ) -> Result<TNodeId, Refusal> {
         let span = self.tpd.span(t);
         let symbol = |name: &str, kind, owner| Symbol {
@@ -89,7 +86,8 @@ impl Reflect<'_> {
             false => self.poly_function(&type_params, info),
         };
         self.u.set_info(anonfun, info);
-        let body = self.copied(t, syms, fills)?;
+        let mut m = TreeTypeMap { syms, ..TreeTypeMap::default() };
+        let (body, _) = self.copying(|i| i.copy(&mut m, t, &mut |_, _, _| None))?;
         reown(self.tpd, self.u, body, anonfun);
         self.applies_through(body, &methods)?;
         let tpt = self.type_tree(result);
@@ -130,46 +128,5 @@ impl Reflect<'_> {
         let parent = self.u.class_ref(crate::defn::POLY_FUNCTION);
         let apply = self.u.intern_name(nme::APPLY);
         (info, self.u.intern_type(Type::Refined(parent, apply, info)))
-    }
-
-    /// A copy of `t` with the references to the symbols of `syms` replaced by references to
-    /// those they map to, its hole placeholders of `fills` by copies of their fills.
-    fn copied(
-        &mut self,
-        t: TNodeId,
-        syms: FxHashMap<SymbolId, SymbolId>,
-        fills: &[(TNodeId, Option<TNodeId>)],
-    ) -> Result<TNodeId, Refusal> {
-        let mut fresh = FreshNames::default();
-        let mut host = NoHost::default();
-        let mut i =
-            Inlining::new((&mut *self.u, &mut *self.tpd), (&mut *self.names, &mut fresh), &mut host, false);
-        let mut m = TreeTypeMap { syms, ..TreeTypeMap::default() };
-        let mut failed = None;
-        let copy = i.copy(&mut m, t, &mut |i, m, t| hole_copy(fills, &mut failed, i, m, t));
-        let copy = copy.map_err(|e| e.refusal)?;
-        failed.map_or(Ok(copy), Err)
-    }
-}
-
-/// The copy of `t` if a hole placeholder of `fills`: of its fill through `m`, else `t` itself;
-/// why copying the fill failed in `failed`.
-fn hole_copy(
-    fills: &[(TNodeId, Option<TNodeId>)],
-    failed: &mut Option<Refusal>,
-    i: &mut Inlining<'_>,
-    m: &TreeTypeMap,
-    t: TNodeId,
-) -> Option<TNodeId> {
-    let &(_, fill) = fills.iter().find(|&&(h, _)| h == t)?;
-    let Some(fill) = fill else { return Some(t) };
-    let mut m = m.clone();
-    let copy = i.copy(&mut m, fill, &mut |i, m, t| hole_copy(fills, failed, i, m, t));
-    match copy {
-        Ok(copy) => Some(copy),
-        Err(e) => {
-            *failed = failed.or(Some(e.refusal));
-            Some(t)
-        }
     }
 }

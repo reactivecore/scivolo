@@ -57,10 +57,13 @@ impl Host {
         self.made.args.defined.as_ref().is_some_and(|d| d.contains(&s))
     }
 
-    /// Owner `o` of `s` as dotty's `Splicer` changes it: the macro owner if `s` is defined in an
-    /// argument of the macro and `o` is not.
+    /// Finds owner `o` of `s` as dotty's macros see it: the macro owner if `s` is an outermost
+    /// definition of an argument of the macro (dotty's `Splicer` changes its owner) or of a quote
+    /// or tree the macro made.
     pub fn spliced_owner(&mut self, s: SymbolId, o: SymbolId) -> SymbolId {
-        if self.in_args(s) && !self.in_args(o) { self.macro_owner() } else { o }
+        let made = s.0 >= self.first_made.0 && o == self.owner && !self.annotating;
+        let outermost = made || self.in_args(s) && !self.in_args(o);
+        if outermost && self.made.macro_owner != Some(s) { self.macro_owner() } else { o }
     }
 
     /// The definition of `s` made from its symbol, without right-hand sides (dotty's

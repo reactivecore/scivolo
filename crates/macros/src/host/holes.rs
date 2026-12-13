@@ -1,3 +1,5 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/quoted/PickledQuotes.scala
 //! The holes of the macro's quotes: those implicit searches run in, and their fillings.
 
 use super::{Expr, Host, Unpickled};
@@ -7,25 +9,52 @@ use typer::inlining::{Filling, Fillings};
 use typer::tpd::TNodeId;
 
 impl Host {
-    /// The fillings of the holes of all quotes and the types of their spliced type symbols; a
-    /// tree that is no quote takes its hole's span, but for an implicit argument of `found`.
-    pub fn fillings(&self, found: &[TNodeId]) -> Fillings {
-        let filling = |e: u32| {
-            let tree = self.tree(e).ok()?;
-            let quoted = matches!(self.exprs.get(e as usize), Some(Expr::Quote(_)));
-            Some(Filling { tree, at_hole: !quoted && !found.contains(&tree) })
-        };
-        let quotes = self.exprs.iter().filter_map(|e| if let Expr::Quote(q) = e { Some(q) } else { None });
-        let holes = quotes.flat_map(|q| &q.holes).map(|h| (h.placeholder, h.filled.and_then(filling)));
-        Fillings { holes: holes.collect(), spliced: self.spliced_types().into_iter().collect() }
+    /// Finds the tree of expression `expr` as `quotes.reflect` sees it: a quote's holes are
+    /// replaced by copies of their fillings, made when the macro first looks at it (dotty's
+    /// `PickledQuotes.spliceTerms`, which fills them when the quote is unpickled). Refuses a
+    /// quote with an open hole.
+    pub fn seen_tree(&mut self, expr: u32) -> Fallible<TNodeId> {
+        if let Some(Expr::Quote(q)) = self.exprs.get(expr as usize)
+            && !q.seen
+            && !q.holes.is_empty()
+        {
+            let root = q.root;
+            let fillings = self.fillings(expr);
+            let (filled, copies) = self.reflect().fill_holes(root, &fillings)?;
+            self.note_copies(copies);
+            if let Some(Expr::Quote(q)) = self.exprs.get_mut(expr as usize) {
+                (q.root, q.seen) = (filled, true);
+            }
+        }
+        self.tree(expr)
     }
 
-    /// Adds copy `tree` of expression `original`, whose holes it has no more: a quote if
-    /// `original` is one.
+    /// Lists the fillings of the holes of quote `expr` and of the quotes filling them; a tree
+    /// that is no quote takes its hole's span, but for an implicit argument the typer found.
+    fn fillings(&self, expr: u32) -> Fillings {
+        let found = self.found_arguments();
+        let (mut fillings, mut todo) = (Fillings::default(), vec![expr]);
+        while let Some(e) = todo.pop() {
+            let Some(Expr::Quote(q)) = self.exprs.get(e as usize) else { continue };
+            for h in &q.holes {
+                let filling = h.filled.and_then(|e| {
+                    let tree = self.tree(e).ok()?;
+                    let quoted = matches!(self.exprs.get(e as usize), Some(Expr::Quote(_)));
+                    Some(Filling { tree, at_hole: !quoted && !found.contains(&tree) })
+                });
+                if fillings.insert(h.placeholder, filling).is_none() {
+                    todo.extend(h.filled);
+                }
+            }
+        }
+        fillings
+    }
+
+    /// Adds copy `tree` of expression `original`: a quote if `original` is one.
     pub fn add_copy(&mut self, original: u32, tree: TNodeId) -> u32 {
         match self.exprs.get(original as usize) {
             Some(Expr::Quote(_)) => {
-                let quote = Unpickled { root: tree, spliced: Vec::new(), holes: Vec::new() };
+                let quote = Unpickled { root: tree, spliced: Vec::new(), holes: Vec::new(), seen: true };
                 self.exprs.push(Expr::Quote(quote));
                 self.exprs.len() as u32 - 1
             }

@@ -10,19 +10,17 @@ use typer::inlining::{Answer, Copies};
 use typer::tpd::TNodeId;
 
 impl Host {
-    /// `Tree.changeOwner(owner)` of `e`: the number of a copy of it with its holes filled, its
-    /// outermost definitions owned by `owner`, `e` left as it is (dotty's `changeNonLocalOwners`).
+    /// `Tree.changeOwner(owner)` of `e`: the number of a copy of it, its outermost definitions
+    /// owned by `owner`, `e` left as it is (dotty's `changeNonLocalOwners`).
     pub fn change_owner(&mut self, e: Expr, owner: SymbolId) -> Fallible<i32> {
-        let found = self.found_arguments();
-        let fillings = self.fillings(&found);
-        let (copy, copies) = self.reflect().change_owner(e.tree, owner, fillings)?;
+        let (copy, copies) = self.reflect().change_owner(e.tree, owner)?;
         self.note_copies(copies);
         Ok(self.add_copy(e.number as u32, copy) as i32)
     }
 
     /// Gives the symbols of `copies` the annotations of their originals, and keeps `copies` for
     /// the typer.
-    fn note_copies(&mut self, copies: Copies) {
+    pub fn note_copies(&mut self, copies: Copies) {
         for annotations in [&mut self.typer.annotations, &mut self.made.annotations] {
             for (s, copy) in &copies.symbols {
                 if let Some(annots) = annotations.get(s).cloned() {

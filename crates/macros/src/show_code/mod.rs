@@ -1,7 +1,7 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/scala/quoted/runtime/impl/printers/SourceCode.scala
 //! Trees as `Printer.TreeCode` and `Expr.show` show them (dotty's `SourceCode.printTree` with
-//! full names), the holes of quotes filled.
+//! full names).
 
 mod blocks;
 mod cases;
@@ -49,7 +49,6 @@ pub enum TreePrinter {
 impl Host {
     /// Shows tree `t` as `printer` does.
     pub fn show_code(&mut self, t: TNodeId, printer: TreePrinter) -> Fallible<Printed> {
-        let fills = self.hole_fills().into_iter().filter_map(|(h, f)| Some((h, f?))).collect();
         let spliced = self.spliced_types();
         let mut p = Code {
             h: self,
@@ -59,7 +58,6 @@ impl Host {
             indent: 0,
             names: HashMap::new(),
             index: HashMap::new(),
-            fills,
             spliced,
         };
         match printer {
@@ -80,27 +78,17 @@ struct Code<'h> {
     /// The names local symbols print as, unique within the tree.
     names: HashMap<SymbolId, String>,
     index: HashMap<String, u32>,
-    /// The trees filling the quotes' hole placeholders.
-    fills: HashMap<TNodeId, TNodeId>,
     /// The spliced type symbols of the quotes with the types they stand for.
     spliced: Vec<(SymbolId, TypeId)>,
 }
 
 impl Code<'_> {
-    /// `t`, or the tree filling it if it is a hole placeholder.
-    fn r(&self, mut t: TNodeId) -> TNodeId {
-        while let Some(&f) = self.fills.get(&t) {
-            t = f;
-        }
-        t
-    }
-
     fn tree_of(&self, t: TNodeId) -> T {
-        self.h.tpd.tree(self.r(t)).clone()
+        self.h.tpd.tree(t).clone()
     }
 
     fn items(&self, l: typer::tpd::List) -> Vec<TNodeId> {
-        self.h.tpd.items(l).iter().map(|&t| self.r(t)).collect()
+        self.h.tpd.items(l).to_vec()
     }
 
     fn name(&self, n: syntax::ast::TName) -> String {
@@ -139,7 +127,6 @@ impl Code<'_> {
     }
 
     fn tree(&mut self, t: TNodeId) -> Shown {
-        let t = self.r(t);
         if self.is_type_tree(t) {
             return self.type_tree(t);
         }

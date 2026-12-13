@@ -32,6 +32,9 @@ struct Unpickled {
     root: TNodeId,
     spliced: Vec<(SymbolId, TypeId)>,
     holes: Vec<Hole>,
+    /// Whether the macro looked at it: `root` has no holes then (`Host::seen_tree`), but the
+    /// annotations of its definitions may.
+    seen: bool,
 }
 
 enum Expr {
@@ -48,6 +51,8 @@ pub struct Host {
     pub names: Names,
     /// The owner of the splice expanded.
     pub owner: SymbolId,
+    /// The first symbol defined while the macro runs.
+    pub first_made: SymbolId,
     /// The span of the macro expansion, in `sources`.
     pub expansion: Span,
     pub sources: Vec<SourceFile>,
@@ -96,6 +101,7 @@ impl Host {
         (expansion, sources, settings): (Span, Vec<SourceFile>, Settings),
     ) -> Host {
         Host {
+            first_made: u.next_symbol(),
             u: std::mem::replace(u, Universe::empty()),
             tpd: std::mem::take(tpd),
             names: std::mem::take(names),
@@ -145,7 +151,8 @@ impl Host {
         }
     }
 
-    /// The tree of expression `expr`, a quote's with its holes open.
+    /// Gets the tree of expression `expr`, a quote's with the placeholders of its holes until the
+    /// macro looks at it (`seen_tree`).
     pub fn tree(&self, expr: u32) -> Fallible<TNodeId> {
         match self.exprs.get(expr as usize).ok_or(Refusal::internal("an Expr the frontend did not make"))? {
             Expr::Tree(t) | Expr::Quote(Unpickled { root: t, .. }) => Ok(*t),
@@ -160,15 +167,6 @@ impl Host {
             Some(Expr::Quote(q)) if q.holes.is_empty() => Some(QuotePattern::of(q.root, &q.spliced)),
             _ => None,
         }
-    }
-
-    /// The hole placeholders of the quotes with the trees that fill them, if filled.
-    pub fn hole_fills(&self) -> Vec<(TNodeId, Option<TNodeId>)> {
-        let holes = self.exprs.iter().flat_map(|e| match e {
-            Expr::Quote(q) => q.holes.as_slice(),
-            Expr::Tree(_) => &[],
-        });
-        holes.map(|h| (h.placeholder, h.filled.and_then(|e| self.tree(e).ok()))).collect()
     }
 
     /// The spliced type symbols of the quotes with the types they stand for.
