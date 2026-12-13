@@ -38,7 +38,7 @@ impl Host {
         Ok(self.package_paths.get(&t).copied().unwrap_or(t))
     }
 
-    /// Type `id` as `<:<` and `=:=` compare it: as `type_of`, and a type reference to a package as
+    /// Finds type `id` as `<:<` and `=:=` compare it: as `type_of`, and a type reference to a package as
     /// the package's path.
     pub fn compared_type_of(&self, id: u32) -> Fallible<TypeId> {
         match self.package_types.contains_key(&id) {
@@ -59,7 +59,7 @@ impl Host {
         self.numbered(id)
     }
 
-    /// Type `id` as the host numbered it, a package's path for each of its types numbered apart.
+    /// Finds type `id` as the host numbered it, a package's path for each of its types numbered apart.
     pub fn numbered(&self, id: u32) -> Fallible<TypeId> {
         self.types.get(id as usize).copied().ok_or(Refusal::internal("a Type the frontend did not make"))
     }

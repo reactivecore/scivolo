@@ -126,7 +126,7 @@ impl Host {
         }
     }
 
-    /// `Symbol.typeRef` of `s`, refused for a term but a package value.
+    /// Numbers `Symbol.typeRef` of `s`, refused for a term but a package value.
     pub fn symbol_type_ref(&mut self, s: Seen) -> Fallible<i32> {
         match self.u.symbol(s.sym).kind {
             Kind::Package if s.package_value => Ok(self.package_type_number(s.sym, Form::ValueTypeRef)),
@@ -139,13 +139,13 @@ impl Host {
         }
     }
 
-    /// `TypeRepr.termSymbol` of `t`: a package's value for a reference to a package.
+    /// Finds `TypeRepr.termSymbol` of `t`: a package's value for a reference to a package.
     pub fn seen_term_symbol(&mut self, t: TypeId) -> Fallible<Option<Seen>> {
         let sym = self.term_symbol(t)?;
         Ok(sym.map(|sym| Seen { sym, package_value: self.u.symbol(sym).kind == Kind::Package }))
     }
 
-    /// `Ref(s)`, of a package's value an identifier; refused for a package class, which dotty
+    /// Makes `Ref(s)`, of a package's value an identifier; refused for a package class, which dotty
     /// asserts is none.
     pub fn seen_ref(&mut self, s: Seen) -> Fallible<TNodeId> {
         if !s.package_value {
@@ -158,7 +158,7 @@ impl Host {
         Ok(t)
     }
 
-    /// `This(s)`, refused for a package's value, which dotty casts to a class.
+    /// Makes `This(s)`, refused for a package's value, which dotty casts to a class.
     pub fn seen_this(&mut self, s: Seen) -> Fallible<TNodeId> {
         if s.package_value || self.u.symbol(s.sym).kind != Kind::Package {
             return self.this(s.sym);
@@ -170,7 +170,7 @@ impl Host {
         Ok(self.tpd.node(T::This { qual }, at, Some(tpe), Some(s.sym)))
     }
 
-    /// `Term.tpe` of `t`, numbered.
+    /// Numbers `Term.tpe` of `t`.
     pub fn tpe_number(&mut self, t: TNodeId) -> Fallible<i32> {
         match self.tpd.sym(t).filter(|_| self.package_refs.contains(&t)) {
             Some(p) => Ok(self.package_type_number(p, Form::Ref)),
