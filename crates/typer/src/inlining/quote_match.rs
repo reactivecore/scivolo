@@ -17,61 +17,18 @@ const TOO_DEEP: Refusal = Refusal::gap(CHECKS_TOO_DEEP);
 /// Each of `binds` with whether it occurs in `t` only contravariantly, so is approximated from
 /// above (dotty's `InlineReducer.getTypeBindsMap`).
 pub fn bind_variances(u: &mut Universe, t: TypeId, binds: &[SymbolId]) -> Vec<(SymbolId, bool)> {
-    let mut found: FxHashMap<SymbolId, i8> = FxHashMap::default();
-    collect_variances(u, t, 1, binds, &mut found, 0);
-    binds.iter().map(|&s| (s, found.get(&s) == Some(&-1))).collect()
+    let mut found = FxHashMap::default();
+    collect_variances(u, t, 1, &mut found);
+    binds.iter().map(|&s| (s, found.get(&s) == Some(&true))).collect()
 }
 
-fn collect_variances(
-    u: &mut Universe,
-    t: TypeId,
-    v: i8,
-    binds: &[SymbolId],
-    found: &mut FxHashMap<SymbolId, i8>,
-    depth: u32,
-) {
-    if depth > 32 {
-        return;
+/// Records in `found` whether each local symbol that occurs in `t`, at variance `v`, does so only
+/// contravariantly.
+fn collect_variances(u: &mut Universe, t: TypeId, v: i8, found: &mut FxHashMap<SymbolId, bool>) {
+    if let Type::Sym(None, s) = *u.ty(t) {
+        *found.entry(s).or_insert(true) &= v < 0;
     }
-    let mut go = |u: &mut Universe, t, v| collect_variances(u, t, v, binds, found, depth + 1);
-    match *u.ty(t) {
-        Type::Sym(None, s) if binds.contains(&s) => {
-            let entry = found.entry(s).or_insert(v);
-            if *entry != v {
-                *entry = 0;
-            }
-        }
-        Type::Applied(tycon, args) => {
-            let variances = match u.sym_of(tycon) {
-                Some(c) => u.variances(c),
-                None => Vec::new(),
-            };
-            for i in 0..u.types_of(args).len() {
-                let a = u.types_of(args)[i];
-                go(u, a, v * variances.get(i).copied().unwrap_or(0));
-            }
-            go(u, tycon, v);
-        }
-        Type::And(a, b) | Type::Or(a, b, _) => {
-            go(u, a, v);
-            go(u, b, v);
-        }
-        Type::Bounds(lo, hi) => {
-            go(u, lo, -v);
-            go(u, hi, v);
-        }
-        _ => {
-            let mut parts = Vec::new();
-            u.for_each_part(t, &mut |u, part| {
-                if matches!(u.sym_ref(part), Some((None, s)) if binds.contains(&s)) {
-                    parts.push(part);
-                }
-            });
-            for p in parts.into_iter().filter(|&p| p != t) {
-                go(u, p, 0);
-            }
-        }
-    }
+    u.fold_over(t, v, &mut |u, part, v| collect_variances(u, part, v, found));
 }
 
 /// The types bindings `binds` stand for if `scrutinee` conforms to `pattern`, which refers to

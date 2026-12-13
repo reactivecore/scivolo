@@ -4,7 +4,8 @@
 //! `into[T]` again in its method's type (dotty's `suppressInto` and `revealInto`).
 
 use crate::typer::Typer;
-use tasty::{SymbolId, Type, TypeId};
+use tasty::approx::{self, Approx};
+use tasty::{SymbolId, Type, TypeId, Universe};
 
 /// Limits the aliases one `suppress_into` or `reveal_into` expands, so that cyclic aliases
 /// (`type T = Option[T]` through objects) stay unexpanded for the cycle check to report.
@@ -15,7 +16,7 @@ impl Typer<'_> {
     pub fn suppress_into(&mut self, t: TypeId) -> TypeId {
         let Some((into, silent)) = self.conversion_into() else { return t };
         let mut budget = MAX_ALIAS_EXPANSIONS;
-        self.map_into(t, 1, &mut budget, &mut |u, t| match u.applied(t).map(|(c, a)| (c, a.to_vec())) {
+        map_into(self.u, t, 1, &mut budget, &mut |u, t| match u.applied(t).map(|(c, a)| (c, a.to_vec())) {
             Some((c, args)) if args.len() == 1 && u.referenced(c) == Some(into) => {
                 let annot = crate::defn::type_ref(u, silent);
                 Some(u.intern_type(Type::Annotated(args[0], annot)))
@@ -31,7 +32,7 @@ impl Typer<'_> {
         let module = crate::defn::type_ref(self.u, module);
         let tycon = self.u.intern_type(Type::Sym(Some(module), into));
         let mut budget = MAX_ALIAS_EXPANSIONS;
-        self.map_into(t, 1, &mut budget, &mut |u, t| match u.annotated(t) {
+        map_into(self.u, t, 1, &mut budget, &mut |u, t| match u.annotated(t) {
             Some((arg, a)) if u.class_symbol(a) == Some(silent) => Some(u.intern_applied(tycon, &[arg])),
             _ => None,
         })
@@ -42,72 +43,46 @@ impl Typer<'_> {
         let into = self.resolve_full_name("scala.Conversion$.into", true)?;
         Some((into, self.resolve_full_name("scala.annotation.internal.$into", true)?))
     }
+}
 
-    /// `t` with `f` applied to its parts of non-negative variance, `t`'s being `v`; a non-opaque
-    /// alias is replaced by its mapped right-hand side if that changes (dotty's
-    /// `FollowAliasesMap`), while `budget` aliases remain to expand.
-    fn map_into(
-        &mut self,
-        t: TypeId,
-        v: i8,
-        budget: &mut u32,
-        f: &mut impl FnMut(&mut tasty::Universe, TypeId) -> Option<TypeId>,
-    ) -> TypeId {
-        if v < 0 {
+/// Maps `t`, at variance `v`, by applying `f` to its parts of non-negative variance; a match type
+/// is kept, a non-opaque alias replaced by its mapped right-hand side if that changes (dotty's
+/// `FollowAliasesMap`), while `budget` aliases remain to expand.
+fn map_into(
+    u: &mut Universe,
+    t: TypeId,
+    v: i8,
+    budget: &mut u32,
+    f: &mut dyn FnMut(&mut Universe, TypeId) -> Option<TypeId>,
+) -> TypeId {
+    if v >= 0
+        && let Some(mapped) = f(u, t)
+    {
+        return mapped;
+    }
+    if matches!(u.ty(t), Type::Match { .. }) {
+        return t;
+    }
+    let dealiased = if *budget > 0 { dealias_keep_annots(u, t) } else { t };
+    if dealiased != t {
+        *budget -= 1;
+        let mapped = map_into(u, dealiased, v, budget, f);
+        return if mapped != dealiased { mapped } else { t };
+    }
+    approx::map_over(u, t, v, &mut |u, part, v| Approx::Exact(map_into(u, part, v, budget, f))).hi()
+}
+
+/// `t` with its non-opaque aliases followed, keeping annotations (dotty's
+/// `dealiasKeepAnnotsAndOpaques`).
+fn dealias_keep_annots(u: &mut Universe, mut t: TypeId) -> TypeId {
+    for _ in 0..tasty::MAX_STEPS {
+        if u.annotated(t).is_some() {
             return t;
         }
-        if let Some(mapped) = f(self.u, t) {
-            return mapped;
-        }
-        let dealiased = if *budget > 0 { self.dealias_keep_annots(t) } else { t };
-        if dealiased != t {
-            *budget -= 1;
-            let mapped = self.map_into(dealiased, v, budget, f);
-            return if mapped != dealiased { mapped } else { t };
-        }
-        match *self.u.ty(t) {
-            Type::Or(a, b, soft) => {
-                let (a, b) = (self.map_into(a, v, budget, f), self.map_into(b, v, budget, f));
-                self.u.intern_type(Type::Or(a, b, soft))
-            }
-            Type::And(a, b) => {
-                let (a, b) = (self.map_into(a, v, budget, f), self.map_into(b, v, budget, f));
-                self.u.intern_type(Type::And(a, b))
-            }
-            Type::ByName(r) => {
-                let r = self.map_into(r, v, budget, f);
-                self.u.intern_type(Type::ByName(r))
-            }
-            Type::Annotated(r, a) => {
-                let r = self.map_into(r, v, budget, f);
-                self.u.intern_type(Type::Annotated(r, a))
-            }
-            Type::Applied(c, args) => {
-                let variances = self.variance_ops().tycon_variances(c);
-                let args: Vec<_> = (0..self.u.types_of(args).len())
-                    .map(|i| {
-                        let a = self.u.types_of(args)[i];
-                        self.map_into(a, v * variances.get(i).copied().unwrap_or(0), budget, f)
-                    })
-                    .collect();
-                self.u.intern_applied(c, &args)
-            }
-            _ => t,
+        match u.dealias_step(t) {
+            next if next == t => return t,
+            next => t = next,
         }
     }
-
-    /// `t` with its non-opaque aliases followed, keeping annotations (dotty's
-    /// `dealiasKeepAnnotsAndOpaques`).
-    fn dealias_keep_annots(&mut self, mut t: TypeId) -> TypeId {
-        for _ in 0..tasty::MAX_STEPS {
-            if self.u.annotated(t).is_some() {
-                return t;
-            }
-            match self.u.dealias_step(t) {
-                next if next == t => return t,
-                next => t = next,
-            }
-        }
-        t
-    }
+    t
 }

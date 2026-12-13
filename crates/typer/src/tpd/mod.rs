@@ -34,6 +34,7 @@ pub use walk::{Leave, Visit, Walk, traverse, traverse_up};
 use crate::typer::Refusal;
 use rustc_hash::FxHashMap;
 use syntax::ast::Span;
+use syntax::source::Offset;
 use tasty::{SymbolId, TypeId};
 
 /// The spare room `Tpd::shrink` keeps: one part in this many of the length.
@@ -66,9 +67,6 @@ pub struct Tpd {
     inlined_copies: inlined_copies::InlinedCopies,
     copies: FxHashMap<TNodeId, TNodeId>,
     read_from: FxHashMap<TNodeId, SymbolId>,
-    /// The annotation tree of each annotated type an annotated expression `e: @a(args)` gave;
-    /// `None` for one that several trees gave.
-    type_annotations: FxHashMap<TypeId, Option<TNodeId>>,
     /// The annotation tree of each type tree an annotated expression gave.
     tpt_annotations: FxHashMap<TNodeId, TNodeId>,
     /// The span of the annotation of each type tree whose annotated type has no annotation tree.
@@ -78,8 +76,12 @@ pub struct Tpd {
     /// For each extractor pattern against a tuple, which of its patterns' type trees gave the
     /// tuple's element types.
     selector_patterns: FxHashMap<TNodeId, Vec<bool>>,
-    /// Each annotation tree of a library's annotated type read, or why it was not.
-    library_annotations: FxHashMap<tasty::AnnotationTree, Result<TNodeId, Refusal>>,
+    /// The typed tree of each annotation tree an annotated type holds, or why a library's was not
+    /// read.
+    held_annotations: FxHashMap<tasty::AnnotationTree, Result<TNodeId, Refusal>>,
+    /// The annotation tree held by the types each annotation of the source gives, by its start, its
+    /// end and its class type.
+    source_annotations: FxHashMap<(Offset, Offset, TypeId), tasty::AnnotationTree>,
     /// How many trees of `spanless_type_tree` wait for a span.
     spanless: usize,
 }
@@ -234,30 +236,21 @@ impl Tpd {
         self.quote_annotations.get(&sym).map(Vec::as_slice)
     }
 
-    /// Records `annot` as the annotation tree of annotated type `annotated` and of type tree `tpt`.
-    pub fn set_type_annotation(&mut self, annotated: TypeId, annot: TNodeId, tpt: TNodeId) {
+    /// Records `annot` as the annotation tree of type tree `tpt`.
+    pub fn set_tpt_annotation(&mut self, tpt: TNodeId, annot: TNodeId) {
         self.tpt_annotations.insert(tpt, annot);
-        let tree = self.type_annotations.entry(annotated).or_insert(Some(annot));
-        if *tree != Some(annot) {
-            *tree = None;
-        }
     }
 
-    /// The annotation tree of annotated type `annotated`: `Some(None)` if several annotated
-    /// expressions gave it, `None` if none did.
-    pub fn type_annotation(&self, annotated: TypeId) -> Option<Option<TNodeId>> {
-        self.type_annotations.get(&annotated).copied()
+    /// Records `read`, the typed tree of annotation tree `tree` an annotated type holds, typed from
+    /// source or read from a library, or why it was not read.
+    pub fn set_held_annotation(&mut self, tree: tasty::AnnotationTree, read: Result<TNodeId, Refusal>) {
+        self.held_annotations.insert(tree, read);
     }
 
-    /// Records `read`, annotation tree `tree` of a library's annotated type read into a typed tree
-    /// or why it was not.
-    pub fn set_library_annotation(&mut self, tree: tasty::AnnotationTree, read: Result<TNodeId, Refusal>) {
-        self.library_annotations.insert(tree, read);
-    }
-
-    /// Annotation tree `tree` of a library's annotated type as read, `None` if not read yet.
-    pub fn library_annotation(&self, tree: tasty::AnnotationTree) -> Option<Result<TNodeId, Refusal>> {
-        self.library_annotations.get(&tree).copied()
+    /// The typed tree of annotation tree `tree` an annotated type holds, `None` for a library's not
+    /// read yet.
+    pub fn held_annotation(&self, tree: tasty::AnnotationTree) -> Option<Result<TNodeId, Refusal>> {
+        self.held_annotations.get(&tree).copied()
     }
 
     /// The annotation tree of the type of type tree `tpt`, if an annotated expression gave it.

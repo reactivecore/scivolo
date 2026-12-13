@@ -104,6 +104,14 @@ pub fn deskolemized(u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
             let (a, b) = (deskolemized(u, a, v)?, deskolemized(u, b, v)?);
             u.intern_type(Type::Or(a, b, soft))
         }
+        Type::Bounds(lo, hi) => {
+            let (lo, hi) = (deskolemized(u, lo, -v)?, deskolemized(u, hi, v)?);
+            u.intern_type(Type::Bounds(lo, hi))
+        }
+        Type::Flexible(a) => {
+            let a = deskolemized(u, a, v)?;
+            u.flexible(a)
+        }
         _ => return None,
     })
 }
@@ -143,8 +151,9 @@ fn applied_deskolemized(u: &mut Universe, tycon: TypeId, args: TypeList, v: i8) 
     let mut ranged = false;
     for i in 0..n {
         let a = u.types_of(args)[i];
-        let m = deskolemized(u, a, variances.get(i).copied().unwrap_or(0) * v)?;
-        ranged |= m != a && matches!(u.ty(m), Type::Bounds(..));
+        let at = u.arg_variance(a, variances.get(i).copied().unwrap_or(0), v);
+        let m = deskolemized(u, a, at)?;
+        ranged |= u.bounds(a).is_none() && matches!(u.ty(m), Type::Bounds(..));
         mapped.push(m);
     }
 

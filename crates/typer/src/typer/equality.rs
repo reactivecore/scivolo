@@ -182,9 +182,9 @@ impl Typer<'_> {
                 self.lifted(widened, depth)
             }
             Type::Refined(parent, ..) => self.lifted(parent, depth),
-            Type::Annotated(inner, annot) => {
+            Type::Annotated(inner, _) => {
                 let inner = self.lifted(inner, depth);
-                self.u.intern_type(Type::Annotated(inner, annot))
+                self.u.derived_annotated(t, inner)
             }
             Type::Applied(tycon, args) => {
                 let variances = self.u.class_symbol(tycon).map(|c| self.u.variances(c)).unwrap_or_default();

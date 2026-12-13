@@ -4,7 +4,6 @@
 //! dotty's `TreePickler` and `PositionPickler` over typed trees, for the TASTy of quotes.
 
 mod annotated;
-mod annotation_origins;
 mod applies;
 mod capture_refs;
 mod cases;
@@ -13,11 +12,9 @@ mod comments;
 mod constructor_params;
 mod context_results;
 mod defs;
-mod dropped_annotations;
+mod held_annotations;
 mod inferred_captures;
 mod kept_annotations;
-mod library_annotations;
-mod member_tpts;
 mod names;
 mod native_interop;
 mod packages;
@@ -28,7 +25,6 @@ mod refs;
 mod repeated_accessor_params;
 mod retaining;
 mod selects;
-mod setter_params;
 mod sharing;
 mod signed_names;
 mod super_accessor_defs;
@@ -136,9 +132,6 @@ pub struct TreePickler<'a> {
     /// The span of each super accessor's definition, its call's point, and the point of its
     /// member's definition if pickled.
     accessor_spans: FxHashMap<SymbolId, (Span, Span)>,
-    /// The trees of each term parameter and of the result type of each super accessor's member,
-    /// if defined in the unit.
-    accessor_tpts: FxHashMap<SymbolId, Vec<Vec<TNodeId>>>,
     /// The trees pickled that have no node, by the id they are registered under, their spans, and
     /// the node whose position theirs follows if not the node pickled next.
     synthetic: Vec<(u32, Span, Option<TNodeId>)>,
@@ -148,13 +141,8 @@ pub struct TreePickler<'a> {
     type_tree: Option<TNodeId>,
     annots: Vec<(u32, u32, Span)>,
     /// The type trees of the case patterns, typed patterns and pattern variables enclosing the
-    /// tree pickled now, or of the member of the super accessor pickled now, outermost first.
+    /// tree pickled now, outermost first.
     typed_tpts: Vec<Vec<TNodeId>>,
-    /// The annotated types pickled in the innermost of `typed_tpts`, each with the number of its
-    /// occurrences pickled.
-    tpt_uses: FxHashMap<TypeId, usize>,
-    /// The type trees of the member of the super accessor parameter or result pickled now.
-    member_tpts: Vec<TNodeId>,
     /// The span of the innermost tree with one whose pickling was refused.
     refused_at: Option<Span>,
     /// The definitions enclosing the tree pickled, outermost first.
@@ -167,17 +155,13 @@ pub struct TreePickler<'a> {
     tpt_spans: FxHashMap<TNodeId, Span>,
     /// The `@declared` marks of closure parameter types.
     declared: closure_formals::DeclaredMarks,
-    /// The selector of the match whose case is pickled next, and of the pattern pickled now.
+    /// The selector of the match whose case is pickled next.
     scrutinee: Option<TNodeId>,
-    pattern_selector: Option<TNodeId>,
     /// The annotation trees pickled in types, in order (dotty's `typeAnnots`).
     type_annots: Vec<TNodeId>,
     /// The annotation trees of the type trees that gave the element types of the tuple the
     /// extractor pickled now matches, while its extractor and type are pickled.
     selector_annots: Vec<TNodeId>,
-    root: TNodeId,
-    /// The definitions of `root`, collected at the first inferred type of several annotation trees.
-    origins: Option<annotation_origins::AnnotationOrigins>,
     /// Whether the type keyed has an annotation tree told by the type tree pickled.
     keyed_by_place: bool,
     /// Whether the type keyed has an annotation tree of the pattern type trees enclosing it.
@@ -218,7 +202,7 @@ pub fn pickle_positioned_quote(
             return pickled.map(|(bytes, _)| bytes).map_err(|(_, r)| r);
         };
         let read = crate::unpickle::type_annotation(u, tpd, names, tree);
-        tpd.set_library_annotation(tree, read.map_err(crate::typer::Refusal::gap));
+        tpd.set_held_annotation(tree, read.map_err(crate::typer::Refusal::gap));
     }
 }
 
@@ -292,25 +276,19 @@ fn pickle_trees<'a>(
         accessor_names: FxHashMap::default(),
         accessor_targets: FxHashMap::default(),
         accessor_spans: FxHashMap::default(),
-        accessor_tpts: FxHashMap::default(),
         synthetic: Vec::new(),
         accessors: Vec::new(),
         type_tree: None,
         annots: Vec::new(),
         typed_tpts: Vec::new(),
-        tpt_uses: FxHashMap::default(),
-        member_tpts: Vec::new(),
         open_defs: Vec::new(),
         curried_closures: FxHashSet::default(),
         def_span: Span::NONE,
         tpt_spans: FxHashMap::default(),
         declared: Default::default(),
         scrutinee: None,
-        pattern_selector: None,
         type_annots: Vec::new(),
         selector_annots: Vec::new(),
-        root,
-        origins: None,
         keyed_by_place: false,
         keyed_by_tpt: false,
         tpt_keyed: Vec::new(),
@@ -323,7 +301,7 @@ fn pickle_trees<'a>(
     let pickled = p.tree(root);
     if let Some(tree) = p.unread {
         unread.set(Some(tree));
-        return Err((at(&p), library_annotations::UNREAD_ANNOTATION));
+        return Err((at(&p), held_annotations::UNREAD_ANNOTATION));
     }
     if let Err(refusal) = pickled {
         return Err((at(&p), refusal));

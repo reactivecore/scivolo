@@ -332,6 +332,40 @@ object B { export A.M.k }\n"],
     );
 }
 
+/// The alias `[X] =>> Array[X]` is no member `G[+X]`, `[X] =>> List[X]` is.
+#[test]
+fn refinement_members_conform_by_the_variances_they_declare() {
+    check(
+        &[(
+            "object O { def v: { type G[+X] <: Any } = new { type G[X] = Array[X] } }\n",
+            "does not conform to the required type",
+        )],
+        &["object O {
+  def w: { type G[+X] <: Seq[X] } = new { type G[X] = List[X] }
+  def c: { type G[-X] <: X => Any } = new { type G[-X] = X => Any }
+}\n"],
+    );
+}
+
+/// The refinements of both sides of an intersection conform together to one refinement.
+#[test]
+fn an_intersection_s_refinements_conform_together() {
+    let program = |result: &str| {
+        format!(
+            "trait R {{ type T; def w: AnyRef }}\nobject O {{\n  \
+             def f(x: R {{ type T <: String; def w: List[Any] }} & R {{ type T <: Seq[Int]; def w: Seq[Int] }}): \
+             R {{ {result} }} = x\n}}\n"
+        )
+    };
+    check(
+        &[
+            (&program("type T <: String & List[Int]"), "Required: R{type T <: String & List[Int]}"),
+            (&program("def w: Vector[Any]"), "Required: R{def w: Vector[Any]}"),
+        ],
+        &[&program("type T <: String & Seq[Int]; def w: List[Any] & Seq[Int]")],
+    );
+}
+
 #[test]
 fn pattern_bounds_map_wildcard_arguments_at_the_outer_variance() {
     check(
@@ -5228,6 +5262,21 @@ fn definition_check_errors_are_at_the_member_with_dottys_code() {
         let got = first.offset.expect("a position") as usize;
         assert_eq!(line(got), line(expected), "{text}: {}", first.message);
     }
+}
+
+/// The type of a block that applies an alias to a type member of a local value takes no list of
+/// another element type, where dotty's `Cell[List[?]]` does (docs/upstream-bugs.md, 67).
+#[test]
+fn a_block_s_aliased_invariant_type_stays_sound() {
+    let program = |arg: &str| {
+        format!(
+            "class Cell[A](var a: A)\nobject O {{\n  type Lam[X] = Cell[List[X]]\n  \
+             trait Holder {{ type H; def lam: Lam[H] }}\n  def h: Holder = ???\n  \
+             val a = {{ val x: Holder = h; x.lam }}\n  def f(c: {arg}): Any = ???\n  val r = f(a)\n}}\n"
+        )
+    };
+    let error = "Found:    (O.a : Cell[? >: List[Nothing] <: List[Any]])\nRequired: Cell[List[?]]";
+    check(&[(&program("Cell[List[?]]"), error)], &[&program("Cell[? <: List[Any]]")]);
 }
 
 /// The last line of `DoubleDefinition` follows how the signatures match, an override whose

@@ -795,4 +795,15 @@ pub const PROGRAMS: &[Program] = &[
         "unionjoins",
         "a member both dominating classes of a union's parts declare has the meet of its types",
     ),
+    program(
+        "wildcardvariances",
+        "Test",
+        "function literals, dependent functions and `into` parameters of wildcard arguments take their bounds",
+    ),
+    program("flexibleavoid", "Test", "a block's local class under a Java type avoids to `Object?`"),
+    program("refinementvariances", "Test", "new higher-kinded members of refinements declare variances"),
+    program("annotationtrees", "Test", "annotated types keep the arguments of their own annotation"),
+    program("aliasavoid", "Test", "block types of aliases applied to a local value's type members"),
+    program("refinedunrelated", "Test", "refinements of members by unrelated types give both types"),
+    program("refinedprimitives", "Test", "members refined by other primitive types keep their own value"),
 ];

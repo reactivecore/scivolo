@@ -150,9 +150,9 @@ pub fn ordinal(
             cases.push(l.positioned(case));
         }
         let param = l.copy_ident(args[0]);
-        let annotated = l.u.intern_type(Type::Annotated(l.tpd.tpe(param), unchecked));
+        let annotated = l.tpd.annotated_by(l.u, l.tpd.tpe(param), annot);
         let tpt = l.type_tree(annotated, Span::NONE);
-        l.tpd.set_type_annotation(annotated, annot, tpt);
+        l.tpd.set_tpt_annotation(tpt, annot);
         let selector = l.tpd.node(Tree::Typed { expr: param, tpt }, Span::NONE, Some(annotated), None);
         let cases = l.tpd.list(&cases);
         let m = Tree::Match { selector: Some(selector), cases, kind: MatchKind::Plain };

@@ -2,54 +2,29 @@
 //   compiler/src/dotty/tools/dotc/reporting/messages.scala
 
 use super::Typer;
-use tasty::{Type, TypeId, TypeVars};
+use crate::constraint::Constraint;
+use tasty::approx::{self, Approx};
+use tasty::{TypeId, TypeVars, Universe};
 
 impl Typer<'_> {
     /// Replaces each occurrence of an open type variable in expected type `t` by its upper bound
     /// where it is covariant and by its lower bound where contravariant, as `T => T` is shown as
     /// `Nothing => AnyVal` for `T <: AnyVal` (dotty's `TypeMismatch.reported` map at variance
-    /// -1). In other types than applications, intersections and unions, replaces the variables
-    /// that occur only covariantly in `t` by their upper bounds; keeps the others.
+    /// -1); keeps the invariant ones.
     pub fn vars_by_reported_bounds(&mut self, t: TypeId) -> TypeId {
         let zonked = self.zonk(t);
-        let t = self.reported_bounds(zonked, 1);
-        let variances = self.types().occurrence_variances(t);
-        let constraint = &self.constraint;
-        self.u.map_type(t, &mut |u, part| {
-            let var = u.var(part)?;
-            (variances.get(&var.0) == Some(&1)).then(|| TypeVars::bounds(constraint, var).1)
-        })
+        reported(self.u, &self.constraint, zonked, 1)
     }
+}
 
-    fn reported_bounds(&mut self, t: TypeId, variance: i8) -> TypeId {
-        match *self.u.ty(t) {
-            Type::Var(v) if variance != 0 && self.constraint.is_pending(v) => {
-                let (lo, hi) = TypeVars::bounds(&self.constraint, v);
-                if variance > 0 { hi } else { lo }
-            }
-            Type::Applied(tycon, args) => {
-                let n = self.u.types_of(args).len();
-                let variances = self.u.tycon_variances(tycon, n);
-                let args: Vec<TypeId> = (0..n)
-                    .map(|i| {
-                        let a = self.u.types_of(args)[i];
-                        match self.u.ty(a) {
-                            Type::Bounds(..) => a,
-                            _ => self.reported_bounds(a, variance * variances[i]),
-                        }
-                    })
-                    .collect();
-                self.u.intern_applied(tycon, &args)
-            }
-            Type::And(a, b) => {
-                let (a, b) = (self.reported_bounds(a, variance), self.reported_bounds(b, variance));
-                self.u.intern_type(Type::And(a, b))
-            }
-            Type::Or(a, b, soft) => {
-                let (a, b) = (self.reported_bounds(a, variance), self.reported_bounds(b, variance));
-                self.u.intern_type(Type::Or(a, b, soft))
-            }
-            _ => t,
+/// Maps `t` at variance `v` as `vars_by_reported_bounds` does.
+fn reported(u: &mut Universe, constraint: &Constraint, t: TypeId, v: i8) -> TypeId {
+    if let Some(var) = u.var(t) {
+        if v == 0 || !constraint.is_pending(var) {
+            return t;
         }
+        let (lo, hi) = TypeVars::bounds(constraint, var);
+        return if v > 0 { hi } else { lo };
     }
+    approx::map_over(u, t, v, &mut |u, part, v| Approx::Exact(reported(u, constraint, part, v))).hi()
 }

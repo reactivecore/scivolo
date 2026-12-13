@@ -83,11 +83,9 @@ impl<'a> VarianceCheck<'a> {
         VarianceCheck { tpd, assigned_non_locally, errors: Vec::new(), refused: Vec::new() }
     }
 
-    /// Checks the class and type definitions in tree `t` and its subtrees.
+    /// Checks the class and type definitions in tree `t` and its subtrees, also the refinements
+    /// and type parameters in type trees.
     fn variances_in(&mut self, ops: &mut VarianceOps, t: TNodeId) {
-        if self.tpd.is_type_tree(t) {
-            return;
-        }
         let tpd = self.tpd;
         if let T::TypeDef { rhs, .. } = *tpd.tree(t) {
             match *tpd.tree(rhs) {

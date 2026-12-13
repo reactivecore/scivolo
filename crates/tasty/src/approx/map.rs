@@ -53,16 +53,16 @@ pub fn map_over(u: &mut Universe, t: TypeId, v: i8, m: &mut PartMap<'_>) -> Appr
                 false => u.intern_type(Type::Or(p[0], p[1], soft)),
             })
         }
-        Type::Annotated(x, annot) => unary(u, x, v, m, |x| Type::Annotated(x, annot)),
+        Type::Annotated(x, _) => {
+            let x = m(u, x, v);
+            annotated(u, t, x, v)
+        }
         Type::ByName(x) => unary(u, x, v, m, Type::ByName),
         Type::Rec(b, x) => unary(u, x, v, m, |x| Type::Rec(b, x)),
-        Type::Flexible(x) => match m(u, x, v) {
-            Approx::Exact(x) => Approx::Exact(u.flexible(x)),
-            Approx::Range(lo, hi) => {
-                let lo = u.or_null(lo);
-                super::range(u, Approx::Exact(lo), Approx::Exact(hi), v)
-            }
-        },
+        Type::Flexible(x) => {
+            let x = m(u, x, v);
+            flexible(u, x, v)
+        }
         Type::Method { params, result, .. }
         | Type::Poly { params, result, .. }
         | Type::Lambda { params, result, .. } => {
@@ -92,6 +92,28 @@ pub fn map_over(u: &mut Universe, t: TypeId, v: i8, m: &mut PartMap<'_>) -> Appr
             Approx::Exact(u.intern_type(Type::Wildcard(Some(b))))
         }
         _ => Approx::Exact(t),
+    }
+}
+
+/// Rebuilds annotated type `t` from its parent approximated as `x`, with its annotation and
+/// annotation tree, `Nothing` as it is (dotty's `derivedAnnotatedType`).
+pub fn annotated(u: &mut Universe, t: TypeId, x: Approx, v: i8) -> Approx {
+    if x == Approx::Exact(NOTHING) {
+        return x;
+    }
+    super::derived(u, &[x], &[], v, &mut |u, p| u.derived_annotated(t, p[0]))
+}
+
+/// Rebuilds a flexible type from its underlying type approximated as `x`: flexible again if
+/// exact and not `Nothing`, the range `lo | Null .. hi` if a range (dotty's `derivedFlexibleType`).
+pub fn flexible(u: &mut Universe, x: Approx, v: i8) -> Approx {
+    match x {
+        Approx::Exact(NOTHING) => x,
+        Approx::Exact(x) => Approx::Exact(u.flexible(x)),
+        Approx::Range(lo, hi) => {
+            let lo = u.or_null(lo);
+            super::range(u, Approx::Exact(lo), Approx::Exact(hi), v)
+        }
     }
 }
 

@@ -190,7 +190,6 @@ crates/typer/src/namer/inherited.rs	fn-lines	matching_result
 crates/typer/src/namer/mod.rs	fn-lines	create_symbol
 crates/typer/src/namer/non_cyclic.rs	fn-lines	check_type
 crates/typer/src/namer/value_classes.rs	fn-lines	check_derived_value_class
-crates/typer/src/pickle/annotated.rs	fn-lines	annotated
 crates/typer/src/pickle/mod.rs	fn-lines	pickle_trees
 crates/typer/src/pickle/mod.rs	pub-tuple	pickle_positioned_quote
 crates/typer/src/pickle/mod.rs	pub-tuple	pickle_quote

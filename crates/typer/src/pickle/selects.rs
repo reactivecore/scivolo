@@ -70,8 +70,10 @@ impl TreePickler<'_> {
         let method = sym.filter(|&s| !name.is_type && result_sig(self.u, s).is_some());
         let method = method.filter(|&s| !(self.u.is_constructor(s) && java_annotation(self.u, s)));
         if let Some(s) = method
-            && let Some(info) = self.refined_method(qual, name)
+            && self.refined_method(qual, name).is_some()
         {
+            let pre = self.tpd.tpe(qual);
+            let info = self.u.member_info(pre, s);
             self.byte(SELECT);
             self.refined_signed_name(s, info)?;
             return self.qualifier(id, qual);

@@ -124,7 +124,8 @@ impl Typer<'_> {
 
     /// `Ok` if `refined`, `parent` refined by term member `name`, adds that member, or refines
     /// the member of `parent` it names, one without a target name, with a type it already has or
-    /// one narrowing it, as seen from `parent` or from the `this` of refinement class `class`.
+    /// one that combines with its type (dotty's `infoMeet`), as seen from `parent` or from the
+    /// `this` of refinement class `class`.
     pub fn refines_member(
         &mut self,
         class: SymbolId,

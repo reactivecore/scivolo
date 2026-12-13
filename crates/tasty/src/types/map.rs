@@ -206,13 +206,9 @@ impl Universe {
                 }
                 Type::Or(x, y, soft)
             }
-            Type::Annotated(a, annot) => {
+            Type::Annotated(a, _) => {
                 let mapped = m(self, a);
-                if mapped == a {
-                    return t;
-                }
-                let annotated = self.intern_type(Type::Annotated(mapped, annot));
-                return self.carry_annotation_tree(t, annotated);
+                return self.derived_annotated(t, mapped);
             }
             Type::Flexible(hi) => {
                 let hi = m(self, hi);
