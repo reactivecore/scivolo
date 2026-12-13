@@ -347,6 +347,25 @@ fn refinement_members_conform_by_the_variances_they_declare() {
     );
 }
 
+/// The refinements of both sides of an intersection conform together to one refinement.
+#[test]
+fn an_intersection_s_refinements_conform_together() {
+    let program = |result: &str| {
+        format!(
+            "trait R {{ type T; def w: AnyRef }}\nobject O {{\n  \
+             def f(x: R {{ type T <: String; def w: List[Any] }} & R {{ type T <: Seq[Int]; def w: Seq[Int] }}): \
+             R {{ {result} }} = x\n}}\n"
+        )
+    };
+    check(
+        &[
+            (&program("type T <: String & List[Int]"), "Required: R{type T <: String & List[Int]}"),
+            (&program("def w: Vector[Any]"), "Required: R{def w: Vector[Any]}"),
+        ],
+        &[&program("type T <: String & Seq[Int]; def w: List[Any] & Seq[Int]")],
+    );
+}
+
 #[test]
 fn pattern_bounds_map_wildcard_arguments_at_the_outer_variance() {
     check(

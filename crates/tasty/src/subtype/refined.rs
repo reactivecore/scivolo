@@ -14,6 +14,19 @@ impl Cmp<'_> {
     pub fn has_matching_member(&mut self, a: TypeId, refined: TypeId) -> bool {
         let t = self.u.widen(a);
         self.has_matching_member_in(a, t, refined)
+            || matches!(self.u.ty(t), Type::And(..)) && self.has_matching_joint_member(a, refined)
+    }
+
+    /// Determines whether the member the refinements of both sides of `a`'s intersection give
+    /// together conforms to the last refinement of `refined`, as `T` of `R { type T <: A } &
+    /// R { type T <: B }` to `R { type T <: A & B }` (dotty's `infoMeet`).
+    fn has_matching_joint_member(&mut self, a: TypeId, refined: TypeId) -> bool {
+        let Type::Refined(_, name, info) = *self.u.ty(refined) else { return false };
+        let have = match self.u.ty(info) {
+            Type::Alias(_) | Type::Bounds(..) => self.u.refinement_named(a, name),
+            _ => self.u.term_refinement_named(a, name),
+        };
+        have.is_some_and(|have| self.sub_info(a, have, info) && self.signatures_ok(None, have, refined))
     }
 
     /// `has_matching_member` of `a` found in `t`, `a`'s widened type or a part of its
