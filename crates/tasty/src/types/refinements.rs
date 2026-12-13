@@ -41,17 +41,28 @@ impl Universe {
                     let (Some(a), Some(b)) = (a, b) else { return a.or(b) };
                     return Some(self.type_bounds_and(a, b));
                 }
-                Type::Applied(tycon, args) if self.is_abstract_ref(tycon) => {
-                    let args = self.types_of(args).to_vec();
-                    t = self.expand_upper(tycon, &args)?;
-                }
-                _ => match self.dealias(t) {
-                    d if d != t => t = d,
-                    _ => t = self.abstract_upper(t)?,
-                },
+                _ => t = self.upper_step(t)?,
             }
         }
         None
+    }
+
+    /// Finds what `t` stands for or is bounded by: an alias's right-hand side, the upper bound of
+    /// bounds or of an abstract type or type parameter, also an applied one, as `Box[Int]` for
+    /// `F[Int]` with `F[X] <: Box[X]`.
+    fn upper_step(&mut self, t: TypeId) -> Option<TypeId> {
+        let dealiased = self.dealias(t);
+        if dealiased != t {
+            return Some(dealiased);
+        }
+        match *self.ty(t) {
+            Type::Bounds(_, hi) => Some(hi),
+            Type::Applied(tycon, args) => {
+                let args = self.types_of(args).to_vec();
+                self.expand_upper(tycon, &args)
+            }
+            _ => self.abstract_upper(t),
+        }
     }
 
     /// Intersects type bounds or aliases `a` and `b`: the one within the other, else the bounds
@@ -91,17 +102,6 @@ impl Universe {
         self.bounds(info).map(|(_, hi)| hi)
     }
 
-    /// Whether `t` refers to an abstract type member, not an opaque type or alias.
-    fn is_abstract_ref(&mut self, t: TypeId) -> bool {
-        let Some((_, s)) = self.sym_ref(t) else { return false };
-        let sym = self.symbol(s);
-        if sym.kind != Kind::Type || sym.flags.has(crate::tags::OPAQUE) {
-            return false;
-        }
-        let info = self.info(s);
-        matches!(self.ty(info), Type::Bounds(..))
-    }
-
     /// `t` without its refinements, and whether one of them refines a term member.
     pub fn without_refinements(&mut self, mut t: TypeId) -> (TypeId, bool) {
         let mut term = false;
@@ -133,23 +133,27 @@ impl Universe {
     /// The info a refinement of `prefix`'s widened type gives term member `name`.
     pub fn term_refinement_named(&mut self, prefix: TypeId, name: NameId) -> Option<TypeId> {
         let t = self.widen(prefix);
-        self.term_refinement_of(prefix, t, name)
+        self.term_refinement_in((t, false), name, (prefix, Vec::new()))
     }
 
-    /// Finds the info a refinement of `t`, a type of `prefix`, gives term member `name`, the `this`
-    /// of a recursive refinement replaced by `prefix` (dotty's `substRecThis`): `=> t.A` for `a`
-    /// of `t: T` with `T <: AnyRef { type A; def a: A }`.
-    pub fn term_refinement_of(&mut self, prefix: TypeId, t: TypeId, name: NameId) -> Option<TypeId> {
-        self.term_refinement_in(t, name, (prefix, Vec::new()))
+    /// Finds the info a refinement gives term member `name` of `prefix`: one of `prefix`'s widened
+    /// type or of the upper bounds of the abstract types it is or intersects, as `isDefined` of
+    /// `t: T` or `t: T & A` with `T <: U` and `U <: AnyRef { def isDefined: Boolean }`; the bound's
+    /// recursive `this` is `prefix`: `=> t.A` for `a` of `t: T` with
+    /// `T <: AnyRef { type A; def a: A }`.
+    pub fn refinement_or_bound_named(&mut self, prefix: TypeId, name: NameId) -> Option<TypeId> {
+        let t = self.widen(prefix);
+        let found = self.term_refinement_in((t, true), name, (prefix, Vec::new()));
+        found.or_else(|| self.term_refinement_named(prefix, name))
     }
 
     /// The info a refinement of `t`, a part of `prefix`'s widened type inside recursive types
-    /// `recs`, gives term member `name`; of both sides of an intersection, their infos
-    /// intersected, a by-name one widened if the other is not, unless one is a method's (dotty's
-    /// `infoMeet`).
+    /// `recs`, gives term member `name`, also one of an upper bound if `bounds`; of both sides of
+    /// an intersection, their infos intersected, a by-name one widened if the other is not, unless
+    /// one is a method's (dotty's `infoMeet`).
     fn term_refinement_in(
         &mut self,
-        mut t: TypeId,
+        (mut t, bounds): (TypeId, bool),
         name: NameId,
         (prefix, mut recs): (TypeId, Vec<Binder>),
     ) -> Option<TypeId> {
@@ -166,8 +170,8 @@ impl Universe {
                 }
                 Type::Refined(p, ..) | Type::Annotated(p, _) | Type::Flexible(p) => t = p,
                 Type::And(a, b) => {
-                    let a = self.term_refinement_in(a, name, (prefix, recs.clone()));
-                    let b = self.term_refinement_in(b, name, (prefix, recs));
+                    let a = self.term_refinement_in((a, bounds), name, (prefix, recs.clone()));
+                    let b = self.term_refinement_in((b, bounds), name, (prefix, recs));
                     let (Some(a), Some(b)) = (a, b) else { return a.or(b) };
                     let method =
                         |u: &Self, x: TypeId| matches!(u.ty(x), Type::Method { .. } | Type::Poly { .. });
@@ -180,6 +184,7 @@ impl Universe {
                         _ => Some(self.glb(a, b)),
                     };
                 }
+                _ if bounds => t = self.upper_step(t)?,
                 _ => match self.dealias(t) {
                     d if d != t => t = d,
                     _ => return None,
