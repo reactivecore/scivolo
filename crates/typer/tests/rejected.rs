@@ -4414,6 +4414,10 @@ fn objects_and_anonymous_classes_not_conforming_to_a_refined_parent_self_type_ar
     ]
     .map(|t| format!("{lib}{t}"));
     check(&rejected.each_ref().map(|t| (t.as_str(), error)), &[]);
+    let plain = ["object M:\n  val a = new A {}\n", "object O extends A\n"]
+        .map(|t| format!("trait B\ntrait A {{ self: B => }}\n{t}"));
+    let error = "does not conform to self type B\nof parent trait A";
+    check(&plain.each_ref().map(|t| (t.as_str(), error)), &[]);
 
     let Some(Err(Fallback::Errors(d))) = typed(&rejected[0]) else { return };
     let first = d.unique()[0];

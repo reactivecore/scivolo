@@ -864,14 +864,6 @@ fn no_false_errors_behind_unsupported_constructs() {
             "constructor proxy shadowing a term",
         ),
         (
-            "trait B\ntrait A { self: B => }\nobject M:\n  val a = new A {}\n",
-            "anonymous class or object not conforming to a parent's self type",
-        ),
-        (
-            "trait B\ntrait A { self: B => }\nobject O extends A\n",
-            "anonymous class or object not conforming to a parent's self type",
-        ),
-        (
             "trait B\nclass A { self: B => }\nobject M:\n  val a = new A()\n",
             "new of a class not conforming to its self type",
         ),
