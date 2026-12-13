@@ -62,8 +62,9 @@ fn typed_unit(text: &str, mut units: Units) -> Option<Result<typer::Typed, Fallb
 
 /// The plain text of a final `adaptation` refusal reported as dotty's E007.
 const PLAIN_MISMATCH: &str = "Found type does not conform to the required type";
-/// The plain text of a final `no implicit argument` refusal reported as dotty's E172.
-const PLAIN_MISSING_GIVEN: &str = "No given instance of the required type was found";
+/// The text of a missing `Sc[U]` whose failed candidates are not shown.
+const NO_SC: &str =
+    "No given instance of type Sc[U] was found for parameter x of method summon in object Predef";
 
 /// Checks that each of `rejected`, a program and a part of its error, fails with that error and
 /// that each of `accepted` is typed.
@@ -91,6 +92,122 @@ fn every_error_of_a_body_is_reported() {
     let Some(Err(Fallback::Errors(d))) = typed(text) else { panic!("{text}: not rejected") };
     let errors: Vec<_> = d.unique().iter().map(|d| (d.id.map(|i| i.code.number()), d.offset)).collect();
     assert_eq!(errors, [(Some(171), Some(56)), (Some(171), Some(64))]);
+}
+
+/// A mismatch in a GADT case (E007 at both cases), a missing given whose failed candidate is not
+/// shown followed by a mismatch (E172, E007), and members of types that are no class types (E008)
+/// or `Nothing` (E007 at the qualifier) are reported, not refused.
+#[test]
+fn mismatches_in_cases_missing_givens_and_members_of_any_type_are_errors() {
+    if universe().is_none() {
+        return;
+    }
+    let gadt = "enum E[T]:\n  case I extends E[Int]\n  case S extends E[String]\n\
+                def f[T](e: E[T]): T = e match\n  case E.I => \"a\"\n  case E.S => \"b\"\n";
+    assert_eq!(error_codes(gadt), [(Some(7), gadt.find("\"a\""))]);
+
+    let given = "trait Bar\ntrait Baz\ntrait Sc[T]\nobject Sc {\n  given b[T](using Baz, Bar): Sc[T] = ???\n}\n\
+                 object M {\n  val m = summon[Sc[String]]\n  val n: Int = \"\"\n}\n";
+    let end = given.find("ring]]").map(|i| i + 6);
+    assert_eq!(error_codes(given), [(Some(172), end), (Some(7), given.find("\"\""))]);
+
+    for (tpe, code, at) in [
+        ("Int | String", 8, 2),
+        ("(Int, Int)", 8, 2),
+        ("(foo: Int, b: String) & (b: String, foo: Int)", 8, 2),
+        ("scala.reflect.Selectable", 8, 2),
+        ("Nothing", 7, 0),
+    ] {
+        let text = format!("def f(x: {tpe}) = x.foo\n");
+        let found = text.find("x.foo").map(|i| i + at);
+        assert_eq!(error_codes(&text), [(Some(code), found)], "{text}");
+    }
+}
+
+/// An operation of `compiletime.ops` the typer does not evaluate, where dotty accepts the program,
+/// and a member only the bound of an applied opaque type declares are refused, not reported as
+/// errors.
+#[test]
+fn types_the_typer_does_not_evaluate_are_refused() {
+    let opaque = "object O:\n  opaque type P[S] <: S = S\n  object P:\n    \
+                  implicit class Sel[S](private val f: P[S]) extends Selectable:\n      \
+                  def applyDynamic(name: String)(): Any = 1\n\
+                  def f(p: O.P[AnyRef { def boom(): Int }]) = p.boom()\n";
+    let mult = "import scala.compiletime.ops.int.*\nobject T:\n  val a: Int = 5\n  \
+                def mult(x: Int, y: Int): x.type * y.type = (x * y).asInstanceOf\n  \
+                val b: a.type * a.type * a.type = mult(mult(a, a), a)\n";
+    check(&[(mult, "unsupported adaptation dotty may make"), (opaque, "unsupported member not found")], &[]);
+}
+
+/// A mismatch with a match type whose cases apply its alias twice each is decided without expanding
+/// them (dotty's `i19445.scala` of `tests/neg`).
+#[test]
+fn mismatches_with_recursive_match_types() {
+    let text = "trait Foo:\n  case class Bar[A](value: A)\nobject FooBar extends Foo\nobject BarFoo extends Foo\n\
+                object Test:\n  type U[Xs] = Xs match\n    case EmptyTuple => Xs\n    case x *: xs => U[x] *: U[xs]\n    \
+                case BarFoo.Bar[x] => U[x]\n  val x: Int = ??? : U[FooBar.Bar[Int]]\n";
+    check(&[(text, "unsupported match type that may reduce")], &[]);
+}
+
+/// `using` arguments for some parameters only do not select an overloaded alternative (E134), as
+/// those for all, or all without a default, do.
+#[test]
+fn overloads_take_using_arguments_for_every_parameter() {
+    let call = |clause: &str, args: &str| {
+        format!(
+            "object O:\n  def g({clause}): String = j * i\n  def g(x: Boolean): String = \"b\"\n\
+             def f(using Int) = O.g(using {args})\n"
+        )
+    };
+    let no_size = "no alternative with that many arguments";
+    check(
+        &[
+            (&call("using i: Int, j: String", "j = \"a\""), no_size),
+            (&call("implicit i: Int, j: String", "j = \"a\""), no_size),
+        ],
+        &[
+            &call("using i: Int, j: String", "1, \"a\""),
+            &call("implicit i: Int, j: String", "1, \"a\""),
+            &call("implicit i: Int, j: String = \"d\"", "1"),
+        ],
+    );
+}
+
+/// `ToString`, `IsConst`, `==` and `!=` of `compiletime.ops.any` fold on constants, `IsConst` also
+/// on class types, and stay for a type parameter.
+#[test]
+fn operations_of_ops_any_fold() {
+    let any = |text: &str| format!("import scala.compiletime.ops.any.*\n{text}\n");
+    check(
+        &[
+            (&any("val a: ToString[1] = \"2\""), "Required: (\"1\" : String)"),
+            (&any("val a: IsConst[Int] = true"), "Required: (false : Boolean)"),
+            (&any("def f[T]: IsConst[T] = true"), ""),
+        ],
+        &[
+            &any("val a: ToString[1] = \"1\""),
+            &any("val a: ToString[1L] = \"1\""),
+            &any("val a: IsConst[1] = true"),
+            &any("val a = summon[IsConst[1] =:= true]"),
+            &any("val a = summon[IsConst[Int] =:= false]"),
+            &any("type E[A, B] = A == B\nval a: E[\"a\", \"a\"] = true"),
+        ],
+    );
+}
+
+/// `NamedTuple.From[f.type]` is the fields of the case class of a local value `f`, and stays for a
+/// parameter `f` (E007).
+#[test]
+fn named_tuples_from_a_value_of_a_case_class() {
+    let from = |f: &str, body: &str| {
+        format!(
+            "import NamedTuple.From\ncase class Foo[+T](elem: T)\ntrait Base[M[_]]:\n  \
+             def dep(foo: Foo[Any]): M[foo.type]\ndef run(b: Base[From]{f}): Any =\n  {body}\
+             val nt: (elem: Int) = b.dep(f)\n  nt\n"
+        )
+    };
+    let value = from("", "val f: Foo[Int] = Foo(elem = 1)\n  ");
+    check(&[(&from(", f: Foo[Int]", ""), PLAIN_MISMATCH)], &[&value]);
 }
 
 /// The codes and offsets of the errors of `text`, which typing rejects.
@@ -378,7 +495,7 @@ trait T3[A <: Con[? >: B], B]:
 def f(x: Any, y: T3[?, ?]): String = x match
   case x: T3[a, b] => x.a.take(y.b)
   case _ => \"none\"\n",
-            "adaptation",
+            "Found:    y.B\nRequired: X",
         )],
         &["class Box[X](val x: X)
 trait W[A <: Box[? <: B], B <: Box[Int]]:
@@ -399,7 +516,7 @@ final case class CC[T](v: T) extends Contra[T]
 def get(x: Contra[? <: String]): String = x match
   case c: CC[t] => c.v
   case _ => \"\"\n",
-                "adaptation",
+                "Found:    (c.v : t)\nRequired: String",
             ),
             (
                 "def nested[K](m: java.util.Map[? <: java.util.List[? <: K], ?]): K = m match
@@ -446,7 +563,7 @@ trait W[V <: CharSequence] extends R[V]\n";
   case t: W[v] => summon[ClassTag[v]].toString
   case _ => \"\"\n"
     );
-    check(&[(&declared, PLAIN_MISSING_GIVEN)], &[&unbounded, &same]);
+    check(&[(&declared, "No given instance of type reflect.ClassTag[v] was found")], &[&unbounded, &same]);
 }
 
 #[test]
@@ -2999,9 +3116,9 @@ fn mirrors_the_compiler_fails_to_synthesize_are_e172_errors() {
 }
 
 #[test]
-fn implicit_arguments_a_library_object_may_supply_are_plain_e172_errors() {
+fn implicit_arguments_a_library_object_may_supply_are_e172_errors() {
     let suggested = "object T {\n  def f(using ec: scala.concurrent.ExecutionContext) = ec\n  val a = f\n}\n";
-    check(&[(suggested, PLAIN_MISSING_GIVEN)], &[]);
+    check(&[(suggested, "Cannot find an implicit ExecutionContext. You might add")], &[]);
 }
 
 #[test]
@@ -4250,7 +4367,7 @@ fn a_later_implicit_parameter_of_a_named_type_is_not_shown_as_a_dummy() {
     );
     let applied_msg =
         "Sc.b[U](/* missing */summon[Baz], ???)\n\nBut no implicit values were found that match type Baz.";
-    check(&[(&sole, PLAIN_MISSING_GIVEN), (&several, PLAIN_MISSING_GIVEN), (&applied, applied_msg)], &[]);
+    check(&[(&sole, NO_SC), (&several, NO_SC), (&applied, applied_msg)], &[]);
 }
 
 #[test]
@@ -4261,7 +4378,7 @@ fn equally_large_failures_are_found_in_declaration_order_of_up_to_four_implicit_
     let others = "  given i1: Sc[Int] = ???\n  given i2: Sc[Long] = ???\n  given i3: Sc[Short] = ???\n";
     let more = format!("{defs}object Sc {{\n{others}{givens}}}\nobject M {{ val m = summon[Sc[U]] }}\n");
     let zeta = "Sc.zeta(/* missing */summon[Bar])\n\nBut no implicit values were found that match type Bar.";
-    check(&[(&four, zeta), (&more, PLAIN_MISSING_GIVEN)], &[]);
+    check(&[(&four, zeta), (&more, NO_SC)], &[]);
 }
 
 #[test]

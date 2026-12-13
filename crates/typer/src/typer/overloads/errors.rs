@@ -82,14 +82,12 @@ impl Resolution {
     /// Reports `NoMatchingOverload` for reference `id` in the code of `typeChecks` to methods
     /// `alts`, none of which the expected value type takes, as `f` among `def f(b: Boolean)` and
     /// `def f(s: String)` where an `Int => Int` is expected, and returns an error tree; `None`
-    /// where dotty may type the reference with another expected type, convert the qualifier of
-    /// the call around it or word the message otherwise.
+    /// where dotty may word the message otherwise.
     pub fn unmatched_in_checked_code(self, t: &mut Typer, id: NodeId, alts: &[SymbolId]) -> Option<TNodeId> {
         let Pt::Type(formal) = self.pt else { return None };
         if !t.in_checked_code(id)
             || !t.is_fully_defined(formal)
             || alts.iter().any(|&s| t.u.symbol(s).kind != Kind::Def)
-            || !t.certain_context(t.ast.span(id), self.ctx)
         {
             return None;
         }

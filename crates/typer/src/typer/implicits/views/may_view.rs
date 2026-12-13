@@ -7,37 +7,24 @@
 use super::super::super::Typer;
 use super::super::super::did_you_mean::{KNOWN_JAVA, OBJECT_MEMBERS, is_jdk};
 use super::super::super::java_members::java_members;
-use super::super::super::mismatch_args::CallArg;
 use super::super::super::type_ops::TypeOps;
 use super::super::super::widening::{is_numeric, widens};
 use super::super::scope::ImplicitScope;
-use super::Goal;
 use super::view_kinds::{apply_may_view, is_view_type, opaque_no_view, value_core};
+use super::{CallArg, Goal};
 use crate::ctx::Ctx;
 use crate::protected_access::in_jdk_package;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// Tells whether an implicit of `ctx` or of the implicit scope of `site`, or an extension
-    /// method of an object of that scope, may give class `q` of type `site` member `name` (dotty's
+    /// Tells whether an implicit of `ctx` or of the implicit scopes of `sites`, or an extension
+    /// method of an object of those scopes, may give class `q` member `name` (dotty's
     /// `tryExtensionOrConversion` once the extension methods visible by name failed), one that
     /// may accept `arg` if given (`view_misses_arg`); an inaccessible implicit left out, as
-    /// javalib's `_string2string` from user code.
-    pub fn may_view_member(
-        &mut self,
-        q: SymbolId,
-        site: TypeId,
-        name: &str,
-        arg: Option<CallArg>,
-        ctx: Ctx,
-    ) -> bool {
-        self.may_view_from(q, &[site], name, arg, ctx, false)
-    }
-
-    /// Tells as `may_view_member` for the implicit scopes of all `sites`; if `no_predef`, left out
-    /// for the view search to decide: the visible implicits of `Predef` and its base classes and,
-    /// for a numeric class `q`, the conversions of a numeric class's companion, as `int2long`,
-    /// whose results have the operators of `q`.
+    /// javalib's `_string2string` from user code. Left out for the view search to decide: the
+    /// visible implicits of `Predef` and its base classes and, for a numeric class `q`, the
+    /// conversions of a numeric class's companion, as `int2long`, whose results have the
+    /// operators of `q`.
     pub fn may_view_from(
         &mut self,
         q: SymbolId,
@@ -45,10 +32,9 @@ impl Typer<'_> {
         name: &str,
         arg: Option<CallArg>,
         ctx: Ctx,
-        no_predef: bool,
     ) -> bool {
         let Ok(visible) = self.contextual_implicits(ctx, &mut |_, _| true) else { return true };
-        let predef = no_predef.then(|| self.resolve_full_name("scala.Predef$", true)).flatten();
+        let predef = self.resolve_full_name("scala.Predef$", true);
         let mut candidates = Vec::new();
         for c in visible.into_iter().flatten() {
             let owner = self.u.symbol(c.sym).owner;
@@ -66,7 +52,7 @@ impl Typer<'_> {
             }
             candidates.extend(scope.implicits);
         }
-        if no_predef && is_numeric(&self.u.full_name(q)) {
+        if is_numeric(&self.u.full_name(q)) {
             candidates.retain(|c| {
                 let owner = self.u.symbol(c.sym).owner.map(|o| self.u.full_name(o));
                 !owner.is_some_and(|o| is_numeric(o.trim_end_matches('$')))

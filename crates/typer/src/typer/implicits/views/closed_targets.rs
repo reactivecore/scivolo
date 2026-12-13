@@ -41,24 +41,6 @@ impl TypeOps<'_> {
         (!matches!(self.u.ty(rhs), Type::Lambda { .. })).then_some(rhs)
     }
 
-    /// Adds the classes of the class types `t` is made of, as `class_may_conform` reads it, to
-    /// `out`; false where `t` is made of other types.
-    pub fn target_classes(&mut self, t: TypeId, out: &mut Vec<SymbolId>) -> bool {
-        let t = self.u.dealias(t);
-        if let Some(c) = self.direct_class(t) {
-            out.push(c);
-            return true;
-        }
-        if self.admits_no_class(t) {
-            return true;
-        }
-        match *self.u.ty(t) {
-            Type::And(a, b) | Type::Or(a, b, _) => self.target_classes(a, out) && self.target_classes(b, out),
-            Type::Refined(p, ..) | Type::Annotated(p, _) | Type::Rec(_, p) => self.target_classes(p, out),
-            _ => false,
-        }
-    }
-
     /// Tells whether no class type but `Nothing` or `Null` conforms to `t` while no GADT bound is in
     /// force: a type parameter or abstract type whose lower bound is `Nothing` or such a type,
     /// applied or not, as `T` in `def f[T]: T`; a singleton or constant type; an intersection with

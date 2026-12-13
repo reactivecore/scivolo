@@ -9,6 +9,9 @@ use syntax::ast::NodeId;
 use tasty::tags::{FINAL, OBJECT};
 use tasty::{Kind, Type, TypeId};
 
+/// How many different types `has_unevaluated_op` looks into, the aliases in one expanded.
+const MAX_OP_ALIASES: usize = 256;
+
 impl Typer<'_> {
     /// Whether compile-time operation `tycon[args]` normalizes or, referring to an abstract type,
     /// a value's singleton type or a wildcard, stays as dotty keeps it.
@@ -41,6 +44,43 @@ impl Typer<'_> {
             return None;
         }
         Some(self.unsupported(id, "compile-time operation type"))
+    }
+
+    /// Tells whether a part of `t`, or of an alias applied in `t`, is an operation dotty may
+    /// evaluate and the typer does not: one of an unknown value, as `x.type * y.type` of
+    /// `mult(mult(1, 1), 1)`, or of an open type variable. Does not look into the cases of a match
+    /// alias; `true` for a type of more than `MAX_OP_ALIASES` aliases.
+    pub fn has_unevaluated_op(&mut self, t: TypeId) -> bool {
+        let mut pending = vec![self.zonk(t)];
+        let mut next = 0;
+        while let Some(&t) = pending.get(next) {
+            next += 1;
+            if next > MAX_OP_ALIASES {
+                return true;
+            }
+            for p in self.type_parts(t) {
+                if self.u.applied(p).is_none() {
+                    continue;
+                }
+                if self.is_unevaluated_op(p) {
+                    return true;
+                }
+                let dealiased = self.u.dealias(p);
+                let is_match = matches!(self.u.ty(dealiased), Type::Match { .. });
+                if dealiased != p && !is_match && !pending.contains(&dealiased) {
+                    pending.push(dealiased);
+                }
+            }
+        }
+        false
+    }
+
+    fn is_unevaluated_op(&mut self, t: TypeId) -> bool {
+        let Some((tycon, args)) = self.u.applied(t).map(|(f, a)| (f, a.to_vec())) else { return false };
+        let op = self.u.sym_of(tycon).is_some_and(|s| self.u.full_name(s).starts_with(COMPILETIME_OPS));
+        let unknown = |u: &mut tasty::Universe, p| matches!(u.ty(p), Type::Skolem(..) | Type::Var(_));
+        op && self.u.try_normalize(t).is_none()
+            && args.into_iter().any(|a| self.u.any_part_mut(a, &mut |u, p| unknown(u, p)))
     }
 
     /// Whether `t` is a match type that refers to no type parameter, parameter or abstract type,

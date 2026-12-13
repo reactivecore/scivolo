@@ -39,8 +39,7 @@ impl Typer<'_> {
         if !self.derives_nothing(ctx) || self.u.by_name(formal).is_some() || !self.is_fully_defined(formal) {
             return false;
         }
-        let Some(c) = self.searched_class(formal) else { return false };
-        let Some(suppliers) = self.suppliers(formal, c, site) else { return false };
+        let Some(suppliers) = self.suppliers_of(formal, site) else { return false };
         !suppliers.convertible
             && suppliers.found.into_iter().all(|(s, _)| {
                 let mark = self.constraint.mark();
@@ -57,24 +56,37 @@ impl Typer<'_> {
     /// `derivedEnumerationValue[T <: Enumeration#Value]`, whose failure dotty sizes by its
     /// expansion, and dotty suggests no import.
     pub fn found_note_unknown(&mut self, formal: TypeId, site: SearchSite) -> bool {
-        let Some(c) = self.searched_class(formal) else { return false };
-        let Some(suppliers) = self.suppliers(formal, c, site) else { return false };
+        let Some(suppliers) = self.suppliers_of(formal, site) else { return false };
         !suppliers.suggested && suppliers.bounded.iter().any(|&s| self.u.symbol(s).flags.has(INLINE))
     }
 
+    /// Whether no implicit can supply `formal`, searched by `summonInline` from `site`, as
+    /// `unsuppliable` decides, where no `derives` clause may give an implicit.
+    pub fn summon_unsupplied(&mut self, formal: TypeId, site: SearchSite) -> bool {
+        self.derives_nothing(site.ctx) && self.unsuppliable(formal, site)
+    }
+
+    /// Whether no implicit can supply `formal`, a fully defined type searched from `site` as an
+    /// argument of an implicit or by `summonInline`: none may have its type (`suppliers`) nor be
+    /// converted to it.
+    pub fn unsuppliable(&mut self, formal: TypeId, site: SearchSite) -> bool {
+        self.u.by_name(formal).is_none()
+            && self.is_fully_defined(formal)
+            && self.suppliers_of(formal, site).is_some_and(|s| s.is_empty())
+    }
+
     /// Whether the search of implicit argument `arg`, fully defined, fails at `at` from `site`: no
-    /// implicit can supply it (`unsuppliable_nested`), or each implicit that may supply it is a
+    /// implicit can supply it (`Suppliers::is_empty`), or each implicit that may supply it is a
     /// macro, none of which an implicit of the context may be converted to, and the search fails
     /// by their expansions, as Tapir's `IsUnionOf.derived[String, Unknown]` aborts.
     fn arg_fails(&mut self, arg: TypeId, at: Span, site: SearchSite) -> bool {
         if !self.is_fully_defined(arg) || self.u.by_name(arg).is_some() {
             return false;
         }
-        if self.unsuppliable_nested(arg, site) {
+        let Some(suppliers) = self.suppliers_of(arg, site) else { return false };
+        if suppliers.is_empty() {
             return true;
         }
-        let Some(c) = self.searched_class(arg) else { return false };
-        let Some(suppliers) = self.suppliers(arg, c, site) else { return false };
         let macros = suppliers.found.iter().all(|&(s, _)| self.u.symbol(s).flags.has(MACRO));
         macros && !suppliers.convertible && matches!(self.implicit_exists(arg, at, site.ctx, 1), Ok(false))
     }

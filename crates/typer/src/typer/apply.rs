@@ -158,7 +158,7 @@ impl Typer<'_> {
             let call = (f, method, varargs.as_ref());
             let args = (&arg_ids[..], a, pretyped.as_deref());
             let dependent_clause = param_dependent.then_some(clause);
-            self.typed_aligned_args(call, args, (&all_params, &formals), dependent_clause, ctx)
+            self.typed_aligned_args(call, args, (&all_params, &formals), (dependent_clause, using), ctx)
         });
         let (f, mut typed_args, lifted) = match aligned_args {
             Some(Err(what)) => return self.unsupported(id, what),

@@ -408,10 +408,6 @@ fn match_types_reduce_in_conformance() {
             "match type pattern outside the subset",
         ),
         (
-            "object P { type M[X] = X match { case Array[t] => t => Unit }; def f[X](m: M[X]): Any => Unit = m }",
-            "adaptation dotty may make",
-        ),
-        (
             "object Q3 { class A; class B extends A; class C extends A
              type F[X, Y] <: A = X match { case Int => Y match { case Int => B; case _ => C }; case _ => B }
              def a[Y](f: F[Int, Y]): A = f; def bc[Y](f: F[Int, Y]): B | C = f }",
@@ -422,6 +418,10 @@ fn match_types_reduce_in_conformance() {
         let expected = if what.is_empty() { Ok(()) } else { Err(format!("unsupported {what}")) };
         assert_eq!(type_unit(&mut u, &mut units, "t.scala", text), expected, "{text}");
     }
+    let text =
+        "object P { type M[X] = X match { case Array[t] => t => Unit }; def f[X](m: M[X]): Any => Unit = m }";
+    let mismatch = "type errors [\"Found:    (m : P.M[X])\\nRequired: Any => Unit\"]";
+    assert_eq!(type_unit(&mut u, &mut units, "t.scala", text), Err(mismatch.to_owned()));
     let text = "object R { val b: scala.compiletime.ops.any.==[1, 1L] = false }";
     let mismatch = "type errors [\"Found:    (false : Boolean)\\nRequired: (true : Boolean)\"]";
     assert_eq!(type_unit(&mut u, &mut units, "t.scala", text), Err(mismatch.into()));
@@ -899,6 +899,14 @@ fn no_false_errors_behind_unsupported_constructs() {
     for (text, what) in cases {
         assert_eq!(errors_first(text), Err(format!("unsupported {what}")), "{text}");
     }
+    let otherwise_supplied = [
+        "class C:\n  val n = 1\nclass D:\n  def n(i: Int) = i\nimplicit def toD(c: C): D = new D\nobject M:\n  val x = (new C).n(1)\n",
+        "class C:\n  val n = 1\nextension (c: C) def n(i: Int) = i\nobject M:\n  val x = (new C).n(1)\n",
+        "class C\nobject C:\n  extension (c: C) def apply(i: Int) = i\nobject M:\n  val c = new C\n  val x = c(1)\n",
+    ];
+    for text in otherwise_supplied {
+        assert_eq!(errors_first(text), Ok(()), "{text}");
+    }
     let unimplemented = [
         "abstract class A { def f: Int }\nclass C extends A\n",
         "class A { def f = 1 }\nabstract class B extends A { def f: Int }\nclass C extends B\n",
@@ -1046,11 +1054,6 @@ fn constructs_diverging_from_dotty_are_refused() {
             "class O(x: Int) { def this(s: String) = this(this.hashCode) }",
             "this in the arguments of a self-constructor call",
         ),
-        (
-            "trait En[A]; object En { implicit def lit[L <: Int](implicit v: ValueOf[L]): En[L] = new En[L] {} }
-             object Ve { def f[A <: 1](implicit e: En[A]): Int = 1; val x = f }",
-            "adaptation dotty may make",
-        ),
         ("object N { @native def f(): Int = 1 }", "annotation @scala.native"),
         ("object Lv { def f() = { var x: Int = _; x } }", "`_` other than as a variable field's value"),
         (
@@ -1058,16 +1061,24 @@ fn constructs_diverging_from_dotty_are_refused() {
             "assignment to a non-variable",
         ),
     ];
+    let no_value = "type errors [\"No singleton value available for";
     let missing = [
-        "object Vg { def g[L <: 1](implicit v: ValueOf[L]) = v.value; val a = g }",
-        "object Sg { val a = 1 }
-         object Vs { def s[L <: Sg.type](implicit v: ValueOf[L]): L = v.value; val b = s }",
-        "object Vu { def u[L <: Unit](implicit v: ValueOf[L]): L = v.value; val c = u }",
+        ("object Vg { def g[L <: 1](implicit v: ValueOf[L]) = v.value; val a = g }", no_value),
+        (
+            "object Sg { val a = 1 }
+             object Vs { def s[L <: Sg.type](implicit v: ValueOf[L]): L = v.value; val b = s }",
+            no_value,
+        ),
+        ("object Vu { def u[L <: Unit](implicit v: ValueOf[L]): L = v.value; val c = u }", no_value),
+        (
+            "trait En[A]; object En { implicit def lit[L <: Int](implicit v: ValueOf[L]): En[L] = new En[L] {} }
+             object Ve { def f[A <: 1](implicit e: En[A]): Int = 1; val x = f }",
+            "type errors [\"No given instance of type En[A] was found for parameter e of method f",
+        ),
     ];
-    let error = "type errors [\"No given instance of the required type was found\"]";
-    for text in missing {
-        let outcome = type_unit(&mut u, &mut Units::default(), "t.scala", text);
-        assert_eq!(outcome, Err(error.to_owned()), "{text}");
+    for (text, error) in missing {
+        let outcome = type_unit(&mut u, &mut Units::default(), "t.scala", text).unwrap_err();
+        assert!(outcome.starts_with(error), "{text}: {outcome}");
     }
     for (text, what) in cases {
         let outcome = type_unit(&mut u, &mut Units::default(), "t.scala", text);

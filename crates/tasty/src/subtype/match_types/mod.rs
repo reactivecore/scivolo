@@ -3,6 +3,7 @@
 //! Normalization (dotty's `normalized`, `tryNormalize`, `underlyingNormalizable`): match types
 //! reduced, `scala.compiletime.ops` applications folded.
 
+mod any_folds;
 mod case_vars;
 mod concrete;
 mod disjoint;

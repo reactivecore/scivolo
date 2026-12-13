@@ -132,26 +132,15 @@ pub fn cannot_compare(l: &str, r: &str) -> Message {
     )
 }
 
-/// `MissingImplicitArgument` for the type shown as `tpe`, searched for `place`, with no addendum.
-pub fn missing_given(tpe: &str, place: &str) -> Message {
-    message(
-        MissingImplicitArgument,
-        "Type",
-        false,
-        format!("No given instance of type {tpe} was found for {place}"),
-    )
-}
-
 /// `MissingImplicitArgument` with the text `text`.
 pub fn missing_implicit(text: String) -> Message {
     message(MissingImplicitArgument, "Type", false, text)
 }
 
-/// `MissingImplicitArgument` for candidates `a` and `b`, shown with location, both of the type
-/// shown as `tpe`, searched for `place`, with no `implicitAmbiguous` message.
-pub fn ambiguous_givens(a: &str, b: &str, tpe: &str, place: &str) -> Message {
-    let text = format!("Ambiguous given instances: both {a} and {b} match type {tpe} of {place}");
-    message(MissingImplicitArgument, "Type", false, text)
+/// The text of `MissingImplicitArgument` for candidates `a` and `b`, shown with location, both of
+/// the type shown as `tpe`, searched for `place`, with no `implicitAmbiguous` message.
+pub fn ambiguous_givens(a: &str, b: &str, tpe: &str, place: &str) -> String {
+    format!("Ambiguous given instances: both {a} and {b} match type {tpe} of {place}")
 }
 
 /// `DuplicateBind` for pattern variable `name`.

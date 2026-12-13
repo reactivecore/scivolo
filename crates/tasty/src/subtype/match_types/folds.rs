@@ -1,8 +1,8 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/TypeEval.scala
-//! The `scala.compiletime.ops` operations on constants of `int`, `long`, `float`, `double`,
-//! `boolean` and `any` (dotty's `tryCompiletimeConstantFold`), the floating-point ones through
-//! `float_folds.rs`.
+//! The `scala.compiletime.ops` operations on constants of `int`, `long`, `float`, `double` and
+//! `boolean` (dotty's `tryCompiletimeConstantFold`), the floating-point ones through
+//! `float_folds.rs`, and the equality of constants.
 
 use super::float_folds::{float_op, float_unary};
 use crate::tags::{DOUBLEconst, FALSEconst, FLOATconst, INTconst, LONGconst, TRUEconst};
@@ -50,8 +50,6 @@ impl C {
 pub fn fold(module: &str, name: &str, args: &[C]) -> Option<C> {
     use C::*;
     Some(match (module, name, args) {
-        ("any", nme::EQ, [a, b]) => Bool(equal(a, b)),
-        ("any", nme::NE, [a, b]) => Bool(!equal(a, b)),
         ("int", "S", [Int(n)]) if *n >= 0 && *n < i32::MAX => Int(n + 1),
         ("int", "Abs", [Int(n)]) => Int(n.wrapping_abs()),
         ("int", "Negate", [Int(n)]) => Int(n.wrapping_neg()),
@@ -100,7 +98,7 @@ pub fn failure(module: &str, name: &str, args: &[C]) -> Option<&'static str> {
 
 /// `a == b` as Scala compares boxed values (`BoxesRunTime.equals`): the same constant, also a
 /// NaN, equal to itself, numbers by value in the wider of their types.
-fn equal(a: &C, b: &C) -> bool {
+pub fn equal(a: &C, b: &C) -> bool {
     use C::*;
     match (*a, *b) {
         (Float(x), Float(y)) if x.to_bits() == y.to_bits() => true,
@@ -177,11 +175,9 @@ mod tests {
 
     #[test]
     fn a_nan_constant_equals_itself_only() {
-        let eq = |a, b| fold("any", nme::EQ, &[a, b]) == Some(C::Bool(true));
-        assert!(eq(C::Double(f64::NAN), C::Double(f64::NAN)));
-        assert!(eq(C::Float(f32::NAN), C::Float(f32::NAN)));
-        assert!(!eq(C::Float(f32::NAN), C::Double(f64::NAN)));
-        assert!(eq(C::Double(0.0), C::Double(-0.0)));
-        assert!(fold("any", nme::NE, &[C::Double(f64::NAN), C::Double(f64::NAN)]) == Some(C::Bool(false)));
+        assert!(equal(&C::Double(f64::NAN), &C::Double(f64::NAN)));
+        assert!(equal(&C::Float(f32::NAN), &C::Float(f32::NAN)));
+        assert!(!equal(&C::Float(f32::NAN), &C::Double(f64::NAN)));
+        assert!(equal(&C::Double(0.0), &C::Double(-0.0)));
     }
 }

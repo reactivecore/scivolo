@@ -33,7 +33,8 @@ impl Cmp<'_> {
             .into_iter()
             .find(|&d| self.u.symbol(d).kind == Kind::Type)?;
         let nt = self.u.intern_type(Type::Sym(prefix, nt));
-        let (labels, fields): (Vec<String>, Vec<TypeId>) = match self.u.class_symbol(arg) {
+        let widened = self.u.widen(arg);
+        let (labels, fields): (Vec<String>, Vec<TypeId>) = match self.u.class_symbol(widened) {
             Some(c)
                 if self.u.symbol(c).flags.has(CASE)
                     && self.is_concrete(arg, super::concrete::CONCRETE_DEPTH) =>
@@ -44,10 +45,9 @@ impl Cmp<'_> {
                     .filter(|&d| self.u.symbol(d).kind.is_term() && self.u.symbol(d).flags.has(CASEaccessor));
                 let accessors: Vec<SymbolId> = accessors.collect();
                 let labels = accessors.iter().map(|&a| self.u.symbol(a).name.clone()).collect();
-                (labels, accessors.into_iter().map(|a| self.u.member_info(arg, a)).collect())
+                (labels, accessors.into_iter().map(|a| self.u.member_info(widened, a)).collect())
             }
             _ => {
-                let widened = self.u.widen(arg);
                 let d = self.u.dealias(widened);
                 if let Type::Applied(tycon, _) = *self.u.ty(d)
                     && self.named(tycon).and_then(|n| n.sym) == self.named(nt).and_then(|n| n.sym)
