@@ -60,6 +60,12 @@ class ResultsTest(unittest.TestCase):
             self.assertEqual(h.update(path, "", {}), {})
             self.assertEqual(path.read_text(), "")
 
+    def test_the_first_results_create_their_directory(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "new/results.tsv"
+            h.update(path, "a", {"a": ("crashed", "x")})
+            self.assertEqual(h.load(path), {"a": ("crashed", "x")})
+
     def test_a_missing_result_file_has_no_rows(self):
         self.assertEqual(h.load(Path(os.devnull + ".missing")), {})
 

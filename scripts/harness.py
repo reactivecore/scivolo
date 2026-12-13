@@ -124,6 +124,8 @@ def read_tsv(path):
 
 
 def write_tsv(path, rows):
+    """Writes `rows` to `path`, whose directory it creates."""
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join("\t".join(map(str, r)) + "\n" for r in rows))
 
 
