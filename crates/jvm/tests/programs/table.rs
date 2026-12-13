@@ -120,6 +120,11 @@ pub const PROGRAMS: &[Program] = &[
         "jdk members, access and closure types where javalib's classes differ from the jdk's",
     ),
     program(
+        "jdkinherited",
+        "jdkinherited",
+        "jdk methods inherited from package-private parents, or that javalib's bases hide, are found",
+    ),
+    program(
         "ctorlocalclasses",
         "ctorlocalclasses",
         "classes in initializers of fields made constructor locals have no enclosing method",

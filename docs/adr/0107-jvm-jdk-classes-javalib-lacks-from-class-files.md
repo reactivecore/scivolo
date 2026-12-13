@@ -15,12 +15,14 @@ dotty reads all of them from class files (`ClassfileParser`). ADR 0106 finds the
 - **JDK classes.** A name a package in one of the JDK's root packages (or the root, for those
   roots: `java`, `javax`, `jdk`, `org`, `sun`, …, as the JDK's class files have them) lacks in the
   library, its files and its package objects is looked up in the JDK last: a JDK package is
-  entered, a public top-level class with its object and object's class.
+  entered, a top-level class with its object and object's class. A package-private class is entered
+  too: its public subclasses inherit its members (`HijrahDate.toString` of `ChronoLocalDateImpl`).
 - **JDK members.** With a JDK, the first failed lookup of a name in a `java.*` or `javax.*` class
   of the library other than `Object` enters, once per class and base classes first, the public
-  and protected members of its class file named as no library member of the class nor a concrete
-  one of its bases is (`FilterReader.close`, abstract in javalib's `Reader`): instance members into
-  the class, static ones into its object's class. The JDK class's type
+  and protected members of its class file named as no library member of the class itself is,
+  whatever its bases declare (`AbstractStringBuilder.getChars`, which javalib has in `StringBuilder`
+  and `CharSequence`): instance members into the class, static ones into its object's class. The JDK
+  class's type
   parameters stand for the library class's by position; a different count enters no instance
   member. A name of which one member is refused is not entered, so no overload set is partial.
   A public library class without an object, in a package or an object, whose class file has static
@@ -33,8 +35,8 @@ dotty reads all of them from class files (`ClassfileParser`). ADR 0106 finds the
 - **Nested classes** of `InnerClasses` are entered with their class, static ones into its object's
   class, inner ones into it (`enterOwnInnerClasses`). An inner class's constructor drops the outer
   instance its descriptor starts with, and its signatures see the enclosing classes' type
-  parameters (`normalizeConstructorParams`, `addEnclosingTParams`). A public or protected nested
-  class a library class lacks is entered on lookup (`Runtime.Version`).
+  parameters (`normalizeConstructorParams`, `addEnclosingTParams`). A nested class a library class
+  lacks is entered on lookup (`Runtime.Version`).
 - **Types.** A class's type parameters and parents come from its `Signature`, else from its
   superclass and interfaces; a member's type from its `Signature`, else its descriptor, as dotty's
   `sigToType` and `cook` read them (`Object` as `<FromJavaObject>`, a raw type applied to

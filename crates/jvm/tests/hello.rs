@@ -2322,6 +2322,29 @@ fn a_javalib_member_the_jdk_lacks_is_not_found() {
     );
 }
 
+/// Package-private JDK classes, whose members their public subclasses inherit, are inaccessible
+/// (dotty's E173), and wildcard imports leave them out.
+#[test]
+fn package_private_jdk_classes_are_inaccessible() {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return;
+    }
+    let code = "object R { def f(x: java.time.chrono.ChronoLocalDateImpl[?]) = x }";
+    let expected =
+        "class ChronoLocalDateImpl cannot be accessed as a member of java.time.chrono.type from object R.";
+    refuses("refusedjdkprivate", code, expected);
+    let sources = written(
+        "jdkprivateimport",
+        &[
+            ("a.scala", "package p\nobject Comparators { def x = 1 }\n"),
+            ("b.scala", "package p\nimport java.util.*\nobject B { def y = Comparators.x }\n"),
+        ],
+    );
+    let (_, compiled) = compile_all("jdkprivateimport-out", &sources);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+}
+
 /// The JDK's concrete `FilterReader.close`, abstract in javalib's `Reader`, is a member of
 /// `FilterReader`: a `close` without `override` is rejected, as dotty rejects it (E164).
 #[test]
