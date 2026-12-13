@@ -899,6 +899,14 @@ fn no_false_errors_behind_unsupported_constructs() {
             "class C:\n  val n = 1\nobject C:\n  extension (c: C) def n(i: Int) = i\nobject M:\n  val x = (new C).n(1)\n",
             "application of a non-method",
         ),
+        (
+            "class C:\n  val n = 1\nclass D:\n  def n(i: Int) = i\nimplicit def toD(c: C): D = new D\nobject M:\n  val x = (new C).n(1)\n",
+            "application of a non-method",
+        ),
+        (
+            "class C:\n  val n = 1\nextension (c: C) def n(i: Int) = i\nobject M:\n  val x = (new C).n(1)\n",
+            "application of a non-method",
+        ),
     ];
     for (text, what) in cases {
         assert_eq!(errors_first(text), Err(format!("unsupported {what}")), "{text}");

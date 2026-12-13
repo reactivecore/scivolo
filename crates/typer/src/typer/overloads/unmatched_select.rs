@@ -5,7 +5,7 @@ use super::Resolution;
 use super::errors::decided;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
-use crate::typer::implicits::{CallArg, Goal};
+use crate::typer::implicits::CallArg;
 use crate::typer::refusal_errors::NO_MATCHING_OVERLOAD;
 use crate::typer::{Pt, Refusal, Typer};
 use names::nme;
@@ -43,7 +43,7 @@ impl Typer<'_> {
         if viewable(self, qual, name, proto, ctx) {
             return self.refusing_only(|t| t.unchosen(id, what, pt));
         }
-        if name != nme::CONSTRUCTOR && view_searched(self, qual, name, ctx) {
+        if name != nme::CONSTRUCTOR && self.may_view_member_of(qual, name, ctx) {
             return self.unchosen(id, what, pt);
         }
 
@@ -71,12 +71,6 @@ fn viewable(t: &mut Typer<'_>, qual: TNodeId, name: &str, proto: usize, ctx: Ctx
     let (Some(q), Some(sites)) = (t.u.class_symbol(widened), view_sites(t, tpe, proto)) else { return true };
     let arg = first_arg(t, proto);
     t.may_view_from(q, &sites, name, arg, ctx)
-}
-
-/// Checks whether the view search for a member `name` of `qual` finds something or is unsure.
-fn view_searched(t: &mut Typer<'_>, qual: TNodeId, name: &str, ctx: Ctx) -> bool {
-    let (found, clean, _) = t.speculatively(|t| t.viewed(qual, Goal::Member(name), ctx));
-    !clean || !matches!(found, Ok(None))
 }
 
 /// Finds the first argument of `proto` if typed and not named, as `true` in `a.f(true, 1)`.

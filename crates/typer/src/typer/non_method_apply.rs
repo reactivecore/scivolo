@@ -29,7 +29,7 @@ impl Typer<'_> {
             return Ok(applied);
         }
         let n = self.protos[proto].args.len();
-        Err(match self.does_not_take_parameters(fun, f, n) {
+        Err(match self.does_not_take_parameters(fun, f, n, ctx) {
             Some(error) => error,
             None => self.refusing_only(|t| t.unsupported(id, super::report::NON_METHOD)),
         })
@@ -37,9 +37,10 @@ impl Typer<'_> {
 
     /// `MethodDoesNotTakeParameters` for the application of reference `fun`, typed as `f`, to
     /// `n` arguments: a value, a parameter or a method other than a transparent inline one, as
-    /// `box(1)` and `make[Int](1)` for `def make[T]: Box`; `None` where dotty may word it
-    /// otherwise.
-    fn does_not_take_parameters(&mut self, fun: NodeId, f: TNodeId, n: usize) -> Option<TNodeId> {
+    /// `box(1)` and `make[Int](1)` for `def make[T]: Box`; `None` where an
+    /// extension method or a view may give the qualifier another member of the name, as
+    /// `extension (c: C) def n(i: Int)` for `c.n(1)`, or dotty may word it otherwise.
+    fn does_not_take_parameters(&mut self, fun: NodeId, f: TNodeId, n: usize, ctx: Ctx) -> Option<TNodeId> {
         self.member_site(self.tpd.tpe(f))?;
         let (reference, typed) = match (self.ast.tree(fun), self.tpd.tree(f)) {
             (Tree::TypeApply { fun: inner, .. }, T::TypeApply { fun: typed, .. }) => (*inner, *typed),
@@ -62,9 +63,13 @@ impl Typer<'_> {
             _ => return None,
         };
         let (name, owner) = (sym.name.clone(), sym.owner?);
-        let converted = matches!(self.ast.tree(reference), Tree::Select { .. })
-            && !matches!(self.tpd.tree(typed), T::Select { .. });
-        if converted || name.contains('$') {
+        let supplied = match *self.tpd.tree(typed) {
+            T::Select { qualifier, .. } => {
+                self.extension_visible(&name, ctx) || self.may_view_member_of(qualifier, &name, ctx)
+            }
+            _ => matches!(self.ast.tree(reference), Tree::Select { .. }),
+        };
+        if supplied || name.contains('$') {
             return None;
         }
         let location = match self.u.symbol(owner).kind {
