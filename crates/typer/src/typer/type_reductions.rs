@@ -9,8 +9,8 @@ use syntax::ast::NodeId;
 use tasty::tags::{FINAL, OBJECT};
 use tasty::{Kind, Type, TypeId};
 
-/// How many aliases `has_unevaluated_op` expands, one in the other.
-const MAX_OP_ALIASES: usize = 16;
+/// How many different types `has_unevaluated_op` looks into, the aliases in one expanded.
+const MAX_OP_ALIASES: usize = 256;
 
 impl Typer<'_> {
     /// Whether compile-time operation `tycon[args]` normalizes or, referring to an abstract type,
@@ -48,21 +48,31 @@ impl Typer<'_> {
 
     /// Tells whether a part of `t`, or of an alias applied in `t`, is an operation dotty may
     /// evaluate and the typer does not: one of an unknown value, as `x.type * y.type` of
-    /// `mult(mult(1, 1), 1)`, or of an open type variable.
+    /// `mult(mult(1, 1), 1)`, or of an open type variable. Does not look into the cases of a match
+    /// alias; `true` for a type of more than `MAX_OP_ALIASES` aliases.
     pub fn has_unevaluated_op(&mut self, t: TypeId) -> bool {
-        let t = self.zonk(t);
-        self.holds_unevaluated_op(t, MAX_OP_ALIASES)
-    }
-
-    fn holds_unevaluated_op(&mut self, t: TypeId, aliases: usize) -> bool {
-        self.type_parts(t).into_iter().any(|p| {
-            if self.u.applied(p).is_none() {
-                return false;
+        let mut pending = vec![self.zonk(t)];
+        let mut next = 0;
+        while let Some(&t) = pending.get(next) {
+            next += 1;
+            if next > MAX_OP_ALIASES {
+                return true;
             }
-            let dealiased = self.u.dealias(p);
-            self.is_unevaluated_op(p)
-                || aliases > 0 && dealiased != p && self.holds_unevaluated_op(dealiased, aliases - 1)
-        })
+            for p in self.type_parts(t) {
+                if self.u.applied(p).is_none() {
+                    continue;
+                }
+                if self.is_unevaluated_op(p) {
+                    return true;
+                }
+                let dealiased = self.u.dealias(p);
+                let is_match = matches!(self.u.ty(dealiased), Type::Match { .. });
+                if dealiased != p && !is_match && !pending.contains(&dealiased) {
+                    pending.push(dealiased);
+                }
+            }
+        }
+        false
     }
 
     fn is_unevaluated_op(&mut self, t: TypeId) -> bool {
