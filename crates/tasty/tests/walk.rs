@@ -1,6 +1,7 @@
 mod support;
 
 use support::{named_type, stdlib};
+use tasty::approx::{Approx, map_over};
 use tasty::{ANY, NOTHING, Type, TypeId, Universe, VarId};
 
 /// Types of every kind that has parts, over `Nothing`, `Any` and a type variable.
@@ -98,6 +99,24 @@ fn a_lambda_parameter_in_bounds_of_one_type_is_invariant() {
         let result = u.intern_type(Type::Refined(ANY, t, info));
         let lambda = u.intern_type(Type::Lambda { binder, params, result });
         assert_eq!(u.lambda_variance_flags(lambda, &[]), Some(vec![expected]), "{}", u.show(lambda));
+    }
+}
+
+#[test]
+fn map_over_maps_the_parts_fold_over_visits_at_their_variances() {
+    let Some(mut u) = stdlib() else { return };
+    let same_bounds = |u: &Universe, t: TypeId| matches!(u.ty(t), Type::Bounds(lo, hi) if lo == hi);
+    for t in composites(&mut u) {
+        for v in [-1, 0, 1] {
+            let mut mapped = Vec::new();
+            map_over(&mut u, t, v, &mut |_, x, v| {
+                mapped.push((x, v));
+                Approx::Exact(x)
+            });
+            if !same_bounds(&u, t) {
+                assert_eq!(mapped, u.parts_at(t, v), "{} at {v}", u.show(t));
+            }
+        }
     }
 }
 

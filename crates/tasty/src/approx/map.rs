@@ -19,7 +19,7 @@ pub type PartMap<'a> = dyn FnMut(&mut Universe, TypeId, i8) -> Approx + 'a;
 pub fn map_over(u: &mut Universe, t: TypeId, v: i8, m: &mut PartMap<'_>) -> Approx {
     match *u.ty(t) {
         Type::Sym(Some(p), _) | Type::TypeRef(p, _) | Type::TermRef(p, _) => {
-            let pre = m(u, p, v);
+            let pre = m(u, p, v.max(0));
             super::derived_select(u, t, p, pre, v, m)
         }
         Type::Applied(tycon, args) => applied(u, t, tycon, args, v, m),
