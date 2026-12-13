@@ -147,11 +147,11 @@ impl Universe {
             }
         }
         params.retain(|&p| !self.is_erased_param(p));
-        let t = self.singleton_param_type(t, &clauses);
+        let t = self.singleton_params_widened(t, &clauses);
         let params = params
             .into_iter()
             .map(|p| {
-                let p = self.singleton_param_type(p, &clauses);
+                let p = self.singleton_params_widened(p, &clauses);
                 let p = self.upper_bound(p, &bounds);
                 erase(self, p).boxing_unit()
             })

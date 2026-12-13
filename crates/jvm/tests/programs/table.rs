@@ -780,4 +780,19 @@ pub const PROGRAMS: &[Program] = &[
         "andjointerasure",
         "abstract type members both parts of an intersection declare erase to their met upper bound",
     ),
+    program(
+        "singletonarrays",
+        "singletonarrays",
+        "arrays of a parameter's singleton type and of a match type's values erase as dotty's",
+    ),
+    program(
+        "wildcardaliases",
+        "wildcardaliases",
+        "aliases applied to wildcards, a refined self type's givens, members of refined upper bounds",
+    ),
+    program(
+        "unionjoins",
+        "unionjoins",
+        "a member both dominating classes of a union's parts declare has the meet of its types",
+    ),
 ];

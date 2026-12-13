@@ -7,7 +7,7 @@ use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, Tree};
-use tasty::{Kind, TypeId};
+use tasty::TypeId;
 
 impl Typer<'_> {
     /// Types type tree `id`, e.g. `List[Int]`, `x.type`, `42` or `A => B` (dotty's `typedType`);
@@ -99,20 +99,8 @@ impl Typer<'_> {
                         self.check_simple_kinded(t, a);
                     }
                 }
-                let wildcard =
-                    !ctx.mode.is(Mode::PATTERN_TYPE) && arg_types.iter().any(|&a| self.u.bounds(a).is_some());
-                let mut reduced = false;
-                if wildcard
-                    && let Some(s) = self.u.sym_of(tycon)
-                    && self.u.symbol(s).kind == Kind::Type
-                    && self.syms.flags.contains_key(&s)
-                    && !self.is_unreducible_wild(tycon, &arg_types)
-                {
-                    if !self.reduces_with_wildcards(s) {
-                        return self.unsupported(id, "parameterized type alias applied to a wildcard");
-                    }
-                    reduced = true;
-                }
+                let reduced =
+                    !ctx.mode.is(Mode::PATTERN_TYPE) && self.reduces_with_wildcards(tycon, &arg_types);
                 let arg_types = self.pattern_bound_args(tycon, &mut typed_args, &vars, arg_types, ctx);
                 let and_or = match (and_or, self.u.sym_of(tycon), &arg_types[..]) {
                     (Some(_), Some(s), &[a, b]) => self.and_or_applied(s, a, b),

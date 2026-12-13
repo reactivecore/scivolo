@@ -21,23 +21,14 @@ impl Universe {
     /// Lists the base classes of the classes in the given self type of class `c`: those of `A`
     /// and of `B` for `trait T { this: A & B => }`.
     pub fn self_type_bases(&mut self, c: SymbolId) -> Vec<SymbolId> {
-        let Some(self_type) = self.given_self_type(c) else { return Vec::new() };
-        let mut todo = vec![self_type];
-        let mut out = Vec::new();
-        while let Some(t) = todo.pop() {
-            if let Type::And(x, y) = *self.ty(t) {
-                todo.extend([x, y]);
-            } else if let Some(class) = self.class_symbol(t) {
-                out.extend(self.linearization(class));
-            }
-        }
-        out
+        self.given_self_type(c).map_or_else(Vec::new, |t| self.base_classes(t))
     }
 
     /// Determines the base classes of `t` in linearization order, of an intersection those of
-    /// its right side not in its left side's first (dotty's `AndType.baseClasses`), of a class's
-    /// `this` those of its self type, of a refined type or a hidden opaque type those of its parent
-    /// or upper bound, of another type those of its widened, dealiased type.
+    /// its right side not in its left side's first, of a union those of both sides (dotty's
+    /// `baseClasses` of an `AndType` and an `OrType`), of a class's `this` those of its self type,
+    /// of a refined type those of its parent, of an abstract or a hidden opaque type those of its
+    /// upper bound, of another type those of its widened, dealiased type.
     pub fn base_classes(&mut self, t: TypeId) -> Vec<SymbolId> {
         self.base_classes_within(t, MAX_STEPS)
     }
@@ -46,36 +37,45 @@ impl Universe {
         let Some(steps) = steps.checked_sub(1) else { return Vec::new() };
         let t = match *self.ty(t) {
             Type::This(c) => self.class_symbol(c).map_or(t, |k| self.self_type(k)),
-            Type::Refined(parent, ..) | Type::Rec(_, parent) => {
-                return self.base_classes_within(parent, steps);
-            }
             _ => t,
         };
-        let Type::And(l, r) = *self.ty(t) else {
-            if let Some(c) = self.class_symbol(t) {
-                return self.linearization(c);
+        match *self.ty(t) {
+            Type::Refined(parent, ..)
+            | Type::Rec(_, parent)
+            | Type::Annotated(parent, _)
+            | Type::Flexible(parent) => {
+                return self.base_classes_within(parent, steps);
             }
-            if let Some(hi) = self.opaque_upper(t) {
-                return self.base_classes_within(hi, steps);
+            Type::And(l, r) | Type::Or(l, r, _) => {
+                let and = matches!(self.ty(t), Type::And(..));
+                return self.joined_base_classes((l, r), and, steps);
             }
-            let widened = self.widen(t);
-            let underlying = self.dealias(widened);
-            return match underlying == t {
-                true => Vec::new(),
-                false => self.base_classes_within(underlying, steps),
-            };
-        };
-        let (left, right) = (self.base_classes_within(l, steps), self.base_classes_within(r, steps));
-        let mut out = Vec::new();
-        for c in right {
-            if !left.contains(&c) {
-                out.push(c);
-            } else if !self.symbol(c).flags.has(TRAIT) {
-                break;
-            }
+            _ => {}
         }
-        out.extend(left);
-        out
+
+        if let Some(c) = self.class_symbol(t) {
+            return self.linearization(c);
+        }
+        if let Some(hi) = self.opaque_upper(t) {
+            return self.base_classes_within(hi, steps);
+        }
+        let widened = self.widen(t);
+        let underlying = match self.dealias(widened) {
+            same if same == t => self.abstract_upper(t),
+            underlying => Some(underlying),
+        };
+        underlying.map_or_else(Vec::new, |u| self.base_classes_within(u, steps))
+    }
+
+    /// Merges (`and`) or intersects the base classes of the sides `l` and `r` of an intersection or
+    /// a union: those after the first class, not trait, common to both are the same.
+    fn joined_base_classes(&mut self, (l, r): (TypeId, TypeId), and: bool, steps: u32) -> Vec<SymbolId> {
+        let (left, mut right) = (self.base_classes_within(l, steps), self.base_classes_within(r, steps));
+        let common = right.iter().position(|c| left.contains(c) && !self.symbol(*c).flags.has(TRAIT));
+        let rest = right.split_off(common.unwrap_or(right.len()));
+        right.retain(|c| left.contains(c) != and);
+        right.extend(if and { left } else { rest });
+        right
     }
 
     fn decode_self_type(&mut self, c: SymbolId) -> Option<TypeId> {
