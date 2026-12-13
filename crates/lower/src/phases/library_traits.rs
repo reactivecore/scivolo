@@ -4,7 +4,7 @@
 //! The accessors dotty's `Getters` and `Mixin` give the values of a library trait beyond its
 //! TASTy: each value a getter, a concrete `var` a setter, a concrete `val` a trait setter.
 
-use super::accessor_names::{accessor_name, trait_setter_name};
+use super::accessor_names::{accessor_name, is_renamed, trait_setter_name};
 use super::getters::is_const_final;
 use crate::Lower;
 use crate::definitions::symbol;
@@ -47,7 +47,9 @@ pub fn prepare(l: &mut Lower, trait_: SymbolId) {
             if l.u.decl(trait_, &setter).is_ok_and(|d| d.is_empty()) {
                 define_setter(l, trait_, &setter, info);
             }
-        } else if !has(l.u, value, LAZY) {
+        }
+        let trait_setter = !has(l.u, value, MUTABLE) || is_renamed(l, value);
+        if trait_setter && !has(l.u, value, LAZY) {
             let setter = trait_setter_name(l, trait_, &accessor_name(l, value));
             define_setter(l, trait_, &setter, info);
         }

@@ -5630,10 +5630,19 @@ fn misplaced_target_names_and_unrolls_are_reported() {
             Some(207),
             "x",
         ),
+        (
+            "import scala.annotation.targetName\ntrait T { def y: Int; @targetName(\"b\") def y_=(x: Int): Unit }\n\
+             class A extends T {\n  var y = 1\n}\n",
+            Some(164),
+            "y",
+        ),
     ]);
     check(
         &[],
         &[
+            "import scala.annotation.targetName\ntrait T { @targetName(\"b\") var y = 1; def b(x: Int): Unit = () }\n\
+             trait U { @targetName(\"b\") def y: Int; def y_=(x: Int): Unit }\n\
+             class A extends U { @targetName(\"b\") var y = 1 }\n",
             "import scala.annotation.targetName\nclass A { @targetName(\"plus\") def +(x: Int): Int = x }\n\
              object O { final val N = \"n\"; @targetName(\"foo\") def bar = 1 }\n",
             "//> using options -experimental\nimport scala.annotation.unroll\n\

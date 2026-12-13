@@ -6,11 +6,12 @@
 //! it does not override, the call of the trait's initializer `$init$` and its setters, which
 //! `Memoize` makes store fields.
 
-use super::accessor_names::{accessor_name, trait_setter_name};
+use super::accessor_names::{accessor_name, is_renamed, outside_name, trait_setter_name};
 use super::function_classes::function_class_arity;
 use super::getters::{is_abstract_var_setter, is_const_final, is_param_accessor, is_setter};
 use super::library_traits::define_setter;
 use super::mixin::has_body;
+use super::overriding_pairs::matching;
 use super::trait_lazies::{is_js_object, lazy_forwarder, module_forwarder};
 use super::trait_params::TraitCall;
 use crate::definitions::symbol;
@@ -89,8 +90,9 @@ fn vals_without_setters(
             continue;
         }
         let getter_name = l.u.symbol(s).name.clone();
-        let has_setter = l.u.decl(trait_, &format!("{getter_name}_=")).is_ok_and(|d| !d.is_empty());
-        if !has_setter {
+        let setters = l.u.decls_named(trait_, &format!("{getter_name}_="));
+        let has_setter = setters.into_iter().any(|s| is_setter(l, s));
+        if !has_setter || is_renamed(l, s) {
             vals.push((out.len(), s));
         }
     }
@@ -169,20 +171,21 @@ pub fn mixed_in(
     Ok(out)
 }
 
-/// Whether the concrete member of `class` named as `getter` is `getter` (dotty's
-/// `isInImplementingClass`).
+/// Whether the concrete member of `class` named as `getter` and, as it, without parameters is
+/// `getter` (dotty's `isInImplementingClass`).
 pub fn implemented_by(l: &mut Lower, class: SymbolId, getter: SymbolId) -> bool {
     if has(l.u, getter, PRIVATE) {
         return true;
     }
     let name = l.u.symbol(getter).name.clone();
+    let site = l.u.this_type(class);
     for base in l.u.linearization(class) {
         for m in l.u.decls_named(base, &name) {
             let member = matches!(l.u.symbol(m).kind, Kind::Val | Kind::Def)
                 && !has(l.u, m, PRIVATE)
                 && !l.bridges.contains(&m);
             let param = is_param_accessor(l, m) && !is_setter(l, m);
-            if member && (has_body(l, m) || is_trait_getter(l, m) || param) {
+            if member && (has_body(l, m) || is_trait_getter(l, m) || param) && matching(l, site, m, getter) {
                 return m == getter;
             }
         }
@@ -194,10 +197,10 @@ pub fn implemented_by(l: &mut Lower, class: SymbolId, getter: SymbolId) -> bool 
 /// span.
 pub fn forwarder(l: &mut Lower, class: SymbolId, member: SymbolId, rhs: Option<TNodeId>) -> TNodeId {
     let span = Span::NONE;
-    let name = accessor_name(l, member);
     let m = l.u.symbol(member);
+    let name = outside_name(l, member, &m.name);
+    let target = m.target.as_deref().map(|t| outside_name(l, member, t));
     let (kind, flags) = (m.kind, m.flags.with(SYNTHETIC).without(PRIVATE).without(PARAMsetter));
-    let target = m.target.clone();
     let sym = l.u.define(symbol(&name, kind, class, flags));
     if let Some(target) = target {
         l.u.set_target(sym, &target);

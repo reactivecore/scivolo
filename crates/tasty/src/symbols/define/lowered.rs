@@ -20,12 +20,13 @@ pub enum SymbolView {
     Mixin,
 }
 
-/// The kind, flags and name of a symbol lowering changes in the views it is not in now.
+/// The kind, flags and names of a symbol lowering changes in the views it is not in now.
 #[derive(Clone, Debug)]
 pub struct OtherPhase {
     kind: Kind,
     flags: Flags,
     name: String,
+    target: Option<String>,
 }
 
 /// What lowering gives symbols apart from typing, and the view the symbols are seen in; a fork
@@ -77,11 +78,20 @@ impl Universe {
         self.lowered_changed(sym);
     }
 
-    /// Records the kind, flags and name `sym` has while typing, unless lowering changed it before.
+    /// Gives `sym`, which has a run-time name (`@targetName`), the run-time name `target` while
+    /// lowering; typing keeps its own.
+    pub fn set_lowered_target(&mut self, sym: SymbolId, target: &str) {
+        self.keep_typed(sym);
+        self.symbols.get_mut(sym).target = Some(target.to_owned());
+        self.lowered_changed(sym);
+    }
+
+    /// Records the kind, flags and names `sym` has while typing, unless lowering changed it before.
     fn keep_typed(&mut self, sym: SymbolId) {
         assert_ne!(self.phases.view, SymbolView::Typer, "a lowered symbol changed outside lowering");
         let s = self.symbol(sym);
-        let typed = OtherPhase { kind: s.kind, flags: s.flags, name: s.name.clone() };
+        let (name, target) = (s.name.clone(), s.target.clone());
+        let typed = OtherPhase { kind: s.kind, flags: s.flags, name, target };
         self.phases.other_phase.get_or_insert_with(sym, || typed);
     }
 
@@ -121,6 +131,7 @@ impl Universe {
             std::mem::swap(&mut s.kind, &mut other.kind);
             std::mem::swap(&mut s.flags, &mut other.flags);
             std::mem::swap(&mut s.name, &mut other.name);
+            std::mem::swap(&mut s.target, &mut other.target);
             if let Some(owner) = self.symbol(sym).owner {
                 self.decls_changed(owner);
             }

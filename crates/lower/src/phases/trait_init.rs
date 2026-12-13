@@ -4,7 +4,7 @@
 //! setter of each value with its initializer and runs the statements of the body, in order; and
 //! which traits of the unit have initialization.
 
-use super::accessor_names::trait_setter_name;
+use super::accessor_names::{is_renamed, trait_setter_name};
 use super::first_transform::literal_of;
 use super::getters::{is_const_final, is_setter};
 use super::literals::is_wildcard;
@@ -105,7 +105,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
 fn set(l: &mut Lower, class: tasty::SymbolId, getter: tasty::SymbolId, rhs: TNodeId, span: Span) -> TNodeId {
     let name = l.u.symbol(getter).name.clone();
     let var_setter = l.u.decls_named(class, &format!("{name}_=")).into_iter().find(|&s| is_setter(l, s));
-    let setter = var_setter.or_else(|| {
+    let setter = var_setter.filter(|_| !is_renamed(l, getter)).or_else(|| {
         let trait_setter = trait_setter_name(l, class, &super::accessor_names::accessor_name(l, getter));
         l.u.decls_named(class, &trait_setter).into_iter().next()
     });

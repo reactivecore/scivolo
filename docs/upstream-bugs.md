@@ -35,6 +35,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 67 | dotty | not reported |
 | 68 | dotty | not reported |
 | 69 | dotty | not reported |
+| 70 | dotty | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1780,3 +1781,39 @@ the release binaries, run from the repository root:
     - **Expected**: `[E164]`, `f` has an incompatible type, as `val x: O.I = 1` outside `O` is an
       E007 error.
     - **Observed**: it compiles.
+70. **Assignments to a variable with a `@targetName` are lost** (dotty 3.9.0 `PostTyper`,
+    `Memoize`).
+    - `PostTyper` drops the annotation from the setter, so after erasure the getter and field of
+      `@targetName("b") var y` are named `b` and the setter `y_=`. `Memoize` looks for the setter's
+      field as `y`, finds none and leaves its body empty. With two variables of a trait whose
+      target names are swapped, the setter of one stores in the field of the other. Ours finds the
+      getter by its source name, and gives the class the same members (case 3, #936;
+      `tests/jvm/targetnamevars`, on the VM and the JVM).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.annotation.targetName
+
+      class A { @targetName("b") var y = 2 }
+      trait T { @targetName("b") var y = 2 }
+      class B extends T
+      trait U { @targetName("b") var a = 1; @targetName("a") var b = 2 }
+      class C extends U
+
+      @main def bug(): Unit =
+        val a = new A
+        a.y = 3
+        println(a.y)
+        val b = new B
+        b.y = 3
+        println(b.y)
+        val c = new C
+        c.a = 3
+        println((c.a, c.b))
+      ```
+
+    - **Expected**: `3`, `3`, `(3,2)`, as the JVM and the VM print.
+    - **Observed**: `2`, `2`, `(1,3)`.
+    - The same lookup crashes the compiler (`Failure to disambiguate overloaded reference`) on
+      `import scala.annotation.targetName; class C { @targetName("b") var y = 1; var b = "s" }`;
+      expected: it compiles, as with `val`s.

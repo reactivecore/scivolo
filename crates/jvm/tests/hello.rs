@@ -743,6 +743,57 @@ fn setters_of_class_parameters_implement_generic_ones() {
     runs_on_the_jvm("paramsetters", "Paramsetters");
 }
 
+/// The variables of classes and traits with a `@targetName` are initialized and assigned, which
+/// dotty loses (#936).
+#[test]
+fn variables_with_target_names_are_assigned() {
+    runs_on_the_jvm("targetnamevars", "Targetnamevars");
+}
+
+/// The values of a trait beside methods of their names, a handwritten `x_=` among them, and
+/// overridden by values of narrower types (#936).
+#[test]
+fn trait_values_beside_overloads_and_narrower_ones_are_initialized() {
+    runs_on_the_jvm("traitvalues", "Traitvalues");
+}
+
+/// The trait setter of a value named as another of the class at run time is refused, as by dotty
+/// ("Failure to disambiguate overloaded reference"), else it stored in the field of the other.
+#[test]
+fn trait_setters_of_one_of_two_values_with_one_run_time_name_are_refused() {
+    let text = "import scala.annotation.targetName\ntrait T1 { @targetName(\"b\") val y: Int = 1 }\n\
+                trait T2 { val b: String = \"s\" }\nclass C extends T1, T2\n";
+    let sources = written("onesettername-src", &[("C.scala", text)]);
+    let (_, compiled) = compile("onesettername", &sources[0]);
+    let errors = String::from_utf8_lossy(&compiled.stderr);
+    assert!(!compiled.status.success() && errors.contains("a trait's value named b as another"), "{errors}");
+}
+
+/// A class mixing in a trait compiled before gets the trait setters of its values with a
+/// `@targetName`, variables included, which the trait's initializer calls (#936).
+#[test]
+fn values_with_target_names_of_library_traits_are_initialized() {
+    let lib = "import scala.annotation.targetName\ntrait T {\n  @targetName(\"b\") var y = 2\n  \
+               @targetName(\"w\") val v = 3\n  @targetName(\"p\") private var z = 4\n  \
+               def up(): Int = { z += 1; y += 1; z }\n}\n";
+    let use_ = "class A extends T\nobject U:\n  def main(args: Array[String]): Unit =\n    val a = new A\n    \
+                print((a.y, a.v))\n    a.y = 5\n    println((a.up(), a.y))\n";
+    let sources = written("targetnames-src", &[("T.scala", lib), ("U.scala", use_)]);
+    let (lib_out, compiled) = compile("targetnames-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (out, compiled) = compile_against("targetnames", &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        return eprintln!("no java on the PATH: not run");
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), lib_out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "U"]).output();
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "(2,3)(5,6)\n");
+}
+
 /// A scivolo-jvm command that finds no library jar but those copied from `jars` into
 /// tmp/jvm-test/`name`-libs.
 fn only_with(name: &str, jars: &[PathBuf]) -> Command {
