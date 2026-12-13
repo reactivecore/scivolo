@@ -121,9 +121,14 @@ fn mismatches_in_cases_missing_givens_and_members_of_any_type_are_errors() {
 }
 
 /// An operation of `compiletime.ops` the typer does not evaluate, where dotty accepts the program,
-/// is refused, not reported as an error.
+/// and a member only the bound of an applied opaque type declares are refused, not reported as
+/// errors.
 #[test]
-fn unevaluated_compiletime_operations_are_refused() {
+fn types_the_typer_does_not_evaluate_are_refused() {
+    let opaque = "object O:\n  opaque type P[S] <: S = S\n  object P:\n    \
+                  implicit class Sel[S](private val f: P[S]) extends Selectable:\n      \
+                  def applyDynamic(name: String)(): Any = 1\n\
+                  def f(p: O.P[AnyRef { def boom(): Int }]) = p.boom()\n";
     let any = "import scala.compiletime.ops.any.*\n";
     let mult = "import scala.compiletime.ops.int.*\nobject T:\n  val a: Int = 5\n  \
                 def mult(x: Int, y: Int): x.type * y.type = (x * y).asInstanceOf\n  \
@@ -134,6 +139,7 @@ fn unevaluated_compiletime_operations_are_refused() {
             (&format!("{any}val a: IsConst[1] = true\n"), "unsupported adaptation dotty may make"),
             (&format!("{any}val a = summon[IsConst[1] =:= true]\n"), "unsupported implicit argument of"),
             (mult, "unsupported adaptation dotty may make"),
+            (opaque, "unsupported member not found"),
         ],
         &[],
     );

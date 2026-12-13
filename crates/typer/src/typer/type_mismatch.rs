@@ -14,7 +14,7 @@ use tasty::{Kind, Type, TypeId};
 
 /// Parts of a type's text that dotty's message shows otherwise: no Scala type, an anonymous
 /// class (`Object with B {...}`), a wildcard's Java `Object` bound (`? >: B`).
-pub const UNSHOWN: [&str; 5] = ["<notype", "<error", "<none", "$anon", "<: Object"];
+pub const UNSHOWN: [&str; 6] = ["<notype", "<error", "<none", "<TEMPLATE", "$anon", "<: Object"];
 
 impl Typer<'_> {
     /// Reports dotty's `TypeMismatch` for `tree` in `ctx`, whose type neither conforms to `pt`

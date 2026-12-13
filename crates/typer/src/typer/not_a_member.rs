@@ -25,8 +25,8 @@ impl Typer<'_> {
     /// `tryExtensionOrConversion` failed): `List((1, 2)).x`. A member of a package hidden from the
     /// JVM's class path, `new T` of a type parameter and a `Dynamic` qualifier without
     /// `selectDynamic` get dotty's text for them, one of `Nothing` a mismatch. Refuses a selection
-    /// in a pattern or an extractor, which an alias may still type, from a type, and after a
-    /// refusal (`after_refusal`).
+    /// in a pattern or an extractor, which an alias may still type, from a type, of a member
+    /// `opaque_bound_declares`, and after a refusal (`after_refusal`).
     pub fn member_not_found(&mut self, id: NodeId, qual: TNodeId, name: TName, ctx: Ctx) -> TNodeId {
         if self.after_refusal() {
             return self.unsupported(id, MEMBER_NOT_FOUND);
@@ -103,6 +103,9 @@ impl Typer<'_> {
             if self.u.class_symbol(site) == Some(self.u.defn().nothing) {
                 return Some(self.member_of_nothing(qual, &text));
             }
+            if self.opaque_bound_declares(site, &text) {
+                return None;
+            }
             let shown = Some(self.u.show_user(site)).filter(|s| !UNSHOWN.iter().any(|u| s.contains(u)));
             let shown = shown.unwrap_or_else(|| "the type of the qualifier".to_owned());
             let error = self.error(id, super::errors::not_a_member(&text, name.is_type, &shown, ""));
@@ -121,6 +124,19 @@ impl Typer<'_> {
             self.unlisted_messages();
         }
         Some(error)
+    }
+
+    /// Whether the upper bound of `site`, an opaque type applied to arguments, declares term `name`
+    /// in a refinement, which the typer does not select, as `Pointer[AnyRef { def boom(): Int }]`
+    /// with `opaque type Pointer[S] <: S = S`.
+    fn opaque_bound_declares(&mut self, site: TypeId, name: &str) -> bool {
+        let Some((tycon, args)) = self.u.applied(site).map(|(f, a)| (f, a.to_vec())) else { return false };
+        if !self.u.sym_of(tycon).is_some_and(|s| self.u.symbol(s).is_opaque()) {
+            return false;
+        }
+        let name = self.u.intern_name(name);
+        let upper = self.u.expand_upper(tycon, &args);
+        upper.is_some_and(|b| self.u.term_refinement_named(b, name).is_some())
     }
 
     /// Reports the selection of member `name` from `qual` of type `Nothing` as dotty's mismatch

@@ -8,9 +8,9 @@ use std::process::{Command, Output};
 const REFUSED: [(&str, &str); 19] = [
     ("val x = O.mkF != null", "compar"),
     ("val x = VF.op != null", "compar"),
-    ("val x: V.OI[String] = Nil", "adaptation"),
-    ("val x = summon[O.G[Int] <:< Seq[Int]]", "No given instance of the required type was found"),
-    ("val x = summon[O.F[Int] =:= List[Int]]", "No given instance of the required type was found"),
+    ("val x: V.OI[String] = Nil", "Found type does not conform to the required type"),
+    ("val x = summon[O.G[Int] <:< Seq[Int]]", "No given instance of type"),
+    ("val x = summon[O.F[Int] =:= List[Int]]", "No given instance of type"),
     ("val x: R[O.F[String]] = \"\"", "match type"),
     ("val x = O.mkF.head", "member"),
     ("val x: List[Int] = O.mkB", "Found:    lib.O.B[Int]\nRequired: List[Int]"),
