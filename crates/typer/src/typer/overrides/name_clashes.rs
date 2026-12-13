@@ -3,9 +3,8 @@
 //! Members with the same run-time name and erased signature (dotty's
 //! `ElimErasedValueType.checkNoClashes`).
 
-use super::super::{Refusal, Typer};
+use super::super::Typer;
 use super::OverrideChecks;
-use crate::namer::checks::DOUBLE_DEFINITION;
 use crate::symbols::{Completion, Syms};
 use names::nme;
 use syntax::ast::{Ast, Tree};
@@ -16,15 +15,15 @@ use tasty::{Erased, Kind, SymbolId, Type, Universe};
 const VARARGS: &str = "scala.annotation.varargs";
 
 impl OverrideChecks {
-    /// Why two members of the class, or one of them and an inherited member of another name or
-    /// of a type it does not match, may not be defined together, if they may not: they have the
-    /// same name at run time and the same erased signature, as `def f(x: List[Int])` and
-    /// `def f(x: List[String])`; or two inherited members of the same name do (`inherited_clash`).
-    /// Two methods of the class with the same erasure get dotty's `DoubleDefinition` (E120) at
-    /// the later one, noted for `report_refchecks_errors`; those whose signatures alone are
-    /// equal, as `def f(x: Array[Meters])` and `def f(x: Array[Double])` for value class
-    /// `Meters` of a `Double`, get it at once.
-    pub fn name_clash(&self, t: &mut Typer<'_>) -> Option<Refusal> {
+    /// Reports dotty's `DoubleDefinition` (E120) for two members of the same name at run time and
+    /// the same erased signature that do not match, the first pair of a class:
+    ///
+    /// - two of the class, as `def f(x: List[Int])` and `def f(x: List[String])`, at the later one;
+    ///   at once where their signatures alone are equal, as for `def f(x: Array[Meters])` and
+    ///   `def f(x: Array[Double])` with value class `Meters` of a `Double`;
+    /// - one of the class and an inherited one, as `@targetName("f") def g: Int` over `def f: Int`,
+    ///   or two inherited ones (`inherited_clash`), at the class.
+    pub fn name_clash(&self, t: &mut Typer<'_>) {
         let decls = t.u.symbol(self.cls).decls.clone();
         let own: Vec<SymbolId> = decls.into_iter().filter(|&d| at_run_time(t.u, d)).collect();
         own.iter().for_each(|&d| t.complete_erased_classes(d));
@@ -36,14 +35,12 @@ impl OverrideChecks {
                     && !super::is_erroneous(t, a)
                     && !super::is_erroneous(t, b)
                 {
-                    let Some((span, message)) = self.double_definition_error(t, a, b) else {
-                        return Some(DOUBLE_DEFINITION);
-                    };
-                    match t.u.erased_method(a) == t.u.erased_method(b) {
-                        true => t.refchecks_error(span, message),
+                    let span = self.decl_span(t, a);
+                    let message = self.double_definition_error(t, a, b);
+                    return match t.u.erased_method(a) == t.u.erased_method(b) {
+                        true => t.name_clash_error(span, message),
                         false => t.error_at(span, message),
-                    }
-                    return None;
+                    };
                 }
             }
         }
@@ -70,12 +67,16 @@ impl OverrideChecks {
                         && (!same_name || !self.matches_after_elim_repeated(t, d, m))
                         || varargs_forwarder(t.u, m).is_some_and(|f| f == erased)
                     {
-                        return Some("name clash between defined and inherited member".into());
+                        let message = self.double_definition_error(t, d, m);
+                        return t.name_clash_error(self.span, message);
                     }
                 }
             }
         }
-        self.inherited_clash(t).then_some("name clash between inherited members".into())
+        if let Some((decl, previous)) = self.inherited_clash(t) {
+            let message = self.double_definition_error(t, decl, previous);
+            t.name_clash_error(self.span, message);
+        }
     }
 
     /// Whether member `d` of the class matches inherited member `m` with a repeated parameter

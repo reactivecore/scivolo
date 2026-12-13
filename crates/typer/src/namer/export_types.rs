@@ -5,6 +5,7 @@
 //! The type aliases export clauses define for type members (dotty's `addForwarder` of a type).
 
 use super::exports::{Export, Forwarder};
+use super::toplevel_conflicts::already_defined_message;
 use crate::symbols::{Completion, LateForwarder};
 use crate::typer::Typer;
 use syntax::ast::Span;
@@ -36,13 +37,14 @@ impl Typer<'_> {
         self.u.class_symbol(target).is_some_and(|c| self.needs_constructor_proxies(c))
     }
 
-    /// The type alias forwarding to type member `m` of `e`'s path.
+    /// Adds the type alias forwarding to type member `m` of `e`'s path, or reports at `span` that
+    /// the class defines a type of its name already (dotty's `checkNoConflict`, E161).
     pub fn add_type_forwarder(&mut self, e: &mut Export, alias: &str, m: SymbolId, span: Span) {
         let class = self.u.symbol(m).kind == Kind::Class;
-        let taken = self.u.decls_named(e.cls, alias).into_iter().any(|d| self.u.is_type_symbol(d));
-        if taken {
-            self.unsupported_at(span, "export of a type whose name the class defines");
-            return;
+        let taken = self.u.decls_named(e.cls, alias).into_iter().find(|&d| self.u.is_type_symbol(d));
+        if let Some(other) = taken {
+            let text = self.already_defined(alias, true, other, None);
+            return self.error_at(span, already_defined_message(text));
         }
         let mut target = self.u.intern_type(Type::Sym(Some(e.path), m));
         if self.refers_to_private(e.path) {

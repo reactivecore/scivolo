@@ -388,15 +388,15 @@ fn refuses_warnings_under_fatal_warnings() {
 
 #[test]
 fn reports_the_kind_of_a_refusal() {
-    let finalize = "trait T { def finalize(): String }\n";
-    let (run, records, _, _) = report("refusal-kind", &[], &[("A.scala", finalize)]);
+    let nested = "object O { inline def f: Int = { inline def g = 1; g } }\n";
+    let (run, records, _, _) = report("refusal-kind", &[], &[("A.scala", nested)]);
     assert!(!run.status.success());
     let refusals: Vec<[&str; 2]> = (records.iter().filter(|r| r[0] == "problem"))
         .map(|r| [r[8].split(" at ").next().unwrap_or_default(), r[9].as_str()])
         .collect();
     assert_eq!(
         refusals,
-        [["the typer does not support abstract member overriding a concrete one", "gap"]],
+        [["the typer does not support inline definition nested in an inline method", "gap"]],
         "{records:?}"
     );
 }

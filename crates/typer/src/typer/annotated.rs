@@ -6,6 +6,7 @@ use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{Attrs, NodeId};
+use tasty::defn::UNROLL;
 use tasty::{Type, TypeId};
 
 /// The meta-annotations of `scala.annotation.meta` that choose the definitions a field's
@@ -22,8 +23,11 @@ impl Typer<'_> {
     pub fn typed_annotated(&mut self, id: NodeId, arg: NodeId, annot: NodeId, pt: Pt, ctx: Ctx) -> TNodeId {
         let annot = self.typed_annotation(annot, ctx);
         let annot_tpe = self.tpd.tpe(annot);
-        if self.u.class_symbol(annot_tpe).is_none() {
+        let Some(annot_class) = self.u.class_symbol(annot_tpe) else {
             return self.unsupported(id, "annotation of an unknown class");
+        };
+        if self.u.full_name(annot_class) == UNROLL {
+            self.report_misplaced_unroll(self.ast.span(id).focus());
         }
         let arg = self.typed(arg, pt, ctx);
         let tpe = self.tpd.tpe(arg);
@@ -55,6 +59,9 @@ impl Typer<'_> {
         };
         let arg_class = self.u.class_symbol(self.tpd.tpe(arg));
         let meta = self.u.full_name(annot_class);
+        if meta == UNROLL {
+            self.report_misplaced_unroll(self.ast.span(id).focus());
+        }
         if meta.strip_prefix("scala.annotation.meta.").is_some_and(|m| !ACCESSOR_METAS.contains(&m))
             && arg_class.is_none_or(|c| self.u.full_name(c) != "scala.deprecated")
         {

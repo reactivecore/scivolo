@@ -233,7 +233,7 @@ impl Typer<'_> {
     }
 
     /// Whether `cls` is the anonymous class of an enum case (dotty's `isEnumAnonymClass`).
-    fn is_enum_anonym_class(&self, cls: SymbolId) -> bool {
+    pub fn is_enum_anonym_class(&self, cls: SymbolId) -> bool {
         let Some(owner) = self.u.symbol(cls).owner else { return false };
         let o = self.u.symbol(owner);
         self.u.symbol(cls).name == nme::ANON_CLASS

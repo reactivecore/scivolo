@@ -20,6 +20,9 @@ use tasty::{Kind, SymbolId};
 /// The suffix of the name of a body retainer (dotty's `BodyRetainerName`).
 pub const RETAINED_BODY: &str = "$retainedBody";
 
+/// The flags a body retainer takes from its method that a written private method cannot have.
+const NOT_WRITTEN: f::FlagSet = f::TRANSPARENT.or(f::PROTECTED);
+
 /// Class body `body`, typed in `ctx`, with the body retainer of each retained inline method
 /// after the method (dotty's `inlineExpansion`).
 pub fn with_retainers(t: &mut Typer<'_>, body: Vec<TNodeId>, ctx: Ctx) -> Vec<TNodeId> {
@@ -98,16 +101,15 @@ fn body_retainer(t: &mut Typer<'_>, def: TNodeId, f: SymbolId, ctx: Ctx) -> Opti
     let name = format!("{}{RETAINED_BODY}", t.u.symbol(f).name);
     let name = TName { name: t.name(&name), is_type: false };
     let paramss = t.ast.clauses(&retainer_clauses);
-    let dropped = f::INLINE.or(f::MACRO).or(f::OVERRIDE).or(f::ABS_OVERRIDE).or(f::TRANSPARENT);
-    let mods = t.ast.mods(Modifiers::with_flags(flags.and_not(dropped).or(f::PRIVATE)));
+    let dropped = f::INLINE.or(f::MACRO).or(f::OVERRIDE).or(f::ABS_OVERRIDE);
+    let mods = t.ast.mods(Modifiers::with_flags(flags.and_not(dropped.or(NOT_WRITTEN)).or(f::PRIVATE)));
     let retainer: NodeId = t.ast.node(Tree::DefDef { name, paramss, tpt, rhs: Some(call), mods });
     t.ast.with_span(retainer, Span::at(span.start()));
 
     t.index(&[retainer], ctx);
     let sym = t.syms.by_tree[&retainer];
     let own = t.syms.flags.get(&sym).copied().unwrap_or_default().and_not(f::LOCAL);
-    let own = if flags.is(f::TRANSPARENT) { own.or(f::TRANSPARENT) } else { own };
-    t.syms.set_flags(t.u, sym, own);
+    t.syms.set_flags(t.u, sym, own.or(flags.and(NOT_WRITTEN)));
     let typed = t.typed_stat(retainer, ctx);
     if let T::DefDef { rhs: Some(call), .. } = *t.tpd.tree(typed)
         && let Some(&call_ctx) = t.inline_ctxs.get(&call)

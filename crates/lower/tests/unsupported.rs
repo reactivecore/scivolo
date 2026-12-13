@@ -227,32 +227,6 @@ const CASES: &[(&str, &str)] = &[
         "import scala.scalanative.unsafe.*\nobject O { final val m = \"m\"; @link(m) def f = 1 }",
         "annotation @scala.scalanative.unsafe.link without a string literal",
     ),
-    ("trait T { def finalize(): String }", "abstract member overriding a concrete one"),
-    (
-        "class A { def f(): Int = 1 }; class B extends A { override def f: Int = 2 }",
-        "override changing empty parameter lists",
-    ),
-    (
-        "class A { def f()(): Int = 1 }; class B extends A { override def f: Int = 2 }",
-        "override changing empty parameter lists",
-    ),
-    (
-        "trait T { def f: Int }; class C extends T { def f(): Int = 1 }",
-        "override changing empty parameter lists",
-    ),
-    ("class A { val f: Int = 1 }; class B extends A { override def f(): Int = 2 }", "unstable member"),
-    (
-        "class A { def f(x: List[Int]) = 1 }; class B extends A { override def f(x: List[String]) = 2 }",
-        "name clash between defined and inherited member",
-    ),
-    (
-        "class A { def f(x: Int, y: Int) = 1 }; class B extends A { def f(x: Int)(y: Int) = 2 }",
-        "name clash between defined and inherited member",
-    ),
-    (
-        "trait A { def f[T](x: T) = 1 }; class B extends A { def f(x: Any) = 2 }",
-        "name clash between defined and inherited member",
-    ),
     (
         "import language.experimental.erasedDefinitions\n\
          object O { def f(erased b: Boolean) = 1; def g(x: Any) = f(x.isInstanceOf[String]) }",

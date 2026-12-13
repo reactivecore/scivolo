@@ -99,8 +99,8 @@ fn is_contained_in(t: &Typer<'_>, sym: SymbolId, boundary: SymbolId) -> bool {
     false
 }
 
-/// `sym` by kind and name with its owner, as dotty's `showLocated`.
-fn located(t: &Typer<'_>, sym: SymbolId) -> String {
+/// Shows `sym` by kind and name with its owner, as dotty's `showLocated`.
+pub fn located(t: &Typer<'_>, sym: SymbolId) -> String {
     let shown = t.syms.described(t.u, sym);
     match t.u.symbol(sym).owner.filter(|&o| t.u.symbol(o).name != nme::EMPTY_PACKAGE) {
         Some(o) => format!("{shown} in {}", t.syms.described(t.u, o)),

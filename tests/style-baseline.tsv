@@ -184,7 +184,6 @@ crates/typer/src/inlining/retype.rs	fn-lines	retype_node
 crates/typer/src/inlining/retyped.rs	fn-lines	retyped
 crates/typer/src/inlining/unapply_fun.rs	fn-lines	inlined_unapply_fun
 crates/typer/src/main_proxies.rs	fn-lines	main_proxy
-crates/typer/src/namer/complete.rs	fn-lines	complete_pending
 crates/typer/src/namer/inferred_result.rs	fn-lines	inferred_type
 crates/typer/src/namer/inherited.rs	fn-lines	matching_result
 crates/typer/src/namer/mod.rs	fn-lines	create_symbol
@@ -254,7 +253,6 @@ crates/typer/src/typer/named_args.rs	fn-lines	typed_aligned_args
 crates/typer/src/typer/named_args.rs	pub-tuple	typed_aligned_args
 crates/typer/src/typer/named_type_args.rs	fn-lines	typed_named_type_apply
 crates/typer/src/typer/narrowing/bounded.rs	fn-lines	bounded_pattern_type
-crates/typer/src/typer/overrides/member_overrides.rs	fn-lines	member_refusal
 crates/typer/src/typer/overrides/result_conformance.rs	fn-lines	results_conform
 crates/typer/src/typer/parents.rs	fn-lines	parent_types
 crates/typer/src/typer/poly_context_bounds.rs	pub-tuple	poly_value_without_context_bounds

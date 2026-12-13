@@ -8,8 +8,8 @@
 use crate::typer::Typer;
 use crate::typer::errors::illegal_unroll_placement;
 use names::nme;
-use syntax::ast::NodeId;
 use syntax::ast::flags as f;
+use syntax::ast::{NodeId, Span};
 use tasty::tags::{CASE, FINAL};
 use tasty::{Kind, SymbolId};
 
@@ -27,33 +27,48 @@ impl Typer<'_> {
         }
     }
 
-    /// Checks `@unroll` annotation `annot` of `sym`, defined by `tree`: refused unless `sym` is a
-    /// parameter with a default argument of a constructor or of a final member method; E207 for
-    /// one of a trait constructor, of `copy` of a case class or of `apply` or `fromProduct` of its
-    /// companion (dotty's `PostTyper.isValidUnrolledMethod`).
+    /// Checks `@unroll` annotation `annot` of `sym`, defined by `tree`. Reports E207 unless `sym` is
+    /// a parameter of a method (dotty's `checkUnrollMemberDef`) and for one of a local method, of a
+    /// method that can be overridden, of a trait constructor, of `copy` of a case class or of
+    /// `apply` or `fromProduct` of its companion (`PostTyper.isValidUnrolledMethod`). Refuses one of
+    /// a private or inline method.
     pub fn check_unroll(&mut self, sym: SymbolId, tree: NodeId, annot: NodeId) {
         let flags = self.syms.flags.get(&sym).copied().unwrap_or_default();
-        if flags.is(f::PARAM_ACCESSOR) {
+        if flags.is(f::PARAM_ACCESSOR) || self.u.is_module(sym) {
             return;
         }
-        let has_default = flags.is(f::HAS_DEFAULT);
-        let method = self.u.symbol(sym).owner.filter(|_| self.u.symbol(sym).kind == Kind::Param);
-        let class =
-            method.and_then(|m| self.u.symbol(m).owner).filter(|&c| self.u.symbol(c).kind == Kind::Class);
-        let unrollable = method.zip(class).is_some_and(|(m, c)| {
-            let final_method = self.syms.flags.get(&m).is_some_and(|fl| fl.is(f::FINAL));
-            let final_class = self.u.symbol(c).flags.has(FINAL) || self.u.is_module_class(c);
-            self.u.symbol(m).name == nme::CONSTRUCTOR || final_method || final_class
-        });
-        let (Some(method), Some(class), true) = (method, class, has_default && unrollable) else {
-            self.unsupported(annot, "@unroll other than on a defaulted parameter of a final method");
-            return;
+        let at = self.ast.span(tree).focus();
+        let Some(method) = self.u.symbol(sym).owner.filter(|_| self.u.symbol(sym).kind == Kind::Param) else {
+            return self.report_misplaced_unroll(at);
         };
 
-        if let Some(text) = self.duplicated_unroll(method, class) {
-            let span = self.ast.span(tree).focus();
-            self.error_at(span, illegal_unroll_placement(text));
+        let name = &self.u.symbol(method).name;
+        let prefix = format!("Cannot unroll parameters of method {name}");
+        let class = self.u.symbol(method).owner.filter(|&c| self.u.symbol(c).kind == Kind::Class);
+        let text = match class {
+            None => Some(format!("{prefix} because it is a local method")),
+            Some(class) => {
+                let flags = self.syms.flags.get(&method).copied().unwrap_or_default();
+                let final_class = self.u.symbol(class).flags.has(FINAL) || self.u.is_module_class(class);
+                if name == nme::CONSTRUCTOR || flags.is(f::FINAL) || final_class {
+                    self.duplicated_unroll(method, class)
+                } else if flags.is_one_of(f::PRIVATE.or(f::INLINE)) {
+                    let at = self.ast.span(annot);
+                    return self.unsupported_at(at, "@unroll on a parameter of a private or inline method");
+                } else {
+                    Some(format!("{prefix} because it can be overridden"))
+                }
+            }
+        };
+        if let Some(text) = text {
+            self.post_typer_error(at, illegal_unroll_placement(text));
         }
+    }
+
+    /// Reports at `at` an `@unroll` annotation that is not a parameter's (E207).
+    pub fn report_misplaced_unroll(&mut self, at: Span) {
+        let text = "@unroll is only allowed on a method parameter";
+        self.refchecks_error(at, illegal_unroll_placement(text.to_owned()));
     }
 
     /// Reports `@publicInBinary` on `sym`, defined by `tree`, where dotty's `checkWellFormed` does:

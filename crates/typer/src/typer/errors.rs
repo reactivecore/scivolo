@@ -8,7 +8,9 @@ use syntax::diag::{Message, MessageId};
 /// The text after which dotty's message lists what it explains (`Seen.explanations`).
 pub const WHERE: &str = "where:    ";
 
-fn message(code: ErrorMessageId, kind: &'static str, explained: bool, text: String) -> Message {
+/// Creates the message `text` of dotty's error `code`, labelled `kind`, with a longer explanation
+/// if `explained`.
+pub fn message(code: ErrorMessageId, kind: &'static str, explained: bool, text: String) -> Message {
     Message { text, id: Some(MessageId { code, kind, explained }) }
 }
 

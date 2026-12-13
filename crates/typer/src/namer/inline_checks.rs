@@ -12,8 +12,7 @@ impl Typer<'_> {
     }
 
     /// What about a definition of `kind` with `flags` in `owner` is outside the subset as far as
-    /// inlining goes: erased definitions but Scala 2 macros, case classes in an inline method and nested
-    /// inline methods.
+    /// inlining goes: case classes in an inline method and nested inline methods.
     pub fn inline_problem(&self, kind: Kind, owner: SymbolId, flags: FlagSet) -> Option<Refusal> {
         let mut outer = Some(owner);
         let mut nested = false;
@@ -22,29 +21,10 @@ impl Typer<'_> {
             nested |= s.kind == Kind::Def && s.flags.has(tasty::tags::INLINE);
             outer = s.owner;
         }
-        let scala2_macro = flags.is(f::MACRO);
-        if flags.is(f::ERASED)
-            && !scala2_macro
-            && (kind != Kind::Val || flags.is_one_of(f::MUTABLE.or(f::LAZY)))
-        {
-            return Some("erased definition".into());
-        }
         if nested && kind == Kind::Class && flags.is(f::CASE) {
             return Some("case class defined in an inline method".into());
         }
-        if !flags.is(f::INLINE) {
-            return None;
-        }
-        Some(Refusal::gap(if nested && kind != Kind::Val {
-            "inline definition nested in an inline method"
-        } else if flags.is_one_of(f::PARAM_ACCESSOR.or(f::TERM_PARAM))
-            || kind != Kind::Def && flags.is(f::MUTABLE)
-        {
-            "inline variable or class parameter"
-        } else if kind != Kind::Def && kind != Kind::Val {
-            "inline definition"
-        } else {
-            return None;
-        }))
+        let inline = flags.is(f::INLINE) && nested && kind == Kind::Def;
+        inline.then(|| Refusal::gap("inline definition nested in an inline method"))
     }
 }

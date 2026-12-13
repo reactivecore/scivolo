@@ -43,6 +43,7 @@ impl<S: SyntheticMembers> Units<S> {
     pub fn finish(&mut self, mut typer: Typer, typed: TNodeId, files: &[TNodeId]) -> Result<Typed, Fallback> {
         let mut pickles = Vec::new();
         typer.report_cyclic_base_type(Span::NONE);
+        typer.refuse_untyped_cycle();
         typer.check_val_parameter_overrides(0);
         self.note(&mut typer);
         typer.typed_annotations();

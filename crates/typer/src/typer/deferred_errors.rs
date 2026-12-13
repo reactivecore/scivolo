@@ -7,8 +7,8 @@ use syntax::ast::Span;
 use syntax::diag::{Diagnostic, Diagnostics, Level, Message};
 
 /// The errors, diagnostics and refusals noted while typing and reported after it. They are
-/// drained in this order: `post_typer` and `refchecks` after typing, `erasure` behind the
-/// unit's diagnostics, `completion_refusals` before the unit's refusal, then `refusals`.
+/// drained in this order: `post_typer`, `refchecks` and `name_clashes` after typing, `erasure`
+/// behind the unit's diagnostics, `completion_refusals` before the unit's refusal, then `refusals`.
 #[derive(Default)]
 pub struct LateReports {
     /// The errors of dotty's `PostTyper`, a `new` of an abstract class, a trait or an abstract
@@ -17,6 +17,9 @@ pub struct LateReports {
     /// The errors of dotty's `RefChecks`, a class not conforming to a parent's self type or a
     /// member overriding a final one, reported after typing if it reported none.
     pub refchecks: Vec<NotedError>,
+    /// The errors of dotty's `ElimErasedValueType`, members of one erased signature that do not
+    /// match, reported after those of `RefChecks` if there were none.
+    pub name_clashes: Vec<NotedError>,
     /// The warnings and errors dotty reports after the typer, in the pattern matcher and erasure;
     /// those of the pattern matcher marked `Phase::PatternMatcher`.
     pub erasure: Diagnostics,
@@ -43,12 +46,13 @@ pub struct NotedText {
     pub text: String,
 }
 
-/// How many `PostTyper` and `RefChecks` errors and pending `val` parameter checks were noted at
-/// some point.
+/// How many errors of the phases after typing and pending `val` parameter checks were noted at some
+/// point.
 #[derive(Clone, Copy)]
 pub struct DeferredMarks {
     post_typer: usize,
     ref_checks: usize,
+    name_clashes: usize,
     val_params: usize,
 }
 
@@ -63,6 +67,12 @@ impl Typer<'_> {
         self.late.refchecks.push(NotedError { at, msg: msg.into() });
     }
 
+    /// Notes `ElimErasedValueType` error `msg` at `at`, as for a method named `f` by its
+    /// `@targetName` in a subclass of a class with a like method `f`.
+    pub fn name_clash_error(&mut self, at: Span, msg: Message) {
+        self.late.name_clashes.push(NotedError { at, msg });
+    }
+
     /// Reports the errors of dotty's `PostTyper` noted so far if the first `typed` diagnostics,
     /// those of typing, hold no error.
     pub fn report_post_typer_errors(&mut self, typed: usize) {
@@ -72,22 +82,25 @@ impl Typer<'_> {
         }
     }
 
-    /// Reports the errors of dotty's `RefChecks` noted while typing, if no error was reported
-    /// before them and the unit has no refusal (`refused`), which becomes an earlier error or
-    /// refuses the unit.
+    /// Reports the errors of dotty's `RefChecks` noted while typing, and then those of its
+    /// `ElimErasedValueType`, each if no error was reported before them and the unit has no
+    /// refusal (`refused`), which becomes an earlier error or refuses the unit.
     pub fn report_refchecks_errors(&mut self, refused: bool) {
         let noted = std::mem::take(&mut self.late.refchecks);
+        let clashes = std::mem::take(&mut self.late.name_clashes);
         if !refused && self.unsupported.is_none() {
             self.report_if_no_errors(noted, 0);
+            self.report_if_no_errors(clashes, 0);
         }
     }
 
-    /// Counts the `PostTyper` and `RefChecks` errors and the pending `val` parameter checks noted
+    /// Counts the errors of the phases after typing and the pending `val` parameter checks noted
     /// so far.
     pub fn deferred_marks(&self) -> DeferredMarks {
         DeferredMarks {
             post_typer: self.late.post_typer.len(),
             ref_checks: self.late.refchecks.len(),
+            name_clashes: self.late.name_clashes.len(),
             val_params: self.waiting_overrides.val_params.len(),
         }
     }
@@ -95,11 +108,13 @@ impl Typer<'_> {
     /// Runs the `PostTyper` checks on `typed`, the code of `typeChecks`, if no error was reported
     /// from diagnostic `reported` on: its variances, applied types and `PolyFunction` types, and
     /// the errors noted since `noted`; then reports the `RefChecks` errors noted since `noted`,
-    /// those of its `val` parameter checks included, if none was reported.
+    /// those of its `val` parameter checks included, if none was reported; drops those of
+    /// `ElimErasedValueType`, which `typeChecks` does not run.
     pub fn report_deferred_errors_since(&mut self, typed: TNodeId, noted: DeferredMarks, reported: usize) {
         self.check_val_parameter_overrides(noted.val_params);
         let post_typer: Vec<_> = self.late.post_typer.drain(noted.post_typer..).collect();
         let ref_checks: Vec<_> = self.late.refchecks.drain(noted.ref_checks..).collect();
+        self.late.name_clashes.truncate(noted.name_clashes);
         if self.diags.items[reported..].iter().any(|d| d.level == Level::Error) {
             return;
         }

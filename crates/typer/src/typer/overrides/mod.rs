@@ -104,9 +104,7 @@ impl OverrideChecks {
             }
             Ok(_) => {}
         }
-        if let Some(what) = self.name_clash(t) {
-            t.unsupported_at(self.span, what);
-        }
+        self.name_clash(t);
         self.private_overrides(t, &own);
         if self.type_overrides(t, &own) {
             return;

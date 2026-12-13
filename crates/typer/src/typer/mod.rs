@@ -53,6 +53,7 @@ mod closure_params;
 mod closure_trees;
 mod closures;
 mod completion_diags;
+mod conflicting_bounds;
 mod const_fold;
 pub(crate) mod const_ops;
 mod constants;
@@ -652,6 +653,8 @@ impl<'a> Typer<'a> {
         if self.depth >= MAX_DEPTH {
             return self.unsupported(id, "nesting too deep");
         }
+        let outer_cycle = self.syms.cycle.take();
+        let outer_naming = self.syms.naming.replace(id);
         self.depth += 1;
         let capture = self.unadapted_capture(id);
         self.type_uniques(id);
@@ -708,6 +711,10 @@ impl<'a> Typer<'a> {
         self.u.set_null_mode(outer_nulls);
         self.constraint.set_nesting(outer_nesting);
         self.depth -= 1;
-        adapted
+        self.syms.naming = outer_naming;
+        match std::mem::replace(&mut self.syms.cycle, outer_cycle) {
+            Some(cyclic) => self.cyclic_reference_tree(id, cyclic, ctx),
+            None => adapted,
+        }
     }
 }

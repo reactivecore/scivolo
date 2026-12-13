@@ -34,6 +34,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 66 | dotty | not reported, not sure it is a bug; related: scala/scala3#11153 |
 | 67 | dotty | not reported |
 | 68 | dotty | not reported |
+| 69 | dotty | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1219,7 +1220,7 @@ the release binaries, run from the repository root:
 50. **A refinement with conflicting bounds is accepted, which casts any type to any other**
     (dotty 3.9.0).
     - `x: N { type F >: String <: Int }` makes `String <: x.F <: Int`; `c(null)` passes the check.
-    - Ours refuses (`the typer does not support type member with conflicting bounds` at 3:18).
+    - Ours refuses (`the typer does not support refinement with conflicting bounds` at 3:18).
     - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 Conflict2.scala`
 
       ```scala
@@ -1758,3 +1759,24 @@ the release binaries, run from the repository root:
     - **Expected**: a type error at `a.a = List("s")`.
     - **Observed**: compiles and throws `ClassCastException: class java.lang.String cannot be cast
       to class java.lang.Integer`.
+
+69. **An override outside an object sees through the object's opaque type** (dotty 3.9.0
+    `RefChecks.checkOverride`).
+    - An opaque type is equal to its right-hand side only in the object that defines it. A member
+      of a trait nested in that object, typed with the opaque type, is nevertheless implemented by
+      one of the right-hand side outside. The same override is an E164 error when the opaque type
+      is top-level or in a class instead of an object. Ours reports an error in all three (case 3,
+      #765).
+    - **Reproduce**: `scala-cli compile --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      object O:
+        opaque type I = Int
+        trait T { def f: I }
+
+      class C extends O.T { def f: Int = 1 }
+      ```
+
+    - **Expected**: `[E164]`, `f` has an incompatible type, as `val x: O.I = 1` outside `O` is an
+      E007 error.
+    - **Observed**: it compiles.

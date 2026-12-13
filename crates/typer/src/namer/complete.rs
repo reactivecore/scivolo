@@ -16,13 +16,12 @@ impl Typer<'_> {
         let (tree, ctx) = match self.syms.completions.get(&sym).copied() {
             Some(Completion::Pending { tree, ctx }) => (tree, ctx),
             Some(Completion::Completing(tree)) if !matches!(self.ast.tree(tree), Tree::TypeDef { .. }) => {
-                self.unsupported(tree, "cyclic reference");
+                self.record_cycle(sym);
                 let error = self.u.intern_type(Type::Error);
                 return self.u.set_info(sym, error);
             }
-            Some(Completion::Completing(tree)) if self.syms.checking.contains(&sym) => {
-                self.unsupported(tree, "cyclic reference");
-                return;
+            Some(Completion::Completing(_)) if self.syms.checking.contains(&sym) => {
+                return self.record_cycle(sym);
             }
             _ if self.syms.incomplete.contains(&sym) => {
                 return self.unsupported_at(Span::NONE, "definition left incomplete by a failed unit");
@@ -30,7 +29,11 @@ impl Typer<'_> {
             _ if self.complete_pending_type(sym) => return,
             _ => return self.complete_forwarded(sym),
         };
+        self.syms.completing.push(self.needed(sym));
+        let naming = self.syms.naming.take();
         self.outside_gadt_cases(ctx.level, |t| t.complete_pending(sym, tree, ctx));
+        self.syms.naming = naming;
+        self.syms.completing.pop();
     }
 
     fn complete_pending(&mut self, sym: SymbolId, tree: NodeId, ctx: Ctx) {
@@ -47,14 +50,7 @@ impl Typer<'_> {
         let nulls = self.null_mode(ctx);
         let outer_nulls = self.u.set_null_mode(nulls);
         self.add_annotations(sym, tree, ctx);
-        let flags = self.u.symbol(sym).flags;
-        if flags.has(tasty::tags::INFIX)
-            && !flags.has(tasty::tags::EXTENSION)
-            && !self.u.is_type_symbol(sym)
-            && self.u.symbol(sym).owner.is_some_and(|o| crate::defn::is_named_package_object(self.u, o))
-        {
-            self.unsupported(tree, "top-level infix definition");
-        }
+        self.check_toplevel_infix(sym, tree);
         match self.ast.tree(tree).clone() {
             Tree::ValDef { tpt, rhs, .. } => {
                 let info = match self.module_val_info(sym) {

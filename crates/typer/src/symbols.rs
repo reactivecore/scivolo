@@ -4,6 +4,7 @@
 //! annotations; and the TASTy modifiers the universe keeps for them.
 
 use crate::ctx::Ctx;
+use crate::namer::completion_cycles::{Computed, Cycle};
 use crate::tpd::TNodeId;
 use rustc_hash::FxHashMap;
 use syntax::ast::flags::{self as f, FlagSet};
@@ -135,6 +136,12 @@ pub struct Syms {
     pub def_results: FxHashMap<SymbolId, tasty::TypeId>,
     /// The script symbols whose units ended before their infos were complete.
     pub incomplete: rustc_hash::FxHashSet<SymbolId>,
+    /// The definition whose info the tree being typed needed while it was being computed.
+    pub cycle: Option<Cycle>,
+    /// The definitions whose infos are being computed, the innermost last.
+    pub completing: Vec<Computed>,
+    /// The innermost tree being typed in the definition being completed.
+    pub naming: Option<NodeId>,
     pub uniques: crate::typer::unique_names::UniqueOrder,
     binders: u32,
 }
@@ -188,6 +195,7 @@ impl Syms {
                 }
             }
         }
+        self.completing.clear();
         self.by_tree.clear();
         self.param_trees.clear();
         self.pending_selves.clear();
