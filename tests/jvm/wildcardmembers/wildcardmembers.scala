@@ -26,6 +26,9 @@ object wildcardmembers:
   def wildcardBound(x: Unbounded[? <: Named]) = x.values
   def narrowed(x: Bounded[? <: Person]) = x.value
 
+  def number: Class[? <: Number] = classOf[Number]
+  def subclass(x: Class[?]) = x.asSubclass(number)
+
   def copy(x: AttributedCharacterIterator) = x.clone()
   def copied(x: CharacterIterator) = x.clone()
 
@@ -40,3 +43,5 @@ object wildcardmembers:
     val iterator = AttributedString("abc").getIterator()
     println(copy(iterator) == iterator)
     println(copied(iterator) == iterator)
+    val number: Class[? <: Number] = subclass(classOf[Integer])
+    println(number)

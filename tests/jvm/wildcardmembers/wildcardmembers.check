@@ -6,6 +6,7 @@ key: Enum
 listener: EventListener
 narrowed: Person
 recursive: Comparable
+subclass: Class
 unbounded: Object
 value: Named
 values: Named[]
@@ -14,3 +15,4 @@ ppp
 pp
 true
 true
+class java.lang.Integer
