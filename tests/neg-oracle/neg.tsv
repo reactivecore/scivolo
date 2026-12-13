@@ -583,7 +583,7 @@ i15372.scala	passed
 i15377.scala	passed			
 i15381.scala	passed			
 i15414.scala	passed			
-i15448.scala	refused	the typer does not support member not found	typer	gap
+i15448.scala	refused	the typer does not support structural selection without reflectiveSelectable	typer	gap
 i15468.scala	refused	the typer does not support import of a missing member	typer	gap
 i15474b.scala	missing warning error	#110 warnings as errors		
 i15507.scala	passed			
@@ -804,7 +804,7 @@ i20245	dotty limit	docs/upstream-bugs.md 65: E046 only when recompiled alone (ca
 i20265-1.scala	passed			
 i20265.scala	refused	the typer does not support projection of a type alias referring to its owner	typer	gap
 i2030.scala	passed			
-i20317a.scala	refused	the typer does not support structural selection without reflectiveSelectable	typer	gap
+i20317a.scala	errors elsewhere	i20317a.scala:3 Recursion limit exceeded.		
 i2032.scala	passed			
 i2033.scala	refused	the typer does not support method value of a single abstract method type	typer	gap
 i20338a.scala	passed			
@@ -1558,7 +1558,7 @@ opaque-bounds-1.scala	refused	the typer does not support opaque alias outside it
 opaque-bounds.scala	refused	the typer does not support opaque alias outside its bounds	typer	gap
 opaque-id.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 opaque-immutable-array.scala	refused	the typer does not support member not found	typer	gap
-opaque-self-encoding.scala	refused	the typer does not support anonymous class or object not conforming to a parent's self type	typer	gap
+opaque-self-encoding.scala	passed			
 opaque.scala	missing errors	opaque.scala:12 opaque.scala:12 opaque.scala:54 opaque.scala:55 opaque.scala:56 opaque.scala:57		
 ostermann.scala	passed			
 outdent-dot.scala	passed			
@@ -1658,7 +1658,7 @@ scalaStandardRedefinition.scala	passed
 scala_enum_testing.scala	missing errors	scala_enum_testing.scala:28 scala_enum_testing.scala:32 scala_enum_testing.scala:33 scala_enum_testing.scala:37 scala_enum_testing.scala:38		
 scoped-quoted-expr-proto.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 sd143.scala	refused	the JVM backend does not support a super call of a Java or class method via a trait on the JVM	JVM backend	
-selfInheritance.scala	refused	the typer does not support anonymous class or object not conforming to a parent's self type	typer	gap
+selfInheritance.scala	passed			
 serialversionuid-not-const.scala	refused	the JVM backend does not support @SerialVersionUID of no constant	JVM backend	
 shapeless-hcons.scala	passed			
 simple-opaque.scala	passed			
