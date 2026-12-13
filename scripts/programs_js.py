@@ -157,7 +157,7 @@ def write(filter_, new):
     md += "".join(f"- {n}: {rows[n][0]}; {rows[n][2]}\n" for n in unlike)
     for outcome in GROUPED:
         reasons = collections.Counter(group(d) for o, d, _ in rows.values() if o == outcome)
-        md += top_reasons(outcome.capitalize(), reasons, TOP, "Programs")
+        md += top_reasons(outcome.capitalize(), reasons, TOP)
     (WORK / "programs-report.md").write_text(md)
     print(md)
 

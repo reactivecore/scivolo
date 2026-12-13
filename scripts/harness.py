@@ -46,15 +46,18 @@ def kill_group(p):
         pass
 
 
-def run(cmd, timeout=None, stderr=subprocess.PIPE, errors="replace", input=None, **kwargs):
-    """Exit code (None on timeout), stdout and stderr of `cmd` (stderr "" with `stderr=STDOUT`). With
+def run(cmd, timeout=None, stderr=subprocess.PIPE, errors="replace", **kwargs):
+    """Exit code (None on timeout), stdout and stderr of `cmd` (stderr "" with `stderr=STDOUT`);
+    `errors` decides on bytes of stdout that are no UTF-8, those of stderr are replaced. With
     a `timeout`, `cmd` leads a process group of its own that is killed on timeout or an exception
     here, so no child (cc, ld) outlives it."""
     grouped = timeout is not None
-    p = subprocess.Popen(list(map(str, cmd)), stdin=None if input is None else subprocess.PIPE, stdout=subprocess.PIPE,
-                         stderr=stderr, encoding="utf-8", errors=errors, start_new_session=grouped, **kwargs)
+    p = subprocess.Popen(list(map(str, cmd)), stdout=subprocess.PIPE, stderr=stderr, encoding="utf-8", errors=errors,
+                         start_new_session=grouped, **kwargs)
+    if p.stderr:
+        p.stderr.reconfigure(errors="replace")
     try:
-        out, err = p.communicate(input, timeout)
+        out, err = p.communicate(timeout=timeout)
         return p.returncode, out, err or ""
     except subprocess.TimeoutExpired:
         kill_group(p)
@@ -67,7 +70,7 @@ def run(cmd, timeout=None, stderr=subprocess.PIPE, errors="replace", input=None,
 
 
 def output(cmd, timeout=None, **kwargs):
-    """The stdout of `cmd`; exits with its output if it fails, times out or prints no UTF-8."""
+    """The stdout of `cmd`, which must be UTF-8; exits with its output if it fails or times out."""
     code, out, err = run(cmd, timeout, errors="strict", **kwargs)
     if code != 0:
         why = "timed out" if code is None else f"failed ({code})"
@@ -160,9 +163,9 @@ def table(header, align, rows):
     return line(header) + rule + "".join(map(line, rows))
 
 
-def outcome_table(outcomes, counts, what="Tests"):
+def outcome_table(outcomes, counts):
     """The table of the count of each of `outcomes`."""
-    return table(["Outcome", what], "lr", [(o, counts[o]) for o in outcomes])
+    return table(["Outcome", "Tests"], "lr", [(o, counts[o]) for o in outcomes])
 
 
 def outcomes_by(columns, outcomes, counts):
@@ -170,7 +173,7 @@ def outcomes_by(columns, outcomes, counts):
     return table(["Outcome", *columns], "l" + "r" * len(columns), [(o, *(counts[c, o] for c in columns)) for o in outcomes])
 
 
-def top_reasons(title, reasons, top, what="Tests"):
+def top_reasons(title, reasons, top):
     """A section with the `top` most frequent of the counted `reasons`."""
     return f"\n### {title} (top {top} of {len(reasons)})\n\n" + \
-        table([what, "Reason"], "rl", [(n, r) for r, n in reasons.most_common(top)])
+        table(["Tests", "Reason"], "rl", [(n, r) for r, n in reasons.most_common(top)])

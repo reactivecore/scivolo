@@ -12,7 +12,6 @@ class RunTest(unittest.TestCase):
     def test_a_result_is_the_exit_code_and_both_outputs(self):
         self.assertEqual(h.run(["sh", "-c", "echo a; echo b >&2; exit 3"]), (3, "a\n", "b\n"))
         self.assertEqual(h.run(["sh", "-c", "echo a; echo b >&2"], 10, stderr=subprocess.STDOUT), (0, "a\nb\n", ""))
-        self.assertEqual(h.run(["cat"], input="x"), (0, "x", ""))
 
     def test_a_timeout_has_no_exit_code_and_kills_the_children(self):
         with tempfile.TemporaryDirectory() as d:
@@ -35,6 +34,11 @@ class RunTest(unittest.TestCase):
     def test_output_rejects_bytes_that_are_no_text(self):
         with self.assertRaises(UnicodeDecodeError):
             h.output(["printf", "\\377"])
+
+    def test_messages_that_are_no_text_are_shown(self):
+        self.assertEqual(h.output(["sh", "-c", "echo a; printf '\\377' >&2"]), "a\n")
+        with self.assertRaisesRegex(SystemExit, "failed \\(3\\)\n\ufffd"):
+            h.output(["sh", "-c", "printf '\\377' >&2; exit 3"])
 
     def test_each_keeps_the_order_and_raises_a_failure(self):
         self.assertEqual(h.each(lambda i: i * i, range(20), 4), [i * i for i in range(20)])

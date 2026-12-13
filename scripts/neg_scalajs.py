@@ -14,6 +14,7 @@ import collections
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.request
 from pathlib import Path
@@ -75,10 +76,9 @@ def check_errors(path):
 
 
 def ours(scivolo, path):
-    code, out, err = run([scivolo, "-d", os.path.join(OUT, "out"), path], TIMEOUT, errors="strict")
+    code, text, _ = run([scivolo, "-d", os.path.join(OUT, "out"), path], TIMEOUT, subprocess.STDOUT, "strict")
     if code is None:
         return None, "timeout"
-    text = out + err
     name = re.escape(os.path.basename(path))
     found = [(int(m.group(2)), int(m.group(3)), m.end(), m.group(1) is not None)
              for m in re.finditer(r"(?:^(warning: )\S*)?" + name + r":(\d+):(\d+): ", text, re.M)]

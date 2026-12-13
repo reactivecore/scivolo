@@ -85,7 +85,7 @@ def write(filter_, new):
     for key, (outcome, detail, changes) in new.items():
         rows[key] = [(outcome, detail, *c) for c in changes] or [(outcome, detail, "", "")]
     write_tsv(path, ([k, *r] for k in sorted(rows) for r in rows[k]))
-    md = outcome_table(OUTCOMES, collections.Counter(r[0][0] for r in rows.values()), "Programs")
+    md = outcome_table(OUTCOMES, collections.Counter(r[0][0] for r in rows.values()))
     groups = collections.Counter(group(r[3]) for rs in rows.values() for r in rs if r[0] == "differ")
     examples = {}
     for key in sorted(rows):

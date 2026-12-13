@@ -15,12 +15,16 @@ import scala.jdk.CollectionConverters.*
 /** Prints what dotty 3.9.0's typer makes of Scala files, in the format of `scivolo-typer-dump`
  *  (crates/typer): per file its typed tree, its diagnostics and its feature counts.
  *  Usage: Oracle [--inlined] --list LIST, one `path[;path...]<TAB>options` per line, the paths of a
- *  line typed in one run; `--fresh` among the options types them with a compiler of their own.
+ *  line typed in one run; lines with the same `LoadingOptions` share a compiler, `--fresh` among the
+ *  options types a line with a compiler of its own.
  *  With `--inlined`, compilation stops after the `inlining` phase and the tree line holds only the
  *  outermost `Inlined` trees, in order.
  */
 object Oracle:
   var inlined = false
+
+  /** The options that change the members dotty reads from class files and TASTy. */
+  val LoadingOptions = Set("-Yexplicit-nulls", "-Yno-flexible-types", "-Yflexify-tasty")
 
   def main(args: Array[String]): Unit =
     inlined = args.contains("--inlined")
@@ -29,19 +33,20 @@ object Oracle:
       val parts = l.split('\t')
       (parts(0).split(';').toList, if parts.length > 1 then parts(1).split(' ').toList.filter(_.nonEmpty) else Nil)
     }
-    var base = newBase()
+    val bases = collection.mutable.Map[Set[String], (Compiler, FreshContext)]()
     val out = new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), false, "UTF-8")
     for (paths, opts0) <- jobs do
       val b = new StringBuilder
       val fresh = opts0.contains("--fresh")
       val opts = opts0.filter(_ != "--fresh")
-      val (compiler, root) = if fresh then newBase(opts) else base
+      val loading = opts.toSet & LoadingOptions
+      val (compiler, root) = if fresh then newBase(opts) else bases.getOrElseUpdate(loading, newBase(loading.toList))
       try run(compiler, root, paths, opts, b)
       catch case e: Throwable =>
         val at = e.getStackTrace.take(3).map(f => s"${f.getFileName}:${f.getLineNumber}").mkString(" ")
         b.clear()
         for p <- paths do b ++= s"== file $p\n== crash ${e.getClass.getName}: ${e.getMessage} @ $at\n"
-        if !fresh then base = newBase()
+        if !fresh then bases -= loading
       out.print(b)
       out.flush()
 

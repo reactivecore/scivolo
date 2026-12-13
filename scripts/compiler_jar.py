@@ -124,9 +124,11 @@ def verify(jar, deps):
     dependencies `deps` (Scala's library included): class → error, written to verify.tsv."""
     out = WORK / "verifier"
     output(["javac", "-d", out, ROOT / "scripts/VerifyClasses.java"])
-    names = "".join(n.removesuffix(".class").replace("/", ".") + "\n" for n, (_, o) in jar.items()
-                    if o != "resource" and n.endswith(".class"))
-    failed = output(["java", "-Xverify:all", "-cp", out, "VerifyClasses", os.pathsep.join([str(JAR), *deps])], input=names)
+    names = WORK / "verified-classes.txt"
+    names.write_text("".join(n.removesuffix(".class").replace("/", ".") + "\n" for n, (_, o) in jar.items()
+                             if o != "resource" and n.endswith(".class")))
+    with names.open() as stdin:
+        failed = output(["java", "-Xverify:all", "-cp", out, "VerifyClasses", os.pathsep.join([str(JAR), *deps])], stdin=stdin)
     (WORK / "verify.tsv").write_text(failed)
     return dict(l.split("\t", 1) for l in failed.splitlines())
 

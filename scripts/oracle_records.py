@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 import scala_cli
-from harness import ROOT, run
+from harness import ROOT, output
 
 USING = re.compile(r"^//> using options (.*)$", re.M)
 # The directories of any checkout a record's file may be in.
@@ -33,18 +33,15 @@ def relative(path):
     return marker[1:] + path.split(marker, 1)[1]
 
 
-def split(output, name=relative):
+def split(records, name=relative):
     """{`name` of the path: record text} from dump or oracle output."""
-    chunks = (chunk.partition("\n") for chunk in output.split("== file ")[1:])
+    chunks = (chunk.partition("\n") for chunk in records.split("== file ")[1:])
     return {name(path): body for path, _, body in chunks}
 
 
 def run_oracle(program, workspace, *args):
-    """The output of the oracle scripts/`program` run with `args`; exits with its error output if it fails."""
-    code, out, err = run(scala_cli.oracle(program, workspace, *args))
-    if code != 0:
-        sys.exit(err or f"{program} failed ({code})")
-    return out
+    """The output of the oracle scripts/`program` run with `args`; exits if it fails."""
+    return output(scala_cli.oracle(program, workspace, *args))
 
 
 def load_expected(path):
@@ -52,8 +49,8 @@ def load_expected(path):
     return split(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
-def update_expected(path, output):
-    """Writes the records of the oracle's `output` over those of file `path`, and prints their number."""
-    new = split(output)
+def update_expected(path, records):
+    """Writes the oracle's `records` over those of file `path`, and prints their number."""
+    new = split(records)
     path.write_text("".join(f"== file {ROOT / p}\n{b}" for p, b in sorted((load_expected(path) | new).items())))
     print(f"{len(new)} files")
