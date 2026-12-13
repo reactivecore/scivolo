@@ -1213,7 +1213,7 @@ i6779.scala	missing errors	i6779.scala:12
 i6795-b.scala	passed			
 i6796.scala	refused	the typer does not support by-name implicit of a discarded candidate	typer	gap
 i6801.scala	passed			
-i6815.scala	refused	the typer does not support skolem in an inferred type	typer	gap
+i6815.scala	passed			
 i6826.scala	passed			
 i6891.scala	passed			
 i7028.scala	passed			
