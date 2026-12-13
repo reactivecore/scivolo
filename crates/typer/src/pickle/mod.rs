@@ -218,7 +218,7 @@ pub fn pickle_positioned_quote(
             return pickled.map(|(bytes, _)| bytes).map_err(|(_, r)| r);
         };
         let read = crate::unpickle::type_annotation(u, tpd, names, tree);
-        tpd.set_library_annotation(tree, read.map_err(crate::typer::Refusal::gap));
+        tpd.set_held_annotation(tree, read.map_err(crate::typer::Refusal::gap));
     }
 }
 

@@ -37,12 +37,19 @@ impl TreePickler<'_> {
                 self.keyed_by_tpt |= self.keying;
                 Some(Ok(tree))
             }
+            None if self.own_annotation(annotated).is_some() => None,
             None => self.member_annotation(parent, annot),
         };
         if tpt.is_none() && self.dropped_by_inference(annotated, parent, annot) {
             return self.parent_in_place(parent);
         }
-        let tree = match tpt {
+        let own = match self.own_annotation(annotated).filter(|_| tpt.is_none()) {
+            Some(tree) if self.accessor_seen.is_none() && self.tpd.tpe(tree) != annot => {
+                return Err("an annotated type whose annotation tree has other type arguments".into());
+            }
+            own => own.map(|tree| Ok(Some(tree))),
+        };
+        let tree = match tpt.or(own) {
             Some(tree) => Some(tree?.ok_or(several)?),
             None => match self
                 .selector_annotation(annotated)
@@ -103,8 +110,10 @@ impl TreePickler<'_> {
             Type::Annotated(parent, class) => Some((parent, class)),
             _ => None,
         };
+        let own = self.own_annotation(annotated).is_some();
         let gives = |tpt: TNodeId| {
             let annotates = match (self.tpd.tree(tpt), parts) {
+                _ if own => false,
                 (&Tree::Annotated { arg, annot }, Some((parent, class))) => {
                     self.tpd.get(arg).tpe == Some(parent) && self.tpd.get(annot).tpe == Some(class)
                 }

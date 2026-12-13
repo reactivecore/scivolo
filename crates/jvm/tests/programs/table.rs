@@ -780,4 +780,12 @@ pub const PROGRAMS: &[Program] = &[
         "andjointerasure",
         "abstract type members both parts of an intersection declare erase to their met upper bound",
     ),
+    program(
+        "wildcardvariances",
+        "Test",
+        "function literals, dependent functions and `into` parameters of wildcard arguments take their bounds",
+    ),
+    program("flexibleavoid", "Test", "a block's local class under a Java type avoids to `Object?`"),
+    program("refinementvariances", "Test", "new higher-kinded members of refinements declare variances"),
+    program("annotationtrees", "Test", "annotated types keep the arguments of their own annotation"),
 ];

@@ -35,7 +35,7 @@ impl Typer<'_> {
             T::Typed { expr, tpt } if self.u.annotated(self.tpd.tpe(tpt)).is_some() => expr,
             _ => arg,
         };
-        let annotated = self.u.intern_type(Type::Annotated(arg_tpe, annot_tpe));
+        let annotated = self.tpd.annotated_by(self.u, arg_tpe, annot);
         let span = self.ast.span(id);
         let tpt = self.type_tree(annotated, self.tpd.span(expr).end_pos(), false);
         self.tpd.set_type_annotation(annotated, annot, tpt);
@@ -60,7 +60,7 @@ impl Typer<'_> {
         {
             return self.unsupported(id, "meta-annotated annotation other than deprecated");
         }
-        let tpe = self.u.intern_type(Type::Annotated(self.tpd.tpe(arg), annot_tpe));
+        let tpe = self.tpd.annotated_by(self.u, self.tpd.tpe(arg), annot);
         let tree = self.tpd.node(T::Annotated { arg, annot }, self.ast.span(id), Some(tpe), None);
         self.tpd.set_type_annotation(tpe, annot, tree);
         tree
@@ -97,8 +97,7 @@ impl Typer<'_> {
             return inner;
         }
         let inner = self.without_annotation(inner, name);
-        let without = self.u.intern_type(Type::Annotated(inner, annot));
-        self.u.carry_annotation_tree(t, without)
+        self.u.derived_annotated(t, inner)
     }
 
     /// Dealiases `t`, keeping the annotations whose class derives from `RefiningAnnotation`
@@ -109,7 +108,7 @@ impl Typer<'_> {
                 && self.is_refining_annotation(annot)
             {
                 let inner = self.dealias_keep_refining(inner);
-                return self.u.intern_type(Type::Annotated(inner, annot));
+                return self.u.derived_annotated(t, inner);
             }
             let next = self.u.dealias_step(t);
             if next == t {
