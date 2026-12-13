@@ -22,6 +22,8 @@ object jdkinherited:
     val sync = Sync()
     println(sync.owns(sync.condition()))
 
+    println(java.util.EnumSet.of(java.util.concurrent.TimeUnit.DAYS).clone())
+
     val cmp = new java.util.Comparator[Int] { def compare(a: Int, b: Int): Int = b - a }
     println(cmp.equals(cmp))
     val byLength: java.util.Comparator[String] = (a, b) => a.length - b.length

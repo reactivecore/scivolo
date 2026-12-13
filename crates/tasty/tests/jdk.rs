@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use tasty::tags::{PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified};
 use tasty::{JavaSources, Kind, SymbolId, Universe};
 use testprograms::{JAVALIB_TASTY, NATIVE_LIBRARY, library};
 
@@ -201,9 +202,12 @@ fn javalib_classes_are_final_as_in_jdk_21_without_a_jdk() {
     assert!(classes.len() > 500, "{}", classes.len());
 }
 
+/// The modifiers a public member has none of.
+const RESTRICTED: [u8; 4] = [PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified];
+
 /// With JDK 21, each public instance method its class files declare in a top-level javalib class
 /// public in it or a superclass, package-private ones as `AbstractStringBuilder` included, is a
-/// declaration of a base class of the class with the erasure of its descriptor.
+/// public declaration of a base class of the class with the erasure of its descriptor.
 #[test]
 fn methods_of_javalib_classes_are_those_of_jdk_21() {
     let Some(mut u) = with_jdk_21() else { return };
@@ -221,8 +225,10 @@ fn methods_of_javalib_classes_are_those_of_jdk_21() {
                 let bases = u.linearization(c);
                 let named: Vec<SymbolId> =
                     bases.into_iter().flat_map(|b| u.decls_named(b, m.name.as_str())).collect();
-                if !named.into_iter().any(|s| u.symbol(s).kind == Kind::Def && u.erased_method(s) == erasure)
-                {
+                let public =
+                    named.into_iter().filter(|&s| !RESTRICTED.iter().any(|&t| u.symbol(s).flags.has(t)));
+                let public: Vec<SymbolId> = public.filter(|&s| u.symbol(s).kind == Kind::Def).collect();
+                if !public.into_iter().any(|s| u.erased_method(s) == erasure) {
                     missing.push(format!("{pkg}.{name}: {}.{}{}", info.name, m.name, m.descriptor));
                 }
             }
