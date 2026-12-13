@@ -4,7 +4,7 @@
 //! arguments of a call `certain_arg` accepts.
 
 use super::Typer;
-use super::mismatch_args::{Arg, CallArg};
+use super::mismatch_args::Arg;
 use crate::ctx::Ctx;
 use names::nme;
 use syntax::ast::{Ast, List, NodeId, Span, Tree};
@@ -15,27 +15,22 @@ impl Typer<'_> {
     /// Whether the tree at `span`, typed in `ctx`, is where dotty types it with the same expected
     /// type and reports a mismatch; the trees at `span` lie on one path.
     pub fn certain_context(&mut self, span: Span, ctx: Ctx) -> bool {
-        self.certain_mismatch_context(span, ctx, Arg::Mismatch(None))
+        self.certain_mismatch_context(span, ctx, Arg::Mismatch)
     }
 
-    /// Whether `certain_context` holds for the tree at `span`, or dotty reports there too, for
-    /// `Arg::Mismatch` of its type `found`, a mismatch where it types the tree with an expected
-    /// type that differs from the typer's only in type arguments, or, for `Arg::Search`, that an
-    /// implicit of a fully defined type is missing (`certain_arg`).
+    /// Whether `certain_context` holds for the tree at `span`, or, for `Arg::Search`, dotty
+    /// reports there too that an implicit of a fully defined type is missing (`certain_arg`).
     pub fn certain_mismatch_context(&mut self, span: Span, ctx: Ctx, arg: Arg) -> bool {
         let Some((root, path)) = self.mismatch_path(span) else { return false };
         self.u.symbol(ctx.owner).name != nme::CONSTRUCTOR
             && path.iter().filter(|&&n| has_span(self.ast, n, span)).count()
                 == count_spans(self.ast, root, span)
-            && path.windows(2).all(|w| {
-                let at = has_span(self.ast, w[1], span);
-                self.certain_edge(w[0], (w[1], at), ctx, arg)
-            })
+            && path.windows(2).all(|w| self.certain_edge(w[0], w[1], ctx, arg))
     }
 
-    /// Whether dotty types child `child` of `parent` with the expected type the typer does; `at`
-    /// if `child` is the tree the error `arg` is reported at.
-    fn certain_edge(&mut self, parent: NodeId, (child, at): (NodeId, bool), ctx: Ctx, arg: Arg) -> bool {
+    /// Whether dotty types child `child` of `parent` with the expected type the typer does, for
+    /// the error `arg`.
+    fn certain_edge(&mut self, parent: NodeId, child: NodeId, ctx: Ctx, arg: Arg) -> bool {
         let in_list = |t: &Self, l: List| t.ast.items(l).contains(&child);
         match self.ast.tree(parent).clone() {
             Tree::PackageDef { stats, .. } | Tree::Block { stats, expr: None } => in_list(self, stats),
@@ -64,9 +59,7 @@ impl Typer<'_> {
                 expr == child && plain
             }
             Tree::Assign { lhs, rhs } => rhs == child && self.is_var(lhs, ctx),
-            Tree::Apply { fun, args } => {
-                in_list(self, args) && self.certain_arg(fun, args, child, at, arg, ctx)
-            }
+            Tree::Apply { fun, args } => in_list(self, args) && self.certain_arg(fun, args, child, arg, ctx),
             _ => false,
         }
     }
@@ -84,19 +77,16 @@ impl Typer<'_> {
     /// finds as the only alternative and, if dotty retries a failed call with a view on the
     /// qualifier (`retried`), no view may replace: a method, an object's method or `apply`, a
     /// method of a value's class or of a `qualifier_site`, or, applied to one list, a class's
-    /// constructor. If `retried`, the class is of the unit unless the call is in the code of
-    /// `typeChecks` and `arg` names the mismatching argument, which no view's member may accept.
+    /// constructor. If `retried`, the class is of the unit.
     pub fn plain_callee(
         &mut self,
         fun: NodeId,
         lists: &[List],
         retried: bool,
-        arg: Option<CallArg>,
         ctx: Ctx,
         accepts: &mut dyn FnMut(&mut Self, SymbolId) -> bool,
     ) -> bool {
         let checked = retried && self.in_checked_code(fun);
-        let retried_in_unit = retried && !(checked && arg.is_some());
         let (site, name) = match *self.ast.tree(fun) {
             Tree::Ident { name } => {
                 let text = self.text(name.name).to_owned();
@@ -107,7 +97,7 @@ impl Typer<'_> {
                 if self.u.symbol(s).kind == Kind::Def {
                     return accepts(self, s);
                 }
-                (self.callee_site(s, retried_in_unit), nme::APPLY.to_owned())
+                (self.callee_site(s, retried), nme::APPLY.to_owned())
             }
             Tree::Select { qualifier, name } => {
                 let text = self.text(name.name).to_owned();
@@ -118,13 +108,13 @@ impl Typer<'_> {
                             return false;
                         }
                         let Some(s) = self.only_ref(&q, false, ctx) else { return false };
-                        (self.callee_site(s, retried_in_unit), text)
+                        (self.callee_site(s, retried), text)
                     }
                     Tree::New { tpt } if text == nme::CONSTRUCTOR => {
                         let &[args] = lists else { return false };
                         return self.plain_constructor(tpt, self.ast.items(args).len(), ctx);
                     }
-                    _ => (self.qualifier_site(qualifier, retried_in_unit), text),
+                    _ => (self.qualifier_site(qualifier, retried), text),
                 }
             }
             _ => return false,
@@ -133,7 +123,7 @@ impl Typer<'_> {
         match self.class_members(class, &name)[..] {
             [m] if !accepts(self, m) => false,
             [_] if !retried => true,
-            [_] if checked => !self.may_extend_or_view((class, site), &name, arg, ctx),
+            [_] if checked => !self.may_extend_or_view((class, site), &name, None, ctx),
             [_] => !self.may_supply((class, site), &name, ctx),
             _ => false,
         }

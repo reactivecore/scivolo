@@ -486,7 +486,8 @@ programs/mixinlazyfence	same
 programs/mixins	same		
 programs/moderate	same		
 programs/modulewait	same		
-programs/namedargs	same		
+programs/namedargs	same
+programs/namedbackquoted	differ	namedbackquoted$.class	line numbers of an inline parameter as a stable identifier pattern (cosmetic, #911)
 programs/namedpatterns	same		
 programs/namedpfpatterns	same		
 programs/namedtupleops	same		

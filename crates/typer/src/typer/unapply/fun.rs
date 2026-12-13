@@ -42,6 +42,7 @@ impl UnapplyPattern {
         let failed = missing
             || match first {
                 Ok(_) => trial.erred(t),
+                Err(ERRONEOUS_EXTRACTOR) => trial.erred(t),
                 Err(what) => what == NOT_AN_EXTRACTOR || what == NO_EXTRACTOR_METHOD,
             };
         if !failed || trial.recorded(t) && !missing {

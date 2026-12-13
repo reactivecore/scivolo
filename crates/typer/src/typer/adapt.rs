@@ -7,7 +7,7 @@
 use super::implicits::Goal;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
-use crate::tpd::{TNodeId, Tree as T};
+use crate::tpd::{Mark, TNodeId, Tree as T};
 use syntax::ast::constant::Constant;
 use syntax::ast::{Span, TName, Tree};
 use tasty::{Type, TypeId};
@@ -192,7 +192,7 @@ impl Typer<'_> {
     /// `{ tree; () }` (dotty's `Block(tree :: Nil, unitLiteral)`).
     fn discarded(&mut self, tree: TNodeId, span: Span) -> TNodeId {
         let literal = self.build().literal(Constant::Unit, span.end_pos());
-        self.tpd.mark_synthetic_unit(literal);
+        self.tpd.mark(literal, Mark::SyntheticUnit);
         let stats = self.tpd.list(&[tree]);
         self.build().block(stats, literal, span.to_synthetic())
     }

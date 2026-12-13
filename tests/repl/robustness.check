@@ -65,7 +65,13 @@ java.lang.IllegalStateException: boom
   ... 1 elided
 
 scala> w
--- unsupported: unresolved name w
+-- [E006] Not Found Error: -----------------------------------------------------
+1 |w
+  |^
+  |Not found: w
+  |
+  | longer explanation available when compiling with `-explain`
+1 error found
 
 scala> if true then { val q = 1; q.toString } else ""
 val res4: String = "1"

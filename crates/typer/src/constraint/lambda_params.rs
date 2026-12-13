@@ -29,13 +29,12 @@ fn approx_at(u: &mut Universe, t: TypeId, v: i8) -> Option<Approx> {
         Type::Param(..) => Some(approx::range(u, Approx::Exact(NOTHING), Approx::Exact(ANY), v)),
         Type::Applied(tycon, args) => {
             let c = approx_at(u, tycon, v)?;
-            let n = u.types_of(args).len();
-            let variances = u.tycon_variances(tycon, n);
-            let mut mapped = Vec::with_capacity(n);
-            for (i, &pv) in variances.iter().enumerate() {
-                let arg = u.types_of(args)[i];
-                let wildcard = matches!(u.ty(arg), Type::Bounds(..) | Type::Wildcard(_));
-                mapped.push(approx_at(u, arg, if wildcard { v } else { v * pv })?);
+            let args = u.types_of(args).to_vec();
+            let variances = u.tycon_variances(tycon, args.len());
+            let mut mapped = Vec::with_capacity(args.len());
+            for (&arg, &pv) in args.iter().zip(&variances) {
+                let av = u.arg_variance(arg, pv, v);
+                mapped.push(approx_at(u, arg, av)?);
             }
             Some(approx::applied(u, c, &mapped, &variances, v))
         }
@@ -43,13 +42,9 @@ fn approx_at(u: &mut Universe, t: TypeId, v: i8) -> Option<Approx> {
             let (lo, hi) = (approx_at(u, lo, -v)?, approx_at(u, hi, v)?);
             Some(approx::bounds(u, lo, hi, v))
         }
-        Type::And(x, y) => {
+        Type::And(x, y) | Type::Or(x, y, _) => {
             let parts = [approx_at(u, x, v)?, approx_at(u, y, v)?];
-            Some(approx::derived(u, &parts, &[], v, &mut |u, p| u.intern_type(Type::And(p[0], p[1]))))
-        }
-        Type::Or(x, y, soft) => {
-            let parts = [approx_at(u, x, v)?, approx_at(u, y, v)?];
-            Some(approx::derived(u, &parts, &[], v, &mut |u, p| u.intern_type(Type::Or(p[0], p[1], soft))))
+            Some(approx::and_or(u, t, parts, v))
         }
         _ => None,
     }

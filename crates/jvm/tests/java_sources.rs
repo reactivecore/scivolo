@@ -188,11 +188,12 @@ fn varargs_forwarders_wrap_primitive_bounds_by_their_primitive() {
 }
 
 #[test]
-fn a_private_constructor_is_refused_as_inaccessible() {
+fn a_private_constructor_is_reported_as_inaccessible() {
     let Some((mut scivolo, _)) = scivolo("private") else { return };
     let refused = output(&mut scivolo);
     let stderr = String::from_utf8_lossy(&refused.stderr);
-    assert!(!refused.status.success() && stderr.contains("inaccessible member"), "{stderr}");
+    let message = "private constructor Only can only be accessed from class Only in package hidden.";
+    assert!(!refused.status.success() && stderr.contains(message), "{stderr}");
 }
 
 /// A member of a package-private Java class selected through a Scala trait extending it, outside

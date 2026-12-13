@@ -47,7 +47,8 @@ impl Walk {
         if let Some((prefix, s)) = named {
             return self.named(u, (t, prefix, s), todo);
         }
-        match *u.ty(t) {
+        let node = *u.ty(t);
+        match node {
             Type::This(c) => {
                 todo.extend(u.widen_once(t));
                 let owner = u.class_symbol(c).and_then(|c| u.symbol(c).owner);
@@ -56,36 +57,11 @@ impl Walk {
                 }
             }
             Type::Constant(..) | Type::Str(_) => todo.extend(u.widen_once(t)),
-            Type::Super(a, b) | Type::And(a, b) | Type::Or(a, b, _) | Type::Bounds(a, b) => {
-                todo.extend([a, b])
+            Type::Annotated(..) if let Some(elem) = u.repeated_elem(t) => {
+                todo.extend([u.repeated_class(), elem])
             }
-            Type::MatchCase(a, b) => todo.extend([a, b]),
-            Type::Applied(tycon, args) => {
-                todo.push(tycon);
-                todo.extend_from_slice(u.types_of(args));
-            }
-            Type::Annotated(a, _) => match u.repeated_elem(t) {
-                Some(elem) => todo.extend([u.repeated_class(), elem]),
-                None => todo.push(a),
-            },
-            Type::Alias(a)
-            | Type::Flexible(a)
-            | Type::ByName(a)
-            | Type::Rec(_, a)
-            | Type::Skolem(_, a)
-            | Type::Wildcard(Some(a)) => todo.push(a),
-            Type::Refined(parent, _, info) => todo.extend([parent, info]),
-            Type::Method { params, result, .. }
-            | Type::Poly { params, result, .. }
-            | Type::Lambda { params, result, .. } => {
-                todo.extend(u.params_of(params).iter().map(|&(_, p)| p));
-                todo.push(result);
-            }
-            Type::Match { bound, scrutinee, cases } => {
-                todo.extend([bound, scrutinee]);
-                todo.extend_from_slice(u.types_of(cases));
-            }
-            _ => {}
+            Type::TypeRef(..) | Type::TermRef(..) => {}
+            _ => todo.extend(u.parts(t)),
         }
     }
 

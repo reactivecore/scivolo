@@ -54,10 +54,7 @@ impl Typer<'_> {
         let text = self.text(name.name).to_owned();
         let found = match self.find_ref(&text, true, ctx) {
             Ok(Some(found)) => found.syms.first().map(|&c| (found.prefix, c)),
-            Ok(None) => match self.not_found_called(id, name, matches!(pt, Pt::Fun(_)), ctx) {
-                Some(error) => return error,
-                None => None,
-            },
+            Ok(None) => return self.not_found_called(id, name, matches!(pt, Pt::Fun(_)), ctx),
             Err(_) => None,
         };
         let found = found.and_then(|(prefix, s)| match self.u.symbol(s).kind == Kind::Type {

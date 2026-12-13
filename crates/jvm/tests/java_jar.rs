@@ -212,7 +212,10 @@ fn scala2_constructs_not_read_are_refused_by_name() {
         ),
         ("refused/existential", "`refused.Lib$.fbounded` of a jar: an existential type that is no wildcard"),
         ("refused/structural", "`refused.Lib$.struct` of a jar: a structural method `apply`"),
-        ("refused/private_within", "inaccessible member"),
+        (
+            "refused/private_within",
+            "private[refused] method secret can only be accessed from package refused.",
+        ),
         (
             "mixins/effect",
             "Scala 2 member `mixins.Effect.done` of a jar: erased as `done()Lscala/runtime/BoxedUnit;`, \
@@ -329,12 +332,17 @@ fn nullness_annotations_of_a_jar_type_its_members() {
 }
 
 #[test]
-fn inaccessible_java_classes_are_refused_and_native_classes_not_found() {
+fn inaccessible_java_classes_are_reported_and_native_classes_not_found() {
     let Some(jar) = shapes_jar("javajar-refused") else { return };
-    for name in ["hidden", "subpackage", "shelf"] {
+    let hidden = "constructor Hidden cannot be accessed as a member of shapes.Box.Hidden from object Hidden.";
+    for (name, message) in [
+        ("hidden", hidden),
+        ("subpackage", "class Counter cannot be accessed as a member of shapes.type from object Subpackage."),
+        ("shelf", "class Shelf cannot be accessed as a member of shapes.type from object Shelf."),
+    ] {
         let out = output(&mut scivolo(&jar, &jar.with_file_name(name), name));
         let stderr = String::from_utf8_lossy(&out.stderr);
-        assert!(!out.status.success() && stderr.contains("does not support"), "{name}: {stderr}");
+        assert!(!out.status.success() && stderr.contains(message), "{name}: {stderr}");
     }
     let out = output(&mut scivolo(&jar, &jar.with_file_name("native"), "native"));
     let stderr = String::from_utf8_lossy(&out.stderr);

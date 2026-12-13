@@ -2,60 +2,56 @@
 //   compiler/src/dotty/tools/dotc/reporting/messages.scala
 //   compiler/src/dotty/tools/dotc/typer/Implicits.scala
 //! Trees whose type conforms neither to the expected type nor converts to it (dotty's
-//! `TypeMismatch`), reported where dotty adapts no further, with the note of a `null` no view was
-//! searched for or of a match type that does not reduce.
+//! `TypeMismatch`), with the note of a conversion not searched or a match type that does not reduce.
 
 use super::Typer;
 use super::constants::{is_numeric, of_type};
-use super::mismatch_args::Arg;
 use super::patterns::MAX_ALIAS_STEPS;
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
 use tasty::{Kind, Type, TypeId};
 
+/// Parts of a type's text that dotty's message shows otherwise: no Scala type, an anonymous
+/// class (`Object with B {...}`), a wildcard's Java `Object` bound (`? >: B`).
+const UNSHOWN: [&str; 5] = ["<notype", "<error", "<none", "$anon", "<: Object"];
+
 impl Typer<'_> {
-    /// `TypeMismatch` for `tree` in `ctx`, whose type does not conform to `pt`, an error tree;
-    /// `None` where dotty may adapt it otherwise, report it elsewhere or word the message otherwise,
-    /// unless in the code of `typeChecks`, whose messages are dropped.
+    /// Reports dotty's `TypeMismatch` for `tree` in `ctx`, whose type neither conforms to `pt`
+    /// nor converts to it, with the note of a conversion not searched (`TooUnspecific`) and of a
+    /// match type that does not reduce; an error tree. `None`, a refusal, after a refusal that is
+    /// no error's or bounds propagated too deeply, where the tree is synthetic, dotty may still
+    /// conform or convert it (`mismatch_uncertain`), `pt` is a context function type, the found
+    /// type holds open type variables, or, outside the code of `typeChecks`, dotty's message
+    /// shows the types otherwise (`mismatch_text`). In the code of `typeCheckErrors`, its
+    /// messages are unknown where dotty's may suggest an import.
     pub fn type_mismatch(&mut self, tree: TNodeId, pt: TypeId, ctx: Ctx) -> Option<TNodeId> {
         let span = self.written_span(tree);
         let found = self.tpd.tpe(tree);
-        let pt = self.reported_pt(found, pt)?;
-        if span.is_synthetic()
-            || !span.exists()
-            || !self.is_plain_tree(tree)
-                && !self.is_written_closure(tree)
-                && !self.is_eta_closure(tree)
-                && !self.is_unconstrained_expansion(tree, pt)
-        {
+        let refused =
+            self.unsupported.as_ref().is_some_and(|r| !r.is_error()) || self.constraint.is_exhausted();
+        if refused || span.is_synthetic() || !span.exists() || self.mismatch_uncertain(tree, pt) {
             return None;
         }
+        let pt = self.reported_pt(found, pt).filter(|&p| !self.is_context_function_type(p))?;
+
         let widened = self.u.widen(found);
         let note = self.match_reduction_note(found, pt)?;
         let stuck_pt = self.u.stuck_case(pt).is_some();
-        let null_found = self.u.class_symbol(widened) == Some(self.u.defn().null);
-        if null_found && !note.is_empty() || !null_found && self.unspecific(widened, pt, stuck_pt) {
-            return None;
-        }
-        let text = self.mismatch_text(found, widened, pt, stuck_pt);
-        let viewable = !null_found && !stuck_pt;
-        if text.is_none() && self.checked_code.is_none()
-            || viewable && self.inherits_twice(widened, pt)
-            || viewable && self.constant_converts(tree, found, pt)
-            || !null_found && self.view_may_apply(widened, pt, ctx)
-            || !self.certain_mismatch_context(span, ctx, Arg::Mismatch(Some(widened)))
-        {
-            return None;
-        }
+        let unspecific = self.too_unspecific(widened, pt);
+        let text = match self.mismatch_text(found, widened, pt, stuck_pt) {
+            _ if unspecific && !note.is_empty() => return None,
+            None if self.checked_code.is_none() => return None,
+            text => text,
+        };
         let (found_text, required) = text.unwrap_or_else(|| (self.u.show_user(found), self.u.show_user(pt)));
         let mut msg = super::errors::type_mismatch(&found_text, &required);
-        if null_found {
+        if unspecific {
             msg.text += &super::errors::too_unspecific_note(&required);
         }
         msg.text += &note;
         self.diags.error_at(span.start(), span.end(), span.point(), msg);
-        if self.checked_code.is_some() && !null_found && self.view_suggested(widened, pt, ctx) {
+        if self.checked_code.is_some() && !unspecific && self.view_suggested(widened, pt, ctx) {
             self.unlisted_messages();
         }
         Some(self.error_tree(span))
@@ -90,7 +86,8 @@ impl Typer<'_> {
     /// Determines the found and required types as dotty's message shows them, or as `show_user`
     /// shows them where dotty's printer may show them otherwise; a type parameter of a method in
     /// `pt` by its name if `method_params`. `None` where dotty's message would tell two types of
-    /// one name apart, or a type shows as no Scala type.
+    /// one name apart or explain a bounded type parameter in a `where` clause, shows a singleton
+    /// otherwise, or a type shows as no Scala type.
     pub fn mismatch_text(
         &mut self,
         found: TypeId,
@@ -113,7 +110,7 @@ impl Typer<'_> {
                 self.shown_found(pt, widened_pt)
             }
         };
-        let unshown = |s: &str| s.contains("<notype") || s.contains("<error") || s.contains("<none");
+        let unshown = |s: &str| UNSHOWN.iter().any(|u| s.contains(u));
         (!unshown(&found_text) && !unshown(&required)).then_some((found_text, required))
     }
 

@@ -4,7 +4,7 @@
 
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
-use crate::tpd::TNodeId;
+use crate::tpd::{Mark, TNodeId};
 use syntax::ast::{Attrs, NodeId, Tree};
 
 impl Typer<'_> {
@@ -13,7 +13,7 @@ impl Typer<'_> {
             Tree::Ident { name } => {
                 let typed = self.typed_ident(id, name, pt, ctx);
                 if ctx.mode.is(Mode::PATTERN) && self.ast.attrs(id).contains(Attrs::BACKQUOTED) {
-                    self.tpd.mark_backquoted(typed);
+                    self.tpd.mark(typed, Mark::Backquoted);
                 }
                 typed
             }
@@ -34,7 +34,7 @@ impl Typer<'_> {
             Tree::Apply { fun, args } => {
                 let apply = self.typed_apply(id, fun, args, pt, ctx);
                 if self.ast.attrs(id).contains(Attrs::TRAILING_FOR_MAP) {
-                    self.tpd.mark_trailing_map(apply);
+                    self.tpd.mark(apply, Mark::TrailingMap);
                 }
                 if self.ast.attrs(id).contains(Attrs::TUPLING_FOR_MAP) {
                     self.mark_tupling_map(apply);

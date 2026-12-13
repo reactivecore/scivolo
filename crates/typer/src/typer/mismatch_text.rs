@@ -107,12 +107,18 @@ impl Typer<'_> {
     }
 
     /// Shows found type `t` of widened type `widened` as `show_user` does, a reference to a value
-    /// `(p : T)` and to a method by its result type as dotty's message does.
+    /// `(p : T)`, `(p : (1 : Int))` for a value of a constant type, and to a method by its result
+    /// type as dotty's message does.
     pub fn shown_found(&mut self, t: TypeId, widened: TypeId) -> String {
         let shown = self.u.show_user(t);
         match (shown.strip_suffix(".type"), self.term_symbol(t)) {
             (Some(_), Some(s)) if self.u.symbol(s).kind == Kind::Def => self.u.show_user(widened),
-            (Some(path), Some(_)) => format!("({path} : {})", self.u.show_user(widened)),
+            (Some(path), Some(s)) => {
+                let info = self.u.info(s);
+                let constant = matches!(self.u.ty(info), Type::Constant(..) | Type::Str(_));
+                let underlying = constant.then(|| self.found_text(info)).flatten();
+                format!("({path} : {})", underlying.unwrap_or_else(|| self.u.show_user(widened)))
+            }
             _ => shown,
         }
     }

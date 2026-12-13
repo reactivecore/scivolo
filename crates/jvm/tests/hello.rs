@@ -2315,7 +2315,11 @@ fn a_javalib_member_the_jdk_lacks_is_not_found() {
     let code = "object R { def f = java.lang.ProcessBuilder.nullFile }";
     refuses("refusedjdk", code, "value nullFile is not a member of object ProcessBuilder");
     let code = "object R { def f(m: java.util.HashMap[String, String]) = m.usingEntry }";
-    refuses("refusedjdkhelper", code, "member not found");
+    refuses(
+        "refusedjdkhelper",
+        code,
+        "value usingEntry is not a member of java.util.HashMap[String, String]",
+    );
 }
 
 /// The JDK's concrete `FilterReader.close`, abstract in javalib's `Reader`, is a member of
@@ -2496,7 +2500,7 @@ fn java_output_version_sets_the_class_file_version_and_the_jdk_api() {
 
     let code = "//> using options -java-output-version 17\n\
                 object Release17:\n  def s = new java.lang.StringBuilder().repeat(\"ab\", 2)\n";
-    refuses("javaoutputversion17", code, "member not found");
+    refuses("javaoutputversion17", code, "value repeat is not a member of StringBuilder");
     let newer = format!("//> using options -release:{}\nobject Newer\n", release + 1);
     refuses("javaoutputversionnewer", &newer, "release");
 }
@@ -2515,7 +2519,7 @@ fn members_of_javalib_classes_an_older_jdk_lacks_are_not_found() {
     }
     let code = "//> using options -java-output-version 17\n\
                 object First:\n  def f = new java.util.ArrayList[Int]().getFirst()\n";
-    refuses("javaoutputversiongetfirst", code, "member not found");
+    refuses("javaoutputversiongetfirst", code, "value getFirst is not a member of java.util.ArrayList[Int]");
 }
 
 /// javalib's `SequencedCollection`, which JDK 17 lacks, is not found under

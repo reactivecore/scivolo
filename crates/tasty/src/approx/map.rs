@@ -107,10 +107,9 @@ fn applied(u: &mut Universe, t: TypeId, tycon: TypeId, args: TypeList, v: i8, m:
     let args = u.types_of(args).to_vec();
     let variances = u.tycon_variances(tycon, args.len());
     let mut mapped = Vec::with_capacity(args.len());
-    for (i, &arg) in args.iter().enumerate() {
-        let wildcard = matches!(u.ty(arg), Type::Bounds(..) | Type::Wildcard(_));
-        let pv = variances.get(i).copied().unwrap_or(0);
-        mapped.push(m(u, arg, if wildcard { v } else { v * pv }));
+    for (&arg, &pv) in args.iter().zip(&variances) {
+        let av = u.arg_variance(arg, pv, v);
+        mapped.push(m(u, arg, av));
     }
     let applied = super::applied(u, c, &mapped, &variances, v);
     if c == Approx::Exact(tycon) {

@@ -70,7 +70,7 @@ impl<'a> Inlining<'a> {
         }
         let tree = self.typer_template(t).unwrap_or_else(|| self.tpd.tree(t).clone());
         let node = self.tpd.get(t);
-        let (span, tpe, sym) = (node.span, node.tpe, node.sym);
+        let (tpe, sym) = (node.tpe, node.sym);
         match tree {
             T::Block { stats, .. } => {
                 let is_def = |t: &T| matches!(t, T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. });
@@ -108,8 +108,7 @@ impl<'a> Inlining<'a> {
         };
         let is_class_def =
             matches!(tree, T::TypeDef { rhs, .. } if matches!(self.tpd.tree(rhs), T::Template { .. }));
-        let copy = self.tpd.node(tree, span, tpe, sym);
-        self.tpd.copy_marks(t, copy);
+        let copy = self.tpd.copy_node(t, tree, tpe, sym);
         self.copy_quote_tags(m, t, copy);
         self.host.copied_call(t, copy);
         try_map_children(self, copy, &mut |i, c| i.copy(m, c, hook))?;

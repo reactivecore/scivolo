@@ -7,10 +7,10 @@ use super::Typer;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::nme;
-use syntax::ast::{NodeId, TName};
+use syntax::ast::{NodeId, TName, Tree};
 use syntax::diag::Message;
 use tasty::tags::{FINAL, PRIVATE, PROTECTED};
-use tasty::{Kind, SymbolId, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// How dotty shows the class of the top-level definitions of the empty package.
 const TOP_LEVEL_OF_EMPTY: &str = "the top-level definitions in package <empty>";
@@ -56,122 +56,123 @@ impl Typer<'_> {
         Some(self.error(id, super::errors::private_constructor(&name, &pre, &from)))
     }
 
-    /// `cannot_be_accessed`, else refused as an inaccessible member.
+    /// Reports `CannotBeAccessed` for selection `id` of `name` from `qual` of type `prefix` in
+    /// `ctx`, whose members `syms` are inaccessible there: `B.p` of `object B { private val p = 1
+    /// }`. Refuses a type selected from an unstable path, the constructor of a parent or of an
+    /// applied constructor type (`News::unchecked`), and after a refusal (`after_refusal`).
     pub fn inaccessible_select(
-        &mut self,
-        id: NodeId,
-        qual: (TNodeId, TypeId),
-        name: TName,
-        syms: &[SymbolId],
-        ctx: Ctx,
-    ) -> TNodeId {
-        let error = self.cannot_be_accessed(id, qual, name, syms, ctx);
-        error.unwrap_or_else(|| self.unsupported(id, super::access::INACCESSIBLE_MEMBER))
-    }
-
-    /// `CannotBeAccessed` for selection `id` of `name` from `qual` of type `prefix` in `ctx`,
-    /// whose members `syms` are inaccessible there: `B.p` of `object B { private val p = 1 }`.
-    /// `None` for overloaded members, a member or class the unit does not define, a type
-    /// selected from an unstable path, where the path to the selection is not certain, or
-    /// where dotty's message would tell two names apart.
-    fn cannot_be_accessed(
         &mut self,
         id: NodeId,
         (qual, prefix): (TNodeId, TypeId),
         name: TName,
         syms: &[SymbolId],
         ctx: Ctx,
-    ) -> Option<TNodeId> {
-        let &[sym] = syms else { return None };
-        if name.is_type && !self.is_stable_path(qual) || !self.certain_path(id, ctx, false) {
-            return None;
+    ) -> TNodeId {
+        let unchecked_new = matches!(*self.ast.tree(id), Tree::Select { qualifier, .. } if self.news.unchecked.contains(&qualifier));
+        if name.is_type && !self.is_stable_path(qual) || unchecked_new || self.after_refusal() {
+            return self.unsupported(id, super::access::INACCESSIBLE_MEMBER);
         }
-        let message = self.cannot_be_accessed_message(sym, prefix, ctx)?;
-        Some(self.error(id, message))
+        let text = self.text(name.name).to_owned();
+        let message = self.inaccessible_message(syms, &text, prefix, ctx);
+        self.error(id, message)
     }
 
-    /// Builds dotty's `CannotBeAccessed` for `sym`, inaccessible through `prefix` in `ctx`; `None`
-    /// for a member or class the unit does not define, from an anonymous class, or where dotty's
-    /// message would tell two names apart.
-    pub fn cannot_be_accessed_message(&mut self, sym: SymbolId, prefix: TypeId, ctx: Ctx) -> Option<Message> {
-        let owner = self.u.symbol(sym).owner?;
-        if !self.syms.is_script(sym) || !self.syms.is_script(owner) || !self.u.is_class(owner) {
-            return None;
-        }
-
+    /// Builds dotty's `CannotBeAccessed` for `sym`, inaccessible through `prefix` in `ctx`.
+    pub fn cannot_be_accessed_message(&mut self, sym: SymbolId, prefix: TypeId, ctx: Ctx) -> Message {
         let name = self.u.symbol(sym).name.clone();
-        let pre = self.found_text(prefix)?;
-        if pre.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == name) {
-            return None;
-        }
-        let described = self.syms.described(self.u, sym);
-        let widened = self.u.widen(prefix);
-        let what = match self.u.class_symbol(widened) == Some(owner) {
-            true => described.clone(),
-            false => self.shown_located(sym)?,
-        };
-        let from = self.enclosing_class(ctx.owner)?;
-        let from = self.shown_from(from)?;
-        let why = self.why_inaccessible(sym, &described, ctx)?;
-        Some(super::errors::cannot_be_accessed(&what, &pre, &from, &why))
+        self.inaccessible_message(&[sym], &name, prefix, ctx)
     }
 
-    /// Why `sym`, shown as `described`, is inaccessible from `ctx`, as dotty's
-    /// `CannotBeAccessed` tells: `private[A] value x can only be accessed from class A`.
-    fn why_inaccessible(&mut self, sym: SymbolId, described: &str, ctx: Ctx) -> Option<String> {
+    /// `CannotBeAccessed` for `alts`, the members `name` of `prefix`, inaccessible in `ctx`.
+    fn inaccessible_message(&mut self, alts: &[SymbolId], name: &str, prefix: TypeId, ctx: Ctx) -> Message {
+        let widened = self.u.widen(prefix);
+        let site = match *self.u.ty(widened) {
+            Type::Package(p) => Some(p),
+            _ => self.u.class_symbol(widened),
+        };
+        let what_cannot = match alts {
+            [] => format!("{name} cannot"),
+            &[sym] if self.u.symbol(sym).owner == site => {
+                format!("{} cannot", self.syms.described(self.u, sym))
+            }
+            &[sym] => format!("{} cannot", self.shown_located(sym)),
+            _ => format!("none of the overloaded alternatives named {name} can"),
+        };
+        let pre = self.found_text(prefix).unwrap_or_else(|| self.u.show_user(prefix));
+        let from = self.enclosing_class(ctx.owner).map(|c| self.access_site(c));
+        let why: String = alts.iter().map(|&alt| self.why_inaccessible(alt, ctx)).collect();
+        super::errors::cannot_be_accessed(&what_cannot, &pre, from.as_deref(), &why)
+    }
+
+    /// Class `c` as dotty shows where an access is from, an anonymous class by its parents:
+    /// `anonymous class Object {...}`.
+    fn access_site(&mut self, c: SymbolId) -> String {
+        if let Some(shown) = self.shown_from(c) {
+            return shown;
+        }
+        if !self.u.symbol(c).name.starts_with(nme::ANON_CLASS) {
+            return self.shown_class(c);
+        }
+        let parents: Vec<String> = self.u.parents(c).into_iter().map(|p| self.u.show_user(p)).collect();
+        format!("anonymous class {} {{...}}", parents.join(" with "))
+    }
+
+    /// Why `sym` is inaccessible from `ctx`, as dotty's `CannotBeAccessed` tells: `private[A]
+    /// value x can only be accessed from class A`.
+    fn why_inaccessible(&mut self, sym: SymbolId, ctx: Ctx) -> String {
+        let described = self.syms.described(self.u, sym);
         let protected = self.u.symbol(sym).flags.has(PROTECTED);
         let within = self.u.access_qualifier(sym);
-        let owner = match self.enclosing_sub_class(sym, ctx) {
-            Some(sub) => sub,
-            None => self.u.symbol(sym).owner?,
+        let Some(owner) = self.enclosing_sub_class(sym, ctx).or(self.u.symbol(sym).owner) else {
+            return String::new();
         };
         let is_final = self.u.is_module_class(owner) || self.u.symbol(owner).flags.has(FINAL);
         let location = match (protected, within) {
-            (true, Some(w)) if w != owner && is_final => self.shown_located(w)?,
+            (true, Some(w)) if w != owner && is_final => self.shown_located(w),
             (true, Some(w)) if w != owner => {
                 format!(
                     "{}, or {} or one of its subclasses",
-                    self.shown_located(w)?,
-                    self.shown_located(owner)?
+                    self.shown_located(w),
+                    self.shown_located(owner)
                 )
             }
-            (true, _) if is_final => self.shown_located(owner)?,
-            (true, _) => format!("{} or one of its subclasses", self.shown_located(owner)?),
-            (false, w) => self.shown_located(w.unwrap_or(owner))?,
+            (true, _) if is_final => self.shown_located(owner),
+            (true, _) => format!("{} or one of its subclasses", self.shown_located(owner)),
+            (false, w) => self.shown_located(w.unwrap_or(owner)),
         };
         let modifier = if protected { "protected" } else { "private" };
         let within = match within {
             Some(w) => format!("[{}]", self.u.symbol(w).name.trim_end_matches('$')),
             None => String::new(),
         };
-        Some(format!("\n  {modifier}{within} {described} can only be accessed from {location}."))
+        format!("\n  {modifier}{within} {described} can only be accessed from {location}.")
     }
 
     /// Class or package `s` with its owner, as dotty's `showLocated`: `class A in package foo`,
-    /// `object O in class C`, without a REPL wrapper object; `None` for a class the unit does not
-    /// define.
-    fn shown_located(&mut self, s: SymbolId) -> Option<String> {
-        let shown = self.shown_symbol(s)?;
-        let mut owner = self.u.symbol(s).owner?;
-        if self.u.is_package_object(owner) {
-            owner = self.u.symbol(owner).owner?;
+    /// `object O in class C`, without a REPL wrapper object.
+    fn shown_located(&mut self, s: SymbolId) -> String {
+        let shown = self.shown_symbol(s);
+        let Some(mut owner) = self.u.symbol(s).owner else { return shown };
+        if self.u.is_package_object(owner)
+            && let Some(o) = self.u.symbol(owner).owner
+        {
+            owner = o;
         }
         let owner_name = &self.u.symbol(owner).name;
         let anonymous = owner_name.contains('$') && !self.u.is_module_class(owner);
         let wrapper = owner_name.contains(nme::REPL_SESSION_LINE);
         if self.is_empty_package(owner) || anonymous || wrapper || self.u.symbol(owner).kind.is_term() {
-            return Some(shown);
+            return shown;
         }
-        Some(format!("{shown} in {}", self.shown_symbol(owner)?))
+        format!("{shown} in {}", self.shown_symbol(owner))
     }
 
-    /// Symbol `s` by kind and name as dotty shows it, a package by its full name; `None` for a
-    /// class the unit does not define.
-    fn shown_symbol(&mut self, s: SymbolId) -> Option<String> {
-        if self.u.symbol(s).kind == Kind::Package {
-            return Some(format!("package {}", self.u.full_name(s)));
+    /// Symbol `s` by kind and name as dotty shows it, a package by its full name.
+    fn shown_symbol(&mut self, s: SymbolId) -> String {
+        match self.u.symbol(s).kind {
+            Kind::Package => format!("package {}", self.u.full_name(s)),
+            _ => self.syms.described(self.u, s),
         }
-        self.syms.is_script(s).then(|| self.syms.described(self.u, s))
     }
 
     /// Class `c` as dotty shows where an access is from: `object Q`, `the top-level definitions

@@ -130,5 +130,7 @@ fn parts_are_folded_at_their_variances() {
         let mut found = Vec::new();
         u.fold_over(t, v, &mut |_, _, v| found.push(v));
         assert_eq!(found, expected, "{} at {v}", u.show(t));
+        let listed: Vec<i8> = u.parts_at(t, v).into_iter().map(|(_, v)| v).collect();
+        assert_eq!(listed, expected, "parts_at of {} at {v}", u.show(t));
     }
 }

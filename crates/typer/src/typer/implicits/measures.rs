@@ -65,49 +65,18 @@ impl Walk {
     }
 }
 
-/// The parts of `t` a size or covering set folds over (dotty's `TypeAccumulator.foldOver`): its
-/// prefix, arguments and operands, the parameter types or bounds of a method, polymorphic type or
-/// type lambda and its result, a match type's bound, scrutinee and cases, a skolem's type, a
-/// flexible `T?` as `T | Null`.
+/// The parts of `t` a size or covering set folds over (dotty's `TypeAccumulator.foldOver`): those
+/// of `Universe::parts`, a flexible `T?` as `T | Null`; none of a package; refuses a type
+/// variable.
 pub fn parts(u: &mut Universe, t: TypeId) -> Result<Vec<TypeId>, Refusal> {
     if u.package_of(t).is_some() {
         return Ok(Vec::new());
     }
-    Ok(match *u.ty(t) {
-        Type::Sym(p, _) => p.into_iter().collect(),
-        Type::TypeRef(p, _) | Type::TermRef(p, _) | Type::This(p) => vec![p],
-        Type::Applied(c, args) => [&[c][..], u.types_of(args)].concat(),
-        Type::Refined(p, _, i)
-        | Type::Bounds(p, i)
-        | Type::And(p, i)
-        | Type::Or(p, i, _)
-        | Type::Super(p, i)
-        | Type::MatchCase(p, i) => vec![p, i],
-        Type::ByName(r)
-        | Type::Annotated(r, _)
-        | Type::Alias(r)
-        | Type::Rec(_, r)
-        | Type::Skolem(_, r)
-        | Type::Wildcard(Some(r)) => vec![r],
-        Type::Flexible(r) => vec![u.or_null(r)],
-        Type::Lambda { params, result, .. }
-        | Type::Poly { params, result, .. }
-        | Type::Method { params, result, .. } => {
-            u.params_of(params).iter().map(|&(_, b)| b).chain([result]).collect()
-        }
-        Type::Match { bound, scrutinee, cases } => [&[bound, scrutinee][..], u.types_of(cases)].concat(),
-        Type::Param(..)
-        | Type::Local(..)
-        | Type::RecThis(_)
-        | Type::Wildcard(None)
-        | Type::NoPrefix
-        | Type::Package(_)
-        | Type::PackageName(_)
-        | Type::Str(_)
-        | Type::Constant(..)
-        | Type::Error => Vec::new(),
-        Type::Var(_) | Type::Other(_) => return Err(OUTSIDE),
-    })
+    match *u.ty(t) {
+        Type::Flexible(r) => Ok(vec![u.or_null(r)]),
+        Type::Var(_) | Type::Other(_) => Err(OUTSIDE),
+        _ => Ok(u.parts(t).collect()),
+    }
 }
 
 /// `t` dealiased if it is a reference to an alias other than a match type alias (dotty's
