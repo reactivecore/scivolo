@@ -1217,7 +1217,7 @@ the release binaries, run from the repository root:
 50. **A refinement with conflicting bounds is accepted, which casts any type to any other**
     (dotty 3.9.0).
     - `x: N { type F >: String <: Int }` makes `String <: x.F <: Int`; `c(null)` passes the check.
-    - Ours refuses (`the typer does not support type member with conflicting bounds` at 3:18).
+    - Ours refuses (`the typer does not support refinement with conflicting bounds` at 3:18).
     - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 Conflict2.scala`
 
       ```scala

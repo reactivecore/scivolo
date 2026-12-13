@@ -84,10 +84,7 @@ pub fn report_override_error(
         false => String::new(),
     };
     let text = format!("error overriding {located_m}{other};\n  {described}{member} {reason}{note}");
-    let at = definition_span(t, d).filter(|_| own).map_or(span, |s| {
-        let point = s.point();
-        Span::new(point, point, point)
-    });
+    let at = definition_span(t, d).filter(|_| own).unwrap_or(span).focus();
     let id = MessageId { code: ErrorMessageId::OverrideError, kind: "Declaration", explained: false };
     t.refchecks_error(at, Message { text, id: Some(id) });
 }

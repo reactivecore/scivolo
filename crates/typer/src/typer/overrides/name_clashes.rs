@@ -79,6 +79,15 @@ impl OverrideChecks {
         }
     }
 
+    /// Whether member `d` of the class and inherited method `m` of its name have one erased
+    /// signature at run time but do not match, which `name_clash` reports.
+    pub fn clashes_only_erased(&self, t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> bool {
+        let methods = [d, m].iter().all(|&s| t.u.symbol(s).kind == Kind::Def && at_run_time(t.u, s));
+        methods
+            && sig_erased_method(t.u, m) == sig_erased_method(t.u, d)
+            && !self.matches_after_elim_repeated(t, d, m)
+    }
+
     /// Whether member `d` of the class matches inherited member `m` with a repeated parameter
     /// `T*` read as `Seq[T]`, as both are seen after `ElimRepeated`; a Java method's `Object`
     /// parameter matches `Any`, and its generic array parameter `T[]` matches `Array[T & Object]`.

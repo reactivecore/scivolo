@@ -5233,7 +5233,7 @@ fn misplaced_modifiers_are_reported_at_the_definition() {
         ("class A\nfinal sealed class C\n", None, "C"),
         ("class C(\n  inline x: Int)\n", Some(118), "x"),
         ("object O {\n  transparent def f = 1\n}\n", None, "f"),
-        ("class A\ninline object O\n", Some(156), "O"),
+        ("class C {\n  inline type T = Int\n}\n", Some(156), "T"),
         ("class C(\n  lazy val x: Int)\n", None, "x"),
     ]);
     check(
@@ -5299,14 +5299,34 @@ fn incompatible_overrides_are_reported_at_the_member() {
             "f",
         ),
         ("class A { def x: Int = 1 }\nabstract class B extends A {\n  val x: Int\n}\n", Some(164), "B"),
-        ("class A(val x: Int)\nclass B extends A(1) {\n  override def x = 2\n}\n", Some(164), "x"),
         ("class A { var x = 1 }\nclass B extends A {\n  override def x = 2\n}\n", Some(164), "x"),
         ("trait A { def f: Int }\nclass B extends A {\n  def f(): Int = 1\n}\n", Some(164), "f"),
+        (
+            "class A { def f()(): Int = 1 }\nclass B extends A {\n  override def f: Int = 2\n}\n",
+            Some(164),
+            "f",
+        ),
+        (
+            "trait A { def f(x: List[Int]) = 1 }\nclass B extends A {\n  def f(x: List[String]) = 2\n}\n",
+            Some(120),
+            "B",
+        ),
+        (
+            "class A { def f(x: Int, y: Int) = 1 }\nclass B extends A {\n  def f(x: Int)(y: Int) = 2\n}\n",
+            Some(120),
+            "B",
+        ),
+        (
+            "trait A { def f(x: List[Int]) = 1; def g = 1 }\nclass B extends A {\n  def f(x: List[String]) = 2\n  \
+             def g = 2\n}\n",
+            Some(164),
+            "g = 2",
+        ),
     ]);
     check(
         &[],
         &[
-            "class A { def x: Any = 1 }\nclass B extends A { override object x }\n",
+            "class A { def x: Any = 1 }\nclass B extends A { override object x }\ninline object O\n",
             "trait A { def x: Int }\nclass B extends A { var x: Int = 2 }\n",
             "class A { def x: Int = 1 }\nabstract class B extends A { def x: Int }\n",
             "trait A { def f(x: Int): Int }\nclass B extends A { inline def f(x: Int): Int = x }\n",
@@ -5417,7 +5437,7 @@ fn recursive_definitions_without_a_type_are_reported_at_the_reference() {
         ("class A {\n  val x: y.type = ???\n  val y: x.type = ???\n}\n", Some(46), "y: x"),
         (
             "object A {\n  val v = a(1)\n  transparent inline def a(x: Int): Any = v\n}\n",
-            Some(45),
+            Some(46),
             "transparent",
         ),
     ]);

@@ -48,6 +48,7 @@ impl OverrideChecks {
                     }
                     match self.override_error(t, d, m) {
                         Err(what) => return Some(what),
+                        Ok(Some(_)) if self.clashes_only_erased(t, d, m) => {}
                         Ok(Some(reason)) => report_override_error(t, self.site, (d, m), self.span, &reason),
                         Ok(None) if t.is_concrete(m) && !t.is_concrete(d) => implemented.push((m, d)),
                         Ok(None) => {}
