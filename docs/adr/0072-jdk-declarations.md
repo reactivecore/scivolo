@@ -55,6 +55,8 @@ JDK's declarations, as whole classes in place of javalib's (`--jdk-tasty libs/jd
   with its overloads (checked with `javap`), then `just jdk-stubs`.
 - scivolo-jvm builds both jars (`--tasty-only`): its sources' classes replace those of the embedded
   declarations. `just jdk-stubs-check` compares with dotty's TASTy.
+- The members of `Object` the JDK's interfaces redeclare (`Collection.hashCode`) are declared, so
+  TASTy and NIR name the JDK's owner.
 - A javalib member the JDK lacks is hidden only if a declaration shares its name.
 - A method javalib declares in a class whose JDK class inherits it is called on the JDK's
   declaring superclass (`WeakReference.get` on `Reference`): `scripts/jdk_inherited.py` lists

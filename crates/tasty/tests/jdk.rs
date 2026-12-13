@@ -25,6 +25,31 @@ fn jdk_declarations_replace_javalib_members_of_their_names() {
     assert!(u.package("jdk-declarations").is_none());
 }
 
+/// The members of `Object` the JDK's interfaces redeclare are members of javalib's, also without a
+/// JDK: `Queue.hashCode` is `Collection`'s, as in TASTy and NIR dotty writes.
+#[test]
+fn jdk_interfaces_redeclare_object_members() {
+    let Some(mut u) = with_javalib() else { return };
+    let redeclared = [
+        ("java.lang", "CharSequence", "toString", "java.lang.CharSequence"),
+        ("java.lang", "ProcessHandle", "equals", "java.lang.ProcessHandle"),
+        ("java.nio.file", "Path", "toString", "java.nio.file.Path"),
+        ("java.security", "Principal", "hashCode", "java.security.Principal"),
+        ("java.util", "ArrayList", "equals", "java.util.ArrayList"),
+        ("java.util", "Comparator", "equals", "java.util.Comparator"),
+        ("java.util", "List", "hashCode", "java.util.List"),
+        ("java.util", "Map", "equals", "java.util.Map"),
+        ("java.util", "Queue", "hashCode", "java.util.Collection"),
+        ("java.util", "Set", "hashCode", "java.util.Set"),
+    ];
+    for (pkg, name, member, owner) in redeclared {
+        let c = class(&mut u, pkg, name);
+        let found = u.member(c, member);
+        let owners: Vec<String> = found.iter().map(|&m| u.full_name(u.symbol(m).owner.unwrap())).collect();
+        assert_eq!(owners, [owner], "{name}.{member}");
+    }
+}
+
 fn class(u: &mut Universe, pkg: &str, name: &str) -> SymbolId {
     let p = u.package(pkg).unwrap();
     let found = u.decl(p, name).unwrap().into_iter().find(|&c| u.symbol(c).kind == Kind::Class);

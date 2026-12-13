@@ -261,9 +261,6 @@ impl Typer<'_> {
         {
             return self.unsupported(id, what);
         }
-        if self.jdk_redeclares(sym, qual_tpe) {
-            return self.unsupported(id, "Object member a JDK interface redeclares");
-        }
         if let Err(what) = self.check_value(sym, name, pt, ctx) {
             let Some(object) = self.package_object_value(sym, ctx) else { return self.unsupported(id, what) };
             let mode = ctx.mode.with(Mode::QUALIFIER);

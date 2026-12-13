@@ -28,3 +28,7 @@ object jdkinherited:
     println(cmp.equals(cmp))
     val byLength: java.util.Comparator[String] = (a, b) => a.length - b.length
     println(byLength.compare("a", "abc"))
+
+    val queue: java.util.Queue[String] = new java.util.LinkedList[String]()
+    println(queue.hashCode())
+    println(queue.equals(queue))

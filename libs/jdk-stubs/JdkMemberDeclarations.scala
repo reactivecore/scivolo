@@ -24,6 +24,45 @@ package java.lang {
   object System { @static def console(): java.io.Console = null }
 }
 
+// The members of `Object` the JDK's interfaces redeclare, which dotty finds in them.
+package java.lang {
+  trait CharSequence { def toString(): String }
+  trait ProcessHandle {
+    def equals(other: Any): scala.Boolean
+    def hashCode(): Int
+  }
+}
+
+package java.security {
+  trait Principal {
+    def equals(another: Any): scala.Boolean
+    def hashCode(): Int
+    def toString(): String
+  }
+}
+
+package java.util {
+  trait Comparator[T] { def equals(obj: Any): scala.Boolean }
+  trait Collection[E] {
+    def equals(o: Any): scala.Boolean
+    def hashCode(): Int
+  }
+  trait Set[E] extends Collection[E] {
+    def equals(o: Any): scala.Boolean
+    def hashCode(): Int
+  }
+  trait Map[K, V] {
+    def equals(o: Any): scala.Boolean
+    def hashCode(): Int
+  }
+  object Map {
+    trait Entry[K, V] {
+      def equals(o: Any): scala.Boolean
+      def hashCode(): Int
+    }
+  }
+}
+
 package java.lang.ref {
   abstract class Reference[T]
   class SoftReference[T] extends Reference[T] { def get(): T = null.asInstanceOf[T] }
@@ -48,7 +87,12 @@ package java.lang.reflect {
 }
 
 package java.nio.file {
-  trait Path { def toRealPath(options: LinkOption*): Path }
+  trait Path {
+    def toRealPath(options: LinkOption*): Path
+    def equals(other: Any): scala.Boolean
+    def hashCode(): Int
+    def toString(): String
+  }
 }
 
 package java.util {
