@@ -9,7 +9,7 @@ SCALA := env("UPSTREAM_SCALA")
 # CI must not update the lockfile; a developer shell may.
 locked := if env_var_or_default("CI", "") == "" { "" } else { "--locked" }
 
-# Scala Native's library jars, copied into the repo by `just libs`.
+# Scala Native's library jars, fetched by `just fetch-libs`.
 export SCIVOLO_LIBS := justfile_directory() + "/ref/libs"
 
 # The library image of development runs.
@@ -120,18 +120,6 @@ aot-src dir main *args: (_build "aot fetch")
 aot-src-all: fetch-libs (_build "aot fetch")
     python3 scripts/aot_src.py
 
-# Build the dotty tests the VM passes (default: all; a number `n`: an evenly spaced sample of
-# `n`; else the comma-separated names `n`) as native executables and compare them with their
-# `.check`, 20 s per compile and run; results in tmp/aot/dotty/results.tsv.
-[group('aot'), doc("The dotty tests the VM passes as native executables")]
-aot-dotty n="0": (_build "aot fetch")
-    python3 scripts/aot-dotty.py '{{ n }}'
-
-# Build as aot-build does and run the executable with `args`, stopped after 20 s.
-[group('aot')]
-aot-run name entry *args: (aot-build name entry)
-    {{ limited }} tmp/aot/{{ name }} {{ args }}
-
 # Start the REPL in the release build; `--dep COORDINATE` adds a library fetched by scivolo-fetch.
 [group('run')]
 [no-cd]
@@ -204,11 +192,6 @@ grep pattern *paths='.':
 files name dir='.':
     find {{ quote(dir) }} \( -name target -o -name .git \) -prune -o -name {{ quote(name) }} -print
 
-# Copy the sources of crate `name_version` (e.g. ureq-3.5.2) from Cargo's registry to tmp/crates/.
-[group('source')]
-crate-src name:
-    mkdir -p tmp/crates && cp -R ~/.cargo/registry/src/*/{{ name }} tmp/crates/
-
 # Compare the files `scivolo-fetch ARGS` lists with those of `coursier fetch ARGS`, by their path
 # in the repository; `file://.` in ARGS stands for crates/fetch/tests/repo.
 [group('references'), doc("Compare the files scivolo-fetch lists with coursier's")]
@@ -249,29 +232,10 @@ bench name runs="10" *args: release
 bench-base base name runs="10" *args: release
     python3 scripts/bench.py --base {{ base }} {{ name }} {{ runs }} {{ args }}
 
-# Like bench, alternating cold runs and runs from a fresh heap snapshot (tmp/bench-snapshot.bin).
-[group('bench')]
-bench-snapshot name runs="10" *args: release
-    rm -f tmp/bench-snapshot.bin
-    python3 scripts/bench.py --snapshot tmp/bench-snapshot.bin {{ name }} {{ runs }} {{ args }}
-
-# The test programs started from a heap snapshot; `snapshot-diff programs` with it compares them
-# with a cold baseline.
-[group('run'), doc("The test programs started from a heap snapshot")]
-check-snapshot *names: release
-    rm -f tmp/check-snapshot.bin
-    SCIVOLO_SNAPSHOT=tmp/check-snapshot.bin target/release/scivolo --cp tests/programs/hello hello > /dev/null
-    SCIVOLO_SNAPSHOT=$(pwd)/tmp/check-snapshot.bin python3 scripts/program_runs.py check {{ names }}
-
 # Edit-then-run time of Scala script `file`, cache miss and hit.
 [group('bench')]
 bench-edit file runs="10": release
     python3 scripts/bench_edit.py {{ file }} {{ runs }}
-
-# Like bench-edit, alternating runs between the scivolo binary `base` and the release one.
-[group('bench')]
-bench-edit-base base file runs="10": release
-    python3 scripts/bench_edit.py --base {{ base }} {{ file }} {{ runs }}
 
 # Time scivolo-jvm, scivolo-lower and scalac 3.9.0 (cold, and warm in one JVM) compiling all files
 # of `codebase` (tasty-core, upickle-core, scalalib, javalib, compiler, compiler-accepted,
@@ -356,11 +320,6 @@ lib-oracle: fetch-libs fetch-scala-native
 lib-baseline module:
     for m in {{ if module == "all" { LIB_MODULES } else { module } }}; do cp tmp/lib/$m/results.tsv tmp/lib/$m/baseline.tsv; done
 
-# Save lib-compile's results of all modules as the baselines of `ci-lib` in tests/lib.
-[group('native library')]
-lib-baseline-ci:
-    for m in {{ LIB_MODULES }}; do cp tmp/lib/$m/results.tsv tests/lib/$m.tsv; done
-
 # List the files of native/ that differ from the C resources of Scala Native's jars,
 # native/scivolo left out.
 [group('native library'), doc("List the files of native/ that differ from Scala Native's jars")]
@@ -404,19 +363,6 @@ dotty-macros: dotty-fetch
 # Scala Native 0.5.13 (ref/scala-native) and the library jars (ref/libs).
 [group('references'), doc("Fetch the reference checkouts into ref/")]
 refs: dotty-sources dotty-macros syntax-fetch fetch-scala-native fetch-libs
-
-# List each upstream file our licence notices name, with the files that port it (`pattern`: only
-# those whose upstream file or one of ours matches); notices of another version than
-# versions.env's on stderr.
-[group('references'), doc("List the upstream files ours port")]
-port-map pattern="":
-    python3 scripts/port_map.py '{{ pattern }}'
-
-# List the ported upstream files that differ between the checkouts `from` and `to` under ref/
-# (e.g. `scala-native-0.5.12 scala-native`), with the files that port them.
-[group('references'), doc("List the ported upstream files that differ between two checkouts")]
-upstream-diff from to:
-    python3 scripts/upstream_diff.py '{{ from }}' '{{ to }}'
 
 # Compile dotty's tests/run (those whose names contain `filter`) to NIR under tmp/dotty.
 [group('dotty tests')]
@@ -504,11 +450,6 @@ syntax-oracle mode="trees" filter="": syntax-fetch
 syntax-report mode="trees" filter="": (_build "syntax")
     python3 scripts/syntax-tests.py {{ mode }} report {{ filter }}
 
-# The difference between dotty's and the Rust output of `mode` for one file.
-[group('syntax')]
-syntax-diff mode path: (_build "syntax")
-    python3 scripts/syntax-tests.py {{ mode }} diff {{ path }}
-
 # Record dotty's desugared trees of the golden tests in crates/syntax/tests/desugar (JVM).
 [group('golden files')]
 desugar-checks:
@@ -525,42 +466,6 @@ typer-oracle filter="": syntax-fetch
 [group('typer'), doc("Compare the typed trees with dotty's recorded ones")]
 typer-report filter="": (_build "typer")
     python3 scripts/typer-tests.py report {{ filter }}
-
-# Read every TASTy file of `jar` whole, against the library and the colon-separated jars `cp`, as
-# `-from-tasty` reads it; count the files read and refused and the member bodies refused, by
-# reason. One line per file in tmp/from-tasty/<jar name>.tsv. Not in `ci`.
-[group('typer'), doc("Read every TASTy file of a jar and count the refusals")]
-from-tasty-report jar cp="": (_build "typer")
-    mkdir -p tmp/from-tasty
-    target/release/scivolo-from-tasty '{{ jar }}' --cp '{{ cp }}' --list > "tmp/from-tasty/$(basename '{{ jar }}' .jar).tsv"
-    grep -v '\.tasty	' "tmp/from-tasty/$(basename '{{ jar }}' .jar).tsv"
-
-# Compile `file` with scivolo-jvm into tmp/jvm-dep/<file name> against dependency `dep`
-# (`org:name_3:version`, fetched by scivolo-fetch with its dependencies).
-[group('jvm'), doc("Compile a file with scivolo-jvm against a Maven dependency")]
-jvm-dep dep file: (_build "jvm fetch")
-    #!/usr/bin/env bash
-    set -euo pipefail
-    jars=$(target/release/scivolo-fetch '{{ dep }}')
-    args=(); while IFS= read -r j; do args+=(--cp "$j"); done <<< "$jars"
-    out=tmp/jvm-dep/$(basename '{{ file }}' .scala); rm -rf "$out"
-    target/release/scivolo-jvm "${args[@]}" -d "$out" '{{ file }}'
-
-# Compile Scala files `files` with scivolo-jvm against the colon-separated class paths in the
-# comma-separated files `cp_files` (e.g. sbt's `export Test/dependencyClasspath`), in order, into
-# tmp/jvm-cp/.
-[group('jvm'), doc("Compile files with scivolo-jvm against recorded class paths")]
-[positional-arguments]
-jvm-cp cp_files +files: (_build "jvm")
-    #!/usr/bin/env bash
-    set -euo pipefail
-    args=(); IFS=, read -ra cp_files <<< "$1"
-    for f in "${cp_files[@]}"; do
-        IFS=: read -ra entries < "$f"; for j in "${entries[@]}"; do args+=(--cp "$j"); done
-    done
-    shift
-    rm -rf tmp/jvm-cp
-    target/release/scivolo-jvm "${args[@]}" -d tmp/jvm-cp "$@"
 
 # Compile tests/from-tasty-libs with scivolo-jvm against the JVM-only jars of play-json 3.0.6,
 # upickle 4.4.3, slick 3.6.1, tapir 1.14.2 and munit 1.3.6 (scivolo-fetch), their macros lowered from TASTy
@@ -595,15 +500,6 @@ from-tasty-libs: (_build "jvm fetch")
     echo "cache: $(du -sh "$SCIVOLO_CACHE/tasty-nir" | cut -f1)"
     exit $status
 
-# Type tests/programs, tests/pos and tests/neg (those whose paths contain `filter`) with errors
-# taking precedence over unsupported constructs, and list the false errors: those at an offset
-# where dotty reports none (neg: by typer-oracle's output). Results in tmp/typer/3.9.0/stress.tsv.
-# Not in `ci`, which lacks ref/dotty and the oracle output: about 1.5 min for tests/pos and
-# 2.5 min for all on 12 cores.
-[group('typer'), doc("List the typer's false errors, errors before unsupported constructs")]
-typer-stress filter="": (_build "typer")
-    python3 scripts/typer-tests.py stress {{ filter }}
-
 # Compile dotty's tests/neg (names containing `filter`) with scivolo-jvm and compare the errors with
 # their `// error` markers; rows in tmp/neg-oracle/results.tsv (baseline: tests/neg-oracle/neg.tsv).
 # tests/neg-oracle/accepted.tsv gives an accepted test its outcome. Fails on an accepted test it does
@@ -611,16 +507,6 @@ typer-stress filter="": (_build "typer")
 [group('dotty tests'), doc("dotty's tests/neg through scivolo-jvm against their `// error` markers")]
 neg-oracle filter="": fetch-libs syntax-fetch (_build "jvm")
     python3 scripts/neg_oracle.py '{{ filter }}'
-
-# Save the typer report's results (default: the latest) as the baseline of typer-progress.
-[group('typer')]
-typer-baseline from=("tmp/typer/" + SCALA + "/results.tsv"):
-    cp {{ from }} tmp/typer/baseline.tsv
-
-# Run the typer report and list the files that changed outcome against the baseline.
-[group('typer')]
-typer-progress: typer-report
-    bash scripts/typer-progress.sh
 
 # Before a refactor that must not change behaviour: record the outcomes of the oracles (default:
 # all) under tmp/snapshot. `typer` (typer-report), `lower` (dotty-lower-report), `tokens`,
@@ -770,11 +656,6 @@ golden-check:
     just repl-oracle --write $repl
     changed=$(git status --porcelain -- {{ golden_dirs }})
     [ -z "$changed" ] || { echo "$changed"; git diff -- {{ golden_dirs }}; exit 1; }
-
-# The difference between dotty's and the Rust typed trees of one file.
-[group('typer')]
-typer-diff path: (_build "typer")
-    python3 scripts/typer-tests.py diff {{ path }}
 
 # Type Scala files with dotty's oracle and the Rust typer, and compare the typed trees.
 [group('typer')]
@@ -1017,23 +898,12 @@ js-print +paths:
 js-same a b:
     {{ sjsir }} same {{ a }} {{ b }}
 
-# Fail unless the Scala.js IR files in `paths` are what Scala.js's serializer and hasher write.
-[group('js')]
-[positional-arguments]
-js-ir-check +paths:
-    {{ sjsir }} check "$@"
-
 # Compile Scala's library (`module`: scalalib) file by file with scivolo-jvm (the files whose paths
 # contain `filter`) and compare each class file through javap with dotty's, which compiles the
 # whole library once with its options but without the optimizer.
 [group('jvm'), doc("Compile Scala's library with scivolo-jvm and compare the class files")]
 jvm-lib-compile module filter="": fetch-libs (_build "jvm")
     python3 scripts/jvm_lib_compile.py '{{ module }}' '{{ filter }}'
-
-# Make the last jvm-lib-compile results the baseline later runs list worse files against.
-[group('jvm')]
-jvm-lib-baseline module="scalalib":
-    cp tmp/lib-jvm/{{ module }}/results.tsv tmp/lib-jvm/{{ module }}/baseline.tsv
 
 # Pack the last full jvm-lib-compile's class files and TASTy into tmp/lib-jvm/<module>/libs as the
 # published scala-library jar is laid out (ADR 0123), for `just dotty-jvm-report "" run <libs>`.
@@ -1067,19 +937,6 @@ dotty-compiler-report filter="":
 bootstrap-report filter="" dir="run" stage="1": fetch-libs dotty-macros
     python3 scripts/dotty_compiler.py --jars tmp/bootstrap/jars --dir {{ dir }} --work tmp/bootstrap/report/{{ dir }}-{{ stage }} \
         {{ if stage == "2" { "--library tmp/bootstrap/jars/scala-library-stage2-" + SCALA + ".jar" } else { "" } }} '{{ filter }}'
-
-# Compile dotty's tests/run and tests/programs with scala-cli 3.9.0 against jvm-lib-jar's jar as
-# their Scala library, and tests/jvm/tastylib's users against scivolo-jvm's output, and run them
-# (the cases whose names contain `filter`); users-report.md under tmp/lib-jvm/scalalib.
-[group('jvm'), doc("dotty compiling and running against jvm-lib-jar's jar")]
-jvm-lib-users filter="": (_build "jvm")
-    python3 scripts/dotty_users.py '{{ filter }}'
-
-# Read the TASTy files of jvm-build through dotty's TASTy inspector and print their trees.
-[group('jvm')]
-jvm-inspect file: (jvm-build file)
-    {{ oracle }} tmp/jvm/inspect scripts/tasty-inspect.scala -- \
-        $(find tmp/jvm/$(basename {{ file }} .scala)/out -name '*.tasty' | sort)
 
 # Compare the TASTy files of jvm-build with jvm-fixture's by meaning (ADR 0153), printing a diff by
 # dotty's TastyPrinter of those that differ; fails on a difference.
@@ -1117,16 +974,6 @@ release:
 # Build the release binaries of the crates scivolo-NAME of the space-separated `names`.
 _build names:
     cargo build -q --release {{ prepend("-p scivolo-", names) }}
-
-# Copy the library jars (Scala Native's, the Scala standard library) from the Coursier cache
-# into ref/libs.
-[group('references'), doc("Copy the library jars from the Coursier cache into ref/libs")]
-libs:
-    mkdir -p ref/libs
-    for j in $(find ~/Library/Caches/Coursier/v1 ~/.cache/coursier/v1 \
-        \( -path '*org/scala-native/*' \( -name '*_native0.5_3-{{ NATIVE }}.jar' \
-        -o -name 'scalalib_native0.5_3-{{ SCALA }}%2B{{ NATIVE }}.jar' \) -o -name 'scala-library-{{ SCALA }}.jar' \) \
-        ! -name '*-sources.jar' 2>/dev/null); do cp "$j" ref/libs/; done
 
 # Download the library jars (Scala Native's, the Scala standard library) from Maven Central
 # into ref/libs.
@@ -1178,22 +1025,6 @@ scala2-report +jars:
     cargo run -q --release -p scivolo-jvm -- --scala2-report "${cp[@]}" -d tmp/scala2-report \
         | sed -E 's/^(class|member): .*(of a jar|implicit member `[^`]*`): /\1: /; s/`[^`]*`/_/g' \
         | sort | uniq -c | sort -rn
-
-# Compile crates/lower/tests/<name>/lib into its lib.jar (TASTy) and <name>.scala against it
-# into Scala Native's NIR beside it.
-[group('golden files'), doc("Rebuild the fixture crates/lower/tests/<name>")]
-split-fixture name:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    dir={{ justfile_directory() }}/crates/lower/tests/{{ name }}
-    tmp=tmp/split-fixture/{{ name }}
-    rm -rf "$tmp" "$dir"/*.nir "$dir/lib/lib.jar"
-    sn() { {{ sn_compile }} "$@"; }
-    sn --workspace "$tmp/ws-lib" -d "$tmp/lib" "$dir"/lib/*.scala
-    sn --scalac-option -sourceroot --scalac-option "$dir" --extra-jars "$tmp/lib" \
-        --workspace "$tmp/ws" -d "$tmp/out" "$dir/{{ name }}.scala"
-    (cd "$tmp/lib" && zip -q -X -r "$dir/lib/lib.jar" . -i '*/' '*.tasty')
-    cp "$tmp"/out/*.nir "$dir"
 
 # Compile the macro library tests/macros/lib with Scala Native into tests/macros/lib/macros.jar:
 # NIR and TASTy, as a `--dep` jar holds them, and the class files dotty's oracle runs (javac's of
@@ -1258,36 +1089,11 @@ legacy331-fixture:
         --workspace tmp/macro-fixture/ws331 -d tmp/macro-fixture/out331 tests/macros/lib/Legacy331.scala
     (cd tmp/macro-fixture/out331 && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/legacy331.jar . -i '*/' '*.tasty' '*.class')
 
-# Compile tests/pickle/Probe.scala with Scala Native against the classes of
-# tests/jvm/javajar/shapes (javac, into tests/pickle/shapes.jar): its TASTy into
-# tests/pickle/probe.jar, the quote of each method into tests/pickle/probe-<method>.tasty.
-[group('golden files'), doc("Rebuild the fixtures of tests/pickle")]
-pickle-fixture:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    rm -rf tmp/pickle-fixture
-    javac --release 17 -d tmp/pickle-fixture/java tests/jvm/javajar/shapes/Box.java
-    rm -f tests/pickle/shapes.jar
-    (cd tmp/pickle-fixture/java && zip -q -X -r {{ justfile_directory() }}/tests/pickle/shapes.jar .)
-    {{ sn_compile }} \
-        --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} --jar tests/pickle/shapes.jar \
-        --workspace tmp/pickle-fixture/ws -d tmp/pickle-fixture/out tests/pickle/Probe.scala
-    rm -f tests/pickle/probe.jar tests/pickle/probe-*.tasty
-    (cd tmp/pickle-fixture/out && zip -q -X -r {{ justfile_directory() }}/tests/pickle/probe.jar . -i '*/' '*.tasty')
-    cargo build -q --release -p scivolo-nir-dump
-    target/release/scivolo-nir-dump 'tmp/pickle-fixture/out/probe/Probe$.nir' > tmp/pickle-fixture/probe.dump
-    python3 -I tests/pickle/quotes.py tmp/pickle-fixture/probe.dump tests/pickle
-
 # Rebuild the checked-in libs/javalib-tasty-NATIVE.jar with `lib-jar javalib`, the TASTy we
 # pickle from javalib's sources.
 [group('native library'), doc("Rebuild the checked-in javalib TASTy jar with lib-jar")]
 javalib-tasty: (lib-jar "javalib")
     cp tmp/lib/javalib/javalib-tasty-{{ NATIVE }}.jar libs/
-
-# Build Scala Native's javalib TASTy (sbt, JDK) from ref/scala-native into the checked-in jar.
-[group('native library')]
-javalib-tasty-sbt:
-    scripts/javalib-tasty.sh
 
 # Rebuild the checked-in libs/jdk-stubs.jar, the TASTy of libs/jdk-stubs as scivolo-jvm writes
 # it (a JDK 21) but that of JdkMemberDeclarations.scala and JdkConstants.scala, and
@@ -1526,11 +1332,6 @@ web-dist dir="tmp/web-dist": web-build
 [group('gitlab')]
 mr-create title target="main" *flags:
     glab mr create --source-branch "$(git branch --show-current)" --target-branch '{{ target }}' --title '{{ title }}' --description "$(cat tmp/mr.md)" {{ flags }}
-
-# Open a merge request of branch `source` into main, described by tmp/mr.md.
-[group('gitlab')]
-mr-create-from source title *flags:
-    glab mr create --source-branch '{{ source }}' --target-branch main --title '{{ title }}' --description "$(cat tmp/mr.md)" {{ flags }}
 
 # Create an issue with comma-separated `labels`, described by tmp/issue.md.
 [group('gitlab')]
