@@ -11,6 +11,7 @@ use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::Span;
 use syntax::config::Features;
+use tasty::tags::{ENUM, OBJECT};
 use tasty::{Kind, Type, TypeId};
 
 impl Typer<'_> {
@@ -62,8 +63,25 @@ impl Typer<'_> {
             return Ok(());
         }
         self.narrow_by_type_pattern(tpe, pt, ctx);
+        if self.is_relaxed_pattern(pat, ctx) {
+            let widened = self.u.widen(tpe);
+            return match self.conforms(widened, pt) {
+                true => Ok(()),
+                false => Err(Refusal::gap("relaxed equality check of a pattern of another type")),
+            };
+        }
         let span = self.tpd.span(pat);
         self.check_comparable(tpe, pt, span, ctx)
+    }
+
+    /// Tells whether pattern `pat` is an object or enum value that strict equality compares
+    /// without a `CanEqual` under `experimental.strictEqualityPatternMatching`.
+    fn is_relaxed_pattern(&mut self, pat: TNodeId, ctx: Ctx) -> bool {
+        const FEATURE: Features = Features::STRICT_EQUALITY_PATTERN_MATCHING;
+        let flags = self.tpd.sym(pat).map(|s| self.u.symbol(s).flags).unwrap_or_default();
+        (flags.has(OBJECT) || flags.has(ENUM))
+            && self.is_strict_equality(ctx)
+            && self.feature_enabled(FEATURE, nme::STRICT_EQUALITY_PATTERN_MATCHING, ctx)
     }
 
     /// Checks that values of types `a` and `b` can be compared at `at` in `ctx`: one conforms to

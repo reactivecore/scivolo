@@ -138,6 +138,7 @@ fn type_arguments_of_another_kind() {
         ("class H[F[_]]\ndef a: H[Int] = ???\n", &[(0, "Int]")]),
         ("class H[F[_]]\ndef a: H[Map] = ???\n", &[(0, "Map]")]),
         ("def a: List = ???\n", &[(56, "List")]),
+        ("def a(x: => List): Any = 1\n", &[(56, "=> List")]),
     ]);
     check(
         &[],
@@ -194,6 +195,9 @@ fn comparisons_of_unrelated_types() {
            def m(x: Any) = x match { case 1 => 1; case \"a\" => 2; case Nil => 3; case Col.R => 4; case _ => 5 }\n\
            val a = List(A(1) == A(1), new E1 == new E2, Col.R == Col.G, cmp(1, \"a\"), 1 == 1L, 'a' == 97, \
            (1: Any) == \"a\", null == \"a\", \"a\" == null, Some(1) == None, List(1) == Vector(1), A(1) != null)\n",
+            "import scala.language.strictEquality\nimport scala.language.experimental.strictEqualityPatternMatching\n\
+           sealed trait F[A]\nobject F { object B extends F[Int] }\nenum E { case X, Y }\n\
+           def a[A](x: F[A]) = x match { case F.B => 1 }\ndef b(x: E) = x match { case E.X => 1; case E.Y => 2 }\n",
         ],
     );
 }
@@ -233,6 +237,7 @@ fn inaccessible_members() {
         ),
         ("object O { private[O] class C(i: Int); object C }\nval a = O.C(1)\n", &[(50, "C(1")]),
         ("object O { private def apply(i: Int) = i }\nval a = O(1)\n", &[(50, "O(1)")]),
+        ("object O { class C private[O] (i: Int) }\nclass D extends O.C(1)\n", &[(173, "O.C(1)")]),
     ]);
     check(
         &[],

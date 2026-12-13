@@ -40,6 +40,7 @@ impl Features {
     pub const SAFER_EXCEPTIONS: Features = Features(1 << 15);
     pub const UNSAFE_NULLS: Features = Features(1 << 16);
     pub const PACKAGE_OBJECT_VALUES: Features = Features(1 << 17);
+    pub const STRICT_EQUALITY_PATTERN_MATCHING: Features = Features(1 << 18);
 
     /// The feature a `-language:` option or `import scala.language.` path names.
     pub fn named(name: &str) -> Option<Features> {
@@ -64,6 +65,7 @@ impl Features {
             "experimental.saferExceptions" => Features::SAFER_EXCEPTIONS,
             nme::UNSAFE_NULLS => Features::UNSAFE_NULLS,
             "experimental.packageObjectValues" => Features::PACKAGE_OBJECT_VALUES,
+            nme::STRICT_EQUALITY_PATTERN_MATCHING => Features::STRICT_EQUALITY_PATTERN_MATCHING,
             _ => return None,
         })
     }

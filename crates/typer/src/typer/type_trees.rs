@@ -188,8 +188,9 @@ impl Typer<'_> {
     }
 
     /// Reports type tree `id` of type `t` if it is a type constructor missing its arguments, as
-    /// `def f: List` (dotty's `checkSimpleKinded`).
+    /// `def f: List` or `def f(x: => List)` (dotty's `checkSimpleKinded`).
     pub fn check_simple_kinded(&mut self, t: TypeId, id: NodeId) {
+        let t = self.u.by_name(t).unwrap_or(t);
         if self.type_arity(t) > 0 {
             let shown = self.u.show_user(t);
             self.error(id, super::errors::missing_type_parameter(&shown));

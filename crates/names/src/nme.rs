@@ -103,6 +103,8 @@ pub const HIGHER_KINDS: &str = "higherKinds";
 pub const POSTFIX_OPS: &str = "postfixOps";
 /// The language feature `strictEquality`.
 pub const STRICT_EQUALITY: &str = "strictEquality";
+/// The language feature `experimental.strictEqualityPatternMatching`.
+pub const STRICT_EQUALITY_PATTERN_MATCHING: &str = "experimental.strictEqualityPatternMatching";
 /// The language feature `dynamics`.
 pub const DYNAMICS: &str = "dynamics";
 /// The language feature `noAutoTupling`.
