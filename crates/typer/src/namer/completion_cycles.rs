@@ -6,7 +6,7 @@
 
 use super::cyclic_errors::EXPLAIN_CYCLIC;
 use crate::ctx::Ctx;
-use crate::symbols::{Completion, Computed, Cycle};
+use crate::symbols::Completion;
 use crate::tpd::TNodeId;
 use crate::typer::Typer;
 use crate::typer::errors::message;
@@ -17,7 +17,37 @@ use syntax::diag::ErrorMessageId::{
 };
 use tasty::{Kind, SymbolId};
 
+/// A definition whose info was needed while it was being computed.
+#[derive(Clone, Copy)]
+pub struct Cycle {
+    pub sym: SymbolId,
+    /// Whether references alone lead from its definition back to it, as `g` in
+    /// `def g(n: Int) = g(n - 1)`: no class, check of overrides or extension method on the way
+    /// needed an info that dotty may compute later or not at all.
+    by_references: bool,
+}
+
+/// A definition whose info is being computed.
+#[derive(Clone, Copy)]
+pub struct Computed {
+    sym: SymbolId,
+    /// Whether an identifier or selection that names it needed the info.
+    referenced: bool,
+}
+
 impl Typer<'_> {
+    /// Records that the info of `sym` is needed while it is being computed, unless a cycle is
+    /// recorded.
+    pub fn record_cycle(&mut self, sym: SymbolId) {
+        let needed = self.needed(sym);
+        let inner = self.syms.completing.iter().rev().take_while(|c| c.sym != sym);
+        let by_references = inner.chain([&needed]).all(|c| {
+            let extension = self.syms.flags_of(c.sym).is(f::EXTENSION_METHOD);
+            c.referenced && !extension && self.u.symbol(c.sym).kind != Kind::Class
+        });
+        self.syms.cycle.get_or_insert(Cycle { sym, by_references });
+    }
+
     /// Reports at the point of tree `id`, typed in `ctx`, an application's function, that it needs
     /// the info of the definition of `cycle` while that is being computed, and returns an error
     /// tree: E044 for a method and E045 for a value if the type of a definition around `id` is

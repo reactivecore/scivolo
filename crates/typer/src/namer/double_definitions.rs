@@ -14,8 +14,8 @@ use tasty::{Kind, SymbolId};
 impl Typer<'_> {
     /// The definition this unit entered already that definition `tree` of `name` and `kind` in
     /// `ctx` conflicts with, if any: in the owner if it is a class or package, else in the scope
-    /// of `ctx`. Two methods of a class or package are left to `check_overrides`; in a class, a value and a method
-    /// conflict only when all clauses of the method are empty.
+    /// of `ctx`. Two methods of a class or package are left to `check_overrides`; in a class, a
+    /// value and a method conflict only when all clauses of the method are empty.
     pub fn doubly_defined(&mut self, tree: NodeId, name: &str, kind: Kind, ctx: Ctx) -> Option<SymbolId> {
         if name == nme::ANON_CLASS {
             return None;

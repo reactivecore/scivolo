@@ -5298,6 +5298,11 @@ fn incompatible_overrides_are_reported_at_the_member() {
             Some(164),
             "f",
         ),
+        (
+            "object O { opaque type I = Int; trait T { def f: I } }\nclass C extends O.T {\n  def f: Int = 1\n}\n",
+            Some(164),
+            "f",
+        ),
         ("class A { def x: Int = 1 }\nabstract class B extends A {\n  val x: Int\n}\n", Some(164), "B"),
         ("class A { var x = 1 }\nclass B extends A {\n  override def x = 2\n}\n", Some(164), "x"),
         ("trait A { def f: Int }\nclass B extends A {\n  def f(): Int = 1\n}\n", Some(164), "f"),
@@ -5333,6 +5338,37 @@ fn incompatible_overrides_are_reported_at_the_member() {
             "import scala.annotation.targetName\ntrait A { @targetName(\"gg\") def f(x: Int): Int = 1 }\n\
              class B extends A { @targetName(\"ff\") def f(x: String): Int = 1 }\n",
             "trait H { def id: String; def id_=(x: String): Unit }\nclass E(var id: String) extends H\n",
+            "class M(val d: Double) extends AnyVal\ntrait A[T] { def f(x: T) = 1 }\n\
+             class B extends A[M] { def f(x: Double) = 2 }\n",
+        ],
+    );
+}
+
+/// A member inherited from one parent that changes the kind of another parent's is an error at the
+/// class (#765).
+#[test]
+fn incompatible_inherited_overrides_are_reported_at_the_class() {
+    check_first_errors(&[
+        ("trait A { val f: Int }\ntrait B { def f: Int = 1 }\nclass C extends B with A\n", Some(164), "C"),
+        ("trait A { val f: Int }\ntrait B { var f: Int = 1 }\nclass C extends B with A\n", Some(164), "C"),
+        (
+            "trait A { val f: Int }\ntrait B { lazy val f: Int = 1 }\nclass C extends B with A\n",
+            Some(164),
+            "C",
+        ),
+        (
+            "trait A { inline def f: Int }\ntrait B { def f: Int = 1 }\nclass C extends B with A\n",
+            Some(164),
+            "C",
+        ),
+        ("trait A { def f: Int }\ntrait B { def f(): Int = 1 }\nclass C extends B with A\n", Some(164), "C"),
+    ]);
+    check(
+        &[],
+        &[
+            "trait A { def f: Int }\ntrait B { val f: Int = 1 }\nclass C extends B with A\n",
+            "trait A { val f: Any }\ntrait B { object f }\nclass C extends B with A\n",
+            "trait A { val f: Int }\nabstract class B { def f: Int }\ntrait C extends B with A\n",
         ],
     );
 }

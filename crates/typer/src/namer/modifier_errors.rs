@@ -12,7 +12,7 @@ use syntax::ast::flags::{self as f, FlagSet};
 use syntax::ast::{NodeId, Span};
 use syntax::diag::ErrorMessageId::{self, *};
 use syntax::diag::Message;
-use tasty::tags::{OBJECT, TRAIT};
+use tasty::tags::{EXTENSION, INFIX, OBJECT, TRAIT};
 use tasty::{Kind, SymbolId};
 
 /// The modifiers only classes have (dotty's `ClassOnlyFlags`).
@@ -135,7 +135,8 @@ impl Typer<'_> {
             self.modifier_error(at, AbstractOverrideOnlyInTraits, text);
         }
         if d.flags.is(f::TRAIT) && d.flags.is(f::FINAL) {
-            self.modifier_error(at, TraitsMayNotBeFinal, &format!("{} may not be final", d.shown()));
+            let text = format!("{} may not be final", d.shown());
+            self.error_at(at, message(TraitsMayNotBeFinal, "Syntax", true, text));
         }
         if d.flags.is_one_of(f::TRAIT.or(f::ABSTRACT.to_type_flags())) && d.flags.is(f::OPEN) {
             let text = "Modifier open is redundant for this definition".to_owned();
@@ -204,11 +205,25 @@ impl Typer<'_> {
         }
     }
 
+    /// Reports a top-level `infix def` or `infix val` that is no extension method, `sym` of
+    /// definition `tree`.
+    pub fn check_toplevel_infix(&mut self, sym: SymbolId, tree: NodeId) {
+        let s = self.u.symbol(sym);
+        if s.flags.has(INFIX)
+            && !s.flags.has(EXTENSION)
+            && !self.u.is_type_symbol(sym)
+            && s.owner.is_some_and(|o| crate::defn::is_named_package_object(self.u, o))
+        {
+            self.report_misplaced_modifier(tree, f::INFIX);
+        }
+    }
+
     /// Reports at the name of definition `tree` that it may not have modifier `flag` (dotty's
-    /// `ModifierNotAllowedForDefinition`, E156), as for a top-level `infix def`.
-    pub fn report_misplaced_modifier(&mut self, tree: NodeId, flag: FlagSet) {
+    /// `ModifierNotAllowedForDefinition`, E156).
+    fn report_misplaced_modifier(&mut self, tree: NodeId, flag: FlagSet) {
         let text = format!("Modifier {} is not allowed for this definition", flag.flags_string());
-        self.modifier_error(self.ast.span(tree).focus(), ModifierNotAllowedForDefinition, &text);
+        let at = self.ast.span(tree).focus();
+        self.error_at(at, message(ModifierNotAllowedForDefinition, "Syntax", flag == f::INFIX, text));
     }
 
     fn modifier_error(&mut self, at: Span, code: ErrorMessageId, text: &str) {

@@ -4,6 +4,7 @@
 //! annotations; and the TASTy modifiers the universe keeps for them.
 
 use crate::ctx::Ctx;
+use crate::namer::completion_cycles::{Computed, Cycle};
 use crate::tpd::TNodeId;
 use rustc_hash::FxHashMap;
 use syntax::ast::flags::{self as f, FlagSet};
@@ -47,24 +48,6 @@ pub struct LateForwarder {
     pub forwarder: SymbolId,
     pub path: TypeId,
     pub target: TypeId,
-}
-
-/// A definition whose info was needed while it was being computed.
-#[derive(Clone, Copy)]
-pub struct Cycle {
-    pub sym: SymbolId,
-    /// Whether references alone lead from its definition back to it, as `g` in
-    /// `def g(n: Int) = g(n - 1)`: no class, check of overrides or extension method on the way
-    /// needed an info that dotty may compute later or not at all.
-    pub by_references: bool,
-}
-
-/// A definition whose info is being computed.
-#[derive(Clone, Copy)]
-pub struct Computed {
-    pub sym: SymbolId,
-    /// Whether an identifier or selection that names it needed the info.
-    pub referenced: bool,
 }
 
 #[derive(Clone, Default)]
@@ -190,17 +173,6 @@ impl Syms {
         u.set_deferred(s, is_term && flags.is(f::DEFERRED));
         self.flags.insert(s, flags);
         s
-    }
-
-    /// Records that the info of `needed` is needed while it is being computed, unless a cycle is
-    /// recorded.
-    pub fn record_cycle(&mut self, u: &Universe, needed: Computed) {
-        let inner = self.completing.iter().rev().take_while(|c| c.sym != needed.sym);
-        let by_references = inner.chain([&needed]).all(|c| {
-            let extension = self.flags_of(c.sym).is(f::EXTENSION_METHOD);
-            c.referenced && !extension && u.symbol(c.sym).kind != Kind::Class
-        });
-        self.cycle.get_or_insert(Cycle { sym: needed.sym, by_references });
     }
 
     /// Gives script symbol `s` dotty flags `flags`.

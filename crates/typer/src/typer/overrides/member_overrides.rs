@@ -14,9 +14,6 @@ use syntax::ast::flags as f;
 use tasty::tags::{EXTENSION, FINAL, INLINE};
 use tasty::{Kind, SymbolId};
 
-/// The reason of a member that is not inline overriding an inline one.
-const NOT_INLINE: &str = "is not inline, cannot implement an inline method";
-
 impl OverrideChecks {
     /// Reports each member of `own`, the class's declarations, that may not override a member of a
     /// base class (dotty's `overrideError`, E164): one of another `@targetName`, without
@@ -43,12 +40,11 @@ impl OverrideChecks {
             for &b in &self.bases {
                 for m in overridable(t.u, b, &name) {
                     t.complete(m);
-                    if !t.matches_loosely(self.site, d, m) {
+                    if !t.matches_loosely(self.site, d, m) || !self.matches_after_elim_repeated(t, d, m) {
                         continue;
                     }
                     match self.override_error(t, d, m) {
                         Err(what) => return Some(what),
-                        Ok(Some(_)) if self.clashes_only_erased(t, d, m) => {}
                         Ok(Some(reason)) => report_override_error(t, self.site, (d, m), self.span, &reason),
                         Ok(None) if t.is_concrete(m) && !t.is_concrete(d) => implemented.push((m, d)),
                         Ok(None) => {}
@@ -63,8 +59,7 @@ impl OverrideChecks {
     /// the refusal if the pair is not supported. Reports changed inline parameters itself.
     fn override_error(&self, t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> Result<Option<String>, Refusal> {
         if t.u.symbol(d).run_name() != t.u.symbol(m).run_name() {
-            let matches = t.u.info_matches(self.site, d, m);
-            return Ok(matches.then(|| target_name_error(t, d, m)));
+            return Ok(Some(target_name_error(t, d, m)));
         }
         if is_final_for_override(t, m) {
             return Ok(Some(final_error(t, m)));
@@ -78,27 +73,20 @@ impl OverrideChecks {
         if let Some(reason) = kind_error(t, d, m) {
             return Ok(Some(reason.into()));
         }
-        let inline = |t: &Typer<'_>, s: SymbolId| t.u.symbol(s).flags.has(INLINE);
-        match (inline(t, d), inline(t, m)) {
-            (false, true) => return Ok(Some(NOT_INLINE.into())),
-            (true, true) if t.u.symbol(d).kind != Kind::Def => {
-                return Err("inline value overriding an inline member".into());
-            }
-            (true, _) if check_inline_params(t, d, m) => return Ok(None),
-            _ => {}
+        let inline = |s: SymbolId| t.u.symbol(s).flags.has(INLINE);
+        if inline(d) && inline(m) && t.u.symbol(d).kind != Kind::Def {
+            return Err("inline value overriding an inline member".into());
         }
-        if t.overrides_other_nullary(self.cls, d, m) {
-            return Ok(Some(INCOMPATIBLE.into()));
+        if inline(d) && check_inline_params(t, d, m) {
+            return Ok(None);
         }
-        Ok(None)
+        Ok(t.overrides_other_nullary(self.cls, d, m).then(|| INCOMPATIBLE.into()))
     }
 
     /// Reports at the class that inherited concrete member `m` may not implement `d`, the abstract
     /// member of the class that overrides it; the refusal if the pair is not supported.
     fn implementation_refusal(&self, t: &mut Typer<'_>, m: SymbolId, d: SymbolId) -> Option<Refusal> {
-        let inline = |s: SymbolId| t.u.symbol(s).flags.has(INLINE);
-        let not_inline = inline(d) && !inline(m);
-        if let Some(reason) = kind_error(t, m, d).or(not_inline.then_some(NOT_INLINE)) {
+        if let Some(reason) = kind_error(t, m, d) {
             report_override_error(t, self.site, (m, d), self.span, reason);
             return None;
         }

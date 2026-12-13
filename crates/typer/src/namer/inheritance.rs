@@ -53,7 +53,7 @@ impl Typer<'_> {
         if self.has_unstable_prefix(parent) {
             self.unsupported(p, "parent with an unstable prefix");
         } else if let Some((code, text)) = self.closed_class_error(cls, c) {
-            self.error_at(self.ast.span(tree).focus(), message(code, "Syntax", false, text));
+            self.error_at(self.ast.span(tree).focus(), message(code, "Syntax", true, text));
             return code != ExtendFinalClass;
         } else if before.is_empty() && self.extends_enum_by_hand(cls, c) {
             let owner = self.u.symbol(cls).owner.map(|o| self.syms.described(self.u, o));

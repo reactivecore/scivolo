@@ -40,8 +40,7 @@ impl Typer<'_> {
         self.share_trees((tpt, typed_tpt), rhs_id.zip(rhs), sym);
         let span = self.ast.span(id);
         let inline = sym.is_some_and(|s| {
-            let rejected = f::MUTABLE.or(f::PARAM_ACCESSOR);
-            let rejected = self.syms.flags.get(&s).is_some_and(|fl| fl.is_one_of(rejected));
+            let rejected = self.syms.flags_of(s).is_one_of(f::MUTABLE.or(f::PARAM_ACCESSOR));
             let s = self.u.symbol(s);
             s.flags.has(tasty::tags::INLINE) && s.kind == tasty::Kind::Val && !rejected
         });

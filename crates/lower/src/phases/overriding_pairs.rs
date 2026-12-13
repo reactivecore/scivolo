@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/transform/OverridingPairs.scala
 //! dotty's `OverridingPairs.Cursor` as `Bridges` uses it.
 
+use super::getters::is_param_accessor;
 use super::mixin::{is_jdk, javalib_only_bases};
 use crate::Lower;
 use crate::symbols::has;
@@ -97,7 +98,10 @@ fn is_member(l: &Lower, s: SymbolId) -> bool {
         && !l.u.is_constructor(s)
 }
 
-/// Whether method `m` has no body: one of the unit's in `deferred`, or the library's.
+/// Whether method `m` has no body, one of the unit's in `deferred` or the library's, and is not the
+/// setter of a class parameter, as `x_=` of `class C(var x: Int)`.
 pub fn is_deferred(l: &Lower, deferred: &FxHashSet<SymbolId>, m: SymbolId) -> bool {
-    deferred.contains(&m) || l.u.is_deferred(m) || l.u.symbol(m).tree.is_some() && l.u.body(m).is_none()
+    let bodyless =
+        deferred.contains(&m) || l.u.is_deferred(m) || l.u.symbol(m).tree.is_some() && l.u.body(m).is_none();
+    bodyless && !is_param_accessor(l, m)
 }

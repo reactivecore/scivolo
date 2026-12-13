@@ -737,6 +737,12 @@ fn tree_short_code_shows_types_without_prefixes() {
     runs_on_the_jvm("treeshortcode", "treeshortcode");
 }
 
+/// The setter of a `var` parameter is called through a generic trait's setter (#765).
+#[test]
+fn setters_of_class_parameters_implement_generic_ones() {
+    runs_on_the_jvm("paramsetters", "Paramsetters");
+}
+
 /// A scivolo-jvm command that finds no library jar but those copied from `jars` into
 /// tmp/jvm-test/`name`-libs.
 fn only_with(name: &str, jars: &[PathBuf]) -> Command {

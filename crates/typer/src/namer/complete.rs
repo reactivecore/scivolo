@@ -16,12 +16,12 @@ impl Typer<'_> {
         let (tree, ctx) = match self.syms.completions.get(&sym).copied() {
             Some(Completion::Pending { tree, ctx }) => (tree, ctx),
             Some(Completion::Completing(tree)) if !matches!(self.ast.tree(tree), Tree::TypeDef { .. }) => {
-                self.syms.record_cycle(self.u, self.needed(sym));
+                self.record_cycle(sym);
                 let error = self.u.intern_type(Type::Error);
                 return self.u.set_info(sym, error);
             }
             Some(Completion::Completing(_)) if self.syms.checking.contains(&sym) => {
-                return self.syms.record_cycle(self.u, self.needed(sym));
+                return self.record_cycle(sym);
             }
             _ if self.syms.incomplete.contains(&sym) => {
                 return self.unsupported_at(Span::NONE, "definition left incomplete by a failed unit");
@@ -50,14 +50,7 @@ impl Typer<'_> {
         let nulls = self.null_mode(ctx);
         let outer_nulls = self.u.set_null_mode(nulls);
         self.add_annotations(sym, tree, ctx);
-        let flags = self.u.symbol(sym).flags;
-        if flags.has(tasty::tags::INFIX)
-            && !flags.has(tasty::tags::EXTENSION)
-            && !self.u.is_type_symbol(sym)
-            && self.u.symbol(sym).owner.is_some_and(|o| crate::defn::is_named_package_object(self.u, o))
-        {
-            self.report_misplaced_modifier(tree, syntax::ast::flags::INFIX);
-        }
+        self.check_toplevel_infix(sym, tree);
         match self.ast.tree(tree).clone() {
             Tree::ValDef { tpt, rhs, .. } => {
                 let info = match self.module_val_info(sym) {

@@ -12,7 +12,7 @@ mod check_static;
 mod checked_refs;
 pub(crate) mod checks;
 mod complete;
-mod completion_cycles;
+pub(crate) mod completion_cycles;
 mod cyclic_errors;
 mod cyclic_inherited;
 mod def_names;
