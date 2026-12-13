@@ -82,6 +82,12 @@ impl Typer<'_> {
             Err(_) if self.unusable_for_inference(pt) => return Ok(self.error_tree(self.tpd.span(f))),
             chosen => chosen.map_err(|e| e.what)?,
         };
+        if !self.is_accessible_from(sym, Some(tpe), ctx) {
+            if let Some(apply) = self.extension_apply(f, pt, ctx) {
+                return Ok(apply);
+            }
+            return self.dynamic_apply_insertion(f, ctx)?.ok_or(NOT_APPLICABLE);
+        }
         self.check_reference(sym, Some(tpe), ctx)?;
         let name = syntax::ast::TName { name: self.name(nme::APPLY), is_type: false };
         let apply_tpe = self.ref_type(Some(tpe), sym);

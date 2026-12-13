@@ -1063,7 +1063,7 @@ fn constructs_diverging_from_dotty_are_refused() {
         ("object Lv { def f() = { var x: Int = _; x } }", "`_` other than as a variable field's value"),
         (
             "class Fi(i: java.io.InputStream) extends java.io.FilterInputStream(i) { def d(): Unit = in = null }",
-            "assignment to a non-variable",
+            "assignment to a non-variable of javalib",
         ),
     ];
     let no_value = "type errors [\"No singleton value available for";

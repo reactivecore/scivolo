@@ -1,0 +1,85 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/typer/ErrorReporting.scala
+//! Method references without their arguments (dotty's `missingArgs`).
+
+use super::{Refusal, Typer};
+use crate::tpd::{TNodeId, Tree as T};
+use tasty::{Type, TypeId};
+
+impl Typer<'_> {
+    /// Reports method reference `tree`, no function value, as `MissingEmptyArgumentList`, as `f`
+    /// of `def f() = 1`, or `MissingArgumentList`, as `g` of `def g(xs: Int*) = 1`; its error
+    /// tree. Refuses a member of an intersection, of which another may take no arguments.
+    pub fn missing_args(&mut self, tree: TNodeId) -> TNodeId {
+        let span = self.tpd.span(tree);
+        let core = self.tpd.meth_part(tree);
+        if let T::Select { qualifier, .. } = *self.tpd.tree(core)
+            && self.is_intersection(qualifier)
+        {
+            return self.unsupported_tree(span, Refusal::gap("method value of an intersection member"));
+        }
+        let sym = self.tpd.sym(core);
+        let tpe = self.tpd.tpe(tree);
+        let info = match sym {
+            Some(s) => self.u.info(s),
+            None => self.method_info(tpe).unwrap_or(tpe),
+        };
+        let shown = match sym {
+            Some(s) => {
+                let (name, owner) = (self.u.symbol(s).name.clone(), self.u.symbol(s).owner);
+                let location = owner.and_then(|o| self.location(o)).unwrap_or_default();
+                format!("method {name}{location}")
+            }
+            None => "the method".to_owned(),
+        };
+        let msg = match self.takes_one_empty_list(info) {
+            true => super::errors::missing_empty_argument_list(&shown),
+            false => super::errors::missing_argument_list(&shown),
+        };
+        self.error_at(span, msg);
+        self.error_tree(span)
+    }
+
+    /// Reports statement `tree`, a method eta-expanded to a closure, as `MissingArgumentList`, as
+    /// `g` of `def g(n: Int) = 1`; its error tree.
+    pub fn eta_closure_in_statement(&mut self, tree: TNodeId) -> TNodeId {
+        let span = self.tpd.span(tree);
+        self.error_at(span, super::errors::missing_argument_list("the method"));
+        self.error_tree(span)
+    }
+
+    /// Determines whether the widened type of `tree` is an intersection, or a type variable or
+    /// abstract type bounded by one.
+    fn is_intersection(&mut self, tree: TNodeId) -> bool {
+        let tpe = self.tpd.tpe(tree);
+        let tpe = self.u.widen(tpe);
+        let upper = self.var_upper(tpe);
+        let mut d = self.u.dealias(upper);
+        while let Some(s) = self.u.sym_of(d).filter(|&s| self.u.is_type_symbol(s) && !self.u.is_class(s)) {
+            let info = self.u.info(s);
+            let Some((_, hi)) = self.u.bounds(info) else { return false };
+            d = self.u.dealias(hi);
+        }
+        matches!(self.u.ty(d), Type::And(..))
+    }
+
+    /// Determines whether a method of type `t` is called with one empty argument list beside its
+    /// implicit ones (dotty's `isCallableWithSingleEmptyArgumentList`).
+    fn takes_one_empty_list(&mut self, t: TypeId) -> bool {
+        let (mut t, mut empty_lists) = (t, 0);
+        loop {
+            if let Some(poly) = self.u.poly(t) {
+                t = poly.result;
+                continue;
+            }
+            let Some(method) = self.u.method(t) else { return empty_lists == 1 };
+            if !method.implicit {
+                if !method.params.is_empty() {
+                    return false;
+                }
+                empty_lists += 1;
+            }
+            t = method.result;
+        }
+    }
+}

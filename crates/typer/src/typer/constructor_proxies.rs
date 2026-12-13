@@ -108,6 +108,10 @@ impl Typer<'_> {
         if term_exists || !exported && !self.needs_constructor_proxies(class) {
             return None;
         }
+        if !self.is_accessible_from(class, Some(qual_tpe), ctx) {
+            let message = self.cannot_be_accessed_message(class, qual_tpe, ctx);
+            return Some(self.error(id, message));
+        }
         if let Err(what) = self.check_reference(class, Some(qual_tpe), ctx) {
             return Some(self.unsupported(id, what));
         }
@@ -146,14 +150,16 @@ impl Typer<'_> {
     }
 
     /// `new C` for `f`, a reference to the companion object of class `C` without an `apply`
-    /// member, `None` if `C` gets no constructor proxies.
+    /// member, `None` if `C` gets no constructor proxies or `ctx` may not use them.
     pub fn proxy_companion(&mut self, f: TNodeId, pt: Pt, ctx: Ctx) -> Option<TNodeId> {
         let tpe = self.tpd.tpe(f);
         let widened = self.u.widen(tpe);
         let module_class = self.u.class_symbol(widened).filter(|&m| self.u.symbol(m).flags.has(OBJECT))?;
         let owner = self.u.symbol(module_class).owner?;
         let class = self.u.companion_class(module_class)?;
-        if !self.needs_constructor_proxies(class) {
+        if !self.needs_constructor_proxies(class)
+            || !self.companion_proxies_accessible(class, module_class, ctx)
+        {
             return None;
         }
         let module = self.tpd.sym(f)?;

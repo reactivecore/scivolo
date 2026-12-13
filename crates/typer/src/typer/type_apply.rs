@@ -13,6 +13,14 @@ use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{List, NodeId};
 use tasty::{ANY, Binder, NameId, SymbolId, Type, TypeId, TypeVars};
 
+/// The context of the type arguments of method `fun_name` applied in `ctx`.
+fn type_arg_ctx(fun_name: Option<&str>, ctx: Ctx) -> Ctx {
+    match fun_name.and_then(|n| n.strip_prefix("scala.compiletime.package$package$.")) {
+        Some("constValue" | "constValueOpt") => ctx.with_mode(ctx.mode.with(Mode::CONST_VALUE_ARG)),
+        _ => ctx,
+    }
+}
+
 impl Typer<'_> {
     pub fn typed_type_apply(&mut self, id: NodeId, fun: NodeId, args: List, pt: Pt, ctx: Ctx) -> TNodeId {
         let poly = self.poly_protos.len();
@@ -32,18 +40,10 @@ impl Typer<'_> {
             return self.dynamic_type_apply(f, arg_ids, pt, ctx);
         }
         if self.is_error(f) {
-            if self.poly_protos[poly].typed.take().is_none() {
-                for &a in &arg_ids {
-                    self.typed_type(a, ctx);
-                }
-            }
-            return self.error_tree(self.ast.span(id));
+            let typed = self.poly_protos[poly].typed.take();
+            return self.type_apply_of_error(id, &arg_ids, typed, ctx);
         }
-        let const_value = matches!(
-            fun_name.as_deref().and_then(|n| n.strip_prefix("scala.compiletime.package$package$.")),
-            Some("constValue" | "constValueOpt")
-        );
-        let arg_ctx = if const_value { ctx.with_mode(ctx.mode.with(Mode::CONST_VALUE_ARG)) } else { ctx };
+        let arg_ctx = type_arg_ctx(fun_name.as_deref(), ctx);
         let typed_args: Vec<TNodeId> = match self.poly_protos[poly].typed.take() {
             Some(typed) => typed,
             None => arg_ids.iter().map(|&a| self.typed_type(a, arg_ctx)).collect(),
@@ -52,26 +52,60 @@ impl Typer<'_> {
             Ok::<Vec<TypeId>, _>(types) => types,
             Err(what) => return self.unsupported(id, what),
         };
+        if let Some(error) = self.wrong_type_args_of_method(id, f, &arg_ids) {
+            return error;
+        }
         let mut outside = Vec::new();
         let mut tpe = match self.instantiation(f, &arg_types, false, Some(&mut outside)) {
             Ok(tpe) => tpe,
             Err(what) => return self.unsupported(id, what),
         };
-        if class_of {
-            let [arg] = arg_types[..] else { return self.unsupported(id, "classOf") };
-            let module = self.u.sym_of(arg).is_some_and(|s| self.u.symbol(s).flags.has(tasty::tags::OBJECT));
-            if !module && !self.is_class_type(arg, true) {
-                return self.unsupported(id, "classOf of a type that is not a class");
+        let spans: Vec<_> = typed_args.iter().map(|&a| self.tpd.span(a)).collect();
+        if self.wrong_kinds(&arg_types, &spans, &outside) {
+            if !self.u.method(tpe).is_some_and(|m| m.implicit) {
+                return self.error_tree(self.ast.span(id));
             }
-            tpe = self.u.intern_type(Type::Constant(tasty::tags::CLASSconst, i64::from(arg.0)));
+            outside.clear();
+        }
+        if class_of {
+            tpe = match self.class_of_constant(&arg_types) {
+                Ok(constant) => constant,
+                Err(what) => return self.unsupported(id, what),
+            };
         }
         let args = self.tpd.list(&typed_args);
         let applied = self.tpd.node(T::TypeApply { fun: f, args }, self.ast.span(id), Some(tpe), None);
         if !outside.is_empty() {
-            let spans: Vec<_> = typed_args.iter().map(|&a| self.tpd.span(a)).collect();
             self.record_out_of_bounds(applied, &arg_types, &spans, outside);
         }
         self.with_type_quote_tags(applied, fun_name.as_deref(), ctx)
+    }
+
+    /// Gives the constant type of `classOf[T]` for its type arguments `args`.
+    fn class_of_constant(&mut self, args: &[TypeId]) -> Result<TypeId, Refusal> {
+        let &[arg] = args else { return Err(Refusal::gap("classOf")) };
+        let module = self.u.sym_of(arg).is_some_and(|s| self.u.symbol(s).flags.has(tasty::tags::OBJECT));
+        if !module && !self.is_class_type(arg, true) {
+            return Err(Refusal::gap("classOf of a type that is not a class"));
+        }
+        Ok(self.u.intern_type(Type::Constant(tasty::tags::CLASSconst, i64::from(arg.0))))
+    }
+
+    /// Types the arguments `args` of type application `id`, unless `typed` while typing its
+    /// erroneous function, and returns an error tree.
+    fn type_apply_of_error(
+        &mut self,
+        id: NodeId,
+        args: &[NodeId],
+        typed: Option<Vec<TNodeId>>,
+        ctx: Ctx,
+    ) -> TNodeId {
+        if typed.is_none() {
+            for &a in args {
+                self.typed_type(a, ctx);
+            }
+        }
+        self.error_tree(self.ast.span(id))
     }
 
     /// The type of polymorphic `f` applied to `args`, which must be within the bounds of its
@@ -124,8 +158,18 @@ impl Typer<'_> {
                 }
             }
             let any_kind = self.u.class_symbol(hi) == Some(self.u.defn().any_kind);
-            if var.is_none() && !any_kind && !self.is_nothing_arg(arg) && self.type_arity(arg) != arity {
-                return Err(Refusal::gap("type argument of another kind"));
+            if var.is_none() && !any_kind && !self.is_nothing_arg(arg) {
+                let of_any_kind = self.u.class_symbol(arg) == Some(self.u.defn().any_kind);
+                let wrong = self.type_arity(arg) != arity;
+                match outside.as_deref_mut() {
+                    Some(outside) if wrong || of_any_kind => {
+                        let upper = (arity > 0).then_some(hi);
+                        outside.push(Violation { index: i, upper, lower: None, wrong_kind: true });
+                        continue;
+                    }
+                    None if wrong => return Err(Refusal::gap("type argument of another kind")),
+                    _ => {}
+                }
             }
             let within = |t: &mut Self, a: TypeId, b: TypeId| {
                 let outer = t.u.set_checks_bounds_or_self_type(var.is_none());
@@ -164,6 +208,7 @@ impl Typer<'_> {
                     index: i,
                     upper: (!upper).then(|| pure_free.unwrap_or(hi)),
                     lower: lo.filter(|_| below),
+                    wrong_kind: false,
                 });
             }
         }

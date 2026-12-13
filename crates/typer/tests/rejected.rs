@@ -122,6 +122,174 @@ fn function_parameters_without_a_type() {
     );
 }
 
+/// A type argument of another kind than its parameter is an error: E056 for a type constructor
+/// without arguments, E141 for one to a simple type parameter, E057 for a class to a higher-kinded
+/// one, without a code in a type.
+#[test]
+fn type_arguments_of_another_kind() {
+    check_codes(&[
+        ("def f[A]: Int = 1\nval a = f[List]\n", &[(141, "List")]),
+        (
+            "import scala.language.experimental.namedTypeArguments\ndef f[A, B](b: B): B = b\n\
+             def g = f[A = List](1)\n",
+            &[(141, "List")],
+        ),
+        ("def f[F[_]]: Int = 1\nval a = f[Int]\n", &[(57, "Int]")]),
+        ("class H[F[_]]\ndef a: H[Int] = ???\n", &[(0, "Int]")]),
+        ("class H[F[_]]\ndef a: H[Map] = ???\n", &[(0, "Map]")]),
+        ("def a: List = ???\n", &[(56, "List")]),
+    ]);
+    check(
+        &[],
+        &["trait Fu[F[_]]\ngiven Fu[List]()\ngiven fe: [E] => Fu[[X] =>> Either[E, X]]()\n\
+           trait K[T <: AnyKind]\ngiven kl: K[List]()\ngiven ki: K[Int]()\n\
+           def kind[T <: AnyKind](using K[T]): Int = 1\ndef hk[F[_]: Fu]: Int = 1\ndef no[F[_]]: Int = 2\n\
+           type Id[X] = X\ntype Const[A] = [B] =>> A\nclass Fix[F[_]](val x: F[Int])\n\
+           val a = kind[List] + kind[Int] + hk[List] + hk[[X] =>> Either[Int, X]] + no[Nothing] + no[Const[Int]]\n\
+           val b = Fix[Id](3).x\n"],
+    );
+}
+
+/// A type application of another number of arguments than the method or type has parameters is
+/// E023, of a type without parameters E053, of a method without parameters an error without code.
+#[test]
+fn wrong_number_of_type_arguments() {
+    check_codes(&[
+        ("def f[X, Y](x: X, y: Y) = x\nval a = f[Int](1, 2)\n", &[(23, "[Int]")]),
+        ("def f[X](x: X) = x\nval a = f[Int, List[Int]](1)\n", &[(23, "[Int")]),
+        ("def g(x: Int) = x\nval a = g[Int](1)\n", &[(0, "[Int]")]),
+        ("type T = List[Int]\ndef a: T[List[Int]] = ???\n", &[(53, "T[List")]),
+        ("trait C { type T; def a: T[Int] }\n", &[(53, "T[Int]")]),
+        ("def a: Map[List[Int]] = ???\n", &[(23, "Map[")]),
+    ]);
+    check(
+        &[],
+        &["class App { def apply[T](x: T): T = x }\nval app = new App\ndef mk[T]: App = app\n\
+           def ov[A](a: A): Int = 1\ndef ov[A, B](a: A, b: B): Int = 2\ndef c[T](using T): App = app\ngiven Int = 1\n\
+           val a = app[Int](3) + mk[Int](4) + ov[Int](1) + ov[Int, Int](1, 2) + c[Int](5)\n"],
+    );
+}
+
+/// A comparison of values without a `CanEqual` is E172, also of classes of the unit and under
+/// strict equality.
+#[test]
+fn comparisons_of_unrelated_types() {
+    check_codes(&[
+        ("class A\nclass B\nval a = new A\nval b = a == 1\n", &[(172, "a == 1")]),
+        ("case class A(i: Int) derives CanEqual\nval a = A(1)\nval b = a == \"\"\n", &[(172, "a == \"")]),
+        (
+            "import scala.language.strictEquality\nclass A\nval a = new A\nval b = a != a\n",
+            &[(172, "a != a")],
+        ),
+        (
+            "case class A(i: Int) derives CanEqual\ndef f(x: A) = x match { case None => 1 }\n",
+            &[(172, "None")],
+        ),
+    ]);
+    check(
+        &[],
+        &[
+            "case class A(i: Int) derives CanEqual\nclass E1\nclass E2\ngiven CanEqual[E1, E2] = CanEqual.derived\n\
+           enum Col { case R, G }\ndef cmp[T](x: T, y: Any): Boolean = x == y\n\
+           def m(x: Any) = x match { case 1 => 1; case \"a\" => 2; case Nil => 3; case Col.R => 4; case _ => 5 }\n\
+           val a = List(A(1) == A(1), new E1 == new E2, Col.R == Col.G, cmp(1, \"a\"), 1 == 1L, 'a' == 97, \
+           (1: Any) == \"a\", null == \"a\", \"a\" == null, Some(1) == None, List(1) == Vector(1), A(1) != null)\n",
+        ],
+    );
+}
+
+/// A method of an empty clause without its arguments is E100, one of parameters E178 against a
+/// singleton type and in statement position.
+#[test]
+fn methods_without_their_arguments() {
+    check_codes(&[
+        ("object O\ndef f(x: Int): O.type = O\nval a: O.type = f\n", &[(178, "f\n")]),
+        ("def f(x: Int) = x\ndef g = { f; 2 }\n", &[(178, "f; 2")]),
+        ("def f(): Int = 1\nval a: Int = f\n", &[(100, "f\n")]),
+        ("def f() = 1\ndef g = { f; 2 }\n", &[(100, "f; 2")]),
+    ]);
+    check(
+        &[],
+        &["class J extends java.util.ArrayList[Int] { override def size() = 3 }\n\
+           trait P { def f: Int = 1 }\ntrait Q { def g(): Int = 2; def h(n: Int): Int = n }\n\
+           class PQ extends P, Q\ndef vs(xs: Int*): Int = xs.sum\n\
+           def c0(f: () => Int): Int = f()\ndef c1(f: Int => Int): Int = f(1)\ndef cs(f: Seq[Int] => Int): Int = f(Nil)\n\
+           def ov(f: Int => Int): Int = 1\ndef ov(s: String): Int = 2\nval pq: P & Q = new PQ\n\
+           val a = new J().size + \"a\".length + pq.f + pq.g() + c0(pq.g) + c1(pq.h) + cs(vs) + ov(pq.h) + ov(\"a\")\n"],
+    );
+}
+
+/// A member that is not accessible is E173, the constructor proxies of an inaccessible class with
+/// a public companion E050.
+#[test]
+fn inaccessible_members() {
+    check_codes(&[
+        ("class C { private val x = 1 }\nval a = new C().x\n", &[(173, "x\n")]),
+        ("class C { protected def x = 1 }\nclass D { def a(c: C) = c.x }\n", &[(173, "x }\n")]),
+        ("object O { private[O] class C(i: Int) }\nval a = O.C(1)\n", &[(173, "C(1")]),
+        (
+            "class E { protected class V(i: Int); object V }\nclass T extends E { val a = V(27) }\n",
+            &[(50, "V(27)")],
+        ),
+        ("object O { private[O] class C(i: Int); object C }\nval a = O.C(1)\n", &[(50, "C(1")]),
+        ("object O { private def apply(i: Int) = i }\nval a = O(1)\n", &[(50, "O(1)")]),
+    ]);
+    check(
+        &[],
+        &["class P protected (val n: Int) { protected class In(val k: Int); protected def s = n }\n\
+           class Sub extends P(4) { def in = new In(s).k + In(2).k; class In2 extends In(5) }\n\
+           object O { private[O] class C(val i: Int); object C { def one = C(1).i }; def two = C(2).i }\n\
+           class E { protected class V(val i: Int) { def w = V(3).i }; object V { def one = V(1).i } }\n\
+           case class S private (n: Int)\nobject S { def apply(s: String): S = new S(s.length); def two = S(2) }\n\
+           val a = (new Sub).in + O.C.one + O.two + S(\"abc\").n\n"],
+    );
+}
+
+/// An assignment to a value or method without a setter is E052.
+#[test]
+fn assignments_to_values() {
+    check_codes(&[
+        ("def f = { val x = 1; x = 2 }\n", &[(52, "= 2 }")]),
+        ("class C { val x = 1 }\ndef f(c: C) = c.x = 2\n", &[(52, "= 2\n")]),
+        ("def f(x: Int) = { x = 2 }\n", &[(52, "= 2 }")]),
+        ("object O\ndef f = { O = 2 }\n", &[(52, "= 2 }")]),
+    ]);
+    check(
+        &[],
+        &[
+            "import scala.language.dynamics\nclass S { private var v = 0; def x: Int = v; def x_=(n: Int): Unit = v = n; var y = 1 }\n\
+           class D extends Dynamic { def selectDynamic(n: String): Int = 1; def updateDynamic(n: String)(v: Int): Unit = () }\n\
+           case class Ce(var c: Int)\nextension (c: Ce) { def tw: Int = c.c; def tw_=(n: Int): Unit = c.c = n }\n\
+           def f(s: S, d: D, c: Ce, a: Array[Int]) = { s.x = 5; s.x += 2; s.y = 7; d.foo = 3; c.tw = 8; c.c += 1; a(0) = 9; a(1) += 1 }\n",
+        ],
+    );
+}
+
+/// The application of a value without `apply` is E050, also without arguments and of an applied
+/// method.
+#[test]
+fn applications_of_values() {
+    check_codes(&[
+        ("object O\nval a = O()\n", &[(50, "O()")]),
+        ("class B\nlazy val b = new B\nval a = b(1)\n", &[(50, "b(1)")]),
+        ("class B\ndef g(x: Int) = new B\nval a = g(1)(2)\n", &[(50, "(1)(2)")]),
+        ("class B\nval a = (new B)(1)\n", &[(50, "new B)(1)")]),
+    ]);
+    check(
+        &[],
+        &[
+            "class App { def apply[T](x: T): T = x }\nval app = new App\nclass N(val k: Int)\n\
+           extension (n: N) def apply(m: Int): Int = n.k + m\n\
+           def rf: { def apply(c: Int): Int } = new Selectable { def apply(c: Int): Int = c }\n\
+           def cur(a: Int)(b: Int): Int = a + b\ndef fn(a: Int): Int => Int = a + _\n\
+           val a = app(5) + (new N(1))(2) + cur(1)(2) + fn(1)(2) + List(1, 2)(1) + Map(1 -> 2)(1)\n",
+            "class J\ngiven Conversion[J, Int => Int] = _ => _ + 1\nval j = new J\nval a = j(3) + \"abc\"(1)\n",
+            "case class F(value: Int => Int)\nobject F { given Conversion[F, Int => Int] = _.value }\n\
+           val f = F(_ + 1)\nval a = f(2)\n",
+        ],
+    );
+}
+
 /// Each error of a method body is reported where it is found, as dotty reports E171 at 4:5 and
 /// 5:5 for both calls `f()`, not only the first.
 #[test]
@@ -2251,7 +2419,7 @@ fn function_arguments_of_another_arity_using_their_parameters_are_not_retried_on
     check(
         &[(
             &format!("{zip3}.map(x => x match {{ case (x, y, z) => x + y + z }})\n"),
-            "unsupported function parameter without a type",
+            "Wrong number of parameters, expected: 3",
         )],
         &[&format!("{zip3}.map(x => 1)\n"), &format!("{zip3}.map((x: (Int, Int, Int)) => x._1)\n")],
     );
@@ -2266,7 +2434,7 @@ object Query {
 }
 val two = new Query[(Int, String)] {}
 def f: String = two.map";
-    let refused = "unsupported function parameter without a type";
+    let refused = "Wrong number of parameters, expected: 1";
     check(
         &[
             (&format!("{query}((a, b) => {{ val c = a; c.name }})\n"), refused),
@@ -4763,7 +4931,7 @@ fn method_references_against_singleton_types_are_not_eta_expanded() {
   val default = this
   def foo(a: Int)(b: Foo = default): b.type = b
   val s2: default.type = foo(1)\n";
-    check(&[(text, "unsupported method value")], &[]);
+    check(&[(text, "missing argument list for method foo in class Foo")], &[]);
 }
 
 /// Two eta-expansions that do not conform are both reported, at their method references

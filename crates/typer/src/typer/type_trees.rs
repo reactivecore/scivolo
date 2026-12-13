@@ -82,6 +82,9 @@ impl Typer<'_> {
                 if let Some(refused) = self.check_compiletime_op(id, tpt, &arg_types, ctx) {
                     return refused;
                 }
+                if self.report_wrong_kinds(tycon, &typed_args, &arg_types) {
+                    return self.error_tree(span);
+                }
                 if let Some(what) = self.type_args_problem(tycon, arity, &arg_types) {
                     return self.unsupported(id, what);
                 }
@@ -184,11 +187,12 @@ impl Typer<'_> {
         }
     }
 
-    /// Checks that type tree `id` of type `t` is not a type constructor missing its arguments
-    /// (dotty's `checkSimpleKinded`).
+    /// Reports type tree `id` of type `t` if it is a type constructor missing its arguments, as
+    /// `def f: List` (dotty's `checkSimpleKinded`).
     pub fn check_simple_kinded(&mut self, t: TypeId, id: NodeId) {
         if self.type_arity(t) > 0 {
-            self.unsupported(id, "type constructor without arguments");
+            let shown = self.u.show_user(t);
+            self.error(id, super::errors::missing_type_parameter(&shown));
         }
     }
 

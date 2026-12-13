@@ -251,7 +251,7 @@ impl Typer<'_> {
             }
             match self.view_select(id, qual, name, pt, ctx) {
                 Ok(Some(viewed)) => return viewed,
-                Ok(None) => return self.inaccessible_select(id, (qual, qual_tpe), name, &syms, ctx),
+                Ok(None) => return self.inaccessible_select(id, qual_tpe, name, &syms, ctx),
                 Err(what) => return self.unsupported(id, what),
             }
         }
