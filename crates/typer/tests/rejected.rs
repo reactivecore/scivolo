@@ -5225,6 +5225,21 @@ fn definition_check_errors_are_at_the_member_with_dottys_code() {
     }
 }
 
+/// The type of a block that applies an alias to a type member of a local value takes no list of
+/// another element type, where dotty's `Cell[List[?]]` does (docs/upstream-bugs.md, 67).
+#[test]
+fn a_block_s_aliased_invariant_type_stays_sound() {
+    let program = |arg: &str| {
+        format!(
+            "class Cell[A](var a: A)\nobject O {{\n  type Lam[X] = Cell[List[X]]\n  \
+             trait Holder {{ type H; def lam: Lam[H] }}\n  def h: Holder = ???\n  \
+             val a = {{ val x: Holder = h; x.lam }}\n  def f(c: {arg}): Any = ???\n  val r = f(a)\n}}\n"
+        )
+    };
+    let error = "Found:    (O.a : Cell[? >: List[Nothing] <: List[Any]])\nRequired: Cell[List[?]]";
+    check(&[(&program("Cell[List[?]]"), error)], &[&program("Cell[? <: List[Any]]")]);
+}
+
 /// The last line of `DoubleDefinition` follows how the signatures match, an override whose
 /// inherited alternatives are all overridden in the class overrides nothing (E037), and a
 /// concrete class inheriting type members with conflicting bounds stays refused (#764).

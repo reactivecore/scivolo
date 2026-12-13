@@ -36,16 +36,8 @@ impl Avoid<'_> {
                 m(t, dealiased, v)
             }
             Type::Applied(tycon, args) => {
-                let c = m(t, tycon, v)?;
                 let args = t.u.types_of(args).to_vec();
-                let variances = t.u.tycon_variances(tycon, args.len());
-                let mut mapped = Vec::with_capacity(args.len());
-                for (&arg, &pv) in args.iter().zip(&variances) {
-                    let av = t.u.arg_variance(arg, pv, v);
-                    mapped.push(m(t, arg, av)?);
-                }
-                let applied = approx::applied(t.u, c, &mapped, &variances, v);
-                Some(if c == Approx::Exact(tycon) { applied } else { super::reduced(t.u, applied) })
+                self.applied(t, tpe, (tycon, &args), v)
             }
             Type::Alias(x) => {
                 let x = m(t, x, 0)?;

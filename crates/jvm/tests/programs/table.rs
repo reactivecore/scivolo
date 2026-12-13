@@ -788,5 +788,6 @@ pub const PROGRAMS: &[Program] = &[
     program("flexibleavoid", "Test", "a block's local class under a Java type avoids to `Object?`"),
     program("refinementvariances", "Test", "new higher-kinded members of refinements declare variances"),
     program("annotationtrees", "Test", "annotated types keep the arguments of their own annotation"),
+    program("aliasavoid", "Test", "block types of aliases applied to a local value's type members"),
     program("refinedunrelated", "Test", "refinements of members by unrelated types give both types"),
 ];

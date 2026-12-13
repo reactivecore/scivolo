@@ -32,6 +32,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 64 | dotty | scala/scala3#27009 |
 | 65 | dotty | scala/scala3#20245 |
 | 66 | dotty | not reported, not sure it is a bug; related: scala/scala3#11153 |
+| 67 | dotty | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1698,3 +1699,29 @@ the release binaries, run from the repository root:
     - **Expected**: `global`, as the JVM and the VM print.
     - **Observed**: `[E172] Ambiguous given instances: both object b and object a match type
       TC[Long]` at the argument `si`, and the compilation fails.
+
+67. **A block type that applies an alias to a local value's type member is unsound** (dotty 3.9.0
+    `ApproximatingTypeMap.derivedAppliedType`, `TypeApplications.appliedTo`).
+    - `Lam[x.H]` with `x` going out of scope becomes `Lam[?]`, which reduces to `Cell[List[?]]`,
+      although `Cell[List[x.H]]` does not conform to it: `Cell` is invariant. Ours approximates
+      the alias's right-hand side, `Cell[? >: List[Nothing] <: List[Any]]` (case 3, #916;
+      `tests/jvm/aliasavoid`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Cell[A](var a: A)
+      object bug:
+        type Lam[X] = Cell[List[X]]
+        trait Holder { type H; def lam: Lam[H] }
+        class Impl extends Holder { type H = Int; val lam = Cell(List(3)) }
+        def main(args: Array[String]): Unit =
+          val i = new Impl
+          val a = { val x: Holder = i; x.lam }
+          a.a = List("s")
+          val n: Int = i.lam.a.head
+          println(n)
+      ```
+
+    - **Expected**: a type error at `a.a = List("s")`.
+    - **Observed**: compiles and throws `ClassCastException: class java.lang.String cannot be cast
+      to class java.lang.Integer`.

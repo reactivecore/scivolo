@@ -4,13 +4,13 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Types without references to local symbols (dotty's `ensureNoLocalRefs`, `TypeOps.avoid`).
 
+mod applied;
 mod class_bound;
 mod map;
 mod select;
 
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::{Pt, Typer};
-use tasty::approx::Approx;
 use tasty::{SymbolId, Type, TypeId, Universe};
 
 /// One approximation of a type by a type that no longer mentions definitions going out of scope
@@ -137,19 +137,6 @@ impl Typer<'_> {
         let mut at = self.constraint.here(self.u);
         at.born = first;
         self.constraint.leveled(self.u, tpe, at)
-    }
-}
-
-/// Reduces both ends of `a` where it applies a type lambda or `Nothing` (dotty's `appliedTo` of
-/// an `HKTypeLambda` and of `Nothing`).
-fn reduced(u: &mut Universe, a: Approx) -> Approx {
-    let reduce = |u: &mut Universe, t: TypeId| match u.applied(t) {
-        Some((tasty::NOTHING, _)) => tasty::NOTHING,
-        _ => u.beta_reduced(t),
-    };
-    match a {
-        Approx::Exact(t) => Approx::Exact(reduce(u, t)),
-        Approx::Range(lo, hi) => Approx::Range(reduce(u, lo), reduce(u, hi)),
     }
 }
 
