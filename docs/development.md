@@ -43,7 +43,8 @@ Outside the crates:
 - `overlay/src`: Scala sources that fix or add library members.
 - `native/`: Scala Native's C runtime sources.
 - `sbt-plugin/`: the sbt plugin and its compiler bridge.
-- `tests/`: test programs, REPL transcripts, AOT programs; `spikes/`: throwaway experiments.
+- `tests/`: test programs, REPL transcripts, AOT programs; `spikes/`: throwaway experiments, removed
+  once code in `crates/` replaces them.
 
 ## Checked-in upstream artifacts
 

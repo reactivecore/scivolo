@@ -1,5 +1,7 @@
 # Spike 03: a native (JVM-free) dotc as frontend: scalino
 
+Kept: no code in `crates/` replaces it; it holds the measurements against scalino, which we do not use.
+
 Question: can a Scala 3.9 compiler running natively, with no JVM, act as the frontend of our interpreter? The
 interpreter would take TASTy from it. The spike looks at the per-script latency, binary size and maintenance risk.
 
