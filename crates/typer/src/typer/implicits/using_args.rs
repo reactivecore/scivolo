@@ -6,6 +6,7 @@
 use super::super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
+use names::nme;
 use tasty::MAX_IMPLEMENTED_ARITY;
 
 impl Typer<'_> {
@@ -28,8 +29,9 @@ impl Typer<'_> {
     }
 
     /// Applies function `f` to the arguments of its leading `using` clauses, unless the call
-    /// passes them itself as in `f(using x)`, flagged by `using` (dotty's `adaptToArgs` without a
-    /// `matchingApply`); `pt` is what `f` is adapted to.
+    /// passes them itself as in `f(using x)`, flagged by `using`, which applies a primary
+    /// constructor to its empty first clause, as `new C(using 1)` of `class C(implicit i: Int)`
+    /// (dotty's `adaptToArgs` without a `matchingApply`); `pt` is what `f` is adapted to.
     pub fn with_using_args(
         &mut self,
         mut f: TNodeId,
@@ -37,11 +39,28 @@ impl Typer<'_> {
         pt: Pt,
         ctx: Ctx,
     ) -> Result<TNodeId, Refusal> {
-        while !using && self.takes_using(f) {
+        if using {
+            return Ok(self.empty_constructor_clause_applied(f).unwrap_or(f));
+        }
+        while self.takes_using(f) {
             f = self.implicit_clause_applied(f, pt, ctx)?;
             f = self.with_type_vars(f)?;
         }
         Ok(f)
+    }
+
+    /// `f()` if `f` is a primary constructor whose next clause is empty and not implicit.
+    fn empty_constructor_clause_applied(&mut self, f: TNodeId) -> Option<TNodeId> {
+        let ctor = self.tpd.sym(self.tpd.meth_part(f))?;
+        let class = self.u.symbol(ctor).owner.filter(|_| self.u.symbol(ctor).name == nme::CONSTRUCTOR)?;
+        let tpe = self.tpd.tpe(f);
+        let info = self.method_info(tpe).unwrap_or(tpe);
+        let result = self.u.method(info).filter(|m| !m.implicit && m.params.is_empty())?.result;
+        if self.primary_ctor(class) != Some(ctor) {
+            return None;
+        }
+        let span = self.tpd.span(f);
+        Some(self.build().apply(f, &[], result, span))
     }
 
     /// Checks `tree`, the partial application of a call whose arguments were lifted into `defs`,

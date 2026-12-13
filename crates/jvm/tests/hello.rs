@@ -2683,3 +2683,10 @@ fn java_output_version_sets_the_release_of_javac() {
         assert_eq!(u16::from_be_bytes([bytes[6], bytes[7]]), 61, "{class}");
     }
 }
+
+/// `new C(using 1)` where the only clause of `C` is `implicit`, also of a parent class, trait and
+/// enum case, passes the arguments after the empty clause dotty puts first.
+#[test]
+fn using_arguments_reach_an_implicit_constructor_clause() {
+    runs_on_the_jvm("implicitctorusing", "implicitctorusing");
+}
