@@ -81,6 +81,47 @@ fn check(rejected: &[(&str, &str)], accepted: &[&str]) {
     }
 }
 
+/// Checks that each program fails with exactly its errors, each a code, 0 for none, and the text
+/// at whose first occurrence dotty reports it.
+fn check_codes(rejected: &[(&str, &[(u16, &str)])]) {
+    if universe().is_none() {
+        return;
+    }
+    for (text, errors) in rejected {
+        let expected: Vec<_> =
+            errors.iter().map(|&(code, at)| (Some(code).filter(|&c| c > 0), text.find(at))).collect();
+        assert_eq!(error_codes(text), expected, "{text}");
+    }
+}
+
+/// A function parameter without a type that neither the expected type nor the body gives is E081,
+/// a function of another number of parameters than expected E086, and one untupled from a by-name
+/// tuple an error at each parameter.
+#[test]
+fn function_parameters_without_a_type() {
+    check_codes(&[
+        ("val f = x => x\n", &[(81, "x =>")]),
+        ("def k(x: Int) = x\nval f = k(y => y)\n", &[(81, "y =>")]),
+        ("def f: (Int => Int) | (Int => String) = x => ???\n", &[(81, "x =>")]),
+        ("trait F { def apply(a: Int)(using Int): Int }\nval f: F = a => 1\n", &[(81, "a =>")]),
+        ("val f = { case 1 => 2 }\n", &[(81, "case")]),
+        ("val f: Int => Int = (x, y) => x\n", &[(86, "=> x\n")]),
+        ("val f = List((1, 2)).map((x, y, z) => x)\n", &[(86, "=> x)")]),
+        ("val f: (a: Int, b: Int) => Int = x => 1\n", &[(86, "=> 1")]),
+        ("def k(f: (=> (Int, Int)) => Int) = 1\nval a = k((x, y) => x)\n", &[(0, "x, y"), (0, "y) =>")]),
+    ]);
+    check(
+        &[],
+        &["def ov(f: Int => Int): Int = 1\ndef ov(f: (Int, Int) => Int): Int = 2\n\
+           def ow(x: Int, f: Int => String): Int = 1\ndef ow(x: Int, f: (Int, String) => String): Int = 2\n\
+           extension (n: Int) def each(f: Int => Int): Int = f(n)\n\
+           extension (n: Int) def each(f: (Int, Int) => Int): Int = f(n, n)\n\
+           val a = ov(x => x) + ov((x, y) => x) + ov(_ + _) + ow(1, _.toString) + ow(1, (a, b) => b)\n\
+           val b = 1.each(x => x) + 1.each((x, y) => x + y) + List((1, 2)).map((a, b) => a + b).head\n\
+           val c: (Int => Int) | Null = x => x\ndef neg(n: Int) = -n\nval d = x => neg(x)\nval e: ((Int, Int)) => Int = (x, y) => x\n"],
+    );
+}
+
 /// Each error of a method body is reported where it is found, as dotty reports E171 at 4:5 and
 /// 5:5 for both calls `f()`, not only the first.
 #[test]

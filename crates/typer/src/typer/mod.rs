@@ -48,6 +48,7 @@ mod class_parent;
 mod class_seen_types;
 mod classes;
 mod classes_on_self;
+mod closure_arity;
 mod closure_params;
 mod closure_trees;
 mod closures;

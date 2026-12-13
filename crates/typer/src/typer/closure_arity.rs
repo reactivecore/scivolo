@@ -1,0 +1,33 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/typer/Typer.scala
+//! Function values of another number of parameters than expected (dotty's `protoFormal`).
+
+use super::{Pt, Typer};
+use crate::tpd::TNodeId;
+use syntax::ast::NodeId;
+use tasty::MAX_IMPLEMENTED_ARITY;
+
+impl Typer<'_> {
+    /// Reports `WrongNumberOfParameters` for function value `id` of `params`, one of them without a
+    /// type, if `pt` is a function or single abstract method type of another number of parameters,
+    /// as for `List((1, 2)).map((x, y, z) => x)`; its error tree.
+    pub fn wrong_parameter_count(&mut self, id: NodeId, params: &[NodeId], pt: Pt) -> Option<TNodeId> {
+        if !params.iter().any(|&p| self.is_untyped_param(p)) {
+            return None;
+        }
+        let expected = self.expected_arity(pt).filter(|&n| n != params.len())?;
+        Some(self.error(id, super::errors::wrong_number_of_parameters(expected)))
+    }
+
+    /// Counts the parameters of the function or single abstract method type in `pt`.
+    fn expected_arity(&mut self, pt: Pt) -> Option<usize> {
+        let Pt::Type(p) = pt else { return None };
+        let p = self.function_type_in(p).unwrap_or(p);
+        (0..=MAX_IMPLEMENTED_ARITY).find(|&n| {
+            self.function_parts(p, n).is_some()
+                || self.dependent_function_parts(p, n, false).is_some()
+                || self.erased_function_parts(p, n, false).is_some()
+                || matches!(self.sam_parts(p, n, true), Ok(Some(_)))
+        })
+    }
+}

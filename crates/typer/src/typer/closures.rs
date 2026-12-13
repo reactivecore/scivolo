@@ -39,6 +39,12 @@ impl Typer<'_> {
                 Err(refused) => return refused,
             },
         };
+        if expected.is_none()
+            && !contextual
+            && let Some(error) = self.wrong_parameter_count(id, &params, pt)
+        {
+            return error;
+        }
         let class = if contextual { self.context_function_class(n) } else { self.function_class(n) };
         let Some(class) = class else {
             return self.unsupported(id, "function of that many parameters");
@@ -80,11 +86,8 @@ impl Typer<'_> {
             let tpt = match self.closure_param_tpt((p, tpt), (formal(i), pt), callee_type, ctx) {
                 Ok(Some(tpt)) => tpt,
                 Ok(None) => {
-                    let Some(error) = self.missing_param_type((id, p), (&params, body), pt, ctx) else {
-                        return self.unsupported(p, "function parameter without a type");
-                    };
                     missing = true;
-                    error
+                    self.missing_param_type(p, pt)
                 }
                 Err(refused) => return refused,
             };

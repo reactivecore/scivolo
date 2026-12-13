@@ -22,6 +22,13 @@ pub fn missing_parameter_type(param: &str, expected: Option<&str>) -> Message {
     message(AnonymousFunctionMissingParamType, "Type", false, text)
 }
 
+/// `WrongNumberOfParameters` for a function written by hand where one of `expected` parameters is
+/// expected.
+pub fn wrong_number_of_parameters(expected: usize) -> Message {
+    let text = format!("Wrong number of parameters, expected: {expected}");
+    message(WrongNumberOfParameters, "Syntax", true, text)
+}
+
 /// `MissingIdent` for identifier `name`, a type if `is_type`, followed by `hint`.
 pub fn not_found(name: &str, is_type: bool, hint: &str) -> Message {
     let kind = if is_type { "type " } else { "" };
@@ -197,6 +204,22 @@ pub fn type_does_not_take_parameters(tpe: &str) -> Message {
 /// `MethodDoesNotTakeParameters` for a reference to `what`, shown with location, applied once.
 pub fn does_not_take_parameters(what: &str) -> Message {
     message(MethodDoesNotTakeParameters, "Type", true, format!("{what} does not take parameters"))
+}
+
+/// `MissingEmptyArgumentList` for method `what`, shown with location.
+pub fn missing_empty_argument_list(what: &str) -> Message {
+    message(MissingEmptyArgumentList, "Syntax", true, format!("{what} must be called with () argument"))
+}
+
+/// `MissingArgumentList` for method `what`, shown with location.
+pub fn missing_argument_list(what: &str) -> Message {
+    message(MissingArgumentList, "Type", true, format!("missing argument list for {what}"))
+}
+
+/// `ReassignmentToVal` for `name`, where a `Boolean` is expected if `boolean`.
+pub fn reassignment_to_val(name: &str, boolean: bool) -> Message {
+    let note = if boolean { ". Maybe you meant to write an equality test using `==`?" } else { "" };
+    message(ReassignmentToVal, "Type", true, format!("Reassignment to val {name}{note}"))
 }
 
 /// `CantInstantiateAbstractClassOrTrait` for class `name`, a trait if `is_trait`.
