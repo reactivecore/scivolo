@@ -64,6 +64,7 @@ mod reflect_positions;
 mod reflect_term_symbol;
 mod reflect_trees;
 mod reflect_vals;
+mod repeated_errors;
 mod reselect;
 mod result_args;
 mod retype;

@@ -16,7 +16,7 @@ mod unsynthesized;
 
 pub use deepen::SelectionProto;
 pub use failed_expansions::summoned_expansion_failure_text;
-pub use not_found::summoned_not_found_text;
+pub use not_found::{UNLISTED, summoned_not_found_text};
 
 use super::super::dependent_params::{applied_result, mentions_clause_params};
 use super::super::{Pt, Refusal, Typer};
