@@ -780,4 +780,9 @@ pub const PROGRAMS: &[Program] = &[
         "andjointerasure",
         "abstract type members both parts of an intersection declare erase to their met upper bound",
     ),
+    program(
+        "singletonarrays",
+        "singletonarrays",
+        "arrays of a generic parameter's singleton type and of a match type's values erase as dotty's",
+    ),
 ];
