@@ -822,6 +822,9 @@ fn type_check_errors_see_the_parameters_of_their_own_file_only_and_refusals_name
     let (names, refused) = compile("object B { def f(n: Int)(using s: String) = n }");
     assert!(refused.is_empty() && names.contains(&"A$".to_owned()), "{refused:?} {names:?}");
     let (names, refused) = compile("object B { given s: String = \"s\" }");
+    assert!(refused.is_empty() && names.contains(&"A$".to_owned()), "{refused:?} {names:?}");
+    let (names, refused) =
+        compile("object B { class W { def milliseconds = 1 }; given c: Conversion[Object, W] = _ => new W }");
     let [refused] = &refused[..] else { panic!("{refused:?}") };
     assert!(refused.starts_with("a.scala: ") && refused.contains("at a.scala:2:"), "{refused}");
     assert!(names.contains(&"B$".to_owned()), "{names:?}");

@@ -2531,7 +2531,8 @@ fn javalib_classes_an_older_jdk_lacks_are_not_found() {
     }
     let selected = "//> using options -java-output-version 17\n\
                     object Seq17:\n  def f(s: java.util.SequencedCollection[Int]) = s.size\n";
-    refuses("javaoutputversionsequenced", selected, "member not found");
+    let missing = "type SequencedCollection is not a member of java.util\n";
+    refuses("javaoutputversionsequenced", selected, missing);
     let imported = "//> using options -java-output-version 17\nimport java.util.*\n\
                     object Seq17b:\n  def f(s: SequencedCollection[Int]) = s.size\n";
     refuses("javaoutputversionsequencedimport", imported, "unresolved name SequencedCollection");

@@ -75,8 +75,9 @@ impl Typer<'_> {
 
     /// `NotAMember` for selection `id` of `name` from term `qual` in `ctx`, whose type has no
     /// such member, an error tree, with dotty's "did you mean" hint where it is known, as it is
-    /// not for a type `member_site` does not take, as `Int | String`; `None` for the qualifiers `member_not_found` refuses. In the code of `typeCheckErrors`, the
-    /// messages are not listed where the hint is not known or dotty may suggest an import.
+    /// not for a package or a type `member_site` does not take, as `Int | String`; `None` for the
+    /// qualifiers `member_not_found` refuses. In the code of `typeCheckErrors`, the messages are
+    /// not listed where the hint is not known or dotty may suggest an import.
     fn not_a_member(&mut self, id: NodeId, qual: TNodeId, name: TName, ctx: Ctx) -> Option<TNodeId> {
         let this = matches!(self.tpd.tree(qual), T::This { .. });
         let type_qual = !this && self.tpd.sym(qual).is_some_and(|q| self.u.is_type_symbol(q))
@@ -107,7 +108,10 @@ impl Typer<'_> {
             if self.opaque_bound_declares(site, &text) {
                 return None;
             }
-            let shown = Some(self.u.show_user(site)).filter(|s| !UNSHOWN.iter().any(|u| s.contains(u)));
+            let shown = match *self.u.ty(site) {
+                Type::Package(p) => Some(self.u.full_name(p).to_string()),
+                _ => Some(self.u.show_user(site)).filter(|s| !UNSHOWN.iter().any(|u| s.contains(u))),
+            };
             let shown = shown.unwrap_or_else(|| "the type of the qualifier".to_owned());
             let error = self.error(id, super::errors::not_a_member(&text, name.is_type, &shown, ""));
             self.unlisted_messages();

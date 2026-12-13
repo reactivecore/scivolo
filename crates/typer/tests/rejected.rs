@@ -111,9 +111,13 @@ fn mismatches_in_cases_missing_givens_and_members_of_any_type_are_errors() {
     let end = given.find("ring]]").map(|i| i + 6);
     assert_eq!(error_codes(given), [(Some(172), end), (Some(7), given.find("\"\""))]);
 
-    for (tpe, code, at) in
-        [("Int | String", 8, 2), ("(Int, Int)", 8, 2), ("scala.reflect.Selectable", 8, 2), ("Nothing", 7, 0)]
-    {
+    for (tpe, code, at) in [
+        ("Int | String", 8, 2),
+        ("(Int, Int)", 8, 2),
+        ("(foo: Int, b: String) & (b: String, foo: Int)", 8, 2),
+        ("scala.reflect.Selectable", 8, 2),
+        ("Nothing", 7, 0),
+    ] {
         let text = format!("def f(x: {tpe}) = x.foo\n");
         let found = text.find("x.foo").map(|i| i + at);
         assert_eq!(error_codes(&text), [(Some(code), found)], "{text}");
