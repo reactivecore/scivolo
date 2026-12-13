@@ -332,6 +332,21 @@ object B { export A.M.k }\n"],
     );
 }
 
+/// The alias `[X] =>> Array[X]` is no member `G[+X]`, `[X] =>> List[X]` is.
+#[test]
+fn refinement_members_conform_by_the_variances_they_declare() {
+    check(
+        &[(
+            "object O { def v: { type G[+X] <: Any } = new { type G[X] = Array[X] } }\n",
+            "does not conform to the required type",
+        )],
+        &["object O {
+  def w: { type G[+X] <: Seq[X] } = new { type G[X] = List[X] }
+  def c: { type G[-X] <: X => Any } = new { type G[-X] = X => Any }
+}\n"],
+    );
+}
+
 #[test]
 fn pattern_bounds_map_wildcard_arguments_at_the_outer_variance() {
     check(
