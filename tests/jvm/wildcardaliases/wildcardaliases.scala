@@ -15,6 +15,7 @@ object wildcardaliases extends Env, Refining:
   type Both[X, Y] = Y & List[X]
   type Fun[X, Y] = Map[X, Y => Y]
   type First[X] = Two[X, Int]
+  type Elems[X, Y] = Both[X, Iterable[Y]]
 
   trait Holder:
     type H
@@ -23,6 +24,7 @@ object wildcardaliases extends Env, Refining:
 
   def both(x: Both[?, Product]): Int = x.length + x.productArity
   def fun(x: Fun[?, Int]): Int = x.values.head(1)
+  def elems(x: Elems[?, Int]): Int = x.length
 
   def left[T <: AnyRef { def a: Int }, V](x: T & V): Int = x.a
   def applied[F[X] <: AnyRef { def a: X }](x: F[Int]): Int = x.a
@@ -32,6 +34,7 @@ object wildcardaliases extends Env, Refining:
   def main(args: Array[String]): Unit =
     println(both(::(1, List(2))))
     println(fun(Map("a" -> (_ + 3))))
+    println(elems(List(1, 2)))
     val f = { val x: Holder = new Holder { type H = Int; val h = 3 }; x.first }
     println(f.a)
     println(r)

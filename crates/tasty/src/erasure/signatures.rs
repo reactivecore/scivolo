@@ -85,40 +85,19 @@ impl Universe {
                 Err(n) => sig.push(ParamSig::TypeParams(n)),
                 Ok(p) if self.is_erased_param(p) => {}
                 Ok(p) => {
-                    let p = self.singleton_param_type(p, &clauses);
+                    let p = self.singleton_params_widened(p, &clauses);
                     let p = self.upper_bound(p, &bounds);
                     let erased = self.erase(p);
                     sig.push(ParamSig::Param(self.sig_erasure(erased)));
                 }
             }
         }
-        let result = self.singleton_param_type(t, &clauses);
+        let result = self.singleton_params_widened(t, &clauses);
         let result = self.upper_bound(result, &bounds);
         let result = self.erase(result);
         let result = self.sig_erasure(result);
         self.set_scala2_erasure(previous);
         Some((sig, result))
-    }
-
-    /// Determines the type that `t` has in a method type with `clauses`: for `x.type` of a
-    /// parameter `x` of a clause, the type of `x` there, else `t`.
-    pub fn singleton_param_type(&mut self, mut t: TypeId, clauses: &[ParamClause]) -> TypeId {
-        for _ in clauses.iter().flat_map(|(_, params)| params) {
-            let Some(info) = self.singleton_param_info(t, clauses) else { break };
-            t = info;
-        }
-        t
-    }
-
-    /// Determines the declared type of parameter `x` of `clauses` for `t`, `x.type`, its
-    /// references to parameters of `clauses` by binder; `None` for another type.
-    pub fn singleton_param_info(&mut self, t: TypeId, clauses: &[ParamClause]) -> Option<TypeId> {
-        let as_refs = |u: &mut Self, t| clauses.iter().fold(t, |r, (b, ps)| u.param_syms_as_refs(r, ps, *b));
-        let as_ref = as_refs(self, t);
-        let (binder, i) = self.param_ref(as_ref)?;
-        let (_, params) = clauses.iter().find(|(b, _)| *b == binder)?;
-        let &(_, param) = params.get(i as usize)?;
-        Some(as_refs(self, param))
     }
 
     /// Computes the signature of member `s` of `site` with the aliases `site` gives to the types

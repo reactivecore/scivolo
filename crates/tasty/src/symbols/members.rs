@@ -1,12 +1,11 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 //! Members of types (dotty's `Type.member`): through `this` and paths, of a class type, through
-//! aliases and upper bounds, both sides of an intersection, the first base class common to all
-//! parts of a union that declares the name, a match type's reduction or else its bound.
+//! aliases and upper bounds, both sides of an intersection, the join of a union's parts, a match
+//! type's reduction or else its bound.
 //! Refinements carry no symbols, so a refinement's parent answers for it.
 
 use super::{Kind, LookupName, SymbolId, Universe};
-use crate::tags::PRIVATE;
 use crate::types::{NameId, Type, TypeId};
 
 /// How many types `member_of_type` looks through.
@@ -31,12 +30,10 @@ impl Universe {
                 }
                 found
             }
-            Type::Or(..) => {
-                let common = self.base_classes(t).into_iter();
-                let mut found =
-                    common.map(|c| self.member_where(c, name, |u, m| !u.symbol(m).flags.has(PRIVATE)));
-                found.find(|members| !members.is_empty()).unwrap_or_default()
-            }
+            Type::Or(..) => match self.join(t) {
+                Some(joined) if joined != t => self.member_of_type_within(joined, name, steps),
+                _ => Vec::new(),
+            },
             Type::Refined(p, ..) | Type::Annotated(p, _) | Type::Flexible(p) | Type::Rec(_, p) => {
                 self.member_of_type_within(p, name, steps)
             }

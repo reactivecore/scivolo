@@ -65,6 +65,7 @@ impl Universe {
             class_path: Default::default(),
             stand_ins: Default::default(),
             resolving: 0,
+            resolving_bounds: Vec::new(),
             merging_bases: Default::default(),
             cyclic_base_class: None,
             defn: Defn::PENDING,

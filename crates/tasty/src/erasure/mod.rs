@@ -17,6 +17,7 @@ mod mangle;
 mod poly_functions;
 mod scala2;
 mod signatures;
+mod singleton_params;
 mod special;
 mod symbols;
 mod upper_bounds;

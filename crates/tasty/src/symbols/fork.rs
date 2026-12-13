@@ -46,6 +46,7 @@ impl Universe {
             class_path: self.class_path.clone(),
             stand_ins: self.stand_ins.clone(),
             resolving: self.resolving,
+            resolving_bounds: self.resolving_bounds.clone(),
             merging_bases: self.merging_bases.clone(),
             cyclic_base_class: self.cyclic_base_class,
             defn: self.defn,

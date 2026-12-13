@@ -166,6 +166,8 @@ pub struct Universe {
     stand_ins: SharedSet<SymbolId>,
     /// How many `resolve` calls are in progress.
     resolving: u32,
+    /// The abstract types and aliases whose owners of members are being found (`symbol_owner`).
+    resolving_bounds: Vec<SymbolId>,
     /// The intersections and unions whose base types `base_type` is merging, with the base class.
     merging_bases: SharedSet<(TypeId, SymbolId)>,
     /// The base class of a cycle through the parents of a source class, until it is reported.

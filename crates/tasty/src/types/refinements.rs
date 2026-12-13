@@ -21,10 +21,19 @@ impl Universe {
     /// The info a refinement of `prefix`'s widened type gives type member `name`, a member
     /// that need not have a symbol: its bounds or alias.
     pub fn refinement_named(&mut self, prefix: TypeId, name: NameId) -> Option<TypeId> {
-        self.remembered_refinement(prefix, (name, true), |u| u.type_refinement_in(prefix, name))
+        self.remembered_refinement(prefix, (name, true), |u| {
+            u.type_refinement_in(prefix, name, &mut Vec::new())
+        })
     }
 
-    fn type_refinement_in(&mut self, prefix: TypeId, name: NameId) -> Option<TypeId> {
+    /// `refinement_named`, with each type of `bounded` already replaced by what it stands for or its
+    /// upper bound, as `A` with `A <: A & { type R }`.
+    fn type_refinement_in(
+        &mut self,
+        prefix: TypeId,
+        name: NameId,
+        bounded: &mut Vec<TypeId>,
+    ) -> Option<TypeId> {
         let mut t = self.widen(prefix);
         let mut recs = Vec::new();
         for _ in 0..MAX_STEPS {
@@ -41,11 +50,16 @@ impl Universe {
                 }
                 Type::Refined(p, ..) | Type::Annotated(p, _) | Type::Flexible(p) => t = p,
                 Type::And(a, b) => {
-                    let (a, b) = (self.refinement_named(a, name), self.refinement_named(b, name));
+                    let a = self.type_refinement_in(a, name, bounded);
+                    let b = self.type_refinement_in(b, name, bounded);
                     let (Some(a), Some(b)) = (a, b) else { return a.or(b) };
                     return Some(self.type_bounds_and(a, b));
                 }
-                _ => t = self.upper_step(t)?,
+                _ if bounded.contains(&t) => return None,
+                _ => {
+                    bounded.push(t);
+                    t = self.upper_step(t)?;
+                }
             }
         }
         None
