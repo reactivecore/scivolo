@@ -1022,13 +1022,15 @@ fn accessors_of_default_getters_have_dotty_s_names() {
 
 /// The TASTy of the programs tests/jvm/annotationtrees, whose annotated types keep the arguments
 /// of their own annotation in pattern definitions, inlined ones too, and in another file, and
-/// tests/jvm/refinementvariances, whose refinements declare the variances of new members, means
-/// the same as dotty's in their `tasty` directories (ADR 0153).
+/// tests/jvm/refinementvariances, whose refinements declare the variances of new members, and
+/// tests/jvm/refinedunrelated, whose refinements give members unrelated types, means the same as
+/// dotty's in their `tasty` directories (ADR 0153).
 #[test]
 fn annotation_trees_and_refinement_variances_mean_dotty_s() {
     for (name, files) in [
         ("annotationtrees", &["annotationtrees", "otherfile"][..]),
         ("refinementvariances", &["refinementvariances"]),
+        ("refinedunrelated", &["refinedunrelated"]),
     ] {
         let out = root().join("tmp/jvm-test/meaning").join(name);
         let _ = std::fs::remove_dir_all(&out);
