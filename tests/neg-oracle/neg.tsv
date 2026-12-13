@@ -859,7 +859,7 @@ i22357.scala	passed
 i22357a.scala	passed			
 i22367.scala	passed			
 i22423.scala	refused	the typer does not support maximal number of successive inlines exceeded	typer	gap
-i22439.scala	errors elsewhere	i22439.scala:12 missing argument for a parameter of the method		
+i22439.scala	missing errors	i22439.scala:17		
 i22440.scala	missing errors	i22440.scala:4		
 i22498.scala	refused	the typer does not support private constructor in an inline method	typer	gap
 i22552.scala	passed			
@@ -1663,7 +1663,7 @@ serialversionuid-not-const.scala	refused	the JVM backend does not support @Seria
 shapeless-hcons.scala	passed			
 simple-opaque.scala	passed			
 singleton-ctx-bound.scala	refused	the typer does not support context bound of a type without parameters	typer	gap
-singleton-ops-any.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+singleton-ops-any.scala	passed			
 singleton-ops-boolean.scala	missing errors	singleton-ops-boolean.scala:11 singleton-ops-boolean.scala:12 singleton-ops-boolean.scala:16 singleton-ops-boolean.scala:17 singleton-ops-boolean.scala:22 singl		
 singleton-ops-double.scala	passed			
 singleton-ops-float.scala	passed			
