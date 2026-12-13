@@ -6,6 +6,7 @@ use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
+use syntax::ast::flags as f;
 use syntax::ast::{NodeId, Tree};
 use tasty::{SymbolId, Type};
 
@@ -39,8 +40,10 @@ impl Typer<'_> {
         self.share_trees((tpt, typed_tpt), rhs_id.zip(rhs), sym);
         let span = self.ast.span(id);
         let inline = sym.is_some_and(|s| {
+            let rejected = f::MUTABLE.or(f::PARAM_ACCESSOR);
+            let rejected = self.syms.flags.get(&s).is_some_and(|fl| fl.is_one_of(rejected));
             let s = self.u.symbol(s);
-            s.flags.has(tasty::tags::INLINE) && s.kind == tasty::Kind::Val
+            s.flags.has(tasty::tags::INLINE) && s.kind == tasty::Kind::Val && !rejected
         });
         let constant = info.is_some_and(|t| matches!(self.u.ty(t), Type::Constant(..) | Type::Str(_)));
         let in_inline_method = std::iter::successors(Some(ctx.owner), |&o| self.u.symbol(o).owner).any(|o| {

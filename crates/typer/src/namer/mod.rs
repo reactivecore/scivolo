@@ -12,6 +12,7 @@ mod check_static;
 mod checked_refs;
 pub(crate) mod checks;
 mod complete;
+mod completion_cycles;
 mod cyclic_errors;
 mod cyclic_inherited;
 mod def_names;
@@ -35,6 +36,7 @@ mod inline_checks;
 mod into;
 mod java_annotation_args;
 mod java_source_annotations;
+mod modifier_errors;
 mod module_vals;
 mod non_cyclic;
 mod opaque_cycles;
@@ -46,6 +48,7 @@ mod provisional;
 pub(crate) mod replaced_members;
 mod scala2_parents;
 mod split_companions;
+mod target_names;
 mod toplevel_conflicts;
 mod tracked_members;
 mod value_classes;
@@ -112,7 +115,8 @@ impl Typer<'_> {
             }
             Tree::DefDef { name, mods, rhs, .. } => {
                 let constructor = self.text(name.name) == nme::CONSTRUCTOR;
-                let deferred = rhs.is_none() && !constructor;
+                let param = self.ast.modifiers(mods).flags.is(f::PARAM_ACCESSOR);
+                let deferred = rhs.is_none() && !constructor && !param;
                 (name, mods, Kind::Def, if deferred { f::METHOD.or(f::DEFERRED) } else { f::METHOD })
             }
             Tree::TypeDef { name, mods, rhs } if matches!(self.ast.tree(rhs), Tree::Template { .. }) => {

@@ -5,8 +5,10 @@
 //! (dotty's `typedValDef`, `checkErasedOK`).
 
 use crate::typer::Typer;
+use crate::typer::errors::message;
 use syntax::ast::flags as f;
 use syntax::ast::{NodeId, Tree};
+use syntax::diag::ErrorMessageId::IllegalErasedDef;
 use tasty::{SymbolId, TypeId};
 
 impl Typer<'_> {
@@ -31,8 +33,13 @@ impl Typer<'_> {
         };
         let flags = if flags.is(f::GIVEN) && !explicit_lazy { flags.and_not(f::LAZY) } else { flags };
         if flags.is_one_of(f::MUTABLE.or(f::LAZY)) {
-            self.unsupported(tree, "lazy or mutable value of an erased class");
-            return;
+            let shown = self.syms.described(self.u, s);
+            let text = format!(
+                "{shown} is implicitly `erased` since its type extends trait `compiletime.Erased`.\nBut `erased` \
+                 is not allowed for this kind of definition."
+            );
+            let at = self.ast.span(tree).focus();
+            return self.error_at(at, message(IllegalErasedDef, "Type", true, text));
         }
         self.syms.set_flags(self.u, s, flags.or(f::ERASED));
     }
