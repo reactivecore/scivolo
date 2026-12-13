@@ -16,13 +16,12 @@ impl Typer<'_> {
         let (tree, ctx) = match self.syms.completions.get(&sym).copied() {
             Some(Completion::Pending { tree, ctx }) => (tree, ctx),
             Some(Completion::Completing(tree)) if !matches!(self.ast.tree(tree), Tree::TypeDef { .. }) => {
-                self.unsupported(tree, "cyclic reference");
+                self.syms.record_cycle(self.u, sym);
                 let error = self.u.intern_type(Type::Error);
                 return self.u.set_info(sym, error);
             }
-            Some(Completion::Completing(tree)) if self.syms.checking.contains(&sym) => {
-                self.unsupported(tree, "cyclic reference");
-                return;
+            Some(Completion::Completing(_)) if self.syms.checking.contains(&sym) => {
+                return self.syms.record_cycle(self.u, sym);
             }
             _ if self.syms.incomplete.contains(&sym) => {
                 return self.unsupported_at(Span::NONE, "definition left incomplete by a failed unit");
@@ -30,7 +29,9 @@ impl Typer<'_> {
             _ if self.complete_pending_type(sym) => return,
             _ => return self.complete_forwarded(sym),
         };
+        self.syms.completing.push(sym);
         self.outside_gadt_cases(ctx.level, |t| t.complete_pending(sym, tree, ctx));
+        self.syms.completing.pop();
     }
 
     fn complete_pending(&mut self, sym: SymbolId, tree: NodeId, ctx: Ctx) {
@@ -53,7 +54,7 @@ impl Typer<'_> {
             && !self.u.is_type_symbol(sym)
             && self.u.symbol(sym).owner.is_some_and(|o| crate::defn::is_named_package_object(self.u, o))
         {
-            self.unsupported(tree, "top-level infix definition");
+            self.report_misplaced_modifier(tree, syntax::ast::flags::INFIX);
         }
         match self.ast.tree(tree).clone() {
             Tree::ValDef { tpt, rhs, .. } => {

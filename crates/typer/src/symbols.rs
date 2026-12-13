@@ -49,6 +49,15 @@ pub struct LateForwarder {
     pub target: TypeId,
 }
 
+/// A definition whose info was needed while it was being computed.
+#[derive(Clone, Copy)]
+pub struct Cycle {
+    pub sym: SymbolId,
+    /// Whether computing its info completed a class that needed it, which dotty may complete
+    /// later, as `R` for `def q: Any = M.R`.
+    pub through_class: bool,
+}
+
 #[derive(Clone, Default)]
 pub struct Syms {
     pub flags: FxHashMap<SymbolId, FlagSet>,
@@ -135,6 +144,10 @@ pub struct Syms {
     pub def_results: FxHashMap<SymbolId, tasty::TypeId>,
     /// The script symbols whose units ended before their infos were complete.
     pub incomplete: rustc_hash::FxHashSet<SymbolId>,
+    /// The definition whose info the tree being typed needed while it was being computed.
+    pub cycle: Option<Cycle>,
+    /// The definitions whose infos are being computed, the innermost last.
+    pub completing: Vec<SymbolId>,
     pub uniques: crate::typer::unique_names::UniqueOrder,
     binders: u32,
 }
@@ -168,6 +181,14 @@ impl Syms {
         s
     }
 
+    /// Records that the info of `sym` is needed while it is being computed, unless a cycle is
+    /// recorded.
+    pub fn record_cycle(&mut self, u: &Universe, sym: SymbolId) {
+        let inner = self.completing.iter().rev().take_while(|&&s| s != sym);
+        let through_class = inner.into_iter().any(|&s| u.symbol(s).kind == Kind::Class);
+        self.cycle.get_or_insert(Cycle { sym, through_class });
+    }
+
     /// Gives script symbol `s` dotty flags `flags`.
     pub fn set_flags(&mut self, u: &mut Universe, s: SymbolId, flags: FlagSet) {
         let is_term = !u.is_type_symbol(s);
@@ -188,6 +209,7 @@ impl Syms {
                 }
             }
         }
+        self.completing.clear();
         self.by_tree.clear();
         self.param_trees.clear();
         self.pending_selves.clear();
