@@ -125,6 +125,9 @@ impl Typer<'_> {
                 bounds
             });
             self.u.set_info(sym, info);
+            if let Some((_, at)) = var {
+                self.check_good_bounds(sym, at.focus());
+            }
             let tpe = self.u.intern_type(Type::Sym(None, sym));
             let span = self.tpd.span(*a);
             let name = TName { name, is_type: true };
