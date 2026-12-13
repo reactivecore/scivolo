@@ -81,7 +81,8 @@ impl Heap {
         (self.gc.switch_stack)(low, high);
     }
 
-    /// Collects, then lists every object of the collected heap that stayed.
+    /// Collects, then lists every object of the collected heap that stayed. Called while no VM code
+    /// runs on this thread: objects only its native stack refers to are freed.
     pub fn live_objects(&mut self) -> Vec<LiveObject> {
         let mut live = vec![LiveObject::default(); (self.gc.collect)()];
         (self.gc.live_objects)(live.as_mut_ptr(), live.len());

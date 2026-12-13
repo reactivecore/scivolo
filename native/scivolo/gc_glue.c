@@ -113,9 +113,12 @@ static size_t scivolo_allocated_objects(ScivoloLiveObject *out, size_t count) {
     return found;
 }
 
-// Collects and returns how many objects stay.
+// Collects without scanning the calling thread's native stack and registers, on which no VM code
+// may be running, and returns how many objects stay.
 size_t scivolo_GC_collect(void) {
+    atomic_store(&currentMutatorThread->inHost, true);
     scalanative_GC_collect();
+    atomic_store(&currentMutatorThread->inHost, false);
     return scivolo_allocated_objects(NULL, 0);
 }
 

@@ -19,7 +19,8 @@ impl Vm {
     /// library's: the modules of classes neither of the library nor of the VM are constructed
     /// again on their next access, their variables hold their initial values again, and every
     /// method is lowered again, so that no code holds a module constructed before; a thread still
-    /// running runs the code it holds. Refuses, saying why, if a linked class of the class path
+    /// running runs the code it holds. Called between macro calls, while no VM code runs on this
+    /// thread. Refuses, saying why, if a linked class of the class path
     ///
     /// - has a static initializer (`<clinit>`, e.g. of a companion of `@static` values), which
     ///   does not run again, or comes from a snapshot; nothing changes then;
