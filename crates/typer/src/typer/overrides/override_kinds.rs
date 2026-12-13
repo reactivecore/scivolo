@@ -3,14 +3,20 @@
 //! The kinds of members dotty's `checkOverride` lets override one another: finality, variables,
 //! stability and laziness; the error for overriding a final member.
 
+use super::super::Typer;
 use super::super::stability::is_stable_member;
-use super::super::{Refusal, Typer};
+use super::UNCHECKED_OVERRIDE;
 use crate::defn::PUBLIC_IN_BINARY;
 use syntax::ast::Span;
+use syntax::ast::flags as f;
 use syntax::diag::{ErrorMessageId, Message, MessageId};
 use tasty::defn::{EXPERIMENTAL, PREVIEW};
 use tasty::tags::{EXTENSION, INLINE, LAZY, MUTABLE, OBJECT, OVERRIDE};
 use tasty::{Kind, SymbolId, TypeId};
+
+/// What dotty's `checkOverride` says of a member of a type that does not conform to the overridden
+/// one's.
+pub const INCOMPATIBLE: &str = "has incompatible type";
 
 /// Determines whether base member `m` is final for overriding (dotty's `isEffectivelyFinal`):
 /// final, one of `Object`'s monitor methods, an object or a concrete inline method.
@@ -19,13 +25,10 @@ pub fn is_final_for_override(t: &Typer<'_>, m: SymbolId) -> bool {
     t.u.is_final_as_in_jdk(m) || flags.has(OBJECT) || flags.has(INLINE) && t.is_concrete(m)
 }
 
-/// Reports declaration `d` of a class, seen from `site`, overriding final member `m` (dotty's
-/// `checkOverride` case (1.2), `cannot override final member`), as for
-/// `class A { override def wait(): Unit = () }`, placed as `report_override_error` does;
-/// noted for `report_refchecks_errors`.
-pub fn report_final_override(t: &mut Typer<'_>, site: TypeId, (d, m): (SymbolId, SymbolId), span: Span) {
-    let located = located(t, m);
-    report_override_error(t, site, (d, m), span, &format!("cannot override final member {located}"));
+/// Shows why no member overrides final member `m` (dotty's `checkOverride` case (1.2)), as for
+/// `class A { override def wait(): Unit = () }`.
+pub fn final_error(t: &mut Typer<'_>, m: SymbolId) -> String {
+    format!("cannot override final member {}", located(t, m))
 }
 
 /// Shows member `m` with its owner, as `method f in class A`.
@@ -81,9 +84,7 @@ pub fn report_override_error(
         false => String::new(),
     };
     let text = format!("error overriding {located_m}{other};\n  {described}{member} {reason}{note}");
-    let tree = t.syms.def_trees.get(&d).map(|&tree| t.ast.span(tree));
-    let forwarder = || t.exports.values().flat_map(|e| &e.forwarders).find(|f| f.sym == d).map(|f| f.span);
-    let at = tree.or_else(forwarder).filter(|_| own).map_or(span, |s| {
+    let at = definition_span(t, d).filter(|_| own).map_or(span, |s| {
         let point = s.point();
         Span::new(point, point, point)
     });
@@ -91,27 +92,53 @@ pub fn report_override_error(
     t.refchecks_error(at, Message { text, id: Some(id) });
 }
 
-/// Why member `d` may not override member `m` of a base class, if it may not: `m` is an
-/// overridden `var`, or `d` is a `def` or `var` overriding a `val`, an `object` overriding a
-/// concrete `val`, or a `lazy val` overriding a `val` or the other way round.
-pub fn kind_refusal(t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> Option<Refusal> {
+/// Determines the span of the definition of member `d`, or of the export selector that defines it.
+pub fn definition_span(t: &Typer<'_>, d: SymbolId) -> Option<Span> {
+    let forwarder = || t.exports.values().flat_map(|e| &e.forwarders).find(|f| f.sym == d).map(|f| f.span);
+    t.syms.def_trees.get(&d).map(|&tree| t.ast.span(tree)).or_else(forwarder)
+}
+
+/// Determines the rule of dotty's `checkOverride` that the kind of member `d` breaks overriding
+/// member `m` of a base class, if it breaks one: `m` is a `var` overridden with `override`, or `d`
+/// is a `def` or `var` overriding a `val`, an `object` overriding a concrete `val`, or a `lazy val`
+/// overriding a `val` or the other way round.
+pub fn kind_error(t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> Option<&'static str> {
     let (fd, fm) = (t.u.symbol(d).flags, t.u.symbol(m).flags);
     let m_value = t.u.symbol(m).kind != Kind::Def;
-    let m_concrete = t.is_concrete(m);
-    let what = if fd.has(OVERRIDE) && m_value && fm.has(MUTABLE) {
-        "override of a mutable variable"
+    if m_value && fm.has(MUTABLE) && is_marked_override(t, d) {
+        Some("cannot override a mutable variable")
     } else if is_stable_member(t.u, m) && !is_stable_member(t.u, d) {
-        "unstable member overriding a stable value"
-    } else if fd.has(OBJECT) && m_value && m_concrete && !fm.has(LAZY) {
-        "object overriding a concrete non-lazy value"
-    } else if fd.has(LAZY) && m_value && !fm.has(LAZY) {
-        "lazy value overriding a non-lazy value"
+        Some("needs to be a stable, immutable value")
+    } else if fd.has(OBJECT) && m_value && t.is_concrete(m) && !fm.has(LAZY) {
+        Some("may not override a concrete non-lazy value")
+    } else if fd.has(LAZY) && !fd.has(OBJECT) && m_value && !fm.has(LAZY) {
+        Some("may not override a non-lazy value")
     } else if fm.has(LAZY) && m_value && !fd.has(LAZY) && !fd.has(OBJECT) {
-        "non-lazy value overriding a lazy value"
+        Some("must be declared lazy to override a lazy value")
     } else {
-        return None;
-    };
-    Some(Refusal::gap(what))
+        None
+    }
+}
+
+/// Determines whether member `d` has `override`, `abstract override` or `@uncheckedOverride`.
+pub fn is_marked_override(t: &mut Typer<'_>, d: SymbolId) -> bool {
+    let flags = t.syms.flags.get(&d).copied().unwrap_or_default();
+    flags.is_one_of(f::OVERRIDE.or(f::ABS_OVERRIDE))
+        || t.u.symbol(d).flags.has(OVERRIDE)
+        || t.u.is_annotated(d, UNCHECKED_OVERRIDE)
+}
+
+/// Describes how the `@targetName` of member `d` differs from that of `m`, which it overrides.
+pub fn target_name_error(t: &Typer<'_>, d: SymbolId, m: SymbolId) -> String {
+    let (d, m) = (t.u.symbol(d), t.u.symbol(m));
+    let wanted = format!("@targetName({})", m.run_name());
+    if d.run_name() == d.name {
+        format!("misses a target name annotation {wanted}")
+    } else if m.run_name() == m.name {
+        "should not have a @targetName annotation since the overridden member hasn't one either".into()
+    } else {
+        format!("has a different target name annotation; it should be {wanted}")
+    }
 }
 
 /// The rule of dotty's `checkOverride` that member `d` breaks overriding member `m` by being an

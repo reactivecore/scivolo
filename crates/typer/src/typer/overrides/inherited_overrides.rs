@@ -3,7 +3,7 @@
 //! dotty's `checkOverride` for the overriding pairs of two inherited members.
 
 use super::super::Typer;
-use super::override_kinds::{is_final_for_override, located, report_override_error};
+use super::override_kinds::{INCOMPATIBLE, is_final_for_override, located, report_override_error};
 use super::{OverrideChecks, UNCHECKED_OVERRIDE, overridable};
 use names::name_kinds;
 use syntax::ast::flags as f;
@@ -53,7 +53,7 @@ impl OverrideChecks {
                 );
             }
         }
-        self.incompatible_pair(t, d, m).then(|| "has incompatible type".to_string())
+        self.incompatible_pair(t, d, m).then(|| INCOMPATIBLE.to_string())
     }
 }
 

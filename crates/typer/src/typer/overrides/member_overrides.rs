@@ -1,26 +1,31 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/RefChecks.scala
+//   compiler/src/dotty/tools/dotc/typer/Checking.scala
 //! dotty's `checkOverride` for each member of a class and each base member it overrides.
 
 use super::super::{Refusal, Typer};
 use super::override_kinds::{
-    is_final_for_override, kind_refusal, marking_error, report_final_override, report_override_error,
+    INCOMPATIBLE, final_error, is_final_for_override, is_marked_override, kind_error, marking_error,
+    report_override_error, target_name_error,
 };
-use super::result_conformance::result_conforms;
-use super::{OverrideChecks, UNCHECKED_OVERRIDE, overridable};
+use super::{OverrideChecks, overridable};
 use names::{name_kinds, nme};
 use syntax::ast::flags as f;
 use tasty::tags::{EXTENSION, FINAL, INLINE};
 use tasty::{Kind, SymbolId};
 
+/// The reason of a member that is not inline overriding an inline one.
+const NOT_INLINE: &str = "is not inline, cannot implement an inline method";
+
 impl OverrideChecks {
-    /// Why a member of `own`, the class's declarations, may not override a member of a base
-    /// class, if one may not: as a non-inline member overriding an inline method, a member of
-    /// another `@targetName` or kind or with other empty parameter lists, or an abstract member
-    /// overriding a concrete one; reports a member without `override` (dotty's `overrideError`,
-    /// E164), refused under `-source 3.0-migration` for a Java interface's default method.
+    /// Reports each member of `own`, the class's declarations, that may not override a member of a
+    /// base class (dotty's `overrideError`, E164): one of another `@targetName`, without
+    /// `override`, of another kind, as a `def` overriding a `val`, or with other empty parameter
+    /// lists. Returns why the class is refused if one overrides another in a way not supported, as
+    /// an abstract value a concrete one, or without `override` a Java interface's default method
+    /// under `-source 3.0-migration`.
     pub fn member_refusal(&self, t: &mut Typer<'_>, own: Vec<SymbolId>) -> Option<Refusal> {
-        let site = self.site;
+        let mut implemented = Vec::new();
         for d in own {
             let (name, kind) = (t.u.symbol(d).name.clone(), t.u.symbol(d).kind);
             let exempt = f::PRIVATE.or(f::SYNTHETIC);
@@ -35,83 +40,115 @@ impl OverrideChecks {
             {
                 continue;
             }
-            let flags = flags.unwrap_or_default();
             for &b in &self.bases {
                 for m in overridable(t.u, b, &name) {
                     t.complete(m);
-                    if !t.matches_loosely(site, d, m) {
+                    if !t.matches_loosely(self.site, d, m) {
                         continue;
                     }
-                    if t.u.symbol(d).run_name() != t.u.symbol(m).run_name() {
-                        if !t.u.info_matches(site, d, m) {
-                            continue;
-                        }
-                        return Some("override with another @targetName".into());
-                    }
-                    if is_final_for_override(t, m) {
-                        report_final_override(t, site, (d, m), self.span);
-                        continue;
-                    }
-                    if let Some(reason) = marking_error(t, d, m) {
-                        report_override_error(t, site, (d, m), self.span, reason);
-                        continue;
-                    }
-                    let inline = |t: &Typer<'_>, s: SymbolId| t.u.symbol(s).flags.has(INLINE);
-                    let inline_value = inline(t, d) && kind != Kind::Def && inline(t, m);
-                    let changed = inline(t, d) && t.inline_params(d) != t.inline_params(m);
-                    if inline(t, m) && !inline(t, d) || inline_value || changed {
-                        return Some(
-                            "override of an inline method by an inline value or a non-inline member, \
-                             or changing inline parameters"
-                                .into(),
-                        );
-                    }
-                    if let Some(what) = kind_refusal(t, d, m) {
-                        return Some(what);
-                    }
-                    if t.overrides_other_nullary(self.cls, d, m) {
-                        return Some("override changing empty parameter lists".into());
-                    }
-                    if !t.is_concrete(m) {
-                        continue;
-                    }
-                    if flags.is(f::DEFERRED) {
-                        if self.overrides_only_concretely(t, d, m) {
-                            return Some("abstract member overriding a concrete one".into());
-                        }
-                        continue;
-                    }
-                    if !flags.is(f::OVERRIDE)
-                        && !flags.is(f::ABS_OVERRIDE)
-                        && !t.u.is_annotated(d, UNCHECKED_OVERRIDE)
-                    {
-                        let java_default =
-                            t.u.symbol(m).owner.is_some_and(|o| t.u.is_java_defined(o) && t.u.is_trait(o));
-                        if java_default && t.source_version.migrate_to_3() {
-                            return Some("override without override modifier".into());
-                        }
-                        let reason = match flags.is(f::EXPORTED) {
-                            true => "cannot override since it comes from an export",
-                            false => "needs `override` modifier",
-                        };
-                        report_override_error(t, site, (d, m), self.span, reason);
+                    match self.override_error(t, d, m) {
+                        Err(what) => return Some(what),
+                        Ok(Some(reason)) => report_override_error(t, self.site, (d, m), self.span, &reason),
+                        Ok(None) if t.is_concrete(m) && !t.is_concrete(d) => implemented.push((m, d)),
+                        Ok(None) => {}
                     }
                 }
             }
         }
-        None
+        implemented.into_iter().find_map(|(m, d)| self.implementation_refusal(t, m, d))
     }
 
-    /// Whether abstract member `d` may not override concrete member `m` (dotty's `checkOverride`
-    /// for a deferred member): `m` is final, of a final class or a value, one of them is an
-    /// extension method, or `d`'s result type does not conform to `m`'s.
-    fn overrides_only_concretely(&self, t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> bool {
-        let (sd, sm) = (t.u.symbol(d), t.u.symbol(m));
-        let final_owner = sm.owner.is_some_and(|o| t.u.symbol(o).flags.has(FINAL) || t.u.is_module_class(o));
-        let refused = sm.flags.has(FINAL)
-            || final_owner
-            || sm.kind != Kind::Def
-            || sd.flags.has(EXTENSION) != sm.flags.has(EXTENSION);
-        refused || !result_conforms(t, self.site, d, m)
+    /// Determines the first rule of dotty's `checkOverride` that member `d` breaks overriding `m`;
+    /// the refusal if the pair is not supported. Reports changed inline parameters itself.
+    fn override_error(&self, t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> Result<Option<String>, Refusal> {
+        if t.u.symbol(d).run_name() != t.u.symbol(m).run_name() {
+            let matches = t.u.info_matches(self.site, d, m);
+            return Ok(matches.then(|| target_name_error(t, d, m)));
+        }
+        if is_final_for_override(t, m) {
+            return Ok(Some(final_error(t, m)));
+        }
+        if let Some(reason) = marking_error(t, d, m) {
+            return Ok(Some(reason.into()));
+        }
+        if let Some(reason) = missing_override(t, d, m)? {
+            return Ok(Some(reason.into()));
+        }
+        if let Some(reason) = kind_error(t, d, m) {
+            return Ok(Some(reason.into()));
+        }
+        let inline = |t: &Typer<'_>, s: SymbolId| t.u.symbol(s).flags.has(INLINE);
+        match (inline(t, d), inline(t, m)) {
+            (false, true) => return Ok(Some(NOT_INLINE.into())),
+            (true, true) if t.u.symbol(d).kind != Kind::Def => {
+                return Err("inline value overriding an inline member".into());
+            }
+            (true, _) if check_inline_params(t, d, m) => return Ok(None),
+            _ => {}
+        }
+        if t.overrides_other_nullary(self.cls, d, m) {
+            return Ok(Some(INCOMPATIBLE.into()));
+        }
+        Ok(None)
     }
+
+    /// Reports at the class that inherited concrete member `m` may not implement `d`, the abstract
+    /// member of the class that overrides it; the refusal if the pair is not supported.
+    fn implementation_refusal(&self, t: &mut Typer<'_>, m: SymbolId, d: SymbolId) -> Option<Refusal> {
+        let inline = |s: SymbolId| t.u.symbol(s).flags.has(INLINE);
+        let not_inline = inline(d) && !inline(m);
+        if let Some(reason) = kind_error(t, m, d).or(not_inline.then_some(NOT_INLINE)) {
+            report_override_error(t, self.site, (m, d), self.span, reason);
+            return None;
+        }
+        overrides_only_concretely(t, d, m).then(|| "abstract member overriding a concrete one".into())
+    }
+}
+
+/// Determines what dotty reports if concrete member `d` overrides concrete member or deferred
+/// given `m` without `override`; the refusal of one that overrides a Java interface's default
+/// method under `-source 3.0-migration`, which dotty marks.
+fn missing_override(t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> Result<Option<&'static str>, Refusal> {
+    let needed = t.is_concrete(m) || t.is_deferred_given(m);
+    if !needed || !t.is_concrete(d) || is_marked_override(t, d) {
+        return Ok(None);
+    }
+    let java_default = t.u.symbol(m).owner.is_some_and(|o| t.u.is_java_defined(o) && t.u.is_trait(o));
+    if java_default && t.source_version.migrate_to_3() {
+        return Err("override without override modifier".into());
+    }
+    let exported = t.syms.flags.get(&d).is_some_and(|fl| fl.is(f::EXPORTED));
+    Ok(Some(match exported {
+        true => "cannot override since it comes from an export",
+        false => "needs `override` modifier",
+    }))
+}
+
+/// Reports at its name the first parameter of concrete inline method `d` that is inline where that
+/// of `m`, which `d` overrides, is not, or the other way round (dotty's
+/// `checkInlineOverrideParameters`); returns whether there is one.
+fn check_inline_params(t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> bool {
+    if !t.is_concrete(d) {
+        return false;
+    }
+    let (own, other) = (t.inline_params(d), t.inline_params(m));
+    let Some(i) = own.iter().zip(&other).position(|(a, b)| a != b) else { return false };
+    let text = match other[i] {
+        true => "Cannot override inline parameter with a non-inline parameter",
+        false => "Cannot override non-inline parameter with an inline parameter",
+    };
+    let param = t.syms.param_clauses.get(&d).and_then(|clauses| clauses.iter().flatten().nth(i));
+    let tree = param.and_then(|p| t.syms.param_trees.get(p)).or_else(|| t.syms.def_trees.get(&d));
+    if let Some(&tree) = tree {
+        t.error_at(t.ast.span(tree).focus(), text);
+    }
+    true
+}
+
+/// Whether abstract member `d` overrides concrete member `m` in a way the subset leaves out: `m` is
+/// of a final class or a value, or one of them is an extension method.
+fn overrides_only_concretely(t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> bool {
+    let (sd, sm) = (t.u.symbol(d), t.u.symbol(m));
+    let final_owner = sm.owner.is_some_and(|o| t.u.symbol(o).flags.has(FINAL) || t.u.is_module_class(o));
+    final_owner || sm.kind != Kind::Def || sd.flags.has(EXTENSION) != sm.flags.has(EXTENSION)
 }
