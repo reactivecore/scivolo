@@ -161,7 +161,7 @@ impl Session {
         let defs = defs.into_iter().map(|d| (report::place(&parsed.source, d.point, false), d)).collect();
         let members = earlier::members(&mut self.u, &object);
         let (names, fresh) = (&mut self.names, &mut self.fresh);
-        let lowered = lower::lower(&mut self.u, &mut typed.tpd, typed.root, names, fresh, &parsed.source);
+        let lowered = lower::lower(&mut self.u, &mut typed, names, fresh, &parsed.source);
         let files = lowered.map_err(|e| vec![report::unsupported(&e.what)])?;
         let earlier = Earlier { object, imports, shown, members };
         let (count, warnings) = report::warnings(&parsed.source, &parsed.diags, self.width as usize);

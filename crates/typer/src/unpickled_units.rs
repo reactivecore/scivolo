@@ -57,7 +57,7 @@ impl Units {
             dependencies: Default::default(),
             semanticdb: Vec::new(),
             late_refusal: None,
-            export_diags: None,
+            for_lowering: None,
             suspended: Vec::new(),
         })
     }

@@ -45,7 +45,7 @@ use tpd::{TNodeId, Tpd};
 
 pub use completion::Request;
 pub use defn::selected_package_object;
-pub use finish::SyntheticMembers;
+pub use finish::{ForLowering, SyntheticMembers};
 pub use source_units::SourceUnit;
 pub use typer::source_files::SourceFiles;
 pub use typer::{
@@ -80,9 +80,8 @@ pub struct Typed {
     /// The first refusal of a check dotty makes after `PrepJSInterop`, if `Units::late_refusals`
     /// let it wait: the unit is refused unless `PrepJSInterop` reports errors.
     pub late_refusal: Option<(Span, String)>,
-    /// The diagnostics of the exports of `PrepJSInterop` if the synthetic members pass defined
-    /// their exporters before pickling (Scala.js), for the lowering to report in their place.
-    pub export_diags: Option<Diagnostics>,
+    /// What `Units::synthetic_members` left for the lowering, if it ran.
+    pub for_lowering: Option<ForLowering>,
     /// Where and why the files left out of the unit were suspended, if `Units::keeps_suspended`
     /// let the others compile without them.
     pub suspended: Vec<Recorded>,
@@ -132,8 +131,8 @@ pub struct Units {
     /// Whether the refusals of checks dotty makes after `PrepJSInterop` wait in
     /// `Typed::late_refusal` (Scala.js).
     pub late_refusals: bool,
-    /// The diagnostics of the exports of the unit being finished, `Typed::export_diags`.
-    export_diags: Option<Diagnostics>,
+    /// What the unit being finished gives `Typed::for_lowering`.
+    for_lowering: Option<ForLowering>,
     /// Where and why the last unit was refused, the first refusal first: at most one per file and
     /// stage, and per definition the inline calls of which do not expand.
     pub refused: Vec<Recorded>,

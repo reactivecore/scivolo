@@ -1,6 +1,6 @@
 //! A source file through the whole frontend: parser, desugaring, typer, lowering.
 
-use crate::{NirFile, lower_sources};
+use crate::{NirFile, Waiting, lower_sources};
 use syntax::ast::{Ast, NodeId, Span, Tree};
 use syntax::config::Config;
 use syntax::desugar::Desugar;
@@ -10,8 +10,7 @@ use syntax::parse::Parser;
 use syntax::source::{SourceFile, Sources};
 use tasty::Universe;
 use typer::inlining::Macros;
-use typer::tpd::{TNodeId, Tpd};
-use typer::{Fallback, RefusalKind};
+use typer::{Fallback, RefusalKind, Typed};
 
 /// Why a source is refused, with the syntax or type errors behind it.
 pub struct Refusal {
@@ -90,8 +89,9 @@ pub fn compile_with(
     };
     typed.diags.preceded_by(&parsed);
     let sources = (Sources::one(source), cfg);
+    let unit = (typed.root, Waiting::of(&mut typed));
     let trees = (&mut typed.tpd, &mut typed.diags);
-    let lowered = lower_sources(u, trees, typed.root, (p.s.names, &mut p.fresh), sources);
+    let lowered = lower_sources(u, trees, unit, (p.s.names, &mut p.fresh), sources);
     if typed.diags.has_errors() {
         return Err(Refusal { diags: typed.diags, ..Refusal::new("type errors".into()) });
     }
@@ -122,15 +122,15 @@ fn at_point(source: &SourceFile, at: Span) -> String {
     format!(" at {}:{}", source.shown_line(point) + 1, source.column(point))
 }
 
-/// The NIR files of typed unit `root`, one per top-level name, under the default settings.
+/// The NIR files of unit `typed`, one per top-level name, under the default settings.
 pub fn lower(
     u: &mut Universe,
-    tpd: &mut Tpd,
-    root: TNodeId,
+    typed: &mut Typed,
     names: &mut Names,
     fresh: &mut FreshNames,
     source: &SourceFile,
 ) -> crate::Result<Vec<NirFile>> {
-    let trees = (tpd, &mut Diagnostics::default());
-    lower_sources(u, trees, root, (names, fresh), (Sources::one(source), Config::default()))
+    let unit = (typed.root, Waiting::of(typed));
+    let trees = (&mut typed.tpd, &mut Diagnostics::default());
+    lower_sources(u, trees, unit, (names, fresh), (Sources::one(source), Config::default()))
 }

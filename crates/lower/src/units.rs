@@ -172,10 +172,8 @@ pub fn compile_attributed<R>(
         codegen = start.elapsed();
         out
     };
+    let unit = (typed.root, crate::Waiting::of(&mut typed));
     let trees = (&mut typed.tpd, &mut typed.diags);
-    let waiting =
-        crate::Waiting { refusal: typed.late_refusal.take(), export_diags: typed.export_diags.take() };
-    let unit = (typed.root, waiting);
     let lowered =
         crate::lower_trees_after_prep(u, trees, unit, (&mut names, &mut fresh), sources, (backend, generate));
     timings.add_duration(Stage::Codegen, codegen);

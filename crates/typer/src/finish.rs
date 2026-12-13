@@ -7,14 +7,18 @@ use crate::sbt::{Dependencies, ExtractApi, ExtractDependencies};
 use crate::tpd::TNodeId;
 use crate::{Fallback, Typed, Units};
 use crate::{SourceFiles, Typer};
+use std::any::Any;
 use syntax::ast::Span;
-use syntax::diag::{Diagnostics, Phase};
+use syntax::diag::Phase;
 
 /// Adds the synthetic members of the classes of typed unit `root` of files `SourceFiles` (dotty's
-/// `SyntheticMembers` as PostTyper runs it), on Scala.js also the exporters of `PrepJSInterop`
-/// with the diagnostics of their exports; or why it cannot.
+/// `SyntheticMembers` as PostTyper runs it), on Scala.js also the exporters of `PrepJSInterop`,
+/// and returns what it leaves for the lowering; or why it cannot.
 pub type SyntheticMembers =
-    fn(Lent<'_>, TNodeId, &SourceFiles) -> Result<Option<Diagnostics>, (Span, String)>;
+    fn(Lent<'_>, TNodeId, &SourceFiles) -> Result<Option<ForLowering>, (Span, String)>;
+
+/// What `SyntheticMembers` leaves for the lowering of the unit, which alone knows its type.
+pub type ForLowering = Box<dyn Any + Send + Sync>;
 
 /// Wraps typed source files `files` in a package clause of the root package.
 pub fn root_package(typer: &mut Typer, files: &[TNodeId]) -> TNodeId {
@@ -33,7 +37,7 @@ impl Units {
     /// refusal in no file.
     pub fn finish(&mut self, mut typer: Typer, typed: TNodeId, files: &[TNodeId]) -> Result<Typed, Fallback> {
         let mut pickles = Vec::new();
-        self.export_diags = None;
+        self.for_lowering = None;
         typer.report_cyclic_base_type(Span::NONE);
         typer.check_val_parameter_overrides(0);
         self.note(&mut typer);
@@ -107,7 +111,7 @@ impl Units {
         let late = typer.late.refusals.take().and_then(|late| late.into_iter().next());
         let late_refusal = late.map(|r| (r.at, r.text));
         let dependencies = expanded.unwrap_or_default();
-        let (export_diags, semanticdb) = (self.export_diags.take(), std::mem::take(&mut self.occurrences));
+        let (for_lowering, semanticdb) = (self.for_lowering.take(), std::mem::take(&mut self.occurrences));
         let tpd = typer.tpd;
         Ok(Typed {
             tpd,
@@ -117,7 +121,7 @@ impl Units {
             dependencies,
             semanticdb,
             late_refusal,
-            export_diags,
+            for_lowering,
             suspended,
         })
     }
@@ -188,7 +192,7 @@ impl Units {
         let Some(root) = self.kept_root(typer, typed, files) else { return };
         let lent = (&mut *typer.u, &mut typer.tpd, &mut *typer.names, &mut *typer.fresh);
         match self.synthetic_members.map_or(Ok(None), |add| add(lent, root, &typer.files)) {
-            Ok(diags) => self.export_diags = diags,
+            Ok(left) => self.for_lowering = left,
             Err((at, what)) => {
                 typer.unsupported_text_at(at, what);
                 self.note(typer);

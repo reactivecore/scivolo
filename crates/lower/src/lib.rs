@@ -195,12 +195,12 @@ const _: () = {
 pub fn lower_sources(
     u: &mut Universe,
     (tpd, warnings): (&mut Tpd, &mut Diagnostics),
-    root: TNodeId,
+    (root, waiting): (TNodeId, Waiting),
     (names, fresh): (&mut Names, &mut FreshNames),
     (sources, cfg): (Sources, Config),
 ) -> Result<Vec<NirFile>> {
-    let generate = (Backend::Native, codegen::unit);
-    lower_trees(u, (tpd, warnings), root, (names, fresh), (sources, &[cfg]), generate)
+    let (unit, generate) = ((root, waiting), (Backend::Native, codegen::unit));
+    lower_trees_after_prep(u, (tpd, warnings), unit, (names, fresh), (sources, &[cfg]), generate)
 }
 
 /// Runs the phases for `backend` over typed unit `root`, compiled under the settings `cfgs` of
@@ -224,13 +224,28 @@ pub fn lower_trees<R>(
     )
 }
 
-/// What the typer left for the lowering of a unit on Scala.js.
+/// What the typer left for the lowering of a unit.
 #[derive(Default)]
 pub struct Waiting {
-    /// A refusal the typer let wait, unless `PrepJSInterop` reports errors first.
-    pub refusal: Option<(Span, String)>,
-    /// The diagnostics of the exporters the typer defined (`Typed::export_diags`).
-    pub export_diags: Option<Diagnostics>,
+    /// A refusal the typer let wait, unless `PrepJSInterop` reports errors first (Scala.js).
+    refusal: Option<(Span, String)>,
+    prepared: Option<Prepared>,
+}
+
+impl Waiting {
+    /// Takes what the typer left in `typed`.
+    pub fn of(typed: &mut typer::Typed) -> Self {
+        let prepared = typed.for_lowering.take();
+        let prepared = prepared.map(|p| *p.downcast().expect("what `synthetic_members` returned"));
+        Waiting { refusal: typed.late_refusal.take(), prepared }
+    }
+}
+
+/// What `synthetic_members` leaves for the lowering of its unit.
+struct Prepared {
+    definitions: Definitions,
+    /// The diagnostics of the exporters it defined (Scala.js).
+    export_diags: Option<Diagnostics>,
 }
 
 /// Runs `lower_trees` with what the typer left `waiting`.
@@ -245,9 +260,14 @@ pub fn lower_trees_after_prep<R>(
     let rules = file_match_type_rules(cfgs);
     let outer = std::mem::replace(&mut u.modes.match_type_rules, rules);
     let outer_view = u.set_view(tasty::SymbolView::Lowering);
-    let lowered = definitions(u).and_then(|mut defs| {
-        let lower = Lower::new((u, &mut defs), tpd, (names, fresh), sources);
-        lower_with_rules(lower, warnings, (root, waiting), cfgs, (backend, generate))
+    let prepared = match waiting.prepared {
+        Some(prepared) => Ok(prepared),
+        None => definitions(u).map(|definitions| Prepared { definitions, export_diags: None }),
+    };
+    let lowered = prepared.and_then(|mut prepared| {
+        let mut lower = Lower::new((u, &mut prepared.definitions), tpd, (names, fresh), sources);
+        lower.js.export_diags = prepared.export_diags;
+        lower_with_rules(lower, warnings, (root, waiting.refusal), cfgs, (backend, generate))
     });
     u.set_view(outer_view);
     u.modes.match_type_rules = outer;
@@ -273,11 +293,10 @@ fn definitions(u: &mut Universe) -> Result<Definitions> {
 fn lower_with_rules<R>(
     mut l: Lower,
     warnings: &mut Diagnostics,
-    (root, waiting): (TNodeId, Waiting),
+    (root, late): (TNodeId, Option<(Span, String)>),
     cfgs: &[Config],
     (backend, generate): (Backend, impl FnOnce(&mut Lower, TNodeId) -> Result<R>),
 ) -> Result<R> {
-    l.js.export_diags = waiting.export_diags;
     l.options = unit_options::UnitOptions::of(cfgs);
     l.backend = backend.phases();
     let starts: Vec<_> = l.sources.files().iter().skip(1).map(|&(base, _)| base).collect();
@@ -286,9 +305,8 @@ fn lower_with_rules<R>(
         Backend::Js => phases::prep_js_interop::check(&mut l, root),
         _ => Ok(()),
     };
-    let late = waiting
-        .refusal
-        .map_or(Ok(()), |(at, what)| Err(Unsupported { by_typer: true, ..Unsupported::new(at, what) }));
+    let late =
+        late.map_or(Ok(()), |(at, what)| Err(Unsupported { by_typer: true, ..Unsupported::new(at, what) }));
     let out = prep
         .and(late)
         .and_then(|()| codegen::annotations::check_annotations(&mut l, root))
@@ -325,29 +343,31 @@ pub fn typer_units() -> typer::Units {
 
 /// Adds the synthetic members of the classes of typed unit `root` (dotty's `SyntheticMembers` as
 /// PostTyper runs it), on Scala.js then the exporters of `PrepJSInterop`, which runs before
-/// pickling, with the diagnostics of their exports.
+/// pickling; returns a `Prepared`.
 fn synthetic_members(
     lent: Lent<'_>,
     root: TNodeId,
     files: &typer::SourceFiles,
-) -> std::result::Result<Option<Diagnostics>, (Span, String)> {
+) -> std::result::Result<Option<typer::ForLowering>, (Span, String)> {
     let (u, tpd, names, fresh) = lent;
     let sources = Sources::new(files.sources.iter().map(|(f, _)| f)).map_err(|what| (Span::NONE, what))?;
-    definitions(u)
-        .and_then(|mut defs| {
-            let mut l = Lower::new((u, &mut defs), tpd, (names, fresh), sources);
-            l.before_inlining = true;
-            l.options.capture_checked = unit_options::capture_checked(&files.cfgs);
-            l.record_files(root, &files.starts);
-            phases::synthetic::add_all(&mut l, root)?;
-            if !l.u.modes.scala_js {
-                return Ok(None);
-            }
+    let prepare = || {
+        let mut definitions = definitions(u)?;
+        let mut l = Lower::new((u, &mut definitions), tpd, (names, fresh), sources);
+        l.before_inlining = true;
+        l.options.capture_checked = unit_options::capture_checked(&files.cfgs);
+        l.record_files(root, &files.starts);
+        phases::synthetic::add_all(&mut l, root)?;
+        let mut export_diags = None;
+        if l.u.modes.scala_js {
             l.warnings = Diagnostics::default();
             phases::prep_js_interop::add_exporters(&mut l, root)?;
-            Ok(Some(std::mem::take(&mut l.warnings)))
-        })
-        .map_err(|e| (e.at, e.what))
+            export_diags = Some(std::mem::take(&mut l.warnings));
+        }
+        Ok(Prepared { definitions, export_diags })
+    };
+    let prepared: Result<Prepared> = prepare();
+    prepared.map(|p| Some(Box::new(p) as typer::ForLowering)).map_err(|e| (e.at, e.what))
 }
 
 impl<'a> Lower<'a> {
