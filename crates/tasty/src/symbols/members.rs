@@ -32,11 +32,10 @@ impl Universe {
                 found
             }
             Type::Or(..) => {
-                let mut classes = Vec::new();
-                match self.union_classes(t, &mut classes, steps) {
-                    true => self.common_member(&classes, name),
-                    false => Vec::new(),
-                }
+                let common = self.base_classes(t).into_iter();
+                let mut found =
+                    common.map(|c| self.member_where(c, name, |u, m| !u.symbol(m).flags.has(PRIVATE)));
+                found.find(|members| !members.is_empty()).unwrap_or_default()
             }
             Type::Refined(p, ..) | Type::Annotated(p, _) | Type::Flexible(p) | Type::Rec(_, p) => {
                 self.member_of_type_within(p, name, steps)
@@ -83,42 +82,5 @@ impl Universe {
         }
         let info = self.info(s);
         self.bounds(info).map(|(_, hi)| hi)
-    }
-
-    /// Adds the class of each part of union `t` to `classes`; `false` if a part has none.
-    fn union_classes(&mut self, t: TypeId, classes: &mut Vec<SymbolId>, steps: u32) -> bool {
-        let Some(steps) = steps.checked_sub(1) else { return false };
-        match *self.ty(t) {
-            Type::Or(a, b, _) => {
-                self.union_classes(a, classes, steps) && self.union_classes(b, classes, steps)
-            }
-            Type::And(a, _)
-            | Type::Refined(a, ..)
-            | Type::Annotated(a, _)
-            | Type::Flexible(a)
-            | Type::Rec(_, a) => self.union_classes(a, classes, steps),
-            _ => match self.class_symbol(t) {
-                Some(c) => {
-                    classes.push(c);
-                    true
-                }
-                None => self.bound_of(t).is_some_and(|u| self.union_classes(u, classes, steps)),
-            },
-        }
-    }
-
-    /// The members named `name` of the first base class common to `classes` that declares any.
-    fn common_member(&mut self, classes: &[SymbolId], name: NameId) -> Vec<SymbolId> {
-        let Some(&first) = classes.first() else { return Vec::new() };
-        for base in self.linearization(first) {
-            if !classes.iter().all(|&c| self.derives_from(c, base)) {
-                continue;
-            }
-            let found = self.member_where(base, name, |u, m| !u.symbol(m).flags.has(PRIVATE));
-            if !found.is_empty() {
-                return found;
-            }
-        }
-        Vec::new()
     }
 }

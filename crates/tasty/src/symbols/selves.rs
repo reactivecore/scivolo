@@ -40,7 +40,10 @@ impl Universe {
             _ => t,
         };
         match *self.ty(t) {
-            Type::Refined(parent, ..) | Type::Rec(_, parent) => {
+            Type::Refined(parent, ..)
+            | Type::Rec(_, parent)
+            | Type::Annotated(parent, _)
+            | Type::Flexible(parent) => {
                 return self.base_classes_within(parent, steps);
             }
             Type::And(l, r) | Type::Or(l, r, _) => {
