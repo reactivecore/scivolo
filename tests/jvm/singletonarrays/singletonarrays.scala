@@ -16,4 +16,5 @@ object singletonarrays:
     println(first(five, mk(five)))
     println(wild[Int](Array("a")))
     for name <- List("bounded", "first", "mk", "wild") do
-      println(getClass.getDeclaredMethods.find(_.getName == name).get)
+      val m = getClass.getDeclaredMethods.find(_.getName == name).get
+      println(m.getParameterTypes.map(_.getSimpleName).mkString(name + "(", ", ", "): ") + m.getReturnType.getSimpleName)

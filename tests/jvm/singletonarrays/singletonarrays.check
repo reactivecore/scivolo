@@ -1,7 +1,7 @@
 1
 5
 1
-public int singletonarrays$.bounded(java.lang.String[])
-public java.lang.Object singletonarrays$.first(java.lang.Object,java.lang.Object)
-public java.lang.Object singletonarrays$.mk(java.lang.Object,scala.reflect.ClassTag)
-public int singletonarrays$.wild(java.lang.String[])
+bounded(String[]): int
+first(Object, Object): Object
+mk(Object, ClassTag): Object
+wild(String[]): int
