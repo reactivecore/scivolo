@@ -6,6 +6,7 @@
 //! own accessors come first, then those `Mixin` added, in its order.
 
 use super::accessor_names::setter_getter_name;
+use super::adapt::adapt;
 use super::getters::{is_const_final, is_param_accessor, is_setter};
 use super::literals::is_wildcard;
 use super::trait_fields::implemented_by;
@@ -154,8 +155,8 @@ fn getter(l: &mut Lower, class: SymbolId, stat: TNodeId, getter: SymbolId) -> Op
     field.map(|(_, def)| def)
 }
 
-/// The name of the field of `getter`: its run-time name in a class file, where fields of one name
-/// differ in their types, else its own, as NIR and Scala.js IR tell fields apart by name only.
+/// The name of the field of `getter`: in a class file its run-time name, which another field of
+/// another type may have; in NIR and Scala.js IR its own, which no other field of the class has.
 fn field_name(l: &Lower, getter: SymbolId) -> String {
     let s = l.u.symbol(getter);
     match l.backend {
@@ -191,8 +192,9 @@ pub fn bottom(l: &mut Lower, getter: SymbolId) -> Option<Erased> {
     matches!(erased, Erased::Unit | Erased::Null | Erased::Nothing).then_some(erased)
 }
 
-/// Makes setter definition `stat` store its argument in the field of its getter `getter`, if there
-/// is one and it is not a class parameter's `val`; else its body stays `()`. A `val`'s field
+/// Makes setter definition `stat` store its argument, cast or unboxed to the field's type, in the
+/// field of its getter `getter`, if there is one and it is not a class parameter's `val`; else its
+/// body stays `()`. A `val`'s field
 /// becomes mutable, and `fence` true (dotty's `classesThatNeedReleaseFence`).
 fn setter(l: &mut Lower, stat: TNodeId, getter: Option<SymbolId>, fence: &mut bool) {
     let Tree::DefDef { name, paramss, tpt, rhs } = *l.tpd.tree(stat) else { unreachable!("a setter") };
@@ -223,6 +225,9 @@ fn setter(l: &mut Lower, stat: TNodeId, getter: Option<SymbolId>, fence: &mut bo
             let param = l.tpd.sym(param_tree).expect("a setter's parameter");
             let lhs = l.field_ref(field, span);
             let value = l.ident(param, span);
+            let field_info = l.u.info(field);
+            let field_type = l.u.erase(field_info);
+            let value = adapt(l, value, &field_type);
             let unit = l.u.intern_type(tasty::Type::Constant(tasty::tags::UNITconst, 0));
             l.tpd.node(Tree::Assign { lhs, rhs: value }, span, Some(unit), None)
         }

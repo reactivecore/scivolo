@@ -1753,3 +1753,6 @@ the release binaries, run from the repository root:
 
     - **Expected**: `3`, `3`, `(3,2)`, as the JVM and the VM print.
     - **Observed**: `2`, `2`, `(1,3)`.
+    - The same lookup crashes the compiler (`Failure to disambiguate overloaded reference`) on
+      `import scala.annotation.targetName; class C { @targetName("b") var y = 1; var b = "s" }`;
+      expected: it compiles, as with `val`s.

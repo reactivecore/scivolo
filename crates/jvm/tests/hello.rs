@@ -750,6 +750,25 @@ fn variables_with_target_names_are_assigned() {
     runs_on_the_jvm("targetnamevars", "Targetnamevars");
 }
 
+/// The values of a trait beside methods of their names, a handwritten `x_=` among them, and
+/// overridden by values of narrower types (#936).
+#[test]
+fn trait_values_beside_overloads_and_narrower_ones_are_initialized() {
+    runs_on_the_jvm("traitvalues", "Traitvalues");
+}
+
+/// The trait setter of a value named as another of the class at run time is refused, as by dotty
+/// ("Failure to disambiguate overloaded reference"), else it stored in the field of the other.
+#[test]
+fn trait_setters_of_one_of_two_values_with_one_run_time_name_are_refused() {
+    let text = "import scala.annotation.targetName\ntrait T1 { @targetName(\"b\") val y: Int = 1 }\n\
+                trait T2 { val b: String = \"s\" }\nclass C extends T1, T2\n";
+    let sources = written("onesettername-src", &[("C.scala", text)]);
+    let (_, compiled) = compile("onesettername", &sources[0]);
+    let errors = String::from_utf8_lossy(&compiled.stderr);
+    assert!(!compiled.status.success() && errors.contains("a trait's value named b as another"), "{errors}");
+}
+
 /// A class mixing in a trait compiled before gets the trait setters of its values with a
 /// `@targetName`, variables included, which the trait's initializer calls (#936).
 #[test]

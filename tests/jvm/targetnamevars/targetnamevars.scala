@@ -16,6 +16,9 @@ class Plain:
   private[this] var b = "field b"
   def own: String = b
 
+class OneNameValues { @targetName("b") val y = 1; val b = "s" }
+class OneNameVariables { @targetName("b") var y = 1; var b = "s" }
+
 trait Abstract:
   @targetName("b") var y: Int
   def up(): Unit = y += 1
@@ -66,6 +69,12 @@ class Swapped extends Swapped1, Swapped2
   val plain = Plain()
   plain.y = 3
   println((plain.y, plain.own))
+
+  val values = OneNameValues()
+  val variables = OneNameVariables()
+  variables.y = 5
+  variables.b = "t"
+  println((values.y, values.b, variables.y, variables.b))
 
   for a <- List[Abstract](Implemented(), Inherited()) do
     a.up()
