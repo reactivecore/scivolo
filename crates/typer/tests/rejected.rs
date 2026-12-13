@@ -353,6 +353,16 @@ fn types_the_typer_does_not_evaluate_are_refused() {
     check(&[(mult, "unsupported adaptation dotty may make"), (opaque, "unsupported member not found")], &[]);
 }
 
+/// A mismatch with a match type whose cases apply its alias twice each is decided without expanding
+/// them (dotty's `i19445.scala` of `tests/neg`).
+#[test]
+fn mismatches_with_recursive_match_types() {
+    let text = "trait Foo:\n  case class Bar[A](value: A)\nobject FooBar extends Foo\nobject BarFoo extends Foo\n\
+                object Test:\n  type U[Xs] = Xs match\n    case EmptyTuple => Xs\n    case x *: xs => U[x] *: U[xs]\n    \
+                case BarFoo.Bar[x] => U[x]\n  val x: Int = ??? : U[FooBar.Bar[Int]]\n";
+    check(&[(text, "unsupported match type that may reduce")], &[]);
+}
+
 /// `using` arguments for some parameters only do not select an overloaded alternative (E134), as
 /// those for all, or all without a default, do.
 #[test]
