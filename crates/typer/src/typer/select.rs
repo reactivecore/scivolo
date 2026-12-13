@@ -243,7 +243,7 @@ impl Typer<'_> {
             return error;
         }
         if !converted && !self.is_accessible_from(sym, Some(qual_tpe), ctx) {
-            if self.extension_visible(&text, ctx) {
+            if self.extension_visible(&text, ctx) && !self.extensions_reject(qual, &text, pt, ctx) {
                 return self.extension_or_view_select(id, qual, name, pt, ctx);
             }
             if let Some(dynamic) = self.try_dynamic_inaccessible(id, qual, name, pt, ctx) {

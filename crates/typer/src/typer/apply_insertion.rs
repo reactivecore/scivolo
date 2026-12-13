@@ -153,17 +153,17 @@ impl Typer<'_> {
         self.tpd.span(t)
     }
 
-    /// `f.apply` as a call of an extension method `apply` in scope or in the implicit scope of
-    /// `f`'s type, or of the `apply` of `f` converted by an implicit view, if there is one; an
-    /// error tree if the view search is refused.
+    /// `f.apply` as a call of an extension method `apply` in scope that takes `f` or in the
+    /// implicit scope of `f`'s type, or of the `apply` of `f` converted by an implicit view, as
+    /// `"abc"(1)`, if there is one; an error tree if the view search is refused.
     fn extension_apply(&mut self, f: TNodeId, pt: Pt, ctx: Ctx) -> Option<TNodeId> {
         let name = TName { name: self.name(nme::APPLY), is_type: false };
         let span = self.tpd.span(f);
         let qualifier = self.spliced(f);
         let id = self.ast.node(Tree::Select { qualifier, name });
         self.ast.with_span(id, Span::synthetic(span.start(), span.end()));
-        if self.extension_visible(nme::APPLY, ctx) {
-            return Some(self.extension_select(id, f, name, pt, ctx));
+        if self.extension_visible(nme::APPLY, ctx) && !self.extensions_reject(f, nme::APPLY, pt, ctx) {
+            return Some(self.extension_or_view_select(id, f, name, pt, ctx));
         }
         let trial = Trial::start(self);
         match self.viewed(f, Goal::Member(nme::APPLY), ctx) {

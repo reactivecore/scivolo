@@ -29,7 +29,7 @@ Ni26intrinsics	type errors		imports scala.scalanative; dotty rejects it (E008)
 Ni26links	type errors		imports scala.scalanative; dotty rejects it (E008)
 Ni26linktime	type errors		imports scala.scalanative; dotty rejects it (E008)
 Ni26services	link failed as dotty		
-Ni26stackalloc	type errorsimports scala.scalanative; dotty rejects it (E008)
+Ni26stackalloc	type errors		imports scala.scalanative; dotty rejects it (E008)
 Ni26struct	type errors		imports scala.scalanative; dotty rejects it (E008)
 Nj26members	passed		
 Nj26wildcards	passed		
@@ -290,7 +290,7 @@ projectionthis	passed
 protectedaccess	passed		
 protectedpackages	passed		
 protectedpaths	passed		
-ptrassign	type errorsimports scala.scalanative; dotty rejects it (E008)
+ptrassign	type errors		imports scala.scalanative; dotty rejects it (E008)
 qualifiedaccess	passed		
 quotecaptures	passed		
 quotecaptures2	passed		

@@ -306,6 +306,7 @@ mod tupling_maps;
 mod type_applications;
 pub(crate) mod type_apply;
 mod type_arg_bounds;
+mod type_arg_instantiation;
 mod type_args;
 mod type_args_determinable;
 mod type_arity;

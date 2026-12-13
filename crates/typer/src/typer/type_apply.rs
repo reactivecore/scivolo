@@ -2,16 +2,14 @@
 //   compiler/src/dotty/tools/dotc/typer/Applications.scala
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Type applications: explicit `f[T]` (dotty's `typedTypeApply`), the arguments outside their
-//! bounds recorded for the check after typing, and instantiation, bounds checked or added to the
-//! constraint.
+//! bounds recorded for the check after typing, and the substitution of type parameters.
 
 use super::protos::PolyProto;
-use super::type_arg_bounds::Violation;
 use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{List, NodeId};
-use tasty::{ANY, Binder, NameId, SymbolId, Type, TypeId, TypeVars};
+use tasty::{Binder, NameId, SymbolId, Type, TypeId};
 
 /// The context of the type arguments of method `fun_name` applied in `ctx`.
 fn type_arg_ctx(fun_name: Option<&str>, ctx: Ctx) -> Ctx {
@@ -106,115 +104,6 @@ impl Typer<'_> {
             }
         }
         self.error_tree(self.ast.span(id))
-    }
-
-    /// The type of polymorphic `f` applied to `args`, which must be within the bounds of its
-    /// type parameters, or constrained to be if they are type variables; the `Object` bound of a
-    /// Java member's type parameter admits any type (dotty's `FromJavaObject`).
-    pub fn instantiated(&mut self, f: TNodeId, args: &[TypeId]) -> Result<TypeId, Refusal> {
-        self.instantiated_with(f, args, false)
-    }
-
-    /// `instantiated`, without the kind check of those of `args` that are fresh type variables.
-    pub fn instantiated_with(&mut self, f: TNodeId, args: &[TypeId], fresh: bool) -> Result<TypeId, Refusal> {
-        self.instantiation(f, args, fresh, None)
-    }
-
-    /// `instantiated_with`, collecting the arguments outside their bounds into `outside` if
-    /// given instead of refusing.
-    pub fn instantiation(
-        &mut self,
-        f: TNodeId,
-        args: &[TypeId],
-        fresh: bool,
-        mut outside: Option<&mut Vec<Violation>>,
-    ) -> Result<TypeId, Refusal> {
-        let fun_tpe = self.tpd.tpe(f);
-        let info = self.method_info(fun_tpe).unwrap_or(fun_tpe);
-        let Some(poly) = self.u.poly(info) else {
-            return Err(Refusal::gap("type application of a non-polymorphic method"));
-        };
-        let (binder, result, params) = (poly.binder, poly.result, poly.params.to_vec());
-        if args.len() != params.len() {
-            return Err(Refusal::gap("wrong number of type arguments"));
-        }
-        let names: Vec<NameId> = params.iter().map(|&(n, _)| n).collect();
-        let method = self.tpd.sym(self.tpd.meth_part(f));
-        let of_java = method.is_some_and(|m| self.is_java_member(m));
-        let class_params = self.java_class_params(method.filter(|_| of_java));
-        for (i, (&(_, bounds), &arg)) in params.iter().zip(args).enumerate() {
-            let bounds = self.instantiate_poly(bounds, binder, &names, args, method);
-            let (lo, hi, arity) = self.bounds_of(bounds);
-            let unbounded = class_params.get(i).is_some_and(|&p| self.is_unbounded(p));
-            let lo = lo.filter(|_| !unbounded);
-            let java_object = unbounded || of_java && self.u.class_symbol(hi) == Some(self.u.defn().object);
-            let object_bounded = java_object || of_java && self.is_exactly_any(hi);
-            let hi = if java_object { ANY } else { hi };
-            let var = self.u.var(arg).filter(|_| fresh);
-            if var.is_some() {
-                self.constraint.declare(self.u, arg, lo.unwrap_or(tasty::NOTHING), hi);
-                if object_bounded {
-                    self.constraint.declare_java_object_bounded(self.u, arg);
-                }
-            }
-            let any_kind = self.u.class_symbol(hi) == Some(self.u.defn().any_kind);
-            if var.is_none() && !any_kind && !self.is_nothing_arg(arg) {
-                let of_any_kind = self.u.class_symbol(arg) == Some(self.u.defn().any_kind);
-                let wrong = self.type_arity(arg) != arity;
-                match outside.as_deref_mut() {
-                    Some(outside) if wrong || of_any_kind => {
-                        let upper = (arity > 0).then_some(hi);
-                        outside.push(Violation { index: i, upper, lower: None, wrong_kind: true });
-                        continue;
-                    }
-                    None if wrong => return Err(Refusal::gap("type argument of another kind")),
-                    _ => {}
-                }
-            }
-            let within = |t: &mut Self, a: TypeId, b: TypeId| {
-                let outer = t.u.set_checks_bounds_or_self_type(var.is_none());
-                let conforms = t.conforms(a, b);
-                t.u.set_checks_bounds_or_self_type(outer);
-                conforms
-            };
-            let upper = match var {
-                _ if java_object => true,
-                Some(v)
-                    if (self.u.dealias(hi) != hi
-                        || hi != ANY && self.u.class_symbol(hi) == Some(self.u.defn().any))
-                        && self.open_vars(hi).is_empty() =>
-                {
-                    self.constraint.add_upper(self.u, v, hi)
-                }
-                _ => within(self, arg, hi),
-            };
-            let pure_free = if outside.is_some() { self.without_pure(hi) } else { Some(hi) };
-            let upper = upper || pure_free.is_none_or(|h| h != hi && within(self, arg, h));
-            let lower = |t: &mut Self, lo: TypeId| match (var, t.u.var(lo)) {
-                (Some(v), Some(w)) if !args.contains(&lo) && t.constraint.is_pending(w) => {
-                    t.constraint.add_declared_lower_var(t.u, v, w)
-                }
-                (Some(v), _) if t.u.dealias(lo) != lo && t.open_vars(lo).is_empty() => {
-                    t.constraint.add_lower(t.u, v, lo)
-                }
-                _ => within(t, lo, arg),
-            };
-            let below = (upper || outside.is_some()) && lo.is_some_and(|lo| !lower(self, lo));
-            if !upper || below {
-                let Some(outside) = outside.as_deref_mut() else {
-                    return Err(super::implicits::OUTSIDE_BOUNDS);
-                };
-                outside.push(Violation {
-                    index: i,
-                    upper: (!upper).then(|| pure_free.unwrap_or(hi)),
-                    lower: lo.filter(|_| below),
-                    wrong_kind: false,
-                });
-            }
-        }
-        let instantiated = self.instantiate_poly(result, binder, &names, args, method);
-        let instantiated = self.with_false_deps_dealiased(instantiated, method);
-        Ok(if fresh { instantiated } else { self.with_case_fields(instantiated) })
     }
 
     /// `t` with the type parameters of binder `binder`, named `names`, and the type parameter

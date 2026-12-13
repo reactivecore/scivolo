@@ -295,6 +295,45 @@ fn applications_of_values() {
     );
 }
 
+/// An extension method `apply` in scope that does not take the applied value leaves it to a view,
+/// an extension method in its implicit scope or `applyDynamic`.
+#[test]
+fn applications_beside_an_unrelated_extension_apply() {
+    let unrelated = "import scala.language.dynamics\nclass N(val k: Int)\n\
+         extension (n: N) def apply(m: Int): Int = n.k + m\n";
+    let accepted = [
+        "class J\ngiven Conversion[J, Int => Int] = _ => _ + 1\nval j = new J\nval a = j(3)\n",
+        "val a: Char = \"abc\"(1)\nval b = new N(1)(2)\n",
+        "class O(val s: String)\nobject O { extension (o: O) def apply(i: Int): Int = i }\nval a = (new O(\"a\"))(1)\n",
+        "class D extends Dynamic { def applyDynamic(n: String)(a: Int*): Int = a.sum }\nval a = (new D)(1, 2)\n",
+    ]
+    .map(|text| format!("{unrelated}{text}"));
+    check(&[], &accepted.each_ref().map(String::as_str));
+    check_codes(&[(
+        "class N\nclass J\nextension (n: N) def apply(m: Int): Int = m\nval a = (new N)(\"a\")\n",
+        &[(7, "\"a\"")],
+    )]);
+}
+
+/// An extension method in scope named as an inaccessible member, but not taking its qualifier,
+/// leaves the selection to `selectDynamic` or a view, else it is E173.
+#[test]
+fn inaccessible_members_beside_an_unrelated_extension() {
+    let unrelated = "import scala.language.dynamics\nclass N\nextension (n: N) def m: Int = 1\n";
+    let accepted = [
+        "class D extends Dynamic { private val m = 1; def selectDynamic(s: String): String = s }\n\
+         val a: String = (new D).m\nval b = (new D).m\n",
+        "class P { private val m = 1 }\nclass Q { def m: String = \"\" }\n\
+         given Conversion[P, Q] = _ => new Q\nval a = (new P).m\nval b: String = (new P).m\n",
+    ]
+    .map(|text| format!("{unrelated}{text}"));
+    check(&[], &accepted.each_ref().map(String::as_str));
+    check_codes(&[(
+        "class N\nclass P { private val m = 1 }\nextension (n: N) def m: Int = 1\nval a = (new P).m\n",
+        &[(173, "m\n")],
+    )]);
+}
+
 /// Each error of a method body is reported where it is found, as dotty reports E171 at 4:5 and
 /// 5:5 for both calls `f()`, not only the first.
 #[test]

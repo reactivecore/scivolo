@@ -121,10 +121,10 @@ impl Typer<'_> {
         }
     }
 
-    /// Whether a visible extension method or an implicit conversion may supply member `name` of
-    /// `qual`.
+    /// Whether a visible extension method that takes `qual` or an implicit conversion may supply
+    /// member `name` of `qual`.
     fn supplied_otherwise(&mut self, qual: TNodeId, name: &str, ctx: Ctx) -> Result<bool, Refusal> {
-        if self.extension_visible(name, ctx) {
+        if self.extension_visible(name, ctx) && !self.extensions_reject(qual, name, Pt::Any, ctx) {
             return Ok(true);
         }
         let before = self.constraint.attempt();
