@@ -4,6 +4,7 @@
 //! method and a `Closure` of it in a block, its parameter types from the declarations or the
 //! expected function or single abstract method type.
 
+use super::unknown_params::UNTYPED_PARAM;
 use super::{Pt, Typer, Widen};
 use crate::ctx::{Ctx, Level};
 use crate::tpd::TNodeId;
@@ -85,6 +86,9 @@ impl Typer<'_> {
             };
             let tpt = match self.closure_param_tpt((p, tpt), (formal(i), pt), callee_type, ctx) {
                 Ok(Some(tpt)) => tpt,
+                Ok(None) if callee.is_none() && self.may_infer_from_callee(&params, body) => {
+                    return self.unsupported(p, UNTYPED_PARAM);
+                }
                 Ok(None) => {
                     missing = true;
                     self.missing_param_type(p, pt)

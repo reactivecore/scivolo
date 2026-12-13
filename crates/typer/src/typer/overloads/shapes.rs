@@ -126,6 +126,15 @@ pub fn unknown_param_function(t: &Typer, arg: NodeId) -> Option<NodeId> {
     }
 }
 
+/// Tells whether `arg` is a block of statements before a function value or case lambda with a
+/// parameter without a type, as `{ val n = 1; x => x + n }`.
+pub fn is_unknown_param_block(t: &Typer, mut arg: NodeId) -> bool {
+    while let Tree::Block { expr: Some(e), .. } = *t.ast.tree(arg) {
+        arg = e;
+    }
+    unknown_param_function(t, arg).is_some()
+}
+
 /// Finds the expression of block `arg` of no statements.
 fn unblocked(ast: &Ast, arg: NodeId) -> Option<NodeId> {
     match *ast.tree(arg) {

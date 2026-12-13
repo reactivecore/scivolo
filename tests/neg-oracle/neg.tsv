@@ -407,7 +407,7 @@ i11614.scala	passed
 i11616	passed			
 i11637.scala	passed			
 i1169.scala	passed			
-i11694.scala	passed			
+i11694.scala	refused	the typer does not support function parameter without a type	typer	gap
 i11719.scala	passed			
 i11719a.scala	refused	the typer does not support name clash between inherited members	typer	gap
 i11761.scala	missing errors	i11761.scala:4		
@@ -559,7 +559,7 @@ i14966a.scala	passed
 i14983.co-contra.scala	passed			
 i14983.contra.scala	passed			
 i14983.scala	passed			
-i15000.scala	missing errors	i15000.scala:20		
+i15000.scala	passed
 i1501.scala	passed			
 i1501a.scala	passed			
 i1503.scala	passed			
@@ -770,7 +770,7 @@ i19248	refused	the typer does not support a class and its companion object in di
 i19320.scala	passed			
 i19328.scala	passed			
 i19328conversion.scala	passed			
-i19334.scala	passed			
+i19334.scala	refused	the typer does not support function parameter without a type	typer	gap
 i19364.scala	passed			
 i19372.scala	missing errors	i19372.scala:30		
 i19402.scala	passed			

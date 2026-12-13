@@ -6,10 +6,11 @@
 //! `pretypeArgs`, `FunProto.typedArgs`).
 
 use super::poly_instances::typed_unmapped;
-use super::shapes::{closure_kind, formal_at, unblocked_all, unknown_param_function};
+use super::shapes::{closure_kind, formal_at, is_unknown_param_block, unblocked_all, unknown_param_function};
 use super::{Member, Resolution};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
+use crate::typer::unknown_params::UNTYPED_PARAM;
 use crate::typer::{Pt, Refusal, Typer};
 use syntax::ast::{NodeId, Tree};
 use tasty::{ANY, NOTHING, Type, TypeId};
@@ -95,6 +96,9 @@ impl Resolution {
                 }
                 (None, inner) => {
                     let arg = inner.unwrap_or_else(|| unblocked_all(t.ast, a));
+                    if is_unknown_param_block(t, arg) {
+                        return Err(UNTYPED_PARAM);
+                    }
                     Some(typed_unmapped(t, arg, Pt::Any, ctx))
                 }
             });

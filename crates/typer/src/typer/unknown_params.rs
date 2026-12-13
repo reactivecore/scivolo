@@ -4,9 +4,12 @@
 //! Function value parameters without a type that dotty cannot infer either, reported as
 //! `AnonymousFunctionMissingParamType` (dotty's `typedFunctionValue`, `inferredFromTarget`).
 
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::tpd::TNodeId;
 use syntax::ast::{NodeId, Tree};
+
+/// The refusal of a function parameter without a type that dotty may infer.
+pub const UNTYPED_PARAM: Refusal = Refusal::gap("function parameter without a type");
 
 impl Typer<'_> {
     /// Whether `p` is a parameter without a type.
@@ -55,7 +58,7 @@ impl Typer<'_> {
 
     /// Whether `body` applies a callee to arguments among which every parameter is (dotty's
     /// `calleeType` may then give their types).
-    fn may_infer_from_callee(&self, params: &[NodeId], body: NodeId) -> bool {
+    pub fn may_infer_from_callee(&self, params: &[NodeId], body: NodeId) -> bool {
         if self.splices.contains_key(&body) {
             return true;
         }
