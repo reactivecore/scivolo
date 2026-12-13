@@ -8,7 +8,7 @@ use crate::types::{Type, TypeId};
 impl Cmp<'_> {
     /// Determines whether `a` has a member that conforms to the last refinement of `refined`: a
     /// refinement of `a` itself, else a member of its class under its own target name. A `def` or
-    /// `var` does not conform to `{ val x: T }`, a `val`, `var` or `def x()` does to `{ def x: T }`.
+    /// `var` does not conform to `{ val x: T }` unless `T` is `Any`, a `val`, `var` or `def x()` does to `{ def x: T }`.
     /// A method only the refinement declares must have its erased parameter types, except in
     /// bounds and self types (dotty's `hasMatchingMember`).
     pub fn has_matching_member(&mut self, a: TypeId, refined: TypeId) -> bool {
@@ -148,7 +148,10 @@ impl Cmp<'_> {
             }
             (Type::Method { .. } | Type::Poly { .. }, _) => false,
             (Type::ByName(have), Type::ByName(want)) => self.recur_fresh(have, want),
-            (Type::ByName(_), _) => false,
+            (Type::ByName(_), _) => {
+                let want = self.u.dealias(want);
+                self.u.is_any(want)
+            }
             (_, Type::ByName(want)) => self.recur_fresh(have, want),
             _ => self.recur_fresh(have, want),
         }

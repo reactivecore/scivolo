@@ -5,6 +5,7 @@
 
 use super::super::super::extension_calls::extension_ctx;
 use super::super::super::idents::Found;
+use super::super::super::refined_self_names::REFINED_SELF;
 use super::super::super::{Pt, Refusal, Typer};
 use super::{Goal, Viewed};
 use crate::ctx::Ctx;
@@ -20,10 +21,14 @@ impl Typer<'_> {
     /// variables constrained first by the result conforming to `pt`, and no implicit view converts
     /// it to one, or a `using` clause before the receiver, or right after it unless `pt` passes
     /// it explicitly (`s.value(using st)`), finds no argument. Under `pt` `Shown`, `extension [T](s: Setting[T]) def value: T` rejects
-    /// `Setting[Int]`, as dotty's `extMethodApply` fails for `value[Shown](settings.max)`.
+    /// `Setting[Int]`, as dotty's `extMethodApply` fails for `value[Shown](settings.max)`. A member
+    /// of a refined self type that takes no argument hides them and rejects `qual`.
     pub fn extensions_reject(&mut self, qual: TNodeId, name: &str, pt: Pt, ctx: Ctx) -> bool {
-        let Ok(Some(found)) = self.find_ref(name, false, extension_ctx(ctx)) else { return false };
-        self.receivers_reject(qual, found, pt, ctx)
+        match self.find_ref(name, false, extension_ctx(ctx)) {
+            Ok(Some(found)) => self.receivers_reject(qual, found, pt, ctx),
+            Err(REFINED_SELF) => self.refined_self_takes_no_argument(name, ctx),
+            _ => false,
+        }
     }
 
     /// Tells whether none of the extension methods `found` takes `qual` as its receiver under

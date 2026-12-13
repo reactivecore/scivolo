@@ -88,7 +88,7 @@ impl Typer<'_> {
                     let Some(found) = self.defined(l, name, ctx).and_then(|f| self.qualifying(f, l, ctx))
                     else {
                         self.check_no_cb_companion(l, name, ctx)?;
-                        self.check_no_refined_self(l, name, prev.as_ref(), ctx)?;
+                        self.check_no_refined_self(l, name, prev.as_ref())?;
                         if let Level::Members(owner) = *self.levels.get(l)
                             && !name.is_type
                         {

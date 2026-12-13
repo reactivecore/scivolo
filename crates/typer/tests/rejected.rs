@@ -4425,6 +4425,24 @@ fn objects_and_anonymous_classes_not_conforming_to_a_refined_parent_self_type_ar
     assert_eq!(first.offset, rejected[0].find("O extends").map(|at| at as u32));
 }
 
+/// dotty calls `S.this.extra(3)`, and rejects `3.extra` if `extra` takes no argument.
+#[test]
+fn a_member_of_a_refined_self_type_hides_outer_extension_methods() {
+    let lib = "import scala.reflect.Selectable.reflectiveSelectable\ntrait Env\n\
+               extension (i: Int) def extra: Int = i + 1000\n";
+    let refused = [
+        "trait S { self: Env { def extra(i: Int): Int } => def x = 3.extra }\n",
+        "trait S { self: Env { def extra: Int => Int } => def x = 3.extra }\n",
+        "trait S { self: Env { def extra: Int } => def x = 3.extra }\n",
+    ];
+    for text in refused.map(|t| format!("{lib}{t}")) {
+        if universe().is_some() {
+            assert!(outcome(&text).is_err(), "{text}");
+        }
+    }
+    check(&[], &[&format!("{lib}trait S {{ self: Env {{ def other: Int }} => def x = 3.extra + other }}\n")]);
+}
+
 #[test]
 fn simple_names_of_a_refined_self_type_need_a_selectable() {
     let text = "trait Env\ntrait S8 { self: Env { def extra: Int } => def r = extra }\n";

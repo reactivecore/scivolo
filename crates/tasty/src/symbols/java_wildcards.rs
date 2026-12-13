@@ -68,7 +68,8 @@ impl Universe {
         })
     }
 
-    fn is_any(&mut self, t: TypeId) -> bool {
+    /// Whether `t` refers to `scala.Any`, by no alias.
+    pub fn is_any(&mut self, t: TypeId) -> bool {
         let any = self.defn().any;
         t == ANY || self.referenced(t) == Some(any)
     }

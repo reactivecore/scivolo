@@ -36,6 +36,27 @@ trait Importing { self: Env { def extra: Int } =>
 }
 object Imported extends Env, Importing { type Q = Int; def extra: Int = 2 }
 
+object ShadowingInherited:
+  def extra: Int = 99
+  trait Inner { self: AnyRef { def extra: Int } => def r: Int = extra }
+  class Impl extends HasExtra, Inner
+
+object ShadowingTypes:
+  type P = String
+  trait Inner { self: Env { type P = Int } =>
+    class In { def next(x: P): P = x + 1 }
+    def r(x: Any): Any = x match { case p: P => new In().next(p); case _ => "other" }
+  }
+  object Impl extends Env, Inner { type Q = Int; type P = Int }
+
+trait AnyVar { self: Env { val v: Any } => def r: Any = v }
+object Var extends Env, AnyVar { type Q = Int; var v = 3 }
+
+class Ps(val i: Int)
+object Ps { extension (p: Ps) def extra: Int = p.i + 1000 }
+trait ImplicitScope { self: Env { def extra: Int } => def r = Ps(3).extra + extra }
+object Scoped extends Env, ImplicitScope { type Q = Int; def extra = 2 }
+
 class Bx[X](val n: Int) { type S = Bx[X]; def s: S = Bx[X](n + 1); override def toString = s"Bx($n)" }
 class Tt(val t: String) { type T = String; def mk: Tt = Tt(t + "!") }
 class Jj { type J = Int; def j: J = 9 }
@@ -66,3 +87,7 @@ object refinedselves:
     println(chained[Bx](Bx(1)))
     println(made[Tt](Tt("t")))
     println(nested(Hj()))
+    println(new ShadowingInherited.Impl().r)
+    println((ShadowingTypes.Impl.r(1), ShadowingTypes.Impl.r("a")))
+    println(Var.r)
+    println(Scoped.r)
