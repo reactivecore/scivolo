@@ -11,7 +11,7 @@ use super::literals::is_wildcard;
 use super::trait_fields::implemented_by;
 use crate::definitions::symbol;
 use crate::symbols::has;
-use crate::{Lower, Result};
+use crate::{Lower, Result, unsupported};
 use names::name_kinds;
 use rustc_hash::FxHashMap;
 use syntax::ast::Span;
@@ -19,28 +19,34 @@ use tasty::tags::{FIELDaccessor, INLINE, LAZY, LOCAL, MUTABLE, PRIVATE};
 use tasty::{Erased, Flags, Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
-/// The getters of a class `Memoize` gave fields, by their names and by their run-time names.
+/// The getters of a class `Memoize` gave fields, by their names and by their run-time names, none
+/// for a run-time name of several.
 #[derive(Default)]
 struct Memoized {
     by_name: FxHashMap<String, SymbolId>,
-    by_run_name: FxHashMap<String, SymbolId>,
+    by_run_name: FxHashMap<String, Option<SymbolId>>,
 }
 
 impl Memoized {
     fn insert(&mut self, l: &Lower, getter: SymbolId) {
         let s = l.u.symbol(getter);
         self.by_name.entry(s.name.clone()).or_insert(getter);
-        self.by_run_name.entry(s.run_name().to_owned()).or_insert(getter);
+        self.by_run_name.entry(s.run_name().to_owned()).and_modify(|g| *g = None).or_insert(Some(getter));
     }
 
-    /// Finds the getter whose field `setter` stores in: that of `y_=` is named `y`, that of trait
-    /// setter `T$_setter_$b_=` is named `b` at run time, as `@targetName("b") val y`.
-    fn getter(&self, setter: &str) -> Option<SymbolId> {
-        let getters = match setter.contains(name_kinds::TRAIT_SETTER_SEPARATOR) {
-            true => &self.by_run_name,
-            false => &self.by_name,
-        };
-        getters.get(setter_getter_name(setter)).copied()
+    /// Finds the getter whose field `setter`, at `span`, stores in: that of `y_=` is named `y`,
+    /// that of trait setter `T$_setter_$b_=` is named `b` at run time, as `@targetName("b") val y`.
+    /// Refuses, as dotty, a trait setter in a class with two such getters, as that of
+    /// `trait T { @targetName("b") val y = 1 }` in `class C extends T { val b = "s" }`.
+    fn getter(&self, setter: &str, span: Span) -> Result<Option<SymbolId>> {
+        let getter = setter_getter_name(setter);
+        if !setter.contains(name_kinds::TRAIT_SETTER_SEPARATOR) {
+            return Ok(self.by_name.get(getter).copied());
+        }
+        match self.by_run_name.get(getter) {
+            Some(None) => unsupported(span, format!("a trait's value named {getter} as another at run time")),
+            found => Ok(found.copied().flatten()),
+        }
     }
 }
 
@@ -63,7 +69,8 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
             let Some(accessor) = accessor.filter(|s| l.mixed_in.contains(s) == mixed) else { continue };
             if is_setter(l, accessor) {
                 l.u.set_deferred(accessor, false);
-                setter(l, stat, accessor, &memoized, &mut fence);
+                let getter = memoized.getter(&l.u.symbol(accessor).name, l.tpd.span(td))?;
+                setter(l, stat, getter, &mut fence);
             } else if !is_const_final(l, accessor)
                 && !has(l.u, accessor, LAZY)
                 && !(has(l.u, accessor, INLINE) && !mixed)
@@ -104,7 +111,7 @@ fn getter(l: &mut Lower, class: SymbolId, stat: TNodeId, getter: SymbolId) -> Op
     let span = l.tpd.span(stat);
     let init = rhs.filter(|&r| !is_wildcard(l, r));
     let field = (bottom.is_none() || !mixed_in && init.is_some()).then(|| {
-        let name_text = l.u.symbol(getter).run_name().to_owned();
+        let name_text = field_name(l, getter);
         let mut flags = Flags::default().with(PRIVATE).with(LOCAL);
         if has(l.u, getter, MUTABLE) {
             flags = flags.with(MUTABLE);
@@ -147,6 +154,16 @@ fn getter(l: &mut Lower, class: SymbolId, stat: TNodeId, getter: SymbolId) -> Op
     field.map(|(_, def)| def)
 }
 
+/// The name of the field of `getter`: its run-time name in a class file, where fields of one name
+/// differ in their types, else its own, as NIR and Scala.js IR tell fields apart by name only.
+fn field_name(l: &Lower, getter: SymbolId) -> String {
+    let s = l.u.symbol(getter);
+    match l.backend {
+        crate::Backend::Jvm => s.run_name().to_owned(),
+        _ => s.name.clone(),
+    }
+}
+
 /// Makes the field of class `class` that the trait setter of JS trait getter `getter` stores in
 /// mutable; whether the class has one, the back end leaving out that of a mixed-in getter.
 fn js_trait_val_field(l: &mut Lower, class: SymbolId, getter: SymbolId) -> bool {
@@ -174,13 +191,12 @@ pub fn bottom(l: &mut Lower, getter: SymbolId) -> Option<Erased> {
     matches!(erased, Erased::Unit | Erased::Null | Erased::Nothing).then_some(erased)
 }
 
-/// Makes setter definition `stat` of `setter` store its argument in the field of its getter, if
-/// that getter is among `memoized` and not a class parameter's; else its body stays `()`. A
-/// `val`'s field becomes mutable, and `fence` true (dotty's `classesThatNeedReleaseFence`).
-fn setter(l: &mut Lower, stat: TNodeId, setter: SymbolId, memoized: &Memoized, fence: &mut bool) {
+/// Makes setter definition `stat` store its argument in the field of its getter `getter`, if there
+/// is one and it is not a class parameter's `val`; else its body stays `()`. A `val`'s field
+/// becomes mutable, and `fence` true (dotty's `classesThatNeedReleaseFence`).
+fn setter(l: &mut Lower, stat: TNodeId, getter: Option<SymbolId>, fence: &mut bool) {
     let Tree::DefDef { name, paramss, tpt, rhs } = *l.tpd.tree(stat) else { unreachable!("a setter") };
     let unit_body = |l: &mut Lower| rhs.unwrap_or_else(|| l.unit_literal(l.tpd.span(stat)));
-    let getter = memoized.getter(&l.u.symbol(setter).name);
     let Some(getter) = getter.filter(|&g| !is_param_accessor(l, g) || has(l.u, g, MUTABLE)) else {
         let rhs = unit_body(l);
         l.tpd.get_mut(stat).tree = Tree::DefDef { name, paramss, tpt, rhs: Some(rhs) };

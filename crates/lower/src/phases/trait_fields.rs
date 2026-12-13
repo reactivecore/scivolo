@@ -89,7 +89,8 @@ fn vals_without_setters(
             continue;
         }
         let getter_name = l.u.symbol(s).name.clone();
-        let has_setter = l.u.decl(trait_, &format!("{getter_name}_=")).is_ok_and(|d| !d.is_empty());
+        let setters = l.u.decls_named(trait_, &format!("{getter_name}_="));
+        let has_setter = setters.into_iter().any(|s| is_setter(l, s));
         if !has_setter || is_renamed(l, s) {
             vals.push((out.len(), s));
         }
