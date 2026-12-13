@@ -15,7 +15,7 @@ impl Typer<'_> {
     /// `qual.$asInstanceOf$[TupleN[A, B, …]]` when `qual` is an `A *: B *: … *: EmptyTuple` of at
     /// most 22 elements, none otherwise.
     pub fn small_generic_tuple(&mut self, qual: TNodeId) -> Option<TNodeId> {
-        let tpe = self.tpd.tpe(qual);
+        let tpe = self.zonk(self.tpd.tpe(qual));
         let widened = self.u.widen(tpe);
         let elems = self.tuple_elements(widened)?;
         if elems.is_empty() || elems.len() > MAX_TUPLE_ARITY {
@@ -27,7 +27,9 @@ impl Typer<'_> {
         Some(self.type_cast(qual, to))
     }
 
-    /// The element types of `t` if it is a chain `A *: B *: … *: T`, `T` `EmptyTuple` or a `TupleN`.
+    /// The element types of `t` if it is a chain `A *: B *: … *: T`, `T` `EmptyTuple` or a `TupleN`,
+    /// each tail normalized, and widened if a value's type, as the `that` of `(1, 2) ++ that`
+    /// (dotty's `tupleElementTypes`).
     pub fn tuple_elements(&mut self, t: TypeId) -> Option<Vec<TypeId>> {
         self.tuple_elements_within(t, MAX_TUPLE_ARITY + 1)
     }
@@ -53,7 +55,14 @@ impl Typer<'_> {
                 elems.extend(args);
                 return Some(elems);
             }
-            return self.is_empty_tuple(d).then_some(elems);
+            if self.is_empty_tuple(d) {
+                return Some(elems);
+            }
+            let next = if self.u.is_singleton(d) { self.u.widen(d) } else { self.u.normalized(d) };
+            if next == d {
+                return None;
+            }
+            t = next;
         }
         None
     }

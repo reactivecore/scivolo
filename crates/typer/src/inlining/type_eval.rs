@@ -120,17 +120,9 @@ fn narrowed(like: &C, n: i64) -> C {
     }
 }
 
-/// `a.toString` for the constants whose text is the same in Rust.
+/// `a.toString`, `None` for `null`.
 fn to_string(a: &C) -> Option<C> {
-    let text = match a {
-        C::Int(n) => n.to_string(),
-        C::Long(n) => n.to_string(),
-        C::Boolean(b) => b.to_string(),
-        C::String(s) => return Some(C::String(s.clone())),
-        C::Char(c) => String::from_utf16(&[*c]).ok()?,
-        _ => return None,
-    };
-    Some(C::String(text.encode_utf16().collect()))
+    (*a != C::Null).then(|| C::String(a.string_value().into()))
 }
 
 /// Whether `a` and `b` are constants of one type that is not `Float` or `Double`.

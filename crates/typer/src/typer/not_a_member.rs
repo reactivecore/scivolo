@@ -27,7 +27,8 @@ impl Typer<'_> {
     /// JVM's class path, `new T` of a type parameter and a `Dynamic` qualifier without
     /// `selectDynamic` get dotty's text for them, one of `Nothing` a mismatch. Refuses a selection
     /// in a pattern or an extractor, which an alias may still type, from a type, of a member
-    /// `opaque_bound_declares`, and after a refusal (`after_refusal`).
+    /// `opaque_bound_declares`, from a match type that may still reduce or an operation the typer
+    /// does not evaluate, and after a refusal (`after_refusal`).
     pub fn member_not_found(&mut self, id: NodeId, qual: TNodeId, name: TName, ctx: Ctx) -> TNodeId {
         if self.after_refusal() {
             return self.unsupported(id, MEMBER_NOT_FOUND);
@@ -105,7 +106,10 @@ impl Typer<'_> {
             if self.u.class_symbol(site) == Some(self.u.defn().nothing) {
                 return Some(self.member_of_nothing(qual, &text));
             }
-            if self.opaque_bound_declares(site, &text) {
+            if self.opaque_bound_declares(site, &text)
+                || self.is_ground_match(site)
+                || self.has_unevaluated_op(site)
+            {
                 return None;
             }
             let shown = match *self.u.ty(site) {

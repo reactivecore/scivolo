@@ -127,7 +127,7 @@ impl Typer<'_> {
         if name.is_type {
             return None;
         }
-        let tpe = self.tpd.tpe(qual);
+        let tpe = self.zonk(self.tpd.tpe(qual));
         let widened = self.types().widen_dealias(tpe);
         let (names, values) = self.derived_named_tuple_parts(widened)?;
         let i = names.iter().position(|n| n == self.text(name.name))?;

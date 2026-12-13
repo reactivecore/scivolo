@@ -792,6 +792,16 @@ fn java_interfaces_read_from_class_files_are_parents_called_with_no_arguments() 
 }
 
 #[test]
+fn using_arguments_of_implicit_clauses_leave_the_others_implicit() {
+    runs_on_the_jvm("implicitclauseargs", "implicitclauseargs");
+}
+
+#[test]
+fn operations_of_ops_any_select_givens_and_members() {
+    runs_on_the_jvm("anyops", "anyops");
+}
+
+#[test]
 fn structural_members_of_a_type_parameter_s_bound_are_called() {
     runs_on_the_jvm("structuralbounds", "structuralbounds");
 }
