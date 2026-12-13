@@ -65,14 +65,14 @@ once more. The `conformance:linux` job runs it.
 
 | Outcome | tests/neg |
 |---|---:|
-| passed | 763 |
-| missing errors | 220 |
-| errors elsewhere | 10 |
-| refused | 825 |
+| passed | 1216 |
+| missing errors | 143 |
+| errors elsewhere | 18 |
+| refused | 438 |
 | accepted (missing warning error, deferred, dotty limit) | 17 |
 | crashed | 0 |
 | timeout | 0 |
-| skipped | 37 |
+| skipped | 40 |
 
 ### Frontend differences
 

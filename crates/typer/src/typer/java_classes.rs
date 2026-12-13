@@ -45,11 +45,11 @@ impl Typer<'_> {
         is_java_member(self.u, s)
     }
 
-    /// Whether `s` is a member that javalib's TASTy declares for a JDK class, whose modifiers may
-    /// differ from the JDK's.
+    /// Whether `s` is a member that javalib's TASTy declares for a JDK class or package, whose
+    /// modifiers may differ from the JDK's.
     pub fn stands_for_jdk_member(&mut self, s: SymbolId) -> bool {
         let Some(owner) = self.u.symbol(s).owner else { return false };
-        !self.u.is_from_classfile(owner) && is_java_class_name(self.u, owner)
+        ![owner, s].iter().any(|&c| self.u.is_from_classfile(c)) && is_java_class_name(self.u, owner)
     }
 
     /// Whether `c` is named as a Java class, as `java.util.List` is (the free function of this
