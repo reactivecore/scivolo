@@ -4367,6 +4367,18 @@ fn structural_parameters_of_abstract_types_through_a_bound() {
 }
 
 #[test]
+fn structural_members_of_a_type_bounded_by_itself() {
+    check(
+        &[(
+            "type Semi[A] = A & { def combine(a: A): A }\n\
+             def all[A <: Semi[A]](i: A, l: List[A]): A = l.foldLeft(i)(_.combine(_))",
+            "",
+        )],
+        &[],
+    );
+}
+
+#[test]
 fn structural_parameters_of_a_recursive_bound_member() {
     check(
         &[(

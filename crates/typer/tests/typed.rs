@@ -47,6 +47,26 @@ fn alias_chains_through_objects_40_deep_type() {
 }
 
 #[test]
+fn calls_of_an_abstract_result_type_30_deep_type() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut text = String::from(
+        "trait Ops[+O] { type Repr[+P] <: Ops[P] }\n\
+         trait Flow[-I, +O] extends Ops[O] {\n  \
+           override type Repr[+P] <: Flow[I, P]\n  def map[T](f: O => T): Repr[T]\n}\n\
+         object Test { def all(f: Flow[String, String]): Any = f",
+    );
+    text.push_str(&".map(b => b)".repeat(30));
+    text.push_str(" }\n");
+    let mut u = Universe::open(&jars).expect("the library");
+    let typed = dump(&mut u, &SourceFile::new("Deep.scala", text.as_str()), &[], false, false);
+    assert!(!typed.contains("== "), "{typed}");
+}
+
+#[test]
 fn refinement_chains_40_deep_type() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let jars = library_jars(&root.join("../../ref/libs"));

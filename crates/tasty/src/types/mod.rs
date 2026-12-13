@@ -18,6 +18,7 @@ mod refinements;
 mod show;
 mod show_source;
 mod show_user;
+mod term_refinements;
 mod type_arena;
 mod type_lists;
 mod walk;

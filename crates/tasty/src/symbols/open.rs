@@ -52,6 +52,7 @@ impl Universe {
             declared_type_params: Default::default(),
             base_types: Default::default(),
             member_infos: Default::default(),
+            refinements: Default::default(),
             meanings: Default::default(),
             outside: Default::default(),
             modes: Default::default(),

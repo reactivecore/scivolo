@@ -32,6 +32,7 @@ impl Universe {
             this_types: self.this_types.clone(),
             base_types: self.base_types.clone(),
             member_infos: self.member_infos.clone(),
+            refinements: self.refinements.clone(),
             meanings: self.meanings.clone(),
             declared_type_params: self.declared_type_params.clone(),
             outside: self.outside.clone(),
