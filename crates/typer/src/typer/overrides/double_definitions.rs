@@ -48,7 +48,8 @@ impl OverrideChecks {
                     }
                     let synthetic = t.syms.flags_of(a).is(f::SYNTHETIC);
                     let (decl, previous) = if synthetic { (b, a) } else { (a, b) };
-                    errors.push(self.double_definition_error(t, decl, previous).ok_or(DOUBLE_DEFINITION)?);
+                    let message = self.double_definition_error(t, decl, previous);
+                    errors.push((self.decl_span(t, decl), message));
                 }
                 let defaults = |d| defaults_reported.contains(&d);
                 if !defaults(a)
