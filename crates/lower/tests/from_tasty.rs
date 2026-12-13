@@ -57,7 +57,7 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.SubAnnotations", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Boxed", &[Mask::FreshNumbers, Mask::Columns, Mask::QuoteEncoding]),
     ("macrolib.Overridden", &[Mask::Columns]),
-    ("macrolib.OwnedFills", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.OwnedFills", &[Mask::FreshNumbers, Mask::Columns, Mask::QuoteEncoding]),
     ("macrolib.Parameterless", &[Mask::Columns]),
     ("macrolib.Parking", &[Mask::Columns, Mask::QuoteEncoding]),
     ("macrolib.Peeked", &[Mask::FreshNumbers, Mask::Columns]),

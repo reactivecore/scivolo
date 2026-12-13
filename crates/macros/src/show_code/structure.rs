@@ -15,7 +15,6 @@ impl Code<'_> {
     /// (dotty's `Extractors.visitTree`). Refuses the trees it does not show yet, e.g. closures
     /// with an explicit type or `inline` expansions that keep their call.
     pub fn structure(&mut self, t: TNodeId) -> Shown {
-        let t = self.r(t);
         let is_type = self.is_type_tree(t);
         let named = |c: &Self, what: &str, n| format!("{what}(\"{}\"", c.name(n));
         match self.tree_of(t) {

@@ -22,7 +22,7 @@ use tasty::defn::CONTEXT_RESULT_COUNT;
 use tasty::{Erased, SymbolId};
 use typer::RefusalKind;
 use typer::inlining::{
-    AnnotationCall, Annotations, Answer, Expanded, Lent, MacroCall, MacroError, MacroRefusal, ParkedRun,
+    AnnotationCall, Annotations, Expanded, Lent, MacroCall, MacroError, MacroRefusal, ParkedRun,
 };
 use vm::{Vm, VmError};
 
@@ -145,8 +145,8 @@ impl VmMacros<'_> {
             _ if let Some(what) = unsupported => {
                 Err(refused(&format!("a macro implementation the VM cannot run: {what}")))
             }
-            _ if host.reported.iter().any(|r| r.0 == Level::Error) => {
-                Err(MacroError::Reported(std::mem::take(&mut host.reported)))
+            (result, None) if host.reported.iter().any(|r| r.0 == Level::Error) => {
+                Err(MacroError::Reported(std::mem::take(&mut host.reported), result.is_err()))
             }
             (Ok(mut results), None) => {
                 if results.is_empty() {
@@ -154,13 +154,11 @@ impl VmMacros<'_> {
                         host.definitions.take().ok_or_else(|| refused("a macro annotation's result"))?;
                 }
                 let warnings = std::mem::take(&mut host.reported);
-                let found = (host.typer.searched.iter())
-                    .filter_map(|(_, a)| if let &Answer::Found(f) = a { Some(f) } else { None })
-                    .collect();
+                let found = host.found_arguments();
                 let annotations = std::mem::take(&mut host.made.annotations);
-                let reowned = std::mem::take(&mut host.made.reowned).into_iter().collect();
+                let copied = std::mem::take(&mut host.made.copied);
                 let exprs = host.quoted().map_err(|r| MacroError::Unsupported(r.into()))?;
-                Ok(Expanded { exprs, results, warnings, found, annotations, reowned })
+                Ok(Expanded { exprs, results, warnings, found, annotations, copied })
             }
             (Err(VmError::Uncaught(thrown)), None) if thrown.classes.iter().any(|c| c == STOP) => {
                 Err(MacroError::Aborted(std::mem::take(&mut host.reported)))

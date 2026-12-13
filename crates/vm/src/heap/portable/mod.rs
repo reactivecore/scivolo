@@ -5,6 +5,8 @@
 
 mod chunks;
 mod mark;
+#[cfg(test)]
+mod tests;
 
 use super::{Heap, ThreadRoots, write};
 use crate::layout::{ARRAY_HEADER, ARRAY_LENGTH, ARRAY_STRIDE};

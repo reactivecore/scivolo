@@ -4,6 +4,8 @@
 //! operation on it.
 
 use super::encode::Encode;
+use super::package_types::Form;
+use super::package_values::Seen;
 use super::{Answer, Fallible};
 use crate::host::Host;
 use crate::show_code::printed::Printed;
@@ -17,10 +19,13 @@ pub const CLASS_TERM_REF: Refusal = Refusal::gap("this operation on Symbol.termR
 const TERM_REF_KIND: i32 = 2;
 
 impl Host {
-    /// Answers `Symbol.termRef` of `s`: the reference to a term or package, the term reference
-    /// to a class numbered apart; refuses another type symbol.
-    pub fn symbol_term_ref(&mut self, s: SymbolId) -> Fallible<i32> {
+    /// Answers `Symbol.termRef` of `s`: the reference to a term or package value, the term
+    /// reference to a class or package class numbered apart; refuses another type symbol.
+    pub fn symbol_term_ref(&mut self, Seen { sym: s, package_value }: Seen) -> Fallible<i32> {
         let kind = self.u.symbol(s).kind;
+        if kind == Kind::Package && !package_value {
+            return Ok(self.package_type_number(s, Form::ClassTermRef));
+        }
         if kind.is_term() || kind == Kind::Package {
             let t = self.symbol_ref(s);
             return Ok(self.add_type(t) as i32);

@@ -1471,10 +1471,11 @@ test *args:
         cargo test --workspace {{ locked }} {{ args }}; \
     fi
 
-# Lint the VM's portable mode (ADR 0127) and run the REPL transcripts and its own tests in it.
+# Lint the VM's portable mode (ADR 0127) and run its heap's, the REPL transcripts' and its own tests.
 [group('gates')]
 test-portable:
     cargo clippy -p scivolo-repl --features portable --all-targets {{ locked }} -- -D warnings
+    cargo test -p scivolo-vm --features portable {{ locked }} --lib heap::portable
     if cargo nextest --version >/dev/null 2>&1; then \
         cargo nextest run -p scivolo-repl --features portable {{ locked }} --test scripted --test portable --test portable_stress; \
     else \

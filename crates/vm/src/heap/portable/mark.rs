@@ -1,8 +1,19 @@
 //! A collection: marking from the roots, conservatively, then sweeping what stayed unmarked.
 
 use super::{Collector, MIN_TRIGGER, OUT_OF_MEMORY_STEP, POISON, Span};
-use crate::heap::{fill, read};
+use crate::heap::{Heap, LiveObject, fill, read};
 use std::alloc::{Layout, dealloc};
+
+impl Heap {
+    /// Collects, then lists every object that stayed; nothing may pin the heap.
+    pub fn live_objects(&mut self) -> Vec<LiveObject> {
+        assert_eq!(self.gc.pins, 0, "a collection of a pinned heap");
+        self.gc.collect();
+        let small = self.gc.chunks.objects().map(|s| LiveObject { addr: s.addr, size: s.len });
+        let large = self.gc.large.iter().map(|(&addr, &(size, _))| LiveObject { addr, size });
+        small.chain(large).collect()
+    }
+}
 
 impl Collector {
     /// Frees every object no root reaches, then sets when the next collection is due and

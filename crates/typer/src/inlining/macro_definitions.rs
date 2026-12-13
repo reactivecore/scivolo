@@ -12,9 +12,12 @@ impl Inlining<'_> {
     /// The symbols of the definitions in definition `t` but in the calls of `Inlined` trees,
     /// which a macro's copy of it keeps; none if `t` is no definition.
     pub fn definition_symbols(&self, t: TNodeId) -> Vec<SymbolId> {
-        if !is_definition(self.tpd.tree(t)) {
-            return Vec::new();
-        }
+        if is_definition(self.tpd.tree(t)) { self.symbols_defined_in(t) } else { Vec::new() }
+    }
+
+    /// Lists the symbols of the definitions and pattern variables in `t` but in the calls of
+    /// `Inlined` trees.
+    pub fn symbols_defined_in(&self, t: TNodeId) -> Vec<SymbolId> {
         let (mut todo, mut syms) = (vec![t], Vec::new());
         while let Some(n) = todo.pop() {
             let tree = self.tpd.tree(n);

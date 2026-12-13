@@ -37,6 +37,7 @@ pub struct NotedError {
 }
 
 /// An error message or a refusal, noted at `at`.
+#[derive(Clone)]
 pub struct NotedText {
     pub at: Span,
     pub text: String,

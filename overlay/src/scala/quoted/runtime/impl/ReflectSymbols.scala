@@ -122,10 +122,7 @@ trait ReflectSymbols extends reflectModule, ReflectDeclarations { self: reflect.
       }
       def moduleClass: Symbol = orNone(self, self)(sym(ReflectOps.one("moduleClass", ReflectOps.id(self))))
       def companionClass: Symbol = sym(ReflectOps.one("companionClass", ReflectOps.id(self)))
-      def typeRef: TypeRef =
-        if (!self.isType) throw new Unsupported("Symbol.typeRef of a term")
-        else if (kind(self) == 0) throw new Unsupported("Symbol.typeRef of a package class")
-        else QuoteHost.tpe(ReflectOps.one("symbolRef", ReflectOps.id(self))).asInstanceOf[TypeRef]
+      def typeRef: TypeRef = QuoteHost.tpe(ReflectOps.one("symbolRef", ReflectOps.id(self))).asInstanceOf[TypeRef]
       def termRef: TermRef = QuoteHost.tpe(ReflectOps.one("symbolTermRef", ReflectOps.id(self))).asInstanceOf[TermRef]
       def primaryConstructor: Symbol = orNone(self, self)(sym(ReflectOps.one("primaryConstructor", ReflectOps.id(self))))
       def caseFields: List[Symbol] = orNone(self, Nil)(ReflectOps.results("caseFields", ReflectOps.id(self)).map(sym))

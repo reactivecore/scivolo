@@ -93,6 +93,16 @@ impl Chunks {
         Some(Span { addr: chunk.base + start * GRANULE, len: (end + 1 - start) * GRANULE })
     }
 
+    /// Iterates over the objects.
+    pub fn objects(&self) -> impl Iterator<Item = Span> {
+        self.all.iter().flat_map(|chunk| {
+            (0..GRANULES).filter(|&g| get(&chunk.starts, g)).map(|start| {
+                let end = first_at_or_after(&chunk.ends, start).expect("an end per start");
+                Span { addr: chunk.base + start * GRANULE, len: (end + 1 - start) * GRANULE }
+            })
+        })
+    }
+
     /// Forgets the unmarked objects, clears the marks, appends the free runs to `holes` and
     /// returns the bytes of the objects that stay.
     pub fn sweep(&mut self, holes: &mut Vec<Span>) -> usize {

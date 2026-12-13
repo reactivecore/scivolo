@@ -343,6 +343,60 @@ fn type_check_errors_of_a_failing_inline_candidate() {
     assert_eq!(actual.matches("testing.Error$.apply").count(), 1, "not one error");
 }
 
+/// Errors in the arguments of applications in inline bodies, checked by `typeCheckErrors` (#864).
+const ARGUMENT_ERRORS: &str = "import scala.compiletime.{codeOf, error, summonInline}\n\
+    import scala.compiletime.testing.typeCheckErrors\ntrait K[T] { def v: String }\n\
+    class Box(s: String) {\n  def and(t: String): Box = this\n  def gen[T](t: T): T = t\n  \
+    def curried(a: String)(b: String): Box = this\n  def on(f: Int => K[Long]): Box = this\n}\n\
+    object I {\n  inline def code(inline x: Int): String = codeOf(x) + error(\"code \" + codeOf(x))\n  \
+    inline def nested(inline x: Int): String = \"a\" + (\"b\" + error(\"nested\"))\n  \
+    inline def inferred(inline x: Int): String = new Box(\"\").gen(error(\"inferred\"))\n  \
+    inline def explicit(inline x: Int): String = new Box(\"\").gen[String](error(\"explicit\"))\n  \
+    inline def first(inline x: Int): Box = new Box(\"\").curried(error(\"first\"))(\"b\")\n  \
+    inline def second(inline x: Int): Box = new Box(\"\").curried(\"a\")(error(\"second\"))\n  \
+    inline def ctor(inline x: Int): Box = new Box(error(\"ctor\"))\n  \
+    inline def stat(inline x: Int): Unit = { codeOf(x); error(\"stat\") }\n  \
+    inline def erroneous(inline x: Int): Box = new Box(\"\").and(summonInline[K[Int]].v)\n  \
+    inline def closure(inline x: Int): Box = new Box(\"\").on(y => summonInline[K[Long]])\n}\n\
+    object O {\n  import I.*\n  def a = typeCheckErrors(\"code(1 + 2)\")\n  \
+    def b = typeCheckErrors(\"nested(1)\")\n  def c = typeCheckErrors(\"inferred(1)\")\n  \
+    def d = typeCheckErrors(\"explicit(1)\")\n  def e = typeCheckErrors(\"first(1)\")\n  \
+    def f = typeCheckErrors(\"second(1)\")\n  def g = typeCheckErrors(\"ctor(1)\")\n  \
+    def h = typeCheckErrors(\"stat(1)\")\n  def i = typeCheckErrors(\"erroneous(1)\")\n  \
+    def j = typeCheckErrors(\"closure(1)\")\n}\n";
+
+/// Checks that `typeCheckErrors` lists an error in an argument of a selected method as often as
+/// dotty, which retypes the arguments to search a conversion of the qualifier: twice, once more
+/// for each such application around it, but once with explicit type arguments, in a later clause,
+/// a constructor call or a statement, and where a tree inside the argument is erroneous.
+#[test]
+fn type_check_errors_lists_errors_in_arguments_as_often_as_dotty() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", ARGUMENT_ERRORS), &[], false, false);
+    assert!(!actual.starts_with("== "), "{}", actual.lines().next().unwrap_or_default());
+    let calls = actual.split("testing.Error$.apply").skip(1);
+    let listed: Vec<&str> = calls.filter_map(|c| c.split("#String:\"").nth(1)?.split('"').next()).collect();
+    let expected = [
+        ("code 3", 2),
+        ("nested", 4),
+        ("inferred", 2),
+        ("explicit", 1),
+        ("first", 2),
+        ("second", 1),
+        ("ctor", 1),
+        ("stat", 1),
+        ("No given instance of type K[Int] was found", 1),
+        ("No given instance of type K[Long] was found", 2),
+    ];
+    let expected: Vec<&str> = expected.iter().flat_map(|&(message, n)| vec![message; n]).collect();
+    assert_eq!(listed, expected);
+}
+
 /// A wrong explicit argument to an implicit clause of a call on a local `val` of inferred type,
 /// checked by `typeCheckErrors` (#885).
 const INFERRED_QUALIFIER: &str = "import scala.compiletime.testing.typeCheckErrors\n\

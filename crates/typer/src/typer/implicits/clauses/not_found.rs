@@ -13,6 +13,9 @@ const EXPLAIN_TAG: &str = "explain=";
 /// The class whose `implicitNotFound` message, on implicit views, dotty leaves out under
 /// Scala 3.
 const FUNCTION1: &str = "scala.Function1";
+/// The text of a missing `summonInline` in the code of `typeChecks` that `typeCheckErrors` does
+/// not list.
+pub const UNLISTED: &str = "No given instance was found";
 
 /// An `implicitNotFound` message, or `Unknown` where dotty may word it otherwise.
 enum Custom {

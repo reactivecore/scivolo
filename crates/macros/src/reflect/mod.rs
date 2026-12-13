@@ -3,6 +3,7 @@
 //! a kind, two words and a text.
 
 mod answers;
+mod changed_owners;
 mod class_term_refs;
 mod classes;
 mod completing;
@@ -30,6 +31,8 @@ mod overloads;
 mod package_listing;
 mod package_loader;
 mod package_members;
+mod package_type_text;
+mod package_types;
 mod package_values;
 mod positions;
 mod reports;
@@ -51,6 +54,7 @@ mod types;
 pub use class_term_refs::CLASS_TERM_REF;
 pub use completing::COMPLETING;
 pub use implicits::FromTyper;
+pub use package_types::{PACKAGE_TYPE_REF, PackageType};
 pub use symbols::Made;
 
 use crate::host::Host;
@@ -72,7 +76,8 @@ fn unsupported<T>(text: &'static str) -> Fallible<T> {
 }
 
 impl Host {
-    fn reflect(&mut self) -> Reflect<'_> {
+    /// Lends the trees and tables to an operation of the typer.
+    pub fn reflect(&mut self) -> Reflect<'_> {
         let span = self.expansion;
         Reflect { u: &mut self.u, tpd: &mut self.tpd, names: &mut self.names, span }
     }

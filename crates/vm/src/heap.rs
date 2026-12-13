@@ -10,6 +10,7 @@
 
 #[cfg(not(portable))]
 mod collector;
+mod live;
 #[cfg(portable)]
 mod portable;
 mod region;
@@ -17,6 +18,7 @@ mod roots;
 
 #[cfg(not(portable))]
 use collector::Collector;
+pub use live::LiveObject;
 #[cfg(portable)]
 use portable::Collector;
 #[cfg(portable)]

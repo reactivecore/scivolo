@@ -1131,15 +1131,16 @@ fn a_macro_call_runs_over_the_macro_classpath() {
 }
 
 /// A quote defining values spliced both into a tree `changeOwner` moves into a method and beside
-/// it keeps its owner beside it (#861): `macrolib.OwnedFills.shared` of macros-jvm.jar prints
-/// dotty's 63, its implementation run from TASTy.
+/// it keeps its owner beside it (#861), and so does the tree `changeOwner` is called on, a quote or
+/// an argument (#902), whose copy has symbols of its own; a tree walk of a quote finds the
+/// definitions of the quotes filling its holes (#919): the program over `macrolib.OwnedFills`
+/// of macros-jvm.jar prints what dotty's does, the macros run from TASTy.
 #[test]
-fn change_owner_leaves_other_splices_of_a_filling_alone() {
+fn quotes_with_filled_holes_own_their_fillings() {
     if Command::new("java").arg("-version").output().is_err() {
         return eprintln!("no java on the PATH: skipped");
     }
-    let use_ = "object U:\n  def main(args: Array[String]): Unit = println(macrolib.OwnedFills.shared)\n";
-    let sources = written("sharedfills-src", &[("U.scala", use_)]);
+    let sources = [root().join("tests/macros/OwnedFills.scala")];
     let jar = root().join("tests/macros/lib/macros-jvm.jar");
     let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
     command.arg("--cp").arg(&jar);
@@ -1147,8 +1148,13 @@ fn change_owner_leaves_other_splices_of_a_filling_alone() {
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
     let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
-    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "U"]).output();
-    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "63\n");
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "ownedFills"]).output();
+    let expected = "(63,42,84)\n42\n36\n14\n8\n126\n\
+                    g of f, p of g, q of g; g of macro, p of g, q of g; false; g of f, p of g, q of g\n\
+                    68\na of macro\nb of macro, c of b, d of macro, c of d\n\
+                    e of macro, m of e, p of m, q of m, c of q\nb of macro, i of b\n\
+                    $anonfun of macro, p of $anonfun, z of $anonfun\nc of macro\nc of b\n";
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
 }
 
 /// `macrolib.Rpc` of tests/macros/lib/macros.jar lets a value in a method of a class
@@ -1180,8 +1186,8 @@ fn reflect_lets_and_spliced_selections_run() {
 /// A package's value and its package class are two symbols in a macro, as dotty's (#839): the
 /// value of `Symbol.requiredPackage`, of a quoted qualifier, `defn.RootPackage`, `defn.ScalaPackage`
 /// and a package's `companionModule` is a term with the flags of a lazy module value, its
-/// `moduleClass` a class, the `typeSymbol` of a reference to it. The members of a package and the
-/// `typeRef` of a package class are refused.
+/// `moduleClass` a class, the `typeSymbol` of a reference to it. The members of a package and
+/// taking apart the `typeRef` of a package value, where dotty throws, are refused.
 #[test]
 fn package_values_are_terms_with_module_value_flags() {
     let lib = "package pv\nimport scala.quoted.*\nobject M:\n  inline def info(): String = ${ impl }\n  \
@@ -1200,7 +1206,7 @@ fn package_values_are_terms_with_module_value_flags() {
                Expr(Symbol.requiredPackage(\"scala\").moduleClass.typeMembers.size)\n  \
                inline def classRef(): String = ${ classRefImpl }\n  \
                def classRefImpl(using Quotes): Expr[String] =\n    import quotes.reflect.*\n    \
-               Expr(Symbol.requiredPackage(\"scala\").moduleClass.typeRef.show)\n";
+               Symbol.requiredPackage(\"scala\").typeRef match\n      case TypeRef(_, n) => Expr(n)\n";
     let use_ = "object U:\n  def main(args: Array[String]): Unit = println(pv.M.info())\n";
     let members = "object V:\n  def main(args: Array[String]): Unit = println(pv.M.members())\n";
     let class_ref = "object W:\n  def main(args: Array[String]): Unit = println(pv.M.classRef())\n";
@@ -1209,7 +1215,7 @@ fn package_values_are_terms_with_module_value_flags() {
     let (lib_out, compiled) = compile("packagevalues-lib", &sources[0]);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let refusals =
-        [(2, "the declarations or members of a package"), (3, "Symbol.typeRef of a package class")];
+        [(2, "the declarations or members of a package"), (3, "Symbol.typeRef of a package value")];
     for (i, refusal) in refusals {
         let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
         command.arg("--cp").arg(&lib_out);
@@ -1237,6 +1243,40 @@ fn package_values_are_terms_with_module_value_flags() {
          true false module class collection module class immutable\n"
     );
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
+}
+
+/// `typeRef` and `termRef` of a package class and value, `This` of the class and `Ref` of the value
+/// (#844) are the types dotty has, told apart by the extractors, `show` and `==`; code selecting
+/// from `This` and `Ref` runs, also a method of the package object, where dotty's fails
+/// (docs/upstream-bugs.md 68).
+#[test]
+fn package_references_are_dotty_s() {
+    let lib = std::fs::read_to_string(root().join("tests/macros/PackageTypes.scala"));
+    let use_ = "object U:\n  def main(args: Array[String]): Unit =\n    println(pt.M.refs(0))\n    \
+                println(pt.M.refs(1))\n    println(pt.M.refs(2))\n    println(pt.M.refs(3))\n    \
+                println(pt.M.types())\n    println(pt.M.ownX())\n    println(pt.M.topLevelOf2())\n";
+    let Some(out) = macro_output("packagetypes", &lib.expect("the macros"), use_) else { return };
+    let (scala, class) = ("ThisType(TypeRef(NoPrefix,module class scala))", "module class collection");
+    let expected = [
+        "TypeRef collection scala.collection <root>".to_owned(),
+        "scala.collection scala.collection".to_owned(),
+        "collection.this".to_owned(),
+        "scala.collection".to_owned(),
+        format!("TypeRef({scala},{class}) scala.collection {class} val <none> {class} false List({class})"),
+        format!("TypeRef({scala},object collection) scala.collection object collection val <none> {class} false List({class})"),
+        format!("TermRef({scala},object collection) scala.collection {class} object collection {class} true List({class})"),
+        format!("TermRef({scala},{class}) scala.collection {class} {class} {class} true List({class})"),
+        format!("ThisType(TypeRef(NoPrefix,{class})) scala.collection {class} object collection {class} true List({class})"),
+        format!("TermRef(TermRef(NoPrefix,object scala),object collection) scala.collection {class} object collection {class} true List({class})"),
+        "TypeRef(NoPrefix,module class <root>) <root> module class <root> val <none> module class <root> false List(module class <root>)".to_owned(),
+        "TermRef(TermRef(NoPrefix,object <root>),object scala) <root>.scala module class scala object scala module class scala true List(module class scala)".to_owned(),
+        "true false true false".to_owned(),
+        "true true false".to_owned(),
+        format!("scala.collection.Seq Ident(\"collection\") object collection {class} TypeRef({scala},{class})"),
+        "(5,5)".to_owned(),
+        "3".to_owned(),
+    ];
+    assert_eq!(out.lines().collect::<Vec<_>>(), expected);
 }
 
 /// `Symbol.noSymbol` answers dotty's `<none>` for `fullName`, no flags, itself for
@@ -1276,6 +1316,33 @@ fn term_symbol_follows_aliases_bounds_and_this_as_dotty() {
     let use_ = "object U:\n  def main(args: Array[String]): Unit = println(ts.M.info() + \" \" + ts.D.Ops.inside())\n";
     if let Some(out) = macro_output("termsymbol", lib, use_) {
         assert_eq!(out, "<none>,x,x,x,<none>,D,<none>,<none>,<none> x\n");
+    }
+}
+
+/// `typeCheckErrors` lists the error of a macro in an argument of a selected method as often as
+/// dotty (#864): once if the macro stops, twice if its call is transparent or the macro goes on.
+#[test]
+fn type_check_errors_lists_errors_of_macros_in_arguments_as_often_as_dotty() {
+    let lib = "import scala.quoted.*\n\
+        object M:\n  \
+          inline def stop: Int = ${ stopImpl }\n  \
+          transparent inline def clear: Int = ${ stopImpl }\n  \
+          def stopImpl(using Quotes): Expr[Int] = quotes.reflect.report.errorAndAbort(\"no\")\n  \
+          inline def goOn: Int = ${ goOnImpl }\n  \
+          def goOnImpl(using Quotes): Expr[Int] = { quotes.reflect.report.error(\"no\"); '{ 1 } }\n";
+    let use_ = "import scala.compiletime.testing.typeCheckErrors\n\
+        class Box { def and(x: Int): Box = this }\n\
+        object I:\n  \
+          inline def stop: Box = new Box().and(M.stop)\n  \
+          inline def clear: Box = new Box().and(M.clear)\n  \
+          inline def goOn: Box = new Box().and(M.goOn)\n\
+        object U:\n  \
+          def main(args: Array[String]): Unit =\n    \
+            println(typeCheckErrors(\"I.stop\").map(_.message))\n    \
+            println(typeCheckErrors(\"I.clear\").map(_.message))\n    \
+            println(typeCheckErrors(\"I.goOn\").map(_.message))\n";
+    if let Some(out) = macro_output("argumenterrors", lib, use_) {
+        assert_eq!(out, "List(no)\nList(no, no)\nList(no, no)\n");
     }
 }
 

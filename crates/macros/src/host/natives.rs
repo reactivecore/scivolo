@@ -109,7 +109,7 @@ impl Host {
                 super::Hole { placeholder: h.node, index: h.index, args, filled: None }
             })
             .collect();
-        self.exprs.push(Expr::Quote(Unpickled { root, spliced, holes }));
+        self.exprs.push(Expr::Quote(Unpickled { root, spliced, holes, seen: false }));
         Ok(self.exprs.len() as u32 - 1)
     }
 }

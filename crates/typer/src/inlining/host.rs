@@ -124,6 +124,8 @@ pub trait Host {
     fn source_line(&self, at: Span) -> Option<(String, usize)>;
     /// How many diagnostics and errors of expansions have been reported (for `typeChecks`).
     fn error_count(&self) -> (usize, usize);
+    /// Reports the errors since `mark` again, in their order.
+    fn repeat_errors(&mut self, _mark: (usize, usize)) {}
     /// The errors reported since `mark`, which it takes back.
     fn errors_since(&mut self, mark: (usize, usize)) -> CheckedErrors;
     /// Statements `code` parsed and typed as a block in `ctx` under the settings of the file of the

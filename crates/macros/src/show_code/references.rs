@@ -9,6 +9,10 @@ use typer::tpd::{TNodeId, Tree as T};
 impl Code<'_> {
     /// Reference `t`.
     pub fn reference(&mut self, t: TNodeId) -> Shown {
+        if let Some(package) = self.h.shown_package_ref(t, self.full, self.ansi) {
+            self.push(&package);
+            return Ok(());
+        }
         match self.tree_of(t) {
             T::Ident { name } if self.name(name) == nme::WILDCARD => self.push("_"),
             T::Ident { .. } => match self.h.tpd.sym(t).filter(|&s| self.h.u.is_local(s)) {

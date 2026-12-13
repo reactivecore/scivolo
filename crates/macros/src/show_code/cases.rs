@@ -45,7 +45,6 @@ impl Code<'_> {
     }
 
     pub fn pattern(&mut self, t: TNodeId) -> Shown {
-        let t = self.r(t);
         match self.tree_of(t) {
             T::Bind { name, body } => {
                 let name = self.name(name);
