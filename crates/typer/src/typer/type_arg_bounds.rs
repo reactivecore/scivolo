@@ -7,7 +7,7 @@
 use super::{Typer, errors};
 use crate::tpd::TNodeId;
 use rustc_hash::FxHashMap;
-use syntax::ast::Span;
+use syntax::ast::{NodeId, Span};
 use syntax::diag::Message;
 use tasty::{Type, TypeId};
 
@@ -19,6 +19,8 @@ pub struct Violation {
     pub upper: Option<TypeId>,
     /// The lower bound that does not conform to the argument.
     pub lower: Option<TypeId>,
+    /// Whether the argument has another kind than the parameter, a proper type without `upper`.
+    pub wrong_kind: bool,
 }
 
 /// Holds the errors of the type applications with arguments outside their bounds, by their
@@ -64,10 +66,57 @@ impl Typer<'_> {
         spans: &[Span],
         violations: Vec<Violation>,
     ) {
+        let errors = self.violation_errors(args, spans, &violations);
+        self.out_of_bounds.pending.insert(applied, errors);
+    }
+
+    /// Reports type application `id` of `f` to `args` if `f` is a method of another number of type
+    /// parameters (`WrongNumberOfTypeArgs`) or of none, as `m[Int](1)` of `def m(x: Int)`.
+    pub fn wrong_type_args_of_method(&mut self, id: NodeId, f: TNodeId, args: &[NodeId]) -> Option<TNodeId> {
+        let tpe = self.tpd.tpe(f);
+        let info = self.method_info(tpe).unwrap_or(tpe);
+        let sym = self.tpd.sym(self.tpd.meth_part(f));
+        let Some(params) = self.u.poly(info).map(|p| p.params.to_vec()) else {
+            let sym = sym.filter(|_| self.u.method(info).is_some_and(|m| !m.implicit))?;
+            let shown = self.shown_located(sym);
+            return Some(self.error(id, format!("{shown} does not take type parameters")));
+        };
+        if params.len() == args.len() {
+            return None;
+        }
+        let names: Vec<String> = params.iter().map(|&(n, _)| self.u.name(n).to_owned()).collect();
+        let shown = sym.map_or_else(String::new, |s| self.u.symbol(s).name.clone());
+        let actual = self.written_type_args(args);
+        Some(self.error(id, errors::wrong_number_of_type_args(&shown, &names, &actual)))
+    }
+
+    /// Reports after typing the arguments of `args` at `spans` of a type application that
+    /// `violations` name, if one has another kind than its parameter, as `f[List]` of
+    /// `def f[A]`; whether one has.
+    pub fn wrong_kinds(&mut self, args: &[TypeId], spans: &[Span], violations: &[Violation]) -> bool {
+        let found = violations.iter().any(|v| v.wrong_kind);
+        if found {
+            for (at, msg) in self.violation_errors(args, spans, violations) {
+                self.post_typer_error(at, msg);
+            }
+        }
+        found
+    }
+
+    /// Makes the errors of `violations` of a type application with arguments `args` at `spans`.
+    fn violation_errors(
+        &mut self,
+        args: &[TypeId],
+        spans: &[Span],
+        violations: &[Violation],
+    ) -> Vec<(Span, Message)> {
         let mut errors = Vec::new();
         for v in violations {
             let at = spans[v.index].focus();
             let shown = self.u.show_scala2_full(args[v.index]);
+            if v.wrong_kind && v.upper.is_none() {
+                errors.push((at, errors::missing_type_parameter_in_type_app(&shown)));
+            }
             if let Some(hi) = v.upper {
                 errors.push((
                     at,
@@ -81,7 +130,7 @@ impl Typer<'_> {
                 ));
             }
         }
-        self.out_of_bounds.pending.insert(applied, errors);
+        errors
     }
 
     /// Drops `caps.Pure` from upper bound `t` at its top, in an intersection and under a type

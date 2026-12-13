@@ -243,7 +243,7 @@ impl Typer<'_> {
             return error;
         }
         if !converted && !self.is_accessible_from(sym, Some(qual_tpe), ctx) {
-            if self.extension_visible(&text, ctx) {
+            if self.extension_visible(&text, ctx) && !self.extensions_reject(qual, &text, pt, ctx) {
                 return self.extension_or_view_select(id, qual, name, pt, ctx);
             }
             if let Some(dynamic) = self.try_dynamic_inaccessible(id, qual, name, pt, ctx) {
@@ -251,7 +251,7 @@ impl Typer<'_> {
             }
             match self.view_select(id, qual, name, pt, ctx) {
                 Ok(Some(viewed)) => return viewed,
-                Ok(None) => return self.inaccessible_select(id, (qual, qual_tpe), name, &syms, ctx),
+                Ok(None) => return self.inaccessible_select(id, qual_tpe, name, &syms, ctx),
                 Err(what) => return self.unsupported(id, what),
             }
         }

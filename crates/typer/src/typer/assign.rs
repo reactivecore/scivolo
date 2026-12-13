@@ -129,7 +129,7 @@ impl Typer<'_> {
                 }
                 return typed;
             }
-            return self.unsupported(id, "assignment to a non-variable");
+            return self.reassignment_to_val(id, (lhs, lhs_tree), rhs, (pt, ctx));
         };
         self.complete(var);
         self.note_assignment(var, lhs);

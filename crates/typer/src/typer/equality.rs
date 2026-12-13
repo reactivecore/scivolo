@@ -9,9 +9,10 @@ use crate::ctx::{Ctx, Mode};
 use crate::defn::CAN_EQUAL;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
-use syntax::ast::{Ast, NodeId, Span, Tree};
+use syntax::ast::Span;
 use syntax::config::Features;
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::tags::{ENUM, OBJECT};
+use tasty::{Kind, Type, TypeId};
 
 impl Typer<'_> {
     /// Checks comparison `fun(arg)` at `at` of type `arg_tpe` in `ctx`, if `fun` selects `Any.==`
@@ -41,7 +42,7 @@ impl Typer<'_> {
             return Err(Refusal::gap("comparison of a converted value"));
         }
         let a = self.tpd.tpe(qualifier);
-        self.check_comparable(a, arg_tpe, at, true, ctx)
+        self.check_comparable(a, arg_tpe, at, ctx)
     }
 
     /// Checks that a value of type `pt` can be compared with literal or stable identifier
@@ -62,21 +63,31 @@ impl Typer<'_> {
             return Ok(());
         }
         self.narrow_by_type_pattern(tpe, pt, ctx);
+        if self.is_relaxed_pattern(pat, ctx) {
+            let widened = self.u.widen(tpe);
+            return match self.conforms(widened, pt) {
+                true => Ok(()),
+                false => Err(Refusal::gap("relaxed equality check of a pattern of another type")),
+            };
+        }
         let span = self.tpd.span(pat);
-        self.check_comparable(tpe, pt, span, false, ctx)
+        self.check_comparable(tpe, pt, span, ctx)
+    }
+
+    /// Tells whether pattern `pat` is an object or enum value that strict equality compares
+    /// without a `CanEqual` under `experimental.strictEqualityPatternMatching`.
+    fn is_relaxed_pattern(&mut self, pat: TNodeId, ctx: Ctx) -> bool {
+        const FEATURE: Features = Features::STRICT_EQUALITY_PATTERN_MATCHING;
+        let flags = self.tpd.sym(pat).map(|s| self.u.symbol(s).flags).unwrap_or_default();
+        (flags.has(OBJECT) || flags.has(ENUM))
+            && self.is_strict_equality(ctx)
+            && self.feature_enabled(FEATURE, nme::STRICT_EQUALITY_PATTERN_MATCHING, ctx)
     }
 
     /// Checks that values of types `a` and `b` can be compared at `at` in `ctx`: one conforms to
-    /// the other lifted, else a `CanEqual[a, b]` instance exists; if none does, an error reported
-    /// there if `report` and dotty's message is certain, else `Err`.
-    fn check_comparable(
-        &mut self,
-        a: TypeId,
-        b: TypeId,
-        at: Span,
-        report: bool,
-        ctx: Ctx,
-    ) -> Result<(), Refusal> {
+    /// the other lifted, else a `CanEqual[a, b]` instance exists; if none does, E172 is reported
+    /// there. `Err` if the search met a candidate outside the subset.
+    fn check_comparable(&mut self, a: TypeId, b: TypeId, at: Span, ctx: Ctx) -> Result<(), Refusal> {
         let ctx = ctx.with_mode(Mode::EXISTENCE);
         let (a, b) = (self.zonk(a), self.zonk(b));
         let (a, b) = (self.u.widen(a), self.u.widen(b));
@@ -89,43 +100,13 @@ impl Typer<'_> {
         match self.implicit_arg(pt, at, ctx, 0) {
             Ok(_) => Ok(()),
             Err(r) if !r.is_misfit() => Err(r),
-            Err(_) => match (self.class_or_plain_text(a), self.class_or_plain_text(b)) {
-                (Some(l), Some(r)) if report && self.certainly_incomparable(a, b, ctx) => {
-                    self.diags.error_at(
-                        at.start(),
-                        at.end(),
-                        at.point(),
-                        super::errors::cannot_compare(&l, &r),
-                    );
-                    Ok(())
-                }
-                _ => Err(Refusal::gap("comparison of unrelated types")),
-            },
+            Err(_) => {
+                let l = self.class_or_plain_text(a).unwrap_or_else(|| self.u.show_user(a));
+                let r = self.class_or_plain_text(b).unwrap_or_else(|| self.u.show_user(b));
+                self.error_at(at, super::errors::cannot_compare(&l, &r));
+                Ok(())
+            }
         }
-    }
-
-    /// Whether dotty finds no `CanEqual[a, b]` in `ctx` either, as far as the search can tell:
-    /// outside `strictEquality`, the unit defines no implicit and derives nothing, and every class
-    /// `a` and `b` refer to is no object's and has all its base classes in the library.
-    fn certainly_incomparable(&mut self, a: TypeId, b: TypeId, ctx: Ctx) -> bool {
-        let derives = |ast: &Ast, n: NodeId| matches!(*ast.tree(n), Tree::Template { derived: Some(_), .. });
-        if self.is_strict_equality(ctx)
-            || self.script_may_supply()
-            || self.ast.exists_subtree(self.unit, &derives)
-        {
-            return false;
-        }
-        let parts = [self.type_parts(a), self.type_parts(b)].concat();
-        let classes: Vec<_> = parts.into_iter().filter_map(|p| self.u.class_symbol(p)).collect();
-        classes.into_iter().all(|c| !self.u.is_module_class(c) && self.has_known_bases(c))
-    }
-
-    /// Whether every parent of class `c` and of its base classes resolves to a class.
-    fn has_known_bases(&mut self, c: SymbolId) -> bool {
-        self.u.linearization(c).into_iter().all(|base| {
-            let parents = self.u.parents(base);
-            parents.into_iter().all(|p| self.u.class_symbol(p).is_some())
-        })
     }
 
     /// Whether one of `a` and `b` conforms to the other lifted, constraining the type variables

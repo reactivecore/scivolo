@@ -24,6 +24,13 @@ pub fn missing_parameter_type(param: &str, expected: Option<&str>) -> Message {
     message(AnonymousFunctionMissingParamType, "Type", false, text)
 }
 
+/// `WrongNumberOfParameters` for a function written by hand where one of `expected` parameters is
+/// expected.
+pub fn wrong_number_of_parameters(expected: usize) -> Message {
+    let text = format!("Wrong number of parameters, expected: {expected}");
+    message(WrongNumberOfParameters, "Syntax", true, text)
+}
+
 /// `MissingIdent` for identifier `name`, a type if `is_type`, followed by `hint`.
 pub fn not_found(name: &str, is_type: bool, hint: &str) -> Message {
     let kind = if is_type { "type " } else { "" };
@@ -191,14 +198,48 @@ pub fn wrong_number_of_type_args(tycon: &str, expected: &[String], actual: &[Str
     message(WrongNumberOfTypeArgs, "Syntax", true, text)
 }
 
+/// `MissingTypeParameterFor` for the type constructor shown as `tycon`, used as a type.
+pub fn missing_type_parameter(tycon: &str) -> Message {
+    message(MissingTypeParameterFor, "Syntax", false, format!("Missing type parameter for {tycon}"))
+}
+
+/// `MissingTypeParameterInTypeApp` for the type constructor shown as `tycon`, the argument of a
+/// type application.
+pub fn missing_type_parameter_in_type_app(tycon: &str) -> Message {
+    message(MissingTypeParameterInTypeApp, "Type", false, format!("Missing type parameter for {tycon}"))
+}
+
+/// The error of a type argument shown as `arg` of another kind than its type parameter.
+pub fn wrong_kind_of_type_arg(arg: &str) -> Message {
+    format!("Type argument {arg} does not have the same kind as its bound").into()
+}
+
 /// `TypeDoesNotTakeParameters` for the type shown as `tpe`, not an F-bounded type parameter.
 pub fn type_does_not_take_parameters(tpe: &str) -> Message {
     message(TypeDoesNotTakeParameters, "Type", true, format!("{tpe} does not take type parameters"))
 }
 
-/// `MethodDoesNotTakeParameters` for a reference to `what`, shown with location, applied once.
-pub fn does_not_take_parameters(what: &str) -> Message {
-    message(MethodDoesNotTakeParameters, "Type", true, format!("{what} does not take parameters"))
+/// `MethodDoesNotTakeParameters` for a reference to `what`, shown with location, applied before
+/// if `more`.
+pub fn does_not_take_parameters(what: &str, more: bool) -> Message {
+    let more = if more { " more" } else { "" };
+    message(MethodDoesNotTakeParameters, "Type", true, format!("{what} does not take{more} parameters"))
+}
+
+/// `MissingEmptyArgumentList` for method `what`, shown with location.
+pub fn missing_empty_argument_list(what: &str) -> Message {
+    message(MissingEmptyArgumentList, "Syntax", true, format!("{what} must be called with () argument"))
+}
+
+/// `MissingArgumentList` for method `what`, shown with location.
+pub fn missing_argument_list(what: &str) -> Message {
+    message(MissingArgumentList, "Type", true, format!("missing argument list for {what}"))
+}
+
+/// `ReassignmentToVal` for `name`, where a `Boolean` is expected if `boolean`.
+pub fn reassignment_to_val(name: &str, boolean: bool) -> Message {
+    let note = if boolean { ". Maybe you meant to write an equality test using `==`?" } else { "" };
+    message(ReassignmentToVal, "Type", true, format!("Reassignment to val {name}{note}"))
 }
 
 /// `CantInstantiateAbstractClassOrTrait` for class `name`, a trait if `is_trait`.

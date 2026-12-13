@@ -265,7 +265,7 @@ crates/typer/src/typer/seen_from.rs	fn-lines	normalized_as
 crates/typer/src/typer/select.rs	fn-lines	typed_select
 crates/typer/src/typer/spread_flattening.rs	fn-lines	spreads_flattened
 crates/typer/src/typer/testable_types.rs	pub-tuple	report_untestable
-crates/typer/src/typer/type_apply.rs	fn-lines	instantiation
+crates/typer/src/typer/type_arg_instantiation.rs	fn-lines	instantiation
 crates/typer/src/typer/type_arity.rs	pub-tuple	bounds_of
 crates/typer/src/typer/type_checks.rs	fn-lines	typed_code_in
 crates/typer/src/typer/type_lambdas.rs	fn-lines	typed_lambda_type

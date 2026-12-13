@@ -7,7 +7,7 @@ use super::Typer;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::nme;
-use syntax::ast::{NodeId, TName, Tree};
+use syntax::ast::{NodeId, TName};
 use syntax::diag::Message;
 use tasty::tags::{FINAL, PRIVATE, PROTECTED};
 use tasty::{Kind, SymbolId, Type, TypeId};
@@ -58,18 +58,17 @@ impl Typer<'_> {
 
     /// Reports `CannotBeAccessed` for selection `id` of `name` from `qual` of type `prefix` in
     /// `ctx`, whose members `syms` are inaccessible there: `B.p` of `object B { private val p = 1
-    /// }`. Refuses a type selected from an unstable path, the constructor of a parent or of an
-    /// applied constructor type (`News::unchecked`), and after a refusal (`after_refusal`).
+    /// }`. Refuses after a refusal (`after_refusal`) and for a member of a JDK class that javalib
+    /// declares.
     pub fn inaccessible_select(
         &mut self,
         id: NodeId,
-        (qual, prefix): (TNodeId, TypeId),
+        prefix: TypeId,
         name: TName,
         syms: &[SymbolId],
         ctx: Ctx,
     ) -> TNodeId {
-        let unchecked_new = matches!(*self.ast.tree(id), Tree::Select { qualifier, .. } if self.news.unchecked.contains(&qualifier));
-        if name.is_type && !self.is_stable_path(qual) || unchecked_new || self.after_refusal() {
+        if self.after_refusal() || syms.iter().any(|&s| self.stands_for_jdk_member(s)) {
             return self.unsupported(id, super::access::INACCESSIBLE_MEMBER);
         }
         let text = self.text(name.name).to_owned();
@@ -150,7 +149,7 @@ impl Typer<'_> {
 
     /// Class or package `s` with its owner, as dotty's `showLocated`: `class A in package foo`,
     /// `object O in class C`, without a REPL wrapper object.
-    fn shown_located(&mut self, s: SymbolId) -> String {
+    pub fn shown_located(&mut self, s: SymbolId) -> String {
         let shown = self.shown_symbol(s);
         let Some(mut owner) = self.u.symbol(s).owner else { return shown };
         if self.u.is_package_object(owner)

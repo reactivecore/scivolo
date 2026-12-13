@@ -941,7 +941,8 @@ fn no_false_errors_behind_unsupported_constructs() {
     let untyped = "import scala.language.experimental.genericNumberLiterals\nobject M:\n  val x = 1\n";
     assert_eq!(errors_first(untyped), Ok(()));
     let strict = "import scala.language.strictEquality\nclass A\nclass B\nobject M:\n  val b = A() == B()\n";
-    assert_eq!(errors_first(strict), Err("unsupported comparison of unrelated types".into()));
+    let incomparable = "Values of types A and B cannot be compared with == or !=";
+    assert_eq!(errors_first(strict), Err(format!("type errors [\"{incomparable}\"]")));
     let unimported =
         strict.replace("object M:\n", "object M:\n  import scala.language.strictEquality as _\n");
     assert_eq!(errors_first(&unimported), Ok(()));
@@ -1050,7 +1051,7 @@ fn constructs_diverging_from_dotty_are_refused() {
         ("object Lv { def f() = { var x: Int = _; x } }", "`_` other than as a variable field's value"),
         (
             "class Fi(i: java.io.InputStream) extends java.io.FilterInputStream(i) { def d(): Unit = in = null }",
-            "assignment to a non-variable",
+            "assignment to a non-variable of javalib",
         ),
     ];
     let no_value = "type errors [\"No singleton value available for";

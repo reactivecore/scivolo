@@ -12,6 +12,10 @@ use syntax::ast::constant::Constant;
 use syntax::ast::flags as f;
 use syntax::ast::modifiers::Modifiers;
 use syntax::ast::{List, NodeId, Span, TName, Tree};
+use tasty::{Type, TypeId};
+
+/// The error of function parameters untupled from a by-name tuple.
+const BY_NAME_UNTUPLING: &str = "Parameter untupling cannot be used for call-by-name parameters";
 
 impl Typer<'_> {
     /// Function value `id` of parameters `args` and `body` untupled against `pt`, if `pt` is a
@@ -39,6 +43,9 @@ impl Typer<'_> {
             return Some(self.unsupported(id, "untupled parameters of a wildcard formal"));
         }
         let Ok(formal) = self.fully_defined(formal) else { return None };
+        if let Type::ByName(tuple) = *self.u.ty(formal) {
+            return self.untupled_by_name(id, &params, tuple);
+        }
         let named = self.named_tuple_parts(formal).map(|(_, values)| values);
         let tuple = if named.is_some() { formal } else { self.u.dealias(formal) };
         let (elems, generic) = match named {
@@ -126,6 +133,22 @@ impl Typer<'_> {
         let function = self.ast.node(Tree::Function { args, body: block, mods: None, wildcard: false });
         self.ast.with_span(function, span);
         Some(self.typed_function(function, args, block, pt, ctx))
+    }
+
+    /// Notes dotty's error at each of `params` of function value `id` where a function of a by-name
+    /// `tuple` of as many elements is expected; the error tree of the function.
+    fn untupled_by_name(&mut self, id: NodeId, params: &[NodeId], tuple: TypeId) -> Option<TNodeId> {
+        let dealiased = self.u.dealias(tuple);
+        let (tycon, n) = self.u.applied(dealiased).map(|(tycon, args)| (tycon, args.len()))?;
+        let class = self.u.class_symbol(tycon)?;
+        if n != params.len() || self.u.full_name(class) != format!("scala.Tuple{n}") {
+            return None;
+        }
+        for &q in params {
+            let span = self.ast.span(q);
+            self.post_typer_error(span, BY_NAME_UNTUPLING.into());
+        }
+        Some(self.error_tree(self.ast.span(id)))
     }
 
     /// The type `(T1, ..., Tn)` of the declared types of `params`, an inferred type tree unless

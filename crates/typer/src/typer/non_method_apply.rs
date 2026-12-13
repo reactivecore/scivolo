@@ -9,8 +9,7 @@ use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::flags as f;
 use syntax::ast::{NodeId, Tree};
-use tasty::Kind;
-use tasty::tags::{LAZY, MUTABLE, OBJECT, TRANSPARENT};
+use tasty::tags::TRANSPARENT;
 
 impl Typer<'_> {
     /// For application `id` of `fun`, typed as `f` without `apply`, to the arguments of `proto`:
@@ -28,55 +27,53 @@ impl Typer<'_> {
         {
             return Ok(applied);
         }
-        let n = self.protos[proto].args.len();
-        Err(match self.does_not_take_parameters(fun, f, n, ctx) {
+        Err(match self.does_not_take_parameters(fun, f, ctx) {
             Some(error) => error,
             None => self.refusing_only(|t| t.unsupported(id, super::report::NON_METHOD)),
         })
     }
 
-    /// `MethodDoesNotTakeParameters` for the application of reference `fun`, typed as `f`, to
-    /// `n` arguments: a value, a parameter or a method other than a transparent inline one, as
-    /// `box(1)` and `make[Int](1)` for `def make[T]: Box`; `None` where an
-    /// extension method or a view may give the qualifier another member of the name, as
-    /// `extension (c: C) def n(i: Int)` for `c.n(1)`, or dotty may word it otherwise.
-    fn does_not_take_parameters(&mut self, fun: NodeId, f: TNodeId, n: usize, ctx: Ctx) -> Option<TNodeId> {
-        self.member_site(self.tpd.tpe(f))?;
+    /// `MethodDoesNotTakeParameters` for the application of `fun`, typed as `f`, as `box(1)` of
+    /// `val box: Box`, `O()` of an object `O` or `g(1)(2)` of `def g(x: Int): Int`. `None` where
+    /// an extension method or a view may give the qualifier another member of the name, as
+    /// `extension (c: C) def n(i: Int)` for `c.n(1)`, for a transparent inline method, whose
+    /// expansion may take the arguments, and for a type that is no class type, whose members the
+    /// typer may not find, as `{ def apply(x: Int): Int }`.
+    fn does_not_take_parameters(&mut self, fun: NodeId, f: TNodeId, ctx: Ctx) -> Option<TNodeId> {
+        let tpe = self.tpd.tpe(f);
+        let tpe = self.zonk(tpe);
+        let widened = self.u.widen(tpe);
+        let dealiased = self.u.dealias(widened);
+        self.types().direct_class(dealiased)?;
+        if self.after_refusal() {
+            return None;
+        }
+
         let (reference, typed) = match (self.ast.tree(fun), self.tpd.tree(f)) {
             (Tree::TypeApply { fun: inner, .. }, T::TypeApply { fun: typed, .. }) => (*inner, *typed),
             _ => (fun, f),
         };
-        if n == 0 || !matches!(self.ast.tree(reference), Tree::Ident { .. } | Tree::Select { .. }) {
-            return None;
-        }
-        let s = self.tpd.sym(typed)?;
-        let source = self.syms.flags.get(&s).copied().unwrap_or_default();
-        let sym = self.u.symbol(s);
-        let plain = !sym.flags.has(OBJECT) && !sym.flags.has(LAZY) && !sym.flags.has(MUTABLE);
-        let transparent = sym.flags.has(TRANSPARENT) || source.is(f::TRANSPARENT);
-        let kind = match sym.kind {
-            Kind::Val if plain && !source.is(f::LAZY) && !source.is(f::MUTABLE) && reference == fun => {
-                "value"
+        let sym = self.tpd.sym(self.tpd.meth_part(typed));
+        if let Some(s) = sym {
+            let source = self.syms.flags.get(&s).copied().unwrap_or_default();
+            if self.u.symbol(s).flags.has(TRANSPARENT) || source.is(f::TRANSPARENT) {
+                return None;
             }
-            Kind::Param if reference == fun => "parameter",
-            Kind::Def if !self.u.is_constructor(s) && !transparent => "method",
-            _ => return None,
-        };
-        let (name, owner) = (sym.name.clone(), sym.owner?);
+        }
         let supplied = match *self.tpd.tree(typed) {
-            T::Select { qualifier, .. } => {
+            T::Select { qualifier, name } => {
+                let name = self.text(name.name).to_owned();
                 self.extension_visible(&name, ctx) || self.may_view_member_of(qualifier, &name, ctx)
             }
-            _ => matches!(self.ast.tree(reference), Tree::Select { .. }),
+            T::Ident { .. } => matches!(self.ast.tree(reference), Tree::Select { .. }),
+            _ => false,
         };
-        if supplied || name.contains('$') {
+        if supplied {
             return None;
         }
-        let location = match self.u.symbol(owner).kind {
-            Kind::Def | Kind::Val => String::new(),
-            _ if kind == "parameter" => return None,
-            _ => self.location(owner)?,
-        };
-        Some(self.error(fun, super::errors::does_not_take_parameters(&format!("{kind} {name}{location}"))))
+
+        let shown = sym.map_or_else(|| "expression".to_owned(), |s| self.shown_located(s));
+        let more = matches!(self.tpd.tree(f), T::Apply { .. });
+        Some(self.error(fun, super::errors::does_not_take_parameters(&shown, more)))
     }
 }

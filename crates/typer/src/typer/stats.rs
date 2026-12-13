@@ -127,7 +127,7 @@ impl Typer<'_> {
             && self.is_eta_closure(typed)
             && self.is_pure_expr(typed)
         {
-            return self.unsupported(s, "method reference in statement position");
+            return self.eta_closure_in_statement(typed);
         }
         if !definition && !self.warn_on_interesting_result(typed) {
             let at = self.ast.parens_span(s).unwrap_or_else(|| self.ast.span(s));
