@@ -2343,6 +2343,12 @@ fn package_private_jdk_classes_are_inaccessible() {
     );
     let (_, compiled) = compile_all("jdkprivateimport-out", &sources);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+
+    let same_file = "package p\nimport java.util.*\nobject B { def y = Comparators.x }\n\
+                     object Comparators { def x = 1 }\n";
+    let sources = written("jdkprivateimportsame", &[("a.scala", same_file)]);
+    let (_, compiled) = compile_all("jdkprivateimportsame-out", &sources);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
 }
 
 /// The JDK's concrete `FilterReader.close`, abstract in javalib's `Reader`, is a member of
