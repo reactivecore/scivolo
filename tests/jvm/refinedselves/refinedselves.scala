@@ -29,6 +29,13 @@ object Shadowing:
   }
   object Impl extends Env, Inner { type Q = Int; def extra: Int = 1; def m(i: Int) = i * 10 }
 
+object Source { val extra: Int = 5 }
+trait Importing { self: Env { def extra: Int } =>
+  import Source.extra
+  def r: Int = extra
+}
+object Imported extends Env, Importing { type Q = Int; def extra: Int = 2 }
+
 class Bx[X](val n: Int) { type S = Bx[X]; def s: S = Bx[X](n + 1); override def toString = s"Bx($n)" }
 class Tt(val t: String) { type T = String; def mk: Tt = Tt(t + "!") }
 class Jj { type J = Int; def j: J = 9 }
@@ -37,6 +44,8 @@ class Hj { type I = Jj; val i: I = Jj() }
 object refinedselves:
   def chained[F[X] <: AnyRef { type S = F[X]; def s: S }](x: F[Int]): Any = x.s.s
   def made[A <: AnyRef { type T; val t: T; def mk: A }](x: A): Any = { val y = x.mk; val t: y.T = y.t; (t, y.mk.t) }
+  def bounded(e: Env { type Q <: Int; def q: Q }): Int = e.q + 1
+  def inner(x: AnyRef { type I <: AnyRef { def extra: Int }; def i: I }): Int = x.i.extra
   def nested(x: AnyRef { type I <: AnyRef { type J; def j: J }; val i: I }): Any = x.i.j
 
   def main(args: Array[String]): Unit =
@@ -51,6 +60,9 @@ object refinedselves:
     println((new WithSelf with HasExtra).r8)
     println(new Env with S8 { type Q = Int; def extra = 60 }.r8)
     println(Shadowing.Impl.r)
+    println(Imported.r)
+    println(bounded(Member))
+    println(inner(new { type I = HasExtra; def i = new HasExtra {} }))
     println(chained[Bx](Bx(1)))
     println(made[Tt](Tt("t")))
     println(nested(Hj()))

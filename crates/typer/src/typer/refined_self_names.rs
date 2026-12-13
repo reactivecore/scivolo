@@ -15,8 +15,8 @@ pub const REFINED_SELF: Refusal = Refusal::gap("member of a refined self type");
 
 impl Typer<'_> {
     /// Checks in `find_ref` that level `l`, which defines no `name`, is no class whose self type
-    /// refines it: else `REFINED_SELF`, ambiguous if an inner import supplies the name (`prev`).
-    /// A refinement is no extension method.
+    /// refines it: else `REFINED_SELF`, ambiguous if an import of an inner scope supplies the name
+    /// (`prev`); one in the class's template is shadowed. A refinement is no extension method.
     pub fn check_no_refined_self(
         &mut self,
         l: LevelId,
@@ -27,7 +27,8 @@ impl Typer<'_> {
         if name.is_type || ctx.mode.is(Mode::EXTENSION_METHOD) || self.refined_self(l, name.text).is_none() {
             return Ok(());
         }
-        Err(if prev.is_some() { AMBIGUOUS_REFERENCE } else { REFINED_SELF })
+        let scope = self.levels.def_scope(l);
+        Err(if prev.is_some_and(|h| h.scope != scope) { AMBIGUOUS_REFERENCE } else { REFINED_SELF })
     }
 
     /// Types identifier `id` named `name`, for which `find_ref` gave `REFINED_SELF`, as the
