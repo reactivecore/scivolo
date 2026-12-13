@@ -115,7 +115,7 @@ pub fn compile_attributed<R>(
     if !syntax_errors.is_empty() {
         return Err(syntax_errors);
     }
-    let mut typer = crate::typer_units();
+    let mut typer = crate::TyperUnits::default();
     typer.source_names = files.iter().map(|f| f.tasty_path().to_owned()).collect();
     typer.sources = sources.files().iter().map(|&(base, f)| (f.clone(), base)).collect();
     typer.pickles_tasty = backend != crate::Backend::Native;
@@ -162,6 +162,7 @@ pub fn compile_attributed<R>(
     let dependencies = std::mem::take(&mut typed.dependencies);
     let (classes, semanticdb) = (std::mem::take(&mut typed.pickles), std::mem::take(&mut typed.semanticdb));
     let pickles = Pickles { classes, refused: unpickled, dependencies, semanticdb };
+    let unit = (typed.root, crate::Waiting::of(&mut typed, &mut typer));
     drop(typer);
     typed.tpd.shrink();
     let (mut in_backend, mut codegen, start) = (false, Duration::ZERO, Started::now());
@@ -172,7 +173,6 @@ pub fn compile_attributed<R>(
         codegen = start.elapsed();
         out
     };
-    let unit = (typed.root, crate::Waiting::of(&mut typed));
     let trees = (&mut typed.tpd, &mut typed.diags);
     let lowered =
         crate::lower_trees_after_prep(u, trees, unit, (&mut names, &mut fresh), sources, (backend, generate));

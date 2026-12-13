@@ -233,15 +233,13 @@ pub struct Waiting {
 }
 
 impl Waiting {
-    /// Takes what the typer left in `typed`.
-    pub fn of(typed: &mut typer::Typed) -> Self {
-        let prepared = typed.for_lowering.take();
-        let prepared = prepared.map(|p| *p.downcast().expect("what `synthetic_members` returned"));
-        Waiting { refusal: typed.late_refusal.take(), prepared }
+    /// Takes what typing the last unit of `units` left in them and in its `typed` trees.
+    pub fn of(typed: &mut typer::Typed, units: &mut TyperUnits) -> Self {
+        Waiting { refusal: typed.late_refusal.take(), prepared: units.synthetic_members.0.take() }
     }
 }
 
-/// What `synthetic_members` leaves for the lowering of its unit.
+/// What `Synthesis` leaves for the lowering of a unit.
 struct Prepared {
     definitions: Definitions,
     /// The diagnostics of the exporters it defined (Scala.js).
@@ -335,39 +333,40 @@ fn lower_with_rules<R>(
 }
 
 /// Typer units whose synthetic members are added before their inline calls expand.
-pub fn typer_units() -> typer::Units {
-    let mut units = typer::Units::default();
-    units.synthetic_members = Some(synthetic_members);
-    units
-}
+pub type TyperUnits = typer::Units<Synthesis>;
 
-/// Adds the synthetic members of the classes of typed unit `root` (dotty's `SyntheticMembers` as
-/// PostTyper runs it), on Scala.js then the exporters of `PrepJSInterop`, which runs before
-/// pickling; returns a `Prepared`.
-fn synthetic_members(
-    lent: Lent<'_>,
-    root: TNodeId,
-    files: &typer::SourceFiles,
-) -> std::result::Result<Option<typer::ForLowering>, (Span, String)> {
-    let (u, tpd, names, fresh) = lent;
-    let sources = Sources::new(files.sources.iter().map(|(f, _)| f)).map_err(|what| (Span::NONE, what))?;
-    let prepare = || {
-        let mut definitions = definitions(u)?;
-        let mut l = Lower::new((u, &mut definitions), tpd, (names, fresh), sources);
-        l.before_inlining = true;
-        l.options.capture_checked = unit_options::capture_checked(&files.cfgs);
-        l.record_files(root, &files.starts);
-        phases::synthetic::add_all(&mut l, root)?;
-        let mut export_diags = None;
-        if l.u.modes.scala_js {
-            l.warnings = Diagnostics::default();
-            phases::prep_js_interop::add_exporters(&mut l, root)?;
-            export_diags = Some(std::mem::take(&mut l.warnings));
-        }
-        Ok(Prepared { definitions, export_diags })
-    };
-    let prepared: Result<Prepared> = prepare();
-    prepared.map(|p| Some(Box::new(p) as typer::ForLowering)).map_err(|e| (e.at, e.what))
+/// Adds the synthetic members of a unit, on Scala.js then the exporters of `PrepJSInterop`, which
+/// runs before pickling; holds what it left for the lowering of the last unit until that takes it.
+#[derive(Default)]
+pub struct Synthesis(Option<Prepared>);
+
+impl typer::SyntheticMembers for Synthesis {
+    fn add(
+        &mut self,
+        (u, tpd, names, fresh): Lent<'_>,
+        root: TNodeId,
+        files: &typer::SourceFiles,
+    ) -> std::result::Result<(), (Span, String)> {
+        let sources =
+            Sources::new(files.sources.iter().map(|(f, _)| f)).map_err(|what| (Span::NONE, what))?;
+        let prepare = || {
+            let mut definitions = definitions(u)?;
+            let mut l = Lower::new((u, &mut definitions), tpd, (names, fresh), sources);
+            l.before_inlining = true;
+            l.options.capture_checked = unit_options::capture_checked(&files.cfgs);
+            l.record_files(root, &files.starts);
+            phases::synthetic::add_all(&mut l, root)?;
+            let mut export_diags = None;
+            if l.u.modes.scala_js {
+                l.warnings = Diagnostics::default();
+                phases::prep_js_interop::add_exporters(&mut l, root)?;
+                export_diags = Some(std::mem::take(&mut l.warnings));
+            }
+            Ok(Prepared { definitions, export_diags })
+        };
+        self.0 = Some(prepare().map_err(|e: Unsupported| (e.at, e.what))?);
+        Ok(())
+    }
 }
 
 impl<'a> Lower<'a> {

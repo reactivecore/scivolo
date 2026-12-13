@@ -53,8 +53,8 @@ pub enum Mark {
 }
 
 impl Mark {
-    /// Lists every mark.
-    pub const ALL: [Mark; 20] = [
+    /// Lists the marks a copy of a tree keeps (dotty's `StickyKey`s); it loses the others.
+    pub const STICKY: [Mark; 7] = [
         Mark::TrailingMap,
         Mark::TuplingMap,
         Mark::Backquoted,
@@ -62,32 +62,7 @@ impl Mark {
         Mark::SplicedInCall,
         Mark::WasNamedArg,
         Mark::InlinedBlock,
-        Mark::FreshType,
-        Mark::InternalAnnotation,
-        Mark::ExplicitCast,
-        Mark::NullCast,
-        Mark::BoxedType,
-        Mark::UnboxedType,
-        Mark::StaticSelect,
-        Mark::StaticQualifier,
-        Mark::EndlessLoop,
-        Mark::SplicedTypeQuote,
-        Mark::ImplicitQualifier,
-        Mark::DroppedOperand,
-        Mark::ByNameClosure,
     ];
-
-    /// Tells whether a copy of a tree keeps the mark (dotty's `StickyKey`).
-    pub fn is_sticky(self) -> bool {
-        use Mark::*;
-        match self {
-            TrailingMap | TuplingMap | Backquoted | SyntheticUnit | SplicedInCall | WasNamedArg
-            | InlinedBlock => true,
-            FreshType | InternalAnnotation | ExplicitCast | NullCast | BoxedType | UnboxedType
-            | StaticSelect | StaticQualifier | EndlessLoop | SplicedTypeQuote | ImplicitQualifier
-            | DroppedOperand | ByNameClosure => false,
-        }
-    }
 
     /// Gives the bit that stands for the mark in a set of marks.
     pub fn bit(self) -> u32 {
@@ -96,6 +71,6 @@ impl Mark {
 
     /// Determines the set of the sticky marks.
     pub fn sticky_bits() -> u32 {
-        Mark::ALL.iter().filter(|m| m.is_sticky()).fold(0, |bits, m| bits | m.bit())
+        Mark::STICKY.iter().fold(0, |bits, m| bits | m.bit())
     }
 }

@@ -7,18 +7,23 @@ use crate::sbt::{Dependencies, ExtractApi, ExtractDependencies};
 use crate::tpd::TNodeId;
 use crate::{Fallback, Typed, Units};
 use crate::{SourceFiles, Typer};
-use std::any::Any;
 use syntax::ast::Span;
 use syntax::diag::Phase;
 
-/// Adds the synthetic members of the classes of typed unit `root` of files `SourceFiles` (dotty's
-/// `SyntheticMembers` as PostTyper runs it), on Scala.js also the exporters of `PrepJSInterop`,
-/// and returns what it leaves for the lowering; or why it cannot.
-pub type SyntheticMembers =
-    fn(Lent<'_>, TNodeId, &SourceFiles) -> Result<Option<ForLowering>, (Span, String)>;
+/// What adds the synthetic members of a unit's classes before its inline calls expand, keeping what
+/// it finds for the lowering of the unit; `()` adds none.
+pub trait SyntheticMembers {
+    /// Adds the synthetic members of the classes of typed unit `root` of files `files` (dotty's
+    /// `SyntheticMembers` as PostTyper runs it), on Scala.js also the exporters of `PrepJSInterop`;
+    /// or why it cannot.
+    fn add(&mut self, lent: Lent<'_>, root: TNodeId, files: &SourceFiles) -> Result<(), (Span, String)>;
+}
 
-/// What `SyntheticMembers` leaves for the lowering of the unit, which alone knows its type.
-pub type ForLowering = Box<dyn Any + Send + Sync>;
+impl SyntheticMembers for () {
+    fn add(&mut self, _: Lent<'_>, _: TNodeId, _: &SourceFiles) -> Result<(), (Span, String)> {
+        Ok(())
+    }
+}
 
 /// Wraps typed source files `files` in a package clause of the root package.
 pub fn root_package(typer: &mut Typer, files: &[TNodeId]) -> TNodeId {
@@ -30,14 +35,13 @@ pub fn root_package(typer: &mut Typer, files: &[TNodeId]) -> TNodeId {
     typer.tpd.node(crate::tpd::Tree::PackageDef { pid, stats }, Span::NONE, Some(tpe), None)
 }
 
-impl Units {
+impl<S: SyntheticMembers> Units<S> {
     /// Completes typed unit `typed` of source files `files`: its annotations, type variables,
     /// synthetic members and inline calls. Each stage runs on the files no refusal lies in so far,
     /// so that the refusals of all files are collected, and not at all after type errors or a
     /// refusal in no file.
     pub fn finish(&mut self, mut typer: Typer, typed: TNodeId, files: &[TNodeId]) -> Result<Typed, Fallback> {
         let mut pickles = Vec::new();
-        self.for_lowering = None;
         typer.report_cyclic_base_type(Span::NONE);
         typer.check_val_parameter_overrides(0);
         self.note(&mut typer);
@@ -111,19 +115,9 @@ impl Units {
         let late = typer.late.refusals.take().and_then(|late| late.into_iter().next());
         let late_refusal = late.map(|r| (r.at, r.text));
         let dependencies = expanded.unwrap_or_default();
-        let (for_lowering, semanticdb) = (self.for_lowering.take(), std::mem::take(&mut self.occurrences));
+        let semanticdb = std::mem::take(&mut self.occurrences);
         let tpd = typer.tpd;
-        Ok(Typed {
-            tpd,
-            root,
-            diags,
-            pickles,
-            dependencies,
-            semanticdb,
-            late_refusal,
-            for_lowering,
-            suspended,
-        })
+        Ok(Typed { tpd, root, diags, pickles, dependencies, semanticdb, late_refusal, suspended })
     }
 
     /// Flattens the spreads of the files `at.1` of unit `at.0` not refused, adds their synthetic
@@ -191,12 +185,9 @@ impl Units {
     fn add_synthetic_members(&mut self, typer: &mut Typer, typed: TNodeId, files: &[TNodeId]) {
         let Some(root) = self.kept_root(typer, typed, files) else { return };
         let lent = (&mut *typer.u, &mut typer.tpd, &mut *typer.names, &mut *typer.fresh);
-        match self.synthetic_members.map_or(Ok(None), |add| add(lent, root, &typer.files)) {
-            Ok(left) => self.for_lowering = left,
-            Err((at, what)) => {
-                typer.unsupported_text_at(at, what);
-                self.note(typer);
-            }
+        if let Err((at, what)) = self.synthetic_members.add(lent, root, &typer.files) {
+            typer.unsupported_text_at(at, what);
+            self.note(typer);
         }
     }
 

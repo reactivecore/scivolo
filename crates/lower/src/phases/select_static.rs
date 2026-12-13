@@ -78,8 +78,8 @@ pub fn assign_after_qualifier(l: &mut Lower, assign: TNodeId, qualifier: TNodeId
 }
 
 /// Makes `{ qual; g }(args)` `{ qual; g(args) }`, and a closure of `{ qual; g }` a block of the
-/// closure of `g`, for a block `transform` made, or one in
-/// `lifted`, which then holds `t` (dotty's `SelectStatic.normalize`).
+/// closure of `g`, for a block `transform` made, or one in `lifted`, which then holds `t` (dotty's
+/// `SelectStatic.normalize`).
 pub fn normalize(l: &mut Lower, t: TNodeId, lifted: &mut FxHashSet<TNodeId>) {
     let fun = match *l.tpd.tree(t) {
         Tree::Apply { fun, .. } | Tree::TypeApply { fun, .. } => fun,

@@ -71,7 +71,7 @@ fn typed_unit(name: &str, text: &str) -> Option<Result<typer::Typed, typer::Fall
     let root = p.parse();
     let cfg = p.s.cfg;
     let root = Desugar::new(&mut p.ast, p.s.names, &mut p.s.diags, &mut p.fresh, &source, cfg).unit(root);
-    let mut units = Units::default();
+    let mut units = <Units>::default();
     units.pickles_tasty = true;
     units.sources = vec![(source.clone(), 0)];
     Some(units.type_unit(&mut u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), None))

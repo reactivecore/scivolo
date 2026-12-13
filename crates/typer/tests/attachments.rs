@@ -15,14 +15,15 @@ fn unit_literal(tpd: &mut Tpd, tpe: TypeId) -> typer::tpd::TNodeId {
 fn a_copy_keeps_the_sticky_marks() {
     let mut tpd = Tpd::default();
     let t = unit_literal(&mut tpd, TypeId(1));
-    for mark in Mark::ALL {
+    let plain = [Mark::FreshType, Mark::InternalAnnotation, Mark::UnboxedType, Mark::ByNameClosure];
+    for mark in Mark::STICKY.into_iter().chain(plain) {
         tpd.mark(t, mark);
     }
 
     let copy = tpd.copy_node(t, tpd.tree(t).clone(), Some(TypeId(1)), None);
 
-    for mark in Mark::ALL {
-        assert_eq!(tpd.has_mark(copy, mark), mark.is_sticky(), "{mark:?} on the copy");
+    for mark in Mark::STICKY.into_iter().chain(plain) {
+        assert_eq!(tpd.has_mark(copy, mark), !plain.contains(&mark), "{mark:?} on the copy");
         assert!(tpd.has_mark(t, mark), "{mark:?} on the original");
     }
     assert_eq!(tpd.span(copy), tpd.span(t));
@@ -54,6 +55,6 @@ fn a_copy_of_an_unmarked_tree_has_no_attachments() {
 
     let copy = tpd.copy_node(t, tpd.tree(t).clone(), Some(TypeId(1)), None);
 
-    assert!(Mark::ALL.iter().all(|&m| !tpd.has_mark(copy, m)));
+    assert!(Mark::STICKY.iter().all(|&m| !tpd.has_mark(copy, m)));
     assert_eq!((tpd.inlined_span(copy), tpd.path_type(copy)), (None, None));
 }

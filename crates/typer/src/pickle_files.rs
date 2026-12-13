@@ -7,7 +7,7 @@ use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use tasty::SymbolId;
 
-impl Units {
+impl<S> Units<S> {
     /// Pickles the top-level classes of typed source files `files` of `typer.files` into `out` if
     /// `pickles_tasty`; a refusal at each file refused, or in `unpickled` if set, none for an
     /// internal one (`ERROR_TYPE`) while another file is refused or has type errors.

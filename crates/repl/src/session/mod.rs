@@ -10,6 +10,7 @@ use crate::earlier::{self, Earlier};
 use crate::input::{self, Input, Parsed};
 use crate::{import_text, imports, line_names, render, report, wrap};
 use libimage::Image;
+use lower::TyperUnits;
 use run::Unit;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use syntax::diag::Diagnostics;
@@ -18,7 +19,7 @@ use syntax::source::SourceFile;
 use tasty::Universe;
 use typer::inlining::Macros;
 use typer::tpd::TNodeId;
-use typer::{Fallback, Typed, Units};
+use typer::{Fallback, Typed};
 use vm::{Vm, VmError};
 
 const RESETTING: &str = "Resetting REPL state.";
@@ -35,7 +36,7 @@ pub struct Session {
     vm: Vm,
     image: &'static Image,
     u: Universe,
-    units: Units,
+    units: TyperUnits,
     names: Names,
     fresh: FreshNames,
     /// The index of the last wrapper object; it grows across resets.
@@ -61,7 +62,7 @@ impl Session {
     pub fn new(mut vm: Vm, image: &'static Image, width: i32) -> Result<Session, VmError> {
         vm.start_runtime("repl", &[])?;
         let (names, fresh) = (Names::default(), FreshNames::default());
-        let (u, units) = (Universe::open_image(image), lower::typer_units());
+        let (u, units) = (Universe::open_image(image), TyperUnits::default());
         let (earlier, exit) = (Vec::new(), None);
         let (line, base, res, quiet, loading) = (0, 0, 0, false, 0);
         Ok(Session {
@@ -85,7 +86,7 @@ impl Session {
     /// Forgets the definitions of all inputs; the VM keeps their code under names not reused.
     pub fn reset(&mut self) {
         self.u = Universe::open_image(self.image);
-        self.units = lower::typer_units();
+        self.units = TyperUnits::default();
         self.names = Names::default();
         self.fresh = FreshNames::default();
         self.base = self.line;
@@ -160,8 +161,8 @@ impl Session {
         let defs = render::definitions(&mut self.u, &object, &units, &points);
         let defs = defs.into_iter().map(|d| (report::place(&parsed.source, d.point, false), d)).collect();
         let members = earlier::members(&mut self.u, &object);
-        let (names, fresh) = (&mut self.names, &mut self.fresh);
-        let lowered = lower::lower(&mut self.u, &mut typed, names, fresh, &parsed.source);
+        let (unit, names) = ((&mut typed, &mut self.units), (&mut self.names, &mut self.fresh));
+        let lowered = lower::lower(&mut self.u, unit, names, &parsed.source);
         let files = lowered.map_err(|e| vec![report::unsupported(&e.what)])?;
         let earlier = Earlier { object, imports, shown, members };
         let (count, warnings) = report::warnings(&parsed.source, &parsed.diags, self.width as usize);

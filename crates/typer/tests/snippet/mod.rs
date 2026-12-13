@@ -47,7 +47,7 @@ pub fn type_text(u: &mut Universe, names: &mut Names, text: &str, options: &[&st
     let cfg = p.s.cfg;
     let root = Desugar::new(&mut p.ast, p.s.names, &mut p.s.diags, &mut p.fresh, &source, cfg).unit(root);
     assert!(!p.s.diags.has_errors(), "syntax errors in:\n{text}");
-    Units::default().type_unit(u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), None).map_err(|e| {
+    <Units>::default().type_unit(u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), None).map_err(|e| {
         match e {
             Fallback::Unsupported { what, .. } => what,
             Fallback::Errors(d) => {
