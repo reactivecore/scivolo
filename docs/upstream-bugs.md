@@ -32,7 +32,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 64 | dotty | scala/scala3#27009 |
 | 65 | dotty | scala/scala3#20245 |
 | 66 | dotty | not reported, not sure it is a bug; related: scala/scala3#11153 |
-| 67 | dotty | not reported |
+| 68 | dotty | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1699,7 +1699,7 @@ the release binaries, run from the repository root:
     - **Expected**: `global`, as the JVM and the VM print.
     - **Observed**: `[E172] Ambiguous given instances: both object b and object a match type
       TC[Long]` at the argument `si`, and the compilation fails.
-67. **A macro's selection of a top-level definition from its package fails at runtime** (dotty
+68. **A macro's selection of a top-level definition from its package fails at runtime** (dotty
     3.9.0 `QuotesImpl`, `Select.unique`).
     - `Select.unique(Ref(pkg), "topLevel")` finds the method in the package object and selects it
       from the package itself, also under `-Xcheck-macros`. Ours calls it on the package object

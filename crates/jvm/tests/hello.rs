@@ -1248,7 +1248,7 @@ fn package_values_are_terms_with_module_value_flags() {
 /// `typeRef` and `termRef` of a package class and value, `This` of the class and `Ref` of the value
 /// (#844) are the types dotty has, told apart by the extractors, `show` and `==`; code selecting
 /// from `This` and `Ref` runs, also a method of the package object, where dotty's fails
-/// (docs/upstream-bugs.md 67).
+/// (docs/upstream-bugs.md 68).
 #[test]
 fn package_references_are_dotty_s() {
     let lib = std::fs::read_to_string(root().join("tests/macros/PackageTypes.scala"));
