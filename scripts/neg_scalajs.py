@@ -75,7 +75,7 @@ def check_errors(path):
 
 
 def ours(scivolo, path):
-    code, out, err = run([scivolo, "-d", os.path.join(OUT, "out"), path], TIMEOUT)
+    code, out, err = run([scivolo, "-d", os.path.join(OUT, "out"), path], TIMEOUT, errors="strict")
     if code is None:
         return None, "timeout"
     text = out + err

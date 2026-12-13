@@ -21,7 +21,7 @@ from typer_stress import stress
 def diff(path):
     rel = relative(str(Path(path).resolve()))
     opts = next((o for r, o, _ in selected(rel) if r == rel), "")
-    _, out, _ = run([*DUMP_JVM, "--list", write_list("one.tsv", [(rel, opts)])])
+    _, out, _ = run([*DUMP_JVM, "--list", write_list("one.tsv", [(rel, opts)])], errors="strict")
     actual = split(out).get(rel, "")
     expected = load_expected().get(rel, "")
     lines = lambda s: [l + "\n" for l in re.sub(r"(\((?=[A-Z]))", r"\n\1", s).splitlines() if not l.startswith("== stats")]

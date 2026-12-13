@@ -42,7 +42,7 @@ def javalib_classes():
 def lang_classes():
     """java.base's top-level classes of `java.lang`, javalib's or not."""
     modules = Path(shutil.which("javap")).resolve().parent.parent / "lib/modules"
-    _, out, _ = run(["jimage", "list", modules])
+    _, out, _ = run(["jimage", "list", modules], errors="strict")
     module, names = "", []
     for line in out.splitlines():
         if line.startswith("Module: "):
@@ -100,7 +100,7 @@ def constants(classes):
 
 
 def main():
-    version = run(["javap", "-version"])[1].strip()
+    version = run(["javap", "-version"], errors="strict")[1].strip()
     if version.split(".")[0] != JDK:
         sys.exit(f"javap of JDK {JDK} expected, found {version}")
     javalib = set(javalib_classes())

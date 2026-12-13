@@ -34,8 +34,8 @@ def main(files, inlined):
     paths = [str(Path(f).resolve()) for f in files]
     lst = write_list(WORK / "list.tsv", [(p, options_of(Path(p).read_text())) for p in paths])
     mode = ["--inlined"] if inlined else []
-    _, oracle, _ = run(scala_cli.oracle("typer-oracle", WORK / "oracle-ws", *mode, "--list", lst))
-    code, ours, _ = run([*DUMP_JVM, *mode, "--list", lst], 120)
+    _, oracle, _ = run(scala_cli.oracle("typer-oracle", WORK / "oracle-ws", *mode, "--list", lst), errors="strict")
+    code, ours, _ = run([*DUMP_JVM, *mode, "--list", lst], 120, errors="strict")
     expected, actual = records(oracle), records("" if code is None else ours)
     for p in paths:
         e, errors, warnings = expected.get(p, ("== no oracle output", [], []))

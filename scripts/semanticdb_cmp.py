@@ -174,7 +174,7 @@ def document(path, numbers, definitions, typed=True):
 
 def metap(path, definitions):
     """metap's text of SemanticDB file `path`, without the lines with `=>` if `definitions`."""
-    return [line for line in run([*METAP, path])[1].splitlines() if not definitions or " => " not in line]
+    return [line for line in run([*METAP, path], errors="strict")[1].splitlines() if not definitions or " => " not in line]
 
 
 def compare(i, source, args):

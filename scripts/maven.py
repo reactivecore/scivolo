@@ -12,7 +12,7 @@ def fetch(*args):
     if not _built:
         output(["cargo", "build", "-q", "--release", "-p", "scivolo-fetch"], stderr=None, cwd=ROOT)
         _built.append(True)
-    code, out, _ = run([PROGRAM, *args], stderr=None)
+    code, out, _ = run([PROGRAM, *args], stderr=None, errors="strict")
     if code != 0:
         sys.exit(f"scivolo-fetch {' '.join(args)} failed")
     return out.splitlines()
