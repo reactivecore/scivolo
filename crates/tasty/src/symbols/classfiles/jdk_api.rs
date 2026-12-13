@@ -6,6 +6,7 @@ use super::javalib::library_owners;
 use super::method_type::method_type;
 use super::signature_polymorphic::is_signature_polymorphic;
 use super::signatures::Sig;
+use super::visibility;
 use crate::tags::OBJECT;
 use crate::types::TypeId;
 use classfile::{ACC_BRIDGE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC, ACC_SYNTHETIC, ClassInfo, MemberInfo};
@@ -36,7 +37,8 @@ impl Universe {
     /// Selects among members `found` of class `owner` those `jdk_lacks` finds, all where the JDK
     /// lacks the class (`jdk_lacks_class`), each member
     /// checked once: methods, values and class parameters, not objects nor members entered from
-    /// class files. The others take their types from the JDK (`take_jdk_type`), and are signature
+    /// class files. The others take their types from the JDK (`take_jdk_type`), are public where the
+    /// JDK's are (`EnumSet.clone`, `protected[util]` in javalib) and signature
     /// polymorphic where the JDK's are (javalib's `VarHandle.compareAndSet`). The JDK's members of
     /// their name that none of them declares are entered beside them (`JarFile`'s constructor
     /// taking a `Runtime.Version`).
@@ -57,6 +59,7 @@ impl Universe {
             match declaration(self, m, &info) {
                 Some(member) => {
                     self.take_jdk_type(m, member, &info);
+                    visibility::widen(self, m, member.access);
                     if is_signature_polymorphic(self, owner, member) {
                         self.set_signature_polymorphic(m);
                     }

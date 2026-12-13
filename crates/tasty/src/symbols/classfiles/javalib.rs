@@ -14,26 +14,23 @@ use std::sync::Arc;
 
 impl Universe {
     /// Enters into class `c`, a `java.*` or `javax.*` class of the library other than `Object`,
-    /// the members of its JDK class file named as no library member of `c` is, nor a concrete one
-    /// of its bases (`FilterReader.close`, abstract in javalib's `Reader`), its base classes'
-    /// first, once per class: an object's class gets the static members, a class the instance
-    /// ones; package-private ones but constructors are left out. A name of which a member is
-    /// refused is not entered.
+    /// the members of its JDK class file named as no library member of `c` is, inherited or not
+    /// (`AbstractStringBuilder.getChars` beside javalib's `CharSequence.getChars`,
+    /// `Collection.equals` beside `Object`'s), its base classes' first, once per class: an
+    /// object's class gets the static members, a class the instance ones; package-private ones but
+    /// constructors are left out. A name of which a member is refused is not entered.
     pub fn enter_jdk_members(&mut self, c: SymbolId) {
         if !self.loaders.jdk_member_classes.insert(c) {
             return;
         }
         let Some(info) = self.jdk_class_of(c) else { return };
-        let bases = self.linearization(c);
-        for &base in &bases[1..] {
+        for &base in &self.linearization(c)[1..] {
             self.enter_jdk_members(base);
         }
-        let present: FxHashSet<String> = bases
-            .iter()
-            .flat_map(|&b| self.symbol(b).decls.iter().map(move |d| (b, d)))
-            .filter(|&(b, d)| b == c || self.body(*d).is_some())
-            .filter(|(_, d)| !self.loaders.classfile_descriptors.contains_key(d))
-            .map(|(_, &d)| self.symbol(d).name.clone())
+        let own = self.symbol(c).decls.iter();
+        let present: FxHashSet<String> = own
+            .filter(|d| !self.loaders.classfile_descriptors.contains_key(d))
+            .map(|&d| self.symbol(d).name.clone())
             .collect();
         self.enter_jdk_where(c, &info, |m| !present.contains(&m.name));
     }
@@ -45,9 +42,9 @@ impl Universe {
         self.enter_jdk_where(c, &info, |m| m.name == name);
     }
 
-    /// Enters into library class `c` (an object's class for a static one) the public or protected
-    /// class of its JDK class file nested in it and named `name` (`C` or its object `C$`), as
-    /// `Runtime.Version`, if `c` lacks it: the declarations named `name` entered.
+    /// Enters into library class `c` (an object's class for a static one) the class of its JDK
+    /// class file nested in it and named `name` (`C` or its object `C$`), as `Runtime.Version`, if
+    /// `c` lacks it: the declarations named `name` entered.
     pub fn enter_jdk_nested(&mut self, c: SymbolId, name: &str) -> Vec<SymbolId> {
         let Some(info) = self.jdk_class_of(c) else { return Vec::new() };
         let statics = self.symbol(c).flags.has(OBJECT);
@@ -56,7 +53,6 @@ impl Universe {
             n.outer.as_deref() == Some(info.name.as_str())
                 && n.name.as_deref() == Some(simple)
                 && (n.flags & ACC_STATIC != 0) == statics
-                && n.flags & (ACC_PUBLIC | ACC_PROTECTED) != 0
         });
         let Some(nested) = nested.cloned() else { return Vec::new() };
         let Some(inner) = self.jdk_class(&nested.inner) else {

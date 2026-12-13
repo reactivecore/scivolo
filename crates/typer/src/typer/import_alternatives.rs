@@ -6,8 +6,10 @@
 use super::Typer;
 use super::find_ref::{Hit, Name, Prec};
 use super::idents::Found;
-use crate::ctx::{Ctx, Level, LevelId};
+use crate::ctx::{Ctx, Level, LevelId, Mode};
 use crate::defn::ref_type;
+use tasty::SymbolId;
+use tasty::tags::PRIVATEqualified;
 
 impl Typer<'_> {
     /// What import `i` supplies as `name` with its precedence: a named import if `allowed.0`,
@@ -37,6 +39,26 @@ impl Typer<'_> {
             Found { prefix: f.prefix, syms: syms.collect(), import: f.import }
         });
         Some((self.extensions_only(f, ctx)?, Prec::WildImport))
+    }
+
+    /// Determines the classes import `i` supplies under term name `name`, whose constructor proxies
+    /// the name may refer to, and the import's precedence: none for a type name or while looking
+    /// for extension methods, nor a qualified private class inaccessible in `ctx` (the JDK's
+    /// package-private `java.util.Comparators` under `import java.util.*`), whose proxy has its
+    /// access boundary (dotty's `classConstructorCompanion`).
+    pub fn imported_companions(&mut self, i: usize, name: Name, ctx: Ctx) -> (Vec<SymbolId>, Prec) {
+        if name.is_type || ctx.mode.is(Mode::EXTENSION_METHOD) {
+            return (Vec::new(), Prec::WildImport);
+        }
+        let named = self.named_import_ref(i, name.text, true);
+        let prec = if named.is_some() { Prec::NamedImport } else { Prec::WildImport };
+        let Some(mut f) = named.or_else(|| self.wild_import_ref(i, name.text, true)) else {
+            return (Vec::new(), prec);
+        };
+        f.syms.retain(|&s| {
+            !self.u.symbol(s).flags.has(PRIVATEqualified) || self.is_imported_selectable(s, f.prefix, ctx)
+        });
+        (f.syms, prec)
     }
 
     /// The accessible non-private members named as `f`'s symbols of `f`'s prefix if none of them

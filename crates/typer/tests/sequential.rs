@@ -1035,11 +1035,6 @@ fn constructs_diverging_from_dotty_are_refused() {
             "untupled parameters of a wildcard formal",
         ),
         (
-            "class CS extends CharSequence { def length = 0; def charAt(i: Int) = 'a'
-             def subSequence(a: Int, b: Int): CharSequence = this; def s = toString }",
-            "Object member a JDK interface redeclares",
-        ),
-        (
             "class A(x: Int) { def this(s: String) = this(); def this() = this(0) }",
             "secondary constructor calling a later constructor",
         ),

@@ -30,13 +30,17 @@ fn empty_param_list(u: &mut Universe, s: SymbolId) -> bool {
 }
 
 /// Whether `o`, a member of class `c` and not private, hides `m` of a base class of its class:
-/// `c` declares `o`, or each parent of `c` that inherits `m` does so through `o`'s class (dotty's
-/// `mapInherited` dropping what a class's own members match).
+/// `c` declares `o`, or `o` hides `m` in each parent of `c` that inherits `m` (dotty's
+/// `mapInherited` dropping what a class's own members match). `Collection.equals` does not hide
+/// `Object.equals` in `AbstractCollection`, a child of both, nor in `AbstractQueue` below it.
 fn declared_below(u: &mut Universe, c: SymbolId, o: SymbolId, m: SymbolId) -> bool {
     let (Some(a), Some(b)) = (u.symbol(o).owner, u.symbol(m).owner) else { return false };
     if a == b || !u.derives_from(a, b) || u.symbol(o).flags.has(PRIVATE) {
         return false;
     }
     let parents: Vec<SymbolId> = u.parents(c).into_iter().filter_map(|p| u.class_symbol(p)).collect();
-    a == c || parents.into_iter().all(|p| !u.derives_from(p, b) || u.derives_from(p, a))
+    a == c
+        || parents
+            .into_iter()
+            .all(|p| !u.derives_from(p, b) || u.derives_from(p, a) && declared_below(u, p, o, m))
 }

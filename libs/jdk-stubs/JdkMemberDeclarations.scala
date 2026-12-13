@@ -30,6 +30,46 @@ package java.lang {
   }
 }
 
+// The members of `Object` the JDK's interfaces redeclare, which dotty finds in them.
+package java.lang {
+  trait CharSequence { def toString(): String }
+  trait ProcessHandle {
+    def equals(other: Any): scala.Boolean
+    def hashCode(): Int
+  }
+}
+
+package java.security {
+  trait Principal {
+    def equals(another: Any): scala.Boolean
+    def hashCode(): Int
+    def toString(): String
+  }
+}
+
+package java.util {
+  trait Comparator[T] { def equals(obj: Any): scala.Boolean }
+  trait Collection[E] {
+    def equals(o: Any): scala.Boolean
+    def hashCode(): Int
+  }
+  trait Set[E] extends Collection[E] {
+    def equals(o: Any): scala.Boolean
+    def hashCode(): Int
+  }
+  trait Map[K, V] {
+    def equals(o: Any): scala.Boolean
+    def hashCode(): Int
+  }
+  object Map {
+    trait Entry[K, V] {
+      def equals(o: Any): scala.Boolean
+      def hashCode(): Int
+    }
+    @static def ofEntries[K, V](entries: Entry[? <: K, ? <: V]*): Map[K, V] = null
+  }
+}
+
 package java.lang.ref {
   abstract class Reference[T]
   class SoftReference[T] extends Reference[T] { def get(): T = null.asInstanceOf[T] }
@@ -54,7 +94,12 @@ package java.lang.reflect {
 }
 
 package java.nio.file {
-  trait Path { def toRealPath(options: LinkOption*): Path }
+  trait Path {
+    def toRealPath(options: LinkOption*): Path
+    def equals(other: Any): scala.Boolean
+    def hashCode(): Int
+    def toString(): String
+  }
 }
 
 package java.util {
@@ -100,12 +145,6 @@ package java.util {
 }
 
 package java.util {
-  trait Map[K, V]
-  object Map {
-    trait Entry[K, V]
-    @static def ofEntries[K, V](entries: Entry[? <: K, ? <: V]*): Map[K, V] = null
-  }
-
   final class Optional[T] private () {
     def flatMap[U](mapper: function.Function[? >: T, ? <: Optional[? <: U]]): Optional[U] = null
   }

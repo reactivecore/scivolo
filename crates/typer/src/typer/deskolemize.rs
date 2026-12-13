@@ -128,7 +128,8 @@ fn range(u: &mut Universe, lo: TypeId, hi: TypeId, v: i8) -> TypeId {
 }
 
 /// `tycon[args]` without skolems at variance `v`, not 0: its arguments approximated at the
-/// variances of its parameters; a type lambda alias given a wildcard at `v` 1 reduced as
+/// variances of its parameters, a wildcard's bounds at `v` (`Class[? <: x.CAP]`
+/// of `Class.asSubclass`); a type lambda alias given a wildcard at `v` 1 reduced as
 /// `Universe::wildcard_applied` does (dotty's `derivedAppliedType`, whose `appliedTo` reduces it);
 /// at `v` -1, where an invariant parameter's argument needs bounds, `Nothing & Any` for a type
 /// lambda and `Nothing & C[? …]` for a class (dotty's `range` of `Nothing` and those).

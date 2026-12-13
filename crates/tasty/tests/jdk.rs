@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use tasty::tags::{PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified};
 use tasty::{JavaSources, Kind, SymbolId, Universe};
 use testprograms::{JAVALIB_TASTY, NATIVE_LIBRARY, library};
 
@@ -22,6 +23,31 @@ fn jdk_declarations_replace_javalib_members_of_their_names() {
     assert_eq!(u.decl(integer, "valueOf").unwrap().len(), 3);
     assert!(!u.decl(integer, "parseInt").unwrap().is_empty());
     assert!(u.package("jdk-declarations").is_none());
+}
+
+/// The members of `Object` the JDK's interfaces redeclare are members of javalib's, also without a
+/// JDK: `Queue.hashCode` is `Collection`'s, as in TASTy and NIR dotty writes.
+#[test]
+fn jdk_interfaces_redeclare_object_members() {
+    let Some(mut u) = with_javalib() else { return };
+    let redeclared = [
+        ("java.lang", "CharSequence", "toString", "java.lang.CharSequence"),
+        ("java.lang", "ProcessHandle", "equals", "java.lang.ProcessHandle"),
+        ("java.nio.file", "Path", "toString", "java.nio.file.Path"),
+        ("java.security", "Principal", "hashCode", "java.security.Principal"),
+        ("java.util", "ArrayList", "equals", "java.util.ArrayList"),
+        ("java.util", "Comparator", "equals", "java.util.Comparator"),
+        ("java.util", "List", "hashCode", "java.util.List"),
+        ("java.util", "Map", "equals", "java.util.Map"),
+        ("java.util", "Queue", "hashCode", "java.util.Collection"),
+        ("java.util", "Set", "hashCode", "java.util.Set"),
+    ];
+    for (pkg, name, member, owner) in redeclared {
+        let c = class(&mut u, pkg, name);
+        let found = u.member(c, member);
+        let owners: Vec<String> = found.iter().map(|&m| u.full_name(u.symbol(m).owner.unwrap())).collect();
+        assert_eq!(owners, [owner], "{name}.{member}");
+    }
 }
 
 fn class(u: &mut Universe, pkg: &str, name: &str) -> SymbolId {
@@ -199,6 +225,42 @@ fn javalib_classes_are_final_as_in_jdk_21_without_a_jdk() {
         assert_eq!(plain.is_class_final_as_in_jdk(without), is_final, "{pkg}.{name}");
     }
     assert!(classes.len() > 500, "{}", classes.len());
+}
+
+/// The modifiers a public member has none of.
+const RESTRICTED: [u8; 4] = [PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified];
+
+/// With JDK 21, each public instance method its class files declare in a top-level javalib class
+/// public in it or a superclass, package-private ones as `AbstractStringBuilder` included, is a
+/// public declaration of a base class of the class with the erasure of its descriptor.
+#[test]
+fn methods_of_javalib_classes_are_those_of_jdk_21() {
+    let Some(mut u) = with_jdk_21() else { return };
+    let mut missing = Vec::new();
+    for (pkg, name, c) in public_jdk_21_classes(&mut u) {
+        let mut declaring = Some(u.jdk_class_of(c).unwrap().name.clone());
+        while let Some(info) = declaring.take().filter(|n| n != "java/lang/Object") {
+            let info = u.jdk_class(&info).unwrap();
+            for m in &info.methods {
+                let hidden = classfile::ACC_STATIC | classfile::ACC_SYNTHETIC;
+                if m.access & classfile::ACC_PUBLIC == 0 || m.access & hidden != 0 || m.name == "<init>" {
+                    continue;
+                }
+                let erasure = tasty::descriptor_erasure(&m.descriptor).unwrap();
+                let bases = u.linearization(c);
+                let named: Vec<SymbolId> =
+                    bases.into_iter().flat_map(|b| u.decls_named(b, m.name.as_str())).collect();
+                let public =
+                    named.into_iter().filter(|&s| !RESTRICTED.iter().any(|&t| u.symbol(s).flags.has(t)));
+                let public: Vec<SymbolId> = public.filter(|&s| u.symbol(s).kind == Kind::Def).collect();
+                if !public.into_iter().any(|s| u.erased_method(s) == erasure) {
+                    missing.push(format!("{pkg}.{name}: {}.{}{}", info.name, m.name, m.descriptor));
+                }
+            }
+            declaring = info.superclass.clone();
+        }
+    }
+    assert_eq!(missing, Vec::<String>::new());
 }
 
 /// The top-level classes public in JDK 21 whose javalib classes declare parents of other base

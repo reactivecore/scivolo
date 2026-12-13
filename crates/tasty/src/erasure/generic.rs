@@ -182,9 +182,15 @@ impl Universe {
             return alias;
         }
         let prefix = match *self.ty(t) {
-            Type::Sym(Some(p), _) | Type::TypeRef(p, _) if self.symbol(s).kind == Kind::Type => p,
+            Type::Sym(Some(p), _) | Type::TypeRef(p, _) => p,
             _ => return self.info(s),
         };
-        self.member_info(prefix, s)
+        if self.symbol(s).kind == Kind::Type {
+            return self.member_info(prefix, s);
+        }
+        match self.wildcard_param_upper(prefix, s) {
+            Some(hi) => self.intern_type(Type::Bounds(crate::NOTHING, hi)),
+            None => self.info(s),
+        }
     }
 }

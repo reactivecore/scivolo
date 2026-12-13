@@ -201,12 +201,7 @@ impl Typer<'_> {
                         level = self.levels.outer(last);
                         continue;
                     } else {
-                        let term = !name.is_type && !ctx.mode.is(Mode::EXTENSION_METHOD);
-                        let named = term.then(|| self.named_import_ref(i, name.text, true)).flatten();
-                        let prec = if named.is_some() { Prec::NamedImport } else { Prec::WildImport };
-                        let types = named
-                            .or_else(|| term.then(|| self.wild_import_ref(i, name.text, true)).flatten());
-                        let classes = types.map(|f| f.syms).unwrap_or_default();
+                        let (classes, prec) = self.imported_companions(i, name, ctx);
                         if classes.iter().any(|&s| self.is_exported_class(s)) {
                             return Err(EXPORTED_PROXY);
                         }

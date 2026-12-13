@@ -34,7 +34,7 @@ pub use signature_polymorphic::SignaturePolymorphic;
 use super::{Kind, SymbolId, Universe};
 use crate::Erased;
 use crate::defn::PrimitiveClass;
-use classfile::{ACC_MODULE, ACC_PUBLIC, ClassInfo};
+use classfile::{ACC_MODULE, ClassInfo};
 use names::nme;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -90,9 +90,10 @@ impl Universe {
         Some(read(&mut self.loaders.jdk.as_ref()?.lock().unwrap_or_else(PoisonError::into_inner)))
     }
 
-    /// Package or public class `name` of package `pkg` (an object `C$` stands for its class `C`)
-    /// entered from the JDK, if the universe has a JDK, `pkg` is in one of the JDK's root
-    /// packages, and the package lacks the class and its object, with its nested classes.
+    /// Package or class `name` of package `pkg` (an object `C$` stands for its class `C`) entered
+    /// from the JDK, if the universe has a JDK, `pkg` is in one of the JDK's root packages, and the
+    /// package lacks the class and its object, with its nested classes; a package-private class
+    /// too, whose public members its public subclasses inherit (`ChronoLocalDateImpl`).
     pub fn jdk_decl(&mut self, pkg: SymbolId, name: crate::NameId) -> Vec<SymbolId> {
         if self.loaders.jdk.is_none() {
             return Vec::new();
@@ -116,7 +117,7 @@ impl Universe {
             return Vec::new();
         }
         let Some(info) = self.jdk_class(&format!("{outer}/{class}")) else { return Vec::new() };
-        if info.access & ACC_PUBLIC == 0 || info.access & ACC_MODULE != 0 {
+        if info.access & ACC_MODULE != 0 {
             return Vec::new();
         }
         let entered = classpath::enter(self, pkg, class, &info, info.access);
