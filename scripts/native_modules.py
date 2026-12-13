@@ -2,19 +2,17 @@
 command lowering a unit and the oracle its NIR is compared with (ADR 0046)."""
 import os
 import zipfile
-from pathlib import Path
 
 import scalalib_sources
+from harness import LIBS, RELEASE, ROOT
 from versions import NATIVE as VERSION
 from versions import SCALA
 
-ROOT = Path(__file__).resolve().parent.parent
 SN = ROOT / "ref/scala-native"
-LIBS = Path(os.environ.get("SCIVOLO_LIBS", ROOT / "ref/libs"))
 WORK = ROOT / "tmp/lib"
 ORACLE_JARS = WORK / "sn/jars"
 ENV = os.environ | {"SCIVOLO_LIBS": str(ORACLE_JARS)} if ORACLE_JARS.is_dir() else None
-LOWER = ROOT / "target/release/scivolo-lower"
+LOWER = RELEASE / "scivolo-lower"
 MODULES = ["nativelib", "clib", "posixlib", "windowslib", "javalib", "auxlib", "scalalib",
            "test-interface-sbt-defs", "test-interface-common", "test-interface", "junit-runtime"]
 # The modules without a jar of their own: the module whose jar holds their classes, as Scala

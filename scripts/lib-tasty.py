@@ -18,19 +18,17 @@ difference, numbers replaced by N), unpickled.txt (why the classes of a file hav
 one summary line.
 """
 import collections
-import concurrent.futures
 import importlib
 import os
 import re
 import shutil
-import subprocess
 import sys
 import zipfile
 
 import native_modules as lib
 import tasty_compare
+from harness import each, run, write_tsv
 
-lib_compile = importlib.import_module("lib-compile")
 jvm_tasty = importlib.import_module("jvm-tasty")
 
 PICKLE = "--pickle"
@@ -47,12 +45,10 @@ def lower(module, unit, env):
     out = unit_dir(module, shown)
     cmd = lib.lower_cmd(module, unit, out)
     cmd.insert(1, PICKLE)
-    try:
-        r = subprocess.run(cmd, capture_output=True, text=True, errors="replace",
-                           timeout=lib.TIMEOUT * len(unit), env=env)
-    except subprocess.TimeoutExpired:
+    code, _, err = run(cmd, lib.TIMEOUT * len(unit), env=env)
+    if code is None:
         return shown, "timeout", []
-    return shown, "ok" if r.returncode == 0 else "refused", r.stderr.splitlines()
+    return shown, "ok" if code == 0 else "refused", err.splitlines()
 
 
 def oracle(module):
@@ -94,8 +90,7 @@ def module_units(module, filter_, env):
         reason = next((l for l in whole[2] if l.strip() and not l.startswith("no TASTy: ")), "")
         whole_refused = f"one unit {whole[1]}: {reason[:200]}"
         shutil.rmtree(lib.WORK / module / "tasty-out", ignore_errors=True)
-    with concurrent.futures.ThreadPoolExecutor(lib.JOBS) as pool:
-        return list(pool.map(lambda u: lower(module, u, env), units)), whole_refused
+    return each(lambda u: lower(module, u, env), units, lib.JOBS), whole_refused
 
 
 def compare(module, ours):
@@ -141,7 +136,7 @@ def main(module, filter_):
         unpickled += [f"{shown}: {l.removeprefix('no TASTy: ')}" for l in stderr if l.startswith("no TASTy: ")]
         changed += [f"{shown}: {p}" for p in nir_changed(module, shown, plain)]
     rows = compare(module, ours)
-    lib_compile.write_tsv(work / "tasty.tsv", rows)
+    write_tsv(work / "tasty.tsv", rows)
     groups = collections.Counter(r[2] for r in rows if r[1] == "differ")
     (work / "tasty-groups.txt").write_text("".join(f"{c:5} {g}\n" for g, c in groups.most_common()))
     (work / "unpickled.txt").write_text("".join(f"{l}\n" for l in unpickled))

@@ -13,7 +13,8 @@ import sys
 import time
 
 import snapshot_directions as directions
-from snapshot import ROOT, SHOWN, Failed, report
+from harness import ROOT
+from snapshot import SHOWN, Failed, report
 
 BASELINES = ROOT / "tests/conformance"
 

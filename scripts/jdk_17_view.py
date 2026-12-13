@@ -4,36 +4,25 @@ JDK 17 or 21 has, public, by class and name, whose name JDK 17's class lacks
 NIR of ref/libs's javalib, and the same for JDK 21. Fails if javalib has an overload JDK 17 or 21
 lacks of an interface method name that JDK has."""
 import re
-import subprocess
 import sys
-from pathlib import Path
 
-from versions import NATIVE
+from harness import ROOT, output
+from jdk_inherited import javalib_methods
 
-ROOT = Path(__file__).resolve().parent.parent
-JAVALIB = ROOT / f"ref/libs/javalib_native0.5_3-{NATIVE}.jar"
 OUT = ROOT / "crates/lower/src/symbols/jdk_17_missing.rs"
-DUMP = ROOT / "target/release/scivolo-nir-dump"
 METHODS = ROOT / "tmp/jdk-17-view/methods.tsv"
 CHECKER = ROOT / "scripts/JdkMembers.java"
 DEF = re.compile(r"^(?:[a-z]+ )*def @((?:java|javax)\.[\w.$]+)::(\w+)\(([^)]*)\)")
 
 
 def seen(cmd):
-    out = subprocess.run([*cmd, str(METHODS)], capture_output=True, text=True, check=True).stdout
-    return {tuple(f[:3]): (f[3], f[4]) for f in (line.split("\t") for line in out.splitlines())}
+    return {tuple(f[:3]): (f[3], f[4]) for f in (line.split("\t") for line in output([*cmd, METHODS]).splitlines())}
 
 
 def main():
-    version = subprocess.run(["java", "-version"], capture_output=True, text=True).stderr
-    if 'version "21' not in version:
-        sys.exit(f"java of JDK 21 expected, found {version.splitlines()[0]}")
-    nir = subprocess.run([str(DUMP), "--dump", str(JAVALIB)], capture_output=True, text=True, check=True).stdout
-    methods = sorted({m.groups() for line in nir.splitlines() if (m := DEF.match(line))})
-    METHODS.parent.mkdir(parents=True, exist_ok=True)
-    METHODS.write_text("".join("\t".join(m) + "\n" for m in methods))
-    jdk21 = seen(["java", str(CHECKER)])
-    jdk17 = seen(["scala-cli", "run", "--server=false", "--quiet", "--jvm", "17", str(CHECKER), "--"])
+    methods = javalib_methods(DEF, METHODS)
+    jdk21 = seen(["java", CHECKER])
+    jdk17 = seen(["scala-cli", "run", "--server=false", "--quiet", "--jvm", "17", CHECKER, "--"])
     overloads = sorted(
         m for jdk in (jdk17, jdk21) for m, (found, kind) in jdk.items() if found == "name" and kind == "interface"
     )

@@ -1,8 +1,9 @@
 """dotty's compiler kept running in one JVM per thread and class path (scripts/DottyCompile.java)."""
 import os
-import signal
 import subprocess
 import threading
+
+from harness import kill_group
 
 END = "\x01END "
 
@@ -10,10 +11,7 @@ END = "\x01END "
 def kill(p):
     """Kills process `p`'s group, if still there, and waits for `p`."""
     if p.poll() is None:
-        try:
-            os.killpg(p.pid, signal.SIGKILL)
-        except OSError:
-            pass
+        kill_group(p)
     p.wait()
     try:
         p.stdin.close()

@@ -1,22 +1,19 @@
 """The typer test files, their lists for scivolo-typer-dump and the oracle, and the records both print."""
 import re
 import sys
-from pathlib import Path
 
+import oracle_records
+from harness import RELEASE, ROOT
+from oracle_records import options_of
 from versions import SCALA
 
-ROOT = Path(__file__).resolve().parent.parent
 TESTS = ROOT / "ref/dotty/tests"
 WORK = ROOT / f"tmp/typer/{SCALA}"
-DUMP = ROOT / "target/release/scivolo-typer-dump"
+DUMP = RELEASE / "scivolo-typer-dump"
 # The dump typing against the JDK, as the oracle and the JVM backend do.
-DUMP_JVM = [str(DUMP), "--jvm"]
+DUMP_JVM = [DUMP, "--jvm"]
 CORPORA = ("programs", "pos", "neg")
-USING = re.compile(r"^//> using options (.*)$", re.M)
-
-
-def options_of(text):
-    return " ".join(o for u in USING.findall(text) for o in u.split())
+EXPECTED = WORK / "expected.txt"
 
 
 def tests():
@@ -54,34 +51,11 @@ def corpus(rel):
 
 
 def write_list(name, rows):
-    path = WORK / name
-    path.write_text("".join(f"{ROOT / rel}\t{opts}\n" for rel, opts in rows))
-    return path
-
-
-def split(output):
-    """{path relative to the repository: record text} from dump or oracle output, recorded in any
-    checkout."""
-    records = {}
-    for chunk in output.split("== file ")[1:]:
-        path, _, body = chunk.partition("\n")
-        records[relative(path)] = body
-    return records
-
-
-def relative(path):
-    """`path` relative to the repository, also for a path from another checkout."""
-    if Path(path).is_relative_to(ROOT):
-        return str(Path(path).relative_to(ROOT))
-    marker = next((m for m in ("/ref/dotty/", "/tests/programs/", "/tests/explicit-nulls/", "/crates/") if m in path), None)
-    if marker is None:
-        sys.exit(f"{path}: not in the repository")
-    return marker[1:] + path.split(marker, 1)[1]
+    return oracle_records.write_list(WORK / name, rows)
 
 
 def load_expected():
-    path = WORK / "expected.txt"
-    return split(path.read_text(encoding="utf-8")) if path.exists() else {}
+    return oracle_records.load_expected(EXPECTED)
 
 
 def has_errors(record):

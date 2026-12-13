@@ -1,0 +1,64 @@
+import os
+import subprocess
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+import harness as h
+
+
+class RunTest(unittest.TestCase):
+    def test_a_result_is_the_exit_code_and_both_outputs(self):
+        self.assertEqual(h.run(["sh", "-c", "echo a; echo b >&2; exit 3"]), (3, "a\n", "b\n"))
+        self.assertEqual(h.run(["sh", "-c", "echo a; echo b >&2"], 10, stderr=subprocess.STDOUT), (0, "a\nb\n", ""))
+        self.assertEqual(h.run(["cat"], input="x"), (0, "x", ""))
+
+    def test_a_timeout_has_no_exit_code_and_kills_the_children(self):
+        with tempfile.TemporaryDirectory() as d:
+            late = Path(d) / "late"
+            self.assertEqual(h.run(["sh", "-c", f"echo a; (sleep 2; touch {late}) & wait"], 0.5), (None, "a\n", ""))
+            time.sleep(2)
+            self.assertFalse(late.exists())
+
+    def test_a_missing_program_raises(self):
+        with self.assertRaises(FileNotFoundError):
+            h.run(["/no/such/program"], 1)
+
+    def test_output_exits_on_a_failure_and_a_timeout(self):
+        self.assertEqual(h.output(["echo", "a"]), "a\n")
+        with self.assertRaisesRegex(SystemExit, r"(?s)failed \(3\).*why"):
+            h.output(["sh", "-c", "echo why >&2; exit 3"])
+        with self.assertRaisesRegex(SystemExit, "timed out"):
+            h.output(["sleep", "60"], 0.2)
+
+    def test_output_rejects_bytes_that_are_no_text(self):
+        with self.assertRaises(UnicodeDecodeError):
+            h.output(["printf", "\\377"])
+
+    def test_each_keeps_the_order_and_raises_a_failure(self):
+        self.assertEqual(h.each(lambda i: i * i, range(20), 4), [i * i for i in range(20)])
+        with self.assertRaises(SystemExit):
+            h.each(lambda i: h.output(["sh", "-c", f"exit {i}"]), range(3))
+
+
+class ResultsTest(unittest.TestCase):
+    def test_a_filtered_run_keeps_the_other_rows_and_a_full_one_drops_them(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "results.tsv"
+            path.write_text("a\tpassed\nb\tcrashed\tx\n")
+            rows = h.update(path, "b", {"b": ("passed", "")})
+            self.assertEqual(rows, {"a": ("passed", ""), "b": ("passed", "")})
+            self.assertEqual(path.read_text(), "a\tpassed\t\nb\tpassed\t\n")
+            self.assertEqual(h.update(path, "", {}), {})
+            self.assertEqual(path.read_text(), "")
+
+    def test_a_missing_result_file_has_no_rows(self):
+        self.assertEqual(h.load(Path(os.devnull + ".missing")), {})
+
+    def test_a_table_escapes_its_cells(self):
+        self.assertEqual(h.table(["A", "B"], "lr", [("a|b", 1)]), "| A | B |\n|---|---:|\n| a\\|b | 1 |\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -15,7 +15,8 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+from harness import ROOT
+
 EXPECTED = ROOT / "tests/sn/expected-failures.tsv"
 PASSED = ROOT / "tests/sn/passed.tsv"
 PLATFORMS = ["macos", "linux"]

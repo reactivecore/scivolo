@@ -4,14 +4,12 @@ scala-library's sources jar, patched with `git apply` and overridden by the file
 ref/scala-native/scalalib/overrides-3.9 and overrides-3, in tmp/lib/scalalib/src; beside it, the TASTy of
 the JDK classes they use that javalib does not define, and the library jars they are lowered against."""
 import shutil
-import subprocess
 import sys
 import zipfile
-from pathlib import Path
 
+from harness import ROOT, run
 from versions import NATIVE, SCALA
 
-ROOT = Path(__file__).resolve().parent.parent
 # The override directories for Scala 3.9.0, most specific first (`scalaVersionDirectories`): the
 # first `.scala` file or patch for a path wins, a patch applies to the pristine source, one for a
 # file 3.9.0's library lacks is skipped.
@@ -85,10 +83,9 @@ def sources(libs):
             if (rel := patch.relative_to(overrides).with_suffix("")) in claimed or not (SRC / rel).exists():
                 continue
             claimed.add(rel)
-            cmd = ["git", "apply", "--whitespace=fix", "--recount", str(patch)]
-            r = subprocess.run(cmd, cwd=SRC, capture_output=True, text=True)
-            if r.returncode != 0:
-                sys.exit(f"{patch.relative_to(ROOT)} does not apply: {r.stderr.strip()}")
+            code, _, err = run(["git", "apply", "--whitespace=fix", "--recount", patch], cwd=SRC)
+            if code != 0:
+                sys.exit(f"{patch.relative_to(ROOT)} does not apply: {err.strip()}")
     (SRC / ".done").touch()
     return SRC
 
@@ -101,11 +98,11 @@ def libs(jars):
     LIBS.mkdir(parents=True, exist_ok=True)
     if not lazyvals.exists():
         cmd = ["scala-cli", "--power", "compile", "--server=false", "--offline", "-S", SCALA, "-O", "-experimental",
-               "--jar", str(jars / f"nativelib_native0.5_3-{NATIVE}.jar"), "--compile-output", str(LIBS / "lazyvals"),
-               str(SRC / "scala/runtime/LazyVals.scala")]
-        r = subprocess.run(cmd, capture_output=True, text=True)
-        if r.returncode != 0 or not lazyvals.exists():
-            sys.exit(f"compiling LazyVals.scala failed: {r.stderr.strip()}")
+               "--jar", jars / f"nativelib_native0.5_3-{NATIVE}.jar", "--compile-output", LIBS / "lazyvals",
+               SRC / "scala/runtime/LazyVals.scala"]
+        code, _, err = run(cmd)
+        if code != 0 or not lazyvals.exists():
+            sys.exit(f"compiling LazyVals.scala failed: {err.strip()}")
     for jar in jars.glob("*.jar"):
         if not (LIBS / jar.name).exists() and jar.name != LIBRARY:
             (LIBS / jar.name).symlink_to(jar.resolve())

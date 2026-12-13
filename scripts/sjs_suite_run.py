@@ -5,10 +5,8 @@ A class whose code does not link is left out (its bootstrapper removed) and the 
 runner is restarted after the class that crashed node or ran out of time.
 """
 import json
-import os
 import queue
 import re
-import signal
 import subprocess
 import threading
 import time
@@ -16,7 +14,7 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
-from dotty_sources import ROOT
+from harness import ROOT, kill_group, time_limit
 from sjs_suite_link import BOOTSTRAPPER, DETAIL_LENGTH, first_line, link
 
 
@@ -44,7 +42,7 @@ globalThis.sjsSuiteClasses = JSON.parse(fs.readFileSync(process.argv[2], "utf8")
 for (const f of process.argv.slice(3)) vm.runInThisContext(fs.readFileSync(f, "utf8"), { filename: f });
 """
 # Seconds a test class may run (`SCIVOLO_TIMEOUT` overrides).
-CLASS_TIMEOUT = int(os.environ.get("SCIVOLO_TIMEOUT", "120"))
+CLASS_TIMEOUT = time_limit(120)
 FAILED = {"Error", "Failure"}
 
 
@@ -95,7 +93,7 @@ def run_until_stuck(cmd, events):
         try:
             line = lines.get(timeout=max(0.0, deadline - time.monotonic()))
         except queue.Empty:
-            os.killpg(p.pid, signal.SIGKILL)
+            kill_group(p)
             why = "timeout"
             break
         if line is None:
@@ -135,7 +133,6 @@ def link_and_run(tools, out, runner_out, work, compile_runner):
     """Links and runs the test classes compiled into `out`, the runner compiled by
     `compile_runner(source, dest)` (None or its error): class → (outcome, detail)."""
     js = work / "js"
-    js.mkdir(parents=True, exist_ok=True)
     classes = bootstrapped(out)
     if failed := compile_runner(runner_source(work, out), runner_out):
         return {c: ("runner refused", failed) for c in classes}

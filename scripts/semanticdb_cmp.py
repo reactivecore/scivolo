@@ -17,22 +17,16 @@ the CI test in crates/jvm/tests/semanticdb.rs. `--reuse-dotty` keeps dotty's fil
 run.
 """
 import argparse
-import concurrent.futures
 import difflib
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
-from dotty_js import SCALAJS_CLI
-from versions import NATIVE, SCALA, SCALAJS
+import scala_cli
+from harness import RELEASE, ROOT, each, run
 
-ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "tmp/semanticdb"
-OURS = {name: ROOT / "target/release" / f"scivolo-{binary}"
-        for name, binary in [("jvm", "jvm"), ("js", "js"), ("native", "aot")]}
-PLATFORM = {"jvm": [], "js": ["--js", "--js-version", SCALAJS, "--js-cli-version", SCALAJS_CLI],
-            "native": ["--native", "--native-version", NATIVE]}
+OURS = {"jvm": RELEASE / "scivolo-jvm", "js": RELEASE / "scivolo-js", "native": RELEASE / "scivolo-aot"}
 EXPECTED = ROOT / "tests/semanticdb/expected"
 METAP = ["coursier", "launch", "org.scalameta:semanticdb-metap_2.13.18:4.15.2", "-M", "scala.meta.cli.Metap", "--"]
 JOBS = 4
@@ -53,28 +47,27 @@ def options(target, text):
 def dotty(i, source, target, text, platform="jvm"):
     """Compiles `source` with dotty for `platform`; its error output if it fails."""
     work = WORK / platform
-    cmd = ["nice", "scala-cli", "--power", "compile", "-S", SCALA, *PLATFORM[platform], "--server=false",
-           "--quiet", "--workspace", str(work / "ws" / str(i)), "-d", str(work / "classes/dotty" / str(i))]
-    cmd += [a for o in options(target, text) for a in ["-O", o]]
-    run = subprocess.run([*cmd, source], cwd=ROOT, capture_output=True, text=True)
-    return run.stderr if run.returncode else None
+    code, _, err = run(["nice", *scala_cli.command(
+        "compile", platform, work / "ws" / str(i), scala_cli.NO_SERVER, "-d", work / "classes/dotty" / str(i),
+        *scala_cli.scalac(options(target, text)), source)], cwd=ROOT)
+    return err if code else None
 
 
 def ours(i, source, target, text, platform):
     """Compiles `source` with the scivolo compiler of `platform`; its error output if it fails."""
     classes = WORK / platform / "classes/ours" / str(i)
-    cmd = ["nice", str(OURS[platform]), "-d", str(classes)]
+    cmd = ["nice", OURS[platform], "-d", classes]
     if platform == "native":
         directives = WORK / platform / "options" / str(i) / "Options.scala"
         directives.parent.mkdir(parents=True, exist_ok=True)
         quoted = " ".join('"' + o + '"' for o in options(target, text))
         directives.write_text(f"//> using options {quoted}\n")
-        sources = [source, str(directives)]
+        sources = [source, directives]
     else:
         cmd += [f"--scalac-option={o}" for o in options(target, text)]
         sources = [source]
-    run = subprocess.run([*cmd, *sources], cwd=ROOT, capture_output=True, text=True)
-    return run.stderr if run.returncode else None
+    code, _, err = run([*cmd, *sources], cwd=ROOT)
+    return err if code else None
 
 
 def varint(data, at):
@@ -181,8 +174,7 @@ def document(path, numbers, definitions, typed=True):
 
 def metap(path, definitions):
     """metap's text of SemanticDB file `path`, without the lines with `=>` if `definitions`."""
-    lines = subprocess.run([*METAP, str(path)], capture_output=True, text=True).stdout.splitlines()
-    return [line for line in lines if not definitions or " => " not in line]
+    return [line for line in run([*METAP, path])[1].splitlines() if not definitions or " => " not in line]
 
 
 def compare(i, source, args):
@@ -213,7 +205,7 @@ def compare(i, source, args):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--platform", choices=sorted(PLATFORM), default="jvm")
+    parser.add_argument("--platform", choices=sorted(OURS), default="jvm")
     parser.add_argument("--fields", type=lambda s: {int(n) for n in s.split(",")})
     parser.add_argument("--text", action="store_true")
     parser.add_argument("--definitions", action="store_true")
@@ -233,8 +225,7 @@ def main():
     if not args.reuse_dotty:
         shutil.rmtree(WORK / args.platform / "dotty", ignore_errors=True)
     shutil.rmtree(WORK / args.platform / "ours", ignore_errors=True)
-    with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
-        outcomes = list(pool.map(lambda a: compare(a[0], a[1], args), enumerate(sources)))
+    outcomes = each(lambda a: compare(*a, args), enumerate(sources), JOBS)
     counts = {}
     for source, (outcome, detail) in zip(sources, outcomes):
         counts[outcome] = counts.get(outcome, 0) + 1

@@ -16,15 +16,14 @@ import re
 import shutil
 import sys
 
-from dotty_sources import ROOT, SCALA, run
+import scala_cli
+from harness import ROOT, run
+from js_programs import SCIVOLO_JS
 from sjs_suite_report import write
 from sjs_suite_run import DETAIL_LENGTH, Tools, first_line, link_and_run
+from versions import SCALA, SCALAJS
 
 WORK = ROOT / "tmp/js/sjs-suite"
-SCIVOLO_JS = ROOT / "target/release/scivolo-js"
-from versions import SCALAJS
-# The scala-js-cli scala-cli 1.14.0 loads for `--js`: it finds none of 1.23.0.
-SCALAJS_CLI = "1.22.0"
 JUNIT = f"org.scala-js:scalajs-junit-test-runtime_2.13:{SCALAJS}"
 # Scala.js's `testSuiteCommonSettings` and `testSuite` source directories for this configuration,
 # but for the `require-scala2` ones.
@@ -82,9 +81,9 @@ def name(f):
 
 def ours(files, tools, base):
     """Compiles `files` with scivolo-js into `base`/out: file → (outcome, detail) of each refused."""
-    cp = [a for j in tools.junit for a in ("--cp", str(j))]
+    cp = [a for j in tools.junit for a in ("--cp", j)]
     opts = [f"--scalac-option={o}" for o in OPTIONS]
-    _, _, err = run([str(SCIVOLO_JS), "--leave-out-refused", *cp, *opts, "-d", str(base / "out"),
+    _, _, err = run([SCIVOLO_JS, "--leave-out-refused", *cp, *opts, "-d", base / "out",
                      *map(name, files)], COMPILE_TIMEOUT, cwd=ROOT)
     (base / "compile.log").write_text(err)
     refused = {}
@@ -100,19 +99,18 @@ def ours(files, tools, base):
 def ours_runner(tools, out):
     """Compiles the runner with scivolo-js against `out`."""
     def compile_runner(src, dest):
-        cp = [a for j in [*tools.junit, out] for a in ("--cp", str(j))]
-        code, _, err = run([str(SCIVOLO_JS), *cp, "-d", str(dest), str(src)], RUNNER_TIMEOUT, cwd=ROOT)
+        cp = [a for j in [*tools.junit, out] for a in ("--cp", j)]
+        code, _, err = run([SCIVOLO_JS, *cp, "-d", dest, src], RUNNER_TIMEOUT, cwd=ROOT)
         return None if code == 0 else first_line(err) or "timeout"
     return compile_runner
 
 
-def scala_cli(base, files, extra=()):
+def compile_dotty(base, files, extra=()):
     """Compiles `files` with dotty for Scala.js into `base`/out; its errors' first lines by file."""
     out = base / "out"
     shutil.rmtree(out, ignore_errors=True)
-    cmd = ["scala-cli", "--power", "compile", "--server=false", "--js", "--js-version", SCALAJS, "--js-cli-version",
-           SCALAJS_CLI, "-S", SCALA, "--workspace", str(base / "ws"), "--dep", JUNIT, *extra,
-           *[a for o in [*OPTIONS, "-color:never"] for a in ("-O", o)], "-d", str(out), *map(str, files)]
+    cmd = ["scala-cli", "--power", "compile", scala_cli.NO_SERVER, "-S", SCALA, *scala_cli.PLATFORM["js"], "--workspace",
+           base / "ws", "--dep", JUNIT, *extra, *scala_cli.scalac([*OPTIONS, "-color:never"]), "-d", out, *files]
     code, stdout, stderr = run(cmd, COMPILE_TIMEOUT, cwd=ROOT)
     (base / "compile.log").write_text(stdout + stderr)
     errors, header = {}, None
@@ -129,7 +127,7 @@ def dotty(files, base):
     """Compiles `files` with dotty, leaving out the files it rejects: file → (outcome, detail)."""
     rejected, todo = {}, list(files)
     for _ in range(DOTTY_ROUNDS):
-        code, errors, why = scala_cli(base, todo)
+        code, errors, why = compile_dotty(base, todo)
         if code == 0:
             return rejected
         if not errors:
@@ -142,7 +140,7 @@ def dotty(files, base):
 def dotty_runner(out):
     """Compiles the runner with dotty against `out`."""
     def compile_runner(src, dest):
-        code, errors, why = scala_cli(dest.parent, [src], ["--extra-jars", str(out)])
+        code, errors, why = compile_dotty(dest.parent, [src], scala_cli.jars([out]))
         return None if code == 0 else next(iter(errors.values()), why)
     return compile_runner
 

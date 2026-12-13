@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from dotty_sources import ROOT
+from harness import ROOT
 from sjs_suite_link import blame
 
 A = "file:/w/test-suite/org/scalajs/testsuite/x/A.scala"

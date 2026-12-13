@@ -5,8 +5,10 @@ import re
 import subprocess
 import threading
 
+from harness import load, outcomes_by, save
+from oracle_records import split
 from typer_corpus import (CORPORA, DUMP, DUMP_JVM, WORK, corpus, feature_stats, has_errors, load_expected, selected,
-                          split, write_list)
+                          write_list)
 
 FILE_TIMEOUT = 120
 OUTCOMES = ["passed", "differ", "warnings differ", "rejected", "errors differ", "missing errors", "extra errors",
@@ -119,23 +121,18 @@ def runnable_rows(filter_, expected):
 
 def write_results(rows, name):
     """Write `name` and print the files whose outcome changed against its previous version."""
-    results = WORK / name
-    previous = {}
-    if results.exists():
-        for line in results.read_text().splitlines():
-            n, o, _ = (line.split("\t") + ["", ""])[:3]
-            previous[n] = o
-    results.write_text("".join(f"{n}\t{o}\t{d}\n" for n, (o, d) in sorted(rows.items())))
-    changed = [(n, previous[n], o, d) for n, (o, d) in sorted(rows.items()) if n in previous and previous[n] != o]
-    for n, before, after, d in changed:
-        print(f"{before} -> {after}: {n} {d}")
+    previous = load(WORK / name)
+    save(WORK / name, rows)
+    for n, (after, d) in sorted(rows.items()):
+        if n in previous and previous[n][0] != after:
+            print(f"{previous[n][0]} -> {after}: {n} {d}")
 
 
 def dump_until_stuck(rows, command):
     """The dumps of `rows` by `command` in order, up to the first that aborts the process or takes
     longer than FILE_TIMEOUT."""
     lst = write_list("run.tsv", rows)
-    proc = subprocess.Popen([*command, "--list", str(lst)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+    proc = subprocess.Popen([*command, "--list", lst], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                             text=True, encoding="utf-8", errors="replace")
     lines, done = [], queue.Queue()
 
@@ -190,13 +187,10 @@ def report(filter_):
     rows = outcomes(expected, runnable, rows, DUMP_JVM)
     write_results(rows, "results.tsv")
     programs = [r for r in runnable if corpus(r[0]) == "programs"]
-    native = outcomes(expected, programs, {}, [str(DUMP)])
+    native = outcomes(expected, programs, {}, [DUMP])
     write_results(native, "results-native.tsv")
-    columns = [*CORPORA, "programs (Native)"]
-    table = "| Outcome | " + " | ".join(columns) + " |\n|---|" + "---:|" * len(columns) + "\n"
     counts = collections.Counter((corpus(n), o) for n, (o, _) in rows.items())
     counts.update(("programs (Native)", o) for o, _ in native.values())
-    for o in OUTCOMES:
-        table += f"| {o} | " + " | ".join(str(counts[c, o]) for c in columns) + " |\n"
+    table = outcomes_by([*CORPORA, "programs (Native)"], OUTCOMES, counts)
     (WORK / "report.md").write_text(table)
     print(table)

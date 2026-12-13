@@ -15,12 +15,12 @@ import os
 import pathlib
 import re
 import shutil
-import subprocess
 import sys
 
 import maven
 import tasty_compare
 import tasty_file
+from harness import run
 from versions import SCALA
 
 COMPILER = f"org.scala-lang:scala3-compiler_3:{SCALA}"
@@ -49,7 +49,7 @@ def printable(path, copy):
 def shown(paths):
     """The printout of each file in `paths`, empty from the first one on that the printer fails on."""
     printer = [*maven.launch(COMPILER, PRINTER_MAIN), "-color:never"]
-    out = subprocess.run(printer + [str(p) for p in paths], capture_output=True, text=True).stdout
+    _, out, _ = run([*printer, *paths], errors="strict")
     blocks, cwd = {}, os.getcwd() + "/"
     parts = out.split(RULE + "\n")
     for name, body in zip(parts[1::2], parts[2::2]):
@@ -64,11 +64,11 @@ def diffs(pairs):
     shutil.rmtree(COPIES, ignore_errors=True)
     out, names = {}, list(pairs)
     for start in range(0, len(names), PRINTED_PER_RUN):
-        run = names[start:start + PRINTED_PER_RUN]
-        copies = [printable(pairs[n][s], COPIES / side / n) for s, side in enumerate(("scalac", "ours")) for n in run]
+        batch = names[start:start + PRINTED_PER_RUN]
+        copies = [printable(pairs[n][s], COPIES / side / n) for s, side in enumerate(("scalac", "ours")) for n in batch]
         printed = shown(copies)
-        for i, n in enumerate(run):
-            left, right = printed[i], printed[i + len(run)]
+        for i, n in enumerate(batch):
+            left, right = printed[i], printed[i + len(batch)]
             diff = difflib.unified_diff(left, right, f"scalac/{n}", f"ours/{n}", lineterm="")
             out[n] = list(diff) if left and right else ["not printed by TastyPrinter"]
     return out

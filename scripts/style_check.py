@@ -11,7 +11,8 @@ import re
 import sys
 from collections import Counter
 
-from doc_gaps import ROOT, body_lines, code_only
+from doc_gaps import body_lines, code_only
+from harness import ROOT
 
 BASELINE = ROOT / "tests/style-baseline.tsv"
 MAX_FN_LINES = 60

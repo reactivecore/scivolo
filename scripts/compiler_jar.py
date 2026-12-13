@@ -20,18 +20,18 @@ import collections
 import os
 import re
 import shutil
-import subprocess
 import sys
 import zipfile
 from pathlib import Path
 
 import maven
 from bench_compile import COMPILER, COMPILER_DEPS, COMPILER_OPTIONS, refused_files
-from dotty_sources import ROOT, SCALA, shared
+from harness import RELEASE, ROOT, output, run, shared, write_tsv
+from versions import SCALA
 
 WORK = ROOT / "tmp/compiler-jar"
 SRC = shared("ref/scala3/compiler/src")
-JVM = ROOT / "target/release/scivolo-jvm"
+JVM = RELEASE / "scivolo-jvm"
 JAR = WORK / f"scala3-compiler_3-{SCALA}.jar"
 CLASSES, JAVAC, SJS_SRC = WORK / "classes", WORK / "javac", WORK / "scalajs-ir-src"
 SJS_IR = "org.scala-js:scalajs-ir_3:1.22.0"
@@ -71,17 +71,17 @@ def sjs_sources():
 def one_run(deps, files):
     """Runs scivolo-jvm over `files` (relative to SRC or absolute); file → reason of the refused."""
     shutil.rmtree(CLASSES, ignore_errors=True)
-    cmd = [str(JVM), "--leave-out-refused", *(a for j in deps for a in ("--cp", j)),
-           *(f"--scalac-option={o}" for o in COMPILER_OPTIONS), "-d", str(CLASSES), *files]
-    r = subprocess.run(cmd, cwd=SRC, capture_output=True, text=True, errors="replace")
-    (WORK / "one-run.log").write_text(r.stdout + r.stderr)
-    if r.returncode != 0 and not any(refused_files(l) for l in r.stderr.splitlines()):
-        sys.exit(f"scivolo-jvm failed ({r.returncode}), see {WORK / 'one-run.log'}")
+    cmd = [JVM, "--leave-out-refused", *(a for j in deps for a in ("--cp", j)),
+           *(f"--scalac-option={o}" for o in COMPILER_OPTIONS), "-d", CLASSES, *files]
+    code, out, err = run(cmd, cwd=SRC)
+    (WORK / "one-run.log").write_text(out + err)
+    if code != 0 and not any(refused_files(l) for l in err.splitlines()):
+        sys.exit(f"scivolo-jvm failed ({code}), see {WORK / 'one-run.log'}")
     refused = {}
-    for line in r.stderr.splitlines():
+    for line in err.splitlines():
         for f in refused_files(line):
             refused[f] = line.split(": ", 1)[1].replace("\t", " ")[:300]
-    (WORK / "refused.tsv").write_text("".join(f"{f}\t{m}\n" for f, m in sorted(refused.items())))
+    write_tsv(WORK / "refused.tsv", sorted(refused.items()))
     return refused
 
 
@@ -93,10 +93,10 @@ def compile_java(deps, java):
     failed = {}
     for f in java:
         cmd = ["javac", "--release", "17", "-nowarn", "-J-Duser.language=en", "-cp", cp, "-sourcepath", ".",
-               "-implicit:class", "-d", str(JAVAC), f]
-        r = subprocess.run(cmd, cwd=SRC, capture_output=True, text=True)
-        if r.returncode != 0:
-            failed[f] = next((l for l in (r.stdout + r.stderr).splitlines() if "error" in l), "javac failed")
+               "-implicit:class", "-d", JAVAC, f]
+        code, out, err = run(cmd, cwd=SRC)
+        if code != 0:
+            failed[f] = next((l for l in (out + err).splitlines() if "error" in l), "javac failed")
     return failed
 
 
@@ -123,13 +123,12 @@ def verify(jar, deps):
     """Our classes of `jar` that fail to link on `java -Xverify:all` against the compiler's runtime
     dependencies `deps` (Scala's library included): class → error, written to verify.tsv."""
     out = WORK / "verifier"
-    subprocess.run(["javac", "-d", str(out), str(ROOT / "scripts/VerifyClasses.java")], check=True)
+    output(["javac", "-d", out, ROOT / "scripts/VerifyClasses.java"])
     names = "".join(n.removesuffix(".class").replace("/", ".") + "\n" for n, (_, o) in jar.items()
                     if o != "resource" and n.endswith(".class"))
-    r = subprocess.run(["java", "-Xverify:all", "-cp", str(out), "VerifyClasses", os.pathsep.join([str(JAR), *deps])],
-                       input=names, capture_output=True, text=True, check=True)
-    (WORK / "verify.tsv").write_text(r.stdout)
-    return dict(l.split("\t", 1) for l in r.stdout.splitlines())
+    failed = output(["java", "-Xverify:all", "-cp", out, "VerifyClasses", os.pathsep.join([str(JAR), *deps])], input=names)
+    (WORK / "verify.tsv").write_text(failed)
+    return dict(l.split("\t", 1) for l in failed.splitlines())
 
 
 def main(pack_only):

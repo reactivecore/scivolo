@@ -8,43 +8,35 @@ Usage: scripts/typer-compare.py [--inlined] FILE...
 With --inlined, both stop after the `inlining` phase and compare only the outermost `Inlined`
 trees.
 """
-import subprocess
 import sys
 from pathlib import Path
 
-from typer_corpus import DUMP_JVM, USING, WORK
+import scala_cli
+from harness import ROOT, run
+from oracle_records import options_of, split, write_list
+from typer_corpus import DUMP_JVM
 
-ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "tmp/typer/compare"
 
 
 def records(text):
     out = {}
-    for chunk in text.split("== file ")[1:]:
-        path, _, body = chunk.partition("\n")
+    for path, body in split(text, str.strip).items():
         lines = body.split("\n")
         errors = [l for l in lines[1:] if l.startswith("== E ")]
         warnings = [l for l in lines[1:] if l.startswith("== W ")]
-        out[path.strip()] = (lines[0], errors, warnings)
+        out[path] = (lines[0], errors, warnings)
     return out
 
 
 def main(files, inlined):
     WORK.mkdir(parents=True, exist_ok=True)
     paths = [str(Path(f).resolve()) for f in files]
-    lst = WORK / "list.tsv"
-    options = lambda p: " ".join(o for u in USING.findall(Path(p).read_text()) for o in u.split())
-    lst.write_text("".join(f"{p}\t{options(p)}\n" for p in paths))
+    lst = write_list(WORK / "list.tsv", [(p, options_of(Path(p).read_text())) for p in paths])
     mode = ["--inlined"] if inlined else []
-    oracle = subprocess.run(["scala-cli", "--power", "run", "--server=false", "--quiet", "--workspace",
-                             str(WORK / "oracle-ws"), str(ROOT / "scripts/typer-oracle"), "--",
-                             *mode, "--list", str(lst)], capture_output=True, text=True)
-    try:
-        ours = subprocess.run([*DUMP_JVM, *mode, "--list", str(lst)], capture_output=True, text=True, timeout=120)
-        ours_out = ours.stdout
-    except subprocess.TimeoutExpired:
-        ours_out = ""
-    expected, actual = records(oracle.stdout), records(ours_out)
+    _, oracle, _ = run(scala_cli.oracle("typer-oracle", WORK / "oracle-ws", *mode, "--list", lst))
+    code, ours, _ = run([*DUMP_JVM, *mode, "--list", lst], 120)
+    expected, actual = records(oracle), records("" if code is None else ours)
     for p in paths:
         e, errors, warnings = expected.get(p, ("== no oracle output", [], []))
         r, our_errors, our_warnings = actual.get(p, ("== no output (crash or timeout)", [], []))

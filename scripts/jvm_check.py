@@ -11,8 +11,9 @@ import difflib
 import os
 import pathlib
 import re
-import subprocess
 import sys
+
+from harness import run
 
 MEMBER_ATTRIBUTES = {
     "flags", "Signature", "Exceptions", "RuntimeVisibleAnnotations",
@@ -30,10 +31,10 @@ UNKNOWN = re.compile(r"^\s*\w+: length = \w+ \(unknown attribute\)")
 
 def javap(*args):
     """The output of `javap` (or of environment variable JAVAP), which must succeed."""
-    r = subprocess.run([os.environ.get("JAVAP", "javap"), *args], capture_output=True, text=True)
-    if r.returncode != 0:
-        sys.exit(f"javap {' '.join(args)}: {r.stderr}{r.stdout[-300:]}")
-    return r.stdout
+    code, out, err = run([os.environ.get("JAVAP", "javap"), *args], errors="strict")
+    if code != 0:
+        sys.exit(f"javap {' '.join(args)}: {err}{out[-300:]}")
+    return out
 
 
 def clean(line):

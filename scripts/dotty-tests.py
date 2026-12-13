@@ -5,35 +5,26 @@ Usage: scripts/dotty-tests.py build|report|native [FILTER]
        scripts/dotty-tests.py jvm [FILTER [DIR [LIBS]]]
 """
 import collections
-import dotty_jvm
-import concurrent.futures
-import os
 import re
 import shutil
 import sys
 
-from dotty_sources import ROOT, WORK, compile_groups, lines, load, run as run_cmd, save as save_rows, scala_cli, tests
+import dotty_jvm
+import scala_cli
+from dotty_sources import WORK, compile_groups, run_test, tests
+from harness import DETAIL, RELEASE, each, lines, load, outcome_table, run, save
 
-SCIVOLO = ROOT / "target/release/scivolo"
-JOBS = max(2, (os.cpu_count() or 4) // 2)
-TIMEOUT = int(os.environ.get("SCIVOLO_TIMEOUT", "60"))
+SCIVOLO = RELEASE / "scivolo"
 FAILED = ("wrong output", "crashed", "timeout")
 SAME = "fails in Scala Native too"
 OUTCOMES = ["passed", *FAILED, SAME, "not built", "compile failed", "skipped"]
 
 
-def run(cmd, check, log):
+def logged(cmd, check, log):
     """The outcome of `cmd` and a detail, with its output written to `log`."""
-    env = dict(os.environ, SCIVOLO_TIMEOUT=str(TIMEOUT))
-    code, out, err = run_cmd(cmd, TIMEOUT + 10, env=env)
-    log.write_text(out + "\n--- stderr ---\n" + err)
-    if code is None or "scivolo: timed out" in err:
-        return "timeout", ""
-    if code != 0:
-        return "crashed", next((l for l in err.splitlines() if l.strip()), "").replace("\t", " ")[:160]
-    if check and lines(out) != lines(check.read_text(errors="replace")):
-        return "wrong output", ""
-    return "passed", ""
+    outcome, printed = run_test(cmd, check)
+    log.write_text(printed)
+    return outcome
 
 
 def stdout(name, suffix):
@@ -59,7 +50,7 @@ def compile_one(name, groups):
     if (out / ".done").exists():
         return "compiled"
     shutil.rmtree(out, ignore_errors=True)
-    code, log = compile_groups(name, groups, out)
+    code, log = compile_groups(WORK / "ws" / name, groups, out)
     (WORK / "logs" / (name + ".compile")).write_text(log)
     if code != 0:
         return "compile failed"
@@ -70,44 +61,34 @@ def compile_one(name, groups):
 def native_one(name, groups, check):
     binary = WORK / "bin" / name
     if not binary.exists():
-        earlier = ["--extra-jars", str(WORK / "nir" / name)] if len(groups) > 1 else []
-        extra = [*earlier, "-f", "-o", str(binary), "--main-class", "Test"]
-        cmd = scala_cli("package", name, groups[-1], *extra)
-        code, stdout, stderr = run_cmd(cmd, None)
+        earlier = scala_cli.jars([WORK / "nir" / name] if len(groups) > 1 else [])
+        args = [*earlier, "-f", "-o", binary, "--main-class", "Test", *groups[-1]]
+        code, stdout, stderr = run(scala_cli.command("package", "native", WORK / "ws" / name, *args))
         (WORK / "logs" / (name + ".link")).write_text(stdout + stderr)
         if code != 0:
             if "Unreachable symbols" not in stdout + stderr:
                 return "link error", ""
-            return "link failed", next((l for l in stdout.splitlines() if "Unknown " in l), "")[:160]
-    return run([str(binary)], check, WORK / "logs" / (name + ".native"))
+            return "link failed", next((l for l in stdout.splitlines() if "Unknown " in l), "")[:DETAIL]
+    return logged([binary], check, WORK / "logs" / (name + ".native"))
 
 
-def save(file, rows):
-    save_rows(WORK / file, rows)
-
-
-def parallel(fn, items):
-    with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
-        return list(pool.map(lambda t: fn(*t), items))
-
-
-def build(filter_):
+def build(filter_=""):
     todo = [(n, s) for n, s, _, reason in tests(filter_) if reason is None]
-    counts = collections.Counter(parallel(compile_one, todo))
+    counts = collections.Counter(each(lambda t: compile_one(*t), todo))
     print(f"{len(todo)} tests: {dict(counts)}")
 
 
-def native(filter_):
+def native(filter_=""):
     (WORK / "bin").mkdir(exist_ok=True)
-    failing = {n for n, (o, _) in load("results.tsv").items() if o in (*FAILED, SAME)}
+    failing = {n for n, (o, _) in load(WORK / "results.tsv").items() if o in (*FAILED, SAME)}
     todo = [(n, s, c) for n, s, c, _ in tests(filter_) if n in failing]
-    rows = load("native.tsv") | dict(zip((n for n, _, _ in todo), parallel(native_one, todo)))
-    save("native.tsv", rows)
+    rows = load(WORK / "native.tsv") | dict(zip((n for n, _, _ in todo), each(lambda t: native_one(*t), todo)))
+    save(WORK / "native.tsv", rows)
     print(f"{len(todo)} tests: {dict(collections.Counter(rows[n][0] for n, _, _ in todo))}")
 
 
-def report(filter_):
-    rows, native_rows, runnable = load("results.tsv"), load("native.tsv"), []
+def report(filter_=""):
+    rows, native_rows, runnable = load(WORK / "results.tsv"), load(WORK / "native.tsv"), []
     for name, _, check, reason in tests(filter_):
         if reason:
             rows[name] = ("skipped", reason)
@@ -116,16 +97,14 @@ def report(filter_):
         elif (log := WORK / "logs" / (name + ".compile")).exists():
             plain = re.sub(r"\x1b\[[\d;]*m", "", log.read_text(errors="replace")).replace("\t", " ").splitlines()
             errors = [l.removeprefix("[error] ") for l in plain if l.startswith("[error] ") and ".scala:" not in l]
-            rows[name] = ("compile failed", (errors or [next((l for l in plain if l.strip()), "")])[0][:160])
+            rows[name] = ("compile failed", (errors or [next((l for l in plain if l.strip()), "")])[0][:DETAIL])
         else:
             rows[name] = ("not built", "")
-    cmd = lambda name: [str(SCIVOLO), "--cp", str(WORK / "nir" / name), "Test"]
-    runs = parallel(lambda n, c: run(cmd(n), c, WORK / "logs" / (n + ".run")), runnable)
+    runs = each(lambda t: logged([SCIVOLO, "--cp", WORK / "nir" / t[0], "Test"], t[1], WORK / "logs" / (t[0] + ".run")), runnable)
     for (name, _), (outcome, detail) in zip(runnable, runs):
         rows[name] = classify(name, outcome, detail, native_rows.get(name))
-    save("results.tsv", rows)
-    counts = collections.Counter(o for o, _ in rows.values())
-    table = "| Outcome | Tests |\n|---|---:|\n" + "".join(f"| {o} | {counts[o]} |\n" for o in OUTCOMES)
+    save(WORK / "results.tsv", rows)
+    table = outcome_table(OUTCOMES, collections.Counter(o for o, _ in rows.values()))
     table += f"| **total** | **{len(rows)}** |\n"
     (WORK / "report.md").write_text(table)
     print(table)
@@ -136,7 +115,4 @@ if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     (WORK / "logs").mkdir(parents=True, exist_ok=True)
-    if sys.argv[1] == "jvm" and len(sys.argv) > 3:
-        dotty_jvm.jvm(*sys.argv[2:5])
-    else:
-        commands[sys.argv[1]](sys.argv[2] if len(sys.argv) > 2 else "")
+    commands[sys.argv[1]](*sys.argv[2:])

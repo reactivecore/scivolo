@@ -2,10 +2,10 @@
 import json
 import re
 import shutil
-import subprocess
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+from harness import ROOT, output
+
 # Standard texts by SPDX licence, for crates whose package has no licence file.
 STANDARD = ROOT / "licenses/spdx"
 ALLOWED = {
@@ -25,7 +25,7 @@ NOTICE = re.compile(r"(copyright|notice)", re.IGNORECASE)
 
 def metadata(triple):
     args = ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", triple]
-    return json.loads(subprocess.run(args, cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True).stdout)
+    return json.loads(output(args, cwd=ROOT))
 
 
 def linked(meta, programs):

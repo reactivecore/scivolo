@@ -11,13 +11,12 @@ import collections
 import difflib
 import itertools
 import re
-import subprocess
 import sys
-from pathlib import Path
 
+from harness import RELEASE, run
 from tasty_quotes import without_positions
 
-NIR_DUMP = Path(__file__).resolve().parent.parent / "target/release/scivolo-nir-dump"
+NIR_DUMP = RELEASE / "scivolo-nir-dump"
 SET_SIZE = 4
 CANDIDATES = 120
 VAR = re.compile(r"^  (?:\d+: )?%(\d+) <([^>]*)> = var\[(.*)\]$")
@@ -100,11 +99,10 @@ def method(lines, i):
 
 
 def dump(path):
-    r = subprocess.run([str(NIR_DUMP), "--debug", "--sorted", str(path)], capture_output=True, text=True,
-                       errors="replace")
-    if r.returncode != 0:
-        return [f"nir-dump failed on {path}: {r.stderr.strip()}"]
-    return [l for l in r.stdout.splitlines() if not l.startswith(("// ", "# "))]
+    code, out, err = run([NIR_DUMP, "--debug", "--sorted", path])
+    if code != 0:
+        return [f"nir-dump failed on {path}: {err.strip()}"]
+    return [l for l in out.splitlines() if not l.startswith(("// ", "# "))]
 
 
 def compare(ours, theirs, diff_file):

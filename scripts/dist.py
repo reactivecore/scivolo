@@ -15,15 +15,14 @@ import json
 import os
 import platform
 import shutil
-import subprocess
 import sys
 import tarfile
 from pathlib import Path
 
 import crate_licences
+from harness import RELEASE, ROOT, output
 from versions import NATIVE, SCALA, SCALAJS
 
-ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "tmp/dist"
 CHECK = ROOT / "tmp/dist-check"
 PROGRAMS = ["scivolo", "scivolo-aot", "scivolo-jvm", "scivolo-js", "scivolo-fetch"]
@@ -63,7 +62,7 @@ def target():
 
 def version():
     args = ["cargo", "metadata", "--no-deps", "--format-version", "1"]
-    meta = json.loads(subprocess.run(args, cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True).stdout)
+    meta = json.loads(output(args, cwd=ROOT))
     return next(p["version"] for p in meta["packages"] if p["name"] == "scivolo")
 
 
@@ -76,8 +75,7 @@ def build_programs():
     args = ["cargo", "build", "--release", "--locked", "--message-format=json"]
     for p in PROGRAMS:
         args += ["-p", p]
-    out = subprocess.run(args, cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True).stdout
-    for line in out.splitlines():
+    for line in output(args, stderr=None, cwd=ROOT).splitlines():
         msg = json.loads(line)
         if msg.get("reason") == "build-script-executed" and "scivolo-snrt" in msg["package_id"]:
             return Path(msg["out_dir"])
@@ -101,7 +99,7 @@ def licences():
 def build():
     linked = crates(target())
     snrt = build_programs()
-    subprocess.run([ROOT / "scripts/fetch-libs.sh"], check=True)
+    output([ROOT / "scripts/fetch-libs.sh"], stderr=None)
     DIST.mkdir(parents=True, exist_ok=True)
     out = DIST / name()
     shutil.rmtree(out, ignore_errors=True)
@@ -110,15 +108,13 @@ def build():
     (lib / "scala").mkdir(parents=True)
     (lib / "aot").mkdir()
     for p in PROGRAMS:
-        shutil.copy2(ROOT / "target/release" / p, out / "bin")
+        shutil.copy2(RELEASE / p, out / "bin")
     shared = "libsnrt.dylib" if platform.system() == "Darwin" else "libsnrt.so"
     shutil.copy2(snrt / shared, lib)
     shutil.copy2(snrt / "libsnrt.a", lib / "aot")
     shutil.copytree(ROOT / "crates/aot/c", lib / "aot/c")
     if target() in LINKER_TARGETS:
-        fetch = ROOT / "scripts/fetch-scala-js-ld.sh"
-        linker = subprocess.run([fetch], check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
-        shutil.copy2(linker, lib / LINKER)
+        shutil.copy2(output([ROOT / "scripts/fetch-scala-js-ld.sh"], stderr=None).strip(), lib / LINKER)
     for jar in CHECKED_IN:
         shutil.copy2(ROOT / "libs" / jar, lib)
     for jar in LIBRARY:
@@ -136,13 +132,7 @@ def build():
 
 def run(args, env, cwd):
     """Runs `args` with a time limit; fails the check with its output if it fails."""
-    try:
-        r = subprocess.run(args, env=env, cwd=cwd, capture_output=True, text=True, timeout=TIMEOUT)
-    except subprocess.TimeoutExpired:
-        sys.exit(f"dist-check: timeout: {' '.join(map(str, args))}")
-    if r.returncode != 0:
-        sys.exit(f"dist-check: exit {r.returncode}: {' '.join(map(str, args))}\n{r.stdout}{r.stderr}")
-    return r.stdout
+    return output(args, TIMEOUT, env=env, cwd=cwd)
 
 
 def expect(what, out):

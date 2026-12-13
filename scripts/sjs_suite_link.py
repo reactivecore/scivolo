@@ -2,7 +2,8 @@
 code does not link."""
 import re
 
-from dotty_sources import run
+import harness
+from js_programs import link as link_js
 
 BOOTSTRAPPER = "$scalajs$junit$bootstrapper$"
 # Links after which the classes still blamed for link errors are not left out but the link fails.
@@ -16,8 +17,7 @@ IR_CHECK_ERROR = re.compile(r"(\S+)\(\d+:\d+:\w*\): ")
 
 
 def first_line(s):
-    """The first non-blank line of `s`, cut to DETAIL_LENGTH, without tabs."""
-    return next((l.strip() for l in s.splitlines() if l.strip()), "").replace("\t", " ")[:DETAIL_LENGTH]
+    return harness.first_line(s, DETAIL_LENGTH)
 
 
 def link(linker, inputs, js, classes, out):
@@ -25,11 +25,10 @@ def link(linker, inputs, js, classes, out):
     link repeated. Returns the error of each left-out class and the link's error if it failed."""
     left_out = {}
     for _ in range(LINK_ROUNDS):
-        code, _, err = run([linker, "-q", "-c", "--noStdlib", "-f", "-z", str(js), "-mm", "sjssuite.Runner.main",
-                            *map(str, inputs)], LINK_TIMEOUT)
-        if code == 0:
+        err = link_js(linker, "fast", js, "sjssuite.Runner", inputs, LINK_TIMEOUT)
+        if err is None:
             return left_out, None
-        if code is None:
+        if err == "timeout":
             return left_out, "link timeout"
         blamed = blame(err, set(classes) - set(left_out), out)
         if not blamed:

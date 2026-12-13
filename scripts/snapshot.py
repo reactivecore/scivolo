@@ -8,16 +8,14 @@ An oracle whose inputs are missing locally is skipped, and `record` keeps its ol
 and fails on any of them, on an oracle that runs without a snapshot or is skipped with one, and
 when it compared no oracle. `diff` prints the same but does not fail on differing rows.
 """
-import subprocess
 import sys
 import time
-from pathlib import Path
 
 import program_runs as test_programs
 import snapshot_directions as directions
+from harness import ROOT, program_names, read_tsv, run
 from versions import NATIVE, SCALA
 
-ROOT = Path(__file__).resolve().parent.parent
 SNAPSHOT = ROOT / "tmp/snapshot"
 SHOWN = 20
 DOTTY = f"tmp/dotty/{SCALA}-{NATIVE}"
@@ -34,24 +32,24 @@ class Failed(Exception):
 
 def report(command, result, *needs):
     """An oracle that runs the report script or program `command` and reads its result file."""
-    def run():
+    def oracle():
         missing = [n for n in needs if not (ROOT / n).exists()]
         if missing:
             raise Skipped(f"{', '.join(missing)} missing")
         python = ["python3"] if command[0].endswith(".py") else []
-        r = subprocess.run([*python, *command], cwd=ROOT, capture_output=True, text=True, errors="replace")
-        if r.returncode != 0:
-            raise Failed(f"{' '.join(command)} failed: {(r.stderr or r.stdout).strip()[-500:]}")
+        code, out, err = run([*python, *command], cwd=ROOT)
+        if code != 0:
+            raise Failed(f"{' '.join(command)} failed: {(err or out).strip()[-500:]}")
         if not (ROOT / result).exists():
             raise Failed(f"{' '.join(command)} wrote no {result}")
         return (ROOT / result).read_text(errors="replace")
-    return run
+    return oracle
 
 
 def programs():
     """Each test program's outcome in the release VM and the hash of its output."""
     try:
-        return "".join("{}\t{}\t{}\n".format(n, *test_programs.run(n)) for n in test_programs.all_names())
+        return "".join("{}\t{}\t{}\n".format(n, *test_programs.run(n)) for n in program_names())
     except test_programs.Failed as e:
         raise Failed(str(e))
 
@@ -60,12 +58,10 @@ def lib():
     """Each Scala Native library source through the own frontend (`just lib-compile all`): `same`
     when all its NIR is as in the jar, `var-order` when it is but for the var-slot order of methods
     with more than four, else `differs`, `refused` or `timeout`."""
-    run = report(["scripts/lib-compile.py", "all"], "tmp/lib/auxlib/results.tsv", "ref/scala-native")
-    run()
+    report(["scripts/lib-compile.py", "all"], "tmp/lib/auxlib/results.tsv", "ref/scala-native")()
     out = []
     for path in sorted((ROOT / "tmp/lib").glob("*/results.tsv")):
-        for file, state, reason, same, differ, missing, var_order, *quote_pos in (l.split("\t") for l in
-                                                                                  path.read_text().splitlines()):
+        for file, state, reason, same, differ, missing, var_order, *quote_pos in read_tsv(path):
             quote_pos = (quote_pos or ["0"])[0]
             if state == "ok":
                 state = ("differs" if differ != "0" or missing != "0" else "quote-pos" if quote_pos != "0"

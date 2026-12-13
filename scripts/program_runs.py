@@ -7,20 +7,16 @@ import os
 import subprocess
 import sys
 import time
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-PROGRAMS = ROOT / "tests/programs"
-SCIVOLO = ROOT / "target/release/scivolo"
-TIMEOUT = int(os.environ.get("SCIVOLO_TIMEOUT", "60"))
+import harness
+from harness import PROGRAMS, RELEASE, ROOT, program_names, time_limit
+
+SCIVOLO = RELEASE / "scivolo"
+TIMEOUT = time_limit(60)
 
 
 class Failed(Exception):
     pass
-
-
-def all_names():
-    return sorted(p.name for p in PROGRAMS.iterdir() if p.is_dir())
 
 
 def run(name):
@@ -28,20 +24,18 @@ def run(name):
     check = PROGRAMS / name / f"{name}.check"
     if not check.exists():
         raise Failed(f"no {check.relative_to(ROOT)}")
-    env = dict(os.environ, SCIVOLO_TIMEOUT=str(TIMEOUT))
-    try:
-        r = subprocess.run([str(SCIVOLO), "--cp", str(PROGRAMS / name), name], cwd=ROOT, env=env, text=True,
-                           errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=TIMEOUT + 10)
-    except subprocess.TimeoutExpired:
+    code, out, _ = harness.run([SCIVOLO, "--cp", PROGRAMS / name, name], TIMEOUT + 10, subprocess.STDOUT, cwd=ROOT,
+                               env=dict(os.environ, SCIVOLO_TIMEOUT=str(TIMEOUT)))
+    if code is None:
         return "timeout", ""
-    out = r.stdout.rstrip("\n")
+    out = out.rstrip("\n")
     digest = hashlib.sha1(out.encode(errors="replace")).hexdigest()[:12]
     return "ok" if out == check.read_text(errors="replace").rstrip("\n") else "differs", digest
 
 
 def check(names):
     failed = False
-    for name in names or all_names():
+    for name in names or program_names():
         start = time.monotonic()
         try:
             outcome, _ = run(name)

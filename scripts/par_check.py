@@ -18,13 +18,11 @@ import shutil
 import struct
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+from harness import RELEASE, ROOT, each
+
 WORK = ROOT / "tmp/par-check"
-JVM = ROOT / "target/release/scivolo-jvm"
-JS = ROOT / "target/release/scivolo-js"
+JVM, JS = RELEASE / "scivolo-jvm", RELEASE / "scivolo-js"
 THREADS = (1, 2, 8)
 # Programs compiled at once; each run may itself use up to max(THREADS) threads.
 AT_ONCE = 4
@@ -142,9 +140,7 @@ def compiler():
 
 def main(with_compiler):
     partitioned = {"tasty": set(), "refusals": set()}
-    with ThreadPoolExecutor(AT_ONCE) as pool:
-        runs = pool.map(lambda p: differences(p[0], p[1], ROOT, partitioned), programs())
-        found = [d for ds in runs for d in ds]
+    found = [d for ds in each(lambda p: differences(*p, ROOT, partitioned), programs(), AT_ONCE) for d in ds]
     count = len(list(programs()))
     several = sum(1 for _, cmd in programs() if sum(1 for a in cmd if a.endswith(".scala")) > 1)
     if with_compiler:

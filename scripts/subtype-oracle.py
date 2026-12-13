@@ -8,32 +8,23 @@ fixtures/subtype/Prelude.scala, whose TASTy is packed into fixtures/subtype-prel
 Usage: scripts/subtype-oracle.py
 """
 import shutil
-import subprocess
 import sys
 import zipfile
-from pathlib import Path
 
+from harness import ROOT, output
 from versions import SCALA
 
-ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "crates/tasty/tests/fixtures"
 PRELUDE = FIXTURES / "subtype/Prelude.scala"
 WORK = ROOT / "tmp/subtype-oracle"
 CHUNK = 150
 
 
-def run(cmd):
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode != 0:
-        sys.exit(f"{' '.join(cmd)} failed\n{r.stdout[-2000:]}{r.stderr[-4000:]}")
-    return r.stdout
-
-
 def prelude_jar():
     """Compiles the prelude and packs its TASTy, entries sorted and dated alike."""
     out = WORK / "prelude"
     shutil.rmtree(out, ignore_errors=True)
-    run(["scala-cli", "compile", "--server=false", "--quiet", "--scala", SCALA, "-d", str(out), str(PRELUDE)])
+    output(["scala-cli", "compile", "--server=false", "--quiet", "--scala", SCALA, "-d", out, PRELUDE])
     with zipfile.ZipFile(FIXTURES / "subtype-prelude.jar", "w", zipfile.ZIP_DEFLATED) as jar:
         for path in sorted(out.rglob("*.tasty")):
             info = zipfile.ZipInfo(str(path.relative_to(out)), date_time=(2010, 1, 1, 0, 0, 0))
@@ -54,7 +45,7 @@ def main():
             lines.append(f'  println(typeChecks("{code}"))')
     lines += ["", "@main def decide(): Unit ="] + [f"  chunk{n}()" for n in range(len(chunks))]
     (WORK / "Oracle.scala").write_text("\n".join(lines) + "\n")
-    out = run(["scala-cli", "run", "--server=false", "--quiet", "--scala", SCALA, str(WORK / "Oracle.scala"), str(PRELUDE)])
+    out = output(["scala-cli", "run", "--server=false", "--quiet", "--scala", SCALA, WORK / "Oracle.scala", PRELUDE])
     results = out.split()
     if len(results) != len(pairs):
         sys.exit(f"{len(results)} of {len(pairs)} results\n{out[-2000:]}")

@@ -29,11 +29,10 @@ import jvm_lib_compile
 import jvm_lib_oracle
 import maven
 import native_modules as lib
+from harness import RELEASE, ROOT, output
 from versions import SCALA
 
-ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "tmp/bench-compile"
-RELEASE = ROOT / "target/release"
 LIBRARY = ROOT / f"ref/libs/scala-library-{SCALA}.jar"
 WARM_RUNS, WARMUP = 8, 3
 # The classes of Scala Native's modules from `just lib-oracle`'s sbt build, which scalac's macro
@@ -201,7 +200,7 @@ def warm_driver(cp):
     """The directory of ScalacWarm's class file, compiled once."""
     out = WORK / "warm-driver"
     if not (out / "ScalacWarm.class").exists():
-        subprocess.run(["javac", "-cp", cp, "-d", str(out), str(ROOT / "scripts/ScalacWarm.java")], check=True)
+        output(["javac", "-cp", cp, "-d", out, ROOT / "scripts/ScalacWarm.java"])
     return out
 
 

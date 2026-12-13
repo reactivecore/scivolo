@@ -18,7 +18,6 @@ replace those of the last run.
 """
 import argparse
 import collections
-import concurrent.futures
 import os
 import re
 import shutil
@@ -28,14 +27,16 @@ from typing import NamedTuple
 
 import compiler_jar
 from dotc_server import Servers
-from dotty_jvm import LAUNCHER, LIBRARY, LINKAGE, first_line, group, java_error, ran
-from dotty_sources import ROOT, SCALA, run, tests, using_options
+from dotty_jvm import LAUNCHER, LIBRARY, LINKAGE, group, java, java_error, launcher, ran
+from dotty_sources import tests, using_options
+from harness import each, first_line, table, time_limit, update
+from versions import SCALA
 
 COMPILERS = ["published", "ours"]
 OUTCOMES = ["passed", "wrong output", "verify error", "linkage error", "crashed", "timeout", "compile error",
             "compiler verify error", "compiler linkage error", "compiler crashed", "compiler timeout", "skipped"]
 JOBS = max(2, (os.cpu_count() or 4) // 4)
-TIMEOUT = int(os.environ.get("SCIVOLO_TIMEOUT", "120"))
+TIMEOUT = time_limit(120)
 # The jars of bootstrap.py's jar directory a compiler runs on, the library last.
 BOOTSTRAP_JARS = ["scala3-compiler_3", "tasty-core_3", "scala3-interfaces", "scala-library"]
 # The name prefixes of the Scala jars on the published compiler's class path.
@@ -80,32 +81,23 @@ def one(compiler, setup, servers, work, name, groups, check, reason):
         if code != 0:
             (logs / name).write_text(log)
             return compiler_failure(code, stdout + err)
-    classpath = os.pathsep.join(map(str, [setup.library, LAUNCHER]))
-    cmd = ["java", "-Xverify:all", "-Duser.language=en", "-Duser.country=US", "-cp", classpath, "DottyRun", str(out)]
-    code, stdout, err = run(cmd, TIMEOUT, cwd=out)
+    code, stdout, err = java([setup.library, LAUNCHER], "DottyRun", out, timeout=TIMEOUT, cwd=out)
     (logs / name).write_text(log + "\n--- run ---\n" + stdout + "\n--- stderr ---\n" + err)
     return ran(code, stdout, err, check)
 
 
-def load(results):
-    rows = [l.split("\t") for l in results.read_text().splitlines()] if results.exists() else []
-    return {r[0]: (r[1], r[2], r[3], r[4]) for r in rows}
-
-
 def report(rows):
     """The counts of each outcome per compiler and the tests whose outcomes differ, by our detail."""
-    md = "| Outcome | published | ours |\n|---|---:|---:|\n"
-    for o in OUTCOMES:
-        md += f"| {o} | {sum(r[0] == o for r in rows.values())} | {sum(r[2] == o for r in rows.values())} |\n"
-    md += f"| **total** | **{len(rows)}** | **{len(rows)}** |\n"
+    total = f"**{len(rows)}**"
+    counts = [(o, *(sum(r[c] == o for r in rows.values()) for c in (0, 2))) for o in OUTCOMES]
+    md = table(["Outcome", "published", "ours"], "lrr", [*counts, ("**total**", total, total)])
     differ = {n: r for n, r in rows.items() if r[0] != r[2]}
-    md += f"\n### Outcomes that differ ({len(differ)})\n\n| Tests | published | ours | Our detail | Example |\n|---:|---|---|---|---|\n"
     groups = collections.defaultdict(list)
     for n, r in differ.items():
         groups[(r[0], r[2], group(r[3]))].append(n)
-    for (theirs, ours, detail), names in sorted(groups.items(), key=lambda g: -len(g[1])):
-        md += f"| {len(names)} | {theirs} | {ours} | {detail.replace('|', '\\|')} | {names[0]} |\n"
-    return md
+    md += f"\n### Outcomes that differ ({len(differ)})\n\n"
+    return md + table(["Tests", "published", "ours", "Our detail", "Example"], "rllll",
+                      [(len(names), *key, names[0]) for key, names in sorted(groups.items(), key=lambda g: -len(g[1]))])
 
 
 def ours(published, jars, library):
@@ -119,8 +111,8 @@ def ours(published, jars, library):
     library = library or paths[-1]
     if missing := [p for p in [*paths, library] if not p.exists()]:
         sys.exit(f"no {missing[0]}: run `just bootstrap` first")
-    java = [j for j in published if not Path(j).name.startswith(SCALA_JARS)]
-    return Setup([*map(str, paths[:-1]), str(library), *java], library)
+    deps = [j for j in published if not Path(j).name.startswith(SCALA_JARS)]
+    return Setup([*map(str, paths[:-1]), str(library), *deps], library)
 
 
 def unique(todo):
@@ -138,27 +130,21 @@ def main(a):
     work = a.work.resolve()
     for c in COMPILERS:
         (work / "logs" / c).mkdir(parents=True, exist_ok=True)
-    sources = [str(ROOT / "scripts" / f) for f in ("DottyRun.java", "DottyCompile.java")]
-    code, _, err = run(["javac", "-d", str(LAUNCHER), *sources], TIMEOUT)
-    if code != 0:
-        sys.exit(f"compiling {' '.join(sources)}: {err}")
+    launcher("DottyRun.java", "DottyCompile.java")
 
     published = compiler_jar.classpath()
     setups = {"published": Setup(published, LIBRARY), "ours": ours(published, a.jars, a.library)}
     todo = unique(tests(a.filter, a.dir))
     done = {}
-    with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
-        for c in COMPILERS:
-            servers = Servers(LAUNCHER)
-            try:
-                done[c] = list(pool.map(lambda t: one(c, setups[c], servers, work, *t), todo))
-            finally:
-                servers.stop()
+    for c in COMPILERS:
+        servers = Servers(LAUNCHER)
+        try:
+            done[c] = each(lambda t: one(c, setups[c], servers, work, *t), todo, JOBS)
+        finally:
+            servers.stop()
 
-    results = work / "dotty-run.tsv"
-    rows = (load(results) if a.filter else {}) | {t[0]: (*done["published"][i], *done["ours"][i]) for i, t in enumerate(todo)}
-    results.write_text("".join(f"{n}\t" + "\t".join(r) + "\n" for n, r in sorted(rows.items())))
-    md = report(rows)
+    rows = {t[0]: (*done["published"][i], *done["ours"][i]) for i, t in enumerate(todo)}
+    md = report(update(work / "dotty-run.tsv", a.filter, rows, 4))
     (work / "dotty-run.md").write_text(md)
     print(md)
 

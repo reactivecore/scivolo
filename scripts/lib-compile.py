@@ -23,29 +23,15 @@ replace those of the last run. Files worse than in baseline.tsv (`just lib-basel
 listed, and it exits with 1 if there are any.
 """
 import collections
-import concurrent.futures
 import re
 import shutil
-import subprocess
 import sys
 
 import scalalib_sources
+from harness import each, frontend, other_rows, read_tsv, write_tsv
 from native_modules import (ENV, JOBS, LIBS, MODULES, ORACLE_JARS, ROOT, TIMEOUT, WORK, from_own_sources,
                             link_scalalib_root, lower_cmd, oracle, units)
 from nir_compare import compare, dump
-
-
-def run(cmd, timeout, env=None):
-    """(ok|timeout|crashed|refused, reason, stdout) of frontend command `cmd`."""
-    try:
-        r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout, env=env)
-    except subprocess.TimeoutExpired:
-        return "timeout", "", ""
-    if r.returncode == 0:
-        return "ok", "", r.stdout
-    if m := re.search(r"panicked at (\S+):\n(.*)", r.stderr):
-        return "crashed", f"{m[2]} at {m[1]}".replace("\t", " ")[:200], ""
-    return "refused", next((l for l in r.stderr.splitlines() if l.strip()), "").replace("\t", " ")[:200], ""
 
 
 def one(module, unit, env):
@@ -55,7 +41,7 @@ def one(module, unit, env):
     shown = [f"{r.name}/{f.relative_to(r)}" for r, f in unit]
     at = {str(f.relative_to(r)): s for (r, f), s in zip(unit, shown)}
     out = WORK / module / "out" / shown[0].removesuffix(".scala")
-    state, reason, stdout = run(lower_cmd(module, unit, out), TIMEOUT * len(unit), env)
+    state, reason, stdout = frontend(lower_cmd(module, unit, out), TIMEOUT * len(unit), env=env)
     if state != "ok":
         return [([s, state, reason, 0, 0, 0, 0, 0], []) for s in shown]
     theirs, by_file = oracle(module), {s: (collections.Counter(), []) for s in shown}
@@ -72,14 +58,6 @@ def one(module, unit, env):
     return [([s, "ok", "", *(c[k] for k in keys)], cmp) for s, (c, cmp) in by_file.items()]
 
 
-def read_tsv(path):
-    return [l.split("\t") for l in path.read_text().splitlines()] if path.exists() else []
-
-
-def write_tsv(path, rows):
-    path.write_text("".join("\t".join(map(str, r)) + "\n" for r in rows))
-
-
 def worse(old, new):
     """Whether row `new` of a file is worse than its baseline row `old`."""
     rank = {"ok": 2, "refused": 1}
@@ -88,8 +66,7 @@ def worse(old, new):
 
 def compile_module(module, filter_):
     work = WORK / module
-    keep = filter_ != ""
-    if not keep:
+    if not filter_:
         shutil.rmtree(work / "diffs", ignore_errors=True)
     work.mkdir(parents=True, exist_ok=True)
     todo = units(module, filter_)
@@ -98,14 +75,11 @@ def compile_module(module, filter_):
         env = ENV | {"SCIVOLO_LIBS": str(scalalib_sources.libs(ORACLE_JARS))}
     if module == "scalalib":
         link_scalalib_root(scalalib_sources.sources(LIBS))
-    with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
-        done = [row for rows in pool.map(lambda u: one(module, u, env), todo) for row in rows]
-    rows = {r[0]: r + ["0"] * (8 - len(r)) for r in read_tsv(work / "results.tsv")} if keep else {}
-    rows |= {r[0]: r for r, _ in done}
+    done = [row for rows in each(lambda u: one(module, u, env), todo, JOBS) for row in rows]
+    ran = {r[0]: r for r, _ in done}
+    rows = {r[0]: r + ["0"] * (8 - len(r)) for r in other_rows(work / "results.tsv", filter_, ran)} | ran
     write_tsv(work / "results.tsv", sorted(rows.values()))
-    ran = {r[0] for r, _ in done}
-    old_cmp = [c for c in read_tsv(work / "cmp.tsv") if c[0] not in ran] if keep else []
-    compared = sorted(old_cmp + [[r[0], *c] for r, cmp in done for c in cmp])
+    compared = sorted(other_rows(work / "cmp.tsv", filter_, ran) + [[r[0], *c] for r, cmp in done for c in cmp])
     write_tsv(work / "cmp.tsv", compared)
     reasons = collections.Counter(f"crashed: {r[2]}" if r[1] == "crashed" else re.sub(r" at ([^ ]+:)?\d+:\d+", "", r[2])
                                   for r in rows.values() if r[1] != "ok")
@@ -117,7 +91,7 @@ def compile_module(module, filter_):
           f"{states['crashed']} crashed; "
           f"nir {nir[0]} same, {nir[1]} differ ({mixed} of them also var-order), {nir[3]} var-order, {nir[4]} quote-pos, "
           f"{nir[2]} missing (oracle {oracle(module).relative_to(ROOT)})")
-    if not keep:
+    if not filter_:
         expected = {rel for p in oracle(module).rglob("*.nir")
                     if from_own_sources(module, rel := str(p.relative_to(oracle(module))))}
         generated = {c[1] for c in compared}

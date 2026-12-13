@@ -18,25 +18,16 @@ for the test, which scripts/subtype-oracle.py builds).
 Usage: scripts/type-oracle.py
 """
 import shutil
-import subprocess
 import sys
-from pathlib import Path
 
+from harness import ROOT, output
 from versions import SCALA
 
-ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "crates/tasty/tests/fixtures"
 DECIDE = FIXTURES / "decide/Decide.scala"
 PRELUDE = FIXTURES / "subtype/Prelude.scala"
 WORK = ROOT / "tmp/type-oracle"
 CHUNK = 150
-
-
-def run(cmd):
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode != 0:
-        sys.exit(f"{' '.join(cmd)} failed\n{r.stdout[-2000:]}{r.stderr[-4000:]}")
-    return r.stdout
 
 
 def lines_of(name):
@@ -65,8 +56,7 @@ def main():
     macro = WORK / "decide"
     shutil.rmtree(macro, ignore_errors=True)
     compiler = f"org.scala-lang::scala3-compiler:{SCALA}"
-    run(["scala-cli", "compile", "--server=false", "--quiet", "--scala", SCALA, "--dep", compiler,
-         "-d", str(macro), str(DECIDE)])
+    output(["scala-cli", "compile", "--server=false", "--quiet", "--scala", SCALA, "--dep", compiler, "-d", macro, DECIDE])
 
     calls = [(out, row, call.format(*row)) for out, rows, call in oracles() for row in rows]
     chunks = [calls[i:i + CHUNK] for i in range(0, len(calls), CHUNK)]
@@ -76,8 +66,8 @@ def main():
         lines += [f"  println({call})" for _, _, call in chunk]
     lines += ["", "@main def typeOracle(): Unit ="] + [f"  chunk{n}()" for n in range(len(chunks))]
     (WORK / "Oracle.scala").write_text("\n".join(lines) + "\n")
-    out = run(["scala-cli", "run", "--server=false", "--quiet", "--scala", SCALA, "--jar", str(macro),
-               str(WORK / "Oracle.scala"), str(PRELUDE)])
+    out = output(["scala-cli", "run", "--server=false", "--quiet", "--scala", SCALA, "--jar", macro,
+                  WORK / "Oracle.scala", PRELUDE])
 
     results = out.splitlines()
     if len(results) != len(calls):

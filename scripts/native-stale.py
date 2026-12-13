@@ -7,16 +7,13 @@ Each native/MODULE/scala-native/PATH is compared with entry scala-native/PATH of
 in SCIVOLO_LIBS (default ref/libs); native/scivolo is left out. Prints
 `differs PATH` or `not in the jar PATH` for each, and fails if any.
 """
-import os
 import sys
 import zipfile
-from pathlib import Path
 
+from harness import LIBS, ROOT
 from versions import NATIVE
 
-ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ROOT / "native"
-LIBS = Path(os.environ.get("SCIVOLO_LIBS", ROOT / "ref/libs"))
 
 
 def stale():

@@ -17,12 +17,12 @@ one (those missing or not byte-equal and why a file has none in tmp/lib/MODULE/j
 prints one summary line.
 """
 import shutil
-import subprocess
 import sys
 import zipfile
 
 import native_modules as lib
 import scalalib_sources
+from harness import run
 from nir_compare import compare
 
 MANIFEST = """Manifest-Version: 1.0
@@ -74,10 +74,10 @@ def lower(module, stage, pickle):
         cmd = lib.lower_cmd(module, unit, out)
         if pickle:
             cmd.insert(1, "--pickle")
-        r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", env=env)
-        if r.returncode != 0:
-            sys.exit(f"{module}/{name}: {r.stderr.strip()[:2000]}")
-        unpickled += [l.removeprefix(NO_TASTY) for l in r.stderr.splitlines() if l.startswith(NO_TASTY)]
+        code, _, err = run(cmd, env=env)
+        if code != 0:
+            sys.exit(f"{module}/{name}: {err.strip()[:2000]}")
+        unpickled += [l.removeprefix(NO_TASTY) for l in err.splitlines() if l.startswith(NO_TASTY)]
         shutil.copytree(out, stage, dirs_exist_ok=True)
     if module == "scalalib":
         for p in stage.rglob("*.nir"):
