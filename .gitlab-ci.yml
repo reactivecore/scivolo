@@ -250,7 +250,7 @@ nir-stale:
     expire_in: 1 week
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes: [tests/programs/**/*, overlay/**/*, scripts/programs.py, scripts/overlay.py, ci/Dockerfile, Justfile]
+      changes: [tests/programs/**/*, overlay/**/*, scripts/programs.py, scripts/overlay.py, scripts/harness.py, scripts/scala_cli.py, ci/Dockerfile, Justfile]
     - if: $CI_PIPELINE_SOURCE == "schedule"
   script:
     - scala-cli version --cli-version
@@ -282,7 +282,7 @@ golden:
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes: [scripts/*-oracle/**/*, scripts/zinc-deps/**/*, scripts/syntax-tests.py, scripts/typer-tests.py, scripts/typer_corpus.py, scripts/typer_oracle.py, scripts/programs_jvm.py, scripts/dotty_jvm.py, ci/Dockerfile, Justfile]
+      changes: [scripts/*-oracle/**/*, scripts/zinc-deps/**/*, scripts/syntax-tests.py, scripts/typer-tests.py, scripts/typer_corpus.py, scripts/typer_oracle.py, scripts/programs_jvm.py, scripts/dotty_jvm.py, scripts/dotty_sources.py, scripts/harness.py, scripts/oracle_records.py, scripts/scala_cli.py, ci/Dockerfile, Justfile]
       when: manual
       allow_failure: true
     - if: $CI_PIPELINE_SOURCE =~ /^(web|api)$/
@@ -312,7 +312,7 @@ lib:linux:
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $SCIVOLO_RELEASE_CHECK != "false"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes: [scripts/lib-*, scripts/native_modules.py, scripts/sn-report-compare.py, scripts/fetch-libs.sh, tests/lib/**/*, ci/Dockerfile, Justfile]
+      changes: [scripts/lib-*, scripts/harness.py, scripts/native_modules.py, scripts/sn-report-compare.py, scripts/fetch-libs.sh, tests/lib/**/*, ci/Dockerfile, Justfile]
       when: manual
       allow_failure: true
     - if: $CI_PIPELINE_SOURCE =~ /^(web|api)$/
@@ -517,6 +517,7 @@ sbt-plugin:linux:
         - crates/libs/**/*
         - Cargo.lock
         - scripts/dist.py
+        - scripts/harness.py
         - ci/Dockerfile
         - .gitlab-ci.yml
         - Justfile
