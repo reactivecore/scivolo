@@ -1131,15 +1131,15 @@ fn a_macro_call_runs_over_the_macro_classpath() {
 }
 
 /// A quote defining values spliced both into a tree `changeOwner` moves into a method and beside
-/// it keeps its owner beside it (#861): `macrolib.OwnedFills.shared` of macros-jvm.jar prints
-/// dotty's 63, its implementation run from TASTy.
+/// it keeps its owner beside it (#861), and so does the tree `changeOwner` is called on, a quote or
+/// an argument (#902), whose copy has symbols of its own: the program over `macrolib.OwnedFills`
+/// of macros-jvm.jar prints what dotty's does, the macros run from TASTy.
 #[test]
-fn change_owner_leaves_other_splices_of_a_filling_alone() {
+fn change_owner_leaves_other_splices_alone() {
     if Command::new("java").arg("-version").output().is_err() {
         return eprintln!("no java on the PATH: skipped");
     }
-    let use_ = "object U:\n  def main(args: Array[String]): Unit = println(macrolib.OwnedFills.shared)\n";
-    let sources = written("sharedfills-src", &[("U.scala", use_)]);
+    let sources = [root().join("tests/macros/OwnedFills.scala")];
     let jar = root().join("tests/macros/lib/macros-jvm.jar");
     let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
     command.arg("--cp").arg(&jar);
@@ -1147,8 +1147,10 @@ fn change_owner_leaves_other_splices_of_a_filling_alone() {
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
     let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
-    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "U"]).output();
-    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "63\n");
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "ownedFills"]).output();
+    let expected = "(63,42,84)\n42\n36\n14\n8\n126\n\
+                    g of f, p of g, q of g; g of macro, p of g, q of g; false; g of f, p of g, q of g\n";
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
 }
 
 /// `macrolib.Rpc` of tests/macros/lib/macros.jar lets a value in a method of a class

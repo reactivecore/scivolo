@@ -26,8 +26,8 @@ pub struct Made {
     /// The stubs of the package loader's symbols without a definition, by package, name and
     /// whether a term.
     pub loader_stubs: std::collections::HashMap<(SymbolId, String, bool), SymbolId>,
-    /// The owners `Tree.changeOwner` gave the holes it reached, by placeholder.
-    pub reowned: std::collections::HashMap<typer::tpd::TNodeId, SymbolId>,
+    /// The trees and symbols `Tree.changeOwner` copied.
+    pub copied: typer::inlining::Copies,
     pub args: super::from_symbol::Args,
     pub annotations: typer::inlining::Annotations,
 }

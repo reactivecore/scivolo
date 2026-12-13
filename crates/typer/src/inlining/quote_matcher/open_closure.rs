@@ -141,7 +141,7 @@ impl Reflect<'_> {
         fills: &[(TNodeId, Option<TNodeId>)],
     ) -> Result<TNodeId, Refusal> {
         let mut fresh = FreshNames::default();
-        let mut host = NoHost;
+        let mut host = NoHost::default();
         let mut i =
             Inlining::new((&mut *self.u, &mut *self.tpd), (&mut *self.names, &mut fresh), &mut host, false);
         let mut m = TreeTypeMap { syms, ..TreeTypeMap::default() };

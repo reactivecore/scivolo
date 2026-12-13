@@ -84,7 +84,7 @@ impl Macros for Nested<'_> {
             warnings: Vec::new(),
             found: Vec::new(),
             annotations: Default::default(),
-            reowned: Vec::new(),
+            copied: Default::default(),
         })
     }
 

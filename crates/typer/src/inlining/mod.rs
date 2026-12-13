@@ -11,6 +11,7 @@ mod avoid;
 mod beta;
 mod blocks;
 mod call_skolems;
+mod changed_owners;
 mod class_parts;
 mod class_tparams;
 mod code_of;
@@ -81,6 +82,7 @@ mod unapply_fun;
 mod unsupported;
 mod unused;
 
+pub use changed_owners::{Copies, Filling, Fillings};
 pub use erased::is_erased_value;
 pub use host::{CheckedErrors, Host, ImportSelector, Lent};
 pub use implicit_scopes::implicit_scopes_at;

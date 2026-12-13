@@ -4,14 +4,12 @@
 //! numbers of its children in the extractor's order, `-1` for none, and its name), symbols,
 //! printing, owners and conditionals.
 
-use super::decode::Expr;
 use super::tree_kinds::Kind;
 use super::unsupported;
 use super::{Answer, Fallible};
 use crate::host::Host;
 use crate::show_code::TreePrinter;
 use crate::show_code::printed::Printed;
-use std::collections::HashMap;
 use tasty::{SymbolId, Type};
 use typer::tpd::{TNodeId, Tree as T};
 
@@ -34,27 +32,6 @@ impl Host {
 
     pub fn show_structure(&mut self, t: TNodeId) -> Fallible<Printed> {
         self.show_code(t, TreePrinter::Structure)
-    }
-
-    /// `Tree.changeOwner(owner)` of `e`, as dotty sees a quote with its holes spliced in: the
-    /// definitions of `e` get `owner`, and so do the copies of the trees filling the holes under
-    /// it but not under its definitions, the fillings themselves left as they are for their other
-    /// splices (dotty's `changeNonLocalOwners` copies them).
-    pub fn change_owner(&mut self, e: Expr, owner: SymbolId) -> Expr {
-        let fills: HashMap<TNodeId, TNodeId> =
-            self.hole_fills().into_iter().filter_map(|(hole, fill)| Some((hole, fill?))).collect();
-        let mut todo = vec![e.tree];
-        while let Some(n) = todo.pop() {
-            if fills.contains_key(&n) {
-                self.made.reowned.insert(n, owner);
-            }
-            let defines = matches!(self.tpd.tree(n), T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. });
-            if !defines {
-                todo.extend(self.tpd.children(n));
-            }
-        }
-        self.reflect().change_owner(&[e.tree], owner);
-        e
     }
 
     /// `If` of `trees`, its condition and its branches.

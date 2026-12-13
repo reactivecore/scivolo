@@ -3,6 +3,7 @@
 //! a kind, two words and a text.
 
 mod answers;
+mod changed_owners;
 mod class_term_refs;
 mod classes;
 mod completing;

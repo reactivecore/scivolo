@@ -16,7 +16,12 @@ pub fn spliced_types(u: &mut Universe, expanded: &Expanded) -> FxHashMap<SymbolI
         })
         .copied()
         .collect();
-    all.iter().map(|(&s, &t)| (s, spliced_type(u, &all, t, 0))).collect()
+    resolved(u, &all)
+}
+
+/// The types `spliced` of spliced type symbols, the spliced type symbols in them replaced by theirs.
+pub fn resolved(u: &mut Universe, spliced: &FxHashMap<SymbolId, TypeId>) -> FxHashMap<SymbolId, TypeId> {
+    spliced.iter().map(|(&s, &t)| (s, spliced_type(u, spliced, t, 0))).collect()
 }
 
 fn spliced_type(u: &mut Universe, spliced: &FxHashMap<SymbolId, TypeId>, t: TypeId, depth: usize) -> TypeId {

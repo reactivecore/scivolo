@@ -1,6 +1,6 @@
 //! What expanding a macro asks of the one who runs macro implementations (ADR 0029).
 
-use super::Lent;
+use super::{Copies, Lent};
 use crate::tpd::TNodeId;
 use crate::typer::{Recorded, Refusal, RefusalKind};
 use syntax::ast::Span;
@@ -118,8 +118,8 @@ pub struct Expanded {
     pub found: Vec<TNodeId>,
     /// The annotations of the classes it made (`Symbol.newClass(.., clsAnnotations = ..)`).
     pub annotations: Annotations,
-    /// The owners `Tree.changeOwner` gave the copies of the holes it reached, by placeholder.
-    pub reowned: Vec<(TNodeId, SymbolId)>,
+    /// The trees and symbols `Tree.changeOwner` copied.
+    pub copied: Copies,
 }
 
 /// The errors and warnings a macro reported (`quotes.reflect.report`), with their spans.

@@ -178,16 +178,17 @@ fn run_script(name: &str, script: &str) -> (String, String) {
 }
 
 /// A quote defining values spliced both into a tree `changeOwner` moves into a method and beside
-/// it keeps its owner beside it (#861), its implementation run from the NIR of macros.jar: dotty's
-/// 63.
+/// it keeps its owner beside it (#861), and so does the tree `changeOwner` is called on (#902), the
+/// macros run from the NIR of macros.jar: the program prints what dotty's does.
 #[test]
-fn change_owner_leaves_other_splices_of_a_filling_alone() {
+fn change_owner_leaves_other_splices_alone() {
     if libs_missing() {
         return;
     }
-    let (stdout, stderr) =
-        run_script("shared_fills", "@main def run(): Unit = println(macrolib.OwnedFills.shared)\n");
-    assert_eq!(stdout, "63\n", "{stderr}");
+    let (stdout, stderr) = run_script("shared_fills", include_str!("../../../tests/macros/OwnedFills.scala"));
+    let expected = "(63,42,84)\n42\n36\n14\n8\n126\n\
+                    g of f, p of g, q of g; g of macro, p of g, q of g; false; g of f, p of g, q of g\n";
+    assert_eq!(stdout, expected, "{stderr}");
 }
 
 const PARAM_ANNOTATIONS: &str = "import macrolib.Searches.*

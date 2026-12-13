@@ -156,7 +156,7 @@ ops! {
     "showTreeAnsi" => show_tree_ansi(t: Tree) -> Fallible<Printed>;
     "showStructure" => show_structure(t: Tree) -> Fallible<Printed>;
     "treeSymbol" => seen_tree_symbol(t: Tree) -> Fallible<Option<Seen>>;
-    "changeOwner" => change_owner(t: Expr, owner: Sym) -> Expr;
+    "changeOwner" => change_owner(t: Expr, owner: Sym) -> Fallible<i32>;
     "if" => if_(trees: Rest<Tree>) -> Fallible<TNodeId>;
     // terms
     "underlying" => underlying(t: Tree) -> TNodeId;

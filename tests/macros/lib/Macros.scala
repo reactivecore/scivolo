@@ -1042,3 +1042,48 @@ object OwnedFills:
     val dd = DefDef(sym, _ => Some('{ $x() * 2 }.asTerm.changeOwner(sym)))
     val call = Apply(Ref(sym), Nil).asExprOf[Int]
     Block(List(dd), '{ $x() + $call }.asTerm).asExprOf[Int]
+
+  /** `x() + f()`, 42, the body of `f` the quote `x` itself, moved there by `changeOwner`. */
+  inline def sharedTree: Int = ${ sharedTreeImpl }
+
+  def sharedTreeImpl(using Quotes): Expr[Int] =
+    val x = '{ val a = 10; var b = a; b = b + 1; () => b + a }
+    besideMethod(x)((e, f) => '{ $e() + $f() })
+
+  /** `q + f()`, 84, the body of `f` the quote `q`, whose hole defines values. */
+  inline def sharedQuote: Int = ${ sharedQuoteImpl }
+
+  def sharedQuoteImpl(using Quotes): Expr[Int] =
+    val x = '{ val a = 10; var b = a; b = b + 1; () => b + a }
+    besideMethod('{ $x() * 2 })((e, f) => '{ $e + $f })
+
+  /** `i + f()`, the body of `f` the argument `i`. */
+  inline def sharedArg(inline i: Int): Int = ${ sharedArgImpl('i) }
+
+  def sharedArgImpl(i: Expr[Int])(using Quotes): Expr[Int] = besideMethod(i)((e, f) => '{ $e + $f })
+
+  /** `{ def f(): T = body; result(body, f()) }`, `body` in `f` by `changeOwner`. */
+  def besideMethod[T: Type](body: Expr[T])(result: (Expr[T], Expr[T]) => Expr[Int])(using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    val sym = Symbol.newMethod(Symbol.spliceOwner, "f", MethodType(Nil)(_ => Nil, _ => TypeRepr.of[T]))
+    val dd = DefDef(sym, _ => Some(body.asTerm.changeOwner(sym)))
+    Block(List(dd), result(body, Apply(Ref(sym), Nil).asExprOf[T]).asTerm).asExprOf[Int]
+
+  /** The names and owners of the definitions in a tree before and after `changeOwner` on it, and
+    * whether the copy has the tree's symbols.
+    */
+  inline def changedSymbols: String = ${ changedSymbolsImpl }
+
+  def changedSymbolsImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    def definitions(t: Tree): List[Symbol] =
+      val all = new TreeAccumulator[List[Symbol]]:
+        def foldTree(found: List[Symbol], t: Tree)(owner: Symbol): List[Symbol] = t match
+          case d: Definition => foldOverTree(found :+ d.symbol, t)(owner)
+          case _ => foldOverTree(found, t)(owner)
+      all.foldTree(Nil, t)(Symbol.spliceOwner)
+    val f = Symbol.newMethod(Symbol.spliceOwner, "f", MethodType(Nil)(_ => Nil, _ => TypeRepr.of[Int]))
+    val x = '{ def g(p: Int) = { val q = p; q }; g(1) }.asTerm.changeOwner(f)
+    val (before, after) = (definitions(x), definitions(x.changeOwner(Symbol.spliceOwner)))
+    def show(symbols: List[Symbol]) = symbols.map(s => s"${s.name} of ${s.owner.name}").mkString(", ")
+    Expr(s"${show(before)}; ${show(after)}; ${before.exists(after.contains)}; ${show(definitions(x))}")
