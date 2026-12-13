@@ -13,7 +13,7 @@ use syntax::ast::Span;
 use syntax::ast::constant::Constant;
 use tasty::defn::PrimitiveClass as P;
 use tasty::{Erased, SymbolId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 
 impl Gen<'_, '_> {
     /// `value` as type `to`: unboxed for a primitive, else cast (nscplugin's `ensureUnboxed`).
@@ -101,8 +101,8 @@ impl Gen<'_, '_> {
         let other_array = literal
             && matches!((&erased_from, &erased_to), (Erased::Array(_), Erased::Array(_)))
             && erased_from != erased_to;
-        let subtype =
-            conforms(self.l, &erased_from, &erased_to) && !other_array && !self.l.explicit_casts.contains(&t);
+        let explicit = self.l.tpd.has_mark(t, Mark::ExplicitCast);
+        let subtype = conforms(self.l, &erased_from, &erased_to) && !other_array && !explicit;
         let value = self.gen_expr(qualifier)?;
         let saved = self.at_span(span);
         let (from, to) = (self.val_ty(value), self.erased(&erased_to));
@@ -112,7 +112,7 @@ impl Gen<'_, '_> {
         let null_conforms = (erased_from == Erased::Null || null_literal)
             && !matches!(ty, Type::Array { .. })
             && !self.l.u.is_module_erasure(target)
-            && !self.l.null_casts.contains(&t);
+            && !self.l.tpd.has_mark(t, Mark::NullCast);
         let same = match (&f, &ty) {
             (Type::Ref { name: a, .. }, Type::Ref { name: b, .. }) => a == b,
             (Type::Array { elem: a, .. }, Type::Array { elem: b, .. }) => a == b,

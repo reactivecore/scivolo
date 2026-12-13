@@ -58,7 +58,7 @@ use syntax::source::Sources;
 use tasty::{SymbolId, Universe};
 pub use tasty_nir::{CACHE_SOURCE, TastyFiles, TastyNir};
 use typer::inlining::Lent;
-use typer::tpd::{TNodeId, Tpd};
+use typer::tpd::{Mark, TNodeId, Tpd};
 pub use units::{compile_sources, compile_units};
 
 /// A construct the lowering does not support yet.
@@ -144,28 +144,9 @@ pub struct Lower<'a> {
     /// The methods whose context closures became parameter clauses: each one's type before, and
     /// how many closures.
     context_results: FxHashMap<SymbolId, (tasty::TypeId, usize)>,
-    /// The casts phases make that codegen keeps even to a supertype (dotty's `cast`).
-    explicit_casts: FxHashSet<TNodeId>,
-    /// The casts of `null` codegen keeps: unboxed nulls of value classes.
-    null_casts: FxHashSet<TNodeId>,
-    /// The trees whose types erase with value classes boxed: erasure's boxings `new C(v)`,
-    /// conditionals and `try`s typed against a reference (`erasedLub`).
-    boxed_types: FxHashSet<TNodeId>,
-    /// The type trees of the ascriptions to a value class that erasure's unboxing makes, which
-    /// erase to the unboxed value (dotty's `ErasedValueType`).
-    unboxed_types: FxHashSet<TNodeId>,
-    /// The static references `SelectStatic` made of selections (dotty's new `ref`s and blocks).
-    static_selects: FxHashSet<TNodeId>,
-    /// The qualifiers `SelectStatic` kept as statements, after `PureStats`.
-    static_qualifiers: FxHashSet<TNodeId>,
     /// The definitions in moved method bodies given the new method as owner, each with its
     /// owner before (`phases::owners::reown`).
     reowned: FxHashMap<SymbolId, SymbolId>,
-    /// The `while` loops without a condition (dotty's `WhileDo(EmptyTree, _)`) that phases made.
-    endless_loops: FxHashSet<TNodeId>,
-    /// The type quotes `Splicing` gave the tags of types of their quote, pickled even when
-    /// one tag's type.
-    spliced_type_quotes: FxHashSet<TNodeId>,
     /// The accessors `Mixin` made in classes for the values of their traits, without a position.
     mixed_in: FxHashSet<SymbolId>,
     /// Those accessors, each with the trait member it copies.
@@ -207,13 +188,6 @@ pub struct Lower<'a> {
     /// The part after the `$$` of the name of each private member made public and of each outer
     /// accessor.
     unexpanded: FxHashMap<SymbolId, String>,
-    /// The qualifiers made where dotty refers by an identifier whose type holds the prefix, as the
-    /// object in the forwarders of a value class's methods.
-    implicit_qualifiers: FxHashSet<TNodeId>,
-    /// The casts whose operand erasure drops, which lifted functions do not capture.
-    dropped_operands: FxHashSet<TNodeId>,
-    /// The closures `ElimByName` made of by-name arguments, typed `() ?=> T` in dotty.
-    by_name_closures: FxHashSet<TNodeId>,
     /// The object class each static member `MoveStatics` moved was defined in.
     moved_from: FxHashMap<SymbolId, SymbolId>,
     /// The member each super accessor of the unit accesses, whether through a named mixin.
@@ -438,17 +412,9 @@ impl<'a> Lower<'a> {
             extensions: FxHashMap::default(),
             lazies: Default::default(),
             js_class_local_coords: FxHashMap::default(),
-            endless_loops: FxHashSet::default(),
-            spliced_type_quotes: FxHashSet::default(),
             lifted: Default::default(),
             context_results: FxHashMap::default(),
             reowned: FxHashMap::default(),
-            explicit_casts: FxHashSet::default(),
-            null_casts: FxHashSet::default(),
-            boxed_types: FxHashSet::default(),
-            unboxed_types: FxHashSet::default(),
-            static_selects: FxHashSet::default(),
-            static_qualifiers: FxHashSet::default(),
             mixed_in: FxHashSet::default(),
             mixed_from: FxHashMap::default(),
             specialized: FxHashSet::default(),
@@ -468,9 +434,6 @@ impl<'a> Lower<'a> {
             class_files: FxHashMap::default(),
             file_starts: Vec::new(),
             unexpanded: FxHashMap::default(),
-            implicit_qualifiers: FxHashSet::default(),
-            dropped_operands: FxHashSet::default(),
-            by_name_closures: FxHashSet::default(),
             moved_from: FxHashMap::default(),
             super_accessors: FxHashMap::default(),
             inlined: Default::default(),
@@ -491,7 +454,7 @@ impl<'a> Lower<'a> {
 
     /// Whether `while` loop `t` has no condition (dotty's `WhileDo(EmptyTree, _)`).
     pub fn is_endless_loop(&self, t: TNodeId) -> bool {
-        self.endless_loops.contains(&t)
+        self.tpd.has_mark(t, Mark::EndlessLoop)
     }
 
     /// Reports compile error `message` at `at`, as dotty's `report.error` in a phase or backend
@@ -733,6 +696,6 @@ impl<'a> Lower<'a> {
     /// Whether erasure typed the branches of conditional or `try` `t` against a reference, its
     /// type's value class then boxed.
     pub fn has_boxed_type(&self, t: TNodeId) -> bool {
-        self.boxed_types.contains(&t)
+        self.tpd.has_mark(t, Mark::BoxedType)
     }
 }

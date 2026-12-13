@@ -17,7 +17,7 @@ use crate::definitions::{LazyVals, type_ref};
 use crate::{Lower, Result};
 use syntax::ast::Span;
 use tasty::{Erased, SymbolId, TypeId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 
 /// The compare-and-set of a lazy value's field: the function and its first argument, which every
 /// call shares.
@@ -84,7 +84,7 @@ pub fn init_method(
     let cond = l.boolean_literal(true);
     let looped = l.tpd.node(Tree::WhileDo { cond, body }, Span::NONE, Some(unit), None);
     let looped = l.positioned(looped);
-    l.endless_loops.insert(looped);
+    l.tpd.mark(looped, Mark::EndlessLoop);
     let tpt = l.type_tree(object, Span::NONE);
     let def = l.method_def(lazy.init, &[], tpt, looped, Span::NONE);
     l.positioned(def)

@@ -18,7 +18,7 @@ use super::walk::subtrees;
 use crate::Lower;
 use rustc_hash::FxHashMap;
 use tasty::{Kind, SymbolId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 
 /// The free values of each owner, the owners in the order they first got one.
 pub struct Dependencies {
@@ -84,7 +84,7 @@ pub fn dependencies(l: &mut Lower, root: TNodeId) -> Dependencies {
     let (mut ctors, mut created) = (FxHashMap::default(), FxHashMap::default());
     for t in subtrees(l.tpd, root) {
         if matches!(l.tpd.tree(t), Tree::TypeApply { .. }) && drops_operand(l, t) && !defines(l, t) {
-            l.dropped_operands.insert(t);
+            l.tpd.mark(t, Mark::DroppedOperand);
         }
         match *l.tpd.tree(t) {
             Tree::TypeDef { rhs, .. } => {

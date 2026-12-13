@@ -16,7 +16,7 @@ use rustc_hash::FxHashSet;
 use syntax::ast::Span;
 use tasty::tags::SYNTHETIC;
 use tasty::{Flags, Kind, SymbolId, Type};
-use typer::tpd::{TNodeId, Tree, Walk};
+use typer::tpd::{Mark, TNodeId, Tree, Walk};
 
 /// The class of the type of a by-name argument made a closure (dotty's `ByNameFunction`).
 const CONTEXT_FUNCTION0: &str = "scala.ContextFunction0";
@@ -66,7 +66,7 @@ fn rewrite_args(l: &mut Lower, t: TNodeId, owner: SymbolId, passed: &mut FxHashS
 /// type `T` (dotty's `ByNameFunction`).
 pub fn argument_type(l: &mut Lower, arg: TNodeId) -> tasty::TypeId {
     let tpe = l.u.widen(l.tpd.tpe(arg));
-    let Some((_, &[result])) = l.u.applied(tpe).filter(|_| l.by_name_closures.contains(&arg)) else {
+    let Some((_, &[result])) = l.u.applied(tpe).filter(|_| l.tpd.has_mark(arg, Mark::ByNameClosure)) else {
         return tpe;
     };
     let function = l.u.class_ref(CONTEXT_FUNCTION0);
@@ -190,6 +190,6 @@ fn closure(l: &mut Lower, arg: TNodeId, owner: SymbolId, formal: tasty::TypeId) 
         l.inlined.own.insert(closure, def_span.end_pos());
     }
     let block = l.block(&[def], closure, span);
-    l.by_name_closures.insert(block);
+    l.tpd.mark(block, Mark::ByNameClosure);
     block
 }

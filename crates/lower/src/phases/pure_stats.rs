@@ -10,7 +10,7 @@ use crate::Lower;
 use crate::symbols::has;
 use tasty::tags::{LAZY, MUTABLE, STABLE, STATIC};
 use tasty::{Kind, SymbolId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 
 /// Drops the pure statements creating anonymous instances in unit `root`; the class definitions
 /// dropped with them.
@@ -63,7 +63,7 @@ fn unit_block_paths(l: &Lower, t: TNodeId) -> Option<Vec<TNodeId>> {
 /// parameter or an immutable non-lazy local value, a final Java instance field of such, a closure,
 /// possibly typed, or a block of such; never the qualifier of a static selection.
 pub fn is_pure_statement(l: &Lower, t: TNodeId) -> bool {
-    is_pure_stat(l, t) && !l.is_static_qualifier(t)
+    is_pure_stat(l, t) && !l.tpd.has_mark(t, Mark::StaticQualifier)
 }
 
 fn is_pure_stat(l: &Lower, t: TNodeId) -> bool {

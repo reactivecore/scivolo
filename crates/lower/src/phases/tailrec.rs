@@ -20,7 +20,7 @@ use syntax::diag::{ErrorMessageId, Message};
 use tasty::defn::TAILREC;
 use tasty::tags::{FIELDaccessor, STATIC};
 use tasty::{Kind, SymbolId};
-use typer::tpd::{TNodeId, Template, Tree, Walk, traverse_up};
+use typer::tpd::{Mark, TNodeId, Template, Tree, Walk, traverse_up};
 
 /// Makes the tail recursive methods of class definition `td` loops.
 pub fn transform(l: &mut Lower, td: TNodeId) {
@@ -139,7 +139,7 @@ fn rewrite(l: &mut Lower, stat: TNodeId, class: SymbolId, m: SymbolId, mode: Mod
     let tpe = if local { tasty::NOTHING } else { unit };
     let looped = l.tpd.node(Tree::WhileDo { cond, body }, Span::NONE, Some(tpe), None);
     let looped = l.positioned(looped);
-    l.endless_loops.insert(looped);
+    l.tpd.mark(looped, Mark::EndlessLoop);
     let rhs = block(l, &defs, looped);
     l.tpd.get_mut(stat).tree = Tree::DefDef { name, paramss, tpt, rhs: Some(rhs) };
     calls.vars.iter().map(|&(_, v)| v).chain(calls.this_var).collect()

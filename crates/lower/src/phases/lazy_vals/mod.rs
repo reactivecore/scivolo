@@ -23,7 +23,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
 use tasty::tags::{LAZY, MUTABLE, PRIVATE, SYNTHETIC};
 use tasty::{Flags, Kind, SymbolId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 use var_handles::VarHandle;
 
 /// The members `LazyVals` made for lazy values and local objects, and the names of those a class
@@ -127,7 +127,8 @@ pub fn transform(
                 false => handles.insert(0, handle),
             }
         }
-        let selected = l.getter_rhs.get(&accessor).copied().filter(|_| l.static_selects.contains(&rhs));
+        let static_select = l.tpd.has_mark(rhs, Mark::StaticSelect);
+        let selected = l.getter_rhs.get(&accessor).copied().filter(|_| static_select);
         if let Some(r) = selected {
             l.tpd.get_mut(rhs).span = r;
         }

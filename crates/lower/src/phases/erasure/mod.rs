@@ -19,7 +19,7 @@ use super::vc_elide::elided;
 use crate::{Lower, Result, unsupported};
 use receivers::receiver_type;
 use tasty::{Erased, Kind};
-use typer::tpd::{TNodeId, Tree, try_map_children};
+use typer::tpd::{Mark, TNodeId, Tree, try_map_children};
 
 /// Types the methods of class definition `td` against their erased result types, and the
 /// statements and field initializers of its body, after `ArrayConstructors`.
@@ -154,7 +154,8 @@ pub fn typed(l: &mut Lower, t: TNodeId, pt: Option<&Erased>) -> Result<TNodeId> 
                 return Ok(pt.map_or(expr, |pt| adapt(l, expr, pt)));
             }
             typed_except(l, t, tpt, Some(&ascribed))?;
-            if let (true, &Tree::Typed { expr, .. }) = (l.unboxed_types.contains(&tpt), l.tpd.tree(t)) {
+            if let (true, &Tree::Typed { expr, .. }) = (l.tpd.has_mark(tpt, Mark::UnboxedType), l.tpd.tree(t))
+            {
                 l.tpd.get_mut(t).span = l.tpd.span(expr);
             }
             None

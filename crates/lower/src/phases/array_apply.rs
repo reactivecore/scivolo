@@ -12,7 +12,7 @@ use names::nme;
 use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use tasty::{Erased, SymbolId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 
 /// Rewrites the array and sequence constructions in class definitions `classes`; lifted lambdas
 /// and local classes start with the budget left where they are made.
@@ -171,6 +171,6 @@ fn cons(l: &mut Lower, t: TNodeId, elems: &[TNodeId]) -> Result<()> {
     let consed = cast(l, acc, &result);
     let consed = l.positioned(consed);
     l.copy_node(t, consed);
-    l.explicit_casts.insert(t);
+    l.tpd.mark(t, Mark::ExplicitCast);
     Ok(())
 }

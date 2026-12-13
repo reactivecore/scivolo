@@ -73,7 +73,7 @@ impl Gen<'_, '_> {
     /// branches against a reference.
     pub fn branches_type(&mut self, t: TNodeId) -> TypeId {
         let tpe = self.l.tpd.tpe(t);
-        if !self.l.boxed_types.contains(&t) {
+        if !self.l.has_boxed_type(t) {
             return self.gen_type(tpe);
         }
         let e = self.l.u.erase_boxed(tpe);

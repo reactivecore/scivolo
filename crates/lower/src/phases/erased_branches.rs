@@ -8,7 +8,7 @@ use super::erasure::typed;
 use crate::definitions::type_ref;
 use crate::{Lower, Result, unsupported};
 use tasty::Erased;
-use typer::tpd::{List, MatchKind, TNodeId, Tree};
+use typer::tpd::{List, Mark, MatchKind, TNodeId, Tree};
 
 /// `try expr catch cases finally finalizer` of `t`, its branches typed as `typed_branches`, its
 /// finalizer against `Unit`.
@@ -112,7 +112,7 @@ pub fn typed_branches(
         }
         if let Some(lub) = lub {
             l.tpd.get_mut(t).tpe = Some(lub);
-            l.boxed_types.insert(t);
+            l.tpd.mark(t, Mark::BoxedType);
         }
     }
     Ok(out)
