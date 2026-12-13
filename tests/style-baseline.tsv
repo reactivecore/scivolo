@@ -187,7 +187,6 @@ crates/typer/src/inlining/retype.rs	fn-lines	retype_node
 crates/typer/src/inlining/retyped.rs	fn-lines	retyped
 crates/typer/src/inlining/unapply_fun.rs	fn-lines	inlined_unapply_fun
 crates/typer/src/main_proxies.rs	fn-lines	main_proxy
-crates/typer/src/namer/complete.rs	fn-lines	complete_pending
 crates/typer/src/namer/inferred_result.rs	fn-lines	inferred_type
 crates/typer/src/namer/inherited.rs	fn-lines	matching_result
 crates/typer/src/namer/mod.rs	fn-lines	create_symbol
