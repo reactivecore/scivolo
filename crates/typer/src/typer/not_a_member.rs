@@ -4,6 +4,7 @@
 //! neither a conversion nor an extension gives it.
 
 use super::Typer;
+use super::type_mismatch::UNSHOWN;
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
@@ -23,10 +24,9 @@ impl Typer<'_> {
     /// type of `qual` nor a conversion or extension gives (dotty's `typedSelect` once
     /// `tryExtensionOrConversion` failed): `List((1, 2)).x`. A member of a package hidden from the
     /// JVM's class path, `new T` of a type parameter and a `Dynamic` qualifier without
-    /// `selectDynamic` get dotty's text for them. Refuses a selection in a pattern or an
-    /// extractor, which an alias may still type, from a type, from a
-    /// `Selectable`, a tuple, `Nothing` or `Null`, from a type that is no class type, and after
-    /// a refusal (`after_refusal`).
+    /// `selectDynamic` get dotty's text for them, one of `Nothing` a mismatch. Refuses a selection
+    /// in a pattern or an extractor, which an alias may still type, from a type, and after a
+    /// refusal (`after_refusal`).
     pub fn member_not_found(&mut self, id: NodeId, qual: TNodeId, name: TName, ctx: Ctx) -> TNodeId {
         if self.after_refusal() {
             return self.unsupported(id, MEMBER_NOT_FOUND);
@@ -73,8 +73,8 @@ impl Typer<'_> {
     }
 
     /// `NotAMember` for selection `id` of `name` from term `qual` in `ctx`, whose type has no
-    /// such member, an error tree, with dotty's "did you mean" hint where it is known; `None`
-    /// for the qualifiers `member_not_found` refuses. In the code of `typeCheckErrors`, the
+    /// such member, an error tree, with dotty's "did you mean" hint where it is known, as it is
+    /// not for a type `member_site` does not take, as `Int | String`; `None` for the qualifiers `member_not_found` refuses. In the code of `typeCheckErrors`, the
     /// messages are not listed where the hint is not known or dotty may suggest an import.
     fn not_a_member(&mut self, id: NodeId, qual: TNodeId, name: TName, ctx: Ctx) -> Option<TNodeId> {
         let this = matches!(self.tpd.tree(qual), T::This { .. });
@@ -97,8 +97,18 @@ impl Typer<'_> {
             return self.no_constructor(id, qual_tpe);
         }
 
-        let (class, site) = self.unshown_member_site(qual_tpe)?;
         let path = self.zonk(qual_tpe);
+        let Some((class, site)) = self.member_site(path) else {
+            let site = self.u.widen(path);
+            if self.u.class_symbol(site) == Some(self.u.defn().nothing) {
+                return Some(self.member_of_nothing(qual, &text));
+            }
+            let shown = Some(self.u.show_user(site)).filter(|s| !UNSHOWN.iter().any(|u| s.contains(u)));
+            let shown = shown.unwrap_or_else(|| "the type of the qualifier".to_owned());
+            let error = self.error(id, super::errors::not_a_member(&text, name.is_type, &shown, ""));
+            self.unlisted_messages();
+            return Some(error);
+        };
         let hint = self.member_hint(class, path, &text, name.is_type, ctx);
         let shown = self.site_shown(class, site);
         let missing = text.strip_suffix('$').unwrap_or(&text);
@@ -111,6 +121,20 @@ impl Typer<'_> {
             self.unlisted_messages();
         }
         Some(error)
+    }
+
+    /// Reports the selection of member `name` from `qual` of type `Nothing` as dotty's mismatch
+    /// with `?{ name: ? }`, as `(??? : Nothing).x`, and returns an error tree; without a report
+    /// after an error, which may have left the type `Nothing`.
+    fn member_of_nothing(&mut self, qual: TNodeId, name: &str) -> TNodeId {
+        let span = self.tpd.span(qual);
+        if !self.diags.has_errors() {
+            let required = format!("?{{ {name}: ? }}");
+            let mut msg = super::errors::type_mismatch("Nothing", &required);
+            msg.text += &super::errors::too_unspecific_note(&required);
+            self.diags.error_at(span.start(), span.end(), span.point(), msg);
+        }
+        self.error_tree(span)
     }
 
     /// Shows the type of a qualifier of class `class`, `site`, as dotty's `NotAMember` does.

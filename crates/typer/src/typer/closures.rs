@@ -100,8 +100,6 @@ impl Typer<'_> {
             let info = self.suppress_into(tpe);
             self.u.set_info(sym, info);
             self.syms.closure_syms.push(sym);
-            let site = super::settled_params::ClosureParam { closure: id, param: p, index: i, ctx };
-            self.syms.closure_params.insert(sym, site);
             let hidden = self.hidden_params.get(&p).copied();
             if let Some(num) = hidden {
                 self.tpd.mark_context_param(sym, num);

@@ -27,8 +27,7 @@ pub fn summoned_expansion_failure_text(
     if failed.is_empty() || !t.derives_nothing(site.ctx) || !t.is_fully_defined(formal) {
         return None;
     }
-    let c = t.searched_class(formal)?;
-    let suppliers = t.suppliers(formal, c, site)?;
+    let suppliers = t.suppliers_of(formal, site)?;
     let supplies = |m| suppliers.found.iter().any(|&(s, _)| s == m);
     let only_failed = suppliers.found.iter().all(|&(s, _)| failed.iter().any(|f| f.method == s))
         && failed.iter().all(|f| supplies(f.method));

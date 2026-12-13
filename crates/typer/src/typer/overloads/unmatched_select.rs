@@ -5,8 +5,7 @@ use super::Resolution;
 use super::errors::decided;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
-use crate::typer::implicits::Goal;
-use crate::typer::mismatch_args::CallArg;
+use crate::typer::implicits::{CallArg, Goal};
 use crate::typer::refusal_errors::NO_MATCHING_OVERLOAD;
 use crate::typer::{Pt, Refusal, Typer};
 use names::nme;
@@ -71,7 +70,7 @@ fn viewable(t: &mut Typer<'_>, qual: TNodeId, name: &str, proto: usize, ctx: Ctx
     let widened = t.u.widen(tpe);
     let (Some(q), Some(sites)) = (t.u.class_symbol(widened), view_sites(t, tpe, proto)) else { return true };
     let arg = first_arg(t, proto);
-    t.may_view_from(q, &sites, name, arg, ctx, true)
+    t.may_view_from(q, &sites, name, arg, ctx)
 }
 
 /// Checks whether the view search for a member `name` of `qual` finds something or is unsure.

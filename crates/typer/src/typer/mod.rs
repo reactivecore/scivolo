@@ -32,7 +32,6 @@ mod base_completion;
 pub(crate) mod bean_properties;
 mod by_name_repeated;
 mod call_types;
-mod callee_sites;
 mod callee_types;
 mod cannot_be_accessed;
 pub(crate) mod capture_types;
@@ -169,8 +168,6 @@ mod member_matching;
 mod members;
 mod message_texts;
 mod migrations;
-mod mismatch_args;
-mod mismatch_context;
 mod mismatch_doubts;
 mod mismatch_gaps;
 mod mismatch_text;
@@ -216,7 +213,6 @@ mod pattern_bounds;
 mod pattern_state;
 mod pattern_tpts;
 pub(crate) mod patterns;
-mod plain_trees;
 mod poly_context_bounds;
 mod poly_function_checks;
 mod poly_function_values;
@@ -264,7 +260,6 @@ mod selected_vars;
 mod selves;
 mod sequence_args;
 mod settle;
-pub(crate) mod settled_params;
 mod shown_prefix;
 mod shown_types;
 mod signature_polymorphic;
@@ -330,7 +325,6 @@ mod unknown_params;
 mod unrelated_tests;
 mod unresolved_terms;
 mod unsafe_nulls;
-mod unsupplied_implicits;
 mod untupled;
 mod valid_infix;
 mod varargs;
@@ -346,7 +340,6 @@ mod wildcard_aliases;
 mod wildcard_members;
 mod wildcard_param_bounds;
 mod wildcard_result;
-mod written_calls;
 mod zonk;
 mod zonk_trees;
 
@@ -426,8 +419,6 @@ pub struct Typer<'a> {
     /// The term member each qualifier being typed is selected for, and what is expected of the
     /// member (dotty's `SelectionProto`).
     pub selected_members: FxHashMap<NodeId, (syntax::names::Name, Pt)>,
-    /// The tree each term selection's qualifier was last typed to, without a view.
-    pub typed_qualifiers: FxHashMap<NodeId, TNodeId>,
     /// The selections whose qualifier view is tried after their call fails.
     pub late_views: late_views::LateViews,
     /// The qualifiers being typed for a call of their member, innermost last.
@@ -593,7 +584,6 @@ impl<'a> Typer<'a> {
             extension_receivers: Default::default(),
             preset_refs: FxHashMap::default(),
             selected_members: FxHashMap::default(),
-            typed_qualifiers: FxHashMap::default(),
             late_views: Default::default(),
             selection_protos: Vec::new(),
             news: Default::default(),

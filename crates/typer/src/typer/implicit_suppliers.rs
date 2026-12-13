@@ -1,6 +1,6 @@
 //! The implicits that may supply a type: those whose class and type arguments may fit it.
 
-use super::implicits::class_through_opaque;
+use super::implicits::{SYNTHESIZED, class_through_opaque};
 use super::refl_supplier::REFL;
 use super::{SearchSite, Typer};
 use crate::ctx::Ctx;
@@ -9,6 +9,8 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// The implicit conversion of `Predef` that dotty's message never names as convertible.
 const CONFORMS: &str = "scala.Predef$.$conforms";
+/// The classes whose instances dotty's typer makes besides those of `SYNTHESIZED`.
+const CAPABILITIES: &[&str] = &["scala.CanThrow"];
 
 /// The implicits that may supply a type, and whether one of the context may be converted to it.
 pub struct Suppliers {
@@ -28,13 +30,21 @@ pub struct Suppliers {
     pub seen: Vec<SymbolId>,
 }
 
+impl Suppliers {
+    /// Whether no implicit may supply the type nor be converted to it.
+    pub fn is_empty(&self) -> bool {
+        self.found.is_empty() && self.bounded.is_empty() && !self.convertible && !self.suggested
+    }
+}
+
 impl Typer<'_> {
     /// Finds the implicits of the unit but its parameters, of the context of `site` and of the
-    /// implicit scope of `formal` that may supply `formal`, of class `c`: those not of a class
-    /// unrelated to `c`, of another monomorphic type, of type arguments no instantiation fits, or
-    /// a conversion where `c` is a concrete class; and whether an implicit of the context may be
-    /// converted to `formal`, never after dotty's typer.
-    pub fn suppliers(&mut self, formal: TypeId, c: SymbolId, site: SearchSite) -> Option<Suppliers> {
+    /// implicit scope of `formal` that may supply `formal`: those not of a class unrelated to its
+    /// class, of another monomorphic type, of type arguments no instantiation fits, or a
+    /// conversion; and whether an implicit of the context may be converted to `formal`, never
+    /// after dotty's typer. `None` for a type the search answers otherwise (`searched_class`).
+    pub fn suppliers_of(&mut self, formal: TypeId, site: SearchSite) -> Option<Suppliers> {
+        let c = self.searched_class(formal)?;
         let ctx = site.ctx;
         let implicit = |t: &mut Self, s: SymbolId| {
             let sym = t.u.symbol(s);
@@ -62,6 +72,22 @@ impl Typer<'_> {
         }
         let convertible = !site.after_typer && visible.into_iter().any(|s| self.convertible(s, formal, ctx));
         Some(Suppliers { found, bounded, convertible, suggested, seen })
+    }
+
+    /// The class of `formal`, or of the right-hand side of `formal` as an opaque type, if it is a
+    /// class type the search answers by candidates alone: not an object's class, a function, nor
+    /// one the compiler synthesizes.
+    pub fn searched_class(&mut self, formal: TypeId) -> Option<SymbolId> {
+        let c = class_through_opaque(self, formal)?;
+        let name = self.u.full_name(c);
+        let function = name.starts_with("scala.Function") || name.starts_with("scala.ContextFunction");
+        let special = function
+            || self.u.is_module_class(c)
+            || self.u.linearization(c).into_iter().any(|b| {
+                let name = self.u.full_name(b);
+                SYNTHESIZED.contains(&name.as_str()) || CAPABILITIES.contains(&name.as_str())
+            });
+        (!special).then_some(c)
     }
 
     /// Whether `s` is local to a method or function that does not enclose `ctx`, as an implicit

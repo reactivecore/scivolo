@@ -43,9 +43,8 @@ pub use false_deps::method_without_false_deps;
 pub use history::{History, Snapshot};
 pub use memos::ImplicitMemos;
 pub use misfits::{MISFITS, NOT_FOUND, OUTSIDE_BOUNDS};
-pub use not_given::not_given_arg;
 pub use search::AMBIGUOUS;
 pub use synthesis::{
     CLASS_TAG_GAPS, CompanionMirror, SYNTHESIZED, class_through_opaque, has_stable_erasure, translucent,
 };
-pub use views::{Goal, QualifierView, Viewed, is_plain_arg};
+pub use views::{CallArg, Goal, QualifierView, Viewed, is_plain_arg};

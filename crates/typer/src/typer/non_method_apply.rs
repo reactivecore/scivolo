@@ -48,7 +48,7 @@ impl Typer<'_> {
         n: usize,
         ctx: Ctx,
     ) -> Option<TNodeId> {
-        let site = self.unshown_member_site(self.tpd.tpe(f))?;
+        let site = self.member_site(self.tpd.tpe(f))?;
         let (reference, typed) = match (self.ast.tree(fun), self.tpd.tree(f)) {
             (Tree::TypeApply { fun: inner, .. }, T::TypeApply { fun: typed, .. }) => (*inner, *typed),
             _ => (fun, f),
@@ -71,7 +71,7 @@ impl Typer<'_> {
         };
         let (name, owner) = (sym.name.clone(), sym.owner?);
         let qualifier = match *self.tpd.tree(typed) {
-            T::Select { qualifier, .. } => Some(self.unshown_member_site(self.tpd.tpe(qualifier))?),
+            T::Select { qualifier, .. } => Some(self.member_site(self.tpd.tpe(qualifier))?),
             _ if matches!(self.ast.tree(reference), Tree::Select { .. }) => return None,
             _ => None,
         };

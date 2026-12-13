@@ -13,28 +13,10 @@ const SPECIAL_SITES: [&str; 5] =
 pub const MAX_ONE_LINE: usize = 70;
 
 impl Typer<'_> {
-    /// The class of the members of `qual_tpe` and its widened type, if a class type whose members
-    /// dotty finds as the universe does and whose type arguments are concrete.
+    /// The class of the members of `qual_tpe` and its widened type, if a class type, not a named
+    /// package object's, whose members dotty finds as the universe does and whose type arguments
+    /// are concrete.
     pub fn member_site(&mut self, qual_tpe: TypeId) -> Option<(SymbolId, TypeId)> {
-        let site = self.class_site(qual_tpe)?;
-        self.ordinary_site(site)
-    }
-
-    /// `member_site` of `qual_tpe` for a message that does not show it: its parts need not be
-    /// shown as dotty shows them.
-    pub fn unshown_member_site(&mut self, qual_tpe: TypeId) -> Option<(SymbolId, TypeId)> {
-        let site = self.site_of(qual_tpe, false)?;
-        self.ordinary_site(site)
-    }
-
-    /// The class of `qual_tpe` and its widened type, if a class type, not a named package
-    /// object's, shown as dotty shows it and whose type arguments are concrete.
-    pub fn class_site(&mut self, qual_tpe: TypeId) -> Option<(SymbolId, TypeId)> {
-        self.site_of(qual_tpe, true)
-    }
-
-    /// `class_site` of `qual_tpe`, its parts shown as dotty shows them only if `shown`.
-    fn site_of(&mut self, qual_tpe: TypeId, shown: bool) -> Option<(SymbolId, TypeId)> {
         let t = self.zonk(qual_tpe);
         let site = self.u.widen(t);
         let dealiased = self.u.dealias(site);
@@ -43,12 +25,9 @@ impl Typer<'_> {
             return None;
         }
         let parts = self.type_parts(site);
-        let fits = |t: &mut Self, part| is_concrete_part(t.u, part) && (!shown || t.shown_as_dotty(part));
-        parts.into_iter().all(|part| fits(self, part)).then_some((class, site))
-    }
-
-    /// `site`, of class `.0`, unless a class whose members dotty's selection finds otherwise.
-    fn ordinary_site(&mut self, (class, site): (SymbolId, TypeId)) -> Option<(SymbolId, TypeId)> {
+        if !parts.into_iter().all(|part| is_concrete_part(self.u, part)) {
+            return None;
+        }
         for special in SPECIAL_SITES {
             if self.resolve_full_name(special, true).is_some_and(|s| self.u.derives_from(class, s)) {
                 return None;

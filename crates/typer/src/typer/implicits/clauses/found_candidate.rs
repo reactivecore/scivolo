@@ -3,23 +3,27 @@
 //! Missing implicit arguments whose one possible candidate lacks its own first argument, which
 //! dotty's `MissingImplicitArgument` shows after `I found:`.
 
-use super::super::super::{Typer, errors};
+use super::super::super::Typer;
 use super::ImplicitClause;
 use super::found_tree::{laid_out, negation_exists};
 use super::missing_given::candidate_shown;
 use crate::ctx::Ctx;
-use crate::tpd::TNodeId;
 use syntax::ast::Span;
 use tasty::tags::HASDEFAULT;
 use tasty::{SymbolId, Type, TypeId, TypeVars};
 
 impl ImplicitClause {
-    /// Reports that no implicit supplies parameter `param` of type `formal` where its one
-    /// possible candidate, a given or implicit method of an object, takes an implicit argument
-    /// first that no implicit supplies, as for `given (using Bar): Foo` and `summon[Foo]`
-    /// (`Foo.given_Foo(/* missing */summon[Bar])`), and returns an error tree.
-    pub fn candidate_unsupplied(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<TNodeId> {
-        let (s, false) = t.sole_supplier(formal, (self.meth, self.tree), self.ctx)? else { return None };
+    /// Words that no implicit supplies parameter `param` of type `formal` where its one possible
+    /// candidate `s`, a given or implicit method of an object, takes an implicit argument first
+    /// that no implicit supplies, as for `given (using Bar): Foo` and `summon[Foo]`
+    /// (`Foo.given_Foo(/* missing */summon[Bar])`).
+    pub fn candidate_unsupplied(
+        &self,
+        t: &mut Typer<'_>,
+        param: &str,
+        formal: TypeId,
+        s: SymbolId,
+    ) -> Option<String> {
         let path = static_path(t, s)?;
         let mark = t.constraint.mark();
         let found = applied_text(t, s, formal, self.ctx, Some(self.at));
@@ -30,18 +34,22 @@ impl ImplicitClause {
             Some(place) => self.not_found_text(t, param, formal, &place)?,
             None => self.custom_text(t, param, formal)?,
         };
-        let text = format!(
+        Some(format!(
             "{headline}.\nI found:\n\n    {applied}\n\nBut no implicit values were found that match type {missing}."
-        );
-        self.reported_search(t, formal, errors::missing_implicit(text))
+        ))
     }
 
-    /// Reports that no implicit supplies parameter `param` of type `formal` where its one
-    /// possible candidate, a polymorphic given or implicit value of an object, fits `formal` only
-    /// with a type argument outside its bounds, as `materialize[T <: js.Any]: ConstructorTag[T]`
-    /// for `ConstructorTag[ScalaClass]` (dotty's `MismatchedImplicit`), and returns an error tree.
-    pub fn candidate_mismatched(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<TNodeId> {
-        let (s, _) = t.sole_supplier(formal, (self.meth, self.tree), self.ctx)?;
+    /// Words that no implicit supplies parameter `param` of type `formal` where its one possible
+    /// candidate `s`, a polymorphic given or implicit value of an object, fits `formal` only with
+    /// a type argument outside its bounds, as `materialize[T <: js.Any]: ConstructorTag[T]` for
+    /// `ConstructorTag[ScalaClass]` (dotty's `MismatchedImplicit`).
+    pub fn candidate_mismatched(
+        &self,
+        t: &mut Typer<'_>,
+        param: &str,
+        formal: TypeId,
+        s: SymbolId,
+    ) -> Option<String> {
         let path = static_path(t, s)?;
         let mark = t.constraint.mark();
         let tparams = out_of_bounds(t, s, formal);
@@ -51,10 +59,9 @@ impl ImplicitClause {
         let place = self.place(t, param)?;
         let headline = self.not_found_text(t, param, formal, &place)?;
         let shown = t.message_text(formal)?;
-        let text = format!(
+        Some(format!(
             "{headline}.\nI found:\n\n    {path}[{tparams}]\n\nBut {candidate} does not match type {shown}."
-        );
-        self.reported(t, errors::missing_implicit(text))
+        ))
     }
 }
 
@@ -109,8 +116,7 @@ pub fn applied_text(
     let named =
         |t: &Typer<'_>, p: TypeId| matches!(t.u.ty(p), Type::TypeRef(..) | Type::TermRef(..) | Type::Sym(..));
     if found.rest.iter().any(|&p| named(t, p))
-        || !t.unsuppliable_nested(found.first, ctx.into())
-            && !negation_exists(t, found.first, negation_at, ctx)
+        || !t.unsuppliable(found.first, ctx.into()) && !negation_exists(t, found.first, negation_at, ctx)
     {
         return None;
     }

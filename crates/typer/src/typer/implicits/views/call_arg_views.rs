@@ -1,29 +1,18 @@
-//! Whether an extension method or a view may give a class a member, one that may take the
-//! argument a call's mismatch is reported for, decided without searching.
+//! Whether a view gives a class a member that may take the argument of a call, decided without
+//! searching.
 
 use super::super::super::Typer;
-use super::super::super::mismatch_args::CallArg;
-use super::root_members::finds_completing;
 use crate::ctx::Ctx;
 use tasty::{Binding, Kind, SymbolId, TypeId};
 
-impl Typer<'_> {
-    /// Tells whether an extension method or implicit view may give class `q` of type `site`
-    /// member `name` in `ctx`, as dotty's `tryExtensionOrConversion` tries: an extension method
-    /// visible by its name, else `may_view_member`, for `arg` if given; import suggestions left
-    /// out.
-    pub fn may_extend_or_view(
-        &mut self,
-        (q, site): (SymbolId, TypeId),
-        name: &str,
-        arg: Option<CallArg>,
-        ctx: Ctx,
-    ) -> bool {
-        self.extension_visible(name, ctx)
-            || finds_completing(self, name, ctx)
-            || self.may_view_member(q, site, name, arg, ctx)
-    }
+/// An argument of a call: its position and its type.
+#[derive(Clone, Copy)]
+pub struct CallArg {
+    pub index: usize,
+    pub found: TypeId,
+}
 
+impl Typer<'_> {
     /// Tells whether implicit method `view`, of one explicit parameter, converts to a class whose
     /// members `name`, one at least, all take no `arg`: their parameter at its position is of a
     /// class `arg`'s type `excludes`, without a view to it, and none is repeated, as `concat` of
@@ -58,5 +47,16 @@ impl Typer<'_> {
         params.into_iter().all(|p| self.repeated_elem(p).is_none())
             && self.excludes(param, arg.found)
             && !self.view_may_apply(arg.found, param, ctx)
+    }
+
+    /// Tells whether no class `found` is made of derives from the class of `param`, so that
+    /// `found` conforms to `param` for no type arguments.
+    fn excludes(&mut self, param: TypeId, found: TypeId) -> bool {
+        let param = self.u.dealias(param);
+        let Some(p) = self.types().direct_class(param) else { return false };
+        let Some(classes) = self.found_classes(found) else { return false };
+        let b = self.u.defn();
+        let (nothing, null) = (b.nothing, b.null);
+        classes.into_iter().all(|c| c != nothing && c != null && !self.u.derives_from(c, p))
     }
 }

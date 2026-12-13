@@ -7,7 +7,7 @@
 use super::Typer;
 use super::implicits::Goal;
 use crate::ctx::Ctx;
-use tasty::{SymbolId, Type, TypeId, TypeVars};
+use tasty::{SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Tells whether no case of a match is being typed, where GADT bounds the typer may lack
@@ -100,46 +100,5 @@ impl Typer<'_> {
         classes
             .into_iter()
             .any(|q| self.any_root_member(ctx, |t, d| t.may_view(d, q, goal) || t.applies_as_view(d, q, to)))
-    }
-
-    /// Tells whether a script base class of a class of `widened` has two parents deriving from a
-    /// generic class of `pt` (of `T` for a `T?`), whose base type dotty may compute otherwise or
-    /// reject.
-    pub fn inherits_twice(&mut self, widened: TypeId, pt: TypeId) -> bool {
-        let widened = self.vars_by_bounds(widened);
-        let pt = if let Type::Flexible(t) = *self.u.ty(pt) { t } else { pt };
-        let mut targets = Vec::new();
-        let known = !self.gadt.narrowing(self.u) && self.types().target_classes(pt, &mut targets);
-        let (Some(froms), true) = (self.found_classes(widened), known) else {
-            return true;
-        };
-        targets.retain(|&c| !self.u.type_params(c).is_empty());
-        for base in froms.into_iter().flat_map(|from| self.u.linearization(from)).collect::<Vec<_>>() {
-            if self.u.symbol(base).tree.is_some() {
-                continue;
-            }
-            let parents = self.u.parents(base);
-            for &to in &targets {
-                let deriving = parents
-                    .iter()
-                    .filter(|&&p| self.u.class_symbol(p).is_some_and(|c| self.u.derives_from(c, to)));
-                if deriving.count() > 1 {
-                    return true;
-                }
-            }
-        }
-        false
-    }
-
-    /// Replaces the open type variables of `t` by their lower bounds, by their upper bounds where
-    /// the lower one is `Nothing`, as dotty's view search approximates them (`wildApprox`).
-    fn vars_by_bounds(&mut self, t: TypeId) -> TypeId {
-        let t = self.zonk(t);
-        let nothing = self.u.defn().nothing;
-        let constraint = &self.constraint;
-        self.u.map_type(t, &mut |u, part| {
-            let (lo, hi) = TypeVars::bounds(constraint, u.var(part)?);
-            Some(if u.class_symbol(lo) == Some(nothing) { hi } else { lo })
-        })
     }
 }
