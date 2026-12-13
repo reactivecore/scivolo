@@ -52,7 +52,6 @@ impl Typer<'_> {
         self.u.type_params(cls).into_iter().for_each(|p| self.complete(p));
         self.u.completing_parents.push(cls);
         let parents = self.parent_types(cls, tree, &t.parents, super_ctx);
-        self.check_parents(cls, rhs, &parents);
         let parents = self.adjust_synthetic_parents(cls, tree, parents);
         self.check_dynamics_enabled(rhs, &parents, ctx);
         self.u.completing_parents.pop();
@@ -71,9 +70,9 @@ impl Typer<'_> {
             self.complete_self(cls, s, self.self_def_ctx(cls, ctx, cctx));
         }
         self.finalize_value_class(cls);
-        self.check_member_classes(cls, rhs);
+        self.check_member_classes(cls);
         self.check_enum_case_refs(&t.body);
-        self.check_module_owner(cls, rhs);
+        self.check_module_owner(cls, tree);
         let no_inits = self.has_no_inits(&t.parents, &t.body);
         self.syms.no_inits.insert(cls, no_inits);
         if !no_inits {
@@ -146,6 +145,7 @@ impl Typer<'_> {
         self.check_derived_value_class(id, cls, &parents, &t.body);
         let (parents, body) = (self.tpd.list(&parents), self.tpd.list(&body));
         self.record_super_param_aliases(&tpd::Template { constr, parents, self_, body });
+        self.check_realizable_bounds(cls, name_span);
         self.check_overrides(cls, self.ast.span(id));
         self.check_base_types(cls, name_span);
         self.check_parameterized_traits(cls, name_span);
