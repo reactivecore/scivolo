@@ -52,7 +52,8 @@ impl Universe {
     }
 
     /// The intersection with joint member `m` that `prefix` selects it on, through its
-    /// underlying types, the given self type of a `this`, bounds and both sides of intersections.
+    /// underlying types, the given self type of a `this`, bounds, both sides of intersections and
+    /// the join of a union.
     fn joint_site(&mut self, prefix: TypeId, m: SymbolId) -> Option<TypeId> {
         if !self.joint_members.contains_key(&m) {
             return None;
@@ -70,6 +71,7 @@ impl Universe {
                     self.given_self_type(c)?;
                     self.self_type(c)
                 }
+                Type::Or(..) => self.join(t).filter(|&j| j != t)?,
                 Type::Refined(p, ..) | Type::Annotated(p, _) | Type::Rec(_, p) | Type::Bounds(_, p) => p,
                 Type::Applied(tycon, args) if self.dealias(t) == t => {
                     let hi = self.abstract_upper(tycon)?;

@@ -4367,6 +4367,26 @@ fn structural_parameters_of_abstract_types_through_a_bound() {
 }
 
 #[test]
+fn structural_members_of_a_type_bounded_by_itself() {
+    check(
+        &[(
+            "type Semi[A] = A & { def combine(a: A): A }\n\
+             def all[A <: Semi[A]](i: A, l: List[A]): A = l.foldLeft(i)(_.combine(_))",
+            "",
+        )],
+        &[],
+    );
+}
+
+/// The lookup of a type member in a bound that refers to itself ends (dotty reports a recursion
+/// limit exceeded).
+#[test]
+fn type_members_of_a_type_bounded_by_itself() {
+    let Some(_) = universe() else { return };
+    let _ = outcome("type Semi[A] = A & { type R; def r: Int }\ndef f[A <: Semi[A]](x: A): x.R = ???");
+}
+
+#[test]
 fn structural_parameters_of_a_recursive_bound_member() {
     check(
         &[(

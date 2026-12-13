@@ -142,8 +142,6 @@ crates/syntax/src/parse/infix.rs	fn-lines	infix_ops
 crates/syntax/src/scan/fetch.rs	fn-lines	fetch_token
 crates/syntax/src/scan/newline.rs	fn-lines	handle_new_line
 crates/tasty/src/approx/map.rs	fn-lines	map_over
-crates/tasty/src/erasure/generic.rs	fn-lines	holder
-crates/tasty/src/erasure/generic.rs	fn-lines	is_generic
 crates/tasty/src/subtype/match_types/disjoint.rs	fn-lines	boundary
 crates/tasty/src/subtype/match_types/reduce.rs	fn-lines	match_pattern
 crates/tasty/src/subtype/match_types/spec.rs	fn-lines	spec_pattern

@@ -1,12 +1,12 @@
 //! Results about types remembered while the universe and the context of comparisons stay the
 //! same: base types (dotty's `baseTypeCache`), member types as seen from a prefix (dotty's
-//! `PreDenotation.asSeenFrom` cache) and what named types stand for (dotty's
-//! `NamedType.lastDenotation`).
+//! `PreDenotation.asSeenFrom` cache), what named types stand for (dotty's
+//! `NamedType.lastDenotation`) and the infos refinements give members.
 
 use super::{Modes, SymbolId, Universe};
 use crate::shared_map::SharedMap;
 use crate::subtype::Meaning;
-use crate::types::TypeId;
+use crate::types::{NameId, TypeId};
 use std::fmt::Debug;
 use std::hash::Hash;
 
@@ -139,6 +139,17 @@ impl Universe {
         compute: impl FnOnce(&mut Universe) -> Meaning,
     ) -> Meaning {
         remembered(self, |u| &mut u.meanings, (s, prefix), compute)
+    }
+
+    /// Runs `compute` for the info a refinement gives `member` of `prefix`, its name and whether it
+    /// is a type, or gets what it gave in the same context (`remembered`).
+    pub fn remembered_refinement(
+        &mut self,
+        prefix: TypeId,
+        member: (NameId, bool),
+        compute: impl FnOnce(&mut Universe) -> Option<TypeId>,
+    ) -> Option<TypeId> {
+        remembered(self, |u| &mut u.refinements, (prefix, member), compute)
     }
 }
 
