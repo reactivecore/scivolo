@@ -4378,12 +4378,56 @@ fn structural_members_of_a_type_bounded_by_itself() {
     );
 }
 
-/// The lookup of a type member in a bound that refers to itself ends (dotty reports a recursion
-/// limit exceeded).
+/// dotty overflows its stack on each rejected program, reported or as a crash.
 #[test]
-fn type_members_of_a_type_bounded_by_itself() {
-    let Some(_) = universe() else { return };
-    let _ = outcome("type Semi[A] = A & { type R; def r: Int }\ndef f[A <: Semi[A]](x: A): x.R = ???");
+fn types_bounded_by_themselves_through_an_alias_exceed_the_recursion_limit() {
+    let rejected = [
+        "type Semi[A] = A & { type R; def r: Int }\ndef f[A <: Semi[A]](x: A): x.R = ???\n",
+        "import scala.reflect.Selectable.reflectiveSelectable\ntype Sem[A] = A & { def size: Int }\n\
+         def f[A <: Sem[A]](i: A): Int = i.size\n",
+        "type Sem[A] = A & Comparable[A]\ndef f[A <: Sem[A]]: Int = 1\n",
+        "type Sem[A] = A & { def size: Int }\nclass K[A <: Sem[A]]\n",
+        "type Sem[A] = A | String\ndef f[A <: Sem[A]](x: A): Any = x\n",
+        "type Id[A] = A\ndef f[A <: Id[A]](x: A): Any = x\n",
+        "type Sem[A] = A & Comparable[String]\ndef f[A <: Sem[B], B <: Sem[A]](x: A): Any = x\n",
+        "type Sem[A] = A & Comparable[String]\ntrait T { type A <: Sem[A]; def a: A }\n",
+    ];
+    let accepted = [
+        "type Cmp[A] = Comparable[A] & { def hashCode(): Int }\ndef f[A <: Cmp[A]](x: A): Int = x.compareTo(x)\n",
+        "type Or[A] = List[A] | Comparable[A]\ndef f[A <: Or[A]](x: A): Any = x\n",
+        "type Two[A, B] = A & Comparable[B]\ndef f[B, A <: Two[B, A]](x: A): Int = x.compareTo(x)\n",
+        "type Sem[A] = A & Comparable[A]\ndef f[A <: List[? <: Sem[A]]](x: A): Any = x\n",
+    ];
+    check(&rejected.map(|t| (t, "Recursion limit exceeded")), &accepted);
+}
+
+#[test]
+fn objects_and_anonymous_classes_not_conforming_to_a_refined_parent_self_type_are_e058_errors() {
+    let lib = "trait Env { type Q }\ntrait S8 { self: Env { def extra: Int } => }\n";
+    let error = "does not conform to self type Env{def extra: Int}\nof parent trait S8";
+    let rejected = [
+        "object O extends Env, S8 { type Q = Int }\n",
+        "object O extends Env, S8 { type Q = Int; def extra = \"a\" }\n",
+        "class C extends Env, S8 { type Q = Int; def extra(i: Int) = 1 }\n",
+        "def f = new Env with S8 { type Q = Int; def extra = \"a\" }\n",
+        "def f = { object O extends Env, S8 { type Q = Int }; O }\n",
+    ]
+    .map(|t| format!("{lib}{t}"));
+    check(&rejected.each_ref().map(|t| (t.as_str(), error)), &[]);
+
+    let Some(Err(Fallback::Errors(d))) = typed(&rejected[0]) else { return };
+    let first = d.unique()[0];
+    assert_eq!(first.id.map(|id| id.code.number()), Some(58));
+    assert_eq!(first.offset, rejected[0].find("O extends").map(|at| at as u32));
+}
+
+#[test]
+fn simple_names_of_a_refined_self_type_need_a_selectable() {
+    let text = "trait Env\ntrait S8 { self: Env { def extra: Int } => def r = extra }\n";
+    if universe().is_some() {
+        assert!(outcome(text).is_err(), "{text}");
+    }
+    check(&[], &[&format!("import scala.reflect.Selectable.reflectiveSelectable\n{text}")]);
 }
 
 #[test]

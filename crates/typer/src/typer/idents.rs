@@ -4,6 +4,7 @@
 
 use super::imported_proxies::{CONSTRUCTOR_PROXY, applied_name};
 use super::overloads::{AMBIGUOUS, NO_APPLICABLE, NO_SIZE, OVERLOADED_REFERENCE, Unchosen};
+use super::refined_self_names::REFINED_SELF;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
@@ -85,6 +86,7 @@ impl Typer<'_> {
             Err(CONSTRUCTOR_PROXY) if matches!(pt, Pt::Fun(_) | Pt::PolyFun(_)) => {
                 return self.proxy_ident(id, name, pt, ctx);
             }
+            Err(REFINED_SELF) => return self.refined_self_ident(id, name, pt, ctx),
             Err(what) => return self.unsupported(id, what),
         };
         if let [s] = found.syms[..]

@@ -53,9 +53,9 @@ impl Typer<'_> {
     /// - an explicit import from `Predef` that does not supply the name hides the root import
     ///   of `Predef`.
     ///
-    /// `Err` names the refused case: an ambiguous reference, a member of an intersection type,
-    /// or a constructor proxy (`C(...)` for a class without `apply`) and the proxy of an exported
-    /// class.
+    /// `Err` names the refused case: an ambiguous reference, a member of an intersection type or of
+    /// a class's refined self type, or a constructor proxy (`C(...)` for a class without `apply`)
+    /// and the proxy of an exported class.
     pub fn find_ref(&mut self, name: &str, is_type: bool, ctx: Ctx) -> Result<Option<Found>, Refusal> {
         self.find_ref_with(name, is_type, ctx, None)
     }
@@ -88,6 +88,7 @@ impl Typer<'_> {
                     let Some(found) = self.defined(l, name, ctx).and_then(|f| self.qualifying(f, l, ctx))
                     else {
                         self.check_no_cb_companion(l, name, ctx)?;
+                        self.check_no_refined_self(l, name, prev.as_ref(), ctx)?;
                         if let Level::Members(owner) = *self.levels.get(l)
                             && !name.is_type
                         {

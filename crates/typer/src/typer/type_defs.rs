@@ -38,7 +38,7 @@ impl Typer<'_> {
             }
         }
         match *self.u.ty(tpe) {
-            Type::Bounds(..) => tpe,
+            Type::Bounds(..) => self.bounds_not_cyclic(tpe, rhs, ctx),
             Type::Lambda { .. } if lambda => tpe,
             _ if matches!(self.ast.tree(rhs), Tree::DerivedTypeTree { .. }) => tpe,
             _ => self.u.intern_type(Type::Alias(tpe)),

@@ -795,4 +795,9 @@ pub const PROGRAMS: &[Program] = &[
         "unionjoins",
         "a member both dominating classes of a union's parts declare has the meet of its types",
     ),
+    program(
+        "refinedselves",
+        "refinedselves",
+        "parents with a refined self type, its members by simple name, members of a structural path",
+    ),
 ];
