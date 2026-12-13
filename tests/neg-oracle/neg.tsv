@@ -129,7 +129,7 @@ conflicting-inst-basetypes.scala	passed
 constrParams.scala	passed			
 constructor-only.scala	refused	the lowering does not support a `@constructorOnly` parameter retained as a field	lowering	
 constructor-proxy-shadowing.scala	refused	the typer does not support constructor proxy shadowing a term	typer	gap
-constructor-proxy-values.scala	refused	the typer does not support constructor proxy	typer	gap
+constructor-proxy-values.scala	refused	the typer does not support function parameter without a type	typer	gap
 context-bounds-migration-3.5.scala	passed			
 context-bounds-migration-future.scala	passed			
 context-function-syntax.scala	missing errors	context-function-syntax.scala:2 context-function-syntax.scala:2 context-function-syntax.scala:5		
@@ -559,7 +559,7 @@ i14966a.scala	passed
 i14983.co-contra.scala	passed			
 i14983.contra.scala	passed			
 i14983.scala	passed			
-i15000.scala	passed
+i15000.scala	passed			
 i1501.scala	passed			
 i1501a.scala	passed			
 i1503.scala	passed			
