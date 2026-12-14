@@ -1,6 +1,7 @@
 //! Quirks (ADR 0152): named compatibility behaviours for libraries that rely on what a standard
 //! Scala compiler need not support, each on or off by default; one module per quirk.
 
+mod enumeratum;
 mod izumi_reflect;
 
 use crate::natives::NativeFn;
@@ -10,23 +11,26 @@ use crate::natives::NativeFn;
 pub enum Quirk {
     /// izumi-reflect's macro calls dotty compiler members by Java reflection.
     IzumiReflect,
+    /// enumeratum's value enum macro asks dotty's compiler context for `-Yretain-trees`.
+    Enumeratum,
 }
 
 impl Quirk {
     /// Lists every quirk.
-    pub const ALL: [Quirk; 1] = [Quirk::IzumiReflect];
+    pub const ALL: [Quirk; 2] = [Quirk::IzumiReflect, Quirk::Enumeratum];
 
     /// Names the quirk as the command line does.
     pub fn name(self) -> &'static str {
         match self {
             Quirk::IzumiReflect => "izumi-reflect",
+            Quirk::Enumeratum => "enumeratum",
         }
     }
 
     /// Determines whether the quirk is on unless switched off.
     pub fn on_by_default(self) -> bool {
         match self {
-            Quirk::IzumiReflect => true,
+            Quirk::IzumiReflect | Quirk::Enumeratum => true,
         }
     }
 
@@ -78,7 +82,8 @@ impl Quirks {
 
 /// Finds the native that a quirk on in `quirks` puts in place of method `sig` of `owner`.
 pub fn method(quirks: Quirks, owner: &str, sig: &str) -> Option<NativeFn> {
-    izumi_reflect::method(owner, sig).filter(|_| quirks.has(Quirk::IzumiReflect))
+    let izumi = izumi_reflect::method(owner, sig).filter(|_| quirks.has(Quirk::IzumiReflect));
+    izumi.or_else(|| enumeratum::method(owner, sig).filter(|_| quirks.has(Quirk::Enumeratum)))
 }
 
 #[cfg(test)]

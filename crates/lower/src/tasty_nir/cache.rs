@@ -28,11 +28,11 @@ fn hash_entry(entry: &Path, h: &mut DefaultHasher) {
     (entry.canonicalize().ok(), meta.as_ref().map(|m| (m.len(), m.modified().ok()))).hash(h);
 }
 
-/// Determines the part of the cache keys that the jars and the JDK of the universes of `files` and
-/// our build give.
+/// Determines the part of the cache keys that the jars of the universes of `files`, their JDK and
+/// declared quirk members, and our build give.
 pub fn universe_key(files: &TastyFiles) -> u64 {
     let mut h = DefaultHasher::new();
-    (BUILD, SCALA, NATIVE).hash(&mut h);
+    (BUILD, SCALA, NATIVE, files.declares_enumeratum()).hash(&mut h);
     files.jars().iter().for_each(|j| hash_entry(j, &mut h));
     if let Some((file, release)) = files.with_jdk(|jdk| jdk.identity()).flatten() {
         hash_entry(&file, &mut h);

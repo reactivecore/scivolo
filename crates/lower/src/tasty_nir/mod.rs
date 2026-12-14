@@ -1,15 +1,15 @@
 //! The macro VM's provider of the NIR files a library ships only as TASTy (ADR 0130, ADR 0149).
 
 mod cache;
+mod enumeratum;
 mod files;
 mod source;
 
 pub use cache::SOURCE as CACHE_SOURCE;
-pub use files::TastyFiles;
+pub use files::{Declared, TastyFiles};
 
 use crate::{Compiled, MacroCalls, NirFile};
 use cache::Cached;
-use classfile::SharedJdk;
 use rustc_hash::{FxHashMap, FxHashSet};
 use source::Source;
 use std::path::PathBuf;
@@ -38,11 +38,11 @@ pub struct TastyNir {
 
 impl TastyNir {
     /// Creates the provider of the NIR files of the TASTy files of `sources`, read in universes
-    /// over `library` (Scala Native's view of the libraries) and `sources`, with `jdk`'s
-    /// declarations of the JDK classes `library` lacks. A lookup of such a class is refused.
-    pub fn new(library: &[PathBuf], sources: &[PathBuf], jdk: Option<SharedJdk>) -> TastyNir {
+    /// over `library` (Scala Native's view of the libraries) and `sources`, with what `declared`
+    /// declares. A lookup of a JDK class it declares is refused: it has no NIR.
+    pub fn new(library: &[PathBuf], sources: &[PathBuf], declared: Declared) -> TastyNir {
         TastyNir {
-            files: TastyFiles::new(library, sources, jdk),
+            files: TastyFiles::new(library, sources, declared),
             sources: None,
             source_paths: sources.iter().filter(|p| p.exists()).cloned().collect(),
             lowered: FxHashMap::default(),

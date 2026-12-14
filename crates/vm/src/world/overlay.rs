@@ -22,14 +22,14 @@ pub fn file(name: &str) -> Option<&'static [u8]> {
 }
 
 /// Determines whether top-level `name` is an overlay helper (package `scivolo`,
-/// `scala.quoted.runtime.impl` or, for the exceptions a macro may catch, `dotty.tools.dotc.core`),
-/// a class of its own rather than a library class's members.
+/// `scala.quoted.runtime.impl` or, for the exceptions a macro may catch and the quirks,
+/// `dotty.tools.dotc`), a class of its own rather than a library class's members.
 pub fn is_helper(name: &str) -> bool {
     HELPER_PACKAGES.iter().any(|p| name.starts_with(p))
 }
 
 /// The packages of the overlay helpers, with their trailing dot.
-const HELPER_PACKAGES: [&str; 3] = ["scivolo.", "scala.quoted.runtime.impl.", "dotty.tools.dotc.core."];
+const HELPER_PACKAGES: [&str; 3] = ["scivolo.", "scala.quoted.runtime.impl.", "dotty.tools.dotc."];
 
 fn added(top: &str, sig: &str) -> bool {
     ADDED.lines().any(|l| l.split_once(' ') == Some((top, sig)))

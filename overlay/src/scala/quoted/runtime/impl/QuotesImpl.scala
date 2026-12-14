@@ -122,4 +122,7 @@ final class QuotesImpl extends Quotes, QuoteUnpickler, QuoteMatching, ReflectSup
 
   private def typeIds(types: Seq[Type[?]] | Null): Array[Int] =
     if (types == null) new Array[Int](0) else types.nn.map(QuoteHost.typeId).toArray
+
+  /** dotty's compiler context, refused but by the `enumeratum` quirk, which answers it in the VM. */
+  def ctx: dotty.tools.dotc.core.Contexts.Context = throw new Unsupported("QuotesImpl.ctx, dotty's compiler context")
 }

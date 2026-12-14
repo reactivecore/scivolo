@@ -62,7 +62,8 @@ fn run(jar: &str, from_tasty: bool, open: &[(&str, &str)]) -> Result<(), String>
     let classpath = Classpath::with_image(&nir, image).map_err(|e| e.to_string())?;
     let mut vm = Vm::new(classpath).map_err(|e| e.to_string())?;
     if from_tasty {
-        vm.world.set_missing(Box::new(lower::TastyNir::new(&tasty, std::slice::from_ref(&lib))));
+        let provider = lower::TastyNir::new(&tasty, std::slice::from_ref(&lib), lower::Declared::default());
+        vm.world.set_missing(Box::new(provider));
     }
     tasty.push(lib);
     let mut inputs: Vec<PathBuf> =

@@ -115,6 +115,7 @@ ops! {
     // implicits
     "isWhileTyping" => is_while_typing() -> bool;
     "macroSettings" => macro_settings() -> String;
+    "retainTrees" => retains_trees() -> bool;
     "search" => search(pt: Ty, owner: Num, rest: Rest<Num>) -> Fallible<Vec<i32>>;
     // imports
     "importSelector" => import_selector(bound: OptTree, names: Name) -> TNodeId;

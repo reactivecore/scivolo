@@ -4,7 +4,7 @@ use crate::{Compiled, FromTasty, MacroCalls};
 use classfile::{Jdk, SharedJdk};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
-use std::sync::PoisonError;
+use std::sync::{MutexGuard, PoisonError};
 use tasty::Universe;
 use tasty::defn::SCALA_NATIVE_DIR;
 
@@ -18,19 +18,28 @@ pub struct TastyFiles {
     library_jars: usize,
     /// The jars whose Java class files the universes read, found in the first universe.
     java_jars: Option<Vec<usize>>,
-    /// The JDK whose class files declare the JDK classes the library lacks.
-    jdk: Option<SharedJdk>,
+    /// What declares the classes the jars lack.
+    declared: Declared,
+}
+
+/// What declares the classes macro bodies may name that the library lacks.
+#[derive(Clone, Default)]
+pub struct Declared {
+    /// The JDK whose class files declare the JDK classes the library lacks
+    /// (`java.time.Duration`), which have no NIR.
+    pub jdk: Option<SharedJdk>,
+    /// The quirks switched on: `enumeratum` declares the members of dotty's compiler it answers.
+    pub quirks: vm::Quirks,
 }
 
 impl TastyFiles {
     /// Creates the lowering of the files of `sources`, read in universes over `library` (Scala
-    /// Native's view of the libraries) and `sources`. The JDK classes `library` lacks
-    /// (`java.time.Duration`) are declared by the class files of `jdk`, if given and readable, so
-    /// that code naming them is read; they have no NIR.
-    pub fn new(library: &[PathBuf], sources: &[PathBuf], jdk: Option<SharedJdk>) -> TastyFiles {
+    /// Native's view of the libraries) and `sources`, with what `declared` declares; a JDK that
+    /// is not readable declares nothing.
+    pub fn new(library: &[PathBuf], sources: &[PathBuf], mut declared: Declared) -> TastyFiles {
         let jars = [library, sources].concat();
-        let jdk = jdk.filter(|jdk| jdk.lock().unwrap_or_else(PoisonError::into_inner).is_readable());
-        TastyFiles { jars, library_jars: library.len(), java_jars: None, jdk }
+        declared.jdk = declared.jdk.filter(|jdk| locked(jdk).is_readable());
+        TastyFiles { jars, library_jars: library.len(), java_jars: None, declared }
     }
 
     /// The jars of the universes, the library's then the sources.
@@ -40,18 +49,27 @@ impl TastyFiles {
 
     /// Runs `read` on the JDK of the universes, if they have one.
     pub fn with_jdk<R>(&self, read: impl FnOnce(&mut Jdk) -> R) -> Option<R> {
-        Some(read(&mut self.jdk.as_ref()?.lock().unwrap_or_else(PoisonError::into_inner)))
+        Some(read(&mut locked(self.declared.jdk.as_ref()?)))
+    }
+
+    /// Tells whether the universes declare the members the `enumeratum` quirk answers.
+    pub fn declares_enumeratum(&self) -> bool {
+        self.declared.quirks.has(vm::Quirk::Enumeratum)
     }
 
     /// Lowers the TASTy file of top-level name `tasty`, its macro calls handled as `calls` says,
     /// or its Java class file if `java`; why not, also for a library that cannot be read.
     pub fn compile(&mut self, tasty: &str, java: bool, calls: MacroCalls<'_>) -> Result<Compiled, String> {
+        let enumeratum = self.declares_enumeratum();
         let (jars, library_jars, java_jars) = (&self.jars, self.library_jars, &mut self.java_jars);
-        let jdk = &self.jdk;
+        let jdk = &self.declared.jdk;
         let mut open = || {
             let mut u = Universe::open(jars).unwrap_or_else(|e| panic!("{e:?}"));
             if let Some(jdk) = jdk {
                 u.set_lacking_jdk_classes(jdk.clone());
+            }
+            if enumeratum {
+                super::enumeratum::declare(&mut u);
             }
             let counts = (library_jars, jars.len());
             let read = java_jars.get_or_insert_with(|| java_jars_of(&u, counts)).clone();
@@ -71,6 +89,11 @@ impl TastyFiles {
             Err(_) => Err(format!("an unreadable library ({tasty})")),
         }
     }
+}
+
+/// Locks `jdk`, also after a panic of a holder.
+fn locked(jdk: &SharedJdk) -> MutexGuard<'_, Jdk> {
+    jdk.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The jars of universe `u` over `jars` jars whose Java class files a universe of Scala Native's
