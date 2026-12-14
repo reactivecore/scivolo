@@ -21,6 +21,7 @@ jvm/anyops	differ	Kind$const.class Show$one.class anyops$package$.class	#954
 jvm/arith	same		
 jvm/arityviews	same		
 jvm/attributes	same		
+jvm/backquotedbinds	same
 jvm/bareuniversals	same		
 jvm/basetypes	scalac failed		several programs
 jvm/blockargviews	same		
@@ -35,12 +36,14 @@ jvm/boxedunitlubs	same
 jvm/bynameaccessors	same		
 jvm/calledtypecheckerrors	same		
 jvm/canequalgivens	differ	canequalgivens$.class	upstream bug 54 (case 3)
+jvm/capturedbinds	same
 jvm/casecaptures	same		
 jvm/caseclassplaceholders	same		
 jvm/caselambdashapes	same		
 jvm/catchbinds	same		
 jvm/catchnestedbinds	scalac failed		upstream bug 59 (case 3)
 jvm/charalternatives	same		
+jvm/classbodylambdas	same
 jvm/classes	same		
 jvm/closurehkvars	same		
 jvm/closures	same		
@@ -75,12 +78,14 @@ jvm/gadtalternatives	same
 jvm/gadtmatchtypes	same
 jvm/genericlazies	differ	Genericlazies$.class	#954
 jvm/givenclassmembers	same		
+jvm/handlershapes	same
 jvm/hardunionvars	same		
 jvm/hello	same		
 jvm/higherkindedargs	differ	HigherKindedArgs$Curried.class	#1014
 jvm/hkarraynew	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/hkarrays	same		
 jvm/hkmemberarrays	same		
+jvm/iarraymaps	same
 jvm/implicitclassapply	same		
 jvm/implicitclauseargs	same		
 jvm/implicitctorusing	same		
@@ -99,6 +104,7 @@ jvm/inlineprivateparams	same
 jvm/inlinevals	same		
 jvm/inlinevarargaccessors	same		
 jvm/innerdependentresults	same		
+jvm/innerextensions	same
 jvm/inscopeextensionfallback	same		
 jvm/invariantintersection	same		
 jvm/javaannotations	same		
@@ -144,6 +150,7 @@ jvm/lazyprefixes	same
 jvm/lazyvals	same		
 jvm/legacymatchvars	same		
 jvm/liftedanonouter	same		
+jvm/liftedcaptures	same
 jvm/liftedeta	same		
 jvm/linkage	scalac failed		several programs
 jvm/localclassnames	same		
@@ -154,6 +161,7 @@ jvm/localobjectmethods	same
 jvm/longforcomprehensions	same		
 jvm/loops	same		
 jvm/manylambdas	same		
+jvm/mappedviews	same
 jvm/matches	same		
 jvm/matchresultclass	same		
 jvm/matchresults	same		
@@ -162,30 +170,37 @@ jvm/memberarrays	same
 jvm/memberscope	same		
 jvm/namedarrayspread	differ	Test$.class	upstream bug 25 (case 3)
 jvm/namedshapes	same		
+jvm/namedsplices	scalac failed		compiles against its lib
 jvm/namedthendefault	same		
 jvm/namedtupleinit	same		
 jvm/namedvarargs	same		
 jvm/nestedanonouter	same		
+jvm/nestedextractors	same
 jvm/nestedmismatchviews	scalac failed		dotty rejects it, upstream bug (case 3)
 jvm/nestednumbereq	same		
 jvm/nestedobjecttests	same		
 jvm/nestedobjlocals	same		
-jvm/nestedpartialfunctions	same		
+jvm/nestedopaques	scalac failed		compiles against its lib
+jvm/nestedpartialfunctions	same
+jvm/nestedscopes	scalac failed		compiles against its lib
 jvm/nestedvalueclasses	same		
 jvm/nextclauseoverloads	same		
 jvm/notgivenfunctions	same		
 jvm/notgivensingletons	same		
 jvm/nullsingletoncasts	same		
 jvm/objects	same		
+jvm/opaquegivens	same
 jvm/outertypetests	same		
 jvm/overloadvalueapplies	same		
 jvm/overriddenbounds	scalac failed		compiles against its lib
+jvm/packagedefaults	same
 jvm/packagedtypecheckerrors	same		
 jvm/packageobjectviews	same		
 jvm/paramforwarders	same		
 jvm/paramsetters	same		
 jvm/parentrefinements	same		
 jvm/partialapply	same		
+jvm/patterntraits	scalac failed		compiles against its lib
 jvm/patterntypecases	same		
 jvm/pkginit	same		
 jvm/polyusingoverloads	same		
@@ -206,7 +221,9 @@ jvm/refinedunrelated	differ	Test$.class	#954
 jvm/refinementvariances	same		
 jvm/refused	ours failed		a refusal test
 jvm/relaxedselectables	same		
-jvm/requireconsterrors	same		
+jvm/reorderedcases	differ	reorderedcases$.class	the inlined locals `tail` and `Tuple_this` are typed `Product`, in dotty `EmptyTuple$`
+jvm/requireconsterrors	same
+jvm/resultapplies	same
 jvm/sambridgesgeneric	same		
 jvm/samerunmacro	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/scala2	skipped		not only Scala sources of one run (its own Java, class or resource files)
@@ -245,11 +262,14 @@ jvm/structuralvalueclass	same
 jvm/structuralvarargs	same		
 jvm/subset	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/summonallmap	same		
+jvm/summonedinlines	scalac failed		compiles against its lib
 jvm/superaccessors	same		
 jvm/superargclasses	same		
 jvm/systemstreams	same
+jvm/taggedlambdas	same
 jvm/targetnamevars	scalac failed		upstream bug 70 (case 3)
 jvm/tastylib	skipped		not only Scala sources of one run (its own Java, class or resource files)
+jvm/tastywildcards	scalac failed		compiles against its lib
 jvm/thiscallsearch	same		
 jvm/thistrees	same		
 jvm/topunionpatterns	same		
@@ -289,6 +309,7 @@ jvm/viewscopeonce	scalac failed		compiles against its lib
 jvm/viewtupledargs	same		
 jvm/widejumps	same		
 jvm/wildcardaliases	same		
+jvm/wildcardcopies	same
 jvm/wildcardextensions	same		
 jvm/wildcardmembers	same		
 jvm/wildcardoverloads	same		

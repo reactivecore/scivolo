@@ -135,6 +135,11 @@ fn named_arguments_spliced_into_a_quote_have_the_type_of_the_spliced_tree() {
 }
 
 #[test]
+fn inline_methods_of_an_object_inside_one_with_opaque_types_see_the_types_they_stand_for() {
+    runs_against_tasty("nestedopaques", "nestedopaques");
+}
+
+#[test]
 fn givens_of_opaque_types_are_no_import_suggestions_for_a_mismatch() {
     runs_against_tasty("opaquegivens", "opaquegivens");
 }
