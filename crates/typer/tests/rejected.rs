@@ -1478,6 +1478,44 @@ def f[T](e: Expr[T]): T = e match
     check(&[(program, PLAIN_MISMATCH)], &[]);
 }
 
+/// A local class completed while a case is typed leaves the marks of the GADT constraint valid:
+/// what an inner case narrows ends with it, and an overload is tried with the constraint kept.
+#[test]
+fn definitions_completed_in_a_gadt_case_keep_its_constraint() {
+    let narrowed = "enum E[T]:
+  case I extends E[Int]
+trait Box[T]
+class IntBox extends Box[Int]
+def f[T, U](e: E[T], g: Box[U], y: U): Int =
+  def r: Int = e match
+    case E.I =>
+      g match
+        case _: Late => 1
+        case _ =>
+          val n: Int = y
+          n + 1
+  class Late extends Mid
+  class Mid extends IntBox
+  r
+";
+    let overloaded = "enum E[T]:
+  case I extends E[Int]
+trait Key
+object O:
+  def over(k: Key { val v: String }, n: String): String = \"s\"
+  def over(k: Key { val v: Int }, n: Int): Int = 2
+def f[T](e: E[T], x: T): T =
+  lazy val k: K = new K
+  def r: T = e match
+    case E.I =>
+      val m: Int = O.over(k, 1)
+      x + m
+  class K extends Key { val v = 1 }
+  r
+";
+    check(&[(narrowed, "Required: Int")], &[overloaded]);
+}
+
 #[test]
 fn comparisons_with_null_of_a_value_type_argument() {
     check(
