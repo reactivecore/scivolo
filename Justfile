@@ -120,6 +120,17 @@ aot-src dir main *args: (_build "aot fetch")
 aot-src-all: fetch-libs (_build "aot fetch")
     python3 scripts/aot_src.py
 
+# Build the programs of tests/aot-bench as native executables into tmp/aot-bench/<label>, for
+# `aot-bench`.
+[group('bench'), doc("Build the programs of tests/aot-bench into tmp/aot-bench/<label>")]
+aot-bench-build label: (_build "aot fetch")
+    python3 scripts/aot_bench.py build {{ label }}
+
+# Wall time of the executables `aot-bench-build` built for each of `labels`, in alternating runs.
+[group('bench')]
+aot-bench runs +labels:
+    python3 scripts/aot_bench.py time {{ runs }} {{ labels }}
+
 # Start the REPL in the release build; `--dep COORDINATE` adds a library fetched by scivolo-fetch.
 [group('run')]
 [no-cd]
