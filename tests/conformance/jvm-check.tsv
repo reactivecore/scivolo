@@ -77,6 +77,7 @@ jvm/genericlazies	differ	Genericlazies$.class	#954
 jvm/givenclassmembers	same		
 jvm/hardunionvars	same		
 jvm/hello	same		
+jvm/higherkindedargs	differ	HigherKindedArgs$Curried.class	#1014
 jvm/hkarraynew	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/hkarrays	same		
 jvm/hkmemberarrays	same		
@@ -97,6 +98,7 @@ jvm/inlinemirrors	differ	Inlinemirrors$$anon$1.class Inlinemirrors$$anon$2.class
 jvm/inlineprivateparams	same		
 jvm/inlinevals	same		
 jvm/inlinevarargaccessors	same		
+jvm/innerdependentresults	same		
 jvm/inscopeextensionfallback	same		
 jvm/invariantintersection	same		
 jvm/javaannotations	same		
@@ -173,6 +175,7 @@ jvm/nestedpartialfunctions	same
 jvm/nestedvalueclasses	same		
 jvm/nextclauseoverloads	same		
 jvm/notgivenfunctions	same		
+jvm/notgivensingletons	same		
 jvm/nullsingletoncasts	same		
 jvm/objects	same		
 jvm/outertypetests	same		
@@ -197,16 +200,20 @@ jvm/recompiledprefix	scalac failed		compiles against its lib
 jvm/recompiledselfprefix	scalac failed		compiles against its lib
 jvm/refinedargs	same		
 jvm/refinedimplicitimports	same		
+jvm/refinedmembervariance	same		
 jvm/refinedprimitives	differ	Test$.class	#954
 jvm/refinedselves	same		
 jvm/refinedunrelated	differ	Test$.class	#954
 jvm/refinementvariances	same		
 jvm/refused	ours failed		a refusal test
+jvm/relaxedselectables	same		
 jvm/requireconsterrors	same		
 jvm/sambridgesgeneric	same		
 jvm/samerunmacro	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/scala2	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/selectableblock	same		
+jvm/selfaliaspatterns	differ	Box.class	upstream bug 73 (case 3)
+jvm/selfstructuralsetters	same		
 jvm/selftypeinline	same		
 jvm/selftypemembers	same		
 jvm/selftypeoverrides	scalac failed		compiles against its lib
@@ -236,6 +243,7 @@ jvm/structuralopaque	same
 jvm/structuralpaths	same		
 jvm/structuralrecbound	same		
 jvm/structuralvalueclass	same		
+jvm/structuralvarargs	same		
 jvm/subset	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/summonallmap	same		
 jvm/superaccessors	same		
@@ -250,6 +258,7 @@ jvm/traitjavafields	same
 jvm/traitparams	scalac failed		compiles against its lib
 jvm/traits	same		
 jvm/traitvalues	same		
+jvm/transparentfunctions	differ	TransparentFunctions$.class	#1015
 jvm/treeshortcode	same		
 jvm/trycatch	same		
 jvm/twoouters	same		
