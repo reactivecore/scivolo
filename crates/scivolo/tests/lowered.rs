@@ -106,6 +106,16 @@ fn extern_runtime_overloads_convert_their_arguments_as_their_bodies_or_are_refus
     );
 }
 
+#[test]
+fn stackalloc_allocates_at_least_its_computed_size() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    prints_the_checks(
+        &root.join("tests/aot"),
+        "stackalloc-sizes-cache",
+        &[("stackallocsizes", "stackallocsizes")],
+    );
+}
+
 /// Requires no `failures` of `programs`.
 fn prints_the_checks(dir: &Path, cache: &str, programs: &[(&str, &str)]) {
     let failures = failures(dir, cache, programs).unwrap_or_default();
