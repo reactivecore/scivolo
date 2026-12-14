@@ -18,9 +18,16 @@ object wildcardcopies:
     result = result.copy(default = None)
     result
 
+  def reassigned(other: Schema[?]): List[List[Any]] =
+    var copied = get.copy(description = None)
+    val first = copied.elems
+    copied = other.copy(description = None)
+    List(first, copied.elems)
+
   def main(args: Array[String]): Unit =
     println(inferred)
     println(given_)
     println(nested(inferred))
     println(stripped(get, true))
     println(stripped(get, false))
+    println(reassigned(Schema(List("s"))))

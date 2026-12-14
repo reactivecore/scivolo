@@ -59,7 +59,7 @@ impl Typer<'_> {
         let span = defs.iter().fold(self.tpd.span(tree), |s, &d| s.union(self.tpd.span(d)));
         let span = syntax::ast::Span::synthetic(span.start(), span.end());
         let syms: Vec<SymbolId> = defs.iter().filter_map(|&d| self.tpd.sym(d)).collect();
-        let original = self.tpd.get(tree).tpe;
+        let original = self.tpd.get(tree).tpe.map(|t| self.zonk(t));
         let tpe = original.map(|t| {
             let avoided = Avoid::new(&syms, &[]).at(self, t, 1);
             match avoided {

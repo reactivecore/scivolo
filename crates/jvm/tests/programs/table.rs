@@ -836,6 +836,11 @@ pub const PROGRAMS: &[Program] = &[
     program("handlershapes", "handlershapes", "functions excluding the `apply` of a parameterless result"),
     program("iarraymaps", "iarraymaps", "implicit scopes of types mapped from an `IArray`"),
     program("innerextensions", "innerextensions", "extension methods of an object inside a value"),
+    program(
+        "nestedextractors",
+        "nestedextractors",
+        "inline matches with extractors of generic classes in others",
+    ),
     program("genericlazies", "Genericlazies", "local lazy values of generic value classes"),
     program(
         "structuralvarargs",
