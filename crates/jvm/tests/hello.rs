@@ -1974,9 +1974,6 @@ fn a_jdk_method_s_signature_erases_a_type_parameter_to_its_bound() {
 
 #[test]
 fn a_definition_the_tasty_pickler_lacks_is_refused() {
-    let code = "class tg[T] extends scala.annotation.StaticAnnotation\n\
-                object M { def h[T](x: T): T @tg[T] = x; val b = h(\"b\") }";
-    refuses("refusedtasty", code, "refers to a type parameter outside its definition");
     let code = "class ann(n: Int) extends scala.annotation.StaticAnnotation\n\
                 object M {\n  inline def one[T](n: Int, x: T) = { val a: List[T @ann(n)] = List(x); a }\n  \
                 val r = one(3, \"x\")\n}";

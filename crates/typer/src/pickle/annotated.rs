@@ -19,19 +19,20 @@ impl TreePickler<'_> {
     /// Type `annotated`, `parent` annotated with class type `annot`: a capture set as
     /// `retaining`'s, else with the annotation tree it holds (`held_annotation`), else
     /// `new annot()`, at the span the typer gave the type tree's annotation if any; told from the
-    /// others by its tree when keyed.
+    /// others by its tree when keyed. `parent` alone if the annotation is omitted
+    /// (`is_annotation_omitted`), or its tree is to be read first: the class is then pickled again.
     pub fn annotated(&mut self, annotated: TypeId, parent: TypeId, annot: TypeId) -> Result<(), Refusal> {
         if let Some(pickled) = self.retaining(parent, annot) {
             return pickled;
+        }
+        if self.is_annotation_omitted(annotated) || self.is_annotation_unread(annotated) {
+            return self.ty(parent, false);
         }
         if let Some(tree) = self.held_annotation(annotated)? {
             return self.with_length(ANNOTATEDtype, &mut |p| {
                 p.ty(parent, false)?;
                 if !p.keying {
-                    let outer = std::mem::replace(&mut p.annotation_seen, p.accessor_seen);
-                    let pickled = p.tree(tree);
-                    p.annotation_seen = outer;
-                    pickled?;
+                    p.tree(tree)?;
                     p.type_annots.push(tree);
                     return Ok(());
                 }

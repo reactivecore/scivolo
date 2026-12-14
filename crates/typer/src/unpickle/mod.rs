@@ -41,7 +41,7 @@ pub use quote_patterns::{PatternBody, QuotePattern};
 pub use quotes::{Quote, QuoteHole, QuotedType, Unpickled, quote, quoted_type};
 pub use stubs::{Stubbed, UNSUPPORTED_PREFIX, throw_unsupported};
 pub use top_level::{TopLevel, top_level};
-pub use type_annotations::type_annotation;
+pub use type_annotations::read_annotation;
 
 /// Why a body is outside the subset read.
 pub type Refusal = &'static str;

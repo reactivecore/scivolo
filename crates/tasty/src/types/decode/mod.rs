@@ -6,9 +6,10 @@ mod lambdas;
 mod match_type;
 mod refs;
 
+pub use annotations::reference_nodes;
 pub use defs::param_tree_clauses;
 
-use super::{Binder, NameId, Type, TypeId, Types};
+use super::{AnnotationTree, Binder, HeldAnnotation, NameId, Type, TypeId, Types};
 use crate::shared_map::SharedMap;
 use crate::tags::*;
 use crate::{Ast, FileId, NodeId, SymbolId};
@@ -109,8 +110,10 @@ impl<'a> Decoder<'a> {
             && !matches!(self.types.get(class), Type::Other(_))
             && !self.is_retains_like(class)
         {
-            let tree = super::AnnotationTree { file: self.file, node: tree };
-            return self.types.annotated_with_tree(t, tree);
+            let refs: Vec<_> = reference_nodes(self.ast, tree).into_iter().map(|r| self.ty(r)).collect();
+            let (tree, refs) =
+                (AnnotationTree { file: self.file, node: tree }, self.types.intern_types(&refs));
+            return self.types.annotated_with(t, HeldAnnotation { tree, refs });
         }
         self.types.intern(t)
     }

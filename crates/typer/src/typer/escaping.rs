@@ -8,10 +8,10 @@ use tasty::{Kind, SymbolId, Type, TypeId, TypeVars};
 
 impl TypeOps<'_> {
     /// Checks whether type `t` mentions one of the definitions `syms` anywhere, also as the prefix
-    /// of a selection or as the class of a `classOf` constant.
+    /// of a selection, as the class of a `classOf` constant or in an annotation's arguments.
     pub fn refers_to(&mut self, t: TypeId, syms: &[SymbolId]) -> bool {
         let mut classes = Vec::new();
-        let found = self.u.any_part(t, &mut |u, part| match *u.ty(part) {
+        let found = self.u.any_mapped_part(t, &mut |u, part| match *u.ty(part) {
             Type::Sym(_, s) => syms.contains(&s),
             Type::Constant(tasty::tags::CLASSconst, bits) => {
                 classes.push(TypeId(bits as u32));

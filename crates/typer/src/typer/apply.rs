@@ -209,7 +209,8 @@ impl Typer<'_> {
                 .dependent_result(result, (binder, &params), meth, &typed_args)
                 .filter(|_| plain)
                 .or_else(|| {
-                    let untold = self.result_of_untold_sets(result, (binder, &params), meth)?;
+                    let known = if aligned.is_none() { &typed_args[..] } else { &[] };
+                    let untold = self.result_of_untold_sets(result, (binder, &all_params), meth, known)?;
                     Some((untold, Vec::new()))
                 }),
             false => Some((result, Vec::new())),

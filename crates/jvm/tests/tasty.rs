@@ -173,6 +173,17 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("madepositions", &["Stamped", "Base", "Hash", "Holder", "Ranges"]),
     ("unitvalueclasses", &["scala/probe/UnitValue", "scala/probe/UnitUses"]),
     ("experimentalcompanions", &["Marked", "Reasoned", "Outer"]),
+    (
+        "mappedannotations",
+        &[
+            "scala/probe/Base",
+            "scala/probe/Sub",
+            "scala/probe/Over",
+            "scala/probe/Explicit",
+            "scala/probe/Mapped",
+            "scala/probe/Runs",
+        ],
+    ),
 ];
 
 /// The trees, positions and flag attributes of the classes of `DOTTY_TASTY` are dotty's: the
@@ -419,8 +430,8 @@ fn capture_sets_are_kept_per_file() {
 
 /// The annotated types of tests/jvm/tastylib/annotlib.jar, dotty's classes of annotlib/, keep
 /// their library's annotation trees in the TASTy of libraryannotations.scala as in dotty's, each
-/// type its own, also in a super accessor, and in the quotes of quotedannotations.scala; one whose tree refers to a
-/// parameter, which dotty maps, is refused.
+/// type its own, also in a super accessor, one that refers to a parameter mapped with its type
+/// (librarydependent.scala, #933), and in the quotes of quotedannotations.scala.
 #[test]
 fn library_annotations_pickle_as_dotty_s() {
     let out = root().join("tmp/jvm-test/libraryannotations");
@@ -435,23 +446,18 @@ fn library_annotations_pickle_as_dotty_s() {
             .output()
             .expect("running scivolo-jvm")
     };
-    let run = compile("tests/jvm/tastylib/libraryannotations.scala");
-    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    for class in ["Uses", "Reversed"] {
-        let ours = std::fs::read(out.join(format!("scala/probe/{class}.tasty"))).expect("our TASTy");
-        let theirs = root().join(format!("tests/jvm/tastylib/libraryannotations-{class}.tasty"));
-        let theirs = std::fs::read(theirs).expect("dotty's");
-        assert!(trees_and_flags(&ours) == trees_and_flags(&theirs), "{class}.tasty differs from dotty's");
+    for (name, classes) in
+        [("libraryannotations", &["Uses", "Reversed"][..]), ("librarydependent", &["Dependent"])]
+    {
+        let run = compile(&format!("tests/jvm/tastylib/{name}.scala"));
+        assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+        for class in classes {
+            let ours = std::fs::read(out.join(format!("scala/probe/{class}.tasty"))).expect("our TASTy");
+            let theirs = root().join(format!("tests/jvm/tastylib/{name}-{class}.tasty"));
+            let theirs = std::fs::read(theirs).expect("dotty's");
+            assert!(trees_and_flags(&ours) == trees_and_flags(&theirs), "{class}.tasty differs from dotty's");
+        }
     }
-
-    let source = out.join("dependent.scala");
-    std::fs::write(&source, "class D(b: annotlib.Box[Int]) { def d = b.dependent(2) }").expect("writing");
-    let run = compile(source.to_str().expect("a path"));
-    let stderr = String::from_utf8_lossy(&run.stderr);
-    assert!(
-        !run.status.success() && stderr.contains("referring to other than static definitions"),
-        "{stderr}"
-    );
 
     let run = compile("tests/jvm/tastylib/quotedannotations.scala");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
@@ -906,6 +912,16 @@ fn inline_results_on_unstable_prefixes_read_from_tasty() {
 fn summon_from_bodies_read_from_tasty() {
     if let Some(out) = lib_and_use_output("summonfrom") {
         assert_eq!(out, "Int(1)\ns\n");
+    }
+}
+
+/// The types of tests/jvm/tastylib/mappedannotationlib/lib.scala whose annotations have arguments
+/// that refer to parameters, type parameters or `this`, inferred and read from its TASTy with the
+/// arguments mapped (#933): dotty prints the same for use.scala against our library.
+#[test]
+fn annotation_arguments_are_mapped_with_their_types() {
+    if let Some(out) = lib_and_use_output("mappedannotationlib") {
+        assert_eq!(out, "3\n(b,1,List(c),List(x),List(d),List(1),2)\n(cm,4,4,s,1,1.5)\n(1,5,3)\n");
     }
 }
 

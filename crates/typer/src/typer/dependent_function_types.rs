@@ -148,7 +148,10 @@ impl Typer<'_> {
                 let (a, b) = (self.projected(a, params, v), self.projected(b, params, v));
                 self.u.intern_type(Type::And(a, b))
             }
-            Type::Annotated(a, annot) if self.refers_to(annot, params) => {
+            Type::Annotated(a, annot)
+                if self.refers_to(annot, params)
+                    || self.u.mapped_annotation_parts(t).into_iter().any(|r| self.refers_to(r, params)) =>
+            {
                 let parent = self.projected(a, params, v);
                 match self.u.is_capture_set(annot) {
                     true => approximated_capture_set(self.u, parent, v),

@@ -38,7 +38,7 @@ impl Lower<'_> {
         self.build().ident(s, tpe, span)
     }
 
-    /// A reference to field `f` of its class:through the object if the class is a static
+    /// A reference to field `f` of its class: through the object if the class is a static
     /// object's, else through `this`; on Scala.js as dotty's `ref`: an identifier for the field
     /// of a class parameter or the enclosing instance, or of a static owner (`prefixIsElidable`),
     /// else through `this`.

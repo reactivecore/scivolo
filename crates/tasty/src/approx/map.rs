@@ -55,7 +55,9 @@ pub fn map_over(u: &mut Universe, t: TypeId, v: i8, m: &mut PartMap<'_>) -> Appr
         }
         Type::Annotated(x, _) => {
             let x = m(u, x, v);
-            annotated(u, t, x, v)
+            let parts = u.mapped_annotation_parts(t);
+            let parts: Vec<_> = parts.into_iter().map(|r| m(u, r, v)).collect();
+            u.approx_annotation(t, x, &parts, v)
         }
         Type::ByName(x) => unary(u, x, v, m, Type::ByName),
         Type::Rec(b, x) => unary(u, x, v, m, |x| Type::Rec(b, x)),
@@ -93,15 +95,6 @@ pub fn map_over(u: &mut Universe, t: TypeId, v: i8, m: &mut PartMap<'_>) -> Appr
         }
         _ => Approx::Exact(t),
     }
-}
-
-/// Rebuilds annotated type `t` from its parent approximated as `x`, with its annotation and
-/// annotation tree, `Nothing` as it is (dotty's `derivedAnnotatedType`).
-pub fn annotated(u: &mut Universe, t: TypeId, x: Approx, v: i8) -> Approx {
-    if x == Approx::Exact(NOTHING) {
-        return x;
-    }
-    super::derived(u, &[x], &[], v, &mut |u, p| u.derived_annotated(t, p[0]))
 }
 
 /// Rebuilds a flexible type from its underlying type approximated as `x`: flexible again if

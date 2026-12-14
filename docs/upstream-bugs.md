@@ -37,6 +37,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 69 | dotty | not reported |
 | 70 | dotty | not reported |
 | 71 | dotty | not reported |
+| 72 | dotty | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1847,3 +1848,34 @@ the release binaries, run from the repository root:
       `override def hashCode = x` in the class.
     - **Observed**: `While expanding a macro, a reference to value x was used outside the scope
       where it was defined`.
+72. **An annotation argument escapes the scope of what it refers to** (dotty 3.9.0
+    `Typer.escapingRefs`, `MethodType.toFunctionType`).
+    - `foreachPart` does not look into annotations, so a type that mentions a local value or a
+      parameter only in an annotation argument is not avoided, and the inferred type outside keeps
+      the reference. Ours gives the argument the type of the value, `@ann(_: Int)`, and leaves the
+      annotation off in a function type (case 3, #933; `Escaping` in
+      `tests/jvm/tastylib/mappedannotationlib/lib.scala`).
+    - **Reproduce**: `scala-cli compile --server=false -S 3.9.0 -d a A.scala`, then
+      `scala-cli compile --server=false -S 3.9.0 --jar a B.scala`
+
+      ```scala
+      // A.scala
+      class ann(n: Int) extends scala.annotation.StaticAnnotation
+      object A {
+        def id(x: Int): Int @ann(x) = x
+        val b = { val z = 1; id(z) }
+      }
+      ```
+
+      ```scala
+      // B.scala
+      object B { val c = A.b; def main(args: Array[String]): Unit = println(c) }
+      ```
+
+    - **Expected**: both compile, and `B` prints `1`.
+    - **Observed**: `B.scala` crashes the compiler: `assertion failed: unresolved symbols: value z
+      in object A`.
+    - A parameter of a method type escapes the same way, and the compiler crashes on the file
+      itself: `class ann(n: Int) extends scala.annotation.StaticAnnotation; object E { def m(a:
+      Int, b: Int @ann(a)): Int = a + b; val f = m }`; expected: it compiles; observed: `assertion
+      failed: orphan parameter reference: TermParamRef(a)`.

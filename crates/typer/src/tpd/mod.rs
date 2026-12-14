@@ -1,12 +1,14 @@
 //! Typed trees: dotty's `tpd` trees in an arena per unit, each node with its type and, for
 //! references and definitions, its symbol.
 
+mod argument_map;
 mod attachments;
 mod build;
 mod children;
 mod context_params;
 mod envelope;
 mod format_views;
+mod held_annotations;
 mod info;
 mod inlined_copies;
 mod mark;
@@ -23,6 +25,7 @@ mod walk;
 pub use build::{Build, constant_of, constant_type_of};
 pub use children::{Children, MapChild, TryMapChild, map_children, try_map_children};
 pub use format_views::{FormatView, Target};
+pub use held_annotations::HeldTree;
 pub use info::{Template, context_result_count, lub_of};
 pub use mark::Mark;
 pub use slots::Slot;
@@ -78,7 +81,9 @@ pub struct Tpd {
     selector_patterns: FxHashMap<TNodeId, Vec<bool>>,
     /// The typed tree of each annotation tree an annotated type holds, or why a library's was not
     /// read.
-    held_annotations: FxHashMap<tasty::AnnotationTree, Result<TNodeId, Refusal>>,
+    held_annotations: FxHashMap<tasty::AnnotationTree, Result<HeldTree, Refusal>>,
+    /// The typed tree of each annotation whose references a type map mapped, as pickled.
+    mapped_annotations: FxHashMap<tasty::HeldAnnotation, Result<TNodeId, Refusal>>,
     /// The annotation tree held by the types each annotation of the source gives, by its start, its
     /// end and its class type.
     source_annotations: FxHashMap<(Offset, Offset, TypeId), tasty::AnnotationTree>,
@@ -239,18 +244,6 @@ impl Tpd {
     /// Records `annot` as the annotation tree of type tree `tpt`.
     pub fn set_tpt_annotation(&mut self, tpt: TNodeId, annot: TNodeId) {
         self.tpt_annotations.insert(tpt, annot);
-    }
-
-    /// Records `read`, the typed tree of annotation tree `tree` an annotated type holds, typed from
-    /// source or read from a library, or why it was not read.
-    pub fn set_held_annotation(&mut self, tree: tasty::AnnotationTree, read: Result<TNodeId, Refusal>) {
-        self.held_annotations.insert(tree, read);
-    }
-
-    /// The typed tree of annotation tree `tree` an annotated type holds, `None` for a library's not
-    /// read yet.
-    pub fn held_annotation(&self, tree: tasty::AnnotationTree) -> Option<Result<TNodeId, Refusal>> {
-        self.held_annotations.get(&tree).copied()
     }
 
     /// The annotation tree of the type of type tree `tpt`, if an annotated expression gave it.

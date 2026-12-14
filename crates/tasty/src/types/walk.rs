@@ -113,9 +113,17 @@ impl Universe {
         });
     }
 
+    /// Determines what `any_part` does, the references of the annotations in `t` among its parts as
+    /// for `map_type`.
+    pub fn any_mapped_part(&self, t: TypeId, p: &mut dyn FnMut(&Self, TypeId) -> bool) -> bool {
+        self.any_part(t, &mut |u, x| {
+            p(u, x) || u.types().annotation_refs(x).iter().any(|&r| u.any_mapped_part(r, p))
+        })
+    }
+
     /// Determines whether `t` mentions a type variable.
     pub fn has_var(&self, t: TypeId) -> bool {
-        self.any_part(t, &mut |u, x| u.var(x).is_some())
+        self.any_mapped_part(t, &mut |u, x| u.var(x).is_some())
     }
 
     /// Calls `f` with each part of `t` and its variance, `t` being at variance `v` (dotty's
