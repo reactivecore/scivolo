@@ -1,5 +1,11 @@
 scanned: 499500
 zeroed: 0
+structs: 123 654 7 8 9
+structs, dynamic count: 123 654 7 8 9
+C arrays: 123 654 7 8 9
+C arrays, dynamic count: 123 654 7 8 9
+raw pointers: 123 654 7 8 9
+raw pointers, dynamic count: 123 654 7 8 9
 list: 321
 list, dynamic count: 321
 holders: 321
@@ -17,6 +23,7 @@ through memory: 1
 first holder: 1
 try and catch: 1222
 handler: 2
+retried: 1234
 break: 2
 match: 1114
 inline: 1
@@ -30,6 +37,7 @@ object: 1
 closure: 1
 captured var: 1
 end of the memory: 5050
+larger than the stack: 3
 calls: 200000 true
 dynamic count: 200000 true
 cursor: 300000 true

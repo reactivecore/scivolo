@@ -1,5 +1,5 @@
 use super::{cycles::blocks_on_cycles, slots};
-use nir::{Body, Inst, Local, Next, Op, Pool, Type, TypeId, Val, ValId};
+use nir::{Body, Inst, Local, Next, Op, Param, Pool, Type, TypeId, Val, ValId};
 
 /// The body of blocks 0, 1, …, each with the blocks it may continue at: none (it returns), one or
 /// two.
@@ -38,6 +38,20 @@ fn blocks_of_loops_are_on_cycles() {
 }
 
 #[test]
+fn a_loop_through_a_handler_is_a_cycle() {
+    let mut pool = Pool::default();
+    let (ty, n) = (TypeId(pool.types.intern(Type::Long)), ValId(pool.vals.intern(Val::Size(1))));
+    // Block 1 returns, or continues at its handler 2, which jumps back.
+    let mut body = body(&mut pool, &[&[1], &[], &[1]]);
+    let handler = Box::new(Next::Label(Local(2), vec![]));
+    let unwind = Next::Unwind(Param { id: Local(101), ty }, handler);
+    body.insts.insert(3, Inst::Let { id: Local(100), op: Op::Stackalloc { ty, n }, unwind, scope: 0 });
+
+    assert_eq!(blocks_on_cycles(&body), [false, true, true]);
+    assert!(slots(&pool, &body).is_empty());
+}
+
+#[test]
 fn many_blocks_need_no_deep_stack() {
     let next: Vec<[u64; 1]> = (1..=200_000).map(|n| [n % 200_000]).collect();
     let blocks: Vec<&[u64]> = next.iter().map(|n| &n[..]).collect();
@@ -62,15 +76,17 @@ fn slots_of(count: Val, blocks: &[&[u64]]) -> Vec<(u64, u32)> {
 #[test]
 fn a_fixed_stackalloc_outside_loops_is_a_slot() {
     let blocks: [&[u64]; 4] = [&[1], &[2, 3], &[1], &[]];
-    for (count, bytes) in [(Val::Size(2), 16), (Val::Int(1), 8), (Val::Long(0), 8)] {
-        assert_eq!(slots_of(count, &blocks), [(100, bytes), (103, bytes)]);
+    for (count, bytes) in [(2, 16), (1, 8), (0, 8), (8192, 65536)] {
+        assert_eq!(slots_of(Val::Int(count), &blocks), [(100, bytes), (103, bytes)]);
+        assert_eq!(slots_of(Val::Long(count.into()), &blocks), [(100, bytes), (103, bytes)]);
+        assert_eq!(slots_of(Val::Size(count as u64), &blocks), [(100, bytes), (103, bytes)]);
     }
 }
 
 #[test]
-fn a_dynamic_or_unrepresentable_count_is_no_slot() {
+fn a_dynamic_or_large_count_is_no_slot() {
     let dynamic = Val::Local(Local(1), TypeId(0));
-    for count in [dynamic, Val::Int(-1), Val::Long(-1), Val::Size(u64::MAX), Val::Size(1 << 32)] {
+    for count in [dynamic, Val::Int(-1), Val::Long(-1), Val::Size(u64::MAX), Val::Size(8193)] {
         assert_eq!(slots_of(count, &[&[]]), []);
     }
 }

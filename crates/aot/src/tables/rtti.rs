@@ -152,8 +152,8 @@ fn class_part(
 }
 
 /// The reference map of `cls`'s instances: reference field offsets but the referent of a
-/// `java.lang.ref.Reference`, -1, `unsafe.Ptr`'s raw pointer offsets, -1; for an array class
-/// the metadata of its element class; for `runtime.Array` none.
+/// `java.lang.ref.Reference`, -1, raw pointer field offsets (as of `unsafe.Ptr` and `CStruct2`),
+/// -1; for an array class the metadata of its element class; for `runtime.Array` none.
 fn reference_map_or_component(
     module: &mut ObjectModule,
     reach: &mut Reach,
@@ -171,7 +171,6 @@ fn reference_map_or_component(
     }
     let reference = reach.world.top("java.lang.ref.Reference");
     let referent = reach.world.member(reference, REFERENT);
-    let boxed_ptr = name == "scala.scalanative.unsafe.Ptr";
     let pool = &reach.world.pool;
     let (mut strong, mut raw) = (Vec::new(), Vec::new());
     for (&f, field) in &reach.classes.get(cls).fields {
@@ -183,7 +182,7 @@ fn reference_map_or_component(
             Type::Ref { .. } | Type::Array { .. } | Type::Null | Type::Unit => {
                 strong.push(field.offset as i32)
             }
-            Type::Ptr if boxed_ptr => raw.push(field.offset as i32),
+            Type::Ptr => raw.push(field.offset as i32),
             _ => {}
         }
     }

@@ -14,10 +14,10 @@ use vm::{align_of, size_of};
 
 const BLOB_ARRAY: &str = "scala.scalanative.runtime.BlobArray";
 /// The largest `stackalloc` that becomes a slot of the frame, in bytes.
-const MAX_SLOT: u64 = i32::MAX as u64;
+const MAX_SLOT: u64 = 64 * 1024;
 
 /// Finds the `stackalloc`s of `body` that are slots of the frame, by their locals, with their sizes
-/// in bytes: those of a constant count that run at most once per call.
+/// in bytes: those of a constant count and at most `MAX_SLOT` that run at most once per call.
 pub fn slots(pool: &Pool, body: &Body) -> HashMap<u64, u32> {
     let (mut slots, mut on_cycles, mut block) = (HashMap::new(), None, 0);
     for (n, inst) in body.insts.iter().enumerate() {

@@ -1,4 +1,5 @@
 import scala.scalanative.meta.LinktimeInfo
+import scala.scalanative.runtime.{RawPtr, fromRawPtr, toRawPtr}
 import scala.scalanative.unsafe.*
 import scala.util.Try
 import scala.util.boundary, boundary.break
@@ -15,7 +16,9 @@ object stackallocs {
     val one = args.length + 1
     println(s"scanned: ${scanned(1000 * one)}")
     println(s"zeroed: ${zeroed(64 * one)}")
+    Held.run(one)
     Kept.run(one)
+    println(s"larger than the stack: ${large()}")
     println(s"calls: ${calls(200000, 2048 * one)} $small")
     println(s"dynamic count: ${iterations(200000, 2048 * one)} $small")
     Released.run()
@@ -29,11 +32,18 @@ object stackallocs {
     }
   }
 
-  /** Collects, then overwrites the memory that became free. */
+  /** Collects, then overwrites the memory that became free with arrays of 1 KB and small objects. */
   @noinline def collect(): Int = {
     System.gc()
     var sum = 0
     var i = 0
+    while (i < 20000) {
+      val numbers = new Array[Int](256)
+      java.util.Arrays.fill(numbers, -7)
+      sum += numbers(i & 255)
+      i += 1
+    }
+    i = 0
     while (i < 100000) {
       sum += new Cell(-1).value
       i += 1
@@ -64,6 +74,14 @@ object stackallocs {
       i += 1
     }
     sum
+  }
+
+  /** 16 MB of a constant count, outside loops. */
+  @noinline def large(): Int = {
+    val bytes = stackalloc[Byte](16777216)
+    bytes(0) = 1.toByte
+    bytes(16777215) = 2.toByte
+    bytes(0) + bytes(16777215)
   }
 
   @noinline def call(n: Int): Int = {
@@ -107,7 +125,8 @@ object stackallocs {
 }
 
 /** Pointers to the memory of earlier iterations, read after a collection: each memory holds the
- *  number of its iteration, from 1.
+ *  number of its iteration, from 1. It is 1 KB, as the collector frees lines of 256 bytes and a
+ *  living neighbour would keep less.
  */
 object Kept {
   import stackallocs.{Node, collect}
@@ -135,6 +154,7 @@ object Kept {
     println(s"first holder: ${firstHolder()}")
     println(s"try and catch: ${tryCatch()}")
     println(s"handler: ${handler()}")
+    println(s"retried: ${retried()}")
     println(s"break: ${broken(flag)}")
     println(s"match: ${matched()}")
     println(s"inline: ${inlined()}")
@@ -174,7 +194,7 @@ object Kept {
     var head: Ptr[Byte] = null
     var i = 1
     while (i <= 3) {
-      val node = stackalloc[Node]()
+      val node = stackalloc[Node](64)
       node._1 = i
       node._2 = head
       head = node.asInstanceOf[Ptr[Byte]]
@@ -188,7 +208,7 @@ object Kept {
     var head: Ptr[Byte] = null
     var i = 1
     while (i <= 3) {
-      val node = stackalloc[Node](n)
+      val node = stackalloc[Node](64 * n)
       node._1 = i
       node._2 = head
       head = node.asInstanceOf[Ptr[Byte]]
@@ -203,9 +223,9 @@ object Kept {
     var head: Ptr[Byte] = null
     var i = 1
     while (i <= 3) {
-      val number = stackalloc[Int]()
+      val number = stackalloc[Int](256)
       !number = i
-      val holder = stackalloc[Holder]()
+      val holder = stackalloc[Holder](64)
       holder._1 = number
       holder._2 = head
       head = holder.asInstanceOf[Ptr[Byte]]
@@ -227,7 +247,7 @@ object Kept {
     var i = 1
     while (true) {
       val q = last
-      val p = stackalloc[Int]()
+      val p = stackalloc[Int](256)
       !p = i
       last = p
       if (i == 3) return read(if (flag) q else p)
@@ -241,7 +261,7 @@ object Kept {
     var i = 1
     while (true) {
       val q = last
-      val p = stackalloc[Int](n)
+      val p = stackalloc[Int](256 * n)
       !p = i
       last = p
       if (i == 3) return read(if (flag) q else p)
@@ -254,7 +274,7 @@ object Kept {
     var first: Ptr[Int] = null
     var i = 1
     while (i <= 3) {
-      val p = stackalloc[Int]()
+      val p = stackalloc[Int](256)
       !p = i
       if (first == null) first = p
       i += 1
@@ -266,7 +286,7 @@ object Kept {
     var first: Ptr[Int] = null
     var i = 1
     while (i <= 3) {
-      val p = stackalloc[Int]()
+      val p = stackalloc[Int](256)
       !p = i
       first = Option(first).getOrElse(p)
       i += 1
@@ -278,7 +298,7 @@ object Kept {
     var first: Ptr[Int] = null
     var i = 1
     while (i <= 3) {
-      val p = stackalloc[Int]()
+      val p = stackalloc[Int](256)
       !p = i
       val t = Try(p).get
       if (first == null) first = t
@@ -291,7 +311,7 @@ object Kept {
     var first: Ptr[Int] = null
     var i = 1
     while (i <= 3) {
-      val p = stackalloc[Int]()
+      val p = stackalloc[Int](256)
       !p = i
       val k = new Plain(p)
       if (first == null) first = k.p
@@ -304,7 +324,7 @@ object Kept {
     var first: Option[Ptr[Int]] = None
     var i = 1
     while (i <= 3) {
-      val p = stackalloc[Int]()
+      val p = stackalloc[Int](256)
       !p = i
       first = first.orElse(Some(p))
       i += 1
@@ -316,7 +336,7 @@ object Kept {
     var first: Node = null
     var i = 1
     while (i <= 3) {
-      val p = stackalloc[Node]()
+      val p = stackalloc[Node](64)
       p._1 = i
       if (first == null) first = !p
       i += 1
@@ -329,7 +349,7 @@ object Kept {
     var first: Ptr[Int] = null
     var i = 1
     while (i <= 3) {
-      val p = stackalloc[Node]()
+      val p = stackalloc[Node](64)
       p._1 = i
       if (first == null) first = p.at1
       i += 1
@@ -341,7 +361,7 @@ object Kept {
     var first: Ptr[Int] = null
     var i = 1
     while (i <= 3) {
-      val p = stackalloc[CArray[Int, Nat._4]]()
+      val p = stackalloc[CArray[Int, Nat._4]](64)
       (!p)(2) = i
       if (first == null) first = p.at(2)
       i += 1
@@ -354,9 +374,9 @@ object Kept {
     var first: Ptr[Int] = null
     var i = 1
     while (i <= 3) {
-      val p = stackalloc[Int]()
+      val p = stackalloc[Int](256)
       !p = i
-      val h = stackalloc[Ptr[Int]]()
+      val h = stackalloc[Ptr[Int]](128)
       !h = p
       if (first == null) first = !h
       i += 1
@@ -368,9 +388,9 @@ object Kept {
     var first: Ptr[Ptr[Int]] = null
     var i = 1
     while (i <= 3) {
-      val p = stackalloc[Int]()
+      val p = stackalloc[Int](256)
       !p = i
-      val h = stackalloc[Ptr[Int]]()
+      val h = stackalloc[Ptr[Int]](128)
       !h = p
       if (first == null) first = h
       i += 1
@@ -384,7 +404,7 @@ object Kept {
     var out = ""
     var i = 1
     while (i <= 4) {
-      val p = stackalloc[Int]()
+      val p = stackalloc[Int](256)
       !p = i
       try {
         if (i == 2) throw new RuntimeException("x")
@@ -405,7 +425,7 @@ object Kept {
       var i = 1
       while (true) {
         prev = last
-        val p = stackalloc[Int]()
+        val p = stackalloc[Int](256)
         !p = i
         last = p
         if (i == 3) throw new RuntimeException("x")
@@ -417,13 +437,33 @@ object Kept {
     }
   }
 
+  /** Only the handler continues the loop. */
+  @noinline def retried(): String = {
+    val all = new Array[Ptr[Int]](4)
+    var n = 0
+    while (true) {
+      try {
+        val p = stackalloc[Int](256)
+        !p = n + 1
+        all(n) = p
+        n += 1
+        if (n < 4) throw new RuntimeException("again")
+        collect()
+        return all.map(p => !p).mkString
+      } catch {
+        case e: RuntimeException => ()
+      }
+    }
+    ""
+  }
+
   @noinline def broken(flag: Boolean): Int = {
     val r: Ptr[Int] = boundary {
       var last: Ptr[Int] = null
       var i = 1
       while (true) {
         val q = last
-        val p = stackalloc[Int]()
+        val p = stackalloc[Int](256)
         !p = i
         last = p
         if (i == 3) break(q)
@@ -439,7 +479,7 @@ object Kept {
     var out = ""
     var i = 1
     while (i <= 4) {
-      val p = stackalloc[Int]()
+      val p = stackalloc[Int](256)
       !p = i
       val q: Ptr[Int] = i % 3 match { case 0 => a; case 1 => p; case _ => if (a == null) p else a }
       out += read(q)
@@ -455,7 +495,7 @@ object Kept {
     var a: Ptr[Int] = null
     var i = 1
     while (i <= 3) {
-      val p = stackalloc[Int]()
+      val p = stackalloc[Int](256)
       !p = i
       a = choose(a == null, p, a)
       i += 1
@@ -469,7 +509,7 @@ object Kept {
     var a: Ptr[Int] = null
     var i = 1
     while (i <= 3) {
-      val p = stackalloc[Int]()
+      val p = stackalloc[Int](256)
       !p = i
       a = same(p, a)
       i += 1
@@ -484,7 +524,7 @@ object Kept {
     while (i <= 3) {
       var j = 1
       while (j <= 3) {
-        val p = stackalloc[Int]()
+        val p = stackalloc[Int](256)
         !p = i * 10 + j
         if (j == 2 && i == 1) keep = p
         j += 1
@@ -500,7 +540,7 @@ object Kept {
     var prev: Ptr[Int] = null
     var i = 1
     while (i <= 3) {
-      val p = stackalloc[Int]()
+      val p = stackalloc[Int](256)
       !p = i
       prev = last
       last = p
@@ -516,7 +556,7 @@ object Kept {
     var i = 1
     while ({
       val q = last
-      val p = stackalloc[Int]()
+      val p = stackalloc[Int](256)
       !p = i
       last = p
       i += 1
@@ -530,7 +570,7 @@ object Kept {
     val all = stackalloc[Ptr[Int]](3)
     var i = 0
     while (i < 3) {
-      all(i) = stackalloc[Int]()
+      all(i) = stackalloc[Int](256)
       !all(i) = i + 1
       i += 1
     }
@@ -542,7 +582,7 @@ object Kept {
     val all = new Array[Ptr[Int]](3)
     var i = 0
     while (i < 3) {
-      val p = stackalloc[Int]()
+      val p = stackalloc[Int](256)
       !p = i + 1
       all(i) = p
       i += 1
@@ -555,7 +595,7 @@ object Kept {
     var first: Plain = null
     var i = 1
     while (i <= 3) {
-      val p = stackalloc[Int]()
+      val p = stackalloc[Int](256)
       !p = i
       if (first == null) first = new Plain(p)
       i += 1
@@ -567,7 +607,7 @@ object Kept {
     var first: () => Int = null
     var i = 1
     while (i <= 3) {
-      val p = stackalloc[Int]()
+      val p = stackalloc[Int](256)
       !p = i
       if (first == null) first = () => !p
       i += 1
@@ -581,7 +621,7 @@ object Kept {
     def keep(p: Ptr[Int]): Unit = if (first == null) first = p
     var i = 1
     while (i <= 3) {
-      val p = stackalloc[Int]()
+      val p = stackalloc[Int](256)
       !p = i
       keep(p)
       i += 1
@@ -604,6 +644,76 @@ object Kept {
     collect()
     ends.map(end => end(-126)).sum
   }
+}
+
+/** Memory held only through a `CStruct`, a `CArray` or a raw pointer in an object. */
+object Held {
+  import stackallocs.{Node, collect}
+
+  type Four = CArray[Int, Nat._4]
+
+  final class Field[A](val value: A)
+
+  final class Raw(val pointer: RawPtr)
+
+  var made = 0
+
+  def next(): Int = {
+    made += 1
+    made
+  }
+
+  def run(one: Int): Unit = {
+    println(s"structs: ${structs()}")
+    println(s"structs, dynamic count: ${structsDynamic(64 * one)}")
+    println(s"C arrays: ${arrays()}")
+    println(s"C arrays, dynamic count: ${arraysDynamic(64 * one)}")
+    println(s"raw pointers: ${raws()}")
+    println(s"raw pointers, dynamic count: ${rawsDynamic(256 * one)}")
+  }
+
+  /** The numbers, after a collection, of values that a loop makes by `fresh`: three held by an
+   *  array, three by a list, then one each by an option, a field and a closure.
+   */
+  inline def held[A](inline fresh: A)(number: A => Int): String = {
+    made = 0
+    val array = new Array[Any](3)
+    var list: List[A] = Nil
+    var option: Option[A] = None
+    var field: Field[A] = null
+    var closure: () => Int = null
+    var i = 0
+    while (i < 12) {
+      val a = fresh
+      if (i < 3) array(i) = a
+      else if (i < 6) list = a :: list
+      else if (i == 6) option = Some(a)
+      else if (i == 7) field = new Field(a)
+      else if (i == 8) closure = () => number(a)
+      i += 1
+    }
+    collect()
+    val inArray = array.map(a => number(a.asInstanceOf[A])).mkString
+    s"$inArray ${list.map(number).mkString} ${number(option.get)} ${number(field.value)} ${closure()}"
+  }
+
+  @noinline def structs(): String =
+    held[Node] { val p = stackalloc[Node](64); p._1 = next(); !p }(_._1)
+
+  @noinline def structsDynamic(n: Int): String =
+    held[Node] { val p = stackalloc[Node](n); p._1 = next(); !p }(_._1)
+
+  @noinline def arrays(): String =
+    held[Four] { val p = stackalloc[Four](64); (!p)(2) = next(); !p }(a => a(2))
+
+  @noinline def arraysDynamic(n: Int): String =
+    held[Four] { val p = stackalloc[Four](n); (!p)(2) = next(); !p }(a => a(2))
+
+  @noinline def raws(): String =
+    held[Raw] { val p = stackalloc[Int](256); !p = next(); new Raw(toRawPtr(p)) }(r => !fromRawPtr[Int](r.pointer))
+
+  @noinline def rawsDynamic(n: Int): String =
+    held[Raw] { val p = stackalloc[Int](n); !p = next(); new Raw(toRawPtr(p)) }(r => !fromRawPtr[Int](r.pointer))
 }
 
 /** Loops that allocate 400 MB or more and keep no pointer to the memory, with the kinds of values

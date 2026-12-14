@@ -8,13 +8,18 @@ Scala Native compiles `stackalloc` to LLVM's `alloca`. Cranelift has fixed frame
 other memory, scanned by the collector and released at some point.
 
 ## Decision
-- A `stackalloc` of a constant count that lies on no cycle of the control flow graph is a fixed slot
-  of the frame.
+- A `stackalloc` of a constant count and at most 64 KB that lies on no cycle of the control flow
+  graph is a fixed slot of the frame.
 - Every other one takes a new conservatively scanned array (`BlobArray`) from the collector each
-  time it runs. A slot of the frame holds the newest array's address.
-- The collector decides how long an array lives: while anything it scans points into it, such as the
-  stack, an object's `Ptr` field or other `stackalloc` memory. An array has one spare byte, so a
-  pointer to the end of the memory counts.
+  time it runs. A slot of the frame holds the newest array's address, so the memory of the latest
+  execution stays valid until the method returns or that `stackalloc` runs again.
+- The collector decides how long an earlier array lives: while anything it scans points into it.
+  These are the stacks and registers of threads, the raw pointer fields of every object (`Ptr`,
+  `CStruct`, `CArray`, classes of the user) and other `stackalloc` memory. An array has one spare
+  byte, so a pointer to the end of the memory counts.
+- The memory of an earlier execution may be reclaimed when only C memory (`malloc`, a C library)
+  points to it, or only a number in an object. This is accepted as an exception: a local buffer in
+  a C++ loop ends with its iteration too.
 
 ## Alternatives
 - An escape analysis that reuses the memory of a loop, as Scala Native's (`TrackStackallocEscape`):
@@ -29,7 +34,7 @@ other memory, scanned by the collector and released at some point.
 ## Consequences
 - A pointer to the memory of an earlier iteration, or of a function that returned, stays valid while
   the collector sees it.
-- The memory of an earlier iteration to which only C memory points, or only a number in an object, is
-  reclaimed.
+- The metadata of every class lists its raw pointer fields, also in the VM; Scala Native's lists
+  only those of `unsafe.Ptr`.
 - A fixed `stackalloc` in a loop allocates and can start a collection; large ones cost the most.
 - A large `stackalloc` does not overflow the stack; one of 2 GB or more stops the program.
