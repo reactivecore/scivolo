@@ -125,6 +125,11 @@ fn implicits_of_an_object_in_an_object_read_from_tasty_are_candidates_once() {
 }
 
 #[test]
+fn candidates_a_macro_summons_fail_by_an_inline_match_without_a_matching_case() {
+    runs_against_tasty("summonedinlines", "summonedinlines");
+}
+
+#[test]
 fn givens_of_opaque_types_are_no_import_suggestions_for_a_mismatch() {
     runs_against_tasty("opaquegivens", "opaquegivens");
 }
