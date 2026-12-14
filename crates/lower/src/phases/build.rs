@@ -32,7 +32,13 @@ impl Lower<'_> {
         self.build().ident(s, tpe, span)
     }
 
-    /// A reference to field `f` of its class: through the object if the class is a static
+    /// Refers to local value `s` by its name without a prefix, also while a class still owns it.
+    pub fn local_ident(&mut self, s: SymbolId, span: Span) -> TNodeId {
+        let tpe = self.u.intern_type(Type::Sym(None, s));
+        self.build().ident(s, tpe, span)
+    }
+
+    /// A reference to field `f` of its class:through the object if the class is a static
     /// object's, else through `this`; on Scala.js as dotty's `ref`: an identifier for the field
     /// of a class parameter or the enclosing instance, or of a static owner (`prefixIsElidable`),
     /// else through `this`.

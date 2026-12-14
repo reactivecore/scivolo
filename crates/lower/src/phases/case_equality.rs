@@ -59,7 +59,7 @@ impl Lower<'_> {
             .map(|&a| {
                 let this = self.this(class, Span::NONE);
                 let mine = self.select(this, a, Span::NONE);
-                let other = self.ident(that_as_class, Span::NONE);
+                let other = self.local_ident(that_as_class, Span::NONE);
                 let theirs = self.select(other, a, Span::NONE);
                 self.equal(mine, theirs)
             })
@@ -69,7 +69,7 @@ impl Lower<'_> {
             false => self.reduce_balanced(&comparisons, self.defs.and),
         };
         if !has(self.u, class, FINAL) || can_equal.is_some() {
-            let other = self.ident(that_as_class, Span::NONE);
+            let other = self.local_ident(that_as_class, Span::NONE);
             let this = self.this(class, Span::NONE);
             let can_equal = self.call(other, can_equal.unwrap_or(cc.can_equal), &[this]);
             rhs = self.call(rhs, self.defs.and, &[can_equal]);

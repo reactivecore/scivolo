@@ -36,6 +36,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 68 | dotty | not reported |
 | 69 | dotty | not reported |
 | 70 | dotty | not reported |
+| 71 | dotty | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1817,3 +1818,32 @@ the release binaries, run from the repository root:
     - The same lookup crashes the compiler (`Failure to disambiguate overloaded reference`) on
       `import scala.annotation.targetName; class C { @targetName("b") var y = 1; var b = "s" }`;
       expected: it compiles, as with `val`s.
+71. **A macro refuses an argument with a local case class of a primitive field** (dotty 3.9.0
+    `Splicer.checkEscapedVariables`, `SyntheticMembers.caseHashCodeBody`).
+    - `SyntheticMembers` puts its members before the class's own. The synthetic `hashCode` refers to
+      a field by `Ident(x)`, and the check knows `x` only after its definition. Ours takes members
+      of a class in scope as in scope, and reports the other escaped references (case 3, #925;
+      `local_case_classes_in_macro_arguments_keep_their_synthetic_members` in
+      `crates/jvm/tests/same_run_macros.rs`).
+    - **Reproduce**: `scala-cli compile --server=false -S 3.9.0 M.scala U.scala`
+
+      ```scala
+      // M.scala
+      package pt
+      import scala.quoted.*
+      object M:
+        inline def id[T](inline body: T): T = ${ idImpl('body) }
+        def idImpl[T: Type](body: Expr[T])(using Quotes): Expr[T] = body
+      ```
+
+      ```scala
+      // U.scala
+      object U:
+        def main(args: Array[String]): Unit =
+          println(pt.M.id { case class P(x: Int); P(1) == P(1) })
+      ```
+
+    - **Expected**: it compiles and prints `true`, as with `case class P(x: String)`, or with
+      `override def hashCode = x` in the class.
+    - **Observed**: `While expanding a macro, a reference to value x was used outside the scope
+      where it was defined`.
