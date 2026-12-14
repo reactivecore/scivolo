@@ -32,7 +32,7 @@ impl Universe {
             _ => {}
         }
         let widened = self.widen(t);
-        match self.value_class(widened) {
+        match self.erased_value_class(widened) {
             Some(c) => Erased::Value(self.erased_class_name(c), Box::new(self.erase(widened))),
             None => self.erase(t),
         }
@@ -46,7 +46,7 @@ impl Universe {
             Type::ByName(_) => t,
             _ => self.widen(t),
         };
-        match self.value_class(widened) {
+        match self.erased_value_class(widened) {
             Some(c) => Erased::Class(self.erased_class_name(c)),
             None => self.erase(t),
         }
@@ -92,13 +92,31 @@ impl Universe {
     /// `erasedGlb` ranks value classes first); of a union with `Nothing`, that of the other side
     /// (dotty's `erasedLub`).
     pub fn value_class(&mut self, t: TypeId) -> Option<SymbolId> {
-        let dealiased = self.dealias(t);
+        self.value_class_seen(t, Universe::dealias)
+    }
+
+    /// The value class `t` erases from: its `value_class` seen through opaque types, as `erase`
+    /// sees through them also where they are hidden.
+    pub fn erased_value_class(&mut self, t: TypeId) -> Option<SymbolId> {
+        self.value_class_seen(t, Universe::dealias_opaque)
+    }
+
+    /// Finds the value class of `t` with `t` and its sides dealiased by `dealias`.
+    fn value_class_seen(
+        &mut self,
+        t: TypeId,
+        dealias: fn(&mut Universe, TypeId) -> TypeId,
+    ) -> Option<SymbolId> {
+        let dealiased = dealias(self, t);
         match *self.ty(dealiased) {
-            Type::And(a, b) => return self.value_class(a).or_else(|| self.value_class(b)),
+            Type::And(a, b) => {
+                let left = self.value_class_seen(a, dealias);
+                return left.or_else(|| self.value_class_seen(b, dealias));
+            }
             Type::Or(a, b, _) => {
                 return match (self.erases_to_nothing(a), self.erases_to_nothing(b)) {
-                    (_, true) => self.value_class(a),
-                    (true, _) => self.value_class(b),
+                    (_, true) => self.value_class_seen(a, dealias),
+                    (true, _) => self.value_class_seen(b, dealias),
                     _ => None,
                 };
             }

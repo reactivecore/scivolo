@@ -45,6 +45,33 @@ abstract class SelfTyped(to: Ref) extends StashSupport:
   this: Actor =>
   def send: String = to ! 7
 
+// The self type overrides the class's own concrete member, without `implicit` or with it.
+trait SelfHides(to: Ref) extends Implicit:
+  this: Hidden =>
+  def send: String = to ! 9
+
+trait SelfGives(to: Ref) extends Plain:
+  this: Implicit =>
+  def send: String = to ! 10
+  class Inner:
+    def send: String = to ! 11
+
+trait OwnHidden:
+  this: OwnHiding =>
+  implicit def self: Ref = new Ref("own")
+  def send: String = new Ref("to") ! 12
+
+trait OwnHiding extends OwnHidden:
+  override def self: Ref = new Ref("hiding")
+
+trait OwnConcrete:
+  this: Actor2 =>
+  def self: Ref = new Ref("concrete")
+  def send: String = new Ref("to") ! 13
+
+trait Actor2:
+  implicit def self: Ref
+
 class Imported(to: Ref):
   val stash = new WithStash(to)
   import stash.*
@@ -61,3 +88,9 @@ object Main:
     println(new Overridden(to).send)
     println((new SelfTyped(to) with Actor).send)
     println(new Imported(to).send)
+    println((new SelfHides(to) with Hidden {}).send)
+    val gives = new SelfGives(to) with Implicit {}
+    println(gives.send)
+    println(new gives.Inner().send)
+    println((new OwnHiding {}).send)
+    println((new OwnConcrete with Actor2 {}).send)

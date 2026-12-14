@@ -147,10 +147,10 @@ impl Universe {
         None
     }
 
-    /// Whether `t` widens to a value class or an opaque type visible as one.
+    /// Whether `t` widens to a value class or an opaque type of one.
     pub fn is_value_class(&mut self, t: TypeId) -> bool {
         let t = self.widen(t);
-        self.value_class(t).is_some()
+        self.erased_value_class(t).is_some()
     }
 
     /// The element type of `Array[e]`.

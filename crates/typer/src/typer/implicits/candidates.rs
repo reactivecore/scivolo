@@ -25,44 +25,45 @@ pub struct Candidate {
 pub fn implicit_members(t: &mut Typer<'_>, c: SymbolId, own_private: bool) -> Vec<SymbolId> {
     t.complete(c);
     let lin = t.u.linearization(c);
-    implicit_members_of(t, c, lin, own_private)
+    let mut members = implicit_decls(t, c, &lin, own_private);
+    members.retain(|&d| !t.is_hidden_member(c, &lin, d));
+    in_member_name_order(t, c, &mut members);
+    members
 }
 
 /// The implicit members of `this` in class `c`: `implicit_members` with the private ones of
-/// `c`, then those of the classes of its given self type.
+/// `c`, and with a given self type those of its classes too, those the self type has another
+/// member in place of left out.
 pub fn this_implicit_members(t: &mut Typer<'_>, c: SymbolId) -> Vec<SymbolId> {
     t.complete(c);
-    let mut lin = t.u.linearization(c);
+    if t.u.given_self_type(c).is_none() {
+        return implicit_members(t, c, true);
+    }
+    let mut classes = t.u.linearization(c);
     for b in t.u.self_type_bases(c) {
-        if !lin.contains(&b) {
-            lin.push(b);
+        if !classes.contains(&b) {
+            classes.push(b);
         }
     }
-    implicit_members_of(t, c, lin, true)
+
+    let mut members = implicit_decls(t, c, &classes, true);
+    members.retain(|&d| !t.is_hidden_in_this(c, &classes, d));
+    in_member_name_order(t, c, &mut members);
+    members
 }
 
-fn implicit_members_of(
-    t: &mut Typer<'_>,
-    c: SymbolId,
-    lin: Vec<SymbolId>,
-    own_private: bool,
-) -> Vec<SymbolId> {
-    t.complete(c);
+/// The implicit members classes `classes` declare, the private ones only of `c` if `own_private`.
+fn implicit_decls(t: &mut Typer<'_>, c: SymbolId, classes: &[SymbolId], own_private: bool) -> Vec<SymbolId> {
     let mut out = Vec::new();
-    for &base in &lin {
+    for &base in classes {
         t.complete(base);
         for d in t.u.decls(base).unwrap_or_default() {
             let s = t.u.symbol(d);
-            if s.is_implicit()
-                && (own_private && base == c || !s.is_private())
-                && !out.contains(&d)
-                && !t.is_hidden_member(c, &lin, d)
-            {
+            if s.is_implicit() && (own_private && base == c || !s.is_private()) && !out.contains(&d) {
                 out.push(d);
             }
         }
     }
-    in_member_name_order(t, c, &mut out);
     out
 }
 

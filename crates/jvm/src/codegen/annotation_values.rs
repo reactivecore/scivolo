@@ -8,7 +8,7 @@ use super::descriptors::{class_descriptor, class_internal, descriptor};
 use classfile::{AnnotationValue, ElementValue};
 use names::nme;
 use syntax::ast::constant::Constant;
-use tasty::tags::CLASSconst;
+use tasty::tags::{CLASSconst, FINAL, INLINE};
 use tasty::{Kind, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree, constant_of};
 
@@ -59,28 +59,30 @@ impl Gen<'_, '_> {
         }
     }
 
-    /// Determines the type of `arg`, that of the value or method it refers to for a reference, so
-    /// that `Timespan.NANOSECONDS` has a constant type (dotty's `constToLiteral`).
-    fn widened_reference(&mut self, arg: TNodeId) -> TypeId {
-        let tpe = self.l.tpd.tpe(arg);
-        let reference = matches!(*self.l.tpd.tree(arg), Tree::Ident { .. } | Tree::Select { .. });
-        let constant = matches!(*self.l.u.ty(tpe), Type::Constant(..) | Type::Str(_));
-        let Some(sym) = self.l.tpd.sym(arg).filter(|_| reference && !constant) else { return tpe };
-        let info = self.l.u.info(sym);
-        self.l.u.by_name(info).unwrap_or(info)
+    /// Determines the type of the final or inline value `arg` refers to, so that
+    /// `Timespan.NANOSECONDS` has a constant type (dotty's `constToLiteral`); `None` for another
+    /// tree, as a reference to a `val` that is neither, which dotty does not take as a constant.
+    fn inline_value_type(&mut self, arg: TNodeId) -> Option<TypeId> {
+        if !matches!(*self.l.tpd.tree(arg), Tree::Ident { .. } | Tree::Select { .. }) {
+            return None;
+        }
+        let sym = self.l.tpd.sym(arg)?;
+        let s = self.l.u.symbol(sym);
+        let inline_value = s.kind == Kind::Val && (s.flags.has(FINAL) || s.flags.has(INLINE));
+        inline_value.then(|| self.l.u.info(sym))
     }
 
     fn element_value(&mut self, arg: TNodeId) -> Result<ElementValue, &'static str> {
         let arg = self.normalized(arg);
-        let tpe = self.widened_reference(arg);
+        let referenced = self.inline_value_type(arg);
+        let tpe = referenced.unwrap_or_else(|| self.l.tpd.tpe(arg));
         if let Type::Constant(tag, class) = *self.l.u.ty(tpe)
             && tag == CLASSconst
         {
             let class = TypeId(class as u32);
             return Ok(ElementValue::Class(descriptor(&self.l.u.erase(class))));
         }
-        let reference = matches!(*self.l.tpd.tree(arg), Tree::Ident { .. } | Tree::Select { .. });
-        if let Some(value) = constant_of(self.l.u, tpe).filter(|_| reference) {
+        if let Some(value) = referenced.and_then(|t| constant_of(self.l.u, t)) {
             return constant(&value);
         }
         match *self.l.tpd.tree(arg) {

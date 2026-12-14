@@ -4,7 +4,7 @@
 
 use super::Typer;
 use tasty::tags::PRIVATE;
-use tasty::{Kind, SymbolId, Universe};
+use tasty::{Kind, SymbolId, Type, Universe};
 
 impl Typer<'_> {
     /// Whether concrete `m` of a base class replaces abstract `o` found before it in class `c`.
@@ -41,6 +41,28 @@ impl Typer<'_> {
             }
         }
         false
+    }
+
+    /// Checks whether `this` of class `c` has another member in place of `d`, a member of one of
+    /// `classes`, the base classes of `c` and of its given self type: `override def self` of
+    /// `Sub` in place of `implicit def self` of `trait A { this: Sub => }` (dotty's
+    /// `implicitMembersNamed` of a `ThisType`). A private member of `c` hides none.
+    pub fn is_hidden_in_this(&mut self, c: SymbolId, classes: &[SymbolId], d: SymbolId) -> bool {
+        let name = self.u.symbol(d).name.clone();
+        let named: usize = classes.iter().map(|&b| self.u.decls_named(b, &name).len()).sum();
+        if named < 2 {
+            return false;
+        }
+
+        let class = crate::defn::type_ref(self.u, c);
+        let this = self.u.intern_type(Type::This(class));
+        let found = self.type_members(this, &name);
+        if found.is_empty() || found.contains(&d) {
+            return false;
+        }
+        let private = found.iter().any(|&m| self.u.symbol(m).is_private());
+        let self_type = self.u.self_type(c);
+        !(private && self.non_private_members(self_type, &name).contains(&d))
     }
 
     /// Whether one of `o` and `m` is a Java field or a private value and the other a method with

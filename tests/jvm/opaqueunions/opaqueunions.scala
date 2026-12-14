@@ -33,3 +33,5 @@ object Main:
     println(Mixed2(1, wrapped(2)).productIterator.toList)
     println(Ints(id(1), other(2)).productIterator.map(_.getClass).toList)
     println((id(1), wrapped(2)).toList)
+    println(Array[Id | Wrapped](id(1), wrapped(2)).toList)
+    println(Array(wrapped(1), wrapped(2)).toList)
