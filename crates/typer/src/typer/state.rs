@@ -4,7 +4,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! The typer's state before a trial, to which an abandoned trial takes the typer back.
 
-use super::{RefusalMark, Typer, implicits::Snapshot, trial::Trial};
+use super::{Typer, implicits::Snapshot, trial::Trial};
 use crate::constraint::attempt::Attempt;
 use syntax::diag::{Diagnostic, Level};
 use tasty::Mark;
@@ -59,13 +59,26 @@ impl TyperMark {
     /// kept (dotty's failed `tryEither`).
     pub fn abandon(self, t: &mut Typer<'_>) {
         t.retract_diags(self.reports.diags());
-        self.abandon_search(t);
+        self.abandon_but_diags(t);
     }
 
     /// Ends the trial of an implicit search and undoes its changes but the diagnostics that are no
     /// refusal's error, which the search's caller keeps or drops.
     pub fn abandon_search(self, t: &mut Typer<'_>) {
-        self.reports.clone().rollback_attempt(t);
+        t.retract_refusal_errors(self.reports.diags());
+        self.abandon_but_diags(t);
+    }
+
+    /// Undoes the trial's changes but the diagnostics, keeping its refusal as the one an undone
+    /// trial met, which the refusal of a candidate names.
+    fn abandon_but_diags(self, t: &mut Typer<'_>) {
+        let before = &self.reports.refusals;
+        if t.unsupported != before.recorded
+            && let Some(r) = t.unsupported.take()
+        {
+            t.undone_unsupported = Some(r);
+        }
+        t.restore_refusals(before.clone());
         self.abandon_but_reports(t);
     }
 
@@ -102,15 +115,5 @@ impl Typer<'_> {
         let diags = self.diags.items.get(reported..).unwrap_or_default().to_vec();
         self.retract_diags(reported);
         Explored { result, clean, linked, diags }
-    }
-
-    /// Restores the recorded refusal to `before`, keeping one recorded since as the undone one.
-    pub fn restore_unsupported(&mut self, before: RefusalMark) {
-        if self.unsupported != before.recorded
-            && let Some(r) = self.unsupported.take()
-        {
-            self.undone_unsupported = Some(r);
-        }
-        self.restore_refusals(before);
     }
 }
