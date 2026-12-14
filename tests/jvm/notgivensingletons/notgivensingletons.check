@@ -1,0 +1,4 @@
+(non,single,single)
+(single,non,non)
+(other,single int,other)
+(non,non,single,single)
