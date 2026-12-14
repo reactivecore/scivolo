@@ -391,7 +391,7 @@ i11226a.scala	refused	the typer does not support member of a self type seen from
 i11253.scala	refused	the typer does not support enum extending java.lang.Enum of another type or with type parameters	typer	gap
 i11299.scala	passed			
 i11350.scala	refused	the typer does not support parameter type left open by the expected type	typer	gap
-i11419.scala	passed
+i11419.scala	passed			
 i11430.scala	refused	the typer does not support package used as a value	typer	gap
 i11437.scala	passed			
 i1145.scala	refused	the typer does not support ambiguous reference	typer	gap
@@ -1346,7 +1346,7 @@ i9295a.scala	passed
 i9295b.scala	passed			
 i9295c.scala	passed			
 i9295d.scala	passed			
-i9298.scala	passed
+i9298.scala	passed			
 i9299.scala	missing errors	i9299.scala:1		
 i9299a.scala	passed			
 i9308.scala	passed			
@@ -1376,7 +1376,7 @@ i9562.scala	passed
 i9568.scala	refused	the typer does not support type variable instantiated to a type containing it	typer	gap
 i9735.scala	refused	the typer does not support opaque alias outside its bounds	typer	gap
 i974.scala	passed			
-i9749.scala	passed
+i9749.scala	passed			
 i9790.scala	passed			
 i9803.scala	refused	the typer does not support ambiguous reference	typer	gap
 i9886.scala	passed			
