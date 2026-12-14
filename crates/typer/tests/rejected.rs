@@ -565,6 +565,15 @@ fn skolems_and_pattern_variables_at_any_position_are_approximated() {
     check(&[], &[skolem, dependent, pattern]);
 }
 
+/// A type variable that occurs as a method parameter of a refinement occurs contravariantly and is
+/// maximized.
+#[test]
+fn a_type_variable_in_a_refinement_is_instantiated_by_its_variance() {
+    let maximized = "def con[X](x: X): { def put(y: X): String } = ???
+        def f = { val r = con(1); val s: { def put(y: Any): String } = r; 1 }";
+    check(&[], &[maximized]);
+}
+
 #[test]
 fn local_class_vars_in_the_type_of_a_block() {
     check(
