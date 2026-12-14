@@ -3062,10 +3062,7 @@ fn misplaced_sequence_arguments() {
     let with = |call: &str| format!("{lib}val r = {call}\n");
     let beside = "it is not the only argument to be passed to the corresponding repeated parameter Any*";
     let other = "the corresponding parameter has type Any which is not a repeated parameter type";
-    check(
-        &[(&with("f(1, List(2)*)"), beside), (&with("g(List(2)*)"), other)],
-        &[&with("f(List(2)*)")],
-    );
+    check(&[(&with("f(1, List(2)*)"), beside), (&with("g(List(2)*)"), other)], &[&with("f(List(2)*)")]);
 }
 
 #[test]
