@@ -29,7 +29,7 @@ impl Typer<'_> {
         p: SymbolId,
         tycon: TypeId,
         params: &[SymbolId],
-    ) -> Option<TypeId> {
+    ) -> TypeId {
         self.complete(p);
         let info = self.u.info(p);
         for &q in params {
@@ -38,44 +38,50 @@ impl Typer<'_> {
             }
         }
 
-        let class = self.u.symbol(p).owner?;
+        let Some(class) = self.u.symbol(p).owner else { return info };
         let empty = self.u.intern_type(Type::Bounds(NOTHING, ANY));
-        let args = self.u.intern_types(&vec![empty; params.len()]);
-        let applied = self.u.intern_type(Type::Applied(tycon, args));
+        let applied = self.u.intern_applied(tycon, &vec![empty; params.len()]);
         let seen = self.u.as_seen_from(info, applied, class);
-        match approximate(self.u, seen, Seen { applied, params, p }, 1) {
-            Approx::Exact(t) => Some(t),
-            Approx::Range(..) => None,
-        }
+        approximate(self.u, seen, 1, Seen { applied, params, p }).hi()
     }
 }
 
 /// Maps the parameter references in `t`, at variance `v`, as dotty's `AsSeenFromMap` does with a
 /// prefix that is not stable.
-fn approximate(u: &mut Universe, t: TypeId, seen: Seen<'_>, v: i8) -> Approx {
+fn approximate(u: &mut Universe, t: TypeId, v: i8, seen: Seen<'_>) -> Approx {
     match *u.ty(t) {
         Type::Sym(Some(pre), q) if pre == seen.applied && seen.params.contains(&q) => {
-            if v > 0 || q == seen.p {
-                return Approx::Exact(t);
-            }
-            expand_param(u, q, seen.applied, v)
+            if v > 0 || q == seen.p { Approx::Exact(t) } else { expand_param(u, t, q, seen.applied, v) }
         }
-        _ => approx::map_over(u, t, v, &mut |u, part, v| approximate(u, part, seen, v)),
+        _ => approx::map_over(u, t, v, &mut |u, x, v| approximate(u, x, v, seen)),
     }
 }
 
-/// Approximates the reference `applied#q` at variance `v` (≤ 0) by the bounds of `q` as seen from
-/// `applied`, an alias where dotty's `argDenot` makes one (dotty's `expandParam` and
+/// Approximates the reference `t`, `applied#q`, at variance `v` (≤ 0) by the bounds of `q` as seen
+/// from `applied`, an alias where dotty's `argDenot` makes one (dotty's `expandParam` and
 /// `expandBounds`).
-fn expand_param(u: &mut Universe, q: SymbolId, applied: TypeId, v: i8) -> Approx {
-    let Some(class) = u.symbol(q).owner else { return approx::empty(u, v) };
+fn expand_param(u: &mut Universe, t: TypeId, q: SymbolId, applied: TypeId, v: i8) -> Approx {
+    let Some(class) = u.symbol(q).owner else { return Approx::Exact(t) };
     let info = u.info(q);
     let seen = u.as_seen_from(info, applied, class);
-    let Some((lo, hi)) = u.bounds(seen) else { return Approx::Exact(seen) };
-    let (nothing, any) = (u.defn().nothing, u.defn().any);
-    match u.symbol(q).variance() {
-        1.. if u.class_symbol(lo) == Some(nothing) => Approx::Exact(hi),
-        ..=-1 if u.class_symbol(hi) == Some(any) => Approx::Exact(lo),
-        _ => approx::range(u, Approx::Exact(lo), Approx::Exact(hi), v),
+    let Some((lo, hi)) = u.bounds(seen) else { return Approx::Exact(t) };
+    let (lo, hi) = (applied_to_bounds(u, lo), applied_to_bounds(u, hi));
+    let (b, variance) = (u.defn(), u.symbol(q).variance());
+    if variance > 0 && u.class_symbol(lo) == Some(b.nothing) {
+        return Approx::Exact(hi);
     }
+    if variance < 0 && u.class_symbol(hi) == Some(b.any) {
+        return Approx::Exact(lo);
+    }
+    approx::range(u, Approx::Exact(lo), Approx::Exact(hi), v)
+}
+
+/// Applies bound `t` of a higher-kinded parameter to the bounds of its parameters, as the
+/// intersection with the bounds of a wildcard does: `[X] =>> List[X]` gives `List[?]` (dotty's
+/// `liftIfHK`); `t` if it is no type lambda.
+fn applied_to_bounds(u: &mut Universe, t: TypeId) -> TypeId {
+    let Some(args) = u.lambda(t).map(|l| l.params.iter().map(|&(_, b)| b).collect::<Vec<_>>()) else {
+        return t;
+    };
+    u.wildcard_applied(t, &args).unwrap_or(t)
 }

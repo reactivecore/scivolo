@@ -7,23 +7,9 @@ use super::super::type_ops::TypeOps;
 use super::super::{Refusal, Typer};
 use super::misfits::NOT_FOUND;
 use super::search::{AMBIGUOUS, ImplicitSearch};
-use crate::defn::{MANIFEST, MIRROR, OPT_MANIFEST, TUPLED_FUNCTION, TYPE_TEST, VALUE_OF};
+use crate::defn::MIRROR;
 use crate::tpd::TNodeId;
 use tasty::{Kind, Type, TypeId, TypeVars};
-
-/// The classes whose instances this search does not find as dotty does: context functions and
-/// those dotty synthesizes.
-const UNSEARCHED: [&str; 9] = [
-    "scala.ContextFunction",
-    MIRROR,
-    TYPE_TEST,
-    MANIFEST,
-    OPT_MANIFEST,
-    VALUE_OF,
-    TUPLED_FUNCTION,
-    "scala.Singleton",
-    "scala.Precise",
-];
 
 /// The refusal of `NotGiven` where the library lacks its object.
 const NO_NOT_GIVEN: Refusal = Refusal::gap("NotGiven");
@@ -37,31 +23,44 @@ pub fn not_given_arg(ty: &mut TypeOps<'_>, pt: TypeId) -> Option<TypeId> {
     }
 }
 
-/// Whether `negated`, or a bound of one of its type variables, has a part of an `UNSEARCHED`
-/// class.
-fn mentions_unsearched(t: &mut Typer<'_>, negated: TypeId) -> bool {
-    let mut types = vec![negated];
-    for v in t.open_vars(negated) {
-        let (lo, hi) = t.constraint.bounds(v);
-        types.extend([lo, hi]);
+/// The classes of types this search does not find as dotty does.
+const UNSEARCHED: [&str; 2] = ["scala.ContextFunction", MIRROR];
+
+/// Whether `negated`, or a bound of type variable `negated`, is of an `UNSEARCHED` class, refined
+/// or intersected, as `Mirror { type MirroredType = T }`, to which `Mirror.Of[T]` dealiases.
+fn is_unsearched(t: &mut Typer<'_>, negated: TypeId) -> bool {
+    let types = match t.u.var(negated) {
+        Some(v) => <[TypeId; 2]>::from(t.constraint.bounds(v)).to_vec(),
+        None => vec![negated],
+    };
+    types.into_iter().any(|tpe| has_unsearched_part(t, tpe))
+}
+
+/// Whether `tpe`, the parent of its refinements or a part of the intersection it is, is of an
+/// `UNSEARCHED` class.
+fn has_unsearched_part(t: &mut Typer<'_>, tpe: TypeId) -> bool {
+    let tpe = t.u.dealias(tpe);
+    match *t.u.ty(tpe) {
+        Type::Refined(parent, ..) | Type::Rec(_, parent) | Type::Annotated(parent, _) => {
+            has_unsearched_part(t, parent)
+        }
+        Type::And(a, b) => has_unsearched_part(t, a) || has_unsearched_part(t, b),
+        _ => t.u.class_symbol(tpe).is_some_and(|class| {
+            let name = t.u.full_name(class);
+            UNSEARCHED.iter().any(|u| name.starts_with(u))
+        }),
     }
-    let parts: Vec<TypeId> = types.into_iter().flat_map(|tpe| t.type_parts(tpe)).collect();
-    parts.into_iter().any(|part| {
-        let Some(class) = t.u.class_symbol(part) else { return false };
-        let name = t.u.full_name(class);
-        UNSEARCHED.iter().any(|u| name.starts_with(u))
-    })
 }
 
 impl ImplicitSearch {
     /// Gives `NotGiven.value` if no implicit argument of type `negated` exists or its search is
     /// ambiguous, as dotty's `negateIfNot` negates each failure. Type variables in `negated` are
     /// searched under the constraint as dotty does: `NotGiven.value` if no argument fits any of
-    /// their instances. Refused: an ambiguous search with type variables, and `negated` (or the
-    /// bounds of its type variables) naming a class whose instances dotty synthesizes.
+    /// their instances. Refused: an ambiguous search with type variables, and the `NotGiven` of a
+    /// context function type or a `Mirror`.
     pub fn not_given(&self, t: &mut Typer<'_>, negated: TypeId) -> Result<TNodeId, Refusal> {
-        if mentions_unsearched(t, negated) {
-            return Err(Refusal::gap("NotGiven of a type whose instances the search may miss"));
+        if is_unsearched(t, negated) {
+            return Err(Refusal::gap("NotGiven of a context function or Mirror"));
         }
         let open = !t.types().is_fully_defined(negated);
         match t.implicit_exists(negated, self.at, self.ctx, self.depth + 1) {

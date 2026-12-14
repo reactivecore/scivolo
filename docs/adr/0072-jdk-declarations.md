@@ -18,7 +18,10 @@ JDK's declarations, as whole classes in place of javalib's (`--jdk-tasty libs/jd
 - Loading a file of the library loads its JDK declarations too, if any (`load_jdk_declarations`):
   their classes, objects and type parameters are javalib's symbols; each member they declare
   replaces javalib's members of its name in that class, so a name lists all the JDK's overloads
-  of its class. Constructors, synthetic members and classes javalib lacks are not entered.
+  of its class. The constructors of a class that declares a secondary one replace javalib's; a sole
+  constructor, synthetic members and classes javalib lacks are not entered.
+- An object javalib declares private is public once declared and has the declared members only, as
+  the JDK's statics (`object TreeMap`, so `TreeMap()` is `new TreeMap()`).
 - A declared repeated parameter `T*` is Java varargs, `Array[T] @Repeated`, as is one of a JDK
   jar's (`--jdk-tasty`, e.g. `libs/jdk-stubs.jar`).
 - `libs/jdk-stubs/JdkClasses.scala` holds JDK classes javalib lacks that library sources import
@@ -40,8 +43,9 @@ JDK's declarations, as whole classes in place of javalib's (`--jdk-tasty libs/jd
   merged class or object is public, a merged type parameter takes the declaration's bounds.
 - JDK members read as dotty reads class files. A `static final` field is a declared `val`, so
   stable (`Boolean.TRUE` in a pattern, dotty's `isStableMember`). The parameters of JDK methods are
-  `x$0`, `x$1`, … A wildcard `?` in a JDK member's type is bounded by `<FromJavaObject>`, dotty's
-  alias of `Object` that every type conforms to (`Universe::with_java_wildcards`).
+  `x$0`, `x$1`, …, and one javalib declares without a clause has an empty one.
+  A wildcard `?` in a JDK member's type is bounded by `<FromJavaObject>`, dotty's alias of `Object`
+  that every type conforms to (`Universe::with_java_wildcards`).
 - A declared type parameter is `<: Object` where an array of it erases to `Object[]`
   (`Arrays.copyOf`), else unbounded. The `Object` bound of a Java member's type parameter and an
   `Object` parameter stay `Object` and admit any type in the typer only (`Typer::instantiated`,
@@ -52,7 +56,8 @@ JDK's declarations, as whole classes in place of javalib's (`--jdk-tasty libs/jd
 
 ## Consequences
 - A JDK member typed differently by javalib is fixed by declaring it in `JdkDeclarations.scala`
-  with its overloads (checked with `javap`), then `just jdk-stubs`.
+  with its overloads (checked with `javap`), then `just jdk-stubs`. `crates/tasty/tests/jdk_signatures.rs`
+  compares the methods of public classes with JDK 21's and names those that differ.
 - scivolo-jvm builds both jars (`--tasty-only`): its sources' classes replace those of the embedded
   declarations. `just jdk-stubs-check` compares with dotty's TASTy.
 - The members of `Object` the JDK's interfaces redeclare (`Collection.hashCode`) are declared, so

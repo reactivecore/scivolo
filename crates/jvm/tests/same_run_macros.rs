@@ -381,6 +381,142 @@ object Macros:
     assert!(stderrs[1].0, "{}", stderrs[1].1);
 }
 
+/// Compiles macro file `mac` and then `code`, which calls it and defines `Use`, in `dir` of
+/// `tmp/jvm-test`, against the macro file's output.
+fn compile_against(dir: &str, mac: &str, code: &str) -> (PathBuf, Output) {
+    let dir = root().join("tmp/jvm-test").join(dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("out")).expect("a test directory");
+    let (mac_file, use_file, lib) = (dir.join("Mac.scala"), dir.join("Use.scala"), dir.join("lib"));
+    std::fs::write(&mac_file, mac).expect("Mac.scala");
+    std::fs::write(&use_file, code).expect("Use.scala");
+    let run = compile(&lib, &[mac_file.to_str().expect("a path")]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let cp = ["--cp", lib.to_str().expect("a path")];
+    let run = compile_with(&cp, &dir.join("out"), &[use_file.to_str().expect("a path")]);
+    (dir, run)
+}
+
+/// A local case class in an argument a macro returns or splices keeps its synthetic `equals` and
+/// `hashCode` (#925). dotty compiles the ones without primitive fields to the same output and
+/// refuses the others (`docs/upstream-bugs.md`).
+#[test]
+fn local_case_classes_in_macro_arguments_keep_their_synthetic_members() {
+    let mac = "package pt
+import scala.quoted.*
+object M:
+  inline def id[T](inline body: T): T = ${ idImpl('body) }
+  def idImpl[T: Type](body: Expr[T])(using Quotes): Expr[T] = body
+  inline def wrap[T](inline body: T): T = ${ wrapImpl('body) }
+  def wrapImpl[T: Type](body: Expr[T])(using Quotes): Expr[T] = '{ println(\"in\"); $body }
+";
+    let code = "object Use:
+  def main(args: Array[String]): Unit =
+    println(pt.M.id { case class P(x: Int); P(1) == P(1) })
+    println(pt.M.wrap { case class P(x: Int, d: Double); P(1, 2).hashCode == P(1, 2).hashCode })
+    println(pt.M.id { case class P(s: String); (P(\"a\") == P(\"a\"), P(\"a\") == P(\"b\")) })
+    println(pt.M.id { case class P(s: String)(val i: Int); P(\"a\")(1).copy(\"b\")(2).s })
+    println(pt.M.id { case class G[T](t: T, l: List[T]); G(1, Nil) match { case G(a, b) => (a, b) } })
+";
+    let (dir, run) = compile_against("macro-local-case-classes", mac, code);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "true\nin\ntrue\n(true,false)\nb\n(1,List())\n");
+    }
+}
+
+/// The output of `Use` compiled by `compile_against` into `dir`, `None` without java.
+fn run_use(dir: &Path) -> Option<String> {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: not run");
+        return None;
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{0}/out:{0}/lib:{1}", dir.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Use"]).output().expect("java");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    Some(String::from_utf8_lossy(&run.stdout).into_owned())
+}
+
+/// A macro reads the arguments of the annotation of a type, mapped as the type is, and of one it
+/// made, as with dotty.
+#[test]
+fn macros_read_the_annotation_arguments_of_types() {
+    let mac = "import scala.quoted.*
+class ann(n: Int) extends scala.annotation.StaticAnnotation
+object M:
+  def k(n: Int): Int @ann(n) = n
+  inline def arg[T]: String = ${ argImpl[T] }
+  def argImpl[T: Type](using Quotes): Expr[String] = Expr(read(quotes.reflect.TypeRepr.of[T]))
+  inline def argOf(inline x: Int): String = ${ argOfImpl('x) }
+  def argOfImpl(x: Expr[Int])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    Expr(read(x.asTerm.underlyingArgument.tpe.widenTermRefByName))
+  def read(using q: Quotes)(t: q.reflect.TypeRepr): String =
+    import q.reflect.*
+    t match
+      case AnnotatedType(_, Apply(_, List(Literal(c)))) => c.value.toString
+      case AnnotatedType(_, Apply(_, List(a))) => a.tpe.show
+      case _ => \"none\"
+  inline def made: String = ${ madeImpl }
+  def madeImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    def strip(t: Term): Term = t match
+      case Inlined(_, _, e) => strip(e)
+      case e => e
+    def make(n: Int): TypeRepr =
+      AnnotatedType(TypeRepr.of[Int], Apply(strip('{ new ann(0) }.asTerm).asInstanceOf[Apply].fun, List(Literal(IntConstant(n)))))
+    val (a, b) = (make(7), make(8))
+    Expr(read(a) + read(b) + (a =:= b))
+";
+    let code = "object Use:
+  val y = 1
+  def main(args: Array[String]): Unit =
+    println((M.arg[Int @ann(5)], M.argOf(M.k(y)), M.argOf(M.k(4)), M.made))
+";
+    let (dir, run) = compile_against("macro-annotation-arguments", mac, code);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "(5,Use.y,4,78true)\n");
+    }
+}
+
+/// A value, parameter or class of a quote or an argument used outside the tree that defines it is
+/// dotty's error at the macro call (`Splicer.checkEscapedVariables`).
+#[test]
+fn variables_escaping_their_quote_are_errors() {
+    let mac = "package leak
+import scala.quoted.*
+object L:
+  inline def escape(): Int = ${ escapeImpl }
+  def escapeImpl(using Quotes): Expr[Int] =
+    var out: Expr[Int] = null
+    '{ val x = 1; ${ out = 'x; '{ println(\"a\") } } }
+    '{ println(\"b\"); $out }
+  inline def lambda(): Int = ${ lambdaImpl }
+  def lambdaImpl(using Quotes): Expr[Int] =
+    var out: Expr[Int] = null
+    '{ (y: Int) => ${ out = 'y; 'y } }
+    '{ $out + 1 }
+  inline def last(inline b: Int): Int = ${ lastImpl('b) }
+  def lastImpl(b: Expr[Int])(using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    def go(t: Term): Term = t match
+      case Inlined(_, _, e) => go(e)
+      case Block(_, e) => e
+    go(b.asTerm).asExprOf[Int]
+";
+    let code = "object Use:\n  val a = leak.L.escape()\n  val b = leak.L.lambda()\n  \
+                val c = leak.L.last { class C { def i = 2 }; new C().i }\n";
+    let (_, run) = compile_against("macro-escaped-variables", mac, code);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success(), "{stderr}");
+    for (line, what) in [(2, "value x"), (3, "parameter y"), (4, "class C")] {
+        let msg = format!("a reference to {what} was used outside the scope where it was defined");
+        assert!(stderr.contains(&msg) && stderr.contains(&format!("Use.scala:{line}:")), "{stderr}");
+    }
+}
+
 /// A macro recursing without end in `typeCheckErrors` is refused for its stack overflow, on every
 /// platform, where dotty fails on the stack trace in its message (`tests/neg/stackoverflowmacro`).
 #[test]

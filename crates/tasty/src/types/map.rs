@@ -140,7 +140,8 @@ impl Universe {
     /// the other parts are rebuilt from their mapped children, an application whose constructor
     /// became a type lambda beta-reduced, one whose constructor became `Nothing` `Nothing`, a union
     /// or intersection of one type twice that type mapped, a `classOf[T]` constant whose `T`
-    /// changes `Class[T]` mapped (dotty's `TypeMap` of a class `ConstantType`).
+    /// changes `Class[T]` mapped (dotty's `TypeMap` of a class `ConstantType`), an annotated type
+    /// with the references of its annotation mapped.
     pub fn map_type(&mut self, t: TypeId, f: &mut dyn FnMut(&mut Self, TypeId) -> Option<TypeId>) -> TypeId {
         if let Some(r) = f(self, t) {
             return r;
@@ -208,7 +209,9 @@ impl Universe {
             }
             Type::Annotated(a, _) => {
                 let mapped = m(self, a);
-                return self.derived_annotated(t, mapped);
+                let parts = self.mapped_annotation_parts(t);
+                let parts: Vec<_> = parts.into_iter().map(|p| m(self, p)).collect();
+                return self.with_annotation_parts(t, mapped, &parts);
             }
             Type::Flexible(hi) => {
                 let hi = m(self, hi);

@@ -7,7 +7,7 @@ use super::Typer;
 use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::{NodeId, Span};
-use syntax::names::Name;
+use syntax::names::{FreshCounters, Name};
 use tasty::{NameKind, SymbolId};
 
 /// The `$N$` names met, in order, with their files, and the symbols defined with them.
@@ -39,7 +39,32 @@ impl UniqueOrder {
     }
 }
 
+/// The `$N$` names met and the counters of the other fresh names at one point.
+#[derive(Clone)]
+pub struct NameMark {
+    uniques: UniqueMark,
+    counters: FreshCounters,
+}
+
+impl NameMark {
+    /// Tells whether no name was met or made between `self` and `other`.
+    pub fn is_same(&self, other: &NameMark) -> bool {
+        self.uniques == other.uniques && self.counters.is_copy_of(&other.counters)
+    }
+}
+
 impl Typer<'_> {
+    /// Records the fresh names made so far.
+    pub fn name_mark(&self) -> NameMark {
+        NameMark { uniques: self.syms.uniques.mark(), counters: self.fresh.counters() }
+    }
+
+    /// Takes back the fresh names made since `mark`.
+    pub fn restore_names(&mut self, mark: NameMark) {
+        self.syms.uniques.rollback(mark.uniques);
+        self.fresh.reset_counters(mark.counters);
+    }
+
     /// Makes `under`, separator `sep` and the next number for both in the file of `span`.
     pub fn fresh_name(&mut self, span: Span, under: &str, sep: &'static str) -> Name {
         let file = self.file_of(span);

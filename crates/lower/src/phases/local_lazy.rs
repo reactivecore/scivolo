@@ -5,6 +5,7 @@
 
 use super::casts::class_named;
 use super::lazy_trees::{call, dup, if_, method, method_def, method_symbol, object, val_def};
+use super::lazy_value_classes::Held;
 use super::walk::{children, subtrees};
 use crate::definitions::{symbol, type_ref};
 use crate::symbols::has;
@@ -17,13 +18,11 @@ use tasty::{Erased, Flags, Kind, SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
 /// A local lazy value made methods: its holder's, its `$lzyINIT` method's and its accessor's
-/// definitions, the value, its accessor and its value class, which the accessor returns the
-/// underlying value of.
+/// definitions, the value and its accessor.
 struct Expanded {
     defs: [TNodeId; 3],
     value: SymbolId,
     accessor: SymbolId,
-    class: Option<SymbolId>,
 }
 
 /// A holder: its symbol, its class and the type of its `value`.
@@ -96,16 +95,16 @@ fn expand(l: &mut Lower, stat: TNodeId) -> Result<Expanded> {
     let Tree::ValDef { rhs: Some(rhs), .. } = *l.tpd.tree(stat) else { unreachable!("a lazy value") };
     let owner = l.u.symbol(value).owner.expect("a local value's owner");
     let name = l.u.symbol(value).name.clone();
-    let mut info = l.u.info(value);
-    let boxed = super::lazy_value_classes::underlying(l, info, span)?;
-    let mut rhs = rhs;
-    if let Some((_, v, tpe)) = boxed {
-        rhs = super::lazy_value_classes::unwrapped(l, rhs, v, tpe);
-        info = tpe;
-    }
+    let declared = l.u.info(value);
+    let held = Held::of(l, declared);
+    let (rhs, mut info) = match &held {
+        Some(h) => (h.unwrapped(l, rhs), h.stored),
+        None => (rhs, declared),
+    };
     if l.u.erase(info) == Erased::Unit {
         info = l.u.info(l.defs.boxed_unit_unit);
     }
+    let result = if held.is_some() { declared } else { info };
     let holder = holder(l, owner, &name, info, span)?;
     let new = l.new_(holder.class, Span::NONE);
     let ctor = method(l, holder.class, nme::CONSTRUCTOR, span)?;
@@ -118,7 +117,7 @@ fn expand(l: &mut Lower, stat: TNodeId) -> Result<Expanded> {
     let initialized = holder_call(l, &holder, receiver, "initialized", &[], span)?;
     l.tpd.get_mut(initialized).tpe = Some(l.u.class_ref(tasty::defn::BOOLEAN));
     let init_name = l.fresh_name(owner, &name_kinds::lazy_local_init(&name));
-    let init = method_symbol(l, &init_name, owner, info);
+    let init = method_symbol(l, &init_name, owner, result);
     for s in subtrees(l.tpd, rhs) {
         if let Some(sym) = l.tpd.sym(s).filter(|&sym| l.u.symbol(sym).owner == Some(value)) {
             l.u.set_owner(sym, init);
@@ -136,28 +135,36 @@ fn expand(l: &mut Lower, stat: TNodeId) -> Result<Expanded> {
     let cond = if_(l, initialized, get_value, initialize, holder.value);
     let body = conform(l, cond, &holder, info);
     let synced = l.apply(sync, &[body], info, Span::NONE);
-    let synced = l.positioned(synced);
-    let init_def = method_def(l, init, info, synced);
-    let accessor = method_symbol(l, &name, owner, info);
+    let mut synced = l.positioned(synced);
+    if let Some(h) = &held {
+        synced = h.wrapped(l, synced);
+    }
+    let init_def = method_def(l, init, result, synced);
+    let accessor = method_symbol(l, &name, owner, result);
     l.lazies.local_accessors.insert(accessor);
     l.lazies.locals.extend([(value, accessor), (init, accessor)]);
     if let Some(&at) = l.inlined.at.get(&value) {
         l.inlined.at.extend([(init, at), (accessor, at)]);
     }
     let init_ref = l.ident(init, Span::NONE);
-    let init_call = l.apply(init_ref, &[], info, Span::NONE);
-    let init_call = l.positioned(init_call);
+    let init_call = l.apply(init_ref, &[], result, Span::NONE);
+    let mut init_call = l.positioned(init_call);
+    if let Some(h) = &held {
+        init_call = h.value_of(l, init_call);
+    }
     let (initialized, get_value) = (dup(l, initialized), dup(l, get_value));
     let cond = if_(l, initialized, get_value, init_call, holder.value);
-    let body = conform(l, cond, &holder, info);
-    let accessor_def = method_def(l, accessor, info, body);
+    let mut body = conform(l, cond, &holder, info);
+    if let Some(h) = &held {
+        body = h.wrapped(l, body);
+    }
+    let accessor_def = method_def(l, accessor, result, body);
     l.position_thicket(&[holder_def, init_def, accessor_def]);
     let holder_span = l.tpd.span(holder_def);
     if holder_span.exists() && span.exists() && l.backend != crate::Backend::Js {
         l.tpd.get_mut(holder_def).span = holder_span.with_point(span.point());
     }
-    let class = boxed.map(|(c, _, _)| c);
-    Ok(Expanded { defs: [holder_def, init_def, accessor_def], value, accessor, class })
+    Ok(Expanded { defs: [holder_def, init_def, accessor_def], value, accessor })
 }
 
 /// The holder `name$lzyN` of `owner` for a lazy value of type `info` (dotty's `LazyHolder`).
@@ -219,8 +226,7 @@ pub fn object_call(l: &mut Lower, s: SymbolId, span: Span) -> Option<TNodeId> {
     Some(l.apply(fun, &[], tpe, span))
 }
 
-/// Makes the references to the local lazy value of `e` in `block` calls of its accessor, wrapped
-/// in its value class if any.
+/// Makes the references to the local lazy value of `e` in `block` calls of its accessor.
 fn call_accessor(l: &mut Lower, block: TNodeId, e: &Expanded) {
     let info = l.u.info(e.accessor);
     let info = l.u.result_type(info);
@@ -229,10 +235,6 @@ fn call_accessor(l: &mut Lower, block: TNodeId, e: &Expanded) {
             let span = l.tpd.span(t);
             let fun = l.ident(e.accessor, span);
             let call = l.apply(fun, &[], info, span);
-            let call = match e.class {
-                Some(c) => super::lazy_value_classes::wrapped(l, c, call),
-                None => call,
-            };
             l.copy_node(t, call);
         }
     }

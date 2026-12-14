@@ -94,20 +94,6 @@ impl Typer<'_> {
         formal
     }
 
-    /// The result type of method `f` of method `method` after its arguments were lifted, its
-    /// false dependencies dealiased; `None` if it still refers to a parameter.
-    pub fn lifted_result(&mut self, f: TNodeId, method: Option<SymbolId>) -> Option<TypeId> {
-        let tpe = self.tpd.tpe(f);
-        let info = self.method_info(tpe).unwrap_or(tpe);
-        let Type::Method { binder, params, result, .. } = *self.u.ty(info) else { return None };
-        let params = self.u.params_of(params).to_vec();
-        let result = self.without_false_deps(result, (binder, &params), method);
-        match self.mentions_params(result, binder, method) {
-            true => self.result_of_untold_sets(result, (binder, &params), method),
-            false => Some(result),
-        }
-    }
-
     /// The result type of call `f` of method `method` after it or its arguments were lifted, the
     /// lifted arguments `args` substituted for its parameters (dotty's `safeSubstParams` on the
     /// arguments of `liftArgs`), with what it substituted.
@@ -129,30 +115,6 @@ impl Typer<'_> {
             })
             .collect();
         self.dependent_result(result, (binder, &params), method, &values)
-    }
-
-    /// Result `t` of an application whose arguments are not known per parameter, its references
-    /// to the parameters `params` of binder `binder`, all in capture sets, replaced by skolems of
-    /// the parameters' types, which a pickled set refuses; `None` if `t` refers to them elsewhere.
-    pub fn result_of_untold_sets(
-        &mut self,
-        t: TypeId,
-        (binder, params): (Binder, &[(NameId, TypeId)]),
-        method: Option<SymbolId>,
-    ) -> Option<TypeId> {
-        let names: Vec<NameId> = params.iter().map(|&(n, _)| n).collect();
-        let param = |u: &tasty::Universe, part: TypeId| clause_param(u, part, (binder, &names), method);
-        if self.u.any_part(t, &mut |u, part| param(u, part).is_some()) {
-            return None;
-        }
-        let skolems: Vec<TypeId> = params
-            .iter()
-            .map(|&(_, p)| {
-                let value = self.u.by_name(p).unwrap_or(p);
-                self.u.fresh_skolem(value)
-            })
-            .collect();
-        Some(substituted(self.u, t, &param, &skolems))
     }
 
     /// Result `t` of a method of parameters `params` applied to the typed arguments `args`, if

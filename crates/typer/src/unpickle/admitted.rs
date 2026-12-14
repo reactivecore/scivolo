@@ -59,18 +59,12 @@ fn refusal(u: &mut Universe, t: TypeId, bound: &[(tasty::FileId, NameId)]) -> Op
 }
 
 /// Whether `p.n` names a type parameter of the class of `p`, as dotty's capture conversion
-/// writes the argument of `t: C[?]` (`t.T`).
+/// writes the argument of `t: C[?]` (`t.T`); of an intersection, the class of an operand.
 fn class_type_param(u: &mut Universe, p: TypeId, n: NameId) -> bool {
     let widened = u.widen(p);
-    has_type_param(u, widened, n)
-}
-
-/// Whether the class of `t`, or of a part of intersection `t`, has a type parameter named `n`.
-fn has_type_param(u: &mut Universe, t: TypeId, n: NameId) -> bool {
-    if let Type::And(a, b) = *u.ty(t) {
-        return has_type_param(u, a, n) || has_type_param(u, b, n);
-    }
-    let Some(c) = u.class_symbol(t) else { return false };
     let name = u.name(n).to_owned();
-    u.type_params(c).iter().any(|&tp| u.symbol(tp).name == name)
+    u.operands(widened, false).into_iter().any(|t| {
+        let params = u.class_symbol(t).map(|c| u.type_params(c)).unwrap_or_default();
+        params.iter().any(|&tp| u.symbol(tp).name == name)
+    })
 }

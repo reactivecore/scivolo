@@ -5,8 +5,8 @@
 //! `constrainPatternType` on an `OrType` scrutinee, `necessaryEither`).
 
 use super::super::{Refusal, Typer};
-use crate::constraint::Constraint;
-use tasty::{Type, TypeId, TypeVars, Universe, VarId};
+use super::either::ConstraintMark;
+use tasty::{Type, TypeId};
 
 /// The refusal of a pattern that fails against an operand of a union it might still match.
 const UNION_OPERAND: Refusal = Refusal::gap("pattern against an operand of a union");
@@ -32,34 +32,17 @@ pub fn constrain_pattern(t: &mut Typer, pat: TypeId, sel: TypeId) -> Result<bool
 /// Tells whether one of the pairs of pattern and selector types constrains, keeping the weaker
 /// of two constraints or neither if they are incomparable (dotty's `either`).
 fn constrain_either(t: &mut Typer, l: (TypeId, TypeId), r: (TypeId, TypeId)) -> Result<bool, Refusal> {
-    let mark = t.constraint.mark();
+    let before = ConstraintMark::take(t);
     if !constrain_operand(t, l.0, l.1)? {
-        t.constraint.rollback(mark);
+        before.rollback(t);
         return constrain_operand(t, r.0, r.1);
     }
-    let left = t.constraint.changes_since(mark);
-    let left_bounds = var_bounds(&t.constraint, &left.vars);
-    t.constraint.rollback(mark);
-    if !constrain_operand(t, r.0, r.1)? {
-        t.constraint.rollback(mark);
-        t.constraint.redo(left);
-        return Ok(true);
-    }
-    let right = t.constraint.changes_since(mark);
-    let mut vars = left.vars.clone();
-    vars.extend(right.vars.iter().filter(|v| !left.vars.contains(v)));
-    let right_bounds = var_bounds(&t.constraint, &vars);
-    t.constraint.rollback(mark);
-    let pre_bounds = var_bounds(&t.constraint, &vars);
-    let left_bounds: Vec<(TypeId, TypeId)> = vars
-        .iter()
-        .zip(&pre_bounds)
-        .map(|(v, &pre)| left.vars.iter().position(|w| w == v).map_or(pre, |i| left_bounds[i]))
-        .collect();
-    if subsumes(t.u, &left_bounds, &right_bounds, &pre_bounds) {
-        t.constraint.redo(right);
-    } else if subsumes(t.u, &right_bounds, &left_bounds, &pre_bounds) {
-        t.constraint.redo(left);
+    let left = before.undo(t);
+    if constrain_operand(t, r.0, r.1)? {
+        before.keep_weaker(t, left);
+    } else {
+        before.rollback(t);
+        left.redo(t);
     }
     Ok(true)
 }
@@ -77,26 +60,4 @@ fn constrain_operand(t: &mut Typer, pat: TypeId, sel: TypeId) -> Result<bool, Re
         return Err(UNION_OPERAND);
     }
     Ok(false)
-}
-
-/// Lists the bounds of `vars`, both an instance if a variable has one.
-pub fn var_bounds(constraint: &Constraint, vars: &[VarId]) -> Vec<(TypeId, TypeId)> {
-    vars.iter().map(|&v| constraint.instance(v).map_or_else(|| constraint.bounds(v), |t| (t, t))).collect()
-}
-
-/// Tells whether the bounds `c1` lie within the bounds `c2`: always if `c2` is `pre`, never if only
-/// `c1` is (dotty's `subsumes`).
-pub fn subsumes(
-    u: &mut Universe,
-    c1: &[(TypeId, TypeId)],
-    c2: &[(TypeId, TypeId)],
-    pre: &[(TypeId, TypeId)],
-) -> bool {
-    if c2 == pre {
-        return true;
-    }
-    if c1 == pre {
-        return false;
-    }
-    c1.iter().zip(c2).all(|(&(lo1, hi1), &(lo2, hi2))| u.is_subtype(lo2, lo1) && u.is_subtype(hi1, hi2))
 }

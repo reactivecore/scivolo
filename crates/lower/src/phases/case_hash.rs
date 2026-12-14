@@ -53,7 +53,7 @@ impl Lower<'_> {
             let hash = self.field_hash(a, cc);
             stats.push(self.mix_into(acc, hash, cc.mix));
         }
-        let acc_ref = self.ident(acc, Span::NONE);
+        let acc_ref = self.local_ident(acc, Span::NONE);
         let size = self.int_literal(accessors.len() as i32);
         let finish = self.static_call(cc.finalize_hash, &[acc_ref, size]);
         let block = self.block(&stats, finish, Span::NONE);
@@ -62,8 +62,8 @@ impl Lower<'_> {
 
     /// `acc = mix(acc, hash)` for `mix` the method `Statics.mix`.
     fn mix_into(&mut self, acc: SymbolId, hash: TNodeId, mix: SymbolId) -> TNodeId {
-        let lhs = self.ident(acc, Span::NONE);
-        let current = self.ident(acc, Span::NONE);
+        let lhs = self.local_ident(acc, Span::NONE);
+        let current = self.local_ident(acc, Span::NONE);
         let rhs = self.static_call(mix, &[current, hash]);
         let unit = self.u.class_ref(tasty::defn::UNIT);
         let assign = self.tpd.node(Tree::Assign { lhs, rhs }, Span::NONE, Some(unit), None);

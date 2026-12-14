@@ -51,6 +51,9 @@ impl Typer<'_> {
             }
             return Some(self.structural_method(qual, name, info, span));
         }
+        if self.dynamic.lhs == Some(id) {
+            self.dynamic.lhs_qual = Some(qual);
+        }
         let tpe = self.u.intern_type(Type::TermRef(pre, n));
         let selectable = match self.selectable_qual(qual, ctx) {
             Ok(q) => q,

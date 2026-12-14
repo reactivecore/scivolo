@@ -20,6 +20,7 @@ impl Inlining<'_> {
         let Some(closure) = self.runtime_call(t, "splice") else { return Ok(None) };
         let span = self.tpd.span(t);
         let mut call = self.macro_call(closure, owner, span)?;
+        let fresh = self.u.next_symbol();
         let expanded = match self.run_macro(&mut call)? {
             Ok(mut expanded) => {
                 self.report(std::mem::take(&mut expanded.warnings));
@@ -50,12 +51,13 @@ impl Inlining<'_> {
                 return Ok(Some(self.stopped_splice(t)));
             }
         };
-        let [tree] = self.quoted_trees(&expanded, &MacroArg::exprs(&call.args))?[..] else {
+        let args = MacroArg::exprs(&call.args);
+        let [tree] = self.quoted_trees(&expanded, &args)?[..] else {
             return Err((span, "a splice returning other than one expression").into());
         };
         let tree = self.separate_repeated_definitions(tree, owner)?;
         self.check_macro_tree(tree, owner, None)?;
-        if self.reports_named_closure(tree) {
+        if self.reports_escaped_variables(tree, &args, fresh) || self.reports_named_closure(tree) {
             return Ok(Some(t));
         }
         let made_in_call = self.tpd.respan_macro_result(tree, span);

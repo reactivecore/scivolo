@@ -27,10 +27,7 @@ impl TypeOps<'_> {
 
     /// Whether `a <: b` without constraining type variables.
     pub fn frozen_conforms(&mut self, a: TypeId, b: TypeId) -> bool {
-        let before = self.constraint.attempt();
-        let result = self.conforms(a, b);
-        self.constraint.abandon(before);
-        result
+        self.unconstrained(|t| t.conforms(a, b))
     }
 
     /// `t` with instantiated type variables replaced by their instances, normalized.

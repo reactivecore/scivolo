@@ -36,6 +36,7 @@ pub fn poly_instance(t: &mut Typer, info: TypeId, owner: SymbolId, rigid: bool) 
     }
     for (&(_, bounds), &a) in params.iter().zip(&args) {
         let bounds = t.instantiate_poly(bounds, binder, &names, &args, Some(owner));
+        let bounds = t.java_param_bounds(owner, bounds);
         if let Some(s) = t.u.sym_of(a) {
             t.u.set_info(s, bounds);
         } else if let Some((lo, hi)) = lambda_bounds(t, bounds) {

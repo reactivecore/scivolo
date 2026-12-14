@@ -161,11 +161,8 @@ pub fn compare_owner(t: &mut Typer<'_>, x: Option<SymbolId>, y: Option<SymbolId>
 /// object's prefix counting as its parents (dotty's `comparePrefixes`).
 fn compare_prefixes(ty: &mut TypeOps<'_>, a: Candidate, b: Candidate) -> i32 {
     let (pa, pb) = (widened_prefix(ty.u, a.prefix), widened_prefix(ty.u, b.prefix));
-    let before = ty.constraint.attempt();
-    let wins_a = relaxed_conforms(ty, pa, pb);
-    ty.constraint.abandon(before);
-    let wins_b = relaxed_conforms(ty, pb, pa);
-    ty.constraint.abandon(before);
+    let wins_a = ty.unconstrained(|ty| relaxed_conforms(ty, pa, pb));
+    let wins_b = ty.unconstrained(|ty| relaxed_conforms(ty, pb, pa));
     i32::from(wins_a) - i32::from(wins_b)
 }
 

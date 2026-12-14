@@ -110,8 +110,8 @@ impl SemanticTypes<'_> {
             Type::Annotated(..) => self.annotated(t),
             Type::ByName(result) => self.wrap(field::BY_NAME, result),
             Type::Applied(tycon, args) => self.applied(tycon, self.u.types_of(args).to_vec()),
-            Type::And(..) => self.flattened(t, field::INTERSECTION, |ty| matches!(ty, Type::And(..))),
-            Type::Or(..) => self.flattened(t, field::UNION, |ty| matches!(ty, Type::Or(..))),
+            Type::And(..) => self.flattened(t, field::INTERSECTION, false),
+            Type::Or(..) => self.flattened(t, field::UNION, true),
             Type::Match { scrutinee, cases, .. } => {
                 self.match_type(scrutinee, self.u.types_of(cases).to_vec())
             }
@@ -178,19 +178,10 @@ impl SemanticTypes<'_> {
         Ok(out)
     }
 
-    /// Translates the intersection or union `t` into case `case` of its operands, flattened
-    /// through the nodes `nested` tells.
-    fn flattened(&mut self, t: TypeId, case: u32, nested: fn(&Type) -> bool) -> Translated {
-        let mut operands = Vec::new();
-        let mut todo = vec![t];
-        while let Some(t) = todo.pop() {
-            match *self.u.ty(t) {
-                Type::And(a, b) | Type::Or(a, b, _) if nested(self.u.ty(t)) => todo.extend([b, a]),
-                _ => operands.push(t),
-            }
-        }
+    /// Translates the union (`or`) or intersection `t` into case `case` of its operands.
+    fn flattened(&mut self, t: TypeId, case: u32, or: bool) -> Translated {
         let mut body = Message::default();
-        self.all(&operands)?.iter().for_each(|o| body.message(field::FIRST, o));
+        self.all(&self.u.operands(t, or))?.iter().for_each(|o| body.message(field::FIRST, o));
         Ok(Some(case_of(case, &body)))
     }
 

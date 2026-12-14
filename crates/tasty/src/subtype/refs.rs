@@ -145,6 +145,17 @@ impl Cmp<'_> {
         path(self, p1) && path(self, p2) && self.sub_prefix(p1, p2)
     }
 
+    /// Whether `t1` and `t2` name the same type member that only refinements of their prefixes
+    /// declare, as `t.G` of `t: { type G[+X] }`.
+    pub fn same_refined_member(&mut self, t1: TypeId, t2: TypeId) -> bool {
+        match (*self.u.ty(t1), *self.u.ty(t2)) {
+            (Type::TypeRef(p1, n1), Type::TypeRef(p2, n2)) => {
+                n1 == n2 && (p1 == p2 || self.sub_path_both(Some(p1), Some(p2)))
+            }
+            _ => false,
+        }
+    }
+
     /// Whether prefix `p1` of a reference relates to prefix `p2` of the same symbol's
     /// reference (dotty's `isSubPrefix`): static paths to the same symbol, a package and its
     /// package object, `this` of classes deriving from each other, or `p1 <: p2`; a missing

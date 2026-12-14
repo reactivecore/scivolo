@@ -143,9 +143,10 @@ impl Typer<'_> {
             && self.feature_enabled(Features::MULTI_SPREADS, "experimental.multiSpreads", ctx);
         let spread_at = |t: &Self, i: usize, a: NodeId| spreads && i >= params.len() && t.is_sequence_arg(a);
         let misplaced = (arg_ids.iter().enumerate())
-            .any(|(i, &a)| self.is_sequence_arg(a) && Some(a) != seq_arg && !spread_at(self, i, a));
-        if misplaced {
-            return self.unsupported(id, "sequence argument");
+            .position(|(i, &a)| self.is_sequence_arg(a) && Some(a) != seq_arg && !spread_at(self, i, a));
+        if let Some(i) = misplaced {
+            let formal = all_params.get(i).or(all_params.last()).filter(|_| aligned.is_none());
+            return self.misplaced_sequence_arg((id, arg_ids[i]), formal.map(|&(_, p)| p));
         }
         if super::wildcard_members::is_bounds_like(self.u, result) {
             return self.unsupported(id, "result type of a wildcard argument");
@@ -209,7 +210,8 @@ impl Typer<'_> {
                 .dependent_result(result, (binder, &params), meth, &typed_args)
                 .filter(|_| plain)
                 .or_else(|| {
-                    let untold = self.result_of_untold_sets(result, (binder, &params), meth)?;
+                    let known = if aligned.is_none() { &typed_args[..] } else { &[] };
+                    let untold = self.result_of_untold_sets(result, (binder, &all_params), meth, known)?;
                     Some((untold, Vec::new()))
                 }),
             false => Some((result, Vec::new())),

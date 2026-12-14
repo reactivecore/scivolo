@@ -36,9 +36,9 @@ impl Typer<'_> {
     /// `MethodDoesNotTakeParameters` for the application of `fun`, typed as `f`, as `box(1)` of
     /// `val box: Box`, `O()` of an object `O` or `g(1)(2)` of `def g(x: Int): Int`. `None` where
     /// an extension method or a view may give the qualifier another member of the name, as
-    /// `extension (c: C) def n(i: Int)` for `c.n(1)`, for a transparent inline method, whose
-    /// expansion may take the arguments, and for a type that is no class type, whose members the
-    /// typer may not find, as `{ def apply(x: Int): Int }`.
+    /// `extension (c: C) def n(i: Int)` for `c.n(1)`, for a transparent inline macro that does not
+    /// run, whose expansion may take the arguments, and for a type that is no class type, whose
+    /// members the typer may not find, as `{ def apply(x: Int): Int }`.
     fn does_not_take_parameters(&mut self, fun: NodeId, f: TNodeId, ctx: Ctx) -> Option<TNodeId> {
         let tpe = self.tpd.tpe(f);
         let tpe = self.zonk(tpe);
@@ -56,7 +56,8 @@ impl Typer<'_> {
         let sym = self.tpd.sym(self.tpd.meth_part(typed));
         if let Some(s) = sym {
             let source = self.syms.flags.get(&s).copied().unwrap_or_default();
-            if self.u.symbol(s).flags.has(TRANSPARENT) || source.is(f::TRANSPARENT) {
+            let transparent = self.u.symbol(s).flags.has(TRANSPARENT) || source.is(f::TRANSPARENT);
+            if transparent && !self.is_transparent_inline(s) {
                 return None;
             }
         }

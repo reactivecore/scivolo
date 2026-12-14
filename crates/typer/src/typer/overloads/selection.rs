@@ -101,23 +101,22 @@ fn has_term_member(
     applied: Applied,
     ctx: Ctx,
 ) -> Result<bool, Refusal> {
-    let before = t.constraint.attempt();
-    let found = normalized(t, tp, alt, Pt::Any).map(|norm| {
+    t.unconstrained(|t| {
+        let norm = normalized(t, tp, alt, Pt::Any)?;
         let norm = t.zonk(norm);
         if has_unknown_members(t, norm) {
-            return Some(true);
+            return Ok(true);
         }
         let members: Vec<SymbolId> =
             t.type_members(norm, text).into_iter().filter(|&m| !t.u.is_type_symbol(m)).collect();
-        match applied {
+        let applies = match applied {
             None => Some(!members.is_empty()),
             Some(args) => members.iter().try_fold(false, |any, &m| {
                 Some(any | applicable_to_proto(t, m, Some(norm), args, true, ArgMatch::Compatible, ctx)?)
             }),
-        }
-    });
-    t.constraint.abandon(before);
-    found?.ok_or(UNDECIDED)
+        };
+        applies.ok_or(UNDECIDED)
+    })
 }
 
 /// Checks whether the members of `tp` are not known yet: of `Nothing`, a wildcard, or a type

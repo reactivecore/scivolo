@@ -13,6 +13,27 @@ use syntax::config::SourceVersion;
 use tasty::{NOTHING, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
+    /// Reports sequence argument `a` of call `id` that is not the only argument of a repeated
+    /// parameter, as of `f(1, xs*)` for `def f(xs: Any*)` or `g(xs*)` for `def g(x: Any)`, whose
+    /// parameter has type `formal`; refuses the call if that is not known (dotty's `matchArgs`).
+    pub fn misplaced_sequence_arg(&mut self, (id, a): (NodeId, NodeId), formal: Option<TypeId>) -> TNodeId {
+        let Some(formal) = formal else { return self.unsupported(id, "sequence argument") };
+        let formal = self.zonk(formal);
+        let reason = match self.repeated_param_elem(formal) {
+            Some(elem) => format!(
+                "it is not the only argument to be passed to the corresponding repeated parameter {}*",
+                self.u.show_user(elem)
+            ),
+            None => format!(
+                "the corresponding parameter has type {} which is not a repeated parameter type",
+                self.u.show_user(formal)
+            ),
+        };
+        let at = self.ast.span(a);
+        self.error_at(at, format!("Sequence argument type annotation `*` cannot be used here:\n{reason}"));
+        self.error_tree(self.ast.span(id))
+    }
+
     /// `sequence_arg` of `a`, or `pre` if overload resolution typed it with elements of `elem`.
     pub fn pretyped_sequence_arg(
         &mut self,

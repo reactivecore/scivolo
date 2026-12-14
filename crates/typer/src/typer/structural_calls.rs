@@ -73,7 +73,7 @@ impl Typer<'_> {
         let (fun, literal) = self.structural_fun(selectable, nme::APPLY_DYNAMIC, &text, self.tpd.span(f));
         let first: Vec<NodeId> = std::iter::once(literal).chain(class_ofs).collect();
         let (inner, _) = self.applied(fun, &first);
-        let spliced: Vec<NodeId> = args.into_iter().map(|a| self.spliced(a)).collect();
+        let spliced: Vec<NodeId> = args.into_iter().map(|a| self.structural_arg(a)).collect();
         let (outer, _) = self.applied(inner, &spliced);
         let call = self.typed(outer, Pt::Any, ctx);
         if with_classes {
@@ -83,8 +83,8 @@ impl Typer<'_> {
     }
 
     /// Flattens the parameter types of all clauses of structural method `name` of type `method`
-    /// called at `span`; an error tree if a parameter is repeated, or if a parameter or, with
-    /// `result`, the result refers to a parameter, as `def get(x: String): x.type`, but not
+    /// called at `span`; an error tree if a parameter or, with `result`, the result refers to a
+    /// parameter, as `def get(x: String): x.type`, but not
     /// through an alias, as `def get(y: C): y.S` of `class C { type S = String }` (dotty's
     /// `isDependentMethod`).
     pub fn structural_params(
@@ -100,9 +100,6 @@ impl Typer<'_> {
         {
             clauses.push((binder, ps.clone()));
             for &(_, p) in &ps {
-                if self.repeated_elem(p).is_some() {
-                    return Err(self.unsupported_tree(span, "structural method of repeated parameters"));
-                }
                 let Some(p) = self.without_deps(p, &clauses, ctx) else {
                     return Err(self.dependent_structural(name, span));
                 };

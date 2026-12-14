@@ -133,20 +133,27 @@ impl Host {
         self.reflect().term_ref(qual, &name)
     }
 
-    /// The annotation of annotated type `t` as a `new` of its type.
+    /// The annotation tree of annotated type `t`, `new ann(5)` of `Int @ann(5)`, with the references
+    /// in its arguments mapped as in `t`; a `new` of its type alone if `t` was made without a tree
+    /// or its library's tree is not read.
     pub fn annotation(&mut self, t: TypeId) -> Fallible<TNodeId> {
         let Some((_, annot)) = self.u.annotated(t) else {
             return unsupported("AnnotatedType.annotation of another type");
         };
+        if let Some(held) = self.u.types().held_annotation(t) {
+            typer::unpickle::read_annotation(&mut self.u, &mut self.tpd, &mut self.names, held);
+            if let Some(Ok(tree)) = self.tpd.held_annotation(&self.u, held) {
+                return Ok(tree);
+            }
+        }
         let span = self.expansion;
         let tpt = self.tpd.node(T::TypeTree { inferred: false }, span, Some(annot), None);
         Ok(self.tpd.node(T::New { tpt }, span, Some(annot), None))
     }
 
-    /// `underlying` annotated with the class type of annotation `annot`.
+    /// Returns `underlying` annotated with annotation tree `annot`.
     pub fn annotated_type(&mut self, underlying: TypeId, annot: TNodeId) -> TypeId {
-        let annot = self.tpd.tpe(annot);
-        self.u.intern_type(Type::Annotated(underlying, annot))
+        self.tpd.annotated_by_made(&mut self.u, underlying, annot)
     }
 
     pub fn symbol_ref(&mut self, s: SymbolId) -> TypeId {

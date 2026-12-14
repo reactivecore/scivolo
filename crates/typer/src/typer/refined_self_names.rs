@@ -45,6 +45,9 @@ impl Typer<'_> {
         let qualifier = self.spliced(this);
         let select = self.ast.node(Tree::Select { qualifier, name });
         self.ast.with_span(select, span);
+        if self.dynamic.lhs == Some(id) {
+            self.dynamic.lhs = Some(select);
+        }
         self.typed(select, pt, ctx)
     }
 
