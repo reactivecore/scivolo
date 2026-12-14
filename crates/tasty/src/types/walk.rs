@@ -113,6 +113,20 @@ impl Universe {
         });
     }
 
+    /// The operands of the top-level unions (`or`) or intersections of `t`, from left to right: `A`,
+    /// `B` and `C` of `A & (B & C)`; `t` alone if it is none (dotty's `orFactors`, `andFactors`).
+    pub fn operands(&self, t: TypeId, or: bool) -> Vec<TypeId> {
+        let (mut out, mut todo) = (Vec::new(), vec![t]);
+        while let Some(t) = todo.pop() {
+            match *self.ty(t) {
+                Type::Or(a, b, _) if or => todo.extend([b, a]),
+                Type::And(a, b) if !or => todo.extend([b, a]),
+                _ => out.push(t),
+            }
+        }
+        out
+    }
+
     /// Determines whether `t` mentions a type variable.
     pub fn has_var(&self, t: TypeId) -> bool {
         self.any_part(t, &mut |u, x| u.var(x).is_some())
