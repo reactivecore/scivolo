@@ -7,7 +7,7 @@
 use crate::ctx::Ctx;
 use crate::tpd::Tree as T;
 use crate::typer::implicits::Goal;
-use crate::typer::{Refusal, Typer, trial::Trial};
+use crate::typer::{Refusal, Typer, state::TyperMark};
 use tasty::{MAX_IMPLEMENTED_ARITY, TypeId};
 
 /// Checks whether an argument of type `arg` fits a parameter of type `param` in `ctx`, through
@@ -82,12 +82,11 @@ fn view_exists(t: &mut Typer, arg: TypeId, param: TypeId, ctx: Ctx) -> Option<bo
         return Some(true);
     }
 
-    let (before, trial) = (t.constraint.attempt(), Trial::start(t));
+    let before = TyperMark::trial(t);
     let dummy = t.tpd.node(T::TypeTree { inferred: true }, syntax::ast::Span::NONE, Some(arg), None);
     let found = t.converted(dummy, Goal::Conform(param), ctx);
-    let clean = !trial.failed(t);
-    t.constraint.abandon(before);
-    trial.rollback(t);
+    let clean = !before.reports.failed(t);
+    before.abandon(t);
     match found {
         Ok(found) if clean => Some(found.is_some()),
         _ => None,

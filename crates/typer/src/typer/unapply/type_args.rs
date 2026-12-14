@@ -16,15 +16,13 @@ impl UnapplyPattern {
     pub fn unapply_type_args(&self, t: &mut Typer<'_>, fun: NodeId) -> Option<(NodeId, List)> {
         let Tree::TypeApply { fun: qual, args } = *t.ast.tree(fun) else { return None };
         let n = t.ast.items(args).len();
-        let reported = t.diags.items.len();
-        let (found, clean, _) = t.speculatively(|t| {
+        let tried = t.explored(|t| {
             let (unapp, _) = self.unapply_fun(t, qual).ok()?;
             let tpe = t.tpd.tpe(unapp);
             let info = t.method_info(tpe).unwrap_or(tpe);
             Some(t.u.poly(info).is_some_and(|p| p.params.len() == n))
         });
-        t.retract_diags(reported);
-        (clean && found == Some(true)).then_some((qual, args))
+        (tried.clean && tried.result == Some(true)).then_some((qual, args))
     }
 
     /// Applies extractor method `unapp` to type arguments `args` of type application `id`, at

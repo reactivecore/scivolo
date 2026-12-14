@@ -96,10 +96,7 @@ impl Typer<'_> {
         }
         let tpe = self.u.by_name(tpe).unwrap_or(tpe);
         let pt = self.result_pt(self.tpd.get(tree).sym, tpe, pt);
-        let mark = self.constraint.mark();
-        if !self.conforms(tpe, pt) {
-            self.constraint.rollback(mark);
-        }
+        self.conforms_or_undo(tpe, pt);
     }
 }
 

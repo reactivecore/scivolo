@@ -20,10 +20,7 @@ pub fn is_as_good(
     b: (Candidate, TypeId),
     (scheme, ctx): (Scheme, Ctx),
 ) -> Option<bool> {
-    let before = t.constraint.attempt();
-    let result = as_good_in(t, a, b, (scheme, ctx));
-    t.constraint.abandon(before);
-    result
+    t.unconstrained(|t| as_good_in(t, a, b, (scheme, ctx)))
 }
 
 fn as_good_in(

@@ -103,8 +103,8 @@ fn has_term_member(
     applied: Applied,
     ctx: Ctx,
 ) -> Result<bool, Refusal> {
-    let before = t.constraint.attempt();
-    let found = normalized(t, tp, alt, Pt::Any).map(|norm| {
+    t.unconstrained(|t| {
+        let norm = normalized(t, tp, alt, Pt::Any)?;
         let norm = t.zonk(norm);
         let members: Vec<SymbolId> =
             t.type_members(norm, text).into_iter().filter(|&m| !t.u.is_type_symbol(m)).collect();
@@ -115,14 +115,8 @@ fn has_term_member(
                 Some(any | applicable_to_proto(t, m, Some(norm), args, true, ArgMatch::Compatible, ctx)?)
             }),
         };
-        (unknown, applies)
-    });
-    t.constraint.abandon(before);
-    match found? {
-        (true, _) => Err(UNDETERMINED),
-        (false, None) => Err(UNDECIDED),
-        (false, Some(found)) => Ok(found),
-    }
+        if unknown { Err(UNDETERMINED) } else { applies.ok_or(UNDECIDED) }
+    })
 }
 
 /// Checks whether `Any`, `AnyRef` or `Object` declares a term named `text`.
