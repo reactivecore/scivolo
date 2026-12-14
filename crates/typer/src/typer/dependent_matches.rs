@@ -3,16 +3,25 @@
 //! Matches typed against a match type of the same shape (dotty's `isMatchTypeShaped`,
 //! `typedDependentMatchFinish`, `instantiateMatchTypeProto`).
 
+use super::trial::Trial;
 use super::{Pt, Typer};
+use crate::ctx::{Ctx, Level, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, Tree};
 use tasty::{ANY, NameId, Type, TypeId};
 
 impl Typer<'_> {
-    /// The cases of match type `pt` if a match on `sel` with cases `cases` has its shape: as many
-    /// cases, no guards, typed or wildcard patterns, the selector within the scrutinee.
-    pub fn dependent_match_cases(&mut self, pt: Pt, sel: TNodeId, cases: &[NodeId]) -> Option<Vec<TypeId>> {
+    /// The cases of match type `pt` if a match in `ctx` on `sel`, its type widened to `selector`,
+    /// with cases `cases` has its shape: as many cases, no guards, typed or wildcard patterns of
+    /// the types of its patterns in the same order, the selector within the scrutinee.
+    pub fn dependent_match_cases(
+        &mut self,
+        pt: Pt,
+        (sel, selector): (TNodeId, TypeId),
+        cases: &[NodeId],
+        ctx: Ctx,
+    ) -> Option<Vec<TypeId>> {
         let Pt::Type(pt) = pt else { return None };
         let m = self.u.underlying_match(pt)?;
         let Type::Match { scrutinee, cases: case_types, .. } = *self.u.ty(m) else {
@@ -23,7 +32,32 @@ impl Typer<'_> {
             return None;
         }
         let sel_tpe = self.tpd.tpe(sel);
-        self.u.is_subtype(sel_tpe, scrutinee).then_some(case_types)
+        let shaped = self.u.is_subtype(sel_tpe, scrutinee)
+            && cases.iter().zip(&case_types).all(|(&c, &case)| self.has_case_pattern(c, case, selector, ctx));
+        shaped.then_some(case_types)
+    }
+
+    /// Whether the pattern of case `c` of a match in `ctx` on a value of type `selector`, typed on
+    /// trial, has the type of the pattern of match type case `case`, as `_: (h *: t)` of
+    /// `case h *: t => …`; also if the pattern is tested by a given.
+    fn has_case_pattern(&mut self, c: NodeId, case: TypeId, selector: TypeId, ctx: Ctx) -> bool {
+        let Tree::CaseDef { pat, .. } = *self.ast.tree(c) else { return false };
+        let (trial, before) = (Trial::start(self), self.constraint.attempt());
+        let same = self.in_gadt_case(|t| {
+            let level = t.levels.push(Some(ctx.level), Level::Scope(Vec::new()));
+            t.gadt.case_level(t.u, level);
+            let pat_ctx = Ctx { level, mode: ctx.mode.with(Mode::PATTERN), ..ctx };
+            let pat = t.typed(pat, Pt::Type(selector), pat_ctx);
+            let unbound = match *t.tpd.tree(pat) {
+                T::Bind { body, .. } => body,
+                _ => pat,
+            };
+            !matches!(t.tpd.tree(unbound), T::Typed { .. } | T::Ident { .. })
+                || t.dependent_case_body_pt(pat, case).is_some()
+        });
+        self.constraint.abandon(before);
+        trial.rollback(self);
+        same
     }
 
     /// Whether case `c` has no guard and a pattern `x: T`, `x @ (_: T)` or `_`.
