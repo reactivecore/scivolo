@@ -67,9 +67,29 @@ void scivolo_aot_start_gc(void) {
     scivolo_aot_stack_init(low, high);
 }
 
-// `bytes` zeroed bytes for a stackalloc of a dynamic count.
-// Temporary until #115 (stackalloc shadow stack): never freed, not scanned by the collector.
-void *scivolo_aot_stackalloc(int64_t bytes) { return calloc(1, bytes > 0 ? bytes : 1); }
+// Where an array keeps its length, its stride and its elements (vm::ARRAY_LENGTH,
+// vm::ARRAY_STRIDE, vm::ARRAY_HEADER).
+#define ARRAY_LENGTH 8
+#define ARRAY_STRIDE 12
+#define ARRAY_HEADER 16
+
+// Zeroed memory for a stackalloc of `count` values of `size` bytes, in a new conservatively scanned
+// array of class `blob` (BlobArray) whose address goes to `*slot`. The array is one byte longer, so
+// that a pointer to the end of the memory is one into the array. Stops the program when an array
+// cannot be that long.
+void *scivolo_aot_stackalloc(void **slot, void *blob, uint64_t count, uint64_t size) {
+    uint64_t bytes;
+    if (__builtin_mul_overflow(count, size, &bytes) || bytes >= INT32_MAX) {
+        fprintf(stderr, "scivolo-aot: a stackalloc of %llu values of %llu bytes is too large\n",
+                (unsigned long long)count, (unsigned long long)size);
+        stop();
+    }
+    int32_t length = (int32_t)bytes + 1;
+    char *array = scalanative_GC_alloc_array(blob, length, 1);
+    *(int32_t *)(array + ARRAY_STRIDE) = -length;
+    *slot = array;
+    return array + ARRAY_HEADER;
+}
 
 // A zeroed object of `size` bytes with metadata `info`.
 void *scivolo_aot_alloc(void *info, int64_t size) { return scalanative_GC_alloc(info, size); }
@@ -109,10 +129,6 @@ void scivolo_aot_missing(const char *what) {
 
 // `Array[Class]` of every class of the program.
 extern char scivolo_aot_classes[];
-
-// Where an array keeps its length and its elements (vm::ARRAY_LENGTH, vm::ARRAY_HEADER).
-#define ARRAY_LENGTH 8
-#define ARRAY_HEADER 16
 
 // The bounds of the pointers to every class's metadata, which `Class.forName` searches.
 void *scalanative_static_classlist_section(void) {

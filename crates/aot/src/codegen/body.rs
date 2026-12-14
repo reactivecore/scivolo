@@ -1,6 +1,7 @@
 //! Blocks, values and control flow of one function body.
 
 use super::Decls;
+use super::stackalloc;
 use crate::R;
 use crate::reach::Reach;
 use cranelift_codegen::ir::{Block, BlockArg, InstBuilder, SourceLoc, TrapCode, Value, types};
@@ -39,6 +40,8 @@ pub struct FnBuilder<'a, 'w> {
     pub ret_ty: Option<nir::TypeId>,
     /// Whether the first parameter is `this`, which is never null.
     pub has_this: bool,
+    /// The sizes of the `stackalloc`s that are slots of the frame.
+    pub stackalloc_slots: HashMap<u64, u32>,
 }
 
 impl<'a, 'w> FnBuilder<'a, 'w> {
@@ -66,6 +69,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
             param_types: HashMap::new(),
             ret_ty: None,
             has_this: false,
+            stackalloc_slots: HashMap::new(),
         }
     }
 
@@ -87,6 +91,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
             self.blocks.insert(l.0, block);
             self.param_types.insert(l.0, params.iter().map(|p| p.ty).collect());
         }
+        self.stackalloc_slots = stackalloc::slots(&self.reach.world.pool, body);
         let reachable = super::blocks::reachable(self.reach.world, &mut self.decls.linktime, body)?;
         let (mut open, mut check) = (false, self.decls.stack_checks && super::stack_check::calls(body));
         for (n, inst) in body.insts.iter().enumerate() {
