@@ -1,6 +1,9 @@
 use crate::typer::Refusal;
 use syntax::ast::Span;
 
+/// The refusal of an expansion dotty reports several errors of.
+pub const SECOND_ERROR: Refusal = Refusal::dotty_error("a second error in one inline expansion");
+
 /// Where and why a unit's inlining is outside the subset.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unsupported {
