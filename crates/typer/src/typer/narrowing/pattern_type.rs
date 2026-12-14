@@ -5,8 +5,8 @@
 //! constraint among them (dotty's `constrainPatternType` in `Mode.GadtConstraintInference`).
 
 use super::super::Typer;
-use super::either::either;
-use tasty::{SymbolId, Type, TypeId, TypeVars};
+use super::either::{ConstraintMark, either};
+use tasty::{SymbolId, Type, TypeId};
 
 /// Constrains type variables and narrows the GADT constraint by what pattern type `pat`
 /// matching a selector of type `scrut` implies: unions by either operand keeping only what both
@@ -107,7 +107,7 @@ fn constrain_simple(t: &mut Typer, pat: TypeId, scrut: TypeId, (p, s): (SymbolId
     };
     let invariant = t.gadt.force_invariant_refinement || refinement_is_invariant(t, pat);
     let params = t.u.type_params(base);
-    let (mark, gadt_mark) = (t.constraint.mark(), t.u.gadt().mark());
+    let before = ConstraintMark::take(t);
     let ok = params.iter().zip(args_s.iter().zip(&args_p)).all(|(&param, (&arg_s, &arg_p))| {
         let variance = t.u.symbol(param).variance();
         let same_class = p == s && t.u.sym_of(arg_p).is_some_and(|b| t.u.is_pattern_bound(b));
@@ -118,8 +118,7 @@ fn constrain_simple(t: &mut Typer, pat: TypeId, scrut: TypeId, (p, s): (SymbolId
         (variance >= 1 || is_sub(t, lo_s, hi_p)) && (variance <= -1 || is_sub(t, lo_p, hi_s))
     });
     if !ok {
-        t.constraint.rollback(mark);
-        t.u.gadt_mut().rollback(gadt_mark);
+        before.rollback(t);
     }
     ok
 }
