@@ -27,6 +27,19 @@ const TYPES_DIFFER: [&str; 14] = [
     "java.util.Properties.replaceAll",
 ];
 
+/// The members the JDK's declarations replace in `Comparator` stay at the place of javalib's, so
+/// that a class gets its forwarders in the order dotty gives them.
+#[test]
+fn replaced_members_keep_their_place() {
+    let Some(mut u) = with_javalib() else { return };
+    let comparator = class(&mut u, "java.util", "Comparator");
+    let defs = u.symbol(comparator).decls.iter().filter(|&&d| u.symbol(d).kind == Kind::Def);
+    let names: Vec<&str> =
+        defs.map(|&d| u.symbol(d).name.as_str()).filter(|n| n.starts_with("thenComparing")).collect();
+    let expected = ["thenComparing", "thenComparing", "thenComparing", "thenComparingInt"];
+    assert_eq!(names[..4], expected);
+}
+
 /// Each method without a JDK of a class public in JDK 21 has the type of the JDK's method of its
 /// erasure, spelling aside: `Stream.of[T](values: T*)`, `new ArrayList[E](c: Collection[? <: E])`.
 #[test]

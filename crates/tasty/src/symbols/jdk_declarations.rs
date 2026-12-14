@@ -3,10 +3,9 @@
 
 use super::entries::Entry;
 use super::{FileId, Kind, Symbol, SymbolId, Universe};
-use crate::tags::{BYTEconst, FINAL, OBJECT, PRIVATE, PRIVATEqualified, SHORTconst, SYNTHETIC};
-use crate::types::{Type, TypeId};
+use crate::tags::{OBJECT, PRIVATE, PRIVATEqualified, SYNTHETIC};
 use names::nme;
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 /// The directory of the JDK's declarations in the library, beside the packages.
 pub const JDK_DECLARATIONS: &str = "jdk-declarations/";
@@ -48,14 +47,14 @@ impl Universe {
 
     /// Enters `entries` of file `file` over javalib's symbols: a class or object javalib has, of
     /// a renamed class under its JDK name, is merged into its, a type parameter into javalib's at
-    /// its position with its bounds, a member replaces javalib's of its name, the constructors of
+    /// its position with its bounds, a member replaces javalib's of its name at their place, the constructors of
     /// a class that declares a secondary one javalib's; the only constructor of a class,
     /// synthetic members and what javalib lacks are skipped.
     fn enter_declarations(&mut self, file: FileId, entries: Vec<Entry>) {
         let mut ids: Vec<Entered> = Vec::with_capacity(entries.len());
         let several_constructors = with_several_constructors(&entries);
         let mut type_params: Vec<SymbolId> = Vec::new();
-        let mut replaced: Vec<(SymbolId, String)> = Vec::new();
+        let mut replaced: FxHashMap<(SymbolId, String), SymbolId> = FxHashMap::default();
         for e in entries {
             let owner = e.owner.map_or(Entered::Merged(self.root()), |o| ids[o as usize]);
             let entered = match (owner, e.kind) {
@@ -86,11 +85,15 @@ impl Universe {
                         Entered::Skipped
                     }
                     _ => {
-                        if !replaced.iter().any(|(c, n)| *c == owner && *n == e.name) {
-                            self.hide_decls(owner, &e.name);
-                            replaced.push((owner, e.name.clone()));
-                        }
-                        Entered::New(self.define_declared(owner, kind, file, &e))
+                        let member = (owner, e.name.clone());
+                        let at = match replaced.get(&member) {
+                            Some(&last) => self.decl_index(owner, last) + 1,
+                            None => self.hide_decls(owner, &e.name),
+                        };
+                        let declared = self.define_declared(owner, kind, file, &e);
+                        self.move_last_decl(owner, at);
+                        replaced.insert(member, declared);
+                        Entered::New(declared)
                     }
                 },
             };
@@ -134,53 +137,30 @@ impl Universe {
         self.loaded(file).path.starts_with(JDK_DECLARATIONS)
     }
 
-    /// Removes the terms and types `owner` declares named `name`.
-    fn hide_decls(&mut self, owner: SymbolId, name: &str) {
+    /// Removes the terms and types `owner` declares named `name`; returns the index of the first
+    /// among the declarations, or their number if there is none.
+    fn hide_decls(&mut self, owner: SymbolId, name: &str) -> usize {
         let decls = self.symbol(owner).decls.clone();
-        for d in decls {
+        let mut first = None;
+        for (i, d) in decls.into_iter().enumerate() {
             let s = self.symbol(d);
             if s.name == name && !matches!(s.kind, Kind::Class | Kind::Package) {
+                first.get_or_insert(i);
                 self.unenter(d);
             }
         }
+        first.unwrap_or(self.symbol(owner).decls.len())
     }
 
-    /// Type `t` of a member of file `file` with its repeated parameters `Seq[T] @Repeated` made
-    /// Java varargs, `Array[T] @Repeated`, if the file holds JDK declarations or is a JDK jar's.
-    pub fn with_declared_varargs(&mut self, file: FileId, t: TypeId) -> TypeId {
-        let path = &self.loaded(file).path;
-        let jdk_jar = self.library.jar_of(path).is_some_and(|j| self.class_path.jdk_jars.contains(&j));
-        if !path.starts_with(JDK_DECLARATIONS) && !jdk_jar {
-            return t;
-        }
-        self.map_type(t, &mut |u, part| {
-            let (seq, annot) = u.annotated(part)?;
-            let args = u.applied(seq)?.1.to_vec();
-            let repeated = u.is_class_named(annot, super::defn::REPEATED_ANNOT);
-            if !repeated || args.len() != 1 {
-                return None;
-            }
-            let array = u.class_ref("scala.Array");
-            let array = u.intern_applied(array, &args);
-            Some(u.intern_type(Type::Annotated(array, annot)))
-        })
+    /// Determines the index of `decl` among the declarations of `owner`.
+    fn decl_index(&self, owner: SymbolId, decl: SymbolId) -> usize {
+        let decls = &self.symbol(owner).decls;
+        decls.iter().position(|&d| d == decl).expect("a declaration of its owner")
     }
 
-    /// Type `t` of value `sym` of file `file` made the constant of its `Byte` or `Short` literal
-    /// right-hand side if the file holds JDK declarations and `sym` is final, as Java's
-    /// `static final` fields with a constant are.
-    pub fn with_declared_constant(&mut self, sym: SymbolId, file: FileId, t: TypeId) -> TypeId {
-        let s = self.symbol(sym);
-        let declared = self.loaded(file).path.starts_with(JDK_DECLARATIONS);
-        if !declared || s.kind != Kind::Val || !s.flags.has(FINAL) {
-            return t;
-        }
-        let Some((file, rhs)) = self.body(sym) else { return t };
-        let n = self.file(file).0.node(rhs);
-        match n.tag {
-            BYTEconst | SHORTconst => self.intern_type(Type::Constant(n.tag, n.a)),
-            _ => t,
-        }
+    /// Moves the last declaration of `owner` to index `at`.
+    fn move_last_decl(&mut self, owner: SymbolId, at: usize) {
+        self.symbols.get_mut(owner).decls[at..].rotate_right(1);
     }
 
     fn define_declared(&mut self, owner: SymbolId, kind: Kind, file: FileId, e: &Entry) -> SymbolId {

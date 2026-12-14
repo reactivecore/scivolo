@@ -37,6 +37,7 @@ mod java_stubs;
 mod java_wildcards;
 mod jdk;
 mod jdk_declarations;
+mod jdk_declared_types;
 mod joined_bases;
 mod joint;
 mod loaded;
