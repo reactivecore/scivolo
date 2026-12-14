@@ -193,7 +193,10 @@ impl Universe {
                 let lambda = self.lambda(mapped).is_some();
                 return if mapped != c && lambda { self.beta_reduced(applied) } else { applied };
             }
-            Type::Alias(a) => Type::Alias(m(self, a)),
+            Type::Alias(a) => match m(self, a) {
+                bounds if bounds != a && matches!(self.ty(bounds), Type::Bounds(..)) => return bounds,
+                mapped => Type::Alias(mapped),
+            },
             Type::Bounds(lo, hi) => Type::Bounds(m(self, lo), m(self, hi)),
             Type::And(a, b) => match (m(self, a), m(self, b)) {
                 (x, y) if (x, y) != (a, b) && x == y => return x,

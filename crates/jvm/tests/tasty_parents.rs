@@ -115,6 +115,11 @@ fn pattern_definitions_read_from_tasty_keep_the_names_of_their_pairs() {
 }
 
 #[test]
+fn aliases_read_from_tasty_applied_to_wildcards_bound_the_members_they_refine() {
+    runs_against_tasty("tastywildcards", "tastywildcards");
+}
+
+#[test]
 fn givens_of_opaque_types_are_no_import_suggestions_for_a_mismatch() {
     runs_against_tasty("opaquegivens", "opaquegivens");
 }
