@@ -4,34 +4,32 @@
 //! Comparisons of types tried on the constraint alone, which report nothing to undo.
 
 use super::Typer;
+use super::implicits::Snapshot;
 use super::type_ops::TypeOps;
-use tasty::TypeId;
+use tasty::{Mark, TypeId};
 
 impl Typer<'_> {
     /// Runs `f` and undoes its changes to the constraint; what it reports stays, and it must
-    /// leave the dictionary of by-name implicits as it is.
+    /// leave the GADT constraint and the dictionary of by-name implicits as they are.
     pub fn unconstrained<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
         let before = self.constraint.attempt();
-        let dictionary = cfg!(debug_assertions).then(|| self.history.snapshot());
+        let others = cfg!(debug_assertions).then(|| self.other_parts());
         let result = f(self);
         self.constraint.abandon(before);
-        debug_assert!(dictionary.is_none_or(|d| !self.history.changed(&d)), "a dictionary changed and kept");
+        debug_assert!(others.is_none_or(|o| self.kept(&o)), "a trial changed more than the constraint");
         result
     }
 
     /// Runs `f` and undoes its changes to the constraint if it gives `None` (dotty's
-    /// `rollbackConstraintsUnless`); what it reports stays, and it must then leave the dictionary
-    /// of by-name implicits as it is.
+    /// `rollbackConstraintsUnless`); what it reports stays, and it must then leave the GADT
+    /// constraint and the dictionary of by-name implicits as they are.
     pub fn constraining<T>(&mut self, f: impl FnOnce(&mut Self) -> Option<T>) -> Option<T> {
         let before = self.constraint.attempt();
-        let dictionary = cfg!(debug_assertions).then(|| self.history.snapshot());
+        let others = cfg!(debug_assertions).then(|| self.other_parts());
         let result = f(self);
         if result.is_none() {
             self.constraint.abandon(before);
-            debug_assert!(
-                dictionary.is_none_or(|d| !self.history.changed(&d)),
-                "a dictionary changed and kept"
-            );
+            debug_assert!(others.is_none_or(|o| self.kept(&o)), "a trial changed more than the constraint");
         }
         result
     }
@@ -39,6 +37,16 @@ impl Typer<'_> {
     /// Tells whether `a` conforms to `b`, constraining type variables only if it does.
     pub fn conforms_or_undo(&mut self, a: TypeId, b: TypeId) -> bool {
         self.constraining(|t| t.conforms(a, b).then_some(())).is_some()
+    }
+
+    /// Marks the parts of `TyperMark` that a trial on the constraint alone does not restore.
+    fn other_parts(&self) -> (Mark, Snapshot) {
+        (self.u.gadt().mark(), self.history.snapshot())
+    }
+
+    /// Tells whether the GADT constraint and the dictionary are as `other_parts` marked them.
+    fn kept(&self, (gadt, dictionary): &(Mark, Snapshot)) -> bool {
+        self.u.gadt().mark().0 == gadt.0 && !self.history.changed(dictionary)
     }
 }
 
