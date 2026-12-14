@@ -827,4 +827,5 @@ pub const PROGRAMS: &[Program] = &[
     program("capturedbinds", "capturedbinds", "pattern variables of types captured from wildcards"),
     program("wildcardcopies", "wildcardcopies", "copies of a `Schema[?]` with default arguments"),
     program("backquotedbinds", "backquotedbinds", "capitalized and backquoted names bind in typed patterns"),
+    program("mappedviews", "mappedviews", "members of types only a refinement names"),
 ];

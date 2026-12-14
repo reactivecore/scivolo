@@ -78,8 +78,13 @@ impl Universe {
             }
             _ => (t, Vec::new()),
         };
-        let (prefix, s) = match *self.ty(tycon) {
+        let tycon_type = *self.ty(tycon);
+        let (prefix, s) = match tycon_type {
             Type::Sym(p, s) => (p, s),
+            Type::TypeRef(..) if self.resolve_ref(tycon).is_none() => {
+                let upper = self.upper_step(t)?;
+                return self.base_type_within(upper, base, depth);
+            }
             Type::TypeRef(p, _) | Type::TermRef(p, _) => (Some(p), self.resolve_ref(tycon)?),
             Type::Applied(..) | Type::Lambda { .. } if !args.is_empty() => {
                 let lambda = self.dealias(tycon);
