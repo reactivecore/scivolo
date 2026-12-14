@@ -10,6 +10,9 @@ const DEPENDENCIES: [&str; 6] = ["dep", "deps", "dependency", "dependencies", "l
 /// The keys of the `//> using` directive for the Maven repositories dependencies come from.
 const REPOSITORIES: [&str; 2] = ["repository", "repositories"];
 
+/// The key of the `//> using` directive for options of the linker of native executables.
+const LINKING: &str = "nativeLinking";
+
 /// The length of the `#!` header of `text`, 0 without one: its first line, up to the first line
 /// starting with `!#` if there is one (dotty's `ScriptSourceFile`, as scala-cli skips it).
 fn shebang_len(text: &str) -> usize {
@@ -52,20 +55,22 @@ fn words(line: &str) -> Vec<&str> {
 }
 
 /// What the `//> using` directives of a source say.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Default, PartialEq)]
 pub struct Directives<'t> {
     pub options: Vec<&'t str>,
     /// The dependencies, each with the key naming it.
     pub deps: Vec<(&'t str, &'t str)>,
     /// The repositories the dependencies come from, besides the default ones.
     pub repositories: Vec<&'t str>,
+    /// The options for the linker of a native executable, used by `scivolo-aot` only.
+    pub linking: Vec<&'t str>,
 }
 
 /// Reads the `//> using` directives of `text`, or the first directive the frontend does not
-/// honour: any but options, dependencies, repositories and `scala` with version `scala`, 3.9
-/// or 3.
+/// honour: any but options, dependencies, repositories, `nativeLinking` and `scala` with version
+/// `scala`, 3.9 or 3.
 pub fn directives<'t>(text: &'t str, scala: &str) -> Result<Directives<'t>, String> {
-    let (mut options, mut deps, mut repositories) = (Vec::new(), Vec::new(), Vec::new());
+    let mut found = Directives::default();
     for line in header(text) {
         let Some(rest) = line.trim_start().strip_prefix("//> using") else { continue };
         let words = words(rest);
@@ -73,13 +78,14 @@ pub fn directives<'t>(text: &'t str, scala: &str) -> Result<Directives<'t>, Stri
         match key {
             "scala" if matches!(*values, [v] if v == "3" || v == "3.9" || v == scala) => {}
             "scala" => return Err(format!("`//> using scala {}`", values.join(" "))),
-            k if OPTIONS.contains(&k) => options.extend(values),
-            k if DEPENDENCIES.contains(&k) => deps.extend(values.iter().map(|&v| (key, v))),
-            k if REPOSITORIES.contains(&k) => repositories.extend(values),
+            LINKING => found.linking.extend(values),
+            k if OPTIONS.contains(&k) => found.options.extend(values),
+            k if DEPENDENCIES.contains(&k) => found.deps.extend(values.iter().map(|&v| (key, v))),
+            k if REPOSITORIES.contains(&k) => found.repositories.extend(values),
             _ => return Err(format!("`//> using {key}`")),
         }
     }
-    Ok(Directives { options, deps, repositories })
+    Ok(found)
 }
 
 /// `text` with its `#!` header blanked, lines and offsets kept.
@@ -109,7 +115,7 @@ mod tests {
 
     #[test]
     fn accepts_the_scala_version_options_and_dependency_directives() {
-        let none = Directives { options: vec![], deps: vec![], repositories: vec![] };
+        let none = Directives::default();
         let ok = "//> using scala 3.9.0\n//> using scala 3.9\n//> using scala 3\n// using dep x\n";
         assert_eq!(directives(ok, SCALA), Ok(none));
         let options = "//> using options -Werror \"-Wnonunit-statement\"\n//> using option -nowarn\n";
@@ -123,10 +129,7 @@ mod tests {
         }
         let dep = "  //> using dep com.lihaoyi::os-lib:0.11.4";
         let one = vec![("dep", "com.lihaoyi::os-lib:0.11.4")];
-        assert_eq!(
-            directives(dep, SCALA),
-            Ok(Directives { options: vec![], deps: one, repositories: vec![] })
-        );
+        assert_eq!(directives(dep, SCALA), Ok(Directives { deps: one, ..Directives::default() }));
         let repos = "//> using repository https://repo.example.com/maven\n//> using repositories central, r2";
         assert_eq!(
             directives(repos, SCALA).unwrap().repositories,
@@ -139,6 +142,13 @@ mod tests {
         );
         let quoted = "//> using options \"-Wconf:msg=a b:s\", -nowarn";
         assert_eq!(directives(quoted, SCALA).unwrap().options, ["-Wconf:msg=a b:s", "-nowarn"]);
+    }
+
+    #[test]
+    fn reads_the_options_of_the_native_linker() {
+        let text = "//> using nativeLinking -L/opt/pq/lib \"-L/my libs\"\n//> using nativeLinking -lssl\n";
+        let linking = vec!["-L/opt/pq/lib", "-L/my libs", "-lssl"];
+        assert_eq!(directives(text, SCALA), Ok(Directives { linking, ..Directives::default() }));
     }
 
     #[test]

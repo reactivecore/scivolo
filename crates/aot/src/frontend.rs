@@ -13,14 +13,15 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use syntax::source::{SourceFile, Sources};
 
-/// Source files read, with the compiler options and libraries of their `//> using` directives;
-/// and the quirks its macros run with.
+/// Source files read, with the compiler options, libraries and linker options of their
+/// `//> using` directives; and the quirks its macros run with.
 pub struct Unit {
     files: Vec<SourceFile>,
     /// The directory the files are named relative to, if not the working directory.
     root: Option<PathBuf>,
     options: Vec<String>,
     pub libraries: Libraries,
+    pub linking: Vec<String>,
     pub quirks: vm::Quirks,
 }
 
@@ -34,6 +35,7 @@ pub fn read(paths: &[PathBuf], root: Option<&Path>) -> R<Unit> {
         root: root.filter(|r| !working(r)).map(Path::to_owned),
         options: Vec::new(),
         libraries: Libraries::default(),
+        linking: Vec::new(),
         quirks: Default::default(),
     };
     for path in paths {
@@ -45,9 +47,10 @@ pub fn read(paths: &[PathBuf], root: Option<&Path>) -> R<Unit> {
         };
         let name = named.to_string_lossy().into_owned();
         let text = std::fs::read_to_string(path).map_err(|e| format!("{name}: {e}"))?;
-        let lower::directives::Directives { options, deps, repositories } =
+        let lower::directives::Directives { options, deps, repositories, linking } =
             driver::directives(&text).map_err(|e| format!("{name}: {e}"))?;
         unit.options.extend(options.into_iter().map(str::to_owned));
+        unit.linking.extend(linking.into_iter().map(str::to_owned));
         let deps: Vec<String> = deps.into_iter().map(|(_, d)| d.to_owned()).collect();
         let repositories: Vec<String> = repositories.into_iter().map(str::to_owned).collect();
         unit.libraries.add(&deps, &repositories, path.parent().unwrap_or(Path::new("")));

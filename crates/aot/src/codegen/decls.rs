@@ -89,6 +89,7 @@ impl Decls {
         if let Some(&id) = self.funcs.get(&g) {
             return Ok(id);
         }
+        reach.record_libraries(g);
         let defn = reach.world.defn(g).map_err(|e| e.to_string())?;
         let c_name = match &defn.kind {
             DefnKind::Declare { .. } => extern_name(&reach.world.pool, g),

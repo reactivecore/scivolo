@@ -47,6 +47,11 @@ struct Args {
     /// `--repository` takes it; repeatable.
     #[arg(long = "repository", value_name = "URL")]
     repositories: Vec<String>,
+    /// An option passed to `cc` when linking the executable, such as `-L/opt/libpq/lib`, the
+    /// directory of a library a `@link` names; before those of `//> using nativeLinking`;
+    /// repeatable.
+    #[arg(long = "native-linking", value_name = "OPTION", allow_hyphen_values = true)]
+    linking: Vec<String>,
     /// Names each source in positions by its path relative to this directory.
     #[arg(long)]
     sourceroot: Option<PathBuf>,
@@ -101,8 +106,10 @@ fn run(args: &Args) -> R<()> {
         args.classpath.iter().cloned().partition(|p| p.extension().is_some_and(|e| e == "jar"));
     let mut libraries = Libraries::default();
     libraries.add(&args.deps, &args.repositories, Path::new(""));
+    let mut linking = args.linking.clone();
     if let Some(u) = &unit {
         libraries.add(&u.libraries.deps, &u.libraries.repositories, Path::new(""));
+        linking.extend_from_slice(&u.linking);
     }
     let mut lib_jars = libs::jars()?;
     lib_jars.extend(jars);
@@ -141,8 +148,8 @@ fn run(args: &Args) -> R<()> {
     timings.lap("load");
     let cores = || std::thread::available_parallelism().map_or(1, |n| n.get());
     let threads = args.threads.map_or_else(cores, usize::from);
-    let (object, shims) = codegen::compile(&mut world, root, threads, &mut timings)?;
-    link::executable(&object, &shims, stub, output)?;
+    let program = codegen::compile(&mut world, root, threads, &mut timings)?;
+    link::executable(&program, &linking, stub, output)?;
     timings.lap("link");
     if args.timings {
         timings.print();
