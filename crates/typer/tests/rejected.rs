@@ -2949,6 +2949,8 @@ fn refinements_overloading_a_member() {
             &format!("{lib}object O {{ type A = C {{ def p(x: Int): Int; val v: Int }} }}\n"),
             "abstract class C { type T; def g(y: T): T }\n\
              object O { type A = C { def g(y: String): String; type T = String } }\n",
+            "class C { private def o(x: String): Any = x; def o(x: Int): Any = x; private def v: Any = 1 }\n\
+             object O { type A = C { def o(x: Int): Int }; type B = C { def v(x: Int): Int } }\n",
         ],
     );
 }
@@ -2981,6 +2983,50 @@ fn variances_of_refinement_type_members() {
             (&method("[+X]", "Nothing"), mismatch),
         ],
         &[&method("[X]", "Int"), &method("[-X]", "Nothing"), &method("[+X]", "Any")],
+    );
+    let twice = |tpe: &str, result: &str| {
+        format!(
+            "import scala.reflect.Selectable.reflectiveSelectable\n\
+             object O {{ trait C {{ type G[+X]; def g: G[Int] }}; trait D {{ type G[-X]; def g: G[Int] }}\n\
+             def a(t: {tpe}): t.G[{result}] = t.g }}\n"
+        )
+    };
+    let (co, contra) = ("{ type G[+X]; val g: G[Int] }", "{ type G[-X]; val g: G[Int] }");
+    let types = [
+        "C { type G[-X] }".to_owned(),
+        "D { type G[+X] }".to_owned(),
+        format!("{co} {{ type G[-X] }}"),
+        format!("{contra} {{ type G[+X] }}"),
+        format!("{contra} & {{ type G[+X] }}"),
+    ];
+    for tpe in &types {
+        check(&[(&twice(tpe, "Nothing"), mismatch)], &[&twice(tpe, "Any")]);
+    }
+    check(&[], &[&twice("C { type G[X] }", "Any"), &twice(&format!("{co} {{ type G[X] }}"), "Any")]);
+}
+
+/// A type member of a refinement is no other one of it, also if neither has a symbol.
+#[test]
+fn type_members_of_a_refinement_differ() {
+    let method = |result: &str| {
+        format!(
+            "import scala.reflect.Selectable.reflectiveSelectable\n\
+             object O {{ def a(t: {{ type G[+X]; type H[+X]; val g: G[Int] }}): t.{result}[Any] = t.g }}\n"
+        )
+    };
+    check(&[(&method("H"), "Found")], &[&method("G")]);
+}
+
+/// A sequence argument beside others of a repeated parameter or for another parameter.
+#[test]
+fn misplaced_sequence_arguments() {
+    let lib = "def f(xs: Any*): Int = 1\ndef g(x: Any): Int = 1\n";
+    let with = |call: &str| format!("{lib}val r = {call}\n");
+    let beside = "it is not the only argument to be passed to the corresponding repeated parameter Any*";
+    let other = "the corresponding parameter has type Any which is not a repeated parameter type";
+    check(
+        &[(&with("f(1, List(2)*)"), beside), (&with("g(List(2)*)"), other)],
+        &[&with("f(List(2)*)")],
     );
 }
 
@@ -3367,6 +3413,19 @@ fn implicit_arguments_no_implicit_supplies_are_e172_errors() {
             (
                 "import scala.util.NotGiven\nobject N { val n = summon[NotGiven[Int ?=> String]] }\n",
                 "unsupported NotGiven of a context function",
+            ),
+            (
+                "import scala.util.NotGiven\nimport scala.deriving.Mirror\ncase class P(a: Int)\n\
+                 object N { val n = summon[NotGiven[Mirror.Of[P]]] }\n",
+                "unsupported NotGiven of a context function or Mirror",
+            ),
+            (
+                "import scala.util.NotGiven\nimport scala.deriving.Mirror\ncase class P(a: Int)\n\
+                 trait Show[T]\nobject Show {\n\
+                 given no: [T] => NotGiven[Mirror.Of[T]] => Show[T] = new Show[T] {}\n\
+                 given yes: [T] => (m: Mirror.Of[T]) => Show[T] = new Show[T] {}\n}\n\
+                 object N { val n = summon[Show[P]] }\n",
+                "unsupported NotGiven of a context function or Mirror",
             ),
         ],
         &[

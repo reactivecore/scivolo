@@ -82,6 +82,15 @@ pub fn sign(flags: i32) -> i8 {
     }
 }
 
+/// Combines variance signs `a` and `b` of a parameter declared with both, as the `X` of `G` in
+/// `{ type G[+X] } { type G[X] }`: that of either, covariant for `+` and `-` (dotty's `Variance.|`).
+pub fn sign_of_either(a: i8, b: i8) -> i8 {
+    match (a, b) {
+        (0, sign) | (sign, 0) => sign,
+        _ => a.max(b),
+    }
+}
+
 fn flags(sign: i8) -> i32 {
     match sign {
         1 => 1,

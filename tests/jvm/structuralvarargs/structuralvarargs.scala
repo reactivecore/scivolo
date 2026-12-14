@@ -9,6 +9,13 @@ class Log extends Selectable:
   def selectDynamic(name: String): Any = name
   def applyDynamic(name: String)(args: Any*): Any = s"$name/${args.length}:${args.mkString(",")}"
 
+class FirstApart extends Selectable:
+  def selectDynamic(name: String): Any = name
+  def applyDynamic(name: String)(first: Int, others: Any*): Any = s"$name/$first/${others.mkString(",")}"
+
+class Hidden { private def h: Any = 1; def use = h }
+class Shown extends Hidden { def h(x: Int): Int = x + 1 }
+
 object StructuralVarargs:
   var evaluated = 0
   def next(): Int = { evaluated += 1; evaluated }
@@ -32,3 +39,7 @@ object StructuralVarargs:
     println(evaluated)
     println(newByName(new Log().asInstanceOf[Log { def add(x: => Int, y: Int): String }]))
     println(evaluated)
+    val apart = new FirstApart().asInstanceOf[FirstApart { def all(x: Int, ys: String*): String }]
+    println(apart.all(1, "a", "b"))
+    val shown: Hidden { def h(x: Int): Int } = new Shown
+    println(shown.h(4))

@@ -26,7 +26,7 @@ mod fork;
 mod fresh_binders;
 mod full_names;
 mod function_classes;
-mod higher_kinds;
+pub mod higher_kinds;
 mod impure_functions;
 mod info;
 mod inits;

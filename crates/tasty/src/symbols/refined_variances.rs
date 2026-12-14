@@ -2,14 +2,14 @@
 //   compiler/src/dotty/tools/dotc/core/TypeApplications.scala
 //! The variances a refinement declares for a higher-kinded type member.
 
+use super::higher_kinds::{sign, sign_of_either};
 use super::{Kind, Universe};
 use crate::{Type, TypeId};
 
 impl Universe {
     /// Determines the variance signs of the type parameters of type member `t`, whose own ones are
-    /// `own`: those a refinement of its prefix declares, as `+` for `t.G` with
-    /// `t: { type G[+X] }`, where the refinement leaves one invariant its own (dotty's
-    /// `typeParams` of the member's info).
+    /// `own`: those and the ones refinements of its prefix declare, as `+` for `t.G` with
+    /// `t: { type G[+X] }` (dotty's `typeParams` of the member's info).
     pub fn with_refined_variances(&mut self, t: TypeId, own: Vec<i8>) -> Vec<i8> {
         let (prefix, name) = match *self.ty(t) {
             Type::TypeRef(p, n) => (p, n),
@@ -26,10 +26,7 @@ impl Universe {
         refined
             .into_iter()
             .enumerate()
-            .map(|(i, flag)| match super::higher_kinds::sign(flag) {
-                0 => own.get(i).copied().unwrap_or(0),
-                sign => sign,
-            })
+            .map(|(i, flag)| sign_of_either(own.get(i).copied().unwrap_or(0), sign(flag)))
             .collect()
     }
 }

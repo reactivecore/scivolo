@@ -36,6 +36,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 68 | dotty | not reported |
 | 69 | dotty | not reported |
 | 70 | dotty | not reported |
+| 73 | dotty | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1817,3 +1818,28 @@ the release binaries, run from the repository root:
     - The same lookup crashes the compiler (`Failure to disambiguate overloaded reference`) on
       `import scala.annotation.targetName; class C { @targetName("b") var y = 1; var b = "s" }`;
       expected: it compiles, as with `val`s.
+73. **Two higher-kinded type members of a refinement are taken for the same type** (dotty 3.9.0
+    `TypeComparer.isMatchingApply`).
+    - `isMatchingApply` compares the symbols and prefixes of the type constructors. A type member
+      only a refinement declares has no symbol, so `a.G[String]` conforms to `a.H[String]`. Ours
+      compares the names too (case 3, #935; `variances_of_refinement_type_members`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.reflect.Selectable.reflectiveSelectable
+
+      object bug {
+        type R = { type G[+X]; type H[+X]; val g: G[String] }
+        def other(a: R): a.H[String] = a.g
+        class P { type G[+X] = List[X]; type H[+X] = Option[X]; val g: List[String] = List("p") }
+        def main(args: Array[String]): Unit = {
+          val p = new P
+          val o: Option[String] = other(p)
+          println(o.get)
+        }
+      }
+      ```
+
+    - **Expected**: a type error at `a.g`.
+    - **Observed**: compiles and throws `ClassCastException: class
+      scala.collection.immutable.$colon$colon cannot be cast to class scala.Option`.

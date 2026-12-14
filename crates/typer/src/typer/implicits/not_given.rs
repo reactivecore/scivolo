@@ -26,17 +26,30 @@ pub fn not_given_arg(ty: &mut TypeOps<'_>, pt: TypeId) -> Option<TypeId> {
 /// The classes of types this search does not find as dotty does.
 const UNSEARCHED: [&str; 2] = ["scala.ContextFunction", MIRROR];
 
-/// Whether `negated`, or a bound of type variable `negated`, is of an `UNSEARCHED` class.
+/// Whether `negated`, or a bound of type variable `negated`, is of an `UNSEARCHED` class, refined
+/// or intersected, as `Mirror { type MirroredType = T }`, to which `Mirror.Of[T]` dealiases.
 fn is_unsearched(t: &mut Typer<'_>, negated: TypeId) -> bool {
     let types = match t.u.var(negated) {
         Some(v) => <[TypeId; 2]>::from(t.constraint.bounds(v)).to_vec(),
         None => vec![negated],
     };
-    types.into_iter().any(|tpe| {
-        let Some(class) = t.u.class_symbol(tpe) else { return false };
-        let name = t.u.full_name(class);
-        UNSEARCHED.iter().any(|u| name.starts_with(u))
-    })
+    types.into_iter().any(|tpe| has_unsearched_part(t, tpe))
+}
+
+/// Whether `tpe`, the parent of its refinements or a part of the intersection it is, is of an
+/// `UNSEARCHED` class.
+fn has_unsearched_part(t: &mut Typer<'_>, tpe: TypeId) -> bool {
+    let tpe = t.u.dealias(tpe);
+    match *t.u.ty(tpe) {
+        Type::Refined(parent, ..) | Type::Rec(_, parent) | Type::Annotated(parent, _) => {
+            has_unsearched_part(t, parent)
+        }
+        Type::And(a, b) => has_unsearched_part(t, a) || has_unsearched_part(t, b),
+        _ => t.u.class_symbol(tpe).is_some_and(|class| {
+            let name = t.u.full_name(class);
+            UNSEARCHED.iter().any(|u| name.starts_with(u))
+        }),
+    }
 }
 
 impl ImplicitSearch {

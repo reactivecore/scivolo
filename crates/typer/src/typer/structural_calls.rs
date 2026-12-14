@@ -53,9 +53,6 @@ impl Typer<'_> {
         if args.len() != params.len() {
             return self.unsupported_tree(span, "structural call with lifted or missing arguments");
         }
-        if self.sequence_among_others(&params, &args) {
-            return self.error_tree(span);
-        }
         let selectable = match self.selectable_qual(qual, ctx) {
             Ok(q) => q,
             Err(what) => return self.unsupported_tree(span, what),

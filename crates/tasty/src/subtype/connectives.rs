@@ -4,6 +4,7 @@
 //! Two types under `&` or `|`, type constructors under a lambda (dotty's `liftIfHK`).
 
 use super::Cmp;
+use crate::symbols::higher_kinds::sign_of_either;
 use crate::types::{Binder, NameId, Type, TypeId};
 use crate::{ANY, FileId, NOTHING};
 
@@ -53,9 +54,9 @@ impl Cmp<'_> {
         let (a, b) = (self.u.lambda(a)?.binder, self.u.lambda(b)?.binder);
         let (a, b) = (self.u.declared_variances(a)?, self.u.declared_variances(b)?);
         let combined = a.into_iter().zip(b).map(|(x, y)| match op {
-            Connective::And if x == 0 => y,
-            Connective::Or(_) if x != y => 0,
-            _ => x,
+            Connective::And => sign_of_either(x, y),
+            Connective::Or(_) if x == y => x,
+            Connective::Or(_) => 0,
         });
         Some(combined.collect())
     }
