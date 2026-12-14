@@ -1,0 +1,62 @@
+//! The running thread's state (`scivolo_aot_state_t` in `c/state.h`), whose address the pinned
+//! register (x21 on arm64, r15 on x86-64) holds while generated code runs. C functions leave the
+//! register as it was, so only the functions C calls set it: the C entries defined here.
+
+use super::{Decls, stubs};
+use crate::R;
+use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};
+use cranelift_frontend::FunctionBuilder;
+use cranelift_module::{FuncId, Linkage, Module};
+use cranelift_object::ObjectModule;
+
+/// The offset of the thrown object waiting for a handler.
+pub const EXCEPTION: i32 = 0;
+/// The offset of the limit below which a function throws StackOverflowError.
+pub const STACK_LIMIT: i32 = 8;
+
+/// Loads the word at `offset` of the state, of pointer type `ptr`.
+pub fn load(b: &mut FunctionBuilder, ptr: types::Type, offset: i32) -> Value {
+    let state = b.ins().get_pinned_reg(ptr);
+    b.ins().load(ptr, MemFlagsData::new(), state, offset)
+}
+
+/// Stores `word`, of pointer type, at `offset` of the state.
+pub fn store(b: &mut FunctionBuilder, word: Value, offset: i32) {
+    let ptr = b.func.dfg.value_type(word);
+    let state = b.ins().get_pinned_reg(ptr);
+    b.ins().store(MemFlagsData::new(), word, state, offset);
+}
+
+/// Defines function `entry`, which C calls: it sets the pinned register to the calling thread's
+/// state, calls `target` of the same signature with its arguments and restores the register
+/// for C. An exception `target` throws stays in the state, for the generated code that called C.
+pub fn define_c_entry(module: &mut ObjectModule, decls: &mut Decls, entry: FuncId, target: FuncId) -> R<()> {
+    let ptr = decls.ptr;
+    let current = decls.import(module, "scivolo_aot_current_state", &[], Some(ptr))?;
+    let sig = module.declarations().get_function_decl(entry).signature.clone();
+    stubs::define_function(module, entry, sig, |b, module, args| {
+        let of_c = b.ins().get_pinned_reg(ptr);
+        let current = module.declare_func_in_func(current, b.func);
+        let call = b.ins().call(current, &[]);
+        let state = b.inst_results(call)[0];
+        b.ins().set_pinned_reg(state);
+
+        let target = module.declare_func_in_func(target, b.func);
+        let call = b.ins().call(target, args);
+        let results = b.inst_results(call).to_vec();
+
+        b.ins().set_pinned_reg(of_c);
+        b.ins().return_(&results);
+        Ok(())
+    })
+}
+
+/// Defines function `entry`, which C calls, as the C entry of a new local function, and returns
+/// that one, which the caller defines with the body of `entry`.
+pub fn behind_c_entry(module: &mut ObjectModule, decls: &mut Decls, entry: FuncId) -> R<FuncId> {
+    let decl = module.declarations().get_function_decl(entry);
+    let (name, sig) = (format!("{}.body", decl.linkage_name(entry)), decl.signature.clone());
+    let body = module.declare_function(&name, Linkage::Local, &sig).map_err(|e| e.to_string())?;
+    define_c_entry(module, decls, entry, body)?;
+    Ok(body)
+}

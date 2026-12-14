@@ -28,6 +28,7 @@ mod stackalloc;
 mod start;
 mod strings;
 mod stubs;
+mod thread_state;
 mod type_tests;
 mod unwind;
 mod values;
@@ -58,6 +59,7 @@ fn object_module() -> R<ObjectModule> {
     set(&mut flags, "opt_level", "speed")?;
     set(&mut flags, "is_pic", "true")?;
     set(&mut flags, "preserve_frame_pointers", "true")?;
+    set(&mut flags, "enable_pinned_reg", "true")?;
     let isa = isa::lookup(target_lexicon::Triple::host())
         .map_err(|e| e.to_string())?
         .finish(settings::Flags::new(flags))
@@ -102,7 +104,7 @@ pub fn compile(world: &mut World, root: Root, threads: usize, timings: &mut Timi
             initializers::refuse_own(&mut reach)?;
             decls.stack_checks = false;
             let target = decls.func(&mut module, &mut reach, entry)?;
-            stubs::entry_wrapper(&mut module, &decls, target)?;
+            stubs::entry_wrapper(&mut module, &mut decls, target)?;
         }
         Root::Main(top) => {
             start::reach_main(&mut module, &mut reach, &mut decls, top)?;

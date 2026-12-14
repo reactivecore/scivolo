@@ -1,7 +1,7 @@
 //! The reached functions: each translated to Cranelift IR in turn, then a batch of them compiled
 //! on worker threads and defined in the object.
 
-use super::{Decls, body, replaced, stubs};
+use super::{Decls, body, replaced, stubs, thread_state};
 use crate::R;
 use crate::reach::Reach;
 use crate::timings::Timings;
@@ -27,7 +27,8 @@ pub struct Translated {
     ctx: Context,
 }
 
-/// Function `g` translated to Cranelift IR.
+/// Function `g` translated to Cranelift IR; an extern one, which C calls (the function of a
+/// `CFuncPtr`, an `@exported` method), behind its C entry.
 pub fn translate(
     module: &mut ObjectModule,
     reach: &mut Reach,
@@ -39,7 +40,10 @@ pub fn translate(
     let DefnKind::Define { ty, body } = &defn.kind else { unreachable!("reached a non-function") };
     let mut ctx = Context::new();
     ctx.func.signature = decls.signature(&reach.world.pool, *ty)?;
-    let id = decls.func(module, reach, g)?;
+    let mut id = decls.func(module, reach, g)?;
+    if defn.attrs.iter().any(nir::Attr::is_extern) {
+        id = thread_state::behind_c_entry(module, decls, id)?;
+    }
     let pool = &reach.world.pool;
     let owner = reach.world.owner(g);
     let (ret, this) = match pool.ty(*ty) {

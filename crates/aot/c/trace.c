@@ -1,6 +1,7 @@
 // Scala Native's unwinder interface over a frame-pointer walk, naming frames by the code-address
 // table `scivolo_aot_frames`. As in crates/vm/src/natives/unwind.rs, `get_context` snapshots the
 // frames and a cursor is `[generation, index]` into the snapshot.
+#include "state.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -34,7 +35,6 @@ extern const int32_t scivolo_aot_layout[4];
 void *scalanative_GC_alloc(void *info, uint64_t size);
 void *scalanative_GC_alloc_array(void *info, uint64_t length, uint64_t stride);
 #define scivolo_aot_frames_count scivolo_aot_trace_info.frames_count
-extern char *scivolo_aot_stack_high;
 
 #define MAX_FRAMES 1025
 #define SKIPPABLE 32
@@ -91,7 +91,7 @@ int scalanative_unwind_get_context(void *context) {
             ips[n++] = ip;
         }
         void **next = fp[0];
-        if (next <= fp || (char *)next >= scivolo_aot_stack_high || (uintptr_t)next % 16 != 0)
+        if (next <= fp || (char *)next >= scivolo_aot_state.stack_high || (uintptr_t)next % 16 != 0)
             break;
         fp = next;
     }

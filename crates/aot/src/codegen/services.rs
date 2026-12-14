@@ -2,6 +2,7 @@
 //! classes the classpath's `META-INF/services` files list, as the VM reads and checks them.
 
 use super::body::FnBuilder;
+use super::thread_state::{self, EXCEPTION};
 use crate::R;
 use crate::classes::ClassId;
 use cranelift_codegen::ir::condcodes::IntCC;
@@ -121,7 +122,6 @@ impl FnBuilder<'_, '_> {
         let alloc = self.decls.import(self.module, "scivolo_aot_alloc", &[ptr, ptr], Some(ptr))?;
         let rtti = self.decls.rtti(self.module, self.reach, cls)?;
         let size = self.reach.classes.get(cls).size as i64;
-        let slot = self.decls.exception;
         let mut sig = Signature::new(self.decls.call_conv);
         sig.returns.push(AbiParam::new(ptr));
         self.decls.define_generated(self.module, &name, sig, |b, module| {
@@ -140,9 +140,7 @@ impl FnBuilder<'_, '_> {
             let message = module.declare_data_in_func(message, b.func);
             let message = b.ins().symbol_value(ptr, message);
             b.ins().call(init, &[obj, message]);
-            let slot = module.declare_data_in_func(slot, b.func);
-            let slot = b.ins().symbol_value(ptr, slot);
-            b.ins().store(MemFlagsData::new(), obj, slot, 0);
+            thread_state::store(b, obj, EXCEPTION);
             let none = b.ins().iconst(ptr, 0);
             b.ins().return_(&[none]);
             Ok(())

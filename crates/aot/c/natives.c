@@ -1,17 +1,15 @@
 // Natives the VM implements in Rust, for executables: the current thread, stack guards (no-ops:
 // stack.c guards the stack), and the LLVM intrinsics Scala Native's code calls.
+#include "state.h"
 #include <math.h>
 #include <stdint.h>
 
-// The current `java.lang.Thread` and native thread objects; a collector root.
-void *scivolo_aot_thread[2] = {0, 0};
-
 void scalanative_assignCurrentThread(void *thread, void *native) {
-    scivolo_aot_thread[0] = thread;
-    scivolo_aot_thread[1] = native;
+    scivolo_aot_state.thread[0] = thread;
+    scivolo_aot_state.thread[1] = native;
 }
-void *scalanative_currentThread(void) { return scivolo_aot_thread[0]; }
-void *scalanative_currentNativeThread(void) { return scivolo_aot_thread[1]; }
+void *scalanative_currentThread(void) { return scivolo_aot_state.thread[0]; }
+void *scalanative_currentNativeThread(void) { return scivolo_aot_state.thread[1]; }
 void scalanative_setupCurrentThreadInfo(void *thread) {}
 
 void scalanative_StackOverflowGuards_setup(int main) {}

@@ -1,11 +1,11 @@
 //! Functions the codegen writes without NIR: generated helpers, the test entry wrapper and the
 //! body of a function that cannot be compiled.
 
-use super::Decls;
+use super::{Decls, thread_state};
 use crate::R;
 use crate::blob::Blob;
 use cranelift_codegen::Context;
-use cranelift_codegen::ir::{AbiParam, InstBuilder, Signature, TrapCode, types};
+use cranelift_codegen::ir::{AbiParam, InstBuilder, Signature, TrapCode, Value, types};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
 use cranelift_module::{DataId, FuncId, Linkage, Module};
 use cranelift_object::ObjectModule;
@@ -21,22 +21,34 @@ impl Decls {
         body: impl FnOnce(&mut FunctionBuilder, &mut ObjectModule) -> R<()>,
     ) -> R<FuncId> {
         let id = module.declare_function(name, Linkage::Local, &sig).map_err(|e| e.to_string())?;
-        if !self.generated.insert(name.to_owned()) {
-            return Ok(id);
+        if self.generated.insert(name.to_owned()) {
+            define_function(module, id, sig, |b, module, _| body(b, module))?;
         }
-        let mut ctx = Context::new();
-        ctx.func.signature = sig;
-        let mut fb = FunctionBuilderContext::new();
-        let mut b = FunctionBuilder::new(&mut ctx.func, &mut fb);
-        let block = b.create_block();
-        b.append_block_params_for_function_params(block);
-        b.switch_to_block(block);
-        body(&mut b, module)?;
-        b.seal_all_blocks();
-        b.finalize(module.target_config());
-        module.define_function(id, &mut ctx).map_err(|e| format!("{name}: {e:?}"))?;
         Ok(id)
     }
+}
+
+/// Defines function `id` with signature `sig`, whose body `body` writes into its entry block,
+/// given its arguments.
+pub fn define_function(
+    module: &mut ObjectModule,
+    id: FuncId,
+    sig: Signature,
+    body: impl FnOnce(&mut FunctionBuilder, &mut ObjectModule, &[Value]) -> R<()>,
+) -> R<()> {
+    let mut ctx = Context::new();
+    ctx.func.signature = sig;
+    let mut fb = FunctionBuilderContext::new();
+    let mut b = FunctionBuilder::new(&mut ctx.func, &mut fb);
+    let block = b.create_block();
+    b.append_block_params_for_function_params(block);
+    b.switch_to_block(block);
+    let args = b.block_params(block).to_vec();
+    body(&mut b, module, &args)?;
+    b.seal_all_blocks();
+    b.finalize(module.target_config());
+    let defined = module.define_function(id, &mut ctx);
+    defined.map_err(|e| format!("{}: {e:?}", module.declarations().get_function_decl(id).linkage_name(id)))
 }
 
 /// The prefix of the C functions of Scala Native's continuations (`delimcc`), which executables
@@ -132,24 +144,10 @@ fn report_and_stop(
 }
 
 /// `scivolo_entry(n: i32) -> i32`, which calls `target`.
-pub fn entry_wrapper(module: &mut ObjectModule, decls: &Decls, target: FuncId) -> R<()> {
+pub fn entry_wrapper(module: &mut ObjectModule, decls: &mut Decls, target: FuncId) -> R<()> {
     let mut sig = Signature::new(decls.call_conv);
     sig.params.push(AbiParam::new(types::I32));
     sig.returns.push(AbiParam::new(types::I32));
     let id = module.declare_function("scivolo_entry", Linkage::Export, &sig).map_err(|e| e.to_string())?;
-    let mut ctx = Context::new();
-    ctx.func.signature = sig;
-    let mut fb = FunctionBuilderContext::new();
-    let mut b = FunctionBuilder::new(&mut ctx.func, &mut fb);
-    let block = b.create_block();
-    b.append_block_params_for_function_params(block);
-    b.switch_to_block(block);
-    let callee = module.declare_func_in_func(target, b.func);
-    let n = b.block_params(block)[0];
-    let call = b.ins().call(callee, &[n]);
-    let r = b.inst_results(call)[0];
-    b.ins().return_(&[r]);
-    b.seal_all_blocks();
-    b.finalize(module.target_config());
-    module.define_function(id, &mut ctx).map_err(|e| format!("{e:?}"))
+    thread_state::define_c_entry(module, decls, id, target)
 }

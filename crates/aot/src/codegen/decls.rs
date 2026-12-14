@@ -26,10 +26,6 @@ pub struct Decls {
     pub ptr: types::Type,
     pub rtti: RttiLayout,
     pub module_slots: DataId,
-    /// `scivolo_aot_exception`, the thrown object waiting for a handler.
-    pub exception: DataId,
-    /// `scivolo_aot_stack_limit`, below which a function throws StackOverflowError.
-    pub stack_limit: DataId,
     /// Whether functions check the stack and appear in stack traces (not with `--entry`).
     pub stack_checks: bool,
     /// Functions written without NIR so far.
@@ -57,12 +53,8 @@ impl Decls {
             module.declare_data(name, linkage, writable, false).map_err(|e| e.to_string())
         };
         let module_slots = declare("scivolo_aot_modules", Linkage::Export, true)?;
-        let exception = declare("scivolo_aot_exception", Linkage::Import, true)?;
-        let stack_limit = declare("scivolo_aot_stack_limit", Linkage::Import, true)?;
         let all_classes = declare("scivolo_aot_classes", Linkage::Export, false)?;
         Ok(Decls {
-            exception,
-            stack_limit,
             stack_checks: true,
             generated: FxHashSet::default(),
             frames: Default::default(),

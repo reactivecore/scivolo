@@ -1,6 +1,7 @@
-// Collector start-up, allocation, the exception slot, and lookups the generated code calls:
+// Collector start-up, allocation, the thread's state, and lookups the generated code calls:
 // itable search and trait tests.
 #define _GNU_SOURCE
+#include "state.h"
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -19,7 +20,6 @@ static void stop(void) {
 
 extern void *scivolo_aot_modules[];
 extern const int64_t scivolo_aot_modules_count;
-extern void *scivolo_aot_thread[2];
 extern const struct {
     void *start;
     int64_t size;
@@ -31,16 +31,18 @@ void scalanative_GC_add_roots(void *low, void *high);
 void *scalanative_GC_alloc(void *info, uint64_t size);
 void *scalanative_GC_alloc_array(void *info, uint64_t length, uint64_t stride);
 
-// The thrown object while it propagates to a handler (ADR 0028); a collector root.
-void *scivolo_aot_exception = 0;
+scivolo_aot_state_t scivolo_aot_state;
+
+// The calling thread's state, which compiled code entered from C puts into the pinned register.
+scivolo_aot_state_t *scivolo_aot_current_state(void) { return &scivolo_aot_state; }
 
 // Throws `exc` from C: the calling Scala code finds it after the call returns.
-void scalanative_throw(void *exc) { scivolo_aot_exception = exc; }
+void scalanative_throw(void *exc) { scivolo_aot_state.exception = exc; }
 
 void scivolo_aot_stack_init(char *low, char *high);
 
 // Starts the collector on the calling thread's whole stack, with the module slots and the
-// exception slot as roots, and sets the stack limit.
+// thread's state as roots, and sets the stack limit.
 void scivolo_aot_start_gc(void) {
     char *low, *high;
 #ifdef __APPLE__
@@ -58,8 +60,7 @@ void scivolo_aot_start_gc(void) {
 #endif
     scivolo_GC_init(low, high);
     scalanative_GC_add_roots(scivolo_aot_modules, scivolo_aot_modules + scivolo_aot_modules_count);
-    scalanative_GC_add_roots(&scivolo_aot_exception, &scivolo_aot_exception + 1);
-    scalanative_GC_add_roots(scivolo_aot_thread, scivolo_aot_thread + 2);
+    scalanative_GC_add_roots(&scivolo_aot_state, &scivolo_aot_state + 1);
     for (int64_t i = 0; i < scivolo_aot_globals_count; i++) {
         char *start = scivolo_aot_globals[i].start;
         scalanative_GC_add_roots(start, start + scivolo_aot_globals[i].size);
