@@ -19,11 +19,12 @@ impl Printer<'_> {
         if self.whole { MAX_WHOLE_DEPTH } else { MAX_DEPTH }
     }
 
-    /// Dealiases `t` if this printer prints types whole and `t` is not annotated.
+    /// Dealiases `t` if this printer prints types whole and `t` is not annotated; a match alias
+    /// such as `Tuple.Union[T]` stays.
     pub fn dealiased(&mut self, t: TypeId) -> TypeId {
         match *self.u.ty(t) {
             Type::Annotated(..) => t,
-            _ if self.whole => self.u.dealias(t),
+            _ if self.whole => self.u.dealias_keep_match(t),
             _ => t,
         }
     }

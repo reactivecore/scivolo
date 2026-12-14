@@ -133,8 +133,7 @@ impl Typer<'_> {
         refined: TypeId,
         name: &str,
     ) -> Result<(), Refusal> {
-        let members = self.type_members(parent, name);
-        let terms: Vec<_> = members.into_iter().filter(|&m| self.u.symbol(m).kind.is_term()).collect();
+        let terms = self.refinable_terms(parent, name);
         for &m in &terms {
             if matches!(self.syms.completions.get(&m), Some(crate::symbols::Completion::Pending { .. })) {
                 self.complete(m);
@@ -165,17 +164,40 @@ impl Typer<'_> {
         narrows.then_some(()).ok_or(Refusal::gap("structural refinement unlike its existing member"))
     }
 
-    /// Whether method refinement `info` named `name` overloads a term member of `parent`: one
-    /// exists and none has `info`'s parameter signature (dotty's `member.isOverloaded` check of
+    /// Finds the term members `name` of `parent` a refinement refines: not its private ones, as
+    /// `def o(x: String)` of `class C { private def o(x: String) = x; def o(x: Int): Any = x }`.
+    fn refinable_terms(&mut self, parent: TypeId, name: &str) -> Vec<SymbolId> {
+        let mut members = self.type_members(parent, name);
+        members.retain(|&m| {
+            let symbol = self.u.symbol(m);
+            symbol.kind.is_term() && !symbol.flags.has(tasty::tags::PRIVATE)
+        });
+        members
+    }
+
+    /// Whether term refinement `name` of type `info` overloads a member: `parent` has a term
+    /// member of that name, or `others`, the types of the refinements of that name beside it, has
+    /// one with other erased parameters, as `{ def o(x: Int): Int }` of a class with
+    /// `def o(x: Int)` and `def o(x: String)` (dotty's `member.isOverloaded` check of
     /// `typedRefinedTypeTree`).
-    pub fn overloads_in_refinement(&mut self, parent: TypeId, name: &str, info: TypeId) -> bool {
-        let Some((want, _)) = self.u.info_signature(info, false) else { return false };
-        let members = self.type_members(parent, name);
-        let terms: Vec<_> = members.into_iter().filter(|&m| self.u.symbol(m).kind.is_term()).collect();
-        !terms.is_empty()
-            && !terms.into_iter().any(|m| {
-                let (have, scala2) = (self.u.member_info(parent, m), self.u.erased_as_scala2(m));
-                self.u.info_signature(have, scala2).is_none_or(|(params, _)| params == want)
-            })
+    pub fn overloads_in_refinement(
+        &mut self,
+        parent: TypeId,
+        (name, info): (&str, TypeId),
+        others: &[TypeId],
+    ) -> bool {
+        let params = |u: &mut tasty::Universe, info, scala2| {
+            u.info_signature(info, scala2).map_or_else(Vec::new, |(params, _)| params)
+        };
+        let want = params(self.u, info, false);
+        if others.iter().any(|&other| params(self.u, other, false) != want) {
+            return true;
+        }
+        let terms = self.refinable_terms(parent, name);
+        terms.into_iter().any(|m| {
+            self.complete(m);
+            let (have, scala2) = (self.u.member_info(parent, m), self.u.erased_as_scala2(m));
+            params(self.u, have, scala2) != want
+        })
     }
 }

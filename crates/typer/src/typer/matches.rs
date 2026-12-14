@@ -51,7 +51,7 @@ impl Typer<'_> {
             MatchKind::Inline => ctx.with_mode(ctx.mode.with(Mode::INLINE_CASE)),
             _ => ctx,
         };
-        let dependent = self.dependent_match_cases(pt, sel, &case_ids);
+        let dependent = self.dependent_match_cases(pt, (sel, sel_tpe), &case_ids, ctx);
         let typed_cases: Vec<TNodeId> = match &dependent {
             Some(case_types) => self.typed_cases(&case_ids, sel, sel_tpe, case_pt, Some(case_types), ctx),
             None => {

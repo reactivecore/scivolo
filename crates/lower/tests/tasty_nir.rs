@@ -1,6 +1,6 @@
 //! The macro VM's provider of NIR lowered from TASTy, and its cache.
 
-use lower::{CACHE_SOURCE, TastyNir};
+use lower::{CACHE_SOURCE, Declared, TastyNir};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use vm::MissingClasses;
@@ -29,6 +29,11 @@ fn setup(name: &str) -> Option<(Vec<PathBuf>, PathBuf)> {
     Some((library, dir))
 }
 
+/// The provider of the NIR of `classes`, without a JDK or quirk.
+fn provider(library: &[PathBuf], classes: &Path) -> TastyNir {
+    TastyNir::new(library, &[classes.to_owned()], Declared::default())
+}
+
 /// Writes a jar into `dir` whose `broken/Broken.tasty` is not TASTy.
 fn broken_jar(dir: &Path) -> PathBuf {
     let jar = dir.join("broken.jar");
@@ -44,7 +49,7 @@ fn a_refused_class_looked_up_again_is_refused_again() {
     let Some((library, dir)) = setup("again") else { return };
     let jar = broken_jar(&dir);
     let mut world = vm::World::new(vm::Classpath::open(&[]).expect("a classpath"));
-    world.set_missing(Box::new(TastyNir::new(&library, std::slice::from_ref(&jar))));
+    world.set_missing(Box::new(provider(&library, &jar)));
 
     for top in ["broken.Broken$", "broken.Broken$", "broken.Broken"] {
         let g = world.top(top);
@@ -61,7 +66,7 @@ fn a_lowered_file_is_marked_only_once_its_nir_files_are_written() {
     let Some((library, dir)) = setup("marked") else { return };
     let jar = dir.join("macros-jvm.jar");
     std::fs::copy(root().join("tests/macros/lib/macros-jvm.jar"), &jar).expect("copying the jar");
-    let mut provider = TastyNir::new(&library, std::slice::from_ref(&jar));
+    let mut provider = provider(&library, &jar);
     assert_eq!(provider.nir("macrolib.Absent$"), None);
     let entry = entry_of(&jar).expect("a cache entry");
     std::fs::create_dir_all(entry.join("macrolib/Macros$.nir/blocked")).expect("a directory");
@@ -80,7 +85,7 @@ fn a_class_directory_is_lowered_without_a_cache_entry() {
     let jar = std::fs::File::open(root().join("tests/macros/lib/macros-jvm.jar")).expect("the jar");
     zip::ZipArchive::new(jar).and_then(|mut z| z.extract(&classes)).expect("extracting the jar");
 
-    let mut provider = TastyNir::new(&library, std::slice::from_ref(&classes));
+    let mut provider = provider(&library, &classes);
     let lowered = provider.nir("macrolib.Macros$").is_some();
     let entry = entry_of(&classes);
     let _ = std::fs::remove_dir_all(&dir);
@@ -93,7 +98,7 @@ fn refused_tasty_files_are_cached_as_refused() {
     let Some((library, dir)) = setup("refused") else { return };
     let jar = broken_jar(&dir);
 
-    let mut provider = TastyNir::new(&library, std::slice::from_ref(&jar));
+    let mut provider = provider(&library, &jar);
     assert_eq!(provider.nir("broken.Broken$Inner$"), None);
     let refusals = provider.take_refusals();
     assert!(refusals.len() == 1 && refusals[0].contains("(broken.Broken)"), "{refusals:?}");
@@ -103,7 +108,7 @@ fn refused_tasty_files_are_cached_as_refused() {
 
     let entry = entry_of(&jar).expect("a cache entry");
     std::fs::write(entry.join("broken/Broken.refused"), "cached").expect("writing");
-    let mut again = TastyNir::new(&library, std::slice::from_ref(&jar));
+    let mut again = self::provider(&library, &jar);
     assert_eq!(again.nir("broken.Broken"), None);
     assert_eq!(again.take_refusals(), ["cached"]);
     let _ = std::fs::remove_dir_all(&entry);

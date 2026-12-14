@@ -1,0 +1,25 @@
+init name
+n
+n
+init int
+2
+init unit
+()
+2.5
+6
+ab
+5
+false
+true
+init captured
+captured
+init meters
+captured1.5
+captured1.5
+init generic
+g
+init generic
+7
+done
+Vector(zerozero, oneone, 22)
+null

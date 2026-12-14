@@ -35,6 +35,7 @@ pub use isolated::{FileRefusal, Isolated, compile_isolated, compile_sources_isol
 pub use options::{Options, UNSUPPORTED_FATAL_WARNINGS, UNSUPPORTED_JAVA_OUTPUT_VERSION, with_deprecations};
 pub use output::NirFile;
 pub use panics::refusing_panics;
+pub use phases::accessor_names::derivable_name;
 pub use phases::adapt::erased_type;
 pub use phases::eval_once::is_idempotent;
 pub use phases::java_enums::derives_from_java_enum;
@@ -56,7 +57,7 @@ use syntax::diag::Diagnostics;
 use syntax::names::{FreshNames, Names};
 use syntax::source::Sources;
 use tasty::{SymbolId, Universe};
-pub use tasty_nir::{CACHE_SOURCE, TastyFiles, TastyNir};
+pub use tasty_nir::{CACHE_SOURCE, Declared, TastyFiles, TastyNir};
 use typer::inlining::Lent;
 use typer::tpd::{Mark, TNodeId, Tpd};
 pub use units::{compile_sources, compile_units};

@@ -4,6 +4,7 @@
 //! The operations of `scala.compiletime` that reduce without their bodies, and `error` (dotty's
 //! `InlineCall.expand` intrinsics, `Inliner.issueError`).
 
+use super::unsupported::SECOND_ERROR;
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T, constant_type_of};
 use names::nme;
@@ -189,7 +190,7 @@ impl Inlining<'_> {
             );
         };
         if std::mem::replace(&mut self.reported, true) {
-            return Err((self.tpd.span(call), "a second error in one inline expansion").into());
+            return Err((self.tpd.span(call), SECOND_ERROR).into());
         }
         let text = String::from_utf16_lossy(&text);
         self.error(self.outermost_span, text);

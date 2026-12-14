@@ -7,7 +7,7 @@ use tasty::{Kind, SymbolId};
 impl Typer<'_> {
     /// Makes the types of all trees, and of closures' and signature polymorphic instances'
     /// symbols, fully defined; `Err` with the refusals by the span of the tree or closure they lie
-    /// in, without a span if a local symbol escaped into the bound of a type variable.
+    /// in, of the tree typed when a local symbol escaped into the bound of a type variable.
     pub fn zonk_trees(&mut self) -> Result<(), Vec<(Span, Refusal)>> {
         let mut refused = Vec::new();
         let spans = self.closure_spans();
@@ -32,8 +32,8 @@ impl Typer<'_> {
             }
         }
 
-        if self.constraint.escaped() {
-            refused.push((Span::NONE, Refusal::gap("local type escaping through a type variable")));
+        if let Some(span) = self.constraint.escaped() {
+            refused.push((span, Refusal::gap("local type escaping through a type variable")));
         }
         if refused.is_empty() { Ok(()) } else { Err(refused) }
     }
@@ -50,7 +50,9 @@ impl Typer<'_> {
     }
 
     /// Makes the type of tree `id` fully defined, and the info of the symbol it defines if it is a
-    /// bind or a signature polymorphic instance.
+    /// bind or a signature polymorphic instance; a bind keeps the captures of wildcards, as
+    /// `case (e, n)` for a tuple whose first element is an `Endpoint[?, ?]` captured. A lifted value
+    /// whose type arguments were instantiated to captures after lifting gets its type without them.
     fn zonk_tree(&mut self, id: TNodeId) -> Result<(), Refusal> {
         if let Some(t) = self.tpd.get(id).tpe {
             self.fully_defined(t)?;
@@ -76,8 +78,16 @@ impl Typer<'_> {
                 self.u.set_info(s, info);
             }
             if super::deskolemize::has_skolem(self.u, info) {
-                match super::deskolemize::skolems_widened(self.u, info).filter(|_| bind) {
-                    Some(info) => self.u.set_info(s, info),
+                let widened = match bind {
+                    true => super::deskolemize::skolems_widened(self.u, info),
+                    false if self.constraint.is_lifted(s) => {
+                        Some(super::deskolemize::deskolemized(self.u, info))
+                    }
+                    false => None,
+                };
+                match widened {
+                    Some(widened) => self.u.set_info(s, widened),
+                    None if bind => {}
                     None => return Err(Refusal::gap("skolem in the type of a definition")),
                 }
             }

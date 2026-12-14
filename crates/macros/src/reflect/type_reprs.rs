@@ -40,15 +40,22 @@ impl Host {
         }
     }
 
-    /// `tycon[targs]`, `tycon` for no `targs`.
-    pub fn applied_to(&mut self, tycon: TypeId, targs: Vec<TypeId>) -> TypeId {
-        match targs.is_empty() {
-            true => tycon,
-            false => {
-                let t = self.u.intern_applied(tycon, &targs);
-                self.u.beta_reduced(t)
-            }
+    /// Applies `tycon` to `targs`, none giving `tycon`: a polymorphic type gives its result for
+    /// them (dotty's `TypeApplications.appliedTo`), refused for another number of arguments.
+    pub fn applied_to(&mut self, tycon: TypeId, targs: Vec<TypeId>) -> Fallible<TypeId> {
+        if targs.is_empty() {
+            return Ok(tycon);
         }
+        if let Some(poly) = self.u.poly(tycon) {
+            let (binder, names, result) = (poly.binder, poly.names(), poly.result);
+            if names.len() != targs.len() {
+                return unsupported("appliedTo of a polymorphic type with another number of arguments");
+            }
+            let method = self.u.method_of_binder(binder);
+            return Ok(typer::instantiate_poly(&mut self.u, result, (binder, &names), &targs, method));
+        }
+        let t = self.u.intern_applied(tycon, &targs);
+        Ok(self.u.beta_reduced(t))
     }
 
     pub fn dealias(&mut self, t: TypeId) -> TypeId {
@@ -115,6 +122,7 @@ impl Host {
             return Ok(self.u.intern_type(Type::Sym(member.then_some(t), s)));
         }
         let m = self.u.term_type(Some(t), s);
+        let m = typer::effective_constructor_info(&mut self.u, s, m, Some(t));
         let shape = self.u.ty(m);
         let method = matches!(shape, Type::Method { .. } | Type::Poly { .. });
         let bounds = match shape {
@@ -133,20 +141,27 @@ impl Host {
         self.reflect().term_ref(qual, &name)
     }
 
-    /// The annotation of annotated type `t` as a `new` of its type.
+    /// The annotation tree of annotated type `t`, `new ann(5)` of `Int @ann(5)`, with the references
+    /// in its arguments mapped as in `t`; a `new` of its type alone if `t` was made without a tree
+    /// or its library's tree is not read.
     pub fn annotation(&mut self, t: TypeId) -> Fallible<TNodeId> {
         let Some((_, annot)) = self.u.annotated(t) else {
             return unsupported("AnnotatedType.annotation of another type");
         };
+        if let Some(held) = self.u.types().held_annotation(t) {
+            typer::unpickle::read_annotation(&mut self.u, &mut self.tpd, &mut self.names, held);
+            if let Some(Ok(tree)) = self.tpd.held_annotation(&self.u, held) {
+                return Ok(tree);
+            }
+        }
         let span = self.expansion;
         let tpt = self.tpd.node(T::TypeTree { inferred: false }, span, Some(annot), None);
         Ok(self.tpd.node(T::New { tpt }, span, Some(annot), None))
     }
 
-    /// `underlying` annotated with the class type of annotation `annot`.
+    /// Returns `underlying` annotated with annotation tree `annot`.
     pub fn annotated_type(&mut self, underlying: TypeId, annot: TNodeId) -> TypeId {
-        let annot = self.tpd.tpe(annot);
-        self.u.intern_type(Type::Annotated(underlying, annot))
+        self.tpd.annotated_by_made(&mut self.u, underlying, annot)
     }
 
     pub fn symbol_ref(&mut self, s: SymbolId) -> TypeId {

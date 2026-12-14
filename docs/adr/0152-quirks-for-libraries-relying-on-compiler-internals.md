@@ -25,12 +25,22 @@ nor Java reflection, so the macro was refused (#500).
   implementation; any other member is refused, and `typeParams` of a type other than a type
   lambda or polymorphic type throws `NoSuchMethodException`, as dotty's has no such method
   without parameters. Off, the macro is refused as before.
+- Quirk `enumeratum` (#992), on by default: enumeratum 1.9.8's macro for value enums, linked
+  against dotty's compiler, runs `quotesImpl.ctx.settings.YretainTrees.valueIn(
+  quotesImpl.ctx.settingsState)` and gives up unless it is true. The VM's native of
+  `QuotesImpl.ctx` gives the overlay's context of exactly these members
+  (`EnumeratumQuirk.scala`), which answer the option's value; `lower`'s `tasty_nir/enumeratum.rs`
+  declares them where macro bodies are read. A macro using any other member of dotty's compiler
+  is refused as before. Off, these members are unresolved and the macro is refused. A class of
+  such a name on the class path is used in place of the overlay's.
 
 ## Alternatives
 - Refuse izumi-reflect: zio's layers and services would not compile.
 - General Java reflection in the VM (`Class.getMethod`, `Method.invoke`) over our quotes
   classes: it would expose our implementation's members under dotty's names to every library,
   not a few known calls of one.
+- scala3-compiler on the class path of the lowering for enumeratum: dotty's whole compiler would
+  resolve, and its code run in the VM, for one question.
 - Patch izumi-reflect (a changed jar or upstream): it does not compile the published versions
   users depend on.
 

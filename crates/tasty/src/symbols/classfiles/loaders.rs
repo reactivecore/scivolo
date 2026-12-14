@@ -1,8 +1,9 @@
 use super::{JavaClasses, Nullness, Retention, SignaturePolymorphic};
 use crate::NameId;
 use crate::shared_map::{SharedMap, SharedSet};
-use crate::symbols::SymbolId;
-use std::sync::{Arc, Mutex};
+use crate::symbols::{SymbolId, Universe};
+use classfile::{ClassInfo, Jdk, SharedJdk};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// The state of a universe's loaders of class files: the JDK's, the jars', and the Java stubs of
 /// the Scala library; a fork copies it as one value.
@@ -12,7 +13,10 @@ pub struct Loaders {
     /// classes.
     pub java_stubs: SharedSet<SymbolId>,
     /// The JDK whose class files give the JDK classes the library lacks, if one is used.
-    pub jdk: Option<Arc<Mutex<classfile::Jdk>>>,
+    pub jdk: Option<SharedJdk>,
+    /// Whether the library's own classes stay as the library has them, whatever the JDK's class
+    /// files of their names say.
+    pub keeps_library_classes: bool,
     /// The JDK class file of each library class `jdk_class_of` was asked for, if it has one.
     pub jdk_classes: SharedMap<SymbolId, Option<Arc<classfile::ClassInfo>>>,
     /// The packages and names no class file of the JDK or the jars gives a declaration for.
@@ -47,4 +51,55 @@ pub struct Loaders {
     pub jdk_companion_classes: SharedSet<SymbolId>,
     /// The library's members of JDK classes checked against the JDK's class files.
     pub jdk_checked: SharedSet<SymbolId>,
+}
+
+impl Universe {
+    /// Makes the JDK's packages and classes the library lacks known from `jdk`'s class files, and
+    /// the library's JDK classes have the members those files give them.
+    pub fn set_jdk(&mut self, jdk: Jdk) {
+        self.enter_jdk(Arc::new(Mutex::new(jdk)), false);
+    }
+
+    /// Makes the JDK's packages and classes the library lacks known from `jdk`'s class files, the
+    /// library's own classes unchanged: `java.time.Duration` resolves, a member that javalib's
+    /// `java.lang.Class` lacks does not. `has_jdk` stays false.
+    pub fn set_lacking_jdk_classes(&mut self, jdk: SharedJdk) {
+        self.enter_jdk(jdk, true);
+    }
+
+    /// Uses `jdk`, the library's own classes kept if `keeps_library_classes`.
+    fn enter_jdk(&mut self, jdk: SharedJdk, keeps_library_classes: bool) {
+        self.loaders.jdk = Some(jdk);
+        self.loaders.keeps_library_classes = keeps_library_classes;
+        self.loaders.jdk_classes.clear();
+        self.loaders.class_file_misses.clear();
+    }
+
+    /// Shares the universe's JDK, if it has one.
+    pub fn shared_jdk(&self) -> Option<SharedJdk> {
+        self.loaders.jdk.clone()
+    }
+
+    /// Tells whether `set_jdk` gave a JDK, whose class files the library's JDK classes follow.
+    pub fn has_jdk(&self) -> bool {
+        self.loaders.jdk.is_some() && !self.loaders.keeps_library_classes
+    }
+
+    /// Reads the class of internal name `name` from the universe's JDK, none without one or if
+    /// the JDK lacks it.
+    pub fn jdk_class(&self, name: &str) -> Option<Arc<ClassInfo>> {
+        self.with_jdk(|jdk| jdk.class(name).cloned())?
+    }
+
+    /// Tells whether the JDK view provides class `internal` in place of a jar's: a class of the
+    /// universe's JDK, or without one, any class of `java.*` and `javax.*`.
+    pub fn jdk_provides(&self, internal: &str) -> bool {
+        let java = || internal.starts_with("java/") || internal.starts_with("javax/");
+        self.with_jdk(|jdk| jdk.has_class(internal)).unwrap_or_else(java)
+    }
+
+    /// Runs `read` on the universe's JDK, which it shares with its forks.
+    pub fn with_jdk<R>(&self, read: impl FnOnce(&mut Jdk) -> R) -> Option<R> {
+        Some(read(&mut self.loaders.jdk.as_ref()?.lock().unwrap_or_else(PoisonError::into_inner)))
+    }
 }

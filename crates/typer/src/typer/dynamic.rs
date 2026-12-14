@@ -26,6 +26,8 @@ pub struct Selections {
     pub structural: FxHashSet<TNodeId>,
     /// The left-hand side of the assignment being typed.
     pub lhs: Option<NodeId>,
+    /// The qualifier of the left-hand side just typed, if that is a structural value.
+    pub lhs_qual: Option<TNodeId>,
 }
 
 /// A selection over `Dynamic` left for the application or assignment around it (dotty's
@@ -127,10 +129,7 @@ impl Typer<'_> {
         if self.extension_visible(name, ctx) && !self.extensions_reject(qual, name, Pt::Any, ctx) {
             return Ok(true);
         }
-        let before = self.constraint.attempt();
-        let viewed = self.viewed(qual, Goal::Member(name), ctx);
-        self.constraint.abandon(before);
-        Ok(viewed?.is_some())
+        Ok(self.unconstrained(|t| t.viewed(qual, Goal::Member(name), ctx))?.is_some())
     }
 
     /// Refuses class template `rhs` with `parents` extending `scala.Dynamic` where `ctx` does not

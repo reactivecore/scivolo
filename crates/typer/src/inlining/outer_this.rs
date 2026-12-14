@@ -30,6 +30,17 @@ impl Expansion<'_, '_> {
         is_cls.then(|| self.i.this_tree(p, point)).flatten().ok_or(refused)
     }
 
+    /// `D.this` for the prefix of identifier `fun`, a member of `cls` that another class `D`
+    /// inherits: `f` in `object D extends C` (dotty's `desugarIdentPrefix`).
+    pub fn inheriting_this(&mut self, fun: TNodeId, cls: SymbolId) -> Option<TNodeId> {
+        let T::Ident { .. } = *self.i.tpd.tree(fun) else { return None };
+        let (Some(p), _) = self.i.u.sym_ref(self.i.tpd.get(fun).tpe?)? else { return None };
+        let this = self.i.u.this_of(p)?;
+        let inherited = self.i.u.class_symbol(this).is_some_and(|c| c != cls);
+        let point = Span::at(self.i.tpd.span(fun).start());
+        inherited.then(|| self.i.this_tree(p, point)).flatten()
+    }
+
     /// The prefix of identifier `fun` as a tree if a path other than a `this` (dotty's
     /// `desugarIdentPrefix`).
     pub fn ident_prefix(&mut self, fun: TNodeId) -> Option<TNodeId> {

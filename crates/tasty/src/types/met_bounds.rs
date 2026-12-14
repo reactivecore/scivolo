@@ -14,11 +14,13 @@ impl Universe {
     /// for `T` in `abstract class E extends B with C` of a `B` with `type T <: CharSequence` and
     /// a `C` with `type T <: Comparable[String]`; `Int | String .. Int & String` for `T` of
     /// `B & C` with `type T = Int` in `B` and `type T = String` in `C`. `None` without an
-    /// overrider, or if one is an alias or a class and `overriding_alias` gives it.
+    /// overrider, if one is an alias or a class and `overriding_alias` gives it, or for an alias
+    /// `s` among abstract ones, as `type C = D` of `A` in `B with A` of a `B` with `type C`.
     pub fn overriding_bounds(&mut self, prefix: TypeId, s: SymbolId) -> Option<TypeId> {
         let overriders = self.overriders(prefix, s);
         let aliases = self.part_aliases(prefix, s);
-        if overriders.is_empty() || aliases.len() == 1 {
+        let kept_alias = aliases.is_empty() && self.alias_of(s).is_some();
+        if overriders.is_empty() || aliases.len() == 1 || kept_alias {
             return None;
         }
         let mut met = self.symbol(s).owner.and_then(|base| self.bounds_seen_from(s, base, prefix));

@@ -99,7 +99,7 @@ ops! {
     "enterDecls" => enter_decls(cls: Sym, decls: Rest<Sym>) -> Fallible<()>;
     "classDef" => class_def(cls: Sym, n: Num, trees: Rest<Tree>) -> Fallible<TNodeId>;
     "typeIdent" => type_ident(s: Sym) -> Fallible<TNodeId>;
-    "applied" => applied(tpt: Tree, args: Rest<Tree>) -> TNodeId;
+    "applied" => applied(tpt: Tree, args: Rest<Tree>) -> Fallible<TNodeId>;
     "typeBoundsTree" => type_bounds_tree(lo: Tree, hi: Tree) -> TNodeId;
     "this" => seen_this(cls: Seen) -> Fallible<TNodeId>;
     "fieldMember" => field_member(cls: Sym, name: Name) -> Fallible<Option<Seen>>;
@@ -115,6 +115,7 @@ ops! {
     // implicits
     "isWhileTyping" => is_while_typing() -> bool;
     "macroSettings" => macro_settings() -> String;
+    "retainTrees" => retains_trees() -> bool;
     "search" => search(pt: Ty, owner: Num, rest: Rest<Num>) -> Fallible<Vec<i32>>;
     // imports
     "importSelector" => import_selector(bound: OptTree, names: Name) -> TNodeId;
@@ -128,7 +129,7 @@ ops! {
     "showTypeStructure" => show_type_structure(t: Ty) -> Fallible<Printed>;
     "typeString" => type_string(t: Ty) -> Fallible<Printed>;
     "typeName" => type_name(t: Ty) -> Fallible<String>;
-    "appliedTo" => applied_to(tycon: Ty, targs: Rest<Ty>) -> TypeId;
+    "appliedTo" => applied_to(tycon: Ty, targs: Rest<Ty>) -> Fallible<TypeId>;
     "dealias" => dealias(t: Ty) -> TypeId;
     "simplified" => simplified(t: Ty) -> Fallible<TypeId>;
     "byName" => by_name(t: Ty) -> TypeId;

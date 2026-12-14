@@ -10,8 +10,8 @@ mod map;
 mod select;
 
 use crate::tpd::{TNodeId, Tree as T};
-use crate::typer::{Pt, Typer};
-use tasty::{SymbolId, Type, TypeId, Universe};
+use crate::typer::{Pt, Refusal, Typer};
+use tasty::{SymbolId, Type, TypeId, Universe, VarId};
 
 /// One approximation of a type by a type that no longer mentions definitions going out of scope
 /// (dotty's `AvoidMap`), as the type of `{ class C; val c = new C; c }` becomes a type the code
@@ -59,11 +59,13 @@ impl Typer<'_> {
         let span = defs.iter().fold(self.tpd.span(tree), |s, &d| s.union(self.tpd.span(d)));
         let span = syntax::ast::Span::synthetic(span.start(), span.end());
         let syms: Vec<SymbolId> = defs.iter().filter_map(|&d| self.tpd.sym(d)).collect();
-        let original = self.tpd.get(tree).tpe;
+        let original = self.tpd.get(tree).tpe.map(|t| self.zonk(t));
         let tpe = original.map(|t| {
             let avoided = Avoid::new(&syms, &[]).at(self, t, 1);
             match avoided {
-                Some(a) if self.refers_to(t, &syms) => self.normalized(a.hi()),
+                Some(a) if self.refers_to(t, &syms) || self.types().var_bounds_refer_to(t, &syms) => {
+                    self.normalized(a.hi())
+                }
                 _ => t,
             }
         });
@@ -73,6 +75,31 @@ impl Typer<'_> {
         }
         let stats = self.tpd.list(&defs);
         self.tpd.node(T::Block { stats, expr: tree }, span, tpe, None)
+    }
+
+    /// Approximates `inst`, an instance of `v` found from its lower bound if `from_below`, by a
+    /// type without the values lifted out of an expression in the scope `v` was made in (dotty's
+    /// `fixLevels`): `Any` for `$1$.A` of `f(g.encode)`, eta-expanded to
+    /// `{ val $1$ = g; a => $1$.encode(a) }` with result type `$1$.A`.
+    pub fn without_lifted(&mut self, v: VarId, inst: TypeId, from_below: bool) -> Result<TypeId, Refusal> {
+        let lifted = self.constraint.lifted_beyond(self.u, v, inst);
+        if lifted.is_empty() {
+            return Ok(inst);
+        }
+        match Avoid::new(&lifted, &[]).at(self, inst, if from_below { 1 } else { -1 }) {
+            Some(a) => Ok(if from_below { a.hi() } else { a.lo() }),
+            None => Err(Refusal::gap("type variable instantiated to a type with a lifted value")),
+        }
+    }
+
+    /// Checks whether `expr` mentions the `lifted` values only in the bounds of type variables made
+    /// before them, which `without_lifted` avoids when they are instantiated.
+    pub fn lifted_only_in_older_vars(&mut self, expr: TNodeId, lifted: &[SymbolId]) -> bool {
+        let tpe = self.tpd.tpe(expr);
+        let tpe = self.zonk(tpe);
+        let vars = self.open_vars(tpe);
+        !self.types().escapes(tpe, lifted)
+            && vars.iter().all(|&v| !lifted.iter().any(|&s| self.constraint.made_after(v, s)))
     }
 
     /// Block result `expr`, ascribed a type without references to `locals` if its own has some

@@ -145,13 +145,21 @@ impl Classpath {
     /// Finds the file defining `top`, e.g. `scala.Predef$` → `scala/Predef$.nir`, in the roots,
     /// else from the provider of missing names.
     pub fn find(&mut self, top: &str) -> Option<Found> {
+        self.find_in_roots(top).or_else(|| {
+            let data = keep_errno(|| self.missing.as_mut()?.nir(top))?;
+            Some(Found { data: Cow::Owned(data), table: None, library: false })
+        })
+    }
+
+    /// Finds the file defining `top` in the roots.
+    pub fn find_in_roots(&mut self, top: &str) -> Option<Found> {
         let rel = format!("{}.nir", top.replace('.', "/"));
         if let Some(data) = self.read_ahead.remove(&rel) {
             return Some(Found { data: Cow::Owned(data), table: None, library: false });
         }
         let own = self.own;
         keep_errno(|| {
-            let found = self.roots.iter_mut().enumerate().find_map(|(i, root)| {
+            self.roots.iter_mut().enumerate().find_map(|(i, root)| {
                 let (data, table) = match root {
                     Root::Image(image) => {
                         image.find(&rel).map(|(data, table)| (Cow::Borrowed(data), table.map(Table)))?
@@ -159,12 +167,7 @@ impl Classpath {
                     root => (Cow::Owned(read(root, &rel)?), None),
                 };
                 Some(Found { data, table, library: i >= own })
-            });
-            if found.is_some() {
-                return found;
-            }
-            let data = Cow::Owned(self.missing.as_mut()?.nir(top)?);
-            Some(Found { data, table: None, library: false })
+            })
         })
     }
 }

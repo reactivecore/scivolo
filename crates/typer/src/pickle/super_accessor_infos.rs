@@ -54,10 +54,10 @@ fn with_own_value_params(u: &mut Universe, member: SymbolId, info: TypeId) -> Ty
 fn with_this(u: &mut Universe, t: TypeId, owner: SymbolId, this_: TypeId) -> TypeId {
     u.map_type(t, &mut |u, x| match *u.ty(x) {
         Type::This(c) => (u.class_symbol(c) == Some(owner)).then_some(this_),
-        Type::Annotated(parent, annot) => {
+        Type::Annotated(parent, annot) if u.types().annotation_refs(x).is_empty() => {
             let (parent, annot) = (with_this(u, parent, owner, this_), with_this(u, annot, owner, this_));
             let annotated = u.intern_type(Type::Annotated(parent, annot));
-            Some(u.carry_annotation_tree(x, annotated))
+            Some(u.carry_annotation(x, annotated))
         }
         _ => None,
     })

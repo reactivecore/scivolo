@@ -96,7 +96,11 @@ pub fn is_platform_sam(l: &mut Lower, c: SymbolId) -> bool {
         .filter(|&&b| b != object && b != any)
         .flat_map(|&b| l.u.decls(b).unwrap_or_default())
         .collect();
-    if decls.into_iter().any(|d| matches!(l.u.symbol(d).kind, Kind::Val | Kind::Param)) {
+    let is_field = |d| {
+        let s = l.u.symbol(d);
+        matches!(s.kind, Kind::Val | Kind::Param) && !s.name.starts_with(nme::LOCAL_DUMMY_PREFIX)
+    };
+    if decls.into_iter().any(is_field) {
         return false;
     }
     let [sam] = abstract_methods(l, c)[..] else { return false };

@@ -6,6 +6,7 @@
 use crate::defn::type_ref;
 use crate::tpd::{Build, TNodeId, Tpd};
 use crate::typer::Refusal;
+use crate::typer::effective_constructors::effective_constructor_info;
 use syntax::ast::Span;
 use syntax::names::Names;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
@@ -41,6 +42,10 @@ impl Reflect<'_> {
             };
             let Some(w) = term_ref.then(|| self.u.widen_once(t)).flatten().filter(|&w| w != t) else {
                 return t;
+            };
+            let w = match self.u.sym_ref(t) {
+                Some((prefix, s)) => effective_constructor_info(self.u, s, w, prefix),
+                None => w,
             };
             t = self.u.by_name(w).unwrap_or(w);
         }

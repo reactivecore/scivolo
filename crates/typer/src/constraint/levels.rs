@@ -5,6 +5,7 @@
 //! came to refer to local symbols avoided once they go out of scope.
 
 use super::Constraint;
+use syntax::ast::Span;
 use tasty::{Kind, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 
 /// How many variables deep `refers_to_local` looks through bounds for local symbols.
@@ -18,15 +19,28 @@ pub struct At {
     pub nesting: u32,
 }
 
+/// The tree being typed: the nesting of its scope and its span.
+#[derive(Clone, Copy)]
+pub struct Site {
+    pub nesting: u32,
+    pub span: Span,
+}
+
+impl Default for Site {
+    fn default() -> Site {
+        Site { nesting: 0, span: Span::NONE }
+    }
+}
+
 impl Constraint {
-    /// Sets the nesting of the scope being typed, returning the previous one.
-    pub fn set_nesting(&mut self, nesting: u32) -> u32 {
-        std::mem::replace(&mut self.nesting, nesting)
+    /// Sets the tree being typed, returning the previous one.
+    pub fn set_site(&mut self, site: Site) -> Site {
+        std::mem::replace(&mut self.site, site)
     }
 
     /// Gives where a variable made now is made.
     pub fn here(&self, u: &Universe) -> At {
-        At { born: u.next_symbol(), nesting: self.nesting }
+        At { born: u.next_symbol(), nesting: self.site.nesting }
     }
 
     /// Replaces each variable without instance in `t` whose bounds refer to a local symbol
@@ -50,6 +64,34 @@ impl Constraint {
         self.defined_at.insert(s, at);
     }
 
+    /// Makes lifted value `s`, as `$1$` of `f().copy(x = 1)`, local to the scope being typed: what
+    /// is inferred in that scope may refer to it, also types introduced before it (dotty's
+    /// `nestingLevel` of a symbol `Lifter.lift` makes).
+    pub fn define_lifted(&mut self, s: SymbolId) {
+        self.lifted.insert(s, self.site.nesting);
+    }
+
+    /// Whether `s` is a lifted value.
+    pub fn is_lifted(&self, s: SymbolId) -> bool {
+        self.lifted.contains_key(&s)
+    }
+
+    /// Finds the lifted values in `t` that an instance of `v` cannot refer to unless both its
+    /// bounds are `t` (dotty's `needsFix`): those of the scope `v` was made in and of scopes in it.
+    pub fn lifted_beyond(&self, u: &Universe, v: VarId, t: TypeId) -> Vec<SymbolId> {
+        let mut out = Vec::new();
+        let at = self.vars[v.0 as usize].at;
+        u.for_each_part(t, &mut |u, part| {
+            if let Type::Sym(_, s) = *u.ty(part)
+                && self.lifted.get(&s).is_some_and(|&nesting| nesting >= at.nesting)
+                && self.level(s).0 >= at.born.0
+            {
+                out.push(s);
+            }
+        });
+        out
+    }
+
     /// The symbol whose definition `s` counts as.
     fn level(&self, s: SymbolId) -> SymbolId {
         self.defined_at.get(&s).copied().unwrap_or(s)
@@ -70,7 +112,7 @@ impl Constraint {
             Type::Var(x) => vars.push(x),
             _ => {}
         });
-        syms.into_iter().any(|s| self.is_local_since(u, s, at.born))
+        syms.into_iter().any(|s| self.is_local_since(u, s, at))
             || vars.into_iter().any(|x| {
                 let e = self.vars[x.0 as usize];
                 let bounds = |c: &Self, u: &Universe, b| c.refers_to_local(u, b, at, depth - 1);
@@ -137,44 +179,16 @@ impl Constraint {
         true
     }
 
-    /// Records in `v`'s entry the oldest local symbol defined after `v` that `raw`, a lower bound
-    /// adding avoided, refers to with its singleton type widened: `x` of `x.A`, none of `y.type`
-    /// with `y: Int` (dotty adds such a bound again widened). The caller passes only a bound
-    /// that its avoided form does not absorb under untrusted bounds: `x.A >: Int | M <: Int & M`,
-    /// not `Raw[body.R]` avoided as `Raw[?]` (dotty's `lo | bound` in `addOneBound`).
-    pub fn note_avoided(&mut self, u: &Universe, v: VarId, raw: TypeId) {
-        let i = v.0 as usize;
-        let born = self.vars[i].at.born;
-        let mut oldest = self.vars[i].avoided;
-        u.for_each_part(raw, &mut |u, part| {
-            if let Type::Sym(_, s) = *u.ty(part)
-                && self.is_local_since(u, s, born)
-                && oldest.is_none_or(|o| s.0 < o.0)
-            {
-                oldest = Some(s);
-            }
-        });
-        if oldest != self.vars[i].avoided {
-            self.log.push((i, self.vars[i]));
-            self.vars[i].avoided = oldest;
-        }
-    }
-
-    /// Whether a lower bound of `v` referred to one of `syms` as the oldest local symbol it had
-    /// to avoid.
-    pub fn avoided_one_of(&self, v: VarId, syms: &[SymbolId]) -> bool {
-        self.vars[v.0 as usize].avoided.is_some_and(|s| syms.contains(&s))
-    }
-
-    /// Whether `s`, other than a type parameter, is defined from `born` on, or its owner is, in a
-    /// method or value.
-    pub fn is_local_since(&self, u: &Universe, s: SymbolId, born: SymbolId) -> bool {
+    /// Whether `s`, other than a type parameter, is defined since `at`, or its owner is, in a method
+    /// or value; a lifted value only if its scope is nested more deeply than `at`.
+    pub fn is_local_since(&self, u: &Universe, s: SymbolId, at: At) -> bool {
         if u.symbol(s).kind == Kind::TypeParam {
             return false;
         }
         let mut s = s;
         while let Some(o) = u.symbol(s).owner {
-            if self.level(s).0 >= born.0 && matches!(u.symbol(o).kind, Kind::Def | Kind::Val) {
+            let nested = self.lifted.get(&s).is_none_or(|&nesting| nesting > at.nesting);
+            if nested && self.level(s).0 >= at.born.0 && matches!(u.symbol(o).kind, Kind::Def | Kind::Val) {
                 return true;
             }
             s = o;

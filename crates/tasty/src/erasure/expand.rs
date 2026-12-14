@@ -21,8 +21,9 @@ impl Universe {
 
     /// `expand`, or for `tycon` an abstract type bounded by a type lambda, that lambda's body,
     /// met with the bounds of the abstract types overriding it in the class of its prefix and with
-    /// the one a refinement of its prefix's type bounds it by (dotty's `superType` of an applied
-    /// type).
+    /// the one a refinement of its prefix's type bounds it by, which may be the only one to declare
+    /// it, as `List[Int]` for `x.G[Int]` of `x: { type G[X] <: List[X] }` (dotty's `superType` of
+    /// an applied type).
     pub fn expand_upper(&mut self, tycon: TypeId, args: &[TypeId]) -> Option<TypeId> {
         self.applied_info(tycon, args, true)
     }
@@ -33,7 +34,11 @@ impl Universe {
             Type::TypeRef(p, n) => (Some(p), self.resolve(p, n, true)),
             _ => (None, None),
         };
-        let alias = alias?;
+        let Some(alias) = alias else {
+            let Type::TypeRef(p, n) = *self.ty(tycon) else { return None };
+            let refined = self.refinement_named(p, n)?;
+            return self.lambda_applied(refined, args, upper);
+        };
         let kind = self.symbol(alias).kind;
         if kind != Kind::Type && !(upper && kind == Kind::TypeParam) {
             return None;

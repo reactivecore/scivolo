@@ -3,6 +3,7 @@
 
 use super::Typer;
 use super::capture_types::{has_captures, is_retains_like};
+use super::effective_constructors::effective_constructor_info;
 use super::type_ops::TypeOps;
 use tasty::{Binding, Kind, NameId, SymbolId, Type, TypeId};
 
@@ -41,7 +42,7 @@ impl Typer<'_> {
             None => self.u.info(s),
         };
         let info = self.resolve_class_params(info);
-        let info = self.effective_constructor_info(s, info, prefix);
+        let info = effective_constructor_info(self.u, s, info, prefix);
         Some(self.with_repeated_class(info))
     }
 

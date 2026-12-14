@@ -1,0 +1,19 @@
+0 Any class java.lang.Object
+1 Object class java.lang.Object
+2 Object class java.lang.Object
+3 scala.runtime.BoxedUnit class scala.runtime.BoxedUnit
+4 Object class java.lang.Object
+5 Object class java.lang.Object
+6 Int int
+7 Object class java.lang.Object
+8 Object class java.lang.Object
+9 Object class java.lang.Object
+10 Any class java.lang.Object
+11 Unit void
+12 AnyVal class java.lang.Object
+13 scala.runtime.BoxedUnit class scala.runtime.BoxedUnit
+Object[]
+BoxedUnit[]
+Object[]
+Array[scala.runtime.BoxedUnit]
+Array[java.lang.Object]

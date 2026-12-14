@@ -27,8 +27,8 @@ mod widen;
 use crate::shared::Shared;
 use crate::{FileId, SymbolId};
 
-pub use annotation_trees::AnnotationTree;
-pub use decode::{Decoder, param_tree_clauses};
+pub use annotation_trees::{AnnotationTree, HeldAnnotation};
+pub use decode::{Decoder, param_tree_clauses, reference_nodes};
 pub use name_table::NameId;
 use name_table::NameTable;
 pub use parts::Binding;

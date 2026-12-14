@@ -11,7 +11,6 @@ use super::{QuoteSource, Refusal, TreePickler, pickle};
 use crate::defn::type_ref;
 use crate::tpd::{List, TNodeId, Tpd, Tree as T};
 use rustc_hash::FxHashMap;
-use std::cell::Cell;
 use syntax::ast::Span;
 use syntax::names::Names;
 use tasty::tags::{IDENTtpt, INLINED, MACRO, SELECTtpt};
@@ -59,8 +58,8 @@ pub struct File<'a> {
 }
 
 /// The TASTy of the top-level classes of package clause `root` of `source`, but of the
-/// object classes whose companion class is among them. The library annotation trees of
-/// annotated types pickled are read on demand, the class pickled again after each. A refusal
+/// object classes whose companion class is among them. The annotation trees of annotated types
+/// pickled are read and mapped on demand, the class pickled again after that. A refusal
 /// carries the span of the tree refused.
 pub fn pickle_file(
     (u, tpd, names): (&mut Universe, &mut Tpd, &mut Names),
@@ -79,13 +78,16 @@ pub fn pickle_file(
     let mut out = Vec::new();
     for class in classes {
         let Some(sliced) = slice(u, tpd, root, class) else { continue };
-        let unread = Cell::new(None);
+        let mut unread = Vec::new();
         let file = File { facts, root_class: class };
         let (tasty, super_accessors) = loop {
-            let pickled = pickle((u, &*tpd, &*names), sliced, &[], (Some(source), Some(&file)), &unread);
-            let Some(tree) = unread.take() else { break pickled? };
-            let read = crate::unpickle::type_annotation(u, tpd, names, tree);
-            tpd.set_held_annotation(tree, read.map_err(crate::typer::Refusal::gap));
+            let pickled = pickle((u, &*tpd, &*names), sliced, &[], (Some(source), Some(&file)), &mut unread);
+            if unread.is_empty() {
+                break pickled?;
+            }
+            for annotation in unread.drain(..) {
+                crate::unpickle::read_annotation(u, tpd, names, annotation);
+            }
         };
         let parsed = tasty::Tasty::parse(&tasty).ok();
         let trees = parsed.as_ref().and_then(|t| tasty::Ast::parse(t.section("ASTs")?.bytes).ok());

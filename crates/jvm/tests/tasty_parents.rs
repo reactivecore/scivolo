@@ -56,6 +56,11 @@ fn classes_read_from_tasty_extend_aliases_of_applied_classes() {
 }
 
 #[test]
+fn macros_naming_jdk_classes_javalib_lacks_run() {
+    runs_against_tasty("jdkmacros", "Main");
+}
+
+#[test]
 fn members_of_paths_typed_by_overridden_abstract_types_read_from_tasty_resolve() {
     runs_against_tasty("overriddenbounds", "overriddenbounds");
 }
@@ -93,6 +98,55 @@ fn members_inherited_through_an_object_the_unit_recompiles_are_found_before_its_
 #[test]
 fn a_recompiled_object_inherits_through_a_tasty_parent_selecting_from_itself() {
     runs_against_tasty("recompiledselfprefix", "q.recompiledselfprefix");
+}
+
+/// #695: the pair of `val (a, b) = …` is `$N$` as dotty names it, as an abstract member of the trait
+/// and as the local variable of an inlined body; the field and trait setter made of the member
+/// are `lib$Dispatching$$$N`.
+#[test]
+fn pattern_definitions_read_from_tasty_keep_the_names_of_their_pairs() {
+    runs_against_tasty("patterntraits", "patterntraits");
+    let user = root().join("tmp/jvm-test/patterntraits/user");
+    let has = |class: &str, name: &str| {
+        let utf8 = [&[1, 0, name.len() as u8], name.as_bytes()].concat();
+        std::fs::read(user.join(class)).is_ok_and(|bytes| bytes.windows(utf8.len()).any(|w| w == utf8))
+    };
+    if user.exists() {
+        assert!(has("patterntraits$.class", "$3$"));
+        assert!(has("Dispatcher.class", "lib$Dispatching$$$2$"));
+        assert!(has("Dispatcher.class", "lib$Dispatching$$$2"));
+        assert!(has("Dispatcher.class", "lib$Dispatching$_setter_$lib$Dispatching$$$2_$eq"));
+    }
+}
+
+#[test]
+fn aliases_read_from_tasty_applied_to_wildcards_bound_the_members_they_refine() {
+    runs_against_tasty("tastywildcards", "tastywildcards");
+}
+
+#[test]
+fn implicits_of_an_object_in_an_object_read_from_tasty_are_candidates_once() {
+    runs_against_tasty("nestedscopes", "nestedscopes");
+}
+
+#[test]
+fn candidates_a_macro_summons_fail_by_an_inline_match_without_a_matching_case() {
+    runs_against_tasty("summonedinlines", "summonedinlines");
+}
+
+#[test]
+fn named_arguments_spliced_into_a_quote_have_the_type_of_the_spliced_tree() {
+    runs_against_tasty("namedsplices", "namedsplices");
+}
+
+#[test]
+fn inline_methods_of_an_object_inside_one_with_opaque_types_see_the_types_they_stand_for() {
+    runs_against_tasty("nestedopaques", "nestedopaques");
+}
+
+#[test]
+fn givens_of_opaque_types_are_no_import_suggestions_for_a_mismatch() {
+    runs_against_tasty("opaquegivens", "opaquegivens");
 }
 
 #[test]

@@ -78,15 +78,7 @@ impl SemanticTypes<'_> {
             members.push((name, info));
             parent = p;
         }
-        let mut parents = Vec::new();
-        let mut todo = vec![parent];
-        while let Some(p) = todo.pop() {
-            match *self.u.ty(p) {
-                Type::And(a, b) => todo.extend([b, a]),
-                _ => parents.push(p),
-            }
-        }
-        let parents = self.all(&parents)?;
+        let parents = self.all(&self.u.operands(parent, false))?;
         let owner = self.owner;
         let decls: Vec<Linked> = members
             .into_iter()

@@ -3,8 +3,82 @@
 //! One of two pattern constraints, keeping only what both need (dotty's `necessaryEither`).
 
 use super::super::Typer;
-use super::constrain::{subsumes, var_bounds};
-use tasty::{SymbolId, TypeId, TypeVars};
+use crate::constraint::Constraint;
+use tasty::{Changes, GadtChanges, Mark, SymbolId, TypeId, TypeVars, Universe, VarId};
+
+/// The constraint and the GADT constraint before a comparison, whose changes may be undone and
+/// made again.
+#[derive(Clone, Copy)]
+pub struct ConstraintMark {
+    vars: Mark,
+    gadt: Mark,
+}
+
+/// The changes a comparison made, undone: those to the constraint with the bounds its changed
+/// variables got, those to the GADT constraint, and the symbols that had before.
+pub struct Undone {
+    changes: Changes,
+    bounds: Vec<(TypeId, TypeId)>,
+    gadt: Option<GadtChanges>,
+    registered: Vec<SymbolId>,
+}
+
+impl ConstraintMark {
+    /// Records the constraint and the GADT constraint.
+    pub fn take(t: &Typer) -> Self {
+        ConstraintMark { vars: t.constraint.mark(), gadt: t.u.gadt().mark() }
+    }
+
+    /// Undoes the changes to both made since.
+    pub fn rollback(self, t: &mut Typer) {
+        t.constraint.rollback(self.vars);
+        t.u.gadt_mut().rollback(self.gadt);
+    }
+
+    /// Undoes the changes to both made since and gives them, to make again.
+    pub fn undo(self, t: &mut Typer) -> Undone {
+        let (changes, gadt) = (t.constraint.changes_since(self.vars), t.u.gadt().changes_since(self.gadt));
+        let bounds = var_bounds(&t.constraint, &changes.vars);
+        self.rollback(t);
+        Undone { changes, bounds, gadt, registered: t.u.gadt().symbols().collect() }
+    }
+
+    /// Keeps the changes of one of two comparisons that hold, `left` undone and the other made
+    /// since: the one the other subsumes, else neither.
+    pub fn keep_weaker(self, t: &mut Typer, left: Undone) {
+        let right = self.undo(t);
+        let mut vars = left.changes.vars.clone();
+        vars.extend(right.changes.vars.iter().filter(|v| !left.changes.vars.contains(v)));
+        let pre = var_bounds(&t.constraint, &vars);
+        let (l, r) = (left.bounds_of(&vars, &pre), right.bounds_of(&vars, &pre));
+        let registered = &left.registered;
+        if subsumes(t.u, &l, &r, &pre)
+            && t.u.gadt_subsumes(left.gadt.as_ref(), right.gadt.as_ref(), registered)
+        {
+            right.redo(t);
+        } else if subsumes(t.u, &r, &l, &pre)
+            && t.u.gadt_subsumes(right.gadt.as_ref(), left.gadt.as_ref(), registered)
+        {
+            left.redo(t);
+        }
+    }
+}
+
+impl Undone {
+    /// Makes the changes again.
+    pub fn redo(self, t: &mut Typer) {
+        t.constraint.redo(self.changes);
+        if let Some(g) = self.gadt {
+            t.u.gadt_mut().redo(g);
+        }
+    }
+
+    /// Lists the bounds of `vars` after the changes, `pre` those before them.
+    fn bounds_of(&self, vars: &[VarId], pre: &[(TypeId, TypeId)]) -> Vec<(TypeId, TypeId)> {
+        let changed = |v| self.changes.vars.iter().position(|&w| w == v);
+        vars.iter().zip(pre).map(|(&v, &pre)| changed(v).map_or(pre, |i| self.bounds[i])).collect()
+    }
+}
 
 /// Whether `first` holds, or else `second`; when both do, the constraints and GADT constraint
 /// of the one the other subsumes, else those before both (dotty's `necessaryEither`).
@@ -13,54 +87,38 @@ pub fn either(
     first: impl FnOnce(&mut Typer) -> bool,
     second: impl FnOnce(&mut Typer) -> bool,
 ) -> bool {
-    let (mark, gadt_mark) = (t.constraint.mark(), t.u.gadt().mark());
+    let before = ConstraintMark::take(t);
     if !first(t) {
         return second(t);
     }
-    let (left, left_gadt) = (t.constraint.changes_since(mark), t.u.gadt().changes_since(gadt_mark));
-    let left_bounds = var_bounds(&t.constraint, &left.vars);
-    t.constraint.rollback(mark);
-    t.u.gadt_mut().rollback(gadt_mark);
-    let pre: Vec<SymbolId> = t.u.gadt().symbols().collect();
-    if !second(t) {
-        t.constraint.rollback(mark);
-        t.u.gadt_mut().rollback(gadt_mark);
-        t.constraint.redo(left);
-        if let Some(g) = left_gadt {
-            t.u.gadt_mut().redo(g);
-        }
-        return true;
-    }
-
-    let right = t.constraint.changes_since(mark);
-    let right_gadt = t.u.gadt().changes_since(gadt_mark);
-    let mut vars = left.vars.clone();
-    vars.extend(right.vars.iter().filter(|v| !left.vars.contains(v)));
-    let right_bounds = var_bounds(&t.constraint, &vars);
-    t.constraint.rollback(mark);
-    t.u.gadt_mut().rollback(gadt_mark);
-    let pre_bounds = var_bounds(&t.constraint, &vars);
-    let left_bounds: Vec<(TypeId, TypeId)> = vars
-        .iter()
-        .zip(&pre_bounds)
-        .map(|(v, &pre)| left.vars.iter().position(|w| w == v).map_or(pre, |i| left_bounds[i]))
-        .collect();
-
-    let keep_right = subsumes(t.u, &left_bounds, &right_bounds, &pre_bounds)
-        && t.u.gadt_subsumes(left_gadt.as_ref(), right_gadt.as_ref(), &pre);
-    let keep_left = !keep_right
-        && subsumes(t.u, &right_bounds, &left_bounds, &pre_bounds)
-        && t.u.gadt_subsumes(right_gadt.as_ref(), left_gadt.as_ref(), &pre);
-    if keep_right {
-        t.constraint.redo(right);
-        if let Some(g) = right_gadt {
-            t.u.gadt_mut().redo(g);
-        }
-    } else if keep_left {
-        t.constraint.redo(left);
-        if let Some(g) = left_gadt {
-            t.u.gadt_mut().redo(g);
-        }
+    let left = before.undo(t);
+    if second(t) {
+        before.keep_weaker(t, left);
+    } else {
+        before.rollback(t);
+        left.redo(t);
     }
     true
+}
+
+/// Lists the bounds of `vars`, both an instance if a variable has one.
+fn var_bounds(constraint: &Constraint, vars: &[VarId]) -> Vec<(TypeId, TypeId)> {
+    vars.iter().map(|&v| constraint.instance(v).map_or_else(|| constraint.bounds(v), |t| (t, t))).collect()
+}
+
+/// Tells whether the bounds `c1` lie within the bounds `c2`: always if `c2` is `pre`, never if only
+/// `c1` is (dotty's `subsumes`).
+fn subsumes(
+    u: &mut Universe,
+    c1: &[(TypeId, TypeId)],
+    c2: &[(TypeId, TypeId)],
+    pre: &[(TypeId, TypeId)],
+) -> bool {
+    if c2 == pre {
+        return true;
+    }
+    if c1 == pre {
+        return false;
+    }
+    c1.iter().zip(c2).all(|(&(lo1, hi1), &(lo2, hi2))| u.is_subtype(lo2, lo1) && u.is_subtype(hi1, hi2))
 }

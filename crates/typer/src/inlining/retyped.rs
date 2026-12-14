@@ -39,8 +39,8 @@ impl Inlining<'_> {
                 }
                 Ok(t)
             }
-            T::Inlined { expansion, .. } => {
-                self.tpd.get_mut(t).tpe = Some(self.tpd.tpe(expansion));
+            T::Inlined { expansion: inner, .. } | T::NamedArg { arg: inner, .. } => {
+                self.tpd.get_mut(t).tpe = Some(self.tpd.tpe(inner));
                 Ok(t)
             }
             T::Match { cases: parts, .. } | T::Alternative { trees: parts } => {

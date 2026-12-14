@@ -1,0 +1,6 @@
+Schema(List(1),None,None,null)
+Schema(List(1),Some(b),None,null)
+Some(Schema(List(1),None,None,null))
+Schema(List(1),None,None,null)
+Schema(List(1),Some(a),None,null)
+List(List(1), List(s))

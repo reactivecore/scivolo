@@ -213,6 +213,13 @@ fn extern_runtime_overloads_convert_their_arguments_as_their_bodies() {
 }
 
 #[test]
+fn stackalloc_allocates_at_least_its_computed_size() {
+    let (dir, bin) = build_sources("stackallocsizes");
+    let expected = std::fs::read_to_string(dir.join("stackallocsizes.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &[]), expected);
+}
+
+#[test]
 fn a_boundary_stops_naming_continuations_as_unsupported() {
     let (_, bin) = build_sources("nocontinuations");
     let out = output(&mut Command::new(bin), "run", timeout());

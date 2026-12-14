@@ -45,7 +45,8 @@ impl Typer<'_> {
     /// (`OrderingConstraint.replace`).
     fn instantiate_var_as(&mut self, v: VarId, from_below: bool, forced: bool) -> Result<(), Refusal> {
         let inst = self.instance_type(v, (from_below, forced))?;
-        let hi = self.constraint.bounds(v).1;
+        let (lo, hi) = self.constraint.bounds(v);
+        let inst = if lo == hi { inst } else { self.without_lifted(v, inst, from_below)? };
         let hi = self.zonk(hi);
         if from_below
             && self.u.var(hi).is_some()

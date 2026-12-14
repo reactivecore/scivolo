@@ -11,23 +11,22 @@ impl Typer<'_> {
     /// class with type parameters `params` applied to wildcards, else of the type lambda that
     /// `alias` stands for. Bounds of the parameter contained in `bounds` are kept whole but a
     /// Java class's, whose `Nothing` is the one of the typer (dotty's `tparamBounds` and
-    /// `TypeBounds.&` of `mapPatternBounds`). Refuses (`None`) the class parameter bounds that
-    /// `param_info_seen_from_wildcards` refuses.
+    /// `TypeBounds.&` of `mapPatternBounds`).
     pub fn with_pattern_param_bounds(
         &mut self,
         (bounds, tycon): (TypeId, TypeId),
         (alias, i): (Option<SymbolId>, usize),
         params: &[SymbolId],
-    ) -> Option<TypeId> {
+    ) -> TypeId {
         let param = params.get(i).copied();
         let (declared, dependent) = match (alias, param) {
             (Some(c), _) => {
                 (self.lambda_param_bounds(c, i).map(|d| self.seen_from_prefix(d, tycon, c)), params)
             }
-            (None, Some(p)) => (Some(self.param_info_seen_from_wildcards(p, tycon, params)?), &[][..]),
+            (None, Some(p)) => (Some(self.param_info_seen_from_wildcards(p, tycon, params)), &[][..]),
             (None, None) => (None, params),
         };
-        let Some(declared) = declared else { return Some(bounds) };
+        let Some(declared) = declared else { return bounds };
         let whole = alias.is_some() || param.is_some_and(|p| !self.is_java_member(p));
         if whole
             && !self.refers_to(declared, dependent)
@@ -35,12 +34,12 @@ impl Typer<'_> {
             && self.types().frozen_conforms(lo, plo)
             && self.types().frozen_conforms(phi, hi)
         {
-            return Some(declared);
+            return declared;
         }
-        Some(match alias {
+        match alias {
             Some(_) => bounds,
             None => self.intersect_bounds(bounds, declared, dependent),
-        })
+        }
     }
 
     /// Determines type `t` of a member of `c` as seen from the prefix of type constructor `tycon`,

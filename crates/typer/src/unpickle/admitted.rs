@@ -24,7 +24,8 @@ impl Unpickler<'_> {
 fn refusal(u: &mut Universe, t: TypeId, bound: &[(tasty::FileId, NameId)]) -> Option<Refusal> {
     let mut found = None;
     u.map_type(t, &mut |u, part| {
-        let refused = match *u.ty(part) {
+        let ty = *u.ty(part);
+        let refused = match ty {
             Type::Lambda { binder, params, result } => {
                 let mut inner = bound.to_vec();
                 inner.extend(u.params_of(params).iter().map(|&(n, _)| (binder.0, n)));
@@ -36,6 +37,7 @@ fn refusal(u: &mut Universe, t: TypeId, bound: &[(tasty::FileId, NameId)]) -> Op
                 return Some(part);
             }
             Type::Local(b, n) if bound.iter().any(|(f, m)| *f == b.0 && *m == n) => None,
+            Type::PackageName(n) if u.package_or_jdk(n).is_some() => None,
             Type::Other(_) | Type::Local(..) | Type::PackageName(_) => Some("undecoded type read from TASTy"),
             Type::TypeRef(p, n) | Type::TermRef(p, n) => {
                 let is_type = u.type_ref(part).is_some();
@@ -59,18 +61,12 @@ fn refusal(u: &mut Universe, t: TypeId, bound: &[(tasty::FileId, NameId)]) -> Op
 }
 
 /// Whether `p.n` names a type parameter of the class of `p`, as dotty's capture conversion
-/// writes the argument of `t: C[?]` (`t.T`).
+/// writes the argument of `t: C[?]` (`t.T`); of an intersection, the class of an operand.
 fn class_type_param(u: &mut Universe, p: TypeId, n: NameId) -> bool {
     let widened = u.widen(p);
-    has_type_param(u, widened, n)
-}
-
-/// Whether the class of `t`, or of a part of intersection `t`, has a type parameter named `n`.
-fn has_type_param(u: &mut Universe, t: TypeId, n: NameId) -> bool {
-    if let Type::And(a, b) = *u.ty(t) {
-        return has_type_param(u, a, n) || has_type_param(u, b, n);
-    }
-    let Some(c) = u.class_symbol(t) else { return false };
     let name = u.name(n).to_owned();
-    u.type_params(c).iter().any(|&tp| u.symbol(tp).name == name)
+    u.operands(widened, false).into_iter().any(|t| {
+        let params = u.class_symbol(t).map(|c| u.type_params(c)).unwrap_or_default();
+        params.iter().any(|&tp| u.symbol(tp).name == name)
+    })
 }

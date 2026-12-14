@@ -9,7 +9,7 @@ use names::nme;
 use syntax::ast::Span;
 use tasty::defn::PrimitiveClass as P;
 use tasty::tags::{MUTABLE, SYNTHETIC};
-use tasty::{Erased, Flags, Kind, SymbolId};
+use tasty::{Flags, Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
 impl Lower<'_> {
@@ -28,12 +28,9 @@ impl Lower<'_> {
         if accessors.is_empty() {
             return self.int_literal(name_hash);
         }
-        let primitive = accessors.iter().any(|&a| {
-            let info = self.u.info(a);
-            let e = self.u.erase(info);
-            e.is_primitive() || e == Erased::Unit
-        });
-        if !primitive {
+        let primitive =
+            |&a: &SymbolId| self.accessor_class(a).is_some_and(|c| self.u.is_primitive_value_class(c));
+        if !accessors.iter().any(primitive) {
             let module = self.ident(cc.murmur_hash3, Span::NONE);
             let this = self.this(class, Span::NONE);
             let seed = self.int_literal(mix(0xcafebabe_u32 as i32, name_hash));
@@ -56,7 +53,7 @@ impl Lower<'_> {
             let hash = self.field_hash(a, cc);
             stats.push(self.mix_into(acc, hash, cc.mix));
         }
-        let acc_ref = self.ident(acc, Span::NONE);
+        let acc_ref = self.local_ident(acc, Span::NONE);
         let size = self.int_literal(accessors.len() as i32);
         let finish = self.static_call(cc.finalize_hash, &[acc_ref, size]);
         let block = self.block(&stats, finish, Span::NONE);
@@ -65,39 +62,52 @@ impl Lower<'_> {
 
     /// `acc = mix(acc, hash)` for `mix` the method `Statics.mix`.
     fn mix_into(&mut self, acc: SymbolId, hash: TNodeId, mix: SymbolId) -> TNodeId {
-        let lhs = self.ident(acc, Span::NONE);
-        let current = self.ident(acc, Span::NONE);
+        let lhs = self.local_ident(acc, Span::NONE);
+        let current = self.local_ident(acc, Span::NONE);
         let rhs = self.static_call(mix, &[current, hash]);
         let unit = self.u.class_ref(tasty::defn::UNIT);
         let assign = self.tpd.node(Tree::Assign { lhs, rhs }, Span::NONE, Some(unit), None);
         self.positioned(assign)
     }
 
+    /// Finds the class of the value of accessor `a` before erasure (the `classSymbol` of its
+    /// `finalResultType`): a value class is itself, not the class of its underlying value.
+    pub fn accessor_class(&mut self, a: SymbolId) -> Option<SymbolId> {
+        let info = self.u.info(a);
+        let widened = self.u.widen(info);
+        self.u.least_class(widened)
+    }
+
     /// The hash of field `a` (dotty's `hashImpl`).
     fn field_hash(&mut self, a: SymbolId, cc: CaseClasses) -> TNodeId {
         let value = self.ident(a, Span::NONE);
-        let info = self.u.info(a);
-        match self.u.erase(info) {
-            Erased::Unit | Erased::Null => self.int_literal(0),
-            Erased::Prim(&P::BOOLEAN) => {
+        let Some(class) = self.accessor_class(a) else {
+            return self.static_call(cc.any_hash, &[value]);
+        };
+        let primitive = self.u.primitive_class(class);
+        if primitive.is_none() && self.u.is_primitive_value_class(class) || class == self.u.defn().null {
+            return self.int_literal(0);
+        }
+
+        match primitive {
+            Some(&P::BOOLEAN) => {
                 let (yes, no) = (self.int_literal(1231), self.int_literal(1237));
                 let int = self.u.class_ref(tasty::defn::INT);
                 let t = Tree::If { cond: value, thenp: yes, elsep: no, inline: false };
                 let t = self.tpd.node(t, Span::NONE, Some(int), None);
                 self.positioned(t)
             }
-            Erased::Prim(&P::INT) => value,
-            Erased::Prim(&P::SHORT | &P::BYTE | &P::CHAR) => {
-                let class = self.class_of(info).expect("a primitive class");
+            Some(&P::INT) => value,
+            Some(&P::SHORT | &P::BYTE | &P::CHAR) => {
                 let to_int = self.u.decls_named(class, nme::TO_INT).into_iter().next();
                 let sel = self.select(value, to_int.expect("`toInt`"), Span::NONE);
                 let int = self.u.class_ref(tasty::defn::INT);
                 self.tpd.get_mut(sel).tpe = Some(int);
                 self.positioned(sel)
             }
-            Erased::Prim(&P::LONG) => self.static_call(cc.long_hash, &[value]),
-            Erased::Prim(&P::DOUBLE) => self.static_call(cc.double_hash, &[value]),
-            Erased::Prim(&P::FLOAT) => self.static_call(cc.float_hash, &[value]),
+            Some(&P::LONG) => self.static_call(cc.long_hash, &[value]),
+            Some(&P::DOUBLE) => self.static_call(cc.double_hash, &[value]),
+            Some(&P::FLOAT) => self.static_call(cc.float_hash, &[value]),
             _ => self.static_call(cc.any_hash, &[value]),
         }
     }

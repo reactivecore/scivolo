@@ -225,10 +225,7 @@ impl Typer<'_> {
         if syms.is_empty() {
             return self.unsupported(id, MEMBER_NOT_FOUND);
         }
-        let syms = match converted {
-            true => syms,
-            false => self.accessible_or_inherited(syms, qual_tpe, &text, ctx),
-        };
+        let syms = self.accessible_or_inherited(syms, qual_tpe, &text, ctx);
         let sym = match self.chosen_or_viewed(id, (&syms, qual_tpe), pt, ctx) {
             Chosen::Sym(sym) => self.jdk_inherited(sym),
             Chosen::Unchosen(e)
@@ -243,6 +240,9 @@ impl Typer<'_> {
             return error;
         }
         if !converted && !self.is_accessible_from(sym, Some(qual_tpe), ctx) {
+            if let Some(structural) = self.structural_select(id, (qual, qual_tpe), (name, pt), ctx) {
+                return structural;
+            }
             if self.extension_visible(&text, ctx) && !self.extensions_reject(qual, &text, pt, ctx) {
                 return self.extension_or_view_select(id, qual, name, pt, ctx);
             }

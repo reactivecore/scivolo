@@ -5,7 +5,7 @@
 //! `isTransparent`, `dropTransparentTraits`).
 
 use super::Typer;
-use tasty::{Kind, Type, TypeId, TypeVars};
+use tasty::{Kind, Type, TypeId};
 
 /// How many transparent traits `without_transparent_traits` tries to drop at most.
 const MAX_DROPS: usize = 32;
@@ -15,25 +15,23 @@ impl Typer<'_> {
     /// result conforms to `bound`; `t` if each dropped trait conforms to the result (dotty's
     /// `dropTransparentTraits`).
     pub fn without_transparent_traits(&mut self, t: TypeId, bound: TypeId) -> TypeId {
-        let mark = self.constraint.mark();
-        let (mut kept, mut dropped) = (Vec::new(), Vec::new());
-        let mut current = t;
-        for _ in 0..MAX_DROPS {
-            let narrower = self.drop_one_transparent(current, &kept, &mut dropped);
-            if narrower == current {
-                break;
+        let dropped = self.constraining(|typer| {
+            let (mut kept, mut dropped) = (Vec::new(), Vec::new());
+            let mut current = t;
+            for _ in 0..MAX_DROPS {
+                let narrower = typer.drop_one_transparent(current, &kept, &mut dropped);
+                if narrower == current {
+                    break;
+                }
+                if typer.conforms(narrower, bound) {
+                    current = narrower;
+                } else {
+                    kept.extend(dropped.pop());
+                }
             }
-            if self.conforms(narrower, bound) {
-                current = narrower;
-            } else {
-                kept.extend(dropped.pop());
-            }
-        }
-        if current == t || dropped.iter().all(|&d| self.u.is_subtype(d, current)) {
-            self.constraint.rollback(mark);
-            return t;
-        }
-        current
+            (current != t && !dropped.iter().all(|&d| typer.u.is_subtype(d, current))).then_some(current)
+        });
+        dropped.unwrap_or(t)
     }
 
     /// `t` with its first transparent trait not in `kept` replaced by `Any`, pushed to `dropped`.

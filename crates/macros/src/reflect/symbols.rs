@@ -138,7 +138,8 @@ impl Host {
     /// The info of `s` (`Symbol.info`), refused as `completed` refuses.
     pub fn info(&mut self, s: SymbolId) -> Fallible<TypeId> {
         self.completed(s)?;
-        Ok(self.u.info(s))
+        let info = self.u.info(s);
+        Ok(typer::effective_constructor_info(&mut self.u, s, info, None))
     }
 
     /// The kind of `s` as the overlay numbers it, `-1` for another.

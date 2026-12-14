@@ -28,6 +28,12 @@ compiled before (ADR 0112). TASTy holds the bodies after `PostTyper`, before `In
   Scala Native build has; a generic one, one with a default or static method, a field or a
   generic method, and a Java class, are refused whole, as a file refused. Other names without
   TASTy (a Scala 2 class) keep the missing-class error.
+- **JDK classes javalib lacks** (`java.time.Duration`) are declared in that universe by the class
+  files of the JDK the sources are typed against (ADR 0107), so a body naming one
+  (`TypeRepr.of[Duration]`, `'{ Duration.ofSeconds(1) }`) is read; a class the library has keeps
+  the library's members. They have no NIR: an expansion that runs one is refused as "running JDK
+  class …, which Scala Native's javalib lacks", also when the macro caught the error. Without a
+  JDK such names stay missing.
 - **TASTy of older compilers** is read as dotty 3.9's `TreeUnpickler` reads it: the source path
   from the Positions section when there is no `SOURCEFILE` attribute (before 3.4), quote
   patterns encoded as `QuoteMatching` extractors (before 3.5) decoded into quote patterns
@@ -35,9 +41,10 @@ compiled before (ADR 0112). TASTy holds the bodies after `PostTyper`, before `In
   before an inferred type outside its case refers to it.
 - **Cache**: `cache_dir()/tasty-nir/<key>/a/B$.nir`, then `a/B.lowered`; `a/B.refused` holds the
   reason (negative entry). The key hashes the jar's path, size and time, those of every jar of
-  the universe, and our build, Scala and Scala Native versions; files are written to a staging
-  name and renamed; entries unused for 30 days are pruned as compiled scripts are. A class
-  directory has no entry: its files are lowered once per process.
+  the universe and of the JDK, the quirk members declared (ADR 0152), and our build, Scala and
+  Scala Native versions; files are written to a staging name and renamed; entries unused for 30
+  days are pruned as compiled scripts are. A class directory has no entry: its files are lowered
+  once per process.
 - **Lazy VM**: `scivolo-jvm` starts the macro VM on the first macro call, with or without
   `--macro-cp`, whose NIR comes first and is preferred; a compile without macro calls starts none.
 - Scripts, the REPL and AOT type against the library image only: no JVM-only jar reaches their
@@ -55,6 +62,8 @@ compiled before (ADR 0112). TASTy holds the bodies after `PostTyper`, before `In
   would be refused where dotty runs it.
 - Nested macro calls refused with their file: rejected, it refuses every macro of a file with
   one inline macro call anywhere (ScalaTest's assertions); they run as ADR 0149 decides.
+- The JDK classes' code ported to the overlay or run from class files: rejected, a JDK library
+  port or a second VM, for macros that mostly only name the classes.
 - Java interfaces as overlay traits of the libraries that need them: rejected, a patch per
   library; Java code (class bodies, default methods) stays out of reach either way.
 

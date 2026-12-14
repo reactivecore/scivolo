@@ -10,7 +10,7 @@ use crate::symbols::has;
 use crate::{Lower, Result};
 use syntax::ast::Span;
 use tasty::tags::{CASE, OVERRIDE, SYNTHETIC};
-use tasty::{Erased, Flags, SymbolId};
+use tasty::{Flags, SymbolId};
 use typer::tpd::TNodeId;
 
 /// The synthetic members of value class `class`, at `span`'s point.
@@ -48,9 +48,7 @@ pub fn value_members(l: &mut Lower, class: SymbolId, span: Span) -> Result<Vec<T
 pub fn hash_code_body(l: &mut Lower, value: SymbolId, cc: CaseClasses) -> TNodeId {
     let value_ref = l.ident(value, Span::NONE);
     let value_ref = l.positioned(value_ref);
-    let info = l.u.info(value);
-    let primitive = matches!(l.u.erase(info), Erased::Prim(_) | Erased::Unit);
-    if primitive {
+    if l.accessor_class(value).is_some_and(|c| l.u.is_primitive_value_class(c)) {
         return l.call(value_ref, cc.hash_code, &[]);
     }
     l.static_call(cc.objects_hash_code, &[value_ref])

@@ -25,8 +25,8 @@ impl Typer<'_> {
 
     /// `f`, or `f.apply` if `f` is not a method, the alternative chosen by `pt`, arguments or
     /// type arguments; a context function value applied to its implicit arguments first unless
-    /// the arguments are `using` ones, a method with an implicit clause before type arguments
-    /// (dotty's `adaptToArgs`).
+    /// the arguments are `using` ones, a method with an implicit clause before type arguments,
+    /// a call of a transparent inline method expanded (dotty's `adaptToArgs`).
     pub fn with_apply(&mut self, f: TNodeId, pt: Pt, ctx: Ctx) -> Result<TNodeId, Refusal> {
         let tpe = self.tpd.tpe(f);
         let info = self.method_info(tpe).unwrap_or(tpe);
@@ -50,7 +50,8 @@ impl Typer<'_> {
         {
             return self.with_apply(applied?, pt, ctx);
         }
-        let tpe = self.widen_if_unstable(tpe);
+        let f = self.inlined_transparent(f, Pt::Any, ctx).unwrap_or(f);
+        let tpe = self.widen_if_unstable(self.tpd.tpe(f));
         if let Some(apply) = self.poly_apply(f, tpe, self.tpd.span(f).to_synthetic()) {
             return Ok(apply);
         }

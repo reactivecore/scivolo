@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The programs of `tests/jvm` that also run through the VM, those Scala Native fails to compile,
 /// link or run as we do among them, each its name and main class.
-const JVM_PROGRAMS: [(&str, &str); 22] = [
+const JVM_PROGRAMS: [(&str, &str); 32] = [
     ("inlinearggivens", "Inlinearggivens"),
     ("staticassign", "Staticassign"),
     ("staticforwarders", "Staticforwarders"),
@@ -34,6 +34,16 @@ const JVM_PROGRAMS: [(&str, &str); 22] = [
     ("targetnamevars", "Targetnamevars"),
     ("traitvalues", "Traitvalues"),
     ("valuevars", "valuevars.Main"),
+    ("valueclasshashes", "valueclasshashes"),
+    ("opaqueunions", "Main"),
+    ("nestedintersections", "Main"),
+    ("undeterminedqualifiers", "Main"),
+    ("implicitoverrides", "Main"),
+    ("cyclicbounds", "Main"),
+    ("partialouters", "Main"),
+    ("constructortries", "Main"),
+    ("importcycles", "Main"),
+    ("genericlazies", "Genericlazies"),
 ];
 
 #[test]
@@ -102,6 +112,16 @@ fn extern_runtime_overloads_convert_their_arguments_as_their_bodies_or_are_refus
         &root.join("tests/aot"),
         "extern-overloads-cache",
         &[("externoverloads", "externoverloads"), ("externrefused", "externrefused")],
+    );
+}
+
+#[test]
+fn stackalloc_allocates_at_least_its_computed_size() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    prints_the_checks(
+        &root.join("tests/aot"),
+        "stackalloc-sizes-cache",
+        &[("stackallocsizes", "stackallocsizes")],
     );
 }
 

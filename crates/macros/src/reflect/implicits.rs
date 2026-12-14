@@ -35,6 +35,11 @@ impl Host {
         self.settings.macro_settings.join("\n")
     }
 
+    /// Tells whether `-Yretain-trees` is set.
+    pub fn retains_trees(&self) -> bool {
+        self.settings.retain_trees
+    }
+
     /// Answers a search of an implicit argument of type `pt`: `[1, tree]` for the one found, `[0]`
     /// for none, `[2]` for several none ranks above; searched by the
     /// `asQuotes` of symbol `owner` or its holes' (`-1` for none). `rest` is `n`, then `n` pairs

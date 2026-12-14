@@ -468,9 +468,9 @@ typer-report filter="": (_build "typer")
     python3 scripts/typer-tests.py report {{ filter }}
 
 # Compile tests/from-tasty-libs with scivolo-jvm against the JVM-only jars of play-json 3.0.6,
-# upickle 4.4.3, slick 3.6.1, tapir 1.14.2 and munit 1.3.6 (scivolo-fetch), their macros lowered from TASTy
-# in a fresh cache, and run each on `java -Xverify:all` against what dotty prints. Needs the network
-# on first use. Not in `ci`.
+# upickle 4.4.3, slick 3.6.1, tapir 1.14.2, munit 1.3.6, jsoniter-scala 2.43.0 and enumeratum 1.9.8
+# (scivolo-fetch), their macros lowered from TASTy in a fresh cache, and run each on
+# `java -Xverify:all` against what dotty prints. Needs the network on first use. Not in `ci`.
 [group('jvm'), doc("Compile and run tests/from-tasty-libs against JVM-only libraries")]
 from-tasty-libs: (_build "jvm fetch")
     #!/usr/bin/env bash
@@ -479,11 +479,11 @@ from-tasty-libs: (_build "jvm fetch")
     export SCIVOLO_CACHE={{ justfile_directory() }}/tmp/from-tasty-libs/cache
     status=0
     check() {
-        local name=$1 main=$2 dep=$3 expected=$4
+        local name=$1 main=$2 dep=$3 expected=$4 options=("${@:5}")
         local cp; cp=$(SCIVOLO_MAVEN_CACHE={{ justfile_directory() }}/tmp/cache/maven target/release/scivolo-fetch --classpath $dep)
         local entries args=(); IFS=: read -ra entries <<< "$cp"; for j in "${entries[@]}"; do args+=(--cp "$j"); done
         local start; start=$(date +%s)
-        target/release/scivolo-jvm "${args[@]}" -d "tmp/from-tasty-libs/$name" "tests/from-tasty-libs/$name.scala"
+        target/release/scivolo-jvm "${args[@]}" ${options[@]+"${options[@]}"} -d "tmp/from-tasty-libs/$name" "tests/from-tasty-libs/$name.scala"
         local cold=$(( $(date +%s) - start ))
         local got; got=$(java -Xverify:all -cp "tmp/from-tasty-libs/$name:$cp" "$main")
         if [ "$got" = "$(printf '%b' "$expected")" ]; then echo "$name: ok (${cold}s cold)"; else echo "$name: got $got"; status=1; fi
@@ -497,6 +497,12 @@ from-tasty-libs: (_build "jvm fetch")
     check tapir TapirMain com.softwaremill.sttp.tapir:tapir-core_3:1.14.2 \
         'Some(SName(.Person,List()))\nList(name, age, addresses)'
     check munit MunitMain org.scalameta:munit_3:1.3.6 '  xs: List[Int] = List(\ntrue'
+    jsoniter=com.github.plokhotnyuk.jsoniter-scala:jsoniter-scala
+    check jsoniter JsoniterMain "$jsoniter-core_3:2.43.0 $jsoniter-macros_3:2.43.0" \
+        '{"id":"00000000-0000-0001-0000-000000000002","at":"2026-12-14T10:00:00Z","day":"2026-12-14","lasts":"PT1H30M","price":1.10,"n":12345678901234567890}\n{"list":[1,2],"set":[3],"map":{"x":1},"array":[1,2],"pair":[1,"two"]}\n[{"type":"Circle","r":1.5},{"type":"Rect","w":1,"h":2},{"type":"Dot"}]\n"Green"\n{"value":1,"children":[{"value":2}]}'
+    check enumeratum EnumeratumMain com.beachape:enumeratum_3:1.9.8 \
+        'Vector(Red, Green)\nGreen\nVector(Low, High)\nHigh\nVector(Metre, Second)\nSome(second)' \
+        --scalac-option=-Yretain-trees
     echo "cache: $(du -sh "$SCIVOLO_CACHE/tasty-nir" | cut -f1)"
     exit $status
 
@@ -1029,9 +1035,9 @@ scala2-report +jars:
 # Compile the macro library tests/macros/lib with Scala Native into tests/macros/lib/macros.jar:
 # NIR and TASTy, as a `--dep` jar holds them, and the class files dotty's oracle runs (javac's of
 # its Java sources); and into tests/macros/lib/macros-jvm.jar, the same without NIR, as a JVM-only
-# library ships; then `legacy-fixture` and `legacy331-fixture`.
+# library ships; then `legacy-fixture`, `legacy331-fixture` and `retain-trees-fixture`.
 [group('golden files'), doc("Rebuild the macro library jars of tests/macros/lib")]
-macro-fixture: && legacy-fixture legacy331-fixture
+macro-fixture: && legacy-fixture legacy331-fixture retain-trees-fixture
     #!/usr/bin/env bash
     set -euo pipefail
     rm -rf tmp/macro-fixture
@@ -1075,6 +1081,20 @@ legacy-fixture:
     javac --release 17 -d tmp/macro-fixture/out33 tests/macros/lib/legacy/*.java
     cp tests/macros/lib/legacy/Messages.properties tmp/macro-fixture/out33/legacy/
     (cd tmp/macro-fixture/out33 && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/legacy33.jar . -i '*/' '*.tasty' '*.class' '*.properties')
+
+# Compile tests/macros/lib/RetainTrees.scala, whose macros call dotty's compiler, for the JVM
+# with dotty and its compiler on the class path, into tests/macros/lib/retaintrees.jar (TASTy).
+[group('golden files'), doc("Rebuild tests/macros/lib/retaintrees.jar with dotty")]
+retain-trees-fixture:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rm -rf tmp/macro-fixture/ws-retain tmp/macro-fixture/out-retain tests/macros/lib/retaintrees.jar
+    scala-cli --power compile --quiet --scala 3.9.0 --server=false \
+        --dep org.scala-lang:scala3-compiler_3:3.9.0 \
+        --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} \
+        --workspace tmp/macro-fixture/ws-retain -d tmp/macro-fixture/out-retain \
+        tests/macros/lib/RetainTrees.scala
+    (cd tmp/macro-fixture/out-retain && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/retaintrees.jar . -i '*/' '*.tasty')
 
 # Compile tests/macros/lib/Legacy331.scala for the JVM with Scala 3.3.1, whose quote patterns
 # list their type variables in another order (as slick 3.6.1's), into

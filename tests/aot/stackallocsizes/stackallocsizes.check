@@ -1,0 +1,9 @@
+size * unsignedOf(..): true
+size * 2.toUSize: true
+size + 32.toUSize: true
+twice(32.toUSize): true
+count * sizeof[Long]: true
+200.toUByte: true
+n.toUByte: true
+n.toUShort: true
+n.toUSize: true

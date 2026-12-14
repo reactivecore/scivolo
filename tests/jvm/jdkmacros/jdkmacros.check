@@ -1,0 +1,13 @@
+false
+true
+instant
+optional duration
+java.time.LocalDate
+PT1M30S
+43
+List(a, null, null)
+List(0.0, 0.0)
+Box(1)Two(1, 1) lib.Box[scala.Int] lib.Two[scala.Int]
+scala.util.Left scala.util.Right
+(scala.Option[scala.Int])(scala.Option[scala.Int])lib.Two[scala.Option[scala.Int]]
+(java.lang.String)java.time.DateTimeException

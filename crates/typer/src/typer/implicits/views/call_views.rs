@@ -32,17 +32,15 @@ impl ViewSearch<'_> {
         };
         let view_proto = t.applied_view_proto(proto, args.clone(), true);
         let member = ViewSearch::new(self.tree, Goal::Applied(name, &view_proto), self.ctx);
-        let reported = t.diags.items.len();
         let mut applying = Vec::new();
         for &c in &found {
-            let (fits, clean, _) = t.speculatively(|t| {
+            let tried = t.explored(|t| {
                 let q = member.try_conversion(t, c, false).ok()?;
                 member_fits(t, q, name, &args, result, self.ctx)
             });
-            t.retract_diags(reported);
-            match fits {
+            match tried.result {
                 None => return found,
-                Some(true) if clean => applying.push(c),
+                Some(true) if tried.clean => applying.push(c),
                 Some(_) => {}
             }
         }
@@ -61,18 +59,16 @@ impl ViewSearch<'_> {
         proto: &ViewProto,
     ) -> Vec<Candidate> {
         let args = &proto.parts[..proto.args];
-        let reported = t.diags.items.len();
         let mut applying = Vec::new();
         for &c in &found {
-            let (fits, clean, _) = t.speculatively(|t| {
+            let tried = t.explored(|t| {
                 let q = self.try_conversion(t, c, false);
                 q.is_ok_and(|q| member_applies(t, q, name, args, self.ctx))
             });
-            t.retract_diags(reported);
-            if !clean {
+            if !tried.clean {
                 return found;
             }
-            if fits {
+            if tried.result {
                 applying.push(c);
             }
         }
@@ -92,22 +88,20 @@ impl ViewSearch<'_> {
             }
         }
         let mut fitting = Vec::new();
-        let reported = t.diags.items.len();
         for c in candidates {
-            let (fits, clean, _) = t.speculatively(|t| match self.try_conversion(t, c, false) {
+            let tried = t.explored(|t| match self.try_conversion(t, c, false) {
                 Ok(q) => Ok(member_applies(t, q, name, args, self.ctx)),
                 Err(THROUGH_CONVERSION) => Err(THROUGH_CONVERSION),
                 Err(_) => Ok(false),
             });
-            t.retract_diags(reported);
-            let fits = match fits {
+            let fits = match tried.result {
                 Ok(fits) => fits,
                 Err(what) => {
                     t.unsupported_at(t.tpd.span(self.tree), what);
                     return None;
                 }
             };
-            if fits && clean {
+            if fits && tried.clean {
                 fitting.push(c);
             }
         }
@@ -125,9 +119,8 @@ fn plain_arg_types(t: &mut Typer<'_>, proto: usize) -> Option<Vec<TypeId>> {
     {
         return None;
     }
-    let reported = t.diags.items.len();
-    let (types, _, _) = t.forgetting_definitions(&args, |t| {
-        t.speculatively(|t| {
+    let tried = t.forgetting_definitions(&args, |t| {
+        t.explored(|t| {
             let mut types = Vec::new();
             for &a in &args {
                 let typed = t.typed(a, Pt::Any, arg_ctx);
@@ -141,7 +134,5 @@ fn plain_arg_types(t: &mut Typer<'_>, proto: usize) -> Option<Vec<TypeId>> {
             Some(types)
         })
     });
-    let diagnosed = t.diags.items.len() > reported;
-    t.retract_diags(reported);
-    types.filter(|_| !diagnosed)
+    tried.result.filter(|_| tried.diags.is_empty())
 }

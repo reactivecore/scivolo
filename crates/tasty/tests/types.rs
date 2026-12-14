@@ -98,7 +98,7 @@ fn a_library_annotated_type_is_told_from_one_without_its_tree() {
     let (mut todo, mut found) = (vec![param], None);
     while let Some(t) = todo.pop() {
         match *u.types().get(t) {
-            Type::Annotated(_, a) if u.types().annotation_tree(t).is_some() => found = Some((t, a)),
+            Type::Annotated(_, a) if u.types().held_annotation(t).is_some() => found = Some((t, a)),
             Type::Annotated(inner, _) => todo.push(inner),
             Type::Applied(tycon, args) => {
                 todo.push(tycon);
@@ -108,20 +108,20 @@ fn a_library_annotated_type_is_told_from_one_without_its_tree() {
         }
     }
     let (library, annot) = found.expect("an annotated type with a library tree");
-    let tree = u.types().annotation_tree(library);
+    let tree = u.types().held_annotation(library);
     assert!(tree.is_some());
 
     let own = u.intern_type(*u.types().get(library));
     assert_ne!(own, library);
-    assert_eq!(u.types().annotation_tree(own), None);
-    assert_eq!(u.carry_annotation_tree(own, library), library);
-    assert_eq!(u.carry_annotation_tree(library, own), library);
+    assert_eq!(u.types().held_annotation(own), None);
+    assert_eq!(u.carry_annotation(own, library), library);
+    assert_eq!(u.carry_annotation(library, own), library);
 
     let int = u.class_ref("scala.Int");
     let rebuilt = u.intern_type(Type::Annotated(int, annot));
-    let carried = u.carry_annotation_tree(library, rebuilt);
+    let carried = u.carry_annotation(library, rebuilt);
     assert_ne!(carried, rebuilt);
-    assert_eq!(u.types().annotation_tree(carried), tree);
+    assert_eq!(u.types().held_annotation(carried), tree);
 }
 
 #[test]

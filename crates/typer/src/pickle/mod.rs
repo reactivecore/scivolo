@@ -48,11 +48,10 @@ use unit::File;
 use crate::tpd::{TNodeId, Tpd};
 use crate::unpickle::QuoteHole;
 use rustc_hash::{FxHashMap, FxHashSet};
-use std::cell::Cell;
 use syntax::ast::Span;
 use syntax::names::Names;
 use tasty::write::{Addr, Name, Pickler, TreeBuffer};
-use tasty::{Binder, NameId, SymbolId, TypeId, Universe};
+use tasty::{Binder, HeldAnnotation, NameId, SymbolId, TypeId, Universe};
 
 pub use crate::Refusal;
 
@@ -104,10 +103,8 @@ pub struct TreePickler<'a> {
     accessor_class: Option<SymbolId>,
     /// The class of each super accessor's member, by accessor.
     accessor_owners: FxHashMap<SymbolId, SymbolId>,
-    /// The prefix and class the types of the annotation trees of the super accessor pickled now
-    /// are seen from, and of the annotation tree pickled now (dotty's `Annotation.mapWith`).
+    /// The prefix and class the capture sets of the super accessor pickled now are seen from.
     accessor_seen: Option<(TypeId, SymbolId)>,
-    annotation_seen: Option<(TypeId, SymbolId)>,
     /// The class whose parent calls are pickled now, where its parameters are the constructor's.
     parents_of: Option<SymbolId>,
     /// Whether the source version keeps capture-set annotations as types (dotty's
@@ -170,8 +167,8 @@ pub struct TreePickler<'a> {
     tpt_keyed: Vec<TypeId>,
     /// Whether the type pickled is a path read from TASTy (`sharing::tasty_package_this`).
     tasty_this: bool,
-    /// The library annotation tree a refusal needs read first.
-    unread: Option<tasty::AnnotationTree>,
+    /// The annotations of the types pickled whose trees are to be read or mapped first.
+    unread: Vec<HeldAnnotation>,
     /// The repeated parameters of inline accessors and their type trees' `<repeated>[T]` types.
     repeated_params: repeated_accessor_params::RepeatedParams,
 }
@@ -182,13 +179,12 @@ pub fn pickle_quote(
     root: TNodeId,
     holes: &[QuoteHole],
 ) -> Result<Vec<u8>, Refusal> {
-    let unread = Cell::new(None);
-    pickle(cx, root, holes, (None, None), &unread).map(|(bytes, _)| bytes).map_err(|(_, r)| r)
+    pickle(cx, root, holes, (None, None), &mut Vec::new()).map(|(bytes, _)| bytes).map_err(|(_, r)| r)
 }
 
-/// The TASTy of quote `root` of `source`, `holes` its term holes, with positions. The library
-/// annotation trees of annotated types pickled are read on demand, the quote pickled again after
-/// each.
+/// The TASTy of quote `root` of `source`, `holes` its term holes, with positions. The annotation
+/// trees of annotated types pickled are read and mapped on demand, the quote pickled again after
+/// that.
 pub fn pickle_positioned_quote(
     (u, tpd, names): (&mut Universe, &mut Tpd, &mut Names),
     root: TNodeId,
@@ -196,13 +192,14 @@ pub fn pickle_positioned_quote(
     source: &QuoteSource,
 ) -> Result<Vec<u8>, Refusal> {
     loop {
-        let unread = Cell::new(None);
-        let pickled = pickle((u, &*tpd, &*names), root, holes, (Some(source), None), &unread);
-        let Some(tree) = unread.take() else {
+        let mut unread = Vec::new();
+        let pickled = pickle((u, &*tpd, &*names), root, holes, (Some(source), None), &mut unread);
+        if unread.is_empty() {
             return pickled.map(|(bytes, _)| bytes).map_err(|(_, r)| r);
-        };
-        let read = crate::unpickle::type_annotation(u, tpd, names, tree);
-        tpd.set_held_annotation(tree, read.map_err(crate::typer::Refusal::gap));
+        }
+        for annotation in unread {
+            crate::unpickle::read_annotation(u, tpd, names, annotation);
+        }
     }
 }
 
@@ -213,7 +210,7 @@ fn pickle<'a>(
     root: TNodeId,
     holes: &[QuoteHole],
     (source, file): (Option<&QuoteSource>, Option<&'a File<'a>>),
-    unread: &Cell<Option<tasty::AnnotationTree>>,
+    unread: &mut Vec<HeldAnnotation>,
 ) -> Result<(Vec<u8>, Accessors), (Span, Refusal)> {
     let outer = u.modes.keeps_captures;
     if let Some(file) = file {
@@ -227,13 +224,13 @@ fn pickle<'a>(
 /// The TASTy of `root`: its trees, positions if `source` is given, and the comments and
 /// attributes of a file if `file` is; and the super accessors pickled, each its class and name.
 /// A refusal carries the span of the innermost tree refused that has one, else `root`'s; one for
-/// a library annotation tree not read yet sets `unread` to it.
+/// annotation trees not read or mapped yet adds them to `unread`.
 fn pickle_trees<'a>(
     (u, tpd, names): (&'a mut Universe, &'a Tpd, &'a Names),
     root: TNodeId,
     holes: &[QuoteHole],
     (source, file): (Option<&QuoteSource>, Option<&'a File<'a>>),
-    unread: &Cell<Option<tasty::AnnotationTree>>,
+    unread: &mut Vec<HeldAnnotation>,
 ) -> Result<(Vec<u8>, Accessors), (Span, Refusal)> {
     let mut pickler = Pickler::default();
     let section = pickler.new_section("ASTs");
@@ -263,7 +260,6 @@ fn pickle_trees<'a>(
         accessor_class: None,
         accessor_owners: FxHashMap::default(),
         accessor_seen: None,
-        annotation_seen: None,
         parents_of: None,
         compact_annotations: file
             .map_or(source.is_none_or(|s| s.compact_annotations), |f| f.facts.attributes.compact_annotations),
@@ -294,13 +290,13 @@ fn pickle_trees<'a>(
         tpt_keyed: Vec::new(),
         tasty_this: false,
         refused_at: None,
-        unread: None,
+        unread: Vec::new(),
         repeated_params: Default::default(),
     };
     let at = |p: &TreePickler| p.refused_at.unwrap_or_else(|| p.tpd.span(root));
     let pickled = p.tree(root);
-    if let Some(tree) = p.unread {
-        unread.set(Some(tree));
+    if !p.unread.is_empty() {
+        unread.append(&mut p.unread);
         return Err((at(&p), held_annotations::UNREAD_ANNOTATION));
     }
     if let Err(refusal) = pickled {

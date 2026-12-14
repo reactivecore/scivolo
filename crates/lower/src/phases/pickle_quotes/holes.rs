@@ -193,7 +193,7 @@ fn reown(l: &mut Lower, t: TNodeId, anon: SymbolId) {
         .filter_map(|s| l.tpd.sym(s))
         .collect();
     for &sym in &defined {
-        if l.u.symbol(sym).owner.is_none_or(|o| !defined.contains(&o)) {
+        if l.u.owner_past_dummy(sym).is_none_or(|o| !defined.contains(&o)) {
             l.u.set_owner(sym, anon);
         }
     }

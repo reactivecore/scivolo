@@ -2,6 +2,7 @@
 //! errors (dotty's `Inliner` working in the context of the call).
 
 use super::local_implicits::Scope;
+use super::unsupported::SECOND_ERROR;
 use super::{
     AnnotationCall, Answer, Expanded, Inlining, MacroCall, MacroError, Question, Reports, Unsupported,
 };
@@ -254,7 +255,7 @@ impl Inlining<'_> {
             return Err((span.focus(), NOT_FOUND).into());
         }
         if self.reported {
-            return Err((span, "a second error in one inline expansion").into());
+            return Err((span, SECOND_ERROR).into());
         }
         let reported_at = if self.depth == 0 { span } else { self.outermost_span };
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);

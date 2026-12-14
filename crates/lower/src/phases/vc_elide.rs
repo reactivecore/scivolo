@@ -11,13 +11,13 @@ use names::nme;
 use syntax::ast::Span;
 use tasty::tags::SYNTHETIC;
 use tasty::{Erased, Kind, SymbolId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 
 /// `t` without the allocation of a value class it undoes at once.
 pub fn elided(l: &mut Lower, t: TNodeId) -> TNodeId {
     let Tree::Apply { fun, args } = *l.tpd.tree(t) else { return t };
-    let (Tree::Select { qualifier, .. }, Some(m)) = (l.tpd.tree(fun), l.tpd.sym(fun)) else { return t };
-    let Some((class, u)) = new_with_arg(l, *qualifier) else { return t };
+    let (&Tree::Select { qualifier, .. }, Some(m)) = (l.tpd.tree(fun), l.tpd.sym(fun)) else { return t };
+    let Some((class, u)) = new_with_arg(l, qualifier) else { return t };
     let args = l.tpd.items(args).to_vec();
     if args.is_empty() && l.u.underlying(class) == Some(m) {
         return u;
@@ -27,6 +27,7 @@ pub fn elided(l: &mut Lower, t: TNodeId) -> TNodeId {
         Some((c, v)) if c == class && m == l.defs.any_eq && !has_own_equals(l, class) => {
             let span = l.tpd.span(u).union(l.tpd.span(v));
             let span = Span::new(span.start(), span.end(), span.start());
+            let (u, v) = (boxed_value(l, qualifier, u), boxed_value(l, other, v));
             let eq = equal_values(l, u, v);
             l.tpd.get_mut(eq).span = span;
             eq
@@ -53,6 +54,15 @@ fn new_with_arg(l: &Lower, t: TNodeId) -> Option<(SymbolId, TNodeId)> {
     }
     let &[u] = l.tpd.items(args) else { return None };
     Some((l.u.symbol(ctor).owner?, u))
+}
+
+/// The value that `new C(arg)`, erasure's boxing `t` of it, ascribes the erased type of `C`'s
+/// type parameter, e.g. `x` of class `java.lang.Double` in `new C(x: Object)`; else `arg`.
+fn boxed_value(l: &mut Lower, t: TNodeId, arg: TNodeId) -> TNodeId {
+    let Tree::Typed { expr, .. } = *l.tpd.tree(arg) else { return arg };
+    let own = erased_type(l, expr).full();
+    let generic = matches!(own, Erased::Class(_) | Erased::Array(_)) && own != erased_type(l, arg);
+    if generic && l.tpd.has_mark(t, Mark::BoxedType) { expr } else { arg }
 }
 
 /// Whether value class `class` has or inherits an `equals` it did not get synthesized.

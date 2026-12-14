@@ -16,15 +16,11 @@ pub fn owner_scope(u: &mut Universe, pre: Option<TypeId>) -> Vec<SymbolId> {
         Type::Sym(_, s) => u.symbol(s).kind.is_term(),
         _ => false,
     };
-    let mut todo = if singleton { vec![u.widen(p)] } else { Vec::new() };
-    let mut classes = Vec::new();
-    while let Some(t) = todo.pop() {
-        match *u.ty(t) {
-            Type::And(a, b) => todo.extend([b, a]),
-            _ => classes.extend(u.class_symbol(t)),
-        }
+    if !singleton {
+        return Vec::new();
     }
-    classes
+    let widened = u.widen(p);
+    u.operands(widened, false).into_iter().filter_map(|t| u.class_symbol(t)).collect()
 }
 
 /// Whether `owner` encloses `site`, is inherited by a class of `scope`, or is a package or an

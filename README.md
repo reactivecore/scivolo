@@ -208,6 +208,7 @@ compiler takes `--quirk NAME` and `--no-quirk NAME`; in sbt, `scalacOptions += "
 | Quirk | Default | What it does |
 |---|---|---|
 | `izumi-reflect` | on | izumi-reflect's macro (zio's `Tag`) calls dotty compiler members by Java reflection; they are answered from Scivolo's quotes implementation |
+| `enumeratum` | on | the macro of enumeratum's value enums (`IntEnum`, `StringEnum`, …) asks dotty's compiler context for `-Yretain-trees`; it gets the option's value, any other use of the context is refused |
 
 ## How it works
 

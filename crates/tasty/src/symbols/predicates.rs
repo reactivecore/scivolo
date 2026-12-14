@@ -44,6 +44,14 @@ impl Universe {
         self.is_module_class(s) && is_package_object_name(&self.symbol(s).name)
     }
 
+    /// Gives the owner of `s`, the class if `s` is defined in the statements of one, whose local
+    /// dummy owns it.
+    pub fn owner_past_dummy(&self, s: SymbolId) -> Option<SymbolId> {
+        let owner = self.symbol(s).owner?;
+        let o = self.symbol(owner);
+        o.owner.filter(|_| o.name.starts_with(nme::LOCAL_DUMMY_PREFIX)).or(Some(owner))
+    }
+
     /// Whether `s` is owned by neither a class nor a package.
     pub fn is_local(&self, s: SymbolId) -> bool {
         self.symbol(s).owner.is_some_and(|o| !matches!(self.symbol(o).kind, Kind::Class | Kind::Package))

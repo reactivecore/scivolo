@@ -25,8 +25,7 @@ impl Reducer<'_, '_> {
         Ok(match self.i.tpd.tree(pat).clone() {
             T::Typed { expr, tpt } => {
                 let extractor = self.extractor_binds(expr);
-                let unapply = matches!(self.i.tpd.tree(expr), T::UnApply { .. });
-                if extractor.is_none() && !unapply && self.binds_type(expr) {
+                if extractor.is_none() && self.binds_type(expr) {
                     return Err((span, "type binding in an inline match pattern").into());
                 }
                 let tpe = self.i.tpd.tpe(tpt);
@@ -231,12 +230,11 @@ impl Reducer<'_, '_> {
         self.i.u.is_subtype(a, b) && self.i.u.is_subtype(b, a)
     }
 
-    /// The type variables extractor pattern `t` binds in its type arguments, if its argument
-    /// patterns bind none.
+    /// The type variables extractor pattern `t` binds in its type arguments, `T` of `W(W(s))` as
+    /// `W[T](W[U](s))`.
     fn extractor_binds(&self, t: TNodeId) -> Option<Vec<SymbolId>> {
-        let T::UnApply { fun, patterns, .. } = *self.i.tpd.tree(t) else { return None };
-        let pats = self.i.tpd.items(patterns);
-        (!pats.iter().any(|&p| self.binds_type(p))).then(|| self.type_binds(fun))
+        let T::UnApply { fun, .. } = *self.i.tpd.tree(t) else { return None };
+        Some(self.type_binds(fun))
     }
 
     /// `t` with the type variables bound so far replaced by their types.

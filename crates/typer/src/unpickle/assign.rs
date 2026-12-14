@@ -134,7 +134,7 @@ impl Unpickler<'_> {
                     let class = self.tpd.tpe(qualifier);
                     let class = match self.tpd.tree(qualifier) {
                         T::This { .. } => self.u.widen(class),
-                        _ => class,
+                        _ => self.new_class(class, fun),
                     };
                     if !curried {
                         return Ok(class);
@@ -147,6 +147,27 @@ impl Unpickler<'_> {
         let names: Vec<NameId> = params.into_iter().map(|(n, _)| n).collect();
         let args: Vec<TypeId> = args.iter().map(|&a| self.tpd.tpe(a)).collect();
         Ok(applied_result(self.u, result, (binder, &names), meth, &args))
+    }
+
+    /// The type `new` of `class` constructs in the constructor call `fun`: for `new Array(3)`,
+    /// whose type arguments are inferred and only in the call, `Array[String]`.
+    fn new_class(&mut self, class: TypeId, mut fun: TNodeId) -> TypeId {
+        while let T::Apply { fun: inner, .. } = *self.tpd.tree(fun) {
+            fun = inner;
+        }
+        let T::TypeApply { args, .. } = *self.tpd.tree(fun) else { return class };
+        let constructor = self.u.dealias(class);
+        let bare = match *self.u.ty(constructor) {
+            Type::Lambda { .. } => true,
+            Type::Applied(..) => false,
+            _ => self.u.class_symbol(constructor).is_some_and(|c| !self.u.type_params(c).is_empty()),
+        };
+        if !bare {
+            return class;
+        }
+        let args: Vec<TypeId> = self.tpd.items(args).iter().map(|&a| self.tpd.tpe(a)).collect();
+        let applied = self.u.intern_applied(constructor, &args);
+        self.u.beta_reduced(applied)
     }
 
     /// Whether `fun` selects a method without parameter clauses, which `fun()` calls in TASTy

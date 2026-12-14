@@ -104,16 +104,16 @@ impl Cmp<'_> {
     }
 
     /// Whether `t` is a path whose value does not depend on another: a package, a `this`, or a
-    /// top-level object.
+    /// static object, also as the type of its class.
     fn is_static_path(&mut self, t: TypeId) -> bool {
         match *self.u.ty(t) {
             Type::Package(_) | Type::PackageName(_) | Type::This(_) => true,
-            Type::TermRef(..) | Type::Sym(..) => self.named(t).and_then(|n| n.sym).is_some_and(|s| {
-                let owner = self.u.symbol(s).owner;
-                self.u.symbol(s).kind == Kind::Package
-                    || self.u.symbol(s).flags.has(OBJECT)
-                        && owner.is_some_and(|o| self.u.symbol(o).kind == Kind::Package)
-            }),
+            Type::TermRef(..) | Type::TypeRef(..) | Type::Sym(..) => {
+                self.named(t).and_then(|n| n.sym).is_some_and(|s| {
+                    self.u.symbol(s).kind == Kind::Package
+                        || self.u.symbol(s).flags.has(OBJECT) && self.u.is_static_symbol(s)
+                })
+            }
             _ => false,
         }
     }
@@ -143,6 +143,17 @@ impl Cmp<'_> {
     pub fn sub_path_both(&mut self, p1: Option<TypeId>, p2: Option<TypeId>) -> bool {
         let path = |c: &mut Self, p: Option<TypeId>| p.is_some_and(|p| c.is_stable(p));
         path(self, p1) && path(self, p2) && self.sub_prefix(p1, p2)
+    }
+
+    /// Whether `t1` and `t2` name the same type member that only refinements of their prefixes
+    /// declare, as `t.G` of `t: { type G[+X] }`.
+    pub fn same_refined_member(&mut self, t1: TypeId, t2: TypeId) -> bool {
+        match (*self.u.ty(t1), *self.u.ty(t2)) {
+            (Type::TypeRef(p1, n1), Type::TypeRef(p2, n2)) => {
+                n1 == n2 && (p1 == p2 || self.sub_path_both(Some(p1), Some(p2)))
+            }
+            _ => false,
+        }
     }
 
     /// Whether prefix `p1` of a reference relates to prefix `p2` of the same symbol's

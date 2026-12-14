@@ -197,7 +197,10 @@ impl Gen<'_, '_> {
             return None;
         }
         let (owner, name) = (self.l.u.symbol(sym).owner?, self.l.u.symbol(sym).name.clone());
-        let getters = self.l.u.decls_named(owner, &name);
+        let mut getters = self.l.u.decls_named(owner, &name);
+        if lower::derivable_name(&format!("{name}$")) == name {
+            getters.extend(self.l.u.decls_named(owner, &format!("{name}$")));
+        }
         getters.into_iter().find(|&g| g != sym).and_then(|g| self.l.mixed_in_from(g))
     }
 }
