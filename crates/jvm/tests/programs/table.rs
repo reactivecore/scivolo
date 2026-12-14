@@ -823,4 +823,10 @@ pub const PROGRAMS: &[Program] = &[
         "parents with a refined self type, its members by simple name, members of a structural path",
     ),
     program("valuevars", "valuevars.Main", "setters of value class variables store the underlying value"),
+    program(
+        "valueclasshashes",
+        "valueclasshashes",
+        "hash codes and equality of case classes with value class and primitive fields",
+    ),
+    program("opaqueunions", "Main", "unions of opaque types of a value class and of its underlying type"),
 ];

@@ -1,0 +1,7 @@
+List(1, Lng(2), 1, Lng(2), 1, Lng(2), 1, Lng(2))
+List(1, 2, Lng(3), Lng(4), 5)
+List(1, Lng(2))
+List(1, Lng(2))
+List(1, Lng(2))
+List(class java.lang.Long, class java.lang.Integer)
+List(1, Lng(2))
