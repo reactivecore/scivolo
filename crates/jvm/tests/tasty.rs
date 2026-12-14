@@ -181,6 +181,7 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
             "scala/probe/Over",
             "scala/probe/Explicit",
             "scala/probe/Mapped",
+            "scala/probe/Inlines",
             "scala/probe/Runs",
         ],
     ),

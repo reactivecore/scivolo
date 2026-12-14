@@ -67,6 +67,15 @@ object Mapped {
   val fresh = new Explicit(9).p
 }
 
+object Inlines {
+  inline def one[T](n: Int, x: T) = { val a: List[T @ann(n)] = List(x); a }
+  val r = one(3, "x")
+  def k: Int = 4
+  val s = one(k, "y")
+  inline def local(n: Int) = { val z = n + 1; val a: Int @ann(z) = z; a }
+  val t = local(5)
+}
+
 object Runs extends Over {
   def main(args: Array[String]): Unit = {
     import Mapped.*
