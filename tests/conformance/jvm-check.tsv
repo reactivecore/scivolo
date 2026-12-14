@@ -116,7 +116,8 @@ jvm/jdkenumstatics	same
 jvm/jdkgenericarrays	same		
 jvm/jdkinherited	same		
 jvm/jdkjarctors	same		
-jvm/jdkjavalibgaps	same		
+jvm/jdkjavalibgaps	same
+jvm/jdkmacros	scalac failed		compiles against its lib
 jvm/jdkmixins	same		
 jvm/jdknested	same		
 jvm/jdknullary	same		
@@ -430,7 +431,8 @@ programs/implicitchoice	same
 programs/implicitthis	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/implicitviews	same		
 programs/impurescrutinee	same		
-programs/inheritedresult	same		
+programs/inheritedinline	same
+programs/inheritedresult	same
 programs/inlinebynames	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/inlinedformaps	same		
 programs/inlinedobjectthis	same		

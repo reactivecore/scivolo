@@ -146,7 +146,8 @@ implicitchoice	passed
 implicitthis	passed		
 implicitviews	passed		
 impurescrutinee	passed		
-inheritedresult	passed		
+inheritedinline	passed
+inheritedresult	passed
 inlinebynames	passed		
 inlinedformaps	passed		
 inlinedobjectthis	passed		

@@ -146,7 +146,8 @@ implicitchoice	passed
 implicitthis	type errors		imports scala.scalanative; dotty rejects it (E008)
 implicitviews	passed		
 impurescrutinee	passed		
-inheritedresult	passed		
+inheritedinline	passed
+inheritedresult	passed
 inlinebynames	type errors		imports scala.scalanative; dotty rejects it (E008)
 inlinedformaps	passed		
 inlinedobjectthis	passed		
