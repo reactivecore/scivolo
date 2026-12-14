@@ -43,18 +43,21 @@ impl ImplicitScope {
             self.add_implicit(t.u, Candidate { sym, prefix: Some(prefix) });
         }
         if let Some((p, sym)) = t.u.sym_ref(key)
-            && !self.containers.contains(&Candidate { sym, prefix: p })
+            && let static_object = t.u.is_module(sym)
+            && t.u.is_static_symbol(sym)
+            && !self.containers.iter().any(|d| d.sym == sym && (static_object || d.prefix == p))
         {
             self.containers.push(Candidate { sym, prefix: p });
         }
     }
 
     /// Adds candidate `c` unless the scope has it, also selected from another form of the same
-    /// static path (`p.O` and `O`).
+    /// static path (`p.O` and `O`, `O.Inner` and `O.this.Inner`).
     pub fn add_implicit(&mut self, u: &mut Universe, c: Candidate) {
         let key = c.prefix.map(|p| static_form(u, p));
-        let same =
-            |u: &mut Universe, d: &Candidate| d.sym == c.sym && d.prefix.map(|p| static_form(u, p)) == key;
+        let same = |u: &mut Universe, d: &Candidate| {
+            d.sym == c.sym && (d.prefix.map(|p| static_form(u, p)) == key || same_static_member(u, *d, c))
+        };
         if !self.implicits.iter().any(|d| same(u, d)) {
             self.implicits.push(c);
         }
@@ -120,12 +123,11 @@ pub fn same_static_member(u: &mut Universe, a: Candidate, b: Candidate) -> bool 
     a.sym == b.sym && static_module(u, a.prefix).is_some_and(|m| static_module(u, b.prefix) == Some(m))
 }
 
-/// Gives reference `t` to a static object, as `O.Inner` from any form of `O`, or to a member of a
-/// package, through the package or without a prefix, as `type_ref` refers to it.
+/// Reference `t` to a member of a package, through the package or without a prefix, as
+/// `type_ref` refers to it.
 fn static_form(u: &mut Universe, t: TypeId) -> TypeId {
     let reference = *u.ty(t);
     match reference {
-        Type::Sym(_, s) if u.is_module(s) && u.is_static_symbol(s) => crate::defn::type_ref(u, s),
         Type::Sym(Some(p), s) if u.package_of(p).is_some() => crate::defn::type_ref(u, s),
         Type::Sym(None, s) if u.symbol(s).owner.is_some_and(|o| u.symbol(o).kind == tasty::Kind::Package) => {
             crate::defn::type_ref(u, s)
