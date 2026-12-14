@@ -1,9 +1,10 @@
 // The JDK's declarations of classes javalib also defines, and javalib-intf's Java classes. nativelib's
 // sources in `just lib-compile` see these classes in place of javalib's; every other compile sees
 // each member declared here in place of javalib's members of its name (ADR 0072), so a name has
-// all the JDK's overloads of its class. Java's static members are `@static` (`Long.hashCode`,
-// which its class also has, a member of the object), its final fields `val`s and other fields
-// `var`s.
+// all the JDK's overloads of its class; the constructors of a class that declares a secondary one
+// replace all of javalib's, a class's only constructor none. Java's static members are `@static`
+// (`Long.hashCode`, which its class also has, a member of the object), its final fields `val`s and
+// other fields `var`s.
 import scala.annotation.static
 
 package java.lang {
@@ -237,6 +238,7 @@ package java.lang {
   final class StringBuilder(capacity: Int) extends AbstractStringBuilder with CharSequence with Appendable {
     def this() = this(16)
     def this(str: String) = this(16)
+    def this(seq: CharSequence) = this(16)
     override def append(obj: Object): StringBuilder = this
     override def append(str: String): StringBuilder = this
     override def append(sb: StringBuffer): StringBuilder = this
@@ -272,6 +274,8 @@ package java.lang {
     def this() = this(null, null)
     def this(message: String) = this(message, null)
     def this(cause: Throwable) = this(null, cause)
+    protected def this(message: String, cause: Throwable, enableSuppression: scala.Boolean, writableStackTrace: scala.Boolean) =
+      this(message, cause)
     def getMessage(): String = null
     def getCause(): Throwable = null
     def initCause(cause: Throwable): Throwable = this
@@ -285,7 +289,15 @@ package java.lang {
   }
 
   class Thread(task: Runnable) extends Runnable {
-    def this() = this(null)
+    def this() = this(null: Runnable)
+    def this(group: ThreadGroup, task: Runnable) = this(task)
+    def this(name: String) = this()
+    def this(group: ThreadGroup, name: String) = this()
+    def this(task: Runnable, name: String) = this(task)
+    def this(group: ThreadGroup, task: Runnable, name: String) = this(task)
+    def this(group: ThreadGroup, task: Runnable, name: String, stackSize: scala.Long) = this(task)
+    def this(group: ThreadGroup, task: Runnable, name: String, stackSize: scala.Long, inheritInheritableThreadLocals: scala.Boolean) =
+      this(task)
     def run(): Unit = ()
     def start(): Unit = ()
     def isInterrupted(): scala.Boolean = false
@@ -346,6 +358,21 @@ package java.util {
     def subList(fromIndex: Int, toIndex: Int): List[E]
     def equals(o: Any): scala.Boolean
     def hashCode(): Int
+  }
+  object List {
+    @static def of[E](): List[E] = null
+    @static def of[E](e1: E): List[E] = null
+    @static def of[E](e1: E, e2: E): List[E] = null
+    @static def of[E](e1: E, e2: E, e3: E): List[E] = null
+    @static def of[E](e1: E, e2: E, e3: E, e4: E): List[E] = null
+    @static def of[E](e1: E, e2: E, e3: E, e4: E, e5: E): List[E] = null
+    @static def of[E](e1: E, e2: E, e3: E, e4: E, e5: E, e6: E): List[E] = null
+    @static def of[E](e1: E, e2: E, e3: E, e4: E, e5: E, e6: E, e7: E): List[E] = null
+    @static def of[E](e1: E, e2: E, e3: E, e4: E, e5: E, e6: E, e7: E, e8: E): List[E] = null
+    @static def of[E](e1: E, e2: E, e3: E, e4: E, e5: E, e6: E, e7: E, e8: E, e9: E): List[E] = null
+    @static def of[E](e1: E, e2: E, e3: E, e4: E, e5: E, e6: E, e7: E, e8: E, e9: E, e10: E): List[E] = null
+    @static def of[E <: Object](elements: E*): List[E] = null
+    @static def copyOf[E](coll: Collection[? <: E]): List[E] = null
   }
 
   class ArrayList[E](initialCapacity: Int) extends AbstractList[E] with List[E] with RandomAccess {

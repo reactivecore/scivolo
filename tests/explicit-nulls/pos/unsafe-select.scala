@@ -1,4 +1,4 @@
-//> using options -Yexplicit-nulls --fresh -classpath libs/javalib-tasty-0.5.13.jar
+//> using options -Yexplicit-nulls --fresh
 import scala.language.unsafeNulls
 
 object UnsafeSelect:

@@ -118,6 +118,7 @@ fn within_bounds(t: &mut Typer, info: TypeId, alt: SymbolId, targs: &[TypeId]) -
     t.unconstrained(|t| {
         params.iter().zip(targs).all(|(&(_, bounds), &arg)| {
             let bounds = t.instantiate_poly(bounds, binder, &names, targs, Some(alt));
+            let bounds = t.java_param_bounds(alt, bounds);
             let (lo, hi, arity) = t.bounds_of(bounds);
             t.type_arity(arg) == arity && t.conforms(arg, hi) && lo.is_none_or(|lo| t.conforms(lo, arg))
         })

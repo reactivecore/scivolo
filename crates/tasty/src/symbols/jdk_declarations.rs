@@ -5,6 +5,8 @@ use super::entries::Entry;
 use super::{FileId, Kind, Symbol, SymbolId, Universe};
 use crate::tags::{BYTEconst, FINAL, OBJECT, PRIVATE, PRIVATEqualified, SHORTconst, SYNTHETIC};
 use crate::types::{Type, TypeId};
+use names::nme;
+use rustc_hash::FxHashSet;
 
 /// The directory of the JDK's declarations in the library, beside the packages.
 pub const JDK_DECLARATIONS: &str = "jdk-declarations/";
@@ -16,6 +18,13 @@ enum Entered {
     /// A symbol new to javalib's class.
     New(SymbolId),
     Skipped,
+}
+
+/// Selects the owners of more than one constructor among `entries`.
+fn with_several_constructors(entries: &[Entry]) -> FxHashSet<Option<u32>> {
+    let mut seen = FxHashSet::default();
+    let constructors = entries.iter().filter(|e| e.name == nme::CONSTRUCTOR);
+    constructors.map(|e| e.owner).filter(|&owner| !seen.insert(owner)).collect()
 }
 
 impl Universe {
@@ -39,10 +48,12 @@ impl Universe {
 
     /// Enters `entries` of file `file` over javalib's symbols: a class or object javalib has, of
     /// a renamed class under its JDK name, is merged into its, a type parameter into javalib's at
-    /// its position with its bounds, a member replaces javalib's of its name; constructors,
+    /// its position with its bounds, a member replaces javalib's of its name, the constructors of
+    /// a class that declares a secondary one javalib's; the only constructor of a class,
     /// synthetic members and what javalib lacks are skipped.
     fn enter_declarations(&mut self, file: FileId, entries: Vec<Entry>) {
         let mut ids: Vec<Entered> = Vec::with_capacity(entries.len());
+        let several_constructors = with_several_constructors(&entries);
         let mut type_params: Vec<SymbolId> = Vec::new();
         let mut replaced: Vec<(SymbolId, String)> = Vec::new();
         for e in entries {
@@ -70,7 +81,10 @@ impl Universe {
                         param.map_or(Entered::Skipped, Entered::Merged)
                     }
                     Kind::Param => Entered::Skipped,
-                    _ if e.name == "<init>" || e.flags.has(SYNTHETIC) => Entered::Skipped,
+                    _ if e.flags.has(SYNTHETIC) => Entered::Skipped,
+                    _ if e.name == nme::CONSTRUCTOR && !several_constructors.contains(&e.owner) => {
+                        Entered::Skipped
+                    }
                     _ => {
                         if !replaced.iter().any(|(c, n)| *c == owner && *n == e.name) {
                             self.hide_decls(owner, &e.name);
@@ -89,14 +103,30 @@ impl Universe {
         }
     }
 
-    /// javalib's declaration of `owner` named `name` of kind `kind`, made public as the JDK's.
+    /// javalib's declaration of `owner` named `name` of kind `kind`, made public as the JDK's; the
+    /// methods and values of a private object, which the JDK lacks, are removed.
     fn javalib_decl(&mut self, owner: SymbolId, name: &str, kind: Kind) -> Entered {
         let decls = self.symbol(owner).decls.iter().copied();
         let mut named = decls.filter(|&d| self.symbol(d).name == name && self.symbol(d).kind == kind);
         let Some(d) = named.next() else { return Entered::Skipped };
-        let flags = &mut self.symbols.get_mut(d).flags;
-        *flags = flags.without(PRIVATE).without(PRIVATEqualified);
+        let flags = self.symbol(d).flags;
+        if kind == Kind::Class && flags.has(OBJECT) && (flags.has(PRIVATE) || flags.has(PRIVATEqualified)) {
+            self.remove_terms(d);
+        }
+        self.symbols.get_mut(d).flags = flags.without(PRIVATE).without(PRIVATEqualified);
         Entered::Merged(d)
+    }
+
+    /// Removes the methods and values of `object`, nested objects and its constructor aside.
+    fn remove_terms(&mut self, object: SymbolId) {
+        let decls = self.symbol(object).decls.clone();
+        for d in decls {
+            let s = self.symbol(d);
+            let value = s.kind == Kind::Val && !s.flags.has(OBJECT);
+            if value || s.kind == Kind::Def && s.name != nme::CONSTRUCTOR {
+                self.unenter(d);
+            }
+        }
     }
 
     /// Whether loaded file `file` holds JDK declarations.

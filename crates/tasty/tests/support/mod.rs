@@ -2,6 +2,8 @@
 //! the fixtures' types.
 #![allow(dead_code)]
 
+pub mod jdk;
+
 use std::path::Path;
 use tasty::{ANY, Binder, FileId, Flags, Kind, NOTHING, Symbol, SymbolId, Type, TypeId, Universe};
 use testprograms::{NATIVE_LIBRARY, SCALA_LIBRARY, library};

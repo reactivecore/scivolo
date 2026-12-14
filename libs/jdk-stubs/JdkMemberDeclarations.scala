@@ -21,10 +21,16 @@ package java.lang {
   }
 
   final class System
-  object System { @static def console(): java.io.Console = null }
+  object System {
+    @static val in: java.io.InputStream = null
+    @static val out: java.io.PrintStream = null
+    @static val err: java.io.PrintStream = null
+    @static def console(): java.io.Console = null
+  }
 
   final class _String
   object _String {
+    @static val CASE_INSENSITIVE_ORDER: java.util.Comparator[String] = null
     @static def join(delimiter: CharSequence, elements: CharSequence*): String = null
     @static def join(delimiter: CharSequence, elements: Iterable[? <: CharSequence]): String = null
   }
@@ -48,7 +54,19 @@ package java.security {
 }
 
 package java.util {
-  trait Comparator[T] { def equals(obj: Any): scala.Boolean }
+  trait Comparator[T] {
+    def equals(obj: Any): scala.Boolean
+    def thenComparing(other: Comparator[? >: T]): Comparator[T] = null
+    def thenComparing[U](keyExtractor: function.Function[? >: T, ? <: U], keyComparator: Comparator[? >: U]): Comparator[T] = null
+    def thenComparing[U <: Comparable[? >: U]](keyExtractor: function.Function[? >: T, ? <: U]): Comparator[T] = null
+  }
+  object Comparator {
+    @static def reverseOrder[T <: Comparable[? >: T]](): Comparator[T] = null
+    @static def naturalOrder[T <: Comparable[? >: T]](): Comparator[T] = null
+    @static def comparing[T, U](keyExtractor: function.Function[? >: T, ? <: U], keyComparator: Comparator[? >: U]): Comparator[T] =
+      null
+    @static def comparing[T, U <: Comparable[? >: U]](keyExtractor: function.Function[? >: T, ? <: U]): Comparator[T] = null
+  }
   trait Collection[E] {
     def equals(o: Any): scala.Boolean
     def hashCode(): Int
@@ -56,6 +74,20 @@ package java.util {
   trait Set[E] extends Collection[E] {
     def equals(o: Any): scala.Boolean
     def hashCode(): Int
+  }
+  object Set {
+    @static def of[E](): Set[E] = null
+    @static def of[E](e1: E): Set[E] = null
+    @static def of[E](e1: E, e2: E): Set[E] = null
+    @static def of[E](e1: E, e2: E, e3: E): Set[E] = null
+    @static def of[E](e1: E, e2: E, e3: E, e4: E): Set[E] = null
+    @static def of[E](e1: E, e2: E, e3: E, e4: E, e5: E): Set[E] = null
+    @static def of[E](e1: E, e2: E, e3: E, e4: E, e5: E, e6: E): Set[E] = null
+    @static def of[E](e1: E, e2: E, e3: E, e4: E, e5: E, e6: E, e7: E): Set[E] = null
+    @static def of[E](e1: E, e2: E, e3: E, e4: E, e5: E, e6: E, e7: E, e8: E): Set[E] = null
+    @static def of[E](e1: E, e2: E, e3: E, e4: E, e5: E, e6: E, e7: E, e8: E, e9: E): Set[E] = null
+    @static def of[E](e1: E, e2: E, e3: E, e4: E, e5: E, e6: E, e7: E, e8: E, e9: E, e10: E): Set[E] = null
+    @static def of[E <: Object](elements: E*): Set[E] = null
   }
   trait Map[K, V] {
     def equals(o: Any): scala.Boolean
@@ -75,7 +107,11 @@ package java.lang.ref {
   class SoftReference[T] extends Reference[T] { def get(): T = null.asInstanceOf[T] }
   class WeakReference[T] extends Reference[T]
   class PhantomReference[T] extends Reference[T] { def get(): T = null.asInstanceOf[T] }
-  class ReferenceQueue[T]
+  class ReferenceQueue[T] {
+    def poll(): Reference[? <: T] = null
+    def remove(timeout: scala.Long): Reference[? <: T] = null
+    def remove(): Reference[? <: T] = null
+  }
 }
 
 package java.lang.reflect {
@@ -93,6 +129,17 @@ package java.lang.reflect {
   }
 }
 
+package java.nio.charset {
+  final class StandardCharsets
+  object StandardCharsets {
+    @static val ISO_8859_1: Charset = null
+    @static val US_ASCII: Charset = null
+    @static val UTF_8: Charset = null
+    @static val UTF_16BE: Charset = null
+    @static val UTF_16LE: Charset = null
+    @static val UTF_16: Charset = null
+  }
+}
 package java.nio.file {
   trait Path {
     def toRealPath(options: LinkOption*): Path
@@ -134,6 +181,58 @@ package java.util {
     @static def copyOf(original: Array[scala.Float], newLength: Int): Array[scala.Float] = original
     @static def copyOf(original: Array[scala.Double], newLength: Int): Array[scala.Double] = original
     @static def copyOf(original: Array[scala.Boolean], newLength: Int): Array[scala.Boolean] = original
+    @static def parallelSort(a: Array[scala.Byte]): Unit = ()
+    @static def parallelSort(a: Array[scala.Byte], fromIndex: Int, toIndex: Int): Unit = ()
+    @static def parallelSort(a: Array[Char]): Unit = ()
+    @static def parallelSort(a: Array[Char], fromIndex: Int, toIndex: Int): Unit = ()
+    @static def parallelSort(a: Array[scala.Short]): Unit = ()
+    @static def parallelSort(a: Array[scala.Short], fromIndex: Int, toIndex: Int): Unit = ()
+    @static def parallelSort(a: Array[Int]): Unit = ()
+    @static def parallelSort(a: Array[Int], fromIndex: Int, toIndex: Int): Unit = ()
+    @static def parallelSort(a: Array[scala.Long]): Unit = ()
+    @static def parallelSort(a: Array[scala.Long], fromIndex: Int, toIndex: Int): Unit = ()
+    @static def parallelSort(a: Array[scala.Float]): Unit = ()
+    @static def parallelSort(a: Array[scala.Float], fromIndex: Int, toIndex: Int): Unit = ()
+    @static def parallelSort(a: Array[scala.Double]): Unit = ()
+    @static def parallelSort(a: Array[scala.Double], fromIndex: Int, toIndex: Int): Unit = ()
+    @static def parallelSort[T <: Comparable[? >: T]](a: Array[T]): Unit = ()
+    @static def parallelSort[T <: Comparable[? >: T]](a: Array[T], fromIndex: Int, toIndex: Int): Unit = ()
+    @static def parallelSort[T <: Object](a: Array[T], cmp: Comparator[? >: T]): Unit = ()
+    @static def parallelSort[T <: Object](a: Array[T], fromIndex: Int, toIndex: Int, cmp: Comparator[? >: T]): Unit = ()
+    @static def spliterator[T <: Object](array: Array[T]): Spliterator[T] = null
+    @static def spliterator[T <: Object](array: Array[T], startInclusive: Int, endExclusive: Int): Spliterator[T] = null
+    @static def spliterator(array: Array[Int]): Spliterator.OfInt = null
+    @static def spliterator(array: Array[Int], startInclusive: Int, endExclusive: Int): Spliterator.OfInt = null
+    @static def spliterator(array: Array[scala.Long]): Spliterator.OfLong = null
+    @static def spliterator(array: Array[scala.Long], startInclusive: Int, endExclusive: Int): Spliterator.OfLong = null
+    @static def spliterator(array: Array[scala.Double]): Spliterator.OfDouble = null
+    @static def spliterator(array: Array[scala.Double], startInclusive: Int, endExclusive: Int): Spliterator.OfDouble = null
+  }
+
+  trait Spliterator[T]
+  object Spliterator {
+    @static final val ORDERED = 16
+    @static final val DISTINCT = 1
+    @static final val SORTED = 4
+    @static final val SIZED = 64
+    @static final val NONNULL = 256
+    @static final val IMMUTABLE = 1024
+    @static final val CONCURRENT = 4096
+    @static final val SUBSIZED = 16384
+    trait OfInt
+    trait OfLong
+    trait OfDouble
+  }
+
+  class Collections
+  object Collections {
+    @static def sort[T <: Comparable[? >: T]](list: List[T]): Unit = ()
+    @static def sort[T](list: List[T], c: Comparator[? >: T]): Unit = ()
+    @static def min[T <: Object & Comparable[? >: T]](coll: Collection[? <: T]): T = null.asInstanceOf[T]
+    @static def min[T](coll: Collection[? <: T], comp: Comparator[? >: T]): T = null.asInstanceOf[T]
+    @static def max[T <: Object & Comparable[? >: T]](coll: Collection[? <: T]): T = null.asInstanceOf[T]
+    @static def max[T](coll: Collection[? <: T], comp: Comparator[? >: T]): T = null.asInstanceOf[T]
+    @static def addAll[T <: Object](c: Collection[? >: T], elements: T*): scala.Boolean = false
   }
 
   trait Enumeration[E] { def asIterator(): Iterator[E] = null }
@@ -142,6 +241,51 @@ package java.util {
     def format(format: String, args: Object*): Formatter = this
     def format(l: Locale, format: String, args: Object*): Formatter = this
   }
+}
+
+// The objects javalib declares private, which stand for the JDK's statics of their classes.
+package java.io {
+  class RandomAccessFile
+  object RandomAccessFile
+}
+package java.util.zip {
+  class Inflater
+  object Inflater
+  class InflaterInputStream
+  object InflaterInputStream
+}
+
+package java.util.zip {
+  class ZipFile { def stream(): java.util.stream.Stream[? <: ZipEntry] = null }
+  object ZipFile {
+    @static final val OPEN_READ = 1
+    @static final val OPEN_DELETE = 4
+  }
+}
+package java.util {
+  abstract class AbstractList[E] extends AbstractCollection[E] with List[E] {
+    protected def removeRange(fromIndex: Int, toIndex: Int): Unit = ()
+  }
+  object AbstractList
+  class BitSet
+  object BitSet {
+    @static def valueOf(longs: Array[scala.Long]): BitSet = null
+    @static def valueOf(lb: java.nio.LongBuffer): BitSet = null
+    @static def valueOf(bytes: Array[scala.Byte]): BitSet = null
+    @static def valueOf(bb: java.nio.ByteBuffer): BitSet = null
+  }
+  trait SequencedMap[K, V]
+  object SequencedMap
+  final class SplittableRandom
+  object SplittableRandom
+  class TreeMap[K, V](comparator: Comparator[? >: K]) {
+    def this() = this(null: Comparator[? >: K])
+    def this(m: Map[? <: K, ? <: V]) = this()
+    def this(m: SortedMap[K, ? <: V]) = this()
+  }
+  object TreeMap
+  class TreeSet[E]
+  object TreeSet
 }
 
 package java.util {
@@ -196,10 +340,18 @@ package java.util.function {
 }
 
 package java.util.stream {
-  import java.util.function.{BiFunction, Function as JFunction, Predicate, Supplier, UnaryOperator}
+  import java.util.{Comparator, DoubleSummaryStatistics, IntSummaryStatistics, List, LongSummaryStatistics, Map, Optional, Set,
+    Spliterator}
+  import java.util.concurrent.ConcurrentMap
+  import java.util.function.{BiConsumer, BiFunction, BinaryOperator, Consumer, Function as JFunction, Predicate, Supplier,
+    ToDoubleFunction, ToIntFunction, ToLongFunction, UnaryOperator}
 
-  trait Stream[T] extends BaseStream[T, Stream[T]]
+  trait Stream[T] extends BaseStream[T, Stream[T]] {
+    def mapMulti[R](mapper: BiConsumer[? >: T, ? >: Consumer[R]]): Stream[R] = null
+  }
   object Stream {
+    @static def of[T](t: T): Stream[T] = null
+    @static def of[T <: Object](values: T*): Stream[T] = null
     @static def iterate[T](seed: T, f: UnaryOperator[T]): Stream[T] = null
     @static def iterate[T](seed: T, hasNext: Predicate[? >: T], next: UnaryOperator[T]): Stream[T] = null
     @static def generate[T](s: Supplier[? <: T]): Stream[T] = null
@@ -211,6 +363,78 @@ package java.util.stream {
       Collector[T, ?, R] = null
     @static def teeing[T, R1, R2, R](downstream1: Collector[? >: T, ?, R1], downstream2: Collector[? >: T, ?, R2],
         merger: BiFunction[? >: R1, ? >: R2, R]): Collector[T, ?, R] = null
+    @static def toCollection[T, C <: java.util.Collection[T]](collectionFactory: Supplier[C]): Collector[T, ?, C] = null
+    @static def toList[T](): Collector[T, ?, List[T]] = null
+    @static def toUnmodifiableList[T](): Collector[T, ?, List[T]] = null
+    @static def toSet[T](): Collector[T, ?, Set[T]] = null
+    @static def toUnmodifiableSet[T](): Collector[T, ?, Set[T]] = null
+    @static def joining(): Collector[CharSequence, ?, String] = null
+    @static def joining(delimiter: CharSequence): Collector[CharSequence, ?, String] = null
+    @static def joining(delimiter: CharSequence, prefix: CharSequence, suffix: CharSequence): Collector[CharSequence, ?, String] =
+      null
+    @static def mapping[T, U, A, R](mapper: JFunction[? >: T, ? <: U], downstream: Collector[? >: U, A, R]): Collector[T, ?, R] =
+      null
+    @static def filtering[T, A, R](predicate: Predicate[? >: T], downstream: Collector[? >: T, A, R]): Collector[T, ?, R] = null
+    @static def counting[T](): Collector[T, ?, java.lang.Long] = null
+    @static def minBy[T](comparator: Comparator[? >: T]): Collector[T, ?, Optional[T]] = null
+    @static def maxBy[T](comparator: Comparator[? >: T]): Collector[T, ?, Optional[T]] = null
+    @static def summingInt[T](mapper: ToIntFunction[? >: T]): Collector[T, ?, Integer] = null
+    @static def summingLong[T](mapper: ToLongFunction[? >: T]): Collector[T, ?, java.lang.Long] = null
+    @static def summingDouble[T](mapper: ToDoubleFunction[? >: T]): Collector[T, ?, java.lang.Double] = null
+    @static def averagingInt[T](mapper: ToIntFunction[? >: T]): Collector[T, ?, java.lang.Double] = null
+    @static def averagingLong[T](mapper: ToLongFunction[? >: T]): Collector[T, ?, java.lang.Double] = null
+    @static def averagingDouble[T](mapper: ToDoubleFunction[? >: T]): Collector[T, ?, java.lang.Double] = null
+    @static def reducing[T](identity: T, op: BinaryOperator[T]): Collector[T, ?, T] = null
+    @static def reducing[T](op: BinaryOperator[T]): Collector[T, ?, Optional[T]] = null
+    @static def reducing[T, U](identity: U, mapper: JFunction[? >: T, ? <: U], op: BinaryOperator[U]): Collector[T, ?, U] = null
+    @static def groupingBy[T, K](classifier: JFunction[? >: T, ? <: K]): Collector[T, ?, Map[K, List[T]]] = null
+    @static def groupingBy[T, K, A, D](classifier: JFunction[? >: T, ? <: K], downstream: Collector[? >: T, A, D]):
+      Collector[T, ?, Map[K, D]] = null
+    @static def groupingBy[T, K, D, A, M <: Map[K, D]](classifier: JFunction[? >: T, ? <: K], mapFactory: Supplier[M],
+        downstream: Collector[? >: T, A, D]): Collector[T, ?, M] = null
+    @static def groupingByConcurrent[T, K](classifier: JFunction[? >: T, ? <: K]): Collector[T, ?, ConcurrentMap[K, List[T]]] = null
+    @static def groupingByConcurrent[T, K, A, D](classifier: JFunction[? >: T, ? <: K], downstream: Collector[? >: T, A, D]):
+      Collector[T, ?, ConcurrentMap[K, D]] = null
+    @static def groupingByConcurrent[T, K, A, D, M <: ConcurrentMap[K, D]](classifier: JFunction[? >: T, ? <: K],
+        mapFactory: Supplier[M], downstream: Collector[? >: T, A, D]): Collector[T, ?, M] = null
+    @static def partitioningBy[T](predicate: Predicate[? >: T]): Collector[T, ?, Map[java.lang.Boolean, List[T]]] = null
+    @static def partitioningBy[T, D, A](predicate: Predicate[? >: T], downstream: Collector[? >: T, A, D]):
+      Collector[T, ?, Map[java.lang.Boolean, D]] = null
+    @static def toMap[T, K, U](keyMapper: JFunction[? >: T, ? <: K], valueMapper: JFunction[? >: T, ? <: U]):
+      Collector[T, ?, Map[K, U]] = null
+    @static def toMap[T, K, U](keyMapper: JFunction[? >: T, ? <: K], valueMapper: JFunction[? >: T, ? <: U],
+        mergeFunction: BinaryOperator[U]): Collector[T, ?, Map[K, U]] = null
+    @static def toMap[T, K, U, M <: Map[K, U]](keyMapper: JFunction[? >: T, ? <: K], valueMapper: JFunction[? >: T, ? <: U],
+        mergeFunction: BinaryOperator[U], mapFactory: Supplier[M]): Collector[T, ?, M] = null
+    @static def toUnmodifiableMap[T, K, U](keyMapper: JFunction[? >: T, ? <: K], valueMapper: JFunction[? >: T, ? <: U]):
+      Collector[T, ?, Map[K, U]] = null
+    @static def toUnmodifiableMap[T, K, U](keyMapper: JFunction[? >: T, ? <: K], valueMapper: JFunction[? >: T, ? <: U],
+        mergeFunction: BinaryOperator[U]): Collector[T, ?, Map[K, U]] = null
+    @static def toConcurrentMap[T, K, U](keyMapper: JFunction[? >: T, ? <: K], valueMapper: JFunction[? >: T, ? <: U]):
+      Collector[T, ?, ConcurrentMap[K, U]] = null
+    @static def toConcurrentMap[T, K, U](keyMapper: JFunction[? >: T, ? <: K], valueMapper: JFunction[? >: T, ? <: U],
+        mergeFunction: BinaryOperator[U]): Collector[T, ?, ConcurrentMap[K, U]] = null
+    @static def toConcurrentMap[T, K, U, M <: ConcurrentMap[K, U]](keyMapper: JFunction[? >: T, ? <: K],
+        valueMapper: JFunction[? >: T, ? <: U], mergeFunction: BinaryOperator[U], mapFactory: Supplier[M]): Collector[T, ?, M] =
+      null
+    @static def summarizingInt[T](mapper: ToIntFunction[? >: T]): Collector[T, ?, IntSummaryStatistics] = null
+    @static def summarizingLong[T](mapper: ToLongFunction[? >: T]): Collector[T, ?, LongSummaryStatistics] = null
+    @static def summarizingDouble[T](mapper: ToDoubleFunction[? >: T]): Collector[T, ?, DoubleSummaryStatistics] = null
+  }
+
+  final class StreamSupport
+  object StreamSupport {
+    @static def stream[T](spliterator: Spliterator[T], parallel: scala.Boolean): Stream[T] = null
+    @static def stream[T](supplier: Supplier[? <: Spliterator[T]], characteristics: Int, parallel: scala.Boolean): Stream[T] = null
+    @static def intStream(spliterator: Spliterator.OfInt, parallel: scala.Boolean): IntStream = null
+    @static def intStream(supplier: Supplier[? <: Spliterator.OfInt], characteristics: Int, parallel: scala.Boolean): IntStream =
+      null
+    @static def longStream(spliterator: Spliterator.OfLong, parallel: scala.Boolean): LongStream = null
+    @static def longStream(supplier: Supplier[? <: Spliterator.OfLong], characteristics: Int, parallel: scala.Boolean): LongStream =
+      null
+    @static def doubleStream(spliterator: Spliterator.OfDouble, parallel: scala.Boolean): DoubleStream = null
+    @static def doubleStream(supplier: Supplier[? <: Spliterator.OfDouble], characteristics: Int, parallel: scala.Boolean):
+      DoubleStream = null
   }
 
   trait IntStream extends BaseStream[Integer, IntStream] {
@@ -248,6 +472,21 @@ package java.util.concurrent {
     def scheduleAtFixedRate(command: Runnable, initialDelay: Long, period: Long, unit: TimeUnit): ScheduledFuture[?]
     def scheduleWithFixedDelay(command: Runnable, initialDelay: Long, delay: Long, unit: TimeUnit): ScheduledFuture[?]
   }
+  class ScheduledThreadPoolExecutor(corePoolSize: Int) {
+    def schedule(command: Runnable, delay: Long, unit: TimeUnit): ScheduledFuture[?] = null
+    def schedule[V](callable: Callable[V], delay: Long, unit: TimeUnit): ScheduledFuture[V] = null
+    def scheduleAtFixedRate(command: Runnable, initialDelay: Long, period: Long, unit: TimeUnit): ScheduledFuture[?] = null
+    def scheduleWithFixedDelay(command: Runnable, initialDelay: Long, delay: Long, unit: TimeUnit): ScheduledFuture[?] = null
+  }
+  class ForkJoinPool(parallelism: Int) {
+    def this() = this(1)
+    def this(parallelism: Int, factory: ForkJoinPool.ForkJoinWorkerThreadFactory, handler: Thread.UncaughtExceptionHandler,
+        asyncMode: Boolean) = this(1)
+    def this(parallelism: Int, factory: ForkJoinPool.ForkJoinWorkerThreadFactory, handler: Thread.UncaughtExceptionHandler,
+        asyncMode: Boolean, corePoolSize: Int, maximumPoolSize: Int, minimumRunnable: Int,
+        saturate: java.util.function.Predicate[? >: ForkJoinPool], keepAliveTime: Long, unit: TimeUnit) = this(1)
+  }
+  object ForkJoinPool { trait ForkJoinWorkerThreadFactory }
   trait CompletionStage[T <: Object] {
     def applyToEither[U <: Object](other: CompletionStage[? <: T], fn: JFunction[? >: T, U]): CompletionStage[U]
     def applyToEitherAsync[U <: Object](other: CompletionStage[? <: T], fn: JFunction[? >: T, U]): CompletionStage[U]
