@@ -34,18 +34,10 @@ pub use signature_polymorphic::SignaturePolymorphic;
 use super::{Kind, SymbolId, Universe};
 use crate::Erased;
 use crate::defn::PrimitiveClass;
-use classfile::{ACC_MODULE, ClassInfo};
+use classfile::ACC_MODULE;
 use names::nme;
-use std::sync::{Arc, Mutex, PoisonError};
 
 impl Universe {
-    /// Makes the JDK's packages and classes the library lacks known from `jdk`'s class files.
-    pub fn set_jdk(&mut self, jdk: classfile::Jdk) {
-        self.loaders.jdk = Some(Arc::new(Mutex::new(jdk)));
-        self.loaders.jdk_classes.clear();
-        self.loaders.class_file_misses.clear();
-    }
-
     /// Makes the JVM the target of the compilation.
     pub fn set_jvm_target(&mut self) {
         self.modes.jvm_target = true;
@@ -65,29 +57,6 @@ impl Universe {
     /// Tells whether only the TASTy of the sources is written.
     pub fn is_tasty_only(&self) -> bool {
         self.modes.tasty_only
-    }
-
-    /// Tells whether `set_jdk` gave a JDK.
-    pub fn has_jdk(&self) -> bool {
-        self.loaders.jdk.is_some()
-    }
-
-    /// Reads the class of internal name `name` from the JDK `set_jdk` gave, none without one or
-    /// if the JDK lacks it.
-    pub fn jdk_class(&self, name: &str) -> Option<Arc<ClassInfo>> {
-        self.with_jdk(|jdk| jdk.class(name).cloned())?
-    }
-
-    /// Tells whether the JDK view provides class `internal` in place of a jar's: a class of the
-    /// JDK `set_jdk` gave, or without one, any class of `java.*` and `javax.*`.
-    fn jdk_provides(&self, internal: &str) -> bool {
-        let java = || internal.starts_with("java/") || internal.starts_with("javax/");
-        self.with_jdk(|jdk| jdk.has_class(internal)).unwrap_or_else(java)
-    }
-
-    /// Runs `read` on the JDK `set_jdk` gave, which a universe shares with its forks.
-    fn with_jdk<R>(&self, read: impl FnOnce(&mut classfile::Jdk) -> R) -> Option<R> {
-        Some(read(&mut self.loaders.jdk.as_ref()?.lock().unwrap_or_else(PoisonError::into_inner)))
     }
 
     /// Package or class `name` of package `pkg` (an object `C$` stands for its class `C`) entered

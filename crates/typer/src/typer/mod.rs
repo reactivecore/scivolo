@@ -87,6 +87,7 @@ pub(crate) mod did_you_mean;
 mod dispatch;
 mod duplicate_binds;
 mod dynamic;
+pub(crate) mod effective_constructors;
 mod enclosing;
 mod enum_case_refs;
 mod enum_cases;

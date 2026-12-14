@@ -47,7 +47,7 @@ impl Universe {
                 return self.decl(owner, &jdk);
             }
             let constructor = self.name(name) == names::nme::CONSTRUCTOR;
-            if self.loaders.jdk.is_some() && !(constructor && self.enter_jdk_annotation(owner)) {
+            if self.has_jdk() && !(constructor && self.enter_jdk_annotation(owner)) {
                 self.jdk_view(owner, name);
             }
             if self.is_pickled(owner) {

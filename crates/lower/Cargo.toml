@@ -11,6 +11,7 @@ name = "lower"
 
 [dependencies]
 clap.workspace = true
+classfile.workspace = true
 libimage.workspace = true
 libs.workspace = true
 macros.workspace = true

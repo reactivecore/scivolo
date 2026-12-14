@@ -9,7 +9,7 @@ use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use zip::ZipArchive;
 
 enum Source {
@@ -21,11 +21,15 @@ enum Source {
     },
 }
 
+/// The classes of one JDK that several universes read.
+pub type SharedJdk = Arc<Mutex<Jdk>>;
+
 /// The JDK's classes by internal name, the JDK found on the first lookup and each class read
 /// once.
 #[derive(Default)]
 pub struct Jdk {
-    source: Option<Option<Source>>,
+    /// The classes' source and its file, none if no JDK is found.
+    source: Option<Option<(Source, PathBuf)>>,
     classes: HashMap<String, Option<Arc<ClassInfo>>>,
     packages: Option<HashSet<String>>,
     /// The Java release whose API the classes are, if older than the JDK's own.
@@ -91,13 +95,22 @@ impl Jdk {
         self.source().is_some()
     }
 
+    /// Identifies the JDK's classes: the file they come from, its `lib/modules` or `lib/ct.sym`,
+    /// and the Java release whose API they are, if older than the JDK's own; none without a
+    /// readable JDK.
+    pub fn identity(&mut self) -> Option<(PathBuf, Option<u16>)> {
+        self.source()?;
+        let (_, file) = self.source.as_ref()?.as_ref()?;
+        Some((file.clone(), self.release))
+    }
+
     fn source(&mut self) -> Option<&mut Source> {
         let release = self.release;
         let open = || match release {
             Some(r) => ct_sym(&home()?, Some(release_dir_char(r)?)),
             None => open(&home()?),
         };
-        self.source.get_or_insert_with(open).as_mut()
+        self.source.get_or_insert_with(open).as_mut().map(|(source, _)| source)
     }
 }
 
@@ -135,14 +148,17 @@ fn reported_home(java: &Path) -> Option<PathBuf> {
     Some(PathBuf::from(line))
 }
 
-fn open(home: &Path) -> Option<Source> {
-    Jimage::open(&home.join("lib/modules")).map(Source::Jimage).or_else(|| ct_sym(home, None))
+fn open(home: &Path) -> Option<(Source, PathBuf)> {
+    let modules = home.join("lib/modules");
+    let image = Jimage::open(&modules).map(|image| (Source::Jimage(image), modules));
+    image.or_else(|| ct_sym(home, None))
 }
 
 /// The classes of `lib/ct.sym` of `home` of the release `release` stands for, by default the
-/// latest it holds.
-fn ct_sym(home: &Path, release: Option<char>) -> Option<Source> {
-    let zip = ZipArchive::new(File::open(home.join("lib/ct.sym")).ok()?).ok()?;
+/// latest it holds, and that file.
+fn ct_sym(home: &Path, release: Option<char>) -> Option<(Source, PathBuf)> {
+    let file = home.join("lib/ct.sym");
+    let zip = ZipArchive::new(File::open(&file).ok()?).ok()?;
     let names = zip.file_names().flatten().filter(|n| n.ends_with(".sig")).map(|n| n.into_owned());
     let names: Vec<String> = names.collect();
     let releases = |n: &str| n.split_once('/').map_or("", |(dir, _)| dir).to_owned();
@@ -158,7 +174,7 @@ fn ct_sym(home: &Path, release: Option<char>) -> Option<Source> {
             Some((in_module.strip_suffix(".sig")?.to_owned(), n.clone()))
         })
         .collect();
-    Some(Source::CtSym { zip, entries })
+    Some((Source::CtSym { zip, entries }, file))
 }
 
 impl Source {
@@ -229,7 +245,7 @@ mod tests {
         let mut image =
             Jimage::open(&modules).unwrap_or_else(|| panic!("an uncompressed {}", modules.display()));
         assert!(image.bytes("java/util/HexFormat").is_some(), "JDK 17's HexFormat");
-        let image = Some(Source::Jimage(image));
+        let image = Some((Source::Jimage(image), modules));
         for source in [image, ct_sym(&home, None)].into_iter().flatten() {
             reads_jdk_classes(Jdk { source: Some(Some(source)), ..Default::default() });
         }

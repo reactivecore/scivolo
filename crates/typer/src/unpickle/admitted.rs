@@ -24,7 +24,8 @@ impl Unpickler<'_> {
 fn refusal(u: &mut Universe, t: TypeId, bound: &[(tasty::FileId, NameId)]) -> Option<Refusal> {
     let mut found = None;
     u.map_type(t, &mut |u, part| {
-        let refused = match *u.ty(part) {
+        let ty = *u.ty(part);
+        let refused = match ty {
             Type::Lambda { binder, params, result } => {
                 let mut inner = bound.to_vec();
                 inner.extend(u.params_of(params).iter().map(|&(n, _)| (binder.0, n)));
@@ -36,6 +37,7 @@ fn refusal(u: &mut Universe, t: TypeId, bound: &[(tasty::FileId, NameId)]) -> Op
                 return Some(part);
             }
             Type::Local(b, n) if bound.iter().any(|(f, m)| *f == b.0 && *m == n) => None,
+            Type::PackageName(n) if u.package_or_jdk(n).is_some() => None,
             Type::Other(_) | Type::Local(..) | Type::PackageName(_) => Some("undecoded type read from TASTy"),
             Type::TypeRef(p, n) | Type::TermRef(p, n) => {
                 let is_type = u.type_ref(part).is_some();

@@ -116,7 +116,7 @@ impl Universe {
     /// The JDK class file of class `c` if the universe has a JDK and `c` is a `java.*` or
     /// `javax.*` class (or object's class) of the library other than `Object`.
     pub fn jdk_class_of(&mut self, c: SymbolId) -> Option<Arc<ClassInfo>> {
-        if self.loaders.jdk.is_none() || self.modes.javalib_sources {
+        if !self.has_jdk() || self.modes.javalib_sources {
             return None;
         }
         if let Some(known) = self.loaders.jdk_classes.get(&c) {
@@ -149,11 +149,7 @@ impl Universe {
     /// `c` is a `java.*` or `javax.*` class (or object's class) of the library other than `Object`.
     fn jdk_internal_name(&self, c: SymbolId) -> Option<String> {
         let s = self.symbol(c);
-        if self.loaders.jdk.is_none()
-            || self.modes.javalib_sources
-            || s.kind != Kind::Class
-            || s.tree.is_none()
-        {
+        if !self.has_jdk() || self.modes.javalib_sources || s.kind != Kind::Class || s.tree.is_none() {
             return None;
         }
         let statics = s.flags.has(OBJECT);

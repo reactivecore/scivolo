@@ -1,8 +1,10 @@
 //! The lowering of one TASTy or Java class file of the sources, each in a universe of its own.
 
 use crate::{Compiled, FromTasty, MacroCalls};
+use classfile::{Jdk, SharedJdk};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
+use std::sync::PoisonError;
 use tasty::Universe;
 use tasty::defn::SCALA_NATIVE_DIR;
 
@@ -16,13 +18,19 @@ pub struct TastyFiles {
     library_jars: usize,
     /// The jars whose Java class files the universes read, found in the first universe.
     java_jars: Option<Vec<usize>>,
+    /// The JDK whose class files declare the JDK classes the library lacks.
+    jdk: Option<SharedJdk>,
 }
 
 impl TastyFiles {
     /// Creates the lowering of the files of `sources`, read in universes over `library` (Scala
-    /// Native's view of the libraries) and `sources`.
-    pub fn new(library: &[PathBuf], sources: &[PathBuf]) -> TastyFiles {
-        TastyFiles { jars: [library, sources].concat(), library_jars: library.len(), java_jars: None }
+    /// Native's view of the libraries) and `sources`. The JDK classes `library` lacks
+    /// (`java.time.Duration`) are declared by the class files of `jdk`, if given and readable, so
+    /// that code naming them is read; they have no NIR.
+    pub fn new(library: &[PathBuf], sources: &[PathBuf], jdk: Option<SharedJdk>) -> TastyFiles {
+        let jars = [library, sources].concat();
+        let jdk = jdk.filter(|jdk| jdk.lock().unwrap_or_else(PoisonError::into_inner).is_readable());
+        TastyFiles { jars, library_jars: library.len(), java_jars: None, jdk }
     }
 
     /// The jars of the universes, the library's then the sources.
@@ -30,12 +38,21 @@ impl TastyFiles {
         &self.jars
     }
 
+    /// Runs `read` on the JDK of the universes, if they have one.
+    pub fn with_jdk<R>(&self, read: impl FnOnce(&mut Jdk) -> R) -> Option<R> {
+        Some(read(&mut self.jdk.as_ref()?.lock().unwrap_or_else(PoisonError::into_inner)))
+    }
+
     /// Lowers the TASTy file of top-level name `tasty`, its macro calls handled as `calls` says,
     /// or its Java class file if `java`; why not, also for a library that cannot be read.
     pub fn compile(&mut self, tasty: &str, java: bool, calls: MacroCalls<'_>) -> Result<Compiled, String> {
         let (jars, library_jars, java_jars) = (&self.jars, self.library_jars, &mut self.java_jars);
+        let jdk = &self.jdk;
         let mut open = || {
             let mut u = Universe::open(jars).unwrap_or_else(|e| panic!("{e:?}"));
+            if let Some(jdk) = jdk {
+                u.set_lacking_jdk_classes(jdk.clone());
+            }
             let counts = (library_jars, jars.len());
             let read = java_jars.get_or_insert_with(|| java_jars_of(&u, counts)).clone();
             u.use_java_classfiles(&read).unwrap_or_else(|e| panic!("{e:?}"));

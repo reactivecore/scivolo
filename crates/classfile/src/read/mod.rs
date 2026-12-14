@@ -12,7 +12,7 @@ use constants::{Constants, constants};
 
 pub use attributes::{Annotation, Scala};
 pub use constants::ConstantValue;
-pub use jdk::Jdk;
+pub use jdk::{Jdk, SharedJdk};
 
 /// A field or method of a class read: its flags, name, descriptor, generic signature and a
 /// field's constant value, whether an annotation element has a default value, a method's

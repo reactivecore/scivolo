@@ -962,6 +962,7 @@ version = "0.3.2"
 dependencies = [
  "clap",
  "rustc-hash",
+ "scivolo-classfile",
  "scivolo-libimage",
  "scivolo-libs",
  "scivolo-macros",

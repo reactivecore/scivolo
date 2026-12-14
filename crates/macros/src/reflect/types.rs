@@ -124,7 +124,8 @@ impl Host {
         let undecided = types.into_iter().any(|t| {
             self.u.any_part_mut(t, &mut |u, part| match *u.ty(part) {
                 Type::Var(_) | Type::Wildcard(_) | Type::Match { .. } | Type::Local(..) => true,
-                Type::Other(_) | Type::PackageName(_) => true,
+                Type::Other(_) => true,
+                Type::PackageName(name) => u.package_or_jdk(name).is_none(),
                 Type::TypeRef(..) | Type::TermRef(..) => u.resolve_ref(part).is_none(),
                 _ => false,
             })

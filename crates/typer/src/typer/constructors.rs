@@ -2,10 +2,10 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! `new C` (dotty's `typedNew`) and the types of constructors and their calls.
 
+use super::effective_constructors::without_refinements;
 use super::{Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
-use names::nme;
 use syntax::ast::NodeId;
 use tasty::tags::{ABSTRACT, TRAIT};
 use tasty::{Kind, SymbolId, Type, TypeId};
@@ -139,45 +139,6 @@ impl Typer<'_> {
         Ok(self.u.intern_lambda(binder, &params, result))
     }
 
-    /// `info` of `s` if `s` is a constructor selected from `prefix`, its `Unit` result replaced by
-    /// its class, as `prefix` refers to it unless the class is static or `prefix` a package path,
-    /// applied to its type parameters (dotty's `effectiveResultType`).
-    pub fn effective_constructor_info(
-        &mut self,
-        s: SymbolId,
-        info: TypeId,
-        prefix: Option<TypeId>,
-    ) -> TypeId {
-        let sym = self.u.symbol(s);
-        let Some(owner) = sym.owner.filter(|_| sym.name == nme::CONSTRUCTOR && sym.kind == Kind::Def) else {
-            return info;
-        };
-        let tycon = prefix.map(|p| self.u.applied(p).map_or(p, |(tc, _)| tc));
-        let package = |u: &tasty::Universe, p: Option<TypeId>| {
-            p.is_some_and(|p| matches!(u.ty(p), Type::PackageName(_)) || u.package_of(p).is_some())
-        };
-        let fixed = self.u.is_static_symbol(owner) && !self.u.sees_opaques(owner);
-        let class = match tycon {
-            Some(tc)
-                if !fixed && self.u.sym_ref(tc).is_some_and(|(p, c)| c == owner && !package(self.u, p)) =>
-            {
-                tc
-            }
-            _ => crate::defn::type_ref(self.u, owner),
-        };
-        match *self.u.ty(info) {
-            Type::Poly { binder, params, result } => {
-                let arity = self.u.params_of(params).len();
-                let args: Vec<_> =
-                    (0..arity).map(|i| self.u.intern_type(Type::Param(binder, i as u32))).collect();
-                let class = self.u.intern_applied(class, &args);
-                let result = self.with_final_result(owner, result, class, &mut Vec::new());
-                self.u.intern_type(Type::Poly { binder, params, result })
-            }
-            _ => self.with_final_result(owner, info, class, &mut Vec::new()),
-        }
-    }
-
     /// The type of a call of constructor `ctor` on `new` of type `class`, whose method type gives
     /// `result`: `result` if it names the constructor's class, else the class itself unless
     /// `class` applies it to arguments.
@@ -187,7 +148,7 @@ impl Typer<'_> {
             u.sym_of(u.applied(t).map_or(t, |(c, _)| c)).is_some_and(|c| Some(c) == owner)
         };
         match owner {
-            _ if names_owner(self.u, self.without_refinements(result)) => result,
+            _ if names_owner(self.u, without_refinements(self.u, result)) => result,
             Some(o) if self.u.applied(class).is_none() => crate::defn::type_ref(self.u, o),
             _ => class,
         }

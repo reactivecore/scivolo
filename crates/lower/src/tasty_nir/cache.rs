@@ -1,6 +1,7 @@
 //! The cache of one jar's NIR files lowered from TASTy, `cache_dir()/tasty-nir/<key>`: `a/B$.nir`
 //! for each file of `a/B.tasty`, then `a/B.lowered`; or `a/B.refused` holding why not.
 
+use super::TastyFiles;
 use libimage::cache;
 use libs::{BUILD, NATIVE, SCALA, cache_dir};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -27,20 +28,25 @@ fn hash_entry(entry: &Path, h: &mut DefaultHasher) {
     (entry.canonicalize().ok(), meta.as_ref().map(|m| (m.len(), m.modified().ok()))).hash(h);
 }
 
-/// Determines the part of the cache keys that the universe's jars `jars` and our build give.
-pub fn classpath_key(jars: &[PathBuf]) -> u64 {
+/// Determines the part of the cache keys that the jars and the JDK of the universes of `files` and
+/// our build give.
+pub fn universe_key(files: &TastyFiles) -> u64 {
     let mut h = DefaultHasher::new();
     (BUILD, SCALA, NATIVE).hash(&mut h);
-    jars.iter().for_each(|j| hash_entry(j, &mut h));
+    files.jars().iter().for_each(|j| hash_entry(j, &mut h));
+    if let Some((file, release)) = files.with_jdk(|jdk| jdk.identity()).flatten() {
+        hash_entry(&file, &mut h);
+        release.hash(&mut h);
+    }
     h.finish()
 }
 
 impl Cache {
-    /// Opens the entry of `jar` read in a universe whose jars give `classpath_key`, keyed with
-    /// that, the jar's path, size and time, and marks it used; prunes entries that went unused.
-    pub fn open(jar: &Path, classpath_key: u64) -> Cache {
+    /// Opens the entry of `jar` read in a universe that gives `universe_key`, keyed with that, the
+    /// jar's path, size and time, and marks it used; prunes entries that went unused.
+    pub fn open(jar: &Path, universe_key: u64) -> Cache {
         let mut h = DefaultHasher::new();
-        classpath_key.hash(&mut h);
+        universe_key.hash(&mut h);
         hash_entry(jar, &mut h);
         let root = cache_dir().join("tasty-nir");
         if cache::prune_due(&root) {

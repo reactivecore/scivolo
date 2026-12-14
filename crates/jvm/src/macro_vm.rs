@@ -1,9 +1,11 @@
 //! The macro VM, started on the first macro call.
 
-use lower::{Compiled, MacroCalls, SourcedMacros, TastyFiles};
+use classfile::SharedJdk;
+use lower::{Compiled, MacroCalls, SourcedMacros, TastyFiles, TastyNir};
 use macros::{Macros, Settings, VmMacros};
 use std::path::{Path, PathBuf};
 use syntax::source::SourceFile;
+use tasty::Universe;
 use typer::inlining::{AnnotationCall, Annotations, Expanded, Lent, MacroCall, MacroError, MacroRefusal};
 use vm::{Classpath, Vm};
 
@@ -28,6 +30,9 @@ pub struct LazyVm {
     pub cp: Vec<PathBuf>,
     pub sources: Vec<SourceFile>,
     pub settings: Settings,
+    /// The JDK of the first universe whose call expands, taken with the VM's start: it declares
+    /// the JDK classes javalib lacks to the lowering.
+    jdk: Option<SharedJdk>,
     /// The lowering of the deferred TASTy files of the `--cp` entries, made with the VM.
     files: Option<TastyFiles>,
     /// The deferred files being lowered, outermost first.
@@ -41,19 +46,23 @@ impl LazyVm {
         sources: Vec<SourceFile>,
         settings: Settings,
     ) -> LazyVm {
-        LazyVm { vm: None, macro_cp, library, cp, sources, settings, files: None, lowering: Vec::new() }
+        let (files, lowering) = (None, Vec::new());
+        LazyVm { vm: None, macro_cp, library, cp, sources, settings, jdk: None, files, lowering }
     }
 
-    /// Runs `expand` with the macro runner, starting the VM first if needed; runs it again after
+    /// Runs `expand` with the macro runner, starting the VM first if needed, the lowering reading
+    /// the JDK of the universe `u`; runs it again after
     /// each round of lowering the TASTy files the run before deferred (ADR 0149), the modules
     /// whose construction failed in that run constructed again. A supplied file is not deferred
     /// again, so it runs at most once more per deferred file. A run parked in an implicit search
     /// returns first: the round follows once it ends (ADR 0156).
     fn with<T>(
         &mut self,
-        mut expand: impl FnMut(&mut VmMacros<'_>) -> Result<T, MacroError>,
+        u: &mut Universe,
+        mut expand: impl FnMut(&mut VmMacros<'_>, &mut Universe) -> Result<T, MacroError>,
     ) -> Result<T, MacroError> {
         if self.vm.is_none() {
+            self.jdk = u.shared_jdk();
             let (vm, files) = self.start().map_err(|e| MacroError::Unsupported(MacroRefusal::gap(e)))?;
             (self.vm, self.files) = (Some(vm), Some(files));
         }
@@ -61,7 +70,7 @@ impl LazyVm {
             let vm = self.vm.as_mut().expect("the macro VM");
             let sources = std::mem::take(&mut self.sources);
             let mut runner = VmMacros { vm, sources, settings: self.settings.clone() };
-            let out = expand(&mut runner);
+            let out = expand(&mut runner, u);
             self.sources = runner.sources;
             if let Err(MacroError::Search(_, Some(_))) = out {
                 return out;
@@ -116,8 +125,8 @@ impl LazyVm {
             false => vm.world.add_classpath(dir).map_err(|e| format!("{}: {e}", dir.display()))?,
         }
         let library = tasty_library(&self.library)?;
-        vm.world.set_missing(Box::new(lower::TastyNir::new(&library, &self.cp)));
-        self.files = Some(TastyFiles::new(&library, &self.cp));
+        vm.world.set_missing(Box::new(TastyNir::new(&library, &self.cp, self.jdk.clone())));
+        self.files = Some(TastyFiles::new(&library, &self.cp, self.jdk.clone()));
         Ok(())
     }
 
@@ -130,8 +139,8 @@ impl LazyVm {
         let classpath = Classpath::with_jars(&own, &nir).map_err(|e| format!("{own:?}: {e}"))?;
         let mut vm = Vm::new(classpath).map_err(|e| format!("the macro VM: {e}"))?;
         let library = tasty_library(&self.library)?;
-        vm.world.set_missing(Box::new(lower::TastyNir::new(&library, &self.cp)));
-        Ok((vm, TastyFiles::new(&library, &self.cp)))
+        vm.world.set_missing(Box::new(TastyNir::new(&library, &self.cp, self.jdk.clone())));
+        Ok((vm, TastyFiles::new(&library, &self.cp, self.jdk.clone())))
     }
 }
 
@@ -152,7 +161,7 @@ impl Macros for LazyVm {
         annotations: &Annotations,
     ) -> Result<Expanded, MacroError> {
         let (u, tpd, names, fresh) = lent;
-        self.with(|runner| runner.expand((&mut *u, &mut *tpd, &mut *names, &mut *fresh), call, annotations))
+        self.with(u, |runner, u| runner.expand((u,&mut *tpd, &mut *names, &mut *fresh), call, annotations))
     }
 
     fn expand_annotation(
@@ -162,8 +171,8 @@ impl Macros for LazyVm {
         annotations: &Annotations,
     ) -> Result<Expanded, MacroError> {
         let (u, tpd, names, fresh) = lent;
-        self.with(|runner| {
-            runner.expand_annotation((&mut *u, &mut *tpd, &mut *names, &mut *fresh), call, annotations)
+        self.with(u, |runner, u| {
+            runner.expand_annotation((u,&mut *tpd, &mut *names, &mut *fresh), call, annotations)
         })
     }
 }
