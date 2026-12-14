@@ -3,10 +3,10 @@ class Inv[A]
 class Con[-A]
 class ConF[-G[_]]
 class InvF[G[_]]
-type M[A] = A match { case Int => String; case _ => Int }
+type L[A] = List[A]
 
-def matched: (x: T) => Inv[M[x.X]] = ???
-def contra: (x: T) => Con[M[x.X]] = ???
+def aliased: (x: T) => Inv[L[x.X]] = ???
+def contra: (x: T) => Con[L[x.X]] = ???
 def abstractType: (x: T) => ConF[x.F] = ???
 def boundedType: (x: T) => ConF[x.G] = ???
 def innerClass: (x: T) => ConF[x.K] = ???
