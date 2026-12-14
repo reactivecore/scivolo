@@ -111,7 +111,8 @@ jvm/javaoutputversioninherit	same
 jvm/javaparamfields	same		
 jvm/javasources	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/javastaticplaceholders	same		
-jvm/jdkclasses	same		
+jvm/jdkcalls	same
+jvm/jdkclasses	same
 jvm/jdkenumstatics	same		
 jvm/jdkgenericarrays	same		
 jvm/jdkinherited	same		

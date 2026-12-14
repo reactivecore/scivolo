@@ -68,17 +68,6 @@ package java.util {
     @static final val UPPERCASE = 2
     @static final val ALTERNATE = 4
   }
-  trait Spliterator
-  object Spliterator {
-    @static final val ORDERED = 16
-    @static final val DISTINCT = 1
-    @static final val SORTED = 4
-    @static final val SIZED = 64
-    @static final val NONNULL = 256
-    @static final val IMMUTABLE = 1024
-    @static final val CONCURRENT = 4096
-    @static final val SUBSIZED = 16384
-  }
 }
 
 package java.util.jar {
