@@ -62,6 +62,17 @@ struct Args {
     /// number. Default: one per core.
     #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
     threads: Option<u16>,
+    /// Links the multithreaded C runtime, so that a `Thread` is an OS thread and `synchronized`
+    /// locks. In progress (#596); what does not work yet:
+    /// - A garbage collection while a second thread runs or waits ends the program after 60 s, as
+    ///   no thread stops for the collector. Programs that allocate little are not affected.
+    /// - Only the main thread throws `StackOverflowError`; stack traces of other threads have one
+    ///   frame, and two threads that make stack traces at once may crash.
+    /// - An `object` or a `lazy val` two threads use first at once, also one of the library, may be
+    ///   initialized twice or seen half initialized, e.g. as a `NullPointerException`.
+    /// - `@volatile` fields have no memory order, and callbacks on threads C started fail.
+    #[arg(long, hide = true)]
+    multithreading: bool,
     #[command(flatten)]
     quirks: lower::QuirkSwitches,
     /// `.scala` files and directories of them; without any, a main class of the classpath.
@@ -148,7 +159,8 @@ fn run(args: &Args) -> R<()> {
     timings.lap("load");
     let cores = || std::thread::available_parallelism().map_or(1, |n| n.get());
     let threads = args.threads.map_or_else(cores, usize::from);
-    let program = codegen::compile(&mut world, root, threads, &mut timings)?;
+    let options = codegen::Options { threads, multithreading: args.multithreading };
+    let program = codegen::compile(&mut world, root, options, &mut timings)?;
     link::executable(&program, &linking, stub, output)?;
     timings.lap("link");
     if args.timings {

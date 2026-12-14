@@ -41,6 +41,7 @@ pub use rtti_layout::{CLASS, RttiLayout};
 pub const RUNTIME: &str = "scala.scalanative.runtime.package$";
 
 use crate::R;
+use crate::classes::ObjectHeader;
 use crate::reach::Reach;
 use crate::timings::Timings;
 use cranelift_codegen::isa;
@@ -77,9 +78,20 @@ pub enum Root {
     Main(GlobalId),
 }
 
+/// How `compile` works and what it compiles for.
+#[derive(Clone, Copy)]
+pub struct Options {
+    /// The number of threads functions are compiled on at most.
+    pub threads: usize,
+    /// Whether the executable runs on the multithreaded C runtime, with a lock word in each object.
+    pub multithreading: bool,
+}
+
 /// A compiled program, to link.
 pub struct Compiled {
     pub object: Vec<u8>,
+    /// The header of its objects, which the C runtime it is linked with must have.
+    pub header: ObjectHeader,
     /// The C source of the variadic call shims the object calls.
     pub shims: String,
     /// The C libraries its `@link`s name, each with the class or object asking for it.
@@ -87,12 +99,13 @@ pub struct Compiled {
 }
 
 /// Compiles the program of `root` into the object file, the variadic call shims it calls and the
-/// names of its C libraries, compiling functions with Cranelift on at most `threads` threads.
-pub fn compile(world: &mut World, root: Root, threads: usize, timings: &mut Timings) -> R<Compiled> {
+/// names of its C libraries.
+pub fn compile(world: &mut World, root: Root, options: Options, timings: &mut Timings) -> R<Compiled> {
+    let Options { threads, multithreading } = options;
     let mut module = object_module()?;
-    let mut reach = Reach::new(world);
+    let mut reach = Reach::new(world, ObjectHeader::new(multithreading));
     let rtti = RttiLayout::new(&mut reach)?;
-    let mut decls = Decls::new(&mut module, rtti)?;
+    let mut decls = Decls::new(&mut module, rtti, linktime::Linktime::new(multithreading))?;
     for class in [CLASS, "java.lang.String", "scala.scalanative.runtime.CharArray"] {
         let cls = reach.link_top(class)?;
         reach.allocate(cls);
@@ -147,5 +160,5 @@ pub fn compile(world: &mut World, root: Root, threads: usize, timings: &mut Timi
     timings.lap("tables");
     let object = module.finish().emit().map_err(|e| e.to_string())?;
     timings.lap("emit");
-    Ok(Compiled { object, shims, libraries: reach.libraries })
+    Ok(Compiled { object, header: reach.classes.header, shims, libraries: reach.libraries })
 }

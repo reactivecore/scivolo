@@ -31,7 +31,7 @@ void scalanative_GC_add_roots(void *low, void *high);
 void *scalanative_GC_alloc(void *info, uint64_t size);
 void *scalanative_GC_alloc_array(void *info, uint64_t length, uint64_t stride);
 
-scivolo_aot_state_t scivolo_aot_state;
+THREAD_LOCAL scivolo_aot_state_t scivolo_aot_state;
 
 // The calling thread's state, which compiled code entered from C puts into the pinned register.
 scivolo_aot_state_t *scivolo_aot_current_state(void) { return &scivolo_aot_state; }
@@ -68,11 +68,8 @@ void scivolo_aot_start_gc(void) {
     scivolo_aot_stack_init(low, high);
 }
 
-// Where an array keeps its length, its stride and its elements (vm::ARRAY_LENGTH,
-// vm::ARRAY_STRIDE, vm::ARRAY_HEADER).
-#define ARRAY_LENGTH 8
-#define ARRAY_STRIDE 12
-#define ARRAY_HEADER 16
+// An array keeps its length, its stride and its elements at ARRAY_LENGTH, ARRAY_STRIDE and
+// ARRAY_HEADER, which the command line defines (ObjectHeader::c_options in classes/header.rs).
 
 // Zeroed memory for a stackalloc of `count` values of `size` bytes, in a new conservatively scanned
 // array of class `blob` (BlobArray) whose address goes to `*slot`. The array is one byte longer, so

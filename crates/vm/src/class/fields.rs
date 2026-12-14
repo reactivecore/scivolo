@@ -28,7 +28,8 @@ impl Vm {
             }
             None => Vec::new(),
         };
-        let (all, size) = instance_fields(&mut self.world, name, &inherited, is_array)?;
+        let header = if is_array { ARRAY_HEADER } else { OBJECT_HEADER };
+        let (all, size) = instance_fields(&mut self.world, name, &inherited, header)?;
         let order = all.iter().map(|f| f.0).collect();
         let fields =
             all.into_iter().map(|(f, offset, ty)| (f, Field { offset, ty })).collect::<FxHashMap<_, _>>();
@@ -37,15 +38,16 @@ impl Vm {
 }
 
 /// The fields of instances of class `name` whose parent has the fields `inherited`, in order,
-/// with their offsets as Scala Native places them, and the instance size.
+/// with their offsets as Scala Native places them after a header of `header` bytes, and the
+/// instance size.
 pub fn instance_fields(
     world: &mut World,
     name: GlobalId,
     inherited: &[FieldSlot],
-    is_array: bool,
+    header: u32,
 ) -> Result<(Vec<FieldSlot>, u32), LoadError> {
     let mut all = inherited.to_vec();
-    let mut start = if is_array { ARRAY_HEADER } else { OBJECT_HEADER };
+    let mut start = header;
     for &(_, offset, ty) in inherited {
         start = start.max(offset + layout::size_of(&world.pool, ty));
     }

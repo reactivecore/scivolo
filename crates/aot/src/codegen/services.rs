@@ -8,7 +8,6 @@ use crate::classes::ClassId;
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{AbiParam, InstBuilder, MemFlagsData, Signature, Value};
 use cranelift_module::{DataId, FuncId, Module};
-use vm::ARRAY_HEADER;
 
 const LOADER: &str = "java.util.ServiceLoader";
 const LOADER_INIT: &str = "RL15java.lang.ClassLAL32java.util.ServiceLoader$Provider_E";
@@ -93,7 +92,7 @@ impl FnBuilder<'_, '_> {
             let create = self.module.declare_func_in_func(create, self.b.func);
             let call = self.b.ins().call(create, &[class, make]);
             let provider = self.b.inst_results(call)[0];
-            let at = ARRAY_HEADER as i32 + 8 * i as i32;
+            let at = self.reach.classes.header.array() as i32 + 8 * i as i32;
             self.b.ins().store(MemFlagsData::new(), provider, array, at);
         }
         Ok(array)

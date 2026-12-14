@@ -12,7 +12,8 @@ pub fn is_array(name: &str) -> bool {
 }
 
 impl Classes {
-    /// The fields of class `name`, inherited ones first, as the VM lays them out, and the size.
+    /// The fields of class `name`, inherited ones first, as the VM lays them out but after this
+    /// executable's header, and the size.
     pub fn fields(
         &self,
         world: &mut World,
@@ -20,8 +21,11 @@ impl Classes {
         parent: Option<ClassId>,
     ) -> R<(Vec<FieldSlot>, u32)> {
         let inherited = parent.map_or(&[][..], |p| &self.get(p).field_list[..]);
-        let array = is_array(world.pool.top_name(name));
-        vm::instance_fields(world, name, inherited, array).map_err(|e| e.to_string())
+        let header = match is_array(world.pool.top_name(name)) {
+            true => self.header.array(),
+            false => self.header.object(),
+        };
+        vm::instance_fields(world, name, inherited, header).map_err(|e| e.to_string())
     }
 
     pub fn slots(

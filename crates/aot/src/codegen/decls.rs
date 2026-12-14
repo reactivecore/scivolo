@@ -2,6 +2,7 @@
 //! declared on first use.
 
 use super::RttiLayout;
+use super::linktime::Linktime;
 use crate::R;
 use crate::classes::ClassId;
 use crate::reach::Reach;
@@ -44,11 +45,13 @@ pub struct Decls {
     pub globals: FxHashMap<GlobalId, DataId>,
     /// Global variables and their sizes, which the collector scans.
     pub roots: Vec<(DataId, usize)>,
-    pub linktime: super::linktime::Linktime,
+    pub linktime: Linktime,
 }
 
 impl Decls {
-    pub fn new(module: &mut ObjectModule, rtti: RttiLayout) -> R<Self> {
+    /// Declares the module slots and the array of all classes of an executable whose metadata has
+    /// layout `rtti` and whose link-time properties are those of `linktime`.
+    pub fn new(module: &mut ObjectModule, rtti: RttiLayout, linktime: Linktime) -> R<Self> {
         let mut declare = |name: &str, linkage, writable| {
             module.declare_data(name, linkage, writable, false).map_err(|e| e.to_string())
         };
@@ -72,7 +75,7 @@ impl Decls {
             shims: Vec::new(),
             globals: FxHashMap::default(),
             roots: Vec::new(),
-            linktime: Default::default(),
+            linktime,
         })
     }
 
@@ -106,13 +109,15 @@ impl Decls {
         Ok(id)
     }
 
-    /// The metadata of `cls`, defined with the tables.
+    /// The metadata of `cls`, defined with the tables; writable if it has a lock word, as it is the
+    /// object `classOf[C]`.
     pub fn rtti(&mut self, module: &mut ObjectModule, reach: &Reach, cls: ClassId) -> R<DataId> {
         if let Some(&id) = self.rttis.get(&cls) {
             return Ok(id);
         }
         let name = format!("_S{}", reach.world.pool.mangle(reach.classes.get(cls).name));
-        let id = module.declare_data(&name, Linkage::Local, false, false).map_err(|e| e.to_string())?;
+        let writable = reach.classes.header.has_lock_word();
+        let id = module.declare_data(&name, Linkage::Local, writable, false).map_err(|e| e.to_string())?;
         self.rttis.insert(cls, id);
         Ok(id)
     }

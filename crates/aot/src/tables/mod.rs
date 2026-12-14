@@ -46,13 +46,14 @@ pub fn define(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls) -
 fn all_classes(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls) -> R<()> {
     let n = reach.classes.all.len();
     let array = reach.link_top(&format!("{RUNTIME}ObjectArray"))?;
-    let header = vm::ARRAY_HEADER as usize;
-    let mut blob = crate::blob::Blob::zeroed(header + 8 * n);
+    let header = reach.classes.header;
+    let elements = header.array() as usize;
+    let mut blob = crate::blob::Blob::zeroed(elements + 8 * n);
     blob.data.push((0, decls.rtti(module, reach, array)?));
-    blob.i32_at(vm::ARRAY_LENGTH as i32, n as i32);
-    blob.i32_at(vm::ARRAY_STRIDE as i32, 8);
+    blob.i32_at(header.array_length(), n as i32);
+    blob.i32_at(header.array_stride(), 8);
     for cls in 0..n {
-        blob.data.push((header + 8 * cls, decls.rtti(module, reach, cls as ClassId)?));
+        blob.data.push((elements + 8 * cls, decls.rtti(module, reach, cls as ClassId)?));
     }
     blob.define(module, decls.all_classes)
 }
@@ -68,7 +69,7 @@ fn layout(module: &mut ObjectModule, reach: &mut Reach, decls: &Decls) -> R<()> 
         let f = reach.classes.get(string).fields.get(&g).ok_or_else(|| format!("no field String::{sig}"))?;
         values.push(f.offset as i32);
     }
-    values.push(vm::ARRAY_HEADER as i32);
+    values.push(reach.classes.header.array() as i32);
     define_i32s(module, "scivolo_aot_layout", &values)
 }
 

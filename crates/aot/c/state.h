@@ -23,7 +23,13 @@ typedef struct {
 _Static_assert(offsetof(scivolo_aot_state_t, exception) == 0, "EXCEPTION");
 _Static_assert(offsetof(scivolo_aot_state_t, stack_limit) == 8, "STACK_LIMIT");
 
-// The state of the program's only thread, a collector root.
-extern scivolo_aot_state_t scivolo_aot_state;
+#ifdef SCALANATIVE_MULTITHREADING_ENABLED
+#define THREAD_LOCAL __thread
+#else
+#define THREAD_LOCAL
+#endif
+
+// The state of the calling thread; the main thread's is a collector root.
+extern THREAD_LOCAL scivolo_aot_state_t scivolo_aot_state;
 
 #endif

@@ -2,7 +2,7 @@
 //! methods called through vtables and itables.
 
 use crate::R;
-use crate::classes::{ClassId, Classes};
+use crate::classes::{ClassId, Classes, ObjectHeader};
 use nir::{Attr, DefnKind, GlobalId, StrId, Type, TypeId};
 use rustc_hash::FxHashSet;
 use std::collections::BTreeMap;
@@ -33,10 +33,11 @@ pub struct Reach<'w> {
 }
 
 impl<'w> Reach<'w> {
-    pub fn new(world: &'w mut World) -> Self {
+    /// Starts with nothing reached, for an executable whose objects have `header`.
+    pub fn new(world: &'w mut World, header: ObjectHeader) -> Self {
         Reach {
             world,
-            classes: Classes::default(),
+            classes: Classes::new(header),
             queue: Vec::new(),
             funcs: FxHashSet::default(),
             allocated: Vec::new(),

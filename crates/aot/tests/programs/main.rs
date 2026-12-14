@@ -1,4 +1,5 @@
 mod linked;
+mod multithreading;
 mod together;
 
 use std::io::Read;
@@ -68,8 +69,13 @@ fn run_bin(bin: &Path, run: &[&str]) -> String {
 /// Checks the output of the executable built from the sources in `tests/aot/name` with `args`,
 /// compiled in a cache of its own without compiled sources, so that their macro calls expand.
 fn check_expanded(name: &str, args: &[&str]) {
+    check_expanded_in(name, name, args);
+}
+
+/// `check_expanded` with the cache and the executable in directory `work` of the tests' one.
+fn check_expanded_in(work: &str, name: &str, args: &[&str]) {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/aot").join(name);
-    let tmp = Path::new(env!("CARGO_TARGET_TMPDIR")).join("aot-macros").join(name);
+    let tmp = Path::new(env!("CARGO_TARGET_TMPDIR")).join("aot-macros").join(work);
     let cache = tmp.join("cache");
     let _ = std::fs::remove_dir_all(cache.join("aot-units"));
     let images = Path::new(env!("CARGO_TARGET_TMPDIR")).join("images");
@@ -184,10 +190,15 @@ fn check(name: &str) -> String {
 /// Builds the sources in `tests/aot/name` with main class `name`; returns their directory and the
 /// executable.
 fn build_sources(name: &str) -> (PathBuf, PathBuf) {
+    build_sources_with(name, &[])
+}
+
+/// `build_sources` with the options `args`.
+fn build_sources_with(name: &str, args: &[&str]) -> (PathBuf, PathBuf) {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/aot").join(name);
     let bin = Path::new(env!("CARGO_TARGET_TMPDIR")).join("aot-src").join(name);
     let mut compile = Command::new(env!("CARGO_BIN_EXE_scivolo-aot"));
-    build_with(compile.args(["--main", name]).arg(&dir), &bin, timeout());
+    build_with(compile.args(args).args(["--main", name]).arg(&dir), &bin, timeout());
     (dir, bin)
 }
 

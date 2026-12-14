@@ -8,7 +8,7 @@ use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};
 use cranelift_module::Module;
 use nir::{Type, TypeId, Val, ValId};
-use vm::{ARRAY_HEADER, ARRAY_LENGTH, size_of};
+use vm::size_of;
 
 impl FnBuilder<'_, '_> {
     /// A new array of `elem`s, of length `init` or holding the elements of constant `init`.
@@ -37,7 +37,7 @@ impl FnBuilder<'_, '_> {
         let arr = self.b.inst_results(call)[0];
         for (i, &e) in elems.iter().flatten().enumerate() {
             let v = self.arg_of(e, elem)?;
-            let at = ARRAY_HEADER as i32 + (stride as usize * i) as i32;
+            let at = self.reach.classes.header.array() as i32 + (stride as usize * i) as i32;
             self.b.ins().store(MemFlagsData::new(), v, arr, at);
         }
         Ok(arr)
@@ -57,18 +57,20 @@ impl FnBuilder<'_, '_> {
     pub fn element(&mut self, elem: TypeId, arr: ValId, idx: ValId) -> R<Value> {
         let (a, i) = (self.val(arr)?, self.val(idx)?);
         self.null_check_of(arr, a)?;
-        let len = self.b.ins().load(types::I32, MemFlagsData::new(), a, ARRAY_LENGTH as i32);
+        let header = self.reach.classes.header;
+        let len = self.b.ins().load(types::I32, MemFlagsData::new(), a, header.array_length());
         self.bounds_check(i, len)?;
         let i = self.b.ins().sextend(self.decls.ptr, i);
         let offset = self.b.ins().imul_imm_s(i, size_of(&self.reach.world.pool, elem) as i64);
         let base = self.b.ins().iadd(a, offset);
-        Ok(self.b.ins().iadd_imm_s(base, ARRAY_HEADER as i64))
+        Ok(self.b.ins().iadd_imm_s(base, header.array() as i64))
     }
 
     pub fn array_length(&mut self, arr: ValId) -> R<Value> {
         let a = self.val(arr)?;
         self.null_check_of(arr, a)?;
-        Ok(self.b.ins().load(types::I32, MemFlagsData::new(), a, ARRAY_LENGTH as i32))
+        let at = self.reach.classes.header.array_length();
+        Ok(self.b.ins().load(types::I32, MemFlagsData::new(), a, at))
     }
 
     /// `obj` boxed into class type `ty` (`boxing`) or unboxed from it, through the runtime.
