@@ -835,4 +835,5 @@ pub const PROGRAMS: &[Program] = &[
     program("liftedcaptures", "liftedcaptures", "default arguments of methods on captured wildcards"),
     program("handlershapes", "handlershapes", "functions excluding the `apply` of a parameterless result"),
     program("iarraymaps", "iarraymaps", "implicit scopes of types mapped from an `IArray`"),
+    program("innerextensions", "innerextensions", "extension methods of an object inside a value"),
 ];

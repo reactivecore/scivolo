@@ -42,11 +42,9 @@ impl ImplicitScope {
         for sym in implicit_members(t, class, true) {
             self.add_implicit(t.u, Candidate { sym, prefix: Some(prefix) });
         }
-        if let Some((p, sym)) = t.u.sym_ref(key)
-            && let static_object = t.u.is_module(sym)
-            && t.u.is_static_symbol(sym)
-            && !self.containers.iter().any(|d| d.sym == sym && (static_object || d.prefix == p))
-        {
+        let Some((p, sym)) = t.u.sym_ref(key) else { return };
+        let static_object = t.u.is_module(sym) && t.u.is_static_symbol(sym);
+        if !self.containers.iter().any(|d| d.sym == sym && (static_object || d.prefix == p)) {
             self.containers.push(Candidate { sym, prefix: p });
         }
     }
