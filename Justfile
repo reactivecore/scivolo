@@ -65,22 +65,24 @@ script file *args: release
 aot-build name entry: (_build "aot fetch")
     {{ limited }} target/release/scivolo-aot --cp tests/programs/{{ name }} --entry {{ entry }} -o tmp/aot/{{ name }}
 
-# Build test program `name` (main class `name`) as the native executable tmp/aot/<name> and
-# compare its output with its `.check` file; compile and run stop after 20 s each.
+# Build test program `name` (main class `name`) as the native executable tmp/aot/<name>, with the
+# options `flags` (e.g. `--multithreading`), and compare its output with its `.check` file; compile
+# and run stop after 20 s each.
 [group('aot'), doc("Build a test program as a native executable and check its output")]
-aot-check name: (_build "aot fetch")
+aot-check name *flags: (_build "aot fetch")
     #!/usr/bin/env bash
     set -euo pipefail
-    {{ limited }} target/release/scivolo-aot --cp tests/programs/{{ name }} -o tmp/aot/{{ name }} {{ name }}
+    {{ limited }} target/release/scivolo-aot {{ flags }} --cp tests/programs/{{ name }} -o tmp/aot/{{ name }} {{ name }}
     {{ limited }} tmp/aot/{{ name }} > tmp/aot/{{ name }}.out
     diff tmp/aot/{{ name }}.out tests/programs/{{ name }}/{{ name }}.check
     echo "{{ name }}: ok"
 
-# Build every test program as a native executable and compare each output with its `.check`
-# file, compile and run stopped after 20 s each; failures with the first line of their error, or
-# `timeout (compile)` / `timeout (run)`, go to tmp/aot/failures.txt.
+# Build every test program as a native executable, with the options `flags` (e.g.
+# `--multithreading`), and compare each output with its `.check` file, compile and run stopped
+# after 20 s each; failures with the first line of their error, or `timeout (compile)` /
+# `timeout (run)`, go to tmp/aot/failures.txt.
 [group('aot'), doc("aot-check of every test program, failures in tmp/aot/failures.txt")]
-aot-check-all: (_build "aot fetch")
+aot-check-all *flags: (_build "aot fetch")
     #!/usr/bin/env bash
     mkdir -p tmp/aot
     : > tmp/aot/failures.txt
@@ -89,7 +91,7 @@ aot-check-all: (_build "aot fetch")
     for dir in tests/programs/*/; do
       name=$(basename "$dir")
       [ -f "$dir$name.check" ] || continue
-      {{ limited }} target/release/scivolo-aot --cp "$dir" -o "tmp/aot/$name" "$name" 2> "tmp/aot/$name.err"
+      {{ limited }} target/release/scivolo-aot {{ flags }} --cp "$dir" -o "tmp/aot/$name" "$name" 2> "tmp/aot/$name.err"
       status=$?
       if [ $status -eq 142 ]; then failed "$name" "timeout (compile)"; continue; fi
       if [ $status -ne 0 ]; then failed "$name" "$(head -c 300 "tmp/aot/$name.err" | head -n 1)"; continue; fi
@@ -120,13 +122,14 @@ aot-src dir main *args: (_build "aot fetch")
 aot-src-all: fetch-libs (_build "aot fetch")
     python3 scripts/aot_src.py
 
-# Build the programs of tests/aot-bench as native executables into tmp/aot-bench/<label>, for
-# `aot-bench`.
+# Build the programs of tests/aot-bench as native executables, with the options `flags` (e.g.
+# `--multithreading`), into tmp/aot-bench/<label>, for `aot-bench`.
 [group('bench'), doc("Build the programs of tests/aot-bench into tmp/aot-bench/<label>")]
-aot-bench-build label: (_build "aot fetch")
-    python3 scripts/aot_bench.py build {{ label }}
+aot-bench-build label *flags: (_build "aot fetch")
+    python3 scripts/aot_bench.py build {{ label }} {{ flags }}
 
-# Wall time of the executables `aot-bench-build` built for each of `labels`, in alternating runs.
+# Wall time, peak memory and size of the executables `aot-bench-build` built for each of `labels`,
+# in alternating runs.
 [group('bench')]
 aot-bench runs +labels:
     python3 scripts/aot_bench.py time {{ runs }} {{ labels }}
