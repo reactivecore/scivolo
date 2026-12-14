@@ -5,6 +5,9 @@ Usage: scripts/aot_bench.py build LABEL          build them with scivolo-aot int
        scripts/aot_bench.py time RUNS LABEL...   run the executables of the LABELs in turn, RUNS times
                                                  each after one warm-up run; prints the minimum and
                                                  median wall time, and both relative to the first LABEL
+
+To compare with another commit, run `build` there and copy its tmp/aot-bench/LABEL here; for a commit
+without this script, build tests/aot-bench/NAME with its scivolo-aot into tmp/aot-bench/LABEL/NAME.
 """
 import statistics
 import sys

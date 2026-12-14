@@ -1,6 +1,5 @@
 //! The running thread's state (`scivolo_aot_state_t` in `c/state.h`), whose address the pinned
-//! register (x21 on arm64, r15 on x86-64) holds while generated code runs. C functions leave the
-//! register as it was, so only the functions C calls set it: the C entries defined here.
+//! register (x21 on arm64, r15 on x86-64) holds in generated code, and the C entries that set it.
 
 use super::{Decls, stubs};
 use crate::R;

@@ -27,8 +27,8 @@ pub struct Translated {
     ctx: Context,
 }
 
-/// Function `g` translated to Cranelift IR; an extern one, which C calls (the function of a
-/// `CFuncPtr`, an `@exported` method), behind its C entry.
+/// Translates function `g` to Cranelift IR; an extern one, which C may call (e.g. the function of
+/// a `CFuncPtr`), behind its C entry.
 pub fn translate(
     module: &mut ObjectModule,
     reach: &mut Reach,
