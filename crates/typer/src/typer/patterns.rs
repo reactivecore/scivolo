@@ -14,10 +14,12 @@ use tasty::{Kind, Type, TypeId};
 pub const MAX_ALIAS_STEPS: usize = 8;
 
 impl Typer<'_> {
+    /// Types ascription `expr: tpt`; in a pattern one of any name but `_`, also a capitalized or
+    /// back-quoted one as `` `type`: Int ``, binds it as `name @ (_: tpt)`.
     pub fn typed_typed(&mut self, id: NodeId, expr: NodeId, tpt: NodeId, pt: Pt, ctx: Ctx) -> TNodeId {
         if ctx.mode.is(Mode::PATTERN)
             && let Tree::Ident { name } = *self.ast.tree(expr)
-            && self.is_var_pattern(expr, self.text(name.name))
+            && ![nme::WILDCARD, nme::WILDCARD_STAR].contains(&self.text(name.name))
         {
             let (outer, inner) = (self.ast.span(id), self.ast.span(tpt));
             let parens = outer.end().saturating_sub(inner.end());

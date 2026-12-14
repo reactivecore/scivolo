@@ -826,4 +826,5 @@ pub const PROGRAMS: &[Program] = &[
     program("resultapplies", "resultapplies", "overloads whose results have an `apply`"),
     program("capturedbinds", "capturedbinds", "pattern variables of types captured from wildcards"),
     program("wildcardcopies", "wildcardcopies", "copies of a `Schema[?]` with default arguments"),
+    program("backquotedbinds", "backquotedbinds", "capitalized and backquoted names bind in typed patterns"),
 ];
