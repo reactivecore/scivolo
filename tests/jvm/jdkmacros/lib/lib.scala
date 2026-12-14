@@ -37,6 +37,16 @@ object Macros:
     val constructor = Select(New(TypeIdent(defn.ArrayClass)), defn.ArrayClass.primaryConstructor)
     Apply(TypeApply(constructor, List(TypeTree.of[T])), List(n.asTerm)).asExprOf[Array[T]]
 
+  inline def constructed[T]: String = ${ constructedImpl[T] }
+  def constructedImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    def result(t: TypeRepr): String = t match
+      case PolyType(_, _, r)   => result(r)
+      case MethodType(_, _, r) => result(r)
+      case r                   => r.typeSymbol.fullName
+    val children = TypeRepr.of[T].typeSymbol.children
+    Expr(children.map(c => result(c.typeRef.memberType(c.primaryConstructor))).mkString(" "))
+
   inline def made[T](x: T): String = ${ madeImpl[T]('x) }
   def madeImpl[T: Type](x: Expr[T])(using Quotes): Expr[String] =
     import quotes.reflect.*

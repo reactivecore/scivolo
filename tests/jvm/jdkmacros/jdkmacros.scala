@@ -15,3 +15,4 @@ object Main:
     println(xs.toList)
     println(Macros.array[Double](2).toList)
     println(Macros.made(1))
+    println(Macros.constructed[Either[Int, String]])

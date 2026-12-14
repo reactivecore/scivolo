@@ -115,6 +115,7 @@ impl Host {
             return Ok(self.u.intern_type(Type::Sym(member.then_some(t), s)));
         }
         let m = self.u.term_type(Some(t), s);
+        let m = typer::effective_constructor_info(&mut self.u, s, m, Some(t));
         let shape = self.u.ty(m);
         let method = matches!(shape, Type::Method { .. } | Type::Poly { .. });
         let bounds = match shape {
