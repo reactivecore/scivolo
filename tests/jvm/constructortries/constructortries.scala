@@ -1,5 +1,6 @@
-// A `try` statement in the body of an anonymous class inside closures, which reads values of the
-// enclosing closures and methods, as in Pekko's `ActorThreadSpec`.
+// A `try` statement in the body of an anonymous class inside closures and by-name arguments, whose
+// handler reads its pattern's variable and values of the methods around it, as in Pekko's
+// `ActorThreadSpec`.
 class Context:
   def children: List[Int] = throw new UnsupportedOperationException("no access")
   def spawn(b: Behavior[String]): Unit = b.start(this)
@@ -46,5 +47,22 @@ object Main:
     })
     println(probe.last.map(_.getMessage))
 
+  def in(test: => Any): Unit = test
+
   def main(args: Array[String]): Unit =
     constructed()
+    in {
+      val probe = new Probe[UnsupportedOperationException]
+      spawn(Behavior.setup[String] { context =>
+        new AbstractBehavior[String](context) {
+          try {
+            this.context.children
+          } catch {
+            case e: UnsupportedOperationException =>
+              probe.ref ! e
+          }
+          override def onMessage(msg: String): Behavior[String] = this
+        }
+      })
+      println(probe.last.map(_.getMessage))
+    }
