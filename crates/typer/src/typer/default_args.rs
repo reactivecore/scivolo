@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Applications.scala
 //! Default arguments as getter calls (dotty's `findDefaultGetter`, `spliceMeth`).
 
+use super::paths::MAX_PATH_DEPTH;
 use super::{Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
@@ -16,7 +17,7 @@ pub const DEFAULT_ARGUMENT: Refusal = Refusal::gap("default argument");
 /// The refusal of a default argument whose getter is not found as dotty finds it.
 const DEFAULT_GETTER: Refusal = Refusal::gap("default getter");
 
-/// The refusal of a default argument of a method reached through a path other than an object.
+/// The refusal of a default argument of a method reached through a path without a tree.
 const THROUGH_PATH: Refusal = Refusal::gap("default argument through a path");
 
 /// A clause a call applies: its value or type arguments.
@@ -150,13 +151,18 @@ impl Typer<'_> {
     }
 
     /// The receiver of the default getters of method reference `mref`, an identifier: its
-    /// prefix as a tree at `at` (dotty's `reifyPrefix`), an object's `this` or a reference to it.
+    /// prefix as a tree at `at` (dotty's `reifyPrefix`), an object's `this`, a reference to it, the
+    /// package object of an imported package's member or the path of an import.
     fn ident_receiver(&mut self, mref: TNodeId, at: syntax::ast::Span, ctx: Ctx) -> Result<TNodeId, Refusal> {
         let tpe = self.tpd.tpe(mref);
-        let Some((Some(prefix), _)) = self.u.sym_ref(tpe) else {
+        let Some((Some(prefix), method)) = self.u.sym_ref(tpe) else {
             return Err(Refusal::gap("default argument of a local method"));
         };
         let module = match *self.u.ty(prefix) {
+            Type::Package(_) => {
+                let object = crate::defn::selected_package_object(self.u, prefix, method);
+                object.and_then(|o| self.u.source_module(o)).ok_or(THROUGH_PATH)?
+            }
             Type::This(class) => {
                 let Some(c) = self.u.class_symbol(class) else { return Err(DEFAULT_ARGUMENT) };
                 match self.package_object(c) {
@@ -165,12 +171,12 @@ impl Typer<'_> {
                 }
             }
             Type::Sym(_, m) if self.u.symbol(m).flags.has(OBJECT) => m,
-            _ => return Err(THROUGH_PATH),
+            _ => return self.path_tree_from(prefix, at, MAX_PATH_DEPTH, Some(ctx)).ok_or(THROUGH_PATH),
         };
         let owner = self.u.symbol(module).owner.ok_or(DEFAULT_ARGUMENT)?;
         let module_prefix = crate::defn::owner_prefix(self.u, owner);
         if !self.term_prefix_is_elidable(Some(module_prefix), module, ctx) {
-            return Err(THROUGH_PATH);
+            return self.path_tree_from(prefix, at, MAX_PATH_DEPTH, Some(ctx)).ok_or(THROUGH_PATH);
         }
         let tpe = self.ref_type(Some(module_prefix), module);
         Ok(self.build().ident(module, tpe, at))

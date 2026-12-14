@@ -828,4 +828,5 @@ pub const PROGRAMS: &[Program] = &[
     program("wildcardcopies", "wildcardcopies", "copies of a `Schema[?]` with default arguments"),
     program("backquotedbinds", "backquotedbinds", "capitalized and backquoted names bind in typed patterns"),
     program("mappedviews", "mappedviews", "members of types only a refinement names"),
+    program("packagedefaults", "packagedefaults", "default arguments of package objects' implicits"),
 ];
