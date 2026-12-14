@@ -420,19 +420,57 @@ object M:
 ";
     let (dir, run) = compile_against("macro-local-case-classes", mac, code);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "true\nin\ntrue\n(true,false)\nb\n(1,List())\n");
+    }
+}
+
+/// The output of `Use` compiled by `compile_against` into `dir`, `None` without java.
+fn run_use(dir: &Path) -> Option<String> {
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: not run");
-        return;
+        return None;
     }
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
     let classpath = format!("{0}/out:{0}/lib:{1}", dir.display(), library.display());
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Use"]).output().expect("java");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    assert_eq!(String::from_utf8_lossy(&run.stdout), "true\nin\ntrue\n(true,false)\nb\n(1,List())\n");
+    Some(String::from_utf8_lossy(&run.stdout).into_owned())
 }
 
-/// A value or parameter of a quote used outside the quote that defines it is dotty's error at the
-/// macro call (`Splicer.checkEscapedVariables`).
+/// A macro reads the arguments of the annotation of a type, mapped as the type is, as with dotty.
+#[test]
+fn macros_read_the_annotation_arguments_of_types() {
+    let mac = "import scala.quoted.*
+class ann(n: Int) extends scala.annotation.StaticAnnotation
+object M:
+  def k(n: Int): Int @ann(n) = n
+  inline def arg[T]: String = ${ argImpl[T] }
+  def argImpl[T: Type](using Quotes): Expr[String] = Expr(read(quotes.reflect.TypeRepr.of[T]))
+  inline def argOf(inline x: Int): String = ${ argOfImpl('x) }
+  def argOfImpl(x: Expr[Int])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    Expr(read(x.asTerm.underlyingArgument.tpe.widenTermRefByName))
+  def read(using q: Quotes)(t: q.reflect.TypeRepr): String =
+    import q.reflect.*
+    t match
+      case AnnotatedType(_, Apply(_, List(Literal(c)))) => c.value.toString
+      case AnnotatedType(_, Apply(_, List(a))) => a.tpe.show
+      case _ => \"none\"
+";
+    let code = "object Use:
+  val y = 1
+  def main(args: Array[String]): Unit = println((M.arg[Int @ann(5)], M.argOf(M.k(y)), M.argOf(M.k(4))))
+";
+    let (dir, run) = compile_against("macro-annotation-arguments", mac, code);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "(5,Use.y,4)\n");
+    }
+}
+
+/// A value, parameter or class of a quote or an argument used outside the tree that defines it is
+/// dotty's error at the macro call (`Splicer.checkEscapedVariables`).
 #[test]
 fn variables_escaping_their_quote_are_errors() {
     let mac = "package leak
@@ -448,12 +486,20 @@ object L:
     var out: Expr[Int] = null
     '{ (y: Int) => ${ out = 'y; 'y } }
     '{ $out + 1 }
+  inline def last(inline b: Int): Int = ${ lastImpl('b) }
+  def lastImpl(b: Expr[Int])(using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    def go(t: Term): Term = t match
+      case Inlined(_, _, e) => go(e)
+      case Block(_, e) => e
+    go(b.asTerm).asExprOf[Int]
 ";
-    let code = "object Use:\n  val a = leak.L.escape()\n  val b = leak.L.lambda()\n";
+    let code = "object Use:\n  val a = leak.L.escape()\n  val b = leak.L.lambda()\n  \
+                val c = leak.L.last { class C { def i = 2 }; new C().i }\n";
     let (_, run) = compile_against("macro-escaped-variables", mac, code);
     let stderr = String::from_utf8_lossy(&run.stderr);
     assert!(!run.status.success(), "{stderr}");
-    for (line, what) in [(2, "value x"), (3, "parameter y")] {
+    for (line, what) in [(2, "value x"), (3, "parameter y"), (4, "class C")] {
         let msg = format!("a reference to {what} was used outside the scope where it was defined");
         assert!(stderr.contains(&msg) && stderr.contains(&format!("Use.scala:{line}:")), "{stderr}");
     }

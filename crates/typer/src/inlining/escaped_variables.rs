@@ -36,8 +36,8 @@ impl Scopes {
 }
 
 impl Inlining<'_> {
-    /// Reports at the outermost inline call each identifier in macro result `tree` of a value or
-    /// method that the macro's quotes or its arguments `args` define, but not around the
+    /// Reports at the outermost inline call each identifier in macro result `tree` of a value,
+    /// method or type that the macro's quotes or its arguments `args` define, but not around the
     /// identifier: `x` of `'{ val x = 1; ${ out = 'x; .. } }` in a result `'{ $out }`; whether
     /// there was one. `fresh` is the first symbol defined since the macro ran. A member of a class
     /// in scope is in scope, also before its definition, where dotty reports it (`docs/upstream-bugs.md`).
@@ -100,23 +100,25 @@ impl Inlining<'_> {
         }
     }
 
-    /// Whether `s` is a value or method the expansion or an argument of the macro defines in a
-    /// value or method, and neither it nor the class it is a member of is in scope.
+    /// Whether the expansion or an argument of the macro defines `s` in a value or method, and
+    /// neither it nor the class it is a member of is in scope.
     fn is_escaped(&self, s: SymbolId, scopes: &Scopes) -> bool {
         let symbol = self.u.symbol(s);
         let owner = |&o: &SymbolId| self.u.symbol(o).owner;
         let local = || std::iter::successors(symbol.owner, owner).any(|o| self.u.symbol(o).kind.is_term());
-        symbol.kind.is_term()
-            && (s.0 >= scopes.fresh.0 || scopes.of_args.contains(&s))
+        (s.0 >= scopes.fresh.0 || scopes.of_args.contains(&s))
             && !scopes.in_scope.contains(&s)
             && !symbol.owner.is_some_and(|o| scopes.in_scope.contains(&o))
             && local()
     }
 
-    /// The kind of term `s` in dotty's messages.
+    /// The kind of definition `s` in dotty's messages.
     fn variable_kind(&self, s: SymbolId) -> &'static str {
         let symbol = self.u.symbol(s);
         match symbol.kind {
+            Kind::Class if self.u.is_trait(s) => "trait",
+            Kind::Class => "class",
+            Kind::Type | Kind::TypeParam => "type",
             Kind::Param => "parameter",
             _ if symbol.flags.has(GIVEN) => "given instance",
             Kind::Def => "method",
