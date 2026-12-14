@@ -306,6 +306,13 @@ fn javalib_members_have_the_jdks_types() {
     prints_its_check_file("jdkcalls");
 }
 
+/// `System.in`, `out` and `err`, methods in javalib, are fields that `System.setOut` replaces:
+/// `import System.out.println`, `System.out.type`.
+#[test]
+fn system_streams_are_stable_fields() {
+    prints_its_check_file("systemstreams");
+}
+
 /// Checks that program `name` of tests/jvm, run as a script, prints its check file.
 fn prints_its_check_file(name: &str) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

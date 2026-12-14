@@ -21,7 +21,12 @@ package java.lang {
   }
 
   final class System
-  object System { @static def console(): java.io.Console = null }
+  object System {
+    @static val in: java.io.InputStream = null
+    @static val out: java.io.PrintStream = null
+    @static val err: java.io.PrintStream = null
+    @static def console(): java.io.Console = null
+  }
 
   final class _String
   object _String {
@@ -248,6 +253,14 @@ package java.util.zip {
   object Inflater
   class InflaterInputStream
   object InflaterInputStream
+}
+
+package java.util.zip {
+  class ZipFile { def stream(): java.util.stream.Stream[? <: ZipEntry] = null }
+  object ZipFile {
+    @static final val OPEN_READ = 1
+    @static final val OPEN_DELETE = 4
+  }
 }
 package java.util {
   abstract class AbstractList[E] extends AbstractCollection[E] with List[E] {

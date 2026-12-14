@@ -6,10 +6,11 @@ mod support;
 use support::jdk::{class, public_jdk_21_classes, with_javalib, with_jdk_21};
 use tasty::tags::{PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified};
 use tasty::{Kind, SymbolId, Universe};
+use testprograms::{NATIVE_LIBRARY, library};
 
-/// The methods whose types differ from the JDK's though their erasures are the same: members of
-/// the JDK's as `array` of a type member, wildcards `? >: Object` and `ZipFile.stream`'s result.
-const TYPES_DIFFER: [&str; 15] = [
+/// The methods whose types differ from the JDK's though their erasures are the same: those of the
+/// buffers, which javalib types by a type member, and wildcards `? >: Object` of `Properties`.
+const TYPES_DIFFER: [&str; 14] = [
     "java.nio.Buffer.array",
     "java.nio.ByteBuffer.put",
     "java.nio.CharBuffer.put",
@@ -24,7 +25,6 @@ const TYPES_DIFFER: [&str; 15] = [
     "java.util.Properties.forEach",
     "java.util.Properties.merge",
     "java.util.Properties.replaceAll",
-    "java.util.zip.ZipFile.stream",
 ];
 
 /// Each method without a JDK of a class public in JDK 21 has the type of the JDK's method of its
@@ -39,7 +39,7 @@ fn methods_of_javalib_classes_have_the_types_of_jdk_21_without_a_jdk() {
             else {
                 continue;
             };
-            for method in method_names(&plain, ours) {
+            for method in names(&plain, ours, Kind::Def) {
                 let jdk = methods(&mut u, theirs, &method);
                 for (erasure, ty) in methods(&mut plain, ours, &method) {
                     let declared = jdk.iter().find(|(e, _)| *e == erasure);
@@ -53,6 +53,40 @@ fn methods_of_javalib_classes_have_the_types_of_jdk_21_without_a_jdk() {
     let known = |d: &String| TYPES_DIFFER.iter().any(|k| d.starts_with(&format!("{k}:")));
     let (_, unknown): (Vec<String>, Vec<String>) = differ.into_iter().partition(known);
     assert!(unknown.is_empty(), "{}", unknown.join("\n"));
+}
+
+/// The JDK's declarations, which replace javalib's overloads and constructors of their names and
+/// the members of private objects, lose no method, constructor or field that javalib and JDK 21
+/// have: `new Thread(group, name)`.
+#[test]
+fn declarations_keep_the_members_javalib_shares_with_jdk_21() {
+    let (Some(mut plain), Some(mut u)) = (with_javalib(), with_jdk_21()) else { return };
+    let mut javalib = Universe::open(&library(&NATIVE_LIBRARY).unwrap()).unwrap();
+    let mut lost = Vec::new();
+    for (pkg, name, _) in public_jdk_21_classes(&mut u) {
+        for name in [name.clone(), format!("{name}$")] {
+            let (Some(undeclared), Some(ours), Some(theirs)) =
+                (find(&mut javalib, &pkg, &name), find(&mut plain, &pkg, &name), find(&mut u, &pkg, &name))
+            else {
+                continue;
+            };
+            for field in names(&javalib, undeclared, Kind::Val) {
+                if plain.decls_named(ours, &field).is_empty() && !u.decls_named(theirs, &field).is_empty() {
+                    lost.push(format!("{pkg}.{name}.{field}"));
+                }
+            }
+            for method in names(&javalib, undeclared, Kind::Def) {
+                let kept = erasures(&mut plain, ours, &method);
+                let jdk = erasures(&mut u, theirs, &method);
+                let shared =
+                    erasures(&mut javalib, undeclared, &method).into_iter().filter(|e| jdk.contains(e));
+                lost.extend(
+                    shared.filter(|e| !kept.contains(e)).map(|e| format!("{pkg}.{name}.{method}{e}")),
+                );
+            }
+        }
+    }
+    assert!(lost.is_empty(), "{}", lost.join("\n"));
 }
 
 /// Without a JDK, the objects of classes public in JDK 21 are public, and those javalib declares
@@ -73,8 +107,8 @@ fn objects_of_jdk_21_classes_are_public_without_a_jdk() {
     assert_eq!(plain.decls_named(bit_set, "valueOf").len(), 4);
 }
 
-/// Without a JDK, the only fields of classes public in JDK 21 that are methods are `System`'s,
-/// which have no empty clause: `System.out()` is refused.
+/// Without a JDK, no field of a class public in JDK 21 is a method, which would have an empty
+/// clause and be no stable prefix: `import System.out.println`.
 #[test]
 fn fields_of_jdk_21_classes_are_values_without_a_jdk() {
     let (Some(mut plain), Some(mut u)) = (with_javalib(), with_jdk_21()) else { return };
@@ -85,7 +119,7 @@ fn fields_of_jdk_21_classes_are_values_without_a_jdk() {
             else {
                 continue;
             };
-            for method in method_names(&plain, ours) {
+            for method in names(&plain, ours, Kind::Def) {
                 let jdk = u.decls_named(theirs, &method);
                 if !jdk.is_empty() && jdk.iter().all(|&d| u.symbol(d).kind == Kind::Val) {
                     methods.push(format!("{pkg}.{name}.{method}"));
@@ -93,12 +127,7 @@ fn fields_of_jdk_21_classes_are_values_without_a_jdk() {
             }
         }
     }
-    assert_eq!(methods, ["java.lang.System$.in", "java.lang.System$.out", "java.lang.System$.err"]);
-
-    let system = class(&mut plain, "java.lang", "System$");
-    let out = plain.decls_named(system, "out")[0];
-    let info = plain.info(out);
-    assert_eq!(plain.show_user(info), "java.io.PrintStream");
+    assert_eq!(methods, Vec::<String>::new());
 }
 
 /// The class `name` of package `pkg`, also an object's, if there is one.
@@ -111,16 +140,21 @@ fn is_private(u: &Universe, s: SymbolId) -> bool {
     u.symbol(s).flags.has(PRIVATE) || u.symbol(s).flags.has(PRIVATEqualified)
 }
 
-/// The names of the public methods class `c` declares.
-fn method_names(u: &Universe, c: SymbolId) -> Vec<String> {
+/// The names of the members of kind `kind` class `c` declares.
+fn names(u: &Universe, c: SymbolId, kind: Kind) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
     for &d in &u.symbol(c).decls {
         let s = u.symbol(d);
-        if s.kind == Kind::Def && !names.contains(&s.name) {
+        if s.kind == kind && !names.contains(&s.name) {
             names.push(s.name.clone());
         }
     }
     names
+}
+
+/// The erasure of each public method of class `c` named `name`.
+fn erasures(u: &mut Universe, c: SymbolId, name: &str) -> Vec<String> {
+    methods(u, c, name).into_iter().map(|(erasure, _)| erasure).collect()
 }
 
 /// The erasure of each public method of class `c` named `name` and its type as `spelled`.

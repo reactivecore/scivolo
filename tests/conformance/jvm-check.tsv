@@ -238,6 +238,7 @@ jvm/subset	skipped		not only Scala sources of one run (its own Java, class or re
 jvm/summonallmap	same		
 jvm/superaccessors	same		
 jvm/superargclasses	same		
+jvm/systemstreams	same
 jvm/targetnamevars	scalac failed		upstream bug 70 (case 3)
 jvm/tastylib	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/thiscallsearch	same		

@@ -144,11 +144,6 @@ package java.util.zip {
     @static final val STORED = 0
     @static final val DEFLATED = 8
   }
-  class ZipFile
-  object ZipFile {
-    @static final val OPEN_READ = 1
-    @static final val OPEN_DELETE = 4
-  }
   class ZipOutputStream
   object ZipOutputStream {
     @static final val STORED = 0
