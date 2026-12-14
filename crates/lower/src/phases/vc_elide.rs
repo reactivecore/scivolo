@@ -60,8 +60,9 @@ fn new_with_arg(l: &Lower, t: TNodeId) -> Option<(SymbolId, TNodeId)> {
 /// type parameter, e.g. `x` of class `java.lang.Double` in `new C(x: Object)`; else `arg`.
 fn boxed_value(l: &mut Lower, t: TNodeId, arg: TNodeId) -> TNodeId {
     let Tree::Typed { expr, .. } = *l.tpd.tree(arg) else { return arg };
-    let generic = l.tpd.has_mark(t, Mark::BoxedType) && erased_type(l, expr).full() != erased_type(l, arg);
-    if generic { expr } else { arg }
+    let own = erased_type(l, expr).full();
+    let generic = matches!(own, Erased::Class(_) | Erased::Array(_)) && own != erased_type(l, arg);
+    if generic && l.tpd.has_mark(t, Mark::BoxedType) { expr } else { arg }
 }
 
 /// Whether value class `class` has or inherits an `equals` it did not get synthesized.

@@ -129,4 +129,5 @@ object valueclasshashes:
     val a = genNan
     val b = genNan
     println(s"calls ${genNan == genNan} values ${a == b} ${a == a} mixed ${a == genNan} ${genNan == b}")
+    println(s"units ${Gen(()) == Gen(())}")
     println(s"any ${Gen[Any](1) == Gen[Any](1L)} ${Gen[Any](nan) == Gen[Any](nan)}")
