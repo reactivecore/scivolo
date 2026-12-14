@@ -34,6 +34,7 @@ final case class OnlyShort(a: Shrt)
 final case class OnlyUnit(a: Unt)
 final case class OnlyString(a: Str)
 final case class Generic[T](a: Gen[T], n: Int)
+final case class GenericDouble(a: Gen[Double])
 final case class GenericLong(a: Gen[Long], b: Gen[Int])
 final case class Plains(a: Plain, b: Custom, n: Int)
 final case class Nested(a: GenericLong, b: Gen[Lng], c: Gen[Gen[Long]], n: Long)
@@ -117,3 +118,15 @@ object valueclasshashes:
     show("valuenull", Str(null), Str(null), Str(""))
     show("valueunit", Unt(()), Unt(()), ())
     show("plain", Plain(-1L), Plain(-1L), Plain(1L))
+    show("genericnan", GenericDouble(Gen(nan)), GenericDouble(Gen(nan)), GenericDouble(Gen(0.0)))
+    println(GenericDouble(Gen(0.0)) == GenericDouble(Gen(-0.0)))
+    genericValues()
+
+  def nan: Double = Double.NaN
+  def genNan: Gen[Double] = Gen(nan)
+
+  def genericValues(): Unit =
+    val a = genNan
+    val b = genNan
+    println(s"calls ${genNan == genNan} values ${a == b} ${a == a} mixed ${a == genNan} ${genNan == b}")
+    println(s"any ${Gen[Any](1) == Gen[Any](1L)} ${Gen[Any](nan) == Gen[Any](nan)}")

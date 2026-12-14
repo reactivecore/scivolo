@@ -24,12 +24,28 @@ trait Publishing { this: Bus & ActorClassifier & EventIs =>
 
 class Full extends Bus with Managed with ActorClassifier with EventIs with Publishing
 
+class Named { def name: String = "member" }
+object Named:
+  implicit class Ops(n: Named) { def name: String = "view" }
+trait NamedClassifier { this: Bus => type Classifier = Named }
+trait Returning { this: Bus & NamedClassifier => def same(c: Classifier): Classifier = c }
+abstract class Aliased extends Bus with NamedClassifier with Returning
+
 object Main:
   def abstractly(b: Bus)(c: b.Classifier): Boolean = b.subscribe(c)
   def intersected(b: Bus & Managed & ActorClassifier): Boolean = b.subscribe("i")
   def nested(b: Bus & (Managed & ActorClassifier)): Boolean = b.subscribe("n")
   def reordered(b: ActorClassifier & Managed & Bus): Boolean = b.subscribe("r")
+  def aliased(b: Aliased): String =
+    val c: b.Classifier = new Named
+    c.name + " " + b.same(c).name
   def main(args: Array[String]): Unit =
+    println(aliased(new Aliased {
+      def subscribe(to: Classifier): Boolean = true
+      def publish(e: Event): String = ""
+      def both(e: Event, c: Classifier): List[Classifier] = Nil
+    }))
+    println((new Full).both(1, "a.b").head.split("\\.").length)
     val bus = new Bus with Managed with ActorClassifier with EventIs with Publishing {}
     println(bus.subscribe("a"))
     println(bus.publish(2))

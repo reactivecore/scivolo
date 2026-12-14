@@ -116,9 +116,9 @@ fn is_maybe_boxed(l: &mut Lower, c: Option<SymbolId>) -> bool {
 }
 
 /// Determines the class `t` erases to: the class of its widened type if that is the erasure, else
-/// the class of the erased binary name.
+/// the class of the erased binary name; of the underlying value for a value class's value.
 pub fn erased_class(l: &mut Lower, t: TNodeId) -> Option<SymbolId> {
-    let Erased::Class(name) = crate::erased_type(l, t) else { return None };
+    let Erased::Class(name) = crate::erased_type(l, t).full() else { return None };
     let tpe = l.u.widen(l.tpd.tpe(t));
     if let Some(c) = l.u.class_symbol(tpe).filter(|&c| l.u.binary_name(c) == name) {
         return Some(c);
