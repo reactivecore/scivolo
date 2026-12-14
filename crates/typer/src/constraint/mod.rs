@@ -15,6 +15,7 @@ mod wildcards;
 
 use attempt::Fate;
 use levels::At;
+pub use levels::Site;
 use tasty::{ANY, Changes, Mark, NOTHING, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -53,9 +54,9 @@ pub struct Constraint {
     necessary: bool,
     /// The number of variables when each implicit argument search in progress started.
     searches: Vec<usize>,
-    /// Whether a lower bound referred to a local symbol defined after its variable and could not
-    /// do without it, also in an abandoned attempt.
-    escaped: bool,
+    /// The tree typed when a lower bound first referred to a local symbol defined after its
+    /// variable and could not do without it.
+    escaped: Option<syntax::ast::Span>,
     /// The declared bounds of each variable, `Nothing` and `Any` past its end.
     declared: Vec<(TypeId, TypeId)>,
     /// The variables with declared bounds.
@@ -68,8 +69,8 @@ pub struct Constraint {
     /// The variables of type parameters of Java members bounded by `Object` only, whose declared
     /// upper bound `Any` stands for `FromJavaObject`.
     java_object_bounded: rustc_hash::FxHashSet<u32>,
-    /// The nesting of the scope being typed.
-    nesting: u32,
+    /// The tree being typed.
+    site: levels::Site,
     /// The symbols that count as defined where another symbol was (dotty's `nestingLevel` of an
     /// outer context).
     defined_at: rustc_hash::FxHashMap<SymbolId, SymbolId>,
@@ -102,7 +103,7 @@ impl Constraint {
 
     /// A fresh variable without bounds, of any kind until it gets an upper bound other than `Any`.
     pub fn fresh(&mut self, u: &mut Universe) -> TypeId {
-        let at = At { born: u.next_symbol(), nesting: self.nesting };
+        let at = At { born: u.next_symbol(), nesting: self.site.nesting };
         self.fresh_at(u, at)
     }
 
@@ -274,7 +275,7 @@ impl TypeVars for Constraint {
         let lo = match self.avoided(u, lo, e.at, 1) {
             Some(avoided) => avoided,
             None => {
-                self.escaped = true;
+                self.escaped.get_or_insert(self.site.span);
                 lo
             }
         };

@@ -5,6 +5,7 @@
 //! came to refer to local symbols avoided once they go out of scope.
 
 use super::Constraint;
+use syntax::ast::Span;
 use tasty::{Kind, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 
 /// How many variables deep `refers_to_local` looks through bounds for local symbols.
@@ -18,15 +19,28 @@ pub struct At {
     pub nesting: u32,
 }
 
+/// The tree being typed: the nesting of its scope and its span.
+#[derive(Clone, Copy)]
+pub struct Site {
+    pub nesting: u32,
+    pub span: Span,
+}
+
+impl Default for Site {
+    fn default() -> Site {
+        Site { nesting: 0, span: Span::NONE }
+    }
+}
+
 impl Constraint {
-    /// Sets the nesting of the scope being typed, returning the previous one.
-    pub fn set_nesting(&mut self, nesting: u32) -> u32 {
-        std::mem::replace(&mut self.nesting, nesting)
+    /// Sets the tree being typed, returning the previous one.
+    pub fn set_site(&mut self, site: Site) -> Site {
+        std::mem::replace(&mut self.site, site)
     }
 
     /// Gives where a variable made now is made.
     pub fn here(&self, u: &Universe) -> At {
-        At { born: u.next_symbol(), nesting: self.nesting }
+        At { born: u.next_symbol(), nesting: self.site.nesting }
     }
 
     /// Replaces each variable without instance in `t` whose bounds refer to a local symbol
@@ -54,7 +68,7 @@ impl Constraint {
     /// is inferred in that scope may refer to it, also types introduced before it (dotty's
     /// `nestingLevel` of a symbol `Lifter.lift` makes).
     pub fn define_lifted(&mut self, s: SymbolId) {
-        self.lifted.insert(s, self.nesting);
+        self.lifted.insert(s, self.site.nesting);
     }
 
     /// The symbol whose definition `s` counts as.

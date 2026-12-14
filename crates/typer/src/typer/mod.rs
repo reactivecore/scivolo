@@ -351,6 +351,7 @@ mod wildcard_result;
 mod zonk;
 mod zonk_trees;
 
+use crate::constraint::Site;
 use crate::ctx::{Ctx, Levels};
 use crate::defn::Defn;
 use crate::special::entered;
@@ -658,7 +659,8 @@ impl<'a> Typer<'a> {
         let outer = self.u.set_comparison_owner(Some(ctx.owner));
         let nulls = self.null_mode(ctx);
         let outer_nulls = self.u.set_null_mode(nulls);
-        let outer_nesting = self.constraint.set_nesting(self.levels.nesting(ctx.level));
+        let site = Site { nesting: self.levels.nesting(ctx.level), span: self.ast.span(id) };
+        let outer_site = self.constraint.set_site(site);
         let vars = self.constraint.count();
         let locked = std::mem::replace(&mut self.locked_vars, vars);
         let top_only = crate::ctx::Mode::APPLY_QUALIFIER
@@ -706,7 +708,7 @@ impl<'a> Typer<'a> {
         }
         self.u.set_comparison_owner(outer);
         self.u.set_null_mode(outer_nulls);
-        self.constraint.set_nesting(outer_nesting);
+        self.constraint.set_site(outer_site);
         self.depth -= 1;
         self.syms.naming = outer_naming;
         match std::mem::replace(&mut self.syms.cycle, outer_cycle) {

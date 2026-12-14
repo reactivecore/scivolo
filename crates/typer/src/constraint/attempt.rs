@@ -4,6 +4,7 @@
 //! uncommitted `TyperState` dropped with its `ownedVars`).
 
 use super::Constraint;
+use syntax::ast::Span;
 use tasty::{Mark, TypeVars, VarId};
 
 /// The state of a constraint before an attempt.
@@ -11,7 +12,7 @@ use tasty::{Mark, TypeVars, VarId};
 pub struct Attempt {
     mark: Mark,
     vars: usize,
-    escaped: bool,
+    escaped: Option<Span>,
 }
 
 /// Whether a variable is discarded with an abandoned attempt, kept from that, or neither yet.

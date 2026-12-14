@@ -12,8 +12,9 @@ use classes::{class_param_bounds, declares_members};
 use tasty::{ANY, Kind, NOTHING, Type, TypeId, TypeVars, Universe};
 
 impl Constraint {
-    /// Whether a local symbol escaped into the bound of a variable made before it.
-    pub fn escaped(&self) -> bool {
+    /// Finds the tree typed when a local symbol first escaped into the bound of a variable made
+    /// before it.
+    pub fn escaped(&self) -> Option<syntax::ast::Span> {
         self.escaped
     }
 
@@ -28,9 +29,10 @@ impl Constraint {
     /// flexible type `T?` by `T` avoided, flexible; a type member of a variable, also applied, by the
     /// member of the variable avoided at a nonnegative variance (dotty's prefix of `mapOver`).
     /// The arguments of an applied abstract or match type member of a path (`p.M[?X]`), and an
-    /// applied variable with its variable arguments (`?CC[?A]`), at variance 0. `None` if another
-    /// such symbol remains, also in those arguments (`p.M[x.type]`), or in the arguments of
-    /// another applied alias of a path.
+    /// applied variable with its variable arguments (`?CC[?A]`), at variance 0; those of an
+    /// applied alias of a path at their parameters' variances, as `x.type @@ Int` gives
+    /// `List[T] @@ Int` for `type @@[+T, +U]`. `None` if another such symbol remains, also in those
+    /// arguments (`p.M[x.type]`).
     pub fn avoided(&mut self, u: &mut Universe, t: TypeId, at: At, v: i32) -> Option<TypeId> {
         if !self.refers_to_local(u, t, at, LOCAL_REF_DEPTH) {
             return Some(t);
@@ -73,13 +75,13 @@ impl Constraint {
                     && !self.refers_to_local(u, tycon, at, LOCAL_REF_DEPTH) =>
             {
                 let dealiased = u.dealias(t);
-                if dealiased != t && !matches!(u.ty(dealiased), Type::Match { .. }) {
-                    return None;
-                }
+                let alias = dealiased != t && !matches!(u.ty(dealiased), Type::Match { .. });
                 let args = u.types_of(args).to_vec();
+                let variances =
+                    if alias { u.tycon_variances(tycon, args.len()) } else { vec![0; args.len()] };
                 let mut out = Vec::with_capacity(args.len());
-                for a in args {
-                    out.push(self.avoided(u, a, at, 0)?);
+                for (a, pv) in args.into_iter().zip(variances) {
+                    out.push(self.avoided(u, a, at, v * i32::from(pv))?);
                 }
                 Some(u.intern_applied(tycon, &out))
             }
