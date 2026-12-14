@@ -1667,6 +1667,15 @@ fn a_macro_call_runs_with_a_quotes_impl_on_the_classpath() {
 /// Compiles `code` as tmp/jvm-test/from-tasty-33/`name`.scala with only the macro library built
 /// by Scala 3.3.3 (`tests/macros/lib/Legacy33.scala`) on the classpath, in a cache of its own.
 fn compile_over_legacy(name: &str, code: &str) -> (PathBuf, PathBuf, Output) {
+    compile_over_legacy_with(name, code, &[])
+}
+
+/// Compiles as `compile_over_legacy` does, finding no JDK.
+fn compile_over_legacy_without_jdk(name: &str, code: &str) -> (PathBuf, PathBuf, Output) {
+    compile_over_legacy_with(name, code, &[("JAVA_HOME", ""), ("PATH", "")])
+}
+
+fn compile_over_legacy_with(name: &str, code: &str, env: &[(&str, &str)]) -> (PathBuf, PathBuf, Output) {
     let dir = root().join("tmp/jvm-test/from-tasty-33").join(format!("{name}-{}", std::process::id()));
     let (source, out) = (dir.join(format!("{name}.scala")), dir.join("out"));
     std::fs::create_dir_all(&dir).expect("tmp/jvm-test/from-tasty-33");
@@ -1674,7 +1683,8 @@ fn compile_over_legacy(name: &str, code: &str) -> (PathBuf, PathBuf, Output) {
     let jar = root().join("tests/macros/lib/legacy33.jar");
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
     let never_built = dir.join("never-built-classes");
-    cmd.env("SCIVOLO_CACHE", dir.join("cache")).args(["--cp".as_ref(), jar.as_os_str()]);
+    cmd.envs(env.iter().copied()).env("SCIVOLO_CACHE", dir.join("cache"));
+    cmd.args(["--cp".as_ref(), jar.as_os_str()]);
     cmd.args(["--cp".as_ref(), never_built.as_os_str()]).arg("-d").arg(&out).arg(&source);
     (dir, out, cmd.output().expect("running scivolo-jvm"))
 }
@@ -1748,11 +1758,11 @@ fn a_macro_implementation_read_from_tasty_is_refused_by_name() {
         assert!(stderr.contains(message), "{stderr}");
         let _ = std::fs::remove_dir_all(&dir);
     };
-    let file = "a macro implementation read from TASTy: reading TASTy does not support selection of \
-                an unknown member read from TASTy (legacy.Refused)";
+    let file = "a macro implementation read from TASTy: reading TASTy does not support signature \
+                polymorphic call read from TASTy (legacy.Refused)";
     refused("RefusedFile", "refusedFile", file);
-    let caught = "a macro implementation the VM cannot run: unresolved reference read from TASTy \
-                  (legacy.Unread$.size)";
+    let caught = "a macro implementation the VM cannot run: signature polymorphic call read from \
+                  TASTy (legacy.Unread$.size)";
     refused("CaughtStub", "caught", caught);
     let defaulted = "a Java member with code (legacy.Defaulted.name) (legacy.Defaulted)";
     refused("JavaDefault", "defaulted", defaulted);
@@ -1768,18 +1778,44 @@ fn a_macro_implementation_read_from_tasty_is_refused_by_name() {
     );
 }
 
-/// `legacy.CipherOps.blockSize` names `javax.crypto.Cipher`, which javalib lacks: a macro that
-/// builds a `legacy.Sealed`, a `CipherOps`, runs; one that calls the member is refused by its name.
+/// Members naming JDK classes javalib lacks are declared by the JDK: expected from dotty 3.9.0.
 #[test]
-fn a_member_whose_signature_names_a_class_javalib_lacks_is_left_out() {
+fn members_whose_signatures_name_jdk_classes_javalib_lacks_run() {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return;
+    }
+    let code = "object Jdk:\n  def main(args: Array[String]): Unit =\n    \
+                println((legacy.Sealing.size, legacy.Sealing.made, legacy.Sealing.keyed))\n";
+    let (dir, out, compiled) = compile_over_legacy("Jdk", code);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}", out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Jdk"]).output();
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "(3,null,1)\n");
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let code = "object Thrown:\n  def main(args: Array[String]): Unit = println(legacy.Sealing.blockSize)\n";
+    let (dir, _, compiled) = compile_over_legacy("Thrown", code);
+    let stderr = String::from_utf8_lossy(&compiled.stderr);
+    let thrown = "java.lang.NullPointerException:    legacy.CipherOps.blockSize(Sealing.scala:6)";
+    assert!(!compiled.status.success() && stderr.contains(thrown), "{stderr}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `legacy.CipherOps.blockSize` names `javax.crypto.Cipher`, which is missing without a JDK: a
+/// macro that builds a `legacy.Sealed`, a `CipherOps`, runs; one that calls the member is refused
+/// by its name.
+#[test]
+fn a_member_whose_signature_names_a_missing_class_is_left_out() {
     let code = "object Sealed:\n  def main(args: Array[String]): Unit = println(legacy.Sealing.size)\n";
-    let (dir, _, compiled) = compile_over_legacy("Sealed", code);
+    let (dir, _, compiled) = compile_over_legacy_without_jdk("Sealed", code);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let _ = std::fs::remove_dir_all(&dir);
 
     let code =
         "object Unsealed:\n  def main(args: Array[String]): Unit = println(legacy.Sealing.blockSize)\n";
-    let (dir, _, compiled) = compile_over_legacy("Unsealed", code);
+    let (dir, _, compiled) = compile_over_legacy_without_jdk("Unsealed", code);
     let stderr = String::from_utf8_lossy(&compiled.stderr);
     let refusal = "a macro implementation the VM cannot run: a member whose signature names a missing \
                    class legacy.CipherOps.blockSize (legacy.Sealing$.blockSizeImpl)";
@@ -1787,8 +1823,8 @@ fn a_member_whose_signature_names_a_class_javalib_lacks_is_left_out() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// `legacy.Maker.make` overrides `Plain.make` with a result javalib lacks, `legacy.Keyed.random`
-/// is initialized with its class: leaving either out would give `plain` and `0` where dotty
+/// `legacy.Maker.make` overrides `Plain.make` with a result missing without a JDK,
+/// `legacy.Keyed.random` is initialized with its class: leaving either out would give `plain` and `0` where dotty
 /// gives `null` and `1`, so their files are refused.
 #[test]
 fn a_member_whose_leaving_out_changes_the_code_refuses_its_file() {
@@ -1796,7 +1832,7 @@ fn a_member_whose_leaving_out_changes_the_code_refuses_its_file() {
         let code = format!(
             "object {name}:\n  def main(args: Array[String]): Unit = println(legacy.Sealing.{call})\n"
         );
-        let (dir, _, compiled) = compile_over_legacy(name, &code);
+        let (dir, _, compiled) = compile_over_legacy_without_jdk(name, &code);
         let stderr = String::from_utf8_lossy(&compiled.stderr);
         let refusal =
             format!("reading TASTy does not support selection of an unknown member read from TASTy ({top})");

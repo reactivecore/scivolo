@@ -47,8 +47,8 @@ impl Universe {
             return true;
         }
         let Some(owner) = self.symbol(m).owner else { return false };
-        let declared = !self.has_jdk()
-            && self.symbol(m).tree.is_some_and(|(f, _)| self.is_jdk_declaration_file(f));
+        let declared =
+            !self.has_jdk() && self.symbol(m).tree.is_some_and(|(f, _)| self.is_jdk_declaration_file(f));
         if !matches!(self.symbol(owner).name.as_str(), "MethodHandle" | "VarHandle")
             || !SIGNATURE_POLYMORPHIC_CLASSES.contains(&self.full_name(owner).as_str())
             || !(self.is_from_jdk_jars(owner) || declared)

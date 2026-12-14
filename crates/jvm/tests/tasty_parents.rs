@@ -56,6 +56,11 @@ fn classes_read_from_tasty_extend_aliases_of_applied_classes() {
 }
 
 #[test]
+fn macros_naming_jdk_classes_javalib_lacks_run() {
+    runs_against_tasty("jdkmacros", "Main");
+}
+
+#[test]
 fn members_of_paths_typed_by_overridden_abstract_types_read_from_tasty_resolve() {
     runs_against_tasty("overriddenbounds", "overriddenbounds");
 }

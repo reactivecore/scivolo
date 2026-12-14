@@ -1,0 +1,10 @@
+false
+true
+instant
+optional duration
+java.time.LocalDate
+PT1M30S
+43
+List(a, null, null)
+List(0.0, 0.0)
+Box(1)Two(1, 1) lib.Box[scala.Int] lib.Two[scala.Int]
