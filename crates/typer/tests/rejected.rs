@@ -2934,6 +2934,49 @@ fn overloaded_refinements_not_taking_the_arguments_are_not_typed() {
     );
 }
 
+/// A refinement of a method with other parameters than a member of its name is E133.
+#[test]
+fn refinements_overloading_a_member() {
+    let lib = "class C { def o(x: Int): Any = x; def o(x: String): Any = x; def p(x: Int): Any = x; val v: Any = 1 }\n";
+    let texts = ["def o(x: Int): Int", "def p(x: String): Int", "def v(x: Int): Int", "val o: Int"]
+        .map(|refinement| format!("{lib}object O {{ type A = C {{ {refinement} }} }}\n"));
+    for text in &texts {
+        check_codes(&[(text, &[(133, &text[text.rfind("{ ").expect("the refinement") + 6..])])]);
+    }
+    check(&[], &[&format!("{lib}object O {{ type A = C {{ def p(x: Int): Int; val v: Int }} }}\n")]);
+}
+
+/// `+=` on a structural variable and structural calls with a repeated argument after others.
+#[test]
+fn structural_assignment_operators_and_repeated_arguments() {
+    let lib = "import scala.reflect.Selectable.reflectiveSelectable\n";
+    let op = format!("{lib}object O {{ def f(e: AnyRef {{ var n: Int }}) = {{ e.n += 1 }} }}\n");
+    let call = format!(
+        "{lib}object O {{ def f(e: {{ def all(x: Int, ys: String*): Int }}): Int = e.all(1, \"a\", \"b\") }}\n"
+    );
+    check_codes(&[(&op, &[(8, "+= 1")]), (&call, &[(0, "\"a\"")])]);
+}
+
+/// A type member without variance in a refinement is invariant, and its variance is not lost.
+#[test]
+fn variances_of_refinement_type_members() {
+    let mismatch = "Found";
+    let method = |bounds: &str, result: &str| {
+        format!(
+            "import scala.reflect.Selectable.reflectiveSelectable\n\
+             object O {{ def a[T <: {{ type G{bounds}; val g: G[Int] }}](t: T): t.G[{result}] = t.g }}\n"
+        )
+    };
+    check(
+        &[
+            (&method("[X]", "Any"), mismatch),
+            (&method("[-X]", "Any"), mismatch),
+            (&method("[+X]", "Nothing"), mismatch),
+        ],
+        &[&method("[X]", "Int"), &method("[-X]", "Nothing"), &method("[+X]", "Any")],
+    );
+}
+
 #[test]
 fn givens_of_the_block_of_an_import_are_not_searched_for_its_path() {
     let lib = "trait M:\n  type X\n  object X:\n    def foo(): X = ???\n\ntransparent inline def m(using m: M): m.type = m\n";
@@ -3313,6 +3356,10 @@ fn implicit_arguments_no_implicit_supplies_are_e172_errors() {
             (
                 "import scala.util.NotGiven\nobject N {\n  given Int = 1\n  val n = summon[NotGiven[Int]]\n}\n",
                 &format!("No given instance of type scala.util.NotGiven[Int] was found for {summon}"),
+            ),
+            (
+                "import scala.util.NotGiven\nobject N { val n = summon[NotGiven[Int ?=> String]] }\n",
+                "unsupported NotGiven of a context function",
             ),
         ],
         &[

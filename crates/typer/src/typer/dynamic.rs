@@ -26,6 +26,8 @@ pub struct Selections {
     pub structural: FxHashSet<TNodeId>,
     /// The left-hand side of the assignment being typed.
     pub lhs: Option<NodeId>,
+    /// The qualifier of the left-hand side just typed, if that is a structural value.
+    pub lhs_qual: Option<TNodeId>,
 }
 
 /// A selection over `Dynamic` left for the application or assignment around it (dotty's

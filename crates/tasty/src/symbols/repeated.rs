@@ -25,6 +25,15 @@ impl Universe {
         }
     }
 
+    /// Gives the element types of parameter types `a` and `b` if both are repeated, so that `T*`
+    /// compares alike from source and from TASTy; else `a` and `b`.
+    pub fn repeated_elems_of_both(&mut self, a: TypeId, b: TypeId) -> (TypeId, TypeId) {
+        match (self.repeated_elem(a), self.repeated_elem(b)) {
+            (Some(x), Some(y)) => (x, y),
+            _ => (a, b),
+        }
+    }
+
     /// Determines the type of class `<repeated>`.
     pub fn repeated_class(&mut self) -> TypeId {
         self.class_ref(REPEATED_CLASS)

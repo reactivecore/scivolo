@@ -45,22 +45,22 @@ impl Typer<'_> {
         }
         let class = self.refinement_class(ctx);
         let (mut tpe, ctx) = self.refinement_scope(class, tpe, &items, ctx);
-        let mut members = Vec::new();
+        let parent_type = tpe;
+        let (mut members, mut terms) = (Vec::new(), Vec::new());
         for &r in &items {
             let Tree::TypeDef { name, rhs, .. } = *self.ast.tree(r) else {
                 match self.term_refinement(class, r, ctx) {
                     Ok((name, info, tree)) => {
                         let n = self.u.intern_name(&name);
                         let refined = self.u.intern_type(Type::Refined(tpe, n, info));
-                        let refines = self.refines_member(class, tpe, refined, &name);
-                        if self.overloads_in_refinement(tpe, &name, info) {
-                            let span = self.ast.span(r);
-                            self.error_at(span, super::errors::overload_in_refinement());
-                        } else if let Err(what) = refines {
+                        if !self.overloads_in_refinement(tpe, (&name, info), &[])
+                            && let Err(what) = self.refines_member(class, tpe, refined, &name)
+                        {
                             return self.unsupported(r, what);
                         }
                         tpe = refined;
                         members.push(tree);
+                        terms.push((r, name, info));
                     }
                     Err(what) => return self.unsupported(r, what),
                 }
@@ -80,6 +80,13 @@ impl Typer<'_> {
             let text = self.u.intern_name(&text);
             tpe = self.u.intern_type(Type::Refined(tpe, text, info));
             members.push(tree);
+        }
+        for (r, name, info) in &terms {
+            let named = |(other, n, _): &&(NodeId, String, TypeId)| other != r && n == name;
+            let others: Vec<TypeId> = terms.iter().filter(named).map(|&(.., info)| info).collect();
+            if self.overloads_in_refinement(parent_type, (name, *info), &others) {
+                self.error_at(self.ast.span(*r), super::errors::overload_in_refinement());
+            }
         }
         if let Some(r) = self.conflicting_refinement(&items) {
             return self.unsupported(r, "refinement with conflicting bounds");

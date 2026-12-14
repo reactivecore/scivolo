@@ -823,4 +823,30 @@ pub const PROGRAMS: &[Program] = &[
         "parents with a refined self type, its members by simple name, members of a structural path",
     ),
     program("valuevars", "valuevars.Main", "setters of value class variables store the underlying value"),
+    program(
+        "structuralvarargs",
+        "StructuralVarargs",
+        "refined methods with repeated and by-name parameters are called",
+    ),
+    program(
+        "refinedmembervariance",
+        "RefinedMemberVariance",
+        "type members of refinements keep their variance",
+    ),
+    program(
+        "higherkindedargs",
+        "HigherKindedArgs",
+        "enums over higher-kinded constructors have values and `CanEqual`, constructors take curried arguments",
+    ),
+    program(
+        "transparentfunctions",
+        "TransparentFunctions",
+        "results of transparent inline calls are applied",
+    ),
+    program("notgivensingletons", "NotGivenSingletons", "`NotGiven[T <:< Singleton]` tells singleton types"),
+    program(
+        "selfstructuralsetters",
+        "SelfStructuralSetters",
+        "variables of a refined self type and of a selected structural value are assigned",
+    ),
 ];
