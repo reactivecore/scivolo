@@ -10,7 +10,7 @@ use names::nme;
 use syntax::ast::constant::Constant;
 use tasty::tags::CLASSconst;
 use tasty::{Kind, SymbolId, Type, TypeId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{TNodeId, Tree, constant_of};
 
 /// The refusal of an annotation argument the backend does not write.
 const UNSUPPORTED: &str = "Java annotation arguments other than constants, enum constants, class literals, arrays and annotations on the JVM";
@@ -59,13 +59,29 @@ impl Gen<'_, '_> {
         }
     }
 
+    /// Determines the type of `arg`, that of the value or method it refers to for a reference, so
+    /// that `Timespan.NANOSECONDS` has a constant type (dotty's `constToLiteral`).
+    fn widened_reference(&mut self, arg: TNodeId) -> TypeId {
+        let tpe = self.l.tpd.tpe(arg);
+        let reference = matches!(*self.l.tpd.tree(arg), Tree::Ident { .. } | Tree::Select { .. });
+        let constant = matches!(*self.l.u.ty(tpe), Type::Constant(..) | Type::Str(_));
+        let Some(sym) = self.l.tpd.sym(arg).filter(|_| reference && !constant) else { return tpe };
+        let info = self.l.u.info(sym);
+        self.l.u.by_name(info).unwrap_or(info)
+    }
+
     fn element_value(&mut self, arg: TNodeId) -> Result<ElementValue, &'static str> {
         let arg = self.normalized(arg);
-        if let Type::Constant(tag, class) = *self.l.u.ty(self.l.tpd.tpe(arg))
+        let tpe = self.widened_reference(arg);
+        if let Type::Constant(tag, class) = *self.l.u.ty(tpe)
             && tag == CLASSconst
         {
             let class = TypeId(class as u32);
             return Ok(ElementValue::Class(descriptor(&self.l.u.erase(class))));
+        }
+        let reference = matches!(*self.l.tpd.tree(arg), Tree::Ident { .. } | Tree::Select { .. });
+        if let Some(value) = constant_of(self.l.u, tpe).filter(|_| reference) {
+            return constant(&value);
         }
         match *self.l.tpd.tree(arg) {
             Tree::Literal { ref value } => constant(value),

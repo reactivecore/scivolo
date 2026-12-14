@@ -51,11 +51,13 @@ pub enum ImportEntry {
         tree: NodeId,
         ctx: Ctx,
     },
-    /// An import whose path is being typed; `again` once a lookup during that typing types it again.
+    /// An import whose path is being typed; `again` once a lookup during that typing types it
+    /// again, `object_classes` the `object_classes_completing` when the typing began.
     Completing {
         tree: NodeId,
         ctx: Ctx,
         again: bool,
+        object_classes: u32,
     },
     Done(ImportInfo),
 }
@@ -187,15 +189,14 @@ impl Typer<'_> {
 
     /// What import `i` makes visible as `name` by a wildcard (dotty's `wildImportRef`): nothing
     /// while its path is typed (`!importSym.isCompleting` of `findRef`), except inside the class
-    /// of an object completed with the object's value, where the path is typed again.
+    /// of an object completed with the object's value since, where the path is typed again.
     pub fn wild_import_ref(&mut self, i: usize, name: &str, is_type: bool) -> Option<Found> {
-        let completing = matches!(self.imports[i], ImportEntry::Completing { .. });
-        if completing && self.object_classes_completing == 0 || !self.may_import_wild(i) {
+        let completing = matches!(self.imports[i], ImportEntry::Completing { object_classes, .. }
+            if object_classes == self.object_classes_completing);
+        if completing || !self.may_import_wild(i) {
             return None;
         }
-        if !self.import_info(i)?.wildcard_imports(name) {
-            return None;
-        }
-        self.selection(i, name, is_type, true)
+        let visible = self.import_info(i)?.wildcard_imports(name);
+        visible.then(|| self.selection(i, name, is_type, true))?
     }
 }

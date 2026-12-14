@@ -865,4 +865,6 @@ pub const PROGRAMS: &[Program] = &[
         "Main",
         "partial functions in the bodies of local classes in by-name arguments use their instance",
     ),
+    program("annotationconstants", "Main", "Java annotation arguments refer to constant values"),
+    program("importcycles", "Main", "an annotated object is completed while a later import's path is typed"),
 ];
