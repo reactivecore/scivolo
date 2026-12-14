@@ -120,10 +120,6 @@ impl Typer<'_> {
             }
             let bounds = self.tpd.tpe(*a);
             let info = self.with_pattern_param_bounds((bounds, tycon), (alias, i), &params);
-            let info = info.unwrap_or_else(|| {
-                self.unsupported_at(self.tpd.span(*a), "a pattern bound approximated by a range");
-                bounds
-            });
             self.u.set_info(sym, info);
             if let Some((_, at)) = var {
                 self.check_good_bounds(sym, at.focus());

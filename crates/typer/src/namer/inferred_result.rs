@@ -108,10 +108,7 @@ impl Typer<'_> {
             let kept = self.widen_rhs(true, tpe);
             let kept = self.unit_dealiased(kept);
             let defined = self.fully_defined_rhs(kept, rhs);
-            return deskolemized(self.u, defined, 1).unwrap_or_else(|| {
-                self.unsupported(rhs, "skolem in an inferred type");
-                defined
-            });
+            return deskolemized(self.u, defined);
         }
         let widened = self.widen_rhs(self.keeps_rhs_type(sym), tpe);
         let widened = self.unit_dealiased(widened);
@@ -130,10 +127,7 @@ impl Typer<'_> {
         } else {
             self.simplified_inferred_as(defined, raw_default.is_some())
         };
-        deskolemized(self.u, widened, 1).unwrap_or_else(|| {
-            self.unsupported(rhs, "skolem in an inferred type");
-            widened
-        })
+        deskolemized(self.u, widened)
     }
 
     /// Whether `t` applies a wildcard, as a higher-kinded type parameter approximated does.

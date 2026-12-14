@@ -541,6 +541,30 @@ fn alias_applications_of_skolems_at_contravariant_and_invariant_positions() {
     check(&[], &[contravariant, invariant, class]);
 }
 
+/// A skolem in a method of a refinement of an inferred type, also one of a dependent function
+/// type's result, and type variables of a pattern bounded at invariant positions are
+/// approximated.
+#[test]
+fn skolems_and_pattern_variables_at_any_position_are_approximated() {
+    let skolem = "def mk[X](x: X): X = x
+        def fr(x: Any): reflect.Selectable { def m(y: x.type): Int } = ???
+        def r(i: Int) = fr(mk(i))";
+    let dependent = "trait T { type X; def x: X }
+        class R { def m(y: T): Any = y.x }
+        def g: (x: T) => R { def m(y: T): x.X | y.X } = ???
+        class I extends T { type X = Int; def x = 1 }
+        def f = { val r = g(I()); r.m(I()) }";
+    let pattern = "class Con[-T]
+        class Box[T]
+        class C[A <: Con[Box[B] & String], B]
+        class D[A <: Box[Box[B] | Int], B]
+        def f(x: Any) = x match
+          case _: C[a, b] => 1
+          case _: D[a, b] => 2
+          case _ => 3";
+    check(&[], &[skolem, dependent, pattern]);
+}
+
 #[test]
 fn local_class_vars_in_the_type_of_a_block() {
     check(
