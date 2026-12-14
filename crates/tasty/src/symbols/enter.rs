@@ -77,6 +77,16 @@ impl Universe {
         self.by_tree.get(&(file, id)).copied()
     }
 
+    /// Finds the method whose type parameters the polymorphic type of binder `binder` read from a
+    /// loaded file binds: the owner of the first.
+    pub fn method_of_binder(&self, binder: crate::Binder) -> Option<SymbolId> {
+        if !self.is_file_binder(binder) {
+            return None;
+        }
+        let first = self.file(binder.0).0.at(binder.1)?;
+        self.symbol(self.defined_at(binder.0, first)?).owner
+    }
+
     /// Loads file `path` of the library, e.g. `a/B.tasty`, unless it is loaded, and gives its id;
     /// `None` if the library has no such file.
     pub fn load_file(&mut self, path: &str) -> Result<Option<FileId>, Error> {

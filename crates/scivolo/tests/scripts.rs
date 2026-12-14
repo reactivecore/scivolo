@@ -84,6 +84,23 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
+/// A script's own class is used where the overlay has one of its name for a quirk (ADR 0152).
+#[test]
+fn a_class_named_as_one_of_dotty_s_compiler_is_the_script_s() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    if !typer::dump::library_jars(&root.join("ref/libs"))[0].exists() && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: the library jars are not in ref/libs");
+        return;
+    }
+    let dir = scratch("dotty-names");
+    let code = "package dotty.tools.dotc.core {\n  object Contexts { def here = \"mine\" }\n}\n\
+                @main def names(): Unit = println(dotty.tools.dotc.core.Contexts.here)\n";
+    std::fs::write(dir.join("names.scala"), code).unwrap();
+
+    let r = scivolo(&dir, "names.scala");
+    assert_eq!((r.stdout.as_str(), r.stderr.as_str()), ("mine\n", ""));
+}
+
 #[test]
 fn scripts_run_or_fail_with_their_errors() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

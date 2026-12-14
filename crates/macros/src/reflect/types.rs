@@ -53,7 +53,7 @@ impl Host {
     /// `TypeRepr.widen`, refused as `completed_in` refuses.
     pub fn widen(&mut self, t: TypeId) -> Fallible<TypeId> {
         self.completed_in(t)?;
-        Ok(self.u.widen(t))
+        Ok(self.reflect().widen(t))
     }
 
     /// `t` dealiased up to a reference to an opaque type.

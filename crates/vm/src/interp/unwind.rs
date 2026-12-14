@@ -80,9 +80,9 @@ impl Vm {
     }
 
     /// A missing definition or native as the `NoClassDefFoundError` or `UnsatisfiedLinkError` a
-    /// JVM would throw, another unsupported feature as an `InternalError` (which `NonFatal`
-    /// handlers do not catch), a failed static initializer as `ExceptionInInitializerError`;
-    /// any other unwinding unchanged.
+    /// JVM would throw, another unsupported feature, also a `library_gap`, as an `InternalError`
+    /// (which `NonFatal` handlers do not catch), a failed static initializer as
+    /// `ExceptionInInitializerError`; any other unwinding unchanged.
     pub fn as_linkage_error(&mut self, u: Unwind) -> Unwind {
         if let Unwound::Fatal(VmError::Initializer(cause)) = *u.0 {
             return match self.throw_initializer_error(cause) {
@@ -91,9 +91,10 @@ impl Vm {
             };
         }
         let (class, message) = match &*u.0 {
-            Unwound::Fatal(VmError::Load(LoadError::Missing(name))) => {
-                ("java.lang.NoClassDefFoundError", name.clone())
-            }
+            Unwound::Fatal(VmError::Load(LoadError::Missing(name))) => match self.library_gap(name) {
+                Some(what) => ("java.lang.InternalError", format!("{}{what}", crate::natives::UNSUPPORTED)),
+                None => ("java.lang.NoClassDefFoundError", name.clone()),
+            },
             Unwound::Fatal(VmError::Link(native @ Link::Native(_))) => {
                 ("java.lang.UnsatisfiedLinkError", native.to_string())
             }
@@ -109,6 +110,15 @@ impl Vm {
             Err(thrown) if thrown.thrown().is_some() => thrown,
             _ => u,
         }
+    }
+
+    /// Determines what the library lacks if, while a macro expansion runs, a definition of its
+    /// class `name` is missing: a static method the JDK's declarations give the class and javalib
+    /// has no code of (`Character.toTitleCase`).
+    fn library_gap(&mut self, name: &str) -> Option<String> {
+        self.quotes.host.as_ref()?;
+        let top = self.world.top(name);
+        self.world.is_loaded_library(top).then(|| format!("a member of {name} that its library lacks"))
     }
 
     /// Throws an `ExceptionInInitializerError` caused by `cause`.

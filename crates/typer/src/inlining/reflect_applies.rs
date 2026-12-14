@@ -30,7 +30,7 @@ impl Reflect<'_> {
     /// Determines the type of `Apply(fun, args)`: the result of `fun`'s method type for the
     /// arguments' types.
     pub fn apply_type(&mut self, fun: TNodeId, args: &[TNodeId]) -> Result<TypeId, Refusal> {
-        let info = self.applied_info(fun);
+        let info = self.widen(self.tpd.tpe(fun));
         let Some(Binding { binder, params, result, .. }) = self.u.method(info) else {
             return Err(match self.u.ty(info) {
                 Type::Poly { .. } => POLY_APPLIED,
@@ -46,12 +46,11 @@ impl Reflect<'_> {
         Ok(crate::typer::dependent_params::applied_result(self.u, result, (binder, &names), meth, &tpes))
     }
 
-    /// Determines the method or polymorphic type of `fun`, of a constructor with the type it
-    /// constructs as its result: `new Array` is of type `[T](length: Int): Array[T]`.
-    fn applied_info(&mut self, fun: TNodeId) -> TypeId {
-        let tpe = self.tpd.tpe(fun);
-        let info = self.u.widen(tpe);
-        match self.u.sym_ref(tpe) {
+    /// `TypeRepr.widen`: `t` widened, a reference to a constructor to its method type with the type
+    /// it constructs as its result: `new Array` is of type `[T](length: Int): Array[T]`.
+    pub fn widen(&mut self, t: TypeId) -> TypeId {
+        let info = self.u.widen(t);
+        match self.u.sym_ref(t) {
             Some((prefix, s)) => effective_constructor_info(self.u, s, info, prefix),
             None => info,
         }
@@ -87,7 +86,7 @@ impl Reflect<'_> {
     /// Determines the type of `TypeApply(fun, tpts)`: `fun`'s polymorphic type instantiated with
     /// the trees' types.
     pub fn type_apply_type(&mut self, fun: TNodeId, tpts: &[TNodeId]) -> Result<TypeId, Refusal> {
-        let info = self.applied_info(fun);
+        let info = self.widen(self.tpd.tpe(fun));
         let Some(Binding { binder, params, result, .. }) = self.u.poly(info) else {
             return Err(NO_POLY);
         };

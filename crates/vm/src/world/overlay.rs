@@ -28,8 +28,17 @@ pub fn is_helper(name: &str) -> bool {
     HELPER_PACKAGES.iter().any(|p| name.starts_with(p))
 }
 
+/// Determines whether top-level `name` is of dotty's compiler: a class of that name on the class
+/// path is used in place of the overlay's helper.
+pub fn is_dotty_name(name: &str) -> bool {
+    name.starts_with(DOTTY)
+}
+
+/// The package of dotty's compiler, with its trailing dot.
+const DOTTY: &str = "dotty.tools.dotc.";
+
 /// The packages of the overlay helpers, with their trailing dot.
-const HELPER_PACKAGES: [&str; 3] = ["scivolo.", "scala.quoted.runtime.impl.", "dotty.tools.dotc."];
+const HELPER_PACKAGES: [&str; 3] = ["scivolo.", "scala.quoted.runtime.impl.", DOTTY];
 
 fn added(top: &str, sig: &str) -> bool {
     ADDED.lines().any(|l| l.split_once(' ') == Some((top, sig)))

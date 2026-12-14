@@ -82,12 +82,12 @@ impl Host {
     }
 
     /// `Applied(tpt, args)`.
-    pub fn applied(&mut self, tpt: TNodeId, args: Vec<TNodeId>) -> TNodeId {
+    pub fn applied(&mut self, tpt: TNodeId, args: Vec<TNodeId>) -> Fallible<TNodeId> {
         let targs = args.iter().map(|&a| self.tpd.tpe(a)).collect();
         let tycon = self.tpd.tpe(tpt);
-        let tpe = self.applied_to(tycon, targs);
+        let tpe = self.applied_to(tycon, targs)?;
         let args = self.tpd.list(&args);
-        self.tpd.node(T::AppliedTypeTree { tpt, args }, self.expansion, Some(tpe), None)
+        Ok(self.tpd.node(T::AppliedTypeTree { tpt, args }, self.expansion, Some(tpe), None))
     }
 
     pub fn this(&mut self, cls: SymbolId) -> Fallible<TNodeId> {

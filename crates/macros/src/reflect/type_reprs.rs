@@ -40,15 +40,22 @@ impl Host {
         }
     }
 
-    /// `tycon[targs]`, `tycon` for no `targs`.
-    pub fn applied_to(&mut self, tycon: TypeId, targs: Vec<TypeId>) -> TypeId {
-        match targs.is_empty() {
-            true => tycon,
-            false => {
-                let t = self.u.intern_applied(tycon, &targs);
-                self.u.beta_reduced(t)
-            }
+    /// Applies `tycon` to `targs`, none giving `tycon`: a polymorphic type gives its result for
+    /// them (dotty's `TypeApplications.appliedTo`), refused for another number of arguments.
+    pub fn applied_to(&mut self, tycon: TypeId, targs: Vec<TypeId>) -> Fallible<TypeId> {
+        if targs.is_empty() {
+            return Ok(tycon);
         }
+        if let Some(poly) = self.u.poly(tycon) {
+            let (binder, names, result) = (poly.binder, poly.names(), poly.result);
+            if names.len() != targs.len() {
+                return unsupported("appliedTo of a polymorphic type with another number of arguments");
+            }
+            let method = self.u.method_of_binder(binder);
+            return Ok(typer::instantiate_poly(&mut self.u, result, (binder, &names), &targs, method));
+        }
+        let t = self.u.intern_applied(tycon, &targs);
+        Ok(self.u.beta_reduced(t))
     }
 
     pub fn dealias(&mut self, t: TypeId) -> TypeId {

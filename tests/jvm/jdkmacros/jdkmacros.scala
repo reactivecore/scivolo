@@ -16,3 +16,5 @@ object Main:
     println(Macros.array[Double](2).toList)
     println(Macros.made(1))
     println(Macros.constructed[Either[Int, String]])
+    println(Macros.signature[lib.Two[Option[Int]]])
+    println(Macros.signature[java.time.DateTimeException])

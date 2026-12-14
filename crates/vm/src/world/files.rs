@@ -78,9 +78,14 @@ impl World {
         self.loaded.insert(name, None);
         let text = self.pool.str(name).to_owned();
         let overlay = super::overlay::file(&text);
-        let on_classpath = match overlay.is_some() && super::overlay::is_helper(&text) {
-            true => None,
-            false => self.classpath.find(&text),
+        let (on_classpath, overlay) = match overlay.is_some() && super::overlay::is_helper(&text) {
+            true if super::overlay::is_dotty_name(&text) => {
+                let own = self.classpath.find_in_roots(&text);
+                let overlay = overlay.filter(|_| own.is_none());
+                (own, overlay)
+            }
+            true => (None, overlay),
+            false => (self.classpath.find(&text), overlay),
         };
         let (found, overlaid) = match (on_classpath, overlay) {
             (Some(found), overlay) => (found, overlay),
@@ -108,11 +113,18 @@ impl World {
     /// Determines whether top-level `top`'s file is the library's, or the VM's own; true for a
     /// name not loaded.
     pub fn of_library(&self, top: GlobalId) -> bool {
-        let Global::Top(name) = *self.pool.global(top) else { return true };
-        match self.loaded.get(&name) {
-            Some(&Some(file)) => self.files[file as usize].library,
-            _ => true,
-        }
+        self.loaded_file(top).is_none_or(|f| f.library)
+    }
+
+    /// Determines whether top-level `top`'s file is loaded and the library's, or the VM's own.
+    pub fn is_loaded_library(&self, top: GlobalId) -> bool {
+        self.loaded_file(top).is_some_and(|f| f.library)
+    }
+
+    /// The file of top-level `top`, if it is loaded.
+    fn loaded_file(&self, top: GlobalId) -> Option<&File> {
+        let Global::Top(name) = *self.pool.global(top) else { return None };
+        self.loaded.get(&name).copied().flatten().map(|file| &self.files[file as usize])
     }
 
     /// Adds file `found` as the file of top-level name `name` (`text`), indexing its definitions

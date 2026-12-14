@@ -35,6 +35,11 @@ fn printed(dir: &Path, main: &str) -> Option<String> {
 /// Checks that a call of macro `impl_`, whose body is `body`, is refused naming
 /// `java.time.Duration`.
 fn refuses_duration(name: &str, body: &str) {
+    refuses(name, body, "java.time.Duration, which Scala Native's javalib lacks");
+}
+
+/// Checks that a call of macro `impl_`, whose body is `body`, is refused as `refusal`.
+fn refuses(name: &str, body: &str, refusal: &str) {
     let lib = format!(
         "package lib\nimport java.time.Duration\nimport scala.quoted.*\nobject M:\n  \
          inline def run: Long = ${{ impl }}\n  def impl(using Quotes): Expr[Long] = Expr({body})\n"
@@ -46,7 +51,6 @@ fn refuses_duration(name: &str, body: &str) {
     let out = lib_dir.join("out");
     let (dir, compiled) = compile(name, &[("U.scala", code)], &["--cp", &out.to_string_lossy()]);
     let stderr = String::from_utf8_lossy(&compiled.stderr);
-    let refusal = "java.time.Duration, which Scala Native's javalib lacks";
     assert!(!compiled.status.success() && stderr.contains(refusal), "{stderr}");
     let _ = std::fs::remove_dir_all(&lib_dir);
     let _ = std::fs::remove_dir_all(&dir);
@@ -65,6 +69,14 @@ fn a_macro_catching_the_missing_jdk_class_is_refused() {
 #[test]
 fn a_macro_testing_for_a_jdk_class_javalib_lacks_is_refused() {
     refuses_duration("jdk-tested", "(List(1): Any) match { case _: Duration => 1L; case _ => 2L }");
+}
+
+/// The JDK's declarations give `Character` a `toTitleCase` javalib has no code of: dotty prints
+/// `A`, the missing method is refused, not caught as an error of the macro.
+#[test]
+fn a_macro_catching_a_missing_jdk_member_is_refused() {
+    let body = "try Character.toTitleCase('a').toLong catch case _: Throwable => -1L";
+    refuses("jdk-member", body, "a member of java.lang.Character that its library lacks");
 }
 
 /// Compiles a call of `retain.`call`.isSet` of tests/macros/lib/retaintrees.jar with `options`.

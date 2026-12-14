@@ -31,7 +31,8 @@ nor Java reflection, so the macro was refused (#500).
   `QuotesImpl.ctx` gives the overlay's context of exactly these members
   (`EnumeratumQuirk.scala`), which answer the option's value; `lower`'s `tasty_nir/enumeratum.rs`
   declares them where macro bodies are read. A macro using any other member of dotty's compiler
-  is refused as before. Off, these members are unresolved and the macro is refused.
+  is refused as before. Off, these members are unresolved and the macro is refused. A class of
+  such a name on the class path is used in place of the overlay's.
 
 ## Alternatives
 - Refuse izumi-reflect: zio's layers and services would not compile.

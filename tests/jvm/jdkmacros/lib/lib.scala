@@ -47,6 +47,20 @@ object Macros:
     val children = TypeRepr.of[T].typeSymbol.children
     Expr(children.map(c => result(c.typeRef.memberType(c.primaryConstructor))).mkString(" "))
 
+  inline def signature[T]: String = ${ signatureImpl[T] }
+  def signatureImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val t = TypeRepr.of[T]
+    val constructor = t.typeSymbol.primaryConstructor
+    def shown(signature: TypeRepr): String = signature match
+      case p: PolyType              => shown(p.appliedTo(t.typeArgs))
+      case MethodType(_, params, r) => params.map(_.show).mkString("(", ", ", ")") + shown(r)
+      case r                        => r.show
+    val ref = t.select(constructor)
+    val created = Select(New(TypeTree.of[T]), constructor).tpe
+    val signatures = List(t.memberType(constructor), ref.widen, ref.widenTermRefByName, created.widen)
+    Expr(signatures.map(shown).distinct.mkString(" "))
+
   inline def made[T](x: T): String = ${ madeImpl[T]('x) }
   def madeImpl[T: Type](x: Expr[T])(using Quotes): Expr[String] =
     import quotes.reflect.*
