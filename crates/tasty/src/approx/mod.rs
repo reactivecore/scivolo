@@ -101,7 +101,8 @@ pub fn and_or(u: &mut Universe, t: TypeId, parts: [Approx; 2], v: i8) -> Approx 
 /// positive variance unless `tycon` is higher-kinded and neither a type lambda nor an alias of one
 /// reduced with them (`Universe::wildcard_applied`), as `Lam[?]` of `type Lam[X] = Cell[List[X]]` to
 /// `Cell[List[?]]`, are distributed over variant parameters otherwise, and give
-/// `Nothing .. tycon[wildcards]` at an invariant one.
+/// `Nothing .. tycon[wildcards]` at an invariant one, `Nothing .. Any` if `tycon` is
+/// higher-kinded, a type lambda or an alias of one.
 pub fn applied(u: &mut Universe, tycon: Approx, args: &[Approx], variances: &[i8], v: i8) -> Approx {
     if let Approx::Range(lo, hi) = tycon {
         let lo = applied(u, Approx::Exact(lo), args, variances, v);
@@ -115,9 +116,9 @@ pub fn applied(u: &mut Universe, tycon: Approx, args: &[Approx], variances: &[i8
     }
     let wild_args: Vec<TypeId> = args.iter().map(|a| a.to_bounds(u)).collect();
     let lambda_sub = u.is_lambda_sub(tycon);
+    let lambda = u.dealias(tycon);
+    let reduces = u.lambda(lambda).is_some_and(|l| !matches!(u.ty(l.result), Type::Match { .. }));
     if v > 0 {
-        let lambda = u.dealias(tycon);
-        let reduces = u.lambda(lambda).is_some_and(|l| !matches!(u.ty(l.result), Type::Match { .. }));
         if reduces && let Some(reduced) = u.wildcard_applied(lambda, &wild_args) {
             return Approx::Exact(reduced);
         }
@@ -130,7 +131,7 @@ pub fn applied(u: &mut Universe, tycon: Approx, args: &[Approx], variances: &[i8
         let flip: Vec<bool> = (0..args.len()).map(|i| variance(i) < 0).collect();
         return derived(u, args, &flip, v, &mut |u, args| u.intern_applied(tycon, args));
     }
-    let hi = match lambda_sub || args.iter().any(|&a| is_range_of_bounds(u, a)) {
+    let hi = match lambda_sub || reduces || args.iter().any(|&a| is_range_of_bounds(u, a)) {
         true => ANY,
         false => u.intern_applied(tycon, &wild_args),
     };
