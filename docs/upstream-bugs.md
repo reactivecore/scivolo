@@ -1977,8 +1977,8 @@ the release binaries, run from the repository root:
     - **Expected**: `true`.
     - **Observed**: `false`.
 77. **`stackalloc` reads an unsigned size as a signed one** (Scala Native 0.5.13, Scala 3,
-    `NirGenExpr.getUnboxedSize`, which drops `ubyteToUSize` and widens with `SSizeCast`).
-    - A `UByte` of 200 becomes the size -56. Ours widens a `UByte` and a `UShort` as unsigned, a
+    `NirGenExpr.getUnboxedSize`, which drops `ubyteToUSize` and `unsignedOf` and widens with `SSizeCast`).
+    - A `UByte` of 200 becomes the size -56, also as `stackalloc[Byte](n.toUByte)`. Ours widens a `UByte` and a `UShort` as unsigned, a
       `UInt` as Scala Native does (case 3, #1013, `tests/aot/stackallocsizes`).
     - **Reproduce**: `scala-cli run --server=false --native --native-version 0.5.13 -S 3.9.0 bug.scala`
 
