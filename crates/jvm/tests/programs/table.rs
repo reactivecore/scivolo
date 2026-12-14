@@ -847,5 +847,10 @@ pub const PROGRAMS: &[Program] = &[
         "Main",
         "implicit members beside members of their name that are not implicit, abstract or overriding",
     ),
+    program(
+        "cyclicbounds",
+        "Main",
+        "objects extending a class applied to their companion class defined later",
+    ),
     program("annotatedsams", "Main", "closures of functional interfaces with annotated members are lambdas"),
 ];

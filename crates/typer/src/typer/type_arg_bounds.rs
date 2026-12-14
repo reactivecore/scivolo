@@ -5,7 +5,7 @@
 //! after typing.
 
 use super::{Typer, errors};
-use crate::tpd::TNodeId;
+use crate::tpd::{TNodeId, Tree};
 use rustc_hash::FxHashMap;
 use syntax::ast::{NodeId, Span};
 use syntax::diag::Message;
@@ -158,12 +158,25 @@ impl Typer<'_> {
         }
     }
 
-    /// Reports the errors recorded for type application `t`.
+    /// Reports the errors recorded for type application `t`, unless its arguments conform now that
+    /// all classes are completed.
     pub fn report_out_of_bounds(&mut self, t: TNodeId) {
         self.check_inferred_type_args(t);
-        for (at, msg) in self.out_of_bounds.pending.remove(&t).unwrap_or_default() {
+        let Some(errors) = self.out_of_bounds.pending.remove(&t) else { return };
+        if self.is_within_bounds(t) {
+            return;
+        }
+        for (at, msg) in errors {
             self.error_at(at, msg);
         }
+    }
+
+    /// Checks whether the arguments of type application `t` conform to their bounds.
+    fn is_within_bounds(&mut self, t: TNodeId) -> bool {
+        let Tree::TypeApply { fun, args } = *self.tpd.tree(t) else { return false };
+        let args: Vec<TypeId> = self.tpd.items(args).to_vec().into_iter().map(|a| self.tpd.tpe(a)).collect();
+        let mut outside = Vec::new();
+        self.instantiation(fun, &args, false, Some(&mut outside)).is_ok() && outside.is_empty()
     }
 
     /// Refuses each type application with errors recorded that the check after typing did not
