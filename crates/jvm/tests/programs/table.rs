@@ -831,4 +831,5 @@ pub const PROGRAMS: &[Program] = &[
     program("packagedefaults", "packagedefaults", "default arguments of package objects' implicits"),
     program("reorderedcases", "reorderedcases", "matches whose cases do not line up with the match type's"),
     program("taggedlambdas", "taggedlambdas", "lambda results of an alias applied to the parameter's type"),
+    program("classbodylambdas", "classbodylambdas", "local methods of classes in by-name arguments"),
 ];
