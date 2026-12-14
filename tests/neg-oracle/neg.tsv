@@ -1467,7 +1467,7 @@ leak-type.scala	passed
 leaks.scala	passed			
 literals.scala	passed			
 localReaches.scala	deferred	#45 capture checking		
-lucre-23441-min.scala	passed
+lucre-23441-min.scala	passed			
 machine-state-encoding-with-implicit-match.scala	passed			
 macro.scala	refused	the typer does not support Scala 2 macro implementation	typer	gap
 magic-canthrow.scala	refused	the typer does not support maximal number of successive inlines exceeded	typer	gap
