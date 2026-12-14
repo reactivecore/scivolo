@@ -36,6 +36,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 68 | dotty | not reported |
 | 69 | dotty | not reported |
 | 70 | dotty | not reported |
+| 73 | dotty | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1817,3 +1818,25 @@ the release binaries, run from the repository root:
     - The same lookup crashes the compiler (`Failure to disambiguate overloaded reference`) on
       `import scala.annotation.targetName; class C { @targetName("b") var y = 1; var b = "s" }`;
       expected: it compiles, as with `val`s.
+73. **A pattern of the self alias matches every value** (dotty 3.9.0 `PatternMatcher`).
+    - `patternPlan` gives a pattern that is a `This` tree the plan of a wildcard
+      (`case WildcardPattern() | This(_) => onSuccess`), and the typer makes the self alias a `This`.
+      Ours compares with `==` (case 3; `tests/jvm/selfaliaspatterns`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Box { self =>
+        def same(x: Any): Boolean = x match
+          case `self` => true
+          case _ => false
+      }
+
+      @main def bug(): Unit = println(Box().same("s"))
+      ```
+
+    - **Expected**: `false`, as the JVM and the VM print.
+    - **Observed**: `true`.
+    - dotty itself is compiled with the bug: in `nonDependentResultApprox` the case
+      ``TermParamRef(`thisLambdaType`, _)`` matches the parameters of every method, so the result of
+      `(x: T) => R { def m(y: T): (x.X, y.X) }` without `x` has `(T#X, T#X)`, not `(T#X, y.X)`. The
+      type decides overloads, so ours does the same (`tests/jvm/innerdependentresults`).

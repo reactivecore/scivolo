@@ -823,4 +823,15 @@ pub const PROGRAMS: &[Program] = &[
         "parents with a refined self type, its members by simple name, members of a structural path",
     ),
     program("valuevars", "valuevars.Main", "setters of value class variables store the underlying value"),
+    program(
+        "relaxedselectables",
+        "Test",
+        "classes with generic parameters conform to refinements of `Selectable.WithoutPreciseParameterTypes`",
+    ),
+    program(
+        "innerdependentresults",
+        "Test",
+        "a dependent function's result without its parameters keeps none of those of methods in it",
+    ),
+    program("selfaliaspatterns", "Test", "a pattern of the self alias matches only the object itself"),
 ];

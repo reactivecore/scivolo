@@ -59,6 +59,7 @@ fn expand_param(u: &mut Universe, t: TypeId, q: SymbolId, applied: TypeId, v: i8
     let info = u.info(q);
     let seen = u.as_seen_from(info, applied, class);
     let Some((lo, hi)) = u.bounds(seen) else { return Approx::Exact(t) };
+    let (lo, hi) = (applied_to_bounds(u, lo), applied_to_bounds(u, hi));
     let (b, variance) = (u.defn(), u.symbol(q).variance());
     if variance > 0 && u.class_symbol(lo) == Some(b.nothing) {
         return Approx::Exact(hi);
@@ -67,4 +68,14 @@ fn expand_param(u: &mut Universe, t: TypeId, q: SymbolId, applied: TypeId, v: i8
         return Approx::Exact(lo);
     }
     approx::range(u, Approx::Exact(lo), Approx::Exact(hi), v)
+}
+
+/// Applies bound `t` of a higher-kinded parameter to the bounds of its parameters, as the
+/// intersection with the bounds of a wildcard does: `[X] =>> List[X]` gives `List[?]` (dotty's
+/// `liftIfHK`); `t` if it is no type lambda.
+fn applied_to_bounds(u: &mut Universe, t: TypeId) -> TypeId {
+    let Some(args) = u.lambda(t).map(|l| l.params.iter().map(|&(_, b)| b).collect::<Vec<_>>()) else {
+        return t;
+    };
+    u.wildcard_applied(t, &args).unwrap_or(t)
 }

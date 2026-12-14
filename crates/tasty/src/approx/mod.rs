@@ -47,17 +47,31 @@ impl Approx {
     }
 }
 
-/// The types between `lo` and `hi` at variance `v`: the bound `v` chooses, or the range.
+/// The types between `lo` and `hi` at variance `v`: the bound `v` chooses, `Nothing & hi` for the
+/// lower bound `Nothing`, or the range.
 pub fn range(u: &mut Universe, lo: Approx, hi: Approx, v: i8) -> Approx {
     let (lo, hi) = (lo.lo(), hi.hi());
     if v > 0 {
         Approx::Exact(hi)
     } else if v < 0 && lo == NOTHING {
-        Approx::Exact(u.intern_type(Type::And(NOTHING, hi)))
+        Approx::Exact(nothing_and(u, hi))
     } else if v < 0 || lo == hi {
         Approx::Exact(lo)
     } else {
         Approx::Range(lo, hi)
+    }
+}
+
+/// Builds `Nothing & hi`, for a type constructor `hi` under its parameters, as
+/// `[X] =>> Nothing & List[X]` for `List`.
+fn nothing_and(u: &mut Universe, hi: TypeId) -> TypeId {
+    let expanded = u.eta_expanded(hi);
+    match *u.ty(expanded) {
+        Type::Lambda { binder, params, result } => {
+            let result = u.intern_type(Type::And(NOTHING, result));
+            u.intern_type(Type::Lambda { binder, params, result })
+        }
+        _ => u.intern_type(Type::And(NOTHING, hi)),
     }
 }
 
@@ -117,7 +131,8 @@ pub fn applied(u: &mut Universe, tycon: Approx, args: &[Approx], variances: &[i8
     let wild_args: Vec<TypeId> = args.iter().map(|a| a.to_bounds(u)).collect();
     let lambda_sub = u.is_lambda_sub(tycon);
     let lambda = u.dealias(tycon);
-    let reduces = u.lambda(lambda).is_some_and(|l| !matches!(u.ty(l.result), Type::Match { .. }));
+    let result = u.lambda(lambda).map(|l| l.result);
+    let reduces = result.is_some_and(|r| !matches!(u.ty(r), Type::Match { .. }));
     if v > 0 {
         if reduces && let Some(reduced) = u.wildcard_applied(lambda, &wild_args) {
             return Approx::Exact(reduced);
@@ -131,7 +146,7 @@ pub fn applied(u: &mut Universe, tycon: Approx, args: &[Approx], variances: &[i8
         let flip: Vec<bool> = (0..args.len()).map(|i| variance(i) < 0).collect();
         return derived(u, args, &flip, v, &mut |u, args| u.intern_applied(tycon, args));
     }
-    let hi = match lambda_sub || reduces || args.iter().any(|&a| is_range_of_bounds(u, a)) {
+    let hi = match lambda_sub || result.is_some() || args.iter().any(|&a| is_range_of_bounds(u, a)) {
         true => ANY,
         false => u.intern_applied(tycon, &wild_args),
     };
