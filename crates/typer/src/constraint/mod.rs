@@ -73,6 +73,8 @@ pub struct Constraint {
     /// The symbols that count as defined where another symbol was (dotty's `nestingLevel` of an
     /// outer context).
     defined_at: rustc_hash::FxHashMap<SymbolId, SymbolId>,
+    /// The nesting of the scope each lifted value was made in.
+    lifted: rustc_hash::FxHashMap<SymbolId, u32>,
 }
 
 /// How many satisfiability checks may be in progress at once; deeper ones fail.

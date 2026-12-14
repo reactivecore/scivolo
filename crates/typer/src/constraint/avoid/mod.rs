@@ -95,7 +95,7 @@ impl Constraint {
             {
                 self.avoided(u, upper, at, v)
             }
-            Type::Sym(Some(pre), s) if !self.is_local_since(u, s, at.born) => match u.symbol(s).kind {
+            Type::Sym(Some(pre), s) if !self.is_local_since(u, s, at) => match u.symbol(s).kind {
                 Kind::Class if v > 0 => {
                     let widened = u.widen(pre);
                     let selected = u.intern_type(Type::Sym(Some(widened), s));
