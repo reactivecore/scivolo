@@ -24,6 +24,7 @@ pub const ALONE: &[&str] = &[
     "matchresults",
     "objects",
     "privateobjects",
+    "repeatedtrees",
     "singletonbounds",
     "superaccessors",
     "superargclasses",
@@ -853,6 +854,7 @@ pub const PROGRAMS: &[Program] = &[
         "objects extending a class applied to their companion class defined later",
     ),
     program("annotatedsams", "Main", "closures of functional interfaces with annotated members are lambdas"),
+    program("repeatedtrees", "Main", "macros that use a tree with definitions twice, or in a quote's splice"),
     program(
         "constructortries",
         "Main",
