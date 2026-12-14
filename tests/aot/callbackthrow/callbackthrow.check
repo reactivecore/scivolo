@@ -1,0 +1,10 @@
+cleared: true
+throwing: true, caught true
+allocating: true, caught false
+nested: true, caught true
+overflowing: true, caught true
+caught: thrown into C
+after an exception through C: true, caught true
+signal 1
+end of main
+at exit: 1 1
