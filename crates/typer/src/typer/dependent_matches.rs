@@ -39,7 +39,7 @@ impl Typer<'_> {
 
     /// Whether the pattern of case `c` of a match in `ctx` on a value of type `selector`, typed on
     /// trial, has the type of the pattern of match type case `case`, as `_: (h *: t)` of
-    /// `case h *: t => …`; also if the pattern is tested by a given.
+    /// `case h *: t => …`; also if the pattern is tested by a given or is refused, as `_: S[n]`.
     fn has_case_pattern(&mut self, c: NodeId, case: TypeId, selector: TypeId, ctx: Ctx) -> bool {
         let Tree::CaseDef { pat, .. } = *self.ast.tree(c) else { return false };
         let (trial, before) = (Trial::start(self), self.constraint.attempt());
@@ -55,6 +55,7 @@ impl Typer<'_> {
             !matches!(t.tpd.tree(unbound), T::Typed { .. } | T::Ident { .. })
                 || t.dependent_case_body_pt(pat, case).is_some()
         });
+        let same = same || trial.refused(self);
         self.constraint.abandon(before);
         trial.rollback(self);
         same
