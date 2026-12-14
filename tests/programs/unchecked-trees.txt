@@ -47,6 +47,7 @@ hkoverrides #671
 implicitchoice #669 #673
 implicitthis #671
 implicitviews #671
+inheritedinline #673
 inheritedresult #670
 inlineimports #669
 inlining #669 #670

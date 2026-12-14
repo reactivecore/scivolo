@@ -46,7 +46,7 @@ impl Expansion<'_, '_> {
         body: TNodeId,
     ) -> Result<Vec<(SymbolId, SymbolId)>, Unsupported> {
         let cls = self.i.u.symbol(meth).owner.ok_or(self.err("inline method"))?;
-        let prefix = self.call_prefix(fun);
+        let prefix = self.call_prefix(fun).or_else(|| self.inheriting_this(fun, cls));
         let impure = prefix.is_some_and(|q| !self.i.pure().is_idempotent_expr(q));
         if self.i.u.is_static_owner(cls) {
             return self.bind_static_opaque_this((cls, meth), body, (prefix, impure));
