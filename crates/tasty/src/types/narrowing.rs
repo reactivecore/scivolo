@@ -65,7 +65,10 @@ impl Universe {
         };
         let n = self.params_of(p).len();
         n == self.params_of(q).len()
-            && (0..n).all(|i| self.is_same(self.params_of(p)[i].1, self.params_of(q)[i].1))
+            && (0..n).all(|i| {
+                let (x, y) = self.repeated_elems_of_both(self.params_of(p)[i].1, self.params_of(q)[i].1);
+                self.is_same(x, y)
+            })
             && self.is_subtype(r, s)
     }
 

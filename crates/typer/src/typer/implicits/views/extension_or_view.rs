@@ -6,7 +6,7 @@
 use super::super::super::late_views::trial::CallTrial;
 use super::super::super::overloads::NO_APPLICABLE;
 use super::super::super::report::MISMATCH;
-use super::super::super::{Pt, Typer, trial::Trial};
+use super::super::super::{Pt, Typer, state::TyperMark};
 use super::Goal;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
@@ -46,14 +46,15 @@ impl Typer<'_> {
             Pt::Fun(proto) => Some((CallTrial::start_keeping_args(self, proto), proto)),
             _ => None,
         };
-        let (reports, attempt, dictionary) =
-            (Trial::start(self), self.constraint.attempt(), self.history.snapshot());
+        let before = TyperMark::trial(self);
         let call = self.extension_select(id, qual, name, pt, ctx);
+        let reports = &before.reports;
         let overloaded = reports.recorded_as(self, NO_APPLICABLE);
         let mismatched =
             reports.recorded_as(self, MISMATCH) || reports.first_error_is(self, ErrorMessageId::TypeMismatch);
         let applied = trial.is_some();
         if !(overloaded || mismatched) || !(applied || matches!(pt, Pt::Type(_))) {
+            before.commit();
             if let Some((trial, proto)) = trial {
                 trial.succeed(self, proto);
             }
@@ -62,26 +63,13 @@ impl Typer<'_> {
 
         match trial {
             Some((trial, proto)) => trial.undo(self, proto),
-            None => {
-                reports.rollback(self);
-                self.constraint.abandon(attempt);
-                self.history.restore(dictionary);
-            }
+            None => before.abandon(self),
         }
         let text = self.text(name.name).to_owned();
         if applied && !overloaded && !self.extensions_reject(qual, &text, pt, ctx) {
             return self.extension_select(id, qual, name, pt, ctx);
         }
-        let (viewing, attempt, dictionary) =
-            (Trial::start(self), self.constraint.attempt(), self.history.snapshot());
-        match self.view_select(id, qual, name, pt, ctx) {
-            Ok(Some(viewed)) if !viewing.failed(self) => viewed,
-            _ => {
-                viewing.rollback(self);
-                self.constraint.abandon(attempt);
-                self.history.restore(dictionary);
-                self.extension_select(id, qual, name, pt, ctx)
-            }
-        }
+        let viewed = self.tried(|t| t.view_select(id, qual, name, pt, ctx).ok().flatten());
+        viewed.unwrap_or_else(|| self.extension_select(id, qual, name, pt, ctx))
     }
 }

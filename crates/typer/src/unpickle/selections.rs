@@ -13,7 +13,8 @@ use tasty::tags::*;
 use tasty::{Kind, NodeId, SymbolId, Type, TypeId};
 
 impl Unpickler<'_> {
-    /// `IDENT`: an identifier of the type the tree states; a wildcard, also `_*` of a sequence
+    /// `IDENT`: an identifier of the type the tree states, without a symbol if that is not a
+    /// reference, as of `n` in `@ann(n)` mapped to `1`; a wildcard, also `_*` of a sequence
     /// pattern, without a symbol of its own.
     pub fn ident(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         let tpe = self.ty(self.kids(id)[0]);
@@ -26,8 +27,11 @@ impl Unpickler<'_> {
             };
             return Ok(self.bare(T::Ident { name }, Some(tpe), sym));
         }
-        let sym = self.symbol_of(tpe).ok_or("identifier of an unknown symbol read from TASTy")?;
-        Ok(self.bare(T::Ident { name }, Some(tpe), Some(sym)))
+        let sym = self.symbol_of(tpe);
+        if sym.is_none() && matches!(self.u.ty(tpe), Type::TermRef(..)) {
+            return Err("identifier of an unknown symbol read from TASTy");
+        }
+        Ok(self.bare(T::Ident { name }, Some(tpe), sym))
     }
 
     /// `SELECT`, `SELECTtpt`: the member of the qualifier's type of the name and signature; the

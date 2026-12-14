@@ -81,7 +81,7 @@ impl Typer<'_> {
                 let widened = match bind {
                     true => super::deskolemize::skolems_widened(self.u, info),
                     false if self.constraint.is_lifted(s) => {
-                        super::deskolemize::deskolemized(self.u, info, 1)
+                        Some(super::deskolemize::deskolemized(self.u, info))
                     }
                     false => None,
                 };

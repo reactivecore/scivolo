@@ -18,8 +18,9 @@ impl Universe {
         self.map_type(t, &mut |_, x| this.contains(&x).then_some(by))
     }
 
-    /// The info a refinement of `prefix`'s widened type gives type member `name`, a member
-    /// that need not have a symbol: its bounds or alias.
+    /// Determines the info refinements of `prefix`'s widened type give type member `name`, a member
+    /// that need not have a symbol: its alias, or the bounds of all of them met, as `A & B` for
+    /// `{ type T <: A } { type T <: B }` (dotty's `goRefined`).
     pub fn refinement_named(&mut self, prefix: TypeId, name: NameId) -> Option<TypeId> {
         self.remembered_refinement(prefix, (name, true), |u| {
             u.type_refinement_in(prefix, name, &mut Vec::new())
@@ -36,13 +37,19 @@ impl Universe {
     ) -> Option<TypeId> {
         let mut t = self.widen(prefix);
         let mut recs = Vec::new();
+        let mut outer: Option<TypeId> = None;
         for _ in 0..MAX_STEPS {
             let tpe = *self.ty(t);
             match tpe {
-                Type::Refined(_, n, info)
+                Type::Refined(p, n, info)
                     if n == name && matches!(self.ty(info), Type::Alias(_) | Type::Bounds(..)) =>
                 {
-                    return Some(self.rec_this_replaced(info, &recs, prefix));
+                    let info = self.rec_this_replaced(info, &recs, prefix);
+                    let met = outer.map_or(info, |o| self.type_bounds_and(info, o));
+                    if matches!(self.ty(met), Type::Alias(_)) {
+                        return Some(met);
+                    }
+                    (outer, t) = (Some(met), p);
                 }
                 Type::Rec(b, p) => {
                     recs.push(b);
@@ -52,17 +59,24 @@ impl Universe {
                 Type::And(a, b) => {
                     let a = self.type_refinement_in(a, name, bounded);
                     let b = self.type_refinement_in(b, name, bounded);
-                    let (Some(a), Some(b)) = (a, b) else { return a.or(b) };
-                    return Some(self.type_bounds_and(a, b));
+                    let met = match (a, b) {
+                        (Some(a), Some(b)) => Some(self.type_bounds_and(a, b)),
+                        _ => a.or(b),
+                    };
+                    return match (met, outer) {
+                        (Some(met), Some(o)) => Some(self.type_bounds_and(met, o)),
+                        _ => met.or(outer),
+                    };
                 }
-                _ if bounded.contains(&t) => return None,
+                _ if bounded.contains(&t) => return outer,
                 _ => {
                     bounded.push(t);
-                    t = self.upper_step(t)?;
+                    let Some(upper) = self.upper_step(t) else { return outer };
+                    t = upper;
                 }
             }
         }
-        None
+        outer
     }
 
     /// Finds what `t` stands for or is bounded by: an alias's right-hand side, the upper bound of

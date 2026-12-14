@@ -161,8 +161,7 @@ impl TreePickler<'_> {
     /// A reference to parameter `i` of the method or type lambda `binder`, outside the type of
     /// a method of a file the parameter's definition.
     fn param(&mut self, binder: Binder, i: u32) -> Result<(), Refusal> {
-        let defined = self.method_binders.get(&binder).and_then(|ps| ps.get(i as usize)).copied();
-        if let Some(s) = defined.filter(|_| self.file.is_some() && !self.open.contains(&binder)) {
+        if let Some(s) = self.defined_param(binder, i) {
             return self.direct_ref(s);
         }
         let at = *self.binders.get(&binder).ok_or("a parameter reference outside its binder")?;

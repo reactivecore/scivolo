@@ -9,7 +9,7 @@ use crate::types::{Type, TypeId};
 use crate::{Kind, SymbolId};
 
 /// The full name of the marker trait of `Selectable`s that dispatch without parameter types.
-const WITHOUT_PRECISE_PARAMETER_TYPES: &str = "scala.Selectable.WithoutPreciseParameterTypes";
+const WITHOUT_PRECISE_PARAMETER_TYPES: &str = "scala.Selectable$.WithoutPreciseParameterTypes";
 
 impl Cmp<'_> {
     /// Determines how info `have` of member `m` compares with refinement info `want`: `=> T` for a
@@ -67,11 +67,15 @@ impl Cmp<'_> {
         }
     }
 
-    /// The class under the refinements of `t` (dotty's `underlyingClassRef(refinementOK = true)`).
+    /// The class under the refinements of `t`, also those an alias stands for (dotty's
+    /// `underlyingClassRef(refinementOK = true)`).
     fn refined_class(&mut self, mut t: TypeId) -> Option<SymbolId> {
-        while let Type::Refined(inner, ..) | Type::Rec(_, inner) | Type::Annotated(inner, _) = *self.u.ty(t) {
-            t = inner;
+        loop {
+            t = self.u.dealias(t);
+            match *self.u.ty(t) {
+                Type::Refined(inner, ..) | Type::Rec(_, inner) | Type::Annotated(inner, _) => t = inner,
+                _ => return self.u.class_symbol(t),
+            }
         }
-        self.u.class_symbol(t)
     }
 }

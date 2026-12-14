@@ -391,7 +391,7 @@ i11226a.scala	refused	the typer does not support member of a self type seen from
 i11253.scala	refused	the typer does not support enum extending java.lang.Enum of another type or with type parameters	typer	gap
 i11299.scala	passed			
 i11350.scala	refused	the typer does not support parameter type left open by the expected type	typer	gap
-i11419.scala	refused	the typer does not support sequence argument	typer	gap
+i11419.scala	passed			
 i11430.scala	refused	the typer does not support package used as a value	typer	gap
 i11437.scala	passed			
 i1145.scala	refused	the typer does not support ambiguous reference	typer	gap
@@ -724,7 +724,7 @@ i18302d.scala	passed
 i18302e.scala	passed			
 i18302f.scala	passed			
 i18302i.scala	passed			
-i18302j.scala	refused	the typer does not support structural refinement with a by-name parameter	typer	gap
+i18302j.scala	passed			
 i18340.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 i18408a.scala	passed			
 i18408b.scala	passed			
@@ -989,7 +989,7 @@ i280.scala	passed
 i2808.scala	passed			
 i2871.scala	refused	the typer does not support structural selection without reflectiveSelectable	typer	gap
 i2887a.scala	refused	the typer does not support dependent parameter	typer	gap
-i2887b.scala	refused	the typer does not support wrong number of type arguments	typer	gap
+i2887b.scala	refused	the typer does not support recursive match type reduction	typer	gap
 i2887c.scala	refused	the typer does not support dependent parameter	typer	gap
 i2901.scala	passed			
 i2928.scala	passed			
@@ -1037,7 +1037,7 @@ i3901.scala	refused	the typer does not support singleton type of an unstable ref
 i3930.scala	refused	the typer does not support overloaded reference with type arguments	typer	gap
 i3935.scala	passed			
 i3964.scala	passed			
-i3976.scala	errors elsewhere	i3976.scala:23 Found type does not conform to the required type		
+i3976.scala	errors elsewhere	i3976.scala:47 Found:    (Test3.Hoge.B : Test3.Hoge[[X] =>> [Y] =>> String])		
 i3989.scala	passed			
 i3989a.scala	passed			
 i3989b.scala	passed			
@@ -1333,7 +1333,7 @@ i9014.scala	passed
 i9023.scala	passed			
 i9044.scala	passed			
 i9051.scala	passed			
-i9061.scala	refused	the typer does not support wrong number of type arguments	typer	gap
+i9061.scala	passed			
 i9100.scala	refused	the typer does not support Scala 2 macro implementation	typer	gap
 i9109.scala	passed			
 i9115	passed			
@@ -1346,7 +1346,7 @@ i9295a.scala	passed
 i9295b.scala	passed			
 i9295c.scala	passed			
 i9295d.scala	passed			
-i9298.scala	refused	the typer does not support sequence argument	typer	gap
+i9298.scala	passed			
 i9299.scala	missing errors	i9299.scala:1		
 i9299a.scala	passed			
 i9308.scala	passed			
@@ -1376,7 +1376,7 @@ i9562.scala	passed
 i9568.scala	refused	the typer does not support type variable instantiated to a type containing it	typer	gap
 i9735.scala	refused	the typer does not support opaque alias outside its bounds	typer	gap
 i974.scala	passed			
-i9749.scala	refused	the typer does not support sequence argument	typer	gap
+i9749.scala	passed			
 i9790.scala	passed			
 i9803.scala	refused	the typer does not support ambiguous reference	typer	gap
 i9886.scala	passed			

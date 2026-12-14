@@ -9,15 +9,6 @@ use syntax::ast::{NodeId, Span, TName, Tree};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// Whether identifier `qual`'s type has a structural refinement `setter`.
-    fn structural_setter(&mut self, qual: NodeId, setter: &str, ctx: Ctx) -> bool {
-        let q = self.typed(qual, Pt::Any, ctx);
-        let pre = self.tpd.tpe(q);
-        let pre = self.u.widen(pre);
-        let setter = self.u.intern_name(setter);
-        self.u.term_refinement_named(pre, setter).is_some()
-    }
-
     /// `q.x_=` for typed assignment target `lhs`, `q.x` of tree `lhs_tree` with its implicit
     /// arguments, if `q` has a member `x_=`; `x_=` for a member `x` of an enclosing class, not a
     /// Java field (the setter case of dotty's `typedAssign`).
@@ -91,6 +82,7 @@ impl Typer<'_> {
         let outer = self.dynamic.lhs.replace(lhs);
         let lhs = self.typed(lhs, Pt::Any, ctx.with_mode(ctx.mode.with(Mode::ASSIGNMENT_LHS)));
         self.dynamic.lhs = outer;
+        let structural = self.dynamic.lhs_qual.take();
         if self.is_pending_dynamic(lhs) {
             return self.typed_dynamic_assign(lhs, rhs, pt, ctx);
         }
@@ -104,15 +96,7 @@ impl Typer<'_> {
             if let Some(call) = self.extension_setter_call(id, (lhs, lhs_tree), rhs, ctx) {
                 return call;
             }
-            if let Tree::Select { qualifier, name } = *self.ast.tree(lhs_tree)
-                && matches!(self.ast.tree(qualifier), Tree::Ident { .. })
-                && !self.is_error(lhs)
-                && self.structural_setter(qualifier, &format!("{}_=", self.text(name.name)), ctx)
-            {
-                let setter = format!("{}_=", self.text(name.name));
-                let name = TName { name: self.name(&setter), is_type: false };
-                let select = self.ast.node(Tree::Select { qualifier, name });
-                self.ast.with_span(select, self.ast.span(lhs_tree));
+            if let Some(select) = self.refined_setter(lhs, lhs_tree, structural) {
                 let args = self.ast.list(&[rhs]);
                 let call = self.ast.node(Tree::Apply { fun: select, args });
                 self.ast.with_span(call, self.ast.span(id));

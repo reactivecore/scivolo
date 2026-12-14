@@ -36,6 +36,11 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 68 | dotty | not reported |
 | 69 | dotty | not reported |
 | 70 | dotty | not reported |
+| 71 | dotty | not reported |
+| 72 | dotty | not reported |
+| 73 | dotty | not reported |
+| 74 | dotty | not reported |
+| 75 | dotty | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1817,3 +1822,133 @@ the release binaries, run from the repository root:
     - The same lookup crashes the compiler (`Failure to disambiguate overloaded reference`) on
       `import scala.annotation.targetName; class C { @targetName("b") var y = 1; var b = "s" }`;
       expected: it compiles, as with `val`s.
+71. **A macro refuses an argument with a local case class of a primitive field** (dotty 3.9.0
+    `Splicer.checkEscapedVariables`, `SyntheticMembers.caseHashCodeBody`).
+    - `SyntheticMembers` puts its members before the class's own. The synthetic `hashCode` refers to
+      a field by `Ident(x)`, and the check knows `x` only after its definition. Ours takes members
+      of a class in scope as in scope, and reports the other escaped references (case 3, #925;
+      `local_case_classes_in_macro_arguments_keep_their_synthetic_members` in
+      `crates/jvm/tests/same_run_macros.rs`).
+    - **Reproduce**: `scala-cli compile --server=false -S 3.9.0 M.scala U.scala`
+
+      ```scala
+      // M.scala
+      package pt
+      import scala.quoted.*
+      object M:
+        inline def id[T](inline body: T): T = ${ idImpl('body) }
+        def idImpl[T: Type](body: Expr[T])(using Quotes): Expr[T] = body
+      ```
+
+      ```scala
+      // U.scala
+      object U:
+        def main(args: Array[String]): Unit =
+          println(pt.M.id { case class P(x: Int); P(1) == P(1) })
+      ```
+
+    - **Expected**: it compiles and prints `true`, as with `case class P(x: String)`, or with
+      `override def hashCode = x` in the class.
+    - **Observed**: `While expanding a macro, a reference to value x was used outside the scope
+      where it was defined`.
+72. **An annotation argument escapes the scope of what it refers to** (dotty 3.9.0
+    `Typer.escapingRefs`, `MethodType.toFunctionType`).
+    - `foreachPart` does not look into annotations, so a type that mentions a local value or a
+      parameter only in an annotation argument is not avoided, and the inferred type outside keeps
+      the reference. Ours gives the argument the type of the value, `@ann(_: Int)`, and leaves the
+      annotation off in a function type and where a lambda's parameter or local value leaves the
+      lambda (case 3, #933; `Escaping` in `tests/jvm/tastylib/mappedannotationlib/lib.scala`).
+    - **Reproduce**: `scala-cli compile --server=false -S 3.9.0 -d a A.scala`, then
+      `scala-cli compile --server=false -S 3.9.0 --jar a B.scala`
+
+      ```scala
+      // A.scala
+      class ann(n: Int) extends scala.annotation.StaticAnnotation
+      object A {
+        def id(x: Int): Int @ann(x) = x
+        val b = { val z = 1; id(z) }
+      }
+      ```
+
+      ```scala
+      // B.scala
+      object B { val c = A.b; def main(args: Array[String]): Unit = println(c) }
+      ```
+
+    - **Expected**: both compile, and `B` prints `1`.
+    - **Observed**: `B.scala` crashes the compiler: `assertion failed: unresolved symbols: value z
+      in object A`.
+    - A parameter of a method type escapes the same way, and the compiler crashes on the file
+      itself: `class ann(n: Int) extends scala.annotation.StaticAnnotation; object E { def m(a:
+      Int, b: Int @ann(a)): Int = a + b; val f = m }`; expected: it compiles; observed: `assertion
+      failed: orphan parameter reference: TermParamRef(a)`.
+73. **A pattern of the self alias matches every value** (dotty 3.9.0 `PatternMatcher`).
+    - `patternPlan` gives a pattern that is a `This` tree the plan of a wildcard
+      (`case WildcardPattern() | This(_) => onSuccess`), and the typer makes the self alias a `This`.
+      Ours compares with `==` (case 3; `tests/jvm/selfaliaspatterns`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Box { self =>
+        def same(x: Any): Boolean = x match
+          case `self` => true
+          case _ => false
+      }
+
+      @main def bug(): Unit = println(Box().same("s"))
+      ```
+
+    - **Expected**: `false`, as the JVM and the VM print.
+    - **Observed**: `true`.
+    - dotty itself is compiled with the bug: in `nonDependentResultApprox` the case
+      ``TermParamRef(`thisLambdaType`, _)`` matches the parameters of every method, so the result of
+      `(x: T) => R { def m(y: T): (x.X, y.X) }` without `x` has `(T#X, T#X)`, not `(T#X, y.X)`. The
+      type decides overloads, so ours does the same (`tests/jvm/innerdependentresults`).
+74. **Two higher-kinded type members of a refinement are taken for the same type** (dotty 3.9.0
+    `TypeComparer.isMatchingApply`).
+    - `isMatchingApply` compares the symbols and prefixes of the type constructors. A type member
+      only a refinement declares has no symbol, so `a.G[String]` conforms to `a.H[String]`. Ours
+      compares the names too (case 3, #935; `variances_of_refinement_type_members`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.reflect.Selectable.reflectiveSelectable
+
+      object bug {
+        type R = { type G[+X]; type H[+X]; val g: G[String] }
+        def other(a: R): a.H[String] = a.g
+        class P { type G[+X] = List[X]; type H[+X] = Option[X]; val g: List[String] = List("p") }
+        def main(args: Array[String]): Unit = {
+          val p = new P
+          val o: Option[String] = other(p)
+          println(o.get)
+        }
+      }
+      ```
+
+    - **Expected**: a type error at `a.g`.
+    - **Observed**: compiles and throws `ClassCastException: class
+      scala.collection.immutable.$colon$colon cannot be cast to class scala.Option`.
+75. **A member whose type has an annotation argument with a class cannot be used from its TASTy**
+    (dotty 3.9.0; the method at fault is not traced).
+    - dotty reports a cycle while it computes the member's signature. Ours leaves the annotation off
+      in a type inferred from the member's (case 3, #933).
+    - **Reproduce**: `scala-cli compile --server=false -S 3.9.0 -d a A.scala`, then
+      `scala-cli compile --server=false -S 3.9.0 --jar a B.scala`
+
+      ```scala
+      // A.scala
+      class ann(n: Any) extends scala.annotation.StaticAnnotation
+      object A {
+        def id(k: Int): Int @ann(new Object { val x = k }) = k
+        val a = id(3)
+      }
+      ```
+
+      ```scala
+      // B.scala
+      object B { def main(args: Array[String]): Unit = println(A.a) }
+      ```
+
+    - **Expected**: both compile, and `B` prints `3`, as when dotty compiles both files in one run.
+    - **Observed**: `Cyclic reference involving val a` at `B.scala:1`.

@@ -3,7 +3,7 @@
 //! Dependent function type trees `(x: A) => B` (dotty's `typedDependent`) and the dependent
 //! function types of closures.
 
-use super::{Refusal, Typer};
+use super::Typer;
 use crate::ctx::{Ctx, Level};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
@@ -63,9 +63,7 @@ impl Typer<'_> {
         }
         let result = self.tpd.tpe(result_tree);
         let binder = self.syms.fresh_binder();
-        let Some(tpe) = self.dependent_function_of((class, contextual), &syms, binder, result) else {
-            return self.unsupported(id, "dependent function type whose result cannot be approximated");
-        };
+        let tpe = self.dependent_function_of((class, contextual), &syms, binder, result);
         let Type::Refined(core, _, info) = *self.u.ty(tpe) else { unreachable!("a refined type") };
         self.u.set_info(owner, info);
         let span = self.ast.span(id);
@@ -85,15 +83,14 @@ impl Typer<'_> {
     }
 
     /// The dependent function type of a closure of parameters `params` whose result type is the
-    /// first of `checked`, if it or one of the others widened refers to them; `Err` if it cannot be
-    /// approximated.
+    /// first of `checked`, if it or one of the others widened refers to them.
     pub fn closure_dependent_type(
         &mut self,
         function: (TypeId, bool),
         params: &[SymbolId],
         binder: Binder,
         checked: &[TypeId],
-    ) -> Result<Option<TypeId>, Refusal> {
+    ) -> Option<TypeId> {
         let mut dependent = false;
         for (i, &t) in checked.iter().enumerate() {
             let t = self.zonk(t);
@@ -103,12 +100,6 @@ impl Typer<'_> {
                 None
             });
         }
-        match dependent {
-            true => self
-                .dependent_function_of(function, params, binder, checked[0])
-                .map(Some)
-                .ok_or(Refusal::gap("dependent function type")),
-            false => Ok(None),
-        }
+        dependent.then(|| self.dependent_function_of(function, params, binder, checked[0]))
     }
 }

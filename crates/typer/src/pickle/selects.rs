@@ -12,7 +12,7 @@ use names::{name_kinds, nme};
 use syntax::ast::TName;
 use tasty::tags::*;
 use tasty::write::Name;
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{Binder, SymbolId, Type, TypeId};
 
 impl TreePickler<'_> {
     /// The name of tree name `name`: a default getter's, else `sym`'s name if it is the symbol's,
@@ -25,6 +25,13 @@ impl TreePickler<'_> {
             Some(s) if self.u.symbol(s).name == text => referenced_name(self.u, self.names, s),
             _ => Name::utf8(text),
         }
+    }
+
+    /// Returns the definition that parameter `i` of `binder` refers to outside the type of a method
+    /// of a file.
+    pub fn defined_param(&self, binder: Binder, i: u32) -> Option<SymbolId> {
+        let defined = self.method_binders.get(&binder).and_then(|ps| ps.get(i as usize)).copied();
+        defined.filter(|_| self.file.is_some() && !self.open.contains(&binder))
     }
 
     /// Identifier `id`: a reference to a self as its class's `this`, a path as its type, else its
@@ -41,6 +48,12 @@ impl TreePickler<'_> {
         }
         if self.is_term_ref(tpe) && self.names.text(name.name) != nme::WILDCARD {
             return self.path_type(id, tpe);
+        }
+        if !name.is_type
+            && let Type::Param(binder, i) = *self.u.ty(tpe)
+            && self.defined_param(binder, i).is_some()
+        {
+            return self.ty(tpe, false);
         }
         self.byte(if name.is_type { IDENTtpt } else { IDENT });
         self.name(&self.tree_name(name, sym));

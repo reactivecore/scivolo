@@ -78,8 +78,8 @@ impl Universe {
             }
             _ => (t, Vec::new()),
         };
-        let tycon_type = *self.ty(tycon);
-        let (prefix, s) = match tycon_type {
+        let constructor = *self.ty(tycon);
+        let (prefix, s) = match constructor {
             Type::Sym(p, s) => (p, s),
             Type::TypeRef(..) if self.resolve_ref(tycon).is_none() => {
                 let upper = self.upper_step(t)?;

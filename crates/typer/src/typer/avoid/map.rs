@@ -60,7 +60,12 @@ impl Avoid<'_> {
             Type::ByName(x) => self.unary(t, tpe, x, v, Type::ByName),
             Type::Annotated(x, _) => {
                 let x = m(t, x, v)?;
-                Some(approx::annotated(t.u, tpe, x, v))
+                let refs = t.u.mapped_annotation_parts(tpe);
+                let refs: Option<Vec<_>> = refs.into_iter().map(|r| m(t, r, v)).collect();
+                Some(match refs {
+                    Some(refs) => t.u.approx_annotation(tpe, x, &refs, v),
+                    None => x,
+                })
             }
             Type::Flexible(x) => {
                 let x = m(t, x, v)?;

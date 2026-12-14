@@ -4,7 +4,7 @@
 //! Least upper bounds of ground types (dotty's `lub`, without `orDominator`: a union stays a
 //! union, soft unless asked otherwise).
 
-use super::hk::Connective;
+use super::connectives::Connective;
 use super::{Cmp, NoVars, TypeVars};
 use crate::tags::{INLINE, MUTABLE, STABLE};
 use crate::types::{Type, TypeId};

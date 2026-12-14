@@ -5,7 +5,7 @@ use super::{Kind, SymbolId, Universe};
 use crate::types::{Type, TypeId};
 
 /// JDK methods with varargs that javalib has: class, method, number of parameters.
-const VARARGS: [(&str, &str, usize); 23] = [
+const VARARGS: [(&str, &str, usize); 43] = [
     ("java.io.PrintStream", "format", 2),
     ("java.io.PrintStream", "printf", 2),
     ("java.io.PrintWriter", "format", 2),
@@ -20,6 +20,21 @@ const VARARGS: [(&str, &str, usize); 23] = [
     ("java.nio.channels.FileChannel", "open", 3),
     ("java.nio.file.Path", "of", 2),
     ("java.nio.file.Paths", "get", 2),
+    ("java.nio.file.Watchable", "register", 2),
+    ("java.nio.file.Watchable", "register", 3),
+    ("java.nio.file.spi.FileSystemProvider", "checkAccess", 2),
+    ("java.nio.file.spi.FileSystemProvider", "copy", 3),
+    ("java.nio.file.spi.FileSystemProvider", "createDirectory", 2),
+    ("java.nio.file.spi.FileSystemProvider", "createSymbolicLink", 3),
+    ("java.nio.file.spi.FileSystemProvider", "getFileAttributeView", 3),
+    ("java.nio.file.spi.FileSystemProvider", "move", 3),
+    ("java.nio.file.spi.FileSystemProvider", "newAsynchronousFileChannel", 4),
+    ("java.nio.file.spi.FileSystemProvider", "newByteChannel", 3),
+    ("java.nio.file.spi.FileSystemProvider", "newFileChannel", 3),
+    ("java.nio.file.spi.FileSystemProvider", "newInputStream", 2),
+    ("java.nio.file.spi.FileSystemProvider", "newOutputStream", 2),
+    ("java.nio.file.spi.FileSystemProvider", "readAttributes", 3),
+    ("java.nio.file.spi.FileSystemProvider", "setAttribute", 4),
     ("java.util.Arrays", "asList", 1),
     ("java.util.Collections", "addAll", 2),
     ("java.util.EnumSet", "of", 2),
@@ -27,7 +42,12 @@ const VARARGS: [(&str, &str, usize); 23] = [
     ("java.util.Map", "ofEntries", 1),
     ("java.util.Objects", "hash", 1),
     ("java.util.Set", "of", 1),
+    ("java.util.concurrent.CompletableFuture", "allOf", 1),
+    ("java.util.concurrent.CompletableFuture", "anyOf", 1),
+    ("java.util.concurrent.ForkJoinTask", "invokeAll", 1),
+    ("java.util.stream.DoubleStream", "of", 1),
     ("java.util.stream.IntStream", "of", 1),
+    ("java.util.stream.LongStream", "of", 1),
     ("java.util.stream.Stream", "of", 1),
 ];
 

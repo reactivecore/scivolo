@@ -294,16 +294,37 @@ object order:
 /// `String.join(",", list)` of a `java.util.List[String]`.
 #[test]
 fn javalib_methods_take_the_jdks_wildcards() {
+    prints_its_check_file("javalibwildcards");
+}
+
+/// Calls of JDK members whose declarations in javalib differ in more than wildcards or that
+/// javalib makes private, as `Stream.of(1, 2)`, `new ArrayList[CharSequence](strings)`,
+/// `TreeMap[String, String]()` and `Collections.max(dogs)`, and a function of `Object` passed to
+/// `Optional.of(1).map`.
+#[test]
+fn javalib_members_have_the_jdks_types() {
+    prints_its_check_file("jdkcalls");
+}
+
+/// `System.in`, `out` and `err`, methods in javalib, are fields that `System.setOut` replaces:
+/// `import System.out.println`, `System.out.type`.
+#[test]
+fn system_streams_are_stable_fields() {
+    prints_its_check_file("systemstreams");
+}
+
+/// Checks that program `name` of tests/jvm, run as a script, prints its check file.
+fn prints_its_check_file(name: &str) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     if !typer::dump::library_jars(&root.join("ref/libs"))[0].exists() && std::env::var_os("CI").is_none() {
         eprintln!("skipped: the library jars are not in ref/libs");
         return;
     }
-    let dir = scratch("wildcards");
-    let text = include_str!("../../../tests/jvm/javalibwildcards/javalibwildcards.scala");
-    std::fs::write(dir.join("wildcards.scala"), text).unwrap();
-    let r = scivolo(&dir, "wildcards.scala");
-    let expected = include_str!("../../../tests/jvm/javalibwildcards/javalibwildcards.check");
-    assert_eq!((r.stdout.as_str(), r.stderr.as_str()), (expected, ""));
+    let dir = scratch(name);
+    let (program, script) = (root.join("tests/jvm").join(name).join(name), format!("{name}.scala"));
+    std::fs::copy(program.with_extension("scala"), dir.join(&script)).unwrap();
+    let r = scivolo(&dir, &script);
+    let expected = std::fs::read_to_string(program.with_extension("check")).unwrap();
+    assert_eq!((r.stdout.as_str(), r.stderr.as_str()), (expected.as_str(), ""));
     std::fs::remove_dir_all(&dir).unwrap();
 }

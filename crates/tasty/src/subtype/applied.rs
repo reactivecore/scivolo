@@ -96,7 +96,9 @@ impl Cmp<'_> {
                             Some(instantiated) => (true, Some(instantiated)),
                             None => (false, None),
                         },
-                        (None, None) => (n1.same_unresolved(&n2), None),
+                        (None, None) => {
+                            (n1.same_unresolved(&n2) || self.same_refined_member(tycon1, tycon2), None)
+                        }
                         _ => (false, None),
                     }) else {
                         return false;
@@ -173,13 +175,10 @@ impl Cmp<'_> {
 
     /// The variances of the `n` type parameters of `tycon`, +1, -1 or 0; invariant where unknown.
     pub fn variances(&mut self, tycon: TypeId, n: usize) -> Vec<i8> {
-        match self.named(tycon).and_then(|n| n.sym) {
-            Some(s) => match self.u.variances(s) {
-                v if v.len() == n => v,
-                _ => vec![0; n],
-            },
-            None => vec![0; n],
-        }
+        let sym = self.named(tycon).and_then(|n| n.sym);
+        let own = sym.map(|s| self.u.variances(s)).unwrap_or_default();
+        let variances = self.u.with_refined_variances(tycon, own);
+        if variances.len() == n { variances } else { vec![0; n] }
     }
 
     /// `tycon[args]` for alias `tycon` of `alias`: a type lambda's body, `alias[args]` for an

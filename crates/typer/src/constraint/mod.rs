@@ -319,7 +319,7 @@ impl TypeVars for Constraint {
         if let Some(t) = e.instance {
             return self.satisfiable(u, t, hi);
         }
-        if u.var(hi) == Some(v) {
+        if u.var(hi) == Some(v) || self.is_above_java_object(u, v, hi) {
             return true;
         }
         let hi = lambda_params::avoid_lambda_params(u, hi, false).filter(|&t| self.kind_compatible(u, v, t));

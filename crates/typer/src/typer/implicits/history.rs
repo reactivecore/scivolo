@@ -151,12 +151,8 @@ impl ImplicitSearch {
         let mut below = self.by_name;
         for i in (0..t.history.open.len()).rev() {
             let Open { pt: tp, by_name: tp_by_name, view, .. } = t.history.open[i];
-            if !view && (below || tp_by_name) {
-                let before = t.constraint.attempt();
-                if t.types().conforms(tp, pt) {
-                    return linked(t, tp, at).map(Some);
-                }
-                t.constraint.abandon(before);
+            if !view && (below || tp_by_name) && t.types().conforms_or_undo(tp, pt) {
+                return linked(t, tp, at).map(Some);
             }
             below |= tp_by_name;
         }
