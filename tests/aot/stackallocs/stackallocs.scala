@@ -94,7 +94,9 @@ object stackallocs {
     sum
   }
 
-  /** Whether the process never took more than 300 MB of memory, less than each loop allocates. */
+  /** Whether the process never took more than 300 MB of memory, less than each loop allocates. The
+   *  collector's heap has to be limited (`GC_MAXIMUM_HEAP_SIZE`), as it also grows to collect less.
+   */
   def small: Boolean = {
     val usage = stackalloc[Long](32)
     Usage.getrusage(0, usage.asInstanceOf[Ptr[Byte]])

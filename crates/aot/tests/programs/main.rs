@@ -220,11 +220,13 @@ fn stackalloc_allocates_at_least_its_computed_size() {
     assert_eq!(run_bin(&bin, &[]), expected);
 }
 
+/// Runs the program with a heap of at most 200 MB, half of what each of its loops allocates.
 #[test]
 fn stackalloc_memory_is_scanned_and_released() {
     let (dir, bin) = build_sources("stackallocs");
     let expected = std::fs::read_to_string(dir.join("stackallocs.check")).expect("the .check file");
-    assert_eq!(run_bin(&bin, &[]), expected);
+    let out = output(Command::new(bin).env("GC_MAXIMUM_HEAP_SIZE", "209715200"), "run", timeout());
+    assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{}", String::from_utf8_lossy(&out.stderr));
 }
 
 #[test]
