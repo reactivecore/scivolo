@@ -43,6 +43,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 75 | dotty | not reported |
 | 76 | Scala Native | scala-native/scala-native#5699 |
 | 77 | Scala Native | not reported |
+| 78 | Scala Native | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1998,3 +1999,38 @@ the release binaries, run from the repository root:
 
     - **Expected**: at least `200`.
     - **Observed**: `0`, and the program does not end.
+78. **A loop reuses `stackalloc` memory that a `var` still points to** (Scala Native 0.5.13
+    `MergePostProcessor.TrackStackallocEscape`).
+    - The test whether the memory escapes an iteration does not follow a pointer through the block
+      that joins the branches of an `if`, so a conditional assignment does not count and the next
+      iteration gets the same memory. A list works, `node._2 = head; head = node`. Our executables
+      give each iteration new memory (case 3, #175).
+    - The same happens to a pointer kept in an array, an object, a closure, a captured `var` or other
+      `stackalloc` memory, and to one of the iteration before that is read after the loop: 23 lines
+      of `tests/aot/stackallocs` differ.
+    - Read from the source, not run: a pointer computed in a block after the allocating one is
+      missed too, as `shortestPath` builds the cycle backwards and the `dropWhile`/`takeWhile` walk
+      visits the allocating block and its predecessors.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --native --native-version 0.5.13 bug.scala`
+
+      ```scala
+      import scala.scalanative.unsafe.*
+
+      object Fresh {
+        def main(args: Array[String]): Unit = {
+          var first: Ptr[Int] = null
+          var i = 1
+          while (i <= 2) {
+            val p = stackalloc[Int]()
+            !p = i
+            if (first == null) first = p
+            i += 1
+          }
+          println(!first)
+        }
+      }
+      ```
+
+    - **Expected**: `1`, as our executables print: the memory is "available until the enclosing
+      method returns" (`docs/user/interop.md`).
+    - **Observed**: `2`.
