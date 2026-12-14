@@ -832,4 +832,5 @@ pub const PROGRAMS: &[Program] = &[
     program("reorderedcases", "reorderedcases", "matches whose cases do not line up with the match type's"),
     program("taggedlambdas", "taggedlambdas", "lambda results of an alias applied to the parameter's type"),
     program("classbodylambdas", "classbodylambdas", "local methods of classes in by-name arguments"),
+    program("liftedcaptures", "liftedcaptures", "default arguments of methods on captured wildcards"),
 ];

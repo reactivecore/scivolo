@@ -51,7 +51,8 @@ impl Typer<'_> {
 
     /// Makes the type of tree `id` fully defined, and the info of the symbol it defines if it is a
     /// bind or a signature polymorphic instance; a bind keeps the captures of wildcards, as
-    /// `case (e, n)` for a tuple whose first element is an `Endpoint[?, ?]` captured.
+    /// `case (e, n)` for a tuple whose first element is an `Endpoint[?, ?]` captured. A lifted value
+    /// whose type arguments were instantiated to captures after lifting gets its type without them.
     fn zonk_tree(&mut self, id: TNodeId) -> Result<(), Refusal> {
         if let Some(t) = self.tpd.get(id).tpe {
             self.fully_defined(t)?;
@@ -77,11 +78,17 @@ impl Typer<'_> {
                 self.u.set_info(s, info);
             }
             if super::deskolemize::has_skolem(self.u, info) {
-                if !bind {
-                    return Err(Refusal::gap("skolem in the type of a definition"));
-                }
-                if let Some(widened) = super::deskolemize::skolems_widened(self.u, info) {
-                    self.u.set_info(s, widened);
+                let widened = match bind {
+                    true => super::deskolemize::skolems_widened(self.u, info),
+                    false if self.constraint.is_lifted(s) => {
+                        super::deskolemize::deskolemized(self.u, info, 1)
+                    }
+                    false => None,
+                };
+                match widened {
+                    Some(widened) => self.u.set_info(s, widened),
+                    None if bind => {}
+                    None => return Err(Refusal::gap("skolem in the type of a definition")),
                 }
             }
         }

@@ -71,6 +71,27 @@ impl Constraint {
         self.lifted.insert(s, self.site.nesting);
     }
 
+    /// Whether `s` is a lifted value.
+    pub fn is_lifted(&self, s: SymbolId) -> bool {
+        self.lifted.contains_key(&s)
+    }
+
+    /// Finds the lifted values in `t` that an instance of `v` cannot refer to unless both its
+    /// bounds are `t` (dotty's `needsFix`): those of the scope `v` was made in and of scopes in it.
+    pub fn lifted_beyond(&self, u: &Universe, v: VarId, t: TypeId) -> Vec<SymbolId> {
+        let mut out = Vec::new();
+        let at = self.vars[v.0 as usize].at;
+        u.for_each_part(t, &mut |u, part| {
+            if let Type::Sym(_, s) = *u.ty(part)
+                && self.lifted.get(&s).is_some_and(|&nesting| nesting >= at.nesting)
+                && self.level(s).0 >= at.born.0
+            {
+                out.push(s);
+            }
+        });
+        out
+    }
+
     /// The symbol whose definition `s` counts as.
     fn level(&self, s: SymbolId) -> SymbolId {
         self.defined_at.get(&s).copied().unwrap_or(s)
@@ -156,35 +177,6 @@ impl Constraint {
             }
         }
         true
-    }
-
-    /// Records in `v`'s entry the oldest local symbol defined after `v` that `raw`, a lower bound
-    /// adding avoided, refers to with its singleton type widened: `x` of `x.A`, none of `y.type`
-    /// with `y: Int` (dotty adds such a bound again widened). The caller passes only a bound
-    /// that its avoided form does not absorb under untrusted bounds: `x.A >: Int | M <: Int & M`,
-    /// not `Raw[body.R]` avoided as `Raw[?]` (dotty's `lo | bound` in `addOneBound`).
-    pub fn note_avoided(&mut self, u: &Universe, v: VarId, raw: TypeId) {
-        let i = v.0 as usize;
-        let at = self.vars[i].at;
-        let mut oldest = self.vars[i].avoided;
-        u.for_each_part(raw, &mut |u, part| {
-            if let Type::Sym(_, s) = *u.ty(part)
-                && self.is_local_since(u, s, at)
-                && oldest.is_none_or(|o| s.0 < o.0)
-            {
-                oldest = Some(s);
-            }
-        });
-        if oldest != self.vars[i].avoided {
-            self.log.push((i, self.vars[i]));
-            self.vars[i].avoided = oldest;
-        }
-    }
-
-    /// Whether a lower bound of `v` referred to one of `syms` as the oldest local symbol it had
-    /// to avoid.
-    pub fn avoided_one_of(&self, v: VarId, syms: &[SymbolId]) -> bool {
-        self.vars[v.0 as usize].avoided.is_some_and(|s| syms.contains(&s))
     }
 
     /// Whether `s`, other than a type parameter, is defined since `at`, or its owner is, in a method
