@@ -216,9 +216,7 @@ crates/typer/src/typer/constructors.rs	fn-lines	typed_new
 crates/typer/src/typer/control.rs	pub-tuple	typed_if
 crates/typer/src/typer/default_args.rs	fn-lines	default_arg
 crates/typer/src/typer/defs.rs	fn-lines	typed_def_def
-crates/typer/src/typer/dependent_function_types.rs	fn-lines	projected
 crates/typer/src/typer/dependent_functions.rs	fn-lines	typed_dependent_function_type
-crates/typer/src/typer/deskolemize.rs	fn-lines	deskolemized
 crates/typer/src/typer/dispatch.rs	fn-lines	typed_unadapted
 crates/typer/src/typer/erased_function_types.rs	fn-lines	typed_erased_function_type
 crates/typer/src/typer/erased_function_types.rs	pub-tuple	erased_context_function

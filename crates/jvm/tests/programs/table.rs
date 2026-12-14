@@ -849,4 +849,15 @@ pub const PROGRAMS: &[Program] = &[
         "SelfStructuralSetters",
         "variables of a refined self type and of a selected structural value are assigned",
     ),
+    program(
+        "relaxedselectables",
+        "Test",
+        "classes with generic parameters conform to refinements of `Selectable.WithoutPreciseParameterTypes`",
+    ),
+    program(
+        "innerdependentresults",
+        "Test",
+        "a dependent function's result without its parameters keeps none of those of methods in it",
+    ),
+    program("selfaliaspatterns", "Test", "a pattern of the self alias matches only the object itself"),
 ];

@@ -147,10 +147,19 @@ fn applied(u: &mut Universe, t: TypeId, tycon: TypeId, args: TypeList, v: i8, m:
     }
 }
 
+/// Reduces application `t`: `Nothing` or `Any` applied stays alone, `(A & B)[C]` is
+/// `A[C] & B[C]`, a type lambda's is beta-reduced (dotty's `appliedTo`).
 fn reduced_application(u: &mut Universe, t: TypeId) -> TypeId {
-    let Some((tycon, _)) = u.applied(t) else { return t };
+    let Some((tycon, args)) = u.applied(t).map(|(tycon, args)| (tycon, args.to_vec())) else { return t };
     if tycon == NOTHING || tycon == ANY {
         return tycon;
+    }
+    if let Type::And(a, b) = *u.ty(tycon) {
+        let [a, b] = [a, b].map(|side| {
+            let applied = u.intern_applied(side, &args);
+            reduced_application(u, applied)
+        });
+        return u.intern_type(Type::And(a, b));
     }
     if u.lambda(tycon).is_some() { u.beta_reduced(t) } else { t }
 }

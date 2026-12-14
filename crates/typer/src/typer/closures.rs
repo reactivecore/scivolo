@@ -167,10 +167,7 @@ impl Typer<'_> {
         let sam = sam.filter(|(parent, (_, _, method))| !self.is_java_varargs_sam(*parent, *method));
         let binder = self.syms.fresh_binder();
         let dependent_tpe = match sam.is_none() && poly.is_none() {
-            true => match self.closure_dependent_type((class, contextual), &params_syms, binder, &checked) {
-                Ok(t) => t,
-                Err(what) => return self.unsupported(id, what),
-            },
+            true => self.closure_dependent_type((class, contextual), &params_syms, binder, &checked),
             false => None,
         };
         let info_result = self.u.map_with_capture_sets(result, &mut |u, part| match *u.ty(part) {

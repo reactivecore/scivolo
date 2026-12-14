@@ -3,15 +3,23 @@
 //! Type constructors: how many type parameters they take (dotty's `typeParams`) and as type
 //! lambdas (`etaExpand`).
 
-use super::Cmp;
 use super::refs::Meaning;
-use crate::FileId;
+use super::{Cmp, NoVars};
 use crate::types::{Binder, Type, TypeId};
+use crate::{FileId, Universe};
 
 /// The file of the binders of eta-expansions, numbered by their constructor.
 const ETA: u32 = u32::MAX - 2;
 /// How many upper bounds `hk_arity` follows.
 const MAX_BOUNDS: usize = 16;
+
+impl Universe {
+    /// Gives type constructor `t` as a type lambda applying it to its parameters, `t` itself if it
+    /// is a type lambda or takes none (dotty's `etaExpand`).
+    pub fn eta_expanded(&mut self, t: TypeId) -> TypeId {
+        Cmp::new(self, &mut NoVars).eta_expand(t).unwrap_or(t)
+    }
+}
 
 impl Cmp<'_> {
     /// How many type parameters type constructor `t` takes: a type lambda's, or those of a class

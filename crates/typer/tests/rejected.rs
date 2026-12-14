@@ -541,6 +541,39 @@ fn alias_applications_of_skolems_at_contravariant_and_invariant_positions() {
     check(&[], &[contravariant, invariant, class]);
 }
 
+/// A skolem in a method of a refinement of an inferred type, also one of a dependent function
+/// type's result, and type variables of a pattern bounded at invariant positions are
+/// approximated.
+#[test]
+fn skolems_and_pattern_variables_at_any_position_are_approximated() {
+    let skolem = "def mk[X](x: X): X = x
+        def fr(x: Any): reflect.Selectable { def m(y: x.type): Int } = ???
+        def r(i: Int) = fr(mk(i))";
+    let dependent = "trait T { type X; def x: X }
+        class R { def m(y: T): Any = y.x }
+        def g: (x: T) => R { def m(y: T): x.X | y.X } = ???
+        class I extends T { type X = Int; def x = 1 }
+        def f = { val r = g(I()); r.m(I()) }";
+    let pattern = "class Con[-T]
+        class Box[T]
+        class C[A <: Con[Box[B] & String], B]
+        class D[A <: Box[Box[B] | Int], B]
+        def f(x: Any) = x match
+          case _: C[a, b] => 1
+          case _: D[a, b] => 2
+          case _ => 3";
+    check(&[], &[skolem, dependent, pattern]);
+}
+
+/// A type variable that occurs as a method parameter of a refinement occurs contravariantly and is
+/// maximized.
+#[test]
+fn a_type_variable_in_a_refinement_is_instantiated_by_its_variance() {
+    let maximized = "def con[X](x: X): { def put(y: X): String } = ???
+        def f = { val r = con(1); val s: { def put(y: Any): String } = r; 1 }";
+    check(&[], &[maximized]);
+}
+
 #[test]
 fn local_class_vars_in_the_type_of_a_block() {
     check(
@@ -5207,7 +5240,8 @@ fn a_class_whose_parents_are_typed_may_derive_from_any_class_in_match_type_reduc
         (final_class, may_reduce),
         (in_trait, may_reduce),
     ];
-    check(&rejected, &[reducing]);
+    let bounded = "class P[T]\ntype R[U] <: String = U match\n  case Int => \"a\"\n  case _ => \"b\"\nclass Q[T] extends P[R[T]]\ntype M[U] = U match\n  case Q[t] => Int\n  case P[t] => String\ndef m: M[P[Int]] = \"reduced\"\ndef s: String = m\n";
+    check(&rejected, &[reducing, bounded]);
 }
 
 /// A refusal that stands for dotty's error and ends typing is reported as that error, at dotty's
@@ -5425,18 +5459,18 @@ def descending2[T](using asc: Ord { type Self = T }): Ord { type Self = T } = ne
 const DOUBTFUL_MISMATCH: &str = "unsupported adaptation dotty may make";
 
 /// Mismatches the typer cannot tell from its own failures are refused, not reported as dotty's
-/// error, from dotty's `tests/pos`: an intersection with `Nothing` (`i4906.scala`), an
-/// intersection of type variables (`i19999.scala`),
+/// error, from dotty's `tests/pos`: an intersection of type variables (`i19999.scala`),
 /// recursive refinements (`i9667.scala`). A ground match type in a type argument reduces as
-/// dotty's (`List[M[List[Int]]]` to `List[String]`).
+/// dotty's (`List[M[List[Int]]]` to `List[String]`), and the parameter of a dependent function's
+/// result conforms to its approximation (`i4906.scala`).
 #[test]
 fn doubtful_mismatches_are_refused() {
-    let programs = [
-        "object Test {
+    let dependent = "object Test {
   trait A
   trait TestConstructor2[D] { trait TestConstructor3[E] }
   val v4: (f: TestConstructor2[A]) => (g: f.TestConstructor3[A]) => Unit = {f => ???}
-}\n",
+}\n";
+    let programs = [
         "class InIntersection[I, A]
 def derived[A, R0]: InIntersection[A & R0, A] = new InIntersection[A & R0, A]
 var x: InIntersection[Int & String, Int] = derived\n",
@@ -5460,7 +5494,7 @@ def k[X](x: X): M[X] = ???
 def w = List(k(List(1)))
 val l: List[String] = w\n";
     let rejected: Vec<(&str, &str)> = programs.iter().map(|p| (*p, DOUBTFUL_MISMATCH)).collect();
-    check(&rejected, &[reduced]);
+    check(&rejected, &[reduced, dependent]);
 }
 
 /// A mismatch of two types that show the same, with no two type symbols of one name, is refused
