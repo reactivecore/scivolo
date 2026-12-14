@@ -96,14 +96,23 @@ impl Universe {
         match *self.ty(dealiased) {
             Type::And(a, b) => return self.value_class(a).or_else(|| self.value_class(b)),
             Type::Or(a, b, _) => {
-                return match (self.erase(a), self.erase(b)) {
-                    (_, Erased::Nothing) => self.value_class(a),
-                    (Erased::Nothing, _) => self.value_class(b),
+                return match (self.erases_to_nothing(a), self.erases_to_nothing(b)) {
+                    (_, true) => self.value_class(a),
+                    (true, _) => self.value_class(b),
                     _ => None,
                 };
             }
             _ => {}
         }
         self.class_symbol(dealiased).filter(|&c| self.underlying(c).is_some())
+    }
+
+    /// Whether `t` erases to `Nothing`, a union if both sides do.
+    fn erases_to_nothing(&mut self, t: TypeId) -> bool {
+        let dealiased = self.dealias(t);
+        match *self.ty(dealiased) {
+            Type::Or(a, b, _) => self.erases_to_nothing(a) && self.erases_to_nothing(b),
+            _ => self.erase(dealiased) == Erased::Nothing,
+        }
     }
 }
