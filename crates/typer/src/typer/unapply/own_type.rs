@@ -6,7 +6,7 @@ use super::super::Typer;
 use super::super::refusal::Refusal;
 use super::UnapplyPattern;
 use crate::tpd::TNodeId;
-use tasty::{TypeId, TypeVars};
+use tasty::TypeId;
 
 impl UnapplyPattern {
     /// Infers the type of the pattern whose extractor `unapp` takes `arg_type`: the scrutinee's
@@ -21,12 +21,10 @@ impl UnapplyPattern {
         unapp: TNodeId,
     ) -> Result<TypeId, Refusal> {
         let sel = self.sel;
-        let mark = t.constraint.mark();
-        if t.conforms(sel, arg_type) {
+        if t.conforms_or_undo(sel, arg_type) {
             t.fully_defined_as(arg_type, true)?;
             return Ok(if t.is_bottom_type(sel) { t.zonk(arg_type) } else { t.without_unchecked(sel) });
         }
-        t.constraint.rollback(mark);
 
         if t.gadt.cases == 0 {
             return Err(Refusal::gap("extractor pattern of another type than the selector's outside a case"));

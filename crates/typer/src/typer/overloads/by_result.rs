@@ -44,36 +44,35 @@ impl Resolution {
             return Some(true);
         }
         let follow = !t.is_context_function_type(pt);
-        let before = t.constraint.attempt();
-        let tpe = t.u.intern_type(Type::Sym(self.prefix, alt));
-        let mut info = t.method_info(tpe).unwrap_or(tpe);
-        if let Some((binder, result, names)) = t.u.poly(info).map(|p| (p.binder, p.result, p.names())) {
-            let vars: Vec<TypeId> = names.iter().map(|_| t.constraint.fresh(t.u)).collect();
-            info = t.instantiate_poly(result, binder, &names, &vars, Some(alt));
-        }
-
-        let fits = match t.u.method(info).map(|m| (m.binder, m.params.to_vec(), m.result)) {
-            Some((binder, params, result)) => {
-                let result = match refs {
-                    ParamRefs::Skolems => {
-                        let (names, formals): (Vec<NameId>, Vec<TypeId>) = params.into_iter().unzip();
-                        applied_result(t.u, result, (binder, &names), Some(alt), &formals)
-                    }
-                    ParamRefs::TypeVars => {
-                        let approx = t.result_type_approx(result, (binder, &params), Some(alt), Pt::Type(pt));
-                        approx.map_or(result, |(r, _)| r)
-                    }
-                };
-                match t.proto_normalized((result, Some(alt)), pt, follow, 8) {
-                    Some(value) if t.u.is_necessary_subtype_in(value, pt, &mut t.constraint) => Some(true),
-                    Some(value) => t.compatible(value, pt, views, ctx),
-                    None => None,
-                }
+        t.unconstrained(|t| {
+            let tpe = t.u.intern_type(Type::Sym(self.prefix, alt));
+            let mut info = t.method_info(tpe).unwrap_or(tpe);
+            if let Some((binder, result, names)) = t.u.poly(info).map(|p| (p.binder, p.result, p.names())) {
+                let vars: Vec<TypeId> = names.iter().map(|_| t.constraint.fresh(t.u)).collect();
+                info = t.instantiate_poly(result, binder, &names, &vars, Some(alt));
             }
-            None => Some(true),
-        };
-        t.constraint.abandon(before);
-        fits
+
+            let Some((binder, params, result)) =
+                t.u.method(info).map(|m| (m.binder, m.params.to_vec(), m.result))
+            else {
+                return Some(true);
+            };
+            let result = match refs {
+                ParamRefs::Skolems => {
+                    let (names, formals): (Vec<NameId>, Vec<TypeId>) = params.into_iter().unzip();
+                    applied_result(t.u, result, (binder, &names), Some(alt), &formals)
+                }
+                ParamRefs::TypeVars => {
+                    let approx = t.result_type_approx(result, (binder, &params), Some(alt), Pt::Type(pt));
+                    approx.map_or(result, |(r, _)| r)
+                }
+            };
+            let value = t.proto_normalized((result, Some(alt)), pt, follow, 8)?;
+            match t.u.is_necessary_subtype_in(value, pt, &mut t.constraint) {
+                true => Some(true),
+                false => t.compatible(value, pt, views, ctx),
+            }
+        })
     }
 
     /// Gives `chosen`, or if its result does not conform to the expected result type of

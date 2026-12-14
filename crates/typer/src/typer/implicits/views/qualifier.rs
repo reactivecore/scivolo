@@ -51,10 +51,9 @@ impl Typer<'_> {
         {
             return None;
         }
-        let (reported, uniques, counters) =
-            (self.diags.items.len(), self.syms.uniques.clone(), self.fresh.counters());
-        let ((fits, types), _, _) = self.forgetting_definitions(&args, |t| {
-            t.speculatively(|t| {
+        let names = self.name_mark();
+        let tried = self.forgetting_definitions(&args, |t| {
+            t.explored(|t| {
                 let (mut types, mut typed_args) = (Vec::new(), Vec::new());
                 for (i, &a) in args.iter().enumerate() {
                     let typed = kept_at(i).unwrap_or_else(|| t.typed(a, Pt::Any, arg_ctx));
@@ -82,13 +81,11 @@ impl Typer<'_> {
                 (fits, types)
             })
         });
-        let diagnosed = self.diags.items.len() > reported;
-        self.retract_diags(reported);
+        let (fits, types) = tried.result;
         if fits {
-            self.syms.uniques = uniques;
-            self.fresh.reset_counters(counters);
+            self.restore_names(names);
         }
-        if fits || diagnosed {
+        if fits || !tried.diags.is_empty() {
             return None;
         }
         if self.extension_visible(name, ctx) && !self.extensions_reject(qual, name, Pt::Any, ctx) {
@@ -120,20 +117,18 @@ impl Typer<'_> {
         let types = types.to_vec();
         let view_proto = self.applied_view_proto(proto, types.clone(), all_args);
         let goal = Goal::Applied(name, &view_proto);
-        let reported = self.diags.items.len();
-        let (applies, clean, _) = self.speculatively(|t| match t.viewed(qual, goal, ctx) {
+        let tried = self.explored(|t| match t.viewed(qual, goal, ctx) {
             Ok(Some(Viewed::Converted(q))) => Ok(Some(member_applies(t, q, name, &types, ctx))),
             Ok(None) => Ok(Some(false)),
             Err(what) if what == THROUGH_CONVERSION => Err(what),
             _ => Ok(None),
         });
-        self.retract_diags(reported);
-        let converted = match applies {
+        let converted = match tried.result {
             Err(what) => {
                 self.unsupported_at(self.tpd.span(qual), what);
                 None
             }
-            _ if !clean => None,
+            _ if !tried.clean => None,
             Ok(Some(true)) => match self.viewed(qual, goal, ctx) {
                 Ok(Some(Viewed::Converted(q))) => Some(q),
                 _ => None,

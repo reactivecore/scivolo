@@ -6,7 +6,7 @@
 
 use super::{Pt, Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
-use tasty::{SymbolId, Type, TypeId, TypeVars};
+use tasty::{SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Applies each polymorphic argument of application `apply` in a macro's result to type
@@ -32,10 +32,7 @@ impl Typer<'_> {
                 return Err("a polymorphic method in a macro's result applied to type arguments only".into());
             }
             let required = self.u.by_name(param).unwrap_or(param);
-            let mark = self.constraint.mark();
-            if !self.conforms(found, required) {
-                self.constraint.rollback(mark);
-            }
+            self.conforms_or_undo(found, required);
             (*arg, applied_any) = (applied, true);
         }
 

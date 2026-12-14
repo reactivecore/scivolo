@@ -10,12 +10,8 @@ impl Typer<'_> {
     /// Whether `tpe` conforms to `pt` once the type variables in `tpe` are instantiated; the
     /// constraint is kept only if it does.
     pub fn defined_further(&mut self, tpe: TypeId, pt: TypeId) -> bool {
-        let mark = self.constraint.mark();
-        let ok = self.defined_fail_bottom(tpe).is_some_and(|t| self.conforms(t, pt));
-        if !ok {
-            self.constraint.rollback(mark);
-        }
-        ok
+        let defined = self.constraining(|t| t.defined_fail_bottom(tpe).filter(|&d| t.conforms(d, pt)));
+        defined.is_some()
     }
 
     /// `t` with its type variables instantiated, `None` with the constraint as it was if it has
@@ -41,17 +37,14 @@ impl Typer<'_> {
         if open.is_empty() || open.iter().any(|&v| fails(self, v)) {
             return None;
         }
-        let mark = self.constraint.mark();
-        let defined = self.fully_defined_as(t, true).ok();
-        let nothing = self.u.defn().nothing;
-        let bottom = open.iter().any(|&v| {
-            let instance = self.constraint.instance(v).map(|i| self.zonk(i));
-            instance.is_some_and(|i| i == NOTHING || self.u.class_symbol(i) == Some(nothing))
-        });
-        if defined.is_none() || bottom {
-            self.constraint.rollback(mark);
-            return None;
-        }
-        defined
+        self.constraining(|typer| {
+            let defined = typer.fully_defined_as(t, true).ok()?;
+            let nothing = typer.u.defn().nothing;
+            let bottom = open.iter().any(|&v| {
+                let instance = typer.constraint.instance(v).map(|i| typer.zonk(i));
+                instance.is_some_and(|i| i == NOTHING || typer.u.class_symbol(i) == Some(nothing))
+            });
+            (!bottom).then_some(defined)
+        })
     }
 }

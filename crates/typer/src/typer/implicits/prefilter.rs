@@ -29,13 +29,12 @@ impl ImplicitSearch {
     /// Whether candidate `c` gives a value that may conform to `pt` (dotty's `filterMatching`
     /// for a value), the constraint unchanged.
     pub fn is_eligible(&self, t: &mut Typer<'_>, c: Candidate) -> bool {
-        let before = t.constraint.attempt();
-        let tpe = alt_type(t, c);
-        let tpe = t.poly_instance(tpe, c.sym, false);
-        let fits = implicit_value_type(t, tpe, c.sym, self.pt)
-            .is_some_and(|v| relaxed_conforms(&mut t.types(), v, self.pt));
-        t.constraint.abandon(before);
-        fits
+        t.unconstrained(|t| {
+            let tpe = alt_type(t, c);
+            let tpe = t.poly_instance(tpe, c.sym, false);
+            implicit_value_type(t, tpe, c.sym, self.pt)
+                .is_some_and(|v| relaxed_conforms(&mut t.types(), v, self.pt))
+        })
     }
 }
 

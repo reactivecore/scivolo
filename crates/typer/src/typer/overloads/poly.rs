@@ -115,14 +115,12 @@ fn poly_arg_types(t: &mut Typer, poly: usize) -> Vec<TypeId> {
 fn within_bounds(t: &mut Typer, info: TypeId, alt: SymbolId, targs: &[TypeId]) -> bool {
     let Some((binder, params)) = t.u.poly(info).map(|p| (p.binder, p.params.to_vec())) else { return false };
     let names: Vec<NameId> = params.iter().map(|&(n, _)| n).collect();
-    let before = t.constraint.attempt();
-    let mut within = true;
-    for (&(_, bounds), &arg) in params.iter().zip(targs) {
-        let bounds = t.instantiate_poly(bounds, binder, &names, targs, Some(alt));
-        let (lo, hi, arity) = t.bounds_of(bounds);
-        within &=
-            t.type_arity(arg) == arity && t.conforms(arg, hi) && lo.is_none_or(|lo| t.conforms(lo, arg));
-    }
-    t.constraint.abandon(before);
-    within
+    t.unconstrained(|t| {
+        params.iter().zip(targs).all(|(&(_, bounds), &arg)| {
+            let bounds = t.instantiate_poly(bounds, binder, &names, targs, Some(alt));
+            let bounds = t.java_param_bounds(alt, bounds);
+            let (lo, hi, arity) = t.bounds_of(bounds);
+            t.type_arity(arg) == arity && t.conforms(arg, hi) && lo.is_none_or(|lo| t.conforms(lo, arg))
+        })
+    })
 }

@@ -250,7 +250,6 @@ crates/typer/src/typer/mod.rs	fn-lines	typed
 crates/typer/src/typer/named_args.rs	fn-lines	typed_aligned_args
 crates/typer/src/typer/named_args.rs	pub-tuple	typed_aligned_args
 crates/typer/src/typer/named_type_args.rs	fn-lines	typed_named_type_apply
-crates/typer/src/typer/narrowing/bounded.rs	fn-lines	bounded_pattern_type
 crates/typer/src/typer/overrides/result_conformance.rs	fn-lines	results_conform
 crates/typer/src/typer/parents.rs	fn-lines	parent_types
 crates/typer/src/typer/poly_context_bounds.rs	pub-tuple	poly_value_without_context_bounds

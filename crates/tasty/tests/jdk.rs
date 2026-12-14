@@ -1,13 +1,9 @@
+mod support;
+
 use std::collections::BTreeSet;
+use support::jdk::{class, public_jdk_21_classes, with_javalib, with_jdk_21};
 use tasty::tags::{PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified};
 use tasty::{JavaSources, Kind, SymbolId, Universe};
-use testprograms::{JAVALIB_TASTY, NATIVE_LIBRARY, library};
-
-/// The library with the TASTy of javalib and the JDK's declarations, if it is fetched.
-fn with_javalib() -> Option<Universe> {
-    let jars = [&NATIVE_LIBRARY[..], &["jdk-declarations.jar"]].concat();
-    Some(Universe::open(&library(&jars)?).unwrap())
-}
 
 #[test]
 fn jdk_declarations_replace_javalib_members_of_their_names() {
@@ -48,12 +44,6 @@ fn jdk_interfaces_redeclare_object_members() {
         let owners: Vec<String> = found.iter().map(|&m| u.full_name(u.symbol(m).owner.unwrap())).collect();
         assert_eq!(owners, [owner], "{name}.{member}");
     }
-}
-
-fn class(u: &mut Universe, pkg: &str, name: &str) -> SymbolId {
-    let p = u.package(pkg).unwrap();
-    let found = u.decl(p, name).unwrap().into_iter().find(|&c| u.symbol(c).kind == Kind::Class);
-    found.unwrap_or_else(|| panic!("{pkg}.{name} not found"))
 }
 
 #[test]
@@ -177,41 +167,6 @@ fn extern_objects_are_marked() {
     assert!(u.decl(net, "ip").unwrap().into_iter().all(|s| u.symbol(s).is_extern));
     let string = class(&mut u, "java.lang", "String");
     assert!(!u.symbol(string).is_extern);
-}
-
-/// The library with the TASTy of javalib and JDK 21's class files, if both are there.
-fn with_jdk_21() -> Option<Universe> {
-    let mut u = with_javalib()?;
-    let mut jdk = classfile::Jdk::of_release(21).ok()?;
-    if !jdk.is_readable() {
-        return None;
-    }
-    u.set_jdk(jdk);
-    Some(u)
-}
-
-/// The top-level javalib classes public in JDK 21, each with its package and name, of `u` with
-/// JDK 21.
-fn public_jdk_21_classes(u: &mut Universe) -> Vec<(String, String, SymbolId)> {
-    let jar = library(&[JAVALIB_TASTY]).unwrap().remove(0);
-    let mut zip = zip::ZipArchive::new(std::fs::File::open(jar).unwrap()).unwrap();
-    let names: Vec<String> =
-        (0..zip.len()).map(|i| zip.by_index(i).unwrap().name().unwrap().into_owned()).collect();
-    let paths = names.iter().filter_map(|n| n.strip_suffix(".tasty")).filter(|n| !n.contains('$'));
-    let mut classes = Vec::new();
-    for path in paths {
-        let (pkg, name) = path.rsplit_once('/').unwrap();
-        let pkg = pkg.replace('/', ".");
-        let Some(p) = u.package(&pkg) else { continue };
-        let found =
-            u.decl(p, name).unwrap_or_default().into_iter().find(|&c| u.symbol(c).kind == Kind::Class);
-        let public =
-            |u: &mut Universe, c| u.jdk_class_of(c).is_some_and(|i| i.access & classfile::ACC_PUBLIC != 0);
-        if let Some(c) = found.filter(|&c| public(u, c)) {
-            classes.push((pkg, name.to_owned(), c));
-        }
-    }
-    classes
 }
 
 /// Without a JDK, each top-level javalib class public in JDK 21 is final as JDK 21's class file says.
