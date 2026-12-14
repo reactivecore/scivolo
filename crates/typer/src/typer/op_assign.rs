@@ -181,9 +181,6 @@ impl Typer<'_> {
             }
             return Err(Refusal::gap("extension method"));
         }
-        let before = self.constraint.attempt();
-        let converted = self.converted(qual, Goal::Member(name), ctx);
-        self.constraint.abandon(before);
-        Ok(converted?.is_some())
+        Ok(self.unconstrained(|t| t.converted(qual, Goal::Member(name), ctx))?.is_some())
     }
 }

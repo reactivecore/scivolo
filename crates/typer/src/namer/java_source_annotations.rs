@@ -6,7 +6,7 @@
 
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
-use crate::typer::{Pt, Typer};
+use crate::typer::{Pt, Typer, state::TyperMark};
 use classfile::ElementValue;
 use names::nme;
 use syntax::ast::constant::Constant;
@@ -35,17 +35,15 @@ impl Typer<'_> {
     /// Annotation `a` typed in `ctx`; none, the constraint and the implicit dictionary restored,
     /// if it reports an error or a refusal, which stays recorded.
     fn typed_java_annotation(&mut self, a: &SourceAnnotation, ctx: Ctx) -> Option<TNodeId> {
-        let (reported, unsupported) = (self.diags.items.len(), self.unsupported.clone());
-        let (attempt, dictionary) = (self.constraint.attempt(), self.history.snapshot());
+        let before = TyperMark::trial(self);
         let tree = self.annotation_tree(a, ctx);
         let typed = tree.map(|tree| self.typed(tree, Pt::Any, ctx));
-        let errors = self.diags.items[reported..].iter().any(|d| d.level == syntax::diag::Level::Error);
-        if errors || self.unsupported != unsupported || typed.is_none_or(|t| self.is_error(t)) {
-            self.diags.items.truncate(reported);
-            self.constraint.abandon(attempt);
-            self.history.restore(dictionary);
+        if before.reports.failed(self) || typed.is_none_or(|t| self.is_error(t)) {
+            self.diags.items.truncate(before.reports.diags());
+            before.abandon_but_reports(self);
             return None;
         }
+        before.commit();
         typed
     }
 

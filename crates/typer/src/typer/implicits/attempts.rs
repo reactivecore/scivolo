@@ -1,9 +1,7 @@
-//! Implicit searches and candidates tried speculatively: the constraint, the recorded fallback
-//! and the dictionary of by-name implicits restored afterwards.
+//! Implicit searches and candidates tried, each as a trial of the typer's state.
 
 use super::super::refusal::Refusal;
-use super::super::report::RefusalMark;
-use super::super::{Typer, trial::Trial};
+use super::super::{Typer, state::TyperMark};
 use super::candidates::Candidate;
 use super::history::STALE;
 use super::misfits::OTHER_TYPE;
@@ -61,29 +59,14 @@ impl Typer<'_> {
         }
     }
 
-    /// The result of `f` run with the constraint, the recorded fallback, the dictionary and the
-    /// errors reported for refusals restored afterwards; whether it recorded no fallback, and
-    /// whether it changed the dictionary.
+    /// Runs `f` as the trial of an implicit search and abandons it (`TyperMark::abandon_search`);
+    /// gives its result, whether it recorded no refusal, and whether it changed the dictionary.
     pub fn speculatively<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> (T, bool, bool) {
-        let (before, trial, dictionary) =
-            (self.constraint.attempt(), Trial::start(self), self.history.snapshot());
+        let before = TyperMark::trial(self);
         let result = f(self);
-        let clean = !trial.recorded(self);
-        let linked = self.history.changed(&dictionary);
-        self.constraint.abandon(before);
-        trial.rollback_attempt(self);
-        self.history.restore(dictionary);
+        let (clean, linked) = (!before.reports.recorded(self), before.linked(self));
+        before.abandon_search(self);
         (result, clean, linked)
-    }
-
-    /// Restores the recorded fallback to `before`, keeping one recorded since as the undone one.
-    pub fn restore_unsupported(&mut self, before: RefusalMark) {
-        if self.unsupported != before.recorded
-            && let Some(r) = self.unsupported.take()
-        {
-            self.undone_unsupported = Some(r);
-        }
-        self.restore_refusals(before);
     }
 }
 
@@ -102,44 +85,40 @@ impl ImplicitSearch {
     /// kept if it succeeds, the others skipped (dotty's `rank`).
     pub fn best_first(&self, t: &mut Typer<'_>, group: &[Candidate]) -> Result<BestFirst, Refusal> {
         let Some(best) = most_specific(t, group, self.ctx) else { return Ok(BestFirst::Skipped) };
-        complete_candidate(t, best)?;
-        let (before, trial, dictionary) = (t.constraint.attempt(), Trial::start(t), t.history.snapshot());
-        let result = self.tried(t, best, false);
-        let (clean, linked) = (!trial.recorded(t), t.history.changed(&dictionary));
-        let outcome = match result {
-            _ if !clean => Err(CANDIDATE_OUTSIDE),
-            Ok(tree) if !linked || group.len() == 1 => return Ok(BestFirst::Found(tree)),
-            Ok(_) => Ok(BestFirst::Skipped),
-            Err(r) if r.is_misfit() && linked => Err(STALE),
-            Err(r) if r.is_misfit() => Ok(BestFirst::Failed),
-            Err(r) => Err(r),
-        };
-        t.constraint.abandon(before);
-        trial.rollback_attempt(t);
-        t.history.restore(dictionary);
-        outcome
+        self.committed(t, best, group.len() == 1)
     }
 
     /// The first candidate of `group` that succeeds, its changes to the constraint kept, the
     /// others before it skipped (dotty's `rank` of a coherent search); `None` if none fits.
     pub fn first_fitting(&self, t: &mut Typer<'_>, group: &[Candidate]) -> Result<Option<TNodeId>, Refusal> {
         for &c in group {
-            complete_candidate(t, c)?;
-            let (before, trial, dictionary) = (t.constraint.attempt(), Trial::start(t), t.history.snapshot());
-            let result = self.tried(t, c, false);
-            let (clean, linked) = (!trial.recorded(t), t.history.changed(&dictionary));
-            let outcome = match result {
-                _ if !clean => Err(CANDIDATE_OUTSIDE),
-                Ok(tree) => return Ok(Some(tree)),
-                Err(r) if r.is_misfit() && linked => Err(STALE),
-                Err(r) if r.is_misfit() => Ok(()),
-                Err(r) => Err(r),
-            };
-            t.constraint.abandon(before);
-            trial.rollback_attempt(t);
-            t.history.restore(dictionary);
-            outcome?;
+            if let BestFirst::Found(tree) = self.committed(t, c, true)? {
+                return Ok(Some(tree));
+            }
         }
         Ok(None)
+    }
+
+    /// Tries candidate `c` and commits its success, one that changed the dictionary of by-name
+    /// implicits only if `linking`; abandons any other try, skipped if it succeeded. Refuses a try
+    /// that met a construct outside the subset, or did not fit and changed the dictionary.
+    fn committed(&self, t: &mut Typer<'_>, c: Candidate, linking: bool) -> Result<BestFirst, Refusal> {
+        complete_candidate(t, c)?;
+        let before = TyperMark::trial(t);
+        let result = self.tried(t, c, false);
+        let (clean, linked) = (!before.reports.recorded(t), before.linked(t));
+        let outcome = match result {
+            _ if !clean => Err(CANDIDATE_OUTSIDE),
+            Ok(tree) if linking || !linked => {
+                before.commit();
+                return Ok(BestFirst::Found(tree));
+            }
+            Ok(_) => Ok(BestFirst::Skipped),
+            Err(r) if r.is_misfit() && linked => Err(STALE),
+            Err(r) if r.is_misfit() => Ok(BestFirst::Failed),
+            Err(r) => Err(r),
+        };
+        before.abandon_search(t);
+        outcome
     }
 }

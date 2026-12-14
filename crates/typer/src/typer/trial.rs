@@ -9,7 +9,7 @@ use syntax::diag::{ErrorMessageId, Level};
 #[derive(Clone, PartialEq)]
 pub struct Trial {
     diags: usize,
-    refusals: RefusalMark,
+    pub refusals: RefusalMark,
 }
 
 impl Trial {
@@ -70,13 +70,6 @@ impl Trial {
     pub fn rollback(self, t: &mut Typer<'_>) {
         t.retract_diags(self.diags);
         t.restore_refusals(self.refusals);
-    }
-
-    /// Undoes the trial's refusal and the errors reported for refusals, keeping the one recorded
-    /// as the refusal an undone implicit attempt met, and its other diagnostics.
-    pub fn rollback_attempt(self, t: &mut Typer<'_>) {
-        t.retract_refusal_errors(self.diags);
-        t.restore_unsupported(self.refusals);
     }
 
     /// The number of diagnostics before the trial.

@@ -129,10 +129,7 @@ impl Typer<'_> {
         if self.extension_visible(name, ctx) && !self.extensions_reject(qual, name, Pt::Any, ctx) {
             return Ok(true);
         }
-        let before = self.constraint.attempt();
-        let viewed = self.viewed(qual, Goal::Member(name), ctx);
-        self.constraint.abandon(before);
-        Ok(viewed?.is_some())
+        Ok(self.unconstrained(|t| t.viewed(qual, Goal::Member(name), ctx))?.is_some())
     }
 
     /// Refuses class template `rhs` with `parents` extending `scala.Dynamic` where `ctx` does not

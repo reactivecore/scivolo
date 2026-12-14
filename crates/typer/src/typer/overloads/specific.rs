@@ -126,11 +126,11 @@ impl Resolution {
                     Type::Method { .. } => Ok(true),
                     Type::Poly { result, .. } if t.u.method(result).is_some() => Ok(true),
                     Type::Poly { .. } => {
-                        let before = t.constraint.attempt();
-                        let instance = poly_instance(t, tb, b, false);
-                        let instance = t.u.by_name(instance).unwrap_or(instance);
-                        let fits = is_compatible(t, value, instance, views, self.ctx);
-                        t.constraint.abandon(before);
+                        let fits = t.unconstrained(|t| {
+                            let instance = poly_instance(t, tb, b, false);
+                            let instance = t.u.by_name(instance).unwrap_or(instance);
+                            is_compatible(t, value, instance, views, self.ctx)
+                        });
                         fits.ok_or(UNDECIDED)
                     }
                     _ => {

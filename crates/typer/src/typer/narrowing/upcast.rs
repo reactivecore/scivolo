@@ -4,7 +4,7 @@
 //! share (dotty's `constrainUpcasted` on a class application).
 
 use super::super::type_ops::TypeOps;
-use tasty::{SymbolId, Type, TypeId, TypeVars};
+use tasty::{SymbolId, Type, TypeId};
 
 impl TypeOps<'_> {
     /// Tells whether pattern type `pat`, of a class neither deriving from nor derived by `sel`'s
@@ -30,12 +30,7 @@ impl TypeOps<'_> {
             met = Some(met.map_or(base, |m| self.u.intern_type(Type::And(m, base))));
         }
         let Some(met) = met else { return false };
-        let mark = self.constraint.mark();
-        let ok = self.conforms(pat, met);
-        if !ok {
-            self.constraint.rollback(mark);
-        }
-        ok
+        self.conforms_or_undo(pat, met)
     }
 
     /// Adds the nearest base classes of class `c` that class `p` derives from to `out`, `Object`

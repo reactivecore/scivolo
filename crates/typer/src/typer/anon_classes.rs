@@ -152,14 +152,11 @@ impl Typer<'_> {
         if !unbounded {
             return None;
         }
-        let before = self.constraint.attempt();
-        let vars: Vec<TypeId> = params.iter().map(|_| self.constraint.fresh(self.u)).collect();
-        let applied = self.u.intern_applied(tycon, &vars);
-        let defined = self.conforms(applied, pt).then(|| self.fully_defined(applied).ok()).flatten();
-        if defined.is_none() {
-            self.constraint.abandon(before);
-        }
-        defined
+        self.constraining(|t| {
+            let vars: Vec<TypeId> = params.iter().map(|_| t.constraint.fresh(t.u)).collect();
+            let applied = t.u.intern_applied(tycon, &vars);
+            t.conforms(applied, pt).then(|| t.fully_defined(applied).ok()).flatten()
+        })
     }
 
     /// Expected type `pt` as the parent of an anonymous class without parents: fully defined,
