@@ -130,6 +130,11 @@ fn candidates_a_macro_summons_fail_by_an_inline_match_without_a_matching_case() 
 }
 
 #[test]
+fn named_arguments_spliced_into_a_quote_have_the_type_of_the_spliced_tree() {
+    runs_against_tasty("namedsplices", "namedsplices");
+}
+
+#[test]
 fn givens_of_opaque_types_are_no_import_suggestions_for_a_mismatch() {
     runs_against_tasty("opaquegivens", "opaquegivens");
 }
