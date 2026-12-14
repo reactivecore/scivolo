@@ -4,6 +4,9 @@ Open-source Scala 3 projects built with Scivolo's sbt plugin (`sbt-plugin/`), Co
 compiled by Scivolo, their own test suites run on the JVM, their Scala.js modules' under node. Not
 part of the build or `ci`: tried by hand in a clone (`just sbt-try DIR clean test`).
 
+Before each release every row is tested again, at its version, with the release's compiler; a row
+that got worse blocks the release.
+
 | Project | Version | Compile | Test |
 |---|---|---|---|
 | [usql](https://github.com/nob13/usql) | 0.6.0 (`v0.6.0`) | yes; `lintCheck` (scalafmt, scalafix with SemanticDB) passes | 149 of 149 pass (ScalaTest 3.2.20), the PostgreSQL suite against PostgreSQL 15 included |
