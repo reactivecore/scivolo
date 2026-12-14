@@ -13,16 +13,14 @@ use syntax::ast::Span;
 use syntax::ast::constant::Constant;
 use typer::tpd::{TNodeId, Tree};
 
-/// Methods by owner.
-type Methods = [(&'static str, &'static [&'static str])];
-
-/// The calls `stackalloc`'s size argument is taken through: conversions between integers and
-/// sizes that keep the value as a signed number.
-const SIZE_CONVERSIONS: &Methods = &[
+/// The calls `stackalloc`'s size argument is taken through, by owner: conversions between
+/// integers and sizes.
+const SIZE_CONVERSIONS: [(&str, &[&str]); 4] = [
     (
         "scala.scalanative.runtime.Intrinsics$",
         &[
             "castIntToRawSize",
+            "castIntToRawSizeUnsigned",
             "castLongToRawSize",
             "castRawSizeToInt",
             "castRawSizeToLong",
@@ -31,15 +29,12 @@ const SIZE_CONVERSIONS: &Methods = &[
         ],
     ),
     ("scala.scalanative.unsafe.Size$", &["byteToSize", "shortToSize", "intToSize"]),
+    ("scala.scalanative.unsigned.USize$", &["ubyteToUSize", "ushortToUSize", "uintToUSize"]),
     ("scala.scalanative.runtime.package$", &["fromRawSize", "fromRawUSize", "toRawSize"]),
 ];
 
-/// The conversions that read their argument as an unsigned number: `stackalloc`'s size argument is
-/// taken through them only to a literal.
-const UNSIGNED_CONVERSIONS: &Methods = &[
-    ("scala.scalanative.runtime.Intrinsics$", &["castIntToRawSizeUnsigned"]),
-    ("scala.scalanative.unsigned.USize$", &["ubyteToUSize", "ushortToUSize", "uintToUSize"]),
-];
+/// The boxes of the unsigned numbers narrower than `Int`.
+const NARROW_UNSIGNED: [&str; 2] = ["scala.scalanative.unsigned.UByte", "scala.scalanative.unsigned.UShort"];
 
 impl Gen<'_, '_> {
     /// `sizeOf[T]`, `alignmentOf[T]` or `stackalloc[T](size?)` of `Intrinsics`, `name`, with type
@@ -81,8 +76,8 @@ impl Gen<'_, '_> {
     }
 
     /// The size `stackalloc`'s argument `t` stands for, as a `size` (nscplugin's
-    /// `getUnboxedSize`, which also drops a call with a conversion as its argument and the
-    /// conversion of an unsigned number).
+    /// `getUnboxedSize`, which also drops a call with a conversion as its argument and
+    /// widens a `UByte` and a `UShort` as signed numbers).
     fn unboxed_size(&mut self, t: TNodeId) -> Result<ValId> {
         match self.l.tpd.tree(t).clone() {
             Tree::Literal { value: Constant::Int(n) } => return Ok(self.val(Val::Size(n as i64 as u64))),
@@ -90,8 +85,7 @@ impl Gen<'_, '_> {
             Tree::Typed { expr, .. } => return self.unboxed_size(expr),
             Tree::Apply { fun, args }
                 if let &[arg] = self.l.tpd.items(args)
-                    && (self.calls_one_of(SIZE_CONVERSIONS, fun)
-                        || self.calls_one_of(UNSIGNED_CONVERSIONS, fun) && self.is_natural_literal(arg)) =>
+                    && self.is_size_conversion(fun) =>
             {
                 return self.unboxed_size(arg);
             }
@@ -100,8 +94,12 @@ impl Gen<'_, '_> {
         let size = self.gen_expr(t)?;
         let ty = self.val_ty(size);
         let integer = |t: &Type| matches!(t, Type::Byte | Type::Short | Type::Int | Type::Long | Type::Size);
+        let mut conv = Conv::SSizeCast;
         let (value, value_ty) = match self.pool.ty(ty).clone() {
             Type::Ref { name, .. } if let Some(u) = unboxed(self.pool.top_name(name)).filter(integer) => {
+                if NARROW_UNSIGNED.contains(&self.pool.top_name(name)) {
+                    conv = Conv::ZSizeCast;
+                }
                 let box_ty = self.ty(Type::Ref { name, exact: false, nullable: true });
                 (self.emit(Op::Unbox { ty: box_ty, obj: size }), u)
             }
@@ -112,19 +110,14 @@ impl Gen<'_, '_> {
             return Ok(value);
         }
         let ty = self.ty(Type::Size);
-        Ok(self.emit(Op::Conv { conv: Conv::SSizeCast, ty, value }))
+        Ok(self.emit(Op::Conv { conv, ty, value }))
     }
 
-    /// Determines whether `t` is an `Int` literal of at least zero.
-    fn is_natural_literal(&self, t: TNodeId) -> bool {
-        matches!(self.l.tpd.tree(t), Tree::Literal { value: Constant::Int(0..) })
-    }
-
-    /// Determines whether the function `fun` is one of `methods`.
-    fn calls_one_of(&mut self, methods: &Methods, fun: TNodeId) -> bool {
+    /// Determines whether the function `fun` is a conversion between integers and sizes.
+    fn is_size_conversion(&mut self, fun: TNodeId) -> bool {
         let Some(s) = self.l.tpd.sym(self.l.tpd.meth_part(fun)) else { return false };
         let owner = self.l.u.symbol(s).owner.map(|o| self.l.u.full_name(o));
         let name = self.l.u.symbol(s).name.as_str();
-        methods.iter().any(|(o, names)| owner.as_deref() == Some(o) && names.contains(&name))
+        SIZE_CONVERSIONS.iter().any(|(o, names)| owner.as_deref() == Some(o) && names.contains(&name))
     }
 }
