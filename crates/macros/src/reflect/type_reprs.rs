@@ -151,10 +151,9 @@ impl Host {
         Ok(self.tpd.node(T::New { tpt }, span, Some(annot), None))
     }
 
-    /// `underlying` annotated with the class type of annotation `annot`.
+    /// Returns `underlying` annotated with annotation tree `annot`.
     pub fn annotated_type(&mut self, underlying: TypeId, annot: TNodeId) -> TypeId {
-        let annot = self.tpd.tpe(annot);
-        self.u.intern_type(Type::Annotated(underlying, annot))
+        self.tpd.annotated_by_made(&mut self.u, underlying, annot)
     }
 
     pub fn symbol_ref(&mut self, s: SymbolId) -> TypeId {

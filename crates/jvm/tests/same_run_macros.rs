@@ -438,7 +438,8 @@ fn run_use(dir: &Path) -> Option<String> {
     Some(String::from_utf8_lossy(&run.stdout).into_owned())
 }
 
-/// A macro reads the arguments of the annotation of a type, mapped as the type is, as with dotty.
+/// A macro reads the arguments of the annotation of a type, mapped as the type is, and of one it
+/// made, as with dotty.
 #[test]
 fn macros_read_the_annotation_arguments_of_types() {
     let mac = "import scala.quoted.*
@@ -457,15 +458,26 @@ object M:
       case AnnotatedType(_, Apply(_, List(Literal(c)))) => c.value.toString
       case AnnotatedType(_, Apply(_, List(a))) => a.tpe.show
       case _ => \"none\"
+  inline def made: String = ${ madeImpl }
+  def madeImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    def strip(t: Term): Term = t match
+      case Inlined(_, _, e) => strip(e)
+      case e => e
+    def make(n: Int): TypeRepr =
+      AnnotatedType(TypeRepr.of[Int], Apply(strip('{ new ann(0) }.asTerm).asInstanceOf[Apply].fun, List(Literal(IntConstant(n)))))
+    val (a, b) = (make(7), make(8))
+    Expr(read(a) + read(b) + (a =:= b))
 ";
     let code = "object Use:
   val y = 1
-  def main(args: Array[String]): Unit = println((M.arg[Int @ann(5)], M.argOf(M.k(y)), M.argOf(M.k(4))))
+  def main(args: Array[String]): Unit =
+    println((M.arg[Int @ann(5)], M.argOf(M.k(y)), M.argOf(M.k(4)), M.made))
 ";
     let (dir, run) = compile_against("macro-annotation-arguments", mac, code);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     if let Some(out) = run_use(&dir) {
-        assert_eq!(out, "(5,Use.y,4)\n");
+        assert_eq!(out, "(5,Use.y,4,78true)\n");
     }
 }
 

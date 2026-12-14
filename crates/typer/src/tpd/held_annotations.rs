@@ -49,6 +49,21 @@ impl Tpd {
         u.annotated_with_tree(parent, class, tree, &refs)
     }
 
+    /// Returns `parent` annotated with typed annotation `annot` that a macro made, told from the same
+    /// type with any other annotation unless `annot` is a capture set.
+    pub fn annotated_by_made(&mut self, u: &mut Universe, parent: TypeId, annot: TNodeId) -> TypeId {
+        let class = self.tpe(annot);
+        if u.is_capture_set(class) {
+            return u.intern_type(Type::Annotated(parent, class));
+        }
+
+        let tree = u.fresh_annotation_tree();
+        let refs = self.argument_refs(u, annot);
+        let held = HeldTree { tree: annot, refs: refs.clone(), in_tree: refs.clone() };
+        self.set_held_annotation(tree, Ok(held));
+        u.annotated_with_tree(parent, class, tree, &refs)
+    }
+
     /// Records `read`, the typed tree read of annotation tree `tree` of a library, or why it was
     /// not read.
     pub fn set_held_annotation(&mut self, tree: AnnotationTree, read: Result<HeldTree, Refusal>) {
