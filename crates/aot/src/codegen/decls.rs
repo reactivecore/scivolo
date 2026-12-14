@@ -9,7 +9,7 @@ use cranelift_codegen::ir::{AbiParam, Signature, types};
 use cranelift_codegen::isa::CallConv;
 use cranelift_module::{DataId, FuncId, Linkage, Module};
 use cranelift_object::ObjectModule;
-use nir::{DefnKind, GlobalId, Pool, Type, TypeId};
+use nir::{DefnKind, GlobalId, Pool};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 /// The C name of extern member `g`; an `llvm.` intrinsic's is its C implementation's.
@@ -89,6 +89,7 @@ impl Decls {
         if let Some(&id) = self.funcs.get(&g) {
             return Ok(id);
         }
+        reach.record_libraries(g);
         let defn = reach.world.defn(g).map_err(|e| e.to_string())?;
         let c_name = match &defn.kind {
             DefnKind::Declare { .. } => extern_name(&reach.world.pool, g),
@@ -158,43 +159,5 @@ impl Decls {
         let id = module.declare_function(name, Linkage::Import, &sig).map_err(|e| e.to_string())?;
         self.imports.insert(name, id);
         Ok(id)
-    }
-
-    pub fn signature(&self, pool: &Pool, ty: TypeId) -> R<Signature> {
-        let Type::Function(params, ret) = pool.ty(ty) else { return Err("not a function type".into()) };
-        let mut sig = Signature::new(self.call_conv);
-        for &p in params {
-            sig.params.push(self.abi_param(pool, p)?);
-        }
-        if !matches!(pool.ty(*ret), Type::Unit | Type::Nothing) {
-            sig.returns.push(self.abi_param(pool, *ret)?);
-        }
-        Ok(sig)
-    }
-
-    /// A parameter or result of NIR type `t`: bytes and shorts sign-extended, booleans and
-    /// chars zero-extended, as C expects them.
-    pub fn abi_param(&self, pool: &Pool, t: TypeId) -> R<AbiParam> {
-        let param = AbiParam::new(self.value_type(pool, t)?);
-        Ok(match pool.ty(t) {
-            Type::Byte | Type::Short => param.sext(),
-            Type::Bool | Type::Char => param.uext(),
-            _ => param,
-        })
-    }
-
-    /// The Cranelift type of NIR values of type `t`.
-    pub fn value_type(&self, pool: &Pool, t: TypeId) -> R<types::Type> {
-        Ok(match pool.ty(t) {
-            Type::Bool | Type::Byte | Type::Unit | Type::Nothing => types::I8,
-            Type::Char | Type::Short => types::I16,
-            Type::Int => types::I32,
-            Type::Long => types::I64,
-            Type::Size | Type::Ptr | Type::Null | Type::Virtual => self.ptr,
-            Type::Array { .. } | Type::Ref { .. } | Type::Var(_) | Type::Function(..) => self.ptr,
-            Type::Float => types::F32,
-            Type::Double => types::F64,
-            t => return Err(format!("value type {t:?}")),
-        })
     }
 }

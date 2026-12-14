@@ -40,6 +40,7 @@ impl FnBuilder<'_, '_> {
         for (i, &a) in args.iter().enumerate() {
             arg_types.push(if i < fixed { params[i] } else { self.type_of(a)? });
         }
+        self.reach.record_libraries(g);
         let f = self.shim(&name, fixed, &arg_types, ret)?;
         let mut values = Vec::with_capacity(args.len());
         for (&a, &t) in args.iter().zip(&arg_types) {

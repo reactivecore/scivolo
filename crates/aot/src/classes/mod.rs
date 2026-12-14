@@ -81,11 +81,6 @@ impl Classes {
         Ok(id)
     }
 
-    pub fn link_top(&mut self, world: &mut World, name: &str) -> R<ClassId> {
-        let g = world.top(name);
-        self.link(world, g)
-    }
-
     pub fn find(&self, name: GlobalId) -> Option<ClassId> {
         self.by_name.get(&name).copied()
     }

@@ -42,6 +42,7 @@ impl Decls {
         if let Some(&id) = self.globals.get(&g) {
             return Ok(id);
         }
+        reach.record_libraries(g);
         let defn = reach.world.defn(g).map_err(|e| e.to_string())?;
         let id = match (&defn.kind, super::decls::extern_name(&reach.world.pool, g)) {
             (_, Some(name)) => {

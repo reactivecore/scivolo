@@ -110,6 +110,11 @@ scivolo-aot -o hello hello.scala
 
 - Inputs are files or directories; `--main` chooses between several main classes.
 - `--dep` and `//> using dep` work as in `scivolo`.
+- C libraries that `@link("name")` annotations of the used code name are linked with `-lname`,
+  searched in the linker's directories, `/usr/local/lib`, `/opt/local/lib` and `/opt/homebrew/lib`.
+- `--native-linking OPTION` (repeatable) and `//> using nativeLinking OPTION…` pass options to `cc`,
+  e.g. `-L/opt/homebrew/opt/libpq/lib` for the directory of another library. A relative `-L` is
+  resolved against the working directory.
 
 ## JVM-Compiler
 

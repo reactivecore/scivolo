@@ -3,8 +3,9 @@
 
 use crate::R;
 use crate::classes::{ClassId, Classes};
-use nir::{DefnKind, GlobalId, StrId, Type, TypeId};
+use nir::{Attr, DefnKind, GlobalId, StrId, Type, TypeId};
 use rustc_hash::FxHashSet;
+use std::collections::BTreeMap;
 use vm::World;
 
 pub struct Reach<'w> {
@@ -20,6 +21,11 @@ pub struct Reach<'w> {
     pub modules: Vec<ClassId>,
     pub vcalls: FxHashSet<StrId>,
     pub icalls: FxHashSet<StrId>,
+    /// The C libraries `@link`s of reached definitions name, each with the first class or
+    /// object asking for it.
+    pub libraries: BTreeMap<String, String>,
+    /// The definitions whose `@link`s `libraries` has.
+    attrs_read: FxHashSet<GlobalId>,
     /// The allocated classes and called methods `dispatch_targets` has paired.
     dispatched_classes: usize,
     dispatched_sigs: Vec<StrId>,
@@ -38,18 +44,51 @@ impl<'w> Reach<'w> {
             modules: Vec::new(),
             vcalls: FxHashSet::default(),
             icalls: FxHashSet::default(),
+            libraries: BTreeMap::new(),
+            attrs_read: FxHashSet::default(),
             dispatched_classes: 0,
             dispatched_sigs: Vec::new(),
             dispatched_set: FxHashSet::default(),
         }
     }
 
+    /// Links class `name` and its ancestors, and records the C libraries they ask for.
     pub fn link(&mut self, name: GlobalId) -> R<ClassId> {
+        self.record_libraries(name);
         self.classes.link(self.world, name)
     }
 
     pub fn link_top(&mut self, name: &str) -> R<ClassId> {
-        self.classes.link_top(self.world, name)
+        let name = self.world.top(name);
+        self.link(name)
+    }
+
+    /// Records the C libraries named by `@link` on reached definition `g`, on its owner and on
+    /// the owner's ancestors (Scala Native's `Reach.reachAttrs`); none for a definition missing
+    /// from the classpath.
+    pub fn record_libraries(&mut self, g: GlobalId) {
+        let mut pending = vec![g];
+        while let Some(g) = pending.pop() {
+            if !self.attrs_read.insert(g) {
+                continue;
+            }
+            let Ok(defn) = self.world.defn(g) else { continue };
+            let pool = &self.world.pool;
+            for attr in &defn.attrs {
+                let Attr::Link(name) = attr else { continue };
+                let asking = pool.top_name(g).trim_end_matches('$');
+                self.libraries.entry(pool.str(*name).to_owned()).or_insert_with(|| asking.to_owned());
+            }
+
+            pending.push(self.world.owner(g));
+            match &defn.kind {
+                DefnKind::Class { parent, traits } | DefnKind::Module { parent, traits } => {
+                    pending.extend(parent.iter().chain(traits));
+                }
+                DefnKind::Trait { traits } => pending.extend(traits),
+                _ => {}
+            }
+        }
     }
 
     /// The class values of type `ty` belong to, if it is a class or array type.
