@@ -3,7 +3,7 @@
 //! Whether a value's type determines the type arguments of a type it is tested for (dotty's
 //! `typeArgsDeterminable`).
 
-use super::Typer;
+use super::{Typer, narrowing::ConstraintMark};
 use tasty::tags::{FINAL, TRAIT};
 use tasty::{ANY, NOTHING, Type, TypeId, TypeVars};
 
@@ -25,7 +25,7 @@ impl Typer<'_> {
         if params.len() != arity {
             return true;
         }
-        let (mark, gadt_mark) = (self.constraint.mark(), self.u.gadt().mark());
+        let before = ConstraintMark::take(self);
 
         let vars: Vec<TypeId> = params.iter().map(|_| self.constraint.fresh(self.u)).collect();
         let subst = |u: &mut tasty::Universe, t: TypeId| {
@@ -60,8 +60,7 @@ impl Typer<'_> {
                 _ => self.u.intern_type(Type::Bounds(lo, hi)),
             });
         }
-        self.constraint.rollback(mark);
-        self.u.gadt_mut().rollback(gadt_mark);
+        before.rollback(self);
         if args.iter().any(|&a| self.u.has_var(a)) {
             return true;
         }

@@ -4,14 +4,14 @@
 //! The typer's state before a call is typed, restored if the call fails.
 
 use super::super::{Refusal, Typer, protos::FunProto};
-use super::mark::TyperMark;
+use super::mark::CallMark;
 use crate::tpd::TNodeId;
 use syntax::ast::NodeId;
 
 /// The state before a call to the arguments of a prototype is typed (dotty's `TyperState` of
 /// `tryEither`).
 pub struct CallTrial {
-    state: TyperMark,
+    mark: CallMark,
     proto: FunProto,
     fresh: Vec<NodeId>,
 }
@@ -20,8 +20,8 @@ pub struct CallTrial {
 /// that typing defined nothing for, and whether constraints changed between them; an argument
 /// not kept is `None`, typed again by the call that follows.
 pub struct TrialArgs {
-    pub before: TyperMark,
-    pub after: TyperMark,
+    pub before: CallMark,
+    pub after: CallMark,
     pub typed: Vec<Option<TNodeId>>,
     pub fresh: Vec<NodeId>,
     pub gaps: bool,
@@ -33,7 +33,7 @@ impl CallTrial {
         let p = &t.protos[proto];
         let args: Vec<NodeId> = p.args.iter().chain(p.dual.iter().flatten()).copied().collect();
         let fresh = t.undefined_trees(&args);
-        CallTrial { state: TyperMark::take(t), proto: t.protos[proto].clone(), fresh }
+        CallTrial { mark: CallMark::take(t), proto: t.protos[proto].clone(), fresh }
     }
 
     /// Like `start`, and keeps the arguments of `proto` typed if the call fails, provided typing
@@ -47,12 +47,12 @@ impl CallTrial {
 
     /// Tells whether typing the call reported an error or a refusal, or gave an erroneous `call`.
     pub fn failed(&self, t: &mut Typer<'_>, call: TNodeId) -> bool {
-        self.state.reports.failed(t) || t.is_error(call)
+        self.mark.state.reports.failed(t) || t.is_error(call)
     }
 
     /// Tells whether typing the call was refused (`Trial::refused`), so is kept.
     pub fn refused(&self, t: &Typer<'_>) -> bool {
-        self.state.reports.refused(t)
+        self.mark.state.reports.refused(t)
     }
 
     /// Ends the trial of a call that did not fail or was refused.
@@ -70,14 +70,16 @@ impl CallTrial {
     pub fn undo(self, t: &mut Typer<'_>, proto: usize) {
         let unadapted = t.late_views.unadapted.remove(&proto).and_then(|u| u.finished(&self.proto.args));
         let kept = t.late_views.trials.remove(&proto).flatten();
-        let args = unadapted.or(kept).filter(|a| a.before.is_same_but_constraint(&self.state));
+        let args = unadapted.or(kept).filter(|a| a.before.is_same_but_constraint(&self.mark));
         let Some(args) = args.filter(|a| self.keeps_constraint(t, a)) else {
-            self.state.restore(t);
+            self.mark.restore(t);
             t.protos[proto] = self.proto;
             t.forget_definitions(self.fresh);
             return;
         };
-        TyperMark { constraint: t.constraint.attempt(), ..args.after }.restore(t);
+        let mut after = args.after;
+        after.state.constraint = t.constraint.attempt();
+        after.restore(t);
         t.protos[proto] = FunProto { typed: Some(args.typed), ..self.proto };
         t.forget_definitions(args.fresh);
         t.late_views.kept.insert(proto);
@@ -87,7 +89,7 @@ impl CallTrial {
     /// constraints changed before or between them, their trees mention no variable left open by
     /// the trial or changed by them, and, with changes between, none is a method with parameters not applied yet.
     fn keeps_constraint(&self, t: &mut Typer<'_>, args: &TrialArgs) -> bool {
-        let (trial, before, after) = (self.state.constraint, args.before.constraint, args.after.constraint);
+        let [trial, before, after] = [&self.mark, &args.before, &args.after].map(|m| m.state.constraint);
         t.constraint.abandon(after);
         if !args.gaps && before == trial {
             return true;
@@ -116,9 +118,9 @@ impl Typer<'_> {
         if !self.late_views.trials.contains_key(&proto) {
             return f(self);
         }
-        let before = TyperMark::take(self);
+        let before = CallMark::take(self);
         let typed = f(self)?;
-        let after = TyperMark::take(self);
+        let after = CallMark::take(self);
         if after.reports_nothing_since(&before) {
             let p = &self.protos[proto];
             let args: Vec<NodeId> = p.args.iter().chain(p.dual.iter().flatten()).copied().collect();

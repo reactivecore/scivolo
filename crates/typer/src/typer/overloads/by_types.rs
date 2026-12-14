@@ -29,10 +29,7 @@ impl Resolution {
         let mut taking = Vec::new();
         for &s in alts {
             let tp = self.alt_type(t, s);
-            let before = t.constraint.attempt();
-            let fits = self.applies_to_types(t, (s, tp), (&params, result), views);
-            t.constraint.abandon(before);
-            if fits? {
+            if t.unconstrained(|t| self.applies_to_types(t, (s, tp), (&params, result), views))? {
                 taking.push(s);
             }
         }
