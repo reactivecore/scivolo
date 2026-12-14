@@ -113,7 +113,8 @@ scivolo-aot -o hello hello.scala
 - C libraries that `@link("name")` annotations of the used code name are linked with `-lname`,
   searched in the linker's directories, `/usr/local/lib`, `/opt/local/lib` and `/opt/homebrew/lib`.
 - `--native-linking OPTION` (repeatable) and `//> using nativeLinking OPTION…` pass options to `cc`,
-  e.g. `-L/opt/homebrew/opt/libpq/lib` for the directory of another library.
+  e.g. `-L/opt/homebrew/opt/libpq/lib` for the directory of another library. A relative `-L` is
+  resolved against the working directory.
 
 ## JVM-Compiler
 

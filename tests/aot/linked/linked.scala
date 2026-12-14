@@ -1,6 +1,6 @@
 import scala.scalanative.unsafe.*
 
-@link("scivolofunction") @extern object functions:
+@link("scivolobase") @link("scivolofunction") @extern object functions:
   def scivolo_function(x: CInt): CInt = extern
 
 @link("scivolovariable") @extern object variables:

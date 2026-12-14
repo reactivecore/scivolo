@@ -5,8 +5,14 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// The libraries the reached definitions of `linked.scala` name.
-const LIBRARIES: [&str; 5] =
-    ["scivoloancestor", "scivolofunction", "scivolomethod", "scivolovariable", "scivolovariadic"];
+const LIBRARIES: [&str; 6] = [
+    "scivoloancestor",
+    "scivolobase",
+    "scivolofunction",
+    "scivolomethod",
+    "scivolovariable",
+    "scivolovariadic",
+];
 
 fn sources() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/aot/linked")
@@ -66,6 +72,9 @@ fn a_missing_library_is_named() {
     let out = output(&mut compile, "compile", timeout());
     assert_eq!(out.status.code(), Some(1));
     let stderr = String::from_utf8_lossy(&out.stderr);
-    let error = "scivolo-aot: library `scivoloancestor` not found (@link(\"scivoloancestor\") of Linking); ";
-    assert!(stderr.starts_with(error) && stderr.lines().count() == 1, "{stderr}");
+    let (error, messages) = stderr.split_once('\n').expect("an error and the linker's output");
+    let expected =
+        "scivolo-aot: cannot link library `scivoloancestor` (@link(\"scivoloancestor\") of Linking); ";
+    assert!(error.starts_with(expected) && messages.contains("scivoloancestor"), "{stderr}");
+    assert!(!messages.contains("Undefined symbols") && !messages.contains("undefined reference"), "{stderr}");
 }

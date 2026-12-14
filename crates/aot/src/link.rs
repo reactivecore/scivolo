@@ -40,15 +40,25 @@ fn captured(cmd: &mut Command) -> Result<Output, String> {
     cmd.stdout(Stdio::inherit()).output().map_err(|e| format!("cc: {e}"))
 }
 
-/// `options`, then a `-L` for each of `LIBRARY_DIRS` that exists.
-fn with_library_dirs(options: &[String]) -> Vec<String> {
-    let dirs = LIBRARY_DIRS.iter().filter(|d| Path::new(d).is_dir());
-    options.iter().cloned().chain(dirs.map(|d| format!("-L{d}"))).collect()
+/// The `-L`s of the `LIBRARY_DIRS` that exist.
+fn library_dirs() -> impl Iterator<Item = String> {
+    LIBRARY_DIRS.iter().filter(|d| Path::new(d).is_dir()).map(|d| format!("-L{d}"))
 }
 
-/// The error for the first of `libraries` that `cc` does not find with `options`; none if all
-/// are found or `options` fail by themselves. Links an empty shared library at `probe` with each.
-fn missing(options: &[String], libraries: &BTreeMap<String, String>, probe: &Path) -> Option<String> {
+/// The `-l`s of the libraries `names`, on Linux as a group, in which static libraries may need
+/// each other in any order.
+fn library_args(names: &[&str]) -> Vec<String> {
+    let mut args: Vec<String> = names.iter().map(|name| format!("-l{name}")).collect();
+    if !cfg!(target_os = "macos") && !args.is_empty() {
+        args.insert(0, "-Wl,--start-group".into());
+        args.push("-Wl,--end-group".into());
+    }
+    args
+}
+
+/// The error for the first of `libraries` that `cc` cannot link with `options`; none if it links
+/// all or `options` fail by themselves. Links an empty shared library at `probe` with each.
+fn unlinkable(options: &[String], libraries: &BTreeMap<String, String>, probe: &Path) -> Option<String> {
     let links = |name: &str| {
         let mut cmd = cc();
         cmd.args(options).arg("-shared").arg("-o").arg(probe).arg(format!("-l{name}"));
@@ -58,14 +68,14 @@ fn missing(options: &[String], libraries: &BTreeMap<String, String>, probe: &Pat
     let _ = std::fs::remove_file(probe);
     let (name, asking) = found??;
     Some(format!(
-        "library `{name}` not found (@link(\"{name}\") of {asking}); give its directory with \
-         --native-linking -L<dir> or `//> using nativeLinking -L<dir>`"
+        "cannot link library `{name}` (@link(\"{name}\") of {asking}); if it is not found, give its \
+         directory with --native-linking -L<dir> or `//> using nativeLinking -L<dir>`"
     ))
 }
 
 /// Links `program` with the C stub `stub` (`main.c` or `entry.c`) and the libraries its `@link`s
-/// name into `output`, passing `options` to `cc`. Fails naming the first library `cc` does not
-/// find, else with the linker's output on stderr.
+/// name into `output`, passing `options` to `cc`. Fails naming the first library `cc` cannot
+/// link, if it is one, with the linker's output.
 pub fn executable(program: &Compiled, options: &[String], stub: &str, output: &Path) -> Result<(), String> {
     if let Some(dir) = output.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -77,28 +87,31 @@ pub fn executable(program: &Compiled, options: &[String], stub: &str, output: &P
     let c = dist::file("aot/c", Path::new(env!("CARGO_MANIFEST_DIR")).join("c"));
     let shimmed = run(cc().args(["-w", "-c", "-o"]).arg(&shim_obj).arg(&src), "cc (shims)");
 
-    let options = with_library_dirs(options);
-    let named = program.libraries.keys().map(String::as_str).filter(|name| !FIXED.contains(name));
+    let mut options = options.to_vec();
+    let named: Vec<&str> =
+        program.libraries.keys().map(String::as_str).filter(|name| !FIXED.contains(name)).collect();
+    if !named.is_empty() {
+        options.extend(library_dirs());
+    }
     let mut cmd = cc();
     cmd.arg("-o").arg(output).arg(&obj).arg(&shim_obj);
     for file in [stub, "rt.c", "natives.c", "stack.c", "trace.c", "resources.c"] {
         cmd.arg(c.join(file));
     }
-    cmd.arg(snrt::archive()).args(&options);
-    cmd.args(FIXED.iter().copied().chain(named).map(|name| format!("-l{name}")));
+    cmd.arg(snrt::archive()).args(&options).args(library_args(&named));
+    cmd.args(FIXED.iter().map(|name| format!("-l{name}")));
     let linked = shimmed.and_then(|()| captured(&mut cmd));
     for file in [&obj, &src, &shim_obj] {
         let _ = std::fs::remove_file(file);
     }
 
     let linked = linked?;
-    let not_found = match linked.status.success() {
-        true => None,
-        false => missing(&options, &program.libraries, &beside(output, ".probe")),
-    };
-    if let Some(error) = not_found {
-        return Err(error);
+    let messages = String::from_utf8_lossy(&linked.stderr);
+    if !linked.status.success()
+        && let Some(error) = unlinkable(&options, &program.libraries, &beside(output, ".probe"))
+    {
+        return Err(format!("{error}\n{}", messages.trim_end()));
     }
-    eprint!("{}", String::from_utf8_lossy(&linked.stderr));
+    eprint!("{messages}");
     linked.status.success().then_some(()).ok_or_else(|| "cc failed".into())
 }

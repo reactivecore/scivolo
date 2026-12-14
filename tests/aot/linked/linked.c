@@ -3,8 +3,14 @@
 int scivolo_ancestor(void) { return 1; }
 #endif
 
+/* Used by scivolofunction only, whose name sorts after this one's. */
+#ifdef scivolobase
+int scivolo_base(int x) { return 2 * x; }
+#endif
+
 #ifdef scivolofunction
-int scivolo_function(int x) { return 2 * x; }
+int scivolo_base(int x);
+int scivolo_function(int x) { return scivolo_base(x); }
 #endif
 
 #ifdef scivolomethod
