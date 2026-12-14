@@ -122,13 +122,13 @@ def emptyClauses(): Unit =
   println(java.net.ServerSocket(0).isClosed())
 
 def fields(): Unit =
-  import System.out.println as say
+  import StandardCharsets.US_ASCII.name as ascii
   val c: Charset = StandardCharsets.US_ASCII
   c match
-    case StandardCharsets.UTF_8 => say("utf")
-    case StandardCharsets.US_ASCII => say("ascii")
+    case StandardCharsets.UTF_8 => println("utf")
+    case StandardCharsets.US_ASCII => println(ascii())
   val order: String.CASE_INSENSITIVE_ORDER.type = String.CASE_INSENSITIVE_ORDER
-  say(order.compare("a", "A"))
+  println(order.compare("a", "A"))
 
 @main def jdkcalls =
   streams()
