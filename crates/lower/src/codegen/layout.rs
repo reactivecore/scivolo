@@ -13,6 +13,9 @@ use syntax::ast::Span;
 use syntax::ast::constant::Constant;
 use typer::tpd::{TNodeId, Tree};
 
+/// The conversion of a signed number, or a raw size, to the unsigned one of the same width.
+const UNSIGNED_OF: &str = "unsignedOf";
+
 /// The calls `stackalloc`'s size argument is taken through, by owner: conversions between
 /// integers and sizes.
 const SIZE_CONVERSIONS: [(&str, &[&str]); 4] = [
@@ -25,7 +28,7 @@ const SIZE_CONVERSIONS: [(&str, &[&str]); 4] = [
             "castRawSizeToInt",
             "castRawSizeToLong",
             "castRawSizeToLongUnsigned",
-            "unsignedOf",
+            UNSIGNED_OF,
         ],
     ),
     ("scala.scalanative.unsafe.Size$", &["byteToSize", "shortToSize", "intToSize"]),
@@ -77,29 +80,33 @@ impl Gen<'_, '_> {
 
     /// The size `stackalloc`'s argument `t` stands for, as a `size` (nscplugin's
     /// `getUnboxedSize`, which also drops a call with a conversion as its argument and
-    /// widens a `UByte` and a `UShort` as signed numbers).
-    fn unboxed_size(&mut self, t: TNodeId) -> Result<ValId> {
-        match self.l.tpd.tree(t).clone() {
-            Tree::Literal { value: Constant::Int(n) } => return Ok(self.val(Val::Size(n as i64 as u64))),
-            Tree::Block { stats, expr } if stats.is_empty() => return self.unboxed_size(expr),
-            Tree::Typed { expr, .. } => return self.unboxed_size(expr),
-            Tree::Apply { fun, args }
-                if let &[arg] = self.l.tpd.items(args)
-                    && self.is_size_conversion(fun) =>
-            {
-                return self.unboxed_size(arg);
+    /// widens a `UByte` and a `UShort`, also `unsignedOf` a `Byte` or `Short`, as signed numbers).
+    fn unboxed_size(&mut self, mut t: TNodeId) -> Result<ValId> {
+        let mut unsigned = false;
+        loop {
+            t = match self.l.tpd.tree(t).clone() {
+                Tree::Literal { value: Constant::Int(n) } => {
+                    return Ok(self.val(Val::Size(n as i64 as u64)));
+                }
+                Tree::Block { stats, expr } if stats.is_empty() => expr,
+                Tree::Typed { expr, .. } => expr,
+                Tree::Apply { fun, args }
+                    if let &[arg] = self.l.tpd.items(args)
+                        && let Some(conversion) = self.size_conversion(fun) =>
+                {
+                    unsigned = conversion == UNSIGNED_OF;
+                    arg
+                }
+                _ => break,
             }
-            _ => {}
         }
+
         let size = self.gen_expr(t)?;
         let ty = self.val_ty(size);
         let integer = |t: &Type| matches!(t, Type::Byte | Type::Short | Type::Int | Type::Long | Type::Size);
-        let mut conv = Conv::SSizeCast;
         let (value, value_ty) = match self.pool.ty(ty).clone() {
             Type::Ref { name, .. } if let Some(u) = unboxed(self.pool.top_name(name)).filter(integer) => {
-                if NARROW_UNSIGNED.contains(&self.pool.top_name(name)) {
-                    conv = Conv::ZSizeCast;
-                }
+                unsigned = NARROW_UNSIGNED.contains(&self.pool.top_name(name));
                 let box_ty = self.ty(Type::Ref { name, exact: false, nullable: true });
                 (self.emit(Op::Unbox { ty: box_ty, obj: size }), u)
             }
@@ -109,15 +116,20 @@ impl Gen<'_, '_> {
         if value_ty == Type::Size {
             return Ok(value);
         }
+
+        let narrow = matches!(value_ty, Type::Byte | Type::Short);
+        let conv = if unsigned && narrow { Conv::ZSizeCast } else { Conv::SSizeCast };
         let ty = self.ty(Type::Size);
         Ok(self.emit(Op::Conv { conv, ty, value }))
     }
 
-    /// Determines whether the function `fun` is a conversion between integers and sizes.
-    fn is_size_conversion(&mut self, fun: TNodeId) -> bool {
-        let Some(s) = self.l.tpd.sym(self.l.tpd.meth_part(fun)) else { return false };
-        let owner = self.l.u.symbol(s).owner.map(|o| self.l.u.full_name(o));
+    /// Determines the name of the conversion between integers and sizes the function `fun` is, if
+    /// it is one.
+    fn size_conversion(&mut self, fun: TNodeId) -> Option<&'static str> {
+        let s = self.l.tpd.sym(self.l.tpd.meth_part(fun))?;
+        let owner = self.l.u.symbol(s).owner.map(|o| self.l.u.full_name(o))?;
         let name = self.l.u.symbol(s).name.as_str();
-        SIZE_CONVERSIONS.iter().any(|(o, names)| owner.as_deref() == Some(o) && names.contains(&name))
+        let (_, names) = SIZE_CONVERSIONS.iter().find(|(o, _)| owner == *o)?;
+        names.iter().copied().find(|n| *n == name)
     }
 }

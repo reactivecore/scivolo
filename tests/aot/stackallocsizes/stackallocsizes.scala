@@ -20,6 +20,8 @@ object stackallocsizes {
   def longs(count: CSize): Long =
     apart(stackalloc[Byte](count * sizeof[Long]), stackalloc[Byte](count * sizeof[Long]))
   def ubyte(n: UByte): Long = apart(stackalloc[Byte](n), stackalloc[Byte](n))
+  def toUByte(n: Int): Long = apart(stackalloc[Byte](n.toUByte), stackalloc[Byte](n.toUByte))
+  def toUShort(n: Int): Long = apart(stackalloc[Byte](n.toUShort), stackalloc[Byte](n.toUShort))
   def converted(n: Int): Long = apart(stackalloc[Byte](n.toUSize), stackalloc[Byte](n.toUSize))
 
   def main(args: Array[String]): Unit = {
@@ -31,6 +33,8 @@ object stackallocsizes {
     println(s"twice(32.toUSize): ${call() >= 64}")
     println(s"count * sizeof[Long]: ${longs(size) >= 256}")
     println(s"200.toUByte: ${val d = ubyte((n + 168).toUByte); d >= 200 && d < 1000}")
+    println(s"n.toUByte: ${val d = toUByte(n + 168); d >= 200 && d < 1000}")
+    println(s"n.toUShort: ${val d = toUShort(n + 39968); d >= 40000 && d < 50000}")
     println(s"n.toUSize: ${converted(n * 2) >= 64}")
   }
 }
