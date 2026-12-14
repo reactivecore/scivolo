@@ -83,8 +83,8 @@ impl Typer<'_> {
     /// `to` (`ViewProto.isMatchedBy`, by `isApplicableType` to one argument): a method whose first
     /// explicit parameter may take a `q`, as `implicit def c(w: W[Int], n: Int = 0): OW[Int]` or
     /// `implicit def c(ws: W[Int]*): OW[Int]`; or a value with such an `apply` member or a
-    /// refinement of `apply`, as `implicit val f: W[Int] => OW[Int]`. A method without parameters
-    /// is not applicable.
+    /// refinement of `apply`, as `implicit val f: W[Int] => OW[Int]`, an opaque type's value by the
+    /// members of its upper bound. A method without parameters is not applicable.
     pub fn applies_as_view(&mut self, m: SymbolId, q: SymbolId, to: TypeId) -> bool {
         let sym = self.u.symbol(m);
         if !sym.is_implicit() || !matches!(sym.kind, Kind::Val | Kind::Def) {
@@ -96,10 +96,14 @@ impl Typer<'_> {
             let info = self.u.strip_poly(info);
             return self.types().method_may_apply(info, q, to);
         }
-        if refines_apply(self, info) {
+        let mut value = value_core(self, info);
+        let upper = self.u.opaque_upper(value);
+        if refines_apply(self, upper.unwrap_or(info)) {
             return true;
         }
-        let value = value_core(self, info);
+        if let Some(upper) = upper {
+            value = value_core(self, upper);
+        }
         let Some(c) = self.u.class_symbol(value) else { return true };
         self.class_members(c, nme::APPLY).into_iter().any(|a| {
             let info = self.u.member_info(value, a);

@@ -1109,9 +1109,10 @@ fn type_checks_with_a_suggested_import() {
 /// (Play JSON's `JsonConfiguration.Aux`), a function type, an alias of a `Conversion` type, a
 /// class whose `apply` takes a `W[Int]` (also with a default parameter after it or repeated), a
 /// refinement of `apply`, a method with a default parameter or a repeated one, a method without
-/// parameters giving a class with such an `apply`, a `Conversion` from `String` and one to an
-/// opaque type of `Any` (dotty's `given_Conversion_String_SettingAlias` and
-/// `Formatting.ShownDef.Shown`, on Play JSON's test class path).
+/// parameters giving a class with such an `apply`, an opaque type (#963), also bounded by a
+/// function type, a `Conversion` from `String` and one to an opaque type of `Any` (dotty's
+/// `given_Conversion_String_SettingAlias` and `Formatting.ShownDef.Shown`, on Play JSON's test
+/// class path).
 const VIEW_ALIASES: &[(&str, bool)] = &[
     (
         "class Dp { def apply(w: W[Int], n: Int = 0): OW[Int] = null }\nobject Dv { implicit val dp: Dp = null }",
@@ -1131,6 +1132,8 @@ const VIEW_ALIASES: &[(&str, bool)] = &[
         "trait Cfg { type Opts }\nobject Cfg { type Aux[O] = Cfg { type Opts = O }; implicit def default[O]: Cfg.Aux[O] = null }",
         false,
     ),
+    ("opaque type Cap = Int\nobject Cap { given default: Cap = 16 }", false),
+    ("opaque type Fun <: W[Int] => OW[Int] = W[Int] => OW[Int]\nobject Fun { given fun: Fun = null }", true),
     ("object Fv { implicit val fa: W[Int] => OW[Int] = null }", true),
     ("object Cv { type C = Conversion[W[Int], OW[Int]]; implicit val c: C = null }", true),
     ("class Ap { def apply(w: W[Int]): OW[Int] = null }\nobject Av { implicit val ap: Ap = new Ap }", true),

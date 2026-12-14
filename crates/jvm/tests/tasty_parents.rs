@@ -96,6 +96,11 @@ fn a_recompiled_object_inherits_through_a_tasty_parent_selecting_from_itself() {
 }
 
 #[test]
+fn givens_of_opaque_types_are_no_import_suggestions_for_a_mismatch() {
+    runs_against_tasty("opaquegivens", "opaquegivens");
+}
+
+#[test]
 fn overrides_match_members_of_self_types_and_higher_kinded_bounds_read_from_tasty() {
     runs_against_tasty("selftypeoverrides", "Selftypeoverrides");
 }
