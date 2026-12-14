@@ -1,5 +1,5 @@
-//! Compiles Scala Native's C runtime sources from `native/` into one shared library and one
-//! static archive.
+//! Compiles Scala Native's C runtime sources from `native/` into one shared library and two
+//! static archives, the second with Scala Native's multithreading.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -21,36 +21,63 @@ fn check(cmd: &mut Command, what: &str) {
     assert!(status.success(), "{what} failed");
 }
 
-/// Compiles every source into its own object under `obj_dir`, `jobs` at a time.
-fn objects(cc: &str, native: &Path, files: &[PathBuf], obj_dir: &Path) -> Vec<PathBuf> {
-    std::fs::create_dir_all(obj_dir).expect("creating the object directory");
-    let jobs = std::env::var("NUM_JOBS")
-        .ok()
-        .and_then(|n| n.parse().ok())
-        .or_else(|| std::thread::available_parallelism().ok().map(|n| n.get()))
-        .unwrap_or(4)
-        .max(1);
-    let objs: Vec<PathBuf> =
-        files.iter().enumerate().map(|(i, f)| object_name(obj_dir, native, i, f)).collect();
-    let mut failed = Vec::new();
-    for chunk in files.iter().zip(&objs).collect::<Vec<_>>().chunks(jobs) {
-        let children: Vec<_> =
-            chunk.iter().map(|(file, obj)| (compile(cc, native, file, obj), obj)).collect();
-        for (mut child, obj) in children {
-            let ok = child.wait().is_ok_and(|s| s.success());
-            if !ok {
-                failed.push(obj.display().to_string());
-            }
-        }
-    }
-    assert!(failed.is_empty(), "compiling {} failed", failed.join(", "));
-    objs
+/// The C compiler with the options of one build of the runtime, and where its objects go.
+struct Build<'a> {
+    cc: &'a str,
+    native: &'a Path,
+    obj_dir: PathBuf,
+    options: &'a [&'a str],
 }
 
-/// `obj_dir/<index>_<path under native with _ for />.o`.
-fn object_name(obj_dir: &Path, native: &Path, index: usize, file: &Path) -> PathBuf {
-    let rel = file.strip_prefix(native).expect("source under native/");
-    obj_dir.join(format!("{index}_{}", rel.to_string_lossy().replace('/', "_"))).with_extension("o")
+impl Build<'_> {
+    /// Compiles each of `files` into an object of its own, `NUM_JOBS` at a time.
+    fn objects(&self, files: &[PathBuf]) -> Vec<PathBuf> {
+        std::fs::create_dir_all(&self.obj_dir).expect("creating the object directory");
+        let jobs = std::env::var("NUM_JOBS")
+            .ok()
+            .and_then(|n| n.parse().ok())
+            .or_else(|| std::thread::available_parallelism().ok().map(|n| n.get()))
+            .unwrap_or(4)
+            .max(1);
+        let objs: Vec<PathBuf> = files.iter().enumerate().map(|(i, f)| self.object_name(i, f)).collect();
+        let mut failed = Vec::new();
+        for chunk in files.iter().zip(&objs).collect::<Vec<_>>().chunks(jobs) {
+            let children: Vec<_> = chunk.iter().map(|(file, obj)| (self.compile(file, obj), obj)).collect();
+            for (mut child, obj) in children {
+                let ok = child.wait().is_ok_and(|s| s.success());
+                if !ok {
+                    failed.push(obj.display().to_string());
+                }
+            }
+        }
+        assert!(failed.is_empty(), "compiling {} failed", failed.join(", "));
+        objs
+    }
+
+    /// `obj_dir/<index>_<path under native with _ for />.o`.
+    fn object_name(&self, index: usize, file: &Path) -> PathBuf {
+        let rel = file.strip_prefix(self.native).expect("source under native/");
+        let name = format!("{index}_{}", rel.to_string_lossy().replace('/', "_"));
+        self.obj_dir.join(name).with_extension("o")
+    }
+
+    fn compile(&self, file: &Path, obj: &Path) -> std::process::Child {
+        Command::new(self.cc)
+            .args(["-std=gnu11", "-O2", "-fPIC", "-w", "-c"])
+            .args(["-DSCALANATIVE_COMPILE_ALWAYS", "-D__SCALANATIVE_JAVALIB_Z", "-DSCALANATIVE_GC_IMMIX"])
+            .args(GC_CONFIG)
+            .args(self.options)
+            .arg("-I")
+            .arg(self.native.join("nativelib/scala-native"))
+            .arg("-I")
+            .arg(self.native.join("nativelib/scala-native/gc"))
+            .arg(file)
+            .arg("-o")
+            .arg(obj)
+            .stdin(Stdio::null())
+            .spawn()
+            .expect("running the C compiler")
+    }
 }
 
 /// The collector settings Scala Native's `GarbageCollectorConfig` passes by default.
@@ -63,21 +90,15 @@ const GC_CONFIG: [&str; 6] = [
     "-DSCALANATIVE_GC_CONFIG_STATS_ENABLED=0",
 ];
 
-fn compile(cc: &str, native: &Path, file: &Path, obj: &Path) -> std::process::Child {
-    Command::new(cc)
-        .args(["-std=gnu11", "-O2", "-fPIC", "-w", "-c"])
-        .args(["-DSCALANATIVE_COMPILE_ALWAYS", "-D__SCALANATIVE_JAVALIB_Z", "-DSCALANATIVE_GC_IMMIX"])
-        .args(GC_CONFIG)
-        .arg("-I")
-        .arg(native.join("nativelib/scala-native"))
-        .arg("-I")
-        .arg(native.join("nativelib/scala-native/gc"))
-        .arg(file)
-        .arg("-o")
-        .arg(obj)
-        .stdin(Stdio::null())
-        .spawn()
-        .expect("running the C compiler")
+/// The option that builds the runtime with several mutator threads and a lock word in objects;
+/// threads stop for the collector where they poll, not by a trap.
+const MULTITHREADING: &str = "-DSCALANATIVE_MULTITHREADING_ENABLED";
+
+/// Archives `objs` at `archive`.
+fn archive(objs: &[PathBuf], archive: &Path) {
+    let _ = std::fs::remove_file(archive);
+    let ar = std::env::var("AR").unwrap_or_else(|_| "ar".into());
+    check(Command::new(ar).arg("crs").arg(archive).args(objs), "archiving the Scala Native C runtime");
 }
 
 fn main() {
@@ -87,7 +108,11 @@ fn main() {
     sources(&native, &mut files);
     files.sort();
     let cc = std::env::var("CC").unwrap_or_else(|_| "clang".into());
-    let objs = objects(&cc, &native, &files, &out_dir.join("obj"));
+    let build = |dir: &str, options: &[&str]| {
+        Build { cc: &cc, native: &native, obj_dir: out_dir.join(dir), options }.objects(&files)
+    };
+
+    let objs = build("obj", &[]);
     let lib = out_dir.join(if cfg!(target_os = "macos") { "libsnrt.dylib" } else { "libsnrt.so" });
     let mut cmd = Command::new(&cc);
     cmd.args(["-shared"]).args(&objs).arg("-lz").arg("-o").arg(&lib);
@@ -97,11 +122,13 @@ fn main() {
         cmd.arg("-lpthread");
     }
     check(&mut cmd, "linking the Scala Native C runtime");
-    let archive = out_dir.join("libsnrt.a");
-    let _ = std::fs::remove_file(&archive);
-    let ar = std::env::var("AR").unwrap_or_else(|_| "ar".into());
-    check(Command::new(ar).arg("crs").arg(&archive).args(&objs), "archiving the Scala Native C runtime");
+
+    let (single, multi) = (out_dir.join("libsnrt.a"), out_dir.join("libsnrt-mt.a"));
+    archive(&objs, &single);
+    archive(&build("obj-mt", &[MULTITHREADING]), &multi);
+
     println!("cargo:rerun-if-changed={}", native.display());
     println!("cargo:rustc-env=SNRT_PATH={}", lib.display());
-    println!("cargo:rustc-env=SNRT_ARCHIVE={}", archive.display());
+    println!("cargo:rustc-env=SNRT_ARCHIVE={}", single.display());
+    println!("cargo:rustc-env=SNRT_ARCHIVE_MT={}", multi.display());
 }

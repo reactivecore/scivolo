@@ -98,7 +98,7 @@ pub fn executable(program: &Compiled, options: &[String], stub: &str, output: &P
     for file in [stub, "rt.c", "natives.c", "stack.c", "trace.c", "resources.c"] {
         cmd.arg(c.join(file));
     }
-    cmd.arg(snrt::archive()).args(&options).args(library_args(&named));
+    cmd.arg(snrt::archive(false)).args(&options).args(library_args(&named));
     cmd.args(FIXED.iter().map(|name| format!("-l{name}")));
     let linked = shimmed.and_then(|()| captured(&mut cmd));
     for file in [&obj, &src, &shim_obj] {

@@ -8,8 +8,8 @@ Usage: scripts/dist.py build   build tmp/dist/scivolo-<version>-<target>/ and it
 
 Layout: bin/ the programs; lib/ the C runtime, the checked-in TASTy jars, the Scala.js linker
 scala-js-ld (from fetch-scala-js-ld.sh; none on Linux arm64), lib/scala/ the library jars (from
-fetch-libs.sh), lib/aot/ the runtime archive and C stubs of native executables; licenses/ the
-licence texts, licenses/crates/ those of the Rust crates in the programs.
+fetch-libs.sh), lib/aot/ the runtime archives, without and with multithreading, and the C stubs of
+native executables; licenses/ the licence texts, licenses/crates/ those of the Rust crates in the programs.
 """
 import json
 import os
@@ -111,7 +111,8 @@ def build():
         shutil.copy2(RELEASE / p, out / "bin")
     shared = "libsnrt.dylib" if platform.system() == "Darwin" else "libsnrt.so"
     shutil.copy2(snrt / shared, lib)
-    shutil.copy2(snrt / "libsnrt.a", lib / "aot")
+    for archive in ["libsnrt.a", "libsnrt-mt.a"]:
+        shutil.copy2(snrt / archive, lib / "aot")
     shutil.copytree(ROOT / "crates/aot/c", lib / "aot/c")
     if target() in LINKER_TARGETS:
         shutil.copy2(output([ROOT / "scripts/fetch-scala-js-ld.sh"], stderr=None).strip(), lib / LINKER)
