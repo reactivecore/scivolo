@@ -104,16 +104,16 @@ impl Cmp<'_> {
     }
 
     /// Whether `t` is a path whose value does not depend on another: a package, a `this`, or a
-    /// top-level object.
+    /// static object, also as the type of its class.
     fn is_static_path(&mut self, t: TypeId) -> bool {
         match *self.u.ty(t) {
             Type::Package(_) | Type::PackageName(_) | Type::This(_) => true,
-            Type::TermRef(..) | Type::Sym(..) => self.named(t).and_then(|n| n.sym).is_some_and(|s| {
-                let owner = self.u.symbol(s).owner;
-                self.u.symbol(s).kind == Kind::Package
-                    || self.u.symbol(s).flags.has(OBJECT)
-                        && owner.is_some_and(|o| self.u.symbol(o).kind == Kind::Package)
-            }),
+            Type::TermRef(..) | Type::TypeRef(..) | Type::Sym(..) => {
+                self.named(t).and_then(|n| n.sym).is_some_and(|s| {
+                    self.u.symbol(s).kind == Kind::Package
+                        || self.u.symbol(s).flags.has(OBJECT) && self.u.is_static_symbol(s)
+                })
+            }
             _ => false,
         }
     }

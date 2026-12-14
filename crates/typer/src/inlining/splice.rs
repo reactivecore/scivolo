@@ -55,6 +55,7 @@ impl Inlining<'_> {
         let [tree] = self.quoted_trees(&expanded, &args)?[..] else {
             return Err((span, "a splice returning other than one expression").into());
         };
+        let tree = self.separate_repeated_definitions(tree, owner)?;
         self.check_macro_tree(tree, owner, None)?;
         if self.reports_escaped_variables(tree, &args, fresh) || self.reports_named_closure(tree) {
             return Ok(Some(t));

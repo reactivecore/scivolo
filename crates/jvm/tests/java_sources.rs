@@ -55,6 +55,12 @@ fn java_fields_assigned_through_getters_call_the_getters() {
     runs_as_checked("fieldassign", "fieldassign", "fieldassign.check");
 }
 
+/// Lists inferred from instances of static nested Java classes passed to Java methods.
+#[test]
+fn inferred_types_of_static_nested_java_classes_conform_to_java_s() {
+    runs_as_checked("staticnested", "Main", "staticnested.check");
+}
+
 /// Compiles tests/jvm/javasources/`dir`, runs `main` on `java -Xverify:all` and compares its
 /// output with tests/jvm/javasources/`check`.
 fn runs_as_checked(dir: &str, main: &str, check: &str) {

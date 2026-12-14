@@ -20,18 +20,24 @@ impl Typer<'_> {
     /// type `tycon` applied to wildcards (dotty's `paramInfoAsSeenFrom` of `tparamBounds`).
     /// A reference to `p` itself, F-bounded as in `T <: Ord[T]`, or to another parameter in a
     /// covariant position, as `B` in `A <: List[B]`, is its selection on that type, `C[?]#B`;
-    /// another in a contravariant position becomes its lower bound, as `B` in `A <: B => Int`
-    /// does, `Nothing & Any`; in an invariant one a wildcard of its bounds, as `Box[?]` for
-    /// `A <: Box[B]`, and a type around such a wildcard in an invariant position a wildcard up to
-    /// it, as `Box[? <: Box[?]]` for `A <: Box[Box[B]]`.
+    /// another in a contravariant position becomes its lower bound, as `B` in `A <: B => Int` or
+    /// in `K[_ <: B]` does, `Nothing & Any`; in an invariant one a wildcard of its bounds, as
+    /// `Box[?]` for `A <: Box[B]`, and a type around such a wildcard in an invariant position a
+    /// wildcard up to it, as `Box[? <: Box[?]]` for `A <: Box[Box[B]]`.
     pub fn param_info_seen_from_wildcards(
         &mut self,
         p: SymbolId,
         tycon: TypeId,
         params: &[SymbolId],
     ) -> TypeId {
-        params.iter().for_each(|&q| self.complete(q));
+        self.complete(p);
         let info = self.u.info(p);
+        for &q in params {
+            if q != p && self.refers_to(info, &[q]) {
+                self.complete(q);
+            }
+        }
+
         let Some(class) = self.u.symbol(p).owner else { return info };
         let empty = self.u.intern_type(Type::Bounds(NOTHING, ANY));
         let applied = self.u.intern_applied(tycon, &vec![empty; params.len()]);

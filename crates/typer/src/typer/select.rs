@@ -225,10 +225,7 @@ impl Typer<'_> {
         if syms.is_empty() {
             return self.unsupported(id, MEMBER_NOT_FOUND);
         }
-        let syms = match converted {
-            true => syms,
-            false => self.accessible_or_inherited(syms, qual_tpe, &text, ctx),
-        };
+        let syms = self.accessible_or_inherited(syms, qual_tpe, &text, ctx);
         let sym = match self.chosen_or_viewed(id, (&syms, qual_tpe), pt, ctx) {
             Chosen::Sym(sym) => self.jdk_inherited(sym),
             Chosen::Unchosen(e)

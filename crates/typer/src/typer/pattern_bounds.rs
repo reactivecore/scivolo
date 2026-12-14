@@ -48,9 +48,9 @@ impl Typer<'_> {
         (self.tpd.node(T::Ident { name: wild }, at, Some(bounds), None), Some((name, span)))
     }
 
-    /// The bounds of the `i`th type parameter of class `tycon` if they are of a higher or any kind
-    /// and refer to no other parameter (dotty's `isLambdaSub`); an error while the parameter
-    /// with bounds is being completed.
+    /// The bounds of the `i`th type parameter of class `tycon`, as seen from `tycon` applied to
+    /// wildcards, if they are of a higher or any kind (dotty's `isLambdaSub` and `tparamBounds`);
+    /// an error while the parameter with bounds is being completed.
     fn lambda_sub_param_bounds(&mut self, tycon: TypeId, i: usize) -> Result<Option<TypeId>, Refusal> {
         let Some(c) = self.u.sym_of(tycon) else { return Ok(None) };
         if self.u.symbol(c).kind != Kind::Class {
@@ -76,8 +76,13 @@ impl Typer<'_> {
         let info = self.u.info(param);
         let Some((_, hi)) = self.u.bounds(info) else { return Ok(None) };
         let any_kind = self.u.class_symbol(hi) == Some(self.u.defn().any_kind);
-        let lambda = self.u.lambda(hi).is_some();
-        Ok(((any_kind || lambda) && !self.refers_to(info, &params)).then_some(info))
+        if !any_kind && self.u.lambda(hi).is_none() {
+            return Ok(None);
+        }
+        match self.refers_to(info, &params) {
+            true => Ok(Some(self.param_info_seen_from_wildcards(param, tycon, &params))),
+            false => Ok(Some(info)),
+        }
     }
 
     /// Type arguments `args` of `tycon` in a pattern's type tree with each wildcard replaced by a

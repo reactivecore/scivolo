@@ -54,11 +54,12 @@ impl Typer<'_> {
     pub fn import_info(&mut self, i: usize) -> Option<&ImportInfo> {
         let pending = match self.imports[i] {
             ImportEntry::Pending { tree, ctx } => Some((tree, ctx, false)),
-            ImportEntry::Completing { tree, ctx, again: false } => Some((tree, ctx, true)),
+            ImportEntry::Completing { tree, ctx, again: false, .. } => Some((tree, ctx, true)),
             ImportEntry::Completing { .. } | ImportEntry::Done(_) => None,
         };
         if let Some((tree, ctx, again)) = pending {
-            self.imports[i] = ImportEntry::Completing { tree, ctx, again };
+            let object_classes = self.object_classes_completing;
+            self.imports[i] = ImportEntry::Completing { tree, ctx, again, object_classes };
             let outer = self.scope_levels.path_objects.replace(Vec::new());
             let info = self.typed_import_path(tree, ctx);
             let classes = std::mem::replace(&mut self.scope_levels.path_objects, outer).unwrap_or_default();

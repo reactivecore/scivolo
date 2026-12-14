@@ -9,25 +9,39 @@ use tasty::{Kind, SymbolId, Type, TypeId, TypeVars};
 /// How many steps through references, bounds and parts finding a member may take.
 const MAX_MEMBER_DEPTH: u32 = 64;
 
+/// How a search for members goes on in a part of a type.
+#[derive(Clone, Copy)]
+struct Within {
+    /// How many steps through references, bounds and parts it may still take.
+    depth: u32,
+    /// Where the members are selected, if the inaccessible ones of an intersection are hidden.
+    ctx: Option<Ctx>,
+    /// The outermost intersection, from which the members of nested ones are seen (the `pre` of
+    /// dotty's `findMember`).
+    site: Option<TypeId>,
+}
+
 impl Typer<'_> {
     /// The members named `name` of type `t`.
     pub fn type_members(&mut self, t: TypeId, name: &str) -> Vec<SymbolId> {
-        let found = self.members_within(t, name, (MAX_MEMBER_DEPTH, None));
+        let found = self.members_within(t, name, Within { depth: MAX_MEMBER_DEPTH, ctx: None, site: None });
         self.without_clashing(found)
     }
 
     /// The members named `name` of type `t` as selected in `ctx`: of an intersection's matching
     /// members, those inaccessible in `ctx` hidden.
     pub fn type_members_in(&mut self, t: TypeId, name: &str, ctx: Ctx) -> Vec<SymbolId> {
-        let found = self.members_within(t, name, (MAX_MEMBER_DEPTH, Some(ctx)));
+        let within = Within { depth: MAX_MEMBER_DEPTH, ctx: Some(ctx), site: None };
+        let found = self.members_within(t, name, within);
         self.without_clashing(found)
     }
 
-    /// The members named `name` of type `t`, none if finding them takes more than `depth` steps
-    /// through references, bounds and parts.
-    fn members_within(&mut self, t: TypeId, name: &str, (depth, ctx): (u32, Option<Ctx>)) -> Vec<SymbolId> {
+    /// The members named `name` of type `t`, none if finding them takes more steps than `within`
+    /// allows.
+    fn members_within(&mut self, t: TypeId, name: &str, within: Within) -> Vec<SymbolId> {
+        let Within { depth, ctx, site } = within;
         let Some(depth) = depth.checked_sub(1) else { return Vec::new() };
-        let within = (depth, ctx);
+        let within = Within { depth, ..within };
         if let Some(hi) = self.u.opaque_upper(t) {
             return self.members_within(hi, name, within);
         }
@@ -99,7 +113,7 @@ impl Typer<'_> {
                     self.members_within(info, name, within)
                 }
             },
-            Type::Alias(a) => self.members_within(a, name, (depth + 1, ctx)),
+            Type::Alias(a) => self.members_within(a, name, Within { depth: depth + 1, ..within }),
             Type::Bounds(_, a)
             | Type::Refined(a, ..)
             | Type::Rec(_, a)
@@ -118,13 +132,15 @@ impl Typer<'_> {
                 self.members_within(under, name, within)
             }
             Type::And(a, b) => {
+                let site = site.unwrap_or(t);
+                let within = Within { site: Some(site), ..within };
                 let (ma, mb) = (self.members_within(a, name, within), self.members_within(b, name, within));
                 if ma.is_empty() && self.needs_joint_member(a, name)
                     || mb.is_empty() && self.needs_joint_member(b, name)
                 {
                     return Vec::new();
                 }
-                self.and_members(t, (ma, mb), ctx)
+                self.and_members(site, (ma, mb), ctx)
             }
             Type::Or(a, b, _) => match self.u.join(t) {
                 Some(j) if !matches!(self.u.ty(j), Type::Or(..)) => self.members_within(j, name, within),

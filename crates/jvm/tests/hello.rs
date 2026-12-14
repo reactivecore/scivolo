@@ -2510,6 +2510,8 @@ fn a_java_annotation_with_an_argument_that_is_no_constant_is_refused() {
     }
     let code = "class R { @java.beans.Transient(sys.props.isEmpty) def f = 1 }";
     refuses("refusedannotation", code, "Java annotation arguments other than constants");
+    let code = "object N { val s: \"s\" = \"s\" }\n@jdk.jfr.Name(N.s) class R extends jdk.jfr.Event";
+    refuses("refusedannotationval", code, "Java annotation arguments other than constants");
 }
 
 #[test]
