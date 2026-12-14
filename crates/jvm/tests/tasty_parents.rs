@@ -95,6 +95,25 @@ fn a_recompiled_object_inherits_through_a_tasty_parent_selecting_from_itself() {
     runs_against_tasty("recompiledselfprefix", "q.recompiledselfprefix");
 }
 
+/// #695: the pair of `val (a, b) = …` is `$N$` as dotty names it, as an abstract member of the trait
+/// and as the local variable of an inlined body; the field and trait setter made of the member
+/// are `lib$Dispatching$$$N`.
+#[test]
+fn pattern_definitions_read_from_tasty_keep_the_names_of_their_pairs() {
+    runs_against_tasty("patterntraits", "patterntraits");
+    let user = root().join("tmp/jvm-test/patterntraits/user");
+    let has = |class: &str, name: &str| {
+        let utf8 = [&[1, 0, name.len() as u8], name.as_bytes()].concat();
+        std::fs::read(user.join(class)).is_ok_and(|bytes| bytes.windows(utf8.len()).any(|w| w == utf8))
+    };
+    if user.exists() {
+        assert!(has("patterntraits$.class", "$3$"));
+        assert!(has("Dispatcher.class", "lib$Dispatching$$$2$"));
+        assert!(has("Dispatcher.class", "lib$Dispatching$$$2"));
+        assert!(has("Dispatcher.class", "lib$Dispatching$_setter_$lib$Dispatching$$$2_$eq"));
+    }
+}
+
 #[test]
 fn givens_of_opaque_types_are_no_import_suggestions_for_a_mismatch() {
     runs_against_tasty("opaquegivens", "opaquegivens");

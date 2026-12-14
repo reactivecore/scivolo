@@ -1,6 +1,6 @@
 //! dotty's phases between the typer and NIR generation, each a pass over the unit.
 
-mod accessor_names;
+pub(crate) mod accessor_names;
 pub(crate) mod adapt;
 mod adapted;
 mod anon_class;

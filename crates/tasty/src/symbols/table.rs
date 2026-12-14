@@ -14,7 +14,7 @@ use super::{Flags, Kind, NameKind};
 use crate::NodeId;
 
 /// Changes whenever the layout or what `entries` computes changes; images are keyed by it.
-pub const SYMBOL_TABLE_VERSION: u32 = 3;
+pub const SYMBOL_TABLE_VERSION: u32 = 4;
 
 const KINDS: [Kind; 6] = [Kind::Class, Kind::Type, Kind::TypeParam, Kind::Param, Kind::Val, Kind::Def];
 

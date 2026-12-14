@@ -79,7 +79,8 @@ impl<'a> Names<'a> {
         self.entries.iter().enumerate().map(|(i, n)| (NameRef(i as u32), n))
     }
 
-    /// Source-level spelling; signed names drop their signature.
+    /// Source-level spelling, the unique name 1 of the empty name as `$1$`; signed names drop their
+    /// signature.
     pub fn show(&self, r: NameRef) -> String {
         let mut s = String::new();
         self.write(&mut s, r, false);
@@ -122,6 +123,9 @@ impl<'a> Names<'a> {
                 }
                 self.write(s, *sep, sig);
                 let _ = write!(s, "{num}");
+                if under.is_none() && matches!(self.get(*sep), Some(Name::Utf8(name_kinds::UNIQUE))) {
+                    s.push('$');
+                }
             }
             Name::DefaultGetter(u, i) => {
                 self.write_part(s, *u, sig, last);
@@ -251,6 +255,20 @@ fn read_name<'a>(cur: &mut Cursor<'a>, next: u32) -> Result<Name<'a>> {
 #[cfg(test)]
 mod tests {
     use super::{Name, NameRef, Names};
+
+    #[test]
+    fn only_the_unique_name_of_the_empty_name_ends_in_a_dollar_sign() {
+        let entries = vec![
+            Name::Utf8("$"),
+            Name::Utf8("evidence$"),
+            Name::Utf8("x"),
+            Name::Unique { sep: NameRef(0), num: 2, under: None },
+            Name::Unique { sep: NameRef(1), num: 2, under: None },
+            Name::Unique { sep: NameRef(0), num: 2, under: Some(NameRef(2)) },
+        ];
+        let names = Names { entries };
+        assert_eq!([3, 4, 5].map(|i| names.show(NameRef(i))), ["$2$", "evidence$2", "x$2"]);
+    }
 
     #[test]
     fn accessor_prefixes_go_before_the_last_part_under_its_derived_names() {

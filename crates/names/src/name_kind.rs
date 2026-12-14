@@ -102,7 +102,8 @@ impl NameKind {
             NameKind::DefaultGetter(num) => format!("{DEFAULT_GETTER}{}", num + 1),
             NameKind::Simple | NameKind::Other => return None,
         };
-        text.strip_suffix(suffix.as_str())
+        let base = text.strip_suffix(suffix.as_str())?;
+        (!base.is_empty() || self.separator() != Some(UNIQUE)).then_some(base)
     }
 
     /// Gives a unique name's kind number `num`; other kinds stay.
@@ -124,6 +125,7 @@ mod tests {
         let cases = [
             (unique("$", 1), "fileIndex$1", Some("fileIndex")),
             (unique("$", 3), "$3$", Some("")),
+            (unique("$", 3), "$3", None),
             (unique("evidence$", 2), "evidence$2", Some("")),
             (unique("$proxy", 1), "x$proxy1", Some("x")),
             (NameKind::DefaultGetter(1), "f$default$2", Some("f")),
