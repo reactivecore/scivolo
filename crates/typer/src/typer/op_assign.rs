@@ -82,7 +82,8 @@ impl Typer<'_> {
     }
 
     /// `lhs = lhs op args` for application `id` of `fun`, `lhs.op=`, to `args`; `None` if `fun`
-    /// is no assignment operator or `lhs` has a member `op=`.
+    /// is no assignment operator, `lhs` has a member `op=`, or `lhs` cannot be assigned as it is
+    /// the cast value of a structural member or a type application.
     pub fn op_assign(&mut self, id: NodeId, fun: NodeId, args: List, ctx: Ctx) -> Option<TNodeId> {
         let Tree::Select { qualifier: lhs, name } = *self.ast.tree(fun) else { return None };
         let text = self.text(name.name).to_owned();
@@ -98,6 +99,9 @@ impl Typer<'_> {
             Ok(true) => return None,
             Err(what) => return Some(self.unsupported(id, what)),
             Ok(false) => {}
+        }
+        if matches!(self.tpd.tree(typed_lhs), T::TypeApply { .. }) {
+            return None;
         }
         let mut defs = Vec::new();
         let lifted = match self.lift_assigned(&mut defs, typed_lhs, ctx) {
@@ -177,9 +181,6 @@ impl Typer<'_> {
             }
             return Err(Refusal::gap("extension method"));
         }
-        let before = self.constraint.attempt();
-        let converted = self.converted(qual, Goal::Member(name), ctx);
-        self.constraint.abandon(before);
-        Ok(converted?.is_some())
+        Ok(self.unconstrained(|t| t.converted(qual, Goal::Member(name), ctx))?.is_some())
     }
 }

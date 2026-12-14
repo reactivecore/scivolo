@@ -9,7 +9,7 @@ use super::type_ops::TypeOps;
 use crate::ctx::{LevelId, Levels};
 use crate::tpd::TNodeId;
 use rustc_hash::{FxHashMap, FxHashSet};
-use tasty::{GadtChanges, Mark, SymbolId, Type, TypeId, Universe};
+use tasty::{GadtChanges, GadtConstraint, Mark, SymbolId, Type, TypeId, Universe};
 
 /// Holds what the cases being typed know of the type parameters their patterns narrow: in
 /// `def f[T](b: Box[T]): T = b match { case IntBox(i) => i }` the case knows `T = Int` (dotty's
@@ -44,9 +44,10 @@ pub struct CaseMark {
     cases: u32,
 }
 
-/// The GADT bounds undone while a definition is typed ahead, restored after it.
+/// The GADT constraint before the bounds of cases were undone for a definition typed ahead, which
+/// is restored after it with its log, so that the marks taken before stay valid.
 pub struct Suspended {
-    undone: Option<GadtChanges>,
+    whole: Option<GadtConstraint>,
     cases: u32,
 }
 
@@ -97,18 +98,18 @@ impl Gadt {
     pub fn suspend(&mut self, u: &mut Universe, levels: &Levels, level: LevelId) -> Suspended {
         let first = self.open.iter().find(|&&(case, _)| !encloses(levels, case, level));
         let mark = first.map_or(u.gadt().mark(), |&(_, mark)| mark);
-        let undone = u.gadt().changes_since(mark);
+        let whole = (u.gadt().mark().0 > mark.0).then(|| u.gadt().clone());
         u.gadt_mut().rollback(mark);
-        self.suspended += usize::from(undone.is_some());
-        Suspended { undone, cases: std::mem::replace(&mut self.cases, 0) }
+        self.suspended += usize::from(whole.is_some());
+        Suspended { whole, cases: std::mem::replace(&mut self.cases, 0) }
     }
 
     /// Restores the bounds `suspend` undid.
     pub fn resume(&mut self, u: &mut Universe, suspended: Suspended) {
         self.cases = suspended.cases;
-        if let Some(changes) = suspended.undone {
+        if let Some(whole) = suspended.whole {
             self.suspended -= 1;
-            u.gadt_mut().redo(changes);
+            *u.gadt_mut() = whole;
         }
     }
 

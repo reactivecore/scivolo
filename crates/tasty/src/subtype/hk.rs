@@ -3,79 +3,16 @@
 //   compiler/src/dotty/tools/dotc/core/TypeComparer.scala
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 //! Higher-kinded types: a type variable applied to arguments, constrained to a constructor of
-//! the other side (dotty's `compareAppliedTypeParamRef`), constructors combined under a lambda
-//! (`liftIfHK`), and tuple classes as nested pairs.
+//! the other side (dotty's `compareAppliedTypeParamRef`), and tuple classes as nested pairs.
 
 use super::Cmp;
 use crate::types::{Binder, NameId, Type, TypeId};
 use crate::{ANY, FileId, Kind, NOTHING, SymbolId};
 
-/// The files of the binders of adapted constructors (numbered by the constructor they apply)
-/// and of combined constructors.
+/// The file of the binders of adapted constructors, numbered by the constructor they apply.
 const ADAPTED: u32 = u32::MAX - 3;
-const LIFTED: u32 = u32::MAX - 4;
-
-/// `&`, or `|` making a soft union if `.0`.
-#[derive(Clone, Copy, PartialEq)]
-pub enum Connective {
-    And,
-    Or(bool),
-}
 
 impl Cmp<'_> {
-    /// `a` and `b` combined by `op`; for two constructors of as many parameters, a type lambda
-    /// of that of their applications (dotty's `liftIfHK`).
-    pub fn lift_if_constructors(&mut self, a: TypeId, b: TypeId, op: Connective) -> TypeId {
-        let combined = match (self.hk_arity(a), self.hk_arity(b)) {
-            (Some(n), Some(m)) if n == m => n,
-            _ => return self.balanced(a, b, op),
-        };
-        let binder = Binder(FileId(LIFTED), a.0.wrapping_mul(0x9e37_79b9) ^ b.0);
-        let bounds = self.u.intern_type(Type::Bounds(NOTHING, ANY));
-        let params: Vec<(NameId, TypeId)> =
-            (0..combined).map(|i| (self.u.intern_name(&format!("X{i}")), bounds)).collect();
-        let refs: Vec<TypeId> =
-            (0..combined as u32).map(|i| self.u.intern_type(Type::Param(binder, i))).collect();
-        let (applied_a, applied_b) = (self.apply(a, &refs), self.apply(b, &refs));
-        let result = match op {
-            Connective::And => self.glb(applied_a, applied_b),
-            Connective::Or(soft) => self.lub_as(applied_a, applied_b, soft),
-        };
-        self.u.intern_lambda(binder, &params, result)
-    }
-
-    /// `a` and `b` combined by `op`, rebalanced if one side has more than one part more than
-    /// the other (dotty's `AndType.balanced`, `OrType.balanced`).
-    fn balanced(&mut self, a: TypeId, b: TypeId, op: Connective) -> TypeId {
-        if let Connective::Or(soft) = op {
-            return self.u.union(a, b, soft);
-        }
-        let mut parts = Vec::new();
-        self.flattened(a, &mut parts);
-        let left = parts.len();
-        self.flattened(b, &mut parts);
-        if left.abs_diff(parts.len() - left) <= 1 {
-            return self.u.intern_type(Type::And(a, b));
-        }
-        self.built(&parts)
-    }
-
-    fn flattened(&self, t: TypeId, out: &mut Vec<TypeId>) {
-        match *self.u.ty(t) {
-            Type::And(x, y) => [x, y].into_iter().for_each(|p| self.flattened(p, out)),
-            _ => out.push(t),
-        }
-    }
-
-    fn built(&mut self, parts: &[TypeId]) -> TypeId {
-        if let [t] = parts {
-            return *t;
-        }
-        let (x, y) = parts.split_at(parts.len() / 2);
-        let (x, y) = (self.built(x), self.built(y));
-        self.u.intern_type(Type::And(x, y))
-    }
-
     /// `a <: v[args]` for variable constructor `v` without instance: `v` above the constructor
     /// of `a`, or of a base type of `a`, applied to the arguments `args` leave over.
     pub fn var_constructor_above(&mut self, a: TypeId, var: TypeId, args: &[TypeId]) -> bool {

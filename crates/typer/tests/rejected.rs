@@ -541,6 +541,39 @@ fn alias_applications_of_skolems_at_contravariant_and_invariant_positions() {
     check(&[], &[contravariant, invariant, class]);
 }
 
+/// A skolem in a method of a refinement of an inferred type, also one of a dependent function
+/// type's result, and type variables of a pattern bounded at invariant positions are
+/// approximated.
+#[test]
+fn skolems_and_pattern_variables_at_any_position_are_approximated() {
+    let skolem = "def mk[X](x: X): X = x
+        def fr(x: Any): reflect.Selectable { def m(y: x.type): Int } = ???
+        def r(i: Int) = fr(mk(i))";
+    let dependent = "trait T { type X; def x: X }
+        class R { def m(y: T): Any = y.x }
+        def g: (x: T) => R { def m(y: T): x.X | y.X } = ???
+        class I extends T { type X = Int; def x = 1 }
+        def f = { val r = g(I()); r.m(I()) }";
+    let pattern = "class Con[-T]
+        class Box[T]
+        class C[A <: Con[Box[B] & String], B]
+        class D[A <: Box[Box[B] | Int], B]
+        def f(x: Any) = x match
+          case _: C[a, b] => 1
+          case _: D[a, b] => 2
+          case _ => 3";
+    check(&[], &[skolem, dependent, pattern]);
+}
+
+/// A type variable that occurs as a method parameter of a refinement occurs contravariantly and is
+/// maximized.
+#[test]
+fn a_type_variable_in_a_refinement_is_instantiated_by_its_variance() {
+    let maximized = "def con[X](x: X): { def put(y: X): String } = ???
+        def f = { val r = con(1); val s: { def put(y: Any): String } = r; 1 }";
+    check(&[], &[maximized]);
+}
+
 #[test]
 fn local_class_vars_in_the_type_of_a_block() {
     check(
@@ -1476,6 +1509,44 @@ def f[T](e: Expr[T]): T = e match
   case IsA() | IsB() => new B {}
 ";
     check(&[(program, PLAIN_MISMATCH)], &[]);
+}
+
+/// A local class completed while a case is typed leaves the marks of the GADT constraint valid:
+/// what an inner case narrows ends with it, and an overload is tried with the constraint kept.
+#[test]
+fn definitions_completed_in_a_gadt_case_keep_its_constraint() {
+    let narrowed = "enum E[T]:
+  case I extends E[Int]
+trait Box[T]
+class IntBox extends Box[Int]
+def f[T, U](e: E[T], g: Box[U], y: U): Int =
+  def r: Int = e match
+    case E.I =>
+      g match
+        case _: Late => 1
+        case _ =>
+          val n: Int = y
+          n + 1
+  class Late extends Mid
+  class Mid extends IntBox
+  r
+";
+    let overloaded = "enum E[T]:
+  case I extends E[Int]
+trait Key
+object O:
+  def over(k: Key { val v: String }, n: String): String = \"s\"
+  def over(k: Key { val v: Int }, n: Int): Int = 2
+def f[T](e: E[T], x: T): T =
+  lazy val k: K = new K
+  def r: T = e match
+    case E.I =>
+      val m: Int = O.over(k, 1)
+      x + m
+  class K extends Key { val v = 1 }
+  r
+";
+    check(&[(narrowed, "Required: Int")], &[overloaded]);
 }
 
 #[test]
@@ -2934,6 +3005,99 @@ fn overloaded_refinements_not_taking_the_arguments_are_not_typed() {
     );
 }
 
+/// A refinement of a method with other parameters than a member of its name is E133.
+#[test]
+fn refinements_overloading_a_member() {
+    let lib = "class C { def o(x: Int): Any = x; def o(x: String): Any = x; def p(x: Int): Any = x; val v: Any = 1 }\n";
+    let texts = ["def o(x: Int): Int", "def p(x: String): Int", "def v(x: Int): Int", "val o: Int"]
+        .map(|refinement| format!("{lib}object O {{ type A = C {{ {refinement} }} }}\n"));
+    for text in &texts {
+        check_codes(&[(text, &[(133, &text[text.rfind("{ ").expect("the refinement") + 6..])])]);
+    }
+    check(
+        &[],
+        &[
+            &format!("{lib}object O {{ type A = C {{ def p(x: Int): Int; val v: Int }} }}\n"),
+            "abstract class C { type T; def g(y: T): T }\n\
+             object O { type A = C { def g(y: String): String; type T = String } }\n",
+            "class C { private def o(x: String): Any = x; def o(x: Int): Any = x; private def v: Any = 1 }\n\
+             object O { type A = C { def o(x: Int): Int }; type B = C { def v(x: Int): Int } }\n",
+        ],
+    );
+}
+
+/// `+=` on a structural variable and structural calls with a repeated argument after others.
+#[test]
+fn structural_assignment_operators_and_repeated_arguments() {
+    let lib = "import scala.reflect.Selectable.reflectiveSelectable\n";
+    let op = format!("{lib}object O {{ def f(e: AnyRef {{ var n: Int }}) = {{ e.n += 1 }} }}\n");
+    let call = format!(
+        "{lib}object O {{ def f(e: {{ def all(x: Int, ys: String*): Int }}): Int = e.all(1, \"a\", \"b\") }}\n"
+    );
+    check_codes(&[(&op, &[(8, "+= 1")]), (&call, &[(0, "\"a\"")])]);
+}
+
+/// A type member without variance in a refinement is invariant, and its variance is not lost.
+#[test]
+fn variances_of_refinement_type_members() {
+    let mismatch = "Found";
+    let method = |bounds: &str, result: &str| {
+        format!(
+            "import scala.reflect.Selectable.reflectiveSelectable\n\
+             object O {{ def a[T <: {{ type G{bounds}; val g: G[Int] }}](t: T): t.G[{result}] = t.g }}\n"
+        )
+    };
+    check(
+        &[
+            (&method("[X]", "Any"), mismatch),
+            (&method("[-X]", "Any"), mismatch),
+            (&method("[+X]", "Nothing"), mismatch),
+        ],
+        &[&method("[X]", "Int"), &method("[-X]", "Nothing"), &method("[+X]", "Any")],
+    );
+    let twice = |tpe: &str, result: &str| {
+        format!(
+            "import scala.reflect.Selectable.reflectiveSelectable\n\
+             object O {{ trait C {{ type G[+X]; def g: G[Int] }}; trait D {{ type G[-X]; def g: G[Int] }}\n\
+             def a(t: {tpe}): t.G[{result}] = t.g }}\n"
+        )
+    };
+    let (co, contra) = ("{ type G[+X]; val g: G[Int] }", "{ type G[-X]; val g: G[Int] }");
+    let types = [
+        "C { type G[-X] }".to_owned(),
+        "D { type G[+X] }".to_owned(),
+        format!("{co} {{ type G[-X] }}"),
+        format!("{contra} {{ type G[+X] }}"),
+        format!("{contra} & {{ type G[+X] }}"),
+    ];
+    for tpe in &types {
+        check(&[(&twice(tpe, "Nothing"), mismatch)], &[&twice(tpe, "Any")]);
+    }
+    check(&[], &[&twice("C { type G[X] }", "Any"), &twice(&format!("{co} {{ type G[X] }}"), "Any")]);
+}
+
+/// A type member of a refinement is no other one of it, also if neither has a symbol.
+#[test]
+fn type_members_of_a_refinement_differ() {
+    let method = |result: &str| {
+        format!(
+            "import scala.reflect.Selectable.reflectiveSelectable\n\
+             object O {{ def a(t: {{ type G[+X]; type H[+X]; val g: G[Int] }}): t.{result}[Any] = t.g }}\n"
+        )
+    };
+    check(&[(&method("H"), "Found")], &[&method("G")]);
+}
+
+/// A sequence argument beside others of a repeated parameter or for another parameter.
+#[test]
+fn misplaced_sequence_arguments() {
+    let lib = "def f(xs: Any*): Int = 1\ndef g(x: Any): Int = 1\n";
+    let with = |call: &str| format!("{lib}val r = {call}\n");
+    let beside = "it is not the only argument to be passed to the corresponding repeated parameter Any*";
+    let other = "the corresponding parameter has type Any which is not a repeated parameter type";
+    check(&[(&with("f(1, List(2)*)"), beside), (&with("g(List(2)*)"), other)], &[&with("f(List(2)*)")]);
+}
+
 #[test]
 fn givens_of_the_block_of_an_import_are_not_searched_for_its_path() {
     let lib = "trait M:\n  type X\n  object X:\n    def foo(): X = ???\n\ntransparent inline def m(using m: M): m.type = m\n";
@@ -3313,6 +3477,23 @@ fn implicit_arguments_no_implicit_supplies_are_e172_errors() {
             (
                 "import scala.util.NotGiven\nobject N {\n  given Int = 1\n  val n = summon[NotGiven[Int]]\n}\n",
                 &format!("No given instance of type scala.util.NotGiven[Int] was found for {summon}"),
+            ),
+            (
+                "import scala.util.NotGiven\nobject N { val n = summon[NotGiven[Int ?=> String]] }\n",
+                "unsupported NotGiven of a context function",
+            ),
+            (
+                "import scala.util.NotGiven\nimport scala.deriving.Mirror\ncase class P(a: Int)\n\
+                 object N { val n = summon[NotGiven[Mirror.Of[P]]] }\n",
+                "unsupported NotGiven of a context function or Mirror",
+            ),
+            (
+                "import scala.util.NotGiven\nimport scala.deriving.Mirror\ncase class P(a: Int)\n\
+                 trait Show[T]\nobject Show {\n\
+                 given no: [T] => NotGiven[Mirror.Of[T]] => Show[T] = new Show[T] {}\n\
+                 given yes: [T] => (m: Mirror.Of[T]) => Show[T] = new Show[T] {}\n}\n\
+                 object N { val n = summon[Show[P]] }\n",
+                "unsupported NotGiven of a context function or Mirror",
             ),
         ],
         &[
@@ -5059,7 +5240,8 @@ fn a_class_whose_parents_are_typed_may_derive_from_any_class_in_match_type_reduc
         (final_class, may_reduce),
         (in_trait, may_reduce),
     ];
-    check(&rejected, &[reducing]);
+    let bounded = "class P[T]\ntype R[U] <: String = U match\n  case Int => \"a\"\n  case _ => \"b\"\nclass Q[T] extends P[R[T]]\ntype M[U] = U match\n  case Q[t] => Int\n  case P[t] => String\ndef m: M[P[Int]] = \"reduced\"\ndef s: String = m\n";
+    check(&rejected, &[reducing, bounded]);
 }
 
 /// A refusal that stands for dotty's error and ends typing is reported as that error, at dotty's
@@ -5277,18 +5459,18 @@ def descending2[T](using asc: Ord { type Self = T }): Ord { type Self = T } = ne
 const DOUBTFUL_MISMATCH: &str = "unsupported adaptation dotty may make";
 
 /// Mismatches the typer cannot tell from its own failures are refused, not reported as dotty's
-/// error, from dotty's `tests/pos`: an intersection with `Nothing` (`i4906.scala`), an
-/// intersection of type variables (`i19999.scala`),
+/// error, from dotty's `tests/pos`: an intersection of type variables (`i19999.scala`),
 /// recursive refinements (`i9667.scala`). A ground match type in a type argument reduces as
-/// dotty's (`List[M[List[Int]]]` to `List[String]`).
+/// dotty's (`List[M[List[Int]]]` to `List[String]`), and the parameter of a dependent function's
+/// result conforms to its approximation (`i4906.scala`).
 #[test]
 fn doubtful_mismatches_are_refused() {
-    let programs = [
-        "object Test {
+    let dependent = "object Test {
   trait A
   trait TestConstructor2[D] { trait TestConstructor3[E] }
   val v4: (f: TestConstructor2[A]) => (g: f.TestConstructor3[A]) => Unit = {f => ???}
-}\n",
+}\n";
+    let programs = [
         "class InIntersection[I, A]
 def derived[A, R0]: InIntersection[A & R0, A] = new InIntersection[A & R0, A]
 var x: InIntersection[Int & String, Int] = derived\n",
@@ -5312,7 +5494,7 @@ def k[X](x: X): M[X] = ???
 def w = List(k(List(1)))
 val l: List[String] = w\n";
     let rejected: Vec<(&str, &str)> = programs.iter().map(|p| (*p, DOUBTFUL_MISMATCH)).collect();
-    check(&rejected, &[reduced]);
+    check(&rejected, &[reduced, dependent]);
 }
 
 /// A mismatch of two types that show the same, with no two type symbols of one name, is refused

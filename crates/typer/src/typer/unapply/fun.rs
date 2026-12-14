@@ -5,14 +5,14 @@
 use super::super::implicits::Goal;
 use super::super::not_a_member::MEMBER_NOT_FOUND;
 use super::super::refusal::Refusal;
-use super::super::{Pt, Typer, trial::Trial};
+use super::super::{Pt, Typer, state::TyperMark, trial::Trial};
 use super::eta_extract::eta_may_extract;
 use super::{UnapplyPattern, proto};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
 use names::nme;
 use syntax::ast::{NodeId, Span, TName, Tree};
-use syntax::diag::ErrorMessageId;
+use syntax::diag::{Diagnostic, ErrorMessageId};
 
 /// The refusal of an extractor whose selected method is not `unapply` or `unapplySeq`.
 pub const NOT_AN_EXTRACTOR: Refusal = Refusal::gap("not an extractor");
@@ -35,7 +35,8 @@ impl UnapplyPattern {
     /// is refused (`Trial::refused`). Each failed try
     /// followed by another has its changes to the constraint and the implicit dictionary undone.
     pub fn unapply_fun(&self, t: &mut Typer<'_>, qual: NodeId) -> Result<(TNodeId, bool), Refusal> {
-        let (trial, before, dictionary) = (Trial::start(t), t.constraint.attempt(), t.history.snapshot());
+        let before = TyperMark::trial(t);
+        let trial = before.reports.clone();
         let first = self.select_unapply(t, qual, true);
         let first_refusal = t.refusal_mark();
         let missing = trial.recorded_as(t, MISSING_MEMBER);
@@ -55,15 +56,13 @@ impl UnapplyPattern {
         let kept = second_trial.diags();
         let alias = self.followed_type_alias(t, qual);
         if let Ok(Some(companion)) = alias {
-            t.constraint.abandon(before);
-            t.history.restore(dictionary.clone());
+            before.clone().abandon_but_reports(t);
             let second = self.select_unapply(t, companion, false);
             if second.is_ok() && !second_trial.failed(t) || second_trial.refused(t) {
                 return second;
             }
             second_trial.rollback(t);
-            t.constraint.abandon(before);
-            t.history.restore(dictionary);
+            before.abandon_but_reports(t);
         }
         if first == Err(NO_EXTRACTOR_METHOD) {
             return self.select_unapply(t, qual, false);
@@ -139,20 +138,16 @@ impl UnapplyPattern {
         ctx: Ctx,
     ) -> Result<bool, Refusal> {
         let trial = Trial::start(t);
-        let ((tried, refused), clean, _) = t.speculatively(|t| {
-            let tried = self.select_named(t, qual, typed, false, ctx);
-            (tried, trial.refused(t))
+        let tried = t.explored(|t| {
+            let selected = self.select_named(t, qual, typed, false, ctx);
+            (selected.is_ok(), trial.refused(t))
         });
-        let errors = trial.erred(t);
-        let ambiguous = t.diags.items[trial.diags()..]
-            .iter()
-            .any(|d| d.id.is_some_and(|i| i.code == ErrorMessageId::AmbiguousOverload));
-        trial.rollback(t);
-        let applies = tried.is_ok() && clean && !errors;
-        if refused || ambiguous {
+        let (selected, refused) = tried.result;
+        let code = |d: &Diagnostic| d.id.as_ref().map(|i| i.code);
+        if refused || tried.diags.iter().any(|d| code(d) == Some(ErrorMessageId::AmbiguousOverload)) {
             return Err(Refusal::gap("extension unapply beside unapplySeq"));
         }
-        Ok(applies)
+        Ok(selected && tried.clean && !tried.erred())
     }
 
     /// Selects `qual.unapplySeq` if `seq`, else `qual.unapply`, `qual` typed as `typed`, applied
@@ -200,8 +195,8 @@ fn names_no_extractor(t: &mut Typer<'_>, qual: NodeId, ctx: Ctx) -> bool {
         Tree::Select { qualifier, name } => (Some(qualifier), name),
         _ => return false,
     };
-    let (text, trial) = (t.text(name.name).to_owned(), Trial::start(t));
-    let (found, clean, _) = t.speculatively(|t| match prefix {
+    let text = t.text(name.name).to_owned();
+    let tried = t.explored(|t| match prefix {
         None => t.find_ref(&text, false, ctx.with_mode(Mode::EXTRACTOR)),
         Some(p) => {
             let typed = t.typed(p, Pt::Any, ctx.with_mode(Mode::QUALIFIER));
@@ -210,9 +205,10 @@ fn names_no_extractor(t: &mut Typer<'_>, qual: NodeId, ctx: Ctx) -> bool {
             Ok(t.members_found(tpe, &text, false))
         }
     });
-    let errors = trial.erred(t);
-    trial.rollback(t);
-    let Some(found) = found.ok().filter(|_| clean && !errors) else { return false };
+    if !tried.clean || tried.erred() {
+        return false;
+    }
+    let Ok(found) = tried.result else { return false };
     let Some(found) = found else { return prefix.is_none() };
     match *found.syms {
         [s] => t.takes_explicit_args(s) && !eta_may_extract(t, s, t.ast.span(qual), ctx),
@@ -223,8 +219,6 @@ fn names_no_extractor(t: &mut Typer<'_>, qual: NodeId, ctx: Ctx) -> bool {
 /// Whether the search for an implicit conversion or an extension method of an implicit value that
 /// gives `qual` a member `name` finds one or is refused.
 pub fn view_may_supply(t: &mut Typer<'_>, qual: TNodeId, name: &str, ctx: Ctx) -> bool {
-    let trial = Trial::start(t);
-    let (found, clean, _) = t.speculatively(|t| t.viewed(qual, Goal::Member(name), ctx));
-    trial.rollback(t);
-    !(clean && matches!(found, Ok(None)))
+    let tried = t.explored(|t| t.viewed(qual, Goal::Member(name), ctx));
+    !(tried.clean && matches!(tried.result, Ok(None)))
 }

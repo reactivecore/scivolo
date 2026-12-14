@@ -185,14 +185,4 @@ impl TypeOps<'_> {
             _ => vec![t],
         }
     }
-
-    /// Whether `a` conforms to `b`, the constraint unchanged if not.
-    fn conforms_or_undo(&mut self, a: TypeId, b: TypeId) -> bool {
-        let mark = self.constraint.mark();
-        let ok = self.conforms(a, b);
-        if !ok {
-            self.constraint.rollback(mark);
-        }
-        ok
-    }
 }

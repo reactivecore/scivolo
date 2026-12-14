@@ -38,15 +38,14 @@ impl Typer<'_> {
                 continue;
             }
             let trial = Trial::start(self);
-            let (fit, clean, linked) = self.speculatively(|t| {
+            let tried = self.explored(|t| {
                 let call = t.preset_ext_apply(id, qual, name, alt, pt, ctx);
                 !trial.erred(t) && !t.is_error(call)
             });
-            trial.rollback(self);
-            if !clean || linked {
+            if !tried.clean || tried.linked {
                 return self.unsupported(id, ALTERNATIVE_OUTSIDE);
             }
-            if fit {
+            if tried.result {
                 fits.push(k);
             }
         }

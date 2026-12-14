@@ -243,6 +243,9 @@ impl Typer<'_> {
             return error;
         }
         if !converted && !self.is_accessible_from(sym, Some(qual_tpe), ctx) {
+            if let Some(structural) = self.structural_select(id, (qual, qual_tpe), (name, pt), ctx) {
+                return structural;
+            }
             if self.extension_visible(&text, ctx) && !self.extensions_reject(qual, &text, pt, ctx) {
                 return self.extension_or_view_select(id, qual, name, pt, ctx);
             }

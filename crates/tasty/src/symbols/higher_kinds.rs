@@ -49,7 +49,7 @@ impl Universe {
             _ => self.referenced_alias(tycon),
         };
         let signs = match lambda.and_then(|l| self.lambda_variance_flags(l, &[])) {
-            Some(found) => found.into_iter().map(|f| [0, 1, -1, 1][f as usize]).collect(),
+            Some(found) => found.into_iter().map(sign).collect(),
             None => self.constructor_variances(tycon),
         };
         if signs.len() == n { signs } else { vec![0; n] }
@@ -70,6 +70,24 @@ impl Universe {
         let mut narrowing = Narrowing { binder, found: vec![3; params.len()], params, pending };
         narrowing.go(self, result, 1);
         Some(narrowing.found)
+    }
+}
+
+/// The sign of variance flags `flags`, bivariant as covariant (dotty's `varianceSign`).
+pub fn sign(flags: i32) -> i8 {
+    match flags {
+        1 | 3 => 1,
+        2 => -1,
+        _ => 0,
+    }
+}
+
+/// Combines variance signs `a` and `b` of a parameter declared with both, as the `X` of `G` in
+/// `{ type G[+X] } { type G[X] }`: that of either, covariant for `+` and `-` (dotty's `Variance.|`).
+pub fn sign_of_either(a: i8, b: i8) -> i8 {
+    match (a, b) {
+        (0, sign) | (sign, 0) => sign,
+        _ => a.max(b),
     }
 }
 
@@ -125,7 +143,7 @@ impl Narrowing {
             None => u.referenced_alias(tycon),
         };
         let signs = match lambda.and_then(|l| u.lambda_variance_flags(l, &self.pending)) {
-            Some(found) => found.into_iter().map(|f| [0, 1, -1, 1][f as usize]).collect(),
+            Some(found) => found.into_iter().map(sign).collect(),
             None => u.constructor_variances(tycon),
         };
         if signs.len() == n { signs } else { vec![0; n] }

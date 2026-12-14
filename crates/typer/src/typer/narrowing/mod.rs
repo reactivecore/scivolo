@@ -7,6 +7,8 @@ mod typed_pattern;
 mod upcast;
 mod upcasted;
 
+pub use either::ConstraintMark;
+
 use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;

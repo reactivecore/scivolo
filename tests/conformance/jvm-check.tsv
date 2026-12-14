@@ -112,7 +112,8 @@ jvm/javaoutputversioninherit	same
 jvm/javaparamfields	same		
 jvm/javasources	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/javastaticplaceholders	same		
-jvm/jdkclasses	same		
+jvm/jdkcalls	same
+jvm/jdkclasses	same
 jvm/jdkenumstatics	same		
 jvm/jdkgenericarrays	same		
 jvm/jdkinherited	same		
@@ -238,6 +239,7 @@ jvm/subset	skipped		not only Scala sources of one run (its own Java, class or re
 jvm/summonallmap	same		
 jvm/superaccessors	same		
 jvm/superargclasses	same		
+jvm/systemstreams	same
 jvm/targetnamevars	scalac failed		upstream bug 70 (case 3)
 jvm/tastylib	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/thiscallsearch	same		

@@ -824,4 +824,41 @@ pub const PROGRAMS: &[Program] = &[
     ),
     program("valuevars", "valuevars.Main", "setters of value class variables store the underlying value"),
     program("genericlazies", "Genericlazies", "local lazy values of generic value classes"),
+    program(
+        "structuralvarargs",
+        "StructuralVarargs",
+        "refined methods with repeated and by-name parameters are called",
+    ),
+    program(
+        "refinedmembervariance",
+        "RefinedMemberVariance",
+        "type members of refinements keep their variance",
+    ),
+    program(
+        "higherkindedargs",
+        "HigherKindedArgs",
+        "enums over higher-kinded constructors have values and `CanEqual`, constructors take curried arguments",
+    ),
+    program(
+        "transparentfunctions",
+        "TransparentFunctions",
+        "results of transparent inline calls are applied",
+    ),
+    program("notgivensingletons", "NotGivenSingletons", "`NotGiven[T <:< Singleton]` tells singleton types"),
+    program(
+        "selfstructuralsetters",
+        "SelfStructuralSetters",
+        "variables of a refined self type and of a selected structural value are assigned",
+    ),
+    program(
+        "relaxedselectables",
+        "Test",
+        "classes with generic parameters conform to refinements of `Selectable.WithoutPreciseParameterTypes`",
+    ),
+    program(
+        "innerdependentresults",
+        "Test",
+        "a dependent function's result without its parameters keeps none of those of methods in it",
+    ),
+    program("selfaliaspatterns", "Test", "a pattern of the self alias matches only the object itself"),
 ];

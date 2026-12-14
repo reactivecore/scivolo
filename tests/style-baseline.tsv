@@ -215,9 +215,7 @@ crates/typer/src/typer/constructors.rs	fn-lines	typed_new
 crates/typer/src/typer/control.rs	pub-tuple	typed_if
 crates/typer/src/typer/default_args.rs	fn-lines	default_arg
 crates/typer/src/typer/defs.rs	fn-lines	typed_def_def
-crates/typer/src/typer/dependent_function_types.rs	fn-lines	projected
 crates/typer/src/typer/dependent_functions.rs	fn-lines	typed_dependent_function_type
-crates/typer/src/typer/deskolemize.rs	fn-lines	deskolemized
 crates/typer/src/typer/dispatch.rs	fn-lines	typed_unadapted
 crates/typer/src/typer/erased_function_types.rs	fn-lines	typed_erased_function_type
 crates/typer/src/typer/erased_function_types.rs	pub-tuple	erased_context_function
@@ -251,7 +249,6 @@ crates/typer/src/typer/mod.rs	fn-lines	typed
 crates/typer/src/typer/named_args.rs	fn-lines	typed_aligned_args
 crates/typer/src/typer/named_args.rs	pub-tuple	typed_aligned_args
 crates/typer/src/typer/named_type_args.rs	fn-lines	typed_named_type_apply
-crates/typer/src/typer/narrowing/bounded.rs	fn-lines	bounded_pattern_type
 crates/typer/src/typer/overrides/result_conformance.rs	fn-lines	results_conform
 crates/typer/src/typer/parents.rs	fn-lines	parent_types
 crates/typer/src/typer/poly_context_bounds.rs	pub-tuple	poly_value_without_context_bounds

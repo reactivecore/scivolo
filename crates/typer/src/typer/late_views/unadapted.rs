@@ -4,7 +4,7 @@
 //! adapted to them, kept if the call fails (dotty's `FunProto.typedArg` with `cacheTypedArg`).
 
 use super::super::{Pt, Typer, trial::Trial};
-use super::mark::TyperMark;
+use super::mark::CallMark;
 use super::trial::{CallTrial, TrialArgs};
 use crate::constraint::attempt::Attempt;
 use crate::ctx::Ctx;
@@ -21,8 +21,8 @@ use tasty::{Type, TypeId, TypeVars, VarId};
 /// otherwise.
 #[derive(Default)]
 pub struct Unadapted {
-    first: Option<TyperMark>,
-    last: Option<TyperMark>,
+    first: Option<CallMark>,
+    last: Option<CallMark>,
     typed: Vec<(NodeId, TNodeId)>,
     fresh: Vec<NodeId>,
     gaps: bool,
@@ -35,7 +35,7 @@ pub struct Unadapted {
 pub struct Captured {
     arg: NodeId,
     tree: TNodeId,
-    mark: TyperMark,
+    mark: CallMark,
     fresh: Vec<NodeId>,
 }
 
@@ -98,7 +98,7 @@ impl Typer<'_> {
         if pre.is_some() {
             return self.arg_against(a, pre, formal, ctx);
         }
-        let before = TyperMark::take(self);
+        let before = CallMark::take(self);
         let last = self.late_views.unadapted.get(&proto).and_then(|u| u.last.as_ref());
         let closes = last.is_some_and(|last| before.failed_since(last, self));
         let Some(u) = self.late_views.unadapted.get_mut(&proto).filter(|u| !u.broken && !u.closed) else {
@@ -143,7 +143,7 @@ impl Typer<'_> {
     /// Records `tree`, argument `arg` of `proto` a trial keeps, typed before its adaptation.
     pub fn capture_unadapted(&mut self, (arg, tree): (NodeId, TNodeId), proto: usize) {
         let fresh = self.undefined_trees(&self.protos[proto].args);
-        self.late_views.captured = Some(Captured { arg, tree, mark: TyperMark::take(self), fresh });
+        self.late_views.captured = Some(Captured { arg, tree, mark: CallMark::take(self), fresh });
     }
 
     /// Tells whether the type of `tree` or of a tree under it mentions, also through instances, a

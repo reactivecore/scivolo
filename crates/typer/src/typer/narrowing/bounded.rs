@@ -47,32 +47,7 @@ impl Narrowing {
             }
             return tpe;
         };
-        let mark = t.constraint.mark();
-        let vars: Vec<TypeId> = syms.iter().map(|_| t.constraint.fresh(t.u)).collect();
-        let subst = |u: &mut tasty::Universe, t: TypeId| {
-            u.map_type(t, &mut |u, x| {
-                let Some((None, s)) = u.sym_ref(x) else { return None };
-                syms.iter().position(|&b| b == s).map(|i| vars[i])
-            })
-        };
-        let mut ok = true;
-        let mut declared = Vec::new();
-        for (&s, &v) in syms.iter().zip(&vars) {
-            let info = t.u.info(s);
-            let bounds = t.u.bounds(info).map(|(lo, hi)| (subst(t.u, lo), subst(t.u, hi)));
-            let (lo, hi) = bounds.unwrap_or((tasty::NOTHING, tasty::ANY));
-            t.constraint.declare(t.u, v, lo, hi);
-            ok &= t.conforms(lo, v) && t.conforms(v, hi);
-            declared.push((lo, hi));
-        }
-        let pat = subst(t.u, tpe);
-        let ok = ok && constrain_pattern(t, pat, sel).unwrap_or(false);
-        let bounds: Vec<(TypeId, TypeId)> = match ok {
-            true => vars.iter().zip(declared).map(|(&v, d)| t.types().var_bounds_of(v, d)).collect(),
-            false => Vec::new(),
-        };
-        t.constraint.rollback(mark);
-        if !ok {
+        let Some(bounds) = t.unconstrained(|t| required_bounds(t, (tpe, sel), &syms)) else {
             match t.gadt.cases {
                 0 => {
                     let span = t.tpd.span(tpt);
@@ -81,7 +56,7 @@ impl Narrowing {
                 _ => self.by_bound_types(t, (tpe, sel), &syms),
             }
             return tpe;
-        }
+        };
         if bounds.iter().any(|&(lo, hi)| t.u.has_var(lo) || t.u.has_var(hi)) {
             return tpe;
         }
@@ -109,6 +84,36 @@ impl Narrowing {
         let registered: Vec<SymbolId> = syms.iter().copied().filter(|&s| t.u.gadt().contains(s)).collect();
         t.pattern.known_types.extend(registered);
     }
+}
+
+/// Finds the bounds that pattern type `pat` conforming to `sel` requires of `syms`, the types it
+/// binds, made type variables within their declared bounds; `None` if it cannot conform.
+fn required_bounds(
+    t: &mut Typer,
+    (pat, sel): (TypeId, TypeId),
+    syms: &[SymbolId],
+) -> Option<Vec<(TypeId, TypeId)>> {
+    let vars: Vec<TypeId> = syms.iter().map(|_| t.constraint.fresh(t.u)).collect();
+    let subst = |u: &mut tasty::Universe, t: TypeId| {
+        u.map_type(t, &mut |u, x| {
+            let Some((None, s)) = u.sym_ref(x) else { return None };
+            syms.iter().position(|&b| b == s).map(|i| vars[i])
+        })
+    };
+    let mut ok = true;
+    let mut declared = Vec::new();
+    for (&s, &v) in syms.iter().zip(&vars) {
+        let info = t.u.info(s);
+        let bounds = t.u.bounds(info).map(|(lo, hi)| (subst(t.u, lo), subst(t.u, hi)));
+        let (lo, hi) = bounds.unwrap_or((tasty::NOTHING, tasty::ANY));
+        t.constraint.declare(t.u, v, lo, hi);
+        ok &= t.conforms(lo, v) && t.conforms(v, hi);
+        declared.push((lo, hi));
+    }
+
+    let pat = subst(t.u, pat);
+    let ok = ok && constrain_pattern(t, pat, sel).unwrap_or(false);
+    ok.then(|| vars.iter().zip(declared).map(|(&v, d)| t.types().var_bounds_of(v, d)).collect())
 }
 
 /// Tells whether a wildcard argument of selector type `sel` has a bound with a wildcard argument,
