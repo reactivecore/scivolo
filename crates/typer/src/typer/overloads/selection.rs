@@ -10,14 +10,12 @@ use super::normalized::normalized;
 use crate::ctx::Ctx;
 use crate::typer::{Pt, Refusal, Typer};
 use syntax::names::Name;
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{SymbolId, Type, TypeId, TypeVars};
 
 /// Why a qualifier is not resolved when its values and its methods taking parameters have the
 /// member selected, which dotty tells apart by what is expected of the member.
 const MEMBER_OF_BOTH: Refusal =
     Refusal::gap("overloaded qualifier whose values and methods have the selected member");
-/// Why a qualifier is not resolved when an alternative's type is undetermined.
-const UNDETERMINED: Refusal = Refusal::gap("overloaded qualifier of an undetermined type");
 /// Why a qualifier is not resolved when whether its member applies to the arguments is undecided.
 const UNDECIDED: Refusal = Refusal::gap("overloaded qualifier whose member's applicability is undecided");
 
@@ -31,7 +29,7 @@ impl Resolution {
     /// whose member applies to the arguments `expected` supplies, as the object of an
     /// `implicit class C` for `C.apply(x)`, as dotty's `narrowMostSpecific` prefers a value to a
     /// method. Refuses values beside methods that have it otherwise, unless it is a member of
-    /// `Any` or `Object`, and alternatives of undetermined types.
+    /// `Any` or `Object`.
     pub fn having_member(
         self,
         t: &mut Typer,
@@ -94,8 +92,8 @@ fn has_member(
 
 /// Checks whether type `tp` of `alt`, normalized, has a term member named `text`, applicable
 /// through implicit conversions to the arguments `applied` if given (dotty's
-/// `normalizedCompatible` with the member's `FunProto`); refuses an undetermined type variable
-/// and an undecided applicability.
+/// `normalizedCompatible` with the member's `FunProto`), or has unknown members; refuses an
+/// undecided applicability.
 fn has_term_member(
     t: &mut Typer,
     (alt, tp): (SymbolId, TypeId),
@@ -106,22 +104,35 @@ fn has_term_member(
     let before = t.constraint.attempt();
     let found = normalized(t, tp, alt, Pt::Any).map(|norm| {
         let norm = t.zonk(norm);
+        if has_unknown_members(t, norm) {
+            return Some(true);
+        }
         let members: Vec<SymbolId> =
             t.type_members(norm, text).into_iter().filter(|&m| !t.u.is_type_symbol(m)).collect();
-        let unknown = matches!(t.u.ty(norm), Type::Var(_));
-        let applies = match applied {
+        match applied {
             None => Some(!members.is_empty()),
             Some(args) => members.iter().try_fold(false, |any, &m| {
                 Some(any | applicable_to_proto(t, m, Some(norm), args, true, ArgMatch::Compatible, ctx)?)
             }),
-        };
-        (unknown, applies)
+        }
     });
     t.constraint.abandon(before);
-    match found? {
-        (true, _) => Err(UNDETERMINED),
-        (false, None) => Err(UNDECIDED),
-        (false, Some(found)) => Ok(found),
+    found?.ok_or(UNDECIDED)
+}
+
+/// Checks whether the members of `tp` are not known yet: of `Nothing`, a wildcard, or a type
+/// variable, applied or not, whose lower bound's are not (dotty's `hasUnknownMembers`).
+fn has_unknown_members(t: &mut Typer, tp: TypeId) -> bool {
+    let tp = t.zonk(tp);
+    let tp = t.u.dealias(tp);
+    match *t.u.ty(tp) {
+        Type::Var(v) => {
+            let (lo, _) = t.constraint.bounds(v);
+            has_unknown_members(t, lo)
+        }
+        Type::Applied(tycon, _) => has_unknown_members(t, tycon),
+        Type::Wildcard(_) => true,
+        _ => t.u.sym_of(tp) == Some(t.u.defn().nothing),
     }
 }
 

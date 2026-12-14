@@ -8,7 +8,7 @@
 
 use super::Synthesizer;
 use super::class_tag_erasure::{erased_class_type, has_stable_erasure};
-use crate::defn::{ARRAY, CLASS_TAG};
+use crate::defn::{ARRAY, BOXED_UNIT, CLASS_TAG};
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::type_ops::TypeOps;
 use crate::typer::{Refusal, Typer};
@@ -24,13 +24,11 @@ const NO_APPLY: Refusal = Refusal::gap("ClassTag.apply");
 /// Why a class literal is not made when `java.lang.Class` is missing.
 pub const NO_CLASS_CLASS: Refusal = Refusal::gap("java.lang.Class");
 const OF_BOTTOM: Refusal = Refusal::gap("class tag of a bottom type");
-const OF_SPECIAL_ALIAS: Refusal = Refusal::gap("class tag of an alias of a special class");
 const OF_NO_CLASS: Refusal = Refusal::gap("class tag of a type erasing to no class");
 const OF_OPEN_JUNCTION: Refusal = Refusal::gap("class tag of an intersection or union with a type variable");
 const OF_UNDETERMINED: Refusal = Refusal::gap("class tag of an undetermined type");
 /// The refusals of a `ClassTag` for its type argument; a pattern's type test treats them as no tag.
-pub const CLASS_TAG_GAPS: [Refusal; 5] =
-    [OF_BOTTOM, OF_SPECIAL_ALIAS, OF_NO_CLASS, OF_OPEN_JUNCTION, OF_UNDETERMINED];
+pub const CLASS_TAG_GAPS: [Refusal; 4] = [OF_BOTTOM, OF_NO_CLASS, OF_OPEN_JUNCTION, OF_UNDETERMINED];
 
 impl Synthesizer {
     /// Synthesizes `ClassTag[arg]`, inferring the type arguments still open in `arg`; `None` where
@@ -56,10 +54,10 @@ impl Synthesizer {
 
         let module = t.resolve_full_name(CLASS_TAG, false).ok_or(NO_CLASS_TAG)?;
         let module_ref = (module, crate::defn::type_ref(t.u, module));
-        if let Some(special) = special_class_name(t, dealiased) {
-            return self.special_tag(t, arg, module_ref, special).map(Some);
+        match special_class_name(t, arg) {
+            Some(special) => self.special_tag(t, module_ref, special).map(Some),
+            None => self.applied_tag(t, arg, module_ref).map(Some),
         }
-        self.applied_tag(t, arg, module_ref).map(Some)
     }
 
     /// `ClassTag[elem].wrap`, the tag of `Array[elem]`.
@@ -78,26 +76,21 @@ impl Synthesizer {
     }
 
     /// `ClassTag.Unit`, `ClassTag.Any` or `ClassTag.AnyVal`, the member `special` of `ClassTag`'s
-    /// companion `module`; refused for an alias of the class.
+    /// companion `module`.
     fn special_tag(
         self,
         t: &mut Typer<'_>,
-        arg: TypeId,
         (module, module_tpe): (SymbolId, TypeId),
         special: &str,
     ) -> Result<TNodeId, Refusal> {
-        if !matches!(t.u.ty(arg), Type::Sym(..) | Type::TypeRef(..))
-            || t.referenced(arg).is_none_or(|s| t.u.symbol(s).kind != Kind::Class)
-        {
-            return Err(OF_SPECIAL_ALIAS);
-        }
         let member = t.resolve_full_name(&format!("scala.reflect.ClassTag$.{special}"), false);
         let member = member.ok_or(Refusal::gap("ClassTag member"))?;
         let qualifier = t.build().ident(module, module_tpe, self.at);
         Ok(t.build().select(qualifier, member, self.at))
     }
 
-    /// `ClassTag.apply[arg](classOf[C])`, `C` the class `arg` erases to.
+    /// `ClassTag.apply[arg](classOf[C])`, `C` the class `arg` erases to, `BoxedUnit` for an
+    /// alias of `Unit`.
     fn applied_tag(
         self,
         t: &mut Typer<'_>,
@@ -105,7 +98,11 @@ impl Synthesizer {
         (module, module_tpe): (SymbolId, TypeId),
     ) -> Result<TNodeId, Refusal> {
         let at = self.at;
-        let erased = erased_class_type(t, arg).ok_or(OF_NO_CLASS)?;
+        let mut erased = erased_class_type(t, arg).ok_or(OF_NO_CLASS)?;
+        if t.u.class_symbol(erased) == Some(t.defn.unit) {
+            let boxed = t.resolve_full_name(BOXED_UNIT, true).ok_or(OF_NO_CLASS)?;
+            erased = crate::defn::type_ref(t.u, boxed);
+        }
         let module_class = t.u.module_class(module).ok_or(NO_CLASS_TAG)?;
         let apply =
             t.u.decl(module_class, nme::APPLY)
@@ -126,17 +123,16 @@ impl Synthesizer {
     }
 }
 
-/// The name of the member of `ClassTag`'s companion that tags `dealiased`'s class: `Unit`, `Any`
-/// or `AnyVal`; `None` for another class, an intersection, a union, or an applied alias.
-fn special_class_name(t: &mut Typer<'_>, dealiased: TypeId) -> Option<&'static str> {
-    let node = *t.u.ty(dealiased);
-    let class = match node {
-        Type::And(..) | Type::Or(..) => None,
-        _ if t.is_opaque_ref(dealiased) => None,
-        Type::Applied(tycon, _) if t.referenced(tycon).is_some_and(|s| t.u.symbol(s).kind != Kind::Class) => {
-            None
-        }
-        _ => t.u.class_symbol(dealiased),
+/// The name of the member of `ClassTag`'s companion that tags the class `arg` names, annotated or
+/// refined: `Unit`, `Any` or `AnyVal`; `None` for another class or an alias (dotty's `typeSymbol`
+/// in `SpecialClassTagClasses`).
+fn special_class_name(t: &mut Typer<'_>, mut arg: TypeId) -> Option<&'static str> {
+    while let Type::Annotated(parent, _) | Type::Refined(parent, ..) | Type::Rec(_, parent) = *t.u.ty(arg) {
+        arg = parent;
+    }
+    let class = match *t.u.ty(arg) {
+        Type::Sym(..) | Type::TypeRef(..) => t.referenced(arg),
+        _ => None,
     };
     let b = t.u.defn();
     class.and_then(|c| match c {

@@ -1,0 +1,9 @@
+foo should true
+foo should false
+foo should be
+foo should true
+3
+3
+List(2, 3)
+Some(3) should true
+true

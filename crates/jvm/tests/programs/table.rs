@@ -836,4 +836,15 @@ pub const PROGRAMS: &[Program] = &[
         "Main",
         "members of nested intersections matched as seen from the whole type",
     ),
+    program("classtagaliases", "Main", "class tags of aliases of Any, AnyVal and Unit"),
+    program(
+        "undeterminedqualifiers",
+        "Main",
+        "an overloaded member of a type still inferred as the qualifier of an extension",
+    ),
+    program(
+        "implicitoverrides",
+        "Main",
+        "implicit members beside members of their name that are not implicit, abstract or overriding",
+    ),
 ];

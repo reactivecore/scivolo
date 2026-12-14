@@ -21,7 +21,7 @@ pub struct Candidate {
 }
 
 /// The implicit members of class `c` and its base classes, the private ones of `c` if
-/// `own_private`, those overridden in a class before them in the linearization left out.
+/// `own_private`, those `c` has another member in place of left out.
 pub fn implicit_members(t: &mut Typer<'_>, c: SymbolId, own_private: bool) -> Vec<SymbolId> {
     t.complete(c);
     let lin = t.u.linearization(c);
@@ -48,16 +48,15 @@ fn implicit_members_of(
     own_private: bool,
 ) -> Vec<SymbolId> {
     t.complete(c);
-    let site = crate::defn::type_ref(t.u, c);
     let mut out = Vec::new();
-    for (i, &base) in lin.iter().enumerate() {
+    for &base in &lin {
         t.complete(base);
         for d in t.u.decls(base).unwrap_or_default() {
             let s = t.u.symbol(d);
             if s.is_implicit()
                 && (own_private && base == c || !s.is_private())
                 && !out.contains(&d)
-                && !overridden_in(t, site, &lin[..i], d)
+                && !t.is_hidden_member(c, &lin, d)
             {
                 out.push(d);
             }
@@ -65,20 +64,6 @@ fn implicit_members_of(
     }
     in_member_name_order(t, c, &mut out);
     out
-}
-
-/// Whether a class of `bases` declares a member that overrides `d` as seen from `site`.
-fn overridden_in(t: &mut Typer<'_>, site: TypeId, bases: &[SymbolId], d: SymbolId) -> bool {
-    let name = t.u.symbol(d).name.clone();
-    for &b in bases {
-        for m in t.u.decls_named(b, &name) {
-            let s = t.u.symbol(m);
-            if m != d && s.is_term_member() && !s.is_private() && t.same_member(site, m, d) {
-                return true;
-            }
-        }
-    }
-    false
 }
 
 /// The implicits import `i` makes visible, with the names they are visible under: implicit

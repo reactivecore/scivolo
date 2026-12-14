@@ -12,6 +12,37 @@ impl Typer<'_> {
         self.is_concrete(m) && !self.is_concrete(o) && !declared_below(self.u, c, o, m)
     }
 
+    /// Checks whether class `c` has another member in place of `d`, a member of one of its base
+    /// classes `classes`, given in linearization order: one found before it, unless that is abstract
+    /// and `d` is not, or a concrete one found after it if `d` is abstract.
+    pub fn is_hidden_member(&mut self, c: SymbolId, classes: &[SymbolId], d: SymbolId) -> bool {
+        let site = crate::defn::type_ref(self.u, c);
+        let (owner, name) = (self.u.symbol(d).owner, self.u.symbol(d).name.clone());
+        let mut after = false;
+        for &base in classes {
+            if Some(base) == owner {
+                if self.is_concrete(d) {
+                    return false;
+                }
+                after = true;
+                continue;
+            }
+            for m in self.u.decls_named(base, &name) {
+                let s = self.u.symbol(m);
+                let hides = s.is_term_member()
+                    && !s.is_private()
+                    && match after {
+                        true => self.concrete_replaces(c, d, m),
+                        false => !self.concrete_replaces(c, m, d),
+                    };
+                if hides && self.same_member(site, m, d) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
     /// Whether one of `o` and `m` is a Java field or a private value and the other a method with
     /// an empty parameter list.
     pub fn signatures_differ(&mut self, o: SymbolId, m: SymbolId) -> bool {
