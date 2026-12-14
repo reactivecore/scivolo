@@ -847,4 +847,5 @@ pub const PROGRAMS: &[Program] = &[
         "Main",
         "implicit members beside members of their name that are not implicit, abstract or overriding",
     ),
+    program("annotatedsams", "Main", "closures of functional interfaces with annotated members are lambdas"),
 ];
