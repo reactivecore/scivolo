@@ -22,17 +22,13 @@ pub fn normalized_compatible(
     views: bool,
     ctx: Ctx,
 ) -> Result<bool, Refusal> {
-    let before = t.constraint.attempt();
-    let fits = normalized(t, tp, alt, pt).and_then(|norm| match pt {
-        Pt::Type(p) => {
-            let p_norm = t.zonk(p);
-            let to_unit = referenced_class(t.u, p_norm) == Some(t.defn.unit) && t.u.method(norm).is_none();
-            Ok(to_unit || is_compatible(t, norm, p, views, ctx).ok_or(UNDECIDED)?)
-        }
-        _ => Ok(true),
-    });
-    t.constraint.abandon(before);
-    fits
+    t.unconstrained(|t| {
+        let norm = normalized(t, tp, alt, pt)?;
+        let Pt::Type(p) = pt else { return Ok(true) };
+        let p_norm = t.zonk(p);
+        let to_unit = referenced_class(t.u, p_norm) == Some(t.defn.unit) && t.u.method(norm).is_none();
+        Ok(to_unit || is_compatible(t, norm, p, views, ctx).ok_or(UNDECIDED)?)
+    })
 }
 
 /// Normalizes type `tp` of alternative `alt` for expected type `pt`: type parameters become type

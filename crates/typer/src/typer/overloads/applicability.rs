@@ -50,10 +50,7 @@ pub fn applicable_slots(
     arg_match: ArgMatch,
     ctx: Ctx,
 ) -> Option<bool> {
-    let before = t.constraint.attempt();
-    let fits = applicable_with_vars(t, alt, prefix, args, views, arg_match, ctx);
-    t.constraint.abandon(before);
-    fits
+    t.unconstrained(|t| applicable_with_vars(t, alt, prefix, args, views, arg_match, ctx))
 }
 
 /// Checks `applicable_slots`, constraining type variables.

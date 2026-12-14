@@ -1,15 +1,17 @@
-//! The parameter names of JDK methods, which the JDK's class files lack: `x$0`, `x$1`, … as dotty
-//! names them.
+//! The parameters of JDK methods: their names, which the JDK's class files lack, `x$0`, `x$1`, …
+//! as dotty names them, and the empty clause of a method javalib declares without one.
 
 use super::defn::ANNOTATION;
 use super::{Kind, SymbolId, Universe};
+use crate::tags::SYNTHETIC;
 use crate::types::{Type, TypeId};
 use names::nme;
 
 impl Universe {
-    /// Type `t` of method `def` with its term parameters named by position if `def` is a member
-    /// of a Java class of a `java.*` or `javax.*` package, but the constructor of an annotation
-    /// class, whose parameters are its elements, as `@SuppressWarnings(value = ...)`.
+    /// Type `t` of method `def` with its term parameters named by position, or an empty clause if it
+    /// has none, if `def` is a member of a Java class of a `java.*` or `javax.*` package, but the
+    /// constructor of an annotation class, whose parameters are its elements, as
+    /// `@SuppressWarnings(value = ...)`.
     pub fn with_java_param_names(&mut self, def: SymbolId, t: TypeId) -> TypeId {
         let Some(owner) = self.symbol(def).owner else { return t };
         let class = self.full_name(owner);
@@ -20,7 +22,24 @@ impl Universe {
         if self.symbol(def).name == nme::CONSTRUCTOR && self.is_annotation_class(owner) {
             return t;
         }
-        self.positional_params(t)
+        let t = self.positional_params(t);
+        if self.symbol(def).flags.has(SYNTHETIC) { t } else { self.with_clause(t) }
+    }
+
+    /// Method type `t` with an empty parameter clause if it has none, as Java methods have:
+    /// `Vector.capacity`, which javalib declares `def capacity: Int`, is `capacity(): Int`.
+    fn with_clause(&mut self, t: TypeId) -> TypeId {
+        match *self.ty(t) {
+            Type::Poly { binder, params, result } => {
+                let result = self.with_clause(result);
+                self.intern_type(Type::Poly { binder, params, result })
+            }
+            Type::Method { .. } => t,
+            _ => {
+                let binder = self.fresh_binder();
+                self.intern_method(binder, &[], t, false, false)
+            }
+        }
     }
 
     /// Whether class `c` derives from `scala.annotation.Annotation`.

@@ -96,10 +96,7 @@ impl Typer<'_> {
         }
         let tpe = self.u.by_name(tpe).unwrap_or(tpe);
         let pt = self.result_pt(self.tpd.get(tree).sym, tpe, pt);
-        let mark = self.constraint.mark();
-        if !self.conforms(tpe, pt) {
-            self.constraint.rollback(mark);
-        }
+        self.conforms_or_undo(tpe, pt);
     }
 }
 
@@ -155,7 +152,7 @@ impl TypeOps<'_> {
         });
         let (lo, hi) = self.constraint.bounds(v);
         referenced
-            || self.any_factor(if co { hi } else { lo }, !co, &mut |f| {
+            || self.u.operands(if co { hi } else { lo }, !co).into_iter().any(|f| {
                 self.u.var(f).is_some_and(|w| {
                     !except.contains(&w)
                         && self.constraint.is_pending(w)
@@ -169,8 +166,8 @@ impl TypeOps<'_> {
     /// `isLess`).
     pub fn is_less(&self, a: VarId, b: VarId) -> bool {
         let (hi, lo) = (self.constraint.bounds(a).1, self.constraint.bounds(b).0);
-        self.any_factor(hi, false, &mut |f| self.u.var(f) == Some(b))
+        self.u.operands(hi, false).into_iter().any(|f| self.u.var(f) == Some(b))
             || !self.constraint.is_declared_lower_var(b, a)
-                && self.any_factor(lo, true, &mut |f| self.u.var(f) == Some(a))
+                && self.u.operands(lo, true).into_iter().any(|f| self.u.var(f) == Some(a))
     }
 }

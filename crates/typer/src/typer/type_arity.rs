@@ -56,7 +56,10 @@ impl Typer<'_> {
                     self.complete(s);
                 }
                 let reduced = self.u.dealias(t);
-                if reduced == t { 0 } else { self.type_arity_within(reduced, depth) }
+                if reduced != t {
+                    return self.type_arity_within(reduced, depth);
+                }
+                self.applied_upper(t).map_or(0, |hi| self.type_arity_within(hi, depth))
             }
             Type::Annotated(parent, _) => self.type_arity_within(parent, depth),
             Type::Var(v) => match self.constraint.instance(v).or_else(|| self.constraint.declared_upper(v)) {

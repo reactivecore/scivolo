@@ -81,9 +81,6 @@ impl Typer<'_> {
                 };
                 let pflags = self.ast.modifiers(mods).flags;
                 kind = (pflags.is_one_of(GIVEN.or(IMPLICIT)), pflags.is(GIVEN));
-                if matches!(self.ast.tree(tpt), Tree::ByNameTypeTree { .. }) {
-                    return Err(Refusal::gap("structural refinement with a by-name parameter"));
-                }
                 let typed = self.typed_type(tpt, mctx);
                 let tpe = self.tpd.tpe(typed);
                 if matches!(self.u.ty(tpe), Type::Error) && !self.reported_within(tpt) {
@@ -98,12 +95,16 @@ impl Typer<'_> {
                     sym,
                     pflags.or(f::TERM_PARAM).to_term_flags(),
                 );
-                self.u.set_info(psym, tpe);
+                let seq = self.u.annotated(tpe).filter(|_| self.repeated_elem(tpe).is_some());
+                if seq.is_some() {
+                    self.syms.repeated_params.insert(psym, tpe);
+                }
+                self.u.set_info(psym, seq.map_or(tpe, |(seq, _)| seq));
                 let level = self.levels.push(Some(mctx.level), Level::Scope(vec![(ptext.clone(), psym)]));
                 mctx = Ctx { level, ..mctx };
                 let pspan = self.ast.span(p);
                 trees.push(self.build().val_def(psym, typed, None, pspan));
-                params.push((self.u.intern_name(&ptext), tpe));
+                params.push((self.u.intern_name(&ptext), self.with_repeated_param_class(tpe)));
             }
             clause_trees.push(trees);
             clause_params.push((params, kind));

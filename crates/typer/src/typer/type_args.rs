@@ -76,9 +76,9 @@ impl Typer<'_> {
 
     /// Reports applied type `id` of type constructor `tycon` to `args`, of another number than
     /// `tycon` takes, as `List[Int, Int]` (`WrongNumberOfTypeArgs`), or of any if it takes none, as
-    /// `Int[Int]` (`TypeDoesNotTakeParameters`). `None` for a type constructor whose parameters the
-    /// typer does not know: one applied already, as `F[Int][A]` of `F[X] <: [A] =>> Any`, or still
-    /// completing.
+    /// `Int[Int]` (`TypeDoesNotTakeParameters`). An applied abstract type takes those of its upper
+    /// bound, as `F[Int]` of `F[X] <: [A] =>> Any`. `None` for a type constructor whose parameters
+    /// the typer does not know: an applied class or one still completing.
     pub fn wrong_type_arg_count(&mut self, id: NodeId, tycon: TypeId, args: &[NodeId]) -> Option<TNodeId> {
         let dealiased = self.u.dealias(tycon);
         let ty = *self.u.ty(dealiased);
@@ -94,7 +94,16 @@ impl Typer<'_> {
             Type::Lambda { params, .. } => {
                 self.u.params_of(params).iter().map(|&(n, _)| self.u.name(n).to_owned()).collect()
             }
-            Type::Applied(..) if !self.u.sym_of(tycon).is_some_and(|s| !self.u.is_class(s)) => return None,
+            Type::Applied(..) if !self.u.sym_of(tycon).is_some_and(|s| !self.u.is_class(s)) => {
+                let upper = self.applied_upper(dealiased)?;
+                self.u
+                    .lambda(upper)
+                    .map(|l| l.names())
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|&n| self.u.name(n).to_owned())
+                    .collect()
+            }
             _ if self.type_arity(tycon) == 0 => Vec::new(),
             _ => return None,
         };

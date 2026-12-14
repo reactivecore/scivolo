@@ -50,10 +50,10 @@ impl Typer<'_> {
     fn own_bounds_refer_to(&mut self, v: VarId, params: &[SymbolId]) -> bool {
         let (lo, hi) = self.constraint.bounds(v);
         let (lo, hi) = (self.zonk(lo), self.zonk(hi));
-        if self.types().refers_to(hi, params) {
+        if self.types().refers_to_unannotated(hi, params) {
             return true;
         }
-        if !self.types().refers_to(lo, params) {
+        if !self.types().refers_to_unannotated(lo, params) {
             return false;
         }
         let Some(avoided) = Avoid::new(params, &[]).at(self, lo, 1) else { return true };

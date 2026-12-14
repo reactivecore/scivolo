@@ -35,8 +35,8 @@ pub use symbols::{
     package_table_version, symbol_table,
 };
 pub use types::{
-    ALIASES_TOO_DEEP, AnnotationTree, Binder, Binding, Highlight, MAX_STEPS, NameId, ParamList, Type, TypeId,
-    TypeList, Types, VarId, escape, param_tree_clauses,
+    ALIASES_TOO_DEEP, AnnotationTree, Binder, Binding, HeldAnnotation, Highlight, MAX_STEPS, NameId,
+    ParamList, Type, TypeId, TypeList, Types, VarId, escape, param_tree_clauses, reference_nodes,
 };
 
 pub use cursor::{Cursor, Error, Result};

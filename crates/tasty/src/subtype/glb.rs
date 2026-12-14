@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/core/TypeComparer.scala
 //! Greatest lower bounds of ground types (dotty's `glb`).
 
-use super::hk::Connective;
+use super::connectives::Connective;
 use super::{Cmp, NoVars, TypeVars};
 use crate::types::{Type, TypeId};
 use crate::{NOTHING, Universe};

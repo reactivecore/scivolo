@@ -7,7 +7,7 @@ mod match_types;
 mod select;
 
 use crate::{ANY, NOTHING, NameId, Type, TypeId, Universe};
-pub use map::{PartMap, annotated, flexible, map_over};
+pub use map::{PartMap, flexible, map_over};
 pub use select::{arg, derived_select};
 
 /// A mapped type, or the range of types between a lower and an upper bound.
@@ -47,17 +47,31 @@ impl Approx {
     }
 }
 
-/// The types between `lo` and `hi` at variance `v`: the bound `v` chooses, or the range.
+/// The types between `lo` and `hi` at variance `v`: the bound `v` chooses, `Nothing & hi` for the
+/// lower bound `Nothing`, or the range.
 pub fn range(u: &mut Universe, lo: Approx, hi: Approx, v: i8) -> Approx {
     let (lo, hi) = (lo.lo(), hi.hi());
     if v > 0 {
         Approx::Exact(hi)
     } else if v < 0 && lo == NOTHING {
-        Approx::Exact(u.intern_type(Type::And(NOTHING, hi)))
+        Approx::Exact(nothing_and(u, hi))
     } else if v < 0 || lo == hi {
         Approx::Exact(lo)
     } else {
         Approx::Range(lo, hi)
+    }
+}
+
+/// Builds `Nothing & hi`, for a type constructor `hi` under its parameters, as
+/// `[X] =>> Nothing & List[X]` for `List`.
+fn nothing_and(u: &mut Universe, hi: TypeId) -> TypeId {
+    let expanded = u.eta_expanded(hi);
+    match *u.ty(expanded) {
+        Type::Lambda { binder, params, result } => {
+            let result = u.intern_type(Type::And(NOTHING, result));
+            u.intern_type(Type::Lambda { binder, params, result })
+        }
+        _ => u.intern_type(Type::And(NOTHING, hi)),
     }
 }
 
@@ -101,7 +115,8 @@ pub fn and_or(u: &mut Universe, t: TypeId, parts: [Approx; 2], v: i8) -> Approx 
 /// positive variance unless `tycon` is higher-kinded and neither a type lambda nor an alias of one
 /// reduced with them (`Universe::wildcard_applied`), as `Lam[?]` of `type Lam[X] = Cell[List[X]]` to
 /// `Cell[List[?]]`, are distributed over variant parameters otherwise, and give
-/// `Nothing .. tycon[wildcards]` at an invariant one.
+/// `Nothing .. tycon[wildcards]` at an invariant one, `Nothing .. Any` if `tycon` is
+/// higher-kinded, a type lambda or an alias of one, but not an alias of a match type.
 pub fn applied(u: &mut Universe, tycon: Approx, args: &[Approx], variances: &[i8], v: i8) -> Approx {
     if let Approx::Range(lo, hi) = tycon {
         let lo = applied(u, Approx::Exact(lo), args, variances, v);
@@ -115,9 +130,9 @@ pub fn applied(u: &mut Universe, tycon: Approx, args: &[Approx], variances: &[i8
     }
     let wild_args: Vec<TypeId> = args.iter().map(|a| a.to_bounds(u)).collect();
     let lambda_sub = u.is_lambda_sub(tycon);
+    let lambda = u.dealias(tycon);
+    let reduces = u.lambda(lambda).is_some_and(|l| !matches!(u.ty(l.result), Type::Match { .. }));
     if v > 0 {
-        let lambda = u.dealias(tycon);
-        let reduces = u.lambda(lambda).is_some_and(|l| !matches!(u.ty(l.result), Type::Match { .. }));
         if reduces && let Some(reduced) = u.wildcard_applied(lambda, &wild_args) {
             return Approx::Exact(reduced);
         }
@@ -130,7 +145,7 @@ pub fn applied(u: &mut Universe, tycon: Approx, args: &[Approx], variances: &[i8
         let flip: Vec<bool> = (0..args.len()).map(|i| variance(i) < 0).collect();
         return derived(u, args, &flip, v, &mut |u, args| u.intern_applied(tycon, args));
     }
-    let hi = match lambda_sub || args.iter().any(|&a| is_range_of_bounds(u, a)) {
+    let hi = match lambda_sub || reduces || args.iter().any(|&a| is_range_of_bounds(u, a)) {
         true => ANY,
         false => u.intern_applied(tycon, &wild_args),
     };

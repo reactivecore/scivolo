@@ -78,6 +78,18 @@ impl Constraint {
         self.java_object_bounded.contains(&v.0)
     }
 
+    /// Determines whether `t` is above `FromJavaObject`, the upper bound of `v`, so that
+    /// `v <: t` holds whatever `v`'s lower bound, as `Object` for the `T` of `Optional.of(1)`
+    /// (dotty's `isSubTypeWhenFrozen(bounds(tp1).hi, tp2)` of a type parameter `tp1`).
+    pub fn is_above_java_object(&self, u: &mut Universe, v: VarId, t: TypeId) -> bool {
+        if self.vars[v.0 as usize].hi != ANY || !self.is_java_object_bounded(v) || u.has_var(t) {
+            return false;
+        }
+        let object = u.defn().object;
+        let object = u.intern_type(Type::Sym(None, object));
+        u.is_subtype(object, t)
+    }
+
     /// 1 (maximize) if `v`'s bounds are narrower than its declared ones only from above, -1
     /// (minimize) if only from below, else 0.
     pub fn direction(&mut self, u: &mut Universe, v: VarId) -> i8 {

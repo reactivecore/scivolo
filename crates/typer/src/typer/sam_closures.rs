@@ -46,15 +46,14 @@ impl Typer<'_> {
         result: Option<TypeId>,
     ) -> Result<bool, Refusal> {
         let Some(sam) = self.sam_shape(parent, params.len())? else { return Ok(true) };
-        let before = self.constraint.attempt();
-        let fits = sam.params.iter().zip(params).all(|(&formal, &p)| {
-            let formal = self.u.from_repeated(formal);
-            self.conforms(formal, p)
-        }) && result.is_none_or(|r| self.conforms(r, sam.result));
-        if !fits {
-            self.constraint.abandon(before);
-        }
-        Ok(fits)
+        let fits = self.constraining(|t| {
+            let params_fit = sam.params.iter().zip(params).all(|(&formal, &p)| {
+                let formal = t.u.from_repeated(formal);
+                t.conforms(formal, p)
+            });
+            (params_fit && result.is_none_or(|r| t.conforms(r, sam.result))).then_some(())
+        });
+        Ok(fits.is_some())
     }
 
     /// Function value `tree` typed as single abstract method type `pt` if it does not conform but

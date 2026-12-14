@@ -11,6 +11,8 @@ use crate::{Binder, NameId};
 struct Aligned {
     binder: Binder,
     names: Vec<NameId>,
+    /// The parameter types of the left one, repeated ones whole.
+    params: Vec<TypeId>,
     left: Vec<TypeId>,
     right: Vec<TypeId>,
     results: [TypeId; 2],
@@ -71,10 +73,13 @@ impl Cmp<'_> {
             let t = s.u.param_syms_as_refs(t, &p2, b2);
             s.u.subst(t, b2, &names, &refs)
         };
-        let left = p1.iter().map(|&(_, x)| own(self, x)).collect();
-        let right = p2.iter().map(|&(_, y)| theirs(self, y)).collect();
+        let pairs: Vec<_> =
+            p1.iter().zip(&p2).map(|(&(_, x), &(_, y))| self.u.repeated_elems_of_both(x, y)).collect();
+        let left = pairs.iter().map(|&(x, _)| own(self, x)).collect();
+        let right = pairs.iter().map(|&(_, y)| theirs(self, y)).collect();
         let results = [own(self, r1), theirs(self, r2)];
-        Some(Aligned { binder: b1, names, left, right, results })
+        let params = p1.iter().map(|&(_, x)| own(self, x)).collect();
+        Some(Aligned { binder: b1, names, params, left, right, results })
     }
 
     /// The results of aligned methods `m` with the references to their parameters replaced by
@@ -87,7 +92,7 @@ impl Cmp<'_> {
         if !m.results.iter().any(|&r| mentions(self.u, r)) {
             return m.results;
         }
-        let skolems: Vec<TypeId> = m.left.iter().map(|&p| self.u.fresh_skolem(p)).collect();
+        let skolems: Vec<TypeId> = m.params.iter().map(|&p| self.u.fresh_skolem(p)).collect();
         m.results.map(|r| self.u.subst(r, binder, &m.names, &skolems))
     }
 }

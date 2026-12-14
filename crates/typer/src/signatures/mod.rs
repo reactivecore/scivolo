@@ -4,12 +4,10 @@
 //! Methods' signatures as dotty's `Signature.paramsSig` gives them: the number of type parameters
 //! of each type parameter clause and the erased class of each value parameter.
 
-mod erased_params;
 mod sig_names;
 
 use crate::defn::type_ref;
 use crate::tpd::print::symbols::full_name;
-use erased_params::{to_erase, upper_bound};
 use sig_names::{sig_name, unrefined};
 use tasty::{Binder, Erased, SymbolId, Type, TypeId, Universe};
 
@@ -35,8 +33,7 @@ pub fn info_params_sig(u: &mut Universe, mut t: TypeId) -> Vec<String> {
             Type::Poly { binder, params, result } => {
                 let params = u.params_of(params);
                 parts.push(params.len().to_string());
-                let his = params.iter().map(|&(_, b)| upper_bound(u, b)).collect();
-                bounds.push((binder, his));
+                bounds.push((binder, params.iter().map(|&(_, b)| b).collect()));
                 t = result;
             }
             Type::Method { params, result, .. } => {
@@ -45,7 +42,7 @@ pub fn info_params_sig(u: &mut Universe, mut t: TypeId) -> Vec<String> {
                     if u.is_erased_param(p) {
                         continue;
                     }
-                    let p = to_erase(u, p, &bounds);
+                    let p = u.upper_bound(p, &bounds);
                     let e = u.erase(p).boxing_unit();
                     let e = u.sig_erasure(e);
                     parts.push(sig_name(u, p, &e));
@@ -80,8 +77,7 @@ pub fn info_result_sig(u: &mut Universe, mut t: TypeId, s: Option<SymbolId>) -> 
     let mut bounds: Vec<(Binder, Vec<TypeId>)> = Vec::new();
     while let Some(b) = u.poly(t).or_else(|| u.method(t)) {
         if let Type::Poly { binder, params, .. } = *u.ty(t) {
-            let his = u.params_of(params).iter().map(|&(_, b)| upper_bound(u, b)).collect();
-            bounds.push((binder, his));
+            bounds.push((binder, u.params_of(params).iter().map(|&(_, b)| b).collect()));
         }
         (t, method) = (b.result, true);
     }
@@ -103,7 +99,7 @@ pub fn info_result_sig(u: &mut Universe, mut t: TypeId, s: Option<SymbolId>) -> 
         }
         t = type_ref(u, c);
     } else {
-        t = to_erase(u, t, &bounds);
+        t = u.upper_bound(t, &bounds);
     }
     let erased = u.erase(t);
     Some(match u.sig_erasure(erased) {

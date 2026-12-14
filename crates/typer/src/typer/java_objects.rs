@@ -22,6 +22,18 @@ impl Typer<'_> {
         if is_object && java { ANY } else { p }
     }
 
+    /// Reads bounds `bounds` of a type parameter of `method` as the class file's: `<: Object` of a
+    /// Java member, as of the `T` of `Stream.of[T](values: T*)`, is `<: <FromJavaObject>`; other
+    /// bounds are unchanged.
+    pub fn java_param_bounds(&mut self, method: SymbolId, bounds: TypeId) -> TypeId {
+        let Some((lo, hi)) = self.u.bounds(bounds) else { return bounds };
+        if hi == ANY || self.from_java_object(Some(method), hi) != ANY {
+            return bounds;
+        }
+        let from_java_object = self.u.intern_type(Type::Sym(None, self.u.defn().from_java_object));
+        self.u.intern_type(Type::Bounds(lo, from_java_object))
+    }
+
     /// `FromJavaObject` for element type `elem` of a repeated parameter of `method` that
     /// `from_java_object` makes `Any`, `elem` otherwise (dotty's element type of the arguments).
     pub fn java_object_elem(&mut self, method: Option<SymbolId>, elem: TypeId) -> TypeId {

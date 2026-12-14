@@ -4,8 +4,8 @@
 use super::Typer;
 use crate::ctx::Ctx;
 use syntax::ast::Span;
+use tasty::TypeId;
 use tasty::tags::{INLINE, MACRO};
-use tasty::{TypeId, TypeVars};
 
 /// Where an implicit search runs whose failure is reported.
 #[derive(Clone, Copy)]
@@ -42,11 +42,10 @@ impl Typer<'_> {
         let Some(suppliers) = self.suppliers_of(formal, site) else { return false };
         !suppliers.convertible
             && suppliers.found.into_iter().all(|(s, _)| {
-                let mark = self.constraint.mark();
-                let applied = self.applied_candidate(s, formal);
-                let fails = applied.is_some_and(|a| self.arg_fails(a.first, at, site));
-                self.constraint.rollback(mark);
-                fails
+                self.unconstrained(|t| {
+                    let applied = t.applied_candidate(s, formal);
+                    applied.is_some_and(|a| t.arg_fails(a.first, at, site))
+                })
             })
     }
 
