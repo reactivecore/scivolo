@@ -853,4 +853,9 @@ pub const PROGRAMS: &[Program] = &[
         "objects extending a class applied to their companion class defined later",
     ),
     program("annotatedsams", "Main", "closures of functional interfaces with annotated members are lambdas"),
+    program(
+        "partialouters",
+        "Main",
+        "partial functions in the bodies of local classes in by-name arguments use their instance",
+    ),
 ];
