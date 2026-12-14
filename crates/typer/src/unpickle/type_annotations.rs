@@ -60,6 +60,7 @@ fn is_read(ast: &Ast, id: NodeId) -> bool {
             | TYPEAPPLY
             | NAMEDARG
             | TYPED
+            | REPEATED
             | NEW
             | IDENT
             | SELECT

@@ -4,22 +4,39 @@
 //! References to local symbols escaping their scope (dotty's `escapingRefs`).
 
 use super::type_ops::TypeOps;
-use tasty::{Kind, SymbolId, Type, TypeId, TypeVars};
+use tasty::{Kind, SymbolId, Type, TypeId, TypeVars, Universe};
+
+/// Checks whether a bound of a type still to be inferred refers to one of some definitions.
+type BoundCheck = fn(&mut TypeOps<'_>, TypeId, &[SymbolId]) -> bool;
 
 impl TypeOps<'_> {
     /// Checks whether type `t` mentions one of the definitions `syms` anywhere, also as the prefix
     /// of a selection, as the class of a `classOf` constant or in an annotation's arguments.
     pub fn refers_to(&mut self, t: TypeId, syms: &[SymbolId]) -> bool {
+        self.mentions(t, syms, true)
+    }
+
+    /// Checks whether type `t` mentions one of the definitions `syms` outside the arguments of
+    /// its annotations, which dotty's `existsPart` leaves out.
+    pub fn refers_to_unannotated(&mut self, t: TypeId, syms: &[SymbolId]) -> bool {
+        self.mentions(t, syms, false)
+    }
+
+    fn mentions(&mut self, t: TypeId, syms: &[SymbolId], annotations: bool) -> bool {
         let mut classes = Vec::new();
-        let found = self.u.any_mapped_part(t, &mut |u, part| match *u.ty(part) {
+        let mut is_mention = |u: &Universe, part| match *u.ty(part) {
             Type::Sym(_, s) => syms.contains(&s),
             Type::Constant(tasty::tags::CLASSconst, bits) => {
                 classes.push(TypeId(bits as u32));
                 false
             }
             _ => false,
-        });
-        found || classes.into_iter().any(|c| self.refers_to(c, syms))
+        };
+        let found = match annotations {
+            true => self.u.any_mapped_part(t, &mut is_mention),
+            false => self.u.any_part(t, &mut is_mention),
+        };
+        found || classes.into_iter().any(|c| self.mentions(c, syms, annotations))
     }
 
     /// Checks whether type `t` mentions one of the definitions `locals` that go out of scope, as
@@ -43,30 +60,34 @@ impl TypeOps<'_> {
     }
 
     /// Checks whether a type still to be inferred in `t` is bounded by a type mentioning one of
-    /// the definitions `locals` that go out of scope, even after those bounds are approximated
-    /// without them; approximating narrows the bounds in the constraint.
+    /// the definitions `locals` that go out of scope, outside annotations, even after those bounds
+    /// are approximated without them; approximating narrows the bounds in the constraint.
     pub fn var_bounds_escape(&mut self, t: TypeId, locals: &[SymbolId]) -> bool {
-        self.var_bounds_refer_to(t, locals)
-            && (!self.constraint.avoid_in_bounds(self.u, t) || self.var_bounds_refer_to(t, locals))
+        let refer =
+            |ops: &mut Self| ops.bounds_refer_to(t, locals, false, |o, b, s| o.refers_to_unannotated(b, s));
+        refer(self) && (!self.constraint.avoid_in_bounds(self.u, t) || refer(self))
     }
 
     /// Checks whether a type still to be inferred in `t`, introduced outside the scope of the
     /// definitions `locals`, is bounded by a type mentioning one of them, directly or through the
     /// bounds of other types still to be inferred.
     pub fn var_bounds_refer_to(&mut self, t: TypeId, locals: &[SymbolId]) -> bool {
-        self.bounds_refer_to(t, locals, false, false)
+        self.bounds_refer_to(t, locals, false, |o, b, s| o.refers_to(b, s))
     }
 
     /// Checks whether a type still to be inferred in `t`, wherever introduced, is bounded by a
     /// type mentioning one of `locals`, also as the type of a value it is bounded by.
     pub fn any_var_bounds_refer_to(&mut self, t: TypeId, locals: &[SymbolId]) -> bool {
-        self.bounds_refer_to(t, locals, true, true)
+        self.bounds_refer_to(t, locals, true, |o, b, s| {
+            let widened = o.u.widen(b);
+            o.refers_to(b, s) || o.refers_to(widened, s)
+        })
     }
 
     /// Checks whether a type still to be inferred in `t`, wherever introduced, is bounded by a
     /// type mentioning one of `locals`.
     pub fn all_var_bounds_refer_to(&mut self, t: TypeId, locals: &[SymbolId]) -> bool {
-        self.bounds_refer_to(t, locals, true, false)
+        self.bounds_refer_to(t, locals, true, |o, b, s| o.refers_to(b, s))
     }
 
     /// Checks whether a type still to be inferred in `t`, wherever introduced, is bounded by a
@@ -74,12 +95,12 @@ impl TypeOps<'_> {
     pub fn var_bounds_refer_to_classes(&mut self, t: TypeId, locals: &[SymbolId]) -> bool {
         let classes: Vec<SymbolId> =
             locals.iter().copied().filter(|&s| self.u.symbol(s).kind == Kind::Class).collect();
-        self.bounds_refer_to(t, &classes, true, false)
+        self.bounds_refer_to(t, &classes, true, |o, b, s| o.refers_to(b, s))
     }
 
-    /// `var_bounds_refer_to`, for the types introduced inside the scope too if `all`, and through
-    /// values' types if `widened`.
-    fn bounds_refer_to(&mut self, t: TypeId, locals: &[SymbolId], all: bool, widened: bool) -> bool {
+    /// `var_bounds_refer_to` with a bound checked by `refers`, for the types introduced inside the
+    /// scope too if `all`.
+    fn bounds_refer_to(&mut self, t: TypeId, locals: &[SymbolId], all: bool, refers: BoundCheck) -> bool {
         if locals.is_empty() {
             return false;
         }
@@ -96,14 +117,8 @@ impl TypeOps<'_> {
                 let inner = !all && locals.iter().all(|&s| self.constraint.made_after(v, s));
                 let (lo, hi) = self.constraint.bounds(v);
                 let (lo, hi) = (self.zonk(lo), self.zonk(hi));
-                if !inner && (self.refers_to(lo, locals) || self.refers_to(hi, locals)) {
+                if !inner && (refers(self, lo, locals) || refers(self, hi, locals)) {
                     return true;
-                }
-                if widened {
-                    let (wlo, whi) = (self.u.widen(lo), self.u.widen(hi));
-                    if self.refers_to(wlo, locals) || self.refers_to(whi, locals) {
-                        return true;
-                    }
                 }
                 todo.extend([lo, hi]);
             }

@@ -16,11 +16,12 @@ object Use {
   val block = Escaping.block
   val local = Escaping.local
   val sum = Escaping.sum
+  val box = Escaping.box
   val closed: Int = M.closed
   def main(args: Array[String]): Unit = {
     println(a)
     println((b, h, c, x, d, q(1), closed))
     println((m, i, cq, nm, np, o))
-    println((block, local, sum(1, 2)))
+    println((block, local, sum(1, 2), box.v))
   }
 }

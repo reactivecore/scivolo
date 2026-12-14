@@ -922,7 +922,7 @@ fn summon_from_bodies_read_from_tasty() {
 #[test]
 fn annotation_arguments_are_mapped_with_their_types() {
     if let Some(out) = lib_and_use_output("mappedannotationlib") {
-        assert_eq!(out, "3\n(b,1,List(c),List(x),List(d),List(1),2)\n(cm,4,4,s,1,1.5)\n(1,5,3)\n");
+        assert_eq!(out, "3\n(b,1,List(c),List(x),List(d),List(1),2)\n(cm,4,4,s,1,1.5)\n(1,5,3,List(7))\n");
     }
 }
 

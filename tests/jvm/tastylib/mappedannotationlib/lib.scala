@@ -40,4 +40,8 @@ object Escaping {
   def local = { val z = 2; def in(q: Int): Int @ann(q + z) = q; in(5) }
   def add(a: Int, b: Int @ann(a)): Int = a + b
   val sum = add
+  def applied[X](op: Int => X): X = op(7)
+  def boxed(k: Int): C[List[Int @ann(k)]] = new C(List(k), k)
+  val box = applied(boxed)
+  val exact: C[List[Int]] = box
 }
