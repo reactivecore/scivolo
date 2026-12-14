@@ -12,6 +12,7 @@ mod projection;
 
 use super::{Inlining, Unsupported};
 use crate::tpd::{List, TNodeId, Tree as T};
+use crate::typer::Refusal;
 use names::nme;
 use rustc_hash::{FxHashMap, FxHashSet};
 use tasty::{SymbolId, TypeId};
@@ -30,7 +31,14 @@ pub struct Reducer<'r, 'a> {
     implicit: bool,
     /// The types the type variables of the patterns matched so far stand for.
     type_bindings: Vec<(SymbolId, TypeId)>,
+    /// Whether a guard did not fold to a constant.
+    undecided: bool,
 }
+
+/// The refusal of an inline match none of whose cases matches, an error of dotty's.
+const NO_CASE: Refusal = Refusal::dotty_error("inline match that does not reduce");
+/// The refusal of an inline match with a guard that does not fold to a constant.
+const UNDECIDED_GUARD: Refusal = Refusal::gap("inline match with a guard that does not reduce");
 
 impl Inlining<'_> {
     /// Inline match `m` of retyped selector `sel`, none for a `summonFrom`, and `cases`, owned by
@@ -47,7 +55,8 @@ impl Inlining<'_> {
         let cases = self.tpd.items(cases).to_vec();
         let (rhs_of, unusable, implicit) = (FxHashMap::default(), FxHashSet::default(), sel.is_none());
         let type_bindings = Vec::new();
-        let mut r = Reducer { i: self, args, owner, rhs_of, unusable, implicit, type_bindings };
+        let mut r =
+            Reducer { i: self, args, owner, rhs_of, unusable, implicit, type_bindings, undecided: false };
         match sel {
             Some(sel) => {
                 let sel_type = r.i.tpd.tpe(sel);
@@ -104,7 +113,8 @@ impl Reducer<'_, '_> {
         reduced: Option<(Vec<TNodeId>, TNodeId)>,
     ) -> Result<TNodeId, Unsupported> {
         let Some((bindings, rhs)) = reduced else {
-            return Err((self.i.tpd.span(m), "inline match that does not reduce").into());
+            let refusal = if self.undecided { UNDECIDED_GUARD } else { NO_CASE };
+            return Err((self.i.tpd.span(m), refusal).into());
         };
         let rhs = self.drop_synthetic_ascription(rhs)?;
         let rhs = match *self.i.tpd.tree(rhs) {

@@ -149,6 +149,23 @@ fn changes_the_hash_of_a_member_with_a_part_of_its_type_nested_deep() {
     assert_ne!(member(class(&a, "h.O", "object"), "f"), member(class(&b, "h.O", "object"), "f"));
 }
 
+/// #973: match aliases that do not reduce, as iron's `V1 + ", " + V2`, are not written out; a change
+/// of one changes its own hash only.
+#[test]
+fn keeps_match_aliases_in_signatures() {
+    let src = |last: &str| {
+        format!(
+            "package h\nobject O:\n  type Plus[A, B] = (A, B) match\n    case (String, ?) => (A, B)\n    \
+             case _ => {last}\n  def f[X]: Option[Plus[X, 1]] = None\n"
+        )
+    };
+    let a = hashes("matchalias", "before", &[], &[("A.scala", &src("A"))]);
+    let b = hashes("matchalias", "after", &[], &[("A.scala", &src("B"))]);
+    let (a, b) = (class(&a, "h.O", "object"), class(&b, "h.O", "object"));
+    assert_ne!(member(a, "Plus"), member(b, "Plus"));
+    assert_eq!(member(a, "f"), member(b, "f"));
+}
+
 #[test]
 fn changes_the_hash_of_an_opaque_type_with_its_right_hand_side() {
     let src = |rhs: &str| {

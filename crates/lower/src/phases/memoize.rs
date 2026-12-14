@@ -5,7 +5,7 @@
 //! setter stores its argument in the field; a constant `final` value needs no field. The class's
 //! own accessors come first, then those `Mixin` added, in its order.
 
-use super::accessor_names::setter_getter_name;
+use super::accessor_names::{derivable_name, setter_getter_name};
 use super::adapt::adapt_plain;
 use super::getters::{is_const_final, is_param_accessor, is_setter};
 use super::literals::is_wildcard;
@@ -32,7 +32,8 @@ impl Memoized {
     fn insert(&mut self, l: &Lower, getter: SymbolId) {
         let s = l.u.symbol(getter);
         self.by_name.entry(s.name.clone()).or_insert(getter);
-        self.by_run_name.entry(s.run_name().to_owned()).and_modify(|g| *g = None).or_insert(Some(getter));
+        let derivable = derivable_name(s.run_name()).to_owned();
+        self.by_run_name.entry(derivable).and_modify(|g| *g = None).or_insert(Some(getter));
     }
 
     /// Finds the getter whose field `setter`, at `span`, stores in: that of `y_=` is named `y`,
@@ -159,10 +160,11 @@ fn getter(l: &mut Lower, class: SymbolId, stat: TNodeId, getter: SymbolId) -> Op
 /// another type may have; in NIR and Scala.js IR its own, which no other field of the class has.
 fn field_name(l: &Lower, getter: SymbolId) -> String {
     let s = l.u.symbol(getter);
-    match l.backend {
-        crate::Backend::Jvm => s.run_name().to_owned(),
-        _ => s.name.clone(),
-    }
+    let name = match l.backend {
+        crate::Backend::Jvm => s.run_name(),
+        _ => &s.name,
+    };
+    derivable_name(name).to_owned()
 }
 
 /// Makes the field of class `class` that the trait setter of JS trait getter `getter` stores in

@@ -60,7 +60,10 @@ impl Reducer<'_, '_> {
             match self.reduce_case(c, scrut, binding)? {
                 Case::NoMatch => {}
                 Case::Selected(bindings, rhs) => return self.without_unusable(bindings, rhs).map(Some),
-                Case::Unknown => return Ok(None),
+                Case::Unknown => {
+                    self.undecided = true;
+                    return Ok(None);
+                }
             }
         }
         Ok(None)

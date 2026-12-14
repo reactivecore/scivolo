@@ -13,7 +13,7 @@ use tasty::{SymbolId, Type, TypeId};
 
 /// Finds the `apply` members of the result of parameterless method type `info` whose first
 /// clause may take `n` arguments.
-pub fn result_applies(t: &mut Typer, info: TypeId, n: usize) -> Vec<ApplyMember> {
+fn result_applies(t: &mut Typer, info: TypeId, n: usize) -> Vec<ApplyMember> {
     let value = match *t.u.ty(info) {
         Type::Poly { result, .. } | Type::ByName(result) => result,
         _ => info,
@@ -48,6 +48,26 @@ pub fn without_apply_member(t: &mut Typer, alt: SymbolId, info: TypeId) -> bool 
 }
 
 impl Resolution {
+    /// Finds the `apply` members that may take `n` arguments of the result of alternative `s`, none
+    /// if it has parameters: those of `Handler[F]` for `f[F]` of `def f[G[_]]: Handler[G]`.
+    pub fn alternative_applies(self, t: &mut Typer, s: SymbolId, n: usize) -> Vec<ApplyMember> {
+        let tpe = t.ref_type(self.prefix, s);
+        let info = t.method_info(tpe).unwrap_or(tpe);
+        let info = mapped_info(t, info, s);
+        if t.u.param_clauses(info).is_empty() { result_applies(t, info, n) } else { Vec::new() }
+    }
+
+    /// Drops the `apply` members from `applies` that the shapes of the arguments of `proto` do not
+    /// fit: `(s, t) => s` excludes `def apply(ctx: String)` of the result of
+    /// `def f[F[_]]: Handler[F]` (dotty's `narrowByShapes` over the alternatives `applyMembers`
+    /// expands).
+    pub fn retain_by_shapes(self, t: &mut Typer, applies: &mut Vec<ApplyMember>, proto: usize) {
+        applies.retain(|&a| {
+            let member = Resolution { prefix: Some(params_approximated(t, a)), ..self };
+            !matches!(member.shapes_exclude(t, &[a.apply], proto), Ok(true))
+        });
+    }
+
     /// Chooses the parameterless method of `methods` whose result has `apply` members taking as
     /// many arguments as `proto`, if it is the only one, as `v(x => x)` among `def v: Test0` and
     /// `def v[T]: Test1[Int]` with `Test1` taking a function, once the arguments select one of
@@ -61,14 +81,9 @@ impl Resolution {
         let n = t.protos[proto].args.len();
         let mut owners = Vec::new();
         for &s in methods {
-            let tpe = t.ref_type(self.prefix, s);
-            let info = t.method_info(tpe).unwrap_or(tpe);
-            let info = mapped_info(t, info, s);
-            if t.u.param_clauses(info).is_empty() {
-                let applies = result_applies(t, info, n);
-                if let Some(&first) = applies.first() {
-                    owners.push((s, first, applies.iter().map(|a| a.apply).collect::<Vec<_>>()));
-                }
+            let applies = self.alternative_applies(t, s, n);
+            if let Some(&first) = applies.first() {
+                owners.push((s, first, applies.iter().map(|a| a.apply).collect::<Vec<_>>()));
             }
         }
         let [(s, first, ref applies)] = owners[..] else { return Err(RESULT_APPLY.into()) };

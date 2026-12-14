@@ -51,8 +51,9 @@ impl Expansion<'_, '_> {
 
     /// The proxy of the `this` of static object class `cls` with opaque types, whose member
     /// `meth` the call reaches through prefix `prefix` and whose `this` body `body` refers to,
-    /// bound to the `$proxyN` of the prefix; none if the call is inside `cls` or `cls` sees no
-    /// opaque types, dropping the prefix as dotty does; refused for an `impure` prefix otherwise.
+    /// bound to the `$proxyN` of the prefix, and those of the objects with opaque types around `cls`
+    /// whose `this` it refers to (`opaque type Meters` beside `object Meters`). None if the call is
+    /// inside `cls` or `cls` sees no opaque types; refused for an `impure` prefix otherwise.
     pub fn bind_static_opaque_this(
         &mut self,
         (cls, meth): (SymbolId, SymbolId),
@@ -70,10 +71,28 @@ impl Expansion<'_, '_> {
         }
         let (mut uses, mut outers) = (false, Vec::new());
         self.i.this_refs(body, cls, &mut uses, &mut outers);
-        if !uses {
-            return Ok(Vec::new());
+        let mut proxies = Vec::new();
+        if uses {
+            proxies.push((cls, self.static_opaque_this(cls, Some(qt))?));
         }
+        let mut outer = self.i.u.symbol(cls).owner;
+        while let Some(c) = outer.filter(|&c| self.i.u.is_static_module(c)) {
+            let mut uses = false;
+            self.i.this_refs(body, c, &mut uses, &mut outers);
+            if uses && self.contains_tasty_opaques(c) {
+                proxies.push((c, self.static_opaque_this(c, None)?));
+            }
+            outer = self.i.u.symbol(c).owner;
+        }
+        Ok(proxies)
+    }
+
+    /// Binds the proxy of the `this` of static object class `cls` with opaque types, reached through
+    /// path `qt` if given.
+    fn static_opaque_this(&mut self, cls: SymbolId, qt: Option<TypeId>) -> Result<SymbolId, Unsupported> {
         let refused = self.err("inline call of an object with opaque types through a prefix that is no path");
+        let source = self.i.u.source_module(cls).ok_or(refused)?;
+        let qt = qt.unwrap_or_else(|| crate::defn::type_ref(self.i.u, source));
         if !self.i.is_singleton_path(qt) {
             return Err(refused);
         }
@@ -81,12 +100,11 @@ impl Expansion<'_, '_> {
         let opaque = self.opaque_proxy(qt, None, point).ok_or(refused)?;
         let opaque_ref = self.i.u.intern_type(Type::Sym(None, opaque));
         let proxy = self.this_proxy_symbol(cls, opaque_ref);
-        let source = self.i.u.source_module(cls).ok_or(refused)?;
         let name = self.i.u.symbol(source).name.clone();
         let ident = TName { name: self.i.names.intern(&name), is_type: false };
         let rhs = self.i.tpd.node(T::Ident { name: ident }, point, Some(opaque_ref), Some(opaque));
         self.bind_proxy(proxy, rhs, point, self.opaque_refs.len());
-        Ok(vec![(cls, proxy)])
+        Ok(proxy)
     }
 
     /// The `$proxyN` of path `r` if it refers to an object with opaque types, one enclosing

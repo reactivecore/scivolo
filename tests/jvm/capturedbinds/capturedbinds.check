@@ -1,0 +1,3 @@
+List(Dup(Endpoint(a,List(GET, POST),1),List(GET, POST)))
+List((true,(GET,GET,a)), (true,(2,2,b)))
+List(a1, b1)

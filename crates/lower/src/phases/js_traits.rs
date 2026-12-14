@@ -1,6 +1,6 @@
 //! The traits extending `js.Any` that a class mixes in on Scala.js.
 
-use super::accessor_names::setter_getter_name;
+use super::accessor_names::{derivable_name, setter_getter_name};
 use super::getters::is_setter;
 use super::mixin::directly_inherited_traits;
 use crate::{Backend, Known, Lower};
@@ -32,8 +32,9 @@ pub fn mixed_in_js_trait_vals(l: &mut Lower, class: SymbolId) -> Vec<SymbolId> {
             if !is_setter(l, s) || !name.contains(TRAIT_SETTER_SEPARATOR) {
                 continue;
             }
-            let named = l.u.decls_named(t, setter_getter_name(&name));
-            getters.extend(named.into_iter().find(|&g| !is_setter(l, g)));
+            let named = |l: &Lower, g| derivable_name(&l.u.symbol(g).name) == setter_getter_name(&name);
+            let decls = l.u.decls(t).unwrap_or_default();
+            getters.extend(decls.into_iter().find(|&g| named(l, g) && !is_setter(l, g)));
         }
     }
     getters

@@ -15,7 +15,20 @@ use tasty::tags::{FIELDaccessor, LOCAL, PRIVATE};
 /// The name of trait `trait_`'s setter of value `x`: `T$_setter_$x_=`, `T` the names of the
 /// trait and its owners joined by `$`.
 pub fn trait_setter_name(l: &Lower, trait_: SymbolId, x: &str) -> String {
-    name_kinds::trait_setter(&trait_prefix(l, trait_), x)
+    name_kinds::trait_setter(&trait_prefix(l, trait_), derivable_name(x))
+}
+
+/// Gives the form of getter name `name` its field's and trait setter's names are made of: without
+/// the last `$` of an expanded unique name, as `p$T$$$1` of the getter `p$T$$$1$` of the pair of
+/// `private val (a, b) = …` in trait `T`.
+pub fn derivable_name(name: &str) -> &str {
+    let Some(stripped) = name.strip_suffix('$') else { return name };
+    let base = stripped.trim_end_matches(|c: char| c.is_ascii_digit());
+    let base = base.strip_suffix(name_kinds::UNIQUE).filter(|_| base.len() < stripped.len());
+    match base {
+        Some(base) if base.ends_with(name_kinds::EXPAND_SEPARATOR) => stripped,
+        _ => name,
+    }
 }
 
 /// The name of the getter of setter `x_=` or of trait setter `T$_setter_$x_=`.

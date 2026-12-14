@@ -4,7 +4,7 @@
 //! selected on open ones.
 
 use super::super::{At, Constraint};
-use tasty::{Type, TypeId, TypeVars, Universe, VarId};
+use tasty::{SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 
 impl Constraint {
     /// A variable made `at` below `x`, nested more deeply: the one an earlier call gave if it is
@@ -19,6 +19,35 @@ impl Constraint {
         }
         let below = self.fresh_at(u, at);
         self.add_lower(u, x, below).then_some(below)
+    }
+
+    /// Records in `v`'s entry the oldest local symbol defined after `v` that `raw`, a lower bound
+    /// adding avoided, refers to with its singleton type widened: `x` of `x.A`, none of `y.type`
+    /// with `y: Int` (dotty adds such a bound again widened). The caller passes only a bound
+    /// that its avoided form does not absorb under untrusted bounds: `x.A >: Int | M <: Int & M`,
+    /// not `Raw[body.R]` avoided as `Raw[?]` (dotty's `lo | bound` in `addOneBound`).
+    pub fn note_avoided(&mut self, u: &Universe, v: VarId, raw: TypeId) {
+        let i = v.0 as usize;
+        let at = self.vars[i].at;
+        let mut oldest = self.vars[i].avoided;
+        u.for_each_part(raw, &mut |u, part| {
+            if let Type::Sym(_, s) = *u.ty(part)
+                && self.is_local_since(u, s, at)
+                && oldest.is_none_or(|o| s.0 < o.0)
+            {
+                oldest = Some(s);
+            }
+        });
+        if oldest != self.vars[i].avoided {
+            self.log.push((i, self.vars[i]));
+            self.vars[i].avoided = oldest;
+        }
+    }
+
+    /// Whether a lower bound of `v` referred to one of `syms` as the oldest local symbol it had
+    /// to avoid.
+    pub fn avoided_one_of(&self, v: VarId, syms: &[SymbolId]) -> bool {
+        self.vars[v.0 as usize].avoided.is_some_and(|s| syms.contains(&s))
     }
 
     /// Tells whether `t` is a type member selected on a variable without instance.
