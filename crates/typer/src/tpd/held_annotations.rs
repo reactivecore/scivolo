@@ -76,9 +76,14 @@ impl Tpd {
     }
 
     /// Makes the typed tree of `annotation`, whose tree as written was typed or read: a copy with
-    /// its references mapped as in the type (dotty's `tm.mapOver(tree)`), not of one that
+    /// its references mapped as in the type (dotty's `tm.mapOver(tree)`), a refusal for one that
     /// `is_unmappable`.
     pub fn map_held(&mut self, u: &mut Universe, names: &mut Names, annotation: HeldAnnotation) {
+        if self.is_unmappable(u, annotation) {
+            let refusal = Refusal::gap("a mapped annotation whose argument defines a class");
+            self.mapped_annotations.insert(annotation, Err(refusal));
+            return;
+        }
         let Some(Ok(held)) = self.held_annotations.get(&annotation.tree).cloned() else { return };
         let images = u.types_of(annotation.refs).to_vec();
         let written = held.in_tree.into_iter().zip(images.iter().copied());

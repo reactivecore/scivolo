@@ -17,11 +17,16 @@ object Use {
   val local = Escaping.local
   val sum = Escaping.sum
   val box = Escaping.box
+  val lambda = Escaping.lambda
+  val again = Escaping.again
+  val inner = Escaping.inner
+  val pattern = Escaping.pattern
   val closed: Int = M.closed
   def main(args: Array[String]): Unit = {
     println(a)
     println((b, h, c, x, d, q(1), closed))
     println((m, i, cq, nm, np, o))
     println((block, local, sum(1, 2), box.v))
+    println((lambda.v, again.v, inner.v, pattern.v, Escaping.four))
   }
 }

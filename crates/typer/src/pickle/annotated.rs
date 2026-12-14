@@ -20,13 +20,19 @@ impl TreePickler<'_> {
     /// `retaining`'s, else with the annotation tree it holds (`held_annotation`), else
     /// `new annot()`, at the span the typer gave the type tree's annotation if any; told from the
     /// others by its tree when keyed. `parent` alone if the annotation is omitted
-    /// (`is_annotation_omitted`), or its tree is to be read first: the class is then pickled again.
+    /// (`is_annotation_omitted`), at the address already recorded for `annotated`, whose key is
+    /// `parent`'s; also if its tree is to be read first: the class is then pickled again. The key
+    /// of one that refers to parameters depends on the methods open, so it is not kept.
     pub fn annotated(&mut self, annotated: TypeId, parent: TypeId, annot: TypeId) -> Result<(), Refusal> {
         if let Some(pickled) = self.retaining(parent, annot) {
             return pickled;
         }
+        self.keyed_by_place |= !self.u.types().annotation_refs(annotated).is_empty();
         if self.is_annotation_omitted(annotated) || self.is_annotation_unread(annotated) {
-            return self.ty(parent, false);
+            return match self.keying {
+                true => self.ty(parent, false),
+                false => self.new_type(parent, false, self.buf.buf.current_addr()),
+            };
         }
         if let Some(tree) = self.held_annotation(annotated)? {
             return self.with_length(ANNOTATEDtype, &mut |p| {

@@ -185,6 +185,7 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
             "scala/probe/Runs",
         ],
     ),
+    ("annotatedskolems", &["AnnotatedSkolems"]),
 ];
 
 /// The trees, positions and flag attributes of the classes of `DOTTY_TASTY` are dotty's: the
@@ -922,8 +923,31 @@ fn summon_from_bodies_read_from_tasty() {
 #[test]
 fn annotation_arguments_are_mapped_with_their_types() {
     if let Some(out) = lib_and_use_output("mappedannotationlib") {
-        assert_eq!(out, "3\n(b,1,List(c),List(x),List(d),List(1),2)\n(cm,4,4,s,1,1.5)\n(1,5,3,List(7))\n");
+        let expected =
+            "3\n(b,1,List(c),List(x),List(d),List(1),2)\n(cm,4,4,s,1,1.5)\n(1,5,3,List(7))\n(l,l,2,3,4)\n";
+        assert_eq!(out, expected);
     }
+}
+
+/// A type inferred from a library's annotated type is refused where the annotation has a lambda,
+/// which is not read.
+#[test]
+fn a_library_annotation_with_a_lambda_is_refused() {
+    let out = root().join("tmp/jvm-test/lambdaannotation");
+    let _ = std::fs::remove_dir_all(&out);
+    let lib = out.join("lib");
+    compile_fixture("mappedannotationlib", &lib, &[], "lib");
+    let source = out.join("Lambda.scala");
+    std::fs::write(&source, "object Lambda { val c = M.clos(2) }").expect("writing");
+    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+        .current_dir(root())
+        .args(["--cp".as_ref(), lib.as_os_str(), "-d".as_ref(), out.as_os_str(), source.as_os_str()])
+        .output()
+        .expect("running scivolo-jvm");
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    let refused = stderr.contains("a library type annotation with an argument of another kind");
+    assert!(!run.status.success() && refused, "{stderr}");
+    assert!(!out.join("Lambda.tasty").exists());
 }
 
 /// An enum extending `java.lang.Enum` of tests/jvm/tastylib/javaenum/lib.scala, read from its

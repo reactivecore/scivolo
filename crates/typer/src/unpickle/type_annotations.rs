@@ -11,9 +11,12 @@ use tasty::tags::*;
 use tasty::{AnnotationTree, Ast, HeldAnnotation, NodeId, Universe, reference_nodes};
 
 /// Makes the typed tree of `annotation`, which an annotated type pickled holds: a library's tree
-/// read first, the tree mapped as its references are.
+/// read first, the tree mapped as its references are. None for a tree typed in another unit.
 pub fn read_annotation(u: &mut Universe, tpd: &mut Tpd, names: &mut Names, annotation: HeldAnnotation) {
     if tpd.held_tree(annotation.tree).is_none() {
+        if annotation.tree.file == Universe::FRESH_BINDERS {
+            return;
+        }
         let read = type_annotation(u, tpd, names, annotation.tree);
         tpd.set_held_annotation(annotation.tree, read.map_err(crate::typer::Refusal::gap));
     }

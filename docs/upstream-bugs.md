@@ -40,6 +40,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 72 | dotty | not reported |
 | 73 | dotty | not reported |
 | 74 | dotty | not reported |
+| 75 | dotty | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1855,8 +1856,8 @@ the release binaries, run from the repository root:
     - `foreachPart` does not look into annotations, so a type that mentions a local value or a
       parameter only in an annotation argument is not avoided, and the inferred type outside keeps
       the reference. Ours gives the argument the type of the value, `@ann(_: Int)`, and leaves the
-      annotation off in a function type (case 3, #933; `Escaping` in
-      `tests/jvm/tastylib/mappedannotationlib/lib.scala`).
+      annotation off in a function type and where a lambda's parameter or local value leaves the
+      lambda (case 3, #933; `Escaping` in `tests/jvm/tastylib/mappedannotationlib/lib.scala`).
     - **Reproduce**: `scala-cli compile --server=false -S 3.9.0 -d a A.scala`, then
       `scala-cli compile --server=false -S 3.9.0 --jar a B.scala`
 
@@ -1928,3 +1929,26 @@ the release binaries, run from the repository root:
     - **Expected**: a type error at `a.g`.
     - **Observed**: compiles and throws `ClassCastException: class
       scala.collection.immutable.$colon$colon cannot be cast to class scala.Option`.
+75. **A member whose type has an annotation argument with a class cannot be used from its TASTy**
+    (dotty 3.9.0; the method at fault is not traced).
+    - dotty reports a cycle while it computes the member's signature. Ours leaves the annotation off
+      in a type inferred from the member's (case 3, #933).
+    - **Reproduce**: `scala-cli compile --server=false -S 3.9.0 -d a A.scala`, then
+      `scala-cli compile --server=false -S 3.9.0 --jar a B.scala`
+
+      ```scala
+      // A.scala
+      class ann(n: Any) extends scala.annotation.StaticAnnotation
+      object A {
+        def id(k: Int): Int @ann(new Object { val x = k }) = k
+        val a = id(3)
+      }
+      ```
+
+      ```scala
+      // B.scala
+      object B { def main(args: Array[String]): Unit = println(A.a) }
+      ```
+
+    - **Expected**: both compile, and `B` prints `3`, as when dotty compiles both files in one run.
+    - **Observed**: `Cyclic reference involving val a` at `B.scala:1`.

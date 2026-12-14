@@ -49,7 +49,7 @@ pub fn skolems_widened(u: &mut Universe, t: TypeId) -> Option<TypeId> {
     (deskolemized(u, t) == widened).then_some(widened)
 }
 
-/// Whether `t` has a skolem in it.
+/// Whether `t` has a skolem in it, also in an annotation's arguments.
 pub fn has_skolem(u: &Universe, t: TypeId) -> bool {
-    u.any_part(t, &mut |u, part| matches!(u.ty(part), Type::Skolem(..)))
+    u.any_mapped_part(t, &mut |u, part| matches!(u.ty(part), Type::Skolem(..)))
 }

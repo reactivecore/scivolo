@@ -50,12 +50,12 @@ impl TreePickler<'_> {
         unread
     }
 
-    /// Tells whether `annotated` is pickled without its annotation: its tree refers to a method's
-    /// parameter outside the method, as in the type of `val f = m` for
+    /// Tells whether `annotated` is pickled without its annotation: its tree refers to a parameter
+    /// or local value of a method outside the method, as in the type of `val f = m` for
     /// `def m(a: Int, b: Int @ann(a)): Int`, or is not mapped with its type (`is_unmappable`).
     pub fn is_annotation_omitted(&self, annotated: TypeId) -> bool {
         let Some(held) = self.u.types().held_annotation(annotated) else { return false };
-        let escapes = |&r: &TypeId| self.u.any_part(r, &mut |_, x| self.is_outer_param(x));
+        let escapes = |&r: &TypeId| self.u.any_part(r, &mut |_, x| self.is_outer_local(x));
         self.file.is_some()
             && self.tpt_annotation(annotated).is_none()
             && (self.u.types_of(held.refs).iter().any(escapes) || self.tpd.is_unmappable(self.u, held))
@@ -92,12 +92,13 @@ impl TreePickler<'_> {
         })
     }
 
-    /// Tells whether `t` refers to a value parameter of a method, not a constructor, whose
-    /// definition does not enclose the tree pickled.
-    fn is_outer_param(&self, t: TypeId) -> bool {
+    /// Tells whether `t` refers to a value parameter or a local definition of a method, not a
+    /// constructor, or of a value, whose definition does not enclose the tree pickled.
+    fn is_outer_local(&self, t: TypeId) -> bool {
         let Some((None, s)) = self.u.sym_ref(t) else { return false };
-        let Symbol { kind: Kind::Param, owner: Some(owner), .. } = *self.u.symbol(s) else { return false };
-        !self.u.is_constructor(owner) && !self.open_defs.contains(&owner)
+        let Symbol { kind, owner: Some(owner), .. } = *self.u.symbol(s) else { return false };
+        let local = kind.is_term() && self.u.symbol(owner).kind.is_term();
+        local && !self.u.is_constructor(owner) && !self.open_defs.contains(&owner)
     }
 
     /// Tells whether `t` refers to a parameter or local definition of an inline method whose

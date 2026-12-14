@@ -33,8 +33,8 @@ object N {
   }
 }
 
-// Annotations that refer to a local value or a parameter outside its method: dotty crashes when
-// it pickles `sum`, and when it compiles use.scala against its own TASTy of the others.
+// Annotations that refer to a local value or a parameter outside its method, or define a class:
+// dotty crashes when it pickles `sum`, and fails on use.scala against its own TASTy of the others.
 object Escaping {
   val block = { val z = 1; A.g(z) }
   def local = { val z = 2; def in(q: Int): Int @ann(q + z) = q; in(5) }
@@ -44,4 +44,12 @@ object Escaping {
   def boxed(k: Int): C[List[Int @ann(k)]] = new C(List(k), k)
   val box = applied(boxed)
   val exact: C[List[Int]] = box
+  def wrapped[T](t: T): C[T @ann(1) @mix[T](2, t)] = new C(t, 1)
+  def over[X, Y](x: X)(f: X => Y): Y = f(x)
+  val lambda = over("l")(t => wrapped(t))
+  val again = lambda
+  val inner = over(1)(x => { val y = x + 1; wrapped(y) })
+  val pattern = over(List(3)) { case h :: _ => wrapped(h); case _ => wrapped(0) }
+  def classed(k: Int): Int @mix[Any](1, new Object { val x = k }) = k
+  val four = classed(4)
 }
