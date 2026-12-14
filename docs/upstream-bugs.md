@@ -44,6 +44,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 76 | Scala Native | scala-native/scala-native#5699 |
 | 77 | Scala Native | not reported |
 | 78 | Scala Native | not reported |
+| 79 | Scala Native | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2006,7 +2007,7 @@ the release binaries, run from the repository root:
       iteration gets the same memory. A list works, `node._2 = head; head = node`. Our executables
       give each iteration new memory (case 3, #175).
     - The same happens to a pointer kept in an array, an object, a closure, a captured `var` or other
-      `stackalloc` memory, and to one of the iteration before that is read after the loop: 23 lines
+      `stackalloc` memory, and to one of the iteration before that is read after the loop: 29 lines
       of `tests/aot/stackallocs` differ.
     - Read from the source, not run: a pointer computed in a block after the allocating one is
       missed too, as `shortestPath` builds the cycle backwards and the `dropWhile`/`takeWhile` walk
@@ -2034,3 +2035,34 @@ the release binaries, run from the repository root:
     - **Expected**: `1`, as our executables print: the memory is "available until the enclosing
       method returns" (`docs/user/interop.md`).
     - **Observed**: `2`.
+79. **The collector reclaims an array that only a `CStruct` or `CArray` points into** (Scala Native
+    0.5.13 `FieldLayout.referenceOffsetsValue`).
+    - The collector scans the raw pointer field of `unsafe.Ptr` only, not the same field of
+      `CStruct0` to `CStruct22` and `CArray`. Ours scans every raw pointer field, in the VM and in
+      executables (case 3, #175, `tests/aot/structkept`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --native --native-version 0.5.13 bug.scala`
+
+      ```scala
+      import scala.scalanative.unsafe.*
+
+      object keptstructs {
+        type Node = CStruct2[Int, Ptr[Byte]]
+
+        def make(i: Int): Node = {
+          val node = new Array[Byte](1024).at(0).asInstanceOf[Ptr[Node]]
+          node._1 = i
+          !node
+        }
+
+        def main(args: Array[String]): Unit = {
+          val nodes = new Array[Node](100)
+          for (i <- 0 until 100) nodes(i) = make(i + 1)
+          System.gc()
+          for (_ <- 0 until 20000) java.util.Arrays.fill(new Array[Int](256), -7)
+          println(nodes.map(_._1).sum)
+        }
+      }
+      ```
+
+    - **Expected**: `5050`, as our executables print.
+    - **Observed**: `159506126` in one run on macOS arm64; the number depends on what took the memory.
