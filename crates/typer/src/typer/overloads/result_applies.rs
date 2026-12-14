@@ -57,6 +57,17 @@ impl Resolution {
         if t.u.param_clauses(info).is_empty() { result_applies(t, info, n) } else { Vec::new() }
     }
 
+    /// Drops the `apply` members from `applies` that the shapes of the arguments of `proto` do not
+    /// fit: `(s, t) => s` excludes `def apply(ctx: String)` of the result of
+    /// `def f[F[_]]: Handler[F]` (dotty's `narrowByShapes` over the alternatives `applyMembers`
+    /// expands).
+    pub fn retain_by_shapes(self, t: &mut Typer, applies: &mut Vec<ApplyMember>, proto: usize) {
+        applies.retain(|&a| {
+            let member = Resolution { prefix: Some(params_approximated(t, a)), ..self };
+            !matches!(member.shapes_exclude(t, &[a.apply], proto), Ok(true))
+        });
+    }
+
     /// Chooses the parameterless method of `methods` whose result has `apply` members taking as
     /// many arguments as `proto`, if it is the only one, as `v(x => x)` among `def v: Test0` and
     /// `def v[T]: Test1[Int]` with `Test1` taking a function, once the arguments select one of

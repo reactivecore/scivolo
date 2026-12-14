@@ -113,12 +113,15 @@ impl Resolution {
 
         t.untuple_unless_unary(proto, &methods)?;
         let n = t.protos[proto].args.len();
-        let (fitting, applies) = self.by_size(t, &methods, n)?;
+        let (fitting, mut applies) = self.by_size(t, &methods, n)?;
         if !applies.is_empty()
             && values.is_empty()
             && (self.shapes_exclude(t, &fitting, proto)? || self.applies_alone(t, &fitting, &applies, proto))
         {
             return self.result_apply_alternative(t, &methods, proto);
+        }
+        if !fitting.is_empty() {
+            self.retain_by_shapes(t, &mut applies, proto);
         }
         let chosen = match fitting.as_slice() {
             [s] => *s,
