@@ -73,7 +73,8 @@ fn objects_of_jdk_21_classes_are_public_without_a_jdk() {
     assert_eq!(plain.decls_named(bit_set, "valueOf").len(), 4);
 }
 
-/// Without a JDK, no field of a class public in JDK 21 is a method, which had an empty clause.
+/// Without a JDK, the only fields of classes public in JDK 21 that are methods are `System`'s,
+/// which have no empty clause: `System.out()` is refused.
 #[test]
 fn fields_of_jdk_21_classes_are_values_without_a_jdk() {
     let (Some(mut plain), Some(mut u)) = (with_javalib(), with_jdk_21()) else { return };
@@ -92,7 +93,12 @@ fn fields_of_jdk_21_classes_are_values_without_a_jdk() {
             }
         }
     }
-    assert_eq!(methods, Vec::<String>::new());
+    assert_eq!(methods, ["java.lang.System$.in", "java.lang.System$.out", "java.lang.System$.err"]);
+
+    let system = class(&mut plain, "java.lang", "System$");
+    let out = plain.decls_named(system, "out")[0];
+    let info = plain.info(out);
+    assert_eq!(plain.show_user(info), "java.io.PrintStream");
 }
 
 /// The class `name` of package `pkg`, also an object's, if there is one.

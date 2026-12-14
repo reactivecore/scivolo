@@ -7,10 +7,17 @@ use crate::tags::SYNTHETIC;
 use crate::types::{Type, TypeId};
 use names::nme;
 
+/// The class of the object `System`.
+const SYSTEM_OBJECT: &str = "java.lang.System$";
+
+/// The static fields of `System`, which javalib declares as methods.
+const SYSTEM_FIELDS: [&str; 3] = ["in", "out", "err"];
+
 impl Universe {
-    /// Type `t` of method `def` with its term parameters named by position, `()` if it has none, if `def` is a member
-    /// of a Java class of a `java.*` or `javax.*` package, but the constructor of an annotation
-    /// class, whose parameters are its elements, as `@SuppressWarnings(value = ...)`.
+    /// Type `t` of method `def` with its term parameters named by position, or an empty clause if it
+    /// has none, if `def` is a member of a Java class of a `java.*` or `javax.*` package, but the
+    /// constructor of an annotation class, whose parameters are its elements, as
+    /// `@SuppressWarnings(value = ...)`.
     pub fn with_java_param_names(&mut self, def: SymbolId, t: TypeId) -> TypeId {
         let Some(owner) = self.symbol(def).owner else { return t };
         let class = self.full_name(owner);
@@ -22,7 +29,9 @@ impl Universe {
             return t;
         }
         let t = self.positional_params(t);
-        if self.symbol(def).flags.has(SYNTHETIC) { t } else { self.with_clause(t) }
+        let name = self.symbol(def).name.as_str();
+        let field = class == SYSTEM_OBJECT && SYSTEM_FIELDS.contains(&name);
+        if field || self.symbol(def).flags.has(SYNTHETIC) { t } else { self.with_clause(t) }
     }
 
     /// Method type `t` with an empty parameter clause if it has none, as Java methods have:

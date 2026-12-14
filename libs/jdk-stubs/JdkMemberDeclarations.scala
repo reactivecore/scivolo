@@ -21,12 +21,7 @@ package java.lang {
   }
 
   final class System
-  object System {
-    @static val in: java.io.InputStream = null
-    @static val out: java.io.PrintStream = null
-    @static val err: java.io.PrintStream = null
-    @static def console(): java.io.Console = null
-  }
+  object System { @static def console(): java.io.Console = null }
 
   final class _String
   object _String {
