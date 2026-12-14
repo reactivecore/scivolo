@@ -2943,7 +2943,14 @@ fn refinements_overloading_a_member() {
     for text in &texts {
         check_codes(&[(text, &[(133, &text[text.rfind("{ ").expect("the refinement") + 6..])])]);
     }
-    check(&[], &[&format!("{lib}object O {{ type A = C {{ def p(x: Int): Int; val v: Int }} }}\n")]);
+    check(
+        &[],
+        &[
+            &format!("{lib}object O {{ type A = C {{ def p(x: Int): Int; val v: Int }} }}\n"),
+            "abstract class C { type T; def g(y: T): T }\n\
+             object O { type A = C { def g(y: String): String; type T = String } }\n",
+        ],
+    );
 }
 
 /// `+=` on a structural variable and structural calls with a repeated argument after others.

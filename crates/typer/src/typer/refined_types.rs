@@ -45,7 +45,7 @@ impl Typer<'_> {
         }
         let class = self.refinement_class(ctx);
         let (mut tpe, ctx) = self.refinement_scope(class, tpe, &items, ctx);
-        let parent_type = tpe;
+        let mut with_types = tpe;
         let (mut members, mut terms) = (Vec::new(), Vec::new());
         for &r in &items {
             let Tree::TypeDef { name, rhs, .. } = *self.ast.tree(r) else {
@@ -79,12 +79,13 @@ impl Typer<'_> {
             };
             let text = self.u.intern_name(&text);
             tpe = self.u.intern_type(Type::Refined(tpe, text, info));
+            with_types = self.u.intern_type(Type::Refined(with_types, text, info));
             members.push(tree);
         }
         for (r, name, info) in &terms {
             let named = |(other, n, _): &&(NodeId, String, TypeId)| other != r && n == name;
             let others: Vec<TypeId> = terms.iter().filter(named).map(|&(.., info)| info).collect();
-            if self.overloads_in_refinement(parent_type, (name, *info), &others) {
+            if self.overloads_in_refinement(with_types, (name, *info), &others) {
                 self.error_at(self.ast.span(*r), super::errors::overload_in_refinement());
             }
         }
