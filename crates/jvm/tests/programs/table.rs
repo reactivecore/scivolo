@@ -824,4 +824,5 @@ pub const PROGRAMS: &[Program] = &[
     ),
     program("valuevars", "valuevars.Main", "setters of value class variables store the underlying value"),
     program("resultapplies", "resultapplies", "overloads whose results have an `apply`"),
+    program("capturedbinds", "capturedbinds", "pattern variables of types captured from wildcards"),
 ];
