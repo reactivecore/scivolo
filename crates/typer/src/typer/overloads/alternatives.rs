@@ -6,7 +6,6 @@
 
 use super::applies::ApplyMember;
 use super::mapped::leading_implicit;
-use super::result_applies::result_applies;
 use super::{NO_SIZE, Resolution, Unchosen, VALUE_APPLY};
 use crate::typer::{Pt, Refusal, Typer};
 use names::nme;
@@ -114,7 +113,7 @@ impl Resolution {
 
         t.untuple_unless_unary(proto, &methods)?;
         let n = t.protos[proto].args.len();
-        let (fitting, applies) = by_size(t, &methods, n)?;
+        let (fitting, applies) = self.by_size(t, &methods, n)?;
         if !applies.is_empty()
             && values.is_empty()
             && (self.shapes_exclude(t, &fitting, proto)? || self.applies_alone(t, &fitting, &applies, proto))
@@ -141,37 +140,38 @@ impl Resolution {
         });
         self.adapted_by_result(t, chosen, &methods, proto)
     }
-}
 
-/// Finds the methods of `methods` whose first clause may take `n` arguments, and the `apply`
-/// members that may of the results of parameterless ones, as `def f: Int => Int` (dotty's
-/// `narrowBySize`); refuses methods whose parameter types depend on each other.
-fn by_size(
-    t: &mut Typer,
-    methods: &[SymbolId],
-    n: usize,
-) -> Result<(Vec<SymbolId>, Vec<ApplyMember>), Refusal> {
-    let mut fitting = Vec::new();
-    let mut applies = Vec::new();
-    for &s in methods {
-        let info = t.u.info(s);
-        let Some((_, ps)) = t.u.param_clauses(info).into_iter().next() else {
-            applies.extend(result_applies(t, info, n));
-            continue;
-        };
-        let method = t.u.strip_poly(info);
-        let Some(binder) = t.u.method(method).map(|m| m.binder) else { continue };
-        let dependent = ps
-            .iter()
-            .any(|&p| t.u.any_part(p, &mut |u, part| u.param_ref(part).is_some_and(|(b, _)| b == binder)));
-        if dependent {
-            return Err(DEPENDENT);
+    /// Finds the methods of `methods` whose first clause may take `n` arguments, and the `apply`
+    /// members that may of the results of parameterless ones, as `def f: Int => Int` (dotty's
+    /// `narrowBySize`); refuses methods whose parameter types depend on each other.
+    fn by_size(
+        self,
+        t: &mut Typer,
+        methods: &[SymbolId],
+        n: usize,
+    ) -> Result<(Vec<SymbolId>, Vec<ApplyMember>), Refusal> {
+        let mut fitting = Vec::new();
+        let mut applies = Vec::new();
+        for &s in methods {
+            let info = t.u.info(s);
+            let Some((_, ps)) = t.u.param_clauses(info).into_iter().next() else {
+                applies.extend(self.alternative_applies(t, s, n));
+                continue;
+            };
+            let method = t.u.strip_poly(info);
+            let Some(binder) = t.u.method(method).map(|m| m.binder) else { continue };
+            let dependent = ps.iter().any(|&p| {
+                t.u.any_part(p, &mut |u, part| u.param_ref(part).is_some_and(|(b, _)| b == binder))
+            });
+            if dependent {
+                return Err(DEPENDENT);
+            }
+            if size_fits(t, s, &ps, n) {
+                fitting.push(s);
+            }
         }
-        if size_fits(t, s, &ps, n) {
-            fitting.push(s);
-        }
+        Ok((fitting, applies))
     }
-    Ok((fitting, applies))
 }
 
 /// Checks whether the first clause of method `s` may take `n` arguments, as `size_fits`.

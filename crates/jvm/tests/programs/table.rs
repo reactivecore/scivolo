@@ -823,4 +823,5 @@ pub const PROGRAMS: &[Program] = &[
         "parents with a refined self type, its members by simple name, members of a structural path",
     ),
     program("valuevars", "valuevars.Main", "setters of value class variables store the underlying value"),
+    program("resultapplies", "resultapplies", "overloads whose results have an `apply`"),
 ];
