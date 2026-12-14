@@ -22,6 +22,7 @@ mod overflow;
 mod replaced;
 mod rtti_layout;
 mod services;
+mod signatures;
 mod stack_check;
 mod start;
 mod strings;
