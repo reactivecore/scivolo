@@ -31,6 +31,10 @@ pub enum Entry {
     MethodType(u16),
     /// A call site: its bootstrap method's index and its name and type.
     InvokeDynamic(u16, u16),
+    /// A dynamically computed constant: its bootstrap method's index and its name and type.
+    Dynamic(u16, u16),
+    Module(u16),
+    Package(u16),
 }
 
 /// The kind of a member reference.
@@ -125,7 +129,14 @@ impl Pool {
         })
     }
 
-    fn entry(&self, i: u16) -> Option<&Entry> {
+    /// Wraps the entries of a pool read from a class file, by index from 1, a `Gap` after each
+    /// long and double; it finds no entry by its value.
+    pub fn read(entries: Vec<Entry>) -> Pool {
+        Pool { entries, ..Pool::default() }
+    }
+
+    /// The entry at index `i`, none for 0 or past the end.
+    pub fn entry(&self, i: u16) -> Option<&Entry> {
         self.entries.get(usize::from(i).checked_sub(1)?)
     }
 

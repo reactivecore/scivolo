@@ -19,9 +19,9 @@ single files.
 - `just jvm-lib-compile scalalib` compiles each `.scala` file on its own with
   `scivolo-jvm --scalalib` (the library's classes compiled in the same run) and the same options,
   but `-encoding UTF8` and `--java-output-version:17`, which are its only settings.
-- Each class file is compared with the oracle's as `just jvm-check` compares them, through
-  `scripts/jvm_check.py`: first `javap -c` text (code), then `javap -v` text (flags, attributes,
-  line numbers); a class is `same`, `code differs` or `attributes differ`, never by bytes.
+- Each class file is compared with the oracle's through `scripts/jvm_check.py`: first `javap -c`
+  text (code), then `javap -v` text (flags, attributes, line numbers); a class is `same`,
+  `code differs` or `attributes differ`, never by bytes.
 - An oracle class belongs to the source its `SourceFile` attribute names in its package
   directory; a class of no such source is `oracle-only`, never `same`.
 - A timeout is run once more before it counts.

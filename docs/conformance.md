@@ -368,7 +368,7 @@ just dotty-jvm-report "" run-macros   # dotty's tests/run-macros
 just programs-jvm                     # tests/programs
 just jvm-check-report                 # class files of tests/programs and tests/jvm
 just jvm-run FILE                     # one file on java -Xverify:all against its .check
-just jvm-check FILE                   # its class files against scala-cli's, through javap
+just jvm-check FILE                   # its class files against scala-cli's, by scivolo-oracle
 just jvm-lib-compile scalalib         # Scala's library file by file against dotty's
 just jvm-lib-jar scalalib             # its class files and TASTy as a library jar
 ```
@@ -428,8 +428,9 @@ Programs with a `.jvm.check`:
 ### JVM: class files
 
 `just jvm-check-report` compiles each program of `tests/programs` and `tests/jvm` with scala-cli
-3.9.0 and with `scivolo-jvm` and compares the class files through javap. Rows, with the differing
-class files: [jvm-check.tsv](../tests/conformance/jvm-check.tsv).
+3.9.0 and with `scivolo-jvm` and compares the class files with `scivolo-oracle classes`: bytes
+first, then the decoded class files up to the named rules of `crates/oracle/src/rules.rs`. Rows,
+with the differing class files: [jvm-check.tsv](../tests/conformance/jvm-check.tsv).
 
 | Outcome | Programs |
 |---|---:|

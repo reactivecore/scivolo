@@ -1,4 +1,22 @@
-use classfile::{Constant, Handle, Pool, Ref};
+use classfile::{Constant, Handle, Pool, Ref, read_raw};
+
+/// A class file whose name is `Utf8` constant `name`, as bytes in modified UTF-8.
+fn class_named(name: &[u8]) -> Vec<u8> {
+    let mut out = vec![0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 61, 0, 3, 1];
+    out.extend((name.len() as u16).to_be_bytes());
+    out.extend(name);
+    out.extend([7, 0, 1, 0, 0x21, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    out
+}
+
+#[test]
+fn read_raw_refuses_a_text_not_in_canonical_modified_utf8() {
+    assert_eq!(read_raw(&class_named(b"A")).map(|c| c.name), Ok("A".into()));
+    assert_eq!(read_raw(&class_named(&[0xc0, 0x80])).map(|c| c.name), Ok("\0".into()));
+    for malformed in [&[0xc1, 0x81][..], &[0], &[0xf0, 0x90, 0x80, 0x80], &[0xc3]] {
+        assert_eq!(read_raw(&class_named(malformed)).err().as_deref(), Some("a malformed Utf8 constant"));
+    }
+}
 
 #[test]
 fn entries_are_added_once_and_longs_take_two_indices() {
