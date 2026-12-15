@@ -33,6 +33,7 @@ mod type_tests;
 mod unwind;
 mod values;
 mod variadic;
+mod yields;
 
 pub use decls::Decls;
 pub use rtti_layout::{CLASS, RttiLayout};
@@ -106,6 +107,7 @@ pub fn compile(world: &mut World, root: Root, options: Options, timings: &mut Ti
     let mut reach = Reach::new(world, ObjectHeader::new(multithreading));
     let rtti = RttiLayout::new(&mut reach)?;
     let mut decls = Decls::new(&mut module, rtti, linktime::Linktime::new(multithreading))?;
+    decls.polls = multithreading;
     for class in [CLASS, "java.lang.String", "scala.scalanative.runtime.CharArray"] {
         let cls = reach.link_top(class)?;
         reach.allocate(cls);

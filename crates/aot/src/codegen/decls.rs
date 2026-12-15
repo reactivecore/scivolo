@@ -29,6 +29,8 @@ pub struct Decls {
     pub module_slots: DataId,
     /// Whether functions check the stack and appear in stack traces (not with `--entry`).
     pub stack_checks: bool,
+    /// Whether functions poll for the collector and bracket blocking calls (`--multithreading`).
+    pub polls: bool,
     /// Functions written without NIR so far.
     pub generated: FxHashSet<String>,
     pub frames: super::frames::Frames,
@@ -59,6 +61,7 @@ impl Decls {
         let all_classes = declare("scivolo_aot_classes", Linkage::Export, false)?;
         Ok(Decls {
             stack_checks: true,
+            polls: false,
             generated: FxHashSet::default(),
             frames: Default::default(),
             all_classes,

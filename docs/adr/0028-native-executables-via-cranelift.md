@@ -27,6 +27,11 @@ and libgccjit are C libraries without Cranelift's arm64 Mach-O writer and ABI co
   have a lock word, the thread's state is thread-local, and the executable links `libsnrt-mt.a`, the
   same C sources with Scala Native's multithreading. A build has one header or the other, so that
   while the flag is off by default, programs without threads pay no lock word.
+- **Safepoints (with `--multithreading`):** compiled code polls the collector's stop flag, as Scala
+  Native's code does without yieldpoint traps: at the entry of a function that calls and before a
+  backward jump, the slow path in a function that keeps every register. A trap page would need a
+  signal handler that redirects compiled code. A call of a `@blocking` extern runs unmanaged, so
+  collections do not wait for it. A poll and a blocking call keep `errno`.
 
 ## Consequences
 - Codegen takes microseconds per function; the external link dominates the build time.

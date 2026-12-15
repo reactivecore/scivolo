@@ -1,12 +1,35 @@
-//! Conditional branches: `if` and `switch`.
+//! Jumps and conditional branches: `if` and `switch`.
 
 use super::body::FnBuilder;
 use crate::R;
-use cranelift_codegen::ir::InstBuilder;
 use cranelift_codegen::ir::condcodes::IntCC;
+use cranelift_codegen::ir::{Block, BlockArg, InstBuilder};
 use nir::{Next, ValId};
 
 impl FnBuilder<'_, '_> {
+    /// The block of label `next` and its arguments; polls for the collector before a jump
+    /// backward.
+    pub fn target(&mut self, next: &Next) -> R<(Block, Vec<BlockArg>)> {
+        let Next::Label(l, args) = next else { return Err(format!("jump to {next:?}")) };
+        if self.begun.contains(&l.0) {
+            self.poll()?;
+        }
+        let block = *self.blocks.get(&l.0).ok_or("unknown label")?;
+        let types = self.param_types.get(&l.0).cloned().unwrap_or_default();
+        let mut out = Vec::with_capacity(args.len());
+        for (&a, ty) in args.iter().zip(types) {
+            out.push(BlockArg::from(self.arg_of(a, ty)?));
+        }
+        Ok((block, out))
+    }
+
+    /// Jumps to label `next`.
+    pub fn jump(&mut self, next: &Next) -> R<()> {
+        let (block, args) = self.target(next)?;
+        self.b.ins().jump(block, &args);
+        Ok(())
+    }
+
     /// `if c then … else …`; when both go to one block, the else side passes through a block of
     /// its own.
     pub fn branch(&mut self, c: ValId, then: &Next, els: &Next) -> R<()> {

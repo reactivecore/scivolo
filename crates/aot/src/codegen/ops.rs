@@ -83,7 +83,8 @@ impl FnBuilder<'_, '_> {
             Some(f) => {
                 self.callee_args(f, callee, &params, &mut values)?;
                 let fref = self.module.declare_func_in_func(f, self.b.func);
-                self.b.ins().call(fref, &values)
+                let blocking = callee.is_some_and(|g| self.is_blocking_call(g));
+                self.direct_call(fref, &values, blocking)?
             }
             None => {
                 let callee = self.val(ptr)?;
