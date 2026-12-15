@@ -1050,7 +1050,7 @@ i4004.scala	passed
 i4031-anysel.scala	refused	the typer does not support member not found	typer	gap
 i4058.scala	missing errors	i4058.scala:4 i4058.scala:5		
 i4060.scala	refused	the typer does not support reference to an erased definition	typer	gap
-i4098.scala	refused	the typer does not support member not found	typer	gap
+i4098.scala	passed			
 i4098a.scala	passed			
 i4196.scala	passed			
 i4247.scala	passed			
