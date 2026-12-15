@@ -104,6 +104,27 @@ void scivolo_aot_stack_init(char *low, char *high) {
 #endif
 }
 
+#ifdef SCALANATIVE_MULTITHREADING_ENABLED
+void scivolo_GC_running_stack(void **low, void **high);
+
+// Sets the calling thread's stack bounds and limit to those of the stack it runs on when they are
+// another stack's: a continuation's or the thread's own, which delimcc_oneshot.c keeps in the
+// collector's bounds of the thread.
+void scivolo_aot_stack_sync(void) {
+    scivolo_aot_state_t *state = &scivolo_aot_state;
+    char *sp = __builtin_frame_address(0);
+    if (sp >= state->stack_low && sp < state->stack_high)
+        return;
+    void *low, *high;
+    scivolo_GC_running_stack(&low, &high);
+    if (low == 0 || sp < (char *)low || sp >= (char *)high)
+        return;
+    state->stack_low = low;
+    state->stack_high = high;
+    state->stack_limit = low + margin(state);
+}
+#endif
+
 // Removes the calling thread's stack bounds, limit and signal stack, when the thread ends.
 void scivolo_aot_stack_close(void) {
     scivolo_aot_state_t *state = &scivolo_aot_state;

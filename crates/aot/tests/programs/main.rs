@@ -256,15 +256,6 @@ fn functions_called_by_c_throw_allocate_and_overflow() {
 }
 
 #[test]
-fn a_boundary_stops_naming_continuations_as_unsupported() {
-    let (_, bin) = build_sources("nocontinuations");
-    let out = output(&mut Command::new(bin), "run", timeout());
-    assert_eq!(String::from_utf8_lossy(&out.stdout), "false\n");
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(stderr.contains("UnsupportedFeature.continuations: continuations are not supported"), "{stderr}");
-}
-
-#[test]
 fn a_throwing_static_initializer_ends_the_program_before_main() {
     let (_, bin) = build_sources("staticthrow");
     let out = output(&mut Command::new(bin), "run", timeout());

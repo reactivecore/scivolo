@@ -1,12 +1,15 @@
 //! The running thread's state (`scivolo_aot_state_t` in `c/state.h`), whose address the pinned
 //! register (x21 on arm64, r15 on x86-64) holds in generated code, and the C entries that set it.
 
+use super::body::FnBuilder;
+use super::decls::extern_name;
 use super::{Decls, stubs};
 use crate::R;
 use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};
 use cranelift_frontend::FunctionBuilder;
 use cranelift_module::{FuncId, Linkage, Module};
 use cranelift_object::ObjectModule;
+use nir::{DefnKind, GlobalId};
 
 /// The offset of the thrown object waiting for a handler.
 pub const EXCEPTION: i32 = 0;
@@ -26,6 +29,31 @@ pub fn store(b: &mut FunctionBuilder, word: Value, offset: i32) {
     b.ins().store(MemFlagsData::new(), word, state, offset);
 }
 
+impl FnBuilder<'_, '_> {
+    /// After a call of `g`, if it is a C function of continuations, which may return on another
+    /// stack and thread than it was called on: sets the pinned register to the calling thread's
+    /// state, with the bounds and limit of the stack that runs.
+    pub fn reload_after(&mut self, g: GlobalId) -> R<()> {
+        let world = &mut self.reach.world;
+        let switches = self.decls.continuations
+            && world.defn(g).is_ok_and(|d| matches!(d.kind, DefnKind::Declare { .. }))
+            && extern_name(&world.pool, g).is_some_and(|n| n.starts_with(stubs::CONTINUATIONS));
+        if !switches {
+            return Ok(());
+        }
+        let current = self.decls.import(self.module, CURRENT_STATE, &[], Some(self.decls.ptr))?;
+        let current = self.module.declare_func_in_func(current, self.b.func);
+        let call = self.b.ins().call(current, &[]);
+        let state = self.b.inst_results(call)[0];
+        self.b.ins().set_pinned_reg(state);
+        Ok(())
+    }
+}
+
+/// The C function that gives the calling thread's state with the bounds of the stack that runs
+/// (`c/rt.c`).
+const CURRENT_STATE: &str = "scivolo_aot_current_state";
+
 /// Whether a C entry runs its target in a managed scope (multithreading).
 #[derive(Clone, Copy)]
 pub enum Scope {
@@ -37,11 +65,11 @@ pub enum Scope {
 }
 
 /// Defines function `entry`, which C calls: it sets the pinned register to the calling thread's
-/// state, calls `target` of the same signature with its arguments and restores the register
-/// for C. An exception `target` throws stays in the state, for the generated code that called C.
-/// With `Scope::Managed` the call is between `scivolo_aot_enter_managed` and
-/// `scivolo_aot_leave_managed` (`c/managed_scope.c`), as Scala Native's `Lower` guards an extern
-/// function.
+/// state, with the bounds of the stack that runs (also a new continuation's), calls `target` of
+/// the same signature with its arguments and restores the register for C. An exception `target`
+/// throws stays in the state, for the generated code that called C. With `Scope::Managed` the
+/// call is between `scivolo_aot_enter_managed` and `scivolo_aot_leave_managed`
+/// (`c/managed_scope.c`), as Scala Native's `Lower` guards an extern function.
 pub fn define_c_entry(
     module: &mut ObjectModule,
     decls: &mut Decls,
@@ -50,7 +78,7 @@ pub fn define_c_entry(
     scope: Scope,
 ) -> R<()> {
     let ptr = decls.ptr;
-    let current = decls.import(module, "scivolo_aot_current_state", &[], Some(ptr))?;
+    let current = decls.import(module, CURRENT_STATE, &[], Some(ptr))?;
     let managed = match scope {
         Scope::Plain => None,
         Scope::Managed => Some((

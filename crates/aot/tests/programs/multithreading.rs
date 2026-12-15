@@ -11,6 +11,8 @@ const SMALL_HEAP: &str = "2M";
 /// A heap of 4 MB for `gcthreads`, whose four threads keep up to 1.5 MB alive between them: each
 /// its kept lists and the list it builds, and the previous one while a register still holds it.
 const GCTHREADS_HEAP: &str = "4M";
+/// A heap of 4 MB for `virtualthreads`, whose 32 virtual threads keep up to 1.5 MB alive.
+const VIRTUAL_THREADS_HEAP: &str = "4M";
 const SIGSEGV: i32 = 11;
 const SIGABRT: i32 = 6;
 #[cfg(target_os = "macos")]
@@ -175,6 +177,34 @@ fn volatile_accesses_are_sequentially_consistent() {
 #[test]
 fn volatile_fields_of_each_type_are_published() {
     check_small_heap("volatiletypes");
+}
+
+#[test]
+fn a_virtual_thread_parks_and_resumes() {
+    check_small_heap("virtualpark");
+}
+
+/// Fails without the reload of the thread's state after a continuation's switch of stacks, and
+/// without the bounds of the carriers' own stacks for the collector.
+#[test]
+fn virtual_threads_resume_on_other_carriers_while_collections_run() {
+    assert_collections(&check_with_heap("virtualthreads", VIRTUAL_THREADS_HEAP));
+}
+
+#[test]
+fn one_shot_continuations_suspend_and_resume() {
+    check_small_heap("oneshot");
+}
+
+/// `--no-multithreading` keeps the refusal of continuations: a boundary names them as unsupported.
+#[test]
+fn a_single_threaded_executable_refuses_continuations() {
+    let (_, bin) = build_sources_with("oneshot", &[SINGLE_THREADED]);
+    let out = output(&mut Command::new(bin), "run", timeout());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "false\n", "{stderr}");
+    assert!(stderr.contains("UnsupportedFeature.continuations: continuations are not supported"), "{stderr}");
+    assert_eq!(out.status.signal(), Some(SIGABRT), "{}: {stderr}", out.status);
 }
 
 /// A fault or a SIGSEGV the handler does not own ends the process with its signal.

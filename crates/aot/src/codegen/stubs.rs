@@ -75,9 +75,17 @@ pub fn export_extern(
     })
 }
 
-/// The prefix of the C functions of Scala Native's continuations (`delimcc`), which executables
-/// do not have.
+/// The prefix of the C functions of Scala Native's continuations (`delimcc`).
 pub const CONTINUATIONS: &str = "scalanative_continuation_";
+
+/// The prefix of the C functions of multi-shot continuations, which executables do not have.
+const MULTI_SHOT: &str = "scalanative_continuation_multishot_";
+
+/// Whether C function `name` is one of continuations the C runtime lacks: any without
+/// `one_shot` (the archive of `--no-multithreading`), else the multi-shot ones.
+pub fn is_unsupported_continuation(name: &str, one_shot: bool) -> bool {
+    name.starts_with(if one_shot { MULTI_SHOT } else { CONTINUATIONS })
+}
 
 /// The class whose static methods Scala Native's linker reports as unsupported features.
 const UNSUPPORTED_FEATURE: &str = "scala.scalanative.runtime.UnsupportedFeature";
