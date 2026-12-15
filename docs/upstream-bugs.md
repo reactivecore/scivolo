@@ -41,8 +41,8 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 73 | dotty | not reported |
 | 74 | dotty | not reported |
 | 75 | dotty | not reported |
-| 76 | Scala Native | scala-native/scala-native#5699 |
-| 77 | Scala Native | not reported |
+| 76 | Scala Native | fixed by scala-native/scala-native#5709, not released |
+| 77 | Scala Native | fixed by scala-native/scala-native#5709, not released |
 | 78 | Scala Native | not reported |
 | 79 | Scala Native | not reported |
 
@@ -1956,28 +1956,9 @@ the release binaries, run from the repository root:
 
     - **Expected**: both compile, and `B` prints `3`, as when dotty compiles both files in one run.
     - **Observed**: `Cyclic reference involving val a` at `B.scala:1`.
-76. **`stackalloc` drops a call whose argument is a size conversion** (Scala Native 0.5.13, Scala 3,
-    `NirGenExpr.getUnboxedSize`: `arg.symbol.exists && optimizedFunctions.contains(arg.symbol)`).
-    - `size * 2.toUSize` becomes `2`, so too little is allocated. Ours takes the size only through
-      conversions themselves (case 3, #1013, `tests/aot/stackallocsizes`).
-    - **Reproduce**: `scala-cli run --server=false --native --native-version 0.5.13 -S 3.9.0 bug.scala`
-
-      ```scala
-      import scala.scalanative.unsafe._
-      import scala.scalanative.unsigned._
-
-      object bug {
-        def main(args: Array[String]): Unit = {
-          val size = (32 + args.length).toUSize
-          val a = stackalloc[Byte](size * 2.toUSize)
-          val b = stackalloc[Byte](size * 2.toUSize)
-          println(math.abs(a.toLong - b.toLong) >= 64)
-        }
-      }
-      ```
-
-    - **Expected**: `true`.
-    - **Observed**: `false`.
+76. **`stackalloc` drops a call whose argument is a size conversion** (Scala Native 0.5.13, Scala 3):
+    fixed by scala-native/scala-native#5709, whose `stackalloc[Byte](size * 2.toUSize)` allocates
+    `size * 2` bytes, as ours does (`tests/aot/stackallocsizes`).
 77. **`stackalloc` reads an unsigned size as a signed one** (Scala Native 0.5.13, Scala 3,
     `NirGenExpr.getUnboxedSize`, which drops `ubyteToUSize` and `unsignedOf` and widens with `SSizeCast`).
     - A `UByte` of 200 becomes the size -56, also as `stackalloc[Byte](n.toUByte)`. Ours widens a `UByte` and a `UShort` as unsigned, a
@@ -2000,6 +1981,7 @@ the release binaries, run from the repository root:
 
     - **Expected**: at least `200`.
     - **Observed**: `0`, and the program does not end.
+    - Fixed by scala-native/scala-native#5709, which also widens a `UInt` as unsigned.
 78. **A loop reuses `stackalloc` memory that a `var` still points to** (Scala Native 0.5.13
     `MergePostProcessor.TrackStackallocEscape`).
     - The test whether the memory escapes an iteration does not follow a pointer through the block
