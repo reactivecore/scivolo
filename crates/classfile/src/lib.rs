@@ -22,10 +22,13 @@ pub use kind::Kind;
 pub use modified_utf8::fits_constant;
 pub use opcodes::*;
 pub use pool::{
-    Constant, Handle, Pool, REF_INVOKE_INTERFACE, REF_INVOKE_SPECIAL, REF_INVOKE_STATIC, REF_INVOKE_VIRTUAL,
-    Ref,
+    Constant, Entry, Handle, Pool, REF_INVOKE_INTERFACE, REF_INVOKE_SPECIAL, REF_INVOKE_STATIC,
+    REF_INVOKE_VIRTUAL, Ref,
 };
-pub use read::{Annotation, ClassInfo, ConstantValue, Jdk, MemberInfo, Scala, SharedJdk, read};
+pub use read::{
+    Annotation, Bytes, ClassInfo, ConstantValue, Jdk, MemberInfo, RawAttribute, RawClass, RawMember, Scala,
+    SharedJdk, read, read_attributes, read_raw,
+};
 pub use writer::set_release;
 
 /// Java 17's class file version, dotty's default target.

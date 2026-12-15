@@ -17,7 +17,7 @@ no longer has (generic signatures, `invokespecial`/`invokedynamic`, inner classe
   generation. NIR generation moves out to `crates/nirgen` (open, #584).
 - Phases whose JVM shape differs (`LazyVals`, `MoveStatics`, `CompleteJavaEnums`, the native
   interop) get a `Backend { Native, Jvm }` in `Lower` when the JVM generator first needs them.
-- The oracle is scala-cli 3.9.0's class files through `javap` (`just jvm-check`); output is
+- The oracle is scala-cli 3.9.0's class files, compared by `scivolo-oracle` (`just jvm-check`); output is
   semantically equivalent, not byte-identical.
 
 ## Consequences

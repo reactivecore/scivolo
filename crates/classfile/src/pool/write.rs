@@ -51,7 +51,10 @@ impl Pool {
                 Entry::InterfaceMethodref(c, nt) => (11, c, Some(nt)),
                 Entry::NameAndType(n, d) => (12, n, Some(d)),
                 Entry::MethodType(d) => (16, d, None),
+                Entry::Dynamic(bsm, nt) => (17, bsm, Some(nt)),
                 Entry::InvokeDynamic(bsm, nt) => (18, bsm, Some(nt)),
+                Entry::Module(n) => (19, n, None),
+                Entry::Package(n) => (20, n, None),
             };
             out.push(tag);
             out.extend(a.to_be_bytes());

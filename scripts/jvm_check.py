@@ -1,15 +1,12 @@
-#!/usr/bin/env python3
-"""Compare the class files of REF_DIR (scalac's) with those of OUT_DIR (ours) through javap.
+"""javap views of a class file for jvm_lib_compile.py (ADR 0110), and its raw attributes.
 
-For each class file: `javap -p -s -c` without constant pool indexes and with members sorted, and
-from `javap -v` each member's flags, attributes, line numbers and local variables (sorted by
-member), the class's attributes, unknown ones by name and length, the flags of its `InnerClasses` entries,
-and the order of its members. Prints a unified diff per class that differs; fails if any does or is missing.
+`code`: `javap -p -s -c` without constant pool indexes and with members sorted; `attributes`: from
+`javap -v` each member's flags, attributes, line numbers and local variables (sorted by member),
+the class's attributes, unknown ones by name and length, and the flags of its `InnerClasses`
+entries. `just jvm-check` uses scivolo-oracle instead.
 """
 
-import difflib
 import os
-import pathlib
 import re
 import sys
 
@@ -48,11 +45,6 @@ def code(path):
     header, body = lines[0], "\n".join(lines[1:-1])
     members = sorted(m.strip("\n") for m in body.split("\n\n") if m.strip())
     return [header] + [l for m in members for l in m.splitlines() + [""]]
-
-
-def order(path):
-    """The member declarations of `javap -p` in their class file order, each prefixed `order`."""
-    return ["order " + l.strip() for l in javap("-p", str(path)).splitlines() if l.startswith("  ")]
 
 
 def sections(lines, indent, keep):
@@ -132,34 +124,3 @@ def inner_class_flags(path):
     return sorted(out)
 
 
-def compare(ref, out):
-    """Each class file and TASTy file of `ref` or `out` with its unified diff: `only in ours` or
-    `only in scalac` for a file one side lacks, empty for a class file that is the same."""
-    ref, out = pathlib.Path(ref), pathlib.Path(out)
-    result = []
-    for name in sorted({p.relative_to(d) for d in (ref, out) for p in d.rglob("*.class")}):
-        a, b = ref / name, out / name
-        if not a.exists() or not b.exists():
-            result.append((name, [f"only in {'ours' if b.exists() else 'scalac'}"]))
-            continue
-        left, right = code(a) + attributes(a) + order(a), code(b) + attributes(b) + order(b)
-        result.append((name, list(difflib.unified_diff(left, right, f"scalac/{name}", f"ours/{name}", lineterm=""))))
-    for name in sorted({p.relative_to(d) for d in (ref, out) for p in d.rglob("*.tasty")}):
-        if not (ref / name).exists() or not (out / name).exists():
-            result.append((name, [f"only in {'ours' if (out / name).exists() else 'scalac'}"]))
-    return result
-
-
-def main(ref, out):
-    failed = False
-    for name, diff in compare(ref, out):
-        if len(diff) == 1:
-            print(f"{name}: {diff[0]}")
-        else:
-            print("\n".join(diff) if diff else f"{name}: same")
-        failed |= bool(diff)
-    sys.exit(1 if failed else 0)
-
-
-if __name__ == "__main__":
-    main(*sys.argv[1:])

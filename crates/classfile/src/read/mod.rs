@@ -5,6 +5,7 @@ mod attributes;
 mod constants;
 mod jdk;
 mod jimage;
+mod raw;
 mod var_handle_api;
 
 use attributes::{Attributes, attributes};
@@ -13,6 +14,7 @@ use constants::{Constants, constants};
 pub use attributes::{Annotation, Scala};
 pub use constants::ConstantValue;
 pub use jdk::{Jdk, SharedJdk};
+pub use raw::{RawAttribute, RawClass, RawMember, read_attributes, read_raw};
 
 /// A field or method of a class read: its flags, name, descriptor, generic signature and a
 /// field's constant value, whether an annotation element has a default value, a method's
@@ -49,25 +51,44 @@ pub struct ClassInfo {
     pub scala: Option<Scala>,
 }
 
-/// The bytes of a class file after an offset.
-struct Bytes<'a> {
+/// The bytes of a class file or attribute after an offset, read big-endian.
+pub struct Bytes<'a> {
     bytes: &'a [u8],
     at: usize,
 }
 
-impl Bytes<'_> {
-    fn take(&mut self, n: usize) -> Result<&[u8], String> {
+impl<'a> Bytes<'a> {
+    /// Starts reading `bytes` at offset `at`.
+    pub fn new(bytes: &'a [u8], at: usize) -> Bytes<'a> {
+        Bytes { bytes, at }
+    }
+
+    /// The offset of the next byte.
+    pub fn at(&self) -> usize {
+        self.at
+    }
+
+    /// Tells whether all bytes are read.
+    pub fn done(&self) -> bool {
+        self.at >= self.bytes.len()
+    }
+
+    pub fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
         let got = self.bytes.get(self.at..self.at + n).ok_or("a truncated class file")?;
         self.at += n;
         Ok(got)
     }
 
-    fn u2(&mut self) -> Result<u16, String> {
+    pub fn u1(&mut self) -> Result<u8, String> {
+        Ok(self.take(1)?[0])
+    }
+
+    pub fn u2(&mut self) -> Result<u16, String> {
         let b = self.take(2)?;
         Ok(u16::from_be_bytes([b[0], b[1]]))
     }
 
-    fn u4(&mut self) -> Result<u32, String> {
+    pub fn u4(&mut self) -> Result<u32, String> {
         let b = self.take(4)?;
         Ok(u32::from_be_bytes([b[0], b[1], b[2], b[3]]))
     }

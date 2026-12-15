@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""`jvm_check.py` over tests/programs and tests/jvm: each program compiled by scala-cli 3.9.0 (the
-oracle, kept while its sources stay unchanged; source paths relative to the repository, as
-scivolo-jvm writes them in pickled quotes) and by scivolo-jvm, its class files compared.
+"""`scivolo-oracle classes` over tests/programs and tests/jvm: each program compiled by scala-cli
+3.9.0 (the oracle, kept while its sources stay unchanged; source paths relative to the repository,
+as scivolo-jvm writes them in pickled quotes) and by scivolo-jvm, its class files compared.
 
 Usage: scripts/jvm_check_report.py [FILTER]
 
 Writes jvm-check-results.tsv and jvm-check-report.md under tmp/jvm-check: programs same, differ or
-not compiled, and the differing class files grouped by their first differing javap line. FILTER is
-a substring of `suite/program`; its rows replace those of the last run.
+not compiled, and the differing class files grouped by their first difference. FILTER is a
+substring of `suite/program`; its rows replace those of the last run.
 """
 import collections
 import hashlib
@@ -15,13 +15,13 @@ import re
 import shutil
 import sys
 
-import jvm_check
 import scala_cli
 from dotty_jvm import TIMEOUT, scivolo
 from harness import DETAIL, ROOT, each, outcome_table, read_tsv, run, table, write_tsv
 
 SUITES = ["programs", "jvm"]
 WORK = ROOT / "tmp/jvm-check"
+ORACLE = ROOT / "target/release/scivolo-oracle"
 OUTCOMES = ["same", "differ", "scalac failed", "ours failed", "skipped"]
 TOP = 40
 
@@ -51,9 +51,18 @@ def oracle(key, files):
     return out, ""
 
 
-def first_change(diff):
-    """The first removed or added line of a unified diff, or its only line."""
-    return next((l for l in diff[2:] if l[:1] in "-+"), diff[0]).strip()[:DETAIL]
+def compare(ref, out):
+    """Each class or TASTy file that differs or that one side lacks, with its first difference,
+    as `scivolo-oracle classes` reports them."""
+    code, stdout, stderr = run([ORACLE, "classes", ref, out], errors="strict")
+    if code not in (0, 1):
+        sys.exit(f"scivolo-oracle classes {ref} {out}: {stderr}")
+    changes = {}
+    for line in stdout.splitlines():
+        name, _, text = line.partition(": ")
+        if not text.startswith("same"):
+            changes.setdefault(name, text[:DETAIL])
+    return list(changes.items())
 
 
 def group(change):
@@ -72,7 +81,7 @@ def one(key):
     out = scivolo(key, files, [], WORK / key / "out")
     if isinstance(out, tuple):
         return "ours failed", f"{out[0]}: {out[1]}", []
-    changes = [(str(n), first_change(d)) for n, d in jvm_check.compare(ref, out) if d]
+    changes = compare(ref, out)
     return ("differ" if changes else "same"), f"{len(changes)} class files differ" if changes else "", changes
 
 
