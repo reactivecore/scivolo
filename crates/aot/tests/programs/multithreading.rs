@@ -18,6 +18,15 @@ fn monitors_lock_wait_and_outlive_collections() {
     assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{}", String::from_utf8_lossy(&out.stderr));
 }
 
+/// Runs the program with a heap of at most 200 MB, half of what each of its loops allocates.
+#[test]
+fn stackalloc_memory_is_aligned_scanned_and_released_with_lock_words() {
+    let (dir, bin) = build_sources_with("stackallocs", &[FLAG]);
+    let expected = std::fs::read_to_string(dir.join("stackallocs.check")).expect("the .check file");
+    let out = output(Command::new(bin).env("GC_MAXIMUM_HEAP_SIZE", "209715200"), "run", timeout());
+    assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{}", String::from_utf8_lossy(&out.stderr));
+}
+
 /// The macros run in a VM inside the compiler, whose objects have no lock word.
 #[test]
 fn macros_expand_for_an_executable_with_lock_words() {

@@ -193,10 +193,11 @@ fn build_sources(name: &str) -> (PathBuf, PathBuf) {
     build_sources_with(name, &[])
 }
 
-/// `build_sources` with the options `args`.
+/// `build_sources` with the options `args`, into a directory of its own if there are any.
 fn build_sources_with(name: &str, args: &[&str]) -> (PathBuf, PathBuf) {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/aot").join(name);
-    let bin = Path::new(env!("CARGO_TARGET_TMPDIR")).join("aot-src").join(name);
+    let work = if args.is_empty() { "aot-src" } else { "aot-src-options" };
+    let bin = Path::new(env!("CARGO_TARGET_TMPDIR")).join(work).join(name);
     let mut compile = Command::new(env!("CARGO_BIN_EXE_scivolo-aot"));
     build_with(compile.args(args).args(["--main", name]).arg(&dir), &bin, timeout());
     (dir, bin)

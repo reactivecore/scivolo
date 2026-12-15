@@ -11,7 +11,7 @@
 #endif
 
 // Stops the program with SIGABRT and without a core dump.
-static void stop(void) {
+static _Noreturn void stop(void) {
 #ifdef __linux__
     prctl(PR_SET_DUMPABLE, 0);
 #endif
@@ -71,22 +71,27 @@ void scivolo_aot_start_gc(void) {
 // An array keeps its length, its stride and its elements at ARRAY_LENGTH, ARRAY_STRIDE and
 // ARRAY_HEADER, which the command line defines (ObjectHeader::c_options in classes/header.rs).
 
-// Zeroed memory for a stackalloc of `count` values of `size` bytes, in a new conservatively scanned
-// array of class `blob` (BlobArray) whose address goes to `*slot`. The array is one byte longer, so
-// that a pointer to the end of the memory is one into the array. Stops the program when an array
-// cannot be that long.
+// The alignment of stackalloc memory, that of the collector's objects.
+#define STACKALLOC_ALIGN 16
+// The bytes between an array's header and its 16-byte aligned stackalloc memory.
+#define STACKALLOC_PAD ((STACKALLOC_ALIGN - ARRAY_HEADER % STACKALLOC_ALIGN) % STACKALLOC_ALIGN)
+
+// Zeroed memory for a stackalloc of `count` values of `size` bytes, aligned to STACKALLOC_ALIGN, in
+// a new conservatively scanned array of class `blob` (BlobArray) whose address goes to `*slot`. The
+// array starts STACKALLOC_PAD bytes before the memory and is one byte longer, so that a pointer to
+// the end of the memory is one into the array. Stops the program when an array cannot be that long.
 void *scivolo_aot_stackalloc(void **slot, void *blob, uint64_t count, uint64_t size) {
     uint64_t bytes;
-    if (__builtin_mul_overflow(count, size, &bytes) || bytes >= INT32_MAX) {
+    if (__builtin_mul_overflow(count, size, &bytes) || bytes >= INT32_MAX - STACKALLOC_PAD) {
         fprintf(stderr, "scivolo-aot: a stackalloc of %llu values of %llu bytes is too large\n",
                 (unsigned long long)count, (unsigned long long)size);
         stop();
     }
-    int32_t length = (int32_t)bytes + 1;
+    int32_t length = (int32_t)bytes + 1 + STACKALLOC_PAD;
     char *array = scalanative_GC_alloc_array(blob, length, 1);
     *(int32_t *)(array + ARRAY_STRIDE) = -length;
     *slot = array;
-    return array + ARRAY_HEADER;
+    return array + ARRAY_HEADER + STACKALLOC_PAD;
 }
 
 // A zeroed object of `size` bytes with metadata `info`.

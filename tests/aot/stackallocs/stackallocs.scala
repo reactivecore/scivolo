@@ -16,6 +16,7 @@ object stackallocs {
     val one = args.length + 1
     println(s"scanned: ${scanned(1000 * one)}")
     println(s"zeroed: ${zeroed(64 * one)}")
+    println(s"aligned to 16 bytes: ${(1 to 8).forall(i => aligned(i * one))}")
     Held.run(one)
     Kept.run(one)
     println(s"larger than the stack: ${large()}")
@@ -50,6 +51,8 @@ object stackallocs {
     }
     sum
   }
+
+  @noinline def aligned(n: Int): Boolean = stackalloc[Byte](n).toLong % 16 == 0
 
   @noinline def scanned(n: Int): Int = {
     val cells = stackalloc[Cell](n)
