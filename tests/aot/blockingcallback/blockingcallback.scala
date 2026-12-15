@@ -7,8 +7,14 @@ import scala.scalanative.unsigned.*
     extern
 }
 
+@extern object gcStats {
+  @name("scalanative_GC_stats_collection_total")
+  def collections(): CSize = extern
+}
+
 /** C calls Scala code during a blocking call: the callback allocates while another thread's
- *  collections run, and throws through C.
+ *  collections run, and throws through C. Prints the number of collections during the sorts to
+ *  stderr.
  */
 object blockingcallback {
   type Order = CFuncPtr2[CVoidPtr, CVoidPtr, CInt]
@@ -40,8 +46,10 @@ object blockingcallback {
     })
     background.start()
 
-    val ints = Seq.tabulate(1000)(i => i * 7919 % 1009)
-    val right = (0 until 20).forall(_ => sorted(ints, allocating) == ints.sorted)
+    val ints = Seq.tabulate(300)(i => i * 7919 % 1009)
+    val before = gcStats.collections()
+    val right = (0 until 10).forall(_ => sorted(ints, allocating) == ints.sorted)
+    System.err.println(s"collections: ${gcStats.collections() - before}")
     val whole = kept.forall(list => list == List.tabulate(50)(_ + list.head))
     println(s"sorted: $right, kept lists whole: $whole")
     try println(sorted(Seq(2, 1), failing))

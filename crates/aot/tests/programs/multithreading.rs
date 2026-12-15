@@ -49,11 +49,15 @@ fn monitors_lock_wait_and_outlive_collections() {
     check_small_heap("monitors");
 }
 
-#[test]
-fn threads_allocate_and_lock_while_collections_run() {
-    let stderr = check_with_heap("gcthreads", GCTHREADS_HEAP);
+/// Asserts that `stderr` is `collections: N` with more than ten collections.
+fn assert_collections(stderr: &str) {
     let count = stderr.trim().strip_prefix("collections: ").and_then(|n| n.parse::<u64>().ok());
     assert!(count.is_some_and(|n| n > 10), "{stderr}");
+}
+
+#[test]
+fn threads_allocate_and_lock_while_collections_run() {
+    assert_collections(&check_with_heap("gcthreads", GCTHREADS_HEAP));
 }
 
 #[test]
@@ -102,7 +106,7 @@ fn a_thread_c_created_releases_its_thread_when_it_ends() {
 
 #[test]
 fn a_callback_during_a_blocking_call_runs_managed() {
-    check_small_heap("blockingcallback");
+    assert_collections(&check_small_heap("blockingcallback"));
 }
 
 #[test]
