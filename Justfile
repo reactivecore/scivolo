@@ -115,6 +115,41 @@ aot-src dir main *args: (_build "aot fetch")
     {{ limited }} target/release/scivolo-aot -o tmp/aot/src/{{ main }} --main {{ main }} {{ dir }}
     {{ limited }} tmp/aot/src/{{ main }} {{ args }}
 
+# Build the sources of tests/aot/<name> as a native executable with the options `flags` and run it
+# `runs` times with a heap of `heap` bytes (e.g. `4M`), each run against its `.check` file and
+# stopped after 20 s; prints the failed runs and their count, and the last run's stderr.
+[group('aot'), doc("Run a program of tests/aot many times against its `.check`")]
+aot-repeat name runs heap *flags: (_build "aot fetch")
+    #!/usr/bin/env bash
+    mkdir -p tmp/aot/repeat
+    bin=tmp/aot/repeat/{{ name }}
+    {{ limited }} target/release/scivolo-aot {{ flags }} -o "$bin" --main {{ name }} tests/aot/{{ name }} || exit 1
+    export GC_INITIAL_HEAP_SIZE={{ heap }} GC_MAXIMUM_HEAP_SIZE={{ heap }}
+    failed=0
+    for i in $(seq {{ runs }}); do
+      {{ limited }} "$bin" > "$bin.out" 2> "$bin.err"
+      status=$?
+      if [ $status -ne 0 ] || ! diff -q "$bin.out" tests/aot/{{ name }}/{{ name }}.check > /dev/null; then
+        failed=$((failed + 1))
+        echo "run $i: exit $status"
+        cp "$bin.out" "$bin.$i.out"; cp "$bin.err" "$bin.$i.err"
+      fi
+    done
+    head -n 3 "$bin.err"
+    echo "{{ name }}: $failed of {{ runs }} runs failed"
+
+# Build the sources of tests/aot/<name> with Scala Native into tmp/aot/native/<name> and run it with
+# `args` and a heap of `heap` bytes, to compare its output with ours.
+[group('aot'), doc("Build a program of tests/aot with Scala Native and run it")]
+aot-native name heap *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p tmp/aot/native/work
+    scala-cli --power package --quiet -S {{ SCALA }} --native --native-version {{ NATIVE }} --server=false \
+      --workspace tmp/aot/native/work -f -o tmp/aot/native/{{ name }} tests/aot/{{ name }}
+    export GC_INITIAL_HEAP_SIZE={{ heap }} GC_MAXIMUM_HEAP_SIZE={{ heap }}
+    {{ limited }} tmp/aot/native/{{ name }} {{ args }}
+
 # Build every test program from its `.scala` sources as a native executable and compare each
 # output with its `.check` file, compile and run stopped after 20 s each; rows go to
 # tmp/aot/src/results.tsv, the failures grouped by reason to tmp/aot/src/refusals.txt.
