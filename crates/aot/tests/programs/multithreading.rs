@@ -161,8 +161,18 @@ fn a_thread_waiting_for_an_object_is_waiting() {
 }
 
 #[test]
+fn constructors_reenter_their_object_and_allocate_while_raced() {
+    check_small_heap("modulechain");
+}
+
+#[test]
 fn volatile_accesses_are_sequentially_consistent() {
     check_small_heap("volatile");
+}
+
+#[test]
+fn volatile_fields_of_each_type_are_published() {
+    check_small_heap("volatiletypes");
 }
 
 /// A fault or a SIGSEGV the handler does not own ends the process with its signal.
