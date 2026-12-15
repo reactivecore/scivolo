@@ -41,7 +41,7 @@ void *scalanative_GC_alloc_array(void *info, uint64_t length, uint64_t stride);
 #define MAX_FRAMES 1025
 #define SKIPPABLE 32
 
-// The indices of the frames, by the address of their code.
+// The indices of the frames, by the address of their code; none while the table is in that order.
 static uint32_t *by_address = 0;
 static pthread_once_t by_address_once = PTHREAD_ONCE_INIT;
 // The snapshot of the calling thread.
@@ -55,13 +55,23 @@ static int by_start(const void *a, const void *b) {
     return x < y ? -1 : x > y;
 }
 
+// Sorts the frames by the address of their code into `by_address`, unless the table is in that
+// order already, as the linker keeps the order in which the code generator emits the functions.
 static void sort_by_address(void) {
     int64_t n = scivolo_aot_frames_count;
-    by_address = malloc(sizeof(uint32_t) * (n > 0 ? n : 1));
+    int64_t in_order = 1;
+    while (in_order < n && scivolo_aot_frame_code[in_order - 1] < scivolo_aot_frame_code[in_order])
+        in_order++;
+    if (in_order >= n)
+        return;
+    by_address = malloc(sizeof(uint32_t) * n);
     for (int64_t i = 0; i < n; i++)
         by_address[i] = (uint32_t)i;
     qsort(by_address, n, sizeof(uint32_t), by_start);
 }
+
+// The index of the frame `k`-th by the address of its code.
+static uint32_t nth_by_address(int64_t k) { return by_address ? by_address[k] : (uint32_t)k; }
 
 // The method whose code holds `pc`, if compiled.
 static const Frame *frame_at(const char *pc) {
@@ -70,14 +80,14 @@ static const Frame *frame_at(const char *pc) {
     int64_t lo = 0, hi = n;
     while (lo < hi) {
         int64_t mid = lo + (hi - lo) / 2;
-        if (scivolo_aot_frame_code[by_address[mid]] <= pc)
+        if (scivolo_aot_frame_code[nth_by_address(mid)] <= pc)
             lo = mid + 1;
         else
             hi = mid;
     }
     if (lo == 0)
         return 0;
-    uint32_t i = by_address[lo - 1];
+    uint32_t i = nth_by_address(lo - 1);
     return pc < scivolo_aot_frame_code[i] + scivolo_aot_frames[i].size ? &scivolo_aot_frames[i] : 0;
 }
 
@@ -91,25 +101,28 @@ int scalanative_unwind_get_proc_name_by_ip(void *ip, char *buf, int64_t len, voi
 int scalanative_unwind_get_context(void *context) {
     void **fp = __builtin_frame_address(0);
     const Frame *frames[MAX_FRAMES + SKIPPABLE];
+    const char **snapshot = ips;
+    const char *high = scivolo_aot_state.stack_high;
     int64_t n = 0;
     while (fp != 0 && n < MAX_FRAMES + SKIPPABLE) {
         const char *ip = fp[1];
         const Frame *f = frame_at(ip - 1);
         if (f != 0) {
             frames[n] = f;
-            ips[n++] = ip;
+            snapshot[n++] = ip;
         }
         void **next = fp[0];
-        if (next <= fp || (char *)next >= scivolo_aot_state.stack_high || (uintptr_t)next % 16 != 0)
+        if (next <= fp || (char *)next >= high || (uintptr_t)next % 16 != 0)
             break;
         fp = next;
     }
     int64_t start = 0;
     while (start + 1 < n && frames[start + 1]->builds_throwable)
         start++;
-    ip_count = n - start < MAX_FRAMES ? n - start : MAX_FRAMES;
-    for (int64_t i = 0; i < ip_count; i++)
-        ips[i] = ips[start + i];
+    int64_t count = n - start < MAX_FRAMES ? n - start : MAX_FRAMES;
+    for (int64_t i = 0; i < count; i++)
+        snapshot[i] = snapshot[start + i];
+    ip_count = count;
     *(uint64_t *)context = ++generation;
     return 0;
 }
