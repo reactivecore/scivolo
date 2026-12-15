@@ -8,7 +8,7 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 |---|---|---|---|
 | [0001](0001-nir-shaped-execution-ir.md) | One NIR-shaped execution IR | Code comes from NIR, types from TASTy | |
 | [0002](0002-the-vm-trusts-nir-memory-access.md) | The VM trusts NIR's memory accesses | Accesses by address are unchecked, in few `unsafe` places | |
-| [0003](0003-green-threads-first.md) | Green threads first | Java threads are coroutines on one OS thread | 0160 |
+| [0003](0003-green-threads-first.md) | Green threads in the VM | Java threads are coroutines on one OS thread | 0160 |
 | [0004](0004-immix-garbage-collector.md) | Immix for the VM heap | Scala Native's collector, conservative roots | |
 | [0005](0005-library-image.md) | Library image and lazy decoding | The libraries are one mapped file, decoded on use | 0024 |
 | [0006](0006-tier-up-inlining.md) | Tier-up with speculation and inlining | Hot methods are lowered again with guarded inlining | |

@@ -353,8 +353,9 @@ the `.check` file. Rows: [aot-src-all.tsv](../tests/conformance/aot-src-all.tsv)
 
 The other 3 have an issue or a reason in the baseline:
 
-- programs that do not compile (`dynmethod`, #175);
-- resource files, which are not on the classpath of a source build.
+- `structural` and `structuralopaques` do not compile: they call methods of structural types
+  (`dynmethod`, #175);
+- `resources`: resource files are not on the classpath of a source build.
 
 ## JVM-Compiler
 
