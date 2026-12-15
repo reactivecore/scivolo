@@ -32,6 +32,9 @@ written for it. The interpreter stays on green threads (ADR 0003, #596).
   A continuation may return on another stack and OS thread, so after each call of a continuation's
   C function, and at each entry from C, compiled code takes the thread's state again from C, which
   also moves the stack bounds to the stack that runs.
+- **Margin of a continuation's stack:** 64 KB above its guard page, below the limit compiled code
+  checks; its lowest quarter is the reserve for constructing a `StackOverflowError`, which compiled
+  code never enters.
 
 ## Alternatives
 - Thread-local variables in compiled code: too slow, see ADR 0028.
@@ -58,6 +61,8 @@ written for it. The interpreter stays on green threads (ADR 0003, #596).
   the thread's continuation suspends to a boundary that does not enclose it, so the program
   crashes (`docs/upstream-bugs.md` 81, 82). The JVM pins a virtual thread in class
   initialization too.
+- A margin of Scala Native's 48 KB room below its guard page, for its recursion depth exactly:
+  the reserve would shrink to 12 KB, closer to guard pages that are 8 KB on Linux x86-64.
 
 ## Consequences
 - Two CPU-bound threads take half the time of one:
@@ -75,6 +80,9 @@ written for it. The interpreter stays on green threads (ADR 0003, #596).
     to +7 % and `loops` from −7 % to −20 %.
   - Peak memory +0.74–0.86 MB, executables +0.91 MB.
 - An extern that blocks but is not marked `@blocking` stalls collections, as in Scala Native.
-- A virtual thread runs on a 1 MB stack, of which 64 KB above its guard page are the margin for
-  `StackOverflowError`, about the room Scala Native keeps there: recursion goes 98 % as deep.
+- A virtual thread runs on a 1 MB stack and recurses 98 % as deep as in Scala Native
+  (`virtualdepth`: 30 186 against 30 688 frames).
+- A continuation's stack has only the two inaccessible pages of `delimcc_oneshot.c` below it (8 KB
+  on Linux x86-64): a C frame larger than that near the limit could step over them; the margin
+  and its reserve keep C code at least 16 KB above them.
 - A virtual thread that waits for a module constructed elsewhere holds its carrier meanwhile.
