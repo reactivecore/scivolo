@@ -9,7 +9,7 @@ use crate::constraint::{CHECKS_TOO_DEEP, Constraint};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use crate::typer::Refusal;
 use rustc_hash::FxHashMap;
-use tasty::{ANY, NOTHING, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
+use tasty::{ANY, GadtSymbols, NOTHING, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 
 /// The refusal of a pattern whose bounds checks nested too deeply.
 const TOO_DEEP: Refusal = Refusal::gap(CHECKS_TOO_DEEP);
@@ -133,10 +133,11 @@ impl Bindings {
         })
     }
 
-    /// Whether `scrutinee` conforms to pattern type `pattern`, constraining the bindings.
+    /// Whether `scrutinee` conforms to pattern type `pattern`, constraining the bindings as GADT
+    /// symbols.
     pub fn conforms(&mut self, u: &mut Universe, scrutinee: TypeId, pattern: TypeId) -> bool {
         let pattern = self.bound(u, pattern);
-        u.is_subtype_in(scrutinee, pattern, &mut self.c)
+        u.is_subtype_in(scrutinee, pattern, &mut GadtSymbols(&mut self.c))
     }
 
     /// The type of each binding: its lower bound, its upper one if approximated from above,

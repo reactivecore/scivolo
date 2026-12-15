@@ -7,6 +7,7 @@
 mod applied;
 mod class_bound;
 mod map;
+mod match_type;
 mod select;
 
 use crate::tpd::{TNodeId, Tree as T};

@@ -19,12 +19,19 @@ pub fn map(
     let scrutinee = m(u, scrutinee, 0);
     let cases = u.types_of(cases).to_vec();
     let cases: Vec<_> = cases.iter().map(|&c| m(u, c, v)).collect();
+    derived(u, mapped_bound, scrutinee, &cases, v)
+}
+
+/// A match type of the approximated `bound`, `scrutinee` and `cases` (dotty's `derivedMatchType`
+/// of an `ApproximatingTypeMap`): the range over the bound's range, the bounds of the bound for
+/// an approximated scrutinee, else the range over the cases.
+pub fn derived(u: &mut Universe, bound: Approx, scrutinee: Approx, cases: &[Approx], v: i8) -> Approx {
     let lows: Vec<_> = cases.iter().map(|c| c.lo()).collect();
     let highs: Vec<_> = cases.iter().map(|c| c.hi()).collect();
 
-    let Approx::Exact(b) = mapped_bound else {
-        let lo = u.intern_match(mapped_bound.lo(), scrutinee.hi(), &highs);
-        let hi = u.intern_match(mapped_bound.hi(), scrutinee.hi(), &highs);
+    let Approx::Exact(b) = bound else {
+        let lo = u.intern_match(bound.lo(), scrutinee.hi(), &highs);
+        let hi = u.intern_match(bound.hi(), scrutinee.hi(), &highs);
         return super::range(u, Approx::Exact(lo), Approx::Exact(hi), v);
     };
     if scrutinee.is_range() {

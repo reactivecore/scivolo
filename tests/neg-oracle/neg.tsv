@@ -106,8 +106,8 @@ byname-implicits-18.scala	passed
 byname-implicits-21.scala	passed			
 byname-implicits-26.scala	passed			
 cannot-call-java-enum-constructor.scala	refused	the typer does not support explicit call of the constructor of java.lang.Enum	typer	gap
-cannot-reduce-inline-match.scala	refused	the typer does not support inline match that does not reduce	typer	dotty_error
-cannot-reduce-summonFrom.scala	refused	the typer does not support inline match that does not reduce	typer	dotty_error
+cannot-reduce-inline-match.scala	passed			
+cannot-reduce-summonFrom.scala	passed			
 capture-vars-subtyping.scala	refused	the typer does not support unresolved name C	typer	gap
 capture1.scala	passed			
 caseclass-access.scala	passed			
@@ -925,7 +925,7 @@ i24250.scala	missing errors	i24250.scala:7
 i24355.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	gap
 i24371.scala	missing errors	i24371.scala:2		
 i24375.scala	passed			
-i24460.scala	refused	the typer does not support inline match that does not reduce	typer	dotty_error
+i24460.scala	passed			
 i24496.scala	missing errors	i24496.scala:9		
 i2463.scala	passed			
 i2464.scala	passed			
@@ -1411,7 +1411,7 @@ infix-named-args.scala	passed
 infix-then-complex-expr.scala	passed			
 infix.scala	refused	the typer does not support alphanumeric infix type under -source future	typer	gap
 inline-abstract.scala	refused	the typer does not support call of a deferred inline method	typer	gap
-inline-error-pos.scala	refused	the typer does not support inline match that does not reduce	typer	dotty_error
+inline-error-pos.scala	passed			
 inline-foreach.scala	refused	the typer does not support inline definition nested in an inline method	typer	gap
 inline-overload.scala	passed			
 inline-override.scala	passed			
