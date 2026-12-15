@@ -22,9 +22,9 @@ pub fn map(
     derived(u, mapped_bound, scrutinee, &cases, v)
 }
 
-/// A match type of the approximated `bound`, `scrutinee` and `cases` (dotty's `derivedMatchType`
-/// of an `ApproximatingTypeMap`): the range over the bound's range, the bounds of the bound for
-/// an approximated scrutinee, else the range over the cases.
+/// Derives the match type of the approximated `bound`, `scrutinee` and `cases` (dotty's
+/// `derivedMatchType` of an `ApproximatingTypeMap`): the range over the bound's range, the bounds
+/// of the bound for an approximated scrutinee, else the range over the cases.
 pub fn derived(u: &mut Universe, bound: Approx, scrutinee: Approx, cases: &[Approx], v: i8) -> Approx {
     let lows: Vec<_> = cases.iter().map(|c| c.lo()).collect();
     let highs: Vec<_> = cases.iter().map(|c| c.hi()).collect();
