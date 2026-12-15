@@ -1,5 +1,5 @@
 // Monitors of heap objects and of objects that are static data of the executable (classes, string
-// constants), in an executable built with `--multithreading`, while collections run.
+// constants), in an executable, while collections run.
 
 import java.util.concurrent.CountDownLatch
 

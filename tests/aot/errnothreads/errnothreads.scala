@@ -1,5 +1,5 @@
 // `errno` of a failing blocking call, read after code that may stop for a collection, while other
-// threads allocate, in an executable built with `--multithreading`.
+// threads allocate, in an executable.
 import java.util.concurrent.atomic.AtomicBoolean
 import scala.scalanative.libc.errno
 import scala.scalanative.posix.errno.EBADF

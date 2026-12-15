@@ -1,4 +1,4 @@
-// Objects first used by several threads at once, in an executable built with `--multithreading`:
+// Objects first used by several threads at once, in an executable:
 // one thread constructs each, the others wait for it; a constructor that throws, also one nested in
 // another's, leaves its object and the enclosing one unusable for the waiters and later readers.
 

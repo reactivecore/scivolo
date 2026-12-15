@@ -26,7 +26,7 @@ pub fn store(b: &mut FunctionBuilder, word: Value, offset: i32) {
     b.ins().store(MemFlagsData::new(), word, state, offset);
 }
 
-/// Whether a C entry runs its target in a managed scope (`--multithreading`).
+/// Whether a C entry runs its target in a managed scope (multithreading).
 #[derive(Clone, Copy)]
 pub enum Scope {
     /// Runs the target in the scope of the caller.

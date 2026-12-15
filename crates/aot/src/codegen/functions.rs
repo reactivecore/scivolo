@@ -28,7 +28,7 @@ pub struct Translated {
 }
 
 /// Translates function `g` to Cranelift IR; an extern one, which C may call (e.g. the function of
-/// a `CFuncPtr`), behind its C entry, with `--multithreading` in a managed scope if guarded.
+/// a `CFuncPtr`), behind its C entry, with multithreading in a managed scope if guarded.
 pub fn translate(
     module: &mut ObjectModule,
     reach: &mut Reach,

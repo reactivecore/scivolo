@@ -2053,10 +2053,10 @@ the release binaries, run from the repository root:
     - A thread that `pthread_create` started calls a `CFuncPtr`; before the program started a
       `Thread`, the call never reaches the Scala function, also after `Thread.currentThread()` on
       main. After a started and joined `Thread` it runs (`tests/aot/foreignexit` starts one). Our
-      executables with `--multithreading` run it (case 3, #596). The cause is not known.
+      executables run it (case 3, #596). The cause is not known.
     - **Reproduce**: `tests/aot/foreignfirst/foreignfirst.scala` (below), `just aot-native foreignfirst 64M`
       (`scala-cli --power package --native --native-version 0.5.13`, run with a 20 s alarm); ours
-      with `just aot-repeat foreignfirst 5 2M --multithreading`
+      with `just aot-repeat foreignfirst 5 2M`
 
       ```scala
       import scala.scalanative.posix.pthread.{pthread_create, pthread_join}

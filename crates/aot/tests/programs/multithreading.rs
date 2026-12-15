@@ -1,11 +1,11 @@
-//! Executables built with `--multithreading`.
+//! Executables with threads, and the single-threaded ones of `--no-multithreading`.
 
-use crate::{build_and_run, build_sources_with, check, check_expanded_in, output, program, timeout};
+use crate::{build_sources, build_sources_with, check, check_expanded_in, output, run_main, timeout};
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::{Command, Output};
 
-const FLAG: &str = "--multithreading";
+const SINGLE_THREADED: &str = "--no-multithreading";
 /// A heap of 2 MB, in which collections run while the threads of a program run.
 const SMALL_HEAP: &str = "2M";
 /// A heap of 4 MB for `gcthreads`, whose four threads keep up to 1.5 MB alive between them: each
@@ -18,10 +18,10 @@ const SIGBUS: i32 = 10;
 #[cfg(not(target_os = "macos"))]
 const SIGBUS: i32 = 7;
 
-/// Builds `tests/aot/name` with the flag and runs it with `args` and a heap of `heap` bytes;
-/// returns its output and its `.check` file.
+/// Builds `tests/aot/name` and runs it with `args` and a heap of `heap` bytes; returns its output
+/// and its `.check` file.
 fn run_with_heap(name: &str, args: &[&str], heap: &str) -> (Output, String) {
-    let (dir, bin) = build_sources_with(name, &[FLAG]);
+    let (dir, bin) = build_sources(name);
     let expected = std::fs::read_to_string(dir.join(format!("{name}.check"))).unwrap_or_default();
     let mut run = Command::new(bin);
     run.args(args).env("GC_INITIAL_HEAP_SIZE", heap).env("GC_MAXIMUM_HEAP_SIZE", heap);
@@ -159,9 +159,7 @@ fn threads_wait_for_the_construction_of_an_object_and_see_its_failure() {
 /// A waiter of an object another thread constructs is `WAITING` and keeps its interrupt status.
 #[test]
 fn a_thread_waiting_for_an_object_is_waiting() {
-    let bin = Path::new(env!("CARGO_TARGET_TMPDIR")).join("aot-main-options").join("modulewait");
-    let cp = program("modulewait").to_string_lossy().into_owned();
-    assert_eq!(build_and_run(&["--cp", &cp, FLAG, "modulewait"], &bin, &[]), check("modulewait"));
+    assert_eq!(run_main("modulewait"), check("modulewait"));
 }
 
 #[test]
@@ -191,16 +189,26 @@ fn a_fault_that_is_no_overflow_ends_the_process() {
 
 /// Runs the program with a heap of at most 200 MB, half of what each of its loops allocates.
 #[test]
-fn stackalloc_memory_is_aligned_scanned_and_released_with_lock_words() {
-    let (dir, bin) = build_sources_with("stackallocs", &[FLAG]);
+fn stackalloc_memory_is_aligned_scanned_and_released_without_lock_words() {
+    let (dir, bin) = build_sources_with("stackallocs", &[SINGLE_THREADED]);
     let expected = std::fs::read_to_string(dir.join("stackallocs.check")).expect("the .check file");
     let out = output(Command::new(bin).env("GC_MAXIMUM_HEAP_SIZE", "209715200"), "run", timeout());
     assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{}", String::from_utf8_lossy(&out.stderr));
 }
 
-/// The macros run in a VM inside the compiler, whose objects have no lock word.
+/// The macros run in a VM inside the compiler, whose objects have no lock word, as those of the
+/// executable.
 #[test]
-fn macros_expand_for_an_executable_with_lock_words() {
+fn macros_expand_for_a_single_threaded_executable() {
     let jar = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/macros/lib/macros.jar");
-    check_expanded_in("macros-multithreading", "macros", &["--cp", &jar.to_string_lossy(), FLAG]);
+    check_expanded_in("macros-single-threaded", "macros", &["--cp", &jar.to_string_lossy(), SINGLE_THREADED]);
+}
+
+/// `--no-multithreading` keeps the refusal of threads.
+#[test]
+fn a_single_threaded_executable_refuses_threads() {
+    let (_, bin) = build_sources_with("uncaught", &[SINGLE_THREADED]);
+    let out = output(&mut Command::new(bin), "run", timeout());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("threads are not supported in executables"), "{stderr}");
 }

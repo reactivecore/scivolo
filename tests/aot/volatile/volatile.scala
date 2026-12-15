@@ -1,5 +1,5 @@
-// Dekker's mutual exclusion through two `@volatile` flags, in an executable built with
-// `--multithreading`: each thread raises its flag, then enters if the other's is down. Sequential
+// Dekker's mutual exclusion through two `@volatile` flags, in an executable:
+// each thread raises its flag, then enters if the other's is down. Sequential
 // consistency of volatile accesses lets at most one of them in per round.
 
 class Dekker:

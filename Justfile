@@ -66,7 +66,7 @@ aot-build name entry: (_build "aot fetch")
     {{ limited }} target/release/scivolo-aot --cp tests/programs/{{ name }} --entry {{ entry }} -o tmp/aot/{{ name }}
 
 # Build test program `name` (main class `name`) as the native executable tmp/aot/<name>, with the
-# options `flags` (e.g. `--multithreading`), and compare its output with its `.check` file; compile
+# options `flags` (e.g. `--no-multithreading`), and compare its output with its `.check` file; compile
 # and run stop after 20 s each.
 [group('aot'), doc("Build a test program as a native executable and check its output")]
 aot-check name *flags: (_build "aot fetch")
@@ -78,7 +78,7 @@ aot-check name *flags: (_build "aot fetch")
     echo "{{ name }}: ok"
 
 # Build every test program as a native executable, with the options `flags` (e.g.
-# `--multithreading`), and compare each output with its `.check` file, compile and run stopped
+# `--no-multithreading`), and compare each output with its `.check` file, compile and run stopped
 # after 20 s each; failures with the first line of their error, or `timeout (compile)` /
 # `timeout (run)`, go to tmp/aot/failures.txt.
 [group('aot'), doc("aot-check of every test program, failures in tmp/aot/failures.txt")]
@@ -205,7 +205,7 @@ aot-src-all: fetch-libs (_build "aot fetch")
     python3 scripts/aot_src.py
 
 # Build the programs of tests/aot-bench as native executables, with the options `flags` (e.g.
-# `--multithreading`), into tmp/aot-bench/<label>, for `aot-bench`.
+# `--no-multithreading`), into tmp/aot-bench/<label>, for `aot-bench`.
 [group('bench'), doc("Build the programs of tests/aot-bench into tmp/aot-bench/<label>")]
 aot-bench-build label *flags: (_build "aot fetch")
     python3 scripts/aot_bench.py build {{ label }} {{ flags }}

@@ -11,8 +11,8 @@ green threads the VM schedules itself on one OS thread.
 ## Decision
 Implement `java.lang.Thread` first as green threads: the VM switches between interpreted
 threads at calls, loop back-edges and blocking operations, on one OS thread. They also serve
-as the implementation of Java virtual threads. Real OS threads stay a later
-step (#596).
+as the implementation of Java virtual threads. OS threads are for native executables only
+(ADR 0160); the interpreter stays on green threads.
 
 Not taken: one OS thread per Java thread under a global lock, which needs the multithreaded
 collector and a `Send` audit of the VM and still gives no parallelism; a non-recursive interpreter,
@@ -35,6 +35,6 @@ which still needs a coroutine where a thread parks below a Rust native or a C ca
 ## Consequences
 - The VM stays single-threaded inside: no locks in the interpreter, heap or caches.
 - A C call that blocks but is not marked `blocking` stops every green thread.
-- Programs that need parallel speed-up do not get it until OS threads land.
+- Programs that need parallel speed-up get it only as native executables.
 - Monitors, `LockSupport.park` and the `Thread` runtime hooks have to be implemented against the
   scheduler, with link-time multithreading reported as enabled.

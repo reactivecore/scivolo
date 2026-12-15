@@ -1,4 +1,4 @@
-// An exception no code on a second thread catches, in an executable built with `--multithreading`:
+// An exception no code on a second thread catches, in an executable:
 // its trace goes to stderr and the main thread goes on.
 def fail(): Unit = throw new RuntimeException("boom")
 

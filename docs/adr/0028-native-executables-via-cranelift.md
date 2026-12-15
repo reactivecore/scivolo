@@ -21,24 +21,7 @@ and libgccjit are C libraries without Cranelift's arm64 Mach-O writer and ABI co
   each function C calls is compiled behind an entry that sets it and restores C's value.
   Thread-local variables in compiled code made call-heavy programs four times slower (#596).
 - **GC:** Immix scans stacks conservatively; no stack maps.
-- **Threads:** executables are single-threaded: the link-time property and the `LinktimeInfo`
-  accessor `isMultithreadingEnabled` are both false, so objects have no lock word and
-  `Thread.start` is refused. `--multithreading` (hidden, in progress, #596) makes both true: objects
-  have a lock word, the thread's state is thread-local, and the executable links `libsnrt-mt.a`, the
-  same C sources with Scala Native's multithreading. A build has one header or the other, so that
-  while the flag is off by default, programs without threads pay no lock word.
-- **Safepoints (with `--multithreading`):** compiled code polls the collector's stop flag, as Scala
-  Native's code does without yieldpoint traps: at the entry of a function that calls and before a
-  backward jump, the slow path in a function that keeps every register. A trap page would need a
-  signal handler that redirects compiled code. A call of a `@blocking` extern runs unmanaged, so
-  collections do not wait for it. A poll and a blocking call keep `errno`. The bracket relies on
-  the collector's `scalanative_GC_set_mutator_thread_state` capturing the callee-saved registers
-  before it changes any; a pointer-sized result waits in a frame slot until the thread is managed
-  again.
-- **Calls from C (with `--multithreading`):** a function C calls runs in Scala Native's managed
-  scope (its `externalThreads.c`, vendored), so a callback during a `@blocking` call or on a thread
-  C created takes part in collections, and such a thread gets a `Thread` of its own. An own entry
-  that only registers the thread was rejected: every such thread would be `main` to monitors.
+- **Threads:** OS threads, with Scala Native's multithreaded runtime (ADR 0160).
 
 ## Consequences
 - Codegen takes microseconds per function; the external link dominates the build time.

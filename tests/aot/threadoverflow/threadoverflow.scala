@@ -1,5 +1,5 @@
 // StackOverflowError on threads other than main, also with a small stack and twice on one thread,
-// in an executable built with `--multithreading`.
+// in an executable.
 def down(n: Int): Int = if n == 0 then 0 else 1 + down(n - 1)
 
 def overflow(): String =

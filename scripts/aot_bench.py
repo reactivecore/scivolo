@@ -2,7 +2,7 @@
 """Times the programs of tests/aot-bench as native executables.
 
 Usage: scripts/aot_bench.py build LABEL [OPTION...]
-           build them with scivolo-aot and its OPTIONs (e.g. --multithreading) into tmp/aot-bench/LABEL
+           build them with scivolo-aot and its OPTIONs (e.g. --no-multithreading) into tmp/aot-bench/LABEL
        scripts/aot_bench.py time RUNS LABEL...
            run the executables of the LABELs in turn, RUNS times each after one warm-up run; prints the
            minimum and median wall time, both relative to the first LABEL, the median peak memory and

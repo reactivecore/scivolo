@@ -21,12 +21,12 @@ const INIT_HOOKS: [&str; 2] = ["scalanative_initializeModule", "scalanative_awai
 const NO_CONSTRUCTOR: &str = "scivolo_aot_module_no_constructor";
 
 /// Reaches the functions with which `module_load.c` constructs a module and awaits its
-/// construction on another thread, and exports each under its C name (`--multithreading`).
+/// construction on another thread, and exports each under its C name (multithreading).
 pub fn export_init_hooks(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls) -> R<()> {
     INIT_HOOKS.iter().try_for_each(|name| stubs::export_extern(module, reach, decls, RUNTIME, name))
 }
 
-/// Defines the load function of each module and the slots; with `--multithreading` the load
+/// Defines the load function of each module and the slots; with multithreading the load
 /// constructs through `module_load.c`, so that one thread constructs a module and the others
 /// wait for it.
 pub fn define_loads(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls) -> R<()> {

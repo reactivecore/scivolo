@@ -1,5 +1,5 @@
 // `@volatile` fields of each type, of a class, a trait and an object, written by one thread and
-// read by another, in an executable built with `--multithreading`.
+// read by another, in an executable.
 
 trait Ready:
   @volatile var ready = false

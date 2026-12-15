@@ -1,5 +1,5 @@
-// Threads that allocate and lock while collections run, in an executable built with
-// `--multithreading`; with a small heap (`GC_MAXIMUM_HEAP_SIZE=4M`) collections run all the time.
+// Threads that allocate and lock while collections run, in an executable;
+// with a small heap (`GC_MAXIMUM_HEAP_SIZE=4M`) collections run all the time.
 // Prints the number of collections to stderr.
 import scala.scalanative.unsafe.*
 

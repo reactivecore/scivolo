@@ -30,9 +30,9 @@ pub struct Decls {
     /// Whether functions check the stack and appear in stack traces (not with `--entry`).
     pub stack_checks: bool,
     /// Whether functions poll for the collector, bracket blocking calls and guard the calls from
-    /// C (`--multithreading`).
+    /// C (multithreading).
     pub polls: bool,
-    /// Whether threads share the program's memory (`--multithreading`): modules are constructed
+    /// Whether threads share the program's memory (multithreading): modules are constructed
     /// through `module_load.c`, `@volatile` fields and ordered loads and stores are atomic and
     /// the final fields published safely are fenced.
     pub concurrent: bool,

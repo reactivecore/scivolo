@@ -46,7 +46,7 @@ pub struct FnBuilder<'a, 'w> {
     /// The labels whose blocks were begun: a jump to one goes backward.
     pub begun: HashSet<u64>,
     /// Whether a fence precedes each return: of a constructor publishing final fields safely,
-    /// with `--multithreading`.
+    /// with multithreading.
     pub release_fence: bool,
 }
 

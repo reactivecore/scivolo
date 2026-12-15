@@ -1,5 +1,5 @@
 // Threads blocked in `Thread.sleep`, `wait` and a blocking `read` while the main thread collects,
-// in an executable built with `--multithreading`; each checks the list it built before it blocked.
+// in an executable; each checks the list it built before it blocked.
 import scala.scalanative.posix.unistd
 import scala.scalanative.unsafe.*
 import scala.scalanative.unsigned.*

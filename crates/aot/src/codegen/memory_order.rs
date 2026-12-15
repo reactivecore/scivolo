@@ -1,7 +1,7 @@
 // Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   tools/src/main/scala/scala/scalanative/codegen/Lower.scala
 //   tools/src/main/scala/scala/scalanative/codegen/llvm/AbstractCodeGen.scala
-//! The memory order of field and pointer accesses with `--multithreading`, as Scala Native's
+//! The memory order of field and pointer accesses with multithreading, as Scala Native's
 //! `Lower` and its LLVM backend set it: atomic for `@volatile` fields and ordered accesses,
 //! fences for final fields published safely (`@safePublish`).
 
@@ -40,7 +40,7 @@ pub fn publishes(reach: &mut Reach, g: GlobalId) -> bool {
 impl FnBuilder<'_, '_> {
     /// Loads field `name` of type `ty` from `obj`, which is checked not to be null: after a
     /// fence if it is final and published safely, atomic if it is `@volatile`; both only with
-    /// `--multithreading`.
+    /// multithreading.
     pub fn field_load(&mut self, ty: TypeId, obj: ValId, name: GlobalId) -> R<Value> {
         let (o, offset) = self.field(obj, name)?;
         let t = self.ty(ty)?;
@@ -59,7 +59,7 @@ impl FnBuilder<'_, '_> {
     }
 
     /// Stores `v` into field `name` at `offset` of object `o`, atomic if the field is `@volatile`
-    /// (`--multithreading`).
+    /// (multithreading).
     pub fn field_store(&mut self, name: GlobalId, (o, offset): (Value, i32), v: Value) -> R<()> {
         let atomic = self.decls.concurrent && self.reach.world.defn(name).is_ok_and(|d| volatile(&d.attrs));
         match atomic {
@@ -75,7 +75,7 @@ impl FnBuilder<'_, '_> {
     }
 
     /// Loads a `t` from `addr` with `order`: atomic if the order is stronger than `Unordered`
-    /// (`--multithreading`).
+    /// (multithreading).
     pub fn ordered_load(&mut self, t: types::Type, addr: Value, order: Option<MemoryOrder>) -> Value {
         match self.decls.concurrent && is_atomic(order) {
             true => self.atomic_load(t, addr),
@@ -84,7 +84,7 @@ impl FnBuilder<'_, '_> {
     }
 
     /// Stores `v` at `addr` with `order`: atomic if the order is stronger than `Unordered`
-    /// (`--multithreading`).
+    /// (multithreading).
     pub fn ordered_store(&mut self, v: Value, addr: Value, order: Option<MemoryOrder>) {
         match self.decls.concurrent && is_atomic(order) {
             true => self.atomic_store(v, addr),

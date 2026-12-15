@@ -1,5 +1,5 @@
-// Stack traces taken on two threads at once, each through methods of its own, in an executable
-// built with `--multithreading`.
+// Stack traces taken on two threads at once, each through methods of its own, in an
+// executable.
 def alpha(depth: Int): Array[StackTraceElement] =
   if depth == 0 then new Exception().getStackTrace else alpha(depth - 1)
 

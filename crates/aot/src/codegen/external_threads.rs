@@ -1,6 +1,6 @@
 // Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   tools/src/main/scala/scala/scalanative/codegen/ExternalThreadEntry.scala
-//! Calls from C into Scala code with `--multithreading`: which extern functions enter a managed
+//! Calls from C into Scala code with multithreading: which extern functions enter a managed
 //! scope, and the hooks with which Scala Native's `externalThreads.c` gives a thread C created
 //! its `Thread`.
 

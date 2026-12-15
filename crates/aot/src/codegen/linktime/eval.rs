@@ -1,8 +1,8 @@
 // Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   tools/src/main/scala/scala/scalanative/linker/LinktimeValueResolver.scala
 //! `linktime if` conditions and `@resolvedAtLinktime` methods, evaluated while compiling with
-//! the VM's property values except multithreading, which executables have only with
-//! `--multithreading` (ADR 0028), and continuations, which they do not support.
+//! the VM's property values except multithreading, which executables lack with
+//! `--no-multithreading` (ADR 0160), and continuations, which they do not support.
 
 use crate::R;
 use nir::{Attr, Bin, Comp, Cond, DefnKind, GlobalId, Inst, Next, Op, StrId, Val, ValId};

@@ -1,4 +1,4 @@
-// Object construction in an executable built with `--multithreading`: a constructor that uses its
+// Object construction in an executable with threads: a constructor that uses its
 // own object again through another one sees it unfinished, as on the JVM; and a chain of
 // constructors that allocate while collections run, raced by 8 threads, runs once.
 
