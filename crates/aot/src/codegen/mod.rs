@@ -9,6 +9,7 @@ mod checks;
 mod consts;
 mod decls;
 mod elements;
+mod external_threads;
 mod frames;
 mod functions;
 mod initializers;
@@ -127,6 +128,9 @@ pub fn compile(world: &mut World, root: Root, options: Options, timings: &mut Ti
             clinits = initializers::reach_all(&mut module, &mut reach, &mut decls)?;
             timings.part("reach+codegen", "initializers", clock.elapsed());
         }
+    }
+    if multithreading {
+        external_threads::export_hooks(&mut module, &mut reach, &mut decls)?;
     }
     // Temporary until #115 (library cache): library functions are compiled again for every
     // program.

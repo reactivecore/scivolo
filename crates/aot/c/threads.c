@@ -12,7 +12,3 @@ void scalanative_register_object_roots(void *object) {
     void **lock_word = (void **)((char *)object + LOCK_WORD);
     scalanative_GC_add_roots(lock_word, lock_word + 1);
 }
-
-// Whether C code called the running Scala code: 1 keeps a virtual thread, which executables do not
-// have, on its OS thread.
-int scalanative_in_managed_scope(void) { return 0; }

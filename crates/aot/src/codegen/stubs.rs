@@ -149,5 +149,5 @@ pub fn entry_wrapper(module: &mut ObjectModule, decls: &mut Decls, target: FuncI
     sig.params.push(AbiParam::new(types::I32));
     sig.returns.push(AbiParam::new(types::I32));
     let id = module.declare_function("scivolo_entry", Linkage::Export, &sig).map_err(|e| e.to_string())?;
-    thread_state::define_c_entry(module, decls, id, target)
+    thread_state::define_c_entry(module, decls, id, target, thread_state::Scope::Plain)
 }

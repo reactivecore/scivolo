@@ -29,7 +29,8 @@ pub struct Decls {
     pub module_slots: DataId,
     /// Whether functions check the stack and appear in stack traces (not with `--entry`).
     pub stack_checks: bool,
-    /// Whether functions poll for the collector and bracket blocking calls (`--multithreading`).
+    /// Whether functions poll for the collector, bracket blocking calls and guard the calls from
+    /// C (`--multithreading`).
     pub polls: bool,
     /// Functions written without NIR so far.
     pub generated: FxHashSet<String>,

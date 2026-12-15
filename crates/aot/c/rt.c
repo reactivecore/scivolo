@@ -48,12 +48,16 @@ scivolo_aot_state_t *scivolo_aot_current_state(void) {
 void scalanative_throw(void *exc) { scivolo_aot_state.exception = exc; }
 
 void scivolo_aot_fault_init(void);
+void scivolo_aot_threads_init(void);
 void scivolo_aot_thread_stack(char **low, char **high);
 void scivolo_aot_stack_init(char *low, char *high);
 
 // Starts the collector on the calling thread's whole stack, with the module slots and the
 // thread's state as roots, and sets the stack limit.
 void scivolo_aot_start_gc(void) {
+#ifdef SCALANATIVE_MULTITHREADING_ENABLED
+    scivolo_aot_threads_init();
+#endif
     char *low, *high;
     scivolo_aot_thread_stack(&low, &high);
     scivolo_GC_init(low, high);

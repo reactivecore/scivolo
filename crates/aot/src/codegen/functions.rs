@@ -1,7 +1,7 @@
 //! The reached functions: each translated to Cranelift IR in turn, then a batch of them compiled
 //! on worker threads and defined in the object.
 
-use super::{Decls, body, replaced, stubs, thread_state};
+use super::{Decls, body, external_threads, replaced, stubs, thread_state};
 use crate::R;
 use crate::reach::Reach;
 use crate::timings::Timings;
@@ -28,7 +28,7 @@ pub struct Translated {
 }
 
 /// Translates function `g` to Cranelift IR; an extern one, which C may call (e.g. the function of
-/// a `CFuncPtr`), behind its C entry.
+/// a `CFuncPtr`), behind its C entry, with `--multithreading` in a managed scope if guarded.
 pub fn translate(
     module: &mut ObjectModule,
     reach: &mut Reach,
@@ -42,7 +42,11 @@ pub fn translate(
     ctx.func.signature = decls.signature(&reach.world.pool, *ty)?;
     let mut id = decls.func(module, reach, g)?;
     if defn.attrs.iter().any(nir::Attr::is_extern) {
-        id = thread_state::behind_c_entry(module, decls, id)?;
+        let scope = match decls.polls && external_threads::guarded(&reach.world.pool, g) {
+            true => thread_state::Scope::Managed,
+            false => thread_state::Scope::Plain,
+        };
+        id = thread_state::behind_c_entry(module, decls, id, scope)?;
     }
     let pool = &reach.world.pool;
     let owner = reach.world.owner(g);
