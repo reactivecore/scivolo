@@ -8,30 +8,39 @@ use std::process::{Command, Output};
 const FLAG: &str = "--multithreading";
 /// A heap of 2 MB, in which collections run while the threads of a program run.
 const SMALL_HEAP: &str = "2M";
+/// A heap of 4 MB for `gcthreads`, whose four threads keep up to 1.5 MB alive between them: each
+/// its kept lists and the list it builds, and the previous one while a register still holds it.
+const GCTHREADS_HEAP: &str = "4M";
 const SIGSEGV: i32 = 11;
 #[cfg(target_os = "macos")]
 const SIGBUS: i32 = 10;
 #[cfg(not(target_os = "macos"))]
 const SIGBUS: i32 = 7;
 
-/// Builds `tests/aot/name` with the flag and runs it with `args` and a small heap; returns its
-/// output and its `.check` file.
-fn run_small_heap(name: &str, args: &[&str]) -> (Output, String) {
+/// Builds `tests/aot/name` with the flag and runs it with `args` and a heap of `heap` bytes;
+/// returns its output and its `.check` file.
+fn run_with_heap(name: &str, args: &[&str], heap: &str) -> (Output, String) {
     let (dir, bin) = build_sources_with(name, &[FLAG]);
     let expected = std::fs::read_to_string(dir.join(format!("{name}.check"))).unwrap_or_default();
     let mut run = Command::new(bin);
-    run.args(args).env("GC_INITIAL_HEAP_SIZE", SMALL_HEAP).env("GC_MAXIMUM_HEAP_SIZE", SMALL_HEAP);
+    run.args(args).env("GC_INITIAL_HEAP_SIZE", heap).env("GC_MAXIMUM_HEAP_SIZE", heap);
     (output(&mut run, "run", timeout()), expected)
+}
+
+/// Checks the output of `tests/aot/name` with a heap of `heap` bytes against its `.check` file;
+/// returns its stderr.
+fn check_with_heap(name: &str, heap: &str) -> String {
+    let (out, expected) = run_with_heap(name, &[], heap);
+    let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{stderr}");
+    assert!(out.status.success(), "{}: {stderr}", out.status);
+    stderr
 }
 
 /// Checks the output of `tests/aot/name` with a small heap against its `.check` file; returns
 /// its stderr.
 fn check_small_heap(name: &str) -> String {
-    let (out, expected) = run_small_heap(name, &[]);
-    let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
-    assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{stderr}");
-    assert!(out.status.success(), "{}: {stderr}", out.status);
-    stderr
+    check_with_heap(name, SMALL_HEAP)
 }
 
 #[test]
@@ -41,7 +50,7 @@ fn monitors_lock_wait_and_outlive_collections() {
 
 #[test]
 fn threads_allocate_and_lock_while_collections_run() {
-    let stderr = check_small_heap("gcthreads");
+    let stderr = check_with_heap("gcthreads", GCTHREADS_HEAP);
     let count = stderr.trim().strip_prefix("collections: ").and_then(|n| n.parse::<u64>().ok());
     assert!(count.is_some_and(|n| n > 10), "{stderr}");
 }
@@ -84,7 +93,7 @@ fn an_uncaught_exception_on_a_thread_prints_its_trace() {
 #[test]
 fn a_fault_that_is_no_overflow_ends_the_process() {
     for on in ["main", "thread", "raise"] {
-        let (out, _) = run_small_heap("threadfault", &[on]);
+        let (out, _) = run_with_heap("threadfault", &[on], SMALL_HEAP);
         let signal = out.status.signal();
         assert!(matches!(signal, Some(SIGSEGV | SIGBUS)), "{on}: {}", out.status);
     }
