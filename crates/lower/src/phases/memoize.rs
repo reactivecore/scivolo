@@ -139,7 +139,7 @@ fn getter(l: &mut Lower, class: SymbolId, stat: TNodeId, getter: SymbolId) -> Op
         _ => span,
     };
     let read = match (bottom, field) {
-        (Some(Erased::Unit), _) if l.backend == crate::Backend::Js => {
+        (Some(e), _) if e == Erased::boxed_unit() || e == Erased::Unit && l.backend == crate::Backend::Js => {
             let unit = l.defs.boxed_unit_unit;
             l.ident(unit, read_span)
         }
@@ -183,15 +183,16 @@ fn js_trait_val_field(l: &mut Lower, class: SymbolId, getter: SymbolId) -> bool 
     true
 }
 
-/// The erased class of getter `getter`'s value if it is `Unit`, `Null` or `Nothing`, which need
-/// no field unless `@volatile` (dotty's `isErasableBottomField`).
+/// The erased class of getter `getter`'s value if it is `Unit`, `BoxedUnit`, `Null` or `Nothing`,
+/// which need no field unless `@volatile` (dotty's `isErasableBottomField`).
 pub fn bottom(l: &mut Lower, getter: SymbolId) -> Option<Erased> {
     if l.u.is_annotated(getter, "scala.volatile") {
         return None;
     }
     let info = l.u.info(getter);
     let erased = l.u.erase(info);
-    matches!(erased, Erased::Unit | Erased::Null | Erased::Nothing).then_some(erased)
+    let boxed_unit = erased == Erased::boxed_unit();
+    (boxed_unit || matches!(erased, Erased::Unit | Erased::Null | Erased::Nothing)).then_some(erased)
 }
 
 /// Makes setter definition `stat` store its argument, cast or unboxed to the field's type, in the

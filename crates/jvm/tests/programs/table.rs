@@ -941,4 +941,14 @@ pub const PROGRAMS: &[Program] = &[
         "Test",
         "a capture that can be Nothing is not disjoint from a base type argument Nothing",
     ),
+    program(
+        "superarglocaldefs",
+        "superarglocaldefs",
+        "a class in a by-name super call argument calls a local method without an outer instance",
+    ),
+    program(
+        "unitvalueclassfields",
+        "unitvalueclassfields",
+        "fields of a generic value class of `Unit` hold no value and read `BoxedUnit.UNIT`",
+    ),
 ];

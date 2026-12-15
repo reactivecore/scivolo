@@ -284,6 +284,7 @@ jvm/summonallmap	same
 jvm/summonedinlines	scalac failed		compiles against its lib
 jvm/superaccessors	same		
 jvm/superargclasses	same		
+jvm/superarglocaldefs	same		
 jvm/systemstreams	same		
 jvm/taggedlambdas	same		
 jvm/targetnamevars	scalac failed		upstream bug 70 (case 3)
@@ -311,6 +312,7 @@ jvm/unionclauses	same
 jvm/unionjoins	differ	unionjoins$.class	#954
 jvm/unitaliases	scalac failed		compiles against its lib
 jvm/units	differ	units/Words$.class	#1032
+jvm/unitvalueclassfields	same		
 jvm/universalcycleparents	same		
 jvm/unstableinlineprefix	same		
 jvm/usingsetters	same		

@@ -80,10 +80,12 @@ fn holds_control_states(l: &mut Lower, erased: &Erased, control: SymbolId) -> bo
     crate::phases::casts::class_named(l, name).is_some_and(|c| l.u.derives_from(control, c))
 }
 
-/// The class `T` of type `info` erasing to `erased` as a reference: its box for a primitive.
+/// The class `T` of type `info` erasing to `erased` as a reference: its box for a primitive, the
+/// erasure of its underlying value for a value class.
 fn boxed_type(l: &mut Lower, erased: &Erased, info: TypeId) -> TypeId {
     match erased {
         Erased::Prim(_) => l.u.class_ref(erased.primitive_class().expect("a primitive's box").boxed),
+        _ if l.u.value_class(info).is_some() => crate::phases::casts::type_of(l, erased),
         _ => info,
     }
 }
