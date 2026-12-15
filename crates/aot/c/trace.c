@@ -56,7 +56,7 @@ static int by_start(const void *a, const void *b) {
 }
 
 // Sorts the frames by the address of their code into `by_address`, unless the table is in that
-// order already, as the linker keeps the order in which the code generator emits the functions.
+// order already.
 static void sort_by_address(void) {
     int64_t n = scivolo_aot_frames_count;
     int64_t in_order = 1;
