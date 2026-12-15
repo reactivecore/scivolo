@@ -48,6 +48,8 @@ pub struct FnBuilder<'a, 'w> {
     /// Whether a fence precedes each return: of a constructor publishing final fields safely,
     /// with multithreading.
     pub release_fence: bool,
+    /// The function being translated.
+    pub func: Option<nir::GlobalId>,
 }
 
 impl<'a, 'w> FnBuilder<'a, 'w> {
@@ -78,6 +80,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
             stackalloc_slots: HashMap::new(),
             begun: HashSet::new(),
             release_fence: false,
+            func: None,
         }
     }
 

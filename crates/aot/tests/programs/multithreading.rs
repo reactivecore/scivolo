@@ -25,7 +25,7 @@ const MANY_VIRTUAL_THREADS_HEAP: &str = "64M";
 /// Runs of `virtualfault`, whose stack is a new mapping each run.
 const VIRTUAL_FAULT_RUNS: usize = 3;
 const SIGSEGV: i32 = 11;
-const SIGABRT: i32 = 6;
+pub const SIGABRT: i32 = 6;
 #[cfg(target_os = "macos")]
 const SIGBUS: i32 = 10;
 #[cfg(not(target_os = "macos"))]
@@ -231,7 +231,7 @@ fn virtual_threads_resume_on_other_carriers_through_a_thousand_collections() {
     assert!(count.is_some_and(|n| n >= 1000), "{stderr}");
 }
 
-/// On Linux their stacks are 20 000 mappings.
+/// Parks 10 000 virtual threads at once, whose stacks are 20 000 mappings on Linux.
 #[test]
 fn ten_thousand_virtual_threads_park_at_once() {
     check_with_heap("vparkmany", MANY_VIRTUAL_THREADS_HEAP);

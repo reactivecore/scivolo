@@ -1,7 +1,7 @@
 //! Operations: arithmetic, comparisons, conversions and calls; objects are in `objects`.
 
 use super::body::FnBuilder;
-use super::stubs::unsupported_feature;
+use super::stops::unsupported_feature;
 use crate::R;
 use cranelift_codegen::ir::condcodes::{FloatCC, IntCC};
 use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};

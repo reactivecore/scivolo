@@ -355,7 +355,7 @@ the `.check` file. Rows: [aot-src-all.tsv](../tests/conformance/aot-src-all.tsv)
 The other 3 have an issue or a reason in the baseline:
 
 - `structural` and `structuralopaques` stop when they call a method of a structural type
-  (`dynmethod`, #175): a function with such a call stops the program when it runs;
+  (`dynmethod`, #175): the program stops when it reaches such a call;
 - `resources`: resource files are not on the classpath of a source build.
 
 ### Scala Native's virtual thread tests

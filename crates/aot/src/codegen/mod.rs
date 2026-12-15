@@ -28,6 +28,7 @@ mod signatures;
 mod stack_check;
 mod stackalloc;
 mod start;
+mod stops;
 mod strings;
 mod stubs;
 mod thread_state;
