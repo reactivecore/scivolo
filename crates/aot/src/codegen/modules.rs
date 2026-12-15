@@ -1,7 +1,9 @@
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+//   tools/src/main/scala/scala/scalanative/codegen/Generate.scala
 //! Module load functions, which return a module's instance and construct it on first use, and
 //! the slots holding the instances: `scivolo_aot_modules`, `scivolo_aot_modules_count` of them.
 
-use super::{Decls, stubs};
+use super::{Decls, RUNTIME, stubs};
 use crate::R;
 use crate::classes::ClassId;
 use crate::reach::Reach;
@@ -12,9 +14,8 @@ use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
 use cranelift_module::{DataDescription, FuncId, Linkage, Module};
 use cranelift_object::ObjectModule;
 
-/// The module whose extern functions `module_load.c` calls to run and await a constructor.
-const RUNTIME: &str = super::RUNTIME;
-/// The C names of those functions.
+/// The C names of the extern functions of `RUNTIME` with which `module_load.c` runs and awaits a
+/// constructor.
 const INIT_HOOKS: [&str; 2] = ["scalanative_initializeModule", "scalanative_awaitForInitialization"];
 /// The constructor `module_load.c` calls for a module without one.
 const NO_CONSTRUCTOR: &str = "scivolo_aot_module_no_constructor";
