@@ -203,8 +203,9 @@ A program outside these limits is usually refused with a reason. Details and kno
   Scala.js.
 - `scivolo` and `scivolo-aot`: the Java library is Scala Native's, without most of reflection.
 - `scivolo`: an interpreter without a JIT compiler; Java threads are green threads on one OS thread.
-- `scivolo-aot`: Java threads are OS threads, virtual threads are not supported; a program that
-  reaches unsupported code aborts, or hangs on Linux.
+- `scivolo-aot`: Java threads are OS threads and virtual threads run on them; multi-shot
+  continuations are not supported; a program that reaches unsupported code aborts, or hangs on
+  Linux.
 - `scivolo-js`: the JavaScript interop constructs in [tests/js/refused](tests/js/refused) are
   refused.
 

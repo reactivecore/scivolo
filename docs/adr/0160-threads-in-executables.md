@@ -25,6 +25,11 @@ written for it. The interpreter stays on green threads (ADR 0003, #596).
   `@blocking` call or on a thread C created takes part in collections, and such a thread gets a
   `Thread` of its own.
 - **Module initialization and memory order:** as Scala Native's multithreaded code generator.
+- **Continuations:** the multithreaded runtime has Scala Native's one-shot continuations unchanged,
+  so virtual threads run (#1018); multi-shot ones and the single-threaded runtime stay without.
+  A continuation may return on another stack and OS thread, so after each call of a continuation's
+  C function, and at each entry from C, compiled code takes the thread's state again from C, which
+  also moves the stack bounds to the stack that runs.
 
 ## Alternatives
 - Thread-local variables in compiled code: too slow, see ADR 0028.
@@ -40,6 +45,12 @@ written for it. The interpreter stays on green threads (ADR 0003, #596).
 - No stack trace for `OutOfMemoryError`'s preallocated fallback while the runtime starts: saves
   ~80 µs and ~240 KB of `hello`, but traces of throwables built before `main` would differ from
   Scala Native's.
+- Continuations that switch the pinned register and the stack bounds themselves: Scala Native's
+  C files would change, and stop being the published ones.
+- Taking the state again after every call of C: a call more for each, where only continuations
+  switch stacks.
+- One-shot continuations in the single-threaded runtime too: without OS threads only coroutines
+  would use them, and that runtime goes after one release.
 
 ## Consequences
 - Two CPU-bound threads take half the time of one:
@@ -57,4 +68,4 @@ written for it. The interpreter stays on green threads (ADR 0003, #596).
     to +7 % and `loops` from −7 % to −20 %.
   - Peak memory +0.74–0.86 MB, executables +0.91 MB.
 - An extern that blocks but is not marked `@blocking` stalls collections, as in Scala Native.
-- Virtual threads and continuations stay unsupported until #1018.
+- A virtual thread runs on a 1 MB stack, of which a quarter is the margin for `StackOverflowError`.
