@@ -4,19 +4,20 @@ use super::Decls;
 use super::stackalloc;
 use crate::R;
 use crate::reach::Reach;
-use cranelift_codegen::ir::{Block, BlockArg, InstBuilder, SourceLoc, TrapCode, Value, types};
+use cranelift_codegen::ir::{Block, InstBuilder, SourceLoc, TrapCode, Value, types};
 use cranelift_frontend::FunctionBuilder;
 use cranelift_module::{FuncId, Module};
 use cranelift_object::ObjectModule;
 use nir::{Body, Inst, Next, TypeId};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub struct FnBuilder<'a, 'w> {
     pub b: FunctionBuilder<'a>,
     pub module: &'a mut ObjectModule,
     pub reach: &'a mut Reach<'w>,
     pub decls: &'a mut Decls,
-    blocks: HashMap<u64, Block>,
+    /// The block of each label.
+    pub blocks: HashMap<u64, Block>,
     pub vals: HashMap<u64, Value>,
     /// Locals holding a statically resolved method.
     pub methods: HashMap<u64, FuncId>,
@@ -33,15 +34,20 @@ pub struct FnBuilder<'a, 'w> {
     /// The shared block of each runtime throw without a handler.
     pub fail_blocks: HashMap<&'static str, Block>,
     /// Locals known not to be null: fresh objects.
-    pub non_null: std::collections::HashSet<u64>,
+    pub non_null: HashSet<u64>,
     /// The NIR types of each block's parameters.
-    param_types: HashMap<u64, Vec<nir::TypeId>>,
+    pub param_types: HashMap<u64, Vec<nir::TypeId>>,
     /// The NIR result type of the function.
     pub ret_ty: Option<nir::TypeId>,
     /// Whether the first parameter is `this`, which is never null.
     pub has_this: bool,
     /// The sizes of the `stackalloc`s that are slots of the frame.
     pub stackalloc_slots: HashMap<u64, u32>,
+    /// The labels whose blocks were begun: a jump to one goes backward.
+    pub begun: HashSet<u64>,
+    /// Whether a fence precedes each return: of a constructor publishing final fields safely,
+    /// with multithreading.
+    pub release_fence: bool,
 }
 
 impl<'a, 'w> FnBuilder<'a, 'w> {
@@ -70,6 +76,8 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
             ret_ty: None,
             has_this: false,
             stackalloc_slots: HashMap::new(),
+            begun: HashSet::new(),
+            release_fence: false,
         }
     }
 
@@ -93,7 +101,8 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
         }
         self.stackalloc_slots = stackalloc::slots(&self.reach.world.pool, body);
         let reachable = super::blocks::reachable(self.reach.world, &mut self.decls.linktime, body)?;
-        let (mut open, mut check) = (false, self.decls.stack_checks && super::stack_check::calls(body));
+        let calls = super::stack_check::calls(body);
+        let (mut open, mut check, mut entry) = (false, self.decls.stack_checks && calls, calls);
         for (n, inst) in body.insts.iter().enumerate() {
             let pos = body.positions.get(n).map_or(SourceLoc::default(), |p| SourceLoc::new(p.0));
             self.b.set_srcloc(pos);
@@ -104,6 +113,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
                 }
                 let block = self.blocks[&l.0];
                 self.b.switch_to_block(block);
+                self.begun.insert(l.0);
                 let values = self.b.block_params(block).to_vec();
                 self.vals.extend(params.iter().map(|p| p.id.0).zip(values));
                 if std::mem::take(&mut check) {
@@ -111,6 +121,9 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
                         body.positions.get(n + 1).map_or(SourceLoc::default(), |p| SourceLoc::new(p.0));
                     self.b.set_srcloc(first);
                     self.stack_check()?;
+                }
+                if std::mem::take(&mut entry) {
+                    self.poll()?;
                 }
                 open = true;
                 continue;
@@ -157,6 +170,9 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
                     (Some(t), None) => vec![self.arg(*v, t)?],
                     (None, _) => vec![],
                 };
+                if self.release_fence {
+                    self.b.ins().fence();
+                }
                 self.b.ins().return_(&args);
             }
             Inst::Jump(next) => self.jump(next)?,
@@ -174,22 +190,5 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
             }
         }
         Ok(true)
-    }
-
-    pub fn target(&mut self, next: &Next) -> R<(Block, Vec<BlockArg>)> {
-        let Next::Label(l, args) = next else { return Err(format!("jump to {next:?}")) };
-        let block = *self.blocks.get(&l.0).ok_or("unknown label")?;
-        let types = self.param_types.get(&l.0).cloned().unwrap_or_default();
-        let mut out = Vec::with_capacity(args.len());
-        for (&a, ty) in args.iter().zip(types) {
-            out.push(BlockArg::from(self.arg_of(a, ty)?));
-        }
-        Ok((block, out))
-    }
-
-    pub fn jump(&mut self, next: &Next) -> R<()> {
-        let (block, args) = self.target(next)?;
-        self.b.ins().jump(block, &args);
-        Ok(())
     }
 }

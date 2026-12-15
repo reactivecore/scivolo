@@ -1,8 +1,8 @@
 // Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   tools/src/main/scala/scala/scalanative/linker/LinktimeValueResolver.scala
 //! `linktime if` conditions and `@resolvedAtLinktime` methods, evaluated while compiling with
-//! the VM's property values except multithreading, which executables run without (ADR 0028),
-//! and continuations, which they do not support.
+//! the VM's property values except multithreading, which executables lack with
+//! `--no-multithreading` (ADR 0160), and continuations, which they do not support.
 
 use crate::R;
 use nir::{Attr, Bin, Comp, Cond, DefnKind, GlobalId, Inst, Next, Op, StrId, Val, ValId};
@@ -13,8 +13,9 @@ const MULTITHREADING: &str = "scala.scalanative.meta.linktimeinfo.isMultithreadi
 
 /// The values of the `@resolvedAtLinktime` methods evaluated so far, `None` for one whose body
 /// is no evaluation, and the methods being evaluated.
-#[derive(Default)]
 pub struct Linktime {
+    /// The value of `isMultithreadingEnabled`.
+    multithreading: bool,
     values: HashMap<GlobalId, Option<Val>>,
     stack: Vec<GlobalId>,
 }
@@ -24,6 +25,11 @@ pub fn is_linktime(world: &mut World, g: GlobalId) -> bool {
 }
 
 impl Linktime {
+    /// Starts with nothing evaluated and `multithreading` as the value of `isMultithreadingEnabled`.
+    pub fn new(multithreading: bool) -> Self {
+        Linktime { multithreading, values: HashMap::new(), stack: Vec::new() }
+    }
+
     pub fn decide(&mut self, world: &mut World, cond: &Cond) -> R<bool> {
         match cond {
             Cond::Complex { bin, left, right, .. } => {
@@ -55,7 +61,7 @@ impl Linktime {
     /// `@resolvedAtLinktime` method of that mangled name evaluates to.
     fn property(&mut self, world: &mut World, name: &str) -> R<Val> {
         let configured = match name {
-            MULTITHREADING => Some(Prop::Bool(false)),
+            MULTITHREADING => Some(Prop::Bool(self.multithreading)),
             _ => vm::property(name),
         };
         let Some(prop) = configured else {

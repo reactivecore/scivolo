@@ -1,5 +1,5 @@
-//! String constants: `java.lang.String` objects and their char arrays as data, outside the
-//! collected heap.
+//! String constants: `java.lang.String` objects and their char arrays as writable data, outside
+//! the collected heap, unlocked where the header has a lock word.
 
 use super::Decls;
 use crate::R;
@@ -7,7 +7,6 @@ use crate::blob::Blob;
 use crate::reach::Reach;
 use cranelift_module::{DataId, Linkage, Module};
 use cranelift_object::ObjectModule;
-use vm::{ARRAY_HEADER, ARRAY_LENGTH, ARRAY_STRIDE};
 
 impl Decls {
     /// The `java.lang.String` holding `units`, defined on first use.
@@ -18,12 +17,14 @@ impl Decls {
         let n = self.strings.len();
         let string = reach.link_top("java.lang.String")?;
         let chars_cls = reach.link_top("scala.scalanative.runtime.CharArray")?;
-        let mut chars = Blob::zeroed(ARRAY_HEADER as usize + 2 * units.len());
+        let header = reach.classes.header;
+        let elements = header.array() as usize;
+        let mut chars = Blob::zeroed(elements + 2 * units.len());
         chars.data.push((0, self.rtti(module, reach, chars_cls)?));
-        chars.i32_at(ARRAY_LENGTH as i32, units.len() as i32);
-        chars.i32_at(ARRAY_STRIDE as i32, 2);
+        chars.i32_at(header.array_length(), units.len() as i32);
+        chars.i32_at(header.array_stride(), 2);
         for (i, u) in units.iter().enumerate() {
-            let at = ARRAY_HEADER as usize + 2 * i;
+            let at = elements + 2 * i;
             chars.bytes[at..at + 2].copy_from_slice(&u.to_le_bytes());
         }
         let declare = |module: &mut ObjectModule, name: String| {

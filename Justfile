@@ -65,22 +65,24 @@ script file *args: release
 aot-build name entry: (_build "aot fetch")
     {{ limited }} target/release/scivolo-aot --cp tests/programs/{{ name }} --entry {{ entry }} -o tmp/aot/{{ name }}
 
-# Build test program `name` (main class `name`) as the native executable tmp/aot/<name> and
-# compare its output with its `.check` file; compile and run stop after 20 s each.
+# Build test program `name` (main class `name`) as the native executable tmp/aot/<name>, with the
+# options `flags` (e.g. `--no-multithreading`), and compare its output with its `.check` file; compile
+# and run stop after 20 s each.
 [group('aot'), doc("Build a test program as a native executable and check its output")]
-aot-check name: (_build "aot fetch")
+aot-check name *flags: (_build "aot fetch")
     #!/usr/bin/env bash
     set -euo pipefail
-    {{ limited }} target/release/scivolo-aot --cp tests/programs/{{ name }} -o tmp/aot/{{ name }} {{ name }}
+    {{ limited }} target/release/scivolo-aot {{ flags }} --cp tests/programs/{{ name }} -o tmp/aot/{{ name }} {{ name }}
     {{ limited }} tmp/aot/{{ name }} > tmp/aot/{{ name }}.out
     diff tmp/aot/{{ name }}.out tests/programs/{{ name }}/{{ name }}.check
     echo "{{ name }}: ok"
 
-# Build every test program as a native executable and compare each output with its `.check`
-# file, compile and run stopped after 20 s each; failures with the first line of their error, or
-# `timeout (compile)` / `timeout (run)`, go to tmp/aot/failures.txt.
+# Build every test program as a native executable, with the options `flags` (e.g.
+# `--no-multithreading`), and compare each output with its `.check` file, compile and run stopped
+# after 20 s each; failures with the first line of their error, or `timeout (compile)` /
+# `timeout (run)`, go to tmp/aot/failures.txt.
 [group('aot'), doc("aot-check of every test program, failures in tmp/aot/failures.txt")]
-aot-check-all: (_build "aot fetch")
+aot-check-all *flags: (_build "aot fetch")
     #!/usr/bin/env bash
     mkdir -p tmp/aot
     : > tmp/aot/failures.txt
@@ -89,7 +91,7 @@ aot-check-all: (_build "aot fetch")
     for dir in tests/programs/*/; do
       name=$(basename "$dir")
       [ -f "$dir$name.check" ] || continue
-      {{ limited }} target/release/scivolo-aot --cp "$dir" -o "tmp/aot/$name" "$name" 2> "tmp/aot/$name.err"
+      {{ limited }} target/release/scivolo-aot {{ flags }} --cp "$dir" -o "tmp/aot/$name" "$name" 2> "tmp/aot/$name.err"
       status=$?
       if [ $status -eq 142 ]; then failed "$name" "timeout (compile)"; continue; fi
       if [ $status -ne 0 ]; then failed "$name" "$(head -c 300 "tmp/aot/$name.err" | head -n 1)"; continue; fi
@@ -113,12 +115,134 @@ aot-src dir main *args: (_build "aot fetch")
     {{ limited }} target/release/scivolo-aot -o tmp/aot/src/{{ main }} --main {{ main }} {{ dir }}
     {{ limited }} tmp/aot/src/{{ main }} {{ args }}
 
+# Build the sources of tests/aot/<name> as a native executable with the options `flags` and run it
+# `runs` times with a heap of `heap` bytes (e.g. `4M`), each run against its `.check` file and
+# stopped after 20 s; prints the failed runs and their count, the time taken, the slowest run and
+# the last run's stderr.
+[group('aot'), doc("Run a program of tests/aot many times against its `.check`")]
+aot-repeat name runs heap *flags: (_build "aot fetch")
+    #!/usr/bin/env bash
+    mkdir -p tmp/aot/repeat
+    bin=tmp/aot/repeat/{{ name }}
+    {{ limited }} target/release/scivolo-aot {{ flags }} -o "$bin" --main {{ name }} tests/aot/{{ name }} || exit 1
+    export GC_INITIAL_HEAP_SIZE={{ heap }} GC_MAXIMUM_HEAP_SIZE={{ heap }}
+    failed=0; slowest=0; start=$SECONDS
+    for i in $(seq {{ runs }}); do
+      began=$SECONDS
+      {{ limited }} "$bin" > "$bin.out" 2> "$bin.err"
+      status=$?
+      took=$((SECONDS - began)); [ $took -gt $slowest ] && slowest=$took
+      if [ $status -ne 0 ] || ! diff -q "$bin.out" tests/aot/{{ name }}/{{ name }}.check > /dev/null; then
+        failed=$((failed + 1))
+        echo "run $i: exit $status"
+        cp "$bin.out" "$bin.$i.out"; cp "$bin.err" "$bin.$i.err"
+      fi
+    done
+    head -n 3 "$bin.err"
+    echo "{{ name }}: $failed of {{ runs }} runs failed; $((SECONDS - start)) s, slowest run $slowest s"
+
+# List the processes whose executable is named `name`: elapsed and CPU time, state, and pending
+# and blocked signals.
+[group('aot'), doc("List the processes of an executable name with their elapsed time and signals")]
+procs name:
+    #!/usr/bin/env bash
+    pids=$(pgrep -x {{ quote(name) }} | paste -sd, -)
+    if [ -z "$pids" ]; then echo "none"; exit 0; fi
+    ps -o pid,etime,time,stat,pending,blocked,command -p "$pids" || true
+
+# Print the call graph of every thread of the processes whose executable is named `name`
+# (macOS `sample`, one second each) into tmp/stacks/<name>.<pid>.txt and print each path.
+[group('aot'), doc("Sample the thread stacks of the processes of an executable name")]
+proc-stacks name:
+    #!/usr/bin/env bash
+    mkdir -p tmp/stacks
+    for pid in $(pgrep -x {{ quote(name) }}); do
+      ps -o pid,etime,stat,command -p "$pid"
+      sample "$pid" 1 -file "tmp/stacks/{{ name }}.$pid.txt" > /dev/null 2>&1
+      echo "tmp/stacks/{{ name }}.$pid.txt"
+    done
+
+# Build the sources of tests/aot/<name> with Scala Native into tmp/aot/native/<name> and run it with
+# `args` and a heap of `heap` bytes, to compare its output with ours.
+[group('aot'), doc("Build a program of tests/aot with Scala Native and run it")]
+aot-native name heap *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p tmp/aot/native/work
+    scala-cli --power package --quiet -S {{ SCALA }} --native --native-version {{ NATIVE }} --server=false \
+      --workspace tmp/aot/native/work -f -o tmp/aot/native/{{ name }} tests/aot/{{ name }}
+    export GC_INITIAL_HEAP_SIZE={{ heap }} GC_MAXIMUM_HEAP_SIZE={{ heap }}
+    {{ limited }} tmp/aot/native/{{ name }} {{ args }}
+
+# Build the sources of tests/aot/<name> with Scala Native like `aot-native` and run it `runs` times
+# with a heap of `heap` bytes, each run against its `.check` file; prints the failed runs and their
+# count.
+[group('aot'), doc("Run a program of tests/aot built with Scala Native many times")]
+aot-native-repeat name runs heap:
+    #!/usr/bin/env bash
+    mkdir -p tmp/aot/native/work
+    bin=tmp/aot/native/{{ name }}
+    scala-cli --power package --quiet -S {{ SCALA }} --native --native-version {{ NATIVE }} --server=false \
+      --workspace tmp/aot/native/work -f -o "$bin" tests/aot/{{ name }} || exit 1
+    export GC_INITIAL_HEAP_SIZE={{ heap }} GC_MAXIMUM_HEAP_SIZE={{ heap }}
+    failed=0
+    for i in $(seq {{ runs }}); do
+      {{ limited }} "$bin" > "$bin.out" 2> "$bin.err"
+      status=$?
+      if [ $status -ne 0 ] || ! diff -q "$bin.out" tests/aot/{{ name }}/{{ name }}.check > /dev/null; then
+        failed=$((failed + 1))
+        echo "run $i: exit $status: $(head -n 1 "$bin.err")"
+      fi
+    done
+    head -n 3 "$bin.err"
+    echo "{{ name }} (Scala Native): $failed of {{ runs }} runs failed"
+
 # Build every test program from its `.scala` sources as a native executable and compare each
 # output with its `.check` file, compile and run stopped after 20 s each; rows go to
 # tmp/aot/src/results.tsv, the failures grouped by reason to tmp/aot/src/refusals.txt.
 [group('aot'), doc("Every test program from source as a native executable, against its `.check`")]
 aot-src-all: fetch-libs (_build "aot fetch")
     python3 scripts/aot_src.py
+
+# Build the programs of tests/aot-bench as native executables, with the options `flags` (e.g.
+# `--no-multithreading`), into tmp/aot-bench/<label>, for `aot-bench`.
+[group('bench'), doc("Build the programs of tests/aot-bench into tmp/aot-bench/<label>")]
+aot-bench-build label *flags: (_build "aot fetch")
+    python3 scripts/aot_bench.py build {{ label }} {{ flags }}
+
+# Wall time, peak memory and size of the executables `aot-bench-build` built for each of `labels`,
+# in alternating runs.
+[group('bench')]
+aot-bench runs +labels:
+    python3 scripts/aot_bench.py time {{ runs }} {{ labels }}
+
+# Run the executable `name` that `aot-bench-build` built for `label`, `runs` times.
+[group('bench')]
+aot-bench-run label name runs="1":
+    #!/usr/bin/env bash
+    for i in $(seq {{ runs }}); do {{ limited }} tmp/aot-bench/{{ label }}/{{ name }} > /dev/null; done
+
+# Disassemble the functions of executable `exe` whose symbol matches regular expression `symbol`
+# into tmp/disasm/<symbol>.s (macOS).
+[group('bench'), doc("Disassemble the functions of an executable whose symbol matches a regex")]
+aot-disasm exe symbol:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p tmp/disasm
+    out="tmp/disasm/$(echo '{{ symbol }}' | tr -c 'A-Za-z0-9_\n' _).s"
+    syms=$(nm -j {{ quote(exe) }} | { grep -E {{ quote(symbol) }} || true; } | sed -n '1,50p' | paste -sd, -)
+    if [ -z "$syms" ]; then echo "no symbol of {{ exe }} matches {{ symbol }}" >&2; exit 1; fi
+    objdump --no-show-raw-insn --disassemble-symbols="$syms" {{ quote(exe) }} > "$out"
+    echo "$out"
+
+# The size of each section of executable `exe`, and its largest symbols by the distance to the next
+# (macOS).
+[group('bench'), doc("Section sizes and largest symbols of an executable")]
+aot-sizes exe:
+    #!/usr/bin/env bash
+    set -eu
+    size -m {{ quote(exe) }} | grep -E 'Section|Segment' | grep -v ': 0'
+    nm -n --defined-only {{ quote(exe) }} | perl -lane '$a = hex($F[0]); print $a - $pa, " $p" if defined $p; ($p, $pa) = ($F[2], $a)' | sort -rn | head -n 25
 
 # Start the REPL in the release build; `--dep COORDINATE` adds a library fetched by scivolo-fetch.
 [group('run')]

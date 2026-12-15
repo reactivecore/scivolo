@@ -73,9 +73,9 @@ fn unlinkable(options: &[String], libraries: &BTreeMap<String, String>, probe: &
     ))
 }
 
-/// Links `program` with the C stub `stub` (`main.c` or `entry.c`) and the libraries its `@link`s
-/// name into `output`, passing `options` to `cc`. Fails naming the first library `cc` cannot
-/// link, if it is one, with the linker's output.
+/// Links `program` with the C stub `stub` (`main.c` or `entry.c`), the C runtime that has its
+/// object header and the libraries its `@link`s name into `output`, passing `options` to `cc`.
+/// Fails naming the first library `cc` cannot link, if it is one, with the linker's output.
 pub fn executable(program: &Compiled, options: &[String], stub: &str, output: &Path) -> Result<(), String> {
     if let Some(dir) = output.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -94,11 +94,14 @@ pub fn executable(program: &Compiled, options: &[String], stub: &str, output: &P
         options.extend(library_dirs());
     }
     let mut cmd = cc();
-    cmd.arg("-o").arg(output).arg(&obj).arg(&shim_obj);
-    for file in [stub, "rt.c", "natives.c", "stack.c", "trace.c", "resources.c"] {
+    let multithreading = program.header.has_lock_word();
+    cmd.args(program.header.c_options()).arg("-o").arg(output).arg(&obj).arg(&shim_obj);
+    let runtime = [stub, "rt.c", "natives.c", "stack.c", "trace.c", "resources.c"];
+    let threads = ["threads.c", "thread_life.c", "managed_scope.c"].into_iter().filter(|_| multithreading);
+    for file in runtime.into_iter().chain(threads) {
         cmd.arg(c.join(file));
     }
-    cmd.arg(snrt::archive()).args(&options).args(library_args(&named));
+    cmd.arg(snrt::archive(multithreading)).args(&options).args(library_args(&named));
     cmd.args(FIXED.iter().map(|name| format!("-l{name}")));
     let linked = shimmed.and_then(|()| captured(&mut cmd));
     for file in [&obj, &src, &shim_obj] {

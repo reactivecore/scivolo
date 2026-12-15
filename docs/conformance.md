@@ -348,14 +348,14 @@ the `.check` file. Rows: [aot-src-all.tsv](../tests/conformance/aot-src-all.tsv)
 
 | Outcome | Programs |
 |---|---:|
-| passed | 366 |
-| **total** | **375** |
+| passed | 399 |
+| **total** | **402** |
 
-The other 9 have an issue or a reason in the baseline:
+The other 3 have an issue or a reason in the baseline:
 
-- programs that do not compile (#601, #602, and `dynmethod`, #175);
-- threads: executables are single-threaded (ADR 0028);
-- resource files, which are not on the classpath of a source build.
+- `structural` and `structuralopaques` do not compile: they call methods of structural types
+  (`dynmethod`, #175);
+- `resources`: resource files are not on the classpath of a source build.
 
 ## JVM-Compiler
 

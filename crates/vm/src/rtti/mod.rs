@@ -8,6 +8,7 @@ mod tables;
 
 use crate::class::{ClassId, Kind};
 use crate::heap;
+use crate::layout::OBJECT_HEADER;
 use crate::{Internal, Vm, VmError};
 
 pub use itable::{Placement, placement, trait_key};
@@ -28,10 +29,10 @@ pub const PRIMITIVES: [(&str, &str); 11] = [
     ("RawPtr", "pointer"),
 ];
 
-/// The `java.lang.Class` fields the collector reads, at their offsets in its C `Rtti` struct;
-/// `lineage` is the last field, its first chunk follows it in place.
-pub const GC_RTTI_FIELDS: [(&str, usize); 5] =
-    [("F5flagsO", 8), ("F4nameO", 24), ("F4sizeO", 32), ("F15refFieldOffsetsO", 40), ("F7lineageO", 64)];
+/// The `java.lang.Class` fields the collector reads, at their offsets after the object header in
+/// its C `Rtti` struct; `lineage` is the last field, its first chunk follows it in place.
+pub const GC_RTTI_FIELDS: [(&str, u32); 5] =
+    [("F5flagsO", 0), ("F4nameO", 16), ("F4sizeO", 24), ("F15refFieldOffsetsO", 32), ("F7lineageO", 56)];
 
 /// The superclasses a class's metadata holds in place; deeper ones follow a link
 /// (`SCALANATIVE_RTTI_LINEAGE_SIZE`).
@@ -61,7 +62,7 @@ impl Vm {
         self.rtti.meta = Some(meta);
         self.rtti.meta_size = self.class(meta).size as usize;
         for (sig, offset) in GC_RTTI_FIELDS {
-            if self.meta_field(sig)? != offset {
+            if self.meta_field(sig)? != (OBJECT_HEADER + offset) as usize {
                 return Err(VmError::Internal(Internal::ClassField(sig.to_string())));
             }
         }

@@ -1,16 +1,28 @@
-//! `llvm.*` intrinsics Cranelift has instructions for; the others call C (`c/natives.c`).
+//! `llvm.*` intrinsics Cranelift has instructions for, the others call C (`c/natives.c`); and the
+//! entry function of threads.
 
 use super::body::FnBuilder;
 use crate::R;
 use cranelift_codegen::ir::{InstBuilder, Value};
+use cranelift_module::Module;
 use nir::{Val, ValId};
 
+/// The extern that returns the address of the exported method `THREAD_ENTRY` of
+/// `THREAD_ENTRY_OWNER` (`nativeThreadStart.c` of Scala Native).
+const THREAD_ENTRY_GETTER: &str = "scalanative_NativeThread_start_fn";
+const THREAD_ENTRY: &str = "scalanative_NativeThread_start";
+const THREAD_ENTRY_OWNER: &str = "scala.scalanative.runtime.NativeThread$";
+
 impl FnBuilder<'_, '_> {
-    /// The value of a call of `ptr` with `args` if `ptr` is an intrinsic with an instruction.
+    /// The value of a call of `ptr` with `args` if `ptr` is an intrinsic with an instruction or
+    /// returns the entry function of threads.
     pub fn intrinsic(&mut self, ptr: ValId, args: &[ValId]) -> R<Option<Value>> {
         let pool = &self.reach.world.pool;
         let Val::Global(g, _) = *pool.val(ptr) else { return Ok(None) };
         let Some(name) = pool.member_sig(g).and_then(nir::demangle::extern_name) else { return Ok(None) };
+        if name == THREAD_ENTRY_GETTER {
+            return self.thread_entry().map(Some);
+        }
         let Some(op) = name.strip_prefix("llvm.").and_then(|n| n.split('.').next()) else { return Ok(None) };
         let op = op.to_owned();
         let Some(&first) = args.first() else { return Ok(None) };
@@ -33,5 +45,15 @@ impl FnBuilder<'_, '_> {
             }
             _ => return Ok(None),
         }))
+    }
+
+    /// The address of `NativeThread.threadEntryPoint`, which a new thread starts with.
+    fn thread_entry(&mut self) -> R<Value> {
+        let owner = self.reach.world.top(THREAD_ENTRY_OWNER);
+        let sig = format!("C{}{THREAD_ENTRY}", THREAD_ENTRY.len());
+        let entry = self.reach.world.member(owner, &sig);
+        let entry = self.decls.func(self.module, self.reach, entry)?;
+        let entry = self.module.declare_func_in_func(entry, self.b.func);
+        Ok(self.b.ins().func_addr(self.decls.ptr, entry))
     }
 }

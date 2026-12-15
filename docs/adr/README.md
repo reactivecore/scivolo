@@ -8,7 +8,7 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 |---|---|---|---|
 | [0001](0001-nir-shaped-execution-ir.md) | One NIR-shaped execution IR | Code comes from NIR, types from TASTy | |
 | [0002](0002-the-vm-trusts-nir-memory-access.md) | The VM trusts NIR's memory accesses | Accesses by address are unchecked, in few `unsafe` places | |
-| [0003](0003-green-threads-first.md) | Green threads first | Java threads are coroutines on one OS thread | |
+| [0003](0003-green-threads-first.md) | Green threads in the VM | Java threads are coroutines on one OS thread | 0160 |
 | [0004](0004-immix-garbage-collector.md) | Immix for the VM heap | Scala Native's collector, conservative roots | |
 | [0005](0005-library-image.md) | Library image and lazy decoding | The libraries are one mapped file, decoded on use | 0024 |
 | [0006](0006-tier-up-inlining.md) | Tier-up with speculation and inlining | Hot methods are lowered again with guarded inlining | |
@@ -61,7 +61,7 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 | [0010](0010-faithful-post-typer-phases.md) | Faithful post-typer phases | dotty's phases are ported one by one | |
 | [0011](0011-the-lowering-writes-nir-bytes.md) | The lowering writes NIR bytes | Compared byte for byte with Scala Native's | |
 | [0019](0019-value-class-boxes.md) | Value class boxes | No boxed type; the erased value is marked | |
-| [0028](0028-native-executables-via-cranelift.md) | Native executables via Cranelift | Exceptions are flags; single-threaded | |
+| [0028](0028-native-executables-via-cranelift.md) | Native executables via Cranelift | Exceptions are flags in a pinned thread state | 0160 |
 | [0042](0042-compiling-the-native-library.md) | Compiling the native library | The same artifacts as Scala Native's build; C stays C | 0046 |
 | [0043](0043-backend-annotations.md) | Backend annotations | A backend's annotations belong to its code generator | |
 | [0045](0045-native-intrinsics-in-the-lowering.md) | Native intrinsics | Types are kept beside erasure | |
@@ -76,6 +76,7 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 | [0155](0155-lambda-lifting-moves-in-steps.md) | Lambda lifting moves in steps | Towards `Constructors` one phase group per MR, behind the oracle | |
 | [0158](0158-file-groups-in-processes.md) | File groups in processes | Each process writes one group's output, the other files' bodies `???` | |
 | [0159](0159-stackalloc-memory-from-the-collector.md) | `stackalloc` memory of executables | Arrays from the collector, kept alive by a frame slot | |
+| [0160](0160-threads-in-executables.md) | Threads in executables | OS threads by default on Scala Native's multithreaded runtime | |
 
 ## Macros
 

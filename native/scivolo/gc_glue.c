@@ -127,6 +127,9 @@ void scivolo_GC_live_objects(ScivoloLiveObject *out, size_t count) {
     scivolo_allocated_objects(out, count);
 }
 
+// Whether `address` lies in the collector's heap.
+bool scivolo_GC_in_heap(void *address) { return Heap_IsWordInHeap(&heap, (word_t *)address); }
+
 // Starts the collector on the calling thread, whose stack spans [low, high), marked
 // initialized for the collector to report cleared weak references.
 void scivolo_GC_init(void *low, void *high) {

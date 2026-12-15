@@ -175,7 +175,7 @@ fn reference_map_or_component(
     let (mut strong, mut raw) = (Vec::new(), Vec::new());
     for (&f, field) in &reach.classes.get(cls).fields {
         match pool.ty(field.ty) {
-            _ if f == referent && field.offset != vm::OBJECT_HEADER => {
+            _ if f == referent && field.offset != reach.classes.header.object() => {
                 return Err(format!("the referent of {name} does not follow the header"));
             }
             _ if f == referent => {}

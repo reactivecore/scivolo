@@ -1,7 +1,7 @@
-//! The code-address table of stack traces (`scivolo_aot_frames`, read by `c/trace.c`): each
-//! compiled method's code, class and method name, the source line of each of its instructions,
-//! and whether it may build a throwable. Names are UTF-16 in `scivolo_aot_names`, each after its
-//! length.
+//! The code-address table of stack traces (`scivolo_aot_frame_code` and `scivolo_aot_frames`, read
+//! by `c/trace.c`): each compiled method's code, class and method name, the source line of each of
+//! its instructions, and whether it may build a throwable. Names are UTF-16 in
+//! `scivolo_aot_names`, each after its length.
 
 use super::Decls;
 use crate::R;
@@ -14,7 +14,7 @@ use nir::{GlobalId, PosId};
 use rustc_hash::FxHashMap;
 
 /// The size of an entry of `scivolo_aot_frames` and of one of its lines.
-const ENTRY: usize = 56;
+const ENTRY: usize = 48;
 const LINE: usize = 16;
 
 struct Compiled {
@@ -65,15 +65,17 @@ impl Frames {
         self.0.push(Compiled { func, method, size: code.code_info().total_size, positions });
     }
 
-    /// Defines `scivolo_aot_frames`, `scivolo_aot_lines`, `scivolo_aot_names` and
-    /// `scivolo_aot_trace_info` (frame count, `String` and `CharArray` metadata, `String` size,
-    /// the name of unknown methods); without entries for executables of single methods.
+    /// Defines `scivolo_aot_frame_code`, `scivolo_aot_frames`, `scivolo_aot_lines`,
+    /// `scivolo_aot_names` and `scivolo_aot_trace_info` (frame count, `String` and `CharArray`
+    /// metadata, `String` size, the name of unknown methods); without entries for executables of
+    /// single methods.
     pub fn define(mut self, module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls) -> R<()> {
         if !decls.stack_checks {
             self.0.clear();
         }
         let throwable = linked(reach, "java.lang.Throwable")?;
         let (mut table, mut lines) = (Blob::zeroed(ENTRY * self.0.len().max(1)), Vec::new());
+        let mut code = Blob::zeroed(8 * self.0.len().max(1));
         let mut names = Names::default();
         for (i, c) in self.0.iter().enumerate() {
             let at = ENTRY * i;
@@ -87,17 +89,18 @@ impl Frames {
                 });
             let first = lines.len() / LINE;
             line_runs(reach, c, &mut names, &mut lines);
-            table.funcs.push((at, c.func));
+            code.funcs.push((8 * i, c.func));
             let fields = [c.size as u64, names.of(&class), names.of(&method), first as u64];
             let fields = fields.into_iter().chain([(lines.len() / LINE - first) as u64, builds as u64]);
             for (k, v) in fields.enumerate() {
-                put(&mut table, at + 8 + 8 * k, v);
+                put(&mut table, at + 8 * k, v);
             }
         }
         let export = |module: &mut ObjectModule, name: &str, blob: Blob| {
             let id = module.declare_data(name, Linkage::Export, false, false).map_err(|e| e.to_string())?;
             blob.define(module, id)
         };
+        export(module, "scivolo_aot_frame_code", code)?;
         export(module, "scivolo_aot_frames", table)?;
         lines.resize(lines.len().max(LINE), 0);
         export(module, "scivolo_aot_lines", Blob { bytes: lines, ..Blob::default() })?;

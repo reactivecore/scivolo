@@ -1,6 +1,8 @@
 // Scala Native's unwinder interface over a frame-pointer walk, naming frames by the code-address
 // table `scivolo_aot_frames`. As in crates/vm/src/natives/unwind.rs, `get_context` snapshots the
 // frames and a cursor is `[generation, index]` into the snapshot.
+#include "state.h"
+#include <pthread.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,13 +15,14 @@ typedef struct {
 
 // Names are offsets into `scivolo_aot_names`.
 typedef struct {
-    const char *code;
     int64_t size, class_name, method;
     int64_t first, count;
     int64_t builds_throwable;
 } Frame;
 
 extern const Frame scivolo_aot_frames[];
+// The code of each frame of `scivolo_aot_frames`, at the same index.
+extern const char *const scivolo_aot_frame_code[];
 // The lines of all methods; a method's are `count` from `first`.
 extern const Line scivolo_aot_lines[];
 // Each name's length in two UTF-16 units, then its units.
@@ -34,42 +37,58 @@ extern const int32_t scivolo_aot_layout[4];
 void *scalanative_GC_alloc(void *info, uint64_t size);
 void *scalanative_GC_alloc_array(void *info, uint64_t length, uint64_t stride);
 #define scivolo_aot_frames_count scivolo_aot_trace_info.frames_count
-extern char *scivolo_aot_stack_high;
 
 #define MAX_FRAMES 1025
 #define SKIPPABLE 32
 
-static const Frame **by_address = 0;
-static uint64_t generation = 0;
-static const char *ips[MAX_FRAMES + SKIPPABLE];
-static int64_t ip_count = 0;
+// The indices of the frames, by the address of their code; none while the table is in that order.
+static uint32_t *by_address = 0;
+static pthread_once_t by_address_once = PTHREAD_ONCE_INIT;
+// The snapshot of the calling thread.
+static THREAD_LOCAL uint64_t generation = 0;
+static THREAD_LOCAL const char *ips[MAX_FRAMES + SKIPPABLE];
+static THREAD_LOCAL int64_t ip_count = 0;
 
 static int by_start(const void *a, const void *b) {
-    const char *x = (*(const Frame *const *)a)->code, *y = (*(const Frame *const *)b)->code;
+    const char *x = scivolo_aot_frame_code[*(const uint32_t *)a];
+    const char *y = scivolo_aot_frame_code[*(const uint32_t *)b];
     return x < y ? -1 : x > y;
 }
+
+// Sorts the frames by the address of their code into `by_address`, unless the table is in that
+// order already.
+static void sort_by_address(void) {
+    int64_t n = scivolo_aot_frames_count;
+    int64_t in_order = 1;
+    while (in_order < n && scivolo_aot_frame_code[in_order - 1] < scivolo_aot_frame_code[in_order])
+        in_order++;
+    if (in_order >= n)
+        return;
+    by_address = malloc(sizeof(uint32_t) * n);
+    for (int64_t i = 0; i < n; i++)
+        by_address[i] = (uint32_t)i;
+    qsort(by_address, n, sizeof(uint32_t), by_start);
+}
+
+// The index of the frame `k`-th by the address of its code.
+static uint32_t nth_by_address(int64_t k) { return by_address ? by_address[k] : (uint32_t)k; }
 
 // The method whose code holds `pc`, if compiled.
 static const Frame *frame_at(const char *pc) {
     int64_t n = scivolo_aot_frames_count;
-    if (by_address == 0) {
-        by_address = malloc(sizeof(Frame *) * (n > 0 ? n : 1));
-        for (int64_t i = 0; i < n; i++)
-            by_address[i] = &scivolo_aot_frames[i];
-        qsort(by_address, n, sizeof(Frame *), by_start);
-    }
+    pthread_once(&by_address_once, sort_by_address);
     int64_t lo = 0, hi = n;
     while (lo < hi) {
         int64_t mid = lo + (hi - lo) / 2;
-        if (by_address[mid]->code <= pc)
+        if (scivolo_aot_frame_code[nth_by_address(mid)] <= pc)
             lo = mid + 1;
         else
             hi = mid;
     }
     if (lo == 0)
         return 0;
-    const Frame *f = by_address[lo - 1];
-    return pc < f->code + f->size ? f : 0;
+    uint32_t i = nth_by_address(lo - 1);
+    return pc < scivolo_aot_frame_code[i] + scivolo_aot_frames[i].size ? &scivolo_aot_frames[i] : 0;
 }
 
 int64_t scalanative_unwind_sizeof_context(void) { return 16; }
@@ -82,25 +101,28 @@ int scalanative_unwind_get_proc_name_by_ip(void *ip, char *buf, int64_t len, voi
 int scalanative_unwind_get_context(void *context) {
     void **fp = __builtin_frame_address(0);
     const Frame *frames[MAX_FRAMES + SKIPPABLE];
+    const char **snapshot = ips;
+    const char *high = scivolo_aot_state.stack_high;
     int64_t n = 0;
     while (fp != 0 && n < MAX_FRAMES + SKIPPABLE) {
         const char *ip = fp[1];
         const Frame *f = frame_at(ip - 1);
         if (f != 0) {
             frames[n] = f;
-            ips[n++] = ip;
+            snapshot[n++] = ip;
         }
         void **next = fp[0];
-        if (next <= fp || (char *)next >= scivolo_aot_stack_high || (uintptr_t)next % 16 != 0)
+        if (next <= fp || (char *)next >= high || (uintptr_t)next % 16 != 0)
             break;
         fp = next;
     }
     int64_t start = 0;
     while (start + 1 < n && frames[start + 1]->builds_throwable)
         start++;
-    ip_count = n - start < MAX_FRAMES ? n - start : MAX_FRAMES;
-    for (int64_t i = 0; i < ip_count; i++)
-        ips[i] = ips[start + i];
+    int64_t count = n - start < MAX_FRAMES ? n - start : MAX_FRAMES;
+    for (int64_t i = 0; i < count; i++)
+        snapshot[i] = snapshot[start + i];
+    ip_count = count;
     *(uint64_t *)context = ++generation;
     return 0;
 }
@@ -152,7 +174,7 @@ void scivolo_aot_frame_info(const char *ip, void **out) {
     out[1] = name(f ? f->method : unknown);
     if (f == 0)
         return;
-    uint32_t at = (uint32_t)(ip - 1 - f->code);
+    uint32_t at = (uint32_t)(ip - 1 - scivolo_aot_frame_code[f - scivolo_aot_frames]);
     const Line *lines = &scivolo_aot_lines[f->first];
     for (int64_t i = 0; i < f->count; i++)
         if (lines[i].start <= at && at < lines[i].end) {

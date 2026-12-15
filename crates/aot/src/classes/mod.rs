@@ -1,6 +1,9 @@
 //! The classes, modules and traits the program uses: hierarchy, method lookup and vtable slots.
 
+mod header;
 mod layout;
+
+pub use header::ObjectHeader;
 
 use crate::R;
 use nir::{DefnKind, Global, GlobalId, StrId};
@@ -36,8 +39,8 @@ pub struct Class {
     pub slot_of: FxHashMap<StrId, u32>,
 }
 
-#[derive(Default)]
 pub struct Classes {
+    pub header: ObjectHeader,
     pub all: Vec<Class>,
     by_name: FxHashMap<GlobalId, ClassId>,
     /// Whether an owner defines (`Some(true)`) or declares (`Some(false)`) a method, by owner
@@ -46,6 +49,11 @@ pub struct Classes {
 }
 
 impl Classes {
+    /// Creates an empty set of classes, which are laid out with `header`.
+    pub fn new(header: ObjectHeader) -> Self {
+        Classes { header, all: Vec::new(), by_name: FxHashMap::default(), members: FxHashMap::default() }
+    }
+
     pub fn get(&self, id: ClassId) -> &Class {
         &self.all[id as usize]
     }

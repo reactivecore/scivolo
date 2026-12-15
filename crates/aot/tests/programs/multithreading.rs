@@ -1,0 +1,216 @@
+//! Executables with threads, and the single-threaded ones of `--no-multithreading`.
+
+use crate::{build_sources, build_sources_with, check, check_expanded_in, output, run_main, timeout};
+use std::os::unix::process::ExitStatusExt;
+use std::path::Path;
+use std::process::{Command, Output};
+
+const SINGLE_THREADED: &str = "--no-multithreading";
+/// A heap of 2 MB, in which collections run while the threads of a program run.
+const SMALL_HEAP: &str = "2M";
+/// A heap of 4 MB for `gcthreads`, whose four threads keep up to 1.5 MB alive between them: each
+/// its kept lists and the list it builds, and the previous one while a register still holds it.
+const GCTHREADS_HEAP: &str = "4M";
+const SIGSEGV: i32 = 11;
+const SIGABRT: i32 = 6;
+#[cfg(target_os = "macos")]
+const SIGBUS: i32 = 10;
+#[cfg(not(target_os = "macos"))]
+const SIGBUS: i32 = 7;
+
+/// Builds `tests/aot/name` and runs it with `args` and a heap of `heap` bytes; returns its output
+/// and its `.check` file.
+fn run_with_heap(name: &str, args: &[&str], heap: &str) -> (Output, String) {
+    let (dir, bin) = build_sources(name);
+    let expected = std::fs::read_to_string(dir.join(format!("{name}.check"))).unwrap_or_default();
+    let mut run = Command::new(bin);
+    run.args(args).env("GC_INITIAL_HEAP_SIZE", heap).env("GC_MAXIMUM_HEAP_SIZE", heap);
+    (output(&mut run, "run", timeout()), expected)
+}
+
+/// Checks the output of `tests/aot/name` with a heap of `heap` bytes against its `.check` file;
+/// returns its stderr.
+fn check_with_heap(name: &str, heap: &str) -> String {
+    let (out, expected) = run_with_heap(name, &[], heap);
+    let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{stderr}");
+    assert!(out.status.success(), "{}: {stderr}", out.status);
+    stderr
+}
+
+/// Checks the output of `tests/aot/name` with a small heap against its `.check` file; returns
+/// its stderr.
+fn check_small_heap(name: &str) -> String {
+    check_with_heap(name, SMALL_HEAP)
+}
+
+#[test]
+fn monitors_lock_wait_and_outlive_collections() {
+    check_small_heap("monitors");
+}
+
+/// Asserts that `stderr` is `collections: N` with more than ten collections.
+fn assert_collections(stderr: &str) {
+    let count = stderr.trim().strip_prefix("collections: ").and_then(|n| n.parse::<u64>().ok());
+    assert!(count.is_some_and(|n| n > 10), "{stderr}");
+}
+
+#[test]
+fn threads_allocate_and_lock_while_collections_run() {
+    assert_collections(&check_with_heap("gcthreads", GCTHREADS_HEAP));
+}
+
+#[test]
+fn threads_blocked_in_sleep_wait_and_read_let_collections_run() {
+    check_small_heap("blocked");
+}
+
+#[test]
+fn errno_of_a_blocking_call_outlives_collections() {
+    check_small_heap("errnothreads");
+}
+
+#[test]
+fn threads_overflow_their_stacks_also_small_ones() {
+    check_small_heap("threadoverflow");
+}
+
+#[test]
+fn threads_take_their_own_stack_traces_at_once() {
+    check_small_heap("tracethreads");
+}
+
+#[test]
+fn an_uncaught_exception_on_a_thread_prints_its_trace() {
+    let stderr = check_small_heap("uncaught");
+    let lines: Vec<&str> = stderr.lines().take(2).collect();
+    assert_eq!(
+        lines,
+        [
+            "Exception in thread \"Thread-1\" java.lang.RuntimeException: boom",
+            "\tat uncaught$package$.fail(uncaught.scala:3)"
+        ],
+        "{stderr}"
+    );
+}
+
+#[test]
+fn threads_c_created_call_scala_while_collections_run() {
+    check_small_heap("foreignthreads");
+}
+
+#[test]
+fn a_thread_c_created_releases_its_thread_when_it_ends() {
+    check_small_heap("foreignexit");
+}
+
+#[test]
+fn a_callback_during_a_blocking_call_runs_managed() {
+    assert_collections(&check_small_heap("blockingcallback"));
+}
+
+#[test]
+fn a_callback_that_throws_lets_ended_threads_go() {
+    check_small_heap("throwrelease");
+}
+
+#[test]
+fn the_first_thread_c_created_calls_scala() {
+    check_small_heap("foreignfirst");
+}
+
+#[test]
+fn threads_c_created_with_large_stacks_end_unrooted() {
+    check_small_heap("foreignstacks");
+}
+
+#[test]
+fn a_thread_c_created_catches_its_stack_overflow() {
+    check_small_heap("foreignoverflow");
+}
+
+#[test]
+fn threads_c_created_nest_blocking_and_plain_callbacks() {
+    check_small_heap("foreignnested");
+}
+
+#[test]
+fn many_detached_threads_c_created_call_scala() {
+    check_small_heap("foreignchurn");
+}
+
+/// An exception that leaves the Scala code a thread C created runs ends the process.
+#[test]
+fn an_exception_out_of_a_thread_c_created_ends_the_process() {
+    let (out, _) = run_with_heap("foreignuncaught", &[], SMALL_HEAP);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.signal(), Some(SIGABRT), "{}: {stderr}", out.status);
+    assert!(
+        stderr.starts_with("ScalaNative Fatal Error: Unhandled exception escaping native callback"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn threads_wait_for_the_construction_of_an_object_and_see_its_failure() {
+    check_small_heap("moduleinit");
+}
+
+/// A waiter of an object another thread constructs is `WAITING` and keeps its interrupt status.
+#[test]
+fn a_thread_waiting_for_an_object_is_waiting() {
+    assert_eq!(run_main("modulewait"), check("modulewait"));
+}
+
+#[test]
+fn constructors_reenter_their_object_and_allocate_while_raced() {
+    check_small_heap("modulechain");
+}
+
+#[test]
+fn volatile_accesses_are_sequentially_consistent() {
+    check_small_heap("volatile");
+}
+
+#[test]
+fn volatile_fields_of_each_type_are_published() {
+    check_small_heap("volatiletypes");
+}
+
+/// A fault or a SIGSEGV the handler does not own ends the process with its signal.
+#[test]
+fn a_fault_that_is_no_overflow_ends_the_process() {
+    for on in ["main", "thread", "raise"] {
+        let (out, _) = run_with_heap("threadfault", &[on], SMALL_HEAP);
+        let signal = out.status.signal();
+        assert!(matches!(signal, Some(SIGSEGV | SIGBUS)), "{on}: {}", out.status);
+    }
+}
+
+/// Runs the program with a heap of at most 200 MB, half of what each of its loops allocates.
+#[test]
+fn stackalloc_memory_is_aligned_scanned_and_released_without_lock_words() {
+    let (dir, bin) = build_sources_with("stackallocs", &[SINGLE_THREADED]);
+    let expected = std::fs::read_to_string(dir.join("stackallocs.check")).expect("the .check file");
+    let out = output(Command::new(bin).env("GC_MAXIMUM_HEAP_SIZE", "209715200"), "run", timeout());
+    assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{}", String::from_utf8_lossy(&out.stderr));
+}
+
+/// The macros run in a VM inside the compiler, whose objects have no lock word, as those of the
+/// executable.
+#[test]
+fn macros_expand_for_a_single_threaded_executable() {
+    let jar = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/macros/lib/macros.jar");
+    check_expanded_in("macros-single-threaded", "macros", &["--cp", &jar.to_string_lossy(), SINGLE_THREADED]);
+}
+
+/// `--no-multithreading` keeps the refusal of threads: `Thread.start` aborts the program.
+#[test]
+fn a_single_threaded_executable_refuses_threads() {
+    let (_, bin) = build_sources_with("uncaught", &[SINGLE_THREADED]);
+    let out = output(&mut Command::new(bin), "run", timeout());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("threads are not supported in executables"), "{stderr}");
+    assert_eq!(out.status.signal(), Some(SIGABRT), "{}: {stderr}", out.status);
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "", "{stderr}");
+}

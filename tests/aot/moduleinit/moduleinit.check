@@ -1,0 +1,8 @@
+42 42 42 42
+owner: java.lang.IllegalStateException: boom
+waiter of Failing: java.lang.NoClassDefFoundError: Could not initialize class Failing$, caused by java.lang.ExceptionInInitializerError
+later: java.lang.NoClassDefFoundError: Could not initialize class Failing$, caused by java.lang.ExceptionInInitializerError
+owner: java.lang.IllegalStateException: inner
+waiter of Outer: java.lang.NoClassDefFoundError: Could not initialize class Outer$, caused by java.lang.ExceptionInInitializerError
+waiter of Inner: java.lang.NoClassDefFoundError: Could not initialize class Inner$, caused by java.lang.ExceptionInInitializerError
+later: java.lang.NoClassDefFoundError: Could not initialize class Outer$, caused by java.lang.ExceptionInInitializerError / java.lang.NoClassDefFoundError: Could not initialize class Inner$, caused by java.lang.ExceptionInInitializerError

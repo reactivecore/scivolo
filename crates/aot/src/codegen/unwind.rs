@@ -1,10 +1,10 @@
-//! Exceptions as a flag (ADR 0028): a thrown object waits in `scivolo_aot_exception`; after
-//! each call the caller jumps to its handler or returns at once, leaving the slot set.
+//! Exceptions as a flag (ADR 0028): a thrown object waits in the thread's state; after each call
+//! the caller jumps to its handler or returns at once, leaving the slot set.
 
 use super::body::FnBuilder;
+use super::thread_state::{self, EXCEPTION};
 use crate::R;
-use cranelift_codegen::ir::{Block, InstBuilder, MemFlagsData, Value, types};
-use cranelift_module::Module;
+use cranelift_codegen::ir::{Block, InstBuilder, Value, types};
 use nir::{Next, Op, Type, TypeId, ValId};
 
 /// Whether `op` calls code that may throw.
@@ -13,16 +13,10 @@ pub fn may_throw(op: &Op) -> bool {
 }
 
 impl FnBuilder<'_, '_> {
-    fn exception_slot(&mut self) -> Value {
-        let gv = self.module.declare_data_in_func(self.decls.exception, self.b.func);
-        self.b.ins().symbol_value(self.decls.ptr, gv)
-    }
-
     /// After a call: to `unwind`'s handler with the thrown object, or out of this function, when
     /// the call threw.
     pub fn after_call(&mut self, unwind: &Next) -> R<()> {
-        let slot = self.exception_slot();
-        let exc = self.b.ins().load(self.decls.ptr, MemFlagsData::new(), slot, 0);
+        let exc = thread_state::load(&mut self.b, self.decls.ptr, EXCEPTION);
         let cont = self.b.create_block();
         match unwind {
             Next::Unwind(param, to) => {
@@ -30,7 +24,7 @@ impl FnBuilder<'_, '_> {
                 self.b.ins().brif(exc, handler, &[], cont, &[]);
                 self.b.switch_to_block(handler);
                 let zero = self.b.ins().iconst(self.decls.ptr, 0);
-                self.b.ins().store(MemFlagsData::new(), zero, slot, 0);
+                thread_state::store(&mut self.b, zero, EXCEPTION);
                 self.vals.insert(param.id.0, exc);
                 self.jump(to)?;
             }
@@ -57,8 +51,7 @@ impl FnBuilder<'_, '_> {
             self.vals.insert(param.id.0, exc);
             return self.jump(to);
         }
-        let slot = self.exception_slot();
-        self.b.ins().store(MemFlagsData::new(), exc, slot, 0);
+        thread_state::store(&mut self.b, exc, EXCEPTION);
         let out = self.propagate_block();
         self.b.ins().jump(out, &[]);
         Ok(())

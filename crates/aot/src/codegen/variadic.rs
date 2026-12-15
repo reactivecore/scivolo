@@ -3,7 +3,7 @@
 
 use super::body::FnBuilder;
 use crate::R;
-use cranelift_codegen::ir::{InstBuilder, Signature, Value};
+use cranelift_codegen::ir::{Signature, Value};
 use cranelift_module::{FuncId, Linkage, Module};
 use nir::{GlobalId, Pool, Type, TypeId, ValId};
 
@@ -48,8 +48,8 @@ impl FnBuilder<'_, '_> {
             values.push(self.arg(a, t)?);
         }
         let fref = self.module.declare_func_in_func(f, self.b.func);
-        let call = self.b.ins().call(fref, &values);
-        Ok(self.b.inst_results(call).first().copied())
+        let blocking = self.is_blocking_call(g);
+        self.direct_call(fref, &values, blocking)
     }
 
     /// The shim calling `name`, whose first `fixed` parameters are fixed, with `args`.

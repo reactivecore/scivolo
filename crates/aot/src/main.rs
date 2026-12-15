@@ -62,6 +62,14 @@ struct Args {
     /// number. Default: one per core.
     #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
     threads: Option<u16>,
+    /// Builds a single-threaded executable: `Thread.start` ends the program, and a program that
+    /// starts no thread uses slightly less time and memory. Without it a `Thread` is an OS thread.
+    /// Goes after the next release.
+    #[arg(long)]
+    no_multithreading: bool,
+    /// Accepted as the default it now is, until the next release.
+    #[arg(long = "multithreading", hide = true, conflicts_with = "no_multithreading")]
+    _multithreading: bool,
     #[command(flatten)]
     quirks: lower::QuirkSwitches,
     /// `.scala` files and directories of them; without any, a main class of the classpath.
@@ -148,7 +156,8 @@ fn run(args: &Args) -> R<()> {
     timings.lap("load");
     let cores = || std::thread::available_parallelism().map_or(1, |n| n.get());
     let threads = args.threads.map_or_else(cores, usize::from);
-    let program = codegen::compile(&mut world, root, threads, &mut timings)?;
+    let options = codegen::Options { threads, multithreading: !args.no_multithreading };
+    let program = codegen::compile(&mut world, root, options, &mut timings)?;
     link::executable(&program, &linking, stub, output)?;
     timings.lap("link");
     if args.timings {

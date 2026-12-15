@@ -10,14 +10,14 @@ impl FnBuilder<'_, '_> {
     pub fn memory_op(&mut self, id: u64, op: &Op) -> R<Option<Value>> {
         let flags = MemFlagsData::new();
         Ok(Some(match op {
-            Op::Load { ty, ptr, .. } => {
+            Op::Load { ty, ptr, order } => {
                 let (t, p) = (self.ty(*ty)?, self.val(*ptr)?);
-                self.b.ins().load(t, flags, p, 0)
+                self.ordered_load(t, p, *order)
             }
-            Op::Store { ty, ptr, value, .. } => {
+            Op::Store { ty, ptr, value, order } => {
                 let p = self.val(*ptr)?;
                 let v = self.arg_of(*value, *ty)?;
-                self.b.ins().store(flags, v, p, 0);
+                self.ordered_store(v, p, *order);
                 return Ok(None);
             }
             Op::Elem { ty, ptr, indexes } => self.elem(*ty, *ptr, indexes)?,

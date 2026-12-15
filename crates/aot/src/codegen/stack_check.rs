@@ -1,10 +1,11 @@
 //! The stack overflow check on entry to a function that calls others.
 
 use super::body::FnBuilder;
+use super::thread_state::{self, EXCEPTION, STACK_LIMIT};
 use super::unwind::may_throw;
 use crate::R;
 use cranelift_codegen::ir::condcodes::IntCC;
-use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Signature, TrapCode, types};
+use cranelift_codegen::ir::{InstBuilder, Signature, TrapCode, types};
 use cranelift_module::{FuncId, Module};
 use nir::{Body, Inst, Next};
 
@@ -16,12 +17,10 @@ pub fn calls(body: &Body) -> bool {
 }
 
 impl FnBuilder<'_, '_> {
-    /// Throws StackOverflowError when the stack pointer is below `scivolo_aot_stack_limit`.
+    /// Throws StackOverflowError when the stack pointer is below the thread's stack limit.
     pub fn stack_check(&mut self) -> R<()> {
         let ptr = self.decls.ptr;
-        let gv = self.module.declare_data_in_func(self.decls.stack_limit, self.b.func);
-        let at = self.b.ins().symbol_value(ptr, gv);
-        let limit = self.b.ins().load(ptr, MemFlagsData::new(), at, 0);
+        let limit = thread_state::load(&mut self.b, ptr, STACK_LIMIT);
         let sp = self.b.ins().get_stack_pointer(ptr);
         let ok = self.b.ins().icmp(IntCC::UnsignedGreaterThanOrEqual, sp, limit);
         let (cont, fail) = (self.b.create_block(), self.b.create_block());
@@ -49,7 +48,6 @@ impl FnBuilder<'_, '_> {
         let size = self.reach.classes.get(cls).size as i64;
         let init = self.reach.world.member(self.reach.classes.get(cls).name, "RE");
         let init = self.decls.func(self.module, self.reach, init)?;
-        let slot = self.decls.exception;
         let sig = Signature::new(self.decls.call_conv);
         self.decls.define_generated(self.module, "scivolo_aot_overflow", sig, |b, module| {
             let reserve = module.declare_func_in_func(reserve, b.func);
@@ -63,11 +61,9 @@ impl FnBuilder<'_, '_> {
             let error = b.inst_results(call)[0];
             let init = module.declare_func_in_func(init, b.func);
             b.ins().call(init, &[error]);
-            let slot = module.declare_data_in_func(slot, b.func);
-            let slot = b.ins().symbol_value(ptr, slot);
-            let thrown = b.ins().load(ptr, MemFlagsData::new(), slot, 0);
+            let thrown = thread_state::load(b, ptr, EXCEPTION);
             let thrown = b.ins().select(thrown, thrown, error);
-            b.ins().store(MemFlagsData::new(), thrown, slot, 0);
+            thread_state::store(b, thrown, EXCEPTION);
             let close = b.ins().iconst(types::I8, 0);
             b.ins().call(reserve, &[close]);
             b.ins().return_(&[]);

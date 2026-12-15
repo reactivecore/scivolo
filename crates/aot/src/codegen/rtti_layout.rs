@@ -39,7 +39,7 @@ impl RttiLayout {
             Ok::<_, String>(f.offset as i32)
         };
         for (sig, offset) in vm::GC_RTTI_FIELDS {
-            if field(sig)? != offset as i32 {
+            if field(sig)? != (classes.header.object() + offset) as i32 {
                 return Err(format!("{CLASS}::{sig} is not where Immix reads it"));
             }
         }

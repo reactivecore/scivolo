@@ -33,18 +33,14 @@ impl FnBuilder<'_, '_> {
             Op::Fieldload { ty, .. } if matches!(self.reach.world.pool.ty(*ty), nir::Type::Unit) => {
                 self.b.ins().iconst(types::I8, 0)
             }
-            Op::Fieldload { ty, obj, name } => {
-                let (o, offset) = self.field(*obj, *name)?;
-                let t = self.ty(*ty)?;
-                self.b.ins().load(t, MemFlagsData::new(), o, offset)
-            }
+            Op::Fieldload { ty, obj, name } => self.field_load(*ty, *obj, *name)?,
             Op::Fieldstore { ty, obj, name, value } => {
-                let (o, offset) = self.field(*obj, *name)?;
+                let at = self.field(*obj, *name)?;
                 let v = match self.reach.world.pool.ty(*ty) {
                     nir::Type::Unit => self.boxed_unit()?,
                     _ => self.arg_of(*value, *ty)?,
                 };
-                self.b.ins().store(MemFlagsData::new(), v, o, offset);
+                self.field_store(*name, at, v)?;
                 return Ok(None);
             }
             Op::Field { obj, name } => {
@@ -122,7 +118,7 @@ impl FnBuilder<'_, '_> {
     }
 
     /// Object `obj`, checked not to be null, and the offset of its field `name`.
-    fn field(&mut self, obj: ValId, name: GlobalId) -> R<(Value, i32)> {
+    pub fn field(&mut self, obj: ValId, name: GlobalId) -> R<(Value, i32)> {
         let o = self.val(obj)?;
         self.null_check_of(obj, o)?;
         Ok((o, self.field_offset(name)?))

@@ -1,5 +1,6 @@
 scanned: 499500
 zeroed: 0
+aligned to 16 bytes: true
 structs: 123 654 7 8 9
 structs, dynamic count: 123 654 7 8 9
 C arrays: 123 654 7 8 9

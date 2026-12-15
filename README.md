@@ -115,6 +115,9 @@ scivolo-aot -o hello hello.scala
 - `--native-linking OPTION` (repeatable) and `//> using nativeLinking OPTION…` pass options to `cc`,
   e.g. `-L/opt/homebrew/opt/libpq/lib` for the directory of another library. A relative `-L` is
   resolved against the working directory.
+- A `Thread` is an OS thread, so threads run in parallel. `--no-multithreading` builds a
+  single-threaded executable, in which `Thread.start` ends the program; it goes after the next
+  release.
 
 ## JVM-Compiler
 
@@ -200,7 +203,8 @@ A program outside these limits is usually refused with a reason. Details and kno
   Scala.js.
 - `scivolo` and `scivolo-aot`: the Java library is Scala Native's, without most of reflection.
 - `scivolo`: an interpreter without a JIT compiler; Java threads are green threads on one OS thread.
-- `scivolo-aot`: no threads; a program that reaches unsupported code aborts, or hangs on Linux.
+- `scivolo-aot`: Java threads are OS threads, virtual threads are not supported; a program that
+  reaches unsupported code aborts, or hangs on Linux.
 - `scivolo-js`: the JavaScript interop constructs in [tests/js/refused](tests/js/refused) are
   refused.
 

@@ -1,7 +1,7 @@
 //! The reached functions: each translated to Cranelift IR in turn, then a batch of them compiled
 //! on worker threads and defined in the object.
 
-use super::{Decls, body, replaced, stubs};
+use super::{Decls, body, external_threads, memory_order, replaced, stubs, thread_state};
 use crate::R;
 use crate::reach::Reach;
 use crate::timings::Timings;
@@ -27,7 +27,8 @@ pub struct Translated {
     ctx: Context,
 }
 
-/// Function `g` translated to Cranelift IR.
+/// Translates function `g` to Cranelift IR; an extern one, which C may call (e.g. the function of
+/// a `CFuncPtr`), behind its C entry, with multithreading in a managed scope if guarded.
 pub fn translate(
     module: &mut ObjectModule,
     reach: &mut Reach,
@@ -39,7 +40,15 @@ pub fn translate(
     let DefnKind::Define { ty, body } = &defn.kind else { unreachable!("reached a non-function") };
     let mut ctx = Context::new();
     ctx.func.signature = decls.signature(&reach.world.pool, *ty)?;
-    let id = decls.func(module, reach, g)?;
+    let mut id = decls.func(module, reach, g)?;
+    if defn.attrs.iter().any(nir::Attr::is_extern) {
+        let scope = if decls.polls && external_threads::guarded(&reach.world.pool, g) {
+            thread_state::Scope::Managed
+        } else {
+            thread_state::Scope::Plain
+        };
+        id = thread_state::behind_c_entry(module, decls, id, scope)?;
+    }
     let pool = &reach.world.pool;
     let owner = reach.world.owner(g);
     let (ret, this) = match pool.ty(*ty) {
@@ -51,9 +60,11 @@ pub fn translate(
         }
         _ => (None, false),
     };
+    let release_fence = decls.concurrent && memory_order::publishes(reach, g);
     let mut f = body::FnBuilder::new(FunctionBuilder::new(&mut ctx.func, fb), module, reach, decls);
     f.ret_ty = ret;
     f.has_this = this;
+    f.release_fence = release_fence;
     let built = match replaced::replaced(&f.reach.world.pool, g) {
         Some(r) => f.replaced_body(r),
         None => f.body(body),

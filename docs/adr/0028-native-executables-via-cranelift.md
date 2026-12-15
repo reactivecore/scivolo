@@ -13,13 +13,15 @@ and libgccjit are C libraries without Cranelift's arm64 Mach-O writer and ABI co
 - **Backend:** Cranelift (`cranelift-codegen`, `-frontend`, `-module`, `-object`) in the crate
   `crates/aot`, binary `scivolo-aot`; NIR is translated to CLIF directly, one object file per
   build, linked with `cc` against `libsnrt.a`, the static archive of `native/`.
-- **Exceptions:** a global flag slot checked after every call, jumping to the handler or
-  returning to the caller, as the VM's `Result` unwinding does. No Itanium tables: Cranelift
-  writes none on Mach-O, and `try_call` leaves unwinding to the embedder.
+- **Exceptions:** a flag slot in the thread's state checked after every call, jumping to the
+  handler or returning to the caller, as the VM's `Result` unwinding does. No Itanium tables:
+  Cranelift writes none on Mach-O, and `try_call` leaves unwinding to the embedder.
+- **Thread state:** the exception slot and the stack limit are words of one struct, whose address
+  Cranelift's pinned register holds while compiled code runs. The register is callee-saved in C;
+  each function C calls is compiled behind an entry that sets it and restores C's value.
+  Thread-local variables in compiled code made call-heavy programs four times slower (#596).
 - **GC:** Immix scans stacks conservatively; no stack maps.
-- **Threads:** executables are single-threaded: the link-time property and the `LinktimeInfo`
-  accessor `isMultithreadingEnabled` are both false, so objects have no lock word and
-  `Thread.start` is refused.
+- **Threads:** OS threads, with Scala Native's multithreaded runtime (ADR 0160).
 
 ## Consequences
 - Codegen takes microseconds per function; the external link dominates the build time.
