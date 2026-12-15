@@ -1,6 +1,6 @@
-// Virtual threads that allocate, throw, sleep, yield and park while collections run, so that they
+// Virtual threads that allocate and throw while collections run, and sleep and park, so that they
 // resume on other carriers; then a StackOverflowError caught in a virtual thread. With a small
-// heap (`GC_MAXIMUM_HEAP_SIZE=2M`) collections run all the time. Prints the number of collections
+// heap (`GC_MAXIMUM_HEAP_SIZE=4M`) collections run all the time. Prints the number of collections
 // to stderr.
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.LockSupport
