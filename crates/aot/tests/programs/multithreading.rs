@@ -20,6 +20,8 @@ const ERRNOTHREADS_HEAP: &str = "4M";
 const BLOCKED_HEAP: &str = "4M";
 /// A heap of 4 MB for `virtualthreads`, whose 32 virtual threads keep up to 1.5 MB alive.
 const VIRTUAL_THREADS_HEAP: &str = "4M";
+/// Runs of `virtualfault`, whose stack is a new mapping each run.
+const VIRTUAL_FAULT_RUNS: usize = 3;
 const SIGSEGV: i32 = 11;
 const SIGABRT: i32 = 6;
 #[cfg(target_os = "macos")]
@@ -198,6 +200,35 @@ fn virtual_threads_resume_on_other_carriers_while_collections_run() {
     assert_collections(&check_with_heap("virtualthreads", VIRTUAL_THREADS_HEAP));
 }
 
+/// Fails with the margin of a thread's stack on a continuation's (256 KB of 1 MB).
+#[test]
+fn a_virtual_thread_recurses_as_deep_as_in_scala_native() {
+    check_small_heap("virtualdepth");
+}
+
+/// Fails with the overflow window of a thread's stack on a continuation's, which reaches 1 MB
+/// below it: the program then stops as an overflow in C code, with exit status 1.
+#[test]
+fn a_fault_below_a_virtual_threads_stack_is_no_overflow() {
+    for _ in 0..VIRTUAL_FAULT_RUNS {
+        let (out, _) = run_with_heap("virtualfault", &[], SMALL_HEAP);
+        let (stdout, stderr) = (String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        assert!(matches!(out.status.signal(), Some(SIGSEGV | SIGBUS)), "{}: {stdout}{stderr}", out.status);
+    }
+}
+
+#[test]
+fn a_virtual_thread_takes_its_stack_trace() {
+    check_small_heap("virtualtrace");
+}
+
+#[test]
+fn virtual_threads_resume_on_other_carriers_through_a_thousand_collections() {
+    let stderr = check_with_heap("vstress", VIRTUAL_THREADS_HEAP);
+    let count = stderr.trim().strip_prefix("collections: ").and_then(|n| n.parse::<u64>().ok());
+    assert!(count.is_some_and(|n| n >= 1000), "{stderr}");
+}
+
 /// Fails unless a virtual thread is pinned while it constructs an object or waits for its
 /// construction: `module_load.c` then stops on an assertion, or a waiter resumes on another
 /// carrier with the state of the first.
@@ -212,6 +243,16 @@ fn virtual_threads_wait_for_an_object_whose_constructor_parks() {
 #[test]
 fn virtual_threads_wait_for_an_object_also_outside_their_continuation() {
     check_small_heap("vmodulewait");
+}
+
+/// The program ends with `main`, or with `System.exit`'s code, while virtual threads park, sleep,
+/// yield and compute.
+#[test]
+fn a_program_ends_while_its_virtual_threads_run() {
+    check_small_heap("virtualexit");
+    let (out, expected) = run_with_heap("virtualexit", &["7"], SMALL_HEAP);
+    assert_eq!(String::from_utf8_lossy(&out.stdout), expected);
+    assert_eq!(out.status.code(), Some(7), "{}", String::from_utf8_lossy(&out.stderr));
 }
 
 #[test]
