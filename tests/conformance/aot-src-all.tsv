@@ -146,8 +146,8 @@ implicitchoice	passed
 implicitthis	passed		
 implicitviews	passed		
 impurescrutinee	passed		
-inheritedinline	passed
-inheritedresult	passed
+inheritedinline	passed		
+inheritedresult	passed		
 inlinebynames	passed		
 inlinedformaps	passed		
 inlinedobjectthis	passed		
@@ -225,7 +225,7 @@ mirrors	passed
 mixinlazyfence	passed		
 mixins	passed		
 moderate	passed		
-modulewait	unsupported at run time		single-threaded executables (ADR 0028)
+modulewait	passed		
 namedargs	passed		
 namedbackquoted	passed		
 namedpatterns	passed		
@@ -332,12 +332,12 @@ singletonarrays	passed
 skolemparams	passed		
 smallgroups	passed		
 specialized	passed		
-staleslots	unsupported at run time		single-threaded executables (ADR 0028)
+staleslots	passed		
 staticinit	passed		
 staticlocal	passed		
 statics	passed		
 staticvallambdas	passed		
-stopped	unsupported at run time		single-threaded executables (ADR 0028)
+stopped	passed		
 strings	passed		
 structural	not compiled		#175 (dynmethod)
 structuralopaques	not compiled		#175 (dynmethod)
@@ -350,7 +350,7 @@ superpoly	passed
 supertraits	passed		
 tailcaptures	passed		
 tailrec	passed		
-threads	unsupported at run time		single-threaded executables (ADR 0028)
+threads	passed		
 throws	passed		
 topexports	passed		
 traces	passed		
