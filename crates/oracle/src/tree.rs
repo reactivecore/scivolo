@@ -67,8 +67,9 @@ impl Difference {
     }
 }
 
-/// Compares the entries and parts of `dotty` and `ours`, parts by label, and lists each
-/// difference under `path`.
+/// Compares `dotty` with `ours` and adds each difference under `path` to `out`: entries by
+/// position, parts by label and recursively, a part only one side has, and the order of the
+/// parts both have.
 pub fn compare(dotty: &Part, ours: &Part, path: &mut Vec<String>, out: &mut Vec<Difference>) {
     let entries = dotty.entries.len().max(ours.entries.len());
     for i in 0..entries {

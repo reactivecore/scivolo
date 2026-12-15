@@ -73,12 +73,14 @@ impl<'a> Bytes<'a> {
         self.at >= self.bytes.len()
     }
 
+    /// Reads the next `n` bytes; refuses to read past the end.
     pub fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
         let got = self.bytes.get(self.at..self.at + n).ok_or("a truncated class file")?;
         self.at += n;
         Ok(got)
     }
 
+    /// Reads a byte, a `u1` of JVMS §4; `u2` and `u4` read two and four bytes.
     pub fn u1(&mut self) -> Result<u8, String> {
         Ok(self.take(1)?[0])
     }
