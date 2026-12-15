@@ -93,13 +93,14 @@ void scivolo_GC_switch_stack(void *low, void *high) {
 }
 
 // Writes the bounds of the stack the calling thread runs on, as the collector knows them, to
-// `low` and `high`, NULL before they are set, and its inaccessible guard page to `guard`, NULL
-// but on a continuation's stack.
-void scivolo_GC_running_stack(void **low, void **high, void **guard) {
+// `low` and `high`, NULL before they are set, its guard page to `guard`, and the lowest address
+// inaccessible with that page to `guard_low`, NULL but on a continuation's stack.
+void scivolo_GC_running_stack(void **low, void **high, void **guard, void **guard_low) {
     ThreadInfo *info = scalanative_currentThreadInfo();
     *low = info->stackTop;
     *high = info->stackBottom;
     *guard = info->stackGuardPage;
+    *guard_low = info->stackGuardLow;
 }
 
 // An object's address and size in bytes.

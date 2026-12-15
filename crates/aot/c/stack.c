@@ -14,8 +14,7 @@
 #define MARGIN (512 * 1024)
 // The bytes below a thread's stack a fault at which is an overflow of it.
 #define GUARD (1024 * 1024)
-// The margin of a continuation's stack, about the room Scala Native keeps below its guard page
-// there (`stackGuardPages` in stackOverflowGuards.h).
+// The margin of a continuation's stack (ADR 0160).
 #define CONTINUATION_MARGIN (64 * 1024)
 #define ALTERNATE (64 * 1024)
 
@@ -46,6 +45,9 @@ static void set_stack(scivolo_aot_state_t *state, char *low, char *high, size_t 
     state->fault_low = fault_low;
     state->stack_limit = low + margin;
 }
+
+// The limit of the stack that runs while its reserve is open.
+static char *reserve_limit(const scivolo_aot_state_t *state) { return state->stack_low + state->margin / 4; }
 
 // Makes [low, high) the thread's own stack that runs.
 static void set_thread_stack(scivolo_aot_state_t *state, char *low, char *high) {
@@ -120,27 +122,32 @@ void scivolo_aot_stack_init(char *low, char *high) {
 }
 
 #ifdef SCALANATIVE_MULTITHREADING_ENABLED
-void scivolo_GC_running_stack(void **low, void **high, void **guard);
+void scivolo_GC_running_stack(void **low, void **high, void **guard, void **guard_low);
 
 // Sets the calling thread's stack bounds and limit to those of the stack it runs on when they are
 // another stack's: a continuation's or the thread's own, which delimcc_oneshot.c keeps in the
-// collector's bounds of the thread. A continuation's stack is a mapping of an inaccessible page,
-// its guard page `guard` at `low` and the stack above (`mapCoroutine`); a fault in the mapping is
-// an overflow, one below it a fault in foreign memory.
+// collector's bounds of the thread. A continuation's stack, told by its `guard_low`, is a mapping
+// of an inaccessible page, the inaccessible pages from `guard_low` to its guard page `guard` and
+// the stack above (`mapCoroutine`); a fault in the mapping is an overflow, one below it a fault in
+// foreign memory. On the stack the state already has, it sets the usual limit if the reserve is
+// open: a virtual thread closed it on another carrier.
 void scivolo_aot_stack_sync(void) {
     scivolo_aot_state_t *state = &scivolo_aot_state;
     char *sp = __builtin_frame_address(0);
-    if (sp >= state->stack_low && sp < state->stack_high)
+    if (sp >= state->stack_low && sp < state->stack_high) {
+        if (state->stack_limit == reserve_limit(state))
+            state->stack_limit = state->stack_low + state->margin;
         return;
-    void *low, *high, *guard;
-    scivolo_GC_running_stack(&low, &high, &guard);
+    }
+    void *low, *high, *guard, *guard_low;
+    scivolo_GC_running_stack(&low, &high, &guard, &guard_low);
     if (low == 0 || sp < (char *)low || sp >= (char *)high)
         return;
-    if (guard == 0) {
+    if (guard_low == 0) {
         set_thread_stack(state, low, high);
         return;
     }
-    set_stack(state, (char *)guard + page_size, high, CONTINUATION_MARGIN, (char *)low - page_size);
+    set_stack(state, (char *)guard + page_size, high, CONTINUATION_MARGIN, (char *)guard_low - page_size);
 }
 #endif
 
@@ -159,17 +166,15 @@ void scivolo_aot_stack_close(void) {
 
 // Lets the code that constructs a StackOverflowError use the reserve of the stack that runs, the
 // lowest quarter of its margin (`open`), or restores its limit; an overflow while constructing
-// one stops the program, as in the VM. The reserve is open while the limit is lowered, which
-// belongs to the stack: a virtual thread that leaves its carrier meanwhile gets the stack's
-// usual limit where it resumes.
+// one stops the program, as in the VM. The reserve is open while the limit is the reserve's; a
+// carrier that resumes a virtual thread gives it the stack's usual limit (`scivolo_aot_stack_sync`).
 void scivolo_aot_stack_reserve(int8_t open) {
     scivolo_aot_state_t *state = &scivolo_aot_state;
-    char *reserve = state->stack_low + state->margin / 4;
     if (!open) {
         state->stack_limit = state->stack_low + state->margin;
         return;
     }
-    if (state->stack_limit == reserve)
+    if (state->stack_limit == reserve_limit(state))
         fatal("scivolo-aot: stack overflow while throwing StackOverflowError\n");
-    state->stack_limit = reserve;
+    state->stack_limit = reserve_limit(state);
 }
