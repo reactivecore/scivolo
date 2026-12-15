@@ -62,14 +62,23 @@ impl Universe {
         if let Type::Sym(Some(p), s) = *self.ty(t)
             && self.is_this_of(p, owner)
         {
-            return self.selected_on_this(t, s, v, r);
+            return self.selected_on_this(t, p, s, v, owner, r);
         }
         approx::map_over(self, t, v, &mut |u, x, v| u.ranged_on_this(x, v, owner, r))
     }
 
-    /// Reference `t` to member `s` of a `this` that the prefix of `r` stands for, approximated at
-    /// variance `v` as `ranged_on_this` does.
-    fn selected_on_this(&mut self, t: TypeId, s: SymbolId, v: i8, r: &mut Ranging) -> Approx {
+    /// Reference `t` to member `s` of `this`, the `this` of class `owner` that the prefix of `r`
+    /// stands for, approximated at variance `v` as `ranged_on_this` does; an alias member seen
+    /// from `this` first.
+    fn selected_on_this(
+        &mut self,
+        t: TypeId,
+        this: TypeId,
+        s: SymbolId,
+        v: i8,
+        owner: SymbolId,
+        r: &mut Ranging,
+    ) -> Approx {
         if self.class_param(t).is_some() {
             return Approx::Exact(t);
         }
@@ -81,7 +90,8 @@ impl Universe {
         match (alias, self.symbol(s).owner, r.depth.checked_sub(1)) {
             (Some(alias), Some(member_owner), Some(depth)) => {
                 r.depth = depth;
-                self.ranged_on_this(alias, v, member_owner, r)
+                let seen = self.as_seen_from(alias, this, member_owner);
+                self.ranged_on_this(seen, v, owner, r)
             }
             _ => {
                 r.unsupported = true;
