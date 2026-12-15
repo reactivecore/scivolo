@@ -1,7 +1,7 @@
 //! The reached functions: each translated to Cranelift IR in turn, then a batch of them compiled
 //! on worker threads and defined in the object.
 
-use super::{Decls, body, external_threads, replaced, stubs, thread_state};
+use super::{Decls, body, external_threads, memory_order, replaced, stubs, thread_state};
 use crate::R;
 use crate::reach::Reach;
 use crate::timings::Timings;
@@ -60,9 +60,11 @@ pub fn translate(
         }
         _ => (None, false),
     };
+    let release_fence = memory_order::publishes(reach, g);
     let mut f = body::FnBuilder::new(FunctionBuilder::new(&mut ctx.func, fb), module, reach, decls);
     f.ret_ty = ret;
     f.has_this = this;
+    f.release_fence = release_fence;
     let built = match replaced::replaced(&f.reach.world.pool, g) {
         Some(r) => f.replaced_body(r),
         None => f.body(body),

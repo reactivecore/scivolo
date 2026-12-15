@@ -16,6 +16,7 @@ mod initializers;
 mod intrinsics;
 mod linktime;
 mod memory;
+mod memory_order;
 mod modules;
 mod objects;
 mod ops;
@@ -109,6 +110,7 @@ pub fn compile(world: &mut World, root: Root, options: Options, timings: &mut Ti
     let rtti = RttiLayout::new(&mut reach)?;
     let mut decls = Decls::new(&mut module, rtti, linktime::Linktime::new(multithreading))?;
     decls.polls = multithreading;
+    decls.atomics = multithreading;
     for class in [CLASS, "java.lang.String", "scala.scalanative.runtime.CharArray"] {
         let cls = reach.link_top(class)?;
         reach.allocate(cls);

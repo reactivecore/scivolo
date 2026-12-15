@@ -45,6 +45,8 @@ pub struct FnBuilder<'a, 'w> {
     pub stackalloc_slots: HashMap<u64, u32>,
     /// The labels whose blocks were begun: a jump to one goes backward.
     pub begun: HashSet<u64>,
+    /// Whether a fence precedes each return: of a constructor publishing final fields safely.
+    pub release_fence: bool,
 }
 
 impl<'a, 'w> FnBuilder<'a, 'w> {
@@ -74,6 +76,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
             has_this: false,
             stackalloc_slots: HashMap::new(),
             begun: HashSet::new(),
+            release_fence: false,
         }
     }
 
@@ -166,6 +169,9 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
                     (Some(t), None) => vec![self.arg(*v, t)?],
                     (None, _) => vec![],
                 };
+                if self.release_fence {
+                    self.b.ins().fence();
+                }
                 self.b.ins().return_(&args);
             }
             Inst::Jump(next) => self.jump(next)?,
