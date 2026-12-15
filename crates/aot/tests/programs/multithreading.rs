@@ -80,11 +80,10 @@ fn an_uncaught_exception_on_a_thread_prints_its_trace() {
     );
 }
 
-/// A fault the handler does not own ends the process with its signal; it once called the
-/// previous action's null `sa_sigaction` and faulted again for ever.
+/// A fault or a SIGSEGV the handler does not own ends the process with its signal.
 #[test]
 fn a_fault_that_is_no_overflow_ends_the_process() {
-    for on in ["main", "thread"] {
+    for on in ["main", "thread", "raise"] {
         let (out, _) = run_small_heap("threadfault", &[on]);
         let signal = out.status.signal();
         assert!(matches!(signal, Some(SIGSEGV | SIGBUS)), "{on}: {}", out.status);

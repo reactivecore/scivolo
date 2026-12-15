@@ -49,8 +49,7 @@ impl FnBuilder<'_, '_> {
         }
         let fref = self.module.declare_func_in_func(f, self.b.func);
         let blocking = self.is_blocking_call(g);
-        let call = self.direct_call(fref, &values, blocking)?;
-        Ok(self.b.inst_results(call).first().copied())
+        self.direct_call(fref, &values, blocking)
     }
 
     /// The shim calling `name`, whose first `fixed` parameters are fixed, with `args`.

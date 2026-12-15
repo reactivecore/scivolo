@@ -79,19 +79,15 @@ impl FnBuilder<'_, '_> {
             Some((g, None)) => Some(self.decls.func(self.module, self.reach, g)?),
             None => local,
         };
-        let call = match direct {
-            Some(f) => {
-                self.callee_args(f, callee, &params, &mut values)?;
-                let fref = self.module.declare_func_in_func(f, self.b.func);
-                let blocking = callee.is_some_and(|g| self.is_blocking_call(g));
-                self.direct_call(fref, &values, blocking)?
-            }
-            None => {
-                let callee = self.val(ptr)?;
-                let sigref = self.b.import_signature(sig);
-                self.b.ins().call_indirect(sigref, callee, &values)
-            }
-        };
+        if let Some(f) = direct {
+            self.callee_args(f, callee, &params, &mut values)?;
+            let fref = self.module.declare_func_in_func(f, self.b.func);
+            let blocking = callee.is_some_and(|g| self.is_blocking_call(g));
+            return self.direct_call(fref, &values, blocking);
+        }
+        let callee = self.val(ptr)?;
+        let sigref = self.b.import_signature(sig);
+        let call = self.b.ins().call_indirect(sigref, callee, &values);
         Ok(self.b.inst_results(call).first().copied())
     }
 

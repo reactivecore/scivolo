@@ -5,7 +5,8 @@
 use super::body::FnBuilder;
 use crate::R;
 use cranelift_codegen::ir::{
-    FuncRef, GlobalValueData, Inst, InstBuilder, MemFlagsData, Signature, Value, types,
+    FuncRef, GlobalValueData, InstBuilder, MemFlagsData, Signature, StackSlotData, StackSlotKind, Value,
+    types,
 };
 use cranelift_codegen::isa::CallConv;
 use cranelift_module::{Linkage, Module};
@@ -26,7 +27,6 @@ impl FnBuilder<'_, '_> {
         let flag =
             self.module.declare_data(STOP_FLAG, Linkage::Import, true, false).map_err(|e| e.to_string())?;
         let flag = self.module.declare_data_in_func(flag, self.b.func);
-        // Defined in the executable, which links the C runtime statically.
         if let GlobalValueData::Symbol { colocated, .. } = &mut self.b.func.global_values[flag] {
             *colocated = true;
         }
@@ -66,12 +66,14 @@ impl FnBuilder<'_, '_> {
             })
     }
 
-    /// Calls `f` with `args`; a `blocking` call runs Unmanaged: before it, this thread publishes
-    /// its registers and stack and the collector runs without waiting for it; after it, the thread
-    /// waits for a running collection to end, `errno` unchanged.
-    pub fn direct_call(&mut self, f: FuncRef, args: &[Value], blocking: bool) -> R<Inst> {
+    /// Calls `f` with `args` and gives its result. A `blocking` call runs Unmanaged: before it, this
+    /// thread publishes its registers and stack and the collector runs without waiting for it;
+    /// after it, the thread waits for a running collection to end, `errno` unchanged, with a
+    /// pointer-sized result in a frame slot.
+    pub fn direct_call(&mut self, f: FuncRef, args: &[Value], blocking: bool) -> R<Option<Value>> {
         if !blocking {
-            return Ok(self.b.ins().call(f, args));
+            let call = self.b.ins().call(f, args);
+            return Ok(self.b.inst_results(call).first().copied());
         }
         let set = "scalanative_GC_set_mutator_thread_state";
         let set = self.decls.import(self.module, set, &[types::I32], None)?;
@@ -80,10 +82,25 @@ impl FnBuilder<'_, '_> {
         self.b.ins().call(set, &[unmanaged]);
 
         let call = self.b.ins().call(f, args);
+        let result = self.b.inst_results(call).first().copied();
+        let ptr = self.decls.ptr;
+        let slot = result.filter(|&r| self.b.func.dfg.value_type(r) == ptr).map(|r| {
+            let data = StackSlotData::new(
+                StackSlotKind::ExplicitSlot,
+                ptr.bytes(),
+                ptr.bytes().trailing_zeros() as u8,
+            );
+            let slot = self.b.create_sized_stack_slot(data);
+            self.b.ins().stack_store(ptr, r, slot, 0);
+            slot
+        });
 
         let leave = self.decls.import(self.module, "scivolo_aot_blocking_leave", &[], None)?;
         let leave = self.module.declare_func_in_func(leave, self.b.func);
         self.b.ins().call(leave, &[]);
-        Ok(call)
+        Ok(match slot {
+            Some(slot) => Some(self.b.ins().stack_load(ptr, ptr, slot, 0)),
+            None => result,
+        })
     }
 }

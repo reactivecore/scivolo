@@ -16,6 +16,7 @@ def onThread(stackSize: Long): String =
 @main def threadoverflow(): Unit =
   println(overflow())
   println(onThread(0))
+  println(onThread(64 * 1024))
   println(onThread(256 * 1024))
   println(onThread(8 * 1024 * 1024))
   println(overflow())

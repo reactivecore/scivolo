@@ -22,8 +22,7 @@ static void fatal(const char *text) {
 }
 
 #ifdef SCALANATIVE_MULTITHREADING_ENABLED
-// The state of each thread with stack bounds, read in the fault handler, where a thread-local
-// variable another thread never used may need an allocation.
+// The state of each thread with stack bounds, for the fault handler.
 static pthread_key_t state_key;
 
 static scivolo_aot_state_t *fault_state(void) { return pthread_getspecific(state_key); }
@@ -50,6 +49,7 @@ static void on_fault(int sig, siginfo_t *info, void *context) {
     struct sigaction *previous = sig == SIGSEGV ? &previous_segv : &previous_bus;
     if (previous->sa_handler == SIG_DFL || previous->sa_handler == SIG_IGN) {
         signal(sig, SIG_DFL);
+        raise(sig);
         return;
     }
     if (previous->sa_flags & SA_SIGINFO)

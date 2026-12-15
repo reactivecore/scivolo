@@ -31,7 +31,10 @@ and libgccjit are C libraries without Cranelift's arm64 Mach-O writer and ABI co
   Native's code does without yieldpoint traps: at the entry of a function that calls and before a
   backward jump, the slow path in a function that keeps every register. A trap page would need a
   signal handler that redirects compiled code. A call of a `@blocking` extern runs unmanaged, so
-  collections do not wait for it. A poll and a blocking call keep `errno`.
+  collections do not wait for it. A poll and a blocking call keep `errno`. The bracket relies on
+  the collector's `scalanative_GC_set_mutator_thread_state` capturing the callee-saved registers
+  before it changes any; a pointer-sized result waits in a frame slot until the thread is managed
+  again.
 
 ## Consequences
 - Codegen takes microseconds per function; the external link dominates the build time.
