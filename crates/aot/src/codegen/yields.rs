@@ -31,7 +31,7 @@ impl FnBuilder<'_, '_> {
             *colocated = true;
         }
         let at = self.b.ins().symbol_value(self.decls.ptr, flag);
-        let stop = self.b.ins().load(types::I8, MemFlagsData::new(), at, 0);
+        let stop = self.b.ins().uload8(types::I32, MemFlagsData::new(), at, 0);
         let (slow, cont) = (self.b.create_block(), self.b.create_block());
         self.b.ins().brif(stop, slow, &[], cont, &[]);
         self.b.set_cold_block(slow);
