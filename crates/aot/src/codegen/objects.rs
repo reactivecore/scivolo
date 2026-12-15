@@ -9,6 +9,9 @@ use nir::{GlobalId, Op, StrId, ValId};
 
 const BOXED_UNIT: &str = "scala.scalanative.runtime.BoxedUnit$";
 
+/// The error of a function with a call of a structural type's method, which executables lack.
+pub const STRUCTURAL_CALL: &str = "a call of a structural type's method (dynmethod)";
+
 impl FnBuilder<'_, '_> {
     pub fn object_op(&mut self, id: u64, op: &Op) -> R<Option<Value>> {
         if matches!(op, Op::Classalloc { .. } | Op::Arrayalloc { .. } | Op::Box { .. }) {
@@ -71,7 +74,9 @@ impl FnBuilder<'_, '_> {
             Op::Box { ty, obj } => self.boxing(*ty, *obj, true)?,
             Op::Unbox { ty, obj } => self.boxing(*ty, *obj, false)?,
             Op::As { ty, obj } => self.cast(*obj, *ty)?,
-            // Temporary until #115 (`dynmethod`, aggregates).
+            // Temporary until #175 (`dynmethod`): the function stops the program when it runs.
+            Op::Dynmethod { .. } => return Err(STRUCTURAL_CALL.into()),
+            // Temporary until #115 (aggregates).
             op => return Err(format!("operation not supported yet: {op:?}")),
         }))
     }

@@ -265,6 +265,16 @@ fn a_throwing_static_initializer_ends_the_program_before_main() {
 }
 
 #[test]
+fn a_structural_call_stops_the_program_only_when_it_runs() {
+    let (dir, bin) = build_sources("structuralcall");
+    let expected = std::fs::read_to_string(dir.join("structuralcall.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &[]), expected);
+    let out = output(Command::new(bin).arg("call"), "run", timeout());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success() && stderr.contains("(dynmethod)"), "{stderr}");
+}
+
+#[test]
 fn sources_use_a_dependency_from_the_cache() {
     if !in_cache(&["com.lihaoyi:geny_native0.5_3:1.1.0"]) {
         eprintln!("skipped: geny 1.1.0 is not in the cache");

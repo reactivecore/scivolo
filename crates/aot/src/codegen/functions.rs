@@ -1,7 +1,7 @@
 //! The reached functions: each translated to Cranelift IR in turn, then a batch of them compiled
 //! on worker threads and defined in the object.
 
-use super::{Decls, body, external_threads, memory_order, replaced, stubs, thread_state};
+use super::{Decls, body, external_threads, memory_order, objects, replaced, stubs, thread_state};
 use crate::R;
 use crate::reach::Reach;
 use crate::timings::Timings;
@@ -73,7 +73,7 @@ pub fn translate(
         Ok(()) => f.finish(),
         // Temporary until #115 (precise reachability): code reached only through the
         // over-approximated dispatch may name classes the classpath lacks; it stops the program.
-        Err(e) if e.starts_with("no definition of") => {
+        Err(e) if e.starts_with("no definition of") || e == objects::STRUCTURAL_CALL => {
             drop(f);
             let name = reach.world.name(g);
             stubs::missing(module, decls, (&mut ctx, fb), &format!("{name}: {e}"))?;

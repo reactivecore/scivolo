@@ -339,8 +339,8 @@ statics	passed
 staticvallambdas	passed		
 stopped	passed		
 strings	passed		
-structural	not compiled		#175 (dynmethod)
-structuralopaques	not compiled		#175 (dynmethod)
+structural	unsupported at run time		#175 (dynmethod)
+structuralopaques	unsupported at run time		#175 (dynmethod)
 subcases	passed		
 subpatterns	passed		
 superargs	passed		
