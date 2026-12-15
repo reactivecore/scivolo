@@ -363,19 +363,20 @@ The other 3 have an issue or a reason in the baseline:
 `just aot-sn-tests` compiles Scala Native's tests of virtual threads (`require-scala3-jdk21` of
 `native` and `shared`, `require-scala3-jdk25`) and of continuations (`ContinuationsTest`,
 `MultiShotContinuationsTest`) with Scala Native into NIR, links them with `scivolo-aot` into one
-executable and runs each test class by itself (`classes` of `tests/junit/runner.scala`). Rows:
-[aot-sn-tests.tsv](../tests/conformance/aot-sn-tests.tsv).
+executable and runs each test class by itself, its tests in name order (`classes` of
+`tests/junit/runner.scala`). Rows: [aot-sn-tests.tsv](../tests/conformance/aot-sn-tests.tsv).
 
 | Outcome | Tests |
 |---|---:|
-| passed | 230 |
+| passed | 221 |
 | failed | 1 |
 | crashed (class) | 1 |
 
 - `VirtualThreadMonitorEnterStateTest`: no `Blocker.begin`/`end` around calls of `@blocking`
   externs in virtual threads, so the scheduler is not told that a carrier blocks (#1044).
-- `MultiShotContinuationsTest` stops at its first multi-shot boundary (#1042); its tests before it
-  pass as they skip themselves without `isMultiShotContinuationsSupported`.
+- `MultiShotContinuationsTest` stops at its first multi-shot boundary (#1042),
+  `cannotCaptureAcrossOneShotBoundary`; its five tests before it pass as they skip themselves
+  without `isMultiShotContinuationsSupported`.
 
 `just aot-munit SUITE SOURCES…` builds an MUnit suite from source and runs it through MUnit's
 framework.

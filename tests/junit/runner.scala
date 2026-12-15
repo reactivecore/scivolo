@@ -39,9 +39,10 @@ def runTest(b: Bootstrapper, name: String, expected: Class[?]): Try[Unit] =
     checked.flatMap(_ => attempt(b.after(instance)))
   }
 
-// Runs the test classes `bootstrappers` (class name, bootstrapper), prints a line per test and the
-// counts, and ends the process.
-def runAll(bootstrappers: Seq[(String, Bootstrapper)]): Unit =
+// Runs the test classes `bootstrappers` (class name, bootstrapper), each class's tests in its
+// order or, with `byName`, sorted by name; prints a line per test and the counts, and ends the
+// process.
+def runAll(bootstrappers: Seq[(String, Bootstrapper)], byName: Boolean = false): Unit =
   var (passed, failed, skipped) = (0, 0, 0)
   for (cls, b) <- bootstrappers if !b.testClassMetadata().ignored do
     attempt(b.beforeClass()) match
@@ -52,7 +53,7 @@ def runAll(bootstrappers: Seq[(String, Bootstrapper)]): Unit =
         failed += 1
         println(s"FAIL $cls beforeClass: $t")
       case Success(_) =>
-        for t <- b.tests() do
+        for t <- (if byName then b.tests().sortBy(_.name) else b.tests()) do
           if t.ignored then skipped += 1
           else
             runTest(b, t.name, t.annotation.expected) match
@@ -81,9 +82,10 @@ def runAll(bootstrappers: Seq[(String, Bootstrapper)]): Unit =
     if selected(cls)
   yield cls -> Intrinsics.castRawPtrToObject(toRawPtr(scivolo.scivolo_bootstrapper(i))).asInstanceOf[Bootstrapper])
 
-// Runs the test classes named in full by the arguments, in an executable.
+// Runs the test classes named in full by the arguments, in an executable, their tests by name.
 @main def classes(names: String*): Unit =
-  runAll(names.map { cls =>
+  val bootstrappers = names.map { cls =>
     val module = Reflect.lookupLoadableModuleClass(cls + "$scalanative$junit$bootstrapper$")
     cls -> module.getOrElse(throw new ClassNotFoundException(cls)).loadModule().asInstanceOf[Bootstrapper]
-  })
+  }
+  runAll(bootstrappers, byName = true)

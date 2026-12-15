@@ -208,15 +208,6 @@ scala.scalanative.runtime.MultiShotContinuationsTest.canBoundaryNoSuspend	passed
 scala.scalanative.runtime.MultiShotContinuationsTest.canBoundarySuspend	passed		
 scala.scalanative.runtime.MultiShotContinuationsTest.canBoundarySuspendCommunicate	passed		
 scala.scalanative.runtime.MultiShotContinuationsTest.canBoundarySuspendImmediateResume	passed		
-scala.scalanative.runtime.MultiShotContinuationsTest.deepStackSuspendResume	passed		
-scala.scalanative.runtime.MultiShotContinuationsTest.fibonacci	passed		
-scala.scalanative.runtime.MultiShotContinuationsTest.multiShotResumesManyTimes	passed		
-scala.scalanative.runtime.MultiShotContinuationsTest.nestedBoundaryResuspendsAcrossCarriers	passed		
-scala.scalanative.runtime.MultiShotContinuationsTest.nestedResumePropagatesEscapingThrowable	passed		
-scala.scalanative.runtime.MultiShotContinuationsTest.rawContinuationWithClobber	passed		
-scala.scalanative.runtime.MultiShotContinuationsTest.rawDeepStackManyMigrations	passed		
-scala.scalanative.runtime.MultiShotContinuationsTest.registerPreservationAcrossCarriers	passed		
-scala.scalanative.runtime.MultiShotContinuationsTest.resumePreservesLocalsAcrossSuspendResume	passed		
 scala.scalanative.runtime.PlatformUnparkCompensationTest.compensationMustNotRunWhileHoldingUnparkLocks	passed		
 scala.scalanative.runtime.VirtualThreadActorTest.oneActorManyVirtualThreadRequesters	passed		
 scala.scalanative.runtime.VirtualThreadMonitorEnterStateTest.nestedMonitorExitDoesNotClearBlockedState	failed		#1044: no Blocker.begin/end around calls of @blocking externs (sched_yield) in virtual threads, as Scala Native's Lower.genCallOp has
