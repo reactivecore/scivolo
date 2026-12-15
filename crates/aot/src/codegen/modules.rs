@@ -16,7 +16,7 @@ use cranelift_object::ObjectModule;
 
 /// The C names of the extern functions of `RUNTIME` with which `module_load.c` runs and awaits a
 /// constructor.
-const INIT_HOOKS: [&str; 2] = ["scalanative_initializeModule", "scalanative_awaitForInitialization"];
+pub const INIT_HOOKS: [&str; 2] = ["scalanative_initializeModule", "scalanative_awaitForInitialization"];
 /// The constructor `module_load.c` calls for a module without one.
 const NO_CONSTRUCTOR: &str = "scivolo_aot_module_no_constructor";
 

@@ -45,6 +45,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 77 | Scala Native | fixed by scala-native/scala-native#5709, not released |
 | 78 | Scala Native | not reported |
 | 79 | Scala Native | not reported |
+| 81 | Scala Native | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2080,3 +2081,42 @@ the release binaries, run from the repository root:
 
     - **Expected**: `in a thread C created`, then `joined`, as our executables print.
     - **Observed**: nothing; the program runs until killed (20 s), with a heap of 2 MB or 64 MB.
+81. **A virtual thread that parks in an object's constructor crashes the program** (Scala Native
+    0.5.13 `module_load.c`, `runtime/package.scala` `initializeModule`).
+    - `module_load.c` keeps the construction in progress in a thread-local list of its OS thread.
+      A virtual thread that parks in the constructor leaves its carrier: another virtual thread
+      there takes the object under construction as its own, and the constructor ends on another
+      carrier, whose list it pops. Our executables pin a virtual thread to its carrier while it
+      constructs an object or waits for one, as the JVM does in class initialization (case 3,
+      #1018).
+    - **Reproduce**: `tests/aot/modulepark/modulepark.scala` (below), `just aot-native-repeat
+      modulepark 5 8M` (`scala-cli --power package --native --native-version 0.5.13`); ours with
+      `just aot-repeat modulepark 30 8M`
+
+      ```scala
+      import java.util.concurrent.atomic.AtomicInteger
+
+      val constructions = new AtomicInteger
+
+      object Slow:
+        val value: Int =
+          constructions.incrementAndGet()
+          Thread.sleep(200)
+          42
+
+      val Readers = 16
+
+      @main def modulepark(): Unit =
+        val values = new Array[Int](Readers + 1)
+        val first = Thread.ofVirtual().start(() => values(0) = Slow.value)
+        Thread.sleep(50)
+        val readers = Array.tabulate(Readers)(i => Thread.ofVirtual().start(() => values(i + 1) = Slow.value))
+        first.join()
+        readers.foreach(_.join())
+        println(s"values ${values.distinct.mkString(" ")}")
+        println(s"constructions ${constructions.get}")
+      ```
+
+    - **Expected**: `values 42`, `constructions 1`, as our executables print.
+    - **Observed** (macOS arm64): 5 of 5 runs end by SIGSEGV (`Unhandled signal 11, si_addr=0x8`)
+      without output.

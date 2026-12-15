@@ -4,7 +4,7 @@
 //! scope, and the hooks with which Scala Native's `externalThreads.c` gives a thread C created
 //! its `Thread`.
 
-use super::{Decls, decls, stubs};
+use super::{Decls, decls, modules, stubs};
 use crate::R;
 use crate::reach::Reach;
 use cranelift_object::ObjectModule;
@@ -19,11 +19,17 @@ const HOOKS: [&str; 2] = ["scalanative_externalThread_adopt", "scalanative_exter
 const RUNTIME_OWNERS: [&str; 2] = ["scala.scalanative.runtime.", "java.lang.ref.ReferenceRegistry$"];
 
 /// Whether extern function `g` runs in a managed scope when C calls it, as Scala Native's
-/// `ExternalThreadEntry.shouldGuard`: all but `HOOKS` and those of `RUNTIME_OWNERS`.
+/// `ExternalThreadEntry.shouldGuard`: all but `HOOKS` and those of `RUNTIME_OWNERS`. Unlike
+/// there, also the hooks with which `module_load.c` constructs a module and waits for it
+/// (`modules::INIT_HOOKS`): a virtual thread in them is pinned to its carrier, whose thread-local
+/// state holds the construction, and its carrier waits for it.
 pub fn guarded(pool: &Pool, g: GlobalId) -> bool {
     let top = pool.top_name(g);
-    let hook =
-        top == THREAD_MODULE && decls::extern_name(pool, g).is_some_and(|n| HOOKS.contains(&n.as_str()));
+    let name = decls::extern_name(pool, g);
+    if name.as_deref().is_some_and(|n| modules::INIT_HOOKS.contains(&n)) {
+        return true;
+    }
+    let hook = top == THREAD_MODULE && name.is_some_and(|n| HOOKS.contains(&n.as_str()));
     !hook && !RUNTIME_OWNERS.iter().any(|owner| top.starts_with(owner))
 }
 
