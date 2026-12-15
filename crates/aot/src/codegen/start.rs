@@ -77,9 +77,10 @@ pub fn define_main(
         decls.func(module, reach, shutdown)?,
         decls.func(module, reach, main)?,
     ];
-    let threads_ready = match decls.polls {
-        true => Some(decls.import(module, THREADS_READY, &[types::I8], Some(types::I32))?),
-        false => None,
+    let threads_ready = if decls.polls {
+        Some(decls.import(module, THREADS_READY, &[types::I8], Some(types::I32))?)
+    } else {
+        None
     };
     let [current, get_handler, execute] = handlers(reach)?;
     let [current, get_handler, execute] = [
@@ -117,6 +118,7 @@ pub fn define_main(
     let rt = call(&mut b, load, &[]).ok_or("module load without result")?;
     let args = call(&mut b, init, &[rt, argc, argv]).ok_or("Runtime.init without result")?;
     if let Some(threads_ready) = threads_ready {
+        // `library = false`, passed as a register that is zero in all its bits.
         let executable = b.ins().iconst(types::I8, 0);
         call(&mut b, threads_ready, &[executable]);
     }

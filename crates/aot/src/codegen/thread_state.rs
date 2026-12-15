@@ -26,19 +26,22 @@ pub fn store(b: &mut FunctionBuilder, word: Value, offset: i32) {
     b.ins().store(MemFlagsData::new(), word, state, offset);
 }
 
-/// Whether a C entry runs its target in a managed scope: on a thread C created or during a
-/// blocking call, the collector waits for the thread while the target runs (`--multithreading`).
+/// Whether a C entry runs its target in a managed scope (`--multithreading`).
 #[derive(Clone, Copy)]
 pub enum Scope {
+    /// Runs the target in the scope of the caller.
     Plain,
+    /// Makes the thread take part in collections while the target runs, also on a thread C
+    /// created or during a blocking call.
     Managed,
 }
 
 /// Defines function `entry`, which C calls: it sets the pinned register to the calling thread's
 /// state, calls `target` of the same signature with its arguments and restores the register
 /// for C. An exception `target` throws stays in the state, for the generated code that called C.
-/// With `Scope::Managed` the call is between `scalanative_enter_managed_automatic` and
-/// `scalanative_leave_managed`, as Scala Native's `Lower` guards an extern function.
+/// With `Scope::Managed` the call is between `scivolo_aot_enter_managed` and
+/// `scivolo_aot_leave_managed` (`c/managed_scope.c`), as Scala Native's `Lower` guards an extern
+/// function.
 pub fn define_c_entry(
     module: &mut ObjectModule,
     decls: &mut Decls,
@@ -51,8 +54,8 @@ pub fn define_c_entry(
     let managed = match scope {
         Scope::Plain => None,
         Scope::Managed => Some((
-            decls.import(module, "scalanative_enter_managed_automatic", &[], Some(ptr))?,
-            decls.import(module, "scalanative_leave_managed", &[ptr], None)?,
+            decls.import(module, "scivolo_aot_enter_managed", &[], Some(ptr))?,
+            decls.import(module, "scivolo_aot_leave_managed", &[ptr], None)?,
         )),
     };
     let sig = module.declarations().get_function_decl(entry).signature.clone();

@@ -15,8 +15,8 @@ typedef struct {
     // `stack_limit` while the stack's reserve is open, and whether it is.
     char *saved_limit;
     int overflowing;
-    // Whether this is the main thread.
-    int main_thread;
+    // Whether this is the main thread, and whether Scala code started it.
+    int main_thread, scala_thread;
     // The thread's alternate stack for signal handlers.
     void *signal_stack;
     // The current `java.lang.Thread` and native thread objects.

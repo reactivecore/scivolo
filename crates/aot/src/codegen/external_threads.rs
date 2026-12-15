@@ -16,8 +16,8 @@ use nir::{GlobalId, Pool};
 const THREAD_MODULE: &str = "java.lang.Thread$";
 /// The C names of the extern functions that adopt and release a thread C created.
 const HOOKS: [&str; 2] = ["scalanative_externalThread_adopt", "scalanative_externalThread_release"];
-/// The owners whose extern functions are runtime hooks: the collector's, the threads' and the
-/// continuations' entries, which run in the scope of their caller.
+/// The owners whose extern functions run in the scope of their caller: the collector's, the
+/// threads' and the continuations' entries.
 const RUNTIME_OWNERS: [&str; 2] = ["scala.scalanative.runtime.", "java.lang.ref.ReferenceRegistry$"];
 
 /// Whether extern function `g` runs in a managed scope when C calls it, as Scala Native's

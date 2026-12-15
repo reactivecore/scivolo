@@ -55,14 +55,18 @@ static void unroot(Rooted *entry) {
 }
 
 // Ends a thread that did not call scalanative_StackOverflowGuards_close, one C created: removes
-// its state from the roots and frees its signal stack. Reads no thread-local variable, which
-// the C library may have freed already.
+// its state from the roots and frees its signal stack. On Linux it also marks the state as not
+// set up, so that Scala code a later destructor calls sets it up again; elsewhere it reads and
+// writes no thread-local variable.
 static void on_thread_exit(void *entry) {
     void *signal_stack = ((Rooted *)entry)->signal_stack;
     unroot(entry);
     stack_t off = {.ss_sp = 0, .ss_size = 0, .ss_flags = SS_DISABLE};
     sigaltstack(&off, 0);
     free(signal_stack);
+#ifdef __linux__
+    scivolo_aot_state.stack_high = 0;
+#endif
 }
 
 // Prepares the runtime for threads, on the main thread before the collector starts.
@@ -97,8 +101,9 @@ void scalanative_setupCurrentThreadInfo(void *stack_bottom, int32_t stack_size, 
         scivolo_GC_switch_stack(scivolo_aot_state.stack_low, scivolo_aot_state.stack_high);
 }
 
-// Stack guards are set up at a thread's first entry (scivolo_aot_thread_enter).
-void scalanative_StackOverflowGuards_setup(int main) {}
+// Marks the calling thread as one Scala code started; its stack guards are set up at its first
+// entry (scivolo_aot_thread_enter).
+void scalanative_StackOverflowGuards_setup(int main) { scivolo_aot_state.scala_thread = 1; }
 void scalanative_StackOverflowGuards_reset(void) {}
 
 // Undoes scivolo_aot_thread_enter when a thread Scala started ends; called once by the thread's

@@ -42,9 +42,10 @@ pub fn translate(
     ctx.func.signature = decls.signature(&reach.world.pool, *ty)?;
     let mut id = decls.func(module, reach, g)?;
     if defn.attrs.iter().any(nir::Attr::is_extern) {
-        let scope = match decls.polls && external_threads::guarded(&reach.world.pool, g) {
-            true => thread_state::Scope::Managed,
-            false => thread_state::Scope::Plain,
+        let scope = if decls.polls && external_threads::guarded(&reach.world.pool, g) {
+            thread_state::Scope::Managed
+        } else {
+            thread_state::Scope::Plain
         };
         id = thread_state::behind_c_entry(module, decls, id, scope)?;
     }
