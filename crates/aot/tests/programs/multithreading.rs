@@ -20,6 +20,8 @@ const ERRNOTHREADS_HEAP: &str = "4M";
 const BLOCKED_HEAP: &str = "4M";
 /// A heap of 4 MB for `virtualthreads`, whose 32 virtual threads keep up to 1.5 MB alive.
 const VIRTUAL_THREADS_HEAP: &str = "4M";
+/// A heap of 64 MB for `vparkmany`'s 10 000 virtual threads, which Scala Native cannot run in 32 MB.
+const MANY_VIRTUAL_THREADS_HEAP: &str = "64M";
 /// Runs of `virtualfault`, whose stack is a new mapping each run.
 const VIRTUAL_FAULT_RUNS: usize = 3;
 const SIGSEGV: i32 = 11;
@@ -227,6 +229,12 @@ fn virtual_threads_resume_on_other_carriers_through_a_thousand_collections() {
     let stderr = check_with_heap("vstress", VIRTUAL_THREADS_HEAP);
     let count = stderr.trim().strip_prefix("collections: ").and_then(|n| n.parse::<u64>().ok());
     assert!(count.is_some_and(|n| n >= 1000), "{stderr}");
+}
+
+/// On Linux their stacks are 20 000 mappings.
+#[test]
+fn ten_thousand_virtual_threads_park_at_once() {
+    check_with_heap("vparkmany", MANY_VIRTUAL_THREADS_HEAP);
 }
 
 /// Fails unless a virtual thread is pinned while it constructs an object or waits for its
