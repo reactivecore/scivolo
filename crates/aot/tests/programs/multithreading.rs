@@ -1,6 +1,6 @@
 //! Executables built with `--multithreading`.
 
-use crate::{build_sources_with, check_expanded_in, output, timeout};
+use crate::{build_and_run, build_sources_with, check, check_expanded_in, output, program, timeout};
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -145,6 +145,24 @@ fn an_exception_out_of_a_thread_c_created_ends_the_process() {
         stderr.starts_with("ScalaNative Fatal Error: Unhandled exception escaping native callback"),
         "{stderr}"
     );
+}
+
+#[test]
+fn threads_wait_for_the_construction_of_an_object_and_see_its_failure() {
+    check_small_heap("moduleinit");
+}
+
+/// A waiter of an object another thread constructs is `WAITING` and keeps its interrupt status.
+#[test]
+fn a_thread_waiting_for_an_object_is_waiting() {
+    let bin = Path::new(env!("CARGO_TARGET_TMPDIR")).join("aot-main-options").join("modulewait");
+    let cp = program("modulewait").to_string_lossy().into_owned();
+    assert_eq!(build_and_run(&["--cp", &cp, FLAG, "modulewait"], &bin, &[]), check("modulewait"));
+}
+
+#[test]
+fn volatile_accesses_are_sequentially_consistent() {
+    check_small_heap("volatile");
 }
 
 /// A fault or a SIGSEGV the handler does not own ends the process with its signal.

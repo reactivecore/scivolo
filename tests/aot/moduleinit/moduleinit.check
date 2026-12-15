@@ -1,0 +1,4 @@
+42 42 42 42
+first: java.lang.IllegalStateException: boom
+second: java.lang.NoClassDefFoundError: Could not initialize class Failing$, caused by java.lang.ExceptionInInitializerError
+later: java.lang.NoClassDefFoundError: Could not initialize class Failing$, caused by java.lang.ExceptionInInitializerError
