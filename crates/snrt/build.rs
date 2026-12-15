@@ -94,6 +94,11 @@ const GC_CONFIG: [&str; 6] = [
 /// threads stop for the collector where they poll, not by a trap.
 const MULTITHREADING: &str = "-DSCALANATIVE_MULTITHREADING_ENABLED";
 
+/// The sources under `native/` only the multithreaded archive has: the entry of threads C
+/// created into Scala code, which calls Scala functions only executables define.
+const MULTITHREADING_ONLY: [&str; 2] =
+    ["nativelib/scala-native/externalThreads.c", "nativelib/scala-native/gc/immix_commix/ExternalThreads.c"];
+
 /// Archives `objs` at `archive`.
 fn archive(objs: &[PathBuf], archive: &Path) {
     let _ = std::fs::remove_file(archive);
@@ -108,11 +113,13 @@ fn main() {
     sources(&native, &mut files);
     files.sort();
     let cc = std::env::var("CC").unwrap_or_else(|_| "clang".into());
-    let build = |dir: &str, options: &[&str]| {
-        Build { cc: &cc, native: &native, obj_dir: out_dir.join(dir), options }.objects(&files)
+    let build = |dir: &str, options: &[&str], files: &[PathBuf]| {
+        Build { cc: &cc, native: &native, obj_dir: out_dir.join(dir), options }.objects(files)
     };
+    let single_threaded: Vec<PathBuf> =
+        files.iter().filter(|f| !MULTITHREADING_ONLY.iter().any(|m| f.ends_with(m))).cloned().collect();
 
-    let objs = build("obj", &[]);
+    let objs = build("obj", &[], &single_threaded);
     let lib = out_dir.join(if cfg!(target_os = "macos") { "libsnrt.dylib" } else { "libsnrt.so" });
     let mut cmd = Command::new(&cc);
     cmd.args(["-shared"]).args(&objs).arg("-lz").arg("-o").arg(&lib);
@@ -125,7 +132,7 @@ fn main() {
 
     let (single, multi) = (out_dir.join("libsnrt.a"), out_dir.join("libsnrt-mt.a"));
     archive(&objs, &single);
-    archive(&build("obj-mt", &[MULTITHREADING]), &multi);
+    archive(&build("obj-mt", &[MULTITHREADING], &files), &multi);
 
     println!("cargo:rerun-if-changed={}", native.display());
     println!("cargo:rustc-env=SNRT_PATH={}", lib.display());
