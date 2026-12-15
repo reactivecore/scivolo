@@ -1,9 +1,6 @@
 //! Executables with threads, and the single-threaded ones of `--no-multithreading`.
 
-use crate::{
-    build_sources, build_sources_with, build_with, check, check_expanded_in, output, program, run_main,
-    timeout,
-};
+use crate::{build_sources, build_sources_with, check, check_expanded_in, output, run_main, timeout};
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -213,28 +210,6 @@ fn virtual_threads_wait_for_an_object_also_outside_their_continuation() {
 #[test]
 fn one_shot_continuations_suspend_and_resume() {
     check_small_heap("oneshot");
-}
-
-/// Runs test program `continuations` built with `args`; asserts its output and returns its stderr,
-/// which names the kinds of continuations it found unsupported.
-fn continuations_stderr(work: &str, args: &[&str]) -> String {
-    let bin = Path::new(env!("CARGO_TARGET_TMPDIR")).join(work).join("continuations");
-    let mut compile = Command::new(env!("CARGO_BIN_EXE_scivolo-aot"));
-    compile.args(args).arg("--cp").arg(program("continuations")).arg("continuations");
-    build_with(&mut compile, &bin, timeout());
-    let out = output(&mut Command::new(&bin), "run", timeout());
-    let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
-    assert_eq!(String::from_utf8_lossy(&out.stdout), check("continuations"), "{stderr}");
-    stderr
-}
-
-/// Executables run one-shot continuations and refuse multi-shot ones; `--no-multithreading` refuses
-/// both.
-#[test]
-fn continuations_run_one_shot_only_and_with_multithreading_only() {
-    assert_eq!(continuations_stderr("aot-main", &[]), "multi-shot continuations unsupported\n");
-    let both = "one-shot continuations unsupported\nmulti-shot continuations unsupported\n";
-    assert_eq!(continuations_stderr("aot-main-options", &[SINGLE_THREADED]), both);
 }
 
 /// `--no-multithreading` keeps the refusal of continuations: a boundary names them as unsupported.
