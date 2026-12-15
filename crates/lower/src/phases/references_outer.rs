@@ -4,11 +4,11 @@
 //! a class enclosing it that is not a static owner.
 
 use super::explicit_outer::terms;
-use super::local_free::{enclosing_class, is_term, within};
+use super::local_free::{is_term, within};
 use super::walk::is_type_tree;
 use crate::Lower;
 use crate::symbols::{has, is_static};
-use tasty::tags::{INLINE, LAZY};
+use tasty::tags::{INLINE, LAZY, STATIC};
 use tasty::{Kind, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -89,6 +89,22 @@ fn contains_outer_refs(l: &mut Lower, class: SymbolId, t: TNodeId) -> bool {
 /// Whether `fun` is `isInstanceOf` or `$isInstanceOf$`.
 fn is_type_test(l: &Lower, fun: TNodeId) -> bool {
     l.tpd.sym(fun).is_some_and(|s| s == l.defs.is_instance_of || s == l.defs.type_test)
+}
+
+/// Determines the class `s` is in, past the class of a static method `s` is in, as of the method
+/// of a superclass argument of a top-level class (dotty's `enclosingClass`).
+fn enclosing_class(l: &Lower, mut s: SymbolId) -> SymbolId {
+    let mut skip = false;
+    loop {
+        if is_term(l, s) {
+            skip |= has(l.u, s, STATIC);
+        } else if skip {
+            skip = false;
+        } else {
+            return s;
+        }
+        s = l.u.symbol(s).owner.expect("a class's or term's owner");
+    }
 }
 
 /// Whether `s` is a class properly enclosing `class` that is not a static owner.

@@ -923,4 +923,14 @@ pub const PROGRAMS: &[Program] = &[
         "a dependent function's result without its parameters keeps none of those of methods in it",
     ),
     program("selfaliaspatterns", "Test", "a pattern of the self alias matches only the object itself"),
+    program(
+        "superarglocaldefs",
+        "superarglocaldefs",
+        "a class in a by-name super call argument calls a local method without an outer instance",
+    ),
+    program(
+        "unitvalueclassfields",
+        "unitvalueclassfields",
+        "fields of a generic value class of `Unit` hold no value and read `BoxedUnit.UNIT`",
+    ),
 ];
