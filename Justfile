@@ -216,6 +216,33 @@ aot-bench-build label *flags: (_build "aot fetch")
 aot-bench runs +labels:
     python3 scripts/aot_bench.py time {{ runs }} {{ labels }}
 
+# Run the executable `name` that `aot-bench-build` built for `label`, `runs` times.
+[group('bench')]
+aot-bench-run label name runs="1":
+    #!/usr/bin/env bash
+    for i in $(seq {{ runs }}); do {{ limited }} tmp/aot-bench/{{ label }}/{{ name }} > /dev/null; done
+
+# Disassemble the functions of executable `exe` whose symbol matches regular expression `symbol`
+# into tmp/disasm/<symbol>.s (macOS).
+[group('bench'), doc("Disassemble the functions of an executable whose symbol matches a regex")]
+aot-disasm exe symbol:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p tmp/disasm
+    out="tmp/disasm/$(echo '{{ symbol }}' | tr -c 'A-Za-z0-9_\n' _).s"
+    syms=$(nm -j {{ quote(exe) }} | grep -E {{ quote(symbol) }} | head -n 50 | paste -sd, -)
+    objdump --no-show-raw-insn --disassemble-symbols="$syms" {{ quote(exe) }} > "$out"
+    echo "$out"
+
+# The size of each section of executable `exe`, and its largest symbols by the distance to the next
+# (macOS).
+[group('bench'), doc("Section sizes and largest symbols of an executable")]
+aot-sizes exe:
+    #!/usr/bin/env bash
+    set -eu
+    size -m {{ quote(exe) }} | grep -E 'Section|Segment' | grep -v ': 0'
+    nm -n --defined-only {{ quote(exe) }} | perl -lane '$a = hex($F[0]); print $a - $pa, " $p" if defined $p; ($p, $pa) = ($F[2], $a)' | sort -rn | head -n 25
+
 # Start the REPL in the release build; `--dep COORDINATE` adds a library fetched by scivolo-fetch.
 [group('run')]
 [no-cd]
