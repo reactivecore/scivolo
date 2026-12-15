@@ -138,7 +138,7 @@ fn many_detached_threads_c_created_call_scala() {
 /// An exception that leaves the Scala code a thread C created runs ends the process.
 #[test]
 fn an_exception_out_of_a_thread_c_created_ends_the_process() {
-    let (out, _) = run_small_heap("foreignuncaught", &[]);
+    let (out, _) = run_with_heap("foreignuncaught", &[], SMALL_HEAP);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.signal(), Some(SIGABRT), "{}: {stderr}", out.status);
     assert!(
