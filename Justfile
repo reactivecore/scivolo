@@ -117,7 +117,8 @@ aot-src dir main *args: (_build "aot fetch")
 
 # Build the sources of tests/aot/<name> as a native executable with the options `flags` and run it
 # `runs` times with a heap of `heap` bytes (e.g. `4M`), each run against its `.check` file and
-# stopped after 20 s; prints the failed runs and their count, and the last run's stderr.
+# stopped after 20 s; prints the failed runs and their count, the time taken, the slowest run and
+# the last run's stderr.
 [group('aot'), doc("Run a program of tests/aot many times against its `.check`")]
 aot-repeat name runs heap *flags: (_build "aot fetch")
     #!/usr/bin/env bash
@@ -125,10 +126,12 @@ aot-repeat name runs heap *flags: (_build "aot fetch")
     bin=tmp/aot/repeat/{{ name }}
     {{ limited }} target/release/scivolo-aot {{ flags }} -o "$bin" --main {{ name }} tests/aot/{{ name }} || exit 1
     export GC_INITIAL_HEAP_SIZE={{ heap }} GC_MAXIMUM_HEAP_SIZE={{ heap }}
-    failed=0
+    failed=0; slowest=0; start=$SECONDS
     for i in $(seq {{ runs }}); do
+      began=$SECONDS
       {{ limited }} "$bin" > "$bin.out" 2> "$bin.err"
       status=$?
+      took=$((SECONDS - began)); [ $took -gt $slowest ] && slowest=$took
       if [ $status -ne 0 ] || ! diff -q "$bin.out" tests/aot/{{ name }}/{{ name }}.check > /dev/null; then
         failed=$((failed + 1))
         echo "run $i: exit $status"
@@ -136,7 +139,28 @@ aot-repeat name runs heap *flags: (_build "aot fetch")
       fi
     done
     head -n 3 "$bin.err"
-    echo "{{ name }}: $failed of {{ runs }} runs failed"
+    echo "{{ name }}: $failed of {{ runs }} runs failed; $((SECONDS - start)) s, slowest run $slowest s"
+
+# List the processes whose executable is named `name`: elapsed and CPU time, state, and pending
+# and blocked signals.
+[group('aot'), doc("List the processes of an executable name with their elapsed time and signals")]
+procs name:
+    #!/usr/bin/env bash
+    pids=$(pgrep -x {{ quote(name) }} | paste -sd, -)
+    if [ -z "$pids" ]; then echo "none"; exit 0; fi
+    ps -o pid,etime,time,stat,pending,blocked,command -p "$pids" || true
+
+# Print the call graph of every thread of the processes whose executable is named `name`
+# (macOS `sample`, one second each) into tmp/stacks/<name>.<pid>.txt and print each path.
+[group('aot'), doc("Sample the thread stacks of the processes of an executable name")]
+proc-stacks name:
+    #!/usr/bin/env bash
+    mkdir -p tmp/stacks
+    for pid in $(pgrep -x {{ quote(name) }}); do
+      ps -o pid,etime,stat,command -p "$pid"
+      sample "$pid" 1 -file "tmp/stacks/{{ name }}.$pid.txt" > /dev/null 2>&1
+      echo "tmp/stacks/{{ name }}.$pid.txt"
+    done
 
 # Build the sources of tests/aot/<name> with Scala Native into tmp/aot/native/<name> and run it with
 # `args` and a heap of `heap` bytes, to compare its output with ours.
