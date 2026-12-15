@@ -62,8 +62,11 @@ impl Build<'_> {
     }
 
     fn compile(&self, file: &Path, obj: &Path) -> std::process::Child {
-        Command::new(self.cc)
-            .args(["-std=gnu11", "-O2", "-fPIC", "-w", "-c"])
+        let mut cmd = Command::new(self.cc);
+        if file.extension().is_some_and(|e| e == "c") {
+            cmd.arg("-std=gnu11");
+        }
+        cmd.args(["-O2", "-fPIC", "-w", "-c"])
             .args(["-DSCALANATIVE_COMPILE_ALWAYS", "-D__SCALANATIVE_JAVALIB_Z", "-DSCALANATIVE_GC_IMMIX"])
             .args(GC_CONFIG)
             .args(self.options)
@@ -94,13 +97,19 @@ const GC_CONFIG: [&str; 6] = [
 /// threads stop for the collector where they poll, not by a trap.
 const MULTITHREADING: &str = "-DSCALANATIVE_MULTITHREADING_ENABLED";
 
-/// The sources under `native/` only the multithreaded archive has: the entry of threads C
-/// created into Scala code, and the module initialization of several threads.
-const MULTITHREADING_ONLY: [&str; 3] = [
+/// The C sources under `native/` only the multithreaded archive has: the entry of threads C
+/// created into Scala code, the module initialization of several threads, and one-shot
+/// continuations.
+const MULTITHREADING_ONLY: [&str; 4] = [
+    "nativelib/scala-native/delimcc_oneshot.c",
     "nativelib/scala-native/externalThreads.c",
     "nativelib/scala-native/gc/immix_commix/ExternalThreads.c",
     "nativelib/scala-native/module_load.c",
 ];
+
+/// The assembly sources under `native/` of the multithreaded archive: the entry of a new
+/// continuation stack.
+const MULTITHREADING_ASSEMBLY: [&str; 1] = ["nativelib/scala-native/delimcc/switch.S"];
 
 /// Archives `objs` at `archive`.
 fn archive(objs: &[PathBuf], archive: &Path) {
@@ -135,6 +144,7 @@ fn main() {
 
     let (single, multi) = (out_dir.join("libsnrt.a"), out_dir.join("libsnrt-mt.a"));
     archive(&objs, &single);
+    files.extend(MULTITHREADING_ASSEMBLY.iter().map(|f| native.join(f)));
     archive(&build("obj-mt", &[MULTITHREADING], &files), &multi);
 
     println!("cargo:rerun-if-changed={}", native.display());

@@ -450,6 +450,12 @@ lib-baseline module:
 native-stale:
     python3 scripts/native-stale.py
 
+# Copy files `paths` (under scala-native/) of Scala Native's `module` jar unchanged into
+# native/<module>/scala-native/.
+[group('native library')]
+native-vendor module +paths:
+    unzip -o -q ref/libs/{{ module }}_native0.5_3-{{ NATIVE }}.jar {{ prepend("scala-native/", paths) }} -d native/{{ module }}
+
 # List the `pub fn`s of 30+ lines with at most one doc line and their total (`--per-crate`: one
 # total per crate), tests left out.
 [group('source'), doc("List the long `pub fn`s with at most one doc line")]

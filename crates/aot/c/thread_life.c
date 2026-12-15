@@ -106,6 +106,10 @@ void scalanative_setupCurrentThreadInfo(void *stack_bottom, int32_t stack_size, 
 void scalanative_StackOverflowGuards_setup(int main) { scivolo_aot_state.scala_thread = 1; }
 void scalanative_StackOverflowGuards_reset(void) {}
 
+// The overflows Scala Native's fault handler records for Scala code to throw
+// (stackOverflowGuards.h); compiled code checks its stack itself, so it stays 0.
+_Atomic int32_t scalanative_StackOverflowGuards_pendingCount;
+
 // Undoes scivolo_aot_thread_enter when a thread Scala started ends; called once by the thread's
 // Scala code and again by the collector's thread end.
 void scalanative_StackOverflowGuards_close(void) {
