@@ -60,11 +60,24 @@ pub fn export_extern(
     owner: &str,
     name: &str,
 ) -> R<()> {
+    export_extern_as(module, reach, decls, owner, name, name)
+}
+
+/// Reaches the extern function C name `name` of module `owner` and exports a function named
+/// `exported` that calls it.
+pub fn export_extern_as(
+    module: &mut ObjectModule,
+    reach: &mut Reach,
+    decls: &mut Decls,
+    owner: &str,
+    name: &str,
+    exported: &str,
+) -> R<()> {
     let owner = reach.world.top(owner);
     let g = reach.world.member(owner, &format!("C{}{name}", name.len()));
     let target = decls.func(module, reach, g)?;
     let sig = module.declarations().get_function_decl(target).signature.clone();
-    let id = module.declare_function(name, Linkage::Export, &sig).map_err(|e| e.to_string())?;
+    let id = module.declare_function(exported, Linkage::Export, &sig).map_err(|e| e.to_string())?;
     define_function(module, id, sig, |b, module, args| {
         let target = module.declare_func_in_func(target, b.func);
         let call = b.ins().call(target, args);

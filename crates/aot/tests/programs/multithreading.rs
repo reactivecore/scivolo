@@ -24,6 +24,8 @@ const VIRTUAL_THREADS_HEAP: &str = "4M";
 const MANY_VIRTUAL_THREADS_HEAP: &str = "64M";
 /// Runs of `virtualfault`, whose stack is a new mapping each run.
 const VIRTUAL_FAULT_RUNS: usize = 3;
+/// Runs of `vmodulerace`, each about 0.5 s.
+const MODULE_RACE_RUNS: usize = 10;
 const SIGSEGV: i32 = 11;
 pub const SIGABRT: i32 = 6;
 #[cfg(target_os = "macos")]
@@ -251,6 +253,22 @@ fn virtual_threads_wait_for_an_object_whose_constructor_parks() {
 #[test]
 fn virtual_threads_wait_for_an_object_also_outside_their_continuation() {
     check_small_heap("vmodulewait");
+}
+
+/// Fails unless a virtual thread waits for an object's construction outside Scala Native's
+/// `Object.wait`, which shows it `WAITING`.
+#[test]
+fn virtual_threads_wait_for_objects_runnable_and_see_failures() {
+    check_small_heap("vmodulespin");
+}
+
+/// Without the wait outside `Object.wait`, about 1 of 300 runs hangs or overflows its stack
+/// waiting for the runtime's own objects (#1043).
+#[test]
+fn many_virtual_threads_wait_for_an_object_while_the_runtime_constructs_its_own() {
+    for _ in 0..MODULE_RACE_RUNS {
+        check_with_heap("vmodulerace", VIRTUAL_THREADS_HEAP);
+    }
 }
 
 /// The program ends with `main`, or with `System.exit`'s code, while virtual threads park, sleep,
