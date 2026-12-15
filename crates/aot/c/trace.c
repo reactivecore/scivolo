@@ -14,13 +14,14 @@ typedef struct {
 
 // Names are offsets into `scivolo_aot_names`.
 typedef struct {
-    const char *code;
     int64_t size, class_name, method;
     int64_t first, count;
     int64_t builds_throwable;
 } Frame;
 
 extern const Frame scivolo_aot_frames[];
+// The code of each frame of `scivolo_aot_frames`, at the same index.
+extern const char *const scivolo_aot_frame_code[];
 // The lines of all methods; a method's are `count` from `first`.
 extern const Line scivolo_aot_lines[];
 // Each name's length in two UTF-16 units, then its units.
@@ -39,13 +40,15 @@ void *scalanative_GC_alloc_array(void *info, uint64_t length, uint64_t stride);
 #define MAX_FRAMES 1025
 #define SKIPPABLE 32
 
-static const Frame **by_address = 0;
+// The indices of the frames, by the address of their code.
+static uint32_t *by_address = 0;
 static uint64_t generation = 0;
 static const char *ips[MAX_FRAMES + SKIPPABLE];
 static int64_t ip_count = 0;
 
 static int by_start(const void *a, const void *b) {
-    const char *x = (*(const Frame *const *)a)->code, *y = (*(const Frame *const *)b)->code;
+    const char *x = scivolo_aot_frame_code[*(const uint32_t *)a];
+    const char *y = scivolo_aot_frame_code[*(const uint32_t *)b];
     return x < y ? -1 : x > y;
 }
 
@@ -53,23 +56,23 @@ static int by_start(const void *a, const void *b) {
 static const Frame *frame_at(const char *pc) {
     int64_t n = scivolo_aot_frames_count;
     if (by_address == 0) {
-        by_address = malloc(sizeof(Frame *) * (n > 0 ? n : 1));
+        by_address = malloc(sizeof(uint32_t) * (n > 0 ? n : 1));
         for (int64_t i = 0; i < n; i++)
-            by_address[i] = &scivolo_aot_frames[i];
-        qsort(by_address, n, sizeof(Frame *), by_start);
+            by_address[i] = (uint32_t)i;
+        qsort(by_address, n, sizeof(uint32_t), by_start);
     }
     int64_t lo = 0, hi = n;
     while (lo < hi) {
         int64_t mid = lo + (hi - lo) / 2;
-        if (by_address[mid]->code <= pc)
+        if (scivolo_aot_frame_code[by_address[mid]] <= pc)
             lo = mid + 1;
         else
             hi = mid;
     }
     if (lo == 0)
         return 0;
-    const Frame *f = by_address[lo - 1];
-    return pc < f->code + f->size ? f : 0;
+    uint32_t i = by_address[lo - 1];
+    return pc < scivolo_aot_frame_code[i] + scivolo_aot_frames[i].size ? &scivolo_aot_frames[i] : 0;
 }
 
 int64_t scalanative_unwind_sizeof_context(void) { return 16; }
@@ -152,7 +155,7 @@ void scivolo_aot_frame_info(const char *ip, void **out) {
     out[1] = name(f ? f->method : unknown);
     if (f == 0)
         return;
-    uint32_t at = (uint32_t)(ip - 1 - f->code);
+    uint32_t at = (uint32_t)(ip - 1 - scivolo_aot_frame_code[f - scivolo_aot_frames]);
     const Line *lines = &scivolo_aot_lines[f->first];
     for (int64_t i = 0; i < f->count; i++)
         if (lines[i].start <= at && at < lines[i].end) {
