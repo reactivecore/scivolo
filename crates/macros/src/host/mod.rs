@@ -91,6 +91,8 @@ pub struct Host {
     pub package_refs: std::collections::HashSet<TNodeId>,
     /// The spans of the type trees of the type arguments and type quotes, by number.
     pub type_spans: std::collections::HashMap<u32, Span>,
+    /// The last lambda type numbered of each binder, which its parameter references refer to.
+    pub lambdas: std::collections::HashMap<tasty::Binder, TypeId>,
 }
 
 impl Host {
@@ -128,6 +130,7 @@ impl Host {
             package_types: Default::default(),
             package_refs: Default::default(),
             type_spans: Default::default(),
+            lambdas: Default::default(),
         }
     }
 

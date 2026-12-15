@@ -10,7 +10,7 @@ use super::method_type::method_type;
 use super::signature_polymorphic::is_signature_polymorphic;
 use super::signatures::{Sig, Var, bounded_by_object, bounds, cooked};
 use super::{annotation, inner, nullness, visibility};
-use crate::tags::{ABSTRACT, FINAL, LOCAL, MUTABLE, OBJECT, PRIVATE, SEALED, STATIC, TRAIT};
+use crate::tags::{ABSTRACT, ENUM, FINAL, LOCAL, MUTABLE, OBJECT, PRIVATE, SEALED, STATIC, TRAIT};
 use crate::types::Type;
 use classfile::*;
 use names::nme;
@@ -43,6 +43,7 @@ pub fn enter(
     flags.extend((!interface && (enum_sealed || access & ACC_ABSTRACT != 0)).then_some(ABSTRACT));
     flags.extend((access & ACC_FINAL != 0).then_some(FINAL));
     flags.extend(sealed.then_some(SEALED));
+    flags.extend((access & ACC_ENUM != 0).then_some(ENUM));
     let visible = visibility::modifiers(access);
     flags.extend(visible);
     let class = synthetic(u, pkg, simple, Kind::Class, &flags);

@@ -4,13 +4,14 @@
 use super::Host;
 use crate::reflect::Fallible;
 use syntax::ast::Span;
-use tasty::TypeId;
+use tasty::{Type, TypeId};
 use typer::Refusal;
 
 impl Host {
     /// Numbers type `t`, with the number it already has if it has one.
     pub fn add_type(&mut self, t: TypeId) -> u32 {
         if let Some(&n) = self.numbers.get(&t) {
+            self.note_lambda(t);
             return n;
         }
         let n = self.push_type(t);
@@ -65,7 +66,18 @@ impl Host {
     }
 
     fn push_type(&mut self, t: TypeId) -> u32 {
+        self.note_lambda(t);
         self.types.push(t);
         self.types.len() as u32 - 1
+    }
+
+    /// Records `t` as the lambda type of its binder if it is a method, polymorphic or type lambda
+    /// type.
+    fn note_lambda(&mut self, t: TypeId) {
+        if let Type::Method { binder, .. } | Type::Poly { binder, .. } | Type::Lambda { binder, .. } =
+            *self.u.ty(t)
+        {
+            self.lambdas.insert(binder, t);
+        }
     }
 }

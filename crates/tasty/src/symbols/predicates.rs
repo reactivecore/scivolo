@@ -18,6 +18,19 @@ impl Universe {
         self.symbol(s).kind == Kind::Class
     }
 
+    /// Whether `c` is a JDK enum class javalib's TASTy defines, which extends `java.lang.Enum`
+    /// directly, as the class file of its Java enum with `ACC_ENUM` does (dotty's `JavaEnum`).
+    pub fn is_jdk_tasty_enum(&mut self, c: SymbolId) -> bool {
+        if !self.is_class(c) || self.symbol(c).tree.is_none() {
+            return false;
+        }
+        if self.class_origin(c) != Some(super::ClassOrigin::Jdk) {
+            return false;
+        }
+        let parents = self.parents(c);
+        parents.into_iter().any(|p| self.is_class_named(p, super::defn::JAVA_ENUM))
+    }
+
     pub fn is_module_class(&self, s: SymbolId) -> bool {
         self.is_class(s) && self.symbol(s).flags.has(OBJECT)
     }

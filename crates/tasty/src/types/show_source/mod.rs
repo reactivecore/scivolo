@@ -27,7 +27,19 @@ impl Universe {
     /// Type `t` as `Printer.TypeReprCode` shows it, `Printer.TypeReprShortCode` unless `full`,
     /// highlighted as `SyntaxHighlight.ANSI` does if `ansi`.
     pub fn show_source(&mut self, t: TypeId, full: bool, ansi: bool) -> Result<String, &'static str> {
-        let mut p = SourcePrinter { u: self, binders: Vec::new(), out: String::new(), indent: 0, full, ansi };
+        self.show_source_within(t, full, ansi, Vec::new())
+    }
+
+    /// Shows `t` as `show_source` does, its references to the parameters of the binders `outer`
+    /// by their names.
+    pub fn show_source_within(
+        &mut self,
+        t: TypeId,
+        full: bool,
+        ansi: bool,
+        outer: Vec<(Binder, Vec<NameId>)>,
+    ) -> Result<String, &'static str> {
+        let mut p = SourcePrinter { u: self, binders: outer, out: String::new(), indent: 0, full, ansi };
         p.print(t)?;
         Ok(p.out)
     }

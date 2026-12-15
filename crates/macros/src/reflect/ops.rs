@@ -55,6 +55,7 @@ ops! {
     "typeKind" => type_kind(t: TyShape) -> i32;
     "typeParts" => type_parts(t: TyShape) -> Fallible<Vec<TypeId>>;
     "paramNum" => param_num(t: TyShape) -> Fallible<i32>;
+    "paramBinder" => param_binder(t: TyShape) -> Fallible<TypeId>;
     "typeOfParts" => type_of_parts(kind: Num, parts: Rest<Ty>, name: Name) -> Fallible<TypeId>;
     "lambdaParts" => lambda_parts(t: TyShape) -> Answer;
     "paramVariances" => param_variances(t: TyShape) -> Fallible<Vec<i32>>;
