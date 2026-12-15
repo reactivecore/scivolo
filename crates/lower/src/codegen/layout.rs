@@ -104,21 +104,14 @@ impl Gen<'_, '_> {
                 }
                 Tree::Block { stats, expr } if stats.is_empty() => expr,
                 Tree::Typed { expr, .. } => expr,
-                Tree::Apply { fun, args }
-                    if let &[arg] = self.l.tpd.items(args)
-                        && self.is_size_conversion(fun) =>
-                {
+                Tree::Apply { fun, args } if let &[arg] = self.l.tpd.items(args) => {
+                    if let Some(n) = self.unsigned_literal_size(fun, arg) {
+                        return Ok(self.val(Val::Size(n)));
+                    }
+                    if !self.is_size_conversion(fun) {
+                        break;
+                    }
                     arg
-                }
-                Tree::Apply { fun, args }
-                    if let &[arg] = self.l.tpd.items(args)
-                        && let Tree::Literal { value: Constant::Int(n @ 0..) } =
-                            self.l.tpd.tree(arg).clone()
-                        && self
-                            .method_of(fun)
-                            .is_some_and(|(o, m)| o == INTRINSICS && m == INT_TO_SIZE_UNSIGNED) =>
-                {
-                    return Ok(self.val(Val::Size(n as u64)));
                 }
                 _ => break,
             }
@@ -159,6 +152,16 @@ impl Gen<'_, '_> {
         let Some(s) = self.l.tpd.sym(self.l.tpd.meth_part(fun)) else { return false };
         let result = self.result_type(s);
         matches!(self.pool.ty(result).clone(), Type::Ref { name, .. } if self.pool.top_name(name) == USIZE)
+    }
+
+    /// Determines the size of `castIntToRawSizeUnsigned` (`fun`) of `arg` if `arg` is a literal
+    /// that is not negative.
+    fn unsigned_literal_size(&mut self, fun: TNodeId, arg: TNodeId) -> Option<u64> {
+        let Tree::Literal { value: Constant::Int(n @ 0..) } = self.l.tpd.tree(arg).clone() else {
+            return None;
+        };
+        let (owner, name) = self.method_of(fun)?;
+        (owner == INTRINSICS && name == INT_TO_SIZE_UNSIGNED).then_some(n as u64)
     }
 
     /// Names the owner and the name of the method the function `fun` calls.

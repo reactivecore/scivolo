@@ -1965,8 +1965,9 @@ the release binaries, run from the repository root:
       2^31 or more, also through `unsignedOf` or `castIntToRawSizeUnsigned`, a size near 2^64. It
       also drops `castRawSizeToInt`, so a size of 2^32 + 1024 is not truncated to 1024.
     - Fixed by scala-native/scala-native#5709 (not released), which ours follows: it widens every
-      unsigned number with zeros and keeps `castRawSizeToInt` (case 3, #1013, #1033,
-      `tests/aot/stackallocsizes`, `crates/lower/tests/stackalloc_sizes.rs`).
+      unsigned number with zeros and keeps `castRawSizeToInt` and `castIntToRawSizeUnsigned`, so
+      every `UInt` size and every non-literal `Int` size of `stackalloc` gets `zsizecast` (case 3,
+      #1013, #1033, `tests/aot/stackallocsizes`, `crates/lower/tests/stackalloc_sizes.rs`).
     - **Reproduce**: `scala-cli run --server=false --native --native-version 0.5.13 -S 3.9.0 bug.scala`
 
       ```scala
