@@ -91,6 +91,12 @@ pub struct Host {
     pub package_refs: std::collections::HashSet<TNodeId>,
     /// The spans of the type trees of the type arguments and type quotes, by number.
     pub type_spans: std::collections::HashMap<u32, Span>,
+    /// The lambda type numbered of each binder, which its parameter references refer to.
+    pub lambdas: std::collections::HashMap<tasty::Binder, TypeId>,
+    /// The lambda types numbered with a binder of their own, by the types they were made from.
+    pub rebound: std::collections::HashMap<TypeId, TypeId>,
+    /// The binder each binder made for a lambda type numbered with a binder of its own replaces.
+    pub binder_origins: std::collections::HashMap<tasty::Binder, tasty::Binder>,
 }
 
 impl Host {
@@ -128,6 +134,9 @@ impl Host {
             package_types: Default::default(),
             package_refs: Default::default(),
             type_spans: Default::default(),
+            lambdas: Default::default(),
+            rebound: Default::default(),
+            binder_origins: Default::default(),
         }
     }
 

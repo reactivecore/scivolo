@@ -95,6 +95,7 @@ mod enum_case_refs;
 mod enum_cases;
 mod enum_refs;
 mod equality;
+mod equality_lift;
 mod erased_function_types;
 pub(crate) mod errors;
 mod escaping;

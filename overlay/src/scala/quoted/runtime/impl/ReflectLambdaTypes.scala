@@ -104,7 +104,7 @@ trait ReflectLambdaTypes extends reflectModule { self: reflect.type =>
 
   abstract class ParamRefMethodsImpl extends ParamRefMethods {
     extension (self: ParamRef) {
-      def binder: TypeRepr = throw new Unsupported("ParamRef.binder")
+      def binder: TypeRepr = QuoteHost.tpe(ReflectOps.one("paramBinder", ReflectOps.id(self))).asInstanceOf[TypeRepr]
       def paramNum: Int = ReflectOps.one("paramNum", ReflectOps.id(self))
     }
   }

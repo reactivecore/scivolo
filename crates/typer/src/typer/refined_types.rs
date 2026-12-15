@@ -134,7 +134,7 @@ impl Typer<'_> {
     /// a library's refined types: `MirroredElemTypes` of a `Mirror.Of[T]`); `None` otherwise.
     pub fn refined_select(&mut self, id: NodeId, qual: TNodeId, pre: TypeId, name: TName) -> Option<TNodeId> {
         let stable = match *self.u.ty(pre) {
-            Type::Sym(_, s) => !self.u.is_type_symbol(s),
+            Type::Sym(_, s) => !self.u.is_type_symbol(s) || name.is_type && self.u.alias_of(s).is_some(),
             Type::This(_) | Type::TermRef(..) => true,
             Type::Refined(..) | Type::Rec(..) => {
                 name.is_type && matches!(self.tpd.tree(qual), T::RefinedTypeTree { .. })

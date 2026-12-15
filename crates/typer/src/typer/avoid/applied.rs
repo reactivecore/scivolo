@@ -9,8 +9,8 @@ use crate::typer::approx::{self, Approx};
 use tasty::{TypeId, Universe};
 
 impl Avoid<'_> {
-    /// Approximates application `tpe` of `tycon` to `args`: an alias that cannot take a wildcard
-    /// for an approximated argument by its right-hand side, as `Lam[x.H]` of
+    /// Approximates application `tpe` of `tycon` to `args`: at a positive variance, an alias that
+    /// cannot take a wildcard for an approximated argument by its right-hand side, as `Lam[x.H]` of
     /// `type Lam[X] = Cell[List[X]]` by `Cell[? <: List[Any]]`, where dotty gives the unsound
     /// `Cell[List[?]]` (docs/upstream-bugs.md, 67).
     pub fn applied(
@@ -28,7 +28,7 @@ impl Avoid<'_> {
             mapped.push(self.at(t, arg, av)?);
         }
 
-        if mapped.iter().any(|a| a.is_range()) {
+        if v > 0 && mapped.iter().any(|a| a.is_range()) {
             let wild: Vec<TypeId> = mapped.iter().map(|a| a.to_bounds(t.u)).collect();
             let dealiased = t.u.dealias(tpe);
             if dealiased != tpe && t.is_unreducible_wild(tycon, &wild) {

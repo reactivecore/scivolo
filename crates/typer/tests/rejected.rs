@@ -6338,3 +6338,25 @@ fn double_definition_details_and_overrides_of_overridden_alternatives() {
     };
     assert!(!d.unique()[0].message.contains("Consider"), "{}", d.unique()[0].message);
 }
+
+/// An inline match whose type pattern applies an opaque type or `NamedTuple` outside its scope to
+/// a type variable does not reduce, an error (scala-cli 3.9.0: `cannot reduce inline match`); one
+/// with a concrete argument, and one inside the opaque type's scope, reduce.
+#[test]
+fn inline_matches_on_opaque_types_with_type_variables_do_not_reduce() {
+    let call = |pattern: &str, arg: &str| {
+        format!(
+            "import scala.compiletime.*\nopaque type Op[A] = List[A]\n\
+             inline def f[T]: String = inline erasedValue[T] match {{\n  case _: {pattern} => \"x\"\n}}\n\
+             def g = f[{arg}]\n"
+        )
+    };
+    let no_case = "cannot reduce inline match";
+    check(
+        &[
+            (&call("IArray[t]", "IArray[Int]"), no_case),
+            (&call("NamedTuple.NamedTuple[ns, vs]", "(a: Int, b: String)"), no_case),
+        ],
+        &[&call("IArray[Int]", "IArray[Int]"), &call("Op[t]", "Op[Int]")],
+    );
+}

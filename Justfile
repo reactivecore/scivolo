@@ -723,10 +723,10 @@ zinc-deps-record *cases:
 jvm-build file: (_build "jvm")
     n=$(basename {{ file }} .scala); rm -rf tmp/jvm/$n/out; target/release/scivolo-jvm -d tmp/jvm/$n/out {{ file }}
 
-# Compare the class files of jvm-build with jvm-fixture's through javap; fails on a difference.
+# Compare the class files of jvm-build with jvm-fixture's by scivolo-oracle; fails on a difference.
 [group('jvm')]
-jvm-check file: (jvm-fixture file) (jvm-build file)
-    python3 scripts/jvm_check.py tmp/jvm/$(basename {{ file }} .scala)/ref tmp/jvm/$(basename {{ file }} .scala)/out
+jvm-check file: (jvm-fixture file) (jvm-build file) (_build "oracle")
+    target/release/scivolo-oracle classes tmp/jvm/$(basename {{ file }} .scala)/ref tmp/jvm/$(basename {{ file }} .scala)/out
 
 # Compare dotty's SemanticDB file of each Scala file under PATHS with scivolo-jvm's, one compile
 # per file; options `--platform js|native` (scivolo-js, scivolo-aot -d), `--fields N,N` (default:
@@ -743,7 +743,7 @@ semanticdb-record:
 # Run jvm-check over tests/programs and tests/jvm (default: all; FILTER a substring of
 # `suite/program`) into tmp/jvm-check: programs same / differ, class files by first change.
 [group('jvm'), doc("jvm-check over tests/programs and tests/jvm")]
-jvm-check-report filter="": fetch-libs (_build "jvm")
+jvm-check-report filter="": fetch-libs (_build "jvm oracle")
     python3 scripts/jvm_check_report.py '{{ filter }}'
 
 # The Scala.js version of the libraries scivolo-js compiles against and of the linker (versions.env).

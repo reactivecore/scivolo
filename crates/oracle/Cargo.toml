@@ -1,0 +1,20 @@
+[package]
+name = "scivolo-oracle"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "oracle"
+
+[[bin]]
+name = "scivolo-oracle"
+path = "src/main.rs"
+
+[dependencies]
+classfile.workspace = true
+
+[lints]
+workspace = true

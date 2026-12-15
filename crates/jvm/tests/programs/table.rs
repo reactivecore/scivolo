@@ -816,6 +816,9 @@ pub const PROGRAMS: &[Program] = &[
     program("refinementvariances", "Test", "new higher-kinded members of refinements declare variances"),
     program("annotationtrees", "Test", "annotated types keep the arguments of their own annotation"),
     program("aliasavoid", "Test", "block types of aliases applied to a local value's type members"),
+    program("ownerprojections", "Test", "projections of aliases of their owner's classes are bounded"),
+    program("refinementprojections", "Test", "projections select the members of refinement aliases"),
+    program("dependentimplicitlambdas", "Test", "implicit methods with dependent results type lambda bodies"),
     program("refinedunrelated", "Test", "refinements of members by unrelated types give both types"),
     program("refinedprimitives", "Test", "members refined by other primitive types keep their own value"),
     program(
@@ -923,4 +926,29 @@ pub const PROGRAMS: &[Program] = &[
         "a dependent function's result without its parameters keeps none of those of methods in it",
     ),
     program("selfaliaspatterns", "Test", "a pattern of the self alias matches only the object itself"),
+    program(
+        "localmatchtypes",
+        "Test",
+        "match types over a local path approximate to their bounds, choosing dotty's overload",
+    ),
+    program(
+        "opaqueinlinematch",
+        "Test",
+        "an inline match on an opaque type outside its scope does not reduce, another given taken",
+    ),
+    program(
+        "nothingcaptures",
+        "Test",
+        "a capture that can be Nothing is not disjoint from a base type argument Nothing",
+    ),
+    program(
+        "superarglocaldefs",
+        "superarglocaldefs",
+        "a class in a by-name super call argument calls a local method without an outer instance",
+    ),
+    program(
+        "unitvalueclassfields",
+        "unitvalueclassfields",
+        "fields of a generic value class of `Unit` hold no value and read `BoxedUnit.UNIT`",
+    ),
 ];

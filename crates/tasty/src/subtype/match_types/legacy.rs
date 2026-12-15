@@ -5,10 +5,10 @@
 
 use super::super::Cmp;
 use super::MAX_REDUCTIONS;
-use super::case_vars::CaseVars;
+use super::case_vars::{Captured, CaseVars};
 use super::reduce::Outcome;
 use super::spec::Legacy;
-use crate::types::{NameId, Type, TypeId, VarId};
+use crate::types::{NameId, TypeId, VarId};
 
 /// The captures of the legacy case being matched (dotty's `caseLambda`), and how abstract types
 /// may widen against them (`canWidenAbstract`, `poisoned`).
@@ -47,25 +47,12 @@ impl Cmp<'_> {
             self.u.budgets.reductions_exhausted = true;
             return Outcome::Stuck;
         }
-        let base = self.vars.free_var_ids();
         let n = case.params.len();
-        let refs: Vec<TypeId> =
-            (0..n as u32).map(|i| self.u.intern_type(Type::Var(VarId(base + i)))).collect();
         let names: Vec<NameId> = case.params.iter().map(|&(name, _)| name).collect();
+        let bounds: Vec<TypeId> = case.params.iter().map(|&(_, b)| b).collect();
+        let Captured { base, refs, bounds } = self.captured(case.binder, &names, &bounds);
         let pat = self.u.subst(case.pat, case.binder, &names, &refs);
         let body = self.u.subst(case.body, case.binder, &names, &refs);
-        let bounds: Vec<(TypeId, TypeId)> = case
-            .params
-            .iter()
-            .map(|&(_, b)| {
-                let b = self.u.subst(b, case.binder, &names, &refs);
-                match *self.u.ty(b) {
-                    Type::Bounds(lo, hi) => (lo, hi),
-                    Type::Alias(a) => (a, a),
-                    _ => (crate::NOTHING, crate::ANY),
-                }
-            })
-            .collect();
         let wildcards = names
             .iter()
             .map(|&name| {

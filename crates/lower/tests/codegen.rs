@@ -362,3 +362,14 @@ fn sequences_of_universal_traits_are_wrapped_generically() {
     assert!(dump.contains("genericWrapArray"), "{dump}");
     assert!(!dump.contains("wrapRefArray"), "{dump}");
 }
+
+#[test]
+fn lazy_values_of_value_classes_test_the_erasure_of_their_value() {
+    let source = "final case class G[T](v: T) extends AnyVal\nclass M(val s: String) extends AnyVal\n\
+class L { lazy val u: G[Unit] = G(()); lazy val i: G[Int] = G(1); lazy val m: M = new M(\"m\") }";
+    let Some(dump) = lowered(source, "L") else { return };
+    for class in ["scala.runtime.BoxedUnit", "java.lang.Integer", "java.lang.String"] {
+        assert!(dump.contains(&format!("= is[@{class}] %3 <result>")), "{class} in {dump}");
+    }
+    assert!(!dump.contains("is[@G]") && !dump.contains("is[@M]"), "{dump}");
+}

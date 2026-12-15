@@ -139,7 +139,8 @@ impl Host {
     pub fn info(&mut self, s: SymbolId) -> Fallible<TypeId> {
         self.completed(s)?;
         let info = self.u.info(s);
-        Ok(typer::effective_constructor_info(&mut self.u, s, info, None))
+        let info = typer::effective_constructor_info(&mut self.u, s, info, None);
+        Ok(self.as_dotty_info(s, info))
     }
 
     /// The kind of `s` as the overlay numbers it, `-1` for another.

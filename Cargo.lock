@@ -1014,6 +1014,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "scivolo-oracle"
+version = "0.3.2"
+dependencies = [
+ "scivolo-classfile",
+]
+
+[[package]]
 name = "scivolo-repl"
 version = "0.3.2"
 dependencies = [

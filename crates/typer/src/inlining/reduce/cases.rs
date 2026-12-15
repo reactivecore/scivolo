@@ -160,4 +160,17 @@ impl Reducer<'_, '_> {
             }
         }
     }
+
+    /// Reports that no case of match `m` matches at the outermost call and makes `m` erroneous
+    /// (dotty's `errorTree` of `typedMatchFinish`, `cannot reduce inline match`).
+    pub fn no_case(&mut self, m: TNodeId) -> TNodeId {
+        let text = match self.implicit {
+            true => "cannot reduce summonFrom: no pattern matches",
+            false => "cannot reduce inline match: no case matches the scrutinee",
+        };
+        let at = self.i.outermost_span;
+        self.i.error(at, text.to_owned());
+        self.i.tpd.get_mut(m).tpe = Some(self.i.u.intern_type(Type::Error));
+        m
+    }
 }

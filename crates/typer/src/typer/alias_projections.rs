@@ -52,8 +52,8 @@ impl Typer<'_> {
 
     /// Projection `id`, `qual#name`, of type alias `sym` of `alias`: the alias seen from `qual`
     /// with the aliases of its owner it refers to expanded, dealiased, its class its symbol;
-    /// `qual#name` itself if it refers to `this`; refused if it refers to another member of
-    /// `sym`'s owner.
+    /// `qual#name` itself if seen from `qual` it has bounds (`type T = C` of a class `C` of the
+    /// owner) or it refers to `this`; refused if it refers to another member of `sym`'s owner.
     fn alias_projection(
         &mut self,
         id: NodeId,
@@ -62,20 +62,22 @@ impl Typer<'_> {
         alias: TypeId,
     ) -> TNodeId {
         let owner = self.u.symbol(sym).owner;
+        let span = self.ast.span(id);
+        let pre = self.tpd.tpe(qual);
+        let info = self.u.member_info(pre, sym);
+        let bounds = self.u.lambda_bounds(info);
+        if self.u.bounds(bounds).is_some() {
+            let tpe = self.u.intern_type(Type::Sym(Some(pre), sym));
+            return self.tpd.node(T::Select { qualifier: qual, name }, span, Some(tpe), Some(sym));
+        }
         let seen = match self.refers_to_this(alias) {
             true => alias,
-            false => {
-                let pre = self.tpd.tpe(qual);
-                let info = self.u.member_info(pre, sym);
-                self.u.type_alias(info).unwrap_or(alias)
-            }
+            false => self.u.type_alias(info).unwrap_or(alias),
         };
-        let span = self.ast.span(id);
         let Some(alias) = self.expand_owner_aliases(seen, owner) else {
             if self.refers_to_member_of(seen, owner) {
                 return self.unsupported(id, "projection of a type alias referring to its owner");
             }
-            let pre = self.tpd.tpe(qual);
             let tpe = self.u.intern_type(Type::Sym(Some(pre), sym));
             return self.tpd.node(T::Select { qualifier: qual, name }, span, Some(tpe), Some(sym));
         };

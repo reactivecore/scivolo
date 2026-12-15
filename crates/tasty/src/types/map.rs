@@ -53,12 +53,19 @@ impl Universe {
     }
 
     /// Determines the eta-expansion `[X, Y] =>> C[X, Y]` type constructor alias `tycon` stands
-    /// for, if `args` has no wildcard and its symbol is not an abstract type only a
-    /// refinement of its prefix aliases (dotty's `followAlias` and `safeDealias` in `appliedTo`).
+    /// for, if `args` has no wildcard, as `class_eta_alias` does (dotty's `followAlias` in
+    /// `appliedTo`).
     fn eta_alias(&mut self, tycon: TypeId, args: &[TypeId]) -> Option<TypeId> {
         if args.iter().any(|&a| self.bounds(a).is_some()) {
             return None;
         }
+        self.class_eta_alias(tycon)
+    }
+
+    /// Determines the eta-expansion `[X, Y] =>> C[X, Y]` type constructor alias `tycon` stands
+    /// for, if its symbol is not an abstract type only a refinement of its prefix aliases
+    /// (dotty's `safeDealias` in `appliedTo`).
+    fn class_eta_alias(&mut self, tycon: TypeId) -> Option<TypeId> {
         if self.modes.following_eta_alias
             || !matches!(self.ty(tycon), Type::Sym(Some(_), _) | Type::TypeRef(..))
         {
@@ -77,9 +84,10 @@ impl Universe {
     }
 
     /// Determines `t` with its applications of type lambdas and of class eta-expansion aliases
-    /// reduced (`scala.package.List[a]` to `immutable.List[a]`), also where a reduction gives
-    /// another such application (`type L[X] = List[X]`), as dotty's `appliedTo` forms the applied
-    /// types it unpickles and the right-hand sides of their aliases.
+    /// reduced (`scala.package.List[a]` to `immutable.List[a]`, also `List[?]`), also where a
+    /// reduction gives another such application (`type L[X] = List[X]`), as dotty's `appliedTo`
+    /// forms the applied types it unpickles and the right-hand sides of their aliases (its
+    /// `Reducer` for wildcard arguments).
     pub fn applications_reduced(&mut self, t: TypeId) -> TypeId {
         self.map_type(t, &mut |u, x| {
             let (tycon, args) = u.applied(x).map(|(c, a)| (c, a.to_vec()))?;
@@ -88,7 +96,7 @@ impl Universe {
             let mut reduced = u.intern_applied(tycon, &args);
             for _ in 0..super::MAX_STEPS {
                 let Some((tycon, args)) = u.applied(reduced).map(|(c, a)| (c, a.to_vec())) else { break };
-                let tycon = u.eta_alias(tycon, &args).unwrap_or(tycon);
+                let tycon = u.class_eta_alias(tycon).unwrap_or(tycon);
                 let applied = u.intern_applied(tycon, &args);
                 let next = u.beta_reduced(applied);
                 if next == reduced {

@@ -64,8 +64,14 @@ impl Host {
         self.types.get(id as usize).copied().ok_or(Refusal::internal("a Type the frontend did not make"))
     }
 
+    /// Numbers `t` as `with_own_binder` gives it, also under the type it gives.
     fn push_type(&mut self, t: TypeId) -> u32 {
-        self.types.push(t);
-        self.types.len() as u32 - 1
+        let own = self.with_own_binder(t);
+        self.types.push(own);
+        let n = self.types.len() as u32 - 1;
+        if own != t {
+            self.numbers.entry(own).or_insert(n);
+        }
+        n
     }
 }

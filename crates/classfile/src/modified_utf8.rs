@@ -36,6 +36,18 @@ pub fn decode(bytes: &[u8]) -> (String, bool) {
     if bytes.iter().all(|&b| (0x01..0x80).contains(&b)) {
         return (String::from_utf8_lossy(bytes).into_owned(), true);
     }
+    let Some(units) = decode_units(bytes) else {
+        return (String::from_utf8_lossy(bytes).into_owned(), false);
+    };
+    match String::from_utf16(&units) {
+        Ok(s) => (s, true),
+        Err(_) => (String::from_utf16_lossy(&units), false),
+    }
+}
+
+/// Decodes modified UTF-8 `bytes` into UTF-16 units, lone surrogates kept; none if they are
+/// malformed.
+pub fn decode_units(bytes: &[u8]) -> Option<Vec<u16>> {
     let cont = |i: usize| bytes.get(i).filter(|&&b| b & 0xc0 == 0x80).map(|&b| u16::from(b & 0x3f));
     let mut units = Vec::with_capacity(bytes.len());
     let mut i = 0;
@@ -45,15 +57,12 @@ pub fn decode(bytes: &[u8]) -> (String, bool) {
             (0x01..=0x7f, ..) => (b, 1),
             (0xc0..=0xdf, Some(x), _) => ((b & 0x1f) << 6 | x, 2),
             (0xe0..=0xef, Some(x), Some(y)) => ((b & 0x0f) << 12 | x << 6 | y, 3),
-            _ => return (String::from_utf8_lossy(bytes).into_owned(), false),
+            _ => return None,
         };
         units.push(unit);
         i += n;
     }
-    match String::from_utf16(&units) {
-        Ok(s) => (s, true),
-        Err(_) => (String::from_utf16_lossy(&units), false),
-    }
+    Some(units)
 }
 
 #[cfg(test)]

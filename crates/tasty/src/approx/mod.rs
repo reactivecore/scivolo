@@ -8,6 +8,7 @@ mod select;
 
 use crate::{ANY, NOTHING, NameId, Type, TypeId, Universe};
 pub use map::{PartMap, flexible, map_over};
+pub use match_types::derived as derived_match;
 pub use select::{arg, derived_select};
 
 /// A mapped type, or the range of types between a lower and an upper bound.
@@ -116,7 +117,7 @@ pub fn and_or(u: &mut Universe, t: TypeId, parts: [Approx; 2], v: i8) -> Approx 
 /// reduced with them (`Universe::wildcard_applied`), as `Lam[?]` of `type Lam[X] = Cell[List[X]]` to
 /// `Cell[List[?]]`, are distributed over variant parameters otherwise, and give
 /// `Nothing .. tycon[wildcards]` at an invariant one, `Nothing .. Any` if `tycon` is
-/// higher-kinded, a type lambda or an alias of one, but not an alias of a match type.
+/// higher-kinded, a type lambda or an alias of one, also of a match type.
 pub fn applied(u: &mut Universe, tycon: Approx, args: &[Approx], variances: &[i8], v: i8) -> Approx {
     if let Approx::Range(lo, hi) = tycon {
         let lo = applied(u, Approx::Exact(lo), args, variances, v);
@@ -145,7 +146,8 @@ pub fn applied(u: &mut Universe, tycon: Approx, args: &[Approx], variances: &[i8
         let flip: Vec<bool> = (0..args.len()).map(|i| variance(i) < 0).collect();
         return derived(u, args, &flip, v, &mut |u, args| u.intern_applied(tycon, args));
     }
-    let hi = match lambda_sub || reduces || args.iter().any(|&a| is_range_of_bounds(u, a)) {
+    let hk = lambda_sub || u.lambda(lambda).is_some();
+    let hi = match hk || args.iter().any(|&a| is_range_of_bounds(u, a)) {
         true => ANY,
         false => u.intern_applied(tycon, &wild_args),
     };
