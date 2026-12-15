@@ -230,7 +230,8 @@ aot-disasm exe symbol:
     set -euo pipefail
     mkdir -p tmp/disasm
     out="tmp/disasm/$(echo '{{ symbol }}' | tr -c 'A-Za-z0-9_\n' _).s"
-    syms=$(nm -j {{ quote(exe) }} | grep -E {{ quote(symbol) }} | head -n 50 | paste -sd, -)
+    syms=$(nm -j {{ quote(exe) }} | { grep -E {{ quote(symbol) }} || true; } | sed -n '1,50p' | paste -sd, -)
+    if [ -z "$syms" ]; then echo "no symbol of {{ exe }} matches {{ symbol }}" >&2; exit 1; fi
     objdump --no-show-raw-insn --disassemble-symbols="$syms" {{ quote(exe) }} > "$out"
     echo "$out"
 
