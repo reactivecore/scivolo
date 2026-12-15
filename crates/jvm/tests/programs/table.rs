@@ -923,4 +923,14 @@ pub const PROGRAMS: &[Program] = &[
         "a dependent function's result without its parameters keeps none of those of methods in it",
     ),
     program("selfaliaspatterns", "Test", "a pattern of the self alias matches only the object itself"),
+    program(
+        "localmatchtypes",
+        "Test",
+        "match types over a local path approximate to their bounds, choosing dotty's overload",
+    ),
+    program(
+        "opaqueinlinematch",
+        "Test",
+        "an inline match on an opaque type outside its scope does not reduce, another given taken",
+    ),
 ];

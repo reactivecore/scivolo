@@ -55,8 +55,7 @@ impl Cmp<'_> {
     /// Matches `scrut` against case `s` with captures.
     pub fn match_specced(&mut self, scrut: TypeId, s: &Specced) -> Outcome {
         let mut inst = Instances { of: vec![None; s.names.len()], not_specific: false };
-        let bounded = self.u.subst(s.pat, s.binder, &s.names, &s.bounds);
-        let disjoint = self.provably_disjoint(scrut, bounded);
+        let disjoint = self.disjoint_from_case(scrut, s);
         let fallback = if disjoint { Outcome::Disjoint } else { Outcome::Stuck };
         if !self.match_pattern(&s.pattern, scrut, 1, false, &mut inst) {
             return fallback;

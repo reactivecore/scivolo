@@ -35,8 +35,6 @@ pub struct Reducer<'r, 'a> {
     undecided: bool,
 }
 
-/// The refusal of an inline match none of whose cases matches, an error of dotty's.
-const NO_CASE: Refusal = Refusal::dotty_error("inline match that does not reduce");
 /// The refusal of an inline match with a guard that does not fold to a constant.
 const UNDECIDED_GUARD: Refusal = Refusal::gap("inline match with a guard that does not reduce");
 
@@ -113,8 +111,10 @@ impl Reducer<'_, '_> {
         reduced: Option<(Vec<TNodeId>, TNodeId)>,
     ) -> Result<TNodeId, Unsupported> {
         let Some((bindings, rhs)) = reduced else {
-            let refusal = if self.undecided { UNDECIDED_GUARD } else { NO_CASE };
-            return Err((self.i.tpd.span(m), refusal).into());
+            if self.undecided {
+                return Err((self.i.tpd.span(m), UNDECIDED_GUARD).into());
+            }
+            return Ok(self.no_case(m));
         };
         let rhs = self.drop_synthetic_ascription(rhs)?;
         let rhs = match *self.i.tpd.tree(rhs) {

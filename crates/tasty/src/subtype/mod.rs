@@ -18,6 +18,7 @@ mod eta;
 mod first;
 mod fourth;
 mod gadt_narrow;
+mod gadt_symbols;
 mod gadt_used;
 mod glb;
 mod harden;
@@ -40,6 +41,7 @@ mod third;
 mod unions;
 mod walk;
 
+pub use gadt_symbols::GadtSymbols;
 pub use match_types::{MatchTypeRules, StuckCase};
 pub use no_vars::NoVars;
 pub use null::NullMode;
@@ -69,6 +71,12 @@ pub trait TypeVars {
     fn harden(&mut self, _v: VarId) {}
     /// Whether a comparison may only consult the constraint.
     fn frozen(&self) -> bool;
+    /// Whether the variables stand for the type symbols of the GADT constraint, as the type binds
+    /// of an inline match or quote pattern do, so a comparison with the GADT constraint frozen
+    /// may only consult them.
+    fn gadt_symbols(&self) -> bool {
+        false
+    }
     fn mark(&self) -> Mark;
     fn rollback(&mut self, m: Mark);
     /// The changes since `m` that `redo` makes again after a rollback to `m`.
@@ -254,7 +262,8 @@ impl<'a> Cmp<'a> {
 
     /// Whether the comparison may constrain variable `v` (dotty's `canConstrain`).
     fn can_constrain(&self, v: VarId) -> bool {
-        !self.frozen() || self.legacy.as_ref().is_some_and(|l| l.owns(v))
+        !self.frozen() && !(self.frozen_gadt && self.vars.gadt_symbols())
+            || self.legacy.as_ref().is_some_and(|l| l.owns(v))
     }
 
     /// Takes a step of computing atoms or `Nothing`-ness; false if none is left.

@@ -1,11 +1,12 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/ConstraintHandling.scala
-//! The constraint of a legacy match case: its captures as type variables beside the constraint
+//! The constraint of a match case: its captures as type variables beside the constraint
 //! of the comparison, which stays as it is (dotty's `constrained(caseLambda)`).
 
-use super::super::{Changes, Mark, TypeVars};
+use super::super::{Changes, Cmp, Mark, TypeVars};
+use super::spec::Specced;
 use crate::Universe;
-use crate::types::{TypeId, VarId};
+use crate::types::{Binder, NameId, Type, TypeId, VarId};
 
 /// The id of the first capture variable of a case matched outside other cases, above the ids
 /// of the typer's constraint.
@@ -24,6 +25,54 @@ pub struct CaseVars<'v> {
     entries: Vec<Entry>,
     /// Each change: the capture and its bounds before.
     undo: Vec<(usize, Entry)>,
+}
+
+/// The captures of a case as type variables `base..`: a reference to each and its bounds.
+pub struct Captured {
+    pub base: u32,
+    pub refs: Vec<TypeId>,
+    pub bounds: Vec<(TypeId, TypeId)>,
+}
+
+impl Cmp<'_> {
+    /// Makes the captures `names` of `binder`, with bounds `bounds`, type variables above the ids
+    /// of the comparison's constraint (dotty's `constrained(caseLambda)`).
+    pub fn captured(&mut self, binder: Binder, names: &[NameId], bounds: &[TypeId]) -> Captured {
+        let base = self.vars.free_var_ids();
+        let refs: Vec<TypeId> =
+            (0..names.len() as u32).map(|i| self.u.intern_type(Type::Var(VarId(base + i)))).collect();
+        let bounds = bounds
+            .iter()
+            .map(|&b| {
+                let b = self.u.subst(b, binder, names, &refs);
+                match *self.u.ty(b) {
+                    Type::Bounds(lo, hi) => (lo, hi),
+                    Type::Alias(a) => (a, a),
+                    _ => (crate::NOTHING, crate::ANY),
+                }
+            })
+            .collect();
+        Captured { base, refs, bounds }
+    }
+
+    /// Whether `scrut` is provably disjoint from the pattern of case `s`, its captures type
+    /// variables within their bounds (dotty's `provablyDisjoint` with the pattern of
+    /// `constrained(spec.origMatchCase)` in `matchSpeccedPatMat`); false, the reductions'
+    /// budget exhausted, where the checks nest over `MAX_REDUCTIONS`.
+    pub fn disjoint_from_case(&mut self, scrut: TypeId, s: &Specced) -> bool {
+        if self.u.reducing >= super::MAX_REDUCTIONS {
+            self.u.budgets.reductions_exhausted = true;
+            return false;
+        }
+        let Captured { base, refs, bounds } = self.captured(s.binder, &s.names, &s.bounds);
+        let pat = self.u.subst(s.pat, s.binder, &s.names, &refs);
+        let mut vars = CaseVars::new(&mut *self.vars, base, &bounds);
+        let mut c = Cmp::new(self.u, &mut vars);
+        c.frozen = true;
+        c.depth = self.depth;
+        c.normalizing = self.normalizing.clone();
+        c.provably_disjoint(scrut, pat)
+    }
 }
 
 impl<'v> CaseVars<'v> {

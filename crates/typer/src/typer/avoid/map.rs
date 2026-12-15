@@ -82,7 +82,9 @@ impl Avoid<'_> {
             },
             Type::Var(var) => self.var(t, tpe, var, v),
             Type::Method { .. } | Type::Poly { .. } | Type::Lambda { .. } => self.lambda(t, tpe, v),
-            Type::Match { .. } if t.refers_to(tpe, self.locals) => None,
+            Type::Match { bound, scrutinee, cases } if t.refers_to(tpe, self.locals) => {
+                self.match_type(t, (bound, scrutinee), cases, v)
+            }
             Type::Constant(tasty::tags::CLASSconst, _) if t.refers_to(tpe, self.locals) => {
                 let class = t.u.widen(tpe);
                 m(t, class, v)

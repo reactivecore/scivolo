@@ -163,7 +163,8 @@ jvm/liftedcaptures	same
 jvm/liftedeta	same		
 jvm/linkage	scalac failed		several programs
 jvm/localclassnames	same		
-jvm/localctors	same		
+jvm/localctors	same
+jvm/localmatchtypes	same
 jvm/localobjectlambda	same		
 jvm/localobjectlambdas	same		
 jvm/localobjectmethods	same		
@@ -199,8 +200,9 @@ jvm/notgivenfunctions	same
 jvm/notgivensingletons	same		
 jvm/nullsingletoncasts	same		
 jvm/objects	same		
-jvm/opaquegivens	same		
-jvm/opaqueunions	same		
+jvm/opaquegivens	same
+jvm/opaqueinlinematch	same
+jvm/opaqueunions	same
 jvm/outertypetests	same		
 jvm/overloadvalueapplies	same		
 jvm/overriddenbounds	scalac failed		compiles against its lib
