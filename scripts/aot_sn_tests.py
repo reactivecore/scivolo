@@ -4,10 +4,11 @@
 Usage: scripts/aot_sn_tests.py [FILTER]
 
 Compiles the test directories of `TESTS` and their helpers with Scala Native's compiler and JUnit
-plugin into NIR, links it with scivolo-aot and runs each test class whose name contains FILTER by
+plugin into NIR (again only when they or the options changed), links it with scivolo-aot and runs each test class whose name contains FILTER by
 itself, stopped after `TIMEOUT` s. Writes results.tsv (a test or a class that ended early, its
 outcome, a detail) under tmp/aot/sn, and there each class's output to logs/.
 """
+import hashlib
 import re
 import shutil
 import sys
@@ -44,24 +45,34 @@ OUTCOMES = {"PASS": "passed", "FAIL": "failed", "SKIP": "skipped"}
 
 
 def compile_tests():
-    """Compiles the tests and helpers into WORK/nir; exits with the compiler's output if that fails."""
-    src, nir = WORK / "src", WORK / "nir"
+    """Compiles the tests and helpers into WORK/nir unless they and the options are those of its
+    stamp; exits with the compiler's output if that fails."""
+    src, nir, stamp = WORK / "src", WORK / "nir", WORK / "nir.sha"
+    dirs = [UNIT / rel for rel in TESTS if (UNIT / rel).is_dir()]
+    files = [*(UNIT / f for f in TESTS + HELPERS if not (UNIT / f).is_dir()), *(ROOT / "tests/junit").glob("*.scala")]
+    options = ["--native-version", NATIVE, "--scala", SCALA, "--jvm", JDK,
+               "--dep", f"org.scala-native::junit-runtime::{NATIVE}",
+               "--compiler-plugin", f"org.scala-native:::junit-plugin:{NATIVE}", "--scalac-option", "-Wconf:any:s"]
+    inputs = sorted([*files, *(p for d in dirs for p in d.rglob("*") if p.is_file())])
+    digest = hashlib.sha256(" ".join(options).encode())
+    for path in inputs:
+        digest.update(f"\0{path}\0".encode() + path.read_bytes())
+    if stamp.exists() and stamp.read_text() == digest.hexdigest():
+        return
+    stamp.unlink(missing_ok=True)
     for d in (src, nir):
         shutil.rmtree(d, ignore_errors=True)
     (src / "files").mkdir(parents=True)
-    for rel in TESTS:
-        if (UNIT / rel).is_dir():
-            shutil.copytree(UNIT / rel, src / rel.replace("/", "-"))
-    files = [*(UNIT / f for f in TESTS + HELPERS if not (UNIT / f).is_dir()), *(ROOT / "tests/junit").glob("*.scala")]
+    for d in dirs:
+        shutil.copytree(d, src / str(d.relative_to(UNIT)).replace("/", "-"))
     for path in files:
         shutil.copy(path, src / "files")
-    cmd = ["scala-cli", "--power", "compile", "--native", "--native-version", NATIVE, "--scala", SCALA, "--jvm", JDK,
-           "--dep", f"org.scala-native::junit-runtime::{NATIVE}",
-           "--compiler-plugin", f"org.scala-native:::junit-plugin:{NATIVE}", "--server=false",
-           "--scalac-option", "-Wconf:any:s", "--workspace", WORK / "ws", "-d", nir, src]
+    cmd = ["scala-cli", "--power", "compile", "--native", *options, "--server=false", "--workspace", WORK / "ws",
+           "-d", nir, src]
     code, out, err = run(cmd, cwd=ROOT)
     if code != 0:
         sys.exit(f"compiling the tests failed:\n{out[-2000:]}{err[-4000:]}")
+    stamp.write_text(digest.hexdigest())
 
 
 def link():

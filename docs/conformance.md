@@ -370,7 +370,7 @@ executable and runs each test class by itself (`classes` of `tests/junit/runner.
 |---|---:|
 | passed | 230 |
 | failed | 1 |
-| class stopped | 1 |
+| crashed (class) | 1 |
 
 - `VirtualThreadMonitorEnterStateTest`: no `Blocker.begin`/`end` around calls of `@blocking`
   externs in virtual threads, so the scheduler is not told that a carrier blocks (#1044).
