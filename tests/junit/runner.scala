@@ -1,9 +1,11 @@
 //> using scala 3.9.0
 
-// Runs every JUnit test class the VM finds on its classpath. The VM provides the list of
-// `…$scalanative$junit$bootstrapper` modules through two externs, so no reflection is needed.
+// Runs JUnit test classes: in the VM every one it finds on its classpath (`runner`), in an executable
+// those named (`classes`). The VM provides the list of `…$scalanative$junit$bootstrapper` modules
+// through two externs; an executable finds them by reflective instantiation.
 
 import scala.scalanative.junit.Bootstrapper
+import scala.scalanative.reflect.Reflect
 import scala.scalanative.runtime.{Intrinsics, toRawPtr}
 import scala.scalanative.unsafe.*
 import scala.util.{Failure, Success, Try}
@@ -37,39 +39,51 @@ def runTest(b: Bootstrapper, name: String, expected: Class[?]): Try[Unit] =
     checked.flatMap(_ => attempt(b.after(instance)))
   }
 
+// Runs the test classes `bootstrappers` (class name, bootstrapper), prints a line per test and the
+// counts, and ends the process.
+def runAll(bootstrappers: Seq[(String, Bootstrapper)]): Unit =
+  var (passed, failed, skipped) = (0, 0, 0)
+  for (cls, b) <- bootstrappers if !b.testClassMetadata().ignored do
+    attempt(b.beforeClass()) match
+      case Failure(t) if isAssumption(t) =>
+        skipped += b.tests().length
+        println(s"SKIP $cls: $t")
+      case Failure(t) =>
+        failed += 1
+        println(s"FAIL $cls beforeClass: $t")
+      case Success(_) =>
+        for t <- b.tests() do
+          if t.ignored then skipped += 1
+          else
+            runTest(b, t.name, t.annotation.expected) match
+              case Success(_) =>
+                passed += 1
+                println(s"PASS $cls.${t.name}")
+              case Failure(e) if isAssumption(e) =>
+                skipped += 1
+                println(s"SKIP $cls.${t.name}")
+              case Failure(e) =>
+                failed += 1
+                println(s"FAIL $cls.${t.name}: $e")
+        attempt(b.afterClass())
+  println(s"passed $passed, failed $failed, skipped $skipped")
+  System.exit(0)
+
 // Runs the test classes whose names contain one of the plain arguments (all if there are
 // none), except those containing an argument given as `-part`.
 @main def runner(filter: String*): Unit =
   val (excluded, included) = filter.partition(_.startsWith("-"))
   def selected(cls: String) =
     (included.isEmpty || included.exists(cls.contains)) && !excluded.exists(e => cls.contains(e.drop(1)))
-  var (passed, failed, skipped) = (0, 0, 0)
-  for i <- 0 until scivolo.scivolo_bootstrapper_count() do
-    val cls = fromCString(scivolo.scivolo_bootstrapper_name(i))
-    if selected(cls) then
-      val b = Intrinsics.castRawPtrToObject(toRawPtr(scivolo.scivolo_bootstrapper(i))).asInstanceOf[Bootstrapper]
-      if !b.testClassMetadata().ignored then
-        attempt(b.beforeClass()) match
-          case Failure(t) if isAssumption(t) =>
-            skipped += b.tests().length
-            println(s"SKIP $cls: $t")
-          case Failure(t) =>
-            failed += 1
-            println(s"FAIL $cls beforeClass: $t")
-          case Success(_) =>
-            for t <- b.tests() do
-              if t.ignored then skipped += 1
-              else
-                runTest(b, t.name, t.annotation.expected) match
-                  case Success(_) =>
-                    passed += 1
-                    println(s"PASS $cls.${t.name}")
-                  case Failure(e) if isAssumption(e) =>
-                    skipped += 1
-                    println(s"SKIP $cls.${t.name}")
-                  case Failure(e) =>
-                    failed += 1
-                    println(s"FAIL $cls.${t.name}: $e")
-            attempt(b.afterClass())
-  println(s"passed $passed, failed $failed, skipped $skipped")
-  System.exit(0)
+  runAll(for
+    i <- 0 until scivolo.scivolo_bootstrapper_count()
+    cls = fromCString(scivolo.scivolo_bootstrapper_name(i))
+    if selected(cls)
+  yield cls -> Intrinsics.castRawPtrToObject(toRawPtr(scivolo.scivolo_bootstrapper(i))).asInstanceOf[Bootstrapper])
+
+// Runs the test classes named in full by the arguments, in an executable.
+@main def classes(names: String*): Unit =
+  runAll(names.map { cls =>
+    val module = Reflect.lookupLoadableModuleClass(cls + "$scalanative$junit$bootstrapper$")
+    cls -> module.getOrElse(throw new ClassNotFoundException(cls)).loadModule().asInstanceOf[Bootstrapper]
+  })

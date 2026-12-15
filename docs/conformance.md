@@ -18,8 +18,9 @@ The reference versions are Scala 3.9.0, Scala Native 0.5.13, Scala.js 1.23.0 and
 are those of [CLAUDE.md](../CLAUDE.md) (Differences from dotty): 1 does not matter, 2 is better and
 equivalent, 3 is an upstream bug. *Open* differences are not accepted.
 
-`just conformance [ORACLE]` runs `programs-jvm`, `programs-js`, `aot-src-all` and `jvm-check` and
-fails on a row other than in its baseline `tests/conformance/ORACLE.tsv`, also on a better one.
+`just conformance [ORACLE]` runs `programs-jvm`, `programs-js`, `aot-src-all`, `aot-sn-tests` and
+`jvm-check` and fails on a row other than in its baseline `tests/conformance/ORACLE.tsv`, also on a
+better one.
 `just conformance-record ORACLE` records the rows. A row that is not as dotty's has a reason or an
 issue. CI runs `jvm-check` on main and the others in every merge request.
 
@@ -353,9 +354,31 @@ the `.check` file. Rows: [aot-src-all.tsv](../tests/conformance/aot-src-all.tsv)
 
 The other 3 have an issue or a reason in the baseline:
 
-- `structural` and `structuralopaques` do not compile: they call methods of structural types
-  (`dynmethod`, #175);
+- `structural` and `structuralopaques` stop when they call a method of a structural type
+  (`dynmethod`, #175): a function with such a call stops the program when it runs;
 - `resources`: resource files are not on the classpath of a source build.
+
+### Scala Native's virtual thread tests
+
+`just aot-sn-tests` compiles Scala Native's tests of virtual threads (`require-scala3-jdk21` of
+`native` and `shared`, `require-scala3-jdk25`) and of continuations (`ContinuationsTest`,
+`MultiShotContinuationsTest`) with Scala Native into NIR, links them with `scivolo-aot` into one
+executable and runs each test class by itself (`classes` of `tests/junit/runner.scala`). Rows:
+[aot-sn-tests.tsv](../tests/conformance/aot-sn-tests.tsv).
+
+| Outcome | Tests |
+|---|---:|
+| passed | 230 |
+| failed | 1 |
+| class stopped | 1 |
+
+- `VirtualThreadMonitorEnterStateTest`: no `Blocker.begin`/`end` around calls of `@blocking`
+  externs in virtual threads, so the scheduler is not told that a carrier blocks.
+- `MultiShotContinuationsTest` stops at its first multi-shot boundary (#1042); its tests before it
+  pass as they skip themselves without `isMultiShotContinuationsSupported`.
+
+`just aot-munit SUITE SOURCES…` builds an MUnit suite from source and runs it through MUnit's
+framework.
 
 ## JVM-Compiler
 

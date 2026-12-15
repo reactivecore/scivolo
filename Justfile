@@ -251,6 +251,26 @@ aot-native-repeat name runs heap:
 aot-src-all: fetch-libs (_build "aot fetch")
     python3 scripts/aot_src.py
 
+# Compile Scala Native's tests of virtual threads and continuations (test classes whose names
+# contain `filter`) with Scala Native into NIR, link them as one native executable and run each
+# test class by itself, stopped after 25 s; rows go to tmp/aot/sn/results.tsv.
+[group('aot'), doc("Scala Native's virtual thread and continuation tests as a native executable")]
+aot-sn-tests filter="": fetch-libs fetch-scala-native (_build "aot fetch")
+    python3 scripts/aot_sn_tests.py {{ quote(filter) }}
+
+# Build the MUnit suite `suite` (a class name in full) from the `.scala` files and directories
+# `sources` with MUnit 1.3.6 as the native executable tmp/aot/munit/<suite> and run it through
+# MUnit's test framework; compile and run stop after 60 s and 25 s.
+[group('aot'), doc("Build an MUnit suite from source as a native executable and run it")]
+aot-munit suite +sources: fetch-libs (_build "aot fetch")
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p tmp/aot/munit
+    perl -e 'alarm 60; exec @ARGV' target/release/scivolo-aot --dep org.scalameta::munit::1.3.6 \
+      --cp ref/libs/test-interface-sbt-defs_native0.5_3-{{ NATIVE }}.jar \
+      -o tmp/aot/munit/{{ suite }} --main munitrunner tests/munit {{ sources }}
+    perl -e 'alarm 25; exec @ARGV' tmp/aot/munit/{{ suite }} {{ suite }}
+
 # Build the programs of tests/aot-bench as native executables, with the options `flags` (e.g.
 # `--no-multithreading`), into tmp/aot-bench/<label>, for `aot-bench`.
 [group('bench'), doc("Build the programs of tests/aot-bench into tmp/aot-bench/<label>")]

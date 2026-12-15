@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Scala Native's tests of virtual threads and continuations as one native executable of scivolo-aot.
+
+Usage: scripts/aot_sn_tests.py [FILTER]
+
+Compiles the test directories of `TESTS` and their helpers with Scala Native's compiler and JUnit
+plugin into NIR, links it with scivolo-aot and runs each test class whose name contains FILTER by
+itself, stopped after `TIMEOUT` s. Writes results.tsv (a test or a class that ended early, its
+outcome, a detail) under tmp/aot/sn, and there each class's output to logs/.
+"""
+import re
+import shutil
+import sys
+
+from harness import DETAIL, LIBS, RELEASE, ROOT, each, first_line, run, update
+from versions import NATIVE, SCALA
+
+WORK = ROOT / "tmp/aot/sn"
+EXE = WORK / "tests"
+UNIT = ROOT / "ref/scala-native/unit-tests"
+# The test directories and files, relative to `UNIT`.
+TESTS = ["native/src/test/require-scala3-jdk21", "shared/src/test/require-scala3-jdk21",
+         "shared/src/test/require-scala3-jdk25",
+         "native/src/test/scala-3/scala/scala/scalanative/runtime/ContinuationsTest.scala",
+         "native/src/test/scala-3/scala/scala/scalanative/runtime/MultiShotContinuationsTest.scala"]
+# The helpers the tests use, relative to `UNIT`.
+HELPERS = ["native/src/test/scala-3/scala/scala/scalanative/runtime/ContinuationsApiTest.scala",
+           "shared/src/test/scala/org/scalanative/testsuite/javalib/lang/ProcessWaitForInterruptTest.scala",
+           "shared/src/test/scala/org/scalanative/testsuite/javalib/lang/ProcessUtils.scala",
+           "shared/src/test/scala/utils/AssertThrows.scala", "shared/src/test/scala/utils/AssumesHelper.scala",
+           "native/src/test/scala/org/scalanative/testsuite/utils/Platform.scala",
+           "native/src/test/scala/scala/scalanative/unsafe/testlib.scala"]
+# The C sources of the tests' externs.
+NATIVES = ["native/src/test/resources/scala-native/testlib.c"]
+# The JDK the tests are compiled against: the reference JDK of docs/conformance.md.
+JDK = "21"
+BOOTSTRAPPER = "$scalanative$junit$bootstrapper.nir"
+# The seconds a test class may run.
+TIMEOUT = 25
+# The test classes run at once.
+JOBS = 2
+RESULT = re.compile(r"^(PASS|FAIL|SKIP) (\S+?)(?::\s*(.*))?$")
+OUTCOMES = {"PASS": "passed", "FAIL": "failed", "SKIP": "skipped"}
+
+
+def compile_tests():
+    """Compiles the tests and helpers into WORK/nir; exits with the compiler's output if that fails."""
+    src, nir = WORK / "src", WORK / "nir"
+    for d in (src, nir):
+        shutil.rmtree(d, ignore_errors=True)
+    (src / "files").mkdir(parents=True)
+    for rel in TESTS:
+        if (UNIT / rel).is_dir():
+            shutil.copytree(UNIT / rel, src / rel.replace("/", "-"))
+    files = [*(UNIT / f for f in TESTS + HELPERS if not (UNIT / f).is_dir()), *(ROOT / "tests/junit").glob("*.scala")]
+    for path in files:
+        shutil.copy(path, src / "files")
+    cmd = ["scala-cli", "--power", "compile", "--native", "--native-version", NATIVE, "--scala", SCALA, "--jvm", JDK,
+           "--dep", f"org.scala-native::junit-runtime::{NATIVE}",
+           "--compiler-plugin", f"org.scala-native:::junit-plugin:{NATIVE}", "--server=false",
+           "--scalac-option", "-Wconf:any:s", "--workspace", WORK / "ws", "-d", nir, src]
+    code, out, err = run(cmd, cwd=ROOT)
+    if code != 0:
+        sys.exit(f"compiling the tests failed:\n{out[-2000:]}{err[-4000:]}")
+
+
+def link():
+    """Links the tests into EXE with the classes runner as main; exits with the error if that fails."""
+    cmd = [RELEASE / "scivolo-aot", "--cp", WORK / "nir",
+           "--cp", LIBS / f"junit-runtime_native0.5_3-{NATIVE}.jar",
+           "--cp", LIBS / f"test-interface-sbt-defs_native0.5_3-{NATIVE}.jar",
+           *(a for c in NATIVES for a in ("--native-linking", UNIT / c)), "-o", EXE, "classes"]
+    code, out, err = run(cmd, 600, cwd=ROOT)
+    if code != 0:
+        sys.exit(f"linking the tests failed ({code}):\n{out[-2000:]}{err[-4000:]}")
+
+
+def test_classes():
+    """The names of the test classes in WORK/nir."""
+    nir = WORK / "nir"
+    return sorted(str(p.relative_to(nir))[: -len(BOOTSTRAPPER)].replace("/", ".") for p in nir.rglob("*" + BOOTSTRAPPER))
+
+
+def run_class(cls):
+    """The rows of test class `cls`: one per test reported, and one for the class if it ended early."""
+    code, out, err = run([EXE, cls], TIMEOUT, cwd=ROOT / "ref/scala-native")
+    (WORK / "logs" / f"{cls}.log").write_text(out + "\n--- stderr ---\n" + err)
+    rows = {}
+    for line in out.splitlines():
+        if m := RESULT.match(line):
+            rows[m[2]] = (OUTCOMES[m[1]], first_line(m[3] or ""))
+    if code is None:
+        rows[cls] = ("timeout", "")
+    elif code != 0 or not re.search(r"^passed \d+, failed \d+, skipped \d+$", out, re.M):
+        rows[cls] = ("crashed", f"exit {code}: {first_line(err)}"[:DETAIL])
+    return rows
+
+
+def main(filter_):
+    WORK.mkdir(parents=True, exist_ok=True)
+    compile_tests()
+    link()
+    (WORK / "logs").mkdir(exist_ok=True)
+    selected = [c for c in test_classes() if filter_ in c]
+    rows = {k: v for r in each(run_class, selected, jobs=JOBS) for k, v in r.items()}
+    rows = update(WORK / "results.tsv", filter_, rows)
+    counts = {o: sum(1 for r in rows.values() if r[0] == o) for o in sorted({r[0] for r in rows.values()})}
+    print(f"{len(selected)} test classes:", ", ".join(f"{n} {o}" for o, n in counts.items()))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else "")
