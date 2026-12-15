@@ -198,6 +198,7 @@ jvm/nestedvalueclasses	same
 jvm/nextclauseoverloads	same		
 jvm/notgivenfunctions	same		
 jvm/notgivensingletons	same		
+jvm/nothingcaptures	same
 jvm/nullsingletoncasts	same		
 jvm/objects	same		
 jvm/opaquegivens	same
