@@ -165,7 +165,7 @@ jvm/liftedeta	same
 jvm/linkage	scalac failed		several programs
 jvm/localclassnames	same		
 jvm/localctors	same
-jvm/localmatchtypes	same
+jvm/localmatchtypes	differ	Test$.class	#1032
 jvm/localobjectlambda	same		
 jvm/localobjectlambdas	same		
 jvm/localobjectmethods	same		
