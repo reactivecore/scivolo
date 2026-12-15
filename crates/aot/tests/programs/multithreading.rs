@@ -12,6 +12,7 @@ const SMALL_HEAP: &str = "2M";
 /// its kept lists and the list it builds, and the previous one while a register still holds it.
 const GCTHREADS_HEAP: &str = "4M";
 const SIGSEGV: i32 = 11;
+const SIGABRT: i32 = 6;
 #[cfg(target_os = "macos")]
 const SIGBUS: i32 = 10;
 #[cfg(not(target_os = "macos"))]
@@ -102,6 +103,48 @@ fn a_thread_c_created_releases_its_thread_when_it_ends() {
 #[test]
 fn a_callback_during_a_blocking_call_runs_managed() {
     check_small_heap("blockingcallback");
+}
+
+#[test]
+fn a_callback_that_throws_lets_ended_threads_go() {
+    check_small_heap("throwrelease");
+}
+
+#[test]
+fn the_first_thread_c_created_calls_scala() {
+    check_small_heap("foreignfirst");
+}
+
+#[test]
+fn threads_c_created_with_large_stacks_end_unrooted() {
+    check_small_heap("foreignstacks");
+}
+
+#[test]
+fn a_thread_c_created_catches_its_stack_overflow() {
+    check_small_heap("foreignoverflow");
+}
+
+#[test]
+fn threads_c_created_nest_blocking_and_plain_callbacks() {
+    check_small_heap("foreignnested");
+}
+
+#[test]
+fn many_detached_threads_c_created_call_scala() {
+    check_small_heap("foreignchurn");
+}
+
+/// An exception that leaves the Scala code a thread C created runs ends the process.
+#[test]
+fn an_exception_out_of_a_thread_c_created_ends_the_process() {
+    let (out, _) = run_small_heap("foreignuncaught", &[]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.signal(), Some(SIGABRT), "{}: {stderr}", out.status);
+    assert!(
+        stderr.starts_with("ScalaNative Fatal Error: Unhandled exception escaping native callback"),
+        "{stderr}"
+    );
 }
 
 /// A fault or a SIGSEGV the handler does not own ends the process with its signal.

@@ -24,7 +24,6 @@ object foreignexit {
   }
 
   def main(args: Array[String]): Unit = {
-    // Scala Native 0.5.13 hangs in the first thread C created unless a Thread started before.
     val first = new Thread(() => ())
     first.start()
     first.join()

@@ -2054,7 +2054,7 @@ the release binaries, run from the repository root:
       `Thread`, the call never reaches the Scala function, also after `Thread.currentThread()` on
       main. After a started and joined `Thread` it runs (`tests/aot/foreignexit` starts one). Our
       executables with `--multithreading` run it (case 3, #596). The cause is not known.
-    - **Reproduce**: as `tests/aot/foreignfirst/foreignfirst.scala`, `just aot-native foreignfirst 64M`
+    - **Reproduce**: `tests/aot/foreignfirst/foreignfirst.scala` (below), `just aot-native foreignfirst 64M`
       (`scala-cli --power package --native --native-version 0.5.13`, run with a 20 s alarm); ours
       with `just aot-repeat foreignfirst 5 2M --multithreading`
 
