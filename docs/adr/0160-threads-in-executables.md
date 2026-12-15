@@ -27,6 +27,11 @@ written for it. The interpreter stays on green threads (ADR 0003, #596).
 - **Module initialization and memory order:** as Scala Native's multithreaded code generator, but a
   virtual thread stays on its carrier while it constructs a module or waits for one: the two
   functions `module_load.c` calls for it run in a managed scope, which pins a virtual thread.
+- **Wait of a virtual thread for a module:** our C entry of the wait (`c/module_wait.c`) lets a
+  virtual thread spin with back-off (yields, then sleeps up to 1 ms) until the construction ends,
+  and calls Scala Native's wait only for a failed one; a platform thread waits in Scala Native's.
+  A pinned virtual thread in Scala Native's `Object.wait` loses wake-ups and recurses through nested
+  loads (#1043, `docs/upstream-bugs.md` 83).
 - **Continuations:** the multithreaded runtime has Scala Native's one-shot continuations unchanged,
   so virtual threads run (#1018); multi-shot ones and the single-threaded runtime stay without.
   A continuation may return on another stack and OS thread, so after each call of a continuation's
@@ -61,6 +66,10 @@ written for it. The interpreter stays on green threads (ADR 0003, #596).
   the thread's continuation suspends to a boundary that does not enclose it, so the program
   crashes (`docs/upstream-bugs.md` 81, 82). The JVM pins a virtual thread in class
   initialization too.
+- For the wait of a virtual thread: a fix of `waitForModuleInitializationMultithreaded` that treats
+  a pinned virtual thread like a platform thread, upstream or as an overlay method, which would
+  shadow `package object runtime` and rest on an unproven cause of the lost wake-up; or porting
+  scala-native/scala-native#5417, which adds a field to `VirtualThread` and changes `module_load.c`.
 - A margin of Scala Native's 48 KB room below its guard page, for its recursion depth exactly:
   the reserve would shrink to 12 KB, closer to guard pages that are 8 KB on Linux x86-64.
 
@@ -85,4 +94,5 @@ written for it. The interpreter stays on green threads (ADR 0003, #596).
 - A continuation's stack has only the two inaccessible pages of `delimcc_oneshot.c` below it (8 KB
   on Linux x86-64): a C frame larger than that near the limit could step over them; the margin
   and its reserve keep C code at least 16 KB above them.
-- A virtual thread that waits for a module constructed elsewhere holds its carrier meanwhile.
+- A virtual thread that waits for a module constructed elsewhere holds its carrier meanwhile, and
+  is `RUNNABLE`, as on the JVM (Scala Native: `WAITING`).
