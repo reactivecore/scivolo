@@ -6,7 +6,7 @@
 use super::super::Cmp;
 use super::disjoint::Pending;
 use crate::tags::{CASE, CASEaccessor};
-use crate::types::TypeId;
+use crate::types::{Type, TypeId};
 use crate::{Kind, NOTHING, SymbolId};
 
 impl Cmp<'_> {
@@ -102,8 +102,15 @@ impl Cmp<'_> {
         })
     }
 
-    /// Whether `t`'s lower bound is not `Nothing`.
+    /// Whether `t`'s lower bound is not `Nothing`, that of a type variable, as a capture, in the
+    /// constraint (dotty's `cannotBeNothing` of a `TypeParamRef`).
     fn cannot_be_nothing(&mut self, t: TypeId) -> bool {
+        if let Type::Var(v) = *self.u.ty(t)
+            && self.vars.instance(v).is_none()
+        {
+            let (lo, _) = self.vars.bounds(v);
+            return !self.recur_frozen(lo, NOTHING);
+        }
         if let Some(s) = self.named(t).and_then(|n| n.sym)
             && self.u.symbol(s).kind == Kind::TypeParam
         {

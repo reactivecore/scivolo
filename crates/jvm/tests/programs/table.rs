@@ -933,4 +933,9 @@ pub const PROGRAMS: &[Program] = &[
         "Test",
         "an inline match on an opaque type outside its scope does not reduce, another given taken",
     ),
+    program(
+        "nothingcaptures",
+        "Test",
+        "a capture that can be Nothing is not disjoint from a base type argument Nothing",
+    ),
 ];
