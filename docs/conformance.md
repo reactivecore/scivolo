@@ -373,7 +373,7 @@ executable and runs each test class by itself (`classes` of `tests/junit/runner.
 | class stopped | 1 |
 
 - `VirtualThreadMonitorEnterStateTest`: no `Blocker.begin`/`end` around calls of `@blocking`
-  externs in virtual threads, so the scheduler is not told that a carrier blocks.
+  externs in virtual threads, so the scheduler is not told that a carrier blocks (#1044).
 - `MultiShotContinuationsTest` stops at its first multi-shot boundary (#1042); its tests before it
   pass as they skip themselves without `isMultiShotContinuationsSupported`.
 

@@ -219,7 +219,7 @@ scala.scalanative.runtime.MultiShotContinuationsTest.registerPreservationAcrossC
 scala.scalanative.runtime.MultiShotContinuationsTest.resumePreservesLocalsAcrossSuspendResume	passed		
 scala.scalanative.runtime.PlatformUnparkCompensationTest.compensationMustNotRunWhileHoldingUnparkLocks	passed		
 scala.scalanative.runtime.VirtualThreadActorTest.oneActorManyVirtualThreadRequesters	passed		
-scala.scalanative.runtime.VirtualThreadMonitorEnterStateTest.nestedMonitorExitDoesNotClearBlockedState	failed		no Blocker.begin/end around calls of @blocking externs (sched_yield) in virtual threads, as Scala Native's Lower.genCallOp has
+scala.scalanative.runtime.VirtualThreadMonitorEnterStateTest.nestedMonitorExitDoesNotClearBlockedState	failed		#1044: no Blocker.begin/end around calls of @blocking externs (sched_yield) in virtual threads, as Scala Native's Lower.genCallOp has
 scala.scalanative.runtime.VirtualThreadNativeCallbackPinningTest.monitorWaitInsideCallbackKeepsCarrier	passed		
 scala.scalanative.runtime.VirtualThreadNativeCallbackPinningTest.monitorWaitInsideCallbackKeepsParkPermit	passed		
 scala.scalanative.runtime.VirtualThreadNativeCallbackPinningTest.parkInsideCallbackKeepsCarrier	passed		
