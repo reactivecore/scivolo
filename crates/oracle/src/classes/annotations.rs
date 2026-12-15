@@ -23,9 +23,9 @@ pub fn parameter_annotations(b: &mut Bytes, c: &Constants) -> Result<Vec<String>
 
 /// Decodes an annotation, e.g. `Lscala/annotation/internal/SourceFile;(path="A.scala")`.
 fn annotation(b: &mut Bytes, c: &Constants) -> Result<String, String> {
-    let descriptor = c.utf8(b.u2()?);
+    let descriptor = c.utf8(b.u2()?)?;
     let elements = (0..b.u2()?).map(|_| {
-        let name = c.utf8(b.u2()?);
+        let name = c.utf8(b.u2()?)?;
         Ok(format!("{name}={}", element(b, c)?))
     });
     Ok(format!("{descriptor}({})", elements.collect::<Result<Vec<_>, String>>()?.join(", ")))
@@ -36,10 +36,10 @@ pub fn element(b: &mut Bytes, c: &Constants) -> Result<String, String> {
     let tag = b.u1()?;
     Ok(match tag {
         b'B' | b'C' | b'D' | b'F' | b'I' | b'J' | b'S' | b'Z' | b's' => {
-            format!("{}:{}", char::from(tag), c.text(b.u2()?))
+            format!("{}:{}", char::from(tag), c.text(b.u2()?)?)
         }
-        b'e' => format!("enum {}.{}", c.utf8(b.u2()?), c.utf8(b.u2()?)),
-        b'c' => format!("class {}", c.utf8(b.u2()?)),
+        b'e' => format!("enum {}.{}", c.utf8(b.u2()?)?, c.utf8(b.u2()?)?),
+        b'c' => format!("class {}", c.utf8(b.u2()?)?),
         b'@' => annotation(b, c)?,
         b'[' => {
             let values = (0..b.u2()?).map(|_| element(b, c)).collect::<Result<Vec<_>, String>>()?;

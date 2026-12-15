@@ -28,7 +28,21 @@ pub fn decode(bytes: &[u8]) -> Result<Part, String> {
     for a in &class.attributes {
         parts.push(attribute(&a.name, &a.body, &c)?);
     }
+    if c.undecoded.get() {
+        parts.push(pool(&c));
+    }
     Ok(Part { label: String::new(), entries: Vec::new(), parts })
+}
+
+/// Formats the constant pool by index, for the attributes kept undecoded with pool indexes.
+fn pool(c: &Constants) -> Part {
+    let entries = (1..=c.pool.entries().len())
+        .map(|i| {
+            let i = i as u16;
+            format!("#{i} {}", c.text(i).unwrap_or_else(|e| e))
+        })
+        .collect();
+    Part::with("constant pool", entries)
 }
 
 /// Decodes a field or method, labelled e.g. `method f(I)V`, with its flags and attributes.

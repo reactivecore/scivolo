@@ -25,12 +25,15 @@ pub fn code(body: &[u8], c: &Constants) -> Result<Part, String> {
 
     let handlers = (0..b.u2()?).map(|_| {
         let (from, to, target) = (b.u2()?, b.u2()?, b.u2()?);
-        Ok(format!("{from} {to} {target} {}", c.class(b.u2()?)))
+        Ok(format!("{from} {to} {target} {}", c.class(b.u2()?)?))
     });
     let handlers = Part::with("Exception table", handlers.collect::<Result<_, String>>()?);
     let mut parts = vec![max, handlers];
     for a in read_attributes(&mut b, c.pool)? {
         parts.push(attribute(&a.name, &a.body, c)?);
+    }
+    if !b.done() {
+        return Err("bytes after the Code attribute".into());
     }
     Ok(Part { label: "Code".into(), entries: insns, parts })
 }
@@ -47,17 +50,17 @@ fn instruction(code: &[u8], pc: usize, c: &Constants) -> Result<(String, usize),
         Operands::Short => (b.u2()? as i16).to_string(),
         Operands::Local => b.u1()?.to_string(),
         Operands::Iinc => format!("{}, {}", b.u1()?, b.u1()? as i8),
-        Operands::Pool1 => c.text(u16::from(b.u1()?)),
-        Operands::Pool2 => c.text(b.u2()?),
-        Operands::Interface => format!("{}, {}", c.text(b.u2()?), b.u2()?),
-        Operands::Dynamic => format!("{}, {}", c.text(b.u2()?), b.u2()?),
+        Operands::Pool1 => c.text(u16::from(b.u1()?))?,
+        Operands::Pool2 => c.text(b.u2()?)?,
+        Operands::Interface => format!("{}, {}", c.text(b.u2()?)?, b.u2()?),
+        Operands::Dynamic => format!("{}, {}", c.text(b.u2()?)?, b.u2()?),
         Operands::ArrayType => {
             let t = b.u1()?;
             ARRAY_TYPES
                 .get(usize::from(t).wrapping_sub(4))
                 .map_or_else(|| format!("type {t}"), |s| (*s).into())
         }
-        Operands::Dimensions => format!("{}, {}", c.text(b.u2()?), b.u1()?),
+        Operands::Dimensions => format!("{}, {}", c.text(b.u2()?)?, b.u1()?),
         Operands::Jump => jump(i64::from(b.u2()? as i16)),
         Operands::JumpWide => jump(i64::from(b.u4()? as i32)),
         Operands::TableSwitch | Operands::LookupSwitch => {

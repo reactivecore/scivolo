@@ -45,16 +45,6 @@ pub struct Difference {
 }
 
 impl Difference {
-    /// Tells whether a part of the path has label `label`.
-    pub fn under(&self, label: &str) -> bool {
-        self.path.iter().any(|p| p == label)
-    }
-
-    /// The label of the innermost part.
-    pub fn last(&self) -> &str {
-        self.path.last().map_or("", String::as_str)
-    }
-
     /// Formats the path with the entry's index, e.g. `method bar()I: Code[12]`.
     pub fn location(&self) -> String {
         let path = self.path.join(": ");
@@ -80,22 +70,25 @@ pub fn compare(dotty: &Part, ours: &Part, path: &mut Vec<String>, out: &mut Vec<
         }
     }
 
-    for d in &dotty.parts {
+    for (i, d) in dotty.parts.iter().enumerate() {
         path.push(d.label.clone());
-        match find(&ours.parts, &d.label) {
+        match counterpart(&dotty.parts, i, &ours.parts) {
             Some(o) => compare(d, o, path, out),
             None => out.push(difference(path, Kind::Part, 0, d.label.clone(), ABSENT.into())),
         }
         path.pop();
     }
-    for o in ours.parts.iter().filter(|o| find(&dotty.parts, &o.label).is_none()) {
-        path.push(o.label.clone());
-        out.push(difference(path, Kind::Part, 0, ABSENT.into(), o.label.clone()));
-        path.pop();
+    for (i, o) in ours.parts.iter().enumerate() {
+        if counterpart(&ours.parts, i, &dotty.parts).is_none() {
+            path.push(o.label.clone());
+            out.push(difference(path, Kind::Part, 0, ABSENT.into(), o.label.clone()));
+            path.pop();
+        }
     }
 
     let common = |a: &[Part], b: &[Part]| -> Vec<String> {
-        a.iter().filter(|p| b.iter().any(|q| q.label == p.label)).map(|p| p.label.clone()).collect()
+        let kept = (0..a.len()).filter(|&i| counterpart(a, i, b).is_some());
+        kept.map(|i| a[i].label.clone()).collect()
     };
     let (d, o) = (common(&dotty.parts, &ours.parts), common(&ours.parts, &dotty.parts));
     if d != o {
@@ -103,8 +96,12 @@ pub fn compare(dotty: &Part, ours: &Part, path: &mut Vec<String>, out: &mut Vec<
     }
 }
 
-fn find<'a>(parts: &'a [Part], label: &str) -> Option<&'a Part> {
-    parts.iter().find(|p| p.label == label)
+/// Finds the part of `other` that `parts[i]` is compared with: the one with its label and its
+/// number among the parts with that label.
+fn counterpart<'a>(parts: &[Part], i: usize, other: &'a [Part]) -> Option<&'a Part> {
+    let label = &parts[i].label;
+    let nth = parts[..i].iter().filter(|p| &p.label == label).count();
+    other.iter().filter(|p| &p.label == label).nth(nth)
 }
 
 fn difference(path: &[String], kind: Kind, index: usize, dotty: String, ours: String) -> Difference {

@@ -3,7 +3,7 @@
 
 use super::Bytes;
 use crate::Pool;
-use crate::modified_utf8::decode_units;
+use crate::modified_utf8::{decode_units, encode};
 use crate::pool::Entry;
 
 /// An attribute: its name and body.
@@ -43,10 +43,12 @@ pub fn read_raw(bytes: &[u8]) -> Result<RawClass, String> {
     let (minor, major) = (b.u2()?, b.u2()?);
     let pool = pool(&mut b)?;
     let access = b.u2()?;
-    let class = |i: u16| (i != 0).then(|| pool.class_name(i));
-    let name = class(b.u2()?).ok_or("a class without a name")?;
-    let superclass = class(b.u2()?);
-    let interfaces = (0..b.u2()?).map(|_| Ok(pool.class_name(b.u2()?))).collect::<Result<_, String>>()?;
+    let name = pool.read_class(b.u2()?)?;
+    let superclass = match b.u2()? {
+        0 => None,
+        i => Some(pool.read_class(i)?),
+    };
+    let interfaces = (0..b.u2()?).map(|_| pool.read_class(b.u2()?)).collect::<Result<_, String>>()?;
     let fields = members(&mut b, &pool)?;
     let methods = members(&mut b, &pool)?;
     let attributes = read_attributes(&mut b, &pool)?;
@@ -60,7 +62,7 @@ fn members(b: &mut Bytes, pool: &Pool) -> Result<Vec<RawMember>, String> {
     (0..b.u2()?)
         .map(|_| {
             let access = b.u2()?;
-            let (name, descriptor) = (pool.text(b.u2()?), pool.text(b.u2()?));
+            let (name, descriptor) = (pool.read_utf8(b.u2()?)?, pool.read_utf8(b.u2()?)?);
             Ok(RawMember { access, name, descriptor, attributes: read_attributes(b, pool)? })
         })
         .collect()
@@ -70,7 +72,7 @@ fn members(b: &mut Bytes, pool: &Pool) -> Result<Vec<RawMember>, String> {
 pub fn read_attributes(b: &mut Bytes, pool: &Pool) -> Result<Vec<RawAttribute>, String> {
     (0..b.u2()?)
         .map(|_| {
-            let name = pool.text(b.u2()?);
+            let name = pool.read_utf8(b.u2()?)?;
             let n = b.u4()? as usize;
             Ok(RawAttribute { name, body: b.take(n)?.to_vec() })
         })
@@ -87,9 +89,8 @@ fn pool(b: &mut Bytes) -> Result<Pool, String> {
             1 => {
                 let n = usize::from(b.u2()?);
                 let bytes = b.take(n)?;
-                let units =
-                    decode_units(bytes).unwrap_or_else(|| bytes.iter().map(|&c| u16::from(c)).collect());
-                Entry::Utf8(units.into())
+                let units = decode_units(bytes).filter(|units| encode(units) == bytes);
+                Entry::Utf8(units.ok_or("a malformed Utf8 constant")?.into())
             }
             3 => Entry::Integer(b.u4()? as i32),
             4 => Entry::Float(b.u4()?),
@@ -115,4 +116,18 @@ fn pool(b: &mut Bytes) -> Result<Pool, String> {
         }
     }
     Ok(Pool::read(entries))
+}
+
+impl Pool {
+    /// Reads `Utf8` entry `i` as text, lone surrogates as escaped units; refuses another entry.
+    pub fn read_utf8(&self, i: u16) -> Result<String, String> {
+        let Some(Entry::Utf8(units)) = self.entry(i) else { return Err(format!("constant #{i} is no Utf8")) };
+        Ok(String::from_utf16(units).unwrap_or_else(|_| format!("{units:x?}")))
+    }
+
+    /// Reads `Class` entry `i` as its internal name; refuses another entry.
+    pub fn read_class(&self, i: u16) -> Result<String, String> {
+        let Some(&Entry::Class(n)) = self.entry(i) else { return Err(format!("constant #{i} is no Class")) };
+        self.read_utf8(n)
+    }
 }

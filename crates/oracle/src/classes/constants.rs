@@ -1,5 +1,7 @@
 //! The constant pool entries of a class file as text without pool indexes.
 
+use std::cell::Cell;
+
 use classfile::{Bytes, Entry, Pool};
 
 /// The names of method handle kinds by reference kind (JVMS §5.4.3.5), from kind 1.
@@ -15,72 +17,96 @@ const HANDLE_KINDS: [&str; 9] = [
     "REF_invokeInterface",
 ];
 
-/// A class file's constant pool with its bootstrap methods as text.
+/// A class file's constant pool with its bootstrap methods as text, and whether an attribute
+/// was kept undecoded with possible pool indexes.
 pub struct Constants<'a> {
     pub pool: &'a Pool,
     pub bootstraps: Vec<String>,
+    pub undecoded: Cell<bool>,
 }
 
 impl<'a> Constants<'a> {
-    /// Reads the bootstrap methods of `BootstrapMethods` attribute `body` (empty without one).
+    /// Reads the bootstrap methods of `BootstrapMethods` attribute `body` (empty without one);
+    /// refuses bytes after them and an argument that needs a later bootstrap method.
     pub fn new(pool: &'a Pool, body: Option<&[u8]>) -> Result<Constants<'a>, String> {
-        let mut c = Constants { pool, bootstraps: Vec::new() };
+        let mut c = Constants { pool, bootstraps: Vec::new(), undecoded: Cell::new(false) };
         let Some(body) = body else { return Ok(c) };
         let mut b = Bytes::new(body, 0);
         for _ in 0..b.u2()? {
-            let handle = c.text(b.u2()?);
-            let args = (0..b.u2()?).map(|_| Ok(c.text(b.u2()?))).collect::<Result<Vec<_>, String>>()?;
+            let handle = c.text(b.u2()?)?;
+            let args = (0..b.u2()?).map(|_| c.text(b.u2()?)).collect::<Result<Vec<_>, String>>()?;
             c.bootstraps.push(format!("{handle} [{}]", args.join(", ")));
+        }
+        if !b.done() {
+            return Err("bytes after the BootstrapMethods attribute".into());
         }
         Ok(c)
     }
 
     /// Formats entry `i` as `javap` comments it, e.g. `Method A.f:()V` or `int 3`; a call site
-    /// or dynamic constant with its bootstrap method.
-    pub fn text(&self, i: u16) -> String {
-        let p = self.pool;
-        let Some(entry) = p.entry(i) else { return format!("#{i}?") };
-        match *entry {
+    /// or dynamic constant with its bootstrap method. Refuses an index without an entry and a
+    /// reference to an entry of the wrong kind.
+    pub fn text(&self, i: u16) -> Result<String, String> {
+        let entry = self.pool.entry(i).ok_or_else(|| format!("no constant #{i}"))?;
+        Ok(match *entry {
             Entry::Utf8(ref s) => utf16(s),
             Entry::Integer(v) => format!("int {v}"),
             Entry::Float(v) => format!("float {} ({v:#x})", f32::from_bits(v)),
             Entry::Long(v) => format!("long {v}"),
             Entry::Double(v) => format!("double {} ({v:#x})", f64::from_bits(v)),
-            Entry::Gap => "gap".into(),
-            Entry::Class(n) => format!("class {}", p.text(n)),
-            Entry::String(s) => format!("String {}", self.text(s)),
-            Entry::Fieldref(..) => format!("Field {}", self.member(i)),
-            Entry::Methodref(..) => format!("Method {}", self.member(i)),
-            Entry::InterfaceMethodref(..) => format!("InterfaceMethod {}", self.member(i)),
-            Entry::NameAndType(n, d) => format!("{}:{}", p.text(n), p.text(d)),
+            Entry::Gap => return Err(format!("constant #{i} is the gap after a long or double")),
+            Entry::Class(_) => format!("class {}", self.class(i)?),
+            Entry::String(s) => {
+                self.pool.read_utf8(s)?;
+                format!("String {}", self.text(s)?)
+            }
+            Entry::Fieldref(c, nt) => format!("Field {}", self.member(c, nt)?),
+            Entry::Methodref(c, nt) => format!("Method {}", self.member(c, nt)?),
+            Entry::InterfaceMethodref(c, nt) => format!("InterfaceMethod {}", self.member(c, nt)?),
+            Entry::NameAndType(..) => self.name_and_type(i)?,
             Entry::MethodHandle(kind, m) => {
                 let kind = HANDLE_KINDS.get(usize::from(kind).wrapping_sub(1)).copied().unwrap_or("REF_?");
-                format!("MethodHandle {kind} {}", self.text(m))
+                let member = self.pool.entry(m);
+                let member = matches!(
+                    member,
+                    Some(Entry::Fieldref(..) | Entry::Methodref(..) | Entry::InterfaceMethodref(..))
+                );
+                if !member {
+                    return Err(format!("constant #{m} is no member reference"));
+                }
+                format!("MethodHandle {kind} {}", self.text(m)?)
             }
-            Entry::MethodType(d) => format!("MethodType {}", p.text(d)),
+            Entry::MethodType(d) => format!("MethodType {}", self.utf8(d)?),
             Entry::InvokeDynamic(bsm, nt) | Entry::Dynamic(bsm, nt) => {
-                let bootstrap = self.bootstraps.get(usize::from(bsm)).map_or("?", String::as_str);
+                let bootstrap = self.bootstraps.get(usize::from(bsm));
+                let bootstrap = bootstrap.ok_or_else(|| format!("no bootstrap method {bsm} before #{i}"))?;
                 let kind = if matches!(entry, Entry::Dynamic(..)) { "Dynamic" } else { "InvokeDynamic" };
-                format!("{kind} {} {bootstrap}", self.text(nt))
+                format!("{kind} {} {bootstrap}", self.name_and_type(nt)?)
             }
-            Entry::Module(n) => format!("module {}", p.text(n)),
-            Entry::Package(n) => format!("package {}", p.text(n)),
-        }
+            Entry::Module(n) => format!("module {}", self.utf8(n)?),
+            Entry::Package(n) => format!("package {}", self.utf8(n)?),
+        })
     }
 
     /// Formats `Class` entry `i` as its internal name, `any` for 0.
-    pub fn class(&self, i: u16) -> String {
-        if i == 0 { "any".into() } else { self.pool.class_name(i) }
+    pub fn class(&self, i: u16) -> Result<String, String> {
+        if i == 0 { Ok("any".into()) } else { self.pool.read_class(i) }
     }
 
     /// Formats a `Utf8` entry, `-` for 0.
-    pub fn utf8(&self, i: u16) -> String {
-        if i == 0 { "-".into() } else { self.pool.text(i) }
+    pub fn utf8(&self, i: u16) -> Result<String, String> {
+        if i == 0 { Ok("-".into()) } else { self.pool.read_utf8(i) }
     }
 
-    fn member(&self, i: u16) -> String {
-        let (class, name, descriptor) = self.pool.member_parts(i);
-        format!("{class}.{name}:{descriptor}")
+    fn name_and_type(&self, i: u16) -> Result<String, String> {
+        let Some(&Entry::NameAndType(n, d)) = self.pool.entry(i) else {
+            return Err(format!("constant #{i} is no NameAndType"));
+        };
+        Ok(format!("{}:{}", self.pool.read_utf8(n)?, self.pool.read_utf8(d)?))
+    }
+
+    fn member(&self, class: u16, nt: u16) -> Result<String, String> {
+        Ok(format!("{}.{}", self.pool.read_class(class)?, self.name_and_type(nt)?))
     }
 }
 
