@@ -62,10 +62,14 @@ struct Args {
     /// number. Default: one per core.
     #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
     threads: Option<u16>,
-    /// Links the single-threaded C runtime: objects have no lock word and `Thread.start` ends the
-    /// program. Without it a `Thread` is an OS thread. Goes after one release (ADR 0160).
+    /// Builds a single-threaded executable: `Thread.start` ends the program, and a program that
+    /// starts no thread uses slightly less time and memory. Without it a `Thread` is an OS thread.
+    /// Goes after the next release.
     #[arg(long)]
     no_multithreading: bool,
+    /// Accepted as the default it now is, until the next release.
+    #[arg(long = "multithreading", hide = true, conflicts_with = "no_multithreading")]
+    _multithreading: bool,
     #[command(flatten)]
     quirks: lower::QuirkSwitches,
     /// `.scala` files and directories of them; without any, a main class of the classpath.

@@ -204,11 +204,13 @@ fn macros_expand_for_a_single_threaded_executable() {
     check_expanded_in("macros-single-threaded", "macros", &["--cp", &jar.to_string_lossy(), SINGLE_THREADED]);
 }
 
-/// `--no-multithreading` keeps the refusal of threads.
+/// `--no-multithreading` keeps the refusal of threads: `Thread.start` aborts the program.
 #[test]
 fn a_single_threaded_executable_refuses_threads() {
     let (_, bin) = build_sources_with("uncaught", &[SINGLE_THREADED]);
     let out = output(&mut Command::new(bin), "run", timeout());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("threads are not supported in executables"), "{stderr}");
+    assert_eq!(out.status.signal(), Some(SIGABRT), "{}: {stderr}", out.status);
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "", "{stderr}");
 }

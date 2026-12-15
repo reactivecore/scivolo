@@ -115,6 +115,9 @@ scivolo-aot -o hello hello.scala
 - `--native-linking OPTION` (repeatable) and `//> using nativeLinking OPTION…` pass options to `cc`,
   e.g. `-L/opt/homebrew/opt/libpq/lib` for the directory of another library. A relative `-L` is
   resolved against the working directory.
+- A `Thread` is an OS thread, so threads run in parallel. `--no-multithreading` builds a
+  single-threaded executable, in which `Thread.start` ends the program; it goes after the next
+  release.
 
 ## JVM-Compiler
 
