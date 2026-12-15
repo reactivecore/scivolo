@@ -15,6 +15,10 @@ typedef struct {
     // `stack_limit` while the stack's reserve is open, and whether it is.
     char *saved_limit;
     int overflowing;
+    // Whether this is the main thread.
+    int main_thread;
+    // The thread's alternate stack for signal handlers.
+    void *signal_stack;
     // The current `java.lang.Thread` and native thread objects.
     void *thread[2];
 } scivolo_aot_state_t;
@@ -29,7 +33,7 @@ _Static_assert(offsetof(scivolo_aot_state_t, stack_limit) == 8, "STACK_LIMIT");
 #define THREAD_LOCAL
 #endif
 
-// The state of the calling thread; the main thread's is a collector root.
+// The state of the calling thread, a collector root while the thread runs compiled code.
 extern THREAD_LOCAL scivolo_aot_state_t scivolo_aot_state;
 
 #endif

@@ -2,7 +2,6 @@
 // itable search and trait tests.
 #define _GNU_SOURCE
 #include "state.h"
-#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,31 +32,30 @@ void *scalanative_GC_alloc_array(void *info, uint64_t length, uint64_t stride);
 
 THREAD_LOCAL scivolo_aot_state_t scivolo_aot_state;
 
-// The calling thread's state, which compiled code entered from C puts into the pinned register.
-scivolo_aot_state_t *scivolo_aot_current_state(void) { return &scivolo_aot_state; }
+void scivolo_aot_thread_enter(void);
+
+// The calling thread's state, which compiled code entered from C puts into the pinned register;
+// set up at the thread's first entry.
+scivolo_aot_state_t *scivolo_aot_current_state(void) {
+#ifdef SCALANATIVE_MULTITHREADING_ENABLED
+    if (scivolo_aot_state.stack_high == 0)
+        scivolo_aot_thread_enter();
+#endif
+    return &scivolo_aot_state;
+}
 
 // Throws `exc` from C: the calling Scala code finds it after the call returns.
 void scalanative_throw(void *exc) { scivolo_aot_state.exception = exc; }
 
+void scivolo_aot_fault_init(void);
+void scivolo_aot_thread_stack(char **low, char **high);
 void scivolo_aot_stack_init(char *low, char *high);
 
 // Starts the collector on the calling thread's whole stack, with the module slots and the
 // thread's state as roots, and sets the stack limit.
 void scivolo_aot_start_gc(void) {
     char *low, *high;
-#ifdef __APPLE__
-    high = pthread_get_stackaddr_np(pthread_self());
-    low = high - pthread_get_stacksize_np(pthread_self());
-#else
-    pthread_attr_t attr;
-    void *addr;
-    size_t size;
-    pthread_getattr_np(pthread_self(), &attr);
-    pthread_attr_getstack(&attr, &addr, &size);
-    pthread_attr_destroy(&attr);
-    low = addr;
-    high = low + size;
-#endif
+    scivolo_aot_thread_stack(&low, &high);
     scivolo_GC_init(low, high);
     scalanative_GC_add_roots(scivolo_aot_modules, scivolo_aot_modules + scivolo_aot_modules_count);
     scalanative_GC_add_roots(&scivolo_aot_state, &scivolo_aot_state + 1);
@@ -65,6 +63,8 @@ void scivolo_aot_start_gc(void) {
         char *start = scivolo_aot_globals[i].start;
         scalanative_GC_add_roots(start, start + scivolo_aot_globals[i].size);
     }
+    scivolo_aot_fault_init();
+    scivolo_aot_state.main_thread = 1;
     scivolo_aot_stack_init(low, high);
 }
 

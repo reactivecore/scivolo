@@ -2,6 +2,7 @@
 // table `scivolo_aot_frames`. As in crates/vm/src/natives/unwind.rs, `get_context` snapshots the
 // frames and a cursor is `[generation, index]` into the snapshot.
 #include "state.h"
+#include <pthread.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -42,9 +43,11 @@ void *scalanative_GC_alloc_array(void *info, uint64_t length, uint64_t stride);
 
 // The indices of the frames, by the address of their code.
 static uint32_t *by_address = 0;
-static uint64_t generation = 0;
-static const char *ips[MAX_FRAMES + SKIPPABLE];
-static int64_t ip_count = 0;
+static pthread_once_t by_address_once = PTHREAD_ONCE_INIT;
+// The snapshot of the calling thread.
+static THREAD_LOCAL uint64_t generation = 0;
+static THREAD_LOCAL const char *ips[MAX_FRAMES + SKIPPABLE];
+static THREAD_LOCAL int64_t ip_count = 0;
 
 static int by_start(const void *a, const void *b) {
     const char *x = scivolo_aot_frame_code[*(const uint32_t *)a];
@@ -52,15 +55,18 @@ static int by_start(const void *a, const void *b) {
     return x < y ? -1 : x > y;
 }
 
+static void sort_by_address(void) {
+    int64_t n = scivolo_aot_frames_count;
+    by_address = malloc(sizeof(uint32_t) * (n > 0 ? n : 1));
+    for (int64_t i = 0; i < n; i++)
+        by_address[i] = (uint32_t)i;
+    qsort(by_address, n, sizeof(uint32_t), by_start);
+}
+
 // The method whose code holds `pc`, if compiled.
 static const Frame *frame_at(const char *pc) {
     int64_t n = scivolo_aot_frames_count;
-    if (by_address == 0) {
-        by_address = malloc(sizeof(uint32_t) * (n > 0 ? n : 1));
-        for (int64_t i = 0; i < n; i++)
-            by_address[i] = (uint32_t)i;
-        qsort(by_address, n, sizeof(uint32_t), by_start);
-    }
+    pthread_once(&by_address_once, sort_by_address);
     int64_t lo = 0, hi = n;
     while (lo < hi) {
         int64_t mid = lo + (hi - lo) / 2;

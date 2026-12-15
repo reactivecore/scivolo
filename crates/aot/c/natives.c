@@ -1,5 +1,6 @@
 // Natives the VM implements in Rust, for executables: the current thread, stack guards (no-ops:
-// stack.c guards the stack), and the LLVM intrinsics Scala Native's code calls.
+// stack.c guards the stack; thread_life.c with multithreading), and the LLVM intrinsics Scala
+// Native's code calls.
 #include "state.h"
 #include <math.h>
 #include <stdint.h>
@@ -10,11 +11,13 @@ void scalanative_assignCurrentThread(void *thread, void *native) {
 }
 void *scalanative_currentThread(void) { return scivolo_aot_state.thread[0]; }
 void *scalanative_currentNativeThread(void) { return scivolo_aot_state.thread[1]; }
-void scalanative_setupCurrentThreadInfo(void *thread) {}
 
+#ifndef SCALANATIVE_MULTITHREADING_ENABLED
+void scalanative_setupCurrentThreadInfo(void *stack_bottom, int32_t stack_size, int8_t main) {}
 void scalanative_StackOverflowGuards_setup(int main) {}
 void scalanative_StackOverflowGuards_reset(void) {}
 void scalanative_StackOverflowGuards_close(void) {}
+#endif
 int64_t scalanative_StackOverflowGuards_size(void) { return 0; }
 int64_t scalanative_Throwable_sizeOfExceptionWrapper(void) { return 0; }
 
