@@ -7,8 +7,6 @@
 use super::{Decls, decls, stubs};
 use crate::R;
 use crate::reach::Reach;
-use cranelift_codegen::ir::InstBuilder;
-use cranelift_module::{Linkage, Module};
 use cranelift_object::ObjectModule;
 use nir::{GlobalId, Pool};
 
@@ -32,19 +30,5 @@ pub fn guarded(pool: &Pool, g: GlobalId) -> bool {
 /// Reaches `HOOKS` and exports each under its C name, which `externalThreads.c` calls, as
 /// Scala Native's `Generate.depends` keeps them.
 pub fn export_hooks(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls) -> R<()> {
-    let owner = reach.world.top(THREAD_MODULE);
-    for name in HOOKS {
-        let g = reach.world.member(owner, &format!("C{}{name}", name.len()));
-        let target = decls.func(module, reach, g)?;
-        let sig = module.declarations().get_function_decl(target).signature.clone();
-        let id = module.declare_function(name, Linkage::Export, &sig).map_err(|e| e.to_string())?;
-        stubs::define_function(module, id, sig, |b, module, args| {
-            let target = module.declare_func_in_func(target, b.func);
-            let call = b.ins().call(target, args);
-            let results = b.inst_results(call).to_vec();
-            b.ins().return_(&results);
-            Ok(())
-        })?;
-    }
-    Ok(())
+    HOOKS.iter().try_for_each(|name| stubs::export_extern(module, reach, decls, THREAD_MODULE, name))
 }

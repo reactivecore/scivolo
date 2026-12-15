@@ -4,6 +4,7 @@
 use super::{Decls, thread_state};
 use crate::R;
 use crate::blob::Blob;
+use crate::reach::Reach;
 use cranelift_codegen::Context;
 use cranelift_codegen::ir::{AbiParam, InstBuilder, Signature, TrapCode, Value, types};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
@@ -49,6 +50,29 @@ pub fn define_function(
     b.finalize(module.target_config());
     let defined = module.define_function(id, &mut ctx);
     defined.map_err(|e| format!("{}: {e:?}", module.declarations().get_function_decl(id).linkage_name(id)))
+}
+
+/// Reaches the extern function C name `name` of module `owner` and exports a function of that
+/// name that calls it, as Scala Native's `Generate.depends` keeps the runtime's hooks C calls.
+pub fn export_extern(
+    module: &mut ObjectModule,
+    reach: &mut Reach,
+    decls: &mut Decls,
+    owner: &str,
+    name: &str,
+) -> R<()> {
+    let owner = reach.world.top(owner);
+    let g = reach.world.member(owner, &format!("C{}{name}", name.len()));
+    let target = decls.func(module, reach, g)?;
+    let sig = module.declarations().get_function_decl(target).signature.clone();
+    let id = module.declare_function(name, Linkage::Export, &sig).map_err(|e| e.to_string())?;
+    define_function(module, id, sig, |b, module, args| {
+        let target = module.declare_func_in_func(target, b.func);
+        let call = b.ins().call(target, args);
+        let results = b.inst_results(call).to_vec();
+        b.ins().return_(&results);
+        Ok(())
+    })
 }
 
 /// The prefix of the C functions of Scala Native's continuations (`delimcc`), which executables

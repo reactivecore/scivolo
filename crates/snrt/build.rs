@@ -95,9 +95,12 @@ const GC_CONFIG: [&str; 6] = [
 const MULTITHREADING: &str = "-DSCALANATIVE_MULTITHREADING_ENABLED";
 
 /// The sources under `native/` only the multithreaded archive has: the entry of threads C
-/// created into Scala code.
-const MULTITHREADING_ONLY: [&str; 2] =
-    ["nativelib/scala-native/externalThreads.c", "nativelib/scala-native/gc/immix_commix/ExternalThreads.c"];
+/// created into Scala code, and the module initialization of several threads.
+const MULTITHREADING_ONLY: [&str; 3] = [
+    "nativelib/scala-native/externalThreads.c",
+    "nativelib/scala-native/gc/immix_commix/ExternalThreads.c",
+    "nativelib/scala-native/module_load.c",
+];
 
 /// Archives `objs` at `archive`.
 fn archive(objs: &[PathBuf], archive: &Path) {

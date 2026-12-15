@@ -131,6 +131,7 @@ pub fn compile(world: &mut World, root: Root, options: Options, timings: &mut Ti
     }
     if multithreading {
         external_threads::export_hooks(&mut module, &mut reach, &mut decls)?;
+        modules::export_init_hooks(&mut module, &mut reach, &mut decls)?;
     }
     // Temporary until #115 (library cache): library functions are compiled again for every
     // program.
