@@ -1,0 +1,4 @@
+sums right: true
+threads distinct: true
+native-thread, daemon true, main false
+locked: 200000 of 200000

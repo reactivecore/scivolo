@@ -35,6 +35,13 @@ and libgccjit are C libraries without Cranelift's arm64 Mach-O writer and ABI co
   the collector's `scalanative_GC_set_mutator_thread_state` capturing the callee-saved registers
   before it changes any; a pointer-sized result waits in a frame slot until the thread is managed
   again.
+- **Calls from C (with `--multithreading`):** a function C calls runs in Scala Native's managed
+  scope (its `externalThreads.c`, vendored), so a callback during a `@blocking` call or on a thread
+  C created takes part in collections, and such a thread gets a `Thread` of its own. An own entry
+  that only registers the thread was rejected: every such thread would be `main` to monitors. The
+  state of a thread other than main is a root through a list the collector scans; a thread-exit
+  destructor removes its entry by address without reading thread-local memory, which the C
+  library may have freed by then.
 
 ## Consequences
 - Codegen takes microseconds per function; the external link dominates the build time.

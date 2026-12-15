@@ -89,6 +89,21 @@ fn an_uncaught_exception_on_a_thread_prints_its_trace() {
     );
 }
 
+#[test]
+fn threads_c_created_call_scala_while_collections_run() {
+    check_small_heap("foreignthreads");
+}
+
+#[test]
+fn a_thread_c_created_releases_its_thread_when_it_ends() {
+    check_small_heap("foreignexit");
+}
+
+#[test]
+fn a_callback_during_a_blocking_call_runs_managed() {
+    check_small_heap("blockingcallback");
+}
+
 /// A fault or a SIGSEGV the handler does not own ends the process with its signal.
 #[test]
 fn a_fault_that_is_no_overflow_ends_the_process() {

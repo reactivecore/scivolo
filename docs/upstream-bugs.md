@@ -2048,3 +2048,35 @@ the release binaries, run from the repository root:
 
     - **Expected**: `5050`, as our executables print.
     - **Observed**: `159506126` in one run on macOS arm64; the number depends on what took the memory.
+80. **The first thread C created hangs when it calls Scala code** (Scala Native 0.5.13
+    `externalThreads.c`, `Thread.adoptExternalThread`).
+    - A thread that `pthread_create` started calls a `CFuncPtr`; before the program started a
+      `Thread`, the call never reaches the Scala function, also after `Thread.currentThread()` on
+      main. After a started and joined `Thread` it runs (`tests/aot/foreignexit` starts one). Our
+      executables with `--multithreading` run it (case 3, #596). The cause is not known.
+    - **Reproduce**: as `tests/aot/foreignfirst/foreignfirst.scala`, `just aot-native foreignfirst 64M`
+      (`scala-cli --power package --native --native-version 0.5.13`, run with a 20 s alarm); ours
+      with `just aot-repeat foreignfirst 5 2M --multithreading`
+
+      ```scala
+      import scala.scalanative.posix.pthread.{pthread_create, pthread_join}
+      import scala.scalanative.posix.sys.types.pthread_t
+      import scala.scalanative.unsafe.*
+
+      object foreignfirst {
+        val start: CFuncPtr1[CVoidPtr, CVoidPtr] = (_: CVoidPtr) => {
+          println("in a thread C created")
+          null
+        }
+
+        def main(args: Array[String]): Unit = {
+          val id = stackalloc[pthread_t]()
+          pthread_create(id, null, start, null)
+          pthread_join(!id, null)
+          println("joined")
+        }
+      }
+      ```
+
+    - **Expected**: `in a thread C created`, then `joined`, as our executables print.
+    - **Observed**: nothing; the program runs until killed (20 s), with a heap of 2 MB or 64 MB.
