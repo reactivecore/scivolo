@@ -15,15 +15,18 @@ const DEALIAS_STEPS: u32 = 100;
 
 impl Host {
     pub fn show_type(&mut self, t: TypeId) -> Fallible<String> {
-        Ok(self.u.show_source(t, true, false)?)
+        let outer = self.outer_param_names(t);
+        Ok(self.u.show_source_within(t, true, false, outer)?)
     }
 
     pub fn show_type_ansi(&mut self, t: TypeId) -> Fallible<String> {
-        Ok(self.u.show_source(t, true, true)?)
+        let outer = self.outer_param_names(t);
+        Ok(self.u.show_source_within(t, true, true, outer)?)
     }
 
     pub fn show_type_short(&mut self, t: TypeId) -> Fallible<String> {
-        Ok(self.u.show_source(t, false, false)?)
+        let outer = self.outer_param_names(t);
+        Ok(self.u.show_source_within(t, false, false, outer)?)
     }
 
     pub fn show_type_structure(&mut self, t: TypeId) -> Fallible<Printed> {
@@ -51,7 +54,8 @@ impl Host {
             if names.len() != targs.len() {
                 return unsupported("appliedTo of a polymorphic type with another number of arguments");
             }
-            let method = self.u.method_of_binder(binder);
+            let origin = self.binder_origins.get(&binder).copied().unwrap_or(binder);
+            let method = self.u.method_of_binder(origin);
             return Ok(typer::instantiate_poly(&mut self.u, result, (binder, &names), &targs, method));
         }
         let t = self.u.intern_applied(tycon, &targs);
@@ -123,6 +127,7 @@ impl Host {
         }
         let m = self.u.term_type(Some(t), s);
         let m = typer::effective_constructor_info(&mut self.u, s, m, Some(t));
+        let m = self.as_dotty_info(s, m);
         let shape = self.u.ty(m);
         let method = matches!(shape, Type::Method { .. } | Type::Poly { .. });
         let bounds = match shape {

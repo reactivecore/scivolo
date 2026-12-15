@@ -15,7 +15,8 @@ use tasty::{Kind, SymbolId};
 impl Host {
     /// The declarations of kind `what` (`methods`, `fields`, `types`, `memberType` for the types
     /// but object classes, `all`), named as after a `\0` in it if given, of class `s`, or of the
-    /// class a type `s` stands for or is bounded by (dotty's `typeRef.decls`), as
+    /// class a type `s` stands for or is bounded by, or of the class of value `s`'s type, as an
+    /// object's class (dotty's `unforcedDecls`), as
     /// `package_declared` of a package; refused as `completed` refuses.
     pub fn declared(&mut self, s: SymbolId, what: String) -> Fallible<Vec<Seen>> {
         self.completed(s)?;
@@ -23,12 +24,12 @@ impl Host {
         if self.u.symbol(s).kind == Kind::Package {
             return self.package_declared(s, what, name);
         }
-        let class = match self.u.symbol(s).kind.is_type() && !self.u.is_class(s) {
-            true => {
+        let class = match self.u.is_class(s) {
+            true => Some(s),
+            false => {
                 let info = self.u.info(s);
                 self.u.class_symbol(info)
             }
-            false => Some(s).filter(|&c| self.u.is_class(c)),
         };
         let mut decls = class.map(|c| self.u.symbol(c).decls.clone()).unwrap_or_default();
         if let Some(c) = class {

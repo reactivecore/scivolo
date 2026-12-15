@@ -285,6 +285,15 @@ fn a_nullable_method_of_a_java_source_is_not_a_string() {
     assert!(!refused.status.success() && stderr.contains("nullable.scala:7:"), "{stderr}");
 }
 
+/// A sum mirror of a Java enum, which dotty synthesizes, is refused rather than not found.
+#[test]
+fn a_sum_mirror_of_a_java_enum_is_refused() {
+    let Some((mut scivolo, _)) = scivolo("enummirror") else { return };
+    let refused = output(&mut scivolo);
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(!refused.status.success() && stderr.contains("does not support sum Mirror"), "{stderr}");
+}
+
 #[test]
 fn a_receiver_parameter_is_refused_by_name() {
     let Some((mut scivolo, _)) = scivolo("refused") else { return };
