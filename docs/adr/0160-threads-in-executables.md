@@ -54,8 +54,10 @@ written for it. The interpreter stays on green threads (ADR 0003, #596).
 - One-shot continuations in the single-threaded runtime too: without OS threads only coroutines
   would use them, and that runtime goes after one release.
 - Virtual threads that leave their carrier in module initialization, as in Scala Native:
-  `module_load.c` keeps the construction in the carrier's thread-local state, so the program
-  crashes (`docs/upstream-bugs.md` 81). The JVM pins a virtual thread in class initialization too.
+  `module_load.c` keeps the construction in the carrier's thread-local state, and a wait outside
+  the thread's continuation suspends to a boundary that does not enclose it, so the program
+  crashes (`docs/upstream-bugs.md` 81, 82). The JVM pins a virtual thread in class
+  initialization too.
 
 ## Consequences
 - Two CPU-bound threads take half the time of one:
@@ -73,6 +75,5 @@ written for it. The interpreter stays on green threads (ADR 0003, #596).
     to +7 % and `loops` from −7 % to −20 %.
   - Peak memory +0.74–0.86 MB, executables +0.91 MB.
 - An extern that blocks but is not marked `@blocking` stalls collections, as in Scala Native.
-- A virtual thread runs on a 1 MB stack, of which 64 KB above its guard page are the margin for
-  `StackOverflowError`, about the room Scala Native keeps there: recursion goes 98 % as deep.
+- A virtual thread runs on a 1 MB stack, of which a quarter is the margin for `StackOverflowError`.
 - A virtual thread that waits for a module constructed elsewhere holds its carrier meanwhile.

@@ -194,6 +194,22 @@ fn virtual_threads_resume_on_other_carriers_while_collections_run() {
     assert_collections(&check_with_heap("virtualthreads", VIRTUAL_THREADS_HEAP));
 }
 
+/// Fails unless a virtual thread is pinned while it constructs an object or waits for its
+/// construction: `module_load.c` then stops on an assertion, or a waiter resumes on another
+/// carrier with the state of the first.
+#[test]
+fn virtual_threads_wait_for_an_object_whose_constructor_parks() {
+    check_small_heap("modulepark");
+}
+
+/// Fails unless a virtual thread is pinned while it waits for an object's construction: where its
+/// carrier runs it outside its continuation (an uncaught exception handler), it suspends to a
+/// boundary that does not enclose it and the program stops.
+#[test]
+fn virtual_threads_wait_for_an_object_also_outside_their_continuation() {
+    check_small_heap("vmodulewait");
+}
+
 #[test]
 fn one_shot_continuations_suspend_and_resume() {
     check_small_heap("oneshot");

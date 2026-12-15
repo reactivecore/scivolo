@@ -45,7 +45,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 77 | Scala Native | fixed by scala-native/scala-native#5709, not released |
 | 78 | Scala Native | not reported |
 | 79 | Scala Native | not reported |
-| 81 | Scala Native | not reported |
+| 81, 82 | Scala Native | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2120,3 +2120,53 @@ the release binaries, run from the repository root:
     - **Expected**: `values 42`, `constructions 1`, as our executables print.
     - **Observed** (macOS arm64): 5 of 5 runs end by SIGSEGV (`Unhandled signal 11, si_addr=0x8`)
       without output.
+82. **A virtual thread that waits for an object's construction outside its continuation crashes
+    the program** (Scala Native 0.5.13 `runtime/package.scala`
+    `waitForModuleInitializationMultithreaded`, `VirtualThread.scala` `RunLoop`).
+    - The carrier runs some code of a mounted virtual thread outside its boundary: before it
+      (`Continuations.single.enter`), after its body (`Success` in `runBody`), after a resume
+      (`Reference.reachabilityFence`) and the uncaught exception handler. A wait there for an object
+      another thread constructs suspends with `Object.wait`: to the thread's boundary, which does
+      not enclose the caller, or without one, which throws `IllegalMonitorStateException` from the
+      wait's `synchronized`. The runtime's own objects make this a rare race at the start of a
+      program with virtual threads. Our executables pin the virtual thread while it waits (case 3,
+      #1018), as in 81.
+    - **Reproduce**: `tests/aot/vmodulewait/vmodulewait.scala` (below), `just aot-native-repeat
+      vmodulewait 5 64M`; ours with `just aot-repeat vmodulewait 10 4M`
+
+      ```scala
+      import java.util.concurrent.CountDownLatch
+      import java.util.concurrent.atomic.AtomicReference
+
+      object Started:
+        val latch = new CountDownLatch(1)
+
+      object Slow:
+        val value: Int =
+          Started.latch.countDown()
+          Thread.sleep(300)
+          42
+
+      @main def vmodulewait(): Unit =
+        Started.latch
+        val (inBody, handled) = (new AtomicReference[String], new AtomicReference[String])
+        Thread.setDefaultUncaughtExceptionHandler((_, e) => handled.set(s"${e.getMessage} ${Slow.value}"))
+        val threads = Seq(
+          Thread.ofVirtual().start { () =>
+            Started.latch.await()
+            inBody.set(s"body ${Slow.value}")
+          },
+          Thread.ofVirtual().start { () =>
+            Started.latch.await()
+            throw new RuntimeException("handler")
+          }
+        )
+        println(s"main ${Slow.value}")
+        threads.foreach(_.join())
+        println(inBody.get)
+        println(handled.get)
+      ```
+
+    - **Expected**: `main 42`, `body 42`, `handler 42`, as the JVM and our executables print.
+    - **Observed** (macOS arm64): 5 of 5 runs stop with `[ScalaNative Continuations | Error] the
+      boundary does not enclose the caller`.

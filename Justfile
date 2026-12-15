@@ -141,6 +141,53 @@ aot-repeat name runs heap *flags: (_build "aot fetch")
     head -n 3 "$bin.err"
     echo "{{ name }}: $failed of {{ runs }} runs failed; $((SECONDS - start)) s, slowest run $slowest s"
 
+# Like `aot-repeat`, with `jobs` loops of `runs` runs each in parallel, for failures that need
+# load; prints the failures counted by exit status and the last line of stderr. The failed runs'
+# output goes to tmp/aot/stress/<name>.<job>.<run>.{out,err}.
+[group('aot'), doc("Run a program of tests/aot many times in parallel loops against its `.check`")]
+aot-stress name runs heap jobs *flags: (_build "aot fetch")
+    #!/usr/bin/env bash
+    mkdir -p tmp/aot/stress
+    bin=tmp/aot/stress/{{ name }}
+    rm -f "$bin".*
+    {{ limited }} target/release/scivolo-aot {{ flags }} -o "$bin" --main {{ name }} tests/aot/{{ name }} || exit 1
+    export GC_INITIAL_HEAP_SIZE={{ heap }} GC_MAXIMUM_HEAP_SIZE={{ heap }}
+    start=$SECONDS
+    loop() {
+      for i in $(seq {{ runs }}); do
+        {{ limited }} "$bin" > "$bin.$1.out" 2> "$bin.$1.err"
+        status=$?
+        if [ $status -ne 0 ] || ! diff -q "$bin.$1.out" tests/aot/{{ name }}/{{ name }}.check > /dev/null; then
+          echo "exit $status: $(grep -v '^\[probe\]' "$bin.$1.err" | head -n 1 | cut -c 1-120)" >> "$bin.$1.failures"
+          cp "$bin.$1.out" "$bin.$1.$i.out"; cp "$bin.$1.err" "$bin.$1.$i.err"
+        fi
+      done
+      touch "$bin.$1.failures"
+    }
+    for j in $(seq {{ jobs }}); do loop "$j" & done
+    wait
+    cat "$bin".*.failures | sed 's/^\(exit [0-9]*: \)\[[^]]*\] \[[^]]*\] /\1/' | sort | uniq -c | sort -rn
+    echo "{{ name }}: $(cat "$bin".*.failures | wc -l | tr -d ' ') of $(({{ runs }} * {{ jobs }})) runs failed; $((SECONDS - start)) s"
+
+# Waits up to `limit` seconds for a process whose executable is named `name` to run longer than
+# `secs` seconds, then samples its thread stacks as `proc-stacks` does.
+[group('aot'), doc("Wait for a process of an executable name that hangs and sample its stacks")]
+proc-hang name secs limit:
+    #!/usr/bin/env bash
+    mkdir -p tmp/stacks
+    for _ in $(seq {{ limit }}); do
+      for pid in $(pgrep -x {{ quote(name) }}); do
+        t=$(ps -o etime= -p "$pid" | tr -d ' :')
+        if [ -n "$t" ] && [ "$((10#$t))" -ge {{ secs }} ]; then
+          sample "$pid" 1 -file "tmp/stacks/{{ name }}.$pid.txt" > /dev/null 2>&1
+          echo "tmp/stacks/{{ name }}.$pid.txt"
+          exit 0
+        fi
+      done
+      sleep 1
+    done
+    echo "none"
+
 # List the processes whose executable is named `name`: elapsed and CPU time, state, and pending
 # and blocked signals.
 [group('aot'), doc("List the processes of an executable name with their elapsed time and signals")]
