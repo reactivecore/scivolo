@@ -221,6 +221,22 @@ fn stackalloc_allocates_at_least_its_computed_size() {
 }
 
 #[test]
+fn c_structs_and_arrays_keep_the_memory_they_point_into() {
+    let (dir, bin) = build_sources("structkept");
+    let expected = std::fs::read_to_string(dir.join("structkept.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &[]), expected);
+}
+
+/// Runs the program with a heap of at most 200 MB, half of what each of its loops allocates.
+#[test]
+fn stackalloc_memory_is_scanned_and_released() {
+    let (dir, bin) = build_sources("stackallocs");
+    let expected = std::fs::read_to_string(dir.join("stackallocs.check")).expect("the .check file");
+    let out = output(Command::new(bin).env("GC_MAXIMUM_HEAP_SIZE", "209715200"), "run", timeout());
+    assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{}", String::from_utf8_lossy(&out.stderr));
+}
+
+#[test]
 fn a_boundary_stops_naming_continuations_as_unsupported() {
     let (_, bin) = build_sources("nocontinuations");
     let out = output(&mut Command::new(bin), "run", timeout());

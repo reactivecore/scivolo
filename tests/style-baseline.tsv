@@ -1,4 +1,3 @@
-crates/aot/src/codegen/memory.rs	fn-lines	memory_op
 crates/aot/src/codegen/mod.rs	fn-lines	compile
 crates/aot/src/codegen/objects.rs	fn-lines	object_op
 crates/aot/src/codegen/start.rs	fn-lines	define_main

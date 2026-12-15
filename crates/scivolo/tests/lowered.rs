@@ -116,6 +116,12 @@ fn extern_runtime_overloads_convert_their_arguments_as_their_bodies_or_are_refus
 }
 
 #[test]
+fn c_structs_and_arrays_keep_the_memory_they_point_into() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    prints_the_checks(&root.join("tests/aot"), "struct-kept-cache", &[("structkept", "structkept")]);
+}
+
+#[test]
 fn stackalloc_allocates_at_least_its_computed_size() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     prints_the_checks(

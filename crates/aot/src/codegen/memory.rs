@@ -2,8 +2,7 @@
 
 use super::body::FnBuilder;
 use crate::R;
-use cranelift_codegen::ir::{InstBuilder, MemFlagsData, StackSlotData, StackSlotKind, Value, types};
-use cranelift_module::Module;
+use cranelift_codegen::ir::{InstBuilder, MemFlagsData, StackSlotData, StackSlotKind, Value};
 use nir::{Op, Type, TypeId, Val};
 use vm::{align_of, size_of, struct_layout};
 
@@ -22,40 +21,7 @@ impl FnBuilder<'_, '_> {
                 return Ok(None);
             }
             Op::Elem { ty, ptr, indexes } => self.elem(*ty, *ptr, indexes)?,
-            Op::Stackalloc { ty, n } => {
-                let pool = &self.reach.world.pool;
-                let (size, align) = (size_of(pool, *ty), align_of(pool, *ty));
-                let count = match pool.val(*n) {
-                    Val::Int(k) if *k >= 0 => *k as u32,
-                    Val::Long(k) if *k >= 0 => *k as u32,
-                    Val::Size(k) => *k as u32,
-                    // Temporary until #115 (stackalloc shadow stack): dynamic counts take zeroed
-                    // memory that is never freed and not scanned by the collector.
-                    _ => {
-                        let ptr = self.decls.ptr;
-                        let n = self.val(*n)?;
-                        let n = match self.b.func.dfg.value_type(n) == ptr {
-                            true => n,
-                            false => self.b.ins().sextend(ptr, n),
-                        };
-                        let bytes = self.b.ins().imul_imm_s(n, size as i64);
-                        let alloc =
-                            self.decls.import(self.module, "scivolo_aot_stackalloc", &[ptr], Some(ptr))?;
-                        let fref = self.module.declare_func_in_func(alloc, self.b.func);
-                        let call = self.b.ins().call(fref, &[bytes]);
-                        return Ok(Some(self.b.inst_results(call)[0]));
-                    }
-                };
-                let bytes = size * count.max(1);
-                let addr = self.stack_slot(bytes, align);
-                let ptr = self.decls.ptr;
-                let memset = self.decls.import(self.module, "memset", &[ptr, types::I32, ptr], Some(ptr))?;
-                let (zero, len) =
-                    (self.b.ins().iconst(types::I32, 0), self.b.ins().iconst(ptr, bytes as i64));
-                let fref = self.module.declare_func_in_func(memset, self.b.func);
-                self.b.ins().call(fref, &[addr, zero, len]);
-                addr
-            }
+            Op::Stackalloc { ty, n } => self.stackalloc(id, *ty, *n)?,
             Op::Var(ty) => {
                 let pool = &self.reach.world.pool;
                 let (size, align) = (size_of(pool, *ty), align_of(pool, *ty));
@@ -94,7 +60,8 @@ impl FnBuilder<'_, '_> {
         }))
     }
 
-    fn stack_slot(&mut self, size: u32, align: u32) -> Value {
+    /// Adds a slot of `size` bytes, at least one, to the frame and returns its address.
+    pub fn stack_slot(&mut self, size: u32, align: u32) -> Value {
         let data = StackSlotData::new(StackSlotKind::ExplicitSlot, size.max(1), align.trailing_zeros() as u8);
         let slot = self.b.create_sized_stack_slot(data);
         self.b.ins().stack_addr(self.decls.ptr, slot, 0)

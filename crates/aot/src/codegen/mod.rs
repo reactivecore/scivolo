@@ -24,6 +24,7 @@ mod rtti_layout;
 mod services;
 mod signatures;
 mod stack_check;
+mod stackalloc;
 mod start;
 mod strings;
 mod stubs;

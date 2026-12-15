@@ -126,8 +126,9 @@ impl Vm {
     }
 
     /// The reference map of `id`'s instances: reference field offsets but the referent of a
-    /// `java.lang.ref.Reference`, -1, `unsafe.Ptr`'s raw pointer offsets, -1; for an array class
-    /// the metadata of its element class; for `runtime.Array` null.
+    /// `java.lang.ref.Reference`, -1, raw pointer field offsets (as of `unsafe.Ptr` and
+    /// `CStruct2`), -1; for an array class the metadata of its element class; for `runtime.Array`
+    /// null.
     pub fn reference_map_or_component(&mut self, id: ClassId) -> Result<usize, VmError> {
         let name = self.class_name(id).to_owned();
         let short = name.strip_prefix(RUNTIME).unwrap_or("");
@@ -140,7 +141,6 @@ impl Vm {
         }
         let reference = self.world.top(REFERENCE);
         let referent = self.world.member(reference, "F21_gc_modified_referentO");
-        let boxed_ptr = name == "scala.scalanative.unsafe.Ptr";
         let pool = &self.world.pool;
         let (mut strong, mut raw) = (Vec::new(), Vec::new());
         for (&f, field) in &self.class(id).fields {
@@ -152,7 +152,7 @@ impl Vm {
                 Type::Ref { .. } | Type::Array { .. } | Type::Null | Type::Unit => {
                     strong.push(field.offset as i32)
                 }
-                Type::Ptr if boxed_ptr => raw.push(field.offset as i32),
+                Type::Ptr => raw.push(field.offset as i32),
                 _ => {}
             }
         }

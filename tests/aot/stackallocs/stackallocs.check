@@ -1,0 +1,50 @@
+scanned: 499500
+zeroed: 0
+structs: 123 654 7 8 9
+structs, dynamic count: 123 654 7 8 9
+C arrays: 123 654 7 8 9
+C arrays, dynamic count: 123 654 7 8 9
+raw pointers: 123 654 7 8 9
+raw pointers, dynamic count: 123 654 7 8 9
+list: 321
+list, dynamic count: 321
+holders: 321
+exit merge: 2
+exit merge, dynamic count: 2
+first: 1
+getOrElse: 1
+tried: 1
+through an object: 1
+orElse: 1
+struct: 1
+struct field: 1
+C array: 1
+through memory: 1
+first holder: 1
+try and catch: 1222
+handler: 2
+retried: 1234
+break: 2
+match: 1114
+inline: 1
+returned: 1
+nested: 121212
+after the loop: 2
+condition: 2
+argv: 123
+array: 123
+object: 1
+closure: 1
+captured var: 1
+end of the memory: 5050
+larger than the stack: 3
+calls: 200000 true
+dynamic count: 200000 true
+cursor: 300000 true
+string: 150000 true
+last string: G / true
+lists: 10000 true
+state: State(100000,7400000) true
+option: G / true
+builder: 100000 true
+exception: G99007 true
