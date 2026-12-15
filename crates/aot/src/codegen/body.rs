@@ -45,7 +45,8 @@ pub struct FnBuilder<'a, 'w> {
     pub stackalloc_slots: HashMap<u64, u32>,
     /// The labels whose blocks were begun: a jump to one goes backward.
     pub begun: HashSet<u64>,
-    /// Whether a fence precedes each return: of a constructor publishing final fields safely.
+    /// Whether a fence precedes each return: of a constructor publishing final fields safely,
+    /// with `--multithreading`.
     pub release_fence: bool,
 }
 

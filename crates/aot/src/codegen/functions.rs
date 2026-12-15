@@ -60,7 +60,7 @@ pub fn translate(
         }
         _ => (None, false),
     };
-    let release_fence = memory_order::publishes(reach, g);
+    let release_fence = decls.concurrent && memory_order::publishes(reach, g);
     let mut f = body::FnBuilder::new(FunctionBuilder::new(&mut ctx.func, fb), module, reach, decls);
     f.ret_ty = ret;
     f.has_this = this;

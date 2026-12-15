@@ -42,7 +42,7 @@ pub fn define_loads(module: &mut ObjectModule, reach: &mut Reach, decls: &mut De
         let slots = module.declare_data_in_func(decls.module_slots, b.func);
         let slots = b.ins().symbol_value(decls.ptr, slots);
         let offset = 8 * slot as i32;
-        let instance = match reach.classes.header.has_lock_word() {
+        let instance = match decls.concurrent {
             true => {
                 let slot = b.ins().iadd_imm_s(slots, offset as i64);
                 synchronized_load(&mut b, module, reach, decls, cls, slot)?

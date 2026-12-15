@@ -110,7 +110,7 @@ pub fn compile(world: &mut World, root: Root, options: Options, timings: &mut Ti
     let rtti = RttiLayout::new(&mut reach)?;
     let mut decls = Decls::new(&mut module, rtti, linktime::Linktime::new(multithreading))?;
     decls.polls = multithreading;
-    decls.atomics = multithreading;
+    decls.concurrent = multithreading;
     for class in [CLASS, "java.lang.String", "scala.scalanative.runtime.CharArray"] {
         let cls = reach.link_top(class)?;
         reach.allocate(cls);

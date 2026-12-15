@@ -32,8 +32,10 @@ pub struct Decls {
     /// Whether functions poll for the collector, bracket blocking calls and guard the calls from
     /// C (`--multithreading`).
     pub polls: bool,
-    /// Whether `@volatile` fields and ordered loads and stores are atomic (`--multithreading`).
-    pub atomics: bool,
+    /// Whether threads share the program's memory (`--multithreading`): modules are constructed
+    /// through `module_load.c`, `@volatile` fields and ordered loads and stores are atomic and
+    /// the final fields published safely are fenced.
+    pub concurrent: bool,
     /// Functions written without NIR so far.
     pub generated: FxHashSet<String>,
     pub frames: super::frames::Frames,
@@ -65,7 +67,7 @@ impl Decls {
         Ok(Decls {
             stack_checks: true,
             polls: false,
-            atomics: false,
+            concurrent: false,
             generated: FxHashSet::default(),
             frames: Default::default(),
             all_classes,
