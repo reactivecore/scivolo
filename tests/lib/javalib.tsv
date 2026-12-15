@@ -15,7 +15,7 @@ scala/java/io/DataInput.scala	ok		1	0	0	0	0
 scala/java/io/DataInputStream.scala	ok		2	0	0	0	0
 scala/java/io/DataOutput.scala	ok		1	0	0	0	0
 scala/java/io/DataOutputStream.scala	ok		4	0	0	0	0
-scala/java/io/File.scala	ok		43	0	0	0	0
+scala/java/io/File.scala	ok		42	1	0	0	0
 scala/java/io/FileDescriptor.scala	ok		3	0	0	0	0
 scala/java/io/FileFilter.scala	ok		1	0	0	0	0
 scala/java/io/FileInputStream.scala	ok		1	0	0	0	0
@@ -82,7 +82,7 @@ scala/java/lang/String.scala	ok		22	0	0	0	0
 scala/java/lang/StringBuffer.scala	ok		1	0	0	0	0
 scala/java/lang/StringBuilder.scala	ok		1	0	0	0	0
 scala/java/lang/StringSpecialCasing.scala	ok		2	0	0	0	0
-scala/java/lang/System.scala	ok		40	0	0	0	0
+scala/java/lang/System.scala	ok		39	1	0	0	0
 scala/java/lang/Thread.scala	ok		24	0	0	0	0
 scala/java/lang/ThreadBuilders.scala	ok		11	0	0	0	0
 scala/java/lang/ThreadGroup.scala	ok		11	0	0	0	0
@@ -601,7 +601,7 @@ scala/scala/scalanative/nio/fs/windows/WindowsFileSystem.scala	ok		2	0	0	0	0
 scala/scala/scalanative/nio/fs/windows/WindowsFileSystemProvider.scala	ok		4	0	0	0	0
 scala/scala/scalanative/nio/fs/windows/WindowsPath.scala	ok		15	0	0	0	0
 scala/scala/scalanative/nio/fs/windows/WindowsPathParser.scala	ok		16	0	0	0	0
-scala/scala/scalanative/nio/fs/windows/WindowsUserPrincipal.scala	ok		5	0	0	0	0
+scala/scala/scalanative/nio/fs/windows/WindowsUserPrincipal.scala	ok		4	1	0	0	0
 scala/scala/scalanative/nio/fs/windows/WindowsUserPrincipalLookupService.scala	ok		4	0	0	0	0
 scala/scala/scalanative/runtime/AtomicFieldUpdater.scala	ok		2	0	0	0	0
 scala/scala/scalanative/runtime/DeleteOnExit.scala	ok		5	0	0	0	0

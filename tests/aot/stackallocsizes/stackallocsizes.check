@@ -7,3 +7,4 @@ count * sizeof[Long]: true
 n.toUByte: true
 n.toUShort: true
 n.toUSize: true
+castRawSizeToInt(2^32 + n): true
