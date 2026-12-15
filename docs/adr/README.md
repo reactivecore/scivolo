@@ -61,7 +61,7 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 | [0010](0010-faithful-post-typer-phases.md) | Faithful post-typer phases | dotty's phases are ported one by one | |
 | [0011](0011-the-lowering-writes-nir-bytes.md) | The lowering writes NIR bytes | Compared byte for byte with Scala Native's | |
 | [0019](0019-value-class-boxes.md) | Value class boxes | No boxed type; the erased value is marked | |
-| [0028](0028-native-executables-via-cranelift.md) | Native executables via Cranelift | Exceptions are flags; single-threaded | |
+| [0028](0028-native-executables-via-cranelift.md) | Native executables via Cranelift | Exceptions are flags; single-threaded unless built with the multithreaded runtime | |
 | [0042](0042-compiling-the-native-library.md) | Compiling the native library | The same artifacts as Scala Native's build; C stays C | 0046 |
 | [0043](0043-backend-annotations.md) | Backend annotations | A backend's annotations belong to its code generator | |
 | [0045](0045-native-intrinsics-in-the-lowering.md) | Native intrinsics | Types are kept beside erasure | |

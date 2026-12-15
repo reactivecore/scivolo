@@ -109,8 +109,8 @@ impl Decls {
         Ok(id)
     }
 
-    /// The metadata of `cls`, defined with the tables; writable if it has a lock word, as it is the
-    /// object `classOf[C]`.
+    /// The metadata of `cls`, the object `classOf[C]`, defined with the tables; writable if objects
+    /// have a lock word.
     pub fn rtti(&mut self, module: &mut ObjectModule, reach: &Reach, cls: ClassId) -> R<DataId> {
         if let Some(&id) = self.rttis.get(&cls) {
             return Ok(id);

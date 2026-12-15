@@ -66,8 +66,8 @@ struct Args {
     /// locks. In progress (#596); what does not work yet:
     /// - A garbage collection while a second thread runs or waits ends the program after 60 s, as
     ///   no thread stops for the collector. Programs that allocate little are not affected.
-    /// - Only the main thread throws `StackOverflowError`; stack traces of other threads have one
-    ///   frame, and two threads that make stack traces at once may crash.
+    /// - Only the main thread throws `StackOverflowError`; exceptions of other threads have no stack
+    ///   trace, and two threads that make stack traces at once may crash.
     /// - An `object` or a `lazy val` two threads use first at once, also one of the library, may be
     ///   initialized twice or seen half initialized, e.g. as a `NullPointerException`.
     /// - `@volatile` fields have no memory order, and callbacks on threads C started fail.

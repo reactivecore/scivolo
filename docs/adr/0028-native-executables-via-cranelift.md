@@ -25,8 +25,8 @@ and libgccjit are C libraries without Cranelift's arm64 Mach-O writer and ABI co
   accessor `isMultithreadingEnabled` are both false, so objects have no lock word and
   `Thread.start` is refused. `--multithreading` (hidden, in progress, #596) makes both true: objects
   have a lock word, the thread's state is thread-local, and the executable links `libsnrt-mt.a`, the
-  same C sources with Scala Native's multithreading. A build has one header or the other: a lock
-  word in every executable would cost single-threaded programs memory for nothing.
+  same C sources with Scala Native's multithreading. A build has one header or the other, so that
+  while the flag is off by default, programs without threads pay no lock word.
 
 ## Consequences
 - Codegen takes microseconds per function; the external link dominates the build time.

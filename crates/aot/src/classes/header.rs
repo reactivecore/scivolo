@@ -18,7 +18,7 @@ impl ObjectHeader {
         ObjectHeader { multithreading }
     }
 
-    /// Whether objects have a lock word; locking writes it, so no object may be read-only data.
+    /// Whether objects have a lock word.
     pub fn has_lock_word(self) -> bool {
         self.multithreading
     }
