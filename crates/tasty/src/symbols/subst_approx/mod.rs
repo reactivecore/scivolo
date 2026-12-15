@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/core/Substituters.scala
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 
+mod this_ranges;
 mod unstable;
 
 use super::{SymbolId, Universe};

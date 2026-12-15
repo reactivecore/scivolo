@@ -134,7 +134,9 @@ fn type_meaning(u: &mut Universe, s: SymbolId, prefix: Option<TypeId>) -> Meanin
         let seen = seen(u, alias);
         let Some(p) = prefix.filter(|_| member) else { return Meaning::Alias(seen) };
         let info = u.intern_type(Type::Alias(seen));
-        let approximated = u.alias_info_seen_from_unstable(info, p);
+        let owner = u.symbol(s).owner.filter(|&o| u.symbol(o).kind == Kind::Class);
+        let ranged = owner.and_then(|o| u.alias_ranged_on_this(alias, p, o));
+        let approximated = ranged.unwrap_or_else(|| u.alias_info_seen_from_unstable(info, p));
         return match *u.ty(approximated) {
             _ if approximated == info => Meaning::Alias(seen),
             Type::Lambda { binder, params, result } => {
