@@ -76,7 +76,44 @@ object M:
     }
 }
 
-/// A Java enum has `Flags.Enum`, from javalib's TASTy and from a class file, as in dotty (#1017).
+/// A `ParamRef`'s binder stays its lambda type once the macro has seen a substituted copy of
+/// it or of a lambda type inside it, and `List[?]` is `immutable.List[?]`, as in dotty.
+#[test]
+fn param_refs_keep_their_binder_after_substitutions() {
+    let lib = "package lib
+import scala.quoted.*
+class C:
+  def h[A](x: A)(using y: List[A]): x.type = x
+  def dg[A](x: A)(y: x.type): A = x
+  def w(l: List[?]): Unit = ()
+object M:
+  inline def poly: String = ${ polyImpl }
+  def polyImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val c = TypeRepr.of[C]
+    def mt(n: String) = c.memberType(c.typeSymbol.methodMember(n).head)
+    val r1 = mt(\"h\") match
+      case p @ PolyType(_, _, MethodType(_, List(x), _)) =>
+        val q = p.substituteTypes(List(TypeRepr.of[List[Int]].typeSymbol), List(TypeRepr.of[Vector]))
+        val MethodType(_, List(qx), _) = q.asInstanceOf[PolyType].resType: @unchecked
+        s\"${q.show} ${x.asInstanceOf[ParamRef].binder == p} ${qx.asInstanceOf[ParamRef].binder == q} ${x == qx}\"
+    val r2 = mt(\"dg\") match
+      case p @ PolyType(_, _, m1 @ MethodType(_, _, MethodType(_, List(y), _))) =>
+        val inst = p.appliedTo(TypeRepr.of[Int])
+        s\"${inst.show} ${y.asInstanceOf[ParamRef].binder == m1}\"
+    Expr(List(r1, r2, mt(\"w\").show).mkString(\"\\n\"))
+";
+    if let Some(out) = printed("macro-param-binders", &[("P.scala", lib)], "lib.M.poly") {
+        let dotty = "[A _ >: scala.Nothing <: scala.Any](x: A)(y: scala.collection.immutable.Vector[A])x true true false
+(x: scala.Int)(y: x)scala.Int true
+(l: scala.collection.immutable.List[_ >: scala.Nothing <: scala.Any])scala.Unit
+";
+        assert_eq!(out, dotty);
+    }
+}
+
+/// A Java enum and its constants have `Flags.Enum`, from javalib's TASTy and from a Java source, as
+/// in dotty (#1017).
 #[test]
 fn java_enums_have_the_enum_flag() {
     let lib = "package lib
@@ -91,11 +128,13 @@ object N:
       TypeRepr.of[String],
       TypeRepr.of[java.lang.Enum[?]]
     )
-    Expr(types.map(_.typeSymbol.flags.is(Flags.Enum)).mkString(\" \"))
+    val classes = types.map(_.typeSymbol)
+    val values = List(classes(0).companionModule.declaredField(\"SECONDS\"), classes(1).companionModule.declaredField(\"RED\"))
+    Expr((classes ++ values).map(_.flags.is(Flags.Enum)).mkString(\" \"))
 ";
     let color = "package je;\n\npublic enum Color { RED, GREEN }\n";
     let lib = [("J.scala", lib), ("Color.java", color)];
     if let Some(out) = printed("macro-java-enum", &lib, "lib.N.enumFlags") {
-        assert_eq!(out, "true true false false\n");
+        assert_eq!(out, "true true false false true true\n");
     }
 }

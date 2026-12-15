@@ -54,7 +54,8 @@ impl Host {
             if names.len() != targs.len() {
                 return unsupported("appliedTo of a polymorphic type with another number of arguments");
             }
-            let method = self.u.method_of_binder(binder);
+            let origin = self.binder_origins.get(&binder).copied().unwrap_or(binder);
+            let method = self.u.method_of_binder(origin);
             return Ok(typer::instantiate_poly(&mut self.u, result, (binder, &names), &targs, method));
         }
         let t = self.u.intern_applied(tycon, &targs);

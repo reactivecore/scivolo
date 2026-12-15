@@ -20,12 +20,13 @@ const DEFERRED: u32 = 53;
 
 impl Host {
     /// The flags of `s` as dotty's `TreeUnpickler` reads them (`readModifiers`, `normalizeFlags`),
-    /// but for `ParamAccessor`, `NoInits` and `StableRealizable`; `Enum` for a JDK enum class
-    /// from javalib's TASTy.
+    /// but for `ParamAccessor`, `NoInits` and `StableRealizable`; `Enum` for a Java enum class and
+    /// its constants.
     pub fn flags(&mut self, s: SymbolId) -> u64 {
         let deferred = if self.is_deferred(s) { 1 << DEFERRED } else { 0 };
         let java = if self.u.is_java_defined(s) { 1 << JAVA_DEFINED } else { 0 };
-        let jdk_enum = if self.u.is_jdk_tasty_enum(s) { 1 << ENUM } else { 0 };
+        let java_enum = self.u.is_java_enum(s) || self.u.is_java_enum_value(s);
+        let java_enum = if java_enum { 1 << ENUM } else { 0 };
         let sym = self.u.symbol(s);
         let has = |tag: u8| sym.flags.has(tag);
         let bit = |tag: u8| 1u64 << tag;
@@ -42,7 +43,7 @@ impl Host {
         let in_class = sym.owner.is_some_and(|o| self.u.symbol(o).kind == Kind::Class);
         bits | deferred
             | java
-            | jdk_enum
+            | java_enum
             | match sym.kind {
                 Kind::Class if self.u.is_scala2(s) => 1 << SCALA2X,
                 Kind::Def => 1 << METHOD,
