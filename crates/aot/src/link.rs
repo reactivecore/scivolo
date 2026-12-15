@@ -102,9 +102,6 @@ pub fn executable(program: &Compiled, options: &[String], stub: &str, output: &P
     }
     cmd.arg(snrt::archive(multithreading)).args(&options).args(library_args(&named));
     cmd.args(FIXED.iter().map(|name| format!("-l{name}")));
-    if multithreading && !cfg!(target_os = "macos") {
-        cmd.arg("-ldl");
-    }
     let linked = shimmed.and_then(|()| captured(&mut cmd));
     for file in [&obj, &src, &shim_obj] {
         let _ = std::fs::remove_file(file);
