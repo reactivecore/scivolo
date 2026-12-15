@@ -77,7 +77,7 @@ impl Typer<'_> {
         let defined = self.is_fully_defined(p);
         let stripped = self.strip_implicit(result);
         let stripped = self.zonk(stripped);
-        self.refinement_result(result, pt)?;
+        self.refinement_result(result, meth, pt)?;
         if defined && crate::defn::referenced_class(self.u, p) == Some(self.defn.unit) {
             return Ok(());
         }
@@ -103,18 +103,24 @@ impl Typer<'_> {
         Ok(())
     }
 
-    /// Refuses implicit method type `result` under a `pt` with type variables whose result
-    /// selects a type member only a refinement has.
-    pub fn refinement_result(&mut self, result: TypeId, pt: Pt) -> Result<(), Refusal> {
+    /// Refuses implicit method type `result` of `meth` under a `pt` with type variables whose
+    /// result, approximated by wildcards where it refers to the implicit parameters (as
+    /// `constrain_applied_result` constrains by it), selects a type member only a refinement has.
+    pub fn refinement_result(
+        &mut self,
+        result: TypeId,
+        meth: Option<SymbolId>,
+        pt: Pt,
+    ) -> Result<(), Refusal> {
         let Pt::Type(p) = pt else { return Ok(()) };
-        let stripped = self.strip_implicit(result);
-        if stripped == result || self.is_fully_defined(p) {
+        if self.strip_implicit(result) == result || self.is_fully_defined(p) {
             return Ok(());
         }
 
-        let found = self.u.any_part_mut(stripped, &mut |u, part| {
-            u.type_ref(part).is_some() && u.resolve_ref(part).is_none()
-        });
+        let approx = self.wildcard_result(result, meth);
+        let found = self
+            .u
+            .any_part_mut(approx, &mut |u, part| u.type_ref(part).is_some() && u.resolve_ref(part).is_none());
         match found {
             true => {
                 Err(Refusal::gap("implicit method result selecting a refinement member under type variables"))

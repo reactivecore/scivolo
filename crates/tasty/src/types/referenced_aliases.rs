@@ -69,6 +69,9 @@ impl Universe {
         let owner = self.symbol(s).owner?;
         Some(match prefix {
             Some(p) if self.symbol(owner).kind == Kind::Class => {
+                if self.alias_ranged_on_this(alias, p, owner).is_some() {
+                    return None;
+                }
                 let seen = self.as_seen_from(alias, p, owner);
                 let seen = self.singletons_for_terms_of(seen, p);
                 match self.terms_approximated(seen, p, 0) {

@@ -98,10 +98,12 @@ impl OverrideChecks {
     }
 
     /// Whether the bounds of type members `a` and `b`, seen from the class's `this` or else from
-    /// the class, have a non-empty intersection: each lower bound conforms to each upper bound.
+    /// a skolem of the class (dotty's `upwardsThisType`), have a non-empty intersection: each
+    /// lower bound conforms to each upper bound.
     fn bounds_intersect(&self, t: &mut Typer<'_>, a: SymbolId, b: SymbolId) -> bool {
         let this = t.u.intern_type(Type::This(self.site));
-        [this, self.site].into_iter().any(|prefix| {
+        let upwards = t.u.fresh_skolem(self.site);
+        [this, upwards].into_iter().any(|prefix| {
             let bounds = |t: &mut Typer<'_>, s: SymbolId| {
                 let info = t.u.own_member_info(prefix, s);
                 split_bounds(t, info)

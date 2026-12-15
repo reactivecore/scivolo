@@ -70,7 +70,9 @@ impl Universe {
                 }
                 match self.symbol(m).kind {
                     Kind::Type => {
-                        let own = self.alias_info_seen_from_unstable(seen, prefix);
+                        let ranged =
+                            self.alias_of(m).and_then(|a| self.alias_ranged_on_this(a, prefix, owner));
+                        let own = ranged.unwrap_or_else(|| self.alias_info_seen_from_unstable(seen, prefix));
                         self.refined_unless_cyclic(prefix, m, own)
                     }
                     _ => seen,

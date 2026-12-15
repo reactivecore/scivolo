@@ -69,7 +69,7 @@ impl Universe {
 
     /// Whether prefix `t` is no path: neither a term reference, `this`, a skolem nor a package
     /// (dotty's `isLegalPrefix` failing), as the class type `Cons[A, B]`.
-    fn is_unstable_prefix(&mut self, t: TypeId) -> bool {
+    pub fn is_unstable_prefix(&mut self, t: TypeId) -> bool {
         let package =
             matches!(self.ty(t), Type::Package(_) | Type::PackageName(_) | Type::NoPrefix | Type::RecThis(_));
         !package && self.widen_once(t).is_none()

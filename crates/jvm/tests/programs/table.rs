@@ -816,6 +816,9 @@ pub const PROGRAMS: &[Program] = &[
     program("refinementvariances", "Test", "new higher-kinded members of refinements declare variances"),
     program("annotationtrees", "Test", "annotated types keep the arguments of their own annotation"),
     program("aliasavoid", "Test", "block types of aliases applied to a local value's type members"),
+    program("ownerprojections", "Test", "projections of aliases of their owner's classes are bounded"),
+    program("refinementprojections", "Test", "projections select the members of refinement aliases"),
+    program("dependentimplicitlambdas", "Test", "implicit methods with dependent results type lambda bodies"),
     program("refinedunrelated", "Test", "refinements of members by unrelated types give both types"),
     program("refinedprimitives", "Test", "members refined by other primitive types keep their own value"),
     program(

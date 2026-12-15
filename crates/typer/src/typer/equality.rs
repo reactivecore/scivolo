@@ -11,8 +11,8 @@ use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::Span;
 use syntax::config::Features;
+use tasty::TypeId;
 use tasty::tags::{ENUM, OBJECT};
-use tasty::{Kind, Type, TypeId};
 
 impl Typer<'_> {
     /// Checks comparison `fun(arg)` at `at` of type `arg_tpe` in `ctx`, if `fun` selects `Any.==`
@@ -128,55 +128,5 @@ impl Typer<'_> {
     pub fn is_strict_equality(&mut self, ctx: Ctx) -> bool {
         ctx.mode.is(Mode::STRICT_EQUALITY)
             || self.feature_enabled(Features::STRICT_EQUALITY, nme::STRICT_EQUALITY, ctx)
-    }
-
-    /// `t` with abstract types replaced by their upper bounds, singletons widened and refinements
-    /// dropped, in covariant positions and under annotations (dotty's `lift` in `assumedCanEqual`).
-    fn lifted(&mut self, t: TypeId, depth: u32) -> TypeId {
-        let Some(depth) = depth.checked_sub(1) else { return t };
-        let node = *self.u.ty(t);
-        match node {
-            Type::Sym(prefix, s) if matches!(self.u.symbol(s).kind, Kind::Type | Kind::TypeParam) => {
-                self.complete(s);
-                if let Some(arg) = prefix.and_then(|p| self.u.arg_for_param(p, s)) {
-                    let hi = self.u.bounds(arg).map_or(arg, |(_, hi)| hi);
-                    let lifted = self.lifted(hi, depth);
-                    let open =
-                        self.u.sym_of(lifted).is_some_and(|l| self.u.symbol(l).kind == Kind::TypeParam);
-                    if lifted != tasty::ANY && !open {
-                        return lifted;
-                    }
-                }
-                let info = self.u.info(s);
-                match self.u.bounds(info) {
-                    Some((lo, hi)) if lo != hi && !self.u.symbol(s).flags.has(tasty::tags::OPAQUE) => {
-                        self.lifted(hi, depth)
-                    }
-                    _ => t,
-                }
-            }
-            Type::Sym(..) | Type::TermRef(..) | Type::Constant(..) | Type::Str(_) | Type::This(_)
-                if self.u.widen(t) != t =>
-            {
-                let widened = self.u.widen(t);
-                self.lifted(widened, depth)
-            }
-            Type::Refined(parent, ..) => self.lifted(parent, depth),
-            Type::Annotated(inner, _) => {
-                let inner = self.lifted(inner, depth);
-                self.u.derived_annotated(t, inner)
-            }
-            Type::Applied(tycon, args) => {
-                let variances = self.u.class_symbol(tycon).map(|c| self.u.variances(c)).unwrap_or_default();
-                let args: Vec<_> = (0..self.u.types_of(args).len())
-                    .map(|i| {
-                        let a = self.u.types_of(args)[i];
-                        if variances.get(i) == Some(&1) { self.lifted(a, depth) } else { a }
-                    })
-                    .collect();
-                self.u.intern_applied(tycon, &args)
-            }
-            _ => t,
-        }
     }
 }

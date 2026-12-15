@@ -62,6 +62,7 @@ jvm/ctorlambdaclasses	same
 jvm/ctorlocalclasses	same		
 jvm/cyclicbounds	same
 jvm/deadoperands	same		
+jvm/dependentimplicitlambdas	same		
 jvm/enumcaseoverload	same		
 jvm/enumcaseproxies	same		
 jvm/enumcompanionanon	same		
@@ -204,6 +205,7 @@ jvm/opaqueunions	same
 jvm/outertypetests	same		
 jvm/overloadvalueapplies	same		
 jvm/overriddenbounds	scalac failed		compiles against its lib
+jvm/ownerprojections	same		
 jvm/packagedefaults	same
 jvm/packagedtypecheckerrors	same		
 jvm/packageobjectviews	same		
@@ -230,6 +232,7 @@ jvm/refinedmembervariance	same
 jvm/refinedprimitives	differ	Test$.class	#954
 jvm/refinedselves	same		
 jvm/refinedunrelated	differ	Test$.class	#954
+jvm/refinementprojections	same		
 jvm/refinementvariances	same		
 jvm/refused	ours failed		a refusal test
 jvm/relaxedselectables	same		
