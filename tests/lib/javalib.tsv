@@ -15,7 +15,7 @@ scala/java/io/DataInput.scala	ok		1	0	0	0	0
 scala/java/io/DataInputStream.scala	ok		2	0	0	0	0
 scala/java/io/DataOutput.scala	ok		1	0	0	0	0
 scala/java/io/DataOutputStream.scala	ok		4	0	0	0	0
-scala/java/io/File.scala	ok		43	0	0	0	0
+scala/java/io/File.scala	ok		42	1	0	0	0
 scala/java/io/FileDescriptor.scala	ok		3	0	0	0	0
 scala/java/io/FileFilter.scala	ok		1	0	0	0	0
 scala/java/io/FileInputStream.scala	ok		1	0	0	0	0
@@ -61,7 +61,7 @@ scala/java/lang/Comparable.scala	ok		1	0	0	0	0
 scala/java/lang/Double.scala	ok		3	0	0	0	0
 scala/java/lang/Enum.scala	ok		1	0	0	0	0
 scala/java/lang/Float.scala	ok		3	0	0	0	0
-scala/java/lang/IEEE754Helpers.scala	ok		2	0	0	0	0
+scala/java/lang/IEEE754Helpers.scala	ok		1	1	0	0	0
 scala/java/lang/InheritableThreadLocal.scala	ok		1	0	0	0	0
 scala/java/lang/Integer.scala	ok		4	0	0	0	0
 scala/java/lang/Iterable.scala	ok		1	0	0	0	0
@@ -82,7 +82,7 @@ scala/java/lang/String.scala	ok		22	0	0	0	0
 scala/java/lang/StringBuffer.scala	ok		1	0	0	0	0
 scala/java/lang/StringBuilder.scala	ok		1	0	0	0	0
 scala/java/lang/StringSpecialCasing.scala	ok		2	0	0	0	0
-scala/java/lang/System.scala	ok		40	0	0	0	0
+scala/java/lang/System.scala	ok		39	1	0	0	0
 scala/java/lang/Thread.scala	ok		24	0	0	0	0
 scala/java/lang/ThreadBuilders.scala	ok		11	0	0	0	0
 scala/java/lang/ThreadGroup.scala	ok		11	0	0	0	0
@@ -95,7 +95,7 @@ scala/java/lang/annotation/Retention.scala	ok		1	0	0	0	0
 scala/java/lang/annotation/RetentionPolicy.scala	ok		4	0	0	0	0
 scala/java/lang/constant/Constable.scala	ok		1	0	0	0	0
 scala/java/lang/constant/ConstantDesc.scala	ok		1	0	0	0	0
-scala/java/lang/impl/PosixThread.scala	ok		20	0	0	0	0
+scala/java/lang/impl/PosixThread.scala	ok		19	1	0	0	0
 scala/java/lang/impl/SimpleLogger.scala	ok		2	0	0	0	0
 scala/java/lang/impl/UnparkGuard.scala	ok		2	0	0	0	0
 scala/java/lang/impl/WindowsThread.scala	ok		9	0	0	0	0
@@ -158,10 +158,10 @@ scala/java/net/DatagramSocket.scala	ok		2	0	0	0	0
 scala/java/net/DatagramSocketImpl.scala	ok		1	0	0	0	0
 scala/java/net/Inet4Address.scala	ok		2	0	0	0	0
 scala/java/net/Inet6Address.scala	ok		4	0	0	0	0
-scala/java/net/InetAddress.scala	ok		17	0	0	0	0
+scala/java/net/InetAddress.scala	ok		16	1	0	0	0
 scala/java/net/InetSocketAddress.scala	ok		4	0	0	0	0
 scala/java/net/InterfaceAddress.scala	ok		2	0	0	0	0
-scala/java/net/NetworkInterface.scala	ok		38	0	0	0	0
+scala/java/net/NetworkInterface.scala	ok		37	1	0	0	0
 scala/java/net/ServerSocket.scala	ok		1	0	0	0	0
 scala/java/net/Socket.scala	ok		2	0	0	0	0
 scala/java/net/SocketAddress.scala	ok		1	0	0	0	0
@@ -177,10 +177,10 @@ scala/java/net/URI.scala	ok		6	0	0	0	0
 scala/java/net/URIEncoderDecoder.scala	ok		6	0	0	0	0
 scala/java/net/URLDecoder.scala	ok		5	0	0	0	0
 scala/java/net/URLEncoder.scala	ok		2	0	0	0	0
-scala/java/net/UnixPlainDatagramSocketImpl.scala	ok		2	0	0	0	0
-scala/java/net/UnixPlainSocketImpl.scala	ok		2	0	0	0	0
-scala/java/net/WindowsPlainDatagramSocketImpl.scala	ok		1	0	0	0	0
-scala/java/net/WindowsPlainSocketImpl.scala	ok		1	0	0	0	0
+scala/java/net/UnixPlainDatagramSocketImpl.scala	ok		1	1	0	0	0
+scala/java/net/UnixPlainSocketImpl.scala	ok		1	1	0	0	0
+scala/java/net/WindowsPlainDatagramSocketImpl.scala	ok		0	1	0	0	0
+scala/java/net/WindowsPlainSocketImpl.scala	ok		0	1	0	0	0
 scala/java/nio/Buffer.scala	ok		1	0	0	0	0
 scala/java/nio/BufferOverflowException.scala	ok		1	0	0	0	0
 scala/java/nio/BufferUnderflowException.scala	ok		1	0	0	0	0
@@ -597,11 +597,11 @@ scala/scala/scalanative/nio/fs/unix/UnixFileSystemProvider.scala	ok		3	0	0	0	0
 scala/scala/scalanative/nio/fs/unix/UnixPath.scala	ok		8	0	0	0	0
 scala/scala/scalanative/nio/fs/windows/WindowsAclFileAttributeView.scala	ok		3	0	0	0	0
 scala/scala/scalanative/nio/fs/windows/WindowsDosFileAttributeView.scala	ok		10	0	0	0	0
-scala/scala/scalanative/nio/fs/windows/WindowsFileSystem.scala	ok		2	0	0	0	0
+scala/scala/scalanative/nio/fs/windows/WindowsFileSystem.scala	ok		1	1	0	0	0
 scala/scala/scalanative/nio/fs/windows/WindowsFileSystemProvider.scala	ok		4	0	0	0	0
 scala/scala/scalanative/nio/fs/windows/WindowsPath.scala	ok		15	0	0	0	0
 scala/scala/scalanative/nio/fs/windows/WindowsPathParser.scala	ok		16	0	0	0	0
-scala/scala/scalanative/nio/fs/windows/WindowsUserPrincipal.scala	ok		5	0	0	0	0
+scala/scala/scalanative/nio/fs/windows/WindowsUserPrincipal.scala	ok		4	1	0	0	0
 scala/scala/scalanative/nio/fs/windows/WindowsUserPrincipalLookupService.scala	ok		4	0	0	0	0
 scala/scala/scalanative/runtime/AtomicFieldUpdater.scala	ok		2	0	0	0	0
 scala/scala/scalanative/runtime/DeleteOnExit.scala	ok		5	0	0	0	0

@@ -1,4 +1,5 @@
-import scala.scalanative.runtime.Intrinsics.{castIntToRawSizeUnsigned, unsignedOf}
+import scala.scalanative.runtime.{Intrinsics, fromRawPtr}
+import scala.scalanative.runtime.Intrinsics.{castIntToRawSize, castIntToRawSizeUnsigned, castRawSizeToInt, unsignedOf}
 import scala.scalanative.unsafe._
 import scala.scalanative.unsigned._
 
@@ -24,6 +25,11 @@ object stackallocsizes {
   def toUByte(n: Int): Long = apart(stackalloc[Byte](n.toUByte), stackalloc[Byte](n.toUByte))
   def toUShort(n: Int): Long = apart(stackalloc[Byte](n.toUShort), stackalloc[Byte](n.toUShort))
   def converted(n: Int): Long = apart(stackalloc[Byte](n.toUSize), stackalloc[Byte](n.toUSize))
+  def truncated(n: Long): Long = {
+    val size = Intrinsics.castLongToRawSize(n)
+    apart(fromRawPtr(Intrinsics.stackalloc[Byte](castIntToRawSize(castRawSizeToInt(size)))),
+      fromRawPtr(Intrinsics.stackalloc[Byte](castIntToRawSize(castRawSizeToInt(size)))))
+  }
 
   /** Whether allocations of `size` bytes are as far `apart` as they should be: the least of several
    *  distances, as two allocations need not be neighbours.
@@ -45,5 +51,6 @@ object stackallocsizes {
     println(s"n.toUByte: ${fits(200)(toUByte(n - 824))}")
     println(s"n.toUShort: ${fits(40000)(toUShort(n + 38976))}")
     println(s"n.toUSize: ${fits(2048)(converted(n * 2))}")
+    println(s"castRawSizeToInt(2^32 + n): ${fits(1024)(truncated((1L << 32) + n))}")
   }
 }

@@ -27,7 +27,7 @@ object Ni26stackalloc {
     val raw = Intrinsics.stackalloc[Byte](Intrinsics.castIntToRawSize(n))
     Intrinsics.storeByte(raw, 1.toByte)
     println(Intrinsics.loadByte(raw))
-    val sized = stackalloc[Int](n.toUSize)
+    val sized = stackalloc[Int](n.toLong.toUSize)
     sized(1) = 9
     println(sized(1))
     val struct = stackalloc[CStruct2[Int, Double]]()
