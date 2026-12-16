@@ -240,6 +240,13 @@ fn c_structs_and_arrays_keep_the_memory_they_point_into() {
     assert_eq!(run_bin(&bin, &[]), expected);
 }
 
+#[test]
+fn c_string_literals_end_in_a_nul_byte() {
+    let (dir, bin) = build_sources("cstrings");
+    let expected = std::fs::read_to_string(dir.join("cstrings.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &[]), expected);
+}
+
 /// Runs the program with a heap of at most 200 MB, half of what each of its loops allocates.
 #[test]
 fn stackalloc_memory_is_scanned_and_released() {
