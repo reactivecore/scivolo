@@ -17,6 +17,11 @@ pub fn accessor_info(u: &mut Universe, member: SymbolId, class: SymbolId, info: 
         None => info,
     };
     let info = with_own_value_params(u, member, info);
+    bind_super_type_params(u, member, info)
+}
+
+/// Replaces references to `member`'s type parameter symbols with references bound by `info`.
+pub fn bind_super_type_params(u: &mut Universe, member: SymbolId, info: TypeId) -> TypeId {
     let Some((binder, params)) = u.poly(info).map(|b| (b.binder, b.params.to_vec())) else { return info };
     u.map_type(info, &mut |u, x| {
         let (None, s) = u.sym_ref(x)? else { return None };
