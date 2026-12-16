@@ -1,5 +1,5 @@
 //! What the program reaches: functions to compile, classes with instances, modules, and the
-//! methods called through vtables and itables.
+//! methods called through vtables, itables and structural calls.
 
 use crate::R;
 use crate::classes::{ClassId, Classes, ObjectHeader};
@@ -21,6 +21,8 @@ pub struct Reach<'w> {
     pub modules: Vec<ClassId>,
     pub vcalls: FxHashSet<StrId>,
     pub icalls: FxHashSet<StrId>,
+    /// The proxy signatures of structural calls (`dynmethod`), whose proxies the itables hold.
+    pub dyncalls: FxHashSet<StrId>,
     /// The C libraries `@link`s of reached definitions name, each with the first class or
     /// object asking for it.
     pub libraries: BTreeMap<String, String>,
@@ -45,6 +47,7 @@ impl<'w> Reach<'w> {
             modules: Vec::new(),
             vcalls: FxHashSet::default(),
             icalls: FxHashSet::default(),
+            dyncalls: FxHashSet::default(),
             libraries: BTreeMap::new(),
             attrs_read: FxHashSet::default(),
             dispatched_classes: 0,
@@ -161,16 +164,24 @@ impl<'w> Reach<'w> {
 
     /// Whether classes were allocated or methods called since the last `dispatch_targets`.
     pub fn undispatched(&self) -> bool {
-        let mut called = self.vcalls.iter().chain(&self.icalls);
+        let mut called = self.vcalls.iter().chain(&self.icalls).chain(&self.dyncalls);
         self.dispatched_classes < self.allocated.len() || called.any(|s| !self.dispatched_set.contains(s))
     }
 
-    /// The implementations of called methods in allocated classes not reached before: of the
-    /// methods called since the last time in all classes, and of all in the classes allocated
-    /// since then.
+    /// Finds the method, or for a proxy signature the proxy, of `cls` a call of `sig` reaches.
+    pub fn target(&mut self, cls: ClassId, sig: StrId) -> R<Option<GlobalId>> {
+        match crate::proxies::is_proxy(self.world.pool.str(sig)) {
+            true => crate::proxies::proxy(self.world, &self.classes.lookup_order(cls), sig),
+            false => self.classes.resolve(self.world, cls, sig),
+        }
+    }
+
+    /// The implementations and proxies of called methods in allocated classes not reached
+    /// before (Scala Native's `Reach.reachDynamicMethodTargets` for proxies): of the methods
+    /// called since the last time in all classes, and of all in the classes allocated since then.
     pub fn dispatch_targets(&mut self) -> R<Vec<GlobalId>> {
         let (old_classes, old_sigs) = (self.dispatched_classes, self.dispatched_sigs.len());
-        let called = self.vcalls.iter().chain(&self.icalls).copied();
+        let called = self.vcalls.iter().chain(&self.icalls).chain(&self.dyncalls).copied();
         let fresh: Vec<StrId> = called.filter(|s| self.dispatched_set.insert(*s)).collect();
         self.dispatched_sigs.extend(fresh);
         self.dispatched_classes = self.allocated.len();
@@ -179,7 +190,7 @@ impl<'w> Reach<'w> {
             let first = if i < old_classes { old_sigs } else { 0 };
             for k in first..self.dispatched_sigs.len() {
                 let (cls, sig) = (self.allocated[i], self.dispatched_sigs[k]);
-                out.extend(self.classes.resolve(self.world, cls, sig)?);
+                out.extend(self.target(cls, sig)?);
             }
         }
         Ok(out)

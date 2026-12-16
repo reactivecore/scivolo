@@ -1,5 +1,5 @@
 // Collector start-up, allocation, the thread's state, and lookups the generated code calls:
-// itable search and trait tests.
+// itable and proxy search and trait tests.
 #define _GNU_SOURCE
 #include "state.h"
 #include <stdint.h>
@@ -115,9 +115,9 @@ typedef struct {
     void *method;
 } ItableEntry;
 
-// The method with `key` in an itable sorted by key.
-// Temporary until #115 (AbstractMethodError): a missing method stops the program.
-void *scivolo_aot_itable(const ItableEntry *table, int64_t len, uint64_t key) {
+// The method with `key` in an itable sorted by key, or NULL; for a structural call, the
+// reflective proxy.
+void *scivolo_aot_dynmethod(const ItableEntry *table, int64_t len, uint64_t key) {
     int64_t lo = 0, hi = len;
     while (lo < hi) {
         int64_t mid = lo + (hi - lo) / 2;
@@ -126,8 +126,15 @@ void *scivolo_aot_itable(const ItableEntry *table, int64_t len, uint64_t key) {
         else
             hi = mid;
     }
-    if (lo < len && table[lo].key == key)
-        return table[lo].method;
+    return lo < len && table[lo].key == key ? table[lo].method : NULL;
+}
+
+// The method with `key` in an itable sorted by key.
+// Temporary until #115 (AbstractMethodError): a missing method stops the program.
+void *scivolo_aot_itable(const ItableEntry *table, int64_t len, uint64_t key) {
+    void *method = scivolo_aot_dynmethod(table, len, key);
+    if (method)
+        return method;
     fprintf(stderr, "scivolo-aot: no method for interface call %llx\n", (unsigned long long)key);
     stop();
 }

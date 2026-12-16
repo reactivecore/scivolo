@@ -50,6 +50,8 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 82 | Scala Native | fixed by scala-native/scala-native#5416, not released |
 | 83 | Scala Native | not reported |
 | 84 | Scala Native | not reported |
+| 85 | Scala Native | not reported |
+| 86 | Scala Native | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2253,3 +2255,61 @@ the release binaries, run from the repository root:
     - **Expected**: `true`, then `Some(getStackTrace)`, as on the JVM, in the VM and in our
       executables.
     - **Observed**: `false`, then `None`.
+85. **A structural call reaches a private method** (Scala Native 0.5.13 `Reach.scala:439-456`,
+    `:510-523`).
+    - The methods a structural call (`dynmethod`) may call are a class's `responds`, which holds
+      every method the class defines or inherits, private ones too. The JVM's `getMethod`, which
+      `reflectiveSelectable` calls, finds public methods only. The VM and our executables call
+      public methods only (case 3, #1046).
+    - **Reproduce**: the program below as `tests/aot/dynprivate/dynprivate.scala`, `just aot-native
+      dynprivate 64M` (`scala-cli --power package --native --native-version 0.5.13`); the JVM with
+      `just jvm-run tests/aot/dynprivate/dynprivate.scala dynprivate`, our executables with
+      `just aot-src tests/aot/dynprivate dynprivate`
+
+      ```scala
+      import scala.reflect.Selectable.reflectiveSelectable
+
+      class Priv { private def secret: Int = 7; def open: Int = secret }
+
+      @main def dynprivate(): Unit =
+        val p: Any = new Priv
+        try println(p.asInstanceOf[{ def secret: Int }].secret)
+        catch case e: NoSuchMethodException => println(e.getClass.getName)
+      ```
+
+    - **Expected**: `java.lang.NoSuchMethodException`, as the JVM, the VM and our executables print.
+    - **Observed**: `7`.
+86. **A structural call does not reach a trait's default method** (Scala Native 0.5.13
+    `Reach.scala:510-523`).
+    - The methods a structural call may call are a class's `responds`, without the trait default
+      methods it inherits (`defaultResponds`, `Reach.scala:461-466`). A lambda's class defines
+      only the abstract method it implements, so a structural call of any other method of its
+      trait throws: a default of a SAM trait, and on an `Int => Int` lambda, whose class defines
+      `apply$mcII$sp` only, `apply(Object)` and `andThen` of `Function1`. The JVM finds inherited
+      default methods; so do the VM and our executables (case 3, #1046).
+    - **Reproduce**: the program below as `tests/aot/dynlambda/dynlambda.scala`, `just aot-native
+      dynlambda 64M`;
+      the JVM with `just jvm-run tests/aot/dynlambda/dynlambda.scala dynlambda`, our executables
+      with `just aot-src tests/aot/dynlambda dynlambda`
+
+      ```scala
+      import scala.reflect.Selectable.reflectiveSelectable
+
+      trait F { def apply(x: Int): Int; def extra: String = "extra" }
+
+      def run(label: String)(body: => Any): Unit =
+        try println(s"$label: $body")
+        catch case e: NoSuchMethodException => println(s"$label: ${e.getClass.getName}")
+
+      @main def dynlambda(): Unit =
+        val f: F = x => x + 1
+        run("default")((f: Any).asInstanceOf[{ def extra: String }].extra)
+        val g: Int => Int = x => x * 2
+        run("apply")((g: Any).asInstanceOf[{ def apply(x: Any): Any }].apply(4))
+        run("andThen")((g: Any).asInstanceOf[{ def andThen(h: Any => Any): Any }].andThen(x => x).toString.nonEmpty)
+      ```
+
+    - **Expected**: `default: extra`, `apply: 8`, `andThen: true`, as the JVM, the VM and our
+      executables print.
+    - **Observed**: `default: java.lang.NoSuchMethodException`, `apply:
+      java.lang.NoSuchMethodException`, `andThen: java.lang.NoSuchMethodException`.

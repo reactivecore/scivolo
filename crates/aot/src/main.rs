@@ -6,6 +6,7 @@ mod codegen;
 mod entry;
 mod frontend;
 mod link;
+mod proxies;
 mod reach;
 mod resources;
 mod sources;

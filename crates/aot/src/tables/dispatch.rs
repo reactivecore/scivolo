@@ -1,5 +1,5 @@
-//! The call tables of a class's metadata: its vtable and the table of its interface methods by
-//! key, which generated calls read.
+//! The call tables of a class's metadata: its vtable and the table of its interface methods and
+//! reflective proxies by key, which generated calls read.
 
 use super::rtti::side_table;
 use crate::R;
@@ -10,6 +10,7 @@ use crate::reach::Reach;
 use cranelift_module::FuncId;
 use cranelift_object::ObjectModule;
 use nir::StrId;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 /// Fills the vtable and the interface method table of class `cls` into its metadata `blob`.
 pub fn define(
@@ -37,7 +38,7 @@ pub fn define(
         }
     }
     let mut entries = Vec::new();
-    for sig in reach.icalls.iter().copied().collect::<Vec<StrId>>() {
+    for sig in reach.icalls.iter().chain(&reach.dyncalls).copied().collect::<Vec<StrId>>() {
         if let Some(f) = target(module, reach, decls, cls, sig, false)? {
             entries.push((method_key(reach.world.pool.str(sig)), sig, f));
         }
@@ -58,8 +59,34 @@ pub fn define(
     Ok(())
 }
 
+/// Fails if the itable key of a structural call's proxy signature equals the key of another
+/// called interface method or proxy signature (Scala Native's `Metadata.checkDynsigKeys`).
+pub fn check_keys(reach: &Reach) -> R<()> {
+    let pool = &reach.world.pool;
+    let keyed = |sigs: &FxHashSet<StrId>| -> Vec<(u64, &str)> {
+        sigs.iter().map(|&s| (method_key(pool.str(s)), pool.str(s))).collect()
+    };
+    match collision(&keyed(&reach.dyncalls), &keyed(&reach.icalls)) {
+        Some([a, b]) => Err(format!("itable keys of {a} and {b} collide")),
+        None => Ok(()),
+    }
+}
+
+/// Finds two signatures with one key, the first of `dynsigs`, the second of `dynsigs` or
+/// `others`; each given with its key.
+fn collision<'s>(dynsigs: &[(u64, &'s str)], others: &[(u64, &'s str)]) -> Option<[&'s str; 2]> {
+    let mut by_key = FxHashMap::default();
+    for &(key, sig) in dynsigs {
+        if let Some(seen) = by_key.insert(key, sig).filter(|&seen| seen != sig) {
+            return Some([seen, sig]);
+        }
+    }
+    let other = others.iter().find(|(key, sig)| by_key.get(key).is_some_and(|d| d != sig))?;
+    Some([by_key[&other.0], other.1])
+}
+
 /// The implementation of `sig` in `cls`, if it is called through a vtable (`virtual`) or an
-/// itable and `cls` has one.
+/// itable and `cls` has one; for a proxy signature, the proxy.
 fn target(
     module: &mut ObjectModule,
     reach: &mut Reach,
@@ -68,12 +95,28 @@ fn target(
     sig: StrId,
     virtual_: bool,
 ) -> R<Option<FuncId>> {
-    let called = if virtual_ { reach.vcalls.contains(&sig) } else { reach.icalls.contains(&sig) };
+    let called = match virtual_ {
+        true => reach.vcalls.contains(&sig),
+        false => reach.icalls.contains(&sig) || reach.dyncalls.contains(&sig),
+    };
     if !called {
         return Ok(None);
     }
-    match reach.classes.resolve(reach.world, cls, sig)? {
+    match reach.target(cls, sig)? {
         Some(g) => decls.func(module, reach, g).map(Some),
         None => Ok(None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::collision;
+
+    #[test]
+    fn a_proxy_key_may_not_be_that_of_another_proxy_or_interface_method() {
+        let dynsigs = [(1, "P3fooE"), (2, "P3barE")];
+        assert_eq!(collision(&dynsigs, &[(3, "D3bazO")]), None);
+        assert_eq!(collision(&dynsigs, &[(2, "D3bazO")]), Some(["P3barE", "D3bazO"]));
+        assert_eq!(collision(&[(1, "P3fooE"), (1, "P3barE")], &[]), Some(["P3fooE", "P3barE"]));
     }
 }
