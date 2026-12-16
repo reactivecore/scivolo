@@ -45,9 +45,11 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 77 | Scala Native | fixed by scala-native/scala-native#5709, not released |
 | 78 | Scala Native | not reported |
 | 79 | Scala Native | not reported |
+| 80 | Scala Native | not reported |
 | 81 | Scala Native | fixed by scala-native/scala-native#5417, not released |
 | 82 | Scala Native | fixed by scala-native/scala-native#5416, not released |
 | 83 | Scala Native | not reported |
+| 84 | Scala Native | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2227,3 +2229,23 @@ the release binaries, run from the repository root:
       `scalanative_awaitForInitialization` → `waitForModuleInitializationMultithreaded` →
       `enterMonitor`, then a hang. Scala Native: 597 of 600 runs crash by 81 (SIGSEGV) first, so
       the hang is not shown there.
+84. **`Thread.getStackTrace` of the current thread is empty** (javalib, `java/lang/Thread.scala:191`).
+    - It returns an empty array for every thread, though `new Throwable().getStackTrace()` lists the
+      current thread's frames. The JDK lists them, `getStackTrace` first, and allows an empty array
+      only to a VM without stack information. The VM and our executables list them, through the
+      overlay (case 3, ADR 0008); `ThreadTest.currentThreadGetStackTrace` asserts the empty array.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --native --native-version 0.5.13 bug.scala`
+
+      ```scala
+      object bug {
+        def main(args: Array[String]): Unit = {
+          val frames = Thread.currentThread().getStackTrace()
+          println(frames.length > 1)
+          println(frames.headOption.map(_.getMethodName))
+        }
+      }
+      ```
+
+    - **Expected**: `true`, then `Some(getStackTrace)`, as on the JVM, in the VM and in our
+      executables.
+    - **Observed**: `false`, then `None`.

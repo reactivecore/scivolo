@@ -256,6 +256,14 @@ fn functions_called_by_c_throw_allocate_and_overflow() {
 }
 
 #[test]
+fn library_methods_of_the_overlay_apply() {
+    let res = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/aot/overlay/res");
+    let (dir, bin) = build_sources_with("overlay", &["--cp", &res.to_string_lossy()]);
+    let expected = std::fs::read_to_string(dir.join("overlay.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &[]), expected);
+}
+
+#[test]
 fn a_throwing_static_initializer_ends_the_program_before_main() {
     let (_, bin) = build_sources("staticthrow");
     let out = output(&mut Command::new(bin), "run", timeout());
