@@ -25,8 +25,8 @@ against it directly.
   library keeps its class definition, fields and constructors; stubs, fields and abstract
   methods of the overlay are ignored. Each stub and field must name a library member, and each
   added method must be listed in `overlay/added.txt`; otherwise the class fails to load, every
-  time. A unit test loads every overlay class against the library. In the VM, a Rust native for
-  a method still takes precedence over its overlay definition.
+  time. A unit test loads every overlay class against the library. A Rust native in the VM and
+  a replaced body in an executable still take precedence over a method's overlay definition.
 - **What goes where:** library behaviour (bug fixes, JDK methods javalib leaves out or stubs)
   goes into the overlay; what needs the VM's own state (frames, threads, the classpath,
   intrinsics) stays in Rust natives. Overlay code reaches C through `@extern` declarations as

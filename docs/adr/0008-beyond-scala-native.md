@@ -1,7 +1,8 @@
 # ADR 0008 — JDK behaviour where Scala Native falls short
 
 Status: accepted · Date: 2026-09-28 · Amended 2026-09-29: implemented in the overlay (ADR 0009);
-lambda bridges and `getInterfaces` added · Amended 2026-10-31: `Class.getCanonicalName`
+lambda bridges and `getInterfaces` added · Amended 2026-10-31: `Class.getCanonicalName` ·
+Amended 2026-12-16: native executables get the overlay methods too
 
 ## Context
 Scala Native's javalib stubs or leaves out some JDK methods; its test suite sometimes asserts the
