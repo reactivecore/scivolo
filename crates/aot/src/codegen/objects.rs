@@ -2,7 +2,7 @@
 
 use super::body::FnBuilder;
 use crate::R;
-use crate::classes::{ClassId, Kind, is_virtual, method_key};
+use crate::classes::{ClassId, Kind, is_virtual};
 use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};
 use cranelift_module::Module;
 use nir::{GlobalId, Op, StrId, ValId};
@@ -180,17 +180,6 @@ impl FnBuilder<'_, '_> {
         }
         self.reach.icalls.insert(sig);
         // Temporary until #115 (AbstractMethodError): an itable miss stops the program.
-        let table = self.load(ptr, rtti, self.decls.rtti.itable);
-        let len = self.load(types::I64, rtti, self.decls.rtti.itable_len);
-        let key = self.b.ins().iconst(types::I64, method_key(self.reach.world.pool.str(sig)) as i64);
-        let lookup = self.decls.import(
-            self.module,
-            "scivolo_aot_itable",
-            &[ptr, types::I64, types::I64],
-            Some(ptr),
-        )?;
-        let fref = self.module.declare_func_in_func(lookup, self.b.func);
-        let call = self.b.ins().call(fref, &[table, len, key]);
-        Ok(self.b.inst_results(call)[0])
+        self.itable_lookup("scivolo_aot_itable", rtti, sig)
     }
 }

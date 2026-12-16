@@ -6,7 +6,7 @@ use super::RUNTIME;
 use super::body::FnBuilder;
 use crate::R;
 use cranelift_codegen::ir::condcodes::IntCC;
-use cranelift_codegen::ir::{Block, InstBuilder, TrapCode, Value};
+use cranelift_codegen::ir::{InstBuilder, TrapCode, Value};
 use cranelift_module::{FuncId, Module};
 use nir::{Next, Type, Val, ValId};
 
@@ -32,13 +32,14 @@ impl FnBuilder<'_, '_> {
             self.fail_blocks.insert(throw, fail);
         }
         self.b.ins().brif(ok, cont, &[], fail, &[]);
-        self.fill_fail(fail, throw, args)?;
+        self.b.switch_to_block(fail);
+        self.throw_runtime(throw, args)?;
         self.b.switch_to_block(cont);
         Ok(())
     }
 
-    fn fill_fail(&mut self, fail: Block, throw: &str, args: &[Value]) -> R<()> {
-        self.b.switch_to_block(fail);
+    /// Ends the current block with `throw(args)` of the runtime, which throws.
+    pub fn throw_runtime(&mut self, throw: &str, args: &[Value]) -> R<()> {
         let runtime = self.reach.link_top(RUNTIME)?;
         let load = self.decls.module_load(self.module, self.reach, runtime)?;
         let g = self.reach.world.member(self.reach.classes.get(runtime).name, throw);

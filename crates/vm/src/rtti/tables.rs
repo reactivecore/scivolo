@@ -48,7 +48,7 @@ pub fn java_name(name: &str) -> &str {
     let short = name.strip_prefix(RUNTIME).unwrap_or("");
     match PRIMITIVES.iter().find(|(p, _)| *p == short) {
         Some((_, java)) => java,
-        None if short == "BoxedUnit$" => "scala.runtime.BoxedUnit",
+        None if short == "BoxedUnit$" => crate::BOXED_UNIT,
         None => name,
     }
 }

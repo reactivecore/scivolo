@@ -85,7 +85,7 @@ impl Emit {
         if matches!(world.pool.ty(ret), Type::Unit) {
             let unit = val(world, Val::Unit);
             self.insts.push(Inst::Ret(unit));
-            return class_type(world, "scala.scalanative.runtime.BoxedUnit");
+            return class_type(world, vm::BOXED_UNIT);
         }
         let boxed_ty = boxed(world, ret);
         let out = match boxed_ty == ret {

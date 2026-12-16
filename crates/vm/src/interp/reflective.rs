@@ -34,6 +34,9 @@ pub fn proxied(world: &mut World, order: &[GlobalId], wanted: &str) -> Result<Op
     Ok(None)
 }
 
+/// Names the class of the `BoxedUnit` instance, which a proxy of a `Unit` method returns.
+pub const BOXED_UNIT: &str = "scala.runtime.BoxedUnit";
+
 /// Names the class that boxes values of primitive type `ty` where a proxy takes or returns an
 /// object.
 pub fn box_class(ty: &Type) -> Option<&'static str> {

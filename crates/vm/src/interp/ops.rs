@@ -60,7 +60,7 @@ impl Vm {
                 Ok(v)
             }
             Op::SizeOf(ty) => match self.world.pool.ty(*ty).clone() {
-                Type::Ref { name, .. } if name != self.world.top("scala.runtime.BoxedUnit") => {
+                Type::Ref { name, .. } if name != self.world.top(super::BOXED_UNIT) => {
                     let cls = self.link(name)?;
                     Ok(self.class(cls).size as u64)
                 }

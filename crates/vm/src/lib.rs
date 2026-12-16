@@ -28,7 +28,7 @@ pub use class::{CLINIT, FieldSlot, array_names, instance_fields};
 pub use classpath::{Classpath, MissingClasses};
 pub use error::{Gap, Internal, Link, VmError};
 pub use gcinfo::FIRST_ARRAY;
-pub use interp::{Fit, box_class, box_method, bridge, fits, lookup_order, proxied};
+pub use interp::{BOXED_UNIT, Fit, box_class, box_method, bridge, fits, lookup_order, proxied};
 pub use layout::{ARRAY_HEADER, ARRAY_LENGTH, ARRAY_STRIDE, OBJECT_HEADER, align_of, size_of, struct_layout};
 pub use linktime::{Prop, RUNTIME_VERSION, accessor_property, method_name, parse_member, property};
 pub use member_table::nir_table;
