@@ -11,6 +11,13 @@ const SMALL_HEAP: &str = "2M";
 /// A heap of 4 MB for `gcthreads`, whose four threads keep up to 1.5 MB alive between them: each
 /// its kept lists and the list it builds, and the previous one while a register still holds it.
 const GCTHREADS_HEAP: &str = "4M";
+/// A heap of 4 MB for `errnothreads`, whose three allocating threads keep up to six lists of
+/// 10 000 nodes alive: each the list it builds and the previous one while a register still holds
+/// it.
+const ERRNOTHREADS_HEAP: &str = "4M";
+/// A heap of 4 MB for `blocked`, whose main thread keeps up to two lists of 20 000 nodes alive:
+/// the one it builds and the previous one while a register still holds it.
+const BLOCKED_HEAP: &str = "4M";
 /// A heap of 4 MB for `virtualthreads`, whose 32 virtual threads keep up to 1.5 MB alive.
 const VIRTUAL_THREADS_HEAP: &str = "4M";
 const SIGSEGV: i32 = 11;
@@ -64,12 +71,12 @@ fn threads_allocate_and_lock_while_collections_run() {
 
 #[test]
 fn threads_blocked_in_sleep_wait_and_read_let_collections_run() {
-    check_small_heap("blocked");
+    check_with_heap("blocked", BLOCKED_HEAP);
 }
 
 #[test]
 fn errno_of_a_blocking_call_outlives_collections() {
-    check_small_heap("errnothreads");
+    check_with_heap("errnothreads", ERRNOTHREADS_HEAP);
 }
 
 #[test]
