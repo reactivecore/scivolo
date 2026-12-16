@@ -38,10 +38,17 @@ JDK = "21"
 BOOTSTRAPPER = "$scalanative$junit$bootstrapper.nir"
 # The seconds a test class may run.
 TIMEOUT = 25
+# The seconds compiling or linking the tests may take.
+BUILD_TIMEOUT = 600
 # The test classes run at once.
 JOBS = 2
 RESULT = re.compile(r"^(PASS|FAIL|SKIP) (\S+?)(?::\s*(.*))?$")
 OUTCOMES = {"PASS": "passed", "FAIL": "failed", "SKIP": "skipped"}
+
+
+def progress(step):
+    """Prints `step` to stderr, which shows how far a run got that the caller stopped."""
+    print(step, file=sys.stderr, flush=True)
 
 
 def compile_tests():
@@ -69,9 +76,10 @@ def compile_tests():
         shutil.copy(path, src / "files")
     cmd = ["scala-cli", "--power", "compile", "--native", *options, "--server=false", "--workspace", WORK / "ws",
            "-d", nir, src]
-    code, out, err = run(cmd, cwd=ROOT)
+    progress("compiling the tests")
+    code, out, err = run(cmd, BUILD_TIMEOUT, cwd=ROOT)
     if code != 0:
-        sys.exit(f"compiling the tests failed:\n{out[-2000:]}{err[-4000:]}")
+        sys.exit(f"compiling the tests failed ({code}):\n{out[-2000:]}{err[-4000:]}")
     stamp.write_text(digest.hexdigest())
 
 
@@ -81,7 +89,8 @@ def link():
            "--cp", LIBS / f"junit-runtime_native0.5_3-{NATIVE}.jar",
            "--cp", LIBS / f"test-interface-sbt-defs_native0.5_3-{NATIVE}.jar",
            *(a for c in NATIVES for a in ("--native-linking", UNIT / c)), "-o", EXE, "classes"]
-    code, out, err = run(cmd, 600, cwd=ROOT)
+    progress("linking the tests")
+    code, out, err = run(cmd, BUILD_TIMEOUT, cwd=ROOT)
     if code != 0:
         sys.exit(f"linking the tests failed ({code}):\n{out[-2000:]}{err[-4000:]}")
 
@@ -94,7 +103,9 @@ def test_classes():
 
 def run_class(cls):
     """The rows of test class `cls`: one per test reported, and one for the class if it ended early."""
+    progress(f"{cls} started")
     code, out, err = run([EXE, cls], TIMEOUT, cwd=ROOT / "ref/scala-native")
+    progress(f"{cls} ended: {'timeout' if code is None else f'exit {code}'}")
     (WORK / "logs" / f"{cls}.log").write_text(out + "\n--- stderr ---\n" + err)
     rows = {}
     for line in out.splitlines():

@@ -20,7 +20,8 @@ equivalent, 3 is an upstream bug. *Open* differences are not accepted.
 
 `just conformance [ORACLE]` runs `programs-jvm`, `programs-js`, `aot-src-all`, `aot-sn-tests` and
 `jvm-check` and fails on a row other than in its baseline `tests/conformance/ORACLE.tsv`, also on a
-better one.
+better one. `aot-src-all` and `aot-sn-tests` fail after 20 minutes each, their build included, with
+the end of their stderr: the step or test class that was running.
 `just conformance-record ORACLE` records the rows. A row that is not as dotty's has a reason or an
 issue. CI runs `jvm-check` on main and the others in every merge request.
 
