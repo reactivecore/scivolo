@@ -14,16 +14,29 @@ use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
 use cranelift_module::{DataDescription, FuncId, Linkage, Module};
 use cranelift_object::ObjectModule;
 
+/// The C name of the extern function of `RUNTIME` with which `module_load.c` runs a constructor.
+const INITIALIZE: &str = "scalanative_initializeModule";
+/// The C name of the extern function of `RUNTIME` with which `module_load.c` awaits a constructor
+/// another thread runs; `c/module_wait.c` defines it.
+const AWAIT: &str = "scalanative_awaitForInitialization";
+/// The name under which `AWAIT` of `RUNTIME` is exported, for `c/module_wait.c`.
+const AWAIT_EXPORTED: &str = "scivolo_aot_await_module";
 /// The C names of the extern functions of `RUNTIME` with which `module_load.c` runs and awaits a
 /// constructor.
-const INIT_HOOKS: [&str; 2] = ["scalanative_initializeModule", "scalanative_awaitForInitialization"];
+pub const INIT_HOOKS: [&str; 2] = [INITIALIZE, AWAIT];
 /// The constructor `module_load.c` calls for a module without one.
 const NO_CONSTRUCTOR: &str = "scivolo_aot_module_no_constructor";
+/// The class of virtual threads, which `c/module_wait.c` tells apart.
+const VIRTUAL_THREAD: &str = "java.lang.VirtualThread";
+/// The data that holds the metadata of `VIRTUAL_THREAD`, or 0 in a program without virtual threads.
+const VIRTUAL_THREAD_CLASS: &str = "scivolo_aot_virtual_thread_class";
 
 /// Reaches the functions with which `module_load.c` constructs a module and awaits its
-/// construction on another thread, and exports each under its C name (multithreading).
+/// construction on another thread, and exports them (multithreading): the first under its C name,
+/// the second as `AWAIT_EXPORTED`, which `c/module_wait.c` calls for a platform thread.
 pub fn export_init_hooks(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls) -> R<()> {
-    INIT_HOOKS.iter().try_for_each(|name| stubs::export_extern(module, reach, decls, RUNTIME, name))
+    stubs::export_extern(module, reach, decls, RUNTIME, INITIALIZE)?;
+    stubs::export_extern_as(module, reach, decls, RUNTIME, AWAIT, AWAIT_EXPORTED)
 }
 
 /// Defines the load function of each module and the slots; with multithreading the load
@@ -55,7 +68,27 @@ pub fn define_loads(module: &mut ObjectModule, reach: &mut Reach, decls: &mut De
         module.define_function(load, &mut ctx).map_err(|e| format!("{e:?}"))?;
         module.clear_context(&mut ctx);
     }
+    if decls.concurrent {
+        define_virtual_thread_class(module, reach, decls)?;
+    }
     define_slots(module, reach, decls)
+}
+
+/// Defines `VIRTUAL_THREAD_CLASS`, which holds the metadata of `VIRTUAL_THREAD` if the program
+/// creates one, else 0.
+fn define_virtual_thread_class(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls) -> R<()> {
+    let name = reach.world.top(VIRTUAL_THREAD);
+    let mut desc = DataDescription::new();
+    desc.set_align(8);
+    desc.define(Box::new([0; 8]));
+    if let Some(cls) = reach.classes.find(name).filter(|&cls| reach.is_allocated(cls)) {
+        let rtti = decls.rtti(module, reach, cls)?;
+        let rtti = module.declare_data_in_data(rtti, &mut desc);
+        desc.write_data_addr(0, rtti, 0);
+    }
+    let id =
+        module.declare_data(VIRTUAL_THREAD_CLASS, Linkage::Export, true, false).map_err(|e| e.to_string())?;
+    module.define_data(id, &desc).map_err(|e| e.to_string())
 }
 
 /// Loads the instance of `cls` from its slot at `offset` of `slots`; if null, allocates it,

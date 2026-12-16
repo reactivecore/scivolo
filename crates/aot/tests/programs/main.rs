@@ -256,12 +256,11 @@ fn functions_called_by_c_throw_allocate_and_overflow() {
 }
 
 #[test]
-fn a_boundary_stops_naming_continuations_as_unsupported() {
-    let (_, bin) = build_sources("nocontinuations");
-    let out = output(&mut Command::new(bin), "run", timeout());
-    assert_eq!(String::from_utf8_lossy(&out.stdout), "false\n");
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(stderr.contains("UnsupportedFeature.continuations: continuations are not supported"), "{stderr}");
+fn library_methods_of_the_overlay_apply() {
+    let res = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/aot/overlay/res");
+    let (dir, bin) = build_sources_with("overlay", &["--cp", &res.to_string_lossy()]);
+    let expected = std::fs::read_to_string(dir.join("overlay.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &[]), expected);
 }
 
 #[test]
@@ -271,6 +270,20 @@ fn a_throwing_static_initializer_ends_the_program_before_main() {
     assert_eq!((out.status.code(), &out.stdout[..]), (Some(1), &b""[..]));
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.starts_with("Exception in thread \"main\" java.lang.RuntimeException: bad\n"), "{stderr}");
+}
+
+/// Runs a function with a structural call on the path without it, then on the path with it.
+#[test]
+fn a_structural_call_stops_the_program_only_when_it_runs() {
+    use std::os::unix::process::ExitStatusExt;
+    let (dir, bin) = build_sources("structuralcall");
+    let expected = std::fs::read_to_string(dir.join("structuralcall.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &[]), expected);
+    let out = output(Command::new(bin).arg("call"), "run", timeout());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "before\n");
+    assert_eq!(out.status.signal(), Some(multithreading::SIGABRT), "{}: {stderr}", out.status);
+    assert!(stderr.contains("sizeOr") && stderr.contains("(dynmethod)"), "{stderr}");
 }
 
 #[test]

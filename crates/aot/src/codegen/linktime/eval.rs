@@ -2,7 +2,8 @@
 //   tools/src/main/scala/scala/scalanative/linker/LinktimeValueResolver.scala
 //! `linktime if` conditions and `@resolvedAtLinktime` methods, evaluated while compiling with
 //! the VM's property values except multithreading, which executables lack with
-//! `--no-multithreading` (ADR 0160), and continuations, which they do not support.
+//! `--no-multithreading` (ADR 0160), and continuations, which they support one-shot and with
+//! multithreading only.
 
 use crate::R;
 use nir::{Attr, Bin, Comp, Cond, DefnKind, GlobalId, Inst, Next, Op, StrId, Val, ValId};
@@ -93,8 +94,8 @@ impl Linktime {
         if !is_linktime(world, g) {
             return Ok(None);
         }
-        if is_continuations_check(world, g) {
-            return Ok(Some(Val::False));
+        if let Some(supported) = continuations_check(world, g, self.multithreading) {
+            return Ok(Some(if supported { Val::True } else { Val::False }));
         }
         if self.stack.contains(&g) {
             return Err(format!("link-time method {} depends on itself", world.pool.mangle(g)));
@@ -153,13 +154,18 @@ impl Linktime {
     }
 }
 
-/// The `LinktimeInfo` methods that tell whether continuations are supported; executables, as
-/// the VM (ADR 0003), do not support them.
-const CONTINUATIONS: [&str; 2] = ["isContinuationsSupported", "isMultiShotContinuationsSupported"];
-
-fn is_continuations_check(world: &World, g: GlobalId) -> bool {
-    world.pool.top_name(g) == "scala.scalanative.meta.LinktimeInfo$"
-        && world.pool.member_sig(g).and_then(vm::method_name).is_some_and(|m| CONTINUATIONS.contains(&m))
+/// The value of `g` if it is a `LinktimeInfo` method that tells whether continuations are
+/// supported: one-shot ones with `multithreading`, whose archive has them (ADR 0160), multi-shot
+/// ones never.
+fn continuations_check(world: &World, g: GlobalId, multithreading: bool) -> Option<bool> {
+    if world.pool.top_name(g) != "scala.scalanative.meta.LinktimeInfo$" {
+        return None;
+    }
+    match world.pool.member_sig(g).and_then(vm::method_name)? {
+        "isContinuationsSupported" => Some(multithreading),
+        "isMultiShotContinuationsSupported" => Some(false),
+        _ => None,
+    }
 }
 
 fn same_kind(a: &Val, b: &Val) -> bool {

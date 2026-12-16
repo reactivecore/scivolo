@@ -1,0 +1,12 @@
+virtualtrace$package$ alpha
+virtualtrace$package$ virtualtrace$$anonfun$1
+virtualtrace$package$$$Lambda$2 run
+java.lang.VirtualThread$RunLoop run$$anonfun$1
+java.lang.VirtualThread$RunLoop$$Lambda$1 applyVoid
+scala.runtime.function.JProcedure1 apply
+scala.scalanative.runtime.Continuations$ $init$$$anonfun$1
+scala.scalanative.runtime.Continuations$$$Lambda$1 $extern$forwarder
+main:
+virtualtrace$package$ alpha
+virtualtrace$package$ virtualtrace
+virtualtrace main

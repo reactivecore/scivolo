@@ -1,7 +1,7 @@
 //! Operations: arithmetic, comparisons, conversions and calls; objects are in `objects`.
 
 use super::body::FnBuilder;
-use super::stubs::unsupported_feature;
+use super::stops::unsupported_feature;
 use crate::R;
 use cranelift_codegen::ir::condcodes::{FloatCC, IntCC};
 use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};
@@ -83,7 +83,11 @@ impl FnBuilder<'_, '_> {
             self.callee_args(f, callee, &params, &mut values)?;
             let fref = self.module.declare_func_in_func(f, self.b.func);
             let blocking = callee.is_some_and(|g| self.is_blocking_call(g));
-            return self.direct_call(fref, &values, blocking);
+            let result = self.direct_call(fref, &values, blocking)?;
+            if let Some(g) = callee {
+                self.reload_after(g)?;
+            }
+            return Ok(result);
         }
         let callee = self.val(ptr)?;
         let sigref = self.b.import_signature(sig);

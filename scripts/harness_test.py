@@ -20,6 +20,17 @@ class RunTest(unittest.TestCase):
             time.sleep(2)
             self.assertFalse(late.exists())
 
+    def test_a_timeout_returns_while_a_process_outside_the_group_holds_the_output(self):
+        escaped = "python3 -c 'import os, time; os.setsid(); time.sleep(3)'"
+        wait, h.KILL_WAIT = h.KILL_WAIT, 0.5
+        try:
+            start = time.monotonic()
+            code, out, _ = h.run(["sh", "-c", f"{escaped} & wait"], 0.5)
+            self.assertEqual((code, out), (None, ""))
+            self.assertLess(time.monotonic() - start, 2.5)
+        finally:
+            h.KILL_WAIT = wait
+
     def test_a_missing_program_raises(self):
         with self.assertRaises(FileNotFoundError):
             h.run(["/no/such/program"], 1)

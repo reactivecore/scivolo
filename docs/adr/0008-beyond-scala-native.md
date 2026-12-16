@@ -1,17 +1,19 @@
 # ADR 0008 — JDK behaviour where Scala Native falls short
 
 Status: accepted · Date: 2026-09-28 · Amended 2026-09-29: implemented in the overlay (ADR 0009);
-lambda bridges and `getInterfaces` added · Amended 2026-10-31: `Class.getCanonicalName`
+lambda bridges and `getInterfaces` added · Amended 2026-10-31: `Class.getCanonicalName` ·
+Amended 2026-12-16: native executables get the overlay methods too
 
 ## Context
-Scala Native's javalib stubs or leaves out some JDK methods its native runtime cannot provide
-cheaply; its test suite sometimes asserts the stub (`ThreadTest.currentThreadGetStackTrace`
-expects an empty trace). The VM has information a native binary lacks: its own frames and the
-collector's figures. Scripts written against the JDK expect its behaviour.
+Scala Native's javalib stubs or leaves out some JDK methods; its test suite sometimes asserts the
+stub (`ThreadTest.currentThreadGetStackTrace` expects an empty trace). The frames and the
+collector's figures they need are at hand, in the VM and in a native binary. Scripts written
+against the JDK expect its behaviour.
 
 ## Decision
 - Where the VM can give JDK behaviour cheaply and a script would notice the difference, it
-  overrides or adds the javalib method, in the library overlay (ADR 0009):
+  overrides or adds the javalib method, in the library overlay (ADR 0009), which native
+  executables get too:
   - `Thread.getStackTrace` of the current thread lists its frames as the JDK does, starting
     with `Thread.getStackTrace` itself; other threads keep javalib's empty array.
   - `Runtime.totalMemory` and `maxMemory` report the collector's heap size and limit;

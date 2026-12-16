@@ -33,13 +33,17 @@ void *scalanative_GC_alloc_array(void *info, uint64_t length, uint64_t stride);
 THREAD_LOCAL scivolo_aot_state_t scivolo_aot_state;
 
 void scivolo_aot_thread_enter(void);
+void scivolo_aot_stack_sync(void);
 
-// The calling thread's state, which compiled code entered from C puts into the pinned register;
-// set up at the thread's first entry.
+// The calling thread's state, which compiled code entered from C or back from a continuation's
+// switch of stacks puts into the pinned register; set up at the thread's first entry, with the
+// bounds of the stack that runs.
 scivolo_aot_state_t *scivolo_aot_current_state(void) {
 #ifdef SCALANATIVE_MULTITHREADING_ENABLED
     if (scivolo_aot_state.stack_high == 0)
         scivolo_aot_thread_enter();
+    else
+        scivolo_aot_stack_sync();
 #endif
     return &scivolo_aot_state;
 }

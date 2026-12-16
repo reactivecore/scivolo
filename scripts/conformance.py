@@ -17,6 +17,9 @@ from harness import ROOT
 from snapshot import SHOWN, Failed, report
 
 BASELINES = ROOT / "tests/conformance"
+# The seconds an oracle of executables may run, its build included, so a hang fails the oracle
+# before the job's hour ends.
+AOT_LIMIT = 1200
 
 
 def program_row(outcome, detail="", as_dotty="", *_):
@@ -42,7 +45,8 @@ def class_rows(text):
 ORACLES = {
     "programs-jvm": (report(["just", "programs-jvm"], "tmp/jvm/programs-results.tsv"), program_rows),
     "programs-js": (report(["just", "programs-js"], "tmp/js/programs-results.tsv"), program_rows),
-    "aot-src-all": (report(["just", "aot-src-all"], "tmp/aot/src/results.tsv"), program_rows),
+    "aot-src-all": (report(["just", "aot-src-all"], "tmp/aot/src/results.tsv", timeout=AOT_LIMIT), program_rows),
+    "aot-sn-tests": (report(["just", "aot-sn-tests"], "tmp/aot/sn/results.tsv", timeout=AOT_LIMIT), program_rows),
     "jvm-check": (report(["just", "jvm-check-report"], "tmp/jvm-check/jvm-check-results.tsv"), class_rows),
 }
 

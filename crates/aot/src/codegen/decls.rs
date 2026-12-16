@@ -36,6 +36,9 @@ pub struct Decls {
     /// through `module_load.c`, `@volatile` fields and ordered loads and stores are atomic and
     /// the final fields published safely are fenced.
     pub concurrent: bool,
+    /// Whether the C runtime has one-shot continuations (multithreading), whose C functions may
+    /// return on another stack and thread.
+    pub continuations: bool,
     /// Functions written without NIR so far.
     pub generated: FxHashSet<String>,
     pub frames: super::frames::Frames,
@@ -68,6 +71,7 @@ impl Decls {
             stack_checks: true,
             polls: false,
             concurrent: false,
+            continuations: false,
             generated: FxHashSet::default(),
             frames: Default::default(),
             all_classes,
@@ -88,7 +92,8 @@ impl Decls {
         })
     }
 
-    /// Function `g`, reached for compilation, or the C function (or continuations' stub) of extern `g`.
+    /// Function `g`, reached for compilation, or the C function of extern `g`, or the stub of an
+    /// unsupported continuation function.
     pub fn func(&mut self, module: &mut ObjectModule, reach: &mut Reach, g: GlobalId) -> R<FuncId> {
         if let Some(&id) = self.funcs.get(&g) {
             return Ok(id);
@@ -101,7 +106,7 @@ impl Decls {
         };
         if let (DefnKind::Declare { ty } | DefnKind::Define { ty, .. }, Some(name)) = (&defn.kind, c_name) {
             let sig = self.signature(&reach.world.pool, *ty)?;
-            let id = match name.starts_with(super::stubs::CONTINUATIONS) {
+            let id = match super::stubs::is_unsupported_continuation(&name, self.continuations) {
                 true => self.unsupported(module, &name, sig, "continuations")?,
                 false => module.declare_function(&name, Linkage::Import, &sig).map_err(|e| e.to_string())?,
             };

@@ -18,6 +18,8 @@ from versions import NATIVE, SCALA
 
 SNAPSHOT = ROOT / "tmp/snapshot"
 SHOWN = 20
+# The characters shown of the stderr of an oracle that timed out.
+TAIL = 2000
 DOTTY = f"tmp/dotty/{SCALA}-{NATIVE}"
 TYPER = f"tmp/typer/{SCALA}"
 
@@ -30,14 +32,17 @@ class Failed(Exception):
     pass
 
 
-def report(command, result, *needs):
-    """An oracle that runs the report script or program `command` and reads its result file."""
+def report(command, result, *needs, timeout=None):
+    """An oracle that runs the report script or program `command` and reads its result file; with a
+    `timeout`, fails with the end of its stderr when it runs longer, its children killed."""
     def oracle():
         missing = [n for n in needs if not (ROOT / n).exists()]
         if missing:
             raise Skipped(f"{', '.join(missing)} missing")
         python = ["python3"] if command[0].endswith(".py") else []
-        code, out, err = run([*python, *command], cwd=ROOT)
+        code, out, err = run([*python, *command], timeout, cwd=ROOT)
+        if code is None:
+            raise Failed(f"{' '.join(command)} timed out after {timeout} s; its stderr ended with:\n{err[-TAIL:]}")
         if code != 0:
             raise Failed(f"{' '.join(command)} failed: {(err or out).strip()[-500:]}")
         if not (ROOT / result).exists():

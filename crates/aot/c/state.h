@@ -10,11 +10,12 @@ typedef struct {
     void *exception;
     // Below this stack pointer a compiled function throws StackOverflowError.
     char *stack_limit;
-    // The stack: its lowest address and the address past its end.
+    // The stack that runs: its lowest usable address and the address past its end.
     char *stack_low, *stack_high;
-    // `stack_limit` while the stack's reserve is open, and whether it is.
-    char *saved_limit;
-    int overflowing;
+    // The bytes from `stack_low` to the usual `stack_limit`, and the lowest address a fault at
+    // which is an overflow of the stack.
+    size_t margin;
+    char *fault_low;
     // Whether this is the main thread, and whether Scala code started it.
     int main_thread, scala_thread;
     // The thread's alternate stack for signal handlers.

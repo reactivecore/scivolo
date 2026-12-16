@@ -1,0 +1,3 @@
+sum ok true
+caught 640
+StackOverflowError

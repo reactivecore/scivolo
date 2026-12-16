@@ -1,0 +1,3 @@
+waiter RUNNABLE
+java.lang.NoClassDefFoundError, caused by java.lang.ExceptionInInitializerError
+value 2

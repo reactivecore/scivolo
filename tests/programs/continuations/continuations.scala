@@ -1,10 +1,13 @@
 //> using scala 3.9.0
 
 import scala.scalanative.meta.LinktimeInfo.{isContinuationsSupported, isMultiShotContinuationsSupported}
-import scala.scalanative.runtime.Continuations.multi.{boundary, suspend}
+import scala.scalanative.runtime.Continuations
+import scala.scalanative.runtime.Continuations.multi
 
-/** The one-shot and multi-shot continuations are both supported or both not. */
+/** One-shot and multi-shot continuations, each where it is supported. */
 @main def continuations(): Unit =
-  println(isContinuationsSupported == isMultiShotContinuationsSupported)
-  if isMultiShotContinuationsSupported then println(boundary[Int](suspend[Int, Int](k => k(41)) + 1))
+  if isContinuationsSupported then
+    println(Continuations.boundary[Int](Continuations.suspend[Int, Int](k => k(41)) + 1))
+  else println(42)
+  if isMultiShotContinuationsSupported then println(multi.boundary[Int](multi.suspend[Int, Int](k => k(41)) + 1))
   else println(42)

@@ -11,8 +11,23 @@ const SMALL_HEAP: &str = "2M";
 /// A heap of 4 MB for `gcthreads`, whose four threads keep up to 1.5 MB alive between them: each
 /// its kept lists and the list it builds, and the previous one while a register still holds it.
 const GCTHREADS_HEAP: &str = "4M";
+/// A heap of 4 MB for `errnothreads`, whose three allocating threads keep up to six lists of
+/// 10 000 nodes alive: each the list it builds and the previous one while a register still holds
+/// it.
+const ERRNOTHREADS_HEAP: &str = "4M";
+/// A heap of 4 MB for `blocked`, whose main thread keeps up to two lists of 20 000 nodes alive:
+/// the one it builds and the previous one while a register still holds it.
+const BLOCKED_HEAP: &str = "4M";
+/// A heap of 4 MB for `virtualthreads`, whose 32 virtual threads keep up to 1.5 MB alive.
+const VIRTUAL_THREADS_HEAP: &str = "4M";
+/// A heap of 64 MB for `vparkmany`'s 10 000 virtual threads, which Scala Native cannot run in 32 MB.
+const MANY_VIRTUAL_THREADS_HEAP: &str = "64M";
+/// Runs of `virtualfault`, whose stack is a new mapping each run.
+const VIRTUAL_FAULT_RUNS: usize = 3;
+/// Runs of `vmodulerace`, each about 0.5 s.
+const MODULE_RACE_RUNS: usize = 10;
 const SIGSEGV: i32 = 11;
-const SIGABRT: i32 = 6;
+pub const SIGABRT: i32 = 6;
 #[cfg(target_os = "macos")]
 const SIGBUS: i32 = 10;
 #[cfg(not(target_os = "macos"))]
@@ -62,12 +77,12 @@ fn threads_allocate_and_lock_while_collections_run() {
 
 #[test]
 fn threads_blocked_in_sleep_wait_and_read_let_collections_run() {
-    check_small_heap("blocked");
+    check_with_heap("blocked", BLOCKED_HEAP);
 }
 
 #[test]
 fn errno_of_a_blocking_call_outlives_collections() {
-    check_small_heap("errnothreads");
+    check_with_heap("errnothreads", ERRNOTHREADS_HEAP);
 }
 
 #[test]
@@ -175,6 +190,111 @@ fn volatile_accesses_are_sequentially_consistent() {
 #[test]
 fn volatile_fields_of_each_type_are_published() {
     check_small_heap("volatiletypes");
+}
+
+#[test]
+fn a_virtual_thread_parks_and_resumes() {
+    check_small_heap("virtualpark");
+}
+
+/// Fails without the reload of the thread's state after a continuation's switch of stacks, and
+/// without the bounds of the carriers' own stacks for the collector.
+#[test]
+fn virtual_threads_resume_on_other_carriers_while_collections_run() {
+    assert_collections(&check_with_heap("virtualthreads", VIRTUAL_THREADS_HEAP));
+}
+
+/// Fails with the margin of a thread's stack on a continuation's (256 KB of 1 MB).
+#[test]
+fn a_virtual_thread_recurses_as_deep_as_in_scala_native() {
+    check_small_heap("virtualdepth");
+}
+
+/// Fails with the overflow window of a thread's stack on a continuation's, which reaches 1 MB
+/// below it: the program then stops as an overflow in C code, with exit status 1.
+#[test]
+fn a_fault_below_a_virtual_threads_stack_is_no_overflow() {
+    for _ in 0..VIRTUAL_FAULT_RUNS {
+        let (out, _) = run_with_heap("virtualfault", &[], SMALL_HEAP);
+        let (stdout, stderr) = (String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        assert!(matches!(out.status.signal(), Some(SIGSEGV | SIGBUS)), "{}: {stdout}{stderr}", out.status);
+    }
+}
+
+#[test]
+fn a_virtual_thread_takes_its_stack_trace() {
+    check_small_heap("virtualtrace");
+}
+
+#[test]
+fn virtual_threads_resume_on_other_carriers_through_a_thousand_collections() {
+    let stderr = check_with_heap("vstress", VIRTUAL_THREADS_HEAP);
+    let count = stderr.trim().strip_prefix("collections: ").and_then(|n| n.parse::<u64>().ok());
+    assert!(count.is_some_and(|n| n >= 1000), "{stderr}");
+}
+
+/// Parks 10 000 virtual threads at once, whose stacks are 20 000 mappings on Linux.
+#[test]
+fn ten_thousand_virtual_threads_park_at_once() {
+    check_with_heap("vparkmany", MANY_VIRTUAL_THREADS_HEAP);
+}
+
+/// Fails unless a virtual thread is pinned while it constructs an object or waits for its
+/// construction: `module_load.c` then stops on an assertion, or a waiter resumes on another
+/// carrier with the state of the first.
+#[test]
+fn virtual_threads_wait_for_an_object_whose_constructor_parks() {
+    check_small_heap("modulepark");
+}
+
+/// Fails unless a virtual thread is pinned while it waits for an object's construction: where its
+/// carrier runs it outside its continuation (an uncaught exception handler), it suspends to a
+/// boundary that does not enclose it and the program stops.
+#[test]
+fn virtual_threads_wait_for_an_object_also_outside_their_continuation() {
+    check_small_heap("vmodulewait");
+}
+
+/// Fails unless a virtual thread waits for an object's construction outside Scala Native's
+/// `Object.wait`, which shows it `WAITING`.
+#[test]
+fn virtual_threads_wait_for_objects_runnable_and_see_failures() {
+    check_small_heap("vmodulespin");
+}
+
+/// Without the wait outside `Object.wait`, about 1 of 300 runs hangs or overflows its stack
+/// waiting for the runtime's own objects (#1043).
+#[test]
+fn many_virtual_threads_wait_for_an_object_while_the_runtime_constructs_its_own() {
+    for _ in 0..MODULE_RACE_RUNS {
+        check_with_heap("vmodulerace", VIRTUAL_THREADS_HEAP);
+    }
+}
+
+/// The program ends with `main`, or with `System.exit`'s code, while virtual threads park, sleep,
+/// yield and compute.
+#[test]
+fn a_program_ends_while_its_virtual_threads_run() {
+    check_small_heap("virtualexit");
+    let (out, expected) = run_with_heap("virtualexit", &["7"], SMALL_HEAP);
+    assert_eq!(String::from_utf8_lossy(&out.stdout), expected);
+    assert_eq!(out.status.code(), Some(7), "{}", String::from_utf8_lossy(&out.stderr));
+}
+
+#[test]
+fn one_shot_continuations_suspend_and_resume() {
+    check_small_heap("oneshot");
+}
+
+/// `--no-multithreading` keeps the refusal of continuations: a boundary names them as unsupported.
+#[test]
+fn a_single_threaded_executable_refuses_continuations() {
+    let (_, bin) = build_sources_with("oneshot", &[SINGLE_THREADED]);
+    let out = output(&mut Command::new(bin), "run", timeout());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "false\n", "{stderr}");
+    assert!(stderr.contains("UnsupportedFeature.continuations: continuations are not supported"), "{stderr}");
+    assert_eq!(out.status.signal(), Some(SIGABRT), "{}: {stderr}", out.status);
 }
 
 /// A fault or a SIGSEGV the handler does not own ends the process with its signal.

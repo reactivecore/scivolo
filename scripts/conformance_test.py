@@ -41,6 +41,11 @@ class ConformanceTest(unittest.TestCase):
         names = {g: [l.split(":")[0].strip() for l in ls] for g, ls in groups.items()}
         self.assertEqual(names, {"worsened": ["a", "c"], "improved": ["b"], "other": ["d", "e", "f"]})
 
+    def test_an_oracle_that_runs_too_long_fails_with_the_end_of_its_stderr(self):
+        oracle = c.report(["sh", "-c", "echo linking >&2; sleep 5"], "tmp/none.tsv", timeout=0.3)
+        with self.assertRaisesRegex(c.Failed, r"(?s)timed out after 0.3 s.*linking"):
+            oracle()
+
 
 if __name__ == "__main__":
     unittest.main()

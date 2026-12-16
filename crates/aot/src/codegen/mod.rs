@@ -28,6 +28,7 @@ mod signatures;
 mod stack_check;
 mod stackalloc;
 mod start;
+mod stops;
 mod strings;
 mod stubs;
 mod thread_state;
@@ -111,6 +112,7 @@ pub fn compile(world: &mut World, root: Root, options: Options, timings: &mut Ti
     let mut decls = Decls::new(&mut module, rtti, linktime::Linktime::new(multithreading))?;
     decls.polls = multithreading;
     decls.concurrent = multithreading;
+    decls.continuations = multithreading;
     for class in [CLASS, "java.lang.String", "scala.scalanative.runtime.CharArray"] {
         let cls = reach.link_top(class)?;
         reach.allocate(cls);

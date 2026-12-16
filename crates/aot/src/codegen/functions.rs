@@ -1,7 +1,7 @@
 //! The reached functions: each translated to Cranelift IR in turn, then a batch of them compiled
 //! on worker threads and defined in the object.
 
-use super::{Decls, body, external_threads, memory_order, replaced, stubs, thread_state};
+use super::{Decls, body, external_threads, memory_order, replaced, stops, thread_state};
 use crate::R;
 use crate::reach::Reach;
 use crate::timings::Timings;
@@ -65,6 +65,7 @@ pub fn translate(
     f.ret_ty = ret;
     f.has_this = this;
     f.release_fence = release_fence;
+    f.func = Some(g);
     let built = match replaced::replaced(&f.reach.world.pool, g) {
         Some(r) => f.replaced_body(r),
         None => f.body(body),
@@ -76,7 +77,7 @@ pub fn translate(
         Err(e) if e.starts_with("no definition of") => {
             drop(f);
             let name = reach.world.name(g);
-            stubs::missing(module, decls, (&mut ctx, fb), &format!("{name}: {e}"))?;
+            stops::missing(module, decls, (&mut ctx, fb), &format!("{name}: {e}"))?;
         }
         Err(e) => return Err(format!("{}: {e}", reach.world.name(g))),
     }

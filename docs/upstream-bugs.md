@@ -45,6 +45,11 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 77 | Scala Native | fixed by scala-native/scala-native#5709, not released |
 | 78 | Scala Native | not reported |
 | 79 | Scala Native | not reported |
+| 80 | Scala Native | not reported |
+| 81 | Scala Native | fixed by scala-native/scala-native#5417, not released |
+| 82 | Scala Native | fixed by scala-native/scala-native#5416, not released |
+| 83 | Scala Native | not reported |
+| 84 | Scala Native | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2080,3 +2085,167 @@ the release binaries, run from the repository root:
 
     - **Expected**: `in a thread C created`, then `joined`, as our executables print.
     - **Observed**: nothing; the program runs until killed (20 s), with a heap of 2 MB or 64 MB.
+81. **A virtual thread that parks in an object's constructor crashes the program** (Scala Native
+    0.5.13 `module_load.c`, `runtime/package.scala` `initializeModule`).
+    - `module_load.c` keeps the construction in progress in a thread-local list of its OS thread.
+      A virtual thread that parks in the constructor leaves its carrier: another virtual thread
+      there takes the object under construction as its own, and the constructor ends on another
+      carrier, whose list it pops. Our executables pin a virtual thread to its carrier while it
+      constructs an object or waits for one, as the JVM does in class initialization (case 3,
+      #1018).
+    - **Reproduce**: `tests/aot/modulepark/modulepark.scala` (below), `just aot-native-repeat
+      modulepark 5 8M` (`scala-cli --power package --native --native-version 0.5.13`); ours with
+      `just aot-repeat modulepark 30 8M`
+
+      ```scala
+      import java.util.concurrent.atomic.AtomicInteger
+
+      val constructions = new AtomicInteger
+
+      object Slow:
+        val value: Int =
+          constructions.incrementAndGet()
+          Thread.sleep(200)
+          42
+
+      val Readers = 16
+
+      @main def modulepark(): Unit =
+        val values = new Array[Int](Readers + 1)
+        val first = Thread.ofVirtual().start(() => values(0) = Slow.value)
+        Thread.sleep(50)
+        val readers = Array.tabulate(Readers)(i => Thread.ofVirtual().start(() => values(i + 1) = Slow.value))
+        first.join()
+        readers.foreach(_.join())
+        println(s"values ${values.distinct.mkString(" ")}")
+        println(s"constructions ${constructions.get}")
+      ```
+
+    - **Expected**: `values 42`, `constructions 1`, as our executables print.
+    - **Observed** (macOS arm64): 5 of 5 runs end by SIGSEGV (`Unhandled signal 11, si_addr=0x8`)
+      without output.
+    - Fixed by scala-native/scala-native#5417 (issue #5413), not released: it keeps the chain of
+      constructions with the virtual thread, swapped at mount and unmount, and does not pin. Taken
+      from GitHub's API in the review of #1043 (merged, after the release v0.5.13).
+82. **A virtual thread that waits for an object's construction outside its continuation crashes
+    the program** (Scala Native 0.5.13 `runtime/package.scala`
+    `waitForModuleInitializationMultithreaded`, `VirtualThread.scala` `RunLoop`).
+    - The carrier runs some code of a mounted virtual thread outside its boundary: before it
+      (`Continuations.single.enter`), after its body (`Success` in `runBody`), after a resume
+      (`Reference.reachabilityFence`) and the uncaught exception handler. A wait there for an object
+      another thread constructs suspends with `Object.wait`: to the thread's boundary, which does
+      not enclose the caller, or without one, which throws `IllegalMonitorStateException` from the
+      wait's `synchronized`. The runtime's own objects make this a rare race at the start of a
+      program with virtual threads. Our executables pin the virtual thread while it waits (case 3,
+      #1018), as in 81.
+    - **Reproduce**: `tests/aot/vmodulewait/vmodulewait.scala` (below), `just aot-native-repeat
+      vmodulewait 5 64M`; ours with `just aot-repeat vmodulewait 10 4M`
+
+      ```scala
+      import java.util.concurrent.CountDownLatch
+      import java.util.concurrent.atomic.AtomicReference
+
+      object Started:
+        val latch = new CountDownLatch(1)
+
+      object Slow:
+        val value: Int =
+          Started.latch.countDown()
+          Thread.sleep(300)
+          42
+
+      @main def vmodulewait(): Unit =
+        Started.latch
+        val (inBody, handled) = (new AtomicReference[String], new AtomicReference[String])
+        Thread.setDefaultUncaughtExceptionHandler((_, e) => handled.set(s"${e.getMessage} ${Slow.value}"))
+        val threads = Seq(
+          Thread.ofVirtual().start { () =>
+            Started.latch.await()
+            inBody.set(s"body ${Slow.value}")
+          },
+          Thread.ofVirtual().start { () =>
+            Started.latch.await()
+            throw new RuntimeException("handler")
+          }
+        )
+        println(s"main ${Slow.value}")
+        threads.foreach(_.join())
+        println(inBody.get)
+        println(handled.get)
+      ```
+
+    - **Expected**: `main 42`, `body 42`, `handler 42`, as the JVM and our executables print.
+    - **Observed** (macOS arm64): 5 of 5 runs stop with `[ScalaNative Continuations | Error] the
+      boundary does not enclose the caller`.
+    - Fixed by scala-native/scala-native#5416 (issue #5414), not released: it loads the
+      continuations' objects on the carrier before the first mount, and makes `Object.wait`
+      re-acquire the monitor before it rethrows. Taken from GitHub's API in the review of #1043
+      (merged, after the release v0.5.13); whether it covers the uncaught exception handler of this
+      program is not known.
+83. **A pinned virtual thread's wait for an object's construction hangs or recurses** (Scala
+    Native 0.5.13 `runtime/package.scala` `waitForModuleInitializationMultithreaded`).
+    - Only a platform thread sets `setAwaitingModuleInitialization` (`package.scala:303-304`), so a
+      load nested in a virtual thread's wait (`cls.synchronized`, `Object.wait`) does not spin in
+      `module_load.c:111` but waits again: a contended monitor enter allocates a `WaiterNode`
+      (`ObjectMonitor.scala:117`), whose companion object another thread may be constructing, and
+      its wait enters that monitor again, until `StackOverflowError`. Only a platform thread gives
+      back a park permit a nested wait took (`package.scala:351-357`): a pinned virtual thread,
+      which waits by parking its carrier, can then sleep through the outer `notifyAll`. A virtual
+      thread is pinned there under a native callback (read from the sources, not run: released
+      Scala Native crashes by 81 first), and in our executables (81). Our executables
+      let a virtual thread spin with back-off for an object instead (case 3, #1043).
+    - **Reproduce**: `tests/aot/vmodulerace/vmodulerace.scala` (below) with our executables before
+      #1043 (`just aot-stress vmodulerace 200 4M 12` on `origin/1018-suites`); Scala Native with
+      `just aot-native-repeat vmodulerace 600 4M`
+
+      ```scala
+      import java.util.concurrent.CountDownLatch
+
+      object Started:
+        val latch = new CountDownLatch(1)
+
+      object Slow:
+        val value: Int =
+          Started.latch.countDown()
+          Thread.sleep(100)
+          42
+
+      val Waiters = 256
+
+      @main def vmodulerace(): Unit =
+        Started.latch
+        val values = new Array[Int](Waiters + 1)
+        val first = Thread.ofVirtual().start(() => values(0) = Slow.value)
+        Started.latch.await()
+        val waiters = Array.tabulate(Waiters)(i => Thread.ofVirtual().start(() => values(i + 1) = Slow.value))
+        first.join()
+        waiters.foreach(_.join())
+        println(s"values ${values.distinct.mkString(" ")}")
+      ```
+
+    - **Expected**: `values 42`, as the JVM and our executables print.
+    - **Observed** (macOS arm64): ours before #1043, 8 of 2400 runs failed: 7 hung (stopped after
+      20 s), 1 `StackOverflowError` through about 1000 frames of `enterMonitor` →
+      `scalanative_awaitForInitialization` → `waitForModuleInitializationMultithreaded` →
+      `enterMonitor`, then a hang. Scala Native: 597 of 600 runs crash by 81 (SIGSEGV) first, so
+      the hang is not shown there.
+84. **`Thread.getStackTrace` of the current thread is empty** (javalib, `java/lang/Thread.scala:191`).
+    - It returns an empty array for every thread, though `new Throwable().getStackTrace()` lists the
+      current thread's frames. The JDK lists them, `getStackTrace` first, and allows an empty array
+      only to a VM without stack information. The VM and our executables list them, through the
+      overlay (case 3, ADR 0008); `ThreadTest.currentThreadGetStackTrace` asserts the empty array.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --native --native-version 0.5.13 bug.scala`
+
+      ```scala
+      object bug {
+        def main(args: Array[String]): Unit = {
+          val frames = Thread.currentThread().getStackTrace()
+          println(frames.length > 1)
+          println(frames.headOption.map(_.getMethodName))
+        }
+      }
+      ```
+
+    - **Expected**: `true`, then `Some(getStackTrace)`, as on the JVM, in the VM and in our
+      executables.
+    - **Observed**: `false`, then `None`.

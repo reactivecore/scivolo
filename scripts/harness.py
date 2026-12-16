@@ -19,6 +19,9 @@ LIBS = Path(os.environ.get("SCIVOLO_LIBS", ROOT / "ref/libs"))
 JOBS = max(2, (os.cpu_count() or 4) // 2)
 # The characters kept of a detail in a result row.
 DETAIL = 160
+# The seconds the outputs of a command killed on timeout are read for: a process outside its group
+# may keep them open.
+KILL_WAIT = 10
 
 
 @functools.cache
@@ -50,7 +53,7 @@ def run(cmd, timeout=None, stderr=subprocess.PIPE, errors="replace", **kwargs):
     """Exit code (None on timeout), stdout and stderr of `cmd` (stderr "" with `stderr=STDOUT`);
     `errors` decides on bytes of stdout that are no UTF-8, those of stderr are replaced. With
     a `timeout`, `cmd` leads a process group of its own that is killed on timeout or an exception
-    here, so no child (cc, ld) outlives it."""
+    here, so no child (cc, ld) outlives it; its outputs are then read for `KILL_WAIT` s at most."""
     grouped = timeout is not None
     p = subprocess.Popen(list(map(str, cmd)), stdout=subprocess.PIPE, stderr=stderr, encoding="utf-8", errors=errors,
                          start_new_session=grouped, **kwargs)
@@ -61,7 +64,13 @@ def run(cmd, timeout=None, stderr=subprocess.PIPE, errors="replace", **kwargs):
         return p.returncode, out, err or ""
     except subprocess.TimeoutExpired:
         kill_group(p)
-        out, err = p.communicate()
+        try:
+            out, err = p.communicate(timeout=KILL_WAIT)
+        except subprocess.TimeoutExpired:
+            for pipe in filter(None, (p.stdout, p.stderr)):
+                pipe.close()
+            p.wait()
+            out, err = "", f"(its output is held open by a process outside its group after {KILL_WAIT} s)"
         return None, out, err or ""
     except BaseException:
         kill_group(p) if grouped else p.kill()

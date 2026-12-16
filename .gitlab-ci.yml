@@ -374,7 +374,7 @@ lib:linux:
     - export PATH="$JAVA_HOME/bin:$PATH"
   artifacts:
     when: on_failure
-    paths: [tmp/jvm/*.tsv, tmp/js/*.tsv, tmp/aot/src/results.tsv, tmp/jvm-check/*.tsv, tmp/neg-oracle/results.tsv]
+    paths: [tmp/jvm/*.tsv, tmp/js/*.tsv, tmp/aot/src/results.tsv, tmp/aot/sn/results.tsv, tmp/aot/sn/logs/, tmp/jvm-check/*.tsv, tmp/neg-oracle/results.tsv]
     expire_in: 1 week
 
 conformance:linux:
@@ -395,7 +395,7 @@ conformance:linux:
       paths: [tmp/js/programs/*/ref, tmp/js/programs/*/ref.sha256, tmp/tools]
   script:
     - java -version && node --version && scala-cli version --cli-version && nproc
-    - just conformance programs-jvm programs-js aot-src-all
+    - just conformance programs-jvm programs-js aot-src-all aot-sn-tests
     - just par-check
     - just neg-oracle
 
