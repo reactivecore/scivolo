@@ -2512,6 +2512,8 @@ fn a_java_annotation_with_an_argument_that_is_no_constant_is_refused() {
     refuses("refusedannotation", code, "Java annotation arguments other than constants");
     let code = "object N { val s: \"s\" = \"s\" }\n@jdk.jfr.Name(N.s) class R extends jdk.jfr.Event";
     refuses("refusedannotationval", code, "Java annotation arguments other than constants");
+    let code = "object N { def s: \"s\" = { println(\"effect\"); \"s\" } }\n@Deprecated(since = N.s + \"x\") class R";
+    refuses("refusedannotationeffect", code, "Java annotation arguments other than constants");
 }
 
 #[test]
