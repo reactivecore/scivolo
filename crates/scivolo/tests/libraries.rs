@@ -130,6 +130,12 @@ fn mainargs_macros_expand_in_a_script() {
 }
 
 #[test]
+fn scala_natives_test_interface_comes_with_munit_and_by_itself() {
+    check_script("testinterface", false);
+    check_script("sbtdefs", true);
+}
+
+#[test]
 fn sourcecode_macros_expand_in_a_script() {
     check_script("sourcecode", false);
 }

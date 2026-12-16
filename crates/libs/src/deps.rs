@@ -11,8 +11,22 @@ const FETCH: &str = "scivolo-fetch";
 /// The variable that names the program that fetches libraries.
 const FETCH_VAR: &str = "SCIVOLO_FETCH";
 
-/// The modules never fetched: the Scala and Scala Native libraries.
-const EXCLUDED: [&str; 2] = ["org.scala-lang:*", "org.scala-native:*"];
+/// The Scala Native libraries never fetched besides those of the library image: scala3lib, which
+/// its scalalib replaces, and windowslib, which only Windows links.
+const NOT_FETCHED: [&str; 2] = ["scala3lib", "windowslib"];
+
+/// The Scala versions of the Scala Native libraries a Scala 3 library may depend on.
+const SCALA_BINARIES: [&str; 2] = ["3", "2.13"];
+
+/// Returns the `scivolo-fetch` options that leave out the Scala library and the Scala Native
+/// libraries the library image holds.
+fn platform_options() -> Vec<String> {
+    let libs = super::LIBS.iter().chain(&NOT_FETCHED);
+    let excluded =
+        libs.flat_map(|lib| SCALA_BINARIES.map(|b| format!("org.scala-native:{lib}_native0.5_{b}")));
+    let excluded = std::iter::once("org.scala-lang:*".to_owned()).chain(excluded);
+    excluded.flat_map(|e| ["--exclude".to_owned(), e]).collect()
+}
 
 /// The Maven coordinate of `dep`: `g::a::v` and `g::a:v` name the Scala Native library
 /// `g:a_native0.5_3:v`; `g:a:v` stays. A comma stands only inside a version range; parameters
@@ -68,10 +82,10 @@ impl Libraries {
     }
 }
 
-/// Returns the jars of `wanted` and of what they depend on, without the Scala and Scala Native
-/// libraries: those listed before for the same coordinates and repositories, if all are still
-/// there and none names a version range, `latest` or a snapshot, else those `scivolo-fetch`
-/// fetches now.
+/// Returns the jars of `wanted` and of what they depend on, without the Scala library and the
+/// Scala Native libraries of the library image: those listed before for the same coordinates and
+/// repositories, if all are still there and none names a version range, `latest` or a snapshot,
+/// else those `scivolo-fetch` fetches now.
 pub fn fetch(wanted: &Libraries) -> Result<Vec<PathBuf>, String> {
     let mut coordinates = wanted.deps.iter().map(|d| coordinate(d)).collect::<Result<Vec<_>, _>>()?;
     coordinates.sort();
@@ -81,7 +95,7 @@ pub fn fetch(wanted: &Libraries) -> Result<Vec<PathBuf>, String> {
     }
     let repositories = &wanted.repositories;
     let mut h = DefaultHasher::new();
-    (&coordinates, repositories).hash(&mut h);
+    (&coordinates, repositories, platform_options()).hash(&mut h);
     let list = crate::cache_dir().join("deps").join(format!("{:016x}", h.finish()));
     let fixed = !coordinates
         .iter()
@@ -122,7 +136,7 @@ pub fn in_cache(wanted: &Libraries) -> Result<bool, String> {
 /// Builds the `scivolo-fetch` command for `coordinates` with `repositories` after the default ones.
 fn fetch_command(coordinates: &[String], repositories: &[String]) -> Command {
     let mut command = Command::new(fetch_program());
-    command.args(EXCLUDED.iter().flat_map(|e| ["--exclude", e]));
+    command.args(platform_options());
     command.args(repositories.iter().flat_map(|r| ["-r", r]));
     command.args(coordinates);
     command

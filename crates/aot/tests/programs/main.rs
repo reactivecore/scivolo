@@ -145,6 +145,15 @@ fn sourcecode_macros_expand() {
 }
 
 #[test]
+fn munit_links_with_scala_natives_test_interface() {
+    if !in_cache(&["org.scalameta:munit_native0.5_3:1.3.6"]) && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: MUnit 1.3.6 is not in the cache");
+        return;
+    }
+    check_expanded("testinterface", &[]);
+}
+
+#[test]
 fn izumi_reflect_tag_expands_with_its_quirk() {
     if !in_cache(&["dev.zio:izumi-reflect_native0.5_3:3.0.11"]) && std::env::var_os("CI").is_none() {
         eprintln!("skipped: izumi-reflect 3.0.11 is not in the cache");
