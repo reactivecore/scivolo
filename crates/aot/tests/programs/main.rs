@@ -126,12 +126,13 @@ fn upickle_derives_through_its_macros() {
 }
 
 #[test]
-fn oslib_file_operations_run() {
+fn oslib_file_operations_and_processes_run() {
     if !in_cache(&["com.lihaoyi:os-lib_native0.5_3:0.11.9-M8"]) && std::env::var_os("CI").is_none() {
         eprintln!("skipped: os-lib 0.11.9-M8 is not in the cache");
         return;
     }
     check_expanded("oslib", &[]);
+    check_expanded("osproc", &[]);
     check_expanded("Lh24oslib", &[]);
 }
 
