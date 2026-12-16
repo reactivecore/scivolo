@@ -19,7 +19,7 @@ fn shape(pool: &Pool, v: ValId) -> R<(usize, usize, Vec<usize>)> {
         Val::ArrayValue(ty, vs) => {
             (size_of(pool, *ty) as usize * vs.len(), align_of(pool, *ty) as usize, vec![])
         }
-        Val::ByteString(bytes) => (bytes.len(), 1, vec![]),
+        Val::ByteString(bytes) => (bytes.len() + 1, 1, vec![]),
         Val::StructValue(vs) => {
             let (mut at, mut max, mut offsets) = (0usize, 1usize, Vec::new());
             for &m in vs {
@@ -115,7 +115,7 @@ impl Decls {
             Val::Long(x) => put(&x.to_le_bytes()),
             Val::Float(bits) => put(&bits.to_le_bytes()),
             Val::Double(bits) | Val::Size(bits) => put(&bits.to_le_bytes()),
-            Val::ByteString(bytes) => put(&bytes),
+            Val::ByteString(bytes) => put(&[bytes.as_slice(), &[0]].concat()),
             Val::False | Val::Null | Val::Zero(_) | Val::Unit => {}
             Val::StructValue(vs) => {
                 let (_, _, offsets) = shape(&reach.world.pool, v)?;
