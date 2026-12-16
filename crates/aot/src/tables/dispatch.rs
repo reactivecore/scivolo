@@ -1,5 +1,5 @@
-//! The call tables of a class's metadata: its vtable and the table of its interface methods by
-//! key, which generated calls read.
+//! The call tables of a class's metadata: its vtable and the table of its interface methods and
+//! reflective proxies by key, which generated calls read.
 
 use super::rtti::side_table;
 use crate::R;
@@ -37,7 +37,7 @@ pub fn define(
         }
     }
     let mut entries = Vec::new();
-    for sig in reach.icalls.iter().copied().collect::<Vec<StrId>>() {
+    for sig in reach.icalls.iter().chain(&reach.dyncalls).copied().collect::<Vec<StrId>>() {
         if let Some(f) = target(module, reach, decls, cls, sig, false)? {
             entries.push((method_key(reach.world.pool.str(sig)), sig, f));
         }
@@ -59,7 +59,7 @@ pub fn define(
 }
 
 /// The implementation of `sig` in `cls`, if it is called through a vtable (`virtual`) or an
-/// itable and `cls` has one.
+/// itable and `cls` has one; for a proxy signature, the proxy.
 fn target(
     module: &mut ObjectModule,
     reach: &mut Reach,
@@ -68,11 +68,14 @@ fn target(
     sig: StrId,
     virtual_: bool,
 ) -> R<Option<FuncId>> {
-    let called = if virtual_ { reach.vcalls.contains(&sig) } else { reach.icalls.contains(&sig) };
+    let called = match virtual_ {
+        true => reach.vcalls.contains(&sig),
+        false => reach.icalls.contains(&sig) || reach.dyncalls.contains(&sig),
+    };
     if !called {
         return Ok(None);
     }
-    match reach.classes.resolve(reach.world, cls, sig)? {
+    match reach.target(cls, sig)? {
         Some(g) => decls.func(module, reach, g).map(Some),
         None => Ok(None),
     }

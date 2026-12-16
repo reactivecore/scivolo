@@ -93,14 +93,16 @@ impl Classes {
         self.by_name.get(&name).copied()
     }
 
-    fn lookup_order(&self, cls: ClassId) -> Vec<ClassId> {
-        vm::lookup_order(cls, |id| self.get(id).parent, |id| &self.get(id).traits)
+    /// Lists the names of `cls` and its ancestors in the order methods are looked up.
+    pub fn lookup_order(&self, cls: ClassId) -> Vec<GlobalId> {
+        let order = vm::lookup_order(cls, |id| self.get(id).parent, |id| &self.get(id).traits);
+        order.into_iter().map(|id| self.get(id).name).collect()
     }
 
     /// The first concrete definition of `sig` in `cls`'s lookup order, else for a virtual
     /// method the bridge the VM would generate (ADR 0008).
     pub fn resolve(&mut self, world: &mut World, cls: ClassId, sig: StrId) -> R<Option<GlobalId>> {
-        let order: Vec<GlobalId> = self.lookup_order(cls).into_iter().map(|id| self.get(id).name).collect();
+        let order = self.lookup_order(cls);
         let mut declared = false;
         for &owner in &order {
             match self.member(world, owner, sig) {

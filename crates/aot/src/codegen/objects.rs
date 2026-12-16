@@ -71,8 +71,7 @@ impl FnBuilder<'_, '_> {
             Op::Box { ty, obj } => self.boxing(*ty, *obj, true)?,
             Op::Unbox { ty, obj } => self.boxing(*ty, *obj, false)?,
             Op::As { ty, obj } => self.cast(*obj, *ty)?,
-            // Temporary until #175 (`dynmethod`): the program stops at the call.
-            Op::Dynmethod { .. } => self.structural_call()?,
+            Op::Dynmethod { obj, sig } => self.dyn_method(*obj, *sig)?,
             // Temporary until #115 (aggregates).
             op => return Err(format!("operation not supported yet: {op:?}")),
         }))

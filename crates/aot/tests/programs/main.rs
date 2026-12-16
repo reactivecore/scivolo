@@ -274,16 +274,20 @@ fn a_throwing_static_initializer_ends_the_program_before_main() {
 
 /// Runs a function with a structural call on the path without it, then on the path with it.
 #[test]
-fn a_structural_call_stops_the_program_only_when_it_runs() {
-    use std::os::unix::process::ExitStatusExt;
+fn a_structural_call_calls_the_method_when_it_runs() {
     let (dir, bin) = build_sources("structuralcall");
     let expected = std::fs::read_to_string(dir.join("structuralcall.check")).expect("the .check file");
     assert_eq!(run_bin(&bin, &[]), expected);
-    let out = output(Command::new(bin).arg("call"), "run", timeout());
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert_eq!(String::from_utf8_lossy(&out.stdout), "before\n");
-    assert_eq!(out.status.signal(), Some(multithreading::SIGABRT), "{}: {stderr}", out.status);
-    assert!(stderr.contains("sizeOr") && stderr.contains("(dynmethod)"), "{stderr}");
+    assert_eq!(run_bin(&bin, &["call"]), "before\n3\n");
+}
+
+/// Structural calls of inherited, overloaded and `Unit` methods with boxed primitives, of a
+/// method the class lacks (NoSuchMethodException) and of `null`, as Scala Native runs them.
+#[test]
+fn structural_calls_box_overload_and_throw() {
+    let (dir, bin) = build_sources("structuralcalls");
+    let expected = std::fs::read_to_string(dir.join("structuralcalls.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &[]), expected);
 }
 
 #[test]

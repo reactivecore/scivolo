@@ -8,6 +8,7 @@ mod branches;
 mod checks;
 mod consts;
 mod decls;
+mod dynmethod;
 mod elements;
 mod external_threads;
 mod frames;

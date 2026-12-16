@@ -1,12 +1,11 @@
 //! Code that reports what executables lack and stops the program: the features Scala Native's
-//! linker reports as unsupported, functions that cannot be compiled and calls of structural types.
+//! linker reports as unsupported and functions that cannot be compiled.
 
 use super::Decls;
-use super::body::FnBuilder;
 use crate::R;
 use crate::blob::Blob;
 use cranelift_codegen::Context;
-use cranelift_codegen::ir::{InstBuilder, Signature, TrapCode, Value, types};
+use cranelift_codegen::ir::{InstBuilder, Signature, TrapCode, types};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
 use cranelift_module::{DataId, FuncId, Linkage, Module};
 use cranelift_object::ObjectModule;
@@ -20,9 +19,6 @@ const FEATURES: [(&str, &str, &str); 3] = [
     ("virtualThreads", "UnsupportedFeature.virtualThreads", "virtual threads"),
     ("continuations", "UnsupportedFeature.continuations", "continuations"),
 ];
-
-/// What a call of a structural type's method needs, which executables lack.
-const STRUCTURAL_CALL: &str = "a call of a structural type's method (dynmethod)";
 
 /// Names the stub and the feature of method `g` of `UnsupportedFeature`, which code that needs
 /// a feature executables lack calls (`if !isContinuationsSupported then UnsupportedFeature.continuations()`).
@@ -52,18 +48,6 @@ impl Decls {
             report_and_stop(b, module, ptr, text, report);
             Ok(())
         })
-    }
-}
-
-impl FnBuilder<'_, '_> {
-    /// Stops the program at a call of a structural type's method (`dynmethod`), then continues in
-    /// a block no code reaches; returns that block's null in place of the method.
-    pub fn structural_call(&mut self) -> R<Value> {
-        let name = self.func.map_or_else(String::new, |g| self.reach.world.name(g));
-        stop_here(&mut self.b, self.module, self.decls, &format!("{name}: {STRUCTURAL_CALL}"))?;
-        let unreachable = self.b.create_block();
-        self.b.switch_to_block(unreachable);
-        Ok(self.b.ins().iconst(self.decls.ptr, 0))
     }
 }
 

@@ -14,6 +14,7 @@ pub const NULL_POINTER: &str = "D16throwNullPointernEO";
 pub const OUT_OF_BOUNDS: &str = "D16throwOutOfBoundsiinEO";
 pub const DIVISION_BY_ZERO: &str = "D19throwDivisionByZeronEO";
 pub const CLASS_CAST: &str = "D14throwClassCastR_R_nEO";
+pub const NO_SUCH_METHOD: &str = "D17throwNoSuchMethodL16java.lang.StringnEO";
 
 impl FnBuilder<'_, '_> {
     /// Continues where `ok` is nonzero; else throws with `throw(args)` of the runtime. Without
