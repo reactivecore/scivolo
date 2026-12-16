@@ -3,7 +3,7 @@
 
 use super::{Flow, Func, FuncId, func_ref};
 use crate::class::ClassId;
-use crate::{Gap, Vm};
+use crate::{Gap, LoadError, Vm, World};
 use nir::{DefnKind, GlobalId, StrId, Type, TypeId, demangle};
 use std::rc::Rc;
 
@@ -14,7 +14,29 @@ pub struct Proxy {
     pub ret: TypeId,
 }
 
-fn box_class(ty: &Type) -> Option<&'static str> {
+/// Finds the method a structural call of proxy signature `wanted` calls on the class whose
+/// lookup order (by name, itself first) is `order`: the first public method defined there whose
+/// proxy signature is `wanted`.
+pub fn proxied(world: &mut World, order: &[GlobalId], wanted: &str) -> Result<Option<GlobalId>, LoadError> {
+    for &owner in order {
+        for m in world.members(owner)?.to_vec() {
+            let sig = world.pool.member_sig(m).unwrap_or_default();
+            let public = sig.ends_with('O');
+            let proxy = demangle::to_proxy(sig);
+            if public
+                && proxy.as_deref() == Some(wanted)
+                && matches!(world.defn(m)?.kind, DefnKind::Define { .. })
+            {
+                return Ok(Some(m));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// Names the class that boxes values of primitive type `ty` where a proxy takes or returns an
+/// object.
+pub fn box_class(ty: &Type) -> Option<&'static str> {
     Some(match ty {
         Type::Bool => "java.lang.Boolean",
         Type::Char => "java.lang.Character",
@@ -59,19 +81,8 @@ impl Vm {
 
     /// The public method of `cls`, in its lookup order, whose proxy signature is `wanted`.
     fn find_proxied(&mut self, cls: ClassId, wanted: &str) -> Flow<Option<GlobalId>> {
-        for a in self.lookup_order(cls) {
-            let owner = self.class(a).name;
-            for m in self.world.members(owner)?.to_vec() {
-                let sig = self.world.pool.member_sig(m).unwrap_or_default();
-                let public = sig.ends_with('O');
-                let proxy = demangle::to_proxy(sig);
-                let is_define = matches!(self.world.defn(m)?.kind, DefnKind::Define { .. });
-                if public && is_define && proxy.as_deref() == Some(wanted) {
-                    return Ok(Some(m));
-                }
-            }
-        }
-        Ok(None)
+        let order: Vec<GlobalId> = self.lookup_order(cls).into_iter().map(|a| self.class(a).name).collect();
+        Ok(proxied(&mut self.world, &order, wanted)?)
     }
 
     /// Runs the static initializers that register classes with `scala.scalanative.reflect.Reflect`,
