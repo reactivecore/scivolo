@@ -51,6 +51,11 @@ fn runs_against_tasty(name: &str, main: &str) {
 }
 
 #[test]
+fn generic_super_accessors_match_concrete_library_methods() {
+    runs_against_tasty("tastysuper", "Main");
+}
+
+#[test]
 fn classes_read_from_tasty_extend_aliases_of_applied_classes() {
     runs_against_tasty("aliasparents", "Aliasparents");
 }

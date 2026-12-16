@@ -192,6 +192,7 @@ fn accessor(l: &mut Lower, s: &SuperSelect, span: Span, defs: &mut Vec<TNodeId>)
     }
     let info = l.u.widen(l.tpd.tpe(s.sel));
     let info = java_named(l, s.member, info);
+    let info = typer::pickle::bind_super_type_params(l.u, s.member, info);
     let acc = l.u.define(symbol(&name, Kind::Def, s.clazz, Flags::default().with(ARTIFACT)));
     l.u.set_info(acc, info);
     if let Some(target) = target {
