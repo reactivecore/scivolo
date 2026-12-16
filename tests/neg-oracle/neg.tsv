@@ -1191,7 +1191,7 @@ i6385a.scala	passed
 i6391.scala	passed			
 i6419.scala	refused	the lowering does not support reference to a @compileTimeOnly definition	lowering	
 i6419b.scala	passed			
-i6450.scala	refused	the typer does not support overloaded value with an apply method	typer	gap
+i6450.scala	passed			
 i6475.scala	passed			
 i6501.scala	passed			
 i6503.scala	passed			

@@ -79,6 +79,11 @@ pub const PROGRAMS: &[Program] = &[
         "enumcaseoverload",
         "enum case applies win over methods of the enum companion",
     ),
+    program(
+        "fieldoverload",
+        "fieldoverload.fieldoverload",
+        "methods beside function fields of their names resolve by size",
+    ),
     program("jdknullary", "jdknullary", "parameterless javalib methods take the jdk empty clause"),
     program("jdkjarctors", "jdkjarctors", "jdk overloads javalib lacks stand beside its own"),
     program("namedshapes", "namedshapes", "overloads narrow by shapes of named function arguments"),

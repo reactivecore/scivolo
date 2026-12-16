@@ -3,6 +3,7 @@
 //! Overloads among methods and a value with `apply` methods (dotty's `resolveOverloaded` with
 //! `applyMembers` and `retract`).
 
+use super::alternatives::size_fits;
 use super::applicability::{ArgMatch, applicable, param_types};
 use super::by_result::ParamRefs;
 use super::mapped::leading_implicit;
@@ -10,32 +11,32 @@ use super::named::applicable_to_proto;
 use super::resolve::result_is_method;
 use super::shapes::unknown_param_function;
 use super::specific::compare_owner;
-use super::{Member, Resolution, VALUE_APPLY};
+use super::{AMBIGUOUS, Member, Resolution, Unchosen, VALUE_APPLY};
 use crate::ctx::Ctx;
 use crate::typer::{Pt, Refusal, Typer};
 use names::nme;
 use std::cmp::Ordering;
 use syntax::ast::Tree;
-use tasty::{Kind, SymbolId};
+use tasty::{Kind, SymbolId, TypeId};
 
 impl Resolution {
     /// Chooses among `methods` and value `value`, whose `apply` methods stand for it, the
     /// alternative the arguments of `proto` select, as `f(1)` among `def f(s: String)` and
-    /// `val f: Int => Int`; `None` if no `apply` method takes them, leaving the choice to the
-    /// methods.
+    /// `val f: Int => Int`: the only one taking as many arguments, as `f(x => x)` among
+    /// `def f(a: Int, b: Int)` and `val f: (Int => Int) => Int`, else the most specific of those
+    /// taking their types; `None` if no `apply` method takes them, leaving the choice to the
+    /// methods; `AMBIGUOUS` with the tied alternatives, `value` for its `apply` methods, if
+    /// several are equally specific.
     pub fn applied_value(
         self,
         t: &mut Typer,
         value: SymbolId,
         methods: &[SymbolId],
         proto: usize,
-    ) -> Result<Option<SymbolId>, Refusal> {
+    ) -> Result<Option<SymbolId>, Unchosen> {
         let (args, ctx) = (t.protos[proto].args.clone(), t.protos[proto].ctx);
-        let simple = args.iter().all(|&a| {
-            unknown_param_function(t, a).is_none() && !matches!(t.ast.tree(a), Tree::NamedArg { .. })
-        });
-        if !simple || t.protos[proto].using || methods.iter().any(|&m| leading_implicit(t.u, m).is_some()) {
-            return Err(VALUE_APPLY);
+        if t.protos[proto].using || methods.iter().any(|&m| leading_implicit(t.u, m).is_some()) {
+            return Err(VALUE_APPLY.into());
         }
 
         let vt = t.ref_type(self.prefix, value);
@@ -43,6 +44,18 @@ impl Resolution {
             t.type_members(vt, nme::APPLY).into_iter().filter(|&s| t.u.symbol(s).kind == Kind::Def).collect();
         let alts: Vec<Member> =
             methods.iter().map(|&m| (m, self.prefix)).chain(applies.iter().map(|&a| (a, Some(vt)))).collect();
+        let sized: Vec<Member> =
+            alts.iter().copied().filter(|&(alt, _)| takes_count(t, alt, args.len())).collect();
+        if let [only] = sized[..] {
+            return self.retracted(t, only, (value, vt), &alts, proto);
+        }
+
+        let simple = args.iter().all(|&a| {
+            unknown_param_function(t, a).is_none() && !matches!(t.ast.tree(a), Tree::NamedArg { .. })
+        });
+        if !simple {
+            return Err(VALUE_APPLY.into());
+        }
         let arg_types = self.proto_arg_types(t, proto, &alts)?;
         let mut fitting = Vec::new();
         for &(alt, pre) in &alts {
@@ -53,7 +66,7 @@ impl Resolution {
             }
         }
         if !fitting.iter().any(|&(_, pre)| pre == Some(vt)) {
-            return if fitting.is_empty() { Err(VALUE_APPLY) } else { Ok(None) };
+            return if fitting.is_empty() { Err(VALUE_APPLY.into()) } else { Ok(None) };
         }
 
         let best = match most_specific(t, &fitting, ctx)? {
@@ -62,11 +75,25 @@ impl Resolution {
                 let deeper = self.fitting_result(t, (&alts, &fitting), proto)?;
                 match deeper[..] {
                     [only] => only,
-                    _ => most_specific(t, &deeper, ctx)?.ok_or(VALUE_APPLY)?,
+                    [] => return Err(VALUE_APPLY.into()),
+                    _ => most_specific(t, &deeper, ctx)?.ok_or_else(|| ambiguity(&deeper, (value, vt)))?,
                 }
             }
         };
-        match self.adapted_member(t, best, &alts, proto)? {
+        self.retracted(t, best, (value, vt), &alts, proto)
+    }
+
+    /// Gives the alternative of `alts` that `chosen` adapted by the result of `proto` stands for:
+    /// a method itself, an `apply` member of `vt` the value `value` (dotty's `retract`).
+    fn retracted(
+        self,
+        t: &mut Typer,
+        chosen: Member,
+        (value, vt): (SymbolId, TypeId),
+        alts: &[Member],
+        proto: usize,
+    ) -> Result<Option<SymbolId>, Unchosen> {
+        match self.adapted_member(t, chosen, alts, proto)? {
             (_, pre) if pre == Some(vt) => Ok(Some(value)),
             (m, _) => Ok(Some(m)),
         }
@@ -105,18 +132,24 @@ impl Resolution {
     }
 
     /// Keeps the alternatives of `fitting`, of `alts`, whose results conform to the expected
-    /// result type of `proto` (dotty's `deepenProto`); refuses if some of `alts` have default
-    /// arguments or curried results, which dotty prefers the others to first.
+    /// result type of `proto` (dotty's `deepenProto`), all of them if none is expected; refuses if
+    /// some of `alts` have default arguments or curried results, which dotty prefers the others
+    /// to first.
     fn fitting_result(
         self,
         t: &mut Typer,
         (alts, fitting): (&[Member], &[Member]),
         proto: usize,
     ) -> Result<Vec<Member>, Refusal> {
-        let (Pt::Type(pt), ctx) = (t.protos[proto].pt, t.protos[proto].ctx) else { return Err(VALUE_APPLY) };
         if alts.iter().any(|&(alt, _)| t.has_defaults(alt) || result_is_method(&mut t.types(), alt)) {
             return Err(VALUE_APPLY);
         }
+        let ctx = t.protos[proto].ctx;
+        let pt = match t.protos[proto].pt {
+            Pt::Type(pt) => pt,
+            Pt::Any => return Ok(fitting.to_vec()),
+            _ => return Err(VALUE_APPLY),
+        };
         let mut kept = Vec::new();
         for &(alt, prefix) in fitting {
             let fits =
@@ -127,6 +160,25 @@ impl Resolution {
         }
         Ok(kept)
     }
+}
+
+/// Checks whether method `alt` may take `n` arguments, one without parameters none (dotty's
+/// `sizeFits`).
+fn takes_count(t: &mut Typer, alt: SymbolId, n: usize) -> bool {
+    let info = t.u.info(alt);
+    match t.u.param_clauses(info).into_iter().next() {
+        Some((_, ps)) => size_fits(t, alt, &ps, n),
+        None => n == 0,
+    }
+}
+
+/// Makes the error of the equally specific alternatives `tied`, an `apply` member of `vt` shown as
+/// the value `value`.
+fn ambiguity(tied: &[Member], (value, vt): (SymbolId, TypeId)) -> Unchosen {
+    let mut alts: Vec<SymbolId> =
+        tied.iter().map(|&(alt, pre)| if pre == Some(vt) { value } else { alt }).collect();
+    alts.dedup();
+    Unchosen { what: AMBIGUOUS, ambiguous: Some(alts) }
 }
 
 /// Finds the alternative of `fitting` preferred over each other one.
