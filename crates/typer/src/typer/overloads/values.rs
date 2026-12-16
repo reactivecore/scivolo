@@ -11,7 +11,7 @@ use super::named::applicable_to_proto;
 use super::resolve::result_is_method;
 use super::shapes::unknown_param_function;
 use super::specific::compare_owner;
-use super::{AMBIGUOUS, Member, Resolution, VALUE_APPLY};
+use super::{AMBIGUOUS, Member, Resolution, Unchosen, VALUE_APPLY};
 use crate::ctx::Ctx;
 use crate::typer::{Pt, Refusal, Typer};
 use names::nme;
@@ -25,17 +25,18 @@ impl Resolution {
     /// `val f: Int => Int`: the only one taking as many arguments, as `f(x => x)` among
     /// `def f(a: Int, b: Int)` and `val f: (Int => Int) => Int`, else the most specific of those
     /// taking their types; `None` if no `apply` method takes them, leaving the choice to the
-    /// methods.
+    /// methods; `AMBIGUOUS` with the tied alternatives, `value` for its `apply` methods, if
+    /// several are equally specific.
     pub fn applied_value(
         self,
         t: &mut Typer,
         value: SymbolId,
         methods: &[SymbolId],
         proto: usize,
-    ) -> Result<Option<SymbolId>, Refusal> {
+    ) -> Result<Option<SymbolId>, Unchosen> {
         let (args, ctx) = (t.protos[proto].args.clone(), t.protos[proto].ctx);
         if t.protos[proto].using || methods.iter().any(|&m| leading_implicit(t.u, m).is_some()) {
-            return Err(VALUE_APPLY);
+            return Err(VALUE_APPLY.into());
         }
 
         let vt = t.ref_type(self.prefix, value);
@@ -53,7 +54,7 @@ impl Resolution {
             unknown_param_function(t, a).is_none() && !matches!(t.ast.tree(a), Tree::NamedArg { .. })
         });
         if !simple {
-            return Err(VALUE_APPLY);
+            return Err(VALUE_APPLY.into());
         }
         let arg_types = self.proto_arg_types(t, proto, &alts)?;
         let mut fitting = Vec::new();
@@ -65,7 +66,7 @@ impl Resolution {
             }
         }
         if !fitting.iter().any(|&(_, pre)| pre == Some(vt)) {
-            return if fitting.is_empty() { Err(VALUE_APPLY) } else { Ok(None) };
+            return if fitting.is_empty() { Err(VALUE_APPLY.into()) } else { Ok(None) };
         }
 
         let best = match most_specific(t, &fitting, ctx)? {
@@ -74,8 +75,8 @@ impl Resolution {
                 let deeper = self.fitting_result(t, (&alts, &fitting), proto)?;
                 match deeper[..] {
                     [only] => only,
-                    [] => return Err(VALUE_APPLY),
-                    _ => most_specific(t, &deeper, ctx)?.ok_or(AMBIGUOUS)?,
+                    [] => return Err(VALUE_APPLY.into()),
+                    _ => most_specific(t, &deeper, ctx)?.ok_or_else(|| ambiguity(&deeper, (value, vt)))?,
                 }
             }
         };
@@ -91,7 +92,7 @@ impl Resolution {
         (value, vt): (SymbolId, TypeId),
         alts: &[Member],
         proto: usize,
-    ) -> Result<Option<SymbolId>, Refusal> {
+    ) -> Result<Option<SymbolId>, Unchosen> {
         match self.adapted_member(t, chosen, alts, proto)? {
             (_, pre) if pre == Some(vt) => Ok(Some(value)),
             (m, _) => Ok(Some(m)),
@@ -169,6 +170,15 @@ fn takes_count(t: &mut Typer, alt: SymbolId, n: usize) -> bool {
         Some((_, ps)) => size_fits(t, alt, &ps, n),
         None => n == 0,
     }
+}
+
+/// Makes the error of the equally specific alternatives `tied`, an `apply` member of `vt` shown as
+/// the value `value`.
+fn ambiguity(tied: &[Member], (value, vt): (SymbolId, TypeId)) -> Unchosen {
+    let mut alts: Vec<SymbolId> =
+        tied.iter().map(|&(alt, pre)| if pre == Some(vt) { value } else { alt }).collect();
+    alts.dedup();
+    Unchosen { what: AMBIGUOUS, ambiguous: Some(alts) }
 }
 
 /// Finds the alternative of `fitting` preferred over each other one.

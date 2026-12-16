@@ -9,6 +9,7 @@ use super::Resolution;
 use super::shapes::unknown_param_function;
 use super::told_apart::alternative_texts;
 use crate::tpd::TNodeId;
+use crate::typer::refusal_errors::AMBIGUOUS_OVERLOAD;
 use crate::typer::{Pt, Typer};
 use syntax::ast::{NodeId, Tree};
 use syntax::diag::Message;
@@ -17,8 +18,10 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 impl Resolution {
     /// Reports `NoMatchingOverload` for callee `id` of methods `alts` applied to the arguments of
     /// the expected type, as `f(true)` among `def f(x: Int)` and `def f(x: String)`, or
-    /// `AmbiguousOverload` if `ambiguous` of them match; `None` where dotty may word or decide it
-    /// otherwise. The caller makes sure dotty tries no conversion of a qualifier of `id`.
+    /// `AmbiguousOverload` if `ambiguous` of them match, also with a value among them whose `apply`
+    /// methods match, as `f(null)` among `def f(e: Integer)` and `val f: A` of
+    /// `apply(x: String)`; `None` where dotty may word or decide it otherwise. The caller makes
+    /// sure dotty tries no conversion of a qualifier of `id`.
     pub fn overload_error(
         self,
         t: &mut Typer,
@@ -27,6 +30,9 @@ impl Resolution {
         ambiguous: Option<Vec<SymbolId>>,
     ) -> Option<TNodeId> {
         let Pt::Fun(proto) = self.pt else { return None };
+        if ambiguous.as_ref().is_some_and(|a| a.iter().any(|&s| t.u.symbol(s).kind != Kind::Def)) {
+            return Some(t.error(id, AMBIGUOUS_OVERLOAD.message()));
+        }
         if !decided(t, proto, alts, ambiguous.is_some()) {
             return None;
         }
