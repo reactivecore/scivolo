@@ -11,6 +11,9 @@ object Names:
 @Category(Array("Pekko", Names.Remote))
 final class Sent(@Timespan(Timespan.NANOSECONDS) val nanos: Long) extends Event
 
+@Deprecated(since = "a" + "b", forRemoval = 2 * 3 == 6)
+final class DeprecatedEvent
+
 object Main:
   def main(args: Array[String]): Unit =
     val c = classOf[Sent]
@@ -20,3 +23,6 @@ object Main:
     c.getConstructors.head.getParameterAnnotations.head.foreach:
       case t: Timespan => println(t.value)
       case other => println(other)
+    val deprecated = classOf[DeprecatedEvent].getAnnotation(classOf[Deprecated])
+    println(deprecated.since)
+    println(deprecated.forRemoval)

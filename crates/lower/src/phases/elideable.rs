@@ -12,6 +12,16 @@ use tasty::tags::{CASE, ERASED, LAZY, MUTABLE, STABLE, SYNTHETIC, TRAIT};
 use tasty::{Kind, SymbolId, Type};
 use typer::tpd::{TNodeId, Tree};
 
+/// Determines whether a constant operation's receiver and arguments can be dropped.
+pub fn is_pure_constant_operation(l: &mut Lower, t: TNodeId) -> bool {
+    let fun = match *l.tpd.tree(t) {
+        Tree::Apply { fun, .. } => fun,
+        Tree::Select { .. } => t,
+        _ => return false,
+    };
+    callee(l, fun).is_some_and(|s| l.u.is_known_pure_op(s)) && is_elideable(l, t, &FxHashSet::default())
+}
+
 /// Whether `t` is elideable, `inits` the unit's objects with initialization code.
 pub fn is_elideable(l: &mut Lower, t: TNodeId, inits: &FxHashSet<SymbolId>) -> bool {
     match *l.tpd.tree(t) {
@@ -101,10 +111,7 @@ fn callee(l: &Lower, fun: TNodeId) -> Option<SymbolId> {
 fn is_pure_apply(l: &mut Lower, t: TNodeId, fun: TNodeId, inits: &FxHashSet<SymbolId>) -> bool {
     let Some(s) = callee(l, fun) else { return false };
     let constant = matches!(l.u.ty(l.tpd.tpe(t)), Type::Constant(..) | Type::Str(_));
-    let owner = l.u.symbol(s).owner;
-    if constant
-        && owner.is_some_and(|o| l.u.is_primitive_value_class(o) || l.u.full_name(o) == tasty::defn::STRING)
-    {
+    if constant && l.u.is_known_pure_op(s) {
         return true;
     }
     if l.u.symbol(s).name == nme::CONSTRUCTOR {

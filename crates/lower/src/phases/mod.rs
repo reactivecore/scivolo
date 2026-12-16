@@ -40,7 +40,7 @@ mod drop_for_map;
 mod drop_imports;
 pub(crate) mod drop_inlined;
 mod drop_parent_refinements;
-mod elideable;
+pub(crate) mod elideable;
 mod elim_opaque;
 mod elim_static_this;
 mod enum_values;

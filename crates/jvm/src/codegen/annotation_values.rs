@@ -82,7 +82,9 @@ impl Gen<'_, '_> {
             let class = TypeId(class as u32);
             return Ok(ElementValue::Class(descriptor(&self.l.u.erase(class))));
         }
-        if let Some(value) = referenced.and_then(|t| constant_of(self.l.u, t)) {
+        if let Some(value) = constant_of(self.l.u, tpe)
+            && (referenced.is_some() || lower::is_pure_constant_operation(self.l, arg))
+        {
             return constant(&value);
         }
         match *self.l.tpd.tree(arg) {

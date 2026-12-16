@@ -37,6 +37,7 @@ pub use output::NirFile;
 pub use panics::refusing_panics;
 pub use phases::accessor_names::derivable_name;
 pub use phases::adapt::erased_type;
+pub use phases::elideable::is_pure_constant_operation;
 pub use phases::eval_once::is_idempotent;
 pub use phases::java_enums::derives_from_java_enum;
 pub use phases::mixin::has_body;
