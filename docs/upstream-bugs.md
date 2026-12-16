@@ -45,6 +45,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 77 | Scala Native | fixed by scala-native/scala-native#5709, not released |
 | 78 | Scala Native | not reported |
 | 79 | Scala Native | not reported |
+| 84, 85 | Scala Native | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2080,3 +2081,50 @@ the release binaries, run from the repository root:
 
     - **Expected**: `in a thread C created`, then `joined`, as our executables print.
     - **Observed**: nothing; the program runs until killed (20 s), with a heap of 2 MB or 64 MB.
+84. **`Thread.getStackTrace` of the current thread is empty** (javalib, `java/lang/Thread.scala:191`).
+    - It returns an empty array for every thread, though `new Throwable().getStackTrace()` lists the
+      current thread's frames. The JDK lists them, `getStackTrace` first, and allows an empty array
+      only to a VM without stack information. The VM and our executables list them, through the
+      overlay (case 3, ADR 0008); `ThreadTest.currentThreadGetStackTrace` asserts the empty array.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --native --native-version 0.5.13 bug.scala`
+
+      ```scala
+      object bug {
+        def main(args: Array[String]): Unit = {
+          val frames = Thread.currentThread().getStackTrace()
+          println(frames.length > 1)
+          println(frames.headOption.map(_.getMethodName))
+        }
+      }
+      ```
+
+    - **Expected**: `true`, then `Some(getStackTrace)`, as on the JVM, in the VM and in our
+      executables.
+    - **Observed**: `false`, then `None`.
+85. **javalib lacks `Class.getCanonicalName`, `Runtime.maxMemory` and `ResourceBundle.getBundle`**
+    (javalib, `java/lang/Class.scala`, `java/lang/Runtime.scala`, `java/util/ResourceBundle.scala:101`).
+    - Also `Runtime.totalMemory` and `freeMemory`. A program calling one fails to link. The VM and
+      our executables add them through the overlay (case 3, ADR 0008): `getCanonicalName` from the
+      binary name, the memory figures from the collector (`freeMemory` 0), `getBundle` over the
+      property files of the class path for the default locale.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --native --native-version 0.5.13 bug.scala`
+
+      ```scala
+      import java.util.{MissingResourceException, ResourceBundle}
+
+      object bug {
+        def main(args: Array[String]): Unit = {
+          println(classOf[java.util.Map.Entry[?, ?]].getCanonicalName)
+          println(Runtime.getRuntime.maxMemory() > 0)
+          try ResourceBundle.getBundle("absent")
+          catch { case e: MissingResourceException => println(e.getClass.getName) }
+        }
+      }
+      ```
+
+    - **Expected**: `java.util.Map.Entry`, `true`, `java.util.MissingResourceException`, as on the
+      JVM, in the VM and in our executables.
+    - **Observed**: the link fails: `Found 3 unreachable symbols!`, `Unknown method
+      java.lang.Class.getCanonicalName(): java.lang.String`, `Unknown static method
+      java.util.ResourceBundle.getBundle(java.lang.String): java.util.ResourceBundle`, `Unknown
+      method java.lang.Runtime.maxMemory(): long`.
