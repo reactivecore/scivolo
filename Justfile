@@ -269,7 +269,6 @@ aot-munit suite +sources: fetch-libs (_build "aot fetch")
     suite="$1" && shift
     mkdir -p tmp/aot/munit
     perl -e 'alarm 60; exec @ARGV' target/release/scivolo-aot --dep org.scalameta::munit::1.3.6 \
-      --cp ref/libs/test-interface-sbt-defs_native0.5_3-{{ NATIVE }}.jar \
       -o "tmp/aot/munit/$suite" --main munitrunner tests/munit "$@"
     perl -e 'alarm 25; exec @ARGV' "tmp/aot/munit/$suite" "$suite"
 
