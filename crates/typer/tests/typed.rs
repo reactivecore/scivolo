@@ -103,6 +103,20 @@ fn calls_nested_30_deep_infer_their_type_arguments() {
 }
 
 #[test]
+fn a_method_beside_a_function_field_taking_the_same_is_ambiguous() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let text = "class A {\n  val h: Any => Int = _ => 1\n  def h(x: Any): Int = 2\n}\n\
+                object Test { def use = A().h(1) }\n";
+    let mut u = Universe::open(&jars).expect("the library");
+    let typed = dump(&mut u, &SourceFile::new("Ambiguous.scala", text), &[], false, false);
+    assert!(typed.contains("\n== C E051"), "{typed}");
+}
+
+#[test]
 fn nested_fbounded_wildcard_types_as_dotty_under_source_future() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let jars = library_jars(&root.join("../../ref/libs"));
