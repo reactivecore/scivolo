@@ -2,6 +2,7 @@
 // with multithreading: a virtual thread spins with back-off, a platform thread waits in Scala
 // Native's `waitForModuleInitialization`.
 #include "state.h"
+#include <errno.h>
 #include <sched.h>
 #include <stdatomic.h>
 #include <stdbool.h>
@@ -37,12 +38,15 @@ static bool in_virtual_thread(void) {
 }
 
 // Waits until `slot` holds no construction, without taking part in collections: yields YIELDS
-// times, then sleeps for doubling times up to LONGEST_SLEEP_NS.
+// times, then sleeps for doubling times up to LONGEST_SLEEP_NS. Keeps `errno`.
 static void wait_unmanaged(ModuleSlot slot) {
+    int saved_errno = errno;
     scalanative_GC_set_mutator_thread_state(UNMANAGED);
+    int yields = 0;
     long sleep = FIRST_SLEEP_NS;
-    for (int i = 0; (uintptr_t)atomic_load_explicit(slot, memory_order_acquire) & CONSTRUCTING; i++) {
-        if (i < YIELDS) {
+    while ((uintptr_t)atomic_load_explicit(slot, memory_order_acquire) & CONSTRUCTING) {
+        if (yields < YIELDS) {
+            yields++;
             sched_yield();
             continue;
         }
@@ -51,6 +55,7 @@ static void wait_unmanaged(ModuleSlot slot) {
         sleep = sleep * 2 < LONGEST_SLEEP_NS ? sleep * 2 : LONGEST_SLEEP_NS;
     }
     scalanative_GC_set_mutator_thread_state(MANAGED);
+    errno = saved_errno;
 }
 
 // Returns the module of `slot`, of class `class_info`, once its construction on another thread

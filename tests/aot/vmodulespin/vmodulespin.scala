@@ -12,7 +12,7 @@ object Started:
 object Slow:
   val value: Int =
     Started.slow.started.countDown()
-    Thread.sleep(300)
+    Thread.sleep(1000)
     42
 
 object Failing:

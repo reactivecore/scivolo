@@ -45,8 +45,8 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 77 | Scala Native | fixed by scala-native/scala-native#5709, not released |
 | 78 | Scala Native | not reported |
 | 79 | Scala Native | not reported |
-| 81 | Scala Native | fixed by scala-native/scala-native#5417, not released (PR not read here) |
-| 82 | Scala Native | fixed by scala-native/scala-native#5416, not released (PR not read here) |
+| 81 | Scala Native | fixed by scala-native/scala-native#5417, not released |
+| 82 | Scala Native | fixed by scala-native/scala-native#5416, not released |
 | 83 | Scala Native | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
@@ -2124,7 +2124,7 @@ the release binaries, run from the repository root:
       without output.
     - Fixed by scala-native/scala-native#5417 (issue #5413), not released: it keeps the chain of
       constructions with the virtual thread, swapped at mount and unmount, and does not pin. Taken
-      from GitHub's API in the research of #1043, not checked against the PR's code.
+      from GitHub's API in the review of #1043 (merged, after the release v0.5.13).
 82. **A virtual thread that waits for an object's construction outside its continuation crashes
     the program** (Scala Native 0.5.13 `runtime/package.scala`
     `waitForModuleInitializationMultithreaded`, `VirtualThread.scala` `RunLoop`).
@@ -2176,9 +2176,10 @@ the release binaries, run from the repository root:
     - **Observed** (macOS arm64): 5 of 5 runs stop with `[ScalaNative Continuations | Error] the
       boundary does not enclose the caller`.
     - Fixed by scala-native/scala-native#5416 (issue #5414), not released: it loads the
-      continuations' objects on the carrier before the first mount. Taken from GitHub's API in the
-      research of #1043, not checked against the PR's code; whether it covers the uncaught exception
-      handler of this program is not known.
+      continuations' objects on the carrier before the first mount, and makes `Object.wait`
+      re-acquire the monitor before it rethrows. Taken from GitHub's API in the review of #1043
+      (merged, after the release v0.5.13); whether it covers the uncaught exception handler of this
+      program is not known.
 83. **A pinned virtual thread's wait for an object's construction hangs or recurses** (Scala
     Native 0.5.13 `runtime/package.scala` `waitForModuleInitializationMultithreaded`).
     - Only a platform thread sets `setAwaitingModuleInitialization` (`package.scala:303-304`), so a
@@ -2188,7 +2189,8 @@ the release binaries, run from the repository root:
       its wait enters that monitor again, until `StackOverflowError`. Only a platform thread gives
       back a park permit a nested wait took (`package.scala:351-357`): a pinned virtual thread,
       which waits by parking its carrier, can then sleep through the outer `notifyAll`. A virtual
-      thread is pinned there under a native callback, and in our executables (81). Our executables
+      thread is pinned there under a native callback (read from the sources, not run: released
+      Scala Native crashes by 81 first), and in our executables (81). Our executables
       let a virtual thread spin with back-off for an object instead (case 3, #1043).
     - **Reproduce**: `tests/aot/vmodulerace/vmodulerace.scala` (below) with our executables before
       #1043 (`just aot-stress vmodulerace 200 4M 12` on `origin/1018-suites`); Scala Native with
