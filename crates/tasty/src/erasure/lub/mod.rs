@@ -105,6 +105,12 @@ impl UnionErasure {
 }
 
 impl Universe {
+    /// Determines the class dotty's `erasedLub` joins classes `a` and `b` to, value classes kept;
+    /// `None` for `Object`.
+    pub fn erased_lub_class(&mut self, a: SymbolId, b: SymbolId) -> Option<SymbolId> {
+        self.common_base(a, b)
+    }
+
     /// The erasure of the `common_base` of `a` and `b`, else `Object`.
     fn erased_common_base(&mut self, a: Option<SymbolId>, b: Option<SymbolId>) -> Erased {
         match a.zip(b).and_then(|(a, b)| self.common_base(a, b)) {

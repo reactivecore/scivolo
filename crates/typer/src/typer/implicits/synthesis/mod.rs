@@ -8,6 +8,7 @@
 
 mod can_equal;
 mod class_tag_erasure;
+mod class_tag_unions;
 mod class_tags;
 mod manifests;
 mod mirrors;

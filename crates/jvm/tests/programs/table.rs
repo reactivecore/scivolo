@@ -803,6 +803,11 @@ pub const PROGRAMS: &[Program] = &[
         "the implicit scope of a member: its prefix's for its singleton type, not for its value",
     ),
     program(
+        "vcuniontags",
+        "vcuniontags",
+        "class tags of unions of value classes name the classes dotty's erasedLub joins them to",
+    ),
+    program(
         "andjointerasure",
         "andjointerasure",
         "abstract type members both parts of an intersection declare erase to their met upper bound",
