@@ -176,8 +176,9 @@ jvm/localobjectmethods	same
 jvm/longforcomprehensions	same		
 jvm/loops	same		
 jvm/manylambdas	differ	Manylambdas$.class	#1032
-jvm/mappedviews	same		
-jvm/matches	same		
+jvm/mappedviews	same
+jvm/matchavoid	same
+jvm/matches	same
 jvm/matchresultclass	same		
 jvm/matchresults	same		
 jvm/maxinlines	same		
@@ -291,7 +292,8 @@ jvm/structuralvarargs	same
 jvm/subset	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/summonallmap	same		
 jvm/summonedinlines	scalac failed		compiles against its lib
-jvm/superaccessors	same		
+jvm/summonfromfailing	same
+jvm/superaccessors	same
 jvm/superargclasses	same		
 jvm/superarglocaldefs	same		
 jvm/synthintersections	differ	synthintersections$.class	#1060
