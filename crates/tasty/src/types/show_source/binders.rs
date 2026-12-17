@@ -28,6 +28,7 @@ impl SourcePrinter<'_> {
                     let (name, info) = p.u.params_of(params)[i];
                     p.out.push_str(if i > 0 { ", " } else { "" });
                     p.out.push_str(&format!("{} ", p.u.name(name)));
+                    let info = p.u.bounds_from_params(info);
                     p.print(info)?;
                 }
                 p.out.push(']');
@@ -57,6 +58,7 @@ impl SourcePrinter<'_> {
             let (name, info) = self.u.params_of(params)[i];
             self.out.push_str(if i > 0 { ", " } else { "" });
             self.out.push_str(self.u.name(name));
+            let info = self.u.bounds_from_params(info);
             match *self.u.ty(info) {
                 Type::Bounds(lo, hi) => self.bounds(lo, hi)?,
                 Type::Alias(a) => self.bounds(a, a)?,

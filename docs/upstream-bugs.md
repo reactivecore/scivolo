@@ -2344,3 +2344,40 @@ the release binaries, run from the repository root:
     - **Expected**: `42`, as our executables print; without the binding, a C file calling
       `scivolo_twice` links with Scala Native.
     - **Observed**: the link fails with an undefined `_scivolo_twice` (macOS arm64).
+88. **A class read from TASTy has `NoInits` whatever its parents' arguments** (dotty 3.9.0,
+    `compiler/src/dotty/tools/dotc/core/tasty/TreeUnpickler.scala:1119`, `readTemplate`).
+    - `readParents(withArgs = false)` reads each parent as an `InferredTypeTree`, so
+      `parentsKind` never sees a parent call with arguments and the flag comes from the body
+      alone; `Namer` counts the arguments. A class whose parent arguments run code is then
+      `isNoInitsRealClass` only against its TASTy, and the `InlineReducer` drops its
+      construction from `new P(..).x`. Our typer counts the arguments in both cases, as joint
+      compilation does; `Flags.show` gives dotty's flag from TASTy (case 3, #1059).
+    - **Reproduce**: with `L.scala` and `Main.scala` below:
+
+      ```scala
+      package lib
+      abstract class A0(n: Int)
+      case class P(x: Int) extends A0({ println("P parent"); 1 })
+      ```
+
+      ```scala
+      inline def get(inline p: lib.P): Int = p.x
+
+      @main def Main(): Unit =
+        println(get(lib.P(1)))
+        println(get(new lib.P(2)))
+        println("end")
+      ```
+
+      ```sh
+      scala-cli run --server=false -S 3.9.0 L.scala Main.scala
+      scala-cli compile --server=false -S 3.9.0 -d l L.scala
+      scala-cli run --server=false -S 3.9.0 --classpath l Main.scala
+      ```
+
+      Ours: `scivolo-jvm -d l2 L.scala`, `scivolo-jvm --cp l2 -d out Main.scala`, `java -cp
+      out:l2:ref/libs/scala-library-3.9.0.jar Main`.
+    - **Expected**: `P parent`, `1`, `P parent`, `2`, `end` in both runs, as the joint run and
+      ours print: compiling `L.scala` with `Main.scala` or reading it from TASTy does not change
+      what `Main` does.
+    - **Observed**: the run against the TASTy of `L.scala` prints `1`, `2`, `end`.

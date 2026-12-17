@@ -20,18 +20,23 @@ impl SourcePrinter<'_> {
         Ok(())
     }
 
-    /// The prefix of a type reference, `.` or `#` included.
+    /// The prefix of a type reference, `.` or `#` included: `#` after a reference to a class.
     pub fn type_prefix(&mut self, p: TypeId) -> Shown {
         if !self.full || self.is_elided(p) {
             return Ok(());
         }
+        let class = match *self.u.ty(p) {
+            Type::Sym(_, s) => Some(s),
+            Type::TypeRef(..) => self.u.resolve_ref(p),
+            _ => None,
+        };
         match *self.u.ty(p) {
             Type::NoPrefix => Err(REFUSED),
             Type::Sym(_, s) | Type::Package(s) if self.u.symbol(s).kind == Kind::Package => {
                 self.package(s);
                 Ok(())
             }
-            Type::Sym(_, s) if self.u.symbol(s).kind == Kind::Class => {
+            _ if class.is_some_and(|s| self.u.symbol(s).kind == Kind::Class) => {
                 self.print(p)?;
                 self.out.push('#');
                 Ok(())

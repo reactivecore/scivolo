@@ -4,6 +4,7 @@
 mod annotation_trees;
 mod decode;
 mod flexible;
+mod lambda_bounds;
 mod map;
 mod met_bounds;
 mod name_table;

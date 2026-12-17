@@ -9,7 +9,7 @@ use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, Span, TName, Tree};
-use tasty::tags::{ABSTRACT, CASE, INVISIBLE, OBJECT, SYNTHETIC, TRAIT};
+use tasty::tags::{ABSTRACT, CASE, INVISIBLE, OBJECT, PROTECTED, SYNTHETIC, TRAIT};
 use tasty::{Flags, Kind, Symbol, SymbolId, Type, Universe};
 
 /// Whether class `c` gets constructor proxies (dotty's `needsConstructorProxies`).
@@ -20,16 +20,18 @@ pub fn needs_constructor_proxies(u: &Universe, c: SymbolId) -> bool {
         && !s.name.starts_with(nme::ANON_CLASS)
 }
 
-/// The constructor proxy object of class `c`, outside its owner's declarations, if it gets one
-/// (dotty's `constructorCompanion`).
+/// The constructor proxy object of class `c`, outside its owner's declarations, protected if `c`
+/// is, if it gets one (dotty's `classConstructorCompanion`).
 pub fn proxy_module(u: &mut Universe, c: SymbolId) -> Option<SymbolId> {
     if !needs_constructor_proxies(u, c) {
         return None;
     }
     Some(u.constructor_proxy(c, |u| {
         let (name, owner) = (u.symbol(c).name.clone(), u.symbol(c).owner);
+        let protected = u.symbol(c).flags.has(PROTECTED);
         let mut define = |name: String, kind| {
             let flags = Flags::default().with(OBJECT).with(SYNTHETIC);
+            let flags = if protected { flags.with(PROTECTED) } else { flags };
             let (target, decls, tree, is_extern) = (None, Vec::new(), None, false);
             let name_kind = tasty::NameKind::Simple;
             let s = u.define(Symbol { name, kind, owner, flags, target, is_extern, name_kind, decls, tree });

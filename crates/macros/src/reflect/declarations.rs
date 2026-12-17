@@ -9,15 +9,17 @@ use super::package_members::LISTED;
 use super::package_values::Seen;
 use super::static_ref::Required;
 use crate::host::Host;
-use names::nme;
-use tasty::{Kind, SymbolId};
+use names::{name_kinds, nme};
+use tasty::tags::{ARTIFACT, INLINE, LOCAL, PRIVATE, PROTECTED, SYNTHETIC};
+use tasty::{ClassOrigin, Flags, Kind, NameKind, Symbol, SymbolId, Universe};
 
 impl Host {
     /// The declarations of kind `what` (`methods`, `fields`, `types`, `memberType` for the types
     /// but object classes, `all`), named as after a `\0` in it if given, of class `s`, or of the
     /// class a type `s` stands for or is bounded by, or of the class of value `s`'s type, as an
-    /// object's class (dotty's `unforcedDecls`), as
-    /// `package_declared` of a package; refused as `completed` refuses.
+    /// object's class (dotty's `unforcedDecls`), in `in_run_order`, a constructor proxy object's
+    /// class with its `apply` methods; as `package_declared` of a package; refused as
+    /// `completed` refuses.
     pub fn declared(&mut self, s: SymbolId, what: String) -> Fallible<Vec<Seen>> {
         self.completed(s)?;
         let (what, name) = what.split_once('\0').unwrap_or((&what, ""));
@@ -31,9 +33,10 @@ impl Host {
                 self.u.class_symbol(info)
             }
         };
-        let mut decls = class.map(|c| self.u.symbol(c).decls.clone()).unwrap_or_default();
+        let mut decls = class.map(|c| self.in_run_order(c)).unwrap_or_default();
         if let Some(c) = class {
             decls.extend(self.constructor_companions(c));
+            decls.extend(self.proxy_applies(c));
         }
         let found = decls
             .into_iter()
@@ -63,6 +66,62 @@ impl Host {
             found.extend(self.u.module_class(module));
         }
         found
+    }
+
+    /// Lists the declarations of class `c` in the order dotty enters them while it compiles `c`:
+    /// those of a class an earlier run of the suspended files compiled with its super accessors
+    /// last, which dotty's `PostTyper` enters after the others.
+    fn in_run_order(&self, c: SymbolId) -> Vec<SymbolId> {
+        let decls = self.u.symbol(c).decls.clone();
+        if self.u.class_origin(c) != Some(ClassOrigin::EarlierRun) {
+            return decls;
+        }
+        let is_accessor = |&d: &SymbolId| {
+            let s = self.u.symbol(d);
+            s.kind == Kind::Def && s.flags.has(ARTIFACT) && name_kinds::is_super_accessor(&s.name)
+        };
+        let (accessors, others): (Vec<_>, Vec<_>) = decls.into_iter().partition(is_accessor);
+        others.into_iter().chain(accessors).collect()
+    }
+
+    /// Finds the `apply` methods of `c` if it is the class of a constructor proxy object, one for
+    /// each constructor of the proxied class (dotty's `addConstructorApplies`).
+    fn proxy_applies(&mut self, c: SymbolId) -> Vec<SymbolId> {
+        let Some(class) = self.proxied_class(c) else { return Vec::new() };
+        self.u.proxy_applies(c, |u| {
+            let constructors = u.decls_named(class, nme::CONSTRUCTOR);
+            let apply = |u: &mut Universe, constructor: SymbolId| {
+                let access = u.symbol(constructor).flags;
+                let mut flags = Flags::default().with(SYNTHETIC).with(INLINE);
+                for tag in [PRIVATE, PROTECTED, LOCAL].into_iter().filter(|&t| access.has(t)) {
+                    flags = flags.with(tag);
+                }
+                let (target, decls, tree, is_extern) = (None, Vec::new(), None, false);
+                let (name, kind, owner, name_kind) =
+                    (nme::APPLY.to_owned(), Kind::Def, Some(c), NameKind::Simple);
+                let s =
+                    u.define(Symbol { name, kind, owner, flags, target, is_extern, name_kind, decls, tree });
+                u.unenter(s);
+                let info = u.info(constructor);
+                let info = typer::effective_constructor_info(u, constructor, info, None);
+                u.set_info(s, info);
+                s
+            };
+            constructors.into_iter().map(|k| apply(u, k)).collect()
+        })
+    }
+
+    /// Finds the class whose constructor proxy object has class `c`.
+    fn proxied_class(&mut self, c: SymbolId) -> Option<SymbolId> {
+        let sym = self.u.symbol(c);
+        if !self.u.is_module_class(c) || !sym.flags.has(SYNTHETIC) {
+            return None;
+        }
+        let (name, owner) = (sym.name.strip_suffix('$')?.to_owned(), sym.owner?);
+        let classes = self.u.decls_named(owner, &name);
+        let class = classes.into_iter().find(|&k| self.u.is_class(k) && !self.u.is_module_class(k))?;
+        let module = self.reflect().constructor_proxy(class)?;
+        (self.u.module_class(module) == Some(c)).then_some(class)
     }
 
     pub fn required_class(&mut self, name: String) -> Fallible<SymbolId> {

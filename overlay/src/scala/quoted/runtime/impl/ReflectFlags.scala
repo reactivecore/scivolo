@@ -6,8 +6,8 @@ package scala.quoted.runtime.impl
 trait ReflectFlagSupport { this: QuotesImpl =>
 
 /** A flag is the bit of its TASTy modifier tag; bits 2 to 5 are `Method`, `Package`, `Param` and
- *  `AbsOverride`, bit 50 `JavaDefined`, bit 51 `Scala2x`, bit 53 `Deferred`, and bit 52 flags no
- *  symbol has. Flags the frontend does not know are `Unsupported`.
+ *  `AbsOverride`, bit 50 `JavaDefined`, bit 51 `Scala2x`, bit 53 `Deferred`, bit 54 `NoInits`, and
+ *  bit 52 flags no symbol has. Flags the frontend does not know are `Unsupported`.
  */
 trait ReflectFlags extends reflectModule { self: reflect.type =>
 
@@ -155,9 +155,7 @@ final class FlagsImpl(val bits: Long, val known: Boolean = true) {
 object FlagsImpl {
   def bits(f: Any): Long = f.asInstanceOf[FlagsImpl].bits
 
-  /** The flags `Flags.show` names with their bits, in its order (dotty's `Extractors.showFlags`),
-   *  but for `NoInits`, which no known flags hold.
-   */
+  /** The flags `Flags.show` names with their bits, in its order (dotty's `Extractors.showFlags`). */
   private val shown: List[(String, List[Int])] = List("Abstract" -> List(9), "Artifact" -> List(24),
     "Case" -> List(12), "CaseAccessor" -> List(27), "Contravariant" -> List(29), "Covariant" -> List(28),
     "Deferred" -> List(53), "Enum" -> List(21), "Erased" -> List(34), "Exported" -> List(39),
@@ -165,7 +163,7 @@ object FlagsImpl {
     "HasDefault" -> List(31), "Implicit" -> List(13), "Infix" -> List(43), "Inline" -> List(17),
     "JavaDefined" -> List(50), "JavaStatic" -> List(18), "Lazy" -> List(14), "Local" -> List(22),
     "Macro" -> List(33), "Method" -> List(2), "Module" -> List(19), "Mutable" -> List(25),
-    "Override" -> List(15), "Package" -> List(3), "Param" -> List(4), "ParamAccessor" -> List(38),
+    "NoInits" -> List(54), "Override" -> List(15), "Package" -> List(3), "Param" -> List(4), "ParamAccessor" -> List(38),
     "Private" -> List(6), "PrivateLocal" -> List(6, 22), "Protected" -> List(8), "Scala2x" -> List(51),
     "Sealed" -> List(11), "StableRealizable" -> List(32), "Synthetic" -> List(23), "Trait" -> List(20),
     "Transparent" -> List(42))

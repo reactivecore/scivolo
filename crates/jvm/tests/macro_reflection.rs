@@ -526,3 +526,152 @@ object D:
         assert_eq!(out, "Flags.Deferred | Flags.Mutable 42\n");
     }
 }
+
+/// `TypeRepr.show` names a type parameter of a polymorphic constructor type by its name, a
+/// member of a class `C` as `C#M` and the bounds of a higher-kinded type parameter as bounds
+/// whose upper bound is a type lambda, which `TypeBounds.hi` gives, as dotty does (#1002, #1035,
+/// #1036).
+#[test]
+fn show_of_param_refs_class_members_and_higher_kinded_bounds() {
+    let lib = "package lib
+import scala.quoted.*
+class C:
+  type Pair[X] = (X, X)
+  class In
+  def k(d: Pair[Int], i: In): Unit = ()
+  def hk[F[_]](x: F[Int]): F[Int] = ???
+object M:
+  inline def param[T]: String = ${ paramImpl[T] }
+  def paramImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val c = TypeRepr.of[T].typeSymbol
+    c.typeRef.memberType(c.primaryConstructor) match
+      case PolyType(_, _, MethodType(_, List(p), _)) => Expr(p.show)
+      case _ => Expr(\"other\")
+  inline def members: String = ${ membersImpl }
+  def membersImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val c = TypeRepr.of[C]
+    def mt(n: String) = c.memberType(c.typeSymbol.methodMember(n).head)
+    val hi = mt(\"hk\") match
+      case PolyType(_, List(b), _) => b.hi.show
+    Expr(List(mt(\"k\").show, mt(\"hk\").show, hi).mkString(\"\\n\"))
+";
+    let defs = "case class L[A](value: A)\n";
+    let call = "lib.M.param[L[Int]] + \"\\n\" + lib.M.members";
+    if let Some(out) = printed_beside("macro-show-members", &[("P.scala", lib)], defs, call) {
+        let dotty = "A
+(d: lib.C#Pair[scala.Int], i: lib.C#In)scala.Unit
+[F _ >: scala.Nothing <: [_$1 >: scala.Nothing <: scala.Any] =>> scala.Any](x: F[scala.Int])F[scala.Int]
+[_$1 >: scala.Nothing <: scala.Any] =>> scala.Any
+";
+        assert_eq!(out, dotty);
+    }
+}
+
+/// `Flags.show` of a class read from TASTy gives its flags with `NoInits` as dotty's
+/// `TreeUnpickler` gives it, from the class body alone (#1010).
+#[test]
+fn flags_show_of_classes_from_tasty() {
+    let lib = "package lib
+import scala.quoted.*
+abstract class A0(n: Int)
+class B0 extends A0(1)
+trait T1 { val x = 1 }
+transparent trait Tr
+object M:
+  inline def flags[T]: String = ${ impl[T] }
+  def impl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val s = TypeRepr.of[T].typeSymbol
+    Expr(s.fullName + \" \" + s.flags.show)
+";
+    let call = "List(lib.M.flags[scala.util.Left[Int, Int]], lib.M.flags[None.type], lib.M.flags[lib.B0], \
+                lib.M.flags[lib.T1], lib.M.flags[lib.Tr]).mkString(\"\\n\")";
+    if let Some(out) = printed("macro-flags-classes", &[("F.scala", lib)], call) {
+        let dotty = "scala.util.Left Flags.Case | Flags.Final | Flags.NoInits | Flags.Scala2x
+scala.None$ Flags.Case | Flags.Final | Flags.Module | Flags.NoInits | Flags.Scala2x
+lib.B0 Flags.NoInits
+lib.T1 Flags.Trait
+lib.Tr Flags.NoInits | Flags.Trait | Flags.Transparent
+";
+        assert_eq!(out, dotty);
+    }
+}
+
+const DECLARATIONS: &str = "package lib
+import scala.quoted.*
+object M:
+  inline def own[T]: String = ${ ownImpl[T] }
+  def ownImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    Expr(TypeRepr.of[T].typeSymbol.declarations.filter(_.isTerm).map(_.fullName).mkString(\", \"))
+  inline def companion[T]: String = ${ companionImpl[T] }
+  def companionImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val decls = TypeRepr.of[T].typeSymbol.companionModule.declarations
+    Expr(decls.map(d => s\"${d.fullName} ${d.flags.show}\").mkString(\", \"))
+";
+
+const STACKABLE: &str = "trait Stack:
+  def push(x: Int): Int = x
+trait Logging extends Stack:
+  abstract override def push(x: Int): Int = super.push(x)
+class K(var c: Int):
+  private def this() = this(1)
+";
+
+/// `Symbol.declarations` of a constructor proxy object lists its `apply` methods, one for each
+/// constructor, and of `Symbol.noSymbol` (the companion of a trait without one) nothing, as in
+/// dotty (#1059).
+#[test]
+fn declarations_of_constructor_proxies_and_no_symbol() {
+    let call = "lib.M.companion[K] + \"|\" + lib.M.companion[Logging]";
+    if let Some(out) = printed_beside("macro-decls-proxy", &[("M.scala", DECLARATIONS)], STACKABLE, call) {
+        let dotty = "K$.apply Flags.Inline | Flags.Method | Flags.Synthetic, \
+                     K$.apply Flags.Inline | Flags.Method | Flags.Private | Flags.Synthetic|\n";
+        assert_eq!(out, dotty);
+    }
+}
+
+/// A constructor proxy `apply` of a class read from TASTy has the type of its constructor with
+/// the class as result, and the proxy object of a protected class is protected, as in dotty
+/// (#1059).
+#[test]
+fn constructor_proxies_of_tasty_classes() {
+    let lib = "package lib
+import scala.quoted.*
+class G[T](val x: T):
+  def this(a: T, b: Int) = this(a)
+class Outer:
+  protected class Pt(i: Int)
+object N:
+  inline def companion[T]: String = ${ companionImpl[T] }
+  def companionImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val c = TypeRepr.of[T].typeSymbol.companionModule
+    val types = c.moduleClass.declarations.map(d => c.termRef.memberType(d).show)
+    Expr((c.flags.show :: types).mkString(\"; \"))
+";
+    let defs = "class Outer2 extends lib.Outer { def pt: String = lib.N.companion[Pt] }\n";
+    let call = "lib.N.companion[lib.G[Int]] + \"\\n\" + new Outer2().pt";
+    if let Some(out) = printed_beside("macro-proxy-tasty", &[("N.scala", lib)], defs, call) {
+        let dotty = "Flags.Final | Flags.Lazy | Flags.Module | Flags.StableRealizable | Flags.Synthetic; \
+                     [T _ >: scala.Nothing <: scala.Any](x: T)lib.G[T]; \
+                     [T _ >: scala.Nothing <: scala.Any](a: T, b: scala.Int)lib.G[T]
+Flags.Final | Flags.Lazy | Flags.Module | Flags.Protected | Flags.StableRealizable | Flags.Synthetic; \
+                     (i: scala.Int)Outer.this.Pt
+";
+        assert_eq!(out, dotty);
+    }
+}
+
+/// `Symbol.declarations` of a trait an earlier run of the suspended files compiled lists its
+/// super accessor after its other members, as dotty's `PostTyper` enters it (#1059).
+#[test]
+fn declarations_of_an_earlier_run_list_super_accessors_last() {
+    let files = [("M.scala", DECLARATIONS), ("D.scala", STACKABLE)];
+    if let Some(out) = printed_in_one_run("macro-decls-earlier-run", &files, "lib.M.own[Logging]") {
+        assert_eq!(out, Ok("Logging.<init>, Logging.push, Logging.Logging$$super$push\n".to_owned()));
+    }
+}

@@ -17,6 +17,8 @@ pub struct MadeCompanions {
     /// The companion object of each class a block defines beside it, and that class for the
     /// object's class, with the owner of the block.
     block_companions: SharedMap<SymbolId, (SymbolId, SymbolId)>,
+    /// The `apply` methods made for the class of each constructor proxy object.
+    proxy_applies: SharedMap<SymbolId, Vec<SymbolId>>,
 }
 
 /// The name of the class of object `module`: `C$` for `C`.
@@ -136,5 +138,20 @@ impl Universe {
         let m = make(self);
         self.made_companions.constructor_proxies.insert(c, m);
         m
+    }
+
+    /// The `apply` methods of the class `module_class` of a constructor proxy object, made by
+    /// `make` on the first call.
+    pub fn proxy_applies(
+        &mut self,
+        module_class: SymbolId,
+        make: impl FnOnce(&mut Self) -> Vec<SymbolId>,
+    ) -> Vec<SymbolId> {
+        if let Some(applies) = self.made_companions.proxy_applies.get(&module_class) {
+            return applies.clone();
+        }
+        let applies = make(self);
+        self.made_companions.proxy_applies.insert(module_class, applies.clone());
+        applies
     }
 }
