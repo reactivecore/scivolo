@@ -116,7 +116,7 @@ impl Universe {
     /// refinement cut counted, inside `PENDING_MEET_THRESHOLD` such meets, as for
     /// `s.self.self.self` of `s: Self` with `type Self <: C { type Self <: outer.Self }` (dotty's
     /// `safe_&` of a pending member search in `findMember`). Past `MAX_NESTED_MEETS` meets inside
-    /// one outermost meet, sets `subtypes_exhausted` and runs `safe` for every meet inside one.
+    /// one outermost meet, sets `subtypes_exhausted` and runs `safe` for every later meet.
     pub fn meet_unless_deep<T>(
         &mut self,
         meet: impl FnOnce(&mut Self) -> T,
@@ -127,8 +127,7 @@ impl Universe {
             _ => self.budgets.nested_meets += 1,
         }
         self.budgets.subtypes_exhausted |= self.budgets.nested_meets > MAX_NESTED_MEETS;
-        let exhausted = self.budgets.subtypes_exhausted && self.pending_meets > 0;
-        if exhausted || self.pending_meets >= PENDING_MEET_THRESHOLD {
+        if self.budgets.subtypes_exhausted || self.pending_meets >= PENDING_MEET_THRESHOLD {
             self.budgets.refinement_cuts += 1;
             return safe(self);
         }

@@ -3240,6 +3240,8 @@ fn selections_through_a_member_bounded_by_its_class_refined_by_it_are_refused_in
                 def self: Self\n";
     let low = format!("{stub}  def low(s: Self): Stub = s.self.self.self\n}}\n");
     assert_eq!(outcome(&low), Err(format!("unsupported {}", tasty::SUBTYPES_TOO_DEEP)));
+    let six = format!("{stub}  def a1(s: Self): Stub = s.self.self.self.self.self.self\n}}\n");
+    assert_eq!(outcome(&six), Err(format!("unsupported {}", tasty::SUBTYPES_TOO_DEEP)));
     let up = format!(
         "{stub}  def append(name: String): Self\n  def up(s: Self): outer.Self = s.append(\"y\")\n}}\n"
     );
