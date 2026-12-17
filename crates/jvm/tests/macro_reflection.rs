@@ -12,6 +12,11 @@ fn root() -> PathBuf {
 /// `object Use`, which prints `call`, against it, and gives what `Use` prints; `None` without
 /// java.
 fn printed(name: &str, lib: &[(&str, &str)], call: &str) -> Option<String> {
+    printed_beside(name, lib, "", call)
+}
+
+/// `printed` with the definitions `defs` beside `object Use`.
+fn printed_beside(name: &str, lib: &[(&str, &str)], defs: &str, call: &str) -> Option<String> {
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: not run");
         return None;
@@ -19,7 +24,7 @@ fn printed(name: &str, lib: &[(&str, &str)], call: &str) -> Option<String> {
     let dir = root().join("tmp/jvm-test").join(format!("{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("a directory");
-    let code = format!("object Use {{ def main(args: Array[String]): Unit = println({call}) }}\n");
+    let code = format!("{defs}object Use {{ def main(args: Array[String]): Unit = println({call}) }}\n");
     let mut sources: Vec<PathBuf> = Vec::new();
     for (file, text) in lib.iter().copied().chain([("Use.scala", code.as_str())]) {
         let path = dir.join(file);
@@ -136,5 +141,77 @@ object N:
     let lib = [("J.scala", lib), ("Color.java", color)];
     if let Some(out) = printed("macro-java-enum", &lib, "lib.N.enumFlags") {
         assert_eq!(out, "true true false false true true\n");
+    }
+}
+
+/// `Flags.show` of the values, parameters and methods a macro argument names, from source and
+/// TASTy, gives dotty's flags: `ParamAccessor` of class parameters, `StableRealizable` of objects
+/// and enum values (#1005, zio-test's `assertTrue`).
+#[test]
+fn flags_show_of_values_and_methods() {
+    let lib = "package lib
+import scala.quoted.*
+object M:
+  inline def flagsOf(inline x: Any): String = ${ flagsImpl('x) }
+  def flagsImpl(x: Expr[Any])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val out = collection.mutable.ListBuffer[String]()
+    new TreeTraverser {
+      override def traverseTree(t: Tree)(owner: Symbol): Unit =
+        t match
+          case _: Ident | _: Select => out += s\"${t.symbol.name} [${t.symbol.flags.show}]\"
+          case _ =>
+        super.traverseTree(t)(owner)
+    }.traverseTree(x.asTerm)(Symbol.spliceOwner)
+    Expr(out.mkString(\"\\n\"))
+";
+    let defs = "case class State(count: Long, buckets: List[(Double, Long)])
+class Plain(a: Int, val b: Int):
+  val c = 1
+  var d = 2
+  lazy val e = 3
+  def f(x: Int) = x + a
+object Ob:
+  val h = 1
+enum E:
+  case X
+";
+    let call = "{
+  val state = State(1L, List((1.0, 1L)))
+  var mv = 1
+  lazy val lz = 2
+  val p = Plain(1, 2)
+  lib.M.flagsOf((state.buckets.exists(t => t._2 > 0L), mv, lz, Ob.h, Ob, E.X, p.b, p.c, p.d, p.e, p.f(1), Nil))
+}";
+    if let Some(out) = printed_beside("macro-flags-show", &[("M.scala", lib)], defs, call) {
+        let dotty = "apply [Flags.Method | Flags.Synthetic]
+Tuple12 [Flags.Final | Flags.Lazy | Flags.Module | Flags.StableRealizable | Flags.Synthetic]
+exists [Flags.Final | Flags.Method | Flags.Override]
+buckets [Flags.CaseAccessor | Flags.ParamAccessor]
+state []
+> [Flags.Deferred | Flags.Method]
+_2 [Flags.CaseAccessor | Flags.ParamAccessor]
+t [Flags.Param]
+$anonfun [Flags.Artifact | Flags.Method | Flags.Synthetic]
+mv [Flags.Mutable]
+lz [Flags.Lazy]
+h []
+Ob [Flags.Final | Flags.Lazy | Flags.Module | Flags.StableRealizable]
+Ob [Flags.Final | Flags.Lazy | Flags.Module | Flags.StableRealizable]
+X [Flags.Case | Flags.Enum | Flags.JavaStatic | Flags.StableRealizable]
+E [Flags.Final | Flags.Lazy | Flags.Module | Flags.StableRealizable | Flags.Synthetic]
+b [Flags.ParamAccessor]
+p []
+c []
+p []
+d [Flags.Mutable]
+p []
+e [Flags.Lazy]
+p []
+f [Flags.Method]
+p []
+Nil []
+";
+        assert_eq!(out, dotty);
     }
 }

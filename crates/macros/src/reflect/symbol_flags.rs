@@ -8,7 +8,9 @@
 use super::Fallible;
 use super::symbols::METHOD;
 use crate::host::Host;
-use tasty::tags::{ABSTRACT, ENUM, FINAL, LAZY, OBJECT, OPAQUE, OVERRIDE, PROTECTED, PROTECTEDqualified};
+use tasty::tags::{
+    ABSTRACT, ENUM, FINAL, LAZY, OBJECT, OPAQUE, OVERRIDE, PARAMsetter, PROTECTED, PROTECTEDqualified, STABLE,
+};
 use tasty::{Kind, SymbolId};
 
 const PACKAGE: u32 = 3;
@@ -20,11 +22,11 @@ const DEFERRED: u32 = 53;
 
 impl Host {
     /// The flags of `s` as dotty's `TreeUnpickler` reads them (`readModifiers`, `normalizeFlags`),
-    /// but for `ParamAccessor`, `NoInits` and `StableRealizable`; `Enum` for a Java enum class and
-    /// its constants.
+    /// but for `NoInits` and the `StableRealizable` of a constructor or of a value an import
+    /// path names; `Enum` for a Java enum class and its constants.
     pub fn flags(&mut self, s: SymbolId) -> u64 {
         let deferred = if self.is_deferred(s) { 1 << DEFERRED } else { 0 };
-        let java = if self.u.is_java_defined(s) { 1 << JAVA_DEFINED } else { 0 };
+        let java = self.u.is_java_defined(s);
         let java_enum = self.u.is_java_enum(s) || self.u.is_java_enum_value(s);
         let java_enum = if java_enum { 1 << ENUM } else { 0 };
         let sym = self.u.symbol(s);
@@ -38,30 +40,42 @@ impl Host {
             bits = bits & !bit(ABSTRACT) | 1 << ABS_OVERRIDE;
         }
         if has(OBJECT) {
-            bits |= bit(FINAL) | if sym.kind.is_term() { bit(LAZY) } else { 0 };
+            bits |= bit(FINAL) | if sym.kind.is_term() { bit(LAZY) | bit(STABLE) } else { 0 };
+        }
+        if has(ENUM) && sym.kind == Kind::Val && !java {
+            bits |= bit(STABLE);
         }
         let in_class = sym.owner.is_some_and(|o| self.u.symbol(o).kind == Kind::Class);
         bits | deferred
-            | java
+            | if java { 1 << JAVA_DEFINED } else { 0 }
             | java_enum
             | match sym.kind {
                 Kind::Class if self.u.is_scala2(s) => 1 << SCALA2X,
                 Kind::Def => 1 << METHOD,
                 Kind::Package => 1 << PACKAGE | 1 << JAVA_DEFINED | bit(OBJECT) | bit(FINAL),
-                Kind::Param if in_class => 0,
+                Kind::Param if in_class => bit(PARAMsetter),
                 Kind::Param | Kind::TypeParam => 1 << PARAM,
                 _ => 0,
             }
     }
 
     /// Determines whether `flags` gives all of dotty's flags of `s`: those of a method of a Java
-    /// class read from a class file, which has neither `NoInits` nor `StableRealizable`. Only
-    /// `Symbol.flags` asks, so it refuses as `completed` does.
+    /// class read from a class file, and those of a value, parameter or method but a constructor
+    /// of Scala 3 code, from TASTy or source. Only `Symbol.flags` asks, so it refuses as
+    /// `completed` does.
     pub fn flags_known(&mut self, s: SymbolId) -> Fallible<bool> {
         self.completed(s)?;
         let sym = self.u.symbol(s);
-        let Some(owner) = sym.owner.filter(|_| sym.kind == Kind::Def) else { return Ok(false) };
-        Ok(self.u.is_from_classfile(owner) && !self.u.symbol(owner).flags.has(OBJECT))
+        let (kind, owner) = (sym.kind, sym.owner);
+        let java_class = |o: SymbolId| self.u.is_from_classfile(o) && !self.u.symbol(o).flags.has(OBJECT);
+        if kind == Kind::Def && owner.is_some_and(java_class) {
+            return Ok(true);
+        }
+        let scala2_pickle = |o: SymbolId| self.u.is_scala2(o) && self.u.symbol(o).tree.is_none();
+        Ok(kind.is_term()
+            && !self.u.is_constructor(s)
+            && !self.u.is_java_defined(s)
+            && !owner.is_some_and(scala2_pickle))
     }
 
     /// Whether `s` is a value or method member of a class without a definition, but for a
