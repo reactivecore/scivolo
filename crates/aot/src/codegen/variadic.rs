@@ -47,9 +47,9 @@ impl FnBuilder<'_, '_> {
             let t = self.ty(t)?;
             values.push(self.arg(a, t)?);
         }
-        let fref = self.module.declare_func_in_func(f, self.b.func);
         let blocking = self.is_blocking_call(g);
-        Ok(self.direct_call(fref, &values, blocking)?.first().copied())
+        let guarded = super::c_unwind::guards(self.reach.world, g);
+        Ok(self.direct_call(f, &values, blocking, guarded)?.first().copied())
     }
 
     /// The shim calling `name`, whose first `fixed` parameters are fixed, with `args`.

@@ -1,10 +1,10 @@
 //! Calls: direct, through a method pointer and variadic.
 
 use super::body::FnBuilder;
+use super::c_unwind;
 use super::stops::unsupported_feature;
 use crate::R;
 use cranelift_codegen::ir::{InstBuilder, Value};
-use cranelift_module::Module;
 use nir::{Type, TypeId, Val, ValId};
 
 impl FnBuilder<'_, '_> {
@@ -61,9 +61,9 @@ impl FnBuilder<'_, '_> {
         };
         if let Some(f) = direct {
             self.callee_args(f, callee, &params, &mut values)?;
-            let fref = self.module.declare_func_in_func(f, self.b.func);
             let blocking = callee.is_some_and(|g| self.is_blocking_call(g));
-            let result = self.direct_call(fref, &values, blocking)?;
+            let guarded = callee.is_some_and(|g| c_unwind::guards(self.reach.world, g));
+            let result = self.direct_call(f, &values, blocking, guarded)?;
             if let Some(g) = callee {
                 self.reload_after(g)?;
             }

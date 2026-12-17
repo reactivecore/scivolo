@@ -61,6 +61,8 @@ pub struct Decls {
     /// Global variables and their sizes, which the collector scans.
     pub roots: Vec<(DataId, usize)>,
     pub linktime: Linktime,
+    /// The thunk of each C function called through a guarded call (`c_unwind`).
+    pub thunks: FxHashMap<FuncId, FuncId>,
 }
 
 impl Decls {
@@ -94,6 +96,7 @@ impl Decls {
             globals: FxHashMap::default(),
             roots: Vec::new(),
             linktime,
+            thunks: FxHashMap::default(),
         })
     }
 

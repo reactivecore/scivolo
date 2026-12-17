@@ -96,7 +96,7 @@ pub fn executable(program: &Compiled, options: &[String], stub: &str, output: &P
     let mut cmd = cc();
     let multithreading = program.header.has_lock_word();
     cmd.args(program.header.c_options()).arg("-o").arg(output).arg(&obj).arg(&shim_obj);
-    let runtime = [stub, "rt.c", "natives.c", "stack.c", "trace.c", "resources.c"];
+    let runtime = [stub, "rt.c", "natives.c", "stack.c", "trace.c", "resources.c", "c_unwind.c"];
     let threads = ["threads.c", "thread_life.c", "managed_scope.c", "module_wait.c"]
         .into_iter()
         .filter(|_| multithreading);

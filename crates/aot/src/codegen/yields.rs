@@ -5,11 +5,10 @@
 use super::body::FnBuilder;
 use crate::R;
 use cranelift_codegen::ir::{
-    FuncRef, GlobalValueData, InstBuilder, MemFlagsData, Signature, StackSlotData, StackSlotKind, Value,
-    types,
+    GlobalValueData, InstBuilder, MemFlagsData, Signature, StackSlotData, StackSlotKind, Value, types,
 };
 use cranelift_codegen::isa::CallConv;
-use cranelift_module::{Linkage, Module};
+use cranelift_module::{FuncId, Linkage, Module};
 use nir::{Attr, DefnKind, GlobalId};
 
 /// The collector's flag that asks every thread to stop (`Synchronizer.c`).
@@ -69,11 +68,10 @@ impl FnBuilder<'_, '_> {
     /// Calls `f` with `args` and gives its results. A `blocking` call runs Unmanaged: before it,
     /// this thread publishes its registers and stack and the collector runs without waiting for
     /// it; after it, the thread waits for a running collection to end, `errno` unchanged, with a
-    /// pointer-sized result in a frame slot.
-    pub fn direct_call(&mut self, f: FuncRef, args: &[Value], blocking: bool) -> R<Vec<Value>> {
+    /// pointer-sized result in a frame slot. A `guarded` call is `c_unwind`'s.
+    pub fn direct_call(&mut self, f: FuncId, args: &[Value], blocking: bool, guarded: bool) -> R<Vec<Value>> {
         if !blocking {
-            let call = self.b.ins().call(f, args);
-            return Ok(self.b.inst_results(call).to_vec());
+            return self.call_of(f, args, guarded);
         }
         let set = "scalanative_GC_set_mutator_thread_state";
         let set = self.decls.import(self.module, set, &[types::I32], None)?;
@@ -81,8 +79,7 @@ impl FnBuilder<'_, '_> {
         let unmanaged = self.b.ins().iconst(types::I32, UNMANAGED);
         self.b.ins().call(set, &[unmanaged]);
 
-        let call = self.b.ins().call(f, args);
-        let result = self.b.inst_results(call).first().copied();
+        let result = self.call_of(f, args, guarded)?.first().copied();
         let ptr = self.decls.ptr;
         let slot = result.filter(|&r| self.b.func.dfg.value_type(r) == ptr).map(|r| {
             let data = StackSlotData::new(

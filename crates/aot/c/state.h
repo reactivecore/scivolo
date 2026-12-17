@@ -22,6 +22,8 @@ typedef struct {
     void *signal_stack;
     // The current `java.lang.Thread` and native thread objects.
     void *thread[2];
+    // The innermost guarded call from Scala code into C while C code runs (c_unwind.c), else 0.
+    void *guard;
 } scivolo_aot_state_t;
 
 // The offsets compiled code uses: EXCEPTION and STACK_LIMIT in codegen/thread_state.rs.
