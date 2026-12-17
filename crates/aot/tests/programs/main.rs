@@ -293,6 +293,28 @@ fn an_exhausted_heap_throws_out_of_memory_error() {
     }
 }
 
+/// Runs the program with a heap of at most 12 MB, the size of two of its arrays.
+#[test]
+fn dead_large_arrays_are_collected() {
+    let (_, bin) = build_sources("largearrays");
+    let mut run = Command::new(bin);
+    run.env("GC_INITIAL_HEAP_SIZE", "4M").env("GC_MAXIMUM_HEAP_SIZE", "12M");
+    let out = output(&mut run, "run", timeout());
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "10\n", "{}", String::from_utf8_lossy(&out.stderr));
+}
+
+/// Runs the program with a heap of 8 MB: an allocation outside Scala code stops the program.
+#[test]
+fn an_exhausted_heap_stops_an_allocation_outside_scala_code() {
+    let (_, bin) = build_sources("stackallocoom");
+    let mut run = Command::new(bin);
+    run.env("GC_INITIAL_HEAP_SIZE", "8M").env("GC_MAXIMUM_HEAP_SIZE", "8M");
+    let out = output(&mut run, "run", timeout());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success() && out.stdout.is_empty(), "{stderr}");
+    assert!(stderr.contains("Out of heap space allocation"), "{stderr}");
+}
+
 #[test]
 fn functions_called_by_c_throw_allocate_and_overflow() {
     let (dir, bin) = build_sources("callbackthrow");
