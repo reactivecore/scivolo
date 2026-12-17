@@ -87,7 +87,7 @@ fn izumi_reflect_tag_with_its_quirk() {
     check_script("izumi", false);
     let Some(off) = run_script("izumi", false, &["--no-quirk", "izumi-reflect"]) else { return };
     let stderr = String::from_utf8_lossy(&off.stderr);
-    assert!(stderr.contains("no method java.lang.Class::D9getMethod"), "{stderr}");
+    assert!(stderr.contains("no method java.lang.Class::D10getMethods"), "{stderr}");
 }
 
 #[test]
