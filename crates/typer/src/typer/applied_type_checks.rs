@@ -123,7 +123,14 @@ impl Typer<'_> {
         let arg_types: Vec<TypeId> = args.iter().map(|&a| self.tpd.tpe(a)).collect();
         let arg_spans: Vec<Span> = args.iter().map(|&a| self.tpd.span(a).focus()).collect();
         let tpe = self.tpd.tpe(t);
-        let app = Application { tpe, tycon, args: &arg_types, arg_spans: &arg_spans, span: self.tpd.span(t) };
+        let app = Application {
+            tpe,
+            tycon,
+            args: &arg_types,
+            arg_spans: &arg_spans,
+            span: self.tpd.span(t),
+            recs: &[],
+        };
         self.check_application(&app, untyped, "");
     }
 }

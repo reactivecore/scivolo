@@ -18,7 +18,7 @@ impl Avoid<'_> {
     /// with bounds neither within the other's.
     pub fn class_bound(self, t: &mut Typer, c: SymbolId) -> Option<TypeId> {
         let parents = t.u.parents(c);
-        let parent = parents.into_iter().fold(tasty::ANY, |acc, p| t.u.glb(acc, p));
+        let parent = parents.into_iter().reduce(|acc, p| t.u.and_type(acc, p)).unwrap_or(tasty::ANY);
         let selectable =
             t.resolve_full_name(crate::defn::SELECTABLE, true).is_some_and(|s| t.u.derives_from(c, s));
         let decls = t.u.symbol(c).decls.clone();
@@ -50,11 +50,11 @@ impl Avoid<'_> {
 }
 
 impl Typer<'_> {
-    /// Gives the constraint the `class_bound` of each class among `locals` without type
-    /// parameters, for bounds that avoid it, as `T >: Q` of `id { case class Q(); Q() }`.
+    /// Gives the constraint the `class_bound` of each class among `locals`, for bounds that avoid
+    /// it, as `T >: Q` of `id { case class Q(); Q() }`; that of a generic class is a type lambda.
     pub fn bound_local_classes(&mut self, locals: &[SymbolId]) {
         for &c in locals {
-            if self.u.symbol(c).kind != Kind::Class || !self.u.type_params(c).is_empty() {
+            if self.u.symbol(c).kind != Kind::Class {
                 continue;
             }
             let visiting = [c];
@@ -108,6 +108,13 @@ fn without_refinements_of(u: &mut Universe, t: TypeId, names: &[NameId]) -> Type
         let Type::Refined(parent, name, _) = *u.ty(part) else { return None };
         names.contains(&name).then(|| without_refinements_of(u, parent, names))
     })
+}
+
+/// Replaces in `checked` the `this` of recursive type `avoided` by `tpe`, as dotty compares `tpe`
+/// with a recursive type: `Ordered[this]` of `{z => Ordered[z]}` becomes `Ordered[C]` for `C`.
+pub fn rec_this_replaced(u: &mut Universe, avoided: TypeId, checked: TypeId, tpe: TypeId) -> TypeId {
+    let Type::Rec(binder, _) = *u.ty(avoided) else { return checked };
+    u.map_type(checked, &mut |u, part| (*u.ty(part) == Type::RecThis(binder)).then_some(tpe))
 }
 
 /// `tpe` with references to class `c` and its `this` replaced by the `this` of a recursive type

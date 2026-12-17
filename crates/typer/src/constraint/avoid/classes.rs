@@ -12,9 +12,16 @@ use tasty::{NOTHING, SymbolId, Type, TypeId, TypeList, Universe};
 
 impl Constraint {
     /// Makes `bound` the type that local class `c` stands for where a bound avoids it; used for a
-    /// class that declares members.
+    /// class that declares members or has type parameters.
     pub fn set_class_bound(&mut self, c: SymbolId, bound: TypeId) {
         self.class_bounds.insert(c, bound);
+    }
+
+    /// Finds the `class_bound` of `tycon` if it is a local class in a method or value that has one.
+    pub fn local_class_bound(&self, u: &Universe, tycon: TypeId) -> Option<TypeId> {
+        let Type::Sym(_, c) = *u.ty(tycon) else { return None };
+        let local = u.symbol(c).kind == tasty::Kind::Class && u.in_method_or_value(c);
+        local.then(|| self.class_bounds.get(&c).copied()).flatten()
     }
 
     /// Applied class `tycon[args]` at variance `v` with its arguments avoided: an invariant

@@ -145,6 +145,12 @@ impl Universe {
                 (false, _) => self.expand_upper(tycon, &args)?,
             };
             let dealiased = self.by_name(dealiased).filter(|_| term).unwrap_or(dealiased);
+            let dealiased = match *self.ty(dealiased) {
+                Type::Rec(b, p) if term => {
+                    self.map_type(p, &mut |u, x| (*u.ty(x) == Type::RecThis(b)).then_some(t))
+                }
+                _ => dealiased,
+            };
             return self.base_type_within(dealiased, base, depth);
         }
         if s == base {

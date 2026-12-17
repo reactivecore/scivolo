@@ -114,7 +114,14 @@ impl Typer<'_> {
             _ => Span::NONE,
         };
         let arg_spans: Vec<Span> = (0..arg_types.len()).map(at).collect();
-        let app = Application { tpe: t, tycon, args: &arg_types, arg_spans: &arg_spans, span: Span::NONE };
+        let app = Application {
+            tpe: t,
+            tycon,
+            args: &arg_types,
+            arg_spans: &arg_spans,
+            span: Span::NONE,
+            recs: &[],
+        };
         self.check_application(&app, false, "");
     }
 
