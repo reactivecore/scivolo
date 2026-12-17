@@ -5,14 +5,14 @@
 
 use super::Gen;
 use super::attrs::canonical;
-use crate::phases::getters::is_setter;
+use crate::phases::getters::{is_const_final, is_setter};
 use crate::symbols::has;
 use crate::{Result, unsupported};
 use names::name_kinds::SETTER_SUFFIX;
 use nir::sig::Sig;
 use nir::{Attr, Defn, DefnKind, Type, Val};
 use syntax::ast::Span;
-use tasty::tags::{FIELDaccessor, MUTABLE, PRIVATE, PROTECTED};
+use tasty::tags::{FIELDaccessor, LAZY, MUTABLE, PRIVATE, PROTECTED};
 use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Template, Tree};
 
@@ -24,8 +24,9 @@ impl Gen<'_, '_> {
     /// of class `td`, symbol `owner` (nscplugin's `genTopLevelExports`): one per method, named by
     /// the annotation's argument or the method's extern name; a getter per value and a setter
     /// per `var`, named by the annotation's arguments or `get_` and `set_` and the value's extern
-    /// name. Refuses, as Scala Native, those of a class or trait, those not public, a value
-    /// annotated `@exported` and a method annotated `@exportAccessors` only.
+    /// name; a `lazy val` and a constant `final val` count as methods. Refuses, as Scala Native,
+    /// those of a class or trait, those not public, a value annotated `@exported` and a method
+    /// annotated `@exportAccessors` only.
     pub fn gen_exports(&mut self, td: TNodeId, owner: SymbolId) -> Result<()> {
         let Some(Template { body, .. }) = self.l.tpd.class_template(td) else { return Ok(()) };
         for &stat in self.l.tpd.items(body).to_vec().iter() {
@@ -42,6 +43,7 @@ impl Gen<'_, '_> {
 
             let span = self.l.tpd.span(stat);
             let value = self.l.u.symbol(m).kind == Kind::Val || has(self.l.u, m, FIELDaccessor);
+            let value = value && !has(self.l.u, m, LAZY) && !is_const_final(self.l, m);
             let field = matches!(self.l.tpd.tree(stat), Tree::ValDef { .. });
             if !self.l.u.is_static_module(owner) {
                 return unsupported(span, "@exported members of a class or trait");

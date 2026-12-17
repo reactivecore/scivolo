@@ -138,9 +138,9 @@ impl Typer<'_> {
     }
 
     /// Collects the arguments of annotation `annot` of class `class` by the positions of their
-    /// parameters: each one's string if it is a string literal. A named argument is placed by
-    /// the constructor of a class of TASTy with a parameter of each name given; an only argument
-    /// stays first, another one unplaced is left out.
+    /// parameters: each one's string if it is a string literal. A named argument is placed by the
+    /// constructor of a class of TASTy with a parameter of each name given, one with as many
+    /// parameters as arguments first; an only argument stays first, another one unplaced is left out.
     fn string_args(&mut self, annot: NodeId, class: SymbolId) -> Vec<Option<String>> {
         let Tree::Apply { args, .. } = *self.ast.tree(annot) else { return Vec::new() };
         let args = self.ast.items(args).to_vec();
@@ -149,7 +149,8 @@ impl Typer<'_> {
             _ => None,
         };
         let named: Vec<String> = args.iter().filter_map(|&arg| name_of(self, arg)).collect();
-        let params = if named.is_empty() { Vec::new() } else { self.constructor_params(class, &named) };
+        let params =
+            if named.is_empty() { Vec::new() } else { self.constructor_params(class, &named, args.len()) };
 
         let mut out = vec![None; args.len().max(params.len())];
         for (i, &arg) in args.iter().enumerate() {
@@ -164,22 +165,25 @@ impl Typer<'_> {
         out
     }
 
-    /// Determines the parameter names of the first constructor of `class`, a class of TASTy, with
-    /// a parameter of each name in `named`; none for a class of this run.
-    fn constructor_params(&mut self, class: SymbolId, named: &[String]) -> Vec<String> {
+    /// Determines the parameter names of the constructor of `class`, a class of TASTy, with a
+    /// parameter of each name in `named`: the first with `count` parameters, else the first; none
+    /// for a class of this run.
+    fn constructor_params(&mut self, class: SymbolId, named: &[String], count: usize) -> Vec<String> {
         if self.u.symbol(class).tree.is_none() {
             return Vec::new();
         }
+        let mut found = Vec::new();
         for c in self.u.decls_named(class, nme::CONSTRUCTOR) {
             let info = self.u.info(c);
             let tasty::Type::Method { params, .. } = *self.u.ty(info) else { continue };
             let names: Vec<String> =
                 self.u.params_of(params).iter().map(|&(n, _)| self.u.name(n).to_owned()).collect();
-            if named.iter().all(|n| names.contains(n)) {
-                return names;
+            let fits = named.iter().all(|n| names.contains(n)) && found.len() != count;
+            if fits && (found.is_empty() || names.len() == count) {
+                found = names;
             }
         }
-        Vec::new()
+        found
     }
 
     /// The string of literal argument `arg`, named or not.

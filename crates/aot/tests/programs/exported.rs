@@ -82,4 +82,5 @@ fn exports_of_the_wrong_kind_are_refused() {
     };
     refused("value", "@exported values, which need @exportAccessors", "4:16");
     refused("method", "@exportAccessors of a method", "4:23");
+    refused("lazyvalue", "@exportAccessors of a method", "4:38");
 }

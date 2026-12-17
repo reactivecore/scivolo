@@ -985,6 +985,21 @@ fn each_annotation_keeps_all_its_strings() {
 }
 
 #[test]
+fn named_annotation_arguments_take_the_positions_of_the_constructor_of_their_count() {
+    let Some(mut u) = universe() else { return };
+    let text = "import scala.scalanative.annotation.align\n\
+                @align(group = \"g\") class Lc { @align(8, group = \"h\") var x = 0 }\n";
+    assert_eq!(type_unit(&mut u, &mut Units::default(), "Lc.scala", text), Ok(()));
+    let root = u.package("").expect("the empty package");
+    let lc = u.decl(root, "Lc").expect("a lookup")[0];
+    let x = u.decl(lc, "x").expect("a lookup")[0];
+    let align = u.annotations(lc)[0];
+    let string = |s: &str| Some(s.to_owned());
+    assert_eq!(u.annotation_args(lc, align), [vec![string("g")]]);
+    assert_eq!(u.annotation_args(x, align), [vec![None, string("h")]]);
+}
+
+#[test]
 fn unit_objects_in_jdk_packages_are_values() {
     let Some(mut u) = universe() else { return };
     let text = "package java.io\nobject FilenameFilter { val self: Any = FilenameFilter }\n";
