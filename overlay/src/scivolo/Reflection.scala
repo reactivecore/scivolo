@@ -23,8 +23,16 @@ object Reflection {
    */
   def modifiers(method: Int): Int = throw new UnsatisfiedLinkError("VM native")
 
+  /** The bit of `modifiers` for a trait's method with a body. */
+  final val DefaultMethod = 0x10000
+
+  /** Throws `UnsatisfiedLinkError`, which `NonFatal` does not catch, for `member` the VM does not
+   *  support.
+   */
+  def unsupported(member: String): Nothing = throw new UnsatisfiedLinkError("not supported in the VM: " + member)
+
   /** The bits of the words `Method.toString` prints, in its order. */
-  private val ModifierBits = Array(0x1, 0x400, 0x8, 0x10, 0x10000)
+  private val ModifierBits = Array(0x1, 0x400, 0x8, 0x10, DefaultMethod)
 
   /** The words of `ModifierBits`. */
   private val ModifierWords = Array("public", "abstract", "static", "final", "default")
