@@ -52,6 +52,9 @@ impl Typer<'_> {
             self.report_unstable_prefix(path, "export prefix");
             return None;
         }
+        if package.is_none() {
+            self.check_realizable_path(path);
+        }
         if let Some(p) = package.filter(|_| wildcard) {
             let name = &self.u.symbol(p).name;
             let text = format!(

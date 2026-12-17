@@ -64,6 +64,7 @@ mod same_run;
 mod scala2;
 mod seen;
 mod selves;
+mod stable_paths;
 mod string_constants;
 mod subst_approx;
 mod symbol;
@@ -192,6 +193,8 @@ pub struct Universe {
     /// The sealed classes whose children a disjointness proof or a sum mirror used (dotty's
     /// `ChildrenQueried`).
     children_queried: SharedSet<SymbolId>,
+    /// The values the run's trees use as paths (dotty's `StableRealizable` of `realizability`).
+    stable_paths: stable_paths::StablePaths,
 }
 
 const _: () = {

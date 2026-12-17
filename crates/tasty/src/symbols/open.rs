@@ -78,6 +78,7 @@ impl Universe {
             completing_parents: Vec::new(),
             source_children: Default::default(),
             children_queried: Default::default(),
+            stable_paths: Default::default(),
         };
         let root = u.define(Symbol {
             name: String::new(),

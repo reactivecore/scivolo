@@ -17,6 +17,17 @@ fn printed(name: &str, lib: &[(&str, &str)], call: &str) -> Option<String> {
 
 /// `printed` with the definitions `defs` beside `object Use`.
 fn printed_beside(name: &str, lib: &[(&str, &str)], defs: &str, call: &str) -> Option<String> {
+    printed_with(name, (lib, &[]), defs, call)
+}
+
+/// `printed_beside` with the files `files.1`, named and written as given, compiled with `Use`
+/// against library `files.0`.
+fn printed_with(
+    name: &str,
+    files: (&[(&str, &str)], &[(&str, &str)]),
+    defs: &str,
+    call: &str,
+) -> Option<String> {
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: not run");
         return None;
@@ -25,31 +36,68 @@ fn printed_beside(name: &str, lib: &[(&str, &str)], defs: &str, call: &str) -> O
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("a directory");
     let code = format!("{defs}object Use {{ def main(args: Array[String]): Unit = println({call}) }}\n");
-    let mut sources: Vec<PathBuf> = Vec::new();
-    for (file, text) in lib.iter().copied().chain([("Use.scala", code.as_str())]) {
-        let path = dir.join(file);
-        std::fs::write(&path, text).expect("writing a source");
-        sources.push(path);
-    }
-    let (use_file, lib_files) = sources.split_last().expect("Use.scala");
+    let lib_files = written(&dir.join("src-lib"), files.0);
+    let uses = [files.1, &[("Use.scala", code.as_str())]].concat();
+    let use_files = written(&dir.join("src"), &uses);
     let (lib_out, out) = (dir.join("lib"), dir.join("out"));
-    compile(&[], &lib_out, lib_files);
-    compile(&["--cp".as_ref(), lib_out.as_os_str()], &out, std::slice::from_ref(use_file));
-
-    let library = root().join("ref/libs/scala-library-3.9.0.jar");
-    let classpath = format!("{}:{}:{}", out.display(), lib_out.display(), library.display());
-    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Use"]).output().expect("java");
-    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let compiled = compile(&[], &lib_out, &lib_files);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let compiled = compile(&["--cp".as_ref(), lib_out.as_os_str()], &out, &use_files);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let printed = run_use(&[&out, &lib_out]);
     let _ = std::fs::remove_dir_all(&dir);
-    Some(String::from_utf8_lossy(&run.stdout).into_owned())
+    Some(printed)
 }
 
-/// Runs scivolo-jvm with options `args` on `files` into `out` and checks that it succeeds.
-fn compile(args: &[&std::ffi::OsStr], out: &Path, files: &[PathBuf]) {
+/// Compiles `files`, named and written as given, and `object Use`, which prints `call`, in one
+/// run into tmp/jvm-test/`name`, the files calling macros of the others after them, and gives
+/// what `Use` prints, or the compile's errors if it fails; `None` without java.
+fn printed_in_one_run(name: &str, files: &[(&str, &str)], call: &str) -> Option<Result<String, String>> {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: not run");
+        return None;
+    }
+    let dir = root().join("tmp/jvm-test").join(format!("{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let code = format!("object Use {{ def main(args: Array[String]): Unit = println({call}) }}\n");
+    let sources = written(&dir.join("src"), &[files, &[("Use.scala", code.as_str())]].concat());
+    let out = dir.join("out");
+    let compiled = compile(&[], &out, &sources);
+    let printed = match compiled.status.success() {
+        true => Ok(run_use(&[&out])),
+        false => Err(String::from_utf8_lossy(&compiled.stderr).into_owned()),
+    };
+    let _ = std::fs::remove_dir_all(&dir);
+    Some(printed)
+}
+
+/// Writes `files`, named and written as given, into `dir` and gives their paths.
+fn written(dir: &Path, files: &[(&str, &str)]) -> Vec<PathBuf> {
+    std::fs::create_dir_all(dir).expect("a directory");
+    let write = |(file, text): &(&str, &str)| {
+        let path = dir.join(file);
+        std::fs::write(&path, text).expect("writing a source");
+        path
+    };
+    files.iter().map(write).collect()
+}
+
+/// Runs `Use` on the class path of `dirs` and the Scala library and gives what it prints.
+fn run_use(dirs: &[&Path]) -> String {
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let mut classpath: Vec<String> = dirs.iter().map(|d| d.display().to_string()).collect();
+    classpath.push(library.display().to_string());
+    let classpath = classpath.join(":");
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Use"]).output().expect("java");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    String::from_utf8_lossy(&run.stdout).into_owned()
+}
+
+/// Runs scivolo-jvm with options `args` on `files` into `out`.
+fn compile(args: &[&std::ffi::OsStr], out: &Path, files: &[PathBuf]) -> std::process::Output {
     let mut run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
     run.args(args).arg("-d").arg(out).args(files);
-    let run = run.output().expect("running scivolo-jvm");
-    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    run.output().expect("running scivolo-jvm")
 }
 
 /// The type of a generic method of a class read from TASTy refers to its type parameter as a
@@ -144,6 +192,35 @@ object N:
     }
 }
 
+/// The constants of a Java enum of the run's Java sources are `StableRealizable`, as dotty's
+/// `JavaEnumValue`; those of the JDK's enums, read from class files, are not.
+#[test]
+fn java_enum_constants_of_java_sources_are_stable() {
+    let lib = "package lib
+import scala.quoted.*
+enum E:
+  case X
+object Ob
+object N:
+  inline def stable: String = ${ stableImpl }
+  def stableImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val s = TypeRepr.of[E.X.type].termSymbol.flags & TypeRepr.of[Ob.type].termSymbol.flags
+    def const(c: String, n: String) = Symbol.requiredClass(c).companionModule.declaredField(n)
+    val consts = List(
+      const(\"java.util.concurrent.TimeUnit\", \"SECONDS\"),
+      const(\"java.time.DayOfWeek\", \"MONDAY\"),
+      const(\"je.Color\", \"RED\")
+    )
+    Expr(s.show + \" \" + consts.map(_.flags.is(s)).mkString(\" \"))
+";
+    let color = "package je;\n\npublic enum Color { RED, GREEN }\n";
+    let files: (&[(&str, &str)], &[(&str, &str)]) = (&[("J.scala", lib)], &[("Color.java", color)]);
+    if let Some(out) = printed_with("macro-java-enum-stable", files, "", "lib.N.stable") {
+        assert_eq!(out, "Flags.StableRealizable false false true\n");
+    }
+}
+
 /// `Flags.show` of the values, parameters and methods a macro argument names, from source and
 /// TASTy, gives dotty's flags: `ParamAccessor` of class parameters, `StableRealizable` of objects
 /// and enum values (#1005, zio-test's `assertTrue`).
@@ -214,6 +291,170 @@ Nil []
 ";
         assert_eq!(out, dotty);
     }
+}
+
+/// Macros that show the flags of the symbols their argument names by full name, of `$isInstanceOf$`
+/// and `$asInstanceOf$` of `Any`, and of the declarations of a class but its constructor.
+const FULL_FLAGS: &str = "package lib
+import scala.quoted.*
+object M:
+  inline def flagsOf(inline x: Any): String = ${ flagsImpl('x) }
+  def flagsImpl(x: Expr[Any])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val out = collection.mutable.ListBuffer[String]()
+    new TreeTraverser {
+      override def traverseTree(t: Tree)(owner: Symbol): Unit =
+        t match
+          case _: Ident | _: Select => out += s\"${t.symbol.fullName} [${t.symbol.flags.show}]\"
+          case _ =>
+        super.traverseTree(t)(owner)
+    }.traverseTree(x.asTerm)(Symbol.spliceOwner)
+    Expr(out.mkString(\"\\n\"))
+  inline def anyFlags: String = ${ anyImpl }
+  def anyImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val ms = List(\"$isInstanceOf$\", \"$asInstanceOf$\").flatMap(defn.AnyClass.methodMember)
+    Expr(ms.map(m => s\"${m.name} [${m.flags.show}]\").mkString(\"\\n\"))
+  inline def declFlags[T]: String = ${ declImpl[T] }
+  def declImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val ds = TypeRepr.of[T].typeSymbol.declarations.filter(d => d.isTerm && !d.isClassConstructor)
+    Expr(ds.map(d => s\"${d.name} [${d.flags.show}]\").mkString(\"\\n\"))
+";
+
+/// `Flags.show` gives dotty's flags: none but `Method` of an `abstract override` method, from
+/// source and TASTy, no `Deferred` of the setter of a `var` class parameter from TASTy,
+/// `Synthetic` of `$isInstanceOf$` and `$asInstanceOf$`, and `StableRealizable` of a value that
+/// the run's trees use as a path (an import prefix, `x.type`) in any file, but not of one only
+/// the library's do (#1005).
+#[test]
+fn flags_show_of_paths_overrides_and_setters() {
+    let defs = "package lib
+trait Stack:
+  def push(x: Int): Int = x
+trait Logging extends Stack:
+  abstract override def push(x: Int): Int = super.push(x)
+object Lg extends Stack with Logging
+class K(var c: Int)
+object LibPaths:
+  val pathVal = new K(1)
+  val sing: pathVal.type = pathVal
+  val used = new K(2)
+";
+    let paths = "object Paths:
+  val pathVal = new lib.K(1)
+  val sing: pathVal.type = pathVal
+  val imported = new lib.K(2)
+  val other = new lib.K(3)
+  lazy val lz = new lib.K(4)
+  def useLz(x: lz.type): Int = 1
+";
+    let beside = "trait SrcStack:
+  def push(x: Int): Int = x
+trait SrcLogging extends SrcStack:
+  abstract override def push(x: Int): Int = super.push(x)
+object SrcLg extends SrcStack with SrcLogging
+object UsePaths:
+  val u: lib.LibPaths.used.type = lib.LibPaths.used
+";
+    let call = "{
+  import Paths.imported.c
+  lib.M.flagsOf((lib.Lg.push(1), SrcLg.push(1), lib.LibPaths.used, lib.LibPaths.pathVal, Paths.pathVal,
+    Paths.imported, Paths.other, Paths.lz)) + \"\\n\" + lib.M.anyFlags + \"\\n\" + lib.M.declFlags[lib.K]
+}";
+    let files: (&[(&str, &str)], &[(&str, &str)]) =
+        (&[("M.scala", FULL_FLAGS), ("D.scala", defs)], &[("P.scala", paths)]);
+    if let Some(out) = printed_with("macro-flags-paths", files, beside, call) {
+        let dotty = "scala.Tuple8$.apply [Flags.Method | Flags.Synthetic]
+scala.Tuple8 [Flags.Final | Flags.Lazy | Flags.Module | Flags.StableRealizable | Flags.Synthetic]
+lib.Logging.push [Flags.Method]
+lib.Lg [Flags.Final | Flags.Lazy | Flags.Module | Flags.StableRealizable]
+lib [Flags.Final | Flags.JavaDefined | Flags.Lazy | Flags.Module | Flags.Package | Flags.StableRealizable]
+SrcLogging.push [Flags.Method]
+SrcLg [Flags.Final | Flags.Lazy | Flags.Module | Flags.StableRealizable]
+lib.LibPaths$.used [Flags.StableRealizable]
+lib.LibPaths [Flags.Final | Flags.Lazy | Flags.Module | Flags.StableRealizable]
+lib [Flags.Final | Flags.JavaDefined | Flags.Lazy | Flags.Module | Flags.Package | Flags.StableRealizable]
+lib.LibPaths$.pathVal []
+lib.LibPaths [Flags.Final | Flags.Lazy | Flags.Module | Flags.StableRealizable]
+lib [Flags.Final | Flags.JavaDefined | Flags.Lazy | Flags.Module | Flags.Package | Flags.StableRealizable]
+Paths$.pathVal [Flags.StableRealizable]
+Paths [Flags.Final | Flags.Lazy | Flags.Module | Flags.StableRealizable]
+Paths$.imported [Flags.StableRealizable]
+Paths [Flags.Final | Flags.Lazy | Flags.Module | Flags.StableRealizable]
+Paths$.other []
+Paths [Flags.Final | Flags.Lazy | Flags.Module | Flags.StableRealizable]
+Paths$.lz [Flags.Lazy | Flags.StableRealizable]
+Paths [Flags.Final | Flags.Lazy | Flags.Module | Flags.StableRealizable]
+$isInstanceOf$ [Flags.Artifact | Flags.Final | Flags.Method | Flags.Synthetic]
+$asInstanceOf$ [Flags.Artifact | Flags.Final | Flags.Method | Flags.StableRealizable | Flags.Synthetic]
+c [Flags.Mutable | Flags.ParamAccessor]
+c_= [Flags.FieldAccessor | Flags.Method | Flags.Mutable | Flags.ParamAccessor]
+";
+        assert_eq!(out, dotty);
+    }
+}
+
+/// Called from a file suspended for the macros of its run, `Flags.show` gives an object in an
+/// object of an earlier run's file `JavaStatic`, as dotty's back end flags it in that run, and is
+/// refused for a value whose use as a path only the earlier run saw, whose `StableRealizable`
+/// dotty shows (`Paths$.pathVal [Flags.StableRealizable]`).
+#[test]
+fn flags_show_of_definitions_of_an_earlier_run() {
+    let defs = "class K(var c: Int)
+object Paths:
+  val pathVal = new K(1)
+  val sing: pathVal.type = pathVal
+object Col:
+  object Rgb
+given Ordering[K] with
+  def compare(a: K, b: K) = 0
+";
+    let files = [("M.scala", FULL_FLAGS), ("D.scala", defs)];
+    let call = "lib.M.flagsOf((Col.Rgb, summon[Ordering[K]]))";
+    if let Some(out) = printed_in_one_run("macro-flags-earlier-run", &files, call) {
+        let dotty = "scala.Tuple2$.apply [Flags.Method | Flags.Synthetic]
+scala.Tuple2 [Flags.Final | Flags.Lazy | Flags.Module | Flags.StableRealizable | Flags.Synthetic]
+Col$.Rgb [Flags.Final | Flags.JavaStatic | Flags.Lazy | Flags.Module | Flags.StableRealizable]
+Col [Flags.Final | Flags.Lazy | Flags.Module | Flags.StableRealizable]
+D$package$.given_Ordering_K [Flags.Final | Flags.Given | Flags.JavaStatic | Flags.Lazy | Flags.Module | Flags.StableRealizable]
+";
+        assert_eq!(out, Ok(dotty.to_owned()));
+    }
+    let refused = printed_in_one_run("macro-flags-earlier-path", &files, "lib.M.flagsOf(Paths.pathVal)");
+    if let Some(out) = refused {
+        let err = out.expect_err("Flags.show of Paths.pathVal refused");
+        assert!(err.contains("Flags.show of a symbol whose flags the frontend does not know"), "{err}");
+    }
+}
+
+/// `Flags.show` of a value that a method body of another file uses as a path gives its
+/// `StableRealizable` in one process, as dotty does, and is refused where that file is another
+/// process's (`--processes 2`), whose bodies go untyped.
+#[test]
+fn flags_show_of_paths_in_bodies_of_other_file_groups() {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: not run");
+        return;
+    }
+    let dir = root().join("tmp/jvm-test").join(format!("macro-flags-groups-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let lib = written(&dir.join("src-lib"), &[("M.scala", FULL_FLAGS)]);
+    let compiled = compile(&[], &dir.join("lib"), &lib);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let paths = "object Paths:\n  val pathVal = new Object\n  def g: Object =\n    val s: pathVal.type = pathVal\n    s\n";
+    let call = "object Use { def main(args: Array[String]): Unit = println(lib.M.flagsOf(Paths.pathVal)) }\n";
+    let sources = written(&dir.join("src"), &[("P.scala", paths), ("Use.scala", call)]);
+    let cp = dir.join("lib");
+    let compiled = compile(&["--cp".as_ref(), cp.as_os_str()], &dir.join("out"), &sources);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let printed = run_use(&[&dir.join("out"), &cp]);
+    assert_eq!(printed, "Paths$.pathVal [Flags.StableRealizable]\n");
+    let args = ["--cp".as_ref(), cp.as_os_str(), "--processes".as_ref(), "2".as_ref()];
+    let compiled = compile(&args, &dir.join("out-2"), &sources);
+    let err = String::from_utf8_lossy(&compiled.stderr);
+    assert!(!compiled.status.success() && err.contains("flags the frontend does not know"), "{err}");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A type argument inferred from the result of a dependent given of a library, `Not[v.Res]`

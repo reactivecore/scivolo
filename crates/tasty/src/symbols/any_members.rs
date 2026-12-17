@@ -7,7 +7,7 @@
 use super::builtin::synthetic;
 use super::defn::{PrimitiveClass, UNIT_NAME};
 use super::{Kind, SymbolId, Universe};
-use crate::tags::{ARTIFACT, FINAL, INFIX, PROTECTED, STABLE};
+use crate::tags::{ARTIFACT, FINAL, INFIX, PROTECTED, STABLE, SYNTHETIC};
 use crate::types::{Type, TypeId};
 use crate::{ANY, NOTHING};
 use names::nme::{self, CLONE, FINALIZE, REF_EQ, REF_NE, SYNCHRONIZED};
@@ -95,10 +95,10 @@ pub fn enter(u: &mut Universe, any: SymbolId, object: SymbolId) {
     });
     poly(u, any, nme::IS_INSTANCE_OF, any_bounds, |_, _| boolean);
     let type_test = poly(u, any, nme::IS_INSTANCE_OF_PM, any_bounds, |_, _| boolean);
-    u.set_flags(type_test, u.symbol(type_test).flags.with(ARTIFACT));
+    u.set_flags(type_test, u.symbol(type_test).flags.with(SYNTHETIC).with(ARTIFACT));
     poly(u, any, nme::AS_INSTANCE_OF, any_bounds, |u, x0| u.types.intern(*x0));
     let type_cast = poly(u, any, nme::AS_INSTANCE_OF_PM, any_bounds, |u, x0| u.types.intern(*x0));
-    u.set_flags(type_cast, u.symbol(type_cast).flags.with(ARTIFACT).with(STABLE));
+    u.set_flags(type_cast, u.symbol(type_cast).flags.with(SYNTHETIC).with(ARTIFACT).with(STABLE));
     let hidden: Vec<SymbolId> = (u.symbol(object).decls.iter().copied())
         .filter(|&d| HIDDEN.contains(&u.symbol(d).name.as_str()))
         .collect();

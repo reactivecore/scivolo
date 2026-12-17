@@ -130,6 +130,8 @@ impl Typer<'_> {
             self.check_stable_prefix(typed, super::type_prefix::IMPORT_PREFIX, ctx);
         } else if checked && !self.is_idempotent_expr(typed) && !matches!(self.u.ty(tpe), Type::Error) {
             self.error(expr, "import prefix is not a pure expression");
+        } else if checked {
+            self.check_realizable_path(typed);
         }
         let qual = self.import_qual(typed);
         self.check_language_path(expr, qual);

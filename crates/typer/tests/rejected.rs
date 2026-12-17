@@ -3967,6 +3967,8 @@ fn conflicting_parents() {
 fn illegal_paths_and_sam_types() {
     let paths = "class C { type T }\nclass Test {\n  type D <: C\n  lazy val a: C = ???\n  final lazy val b: C = ???\n  \
                  val c: D = ???\n  final lazy val d: D = ???\n";
+    let lazy_path =
+        "class A:\n  lazy val a: B = new B\n  final lazy val b: B = new B\nclass B:\n  val x = 1\n";
     let rejected = [
         (format!("{paths}  val x1: a.T = ???\n}}\n"), "refers to nonfinal lazy value a"),
         (format!("{paths}  val x4: d.T = ???\n}}\n"), "is not a concrete type"),
@@ -3984,9 +3986,12 @@ fn illegal_paths_and_sam_types() {
             "is not a legal SAM type",
         ),
         ("val hello: String = \"hello\"\nval s: String = new hello.type()\n".to_owned(), "is not a class type"),
+        (format!("{lazy_path}object T:\n  def f(o: A) =\n    import o.a.x\n    x\n"), "refers to nonfinal lazy value a"),
+        (format!("{lazy_path}class C(o: A):\n  export o.a.x\n"), "refers to nonfinal lazy value a"),
     ];
     let accepted = [
         format!("{paths}  val x2: b.T = ???\n  val x3: c.T = ???\n}}\n"),
+        format!("{lazy_path}object T:\n  def f(o: A) =\n    import o.b.x\n    x\n"),
         "trait SAM {\n  type T >: Int\n  def apply(x: Int): Int\n}\nobject O {\n  val fn: SAM { type T = Any } = (i: Int) => i\n}\n"
             .to_owned(),
         "object E extends Enumeration { val A = Value }\ntrait Foo { type StV = E.Value }\n".to_owned(),
