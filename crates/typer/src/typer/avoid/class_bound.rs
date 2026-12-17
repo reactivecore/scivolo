@@ -18,7 +18,7 @@ impl Avoid<'_> {
     /// with bounds neither within the other's.
     pub fn class_bound(self, t: &mut Typer, c: SymbolId) -> Option<TypeId> {
         let parents = t.u.parents(c);
-        let parent = parents.into_iter().fold(tasty::ANY, |acc, p| t.u.glb(acc, p));
+        let parent = parents.into_iter().reduce(|acc, p| t.u.and_type(acc, p)).unwrap_or(tasty::ANY);
         let selectable =
             t.resolve_full_name(crate::defn::SELECTABLE, true).is_some_and(|s| t.u.derives_from(c, s));
         let decls = t.u.symbol(c).decls.clone();

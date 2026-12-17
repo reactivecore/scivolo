@@ -3,6 +3,7 @@ import scala.reflect.Selectable.reflectiveSelectable
 trait Box[+A] { def get: A }
 trait Node[N <: Node[N]] { def next: N; def depth: Int }
 trait HasV { def v: Any }
+class Dyn extends Selectable { def selectDynamic(n: String): Any = "dyn-" + n }
 
 object Test {
   def id[T](t: T): T = t
@@ -27,5 +28,13 @@ object Test {
       new A
     }
     println(a.b.v + a.w.v)
+    val d = id {
+      class B extends HasV { def v: Int = 7 }
+      class A extends Dyn { def b: B = new B }
+      new A
+    }
+    println(d.b)
+    val e: Dyn { def b: Object & HasV } = (new Dyn).asInstanceOf[Dyn { def b: Object & HasV }]
+    println(id(e).b)
   }
 }
