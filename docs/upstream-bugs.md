@@ -53,7 +53,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 85 | Scala Native | not reported |
 | 86 | Scala Native | not reported |
 | 87 | Scala Native | not reported |
-| 88 | dotty | not reported |
+| 90 | dotty | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2345,14 +2345,16 @@ the release binaries, run from the repository root:
     - **Expected**: `42`, as our executables print; without the binding, a C file calling
       `scivolo_twice` links with Scala Native.
     - **Observed**: the link fails with an undefined `_scivolo_twice` (macOS arm64).
-88. **A match type over a local value is approximated by its bound also where its values are
+90. **A match type over a local value is approximated by its bound also where its values are
     taken** (dotty 3.9.0 `ApproximatingTypeMap.derivedMatchType` in `Types.scala`).
     - When a block's type is avoided, a match type whose scrutinee mentions a local value becomes
-      the range `bound.bounds.lo .. bound.bounds.hi`, `Any .. Any` for the bound `Any`. A match
-      type is only known to be below its bound, so at a contravariant position, as a function's
-      parameter, dotty's `Any` lets any value in. Ours takes the range `Nothing .. bound`, so the
-      parameter becomes `Nothing` (case 3, #1039, `tests/jvm/matchavoid`,
-      `block_types_take_nothing_for_match_types_over_local_values`).
+      the range `bound.bounds.lo .. bound.bounds.hi`, for a bound `B` the type `B`. A match type
+      is only known to be below its bound, so at a contravariant position, as a function's
+      parameter, dotty's `B` (here `List[Int] | String`) lets any `B` in. Ours avoids it by the
+      range `Nothing .. B`, so the parameter becomes `Nothing`; an inferred member type, and its
+      generic signature, differ there (case 3, #1039, `tests/jvm/matchavoid`,
+      `block_types_take_nothing_for_match_types_over_local_values`). The other approximating
+      maps keep dotty's range.
     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 bug.scala`
 
       ```scala

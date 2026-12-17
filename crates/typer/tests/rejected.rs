@@ -6452,7 +6452,7 @@ fn inline_matches_on_opaque_types_with_type_variables_do_not_reduce() {
 }
 
 /// A block whose function type takes a match type over a local value takes `Nothing` (#1039; dotty
-/// takes the bound `Any`, upstream bug 88), so a call with a `String` is a mismatch.
+/// takes the bound `List[Int] | String`, upstream bug 90), so a call with a `String` is a mismatch.
 #[test]
 fn block_types_take_nothing_for_match_types_over_local_values() {
     let program = |call: &str| {
@@ -6464,6 +6464,22 @@ fn block_types_take_nothing_for_match_types_over_local_values() {
         )
     };
     check(&[(&program("g(\"s\")"), "Required: Nothing")], &[&program("val h: Nothing => Unit = g")]);
+}
+
+/// The inferred type of a call whose result type takes a match type over an unstable argument
+/// takes the bound, as dotty's, and the call does not conform to it (scala-cli 3.9.0: E007
+/// `Required: List[Int] | String => Unit`); only the avoidance of a block takes `Nothing` (#1039).
+#[test]
+fn skolem_results_take_the_bound_for_match_types_over_unstable_arguments() {
+    let program = |result: &str| {
+        format!(
+            "trait T {{\n  type X\n  def f: (X match {{ case Int => List[Int]; case _ => String }}) => Unit\n}}\n\
+             object Test {{\n  \
+             def mk(y: T): (y.X match {{ case Int => List[Int]; case _ => String }}) => Unit = y.f\n  \
+             def t: T = ???\n  def g{result} = mk(t)\n}}\n"
+        )
+    };
+    check(&[(&program(""), "Required: List[Int] | String => Unit")], &[&program(": Nothing => Unit")]);
 }
 
 /// A transparent inline given whose inline match calls `summonInline` in a case fails to reduce
