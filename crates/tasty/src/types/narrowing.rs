@@ -45,7 +45,7 @@ impl Universe {
             }
             (Type::ByName(r), Type::ByName(s)) => (self.is_subtype(r, s), refined),
             (Type::Method { result, .. }, _) if self.nullary_of_value(refined, info) => {
-                return self.nullary_conforms(result, info).then_some(refined);
+                return self.nullary_conforms(result, m, info).then_some(refined);
             }
             (Type::Method { .. } | Type::Poly { .. }, _) => return None,
             (_, Type::Method { .. } | Type::Poly { .. } | Type::ByName(_)) => return None,
@@ -107,12 +107,14 @@ impl Universe {
         self.params_of(params).is_empty() && !methodic(self, result) && !methodic(self, info)
     }
 
-    /// Whether `(): result` conforms to member info `info`, no method, as dotty's `()T <: => T`
-    /// and `()T <: Any` decide: then the refinement gives the member its type, else the member
-    /// keeps its own (dotty's `goRefined` with `rinfo <:< joint.info`).
-    fn nullary_conforms(&mut self, result: TypeId, info: TypeId) -> bool {
+    /// Whether `(): result` conforms to info `info` of member `m`, no method, as dotty's
+    /// `()T <: => T` of a `def` without parameter lists and `()T <: Any` of a `val` decide: then
+    /// the refinement gives the member its type, else the member keeps its own (dotty's
+    /// `goRefined` with `rinfo <:< joint.info`).
+    fn nullary_conforms(&mut self, result: TypeId, m: SymbolId, info: TypeId) -> bool {
         match *self.ty(info) {
             Type::ByName(t) => self.is_subtype(result, t),
+            _ if self.symbol(m).kind == crate::Kind::Def => self.is_subtype(result, info),
             _ => {
                 let info = self.dealias(info);
                 self.is_any(info)
