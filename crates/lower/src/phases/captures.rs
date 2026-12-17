@@ -61,6 +61,10 @@ pub fn dependencies(
                 if let Some(i) = enclosure {
                     for &s in values {
                         let in_ctor = ctor_params(l, &functions[i], class, &[s]);
+                        let field = Captured { holder: class, value: s };
+                        if in_ctor.is_none() && l.lifted.captured_fields.contains_key(&field) {
+                            continue;
+                        }
                         let s = in_ctor.and_then(|p| p.first().copied()).unwrap_or(s);
                         mark_free(l, functions, s, i);
                     }

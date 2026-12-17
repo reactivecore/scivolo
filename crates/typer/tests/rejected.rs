@@ -3484,19 +3484,16 @@ fn implicit_arguments_no_implicit_supplies_are_e172_errors() {
             ),
             (
                 "import scala.util.NotGiven\nimport scala.deriving.Mirror\ncase class P(a: Int)\n\
-                 object N { val n = summon[NotGiven[Mirror.Of[P]]] }\n",
-                "unsupported NotGiven of a context function or Mirror",
-            ),
-            (
-                "import scala.util.NotGiven\nimport scala.deriving.Mirror\ncase class P(a: Int)\n\
                  trait Show[T]\nobject Show {\n\
                  given no: [T] => NotGiven[Mirror.Of[T]] => Show[T] = new Show[T] {}\n\
                  given yes: [T] => (m: Mirror.Of[T]) => Show[T] = new Show[T] {}\n}\n\
                  object N { val n = summon[Show[P]] }\n",
-                "unsupported NotGiven of a context function or Mirror",
+                "Ambiguous given instances: both given instance no in object Show and given instance yes",
             ),
         ],
         &[
+            "import scala.util.NotGiven\nimport scala.deriving.Mirror\ncase class P(a: Int)\n\
+             object N { val n = summon[NotGiven[Mirror.Of[P]]] }\n",
             "object A {\n  given Int = 1\n  def f(using i: Int) = i\n  val y = f\n}\n",
             "object A { val e = summon[1 =:= 1] }\n",
             "trait F[A, B]\nobject Ok {\n  given Int = 1\n  given Unit = ()\n  \

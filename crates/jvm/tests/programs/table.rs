@@ -956,4 +956,14 @@ pub const PROGRAMS: &[Program] = &[
         "unitvalueclassfields",
         "fields of a generic value class of `Unit` hold no value and read `BoxedUnit.UNIT`",
     ),
+    program(
+        "notgivenmirrors",
+        "notgivenmirrors",
+        "the `NotGiven` of a refined `Mirror` is given, as no mirror is synthesized for it (#1011)",
+    ),
+    program(
+        "lazyclassvalues",
+        "lazyclassvalues",
+        "a class in a local lazy value of a lazy value's class reads a value of the class's field (#1011)",
+    ),
 ];

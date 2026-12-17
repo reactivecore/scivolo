@@ -158,3 +158,10 @@ fn givens_of_opaque_types_are_no_import_suggestions_for_a_mismatch() {
 fn overrides_match_members_of_self_types_and_higher_kinded_bounds_read_from_tasty() {
     runs_against_tasty("selftypeoverrides", "Selftypeoverrides");
 }
+
+/// #1011: a member selected on a union read from TASTy, `(Readers.this | Pickle[?])#Reader`, is
+/// that of the union's join.
+#[test]
+fn members_of_unions_read_from_tasty_are_those_of_their_join() {
+    runs_against_tasty("unionprefixes", "unionprefixes");
+}
