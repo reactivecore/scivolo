@@ -291,6 +291,16 @@ fn a_sum_mirror_of_a_java_enum_type_checks() {
     runs_as_checked("enummirror", "enummirror", "enummirror.check");
 }
 
+/// The sum mirror of an enum of a Java source is dotty's erasure error: its companion is no value.
+#[test]
+fn a_sum_mirror_of_a_java_source_enum_is_not_a_value() {
+    let Some((mut scivolo, _)) = scivolo("enummirrorsummon") else { return };
+    let refused = output(&mut scivolo);
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    let error = "enummirrorsummon.scala:6:39: Java defined class Color is not a value";
+    assert!(!refused.status.success() && stderr.contains(error), "{stderr}");
+}
+
 #[test]
 fn a_receiver_parameter_is_refused_by_name() {
     let Some((mut scivolo, _)) = scivolo("refused") else { return };

@@ -67,7 +67,7 @@ pub fn why_not_product(t: &mut Typer<'_>, c: SymbolId, owner: SymbolId) -> Why {
 /// `SyntheticMembers` does with `isGenericSum(NoType)`.
 pub fn why_not_sum(t: &mut Typer<'_>, s: SymbolId, site: MirrorSite) -> Result<Why, Refusal> {
     let flags = t.u.symbol(s).flags;
-    if !flags.has(SEALED) || t.is_unsealed_java_enum(s) {
+    if !flags.has(SEALED) || t.is_unsealed_java_enum(s)? {
         let kind = if t.u.is_trait(s) { "trait" } else { "class" };
         return Ok(Why::Not(format!("it is not a sealed {kind}")));
     }

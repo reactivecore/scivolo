@@ -27,6 +27,7 @@ impl MirrorSynthesis {
             return Ok(None);
         }
         t.mirrors.push(crate::sbt::MirrorUse { owner: self.ctx.owner, at: self.at, class: cls, sum: true });
+        t.check_java_source_sum_mirror(cls, self.at);
 
         let owner = t.u.symbol(cls).owner;
         let path = pre.filter(|&p| !is_plain_prefix(t.u, p) || is_inheriting_module(t.u, p, owner));

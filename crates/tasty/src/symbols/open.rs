@@ -80,6 +80,7 @@ impl Universe {
             completing_parents: Vec::new(),
             source_children: Default::default(),
             children_queried: Default::default(),
+            typed_units: 0,
             stable_paths: Default::default(),
         };
         let root = u.define(Symbol {
