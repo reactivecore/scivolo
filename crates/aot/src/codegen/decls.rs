@@ -2,9 +2,11 @@
 //! declared on first use.
 
 use super::RttiLayout;
+use super::c_names;
 use super::linktime::Linktime;
 use crate::R;
 use crate::classes::ClassId;
+use crate::exports;
 use crate::reach::Reach;
 use cranelift_codegen::ir::{AbiParam, Signature, types};
 use cranelift_codegen::isa::CallConv;
@@ -12,6 +14,9 @@ use cranelift_module::{DataId, FuncId, Linkage, Module};
 use cranelift_object::ObjectModule;
 use nir::{DefnKind, GlobalId, Pool};
 use rustc_hash::{FxHashMap, FxHashSet};
+
+/// The C names of exported functions the C runtime defines itself; these keep their mangled names.
+const C_DEFINED: [&str; 1] = [super::modules::AWAIT];
 
 /// The C name of extern member `g`; an `llvm.` intrinsic's is its C implementation's.
 pub fn extern_name(pool: &Pool, g: GlobalId) -> Option<String> {
@@ -93,7 +98,8 @@ impl Decls {
     }
 
     /// Function `g`, reached for compilation, or the C function of extern `g`, or the stub of an
-    /// unsupported continuation function.
+    /// unsupported continuation function. An exported function is defined under its C name;
+    /// C names that clash are refused (`c_names`).
     pub fn func(&mut self, module: &mut ObjectModule, reach: &mut Reach, g: GlobalId) -> R<FuncId> {
         if let Some(&id) = self.funcs.get(&g) {
             return Ok(id);
@@ -108,7 +114,10 @@ impl Decls {
             let sig = self.signature(&reach.world.pool, *ty)?;
             let id = match super::stubs::is_unsupported_continuation(&name, self.continuations) {
                 true => self.unsupported(module, &name, sig, "continuations")?,
-                false => module.declare_function(&name, Linkage::Import, &sig).map_err(|e| e.to_string())?,
+                false => {
+                    c_names::check_binding(module, reach, &self.funcs, g, &name, &sig)?;
+                    module.declare_function(&name, Linkage::Import, &sig).map_err(|e| e.to_string())?
+                }
             };
             self.funcs.insert(g, id);
             return Ok(id);
@@ -117,8 +126,15 @@ impl Decls {
         let defn = reach.world.defn(g).map_err(|e| e.to_string())?;
         let DefnKind::Define { ty, .. } = defn.kind else { unreachable!("reached a non-function") };
         let sig = self.signature(&reach.world.pool, ty)?;
-        let name = format!("_S{}", reach.world.pool.mangle(g));
-        let id = module.declare_function(&name, Linkage::Local, &sig).map_err(|e| e.to_string())?;
+        let exported = exports::c_name(&reach.world.pool, &defn).filter(|n| !C_DEFINED.contains(&n.as_str()));
+        let (name, linkage) = match exported {
+            Some(name) => {
+                c_names::check_export(module, reach, &self.funcs, g, &name, &sig)?;
+                (name, Linkage::Export)
+            }
+            None => (format!("_S{}", reach.world.pool.mangle(g)), Linkage::Local),
+        };
+        let id = module.declare_function(&name, linkage, &sig).map_err(|e| e.to_string())?;
         self.funcs.insert(g, id);
         Ok(id)
     }

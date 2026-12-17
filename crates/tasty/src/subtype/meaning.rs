@@ -53,6 +53,14 @@ pub fn refined_meaning(u: &mut Universe, prefix: TypeId, name: NameId) -> Option
     }
 }
 
+/// Intersects bounds `x` and `y` without comparing (`safe_bounds_and`).
+fn safe_meet(u: &mut Universe, (lo1, hi1): (TypeId, TypeId), (lo2, hi2): (TypeId, TypeId)) -> Meaning {
+    let (x, y) = (u.intern_type(Type::Bounds(lo1, hi1)), u.intern_type(Type::Bounds(lo2, hi2)));
+    let met = u.safe_bounds_and(x, y);
+    let (lo, hi) = u.bounds(met).unwrap_or((NOTHING, ANY));
+    Meaning::Abstract(lo, hi)
+}
+
 /// What class type parameter `p` stands for through value `prefix`: the argument its type's base
 /// type gives it, a wildcard the alias it gives a variant `p` or else its bounds, intersected
 /// with those of `p` as seen from `prefix` unless dotty would alias them, as `<: Ord[Ord[?]#T]`
@@ -117,12 +125,13 @@ fn type_meaning(u: &mut Universe, s: SymbolId, prefix: Option<TypeId>) -> Meanin
     }
     if let Some(refined) = prefix.filter(|_| member).and_then(|p| refined_meaning(u, p, name)) {
         let info = u.info(s);
-        return match (refined, *u.ty(info)) {
-            (Meaning::Abstract(lo, hi), Type::Bounds(lo2, hi2)) => {
+        return match (refined, *u.ty(info), prefix) {
+            (Meaning::Abstract(lo, hi), Type::Bounds(lo2, hi2), Some(p)) => {
                 let (lo2, hi2) = (seen(u, lo2), seen(u, hi2));
-                Meaning::Abstract(u.lub(lo, lo2), u.glb(hi, hi2))
+                let meet = |u: &mut Universe| Meaning::Abstract(u.lub(lo2, lo), u.glb(hi2, hi));
+                u.meet_unless_cyclic(p, s, meet, |u| safe_meet(u, (lo2, hi2), (lo, hi)))
             }
-            (refined, _) => refined,
+            (refined, ..) => refined,
         };
     }
     if let Some(arg) = prefix.filter(|_| !member).and_then(|p| class_param_arg(u, s, p)) {

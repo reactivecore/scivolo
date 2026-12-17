@@ -74,6 +74,24 @@ impl Universe {
         self.is_module_class(s) && is_package_object_name(&self.symbol(s).name)
     }
 
+    /// Whether `obj` is a package object (class or value) of package `pkg`.
+    pub fn is_package_object_of(&self, obj: SymbolId, pkg: SymbolId) -> bool {
+        let name = &self.symbol(obj).name;
+        self.symbol(pkg).kind == Kind::Package
+            && self.symbol(obj).owner == Some(pkg)
+            && (is_package_object_name(name) || is_package_object_name(&crate::module_class_name(name)))
+    }
+
+    /// Whether member `m` of a package object is one its package has: not private, and not one
+    /// of `Any`, `Matchable`, `Object` or `AnyVal` (dotty's `computeMembersNamed` of a package,
+    /// its `topClasses`).
+    pub fn is_package_object_member(&self, m: SymbolId) -> bool {
+        let defn = self.defn();
+        let top = [Some(defn.any), Some(defn.matchable), Some(defn.object), defn.any_val];
+        let s = self.symbol(m);
+        !s.is_private() && !top.contains(&s.owner)
+    }
+
     /// Gives the owner of `s`, the class if `s` is defined in the statements of one, whose local
     /// dummy owns it.
     pub fn owner_past_dummy(&self, s: SymbolId) -> Option<SymbolId> {

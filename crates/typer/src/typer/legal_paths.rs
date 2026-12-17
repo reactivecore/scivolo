@@ -7,7 +7,7 @@
 use super::Typer;
 use crate::tpd::{self, TNodeId, Tpd, Tree as T, Walk};
 use std::ops::ControlFlow;
-use tasty::tags::{FINAL, LAZY, OBJECT, PRIVATE};
+use tasty::tags::{FINAL, LAZY, MUTABLE, OBJECT, PRIVATE};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// What a path or a SAM type is checked as.
@@ -52,8 +52,20 @@ impl Typer<'_> {
         }
     }
 
+    /// Reports stable import or export path `path` if it is not realizable, as `import a.x` of a
+    /// lazy value `a` that is not final (dotty's `checkLegalImportOrExportPath` after
+    /// `checkStable`).
+    pub fn check_realizable_path(&mut self, path: TNodeId) {
+        let Some(tpe) = self.tpd.get(path).tpe else { return };
+        if let Some(why) = self.path_problem(tpe) {
+            let msg = format!("{} is not a legal path\nsince it{why}", self.u.show_user(tpe));
+            self.error_at(self.tpd.span(path), msg);
+        }
+    }
+
     /// Why `tpe`, the prefix of a type, is not realizable, `None` if it is or this check cannot
-    /// tell (dotty's `realizability`).
+    /// tell; records the values on the path as used as paths (dotty's `realizability`, which
+    /// flags them `StableRealizable`).
     fn path_problem(&mut self, tpe: TypeId) -> Option<String> {
         let mut t = tpe;
         loop {
@@ -73,6 +85,7 @@ impl Typer<'_> {
             if flags.has(LAZY) && !flags.has(OBJECT) {
                 let info = self.u.info(s);
                 if self.u.is_singleton(info) && self.path_problem(info).is_none() {
+                    self.u.note_stable_path(s);
                     return None;
                 }
                 if !self.is_effectively_final(s) {
@@ -86,6 +99,9 @@ impl Typer<'_> {
                     let shown = self.u.show_user(t);
                     return Some(format!("s underlying type {shown}{why}"));
                 }
+                self.u.note_stable_path(s);
+            } else if matches!(kind, Kind::Val | Kind::Param) && !flags.has(MUTABLE) {
+                self.u.note_stable_path(s);
             } else if !matches!(kind, Kind::Val | Kind::Param) && !self.u.is_module(s) {
                 return None;
             }

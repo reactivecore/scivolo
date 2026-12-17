@@ -6,7 +6,7 @@ use super::Cmp;
 use super::meaning::{meaning, refined_meaning};
 use crate::tags::OBJECT;
 use crate::types::{Type, TypeId};
-use crate::{Kind, NOTHING, SymbolId, Universe, is_package_object_name, module_class_name};
+use crate::{Kind, NOTHING, SymbolId, Universe};
 
 /// What a named type stands for.
 #[derive(Clone, PartialEq, Debug)]
@@ -41,13 +41,16 @@ impl Named {
 impl Cmp<'_> {
     /// What `t` names, if it is a named type.
     pub fn named(&mut self, t: TypeId) -> Option<Named> {
-        let u = &mut *self.u;
-        let (prefix, name) = match *u.ty(t) {
+        let (prefix, name) = match *self.u.ty(t) {
             Type::TypeRef(p, n) | Type::TermRef(p, n) => (p, n),
-            Type::Sym(p, s) => return Some(Named { sym: Some(s), prefix: p, meaning: meaning(u, s, p) }),
+            Type::Sym(p, s) => {
+                return Some(Named { sym: Some(s), prefix: p, meaning: meaning(self.u, s, p) });
+            }
             _ => return None,
         };
-        Some(match u.resolve_ref(t) {
+        let resolved = self.u.resolve_ref(t).or_else(|| self.var_member(t));
+        let u = &mut *self.u;
+        Some(match resolved {
             Some(s) => Named { sym: Some(s), prefix: Some(prefix), meaning: meaning(u, s, Some(prefix)) },
             None => {
                 let typeref = u.type_ref(t).is_some();
@@ -170,11 +173,11 @@ impl Cmp<'_> {
             return true;
         }
         let static_paths = self.is_static_path(p1) && self.is_static_path(p2);
-        if static_paths && let (Some(s1), Some(s2)) = (self.path_symbol(p1), self.path_symbol(p2)) {
-            let u = &mut *self.u;
-            if s1 == s2 || package_object_of(u, s1, s2) || package_object_of(u, s2, s1) {
-                return true;
-            }
+        if static_paths
+            && let (Some(s1), Some(s2)) = (self.path_symbol(p1), self.path_symbol(p2))
+            && (s1 == s2 || self.u.is_package_object_of(s1, s2) || self.u.is_package_object_of(s2, s1))
+        {
+            return true;
         }
         self.recur_fresh(p1, p2)
     }
@@ -193,12 +196,4 @@ impl Cmp<'_> {
         };
         self_derives(c1, c2) && self_derives(c2, c1)
     }
-}
-
-/// Whether `obj` is a package object (class or value) of package `pkg`.
-fn package_object_of(u: &Universe, obj: SymbolId, pkg: SymbolId) -> bool {
-    let name = &u.symbol(obj).name;
-    u.symbol(pkg).kind == Kind::Package
-        && u.symbol(obj).owner == Some(pkg)
-        && (is_package_object_name(name) || is_package_object_name(&module_class_name(name)))
 }

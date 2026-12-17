@@ -13,7 +13,7 @@ use nir::{GlobalId, Pool};
 /// The module whose extern functions `HOOKS` are.
 const THREAD_MODULE: &str = "java.lang.Thread$";
 /// The C names of the extern functions that adopt and release a thread C created.
-const HOOKS: [&str; 2] = ["scalanative_externalThread_adopt", "scalanative_externalThread_release"];
+pub const HOOKS: [&str; 2] = ["scalanative_externalThread_adopt", "scalanative_externalThread_release"];
 /// The owners whose extern functions run in the scope of their caller: the collector's, the
 /// threads' and the continuations' entries.
 const RUNTIME_OWNERS: [&str; 2] = ["scala.scalanative.runtime.", "java.lang.ref.ReferenceRegistry$"];
@@ -33,8 +33,8 @@ pub fn guarded(pool: &Pool, g: GlobalId) -> bool {
     !hook && !RUNTIME_OWNERS.iter().any(|owner| top.starts_with(owner))
 }
 
-/// Reaches `HOOKS` and exports each under its C name, which `externalThreads.c` calls, as
-/// Scala Native's `Generate.depends` keeps them.
+/// Reaches `HOOKS`, defined under their C names, which `externalThreads.c` calls, as Scala
+/// Native's `Generate.depends` keeps them.
 pub fn export_hooks(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls) -> R<()> {
     HOOKS.iter().try_for_each(|name| stubs::export_extern(module, reach, decls, THREAD_MODULE, name))
 }

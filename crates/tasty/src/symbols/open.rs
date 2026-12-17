@@ -74,10 +74,13 @@ impl Universe {
             joint_members: Default::default(),
             reducing: 0,
             refining: Vec::new(),
+            meeting: Vec::new(),
+            pending_meets: 0,
             wildcard_aliasing: Vec::new(),
             completing_parents: Vec::new(),
             source_children: Default::default(),
             children_queried: Default::default(),
+            stable_paths: Default::default(),
         };
         let root = u.define(Symbol {
             name: String::new(),

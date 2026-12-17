@@ -9,9 +9,6 @@ use crate::symbols::Completion;
 use syntax::ast::Span;
 use tasty::SymbolId;
 
-/// The classes whose members a package object does not contribute (dotty's `topClasses`).
-const TOP_CLASSES: [&str; 4] = ["scala.Any", "scala.Matchable", "java.lang.Object", "scala.AnyVal"];
-
 impl Typer<'_> {
     /// The members named `name` of package `p`: its own and those of its package objects, the
     /// ones the unit defines among them completed first; of package `scala` its own types or
@@ -78,12 +75,9 @@ impl Typer<'_> {
         self.levels.outer(l).filter(|_| transparent).unwrap_or(l)
     }
 
-    /// Whether member `m` of package object `o` is one its package has: not private, and not
-    /// one of a top class.
-    fn is_package_object_member(&mut self, o: SymbolId, m: SymbolId) -> bool {
-        let owner = self.u.symbol(m).owner;
-        let top = owner.is_some_and(|c| TOP_CLASSES.contains(&self.u.full_name(c).as_str()));
-        let private = self.u.symbol(m).flags.has(tasty::tags::PRIVATE) && owner != Some(o);
-        !top && !private
+    /// Whether member `m` of package object `o` is one its package has, or a private member `o`
+    /// declares.
+    fn is_package_object_member(&self, o: SymbolId, m: SymbolId) -> bool {
+        self.u.is_package_object_member(m) || self.u.symbol(m).owner == Some(o)
     }
 }

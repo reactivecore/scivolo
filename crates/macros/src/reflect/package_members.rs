@@ -8,7 +8,6 @@ use super::package_values::Seen;
 use super::{Fallible, Refusal};
 use crate::host::Host;
 use names::nme;
-use tasty::tags::PRIVATE;
 use tasty::{Kind, SymbolId};
 
 /// The refusal of a listing of the declarations or members of a package, whose order dotty takes
@@ -153,14 +152,11 @@ impl Host {
         name: &str,
         is_type: bool,
     ) -> Option<Vec<SymbolId>> {
-        let defn = self.u.defn();
-        let top = [Some(defn.any), Some(defn.matchable), Some(defn.object), defn.any_val];
         let mut found = Vec::new();
         for o in self.u.package_objects(pkg).ok()? {
             found.extend(self.u.member_where(o, name, |u, m| {
-                let s = u.symbol(m);
-                let kind = s.kind.is_type() == is_type && !u.is_module_class(m);
-                kind && !s.flags.has(PRIVATE) && !top.contains(&s.owner)
+                let kind = u.symbol(m).kind.is_type() == is_type && !u.is_module_class(m);
+                kind && u.is_package_object_member(m)
             }));
         }
         Some(found)

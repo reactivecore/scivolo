@@ -5,7 +5,7 @@
 //! `goRefined`, and `Denotation.meet` of an intersection only one side of which refines them).
 
 use super::{Type, TypeId};
-use crate::{Kind, SymbolId, Universe};
+use crate::{ANY, Kind, SymbolId, Universe};
 
 impl Universe {
     /// The info a refinement of `prefix`'s widened type gives type member `s`; of an intersection
@@ -39,6 +39,49 @@ impl Universe {
             (Type::Alias(_), _) => refined,
             (Type::Bounds(..), Type::Bounds(..)) => self.type_bounds_and(own, refined),
             _ => own,
+        }
+    }
+
+    /// Intersects type bounds or aliases `a` and `b`: the one within the other, else the bounds
+    /// from the union of their lower to the intersection of their upper bounds (dotty's
+    /// `TypeBounds.&`), so `= A` and `<: Int` meet as `>: A <: A & Int`; `safe_bounds_and`
+    /// where `meet_unless_deep` decides.
+    pub fn type_bounds_and(&mut self, a: TypeId, b: TypeId) -> TypeId {
+        self.meet_unless_deep(|u| u.compared_bounds_and(a, b), |u| u.safe_bounds_and(a, b))
+    }
+
+    /// Intersects type bounds or aliases `a` and `b` without comparing: the bounds from
+    /// `lo1 | lo2` to `hi1 & hi2`, the upper bound one side where both are the same or a side is
+    /// `Any` (dotty's `safe_&`).
+    pub fn safe_bounds_and(&mut self, a: TypeId, b: TypeId) -> TypeId {
+        let ((lx, hx), (ly, hy)) = (self.bounds_or_alias(a), self.bounds_or_alias(b));
+        let lo = self.intern_type(Type::Or(lx, ly, true));
+        let hi = match () {
+            _ if hx == hy || hy == ANY => hx,
+            _ if hx == ANY => hy,
+            _ => self.intern_type(Type::And(hx, hy)),
+        };
+        self.intern_type(Type::Bounds(lo, hi))
+    }
+
+    fn compared_bounds_and(&mut self, a: TypeId, b: TypeId) -> TypeId {
+        let ((lx, hx), (ly, hy)) = (self.bounds_or_alias(a), self.bounds_or_alias(b));
+        if self.is_subtype(lx, ly) && self.is_subtype(hy, hx) {
+            return b;
+        }
+        if self.is_subtype(ly, lx) && self.is_subtype(hx, hy) {
+            return a;
+        }
+        let (lo, hi) = (self.lub(lx, ly), self.glb(hx, hy));
+        self.intern_type(Type::Bounds(lo, hi))
+    }
+
+    /// The lower and upper bound of bounds or alias `t`.
+    fn bounds_or_alias(&self, t: TypeId) -> (TypeId, TypeId) {
+        match *self.ty(t) {
+            Type::Bounds(lo, hi) => (lo, hi),
+            Type::Alias(x) => (x, x),
+            _ => (t, t),
         }
     }
 

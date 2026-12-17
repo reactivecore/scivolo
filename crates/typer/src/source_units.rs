@@ -12,12 +12,13 @@ use syntax::names::{FreshNames, Names};
 use tasty::Universe;
 
 /// Leaves out the bodies of the files outside `group`, `file_roots` the definitions of each file,
-/// and records those files as stubbed.
+/// and records those files as stubbed, and the paths their bodies use as unknown.
 fn stub_other_groups(typer: &mut Typer, group: FileGroup, file_roots: &[Vec<NodeId>]) {
     let members = group.members(typer.files.sources.iter().map(|(file, _)| file.text.as_str()));
     for (file, roots) in file_roots.iter().enumerate().filter(|(file, _)| !members.contains(file)) {
         crate::stubbed_bodies::stub_bodies(typer.ast, typer.names, roots);
         typer.files.stubbed.push(file);
+        typer.u.set_paths_partial();
     }
 }
 

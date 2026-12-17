@@ -50,19 +50,21 @@ impl Universe {
         }
     }
 
-    /// The member `name` of package or class `owner`, a type symbol if `ty`, else a term symbol.
+    /// The member `name` of package or class `owner`, a type symbol if `ty`, else a term symbol;
+    /// of a package whose own member of that name has the other kind, its package objects'.
     fn member_in(&mut self, owner: SymbolId, name: NameId, ty: bool) -> Option<SymbolId> {
         let wanted = move |u: &Self, s: SymbolId| u.is_type_symbol(s) == ty;
         let found = match self.symbol(owner).kind {
             Kind::Class => self.member_where(owner, name, wanted),
             _ => self.decl(owner, name).ok()?,
         };
-        found.into_iter().find(|&s| wanted(self, s))
+        found.into_iter().find(|&s| wanted(self, s)).or_else(|| self.package_object_member(owner, name, ty))
     }
 
     /// The package or class whose members a prefix selects; a package read by name before it
     /// was entered (a JDK package entered on demand) as the package entered since; of an
-    /// intersection, the owner of the `wanted` member as `and_owner` finds it.
+    /// intersection, the owner of the `wanted` member as `and_owner` finds it; of a union, that of
+    /// its join (dotty's `goOr` of `findMember`).
     fn prefix_owner(&mut self, prefix: TypeId, wanted: Wanted) -> Option<SymbolId> {
         match *self.types.get(prefix) {
             Type::Package(p) => Some(p),
@@ -87,6 +89,10 @@ impl Universe {
                 }
             }
             Type::And(l, r) if let Some(wanted) = wanted => self.and_owner(prefix, (l, r), wanted),
+            Type::Or(..) => match self.join(prefix) {
+                Some(joined) if joined != prefix => self.prefix_owner(joined, wanted),
+                _ => self.class_symbol(prefix),
+            },
             Type::Applied(..) => match self.dealias(prefix) {
                 d if d != prefix => self.prefix_owner(d, wanted),
                 _ => self.class_symbol(prefix),

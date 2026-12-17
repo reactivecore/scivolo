@@ -6,6 +6,14 @@ use super::{Kind, SymbolId, Universe};
 use crate::erasure::Erased;
 use crate::types::TypeId;
 
+/// How many meets of type bounds as member lookups do may nest before a meet intersects them
+/// without comparing (dotty's `Config.LogPendingFindMemberThreshold`).
+const PENDING_MEET_THRESHOLD: usize = 9;
+
+/// How many meets one outermost meet may start inside it, as the lookups of `s.self.self.self`
+/// with `type Self <: C { type Self <: outer.Self }` start without end.
+const MAX_NESTED_MEETS: u32 = 10_000;
+
 impl Universe {
     /// The type of member `m` of `prefix`; a joint member of an intersection, its joint type.
     pub fn member_info(&mut self, prefix: TypeId, m: SymbolId) -> TypeId {
@@ -80,6 +88,53 @@ impl Universe {
             }
             _ => info,
         }
+    }
+
+    /// Runs `meet`, which meets the bounds a refinement gives type member `m` of `prefix` with
+    /// its own; runs `safe` instead, a refinement cut counted, where `meet` needs the same member
+    /// of the same prefix again, as `s.Self` of `s: Self` with
+    /// `type Self <: C { type Self <: outer.Self }` (dotty's `recoverable_&`), or as
+    /// `meet_unless_deep` decides.
+    pub fn meet_unless_cyclic<T>(
+        &mut self,
+        prefix: TypeId,
+        m: SymbolId,
+        meet: impl FnOnce(&mut Self) -> T,
+        safe: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        if self.meeting.contains(&(prefix, m)) {
+            self.budgets.refinement_cuts += 1;
+            return safe(self);
+        }
+        self.meeting.push((prefix, m));
+        let met = self.meet_unless_deep(meet, safe);
+        self.meeting.pop();
+        met
+    }
+
+    /// Runs `meet`, which meets type bounds as a member lookup does; runs `safe` instead, a
+    /// refinement cut counted, inside `PENDING_MEET_THRESHOLD` such meets, as for
+    /// `s.self.self.self` of `s: Self` with `type Self <: C { type Self <: outer.Self }` (dotty's
+    /// `safe_&` of a pending member search in `findMember`). Past `MAX_NESTED_MEETS` meets inside
+    /// one outermost meet, sets `subtypes_exhausted` and runs `safe` for every later meet.
+    pub fn meet_unless_deep<T>(
+        &mut self,
+        meet: impl FnOnce(&mut Self) -> T,
+        safe: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        match self.pending_meets {
+            0 => self.budgets.nested_meets = 0,
+            _ => self.budgets.nested_meets += 1,
+        }
+        self.budgets.subtypes_exhausted |= self.budgets.nested_meets > MAX_NESTED_MEETS;
+        if self.budgets.subtypes_exhausted || self.pending_meets >= PENDING_MEET_THRESHOLD {
+            self.budgets.refinement_cuts += 1;
+            return safe(self);
+        }
+        self.pending_meets += 1;
+        let met = meet(self);
+        self.pending_meets -= 1;
+        met
     }
 
     /// `own`, the info of type member `m` seen from `prefix`, met with a refinement's; `own`

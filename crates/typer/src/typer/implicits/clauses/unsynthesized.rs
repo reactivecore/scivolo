@@ -4,7 +4,7 @@
 //! synthesize (dotty's `SynthesisFailure`), a `NotGiven[X]` where an `X` exists.
 
 use super::super::super::Typer;
-use super::super::not_given::not_given_arg;
+use super::super::not_given::{negation_exists, not_given_arg};
 use super::ImplicitClause;
 use tasty::TypeId;
 
@@ -28,7 +28,7 @@ impl ImplicitClause {
     /// type `X` exists.
     pub fn negation_found(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<String> {
         let negated = not_given_arg(&mut t.types(), formal)?;
-        if !t.is_fully_defined(formal) || t.implicit_exists(negated, self.at, self.ctx, 1) != Ok(true) {
+        if !t.is_fully_defined(formal) || negation_exists(t, negated, self.at, self.ctx, 1) != Ok(true) {
             return None;
         }
         let place = self.place(t, param)?;

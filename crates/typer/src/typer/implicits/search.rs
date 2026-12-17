@@ -46,6 +46,8 @@ pub struct ImplicitSearch {
     ignored: Vec<SymbolId>,
     /// Whether the search is for a `CanEqual` (dotty's `isCoherent`).
     coherent: bool,
+    /// Whether the search may end by synthesizing an argument of type `pt`.
+    pub synthesizes: bool,
 }
 
 impl Typer<'_> {
@@ -69,10 +71,11 @@ impl Typer<'_> {
 impl ImplicitSearch {
     /// Creates the search of `pt` at `at` in `ctx`, `depth` deep, that leaves out `ignored`.
     pub fn new(pt: TypeId, at: Span, ctx: Ctx, depth: u32, ignored: Vec<SymbolId>) -> Self {
-        ImplicitSearch { pt, by_name: false, at, ctx, depth, ignored, coherent: false }
+        ImplicitSearch { pt, by_name: false, at, ctx, depth, ignored, coherent: false, synthesizes: true }
     }
 
-    fn run(mut self, t: &mut Typer<'_>) -> Result<TNodeId, Refusal> {
+    /// Runs the search, its argument emitted if it is outermost.
+    pub fn run(mut self, t: &mut Typer<'_>) -> Result<TNodeId, Refusal> {
         let (formal, at, ctx) = (self.pt, self.at, self.ctx);
         let outermost = t.history.open.is_empty();
         if outermost {
@@ -132,6 +135,9 @@ impl ImplicitSearch {
             if let Some(found) = self.in_group(t, group)? {
                 return Ok(found);
             }
+        }
+        if !self.synthesizes {
+            return Err(NOT_FOUND);
         }
         match t.synthesized(pt, self.at, ctx, self.depth)? {
             Some(tree) => Ok(tree),

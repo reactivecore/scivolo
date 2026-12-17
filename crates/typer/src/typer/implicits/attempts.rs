@@ -30,7 +30,12 @@ pub enum BestFirst {
 impl Typer<'_> {
     /// Whether an implicit argument of type `pt` exists at `at` in `ctx`, the constraint unchanged.
     pub fn implicit_exists(&mut self, pt: TypeId, at: Span, ctx: Ctx, depth: u32) -> Result<bool, Refusal> {
-        let (result, clean, linked) = self.speculatively(|t| t.implicit_arg(pt, at, ctx, depth));
+        self.search_succeeds(ImplicitSearch::new(pt, at, ctx, depth, Vec::new()))
+    }
+
+    /// Whether `search` finds an argument, the constraint unchanged.
+    pub fn search_succeeds(&mut self, search: ImplicitSearch) -> Result<bool, Refusal> {
+        let (result, clean, linked) = self.speculatively(|t| search.run(t));
         match result {
             _ if !clean => Err(NESTED_OUTSIDE),
             _ if linked => Err(STALE),

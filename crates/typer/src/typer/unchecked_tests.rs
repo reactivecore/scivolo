@@ -45,8 +45,9 @@ impl Typer<'_> {
         }
         let p = self.dealiased(p);
         let ty = *self.u.ty(p);
+        let tycon = self.u.applied(p).map_or(p, |(tycon, _)| tycon);
         match ty {
-            _ if self.is_abstract_type(p) => Some(ABSTRACT.into()),
+            _ if self.is_abstract_type(tycon) => Some(ABSTRACT.into()),
             Type::Applied(tycon, args) if self.is_array(tycon) => {
                 let elem = self.u.types_of(args)[0];
                 let x_applied = self.u.applied(x).map(|(c, a)| (c, a[0]));

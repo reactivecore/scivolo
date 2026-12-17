@@ -64,6 +64,7 @@ mod same_run;
 mod scala2;
 mod seen;
 mod selves;
+mod stable_paths;
 mod string_constants;
 mod subst_approx;
 mod symbol;
@@ -147,6 +148,10 @@ pub struct Universe {
     refinements: context_memo::ContextMemo<(TypeId, (NameId, bool)), Option<TypeId>>,
     /// The prefixes and type members whose refinements `member_info` is looking up.
     refining: Vec<(TypeId, SymbolId)>,
+    /// The prefixes and type members whose meanings meet a refinement's bounds with their own.
+    meeting: Vec<(TypeId, SymbolId)>,
+    /// How many meets of type bounds as member lookups do are in progress.
+    pending_meets: usize,
     /// What type symbols stand for through prefixes, by symbol and prefix.
     meanings: context_memo::ContextMemo<(SymbolId, Option<TypeId>), crate::subtype::Meaning>,
     /// The type parameters of each class and method that declares some, in order.
@@ -192,6 +197,8 @@ pub struct Universe {
     /// The sealed classes whose children a disjointness proof or a sum mirror used (dotty's
     /// `ChildrenQueried`).
     children_queried: SharedSet<SymbolId>,
+    /// The values the run's trees use as paths (dotty's `StableRealizable` of `realizability`).
+    stable_paths: stable_paths::StablePaths,
 }
 
 const _: () = {

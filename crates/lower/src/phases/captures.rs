@@ -3,6 +3,7 @@
 //! What lifted functions capture (dotty's `Dependencies`): the local values free in them or in the
 //! functions they call, in the order dotty records them, and whether they need `this`.
 
+use super::capture_calls::{Callee, Calls, add_call, close_over_calls, ctor_params, mark_free};
 use super::lambda_lift::Function;
 use super::lift_names::Pending;
 use super::local_lift::Captured;
@@ -19,13 +20,6 @@ use typer::tpd::{Mark, TNodeId, Tree};
 enum Step<'p> {
     Tree(TNodeId),
     Class(&'p [SymbolId]),
-}
-
-/// What a function calls: another function, or a local class's constructor it passes a value.
-#[derive(PartialEq)]
-enum Callee {
-    Function(usize),
-    Value(SymbolId),
 }
 
 /// A function of a class lifted before: the values it captures, the class it is an instance
@@ -52,7 +46,7 @@ pub fn dependencies(
     lifted_before: &FxHashMap<SymbolId, Lifted>,
 ) -> Result<()> {
     let defs: FxHashMap<TNodeId, usize> = functions.iter().enumerate().map(|(i, f)| (f.def, i)).collect();
-    let mut called = Vec::<(usize, Vec<Callee>)>::new();
+    let mut called = Calls::new();
     let mut todo: Vec<(Step, Option<usize>)> = roots.iter().rev().map(|&r| (Step::Tree(r), None)).collect();
     while let Some((step, enclosure)) = todo.pop() {
         let t = match step {
@@ -61,6 +55,10 @@ pub fn dependencies(
                 if let Some(i) = enclosure {
                     for &s in values {
                         let in_ctor = ctor_params(l, &functions[i], class, &[s]);
+                        let field = Captured { holder: class, value: s };
+                        if in_ctor.is_none() && l.lifted.captured_fields.contains_key(&field) {
+                            continue;
+                        }
                         let s = in_ctor.and_then(|p| p.first().copied()).unwrap_or(s);
                         mark_free(l, functions, s, i);
                     }
@@ -136,30 +134,7 @@ pub fn dependencies(
             _ => {}
         }
     }
-    loop {
-        let mut changed = false;
-        for (caller, callees) in &called {
-            for callee in callees {
-                let captured = match *callee {
-                    Callee::Function(j) => {
-                        changed |= functions[j].this && !functions[*caller].this;
-                        functions[*caller].this |= functions[j].this;
-                        if let Some(c) = functions[j].into {
-                            changed |= narrow_logic_owner(l, &mut functions[*caller], c);
-                        }
-                        functions[j].captured.clone()
-                    }
-                    Callee::Value(s) => vec![s],
-                };
-                for s in captured {
-                    changed |= mark_free(l, functions, s, *caller);
-                }
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
+    close_over_calls(l, functions, &called);
     if let Some(d) = &pending.deps {
         functions.iter_mut().for_each(|f| d.sort(f.sym, &mut f.captured));
     }
@@ -189,52 +164,4 @@ fn implicit_this(l: &Lower, tpe: Option<TypeId>) -> Option<SymbolId> {
         }
         _ => None,
     }
-}
-
-/// The constructor parameters of lifted local class `class` standing for `values`, if `f` is in
-/// its constructor and it has one for each (dotty's `nestedInConstructor` of `markFree`).
-fn ctor_params(l: &Lower, f: &Function, class: SymbolId, values: &[SymbolId]) -> Option<Vec<SymbolId>> {
-    f.ctor.then_some(())?;
-    values
-        .iter()
-        .map(|&v| l.lifted.captured_params.get(&Captured { holder: class, value: v }).copied())
-        .collect()
-}
-
-/// Records that function `caller` calls `callee`.
-fn add_call(called: &mut Vec<(usize, Vec<Callee>)>, caller: usize, callee: Callee) {
-    match called.iter_mut().find(|(c, _)| *c == caller) {
-        Some((_, callees)) if !callees.contains(&callee) => callees.push(callee),
-        Some(_) => {}
-        None => called.push((caller, vec![callee])),
-    }
-}
-
-/// Marks local value `s` free in function `i` and the functions it is in, up to the one defining
-/// `s` or the value `s` is in, outermost first; whether that added any.
-fn mark_free(l: &Lower, functions: &mut [Function], s: SymbolId, i: usize) -> bool {
-    let mut owner = l.u.symbol(s).owner;
-    while let Some(o) =
-        owner.filter(|&o| l.u.symbol(o).kind == Kind::Val && functions.iter().all(|f| f.sym != o))
-    {
-        owner = l.u.symbol(o).owner;
-    }
-    let mut chain = Vec::new();
-    let mut k = Some(i);
-    while let Some(j) = k.filter(|&j| Some(functions[j].sym) != owner) {
-        chain.push(j);
-        k = functions[j].parent;
-    }
-    if k.is_none() && functions.iter().any(|f| Some(f.sym) == owner) {
-        return false;
-    }
-    let mut added = false;
-    for &j in chain.iter().rev() {
-        if functions[j].captured.contains(&s) {
-            continue;
-        }
-        functions[j].captured.push(s);
-        added = true;
-    }
-    added
 }

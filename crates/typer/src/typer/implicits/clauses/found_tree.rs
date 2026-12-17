@@ -4,7 +4,7 @@
 //! lays it out, and the `NotGiven` arguments it shows missing.
 
 use super::super::super::Typer;
-use super::super::not_given::not_given_arg;
+use super::super::not_given::{self, not_given_arg};
 use super::ImplicitClause;
 use crate::ctx::Ctx;
 use crate::typer::shown_types::MAX_ONE_LINE;
@@ -40,8 +40,8 @@ pub fn laid_out(path: &str, args: &str) -> Option<String> {
 
 /// Whether `formal` is `NotGiven[X]` with `X` fully defined and an implicit of `ctx` supplies an
 /// `X` at `at`.
-pub fn negation_exists(t: &mut Typer<'_>, formal: TypeId, at: Option<Span>, ctx: Ctx) -> bool {
+pub fn negated_given_exists(t: &mut Typer<'_>, formal: TypeId, at: Option<Span>, ctx: Ctx) -> bool {
     let Some(at) = at else { return false };
     let Some(negated) = not_given_arg(&mut t.types(), formal) else { return false };
-    t.is_fully_defined(negated) && t.implicit_exists(negated, at, ctx, 1) == Ok(true)
+    t.is_fully_defined(negated) && not_given::negation_exists(t, negated, at, ctx, 1) == Ok(true)
 }

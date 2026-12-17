@@ -119,30 +119,6 @@ impl Universe {
         matches!(self.ty(info), Type::Bounds(..))
     }
 
-    /// Intersects type bounds or aliases `a` and `b`: the one within the other, else the bounds
-    /// from the union of their lower to the intersection of their upper bounds (dotty's
-    /// `TypeBounds.&`), so `= A` and `<: Int` meet as `>: A <: A & Int`.
-    pub fn type_bounds_and(&mut self, a: TypeId, b: TypeId) -> TypeId {
-        let ((lx, hx), (ly, hy)) = (self.bounds_or_alias(a), self.bounds_or_alias(b));
-        if self.is_subtype(lx, ly) && self.is_subtype(hy, hx) {
-            return b;
-        }
-        if self.is_subtype(ly, lx) && self.is_subtype(hx, hy) {
-            return a;
-        }
-        let (lo, hi) = (self.lub(lx, ly), self.glb(hx, hy));
-        self.intern_type(Type::Bounds(lo, hi))
-    }
-
-    /// The lower and upper bound of bounds or alias `t`.
-    fn bounds_or_alias(&self, t: TypeId) -> (TypeId, TypeId) {
-        match *self.ty(t) {
-            Type::Bounds(lo, hi) => (lo, hi),
-            Type::Alias(x) => (x, x),
-            _ => (t, t),
-        }
-    }
-
     /// The upper bound of abstract type or type parameter reference `t`, seen from its prefix.
     pub fn abstract_upper(&mut self, t: TypeId) -> Option<TypeId> {
         let (prefix, s) = self.sym_ref(t)?;

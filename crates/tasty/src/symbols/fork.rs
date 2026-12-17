@@ -55,10 +55,13 @@ impl Universe {
             joint_members: self.joint_members.clone(),
             reducing: self.reducing,
             refining: self.refining.clone(),
+            meeting: self.meeting.clone(),
+            pending_meets: self.pending_meets,
             wildcard_aliasing: self.wildcard_aliasing.clone(),
             completing_parents: self.completing_parents.clone(),
             source_children: self.source_children.clone(),
             children_queried: self.children_queried.clone(),
+            stable_paths: self.stable_paths.clone(),
         }
     }
 }

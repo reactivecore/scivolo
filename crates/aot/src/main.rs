@@ -4,6 +4,7 @@ mod blob;
 mod classes;
 mod codegen;
 mod entry;
+mod exports;
 mod frontend;
 mod link;
 mod proxies;

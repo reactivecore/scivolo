@@ -52,6 +52,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 84 | Scala Native | not reported |
 | 85 | Scala Native | not reported |
 | 86 | Scala Native | not reported |
+| 87 | Scala Native | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2313,3 +2314,33 @@ the release binaries, run from the repository root:
       executables print.
     - **Observed**: `default: java.lang.NoSuchMethodException`, `apply:
       java.lang.NoSuchMethodException`, `andThen: java.lang.NoSuchMethodException`.
+87. **An `@exported` function is left out when an `@extern` binding of its C name is in the
+    same source directory** (Scala Native 0.5.13 `AbstractCodeGen.scala:147-174`, `genDefns`).
+    - `Reach.reachModule` reaches the exported functions of every reached object, also in an
+      application, and the code generator names them by their C names. It writes the definitions of
+      one source directory, also of other packages, into one LLVM file (`CodeGen.outputFileId`).
+      `genDefns` writes the declarations of a file before its definitions and skips a definition
+      whose name it wrote already, so the `@extern` declaration of that name stands for the
+      definition, which is left out. Our executables define the exported function, which the
+      binding calls (case 3, #1029).
+    - **Reproduce**: the program below as `Exported.scala`, `scala-cli --power package
+      --server=false -S 3.9.0 --native --native-version 0.5.13 Exported.scala -o Exported`; ours
+      with the file in a directory `dir`, `just aot-src dir Exported`
+
+      ```scala
+      import scala.scalanative.unsafe.*
+
+      object Exported {
+        @exported("scivolo_twice") def twice(x: CInt): CInt = x * 2
+
+        @extern object c {
+          @name("scivolo_twice") def again(x: CInt): CInt = extern
+        }
+
+        def main(args: Array[String]): Unit = println(c.again(21))
+      }
+      ```
+
+    - **Expected**: `42`, as our executables print; without the binding, a C file calling
+      `scivolo_twice` links with Scala Native.
+    - **Observed**: the link fails with an undefined `_scivolo_twice` (macOS arm64).

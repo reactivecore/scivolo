@@ -51,6 +51,16 @@ pub const PROGRAMS: &[Program] = &[
     program("completingimport", "completingimport.Test", "wildcard imports being typed are skipped"),
     program("completingparent", "Test", "parents completed under an import being typed keep their types"),
     program("legacymatchvars", "Test", "legacy match types keep the outer constraint frozen"),
+    program(
+        "abstractapplpatterns",
+        "Test",
+        "typed patterns of applied abstract types, as S[n] binding the predecessor, test their erasure",
+    ),
+    program(
+        "nestedgadtbinds",
+        "Test",
+        "nested cases on case objects narrow the types an outer pattern binds",
+    ),
     program("partialapply", "Test", "partial applications take apply under Scala 3.3"),
     program(
         "contextnamedargs",
@@ -955,5 +965,25 @@ pub const PROGRAMS: &[Program] = &[
         "unitvalueclassfields",
         "unitvalueclassfields",
         "fields of a generic value class of `Unit` hold no value and read `BoxedUnit.UNIT`",
+    ),
+    program(
+        "notgivenmirrors",
+        "notgivenmirrors",
+        "the `NotGiven` of a refined `Mirror` is given, as no mirror is synthesized for it (#1011)",
+    ),
+    program(
+        "lazyclassvalues",
+        "lazyclassvalues",
+        "a class in a local lazy value of a lazy value's class reads a value of the class's field (#1011)",
+    ),
+    program(
+        "synthintersections",
+        "synthintersections",
+        "an intersection or refinement of a synthesized class is given where its base type conforms (#1011)",
+    ),
+    program(
+        "refinedselfbounds",
+        "Main",
+        "a type member bounded by its class refined by that member, selected on a value of it",
     ),
 ];

@@ -12,8 +12,9 @@ use tasty::{Flags, Kind, Symbol, SymbolId, TypeId, Universe};
 pub const METHOD: u32 = 2;
 
 /// The symbols an expansion makes: the owner of its splice, the empty package and the root
-/// package's value; the packages and stubs `Symbol.required*` makes; the owners of holes; the
-/// arguments of the macro; the annotations of the classes it makes.
+/// package's value; the packages and stubs `Symbol.required*` makes; the deferred local values
+/// `Symbol.newVal` makes; the owners of holes; the arguments of the macro; the annotations of
+/// the classes it makes.
 #[derive(Default)]
 pub struct Made {
     pub macro_owner: Option<SymbolId>,
@@ -23,6 +24,8 @@ pub struct Made {
     pub phantoms: std::collections::HashMap<(SymbolId, String), SymbolId>,
     /// The stub symbols `Symbol.required*` made for names a term lacks.
     pub stubs: std::collections::HashSet<SymbolId>,
+    /// The local values `Symbol.newVal` made with `Flags.Deferred`.
+    pub deferred: std::collections::HashSet<SymbolId>,
     /// The stubs of the package loader's symbols without a definition, by package, name and
     /// whether a term.
     pub loader_stubs: std::collections::HashMap<(SymbolId, String, bool), SymbolId>,

@@ -32,9 +32,12 @@ pub struct Budgets {
     /// How many base type computations were cut short: by the same merge in progress or by
     /// `base_types::MAX_DEPTH`.
     pub base_type_cuts: u64,
-    /// How many type member infos were taken without their refinement, the refinement's lookup
-    /// needing the same member of the same prefix again.
+    /// How many type member infos were taken without their refinement, or met with it without
+    /// comparing, the refinement's lookup or meet needing the same member of the same prefix
+    /// again, or the meet nested in `member_info::PENDING_MEET_THRESHOLD` others.
     pub refinement_cuts: u64,
+    /// How many type bounds meets the outermost one in progress started inside it.
+    pub nested_meets: u32,
     /// How many comparisons succeeded through a reference lifted to an object's `this`.
     pub opaque_lifts: u64,
 }

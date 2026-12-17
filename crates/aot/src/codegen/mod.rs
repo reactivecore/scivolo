@@ -5,6 +5,7 @@ mod arrays;
 mod blocks;
 mod body;
 mod branches;
+mod c_names;
 mod checks;
 mod consts;
 mod decls;
@@ -44,6 +45,15 @@ pub use rtti_layout::{CLASS, RttiLayout};
 
 /// The module of Scala Native's runtime functions the generated code calls.
 pub const RUNTIME: &str = "scala.scalanative.runtime.package$";
+
+/// Determines whether exported function C name `name` is a hook the codegen reaches itself where
+/// its C runtime calls it: those of module construction, of threads C created and the entry of
+/// threads.
+pub fn reaches_hook(name: &str) -> bool {
+    modules::INIT_HOOKS.contains(&name)
+        || external_threads::HOOKS.contains(&name)
+        || name == intrinsics::THREAD_ENTRY
+}
 
 use crate::R;
 use crate::classes::ObjectHeader;
