@@ -6465,3 +6465,20 @@ fn block_types_take_nothing_for_match_types_over_local_values() {
     };
     check(&[(&program("g(\"s\")"), "Required: Nothing")], &[&program("val h: Nothing => Unit = g")]);
 }
+
+/// A transparent inline given whose inline match calls `summonInline` in a case fails to reduce
+/// for a type no case matches, an error (#1038; scala-cli 3.9.0: `cannot reduce inline match`),
+/// and `summonFrom` takes its default case past it.
+#[test]
+fn unreduced_inline_matches_calling_summon_inline_are_errors() {
+    let program = |call: &str| {
+        format!(
+            "import scala.compiletime.*\nclass Show[T](val s: String)\nobject Show {{\n  \
+             transparent inline given derived[T]: Show[T] = inline erasedValue[T] match {{\n    \
+             case _: Option[t] => Show[T](\"opt \" + summonInline[Show[t]].s)\n  }}\n}}\n\
+             inline def sg[T]: String = summonFrom {{ case s: Show[T] => s.s; case _ => \"none\" }}\n\
+             def g = {call}\n"
+        )
+    };
+    check(&[(&program("Show.derived[String].s"), "cannot reduce inline match")], &[&program("sg[String]")]);
+}
