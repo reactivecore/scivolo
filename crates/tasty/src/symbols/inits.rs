@@ -4,7 +4,7 @@
 //! Whether constructing a class runs no initialization code (dotty's `NoInits`, as
 //! `TreeUnpickler` computes it from the template: `parentsKind` and the body's statements).
 
-use super::{SymbolId, Universe};
+use super::{FileId, SymbolId, Universe};
 use crate::tags::{
     APPLY, BLOCK, DEFDEF, EXPORT, IMPORT, LAZY, OBJECT, PARAM, SPLITCLAUSE, TEMPLATE, TRAIT, TYPEDEF,
     TYPEPARAM, VALDEF,
@@ -20,23 +20,42 @@ impl Universe {
     /// library TASTy file initializes as its source does (`TreeInfo.defKind`): also a lazy value,
     /// a concrete method or a class does.
     pub fn no_inits(&self, c: SymbolId) -> bool {
-        let Some((file, typedef)) = self.symbol(c).tree else { return !self.outside.with_inits.contains(&c) };
-        let (ast, names) = self.file(file);
-        let Some(&template) = ast.kids(typedef).first() else { return true };
-        if ast.tag(template) != TEMPLATE {
+        let Some((file, template)) = self.template(c) else { return !self.outside.with_inits.contains(&c) };
+        let scala2 = self.compiles_scala_library() && self.loaded(file).scala2;
+        if !self.body_initializes_nothing(file, template, scala2) {
+            return false;
+        }
+        if self.symbol(c).flags.has(TRAIT) {
             return true;
         }
-        let scala2 = self.compiles_scala_library() && self.loaded(file).scala2;
+        let ast = self.file(file).0;
         let kids = ast.kids(template);
-        let body =
-            kids.iter().position(|&k| matches!(ast.tag(k), DEFDEF | SPLITCLAUSE)).unwrap_or(kids.len());
-        let body_ok = kids[body..].iter().all(|&s| !initializes(ast, names, s, scala2));
-        if self.symbol(c).flags.has(TRAIT) {
-            return body_ok;
-        }
-        let parents =
-            kids[..body].iter().map(|&k| ast.deref(k)).filter(|&k| !matches!(ast.tag(k), TYPEPARAM | PARAM));
-        body_ok && parents.into_iter().all(|p| !calls_with_arguments(ast, p))
+        let parents = kids[..body_start(ast, kids)]
+            .iter()
+            .map(|&k| ast.deref(k))
+            .filter(|&k| !matches!(ast.tag(k), TYPEPARAM | PARAM));
+        parents.into_iter().all(|p| !calls_with_arguments(ast, p))
+    }
+
+    /// Determines whether class `c` read from TASTy has the flag `NoInits` as dotty's
+    /// `TreeUnpickler` gives it (`indexStats`, `setNoInitsFlags`): its body initializes nothing,
+    /// whatever its parents, which `readParents` reads without their arguments.
+    pub fn has_no_inits_flag(&self, c: SymbolId) -> bool {
+        self.template(c).is_some_and(|(file, template)| self.body_initializes_nothing(file, template, false))
+    }
+
+    /// Finds the TASTy file and template of class `c`.
+    fn template(&self, c: SymbolId) -> Option<(FileId, NodeId)> {
+        let (file, typedef) = self.symbol(c).tree?;
+        let &template = self.file(file).0.kids(typedef).first()?;
+        (self.file(file).0.tag(template) == TEMPLATE).then_some((file, template))
+    }
+
+    /// Determines whether no statement of the body of `template` in `file` initializes anything.
+    fn body_initializes_nothing(&self, file: FileId, template: NodeId, scala2: bool) -> bool {
+        let (ast, names) = self.file(file);
+        let kids = ast.kids(template);
+        kids[body_start(ast, kids)..].iter().all(|&s| !initializes(ast, names, s, scala2))
     }
 
     /// Whether class `c` is `Some`, one of `Tuple1` to `Tuple22`, or the module class of one,
@@ -71,6 +90,11 @@ fn initializes(ast: &Ast, names: &[String], s: NodeId, scala2: bool) -> bool {
         DEFDEF | TYPEDEF | TYPEPARAM | PARAM | IMPORT | EXPORT | SPLITCLAUSE => false,
         _ => true,
     }
+}
+
+/// Finds where the body of template kids `kids` starts: at the constructor.
+fn body_start(ast: &Ast, kids: &[NodeId]) -> usize {
+    kids.iter().position(|&k| matches!(ast.tag(k), DEFDEF | SPLITCLAUSE)).unwrap_or(kids.len())
 }
 
 /// Whether parent tree `p` calls a constructor with arguments or is a block (dotty's
