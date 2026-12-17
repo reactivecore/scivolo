@@ -15,8 +15,26 @@ use tasty::{SymbolId, Type, TypeId, TypeVars};
 
 impl Narrowing {
     /// Types pattern type tree `tpt` against `pt`, the types it binds bounded by what the
-    /// pattern conforming to the selector requires of them, those then known.
+    /// pattern conforming to the selector requires of them, those then known; in a case, they are
+    /// registered in the GADT constraint with those bounds, for the cases nested in it to narrow
+    /// (dotty's `newPatternBoundSymbol` with `addToGadt`).
     pub fn bounded_pattern_type(&self, t: &mut Typer, tpt: TNodeId, pattern: bool, pt: Pt) -> TypeId {
+        let tpe = self.bounded_type(t, tpt, pattern, pt);
+        if !pattern || t.gadt.cases == 0 {
+            return tpe;
+        }
+        let mut bound = Vec::new();
+        t.pattern_types(tpt, &mut bound, false);
+        let syms: Vec<SymbolId> = bound.into_iter().map(|(s, _)| s).collect();
+        if !syms.is_empty() {
+            let level = t.gadt.register(t.u, self.ctx);
+            t.gadt.register_bound(t.u, &syms, level);
+            t.gadt.bind(&syms);
+        }
+        tpe
+    }
+
+    fn bounded_type(&self, t: &mut Typer, tpt: TNodeId, pattern: bool, pt: Pt) -> TypeId {
         let tpe = t.tpd.tpe(tpt);
         let Pt::Type(sel) = pt else { return tpe };
         let mut bound = Vec::new();

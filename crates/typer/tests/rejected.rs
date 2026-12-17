@@ -1511,6 +1511,64 @@ def f[T](e: Expr[T]): T = e match
     check(&[(program, PLAIN_MISMATCH)], &[]);
 }
 
+/// A type an outer pattern binds is narrowed by a nested case on a case object only inside that
+/// case, by a lower bound from a covariant parameter, as an alias from an invariant one (E007 at
+/// each use beyond that).
+#[test]
+fn types_bound_by_an_outer_pattern_are_narrowed_by_nested_cases_only_as_far_as_sound() {
+    let defs = "sealed trait As[+T]
+case object AsBytes extends As[Array[Byte]]
+case class Mapped[T, T2](raw: As[T], g: T => T2, mk: () => T) extends As[T2]
+sealed trait Inv[T]
+case object IInt extends Inv[Int]
+case object IStr extends Inv[String]
+case class W[T](inv: Inv[T], v: T)
+";
+    let leak = format!(
+        "{defs}def leak(x: As[Int]): Int = x match
+  case m: Mapped[t, Int] =>
+    m.raw match
+      case AsBytes => 0
+      case _       => 0
+    m.g(Array[Byte]())
+  case _ => 0
+"
+    );
+    let lower_only = format!(
+        "{defs}def lowerOnly(x: As[Int]): Array[Byte] = x match
+  case m: Mapped[t, Int] =>
+    m.raw match
+      case AsBytes => m.mk()
+      case _       => ???
+  case _ => ???
+"
+    );
+    let wrong_type = format!(
+        "{defs}def wrongType(x: Any): String = x match
+  case w: W[t] =>
+    w.inv match
+      case IInt => w.v
+      case _    => \"\"
+  case _ => \"\"
+"
+    );
+    let sibling = format!(
+        "{defs}def sibling(x: Any): Int = x match
+  case w: W[t] =>
+    w.inv match
+      case IInt => w.v + 1
+      case IStr => w.v + 1
+  case _ => 0
+"
+    );
+    check_codes(&[
+        (leak.as_str(), &[(7, "Array[Byte]()")]),
+        (lower_only.as_str(), &[(7, "()\n")]),
+        (wrong_type.as_str(), &[(7, "v\n")]),
+        (sibling.as_str(), &[(7, "w.v + 1\n  case _")]),
+    ]);
+}
+
 /// A pattern-bound type of an abstract type's argument keeps its declared bound only (E007).
 #[test]
 fn types_bound_in_an_abstract_types_argument_keep_their_bounds() {

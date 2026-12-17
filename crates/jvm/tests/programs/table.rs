@@ -56,6 +56,11 @@ pub const PROGRAMS: &[Program] = &[
         "Test",
         "typed patterns of applied abstract types, as S[n] binding the predecessor, test their erasure",
     ),
+    program(
+        "nestedgadtbinds",
+        "Test",
+        "nested cases on case objects narrow the types an outer pattern binds",
+    ),
     program("partialapply", "Test", "partial applications take apply under Scala 3.3"),
     program(
         "contextnamedargs",
