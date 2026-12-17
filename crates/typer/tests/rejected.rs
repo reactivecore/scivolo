@@ -2340,7 +2340,7 @@ fn applied_members_of_one_name_through_related_classes_differ() {
     let alias = format!("{base}  type T[X] = String\nobject O:\n  def f(x: B#T[Int]): A#T[Int] = x\n");
     let bounded = format!("{base}  type T[X] <: String\nobject O:\n  def f(x: B#T[Int]): A#T[Int] = x\n");
     let path = format!("{base}  type T[X] <: String\nobject O:\n  def f(b: B)(x: b.T[Int]): String = x\n");
-    check(&[(&alias, PLAIN_MISMATCH), (&bounded, PLAIN_MISMATCH)], &[&path]);
+    check(&[(&alias, "Found:    (x : String)"), (&bounded, PLAIN_MISMATCH)], &[&path]);
 }
 
 #[test]
