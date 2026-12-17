@@ -98,16 +98,7 @@ impl<'a> Inlining<'a> {
             _ => {}
         }
         let tpe = tpe.map(|t| self.map_tree_type(m, t));
-        let sym = match sym {
-            Some(s)
-                if !m.syms.contains_key(&s)
-                    && m.refs.contains_key(&s)
-                    && !self.u.symbol(s).kind.is_term() =>
-            {
-                tpe.and_then(|t| self.u.sym_of(t))
-            }
-            sym => sym.map(|s| m.syms.get(&s).copied().unwrap_or(s)),
-        };
+        let sym = sym.and_then(|s| self.copied_sym(m, s, tpe));
         let (tree, call) = match tree {
             T::Inlined { call, bindings, expansion } => {
                 (T::Inlined { call: None, bindings, expansion }, call)
@@ -132,6 +123,19 @@ impl<'a> Inlining<'a> {
         self.fold_constants(copy);
         self.tpd.mark_if_unchanged(t, copy);
         Ok(copy)
+    }
+
+    /// Determines the symbol of the copy of a tree with symbol `s` and mapped type `tpe`: the
+    /// renamed symbol, else the symbol of `tpe` where `m` replaces the type `s`, none if `tpe` is
+    /// not a named type (dotty's `DenotingTree.denot` of the mapped type).
+    fn copied_sym(&self, m: &TreeTypeMap, s: SymbolId, tpe: Option<TypeId>) -> Option<SymbolId> {
+        if let Some(&renamed) = m.syms.get(&s) {
+            return Some(renamed);
+        }
+        match m.refs.contains_key(&s) && !self.u.symbol(s).kind.is_term() {
+            true => tpe.and_then(|t| self.u.sym_of(t)),
+            false => Some(s),
+        }
     }
 
     /// The symbols the binds of pattern `pat` define, outermost first (dotty's `patVars`).
