@@ -4,6 +4,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// Source files, each by name and text.
+type Files<'a> = &'a [(&'a str, &'a str)];
+
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -22,12 +25,7 @@ fn printed_beside(name: &str, lib: &[(&str, &str)], defs: &str, call: &str) -> O
 
 /// `printed_beside` with the files `files.1`, named and written as given, compiled with `Use`
 /// against library `files.0`.
-fn printed_with(
-    name: &str,
-    files: (&[(&str, &str)], &[(&str, &str)]),
-    defs: &str,
-    call: &str,
-) -> Option<String> {
+fn printed_with(name: &str, files: (Files<'_>, Files<'_>), defs: &str, call: &str) -> Option<String> {
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: not run");
         return None;
@@ -215,7 +213,7 @@ object N:
     Expr(s.show + \" \" + consts.map(_.flags.is(s)).mkString(\" \"))
 ";
     let color = "package je;\n\npublic enum Color { RED, GREEN }\n";
-    let files: (&[(&str, &str)], &[(&str, &str)]) = (&[("J.scala", lib)], &[("Color.java", color)]);
+    let files: (Files<'_>, Files<'_>) = (&[("J.scala", lib)], &[("Color.java", color)]);
     if let Some(out) = printed_with("macro-java-enum-stable", files, "", "lib.N.stable") {
         assert_eq!(out, "Flags.StableRealizable false false true\n");
     }
@@ -362,7 +360,7 @@ object UsePaths:
   lib.M.flagsOf((lib.Lg.push(1), SrcLg.push(1), lib.LibPaths.used, lib.LibPaths.pathVal, Paths.pathVal,
     Paths.imported, Paths.other, Paths.lz)) + \"\\n\" + lib.M.anyFlags + \"\\n\" + lib.M.declFlags[lib.K]
 }";
-    let files: (&[(&str, &str)], &[(&str, &str)]) =
+    let files: (Files<'_>, Files<'_>) =
         (&[("M.scala", FULL_FLAGS), ("D.scala", defs)], &[("P.scala", paths)]);
     if let Some(out) = printed_with("macro-flags-paths", files, beside, call) {
         let dotty = "scala.Tuple8$.apply [Flags.Method | Flags.Synthetic]
