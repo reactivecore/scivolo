@@ -2344,3 +2344,24 @@ the release binaries, run from the repository root:
     - **Expected**: `42`, as our executables print; without the binding, a C file calling
       `scivolo_twice` links with Scala Native.
     - **Observed**: the link fails with an undefined `_scivolo_twice` (macOS arm64).
+89. **An array of a union of a value class with itself throws `ArrayStoreException`** (Scala
+    3.9.0, `TypeErasure.scala`, `Erasure.scala`).
+    - The class tag of `Lng | Lng` names `Lng`, so `Array.apply` makes an `Lng[]`, but the
+      elements are erased to the underlying `long` and boxed as `java.lang.Long`, which the array
+      does not take. dotty accepts the program and it fails at run time. Ours stores the boxed
+      `Lng` (case 3, #1026).
+    - **Reproduce**: the program below as `vcarray.scala`, `scala-cli run --server=false -S 3.9.0
+      vcarray.scala`; ours with `just jvm-run vcarray.scala vcarray`
+
+      ```scala
+      final case class Lng(v: Long) extends AnyVal
+
+      object vcarray:
+        def main(args: Array[String]): Unit =
+          val a = Array[Lng | Lng](Lng(1))
+          println(a.getClass.getSimpleName)
+          println(a(0))
+      ```
+
+    - **Expected**: `Lng[]`, `Lng(1)`, as ours prints.
+    - **Observed**: `java.lang.ArrayStoreException: java.lang.Long` in `ScalaRunTime.array_update`.
