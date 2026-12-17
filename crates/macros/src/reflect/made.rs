@@ -23,7 +23,8 @@ impl Host {
         self.fresh.next_in(file, &mut self.names, prefix)
     }
 
-    /// `Symbol.newVal(owner, name, info, flags, _)`; refused with `Flags.Deferred` in a class.
+    /// Makes `Symbol.newVal(owner, name, info, flags, _)`; refused with `Flags.Deferred` in a
+    /// class.
     pub fn new_val(&mut self, owner: SymbolId, info: TypeId, flags: u64, name: String) -> Fallible<SymbolId> {
         let owner = self.made_owner(owner);
         let deferred = flags & 1 << DEFERRED != 0;
