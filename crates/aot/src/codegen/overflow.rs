@@ -54,14 +54,4 @@ impl FnBuilder<'_, '_> {
         let [pair] = args else { return Ok(None) };
         self.extract(*pair, &[index]).map(Some)
     }
-
-    /// `extract aggr, indexes` of a pair an intrinsic computed.
-    pub fn extract(&mut self, aggr: ValId, indexes: &[i32]) -> R<Value> {
-        let Val::Local(l, _) = *self.reach.world.pool.val(aggr) else {
-            return Err("extract from a constant".into());
-        };
-        let parts = self.pairs.get(&l.0).ok_or("extract from an aggregate value")?;
-        let [i] = indexes else { return Err("a nested extract".into()) };
-        parts.get(*i as usize).copied().ok_or_else(|| format!("extract index {i}"))
-    }
 }

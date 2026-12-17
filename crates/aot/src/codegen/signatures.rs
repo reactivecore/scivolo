@@ -10,10 +10,10 @@ impl Decls {
         let Type::Function(params, ret) = pool.ty(ty) else { return Err("not a function type".into()) };
         let mut sig = Signature::new(self.call_conv);
         for &p in params {
-            sig.params.push(self.abi_param(pool, p)?);
+            sig.params.extend(self.abi_params(pool, p)?);
         }
         if !matches!(pool.ty(*ret), Type::Unit | Type::Nothing) {
-            sig.returns.push(self.abi_param(pool, *ret)?);
+            sig.returns.extend(self.abi_params(pool, *ret)?);
         }
         Ok(sig)
     }

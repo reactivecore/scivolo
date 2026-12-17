@@ -89,7 +89,7 @@ impl Gen<'_, '_> {
             return unsupported(self.l.tpd.span(tpt), "`new` of a type that is not a class");
         };
         if self.is_struct(class) {
-            return unsupported(span, "`new` of a `@struct` class");
+            return self.gen_new_struct(class, ctor, args, span);
         }
         let name = self.type_name(class);
         let zone = self.zone_of(t);

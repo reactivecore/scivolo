@@ -1,6 +1,6 @@
 //! Links `tests/aot/exports/exports.c`, which calls the functions `exports.scala` exports, and
-//! refuses the C names of `tests/aot/exportclashes` that clash and the exports Scala Native
-//! refuses there.
+//! refuses the C names of `tests/aot/exportclashes` that clash, the exports Scala Native refuses
+//! there and its C signatures that cannot pass.
 
 use crate::{build_with, output, run_bin, timeout};
 use std::path::{Path, PathBuf};
@@ -50,6 +50,30 @@ fn exported_accessors_are_called_by_their_c_names() {
     assert_eq!(run_bin(&bin, &[]), expected);
 }
 
+/// An exception thrown out of an exported function C calls returns to the Scala code that called
+/// that C code, past the C code, with and without multithreading; on a thread C created it stops
+/// the program.
+#[test]
+fn exceptions_leave_c_code_that_exported_functions_return_to() {
+    let sources = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/aot/exportthrow");
+    let dir = empty_dir("throw");
+    let object = dir.join("exportthrow.o");
+    build_with(Command::new("cc").arg("-c").arg(sources.join("exportthrow.c")), &object, timeout());
+    let expected = std::fs::read_to_string(sources.join("exportthrow.check")).expect("the .check file");
+    for (name, options) in [("threads", &[][..]), ("single", &["--no-multithreading"][..])] {
+        let bin = dir.join(name);
+        let mut compile = Command::new(env!("CARGO_BIN_EXE_scivolo-aot"));
+        compile.args(options).arg("--native-linking").arg(&object).args(["--main", "exportthrow"]);
+        build_with(compile.arg(&sources), &bin, timeout());
+        assert_eq!(run_bin(&bin, &[]), expected, "{name}");
+    }
+
+    let out = output(Command::new(dir.join("threads")).arg("thread"), "run", timeout());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success() && out.stdout.is_empty(), "{stderr}");
+    assert!(stderr.contains("Unhandled exception escaping native callback"), "{stderr}");
+}
+
 /// The error with which `scivolo-aot` refuses `tests/aot/exportclashes/name.scala`.
 fn refusal(name: &str) -> String {
     let source =
@@ -83,4 +107,10 @@ fn exports_of_the_wrong_kind_are_refused() {
     refused("value", "@exported values, which need @exportAccessors", "4:16");
     refused("method", "@exportAccessors of a method", "4:23");
     refused("lazyvalue", "@exportAccessors of a method", "4:38");
+}
+
+#[test]
+fn struct_values_passed_to_c_otherwise_than_by_their_fields_are_refused() {
+    let stderr = refusal("structvalue");
+    assert!(stderr.contains("a @struct value of fields (i32, i32) passed to or from C"), "{stderr}");
 }

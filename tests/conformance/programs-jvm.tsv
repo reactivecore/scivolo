@@ -341,6 +341,7 @@ stopped	passed
 strings	passed		
 structural	passed		
 structuralopaques	passed		
+structvalue	type errors		imports scala.scalanative; dotty rejects it (E008)
 subcases	passed		
 subpatterns	passed		
 superargs	passed		

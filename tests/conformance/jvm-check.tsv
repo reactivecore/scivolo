@@ -704,6 +704,7 @@ programs/stopped	same
 programs/strings	same		
 programs/structural	same		
 programs/structuralopaques	same		
+programs/structvalue	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/subcases	same		
 programs/subpatterns	same		
 programs/superargs	same		
