@@ -106,7 +106,7 @@ impl Universe {
         if self.symbol(pkg).kind != Kind::Package {
             return None;
         }
-        let wanted = move |u: &Self, s: SymbolId| u.is_type_symbol(s) == ty;
+        let wanted = move |u: &Self, s: SymbolId| u.is_type_symbol(s) == ty && u.is_package_object_member(s);
         let objects = self.package_objects(pkg).ok()?;
         objects.into_iter().find_map(|o| self.member_where(o, name, wanted).into_iter().next())
     }
