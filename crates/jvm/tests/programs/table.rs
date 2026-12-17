@@ -981,4 +981,9 @@ pub const PROGRAMS: &[Program] = &[
         "synthintersections",
         "an intersection or refinement of a synthesized class is given where its base type conforms (#1011)",
     ),
+    program(
+        "refinedselfbounds",
+        "Main",
+        "a type member bounded by its class refined by that member, selected on a value of it",
+    ),
 ];

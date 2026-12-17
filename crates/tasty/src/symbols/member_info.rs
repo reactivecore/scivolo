@@ -82,6 +82,27 @@ impl Universe {
         }
     }
 
+    /// Runs `meet`, which meets the bounds a refinement gives type member `m` of `prefix` with
+    /// its own; runs `cyclic` instead, a refinement cut counted, where `meet` needs the same
+    /// member of the same prefix again, as `s.Self` of `s: Self` with
+    /// `type Self <: C { type Self <: outer.Self }` (dotty's `safe_&` of a pending member search).
+    pub fn meet_unless_cyclic<T>(
+        &mut self,
+        prefix: TypeId,
+        m: SymbolId,
+        meet: impl FnOnce(&mut Self) -> T,
+        cyclic: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        if self.meeting.contains(&(prefix, m)) {
+            self.budgets.refinement_cuts += 1;
+            return cyclic(self);
+        }
+        self.meeting.push((prefix, m));
+        let met = meet(self);
+        self.meeting.pop();
+        met
+    }
+
     /// `own`, the info of type member `m` seen from `prefix`, met with a refinement's; `own`
     /// where finding the refinement needs this member of this prefix again (a cyclic reference).
     fn refined_unless_cyclic(&mut self, prefix: TypeId, m: SymbolId, own: TypeId) -> TypeId {

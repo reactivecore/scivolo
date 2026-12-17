@@ -148,6 +148,8 @@ pub struct Universe {
     refinements: context_memo::ContextMemo<(TypeId, (NameId, bool)), Option<TypeId>>,
     /// The prefixes and type members whose refinements `member_info` is looking up.
     refining: Vec<(TypeId, SymbolId)>,
+    /// The prefixes and type members whose meanings meet a refinement's bounds with their own.
+    meeting: Vec<(TypeId, SymbolId)>,
     /// What type symbols stand for through prefixes, by symbol and prefix.
     meanings: context_memo::ContextMemo<(SymbolId, Option<TypeId>), crate::subtype::Meaning>,
     /// The type parameters of each class and method that declares some, in order.

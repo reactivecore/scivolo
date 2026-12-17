@@ -55,6 +55,7 @@ impl Universe {
             joint_members: self.joint_members.clone(),
             reducing: self.reducing,
             refining: self.refining.clone(),
+            meeting: self.meeting.clone(),
             wildcard_aliasing: self.wildcard_aliasing.clone(),
             completing_parents: self.completing_parents.clone(),
             source_children: self.source_children.clone(),
