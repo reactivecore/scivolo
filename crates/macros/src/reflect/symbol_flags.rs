@@ -92,12 +92,26 @@ impl Host {
     }
 
     /// Determines whether trees the run does not type may use value or parameter `s` as a path,
-    /// so that its `StableRealizable` is not known.
+    /// so that its `StableRealizable` is not known: under `--file-group`, only a member another
+    /// file can name.
     fn may_be_used_as_path_unseen(&self, s: SymbolId) -> bool {
         let sym = self.u.symbol(s);
         let value =
             matches!(sym.kind, Kind::Val | Kind::Param) && !sym.flags.has(OBJECT) && !sym.flags.has(MUTABLE);
-        value && !self.u.is_used_as_path(s) && (self.u.paths_partial() || self.in_earlier_run(s))
+        let partial = self.u.paths_partial() && !self.is_local(s);
+        value && !self.u.is_used_as_path(s) && (partial || self.in_earlier_run(s))
+    }
+
+    /// Determines whether `s` is local: a term owns it or one of its owners.
+    fn is_local(&self, s: SymbolId) -> bool {
+        let mut owner = self.u.symbol(s).owner;
+        while let Some(o) = owner {
+            if self.u.symbol(o).kind.is_term() {
+                return true;
+            }
+            owner = self.u.symbol(o).owner;
+        }
+        false
     }
 
     /// Determines whether `s` is defined in a class an earlier run of the suspended files compiled.

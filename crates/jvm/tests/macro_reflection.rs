@@ -428,7 +428,7 @@ D$package$.given_Ordering_K [Flags.Final | Flags.Given | Flags.JavaStatic | Flag
 
 /// `Flags.show` of a value that a method body of another file uses as a path gives its
 /// `StableRealizable` in one process, as dotty does, and is refused where that file is another
-/// process's (`--processes 2`), whose bodies go untyped.
+/// process's (`--processes 2`), whose bodies go untyped; a local value's is known there too.
 #[test]
 fn flags_show_of_paths_in_bodies_of_other_file_groups() {
     if Command::new("java").arg("-version").output().is_err() {
@@ -452,6 +452,15 @@ fn flags_show_of_paths_in_bodies_of_other_file_groups() {
     let compiled = compile(&args, &dir.join("out-2"), &sources);
     let err = String::from_utf8_lossy(&compiled.stderr);
     assert!(!compiled.status.success() && err.contains("flags the frontend does not know"), "{err}");
+
+    let local = "object Use { def main(args: Array[String]): Unit = { val loc = Paths.pathVal; println(lib.M.flagsOf(loc)) } }\n";
+    let sources = written(&dir.join("src-local"), &[("P.scala", paths), ("Use.scala", local)]);
+    let one = compile(&["--cp".as_ref(), cp.as_os_str()], &dir.join("out-local"), &sources);
+    assert!(one.status.success(), "{}", String::from_utf8_lossy(&one.stderr));
+    let two = compile(&args, &dir.join("out-local-2"), &sources);
+    assert!(two.status.success(), "{}", String::from_utf8_lossy(&two.stderr));
+    let printed = run_use(&[&dir.join("out-local-2"), &cp]);
+    assert_eq!(printed, run_use(&[&dir.join("out-local"), &cp]));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
