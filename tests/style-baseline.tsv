@@ -226,7 +226,6 @@ crates/typer/src/typer/ident_hint.rs	fn-lines	missing_ident
 crates/typer/src/typer/idents.rs	fn-lines	typed_ident
 crates/typer/src/typer/implicits/attempts.rs	pub-tuple	speculatively
 crates/typer/src/typer/implicits/capture.rs	fn-lines	captured
-crates/typer/src/typer/implicits/scope.rs	fn-lines	add_class
 crates/typer/src/typer/implicits/synthesis/manifests.rs	fn-lines	manifest_of
 crates/typer/src/typer/implicits/synthesis/mirrors/sources.rs	fn-lines	reduced_source
 crates/typer/src/typer/implicits/views/conversions.rs	fn-lines	applied_conversion

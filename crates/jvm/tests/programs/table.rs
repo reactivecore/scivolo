@@ -608,6 +608,11 @@ pub const PROGRAMS: &[Program] = &[
         "quotes heal a path dependent type of a lambda parameter by its given Type",
     ),
     program(
+        "quotesbound",
+        "quotesbound",
+        "quotes on a Quotes of a type parameter bounded by Quotes & Singleton",
+    ),
+    program(
         "viewargretyped",
         "viewargretyped",
         "views on the qualifier are searched with arguments typed anew",
