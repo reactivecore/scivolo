@@ -986,4 +986,14 @@ pub const PROGRAMS: &[Program] = &[
         "Main",
         "a type member bounded by its class refined by that member, selected on a value of it",
     ),
+    program(
+        "matchavoid",
+        "Test",
+        "a block whose function type takes a match type over a local value takes Nothing (#1039)",
+    ),
+    program(
+        "summonfromfailing",
+        "Test",
+        "summonFrom takes its default case past a transparent given whose summonInline is not reduced (#1038)",
+    ),
 ];
