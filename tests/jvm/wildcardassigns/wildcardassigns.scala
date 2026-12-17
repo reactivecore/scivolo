@@ -20,6 +20,9 @@ object wildcardassigns {
     p = any.mp(x => List(x), 5)
     println(p.xs)
     println(q.xs)
+    var d = any.mp(x => List(x))
+    d = any.mp(x => List(x, x))
+    println(d.xs)
     println(new Box("b").local())
   }
 }
