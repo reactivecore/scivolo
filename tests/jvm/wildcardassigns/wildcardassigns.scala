@@ -9,6 +9,8 @@ class Box[T](var v: T) {
   }
 }
 
+class Kept extends Box[String]("k") { var y = any.v }
+
 object wildcardassigns {
   def any: Buf[?] = new Buf(List("w"))
   def main(args: Array[String]): Unit = {
@@ -24,5 +26,8 @@ object wildcardassigns {
     d = any.mp(x => List(x, x))
     println(d.xs)
     println(new Box("b").local())
+    val k = new Kept
+    k.y = k.y
+    println(k.y)
   }
 }

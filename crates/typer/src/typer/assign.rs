@@ -121,7 +121,7 @@ impl Typer<'_> {
             Some(t) if matches!(self.u.ty(t), Type::Sym(Some(_), _)) => self.u.widen(t),
             _ => self.u.info(var),
         };
-        let info = self.approximate_wildcard_selections(info, (var, -1));
+        let info = self.approximate_wildcard_selections(info, var, -1);
         let rhs = self.typed(rhs, Pt::Type(info), ctx);
         let unit = self.unit_type();
         let span = self.ast.span(id);
@@ -134,11 +134,13 @@ impl Typer<'_> {
     /// bound on that side; an invariant type argument mentioning one makes the applied type
     /// `Nothing` below, `Any` above. At variance -1 this is the type a value assigned to `var` must
     /// have, as `L` for `box.v` of `var box: Box[? >: L]` (dotty's `lhsBounds` in `typedAssign`);
-    /// a selection the type of a local `var w = any.mp(…)` holds stays.
-    fn approximate_wildcard_selections(&mut self, t: TypeId, (var, v): (SymbolId, i8)) -> TypeId {
+    /// a selection the declared type of `var` holds, as `Box[?]#T` of `var w = any.v`, stays.
+    fn approximate_wildcard_selections(&mut self, t: TypeId, var: SymbolId, v: i8) -> TypeId {
         let ty = *self.u.ty(t);
         match ty {
-            Type::Sym(Some(prefix), p) if !self.u.is_value_path(prefix) && self.seen_param(var, p) => {
+            Type::Sym(Some(prefix), p)
+                if !self.u.is_value_path(prefix) && self.seen_param(var, p) && !self.declares(var, t) =>
+            {
                 let Some(arg) = self.u.arg_for_param(prefix, p) else { return t };
                 self.u.bounds(arg).map_or(t, |(lo, hi)| if v < 0 { lo } else { hi })
             }
@@ -148,8 +150,8 @@ impl Typer<'_> {
                 let mut mapped = Vec::new();
                 for (i, a) in self.u.types_of(args).to_vec().into_iter().enumerate() {
                     let variance = self.u.arg_variance(a, variances.get(i).copied().unwrap_or(0), v);
-                    let x = self.approximate_wildcard_selections(a, (var, variance));
-                    if variance == 0 && self.approximate_wildcard_selections(a, (var, 1)) != a {
+                    let x = self.approximate_wildcard_selections(a, var, variance);
+                    if variance == 0 && self.approximate_wildcard_selections(a, var, 1) != a {
                         return if v < 0 { tasty::NOTHING } else { tasty::ANY };
                     }
                     mapped.push(x);
@@ -157,18 +159,18 @@ impl Typer<'_> {
                 self.u.intern_applied(tycon, &mapped)
             }
             Type::And(a, b) => {
-                let x = self.approximate_wildcard_selections(a, (var, v));
-                let y = self.approximate_wildcard_selections(b, (var, v));
+                let x = self.approximate_wildcard_selections(a, var, v);
+                let y = self.approximate_wildcard_selections(b, var, v);
                 self.u.intern_type(Type::And(x, y))
             }
             Type::Or(a, b, soft) => {
-                let x = self.approximate_wildcard_selections(a, (var, v));
-                let y = self.approximate_wildcard_selections(b, (var, v));
+                let x = self.approximate_wildcard_selections(a, var, v);
+                let y = self.approximate_wildcard_selections(b, var, v);
                 self.u.intern_type(Type::Or(x, y, soft))
             }
             Type::Bounds(lo, hi) => {
-                let x = self.approximate_wildcard_selections(lo, (var, -v));
-                let y = self.approximate_wildcard_selections(hi, (var, v));
+                let x = self.approximate_wildcard_selections(lo, var, -v);
+                let y = self.approximate_wildcard_selections(hi, var, v);
                 self.u.intern_type(Type::Bounds(x, y))
             }
             _ => t,
@@ -187,5 +189,11 @@ impl Typer<'_> {
             owner = self.u.symbol(o).owner;
         }
         false
+    }
+
+    /// Whether the declared type of `var` has `t` as a part.
+    fn declares(&mut self, var: SymbolId, t: TypeId) -> bool {
+        let info = self.u.info(var);
+        self.u.any_part(info, &mut |_, part| part == t)
     }
 }
