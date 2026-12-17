@@ -39,7 +39,10 @@ impl Typer<'_> {
             return Some(self.unsupported(id, what));
         }
         let info = self.u.info(sym);
-        let alias = self.u.type_alias(info)?;
+        let alias = match self.u.ty(info) {
+            Type::Lambda { .. } => self.u.alias_of(sym)?,
+            _ => self.u.type_alias(info)?,
+        };
         Some(self.alias_projection(id, (qual, name), sym, alias))
     }
 
@@ -70,9 +73,10 @@ impl Typer<'_> {
             let tpe = self.u.intern_type(Type::Sym(Some(pre), sym));
             return self.tpd.node(T::Select { qualifier: qual, name }, span, Some(tpe), Some(sym));
         }
-        let seen = match self.refers_to_this(alias) {
-            true => alias,
-            false => self.u.type_alias(info).unwrap_or(alias),
+        let seen = match (self.refers_to_this(alias), self.u.ty(info)) {
+            (true, _) => alias,
+            (false, Type::Lambda { .. }) => info,
+            (false, _) => self.u.type_alias(info).unwrap_or(alias),
         };
         let Some(alias) = self.expand_owner_aliases(seen, owner) else {
             if self.refers_to_member_of(seen, owner) {

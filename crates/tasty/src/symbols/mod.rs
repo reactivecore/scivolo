@@ -67,6 +67,7 @@ mod selves;
 mod stable_paths;
 mod string_constants;
 mod subst_approx;
+mod super_accessors;
 mod symbol;
 mod table;
 mod type_params;
@@ -197,6 +198,8 @@ pub struct Universe {
     /// The sealed classes whose children a disjointness proof or a sum mirror used (dotty's
     /// `ChildrenQueried`).
     children_queried: SharedSet<SymbolId>,
+    /// The super accessors pickling made for each source class, outside its declarations.
+    super_accessors: SharedMap<SymbolId, Vec<SymbolId>>,
     /// The values the run's trees use as paths (dotty's `StableRealizable` of `realizability`).
     stable_paths: stable_paths::StablePaths,
 }

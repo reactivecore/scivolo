@@ -68,12 +68,14 @@ impl Host {
         found
     }
 
-    /// Lists the declarations of class `c` in the order dotty enters them while it compiles `c`:
-    /// those of a class an earlier run of the suspended files compiled with its super accessors
-    /// last, which dotty's `PostTyper` enters after the others.
+    /// Lists the declarations of class `c` in the order dotty enters them while it compiles `c`,
+    /// with its super accessors last, which dotty's `PostTyper` enters after the others: those
+    /// pickling made for a class of the run, those of a class an earlier run of the suspended
+    /// files compiled moved there.
     fn in_run_order(&self, c: SymbolId) -> Vec<SymbolId> {
-        let decls = self.u.symbol(c).decls.clone();
+        let mut decls = self.u.symbol(c).decls.clone();
         if self.u.class_origin(c) != Some(ClassOrigin::EarlierRun) {
+            decls.extend_from_slice(self.u.super_accessors(c));
             return decls;
         }
         let is_accessor = |&d: &SymbolId| {

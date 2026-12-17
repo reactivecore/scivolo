@@ -61,6 +61,7 @@ impl Universe {
             completing_parents: self.completing_parents.clone(),
             source_children: self.source_children.clone(),
             children_queried: self.children_queried.clone(),
+            super_accessors: self.super_accessors.clone(),
             stable_paths: self.stable_paths.clone(),
         }
     }
