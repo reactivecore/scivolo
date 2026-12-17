@@ -215,3 +215,25 @@ Nil []
         assert_eq!(out, dotty);
     }
 }
+
+/// A macro may make a local variable with `Flags.Deferred | Flags.Mutable` and define it without
+/// a right-hand side, as tethys' reader derivation does (#1006).
+#[test]
+fn deferred_local_variables_made_by_macros() {
+    let lib = "package lib
+import scala.quoted.*
+object D:
+  inline def deferredVar: String = ${ deferredVarImpl }
+  def deferredVarImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val flags = Flags.Deferred | Flags.Mutable
+    val v = Symbol.newVal(Symbol.spliceOwner, \"v\", TypeRepr.of[Int], flags, Symbol.noSymbol)
+    val read = Ref(v).asExprOf[Int]
+    val shown = Expr(v.flags.show)
+    val result = '{ $shown + \" \" + ($read + 1) }.asTerm
+    Block(List(ValDef(v, None), Assign(Ref(v), '{ 41 }.asTerm)), result).asExprOf[String]
+";
+    if let Some(out) = printed("macro-deferred-var", &[("D.scala", lib)], "lib.D.deferredVar") {
+        assert_eq!(out, "Flags.Deferred | Flags.Mutable 42\n");
+    }
+}

@@ -18,7 +18,8 @@ const PARAM: u32 = 4;
 const ABS_OVERRIDE: u32 = 5;
 const JAVA_DEFINED: u32 = 50;
 const SCALA2X: u32 = 51;
-const DEFERRED: u32 = 53;
+/// The bit of `Flags.Deferred`.
+pub const DEFERRED: u32 = 53;
 
 impl Host {
     /// The flags of `s` as dotty's `TreeUnpickler` reads them (`readModifiers`, `normalizeFlags`),
@@ -79,8 +80,12 @@ impl Host {
     }
 
     /// Whether `s` is a value or method member of a class without a definition, but for a
-    /// constructor, an abstract type member or an opaque type alias.
+    /// constructor, an abstract type member, an opaque type alias or a local value
+    /// `Symbol.newVal` made with `Flags.Deferred`.
     pub fn is_deferred(&mut self, s: SymbolId) -> bool {
+        if self.made.deferred.contains(&s) {
+            return true;
+        }
         let sym = self.u.symbol(s);
         let (kind, tasty, opaque) = (sym.kind, sym.tree.is_some(), sym.flags.has(OPAQUE));
         if !sym.owner.is_some_and(|o| self.u.is_class(o)) || self.u.is_constructor(s) {

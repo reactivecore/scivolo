@@ -3,6 +3,7 @@
 //! The definitions macros make: new value and method symbols, fresh names, `ValDef`s, `DefDef`s
 //! and copies of definitions.
 
+use super::symbol_flags::DEFERRED;
 use super::{Fallible, unsupported};
 use crate::host::Host;
 use syntax::ast::TName;
@@ -22,9 +23,18 @@ impl Host {
         self.fresh.next_in(file, &mut self.names, prefix)
     }
 
+    /// `Symbol.newVal(owner, name, info, flags, _)`; refused with `Flags.Deferred` in a class.
     pub fn new_val(&mut self, owner: SymbolId, info: TypeId, flags: u64, name: String) -> Fallible<SymbolId> {
         let owner = self.made_owner(owner);
-        self.reflect().new_term((owner, &name, Kind::Val), info, flags)
+        let deferred = flags & 1 << DEFERRED != 0;
+        if deferred && self.u.is_class(owner) {
+            return unsupported("Symbol.newVal of a deferred member of a class");
+        }
+        let s = self.reflect().new_term((owner, &name, Kind::Val), info, flags & !(1 << DEFERRED))?;
+        if deferred {
+            self.made.deferred.insert(s);
+        }
+        Ok(s)
     }
 
     /// `Symbol.newMethod`: the method with its parameters made from `info`, synthetic, as

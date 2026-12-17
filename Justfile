@@ -666,8 +666,8 @@ typer-report filter="": (_build "typer")
     python3 scripts/typer-tests.py report {{ filter }}
 
 # Compile tests/from-tasty-libs with scivolo-jvm against the JVM-only jars of play-json 3.0.6,
-# upickle 4.4.3, slick 3.6.1, tapir 1.14.2, munit 1.3.6, jsoniter-scala 2.43.0, enumeratum 1.9.8
-# and zio-test 2.1.27 (scivolo-fetch), their macros lowered from TASTy in a fresh cache, and run each on
+# upickle 4.4.3, slick 3.6.1, tapir 1.14.2, munit 1.3.6, jsoniter-scala 2.43.0, enumeratum 1.9.8,
+# zio-test 2.1.27 and tethys 0.29.7 (scivolo-fetch), their macros lowered from TASTy in a fresh cache, and run each on
 # `java -Xverify:all` against what dotty prints. Needs the network on first use. Not in `ci`.
 [group('jvm'), doc("Compile and run tests/from-tasty-libs against JVM-only libraries")]
 from-tasty-libs: (_build "jvm fetch")
@@ -702,6 +702,9 @@ from-tasty-libs: (_build "jvm fetch")
         'Vector(Red, Green)\nGreen\nVector(Low, High)\nHigh\nVector(Metre, Second)\nSome(second)' \
         --scalac-option=-Yretain-trees
     check ziotest ZioTestMain dev.zio:zio-test_3:2.1.27 'true'
+    check tethys TethysMain \
+        'com.tethys-json:tethys-derivation_3:0.29.7 com.tethys-json:tethys-jackson213_3:0.29.7' \
+        'Right(Customer(a,1,None))'
     echo "cache: $(du -sh "$SCIVOLO_CACHE/tasty-nir" | cut -f1)"
     exit $status
 

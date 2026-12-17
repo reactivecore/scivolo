@@ -4,9 +4,9 @@
 //! Local definitions and assignments to locals (dotty's `genStat`), and the descriptors of
 //! locals and fields.
 
+use super::Gen;
 use super::body::Body;
 use super::descriptors::{NULL, descriptor, param_local_descriptor};
-use super::{Gen, unsupported};
 use classfile::Label;
 use lower::Result;
 use names::nme;
@@ -112,14 +112,19 @@ impl Gen<'_, '_> {
         }
     }
 
-    /// Local definition `t` with value `rhs`, a `BoxedUnit` for a `Unit` local.
+    /// Local definition `t` with value `rhs`, a `BoxedUnit` for a `Unit` local; the zero of its
+    /// type without `rhs`, as a macro defines a local (dotty's `emitZeroOf`).
     pub fn gen_val_def(&mut self, b: &mut Body, t: TNodeId, rhs: Option<TNodeId>) -> Result<i32> {
         let sym = self.l.tpd.sym(t).expect("a local's symbol");
         let desc = self.storage_descriptor(sym);
-        let Some(rhs) = rhs else { return unsupported(self.l.tpd.span(t), "a local without a value") };
         let slot = b.local(sym, desc.clone());
-        self.expr_expect(b, rhs, &desc)?;
-        self.cast_to_null(b, rhs, &desc);
+        match rhs {
+            Some(rhs) => {
+                self.expr_expect(b, rhs, &desc)?;
+                self.cast_to_null(b, rhs, &desc);
+            }
+            None => zero(b, &desc),
+        }
         b.code.store(&desc, slot);
         self.name_block_local(b, sym, &desc, slot);
         Ok(0)
@@ -170,6 +175,17 @@ impl Gen<'_, '_> {
         self.line(b, t);
         b.code.store(&desc, slot);
         Ok(Some(0))
+    }
+}
+
+/// Pushes the zero of descriptor `desc`: `null` for a reference (dotty's `emitZeroOf`).
+fn zero(b: &mut Body, desc: &str) {
+    match desc.as_bytes().first() {
+        Some(b'Z' | b'B' | b'S' | b'C' | b'I') => b.code.int(b.pool, 0),
+        Some(b'J') => b.code.long(b.pool, 0),
+        Some(b'F') => b.code.float(b.pool, 0.0),
+        Some(b'D') => b.code.double(b.pool, 0.0),
+        _ => b.code.aconst_null(),
     }
 }
 
