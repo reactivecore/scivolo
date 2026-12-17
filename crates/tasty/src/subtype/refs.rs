@@ -41,13 +41,16 @@ impl Named {
 impl Cmp<'_> {
     /// What `t` names, if it is a named type.
     pub fn named(&mut self, t: TypeId) -> Option<Named> {
-        let u = &mut *self.u;
-        let (prefix, name) = match *u.ty(t) {
+        let (prefix, name) = match *self.u.ty(t) {
             Type::TypeRef(p, n) | Type::TermRef(p, n) => (p, n),
-            Type::Sym(p, s) => return Some(Named { sym: Some(s), prefix: p, meaning: meaning(u, s, p) }),
+            Type::Sym(p, s) => {
+                return Some(Named { sym: Some(s), prefix: p, meaning: meaning(self.u, s, p) });
+            }
             _ => return None,
         };
-        Some(match u.resolve_ref(t) {
+        let resolved = self.u.resolve_ref(t).or_else(|| self.var_member(t));
+        let u = &mut *self.u;
+        Some(match resolved {
             Some(s) => Named { sym: Some(s), prefix: Some(prefix), meaning: meaning(u, s, Some(prefix)) },
             None => {
                 let typeref = u.type_ref(t).is_some();

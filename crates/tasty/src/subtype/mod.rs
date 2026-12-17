@@ -39,6 +39,7 @@ mod refs;
 mod singletons;
 mod third;
 mod unions;
+mod var_prefixes;
 mod walk;
 
 pub use gadt_symbols::GadtSymbols;

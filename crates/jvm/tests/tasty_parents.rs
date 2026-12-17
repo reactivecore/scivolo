@@ -165,3 +165,8 @@ fn overrides_match_members_of_self_types_and_higher_kinded_bounds_read_from_tast
 fn members_of_unions_read_from_tasty_are_those_of_their_join() {
     runs_against_tasty("unionprefixes", "unionprefixes");
 }
+
+#[test]
+fn arguments_of_a_type_selected_from_a_path_fit_a_result_read_from_tasty_selecting_it() {
+    runs_against_tasty("pathstreams", "Main");
+}
