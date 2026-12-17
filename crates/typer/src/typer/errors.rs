@@ -209,9 +209,11 @@ pub fn missing_type_parameter_in_type_app(tycon: &str) -> Message {
     message(MissingTypeParameterInTypeApp, "Type", false, format!("Missing type parameter for {tycon}"))
 }
 
-/// The error of a type argument shown as `arg` of another kind than its type parameter.
-pub fn wrong_kind_of_type_arg(arg: &str) -> Message {
-    format!("Type argument {arg} does not have the same kind as its bound").into()
+/// The error of a type argument shown as `arg` of another kind than its type parameter, whose
+/// bounds are shown as `bounds` where known.
+pub fn wrong_kind_of_type_arg(arg: &str, bounds: Option<&str>) -> Message {
+    let bounds = bounds.map(|b| format!(" {b}")).unwrap_or_default();
+    format!("Type argument {arg} does not have the same kind as its bound{bounds}").into()
 }
 
 /// `TypeDoesNotTakeParameters` for the type shown as `tpe`, not an F-bounded type parameter.
