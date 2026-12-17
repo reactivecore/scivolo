@@ -11,9 +11,7 @@ use tasty::{Kind, NameId, SymbolId, Type, TypeId, TypeVars};
 
 impl Typer<'_> {
     /// Whether the callee's parameter type may give a parameter of expected type `formal` its
-    /// type: none, a wildcard without lower bound, one with a wildcard in it, as `Request[?]` of
-    /// a default argument `identity[Request[F]](_)` of a parameter of type `Request[F] => Request[F]`,
-    /// or one not fully defined.
+    /// type: none, a wildcard without lower bound, one with a wildcard in it, or one not fully defined.
     pub fn wants_callee_type(&mut self, formal: Option<TypeId>) -> bool {
         formal.is_none_or(|f| {
             self.is_bottom_wildcard(f) || self.has_proto_wildcard(f) || !self.is_fully_defined(f)
