@@ -13,8 +13,9 @@ use crate::{View, view};
 pub struct Annotations {
     /// The annotation classes of each symbol.
     pub classes: SharedMap<SymbolId, Vec<SymbolId>>,
-    /// The string literal that is the only argument of each such annotation, by symbol and class.
-    pub strings: SharedMap<(SymbolId, SymbolId), Vec<Option<String>>>,
+    /// The arguments of each such annotation with arguments, by symbol and class, in order: each
+    /// one's string if it is a string literal.
+    pub strings: SharedMap<(SymbolId, SymbolId), Vec<Vec<Option<String>>>>,
     /// The symbol the path that is the first argument of each such annotation of a pickle refers
     /// to, by symbol and class.
     pub paths: SharedMap<(SymbolId, SymbolId), SymbolId>,
@@ -52,16 +53,22 @@ impl Universe {
         self.annotations(sym).iter().any(|&c| self.full_name(c) == full)
     }
 
-    /// Records one more annotation with arguments of class `class` on `sym`, a symbol defined
-    /// outside TASTy, with `arg` if a string literal is its only argument.
-    pub fn annotate_string(&mut self, sym: SymbolId, class: SymbolId, arg: Option<String>) {
-        self.annotations.strings.get_or_insert_with((sym, class), Vec::new).push(arg);
+    /// Records one more annotation of class `class` on `sym`, a symbol defined outside TASTy, with
+    /// arguments `args`: each one's string if it is a string literal.
+    pub fn annotate_args(&mut self, sym: SymbolId, class: SymbolId, args: Vec<Option<String>>) {
+        self.annotations.strings.get_or_insert_with((sym, class), Vec::new).push(args);
     }
 
-    /// The string literal arguments recorded for the annotations of class `class` on `sym`, one
-    /// per annotation with arguments, in order.
-    pub fn annotation_strings(&self, sym: SymbolId, class: SymbolId) -> &[Option<String>] {
+    /// The arguments recorded for the annotations of class `class` on `sym`, one list per
+    /// annotation with arguments, in order: each one's string if it is a string literal.
+    pub fn annotation_args(&self, sym: SymbolId, class: SymbolId) -> &[Vec<Option<String>>] {
         self.annotations.strings.get(&(sym, class)).map_or(&[], Vec::as_slice)
+    }
+
+    /// Collects the first argument recorded for each annotation of class `class` on `sym` with
+    /// arguments, in order: its string if it is a string literal.
+    pub fn annotation_strings(&self, sym: SymbolId, class: SymbolId) -> Vec<Option<String>> {
+        self.annotation_args(sym, class).iter().map(|args| args.first().cloned().flatten()).collect()
     }
 
     /// Records meta-annotation class `meta` on an annotation of class `class` on `sym`.
@@ -145,6 +152,17 @@ impl Universe {
         self.annotation_strings(sym, class).first().cloned().flatten()
     }
 
+    /// Collects the arguments of the first annotation of the class with full name `full` on
+    /// `sym`, in its TASTy or recorded for a symbol of this run: each one's string if it is a
+    /// string literal; none without such an annotation or arguments.
+    pub fn annotation_literals(&mut self, sym: SymbolId, full: &str) -> Vec<Option<String>> {
+        if self.symbol(sym).tree.is_some() {
+            return self.annotation_string_args(sym, full);
+        }
+        let class = self.annotations(sym).iter().copied().find(|&c| self.full_name(c) == full);
+        class.and_then(|c| self.annotation_args(sym, c).first().cloned()).unwrap_or_default()
+    }
+
     /// Records the annotations on `from`, in its TASTy or recorded, on `to` with their string
     /// arguments and meta-annotations, but those of the class with full name `except`.
     pub fn copy_annotations(&mut self, from: SymbolId, to: SymbolId, except: &str) {
@@ -163,8 +181,8 @@ impl Universe {
     /// and meta-annotations.
     pub fn copy_annotation(&mut self, from: SymbolId, to: SymbolId, class: SymbolId) {
         self.annotate(to, class);
-        for arg in self.annotation_strings(from, class).to_vec() {
-            self.annotate_string(to, class, arg);
+        for args in self.annotation_args(from, class).to_vec() {
+            self.annotate_args(to, class, args);
         }
         if let Some(metas) = self.annotations.metas.get(&(from, class)).cloned() {
             self.annotations.metas.get_or_insert_with((to, class), Vec::new).extend(metas);

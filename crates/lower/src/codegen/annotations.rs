@@ -32,9 +32,8 @@ enum Gives {
     Id,
     /// `blocking` of the `extern` attribute of an extern definition.
     Blocking,
-    /// Nothing; the code generator reads it and its string argument, if any.
+    /// Nothing; the code generator reads it and its string arguments, if any.
     Generated,
-    Refused,
 }
 
 const ANNOTATIONS: [(&str, Gives); 21] = [
@@ -53,7 +52,7 @@ const ANNOTATIONS: [(&str, Gives); 21] = [
     ("scala.scalanative.annotation.nonExtern", Gives::Generated),
     ("scala.scalanative.reflect.annotation.EnableReflectiveInstantiation", Gives::Generated),
     ("scala.scalanative.runtime.struct", Gives::Generated),
-    ("scala.scalanative.unsafe.exportAccessors", Gives::Refused),
+    ("scala.scalanative.unsafe.exportAccessors", Gives::Generated),
     ("scala.scalanative.unsafe.exported", Gives::Generated),
     ("scala.scalanative.unsafe.name", Gives::Id),
     ("scala.scalanative.unsafe.package$.blocking", Gives::Blocking),
@@ -79,8 +78,8 @@ pub fn check_annotations(l: &mut Lower, root: TNodeId) -> Result<()> {
             let what = || format!("annotation @{}", l.u.full_name(class));
             let strings = l.u.annotation_strings(sym, class);
             let literal = !strings.is_empty() && strings.iter().all(Option::is_some);
+            let all_literal = l.u.annotation_args(sym, class).iter().flatten().all(Option::is_some);
             match gives(l, class) {
-                Some(Gives::Refused) => return unsupported(l.tpd.span(t), what()),
                 Some(Gives::Align) if strings.iter().any(Option::is_none) => {
                     return unsupported(
                         l.tpd.span(t),
@@ -96,7 +95,7 @@ pub fn check_annotations(l: &mut Lower, root: TNodeId) -> Result<()> {
                 Some(Gives::Named(_) | Gives::Id) if !literal => {
                     return unsupported(l.tpd.span(t), format!("{} without a string literal", what()));
                 }
-                Some(Gives::Generated) if strings.iter().any(Option::is_none) => {
+                Some(Gives::Generated) if !all_literal => {
                     return unsupported(l.tpd.span(t), format!("{} without a string literal", what()));
                 }
                 _ => {}

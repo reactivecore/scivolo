@@ -63,8 +63,8 @@ impl<'a> Inlining<'a> {
         }
         for c in self.u.annotations(s).to_vec() {
             self.u.annotate(n, c);
-            for arg in self.u.annotation_strings(s, c).to_vec() {
-                self.u.annotate_string(n, c, arg);
+            for args in self.u.annotation_args(s, c).to_vec() {
+                self.u.annotate_args(n, c, args);
             }
         }
     }

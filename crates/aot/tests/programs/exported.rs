@@ -1,5 +1,6 @@
 //! Links `tests/aot/exports/exports.c`, which calls the functions `exports.scala` exports, and
-//! refuses the C names of `tests/aot/exportclashes` that clash.
+//! refuses the C names of `tests/aot/exportclashes` that clash and the exports Scala Native
+//! refuses there.
 
 use crate::{build_with, output, run_bin, timeout};
 use std::path::{Path, PathBuf};
@@ -31,6 +32,24 @@ fn exported_functions_are_called_by_their_c_names() {
     assert_eq!(run_bin(&bin, &[]), expected);
 }
 
+/// The `@exportAccessors` getters and setters of `tests/aot/exportaccessors`, with given and
+/// default C names, are called from C; a `val` has no setter. The output is Scala Native's.
+#[test]
+fn exported_accessors_are_called_by_their_c_names() {
+    let sources = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/aot/exportaccessors");
+    let dir = empty_dir("accessors");
+    let object = dir.join("exportaccessors.o");
+    let c = sources.join("exportaccessors.c");
+    build_with(Command::new("cc").arg("-c").arg(c), &object, timeout());
+
+    let bin = dir.join("exportaccessors");
+    let mut compile = Command::new(env!("CARGO_BIN_EXE_scivolo-aot"));
+    compile.arg("--native-linking").arg(&object).args(["--main", "exportaccessors"]).arg(&sources);
+    build_with(&mut compile, &bin, timeout());
+    let expected = std::fs::read_to_string(sources.join("exportaccessors.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &[]), expected);
+}
+
 /// The error with which `scivolo-aot` refuses `tests/aot/exportclashes/name.scala`.
 fn refusal(name: &str) -> String {
     let source =
@@ -52,4 +71,15 @@ fn clashing_c_names_of_exports_are_refused() {
     let prefix = "scivolo-aot: @exported name \"scivolo_aot_enter_managed\" of prefix.clash: the prefix \
                   scivolo_aot_ is reserved for the runtime of scivolo-aot\n";
     assert_eq!(refusal("prefix"), prefix);
+}
+
+#[test]
+fn exports_of_the_wrong_kind_are_refused() {
+    let refused = |name: &str, what: &str, at: &str| {
+        let out = refusal(name);
+        assert!(out.contains(&format!("the lowering does not support {what} at ")), "{out}");
+        assert!(out.ends_with(&format!("/{name}.scala:{at}\n")), "{out}");
+    };
+    refused("value", "@exported values, which need @exportAccessors", "4:16");
+    refused("method", "@exportAccessors of a method", "4:23");
 }

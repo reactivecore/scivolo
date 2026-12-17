@@ -2,7 +2,7 @@
 
 use crate::symbols::entries::{annotations, first_int, first_string, names_ref};
 use crate::symbols::{FileId, SymbolId, Universe};
-use crate::tags::NEW;
+use crate::tags::{NEW, STRINGconst};
 use crate::{Ast, NodeId, View, view};
 
 /// How many aliases the type of an annotation is followed through for its meta-annotations.
@@ -85,6 +85,19 @@ impl Universe {
         let (file, call) = call(self, sym, full)?;
         let (ast, names) = self.file(file);
         first_string(ast, names, call)
+    }
+
+    /// Collects the arguments of the annotation of the class with full name `full` on `sym` in
+    /// its TASTy: each one's string if it is a string literal.
+    pub fn annotation_string_args(&mut self, sym: SymbolId, full: &str) -> Vec<Option<String>> {
+        let Some((file, call)) = call(self, sym, full) else { return Vec::new() };
+        let (ast, names) = self.file(file);
+        let View::Apply { args, .. } = view(ast, ast.deref(call)) else { return Vec::new() };
+        let string = |arg: NodeId| {
+            let node = ast.node(ast.deref(arg));
+            (node.tag == STRINGconst).then(|| names.get(node.a as usize).cloned()).flatten()
+        };
+        args.iter().map(|&arg| string(arg)).collect()
     }
 
     /// The classes of the annotations on `sym` in its TASTy, in order.

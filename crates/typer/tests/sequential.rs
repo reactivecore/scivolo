@@ -972,6 +972,19 @@ fn each_annotation_keeps_its_string() {
 }
 
 #[test]
+fn each_annotation_keeps_all_its_strings() {
+    let Some(mut u) = universe() else { return };
+    let text = "class Two(a: String, b: String) extends scala.annotation.StaticAnnotation\n\
+                @Two(\"a\", \"b\") @Two(\"c\", b = \"d\") object Lb\n";
+    assert_eq!(type_unit(&mut u, &mut Units::default(), "Lb.scala", text), Ok(()));
+    let root = u.package("").expect("the empty package");
+    let lb = u.decl(root, "Lb").expect("a lookup")[0];
+    let two = u.decl(root, "Two").expect("a lookup")[0];
+    let string = |s: &str| Some(s.to_owned());
+    assert_eq!(u.annotation_args(lb, two), [vec![string("a"), string("b")], vec![string("c"), None]]);
+}
+
+#[test]
 fn unit_objects_in_jdk_packages_are_values() {
     let Some(mut u) = universe() else { return };
     let text = "package java.io\nobject FilenameFilter { val self: Any = FilenameFilter }\n";
