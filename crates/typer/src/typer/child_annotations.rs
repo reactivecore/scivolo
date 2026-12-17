@@ -94,8 +94,8 @@ impl Typer<'_> {
     }
 
     /// Lists the direct subclasses of sealed class or trait `s` in the order of their
-    /// definitions, an object by its value; for an enum, its cases. For a sealed class of the
-    /// library, the children its TASTy names. For the copy of a local sealed class an inlined
+    /// definitions, an object by its value; for an enum, its cases. For a Java class, as
+    /// `java_children` lists them; for a sealed class of the library, the children its TASTy names. For the copy of a local sealed class an inlined
     /// call made, the copies of the original's children, in their order (`check_copied_sums`
     /// refuses the mirrors of copies that lost children).
     pub fn sealed_children(&mut self, s: SymbolId) -> Result<Vec<SymbolId>, Refusal> {
@@ -103,6 +103,9 @@ impl Typer<'_> {
             return Ok(sealed::enum_cases(self.u, s));
         }
         let Some(&def) = self.syms.def_trees.get(&s) else {
+            if let Some(children) = self.java_children(s) {
+                return children;
+            }
             let Some(types) = self.u.decoded_children(s) else {
                 return self
                     .typed_tree_children(s)

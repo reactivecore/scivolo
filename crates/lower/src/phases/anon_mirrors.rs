@@ -9,7 +9,7 @@ use super::from_product::from_product;
 use super::lift_names::fresh;
 use super::sum_mirrors::enum_ordinal;
 use super::unit_index::UnitIndex;
-use crate::definitions::type_ref;
+use crate::definitions::{Known, type_ref};
 use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
 use syntax::ast::Span;
@@ -52,7 +52,7 @@ pub fn anon_mirror_support(
             }
             (cc.mirror_product, from_product(l, class, linked, (mono, true), focus)?.into_iter().collect())
         }
-        AnonMirror::Sum if has(l.u, linked, ENUM) => {
+        AnonMirror::Sum if has(l.u, linked, ENUM) || is_java_enum(l, linked) => {
             (cc.mirror_sum, enum_ordinal(l, class, (linked, mono), focus)?.into_iter().collect())
         }
         AnonMirror::Sum => {
@@ -61,6 +61,11 @@ pub fn anon_mirror_support(
             (cc.mirror_sum, ordinal.into_iter().collect())
         }
     })
+}
+
+/// Whether class `c` derives from `java.lang.Enum`, as a Java enum does (dotty's `JavaEnum`).
+fn is_java_enum(l: &mut Lower, c: SymbolId) -> bool {
+    l.u.linearization(c).into_iter().any(|b| b != c && l.is_known(b, Known::JavaEnum))
 }
 
 /// The class of type `t`; of an intersection, that of the part deriving from the other's.

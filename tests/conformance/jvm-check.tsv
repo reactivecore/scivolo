@@ -120,6 +120,7 @@ jvm/innerextensions	same
 jvm/inscopeextensionfallback	same		
 jvm/invariantintersection	same		
 jvm/javaannotations	same		
+jvm/javaenummirrors	same
 jvm/javaenums	same		
 jvm/javafieldforwarders	same		
 jvm/javagenericsams	same		
