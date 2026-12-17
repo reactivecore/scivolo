@@ -24,6 +24,7 @@ pub const ALONE: &[&str] = &[
     "matchresults",
     "objects",
     "privateobjects",
+    "reflectivemacro",
     "repeatedtrees",
     "singletonbounds",
     "superaccessors",
@@ -608,6 +609,11 @@ pub const PROGRAMS: &[Program] = &[
         "quotepathtags",
         "quotepathtags",
         "quotes heal a path dependent type of a lambda parameter by its given Type",
+    ),
+    program(
+        "reflectivemacro",
+        "reflectivemacro",
+        "a macro calls Class.getMethod and Method.invoke, failures caught by Try",
     ),
     program(
         "quotesbound",

@@ -119,8 +119,8 @@ impl Vm {
         }
     }
 
-    /// `v` boxed (or unboxed) if `ty` is a primitive type, unchanged otherwise.
-    fn boxing_of(&mut self, ty: TypeId, v: u64, boxing: bool) -> Flow {
+    /// Boxes (or unboxes) `v` if `ty` is a primitive type, else returns it unchanged.
+    pub fn boxing_of(&mut self, ty: TypeId, v: u64, boxing: bool) -> Flow {
         let Some(class) = box_class(self.world.pool.ty(ty)) else { return Ok(v) };
         let name = self.world.top(class);
         let boxed = TypeId(self.world.pool.types.intern(Type::Ref { name, exact: false, nullable: true }));

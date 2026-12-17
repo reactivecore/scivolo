@@ -23,10 +23,14 @@ pub fn file(name: &str) -> Option<&'static [u8]> {
 
 /// Determines whether top-level `name` is an overlay helper (package `scivolo`,
 /// `scala.quoted.runtime.impl` or, for the exceptions a macro may catch and the quirks,
-/// `dotty.tools.dotc`), a class of its own rather than a library class's members.
+/// `dotty.tools.dotc`) or one of `JDK_CLASSES`, a class of its own rather than a library class's
+/// members.
 pub fn is_helper(name: &str) -> bool {
-    HELPER_PACKAGES.iter().any(|p| name.starts_with(p))
+    HELPER_PACKAGES.iter().any(|p| name.starts_with(p)) || JDK_CLASSES.contains(&name)
 }
+
+/// The JDK classes javalib lacks that the overlay defines.
+const JDK_CLASSES: [&str; 1] = ["java.lang.reflect.Method"];
 
 /// Determines whether top-level `name` is of dotty's compiler: a class of that name on the class
 /// path is used in place of the overlay's helper.

@@ -3,5 +3,6 @@ java.lang.Runtime D11totalMemoryjEO
 java.lang.Runtime D9maxMemoryjEO
 java.lang.Runtime D10freeMemoryjEO
 java.lang.Class D16getCanonicalNameL16java.lang.StringEO
+java.lang.Class D9getMethodL16java.lang.StringLAL15java.lang.Class_L24java.lang.reflect.MethodEO
 java.util.ResourceBundle$ D9getBundleL16java.lang.StringL24java.util.ResourceBundleEO
 java.util.ResourceBundle D9getBundleL16java.lang.StringL24java.util.ResourceBundleEo

@@ -26,7 +26,8 @@ JDK's declarations, as whole classes in place of javalib's (`--jdk-tasty libs/jd
   jar's (`--jdk-tasty`, e.g. `libs/jdk-stubs.jar`).
 - `libs/jdk-stubs/JdkClasses.scala` holds JDK classes javalib lacks that library sources import
   (`java.io.SequenceInputStream`); their TASTy is in `libs/jdk-declarations.jar` in the package
-  table, without NIR, so a use fails to link, as in Scala Native.
+  table, without NIR, so a use fails to link, as in Scala Native. Their Java varargs parameter is
+  declared `Array[T] @Repeated` (`Method.invoke`).
 - The values of javalib's objects of JDK classes are static, as their methods are: Java's enum
   constants and static fields (`TimeUnit.SECONDS`) are `TimeUnit::static SECONDS()`.
 - Bodies stay javalib's: the VM runs javalib's NIR. NIR calls keep the JDK's declaring class and

@@ -1,12 +1,15 @@
 package scala.scalanative.runtime
 
 /** `java.lang.Class.getCanonicalName` from the binary name: a `$` before a member's name becomes
- *  `.`; `null` for a local or anonymous class.
+ *  `.`; `null` for a local or anonymous class. `getMethod` as the JVM's, by the VM.
  */
 abstract class _Class[A] {
   def getName(): String = ???
   def isArray(): scala.Boolean = ???
   def getComponentType(): _Class[?] = ???
+
+  def getMethod(name: String, parameterTypes: scala.Array[_Class[?]]): java.lang.reflect.Method =
+    scivolo.Reflection.method(this.asInstanceOf[Class[?]], name, parameterTypes.asInstanceOf[scala.Array[Class[?]]])
 
   def getCanonicalName(): String =
     if (isArray()) {
