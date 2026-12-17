@@ -2315,12 +2315,14 @@ the release binaries, run from the repository root:
     - **Observed**: `default: java.lang.NoSuchMethodException`, `apply:
       java.lang.NoSuchMethodException`, `andThen: java.lang.NoSuchMethodException`.
 87. **An `@exported` function is left out when an `@extern` binding of its C name is in the
-    same LLVM file** (Scala Native 0.5.13 `AbstractCodeGen.scala:147-174`, `genDefns`).
+    same source directory** (Scala Native 0.5.13 `AbstractCodeGen.scala:147-174`, `genDefns`).
     - `Reach.reachModule` reaches the exported functions of every reached object, also in an
-      application, and the code generator names them by their C names. `genDefns` writes the
-      declarations of a file before its definitions and skips a definition whose name it wrote
-      already, so the `@extern` declaration of that name stands for the definition, which is left
-      out. Our executables define the exported function, which the binding calls (case 3, #1029).
+      application, and the code generator names them by their C names. It writes the definitions of
+      one source directory, also of other packages, into one LLVM file (`CodeGen.outputFileId`).
+      `genDefns` writes the declarations of a file before its definitions and skips a definition
+      whose name it wrote already, so the `@extern` declaration of that name stands for the
+      definition, which is left out. Our executables define the exported function, which the
+      binding calls (case 3, #1029).
     - **Reproduce**: the program below as `Exported.scala`, `scala-cli --power package
       --server=false -S 3.9.0 --native --native-version 0.5.13 Exported.scala -o Exported`; ours
       with the file in a directory `dir`, `just aot-src dir Exported`

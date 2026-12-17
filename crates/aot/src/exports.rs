@@ -6,11 +6,21 @@
 use crate::R;
 use crate::classes::ClassId;
 use crate::reach::Reach;
-use nir::{Attr, Defn, DefnKind, Pool};
+use nir::{Attr, Defn, DefnKind, GlobalId, Inst, Op, Pool, Val};
 
-/// The owners of the runtime's exported functions, which the codegen reaches where its C runtime
-/// calls them.
-const RUNTIME_OWNERS: [&str; 2] = ["scala.scalanative.runtime.", "java.lang.Thread$"];
+/// The C names of the exported functions of Scala Native's runtime that the C runtime of
+/// `scivolo-aot` replaces: those of its exceptions, stack overflows, continuations and exhausted
+/// heap.
+const REPLACED: [&str; 7] = [
+    "scalanative_Throwable_showStackTrace",
+    "scalanative_Throwable_exceptionWrapper",
+    "scalanative_Throwable_onCatchHandler",
+    "scalanative_throwStackOverflowError",
+    "scalanative_continuation_exception_to_failure",
+    // Temporary until #1055 (OutOfMemoryError from an allocation): an exhausted heap ends the program.
+    "scalanative_createOutOfMemoryError",
+    "scalanative_throwOutOfMemoryErrorFallback",
+];
 
 /// Determines the C name function `defn` is defined under, as Scala Native's
 /// `AbstractCodeGen.mangled`: that of an extern member, but not of an extern redirect (an
@@ -25,23 +35,44 @@ pub fn c_name(pool: &Pool, defn: &Defn) -> Option<String> {
     (!redirect).then_some(name)
 }
 
+/// Names the owner of member `g` as Scala code does, e.g. `A.c` for `A$c$`.
+pub fn owner_name(pool: &Pool, g: GlobalId) -> String {
+    pool.top_name(g).trim_end_matches('$').replace('$', ".")
+}
+
+/// Names the method of its object that exported function `defn` calls, e.g. `A.one`; the object
+/// alone if it calls none.
+pub fn scala_name(pool: &Pool, defn: &Defn) -> String {
+    let owner = owner_name(pool, defn.name);
+    let DefnKind::Define { body, .. } = &defn.kind else { return owner };
+    let called = body.insts.iter().find_map(|inst| match inst {
+        Inst::Let { op: Op::Method { sig, .. }, .. } => nir::demangle::method_name(pool.str(*sig)),
+        Inst::Let { op: Op::Call { ptr, .. }, .. } => match *pool.val(*ptr) {
+            Val::Global(g, _) if pool.top_name(g) == pool.top_name(defn.name) => {
+                nir::demangle::method_name(pool.member_sig(g)?)
+            }
+            _ => None,
+        },
+        _ => None,
+    });
+    match called {
+        Some(method) => format!("{owner}.{method}"),
+        None => owner,
+    }
+}
+
 impl Reach<'_> {
     /// Reaches the exported functions of the classes, modules and traits linked from `first` on,
     /// as Scala Native's `Reach.reachExported` does for each one it reaches: the functions
-    /// `@exported` and `@exportAccessors` define in an object. Not those of `RUNTIME_OWNERS`.
+    /// `@exported` and `@exportAccessors` define in an object. Not the runtime's hooks the codegen
+    /// reaches itself (`codegen::reaches_hook`), nor those in `REPLACED`.
     pub fn reach_exported(&mut self, first: ClassId) -> R<()> {
         for cls in first..self.classes.all.len() as ClassId {
             let top = self.classes.get(cls).name;
-            if RUNTIME_OWNERS.iter().any(|owner| self.world.pool.top_name(top).starts_with(owner)) {
-                continue;
-            }
-            let members = self.world.members(top).map_err(|e| e.to_string())?.to_vec();
-            for g in members {
-                if !self.world.pool.member_sig(g).is_some_and(|sig| sig.starts_with('C')) {
-                    continue;
-                }
+            for g in self.world.extern_members(top).map_err(|e| e.to_string())? {
                 let defn = self.world.defn(g).map_err(|e| e.to_string())?;
-                if c_name(&self.world.pool, &defn).is_some() {
+                let Some(name) = c_name(&self.world.pool, &defn) else { continue };
+                if !crate::codegen::reaches_hook(&name) && !REPLACED.contains(&name.as_str()) {
                     self.func(g)?;
                 }
             }

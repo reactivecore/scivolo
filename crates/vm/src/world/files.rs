@@ -49,6 +49,19 @@ impl World {
         Ok(self.members.get(&top).map_or(&[], Vec::as_slice))
     }
 
+    /// The members of top-level `top` with a C name (`@extern` bindings and exported functions),
+    /// in file order.
+    pub fn extern_members(&mut self, top: GlobalId) -> Result<Vec<GlobalId>, LoadError> {
+        self.members(top)?;
+        let members = self.members.get(&top).map_or(&[][..], Vec::as_slice);
+        let pool = &self.pool;
+        Ok(members
+            .iter()
+            .copied()
+            .filter(|&g| pool.member_sig(g).is_some_and(|s| s.starts_with('C')))
+            .collect())
+    }
+
     /// The members of top-level `top` that may be fields, in file order: the fields its member
     /// table lists, else all members.
     pub fn fields(&mut self, top: GlobalId) -> Result<Vec<GlobalId>, LoadError> {

@@ -10,7 +10,7 @@ use nir::{Val, ValId};
 /// The extern that returns the address of the exported method `THREAD_ENTRY` of
 /// `THREAD_ENTRY_OWNER` (`nativeThreadStart.c` of Scala Native).
 const THREAD_ENTRY_GETTER: &str = "scalanative_NativeThread_start_fn";
-const THREAD_ENTRY: &str = "scalanative_NativeThread_start";
+pub const THREAD_ENTRY: &str = "scalanative_NativeThread_start";
 const THREAD_ENTRY_OWNER: &str = "scala.scalanative.runtime.NativeThread$";
 
 impl FnBuilder<'_, '_> {

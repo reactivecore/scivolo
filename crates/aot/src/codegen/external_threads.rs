@@ -13,7 +13,7 @@ use nir::{GlobalId, Pool};
 /// The module whose extern functions `HOOKS` are.
 const THREAD_MODULE: &str = "java.lang.Thread$";
 /// The C names of the extern functions that adopt and release a thread C created.
-const HOOKS: [&str; 2] = ["scalanative_externalThread_adopt", "scalanative_externalThread_release"];
+pub const HOOKS: [&str; 2] = ["scalanative_externalThread_adopt", "scalanative_externalThread_release"];
 /// The owners whose extern functions run in the scope of their caller: the collector's, the
 /// threads' and the continuations' entries.
 const RUNTIME_OWNERS: [&str; 2] = ["scala.scalanative.runtime.", "java.lang.ref.ReferenceRegistry$"];

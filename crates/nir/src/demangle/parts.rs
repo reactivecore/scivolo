@@ -39,6 +39,12 @@ pub fn method(s: &str) -> Option<(String, Vec<String>)> {
     (d.chars[d.pos + 1..] == ['O'] && !tys.is_empty()).then_some((name, tys))
 }
 
+/// The name of method signature `D<name>…`.
+pub fn method_name(s: &str) -> Option<String> {
+    let mut d = Demangler::new(s);
+    (d.next()? == 'D').then(|| d.ident())?
+}
+
 pub fn extern_name(s: &str) -> Option<String> {
     let mut d = Demangler::new(s);
     (d.next()? == 'C').then(|| d.ident())?

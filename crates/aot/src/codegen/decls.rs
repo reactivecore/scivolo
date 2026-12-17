@@ -2,6 +2,7 @@
 //! declared on first use.
 
 use super::RttiLayout;
+use super::c_names;
 use super::linktime::Linktime;
 use crate::R;
 use crate::classes::ClassId;
@@ -97,7 +98,8 @@ impl Decls {
     }
 
     /// Function `g`, reached for compilation, or the C function of extern `g`, or the stub of an
-    /// unsupported continuation function. An exported function is defined under its C name.
+    /// unsupported continuation function. An exported function is defined under its C name;
+    /// C names that clash are refused (`c_names`).
     pub fn func(&mut self, module: &mut ObjectModule, reach: &mut Reach, g: GlobalId) -> R<FuncId> {
         if let Some(&id) = self.funcs.get(&g) {
             return Ok(id);
@@ -112,7 +114,10 @@ impl Decls {
             let sig = self.signature(&reach.world.pool, *ty)?;
             let id = match super::stubs::is_unsupported_continuation(&name, self.continuations) {
                 true => self.unsupported(module, &name, sig, "continuations")?,
-                false => module.declare_function(&name, Linkage::Import, &sig).map_err(|e| e.to_string())?,
+                false => {
+                    c_names::check_binding(module, reach, &self.funcs, g, &name, &sig)?;
+                    module.declare_function(&name, Linkage::Import, &sig).map_err(|e| e.to_string())?
+                }
             };
             self.funcs.insert(g, id);
             return Ok(id);
@@ -123,7 +128,10 @@ impl Decls {
         let sig = self.signature(&reach.world.pool, ty)?;
         let exported = exports::c_name(&reach.world.pool, &defn).filter(|n| !C_DEFINED.contains(&n.as_str()));
         let (name, linkage) = match exported {
-            Some(name) => (name, Linkage::Export),
+            Some(name) => {
+                c_names::check_export(module, reach, &self.funcs, g, &name, &sig)?;
+                (name, Linkage::Export)
+            }
             None => (format!("_S{}", reach.world.pool.mangle(g)), Linkage::Local),
         };
         let id = module.declare_function(&name, linkage, &sig).map_err(|e| e.to_string())?;

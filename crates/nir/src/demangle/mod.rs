@@ -4,7 +4,7 @@
 
 mod parts;
 
-pub use parts::{extern_name, method, to_proxy};
+pub use parts::{extern_name, method, method_name, to_proxy};
 
 pub fn sig(s: &str) -> String {
     let mut d = Demangler::new(s);
