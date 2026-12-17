@@ -4,6 +4,7 @@
 //! The class a synthesized `ClassTag[T]` or `Manifest[T]` names: whether `T` erases alike in
 //! every instance and the class it erases to.
 
+use super::class_tag_unions::union_class;
 use crate::defn::ARRAY;
 use crate::typer::Typer;
 use tasty::{Erased, Kind, SymbolId, Type, TypeId, Universe};
@@ -60,6 +61,12 @@ pub fn erased_class_type(t: &mut Typer<'_>, tpe: TypeId) -> Option<TypeId> {
     let tuple = |u: &mut Universe, c| matches!(u.full_name(c).as_str(), "scala.*:" | EMPTY_TUPLE);
     if classes.is_empty() || classes.iter().any(|&c| tuple(t.u, c)) {
         return None;
+    }
+    if classes.iter().any(|&c| t.u.underlying(c).is_some())
+        && let Some(lub) = union_class(t, tpe)
+    {
+        let lub = lub.or_else(|| t.resolve_full_name("java.lang.Object", true))?;
+        return Some(crate::defn::type_ref(t.u, lub));
     }
     let erased = t.u.erase(tpe);
     let mut bases: Vec<SymbolId> = classes.iter().flat_map(|&c| t.u.linearization(c)).collect();

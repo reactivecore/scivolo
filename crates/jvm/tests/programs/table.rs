@@ -35,6 +35,8 @@ pub const ALONE: &[&str] = &[
     // capture sets).
     "casecaptures",
     "jdkonlymembers",
+    // Its mirrors depend on the JDK enum constants the unit refers to before them.
+    "javaenummirrors",
 ];
 
 /// The programs compiled as units and run from one JVM; each prints its `dir`/`dir`.check.
@@ -806,6 +808,21 @@ pub const PROGRAMS: &[Program] = &[
         "memberscope",
         "memberscope",
         "the implicit scope of a member: its prefix's for its singleton type, not for its value",
+    ),
+    program(
+        "vcuniontags",
+        "vcuniontags",
+        "class tags of unions of value classes name the classes dotty's erasedLub joins them to",
+    ),
+    program(
+        "vcintersectionfields",
+        "vcintersectionfields",
+        "case classes compare fields of a value class intersected with a trait by their values",
+    ),
+    program(
+        "javaenummirrors",
+        "javaenummirrors",
+        "sum mirrors of JDK enums once the unit refers to a constant, children in that order",
     ),
     program(
         "andjointerasure",

@@ -197,6 +197,8 @@ pub struct Universe {
     /// The sealed classes whose children a disjointness proof or a sum mirror used (dotty's
     /// `ChildrenQueried`).
     children_queried: SharedSet<SymbolId>,
+    /// How many units the typer typed into the universe.
+    typed_units: u32,
     /// The values the run's trees use as paths (dotty's `StableRealizable` of `realizability`).
     stable_paths: stable_paths::StablePaths,
 }

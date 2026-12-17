@@ -66,15 +66,15 @@ impl Lower<'_> {
     }
 
     /// The class of type `tpe`, through singletons, unions, aliases and opaque types visible as
-    /// aliases, to its erasure's.
+    /// aliases, to its erasure's, a value class not unwrapped.
     pub fn class_of(&mut self, tpe: TypeId) -> Option<SymbolId> {
         let widened = self.u.widen(tpe);
         let dealiased = self.u.dealias(widened);
         if let Some(c) = self.u.class_symbol(dealiased) {
             return Some(c);
         }
-        let name = match self.u.erase(tpe) {
-            Erased::Class(name) => name,
+        let name = match self.u.erase_value(tpe) {
+            Erased::Class(name) | Erased::Value(name, _) => name,
             e => e.primitive_class()?.full_name.to_owned(),
         };
         class_named(self, &name)

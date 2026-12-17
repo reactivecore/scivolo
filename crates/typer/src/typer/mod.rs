@@ -149,6 +149,7 @@ mod inline_refs;
 mod inlined_access;
 mod interpolate;
 mod irrefutable;
+mod java_children;
 mod java_classes;
 mod java_enums;
 mod java_members;

@@ -68,6 +68,16 @@ impl Universe {
         let types = self.decoded_children(c)?;
         types.into_iter().map(|t| self.sym_of(t).or_else(|| self.resolve_ref(t))).collect()
     }
+
+    /// Counts a unit the typer typed into the universe.
+    pub fn note_typed_unit(&mut self) {
+        self.typed_units += 1;
+    }
+
+    /// Tells how many units the typer typed into the universe before, as earlier lines of a repl.
+    pub fn typed_units(&self) -> u32 {
+        self.typed_units
+    }
 }
 
 /// The first type argument of the constructor call at `id`, `@Child[C]()`.

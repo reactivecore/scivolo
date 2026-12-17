@@ -285,13 +285,20 @@ fn a_nullable_method_of_a_java_source_is_not_a_string() {
     assert!(!refused.status.success() && stderr.contains("nullable.scala:7:"), "{stderr}");
 }
 
-/// A sum mirror of a Java enum, which dotty synthesizes, is refused rather than not found.
+/// The sum mirror of an enum of a Java source type checks, as dotty's does.
 #[test]
-fn a_sum_mirror_of_a_java_enum_is_refused() {
-    let Some((mut scivolo, _)) = scivolo("enummirror") else { return };
+fn a_sum_mirror_of_a_java_enum_type_checks() {
+    runs_as_checked("enummirror", "enummirror", "enummirror.check");
+}
+
+/// The sum mirror of an enum of a Java source is dotty's erasure error: its companion is no value.
+#[test]
+fn a_sum_mirror_of_a_java_source_enum_is_not_a_value() {
+    let Some((mut scivolo, _)) = scivolo("enummirrorsummon") else { return };
     let refused = output(&mut scivolo);
     let stderr = String::from_utf8_lossy(&refused.stderr);
-    assert!(!refused.status.success() && stderr.contains("does not support sum Mirror"), "{stderr}");
+    let error = "enummirrorsummon.scala:6:39: Java defined class Color is not a value";
+    assert!(!refused.status.success() && stderr.contains(error), "{stderr}");
 }
 
 #[test]
