@@ -11,24 +11,35 @@ use tasty::{Kind, NameId, SymbolId, Type, TypeId, TypeVars};
 
 impl Typer<'_> {
     /// Whether the callee's parameter type may give a parameter of expected type `formal` its
-    /// type: none, a wildcard without lower bound, or one not fully defined.
+    /// type: none, a wildcard without lower bound, one with a wildcard in it, as `Request[?]` of
+    /// a default argument `identity[Request[F]](_)` of a parameter of type `Request[F] => Request[F]`,
+    /// or one not fully defined.
     pub fn wants_callee_type(&mut self, formal: Option<TypeId>) -> bool {
-        formal.is_none_or(|f| self.is_bottom_wildcard(f) || !self.is_fully_defined(f))
+        formal.is_none_or(|f| {
+            self.is_bottom_wildcard(f) || self.has_proto_wildcard(f) || !self.is_fully_defined(f)
+        })
     }
 
     /// The type of a parameter of expected type `formal` and callee parameter type `target`
     /// (dotty's `inferredFromTarget`): `target` fully defined, or `formal` constrained by it and fully
-    /// defined; `None` for a known `formal`, which the parameter takes.
+    /// defined; `target` fully defined if `formal` has a wildcard in it; `None` for a known
+    /// `formal`, which the parameter takes.
     pub fn callee_formal(&mut self, formal: Option<TypeId>, target: TypeId) -> Option<TypeId> {
         let Some(formal) = formal.filter(|&f| !self.is_bottom_wildcard(f)) else {
             return self.fully_defined(target).ok();
         };
-        if self.is_known_formal(formal) {
+        let wild = self.has_proto_wildcard(formal);
+        if !wild && self.is_known_formal(formal) {
             return None;
         }
         self.conforms(formal, target);
-        let defined = self.fully_defined(formal).ok()?;
-        (self.u.class_symbol(defined) != Some(self.u.defn().nothing)).then_some(defined)
+        match self.fully_defined(formal) {
+            Ok(defined) if !self.has_proto_wildcard(defined) => {
+                (self.u.class_symbol(defined) != Some(self.u.defn().nothing)).then_some(defined)
+            }
+            _ if wild => self.fully_defined(target).ok(),
+            _ => None,
+        }
     }
 
     /// Whether each open variable of `formal` has a direction, a lower bound or only contravariant
