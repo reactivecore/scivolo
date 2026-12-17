@@ -284,7 +284,12 @@ fn an_exhausted_heap_throws_out_of_memory_error() {
         let mut run = Command::new(bin);
         run.env("GC_INITIAL_HEAP_SIZE", "8M").env("GC_MAXIMUM_HEAP_SIZE", "8M");
         let out = output(&mut run, "run", timeout());
-        assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{}", String::from_utf8_lossy(&out.stderr));
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout),
+            expected,
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
     }
 }
 

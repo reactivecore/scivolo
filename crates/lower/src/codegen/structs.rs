@@ -76,7 +76,7 @@ impl Gen<'_, '_> {
     }
 
     /// Builds `new C(args)` of `@struct` class `class`: a zero struct with each argument inserted
-    /// at its index (nscplugin's `genApplyNewStruct`).
+    /// at its index, at the argument's position (nscplugin's `genApplyNewStruct`).
     pub fn gen_new_struct(
         &mut self,
         class: SymbolId,
@@ -86,10 +86,13 @@ impl Gen<'_, '_> {
     ) -> Result<ValId> {
         let name = self.l.u.binary_name(class);
         let ty = self.struct_type(&name).expect("a `@struct` class");
-        let args = self.gen_args(ctor, args, span)?;
+        let values = self.gen_args(ctor, args, span)?;
         let mut res = self.val(Val::Zero(ty));
-        for (i, value) in args.into_iter().enumerate() {
+        for (i, value) in values.into_iter().enumerate() {
+            let at = args.get(i).map_or(span, |&a| self.l.tpd.span(a));
+            let saved = self.at_span(at);
             res = self.emit(Op::Insert { aggr: res, value, indexes: vec![i as i32] });
+            self.m.pos = saved;
         }
         Ok(res)
     }
