@@ -7,7 +7,7 @@ use super::{Inlining, Unsupported, expand};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
 use tasty::tags::{INLINE, TRANSPARENT};
-use tasty::{Kind, SymbolId};
+use tasty::{Kind, SymbolId, Type};
 
 impl Inlining<'_> {
     /// Call `call`, owned by `owner`, of the inline method defined by `def`, expanded; what is
@@ -155,10 +155,11 @@ impl Inlining<'_> {
     }
 
     /// A reference to an inline method in `t` at staging level `level` of the expansion, outside
-    /// the arguments inlined from outside and outside quotes.
+    /// the arguments inlined from outside, quotes and erroneous trees (an unreduced inline match).
     pub fn inline_ref_in(&self, t: TNodeId, level: i32) -> Option<TNodeId> {
         let level = level + self.staging_level(t);
         match *self.tpd.tree(t) {
+            _ if self.tpd.get(t).tpe.is_some_and(|e| *self.u.ty(e) == Type::Error) => return None,
             T::Inlined { call: None, .. } => return None,
             T::Inlined { bindings, expansion, .. } => {
                 let parts = [self.tpd.items(bindings), &[expansion]].concat();

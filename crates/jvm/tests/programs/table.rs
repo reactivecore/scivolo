@@ -1025,4 +1025,14 @@ pub const PROGRAMS: &[Program] = &[
         "assignments to variables typed by calls on a wildcard receiver",
     ),
     program("placeholderdefaults", "placeholderdefaults", "default arguments `identity[Request[F]](_)`"),
+    program(
+        "matchavoid",
+        "Test",
+        "a block whose function type takes a match type over a local value takes Nothing (#1039)",
+    ),
+    program(
+        "summonfromfailing",
+        "Test",
+        "summonFrom takes its default case past a transparent given whose summonInline is not reduced (#1038)",
+    ),
 ];

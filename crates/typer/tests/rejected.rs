@@ -6450,3 +6450,51 @@ fn inline_matches_on_opaque_types_with_type_variables_do_not_reduce() {
         &[&call("IArray[Int]", "IArray[Int]"), &call("Op[t]", "Op[Int]")],
     );
 }
+
+/// A block whose function type takes a match type over a local value takes `Nothing` (#1039; dotty
+/// takes the bound `List[Int] | String`, upstream bug 90), so a call with a `String` is a mismatch.
+#[test]
+fn block_types_take_nothing_for_match_types_over_local_values() {
+    let program = |call: &str| {
+        format!(
+            "trait T {{\n  type X\n  def f: (X match {{ case Int => List[Int]; case _ => String }}) => Unit\n}}\n\
+             class I extends T {{ type X = Int; def f = (l: List[Int]) => println(l.head + 1) }}\n\
+             object Test {{\n  def main(args: Array[String]): Unit = {{\n    \
+             val g = {{ val y: T = new I; y.f }}\n    {call}\n  }}\n}}\n"
+        )
+    };
+    check(&[(&program("g(\"s\")"), "Required: Nothing")], &[&program("val h: Nothing => Unit = g")]);
+}
+
+/// The inferred type of a call whose result type takes a match type over an unstable argument
+/// takes the bound, as dotty's, and the call does not conform to it (scala-cli 3.9.0: E007
+/// `Required: List[Int] | String => Unit`); only the avoidance of a block takes `Nothing` (#1039).
+#[test]
+fn skolem_results_take_the_bound_for_match_types_over_unstable_arguments() {
+    let program = |result: &str| {
+        format!(
+            "trait T {{\n  type X\n  def f: (X match {{ case Int => List[Int]; case _ => String }}) => Unit\n}}\n\
+             object Test {{\n  \
+             def mk(y: T): (y.X match {{ case Int => List[Int]; case _ => String }}) => Unit = y.f\n  \
+             def t: T = ???\n  def g{result} = mk(t)\n}}\n"
+        )
+    };
+    check(&[(&program(""), "Required: List[Int] | String => Unit")], &[&program(": Nothing => Unit")]);
+}
+
+/// A transparent inline given whose inline match calls `summonInline` in a case fails to reduce
+/// for a type no case matches, an error (#1038; scala-cli 3.9.0: `cannot reduce inline match`),
+/// and `summonFrom` takes its default case past it.
+#[test]
+fn unreduced_inline_matches_calling_summon_inline_are_errors() {
+    let program = |call: &str| {
+        format!(
+            "import scala.compiletime.*\nclass Show[T](val s: String)\nobject Show {{\n  \
+             transparent inline given derived[T]: Show[T] = inline erasedValue[T] match {{\n    \
+             case _: Option[t] => Show[T](\"opt \" + summonInline[Show[t]].s)\n  }}\n}}\n\
+             inline def sg[T]: String = summonFrom {{ case s: Show[T] => s.s; case _ => \"none\" }}\n\
+             def g = {call}\n"
+        )
+    };
+    check(&[(&program("Show.derived[String].s"), "cannot reduce inline match")], &[&program("sg[String]")]);
+}
