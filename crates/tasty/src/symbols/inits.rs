@@ -1,8 +1,9 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/ast/TreeInfo.scala
 //   compiler/src/dotty/tools/dotc/core/tasty/TreeUnpickler.scala
-//! Whether constructing a class runs no initialization code (dotty's `NoInits`, as
-//! `TreeUnpickler` computes it from the template: `parentsKind` and the body's statements).
+//! Whether constructing a class read from TASTy runs no initialization code: from its parents'
+//! arguments and its body, as dotty's `Namer` computes `NoInits` from source (`parentsKind`,
+//! `bodyKind`), and from its body alone, as dotty's `TreeUnpickler` sets the flag.
 
 use super::{FileId, SymbolId, Universe};
 use crate::tags::{
@@ -15,7 +16,8 @@ use names::nme;
 impl Universe {
     /// Whether class `c` has no initialization code: a trait whose body defines only methods,
     /// lazy or abstract values, types and classes; a class that also calls no parent
-    /// constructor with arguments. Classes without TASTy (`Any`, `Object`, a script's) have none
+    /// constructor with arguments, as dotty's `Namer` decides from source (`parentsKind`), where
+    /// dotty's flag read from TASTy ignores the parents (`has_no_inits_flag`). Classes without TASTy (`Any`, `Object`, a script's) have none
     /// unless `set_inits` recorded some. While the Scala library is built, a class of a Scala 2
     /// library TASTy file initializes as its source does (`TreeInfo.defKind`): also a lazy value,
     /// a concrete method or a class does.
