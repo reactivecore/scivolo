@@ -18,6 +18,28 @@ object Reflection {
 
   def isStatic(method: Int): Boolean = throw new UnsatisfiedLinkError("VM native")
 
+  /** The JVM modifiers of `method`, with bit `0x10000` for a trait's method with a body; `-1`
+   *  where the VM does not know them.
+   */
+  def modifiers(method: Int): Int = throw new UnsatisfiedLinkError("VM native")
+
+  /** The bits of the words `Method.toString` prints, in its order. */
+  private val ModifierBits = Array(0x1, 0x400, 0x8, 0x10, 0x10000)
+
+  /** The words of `ModifierBits`. */
+  private val ModifierWords = Array("public", "abstract", "static", "final", "default")
+
+  /** The words `Method.toString` prints for `modifiers`, each followed by a space. */
+  def modifierList(modifiers: Int): String = {
+    val b = new java.lang.StringBuilder
+    var i = 0
+    while (i < ModifierBits.length) {
+      if ((modifiers & ModifierBits(i)) != 0) b.append(ModifierWords(i)).append(' ')
+      i += 1
+    }
+    b.toString
+  }
+
   /** Calls `method` on `obj` with `args` of its parameter types, boxed: its result boxed, `null`
    *  for `Unit`.
    */
@@ -29,8 +51,10 @@ object Reflection {
   def method(cls: Class[?], name: String, parameterTypes: Array[Class[?]]): Method = {
     if (name == null) throw new NullPointerException()
     val params = if (parameterTypes == null) new Array[Class[?]](0) else parameterTypes.clone()
-    val id = find(cls, name, params)
-    if (id == -1) throw new NoSuchMethodException(cls.getName() + "." + name + parameterList(params, ","))
+    val id = if (cls.isArray()) find(classOf[Object], name, params) else find(cls, name, params)
+    val objectProtected = (name == "clone" || name == "finalize") && params.length == 0 &&
+      id != -1 && declaringClass(id) == classOf[Object]
+    if (id == -1 || objectProtected) throw new NoSuchMethodException(cls.getName() + "." + name + parameterList(params, ","))
     new Method(id, name, params)
   }
 

@@ -6,7 +6,7 @@ use crate::class::ClassId;
 use crate::interp::Flow;
 use crate::layout::{ARRAY_HEADER, ARRAY_LENGTH};
 use crate::{Gap, Vm, heap};
-use nir::{DefnKind, GlobalId, Type, TypeId, demangle};
+use nir::{Attr, DefnKind, GlobalId, Type, TypeId, demangle};
 
 const REFLECTION: &str = "scivolo.Reflection$";
 
@@ -33,6 +33,7 @@ pub fn method(owner: &str, sig: &str) -> Option<NativeFn> {
             Ok(vm.class(cls).rtti as u64)
         },
         "D8isStaticizEO" => |vm, args| Ok(is_static(vm, method_id(args[1])) as u64),
+        "D9modifiersiiEO" => |vm, args| Ok(modifiers(vm, method_id(args[1]))? as u32 as u64),
         "D6invokeiL16java.lang.ObjectLAL16java.lang.Object_L16java.lang.ObjectEO" => invoke,
         _ => return None,
     };
@@ -45,6 +46,49 @@ fn method_id(arg: u64) -> GlobalId {
 
 fn is_static(vm: &Vm, m: GlobalId) -> bool {
     vm.world.pool.member_sig(m).is_some_and(|s| s.ends_with(PUBLIC_STATIC))
+}
+
+/// `java.lang.reflect.Modifier.PUBLIC`.
+const MODIFIER_PUBLIC: i32 = 0x1;
+/// `java.lang.reflect.Modifier.STATIC`.
+const MODIFIER_STATIC: i32 = 0x8;
+/// `java.lang.reflect.Modifier.FINAL`.
+const MODIFIER_FINAL: i32 = 0x10;
+/// `java.lang.reflect.Modifier.ABSTRACT`.
+const MODIFIER_ABSTRACT: i32 = 0x400;
+/// The bit `modifiers` sets for a default method of an interface, outside the JVM's modifiers.
+const DEFAULT_METHOD: i32 = 0x10000;
+
+/// The packages of javalib's classes, whose methods' JVM modifiers the NIR does not hold.
+const JDK_PACKAGES: [&str; 3] = ["java.", "javax.", "scala.scalanative."];
+
+/// Determines the JVM modifiers of public method `m`, `DEFAULT_METHOD` for a trait's method with
+/// a body; `-1` for a method of a JDK class or a final method of a final class or object (all
+/// final in the NIR, on the JVM only the ones declared `final`).
+fn modifiers(vm: &mut Vm, m: GlobalId) -> Flow<i32> {
+    let owner = vm.world.owner(m);
+    if JDK_PACKAGES.iter().any(|p| vm.world.pool.top_name(owner).starts_with(p)) {
+        return Ok(-1);
+    }
+
+    let (defn, class) = (vm.world.defn(m)?, vm.world.defn(owner)?);
+    let is_final = |attrs: &[Attr]| attrs.iter().any(|a| matches!(a, Attr::Final));
+    if is_final(&defn.attrs) && is_final(&class.attrs) {
+        return Ok(-1);
+    }
+
+    let mut bits = MODIFIER_PUBLIC;
+    if is_static(vm, m) {
+        bits |= MODIFIER_STATIC;
+    } else if matches!(defn.kind, DefnKind::Declare { .. }) {
+        bits |= MODIFIER_ABSTRACT;
+    } else if matches!(class.kind, DefnKind::Trait { .. }) {
+        bits |= DEFAULT_METHOD;
+    }
+    if is_final(&defn.attrs) {
+        bits |= MODIFIER_FINAL;
+    }
+    Ok(bits)
 }
 
 /// The references in the object array at `arr`.

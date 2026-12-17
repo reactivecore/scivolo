@@ -7,7 +7,10 @@ class Target {
   def name(s: String): String = s + "!"
   def nothing(): Unit = ()
   def fail(): Int = throw new IllegalStateException("boom")
+  final def fixed(): Int = 1
 }
+
+trait Greeting { def hello(): String = "hi"; def name(): String }
 
 class Util
 object Util {
@@ -44,7 +47,15 @@ object Reflective {
       outcome(classOf[Util].getMethod("ping").invoke(null)),
       outcome(c.getMethod("missing")),
       Try(c.getMethod("twice", classOf[String])).failed.map(_.getMessage).getOrElse("found"),
-      Try(c.getMethod("twice", classOf[java.lang.Integer])).failed.map(_.getMessage).getOrElse("found")
+      Try(c.getMethod("twice", classOf[java.lang.Integer])).failed.map(_.getMessage).getOrElse("found"),
+      s"executable ${twice.isInstanceOf[java.lang.reflect.Executable]}",
+      twice.toString,
+      c.getMethod("fixed").toString,
+      classOf[Greeting].getMethod("hello").toString,
+      classOf[Greeting].getMethod("name").toString,
+      classOf[Util].getMethod("ping").toString,
+      outcome(c.getMethod("clone")),
+      outcome(classOf[Array[Int]].getMethod("clone"))
     )
     Expr(lines.mkString("\n"))
   }
