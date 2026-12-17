@@ -1,5 +1,5 @@
 //! Links `tests/aot/exports/exports.c`, which calls the functions `exports.scala` exports, and
-//! refuses the C names of `tests/aot/exportclashes` that clash.
+//! refuses the C names of `tests/aot/exportclashes` that clash and its C signatures that cannot pass.
 
 use crate::{build_with, output, run_bin, timeout};
 use std::path::{Path, PathBuf};
@@ -76,4 +76,10 @@ fn clashing_c_names_of_exports_are_refused() {
     let prefix = "scivolo-aot: @exported name \"scivolo_aot_enter_managed\" of prefix.clash: the prefix \
                   scivolo_aot_ is reserved for the runtime of scivolo-aot\n";
     assert_eq!(refusal("prefix"), prefix);
+}
+
+#[test]
+fn struct_values_passed_to_c_otherwise_than_by_their_fields_are_refused() {
+    let stderr = refusal("structvalue");
+    assert!(stderr.contains("a @struct value of fields (i32, i32) passed to or from C"), "{stderr}");
 }

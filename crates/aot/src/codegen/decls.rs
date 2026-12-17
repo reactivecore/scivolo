@@ -12,7 +12,7 @@ use cranelift_codegen::ir::{AbiParam, Signature, types};
 use cranelift_codegen::isa::CallConv;
 use cranelift_module::{DataId, FuncId, Linkage, Module};
 use cranelift_object::ObjectModule;
-use nir::{DefnKind, GlobalId, Pool};
+use nir::{Attr, DefnKind, GlobalId, Pool};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 /// The C names of exported functions the C runtime defines itself; these keep their mangled names.
@@ -114,6 +114,8 @@ impl Decls {
             _ => None,
         };
         if let (DefnKind::Declare { ty } | DefnKind::Define { ty, .. }, Some(name)) = (&defn.kind, c_name) {
+            self.check_c_struct_values(&reach.world.pool, *ty)
+                .map_err(|e| format!("{e} (C function {name})"))?;
             let sig = self.signature(&reach.world.pool, *ty)?;
             let id = match super::stubs::is_unsupported_continuation(&name, self.continuations) {
                 true => self.unsupported(module, &name, sig, "continuations")?,
@@ -130,6 +132,10 @@ impl Decls {
         let DefnKind::Define { ty, .. } = defn.kind else { unreachable!("reached a non-function") };
         let sig = self.signature(&reach.world.pool, ty)?;
         let exported = exports::c_name(&reach.world.pool, &defn).filter(|n| !C_DEFINED.contains(&n.as_str()));
+        if exported.is_some() || defn.attrs.iter().any(Attr::is_extern) {
+            let of = exports::scala_name(&reach.world.pool, &defn);
+            self.check_c_struct_values(&reach.world.pool, ty).map_err(|e| format!("{e} ({of})"))?;
+        }
         let (name, linkage) = match exported {
             Some(name) => {
                 c_names::check_export(module, reach, &self.funcs, g, &name, &sig)?;

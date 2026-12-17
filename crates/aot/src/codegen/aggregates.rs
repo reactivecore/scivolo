@@ -16,6 +16,31 @@ impl Decls {
             _ => Ok(vec![self.abi_param(pool, t)?]),
         }
     }
+
+    /// Refuses a C function of NIR type `ty` that takes or returns a `@struct` value whose fields
+    /// do not pass as the C ABI passes the struct (AAPCS64, System V x86-64): those of one field
+    /// and those of two 8-byte integers or pointers, or two doubles, pass.
+    pub fn check_c_struct_values(&self, pool: &Pool, ty: TypeId) -> R<()> {
+        let Type::Function(params, ret) = pool.ty(ty) else { return Ok(()) };
+        for &t in params.iter().chain([ret]) {
+            let Type::StructValue(fields) = pool.ty(t) else { continue };
+            let kinds = fields.iter().map(|&f| self.value_type(pool, f)).collect::<R<Vec<_>>>()?;
+            let passes = match kinds.as_slice() {
+                [_] => true,
+                [a, b] => a == b && matches!(*a, types::I64 | types::F64),
+                _ => false,
+            };
+            if !passes {
+                let kinds: Vec<String> = kinds.iter().map(ToString::to_string).collect();
+                return Err(format!(
+                    "a @struct value of fields ({}) passed to or from C is not supported: its fields \
+                     do not pass as the C ABI passes the struct",
+                    kinds.join(", ")
+                ));
+            }
+        }
+        Ok(())
+    }
 }
 
 impl FnBuilder<'_, '_> {
