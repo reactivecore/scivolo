@@ -170,3 +170,8 @@ fn members_of_unions_read_from_tasty_are_those_of_their_join() {
 fn arguments_of_a_type_selected_from_a_path_fit_a_result_read_from_tasty_selecting_it() {
     runs_against_tasty("pathstreams", "Main");
 }
+
+#[test]
+fn overrides_writing_a_type_member_as_its_package_object_alias_beside_an_object_match() {
+    runs_against_tasty("aliasoverrides", "Main");
+}

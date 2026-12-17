@@ -3,7 +3,7 @@
 use super::companions::module_name;
 use super::encoded_names::encode;
 use super::predicates::is_package_object_name;
-use super::{Error, SymbolId, Universe};
+use super::{Error, Kind, SymbolId, Universe};
 use crate::shared_map::SharedMap;
 use crate::types::NameId;
 use names::nme;
@@ -97,6 +97,18 @@ impl Universe {
             .collect();
         self.package_objects.insert(pkg, (key, objects.clone()));
         Ok(objects)
+    }
+
+    /// Finds member `name` of the package objects of package `pkg`, a type symbol if `ty`, else a
+    /// term symbol, as the alias `Pipe` of `package object fs2` beside `object Pipe` of package
+    /// `fs2` (dotty's `PackageClassDenotation.computeMembersNamed`); `None` for another owner.
+    pub fn package_object_member(&mut self, pkg: SymbolId, name: NameId, ty: bool) -> Option<SymbolId> {
+        if self.symbol(pkg).kind != Kind::Package {
+            return None;
+        }
+        let wanted = move |u: &Self, s: SymbolId| u.is_type_symbol(s) == ty;
+        let objects = self.package_objects(pkg).ok()?;
+        objects.into_iter().find_map(|o| self.member_where(o, name, wanted).into_iter().next())
     }
 
     /// Finds the object `package` of package `pkg`, loading only the package objects' files.
