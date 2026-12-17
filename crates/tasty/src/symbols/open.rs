@@ -81,6 +81,7 @@ impl Universe {
             source_children: Default::default(),
             children_queried: Default::default(),
             typed_units: 0,
+            super_accessors: Default::default(),
             stable_paths: Default::default(),
         };
         let root = u.define(Symbol {

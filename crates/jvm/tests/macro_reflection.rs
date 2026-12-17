@@ -666,6 +666,54 @@ Flags.Final | Flags.Lazy | Flags.Module | Flags.Protected | Flags.StableRealizab
     }
 }
 
+/// `Symbol.declarations` of a trait of the run lists its super accessor after its other members,
+/// as dotty's `PostTyper` enters it before macros expand (#1059).
+#[test]
+fn declarations_of_the_run_list_super_accessors_last() {
+    let lib = [("M.scala", DECLARATIONS)];
+    if let Some(out) = printed_beside("macro-decls-this-run", &lib, STACKABLE, "lib.M.own[Logging]") {
+        assert_eq!(out, "Logging.<init>, Logging.push, Logging.Logging$$super$push\n");
+    }
+}
+
+/// A parameter declared with a projection `C#A` to an alias `A` of class `C`, also a
+/// parameterized one applied, has the alias's right-hand side as its type, as dotty's
+/// `reduceProjection` gives it (#1062).
+#[test]
+fn projections_to_aliases_are_dealiased() {
+    let lib = "package lib
+import scala.quoted.*
+object M:
+  inline def probe[T]: String = ${ probeImpl[T] }
+  def probeImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val d = TypeRepr.of[T]
+    Expr(d.typeSymbol.declaredMethods.map(m => m.name + d.memberType(m).show).mkString(\"\\n\"))
+";
+    let defs = "class C:
+  type Pair[X] = (X, X)
+  type Same = Int
+  type Id[X] = X
+  class In
+class D:
+  def k(c: C#Pair[Int]): Unit = ()
+  def s(c: C#Same): Unit = ()
+  def l(c: List[C#Pair[Int]]): Unit = ()
+  def i(c: C#Id[String]): Unit = ()
+  def n(c: C#In): Unit = ()
+";
+    if let Some(out) = printed_beside("macro-alias-projections", &[("M.scala", lib)], defs, "lib.M.probe[D]")
+    {
+        let dotty = "k(c: scala.Tuple2[scala.Int, scala.Int])scala.Unit
+s(c: scala.Int)scala.Unit
+l(c: scala.collection.immutable.List[scala.Tuple2[scala.Int, scala.Int]])scala.Unit
+i(c: scala.Predef.String)scala.Unit
+n(c: C#In)scala.Unit
+";
+        assert_eq!(out, dotty);
+    }
+}
+
 /// `Symbol.declarations` of a trait an earlier run of the suspended files compiled lists its
 /// super accessor after its other members, as dotty's `PostTyper` enters it (#1059).
 #[test]

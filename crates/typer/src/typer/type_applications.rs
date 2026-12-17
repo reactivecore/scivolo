@@ -8,8 +8,14 @@ use tasty::{Binding, Kind, Type, TypeId};
 impl Typer<'_> {
     /// `tycon[args]`; an alias that eta-expands a type constructor, `type F[X] = G[X]`, applied
     /// as that constructor, also through aliases of it as `type H = F` and when `G` is such an
-    /// alias in turn (dotty's `appliedTo`).
+    /// alias in turn; a type lambda applied to as many types, none a wildcard, instantiated
+    /// (dotty's `appliedTo`).
     pub fn applied_to(&mut self, tycon: TypeId, args: Vec<TypeId>) -> TypeId {
+        let arity = self.u.lambda(tycon).map(|l| l.params.len());
+        if arity == Some(args.len()) && args.iter().all(|&a| self.u.bounds(a).is_none()) {
+            let applied = self.u.intern_applied(tycon, &args);
+            return self.u.beta_reduced(applied);
+        }
         let mut tycon = tycon;
         for _ in 0..tasty::MAX_STEPS {
             match self.eta_reduced(tycon, args.len()) {
