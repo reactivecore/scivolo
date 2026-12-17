@@ -53,6 +53,8 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 85 | Scala Native | not reported |
 | 86 | Scala Native | not reported |
 | 87 | Scala Native | not reported |
+| 88 | dotty | not reported |
+| 89 | dotty | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
