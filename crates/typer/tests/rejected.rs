@@ -170,6 +170,26 @@ fn type_arguments_of_another_kind() {
     );
 }
 
+/// A type argument whose parameters or result have other kinds than its bound's is an error, also
+/// an abstract type, a type parameter or a class (dotty's `hasSameKindAs`).
+#[test]
+fn type_arguments_of_another_nested_kind() {
+    const BOUND: &str = "does not have the same kind as its bound";
+    let h = "class H[F[G[_]]]\n";
+    check(
+        &[
+            (&format!("{h}trait T {{ type A[X] }}\ndef f(t: T) = new H[t.A]\n"), BOUND),
+            (&format!("{h}def f[A[_]] = new H[A]\n"), BOUND),
+            (&format!("{h}class Foo[A]\nval a = new H[Foo]\n"), BOUND),
+            ("class E[F[_]]\nval a = new E[[X] =>> [Y] =>> String]\n", BOUND),
+        ],
+        &[&format!(
+            "{h}class Bar[A[_]]\ntrait T {{ type A[X[_]] }}\ndef f(t: T) = new H[t.A]\n\
+             def g[A[X[_]]] = new H[A]\nval a = new H[Bar]\nval b = new H[[X[_]] =>> X[Int]]\n"
+        )],
+    );
+}
+
 /// A type application of another number of arguments than the method or type has parameters is
 /// E023, of a type without parameters E053, of a method without parameters an error without code.
 #[test]
