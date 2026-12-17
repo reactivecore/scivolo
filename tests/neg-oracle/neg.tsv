@@ -982,7 +982,7 @@ i2732.scala	passed
 i2770.scala	passed			
 i2771.scala	passed			
 i2771a.scala	passed			
-i2771b.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+i2771b.scala	passed			
 i2771c.scala	passed			
 i2778.scala	refused	the typer does not support named argument without a parameter	typer	gap
 i280.scala	passed			
