@@ -28,6 +28,7 @@ package java.lang.reflect {
     override def setAccessible(flag: scala.Boolean): Unit = ()
     def getName(): String = null
     def getParameterTypes(): scala.Array[Class[?]] = null
+    def invoke(obj: Object, args: scala.Array[Object] @scala.annotation.internal.Repeated): Object = null
   }
 }
 

@@ -1,0 +1,116 @@
+package scivolo
+
+import java.lang.reflect.{InvocationTargetException, Method}
+
+/** Java reflection on the VM's classes, `Class.getMethod` and `Method.invoke`: a method is the
+ *  number the VM gives it. Outside the VM its natives throw `UnsatisfiedLinkError`.
+ */
+object Reflection {
+
+  /** The public method `name` of class `cls` with parameter classes `params`, inherited ones too,
+   *  as `Class.getMethod` finds it: `-1` if there is none.
+   */
+  def find(cls: Class[?], name: String, params: Array[Class[?]]): Int = throw new UnsatisfiedLinkError("VM native")
+
+  def returnType(method: Int): Class[?] = throw new UnsatisfiedLinkError("VM native")
+
+  def declaringClass(method: Int): Class[?] = throw new UnsatisfiedLinkError("VM native")
+
+  def isStatic(method: Int): Boolean = throw new UnsatisfiedLinkError("VM native")
+
+  /** Calls `method` on `obj` with `args` of its parameter types, boxed: its result boxed, `null`
+   *  for `Unit`.
+   */
+  def invoke(method: Int, obj: Object, args: Array[Object]): Object = throw new UnsatisfiedLinkError("VM native")
+
+  /** Finds the public method `name` of `cls` with parameter classes `parameterTypes`
+   *  (`Class.getMethod`), else throws `NoSuchMethodException`.
+   */
+  def method(cls: Class[?], name: String, parameterTypes: Array[Class[?]]): Method = {
+    if (name == null) throw new NullPointerException()
+    val params = if (parameterTypes == null) new Array[Class[?]](0) else parameterTypes.clone()
+    val id = find(cls, name, params)
+    if (id == -1) throw new NoSuchMethodException(cls.getName() + "." + name + parameterList(params, ","))
+    new Method(id, name, params)
+  }
+
+  /** The names of `classes` in parentheses, separated by `separator`. */
+  def parameterList(classes: Array[Class[?]], separator: String): String = {
+    val b = new java.lang.StringBuilder("(")
+    var i = 0
+    while (i < classes.length) {
+      if (i > 0) b.append(separator)
+      b.append(if (classes(i) == null) "null" else classes(i).getName())
+      i += 1
+    }
+    b.append(")").toString
+  }
+
+  /** Calls method `id` with parameter classes `params` on `obj` with `args`, after the checks of
+   *  `Method.invoke`; an exception the method throws is wrapped in `InvocationTargetException`.
+   */
+  def call(id: Int, params: Array[Class[?]], obj: Object, args: Array[Object]): Object = {
+    if (!isStatic(id)) {
+      if (obj == null) throw new NullPointerException()
+      if (!declaringClass(id).isInstance(obj))
+        throw new IllegalArgumentException("object is not an instance of declaring class")
+    }
+    val actual = if (args == null) new Array[Object](0) else args
+    if (actual.length != params.length)
+      throw new IllegalArgumentException("wrong number of arguments: " + actual.length + " expected: " + params.length)
+    val checked = new Array[Object](actual.length)
+    var i = 0
+    while (i < actual.length) {
+      checked(i) = argument(params(i), actual(i))
+      i += 1
+    }
+    try invoke(id, obj, checked)
+    catch { case t: Throwable => throw new InvocationTargetException(t) }
+  }
+
+  private def mismatch: Nothing = throw new IllegalArgumentException("argument type mismatch")
+
+  /** Argument `a` for a parameter of class `p`: a box of `p`'s type, widened as the JVM widens
+   *  primitive arguments, for a primitive class.
+   */
+  private def argument(p: Class[?], a: Object): Object =
+    if (!p.isPrimitive()) { if (a == null || p.isInstance(a)) a else mismatch }
+    else if (a == null) mismatch
+    else if (p == java.lang.Boolean.TYPE) { if (a.isInstanceOf[java.lang.Boolean]) a else mismatch }
+    else if (p == java.lang.Character.TYPE) { if (a.isInstanceOf[java.lang.Character]) a else mismatch }
+    else {
+      val to = numericRank(p)
+      val (from, n) = a match {
+        case c: java.lang.Character => (CharRank, java.lang.Integer.valueOf(c.charValue().toInt): java.lang.Number)
+        case n: java.lang.Byte => (0, n)
+        case n: java.lang.Short => (1, n)
+        case n: java.lang.Integer => (2, n)
+        case n: java.lang.Long => (3, n)
+        case n: java.lang.Float => (4, n)
+        case n: java.lang.Double => (5, n)
+        case _ => mismatch
+      }
+      if (to < 0 || from > to) mismatch
+      to match {
+        case 0 => n
+        case 1 => java.lang.Short.valueOf(n.shortValue())
+        case 2 => java.lang.Integer.valueOf(n.intValue())
+        case 3 => java.lang.Long.valueOf(n.longValue())
+        case 4 => java.lang.Float.valueOf(n.floatValue())
+        case _ => java.lang.Double.valueOf(n.doubleValue())
+      }
+    }
+
+  /** The rank of a `char` argument: it widens to `int` and wider only. */
+  private final val CharRank = 2
+
+  /** The rank of numeric primitive class `p` in the JVM's widening order, `-1` for another. */
+  private def numericRank(p: Class[?]): Int =
+    if (p == java.lang.Byte.TYPE) 0
+    else if (p == java.lang.Short.TYPE) 1
+    else if (p == java.lang.Integer.TYPE) 2
+    else if (p == java.lang.Long.TYPE) 3
+    else if (p == java.lang.Float.TYPE) 4
+    else if (p == java.lang.Double.TYPE) 5
+    else -1
+}

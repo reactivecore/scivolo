@@ -246,7 +246,8 @@ jvm/refinedselfbounds	same
 jvm/refinedselves	same		
 jvm/refinedunrelated	differ	Test$.class	#954
 jvm/refinementprojections	same		
-jvm/refinementvariances	same		
+jvm/refinementvariances	same
+jvm/reflectivemacro	same
 jvm/refused	ours failed		a refusal test
 jvm/relaxedselectables	same		
 jvm/reorderedcases	differ	reorderedcases$.class	the inlined locals `tail` and `Tuple_this` are typed `Product`, in dotty `EmptyTuple$`
