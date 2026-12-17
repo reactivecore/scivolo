@@ -10,7 +10,8 @@ impl Universe {
     /// type is abstract, gives term member `m` of type `info`: the refinement's if it narrows
     /// `info` with the same parameters, else their intersection, as `=> Int & String` of
     /// `Box { def num: String }` with `def num: Int` in `Box` (dotty's `infoMeet` of the refined
-    /// member); `None` without a refinement or where the parameters differ.
+    /// member); `(): Int` of `def w(): Int` with `def w: Any`; `None` without a refinement, where
+    /// the parameters differ, or where a `()` refinement does not conform to a member without.
     pub fn narrowing_refinement(&mut self, prefix: TypeId, m: SymbolId, info: TypeId) -> Option<TypeId> {
         let name = self.interned_name(m);
         let refined = self.refinement_or_bound_named(prefix, name).filter(|&r| r != info)?;
@@ -43,6 +44,9 @@ impl Universe {
                 (same_bounds && self.method_narrows(r, s), refined)
             }
             (Type::ByName(r), Type::ByName(s)) => (self.is_subtype(r, s), refined),
+            (Type::Method { result, .. }, _) if self.nullary_of_value(refined, info) => {
+                return self.nullary_conforms(result, m, info).then_some(refined);
+            }
             (Type::Method { .. } | Type::Poly { .. }, _) => return None,
             (_, Type::Method { .. } | Type::Poly { .. } | Type::ByName(_)) => return None,
             (Type::ByName(r), _) => (self.is_subtype(r, info), r),
@@ -70,6 +74,52 @@ impl Universe {
                 self.is_same(x, y)
             })
             && self.is_subtype(r, s)
+    }
+
+    /// Whether refinement info `refined` is no method and Scala member info `info` a method with
+    /// only empty parameter lists, as `def z: Int` of `def z(): Any`: the two match (dotty's
+    /// `MethodNotAMethodMatch`), and the refinement leaves the member as it is.
+    pub fn leaves_nullary_method(&mut self, refined: TypeId, info: TypeId) -> bool {
+        if matches!(self.ty(refined), Type::Method { .. } | Type::Poly { .. }) {
+            return false;
+        }
+        let mut t = info;
+        let mut method = false;
+        loop {
+            match *self.ty(t) {
+                Type::Method { params, result, .. } if self.params_of(params).is_empty() => {
+                    (method, t) = (true, result);
+                }
+                Type::Method { .. } | Type::Poly { .. } => return false,
+                _ => return method,
+            }
+        }
+    }
+
+    /// Whether refinement info `refined` is a method with one empty parameter list and a value
+    /// result, and Scala member info `info` no method, as `def w(): Int` of `def w: Any`: the two
+    /// match (dotty's `MethodNotAMethodMatch`).
+    pub fn nullary_of_value(&mut self, refined: TypeId, info: TypeId) -> bool {
+        let Type::Method { params, result, implicit: false, .. } = *self.ty(refined) else {
+            return false;
+        };
+        let methodic = |u: &Self, t| matches!(u.ty(t), Type::Method { .. } | Type::Poly { .. });
+        self.params_of(params).is_empty() && !methodic(self, result) && !methodic(self, info)
+    }
+
+    /// Whether `(): result` conforms to info `info` of member `m`, no method, as dotty's
+    /// `()T <: => T` of a `def` without parameter lists and `()T <: Any` of a `val` decide: then
+    /// the refinement gives the member its type, else the member keeps its own (dotty's
+    /// `goRefined` with `rinfo <:< joint.info`).
+    fn nullary_conforms(&mut self, result: TypeId, m: SymbolId, info: TypeId) -> bool {
+        match *self.ty(info) {
+            Type::ByName(t) => self.is_subtype(result, t),
+            _ if self.symbol(m).kind == crate::Kind::Def => self.is_subtype(result, info),
+            _ => {
+                let info = self.dealias(info);
+                self.is_any(info)
+            }
+        }
     }
 
     /// Whether type parameter bounds `a` and `b` are the same.

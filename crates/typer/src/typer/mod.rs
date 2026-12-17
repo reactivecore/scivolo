@@ -253,6 +253,7 @@ mod refined_types;
 mod refined_vars;
 mod refinement_cores;
 mod refinement_members;
+mod refinement_overloads;
 mod refinement_scope;
 mod refl_supplier;
 mod refusal;
