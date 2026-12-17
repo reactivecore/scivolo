@@ -6450,3 +6450,24 @@ fn inline_matches_on_opaque_types_with_type_variables_do_not_reduce() {
         &[&call("IArray[Int]", "IArray[Int]"), &call("Op[t]", "Op[Int]")],
     );
 }
+
+#[test]
+fn inferred_class_bounds_whose_this_is_outside_a_bound() {
+    let id = "def id[T](t: T): T = t\n";
+    check(
+        &[(
+            &format!(
+                "import scala.language.reflectiveCalls\ntrait K[N <: {{ def foo: Int }}]\n{id}\
+                 val m = id {{ class M extends K[M] {{ def foo = 1 }}; new M }}\n"
+            ),
+            "Type argument this does not conform to upper bound Object{def foo: Int}",
+        )],
+        &[
+            &format!(
+                "{id}trait Node[N <: Node[N]] {{ def next: N }}\n\
+                 val n = id {{ class M extends Node[M] {{ def next = new M }}; new M }}\n"
+            ),
+            &format!("{id}val r = id {{ class C extends Ordered[C] {{ def compare(o: C) = 0 }}; new C }}\n"),
+        ],
+    );
+}
