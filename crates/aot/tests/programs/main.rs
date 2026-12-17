@@ -275,6 +275,19 @@ fn stackalloc_memory_is_scanned_and_released() {
     assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{}", String::from_utf8_lossy(&out.stderr));
 }
 
+/// Runs the program with a heap of 8 MB, with and without multithreading.
+#[test]
+fn an_exhausted_heap_throws_out_of_memory_error() {
+    for options in [&[][..], &["--no-multithreading"][..]] {
+        let (dir, bin) = build_sources_with("outofmemory", options);
+        let expected = std::fs::read_to_string(dir.join("outofmemory.check")).expect("the .check file");
+        let mut run = Command::new(bin);
+        run.env("GC_INITIAL_HEAP_SIZE", "8M").env("GC_MAXIMUM_HEAP_SIZE", "8M");
+        let out = output(&mut run, "run", timeout());
+        assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{}", String::from_utf8_lossy(&out.stderr));
+    }
+}
+
 #[test]
 fn functions_called_by_c_throw_allocate_and_overflow() {
     let (dir, bin) = build_sources("callbackthrow");

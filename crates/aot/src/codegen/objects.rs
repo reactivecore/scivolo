@@ -77,16 +77,20 @@ impl FnBuilder<'_, '_> {
         }))
     }
 
-    /// A new instance of `cls` from the collector, with its header set.
+    /// A new instance of `cls` from the collector, with its header set; an exhausted heap throws
+    /// OutOfMemoryError to the instruction's handler.
     pub fn alloc(&mut self, cls: ClassId) -> R<Value> {
         self.reach.allocate(cls);
         let ptr = self.decls.ptr;
-        let alloc = self.decls.import(self.module, "scivolo_aot_alloc", &[ptr, ptr], Some(ptr))?;
+        let alloc = self.decls.import(self.module, "scivolo_aot_new", &[ptr, ptr], Some(ptr))?;
         let rtti = self.rtti_addr(cls)?;
         let size = self.b.ins().iconst(ptr, self.reach.classes.get(cls).size as i64);
         let fref = self.module.declare_func_in_func(alloc, self.b.func);
         let call = self.b.ins().call(fref, &[rtti, size]);
-        Ok(self.b.inst_results(call)[0])
+        let object = self.b.inst_results(call)[0];
+        let unwind = self.unwind.clone();
+        self.after_call(&unwind)?;
+        Ok(object)
     }
 
     pub fn rtti_addr(&mut self, cls: ClassId) -> R<Value> {

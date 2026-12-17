@@ -1,0 +1,47 @@
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated and changed:
+//   nativelib/src/main/resources/scala-native/gc/immix_commix/ScalaNativeGC.c
+//   nativelib/src/main/resources/scala-native/gc/immix/Allocator.h
+// The collector's allocation without its slow path, for executables, which take the slow path
+// where an OutOfMemoryError it throws can return to them (crates/aot/c/rt.c).
+
+#include <stddef.h>
+#include <string.h>
+#include "immix/Allocator.h"
+#include "immix/MutatorThread.h"
+#include "immix/State.h"
+#include "immix_commix/utils/MathUtils.h"
+#include "nativeThreadTLS.h"
+#include "shared/GCTypes.h"
+
+// Allocates `size` bytes with metadata `info` from the calling thread's block, as
+// `scalanative_GC_alloc` does; NULL when that takes its slow path: a large object or a full block.
+void *scivolo_gc_try_alloc(Rtti *info, size_t size) {
+    size = MathUtils_RoundToNextMultiple(size, ALLOCATION_ALIGNMENT);
+    if (size >= LARGE_BLOCK_SIZE)
+        return NULL;
+    Allocator *allocator = &currentMutatorThread->allocator;
+    word_t *start = allocator->cursor;
+    word_t *end = (word_t *)((uint8_t *)start + size);
+    if (start == NULL || end > allocator->limit)
+        return NULL;
+    allocator->cursor = end;
+    memset(start, 0, size);
+    ObjectMeta_SetAllocated(Bytemap_Get(heap.bytemap, start));
+    Object *object = (Object *)start;
+    object->rtti = info;
+    return object;
+}
+
+// Allocates an array of `length` elements of `stride` bytes with metadata `info`, as
+// `scalanative_GC_alloc_array` does; NULL when that takes its slow path.
+void *scivolo_gc_try_alloc_array(Rtti *info, size_t length, size_t stride) {
+    size_t size;
+    if (__builtin_mul_overflow(length, stride, &size) || __builtin_add_overflow(size, (size_t)info->size, &size))
+        return NULL;
+    ArrayHeader *array = scivolo_gc_try_alloc(info, size);
+    if (array == NULL)
+        return NULL;
+    array->length = length;
+    array->stride = stride;
+    return array;
+}

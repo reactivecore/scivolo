@@ -15,7 +15,11 @@ and libgccjit are C libraries without Cranelift's arm64 Mach-O writer and ABI co
   build, linked with `cc` against `libsnrt.a`, the static archive of `native/`.
 - **Exceptions:** a flag slot in the thread's state checked after every call, jumping to the
   handler or returning to the caller, as the VM's `Result` unwinding does. No Itanium tables:
-  Cranelift writes none on Mach-O, and `try_call` leaves unwinding to the embedder.
+  Cranelift writes none on Mach-O, and `try_call` leaves unwinding to the embedder. An exception
+  that leaves C code returns by `longjmp` to the Scala call into it when that call is guarded:
+  calls of the program's own C functions, which may call Scala code back, and the collector's
+  slow path, which throws `OutOfMemoryError`. A guard costs a `setjmp`, too much for every call
+  and allocation: calls of Scala Native's C bindings and the collector's fast path go unguarded.
 - **Thread state:** the exception slot and the stack limit are words of one struct, whose address
   Cranelift's pinned register holds while compiled code runs. The register is callee-saved in C;
   each function C calls is compiled behind an entry that sets it and restores C's value.

@@ -11,7 +11,8 @@ use nir::{Type, TypeId, Val, ValId};
 use vm::size_of;
 
 impl FnBuilder<'_, '_> {
-    /// A new array of `elem`s, of length `init` or holding the elements of constant `init`.
+    /// A new array of `elem`s, of length `init` or holding the elements of constant `init`; an
+    /// exhausted heap throws OutOfMemoryError to the instruction's handler.
     pub fn array_alloc(&mut self, elem: TypeId, init: ValId) -> R<Value> {
         let ptr = self.decls.ptr;
         let cls = self.reach.array_class(elem)?;
@@ -29,12 +30,14 @@ impl FnBuilder<'_, '_> {
                 self.b.ins().sextend(ptr, n)
             }
         };
-        let alloc = self.decls.import(self.module, "scivolo_aot_alloc_array", &[ptr, ptr, ptr], Some(ptr))?;
+        let alloc = self.decls.import(self.module, "scivolo_aot_new_array", &[ptr, ptr, ptr], Some(ptr))?;
         let rtti = self.rtti_addr(cls)?;
         let stride_v = self.b.ins().iconst(ptr, stride as i64);
         let fref = self.module.declare_func_in_func(alloc, self.b.func);
         let call = self.b.ins().call(fref, &[rtti, len, stride_v]);
         let arr = self.b.inst_results(call)[0];
+        let unwind = self.unwind.clone();
+        self.after_call(&unwind)?;
         for (i, &e) in elems.iter().flatten().enumerate() {
             let v = self.arg_of(e, elem)?;
             let at = self.reach.classes.header.array() as i32 + (stride as usize * i) as i32;

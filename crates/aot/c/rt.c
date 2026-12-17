@@ -48,9 +48,6 @@ scivolo_aot_state_t *scivolo_aot_current_state(void) {
     return &scivolo_aot_state;
 }
 
-// Throws `exc` from C: the calling Scala code finds it after the call returns.
-void scalanative_throw(void *exc) { scivolo_aot_state.exception = exc; }
-
 void scivolo_aot_fault_init(void);
 void scivolo_aot_threads_init(void);
 void scivolo_aot_thread_stack(char **low, char **high);
@@ -100,14 +97,6 @@ void *scivolo_aot_stackalloc(void **slot, void *blob, uint64_t count, uint64_t s
     *(int32_t *)(array + ARRAY_STRIDE) = -length;
     *slot = array;
     return array + ARRAY_HEADER + STACKALLOC_PAD;
-}
-
-// A zeroed object of `size` bytes with metadata `info`.
-void *scivolo_aot_alloc(void *info, int64_t size) { return scalanative_GC_alloc(info, size); }
-
-// A zeroed array of `length` elements of `stride` bytes with metadata `info`.
-void *scivolo_aot_alloc_array(void *info, int64_t length, int64_t stride) {
-    return scalanative_GC_alloc_array(info, length, stride);
 }
 
 typedef struct {
