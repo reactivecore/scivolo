@@ -634,6 +634,38 @@ fn declarations_of_constructor_proxies_and_no_symbol() {
     }
 }
 
+/// A constructor proxy `apply` of a class read from TASTy has the type of its constructor with
+/// the class as result, and the proxy object of a protected class is protected, as in dotty
+/// (#1059).
+#[test]
+fn constructor_proxies_of_tasty_classes() {
+    let lib = "package lib
+import scala.quoted.*
+class G[T](val x: T):
+  def this(a: T, b: Int) = this(a)
+class Outer:
+  protected class Pt(i: Int)
+object N:
+  inline def companion[T]: String = ${ companionImpl[T] }
+  def companionImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val c = TypeRepr.of[T].typeSymbol.companionModule
+    val types = c.moduleClass.declarations.map(d => c.termRef.memberType(d).show)
+    Expr((c.flags.show :: types).mkString(\"; \"))
+";
+    let defs = "class Outer2 extends lib.Outer { def pt: String = lib.N.companion[Pt] }\n";
+    let call = "lib.N.companion[lib.G[Int]] + \"\\n\" + new Outer2().pt";
+    if let Some(out) = printed_beside("macro-proxy-tasty", &[("N.scala", lib)], defs, call) {
+        let dotty = "Flags.Final | Flags.Lazy | Flags.Module | Flags.StableRealizable | Flags.Synthetic; \
+                     [T _ >: scala.Nothing <: scala.Any](x: T)lib.G[T]; \
+                     [T _ >: scala.Nothing <: scala.Any](a: T, b: scala.Int)lib.G[T]
+Flags.Final | Flags.Lazy | Flags.Module | Flags.Protected | Flags.StableRealizable | Flags.Synthetic; \
+                     (i: scala.Int)Outer.this.Pt
+";
+        assert_eq!(out, dotty);
+    }
+}
+
 /// `Symbol.declarations` of a trait an earlier run of the suspended files compiled lists its
 /// super accessor after its other members, as dotty's `PostTyper` enters it (#1059).
 #[test]

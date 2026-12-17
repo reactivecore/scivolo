@@ -103,6 +103,7 @@ impl Host {
                     u.define(Symbol { name, kind, owner, flags, target, is_extern, name_kind, decls, tree });
                 u.unenter(s);
                 let info = u.info(constructor);
+                let info = typer::effective_constructor_info(u, constructor, info, None);
                 u.set_info(s, info);
                 s
             };
