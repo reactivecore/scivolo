@@ -251,6 +251,15 @@ fn c_structs_and_arrays_keep_the_memory_they_point_into() {
 }
 
 #[test]
+fn struct_values_are_built_passed_and_read() {
+    assert_eq!(run_main("structvalue"), check("structvalue"));
+    let (dir, bin) = build_sources("structvalues");
+    let expected = std::fs::read_to_string(dir.join("structvalues.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &[]), expected);
+    assert_eq!(run_bin(&bin, &["other"]), "9\n10 20\n6 3\nfalse -7 -7.0 9.0\n");
+}
+
+#[test]
 fn c_string_literals_end_in_a_nul_byte() {
     let (dir, bin) = build_sources("cstrings");
     let expected = std::fs::read_to_string(dir.join("cstrings.check")).expect("the .check file");

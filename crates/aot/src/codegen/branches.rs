@@ -18,7 +18,7 @@ impl FnBuilder<'_, '_> {
         let types = self.param_types.get(&l.0).cloned().unwrap_or_default();
         let mut out = Vec::with_capacity(args.len());
         for (&a, ty) in args.iter().zip(types) {
-            out.push(BlockArg::from(self.arg_of(a, ty)?));
+            out.extend(self.flat_arg(a, ty)?.into_iter().map(BlockArg::from));
         }
         Ok((block, out))
     }

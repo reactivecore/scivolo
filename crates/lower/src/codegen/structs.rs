@@ -8,7 +8,7 @@
 use super::Gen;
 use crate::phases::casts::class_named;
 use crate::{Result, unsupported};
-use nir::{Defn, DefnKind, Op, PosId, Type, TypeId, ValId};
+use nir::{Defn, DefnKind, Op, PosId, Type, TypeId, Val, ValId};
 use syntax::ast::Span;
 use tasty::SymbolId;
 use typer::tpd::{TNodeId, Template, Tree};
@@ -73,6 +73,25 @@ impl Gen<'_, '_> {
         let forwarders = self.static_method_forwarders(&existing);
         self.defns.extend(forwarders);
         Ok(())
+    }
+
+    /// Builds `new C(args)` of `@struct` class `class`: a zero struct with each argument inserted
+    /// at its index (nscplugin's `genApplyNewStruct`).
+    pub fn gen_new_struct(
+        &mut self,
+        class: SymbolId,
+        ctor: SymbolId,
+        args: &[TNodeId],
+        span: Span,
+    ) -> Result<ValId> {
+        let name = self.l.u.binary_name(class);
+        let ty = self.struct_type(&name).expect("a `@struct` class");
+        let args = self.gen_args(ctor, args, span)?;
+        let mut res = self.val(Val::Zero(ty));
+        for (i, value) in args.into_iter().enumerate() {
+            res = self.emit(Op::Insert { aggr: res, value, indexes: vec![i as i32] });
+        }
+        Ok(res)
     }
 
     /// Field `f` of struct `obj` of class `owner`: its value at its index among the class's fields.

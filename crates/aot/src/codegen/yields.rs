@@ -66,14 +66,14 @@ impl FnBuilder<'_, '_> {
             })
     }
 
-    /// Calls `f` with `args` and gives its result. A `blocking` call runs Unmanaged: before it, this
-    /// thread publishes its registers and stack and the collector runs without waiting for it;
-    /// after it, the thread waits for a running collection to end, `errno` unchanged, with a
+    /// Calls `f` with `args` and gives its results. A `blocking` call runs Unmanaged: before it,
+    /// this thread publishes its registers and stack and the collector runs without waiting for
+    /// it; after it, the thread waits for a running collection to end, `errno` unchanged, with a
     /// pointer-sized result in a frame slot.
-    pub fn direct_call(&mut self, f: FuncRef, args: &[Value], blocking: bool) -> R<Option<Value>> {
+    pub fn direct_call(&mut self, f: FuncRef, args: &[Value], blocking: bool) -> R<Vec<Value>> {
         if !blocking {
             let call = self.b.ins().call(f, args);
-            return Ok(self.b.inst_results(call).first().copied());
+            return Ok(self.b.inst_results(call).to_vec());
         }
         let set = "scalanative_GC_set_mutator_thread_state";
         let set = self.decls.import(self.module, set, &[types::I32], None)?;
@@ -99,8 +99,8 @@ impl FnBuilder<'_, '_> {
         let leave = self.module.declare_func_in_func(leave, self.b.func);
         self.b.ins().call(leave, &[]);
         Ok(match slot {
-            Some(slot) => Some(self.b.ins().stack_load(ptr, ptr, slot, 0)),
-            None => result,
+            Some(slot) => vec![self.b.ins().stack_load(ptr, ptr, slot, 0)],
+            None => result.into_iter().collect(),
         })
     }
 }

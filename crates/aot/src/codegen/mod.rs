@@ -1,11 +1,13 @@
 //! NIR → Cranelift IR → one object file: the functions reachable from the entry, the module
 //! load functions and the class metadata.
 
+mod aggregates;
 mod arrays;
 mod blocks;
 mod body;
 mod branches;
 mod c_names;
+mod calls;
 mod checks;
 mod consts;
 mod decls;

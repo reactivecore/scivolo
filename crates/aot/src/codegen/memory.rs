@@ -8,6 +8,9 @@ use vm::{align_of, size_of, struct_layout};
 
 impl FnBuilder<'_, '_> {
     pub fn memory_op(&mut self, id: u64, op: &Op) -> R<Option<Value>> {
+        if self.aggregate_memory_op(id, op)? {
+            return Ok(None);
+        }
         let flags = MemFlagsData::new();
         Ok(Some(match op {
             Op::Load { ty, ptr, order } => {
