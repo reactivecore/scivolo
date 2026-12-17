@@ -18,7 +18,7 @@ use cranelift_object::ObjectModule;
 const INITIALIZE: &str = "scalanative_initializeModule";
 /// The C name of the extern function of `RUNTIME` with which `module_load.c` awaits a constructor
 /// another thread runs; `c/module_wait.c` defines it.
-const AWAIT: &str = "scalanative_awaitForInitialization";
+pub const AWAIT: &str = "scalanative_awaitForInitialization";
 /// The name under which `AWAIT` of `RUNTIME` is exported, for `c/module_wait.c`.
 const AWAIT_EXPORTED: &str = "scivolo_aot_await_module";
 /// The C names of the extern functions of `RUNTIME` with which `module_load.c` runs and awaits a
@@ -32,8 +32,8 @@ const VIRTUAL_THREAD: &str = "java.lang.VirtualThread";
 const VIRTUAL_THREAD_CLASS: &str = "scivolo_aot_virtual_thread_class";
 
 /// Reaches the functions with which `module_load.c` constructs a module and awaits its
-/// construction on another thread, and exports them (multithreading): the first under its C name,
-/// the second as `AWAIT_EXPORTED`, which `c/module_wait.c` calls for a platform thread.
+/// construction on another thread (multithreading): the first is defined under its C name, the
+/// second exported as `AWAIT_EXPORTED`, which `c/module_wait.c` calls for a platform thread.
 pub fn export_init_hooks(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls) -> R<()> {
     stubs::export_extern(module, reach, decls, RUNTIME, INITIALIZE)?;
     stubs::export_extern_as(module, reach, decls, RUNTIME, AWAIT, AWAIT_EXPORTED)

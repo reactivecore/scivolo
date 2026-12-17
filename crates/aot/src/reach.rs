@@ -23,8 +23,7 @@ pub struct Reach<'w> {
     pub icalls: FxHashSet<StrId>,
     /// The proxy signatures of structural calls (`dynmethod`), whose proxies the itables hold.
     pub dyncalls: FxHashSet<StrId>,
-    /// The C libraries `@link`s of reached definitions name, each with the first class or
-    /// object asking for it.
+    /// The C libraries `@link`s of reached definitions name, each with the first class asking.
     pub libraries: BTreeMap<String, String>,
     /// The definitions whose `@link`s `libraries` has.
     attrs_read: FxHashSet<GlobalId>,
@@ -56,10 +55,12 @@ impl<'w> Reach<'w> {
         }
     }
 
-    /// Links class `name` and its ancestors, and records the C libraries they ask for.
+    /// Links class `name` and its ancestors, records their C libraries and reaches their exports.
     pub fn link(&mut self, name: GlobalId) -> R<ClassId> {
         self.record_libraries(name);
-        self.classes.link(self.world, name)
+        let first = self.classes.all.len() as ClassId;
+        let id = self.classes.link(self.world, name)?;
+        self.reach_exported(first).map(|()| id)
     }
 
     pub fn link_top(&mut self, name: &str) -> R<ClassId> {

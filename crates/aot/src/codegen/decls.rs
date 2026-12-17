@@ -5,6 +5,7 @@ use super::RttiLayout;
 use super::linktime::Linktime;
 use crate::R;
 use crate::classes::ClassId;
+use crate::exports;
 use crate::reach::Reach;
 use cranelift_codegen::ir::{AbiParam, Signature, types};
 use cranelift_codegen::isa::CallConv;
@@ -12,6 +13,9 @@ use cranelift_module::{DataId, FuncId, Linkage, Module};
 use cranelift_object::ObjectModule;
 use nir::{DefnKind, GlobalId, Pool};
 use rustc_hash::{FxHashMap, FxHashSet};
+
+/// The C names of exported functions the C runtime defines itself; these keep their mangled names.
+const C_DEFINED: [&str; 1] = [super::modules::AWAIT];
 
 /// The C name of extern member `g`; an `llvm.` intrinsic's is its C implementation's.
 pub fn extern_name(pool: &Pool, g: GlobalId) -> Option<String> {
@@ -93,7 +97,7 @@ impl Decls {
     }
 
     /// Function `g`, reached for compilation, or the C function of extern `g`, or the stub of an
-    /// unsupported continuation function.
+    /// unsupported continuation function. An exported function is defined under its C name.
     pub fn func(&mut self, module: &mut ObjectModule, reach: &mut Reach, g: GlobalId) -> R<FuncId> {
         if let Some(&id) = self.funcs.get(&g) {
             return Ok(id);
@@ -117,8 +121,12 @@ impl Decls {
         let defn = reach.world.defn(g).map_err(|e| e.to_string())?;
         let DefnKind::Define { ty, .. } = defn.kind else { unreachable!("reached a non-function") };
         let sig = self.signature(&reach.world.pool, ty)?;
-        let name = format!("_S{}", reach.world.pool.mangle(g));
-        let id = module.declare_function(&name, Linkage::Local, &sig).map_err(|e| e.to_string())?;
+        let exported = exports::c_name(&reach.world.pool, &defn).filter(|n| !C_DEFINED.contains(&n.as_str()));
+        let (name, linkage) = match exported {
+            Some(name) => (name, Linkage::Export),
+            None => (format!("_S{}", reach.world.pool.mangle(g)), Linkage::Local),
+        };
+        let id = module.declare_function(&name, linkage, &sig).map_err(|e| e.to_string())?;
         self.funcs.insert(g, id);
         Ok(id)
     }

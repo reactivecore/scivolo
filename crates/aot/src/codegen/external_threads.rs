@@ -33,8 +33,8 @@ pub fn guarded(pool: &Pool, g: GlobalId) -> bool {
     !hook && !RUNTIME_OWNERS.iter().any(|owner| top.starts_with(owner))
 }
 
-/// Reaches `HOOKS` and exports each under its C name, which `externalThreads.c` calls, as
-/// Scala Native's `Generate.depends` keeps them.
+/// Reaches `HOOKS`, defined under their C names, which `externalThreads.c` calls, as Scala
+/// Native's `Generate.depends` keeps them.
 pub fn export_hooks(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls) -> R<()> {
     HOOKS.iter().try_for_each(|name| stubs::export_extern(module, reach, decls, THREAD_MODULE, name))
 }

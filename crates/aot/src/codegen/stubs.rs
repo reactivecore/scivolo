@@ -9,6 +9,7 @@ use cranelift_codegen::ir::{AbiParam, InstBuilder, Signature, Value, types};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
 use cranelift_module::{FuncId, Linkage, Module};
 use cranelift_object::ObjectModule;
+use nir::GlobalId;
 
 impl Decls {
     /// Local function `name` with signature `sig`, whose body `body` writes into its entry block
@@ -51,8 +52,8 @@ pub fn define_function(
     defined.map_err(|e| format!("{}: {e:?}", module.declarations().get_function_decl(id).linkage_name(id)))
 }
 
-/// Reaches the extern function C name `name` of module `owner` and exports a function of that
-/// name that calls it, as Scala Native's `Generate.depends` keeps the runtime's hooks C calls.
+/// Reaches the extern function C name `name` of module `owner`, which is defined under that
+/// name, as Scala Native's `Generate.depends` keeps the runtime's hooks C calls.
 pub fn export_extern(
     module: &mut ObjectModule,
     reach: &mut Reach,
@@ -60,7 +61,14 @@ pub fn export_extern(
     owner: &str,
     name: &str,
 ) -> R<()> {
-    export_extern_as(module, reach, decls, owner, name, name)
+    let g = extern_member(reach, owner, name);
+    decls.func(module, reach, g).map(drop)
+}
+
+/// The extern member C name `name` of module `owner`.
+fn extern_member(reach: &mut Reach, owner: &str, name: &str) -> GlobalId {
+    let owner = reach.world.top(owner);
+    reach.world.member(owner, &format!("C{}{name}", name.len()))
 }
 
 /// Reaches the extern function C name `name` of module `owner` and exports a function named
@@ -73,8 +81,7 @@ pub fn export_extern_as(
     name: &str,
     exported: &str,
 ) -> R<()> {
-    let owner = reach.world.top(owner);
-    let g = reach.world.member(owner, &format!("C{}{name}", name.len()));
+    let g = extern_member(reach, owner, name);
     let target = decls.func(module, reach, g)?;
     let sig = module.declarations().get_function_decl(target).signature.clone();
     let id = module.declare_function(exported, Linkage::Export, &sig).map_err(|e| e.to_string())?;
