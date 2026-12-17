@@ -76,9 +76,10 @@ impl Host {
 
     /// Determines whether `flags` gives all of dotty's flags of `s`: those of a method of a Java
     /// class read from a class file, those of a class read from the class path's TASTy, and those
-    /// of a value, parameter or method but a constructor of Scala 3 code, from TASTy or source. Not known is the `StableRealizable` of a value or
-    /// parameter where trees that may use it as a path go untyped: those of an earlier run of
-    /// the suspended files for its definitions, any other file's bodies under `--file-group`.
+    /// of a value, parameter or method but a constructor of Scala 3 code, from TASTy or source.
+    /// Not known is the `StableRealizable` of a value or parameter where trees that may use it as
+    /// a path go untyped: those of an earlier run of the suspended files for its definitions, any
+    /// other file's bodies under `--file-group`.
     /// Only `Symbol.flags` asks, so it refuses as `completed` does.
     pub fn flags_known(&mut self, s: SymbolId) -> Fallible<bool> {
         self.completed(s)?;
