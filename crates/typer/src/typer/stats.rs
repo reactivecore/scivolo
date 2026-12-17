@@ -168,6 +168,8 @@ impl Typer<'_> {
             self.ast.items(stats).iter().copied().filter(|&s| !self.is_setter(s)).collect();
         self.index(&stat_ids, bctx);
         let typed = self.typed_stats(&stat_ids, bctx);
+        let defined = self.levels.scope_symbols(level);
+        self.bound_local_classes(&defined);
         let expr_ctx = stat_ids.iter().fold(bctx, |c, &s| self.after_stat(s, c));
         let typed_ids = stat_ids.iter().filter(|&&s| !matches!(self.ast.tree(s), Tree::Empty));
         let stats: Vec<(NodeId, TNodeId)> = typed_ids.copied().zip(typed.iter().copied()).collect();
