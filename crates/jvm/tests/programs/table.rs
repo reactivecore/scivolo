@@ -614,6 +614,11 @@ pub const PROGRAMS: &[Program] = &[
         "a macro calls Class.getMethod and Method.invoke, failures caught by Try",
     ),
     program(
+        "quotesbound",
+        "quotesbound",
+        "quotes on a Quotes of a type parameter bounded by Quotes & Singleton",
+    ),
+    program(
         "viewargretyped",
         "viewargretyped",
         "views on the qualifier are searched with arguments typed anew",
