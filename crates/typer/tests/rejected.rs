@@ -2344,6 +2344,12 @@ fn applied_members_of_one_name_through_related_classes_differ() {
 }
 
 #[test]
+fn projections_of_parameterized_aliases_referring_to_abstract_members_are_typed() {
+    let text = "class C:\n  type E\n  type P[X] = Map[X, E]\nobject O:\n  def k(c: C#P[Int]): Int = c.size\n";
+    check(&[], &[text]);
+}
+
+#[test]
 fn applied_aliases_of_nothing_are_arguments_of_any_kind() {
     let bind = "trait Bind[Z[_]]\ntype F[X] = Nothing\nobject O { val b: Bind[F[Int]] = null }\n";
     check(&[], &[bind]);
