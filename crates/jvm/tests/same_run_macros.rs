@@ -481,6 +481,27 @@ object M:
     }
 }
 
+/// A quote matching on a value of a type from a `Type[V]` parameter refers to the spliced type,
+/// not to the tag, as with dotty.
+#[test]
+fn quotes_matching_on_values_of_type_parameter_types_compile() {
+    let mac = "import scala.quoted.*
+object M:
+  inline def firstOf[V](p: (String, V)): String = ${ firstOfImpl[V]('p) }
+  def firstOfImpl[V: Type](p: Expr[(String, V)])(using Quotes): Expr[String] =
+    '{ $p match { case (k, v) => k + v } }
+";
+    let code = "object Use:
+  def main(args: Array[String]): Unit =
+    println(M.firstOf((\"a\", 1)))
+";
+    let (dir, run) = compile_against("macro-type-parameter-match", mac, code);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "a1\n");
+    }
+}
+
 /// A value, parameter or class of a quote or an argument used outside the tree that defines it is
 /// dotty's error at the macro call (`Splicer.checkEscapedVariables`).
 #[test]

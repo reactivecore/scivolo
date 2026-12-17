@@ -98,7 +98,16 @@ impl<'a> Inlining<'a> {
             _ => {}
         }
         let tpe = tpe.map(|t| self.map_tree_type(m, t));
-        let sym = sym.map(|s| m.syms.get(&s).copied().unwrap_or(s));
+        let sym = match sym {
+            Some(s)
+                if !m.syms.contains_key(&s)
+                    && m.refs.contains_key(&s)
+                    && !self.u.symbol(s).kind.is_term() =>
+            {
+                tpe.and_then(|t| self.u.sym_of(t))
+            }
+            sym => sym.map(|s| m.syms.get(&s).copied().unwrap_or(s)),
+        };
         let (tree, call) = match tree {
             T::Inlined { call, bindings, expansion } => {
                 (T::Inlined { call: None, bindings, expansion }, call)
