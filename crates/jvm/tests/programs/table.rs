@@ -996,4 +996,10 @@ pub const PROGRAMS: &[Program] = &[
         "Main",
         "a type member bounded by its class refined by that member, selected on a value of it",
     ),
+    program(
+        "wildcardassigns",
+        "wildcardassigns",
+        "assignments to variables typed by calls on a wildcard receiver",
+    ),
+    program("placeholderdefaults", "placeholderdefaults", "default arguments `identity[Request[F]](_)`"),
 ];

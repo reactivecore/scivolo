@@ -229,6 +229,7 @@ jvm/pathstreams	scalac failed		compiles against its lib
 jvm/patterntraits	scalac failed		compiles against its lib
 jvm/patterntypecases	same		
 jvm/pkginit	same		
+jvm/placeholderdefaults	same		
 jvm/polyusingoverloads	same		
 jvm/prefixaliases	same		
 jvm/privatecaseapply	same		
@@ -347,6 +348,7 @@ jvm/viewscopeonce	scalac failed		compiles against its lib
 jvm/viewtupledargs	same		
 jvm/widejumps	same		
 jvm/wildcardaliases	same		
+jvm/wildcardassigns	same		
 jvm/wildcardcopies	same		
 jvm/wildcardextensions	same		
 jvm/wildcardmembers	same		
