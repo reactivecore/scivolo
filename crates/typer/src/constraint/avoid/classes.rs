@@ -11,6 +11,12 @@ use tasty::tags::PRIVATE;
 use tasty::{NOTHING, SymbolId, Type, TypeId, TypeList, Universe};
 
 impl Constraint {
+    /// Makes `bound` the type that local class `c` stands for where a bound avoids it; used for a
+    /// class that declares members.
+    pub fn set_class_bound(&mut self, c: SymbolId, bound: TypeId) {
+        self.class_bounds.insert(c, bound);
+    }
+
     /// Applied class `tycon[args]` at variance `v` with its arguments avoided: an invariant
     /// argument by the wildcard of its avoided bounds where covariant, a wildcard argument's bounds
     /// at `v` and its opposite, the others at their parameter's variance. `None` if `tycon` refers

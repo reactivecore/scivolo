@@ -19,10 +19,10 @@ impl Constraint {
     }
 
     /// `t` at variance `v` without the local symbols defined since `at`: where covariant, a
-    /// local class without members of its own replaced by its parents, a local value or method by
-    /// its type, a class member of a local value selected on the value's type, a variable nested
-    /// more deeply than `at` whose bounds refer to one by a new variable above it made `at` (dotty's
-    /// `legalVar`); where contravariant, such a variable by one below it, a local value or method by
+    /// local class replaced by its parents, or by its `class_bound` if it declares members, a
+    /// local value or method by its type, a class member of a local value selected on the value's
+    /// type, a variable nested more deeply than `at` whose bounds refer to one by a new variable
+    /// above it made `at` (dotty's `legalVar`); where contravariant, such a variable by one below it, a local value or method by
     /// the singleton type it has, avoided, else by `Nothing`; a type member of a local value by its alias, or by its bound where not
     /// invariant, an application of one by its alias, or by its upper bound applied where
     /// covariant; an invariant argument by the wildcard of its avoided bounds where covariant; a
@@ -136,9 +136,12 @@ impl Constraint {
                 }
             }
             Type::Sym(_, s) if v > 0 => match u.symbol(s).kind {
-                Kind::Class if u.in_method_or_value(s) && !declares_members(u, s) => {
-                    let parents = u.parents(s).into_iter().fold(ANY, |acc, p| meet(u, acc, p));
-                    self.avoided(u, parents, at, v)
+                Kind::Class if u.in_method_or_value(s) => {
+                    let bound = match declares_members(u, s) {
+                        true => *self.class_bounds.get(&s)?,
+                        false => u.parents(s).into_iter().fold(ANY, |acc, p| meet(u, acc, p)),
+                    };
+                    self.avoided(u, bound, at, v)
                 }
                 Kind::Val | Kind::Param | Kind::Def => self.widened(u, t, at, v),
                 _ => None,

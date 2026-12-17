@@ -49,6 +49,23 @@ impl Avoid<'_> {
     }
 }
 
+impl Typer<'_> {
+    /// Gives the constraint the `class_bound` of each class among `locals` without type
+    /// parameters, for bounds that avoid it, as `T >: Q` of `id { case class Q(); Q() }`.
+    pub fn bound_local_classes(&mut self, locals: &[SymbolId]) {
+        for &c in locals {
+            if self.u.symbol(c).kind != Kind::Class || !self.u.type_params(c).is_empty() {
+                continue;
+            }
+            let visiting = [c];
+            let avoid = Avoid { visiting: &visiting, ..Avoid::new(&[], &[]) };
+            if let Some(bound) = avoid.class_bound(self, c) {
+                self.constraint.set_class_bound(c, bound);
+            }
+        }
+    }
+}
+
 /// `tpe` closed over class `c`, abstracted over the type parameters of `c` into a type lambda
 /// if it has some (dotty's `HKTypeLambda.fromParams`).
 fn over_type_params(t: &mut Typer, c: SymbolId, tpe: TypeId) -> TypeId {

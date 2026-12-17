@@ -237,7 +237,7 @@ erasedValue.scala	refused	the typer does not support reference to an erased defi
 erasedValueb.scala	refused	the typer does not support reference to an erased definition	typer	gap
 errorTypes.scala	passed			
 errpos.scala	passed			
-escapingRefs.scala	refused	the typer does not support local type escaping through a type variable	typer	gap
+escapingRefs.scala	passed			
 existentials.scala	passed			
 expeimental-flag.scala	passed			
 experimental-2.scala	refused	the typer does not support alias of a language import	typer	gap
