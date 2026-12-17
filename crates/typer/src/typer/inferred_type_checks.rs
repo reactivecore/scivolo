@@ -14,7 +14,7 @@ impl Typer<'_> {
     /// `Contra[Nothing]` for `class Contra[-T >: Null]`, each error at `tpt` and naming the inferred
     /// type; nothing once an error was reported. Inside a case this typer did not type if `untyped`
     /// (dotty's `checkInferredWellFormed`). Applications referring to a parameter of a type lambda
-    /// or polymorphic type inside the type are not checked.
+    /// or polymorphic type inside the type, or to the `this` of a recursive type, are not checked.
     pub fn check_inferred_type(&mut self, tpt: TNodeId, untyped: bool) {
         if self.diags.has_errors() {
             return;
@@ -29,7 +29,10 @@ impl Typer<'_> {
 
         let span = self.tpd.span(tpt);
         let shown = self.u.show_user(tpe);
-        parts.retain(|&p| !has_lambda_param(self.u, p));
+        parts.retain(|&p| {
+            !has_lambda_param(self.u, p)
+                && !self.u.any_part(p, &mut |u, x| matches!(u.ty(x), Type::RecThis(_)))
+        });
         for part in parts {
             let Some((tycon, args)) = self.u.applied(part).map(|(c, a)| (c, a.to_vec())) else { continue };
             let suffix = match part == tpe {

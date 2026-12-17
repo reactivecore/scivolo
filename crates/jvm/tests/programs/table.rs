@@ -836,6 +836,7 @@ pub const PROGRAMS: &[Program] = &[
         "Test",
         "a block defining a class with members infers a generic method's type argument",
     ),
+    program("localclassbounds", "Test", "blocks defining generic and F-bounded classes infer type arguments"),
     program("ownerprojections", "Test", "projections of aliases of their owner's classes are bounded"),
     program("refinementprojections", "Test", "projections select the members of refinement aliases"),
     program("dependentimplicitlambdas", "Test", "implicit methods with dependent results type lambda bodies"),
