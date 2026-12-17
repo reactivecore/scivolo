@@ -125,7 +125,8 @@ impl Typer<'_> {
     /// `Ok` if `refined`, `parent` refined by term member `name`, adds that member, or refines
     /// the member of `parent` it names, one without a target name, with a type it already has or
     /// one that combines with its type (dotty's `infoMeet`), as seen from `parent` or from the
-    /// `this` of refinement class `class`; or one that leaves it, as `def z: Int` of `def z(): Any`.
+    /// `this` of refinement class `class`; or one that matches it without the same parameter lists,
+    /// as `def z: Int` of `def z(): Any` or `def w(): Int` of `def w: Any`.
     pub fn refines_member(
         &mut self,
         class: SymbolId,
@@ -160,7 +161,9 @@ impl Typer<'_> {
             [parent, this].into_iter().any(|from| {
                 let seen = self.u.member_info(from, m);
                 own == Some(seen)
-                    || own.is_some_and(|r| !java && self.u.leaves_nullary_method(r, seen))
+                    || own.is_some_and(|r| {
+                        !java && (self.u.leaves_nullary_method(r, seen) || self.u.nullary_of_value(r, seen))
+                    })
                     || self.u.narrowing_refinement(refined, m, seen).is_some()
             })
         });
