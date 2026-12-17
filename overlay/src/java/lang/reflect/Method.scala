@@ -27,7 +27,7 @@ final class Method(private val id: scala.Int, name: String, params: scala.Array[
 
   override def hashCode(): scala.Int = getDeclaringClass().getName().hashCode() ^ name.hashCode()
 
-  def getParameterCount(): scala.Int = params.length
+  override def getParameterCount(): scala.Int = params.length
 
   def getModifiers(): scala.Int = Reflection.modifiers(id) match {
     case -1 => no("getModifiers")
