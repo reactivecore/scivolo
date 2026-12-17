@@ -72,6 +72,26 @@ impl Universe {
             && self.is_subtype(r, s)
     }
 
+    /// Whether refinement info `refined` is no method and Scala member info `info` a method with
+    /// only empty parameter lists, as `def z: Int` of `def z(): Any`: the two match (dotty's
+    /// `MethodNotAMethodMatch`), and the refinement leaves the member as it is.
+    pub fn leaves_nullary_method(&mut self, refined: TypeId, info: TypeId) -> bool {
+        if matches!(self.ty(refined), Type::Method { .. } | Type::Poly { .. }) {
+            return false;
+        }
+        let mut t = info;
+        let mut method = false;
+        loop {
+            match *self.ty(t) {
+                Type::Method { params, result, .. } if self.params_of(params).is_empty() => {
+                    (method, t) = (true, result);
+                }
+                Type::Method { .. } | Type::Poly { .. } => return false,
+                _ => return method,
+            }
+        }
+    }
+
     /// Whether type parameter bounds `a` and `b` are the same.
     fn same_bounds(&mut self, a: TypeId, b: TypeId) -> bool {
         match (*self.ty(a), *self.ty(b)) {

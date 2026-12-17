@@ -125,7 +125,7 @@ impl Typer<'_> {
     /// `Ok` if `refined`, `parent` refined by term member `name`, adds that member, or refines
     /// the member of `parent` it names, one without a target name, with a type it already has or
     /// one that combines with its type (dotty's `infoMeet`), as seen from `parent` or from the
-    /// `this` of refinement class `class`.
+    /// `this` of refinement class `class`; or one that leaves it, as `def z: Int` of `def z(): Any`.
     pub fn refines_member(
         &mut self,
         class: SymbolId,
@@ -154,10 +154,13 @@ impl Typer<'_> {
 
         let name = self.u.intern_name(name);
         let this = crate::defn::owner_prefix(self.u, class);
+        let own = self.u.term_refinement_named(refined, name);
         let narrows = terms.into_iter().any(|m| {
+            let java = self.u.is_java_defined(m);
             [parent, this].into_iter().any(|from| {
                 let seen = self.u.member_info(from, m);
-                self.u.term_refinement_named(refined, name) == Some(seen)
+                own == Some(seen)
+                    || own.is_some_and(|r| !java && self.u.leaves_nullary_method(r, seen))
                     || self.u.narrowing_refinement(refined, m, seen).is_some()
             })
         });
@@ -166,38 +169,12 @@ impl Typer<'_> {
 
     /// Finds the term members `name` of `parent` a refinement refines: not its private ones, as
     /// `def o(x: String)` of `class C { private def o(x: String) = x; def o(x: Int): Any = x }`.
-    fn refinable_terms(&mut self, parent: TypeId, name: &str) -> Vec<SymbolId> {
+    pub fn refinable_terms(&mut self, parent: TypeId, name: &str) -> Vec<SymbolId> {
         let mut members = self.type_members(parent, name);
         members.retain(|&m| {
             let symbol = self.u.symbol(m);
             symbol.kind.is_term() && !symbol.flags.has(tasty::tags::PRIVATE)
         });
         members
-    }
-
-    /// Whether term refinement `name` of type `info` overloads a member: `parent` has a term
-    /// member of that name, or `others`, the types of the refinements of that name beside it, has
-    /// one with other erased parameters, as `{ def o(x: Int): Int }` of a class with
-    /// `def o(x: Int)` and `def o(x: String)` (dotty's `member.isOverloaded` check of
-    /// `typedRefinedTypeTree`).
-    pub fn overloads_in_refinement(
-        &mut self,
-        parent: TypeId,
-        (name, info): (&str, TypeId),
-        others: &[TypeId],
-    ) -> bool {
-        let params = |u: &mut tasty::Universe, info, scala2| {
-            u.info_signature(info, scala2).map_or_else(Vec::new, |(params, _)| params)
-        };
-        let want = params(self.u, info, false);
-        if others.iter().any(|&other| params(self.u, other, false) != want) {
-            return true;
-        }
-        let terms = self.refinable_terms(parent, name);
-        terms.into_iter().any(|m| {
-            self.complete(m);
-            let (have, scala2) = (self.u.member_info(parent, m), self.u.erased_as_scala2(m));
-            params(self.u, have, scala2) != want
-        })
     }
 }
