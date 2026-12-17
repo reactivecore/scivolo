@@ -1,8 +1,8 @@
-// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); copied and changed:
 //   nativelib/src/main/resources/scala-native/gc/immix_commix/ScalaNativeGC.c
 //   nativelib/src/main/resources/scala-native/gc/immix/Allocator.h
 // The collector's allocation without its slow path, for executables, which take the slow path
-// where an OutOfMemoryError it throws can return to them (crates/aot/c/rt.c).
+// where an OutOfMemoryError it throws can return to them (crates/aot/c/c_unwind.c).
 
 #include <stddef.h>
 #include <string.h>
@@ -27,6 +27,7 @@ void *scivolo_gc_try_alloc(Rtti *info, size_t size) {
     allocator->cursor = end;
     memset(start, 0, size);
     ObjectMeta_SetAllocated(Bytemap_Get(heap.bytemap, start));
+    __builtin_prefetch(start + 36, 0, 3);
     Object *object = (Object *)start;
     object->rtti = info;
     return object;

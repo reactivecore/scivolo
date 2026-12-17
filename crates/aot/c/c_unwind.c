@@ -15,7 +15,7 @@ typedef struct {
 // Calls `thunk` with `env`, a call of a C function, as the innermost guarded call: an exception
 // that leaves the Scala code this C function calls returns here at once, pending in the state.
 void scivolo_aot_guarded_call(void (*thunk)(void *), void *env) {
-    guard_t guard;
+    guard_t guard = {0};
     void *outer = scivolo_aot_state.guard;
     if (_setjmp(guard.back) == 0) {
         scivolo_aot_state.guard = &guard;
@@ -39,8 +39,7 @@ void scivolo_aot_scala_leave(void *guard) {
         _longjmp(((guard_t *)guard)->back, 1);
 }
 
-// Throws `exc` from C: to the innermost guarded call if one runs, else the calling Scala code finds
-// it after the call returns.
+// Throws `exc` from C: to the innermost guarded call if one runs, else returns with it pending.
 void scalanative_throw(void *exc) {
     scivolo_aot_state.exception = exc;
     if (scivolo_aot_state.guard != 0)
@@ -56,7 +55,7 @@ void *scivolo_gc_try_alloc_array(void *info, uint64_t length, uint64_t stride);
 // `stride` bytes if `stride` is not 0, else an object of `n` bytes. NULL with the OutOfMemoryError
 // pending when the heap is exhausted.
 static void *alloc_slow(void *info, uint64_t n, uint64_t stride) {
-    guard_t guard;
+    guard_t guard = {0};
     void *outer = scivolo_aot_state.guard;
     void *volatile allocated = 0;
     if (_setjmp(guard.back) == 0) {
