@@ -578,7 +578,7 @@ i15301.scala	passed
 i1531.scala	passed			
 i15311.scala	refused	the typer does not support type with cyclic wildcard parameter aliases	typer	gap
 i15312.scala	refused	the typer does not support match type that may reduce	typer	gap
-i15352.scala	refused	the typer does not support type pattern needing a type test or type binding	typer	gap
+i15352.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 i15372.scala	passed			
 i15377.scala	passed			
 i15381.scala	passed			

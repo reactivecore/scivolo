@@ -1511,6 +1511,22 @@ def f[T](e: Expr[T]): T = e match
     check(&[(program, PLAIN_MISMATCH)], &[]);
 }
 
+/// A pattern-bound type of an abstract type's argument keeps its declared bound only (E007).
+#[test]
+fn types_bound_in_an_abstract_types_argument_keep_their_bounds() {
+    let program = "import scala.compiletime.ops.int.S
+def h[N <: Int](n: N): String = n match
+  case _: S[m] =>
+    val k: m = 0
+    \"x\"
+  case _ => \"y\"
+def g[G[_]](x: Any): G[Int] = x match
+  case y: G[t] => y
+  case _       => ???
+";
+    check_codes(&[(program, &[(7, "0\n"), (7, "y\n  case _ ")])]);
+}
+
 /// A local class completed while a case is typed leaves the marks of the GADT constraint valid:
 /// what an inner case narrows ends with it, and an overload is tried with the constraint kept.
 #[test]

@@ -127,7 +127,8 @@ impl Typer<'_> {
         }
     }
 
-    /// Whether a typed pattern can test for `t` by its erasure: an abstract type, an opaque type
+    /// Whether a typed pattern can test for `t` by its erasure: an abstract type, applied or not
+    /// (`S[n]`, `F[Int]`), an opaque type
     /// seen from outside, a refinement of a testable or such a type, or a union or intersection of
     /// such types and testable ones.
     pub fn is_erased_test_type(&mut self, t: TypeId) -> bool {
@@ -136,7 +137,10 @@ impl Typer<'_> {
         match *self.u.ty(t) {
             Type::And(a, b) | Type::Or(a, b, _) => side(self, a) && side(self, b),
             Type::Refined(parent, ..) | Type::Rec(_, parent) => side(self, parent),
-            _ => (self.is_abstract_type(t) || self.is_opaque_ref(t)) && !has_wildcard(self.u, t),
+            _ => {
+                let tycon = self.u.applied(t).map_or(t, |(tycon, _)| tycon);
+                (self.is_abstract_type(tycon) || self.is_opaque_ref(t)) && !has_wildcard(self.u, t)
+            }
         }
     }
 

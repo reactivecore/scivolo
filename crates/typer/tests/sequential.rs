@@ -880,7 +880,7 @@ fn no_false_errors_behind_unsupported_constructs() {
             "new of a class not conforming to its self type",
         ),
         (
-            "object M:\n  type F[X]\n  def f(x: Any) = x match\n    case y: F[Int] => y\n",
+            "object M:\n  type F[X] = X match\n    case Int => String\n  def f[T](x: Any) = x match\n    case y: F[T] => y\n",
             "type pattern needing a type test or type binding",
         ),
         (

@@ -51,6 +51,11 @@ pub const PROGRAMS: &[Program] = &[
     program("completingimport", "completingimport.Test", "wildcard imports being typed are skipped"),
     program("completingparent", "Test", "parents completed under an import being typed keep their types"),
     program("legacymatchvars", "Test", "legacy match types keep the outer constraint frozen"),
+    program(
+        "abstractapplpatterns",
+        "Test",
+        "typed patterns of applied abstract types, as S[n] binding the predecessor, test their erasure",
+    ),
     program("partialapply", "Test", "partial applications take apply under Scala 3.3"),
     program(
         "contextnamedargs",
