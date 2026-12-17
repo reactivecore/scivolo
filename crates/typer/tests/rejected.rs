@@ -6450,3 +6450,18 @@ fn inline_matches_on_opaque_types_with_type_variables_do_not_reduce() {
         &[&call("IArray[Int]", "IArray[Int]"), &call("Op[t]", "Op[Int]")],
     );
 }
+
+/// A block whose function type takes a match type over a local value takes `Nothing` (#1039; dotty
+/// takes the bound `Any`, upstream bug 88), so a call with a `String` is a mismatch.
+#[test]
+fn block_types_take_nothing_for_match_types_over_local_values() {
+    let program = |call: &str| {
+        format!(
+            "trait T {{\n  type X\n  def f: (X match {{ case Int => List[Int]; case _ => String }}) => Unit\n}}\n\
+             class I extends T {{ type X = Int; def f = (l: List[Int]) => println(l.head + 1) }}\n\
+             object Test {{\n  def main(args: Array[String]): Unit = {{\n    \
+             val g = {{ val y: T = new I; y.f }}\n    {call}\n  }}\n}}\n"
+        )
+    };
+    check(&[(&program("g(\"s\")"), "Required: Nothing")], &[&program("val h: Nothing => Unit = g")]);
+}

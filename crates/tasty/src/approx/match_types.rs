@@ -3,10 +3,11 @@
 
 use super::{Approx, PartMap};
 use crate::types::TypeList;
-use crate::{TypeId, Universe};
+use crate::{NOTHING, TypeId, Universe};
 
 /// A match type mapped (dotty's `derivedMatchType`): the range over its bound's range, the
-/// bounds of its bound for a scrutinee that stays open, else the range over its cases.
+/// range from `Nothing` to its bound for a scrutinee that stays open, else the range over its
+/// cases.
 pub fn map(
     u: &mut Universe,
     bound: TypeId,
@@ -23,8 +24,9 @@ pub fn map(
 }
 
 /// Derives the match type of the approximated `bound`, `scrutinee` and `cases` (dotty's
-/// `derivedMatchType` of an `ApproximatingTypeMap`): the range over the bound's range, the bounds
-/// of the bound for an approximated scrutinee, else the range over the cases.
+/// `derivedMatchType` of an `ApproximatingTypeMap`): the range over the bound's range, the range
+/// from `Nothing` to the bound's upper bound for an approximated scrutinee, else the range over
+/// the cases. dotty's range for an approximated scrutinee is the bound's bounds (upstream bug 88).
 pub fn derived(u: &mut Universe, bound: Approx, scrutinee: Approx, cases: &[Approx], v: i8) -> Approx {
     let lows: Vec<_> = cases.iter().map(|c| c.lo()).collect();
     let highs: Vec<_> = cases.iter().map(|c| c.hi()).collect();
@@ -35,8 +37,8 @@ pub fn derived(u: &mut Universe, bound: Approx, scrutinee: Approx, cases: &[Appr
         return super::range(u, Approx::Exact(lo), Approx::Exact(hi), v);
     };
     if scrutinee.is_range() {
-        let (lo, hi) = u.bounds(b).unwrap_or((b, b));
-        return super::range(u, Approx::Exact(lo), Approx::Exact(hi), v);
+        let hi = u.bounds(b).map_or(b, |(_, hi)| hi);
+        return super::range(u, Approx::Exact(NOTHING), Approx::Exact(hi), v);
     }
 
     let lo = u.intern_match(b, scrutinee.hi(), &lows);
