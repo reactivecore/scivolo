@@ -46,7 +46,7 @@ pub struct ImplicitSearch {
     ignored: Vec<SymbolId>,
     /// Whether the search is for a `CanEqual` (dotty's `isCoherent`).
     coherent: bool,
-    /// Whether the search ends by synthesizing an argument of type `pt`.
+    /// Whether the search may end by synthesizing an argument of type `pt`.
     pub synthesizes: bool,
 }
 

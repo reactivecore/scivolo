@@ -1,0 +1,21 @@
+ClassTag[Int] & Serializable false
+Serializable & ClassTag[Int] false
+ClassTag[Int] & Runnable true
+ClassTag[Int] { type X = Int } true
+TypeTest[Any, String] & Serializable false
+ValueOf[3] & AnyVal false
+ValueOf[3] & Serializable true
+CanEqual[Int, Int] & Serializable true
+Manifest[Int] & Serializable false
+Mirror.ProductOf[Q] & Serializable true
+Mirror.Of[Q] true
+Int
+java.lang.String
+3
+Some(s)
+Int
+false
+false
+false
+false
+false

@@ -7,6 +7,7 @@ use super::super::type_ops::TypeOps;
 use super::super::{Refusal, Typer};
 use super::misfits::NOT_FOUND;
 use super::search::{AMBIGUOUS, ImplicitSearch};
+use super::synthesis::special_classes;
 use crate::ctx::Ctx;
 use crate::defn::MIRROR;
 use crate::tpd::TNodeId;
@@ -59,20 +60,17 @@ fn has_unsearched_part(t: &mut Typer<'_>, tpe: TypeId, unsearched: &[&str]) -> b
 
 /// Whether the search for the `T` of `NotGiven[T]` synthesizes an argument: dotty searches the
 /// argument of `NotGiven.amb1[U](using U)` with `U <: T` and synthesizes one for the base type of
-/// `U`, which lacks the refinements of `T`, only where it conforms to `T` (`Synthesizer.tryAll`).
-/// So a `ClassTag[Int]` is synthesized, a `Mirror.Of[P]` is not; a type variable `T` counts as
-/// synthesized.
+/// `U` of a special class, which lacks the refinements of `T`, only where it conforms to `T`
+/// (`Synthesizer.tryAll`). So a `ClassTag[Int]` and a `ClassTag[Int] & Serializable` are
+/// synthesized, a `Mirror.Of[P]` is not; a type variable `T` counts as synthesized.
 fn synthesizes(t: &mut Typer<'_>, negated: TypeId) -> bool {
     if t.u.var(negated).is_some() {
         return true;
     }
-    let mut parent = t.u.dealias(negated);
-    while let Type::Refined(p, ..) | Type::Rec(_, p) = *t.u.ty(parent) {
-        parent = t.u.dealias(p);
-    }
-    let Some(class) = t.u.class_symbol(parent) else { return true };
-    let Some(base) = t.u.base_type(parent, class) else { return true };
-    t.types().frozen_conforms(base, negated)
+    special_classes(t.u, negated).into_iter().any(|special| {
+        let base = t.u.base_type(negated, special.class);
+        base.is_some_and(|base| t.types().frozen_conforms(base, negated))
+    })
 }
 
 /// Whether an implicit argument of type `negated`, the `T` of a `NotGiven[T]`, exists at `at` in

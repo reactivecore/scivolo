@@ -5,7 +5,7 @@
 
 use super::super::super::Typer;
 use super::ImplicitClause;
-use super::found_tree::{laid_out, negation_exists};
+use super::found_tree::{laid_out, negated_given_exists};
 use super::missing_given::candidate_shown;
 use crate::ctx::Ctx;
 use syntax::ast::Span;
@@ -116,7 +116,7 @@ pub fn applied_text(
     let named =
         |t: &Typer<'_>, p: TypeId| matches!(t.u.ty(p), Type::TypeRef(..) | Type::TermRef(..) | Type::Sym(..));
     if found.rest.iter().any(|&p| named(t, p))
-        || !t.unsuppliable(found.first, ctx.into()) && !negation_exists(t, found.first, negation_at, ctx)
+        || !t.unsuppliable(found.first, ctx.into()) && !negated_given_exists(t, found.first, negation_at, ctx)
     {
         return None;
     }

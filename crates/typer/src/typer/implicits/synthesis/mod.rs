@@ -3,13 +3,15 @@
 //! Implicit arguments the compiler makes instead of finding them (dotty's `Synthesizer`): a
 //! `CanEqual` (`can_equal.rs`), a `ClassTag` (`class_tags.rs`), a `Mirror`
 //! (`mirrors/`), a `TypeTest` (`type_tests.rs`), a `TupledFunction`
-//! (`tupled_functions.rs`), and a `ValueOf[T]` of a singleton `T`, `new ValueOf[T](v)`.
+//! (`tupled_functions.rs`), and a `ValueOf[T]` of a singleton `T`, `new ValueOf[T](v)`; each of
+//! the base type of the expected type it conforms to (`special.rs`).
 
 mod can_equal;
 mod class_tag_erasure;
 mod class_tags;
 mod manifests;
 mod mirrors;
+mod special;
 mod tupled_functions;
 mod type_tests;
 
@@ -27,21 +29,24 @@ pub use class_tags::CLASS_TAG_GAPS;
 use manifests::ManifestKind;
 pub use mirrors::CompanionMirror;
 use names::nme;
+pub use special::special_classes;
+use special::{Special, conforming_base};
 use syntax::ast::constant::Constant as C;
 use syntax::ast::{NodeId, Span, Tree};
 use tasty::tags::STRINGconst;
 use tasty::{SymbolId, Type, TypeId};
 
-/// The classes whose instances dotty's `Synthesizer` makes (its `specialHandlers`).
+/// The classes whose instances dotty's `Synthesizer` makes, in the order it tries them (its
+/// `specialHandlers`).
 pub const SYNTHESIZED: &[&str] = &[
     CLASS_TAG,
     TYPE_TEST,
     CAN_EQUAL,
     VALUE_OF,
     TUPLED_FUNCTION,
-    MIRROR,
     MIRROR_PRODUCT,
     MIRROR_SUM,
+    MIRROR,
     MANIFEST,
     OPT_MANIFEST,
     SINGLETON,
@@ -65,8 +70,9 @@ struct Synthesizer {
 impl Typer<'_> {
     /// Synthesizes the argument of type `pt` at `at` in `ctx` if `pt` is one the compiler makes:
     /// a `Mirror`, `CanEqual`, `ClassTag`, `ValueOf`, `Manifest`, `OptManifest`, `TypeTest` or
-    /// `TupledFunction`; `None` for any other type, and for a search whose context turns
-    /// synthesis off.
+    /// `TupledFunction`, also one whose base type of such a class conforms to it, as
+    /// `ClassTag[Int] & Serializable`; `None` for any other type, and for a search whose context
+    /// turns synthesis off.
     pub fn synthesized(
         &mut self,
         pt: TypeId,
@@ -92,22 +98,32 @@ impl Typer<'_> {
 }
 
 impl Synthesizer {
+    /// Tries the special classes `pt` derives from in turn, each with the base type of `pt` it
+    /// has if that conforms to `pt` (dotty's `tryAll`).
     fn run(self, t: &mut Typer<'_>, pt: TypeId) -> Result<Option<TNodeId>, Refusal> {
         if self.depth == 0 && self.ctx.mode.is(Mode::NO_SYNTHESIS) {
             return Ok(None);
         }
-        if let Some(mirror) = self.mirror(t, pt)? {
-            return Ok(Some(mirror));
+        for special in special_classes(t.u, pt) {
+            let Some(base) = conforming_base(t, pt, special.class) else { continue };
+            if let Some(tree) = self.handled(t, special, base)? {
+                return Ok(Some(tree));
+            }
         }
-        let pt = t.u.dealias(pt);
-        let Some((tycon, args)) = t.u.applied(pt).map(|(tycon, args)| (tycon, args.to_vec())) else {
-            return Ok(None);
-        };
-        let Some(class) = t.u.class_symbol(tycon) else { return Ok(None) };
-        match (t.u.full_name(class).as_str(), &args[..]) {
+        Ok(None)
+    }
+
+    /// Synthesizes the argument of base type `base` of special class `special` (dotty's
+    /// `specialHandlers`); `None` where its handler makes none, as for a refined `ClassTag`.
+    fn handled(self, t: &mut Typer<'_>, special: Special, base: TypeId) -> Result<Option<TNodeId>, Refusal> {
+        if matches!(special.name, MIRROR | MIRROR_PRODUCT | MIRROR_SUM) {
+            return self.mirror(t, base);
+        }
+        let Some(args) = t.u.applied(base).map(|(_, args)| args.to_vec()) else { return Ok(None) };
+        match (special.name, &args[..]) {
             (CAN_EQUAL, &[l, r]) => self.can_equal(t, l, r),
             (CLASS_TAG, &[arg]) => self.class_tag(t, arg),
-            (VALUE_OF, &[arg]) => self.value_of(t, class, arg),
+            (VALUE_OF, &[arg]) => self.value_of(t, special.class, arg),
             (MANIFEST, &[arg]) => self.manifest(t, arg, ManifestKind::Full),
             (OPT_MANIFEST, &[arg]) => self.manifest(t, arg, ManifestKind::Opt),
             (TYPE_TEST, &[from, to]) => self.type_test(t, from, to),

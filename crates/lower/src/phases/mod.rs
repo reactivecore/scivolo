@@ -15,6 +15,7 @@ mod build;
 mod bunched;
 mod by_name;
 mod calls;
+mod capture_calls;
 mod captured_vars;
 mod captures;
 mod case_equality;

@@ -966,4 +966,9 @@ pub const PROGRAMS: &[Program] = &[
         "lazyclassvalues",
         "a class in a local lazy value of a lazy value's class reads a value of the class's field (#1011)",
     ),
+    program(
+        "synthintersections",
+        "synthintersections",
+        "an intersection or refinement of a synthesized class is given where its base type conforms (#1011)",
+    ),
 ];
