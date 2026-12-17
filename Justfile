@@ -667,8 +667,9 @@ typer-report filter="": (_build "typer")
 
 # Compile tests/from-tasty-libs with scivolo-jvm against the JVM-only jars of play-json 3.0.6,
 # upickle 4.4.3, slick 3.6.1, tapir 1.14.2, munit 1.3.6, jsoniter-scala 2.43.0, enumeratum 1.9.8,
-# zio-test 2.1.27 and tethys 0.29.7 (scivolo-fetch), their macros lowered from TASTy in a fresh cache, and run each on
-# `java -Xverify:all` against what dotty prints. Needs the network on first use. Not in `ci`.
+# zio-test 2.1.27, tethys 0.29.7, and tapir-refined 1.14.2 with scalatest 3.2.20 (scivolo-fetch),
+# their macros lowered from TASTy in a fresh cache, and run each on `java -Xverify:all` against
+# what dotty prints. Needs the network on first use. Not in `ci`.
 [group('jvm'), doc("Compile and run tests/from-tasty-libs against JVM-only libraries")]
 from-tasty-libs: (_build "jvm fetch")
     #!/usr/bin/env bash
@@ -705,6 +706,8 @@ from-tasty-libs: (_build "jvm fetch")
     check tethys TethysMain \
         'com.tethys-json:tethys-derivation_3:0.29.7 com.tethys-json:tethys-jackson213_3:0.29.7' \
         'Right(Customer(a,1,None))'
+    check refined RefinedMain \
+        'com.softwaremill.sttp.tapir:tapir-refined_3:1.14.2 org.scalatest:scalatest_3:3.2.20' 'Succeeded'
     echo "cache: $(du -sh "$SCIVOLO_CACHE/tasty-nir" | cut -f1)"
     exit $status
 

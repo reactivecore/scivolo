@@ -216,6 +216,47 @@ Nil []
     }
 }
 
+/// A type argument inferred from the result of a dependent given of a library, `Not[v.Res]`
+/// with `v` an implicit argument, refers to the member `R` that the applied type alias of the
+/// argument's type refines, and `Expr.show` prints it as dotty does (#1004, refined's
+/// `notValidate` under ScalaTest's `assert`).
+#[test]
+fn members_of_skolems_refined_through_applied_aliases() {
+    let lib = "package lib
+import scala.quoted.*
+object S:
+  inline def show(inline x: Any): String = ${ showImpl('x) }
+  def showImpl(x: Expr[Any])(using Quotes): Expr[String] = Expr(x.show)
+";
+    let defs = "package v
+trait Validate[T, P]:
+  type R
+  final type Res = Result[R]
+object Validate:
+  type Aux[T, P, R0] = Validate[T, P] { type R = R0 }
+  type Plain[T, P] = Aux[T, P, P]
+class Result[A]
+class Less[N]
+class Not[P]
+class Size[P]
+object Less:
+  given lessValidate[N](using ValueOf[N]): Validate.Plain[Int, Less[N]] = new Validate[Int, Less[N]] { type R = Less[N] }
+object Not:
+  given notValidate[T, P, R](using v: Validate.Aux[T, P, R]): Validate.Aux[T, Not[P], Not[v.Res]] =
+    new Validate[T, Not[P]] { type R = Not[v.Res] }
+object Size:
+  given sizeValidate[P, RP](using v: Validate.Aux[Int, P, RP]): Validate.Aux[List[Int], Size[P], Size[RP]] =
+    new Validate[List[Int], Size[P]] { type R = Size[RP] }
+";
+    let call = "lib.S.show(implicitly[v.Validate[List[Int], v.Size[v.Not[v.Less[3]]]]])";
+    if let Some(out) = printed("macro-skolem-alias", &[("S.scala", lib), ("V.scala", defs)], call) {
+        let dotty = "scala.Predef.implicitly[v.Validate[scala.List[scala.Int], v.Size[v.Not[v.Less[3]]]]](\
+v.Size.sizeValidate[v.Not[v.Less[3]], v.Not[v.Result[v.Less[3]]]](v.Not.notValidate[scala.Int, v.Less[3], v.Less[3]](\
+v.Less.lessValidate[3](new scala.ValueOf[3](3)))))\n";
+        assert_eq!(out, dotty);
+    }
+}
+
 /// A macro may make a local variable with `Flags.Deferred | Flags.Mutable` and define it without
 /// a right-hand side, as tethys' reader derivation does (#1006).
 #[test]
