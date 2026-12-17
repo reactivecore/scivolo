@@ -26,10 +26,17 @@ object Reflection {
   /** The bit of `modifiers` for a trait's method with a body. */
   final val DefaultMethod = 0x10000
 
-  /** Throws `UnsatisfiedLinkError`, which `NonFatal` does not catch, for `member` the VM does not
-   *  support.
+  /** The prefix of the message of the `InternalError` the VM throws for a feature it does not
+   *  support (`natives::UNSUPPORTED`).
    */
-  def unsupported(member: String): Nothing = throw new UnsatisfiedLinkError("not supported in the VM: " + member)
+  private final val Unsupported = "scivolo: unsupported: "
+
+  /** Throws the VM's `InternalError` for `member` it does not support. */
+  def unsupported(member: String): Nothing = throw new InternalError(Unsupported + member)
+
+  /** Determines whether `t` is the VM's `InternalError` for a feature it does not support. */
+  private def isRefusal(t: Throwable): Boolean =
+    t.isInstanceOf[InternalError] && t.getMessage != null && t.getMessage.startsWith(Unsupported)
 
   /** The bits of the words `Method.toString` prints, in its order. */
   private val ModifierBits = Array(0x1, 0x400, 0x8, 0x10, DefaultMethod)
@@ -79,7 +86,8 @@ object Reflection {
   }
 
   /** Calls method `id` with parameter classes `params` on `obj` with `args`, after the checks of
-   *  `Method.invoke`; an exception the method throws is wrapped in `InvocationTargetException`.
+   *  `Method.invoke`; an exception the method throws is wrapped in `InvocationTargetException`,
+   *  but for the VM's refusal of a feature it does not support.
    */
   def call(id: Int, params: Array[Class[?]], obj: Object, args: Array[Object]): Object = {
     if (!isStatic(id)) {
@@ -97,7 +105,7 @@ object Reflection {
       i += 1
     }
     try invoke(id, obj, checked)
-    catch { case t: Throwable => throw new InvocationTargetException(t) }
+    catch { case t: Throwable => throw (if (isRefusal(t)) t else new InvocationTargetException(t)) }
   }
 
   private def mismatch: Nothing = throw new IllegalArgumentException("argument type mismatch")

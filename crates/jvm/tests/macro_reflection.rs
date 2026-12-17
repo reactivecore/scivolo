@@ -526,3 +526,29 @@ object D:
         assert_eq!(out, "Flags.Deferred | Flags.Mutable 42\n");
     }
 }
+
+/// A macro's `Try` around `Method.toString` of a method whose modifiers the VM does not know, or
+/// around `Method.invoke` of a method that does so, does not catch the refusal: the expansion is
+/// refused, where dotty gives `public native int java.lang.Object.hashCode()`.
+#[test]
+fn reflective_refusals_are_not_caught() {
+    let lib = "package lib
+import scala.quoted.*
+import scala.util.Try
+class Refused { def shown(): String = classOf[Object].getMethod(\"hashCode\").toString }
+object R:
+  inline def invoked: String = ${ invokedImpl }
+  def invokedImpl(using Quotes): Expr[String] =
+    Expr(Try(classOf[Refused].getMethod(\"shown\").invoke(new Refused)).fold(_ => \"caught\", String.valueOf))
+  inline def shown: String = ${ shownImpl }
+  def shownImpl(using Quotes): Expr[String] =
+    Expr(Try(classOf[Object].getMethod(\"hashCode\").toString).getOrElse(\"caught\"))
+";
+    let calls = [("macro-invoke-refused", "lib.R.invoked"), ("macro-tostring-refused", "lib.R.shown")];
+    for (name, call) in calls {
+        if let Some(out) = printed_in_one_run(name, &[("R.scala", lib)], call) {
+            let err = out.expect_err("a refused expansion");
+            assert!(err.contains("the VM cannot run: Method.toString of java.lang.Object.hashCode"), "{err}");
+        }
+    }
+}

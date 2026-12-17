@@ -3,8 +3,8 @@ package java.lang.reflect
 import scivolo.Reflection
 
 /** A public method `Class.getMethod` found: method `id` of the VM, named `name`, with parameter
- *  classes `params`. `toString` and `getModifiers` throw `UnsatisfiedLinkError` where the VM does
- *  not know the method's JVM modifiers, as do the members it does not support.
+ *  classes `params`. `toString` and `getModifiers` refuse where the VM does not know the method's
+ *  JVM modifiers, as do the members it does not support.
  */
 final class Method(private val id: scala.Int, name: String, params: scala.Array[Class[?]])
     extends Executable {

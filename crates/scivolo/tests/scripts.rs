@@ -240,6 +240,27 @@ fn shutdown_hooks_run_after_main() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// `Try` around `Method.invoke` of a method the VM refuses does not catch the refusal, nor
+/// `InvocationTargetException` hide it; the JVM prints `public native int …hashCode()`.
+#[test]
+fn a_reflective_call_keeps_the_vms_refusal() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    if !typer::dump::library_jars(&root.join("ref/libs"))[0].exists() && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: the library jars are not in ref/libs");
+        return;
+    }
+    let dir = scratch("reflective-refusal");
+    let script = "class R { def shown(): String = classOf[Object].getMethod(\"hashCode\").toString }
+@main def refused(): Unit =
+  println(scala.util.Try(classOf[R].getMethod(\"shown\").invoke(new R)).getOrElse(\"caught\"))
+";
+    std::fs::write(dir.join("refused.scala"), script).unwrap();
+    let r = scivolo(&dir, "refused.scala");
+    assert!(!r.out.status.success() && !r.stdout.contains("caught"), "{}{}", r.stdout, r.stderr);
+    assert!(r.stderr.contains("Method.toString of java.lang.Object.hashCode"), "{}", r.stderr);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn an_endless_wait_ends_the_run_as_a_deadlock() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
