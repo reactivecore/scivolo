@@ -808,6 +808,11 @@ pub const PROGRAMS: &[Program] = &[
         "class tags of unions of value classes name the classes dotty's erasedLub joins them to",
     ),
     program(
+        "vcintersectionfields",
+        "vcintersectionfields",
+        "case classes compare fields of a value class intersected with a trait by their values",
+    ),
+    program(
         "andjointerasure",
         "andjointerasure",
         "abstract type members both parts of an intersection declare erase to their met upper bound",

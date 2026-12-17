@@ -336,6 +336,7 @@ jvm/valueclassctors	same
 jvm/valueclasshashes	differ	Event$Never.class OnlyUnit.class UnionOnly$.class UnionOnly.class	a unit value popped and read again; the generic signature of `Lng | Dbl`, `Object` for `Serializable`
 jvm/valueclasstry	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/valuevars	differ	valuevars/Contexts$Fresh$.class	#954
+jvm/vcintersectionfields	same
 jvm/vcuniontags	same
 jvm/viewargconstraints	same		
 jvm/viewargretyped	scalac failed		dotty rejects it, upstream bug (case 3)
