@@ -27,8 +27,7 @@ extern const int64_t scivolo_aot_globals_count;
 
 void scivolo_GC_init(void *low, void *high);
 void scalanative_GC_add_roots(void *low, void *high);
-void *scalanative_GC_alloc(void *info, uint64_t size);
-void *scalanative_GC_alloc_array(void *info, uint64_t length, uint64_t stride);
+void *scivolo_aot_alloc_array(void *info, int64_t length, int64_t stride);
 
 THREAD_LOCAL scivolo_aot_state_t scivolo_aot_state;
 
@@ -93,7 +92,7 @@ void *scivolo_aot_stackalloc(void **slot, void *blob, uint64_t count, uint64_t s
         stop();
     }
     int32_t length = (int32_t)bytes + 1 + STACKALLOC_PAD;
-    char *array = scalanative_GC_alloc_array(blob, length, 1);
+    char *array = scivolo_aot_alloc_array(blob, length, 1);
     *(int32_t *)(array + ARRAY_STRIDE) = -length;
     *slot = array;
     return array + ARRAY_HEADER + STACKALLOC_PAD;

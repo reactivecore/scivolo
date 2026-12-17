@@ -39,11 +39,20 @@ void scivolo_aot_scala_leave(void *guard) {
         _longjmp(((guard_t *)guard)->back, 1);
 }
 
-// Throws `exc` from C: to the innermost guarded call if one runs, else returns with it pending.
+// Stops the program for an exhausted heap.
+_Noreturn static void out_of_heap(void) {
+    fprintf(stderr, "[ScalaNative GC|Error] Out of heap space allocation\n");
+    fflush(stdout);
+    _Exit(1);
+}
+
+// Throws `exc`, an OutOfMemoryError of the collector, to the innermost guarded call; stops the
+// program when none runs.
 void scalanative_throw(void *exc) {
+    if (scivolo_aot_state.guard == 0)
+        out_of_heap();
     scivolo_aot_state.exception = exc;
-    if (scivolo_aot_state.guard != 0)
-        _longjmp(((guard_t *)scivolo_aot_state.guard)->back, 1);
+    _longjmp(((guard_t *)scivolo_aot_state.guard)->back, 1);
 }
 
 void *scalanative_GC_alloc(void *info, uint64_t size);
@@ -81,11 +90,9 @@ void *scivolo_aot_new_array(void *info, int64_t length, int64_t stride) {
 
 // Stops the program when the heap is exhausted for an allocation `allocated` the runtime makes.
 static void *or_exit(void *allocated) {
-    if (allocated != 0)
-        return allocated;
-    fprintf(stderr, "[ScalaNative GC|Error] Out of heap space allocation\n");
-    fflush(stdout);
-    _Exit(1);
+    if (allocated == 0)
+        out_of_heap();
+    return allocated;
 }
 
 // A zeroed object of `size` bytes with metadata `info`; stops the program when the heap is exhausted.

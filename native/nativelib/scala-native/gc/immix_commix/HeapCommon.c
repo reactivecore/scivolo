@@ -11,8 +11,9 @@
 #include "StackTrace.h"
 
 extern void *scalanative_createOutOfMemoryError(void);
-extern void scalanative_throw(void *obj);
-extern void scalanative_throwOutOfMemoryErrorFallback(void);
+__attribute__((noreturn)) extern void scalanative_throw(void *obj);
+__attribute__((noreturn)) extern void
+scalanative_throwOutOfMemoryErrorFallback(void);
 
 void Heap_exitWithOutOfMemory(const char *details) {
     GC_LOG_ERROR("Out of heap space %s", details);
@@ -72,13 +73,12 @@ void Heap_RefillEmergencyBlock(Heap *heap) {
                           memory_order_release);
 }
 
-// Throws an OutOfMemoryError; ends the program when the throw returns.
 void Heap_ThrowOutOfMemory(Heap *heap) {
-    if (!Heap_BeginEmergencyAllocation(heap))
+    if (!Heap_BeginEmergencyAllocation(heap)) {
         scalanative_throwOutOfMemoryErrorFallback();
-    else
-        scalanative_throw(scalanative_createOutOfMemoryError());
-    Heap_exitWithOutOfMemory("allocation");
+    }
+    void *error = scalanative_createOutOfMemoryError();
+    scalanative_throw(error);
 }
 
 void Heap_Grow(Heap *heap, uint32_t incrementInBlocks) {
