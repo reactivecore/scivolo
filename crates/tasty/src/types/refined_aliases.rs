@@ -11,7 +11,9 @@ const MAX_STEPS: u32 = 64;
 impl Universe {
     /// The alias the outermost alias refinement of `name` in `t` gives it, through skolems,
     /// annotations and type aliases, applied ones too, as `Aux[T, P, P]` of
-    /// `type Aux[T, P, R0] = Validate[T, P] { type R = R0 }` (dotty's `lookupRefined`).
+    /// `type Aux[T, P, R0] = Validate[T, P] { type R = R0 }` (dotty's `lookupRefined`; through an
+    /// applied alias `findMember`'s `AppliedType` case, its `superType` or `goApplied`, with
+    /// `goRefined` keeping the alias refinement).
     pub fn lookup_refined(&mut self, t: TypeId, name: &str) -> Option<TypeId> {
         let ty = *self.ty(t);
         match ty {
