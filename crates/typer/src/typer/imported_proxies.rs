@@ -19,8 +19,10 @@ pub const SHADOWING_PROXY: Refusal = Refusal::gap("constructor proxy shadowing a
 impl Typer<'_> {
     /// Checks term `name` against the constructor proxies of `classes`, which import level `l`
     /// supplies for it with precedence `prec` before any other binding (dotty's `findRef` and
-    /// `checkNotShadowed`): without a class taking proxies, `Ok(None)`; `Ok(Some)` is the term
-    /// outside `l` the unapplied name refers to; else `Err` names what the name refers to:
+    /// `checkNotShadowed`): without a class taking proxies, or where a definition in the package
+    /// that `l` imports into beats the import, as `object K` beside `import p.*` at the top level,
+    /// `Ok(None)`; `Ok(Some)` is the term outside `l` the unapplied name refers to; else `Err`
+    /// names what the name refers to:
     /// - a definition of `name` outside `l` in this unit makes it ambiguous (E049), as
     ///   `object K` in `object Outer` beside `import p.K` in `object Outer.Inner`; so does an
     ///   outer import of `name` by name beside a wildcard `import p.*`;
@@ -39,7 +41,11 @@ impl Typer<'_> {
         let outer = self.levels.outer(l);
         let named_outside =
             prec == Prec::WildImport && outer.is_some_and(|o| self.outer_named_import(o, name));
-        if named_outside || self.defined_outward(outer, name, ctx) {
+        let defined = self.defined_outward(outer, name, ctx);
+        if defined.is_some() && defined == self.levels.def_scope(l) {
+            return Ok(None);
+        }
+        if named_outside || defined.is_some() {
             return Err(AMBIGUOUS_REFERENCE);
         }
         let found = outer.map(|o| self.find_ref(name.text, false, Ctx { level: o, ..ctx }));
@@ -77,18 +83,19 @@ impl Typer<'_> {
         })
     }
 
-    /// Whether a scope or class at `level` or outward, or a package in this unit, defines `name`.
-    pub fn defined_outward(&mut self, mut level: Option<LevelId>, name: Name, ctx: Ctx) -> bool {
+    /// Finds the innermost level at `level` or outward that defines `name`: a scope, a class, or a
+    /// package in this unit.
+    fn defined_outward(&mut self, mut level: Option<LevelId>, name: Name, ctx: Ctx) -> Option<LevelId> {
         while let Some(o) = level {
             let package =
                 matches!(*self.levels.get(o), Level::Members(p) if self.u.symbol(p).kind == Kind::Package);
             let found = self.defined(o, name, ctx).and_then(|f| self.qualifying(f, o, ctx));
             if found.is_some_and(|f| !package || self.in_unit(&f.syms)) {
-                return true;
+                return Some(o);
             }
             level = self.levels.outer(o);
         }
-        false
+        None
     }
 }
 
