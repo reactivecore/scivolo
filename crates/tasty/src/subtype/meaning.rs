@@ -53,18 +53,11 @@ pub fn refined_meaning(u: &mut Universe, prefix: TypeId, name: NameId) -> Option
     }
 }
 
-/// Intersects bounds `x` and `y` without comparing: `lo1 | lo2 .. hi1 & hi2`, one side where both
-/// are the same or a side's upper bound is `Any` (dotty's `safe_&`).
+/// Intersects bounds `x` and `y` without comparing (`safe_bounds_and`).
 fn safe_meet(u: &mut Universe, (lo1, hi1): (TypeId, TypeId), (lo2, hi2): (TypeId, TypeId)) -> Meaning {
-    let lo = match lo1 == lo2 {
-        true => lo1,
-        false => u.intern_type(Type::Or(lo1, lo2, true)),
-    };
-    let hi = match () {
-        _ if hi1 == hi2 || hi2 == ANY => hi1,
-        _ if hi1 == ANY => hi2,
-        _ => u.intern_type(Type::And(hi1, hi2)),
-    };
+    let (x, y) = (u.intern_type(Type::Bounds(lo1, hi1)), u.intern_type(Type::Bounds(lo2, hi2)));
+    let met = u.safe_bounds_and(x, y);
+    let (lo, hi) = u.bounds(met).unwrap_or((NOTHING, ANY));
     Meaning::Abstract(lo, hi)
 }
 
@@ -135,8 +128,8 @@ fn type_meaning(u: &mut Universe, s: SymbolId, prefix: Option<TypeId>) -> Meanin
         return match (refined, *u.ty(info), prefix) {
             (Meaning::Abstract(lo, hi), Type::Bounds(lo2, hi2), Some(p)) => {
                 let (lo2, hi2) = (seen(u, lo2), seen(u, hi2));
-                let meet = |u: &mut Universe| Meaning::Abstract(u.lub(lo, lo2), u.glb(hi, hi2));
-                u.meet_unless_cyclic(p, s, meet, |u| safe_meet(u, (lo, hi), (lo2, hi2)))
+                let meet = |u: &mut Universe| Meaning::Abstract(u.lub(lo2, lo), u.glb(hi2, hi));
+                u.meet_unless_cyclic(p, s, meet, |u| safe_meet(u, (lo2, hi2), (lo, hi)))
             }
             (refined, ..) => refined,
         };

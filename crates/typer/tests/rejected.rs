@@ -3235,6 +3235,18 @@ fn alias_chains_deeper_than_the_cycle_check_are_not_typed_without_retrying_each_
 }
 
 #[test]
+fn selections_through_a_member_bounded_by_its_class_refined_by_it_are_refused_in_bounded_time() {
+    let stub = "abstract class Stub { outer =>\n  type Self <: Stub { type Self <: outer.Self }\n  \
+                def self: Self\n";
+    let low = format!("{stub}  def low(s: Self): Stub = s.self.self.self\n}}\n");
+    assert_eq!(outcome(&low), Err(format!("unsupported {}", tasty::SUBTYPES_TOO_DEEP)));
+    let up = format!(
+        "{stub}  def append(name: String): Self\n  def up(s: Self): outer.Self = s.append(\"y\")\n}}\n"
+    );
+    assert_eq!(outcome(&up), Ok(()));
+}
+
+#[test]
 fn classes_inheriting_type_members_defined_through_each_other() {
     let through_paths = "object Test6 {
   trait W { type T <: W; val t: T }

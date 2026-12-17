@@ -75,6 +75,7 @@ impl Universe {
             reducing: 0,
             refining: Vec::new(),
             meeting: Vec::new(),
+            pending_meets: 0,
             wildcard_aliasing: Vec::new(),
             completing_parents: Vec::new(),
             source_children: Default::default(),
