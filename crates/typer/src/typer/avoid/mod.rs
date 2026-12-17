@@ -107,9 +107,9 @@ impl Typer<'_> {
     /// (dotty's `ensureNoLocalRefs`): the upper approximation of `TypeOps.avoid`, or `pt` if that
     /// does not conform to `pt`; `None` if a reference remains, the approximation is out of the
     /// subset, a type of `opaque`, whose bounds are unknown, is reached, or the approximation is an
-    /// intersection that does not conform to a `pt` refining a type member although the type of
-    /// `expr` does. Without an expected type, the variables of the type made inside the scope are
-    /// moved out of it first (`leveled_out_of`).
+    /// intersection, also as a glb, that does not conform to a `pt` refining a type member although
+    /// the type of `expr` does. Without an expected type, the variables of the type made inside the
+    /// scope are moved out of it first (`leveled_out_of`).
     pub fn no_local_refs(
         &mut self,
         expr: TNodeId,
@@ -133,7 +133,11 @@ impl Typer<'_> {
             && self.is_fully_defined(p)
             && !self.u.is_subtype(avoided, p)
         {
-            if matches!(self.u.ty(avoided), Type::And(..))
+            let met = match *self.u.ty(avoided) {
+                Type::And(a, b) => self.u.glb(a, b),
+                _ => avoided,
+            };
+            if matches!(self.u.ty(met), Type::And(..))
                 && refines_type_member(self.u, p)
                 && self.u.is_subtype(tpe, p)
             {
