@@ -1,4 +1,5 @@
 import scala.annotation.tailrec
+import scala.scalanative.annotation.alwaysinline
 
 class Counter(val start: Int) { var n: Int = start; var last: String = null; def step(): Int = { n += 1; n } }
 class Pair[A](val a: A, val b: Int) { var swaps = 0 }
@@ -11,6 +12,20 @@ class Throws(n: Int) { val before = n; if (n == 3) throw new IllegalArgumentExce
 class Registered(val id: Int) { objects.registry = this :: objects.registry }
 final class Node(val value: Int, val next: Node)
 class Lock { var held = 0 }
+
+/** Methods inlined into each other, with more calls known after each round. */
+abstract class Deep { def ap(x: Int, o: Deep): Int }
+class Deeper(val depth: Int) extends Deep {
+  @alwaysinline final def ap(x: Int, o: Deep): Int =
+    if (x <= 0) depth
+    else { val b = new Deeper(depth + 1); b.ap(x - 1, b) + b.ap(x - 2, b) + b.ap(x - 3, b) + b.ap(x - 4, b) }
+}
+object Mutual {
+  @alwaysinline def a(x: Int): Int = if (x <= 0) 1 else b(x - 1) + c(x - 1) + b(x - 2) + c(x - 2)
+  @alwaysinline def b(x: Int): Int = if (x <= 0) 2 else c(x - 1) + a(x - 1) + c(x - 2) + a(x - 2)
+  @alwaysinline def c(x: Int): Int =
+    if (x <= 0) 3 else { val k = new Deeper(x); k.ap(1, k) + a(x - 1) + b(x - 1) + a(x - 2) + b(x - 2) }
+}
 
 /** Objects that stay in the method that creates them, and some that do not. */
 object objects {
@@ -78,6 +93,8 @@ object objects {
     val same = new Counter(1)
     println((same == same, same eq keep(same), new Counter(1) eq new Counter(1), new Counter(2) eq null, (same: Any).isInstanceOf[Counter]))
     iterators(5).foreach(println)
+    val deeper = new Deeper(0)
+    println((deeper.ap(6, deeper), Mutual.a(5)))
     println(try { val c: Counter = keep(null).asInstanceOf[Counter]; c.n } catch { case e: NullPointerException => "npe" })
   }
 }

@@ -102,12 +102,14 @@ impl Optimizer {
         let defn = services.world.defn(g).ok()?;
         let body = decided(services, &defn).map(|body| {
             self.active.push(g);
-            let mut body = inliner::inline(self, services, body);
-            for _ in 0..MAX_ROUNDS {
-                if !objects::simplify(services.world, &self.closed, &self.settled, &mut body) {
+            let mut body = inliner::inline(self, services, body, false);
+            let rounds = if is_always_inlined(&defn) { 0 } else { MAX_ROUNDS };
+            for _ in 0..rounds {
+                let simplified = objects::simplify(services.world, &self.closed, &self.settled, &mut body);
+                if !simplified || !candidates::may_grow(body.insts.len()) {
                     break;
                 }
-                body = inliner::inline(self, services, body);
+                body = inliner::inline(self, services, body, true);
             }
             self.active.pop();
             Rc::new(body)
@@ -139,6 +141,11 @@ impl Optimizer {
         candidate.fence &= services.linktime.multithreading;
         Some(candidate)
     }
+}
+
+/// Whether the body of `defn` goes into each caller, which optimizes it there, whatever its size.
+fn is_always_inlined(defn: &Defn) -> bool {
+    defn.attrs.iter().any(|a| matches!(a, Attr::AlwaysInline))
 }
 
 /// The body of `defn` with its link-time conditions decided and without the blocks these leave

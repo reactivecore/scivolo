@@ -12,8 +12,8 @@ use frame::{Frame, Fresh, fits};
 use nir::{Body, GlobalId, Inst, Local, MemoryOrder, Next, Op, PosId, StrId, Val, ValId};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-/// Optimizes `body`, whose link-time conditions are decided.
-pub fn inline(optimizer: &mut Optimizer, services: &mut Services, body: Body) -> Body {
+/// Optimizes `body`, whose link-time conditions are decided, `again` if it was before.
+pub fn inline(optimizer: &mut Optimizer, services: &mut Services, body: Body, again: bool) -> Body {
     let mut inliner = Inliner {
         optimizer,
         services,
@@ -25,6 +25,7 @@ pub fn inline(optimizer: &mut Optimizer, services: &mut Services, body: Body) ->
         boxes: FxHashMap::default(),
         inlined: Vec::new(),
         pos: None,
+        again,
     };
     inliner.method(&body, &mut Frame::new(Next::None), None);
     inliner.drop_unread();
@@ -48,6 +49,7 @@ struct Inliner<'a, 's> {
     inlined: Vec<GlobalId>,
     /// The position of the outermost call being inlined, which its instructions get.
     pos: Option<PosId>,
+    again: bool,
 }
 
 impl Inliner<'_, '_> {

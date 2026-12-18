@@ -70,6 +70,7 @@ impl Inliner<'_, '_> {
             fresh_args: call.args.iter().any(fresh),
             caller: self.insts.len(),
             depth: self.inlined.len(),
+            again: self.again,
         };
         candidate.inlined(self.optimizer.mode, &site).then_some(candidate)
     }

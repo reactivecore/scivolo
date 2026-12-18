@@ -41,14 +41,22 @@ pub struct Site {
     pub caller: usize,
     /// The calls inlined around this one.
     pub depth: usize,
+    /// Whether calls were inlined into the caller in an earlier round.
+    pub again: bool,
+}
+
+/// Determines whether a body of `size` instructions may be optimized in another round.
+pub fn may_grow(size: usize) -> bool {
+    size <= MAX_CALLER
 }
 
 impl Candidate {
     /// Determines whether this method is inlined at `site` in `mode`: always with
-    /// `@alwaysinline`; else within the size limits if it is small, a constructor, with `@inline`
-    /// (not for size) or takes a fresh object (release-full only).
+    /// `@alwaysinline` in the first round; else within the size limits if it is small, a constructor,
+    /// with `@alwaysinline`, with `@inline` (not for size) or takes a fresh object (release-full
+    /// only).
     pub fn inlined(&self, mode: Mode, site: &Site) -> bool {
-        let small = self.constructor || self.size <= SMALL;
+        let small = self.constructor || self.always || self.size <= SMALL;
         let wanted = match mode {
             Mode::Debug => false,
             Mode::ReleaseSize => small,
@@ -56,7 +64,7 @@ impl Candidate {
             Mode::ReleaseFull => small || self.hint || site.fresh_args,
         };
         let fits = self.size <= MAX_CALLEE && site.caller <= MAX_CALLER;
-        site.depth < MAX_DEPTH && (self.always || (wanted && fits))
+        site.depth < MAX_DEPTH && ((self.always && !site.again) || (wanted && fits))
     }
 }
 
