@@ -65,6 +65,13 @@ script file *args: release
 aot-build name entry: (_build "aot fetch")
     {{ limited }} target/release/scivolo-aot --cp tests/programs/{{ name }} --entry {{ entry }} -o tmp/aot/{{ name }}
 
+# Link the executable tmp/aot/timed/<out> with scivolo-aot's arguments `args` (sources, `--cp`,
+# `--dep`, `--main` …) and print the wall time of each phase; stopped after 60 s.
+[group('aot'), doc("Link an executable with scivolo-aot and print the wall time of its phases")]
+aot-timings out *args: (_build "aot fetch")
+    mkdir -p {{ parent_directory("tmp/aot/timed/" + out) }}
+    perl -e 'alarm 60; exec @ARGV' target/release/scivolo-aot --timings -o tmp/aot/timed/{{ out }} {{ args }}
+
 # Build test program `name` (main class `name`) as the native executable tmp/aot/<name>, with the
 # options `flags` (e.g. `--no-multithreading`), and compare its output with its `.check` file; compile
 # and run stop after 20 s each.
