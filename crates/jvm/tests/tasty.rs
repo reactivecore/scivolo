@@ -1007,6 +1007,16 @@ fn jar_user_output(jar: &str, user: &str, main: &str) -> Option<String> {
     Some(String::from_utf8_lossy(&run.stdout).into_owned())
 }
 
+/// Inline methods of tests/jvm/tastylib/javaboundlib.jar, dotty's classes of javaboundlib/ and
+/// javac's, select Java methods bounded by `Cloneable & Serializable`, signed with Java's erasure
+/// `Cloneable`: javabounds.scala inlines them.
+#[test]
+fn java_methods_with_intersection_bounds_are_selected_by_java_s_signature() {
+    if let Some(out) = jar_user_output("javaboundlib", "javabounds", "JavaBounds") {
+        assert_eq!(out, "foo2\ntrue\n");
+    }
+}
+
 /// The `Fields` of the `Selectable` classes of tests/jvm/tastylib/selectablelib.jar, dotty's
 /// classes of selectablelib/, give tests/jvm/tastylib/selectablefields.scala typed field
 /// selections: `NamedTuple.From` of a case class, also under `NamedTuple.Map` with match types.

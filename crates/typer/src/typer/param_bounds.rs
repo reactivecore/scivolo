@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/core/TypeComparer.scala
 
 use super::Typer;
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{ANY, Kind, NOTHING, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Intersects the bounds `bounds` of the `i`th type argument of the pattern's type
@@ -40,6 +40,52 @@ impl Typer<'_> {
             Some(_) => bounds,
             None => self.intersect_bounds(bounds, declared, dependent),
         }
+    }
+
+    /// Replaces in bounds `info` each selection `C[?]#Q` of a parameter of class type `tycon`, one
+    /// of `params`, by the type bound for its argument in `bound`, if any: `t <: Ord[t]` for
+    /// `case x: Ord[t]` where dotty has `t <: Ord[Ord[?]#T]` (upstream bug 47).
+    pub fn with_bound_params(
+        &mut self,
+        info: TypeId,
+        tycon: TypeId,
+        params: &[SymbolId],
+        bound: &[Option<SymbolId>],
+    ) -> TypeId {
+        if params.is_empty() {
+            return info;
+        }
+        let empty = self.u.intern_type(Type::Bounds(NOTHING, ANY));
+        let applied = self.u.intern_applied(tycon, &vec![empty; params.len()]);
+        self.u.map_type(info, &mut |u, t| match *u.ty(t) {
+            Type::Sym(Some(pre), q) if pre == applied => {
+                let s = bound.get(params.iter().position(|&p| p == q)?).copied().flatten()?;
+                Some(u.intern_type(Type::Sym(None, s)))
+            }
+            _ => None,
+        })
+    }
+
+    /// Intersects the upper bound of each of `bounds`, found for the types `syms` bound in a
+    /// pattern, with its declared one if that refers to `syms`, as `Ord[t]` of `t <: Ord[t]`;
+    /// an alias stays as it is.
+    pub fn with_own_upper_bounds(
+        &mut self,
+        bounds: Vec<(TypeId, TypeId)>,
+        syms: &[SymbolId],
+    ) -> Vec<(TypeId, TypeId)> {
+        let any = self.u.defn().any;
+        let mut out = Vec::with_capacity(bounds.len());
+        for (&s, (lo, hi)) in syms.iter().zip(bounds) {
+            let own = self.u.info(s);
+            let own = self.u.bounds(own).map(|(_, h)| h).filter(|&h| self.refers_to(h, syms));
+            out.push(match own {
+                Some(h) if lo != hi && self.u.class_symbol(hi) == Some(any) => (lo, h),
+                Some(h) if lo != hi => (lo, self.u.intern_type(Type::And(hi, h))),
+                _ => (lo, hi),
+            });
+        }
+        out
     }
 
     /// Determines type `t` of a member of `c` as seen from the prefix of type constructor `tycon`,

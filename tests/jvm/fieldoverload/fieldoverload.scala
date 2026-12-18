@@ -4,6 +4,10 @@ case class Log(doLog: (String, Throwable) => Unit) {
   def doLog(f: (String, Throwable) => Unit): Log = copy(doLog = f)
 }
 
+case class Opts(fileFilter: List[String] => Boolean) {
+  def fileFilter(f: List[String] => Boolean): Opts = copy(fileFilter = f)
+}
+
 class Fields {
   val f: Int => Int = _ + 1
   def f(s: String): Int = s.length
@@ -20,5 +24,8 @@ object fieldoverload {
     println(v.f("abc"))
     println(v.g(x => x * 10))
     println(v.g(1, 2))
+    val o = Opts(_ => true).fileFilter(_.exists(_.contains("2")))
+    println(o.fileFilter(List("a2")))
+    println(o.fileFilter(List("a1")))
   }
 }

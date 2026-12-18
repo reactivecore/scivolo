@@ -96,8 +96,8 @@ fn unpickler<'a>(
     let file = u.load_quote(bytes).map_err(|_| "a quote of unreadable TASTy")?;
     let root = *u.file(file).0.roots().first().ok_or("an empty quote")?;
     super::define_specials(u)?;
-    let p =
-        Unpickler { u, tpd, names, file, meth: owner, owner, holes: Some(Vec::new()), stubs: None, level: 0 };
+    let holes = Some(Vec::new());
+    let p = Unpickler { holes, ..Unpickler::new((u, tpd, names), file, owner) };
     Ok((p, root))
 }
 
@@ -121,23 +121,32 @@ impl Unpickler<'_> {
             let hole = self.ast().deref(self.kids(def)[0]);
             let index = self.ast().node(hole).a as usize;
             let tpe = *types.get(index).ok_or("a quote type hole without its type")?;
-            let sym = self.u.define(Symbol {
-                name: self.name(def),
-                kind: Kind::Type,
-                owner: Some(self.owner),
-                flags: Flags::default().with(tasty::tags::SYNTHETIC),
-                target: None,
-                is_extern: false,
-                name_kind: self.name_kind(def),
-                decls: Vec::new(),
-                tree: Some((self.file, def)),
-            });
-            self.u.unenter(sym);
+            let pickled = self.ty(self.kids(hole)[0]);
             let alias = self.u.intern_type(Type::Alias(tpe));
-            self.u.set_info(sym, alias);
+            let sym = self.spliced_type_symbol(def, alias);
             spliced.push((sym, tpe));
+            self.record_pickled_hole(sym, def, pickled);
         }
         Ok((k[0], spliced))
+    }
+
+    /// Defines the symbol of spliced type definition `def` with info `info`, not entered in its
+    /// owner.
+    pub fn spliced_type_symbol(&mut self, def: NodeId, info: TypeId) -> SymbolId {
+        let sym = self.u.define(Symbol {
+            name: self.name(def),
+            kind: Kind::Type,
+            owner: Some(self.owner),
+            flags: Flags::default().with(tasty::tags::SYNTHETIC),
+            target: None,
+            is_extern: false,
+            name_kind: self.name_kind(def),
+            decls: Vec::new(),
+            tree: Some((self.file, def)),
+        });
+        self.u.unenter(sym);
+        self.u.set_info(sym, info);
+        sym
     }
 
     /// Records the annotation classes of modifiers `mods` on `s`: all on a definition in a pickled

@@ -100,7 +100,7 @@ pub use encoded_names::{decode, encode};
 pub use function_classes::MAX_IMPLEMENTED_ARITY;
 pub use jdk::{defined_name, defined_nested_name, jdk_name, jdk_nested_name, jdk_type_param};
 pub use lookup::LookupName;
-pub use modes::Modes;
+pub use modes::{Modes, SourceLanguage};
 pub use origins::ClassOrigin;
 pub use packages::{PACKAGE_TABLE, package_table, package_table_version};
 pub use predicates::is_package_object_name;
@@ -325,25 +325,26 @@ impl Universe {
         self.phases.lifted.contains(&m)
     }
 
-    /// Records that bridge `b` bridges to a method erased as Scala 2 does, so is erased so too
-    /// (dotty's bridge of the erased type of the method it overrides).
-    pub fn set_scala2_bridge(&mut self, b: SymbolId) {
-        self.outside.scala2_bridges.insert(b);
+    /// Records that bridge or mixin forwarder `b` stands for a method of language `language` other
+    /// than Scala 3, so is erased by its rules (dotty's bridge of the erased type of the method it
+    /// overrides, a forwarder keeping a Java method's `JavaDefined`).
+    pub fn set_bridge_language(&mut self, b: SymbolId, language: SourceLanguage) {
+        self.outside.bridge_languages.insert(b, language);
     }
 
-    /// Whether `b` is a bridge `set_scala2_bridge` recorded.
-    pub fn is_scala2_bridge(&self, b: SymbolId) -> bool {
-        self.outside.scala2_bridges.contains(&b)
+    /// Gives the language `set_bridge_language` recorded for bridge or forwarder `b`.
+    pub fn bridge_language(&self, b: SymbolId) -> Option<SourceLanguage> {
+        self.outside.bridge_languages.get(&b).copied()
     }
 
     /// Whether `erase` erases as Scala 2 does.
     pub fn scala2_erasure(&self) -> bool {
-        self.modes.scala2_erasure
+        self.modes.erasure == SourceLanguage::Scala2
     }
 
-    /// Makes `erase` erase as Scala 2 does if `on`, returning the previous mode.
-    pub fn set_scala2_erasure(&mut self, on: bool) -> bool {
-        std::mem::replace(&mut self.modes.scala2_erasure, on)
+    /// Makes `erase` follow the rules of `language`, returning the previous one.
+    pub fn set_erasure_language(&mut self, language: SourceLanguage) -> SourceLanguage {
+        std::mem::replace(&mut self.modes.erasure, language)
     }
 
     /// Whether `erase` erases a union to Scala.js's pseudo-union.
