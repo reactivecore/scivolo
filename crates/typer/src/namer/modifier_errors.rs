@@ -104,7 +104,8 @@ impl Typer<'_> {
         self.check_combinations(at, d);
     }
 
-    /// Reports `transparent` on `d` unless it is an inline method or a class that may be extended.
+    /// Reports `transparent` on `d` unless it is an inline method, a class that may be extended or,
+    /// with capture checking, a variable of a class.
     fn check_transparent(&mut self, at: Span, d: &Modified) {
         if !d.flags.is(f::TRANSPARENT) {
             return;
@@ -113,8 +114,14 @@ impl Typer<'_> {
             if d.kind != Kind::Class || d.flags.is_one_of(f::FINAL.or(f::MODULE)) {
                 self.error_at(at, "`transparent` can only be used for extensible classes and traits");
             }
-        } else if d.kind != Kind::Def || !d.flags.is(f::INLINE) {
-            self.error_at(at, "`transparent` can only be used for inline methods");
+            return;
+        }
+        let cc = self.features.capture_checking();
+        let field =
+            d.flags.is(f::MUTABLE) && !d.flags.is(f::METHOD) && self.u.symbol(d.owner).kind == Kind::Class;
+        if !(d.kind == Kind::Def && d.flags.is(f::INLINE) || cc && field) {
+            let fields = if cc { " and mutable fields" } else { "" };
+            self.error_at(at, format!("`transparent` can only be used for inline methods{fields}"));
         }
     }
 
@@ -168,10 +175,11 @@ impl Typer<'_> {
         }
     }
 
-    /// Reports `inline` on a definition other than a method or strict value, `lazy` on a method
-    /// and `erased` on a definition other than a strict value.
+    /// Reports `inline` on a type, object or variable, `lazy` on a method or variable and
+    /// `erased` on a definition other than a strict value.
     fn check_applicable(&mut self, tree: NodeId, d: &Modified) {
-        let inline_ok = d.kind.is_term() && !d.flags.is_one_of(f::MODULE.or(f::MUTABLE));
+        let variable = d.flags.is(f::MUTABLE) && (!d.flags.is(f::METHOD) || d.flags.is(f::ACCESSOR));
+        let inline_ok = d.kind.is_term() && !d.flags.is(f::MODULE) && !variable;
         let misplaced = [(f::INLINE, inline_ok), (f::LAZY, !d.flags.is_one_of(f::METHOD.or(f::MUTABLE)))];
         for (flag, ok) in misplaced {
             if d.flags.is(flag) && !d.flags.is(f::SYNTHETIC) && !ok {

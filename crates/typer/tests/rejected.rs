@@ -6545,3 +6545,22 @@ fn inferred_class_bounds_whose_this_is_outside_a_bound() {
         ],
     );
 }
+
+/// An `update inline def` and a `transparent var` of a `Mutable` class are typed, while `inline`
+/// on a variable and `lazy` on an `update` value are E156 (#1079, dotty's `tests/run/errorhandling`).
+#[test]
+fn inline_update_methods_but_no_inline_variables() {
+    let header = "//> using options -language:experimental.captureChecking,experimental.separationChecking
+import caps.Mutable
+class Counter extends Mutable:
+  private var n = 0
+  update def add(): Unit = n += 1\n";
+    let update = format!("{header}  update inline def inc(): Unit = add()\n");
+    let lazy_update = format!("{header}  update lazy val m: Int = n\n");
+    let transparent_var = format!("{header}  transparent var t = 1\n");
+    check(&[], &[&update, &transparent_var]);
+    check_codes(&[
+        ("class C:\n  inline var x: Int = 1\n", &[(156, "x: Int")]),
+        (&lazy_update, &[(156, "m: Int")]),
+    ]);
+}
