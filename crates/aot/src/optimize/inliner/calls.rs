@@ -44,6 +44,10 @@ impl Inliner<'_, '_> {
         };
         if let Some(g) = target {
             call.ptr = ValId(world.pool.vals.intern(Val::Global(g, call.ty)));
+            call = match self.box_call(g, call, frame, pos) {
+                Ok(()) => return true,
+                Err(call) => call,
+            };
             if let Some(candidate) = self.chosen(g, &call) {
                 return self.enter(g, &candidate, call, frame, pos);
             }

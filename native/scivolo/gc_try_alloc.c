@@ -13,6 +13,23 @@
 #include "nativeThreadTLS.h"
 #include "shared/GCTypes.h"
 
+// The largest object `zero` clears without a call, in bytes.
+#define INLINE_ZERO 128
+
+// Clears `size` bytes, a multiple of ALLOCATION_ALIGNMENT, from `start`.
+static inline void zero(word_t *start, size_t size) {
+    if (size > INLINE_ZERO) {
+        memset(start, 0, size);
+        return;
+    }
+    char *at = (char *)start;
+    for (char *end = at + size; at < end; at += ALLOCATION_ALIGNMENT) {
+        memset(at, 0, ALLOCATION_ALIGNMENT);
+        // Keeps the compiler from making the loop a call of memset.
+        __asm__("" : "+r"(at));
+    }
+}
+
 // Allocates `size` bytes with metadata `info` from the calling thread's block, as
 // `scalanative_GC_alloc` does; NULL when that takes its slow path: a large object or a full block.
 void *scivolo_gc_try_alloc(Rtti *info, size_t size) {
@@ -25,7 +42,7 @@ void *scivolo_gc_try_alloc(Rtti *info, size_t size) {
     if (start == NULL || end > allocator->limit)
         return NULL;
     allocator->cursor = end;
-    memset(start, 0, size);
+    zero(start, size);
     ObjectMeta_SetAllocated(Bytemap_Get(heap.bytemap, start));
     __builtin_prefetch(start + 36, 0, 3);
     Object *object = (Object *)start;

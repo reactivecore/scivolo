@@ -1,10 +1,12 @@
 //! Builds the optimized body of one method: its instructions in order, with those of the methods
 //! inlined in place of their calls.
 
+mod boxing;
 mod calls;
 mod frame;
 
 use super::{Optimizer, Services};
+use boxing::Boxed;
 use calls::{Call, Return};
 use frame::{Frame, Fresh, fits};
 use nir::{Body, GlobalId, Inst, Local, MemoryOrder, Next, Op, PosId, StrId, Val, ValId};
@@ -20,10 +22,12 @@ pub fn inline(optimizer: &mut Optimizer, services: &mut Services, body: Body) ->
         positions: Vec::with_capacity(body.insts.len()),
         methods: FxHashMap::default(),
         allocated: FxHashSet::default(),
+        boxes: FxHashMap::default(),
         inlined: Vec::new(),
         pos: None,
     };
     inliner.method(&body, &mut Frame::new(Next::None), None);
+    inliner.drop_unread();
     let Inliner { insts, positions, .. } = inliner;
     Body { insts, positions, local_names: Vec::new(), ..body }.reachable()
 }
@@ -38,6 +42,8 @@ struct Inliner<'a, 's> {
     methods: FxHashMap<u64, (ValId, StrId)>,
     /// The locals that hold an object allocated here.
     allocated: FxHashSet<u64>,
+    /// The primitive in each local that holds a box made here.
+    boxes: FxHashMap<u64, Boxed>,
     /// The methods being inlined, each called by the one before.
     inlined: Vec<GlobalId>,
     /// The position of the outermost call being inlined, which its instructions get.
@@ -117,8 +123,16 @@ impl Inliner<'_, '_> {
             return true;
         }
         let unwind = frame.handler(&mut self.services.world.pool, &mut self.fresh, unwind);
-        if let Op::Call { ty, ptr, args } = op {
-            return self.call(Call { id, ty, ptr, args, unwind }, frame, pos);
+        if let Some(open) = self.boxing(id, &op, &unwind, frame, pos) {
+            return open;
+        }
+        match op {
+            Op::Call { ty, ptr, args } => return self.call(Call { id, ty, ptr, args, unwind }, frame, pos),
+            Op::As { ty, obj } if self.boxed_as(obj, ty) => {
+                frame.bind(id, obj);
+                return true;
+            }
+            _ => {}
         }
 
         let new = self.emit_op(op, unwind, pos);

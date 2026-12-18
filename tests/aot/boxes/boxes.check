@@ -1,0 +1,17 @@
+true a 0 0 0 0 0.0 0.0
+false  45 45 45 49478023249920 15.0 15.0
+true » 90 90 90 98956046499840 30.0 30.0
+false è -121 135 135 148434069749760 45.0 45.0
+List(ClassCastException, ClassCastException, 1, ClassCastException, 6, ClassCastException, NullPointerException)
+(2005,Infinity,true)
+(true,-Infinity,-0.0,true,false)
+List(int 1, big 2000, other, cube 24 2, square 3, shape 3 true, null, other)
+3 3 -1 NullPointerException
+List(224, 2, null, NullPointerException)
+then
+Late constructed
+7
+then
+14
+4495500
+ClassCastException ClassCastException

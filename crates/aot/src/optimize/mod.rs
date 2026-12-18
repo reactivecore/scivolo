@@ -1,6 +1,7 @@
 //! The optimizer of release builds: rewrites the NIR of each method before its translation, with
 //! what a first translation of the whole program found out about it.
 
+mod boxes;
 mod candidates;
 mod closed_world;
 mod facts;
@@ -13,6 +14,7 @@ use crate::R;
 use crate::codegen::Linktime;
 use crate::mode::Mode;
 use crate::reach::Reach;
+use boxes::BoxMethod;
 use candidates::Candidate;
 use closed_world::ClosedWorld;
 use interface_slots::InterfaceSlots;
@@ -34,6 +36,8 @@ pub struct Optimizer {
     libraries: BTreeMap<String, String>,
     /// What the code generator may rely on in the second translation, which takes it.
     pub facts: Facts,
+    /// The methods that box and unbox.
+    boxes: FxHashMap<GlobalId, BoxMethod>,
     mode: Mode,
     /// The optimized bodies; `None` for a method that stays as it is.
     bodies: FxHashMap<GlobalId, Option<Rc<Body>>>,
@@ -58,6 +62,7 @@ impl Optimizer {
             closed: ClosedWorld::new(classes, &allocated, incomplete),
             libraries,
             facts: Facts::default(),
+            boxes: boxes::methods(world),
             mode,
             bodies: FxHashMap::default(),
             candidates: FxHashMap::default(),

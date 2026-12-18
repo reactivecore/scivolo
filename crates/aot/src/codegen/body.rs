@@ -9,7 +9,7 @@ use cranelift_codegen::ir::{Block, SourceLoc, Value, types};
 use cranelift_frontend::FunctionBuilder;
 use cranelift_module::{FuncId, Module};
 use cranelift_object::ObjectModule;
-use nir::{Body, Inst, Next, TypeId};
+use nir::{Body, Inst, Local, Next, Param, TypeId};
 use std::collections::{HashMap, HashSet};
 
 pub struct FnBuilder<'a, 'w> {
@@ -123,14 +123,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
                     open = false;
                     continue;
                 }
-                let block = self.blocks[&l.0];
-                self.b.switch_to_block(block);
-                self.begun.insert(l.0);
-                if let Some(flow) = &mut self.flow {
-                    flow.enter(*l);
-                }
-                let values = self.b.block_params(block).to_vec();
-                self.bind_params(params, &values);
+                self.begin(*l, params);
                 if std::mem::take(&mut check) {
                     let first =
                         body.positions.get(n + 1).map_or(SourceLoc::default(), |p| SourceLoc::new(p.0));
@@ -151,6 +144,18 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
             true => Err("a block without terminator".into()),
             false => Ok(()),
         }
+    }
+
+    /// Goes on with the block of label `l`, whose parameters are `params`.
+    fn begin(&mut self, l: Local, params: &[Param]) {
+        let block = self.blocks[&l.0];
+        self.b.switch_to_block(block);
+        self.begun.insert(l.0);
+        if let Some(flow) = &mut self.flow {
+            flow.enter(l);
+        }
+        let values = self.b.block_params(block).to_vec();
+        self.bind_params(params, &values);
     }
 
     /// Records the locals the instructions of `body` read.

@@ -318,6 +318,7 @@ fn check_in_every_mode(name: &str) {
 fn optimized_programs_keep_their_meaning() {
     check_in_every_mode("optimized");
     check_in_every_mode("inlined");
+    check_in_every_mode("boxes");
 }
 
 #[test]
