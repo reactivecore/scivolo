@@ -7,6 +7,7 @@ mod closed_world;
 mod facts;
 mod inliner;
 mod interface_slots;
+mod objects;
 
 pub use facts::Facts;
 
@@ -18,7 +19,8 @@ use boxes::BoxMethod;
 use candidates::Candidate;
 use closed_world::ClosedWorld;
 use interface_slots::InterfaceSlots;
-use nir::{Attr, Body, Defn, DefnKind, GlobalId, Inst};
+use nir::{Attr, Body, Defn, DefnKind, GlobalId, Inst, Pool, Val, ValId};
+use objects::SettledFields;
 use rustc_hash::FxHashMap;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -27,6 +29,8 @@ use vm::World;
 /// Methods optimized within each other at most, each a callee of the one before; a callee beyond
 /// is not inlined there.
 const MAX_NESTED: usize = 64;
+/// Times a method is optimized again after loads of its own objects' fields were replaced.
+const MAX_ROUNDS: usize = 4;
 
 /// Optimizes the methods of one program: calls with a single target become direct, and small
 /// methods, constructors and methods that take closures are inlined, callees first.
@@ -38,6 +42,7 @@ pub struct Optimizer {
     pub facts: Facts,
     /// The methods that box and unbox.
     boxes: FxHashMap<GlobalId, BoxMethod>,
+    settled: SettledFields,
     mode: Mode,
     /// The optimized bodies; `None` for a method that stays as it is.
     bodies: FxHashMap<GlobalId, Option<Rc<Body>>>,
@@ -57,12 +62,13 @@ impl Optimizer {
     /// translation reached `reach` and evaluated its link-time conditions with `linktime`.
     pub fn new(reach: Reach, linktime: &mut Linktime, mode: Mode) -> Self {
         let interface_slots = InterfaceSlots::assign(&reach);
-        let Reach { world, classes, allocated, incomplete, modules, libraries, .. } = reach;
+        let Reach { world, classes, allocated, incomplete, modules, libraries, funcs, .. } = reach;
         let mut optimizer = Optimizer {
             closed: ClosedWorld::new(classes, &allocated, incomplete),
             libraries,
             facts: Facts::default(),
             boxes: boxes::methods(world),
+            settled: SettledFields::find(world, &funcs),
             mode,
             bodies: FxHashMap::default(),
             candidates: FxHashMap::default(),
@@ -96,7 +102,13 @@ impl Optimizer {
         let defn = services.world.defn(g).ok()?;
         let body = decided(services, &defn).map(|body| {
             self.active.push(g);
-            let body = inliner::inline(self, services, body);
+            let mut body = inliner::inline(self, services, body);
+            for _ in 0..MAX_ROUNDS {
+                if !objects::simplify(services.world, &self.closed, &self.settled, &mut body) {
+                    break;
+                }
+                body = inliner::inline(self, services, body);
+            }
             self.active.pop();
             Rc::new(body)
         });
@@ -147,4 +159,14 @@ fn decided(services: &mut Services, defn: &Defn) -> Option<Body> {
         });
     }
     Some(Body { insts, ..body.clone() }.reachable())
+}
+
+/// Calls `f` with each local value `v` reads, those in the fields of an aggregate too.
+fn for_each_local(pool: &Pool, v: ValId, f: &mut impl FnMut(u64)) {
+    match pool.val(v) {
+        Val::Local(l, _) => f(l.0),
+        Val::StructValue(vs) | Val::ArrayValue(_, vs) => vs.iter().for_each(|&v| for_each_local(pool, v, f)),
+        Val::Const(v) => for_each_local(pool, *v, f),
+        _ => {}
+    }
 }

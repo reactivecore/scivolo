@@ -2,10 +2,11 @@
 //! is not made.
 
 use super::super::boxes::BoxMethod;
+use super::super::for_each_local;
 use super::Inliner;
 use super::calls::Call;
 use super::frame::{Frame, fits};
-use nir::{DefnKind, GlobalId, Inst, Local, Next, Op, Pool, PosId, Type, TypeId, Val, ValId};
+use nir::{DefnKind, GlobalId, Inst, Local, Next, Op, PosId, Type, TypeId, Val, ValId};
 use rustc_hash::FxHashMap;
 
 /// A primitive boxed in the body being built.
@@ -13,16 +14,6 @@ use rustc_hash::FxHashMap;
 pub struct Boxed {
     class: GlobalId,
     value: ValId,
-}
-
-/// Calls `f` with each local value `v` reads, those in the fields of an aggregate too.
-fn for_each_local(pool: &Pool, v: ValId, f: &mut impl FnMut(u64)) {
-    match pool.val(v) {
-        Val::Local(l, _) => f(l.0),
-        Val::StructValue(vs) | Val::ArrayValue(_, vs) => vs.iter().for_each(|&v| for_each_local(pool, v, f)),
-        Val::Const(v) => for_each_local(pool, *v, f),
-        _ => {}
-    }
 }
 
 impl Inliner<'_, '_> {

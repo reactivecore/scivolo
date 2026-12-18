@@ -18,7 +18,8 @@ pub struct Reach<'w> {
     pub classes: Classes,
     /// Functions reached and not compiled yet.
     pub queue: Vec<GlobalId>,
-    funcs: FxHashSet<GlobalId>,
+    /// Every function reached.
+    pub funcs: FxHashSet<GlobalId>,
     /// Classes with instances, whose call tables must be filled.
     pub allocated: Vec<ClassId>,
     allocated_set: FxHashSet<ClassId>,

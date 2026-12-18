@@ -52,6 +52,7 @@ mod virtual_thread_class;
 mod yields;
 
 pub use decls::Decls;
+pub use flow::Graph;
 pub use functions::has_own_translation;
 pub use linktime::Linktime;
 pub use memory_order::publishes;

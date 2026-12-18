@@ -91,7 +91,12 @@ impl Inliner<'_, '_> {
                     }
                 }
                 end => {
-                    let end = frame.terminator(&mut self.services.world.pool, &mut self.fresh, end);
+                    let pool = &mut self.services.world.pool;
+                    let end = match frame.terminator(pool, &mut self.fresh, end) {
+                        Inst::If(c, then, _) if matches!(pool.val(c), Val::True) => Inst::Jump(then),
+                        Inst::If(c, _, els) if matches!(pool.val(c), Val::False) => Inst::Jump(els),
+                        end => end,
+                    };
                     self.emit(end, pos);
                 }
             }
@@ -128,7 +133,10 @@ impl Inliner<'_, '_> {
         }
         match op {
             Op::Call { ty, ptr, args } => return self.call(Call { id, ty, ptr, args, unwind }, frame, pos),
-            Op::As { ty, obj } if self.boxed_as(obj, ty) => {
+            Op::As { ty, obj }
+                if self.boxed_as(obj, ty)
+                    || self.optimizer.closed.upcast(&self.services.world.pool, obj, ty) =>
+            {
                 frame.bind(id, obj);
                 return true;
             }

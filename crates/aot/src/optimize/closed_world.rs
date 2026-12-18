@@ -4,7 +4,7 @@
 use crate::R;
 use crate::classes::{ClassId, Classes, Kind, is_virtual};
 use crate::reach::Reach;
-use nir::{GlobalId, Pool, StrId, Type, Val, ValId};
+use nir::{GlobalId, Pool, StrId, Type, TypeId, Val, ValId};
 use rustc_hash::{FxHashMap, FxHashSet};
 use vm::World;
 
@@ -66,6 +66,17 @@ impl ClosedWorld {
         let target = self.sole_target(world, cls, sig);
         self.targets.insert((cls, sig), target);
         target
+    }
+
+    /// Determines whether the static type of local `obj` is a class that is or extends that of `ty`.
+    pub fn upcast(&self, pool: &Pool, obj: ValId, ty: TypeId) -> bool {
+        let (Some((from, _)), Type::Ref { name: to, .. }) = (class_of(pool, obj), pool.ty(ty)) else {
+            return false;
+        };
+        match (self.classes.find(from), self.classes.find(*to)) {
+            (Some(from), Some(to)) => self.classes.get(from).ancestors.contains(&to),
+            _ => false,
+        }
     }
 
     /// The method all classes with instances of `cls` have for `sig`; `None` if two differ, one
