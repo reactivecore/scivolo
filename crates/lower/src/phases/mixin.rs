@@ -181,6 +181,9 @@ fn forwarder(
         all.extend_from_slice(args);
         l.apply(fun, &all, result, span)
     })?;
+    if l.u.erasure_language(meth) == tasty::SourceLanguage::Java {
+        l.u.set_bridge_language(sym, tasty::SourceLanguage::Java);
+    }
     match jdk {
         true => l.mixin.jdk_forwarders.insert(sym, meth),
         false => {

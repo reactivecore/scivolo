@@ -9,14 +9,16 @@ mod sig_names;
 use crate::defn::type_ref;
 use crate::tpd::print::symbols::full_name;
 use sig_names::{sig_name, unrefined};
-use tasty::{Binder, Erased, SymbolId, Type, TypeId, Universe};
+use tasty::{Binder, Erased, SourceLanguage, SymbolId, Type, TypeId, Universe};
 
 /// The parameter part of the signature of method `s`, e.g. `["1", "java.lang.Object"]`; for the
 /// constructor of `java.lang.Enum` without its value parameters, as dotty's `JavaEnumClass`
 /// removes them.
 pub fn params_sig(u: &mut Universe, s: SymbolId) -> Vec<String> {
     let info = u.info(s);
+    let previous = java_erasure(u, s);
     let mut parts = info_params_sig(u, info);
+    u.set_erasure_language(previous);
     let owner = u.symbol(s).owner;
     if u.is_constructor(s) && owner.is_some_and(|c| full_name(u, c) == crate::defn::JAVA_ENUM) {
         parts.truncate(u.poly(info).map_or(0, |_| 1));
@@ -68,7 +70,20 @@ pub fn constructor_results_in_class(u: &mut Universe, c: SymbolId) -> bool {
 /// `None` if `s` is not a method (dotty's `Signature.NotAMethod`).
 pub fn result_sig(u: &mut Universe, s: SymbolId) -> Option<String> {
     let info = u.info(s);
-    info_result_sig(u, info, Some(s))
+    let previous = java_erasure(u, s);
+    let sig = info_result_sig(u, info, Some(s));
+    u.set_erasure_language(previous);
+    sig
+}
+
+/// Makes `erase` follow Java's rules if `s` is Java-defined, as dotty's `sigName` erases by the
+/// symbol's `SourceLanguage`; returns the previous rules.
+fn java_erasure(u: &mut Universe, s: SymbolId) -> SourceLanguage {
+    let language = match u.erasure_language(s) {
+        SourceLanguage::Java => SourceLanguage::Java,
+        _ => u.modes.erasure,
+    };
+    u.set_erasure_language(language)
 }
 
 /// The result part of the signature of type `t`, the info of `s` if given.
