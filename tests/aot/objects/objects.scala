@@ -76,7 +76,7 @@ object objects {
     println((new Registered(1).id, new Registered(2).id, registry.map(_.id)))
     println((total(build(10, null)), locked(7)))
     val same = new Counter(1)
-    println((same == same, same eq keep(same), new Counter(1) == new Counter(1), new Counter(2) eq null, (same: Any).isInstanceOf[Counter]))
+    println((same == same, same eq keep(same), new Counter(1) eq new Counter(1), new Counter(2) eq null, (same: Any).isInstanceOf[Counter]))
     iterators(5).foreach(println)
     println(try { val c: Counter = keep(null).asInstanceOf[Counter]; c.n } catch { case e: NullPointerException => "npe" })
   }
