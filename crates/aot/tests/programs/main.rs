@@ -317,6 +317,7 @@ fn check_in_every_mode(name: &str) {
 #[test]
 fn optimized_programs_keep_their_meaning() {
     check_in_every_mode("optimized");
+    check_in_every_mode("inlined");
 }
 
 #[test]

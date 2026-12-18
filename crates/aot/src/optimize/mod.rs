@@ -114,7 +114,9 @@ impl Optimizer {
             return None;
         }
         let body = self.body(services, g)?;
-        candidates::candidate(services.world, &self.closed, &defn, body)
+        let mut candidate = candidates::candidate(services.world, &self.closed, &defn, body)?;
+        candidate.fence &= services.linktime.multithreading;
+        Some(candidate)
     }
 }
 
