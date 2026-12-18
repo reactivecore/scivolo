@@ -11,7 +11,7 @@ private[sbtplugin] object NativeLinkTask {
   def settings(config: Configuration, linked: Def.Initialize[Boolean]): Seq[Setting[?]] = {
     val classpath = Def.task((config / fullClasspath).value.map(_.data))
     val command = ScivoloNativePlugin.command(config, classpath)
-    val link = Def.task(Link.run(command.value, streams.value.log)).tag(NativeTags.Link)
+    val link = Def.task(Link.runUnlessUnchanged(command.value, streams.value.log)).tag(NativeTags.Link)
     Seq(
       config / nativeLink := Def.taskIf {
         if (linked.value) link.value else (config / nativeLink).value

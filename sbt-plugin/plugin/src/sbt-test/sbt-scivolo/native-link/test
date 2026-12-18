@@ -16,6 +16,25 @@ $ copy-file changes/FailingSuite.scala src/test/scala/hello/FailingSuite.scala
 > checkLink test true
 -> test
 
+$ delete src/test/scala/hello/FailingSuite.scala
+
+# Other options link again, and so does going back to the earlier ones.
+> set nativeConfig ~= (_.withMultithreading(false))
+> nativeLink
+> checkLink main true
+> session clear
+> nativeLink
+> checkLink main true
+
+# After clean, run links an executable that runs.
+> clean
+> run
+> checkOutput Hello, Scivolo!
+
 # A nativeConfig setting Scivolo does not support fails the link.
 > set nativeConfig ~= (_.withMode(scala.scalanative.build.Mode.releaseFast))
+-> nativeLink
+> session clear
+> nativeLink
+> set nativeConfig ~= (_.withEmbedResources(true).withResourceExcludePatterns(Seq("**.txt")))
 -> nativeLink
