@@ -4,7 +4,7 @@
 
 use super::{Kind, SymbolId, Universe};
 use crate::TypeId;
-use crate::tags::{OBJECT, TRAIT};
+use crate::tags::{INLINE, MUTABLE, OBJECT, STABLE, TRAIT};
 use names::nme;
 
 /// Whether `name` is the name of a package object's class: `package$`, or a source file's
@@ -123,6 +123,22 @@ impl Universe {
     /// Whether `s` is a package or an object's class reached through static paths only.
     pub fn is_static_owner(&self, s: SymbolId) -> bool {
         self.symbol(s).kind == Kind::Package || self.is_static_module(s)
+    }
+
+    /// Whether term `s` denotes the same value each time: not a variable, an inline or by-name
+    /// parameter, not a method unless a stable one (dotty's `isStableMember`).
+    pub fn is_stable_member(&mut self, s: SymbolId) -> bool {
+        let sym = self.symbol(s);
+        match sym.kind {
+            Kind::Param if sym.flags.has(INLINE) || sym.flags.has(MUTABLE) => false,
+            Kind::Val if sym.flags.has(MUTABLE) => false,
+            Kind::Param | Kind::Val => {
+                let info = self.info(s);
+                self.by_name(info).is_none()
+            }
+            Kind::Def => sym.flags.has(STABLE),
+            _ => true,
+        }
     }
 
     /// Whether `s` is reached through static paths only: its owner is a package or an object

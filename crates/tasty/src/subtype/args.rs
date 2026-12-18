@@ -78,6 +78,14 @@ impl Cmp<'_> {
     /// `compareCaptured` on `leftRoot`).
     fn captured_param(&mut self, p: SymbolId) -> Option<TypeId> {
         let root = self.left_root.filter(|&r| self.is_stable(r))?;
+        let member = match *self.u.ty(root) {
+            Type::Sym(_, s) => Some(s),
+            Type::TermRef(..) => self.u.resolve_ref(root),
+            _ => None,
+        };
+        if member.is_some_and(|s| !self.u.is_stable_member(s)) {
+            return None;
+        }
         let class = self.u.symbol(p).owner?;
         let widened = self.u.widen(root);
         self.u.base_type(widened, class)?;
