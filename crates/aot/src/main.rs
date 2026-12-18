@@ -71,7 +71,7 @@ struct Args {
     linking: Vec<String>,
     /// The build mode, as Scala Native's `nativeConfig.mode` and scala-cli's `--native-mode`:
     /// sets `LinktimeInfo.debugMode` and `releaseMode`. Overrides `//> using nativeMode`.
-    /// Default: that directive, else debug.
+    /// Default: that directive, else the environment variable SCALANATIVE_MODE, else debug.
     #[arg(long, value_enum)]
     mode: Option<mode::Mode>,
     /// Names each source in positions by its path relative to this directory.
@@ -174,7 +174,7 @@ fn run(args: &Args) -> R<()> {
     timings.lap("load");
     let cores = || std::thread::available_parallelism().map_or(1, |n| n.get());
     let threads = args.threads.map_or_else(cores, usize::from);
-    let mode = mode.unwrap_or_default();
+    let mode = mode.map_or_else(mode::Mode::discovered, Ok)?;
     let options = codegen::Options { threads, multithreading: !args.no_multithreading, mode };
     let program = codegen::compile(&mut world, root, options, &mut timings)?;
     link::executable(&program, &linking, stub, &gc_defines, output)?;

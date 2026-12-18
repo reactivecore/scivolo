@@ -118,7 +118,8 @@ scivolo-aot -o hello hello.scala
 - `--mode debug|release-fast|release-size|release-full` (`release` is `release-full`) and
   `//> using nativeMode MODE` set the build mode as Scala Native's `nativeConfig.mode` does for
   `LinktimeInfo.debugMode` and `releaseMode`; the option overrides the directive, the default is
-  `debug`. The machine code is the same in every mode.
+  the environment variable `SCALANATIVE_MODE`, else `debug`. The machine code is the same in every
+  mode.
 - A `Thread` is an OS thread, so threads run in parallel. `--no-multithreading` builds a
   single-threaded executable, in which `Thread.start` ends the program; it goes after the next
   release.

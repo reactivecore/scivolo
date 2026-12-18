@@ -6,10 +6,12 @@ use clap::ValueEnum;
 const DEBUG_MODE: &str = "scala.scalanative.meta.linktimeinfo.debugMode";
 const RELEASE_MODE: &str = "scala.scalanative.meta.linktimeinfo.releaseMode";
 
+/// The environment variable naming the mode of a build that sets none.
+const MODE_VAR: &str = "SCALANATIVE_MODE";
+
 /// The build mode, which sets the link-time values `LinktimeInfo.debugMode` and `releaseMode`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 pub enum Mode {
-    #[default]
     Debug,
     ReleaseFast,
     ReleaseSize,
@@ -22,6 +24,18 @@ impl Mode {
     /// a name Scala Native's `Mode.apply` does not know.
     pub fn named(name: &str, file: &str) -> R<Mode> {
         Mode::from_str(name, false).map_err(|_| format!("{file}: unknown `//> using nativeMode {name}`"))
+    }
+
+    /// Determines the mode of a build that sets none: that of `SCALANATIVE_MODE` if it is set
+    /// and not empty, else debug (Scala Native's `Discover.mode`, the default of sbt-scala-native
+    /// and scala-cli). Refuses a name Scala Native's `Mode.apply` does not know.
+    pub fn discovered() -> R<Mode> {
+        match std::env::var(MODE_VAR) {
+            Ok(name) if !name.is_empty() => {
+                Mode::from_str(&name, false).map_err(|_| format!("unknown mode {MODE_VAR}={name}"))
+            }
+            _ => Ok(Mode::Debug),
+        }
     }
 
     /// Determines the value of link-time property `name` if the mode sets it: `debugMode` or

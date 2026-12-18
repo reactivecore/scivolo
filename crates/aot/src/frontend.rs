@@ -61,10 +61,10 @@ pub fn read(paths: &[PathBuf], root: Option<&Path>, options: &[String]) -> R<Uni
             driver::directives(&text).map_err(|e| format!("{name}: {e}"))?;
         unit.options.extend(options.into_iter().map(str::to_owned));
         unit.linking.extend(linking.into_iter().map(str::to_owned));
-        if let Some(given) = mode {
-            let m = Mode::named(given, &name)?;
+        if let Some(named) = mode {
+            let m = Mode::named(named, &name)?;
             if unit.mode.is_some_and(|other| other != m) {
-                return Err(format!("{name}: `//> using nativeMode {given}` differs from another file's"));
+                return Err(format!("{name}: `//> using nativeMode {named}` differs from another file's"));
             }
             unit.mode = Some(m);
         }

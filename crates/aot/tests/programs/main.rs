@@ -206,11 +206,15 @@ fn build_sources(name: &str) -> (PathBuf, PathBuf) {
 
 /// `build_sources` with the options `args`, into a directory of its own if there are any.
 fn build_sources_with(name: &str, args: &[&str]) -> (PathBuf, PathBuf) {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/aot").join(name);
     let work = if args.is_empty() { "aot-src" } else { "aot-src-options" };
+    build_sources_by(Command::new(env!("CARGO_BIN_EXE_scivolo-aot")).args(args), work, name)
+}
+
+/// `build_sources` run by `compile`, into directory `work`.
+fn build_sources_by(compile: &mut Command, work: &str, name: &str) -> (PathBuf, PathBuf) {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/aot").join(name);
     let bin = Path::new(env!("CARGO_TARGET_TMPDIR")).join(work).join(name);
-    let mut compile = Command::new(env!("CARGO_BIN_EXE_scivolo-aot"));
-    build_with(compile.args(args).args(["--main", name]).arg(&dir), &bin, timeout());
+    build_with(compile.args(["--main", name]).arg(&dir), &bin, timeout());
     (dir, bin)
 }
 
@@ -245,6 +249,21 @@ fn linktime_debug_and_release_mode_follow_the_build_mode() {
     assert_eq!((run_bin(&bin, &[]).as_str(), expected.as_str()), (release, release));
     let (_, bin) = build_sources_with("linktimerelease", &["--mode", "debug"]);
     assert_eq!(run_bin(&bin, &[]), debug);
+}
+
+/// Without `--mode` and `//> using nativeMode`, `SCALANATIVE_MODE` sets the build mode, as with
+/// Scala Native; the directive overrides it.
+#[test]
+fn linktime_mode_defaults_to_scalanative_mode() {
+    let (debug, release) = ("debug=true release=false\n", "debug=false release=true\n");
+    let aot = || Command::new(env!("CARGO_BIN_EXE_scivolo-aot"));
+    let (_, bin) =
+        build_sources_by(aot().env("SCALANATIVE_MODE", "release-size"), "aot-src-env", "linktimemode");
+    assert_eq!(run_bin(&bin, &[]), release);
+    let (_, bin) = build_sources_by(aot().env("SCALANATIVE_MODE", ""), "aot-src-env", "linktimemode");
+    assert_eq!(run_bin(&bin, &[]), debug);
+    let (_, bin) = build_sources_by(aot().env("SCALANATIVE_MODE", "debug"), "aot-src-env", "linktimerelease");
+    assert_eq!(run_bin(&bin, &[]), release);
 }
 
 #[test]
