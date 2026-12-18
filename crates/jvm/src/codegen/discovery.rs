@@ -80,8 +80,8 @@ pub fn non_local(l: &mut Lower, sym: SymbolId) -> Option<NonLocal> {
     Some(NonLocal { name: scala_name(u, sym), api: Some(api) })
 }
 
-/// Whether a term owns `sym` directly or through classes, before local classes were lifted
-/// (dotty's `isLocal` at erasure).
+/// Determines whether a term of lowered unit `l` owns `sym` directly or through classes, before
+/// local classes were lifted (dotty's `isLocal` at erasure).
 pub fn is_local(l: &Lower, sym: SymbolId) -> bool {
     let mut s = sym;
     while let Some(o) = l.original_owner(s) {

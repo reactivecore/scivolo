@@ -140,8 +140,7 @@ fn main() {
         let java_files = java_sources.files().iter().map(|(n, t)| SourceFile::new(n.clone(), t.clone()));
         let located: Vec<SourceFile> = sources.iter().cloned().chain(java_files).collect();
         let given: Vec<&String> = files.iter().chain(&java).copied().collect();
-        let written = &report::products(written);
-        let (refused, named_by_tasty) = (&refused, false);
+        let (written, refused, named_by_tasty) = (&report::products(written), &refused, false);
         let run = report::Run {
             given: &given,
             sources: &located,

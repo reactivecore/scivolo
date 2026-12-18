@@ -16,13 +16,30 @@ const SPECS: &str = "package specs\n\
                      class Annotated:\n  @deprecated def old(): Unit = ()\n\
                      def local(): Int =\n  class Local\n  List(1, 2).map(_ + 1).sum\n";
 
-/// A class the program of [`USES_LIB`] uses.
-const LIB: &str =
-    "package two\n\nclass Lib(val n: Int):\n  def twice: Int = n * 2\n  inline def thrice: Int = n * 3\n";
+/// The classes, traits and objects the program of [`USES_LIB`] uses: a trait with a concrete
+/// method, a value and a lazy value, a sealed hierarchy, an enum, an inline method, a given and a
+/// top-level method. A trait with a lazy value but no value would initialize when mixed into a
+/// class compiled with it, not when read from TASTy, as in dotty (`TreeInfo.defKind`,
+/// `TreeUnpickler.indexStats`).
+const LIB: &str = "package two\n\n\
+                   trait Shape:\n  def area: Double\n  def describe: String = s\"shape of $area\"\n  \
+                   val corners: Int = 4\n  lazy val rounded: Int = area.toInt + corners\n\n\
+                   sealed trait Color\ncase object Red extends Color\n\
+                   case class Rgb(r: Int, g: Int, b: Int) extends Color\n\n\
+                   enum Size:\n  case Small, Large\n\n\
+                   class Lib(val n: Int):\n  def twice: Int = n * 2\n  inline def thrice: Int = n * 3\n\n\
+                   object Lib:\n  given Ordering[Lib] = Ordering.by(_.n)\n\n\
+                   def triple(n: Int): Int = n * 3\n";
 
 /// A program using [`LIB`].
-const USES_LIB: &str = "package two\n\nobject Main:\n  def main(args: Array[String]): Unit =\n    \
-                        val l = Lib(7)\n    println(l.twice + l.thrice)\n";
+const USES_LIB: &str = "package two\n\n\
+                        class Square(side: Double) extends Shape:\n  def area: Double = side * side\n\n\
+                        object Main:\n  def name(c: Color): String = c match\n    case Red => \"red\"\n    \
+                        case Rgb(r, _, _) => s\"rgb $r\"\n  def main(args: Array[String]): Unit =\n    \
+                        val l = Lib(7)\n    println(l.twice + l.thrice)\n    \
+                        println(Square(2).describe + Square(3).rounded)\n    \
+                        println(name(Rgb(1, 2, 3)) + Size.Large)\n    \
+                        println(List(Lib(2), Lib(1)).sorted.map(_.n) :+ triple(2))\n";
 
 /// A program of Scala Native's C interoperability, which dotty refuses on the JVM.
 const NATIVE: &str = "import scala.scalanative.unsafe.*\n\nobject N:\n  def main(args: Array[String]): Unit =\n    \
@@ -195,10 +212,64 @@ fn copy_without(from: &Path, to: &Path, left_out: &[String]) {
     }
 }
 
+/// The `class`, `main`, `api`, `def`, `name` and `use` records of `source` in `records`, as text:
+/// a `def` or `name` record after the class of the `api` record before it; sorted.
+fn records_of(records: &[Vec<String>], source: &str) -> Vec<String> {
+    let classes: Vec<&str> =
+        records.iter().filter(|r| r[0] == "api" && r[1] == source).map(|r| &r[2][..]).collect();
+    let (mut out, mut class) = (Vec::new(), None);
+    for r in records {
+        match r[0].as_str() {
+            "class" | "main" if r[2] == source => out.push(r.join("\t")),
+            "api" => {
+                class = (r[1] == source).then(|| r[2].clone());
+                out.extend(class.as_ref().map(|_| r.join("\t")));
+            }
+            "def" | "name" => out.extend(class.as_ref().map(|c| format!("{c}\t{}", r.join("\t")))),
+            "use" if classes.contains(&r[1].as_str()) => out.push(r.join("\t")),
+            _ => {}
+        }
+    }
+    out.sort();
+    out
+}
+
+/// Asserts that each `dep` record of `full` from a class of `source` is in `part`, or, on a class
+/// of another source, a `binary` record of `part` on that class's binary name, read from a file of
+/// `dir`; and that each `binary` record of `part` read from `out` names a class `full` wrote, as
+/// sbt's Zinc finds the source of a class of its output directory.
+fn assert_dependencies_kept(
+    (full, part): (&[Vec<String>], &[Vec<String>]),
+    (source, dir): (&str, &Path),
+    out: &str,
+) {
+    let written: Vec<&str> =
+        full.iter().filter(|r| r[0] == "class" && r.len() == 5).map(|r| &r[3][..]).collect();
+    for b in part.iter().filter(|r| r[0] == "binary" && r[5].starts_with(out)) {
+        assert!(written.contains(&b[4].as_str()), "{source}: {b:?} names no class of {written:?}");
+    }
+    let classes: Vec<&str> =
+        full.iter().filter(|r| r[0] == "api" && r[1] == source).map(|r| &r[2][..]).collect();
+    for d in full.iter().filter(|r| r[0] == "dep" && classes.contains(&r[1].as_str())) {
+        let kept = part.iter().any(|r| match r[0].as_str() {
+            "dep" => r == d,
+            "binary" => {
+                r[2] == d[1]
+                    && r[3] == d[2]
+                    && r[4].trim_end_matches('$') == d[3]
+                    && dir.join(&r[5]).is_file()
+            }
+            _ => false,
+        });
+        assert!(kept, "{source}: {d:?} not in {part:?}");
+    }
+}
+
 /// Each file of a program, compiled alone into the output of a full compile without the files
-/// the report names for it, as sbt's Zinc compiles it, writes the full compile's files: its
-/// classes see the other file's from their TASTy, inline method included. The full compile has
-/// its output directory on the class path before it exists, as Zinc passes it.
+/// the report names for it, as sbt's Zinc compiles it, writes the full compile's files and its
+/// records, its dependencies on the other file's classes as dependencies on their TASTy files:
+/// its classes see the other file's from their TASTy, inline method included. The full compile
+/// has its output directory on the class path before it exists, as Zinc passes it.
 #[test]
 fn a_file_compiled_alone_against_the_output_writes_what_a_full_compile_writes() {
     let dir = sources("subset", &[("Lib.scala", LIB), ("Main.scala", USES_LIB)]);
@@ -206,7 +277,11 @@ fn a_file_compiled_alone_against_the_output_writes_what_a_full_compile_writes() 
         ["--zinc-api", "--report", "report.tsv", "--cp", "full", "-d", "full", "Lib.scala", "Main.scala"];
     assert_success(&run(&aot(), &dir, &full_args));
     let (full, report) = (files(&dir.join("full")), records(&dir, "report.tsv"));
+    assert_success(&run(&jvm(), &dir, &["--no-javac", "-d", "jvm", "Lib.scala", "Main.scala"]));
     for source in ["Lib.scala", "Main.scala"] {
+        let jvm_part = dir.join(format!("jvm-{source}"));
+        let jvm_args = ["--no-javac", "--cp", "jvm", "-d", jvm_part.to_str().expect("a path"), source];
+        assert_success(&run(&jvm(), &dir, &jvm_args));
         let own: Vec<String> =
             report.iter().filter(|r| r[0] == "class" && r[2] == source).map(|r| r[1].clone()).collect();
         assert!(
@@ -223,9 +298,13 @@ fn a_file_compiled_alone_against_the_output_writes_what_a_full_compile_writes() 
         ));
         let part = files(Path::new(out));
         assert!(part.keys().eq(full.keys()), "{source}: {:?}", part.keys());
-        for (name, bytes) in &part {
-            assert!(*bytes == full[name], "{source}: {name} differs from the full compile's");
+        for (name, bytes) in part.iter().filter(|(name, bytes)| **bytes != full[*name]) {
+            let jvm_tasty = std::fs::read(jvm_part.join(name)).ok().filter(|_| name.ends_with(".tasty"));
+            assert!(jvm_tasty.as_ref() == Some(bytes), "{source}: {name} differs from the full compile's");
         }
+        let part_report = records(&dir, "part.tsv");
+        assert_eq!(records_of(&part_report, source), records_of(&report, source), "{source}");
+        assert_dependencies_kept((&report, &part_report), (source, &dir), out);
     }
 }
 
