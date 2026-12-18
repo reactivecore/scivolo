@@ -7,6 +7,7 @@ mod compile;
 mod entry;
 mod exports;
 mod frontend;
+mod gc_config;
 mod link;
 mod proxies;
 mod reach;
@@ -86,36 +87,19 @@ struct Args {
     #[arg(long = "multithreading", hide = true, conflicts_with = "no_multithreading")]
     _multithreading: bool,
     #[command(flatten)]
+    gc: gc_config::GcOptions,
+    #[command(flatten)]
     quirks: lower::QuirkSwitches,
     /// `.scala` files and directories of them; without any, a main class of the classpath.
     inputs: Vec<String>,
-}
-
-/// Fails on inputs and options that do not go together: sources, main class names (`named`),
-/// `--main`, `--entry` and `-d`.
-fn check(args: &Args, srcs: &[String], named: &[String]) -> R<()> {
-    if let Some(path) = named.iter().find(|n| n.contains('/')) {
-        return Err(format!("{path}: no such directory"));
-    }
-    if args.out_dir.is_some() && (srcs.is_empty() || args.main.is_some() || args.entry.is_some()) {
-        return Err("-d compiles sources; it takes sources and neither --main nor --entry".into());
-    }
-    match (srcs.is_empty(), named, &args.main, &args.entry) {
-        (true, [_], Some(_), _) => Err("a main class both as an argument and with --main".into()),
-        (true, [], None, None) => Err("a main class or --entry is required".into()),
-        (true, [_, _, ..], _, _) => Err(format!("several main classes given: {}", named.join(" "))),
-        (false, [_, ..], _, _) => {
-            Err(format!("sources and a main class name mixed ({}); use --main", named.join(" ")))
-        }
-        _ => Ok(()),
-    }
 }
 
 fn run(args: &Args) -> R<()> {
     let mut timings = timings::Timings::new();
     let (srcs, named): (Vec<String>, Vec<String>) =
         args.inputs.iter().cloned().partition(|a| sources::is_source(a));
-    check(args, &srcs, &named)?;
+    sources::check(args, &srcs, &named)?;
+    let gc_defines = args.gc.defines()?;
     let quirks = args.quirks.quirks()?;
     let unit = match srcs.is_empty() {
         true => None,
@@ -184,7 +168,7 @@ fn run(args: &Args) -> R<()> {
     let threads = args.threads.map_or_else(cores, usize::from);
     let options = codegen::Options { threads, multithreading: !args.no_multithreading };
     let program = codegen::compile(&mut world, root, options, &mut timings)?;
-    link::executable(&program, &linking, stub, output)?;
+    link::executable(&program, &linking, stub, &gc_defines, output)?;
     timings.lap("link");
     if args.timings {
         timings.print();

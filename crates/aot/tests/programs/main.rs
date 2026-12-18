@@ -310,6 +310,26 @@ fn dead_large_arrays_are_collected() {
     assert_eq!(String::from_utf8_lossy(&out.stdout), "10\n", "{}", String::from_utf8_lossy(&out.stderr));
 }
 
+/// Builds the program with an initial heap of 3 MB and at most 12 MB, too small for the 16 MB it
+/// keeps, then runs it without and with the environment variables that override them.
+#[test]
+fn heap_sizes_built_in_apply_unless_their_variables_are_set() {
+    let options = ["--gc-initial-heap-size", "3M", "--gc-max-heap-size", "12M"];
+    let (_, bin) = build_sources_with("gcconfig", &options);
+    let mut run = Command::new(&bin);
+    let out =
+        output(run.env_remove("GC_INITIAL_HEAP_SIZE").env_remove("GC_MAXIMUM_HEAP_SIZE"), "run", timeout());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(stdout, "3145728\n12582912\n", "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(!out.status.success());
+
+    let mut run = Command::new(&bin);
+    run.env_remove("GC_INITIAL_HEAP_SIZE").env("GC_MAXIMUM_HEAP_SIZE", "64M");
+    let out = output(&mut run, "run", timeout());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(stdout, "3145728\n67108864\n16777216\n", "{}", String::from_utf8_lossy(&out.stderr));
+}
+
 /// Runs the program with a heap of 8 MB: an allocation outside Scala code stops the program.
 #[test]
 fn an_exhausted_heap_stops_an_allocation_outside_scala_code() {

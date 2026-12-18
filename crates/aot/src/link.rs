@@ -73,10 +73,17 @@ fn unlinkable(options: &[String], libraries: &BTreeMap<String, String>, probe: &
     ))
 }
 
-/// Links `program` with the C stub `stub` (`main.c` or `entry.c`), the C runtime that has its
-/// object header and the libraries its `@link`s name into `output`, passing `options` to `cc`.
-/// Fails naming the first library `cc` cannot link, if it is one, with the linker's output.
-pub fn executable(program: &Compiled, options: &[String], stub: &str, output: &Path) -> Result<(), String> {
+/// Links `program` with the C stub `stub` (`main.c` or `entry.c`), the collector settings of
+/// `gc_defines` (`GcOptions::defines`), the C runtime that has its object header and the
+/// libraries its `@link`s name into `output`, passing `options` to `cc`. Fails naming the first
+/// library `cc` cannot link, if it is one, with the linker's output.
+pub fn executable(
+    program: &Compiled,
+    options: &[String],
+    stub: &str,
+    gc_defines: &[String],
+    output: &Path,
+) -> Result<(), String> {
     if let Some(dir) = output.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
@@ -95,8 +102,9 @@ pub fn executable(program: &Compiled, options: &[String], stub: &str, output: &P
     }
     let mut cmd = cc();
     let multithreading = program.header.has_lock_word();
-    cmd.args(program.header.c_options()).arg("-o").arg(output).arg(&obj).arg(&shim_obj);
-    let runtime = [stub, "rt.c", "natives.c", "stack.c", "trace.c", "resources.c", "c_unwind.c"];
+    cmd.args(program.header.c_options()).args(gc_defines).arg("-o").arg(output).arg(&obj).arg(&shim_obj);
+    let runtime =
+        [stub, "gc_config.c", "rt.c", "natives.c", "stack.c", "trace.c", "resources.c", "c_unwind.c"];
     let threads = ["threads.c", "thread_life.c", "managed_scope.c", "module_wait.c"]
         .into_iter()
         .filter(|_| multithreading);
