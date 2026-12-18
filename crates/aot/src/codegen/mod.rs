@@ -179,6 +179,7 @@ pub fn compile(world: &mut World, root: Root, options: Options, timings: &mut Ti
         start::define_main(&mut module, &mut reach, &mut decls, top, &clinits)?;
     }
     timings.lap("reach+codegen");
+    reach.count(timings);
     modules::define_loads(&mut module, &mut reach, &mut decls)?;
     crate::tables::define(&mut module, &mut reach, &mut decls)?;
     std::mem::take(&mut decls.frames).define(&mut module, &mut reach, &mut decls)?;

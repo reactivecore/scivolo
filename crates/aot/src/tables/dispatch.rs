@@ -102,7 +102,7 @@ fn target(
     if !called {
         return Ok(None);
     }
-    match reach.target(cls, sig)? {
+    match reach.dispatched_target(cls, sig)? {
         Some(g) => decls.func(module, reach, g).map(Some),
         None => Ok(None),
     }
