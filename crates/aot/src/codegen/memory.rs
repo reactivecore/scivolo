@@ -2,16 +2,23 @@
 
 use super::body::FnBuilder;
 use crate::R;
-use cranelift_codegen::ir::{InstBuilder, MemFlagsData, StackSlotData, StackSlotKind, Value};
-use nir::{Op, Type, TypeId, Val};
+use cranelift_codegen::ir::{InstBuilder, StackSlotData, StackSlotKind, Value};
+use cranelift_frontend::Variable;
+use nir::{Op, Type, TypeId, Val, ValId};
 use vm::{align_of, size_of, struct_layout};
 
 impl FnBuilder<'_, '_> {
+    /// The variable of `var` local `slot`, and its type.
+    fn var(&self, slot: ValId) -> R<(Variable, TypeId)> {
+        let Val::Local(l, _) = *self.reach.world.pool.val(slot) else { return Err("no var".into()) };
+        let var = self.vars.get(&l.0).zip(self.var_types.get(&l.0));
+        var.map(|(&var, &ty)| (var, ty)).ok_or_else(|| "an unknown var".into())
+    }
+
     pub fn memory_op(&mut self, id: u64, op: &Op) -> R<Option<Value>> {
         if self.aggregate_memory_op(id, op)? {
             return Ok(None);
         }
-        let flags = MemFlagsData::new();
         Ok(Some(match op {
             Op::Load { ty, ptr, order } => {
                 let (t, p) = (self.ty(*ty)?, self.val(*ptr)?);
@@ -25,28 +32,27 @@ impl FnBuilder<'_, '_> {
             }
             Op::Elem { ty, ptr, indexes } => self.elem(*ty, *ptr, indexes)?,
             Op::Stackalloc { ty, n } => self.stackalloc(id, *ty, *n)?,
-            Op::Var(ty) => {
+            Op::Var(ty) if self.is_aggregate(*ty) => {
                 let pool = &self.reach.world.pool;
                 let (size, align) = (size_of(pool, *ty), align_of(pool, *ty));
                 self.var_types.insert(id, *ty);
                 self.stack_slot(size, align)
             }
+            Op::Var(ty) => {
+                let t = self.ty(*ty)?;
+                let var = self.b.declare_var(t);
+                self.var_types.insert(id, *ty);
+                self.vars.insert(id, var);
+                return Ok(None);
+            }
             Op::Varload(slot) => {
-                let Val::Local(l, _) = *self.reach.world.pool.val(*slot) else {
-                    return Err("varload".into());
-                };
-                let ty = *self.var_types.get(&l.0).ok_or("varload of an unknown var")?;
-                let (t, p) = (self.ty(ty)?, self.val(*slot)?);
-                self.b.ins().load(t, flags, p, 0)
+                let (var, _) = self.var(*slot)?;
+                self.b.use_var(var)
             }
             Op::Varstore { slot, value } => {
-                let Val::Local(l, _) = *self.reach.world.pool.val(*slot) else {
-                    return Err("varstore".into());
-                };
-                let ty = *self.var_types.get(&l.0).ok_or("varstore of an unknown var")?;
-                let p = self.val(*slot)?;
+                let (var, ty) = self.var(*slot)?;
                 let v = self.arg_of(*value, ty)?;
-                self.b.ins().store(flags, v, p, 0);
+                self.b.def_var(var, v);
                 return Ok(None);
             }
             Op::SizeOf(ty) => {

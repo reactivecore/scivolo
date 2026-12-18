@@ -112,5 +112,5 @@ fn is_aggregate(pool: &Pool, ty: nir::TypeId) -> bool {
 
 /// Whether an instruction keeps its meaning inside another method's frame.
 fn movable(inst: &Inst) -> bool {
-    !matches!(inst, Inst::Let { op: Op::Stackalloc { .. } | Op::Var(_), .. } | Inst::LinktimeIf(..))
+    !matches!(inst, Inst::Let { op: Op::Stackalloc { .. }, .. } | Inst::LinktimeIf(..))
 }

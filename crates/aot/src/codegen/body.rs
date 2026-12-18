@@ -6,7 +6,7 @@ use super::stackalloc;
 use crate::R;
 use crate::reach::Reach;
 use cranelift_codegen::ir::{Block, SourceLoc, Value, types};
-use cranelift_frontend::FunctionBuilder;
+use cranelift_frontend::{FunctionBuilder, Variable};
 use cranelift_module::{FuncId, Module};
 use cranelift_object::ObjectModule;
 use nir::{Body, Inst, Local, Next, Param, TypeId};
@@ -26,6 +26,8 @@ pub struct FnBuilder<'a, 'w> {
     pub propagate: Option<Block>,
     /// The type of each `var`.
     pub var_types: HashMap<u64, nir::TypeId>,
+    /// The variable of each `var` that holds no aggregate.
+    pub vars: HashMap<u64, Variable>,
     /// The unwind edge of the instruction being translated.
     pub unwind: Next,
     /// Locals holding a `@resolvedAtLinktime` method, whose calls are its value.
@@ -74,6 +76,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
             methods: HashMap::new(),
             propagate: None,
             var_types: HashMap::new(),
+            vars: HashMap::new(),
             unwind: Next::None,
             linktime_methods: HashMap::new(),
             pairs: HashMap::new(),
