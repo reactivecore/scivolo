@@ -395,7 +395,7 @@ conformance:linux:
       paths: [tmp/js/programs/*/ref, tmp/js/programs/*/ref.sha256, tmp/tools]
   script:
     - java -version && node --version && scala-cli version --cli-version && nproc
-    - just conformance programs-jvm programs-js aot-src-all aot-sn-tests
+    - just conformance programs-jvm programs-js aot-src-all aot-src-release aot-sn-tests
     - just par-check
     - just neg-oracle
 

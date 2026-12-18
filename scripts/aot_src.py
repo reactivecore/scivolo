@@ -2,15 +2,20 @@
 """tests/programs from source through scivolo-aot as native executables, run and their stdout
 compared with the program's `.check`, compile and run stopped after 20 s each.
 
-Writes results.tsv (program, outcome, detail) and refusals.txt (the failures' details without
-positions, counted) under tmp/aot/src, and there the stderr of each program.
+Usage: scripts/aot_src.py [MODE]
+
+Builds in build mode MODE, debug by default. Writes results.tsv (program, outcome, detail) and
+refusals.txt (the failures' details without positions, counted) under tmp/aot/src, for another mode
+tmp/aot/src-MODE, and there the stderr of each program.
 """
 import collections
 import re
+import sys
 
 from harness import PROGRAMS, RELEASE, ROOT, each, first_line, program_names, run, save
 
-WORK = ROOT / "tmp/aot/src"
+MODE = sys.argv[1] if len(sys.argv) > 1 else "debug"
+WORK = ROOT / ("tmp/aot/src" if MODE == "debug" else f"tmp/aot/src-{MODE}")
 SCIVOLO_AOT = RELEASE / "scivolo-aot"
 TIMEOUT = 20
 UNSUPPORTED = re.compile(r"^scivolo-aot: reached code that needs .*", re.M)
@@ -23,7 +28,8 @@ def one(name):
     if not check.exists():
         return "skipped", "no .check"
     exe.unlink(missing_ok=True)
-    code, _, err = run([SCIVOLO_AOT, "-o", exe, "--main", name, f"tests/programs/{name}"], TIMEOUT, cwd=ROOT)
+    build = [SCIVOLO_AOT, "--mode", MODE, "-o", exe, "--main", name, f"tests/programs/{name}"]
+    code, _, err = run(build, TIMEOUT, cwd=ROOT)
     (WORK / f"{name}.err").write_text(err)
     if code is None:
         return "timeout", "compile"

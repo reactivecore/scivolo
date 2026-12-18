@@ -1,8 +1,9 @@
 //! The reached functions: each translated to Cranelift IR in turn, then a batch of them compiled
 //! on worker threads and defined in the object.
 
-use super::{Decls, body, external_threads, memory_order, replaced, stops, thread_state};
+use super::{Decls, body, external_threads, linktime, memory_order, overflow, replaced, stops, thread_state};
 use crate::R;
+use crate::optimize::{Optimizer, Services};
 use crate::reach::Reach;
 use crate::timings::Timings;
 use cranelift_codegen::Context;
@@ -14,6 +15,7 @@ use nir::{DefnKind, GlobalId};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
+use vm::World;
 
 /// Functions compiled per thread at least; smaller batches use fewer threads.
 const PER_THREAD: usize = 16;
@@ -27,17 +29,30 @@ pub struct Translated {
     ctx: Context,
 }
 
-/// Translates function `g` to Cranelift IR; an extern one, which C may call (e.g. the function of
-/// a `CFuncPtr`), behind its C entry, with multithreading in a managed scope if guarded.
+/// Determines whether the codegen translates method `g` or its calls by other means than its body:
+/// one it replaces, a `@resolvedAtLinktime` one, the report of a feature executables lack and the
+/// accessors of overflow pairs.
+pub fn has_own_translation(world: &mut World, g: GlobalId) -> bool {
+    replaced::replaced(&world.pool, g).is_some()
+        || stops::unsupported_feature(&world.pool, g).is_some()
+        || overflow::is_accessor(&world.pool, g)
+        || linktime::is_linktime(world, g)
+}
+
+/// Translates function `g` to Cranelift IR, its body as `optimizer` rewrites it; an extern one,
+/// which C may call (e.g. the function of a `CFuncPtr`), behind its C entry, with multithreading
+/// in a managed scope if guarded.
 pub fn translate(
     module: &mut ObjectModule,
     reach: &mut Reach,
     decls: &mut Decls,
     fb: &mut FunctionBuilderContext,
-    g: GlobalId,
+    (g, optimizer): (GlobalId, Option<&mut Optimizer>),
 ) -> R<Translated> {
     let defn = reach.world.defn(g).map_err(|e| e.to_string())?;
     let DefnKind::Define { ty, body } = &defn.kind else { unreachable!("reached a non-function") };
+    let optimized = optimizer
+        .and_then(|o| o.body(&mut Services { world: &mut *reach.world, linktime: &mut decls.linktime }, g));
     let mut ctx = Context::new();
     ctx.func.signature = decls.signature(&reach.world.pool, *ty)?;
     let mut id = decls.func(module, reach, g)?;
@@ -60,7 +75,7 @@ pub fn translate(
         }
         _ => (None, false),
     };
-    let release_fence = decls.concurrent && memory_order::publishes(reach, g);
+    let release_fence = decls.concurrent && memory_order::publishes(reach.world, &reach.classes, g);
     let mut f = body::FnBuilder::new(FunctionBuilder::new(&mut ctx.func, fb), module, reach, decls);
     f.ret_ty = ret;
     f.has_this = this;
@@ -68,7 +83,7 @@ pub fn translate(
     f.func = Some(g);
     let built = match replaced::replaced(&f.reach.world.pool, g) {
         Some(r) => f.replaced_body(r),
-        None => f.body(body),
+        None => f.body(optimized.as_deref().unwrap_or(body)),
     };
     match built {
         Ok(()) => f.finish(),

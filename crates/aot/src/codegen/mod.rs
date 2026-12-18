@@ -27,6 +27,7 @@ mod modules;
 mod objects;
 mod ops;
 mod overflow;
+mod program;
 mod replaced;
 mod rtti_layout;
 mod services;
@@ -45,6 +46,9 @@ mod variadic;
 mod yields;
 
 pub use decls::Decls;
+pub use functions::has_own_translation;
+pub use linktime::Linktime;
+pub use memory_order::publishes;
 pub use rtti_layout::{CLASS, RttiLayout};
 
 /// The module of Scala Native's runtime functions the generated code calls.
@@ -62,16 +66,15 @@ pub fn reaches_hook(name: &str) -> bool {
 use crate::R;
 use crate::classes::ObjectHeader;
 use crate::mode::Mode;
-use crate::reach::Reach;
+use crate::optimize::Optimizer;
 use crate::timings::Timings;
 use cranelift_codegen::isa;
 use cranelift_codegen::settings::{self, Configurable};
-use cranelift_frontend::FunctionBuilderContext;
 use cranelift_module::default_libcall_names;
 use cranelift_object::{ObjectBuilder, ObjectModule};
 use nir::GlobalId;
+use program::{Pass, Program};
 use std::collections::BTreeMap;
-use std::time::Instant;
 use vm::World;
 
 fn object_module() -> R<ObjectModule> {
@@ -91,6 +94,7 @@ fn object_module() -> R<ObjectModule> {
 }
 
 /// What the executable runs.
+#[derive(Clone, Copy)]
 pub enum Root {
     /// An `(Int) => Int` method, called by the entry stub, for tests.
     Entry(GlobalId),
@@ -123,69 +127,24 @@ pub struct Compiled {
 /// Compiles the program of `root` into the object file, the variadic call shims it calls and the
 /// names of its C libraries.
 pub fn compile(world: &mut World, root: Root, options: Options, timings: &mut Timings) -> R<Compiled> {
-    let Options { threads, multithreading, mode } = options;
-    let mut module = object_module()?;
-    let mut reach = Reach::new(world, ObjectHeader::new(multithreading));
-    let rtti = RttiLayout::new(&mut reach)?;
-    let mut decls = Decls::new(&mut module, rtti, linktime::Linktime::new(multithreading, mode))?;
-    decls.polls = multithreading;
-    decls.concurrent = multithreading;
-    decls.continuations = multithreading;
-    for class in [CLASS, "java.lang.String", "scala.scalanative.runtime.CharArray"] {
-        let cls = reach.link_top(class)?;
-        reach.allocate(cls);
-    }
-    crate::tables::link_runtime(&mut reach)?;
-    let mut clinits = Vec::new();
-    match root {
-        Root::Entry(entry) => {
-            initializers::refuse_own(&mut reach)?;
-            decls.stack_checks = false;
-            let target = decls.func(&mut module, &mut reach, entry)?;
-            stubs::entry_wrapper(&mut module, &mut decls, target)?;
+    let mut optimizer = match options.mode {
+        Mode::Debug => None,
+        mode => {
+            let found = Program::translate(world, root, options, Pass::Discover, timings)?;
+            let optimizer = Optimizer::new(found.reach, mode);
+            timings.lap("discover");
+            Some(optimizer)
         }
-        Root::Main(top) => {
-            start::reach_main(&mut module, &mut reach, &mut decls, top)?;
-            let clock = Instant::now();
-            clinits = initializers::reach_all(&mut module, &mut reach, &mut decls)?;
-            timings.part("reach+codegen", "initializers", clock.elapsed());
-        }
-    }
-    if multithreading {
-        external_threads::export_hooks(&mut module, &mut reach, &mut decls)?;
-        modules::export_init_hooks(&mut module, &mut reach, &mut decls)?;
-    }
-    // Temporary until #115 (library cache): library functions are compiled again for every
-    // program.
-    let mut fb = FunctionBuilderContext::new();
-    let mut batch = Vec::new();
-    loop {
-        while let Some(g) = reach.queue.pop() {
-            batch.push(functions::translate(&mut module, &mut reach, &mut decls, &mut fb, g)?);
-            if batch.len() >= functions::BATCH {
-                functions::compile(&mut module, &reach, &mut decls, (&mut batch, threads), timings)?;
-            }
-        }
-        functions::compile(&mut module, &reach, &mut decls, (&mut batch, threads), timings)?;
-        let clock = Instant::now();
-        for g in reach.dispatch_targets()? {
-            decls.func(&mut module, &mut reach, g)?;
-        }
-        if multithreading {
-            carrier_blocks::reach_blocker(&mut module, &mut reach, &mut decls)?;
-        }
-        timings.part("reach+codegen", "dispatch", clock.elapsed());
-        if reach.queue.is_empty() && !reach.undispatched() {
-            break;
-        }
-    }
+    };
+    let program = Program::translate(world, root, options, Pass::Compile(optimizer.as_mut()), timings)?;
+    let Program { mut module, mut reach, mut decls, clinits } = program;
     if let Root::Main(top) = root {
         start::define_main(&mut module, &mut reach, &mut decls, top, &clinits)?;
     }
     timings.lap("reach+codegen");
     reach.count(timings);
     modules::define_loads(&mut module, &mut reach, &mut decls)?;
-    if multithreading {
+    if options.multithreading {
         carrier_blocks::define(&mut module, &mut reach, &mut decls)?;
     }
     crate::tables::define(&mut module, &mut reach, &mut decls)?;

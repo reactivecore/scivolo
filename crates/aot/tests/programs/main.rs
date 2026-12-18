@@ -304,6 +304,15 @@ fn struct_values_are_built_passed_and_read() {
 }
 
 #[test]
+fn optimized_programs_keep_their_meaning() {
+    for mode in ["debug", "release-size", "release-fast", "release-full"] {
+        let (dir, bin) = build_sources_with("optimized", &["--mode", mode]);
+        let expected = std::fs::read_to_string(dir.join("optimized.check")).expect("the .check file");
+        assert_eq!(run_bin(&bin, &[]), expected, "{mode}");
+    }
+}
+
+#[test]
 fn c_string_literals_end_in_a_nul_byte() {
     let (dir, bin) = build_sources("cstrings");
     let expected = std::fs::read_to_string(dir.join("cstrings.check")).expect("the .check file");

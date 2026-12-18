@@ -1,0 +1,83 @@
+//! The whole program as a first translation reached it: which classes have instances, and so which
+//! method a virtual call can reach.
+
+use crate::R;
+use crate::classes::{ClassId, Classes, Kind, is_virtual};
+use crate::reach::Reach;
+use nir::{GlobalId, Pool, StrId, Type, Val, ValId};
+use rustc_hash::{FxHashMap, FxHashSet};
+use vm::World;
+
+pub struct ClosedWorld {
+    pub classes: Classes,
+    /// The classes with instances that are or extend each class and trait.
+    instances: FxHashMap<ClassId, Vec<ClassId>>,
+    allocated: FxHashSet<GlobalId>,
+    /// The only method a call of a signature on a class can reach, `None` if there are several.
+    targets: FxHashMap<(ClassId, StrId), Option<GlobalId>>,
+}
+
+impl ClosedWorld {
+    /// Takes the classes and their instances from `reach`, which has reached the whole program.
+    pub fn new(reach: Reach) -> Self {
+        let Reach { classes, allocated, .. } = reach;
+        let mut instances: FxHashMap<ClassId, Vec<ClassId>> = FxHashMap::default();
+        for &cls in &allocated {
+            for &ancestor in &classes.get(cls).ancestors {
+                instances.entry(ancestor).or_default().push(cls);
+            }
+        }
+        let allocated = allocated.iter().map(|&cls| classes.get(cls).name).collect();
+        ClosedWorld { classes, instances, allocated, targets: FxHashMap::default() }
+    }
+
+    /// Refuses a program in which `reach` found a class with instances this closed world lacks,
+    /// whose methods the calls made direct would miss.
+    pub fn check(&self, reach: &Reach) -> R<()> {
+        let names = reach.allocated.iter().map(|&cls| reach.classes.get(cls).name);
+        match names.into_iter().find(|name| !self.allocated.contains(name)) {
+            Some(name) => Err(format!("{} has instances only in optimized code", reach.world.name(name))),
+            None => Ok(()),
+        }
+    }
+
+    /// Finds the method a call of `sig` on receiver `obj` reaches if there is only one: of a
+    /// module, of an object whose exact class is known, a method that is not virtual, or one that
+    /// all classes with instances of the receiver's type share.
+    pub fn target(&mut self, world: &mut World, obj: ValId, sig: StrId) -> Option<GlobalId> {
+        let (name, exact) = class_of(&world.pool, obj)?;
+        let cls = self.classes.find(name)?;
+        let fixed = exact || self.classes.get(cls).kind == Kind::Module || !is_virtual(world.pool.str(sig));
+        if fixed {
+            return self.classes.resolve(world, cls, sig).ok().flatten();
+        }
+        if let Some(&known) = self.targets.get(&(cls, sig)) {
+            return known;
+        }
+        let target = self.sole_target(world, cls, sig);
+        self.targets.insert((cls, sig), target);
+        target
+    }
+
+    /// The method all classes with instances of `cls` have for `sig`; `None` if two differ, one
+    /// has none or there are no instances.
+    fn sole_target(&mut self, world: &mut World, cls: ClassId, sig: StrId) -> Option<GlobalId> {
+        let mut sole = None;
+        for &instance in self.instances.get(&cls)? {
+            let target = self.classes.resolve(world, instance, sig).ok().flatten()?;
+            if *sole.get_or_insert(target) != target {
+                return None;
+            }
+        }
+        sole
+    }
+}
+
+/// The class of the static type of local `obj`, and whether the object is of exactly that class.
+fn class_of(pool: &Pool, obj: ValId) -> Option<(GlobalId, bool)> {
+    let Val::Local(_, ty) = *pool.val(obj) else { return None };
+    match *pool.ty(ty) {
+        Type::Ref { name, exact, .. } => Some((name, exact)),
+        _ => None,
+    }
+}

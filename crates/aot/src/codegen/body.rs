@@ -50,6 +50,8 @@ pub struct FnBuilder<'a, 'w> {
     pub release_fence: bool,
     /// The function being translated.
     pub func: Option<nir::GlobalId>,
+    /// The locals instructions read.
+    pub read: HashSet<u64>,
 }
 
 impl<'a, 'w> FnBuilder<'a, 'w> {
@@ -81,6 +83,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
             begun: HashSet::new(),
             release_fence: false,
             func: None,
+            read: HashSet::new(),
         }
     }
 
@@ -103,6 +106,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
             self.blocks.insert(l.0, block);
             self.param_types.insert(l.0, params.iter().map(|p| p.ty).collect());
         }
+        self.record_reads(body);
         self.stackalloc_slots = stackalloc::slots(&self.reach.world.pool, body);
         let reachable = super::blocks::reachable(self.reach.world, &mut self.decls.linktime, body)?;
         let calls = super::stack_check::calls(body);
@@ -139,6 +143,17 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
         match open {
             true => Err("a block without terminator".into()),
             false => Ok(()),
+        }
+    }
+
+    /// Records the locals the instructions of `body` read.
+    fn record_reads(&mut self, body: &Body) {
+        for inst in &body.insts {
+            inst.for_each_operand(&mut |v| {
+                if let nir::Val::Local(l, _) = self.reach.world.pool.val(v) {
+                    self.read.insert(l.0);
+                }
+            });
         }
     }
 

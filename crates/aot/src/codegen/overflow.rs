@@ -4,7 +4,26 @@
 use super::body::FnBuilder;
 use crate::R;
 use cranelift_codegen::ir::{InstBuilder, Value};
-use nir::{Val, ValId};
+use nir::{GlobalId, Pool, Val, ValId};
+
+/// The field of an overflow pair that method `g` of `LLVMIntrinsics.IntOverflow`/`LongOverflow`
+/// returns, if it is `value` or `flag`.
+fn accessed(pool: &Pool, g: GlobalId) -> Option<i32> {
+    let owner = pool.top_name(g);
+    if !owner.ends_with("LLVMIntrinsics$IntOverflow") && !owner.ends_with("LLVMIntrinsics$LongOverflow") {
+        return None;
+    }
+    match pool.member_sig(g)? {
+        s if s.starts_with("D5value") => Some(0),
+        s if s.starts_with("D4flag") => Some(1),
+        _ => None,
+    }
+}
+
+/// Determines whether `g` is an accessor `overflow_accessor` translates.
+pub fn is_accessor(pool: &Pool, g: GlobalId) -> bool {
+    accessed(pool, g).is_some()
+}
 
 impl FnBuilder<'_, '_> {
     /// Computes the intrinsic `ptr` names into the pair of local `id`, if it is one of these.
@@ -43,14 +62,7 @@ impl FnBuilder<'_, '_> {
     pub fn overflow_accessor(&mut self, ptr: ValId, args: &[ValId]) -> R<Option<Value>> {
         let pool = &self.reach.world.pool;
         let Val::Global(g, _) = *pool.val(ptr) else { return Ok(None) };
-        let owner = pool.top_name(g);
-        let overflow =
-            owner.ends_with("LLVMIntrinsics$IntOverflow") || owner.ends_with("LLVMIntrinsics$LongOverflow");
-        let index = match pool.member_sig(g) {
-            Some(s) if overflow && s.starts_with("D5value") => 0,
-            Some(s) if overflow && s.starts_with("D4flag") => 1,
-            _ => return Ok(None),
-        };
+        let Some(index) = accessed(pool, g) else { return Ok(None) };
         let [pair] = args else { return Ok(None) };
         self.extract(*pair, &[index]).map(Some)
     }

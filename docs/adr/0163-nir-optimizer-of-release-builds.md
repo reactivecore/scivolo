@@ -1,0 +1,44 @@
+# ADR 0163 — The NIR optimizer of release builds
+
+Status: accepted · Date: 2026-12-18
+
+## Context
+Executables were compiled method by method (ADR 0028), with Cranelift optimizing inside each: calls
+of one-line methods, virtual calls with one target and boxing stayed as written (#1105). Scala Native
+optimizes release builds with Interflow, on NIR, and then with LLVM. Functions are translated while
+the translation finds out what the program reaches, so no method is compiled with the whole program
+known.
+
+## Decision
+- **Release modes only:** `release-fast`, `release-size` and `release-full` run the optimizer; a debug
+  build compiles as before.
+- **On NIR, before the translation:** `crates/aot/src/optimize/` rewrites the body of a method; code
+  generation is the same for all modes.
+- **Two translations:** a release build translates the program twice. The first compiles nothing; what
+  it reaches is the closed world: the classes with instances and so the targets of each virtual call.
+  The second translates the optimized bodies, reaches less, and is refused should it find a class with
+  instances the first did not.
+- **Callees first:** a method is inlined with its optimized body, whose calls are looked at again with
+  the types of the arguments, so a closure's `apply` becomes direct where the closure is created.
+- **Interflow's rules for what is inlined**, with its limits; unlike there also methods with exception
+  handlers, as exceptions are a flag here and a handler moves with its instructions.
+- **Null receivers still throw:** a lookup whose method is known keeps the null check, also where Scala
+  Native leaves it out (`docs/upstream-bugs.md` 94).
+- **Stack traces:** the frame of an inlined method is missing, as in Scala Native's release builds; its
+  instructions have the line of the call. Constructors of throwables are not inlined, as a trace
+  starts after them.
+
+## Alternatives
+- Cranelift's own inliner: works on translated functions, after virtual calls have become loads, so it
+  inlines no call that was virtual.
+- A reachability analysis of its own before the translation, as Scala Native's linker: a second
+  definition of what each operation reaches, to keep equal to the translation's.
+- The interpreter's inliner (ADR 0006): tied to the VM's definitions and its run-time call targets,
+  inlines before the callee is optimized, and has no closed world.
+- A port of Interflow: evaluates each method symbolically, about 5000 lines; its allocation removal and
+  specialization can follow as passes.
+
+## Consequences
+- A release build translates the program twice, but compiles about half of the functions.
+- A pass may rely on the closed world; one that makes code reach a class with instances the first
+  translation did not find is refused at build time.

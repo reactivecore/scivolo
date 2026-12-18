@@ -47,6 +47,10 @@ impl FnBuilder<'_, '_> {
                 let (o, offset) = self.field(*obj, *name)?;
                 self.b.ins().iadd_imm_s(o, offset as i64)
             }
+            Op::Method { obj, .. } if !self.read.contains(&id) => {
+                self.receiver_check(*obj)?;
+                return Ok(None);
+            }
             Op::Method { obj, sig } => self.method(id, *obj, *sig)?,
             Op::Is { ty, obj } => {
                 let o = self.arg_of(*obj, *ty)?;
@@ -139,6 +143,17 @@ impl FnBuilder<'_, '_> {
 
     pub fn load(&mut self, t: types::Type, addr: Value, offset: i32) -> Value {
         self.b.ins().load(t, MemFlagsData::new(), addr, offset)
+    }
+
+    /// Throws NullPointerException if `obj`, the receiver of a method whose address nobody reads,
+    /// is null and no module.
+    fn receiver_check(&mut self, obj: ValId) -> R<()> {
+        let module = self.class_of_val(obj)?.is_some_and(|c| self.reach.classes.get(c).kind == Kind::Module);
+        if module {
+            return Ok(());
+        }
+        let o = self.arg(obj, self.decls.ptr)?;
+        self.null_check_of(obj, o)
     }
 
     /// The address of method `sig` of `obj`: resolved here for modules and non-virtual methods,

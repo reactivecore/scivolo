@@ -18,10 +18,10 @@ The reference versions are Scala 3.9.0, Scala Native 0.5.13, Scala.js 1.23.0 and
 are those of [CLAUDE.md](../CLAUDE.md) (Differences from dotty): 1 does not matter, 2 is better and
 equivalent, 3 is an upstream bug. *Open* differences are not accepted.
 
-`just conformance [ORACLE]` runs `programs-jvm`, `programs-js`, `aot-src-all`, `aot-sn-tests` and
-`jvm-check` and fails on a row other than in its baseline `tests/conformance/ORACLE.tsv`, also on a
-better one. `aot-src-all` and `aot-sn-tests` fail after 20 minutes each, their build included, with
-the end of their stderr: the step or test class that was running.
+`just conformance [ORACLE]` runs `programs-jvm`, `programs-js`, `aot-src-all`, `aot-src-release`,
+`aot-sn-tests` and `jvm-check` and fails on a row other than in its baseline
+`tests/conformance/ORACLE.tsv`, also on a better one. The `aot` ones fail after 20 minutes each,
+their build included, with the end of their stderr: the step or test class that was running.
 `just conformance-record ORACLE` records the rows. A row that is not as dotty's has a reason or an
 issue. CI runs `jvm-check` on main and the others in every merge request.
 
@@ -358,6 +358,11 @@ The other 3 have an issue or a reason in the baseline:
 - `structural` and `structuralopaques` stop when they call a method of a structural type
   (`dynmethod`, #175): the program stops when it reaches such a call;
 - `resources`: resource files are not on the classpath of a source build.
+
+`just aot-src-all release-full` does so with the optimizer of release builds (`aot-src-release`,
+rows: [aot-src-release.tsv](../tests/conformance/aot-src-release.tsv)): 401 programs pass, `resources`
+fails as above, and `traces` prints stack traces without the frames of inlined methods, as Scala
+Native's release builds do.
 
 ### Scala Native's virtual thread tests
 

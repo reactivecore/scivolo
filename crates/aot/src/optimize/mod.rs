@@ -1,0 +1,125 @@
+//! The optimizer of release builds: rewrites the NIR of each method before its translation, with
+//! what a first translation of the whole program found out about it.
+
+mod candidates;
+mod closed_world;
+mod frame;
+mod inliner;
+
+use crate::R;
+use crate::codegen::Linktime;
+use crate::mode::Mode;
+use crate::reach::Reach;
+use candidates::Candidate;
+use closed_world::ClosedWorld;
+use nir::{Attr, Body, Defn, DefnKind, GlobalId, Inst};
+use rustc_hash::FxHashMap;
+use std::collections::BTreeMap;
+use std::rc::Rc;
+use vm::World;
+
+/// Methods optimized within each other at most, each a callee of the one before; a callee beyond
+/// is not inlined there.
+const MAX_NESTED: usize = 64;
+
+/// Optimizes the methods of one program: calls with a single target become direct, and small
+/// methods, constructors and methods that take closures are inlined, callees first.
+pub struct Optimizer {
+    closed: ClosedWorld,
+    /// The C libraries the `@link`s of the program name, as `Reach::libraries`.
+    libraries: BTreeMap<String, String>,
+    mode: Mode,
+    /// The optimized bodies; `None` for a method that stays as it is.
+    bodies: FxHashMap<GlobalId, Option<Rc<Body>>>,
+    candidates: FxHashMap<GlobalId, Option<Rc<Candidate>>>,
+    /// The methods being optimized, each a callee of the one before.
+    active: Vec<GlobalId>,
+}
+
+/// What the optimizer reads and evaluates definitions with.
+pub struct Services<'a> {
+    pub world: &'a mut World,
+    pub linktime: &'a mut Linktime,
+}
+
+impl Optimizer {
+    /// Starts with nothing optimized, for a program whose first translation reached `reach`.
+    pub fn new(mut reach: Reach, mode: Mode) -> Self {
+        Optimizer {
+            libraries: std::mem::take(&mut reach.libraries),
+            closed: ClosedWorld::new(reach),
+            mode,
+            bodies: FxHashMap::default(),
+            candidates: FxHashMap::default(),
+            active: Vec::new(),
+        }
+    }
+
+    /// Gives `reach`, the second translation, the C libraries of the first, whose `@link`s may be
+    /// on methods inlined everywhere; refuses a program in which it found classes with instances
+    /// the first did not.
+    pub fn finish(&mut self, reach: &mut Reach) -> R<()> {
+        self.closed.check(reach)?;
+        reach.libraries.append(&mut self.libraries);
+        Ok(())
+    }
+
+    /// Optimizes method `g` once; `None` if it stays as it is: it has no body, is `@nooptimize`,
+    /// or has a link-time condition the translation refuses.
+    pub fn body(&mut self, services: &mut Services, g: GlobalId) -> Option<Rc<Body>> {
+        if let Some(known) = self.bodies.get(&g) {
+            return known.clone();
+        }
+        let defn = services.world.defn(g).ok()?;
+        let body = decided(services, &defn).map(|body| {
+            self.active.push(g);
+            let body = inliner::inline(self, services, body);
+            self.active.pop();
+            Rc::new(body)
+        });
+        self.bodies.insert(g, body.clone());
+        body
+    }
+
+    /// The candidate for inlining method `g`, if it may be inlined and is not being optimized.
+    fn candidate(&mut self, services: &mut Services, g: GlobalId) -> Option<Rc<Candidate>> {
+        if let Some(known) = self.candidates.get(&g) {
+            return known.clone();
+        }
+        if self.active.contains(&g) || self.active.len() >= MAX_NESTED {
+            return None;
+        }
+        let candidate = self.judge(services, g).map(Rc::new);
+        self.candidates.insert(g, candidate.clone());
+        candidate
+    }
+
+    fn judge(&mut self, services: &mut Services, g: GlobalId) -> Option<Candidate> {
+        let defn = services.world.defn(g).ok()?;
+        if !candidates::inlinable(services.world, &self.closed, &defn) {
+            return None;
+        }
+        let body = self.body(services, g)?;
+        candidates::candidate(services.world, &self.closed, &defn, body)
+    }
+}
+
+/// The body of `defn` with its link-time conditions decided and without the blocks these leave
+/// unreachable; `None` if it is not optimized.
+fn decided(services: &mut Services, defn: &Defn) -> Option<Body> {
+    let DefnKind::Define { body, .. } = &defn.kind else { return None };
+    if defn.attrs.iter().any(|a| matches!(a, Attr::NoOpt)) {
+        return None;
+    }
+    let mut insts = Vec::with_capacity(body.insts.len());
+    for inst in &body.insts {
+        insts.push(match inst {
+            Inst::LinktimeIf(cond, then, els) => {
+                let taken = services.linktime.decide(services.world, cond).ok()?;
+                Inst::Jump(if taken { then } else { els }.clone())
+            }
+            inst => inst.clone(),
+        });
+    }
+    Some(Body { insts, ..body.clone() }.reachable())
+}
