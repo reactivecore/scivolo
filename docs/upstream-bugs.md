@@ -57,6 +57,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 82 | Scala Native | fixed by scala-native/scala-native#5416, not released | no |
 | 83–87 | Scala Native | not reported | no |
 | 88–91 | dotty | not reported | no |
+| 92 | dotty | not reported | yes (#1099) |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2684,3 +2685,38 @@ the release binaries, run from the repository root:
     - **Checked**: 2026-12-18, reproduces.
     - **scivolo**: no — `scivolo-jvm` expands it and the JVM run prints `(1,x)`, with `Mac.scala`
       compiled by us and by dotty.
+92. **An array of an intersection passed to a Scala 2 method has the wrong element class**
+    (dotty 3.9.0, `TypeErasure` of a Scala 2 method's `Array[B with A]` vs the call's array).
+    - The call creates the array with Scala 3's erasure of `B & A` (`A[]`) and passes it to the
+      Scala 2 method, whose parameter erases as `B[]`: an accepted program fails at runtime.
+    - **Reproduce**: `scala-cli --power compile -S 2.13.16 -d lib Base.scala`, then
+      `scala-cli --power compile -S 3.9.0 -cp lib -d out Test.scala` and
+      `java -cp out:lib:ref/libs/scala-library-3.9.0.jar Test`.
+
+      ```scala
+      // Base.scala
+      package s2
+      trait A
+      trait B
+      abstract class Base { def arrInter(xs: Array[B with A]): String }
+      ```
+
+      ```scala
+      // Test.scala
+      import s2.*
+      class Sub extends Base { def arrInter(xs: Array[B & A]): String = "arrInter " + xs.length }
+      object Test {
+        def main(args: Array[String]): Unit = {
+          val ab: B & A = new A with B {}
+          val b: Base = new Sub
+          println(b.arrInter(Array(ab)))
+        }
+      }
+      ```
+
+    - **Expected**: `arrInter 1`.
+    - **Observed**: `java.lang.ClassCastException: class [Ls2.A; cannot be cast to class [Ls2.B;`
+      at `Test$.main`.
+    - **Checked**: 2026-12-18, reproduces.
+    - **scivolo**: yes — `scivolo-jvm` compiles `Test.scala` the same way and the JVM run throws
+      the same `ClassCastException`; #1099.
