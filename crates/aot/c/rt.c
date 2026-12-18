@@ -127,6 +127,13 @@ void *scivolo_aot_itable(const ItableEntry *table, int64_t len, uint64_t key) {
     scivolo_aot_stop();
 }
 
+// In the slot of an interface method the class lacks.
+// Temporary until #115 (AbstractMethodError): the program stops.
+void scivolo_aot_no_method(void) {
+    fprintf(stderr, "scivolo-aot: no method for interface call\n");
+    scivolo_aot_stop();
+}
+
 // Reports code that names a class the classpath lacks, reached at run time, and stops.
 void scivolo_aot_missing(const char *what) {
     fprintf(stderr, "scivolo-aot: reached code that needs %s\n", what);

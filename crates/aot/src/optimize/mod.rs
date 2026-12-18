@@ -3,8 +3,12 @@
 
 mod candidates;
 mod closed_world;
+mod facts;
 mod frame;
 mod inliner;
+mod interface_slots;
+
+pub use facts::Facts;
 
 use crate::R;
 use crate::codegen::Linktime;
@@ -12,6 +16,7 @@ use crate::mode::Mode;
 use crate::reach::Reach;
 use candidates::Candidate;
 use closed_world::ClosedWorld;
+use interface_slots::InterfaceSlots;
 use nir::{Attr, Body, Defn, DefnKind, GlobalId, Inst};
 use rustc_hash::FxHashMap;
 use std::collections::BTreeMap;
@@ -28,6 +33,8 @@ pub struct Optimizer {
     closed: ClosedWorld,
     /// The C libraries the `@link`s of the program name, as `Reach::libraries`.
     libraries: BTreeMap<String, String>,
+    /// What the code generator may rely on in the second translation, which takes it.
+    pub facts: Facts,
     mode: Mode,
     /// The optimized bodies; `None` for a method that stays as it is.
     bodies: FxHashMap<GlobalId, Option<Rc<Body>>>,
@@ -43,16 +50,24 @@ pub struct Services<'a> {
 }
 
 impl Optimizer {
-    /// Starts with nothing optimized, for a program whose first translation reached `reach`.
-    pub fn new(mut reach: Reach, mode: Mode) -> Self {
-        Optimizer {
-            libraries: std::mem::take(&mut reach.libraries),
-            closed: ClosedWorld::new(reach),
+    /// Starts with no method optimized but the constructors of modules, for a program whose first
+    /// translation reached `reach` and evaluated its link-time conditions with `linktime`.
+    pub fn new(reach: Reach, linktime: &mut Linktime, mode: Mode) -> Self {
+        let interface_slots = InterfaceSlots::assign(&reach);
+        let Reach { world, classes, allocated, modules, libraries, .. } = reach;
+        let mut optimizer = Optimizer {
+            closed: ClosedWorld::new(classes, &allocated),
+            libraries,
+            facts: Facts::default(),
             mode,
             bodies: FxHashMap::default(),
             candidates: FxHashMap::default(),
             active: Vec::new(),
-        }
+        };
+        let constant_modules =
+            facts::constant_modules(&mut optimizer, &mut Services { world, linktime }, &modules);
+        optimizer.facts = Facts { interface_slots, constant_modules };
+        optimizer
     }
 
     /// Gives `reach`, the second translation, the C libraries of the first, whose `@link`s may be

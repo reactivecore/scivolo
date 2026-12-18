@@ -12,18 +12,79 @@ use cranelift_object::ObjectModule;
 use nir::StrId;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-/// Fills the vtable and the interface method table of class `cls` into its metadata `blob`.
+/// The C function in the slot of an interface method a class lacks.
+const NO_METHOD: &str = "scivolo_aot_no_method";
+
+/// The methods called through interface slots on each class, with their slots.
+pub type SlotMethods = FxHashMap<ClassId, Vec<(u32, StrId)>>;
+
+/// Collects the methods called through interface slots by the classes they can be called on.
+pub fn slot_methods(reach: &Reach, decls: &Decls) -> SlotMethods {
+    let mut methods = SlotMethods::default();
+    for (&sig, receivers) in &reach.slot_calls {
+        let slot = decls.facts.interface_slots.index(sig);
+        let classes: FxHashSet<u32> =
+            receivers.iter().flat_map(|&receiver| reach.instances(receiver)).copied().collect();
+        for at in classes {
+            methods.entry(reach.allocated[at as usize]).or_default().push((slot, sig));
+        }
+    }
+    methods
+}
+
+/// Fills the vtable and the tables of the interface methods of class `cls`, by key and for those
+/// in `slots` by slot, into its metadata `blob`.
 pub fn define(
+    module: &mut ObjectModule,
+    reach: &mut Reach,
+    decls: &mut Decls,
+    cls: ClassId,
+    slots: &SlotMethods,
+    blob: &mut Blob,
+) -> R<()> {
+    if !reach.is_allocated(cls) {
+        return Ok(());
+    }
+    vtable(module, reach, decls, cls, blob)?;
+    by_key(module, reach, decls, cls, blob)?;
+    match slots.get(&cls) {
+        Some(methods) => by_slot(module, reach, decls, cls, methods, blob),
+        None => Ok(()),
+    }
+}
+
+/// Fills the table of `methods`, the interface methods of class `cls` by slot.
+fn by_slot(
+    module: &mut ObjectModule,
+    reach: &mut Reach,
+    decls: &mut Decls,
+    cls: ClassId,
+    methods: &[(u32, StrId)],
+    blob: &mut Blob,
+) -> R<()> {
+    let len = methods.iter().map(|&(slot, _)| slot as usize + 1).max().unwrap_or(0);
+    let mut table = Blob::zeroed(8 * len);
+    for &(slot, sig) in methods {
+        let f = match reach.dispatched_target(cls, sig)? {
+            Some(g) => decls.func(module, reach, g)?,
+            None => decls.import(module, NO_METHOD, &[], None)?,
+        };
+        table.funcs.push((8 * slot as usize, f));
+    }
+    let at = decls.rtti.interface_slots as usize;
+    blob.data.push((at, side_table(module, reach, cls, "slots", table)?));
+    Ok(())
+}
+
+/// Fills the vtable of class `cls`.
+fn vtable(
     module: &mut ObjectModule,
     reach: &mut Reach,
     decls: &mut Decls,
     cls: ClassId,
     blob: &mut Blob,
 ) -> R<()> {
-    let (itable, itable_len, vtable) = (decls.rtti.itable, decls.rtti.itable_len, decls.rtti.vtable);
-    if !reach.is_allocated(cls) {
-        return Ok(());
-    }
+    let vtable = decls.rtti.vtable;
     let slots = reach.classes.get(cls).slots.clone();
     for (i, sig) in slots.into_iter().enumerate() {
         let called = reach.vcalls.contains(&sig);
@@ -37,8 +98,20 @@ pub fn define(
             None => {}
         }
     }
+    Ok(())
+}
+
+/// Fills the table of the interface methods and reflective proxies of class `cls` by key.
+fn by_key(
+    module: &mut ObjectModule,
+    reach: &mut Reach,
+    decls: &mut Decls,
+    cls: ClassId,
+    blob: &mut Blob,
+) -> R<()> {
+    let (itable, itable_len) = (decls.rtti.itable, decls.rtti.itable_len);
     let mut entries = Vec::new();
-    for sig in reach.icalls.iter().chain(&reach.dyncalls).copied().collect::<Vec<StrId>>() {
+    for sig in reach.icalls.keys().chain(&reach.dyncalls).copied().collect::<Vec<StrId>>() {
         if let Some(f) = target(module, reach, decls, cls, sig, false)? {
             entries.push((method_key(reach.world.pool.str(sig)), sig, f));
         }
@@ -63,10 +136,10 @@ pub fn define(
 /// called interface method or proxy signature (Scala Native's `Metadata.checkDynsigKeys`).
 pub fn check_keys(reach: &Reach) -> R<()> {
     let pool = &reach.world.pool;
-    let keyed = |sigs: &FxHashSet<StrId>| -> Vec<(u64, &str)> {
-        sigs.iter().map(|&s| (method_key(pool.str(s)), pool.str(s))).collect()
-    };
-    match collision(&keyed(&reach.dyncalls), &keyed(&reach.icalls)) {
+    let keyed = |sig: &StrId| (method_key(pool.str(*sig)), pool.str(*sig));
+    let proxies: Vec<(u64, &str)> = reach.dyncalls.iter().map(keyed).collect();
+    let methods: Vec<(u64, &str)> = reach.icalls.keys().map(keyed).collect();
+    match collision(&proxies, &methods) {
         Some([a, b]) => Err(format!("itable keys of {a} and {b} collide")),
         None => Ok(()),
     }
@@ -97,7 +170,7 @@ fn target(
 ) -> R<Option<FuncId>> {
     let called = match virtual_ {
         true => reach.vcalls.contains(&sig),
-        false => reach.icalls.contains(&sig) || reach.dyncalls.contains(&sig),
+        false => reach.icalls.contains_key(&sig) || reach.dyncalls.contains(&sig),
     };
     if !called {
         return Ok(None);

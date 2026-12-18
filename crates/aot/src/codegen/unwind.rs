@@ -4,12 +4,16 @@
 use super::body::FnBuilder;
 use super::thread_state::{self, EXCEPTION};
 use crate::R;
+use crate::optimize::Facts;
 use cranelift_codegen::ir::{Block, InstBuilder, Value, types};
 use nir::{Next, Op, Type, TypeId, ValId};
 
 /// Whether `op` calls code that may throw.
-pub fn may_throw(op: &Op) -> bool {
-    matches!(op, Op::Call { .. } | Op::Module(_) | Op::Box { .. } | Op::Unbox { .. })
+pub fn may_throw(facts: &Facts, op: &Op) -> bool {
+    match op {
+        Op::Module(g) => !facts.constant_modules.contains(g),
+        op => matches!(op, Op::Call { .. } | Op::Box { .. } | Op::Unbox { .. }),
+    }
 }
 
 impl FnBuilder<'_, '_> {

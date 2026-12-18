@@ -11,6 +11,7 @@ mod c_unwind;
 mod calls;
 mod carrier_blocks;
 mod checks;
+mod constant_modules;
 mod consts;
 mod decls;
 mod dynmethod;
@@ -23,6 +24,7 @@ mod intrinsics;
 mod linktime;
 mod memory;
 mod memory_order;
+mod methods;
 mod modules;
 mod objects;
 mod ops;
@@ -43,6 +45,7 @@ mod type_tests;
 mod unwind;
 mod values;
 mod variadic;
+mod virtual_thread_class;
 mod yields;
 
 pub use decls::Decls;
@@ -130,8 +133,8 @@ pub fn compile(world: &mut World, root: Root, options: Options, timings: &mut Ti
     let mut optimizer = match options.mode {
         Mode::Debug => None,
         mode => {
-            let found = Program::translate(world, root, options, Pass::Discover, timings)?;
-            let optimizer = Optimizer::new(found.reach, mode);
+            let mut found = Program::translate(world, root, options, Pass::Discover, timings)?;
+            let optimizer = Optimizer::new(found.reach, &mut found.decls.linktime, mode);
             timings.lap("discover");
             Some(optimizer)
         }

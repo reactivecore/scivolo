@@ -303,13 +303,24 @@ fn struct_values_are_built_passed_and_read() {
     assert_eq!(run_bin(&bin, &["other"]), "9\n10 20\n6 3\nfalse -7 -7.0 9.0\n");
 }
 
-#[test]
-fn optimized_programs_keep_their_meaning() {
+/// Builds the program `name` of tests/aot in every mode and compares its output with its `.check`.
+fn check_in_every_mode(name: &str) {
     for mode in ["debug", "release-size", "release-fast", "release-full"] {
-        let (dir, bin) = build_sources_with("optimized", &["--mode", mode]);
-        let expected = std::fs::read_to_string(dir.join("optimized.check")).expect("the .check file");
+        let (dir, bin) = build_sources_with(name, &["--mode", mode]);
+        let check = dir.join(format!("{name}.check"));
+        let expected = std::fs::read_to_string(check).expect("the .check file");
         assert_eq!(run_bin(&bin, &[]), expected, "{mode}");
     }
+}
+
+#[test]
+fn optimized_programs_keep_their_meaning() {
+    check_in_every_mode("optimized");
+}
+
+#[test]
+fn interface_calls_and_modules_keep_their_meaning() {
+    check_in_every_mode("dispatch");
 }
 
 #[test]

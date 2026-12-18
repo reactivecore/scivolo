@@ -2,7 +2,7 @@
 //! register (x21 on arm64, r15 on x86-64) holds in generated code, and the C entries that set it.
 
 use super::body::FnBuilder;
-use super::decls::extern_name;
+use super::c_names::extern_name;
 use super::{Decls, c_unwind, stubs};
 use crate::R;
 use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};

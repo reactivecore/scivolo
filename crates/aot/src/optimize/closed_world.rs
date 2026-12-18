@@ -18,11 +18,10 @@ pub struct ClosedWorld {
 }
 
 impl ClosedWorld {
-    /// Takes the classes and their instances from `reach`, which has reached the whole program.
-    pub fn new(reach: Reach) -> Self {
-        let Reach { classes, allocated, .. } = reach;
+    /// Takes the `classes` of the whole program, of which `allocated` have instances.
+    pub fn new(classes: Classes, allocated: &[ClassId]) -> Self {
         let mut instances: FxHashMap<ClassId, Vec<ClassId>> = FxHashMap::default();
-        for &cls in &allocated {
+        for &cls in allocated {
             for &ancestor in &classes.get(cls).ancestors {
                 instances.entry(ancestor).or_default().push(cls);
             }

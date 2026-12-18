@@ -22,6 +22,11 @@ known.
   the types of the arguments, so a closure's `apply` becomes direct where the closure is created.
 - **Interflow's rules for what is inlined**, with its limits; unlike there also methods with exception
   handlers, as exceptions are a flag here and a handler moves with its instructions.
+- **Interface calls by slot:** each method called through an interface has a slot that no class which
+  can receive the call uses for another one, so a call is three loads. A receiver type the first
+  translation did not see takes the search of debug builds.
+- **Constant modules:** a module without fields whose optimized constructor only returns is data of the
+  executable, as in Scala Native.
 - **Null receivers still throw:** a lookup whose method is known keeps the null check, also where Scala
   Native leaves it out (`docs/upstream-bugs.md` 94).
 - **Stack traces:** the frame of an inlined method is missing, as in Scala Native's release builds; its
@@ -35,6 +40,8 @@ known.
   definition of what each operation reaches, to keep equal to the translation's.
 - The interpreter's inliner (ADR 0006): tied to the VM's definitions and its run-time call targets,
   inlines before the callee is optimized, and has no closed world.
+- Scala Native's hash table of traits for interface calls: five loads and, for some traits, a probe
+  loop; needed there as separately compiled code has no slots, but not with the closed world.
 - A port of Interflow: evaluates each method symbolically, about 5000 lines; its allocation removal and
   specialization can follow as passes.
 

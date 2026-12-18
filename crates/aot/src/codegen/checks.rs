@@ -41,12 +41,9 @@ impl FnBuilder<'_, '_> {
     /// Ends the current block with `throw(args)` of the runtime, which throws.
     pub fn throw_runtime(&mut self, throw: &str, args: &[Value]) -> R<()> {
         let runtime = self.reach.link_top(RUNTIME)?;
-        let load = self.decls.module_load(self.module, self.reach, runtime)?;
         let g = self.reach.world.member(self.reach.classes.get(runtime).name, throw);
         let f = self.decls.func(self.module, self.reach, g)?;
-        let load = self.module.declare_func_in_func(load, self.b.func);
-        let call = self.b.ins().call(load, &[]);
-        let instance = self.b.inst_results(call)[0];
+        let instance = self.module_instance(runtime)?;
         let all: Vec<Value> = std::iter::once(instance).chain(args.iter().copied()).collect();
         self.throwing_call(f, &all)
     }

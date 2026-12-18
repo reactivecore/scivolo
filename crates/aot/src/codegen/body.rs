@@ -109,7 +109,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
         self.record_reads(body);
         self.stackalloc_slots = stackalloc::slots(&self.reach.world.pool, body);
         let reachable = super::blocks::reachable(self.reach.world, &mut self.decls.linktime, body)?;
-        let calls = super::stack_check::calls(body);
+        let calls = super::stack_check::calls(&self.decls.facts, body);
         let (mut open, mut check, mut entry) = (false, self.decls.stack_checks && calls, calls);
         for (n, inst) in body.insts.iter().enumerate() {
             let pos = body.positions.get(n).map_or(SourceLoc::default(), |p| SourceLoc::new(p.0));
@@ -176,7 +176,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
                 if let Some(v) = self.op(id.0, op)? {
                     self.vals.insert(id.0, v);
                 }
-                if super::unwind::may_throw(op) {
+                if super::unwind::may_throw(&self.decls.facts, op) {
                     self.after_call(unwind)?;
                 }
                 return Ok(false);

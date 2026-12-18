@@ -45,6 +45,9 @@ impl<'w> Program<'w> {
         let Options { threads, multithreading, .. } = options;
         let mut program = Self::with_roots(world, root, options, timings)?;
         let Program { module, reach, decls, .. } = &mut program;
+        if let Pass::Compile(Some(optimizer)) = &mut pass {
+            decls.facts = std::mem::take(&mut optimizer.facts);
+        }
         // Temporary until #115 (library cache): library functions are compiled again for every
         // program.
         let mut fb = FunctionBuilderContext::new();

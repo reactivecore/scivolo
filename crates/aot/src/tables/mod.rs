@@ -14,6 +14,15 @@ use nir::Pool;
 
 const RUNTIME: &str = "scala.scalanative.runtime.";
 
+/// What the metadata of every class is made with.
+struct Program {
+    /// Each class's id and the last id of its subclasses.
+    ids: Vec<(i32, i32)>,
+    /// `java.lang.Class`.
+    meta: ClassId,
+    slot_methods: dispatch::SlotMethods,
+}
+
 // Temporary until #115 (library cache): the tables go into the program's object, not an object
 // of their own.
 pub fn define(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls) -> R<()> {
@@ -31,8 +40,9 @@ pub fn define(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls) -
             ));
         }
     }
+    let program = Program { ids, meta, slot_methods: dispatch::slot_methods(reach, decls) };
     for cls in 0..reach.classes.all.len() as ClassId {
-        rtti::define(module, reach, decls, &ids, meta, cls)?;
+        rtti::define(module, reach, decls, &program, cls)?;
     }
     if !reach.queue.is_empty() {
         return Err("a function was reached after compilation".into());

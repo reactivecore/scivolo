@@ -86,11 +86,8 @@ impl FnBuilder<'_, '_> {
         let owner = self.reach.world.top(owner);
         let g = self.reach.world.member(owner, &sig);
         let cls = self.reach.link(owner)?;
-        let load = self.decls.module_load(self.module, self.reach, cls)?;
         let f = self.decls.func(self.module, self.reach, g)?;
-        let load = self.module.declare_func_in_func(load, self.b.func);
-        let call = self.b.ins().call(load, &[]);
-        let instance = self.b.inst_results(call)[0];
+        let instance = self.module_instance(cls)?;
         let param = self.module.declarations().get_function_decl(f).signature.params[1].value_type;
         let v = self.arg(obj, param)?;
         let fref = self.module.declare_func_in_func(f, self.b.func);

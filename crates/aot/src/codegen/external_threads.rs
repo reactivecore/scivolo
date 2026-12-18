@@ -4,7 +4,7 @@
 //! scope, and the hooks with which Scala Native's `externalThreads.c` gives a thread C created
 //! its `Thread`.
 
-use super::{Decls, decls, modules, stubs};
+use super::{Decls, c_names, modules, stubs};
 use crate::R;
 use crate::reach::Reach;
 use cranelift_object::ObjectModule;
@@ -25,7 +25,7 @@ const RUNTIME_OWNERS: [&str; 2] = ["scala.scalanative.runtime.", "java.lang.ref.
 /// state holds the construction, and its carrier waits for it.
 pub fn guarded(pool: &Pool, g: GlobalId) -> bool {
     let top = pool.top_name(g);
-    let name = decls::extern_name(pool, g);
+    let name = c_names::extern_name(pool, g);
     if name.as_deref().is_some_and(|n| modules::INIT_HOOKS.contains(&n)) {
         return true;
     }
