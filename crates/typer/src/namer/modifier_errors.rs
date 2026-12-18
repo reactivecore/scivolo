@@ -104,7 +104,8 @@ impl Typer<'_> {
         self.check_combinations(at, d);
     }
 
-    /// Reports `transparent` on `d` unless it is an inline method or a class that may be extended.
+    /// Reports `transparent` on `d` unless it is an inline method, a class that may be extended or,
+    /// with capture checking, a variable of a class.
     fn check_transparent(&mut self, at: Span, d: &Modified) {
         if !d.flags.is(f::TRANSPARENT) {
             return;
@@ -113,8 +114,14 @@ impl Typer<'_> {
             if d.kind != Kind::Class || d.flags.is_one_of(f::FINAL.or(f::MODULE)) {
                 self.error_at(at, "`transparent` can only be used for extensible classes and traits");
             }
-        } else if d.kind != Kind::Def || !d.flags.is(f::INLINE) {
-            self.error_at(at, "`transparent` can only be used for inline methods");
+            return;
+        }
+        let cc = self.features.capture_checking();
+        let field =
+            d.flags.is(f::MUTABLE) && !d.flags.is(f::METHOD) && self.u.symbol(d.owner).kind == Kind::Class;
+        if !(d.kind == Kind::Def && d.flags.is(f::INLINE) || cc && field) {
+            let fields = if cc { " and mutable fields" } else { "" };
+            self.error_at(at, format!("`transparent` can only be used for inline methods{fields}"));
         }
     }
 
