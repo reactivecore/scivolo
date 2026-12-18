@@ -3,7 +3,6 @@
 
 mod candidates;
 mod closed_world;
-mod frame;
 mod inliner;
 
 use crate::R;

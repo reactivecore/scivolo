@@ -13,6 +13,8 @@ pub struct ClosedWorld {
     /// The classes with instances that are or extend each class and trait.
     instances: FxHashMap<ClassId, Vec<ClassId>>,
     allocated: FxHashSet<GlobalId>,
+    /// The methods that name a class the classpath lacks, as `Reach::incomplete`.
+    pub incomplete: FxHashSet<GlobalId>,
     /// The only method a call of a signature on a class can reach, `None` if there are several.
     targets: FxHashMap<(ClassId, StrId), Option<GlobalId>>,
 }
@@ -20,7 +22,7 @@ pub struct ClosedWorld {
 impl ClosedWorld {
     /// Takes the classes and their instances from `reach`, which has reached the whole program.
     pub fn new(reach: Reach) -> Self {
-        let Reach { classes, allocated, .. } = reach;
+        let Reach { classes, allocated, incomplete, .. } = reach;
         let mut instances: FxHashMap<ClassId, Vec<ClassId>> = FxHashMap::default();
         for &cls in &allocated {
             for &ancestor in &classes.get(cls).ancestors {
@@ -28,7 +30,7 @@ impl ClosedWorld {
             }
         }
         let allocated = allocated.iter().map(|&cls| classes.get(cls).name).collect();
-        ClosedWorld { classes, instances, allocated, targets: FxHashMap::default() }
+        ClosedWorld { classes, instances, allocated, incomplete, targets: FxHashMap::default() }
     }
 
     /// Refuses a program in which `reach` found a class with instances this closed world lacks,

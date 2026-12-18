@@ -91,6 +91,7 @@ pub fn translate(
         // over-approximated dispatch may name classes the classpath lacks; it stops the program.
         Err(e) if e.starts_with("no definition of") => {
             drop(f);
+            reach.incomplete.insert(g);
             let name = reach.world.name(g);
             stops::missing(module, decls, (&mut ctx, fb), &format!("{name}: {e}"))?;
         }
