@@ -5,6 +5,7 @@
 //! `refPurity` and `isPureApply`).
 
 use super::Inlining;
+use super::erased::is_pure_erased_value;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use names::nme;
 use rustc_hash::FxHashSet;
@@ -73,6 +74,7 @@ impl Purity<'_> {
                         _ => IMPURE,
                     },
                     Some("scala.Predef.classOf") => PURE,
+                    _ if is_pure_erased_value(self.u, self.tpd, t, fun) => PURE,
                     _ => IMPURE,
                 }
             }
