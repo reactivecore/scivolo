@@ -306,10 +306,12 @@ fn struct_values_are_built_passed_and_read() {
 
 #[test]
 fn optimized_programs_keep_their_meaning() {
-    for mode in ["debug", "release-size", "release-fast", "release-full"] {
-        let (dir, bin) = build_sources_with("optimized", &["--mode", mode]);
-        let expected = std::fs::read_to_string(dir.join("optimized.check")).expect("the .check file");
-        assert_eq!(run_bin(&bin, &[]), expected, "{mode}");
+    for name in ["optimized", "inlined"] {
+        for mode in ["debug", "release-size", "release-fast", "release-full"] {
+            let (dir, bin) = build_sources_with(name, &["--mode", mode]);
+            let expected = std::fs::read_to_string(dir.join(name).with_extension("check"));
+            assert_eq!(run_bin(&bin, &[]), expected.expect("the .check file"), "{name}, {mode}");
+        }
     }
 }
 
