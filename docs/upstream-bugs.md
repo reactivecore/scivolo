@@ -4,8 +4,8 @@ Bugs of dotty, Scala Native and Scala.js, the evidence for case 3 of CLAUDE.md (
 dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the next free number.
 41–44 are unused; 51b is the second entry 51. Status as the entries say.
 
-| Id | Project | Status |
-|---|---|---|
+| Id | Project | Status | scivolo |
+|---|---|---|---|
 | 1–3 | Scala Native | fixed in 0.5.13 |
 | 4–6 | Scala Native | not reported |
 | 7–27 | dotty | not reported |
@@ -56,7 +56,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 88 | dotty | not reported |
 | 89 | dotty | not reported |
 | 90 | dotty | not reported |
-| 91 | dotty | not reported |
+| 91 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2470,3 +2470,5 @@ the release binaries, run from the repository root:
     - **Expected**: `(1,x)`, as ours prints.
     - **Observed**: `[E007] Type Mismatch Error` at `Mac.any((1, "x"))`: `Found: (Box.this.x :
       evidence$1$1)`, `Required: (Int, String)`, inlined from `def get: V = x`.
+    - **scivolo**: no — `scivolo-jvm` expands it and the JVM run prints `(1,x)`, with `Mac.scala`
+      compiled by us and by dotty.
