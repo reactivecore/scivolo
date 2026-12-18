@@ -1,3 +1,7 @@
+# The compiler options of app need no compile of core.
+> show app/Compile/compile/scalacOptions
+-$ exists core/native/target/scala-3.9.0/classes/core/Greeting.tasty
+
 # scivolo-aot compiles both Native projects into NIR and TASTy, core with its SemanticDB, app
 # against core's; run and test link them with scivolo-aot.
 > app/compile

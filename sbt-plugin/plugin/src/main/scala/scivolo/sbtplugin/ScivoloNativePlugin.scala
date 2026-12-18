@@ -53,7 +53,7 @@ object ScivoloNativePlugin extends AutoPlugin {
    * Native version.
    */
   private def compileOptions(config: Configuration): Def.Initialize[Task[Seq[String] => Seq[String]]] = {
-    val classpath = Scalac.files(config / dependencyClasspath)
+    val classpath = Scalac.files(config / externalDependencyClasspath)
     Def.taskIf {
       if (ScivoloPlugin.isCompiledByScivolo.value) {
         (config / sources).value.map(_.toString).find(_.endsWith(".java")).foreach { source =>
