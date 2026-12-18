@@ -65,7 +65,8 @@ impl FnBuilder<'_, '_> {
             })
     }
 
-    /// Calls `f` with `args` and gives its results. A `blocking` call runs Unmanaged: before it,
+    /// Calls `f` with `args` and gives its results. A `blocking` call is between
+    /// `begin_carrier_block` and `end_carrier_block` and runs Unmanaged: before it,
     /// this thread publishes its registers and stack and the collector runs without waiting for
     /// it; after it, the thread waits for a running collection to end, `errno` unchanged, with a
     /// pointer-sized result in a frame slot. A `guarded` call is `c_unwind`'s.
@@ -73,6 +74,7 @@ impl FnBuilder<'_, '_> {
         if !blocking {
             return self.call_of(f, args, guarded);
         }
+        let attempted = self.begin_carrier_block()?;
         let set = "scalanative_GC_set_mutator_thread_state";
         let set = self.decls.import(self.module, set, &[types::I32], None)?;
         let set = self.module.declare_func_in_func(set, self.b.func);
@@ -95,6 +97,7 @@ impl FnBuilder<'_, '_> {
         let leave = self.decls.import(self.module, "scivolo_aot_blocking_leave", &[], None)?;
         let leave = self.module.declare_func_in_func(leave, self.b.func);
         self.b.ins().call(leave, &[]);
+        self.end_carrier_block(attempted)?;
         Ok(match slot {
             Some(slot) => vec![self.b.ins().stack_load(ptr, ptr, slot, 0)],
             None => result.into_iter().collect(),

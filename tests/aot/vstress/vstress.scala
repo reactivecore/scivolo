@@ -27,7 +27,7 @@ def sum(list: Node): Long =
   s
 
 val Threads = 64
-val Rounds = 300
+val Rounds = 450
 val Length = 500
 
 /** Builds lists across suspensions, keeping one across many; adds their sums to `total` except
@@ -38,7 +38,7 @@ def work(id: Int, total: AtomicLong, caught: AtomicLong): Unit =
   var round = 0
   while round < Rounds do
     val list = build(Length, id + round)
-    if round % 3 == 0 then Thread.sleep(1) else Thread.`yield`()
+    if round % 3 == 0 then Thread.sleep(1) else if round % 50 == 1 then Thread.`yield`()
     try
       if round % 5 == 0 then throw new IllegalStateException(s"$id")
       total.addAndGet(sum(list) + sum(kept))

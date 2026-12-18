@@ -369,12 +369,9 @@ executable and runs each test class by itself, its tests in name order (`classes
 
 | Outcome | Tests |
 |---|---:|
-| passed | 221 |
-| failed | 1 |
+| passed | 222 |
 | crashed (class) | 1 |
 
-- `VirtualThreadMonitorEnterStateTest`: no `Blocker.begin`/`end` around calls of `@blocking`
-  externs in virtual threads, so the scheduler is not told that a carrier blocks (#1044).
 - `MultiShotContinuationsTest` stops at its first multi-shot boundary (#1042),
   `cannotCaptureAcrossOneShotBoundary`; its five tests before it pass as they skip themselves
   without `isMultiShotContinuationsSupported`.

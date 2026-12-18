@@ -129,9 +129,11 @@ void scivolo_aot_gc_yield(void) {
     errno = saved;
 }
 
-// Takes part in collections again after a blocking call, `errno` unchanged.
+// Waits for a running collection to end and takes part in collections again after a blocking call,
+// `errno` unchanged.
 void scivolo_aot_blocking_leave(void) {
     int saved = errno;
+    scalanative_GC_yield();
     scalanative_GC_set_mutator_thread_state(MANAGED);
     errno = saved;
 }

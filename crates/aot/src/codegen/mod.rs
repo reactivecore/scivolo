@@ -9,6 +9,7 @@ mod branches;
 mod c_names;
 mod c_unwind;
 mod calls;
+mod carrier_blocks;
 mod checks;
 mod consts;
 mod decls;
@@ -170,6 +171,9 @@ pub fn compile(world: &mut World, root: Root, options: Options, timings: &mut Ti
         for g in reach.dispatch_targets()? {
             decls.func(&mut module, &mut reach, g)?;
         }
+        if multithreading {
+            carrier_blocks::reach_blocker(&mut module, &mut reach, &mut decls)?;
+        }
         timings.part("reach+codegen", "dispatch", clock.elapsed());
         if reach.queue.is_empty() && !reach.undispatched() {
             break;
@@ -181,6 +185,9 @@ pub fn compile(world: &mut World, root: Root, options: Options, timings: &mut Ti
     timings.lap("reach+codegen");
     reach.count(timings);
     modules::define_loads(&mut module, &mut reach, &mut decls)?;
+    if multithreading {
+        carrier_blocks::define(&mut module, &mut reach, &mut decls)?;
+    }
     crate::tables::define(&mut module, &mut reach, &mut decls)?;
     std::mem::take(&mut decls.frames).define(&mut module, &mut reach, &mut decls)?;
     crate::resources::define(&mut module, reach.world)?;
