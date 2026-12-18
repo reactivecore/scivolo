@@ -95,6 +95,7 @@ int64_t scalanative_unwind_sizeof_context(void) { return 16; }
 int64_t scalanative_unwind_sizeof_cursor(void) { return 16; }
 int scalanative_unw_reg_ip(void) { return 0; }
 int scalanative_unwind_get_proc_name_by_ip(void *ip, char *buf, int64_t len, void *offset) { return -1; }
+int scalanative_unwind_get_proc_name(void *cursor, char *buf, int64_t len, void *offset) { return -1; }
 
 // Snapshots the compiled frames from the caller outwards, past the constructors and
 // `fillInStackTrace` of the throwable being built.

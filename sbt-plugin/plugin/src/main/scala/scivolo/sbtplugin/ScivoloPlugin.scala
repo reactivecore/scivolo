@@ -7,7 +7,8 @@ import sbt.Keys.*
  * Compiles the main and test Scala sources of every Scala 3.9 project with Scivolo's scivolo-jvm
  * instead of dotty, or with scivolo-js where sbt-scalajs compiles for Scala.js (dotty's `-scalajs`);
  * projects on other Scala versions, with a compiler plugin (Scala Native's too), and those with
- * `disablePlugins(ScivoloPlugin)` keep their own compiler.
+ * `disablePlugins(ScivoloPlugin)` keep their own compiler. `ScivoloNativePlugin` links Scala Native
+ * projects.
  * Zinc runs Scivolo through its own compiler bridge on the sources it invalidates, which reports
  * the classes' API hashes, dependencies and used names for Zinc's incremental compilation; the
  * option `--scivolo-stamp` changes with the distribution, and a changed option makes Zinc compile
@@ -33,7 +34,7 @@ object ScivoloPlugin extends AutoPlugin {
   import autoImport.*
 
   /** The Scala versions Scivolo compiles. */
-  private val ScalaSeries = "3.9."
+  private[sbtplugin] val ScalaSeries = "3.9."
 
   /** The number of threads of a compile where `scivoloThreads` is not set. */
   private val DefaultThreads = 4
@@ -69,7 +70,7 @@ object ScivoloPlugin extends AutoPlugin {
         if (processes < 1) throw new MessageOnlyException(s"scivoloProcesses is $processes, not at least 1")
         Seq(
           s"--scivolo-home=$dist",
-          s"--scivolo-stamp=${Stamp.of(dist)}",
+          s"--scivolo-stamp=${Stamp.of(Seq(dist))}",
           s"--scivolo-threads=$threads",
           s"--scivolo-processes=$processes",
           "--scivolo-api"
@@ -95,7 +96,7 @@ object ScivoloPlugin extends AutoPlugin {
   private val ScalaJsOption = "-scalajs"
 
   /** Determines `program` of distribution `home`, refusing a missing distribution. */
-  private def scivoloProgram(home: Option[File], program: String): File = {
+  private[sbtplugin] def scivoloProgram(home: Option[File], program: String): File = {
     val dir = home.getOrElse(
       throw new MessageOnlyException("No Scivolo distribution: set scivoloHome or SCIVOLO_HOME")
     )
