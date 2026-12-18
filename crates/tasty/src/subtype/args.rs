@@ -19,33 +19,36 @@ impl Cmp<'_> {
     ) -> bool {
         let tparams = if tparams.len() == args2.len() { tparams } else { &[] };
         let approx = std::mem::take(&mut self.approx);
+        let root = self.left_root;
         let result = args1.len() == args2.len()
             && (0..args1.len()).all(|i| {
                 let variance = variances.get(i).copied().unwrap_or(0);
-                let bounds = match tparams.get(i) {
+                let (bounds, captured) = match tparams.get(i) {
                     Some(&p) if self.written_bounds(args1[i]).is_some() => {
-                        self.param_bounds(p, tparams, args2)
+                        self.left_root = root;
+                        (self.param_bounds(p, tparams, args2), self.captured_param(p))
                     }
-                    _ => None,
+                    _ => (None, None),
                 };
                 let captures = tparams.get(i).is_some() && self.u.checks_bounds_or_self_type();
-                self.sub_arg(args1[i], args2[i], variance, bounds, (captures, tparams.get(i).copied()))
+                self.left_root = Some(args1[i]);
+                self.sub_arg(args1[i], args2[i], variance, bounds, (captures, captured))
             });
-        self.approx = approx;
+        (self.approx, self.left_root) = (approx, root);
         result
     }
 
-    /// Whether argument `x` of parameter `tparam` conforms to `y` at a place of `variance`; a
-    /// wildcard `x` against a type `y` by its bounds, at an invariant place only if `captures` and
-    /// its capture lies within its bounds and `y`'s, else as `tparam` selected on the left-hand
-    /// path (dotty's `compareCaptured`).
+    /// Whether argument `x` conforms to `y` at a place of `variance`, each compared as a fresh
+    /// comparison; a wildcard `x` against a type `y` by its bounds, at an invariant place only if
+    /// `captures` and its capture lies within its bounds and `y`'s, else as `captured`, its
+    /// parameter selected on the left-hand path (dotty's `compareCaptured`).
     fn sub_arg(
         &mut self,
         x: TypeId,
         y: TypeId,
         variance: i8,
         bounds: Option<(TypeId, TypeId)>,
-        (captures, tparam): (bool, Option<SymbolId>),
+        (captures, captured): (bool, Option<TypeId>),
     ) -> bool {
         match (self.written_bounds(x), self.written_bounds(y)) {
             (Some(b1), Some((lo2, hi2))) => {
@@ -60,10 +63,7 @@ impl Cmp<'_> {
                     -1 => self.recur(y, lo1),
                     _ => captures && self.recur(y, lo1) && self.recur(hi1, y),
                 };
-                by_bounds
-                    || tparam
-                        .and_then(|p| self.captured_param(p))
-                        .is_some_and(|c| self.sub_arg(c, y, variance, None, (false, None)))
+                by_bounds || captured.is_some_and(|c| self.sub_arg(c, y, variance, None, (false, None)))
             }
             (None, None) => match variance {
                 1 => self.recur(x, y),
