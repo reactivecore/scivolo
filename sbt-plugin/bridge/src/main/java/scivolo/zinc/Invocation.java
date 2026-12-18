@@ -16,7 +16,8 @@ import xsbti.VirtualFile;
 /**
  * The scivolo-jvm command line of a Zinc compile of the sources Zinc passes, the scivolo-js one
  * under dotty's `-scalajs`, or the scivolo-aot one, writing NIR and TASTy, under the plugin's
- * `--scivolo-native`: Zinc's options, of which the plugin's own name the distribution, and the
+ * `--scivolo-native`, which drops the options of Scala Native's compiler plugin: Zinc's options, of
+ * which the plugin's own name the distribution, and the
  * class path (with the output directory, whose classes the sources not recompiled left; without
  * the entries the plugin names as the distribution's own) and source root become arguments, the
  * SemanticDB ones are passed on with the source root, the rest compiler options; Java sources are
@@ -47,6 +48,9 @@ final class Invocation {
 
   /** The option compiling a Scala Native project, set by the plugin. */
   static final String NATIVE = "--scivolo-native";
+
+  /** The prefix of the options of Scala Native's compiler plugin, dropped under `NATIVE`. */
+  private static final String SCALA_NATIVE_PLUGIN = "-P:scalanative:";
 
   /** The option naming a class path entry the distribution brings itself, set by the plugin. */
   static final String PROVIDED = "--scivolo-provided=";
@@ -129,6 +133,9 @@ final class Invocation {
     }
     if (home == null) {
       throw new IllegalArgumentException("no Scivolo distribution given (" + HOME + ")");
+    }
+    if (nativ) {
+      compilerOptions.removeIf(o -> o.startsWith(SCALA_NATIVE_PLUGIN));
     }
 
     List<String> command = new ArrayList<>();

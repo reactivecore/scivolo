@@ -47,6 +47,12 @@ $ delete core/shared/src/main/scala/core/Extra.scala
 -$ exists core/native/target/scala-3.9.0/classes/core/Extra.nir
 -$ exists core/native/target/scala-3.9.0/classes/core/Extra.tasty
 
+# An option of Scala Native's compiler plugin added after Scivolo's settings does not reach
+# scivolo-aot, which refuses it.
+> set app / Compile / compile / scalacOptions += "-P:scalanative:mapSourceURI:/a->/b"
+> app/compile
+> session clear
+
 # A Java source of a Native project is refused.
 $ copy-file changes/Util.java core/native/src/main/java/core/Util.java
 -> core/compile
