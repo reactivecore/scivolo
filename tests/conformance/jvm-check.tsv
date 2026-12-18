@@ -101,9 +101,9 @@ jvm/iarraymaps	same
 jvm/implicitclassapply	same		
 jvm/implicitclauseargs	same		
 jvm/implicitctorusing	same		
+jvm/implicitfalsedeps	same
 jvm/implicitoverrides	same		
 jvm/importcycles	same		
-jvm/implicitfalsedeps	same
 jvm/importedaliases	same		
 jvm/importedimplicits	same		
 jvm/importedproxyterms	same		
