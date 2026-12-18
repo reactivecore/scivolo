@@ -24,7 +24,8 @@ known.
   handlers, as exceptions are a flag here and a handler moves with its instructions.
 - **Interface calls by slot:** each method called through an interface has a slot that no class which
   can receive the call uses for another one, so a call is three loads. A receiver type the first
-  translation did not see takes the search of debug builds.
+  translation did not see takes the search of debug builds. A receiver that is not of its static type,
+  e.g. an element of an array cast to another element type, is undefined, as in Scala Native.
 - **Constant modules:** a module without fields whose optimized constructor only returns is data of the
   executable, as in Scala Native.
 - **Null receivers still throw:** a lookup whose method is known keeps the null check, also where Scala

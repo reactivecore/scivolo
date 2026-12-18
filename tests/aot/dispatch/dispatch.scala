@@ -60,12 +60,15 @@ object dispatch {
 
     var total = 0
     val threads = Seq.fill(4)(new Thread(() => for (_ <- 1 to 1000) Stateless.synchronized { total += 1 }))
-    threads.foreach(_.start())
-    threads.foreach(_.join())
+    if (args.contains("single")) threads.foreach(_.run())
+    else {
+      threads.foreach(_.start())
+      threads.foreach(_.join())
+      val waiting = new Thread(() => Empty.synchronized { Empty.notifyAll() })
+      Empty.synchronized { waiting.start(); Empty.wait(5000) }
+      waiting.join()
+    }
     println(total)
-    val waiting = new Thread(() => Empty.synchronized { Empty.notifyAll() })
-    Empty.synchronized { waiting.start(); Empty.wait(5000) }
-    waiting.join()
 
     println("before")
     println(Loud.value + " " + Greeter.greet + " " + Loud.value)

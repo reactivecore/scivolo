@@ -323,6 +323,10 @@ fn optimized_programs_keep_their_meaning() {
 #[test]
 fn interface_calls_and_modules_keep_their_meaning() {
     check_in_every_mode("dispatch");
+    let options = ["--mode", "release-full", "--no-multithreading"];
+    let (dir, bin) = build_sources_with("dispatch", &options);
+    let expected = std::fs::read_to_string(dir.join("dispatch.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &["single"]), expected, "{options:?}");
 }
 
 #[test]

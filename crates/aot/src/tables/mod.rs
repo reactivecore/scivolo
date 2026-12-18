@@ -5,7 +5,7 @@ mod dispatch;
 mod rtti;
 
 use crate::R;
-use crate::classes::{ClassId, Classes, Kind};
+use crate::classes::{ClassId, Classes, Kind, OBJECT};
 use crate::codegen::{CLASS, Decls};
 use crate::reach::Reach;
 use cranelift_module::{DataDescription, Linkage, Module};
@@ -102,7 +102,7 @@ pub fn link_runtime(reach: &mut Reach) -> R<Vec<(i32, ClassId)>> {
     for (i, (name, _)) in vm::PRIMITIVES.iter().enumerate() {
         fixed.push((i as i32, reach.link_top(&format!("{RUNTIME}{name}"))?));
     }
-    fixed.push((vm::FIRST_ARRAY - 2, reach.link_top("java.lang.Object")?));
+    fixed.push((vm::FIRST_ARRAY - 2, reach.link_top(OBJECT)?));
     fixed.push((vm::FIRST_ARRAY - 1, reach.link_top(&format!("{RUNTIME}Array"))?));
     for (i, name) in vm::array_names().enumerate() {
         fixed.push((vm::FIRST_ARRAY + i as i32, reach.link_top(&format!("{RUNTIME}{name}"))?));

@@ -1,5 +1,5 @@
 //! What the program reaches: functions to compile, classes with instances, modules, and the
-//! methods called through vtables, itables and structural calls.
+//! methods called through vtables, itables, interface slots and structural calls.
 
 mod dispatch;
 mod libraries;
@@ -19,7 +19,7 @@ pub struct Reach<'w> {
     /// Functions reached and not compiled yet.
     pub queue: Vec<GlobalId>,
     funcs: FxHashSet<GlobalId>,
-    /// Classes with instances, whose vtables and itables must be filled.
+    /// Classes with instances, whose call tables must be filled.
     pub allocated: Vec<ClassId>,
     allocated_set: FxHashSet<ClassId>,
     /// Modules, in slot order.

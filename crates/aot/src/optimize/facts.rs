@@ -1,3 +1,5 @@
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+//   tools/src/main/scala/scala/scalanative/linker/Infos.scala
 //! What the code generator may rely on in a release build.
 
 use super::interface_slots::InterfaceSlots;
