@@ -44,7 +44,7 @@ pub fn constant_modules(
 
 /// Finds the modules among `modules` nobody can tell were constructed early: their optimized
 /// constructor is one block that allocates objects and arrays of at most `MAX_EARLY_ARRAY`
-/// elements and stores fields of these and of the module, e.g. `object Cache { val a = new Array[Int](9) }`.
+/// elements and stores fields of these and of the module, and names no missing class, e.g. `object Cache { val a = new Array[Int](9) }`.
 pub fn early_modules(
     optimizer: &mut Optimizer,
     services: &mut Services,
@@ -54,6 +54,9 @@ pub fn early_modules(
     for &cls in modules {
         let name = optimizer.closed.classes.get(cls).name;
         let constructor = services.world.member(name, "RE");
+        if optimizer.closed.incomplete.contains(&constructor) {
+            continue;
+        }
         let body = optimizer.body(services, constructor);
         if body.is_some_and(|body| only_fills(&services.world.pool, &body.insts, name)) {
             early.insert(name);
