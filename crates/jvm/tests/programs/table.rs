@@ -444,6 +444,16 @@ pub const PROGRAMS: &[Program] = &[
         "signatures of results of erased context functions take their parameters",
     ),
     program(
+        "erasedconstantscrutinees",
+        "Erasedconstantscrutinees",
+        "an inline match on erasedValue of a constant type uses its bound scrutinee",
+    ),
+    program(
+        "implicitfalsedeps",
+        "Implicitfalsedeps",
+        "aliases selected from parameters of implicits dealias through their refinements",
+    ),
+    program(
         "javafieldforwarders",
         "Javafieldforwarders",
         "objects extending jdk classes get no forwarders to their fields",

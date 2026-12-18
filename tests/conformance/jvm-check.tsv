@@ -70,6 +70,7 @@ jvm/dependentimplicitlambdas	same
 jvm/enumcaseoverload	same		
 jvm/enumcaseproxies	same		
 jvm/enumcompanionanon	same		
+jvm/erasedconstantscrutinees	differ	Erasedconstantscrutinees$.class	case 2: dotty keeps an unused val of a scrutinee folded to a constant
 jvm/erasedcontexts	same		
 jvm/etaqualifiers	same		
 jvm/explicitnulls	same		
@@ -101,6 +102,7 @@ jvm/iarraymaps	same
 jvm/implicitclassapply	same		
 jvm/implicitclauseargs	same		
 jvm/implicitctorusing	same		
+jvm/implicitfalsedeps	same
 jvm/implicitoverrides	same		
 jvm/importcycles	same		
 jvm/importedaliases	same		
