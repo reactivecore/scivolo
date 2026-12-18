@@ -9,8 +9,8 @@
 #include <sys/prctl.h>
 #endif
 
-// Stops the program with SIGABRT and without a core dump.
-static _Noreturn void stop(void) {
+// Stops the program with SIGABRT, on Linux without a core dump.
+_Noreturn void scivolo_aot_stop(void) {
 #ifdef __linux__
     prctl(PR_SET_DUMPABLE, 0);
 #endif
@@ -89,7 +89,7 @@ void *scivolo_aot_stackalloc(void **slot, void *blob, uint64_t count, uint64_t s
     if (__builtin_mul_overflow(count, size, &bytes) || bytes >= INT32_MAX - STACKALLOC_PAD) {
         fprintf(stderr, "scivolo-aot: a stackalloc of %llu values of %llu bytes is too large\n",
                 (unsigned long long)count, (unsigned long long)size);
-        stop();
+        scivolo_aot_stop();
     }
     int32_t length = (int32_t)bytes + 1 + STACKALLOC_PAD;
     char *array = scivolo_aot_alloc_array(blob, length, 1);
@@ -124,13 +124,13 @@ void *scivolo_aot_itable(const ItableEntry *table, int64_t len, uint64_t key) {
     if (method)
         return method;
     fprintf(stderr, "scivolo-aot: no method for interface call %llx\n", (unsigned long long)key);
-    stop();
+    scivolo_aot_stop();
 }
 
 // Reports code that names a class the classpath lacks, reached at run time, and stops.
 void scivolo_aot_missing(const char *what) {
     fprintf(stderr, "scivolo-aot: reached code that needs %s\n", what);
-    stop();
+    scivolo_aot_stop();
 }
 
 // `Array[Class]` of every class of the program.
