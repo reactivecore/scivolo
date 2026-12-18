@@ -3,6 +3,7 @@
 //! there and its C signatures that cannot pass.
 
 use crate::{build_with, output, run_bin, timeout};
+use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -52,7 +53,7 @@ fn exported_accessors_are_called_by_their_c_names() {
 
 /// An exception thrown out of an exported function C calls returns to the Scala code that called
 /// that C code, past the C code, with and without multithreading; on a thread C created it stops
-/// the program.
+/// the program without a core dump.
 #[test]
 fn exceptions_leave_c_code_that_exported_functions_return_to() {
     let sources = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/aot/exportthrow");
@@ -71,6 +72,7 @@ fn exceptions_leave_c_code_that_exported_functions_return_to() {
     let out = output(Command::new(dir.join("threads")).arg("thread"), "run", timeout());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(!out.status.success() && out.stdout.is_empty(), "{stderr}");
+    assert!(!out.status.core_dumped(), "a core dump of the heap's reserved memory: {stderr}");
     assert!(stderr.contains("Unhandled exception escaping native callback"), "{stderr}");
 }
 

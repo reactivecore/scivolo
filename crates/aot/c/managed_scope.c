@@ -3,10 +3,10 @@
 #include "state.h"
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 
 uintptr_t scalanative_enter_managed_automatic(void);
 void scalanative_leave_managed(uintptr_t scope);
+_Noreturn void scivolo_aot_stop(void);
 
 // The depth of a scope, which Scala Native keeps above its lowest bit.
 #define SCOPE_DEPTH(scope) ((scope) >> 1)
@@ -29,7 +29,7 @@ void scivolo_aot_leave_managed(uintptr_t scope) {
     if (thrown != 0 && SCOPE_DEPTH(scope) == 1 && !scivolo_aot_state.main_thread &&
         !scivolo_aot_state.scala_thread) {
         fprintf(stderr, "ScalaNative Fatal Error: Unhandled exception escaping native callback\n");
-        abort();
+        scivolo_aot_stop();
     }
     scivolo_aot_state.exception = 0;
     scalanative_leave_managed(scope);

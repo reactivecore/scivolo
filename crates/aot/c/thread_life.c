@@ -17,6 +17,7 @@ void scivolo_GC_switch_stack(void *low, void *high);
 void scivolo_aot_thread_stack(char **low, char **high);
 void scivolo_aot_stack_init(char *low, char *high);
 void scivolo_aot_stack_close(void);
+_Noreturn void scivolo_aot_stop(void);
 
 // `GC_MutatorThreadState_Managed` of ScalaNativeGC.h.
 #define MANAGED 0
@@ -73,7 +74,7 @@ static void on_thread_exit(void *entry) {
 void scivolo_aot_threads_init(void) {
     if (pthread_key_create(&exit_key, on_thread_exit) != 0 ||
         !scalanative_GC_add_root_provider(scan_rooted, 0) || scalanative_threads_init_begin(false) != 0)
-        abort();
+        scivolo_aot_stop();
 }
 
 // Sets up a thread at its first entry into compiled code: its stack bounds, limit and signal
@@ -84,7 +85,7 @@ void scivolo_aot_thread_enter(void) {
     scivolo_aot_stack_init(low, high);
     Rooted *entry = malloc(sizeof *entry);
     if (entry == 0)
-        abort();
+        scivolo_aot_stop();
     *entry = (Rooted){&scivolo_aot_state, scivolo_aot_state.signal_stack, 0, 0};
     pthread_mutex_lock(&rooted_lock);
     entry->next = rooted;

@@ -33,8 +33,14 @@ fn narrow(num: Num, v: u64) -> u64 {
     }
 }
 
+/// Prints `message` and stops the process with SIGABRT, on Linux without a core dump.
 fn abort(message: &str) -> ! {
     eprintln!("scivolo: {message}");
+    #[cfg(target_os = "linux")]
+    // SAFETY: `PR_SET_DUMPABLE` takes one integer argument and changes no memory.
+    unsafe {
+        libc::prctl(libc::PR_SET_DUMPABLE, 0);
+    }
     std::process::abort()
 }
 
