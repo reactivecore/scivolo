@@ -13,6 +13,8 @@ final case class Gen[T](v: T) extends AnyVal
 class Plain(val v: Long) extends AnyVal
 class Custom(val v: Long) extends AnyVal:
   override def toString: String = "custom"
+class Ordinary(val v: Long)
+class OrdinaryGeneric[T](val v: T)
 trait Universal extends Any
 final case class Uni(v: Long) extends AnyVal with Universal
 
@@ -131,3 +133,6 @@ object valueclasshashes:
     println(s"calls ${genNan == genNan} values ${a == b} ${a == a} mixed ${a == genNan} ${genNan == b}")
     println(s"units ${Gen(()) == Gen(())}")
     println(s"any ${Gen[Any](1) == Gen[Any](1L)} ${Gen[Any](nan) == Gen[Any](nan)}")
+    println(s"new ${new Plain(1L) == new Plain(1L)} ${new Plain(1L) == new Plain(2L)}")
+    println(s"ordinary ${new Ordinary(1L) == new Ordinary(1L)} ${new Ordinary(1L) != new Ordinary(1L)}")
+    println(s"ordinary generic ${new OrdinaryGeneric("a") == new OrdinaryGeneric("a")}")

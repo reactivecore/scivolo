@@ -44,3 +44,6 @@ false
 calls true values false true mixed false false
 units true
 any true false
+new true false
+ordinary false true
+ordinary generic false

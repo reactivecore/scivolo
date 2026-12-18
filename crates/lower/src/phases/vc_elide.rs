@@ -1,7 +1,7 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/transform/VCElideAllocations.scala
 //! dotty's `VCElideAllocations` on the trees `Erasure` types: `new C(u).value()` is `u`, and
-//! `new C(a) == new C(b)` is `a == b` unless `C` has an `equals` of its own.
+//! `new C(a) == new C(b)` is `a == b` unless `C` has an `equals` of its own, for a value class `C`.
 
 use super::adapt::erased_type;
 use super::casts::class_named;
@@ -18,8 +18,9 @@ pub fn elided(l: &mut Lower, t: TNodeId) -> TNodeId {
     let Tree::Apply { fun, args } = *l.tpd.tree(t) else { return t };
     let (&Tree::Select { qualifier, .. }, Some(m)) = (l.tpd.tree(fun), l.tpd.sym(fun)) else { return t };
     let Some((class, u)) = new_with_arg(l, qualifier) else { return t };
+    let Some(value) = l.u.underlying(class) else { return t };
     let args = l.tpd.items(args).to_vec();
-    if args.is_empty() && l.u.underlying(class) == Some(m) {
+    if args.is_empty() && value == m {
         return u;
     }
     let [other] = args[..] else { return t };
