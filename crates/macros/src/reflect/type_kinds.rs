@@ -59,7 +59,8 @@ impl Host {
     }
 
     /// Whether lambda type `t` is implicit and contextual, its number of parameters, their types
-    /// and its result type; the parameters' names.
+    /// and its result type; the parameters' names. A higher-kinded type parameter's bounds are
+    /// `>: Nothing <: [X] =>> H` (dotty's `HKTypeLambda.boundsFromParams`).
     pub fn lambda_parts(&mut self, t: TypeId) -> Answer {
         let (flags, params, result) = match *self.u.ty(t) {
             Type::Method { params, result, implicit, contextual, .. } => {
@@ -76,7 +77,11 @@ impl Host {
         };
         let n = self.u.params_of(params).len();
         let mut parts: Vec<i32> = flags.iter().map(|&f| f as i32).chain([n as i32]).collect();
-        parts.extend((0..n).map(|i| self.add_type(self.u.params_of(params)[i].1) as i32));
+        for i in 0..n {
+            let info = self.u.params_of(params)[i].1;
+            let info = self.u.bounds_from_params(info);
+            parts.push(self.add_type(info) as i32);
+        }
         parts.push(self.add_type(result) as i32);
         let names: Vec<&str> = self.u.params_of(params).iter().map(|&(n, _)| self.u.name(n)).collect();
         Ok((parts, Some(names.join("\0").encode_utf16().collect())))

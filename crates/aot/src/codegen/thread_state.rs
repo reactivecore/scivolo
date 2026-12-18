@@ -3,7 +3,7 @@
 
 use super::body::FnBuilder;
 use super::decls::extern_name;
-use super::{Decls, stubs};
+use super::{Decls, c_unwind, stubs};
 use crate::R;
 use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};
 use cranelift_frontend::FunctionBuilder;
@@ -67,7 +67,8 @@ pub enum Scope {
 /// Defines function `entry`, which C calls: it sets the pinned register to the calling thread's
 /// state, with the bounds of the stack that runs (also a new continuation's), calls `target` of
 /// the same signature with its arguments and restores the register for C. An exception `target`
-/// throws stays in the state, for the generated code that called C. With `Scope::Managed` the
+/// throws stays in the state, for the generated code that called C; when that code called C
+/// through a guarded call, the entry returns to it at once (`c_unwind`). With `Scope::Managed` the
 /// call is between `scivolo_aot_enter_managed` and `scivolo_aot_leave_managed`
 /// (`c/managed_scope.c`), as Scala Native's `Lower` guards an extern function.
 pub fn define_c_entry(
@@ -86,6 +87,10 @@ pub fn define_c_entry(
             decls.import(module, "scivolo_aot_leave_managed", &[ptr], None)?,
         )),
     };
+    let (enter_scala, leave_scala) = (
+        decls.import(module, c_unwind::ENTER_SCALA, &[], Some(ptr))?,
+        decls.import(module, c_unwind::LEAVE_SCALA, &[ptr], None)?,
+    );
     let sig = module.declarations().get_function_decl(entry).signature.clone();
     stubs::define_function(module, entry, sig, |b, module, args| {
         let of_c = b.ins().get_pinned_reg(ptr);
@@ -98,6 +103,9 @@ pub fn define_c_entry(
         let call = b.ins().call(current, &[]);
         let state = b.inst_results(call)[0];
         b.ins().set_pinned_reg(state);
+        let enter_scala = module.declare_func_in_func(enter_scala, b.func);
+        let call = b.ins().call(enter_scala, &[]);
+        let guard = b.inst_results(call)[0];
 
         let target = module.declare_func_in_func(target, b.func);
         let call = b.ins().call(target, args);
@@ -107,6 +115,8 @@ pub fn define_c_entry(
             let leave = module.declare_func_in_func(leave, b.func);
             b.ins().call(leave, &[scope]);
         }
+        let leave_scala = module.declare_func_in_func(leave_scala, b.func);
+        b.ins().call(leave_scala, &[guard]);
         b.ins().set_pinned_reg(of_c);
         b.ins().return_(&results);
         Ok(())

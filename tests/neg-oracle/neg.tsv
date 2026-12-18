@@ -237,7 +237,7 @@ erasedValue.scala	refused	the typer does not support reference to an erased defi
 erasedValueb.scala	refused	the typer does not support reference to an erased definition	typer	gap
 errorTypes.scala	passed			
 errpos.scala	passed			
-escapingRefs.scala	refused	the typer does not support local type escaping through a type variable	typer	gap
+escapingRefs.scala	passed			
 existentials.scala	passed			
 expeimental-flag.scala	passed			
 experimental-2.scala	refused	the typer does not support alias of a language import	typer	gap
@@ -639,7 +639,7 @@ i16464.scala	passed
 i1647.scala	passed			
 i1648.scala	passed			
 i1649.scala	passed			
-i1652.scala	errors elsewhere	i1652.scala:2 Type argument Array does not have the same kind as its bound		
+i1652.scala	errors elsewhere	i1652.scala:2 Type argument Array does not have the same kind as its bound 		
 i1653.scala	passed			
 i16601.scala	passed			
 i16601a.scala	passed			
@@ -982,7 +982,7 @@ i2732.scala	passed
 i2770.scala	passed			
 i2771.scala	passed			
 i2771a.scala	passed			
-i2771b.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+i2771b.scala	passed			
 i2771c.scala	passed			
 i2778.scala	refused	the typer does not support named argument without a parameter	typer	gap
 i280.scala	passed			
@@ -1037,7 +1037,7 @@ i3901.scala	refused	the typer does not support singleton type of an unstable ref
 i3930.scala	refused	the typer does not support overloaded reference with type arguments	typer	gap
 i3935.scala	passed			
 i3964.scala	passed			
-i3976.scala	errors elsewhere	i3976.scala:47 Found:    (Test3.Hoge.B : Test3.Hoge[[X] =>> [Y] =>> String])		
+i3976.scala	passed			
 i3989.scala	passed			
 i3989a.scala	passed			
 i3989b.scala	passed			

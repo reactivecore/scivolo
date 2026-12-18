@@ -70,11 +70,15 @@ trait ReflectDeclarations extends reflectModule { self: reflect.type =>
 
     private def first(syms: List[Symbol]): Symbol = syms.headOption.getOrElse(new SymbolImpl(-1).asInstanceOf[Symbol])
 
-    /** The declarations of `s` of kind `what` named `name`, of any name if it is empty. */
-    private def declared(s: Symbol, what: String, name: String): List[Symbol] = {
-      val n = ReflectOps.run("declared", Array(ReflectOps.id(s)), what + "\u0000" + name)
-      List.tabulate(n)(i => new SymbolImpl(QuoteHost.result(i)).asInstanceOf[Symbol])
-    }
+    /** The declarations of `s` of kind `what` named `name`, of any name if it is empty; none of
+     *  `Symbol.noSymbol`.
+     */
+    private def declared(s: Symbol, what: String, name: String): List[Symbol] =
+      if (ReflectOps.id(s) < 0) Nil
+      else {
+        val n = ReflectOps.run("declared", Array(ReflectOps.id(s)), what + "\u0000" + name)
+        List.tabulate(n)(i => new SymbolImpl(QuoteHost.result(i)).asInstanceOf[Symbol])
+      }
   }
 
   object Signature extends SignatureModule {

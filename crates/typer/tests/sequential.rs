@@ -972,6 +972,34 @@ fn each_annotation_keeps_its_string() {
 }
 
 #[test]
+fn each_annotation_keeps_all_its_strings() {
+    let Some(mut u) = universe() else { return };
+    let text = "class Two(a: String, b: String) extends scala.annotation.StaticAnnotation\n\
+                @Two(\"a\", \"b\") @Two(\"c\", b = \"d\") object Lb\n";
+    assert_eq!(type_unit(&mut u, &mut Units::default(), "Lb.scala", text), Ok(()));
+    let root = u.package("").expect("the empty package");
+    let lb = u.decl(root, "Lb").expect("a lookup")[0];
+    let two = u.decl(root, "Two").expect("a lookup")[0];
+    let string = |s: &str| Some(s.to_owned());
+    assert_eq!(u.annotation_args(lb, two), [vec![string("a"), string("b")], vec![string("c"), None]]);
+}
+
+#[test]
+fn named_annotation_arguments_take_the_positions_of_the_constructor_of_their_count() {
+    let Some(mut u) = universe() else { return };
+    let text = "import scala.scalanative.annotation.align\n\
+                @align(group = \"g\") class Lc { @align(8, group = \"h\") var x = 0 }\n";
+    assert_eq!(type_unit(&mut u, &mut Units::default(), "Lc.scala", text), Ok(()));
+    let root = u.package("").expect("the empty package");
+    let lc = u.decl(root, "Lc").expect("a lookup")[0];
+    let x = u.decl(lc, "x").expect("a lookup")[0];
+    let align = u.annotations(lc)[0];
+    let string = |s: &str| Some(s.to_owned());
+    assert_eq!(u.annotation_args(lc, align), [vec![string("g")]]);
+    assert_eq!(u.annotation_args(x, align), [vec![None, string("h")]]);
+}
+
+#[test]
 fn unit_objects_in_jdk_packages_are_values() {
     let Some(mut u) = universe() else { return };
     let text = "package java.io\nobject FilenameFilter { val self: Any = FilenameFilter }\n";

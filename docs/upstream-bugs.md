@@ -53,6 +53,9 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 85 | Scala Native | not reported |
 | 86 | Scala Native | not reported |
 | 87 | Scala Native | not reported |
+| 88 | dotty | not reported |
+| 89 | dotty | not reported |
+| 90 | dotty | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2344,3 +2347,91 @@ the release binaries, run from the repository root:
     - **Expected**: `42`, as our executables print; without the binding, a C file calling
       `scivolo_twice` links with Scala Native.
     - **Observed**: the link fails with an undefined `_scivolo_twice` (macOS arm64).
+88. **A class read from TASTy has `NoInits` whatever its parents' arguments** (dotty 3.9.0,
+    `compiler/src/dotty/tools/dotc/core/tasty/TreeUnpickler.scala:1119`, `readTemplate`).
+    - `readParents(withArgs = false)` reads each parent as an `InferredTypeTree`, so
+      `parentsKind` never sees a parent call with arguments and the flag comes from the body
+      alone; `Namer` counts the arguments. A class whose parent arguments run code is then
+      `isNoInitsRealClass` only against its TASTy, and the `InlineReducer` drops its
+      construction from `new P(..).x`. Our typer counts the arguments in both cases, as joint
+      compilation does; `Flags.show` gives dotty's flag from TASTy (case 3, #1059).
+    - **Reproduce**: with `L.scala` and `Main.scala` below:
+
+      ```scala
+      package lib
+      abstract class A0(n: Int)
+      case class P(x: Int) extends A0({ println("P parent"); 1 })
+      ```
+
+      ```scala
+      inline def get(inline p: lib.P): Int = p.x
+
+      @main def Main(): Unit =
+        println(get(lib.P(1)))
+        println(get(new lib.P(2)))
+        println("end")
+      ```
+
+      ```sh
+      scala-cli run --server=false -S 3.9.0 L.scala Main.scala
+      scala-cli compile --server=false -S 3.9.0 -d l L.scala
+      scala-cli run --server=false -S 3.9.0 --classpath l Main.scala
+      ```
+
+      Ours: `scivolo-jvm -d l2 L.scala`, `scivolo-jvm --cp l2 -d out Main.scala`, `java -cp
+      out:l2:ref/libs/scala-library-3.9.0.jar Main`.
+    - **Expected**: `P parent`, `1`, `P parent`, `2`, `end` in both runs, as the joint run and
+      ours print: compiling `L.scala` with `Main.scala` or reading it from TASTy does not change
+      what `Main` does.
+    - **Observed**: the run against the TASTy of `L.scala` prints `1`, `2`, `end`.
+89. **An array of a union of a value class with itself throws `ArrayStoreException`** (Scala
+    3.9.0, `TypeErasure.scala`, `Erasure.scala`).
+    - The class tag of `Lng | Lng` names `Lng`, so `Array.apply` makes an `Lng[]`, but the
+      elements are erased to the underlying `long` and boxed as `java.lang.Long`, which the array
+      does not take. dotty accepts the program and it fails at run time. Ours stores the boxed
+      `Lng` (case 3, #1026).
+    - **Reproduce**: the program below as `vcarray.scala`, `scala-cli run --server=false -S 3.9.0
+      vcarray.scala`; ours with `just jvm-run vcarray.scala vcarray`
+
+      ```scala
+      final case class Lng(v: Long) extends AnyVal
+
+      object vcarray:
+        def main(args: Array[String]): Unit =
+          val a = Array[Lng | Lng](Lng(1))
+          println(a.getClass.getSimpleName)
+          println(a(0))
+      ```
+
+    - **Expected**: `Lng[]`, `Lng(1)`, as ours prints.
+    - **Observed**: `java.lang.ArrayStoreException: java.lang.Long` in `ScalaRunTime.array_update`.
+90. **A match type over a local value is approximated by its bound also where its values are
+    taken** (dotty 3.9.0 `ApproximatingTypeMap.derivedMatchType` in `Types.scala`).
+    - When a block's type is avoided, a match type whose scrutinee mentions a local value becomes
+      the range `bound.bounds.lo .. bound.bounds.hi`, for a bound `B` the type `B`. A match type
+      is only known to be below its bound, so at a contravariant position, as a function's
+      parameter, dotty's `B` (here `List[Int] | String`) lets any `B` in. Ours avoids it by the
+      range `Nothing .. B`, so the parameter becomes `Nothing`; an inferred member type, and its
+      generic signature, differ there (case 3, #1039, `tests/jvm/matchavoid`,
+      `block_types_take_nothing_for_match_types_over_local_values`). The other approximating
+      maps keep dotty's range.
+    - **Reproduce**: `scala-cli run --server=false -S 3.9.0 bug.scala`
+
+      ```scala
+      trait T {
+        type X
+        def f: (X match { case Int => List[Int]; case _ => String }) => Unit
+      }
+      class I extends T { type X = Int; def f = (l: List[Int]) => println(l.head + 1) }
+
+      object Test {
+        def main(args: Array[String]): Unit = {
+          val g = { val y: T = new I; y.f }
+          g("s")
+        }
+      }
+      ```
+
+    - **Expected**: a type error at `g("s")` (`Required: Nothing`), as ours reports.
+    - **Observed**: compiles and throws `java.lang.ClassCastException: class java.lang.String
+      cannot be cast to class scala.collection.immutable.List`.

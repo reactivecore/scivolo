@@ -24,6 +24,7 @@ pub const ALONE: &[&str] = &[
     "matchresults",
     "objects",
     "privateobjects",
+    "reflectivemacro",
     "repeatedtrees",
     "singletonbounds",
     "superaccessors",
@@ -35,6 +36,8 @@ pub const ALONE: &[&str] = &[
     // capture sets).
     "casecaptures",
     "jdkonlymembers",
+    // Its mirrors depend on the JDK enum constants the unit refers to before them.
+    "javaenummirrors",
 ];
 
 /// The programs compiled as units and run from one JVM; each prints its `dir`/`dir`.check.
@@ -608,6 +611,16 @@ pub const PROGRAMS: &[Program] = &[
         "quotes heal a path dependent type of a lambda parameter by its given Type",
     ),
     program(
+        "reflectivemacro",
+        "reflectivemacro",
+        "a macro calls Class.getMethod and Method.invoke, failures caught by Try",
+    ),
+    program(
+        "quotesbound",
+        "quotesbound",
+        "quotes on a Quotes of a type parameter bounded by Quotes & Singleton",
+    ),
+    program(
         "viewargretyped",
         "viewargretyped",
         "views on the qualifier are searched with arguments typed anew",
@@ -803,6 +816,21 @@ pub const PROGRAMS: &[Program] = &[
         "the implicit scope of a member: its prefix's for its singleton type, not for its value",
     ),
     program(
+        "vcuniontags",
+        "vcuniontags",
+        "class tags of unions of value classes name the classes dotty's erasedLub joins them to",
+    ),
+    program(
+        "vcintersectionfields",
+        "vcintersectionfields",
+        "case classes compare fields of a value class intersected with a trait by their values",
+    ),
+    program(
+        "javaenummirrors",
+        "javaenummirrors",
+        "sum mirrors of JDK enums once the unit refers to a constant, children in that order",
+    ),
+    program(
         "andjointerasure",
         "andjointerasure",
         "abstract type members both parts of an intersection declare erase to their met upper bound",
@@ -831,6 +859,12 @@ pub const PROGRAMS: &[Program] = &[
     program("refinementvariances", "Test", "new higher-kinded members of refinements declare variances"),
     program("annotationtrees", "Test", "annotated types keep the arguments of their own annotation"),
     program("aliasavoid", "Test", "block types of aliases applied to a local value's type members"),
+    program(
+        "classbounds",
+        "Test",
+        "a block defining a class with members infers a generic method's type argument",
+    ),
+    program("localclassbounds", "Test", "blocks defining generic and F-bounded classes infer type arguments"),
     program("ownerprojections", "Test", "projections of aliases of their owner's classes are bounded"),
     program("refinementprojections", "Test", "projections select the members of refinement aliases"),
     program("dependentimplicitlambdas", "Test", "implicit methods with dependent results type lambda bodies"),
@@ -985,5 +1019,21 @@ pub const PROGRAMS: &[Program] = &[
         "refinedselfbounds",
         "Main",
         "a type member bounded by its class refined by that member, selected on a value of it",
+    ),
+    program(
+        "wildcardassigns",
+        "wildcardassigns",
+        "assignments to variables typed by calls on a wildcard receiver",
+    ),
+    program("placeholderdefaults", "placeholderdefaults", "default arguments `identity[Request[F]](_)`"),
+    program(
+        "matchavoid",
+        "Test",
+        "a block whose function type takes a match type over a local value takes Nothing (#1039)",
+    ),
+    program(
+        "summonfromfailing",
+        "Test",
+        "summonFrom takes its default case past a transparent given whose summonInline is not reduced (#1038)",
     ),
 ];

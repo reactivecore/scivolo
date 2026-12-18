@@ -31,7 +31,7 @@ impl Unpickler {
             u.annotate(s, c);
             if let Some(&arg) = args.first() {
                 let string = self.string_arg(arg)?;
-                u.annotate_string(s, c, string);
+                u.annotate_args(s, c, vec![string]);
                 if let Some(path) = self.path_arg(u, arg)? {
                     u.annotate_path(s, c, path);
                 }

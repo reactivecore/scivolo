@@ -450,3 +450,27 @@ fn type_check_errors_are_lists_cast_only_to_the_expected_type() {
         assert_eq!([none.len(), none[0].into(), none[3].into()], [7, 0xb2, 0xc0], "{none:x?}");
     });
 }
+
+/// The sum mirror of a JDK enum, whose children dotty orders by the constants the run referred to
+/// first, is refused in a unit after one that refers to a constant.
+#[test]
+fn a_jdk_enum_mirror_after_an_earlier_unit_is_refused() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let jars = typer::dump::library_jars(&root.join("ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "library jars missing: run `just fetch-libs`");
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    u.set_jdk(classfile::Jdk::default());
+    let mut compile = |source: &str| {
+        let sources = [SourceFile::new("t.scala", source)];
+        let generate = (Backend::Jvm, |_: &mut Lower, _, _| Ok(()));
+        lower::compile_units(&mut u, &sources, Config::from_options(&[]), None, generate).map(|_| ())
+    };
+    assert!(compile("object A:\n  val s = java.time.DayOfWeek.SUNDAY\n").is_ok());
+    let mirror = "object B:\n  val f = java.time.DayOfWeek.FRIDAY\n  \
+                  val m = summon[scala.deriving.Mirror.SumOf[java.time.DayOfWeek]]\n";
+    let refused = compile(mirror).err().map(|r| r.what);
+    assert!(refused.as_ref().is_some_and(|w| w.contains("Java enum after an earlier unit")), "{refused:?}");
+}

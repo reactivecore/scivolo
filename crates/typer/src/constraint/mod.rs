@@ -76,6 +76,9 @@ pub struct Constraint {
     defined_at: rustc_hash::FxHashMap<SymbolId, SymbolId>,
     /// The nesting of the scope each lifted value was made in.
     lifted: rustc_hash::FxHashMap<SymbolId, u32>,
+    /// The type each local class declaring members stands for outside its block (dotty's
+    /// `classBound`).
+    class_bounds: rustc_hash::FxHashMap<SymbolId, TypeId>,
 }
 
 /// How many satisfiability checks may be in progress at once; deeper ones fail.

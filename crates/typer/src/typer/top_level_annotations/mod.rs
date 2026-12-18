@@ -174,6 +174,6 @@ fn prepend_annotation(t: &mut Typer, s: SymbolId, class: &str, text: &str, span:
     t.syms.annotations.entry(s).or_default().insert(0, annot);
     if class == EXPERIMENTAL && t.u.symbol(s).tree.is_none() {
         t.u.annotate(s, cls);
-        t.u.annotate_string(s, cls, Some(text.to_owned()));
+        t.u.annotate_args(s, cls, vec![Some(text.to_owned())]);
     }
 }

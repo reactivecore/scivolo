@@ -22,6 +22,7 @@ impl<S: SyntheticMembers> Units<S> {
         let outer = u.modes.match_type_rules;
         let typed = self.type_one_unit(u, ast, (names, fresh), (root, cfg), macros);
         u.modes.match_type_rules = outer;
+        u.note_typed_unit();
         typed
     }
 

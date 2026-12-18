@@ -1,0 +1,26 @@
+settings List()
+name twice 1
+42
+8
+java.lang.IllegalArgumentException
+java.lang.IllegalArgumentException
+java.lang.NullPointerException
+java.lang.IllegalArgumentException
+1 2.0
+a!
+java.lang.IllegalArgumentException
+null
+java.lang.reflect.InvocationTargetException java.lang.IllegalStateException
+97
+pong
+java.lang.NoSuchMethodException
+Target.twice(java.lang.String)
+Target.twice(java.lang.Integer)
+executable true
+public int Target.twice(int)
+public final int Target.fixed()
+public default java.lang.String Greeting.hello()
+public abstract java.lang.String Greeting.name()
+public static java.lang.String Util.ping()
+java.lang.NoSuchMethodException
+java.lang.NoSuchMethodException

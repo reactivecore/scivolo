@@ -1,7 +1,6 @@
-//! Operations: arithmetic, comparisons, conversions and calls; objects are in `objects`.
+//! Operations: arithmetic, comparisons and conversions; calls are in `calls`, objects in `objects`.
 
 use super::body::FnBuilder;
-use super::stops::unsupported_feature;
 use crate::R;
 use cranelift_codegen::ir::condcodes::{FloatCC, IntCC};
 use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};
@@ -15,9 +14,18 @@ impl FnBuilder<'_, '_> {
             Op::Call { ptr, args, .. } if self.with_overflow(id, *ptr, args)? => return Ok(None),
             Op::Call { ty, ptr, args } => match self.special_call(*ptr, args)? {
                 Some(v) => v,
-                None => return self.call(*ty, *ptr, args),
+                None => return self.call(id, *ty, *ptr, args),
             },
             Op::Extract { aggr, indexes } => self.extract(*aggr, indexes)?,
+            Op::Insert { aggr, value, indexes } => {
+                self.insert(id, *aggr, *value, indexes)?;
+                return Ok(None);
+            }
+            Op::Copy(v) if self.holds_aggregate(*v) => {
+                let parts = self.parts(*v)?;
+                self.pairs.insert(id, parts);
+                return Ok(None);
+            }
             Op::Bin { bin, l, r, .. } => {
                 let nonzero = match *self.reach.world.pool.val(*r) {
                     Val::Int(x) => x != 0,
@@ -42,57 +50,6 @@ impl FnBuilder<'_, '_> {
             Op::Copy(v) => self.val(*v)?,
             op => return self.memory_op(id, op),
         }))
-    }
-
-    fn call(&mut self, ty: nir::TypeId, ptr: nir::ValId, args: &[nir::ValId]) -> R<Option<Value>> {
-        if self.reach.world.pool.is_variadic(ty) {
-            let Val::Global(g, _) = *self.reach.world.pool.val(ptr) else {
-                return Err("a variadic call through a pointer".into());
-            };
-            return self.variadic_call(g, ty, args);
-        }
-        let pool = &self.reach.world.pool;
-        let callee = match pool.val(ptr) {
-            Val::Global(g, _) => pool.mangle(*g),
-            v => format!("{v:?}"),
-        };
-        let sig = self.decls.signature(pool, ty).map_err(|e| format!("{e} (call of {callee})"))?;
-        if args.len() != sig.params.len() {
-            return Err("call arity".into());
-        }
-        let nir::Type::Function(params, _) = self.reach.world.pool.ty(ty).clone() else {
-            return Err("a call of a non-function type".into());
-        };
-        let mut values = Vec::with_capacity(args.len());
-        for (&a, &p) in args.iter().zip(&params) {
-            values.push(self.arg_of(a, p)?);
-        }
-        let (callee, local) = match *self.reach.world.pool.val(ptr) {
-            Val::Global(g, _) => (Some(g), None),
-            Val::Local(l, _) => (None, self.methods.get(&l.0).copied()),
-            _ => (None, None),
-        };
-        let direct = match callee.map(|g| (g, unsupported_feature(&self.reach.world.pool, g))) {
-            Some((_, Some((stub, feature)))) => {
-                Some(self.decls.unsupported(self.module, stub, sig.clone(), feature)?)
-            }
-            Some((g, None)) => Some(self.decls.func(self.module, self.reach, g)?),
-            None => local,
-        };
-        if let Some(f) = direct {
-            self.callee_args(f, callee, &params, &mut values)?;
-            let fref = self.module.declare_func_in_func(f, self.b.func);
-            let blocking = callee.is_some_and(|g| self.is_blocking_call(g));
-            let result = self.direct_call(fref, &values, blocking)?;
-            if let Some(g) = callee {
-                self.reload_after(g)?;
-            }
-            return Ok(result);
-        }
-        let callee = self.val(ptr)?;
-        let sigref = self.b.import_signature(sig);
-        let call = self.b.ins().call_indirect(sigref, callee, &values);
-        Ok(self.b.inst_results(call).first().copied())
     }
 
     /// `l bin r`; `nonzero` when `r` is a constant other than zero.

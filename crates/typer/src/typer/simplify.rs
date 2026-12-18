@@ -8,9 +8,10 @@ use super::type_ops::TypeOps;
 use tasty::{Type, TypeId};
 
 impl TypeOps<'_> {
-    /// Simplifies `t`: drops `@uncheckedVariance` annotations, makes its unions and intersections
-    /// the lubs and glbs of their parts, dealiases type projections on classes, an applied one
-    /// beta-reduced, as `C[Int]#F[String]`, and replaces a class type parameter selected on a
+    /// Simplifies `t` outside its method and by-name types: drops `@uncheckedVariance`
+    /// annotations, makes its unions and intersections the lubs and glbs of their parts, dealiases
+    /// type projections on classes, an applied one beta-reduced, as `C[Int]#F[String]`, and
+    /// replaces a class type parameter selected on a
     /// prefix that simplifies by the argument the new prefix gives it (dotty's `TypeOps.simplify`
     /// of a term's type, `derivedSelect`).
     pub fn simplified(&mut self, t: TypeId) -> TypeId {
@@ -69,7 +70,11 @@ fn simplify(u: &mut tasty::Universe, t: TypeId, keep: bool) -> TypeId {
                 let (a, b) = (simplify(u, a, keep), simplify(u, b, keep));
                 Some(u.glb(a, b))
             }
-            Type::Super(..) | Type::Skolem(..) => Some(part),
+            Type::Super(..)
+            | Type::Skolem(..)
+            | Type::ByName(_)
+            | Type::Method { .. }
+            | Type::Poly { .. } => Some(part),
             Type::Sym(Some(p), s) if u.symbol(s).kind == tasty::Kind::Type && is_class_type(u, p) => {
                 let alias = u.referenced_alias(part)?;
                 (!selects_term_of_class_type(u, alias)).then(|| u.dealias(alias))

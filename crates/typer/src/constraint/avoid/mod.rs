@@ -19,14 +19,15 @@ impl Constraint {
     }
 
     /// `t` at variance `v` without the local symbols defined since `at`: where covariant, a
-    /// local class without members of its own replaced by its parents, a local value or method by
-    /// its type, a class member of a local value selected on the value's type, a variable nested
-    /// more deeply than `at` whose bounds refer to one by a new variable above it made `at` (dotty's
-    /// `legalVar`); where contravariant, such a variable by one below it, a local value or method by
+    /// local class replaced by its parents, or by its `class_bound` if it declares members, a
+    /// local value or method by its type, a class member of a local value selected on the value's
+    /// type, a variable nested more deeply than `at` whose bounds refer to one by a new variable
+    /// above it made `at` (dotty's `legalVar`); where contravariant, such a variable by one below it, a local value or method by
     /// the singleton type it has, avoided, else by `Nothing`; a type member of a local value by its alias, or by its bound where not
     /// invariant, an application of one by its alias, or by its upper bound applied where
     /// covariant; an invariant argument by the wildcard of its avoided bounds where covariant; a
-    /// flexible type `T?` by `T` avoided, flexible; a type member of a variable, also applied, by the
+    /// flexible type `T?` by `T` avoided, flexible; where covariant, the type of a value refinement
+    /// (`{ def b: B }`) avoided; a type member of a variable, also applied, by the
     /// member of the variable avoided at a nonnegative variance (dotty's prefix of `mapOver`).
     /// The arguments of an applied abstract or match type member of a path (`p.M[?X]`), and an
     /// applied variable with its variable arguments (`?CC[?A]`), at variance 0; those of an
@@ -91,6 +92,15 @@ impl Constraint {
             }
             Type::Applied(tycon, args)
                 if v > 0
+                    && let Some(bound) = self.local_class_bound(u, tycon) =>
+            {
+                let args = u.types_of(args).to_vec();
+                let applied = u.intern_applied(bound, &args);
+                let reduced = u.beta_reduced(applied);
+                if reduced == applied { None } else { self.avoided(u, reduced, at, v) }
+            }
+            Type::Applied(tycon, args)
+                if v > 0
                     && self.refers_to_local(u, tycon, at, LOCAL_REF_DEPTH)
                     && let args = u.types_of(args).to_vec()
                     && let Some(upper) = u.expand_upper(tycon, &args) =>
@@ -136,9 +146,12 @@ impl Constraint {
                 }
             }
             Type::Sym(_, s) if v > 0 => match u.symbol(s).kind {
-                Kind::Class if u.in_method_or_value(s) && !declares_members(u, s) => {
-                    let parents = u.parents(s).into_iter().fold(ANY, |acc, p| meet(u, acc, p));
-                    self.avoided(u, parents, at, v)
+                Kind::Class if u.in_method_or_value(s) => {
+                    let bound = match declares_members(u, s) || !u.type_params(s).is_empty() {
+                        true => *self.class_bounds.get(&s)?,
+                        false => u.parents(s).into_iter().fold(ANY, |acc, p| meet(u, acc, p)),
+                    };
+                    self.avoided(u, bound, at, v)
                 }
                 Kind::Val | Kind::Param | Kind::Def => self.widened(u, t, at, v),
                 _ => None,
@@ -164,6 +177,14 @@ impl Constraint {
                         let (lo, hi) = (self.avoided(u, lo, at, -1)?, self.avoided(u, hi, at, 1)?);
                         u.intern_type(Type::Bounds(lo, hi))
                     }
+                    Type::ByName(r) if v > 0 => {
+                        let r = self.avoided(u, r, at, v)?;
+                        u.intern_type(Type::ByName(r))
+                    }
+                    Type::Alias(_) | Type::Bounds(..) | Type::Method { .. } | Type::Poly { .. } => {
+                        return None;
+                    }
+                    _ if v > 0 => self.avoided(u, info, at, v)?,
                     _ => return None,
                 };
                 Some(u.intern_type(Type::Refined(parent, name, info)))

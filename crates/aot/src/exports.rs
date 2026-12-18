@@ -9,17 +9,13 @@ use crate::reach::Reach;
 use nir::{Attr, Defn, DefnKind, GlobalId, Inst, Op, Pool, Val};
 
 /// The C names of the exported functions of Scala Native's runtime that the C runtime of
-/// `scivolo-aot` replaces: those of its exceptions, stack overflows, continuations and exhausted
-/// heap.
-const REPLACED: [&str; 7] = [
+/// `scivolo-aot` replaces: those of its exceptions, stack overflows and continuations.
+const REPLACED: [&str; 5] = [
     "scalanative_Throwable_showStackTrace",
     "scalanative_Throwable_exceptionWrapper",
     "scalanative_Throwable_onCatchHandler",
     "scalanative_throwStackOverflowError",
     "scalanative_continuation_exception_to_failure",
-    // Temporary until #1055 (OutOfMemoryError from an allocation): an exhausted heap ends the program.
-    "scalanative_createOutOfMemoryError",
-    "scalanative_throwOutOfMemoryErrorFallback",
 ];
 
 /// Determines the C name function `defn` is defined under, as Scala Native's

@@ -20,10 +20,10 @@ fn beside(output: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(path)
 }
 
-/// The C compiler, keeping frame pointers for the stack walk of `c/trace.c`.
+/// The C compiler, optimizing and keeping frame pointers for the stack walk of `c/trace.c`.
 fn cc() -> Command {
     let mut cmd = Command::new(std::env::var("CC").unwrap_or_else(|_| "cc".into()));
-    cmd.arg("-fno-omit-frame-pointer");
+    cmd.args(["-O2", "-fno-omit-frame-pointer"]);
     cmd
 }
 
@@ -96,7 +96,7 @@ pub fn executable(program: &Compiled, options: &[String], stub: &str, output: &P
     let mut cmd = cc();
     let multithreading = program.header.has_lock_word();
     cmd.args(program.header.c_options()).arg("-o").arg(output).arg(&obj).arg(&shim_obj);
-    let runtime = [stub, "rt.c", "natives.c", "stack.c", "trace.c", "resources.c"];
+    let runtime = [stub, "rt.c", "natives.c", "stack.c", "trace.c", "resources.c", "c_unwind.c"];
     let threads = ["threads.c", "thread_life.c", "managed_scope.c", "module_wait.c"]
         .into_iter()
         .filter(|_| multithreading);

@@ -132,6 +132,13 @@ pub fn decompose_super(name: &str) -> Option<(&str, &str)> {
     }
 }
 
+/// Determines whether `name`, expanded as `p$C$$x` or not, is a super accessor's: `super$m` or
+/// `m$super$Q` (dotty's `isSuperAccessor`).
+pub fn is_super_accessor(name: &str) -> bool {
+    let unexpanded = name.rsplit_once(EXPAND_SEPARATOR).map_or(name, |(_, x)| x);
+    decompose_super(unexpanded).is_some()
+}
+
 /// Builds the name of the protected accessor of `name` (dotty's `ProtectedAccessorName`).
 pub fn protected_accessor(name: &str) -> String {
     format!("protected${name}")
@@ -258,6 +265,14 @@ pub fn lambda_class(top: &str, n: u32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn super_accessor_names_plain_mixed_and_expanded() {
+        for name in ["super$m", "m$super$Q", "p$T$$super$m", "p$T$$m$super$Q"] {
+            assert!(is_super_accessor(name), "{name}");
+        }
+        assert!(!is_super_accessor("m"));
+    }
 
     #[test]
     fn names_are_spelled_as_dotty_spells_them() {

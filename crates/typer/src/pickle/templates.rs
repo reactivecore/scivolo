@@ -43,7 +43,11 @@ impl TreePickler<'_> {
             false => self.u.symbol(sym).owner,
         };
         let accessors = match class.filter(|_| self.file.is_some()) {
-            Some(class) => self.super_accessors(class, &stats)?,
+            Some(class) => {
+                let accessors = self.super_accessors(class, &stats)?;
+                self.u.set_super_accessors(class, accessors.clone());
+                accessors
+            }
             None => Vec::new(),
         };
         self.with_length(TEMPLATE, &mut |p| {

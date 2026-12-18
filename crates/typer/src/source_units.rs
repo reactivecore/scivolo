@@ -47,6 +47,7 @@ impl<S: SyntheticMembers> Units<S> {
         let outer = u.modes.match_type_rules;
         let typed = self.type_source_units(u, ast, (names, fresh), units, macros);
         u.modes.match_type_rules = outer;
+        u.note_typed_unit();
         typed
     }
 

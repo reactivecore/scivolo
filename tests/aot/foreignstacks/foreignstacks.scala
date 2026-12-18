@@ -20,7 +20,7 @@ object foreignstacks {
     first.start()
     first.join()
 
-    val attr = stackalloc[pthread_attr_t]()
+    val attr = stackalloc[Byte](pthread_attr_t_size).asInstanceOf[Ptr[pthread_attr_t]]
     pthread_attr_init(attr)
     pthread_attr_setstacksize(attr, (64L * 1024 * 1024).toCSize)
     val id = stackalloc[pthread_t]()

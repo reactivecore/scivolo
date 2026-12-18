@@ -48,6 +48,7 @@ jvm/catchbinds	same
 jvm/catchnestedbinds	scalac failed		upstream bug 59 (case 3)
 jvm/charalternatives	same		
 jvm/classbodylambdas	same		
+jvm/classbounds	same
 jvm/classes	same		
 jvm/classtagaliases	same		
 jvm/closurehkvars	same		
@@ -120,6 +121,7 @@ jvm/innerextensions	same
 jvm/inscopeextensionfallback	same		
 jvm/invariantintersection	same		
 jvm/javaannotations	same		
+jvm/javaenummirrors	same
 jvm/javaenums	same		
 jvm/javafieldforwarders	same		
 jvm/javagenericsams	same		
@@ -167,7 +169,8 @@ jvm/liftedanonouter	same
 jvm/liftedcaptures	same		
 jvm/liftedeta	same		
 jvm/linkage	scalac failed		several programs
-jvm/localclassnames	same		
+jvm/localclassbounds	same
+jvm/localclassnames	same
 jvm/localctors	same		
 jvm/localmatchtypes	differ	Test$.class	#1032
 jvm/localobjectlambda	same		
@@ -176,8 +179,9 @@ jvm/localobjectmethods	same
 jvm/longforcomprehensions	same		
 jvm/loops	same		
 jvm/manylambdas	differ	Manylambdas$.class	#1032
-jvm/mappedviews	same		
-jvm/matches	same		
+jvm/mappedviews	same
+jvm/matchavoid	same
+jvm/matches	same
 jvm/matchresultclass	same		
 jvm/matchresults	same		
 jvm/maxinlines	same		
@@ -228,13 +232,15 @@ jvm/pathstreams	scalac failed		compiles against its lib
 jvm/patterntraits	scalac failed		compiles against its lib
 jvm/patterntypecases	same		
 jvm/pkginit	same		
+jvm/placeholderdefaults	same		
 jvm/polyusingoverloads	same		
 jvm/prefixaliases	same		
 jvm/privatecaseapply	same		
 jvm/privateobjects	same		
 jvm/privateopaques	same		
 jvm/privatestatics	same		
-jvm/quotepathtags	same		
+jvm/quotepathtags	same
+jvm/quotesbound	same
 jvm/recompiledprefix	scalac failed		compiles against its lib
 jvm/recompiledselfprefix	scalac failed		compiles against its lib
 jvm/refinedargs	same		
@@ -245,7 +251,8 @@ jvm/refinedselfbounds	same
 jvm/refinedselves	same		
 jvm/refinedunrelated	differ	Test$.class	#954
 jvm/refinementprojections	same		
-jvm/refinementvariances	same		
+jvm/refinementvariances	same
+jvm/reflectivemacro	same
 jvm/refused	ours failed		a refusal test
 jvm/relaxedselectables	same		
 jvm/reorderedcases	differ	reorderedcases$.class	the inlined locals `tail` and `Tuple_this` are typed `Product`, in dotty `EmptyTuple$`
@@ -291,7 +298,8 @@ jvm/structuralvarargs	same
 jvm/subset	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/summonallmap	same		
 jvm/summonedinlines	scalac failed		compiles against its lib
-jvm/superaccessors	same		
+jvm/summonfromfailing	same
+jvm/superaccessors	same
 jvm/superargclasses	same		
 jvm/superarglocaldefs	same		
 jvm/synthintersections	differ	synthintersections$.class	#1060
@@ -336,6 +344,8 @@ jvm/valueclassctors	same
 jvm/valueclasshashes	differ	Event$Never.class OnlyUnit.class UnionOnly$.class UnionOnly.class	a unit value popped and read again; the generic signature of `Lng | Dbl`, `Object` for `Serializable`
 jvm/valueclasstry	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/valuevars	differ	valuevars/Contexts$Fresh$.class	#954
+jvm/vcintersectionfields	same
+jvm/vcuniontags	same
 jvm/viewargconstraints	same		
 jvm/viewargretyped	scalac failed		dotty rejects it, upstream bug (case 3)
 jvm/viewdivergence	same		
@@ -345,6 +355,7 @@ jvm/viewscopeonce	scalac failed		compiles against its lib
 jvm/viewtupledargs	same		
 jvm/widejumps	same		
 jvm/wildcardaliases	same		
+jvm/wildcardassigns	same		
 jvm/wildcardcopies	same		
 jvm/wildcardextensions	same		
 jvm/wildcardmembers	same		
@@ -694,6 +705,7 @@ programs/stopped	same
 programs/strings	same		
 programs/structural	same		
 programs/structuralopaques	same		
+programs/structvalue	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/subcases	same		
 programs/subpatterns	same		
 programs/superargs	same		

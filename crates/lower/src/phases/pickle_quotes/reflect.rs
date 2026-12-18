@@ -52,14 +52,16 @@ impl Reflect {
     }
 }
 
-/// `qual.name`, of the member `name` of the class of `qual`'s type.
+/// `qual.name`, of the term member `name` of the first base class of `qual`'s type that has one,
+/// as `quotes.reflect` of a `quotes: C` with `C <: Quotes & Singleton`.
 pub fn member(l: &mut Lower, qual: TNodeId, name: &str) -> TNodeId {
     let tpe = l.u.widen(l.tpd.tpe(qual));
-    let class = l.u.class_symbol(tpe).unwrap_or_else(|| panic!("a class with {name}"));
-    let members = l.u.member(class, name);
-    let Some(&m) = members.iter().find(|&&m| l.u.symbol(m).kind.is_term()) else {
-        panic!("{name} in {}", l.u.full_name(class))
-    };
+    let classes = l.u.base_classes(tpe);
+    let found = classes.into_iter().find_map(|c| {
+        let members = l.u.member(c, name);
+        members.into_iter().find(|&m| l.u.symbol(m).kind.is_term())
+    });
+    let Some(m) = found else { panic!("{name} in {}", l.u.show_user(tpe)) };
     let select = l.select(qual, m, Span::NONE);
     l.positioned(select)
 }

@@ -29,7 +29,7 @@ pub struct FnBuilder<'a, 'w> {
     pub unwind: Next,
     /// Locals holding a `@resolvedAtLinktime` method, whose calls are its value.
     pub linktime_methods: HashMap<u64, nir::GlobalId>,
-    /// The parts of locals holding a pair of values.
+    /// The fields of locals holding an aggregate value.
     pub pairs: HashMap<u64, Vec<Value>>,
     /// The shared block of each runtime throw without a handler.
     pub fail_blocks: HashMap<&'static str, Block>,
@@ -95,8 +95,9 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
                 }
             } else {
                 for p in params {
-                    let t = self.ty(p.ty)?;
-                    self.b.append_block_param(block, t);
+                    for param in self.decls.abi_params(&self.reach.world.pool, p.ty)? {
+                        self.b.append_block_param(block, param.value_type);
+                    }
                 }
             }
             self.blocks.insert(l.0, block);
@@ -118,7 +119,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
                 self.b.switch_to_block(block);
                 self.begun.insert(l.0);
                 let values = self.b.block_params(block).to_vec();
-                self.vals.extend(params.iter().map(|p| p.id.0).zip(values));
+                self.bind_params(params, &values);
                 if std::mem::take(&mut check) {
                     let first =
                         body.positions.get(n + 1).map_or(SourceLoc::default(), |p| SourceLoc::new(p.0));
@@ -169,7 +170,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
             Inst::Ret(v) => {
                 let ret = self.b.func.signature.returns.first().map(|r| r.value_type);
                 let args = match (ret, self.ret_ty) {
-                    (Some(_), Some(ty)) => vec![self.arg_of(*v, ty)?],
+                    (Some(_), Some(ty)) => self.flat_arg(*v, ty)?,
                     (Some(t), None) => vec![self.arg(*v, t)?],
                     (None, _) => vec![],
                 };

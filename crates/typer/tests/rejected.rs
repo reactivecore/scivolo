@@ -170,6 +170,26 @@ fn type_arguments_of_another_kind() {
     );
 }
 
+/// A type argument whose parameters or result have other kinds than its bound's is an error, also
+/// an abstract type, a type parameter or a class (dotty's `hasSameKindAs`).
+#[test]
+fn type_arguments_of_another_nested_kind() {
+    const BOUND: &str = "does not have the same kind as its bound";
+    let h = "class H[F[G[_]]]\n";
+    check(
+        &[
+            (&format!("{h}trait T {{ type A[X] }}\ndef f(t: T) = new H[t.A]\n"), BOUND),
+            (&format!("{h}def f[A[_]] = new H[A]\n"), BOUND),
+            (&format!("{h}class Foo[A]\nval a = new H[Foo]\n"), BOUND),
+            ("class E[F[_]]\nval a = new E[[X] =>> [Y] =>> String]\n", BOUND),
+        ],
+        &[&format!(
+            "{h}class Bar[A[_]]\ntrait T {{ type A[X[_]] }}\ndef f(t: T) = new H[t.A]\n\
+             def g[A[X[_]]] = new H[A]\nval a = new H[Bar]\nval b = new H[[X[_]] =>> X[Int]]\n"
+        )],
+    );
+}
+
 /// A type application of another number of arguments than the method or type has parameters is
 /// E023, of a type without parameters E053, of a method without parameters an error without code.
 #[test]
@@ -2340,7 +2360,13 @@ fn applied_members_of_one_name_through_related_classes_differ() {
     let alias = format!("{base}  type T[X] = String\nobject O:\n  def f(x: B#T[Int]): A#T[Int] = x\n");
     let bounded = format!("{base}  type T[X] <: String\nobject O:\n  def f(x: B#T[Int]): A#T[Int] = x\n");
     let path = format!("{base}  type T[X] <: String\nobject O:\n  def f(b: B)(x: b.T[Int]): String = x\n");
-    check(&[(&alias, PLAIN_MISMATCH), (&bounded, PLAIN_MISMATCH)], &[&path]);
+    check(&[(&alias, "Found:    (x : String)"), (&bounded, PLAIN_MISMATCH)], &[&path]);
+}
+
+#[test]
+fn projections_of_parameterized_aliases_referring_to_abstract_members_are_typed() {
+    let text = "class C:\n  type E\n  type P[X] = Map[X, E]\nobject O:\n  def k(c: C#P[Int]): Int = c.size\n";
+    check(&[], &[text]);
 }
 
 #[test]
@@ -6448,5 +6474,74 @@ fn inline_matches_on_opaque_types_with_type_variables_do_not_reduce() {
             (&call("NamedTuple.NamedTuple[ns, vs]", "(a: Int, b: String)"), no_case),
         ],
         &[&call("IArray[Int]", "IArray[Int]"), &call("Op[t]", "Op[Int]")],
+    );
+}
+
+/// A block whose function type takes a match type over a local value takes `Nothing` (#1039; dotty
+/// takes the bound `List[Int] | String`, upstream bug 90), so a call with a `String` is a mismatch.
+#[test]
+fn block_types_take_nothing_for_match_types_over_local_values() {
+    let program = |call: &str| {
+        format!(
+            "trait T {{\n  type X\n  def f: (X match {{ case Int => List[Int]; case _ => String }}) => Unit\n}}\n\
+             class I extends T {{ type X = Int; def f = (l: List[Int]) => println(l.head + 1) }}\n\
+             object Test {{\n  def main(args: Array[String]): Unit = {{\n    \
+             val g = {{ val y: T = new I; y.f }}\n    {call}\n  }}\n}}\n"
+        )
+    };
+    check(&[(&program("g(\"s\")"), "Required: Nothing")], &[&program("val h: Nothing => Unit = g")]);
+}
+
+/// The inferred type of a call whose result type takes a match type over an unstable argument
+/// takes the bound, as dotty's, and the call does not conform to it (scala-cli 3.9.0: E007
+/// `Required: List[Int] | String => Unit`); only the avoidance of a block takes `Nothing` (#1039).
+#[test]
+fn skolem_results_take_the_bound_for_match_types_over_unstable_arguments() {
+    let program = |result: &str| {
+        format!(
+            "trait T {{\n  type X\n  def f: (X match {{ case Int => List[Int]; case _ => String }}) => Unit\n}}\n\
+             object Test {{\n  \
+             def mk(y: T): (y.X match {{ case Int => List[Int]; case _ => String }}) => Unit = y.f\n  \
+             def t: T = ???\n  def g{result} = mk(t)\n}}\n"
+        )
+    };
+    check(&[(&program(""), "Required: List[Int] | String => Unit")], &[&program(": Nothing => Unit")]);
+}
+
+/// A transparent inline given whose inline match calls `summonInline` in a case fails to reduce
+/// for a type no case matches, an error (#1038; scala-cli 3.9.0: `cannot reduce inline match`),
+/// and `summonFrom` takes its default case past it.
+#[test]
+fn unreduced_inline_matches_calling_summon_inline_are_errors() {
+    let program = |call: &str| {
+        format!(
+            "import scala.compiletime.*\nclass Show[T](val s: String)\nobject Show {{\n  \
+             transparent inline given derived[T]: Show[T] = inline erasedValue[T] match {{\n    \
+             case _: Option[t] => Show[T](\"opt \" + summonInline[Show[t]].s)\n  }}\n}}\n\
+             inline def sg[T]: String = summonFrom {{ case s: Show[T] => s.s; case _ => \"none\" }}\n\
+             def g = {call}\n"
+        )
+    };
+    check(&[(&program("Show.derived[String].s"), "cannot reduce inline match")], &[&program("sg[String]")]);
+}
+
+#[test]
+fn inferred_class_bounds_whose_this_is_outside_a_bound() {
+    let id = "def id[T](t: T): T = t\n";
+    check(
+        &[(
+            &format!(
+                "import scala.language.reflectiveCalls\ntrait K[N <: {{ def foo: Int }}]\n{id}\
+                 val m = id {{ class M extends K[M] {{ def foo = 1 }}; new M }}\n"
+            ),
+            "Type argument this does not conform to upper bound Object{def foo: Int}",
+        )],
+        &[
+            &format!(
+                "{id}trait Node[N <: Node[N]] {{ def next: N }}\n\
+                 val n = id {{ class M extends Node[M] {{ def next = new M }}; new M }}\n"
+            ),
+            &format!("{id}val r = id {{ class C extends Ordered[C] {{ def compare(o: C) = 0 }}; new C }}\n"),
+        ],
     );
 }

@@ -251,6 +251,15 @@ fn c_structs_and_arrays_keep_the_memory_they_point_into() {
 }
 
 #[test]
+fn struct_values_are_built_passed_and_read() {
+    assert_eq!(run_main("structvalue"), check("structvalue"));
+    let (dir, bin) = build_sources("structvalues");
+    let expected = std::fs::read_to_string(dir.join("structvalues.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &[]), expected);
+    assert_eq!(run_bin(&bin, &["other"]), "9\n10 20\n6 3\nfalse -7 -7.0 9.0\n");
+}
+
+#[test]
 fn c_string_literals_end_in_a_nul_byte() {
     let (dir, bin) = build_sources("cstrings");
     let expected = std::fs::read_to_string(dir.join("cstrings.check")).expect("the .check file");
@@ -264,6 +273,46 @@ fn stackalloc_memory_is_scanned_and_released() {
     let expected = std::fs::read_to_string(dir.join("stackallocs.check")).expect("the .check file");
     let out = output(Command::new(bin).env("GC_MAXIMUM_HEAP_SIZE", "209715200"), "run", timeout());
     assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{}", String::from_utf8_lossy(&out.stderr));
+}
+
+/// Runs the program with a heap of 8 MB, with and without multithreading.
+#[test]
+fn an_exhausted_heap_throws_out_of_memory_error() {
+    for options in [&[][..], &["--no-multithreading"][..]] {
+        let (dir, bin) = build_sources_with("outofmemory", options);
+        let expected = std::fs::read_to_string(dir.join("outofmemory.check")).expect("the .check file");
+        let mut run = Command::new(bin);
+        run.env("GC_INITIAL_HEAP_SIZE", "8M").env("GC_MAXIMUM_HEAP_SIZE", "8M");
+        let out = output(&mut run, "run", timeout());
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout),
+            expected,
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+}
+
+/// Runs the program with a heap of at most 12 MB, the size of two of its arrays.
+#[test]
+fn dead_large_arrays_are_collected() {
+    let (_, bin) = build_sources("largearrays");
+    let mut run = Command::new(bin);
+    run.env("GC_INITIAL_HEAP_SIZE", "4M").env("GC_MAXIMUM_HEAP_SIZE", "12M");
+    let out = output(&mut run, "run", timeout());
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "10\n", "{}", String::from_utf8_lossy(&out.stderr));
+}
+
+/// Runs the program with a heap of 8 MB: an allocation outside Scala code stops the program.
+#[test]
+fn an_exhausted_heap_stops_an_allocation_outside_scala_code() {
+    let (_, bin) = build_sources("stackallocoom");
+    let mut run = Command::new(bin);
+    run.env("GC_INITIAL_HEAP_SIZE", "8M").env("GC_MAXIMUM_HEAP_SIZE", "8M");
+    let out = output(&mut run, "run", timeout());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success() && out.stdout.is_empty(), "{stderr}");
+    assert!(stderr.contains("Out of heap space allocation"), "{stderr}");
 }
 
 #[test]

@@ -34,8 +34,8 @@ extern const struct {
 } scivolo_aot_trace_info;
 // The offsets of a class's name, `String`'s `value` and `count`, and the array header size.
 extern const int32_t scivolo_aot_layout[4];
-void *scalanative_GC_alloc(void *info, uint64_t size);
-void *scalanative_GC_alloc_array(void *info, uint64_t length, uint64_t stride);
+void *scivolo_aot_alloc(void *info, int64_t size);
+void *scivolo_aot_alloc_array(void *info, int64_t length, int64_t stride);
 #define scivolo_aot_frames_count scivolo_aot_trace_info.frames_count
 
 #define MAX_FRAMES 1025
@@ -155,9 +155,9 @@ static void *name(int64_t at) {
     const uint16_t *p = &scivolo_aot_names[at];
     uint32_t length = p[0] | (uint32_t)p[1] << 16;
     const int32_t *layout = scivolo_aot_layout;
-    char *chars = scalanative_GC_alloc_array(scivolo_aot_trace_info.char_array, length, 2);
+    char *chars = scivolo_aot_alloc_array(scivolo_aot_trace_info.char_array, length, 2);
     memcpy(chars + layout[3], p + 2, 2 * (size_t)length);
-    char *s = scalanative_GC_alloc(scivolo_aot_trace_info.string, scivolo_aot_trace_info.string_size);
+    char *s = scivolo_aot_alloc(scivolo_aot_trace_info.string, scivolo_aot_trace_info.string_size);
     *(char **)(s + layout[1]) = chars;
     *(int32_t *)(s + layout[2]) = (int32_t)length;
     return s;

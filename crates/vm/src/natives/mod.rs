@@ -5,6 +5,7 @@ mod callback;
 mod expansions;
 mod ffi;
 mod gc;
+mod java_reflect;
 mod java_thread;
 mod junit;
 mod llvm;

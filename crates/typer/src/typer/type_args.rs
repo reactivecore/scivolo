@@ -12,8 +12,9 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Reports each of `args`, of types `types`, that has another kind than its parameter of type
-    /// constructor `tycon`, as `Array` in `Array[Array]` or `Int` in `Functor[Int]` (dotty's
-    /// `preCheckKind`); whether there is one. Accepts `Nothing`, any-kinded types and wildcards.
+    /// constructor `tycon`, as `Array` in `Array[Array]`, `Int` in `Functor[Int]` or `[X] =>> List`
+    /// in `H[[X] =>> List]` of `class H[F[G[_]]]` (dotty's `preCheckKind`); whether there is one.
+    /// Accepts `Nothing`, any-kinded types and wildcards.
     pub fn report_wrong_kinds(&mut self, tycon: TypeId, args: &[TNodeId], types: &[TypeId]) -> bool {
         if matches!(self.u.ty(tycon), Type::Annotated(..)) {
             return false;
@@ -25,9 +26,12 @@ impl Typer<'_> {
             if any_kinded || self.is_nothing_arg(t) || self.u.bounds(t).is_some() || self.is_error(arg) {
                 continue;
             }
-            if self.type_arity(t) != expected {
+            let bounds = self.declared_param_bounds(tycon, i);
+            if self.type_arity(t) != expected || bounds.is_some_and(|b| !self.same_param_kinds(t, b)) {
                 let shown = self.u.show_user(t);
-                self.error_at(self.tpd.span(arg), super::errors::wrong_kind_of_type_arg(&shown));
+                let bounds = bounds.map(|b| self.u.show_user(b));
+                let msg = super::errors::wrong_kind_of_type_arg(&shown, bounds.as_deref());
+                self.error_at(self.tpd.span(arg), msg);
                 found = true;
             }
         }

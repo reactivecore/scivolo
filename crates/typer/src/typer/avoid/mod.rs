@@ -52,7 +52,8 @@ impl<'a> Avoid<'a> {
 impl Typer<'_> {
     /// `{ defs; tree }`, or `tree` if there are no definitions (dotty's `wrapDefs`), its type
     /// avoiding the definitions (dotty's `avoidingType`); outside the subset if it still refers
-    /// to them or is not a supertype of the original.
+    /// to them or is not a supertype of the original, whose variables are constrained to make it
+    /// one, as `B <: List[Any]` of `Buf[B]` with `B >: List[$1$.T]`.
     pub fn wrap_defs(&mut self, defs: Vec<TNodeId>, tree: TNodeId) -> TNodeId {
         if defs.is_empty() {
             return tree;
@@ -70,7 +71,9 @@ impl Typer<'_> {
                 _ => t,
             }
         });
-        let widened = original.zip(tpe).is_some_and(|(t, a)| t != a && !self.u.is_subtype(t, a));
+        let widened = original
+            .zip(tpe)
+            .is_some_and(|(t, a)| t != a && !self.u.is_subtype(t, a) && !self.conforms(t, a));
         if widened || tpe.is_some_and(|t| self.refers_to(t, &syms)) {
             self.unsupported_at(span, "type of a lifted call referring to a lifted value");
         }
@@ -107,9 +110,9 @@ impl Typer<'_> {
     /// (dotty's `ensureNoLocalRefs`): the upper approximation of `TypeOps.avoid`, or `pt` if that
     /// does not conform to `pt`; `None` if a reference remains, the approximation is out of the
     /// subset, a type of `opaque`, whose bounds are unknown, is reached, or the approximation is an
-    /// intersection that does not conform to a `pt` refining a type member although the type of
-    /// `expr` does. Without an expected type, the variables of the type made inside the scope are
-    /// moved out of it first (`leveled_out_of`).
+    /// intersection, also as a glb, that does not conform to a `pt` refining a type member although
+    /// the type of `expr` does. Without an expected type, the variables of the type made inside the
+    /// scope are moved out of it first (`leveled_out_of`).
     pub fn no_local_refs(
         &mut self,
         expr: TNodeId,
@@ -133,7 +136,11 @@ impl Typer<'_> {
             && self.is_fully_defined(p)
             && !self.u.is_subtype(avoided, p)
         {
-            if matches!(self.u.ty(avoided), Type::And(..))
+            let met = match *self.u.ty(avoided) {
+                Type::And(a, b) => self.u.glb(a, b),
+                _ => avoided,
+            };
+            if matches!(self.u.ty(met), Type::And(..))
                 && refines_type_member(self.u, p)
                 && self.u.is_subtype(tpe, p)
             {
@@ -142,6 +149,7 @@ impl Typer<'_> {
             avoided = p;
         }
         let checked = self.without_rec_refinements(avoided);
+        let checked = class_bound::rec_this_replaced(self.u, avoided, checked, tpe);
         let checked = class_bound::without_var_refinements(self.u, checked, locals);
         if self.refers_to(avoided, locals)
             || self.types().var_bounds_refer_to(avoided, locals)

@@ -48,8 +48,9 @@ impl ImplicitScope {
         Ok(out)
     }
 
-    /// Adds the implicits of the companions of class `c` and its base classes, of Scala.js's
-    /// `UnitOps` for `Unit` where the library has it, and of `prefix`.
+    /// Adds the implicits of the companions of class `c` and its base classes, of the objects and
+    /// values on the prefixes of its base classes, of Scala.js's `UnitOps` for `Unit` where the
+    /// library has it, and of `prefix`.
     fn add_class(&mut self, t: &mut Typer<'_>, c: SymbolId, prefix: Option<TypeId>) -> Result<(), Refusal> {
         let class_ref = match prefix {
             Some(p) => t.u.intern_type(Type::Sym(Some(p), c)),
@@ -60,6 +61,11 @@ impl ImplicitScope {
                 true => prefix,
                 false => base_prefix(t.u, class_ref, base),
             };
+            if base != c
+                && let Some(p) = prefix
+            {
+                self.add_prefix(t, p)?;
+            }
             let term_path = prefix.filter(|&p| match *t.u.ty(p) {
                 Type::Sym(_, s) => t.u.symbol(s).is_term(),
                 _ => t.u.package_of(p).is_some(),
@@ -80,11 +86,6 @@ impl ImplicitScope {
                         }
                         _ => None,
                     });
-                    if base != c
-                        && let Some(p) = path
-                    {
-                        self.add_path(t, p)?;
-                    }
                     match path {
                         Some(p) => (module, t.u.intern_type(Type::Sym(Some(p), module))),
                         None if holds_implicits(t, module) => {
@@ -105,18 +106,23 @@ impl ImplicitScope {
             let module_ref = crate::defn::type_ref(t.u, module);
             self.add_members(t, class, module_ref);
         }
-        if let Some(p) = prefix {
-            self.add_static_module(t, p);
-            self.add_path(t, p)?;
+        match prefix {
+            Some(p) => self.add_prefix(t, p),
+            None => Ok(()),
         }
-        Ok(())
+    }
+
+    /// Adds the implicits of the static object `p` refers to, and of the values on path `p`
+    /// (dotty's `addPath`).
+    fn add_prefix(&mut self, t: &mut Typer<'_>, p: TypeId) -> Result<(), Refusal> {
+        self.add_static_module(t, p);
+        self.add_path(t, p)
     }
 
     /// Adds the implicits of abstract or opaque type `s`'s companion, and of `prefix`.
     fn add_anchor(&mut self, t: &mut Typer<'_>, s: SymbolId, prefix: Option<TypeId>) -> Result<(), Refusal> {
         if let Some(p) = prefix {
-            self.add_static_module(t, p);
-            self.add_path(t, p)?;
+            self.add_prefix(t, p)?;
         }
         if let Some(m) = anchor_companion(t.u, s).filter(|&m| holds_implicits(t, m)) {
             let path = prefix.and_then(|p| match *t.u.ty(p) {

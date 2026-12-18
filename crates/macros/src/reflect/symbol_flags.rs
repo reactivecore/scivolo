@@ -2,8 +2,8 @@
 //   compiler/src/dotty/tools/dotc/core/tasty/TreeUnpickler.scala
 //   compiler/src/scala/quoted/runtime/impl/QuotesImpl.scala
 //! The flags of symbols: the bits of the TASTy modifier tags, with bits 2 to 5 for `Method`,
-//! `Package`, `Param` and `AbsOverride`, bit 50 for `JavaDefined`, bit 51 for `Scala2x` and bit
-//! 53 for `Deferred`.
+//! `Package`, `Param` and `AbsOverride`, bit 50 for `JavaDefined`, bit 51 for `Scala2x`, bit 53
+//! for `Deferred` and bit 54 for `NoInits`.
 
 use super::Fallible;
 use super::symbols::METHOD;
@@ -21,10 +21,13 @@ const JAVA_DEFINED: u32 = 50;
 const SCALA2X: u32 = 51;
 /// The bit of `Flags.Deferred`.
 pub const DEFERRED: u32 = 53;
+/// The bit of `Flags.NoInits`.
+const NO_INITS: u32 = 54;
 
 impl Host {
     /// Determines the flags of `s` as dotty's `TreeUnpickler` reads them (`readModifiers`,
-    /// `normalizeFlags`), but for `NoInits` and the `StableRealizable` of a constructor. Adds
+    /// `normalizeFlags`), but for the `NoInits` of a class not read from the class path's TASTy
+    /// and the `StableRealizable` of a constructor. Adds
     /// `StableRealizable` to a value the run uses as a path (`Universe::note_stable_path`) and to
     /// a constant of a Java enum of the run's Java sources, `Enum` to a Java enum class and its
     /// constants, and `JavaStatic` to an object in an object of an earlier run of the suspended
@@ -56,7 +59,9 @@ impl Host {
             bits |= bit(STATIC);
         }
         let in_class = sym.owner.is_some_and(|o| self.u.symbol(o).kind == Kind::Class);
+        let no_inits = sym.kind == Kind::Class && self.is_class_path_tasty(s) && self.u.has_no_inits_flag(s);
         bits | deferred
+            | if no_inits { 1 << NO_INITS } else { 0 }
             | if java { 1 << JAVA_DEFINED } else { 0 }
             | java_enum
             | match sym.kind {
@@ -70,10 +75,11 @@ impl Host {
     }
 
     /// Determines whether `flags` gives all of dotty's flags of `s`: those of a method of a Java
-    /// class read from a class file, and those of a value, parameter or method but a constructor
-    /// of Scala 3 code, from TASTy or source. Not known is the `StableRealizable` of a value or
-    /// parameter where trees that may use it as a path go untyped: those of an earlier run of
-    /// the suspended files for its definitions, any other file's bodies under `--file-group`.
+    /// class read from a class file, those of a class read from the class path's TASTy, and those
+    /// of a value, parameter or method but a constructor of Scala 3 code, from TASTy or source.
+    /// Not known is the `StableRealizable` of a value or parameter where trees that may use it as
+    /// a path go untyped: those of an earlier run of the suspended files for its definitions, any
+    /// other file's bodies under `--file-group`.
     /// Only `Symbol.flags` asks, so it refuses as `completed` does.
     pub fn flags_known(&mut self, s: SymbolId) -> Fallible<bool> {
         self.completed(s)?;
@@ -82,6 +88,9 @@ impl Host {
         let java_class = |o: SymbolId| self.u.is_from_classfile(o) && !self.u.symbol(o).flags.has(OBJECT);
         if kind == Kind::Def && owner.is_some_and(java_class) {
             return Ok(true);
+        }
+        if kind == Kind::Class {
+            return Ok(self.is_class_path_tasty(s));
         }
         let scala2_pickle = |o: SymbolId| self.u.is_scala2(o) && self.u.symbol(o).tree.is_none();
         Ok(kind.is_term()
@@ -131,6 +140,12 @@ impl Host {
         let in_object =
             sym.owner.is_some_and(|o| self.u.symbol(o).kind == Kind::Class && self.u.is_static_module(o));
         sym.kind == Kind::Val && sym.flags.has(OBJECT) && in_object && self.in_earlier_run(s)
+    }
+
+    /// Determines whether `s` is a class read from a TASTy file of the class path.
+    fn is_class_path_tasty(&self, s: SymbolId) -> bool {
+        let tasty = self.u.symbol(s).tree.is_some() && !self.u.is_java_defined(s);
+        tasty && matches!(self.u.class_origin(s), Some(ClassOrigin::Entry { .. }))
     }
 
     /// Determines whether `s` is defined in a class of the run's Java sources.

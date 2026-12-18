@@ -3,6 +3,7 @@
 //   compiler/src/dotty/tools/dotc/core/TypeOps.scala
 //! The checks of one type constructor applied to arguments (dotty's `checkAppliedType`).
 
+use super::inferred_type_checks::rec_of_this;
 use super::{Typer, errors};
 use syntax::ast::Span;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
@@ -20,6 +21,9 @@ pub struct Application<'a> {
     pub arg_spans: &'a [Span],
     /// Where an error of the application as a whole is reported.
     pub span: Span,
+    /// The recursive types around `tpe`: an argument that is the `this` of one conforms to an
+    /// upper bound if that type does (dotty's `RecThis.underlying`).
+    pub recs: &'a [TypeId],
 }
 
 impl Typer<'_> {
@@ -28,7 +32,7 @@ impl Typer<'_> {
     /// typer did not type if `untyped`: then arguments or bounds with abstract types are not
     /// checked (dotty's `checkAppliedType`).
     pub fn check_application(&mut self, app: &Application, untyped: bool, suffix: &str) {
-        let &Application { tpe, tycon, args: arg_types, arg_spans, span } = app;
+        let &Application { tpe, tycon, args: arg_types, arg_spans, span, recs } = app;
         if matches!(self.u.ty(tpe), Type::Error | Type::And(..) | Type::Or(..))
             || arg_types.iter().any(|&a| matches!(self.u.ty(a), Type::Error | Type::ByName(_)))
         {
@@ -55,8 +59,9 @@ impl Typer<'_> {
             let pure_free = self.without_pure(hi);
             let (arg_lo, arg_hi) = self.u.bounds(arg).unwrap_or((arg, arg));
             let outer = self.u.set_checks_bounds_or_self_type(true);
+            let below = rec_of_this(self.u, recs, arg_lo).unwrap_or(arg_lo);
             let upper = self.is_nothing_arg(arg_lo)
-                || pure_free.is_none_or(|hi| self.types().frozen_conforms(arg_lo, hi));
+                || pure_free.is_none_or(|hi| self.types().frozen_conforms(below, hi));
             let hi = pure_free.unwrap_or(hi);
             let lower = self.types().frozen_conforms(lo, arg_hi);
             self.u.set_checks_bounds_or_self_type(outer);
