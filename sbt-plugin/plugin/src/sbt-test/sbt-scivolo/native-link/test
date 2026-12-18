@@ -1,0 +1,21 @@
+# run links the main executable with scivolo-aot.
+> run
+> checkLink main true
+> checkOutput Hello, Scivolo!
+
+# test links the test executable (Scala Native's TestMain) with scivolo-aot; an unchanged test
+# does not link again.
+> test
+> checkLink test true
+> test
+> checkLink test false
+
+# A new test links again; when it fails, test fails.
+$ copy-file changes/FailingSuite.scala src/test/scala/hello/FailingSuite.scala
+> Test / nativeLink
+> checkLink test true
+-> test
+
+# A nativeConfig setting Scivolo does not support fails the link.
+> set nativeConfig ~= (_.withMode(scala.scalanative.build.Mode.releaseFast))
+-> nativeLink
