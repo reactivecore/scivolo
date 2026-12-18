@@ -11,7 +11,7 @@ const BOXED_UNIT: &str = "scala.scalanative.runtime.BoxedUnit$";
 
 impl FnBuilder<'_, '_> {
     pub fn object_op(&mut self, id: u64, op: &Op) -> R<Option<Value>> {
-        if matches!(op, Op::Classalloc { .. } | Op::Arrayalloc { .. } | Op::Box { .. }) {
+        if matches!(op, Op::Classalloc { .. } | Op::Arrayalloc { .. }) {
             self.non_null.insert(id);
         }
         Ok(Some(match op {
