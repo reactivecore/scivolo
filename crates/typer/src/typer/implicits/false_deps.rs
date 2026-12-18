@@ -4,6 +4,7 @@
 //! `TermLambda.resultType` for `FalseDeps`).
 
 use super::super::dependent_params::{clause_param, mentions_clause_params};
+use super::super::false_deps::{MAX_DEALIAS_ROUNDS, alias_seen_from_param};
 use super::super::type_ops::TypeOps;
 use tasty::{Binder, Kind, NameId, SymbolId, Type, TypeId, Universe};
 
@@ -32,15 +33,22 @@ pub fn without_false_deps(
     if !mentions_clause_params(u, t, (binder, &names), meth) {
         return t;
     }
-    let dealiased = u.map_type(t, &mut |u, part| {
-        let Some((Some(pre), s)) = u.sym_ref(part) else { return None };
-        if u.symbol(s).kind != Kind::Type {
-            return None;
+    let mut dealiased = t;
+    for _ in 0..MAX_DEALIAS_ROUNDS {
+        let next = u.map_type(dealiased, &mut |u, part| {
+            let pre = match *u.ty(part) {
+                Type::Sym(Some(pre), s) if u.symbol(s).kind == Kind::Type => pre,
+                Type::TypeRef(pre, _) => pre,
+                _ => return None,
+            };
+            let i = clause_param(u, pre, (binder, &names), meth)?;
+            alias_seen_from_param(u, (pre, part), params.get(i)?.1)
+        });
+        if next == dealiased {
+            break;
         }
-        let i = clause_param(u, pre, (binder, &names), meth)?;
-        let info = u.member_info(params.get(i)?.1, s);
-        u.type_alias(info)
-    });
+        dealiased = next;
+    }
     match mentions_clause_params(u, dealiased, (binder, &names), meth) {
         true => t,
         false => dealiased,

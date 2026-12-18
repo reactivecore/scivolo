@@ -1,0 +1,4 @@
+Validate.Aux[scala.collection.immutable.List[scala.Int], Size[Not[Less[3]]], Size[Result[Not[Result[Less[3]]]]]]
+(v: Validate.Aux[scala.Int, Not[Less[3]], Not[Result[Less[3]]]], ev: scala.Function1[scala.collection.immutable.List[scala.Int], scala.collection.Iterable[_ >: scala.Nothing <: scala.Any]])Validate.Aux[scala.collection.immutable.List[scala.Int], Size[Not[Less[3]]], Size[Result[Not[Result[Less[3]]]]]]
+Validate.Aux[scala.Int, Not[Less[3]], Not[Result[Less[3]]]]
+(v: Validate.Aux[scala.Int, Less[3], Less[3]])Validate.Aux[scala.Int, Not[Less[3]], Not[Result[Less[3]]]]
