@@ -29,22 +29,23 @@ impl Cmp<'_> {
                     _ => None,
                 };
                 let captures = tparams.get(i).is_some() && self.u.checks_bounds_or_self_type();
-                self.sub_arg(args1[i], args2[i], variance, bounds, captures)
+                self.sub_arg(args1[i], args2[i], variance, bounds, (captures, tparams.get(i).copied()))
             });
         self.approx = approx;
         result
     }
 
-    /// Whether argument `x` conforms to `y` at a place of `variance`; a wildcard `x` against a type
-    /// `y` at an invariant place if `captures` and its capture lies within its bounds and `y`'s
-    /// (dotty's `compareCaptured` after typing, as in a bound check).
+    /// Whether argument `x` of parameter `tparam` conforms to `y` at a place of `variance`; a
+    /// wildcard `x` against a type `y` by its bounds, at an invariant place only if `captures` and
+    /// its capture lies within its bounds and `y`'s, else as `tparam` selected on the left-hand
+    /// path (dotty's `compareCaptured`).
     fn sub_arg(
         &mut self,
         x: TypeId,
         y: TypeId,
         variance: i8,
         bounds: Option<(TypeId, TypeId)>,
-        captures: bool,
+        (captures, tparam): (bool, Option<SymbolId>),
     ) -> bool {
         match (self.written_bounds(x), self.written_bounds(y)) {
             (Some(b1), Some((lo2, hi2))) => {
@@ -54,11 +55,15 @@ impl Cmp<'_> {
             (None, Some((lo2, hi2))) => self.recur(lo2, x) && self.recur(x, hi2),
             (Some(b1), None) => {
                 let (lo1, hi1) = bounds.map_or(b1, |b| self.and_bounds(b1, b));
-                match variance {
+                let by_bounds = match variance {
                     1 => self.recur(hi1, y),
                     -1 => self.recur(y, lo1),
                     _ => captures && self.recur(y, lo1) && self.recur(hi1, y),
-                }
+                };
+                by_bounds
+                    || tparam
+                        .and_then(|p| self.captured_param(p))
+                        .is_some_and(|c| self.sub_arg(c, y, variance, None, (false, None)))
             }
             (None, None) => match variance {
                 1 => self.recur(x, y),
@@ -66,6 +71,17 @@ impl Cmp<'_> {
                 _ => self.instantiated(x) == self.instantiated(y) || self.recur(y, x) && self.recur(x, y),
             },
         }
+    }
+
+    /// Selects type parameter `p` on the left-hand type of the comparison if that is a path whose
+    /// type has `p`'s class as a base class, as `streams.S` of `streams: Streams[? >: T]` (dotty's
+    /// `compareCaptured` on `leftRoot`).
+    fn captured_param(&mut self, p: SymbolId) -> Option<TypeId> {
+        let root = self.left_root.filter(|&r| self.is_stable(r))?;
+        let class = self.u.symbol(p).owner?;
+        let widened = self.u.widen(root);
+        self.u.base_type(widened, class)?;
+        Some(self.u.intern_type(Type::Sym(Some(root), p)))
     }
 
     /// Replaces in `t` each instantiated type variable by its instance.
