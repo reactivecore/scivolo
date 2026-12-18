@@ -19,6 +19,7 @@ mod legacy_patterns;
 mod locals;
 mod paths;
 mod quote_patterns;
+mod quote_signatures;
 mod quotes;
 mod selections;
 mod spans;
@@ -61,7 +62,8 @@ pub struct Unpickler<'a> {
     stubs: Option<stubs::Stubs>,
     /// The staging level of the tree read: its quotes around it less its splices.
     level: i32,
-    /// The spliced type symbols of the quote read with the types of their pickled holes.
+    /// The spliced type symbols of the quote read with abstract types bounded by the types of their
+    /// pickled holes.
     pickled_holes: Vec<(SymbolId, TypeId)>,
 }
 

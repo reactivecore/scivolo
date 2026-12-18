@@ -56,6 +56,7 @@ dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the
 | 88 | dotty | not reported |
 | 89 | dotty | not reported |
 | 90 | dotty | not reported |
+| 91 | dotty | not reported |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2435,3 +2436,37 @@ the release binaries, run from the repository root:
     - **Expected**: a type error at `g("s")` (`Required: Nothing`), as ours reports.
     - **Observed**: compiles and throws `java.lang.ClassCastException: class java.lang.String
       cannot be cast to class scala.collection.immutable.List`.
+91. **A quote's local class with a member of a spliced type fails to type its own expansion**
+    (dotty 3.9.0, `PickledQuotes.spliceTypes`).
+    - The members of a local class in a quote keep the quote's spliced type symbol (`evidence$1$1`)
+      in some types while others get the spliced type, so the expansion of a well-typed quote is
+      refused with `E007` inside the class (`def get: V = x`). Whether it is refused depends on
+      how the call site uses the class: `val o: Option[V] = Some(b.get)` expands. A well-typed
+      quote yields well-typed code (the guarantee of quotes, Stucki et al., GPCE 2018); ours
+      expands and runs it (case 3, #1075).
+    - **Reproduce**: the two files below, `scala-cli run --server=false -S 3.9.0 Mac.scala
+      Main.scala`; ours: `scivolo-jvm -d L Mac.scala`, `scivolo-jvm --cp L -d O Main.scala`,
+      `java -cp O:L:ref/libs/scala-library-3.9.0.jar Main`.
+
+      ```scala
+      // Mac.scala
+      import scala.quoted.*
+      object Mac:
+        inline def any[V](v: V): String = ${ anyImpl[V]('v) }
+        def anyImpl[V: Type](v: Expr[V])(using Quotes): Expr[String] =
+          '{
+            class Box(val x: V) { def get: V = x }
+            new Box($v).get.toString
+          }
+      ```
+
+      ```scala
+      // Main.scala
+      object Main:
+        def main(args: Array[String]): Unit =
+          println(Mac.any((1, "x")))
+      ```
+
+    - **Expected**: `(1,x)`, as ours prints.
+    - **Observed**: `[E007] Type Mismatch Error` at `Mac.any((1, "x"))`: `Found: (Box.this.x :
+      evidence$1$1)`, `Required: (Int, String)`, inlined from `def get: V = x`.

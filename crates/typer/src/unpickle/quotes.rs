@@ -6,7 +6,6 @@
 
 use super::quote_patterns::QuotePattern;
 use super::{Refusal, Unpickler};
-use crate::signatures::{info_params_sig, params_sig};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use syntax::ast::{Span, TName};
 use syntax::names::Names;
@@ -123,40 +122,31 @@ impl Unpickler<'_> {
             let index = self.ast().node(hole).a as usize;
             let tpe = *types.get(index).ok_or("a quote type hole without its type")?;
             let pickled = self.ty(self.kids(hole)[0]);
-            let sym = self.u.define(Symbol {
-                name: self.name(def),
-                kind: Kind::Type,
-                owner: Some(self.owner),
-                flags: Flags::default().with(tasty::tags::SYNTHETIC),
-                target: None,
-                is_extern: false,
-                name_kind: self.name_kind(def),
-                decls: Vec::new(),
-                tree: Some((self.file, def)),
-            });
-            self.u.unenter(sym);
             let alias = self.u.intern_type(Type::Alias(tpe));
-            self.u.set_info(sym, alias);
+            let sym = self.spliced_type_symbol(def, alias);
             spliced.push((sym, tpe));
-            self.pickled_holes.push((sym, pickled));
+            self.record_pickled_hole(sym, def, pickled);
         }
         Ok((k[0], spliced))
     }
 
-    /// Determines the parameter part of the signature method `s` was pickled with: the spliced
-    /// type symbols of the quote read stand for the types of their holes, as in dotty's
-    /// unpickling before `spliceTypes`.
-    pub fn pickled_params_sig(&mut self, s: SymbolId) -> Vec<String> {
-        let info = self.u.info(s);
-        let holes = &self.pickled_holes;
-        let pickled = self.u.map_type(info, &mut |u, part| match u.sym_ref(part) {
-            Some((None, r)) => holes.iter().find(|&&(x, _)| x == r).map(|&(_, t)| t),
-            _ => None,
+    /// Defines the symbol of spliced type definition `def` with info `info`, not entered in its
+    /// owner.
+    pub fn spliced_type_symbol(&mut self, def: NodeId, info: TypeId) -> SymbolId {
+        let sym = self.u.define(Symbol {
+            name: self.name(def),
+            kind: Kind::Type,
+            owner: Some(self.owner),
+            flags: Flags::default().with(tasty::tags::SYNTHETIC),
+            target: None,
+            is_extern: false,
+            name_kind: self.name_kind(def),
+            decls: Vec::new(),
+            tree: Some((self.file, def)),
         });
-        match pickled == info {
-            true => params_sig(self.u, s),
-            false => info_params_sig(self.u, pickled),
-        }
+        self.u.unenter(sym);
+        self.u.set_info(sym, info);
+        sym
     }
 
     /// Records the annotation classes of modifiers `mods` on `s`: all on a definition in a pickled

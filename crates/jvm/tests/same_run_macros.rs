@@ -585,8 +585,9 @@ object Main:
 }
 
 /// Class path macros whose quotes define local classes with members of a spliced type `V`
-/// (#1075): a field, a `var`, a method parameter, a nested class, a type alias member and a
-/// polymorphic method; the selections of those members, signed with `V` erased to `Object`,
+/// (#1075): a field, a `var`, a method parameter, a nested class, a type alias member, a
+/// polymorphic method and an `Array[V]` parameter; the selections of those members, signed with
+/// `V` an abstract type (erased to `Object`, `Array[V]` as a generic array),
 /// resolve after `V` is spliced, and the program prints what dotty's prints.
 #[test]
 fn local_classes_with_members_of_spliced_types_in_quotes_expand() {
@@ -608,11 +609,13 @@ object Lib:
       class Box { type T = V; def put(y: V, n: Int): String = n.toString; def id(y: T): T = y }
       class Outer { class Inner(val x: V) }
       class Poly { def pair[W](a: V, w: W): (V, W) = (a, w) }
+      class Arr { def n(a: Array[V]): Int = if a == null then -1 else a.length }
       val c = new Cell($v)
       c.x = $v
       val o = new Outer
       val parts = List(c.x.toString, new Box().put($v, 1), new Box().id($v).toString)
-      (parts :+ new o.Inner($v).x.toString :+ new Poly().pair($v, 2).toString).mkString(\";\")
+      val more = List(new o.Inner($v).x.toString, new Poly().pair($v, 2).toString, new Arr().n(null))
+      (parts ++ more).mkString(\";\")
     }
 ";
     let main = "package app
@@ -623,7 +626,7 @@ object Main:
 ";
     let dir = root().join("tmp/jvm-test/samerunmacro-spliced-members");
     let Some(out) = run_against_lib(&dir, lib, &[("Main.scala", main)]) else { return };
-    assert_eq!(out, "(1,x)\n(1,x);1;(1,x);(1,x);((1,x),2)\n");
+    assert_eq!(out, "(1,x)\n(1,x);1;(1,x);(1,x);((1,x),2);-1\n");
 }
 
 /// Compiles `lib_code` into `dir`/lib, then the other `sources` (name and code) against it into
