@@ -25,4 +25,12 @@ private[sbtplugin] object Scalac {
       },
       config / compile / scalacOptions ++= options.value
     )
+
+  /** Changes the compiler options of `config`'s compile with `edit`. */
+  def edited(config: Configuration, edit: Def.Initialize[Task[Seq[String] => Seq[String]]]): Setting[?] =
+    config / compile / scalacOptions := edit.value((config / compile / scalacOptions).value)
+
+  /** Determines the files of `classpath`. */
+  def files(classpath: Def.Initialize[Task[Classpath]]): Def.Initialize[Task[Seq[File]]] =
+    Def.task(classpath.value.map(_.data))
 }

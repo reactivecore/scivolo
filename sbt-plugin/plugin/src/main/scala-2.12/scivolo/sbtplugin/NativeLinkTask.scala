@@ -9,8 +9,7 @@ private[sbtplugin] object NativeLinkTask {
 
   /** Makes scivolo-aot link `config` where `linked` holds, keeping Scala Native's link elsewhere. */
   def settings(config: Configuration, linked: Def.Initialize[Boolean]): Seq[Setting[?]] = {
-    val classpath = Def.task((config / fullClasspath).value.map(_.data))
-    val command = ScivoloNativePlugin.command(config, classpath)
+    val command = ScivoloNativePlugin.command(config, Scalac.files(config / fullClasspath))
     val link = Def.task(Link.run(command.value, streams.value.log)).tag(NativeTags.Link)
     Seq(
       config / nativeLink := Def.taskIf {

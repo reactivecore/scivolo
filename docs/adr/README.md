@@ -115,3 +115,4 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 | [0132](0132-sbt-through-a-zinc-bridge.md) | sbt through a Zinc bridge | The plugin replaces the compiler with its own bridge | 0148 |
 | [0148](0148-zinc-api-as-hashes-in-a-synthetic-classlike.md) | Zinc API as hashes | Carried in a synthetic `ClassLike` | |
 | [0157](0157-semanticdb-from-typed-trees.md) | SemanticDB | Extracted from the typed trees by a typer component, hand-coded protobuf | |
+| [0162](0162-sbt-native-compile-without-scala-natives-plugin.md) | sbt Native compile | scivolo-aot, Scala Native's compiler plugin removed | |

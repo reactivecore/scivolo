@@ -167,11 +167,12 @@ python3 -m http.server -d tmp/web-dist 8000  # then open http://localhost:8000
 
 The sbt plugin (sbt 1.x and 2.x) compiles the main and test sources of every Scala 3.9 project of a build with
 `scivolo-jvm`, or with `scivolo-js` where sbt-scalajs (1.22 or later) is enabled. Projects on other Scala
-versions, those with a compiler plugin (Scala Native's too) and those with `disablePlugins(ScivoloPlugin)`
-keep their own compiler.
-Scala Native projects (sbt-scala-native 0.5.13, Scala 3.9) still compile with dotty, but `scivolo-aot`
-links the executables of `run` and `test`; an unchanged link is skipped, and a `nativeConfig` setting it
-does not support (GC, mode, LTO, …) fails the link.
+versions, those with a compiler plugin (other than Scala Native's own) and those with
+`disablePlugins(ScivoloPlugin)` keep their own compiler.
+Scala Native projects (sbt-scala-native 0.5.13, Scala 3.9) compile with `scivolo-aot` into NIR and TASTy
+files, without Scala Native's compiler plugin, and `scivolo-aot` links the executables of `run` and
+`test`; an unchanged link is skipped, and a `nativeConfig` setting it does not support (GC, mode, LTO, …)
+fails the link. Java sources of a Scala Native project are refused.
 Zinc compiles incrementally. With
 `semanticdbEnabled := true` it writes dotty's SemanticDB files for scalafix and Metals
 ([differences](docs/conformance.md#semanticdb)).

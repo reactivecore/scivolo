@@ -76,7 +76,7 @@ private[sbtplugin] object Link {
    * Determines whether `file` is a runtime library scivolo-aot brings itself, refusing one of
    * another Scala Native version.
    */
-  private def isRuntimeLibrary(file: File): Boolean = file.getName match {
+  def isRuntimeLibrary(file: File): Boolean = file.getName match {
     case RuntimeJar(name, version) if RuntimeLibraries(name) =>
       val native = version.replace("%2B", "+").split('+').last
       if (native != RuntimeVersion) {

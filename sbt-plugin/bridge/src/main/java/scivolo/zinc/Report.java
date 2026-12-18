@@ -18,7 +18,7 @@ import xsbti.UseScope;
 import xsbti.VirtualFile;
 import xsbti.api.DependencyContext;
 
-/** Reads the report scivolo-jvm writes with `--report` (described in its `report.rs`). */
+/** Reads the report scivolo-jvm and scivolo-aot write with `--report` (`jvmgen::report`). */
 final class Report {
   private Report() {}
 
@@ -89,7 +89,8 @@ final class Report {
   /**
    * Reports the dependency of `binary` record `f` (source, from, context, binary name, entry) on a
    * class of the class path to `callback`; a JDK class's entry, empty in the record, as the class
-   * file in the JDK's `jrt:` file system, as dotty gives it.
+   * file in the JDK's `jrt:` file system, as dotty gives it; none for another class of an empty
+   * entry, one of the libraries scivolo-aot brings itself.
    */
   private static void binary(List<String> f, Invocation invocation, AnalysisCallback callback) {
     VirtualFile source = invocation.sources.get(f.get(1));

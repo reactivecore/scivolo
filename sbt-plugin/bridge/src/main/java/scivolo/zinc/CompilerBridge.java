@@ -22,10 +22,11 @@ import xsbti.compile.DependencyChanges;
 import xsbti.compile.Output;
 
 /**
- * Compiles the sources Zinc passes with Scivolo's scivolo-jvm, or scivolo-js for Scala.js, and
- * reports its classes, the API of those that are not local as far as test discovery reads it, its
- * main classes and problems to Zinc; without dependencies, the plugin makes Zinc recompile all
- * sources on any change.
+ * Compiles the sources Zinc passes with Scivolo's scivolo-jvm, scivolo-js for Scala.js or
+ * scivolo-aot for Scala Native, and reports its files (class files, or NIR and TASTy files), the
+ * API of the classes that are not local as far as test discovery reads it, its main classes and
+ * problems to Zinc; without dependencies, the plugin makes Zinc recompile all sources on any
+ * change.
  */
 public final class CompilerBridge implements CompilerInterface2 {
   /** Creates the bridge; Zinc loads it as a service. */

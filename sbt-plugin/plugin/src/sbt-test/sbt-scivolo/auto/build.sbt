@@ -3,6 +3,8 @@ lazy val scivolo = project.settings(scalaVersion := "3.9.0", checks)
 lazy val scala2  = project.settings(scalaVersion := "2.13.18", checks)
 lazy val dotty   = project.settings(scalaVersion := "3.9.0", checks).disablePlugins(ScivoloPlugin)
 lazy val native  = project.settings(scalaVersion := "3.9.0", checks).enablePlugins(ScalaNativePlugin)
+lazy val nativejunit =
+  project.settings(scalaVersion := "3.9.0", checks).enablePlugins(ScalaNativePlugin, ScalaNativeJUnitPlugin)
 
 lazy val checkCompiledByScivolo = inputKey[Unit](
   "Checks that Scivolo compiled the project (`true`) or did not (`false`): its option and its retrieved bridge"
