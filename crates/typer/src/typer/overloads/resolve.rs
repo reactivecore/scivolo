@@ -60,7 +60,8 @@ impl Resolution {
         let mut views = false;
         for phase in [false, true] {
             views = phase;
-            let narrowed = self.narrow_by_shapes(t, alts, proto, views)?;
+            let narrowed = self.narrow_by_shapes(t, &self.members(alts), proto, views)?;
+            let narrowed: Vec<SymbolId> = narrowed.into_iter().map(|(alt, _)| alt).collect();
             if narrowed.len() < 2 {
                 if narrowed.is_empty() {
                     continue;

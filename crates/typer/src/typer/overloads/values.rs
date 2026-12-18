@@ -50,11 +50,14 @@ impl Resolution {
             return self.retracted(t, only, (value, vt), &alts, proto);
         }
 
-        let simple = args.iter().all(|&a| {
-            unknown_param_function(t, a).is_none() && !matches!(t.ast.tree(a), Tree::NamedArg { .. })
-        });
-        if !simple {
+        if args.iter().any(|&a| matches!(t.ast.tree(a), Tree::NamedArg { .. })) {
             return Err(VALUE_APPLY.into());
+        }
+        if args.iter().any(|&a| unknown_param_function(t, a).is_some()) {
+            return match self.narrow_by_shapes(t, &sized, proto, false)?[..] {
+                [only] => self.retracted(t, only, (value, vt), &alts, proto),
+                _ => Err(VALUE_APPLY.into()),
+            };
         }
         let arg_types = self.proto_arg_types(t, proto, &alts)?;
         let mut fitting = Vec::new();
