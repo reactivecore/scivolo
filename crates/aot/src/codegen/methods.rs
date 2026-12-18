@@ -2,12 +2,10 @@
 
 use super::body::FnBuilder;
 use crate::R;
-use crate::classes::{Kind, is_virtual};
+use crate::classes::{Kind, OBJECT, is_virtual};
 use cranelift_codegen::ir::{InstBuilder, Value};
 use cranelift_module::Module;
 use nir::{StrId, ValId};
-
-const OBJECT: &str = "java.lang.Object";
 
 impl FnBuilder<'_, '_> {
     /// Throws NullPointerException if `obj`, the receiver of a method whose address nobody reads,

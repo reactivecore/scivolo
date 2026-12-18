@@ -1,5 +1,5 @@
-//! The call tables of a class's metadata: its vtable and the table of its interface methods and
-//! reflective proxies by key, which generated calls read.
+//! The call tables of a class's metadata: its vtable, its interface methods by slot, and those and
+//! its reflective proxies by key, which generated calls read.
 
 use super::rtti::side_table;
 use crate::R;
