@@ -68,10 +68,13 @@ impl Optimizer {
             candidates: FxHashMap::default(),
             active: Vec::new(),
         };
-        let constant_modules =
-            facts::constant_modules(&mut optimizer, &mut Services { world, linktime }, &modules);
-        optimizer.facts =
-            Facts { interface_slots, constant_modules, only_instances: optimizer.closed.only_instances() };
+        let services = &mut Services { world, linktime };
+        optimizer.facts = Facts {
+            interface_slots,
+            constant_modules: facts::constant_modules(&mut optimizer, services, &modules),
+            early_modules: facts::early_modules(&mut optimizer, services, &modules),
+            only_instances: optimizer.closed.only_instances(),
+        };
         optimizer
     }
 

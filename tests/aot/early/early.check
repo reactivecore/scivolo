@@ -1,0 +1,11 @@
+(8,8)
+(9,true,origin)
+(true,1002,null)
+(4,List(false, true),List(null),100000)
+before Loud
+Loud constructed
+loud
+NegativeArraySizeException
+Vector(-1, 1, 2, 3, 4)
+Vector(102, 102, 111, 111)
+List(1231, 1237, 99, 12, 12)

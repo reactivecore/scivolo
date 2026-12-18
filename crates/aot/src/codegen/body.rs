@@ -26,7 +26,7 @@ pub struct FnBuilder<'a, 'w> {
     pub propagate: Option<Block>,
     /// The type of each `var`.
     pub var_types: HashMap<u64, nir::TypeId>,
-    /// The variable of each `var` that holds no aggregate.
+    /// The variable of each `var` kept in a register.
     pub vars: HashMap<u64, Variable>,
     /// The unwind edge of the instruction being translated.
     pub unwind: Next,

@@ -42,7 +42,8 @@ pub struct Decls {
     pub all_classes: DataId,
     funcs: FxHashMap<GlobalId, FuncId>,
     rttis: FxHashMap<ClassId, DataId>,
-    loads: FxHashMap<ClassId, FuncId>,
+    /// The load function of each module used.
+    pub loads: FxHashMap<ClassId, FuncId>,
     imports: FxHashMap<&'static str, FuncId>,
     pub strings: FxHashMap<Vec<u16>, DataId>,
     /// Constants defined so far, which number their names.

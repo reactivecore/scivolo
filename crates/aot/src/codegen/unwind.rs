@@ -11,7 +11,7 @@ use nir::{Next, Op, Type, TypeId, ValId};
 /// Whether `op` calls code that may throw.
 pub fn may_throw(facts: &Facts, op: &Op) -> bool {
     match op {
-        Op::Module(g) => !facts.constant_modules.contains(g),
+        Op::Module(g) => !facts.constant_modules.contains(g) && !facts.early_modules.contains(g),
         op => matches!(op, Op::Call { .. } | Op::Box { .. } | Op::Unbox { .. }),
     }
 }

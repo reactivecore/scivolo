@@ -37,7 +37,7 @@ pub fn export_init_hooks(module: &mut ObjectModule, reach: &mut Reach, decls: &m
 
 /// Defines the load function of each module and the slots; with multithreading the load
 /// constructs through `module_load.c`, so that one thread constructs a module and the others
-/// wait for it.
+/// wait for it; an early module needs neither, as no other thread runs yet.
 pub fn define_loads(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls) -> R<()> {
     let mut ctx = Context::new();
     let mut fb = FunctionBuilderContext::new();
@@ -52,7 +52,7 @@ pub fn define_loads(module: &mut ObjectModule, reach: &mut Reach, decls: &mut De
         let data = module.declare_data_in_func(constant.unwrap_or(decls.module_slots), b.func);
         let data = b.ins().symbol_value(decls.ptr, data);
         let offset = 8 * slot as i32;
-        let instance = match decls.concurrent {
+        let instance = match decls.concurrent && !decls.is_early(reach, cls) {
             _ if constant.is_some() => data,
             true => {
                 let slot = b.ins().iadd_imm_s(data, offset as i64);

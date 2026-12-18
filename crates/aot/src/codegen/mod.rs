@@ -47,6 +47,7 @@ mod type_tests;
 mod unwind;
 mod values;
 mod variadic;
+mod vars;
 mod virtual_thread_class;
 mod yields;
 
@@ -144,7 +145,8 @@ pub fn compile(world: &mut World, root: Root, options: Options, timings: &mut Ti
     let program = Program::translate(world, root, options, Pass::Compile(optimizer.as_mut()), timings)?;
     let Program { mut module, mut reach, mut decls, clinits } = program;
     if let Root::Main(top) = root {
-        start::define_main(&mut module, &mut reach, &mut decls, top, &clinits)?;
+        let first = [decls.early_loads(&reach), clinits].concat();
+        start::define_main(&mut module, &mut reach, &mut decls, top, &first)?;
     }
     timings.lap("reach+codegen");
     reach.count(timings);

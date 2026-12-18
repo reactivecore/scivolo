@@ -47,6 +47,9 @@ impl<'w> Program<'w> {
         let Program { module, reach, decls, .. } = &mut program;
         if let Pass::Compile(Some(optimizer)) = &mut pass {
             decls.facts = std::mem::take(&mut optimizer.facts);
+            if matches!(root, Root::Entry(_)) {
+                decls.facts.early_modules.clear();
+            }
         }
         // Temporary until #115 (library cache): library functions are compiled again for every
         // program.

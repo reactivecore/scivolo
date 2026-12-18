@@ -3,7 +3,7 @@
 
 use super::body::FnBuilder;
 use crate::R;
-use cranelift_codegen::ir::{InstBuilder, Value};
+use cranelift_codegen::ir::{InstBuilder, Value, types};
 use cranelift_module::Module;
 use nir::{Val, ValId};
 
@@ -12,6 +12,11 @@ use nir::{Val, ValId};
 const THREAD_ENTRY_GETTER: &str = "scalanative_NativeThread_start_fn";
 pub const THREAD_ENTRY: &str = "scalanative_NativeThread_start";
 const THREAD_ENTRY_OWNER: &str = "scala.scalanative.runtime.NativeThread$";
+/// `atomic_thread_fence`; the fence for it is sequentially consistent, whatever its order.
+const THREAD_FENCE: &str = "scalanative_atomic_thread_fence";
+/// The extern that returns `memory_order_release`, the order `Statics.releaseFence` fences with.
+const RELEASE_ORDER: &str = "scalanative_atomic_memory_order_release";
+const MEMORY_ORDER_RELEASE: i64 = 3;
 
 impl FnBuilder<'_, '_> {
     /// The value of a call of `ptr` with `args` if `ptr` is an intrinsic with an instruction or
@@ -22,6 +27,13 @@ impl FnBuilder<'_, '_> {
         let Some(name) = pool.member_sig(g).and_then(nir::demangle::extern_name) else { return Ok(None) };
         if name == THREAD_ENTRY_GETTER {
             return self.thread_entry().map(Some);
+        }
+        if name == THREAD_FENCE {
+            self.b.ins().fence();
+            return Ok(Some(self.b.ins().iconst(types::I8, 0)));
+        }
+        if name == RELEASE_ORDER {
+            return Ok(Some(self.b.ins().iconst(types::I32, MEMORY_ORDER_RELEASE)));
         }
         let Some(op) = name.strip_prefix("llvm.").and_then(|n| n.split('.').next()) else { return Ok(None) };
         let op = op.to_owned();
