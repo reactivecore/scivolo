@@ -69,10 +69,9 @@ pub fn translate(
     let owner = reach.world.owner(g);
     let (ret, this) = match pool.ty(*ty) {
         nir::Type::Function(params, ret) => {
-            let this = params
-                .first()
-                .is_some_and(|&p| matches!(pool.ty(p), nir::Type::Ref { name, .. } if *name == owner));
-            (Some(*ret), this)
+            let own = |&p| matches!(pool.ty(p), nir::Type::Ref { name, .. } if *name == owner);
+            let is_static = || pool.member_sig(g).is_none_or(nir::demangle::is_static);
+            (Some(*ret), params.first().is_some_and(own) && !is_static())
         }
         _ => (None, false),
     };

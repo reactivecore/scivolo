@@ -14,7 +14,9 @@ impl FnBuilder<'_, '_> {
         Ok(flow.module(cls))
     }
 
-    /// Records what is known once `op`, whose result is local `id`, is done.
+    /// Records what is known once `op`, whose result is local `id`, is done: a module is loaded, the
+    /// operand of a cast is null or of its class, and what `isInstanceOf` or a comparison with null
+    /// says where its result is true or false.
     pub fn learn(&mut self, id: u64, op: &Op) -> R<()> {
         if self.flow.is_none() {
             return Ok(());

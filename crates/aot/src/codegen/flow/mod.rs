@@ -25,7 +25,7 @@ pub struct Flow {
     dominators: Dominators,
     /// The index of each block.
     blocks: FxHashMap<u64, u32>,
-    /// The jumps to each block, by its index.
+    /// The jumps to each block, by its index; the call of the function counts for the first.
     entries: Vec<u32>,
     /// The block being translated.
     current: u32,
@@ -47,13 +47,15 @@ fn end(block: u32) -> u32 {
 }
 
 impl Flow {
-    /// Starts at the entry of `body` with nothing known.
+    /// Starts at the entry of `body` with nothing known, after finding the jumps between its blocks;
+    /// the handler of any instruction counts as reached before the block's facts hold.
     pub fn new(body: &Body) -> Self {
         let labels =
             body.insts.iter().filter_map(|i| if let Inst::Label(l, _) = i { Some(l.0) } else { None });
         let blocks: FxHashMap<u64, u32> = labels.zip(0..).collect();
         let mut successors = vec![Vec::new(); 2 * blocks.len()];
         let mut entries = vec![0; blocks.len()];
+        entries[0] = 1;
         let mut block = 0;
         for inst in &body.insts {
             let from = match inst {
