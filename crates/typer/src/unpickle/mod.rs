@@ -61,6 +61,20 @@ pub struct Unpickler<'a> {
     stubs: Option<stubs::Stubs>,
     /// The staging level of the tree read: its quotes around it less its splices.
     level: i32,
+    /// The spliced type symbols of the quote read with the types of their pickled holes.
+    pickled_holes: Vec<(SymbolId, TypeId)>,
+}
+
+impl<'a> Unpickler<'a> {
+    /// Creates an unpickler of `file` that reads the definitions of `owner`, outside a quote.
+    fn new(
+        (u, tpd, names): (&'a mut Universe, &'a mut Tpd, &'a mut Names),
+        file: FileId,
+        owner: SymbolId,
+    ) -> Self {
+        let (holes, stubs, pickled_holes) = (None, None, Vec::new());
+        Unpickler { u, tpd, names, file, meth: owner, owner, holes, stubs, level: 0, pickled_holes }
+    }
 }
 
 /// The definition of inline method `meth` of the library, with its body read from its TASTy.
@@ -75,9 +89,7 @@ pub fn inline_def(
         return Err("inline method of an unreadable TASTy file");
     }
     define_specials(u)?;
-    let mut unpickler =
-        Unpickler { u, tpd, names, file, meth, owner: meth, holes: None, stubs: None, level: 0 };
-    unpickler.inline_def(id)
+    Unpickler::new((u, tpd, names), file, meth).inline_def(id)
 }
 
 /// The definition of value or method `sym` of the classpath, read from its TASTy (dotty's
@@ -89,9 +101,7 @@ pub fn member_def(
     sym: SymbolId,
 ) -> Result<TNodeId, Refusal> {
     let (file, id) = definition_tree(u, sym)?;
-    let mut unpickler =
-        Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None, stubs: None, level: 0 };
-    unpickler.member_def(id)
+    Unpickler::new((u, tpd, names), file, sym).member_def(id)
 }
 
 /// The tree of definition `sym` of the classpath, in a readable TASTy file.
@@ -112,9 +122,7 @@ pub fn annotations(
     sym: SymbolId,
 ) -> Result<Vec<TNodeId>, Refusal> {
     let (file, id) = definition_tree(u, sym)?;
-    let mut unpickler =
-        Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None, stubs: None, level: 0 };
-    unpickler.annotations(id)
+    Unpickler::new((u, tpd, names), file, sym).annotations(id)
 }
 
 /// Defines the symbols of package `scala` that pickled trees name and no class file declares: the

@@ -584,6 +584,48 @@ object Main:
     assert_eq!(out, "(2,2)\n");
 }
 
+/// Class path macros whose quotes define local classes with members of a spliced type `V`
+/// (#1075): a field, a `var`, a method parameter, a nested class, a type alias member and a
+/// polymorphic method; the selections of those members, signed with `V` erased to `Object`,
+/// resolve after `V` is spliced, and the program prints what dotty's prints.
+#[test]
+fn local_classes_with_members_of_spliced_types_in_quotes_expand() {
+    let lib = "package lib
+import scala.quoted.*
+object Lib:
+  inline def box[V](v: V): String = ${ boxImpl[V]('v) }
+  def boxImpl[V: Type](v: Expr[V])(using Quotes): Expr[String] =
+    '{
+      class Box(val x: V) { def get: V = x }
+      val b = new Box($v)
+      val o: Option[V] = Some(b.get)
+      o.map(_.toString).getOrElse(\"\")
+    }
+  inline def members[V](v: V): String = ${ membersImpl[V]('v) }
+  def membersImpl[V: Type](v: Expr[V])(using Quotes): Expr[String] =
+    '{
+      class Cell(var x: V)
+      class Box { type T = V; def put(y: V, n: Int): String = n.toString; def id(y: T): T = y }
+      class Outer { class Inner(val x: V) }
+      class Poly { def pair[W](a: V, w: W): (V, W) = (a, w) }
+      val c = new Cell($v)
+      c.x = $v
+      val o = new Outer
+      val parts = List(c.x.toString, new Box().put($v, 1), new Box().id($v).toString)
+      (parts :+ new o.Inner($v).x.toString :+ new Poly().pair($v, 2).toString).mkString(\";\")
+    }
+";
+    let main = "package app
+object Main:
+  def main(args: Array[String]): Unit =
+    println(lib.Lib.box((1, \"x\")))
+    println(lib.Lib.members((1, \"x\")))
+";
+    let dir = root().join("tmp/jvm-test/samerunmacro-spliced-members");
+    let Some(out) = run_against_lib(&dir, lib, &[("Main.scala", main)]) else { return };
+    assert_eq!(out, "(1,x)\n(1,x);1;(1,x);(1,x);((1,x),2)\n");
+}
+
 /// Compiles `lib_code` into `dir`/lib, then the other `sources` (name and code) against it into
 /// `dir`/out, and runs `app.Main`; its output, or none without `java`.
 fn run_against_lib(dir: &Path, lib_code: &str, sources: &[(&str, &str)]) -> Option<String> {

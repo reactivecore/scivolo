@@ -6,6 +6,7 @@
 
 use super::quote_patterns::QuotePattern;
 use super::{Refusal, Unpickler};
+use crate::signatures::{info_params_sig, params_sig};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use syntax::ast::{Span, TName};
 use syntax::names::Names;
@@ -96,8 +97,8 @@ fn unpickler<'a>(
     let file = u.load_quote(bytes).map_err(|_| "a quote of unreadable TASTy")?;
     let root = *u.file(file).0.roots().first().ok_or("an empty quote")?;
     super::define_specials(u)?;
-    let p =
-        Unpickler { u, tpd, names, file, meth: owner, owner, holes: Some(Vec::new()), stubs: None, level: 0 };
+    let holes = Some(Vec::new());
+    let p = Unpickler { holes, ..Unpickler::new((u, tpd, names), file, owner) };
     Ok((p, root))
 }
 
@@ -121,6 +122,7 @@ impl Unpickler<'_> {
             let hole = self.ast().deref(self.kids(def)[0]);
             let index = self.ast().node(hole).a as usize;
             let tpe = *types.get(index).ok_or("a quote type hole without its type")?;
+            let pickled = self.ty(self.kids(hole)[0]);
             let sym = self.u.define(Symbol {
                 name: self.name(def),
                 kind: Kind::Type,
@@ -136,8 +138,25 @@ impl Unpickler<'_> {
             let alias = self.u.intern_type(Type::Alias(tpe));
             self.u.set_info(sym, alias);
             spliced.push((sym, tpe));
+            self.pickled_holes.push((sym, pickled));
         }
         Ok((k[0], spliced))
+    }
+
+    /// Determines the parameter part of the signature method `s` was pickled with: the spliced
+    /// type symbols of the quote read stand for the types of their holes, as in dotty's
+    /// unpickling before `spliceTypes`.
+    pub fn pickled_params_sig(&mut self, s: SymbolId) -> Vec<String> {
+        let info = self.u.info(s);
+        let holes = &self.pickled_holes;
+        let pickled = self.u.map_type(info, &mut |u, part| match u.sym_ref(part) {
+            Some((None, r)) => holes.iter().find(|&&(x, _)| x == r).map(|&(_, t)| t),
+            _ => None,
+        });
+        match pickled == info {
+            true => params_sig(self.u, s),
+            false => info_params_sig(self.u, pickled),
+        }
     }
 
     /// Records the annotation classes of modifiers `mods` on `s`: all on a definition in a pickled
