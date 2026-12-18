@@ -65,13 +65,17 @@ object ScivoloNativePlugin extends AutoPlugin {
     }
   }
 
-  /** Determines the command that links `config` from the files of `classpath` (`Link.command`). */
+  /**
+   * Determines the command that links `config` from the files of `classpath` (`Link.command`),
+   * logging how it differs from Scala Native's link (`NativeOptions.report`).
+   */
   private[sbtplugin] def command(
       config: Configuration,
       classpath: Def.Initialize[Task[Seq[File]]]
   ): Def.Initialize[Task[Seq[String]]] =
     Def.task {
       val native = (config / nativeLink / nativeConfig).value
+      NativeOptions.report(native, streams.value.log)
       val test = config.name == Test.name
       Link.command(
         Link.Input(

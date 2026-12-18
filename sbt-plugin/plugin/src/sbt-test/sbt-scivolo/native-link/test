@@ -31,8 +31,20 @@ $ delete src/test/scala/hello/FailingSuite.scala
 > run
 > checkOutput Hello, Scivolo!
 
-# A nativeConfig setting Scivolo does not support fails the link.
-> set nativeConfig ~= (_.withMode(scala.scalanative.build.Mode.releaseFast))
+# A release mode links; the heap sizes of the garbage collector config are built in, and
+# GC_MAXIMUM_HEAP_SIZE still overrides them.
+> set nativeConfig ~= (_.withMode(scala.scalanative.build.Mode.releaseFast).withGarbageCollectorConfig(_.withInitialHeapSize(scala.scalanative.build.MemorySize.mb(2)).withMaxHeapSize(scala.scalanative.build.MemorySize.mb(48))))
+> nativeLink
+> checkLink main true
+> checkMaxHeap 50331648 33554432
+> session clear
+
+# A nativeConfig setting Scivolo does not support fails the link, as does one Scala Native's
+# build refuses.
+> set nativeConfig ~= (_.withGarbageCollectorConfig(_.withLogLevel(scala.scalanative.build.GarbageCollectorConfig.LogLevel.Debug)))
+-> nativeLink
+> session clear
+> set nativeConfig ~= (_.withGarbageCollectorConfig(_.withThreads(2)))
 -> nativeLink
 > session clear
 > nativeLink

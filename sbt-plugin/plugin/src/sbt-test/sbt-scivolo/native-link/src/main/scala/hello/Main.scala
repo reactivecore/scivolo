@@ -5,5 +5,7 @@ object Greeting {
 }
 
 object Main {
-  def main(args: Array[String]): Unit = println(Greeting.text)
+  def main(args: Array[String]): Unit =
+    if (args.isEmpty) println(Greeting.text)
+    else println(scala.scalanative.runtime.GC.getMaxHeapSize())
 }

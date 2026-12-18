@@ -14,8 +14,10 @@ settings must come after sbt-scala-native's.
   `ScalaNativePlugin` and `ScivoloPlugin` replaces `Compile / nativeLink` and `Test / nativeLink`
   of the Scala 3.9 projects; `disablePlugins(ScivoloPlugin)` keeps Scala Native's linker.
 - A project on another Scala Native version is refused, as is a `nativeConfig` setting that
-  changes the program and that `scivolo-aot` does not honour (GC, mode, LTO, …) where it is not
-  the default. Settings of Scala Native's own toolchain (clang, optimizer) are left out.
+  changes the program and that `scivolo-aot` does not honour (GC, LTO, a collector setting its
+  prebuilt runtime has built in, …) where it is not the default. Settings of Scala Native's own
+  toolchain (clang, optimizer, `mode`) are left out. The collector's heap sizes and ratios, resolved
+  as Scala Native resolves them, become `scivolo-aot`'s `--gc-*` options.
 - An unchanged link is skipped: in sbt 1 by a stamp of the classpath, the command and the
   distribution; in sbt 2 by sbt's task cache alone, which keeps the executable.
 

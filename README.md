@@ -118,6 +118,10 @@ scivolo-aot -o hello hello.scala
 - A `Thread` is an OS thread, so threads run in parallel. `--no-multithreading` builds a
   single-threaded executable, in which `Thread.start` ends the program; it goes after the next
   release.
+- `--gc-initial-heap-size SIZE`, `--gc-max-heap-size SIZE` (e.g. `512M`, `1G`), `--gc-time-ratio`
+  and `--gc-max-free-ratio` build the collector's settings in, as Scala Native's
+  `garbageCollectorConfig` does; `GC_INITIAL_HEAP_SIZE`, `GC_MAXIMUM_HEAP_SIZE`, `GC_TIME_RATIO`
+  and `GC_MAX_FREE_RATIO` still override them when the program starts.
 
 ## JVM-Compiler
 
@@ -171,8 +175,10 @@ versions, those with a compiler plugin (other than Scala Native's own) and those
 `disablePlugins(ScivoloPlugin)` keep their own compiler.
 Scala Native projects (sbt-scala-native 0.5.13, Scala 3.9) compile with `scivolo-aot` into NIR and TASTy
 files, without Scala Native's compiler plugin, and `scivolo-aot` links the executables of `run` and
-`test`; an unchanged link is skipped, and a `nativeConfig` setting it does not support (GC, mode, LTO, …)
-fails the link. Java sources of a Scala Native project are refused.
+`test`; an unchanged link is skipped. Every `mode` links with scivolo-aot's one optimisation level, the
+heap sizes and ratios of `garbageCollectorConfig` are built in, and a `nativeConfig` setting it does not
+support (GC, LTO, the collector's log level, …) fails the link. Java sources of a Scala Native project are
+refused.
 Zinc compiles incrementally. With
 `semanticdbEnabled := true` it writes dotty's SemanticDB files for scalafix and Metals
 ([differences](docs/conformance.md#semanticdb)).

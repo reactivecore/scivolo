@@ -31,3 +31,16 @@ checkOutput := {
   val out = scala.sys.process.Process(exe.getAbsolutePath).!!
   assert(out == expected + "\n", s"$exe printed: $out")
 }
+
+lazy val checkMaxHeap = inputKey[Unit](
+  "Checks the maximum heap size of the main executable: `built` bytes, and `env` bytes when GC_MAXIMUM_HEAP_SIZE is `env`"
+)
+
+checkMaxHeap := {
+  val Seq(built, env) = Def.spaceDelimited().parsed
+  val exe = executable(crossTarget.value, moduleName.value, "main").getAbsolutePath
+  val withoutEnv = scala.sys.process.Process(Seq(exe, "heap")).!!
+  assert(withoutEnv == built + "\n", s"$exe has a maximum heap of $withoutEnv")
+  val withEnv = scala.sys.process.Process(Seq(exe, "heap"), None, "GC_MAXIMUM_HEAP_SIZE" -> env).!!
+  assert(withEnv == env + "\n", s"$exe has a maximum heap of $withEnv with GC_MAXIMUM_HEAP_SIZE=$env")
+}
