@@ -140,15 +140,7 @@ impl Gen<'_, '_> {
     /// Whether a term owns `sym` directly or through classes, before local classes were lifted
     /// (dotty's `isLocal` at erasure).
     pub fn is_local(&self, sym: SymbolId) -> bool {
-        let mut s = sym;
-        while let Some(o) = self.l.original_owner(s) {
-            match self.l.u.symbol(o).kind {
-                Kind::Package => return false,
-                k if k.is_term() => return true,
-                _ => s = o,
-            }
-        }
-        false
+        super::discovery::is_local(self.l, sym)
     }
 
     /// The forwarder `sym` is to a default method of a JDK interface its class implements, if it

@@ -5,6 +5,7 @@
 
 use super::Gen;
 use super::descriptors::method_descriptor;
+use lower::Lower;
 use names::nme;
 use tasty::tags::{ABSTRACT, PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified, TRAIT};
 use tasty::{Kind, SymbolId};
@@ -51,60 +52,76 @@ pub struct DefApi {
 }
 
 impl Gen<'_, '_> {
-    /// Determines what Zinc knows of class `sym`; none for a local class (dotty's `isLocal` before
-    /// local classes are lifted).
+    /// Determines what Zinc knows of class `sym` (`non_local`).
     pub fn non_local(&mut self, sym: SymbolId) -> Option<NonLocal> {
-        if self.is_local(sym) {
-            return None;
-        }
-        let u = &mut *self.l.u;
-        let kind = match (u.is_module_class(sym), u.symbol(sym).flags.has(TRAIT)) {
-            (true, _) => ApiKind::Module,
-            (false, true) => ApiKind::Trait,
-            (false, false) => ApiKind::Class,
-        };
-        let top_level = u.symbol(sym).owner.is_some_and(|o| u.symbol(o).kind == Kind::Package);
-        let is_abstract = kind == ApiKind::Trait || u.symbol(sym).flags.has(ABSTRACT);
-        let bases = u.linearization(sym).into_iter().skip(1).map(|b| type_name(u, b)).collect();
-        let defs = self.api_defs(sym, kind);
-        let u = &mut *self.l.u;
-        let annotations = annotation_names(u, sym);
-        let api =
-            ClassApi { kind, top_level, public: is_public(u, sym), is_abstract, bases, annotations, defs };
-        Some(NonLocal { name: scala_name(u, sym), api: Some(api) })
+        non_local(self.l, sym)
     }
+}
 
-    /// The methods of class `c` of kind `kind`, declared and inherited from bases not of Scala 2,
-    /// that carry annotations or are a `main`, but an object's constructor (dotty's
-    /// `apiClassStructure`).
-    fn api_defs(&mut self, c: SymbolId, kind: ApiKind) -> Vec<DefApi> {
-        let declared = self.l.u.symbol(c).decls.clone();
-        let mut members = declared.clone();
-        for base in self.l.u.linearization(c).into_iter().skip(1).filter(|&b| !self.l.u.is_scala2(b)) {
-            let inherited = self.l.u.symbol(base).decls.clone();
-            let kept = inherited.into_iter().filter(|&m| !self.l.u.symbol(m).flags.has(PRIVATE));
-            members.extend(kept.filter(|m| !declared.contains(m)));
-        }
-        let mut out = Vec::new();
-        for m in members {
-            let constructor = self.l.u.is_constructor(m);
-            if self.l.u.symbol(m).kind != Kind::Def || constructor && kind == ApiKind::Module {
-                continue;
-            }
-            let concrete = lower::has_body(self.l, m) || self.l.u.is_concrete_classfile_member(m);
-            let u = &mut *self.l.u;
-            let annotations = annotation_names(u, m);
-            let public = is_public(u, m);
-            let main = u.symbol(m).name == nme::MAIN
-                && public
-                && concrete
-                && method_descriptor(u, m) == MAIN_DESCRIPTOR;
-            if main || !annotations.is_empty() {
-                out.push(DefApi { name: u.symbol(m).name.clone(), public, main, annotations });
-            }
-        }
-        out
+/// Determines what Zinc knows of class `sym` of lowered unit `l`, for any backend; none for a
+/// local class (dotty's `isLocal` before local classes are lifted).
+pub fn non_local(l: &mut Lower, sym: SymbolId) -> Option<NonLocal> {
+    if is_local(l, sym) {
+        return None;
     }
+    let u = &mut *l.u;
+    let kind = match (u.is_module_class(sym), u.symbol(sym).flags.has(TRAIT)) {
+        (true, _) => ApiKind::Module,
+        (false, true) => ApiKind::Trait,
+        (false, false) => ApiKind::Class,
+    };
+    let top_level = u.symbol(sym).owner.is_some_and(|o| u.symbol(o).kind == Kind::Package);
+    let is_abstract = kind == ApiKind::Trait || u.symbol(sym).flags.has(ABSTRACT);
+    let bases = u.linearization(sym).into_iter().skip(1).map(|b| type_name(u, b)).collect();
+    let defs = api_defs(l, sym, kind);
+    let u = &mut *l.u;
+    let annotations = annotation_names(u, sym);
+    let api = ClassApi { kind, top_level, public: is_public(u, sym), is_abstract, bases, annotations, defs };
+    Some(NonLocal { name: scala_name(u, sym), api: Some(api) })
+}
+
+/// Whether a term owns `sym` directly or through classes, before local classes were lifted
+/// (dotty's `isLocal` at erasure).
+pub fn is_local(l: &Lower, sym: SymbolId) -> bool {
+    let mut s = sym;
+    while let Some(o) = l.original_owner(s) {
+        match l.u.symbol(o).kind {
+            Kind::Package => return false,
+            k if k.is_term() => return true,
+            _ => s = o,
+        }
+    }
+    false
+}
+
+/// The methods of class `c` of kind `kind`, declared and inherited from bases not of Scala 2,
+/// that carry annotations or are a `main`, but an object's constructor (dotty's
+/// `apiClassStructure`).
+fn api_defs(l: &mut Lower, c: SymbolId, kind: ApiKind) -> Vec<DefApi> {
+    let declared = l.u.symbol(c).decls.clone();
+    let mut members = declared.clone();
+    for base in l.u.linearization(c).into_iter().skip(1).filter(|&b| !l.u.is_scala2(b)) {
+        let inherited = l.u.symbol(base).decls.clone();
+        let kept = inherited.into_iter().filter(|&m| !l.u.symbol(m).flags.has(PRIVATE));
+        members.extend(kept.filter(|m| !declared.contains(m)));
+    }
+    let mut out = Vec::new();
+    for m in members {
+        let constructor = l.u.is_constructor(m);
+        if l.u.symbol(m).kind != Kind::Def || constructor && kind == ApiKind::Module {
+            continue;
+        }
+        let concrete = lower::has_body(l, m) || l.u.is_concrete_classfile_member(m);
+        let u = &mut *l.u;
+        let annotations = annotation_names(u, m);
+        let public = is_public(u, m);
+        let main =
+            u.symbol(m).name == nme::MAIN && public && concrete && method_descriptor(u, m) == MAIN_DESCRIPTOR;
+        if main || !annotations.is_empty() {
+            out.push(DefApi { name: u.symbol(m).name.clone(), public, main, annotations });
+        }
+    }
+    out
 }
 
 /// Determines the full name of class `c` in Scala, an object's without the `$` of its class

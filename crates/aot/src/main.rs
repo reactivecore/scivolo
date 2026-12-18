@@ -3,6 +3,7 @@
 mod blob;
 mod classes;
 mod codegen;
+mod compile;
 mod entry;
 mod exports;
 mod frontend;
@@ -24,7 +25,8 @@ pub type R<T> = Result<T, String>;
 #[derive(Parser)]
 #[command(name = "scivolo-aot", version = version::VERSION)]
 struct Args {
-    /// Directory of `.nir` files to link, or jar whose TASTy and NIR the sources use.
+    /// Directory of `.nir` files to link (and `.tasty` files `-d` sources see), or jar whose TASTy
+    /// and NIR the sources use.
     #[arg(long = "cp")]
     classpath: Vec<PathBuf>,
     /// Name of an `(Int) => Int` method the executable calls with its argument, instead of a
@@ -34,9 +36,20 @@ struct Args {
     /// Path of the executable.
     #[arg(short = 'o', required_unless_present = "out_dir")]
     output: Option<PathBuf>,
-    /// Directory the NIR of the sources goes to, instead of an executable.
+    /// Directory the NIR and TASTy of the sources go to, instead of an executable; the sources see
+    /// the TASTy of the `--cp` directories, such as an earlier compile's output, if they exist.
     #[arg(short = 'd', conflicts_with = "output")]
     out_dir: Option<PathBuf>,
+    /// With `-d`: writes the files, main classes and problems of the run to this file for a build
+    /// tool, as scivolo-jvm does (`jvmgen::report` describes its records).
+    #[arg(long, requires = "out_dir")]
+    report: Option<PathBuf>,
+    /// With `-d`: writes into the report what sbt's Zinc knows of each class that is not local.
+    #[arg(long, requires = "out_dir")]
+    zinc_api: bool,
+    /// A compiler option of all sources, before those of their directives; repeatable.
+    #[arg(long = "scalac-option", value_name = "OPTION", allow_hyphen_values = true)]
+    scalac_options: Vec<String>,
     /// The object or class whose `main` the executable runs; needed when several have one.
     #[arg(long)]
     main: Option<String>,
@@ -85,7 +98,7 @@ fn check(args: &Args, srcs: &[String], named: &[String]) -> R<()> {
         return Err(format!("{path}: no such directory"));
     }
     if args.out_dir.is_some() && (srcs.is_empty() || args.main.is_some() || args.entry.is_some()) {
-        return Err("-d writes the NIR of sources; it takes sources and neither --main nor --entry".into());
+        return Err("-d compiles sources; it takes sources and neither --main nor --entry".into());
     }
     match (srcs.is_empty(), named, &args.main, &args.entry) {
         (true, [_], Some(_), _) => Err("a main class both as an argument and with --main".into()),
@@ -106,7 +119,10 @@ fn run(args: &Args) -> R<()> {
     let quirks = args.quirks.quirks()?;
     let unit = match srcs.is_empty() {
         true => None,
-        false => Some(frontend::read(&sources::collect(&srcs)?, args.sourceroot.as_deref())?),
+        false => {
+            let paths = sources::collect(&srcs)?;
+            Some(frontend::read(&paths, args.sourceroot.as_deref(), &args.scalac_options)?)
+        }
     };
     let unit = unit.map(|mut u| {
         u.quirks = quirks;
@@ -127,14 +143,20 @@ fn run(args: &Args) -> R<()> {
     // not compiled into the executable.
     lib_jars.extend(libs::deps::fetch(&libraries)?);
     let image = libs::image(&lib_jars).map_err(|e| format!("library image: {e}"))?;
+    if let (Some(out), Some(unit)) = (&args.out_dir, &unit) {
+        let (report, zinc_api, timings) = (args.report.as_deref(), args.zinc_api, args.timings);
+        let dirs: Vec<PathBuf> = dirs.iter().filter(|d| d.exists()).cloned().collect();
+        let request = compile::Request { out, jars: &lib_jars, dirs: &dirs, report, zinc_api, timings };
+        if !compile::run(unit, image, &request)? {
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
     let mut classpath = dirs;
     let main = match (unit, &named[..], &args.main) {
         (None, [main], _) | (None, [], Some(main)) => Some(main.clone()),
         (None, _, _) => None,
         (Some(unit), _, _) => {
-            if let Some(out) = &args.out_dir {
-                return frontend::compile_into(&unit, image, out);
-            }
             let (nir, mains) = frontend::compile(&unit, &lib_jars, image)?;
             timings.lap("frontend");
             classpath.insert(0, nir);

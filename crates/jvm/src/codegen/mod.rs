@@ -55,7 +55,7 @@ mod traits;
 mod tries;
 
 pub use class_bytes::ClassBytes;
-pub use discovery::{ApiKind, ClassApi, DefApi, MAIN_DESCRIPTOR, NonLocal};
+pub use discovery::{ApiKind, ClassApi, DefApi, MAIN_DESCRIPTOR, NonLocal, non_local, scala_name};
 
 use lower::output::Pickles;
 use lower::{Lower, Result, Unsupported};
