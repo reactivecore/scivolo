@@ -55,20 +55,22 @@ pub fn early_modules(
         let name = optimizer.closed.classes.get(cls).name;
         let constructor = services.world.member(name, "RE");
         let body = optimizer.body(services, constructor);
-        if body.is_some_and(|body| only_fills(&services.world.pool, &body.insts)) {
+        if body.is_some_and(|body| only_fills(&services.world.pool, &body.insts, name)) {
             early.insert(name);
         }
     }
     early
 }
 
-/// Whether `insts` are one block whose operations only allocate and store fields.
-fn only_fills(pool: &Pool, insts: &[Inst]) -> bool {
+/// Whether `insts`, of the constructor of module `own`, are one block whose operations only allocate
+/// and store fields.
+fn only_fills(pool: &Pool, insts: &[Inst], own: GlobalId) -> bool {
     let [Inst::Label(..), operations @ .., Inst::Ret(_)] = insts else { return false };
     operations.iter().all(|inst| {
         let Inst::Let { op, .. } = inst else { return false };
         match op {
             Op::Classalloc { zone: None, .. } | Op::Fence(_) => true,
+            Op::Module(name) => *name == own,
             Op::Fieldstore { obj, .. } => matches!(pool.val(*obj), Val::Local(..)),
             Op::Arrayalloc { init, zone: None, .. } => match pool.val(*init) {
                 Val::Int(n) => (0..=MAX_EARLY_ARRAY).contains(n),

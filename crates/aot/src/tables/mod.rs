@@ -3,6 +3,7 @@
 
 mod dispatch;
 mod rtti;
+mod trait_bits;
 
 use crate::R;
 use crate::classes::{ClassId, Classes, Kind, OBJECT};
@@ -40,6 +41,7 @@ pub fn define(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls) -
             ));
         }
     }
+    trait_bits::define(module, reach, decls, &ids)?;
     let program = Program { ids, meta, slot_methods: dispatch::slot_methods(reach, decls) };
     for cls in 0..reach.classes.all.len() as ClassId {
         rtti::define(module, reach, decls, &program, cls)?;

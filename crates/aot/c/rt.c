@@ -152,10 +152,3 @@ void *scalanative_static_classlist_section(void) {
     return bounds;
 }
 
-// Whether `trait` is among the `count` traits at `interfaces`.
-int8_t scivolo_aot_has_trait(void *const *interfaces, int32_t count, const void *trait) {
-    for (int32_t i = 0; i < count; i++)
-        if (interfaces[i] == trait)
-            return 1;
-    return 0;
-}

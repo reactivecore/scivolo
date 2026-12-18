@@ -57,6 +57,8 @@ pub struct Decls {
     pub facts: Facts,
     /// The instances of the constant modules used.
     pub constant_modules: FxHashMap<ClassId, DataId>,
+    /// The bit table of each trait tested for, defined with the tables (`tables::trait_bits`).
+    pub trait_bits: FxHashMap<ClassId, DataId>,
     /// The thunk of each C function called through a guarded call (`c_unwind`).
     pub thunks: FxHashMap<FuncId, FuncId>,
 }
@@ -94,6 +96,7 @@ impl Decls {
             linktime,
             facts: Facts::default(),
             constant_modules: FxHashMap::default(),
+            trait_bits: FxHashMap::default(),
             thunks: FxHashMap::default(),
         })
     }

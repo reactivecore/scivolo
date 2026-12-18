@@ -1,4 +1,4 @@
-//! Type tests: `is` by class id range or trait search, and the checked `as`.
+//! Type tests: `is` by class id range or the bits of a trait, and the checked `as`.
 
 use super::body::FnBuilder;
 use super::flow::Fact;
@@ -64,33 +64,41 @@ impl FnBuilder<'_, '_> {
 
     /// Whether the class with metadata `rtti` is or extends `cls`: a comparison with the only class
     /// with instances that does, if the whole program is known and has one, a class id range test,
-    /// or a search of the object's traits.
+    /// or a look at the trait's bit table.
     fn has_class(&mut self, rtti: Value, cls: ClassId) -> R<Value> {
-        let ptr = self.decls.ptr;
         let name = self.reach.classes.get(cls).name;
         if let Some(&only) = self.decls.facts.only_instances.get(&name) {
             let only = self.reach.link(only)?;
             let only = self.rtti_addr(only)?;
             return Ok(self.b.ins().icmp(IntCC::Equal, rtti, only));
         }
-        let target = self.rtti_addr(cls)?;
-        let l = &self.decls.rtti;
-        let (id, range, traits, count) = (l.id, l.range, l.interfaces, l.interfaces_count);
+        let (id, range) = (self.decls.rtti.id, self.decls.rtti.range);
         Ok(if self.reach.classes.get(cls).kind == Kind::Trait {
-            let list = self.load(ptr, rtti, traits);
-            let n = self.load(types::I32, rtti, count);
-            let params = [ptr, types::I32, ptr];
-            let has = self.decls.import(self.module, "scivolo_aot_has_trait", &params, Some(types::I8))?;
-            let fref = self.module.declare_func_in_func(has, self.b.func);
-            let call = self.b.ins().call(fref, &[list, n, target]);
-            self.b.inst_results(call)[0]
+            let own = self.load(types::I32, rtti, id);
+            self.has_trait(own, cls)?
         } else {
             let own = self.load(types::I32, rtti, id);
+            let target = self.rtti_addr(cls)?;
             let lo = self.load(types::I32, target, id);
             let hi = self.load(types::I32, target, range);
             let offset = self.b.ins().isub(own, lo);
             let width = self.b.ins().isub(hi, lo);
             self.b.ins().icmp(IntCC::UnsignedLessThanOrEqual, offset, width)
         })
+    }
+
+    /// Whether the class with id `class` extends `of`: its bit in the table of the trait.
+    fn has_trait(&mut self, class: Value, of: ClassId) -> R<Value> {
+        let ptr = self.decls.ptr;
+        let bits = self.decls.trait_bits(self.module, self.reach, of)?;
+        let bits = self.module.declare_data_in_func(bits, self.b.func);
+        let bits = self.b.ins().symbol_value(ptr, bits);
+        let at = self.b.ins().ushr_imm_u(class, 3);
+        let at = self.b.ins().uextend(ptr, at);
+        let at = self.b.ins().iadd(bits, at);
+        let byte = self.load(types::I8, at, 0);
+        let in_byte = self.b.ins().band_imm_u(class, 7);
+        let bit = self.b.ins().ushr(byte, in_byte);
+        Ok(self.b.ins().band_imm_u(bit, 1))
     }
 }
