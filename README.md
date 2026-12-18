@@ -174,8 +174,8 @@ The sbt plugin (sbt 1.x and 2.x) compiles the main and test sources of every Sca
 versions, those with a compiler plugin (other than Scala Native's own) and those with
 `disablePlugins(ScivoloPlugin)` keep their own compiler.
 Scala Native projects (sbt-scala-native 0.5.13, Scala 3.9) compile with `scivolo-aot` into NIR and TASTy
-files, without Scala Native's compiler plugin, and `scivolo-aot` links the executables of `run` and
-`test`; an unchanged link is skipped. Every `mode` links with scivolo-aot's one optimisation level, the
+files, without Scala Native's compiler plugin, and `scivolo-aot` links the executables of `run`,
+`test`, `nativeLinkReleaseFast` and `nativeLinkReleaseFull`; an unchanged link is skipped. Every `mode` links with scivolo-aot's one optimisation level, the
 heap sizes and ratios of `garbageCollectorConfig` are built in, and a `nativeConfig` setting it does not
 support (GC, LTO, the collector's log level, …) fails the link. Java sources of a Scala Native project are
 refused.

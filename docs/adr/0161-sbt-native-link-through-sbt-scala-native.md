@@ -11,8 +11,10 @@ settings must come after sbt-scala-native's.
 
 ## Decision
 - sbt-scivolo depends on sbt-scala-native 0.5.13. An auto plugin that requires
-  `ScalaNativePlugin` and `ScivoloPlugin` replaces `Compile / nativeLink` and `Test / nativeLink`
-  of the Scala 3.9 projects; `disablePlugins(ScivoloPlugin)` keeps Scala Native's linker.
+  `ScalaNativePlugin` and `ScivoloPlugin` replaces `nativeLink`, `nativeLinkReleaseFast` and
+  `nativeLinkReleaseFull` of `Compile` and `Test` of the Scala 3.9 projects, so that Scala Native's
+  linker never links NIR scivolo-aot wrote; `disablePlugins(ScivoloPlugin)` keeps Scala Native's
+  linker.
 - A project on another Scala Native version is refused, as is a `nativeConfig` setting that
   changes the program and that `scivolo-aot` does not honour (GC, LTO, a collector setting its
   prebuilt runtime has built in, …) where it is not the default. Settings of Scala Native's own

@@ -6,13 +6,13 @@ scalaVersion := "3.9.0"
 libraryDependencies += "org.scalameta" % "munit_native0.5_3" % "1.3.6" % Test
 
 lazy val checkLink = inputKey[Unit](
-  "Checks that scivolo-aot linked the executable of `main` or `test`, and whether it did since the last check (`true`) or not (`false`)"
+  "Checks that scivolo-aot linked the executable of `main`, `test`, `release-fast` or `release-full`, and whether it did since the last check (`true`) or not (`false`)"
 )
 
 lazy val checkOutput = inputKey[Unit]("Checks what the main executable prints")
 
 def executable(dir: File, name: String, kind: String): File =
-  dir / (if (kind == "test") s"$name-test" else name)
+  dir / (if (kind == "main") name else s"$name-$kind")
 
 checkLink := {
   val Seq(kind, relinked) = Def.spaceDelimited().parsed

@@ -39,6 +39,12 @@ $ delete src/test/scala/hello/FailingSuite.scala
 > checkMaxHeap 50331648 33554432
 > session clear
 
+# The release links link with scivolo-aot too, into the executables Scala Native names.
+> nativeLinkReleaseFast
+> checkLink release-fast true
+> nativeLinkReleaseFull
+> checkLink release-full true
+
 # A nativeConfig setting Scivolo does not support fails the link, as does one Scala Native's
 # build refuses.
 > set nativeConfig ~= (_.withGarbageCollectorConfig(_.withLogLevel(scala.scalanative.build.GarbageCollectorConfig.LogLevel.Debug)))

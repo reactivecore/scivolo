@@ -10,11 +10,11 @@ import scivolo.sbtplugin.ScivoloPlugin.autoImport.*
  * Compiles every Scala 3.9 project of sbt-scala-native that `ScivoloPlugin` compiles with the
  * distribution's scivolo-aot, into NIR and TASTy files, without Scala Native's compiler plugin and
  * its options; a project with another compiler plugin keeps dotty and Scala Native's plugin.
- * Links the executables of `run` and `test` of every Scala 3.9 project of sbt-scala-native with
- * scivolo-aot instead of Scala Native's linker: `Compile / nativeLink` and `Test / nativeLink`
- * (main class Scala Native's `TestMain`), into the files Scala Native links, skipped when nothing
- * changed (ADR 0161). `disablePlugins(ScivoloPlugin)` keeps Scala Native's compiler plugin and
- * linker; `nativeLinkReleaseFast` and `nativeLinkReleaseFull` stay Scala Native's.
+ * Links the executables of every Scala 3.9 project of sbt-scala-native with scivolo-aot instead of
+ * Scala Native's linker: `nativeLink`, `nativeLinkReleaseFast` and `nativeLinkReleaseFull` of
+ * `Compile` and `Test` (main class Scala Native's `TestMain`), into the files Scala Native links,
+ * skipped when nothing changed (ADR 0161). `disablePlugins(ScivoloPlugin)` keeps Scala Native's
+ * compiler plugin and linker.
  */
 object ScivoloNativePlugin extends AutoPlugin {
   override def requires = ScalaNativePlugin && ScivoloPlugin
@@ -48,9 +48,9 @@ object ScivoloNativePlugin extends AutoPlugin {
 
   /**
    * Determines the change to the compiler options of `config` where Scivolo compiles the project:
-   * Scala Native's plugin options removed, `NativeOption` and a `ProvidedOption` for each runtime
-   * library of the class path added. Refuses a Java source and a runtime library of another Scala
-   * Native version.
+   * Scala Native's plugin options removed (the bridge drops those added later), `NativeOption` and
+   * a `ProvidedOption` for each runtime library of the class path added. Refuses a Java source and
+   * a runtime library of another Scala Native version.
    */
   private def compileOptions(config: Configuration): Def.Initialize[Task[Seq[String] => Seq[String]]] = {
     val classpath = Scalac.files(config / externalDependencyClasspath)
@@ -65,25 +65,34 @@ object ScivoloNativePlugin extends AutoPlugin {
     }
   }
 
+  /** The suffixes sbt-scala-native adds to the module name in the executables of its release links. */
+  private[sbtplugin] val ReleaseFastSuffix = "-release-fast"
+  private[sbtplugin] val ReleaseFullSuffix = "-release-full"
+
   /**
-   * Determines the command that links `config` from the files of `classpath` (`Link.command`),
-   * logging how it differs from Scala Native's link (`NativeOptions.report`).
+   * Determines the command with which `link` (`nativeLink`, `nativeLinkReleaseFast` or
+   * `nativeLinkReleaseFull`) of `config` links, with its `nativeConfig`, from the files of
+   * `classpath` (`Link.command`) into the executable of the module name with `suffix`, logging how
+   * it differs from Scala Native's link (`NativeOptions.report`).
    */
   private[sbtplugin] def command(
       config: Configuration,
+      link: TaskKey[?],
+      suffix: String,
       classpath: Def.Initialize[Task[Seq[File]]]
   ): Def.Initialize[Task[Seq[String]]] =
     Def.task {
-      val native = (config / nativeLink / nativeConfig).value
+      val native = (config / link / nativeConfig).value
       NativeOptions.report(native, streams.value.log)
       val test = config.name == Test.name
+      val module = (config / moduleName).value + suffix
       Link.command(
         Link.Input(
           aot = aot.value,
           classpath = classpath.value,
           main = (config / selectMainClass).value,
           config = native,
-          output = Link.output((config / crossTarget).value, (config / moduleName).value, native, test)
+          output = Link.output((config / crossTarget).value, module, native, test)
         )
       )
     }
