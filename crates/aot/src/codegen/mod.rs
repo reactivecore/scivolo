@@ -20,6 +20,7 @@ mod external_threads;
 mod frames;
 mod functions;
 mod initializers;
+mod insts;
 mod intrinsics;
 mod linktime;
 mod memory;

@@ -1,6 +1,7 @@
 mod exported;
 mod linked;
 mod multithreading;
+mod optional;
 mod together;
 
 use std::io::Read;

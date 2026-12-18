@@ -4,7 +4,7 @@ use super::Decls;
 use super::stackalloc;
 use crate::R;
 use crate::reach::Reach;
-use cranelift_codegen::ir::{Block, InstBuilder, SourceLoc, TrapCode, Value, types};
+use cranelift_codegen::ir::{Block, SourceLoc, Value, types};
 use cranelift_frontend::FunctionBuilder;
 use cranelift_module::{FuncId, Module};
 use cranelift_object::ObjectModule;
@@ -166,48 +166,5 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
     /// The Cranelift type of NIR type `t`.
     pub fn ty(&self, t: TypeId) -> R<types::Type> {
         self.decls.value_type(&self.reach.world.pool, t)
-    }
-
-    /// Translates one instruction; `true` when it ends the block.
-    fn inst(&mut self, inst: &Inst) -> R<bool> {
-        match inst {
-            Inst::Let { id, op, unwind, .. } => {
-                self.unwind = unwind.clone();
-                if let Some(v) = self.op(id.0, op)? {
-                    self.vals.insert(id.0, v);
-                }
-                if super::unwind::may_throw(&self.decls.facts, op) {
-                    self.after_call(unwind)?;
-                }
-                return Ok(false);
-            }
-            Inst::Throw(v, unwind) => self.throw(*v, unwind)?,
-            Inst::Ret(v) => {
-                let ret = self.b.func.signature.returns.first().map(|r| r.value_type);
-                let args = match (ret, self.ret_ty) {
-                    (Some(_), Some(ty)) => self.flat_arg(*v, ty)?,
-                    (Some(t), None) => vec![self.arg(*v, t)?],
-                    (None, _) => vec![],
-                };
-                if self.release_fence {
-                    self.b.ins().fence();
-                }
-                self.b.ins().return_(&args);
-            }
-            Inst::Jump(next) => self.jump(next)?,
-            Inst::If(c, then, els) => self.branch(*c, then, els)?,
-            Inst::Switch(scrut, default, cases) => self.switch(*scrut, default, cases)?,
-            Inst::Unreachable(_) => {
-                self.b.ins().trap(TrapCode::unwrap_user(1));
-            }
-            Inst::LinktimeIf(cond, then, els) => {
-                let taken = self.decls.linktime.decide(self.reach.world, cond)?;
-                self.jump(if taken { then } else { els })?;
-            }
-            Inst::Label(..) => {
-                return Err(format!("instruction not supported yet: {inst:?}"));
-            }
-        }
-        Ok(true)
     }
 }

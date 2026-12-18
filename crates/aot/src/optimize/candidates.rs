@@ -62,12 +62,14 @@ impl Candidate {
 
 /// Determines whether `defn` keeps its meaning inside another method's frame, and its body is the
 /// one the program runs: no `@noinline` or extern method, no method the codegen replaces or
-/// evaluates, none that walks the stack or that builds a throwable, whose frames a stack trace
+/// evaluates, none that names a class the classpath lacks, which stops the program only when it
+/// is called, none that walks the stack or that builds a throwable, whose frames a stack trace
 /// leaves out.
 pub fn inlinable(world: &mut World, closed: &ClosedWorld, defn: &Defn) -> bool {
     let g = defn.name;
     let kept = |a: &Attr| matches!(a, Attr::NoInline | Attr::NoOpt | Attr::Extern { .. });
-    if defn.attrs.iter().any(kept) || codegen::has_own_translation(world, g) {
+    let own = closed.incomplete.contains(&g) || codegen::has_own_translation(world, g);
+    if own || defn.attrs.iter().any(kept) {
         return false;
     }
     let sig = world.pool.member_sig(g).unwrap_or("");

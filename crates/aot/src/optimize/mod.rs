@@ -4,7 +4,6 @@
 mod candidates;
 mod closed_world;
 mod facts;
-mod frame;
 mod inliner;
 mod interface_slots;
 
@@ -54,9 +53,9 @@ impl Optimizer {
     /// translation reached `reach` and evaluated its link-time conditions with `linktime`.
     pub fn new(reach: Reach, linktime: &mut Linktime, mode: Mode) -> Self {
         let interface_slots = InterfaceSlots::assign(&reach);
-        let Reach { world, classes, allocated, modules, libraries, .. } = reach;
+        let Reach { world, classes, allocated, incomplete, modules, libraries, .. } = reach;
         let mut optimizer = Optimizer {
-            closed: ClosedWorld::new(classes, &allocated),
+            closed: ClosedWorld::new(classes, &allocated, incomplete),
             libraries,
             facts: Facts::default(),
             mode,

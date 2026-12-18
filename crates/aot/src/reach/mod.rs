@@ -33,6 +33,8 @@ pub struct Reach<'w> {
     pub dyncalls: FxHashSet<StrId>,
     /// The C libraries `@link`s of reached definitions name, each with the first class asking.
     pub libraries: BTreeMap<String, String>,
+    /// The functions that name a class the classpath lacks, translated to a stop of the program.
+    pub incomplete: FxHashSet<GlobalId>,
     /// The definitions whose `@link`s `libraries` has.
     attrs_read: FxHashSet<GlobalId>,
     /// The allocated classes and called methods `dispatch_targets` has paired.
@@ -57,6 +59,7 @@ impl<'w> Reach<'w> {
             slot_calls: FxHashMap::default(),
             dyncalls: FxHashSet::default(),
             libraries: BTreeMap::new(),
+            incomplete: FxHashSet::default(),
             attrs_read: FxHashSet::default(),
             dispatched: Dispatched::default(),
             resolved: 0,
