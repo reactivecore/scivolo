@@ -122,8 +122,9 @@ fn required_bounds(
     let mut declared = Vec::new();
     for (&s, &v) in syms.iter().zip(&vars) {
         let info = t.u.info(s);
-        let bounds = t.u.bounds(info).map(|(lo, hi)| (subst(t.u, lo), subst(t.u, hi)));
-        let (lo, hi) = bounds.unwrap_or((tasty::NOTHING, tasty::ANY));
+        let (lo, hi) = t.u.bounds(info).unwrap_or((tasty::NOTHING, tasty::ANY));
+        let lo = if t.refers_to(lo, syms) { tasty::NOTHING } else { subst(t.u, lo) };
+        let hi = if t.refers_to(hi, syms) { tasty::ANY } else { subst(t.u, hi) };
         t.constraint.declare(t.u, v, lo, hi);
         ok &= t.conforms(lo, v) && t.conforms(v, hi);
         declared.push((lo, hi));
@@ -131,7 +132,10 @@ fn required_bounds(
 
     let pat = subst(t.u, pat);
     let ok = ok && constrain_pattern(t, pat, sel).unwrap_or(false);
-    ok.then(|| vars.iter().zip(declared).map(|(&v, d)| t.types().var_bounds_of(v, d)).collect())
+    ok.then(|| {
+        let bounds = vars.iter().zip(declared).map(|(&v, d)| t.types().var_bounds_of(v, d)).collect();
+        t.with_own_upper_bounds(bounds, syms)
+    })
 }
 
 /// Tells whether a wildcard argument of selector type `sel` has a bound with a wildcard argument,

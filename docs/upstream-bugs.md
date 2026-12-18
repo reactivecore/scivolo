@@ -1160,7 +1160,8 @@ the release binaries, run from the repository root:
     `Typer.typedAppliedTypeTree`'s `tparamBounds`).
     - `case x: Ord[t]` bounds `t <: Ord[Ord[?]#T]`; `Ord[?]#T` is one type for every scrutinee,
       so a value of one `Ord` class passes as the argument of another's.
-    - The own frontend types it as dotty does and fails the same way.
+    - scivolo: no. It bounds each pattern-bound type by its own arguments, `t <: Ord[t]`, and
+      refuses the program with `[E007] Found: u Required: t` at `y.self.self` (JVM and VM).
     - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
 
       ```scala
