@@ -168,10 +168,11 @@ impl Typer<'_> {
         }
     }
 
-    /// Reports `inline` on a definition other than a method or strict value, `lazy` on a method
-    /// and `erased` on a definition other than a strict value.
+    /// Reports `inline` on a type, object or variable, `lazy` on a method or variable and
+    /// `erased` on a definition other than a strict value.
     fn check_applicable(&mut self, tree: NodeId, d: &Modified) {
-        let inline_ok = d.kind.is_term() && !d.flags.is_one_of(f::MODULE.or(f::MUTABLE));
+        let variable = d.flags.is(f::MUTABLE) && (!d.flags.is(f::METHOD) || d.flags.is(f::ACCESSOR));
+        let inline_ok = d.kind.is_term() && !d.flags.is(f::MODULE) && !variable;
         let misplaced = [(f::INLINE, inline_ok), (f::LAZY, !d.flags.is_one_of(f::METHOD.or(f::MUTABLE)))];
         for (flag, ok) in misplaced {
             if d.flags.is(flag) && !d.flags.is(f::SYNTHETIC) && !ok {
