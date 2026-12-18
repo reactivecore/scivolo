@@ -12,8 +12,8 @@ use crate::{Kind, SymbolId, Universe};
 const MAX_UNWRAP: u32 = 16;
 
 impl Universe {
-    /// The erasure of `a & b`: of `a` unless it is `caps.Pure` in Java's erasure, as javac erases
-    /// a type parameter to its first bound, else of its `glb_side`.
+    /// The erasure of `a & b`: in Java's erasure of `a` unless it is `caps.Pure`, else of its
+    /// `glb_side`.
     pub fn erase_and(&mut self, a: TypeId, b: TypeId) -> Erased {
         let java = self.modes.erasure == crate::SourceLanguage::Java;
         let side = if java && !self.is_pure(a) { a } else { self.glb_side(a, b) };

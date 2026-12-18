@@ -325,13 +325,14 @@ impl Universe {
         self.phases.lifted.contains(&m)
     }
 
-    /// Records that bridge `b` bridges to a method of language `language` other than Scala 3, so
-    /// is erased by its rules (dotty's bridge of the erased type of the method it overrides).
+    /// Records that bridge or mixin forwarder `b` stands for a method of language `language` other
+    /// than Scala 3, so is erased by its rules (dotty's bridge of the erased type of the method it
+    /// overrides, a forwarder keeping a Java method's `JavaDefined`).
     pub fn set_bridge_language(&mut self, b: SymbolId, language: SourceLanguage) {
         self.outside.bridge_languages.insert(b, language);
     }
 
-    /// Gives the language `set_bridge_language` recorded for bridge `b`.
+    /// Gives the language `set_bridge_language` recorded for bridge or forwarder `b`.
     pub fn bridge_language(&self, b: SymbolId) -> Option<SourceLanguage> {
         self.outside.bridge_languages.get(&b).copied()
     }
