@@ -82,12 +82,17 @@ object ScivoloPlugin extends AutoPlugin {
 
   /**
    * Determines whether Scivolo compiles a project: one on Scala 3.9 without a compiler plugin
-   * (`addCompilerPlugin`, Scala Native's JUnit plugin), which Scivolo does not run;
-   * `ScivoloNativePlugin` removes Scala Native's own one where no other is.
+   * (`addCompilerPlugin`, Scala Native's JUnit plugin), which Scivolo does not run, other than
+   * Scala Native's own, which `ScivoloNativePlugin` leaves out then.
    */
   private[sbtplugin] val isCompiledByScivolo = Def.setting {
-    scalaVersion.value.startsWith(ScalaSeries) && !libraryDependencies.value.exists(isCompilerPlugin)
+    scalaVersion.value.startsWith(ScalaSeries) &&
+    !libraryDependencies.value.exists(m => isCompilerPlugin(m) && !isNscPlugin(m))
   }
+
+  /** Determines whether `module` is Scala Native's compiler plugin, as sbt-scala-native adds it. */
+  private[sbtplugin] def isNscPlugin(module: ModuleID): Boolean =
+    module.organization == "org.scala-native" && module.name == "nscplugin"
 
   /**
    * The configurations of compiler plugin dependencies: sbt's `plugin` and the one of

@@ -5,6 +5,15 @@ lazy val dotty   = project.settings(scalaVersion := "3.9.0", checks).disablePlug
 lazy val native  = project.settings(scalaVersion := "3.9.0", checks).enablePlugins(ScalaNativePlugin)
 lazy val nativejunit =
   project.settings(scalaVersion := "3.9.0", checks).enablePlugins(ScalaNativePlugin, ScalaNativeJUnitPlugin)
+// A compiler plugin of the build's own settings, which come after those of every auto plugin.
+lazy val nativeplugin = project
+  .settings(scalaVersion := "3.9.0", checks)
+  .settings(
+    libraryDependencies ++= (nativejunit / libraryDependencies).value
+      .filter(_.name == "junit-plugin")
+      .map(_.withConfigurations(Some("plugin->default(compile)")))
+  )
+  .enablePlugins(ScalaNativePlugin)
 
 lazy val checkCompiledByScivolo = inputKey[Unit](
   "Checks that Scivolo compiled the project (`true`) or did not (`false`): its option and its retrieved bridge"

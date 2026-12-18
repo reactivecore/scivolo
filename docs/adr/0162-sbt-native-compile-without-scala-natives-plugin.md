@@ -11,10 +11,11 @@ and TASTy files of sources and the report the bridge reads for Zinc. The compile
 Scala Native's runtime libraries, which `scivolo-aot` brings itself (ADR 0161).
 
 ## Decision
-- In a Scala 3.9 project of sbt-scala-native without another compiler plugin, the plugin removes
-  `nscplugin` from `libraryDependencies` and the `-P:scalanative:` options from `compile`'s
-  options; the project is then compiled by Scivolo, the bridge running `scivolo-aot` under the
-  plugin's option `--scivolo-native`.
+- In a Scala 3.9 project of sbt-scala-native without another compiler plugin, the plugin leaves
+  `nscplugin` out of the dependencies sbt resolves (`allDependencies`, which sees the build's own
+  compiler plugins) and the `-P:scalanative:` options out of `compile`'s options; the project is
+  then compiled by Scivolo, the bridge running `scivolo-aot` under the plugin's option
+  `--scivolo-native`.
 - The plugin names the runtime libraries of the compile classpath to the bridge
   (`--scivolo-provided=`), which leaves them out, by the rule the link uses: another Scala Native
   version is refused.
@@ -22,8 +23,10 @@ Scala Native's runtime libraries, which `scivolo-aot` brings itself (ADR 0161).
   `nscplugin`. Java sources of a Native project are refused; `scivoloProcesses` does not apply.
 
 Alternatives: keeping `nscplugin` in the dependencies and ignoring it in the bridge (resolved for
-nothing, `-Xplugin` left in the options sbt shows); the bridge or `scivolo-aot` recognizing the
-runtime jars by name (a second copy of the link's rule and its version check).
+nothing, `-Xplugin` left in the options sbt shows); removing it from `libraryDependencies` (a
+setting there sees no compiler plugin the build or a later auto plugin adds); the
+bridge or `scivolo-aot` recognizing the runtime jars by name (a second copy of the link's rule and
+its version check).
 
 ## Consequences
 - A Native project's class directory holds NIR and TASTy files only; Zinc tracks them as the

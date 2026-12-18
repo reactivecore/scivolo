@@ -37,20 +37,14 @@ object ScivoloNativePlugin extends AutoPlugin {
   /** The prefix of the options of Scala Native's compiler plugin. */
   private val PluginOptionPrefix = "-P:scalanative:"
 
-  /** Scala Native's compiler plugin, as sbt-scala-native adds it. */
-  private def isNscPlugin(module: ModuleID): Boolean =
-    module.organization == "org.scala-native" && module.name == "nscplugin"
-
   /**
-   * Removes Scala Native's compiler plugin from a Scala 3.9 project without another compiler
-   * plugin, which Scivolo compiles then.
+   * Leaves Scala Native's compiler plugin out of the dependencies sbt resolves for a project
+   * Scivolo compiles.
    */
-  private val withoutCompilerPlugin = libraryDependencies := {
-    val all = libraryDependencies.value
-    val others = all.filterNot(isNscPlugin)
-    val scala39 = scalaVersion.value.startsWith(ScivoloPlugin.ScalaSeries)
-    if (scala39 && !others.exists(ScivoloPlugin.isCompilerPlugin)) others else all
-  }
+  private val withoutCompilerPlugin = Scalac.withoutDependencies(Def.setting {
+    val compiled = ScivoloPlugin.isCompiledByScivolo.value
+    (module: ModuleID) => compiled && ScivoloPlugin.isNscPlugin(module)
+  })
 
   /**
    * Determines the change to the compiler options of `config` where Scivolo compiles the project:

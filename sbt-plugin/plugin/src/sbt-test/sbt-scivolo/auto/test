@@ -1,7 +1,7 @@
 # Without enablePlugins, Scivolo compiles the Scala 3.9 projects, the Scala Native one with
 # scivolo-aot; scalac compiles the 2.13 one, and dotty the project that disables the plugin and the
 # Scala Native one with another compiler plugin (Scala Native's JUnit plugin), none retrieving
-# Scivolo's bridge.
+# Scivolo's bridge; also where the build adds the other compiler plugin.
 > scivolo/compile
 > scivolo/checkCompiledByScivolo true
 > scala2/compile
@@ -14,6 +14,9 @@
 > nativejunit/compile
 > nativejunit/checkCompiledByScivolo false
 > nativejunit/checkNir
+> nativeplugin/compile
+> nativeplugin/checkCompiledByScivolo false
+> nativeplugin/checkNir
 
 # A Scala 3.9 project without a distribution fails to compile.
 > scivolo/clean

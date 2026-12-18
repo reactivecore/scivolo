@@ -30,6 +30,10 @@ private[sbtplugin] object Scalac {
   def edited(config: Configuration, edit: Def.Initialize[Task[Seq[String] => Seq[String]]]): Setting[?] =
     config / compile / scalacOptions := Def.uncached(edit.value((config / compile / scalacOptions).value))
 
+  /** Leaves the modules `left` determines out of the dependencies sbt resolves. */
+  def withoutDependencies(left: Def.Initialize[ModuleID => Boolean]): Setting[?] =
+    allDependencies := Def.uncached(allDependencies.value.filterNot(left.value))
+
   /** Determines the files of `classpath`. */
   def files(classpath: Def.Initialize[Task[Classpath]]): Def.Initialize[Task[Seq[File]]] =
     Def.task {
