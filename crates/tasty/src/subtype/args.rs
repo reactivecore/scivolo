@@ -26,7 +26,7 @@ impl Cmp<'_> {
                 let (bounds, captured) = match tparams.get(i) {
                     Some(&p) if self.written_bounds(args1[i]).is_some() => {
                         self.left_root = root;
-                        (self.param_bounds(p, tparams, args2), self.captured_param(p))
+                        (self.param_bounds(p, tparams, args2), self.captured_param(p, args1))
                     }
                     _ => (None, None),
                 };
@@ -74,9 +74,9 @@ impl Cmp<'_> {
     }
 
     /// Selects type parameter `p` on the left-hand type of the comparison if that is a path whose
-    /// type has `p`'s class as a base class, as `streams.S` of `streams: Streams[? >: T]` (dotty's
-    /// `compareCaptured` on `leftRoot`).
-    fn captured_param(&mut self, p: SymbolId) -> Option<TypeId> {
+    /// type has `p`'s class as a base class with the arguments `args`, as `streams.S` of
+    /// `streams: Streams[? >: T]` (dotty's `compareCaptured` on `leftRoot`).
+    fn captured_param(&mut self, p: SymbolId, args: &[TypeId]) -> Option<TypeId> {
         let root = self.left_root.filter(|&r| self.is_stable(r))?;
         let member = match *self.u.ty(root) {
             Type::Sym(_, s) => Some(s),
@@ -88,7 +88,10 @@ impl Cmp<'_> {
         }
         let class = self.u.symbol(p).owner?;
         let widened = self.u.widen(root);
-        self.u.base_type(widened, class)?;
+        let base = self.u.base_type(widened, class)?;
+        if self.u.applied(base).is_none_or(|(_, own)| own != args) {
+            return None;
+        }
         Some(self.u.intern_type(Type::Sym(Some(root), p)))
     }
 
