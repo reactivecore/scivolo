@@ -103,13 +103,16 @@ fn bridge(l: &mut Lower, class: SymbolId, m: SymbolId, other: SymbolId, span: Sp
     let (params, other_params) = (l.u.erased_method(m).0, l.u.erased_method(other).0);
     let value_params = l.u.erased_method_value(m).0;
     let other_result = l.u.erased_method_value(other).1;
+    let language = l.u.erasure_language(other);
     let previous = l.erasure.owner.replace(m);
     let made = l.method_like(class, other, flags, info, span, |l, args, _| {
+        let outer = l.u.set_erasure_language(language);
         let args: Vec<TNodeId> = args
             .iter()
             .zip(params.iter().zip(&other_params).zip(&value_params))
             .map(|(&a, ((p, o), v))| if p == o { a } else { adapt(l, a, v) })
             .collect();
+        l.u.set_erasure_language(outer);
         let this = l.this(class, span);
         let fun = l.select(this, m, span);
         let call = match l.u.is_module(m) && l.u.is_static_module(class) {
@@ -120,8 +123,8 @@ fn bridge(l: &mut Lower, class: SymbolId, m: SymbolId, other: SymbolId, span: Sp
     });
     l.erasure.owner = previous;
     let (sym, def) = made?;
-    if l.u.erased_as_scala2(other) {
-        l.u.set_scala2_bridge(sym);
+    if language != tasty::SourceLanguage::Scala3 {
+        l.u.set_bridge_language(sym, language);
     }
     for t in super::walk::subtrees(l.tpd, def) {
         let local = l

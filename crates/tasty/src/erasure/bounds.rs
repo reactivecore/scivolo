@@ -12,24 +12,27 @@ use crate::{Kind, SymbolId, Universe};
 const MAX_UNWRAP: u32 = 16;
 
 impl Universe {
-    /// The erasure of `a & b`: of its `glb_side`.
+    /// The erasure of `a & b`: of `a` unless it is `caps.Pure` in Java's erasure, as javac erases
+    /// a type parameter to its first bound, else of its `glb_side`.
     pub fn erase_and(&mut self, a: TypeId, b: TypeId) -> Erased {
-        let side = self.glb_side(a, b);
+        let java = self.modes.erasure == crate::SourceLanguage::Java;
+        let side = if java && !self.is_pure(a) { a } else { self.glb_side(a, b) };
         self.erase(side)
     }
 
     /// The side of `a & b` it erases as: the other side if one is `caps.Pure`, else the side first
     /// in dotty's `compareErasedGlb`.
     pub fn glb_side(&mut self, a: TypeId, b: TypeId) -> TypeId {
-        let pure = |u: &mut Self, t| {
-            let t = u.dealias(t);
-            u.is_class_named(t, crate::defn::PURE)
-        };
-        match pure(self, a) {
+        match self.is_pure(a) {
             true => b,
-            false if pure(self, b) || self.glb_prefers(a, b) => a,
+            false if self.is_pure(b) || self.glb_prefers(a, b) => a,
             false => b,
         }
+    }
+
+    fn is_pure(&mut self, t: TypeId) -> bool {
+        let t = self.dealias(t);
+        self.is_class_named(t, crate::defn::PURE)
     }
 
     /// Picks the first of `parts` in dotty's `compareErasedGlb`, `caps.Pure` not set aside (dotty's

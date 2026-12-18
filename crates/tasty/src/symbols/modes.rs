@@ -1,5 +1,13 @@
 use std::hash::{Hash, Hasher};
 
+/// The language a symbol is defined in, whose rules erase its type (dotty's `SourceLanguage`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SourceLanguage {
+    Java,
+    Scala2,
+    Scala3,
+}
+
 /// The settings that change what the universe's computations give (dotty's `Mode` and the
 /// settings of `ctx`): those of the run, of the file at hand and of the computation in progress.
 /// Remembered results hold only under the modes they were computed in.
@@ -32,8 +40,8 @@ pub struct Modes {
     pub keeps_captures: bool,
     /// Whether `map_type` is dealiasing a type constructor to see if it is an eta-expansion.
     pub following_eta_alias: bool,
-    /// Whether `erase` erases as Scala 2 does, for the signature of a Scala 2 symbol.
-    pub scala2_erasure: bool,
+    /// The language whose rules `erase` follows: the one of the symbol whose type it erases.
+    pub erasure: SourceLanguage,
     /// Whether `erase` erases a union to Scala.js's pseudo-union, for the type of a Scala 2
     /// symbol rather than a signature (dotty's `isSymbol && sourceLanguage.isScala2`).
     pub pseudo_unions: bool,
@@ -54,7 +62,7 @@ impl Default for Modes {
             distributes_and: true,
             keeps_captures: false,
             following_eta_alias: false,
-            scala2_erasure: false,
+            erasure: SourceLanguage::Scala3,
             pseudo_unions: false,
         }
     }
@@ -76,7 +84,7 @@ impl Hash for Modes {
             distributes_and,
             keeps_captures,
             following_eta_alias,
-            scala2_erasure,
+            erasure,
             pseudo_unions,
         } = *self;
         let rules = match match_type_rules {
@@ -97,7 +105,8 @@ impl Hash for Modes {
             distributes_and,
             keeps_captures,
             following_eta_alias,
-            scala2_erasure,
+            erasure == SourceLanguage::Scala2,
+            erasure == SourceLanguage::Java,
             pseudo_unions,
         ];
         state.write_u32(flags.iter().fold(rules, |bits, &f| bits << 1 | u32::from(f)));

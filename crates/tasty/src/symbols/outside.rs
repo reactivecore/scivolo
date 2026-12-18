@@ -13,8 +13,8 @@ pub struct OutsideFacts {
     pub java_source_params: SharedMap<SymbolId, Vec<SymbolId>>,
     /// The classes defined outside TASTy in a unit that behaves as the Scala 2 library.
     pub scala2_classes: SharedSet<SymbolId>,
-    /// The bridges to methods of Scala 2 classes, erased as those.
-    pub scala2_bridges: SharedSet<SymbolId>,
+    /// The bridges to methods of Java or Scala 2 classes, erased as those, by their language.
+    pub bridge_languages: SharedMap<SymbolId, super::SourceLanguage>,
     /// The right-hand sides of the opaque types defined outside TASTy.
     pub opaque_aliases: SharedMap<SymbolId, TypeId>,
     /// The declared variances of the type lambdas made outside TASTy that declare them.
