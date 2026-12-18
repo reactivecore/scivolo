@@ -229,6 +229,24 @@ fn static_initializers_run_before_main() {
     assert_eq!(run_bin(&bin, &[]), expected);
 }
 
+/// Builds in the default debug mode, with `--mode`, with `//> using nativeMode "release-fast"`
+/// and with `--mode` overriding that directive; the `.check` files hold Scala Native's output.
+#[test]
+fn linktime_debug_and_release_mode_follow_the_build_mode() {
+    let (debug, release) = ("debug=true release=false\n", "debug=false release=true\n");
+    let (dir, bin) = build_sources("linktimemode");
+    let expected = std::fs::read_to_string(dir.join("linktimemode.check")).expect("the .check file");
+    assert_eq!((run_bin(&bin, &[]).as_str(), expected.as_str()), (debug, debug));
+    let (_, bin) = build_sources_with("linktimemode", &["--mode", "release-fast"]);
+    assert_eq!(run_bin(&bin, &[]), release);
+
+    let (dir, bin) = build_sources("linktimerelease");
+    let expected = std::fs::read_to_string(dir.join("linktimerelease.check")).expect("the .check file");
+    assert_eq!((run_bin(&bin, &[]).as_str(), expected.as_str()), (release, release));
+    let (_, bin) = build_sources_with("linktimerelease", &["--mode", "debug"]);
+    assert_eq!(run_bin(&bin, &[]), debug);
+}
+
 #[test]
 fn extern_runtime_overloads_convert_their_arguments_as_their_bodies() {
     let (dir, bin) = build_sources("externoverloads");

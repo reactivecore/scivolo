@@ -2,6 +2,7 @@
 //! sources, their options, the library jars and the build.
 
 use crate::R;
+use crate::mode::Mode;
 use libimage::{Image, cache};
 use libs::deps::Libraries;
 use libs::{BUILD, NATIVE, SCALA, cache_dir};
@@ -24,6 +25,8 @@ pub struct Unit {
     pub options: Vec<String>,
     pub libraries: Libraries,
     pub linking: Vec<String>,
+    /// The build mode of their `//> using nativeMode` directives.
+    pub mode: Option<Mode>,
     pub quirks: vm::Quirks,
 }
 
@@ -40,6 +43,7 @@ pub fn read(paths: &[PathBuf], root: Option<&Path>, options: &[String]) -> R<Uni
         options: options.to_vec(),
         libraries: Libraries::default(),
         linking: Vec::new(),
+        mode: None,
         quirks: Default::default(),
     };
     for path in paths {
@@ -53,10 +57,17 @@ pub fn read(paths: &[PathBuf], root: Option<&Path>, options: &[String]) -> R<Uni
             None => driver::relative_path(&given),
         };
         let text = std::fs::read_to_string(path).map_err(|e| format!("{name}: {e}"))?;
-        let lower::directives::Directives { options, deps, repositories, linking } =
+        let lower::directives::Directives { options, deps, repositories, linking, mode } =
             driver::directives(&text).map_err(|e| format!("{name}: {e}"))?;
         unit.options.extend(options.into_iter().map(str::to_owned));
         unit.linking.extend(linking.into_iter().map(str::to_owned));
+        if let Some(given) = mode {
+            let m = Mode::named(given, &name)?;
+            if unit.mode.is_some_and(|other| other != m) {
+                return Err(format!("{name}: `//> using nativeMode {given}` differs from another file's"));
+            }
+            unit.mode = Some(m);
+        }
         let deps: Vec<String> = deps.into_iter().map(|(_, d)| d.to_owned()).collect();
         let repositories: Vec<String> = repositories.into_iter().map(str::to_owned).collect();
         unit.libraries.add(&deps, &repositories, path.parent().unwrap_or(Path::new("")));

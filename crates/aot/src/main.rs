@@ -9,6 +9,7 @@ mod exports;
 mod frontend;
 mod gc_config;
 mod link;
+mod mode;
 mod proxies;
 mod reach;
 mod resources;
@@ -68,6 +69,11 @@ struct Args {
     /// repeatable.
     #[arg(long = "native-linking", value_name = "OPTION", allow_hyphen_values = true)]
     linking: Vec<String>,
+    /// The build mode, as Scala Native's `nativeConfig.mode` and scala-cli's `--native-mode`:
+    /// sets `LinktimeInfo.debugMode` and `releaseMode`. Overrides `//> using nativeMode`.
+    /// Default: that directive, else debug.
+    #[arg(long, value_enum)]
+    mode: Option<mode::Mode>,
     /// Names each source in positions by its path relative to this directory.
     #[arg(long)]
     sourceroot: Option<PathBuf>,
@@ -117,9 +123,11 @@ fn run(args: &Args) -> R<()> {
     let mut libraries = Libraries::default();
     libraries.add(&args.deps, &args.repositories, Path::new(""));
     let mut linking = args.linking.clone();
+    let mut mode = args.mode;
     if let Some(u) = &unit {
         libraries.add(&u.libraries.deps, &u.libraries.repositories, Path::new(""));
         linking.extend_from_slice(&u.linking);
+        mode = mode.or(u.mode);
     }
     let mut lib_jars = libs::jars()?;
     lib_jars.extend(jars);
@@ -166,7 +174,8 @@ fn run(args: &Args) -> R<()> {
     timings.lap("load");
     let cores = || std::thread::available_parallelism().map_or(1, |n| n.get());
     let threads = args.threads.map_or_else(cores, usize::from);
-    let options = codegen::Options { threads, multithreading: !args.no_multithreading };
+    let mode = mode.unwrap_or_default();
+    let options = codegen::Options { threads, multithreading: !args.no_multithreading, mode };
     let program = codegen::compile(&mut world, root, options, &mut timings)?;
     link::executable(&program, &linking, stub, &gc_defines, output)?;
     timings.lap("link");

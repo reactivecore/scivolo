@@ -3,7 +3,7 @@
 
 use crate::report;
 use libimage::Image;
-use lower::directives::{directives, without_header};
+use lower::directives::{MODE, directives, without_header};
 use lower::script::Script;
 use lower::{NirFile, Options};
 use macros::{Macros, VmMacros};
@@ -57,6 +57,9 @@ pub fn compile_program(
 ) -> Result<Program, Ran> {
     let refused = |what: String| Ran::failed(vec![report::unsupported(&what)], Vec::new());
     let found = directives(text, libimage::SCALA).map_err(|d| refused(format!("the directive {d}")))?;
+    if found.mode.is_some() {
+        return Err(refused(format!("the directive `//> using {MODE}`")));
+    }
     if let Some((_, dep)) = found.deps.first() {
         return Err(refused(format!("dependency {dep}: no libraries can be fetched here")));
     }

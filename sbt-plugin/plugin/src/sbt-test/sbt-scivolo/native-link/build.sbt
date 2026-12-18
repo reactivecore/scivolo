@@ -32,6 +32,17 @@ checkOutput := {
   assert(out == expected + "\n", s"$exe printed: $out")
 }
 
+lazy val checkReleaseMode = inputKey[Unit](
+  "Checks `LinktimeInfo.releaseMode` of the executable of `main`, `release-fast` or `release-full`"
+)
+
+checkReleaseMode := {
+  val Seq(kind, expected) = Def.spaceDelimited().parsed
+  val exe = executable(crossTarget.value, moduleName.value, kind).getAbsolutePath
+  val out = scala.sys.process.Process(Seq(exe, "mode")).!!
+  assert(out == expected + "\n", s"$exe has releaseMode $out")
+}
+
 lazy val checkMaxHeap = inputKey[Unit](
   "Checks the maximum heap size of the main executable: `built` bytes, and `env` bytes when GC_MAXIMUM_HEAP_SIZE is `env`"
 )

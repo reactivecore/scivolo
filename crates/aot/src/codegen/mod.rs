@@ -60,6 +60,7 @@ pub fn reaches_hook(name: &str) -> bool {
 
 use crate::R;
 use crate::classes::ObjectHeader;
+use crate::mode::Mode;
 use crate::reach::Reach;
 use crate::timings::Timings;
 use cranelift_codegen::isa;
@@ -103,6 +104,8 @@ pub struct Options {
     pub threads: usize,
     /// Whether the executable runs on the multithreaded C runtime, with a lock word in each object.
     pub multithreading: bool,
+    /// The build mode, which the link-time values `debugMode` and `releaseMode` follow.
+    pub mode: Mode,
 }
 
 /// A compiled program, to link.
@@ -119,11 +122,11 @@ pub struct Compiled {
 /// Compiles the program of `root` into the object file, the variadic call shims it calls and the
 /// names of its C libraries.
 pub fn compile(world: &mut World, root: Root, options: Options, timings: &mut Timings) -> R<Compiled> {
-    let Options { threads, multithreading } = options;
+    let Options { threads, multithreading, mode } = options;
     let mut module = object_module()?;
     let mut reach = Reach::new(world, ObjectHeader::new(multithreading));
     let rtti = RttiLayout::new(&mut reach)?;
-    let mut decls = Decls::new(&mut module, rtti, linktime::Linktime::new(multithreading))?;
+    let mut decls = Decls::new(&mut module, rtti, linktime::Linktime::new(multithreading, mode))?;
     decls.polls = multithreading;
     decls.concurrent = multithreading;
     decls.continuations = multithreading;

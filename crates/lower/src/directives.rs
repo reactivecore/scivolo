@@ -13,6 +13,9 @@ const REPOSITORIES: [&str; 2] = ["repository", "repositories"];
 /// The key of the `//> using` directive for options of the linker of native executables.
 const LINKING: &str = "nativeLinking";
 
+/// The key of the `//> using` directive for the build mode of native executables.
+pub const MODE: &str = "nativeMode";
+
 /// The length of the `#!` header of `text`, 0 without one: its first line, up to the first line
 /// starting with `!#` if there is one (dotty's `ScriptSourceFile`, as scala-cli skips it).
 fn shebang_len(text: &str) -> usize {
@@ -64,11 +67,13 @@ pub struct Directives<'t> {
     pub repositories: Vec<&'t str>,
     /// The options for the linker of a native executable, used by `scivolo-aot` only.
     pub linking: Vec<&'t str>,
+    /// The build mode of a native executable, such as `release-fast`, used by `scivolo-aot` only.
+    pub mode: Option<&'t str>,
 }
 
 /// Reads the `//> using` directives of `text`, or the first directive the frontend does not
-/// honour: any but options, dependencies, repositories, `nativeLinking` and `scala` with version
-/// `scala`, 3.9 or 3.
+/// honour: any but options, dependencies, repositories, `nativeLinking`, one `nativeMode` value
+/// and `scala` with version `scala`, 3.9 or 3.
 pub fn directives<'t>(text: &'t str, scala: &str) -> Result<Directives<'t>, String> {
     let mut found = Directives::default();
     for line in header(text) {
@@ -79,6 +84,11 @@ pub fn directives<'t>(text: &'t str, scala: &str) -> Result<Directives<'t>, Stri
             "scala" if matches!(*values, [v] if v == "3" || v == "3.9" || v == scala) => {}
             "scala" => return Err(format!("`//> using scala {}`", values.join(" "))),
             LINKING => found.linking.extend(values),
+            MODE => match (values, found.mode) {
+                ([v], None) => found.mode = Some(v),
+                ([v], Some(m)) if *v == m => {}
+                _ => return Err(format!("`//> using {MODE} {}`", values.join(" "))),
+            },
             k if OPTIONS.contains(&k) => found.options.extend(values),
             k if DEPENDENCIES.contains(&k) => found.deps.extend(values.iter().map(|&v| (key, v))),
             k if REPOSITORIES.contains(&k) => found.repositories.extend(values),
@@ -152,6 +162,15 @@ mod tests {
     }
 
     #[test]
+    fn reads_one_native_mode() {
+        let text = "//> using nativeMode \"release-fast\"\n//> using nativeMode release-fast\n";
+        assert_eq!(directives(text, SCALA).unwrap().mode, Some("release-fast"));
+        for bad in ["nativeMode debug\n//> using nativeMode release-full", "nativeMode", "nativeMode a b"] {
+            assert!(directives(&format!("//> using {bad}\n"), SCALA).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
     fn refuses_other_directives_by_name() {
         let keys = [
             "file",
@@ -171,7 +190,6 @@ mod tests {
             "test.dep",
             "compileOnly.dep",
             "scalaSettings",
-            "nativeMode",
             "jsVersion",
             "packaging.output",
             "publish.name",

@@ -50,6 +50,8 @@ How `scivolo FILE` compiles and caches a script; the short form is in the README
   - `dep`, `deps`, `dependency`, `dependencies`, `lib`, `libs`;
   - `repository`, `repositories`;
   - `nativeLinking`, options for the linker of `scivolo-aot`, ignored by `scivolo`;
+  - `nativeMode`, the build mode of `scivolo-aot`, refused by `scivolo`, whose link-time values
+    are those of a release build;
   - any other is refused by its name; one after the code is ignored, as scala-cli does.
 - Compiler options: those of `scivolo-jvm` but `-java-output-version`. Warnings fail the script
   under `-Werror` (`-Xfatal-warnings`) and under a `-Wconf` rule that makes any warning an error.

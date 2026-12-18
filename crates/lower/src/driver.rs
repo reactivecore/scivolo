@@ -25,6 +25,16 @@ pub fn directives(text: &str) -> Result<Directives<'_>, String> {
         .map_err(|d| format!("the typer does not support {d}"))
 }
 
+/// Reads the `//> using` directives of source `text` for a run in the VM, whose link-time values
+/// are those of a release build: refuses also `nativeMode`.
+pub fn directives_to_run(text: &str) -> Result<Directives<'_>, String> {
+    let found = directives(text)?;
+    match found.mode {
+        Some(_) => Err(format!("the VM does not support `//> using {}`", crate::directives::MODE)),
+        None => Ok(found),
+    }
+}
+
 /// Determines the refusal of option `o`, which the frontend does not implement.
 fn refused_option(o: &str) -> String {
     format!("the typer does not support option `{o}`")
@@ -158,7 +168,7 @@ fn warnings_shown(sources: &[SourceFile], diags: &Diagnostics) -> Result<Vec<Sho
 
 #[cfg(test)]
 mod tests {
-    use super::{checked_options, checked_options_to_run, directives};
+    use super::{checked_options, checked_options_to_run, directives, directives_to_run};
 
     #[test]
     fn every_driver_refuses_a_directive_and_an_option_with_one_message() {
@@ -167,5 +177,13 @@ mod tests {
         let option = "the typer does not support option `-Xprint:typer`";
         assert_eq!(checked_options(&["-Xprint:typer"]).err().as_deref(), Some(option));
         assert_eq!(checked_options_to_run(&["-Xprint:typer"]).err().as_deref(), Some(option));
+    }
+
+    #[test]
+    fn a_run_in_the_vm_refuses_a_native_mode() {
+        let text = "//> using nativeMode debug\n";
+        assert_eq!(directives(text).map(|d| d.mode), Ok(Some("debug")));
+        let refused = directives_to_run(text).err();
+        assert_eq!(refused.as_deref(), Some("the VM does not support `//> using nativeMode`"));
     }
 }

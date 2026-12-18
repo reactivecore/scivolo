@@ -1,7 +1,8 @@
-# run links the main executable with scivolo-aot.
+# run links the main executable with scivolo-aot, in Scala Native's default debug mode.
 > run
 > checkLink main true
 > checkOutput Hello, Scivolo!
+> checkReleaseMode main false
 
 # test links the test executable (Scala Native's TestMain) with scivolo-aot; an unchanged test
 # does not link again.
@@ -31,19 +32,23 @@ $ delete src/test/scala/hello/FailingSuite.scala
 > run
 > checkOutput Hello, Scivolo!
 
-# A release mode links; the heap sizes of the garbage collector config are built in, and
-# GC_MAXIMUM_HEAP_SIZE still overrides them.
+# A release mode links, with releaseMode set; the heap sizes of the garbage collector config are
+# built in, and GC_MAXIMUM_HEAP_SIZE still overrides them.
 > set nativeConfig ~= (_.withMode(scala.scalanative.build.Mode.releaseFast).withGarbageCollectorConfig(_.withInitialHeapSize(scala.scalanative.build.MemorySize.mb(2)).withMaxHeapSize(scala.scalanative.build.MemorySize.mb(48))))
 > nativeLink
 > checkLink main true
+> checkReleaseMode main true
 > checkMaxHeap 50331648 33554432
 > session clear
 
-# The release links link with scivolo-aot too, into the executables Scala Native names.
+# The release links link with scivolo-aot too, into the executables Scala Native names, in their
+# release modes.
 > nativeLinkReleaseFast
 > checkLink release-fast true
+> checkReleaseMode release-fast true
 > nativeLinkReleaseFull
 > checkLink release-full true
+> checkReleaseMode release-full true
 
 # A nativeConfig setting Scivolo does not support fails the link, as does one Scala Native's
 # build refuses.

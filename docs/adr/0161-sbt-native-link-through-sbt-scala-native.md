@@ -18,9 +18,11 @@ settings must come after sbt-scala-native's.
 - A project on another Scala Native version is refused, as is a `nativeConfig` setting that
   changes the program and that `scivolo-aot` does not honour (GC, LTO, a collector setting its
   prebuilt runtime has built in, …) where it is not the default. Settings of Scala Native's own
-  toolchain (clang, optimizer, `mode`) are left out. The collector's heap sizes and ratios, resolved
-  by Scala Native's own `GarbageCollectorConfig.Settings.resolve` (`private[scalanative]`, reached
-  from a class in its package), become `scivolo-aot`'s `--gc-*` options.
+  toolchain (clang, optimizer) are left out. The `mode`, which also sets the link-time values
+  `debugMode` and `releaseMode`, becomes `scivolo-aot`'s `--mode`. The collector's heap sizes and
+  ratios, resolved by Scala Native's own `GarbageCollectorConfig.Settings.resolve`
+  (`private[scalanative]`, reached from a class in its package), become `scivolo-aot`'s `--gc-*`
+  options.
 - An unchanged link is skipped: in sbt 1 by a stamp of the classpath, the command and the
   distribution; in sbt 2 by sbt's task cache alone, which keeps the executable.
 

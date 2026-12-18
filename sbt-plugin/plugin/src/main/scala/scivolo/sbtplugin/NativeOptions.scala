@@ -4,11 +4,11 @@ import sbt.{Logger, MessageOnlyException}
 import scala.scalanative.build.*
 
 /**
- * Maps sbt-scala-native's `nativeConfig` to scivolo-aot's options: the linking options,
- * single-threading and the garbage collector settings (`GcOptions`). Settings that change only how
- * Scala Native's own toolchain works (clang and its compile options, the optimizer, `check`,
- * `dump`, incremental compilation) are left out, as are the `mode`, since scivolo-aot builds one
- * optimisation level, and `embedResources`, since scivolo-aot embeds every resource of the
+ * Maps sbt-scala-native's `nativeConfig` to scivolo-aot's options: the mode, which sets the
+ * link-time values `debugMode` and `releaseMode`, the linking options, single-threading and the
+ * garbage collector settings (`GcOptions`). Settings that change only how Scala Native's own
+ * toolchain works (clang and its compile options, the optimizer, `check`, `dump`, incremental
+ * compilation) are left out, as is `embedResources`, since scivolo-aot embeds every resource of the
  * classpath. The others are refused where they are not Scala Native's default.
  */
 private[sbtplugin] object NativeOptions {
@@ -23,18 +23,15 @@ private[sbtplugin] object NativeOptions {
           "use Scala Native's defaults or disablePlugins(ScivoloPlugin)"
       )
     }
-    config.linkingOptions.flatMap(o => Seq("--native-linking", o)) ++
+    Seq("--mode", config.mode.name) ++
+      config.linkingOptions.flatMap(o => Seq("--native-linking", o)) ++
       (if (config.multithreading.contains(false)) Seq("--no-multithreading") else Nil) ++
       gc.options
   }
 
-  /** Logs how the link of `config` differs from Scala Native's where it is accepted: its mode. */
-  def report(config: NativeConfig, log: Logger): Unit = {
-    if (config.mode != Mode.debug) {
-      log.info(s"nativeConfig mode ${config.mode}: Scivolo links with its one optimisation level")
-    }
+  /** Logs how the link of `config` differs from Scala Native's where it is accepted. */
+  def report(config: NativeConfig, log: Logger): Unit =
     GcOptions.warn(config, log)
-  }
 
   /** Describes the settings of `config` scivolo-aot does not honour that differ from the default. */
   private def unsupported(c: NativeConfig): Seq[String] = Seq(

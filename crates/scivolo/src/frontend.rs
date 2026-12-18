@@ -37,7 +37,7 @@ pub fn compile(
 ) -> Result<Vec<String>, Refused> {
     let text = std::str::from_utf8(text).map_err(|_| "a file not in UTF-8")?;
     let mut options: Vec<&str> = given.iter().map(String::as_str).collect();
-    options.extend(driver::directives(text)?.options);
+    options.extend(driver::directives_to_run(text)?.options);
     let checked = driver::checked_options_to_run(&options)?;
     let image = image.ok_or("no library image")?;
 
