@@ -3,6 +3,7 @@
 mod run_limit;
 
 use run_limit::RUN_TIMEOUT_SECS;
+use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -258,6 +259,36 @@ fn a_reflective_call_keeps_the_vms_refusal() {
     let r = scivolo(&dir, "refused.scala");
     assert!(!r.out.status.success() && !r.stdout.contains("caught"), "{}{}", r.stdout, r.stderr);
     assert!(r.stderr.contains("Method.toString of java.lang.Object.hashCode"), "{}", r.stderr);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// An exception thrown out of a Scala function C calls stops the run with SIGABRT and no core.
+#[test]
+fn an_exception_escaping_a_c_callback_stops_without_a_core_dump() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    if !typer::dump::library_jars(&root.join("ref/libs"))[0].exists() && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: the library jars are not in ref/libs");
+        return;
+    }
+    let dir = scratch("callback-throw");
+    let script = "import scala.scalanative.unsafe.*
+import scala.scalanative.unsigned.*
+@extern object sort:
+  def qsort(data: Ptr[CInt], count: CSize, size: CSize, order: CFuncPtr2[Ptr[CInt], Ptr[CInt], CInt]): Unit = extern
+@main def throwing(): Unit =
+  val data = stackalloc[CInt](2)
+  val order: CFuncPtr2[Ptr[CInt], Ptr[CInt], CInt] = (_: Ptr[CInt], _: Ptr[CInt]) => throw new RuntimeException(\"boom\")
+  sort.qsort(data, 2.toUSize, 4.toUSize, order)
+";
+    std::fs::write(dir.join("throwing.scala"), script).unwrap();
+    let r = scivolo(&dir, "throwing.scala");
+    assert_eq!(r.out.status.signal(), Some(libc::SIGABRT), "{}", r.stderr);
+    assert!(!r.out.status.core_dumped(), "a core dump of the heap's reserved memory: {}", r.stderr);
+    assert!(
+        r.stderr.contains("exception escaped a C callback: java.lang.RuntimeException: boom"),
+        "{}",
+        r.stderr
+    );
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

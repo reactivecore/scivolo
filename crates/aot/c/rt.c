@@ -9,7 +9,7 @@
 #include <sys/prctl.h>
 #endif
 
-// Stops the program with SIGABRT and without a core dump.
+// Stops the program with SIGABRT, on Linux without a core dump.
 _Noreturn void scivolo_aot_stop(void) {
 #ifdef __linux__
     prctl(PR_SET_DUMPABLE, 0);
