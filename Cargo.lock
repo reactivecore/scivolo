@@ -858,6 +858,7 @@ dependencies = [
  "cranelift-object",
  "rustc-hash",
  "scivolo-dist",
+ "scivolo-jvm",
  "scivolo-libimage",
  "scivolo-libs",
  "scivolo-lower",

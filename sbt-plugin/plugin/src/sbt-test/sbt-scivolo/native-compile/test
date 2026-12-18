@@ -1,0 +1,62 @@
+# The compiler options of app need no compile of core.
+> show app/Compile/compile/scalacOptions
+-$ exists core/native/target/scala-3.9.0/classes/core/Greeting.tasty
+
+# scivolo-aot compiles both Native projects into NIR and TASTy, core with its SemanticDB, app
+# against core's; run and test link them with scivolo-aot.
+> app/compile
+> core/checkCompiledByScivolo
+> app/checkCompiledByScivolo
+$ exists core/native/target/scala-3.9.0/classes/core/CLength$.nir
+$ exists core/native/target/scala-3.9.0/classes/core/Greeting.tasty
+$ exists core/native/target/scala-3.9.0/classes/META-INF/semanticdb/core/shared/src/main/scala/core/Greeting.scala.semanticdb
+$ exists core/native/target/scala-3.9.0/classes/META-INF/semanticdb/core/native/src/main/scala/core/CLength.scala.semanticdb
+> app/run
+> app/checkOutput Hello, Scivolo! 15
+> app/test
+
+# An unchanged project is not recompiled.
+$ sleep 1100
+$ touch target/marker
+> app/compile
+-$ newer core/native/target/scala-3.9.0/classes/core/Greeting$.nir target/marker
+-$ newer app/target/scala-3.9.0/classes/app/Main$.nir target/marker
+
+# A changed body recompiles its own file only.
+$ copy-file changes/Greeting.scala core/shared/src/main/scala/core/Greeting.scala
+> app/compile
+$ newer core/native/target/scala-3.9.0/classes/core/Greeting$.nir target/marker
+-$ newer core/native/target/scala-3.9.0/classes/core/CLength$.nir target/marker
+-$ newer app/target/scala-3.9.0/classes/app/Main$.nir target/marker
+-$ newer app/target/scala-3.9.0/classes/app/Unrelated$.nir target/marker
+> app/run
+> app/checkOutput Hi, Scivolo! 12
+
+# A changed signature in core recompiles the file of app that uses it, not the others.
+$ sleep 1100
+$ touch target/marker-signature
+$ copy-file changes/GreetingSignature.scala core/shared/src/main/scala/core/Greeting.scala
+> app/compile
+$ newer app/target/scala-3.9.0/classes/app/Main$.nir target/marker-signature
+-$ newer app/target/scala-3.9.0/classes/app/Unrelated$.nir target/marker-signature
+
+# A removed class leaves neither its NIR nor its TASTy file.
+$ exists core/native/target/scala-3.9.0/classes/core/Extra.nir
+$ delete core/shared/src/main/scala/core/Extra.scala
+> app/compile
+-$ exists core/native/target/scala-3.9.0/classes/core/Extra.nir
+-$ exists core/native/target/scala-3.9.0/classes/core/Extra.tasty
+
+# An option of Scala Native's compiler plugin that changes only positions, also one added after
+# Scivolo's settings, does not reach scivolo-aot, which refuses it; one that changes the NIR is
+# refused.
+> set app / Compile / compile / scalacOptions += "-P:scalanative:mapSourceURI:/a->/b"
+> app/compile
+> session clear
+> set app / Compile / compile / scalacOptions += "-P:scalanative:forceStrictFinalFields"
+-> app/compile
+> session clear
+
+# A Java source of a Native project is refused.
+$ copy-file changes/Util.java core/native/src/main/java/core/Util.java
+-> core/compile

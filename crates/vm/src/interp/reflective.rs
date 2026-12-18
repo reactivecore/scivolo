@@ -20,18 +20,19 @@ pub struct Proxy {
 pub fn proxied(world: &mut World, order: &[GlobalId], wanted: &str) -> Result<Option<GlobalId>, LoadError> {
     for &owner in order {
         for m in world.members(owner)?.to_vec() {
-            let sig = world.pool.member_sig(m).unwrap_or_default();
-            let public = sig.ends_with('O');
-            let proxy = demangle::to_proxy(sig);
-            if public
-                && proxy.as_deref() == Some(wanted)
-                && matches!(world.defn(m)?.kind, DefnKind::Define { .. })
-            {
+            let proxy = proxy_signature(world.pool.member_sig(m).unwrap_or_default());
+            if proxy.as_deref() == Some(wanted) && matches!(world.defn(m)?.kind, DefnKind::Define { .. }) {
                 return Ok(Some(m));
             }
         }
     }
     Ok(None)
+}
+
+/// Determines the proxy signature by which a structural call reaches member `sig`: that of a
+/// public method, none for another member.
+pub fn proxy_signature(sig: &str) -> Option<String> {
+    sig.ends_with('O').then(|| demangle::to_proxy(sig)).flatten()
 }
 
 /// Names the class of the `BoxedUnit` instance, which a proxy of a `Unit` method returns.

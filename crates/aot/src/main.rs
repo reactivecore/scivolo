@@ -3,10 +3,13 @@
 mod blob;
 mod classes;
 mod codegen;
+mod compile;
 mod entry;
 mod exports;
 mod frontend;
+mod gc_config;
 mod link;
+mod mode;
 mod proxies;
 mod reach;
 mod resources;
@@ -24,7 +27,8 @@ pub type R<T> = Result<T, String>;
 #[derive(Parser)]
 #[command(name = "scivolo-aot", version = version::VERSION)]
 struct Args {
-    /// Directory of `.nir` files to link, or jar whose TASTy and NIR the sources use.
+    /// Directory of `.nir` files to link (and `.tasty` files `-d` sources see), or jar whose TASTy
+    /// and NIR the sources use.
     #[arg(long = "cp")]
     classpath: Vec<PathBuf>,
     /// Name of an `(Int) => Int` method the executable calls with its argument, instead of a
@@ -34,9 +38,20 @@ struct Args {
     /// Path of the executable.
     #[arg(short = 'o', required_unless_present = "out_dir")]
     output: Option<PathBuf>,
-    /// Directory the NIR of the sources goes to, instead of an executable.
+    /// Directory the NIR and TASTy of the sources go to, instead of an executable; the sources see
+    /// the TASTy of the `--cp` directories, such as an earlier compile's output, if they exist.
     #[arg(short = 'd', conflicts_with = "output")]
     out_dir: Option<PathBuf>,
+    /// With `-d`: writes the files, main classes and problems of the run to this file for a build
+    /// tool, as scivolo-jvm does (`jvmgen::report` describes its records).
+    #[arg(long, requires = "out_dir")]
+    report: Option<PathBuf>,
+    /// With `-d`: writes into the report what sbt's Zinc knows of each class that is not local.
+    #[arg(long, requires = "out_dir")]
+    zinc_api: bool,
+    /// A compiler option of all sources, before those of their directives; repeatable.
+    #[arg(long = "scalac-option", value_name = "OPTION", allow_hyphen_values = true)]
+    scalac_options: Vec<String>,
     /// The object or class whose `main` the executable runs; needed when several have one.
     #[arg(long)]
     main: Option<String>,
@@ -54,6 +69,11 @@ struct Args {
     /// repeatable.
     #[arg(long = "native-linking", value_name = "OPTION", allow_hyphen_values = true)]
     linking: Vec<String>,
+    /// The build mode, as Scala Native's `nativeConfig.mode` and scala-cli's `--native-mode`:
+    /// sets `LinktimeInfo.debugMode` and `releaseMode`. Overrides `//> using nativeMode`.
+    /// Default: that directive, else the environment variable SCALANATIVE_MODE, else debug.
+    #[arg(long, value_enum)]
+    mode: Option<mode::Mode>,
     /// Names each source in positions by its path relative to this directory.
     #[arg(long)]
     sourceroot: Option<PathBuf>,
@@ -73,40 +93,26 @@ struct Args {
     #[arg(long = "multithreading", hide = true, conflicts_with = "no_multithreading")]
     _multithreading: bool,
     #[command(flatten)]
+    gc: gc_config::GcOptions,
+    #[command(flatten)]
     quirks: lower::QuirkSwitches,
     /// `.scala` files and directories of them; without any, a main class of the classpath.
     inputs: Vec<String>,
-}
-
-/// Fails on inputs and options that do not go together: sources, main class names (`named`),
-/// `--main`, `--entry` and `-d`.
-fn check(args: &Args, srcs: &[String], named: &[String]) -> R<()> {
-    if let Some(path) = named.iter().find(|n| n.contains('/')) {
-        return Err(format!("{path}: no such directory"));
-    }
-    if args.out_dir.is_some() && (srcs.is_empty() || args.main.is_some() || args.entry.is_some()) {
-        return Err("-d writes the NIR of sources; it takes sources and neither --main nor --entry".into());
-    }
-    match (srcs.is_empty(), named, &args.main, &args.entry) {
-        (true, [_], Some(_), _) => Err("a main class both as an argument and with --main".into()),
-        (true, [], None, None) => Err("a main class or --entry is required".into()),
-        (true, [_, _, ..], _, _) => Err(format!("several main classes given: {}", named.join(" "))),
-        (false, [_, ..], _, _) => {
-            Err(format!("sources and a main class name mixed ({}); use --main", named.join(" ")))
-        }
-        _ => Ok(()),
-    }
 }
 
 fn run(args: &Args) -> R<()> {
     let mut timings = timings::Timings::new();
     let (srcs, named): (Vec<String>, Vec<String>) =
         args.inputs.iter().cloned().partition(|a| sources::is_source(a));
-    check(args, &srcs, &named)?;
+    sources::check(args, &srcs, &named)?;
+    let gc_defines = args.gc.defines()?;
     let quirks = args.quirks.quirks()?;
     let unit = match srcs.is_empty() {
         true => None,
-        false => Some(frontend::read(&sources::collect(&srcs)?, args.sourceroot.as_deref())?),
+        false => {
+            let paths = sources::collect(&srcs)?;
+            Some(frontend::read(&paths, args.sourceroot.as_deref(), &args.scalac_options)?)
+        }
     };
     let unit = unit.map(|mut u| {
         u.quirks = quirks;
@@ -117,9 +123,11 @@ fn run(args: &Args) -> R<()> {
     let mut libraries = Libraries::default();
     libraries.add(&args.deps, &args.repositories, Path::new(""));
     let mut linking = args.linking.clone();
+    let mut mode = args.mode;
     if let Some(u) = &unit {
         libraries.add(&u.libraries.deps, &u.libraries.repositories, Path::new(""));
         linking.extend_from_slice(&u.linking);
+        mode = mode.or(u.mode);
     }
     let mut lib_jars = libs::jars()?;
     lib_jars.extend(jars);
@@ -127,14 +135,22 @@ fn run(args: &Args) -> R<()> {
     // not compiled into the executable.
     lib_jars.extend(libs::deps::fetch(&libraries)?);
     let image = libs::image(&lib_jars).map_err(|e| format!("library image: {e}"))?;
+    if let (Some(out), Some(unit)) = (&args.out_dir, &unit) {
+        let (report, zinc_api, timings) = (args.report.as_deref(), args.zinc_api, args.timings);
+        let dirs: Vec<PathBuf> = dirs.iter().filter(|d| d.exists()).cloned().collect();
+        let given = &args.classpath;
+        let request =
+            compile::Request { out, jars: &lib_jars, dirs: &dirs, given, report, zinc_api, timings };
+        if !compile::run(unit, image, &request)? {
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
     let mut classpath = dirs;
     let main = match (unit, &named[..], &args.main) {
         (None, [main], _) | (None, [], Some(main)) => Some(main.clone()),
         (None, _, _) => None,
         (Some(unit), _, _) => {
-            if let Some(out) = &args.out_dir {
-                return frontend::compile_into(&unit, image, out);
-            }
             let (nir, mains) = frontend::compile(&unit, &lib_jars, image)?;
             timings.lap("frontend");
             classpath.insert(0, nir);
@@ -158,9 +174,10 @@ fn run(args: &Args) -> R<()> {
     timings.lap("load");
     let cores = || std::thread::available_parallelism().map_or(1, |n| n.get());
     let threads = args.threads.map_or_else(cores, usize::from);
-    let options = codegen::Options { threads, multithreading: !args.no_multithreading };
+    let mode = mode.map_or_else(mode::Mode::discovered, Ok)?;
+    let options = codegen::Options { threads, multithreading: !args.no_multithreading, mode };
     let program = codegen::compile(&mut world, root, options, &mut timings)?;
-    link::executable(&program, &linking, stub, output)?;
+    link::executable(&program, &linking, stub, &gc_defines, output)?;
     timings.lap("link");
     if args.timings {
         timings.print();

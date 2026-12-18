@@ -115,9 +115,18 @@ scivolo-aot -o hello hello.scala
 - `--native-linking OPTION` (repeatable) and `//> using nativeLinking OPTION…` pass options to `cc`,
   e.g. `-L/opt/homebrew/opt/libpq/lib` for the directory of another library. A relative `-L` is
   resolved against the working directory.
+- `--mode debug|release-fast|release-size|release-full` (`release` is `release-full`) and
+  `//> using nativeMode MODE` set the build mode as Scala Native's `nativeConfig.mode` does for
+  `LinktimeInfo.debugMode` and `releaseMode`; the option overrides the directive, the default is
+  the environment variable `SCALANATIVE_MODE`, else `debug`. The machine code is the same in every
+  mode.
 - A `Thread` is an OS thread, so threads run in parallel. `--no-multithreading` builds a
   single-threaded executable, in which `Thread.start` ends the program; it goes after the next
   release.
+- `--gc-initial-heap-size SIZE`, `--gc-max-heap-size SIZE` (e.g. `512M`, `1G`), `--gc-time-ratio`
+  and `--gc-max-free-ratio` build the collector's settings in, as Scala Native's
+  `garbageCollectorConfig` does; `GC_INITIAL_HEAP_SIZE`, `GC_MAXIMUM_HEAP_SIZE`, `GC_TIME_RATIO`
+  and `GC_MAX_FREE_RATIO` still override them when the program starts.
 
 ## JVM-Compiler
 
@@ -167,8 +176,15 @@ python3 -m http.server -d tmp/web-dist 8000  # then open http://localhost:8000
 
 The sbt plugin (sbt 1.x and 2.x) compiles the main and test sources of every Scala 3.9 project of a build with
 `scivolo-jvm`, or with `scivolo-js` where sbt-scalajs (1.22 or later) is enabled. Projects on other Scala
-versions, those with a compiler plugin (Scala Native's too) and those with `disablePlugins(ScivoloPlugin)`
-keep their own compiler.
+versions, those with a compiler plugin (other than Scala Native's own) and those with
+`disablePlugins(ScivoloPlugin)` keep their own compiler.
+Scala Native projects (sbt-scala-native 0.5.13, Scala 3.9) compile with `scivolo-aot` into NIR and TASTy
+files, without Scala Native's compiler plugin, whose options `forceStrictFinalFields` and
+`genStaticForwardersForNonTopLevelObjects` fail the compile, and `scivolo-aot` links the executables of
+`run`, `test`, `nativeLinkReleaseFast` and `nativeLinkReleaseFull`; an unchanged link is skipped.
+The `mode` becomes scivolo-aot's `--mode` (one optimisation level for all), the heap sizes and ratios of
+`garbageCollectorConfig` are built in, and a `nativeConfig` setting it does not support (GC, LTO, the
+collector's log level, …) fails the link. Java sources of a Scala Native project are refused.
 Zinc compiles incrementally. With
 `semanticdbEnabled := true` it writes dotty's SemanticDB files for scalafix and Metals
 ([differences](docs/conformance.md#semanticdb)).

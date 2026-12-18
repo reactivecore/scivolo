@@ -206,11 +206,15 @@ fn build_sources(name: &str) -> (PathBuf, PathBuf) {
 
 /// `build_sources` with the options `args`, into a directory of its own if there are any.
 fn build_sources_with(name: &str, args: &[&str]) -> (PathBuf, PathBuf) {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/aot").join(name);
     let work = if args.is_empty() { "aot-src" } else { "aot-src-options" };
+    build_sources_by(Command::new(env!("CARGO_BIN_EXE_scivolo-aot")).args(args), work, name)
+}
+
+/// `build_sources` run by `compile`, into directory `work`.
+fn build_sources_by(compile: &mut Command, work: &str, name: &str) -> (PathBuf, PathBuf) {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/aot").join(name);
     let bin = Path::new(env!("CARGO_TARGET_TMPDIR")).join(work).join(name);
-    let mut compile = Command::new(env!("CARGO_BIN_EXE_scivolo-aot"));
-    build_with(compile.args(args).args(["--main", name]).arg(&dir), &bin, timeout());
+    build_with(compile.args(["--main", name]).arg(&dir), &bin, timeout());
     (dir, bin)
 }
 
@@ -229,10 +233,50 @@ fn static_initializers_run_before_main() {
     assert_eq!(run_bin(&bin, &[]), expected);
 }
 
+/// Builds in the default debug mode, with `--mode`, with `//> using nativeMode "release-fast"`
+/// and with `--mode` overriding that directive; the `.check` files hold Scala Native's output.
+#[test]
+fn linktime_debug_and_release_mode_follow_the_build_mode() {
+    let (debug, release) = ("debug=true release=false\n", "debug=false release=true\n");
+    let (dir, bin) = build_sources("linktimemode");
+    let expected = std::fs::read_to_string(dir.join("linktimemode.check")).expect("the .check file");
+    assert_eq!((run_bin(&bin, &[]).as_str(), expected.as_str()), (debug, debug));
+    let (_, bin) = build_sources_with("linktimemode", &["--mode", "release-fast"]);
+    assert_eq!(run_bin(&bin, &[]), release);
+
+    let (dir, bin) = build_sources("linktimerelease");
+    let expected = std::fs::read_to_string(dir.join("linktimerelease.check")).expect("the .check file");
+    assert_eq!((run_bin(&bin, &[]).as_str(), expected.as_str()), (release, release));
+    let (_, bin) = build_sources_with("linktimerelease", &["--mode", "debug"]);
+    assert_eq!(run_bin(&bin, &[]), debug);
+}
+
+/// Without `--mode` and `//> using nativeMode`, `SCALANATIVE_MODE` sets the build mode, as with
+/// Scala Native; the directive overrides it.
+#[test]
+fn linktime_mode_defaults_to_scalanative_mode() {
+    let (debug, release) = ("debug=true release=false\n", "debug=false release=true\n");
+    let aot = || Command::new(env!("CARGO_BIN_EXE_scivolo-aot"));
+    let (_, bin) =
+        build_sources_by(aot().env("SCALANATIVE_MODE", "release-size"), "aot-src-env", "linktimemode");
+    assert_eq!(run_bin(&bin, &[]), release);
+    let (_, bin) = build_sources_by(aot().env("SCALANATIVE_MODE", ""), "aot-src-env", "linktimemode");
+    assert_eq!(run_bin(&bin, &[]), debug);
+    let (_, bin) = build_sources_by(aot().env("SCALANATIVE_MODE", "debug"), "aot-src-env", "linktimerelease");
+    assert_eq!(run_bin(&bin, &[]), release);
+}
+
 #[test]
 fn extern_runtime_overloads_convert_their_arguments_as_their_bodies() {
     let (dir, bin) = build_sources("externoverloads");
     let expected = std::fs::read_to_string(dir.join("externoverloads.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &[]), expected);
+}
+
+#[test]
+fn the_unwind_procedure_name_lookup_links() {
+    let (dir, bin) = build_sources("unwindprocname");
+    let expected = std::fs::read_to_string(dir.join("unwindprocname.check")).expect("the .check file");
     assert_eq!(run_bin(&bin, &[]), expected);
 }
 
@@ -301,6 +345,26 @@ fn dead_large_arrays_are_collected() {
     run.env("GC_INITIAL_HEAP_SIZE", "4M").env("GC_MAXIMUM_HEAP_SIZE", "12M");
     let out = output(&mut run, "run", timeout());
     assert_eq!(String::from_utf8_lossy(&out.stdout), "10\n", "{}", String::from_utf8_lossy(&out.stderr));
+}
+
+/// Builds the program with an initial heap of 3 MB and at most 12 MB, too small for the 16 MB it
+/// keeps, then runs it without and with the environment variables that override them.
+#[test]
+fn heap_sizes_built_in_apply_unless_their_variables_are_set() {
+    let options = ["--gc-initial-heap-size", "3M", "--gc-max-heap-size", "12M"];
+    let (_, bin) = build_sources_with("gcconfig", &options);
+    let mut run = Command::new(&bin);
+    let out =
+        output(run.env_remove("GC_INITIAL_HEAP_SIZE").env_remove("GC_MAXIMUM_HEAP_SIZE"), "run", timeout());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(stdout, "3145728\n12582912\n", "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(!out.status.success());
+
+    let mut run = Command::new(&bin);
+    run.env_remove("GC_INITIAL_HEAP_SIZE").env("GC_MAXIMUM_HEAP_SIZE", "64M");
+    let out = output(&mut run, "run", timeout());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(stdout, "3145728\n67108864\n16777216\n", "{}", String::from_utf8_lossy(&out.stderr));
 }
 
 /// Runs the program with a heap of 8 MB: an allocation outside Scala code stops the program.

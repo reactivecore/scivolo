@@ -51,6 +51,7 @@ mod modules;
 pub(crate) mod names;
 mod numeric;
 mod ops;
+mod origins;
 mod positions;
 mod primitives;
 mod reflective;
@@ -93,6 +94,8 @@ pub struct Gen<'l, 'a> {
     structs: FxHashMap<String, Option<TypeId>>,
     /// The span of the implicit qualifier of the identifiers of each type, by source index.
     ident_qualifiers: FxHashMap<(usize, tasty::TypeId), Span>,
+    /// The class each top-level name is generated from (`NirFile::origin`).
+    origins: FxHashMap<GlobalId, SymbolId>,
 }
 
 /// The NIR files of unit `root`, one per top-level name, in the order first defined.
@@ -123,11 +126,10 @@ pub fn unit(l: &mut Lower, root: TNodeId) -> Result<Vec<NirFile>> {
         lambdas: 0,
         structs: FxHashMap::default(),
         ident_qualifiers: FxHashMap::default(),
+        origins: FxHashMap::default(),
     };
     g.gen_companion_handle_fields(&type_defs)?;
-    for td in type_defs {
-        g.gen_class(td)?;
-    }
+    type_defs.into_iter().try_for_each(|td| g.gen_class_with_origins(td))?;
     let classes: Vec<String> = g
         .defns
         .iter()
@@ -151,7 +153,7 @@ pub fn unit(l: &mut Lower, root: TNodeId) -> Result<Vec<NirFile>> {
         .map(|(top, defns)| {
             let entry_points = defns.iter().any(|d| g.is_entry_point(d));
             let bytes = Writer::new(&g.pool).file(&defns, none, entry_points);
-            NirFile { name: g.pool.top_name(top).to_owned(), bytes }
+            NirFile { name: g.pool.top_name(top).to_owned(), bytes, origin: g.origin(top) }
         })
         .collect();
     Ok(files)

@@ -6,10 +6,20 @@ use std::path::Path;
 use typer::pickle::Pickled;
 use typer::tpd::TNodeId;
 
-/// A `.nir` file: the top-level name it defines and its bytes.
+/// A `.nir` file: the top-level name it defines, its bytes, and the class it is generated from.
 pub struct NirFile {
     pub name: String,
     pub bytes: Vec<u8>,
+    pub origin: Option<NirOrigin>,
+}
+
+/// The class a NIR file is generated from: the class it defines, the object of a mirror class,
+/// the class of a closure's class; and the index among the unit's files of the source of the
+/// top-level class it is in or was lifted out of.
+#[derive(Clone, Copy, Debug)]
+pub struct NirOrigin {
+    pub class: tasty::SymbolId,
+    pub source: usize,
 }
 
 /// The TASTy of a unit's top-level classes, and where and why the classes of some files were not
@@ -29,6 +39,7 @@ pub struct TastyFile {
 }
 
 /// The NIR and TASTy files of a unit, and why the classes of some files have no TASTy.
+#[derive(Default)]
 pub struct Lowered {
     pub nir: Vec<NirFile>,
     pub tasty: Vec<TastyFile>,
@@ -60,15 +71,6 @@ pub fn nir_with_tasty(l: &mut Lower, root: TNodeId, pickles: Pickles) -> Result<
         TastyFile { path, bytes: p.tasty }
     });
     Ok(Lowered { nir, tasty: tasty.collect(), unpickled: pickles.refused })
-}
-
-/// Generates the NIR files of lowered unit `root`, with the SemanticDB occurrences of `pickles`.
-pub fn nir_with_semanticdb(
-    l: &mut Lower,
-    root: TNodeId,
-    pickles: Pickles,
-) -> Result<(Vec<NirFile>, Vec<typer::semanticdb::Occurrences>)> {
-    Ok((crate::codegen::unit(l, root)?, pickles.semanticdb))
 }
 
 /// Names the TASTy file of `pickled` as dotty writes it beside the class files: the internal name

@@ -116,8 +116,16 @@ fn main() {
     if let Some(path) = &report {
         let deps = (&dependencies, &jars[..]);
         let warnings = &warnings.items;
-        let run =
-            report::Run { given: &files, sources: &sources, written, refused: &refused, warnings, deps };
+        let (written, refused, named_by_tasty) = (&report::products(written), &refused, false);
+        let run = report::Run {
+            given: &files,
+            sources: &sources,
+            written,
+            refused,
+            warnings,
+            deps,
+            named_by_tasty,
+        };
         report::write(path, &run, fatal).unwrap_or_else(|e| fail(&e));
     }
     if whole {

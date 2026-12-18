@@ -2,10 +2,11 @@
 //   tools/src/main/scala/scala/scalanative/linker/LinktimeValueResolver.scala
 //! `linktime if` conditions and `@resolvedAtLinktime` methods, evaluated while compiling with
 //! the VM's property values except multithreading, which executables lack with
-//! `--no-multithreading` (ADR 0160), and continuations, which they support one-shot and with
-//! multithreading only.
+//! `--no-multithreading` (ADR 0160), continuations, which they support one-shot and with
+//! multithreading only, and `debugMode` and `releaseMode`, which follow the build mode.
 
 use crate::R;
+use crate::mode::Mode;
 use nir::{Attr, Bin, Comp, Cond, DefnKind, GlobalId, Inst, Next, Op, StrId, Val, ValId};
 use std::collections::HashMap;
 use vm::{Prop, World};
@@ -17,6 +18,8 @@ const MULTITHREADING: &str = "scala.scalanative.meta.linktimeinfo.isMultithreadi
 pub struct Linktime {
     /// The value of `isMultithreadingEnabled`.
     multithreading: bool,
+    /// The build mode, which sets `debugMode` and `releaseMode`.
+    mode: Mode,
     values: HashMap<GlobalId, Option<Val>>,
     stack: Vec<GlobalId>,
 }
@@ -26,9 +29,9 @@ pub fn is_linktime(world: &mut World, g: GlobalId) -> bool {
 }
 
 impl Linktime {
-    /// Starts with nothing evaluated and `multithreading` as the value of `isMultithreadingEnabled`.
-    pub fn new(multithreading: bool) -> Self {
-        Linktime { multithreading, values: HashMap::new(), stack: Vec::new() }
+    /// Starts with nothing evaluated; `multithreading` and `mode` set their link-time properties.
+    pub fn new(multithreading: bool, mode: Mode) -> Self {
+        Linktime { multithreading, mode, values: HashMap::new(), stack: Vec::new() }
     }
 
     pub fn decide(&mut self, world: &mut World, cond: &Cond) -> R<bool> {
@@ -63,7 +66,7 @@ impl Linktime {
     fn property(&mut self, world: &mut World, name: &str) -> R<Val> {
         let configured = match name {
             MULTITHREADING => Some(Prop::Bool(self.multithreading)),
-            _ => vm::property(name),
+            _ => self.mode.property(name).map(Prop::Bool).or_else(|| vm::property(name)),
         };
         let Some(prop) = configured else {
             let undefined = || format!("link-time property {name} is not defined");

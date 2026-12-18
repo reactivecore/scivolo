@@ -13,9 +13,10 @@ pub fn dependencies(out: &mut String, run: &Run) {
     for d in &deps.binaries {
         let entry = d.origin.as_ref().map_or_else(String::new, |(entry, file)| {
             let path = &entries[*entry];
+            let class_file = |f: &str| format!("{f}.class");
             match path.is_dir() {
-                true => path
-                    .join(file.strip_suffix(".tasty").map_or_else(|| file.clone(), |f| format!("{f}.class"))),
+                true if run.named_by_tasty => path.join(file),
+                true => path.join(file.strip_suffix(".tasty").map_or_else(|| file.clone(), class_file)),
                 false => path.clone(),
             }
             .to_string_lossy()

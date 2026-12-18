@@ -1,4 +1,5 @@
-//! The wall time of the phases of a build and of parts of them, which `--timings` prints.
+//! The wall time of the phases of a build and of parts of them, and the sizes behind them, which
+//! `--timings` prints.
 
 use std::time::{Duration, Instant};
 
@@ -7,11 +8,18 @@ pub struct Timings {
     phases: Vec<(&'static str, Duration)>,
     /// Parts of phases: phase, part, time.
     parts: Vec<(&'static str, &'static str, Duration)>,
+    /// Sizes behind the phases: what, how many.
+    counts: Vec<(&'static str, usize)>,
 }
 
 impl Timings {
     pub fn new() -> Self {
-        Timings { last: Instant::now(), phases: Vec::new(), parts: Vec::new() }
+        Timings { last: Instant::now(), phases: Vec::new(), parts: Vec::new(), counts: Vec::new() }
+    }
+
+    /// Records that the build had `n` of `what`, such as allocated classes.
+    pub fn count(&mut self, what: &'static str, n: usize) {
+        self.counts.push((what, n));
     }
 
     /// Ends `phase`, which ran since the previous one ended.
@@ -35,6 +43,9 @@ impl Timings {
             for (_, part, time) in self.parts.iter().filter(|p| p.0 == *phase) {
                 eprintln!("  of which {part:<14} {:>8.3} s", time.as_secs_f64());
             }
+        }
+        for (what, n) in &self.counts {
+            eprintln!("{what:<24} {n:>8}");
         }
     }
 }

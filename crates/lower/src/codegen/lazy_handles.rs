@@ -35,7 +35,9 @@ impl Gen<'_, '_> {
         for &td in type_defs {
             let Some(c) = self.l.tpd.sym(td).filter(|&c| !self.is_object_class(c)) else { continue };
             let pos = self.pos_or(self.l.tpd.span(td), self.no_pos);
+            let from = self.defns.len();
             self.gen_lazy_handle_fields(c, pos)?;
+            self.note_origins(td, from);
         }
         Ok(())
     }

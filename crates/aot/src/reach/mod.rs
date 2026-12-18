@@ -1,9 +1,13 @@
 //! What the program reaches: functions to compile, classes with instances, modules, and the
 //! methods called through vtables, itables and structural calls.
 
+mod dispatch;
+mod libraries;
+
 use crate::R;
 use crate::classes::{ClassId, Classes, ObjectHeader};
-use nir::{Attr, DefnKind, GlobalId, StrId, Type, TypeId};
+use dispatch::Dispatched;
+use nir::{DefnKind, GlobalId, StrId, Type, TypeId};
 use rustc_hash::FxHashSet;
 use std::collections::BTreeMap;
 use vm::World;
@@ -28,9 +32,9 @@ pub struct Reach<'w> {
     /// The definitions whose `@link`s `libraries` has.
     attrs_read: FxHashSet<GlobalId>,
     /// The allocated classes and called methods `dispatch_targets` has paired.
-    dispatched_classes: usize,
-    dispatched_sigs: Vec<StrId>,
-    dispatched_set: FxHashSet<StrId>,
+    dispatched: Dispatched,
+    /// The pairs of class and method `dispatch_targets` has looked up.
+    resolved: usize,
 }
 
 impl<'w> Reach<'w> {
@@ -49,10 +53,18 @@ impl<'w> Reach<'w> {
             dyncalls: FxHashSet::default(),
             libraries: BTreeMap::new(),
             attrs_read: FxHashSet::default(),
-            dispatched_classes: 0,
-            dispatched_sigs: Vec::new(),
-            dispatched_set: FxHashSet::default(),
+            dispatched: Dispatched::default(),
+            resolved: 0,
         }
+    }
+
+    /// Records the sizes of what was reached in `timings`.
+    pub fn count(&self, timings: &mut crate::timings::Timings) {
+        timings.count("linked classes", self.classes.all.len());
+        timings.count("allocated classes", self.allocated.len());
+        timings.count("called signatures", self.dispatched.called());
+        timings.count("pairs resolved", self.resolved);
+        timings.count("functions", self.funcs.len());
     }
 
     /// Links class `name` and its ancestors, records their C libraries and reaches their exports.
@@ -66,34 +78,6 @@ impl<'w> Reach<'w> {
     pub fn link_top(&mut self, name: &str) -> R<ClassId> {
         let name = self.world.top(name);
         self.link(name)
-    }
-
-    /// Records the C libraries named by `@link` on reached definition `g`, on its owner and on
-    /// the owner's ancestors (Scala Native's `Reach.reachAttrs`); none for a definition missing
-    /// from the classpath.
-    pub fn record_libraries(&mut self, g: GlobalId) {
-        let mut pending = vec![g];
-        while let Some(g) = pending.pop() {
-            if !self.attrs_read.insert(g) {
-                continue;
-            }
-            let Ok(defn) = self.world.defn(g) else { continue };
-            let pool = &self.world.pool;
-            for attr in &defn.attrs {
-                let Attr::Link(name) = attr else { continue };
-                let asking = pool.top_name(g).trim_end_matches('$');
-                self.libraries.entry(pool.str(*name).to_owned()).or_insert_with(|| asking.to_owned());
-            }
-
-            pending.push(self.world.owner(g));
-            match &defn.kind {
-                DefnKind::Class { parent, traits } | DefnKind::Module { parent, traits } => {
-                    pending.extend(parent.iter().chain(traits));
-                }
-                DefnKind::Trait { traits } => pending.extend(traits),
-                _ => {}
-            }
-        }
     }
 
     /// The class values of type `ty` belong to, if it is a class or array type.
@@ -165,8 +149,8 @@ impl<'w> Reach<'w> {
 
     /// Whether classes were allocated or methods called since the last `dispatch_targets`.
     pub fn undispatched(&self) -> bool {
-        let mut called = self.vcalls.iter().chain(&self.icalls).chain(&self.dyncalls);
-        self.dispatched_classes < self.allocated.len() || called.any(|s| !self.dispatched_set.contains(s))
+        let called = self.vcalls.iter().chain(&self.icalls).chain(&self.dyncalls).copied();
+        self.dispatched.pending(self.allocated.len(), called)
     }
 
     /// Finds the method, or for a proxy signature the proxy, of `cls` a call of `sig` reaches.
@@ -181,19 +165,24 @@ impl<'w> Reach<'w> {
     /// before (Scala Native's `Reach.reachDynamicMethodTargets` for proxies): of the methods
     /// called since the last time in all classes, and of all in the classes allocated since then.
     pub fn dispatch_targets(&mut self) -> R<Vec<GlobalId>> {
-        let (old_classes, old_sigs) = (self.dispatched_classes, self.dispatched_sigs.len());
         let called = self.vcalls.iter().chain(&self.icalls).chain(&self.dyncalls).copied();
-        let fresh: Vec<StrId> = called.filter(|s| self.dispatched_set.insert(*s)).collect();
-        self.dispatched_sigs.extend(fresh);
-        self.dispatched_classes = self.allocated.len();
+        let pairs = self.dispatched.pairs(self.world, &self.classes, &self.allocated, called)?;
+        self.resolved += pairs.len();
         let mut out = Vec::new();
-        for i in 0..self.allocated.len() {
-            let first = if i < old_classes { old_sigs } else { 0 };
-            for k in first..self.dispatched_sigs.len() {
-                let (cls, sig) = (self.allocated[i], self.dispatched_sigs[k]);
-                out.extend(self.target(cls, sig)?);
-            }
+        for pair in pairs {
+            let Some(target) = self.target(pair.cls, pair.sig)? else { continue };
+            self.dispatched.record(&pair, target);
+            out.push(target);
         }
         Ok(out)
+    }
+
+    /// Finds the target of a call of `sig` on allocated class `cls` as `target` does, by what
+    /// `dispatch_targets` found where it paired them.
+    pub fn dispatched_target(&mut self, cls: ClassId, sig: StrId) -> R<Option<GlobalId>> {
+        match self.dispatched.known(cls, sig) {
+            Some(target) => Ok(target),
+            None => self.target(cls, sig),
+        }
     }
 }

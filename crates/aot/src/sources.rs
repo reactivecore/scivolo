@@ -46,6 +46,26 @@ fn under(dir: &Path, files: &mut Vec<PathBuf>) -> R<()> {
     Ok(())
 }
 
+/// Fails on inputs and options that do not go together: sources, main class names (`named`),
+/// `--main`, `--entry` and `-d`.
+pub fn check(args: &crate::Args, srcs: &[String], named: &[String]) -> R<()> {
+    if let Some(path) = named.iter().find(|n| n.contains('/')) {
+        return Err(format!("{path}: no such directory"));
+    }
+    if args.out_dir.is_some() && (srcs.is_empty() || args.main.is_some() || args.entry.is_some()) {
+        return Err("-d compiles sources; it takes sources and neither --main nor --entry".into());
+    }
+    match (srcs.is_empty(), named, &args.main, &args.entry) {
+        (true, [_], Some(_), _) => Err("a main class both as an argument and with --main".into()),
+        (true, [], None, None) => Err("a main class or --entry is required".into()),
+        (true, [_, _, ..], _, _) => Err(format!("several main classes given: {}", named.join(" "))),
+        (false, [_, ..], _, _) => {
+            Err(format!("sources and a main class name mixed ({}); use --main", named.join(" ")))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// The main class among `mains`: `chosen`, else the only one.
 pub fn pick(mains: &[String], chosen: Option<&str>) -> R<String> {
     let list = mains.join(", ");

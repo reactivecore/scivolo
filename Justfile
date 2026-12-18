@@ -65,6 +65,13 @@ script file *args: release
 aot-build name entry: (_build "aot fetch")
     {{ limited }} target/release/scivolo-aot --cp tests/programs/{{ name }} --entry {{ entry }} -o tmp/aot/{{ name }}
 
+# Link the executable tmp/aot/timed/<out> with scivolo-aot's arguments `args` (sources, `--cp`,
+# `--dep`, `--main` …) and print the wall time of each phase; stopped after 60 s.
+[group('aot'), doc("Link an executable with scivolo-aot and print the wall time of its phases")]
+aot-timings out *args: (_build "aot fetch")
+    mkdir -p {{ parent_directory("tmp/aot/timed/" + out) }}
+    perl -e 'alarm 60; exec @ARGV' target/release/scivolo-aot --timings -o tmp/aot/timed/{{ out }} {{ args }}
+
 # Build test program `name` (main class `name`) as the native executable tmp/aot/<name>, with the
 # options `flags` (e.g. `--no-multithreading`), and compare its output with its `.check` file; compile
 # and run stop after 20 s each.
@@ -1380,10 +1387,10 @@ dist-check:
 sbt_plugin_global := justfile_directory() / "tmp/sbt-global"
 
 # Run the sbt plugin's scripted tests (sbt-plugin/plugin/src/sbt-test) with the distribution: all in
-# sbt 1, those of the group `sbt-scivolo` in sbt 2.
+# sbt 1, those of the group `sbt-scivolo` in sbt 2; with `test`, its test `sbt-scivolo/<test>` in both.
 [group('distribution'), doc("Run the sbt plugin's scripted tests with the distribution")]
-sbt-plugin-test: dist
-    cd sbt-plugin && SCIVOLO_HOME="$(python3 ../scripts/dist.py path)" sbt -batch -Dsbt.global.base={{ sbt_plugin_global }} plugin/scripted "++ 3.x" "plugin/scripted sbt-scivolo/*"
+sbt-plugin-test test="*": dist
+    cd sbt-plugin && SCIVOLO_HOME="$(python3 ../scripts/dist.py path)" sbt -batch -Dsbt.global.base={{ sbt_plugin_global }} {{ if test == "*" { "plugin/scripted" } else { "'plugin/scripted sbt-scivolo/" + test + "'" } }} "++ 3.x" "plugin/scripted sbt-scivolo/{{ test }}"
 
 # Publish the sbt 1 and sbt 2 plugins and their compiler bridge to the local Ivy repository, as the
 # workspace version, with `-SNAPSHOT` outside its release tag.

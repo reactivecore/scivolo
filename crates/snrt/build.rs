@@ -69,6 +69,8 @@ impl Build<'_> {
         cmd.args(["-O2", "-fPIC", "-w", "-c"])
             .args(["-DSCALANATIVE_COMPILE_ALWAYS", "-D__SCALANATIVE_JAVALIB_Z", "-DSCALANATIVE_GC_IMMIX"])
             .args(GC_CONFIG)
+            .arg("-include")
+            .arg(self.native.join(GC_CONFIG_HEADER))
             .args(self.options)
             .arg("-I")
             .arg(self.native.join("nativelib/scala-native"))
@@ -83,15 +85,18 @@ impl Build<'_> {
     }
 }
 
-/// The collector settings Scala Native's `GarbageCollectorConfig` passes by default.
-const GC_CONFIG: [&str; 6] = [
-    "-DSCALANATIVE_GC_CONFIG_TIME_RATIO=0.05",
-    "-DSCALANATIVE_GC_CONFIG_MAX_FREE_RATIO=0.8",
+/// The collector settings Scala Native's `GarbageCollectorConfig` passes by default, but those of
+/// `GC_CONFIG_HEADER`.
+const GC_CONFIG: [&str; 4] = [
     "-DSCALANATIVE_GC_CONFIG_SYNC_TIMEOUT_MS=60000ULL",
     "-DSCALANATIVE_GC_CONFIG_SYNC_WARNING_INTERVAL_MS=10000ULL",
     "-DSCALANATIVE_GC_CONFIG_LOG_LEVEL=GC_LOG_LEVEL_WARN",
     "-DSCALANATIVE_GC_CONFIG_STATS_ENABLED=0",
 ];
+
+/// The header under `native/` included in every source: the collector settings an executable may
+/// set (heap sizes and ratios), taken from functions.
+const GC_CONFIG_HEADER: &str = "scivolo/gc_config.h";
 
 /// The option that builds the runtime with several mutator threads and a lock word in objects;
 /// threads stop for the collector where they poll, not by a trap.

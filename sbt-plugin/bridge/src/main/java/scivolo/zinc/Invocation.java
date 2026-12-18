@@ -14,12 +14,16 @@ import xsbti.PathBasedFile;
 import xsbti.VirtualFile;
 
 /**
- * The scivolo-jvm command line of a Zinc compile of the sources Zinc passes, or the scivolo-js one
- * under dotty's `-scalajs`: Zinc's options, of which the plugin's own name the distribution, and
- * the class path (with the output directory, whose classes the sources not recompiled left) and
- * source root become arguments, the SemanticDB ones are passed on with the source root, the rest
- * compiler options; Java
- * sources are parsed for their declarations and left to Zinc's javac.
+ * The scivolo-jvm command line of a Zinc compile of the sources Zinc passes, the scivolo-js one
+ * under dotty's `-scalajs`, or the scivolo-aot one, writing NIR and TASTy, under the plugin's
+ * `--scivolo-native`, which drops the options of Scala Native's compiler plugin that change only
+ * source positions and refuses its others: Zinc's options, of which the plugin's own name the
+ * distribution, and the class path (with the output directory, whose classes the sources not
+ * recompiled left; without the entries the plugin names as the distribution's own) and source
+ * root become arguments, the
+ * SemanticDB ones are passed on with the source root, the rest compiler options; Java sources are
+ * parsed for their declarations and left to Zinc's javac (the plugin refuses them in a Scala
+ * Native project).
  */
 final class Invocation {
   /** The option naming the Scivolo distribution, set by the plugin. */
@@ -42,6 +46,19 @@ final class Invocation {
 
   /** dotty's option compiling for Scala.js, set by sbt-scalajs. */
   static final String SCALA_JS = "-scalajs";
+
+  /** The option compiling a Scala Native project, set by the plugin. */
+  static final String NATIVE = "--scivolo-native";
+
+  /** The prefix of the options of Scala Native's compiler plugin, refused under `NATIVE`. */
+  private static final String SCALA_NATIVE_PLUGIN = "-P:scalanative:";
+
+  /** The options of Scala Native's compiler plugin that change only positions, dropped under `NATIVE`. */
+  private static final List<String> SCALA_NATIVE_POSITIONS =
+      Arrays.asList(SCALA_NATIVE_PLUGIN + "positionRelativizationPaths:", SCALA_NATIVE_PLUGIN + "mapSourceURI:");
+
+  /** The option naming a class path entry the distribution brings itself, set by the plugin. */
+  static final String PROVIDED = "--scivolo-provided=";
 
   /** The names of the encoding Scivolo reads sources in. */
   private static final List<String> UTF_8 = Arrays.asList("utf-8", "utf8");
@@ -68,6 +85,8 @@ final class Invocation {
     boolean semanticdb = false;
     boolean api = false;
     boolean scalaJs = false;
+    boolean nativ = false;
+    List<Path> provided = new ArrayList<>();
     String threads = null;
     String processes = null;
     Path sourceRoot = Paths.get("").toAbsolutePath();
@@ -91,6 +110,10 @@ final class Invocation {
         api = true;
       } else if (o.equals(SCALA_JS)) {
         scalaJs = true;
+      } else if (o.equals(NATIVE)) {
+        nativ = true;
+      } else if (o.startsWith(PROVIDED)) {
+        provided.add(absolute(o.substring(PROVIDED.length())));
       } else if ((o.equals("-classpath") || o.equals("-cp")) && i + 1 < options.length) {
         classpath.add(options[++i]);
       } else if (o.equals("-sourceroot") && i + 1 < options.length) {
@@ -116,12 +139,23 @@ final class Invocation {
     if (home == null) {
       throw new IllegalArgumentException("no Scivolo distribution given (" + HOME + ")");
     }
+    if (nativ) {
+      compilerOptions.removeIf(o -> SCALA_NATIVE_POSITIONS.stream().anyMatch(o::startsWith));
+      for (String o : compilerOptions) {
+        if (o.startsWith(SCALA_NATIVE_PLUGIN)) {
+          throw new IllegalArgumentException(
+              "Scivolo does not support the option " + o + " of Scala Native's compiler plugin; "
+                  + "remove it or use disablePlugins(ScivoloPlugin)");
+        }
+      }
+    }
 
     List<String> command = new ArrayList<>();
-    command.add(home.resolve("bin").resolve(scalaJs ? "scivolo-js" : "scivolo-jvm").toString());
+    String program = scalaJs ? "scivolo-js" : nativ ? "scivolo-aot" : "scivolo-jvm";
+    command.add(home.resolve("bin").resolve(program).toString());
     if (scalaJs) {
       command.add("--dependency-classpath");
-    } else {
+    } else if (!nativ) {
       command.add("--no-javac");
     }
     if (api) {
@@ -131,7 +165,7 @@ final class Invocation {
       command.add("--threads");
       command.add(threads);
     }
-    if (processes != null) {
+    if (processes != null && !nativ) {
       command.add("--processes");
       command.add(processes);
     }
@@ -142,8 +176,8 @@ final class Invocation {
     command.add(out.toString());
     for (String entries : classpath) {
       for (String entry : entries.split(File.pathSeparator)) {
-        Path p = Paths.get(entry).toAbsolutePath();
-        if (!entry.isEmpty() && Files.exists(p)) {
+        Path p = absolute(entry);
+        if (!entry.isEmpty() && Files.exists(p) && !provided.contains(p)) {
           command.add("--cp");
           command.add(p.toString());
         }
@@ -169,8 +203,8 @@ final class Invocation {
     return new Invocation(command, sourceRoot, byPath);
   }
 
-  /** The absolute path of `path`, relative to sbt's working directory. */
+  /** The normalized absolute path of `path`, relative to sbt's working directory. */
   private static Path absolute(String path) {
-    return Paths.get(path).toAbsolutePath();
+    return Paths.get(path).toAbsolutePath().normalize();
   }
 }

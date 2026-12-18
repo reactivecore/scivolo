@@ -35,7 +35,7 @@ pub use dispatch::lookup_order;
 pub use extern_calls::{Fit, fits};
 pub use funcs::{Func, FuncId, Funcs, StackGuard, func_of_ref, func_ref, is_func_ref};
 pub use ops::box_method;
-pub use reflective::{BOXED_UNIT, box_class, proxied};
+pub use reflective::{BOXED_UNIT, box_class, proxied, proxy_signature};
 pub use unwind::{Flow, Unwind, Unwound};
 
 impl Vm {

@@ -6,8 +6,9 @@ import sbt.Keys.*
 /**
  * Compiles the main and test Scala sources of every Scala 3.9 project with Scivolo's scivolo-jvm
  * instead of dotty, or with scivolo-js where sbt-scalajs compiles for Scala.js (dotty's `-scalajs`);
- * projects on other Scala versions, with a compiler plugin (Scala Native's too), and those with
- * `disablePlugins(ScivoloPlugin)` keep their own compiler.
+ * projects on other Scala versions, with a compiler plugin, and those with
+ * `disablePlugins(ScivoloPlugin)` keep their own compiler. `ScivoloNativePlugin` compiles Scala
+ * Native projects with scivolo-aot, without Scala Native's compiler plugin, and links them.
  * Zinc runs Scivolo through its own compiler bridge on the sources it invalidates, which reports
  * the classes' API hashes, dependencies and used names for Zinc's incremental compilation; the
  * option `--scivolo-stamp` changes with the distribution, and a changed option makes Zinc compile
@@ -25,7 +26,7 @@ object ScivoloPlugin extends AutoPlugin {
       "The number of threads of a Scivolo compile, at least 1; its output is the same for any number (default: 4)"
     )
     val scivoloProcesses = settingKey[Int](
-      "Experimental: the number of processes of a Scivolo compile, at least 1, each writing the classes of a group of the sources; with more than one, TASTy UUIDs and Zinc name hashes depend on the groups (default: 1)"
+      "Experimental: the number of processes of a Scivolo compile, at least 1, each writing the classes of a group of the sources; with more than one, TASTy UUIDs and Zinc name hashes depend on the groups; a Scala Native compile is one process (default: 1)"
     )
     @transient
     val scivoloBridge = taskKey[File]("The compiler bridge jar through which Zinc runs Scivolo")
@@ -33,7 +34,7 @@ object ScivoloPlugin extends AutoPlugin {
   import autoImport.*
 
   /** The Scala versions Scivolo compiles. */
-  private val ScalaSeries = "3.9."
+  private[sbtplugin] val ScalaSeries = "3.9."
 
   /** The number of threads of a compile where `scivoloThreads` is not set. */
   private val DefaultThreads = 4
@@ -69,7 +70,7 @@ object ScivoloPlugin extends AutoPlugin {
         if (processes < 1) throw new MessageOnlyException(s"scivoloProcesses is $processes, not at least 1")
         Seq(
           s"--scivolo-home=$dist",
-          s"--scivolo-stamp=${Stamp.of(dist)}",
+          s"--scivolo-stamp=${Stamp.of(Seq(dist))}",
           s"--scivolo-threads=$threads",
           s"--scivolo-processes=$processes",
           "--scivolo-api"
@@ -81,21 +82,33 @@ object ScivoloPlugin extends AutoPlugin {
 
   /**
    * Determines whether Scivolo compiles a project: one on Scala 3.9 without a compiler plugin
-   * (`addCompilerPlugin`, Scala Native's that sbt-scala-native adds), which Scivolo does not run.
+   * (`addCompilerPlugin`, Scala Native's JUnit plugin), which Scivolo does not run, other than
+   * Scala Native's own, which `ScivoloNativePlugin` leaves out then.
    */
-  private val isCompiledByScivolo = Def.setting {
-    scalaVersion.value.startsWith(ScalaSeries) && !libraryDependencies.value.exists(isCompilerPlugin)
+  private[sbtplugin] val isCompiledByScivolo = Def.setting {
+    scalaVersion.value.startsWith(ScalaSeries) &&
+    !libraryDependencies.value.exists(m => isCompilerPlugin(m) && !isNscPlugin(m))
   }
 
-  /** Determines whether `module` is a compiler plugin, a dependency in sbt's configuration `plugin`. */
-  private def isCompilerPlugin(module: ModuleID): Boolean =
-    module.configurations.exists(_.split("->").head == Configurations.CompilerPlugin.name)
+  /** Determines whether `module` is Scala Native's compiler plugin, as sbt-scala-native adds it. */
+  private[sbtplugin] def isNscPlugin(module: ModuleID): Boolean =
+    module.organization == "org.scala-native" && module.name == "nscplugin"
+
+  /**
+   * The configurations of compiler plugin dependencies: sbt's `plugin` and the one of
+   * sbt-scala-native's JUnit plugin.
+   */
+  private val PluginConfigurations = Set(Configurations.CompilerPlugin.name, "scala-native-test-plugin")
+
+  /** Determines whether `module` is a compiler plugin, a dependency in a `PluginConfigurations`. */
+  private[sbtplugin] def isCompilerPlugin(module: ModuleID): Boolean =
+    module.configurations.exists(c => PluginConfigurations(c.split("->").head))
 
   /** dotty's option compiling for Scala.js, which sbt-scalajs sets. */
   private val ScalaJsOption = "-scalajs"
 
   /** Determines `program` of distribution `home`, refusing a missing distribution. */
-  private def scivoloProgram(home: Option[File], program: String): File = {
+  private[sbtplugin] def scivoloProgram(home: Option[File], program: String): File = {
     val dir = home.getOrElse(
       throw new MessageOnlyException("No Scivolo distribution: set scivoloHome or SCIVOLO_HOME")
     )

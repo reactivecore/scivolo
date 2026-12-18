@@ -2,9 +2,9 @@
 //! tabs, a tab, line feed, carriage return or backslash in a field escaped as `\t`, `\n`, `\r`
 //! or `\\`:
 //!
-//! - `class PATH SOURCE [BINARY NAME]`: a class file written, its path from the output root;
-//!   under `--zinc-api`, for a class that is not local, its binary name and its name in Scala
-//!   (`p.O$.C` for `p/O$C`);
+//! - `class PATH SOURCE [BINARY NAME]`: a file written, its path from the output root: a class
+//!   file, or a NIR or TASTy file of `scivolo-aot`; under `--zinc-api`, for a class that is not
+//!   local, its binary name and its name in Scala (`p.O$.C` for `p/O$C`);
 //! - `api SOURCE NAME KIND TOP_LEVEL PUBLIC ABSTRACT BASES ANNOTATIONS SHELL PRIVATE MACRO`:
 //!   under `--zinc-api`, the part of a class's API that sbt's test discovery reads, the kind
 //!   `class`, `trait` or `object`, the base classes in linearization order as paths (`p.O.C`)
@@ -20,7 +20,8 @@
 //!   (`DependencyByMemberRef`);
 //! - `binary SOURCE FROM CONTEXT BINARY ENTRY`: under `--zinc-api`, class `FROM` of `SOURCE`
 //!   depends on a class of the class path of binary name `BINARY`, read from `ENTRY`: a jar, a
-//!   class file of a directory (beside its TASTy file), empty for the JDK's;
+//!   class file of a directory (beside its TASTy file; for `scivolo-aot` the TASTy file), empty
+//!   for the JDK's and, for `scivolo-aot`, those of the libraries it brings itself;
 //! - `use CLASS NAME SCOPES`: under `--zinc-api`, class `CLASS` uses name `NAME` in Zinc's
 //!   `UseScope`s `SCOPES`, a list;
 //! - `main CLASS SOURCE`: a class with a `public static void main(String[])`, its binary name;
@@ -32,14 +33,17 @@
 //!
 //! A source is the file as given on the command line.
 
-use crate::{ApiKind, ClassApi, ClassBytes, MAIN_DESCRIPTOR};
+use crate::{ApiKind, ClassApi};
 use lower::FileRefusal;
 use std::path::{Path, PathBuf};
 use syntax::diag::{Diagnostic, Level};
 use syntax::source::{SourceFile, Sources};
 use typer::sbt::Dependencies;
 
+mod products;
 mod zinc;
+
+pub use products::{Product, products};
 
 /// The tag of a problem record.
 const PROBLEM: &str = "problem";
@@ -57,37 +61,38 @@ const NAMES: &str = "\n";
 const ERROR: &str = "error";
 
 /// The outcome of a run: the files as given and as read, the Scala files and then the Java ones
-/// in the order of the run's offsets, the classes written, the files refused, the warnings, and
-/// the dependencies with the class path entries they index.
+/// in the order of the run's offsets, the files written, the files refused, the warnings, and
+/// the dependencies with the class path entries they index; whether a class read from a
+/// directory is named by its TASTy file rather than by the class file beside it.
 pub struct Run<'a> {
     pub given: &'a [&'a String],
     pub sources: &'a [SourceFile],
-    pub written: &'a [ClassBytes],
+    pub written: &'a [Product<'a>],
     pub refused: &'a [FileRefusal],
     pub warnings: &'a [Diagnostic],
     pub deps: (&'a Dependencies, &'a [PathBuf]),
+    pub named_by_tasty: bool,
 }
 
 /// Writes the report of `run` to `path`, with error `failed` that refuses the run as a whole.
 pub fn write(path: &Path, run: &Run, failed: Option<&str>) -> Result<(), String> {
     let sources = Sources::new(run.sources)?;
     let mut out = String::new();
-    for c in run.written {
-        let source = run.given[c.source];
-        let path = format!("{}.class", c.name);
-        match &c.non_local {
+    for p in run.written {
+        let source = run.given[p.source];
+        match p.non_local {
             Some(n) => {
-                record(&mut out, &[CLASS, &path, source, &c.name.replace('/', "."), &n.name]);
+                record(&mut out, &[CLASS, &p.path, source, &p.binary, &n.name]);
                 if let Some(api) = &n.api {
                     let hashes = zinc::hashes(run, &n.name, api.kind);
                     class_api(&mut out, (source, &n.name), api, &zinc::api_fields(hashes));
                     zinc::names(&mut out, hashes);
                 }
             }
-            None => record(&mut out, &[CLASS, &path, source]),
+            None => record(&mut out, &[CLASS, &p.path, source]),
         }
-        if has_main(&c.bytes) {
-            record(&mut out, &[MAIN, &c.name.replace('/', "."), source]);
+        if p.main {
+            record(&mut out, &[MAIN, &p.binary, source]);
         }
     }
     zinc::dependencies(&mut out, run);
@@ -150,16 +155,6 @@ fn problem(out: &mut String, run: &Run, sources: &Sources, d: &Diagnostic) {
     let utf16 = |from: usize| file.text[from..at as usize].encode_utf16().count().to_string();
     let line = (file.offset_to_line(at) + 1).to_string();
     record(out, &[PROBLEM, severity, source, &line, &utf16(start), &utf16(0), text, &code, &d.message]);
-}
-
-/// Determines whether class file `bytes` has a `public static void main(String[])`.
-fn has_main(bytes: &[u8]) -> bool {
-    let wanted = classfile::ACC_PUBLIC | classfile::ACC_STATIC;
-    let Ok(class) = classfile::read(bytes) else { return false };
-    class
-        .methods
-        .iter()
-        .any(|m| m.name == names::nme::MAIN && m.descriptor == MAIN_DESCRIPTOR && m.access & wanted == wanted)
 }
 
 /// Appends the record of `fields` to `out`.
