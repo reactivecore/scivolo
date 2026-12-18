@@ -137,8 +137,7 @@ impl Gen<'_, '_> {
         top
     }
 
-    /// Whether a term owns `sym` directly or through classes, before local classes were lifted
-    /// (dotty's `isLocal` at erasure).
+    /// Determines whether a term owns `sym` (`discovery::is_local`).
     pub fn is_local(&self, sym: SymbolId) -> bool {
         super::discovery::is_local(self.l, sym)
     }
