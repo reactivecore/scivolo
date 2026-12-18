@@ -50,11 +50,11 @@ impl Typer<'_> {
             let sym = t.u.symbol(s);
             sym.kind.is_term() && sym.kind != Kind::Param && (sym.flags.has(IMPLICIT) || sym.flags.has(GIVEN))
         };
-        let mut unit: Vec<SymbolId> = self.syms.flags.keys().copied().collect();
-        unit.retain(|&s| implicit(self, s) && !self.out_of_scope(s, ctx));
         let visible = self.contextual_implicits(ctx, &mut |_, _| true).ok()?;
         let scope = self.implicit_scope(formal).ok()?;
         let visible: Vec<SymbolId> = visible.into_iter().flatten().map(|c| c.sym).collect();
+        let mut unit: Vec<SymbolId> = self.syms.flags.keys().copied().collect();
+        unit.retain(|&s| implicit(self, s) && !self.out_of_scope(s, &visible));
         let seen: Vec<SymbolId> = visible.iter().copied().chain(scope.into_iter().map(|c| c.sym)).collect();
         let suggested = self.any_object_member(ctx, |t, d| {
             !seen.contains(&d) && implicit(t, d) && !t.cannot_supply(d, c, formal, true)
@@ -90,12 +90,12 @@ impl Typer<'_> {
         (!special).then_some(c)
     }
 
-    /// Whether `s` is local to a method or function that does not enclose `ctx`, as an implicit
-    /// val in the body of another closure.
-    fn out_of_scope(&self, s: SymbolId, ctx: Ctx) -> bool {
+    /// Whether `s` is local to a method or function and not among the implicits `visible` to the
+    /// search, as an implicit val in the body of another closure or in a block that does not
+    /// enclose the search.
+    fn out_of_scope(&self, s: SymbolId, visible: &[SymbolId]) -> bool {
         let local = |o: SymbolId| self.u.symbol(o).is_term() && self.u.symbol(o).kind != Kind::Package;
-        let Some(o) = self.u.symbol(s).owner.filter(|&o| local(o)) else { return false };
-        !std::iter::successors(Some(ctx.owner), |&c| self.u.symbol(c).owner).any(|c| c == o)
+        self.u.symbol(s).owner.is_some_and(local) && !visible.contains(&s)
     }
 
     /// Whether implicit value `s` of the context, not a conversion nor `$conforms`, may be
