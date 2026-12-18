@@ -5,6 +5,8 @@ mod dispatch;
 mod rtti;
 mod trait_bits;
 
+pub use rtti::referent;
+
 use crate::R;
 use crate::classes::{ClassId, Classes, Kind, OBJECT};
 use crate::codegen::{CLASS, Decls};

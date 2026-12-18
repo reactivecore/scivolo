@@ -12,9 +12,16 @@ use crate::codegen::Decls;
 use crate::reach::Reach;
 use cranelift_module::{DataId, Linkage, Module};
 use cranelift_object::ObjectModule;
-use nir::Type;
+use nir::{GlobalId, Type};
+use vm::World;
 
 const REFERENT: &str = "F21_gc_modified_referentO";
+
+/// Finds the field of `java.lang.ref.Reference` that the collector clears.
+pub fn referent(world: &mut World) -> GlobalId {
+    let reference = world.top("java.lang.ref.Reference");
+    world.member(reference, REFERENT)
+}
 
 /// A local data object named after `cls` and `suffix`, holding `blob`.
 pub fn side_table(
@@ -170,8 +177,7 @@ fn reference_map_or_component(
         let elem = reach.classes.find(g).ok_or_else(|| format!("{elem} is not linked"))?;
         return decls.rtti(module, reach, elem).map(Some);
     }
-    let reference = reach.world.top("java.lang.ref.Reference");
-    let referent = reach.world.member(reference, REFERENT);
+    let referent = referent(reach.world);
     let pool = &reach.world.pool;
     let (mut strong, mut raw) = (Vec::new(), Vec::new());
     for (&f, field) in &reach.classes.get(cls).fields {

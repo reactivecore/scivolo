@@ -1,18 +1,20 @@
 //! The fields that keep the value their constructor gives them.
 
+use crate::tables;
 use nir::{DefnKind, GlobalId, Inst, Op, Val};
 use rustc_hash::FxHashSet;
 use vm::World;
 
 /// The fields that one instruction of the whole program stores, in a constructor of their class and
 /// to the object constructed: `val`s, parameters and what closures capture. A field whose address is
-/// taken, e.g. by an atomic update, is none.
+/// taken, e.g. by an atomic update, is none, nor is the one the collector clears.
 pub struct SettledFields(FxHashSet<GlobalId>);
 
 impl SettledFields {
     /// Finds the settled fields of a program whose functions are `functions`.
     pub fn find(world: &mut World, functions: &FxHashSet<GlobalId>) -> Self {
         let (mut settled, mut others) = (FxHashSet::default(), FxHashSet::default());
+        others.insert(tables::referent(world));
         for &g in functions {
             let Ok(defn) = world.defn(g) else { continue };
             let DefnKind::Define { body, .. } = &defn.kind else { continue };

@@ -50,7 +50,10 @@ known.
 - Scala Native's hash table of traits for interface calls: five loads and, for some traits, a probe
   loop; needed there as separately compiled code has no slots, but not with the closed world.
 - A port of Interflow: evaluates each method symbolically, about 5000 lines; its allocation removal is
-  a pass here, its specialization can follow as one.
+  a pass here.
+- Interflow's specialization (copies of methods for the exact classes of their arguments) and its class
+  tests before calls with two to four targets: tried as passes, measured at most 1 % fewer cycles in the
+  benchmarks of #1105 and 2 % larger executables.
 
 ## Consequences
 - A release build translates the program twice, but compiles about half of the functions.
