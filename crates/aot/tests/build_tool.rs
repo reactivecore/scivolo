@@ -229,6 +229,22 @@ fn a_file_compiled_alone_against_the_output_writes_what_a_full_compile_writes() 
     }
 }
 
+/// A `binary` record names a class path entry given with `--cp`, or none for a class of the
+/// libraries scivolo-aot brings itself, as scivolo-jvm names none for the JDK's: sbt's Zinc
+/// invalidates a source whose entry is not on the class path it passed.
+#[test]
+fn binary_records_name_only_the_given_class_path() {
+    let dir = sources("binary-entries", &[("Lib.scala", LIB), ("Main.scala", USES_LIB), ("N.scala", NATIVE)]);
+    assert_success(&run(&aot(), &dir, &["-d", "lib", "Lib.scala"]));
+    let args = ["--zinc-api", "--report", "report.tsv", "--cp", "lib", "-d", "out", "Main.scala", "N.scala"];
+    assert_success(&run(&aot(), &dir, &args));
+    let records = records(&dir, "report.tsv");
+    let entries: Vec<&str> = records.iter().filter(|r| r[0] == "binary").map(|r| r[5].as_str()).collect();
+    assert!(entries.contains(&"lib/two/Lib.tasty"), "{records:?}");
+    assert!(entries.iter().any(|e| e.is_empty()), "{records:?}");
+    assert!(entries.iter().all(|e| e.is_empty() || e.starts_with("lib/")), "{entries:?}");
+}
+
 #[test]
 fn scala_native_sources_compile_where_scivolo_jvm_refuses_them() {
     let dir = sources("native", &[("N.scala", NATIVE)]);

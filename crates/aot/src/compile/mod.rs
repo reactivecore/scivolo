@@ -21,12 +21,13 @@ use typer::semanticdb::Occurrences;
 use typer::timings::{Stage, Started};
 
 /// A `-d` compile: the directory written, the library jars, the directories of TASTy and NIR
-/// files of earlier compiles, the report to write, whether it holds what sbt's Zinc knows of the
-/// classes, and whether the time of each stage goes to stderr.
+/// files of earlier compiles, the class path as `--cp` gave it, the report to write, whether it
+/// holds what sbt's Zinc knows of the classes, and whether the time of each stage goes to stderr.
 pub struct Request<'a> {
     pub out: &'a Path,
     pub jars: &'a [PathBuf],
     pub dirs: &'a [PathBuf],
+    pub given: &'a [PathBuf],
     pub report: Option<&'a Path>,
     pub zinc_api: bool,
     pub timings: bool,
@@ -69,7 +70,8 @@ pub fn run(unit: &Unit, image: &'static libimage::Image, request: &Request) -> R
     driver::report(&shown, fatal, (&warnings, &unit.files))?;
     let accepted = refused.is_empty() && fatal.is_none();
     if let Some(path) = request.report {
-        write_report(path, (unit, &compiled, &jars), (&warnings, fatal), accepted)?;
+        let entries = reported_entries(&jars, request.given);
+        write_report(path, (unit, &compiled, &entries), (&warnings, fatal), accepted)?;
     }
     if let Some(r) = refused.first().filter(|_| compiled.whole) {
         return Err(r.refusal.one_line());
@@ -120,6 +122,13 @@ fn write_report(
         named_by_tasty: true,
     };
     report::write(path, &run, fatal)
+}
+
+/// Lists the entries of class path `jars` as the report names them: those of `given`, the class
+/// path the build tool passed, by their paths; the libraries scivolo-aot brings itself by none, as
+/// the JDK's classes, which change only with the distribution.
+fn reported_entries(jars: &[PathBuf], given: &[PathBuf]) -> Vec<PathBuf> {
+    jars.iter().map(|j| if given.contains(j) { j.clone() } else { PathBuf::new() }).collect()
 }
 
 /// Lists the class path the sources are typed against: the library as `libs::image` holds it,

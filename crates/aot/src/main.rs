@@ -146,7 +146,9 @@ fn run(args: &Args) -> R<()> {
     if let (Some(out), Some(unit)) = (&args.out_dir, &unit) {
         let (report, zinc_api, timings) = (args.report.as_deref(), args.zinc_api, args.timings);
         let dirs: Vec<PathBuf> = dirs.iter().filter(|d| d.exists()).cloned().collect();
-        let request = compile::Request { out, jars: &lib_jars, dirs: &dirs, report, zinc_api, timings };
+        let given = &args.classpath;
+        let request =
+            compile::Request { out, jars: &lib_jars, dirs: &dirs, given, report, zinc_api, timings };
         if !compile::run(unit, image, &request)? {
             std::process::exit(1);
         }

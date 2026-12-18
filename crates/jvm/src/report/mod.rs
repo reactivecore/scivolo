@@ -21,7 +21,7 @@
 //! - `binary SOURCE FROM CONTEXT BINARY ENTRY`: under `--zinc-api`, class `FROM` of `SOURCE`
 //!   depends on a class of the class path of binary name `BINARY`, read from `ENTRY`: a jar, a
 //!   class file of a directory (beside its TASTy file; for `scivolo-aot` the TASTy file), empty
-//!   for the JDK's;
+//!   for the JDK's and, for `scivolo-aot`, those of the libraries it brings itself;
 //! - `use CLASS NAME SCOPES`: under `--zinc-api`, class `CLASS` uses name `NAME` in Zinc's
 //!   `UseScope`s `SCOPES`, a list;
 //! - `main CLASS SOURCE`: a class with a `public static void main(String[])`, its binary name;
