@@ -8,6 +8,7 @@ pub struct Timings {
     phases: Vec<(&'static str, Duration)>,
     /// Parts of phases: phase, part, time.
     parts: Vec<(&'static str, &'static str, Duration)>,
+    /// Sizes behind the phases: what, how many.
     counts: Vec<(&'static str, usize)>,
 }
 

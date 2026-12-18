@@ -5,7 +5,7 @@
 use crate::R;
 use crate::classes::{ClassId, Classes};
 use crate::proxies::is_proxy;
-use nir::{Global, GlobalId, StrId, demangle};
+use nir::{Global, GlobalId, StrId};
 use rustc_hash::{FxHashMap, FxHashSet};
 use vm::World;
 
@@ -138,8 +138,8 @@ impl Dispatched {
         methods.chain(proxies).copied().filter(move |&k| (k as usize) < old_sigs)
     }
 
-    /// Indexes the members of class or trait `owner` on first use (`vm::proxied` for the proxy
-    /// signatures).
+    /// Indexes the members of class or trait `owner` on first use, with the proxy signatures
+    /// `vm::proxied` finds them by.
     fn index(&mut self, world: &mut World, classes: &Classes, owner: ClassId) -> R<()> {
         if self.owners.contains_key(&owner) {
             return Ok(());
@@ -150,10 +150,7 @@ impl Dispatched {
             let Global::Member(_, sig) = *world.pool.global(g) else { continue };
             members.sigs.push(sig);
             self.by_method.entry(sig).or_default().push(owner);
-            let text = world.pool.str(sig);
-            if text.ends_with('O')
-                && let Some(proxy) = demangle::to_proxy(text)
-            {
+            if let Some(proxy) = vm::proxy_signature(world.pool.str(sig)) {
                 let proxy: Box<str> = proxy.into();
                 self.by_proxy.entry(proxy.clone()).or_default().push(owner);
                 members.proxies.push(proxy);
