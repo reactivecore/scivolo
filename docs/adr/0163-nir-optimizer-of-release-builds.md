@@ -28,6 +28,12 @@ known.
   e.g. an element of an array cast to another element type, is undefined, as in Scala Native.
 - **Constant modules:** a module without fields whose optimized constructor only returns is data of the
   executable, as in Scala Native.
+- **Early modules:** a module whose constructor only allocates and fills objects of its own is constructed
+  at the start of `main`, used or not, so that its uses are one load.
+- **Trait tests by bits:** a table has a bit for each class and trait tested for (debug builds too).
+- **Objects a method creates:** a field that one instruction of the program stores, in a constructor of
+  its class, is settled: after that store, a load is the value stored. An object that does not leave the
+  method is not created, its fields are variables. What this makes known is inlined in further rounds.
 - **Null receivers still throw:** a lookup whose method is known keeps the null check, also where Scala
   Native leaves it out (`docs/upstream-bugs.md` 94).
 - **Stack traces:** the frame of an inlined method is missing, as in Scala Native's release builds; its
@@ -43,8 +49,8 @@ known.
   inlines before the callee is optimized, and has no closed world.
 - Scala Native's hash table of traits for interface calls: five loads and, for some traits, a probe
   loop; needed there as separately compiled code has no slots, but not with the closed world.
-- A port of Interflow: evaluates each method symbolically, about 5000 lines; its allocation removal and
-  specialization can follow as passes.
+- A port of Interflow: evaluates each method symbolically, about 5000 lines; its allocation removal is
+  a pass here, its specialization can follow as one.
 
 ## Consequences
 - A release build translates the program twice, but compiles about half of the functions.
