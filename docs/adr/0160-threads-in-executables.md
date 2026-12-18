@@ -32,6 +32,10 @@ written for it. The interpreter stays on green threads (ADR 0003, #596).
   and calls Scala Native's wait only for a failed one; a platform thread waits in Scala Native's.
   A pinned virtual thread in Scala Native's `Object.wait` loses wake-ups and recurses through nested
   loads (#1043, `docs/upstream-bugs.md` 83).
+- **Blocking calls of virtual threads:** in a program that creates virtual threads a call of a
+  `@blocking` extern is between `Blocker.begin` and `end`, as in Scala Native, so the scheduler can
+  start another carrier. Functions are compiled before it is known whether one is created, so each
+  such call goes through two generated functions, which do nothing in a program without.
 - **Continuations:** the multithreaded runtime has Scala Native's one-shot continuations unchanged,
   so virtual threads run (#1018); multi-shot ones and the single-threaded runtime stay without.
   A continuation may return on another stack and OS thread, so after each call of a continuation's

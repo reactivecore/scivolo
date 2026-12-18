@@ -281,6 +281,18 @@ fn a_program_ends_while_its_virtual_threads_run() {
     assert_eq!(out.status.code(), Some(7), "{}", String::from_utf8_lossy(&out.stderr));
 }
 
+/// The `.check` file holds Scala Native's output.
+#[test]
+fn the_scheduler_is_told_of_blocking_calls_in_virtual_threads() {
+    check_small_heap("virtualblocking");
+}
+
+/// Hangs unless the scheduler starts a carrier for each that a yielding virtual thread holds.
+#[test]
+fn a_virtual_thread_runs_while_more_than_the_processors_yield() {
+    check_small_heap("virtualyield");
+}
+
 #[test]
 fn one_shot_continuations_suspend_and_resume() {
     check_small_heap("oneshot");

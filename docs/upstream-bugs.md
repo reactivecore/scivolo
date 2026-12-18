@@ -58,6 +58,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 83–87 | Scala Native | not reported | no |
 | 88–91 | dotty | not reported | no |
 | 92 | dotty | not reported | yes (#1099) |
+| 93 | Scala Native | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2725,3 +2726,47 @@ the release binaries, run from the repository root:
     - **Checked**: 2026-12-18, reproduces.
     - **scivolo**: yes — `scivolo-jvm` compiles `Test.scala` the same way and the JVM run throws
       the same `ClassCastException`; #1099.
+
+93. **An exception of `endCarrierCompensatedBlock` skips the `catch` and `finally` around the call**
+    (tools): `Lower.genCallOp` emits the call of `Blocker.end` after a `@blocking` extern with
+    `Next.None` instead of the unwind edge of the extern call, so the exception of a virtual thread
+    scheduler leaves the function past its handlers.
+    - **Reproduce**: `scala-cli --power package -S 3.9.0 --native --native-version 0.5.13 -o bug
+      bug.scala`, then `./bug`.
+
+      ```scala
+      // bug.scala
+      import java.util.concurrent.TimeUnit
+      import scala.scalanative.runtime.{VirtualThread, VirtualThreadScheduler}
+      import scala.scalanative.unsafe.*
+
+      @extern object clib { @blocking def labs(n: CLong): CLong = extern }
+
+      object scheduler extends VirtualThreadScheduler {
+        @volatile var failing = false
+        def execute(task: Runnable): Unit = new Thread(task).start()
+        def schedule(task: Runnable, delay: Long, unit: TimeUnit): VirtualThreadScheduler.Cancellable = null
+        override def beginCarrierCompensatedBlock(carrier: Thread): Boolean = failing
+        override def endCarrierCompensatedBlock(carrier: Thread, attempted: Boolean): Unit =
+          if (failing) { failing = false; throw new IllegalStateException("end") }
+      }
+
+      object bug {
+        def call(): Unit =
+          try { scheduler.failing = true; clib.labs(-3) }
+          catch { case e: IllegalStateException => println("caught in call") }
+          finally println("finally in call")
+
+        def main(args: Array[String]): Unit = {
+          VirtualThread.setDefaultScheduler(scheduler)
+          Thread.ofVirtual().start { () =>
+            try call() catch { case e: IllegalStateException => println("caught by the caller") }
+          }.join()
+        }
+      }
+      ```
+
+    - **Expected**: `caught in call`, `finally in call`.
+    - **Observed**: `caught by the caller`.
+    - **Checked**: 2026-12-18, reproduces.
+    - **scivolo**: no — the executable prints the expected lines.
