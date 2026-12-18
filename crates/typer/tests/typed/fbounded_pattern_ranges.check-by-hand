@@ -1,0 +1,2 @@
+A type pattern variable of an F-bounded class is bounded by itself, t <: Ord[t], where dotty has
+t <: Ord[Ord[?]#T] (docs/upstream-bugs.md, 47); a case body's type escaping it is widened.

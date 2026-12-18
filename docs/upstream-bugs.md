@@ -1160,8 +1160,12 @@ the release binaries, run from the repository root:
     `Typer.typedAppliedTypeTree`'s `tparamBounds`).
     - `case x: Ord[t]` bounds `t <: Ord[Ord[?]#T]`; `Ord[?]#T` is one type for every scrutinee,
       so a value of one `Ord` class passes as the argument of another's.
-    - scivolo: no. It bounds each pattern-bound type by its own arguments, `t <: Ord[t]`, and
-      refuses the program with `[E007] Found: u Required: t` at `y.self.self` (JVM and VM).
+    - **scivolo**: no — it bounds each pattern-bound type by its own arguments, `t <: Ord[t]`,
+      and refuses the program with `[E007] Found: u Required: t` at `y.self.self` (JVM and VM).
+    - The same projection makes dotty refuse the sound `tests/neg/i15272.scala` (`toE` bounded
+      by `EdgeN[Cons[?, ?, ?]#NT]`, E057), which scala/scala3#15310 left as "still does not
+      compile"; ours compiles it, and with a `@main` calling `inNodesTuple` on
+      `Cons(1, Head("a", true))` prints `(1,a)` (JVM and VM).
     - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
 
       ```scala
