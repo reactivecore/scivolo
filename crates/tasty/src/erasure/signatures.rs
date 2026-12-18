@@ -6,7 +6,7 @@
 use super::Erased;
 use crate::tags::INLINE;
 use crate::types::{Binder, NameId, Type, TypeId};
-use crate::{Kind, SymbolId, Universe};
+use crate::{Kind, SourceLanguage, SymbolId, Universe};
 
 /// The binder and parameters of a value parameter clause.
 pub type ParamClause = (Binder, Vec<(NameId, TypeId)>);
@@ -60,7 +60,8 @@ impl Universe {
         if !matches!(self.ty(t), Type::Method { .. } | Type::Poly { .. }) {
             return None;
         }
-        let previous = self.set_scala2_erasure(scala2);
+        let language = if scala2 { SourceLanguage::Scala2 } else { SourceLanguage::Scala3 };
+        let previous = self.set_erasure_language(language);
         let (mut parts, mut bounds, mut clauses) = (Vec::new(), Vec::new(), Vec::new());
         loop {
             match *self.ty(t) {
@@ -96,7 +97,7 @@ impl Universe {
         let result = self.upper_bound(result, &bounds);
         let result = self.erase(result);
         let result = self.sig_erasure(result);
-        self.set_scala2_erasure(previous);
+        self.set_erasure_language(previous);
         Some((sig, result))
     }
 
@@ -133,12 +134,24 @@ impl Universe {
         info
     }
 
-    /// Whether method `s` is erased as Scala 2 erases: not inline, of a Scala 2 class, not lifted
-    /// out of a term; or a bridge to such a method.
+    /// Whether method `s` is erased as Scala 2 erases (`erasure_language`).
     pub fn erased_as_scala2(&self, s: SymbolId) -> bool {
+        self.erasure_language(s) == SourceLanguage::Scala2
+    }
+
+    /// Determines the language whose rules erase method `s` (dotty's `SourceLanguage.apply`):
+    /// Scala 2 for a method of a Scala 2 class that is neither inline nor lifted out of a term,
+    /// Java for a Java-defined one, else the language recorded for a bridge or Scala 3.
+    pub fn erasure_language(&self, s: SymbolId) -> SourceLanguage {
         let owner = self.symbol(s).owner;
         let in_scala2_class = owner.is_some_and(|o| self.symbol(o).kind == Kind::Class && self.is_scala2(o));
-        in_scala2_class && !self.symbol(s).flags.has(INLINE) && !self.is_lifted(s) || self.is_scala2_bridge(s)
+        if in_scala2_class && !self.symbol(s).flags.has(INLINE) && !self.is_lifted(s) {
+            return SourceLanguage::Scala2;
+        }
+        if self.is_java_defined(s) {
+            return SourceLanguage::Java;
+        }
+        self.bridge_language(s).unwrap_or(SourceLanguage::Scala3)
     }
 }
 

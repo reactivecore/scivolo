@@ -32,7 +32,8 @@ dotty and we do with it, as run, not as remembered.
 
 A bug, ours or upstream, in an issue or in `docs/upstream-bugs.md`, is
 always described by how to reproduce it (a self-complete program or a named test, with the
-command), the expected behaviour and the observed behaviour.
+command), the expected behaviour and the observed behaviour. An entry of `docs/upstream-bugs.md`
+also says, as run, whether the upstream bug reproduces and whether scivolo has it.
 
 The main goal is the same meaning as dotty: runtime behaviour, casts and erasure, soundness.
 Equal typed trees are the evidence for it, not the goal. A difference that changes meaning is

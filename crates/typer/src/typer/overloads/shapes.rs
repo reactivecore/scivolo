@@ -7,23 +7,23 @@
 use super::applicability::{ArgMatch, rigid_param_types};
 use super::named::applicable_to_proto;
 use super::tupled_args::TUPLED_TYPE_PARAM;
-use super::{MODIFIED_FUNCTION, Resolution, UNDECIDED};
+use super::{MODIFIED_FUNCTION, Member, Resolution, UNDECIDED};
 use crate::typer::{Refusal, Typer};
 use syntax::ast::flags;
 use syntax::ast::{Ast, NodeId, Tree};
 use tasty::{ANY, NOTHING, SymbolId, TypeId};
 
 impl Resolution {
-    /// Narrows `alts` to those that apply to the shapes of the arguments of `proto` if one is a
-    /// function without parameter types, as `x => x` has the shape `Any => Nothing`, else keeps
-    /// them all (dotty's `narrowByShapes`).
+    /// Narrows `alts`, each with the type it is a member of, to those that apply to the shapes of
+    /// the arguments of `proto` if one is a function without parameter types, as `x => x` has the
+    /// shape `Any => Nothing`, else keeps them all (dotty's `narrowByShapes`).
     pub fn narrow_by_shapes(
         self,
         t: &mut Typer,
-        alts: &[SymbolId],
+        alts: &[Member],
         proto: usize,
         views: bool,
-    ) -> Result<Vec<SymbolId>, Refusal> {
+    ) -> Result<Vec<Member>, Refusal> {
         let (args, ctx) = (t.protos[proto].args.clone(), t.protos[proto].ctx);
         if !args.iter().any(|&a| unknown_param_function(t, a).is_some()) {
             return Ok(alts.to_vec());
@@ -35,23 +35,16 @@ impl Resolution {
                 continue;
             }
             let a = unblocked_all(t.ast, a);
-            let tupled = self.tupled_arg(t, a, i, alts)?;
+            let tupled = Self::tupled_arg(t, a, i, alts)?;
             shapes.push(type_shape(t, a, tupled)?);
         }
 
         let mut narrowed = Vec::new();
-        for &alt in alts {
-            let fits = applicable_to_proto(
-                t,
-                alt,
-                self.prefix,
-                (proto, &shapes),
-                views,
-                ArgMatch::CompatibleCap,
-                ctx,
-            );
+        for &(alt, prefix) in alts {
+            let fits =
+                applicable_to_proto(t, alt, prefix, (proto, &shapes), views, ArgMatch::CompatibleCap, ctx);
             if fits.ok_or(UNDECIDED)? {
-                narrowed.push(alt);
+                narrowed.push((alt, prefix));
             }
         }
         Ok(narrowed)
@@ -66,14 +59,14 @@ impl Resolution {
         if alts.is_empty() || !args.iter().any(|&a| unknown_param_function(t, a).is_some()) {
             return Ok(false);
         }
-        Ok(self.narrow_by_shapes(t, alts, proto, false)?.is_empty())
+        Ok(self.narrow_by_shapes(t, &self.members(alts), proto, false)?.is_empty())
     }
 
     /// Checks whether function argument `arg` at position `i` takes its parameters as one tuple:
     /// no alternative of `alts` takes a function of as many parameters there and one takes a
     /// function of a tuple of that many (dotty's `normArg` with `ptIsCorrectProduct`), as
     /// `(a, b) => a + b` against `((Int, Int)) => Int`.
-    fn tupled_arg(self, t: &mut Typer, arg: NodeId, i: usize, alts: &[SymbolId]) -> Result<bool, Refusal> {
+    fn tupled_arg(t: &mut Typer, arg: NodeId, i: usize, alts: &[Member]) -> Result<bool, Refusal> {
         let Tree::Function { args, .. } = *t.ast.tree(arg) else { return Ok(false) };
         let params = t.ast.items(args).to_vec();
         if params.len() < 2 {
@@ -81,8 +74,8 @@ impl Resolution {
         }
 
         let mut unary = Vec::new();
-        for &alt in alts {
-            let ps = formal_at(t, alt, i, self.prefix).map_or_else(Vec::new, |f| t.function_params(f));
+        for &(alt, prefix) in alts {
+            let ps = formal_at(t, alt, i, prefix).map_or_else(Vec::new, |f| t.function_params(f));
             if ps.len() == params.len() {
                 return Ok(false);
             }

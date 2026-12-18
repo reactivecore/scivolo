@@ -59,11 +59,11 @@ impl Gen<'_, '_> {
     /// to the forwarder's descriptor `desc` (dotty's `mkMixinForwarderSym` and
     /// `getStaticForwarderGenericSignature`).
     pub fn erases_as_declared(&mut self, m: SymbolId, info: TypeId, desc: &str) -> bool {
-        let scala2 = self.l.u.erased_as_scala2(m);
-        let previous = self.l.u.set_scala2_erasure(scala2);
+        let language = self.l.u.erasure_language(m);
+        let previous = self.l.u.set_erasure_language(language);
         let info = self.with_param_refs(info);
         let (params, result) = self.l.u.erased_method_type(info);
-        self.l.u.set_scala2_erasure(previous);
+        self.l.u.set_erasure_language(previous);
         let result = match result {
             Erased::Unit if self.l.u.symbol(m).kind == Kind::Val => Erased::boxed_unit(),
             e => e,

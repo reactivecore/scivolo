@@ -20,8 +20,10 @@ def oracle(filter_):
 def checks(directory):
     """Write dotty's typed trees for each DIR/*.scala to DIR/*.check (golden tests); for a DIR named
     `inlined`, its `Inlined` trees after the `inlining` phase. A file the shared compiler crashed on
-    is typed again with a compiler of its own."""
-    files = sorted(Path(directory).resolve().glob("*.scala"))
+    is typed again with a compiler of its own. A file with a NAME.check-by-hand marker, which names
+    the difference from dotty, keeps its hand-written `.check`."""
+    files = [f for f in sorted(Path(directory).resolve().glob("*.scala"))
+             if not f.with_suffix(".check-by-hand").exists()]
     rows = [(str(f.relative_to(ROOT)), options_of(f.read_text())) for f in files]
     mode = ["--inlined"] if Path(directory).name == "inlined" else []
     records = split(typed(write_list("checks.tsv", rows), mode))

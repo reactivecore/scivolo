@@ -572,7 +572,7 @@ i15177.ub.scala	errors elsewhere	i15177.ub.scala:11 Type argument B does not con
 i15190.scala	passed			
 i15264.scala	passed			
 i15266.scala	passed			
-i15272.scala	passed			
+i15272.scala	dotty limit	docs/upstream-bugs.md 47: toE bounded by EdgeN[Cons[?, ?, ?]#NT] (case 3)
 i15287.scala	passed			
 i15301.scala	passed			
 i1531.scala	passed			

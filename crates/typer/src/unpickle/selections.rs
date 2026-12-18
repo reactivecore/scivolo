@@ -5,7 +5,6 @@
 
 use super::{Refusal, Unpickler};
 use crate::defn::{ref_type, type_ref};
-use crate::signatures::params_sig;
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::stability::is_stable_member;
 use names::nme;
@@ -137,7 +136,7 @@ impl Unpickler<'_> {
         let matching: Vec<SymbolId> = match sig {
             Some(sig) => found
                 .into_iter()
-                .filter(|&s| self.u.symbol(s).kind == Kind::Def && params_sig(self.u, s) == sig)
+                .filter(|&s| self.u.symbol(s).kind == Kind::Def && self.pickled_params_sig(s) == sig)
                 .collect(),
             None if found.len() == 1 => found,
             None => found.into_iter().filter(|&s| !self.is_method_with_params(s)).collect(),

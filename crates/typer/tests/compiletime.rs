@@ -263,6 +263,49 @@ fn type_checks_of_a_missing_summon_beside_a_derives_clause_apart() {
     assert!(!actual.starts_with("== unsupported") && actual.contains("#Boolean:\"false\""), "{actual}");
 }
 
+/// The unit of `DERIVES_APART` with the `derives` clause on a top-level class, whose instance is
+/// entered before the search, as Tapir's `PicklerBasicTest` with its `Fixtures`.
+const DERIVES_ENTERED: &str = "import scala.compiletime.summonInline\n\
+    @annotation.implicitNotFound(\"Could not find Sh for type ${T}\")\ntrait Sh[T]\n\
+    object Sh { given Sh[String] = new Sh[String] {}; inline def derived[T]: Sh[T] = summonInline[Sh[T]] }\n\
+    trait Eq[T]\nobject Eq { def derived[T]: Eq[T] = new Eq[T] {} }\n\
+    case class Unknown(str: String)\n\
+    case class L(i: Int) derives Eq\n\
+    object O { def g = scala.compiletime.testing.typeChecks(\"Sh.derived[Unknown]\") }\n";
+
+#[test]
+fn type_checks_of_a_missing_summon_beside_an_entered_derives_clause() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", DERIVES_ENTERED), &[], false, false);
+    assert!(!actual.starts_with("== unsupported") && actual.contains("#Boolean:\"false\""), "{actual}");
+}
+
+/// A `summonInline` that finds nothing, checked by `typeChecks` beside a given of the searched type
+/// in a block of the same method that does not enclose it, as in Tapir's `PicklerBasicTest`.
+const LOCAL_GIVEN_APART: &str = "import scala.compiletime.summonInline\n\
+    @annotation.implicitNotFound(\"Could not find Sh for type ${T}\")\ntrait Sh[T]\n\
+    object Sh { given Sh[String] = new Sh[String] {}; inline def derived[T]: Sh[T] = summonInline[Sh[T]] }\n\
+    case class Unknown(str: String)\n\
+    object O { def g = { { given Sh[Unknown] = new Sh[Unknown] {}; () }; \
+    scala.compiletime.testing.typeChecks(\"Sh.derived[Unknown]\") } }\n";
+
+#[test]
+fn type_checks_of_a_missing_summon_beside_a_local_given_apart() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", LOCAL_GIVEN_APART), &[], false, false);
+    assert!(!actual.starts_with("== unsupported") && actual.contains("#Boolean:\"false\""), "{actual}");
+}
+
 /// The unit of `DERIVES_APART` with the `derives` clause in the block around `typeChecks`.
 const DERIVES_AROUND: &str = "import scala.compiletime.summonInline\n\
     @annotation.implicitNotFound(\"Could not find Sh for type ${T}\")\ntrait Sh[T]\n\

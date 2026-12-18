@@ -114,9 +114,9 @@ pub fn param_local_descriptor(u: &mut Universe, p: SymbolId, slot: &str) -> Stri
     if !scala2 || !matches!(u.ty(info), Type::And(..)) {
         return slot.to_owned();
     }
-    let previous = u.set_scala2_erasure(true);
+    let previous = u.set_erasure_language(tasty::SourceLanguage::Scala2);
     let erased = u.erase_symbol(p);
-    u.set_scala2_erasure(previous);
+    u.set_erasure_language(previous);
     descriptor(&erased)
 }
 

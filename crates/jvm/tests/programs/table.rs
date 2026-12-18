@@ -97,6 +97,11 @@ pub const PROGRAMS: &[Program] = &[
         "fieldoverload.fieldoverload",
         "methods beside function fields of their names resolve by size",
     ),
+    program(
+        "capturedpathresults",
+        "capturedpathresults.capturedpathresults",
+        "dependent results of a path with wildcard arguments capture them on the path",
+    ),
     program("jdknullary", "jdknullary", "parameterless javalib methods take the jdk empty clause"),
     program("jdkjarctors", "jdkjarctors", "jdk overloads javalib lacks stand beside its own"),
     program("namedshapes", "namedshapes", "overloads narrow by shapes of named function arguments"),
@@ -437,6 +442,16 @@ pub const PROGRAMS: &[Program] = &[
         "erasedcontexts",
         "Erasedcontexts",
         "signatures of results of erased context functions take their parameters",
+    ),
+    program(
+        "erasedconstantscrutinees",
+        "Erasedconstantscrutinees",
+        "an inline match on erasedValue of a constant type uses its bound scrutinee",
+    ),
+    program(
+        "implicitfalsedeps",
+        "Implicitfalsedeps",
+        "aliases selected from parameters of implicits dealias through their refinements",
     ),
     program(
         "javafieldforwarders",

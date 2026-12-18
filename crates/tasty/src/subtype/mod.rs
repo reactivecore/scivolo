@@ -230,6 +230,8 @@ pub struct Cmp<'a> {
     hidden_gadt: Option<crate::gadt::GadtConstraint>,
     /// Whether the comparison took a step that needs the set aside GADT constraint.
     gadt_needed: bool,
+    /// The left-hand type of the outermost comparison or the last fresh one (dotty's `leftRoot`).
+    left_root: Option<TypeId>,
 }
 
 /// How many steps computing atoms and `Nothing`-ness may take in one comparison.
@@ -258,6 +260,7 @@ impl<'a> Cmp<'a> {
             compared_bounds: Vec::new(),
             hidden_gadt: None,
             gadt_needed: false,
+            left_root: None,
         }
     }
 
@@ -288,6 +291,9 @@ impl<'a> Cmp<'a> {
         if self.depth >= MAX_DEPTH {
             self.u.budgets.subtypes_exhausted = true;
             return false;
+        }
+        if self.depth == 0 {
+            self.left_root = Some(a);
         }
         let watched = self.depth >= WATCH_DEPTH;
         if watched && !self.pending.insert((a, b)) {

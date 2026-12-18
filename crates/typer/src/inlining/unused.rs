@@ -117,9 +117,10 @@ impl Inlining<'_> {
     }
 
     /// Decides whether the inliner may drop or duplicate expression `t` (dotty's `isElideableExpr`):
-    /// `this`, literals, `new` and lambdas; stable paths and `inline` parameters; calls that fold
-    /// to a constant or a case class `apply` without initialization code, on elideable arguments;
-    /// blocks whose statements and result are elideable.
+    /// `this`, literals, `new` and lambdas; stable paths, `inline` parameters and references to
+    /// erased definitions; calls that fold to a constant or a case class `apply` without
+    /// initialization code, on elideable arguments; blocks whose statements and result are
+    /// elideable.
     pub fn is_elideable(&mut self, t: TNodeId) -> bool {
         match self.tpd.tree(t).clone() {
             T::This { .. } | T::Super { .. } | T::Literal { .. } | T::New { .. } | T::Closure { .. } => true,
@@ -130,17 +131,20 @@ impl Inlining<'_> {
                 });
                 self.pure().ref_purity(t) == PURE_PATH || inline_param
             }
+            T::Select { .. } if self.refers_erased(t) => true,
             T::Select { qualifier, .. } => {
                 self.pure().ref_purity(t) == PURE_PATH && self.is_elideable(qualifier)
             }
-            T::TypeApply { fun, .. } => self.is_elideable(fun),
+            T::TypeApply { fun, .. } => self.refers_erased(fun) || self.is_elideable(fun),
             T::Apply { fun, args } => {
                 let callee = self.method_part(fun).and_then(|f| self.tpd.sym(f));
                 let args = self.tpd.items(args).to_vec();
                 if self.pure().is_pure_apply(t, callee) {
                     self.is_elideable(fun) && args.into_iter().all(|a| self.is_elideable(a))
+                } else if self.is_case_class_apply(t, fun) {
+                    args.into_iter().all(|a| self.is_elideable(a))
                 } else {
-                    self.is_case_class_apply(t, fun) && args.into_iter().all(|a| self.is_elideable(a))
+                    self.refers_erased(fun)
                 }
             }
             T::Typed { expr, .. } | T::NamedArg { arg: expr, .. } => self.is_elideable(expr),
@@ -150,6 +154,11 @@ impl Inlining<'_> {
             }
             _ => false,
         }
+    }
+
+    /// Whether tree `t` refers to an erased definition, as `compiletime.erasedValue`.
+    fn refers_erased(&self, t: TNodeId) -> bool {
+        self.tpd.sym(t).is_some_and(|s| self.is_erased(s))
     }
 
     /// Whether `t` applies `fun`, the synthetic `apply` of a case class without initialization

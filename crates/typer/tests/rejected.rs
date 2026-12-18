@@ -6545,3 +6545,66 @@ fn inferred_class_bounds_whose_this_is_outside_a_bound() {
         ],
     );
 }
+
+/// An `update inline def` and a `transparent var` of a `Mutable` class are typed, while `inline`
+/// on a variable and `lazy` on an `update` value are E156 (#1079, dotty's `tests/run/errorhandling`).
+#[test]
+fn inline_update_methods_but_no_inline_variables() {
+    let header = "//> using options -language:experimental.captureChecking,experimental.separationChecking
+import caps.Mutable
+class Counter extends Mutable:
+  private var n = 0
+  update def add(): Unit = n += 1\n";
+    let update = format!("{header}  update inline def inc(): Unit = add()\n");
+    let lazy_update = format!("{header}  update lazy val m: Int = n\n");
+    let transparent_var = format!("{header}  transparent var t = 1\n");
+    check(&[], &[&update, &transparent_var]);
+    check_codes(&[
+        ("class C:\n  inline var x: Int = 1\n", &[(156, "x: Int")]),
+        (&lazy_update, &[(156, "m: Int")]),
+    ]);
+}
+
+/// A wildcard argument nested in an argument of a path's type is not captured on the path, also
+/// when the path's type has the wildcard's class as a base class (E007).
+#[test]
+fn nested_wildcards_are_not_captured_on_the_path() {
+    let classes = "class C[X](val x: X)\nclass Box[A](val a: A) extends C[Int](1)\n";
+    let covariant = "class C[X](val x: X)\nclass Box[+A](val a: A) extends C[Int](1)\n";
+    check_codes(&[
+        (&format!("{classes}def f(p: Box[C[?]]): Box[C[Int]] = p\n"), &[(7, "p\n")]),
+        (&format!("{covariant}def f(p: Box[C[?]]): Box[C[Int]] = p\n"), &[(7, "p\n")]),
+    ]);
+}
+
+/// Two type pattern variables of an F-bounded trait are each bounded by their own argument,
+/// `t <: Ord[t]`, so a value of the one is no argument of the other's method (upstream bug 47).
+#[test]
+fn f_bounded_pattern_variables_bound_by_themselves() {
+    let ord = "trait Ord[T <: Ord[T]] { def self: T; def less(o: T): Boolean }\n";
+    check_codes(&[(
+        &format!(
+            "{ord}def n(a: Any, b: Any) = (a, b) match {{\n  \
+             case (x: Ord[t], y: Ord[u]) => x.self.less(y.self.self)\n  case _ => false\n}}\n"
+        ),
+        &[(7, "self)\n")],
+    )]);
+    check(
+        &[],
+        &[
+            &format!(
+                "{ord}def f(a: Any) = a match {{\n  \
+                 case x: Ord[t] => x.self.less(x.self.self) || x.less(x.self)\n  case _ => false\n}}\n"
+            ),
+            &format!("{ord}def g(a: Ord[?]) = a match {{ case x: Ord[t] => x.less(x.self) }}\n"),
+            &format!("{ord}def h(a: Any) = a match {{ case x: Ord[?] => x.self; case _ => a }}\n"),
+            &format!(
+                "{ord}class I extends Ord[I] {{ def self = this; def less(o: I) = true }}\n\
+                      def i(a: Ord[I]): I = a match {{ case x: Ord[t] => x.self }}\n\
+                      def j(a: Ord[?]) = a match {{ case x: Ord[t] => x.self }}\n"
+            ),
+            "trait F[A <: List[B], B] { def a: A; def b: B }\n\
+             def k(f: Any) = f match { case f: F[a, b] => f.a.headOption.toList :+ f.b; case _ => Nil }\n",
+        ],
+    );
+}

@@ -9,7 +9,7 @@ use super::dependent_results::has_wildcard;
 use tasty::{Binder, Kind, NameId, SymbolId, Type, TypeId, Universe};
 
 /// How many rounds of dealiasing `without_false_deps` takes at most.
-const MAX_DEALIAS_ROUNDS: usize = 8;
+pub const MAX_DEALIAS_ROUNDS: usize = 8;
 
 impl Typer<'_> {
     /// Result `t` of the method type of binder `binder` and parameters `params` of method `method`
@@ -40,7 +40,7 @@ impl Typer<'_> {
                     return None;
                 }
                 let seen = match clause_param(u, pre, (binder, &names), method) {
-                    Some(i) => alias_seen_from_param(u, (pre, s), params[i].1)?,
+                    Some(i) => alias_seen_from_param(u, (pre, part), params[i].1)?,
                     None => u.referenced_alias(part)?,
                 };
                 let declared = u.alias_of(s).is_some_and(|a| has_wildcard(u, a));
@@ -69,12 +69,22 @@ impl Typer<'_> {
     }
 }
 
-/// The alias that type member `s` of parameter reference `param` names, seen from a skolem of
-/// the parameter's type `info` that stands for `param` (dotty's `TermParamRef.underlying`).
-fn alias_seen_from_param(u: &mut Universe, (param, s): (TypeId, SymbolId), info: TypeId) -> Option<TypeId> {
+/// Determines the alias that type member selection `member` of parameter reference `param`
+/// names, by symbol or by name, seen from a skolem of the parameter's type `info` that stands for
+/// `param` (dotty's `TermParamRef.underlying`).
+pub fn alias_seen_from_param(
+    u: &mut Universe,
+    (param, member): (TypeId, TypeId),
+    info: TypeId,
+) -> Option<TypeId> {
     let info = u.by_name(info).unwrap_or(info);
     let skolem = u.fresh_skolem(info);
-    let selected = u.intern_type(Type::Sym(Some(skolem), s));
+    let selected = match *u.ty(member) {
+        Type::Sym(_, s) => Type::Sym(Some(skolem), s),
+        Type::TypeRef(_, n) => Type::TypeRef(skolem, n),
+        _ => return None,
+    };
+    let selected = u.intern_type(selected);
     let alias = u.referenced_alias(selected)?;
     Some(u.map_type(alias, &mut |_, part| (part == skolem).then_some(param)))
 }

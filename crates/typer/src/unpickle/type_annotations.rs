@@ -41,8 +41,7 @@ fn type_annotation(
     define_specials(u)?;
     let owner = u.package("scala").ok_or("a library without package scala")?;
     let nodes = reference_nodes(u.file(tree.file).0, tree.node);
-    let mut unpickler =
-        Unpickler { u, tpd, names, file: tree.file, meth: owner, owner, holes: None, stubs: None, level: 0 };
+    let mut unpickler = Unpickler::new((u, tpd, names), tree.file, owner);
     let read = unpickler.term(tree.node)?;
     let refs: Vec<_> = nodes.into_iter().map(|r| unpickler.u.type_at(tree.file, r)).collect();
     let in_tree = refs.iter().map(|&r| unpickler.resolved(r)).collect();
