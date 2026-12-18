@@ -40,7 +40,8 @@ jvm/boxedunitlubs	same
 jvm/bynameaccessors	same		
 jvm/calledtypecheckerrors	same		
 jvm/canequalgivens	differ	canequalgivens$.class	upstream bug 54 (case 3)
-jvm/capturedbinds	same		
+jvm/capturedbinds	same
+jvm/capturedpathresults	same
 jvm/casecaptures	same		
 jvm/caseclassplaceholders	same		
 jvm/caselambdashapes	same		

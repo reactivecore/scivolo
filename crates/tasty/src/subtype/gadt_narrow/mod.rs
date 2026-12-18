@@ -54,8 +54,9 @@ impl Cmp<'_> {
     /// `isSubType(tp1, tp2)`, whose `ApproxState` is fresh).
     pub fn recur_fresh(&mut self, a: TypeId, b: TypeId) -> bool {
         let saved = std::mem::take(&mut self.approx);
+        let root = self.left_root.replace(a);
         let result = self.recur(a, b);
-        self.approx = saved;
+        (self.approx, self.left_root) = (saved, root);
         result
     }
 

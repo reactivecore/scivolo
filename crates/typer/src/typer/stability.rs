@@ -111,21 +111,7 @@ impl Typer<'_> {
 /// Whether term `s` denotes the same value each time: not a variable, an inline or by-name
 /// parameter, not a method unless a stable one (dotty's `isStableMember`).
 pub fn is_stable_member(u: &mut Universe, s: SymbolId) -> bool {
-    let sym = u.symbol(s);
-    match sym.kind {
-        Kind::Param if sym.flags.has(tasty::tags::INLINE) || sym.flags.has(tasty::tags::MUTABLE) => false,
-        Kind::Param => {
-            let info = u.info(s);
-            u.by_name(info).is_none()
-        }
-        Kind::Val if sym.flags.has(tasty::tags::MUTABLE) => false,
-        Kind::Val => {
-            let info = u.info(s);
-            u.by_name(info).is_none()
-        }
-        Kind::Def => sym.flags.has(tasty::tags::STABLE),
-        _ => true,
-    }
+    u.is_stable_member(s)
 }
 
 /// Whether `t` is a stable path: a `this`, a constant, a package, a reference to a stable

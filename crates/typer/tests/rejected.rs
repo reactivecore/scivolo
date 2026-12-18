@@ -6564,3 +6564,15 @@ class Counter extends Mutable:
         (&lazy_update, &[(156, "m: Int")]),
     ]);
 }
+
+/// A wildcard argument nested in an argument of a path's type is not captured on the path, also
+/// when the path's type has the wildcard's class as a base class (E007).
+#[test]
+fn nested_wildcards_are_not_captured_on_the_path() {
+    let classes = "class C[X](val x: X)\nclass Box[A](val a: A) extends C[Int](1)\n";
+    let covariant = "class C[X](val x: X)\nclass Box[+A](val a: A) extends C[Int](1)\n";
+    check_codes(&[
+        (&format!("{classes}def f(p: Box[C[?]]): Box[C[Int]] = p\n"), &[(7, "p\n")]),
+        (&format!("{covariant}def f(p: Box[C[?]]): Box[C[Int]] = p\n"), &[(7, "p\n")]),
+    ]);
+}
