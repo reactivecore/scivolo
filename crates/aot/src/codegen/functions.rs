@@ -1,6 +1,7 @@
 //! The reached functions: each translated to Cranelift IR in turn, then a batch of them compiled
 //! on worker threads and defined in the object.
 
+use super::flow::Flow;
 use super::{Decls, body, external_threads, linktime, memory_order, overflow, replaced, stops, thread_state};
 use crate::R;
 use crate::optimize::{Optimizer, Services};
@@ -81,6 +82,7 @@ pub fn translate(
     f.has_this = this;
     f.release_fence = release_fence;
     f.func = Some(g);
+    f.flow = optimized.as_deref().map(Flow::new);
     let built = match replaced::replaced(&f.reach.world.pool, g) {
         Some(r) => f.replaced_body(r),
         None => f.body(optimized.as_deref().unwrap_or(body)),

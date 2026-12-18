@@ -33,6 +33,13 @@ impl ClosedWorld {
         ClosedWorld { classes, instances, allocated, incomplete, targets: FxHashMap::default() }
     }
 
+    /// Finds the classes and traits that only one class with instances is or extends, with that one.
+    pub fn only_instances(&self) -> FxHashMap<GlobalId, GlobalId> {
+        let name = |cls| self.classes.get(cls).name;
+        let only = self.instances.iter().filter(|(_, classes)| classes.len() == 1);
+        only.map(|(&cls, classes)| (name(cls), name(classes[0]))).collect()
+    }
+
     /// Refuses a program in which `reach` found a class with instances this closed world lacks,
     /// whose methods the calls made direct would miss.
     pub fn check(&self, reach: &Reach) -> R<()> {

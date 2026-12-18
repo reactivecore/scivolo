@@ -4,6 +4,7 @@
 
 use super::RUNTIME;
 use super::body::FnBuilder;
+use super::flow::{Fact, Flow};
 use crate::R;
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{InstBuilder, TrapCode, Value};
@@ -78,7 +79,8 @@ impl FnBuilder<'_, '_> {
                     Type::Ref { nullable, .. } | Type::Array { nullable, .. } => *nullable,
                     _ => true,
                 };
-                nullable && !self.non_null.contains(&l.0)
+                let known = |flow: &Flow| flow.knows(Fact::NonNull(l.0));
+                nullable && !self.non_null.contains(&l.0) && !self.flow.as_ref().is_some_and(known)
             }
             _ => true,
         }
@@ -86,10 +88,14 @@ impl FnBuilder<'_, '_> {
 
     /// Throws NullPointerException if `obj`, the value of `v`, is null and `v` may be null.
     pub fn null_check_of(&mut self, v: ValId, obj: Value) -> R<()> {
-        match self.may_be_null(v) {
-            true => self.null_check(obj),
-            false => Ok(()),
+        if !self.may_be_null(v) {
+            return Ok(());
         }
+        self.null_check(obj)?;
+        if let (Some(flow), Val::Local(l, _)) = (&mut self.flow, self.reach.world.pool.val(v)) {
+            flow.learn(Fact::NonNull(l.0));
+        }
+        Ok(())
     }
 
     pub fn null_check(&mut self, obj: Value) -> R<()> {

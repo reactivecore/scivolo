@@ -65,7 +65,8 @@ impl Optimizer {
         };
         let constant_modules =
             facts::constant_modules(&mut optimizer, &mut Services { world, linktime }, &modules);
-        optimizer.facts = Facts { interface_slots, constant_modules };
+        optimizer.facts =
+            Facts { interface_slots, constant_modules, only_instances: optimizer.closed.only_instances() };
         optimizer
     }
 

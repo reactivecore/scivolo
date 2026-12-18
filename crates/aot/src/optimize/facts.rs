@@ -4,7 +4,7 @@ use super::interface_slots::InterfaceSlots;
 use super::{Optimizer, Services};
 use crate::classes::ClassId;
 use nir::{DefnKind, GlobalId, Inst};
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 /// What is known about the whole program; nothing in a debug build.
 #[derive(Default)]
@@ -13,6 +13,8 @@ pub struct Facts {
     /// The modules without fields whose constructor does nothing: their instances are data of the
     /// executable (Scala Native's `Class.isConstantModule`).
     pub constant_modules: FxHashSet<GlobalId>,
+    /// The only class with instances that is or extends each class and trait that has one.
+    pub only_instances: FxHashMap<GlobalId, GlobalId>,
 }
 
 /// Finds the constant modules among `modules`.

@@ -17,6 +17,7 @@ mod decls;
 mod dynmethod;
 mod elements;
 mod external_threads;
+mod flow;
 mod frames;
 mod functions;
 mod initializers;

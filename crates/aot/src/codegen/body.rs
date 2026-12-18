@@ -1,6 +1,7 @@
 //! Blocks, values and control flow of one function body.
 
 use super::Decls;
+use super::flow::Flow;
 use super::stackalloc;
 use crate::R;
 use crate::reach::Reach;
@@ -52,6 +53,8 @@ pub struct FnBuilder<'a, 'w> {
     pub func: Option<nir::GlobalId>,
     /// The locals instructions read.
     pub read: HashSet<u64>,
+    /// What earlier blocks have checked and loaded, in a release build.
+    pub flow: Option<Flow>,
 }
 
 impl<'a, 'w> FnBuilder<'a, 'w> {
@@ -84,6 +87,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
             release_fence: false,
             func: None,
             read: HashSet::new(),
+            flow: None,
         }
     }
 
@@ -122,6 +126,9 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
                 let block = self.blocks[&l.0];
                 self.b.switch_to_block(block);
                 self.begun.insert(l.0);
+                if let Some(flow) = &mut self.flow {
+                    flow.enter(*l);
+                }
                 let values = self.b.block_params(block).to_vec();
                 self.bind_params(params, &values);
                 if std::mem::take(&mut check) {

@@ -39,7 +39,7 @@ impl FnBuilder<'_, '_> {
             }
             if kind != Kind::Module {
                 let o = self.val(obj)?;
-                self.null_check(o)?;
+                self.null_check_of(obj, o)?;
             }
             let f = self.decls.func(self.module, self.reach, g)?;
             self.methods.insert(id, f);
