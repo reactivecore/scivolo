@@ -31,7 +31,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 37 | dotty | not reported; related: scala/scala3#20335, fixed by scala/scala3#23212 | no |
 | 38–40 | dotty | not reported | no |
 | 45, 46 | dotty, Scala.js | not reported | no |
-| 47 | dotty | not reported | yes (#1085) |
+| 47 | dotty | not reported | no |
 | 48–50 | dotty | not reported | no |
 | 51 | Scala Native | not reported | partly (#1093) |
 | 51b | dotty | not reported | no |
@@ -1269,6 +1269,10 @@ the release binaries, run from the repository root:
     `Typer.typedAppliedTypeTree`'s `tparamBounds`).
     - `case x: Ord[t]` bounds `t <: Ord[Ord[?]#T]`; `Ord[?]#T` is one type for every scrutinee,
       so a value of one `Ord` class passes as the argument of another's.
+    - The same projection makes dotty refuse the sound `tests/neg/i15272.scala` (`toE` bounded
+      by `EdgeN[Cons[?, ?, ?]#NT]`, E057), which scala/scala3#15310 left as "still does not
+      compile"; ours compiles it, and with a `@main` calling `inNodesTuple` on
+      `Cons(1, Head("a", true))` prints `(1,a)` (JVM and VM).
     - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
 
       ```scala
@@ -1295,8 +1299,9 @@ the release binaries, run from the repository root:
     - **Observed**: compiles; `java.lang.ClassCastException: class J cannot be cast to class I3`
       at `I3.less`.
     - **Checked**: 2026-12-18, reproduces.
-    - **scivolo**: yes — the JVM and the VM compile it and throw the same `ClassCastException`;
-      #1085 (critical).
+    - **scivolo**: no — it bounds each pattern-bound type by its own arguments, `t <: Ord[t]`,
+      and refuses the program with `[E007] Found: u Required: t` at `y.self.self` (JVM and VM;
+      #1085).
 
 48. **A SAM lambda with an array and a by-name parameter crashes `ExpandSAMs`** (dotty 3.9.0,
     `ExpandSAMs.transformBlock`).

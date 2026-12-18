@@ -9,6 +9,7 @@ use crate::symbols::Completion;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::flags::CASE;
 use syntax::ast::{NodeId, Span, TName, Tree};
+use syntax::names::Name;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
@@ -109,22 +110,15 @@ impl Typer<'_> {
             Some((c, Kind::Type)) => (Vec::new(), Some(c)),
             _ => (Vec::new(), None),
         };
+        let bound: Vec<_> =
+            (0..args.len()).map(|i| self.define_pattern_type(args[i], vars, i, ctx)).collect();
+        let syms: Vec<_> = bound.iter().map(|b| b.map(|(s, _)| s)).collect();
         for (i, a) in args.iter_mut().enumerate() {
+            let Some((sym, name)) = bound[i] else { continue };
             let var = vars.get(i).copied().flatten();
-            if var.is_none() && !matches!(*self.tpd.tree(*a), T::TypeBoundsTree { alias: None, .. }) {
-                continue;
-            }
-            let name = var.map_or_else(
-                || self.fresh_name(self.tpd.span(*a), "", names::name_kinds::WILDCARD_PARAM),
-                |(v, _)| v.name,
-            );
-            let text = self.text(name).to_owned();
-            let sym = self.syms.define(self.u, self.names, &text, Kind::Type, ctx.owner, CASE);
-            if var.is_some() {
-                self.levels.enter(ctx.level, &text, sym);
-            }
             let bounds = self.tpd.tpe(*a);
             let info = self.with_pattern_param_bounds((bounds, tycon), (alias, i), &params);
+            let info = self.with_bound_params(info, tycon, &params, &syms);
             self.u.set_info(sym, info);
             if let Some((_, at)) = var {
                 self.check_good_bounds(sym, at.focus());
@@ -140,6 +134,31 @@ impl Typer<'_> {
             *a = self.tpd.node(T::Bind { name, body }, span, Some(tpe), Some(sym));
         }
         args.iter().map(|&a| self.tpd.tpe(a)).collect()
+    }
+
+    /// Defines the pattern-bound type of the `i`th argument `a`, named by `vars` or `_$n`, if it
+    /// is a variable or a wildcard, its bounds not yet set; its symbol and name.
+    fn define_pattern_type(
+        &mut self,
+        a: TNodeId,
+        vars: &[Option<(TName, Span)>],
+        i: usize,
+        ctx: Ctx,
+    ) -> Option<(SymbolId, Name)> {
+        let var = vars.get(i).copied().flatten();
+        if var.is_none() && !matches!(*self.tpd.tree(a), T::TypeBoundsTree { alias: None, .. }) {
+            return None;
+        }
+        let name = var.map_or_else(
+            || self.fresh_name(self.tpd.span(a), "", names::name_kinds::WILDCARD_PARAM),
+            |(v, _)| v.name,
+        );
+        let text = self.text(name).to_owned();
+        let sym = self.syms.define(self.u, self.names, &text, Kind::Type, ctx.owner, CASE);
+        if var.is_some() {
+            self.levels.enter(ctx.level, &text, sym);
+        }
+        Some((sym, name))
     }
 
     /// The types bound in pattern `t`, appended to `out`, each with whether it is bound on an

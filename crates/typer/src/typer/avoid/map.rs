@@ -94,11 +94,13 @@ impl Avoid<'_> {
     }
 
     /// Approximates a reference to local symbol `s`: a term by its widened type, an alias by its
-    /// right-hand side, an abstract type by its bounds, a class by its `class_bound`; `None` if
-    /// `s` is reached again while expanding it.
+    /// right-hand side, an abstract type by its bounds, a class by its `class_bound`; an abstract
+    /// type reached again in its own bounds, as `t` in `t <: Ord[t]`, by any type; `None` if
+    /// another `s` is reached again while expanding it.
     fn local(self, t: &mut Typer, s: SymbolId, v: i8) -> Option<Approx> {
         if self.visiting.contains(&s) {
-            return None;
+            let abstract_type = matches!(t.u.symbol(s).kind, Kind::Type | Kind::TypeParam);
+            return abstract_type.then(|| approx::empty(t.u, v));
         }
         let visiting = [self.visiting, &[s]].concat();
         let a = Avoid { visiting: &visiting, in_var_bound: false, ..self.elsewhere() };
