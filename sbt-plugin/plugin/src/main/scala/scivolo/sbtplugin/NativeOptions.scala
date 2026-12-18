@@ -6,8 +6,9 @@ import scala.scalanative.build.*
 /**
  * Maps sbt-scala-native's `nativeConfig` to scivolo-aot's options: the linking options and
  * single-threading. Settings that change only how Scala Native's own toolchain works (clang and its
- * compile options, the optimizer, `check`, `dump`, incremental compilation) are left out; the
- * others are refused where they are not Scala Native's default.
+ * compile options, the optimizer, `check`, `dump`, incremental compilation) are left out, as is
+ * `embedResources`: scivolo-aot embeds every resource of the classpath. The others are refused
+ * where they are not Scala Native's default.
  */
 private[sbtplugin] object NativeOptions {
 
@@ -35,6 +36,8 @@ private[sbtplugin] object NativeOptions {
     c.linkStubs                                  -> "linkStubs",
     c.linktimeProperties.nonEmpty                -> "linktimeProperties",
     c.serviceProviders.nonEmpty                  -> "serviceProviders",
+    (c.resourceIncludePatterns != NativeConfig.empty.resourceIncludePatterns) -> "resourceIncludePatterns",
+    c.resourceExcludePatterns.nonEmpty           -> "resourceExcludePatterns",
     c.sourceLevelDebuggingConfig.enabled         -> "sourceLevelDebuggingConfig",
     (c.semanticsConfig != SemanticsConfig.default) -> "semanticsConfig",
     (c.garbageCollectorConfig != GarbageCollectorConfig.default) -> "garbageCollectorConfig"

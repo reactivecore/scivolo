@@ -1,5 +1,6 @@
 package scivolo.sbtplugin
 
+import java.util.concurrent.TimeUnit
 import sbt.*
 import scala.scalanative.build.NativeConfig
 import scala.sys.process.Process
@@ -41,24 +42,32 @@ private[sbtplugin] object Link {
       Seq("--main", main, OutputOption, in.output.getAbsolutePath)
   }
 
-  /**
-   * Runs `command` and returns its executable, skipped when the stamp beside the executable says
-   * that the classpath, the options and the distribution are those of the last link.
-   */
+  /** Runs `command` and returns its executable. */
   def run(command: Seq[String], log: Logger): File = {
-    val output = file(valuesOf(command, OutputOption).last)
-    val dist = file(command.head).getParentFile.getParentFile
-    val stampFile = new File(output.getPath + StampSuffix)
-    val stamp = Stamp.of(dist +: valuesOf(command, ClasspathOption).map(file), command)
-    if (output.isFile && stampFile.isFile && IO.read(stampFile) == stamp) return output
-
-    IO.delete(Seq(stampFile, output))
+    val output = outputOf(command)
+    IO.delete(output)
     IO.createDirectory(output.getParentFile)
     log.debug(command.mkString("Running ", " ", ""))
     val start = System.nanoTime
     val exit = Process(command).!(log)
     if (exit != 0) throw new MessageOnlyException(s"scivolo-aot failed to link $output (exit $exit)")
-    log.info(s"scivolo-aot linked $output in ${(System.nanoTime - start) / 1000000} ms")
+    log.info(s"scivolo-aot linked $output in ${TimeUnit.NANOSECONDS.toMillis(System.nanoTime - start)} ms")
+    output
+  }
+
+  /**
+   * Runs `command` as `run` does, skipped when the stamp beside the executable says that the
+   * classpath, the options and the distribution are those of the last link.
+   */
+  def runUnlessUnchanged(command: Seq[String], log: Logger): File = {
+    val output = outputOf(command)
+    val dist = file(command.head).getParentFile.getParentFile
+    val stampFile = new File(output.getPath + StampSuffix)
+    val stamp = Stamp.of(dist +: valuesOf(command, ClasspathOption).map(file), command)
+    if (output.isFile && stampFile.isFile && IO.read(stampFile) == stamp) return output
+
+    IO.delete(stampFile)
+    run(command, log)
     IO.write(stampFile, stamp)
     output
   }
@@ -68,6 +77,8 @@ private[sbtplugin] object Link {
     val base = if (config.baseName.nonEmpty) config.baseName else moduleName
     crossTarget / (if (test) s"$base-test" else base)
   }
+
+  private def outputOf(command: Seq[String]): File = file(valuesOf(command, OutputOption).last)
 
   private def valuesOf(command: Seq[String], option: String): Seq[String] =
     command.sliding(2).collect { case Seq(`option`, value) => value }.toSeq
