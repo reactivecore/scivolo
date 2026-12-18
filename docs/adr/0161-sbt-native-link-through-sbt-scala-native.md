@@ -19,7 +19,8 @@ settings must come after sbt-scala-native's.
   changes the program and that `scivolo-aot` does not honour (GC, LTO, a collector setting its
   prebuilt runtime has built in, …) where it is not the default. Settings of Scala Native's own
   toolchain (clang, optimizer, `mode`) are left out. The collector's heap sizes and ratios, resolved
-  as Scala Native resolves them, become `scivolo-aot`'s `--gc-*` options.
+  by Scala Native's own `GarbageCollectorConfig.Settings.resolve` (`private[scalanative]`, reached
+  from a class in its package), become `scivolo-aot`'s `--gc-*` options.
 - An unchanged link is skipped: in sbt 1 by a stamp of the classpath, the command and the
   distribution; in sbt 2 by sbt's task cache alone, which keeps the executable.
 
@@ -33,4 +34,5 @@ projects, which the plugin takes over without one).
   `autoImport` names are in scope in their `.sbt` files; an older sbt-scala-native 0.5 of the build
   is evicted to 0.5.13, a newer one is refused at link time, and a build on Scala Native 0.4
   cannot use sbt-scivolo.
-- A Scivolo update moves the pinned version together with the runtime libraries.
+- A Scivolo update moves the pinned version together with the runtime libraries, and checks that
+  the private `Settings.resolve` it calls is unchanged.

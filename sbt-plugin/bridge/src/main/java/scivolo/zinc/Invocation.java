@@ -16,10 +16,11 @@ import xsbti.VirtualFile;
 /**
  * The scivolo-jvm command line of a Zinc compile of the sources Zinc passes, the scivolo-js one
  * under dotty's `-scalajs`, or the scivolo-aot one, writing NIR and TASTy, under the plugin's
- * `--scivolo-native`, which drops the options of Scala Native's compiler plugin: Zinc's options, of
- * which the plugin's own name the distribution, and the
- * class path (with the output directory, whose classes the sources not recompiled left; without
- * the entries the plugin names as the distribution's own) and source root become arguments, the
+ * `--scivolo-native`, which drops the options of Scala Native's compiler plugin that change only
+ * source positions and refuses its others: Zinc's options, of which the plugin's own name the
+ * distribution, and the class path (with the output directory, whose classes the sources not
+ * recompiled left; without the entries the plugin names as the distribution's own) and source
+ * root become arguments, the
  * SemanticDB ones are passed on with the source root, the rest compiler options; Java sources are
  * parsed for their declarations and left to Zinc's javac (the plugin refuses them in a Scala
  * Native project).
@@ -49,8 +50,12 @@ final class Invocation {
   /** The option compiling a Scala Native project, set by the plugin. */
   static final String NATIVE = "--scivolo-native";
 
-  /** The prefix of the options of Scala Native's compiler plugin, dropped under `NATIVE`. */
+  /** The prefix of the options of Scala Native's compiler plugin, refused under `NATIVE`. */
   private static final String SCALA_NATIVE_PLUGIN = "-P:scalanative:";
+
+  /** The options of Scala Native's compiler plugin that change only positions, dropped under `NATIVE`. */
+  private static final List<String> SCALA_NATIVE_POSITIONS =
+      Arrays.asList(SCALA_NATIVE_PLUGIN + "positionRelativizationPaths:", SCALA_NATIVE_PLUGIN + "mapSourceURI:");
 
   /** The option naming a class path entry the distribution brings itself, set by the plugin. */
   static final String PROVIDED = "--scivolo-provided=";
@@ -135,7 +140,14 @@ final class Invocation {
       throw new IllegalArgumentException("no Scivolo distribution given (" + HOME + ")");
     }
     if (nativ) {
-      compilerOptions.removeIf(o -> o.startsWith(SCALA_NATIVE_PLUGIN));
+      compilerOptions.removeIf(o -> SCALA_NATIVE_POSITIONS.stream().anyMatch(o::startsWith));
+      for (String o : compilerOptions) {
+        if (o.startsWith(SCALA_NATIVE_PLUGIN)) {
+          throw new IllegalArgumentException(
+              "Scivolo does not support the option " + o + " of Scala Native's compiler plugin; "
+                  + "remove it or use disablePlugins(ScivoloPlugin)");
+        }
+      }
     }
 
     List<String> command = new ArrayList<>();

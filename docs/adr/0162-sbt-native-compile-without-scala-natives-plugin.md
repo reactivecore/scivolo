@@ -13,9 +13,12 @@ Scala Native's runtime libraries, which `scivolo-aot` brings itself (ADR 0161).
 ## Decision
 - In a Scala 3.9 project of sbt-scala-native without another compiler plugin, the plugin leaves
   `nscplugin` out of the dependencies sbt resolves (`allDependencies`, which sees the build's own
-  compiler plugins) and the `-P:scalanative:` options out of `compile`'s options; the project is
-  then compiled by Scivolo, the bridge running `scivolo-aot` under the plugin's option
-  `--scivolo-native`.
+  compiler plugins); the project is then compiled by Scivolo, the bridge running `scivolo-aot`
+  under the plugin's option `--scivolo-native`.
+- Under `--scivolo-native` the bridge, which sees the options however late they were added, drops
+  the `-P:scalanative:` options that change only positions (`positionRelativizationPaths`,
+  `mapSourceURI`) and refuses the others (`forceStrictFinalFields`,
+  `genStaticForwardersForNonTopLevelObjects`), which change the NIR.
 - The plugin names the runtime libraries of the compile classpath to the bridge
   (`--scivolo-provided=`), which leaves them out, by the rule the link uses: another Scala Native
   version is refused.

@@ -34,9 +34,6 @@ object ScivoloNativePlugin extends AutoPlugin {
   /** The option naming a class path entry scivolo-aot brings itself, which the bridge leaves out. */
   private val ProvidedOption = "--scivolo-provided="
 
-  /** The prefix of the options of Scala Native's compiler plugin. */
-  private val PluginOptionPrefix = "-P:scalanative:"
-
   /**
    * Leaves Scala Native's compiler plugin out of the dependencies sbt resolves for a project
    * Scivolo compiles.
@@ -48,9 +45,9 @@ object ScivoloNativePlugin extends AutoPlugin {
 
   /**
    * Determines the change to the compiler options of `config` where Scivolo compiles the project:
-   * Scala Native's plugin options removed (the bridge drops those added later), `NativeOption` and
-   * a `ProvidedOption` for each runtime library of the class path added. Refuses a Java source and
-   * a runtime library of another Scala Native version.
+   * `NativeOption`, under which the bridge drops or refuses Scala Native's plugin options, and a
+   * `ProvidedOption` for each runtime library of the class path added. Refuses a Java source and a
+   * runtime library of another Scala Native version.
    */
   private def compileOptions(config: Configuration): Def.Initialize[Task[Seq[String] => Seq[String]]] = {
     val classpath = Scalac.files(config / externalDependencyClasspath)
@@ -60,7 +57,7 @@ object ScivoloNativePlugin extends AutoPlugin {
           throw new MessageOnlyException(s"Scivolo does not compile Java sources of a Scala Native project: $source")
         }
         val provided = classpath.value.filter(Link.isRuntimeLibrary).map(ProvidedOption + _.getAbsolutePath)
-        (options: Seq[String]) => options.filterNot(_.startsWith(PluginOptionPrefix)) ++ (NativeOption +: provided)
+        (options: Seq[String]) => options ++ (NativeOption +: provided)
       } else (options: Seq[String]) => options
     }
   }
