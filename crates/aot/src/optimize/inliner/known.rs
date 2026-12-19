@@ -3,7 +3,7 @@
 
 use super::Inliner;
 use super::frame::{Frame, fits};
-use crate::codegen;
+use crate::codegen::{self, CLASS};
 use crate::optimize::closed_world::class_of;
 use nir::{Comp, Conv, GlobalId, Inst, Local, Op, Type, TypeId, Val, ValId};
 use rustc_hash::FxHashSet;
@@ -41,18 +41,34 @@ impl Inliner<'_, '_> {
     }
 
     /// Whether `obj` is not null and an instance of type `ty`, if that is known.
-    fn type_test(&self, obj: ValId, ty: TypeId) -> Option<bool> {
+    fn type_test(&mut self, obj: ValId, ty: TypeId) -> Option<bool> {
         let pool = &self.services.world.pool;
         if matches!(pool.val(obj), Val::Null) {
             return Some(false);
         }
         let Type::Ref { name: wanted, .. } = *pool.ty(ty) else { return None };
-        let (class, exact) = match self.boxed(obj) {
-            Some(boxed) => (boxed.class, true),
-            None => class_of(pool, obj)?,
-        };
+        let (class, exact) = self.class_known(obj)?;
         let is = self.optimizer.closed.is_instance(class, exact, wanted)?;
         (!is || self.is_object(obj)).then_some(is)
+    }
+
+    /// Determines whether `obj` is null or an instance of type `ty` by its static type, as a box made
+    /// here or as a class constant.
+    pub fn fits_class(&mut self, obj: ValId, ty: TypeId) -> bool {
+        let Type::Ref { name: wanted, .. } = *self.services.world.pool.ty(ty) else { return false };
+        let Some((class, _)) = self.class_known(obj) else { return false };
+        self.optimizer.closed.is_instance(class, true, wanted) == Some(true)
+    }
+
+    /// The class or trait of which `v` is an instance if not null, and whether of exactly that class.
+    fn class_known(&mut self, v: ValId) -> Option<(GlobalId, bool)> {
+        if let Some(boxed) = self.boxed(v) {
+            return Some((boxed.class, true));
+        }
+        match self.services.world.pool.val(v) {
+            Val::ClassOf(_) => Some((self.services.world.top(CLASS), true)),
+            _ => class_of(&self.services.world.pool, v),
+        }
     }
 
     /// Whether the objects of `class` have field `name` and no other.
@@ -73,10 +89,14 @@ impl Inliner<'_, '_> {
         }
     }
 
-    /// Whether `v` is an object, box or address made here, so not null.
+    /// Whether `v` is an object, box or address made here or a class constant, so not null.
     fn is_made(&self, v: ValId) -> bool {
         let made = |l: &Local| self.allocated.contains(&l.0) || self.addresses.contains(&l.0);
-        self.boxed(v).is_some() || matches!(self.services.world.pool.val(v), Val::Local(l, _) if made(l))
+        match self.services.world.pool.val(v) {
+            Val::Local(l, _) => made(l) || self.boxed(v).is_some(),
+            Val::ClassOf(_) => true,
+            _ => false,
+        }
     }
 
     /// Finds the lookups of methods, by the index of their instruction, whose receiver is not null:
@@ -112,7 +132,7 @@ impl Inliner<'_, '_> {
     /// Whether local `v` is an object by its type, or as it was made here.
     fn is_object(&self, v: ValId) -> bool {
         let pool = &self.services.world.pool;
-        let Val::Local(_, ty) = *pool.val(v) else { return false };
+        let Val::Local(_, ty) = *pool.val(v) else { return self.is_made(v) };
         let by_type =
             matches!(pool.ty(ty), Type::Ref { nullable: false, .. } | Type::Array { nullable: false, .. });
         by_type || self.is_made(v)

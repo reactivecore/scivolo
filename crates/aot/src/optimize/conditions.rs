@@ -40,11 +40,11 @@ pub fn forward(pool: &Pool, mut body: Body) -> Body {
 /// nothing reads then.
 fn swap_negated(pool: &Pool, body: &mut Body) {
     let negated = |inst: &Inst| match inst {
-        Inst::Let { id, op: Op::Bin { bin: Bin::Xor, l, r, .. }, .. }
-            if matches!(pool.val(*r), Val::True) =>
-        {
-            Some((id.0, *l))
-        }
+        Inst::Let { id, op: Op::Bin { bin: Bin::Xor, l, r, .. }, .. } => match (pool.val(*l), pool.val(*r)) {
+            (Val::True, _) => Some((id.0, *r)),
+            (_, Val::True) => Some((id.0, *l)),
+            _ => None,
+        },
         _ => None,
     };
     let negations: FxHashMap<u64, ValId> = body.insts.iter().filter_map(negated).collect();
@@ -209,20 +209,22 @@ mod tests {
     fn a_negated_condition_swaps_the_sides() {
         let mut b = Bodies::new();
         let (a, not, yes) = (b.local(10), b.local(11), b.val(Val::True));
-        let op = Op::Bin { bin: Bin::Xor, ty: b.bool, l: a, r: yes };
-        let mut insts = vec![
-            b.label(0, &[10]),
-            Inst::Let { id: Local(11), op, unwind: Next::None, scope: 0 },
-            Inst::If(not, to(1, vec![]), to(2, vec![])),
-            b.label(1, &[]),
-            Inst::Ret(a),
-            b.label(2, &[]),
-            Inst::Ret(yes),
-        ];
-        let rewritten = b.forward(insts.clone());
-        insts[2] = Inst::If(a, to(2, vec![]), to(1, vec![]));
-        insts.remove(1);
-        assert_eq!(format!("{rewritten:?}"), format!("{insts:?}"));
+        for (l, r) in [(yes, a), (a, yes)] {
+            let op = Op::Bin { bin: Bin::Xor, ty: b.bool, l, r };
+            let mut insts = vec![
+                b.label(0, &[10]),
+                Inst::Let { id: Local(11), op, unwind: Next::None, scope: 0 },
+                Inst::If(not, to(1, vec![]), to(2, vec![])),
+                b.label(1, &[]),
+                Inst::Ret(a),
+                b.label(2, &[]),
+                Inst::Ret(yes),
+            ];
+            let rewritten = b.forward(insts.clone());
+            insts[2] = Inst::If(a, to(2, vec![]), to(1, vec![]));
+            insts.remove(1);
+            assert_eq!(format!("{rewritten:?}"), format!("{insts:?}"));
+        }
     }
 
     #[test]

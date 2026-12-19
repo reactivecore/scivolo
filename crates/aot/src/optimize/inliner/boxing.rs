@@ -90,18 +90,6 @@ impl Inliner<'_, '_> {
         }
     }
 
-    /// Determines whether `v` is a box made here whose class is or extends that of type `ty`.
-    pub fn boxed_as(&self, v: ValId, ty: TypeId) -> bool {
-        let (Some(boxed), Type::Ref { name, .. }) = (self.boxed(v), self.services.world.pool.ty(ty)) else {
-            return false;
-        };
-        let classes = &self.optimizer.closed.classes;
-        match (classes.find(boxed.class), classes.find(*name)) {
-            (Some(class), Some(wanted)) => classes.get(class).ancestors.contains(&wanted),
-            _ => false,
-        }
-    }
-
     /// Drops the boxes, allocations, comparisons and conversions whose result nothing reads, and such
     /// lookups of methods, which check that the receiver is not null, where method `g`, whose body is
     /// being built, needs no check (`safe_lookups`).

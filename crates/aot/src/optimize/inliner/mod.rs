@@ -159,10 +159,7 @@ impl Inliner<'_, '_> {
         }
         match op {
             Op::Call { ty, ptr, args } => return self.call(Call { id, ty, ptr, args, unwind }, frame, pos),
-            Op::As { ty, obj }
-                if self.boxed_as(obj, ty)
-                    || self.optimizer.closed.upcast(&self.services.world.pool, obj, ty) =>
-            {
+            Op::As { ty, obj } if self.fits_class(obj, ty) => {
                 frame.bind(id, obj);
                 return true;
             }
