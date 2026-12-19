@@ -105,7 +105,7 @@ impl Inliner<'_, '_> {
     /// Drops the boxes, allocations, comparisons and conversions whose result nothing reads, and such
     /// lookups of methods, which check that the receiver is not null, where method `g`, whose body is
     /// being built, needs no check (`safe_lookups`).
-    pub fn drop_unread(&mut self, g: Option<GlobalId>) {
+    pub fn drop_unread(&mut self, g: GlobalId) {
         let safe = self.safe_lookups(g);
         let pool = &self.services.world.pool;
         let mut reads: FxHashMap<u64, u32> = FxHashMap::default();

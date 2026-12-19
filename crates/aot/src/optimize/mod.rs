@@ -102,14 +102,14 @@ impl Optimizer {
         let defn = services.world.defn(g).ok()?;
         let body = decided(services, &defn).map(|body| {
             self.active.push(g);
-            let mut body = inliner::inline(self, services, body, false);
+            let mut body = inliner::inline(self, services, (g, body), false);
             let rounds = if is_always_inlined(&defn) { 0 } else { MAX_ROUNDS };
             for _ in 0..rounds {
                 let simplified = objects::simplify(services.world, &self.closed, &self.settled, &mut body);
                 if !simplified || !candidates::may_grow(body.insts.len()) {
                     break;
                 }
-                body = inliner::inline(self, services, body, true);
+                body = inliner::inline(self, services, (g, body), true);
             }
             self.active.pop();
             Rc::new(body)

@@ -7,9 +7,6 @@ use crate::codegen;
 use nir::{Comp, GlobalId, Inst, Local, Op, Type, Val, ValId};
 use rustc_hash::FxHashSet;
 
-/// The field of each box class with its primitive.
-const VALUE: &str = "F6_valueO";
-
 impl Inliner<'_, '_> {
     /// Lets local `id` stand for the result of `op` if that loads the primitive of a box made here
     /// or compares such a box, which is never null, with null; returns whether it does.
@@ -20,8 +17,8 @@ impl Inliner<'_, '_> {
             }
             Op::Fieldload { ty, obj, name } => {
                 let Some(boxed) = self.boxed(obj) else { return false };
-                let is_value = self.services.world.member(boxed.class, VALUE) == name;
-                if !is_value || !fits(&self.services.world.pool, boxed.value, ty) {
+                if !self.is_only_field(boxed.class, name) || !fits(&self.services.world.pool, boxed.value, ty)
+                {
                     return false;
                 }
                 frame.bind(id, boxed.value);
@@ -34,6 +31,13 @@ impl Inliner<'_, '_> {
         true
     }
 
+    /// Whether the objects of `class` have field `name` and no other.
+    fn is_only_field(&self, class: GlobalId, name: GlobalId) -> bool {
+        let classes = &self.optimizer.closed.classes;
+        let fields = classes.find(class).map(|class| &classes.get(class).field_list[..]);
+        matches!(fields, Some(&[(field, ..)]) if field == name)
+    }
+
     /// Whether one of `l` and `r` is a box made here and the other is null.
     fn null_test(&self, l: ValId, r: ValId) -> bool {
         let null = |v: ValId| matches!(self.services.world.pool.val(v), Val::Null);
@@ -43,12 +47,13 @@ impl Inliner<'_, '_> {
     /// Finds the lookups of methods, by the index of their instruction, whose receiver is not null:
     /// it is an object made here, the `this` of method `g`, whose body is being built, of a type
     /// without null, or one that an earlier lookup or field access of the block has checked.
-    pub fn safe_lookups(&self, g: Option<GlobalId>) -> Vec<bool> {
+    pub fn safe_lookups(&self, g: GlobalId) -> Vec<bool> {
         let first = match self.insts.first() {
             Some(Inst::Label(_, params)) => params.first(),
             _ => None,
         };
-        let this = first.filter(|p| g.is_some_and(|g| codegen::is_this(self.services.world, g, p.ty)));
+        let this = first.filter(|p| codegen::is_this(self.services.world, g, p.ty));
+        let is_unit = |ty| matches!(self.services.world.pool.ty(ty), Type::Unit);
         let mut checked = FxHashSet::default();
         let safe = self.insts.iter().map(|inst| {
             let (obj, lookup) = match inst {
@@ -57,6 +62,8 @@ impl Inliner<'_, '_> {
                     return false;
                 }
                 Inst::Let { op: Op::Method { obj, .. }, .. } => (*obj, true),
+                // A load of type `Unit` reads nothing and so checks nothing.
+                Inst::Let { op: Op::Fieldload { ty, .. }, .. } if is_unit(*ty) => return false,
                 Inst::Let { op: Op::Fieldload { obj, .. } | Op::Fieldstore { obj, .. }, .. } => (*obj, false),
                 _ => return false,
             };
