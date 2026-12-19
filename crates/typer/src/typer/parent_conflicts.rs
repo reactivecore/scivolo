@@ -112,6 +112,7 @@ impl Typer<'_> {
                 else {
                     continue;
                 };
+                let arg_tpe = self.zonk(arg_tpe);
                 let (arg_elem, param_elem) = (self.repeated_elem(arg_tpe), self.repeated_elem(param_tpe));
                 let (a, p) = arg_elem.zip(param_elem).unwrap_or((arg_tpe, param_tpe));
                 if self.u.is_subtype(a, p) || self.names_params(param_tpe, &params) {
