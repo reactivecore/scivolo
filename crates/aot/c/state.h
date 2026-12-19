@@ -12,7 +12,7 @@ typedef struct {
     // Below this stack pointer a compiled function throws StackOverflowError.
     char *stack_limit;
     // The collector's allocator of the thread (scivolo_gc_allocator), set when C enters compiled
-    // code, and the address of the mark byte of address 0 (scivolo_gc_marks).
+    // code and after a slow allocation, and the address of the mark byte of address 0 (scivolo_gc_marks).
     void *allocator;
     uintptr_t marks;
     // The stack that runs: its lowest usable address and the address past its end.
