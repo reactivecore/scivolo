@@ -319,6 +319,17 @@ fn stackalloc_memory_is_scanned_and_released() {
     assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{}", String::from_utf8_lossy(&out.stderr));
 }
 
+/// `synchronized` on `null` throws, with and without multithreading.
+#[test]
+fn synchronized_on_null_throws() {
+    let (dir, bin) = build_sources("syncnull");
+    let expected = std::fs::read_to_string(dir.join("syncnull.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &[]), expected);
+    assert_eq!(run_bin(&bin, &["threads"]), format!("npe\n{expected}10\n"));
+    let (_, bin) = build_sources_with("syncnull", &["--no-multithreading"]);
+    assert_eq!(run_bin(&bin, &[]), expected);
+}
+
 /// Runs the program with a heap of 8 MB, with and without multithreading.
 #[test]
 fn an_exhausted_heap_throws_out_of_memory_error() {
