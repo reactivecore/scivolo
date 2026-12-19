@@ -2770,3 +2770,26 @@ the release binaries, run from the repository root:
     - **Observed**: `caught by the caller`.
     - **Checked**: 2026-12-18, reproduces.
     - **scivolo**: no — the executable prints the expected lines.
+
+98. **A class in a secondary constructor that reads a trait parameter calls a getter that does not
+    exist**: the class in the constructor calls `t()` on its enclosing class's enclosing class
+    `Out` instead of on `In`.
+    - **Reproduce**: `scala-cli run -S 3.9.0 bug.scala`.
+
+      ```scala
+      // bug.scala
+      object bug {
+        trait T(val t: Int)
+        class Out {
+          class In(i: Int) extends T(i) {
+            def this(s: String) = { this(s.length); class K { def g = s.length + t }; println(new K().g) }
+          }
+        }
+        def main(args: Array[String]): Unit = { val x = new Out; new x.In("ab") }
+      }
+      ```
+
+    - **Expected**: `4`.
+    - **Observed**: `java.lang.NoSuchMethodError: 'int bug$Out.t()'`.
+    - **Checked**: 2026-12-19, reproduces.
+    - **scivolo**: no — prints `4` on the VM and as an executable.

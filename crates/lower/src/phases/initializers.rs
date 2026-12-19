@@ -16,9 +16,10 @@ use tasty::{Kind, SymbolId};
 use typer::tpd::{Mark, TNodeId, Tree};
 
 /// Makes the references to the parameter fields of class definition `td` in its superclass call
-/// refer to the constructor's parameters of their names, and so those in its field initializers,
-/// statements and trait arguments, outside classes in them and but to variables, and those to the private local values it does not retain plain references; the
-/// parameter fields and private local values `retained` or `foreign` keeps.
+/// refer to the constructor's parameters of their names. In its field initializers, statements
+/// and trait arguments, but not in classes there, it does so for the fields that are not
+/// variables, and makes references to the private local values it does not retain plain ones.
+/// Returns the parameter fields and private local values `retained` or `foreign` keeps.
 pub fn transform(l: &mut Lower, td: TNodeId, foreign: &FxHashSet<SymbolId>) -> Result<FxHashSet<SymbolId>> {
     let class = l.tpd.sym(td).expect("a class definition's symbol");
     let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };

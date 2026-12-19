@@ -139,7 +139,8 @@ fn forward(l: &mut Lower, f: &Forward, redirects: &mut Redirects) {
     let def = l.build().def_def(acc, &[], tpt, Some(sel), span);
     l.u.unenter(f.sym);
     let Some(Template { parents, body, .. }) = l.tpd.class_template(f.td) else { unreachable!("a class") };
-    let calls = l.tpd.items(parents).to_vec();
+    let first = l.tpd.items(parents).first().copied();
+    let superclass_call = first.filter(|&p| !super::trait_params::calls_trait(l, p));
     let stats: Vec<TNodeId> = l.tpd.items(body).iter().map(|&s| if s == f.stat { def } else { s }).collect();
     let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(f.td) else { unreachable!("a class definition") };
     let Tree::Template { constr, parents, self_, .. } = *l.tpd.tree(template) else {
@@ -148,7 +149,7 @@ fn forward(l: &mut Lower, f: &Forward, redirects: &mut Redirects) {
     let body = l.tpd.list(&stats);
     l.tpd.get_mut(template).tree = Tree::Template { constr, parents, self_, body };
     redirects.to.insert(f.sym, acc);
-    for call in calls {
+    if let Some(call) = superclass_call {
         redirects.kept_in.entry(call).or_default().push(f.sym);
     }
 }
