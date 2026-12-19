@@ -811,6 +811,11 @@ pub const PROGRAMS: &[Program] = &[
         "getClass of a call whose method result is a match type reduced only at the call",
     ),
     program(
+        "nestedsuperargs",
+        "nestedsuperargs",
+        "superclass arguments of classes in constructors of local classes calling local methods (#1128)",
+    ),
+    program(
         "lambdaclassnames",
         "lambdaclassnames",
         "the full names of enums local to closures in their lookup methods' messages",

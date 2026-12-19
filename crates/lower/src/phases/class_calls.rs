@@ -58,10 +58,11 @@ pub fn calls_from_class(
                     true => super::outer_fields::outer_path(l, (td, class), home, in_method, span)?,
                     false => l.this(home, span),
                 };
+                let values: Vec<SymbolId> = f.captured.iter().map(|&v| captured_value(l, v)).collect();
                 let has_param = |v: &SymbolId| caller.params.iter().any(|(w, _)| w == v);
-                let in_function = in_function && f.captured.iter().all(has_param);
+                let in_function = in_function && values.iter().all(has_param);
                 let mut captured = Vec::new();
-                for &v in &f.captured {
+                for v in values {
                     let proxy = match &own {
                         Some(pairs) => pairs.iter().find(|p| p.value == v).map(|p| l.ident(p.param, span)),
                         None if class != caller.class => None,
@@ -92,6 +93,16 @@ pub fn calls_from_class(
 /// lambda in the constructor.
 fn defines_method(l: &Lower, t: TNodeId) -> bool {
     matches!(l.tpd.tree(t), Tree::DefDef { .. }) && is_method(l, l.tpd.sym(t))
+}
+
+/// Determines the value that `v` stands for: `v` itself, unless it is the constructor parameter by
+/// which a lifted local class takes a value it captures.
+fn captured_value(l: &Lower, mut v: SymbolId) -> SymbolId {
+    let tables = [&l.lifted.captured_params, &l.lifted.secondary_params];
+    while let Some((c, _)) = tables.iter().flat_map(|t| t.iter()).find(|&(_, &param)| param == v) {
+        v = c.value;
+    }
+    v
 }
 
 /// The field of local class `caller` for value `v` read in a method, else its constructor's
