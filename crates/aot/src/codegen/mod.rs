@@ -2,6 +2,7 @@
 //! load functions and the class metadata.
 
 mod aggregates;
+mod allocation;
 mod arrays;
 mod blocks;
 mod body;

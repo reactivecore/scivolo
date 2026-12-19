@@ -44,6 +44,8 @@ known.
 - **Choices without a jump:** a conditional whose sides only compute, without an effect or a failure, the parameters of
   one later block becomes a choice between their values, up to two parameters and
   four operations, inner conditionals and jumps between.
+- **Small objects without a call:** compiled code takes up to 64 bytes from the thread's block of the collector and
+  marks the object itself; with no room left it calls the collector.
 - **Stack traces:** the frame of an inlined method is missing, as in Scala Native's release builds; its
   instructions have the line of the call. Constructors of throwables are not inlined, as a trace
   starts after them.

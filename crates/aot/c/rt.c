@@ -32,6 +32,7 @@ void *scivolo_aot_alloc_array(void *info, int64_t length, int64_t stride);
 THREAD_LOCAL scivolo_aot_state_t scivolo_aot_state;
 
 void *scivolo_gc_allocator(void);
+uintptr_t scivolo_gc_marks(void);
 void scivolo_aot_thread_enter(void);
 void scivolo_aot_stack_sync(void);
 
@@ -47,6 +48,7 @@ scivolo_aot_state_t *scivolo_aot_current_state(void) {
         scivolo_aot_stack_sync();
 #endif
     scivolo_aot_state.allocator = scivolo_gc_allocator();
+    scivolo_aot_state.marks = scivolo_gc_marks();
     return &scivolo_aot_state;
 }
 

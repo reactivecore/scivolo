@@ -31,9 +31,23 @@ static inline void zero(word_t *start, size_t size) {
 }
 
 // The allocator of the calling thread, the same until the collector's record of the thread ends;
-// NULL without such a record.
+// an empty one without such a record.
 Allocator *scivolo_gc_allocator(void) {
-    return currentMutatorThread == NULL ? NULL : &currentMutatorThread->allocator;
+    static Allocator none;
+    return currentMutatorThread == NULL ? &none : &currentMutatorThread->allocator;
+}
+
+// What compiled code allocates with itself (crates/aot/src/codegen/allocation.rs).
+_Static_assert(offsetof(Allocator, cursor) == 8, "CURSOR");
+_Static_assert(offsetof(Allocator, limit) == 16, "LIMIT");
+_Static_assert(ALLOCATION_ALIGNMENT == 16, "ALIGNMENT");
+_Static_assert(om_allocated == 2 && sizeof(ObjectMeta) == 1, "ALLOCATED");
+
+// The address the mark byte of address 0 would have: that of an object at `p` is `p` / 16 bytes on.
+uintptr_t scivolo_gc_marks(void) {
+    if (heap.bytemap == NULL)
+        return 0;
+    return (uintptr_t)heap.bytemap->data - (uintptr_t)heap.bytemap->firstAddress / ALLOCATION_ALIGNMENT;
 }
 
 // Allocates `size` bytes with metadata `info` from the block of `allocator`, that of the calling

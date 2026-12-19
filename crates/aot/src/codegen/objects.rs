@@ -1,11 +1,10 @@
 //! Operations on objects: modules, allocation, fields and type tests.
 
 use super::body::FnBuilder;
-use super::thread_state::{self, ALLOCATOR};
 use crate::R;
 use crate::classes::ClassId;
 use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};
-use cranelift_module::{FuncId, Module};
+use cranelift_module::Module;
 use nir::{GlobalId, Op, ValId};
 
 const BOXED_UNIT: &str = "scala.scalanative.runtime.BoxedUnit$";
@@ -81,42 +80,8 @@ impl FnBuilder<'_, '_> {
     pub fn alloc(&mut self, cls: ClassId) -> R<Value> {
         self.reach.allocate(cls);
         let rtti = self.rtti_addr(cls)?;
-        let size = self.b.ins().iconst(self.decls.ptr, self.reach.classes.get(cls).size as i64);
-        self.allocated("scivolo_gc_try_alloc", "scivolo_aot_new_slow", &[rtti, size])
-    }
-
-    /// The object C function `fast` makes of `args` with the thread's allocator, else `slow` of `args`,
-    /// which may throw.
-    pub fn allocated(&mut self, fast: &'static str, slow: &'static str, args: &[Value]) -> R<Value> {
-        let ptr = self.decls.ptr;
-        let types = vec![ptr; args.len() + 1];
-        let fast = self.decls.import(self.module, fast, &types, Some(ptr))?;
-        let slow = self.decls.import(self.module, slow, &types[1..], Some(ptr))?;
-        let (full, done) = (self.b.create_block(), self.b.create_block());
-        self.b.append_block_param(done, ptr);
-
-        let allocator = thread_state::load(&mut self.b, ptr, ALLOCATOR);
-        let object = self.called(fast, &[args, &[allocator]].concat());
-        self.b.ins().brif(object, done, &[object.into()], full, &[]);
-
-        self.b.set_cold_block(full);
-        self.b.switch_to_block(full);
-        let object = self.called(slow, args);
-        let unwind = self.unwind.clone();
-        self.after_call(&unwind)?;
-        if let Some(after) = self.b.current_block() {
-            self.b.set_cold_block(after);
-        }
-        self.b.ins().jump(done, &[object.into()]);
-        self.b.switch_to_block(done);
-        Ok(self.b.block_params(done)[0])
-    }
-
-    /// The result of a call of `f` with `args`.
-    fn called(&mut self, f: FuncId, args: &[Value]) -> Value {
-        let f = self.module.declare_func_in_func(f, self.b.func);
-        let call = self.b.ins().call(f, args);
-        self.b.inst_results(call)[0]
+        let size = self.reach.classes.get(cls).size;
+        self.allocated_object(rtti, size)
     }
 
     pub fn rtti_addr(&mut self, cls: ClassId) -> R<Value> {
