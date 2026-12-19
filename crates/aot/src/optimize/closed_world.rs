@@ -79,6 +79,19 @@ impl ClosedWorld {
         }
     }
 
+    /// Determines whether an object of the type `class`, or with `exact` of that class itself, is an
+    /// instance of `wanted`, if that is the same for all classes with instances.
+    pub fn is_instance(&self, class: GlobalId, exact: bool, wanted: GlobalId) -> Option<bool> {
+        let (class, wanted) = (self.classes.find(class)?, self.classes.find(wanted)?);
+        let is = |cls: ClassId| self.classes.get(cls).ancestors.contains(&wanted);
+        if is(class) || exact {
+            return Some(is(class));
+        }
+        let instances = self.instances.get(&class)?;
+        let some = is(*instances.first()?);
+        instances.iter().all(|&cls| is(cls) == some).then_some(some)
+    }
+
     /// The method all classes with instances of `cls` have for `sig`; `None` if two differ, one
     /// has none or there are no instances.
     fn sole_target(&mut self, world: &mut World, cls: ClassId, sig: StrId) -> Option<GlobalId> {
@@ -94,7 +107,7 @@ impl ClosedWorld {
 }
 
 /// The class of the static type of local `obj`, and whether the object is of exactly that class.
-fn class_of(pool: &Pool, obj: ValId) -> Option<(GlobalId, bool)> {
+pub fn class_of(pool: &Pool, obj: ValId) -> Option<(GlobalId, bool)> {
     let Val::Local(_, ty) = *pool.val(obj) else { return None };
     match *pool.ty(ty) {
         Type::Ref { name, exact, .. } => Some((name, exact)),

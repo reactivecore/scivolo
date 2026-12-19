@@ -338,6 +338,12 @@ fn parts_of_conditions_run_in_order_and_decide() {
     check_in_every_mode("conditions");
 }
 
+/// Type tests whose result release builds know, and negated conditions (#1105).
+#[test]
+fn type_tests_with_a_known_result() {
+    check_in_every_mode("typetests");
+}
+
 #[test]
 fn methods_of_a_null_object_throw() {
     check_in_every_mode("nullobject");

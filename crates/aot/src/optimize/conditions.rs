@@ -1,9 +1,9 @@
 //! Conditions made of others, as of `&&`, `||` and inlined tests: where a block only branches on a
-//! value it is passed, each way into it branches itself.
+//! value it is passed, each way into it branches itself, and `!` swaps the sides.
 
 use super::for_each_local;
 use super::inliner::taken;
-use nir::{Body, Inst, Local, Next, Param, Pool, Val, ValId};
+use nir::{Bin, Body, Inst, Local, Next, Op, Param, Pool, Val, ValId};
 use rustc_hash::FxHashMap;
 
 /// Blocks that only branch, one after the other, a way is followed through at most.
@@ -19,6 +19,7 @@ struct Test {
 /// `if (a && b)` ends in, branches on that value instead, or goes to the side a constant decides.
 pub fn forward(pool: &Pool, mut body: Body) -> Body {
     for _ in 0..MAX_STEPS {
+        swap_negated(pool, &mut body);
         let tests = tests(pool, &body);
         let mut changed = false;
         for inst in &mut body.insts {
@@ -35,13 +36,52 @@ pub fn forward(pool: &Pool, mut body: Body) -> Body {
     body
 }
 
-/// The tests of `body` by label.
-fn tests(pool: &Pool, body: &Body) -> FxHashMap<u64, Test> {
-    let mut reads = FxHashMap::<u64, usize>::default();
+/// Lets each branch of `body` on `!c` branch on `c` with its sides swapped, and drops the negations
+/// nothing reads then.
+fn swap_negated(pool: &Pool, body: &mut Body) {
+    let negated = |inst: &Inst| match inst {
+        Inst::Let { id, op: Op::Bin { bin: Bin::Xor, l, r, .. }, .. }
+            if matches!(pool.val(*r), Val::True) =>
+        {
+            Some((id.0, *l))
+        }
+        _ => None,
+    };
+    let negations: FxHashMap<u64, ValId> = body.insts.iter().filter_map(negated).collect();
+    if negations.is_empty() {
+        return;
+    }
+
+    for inst in &mut body.insts {
+        let Inst::If(c, then, els) = inst else { continue };
+        while let Val::Local(l, _) = pool.val(*c)
+            && let Some(&of) = negations.get(&l.0)
+        {
+            *c = of;
+            std::mem::swap(then, els);
+        }
+    }
+    let reads = reads(pool, body);
+    let kept: Vec<bool> =
+        body.insts.iter().map(|inst| negated(inst).is_none_or(|(l, _)| reads.contains_key(&l))).collect();
+    let mut keep = kept.iter();
+    body.insts.retain(|_| keep.next() == Some(&true));
+    let mut keep = kept.iter();
+    body.positions.retain(|_| keep.next() == Some(&true));
+}
+
+/// How often each local is read in `body`.
+fn reads(pool: &Pool, body: &Body) -> FxHashMap<u64, usize> {
+    let mut reads = FxHashMap::default();
     for inst in &body.insts {
         inst.for_each_operand(&mut |v| for_each_local(pool, v, &mut |l| *reads.entry(l).or_default() += 1));
     }
+    reads
+}
 
+/// The tests of `body` by label.
+fn tests(pool: &Pool, body: &Body) -> FxHashMap<u64, Test> {
+    let reads = reads(pool, body);
     let found = body.insts.windows(2).skip(1).filter_map(|pair| {
         let [Inst::Label(label, params), branch @ Inst::If(c, then, els)] = pair else { return None };
         let on_param = params.iter().any(|p| is(pool, *c, p.id));
@@ -98,7 +138,7 @@ fn branch(pool: &Pool, tests: &FxHashMap<u64, Test>, next: &Next) -> Option<Inst
 #[cfg(test)]
 mod tests {
     use super::forward;
-    use nir::{Body, Inst, Local, Next, Param, Pool, PosId, Type, TypeId, Val, ValId};
+    use nir::{Bin, Body, Inst, Local, Next, Op, Param, Pool, PosId, Type, TypeId, Val, ValId};
 
     struct Bodies {
         pool: Pool,
@@ -163,6 +203,26 @@ mod tests {
         expected[5] = Inst::Jump(to(5, vec![]));
         expected.drain(6..8);
         assert_eq!(format!("{:?}", b.forward(insts)), format!("{expected:?}"));
+    }
+
+    #[test]
+    fn a_negated_condition_swaps_the_sides() {
+        let mut b = Bodies::new();
+        let (a, not, yes) = (b.local(10), b.local(11), b.val(Val::True));
+        let op = Op::Bin { bin: Bin::Xor, ty: b.bool, l: a, r: yes };
+        let mut insts = vec![
+            b.label(0, &[10]),
+            Inst::Let { id: Local(11), op, unwind: Next::None, scope: 0 },
+            Inst::If(not, to(1, vec![]), to(2, vec![])),
+            b.label(1, &[]),
+            Inst::Ret(a),
+            b.label(2, &[]),
+            Inst::Ret(yes),
+        ];
+        let rewritten = b.forward(insts.clone());
+        insts[2] = Inst::If(a, to(2, vec![]), to(1, vec![]));
+        insts.remove(1);
+        assert_eq!(format!("{rewritten:?}"), format!("{insts:?}"));
     }
 
     #[test]

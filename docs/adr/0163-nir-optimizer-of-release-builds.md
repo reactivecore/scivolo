@@ -38,6 +38,8 @@ known.
   all ways into a block pass for a parameter stands for it, so that facts reach beyond a decided branch.
 - **Conditions of several parts:** where a block only branches on a value it is passed, as after `a && b`, each
   way into it branches itself.
+- **Type tests with a known result:** a test that all classes with instances of the value's static type pass, or
+  none, is decided, with what only the other result reaches.
 - **Functions start at multiples of 32 bytes**, but with `release-size`: else the time of a hot loop varies by a
   tenth with the code before it.
 - **Stack slots of inlined methods:** a `stackalloc` of one number or address that runs once per call becomes

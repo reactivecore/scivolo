@@ -4,19 +4,21 @@
 use super::Inliner;
 use super::frame::{Frame, fits};
 use crate::codegen;
-use nir::{Comp, Conv, GlobalId, Inst, Local, Op, Type, Val, ValId};
+use crate::optimize::closed_world::class_of;
+use nir::{Comp, Conv, GlobalId, Inst, Local, Op, Type, TypeId, Val, ValId};
 use rustc_hash::FxHashSet;
 
 impl Inliner<'_, '_> {
     /// Lets local `id` stand for the result of `op` if that loads the primitive of a box made here,
-    /// compares a value that is or is never null with null, or is a null pointer; returns whether it
-    /// does.
+    /// compares a value that is or is never null with null, is a type test all objects `obj` can be
+    /// pass or none, or is a null pointer; returns whether it does.
     pub fn evaluate(&mut self, id: Local, op: &Op, frame: &mut Frame) -> bool {
         let result = match *op {
             Op::Comp { comp: comp @ (Comp::Ieq | Comp::Ine), l, r, .. } => {
                 let equal = self.null_test(l, r);
                 equal.map(|equal| if equal == matches!(comp, Comp::Ieq) { Val::True } else { Val::False })
             }
+            Op::Is { ty, obj } => self.type_test(obj, ty).map(|is| if is { Val::True } else { Val::False }),
             Op::Conv { conv: Conv::Bitcast, ty, value } => {
                 let pool = &self.services.world.pool;
                 (matches!(pool.val(value), Val::Null) && matches!(pool.ty(ty), Type::Ptr))
@@ -36,6 +38,21 @@ impl Inliner<'_, '_> {
         let Some(result) = result else { return false };
         frame.bind(id, ValId(self.services.world.pool.vals.intern(result)));
         true
+    }
+
+    /// Whether `obj` is not null and an instance of type `ty`, if that is known.
+    fn type_test(&self, obj: ValId, ty: TypeId) -> Option<bool> {
+        let pool = &self.services.world.pool;
+        if matches!(pool.val(obj), Val::Null) {
+            return Some(false);
+        }
+        let Type::Ref { name: wanted, .. } = *pool.ty(ty) else { return None };
+        let (class, exact) = match self.boxed(obj) {
+            Some(boxed) => (boxed.class, true),
+            None => class_of(pool, obj)?,
+        };
+        let is = self.optimizer.closed.is_instance(class, exact, wanted)?;
+        (!is || self.is_object(obj)).then_some(is)
     }
 
     /// Whether the objects of `class` have field `name` and no other.
