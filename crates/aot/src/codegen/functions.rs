@@ -4,6 +4,7 @@
 use super::flow::Flow;
 use super::{Decls, body, external_threads, linktime, memory_order, overflow, replaced, stops, thread_state};
 use crate::R;
+use crate::mode::Mode;
 use crate::optimize::{Optimizer, Services};
 use crate::reach::Reach;
 use crate::timings::Timings;
@@ -23,10 +24,15 @@ const PER_THREAD: usize = 16;
 /// Translated functions held at most before they are compiled.
 pub const BATCH: usize = 1024;
 
+/// The alignment of functions of release builds for speed, in bytes: with that of the instruction set
+/// the time of a hot loop varies by a tenth with the code before it.
+const ALIGNMENT: u64 = 32;
+
 /// A function translated to Cranelift IR, not compiled yet.
 pub struct Translated {
     id: FuncId,
     g: GlobalId,
+    alignment: u64,
     ctx: Context,
 }
 
@@ -58,6 +64,8 @@ pub fn translate(
 ) -> R<Translated> {
     let defn = reach.world.defn(g).map_err(|e| e.to_string())?;
     let DefnKind::Define { ty, body } = &defn.kind else { unreachable!("reached a non-function") };
+    let alignment =
+        if optimizer.as_ref().is_some_and(|o| o.mode != Mode::ReleaseSize) { ALIGNMENT } else { 1 };
     let optimized = optimizer
         .and_then(|o| o.body(&mut Services { world: &mut *reach.world, linktime: &mut decls.linktime }, g));
     let mut ctx = Context::new();
@@ -101,7 +109,7 @@ pub fn translate(
         }
         Err(e) => return Err(format!("{}: {e}", reach.world.name(g))),
     }
-    Ok(Translated { id, g, ctx })
+    Ok(Translated { id, g, alignment, ctx })
 }
 
 /// Compiles the functions of `batch` on at most `threads` threads, then defines them in `module`
@@ -144,8 +152,9 @@ pub fn compile(
         let code = t.ctx.compiled_code().ok_or("a function was not compiled")?;
         let relocs: Vec<ModuleReloc> =
             code.buffer.relocs().iter().map(|r| ModuleReloc::from_mach_reloc(r, &t.ctx.func, t.id)).collect();
+        let alignment = t.alignment.max(code.buffer.min_alignment.into());
         module
-            .define_function_bytes(t.id, code.buffer.min_alignment as u64, code.buffer.data(), &relocs)
+            .define_function_bytes(t.id, alignment, code.buffer.data(), &relocs)
             .map_err(|e| format!("{}: {e:?}", reach.world.name(t.g)))?;
         decls.frames.record(t.id, t.g, &t.ctx);
     }

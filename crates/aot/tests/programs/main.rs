@@ -332,6 +332,12 @@ fn conditionals_choose_values_in_every_mode() {
     check_in_every_mode("choices");
 }
 
+/// Conditions of several parts, which release builds branch on one by one (#1105).
+#[test]
+fn parts_of_conditions_run_in_order_and_decide() {
+    check_in_every_mode("conditions");
+}
+
 #[test]
 fn methods_of_a_null_object_throw() {
     check_in_every_mode("nullobject");

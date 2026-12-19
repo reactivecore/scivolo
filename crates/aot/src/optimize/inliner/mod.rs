@@ -9,8 +9,8 @@ mod known;
 mod slots;
 
 use super::{Optimizer, Services};
-pub use blocks::stands_for;
-use blocks::{Ahead, taken};
+use blocks::Ahead;
+pub use blocks::{stands_for, taken};
 use boxing::Boxed;
 use calls::{Call, Return};
 use frame::{Frame, Fresh, fits};

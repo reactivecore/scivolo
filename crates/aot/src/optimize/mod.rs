@@ -4,6 +4,7 @@
 mod boxes;
 mod candidates;
 mod closed_world;
+mod conditions;
 mod facts;
 mod inliner;
 mod interface_slots;
@@ -44,7 +45,7 @@ pub struct Optimizer {
     /// The methods that box and unbox.
     boxes: FxHashMap<GlobalId, BoxMethod>,
     settled: SettledFields,
-    mode: Mode,
+    pub mode: Mode,
     /// The optimized bodies; `None` for a method that stays as it is.
     bodies: FxHashMap<GlobalId, Option<Rc<Body>>>,
     candidates: FxHashMap<GlobalId, Option<Rc<Candidate>>>,
@@ -102,6 +103,7 @@ impl Optimizer {
         }
         let defn = services.world.defn(g).ok()?;
         let body = decided(services, &defn).map(|body| {
+            let body = conditions::forward(&services.world.pool, body);
             check(services.world, g, &body, "the link-time conditions");
             self.active.push(g);
             let mut body = inliner::inline(self, services, (g, body), false);
@@ -116,6 +118,8 @@ impl Optimizer {
                 body = inliner::inline(self, services, (g, body), true);
                 check(services.world, g, &body, "inlining again");
             }
+            let body = conditions::forward(&services.world.pool, body);
+            check(services.world, g, &body, "forwarding conditions");
             self.active.pop();
             Rc::new(body)
         });
