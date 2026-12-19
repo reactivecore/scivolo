@@ -13,8 +13,13 @@ use frame::{Frame, Fresh, fits};
 use nir::{Body, GlobalId, Inst, Local, MemoryOrder, Next, Op, PosId, StrId, Val, ValId};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-/// Optimizes `body`, whose link-time conditions are decided, `again` if it was before.
-pub fn inline(optimizer: &mut Optimizer, services: &mut Services, body: Body, again: bool) -> Body {
+/// Optimizes `body` of method `g`, whose link-time conditions are decided, `again` if it was before.
+pub fn inline(
+    optimizer: &mut Optimizer,
+    services: &mut Services,
+    (g, body): (GlobalId, Body),
+    again: bool,
+) -> Body {
     let mut inliner = Inliner {
         optimizer,
         services,
@@ -29,8 +34,7 @@ pub fn inline(optimizer: &mut Optimizer, services: &mut Services, body: Body, ag
         again,
     };
     inliner.method(&body, &mut Frame::new(Next::None), None);
-    let method = inliner.optimizer.active.last().copied();
-    inliner.drop_unread(method);
+    inliner.drop_unread(g);
     let Inliner { insts, positions, .. } = inliner;
     Body { insts, positions, local_names: Vec::new(), ..body }.reachable()
 }
