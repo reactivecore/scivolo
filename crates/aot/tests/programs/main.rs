@@ -323,6 +323,7 @@ fn optimized_programs_keep_their_meaning() {
     check_in_every_mode("early");
     check_in_every_mode("objects");
     check_in_every_mode("known");
+    check_in_every_mode("addresses");
 }
 
 #[test]

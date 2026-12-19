@@ -34,6 +34,10 @@ known.
 - **Objects a method creates:** a field that one instruction of the program stores, in a constructor of
   its class, is settled: after that store, a load is the value stored. An object that does not leave the
   method is not created, its fields are variables. What this makes known is inlined in further rounds.
+- **Blocks with one way in:** a branch on a constant is a jump, a block nothing leads to is left out, and what
+  all ways into a block pass for a parameter stands for it, so that facts reach beyond a decided branch.
+- **Stack slots of inlined methods:** a `stackalloc` of one number or address that runs once per call becomes
+  a slot of the caller, cleared where the method would allocate it. With larger ones a method is not inlined.
 - **Null receivers still throw:** a lookup whose method is known keeps the null check, also where Scala
   Native leaves it out (`docs/upstream-bugs.md` 94), unless the receiver is known not to be null: an object
   or box made here, `this`, or one checked before in the block.
