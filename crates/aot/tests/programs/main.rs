@@ -326,6 +326,12 @@ fn optimized_programs_keep_their_meaning() {
     check_in_every_mode("addresses");
 }
 
+/// Conditionals that choose a value, which release builds compile without a jump (#1105).
+#[test]
+fn conditionals_choose_values_in_every_mode() {
+    check_in_every_mode("choices");
+}
+
 #[test]
 fn interface_calls_and_modules_keep_their_meaning() {
     check_in_every_mode("dispatch");

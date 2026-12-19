@@ -84,7 +84,7 @@ pub fn translate(
     f.has_this = this;
     f.release_fence = release_fence;
     f.func = Some(g);
-    f.flow = optimized.as_deref().map(Flow::new);
+    f.flow = optimized.as_deref().map(|body| Flow::new(&f.reach.world.pool, body));
     let built = match replaced::replaced(&f.reach.world.pool, g) {
         Some(r) => f.replaced_body(r),
         None => f.body(optimized.as_deref().unwrap_or(body)),

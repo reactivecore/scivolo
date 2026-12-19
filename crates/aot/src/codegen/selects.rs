@@ -3,7 +3,7 @@
 use super::body::FnBuilder;
 use crate::R;
 use cranelift_codegen::ir::{BlockArg, InstBuilder, Value};
-use nir::{Inst, Local, Next, ValId};
+use nir::{Inst, Local, Next, Param, ValId};
 
 /// The values a conditional may choose at most; each is an instruction of its own.
 const MAX_CHOSEN: usize = 2;
@@ -39,9 +39,16 @@ impl FnBuilder<'_, '_> {
     /// translated here and not again.
     fn passed(&mut self, to: Local, next: &Next) -> R<Vec<Value>> {
         let Next::Label(l, args) = next else { return Err(format!("jump to {next:?}")) };
-        let Some(insts) = self.flow.as_ref().and_then(|flow| flow.arms.get(*l)).map(<[Inst]>::to_vec) else {
+        if *l == to {
             let types = self.param_types[&to.0].clone();
             return args.iter().zip(types).map(|(&a, ty)| self.arg_of(a, ty)).collect();
+        }
+        let arms = &self.flow.as_ref().ok_or("a choice without flow")?.arms;
+        if let Some((params, next)) = arms.passing(*l).cloned() {
+            return self.passed_on(to, args, &params, &next);
+        }
+        let Some(insts) = arms.get(*l).map(<[Inst]>::to_vec) else {
+            return Err("a choice leaves its blocks".into());
         };
         self.chosen_arms.insert(l.0);
         for inst in &insts {
@@ -52,5 +59,22 @@ impl FnBuilder<'_, '_> {
             }
         }
         Err("a block without terminator".into())
+    }
+
+    /// As `passed` for a block that jumps on to `next`, given `args` for its parameters `params`.
+    fn passed_on(&mut self, to: Local, args: &[ValId], params: &[Param], next: &Next) -> R<Vec<Value>> {
+        let mut before = Vec::with_capacity(params.len());
+        for (p, &a) in params.iter().zip(args) {
+            let value = self.arg_of(a, p.ty)?;
+            before.push((p.id.0, self.vals.insert(p.id.0, value)));
+        }
+        let values = self.passed(to, next);
+        for (l, value) in before {
+            match value {
+                Some(v) => self.vals.insert(l, v),
+                None => self.vals.remove(&l),
+            };
+        }
+        values
     }
 }

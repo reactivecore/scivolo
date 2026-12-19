@@ -1,19 +1,25 @@
 //! Conditionals whose sides only choose a value.
 
 use super::graph::Graph;
-use nir::{Bin, Body, Inst, Local, Next, Op};
-use rustc_hash::FxHashMap;
+use crate::optimize::for_each_local;
+use nir::{Bin, Body, Inst, Local, Next, Op, Param, Pool, Type};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 /// Operations and inner choices a conditional may do on both of its sides at most to become a
 /// choice between values.
 const MAX_SPECULATED: usize = 4;
 
-/// The blocks of a body that only one branch leads to and that compute values without an effect,
-/// each with its instructions after the label, the last of which is a jump or a conditional.
-pub struct Arms(FxHashMap<u64, Vec<Inst>>);
+/// The blocks of a body that only compute values, without an effect.
+pub struct Arms {
+    /// The blocks without parameters only one branch leads to, each with its instructions after the
+    /// label, the last of which is a jump or a conditional.
+    arms: FxHashMap<u64, Vec<Inst>>,
+    /// The blocks that only jump on, with the parameters they alone read, and their jumps.
+    passing: FxHashMap<u64, (Vec<Param>, Next)>,
+}
 
 impl Arms {
-    pub fn new(body: &Body, graph: &Graph) -> Self {
+    pub fn new(pool: &Pool, body: &Body, graph: &Graph) -> Self {
         let mut arms = FxHashMap::default();
         let mut open: Option<(u64, Vec<Inst>)> = None;
         for inst in &body.insts {
@@ -35,12 +41,17 @@ impl Arms {
                 _ => {}
             }
         }
-        Arms(arms)
+        Arms { arms, passing: passing(pool, body) }
     }
 
     /// The instructions of block `l` if it is such a block.
     pub fn get(&self, l: Local) -> Option<&[Inst]> {
-        self.0.get(&l.0).map(|insts| &insts[..])
+        self.arms.get(&l.0).map(|insts| &insts[..])
+    }
+
+    /// The parameters and the jump of block `l` if it only passes them on.
+    pub fn passing(&self, l: Local) -> Option<&(Vec<Param>, Next)> {
+        self.passing.get(&l.0)
     }
 
     /// Finds the block at which both sides of a conditional, `then` and `els`, go on with values for
@@ -56,10 +67,14 @@ impl Arms {
     }
 
     /// The block control reaches by `next` through blocks that only compute; `left` is how many
-    /// operations these may still do.
+    /// operations and jumps these may still do.
     fn end(&self, next: &Next, left: &mut usize) -> Option<Local> {
         let Next::Label(l, _) = next else { return None };
-        let Some(insts) = self.get(*l) else { return Some(*l) };
+        let Some(insts) = self.get(*l) else {
+            let Some((_, to)) = self.passing(*l) else { return Some(*l) };
+            *left = left.checked_sub(1)?;
+            return self.end(to, left);
+        };
         let inner = matches!(insts.last(), Some(Inst::If(..)));
         *left = left.checked_sub(insts.len() - 1 + usize::from(inner))?;
         match insts.last()? {
@@ -68,6 +83,40 @@ impl Arms {
             _ => None,
         }
     }
+}
+
+/// Finds the blocks of `body` with parameters that only jump on and whose parameters nothing else
+/// reads.
+fn passing(pool: &Pool, body: &Body) -> FxHashMap<u64, (Vec<Param>, Next)> {
+    let mut found = FxHashMap::default();
+    let mut read_elsewhere = FxHashSet::default();
+    let mut before = None;
+    for inst in &body.insts {
+        let own: &[Param] = match (before.take(), inst) {
+            (Some((l, params)), Inst::Jump(to @ Next::Label(..))) => {
+                let params: &Vec<Param> = params;
+                found.insert(l, (params.clone(), to.clone()));
+                params
+            }
+            _ => &[],
+        };
+        inst.for_each_operand(&mut |v| {
+            for_each_local(pool, v, &mut |l| {
+                if !own.iter().any(|p| p.id.0 == l) {
+                    read_elsewhere.insert(l);
+                }
+            });
+        });
+        if let Inst::Label(l, params) = inst
+            && !params.is_empty()
+        {
+            before = Some((l.0, params));
+        }
+    }
+    let passed =
+        |p: &Param| !read_elsewhere.contains(&p.id.0) && !matches!(pool.ty(p.ty), Type::StructValue(_));
+    found.retain(|_, (params, _)| params.iter().all(passed));
+    found
 }
 
 /// Whether `op` computes a value from numbers or addresses, always.

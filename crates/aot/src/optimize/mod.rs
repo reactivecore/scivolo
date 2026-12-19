@@ -183,7 +183,7 @@ fn check(world: &World, g: GlobalId, body: &Body, step: &str) {
 }
 
 /// Calls `f` with each local value `v` reads, those in the fields of an aggregate too.
-fn for_each_local(pool: &Pool, v: ValId, f: &mut impl FnMut(u64)) {
+pub fn for_each_local(pool: &Pool, v: ValId, f: &mut impl FnMut(u64)) {
     match pool.val(v) {
         Val::Local(l, _) => f(l.0),
         Val::StructValue(vs) | Val::ArrayValue(_, vs) => vs.iter().for_each(|&v| for_each_local(pool, v, f)),

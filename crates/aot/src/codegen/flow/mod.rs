@@ -13,7 +13,7 @@ use crate::classes::ClassId;
 use arms::Arms;
 use cranelift_codegen::ir::Value;
 use graph::{end, start};
-use nir::{Body, Local, Next};
+use nir::{Body, Local, Next, Pool};
 use rustc_hash::FxHashMap;
 
 /// A property of the object a local holds.
@@ -42,10 +42,10 @@ pub struct Flow {
 
 impl Flow {
     /// Starts at the entry of `body` with nothing known.
-    pub fn new(body: &Body) -> Self {
+    pub fn new(pool: &Pool, body: &Body) -> Self {
         let graph = Graph::new(body);
         Flow {
-            arms: Arms::new(body, &graph),
+            arms: Arms::new(pool, body, &graph),
             graph,
             current: 0,
             facts: FxHashMap::default(),
