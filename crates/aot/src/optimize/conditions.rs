@@ -19,9 +19,8 @@ struct Test {
 /// `if (a && b)` ends in, branches on that value instead, or goes to the side a constant decides.
 pub fn forward(pool: &Pool, mut body: Body) -> Body {
     for _ in 0..MAX_STEPS {
-        swap_negated(pool, &mut body);
+        let mut changed = swap_negated(pool, &mut body);
         let tests = tests(pool, &body);
-        let mut changed = false;
         for inst in &mut body.insts {
             if let Some(new) = forwarded(pool, &tests, inst) {
                 *inst = new;
@@ -37,8 +36,8 @@ pub fn forward(pool: &Pool, mut body: Body) -> Body {
 }
 
 /// Lets each branch of `body` on `!c` branch on `c` with its sides swapped, and drops the negations
-/// nothing reads then.
-fn swap_negated(pool: &Pool, body: &mut Body) {
+/// nothing reads then, so that nothing may lead to their handlers; returns whether it dropped one.
+fn swap_negated(pool: &Pool, body: &mut Body) -> bool {
     let negated = |inst: &Inst| match inst {
         Inst::Let { id, op: Op::Bin { bin: Bin::Xor, l, r, .. }, .. } => match (pool.val(*l), pool.val(*r)) {
             (Val::True, _) => Some((id.0, *r)),
@@ -49,7 +48,7 @@ fn swap_negated(pool: &Pool, body: &mut Body) {
     };
     let negations: FxHashMap<u64, ValId> = body.insts.iter().filter_map(negated).collect();
     if negations.is_empty() {
-        return;
+        return false;
     }
 
     for inst in &mut body.insts {
@@ -68,6 +67,7 @@ fn swap_negated(pool: &Pool, body: &mut Body) {
     body.insts.retain(|_| keep.next() == Some(&true));
     let mut keep = kept.iter();
     body.positions.retain(|_| keep.next() == Some(&true));
+    kept.contains(&false)
 }
 
 /// How often each local is read in `body`.
@@ -225,6 +225,31 @@ mod tests {
             insts.remove(1);
             assert_eq!(format!("{rewritten:?}"), format!("{insts:?}"));
         }
+    }
+
+    #[test]
+    fn the_handler_of_a_dropped_negation_goes() {
+        let mut b = Bodies::new();
+        let (a, not, yes) = (b.local(10), b.local(11), b.val(Val::True));
+        let op = Op::Bin { bin: Bin::Xor, ty: b.bool, l: yes, r: a };
+        let caught = Param { id: Local(12), ty: b.bool };
+        let unwind = Next::Unwind(caught, Box::new(to(3, vec![])));
+        let mut insts = vec![
+            b.label(0, &[10]),
+            Inst::Let { id: Local(11), op, unwind, scope: 0 },
+            Inst::If(not, to(1, vec![]), to(2, vec![])),
+            b.label(1, &[]),
+            Inst::Ret(a),
+            b.label(2, &[]),
+            Inst::Ret(yes),
+            b.label(3, &[]),
+            Inst::Ret(a),
+        ];
+        let rewritten = b.forward(insts.clone());
+        insts[2] = Inst::If(a, to(2, vec![]), to(1, vec![]));
+        insts.truncate(7);
+        insts.remove(1);
+        assert_eq!(format!("{rewritten:?}"), format!("{insts:?}"));
     }
 
     #[test]
