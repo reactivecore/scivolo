@@ -11,11 +11,13 @@ use syntax::ast::constant::Constant;
 use typer::tpd::{TNodeId, Tree};
 
 impl Gen<'_, '_> {
-    /// The descriptor of `t`'s erased type, a value class boxed where erasure typed the branches
-    /// of conditional or `try` `t` against a reference.
+    /// The descriptor of `t`'s erased type, a value class boxed as the result of `synchronized` and
+    /// where erasure typed the branches of conditional or `try` `t` against a reference.
     pub fn desc_of(&mut self, t: TNodeId) -> String {
         let tpe = self.l.tpd.tpe(t);
-        match self.l.has_boxed_type(t) {
+        let synchronized =
+            matches!(*self.l.tpd.tree(t), Tree::Apply { fun, .. } if self.is_synchronized(fun));
+        match synchronized || self.l.has_boxed_type(t) {
             true => descriptor(&self.l.u.erase_boxed(tpe)),
             false => descriptor(&self.l.u.erase(tpe)),
         }
