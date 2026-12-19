@@ -425,6 +425,35 @@ conformance-classes:linux:
     - java -version && scala-cli version --cli-version && nproc
     - just conformance jvm-check
 
+# The speed of executables against Scala Native's on x86-64 (`just ci-aot-bench`): on demand, always
+# on the same runner.
+aot-bench:linux:
+  stage: test
+  interruptible: true
+  timeout: 1h
+  image: ${SUITE_IMAGE}
+  tags: [ "lab1" ]
+  needs:
+    - job: build-image
+      artifacts: true
+  variables:
+    XDG_CACHE_HOME: ${CI_PROJECT_DIR}/.cache
+  rules:
+    - if: $CI_PIPELINE_SOURCE =~ /^(merge_request_event|web|api)$/
+      when: manual
+      allow_failure: true
+  cache:
+    - key: scivolo-cargo-linux
+      paths: *cargo_cache_paths
+      policy: pull
+    - key: *suite_key_linux
+      paths: [.cache/coursier, ref/libs]
+      policy: pull
+  script:
+    - lscpu | grep -E 'Model name|^CPU\(s\)|MHz' && cat /proc/loadavg
+    - just ci-aot-bench
+    - cat /proc/loadavg
+
 # The runner provides a JDK; scala-cli comes from scripts/fetch-scala-cli.sh.
 suite:macos:
   extends: .suite

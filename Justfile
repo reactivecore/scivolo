@@ -286,11 +286,22 @@ aot-munit suite +sources: fetch-libs (_build "aot fetch")
 aot-bench-build label *flags: (_build "aot fetch")
     python3 scripts/aot_bench.py build {{ label }} {{ flags }}
 
-# Wall time, peak memory and size of the executables `aot-bench-build` built for each of `labels`,
-# in alternating runs.
+# Build the programs of tests/aot-bench with Scala Native in `mode` into tmp/aot-bench/<label>, for
+# `aot-bench`.
+[group('bench'), doc("Build the programs of tests/aot-bench with Scala Native into tmp/aot-bench/<label>")]
+aot-bench-native label mode="release-full":
+    python3 scripts/aot_bench.py native {{ label }} {{ mode }}
+
+# Wall and CPU time, peak memory and size of the executables `aot-bench-build` and
+# `aot-bench-native` built for each of `labels`, in alternating runs.
 [group('bench')]
 aot-bench runs +labels:
     python3 scripts/aot_bench.py time {{ runs }} {{ labels }}
+
+# The modes of scivolo-aot against Scala Native's release-full on tests/aot-bench (CI: aot-bench:linux).
+[group('bench')]
+ci-aot-bench runs="7": fetch-libs (aot-bench-native "sn-full") (aot-bench-build "debug") (aot-bench-build "fast" "--mode release-fast") (aot-bench-build "full" "--mode release-full")
+    python3 scripts/aot_bench.py time {{ runs }} sn-full full fast debug
 
 # Run the executable `name` that `aot-bench-build` built for `label`, `runs` times.
 [group('bench')]
