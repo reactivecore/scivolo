@@ -41,7 +41,7 @@ jvm/bynameaccessors	same
 jvm/calledtypecheckerrors	same		
 jvm/canequalgivens	differ	canequalgivens$.class	upstream bug 54 (case 3)
 jvm/capturedbinds	same
-jvm/capturedmatches	same		
+jvm/capturedmatches	differ	capturedmatches$.class	#729
 jvm/capturedpathresults	same
 jvm/casecaptures	same		
 jvm/caseclassplaceholders	same		
