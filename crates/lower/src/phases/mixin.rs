@@ -67,7 +67,8 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
     }
     let at = if span.exists() { Span::at(span.point()) } else { span };
     let mut forwarders = Vec::new();
-    let (parents, mut args) = super::trait_params::split_parents(l, parents)?;
+    let ctor = l.tpd.sym(constr).expect("a constructor's symbol");
+    let (parents, mut args) = super::trait_params::split_parents(l, parents, ctor);
     for mixin in mixins(l, class) {
         let library = l.u.symbol(mixin).tree.is_some();
         if let Some(arity) = function_arity(l, mixin)

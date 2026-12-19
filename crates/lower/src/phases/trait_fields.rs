@@ -115,11 +115,12 @@ fn trait_setter(l: &mut Lower, trait_: SymbolId, getter: SymbolId, span: Span) -
 }
 
 /// The members class `class` gets from trait `mixin` it mixes in (dotty's `traitInits`,
-/// `superCallOpt` and `setters`): a getter without a body for each value it does not override,
-/// one returning the next argument of `call` for each parameter (`trait_params.rs`), a lazy
-/// value for each lazy value it does not override and each object (`trait_lazies.rs`), the call
-/// `super[M].$init$()`, a setter with a `()` body for each setter; the call at the start of
-/// `call`, else with the bodies at the point of the class's `span`, the members without spans.
+/// `superCallOpt` and `setters`): the prefix of `call`, a getter without a body for each value it
+/// does not override, one returning the next argument of `call` for each parameter
+/// (`trait_params.rs`), a lazy value for each lazy value it does not override and each object
+/// (`trait_lazies.rs`), the call `super[M].$init$()`, a setter with a `()` body for each setter;
+/// the call at the start of `call`, else with the bodies at the point of the class's `span`, the
+/// members without spans.
 pub fn mixed_in(
     l: &mut Lower,
     class: SymbolId,
@@ -127,9 +128,9 @@ pub fn mixed_in(
     call: Option<TraitCall>,
     span: Span,
 ) -> Result<Vec<TNodeId>> {
-    let mut out = Vec::new();
-    let (call_span, args) = call.unwrap_or((Span::NONE, Vec::new()));
-    let mut args = args.into_iter();
+    let call = call.unwrap_or(TraitCall { span: Span::NONE, prefix: Vec::new(), args: Vec::new() });
+    let (call_span, mut out) = (call.span, call.prefix);
+    let mut args = call.args.into_iter();
     let decls = l.u.decls(mixin).unwrap_or_default();
     let setters: Vec<SymbolId> = decls
         .iter()

@@ -1,0 +1,15 @@
+n c a db 9 7 6
+c a b q 5 2 4
+dc 6 5 8
+a c db 9 7 6
+c db 4 7 4
+b a dc y x 4 4 8
+a c db 1 7 6
+6 5 6
+x t List(t, t)
+j i Id(3) Id(4)
+b dc 7 7 8
+ib ia dc 3 3 8
+b a dc b a dc 6 5 8
+c a db 9 7 5
+c a db 3 7 5
