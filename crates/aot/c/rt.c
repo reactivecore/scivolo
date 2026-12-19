@@ -38,7 +38,7 @@ void scivolo_aot_stack_sync(void);
 // The calling thread's state, which compiled code entered from C or back from a continuation's
 // switch of stacks puts into the pinned register; set up at the thread's first entry, with the
 // bounds of the stack that runs. Takes the allocator anew: the collector's record of a thread C
-// created ends with its outermost call of compiled code.
+// created ends in a destructor, after which another may still call compiled code.
 scivolo_aot_state_t *scivolo_aot_current_state(void) {
 #ifdef SCALANATIVE_MULTITHREADING_ENABLED
     if (scivolo_aot_state.stack_high == 0)
