@@ -1042,6 +1042,11 @@ pub const PROGRAMS: &[Program] = &[
     ),
     program("placeholderdefaults", "placeholderdefaults", "default arguments `identity[Request[F]](_)`"),
     program(
+        "traitarglambdas",
+        "traitarglambdas",
+        "lambdas, methods and lazy values in trait arguments of local and anonymous classes (#1124)",
+    ),
+    program(
         "matchavoid",
         "Test",
         "a block whose function type takes a match type over a local value takes Nothing (#1039)",
