@@ -120,6 +120,11 @@ fn a_thread_c_created_releases_its_thread_when_it_ends() {
 }
 
 #[test]
+fn a_thread_c_created_calls_scala_again_from_a_destructor() {
+    check_small_heap("foreigndestructor");
+}
+
+#[test]
 fn a_callback_during_a_blocking_call_runs_managed() {
     assert_collections(&check_small_heap("blockingcallback"));
 }
