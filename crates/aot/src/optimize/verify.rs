@@ -11,30 +11,25 @@ type Place = (u32, usize);
 
 /// Finds what is wrong with `body`: a block or local defined twice, a block that does not end with a
 /// jump, a jump to no block or with another number of values than the block has parameters, a local
-/// read where control has not always passed its definition. The result of an instruction that throws
-/// is not defined in its handler.
+/// read where control has not always passed its definition, an instruction without a position. The
+/// result of an instruction that throws is not defined in its handler. Instructions may share the
+/// number of the exception they pass to their handlers, but no local has it.
 pub fn verify(pool: &Pool, body: &Body) -> Result<(), String> {
+    if !body.positions.is_empty() && body.positions.len() != body.insts.len() {
+        return Err(format!("{} instructions have {} positions", body.insts.len(), body.positions.len()));
+    }
     let params = blocks(body)?;
     let (stretches, firsts) = stretches(body);
     let dominators = Dominators::new(&successors(body, &stretches, &firsts));
 
-    let mut defined: FxHashMap<u64, Place> = FxHashMap::default();
-    for (at, inst) in body.insts.iter().enumerate() {
-        let mut define = |l: Local, place: Place| match defined.insert(l.0, place) {
-            Some(_) => Err(format!("%{} is defined twice", l.0)),
-            None => Ok(()),
-        };
-        match inst {
-            Inst::Label(_, params) => params.iter().try_for_each(|p| define(p.id, (stretches[at], at)))?,
-            Inst::Let { id, unwind, .. } => define(*id, (stretches[at] + u32::from(throws(unwind)), at))?,
-            _ => {}
-        }
-    }
-
+    let defined = definitions(body, &stretches)?;
     for (at, inst) in body.insts.iter().enumerate() {
         let caught = caught(inst);
+        let mut own = own_operands(inst);
         let mut wrong = None;
         inst.for_each_operand(&mut |v| {
+            let handler = own == 0;
+            own = own.saturating_sub(1);
             for_each_local(pool, v, &mut |l| {
                 let passed = defined.get(&l).is_some_and(|&(stretch, definition)| {
                     if stretch == stretches[at] {
@@ -43,7 +38,7 @@ pub fn verify(pool: &Pool, body: &Body) -> Result<(), String> {
                         dominators.dominates(stretch, stretches[at])
                     }
                 });
-                if !passed && caught != Some(l) {
+                if !passed && !(handler && caught == Some(l)) {
                     wrong = Some(l);
                 }
             });
@@ -58,6 +53,26 @@ pub fn verify(pool: &Pool, body: &Body) -> Result<(), String> {
         })?;
     }
     Ok(())
+}
+
+/// The place after which each local of `body` is defined; no exception has the number of one.
+fn definitions(body: &Body, stretches: &[u32]) -> Result<FxHashMap<u64, Place>, String> {
+    let mut defined: FxHashMap<u64, Place> = FxHashMap::default();
+    for (at, inst) in body.insts.iter().enumerate() {
+        let mut define = |l: Local, place: Place| match defined.insert(l.0, place) {
+            Some(_) => Err(format!("%{} is defined twice", l.0)),
+            None => Ok(()),
+        };
+        match inst {
+            Inst::Label(_, params) => params.iter().try_for_each(|p| define(p.id, (stretches[at], at)))?,
+            Inst::Let { id, unwind, .. } => define(*id, (stretches[at] + u32::from(throws(unwind)), at))?,
+            _ => {}
+        }
+    }
+    match body.insts.iter().filter_map(caught).find(|l| defined.contains_key(l)) {
+        Some(l) => Err(format!("%{l} is both a local and an exception")),
+        None => Ok(defined),
+    }
 }
 
 /// The number of parameters of each block of `body`, whose blocks must end with a jump, a return or
@@ -124,6 +139,17 @@ fn caught(inst: &Inst) -> Option<u64> {
     }
 }
 
+/// The number of values `inst` reads itself, before those it passes to its handler.
+fn own_operands(inst: &Inst) -> usize {
+    let mut count = 0;
+    match inst {
+        Inst::Let { op, .. } => op.for_each_operand(&mut |_| count += 1),
+        Inst::Throw(..) => count = 1,
+        _ => {}
+    }
+    count
+}
+
 /// Calls `f` with the block and the number of values of each jump of `inst`.
 fn for_each_jump(inst: &Inst, f: &mut impl FnMut(Local, usize) -> Result<(), String>) -> Result<(), String> {
     let mut next = |n: &Next| -> Result<(), String> {
@@ -131,9 +157,12 @@ fn for_each_jump(inst: &Inst, f: &mut impl FnMut(Local, usize) -> Result<(), Str
         while let Next::Unwind(_, to) | Next::Case(_, to) = n {
             n = to;
         }
-        if let Next::Label(l, values) = n { f(*l, values.len()) } else { Ok(()) }
+        if let Next::Label(l, values) = n { f(*l, values.len()) } else { Err("a jump to nowhere".into()) }
     };
     match inst {
+        Inst::Let { unwind: Next::None, .. } | Inst::Throw(_, Next::None) | Inst::Unreachable(Next::None) => {
+            Ok(())
+        }
         Inst::Let { unwind: n, .. } | Inst::Throw(_, n) | Inst::Unreachable(n) | Inst::Jump(n) => next(n),
         Inst::If(_, t, e) | Inst::LinktimeIf(_, t, e) => next(t).and_then(|()| next(e)),
         Inst::Switch(_, d, cases) => next(d).and_then(|()| cases.iter().try_for_each(next)),
@@ -144,7 +173,7 @@ fn for_each_jump(inst: &Inst, f: &mut impl FnMut(Local, usize) -> Result<(), Str
 #[cfg(test)]
 mod tests {
     use super::verify;
-    use nir::{Body, Inst, Local, Next, Op, Param, Pool, Type, TypeId, Val, ValId};
+    use nir::{Body, Inst, Local, Next, Op, Param, Pool, PosId, Type, TypeId, Val, ValId};
 
     struct Bodies {
         pool: Pool,
@@ -221,5 +250,87 @@ mod tests {
         assert!(!check(&[entry.clone(), Inst::Ret(x), Inst::Ret(x)]));
         assert!(!check(&[entry.clone(), jump(0, vec![x]), entry, Inst::Ret(x)]));
         assert!(!check(&[target]));
+    }
+    #[test]
+    fn a_local_is_defined_once_and_before_its_uses() {
+        let mut b = Bodies::new();
+        let x = b.local(10);
+        let (first, second) = (b.copy(20, 10, None), b.copy(30, 20, None));
+        let check = |insts: &[Inst]| b.check([&[b.label(0, &[10])], insts, &[Inst::Ret(x)]].concat());
+
+        assert_eq!(check(&[first.clone(), second.clone()]), Ok(()));
+        assert!(check(&[second, first.clone()]).is_err());
+        assert_eq!(check(&[first.clone(), first]), Err("%20 is defined twice".into()));
+    }
+
+    #[test]
+    fn an_exception_is_read_by_its_handler_only_and_is_no_other_local() {
+        let mut b = Bodies::new();
+        let x = b.local(10);
+        let mut check = |caught: u64, passed: u64, of: u64| {
+            let (values, of) = (vec![b.local(passed)], b.local(of));
+            let param = Param { id: Local(caught), ty: b.int };
+            let unwind = Next::Unwind(param, Box::new(Next::Label(Local(1), values)));
+            let throwing =
+                |id| Inst::Let { id: Local(id), op: Op::Copy(of), unwind: unwind.clone(), scope: 0 };
+            b.check(vec![
+                b.label(0, &[10]),
+                throwing(20),
+                throwing(30),
+                Inst::Ret(x),
+                b.label(1, &[11]),
+                Inst::Ret(x),
+            ])
+        };
+
+        assert_eq!(check(50, 50, 10), Ok(()));
+        assert!(check(50, 50, 50).is_err());
+        assert!(check(50, 20, 10).is_err());
+        assert_eq!(check(10, 10, 10), Err("%10 is both a local and an exception".into()));
+    }
+
+    #[test]
+    fn loops_and_switches_are_followed() {
+        let mut b = Bodies::new();
+        let (x, y) = (b.local(10), b.local(20));
+        let one = ValId(b.pool.vals.intern(Val::Int(1)));
+        let to = |l, values| Next::Label(Local(l), values);
+        let switch = |values| Inst::Switch(x, to(2, vec![x]), vec![Next::Case(one, Box::new(to(2, values)))]);
+        let in_loop = [jump(1, vec![]), b.label(1, &[]), Inst::If(x, to(2, vec![]), to(3, vec![]))];
+        let copy = b.copy(20, 10, None);
+        let body = |b: &Bodies, last| {
+            let end = [b.label(2, &[]), copy.clone(), jump(1, vec![]), b.label(3, &[]), Inst::Ret(last)];
+            b.check([&[b.label(0, &[10])], &in_loop[..], &end].concat())
+        };
+
+        assert_eq!(body(&b, x), Ok(()));
+        assert!(body(&b, y).is_err());
+        let switched =
+            |values| b.check(vec![b.label(0, &[10]), switch(values), b.label(2, &[11]), Inst::Ret(x)]);
+        assert_eq!(switched(vec![x]), Ok(()));
+        assert!(switched(vec![]).is_err());
+        assert!(b.check(vec![b.label(0, &[10]), Inst::Jump(Next::None)]).is_err());
+    }
+
+    #[test]
+    fn the_fields_of_an_aggregate_are_read() {
+        let mut b = Bodies::new();
+        let field = b.local(20);
+        let aggregate = ValId(b.pool.vals.intern(Val::StructValue(vec![field])));
+        assert!(b.check(vec![b.label(0, &[10]), Inst::Ret(aggregate)]).is_err());
+    }
+
+    #[test]
+    fn each_instruction_has_a_position() {
+        let mut b = Bodies::new();
+        let insts = vec![b.label(0, &[10]), Inst::Ret(b.local(10))];
+        let body = |n| Body {
+            insts: insts.clone(),
+            positions: vec![PosId(0); n],
+            local_names: vec![],
+            scopes: vec![],
+        };
+        assert_eq!(verify(&b.pool, &body(2)), Ok(()));
+        assert!(verify(&b.pool, &body(1)).is_err());
     }
 }
