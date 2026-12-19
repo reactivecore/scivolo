@@ -10,6 +10,9 @@ typedef struct {
     void *exception;
     // Below this stack pointer a compiled function throws StackOverflowError.
     char *stack_limit;
+    // The collector's allocator of the thread (scivolo_gc_allocator), else 0: then an allocation
+    // takes the slow path, which sets it.
+    void *allocator;
     // The stack that runs: its lowest usable address and the address past its end.
     char *stack_low, *stack_high;
     // The bytes from `stack_low` to the usual `stack_limit`, and the lowest address a fault at
@@ -26,9 +29,10 @@ typedef struct {
     void *guard;
 } scivolo_aot_state_t;
 
-// The offsets compiled code uses: EXCEPTION and STACK_LIMIT in codegen/thread_state.rs.
+// The offsets compiled code uses: EXCEPTION, STACK_LIMIT and ALLOCATOR in codegen/thread_state.rs.
 _Static_assert(offsetof(scivolo_aot_state_t, exception) == 0, "EXCEPTION");
 _Static_assert(offsetof(scivolo_aot_state_t, stack_limit) == 8, "STACK_LIMIT");
+_Static_assert(offsetof(scivolo_aot_state_t, allocator) == 16, "ALLOCATOR");
 
 #ifdef SCALANATIVE_MULTITHREADING_ENABLED
 #define THREAD_LOCAL __thread

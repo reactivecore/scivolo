@@ -2,15 +2,17 @@
 //! the caller jumps to its handler or returns at once, leaving the slot set.
 
 use super::body::FnBuilder;
+use super::intrinsics;
 use super::thread_state::{self, EXCEPTION};
 use crate::R;
 use crate::optimize::Facts;
 use cranelift_codegen::ir::{Block, InstBuilder, Value, types};
-use nir::{Next, Op, Type, TypeId, ValId};
+use nir::{Next, Op, Pool, Type, TypeId, ValId};
 
 /// Whether `op` calls code that may throw.
-pub fn may_throw(facts: &Facts, op: &Op) -> bool {
+pub fn may_throw(pool: &Pool, facts: &Facts, op: &Op) -> bool {
     match op {
+        Op::Call { ptr, args, .. } if intrinsics::is_instruction(pool, *ptr, args.len()) => false,
         Op::Module(g) => !facts.constant_modules.contains(g) && !facts.early_modules.contains(g),
         op => matches!(op, Op::Call { .. } | Op::Box { .. } | Op::Unbox { .. }),
     }

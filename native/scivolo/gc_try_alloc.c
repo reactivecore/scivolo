@@ -30,13 +30,19 @@ static inline void zero(word_t *start, size_t size) {
     }
 }
 
-// Allocates `size` bytes with metadata `info` from the calling thread's block, as
-// `scalanative_GC_alloc` does; NULL when that takes its slow path: a large object or a full block.
-void *scivolo_gc_try_alloc(Rtti *info, size_t size) {
+// The allocator of the calling thread, the same until the collector's record of the thread ends;
+// NULL without such a record.
+Allocator *scivolo_gc_allocator(void) {
+    return currentMutatorThread == NULL ? NULL : &currentMutatorThread->allocator;
+}
+
+// Allocates `size` bytes with metadata `info` from the block of `allocator`, that of the calling
+// thread, as `scalanative_GC_alloc` does; NULL when that takes its slow path, for a large object or a
+// full block, and when `allocator` is NULL.
+void *scivolo_gc_try_alloc(Rtti *info, size_t size, Allocator *allocator) {
     size = MathUtils_RoundToNextMultiple(size, ALLOCATION_ALIGNMENT);
-    if (size >= LARGE_BLOCK_SIZE)
+    if (size >= LARGE_BLOCK_SIZE || allocator == NULL)
         return NULL;
-    Allocator *allocator = &currentMutatorThread->allocator;
     word_t *start = allocator->cursor;
     word_t *end = (word_t *)((uint8_t *)start + size);
     if (start == NULL || end > allocator->limit)
@@ -52,11 +58,11 @@ void *scivolo_gc_try_alloc(Rtti *info, size_t size) {
 
 // Allocates an array of `length` elements of `stride` bytes with metadata `info`, as
 // `scalanative_GC_alloc_array` does; NULL when that takes its slow path.
-void *scivolo_gc_try_alloc_array(Rtti *info, size_t length, size_t stride) {
+void *scivolo_gc_try_alloc_array(Rtti *info, size_t length, size_t stride, Allocator *allocator) {
     size_t size;
     if (__builtin_mul_overflow(length, stride, &size) || __builtin_add_overflow(size, (size_t)info->size, &size))
         return NULL;
-    ArrayHeader *array = scivolo_gc_try_alloc(info, size);
+    ArrayHeader *array = scivolo_gc_try_alloc(info, size, allocator);
     if (array == NULL)
         return NULL;
     array->length = length;

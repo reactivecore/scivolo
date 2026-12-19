@@ -15,6 +15,8 @@ use nir::{DefnKind, GlobalId};
 pub const EXCEPTION: i32 = 0;
 /// The offset of the limit below which a function throws StackOverflowError.
 pub const STACK_LIMIT: i32 = 8;
+/// The offset of the collector's allocator of the thread.
+pub const ALLOCATOR: i32 = 16;
 
 /// Loads the word at `offset` of the state, of pointer type `ptr`.
 pub fn load(b: &mut FunctionBuilder, ptr: types::Type, offset: i32) -> Value {

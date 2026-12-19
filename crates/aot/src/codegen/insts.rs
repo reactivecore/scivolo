@@ -19,7 +19,7 @@ impl FnBuilder<'_, '_> {
                 if let Some(v) = self.op(id.0, op)? {
                     self.vals.insert(id.0, v);
                 }
-                if may_throw(&self.decls.facts, op) {
+                if may_throw(&self.reach.world.pool, &self.decls.facts, op) {
                     self.after_call(unwind)?;
                 }
                 self.learn(id.0, op)?;

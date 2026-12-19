@@ -119,7 +119,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
         self.record_reads(body);
         self.stackalloc_slots = stackalloc::slots(&self.reach.world.pool, body);
         let reachable = super::blocks::reachable(self.reach.world, &mut self.decls.linktime, body)?;
-        let calls = super::stack_check::calls(&self.decls.facts, body);
+        let calls = super::stack_check::calls(&self.reach.world.pool, &self.decls.facts, body);
         let (mut open, mut check, mut entry) = (false, self.decls.stack_checks && calls, calls);
         for (n, inst) in body.insts.iter().enumerate() {
             let pos = body.positions.get(n).map_or(SourceLoc::default(), |p| SourceLoc::new(p.0));

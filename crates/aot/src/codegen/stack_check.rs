@@ -8,13 +8,13 @@ use crate::optimize::Facts;
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{InstBuilder, Signature, TrapCode, types};
 use cranelift_module::{FuncId, Module};
-use nir::{Body, Inst, Next};
+use nir::{Body, Inst, Next, Pool};
 
 const ERROR: &str = "java.lang.StackOverflowError";
 
 /// Whether `body` calls other code.
-pub fn calls(facts: &Facts, body: &Body) -> bool {
-    body.insts.iter().any(|i| matches!(i, Inst::Let { op, .. } if may_throw(facts, op)))
+pub fn calls(pool: &Pool, facts: &Facts, body: &Body) -> bool {
+    body.insts.iter().any(|i| matches!(i, Inst::Let { op, .. } if may_throw(pool, facts, op)))
 }
 
 impl FnBuilder<'_, '_> {

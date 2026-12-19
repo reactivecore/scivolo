@@ -30,14 +30,10 @@ impl FnBuilder<'_, '_> {
                 self.b.ins().sextend(ptr, n)
             }
         };
-        let alloc = self.decls.import(self.module, "scivolo_aot_new_array", &[ptr, ptr, ptr], Some(ptr))?;
         let rtti = self.rtti_addr(cls)?;
         let stride_v = self.b.ins().iconst(ptr, stride as i64);
-        let fref = self.module.declare_func_in_func(alloc, self.b.func);
-        let call = self.b.ins().call(fref, &[rtti, len, stride_v]);
-        let arr = self.b.inst_results(call)[0];
-        let unwind = self.unwind.clone();
-        self.after_call(&unwind)?;
+        let (fast, slow) = ("scivolo_gc_try_alloc_array", "scivolo_aot_new_array_slow");
+        let arr = self.allocated(fast, slow, &[rtti, len, stride_v])?;
         for (i, &e) in elems.iter().flatten().enumerate() {
             let v = self.arg_of(e, elem)?;
             let at = self.reach.classes.header.array() as i32 + (stride as usize * i) as i32;
