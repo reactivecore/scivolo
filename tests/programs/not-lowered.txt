@@ -1,6 +1,9 @@
 # The programs left out of a check of the Rust frontend, each line a check, a program and the reason:
 # run (crates/scivolo/tests/lowered.rs) or nir (crates/lower/tests/oracle.rs). It must fail there.
+# `nir program/Class` leaves out one class.
 run resources its resource files are not on the classpath of a script
 nir overflow has a macro call (stackalloc), which needs a VM
 nir vccaptured stores a captured value class variable boxed in its ObjectRef (#729)
-nir stopped evaluates the receivers of synchronized once, Scala Native three times (#1112)
+nir lastrefusals/Locked evaluates the receivers of synchronized once, Scala Native three times (#1112)
+nir locallazy/Locks$ evaluates the receivers of synchronized once, Scala Native three times (#1112)
+nir stopped/Locked$ evaluates the receivers of synchronized once, Scala Native three times (#1112)
