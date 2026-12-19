@@ -11,7 +11,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The programs of `tests/jvm` that also run through the VM, those Scala Native fails to compile,
 /// link or run as we do among them, each its name and main class.
-const JVM_PROGRAMS: [(&str, &str); 32] = [
+const JVM_PROGRAMS: [(&str, &str); 34] = [
+    ("boxedoperands", "boxedoperands"),
+    ("syncvalue", "syncvalue"),
     ("inlinearggivens", "Inlinearggivens"),
     ("staticassign", "Staticassign"),
     ("staticforwarders", "Staticforwarders"),
@@ -79,8 +81,10 @@ fn discovered_programs(dir: &Path) -> (Vec<String>, Vec<String>) {
     for line in lines.lines().filter(|l| !l.starts_with('#')) {
         let [check, program, _reason] =
             line.splitn(3, ' ').collect::<Vec<_>>().try_into().expect("a check, a program and a reason");
-        assert!(programs.iter().any(|p| p == program), "not-lowered.txt: no program {program}");
+        let (name, class) = program.split_once('/').map_or((program, None), |(p, c)| (p, Some(c)));
+        assert!(programs.iter().any(|p| p == name), "not-lowered.txt: no program {name}");
         assert!(["run", "nir"].contains(&check), "not-lowered.txt: no check {check}");
+        assert!(check == "nir" || class.is_none(), "not-lowered.txt: {program} runs or not as a whole");
         if check == "run" {
             programs.retain(|p| p != program);
             denied.push(program.to_string());
@@ -113,6 +117,12 @@ fn extern_runtime_overloads_convert_their_arguments_as_their_bodies_or_are_refus
         "extern-overloads-cache",
         &[("externoverloads", "externoverloads"), ("externrefused", "externrefused")],
     );
+}
+
+#[test]
+fn synchronized_evaluates_its_receiver_once() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    prints_the_checks(&root.join("tests/aot"), "synconce-cache", &[("synconce", "synconce")]);
 }
 
 #[test]

@@ -36,12 +36,12 @@ pub fn is_synchronized(l: &Lower, fun: TNodeId) -> bool {
         Tree::TypeApply { fun: sel, .. } if l.tpd.sym(sel) == Some(l.defs.synchronized))
 }
 
-/// The erased type argument of `synchronized` application `fun`, `BoxedUnit` for `Unit`; `None`
-/// for another function.
+/// The erased type argument of `synchronized` application `fun`, a value class as itself and
+/// `BoxedUnit` for `Unit`; `None` for another function.
 pub fn synchronized_type(l: &mut Lower, fun: TNodeId) -> Option<Erased> {
     let Tree::TypeApply { args, .. } = *l.tpd.tree(fun) else { return None };
     let &[targ] = l.tpd.items(args) else { return None };
-    is_synchronized(l, fun).then(|| l.u.erase(l.tpd.tpe(targ)).boxing_unit())
+    is_synchronized(l, fun).then(|| l.u.erase_boxed(l.tpd.tpe(targ)).boxing_unit())
 }
 
 /// Makes identifier `sel` of `synchronized` its selection on the qualifier it leaves implicit.

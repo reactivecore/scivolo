@@ -42,7 +42,9 @@ fn programs_lower_as_scala_native_compiles_them() {
     in_parallel(&programs, |program| {
         let left_out = denied.contains(&program.as_str());
         let checked = !unchecked.contains(&program.as_str());
-        match lowers_as_scala_native(&jars, &dir.join(program), program, checked) {
+        let differing: Vec<&str> =
+            denied.iter().filter_map(|d| d.strip_prefix(program.as_str())?.strip_prefix('/')).collect();
+        match lowers_as_scala_native(&jars, &dir.join(program), program, (checked, &differing)) {
             Err(e) if !left_out => failures.lock().unwrap().push(format!("{program}: {e}")),
             Ok(()) if left_out => {
                 let passes = format!("{program}: passes, but not-lowered.txt leaves it out of `nir`");
@@ -87,7 +89,7 @@ fn programs_against_a_library_jar_lower_as_scala_native_compiles_them() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join(program);
         let jars = [&jars[..], &[dir.join("lib/lib.jar")]].concat();
         let checked = !UNCHECKED_LIBRARY_PROGRAMS.contains(&program);
-        if let Err(e) = lowers_as_scala_native(&jars, &dir, program, checked) {
+        if let Err(e) = lowers_as_scala_native(&jars, &dir, program, (checked, &[])) {
             failures.push(format!("{program}: {e}"));
         }
         if !checked && passes_tree_check(&jars, &dir, program) {
@@ -124,8 +126,14 @@ fn passes_tree_check(jars: &[PathBuf], dir: &Path, program: &str) -> bool {
 }
 
 /// Checks that `program`.scala in `dir`, seeing the TASTy of `jars`, lowers into the NIR files
-/// beside it, its trees checked if `checked`; returns what differs otherwise.
-fn lowers_as_scala_native(jars: &[PathBuf], dir: &Path, program: &str, checked: bool) -> Result<(), String> {
+/// beside it, its trees checked if `checked`, but for the classes `differing`, whose NIR must differ;
+/// returns what is wrong otherwise.
+fn lowers_as_scala_native(
+    jars: &[PathBuf],
+    dir: &Path,
+    program: &str,
+    (checked, differing): (bool, &[&str]),
+) -> Result<(), String> {
     let files = lowered(jars, dir, program, checked)?;
     let mut ours: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
     ours.sort_unstable();
@@ -134,10 +142,15 @@ fn lowers_as_scala_native(jars: &[PathBuf], dir: &Path, program: &str, checked: 
     if ours != theirs {
         return Err(format!("files {ours:?}, Scala Native's {theirs:?}"));
     }
+    if let Some(class) = differing.iter().find(|c| !ours.contains(c)) {
+        return Err(format!("no class {class}, but not-lowered.txt leaves it out"));
+    }
     for f in &files {
         let reference = std::fs::read(dir.join(format!("{}.nir", f.name.replace('.', "/")))).unwrap();
-        if let Some(d) = difference(&f.bytes, &reference, &[]) {
-            return Err(format!("{}\n{d}", f.name));
+        match (difference(&f.bytes, &reference, &[]), differing.contains(&f.name.as_str())) {
+            (Some(d), false) => return Err(format!("{}\n{d}", f.name)),
+            (None, true) => return Err(format!("{}: the same, but not-lowered.txt leaves it out", f.name)),
+            _ => {}
         }
     }
     Ok(())

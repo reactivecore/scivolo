@@ -1,6 +1,6 @@
 scala-2.13+/java/util/ScalaHashMap.scala	ok		2	0	0	0	0
 scala-3/java/lang/DefaultVirtualThreadScheduler.scala	ok		11	0	0	0	0
-scala-3/java/lang/VirtualThread.scala	ok		23	0	0	0	0
+scala-3/java/lang/VirtualThread.scala	ok		22	1	0	0	0
 scala/java/io/BufferedInputStream.scala	ok		1	0	0	0	0
 scala/java/io/BufferedOutputStream.scala	ok		1	0	0	0	0
 scala/java/io/BufferedReader.scala	ok		2	0	0	0	0
@@ -25,7 +25,7 @@ scala/java/io/FileWriter.scala	ok		1	0	0	0	0
 scala/java/io/FilenameFilter.scala	ok		3	0	0	0	0
 scala/java/io/FilterInputStream.scala	ok		1	0	0	0	0
 scala/java/io/FilterOutputStream.scala	ok		1	0	0	0	0
-scala/java/io/FilterReader.scala	ok		1	0	0	0	0
+scala/java/io/FilterReader.scala	ok		0	1	0	0	0
 scala/java/io/Flushable.scala	ok		1	0	0	0	0
 scala/java/io/InputStream.scala	ok		4	0	0	0	0
 scala/java/io/InputStreamReader.scala	ok		2	0	0	0	0
@@ -33,13 +33,13 @@ scala/java/io/LineNumberReader.scala	ok		1	0	0	0	0
 scala/java/io/OutputStream.scala	ok		3	0	0	0	0
 scala/java/io/OutputStreamWriter.scala	ok		1	0	0	0	0
 scala/java/io/PipedInputStream.scala	ok		2	0	0	0	0
-scala/java/io/PipedOutputStream.scala	ok		1	0	0	0	0
-scala/java/io/PipedReader.scala	ok		2	0	0	0	0
-scala/java/io/PipedWriter.scala	ok		1	0	0	0	0
+scala/java/io/PipedOutputStream.scala	ok		0	1	0	0	0
+scala/java/io/PipedReader.scala	ok		1	1	0	0	0
+scala/java/io/PipedWriter.scala	ok		0	1	0	0	0
 scala/java/io/PrintStream.scala	ok		9	0	0	0	0
 scala/java/io/PrintWriter.scala	ok		8	0	0	0	0
 scala/java/io/PushbackInputStream.scala	ok		1	0	0	0	0
-scala/java/io/PushbackReader.scala	ok		1	0	0	0	0
+scala/java/io/PushbackReader.scala	ok		0	1	0	0	0
 scala/java/io/RandomAccessFile.scala	ok		6	0	0	0	0
 scala/java/io/Reader.scala	ok		4	0	0	0	0
 scala/java/io/Serializable.scala	ok		1	0	0	0	0
@@ -55,7 +55,7 @@ scala/java/lang/Byte.scala	ok		4	0	0	0	0
 scala/java/lang/CharSequence.scala	ok		5	0	0	0	0
 scala/java/lang/Character.scala	ok		14	0	0	0	0
 scala/java/lang/ClassLoader.scala	ok		3	0	0	0	0
-scala/java/lang/ClassValue.scala	ok		4	0	0	0	0
+scala/java/lang/ClassValue.scala	ok		3	1	0	0	0
 scala/java/lang/Cloneable.scala	ok		1	0	0	0	0
 scala/java/lang/Comparable.scala	ok		1	0	0	0	0
 scala/java/lang/Double.scala	ok		3	0	0	0	0
@@ -74,7 +74,7 @@ scala/java/lang/ProcessBuilder.scala	ok		19	0	0	0	0
 scala/java/lang/ProcessHandle.scala	ok		3	0	0	0	0
 scala/java/lang/Readable.scala	ok		1	0	0	0	0
 scala/java/lang/Runnable.scala	ok		1	0	0	0	0
-scala/java/lang/Runtime.scala	ok		15	0	0	0	0
+scala/java/lang/Runtime.scala	ok		14	1	0	0	0
 scala/java/lang/RuntimeLinuxOsSpecific.scala	ok		2	0	0	0	0
 scala/java/lang/Short.scala	ok		4	0	0	0	0
 scala/java/lang/StackTraceElement.scala	ok		1	0	0	0	0
@@ -83,7 +83,7 @@ scala/java/lang/StringBuffer.scala	ok		1	0	0	0	0
 scala/java/lang/StringBuilder.scala	ok		1	0	0	0	0
 scala/java/lang/StringSpecialCasing.scala	ok		2	0	0	0	0
 scala/java/lang/System.scala	ok		39	1	0	0	0
-scala/java/lang/Thread.scala	ok		24	0	0	0	0
+scala/java/lang/Thread.scala	ok		23	1	0	0	0
 scala/java/lang/ThreadBuilders.scala	ok		11	0	0	0	0
 scala/java/lang/ThreadGroup.scala	ok		11	0	0	0	0
 scala/java/lang/ThreadLocal.scala	ok		7	0	0	0	0
@@ -129,7 +129,7 @@ scala/java/lang/process/WindowsProcessFactory.scala	ok		9	0	0	0	0
 scala/java/lang/process/WindowsProcessHandle.scala	ok		6	0	0	0	0
 scala/java/lang/ref/Cleaner.scala	ok		8	0	0	0	0
 scala/java/lang/ref/PhantomReference.scala	ok		1	0	0	0	0
-scala/java/lang/ref/Reference.scala	ok		2	0	0	0	0
+scala/java/lang/ref/Reference.scala	ok		1	1	0	0	0
 scala/java/lang/ref/ReferenceQueue.scala	ok		2	0	0	0	0
 scala/java/lang/ref/ReferenceRegistry.scala	ok		5	0	0	0	0
 scala/java/lang/ref/SoftReference.scala	ok		1	0	0	0	0
@@ -389,7 +389,7 @@ scala/java/util/Throwables.scala	ok		23	0	0	0	0
 scala/java/util/TreeMap.scala	ok		8	0	0	0	0
 scala/java/util/TreeSet.scala	ok		5	0	0	0	0
 scala/java/util/UUID.scala	ok		2	0	0	0	0
-scala/java/util/Vector.scala	ok		7	0	0	0	0
+scala/java/util/Vector.scala	ok		6	1	0	0	0
 scala/java/util/WeakHashMap.scala	ok		14	0	0	0	0
 scala/java/util/WindowsHelperMethods.scala	ok		3	0	0	0	0
 scala/java/util/concurrent/AbstractExecutorService.scala	ok		2	0	0	0	0
@@ -402,14 +402,14 @@ scala/java/util/concurrent/CompletableFuture.scala	ok		39	0	0	0	0
 scala/java/util/concurrent/CompletionException.scala	ok		1	0	0	0	0
 scala/java/util/concurrent/CompletionService.scala	ok		1	0	0	0	0
 scala/java/util/concurrent/CompletionStage.scala	ok		10	0	0	0	0
-scala/java/util/concurrent/ConcurrentHashMap.scala	ok		66	0	0	0	0
+scala/java/util/concurrent/ConcurrentHashMap.scala	ok		65	1	0	0	0
 scala/java/util/concurrent/ConcurrentLinkedDeque.scala	ok		10	0	0	0	0
 scala/java/util/concurrent/ConcurrentLinkedQueue.scala	ok		11	0	0	0	0
 scala/java/util/concurrent/ConcurrentMap.scala	ok		4	0	0	0	0
 scala/java/util/concurrent/ConcurrentNavigableMap.scala	ok		1	0	0	0	0
 scala/java/util/concurrent/ConcurrentSkipListMap.scala	ok		22	0	0	0	0
 scala/java/util/concurrent/ConcurrentSkipListSet.scala	ok		1	0	0	0	0
-scala/java/util/concurrent/CopyOnWriteArrayList.scala	ok		9	0	0	0	0
+scala/java/util/concurrent/CopyOnWriteArrayList.scala	ok		7	2	0	0	0
 scala/java/util/concurrent/CopyOnWriteArraySet.scala	ok		2	0	0	0	0
 scala/java/util/concurrent/CountDownLatch.scala	ok		3	0	0	0	0
 scala/java/util/concurrent/CountedCompleter.scala	ok		1	0	0	0	0
@@ -420,7 +420,7 @@ scala/java/util/concurrent/Exchanger.scala	ok		4	0	0	0	0
 scala/java/util/concurrent/Executor.scala	ok		1	0	0	0	0
 scala/java/util/concurrent/ExecutorCompletionService.scala	ok		3	0	0	0	0
 scala/java/util/concurrent/ExecutorService.scala	ok		1	0	0	0	0
-scala/java/util/concurrent/Executors.scala	ok		16	0	0	0	0
+scala/java/util/concurrent/Executors.scala	ok		15	1	0	0	0
 scala/java/util/concurrent/Flow.scala	ok		6	0	0	0	0
 scala/java/util/concurrent/ForkJoinPool.scala	ok		38	0	0	0	0
 scala/java/util/concurrent/ForkJoinTask.scala	ok		10	0	0	0	0
@@ -570,7 +570,7 @@ scala/java/util/zip/ZipByteConversions.scala	ok		2	0	0	0	0
 scala/java/util/zip/ZipConstants.scala	ok		1	0	0	0	0
 scala/java/util/zip/ZipEntry.scala	ok		3	0	0	0	0
 scala/java/util/zip/ZipException.scala	ok		1	0	0	0	0
-scala/java/util/zip/ZipFile.scala	ok		5	0	0	0	0
+scala/java/util/zip/ZipFile.scala	ok		4	1	0	0	0
 scala/java/util/zip/ZipInputStream.scala	ok		2	0	0	0	0
 scala/java/util/zip/ZipOutputStream.scala	ok		2	0	0	0	0
 scala/niocharset/ISO_8859_1.scala	ok		2	0	0	0	0
@@ -604,7 +604,7 @@ scala/scala/scalanative/nio/fs/windows/WindowsPathParser.scala	ok		16	0	0	0	0
 scala/scala/scalanative/nio/fs/windows/WindowsUserPrincipal.scala	ok		4	1	0	0	0
 scala/scala/scalanative/nio/fs/windows/WindowsUserPrincipalLookupService.scala	ok		4	0	0	0	0
 scala/scala/scalanative/runtime/AtomicFieldUpdater.scala	ok		2	0	0	0	0
-scala/scala/scalanative/runtime/DeleteOnExit.scala	ok		5	0	0	0	0
+scala/scala/scalanative/runtime/DeleteOnExit.scala	ok		4	1	0	0	0
 scala/scala/scalanative/runtime/VarHandle.scala	ok		21	0	0	0	0
 scala/scala/scalanative/runtime/VarHandleAdaptation.scala	ok		1	0	0	0	0
 scala/scala/scalanative/runtime/VarHandleConversions.scala	ok		5	0	0	0	0
