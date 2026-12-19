@@ -142,6 +142,9 @@ fn lowers_as_scala_native(
     if ours != theirs {
         return Err(format!("files {ours:?}, Scala Native's {theirs:?}"));
     }
+    if let Some(class) = differing.iter().find(|c| !ours.contains(c)) {
+        return Err(format!("no class {class}, but not-lowered.txt leaves it out"));
+    }
     for f in &files {
         let reference = std::fs::read(dir.join(format!("{}.nir", f.name.replace('.', "/")))).unwrap();
         match (difference(&f.bytes, &reference, &[]), differing.contains(&f.name.as_str())) {
