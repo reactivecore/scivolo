@@ -3,9 +3,11 @@
 //! Which methods are inlined where, as Scala Native's `Inline.shallInline` decides it.
 
 use super::closed_world::ClosedWorld;
+use super::for_each_local;
 use crate::codegen;
 use crate::mode::Mode;
 use nir::{Attr, Body, Defn, DefnKind, Inst, Op, Pool, Type};
+use rustc_hash::FxHashSet;
 use std::rc::Rc;
 use vm::World;
 
@@ -105,13 +107,28 @@ pub fn candidate(world: &mut World, closed: &ClosedWorld, defn: &Defn, body: Rc<
     let has = |f: fn(&Attr) -> bool| defn.attrs.iter().any(f);
     let constructor = world.pool.member_sig(defn.name).is_some_and(|s| s.starts_with('R'));
     Some(Candidate {
-        size: body.insts.iter().filter(|i| !matches!(i, Inst::Label(..))).count(),
+        size: size(&world.pool, &body),
         fence: codegen::publishes(world, &closed.classes, defn.name),
         always: has(|a| matches!(a, Attr::AlwaysInline)),
         hint: has(|a| matches!(a, Attr::InlineHint)),
         constructor,
         body,
     })
+}
+
+/// The instructions of `body` but labels and the lookups whose result nothing reads, which at most
+/// check for null.
+fn size(pool: &Pool, body: &Body) -> usize {
+    let mut read = FxHashSet::default();
+    for inst in &body.insts {
+        inst.for_each_operand(&mut |v| for_each_local(pool, v, &mut |l| _ = read.insert(l)));
+    }
+    let counts = |inst: &&Inst| match inst {
+        Inst::Label(..) => false,
+        Inst::Let { id, op: Op::Method { .. }, .. } => read.contains(&id.0),
+        _ => true,
+    };
+    body.insts.iter().filter(counts).count()
 }
 
 fn is_aggregate(pool: &Pool, ty: nir::TypeId) -> bool {

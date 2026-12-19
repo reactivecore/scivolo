@@ -12,12 +12,13 @@ use rustc_hash::FxHashMap;
 /// A primitive boxed in the body being built.
 #[derive(Clone, Copy)]
 pub struct Boxed {
-    class: GlobalId,
-    value: ValId,
+    pub class: GlobalId,
+    pub value: ValId,
 }
 
 impl Inliner<'_, '_> {
-    fn boxed(&self, v: ValId) -> Option<Boxed> {
+    /// The primitive in `v` if that is a box made here.
+    pub fn boxed(&self, v: ValId) -> Option<Boxed> {
         match self.services.world.pool.val(v) {
             Val::Local(l, _) => self.boxes.get(&l.0).copied(),
             _ => None,
@@ -101,8 +102,11 @@ impl Inliner<'_, '_> {
         }
     }
 
-    /// Drops the boxes, allocations, comparisons and conversions whose result nothing reads.
-    pub fn drop_unread(&mut self) {
+    /// Drops the boxes, allocations, comparisons and conversions whose result nothing reads, and such
+    /// lookups of methods, which check that the receiver is not null, where method `g`, whose body is
+    /// being built, needs no check (`safe_lookups`).
+    pub fn drop_unread(&mut self, g: Option<GlobalId>) {
+        let safe = self.safe_lookups(g);
         let pool = &self.services.world.pool;
         let mut reads: FxHashMap<u64, u32> = FxHashMap::default();
         for inst in &self.insts {
@@ -112,11 +116,11 @@ impl Inliner<'_, '_> {
         }
 
         let mut kept = vec![true; self.insts.len()];
-        for (inst, kept) in self.insts.iter().zip(&mut kept).rev() {
+        for ((inst, kept), safe) in self.insts.iter().zip(&mut kept).zip(safe).rev() {
             let Inst::Let { id, op, .. } = inst else { continue };
             let pure = match op {
                 Op::Call { .. } => self.boxes.contains_key(&id.0),
-                Op::Method { obj, .. } => self.boxed(*obj).is_some(),
+                Op::Method { .. } => safe,
                 op => matches!(op, Op::Classalloc { .. } | Op::Is { .. } | Op::Comp { .. } | Op::Conv { .. }),
             };
             if pure && reads.get(&id.0).is_none_or(|&n| n == 0) {

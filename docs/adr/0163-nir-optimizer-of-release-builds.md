@@ -35,7 +35,8 @@ known.
   its class, is settled: after that store, a load is the value stored. An object that does not leave the
   method is not created, its fields are variables. What this makes known is inlined in further rounds.
 - **Null receivers still throw:** a lookup whose method is known keeps the null check, also where Scala
-  Native leaves it out (`docs/upstream-bugs.md` 94).
+  Native leaves it out (`docs/upstream-bugs.md` 94), unless the receiver is known not to be null: an object
+  or box made here, `this`, or one checked before in the block.
 - **Stack traces:** the frame of an inlined method is missing, as in Scala Native's release builds; its
   instructions have the line of the call. Constructors of throwables are not inlined, as a trace
   starts after them.

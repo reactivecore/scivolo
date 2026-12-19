@@ -4,6 +4,7 @@
 mod boxing;
 mod calls;
 mod frame;
+mod known;
 
 use super::{Optimizer, Services};
 use boxing::Boxed;
@@ -28,7 +29,8 @@ pub fn inline(optimizer: &mut Optimizer, services: &mut Services, body: Body, ag
         again,
     };
     inliner.method(&body, &mut Frame::new(Next::None), None);
-    inliner.drop_unread();
+    let method = inliner.optimizer.active.last().copied();
+    inliner.drop_unread(method);
     let Inliner { insts, positions, .. } = inliner;
     Body { insts, positions, local_names: Vec::new(), ..body }.reachable()
 }
@@ -132,6 +134,9 @@ impl Inliner<'_, '_> {
         let unwind = frame.handler(&mut self.services.world.pool, &mut self.fresh, unwind);
         if let Some(open) = self.boxing(id, &op, &unwind, frame, pos) {
             return open;
+        }
+        if self.read_box(id, &op, frame) {
+            return true;
         }
         match op {
             Op::Call { ty, ptr, args } => return self.call(Call { id, ty, ptr, args, unwind }, frame, pos),

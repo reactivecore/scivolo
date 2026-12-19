@@ -53,7 +53,7 @@ mod yields;
 
 pub use decls::Decls;
 pub use flow::Graph;
-pub use functions::has_own_translation;
+pub use functions::{has_own_translation, is_this};
 pub use linktime::Linktime;
 pub use memory_order::publishes;
 pub use rtti_layout::{CLASS, RttiLayout};

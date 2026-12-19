@@ -322,6 +322,7 @@ fn optimized_programs_keep_their_meaning() {
     check_in_every_mode("nulls");
     check_in_every_mode("early");
     check_in_every_mode("objects");
+    check_in_every_mode("known");
 }
 
 #[test]

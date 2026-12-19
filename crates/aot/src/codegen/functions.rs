@@ -12,7 +12,7 @@ use cranelift_codegen::control::ControlPlane;
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
 use cranelift_module::{FuncId, Module, ModuleReloc};
 use cranelift_object::ObjectModule;
-use nir::{DefnKind, GlobalId};
+use nir::{DefnKind, GlobalId, TypeId};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
@@ -38,6 +38,12 @@ pub fn has_own_translation(world: &mut World, g: GlobalId) -> bool {
         || stops::unsupported_feature(&world.pool, g).is_some()
         || overflow::is_accessor(&world.pool, g)
         || linktime::is_linktime(world, g)
+}
+
+/// Determines whether the first parameter of method `g`, of type `first`, is its `this`.
+pub fn is_this(world: &World, g: GlobalId, first: TypeId) -> bool {
+    let own = matches!(world.pool.ty(first), nir::Type::Ref { name, .. } if *name == world.owner(g));
+    own && !world.pool.member_sig(g).is_none_or(nir::demangle::is_static)
 }
 
 /// Translates function `g` to Cranelift IR, its body as `optimizer` rewrites it; an extern one,
@@ -66,12 +72,9 @@ pub fn translate(
         id = thread_state::behind_c_entry(module, decls, id, scope)?;
     }
     let pool = &reach.world.pool;
-    let owner = reach.world.owner(g);
     let (ret, this) = match pool.ty(*ty) {
         nir::Type::Function(params, ret) => {
-            let own = |&p| matches!(pool.ty(p), nir::Type::Ref { name, .. } if *name == owner);
-            let is_static = || pool.member_sig(g).is_none_or(nir::demangle::is_static);
-            (Some(*ret), params.first().is_some_and(own) && !is_static())
+            (Some(*ret), params.first().is_some_and(|&p| is_this(reach.world, g, p)))
         }
         _ => (None, false),
     };
