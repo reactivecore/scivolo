@@ -199,7 +199,7 @@ src/scala/collection/IndexedSeq.scala	ok		5	0	0	0	0
 src/scala/collection/IndexedSeqView.scala	ok		17	0	0	0	0
 src/scala/collection/Iterable.scala	ok		41	0	0	0	0
 src/scala/collection/IterableOnce.scala	ok		34	0	0	0	0
-src/scala/collection/Iterator.scala	ok		42	0	0	0	0
+src/scala/collection/Iterator.scala	ok		41	1	0	0	0
 src/scala/collection/JavaConverters.scala	ok		27	0	0	0	0
 src/scala/collection/LazyZipOps.scala	ok		33	0	0	0	0
 src/scala/collection/LinearSeq.scala	ok		13	0	0	0	0

@@ -45,7 +45,7 @@ scala/scala/scalanative/runtime/GC.scala	ok		4	0	0	0	0
 scala/scala/scalanative/runtime/Intrinsics.scala	ok		3	0	0	0	0
 scala/scala/scalanative/runtime/LLVMIntrinsics.scala	ok		4	0	0	0	0
 scala/scala/scalanative/runtime/MemoryLayout.scala	ok		6	0	0	0	0
-scala/scala/scalanative/runtime/NativeThread.scala	ok		25	0	0	0	0
+scala/scala/scalanative/runtime/NativeThread.scala	ok		24	1	0	0	0
 scala/scala/scalanative/runtime/NativeVarHandle.scala	ok		6	0	0	0	0
 scala/scala/scalanative/runtime/Object.scala	ok		1	0	0	0	0
 scala/scala/scalanative/runtime/OutOfMemory.scala	ok		2	0	0	0	0
