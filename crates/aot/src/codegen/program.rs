@@ -24,6 +24,10 @@ pub enum Pass<'a> {
     Compile(Option<&'a mut Optimizer>),
 }
 
+/// The elements of the array classes, whose instances the runtime also makes from raw memory.
+const ARRAYS: [&str; 10] =
+    ["Boolean", "Char", "Byte", "Short", "Int", "Long", "Float", "Double", "Object", "Blob"];
+
 /// A program whose functions are all translated.
 pub struct Program<'w> {
     pub module: ObjectModule,
@@ -99,7 +103,8 @@ impl<'w> Program<'w> {
         decls.polls = multithreading;
         decls.concurrent = multithreading;
         decls.continuations = multithreading;
-        for class in [CLASS, "java.lang.String", "scala.scalanative.runtime.CharArray"] {
+        let arrays = ARRAYS.map(|element| format!("scala.scalanative.runtime.{element}Array"));
+        for class in [CLASS, "java.lang.String"].into_iter().chain(arrays.iter().map(String::as_str)) {
             let cls = reach.link_top(class)?;
             reach.allocate(cls);
         }
