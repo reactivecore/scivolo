@@ -2771,10 +2771,12 @@ the release binaries, run from the repository root:
     - **Checked**: 2026-12-18, reproduces.
     - **scivolo**: no — the executable prints the expected lines.
 
-97. **A `lazy val` in a super constructor argument of a named class makes a class the JVM refuses**
+97. **A `lazy val` in a super constructor argument of a nested class makes a class the JVM refuses**
     (`HoistSuperArgs`): `needsHoist` looks for methods and classes, not for lazy values, which
     `LazyVals` turns into methods only later. `LambdaLift` then makes the `$lzyINIT` method an
-    instance method of the class, called on `this` before the super constructor.
+    instance method of the class, called on `this` before the super constructor. A top-level
+    class works; a top-level `object` is refused with "super constructor cannot be passed a self
+    reference".
     - **Reproduce**: `scala-cli run -S 3.9.0 bug.scala`.
 
       ```scala
