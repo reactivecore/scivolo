@@ -6,15 +6,17 @@ mod boxing;
 mod calls;
 mod frame;
 mod known;
+mod slots;
 
 use super::{Optimizer, Services};
-use blocks::Ahead;
 pub use blocks::stands_for;
+use blocks::{Ahead, taken};
 use boxing::Boxed;
 use calls::{Call, Return};
 use frame::{Frame, Fresh, fits};
-use nir::{Body, GlobalId, Inst, Local, MemoryOrder, Next, Op, Param, Pool, PosId, StrId, Val, ValId};
+use nir::{Body, GlobalId, Inst, Local, MemoryOrder, Next, Op, PosId, StrId, Val, ValId};
 use rustc_hash::{FxHashMap, FxHashSet};
+pub use slots::can_move;
 
 /// Optimizes `body` of method `g`, whose link-time conditions are decided, `again` if it was before.
 pub fn inline(
@@ -31,6 +33,8 @@ pub fn inline(
         positions: Vec::with_capacity(body.insts.len()),
         methods: FxHashMap::default(),
         allocated: FxHashSet::default(),
+        addresses: FxHashSet::default(),
+        slots: Vec::new(),
         boxes: FxHashMap::default(),
         arrivals: FxHashMap::default(),
         inlined: Vec::new(),
@@ -39,7 +43,11 @@ pub fn inline(
     };
     inliner.method(&body, &mut Frame::new(Next::None), None);
     inliner.drop_unread(g);
-    let Inliner { insts, positions, .. } = inliner;
+    let Inliner { mut insts, mut positions, slots, .. } = inliner;
+    for (inst, pos) in slots {
+        insts.insert(1, inst);
+        positions.insert(1, pos);
+    }
     Body { insts, positions, local_names: Vec::new(), ..body }.reachable()
 }
 
@@ -53,6 +61,10 @@ struct Inliner<'a, 's> {
     methods: FxHashMap<u64, (ValId, StrId)>,
     /// The locals that hold an object allocated here.
     allocated: FxHashSet<u64>,
+    /// The locals that hold the address of a field or a stack slot.
+    addresses: FxHashSet<u64>,
+    /// The `stackalloc`s of inlined methods, which belong at the start of the body.
+    slots: Vec<(Inst, PosId)>,
     /// The primitive in each local that holds a box made here.
     boxes: FxHashMap<u64, Boxed>,
     /// The instructions that lead to each label not started yet.
@@ -115,24 +127,6 @@ impl Inliner<'_, '_> {
         None
     }
 
-    /// Emits the label `l` of the method in `frame` with `params`, to which instructions lead that are
-    /// not emitted yet if `again`; returns whether anything leads there.
-    fn label(&mut self, (l, params): (Local, &[Param]), again: bool, frame: &mut Frame, pos: PosId) -> bool {
-        let label = frame.label(&mut self.fresh, l);
-        let new = frame.params(&mut self.fresh, params);
-        if again {
-            self.emit(Inst::Label(label, new), pos);
-            return true;
-        }
-        let Some(passed) = self.start(label, &new, pos) else { return false };
-        for (p, v) in params.iter().zip(passed) {
-            if let Some(v) = v {
-                frame.bind(p.id, v);
-            }
-        }
-        true
-    }
-
     /// Emits the return at index `n` of an inlined method with result `v`; gives `v` if the
     /// instructions after the call follow.
     fn ret(&mut self, n: usize, v: ValId, ret: &Return, pos: PosId) -> Option<ValId> {
@@ -160,7 +154,7 @@ impl Inliner<'_, '_> {
         if let Some(open) = self.boxing(id, &op, &unwind, frame, pos) {
             return open;
         }
-        if self.read_box(id, &op, frame) {
+        if self.evaluate(id, &op, frame) {
             return true;
         }
         match op {
@@ -172,6 +166,11 @@ impl Inliner<'_, '_> {
                 frame.bind(id, obj);
                 return true;
             }
+            Op::Stackalloc { ty, n } if !self.inlined.is_empty() => {
+                let slot = self.slot(ty, n, pos);
+                frame.rename(id, slot);
+                return true;
+            }
             _ => {}
         }
 
@@ -179,25 +178,12 @@ impl Inliner<'_, '_> {
         match &self.insts[self.insts.len() - 1] {
             Inst::Let { op: Op::Method { obj, sig }, .. } => _ = self.methods.insert(new.0, (*obj, *sig)),
             Inst::Let { op: Op::Classalloc { .. }, .. } => _ = self.allocated.insert(new.0),
+            Inst::Let { op: Op::Stackalloc { .. } | Op::Field { .. }, .. } => {
+                _ = self.addresses.insert(new.0)
+            }
             _ => {}
         }
         frame.rename(id, new);
         true
-    }
-}
-
-/// The end of a block, `end`, as a jump if it branches on a constant.
-fn taken(pool: &Pool, end: Inst) -> Inst {
-    match end {
-        Inst::If(c, then, _) if matches!(pool.val(c), Val::True) => Inst::Jump(then),
-        Inst::If(c, _, els) if matches!(pool.val(c), Val::False) => Inst::Jump(els),
-        Inst::Switch(v, default, cases) if matches!(pool.val(v), Val::Int(_)) => {
-            let case = cases.into_iter().find_map(|case| match case {
-                Next::Case(of, to) if of == v => Some(*to),
-                _ => None,
-            });
-            Inst::Jump(case.unwrap_or(default))
-        }
-        end => end,
     }
 }

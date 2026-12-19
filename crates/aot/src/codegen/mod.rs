@@ -57,6 +57,7 @@ pub use functions::{has_own_translation, is_this};
 pub use linktime::Linktime;
 pub use memory_order::publishes;
 pub use rtti_layout::{CLASS, RttiLayout};
+pub use stackalloc::slots as stack_slots;
 
 /// The module of Scala Native's runtime functions the generated code calls.
 pub const RUNTIME: &str = "scala.scalanative.runtime.package$";

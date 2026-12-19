@@ -3,6 +3,7 @@
 
 use super::super::closed_world::ClosedWorld;
 use super::Inliner;
+use super::frame::Frame;
 use nir::{Body, Inst, Local, Next, Param, Pool, PosId, Type, TypeId, Val, ValId};
 use rustc_hash::FxHashMap;
 
@@ -31,6 +32,30 @@ impl Ahead {
 }
 
 impl Inliner<'_, '_> {
+    /// Emits the label `l` of the method in `frame` with `params`, to which instructions lead that are
+    /// not emitted yet if `again`; returns whether anything leads there.
+    pub fn label(
+        &mut self,
+        (l, params): (Local, &[Param]),
+        again: bool,
+        frame: &mut Frame,
+        pos: PosId,
+    ) -> bool {
+        let label = frame.label(&mut self.fresh, l);
+        let new = frame.params(&mut self.fresh, params);
+        if again {
+            self.emit(Inst::Label(label, new), pos);
+            return true;
+        }
+        let Some(passed) = self.start(label, &new, pos) else { return false };
+        for (p, v) in params.iter().zip(passed) {
+            if let Some(v) = v {
+                frame.bind(p.id, v);
+            }
+        }
+        true
+    }
+
     /// Starts block `label` with `params`, to which only instructions emitted before lead; gives for
     /// each parameter the value that stands for it, which is then none of the block, or `None` if
     /// nothing leads there. The block goes on with the one before it if only that leads there.
@@ -129,5 +154,21 @@ fn for_each_jump(inst: &mut Inst, label: Local, f: &mut impl FnMut(&mut Vec<ValI
         Inst::If(_, then, els) => [then, els].into_iter().for_each(to),
         Inst::Switch(_, default, cases) => std::iter::once(default).chain(cases).for_each(to),
         _ => {}
+    }
+}
+
+/// The end of a block, `end`, as a jump if it branches on a constant.
+pub fn taken(pool: &Pool, end: Inst) -> Inst {
+    match end {
+        Inst::If(c, then, _) if matches!(pool.val(c), Val::True) => Inst::Jump(then),
+        Inst::If(c, _, els) if matches!(pool.val(c), Val::False) => Inst::Jump(els),
+        Inst::Switch(v, default, cases) if matches!(pool.val(v), Val::Int(_)) => {
+            let case = cases.into_iter().find_map(|case| match case {
+                Next::Case(of, to) if of == v => Some(*to),
+                _ => None,
+            });
+            Inst::Jump(case.unwrap_or(default))
+        }
+        end => end,
     }
 }

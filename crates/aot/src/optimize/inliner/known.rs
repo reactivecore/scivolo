@@ -1,19 +1,26 @@
-//! What is known about values of the body being built: a box made here holds its primitive, and some
-//! receivers are not null.
+//! What is known about values of the body being built: a box made here holds its primitive, and which
+//! objects and addresses are not null.
 
 use super::Inliner;
 use super::frame::{Frame, fits};
 use crate::codegen;
-use nir::{Comp, GlobalId, Inst, Local, Op, Type, Val, ValId};
+use nir::{Comp, Conv, GlobalId, Inst, Local, Op, Type, Val, ValId};
 use rustc_hash::FxHashSet;
 
 impl Inliner<'_, '_> {
-    /// Lets local `id` stand for the result of `op` if that loads the primitive of a box made here
-    /// or compares such a box, which is never null, with null; returns whether it does.
-    pub fn read_box(&mut self, id: Local, op: &Op, frame: &mut Frame) -> bool {
+    /// Lets local `id` stand for the result of `op` if that loads the primitive of a box made here,
+    /// compares a value that is or is never null with null, or is a null pointer; returns whether it
+    /// does.
+    pub fn evaluate(&mut self, id: Local, op: &Op, frame: &mut Frame) -> bool {
         let result = match *op {
             Op::Comp { comp: comp @ (Comp::Ieq | Comp::Ine), l, r, .. } => {
-                self.null_test(l, r).then_some(if matches!(comp, Comp::Ine) { Val::True } else { Val::False })
+                let equal = self.null_test(l, r);
+                equal.map(|equal| if equal == matches!(comp, Comp::Ieq) { Val::True } else { Val::False })
+            }
+            Op::Conv { conv: Conv::Bitcast, ty, value } => {
+                let pool = &self.services.world.pool;
+                (matches!(pool.val(value), Val::Null) && matches!(pool.ty(ty), Type::Ptr))
+                    .then_some(Val::Null)
             }
             Op::Fieldload { ty, obj, name } => {
                 let Some(boxed) = self.boxed(obj) else { return false };
@@ -38,10 +45,21 @@ impl Inliner<'_, '_> {
         matches!(fields, Some(&[(field, ..)]) if field == name)
     }
 
-    /// Whether one of `l` and `r` is a box made here and the other is null.
-    fn null_test(&self, l: ValId, r: ValId) -> bool {
+    /// Whether `l` and `r`, one of which is null, are equal, if that is known.
+    fn null_test(&self, l: ValId, r: ValId) -> Option<bool> {
         let null = |v: ValId| matches!(self.services.world.pool.val(v), Val::Null);
-        (self.boxed(l).is_some() && null(r)) || (null(l) && self.boxed(r).is_some())
+        match (null(l), null(r)) {
+            (true, true) => Some(true),
+            (false, true) => self.is_made(l).then_some(false),
+            (true, false) => self.is_made(r).then_some(false),
+            (false, false) => None,
+        }
+    }
+
+    /// Whether `v` is an object, box or address made here, so not null.
+    fn is_made(&self, v: ValId) -> bool {
+        let made = |l: &Local| self.allocated.contains(&l.0) || self.addresses.contains(&l.0);
+        self.boxed(v).is_some() || matches!(self.services.world.pool.val(v), Val::Local(l, _) if made(l))
     }
 
     /// Finds the lookups of methods, by the index of their instruction, whose receiver is not null:
@@ -77,9 +95,9 @@ impl Inliner<'_, '_> {
     /// Whether local `v` is an object by its type, or as it was made here.
     fn is_object(&self, v: ValId) -> bool {
         let pool = &self.services.world.pool;
-        let Val::Local(l, ty) = *pool.val(v) else { return false };
+        let Val::Local(_, ty) = *pool.val(v) else { return false };
         let by_type =
             matches!(pool.ty(ty), Type::Ref { nullable: false, .. } | Type::Array { nullable: false, .. });
-        by_type || self.allocated.contains(&l.0) || self.boxed(v).is_some()
+        by_type || self.is_made(v)
     }
 }

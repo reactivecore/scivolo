@@ -4,6 +4,7 @@
 
 use super::closed_world::ClosedWorld;
 use super::for_each_local;
+use super::inliner::can_move;
 use crate::codegen;
 use crate::mode::Mode;
 use nir::{Attr, Body, Defn, DefnKind, Inst, Op, Pool, Type};
@@ -97,11 +98,14 @@ pub fn inlinable(world: &mut World, closed: &ClosedWorld, defn: &Defn) -> bool {
 }
 
 /// Makes a candidate of `defn`, which is `inlinable` and whose optimized body is `body`; `None` if
-/// the body has frame slots, which a loop around the call would reuse, or returns an aggregate.
+/// the body has frame slots that cannot be the caller's (`can_move`) or returns an aggregate.
 pub fn candidate(world: &mut World, closed: &ClosedWorld, defn: &Defn, body: Rc<Body>) -> Option<Candidate> {
     let DefnKind::Define { ty, .. } = defn.kind else { return None };
     let Type::Function(params, ret) = world.pool.ty(ty) else { return None };
-    if params.iter().chain([ret]).any(|&t| is_aggregate(&world.pool, t)) || !body.insts.iter().all(movable) {
+    if params.iter().chain([ret]).any(|&t| is_aggregate(&world.pool, t))
+        || body.insts.iter().any(|inst| matches!(inst, Inst::LinktimeIf(..)))
+        || !can_move(&world.pool, &body)
+    {
         return None;
     }
     let has = |f: fn(&Attr) -> bool| defn.attrs.iter().any(f);
@@ -133,9 +137,4 @@ fn size(pool: &Pool, body: &Body) -> usize {
 
 fn is_aggregate(pool: &Pool, ty: nir::TypeId) -> bool {
     matches!(pool.ty(ty), Type::StructValue(_) | Type::ArrayValue(..))
-}
-
-/// Whether an instruction keeps its meaning inside another method's frame.
-fn movable(inst: &Inst) -> bool {
-    !matches!(inst, Inst::Let { op: Op::Stackalloc { .. }, .. } | Inst::LinktimeIf(..))
 }
