@@ -11,15 +11,27 @@ use syntax::ast::constant::Constant;
 use typer::tpd::{TNodeId, Tree};
 
 impl Gen<'_, '_> {
-    /// The descriptor of `t`'s erased type, a value class boxed as the result of `synchronized` and
-    /// where erasure typed the branches of conditional or `try` `t` against a reference.
+    /// The descriptor of `t`'s erased type, or of the value class where `t`'s value is boxed.
     pub fn desc_of(&mut self, t: TNodeId) -> String {
         let tpe = self.l.tpd.tpe(t);
-        let synchronized =
-            matches!(*self.l.tpd.tree(t), Tree::Apply { fun, .. } if self.is_synchronized(fun));
-        match synchronized || self.l.has_boxed_type(t) {
+        match self.is_boxed(t) {
             true => descriptor(&self.l.u.erase_boxed(tpe)),
             false => descriptor(&self.l.u.erase(tpe)),
+        }
+    }
+
+    /// Whether the value of `t` is a boxed value class: a new one, the result of `synchronized`,
+    /// where erasure boxed it or typed the branches of a conditional or `try` against a reference,
+    /// and such a value at the end of a block or ascribed.
+    fn is_boxed(&mut self, t: TNodeId) -> bool {
+        match *self.l.tpd.tree(t) {
+            _ if self.l.has_boxed_type(t) => true,
+            Tree::Apply { fun, .. } => {
+                let created = self.l.tpd.sym(fun).is_some_and(|m| self.l.u.is_constructor(m));
+                created || self.is_synchronized(fun)
+            }
+            Tree::Block { expr, .. } | Tree::Typed { expr, .. } => self.is_boxed(expr),
+            _ => false,
         }
     }
 
