@@ -5,6 +5,7 @@ mod dominators;
 mod graph;
 mod learn;
 
+pub use dominators::Dominators;
 pub use graph::Graph;
 
 use crate::classes::ClassId;

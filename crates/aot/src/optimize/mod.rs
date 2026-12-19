@@ -8,6 +8,7 @@ mod facts;
 mod inliner;
 mod interface_slots;
 mod objects;
+mod verify;
 
 pub use facts::Facts;
 
@@ -101,15 +102,19 @@ impl Optimizer {
         }
         let defn = services.world.defn(g).ok()?;
         let body = decided(services, &defn).map(|body| {
+            check(services.world, g, &body, "the link-time conditions");
             self.active.push(g);
             let mut body = inliner::inline(self, services, (g, body), false);
+            check(services.world, g, &body, "inlining");
             let rounds = if is_always_inlined(&defn) { 0 } else { MAX_ROUNDS };
             for _ in 0..rounds {
                 let simplified = objects::simplify(services.world, &self.closed, &self.settled, &mut body);
+                check(services.world, g, &body, "replacing objects");
                 if !simplified || !candidates::may_grow(body.insts.len()) {
                     break;
                 }
                 body = inliner::inline(self, services, (g, body), true);
+                check(services.world, g, &body, "inlining again");
             }
             self.active.pop();
             Rc::new(body)
@@ -166,6 +171,15 @@ fn decided(services: &mut Services, defn: &Defn) -> Option<Body> {
         });
     }
     Some(Body { insts, ..body.clone() }.reachable())
+}
+
+/// Stops a debug build of the compiler if `body` of method `g` is wrong after `step`.
+fn check(world: &World, g: GlobalId, body: &Body, step: &str) {
+    if cfg!(debug_assertions)
+        && let Err(e) = verify::verify(&world.pool, body)
+    {
+        panic!("{} after {step}: {e}", world.name(g));
+    }
 }
 
 /// Calls `f` with each local value `v` reads, those in the fields of an aggregate too.
