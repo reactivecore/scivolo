@@ -84,7 +84,7 @@ impl FnBuilder<'_, '_> {
             "cttz" => ins.ctz(x),
             "ctpop" => ins.popcnt(x),
             "bswap" => ins.bswap(x),
-            "copysign" if args.len() == 2 => {
+            "copysign" if args.len() >= 2 => {
                 let y = self.val(args[1])?;
                 self.b.ins().fcopysign(x, y)
             }
