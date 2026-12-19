@@ -42,7 +42,8 @@ known.
   Native leaves it out (`docs/upstream-bugs.md` 94), unless the receiver is known not to be null: an object
   or box made here, `this`, or one checked before in the block.
 - **Choices without a jump:** a conditional whose sides only compute, without an effect or a failure, the parameters of
-  one later block becomes a choice between their values, up to four operations and two parameters.
+  one later block becomes a choice between their values, up to two parameters and
+  four operations, inner conditionals and jumps between.
 - **Stack traces:** the frame of an inlined method is missing, as in Scala Native's release builds; its
   instructions have the line of the call. Constructors of throwables are not inlined, as a trace
   starts after them.
