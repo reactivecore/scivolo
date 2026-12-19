@@ -98,6 +98,11 @@ pub const PROGRAMS: &[Program] = &[
         "methods beside function fields of their names resolve by size",
     ),
     program(
+        "capturedmatches",
+        "capturedmatches",
+        "a match with a captured variable as its only result has the variable's type (#1120)",
+    ),
+    program(
         "capturedpathresults",
         "capturedpathresults.capturedpathresults",
         "dependent results of a path with wildcard arguments capture them on the path",
