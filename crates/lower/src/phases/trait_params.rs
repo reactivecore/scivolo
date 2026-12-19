@@ -89,6 +89,11 @@ pub fn trait_args(l: &Lower, parents: List) -> Vec<TNodeId> {
     l.tpd.items(parents).iter().filter_map(|&p| trait_call(l, p)).flat_map(|(_, args)| args).collect()
 }
 
+/// Whether `parent` calls a trait's constructor.
+pub fn calls_trait(l: &Lower, parent: TNodeId) -> bool {
+    trait_call(l, parent).is_some()
+}
+
 /// The trait and the arguments of `parent` if it calls a trait's constructor.
 fn trait_call(l: &Lower, parent: TNodeId) -> Option<(SymbolId, Vec<TNodeId>)> {
     let mut fun = parent;
