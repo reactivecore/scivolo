@@ -74,14 +74,15 @@ impl FnBuilder<'_, '_> {
         Ok(())
     }
 
-    /// Whether NIR value `v` may be null: not a constant, a fresh object or of a non-nullable type.
+    /// Whether NIR value `v` may be null: not a constant, `()`, a fresh object or of a non-nullable type.
     pub fn may_be_null(&self, v: ValId) -> bool {
         let pool = &self.reach.world.pool;
         match pool.val(v) {
-            Val::String(_) | Val::ClassOf(_) | Val::Const(_) => false,
+            Val::Unit | Val::String(_) | Val::ClassOf(_) | Val::Const(_) => false,
             Val::Local(l, ty) => {
                 let nullable = match pool.ty(*ty) {
                     Type::Ref { nullable, .. } | Type::Array { nullable, .. } => *nullable,
+                    Type::Unit => false,
                     _ => true,
                 };
                 let known = |flow: &Flow| flow.knows(Fact::NonNull(l.0));

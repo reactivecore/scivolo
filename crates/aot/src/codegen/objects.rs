@@ -12,7 +12,7 @@ const BOXED_UNIT: &str = "scala.scalanative.runtime.BoxedUnit$";
 
 impl FnBuilder<'_, '_> {
     pub fn object_op(&mut self, id: u64, op: &Op) -> R<Option<Value>> {
-        if matches!(op, Op::Classalloc { .. } | Op::Arrayalloc { .. }) {
+        if matches!(op, Op::Module(_) | Op::Classalloc { .. } | Op::Arrayalloc { .. }) {
             self.non_null.insert(id);
         }
         Ok(Some(match op {
@@ -50,9 +50,7 @@ impl FnBuilder<'_, '_> {
                 return Ok(None);
             }
             Op::Method { obj, sig } => self.method(id, *obj, *sig)?,
-            Op::Is { ty, obj } => {
-                self.is_instance(*obj, *ty)?
-            }
+            Op::Is { ty, obj } => self.is_instance(*obj, *ty)?,
             Op::Arrayalloc { zone: Some(_), .. } => {
                 return Err("allocation in a zone is not supported yet".into());
             }

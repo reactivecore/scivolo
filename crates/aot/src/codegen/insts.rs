@@ -13,6 +13,7 @@ impl FnBuilder<'_, '_> {
             Inst::Let { id, op, unwind, .. } => {
                 if let Some(instance) = self.loaded_module(op)? {
                     self.vals.insert(id.0, instance);
+                    self.non_null.insert(id.0);
                     return Ok(false);
                 }
                 self.unwind = unwind.clone();

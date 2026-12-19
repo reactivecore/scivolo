@@ -333,6 +333,11 @@ fn conditionals_choose_values_in_every_mode() {
 }
 
 #[test]
+fn methods_of_a_null_object_throw() {
+    check_in_every_mode("nullobject");
+}
+
+#[test]
 fn interface_calls_and_modules_keep_their_meaning() {
     check_in_every_mode("dispatch");
     let options = ["--mode", "release-full", "--no-multithreading"];

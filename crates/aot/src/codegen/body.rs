@@ -4,6 +4,7 @@ use super::Decls;
 use super::flow::Flow;
 use super::stackalloc;
 use crate::R;
+use crate::optimize::for_each_local;
 use crate::reach::Reach;
 use cranelift_codegen::ir::{Block, SourceLoc, Value, types};
 use cranelift_frontend::{FunctionBuilder, Variable};
@@ -168,9 +169,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
     fn record_reads(&mut self, body: &Body) {
         for inst in &body.insts {
             inst.for_each_operand(&mut |v| {
-                if let nir::Val::Local(l, _) = self.reach.world.pool.val(v) {
-                    *self.reads.entry(l.0).or_default() += 1;
-                }
+                for_each_local(&self.reach.world.pool, v, &mut |l| *self.reads.entry(l).or_default() += 1);
             });
         }
     }

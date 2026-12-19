@@ -9,12 +9,8 @@ use nir::{StrId, ValId};
 
 impl FnBuilder<'_, '_> {
     /// Throws NullPointerException if `obj`, the receiver of a method whose address nobody reads,
-    /// is null and no module.
+    /// is null.
     pub fn receiver_check(&mut self, obj: ValId) -> R<()> {
-        let module = self.class_of_val(obj)?.is_some_and(|c| self.reach.classes.get(c).kind == Kind::Module);
-        if module {
-            return Ok(());
-        }
         let o = self.arg(obj, self.decls.ptr)?;
         self.null_check_of(obj, o)
     }
@@ -35,10 +31,8 @@ impl FnBuilder<'_, '_> {
             if super::linktime::is_linktime(self.reach.world, g) {
                 self.linktime_methods.insert(id, g);
             }
-            if kind != Kind::Module {
-                let o = self.val(obj)?;
-                self.null_check_of(obj, o)?;
-            }
+            let o = self.val(obj)?;
+            self.null_check_of(obj, o)?;
             let f = self.decls.func(self.module, self.reach, g)?;
             self.methods.insert(id, f);
             let fref = self.module.declare_func_in_func(f, self.b.func);
