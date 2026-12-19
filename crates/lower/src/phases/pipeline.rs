@@ -27,12 +27,16 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     super_accessors::transform(l, &classes)?;
     synthetic::add_all(l, root)?;
     l.u.set_view(tasty::SymbolView::Transforms);
+    let mut dropped = false;
     for &td in &classes {
         if matches!(l.backend, crate::Backend::Native | crate::Backend::Js) {
             enumerations::transform(l, td)?;
         }
         package_objects::transform(l, td);
-        first_transform::transform(l, td, &inits);
+        dropped |= first_transform::transform(l, td, &inits);
+    }
+    if dropped {
+        classes = class_defs(l.tpd, root);
     }
     java_enums::transform(l, &classes)?;
     if expand_sams::transform(l, root)? {
