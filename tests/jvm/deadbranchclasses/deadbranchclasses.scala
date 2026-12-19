@@ -27,8 +27,27 @@ object deadbranchclasses {
     s"${s.area} ${t(5)}"
   }
 
+  def constantBlock(a: Int): Int = { val x: 1 = { class C { def m = a }; 1 }; x + a }
+  def blockClass(a: Int): String = { class C { def m = a }; 3 }.getClass.toString
+  def guarded(a: Int): Int = a match {
+    case x if Debug && x > 1 => new S { def area = a + x }.area
+    case y => y
+  }
+  def unreachable(a: Int): Int = a match {
+    case x => x
+    case _ => new S { def area = a }.area
+  }
+  def sameTest(a: Any, b: Int): Int = a match {
+    case i: Int => i
+    case j: Int => new S { def area = b + j }.area
+    case _ => new S { def area = b }.area
+  }
+  def function(a: Int): List[Int] = List(a).map { case x => x; case _ => new S { def area = a }.area }
+
   def main(args: Array[String]): Unit = {
     logged("n"); println(anonymous(1)); println(named(1))
     println(condition(2)); println(either(0)); println(nested(4)); println(kept(3))
+    println(constantBlock(3)); println(blockClass(3)); println(guarded(3)); println(unreachable(3))
+    println(sameTest(4, 1)); println(sameTest("", 1)); println(function(3))
   }
 }

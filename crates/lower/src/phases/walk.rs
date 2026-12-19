@@ -148,6 +148,12 @@ pub fn retain_outside(tpd: &Tpd, classes: &mut Vec<TNodeId>, dropped: Vec<TNodeI
     classes.retain(|td| !inside.contains(td));
 }
 
+/// Keeps the class definitions of `classes` that are still in the tree of unit `root`.
+pub fn retain_in_tree(tpd: &Tpd, root: TNodeId, classes: &mut Vec<TNodeId>) {
+    let present: FxHashSet<TNodeId> = class_defs(tpd, root).into_iter().collect();
+    classes.retain(|td| present.contains(td));
+}
+
 /// Whether `t` is a type tree: a type, applied or singleton type tree, or a reference to a type
 /// such as the path type `a.C`.
 pub fn is_type_tree(l: &Lower, t: TNodeId) -> bool {

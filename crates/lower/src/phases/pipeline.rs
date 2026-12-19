@@ -1,6 +1,6 @@
 //! The order the phases run in over a unit.
 
-use super::walk::{class_defs, retain_outside};
+use super::walk::{class_defs, retain_in_tree, retain_outside};
 use super::*;
 use crate::{Lower, Result};
 use typer::tpd::TNodeId;
@@ -27,17 +27,14 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     super_accessors::transform(l, &classes)?;
     synthetic::add_all(l, root)?;
     l.u.set_view(tasty::SymbolView::Transforms);
-    let mut dropped = false;
     for &td in &classes {
         if matches!(l.backend, crate::Backend::Native | crate::Backend::Js) {
             enumerations::transform(l, td)?;
         }
         package_objects::transform(l, td);
-        dropped |= first_transform::transform(l, td, &inits);
+        first_transform::transform(l, td, &inits);
     }
-    if dropped {
-        classes = class_defs(l.tpd, root);
-    }
+    retain_in_tree(l.tpd, root, &mut classes);
     java_enums::transform(l, &classes)?;
     if expand_sams::transform(l, root)? {
         classes = class_defs(l.tpd, root);
@@ -67,6 +64,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
         super_self_refs::check(l, td)?;
     }
     let in_match_values = patmat::transform(l, root, unit_owner, &moved)?;
+    retain_in_tree(l.tpd, root, &mut classes);
     for &td in &classes {
         interpolators::transform(l, td)?;
     }

@@ -25,9 +25,8 @@ use typer::tpd::{Mark, TNodeId, Tree, Walk};
 const MAX_REFS: u32 = 64;
 
 /// Folds the references to values of constant type and the constant blocks in class definition
-/// `td`, inner trees first; `inits` are the unit's objects with initialization code. Returns whether
-/// it dropped code that a constant condition never runs, with the classes in it.
-pub fn transform(l: &mut Lower, td: TNodeId, inits: &FxHashSet<SymbolId>) -> bool {
+/// `td`, inner trees first; `inits` are the unit's objects with initialization code.
+pub fn transform(l: &mut Lower, td: TNodeId, inits: &FxHashSet<SymbolId>) {
     let assigned: FxHashSet<TNodeId> = super::walk::subtrees(l.tpd, td)
         .into_iter()
         .filter_map(|t| match *l.tpd.tree(t) {
@@ -35,14 +34,13 @@ pub fn transform(l: &mut Lower, td: TNodeId, inits: &FxHashSet<SymbolId>) -> boo
             _ => None,
         })
         .collect();
-    let mut dropped = false;
     walk_class_up(l, td, &mut |_, _, _| Walk::Children, &mut |l, t, _| {
         if let Tree::NamedArg { arg, .. } = *l.tpd.tree(t) {
             l.copy_node(t, arg);
             l.tpd.add_sticky_attachments(arg, t);
             l.tpd.mark(t, Mark::WasNamedArg);
         }
-        dropped |= super::fold_condition::fold(l, t);
+        super::fold_condition::fold(l, t);
         if !assigned.contains(&t) {
             const_to_literal(l, t, inits);
         }
@@ -50,11 +48,9 @@ pub fn transform(l: &mut Lower, td: TNodeId, inits: &FxHashSet<SymbolId>) -> boo
             && let Tree::Literal { value: Constant::Boolean(c) } = *l.tpd.tree(cond)
         {
             l.copy_node(t, if c { thenp } else { elsep });
-            dropped = true;
         }
         ControlFlow::Continue(())
     });
-    dropped
 }
 
 /// Makes `t` a literal if it is a pure path to a value of constant type, the path through
