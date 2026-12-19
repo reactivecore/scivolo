@@ -107,10 +107,12 @@ impl Typer<'_> {
                 if self.u.symbol(param).flags.has(PRIVATE) {
                     continue;
                 }
+                self.complete(param);
                 let (Some(arg_tpe), param_tpe) = (self.tpd.get(arg).tpe, self.u.member_info(this, param))
                 else {
                     continue;
                 };
+                let arg_tpe = self.zonk(arg_tpe);
                 let (arg_elem, param_elem) = (self.repeated_elem(arg_tpe), self.repeated_elem(param_tpe));
                 let (a, p) = arg_elem.zip(param_elem).unwrap_or((arg_tpe, param_tpe));
                 if self.u.is_subtype(a, p) || self.names_params(param_tpe, &params) {
