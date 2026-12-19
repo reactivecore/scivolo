@@ -228,6 +228,7 @@ jvm/packageobjecttypes	scalac failed		compiles against its lib
 jvm/packageobjectviews	same		
 jvm/paramforwarders	same		
 jvm/paramsetters	same		
+jvm/paramsintraitargs	same		
 jvm/parentrefinements	same		
 jvm/partialapply	same		
 jvm/partialouters	same		

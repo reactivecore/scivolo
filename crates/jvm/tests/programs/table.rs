@@ -1047,6 +1047,11 @@ pub const PROGRAMS: &[Program] = &[
         "a block whose function type takes a match type over a local value takes Nothing (#1039)",
     ),
     program(
+        "paramsintraitargs",
+        "paramsintraitargs",
+        "constructor parameters in trait arguments and in local classes of secondary constructors (#1125)",
+    ),
+    program(
         "summonfromfailing",
         "Test",
         "summonFrom takes its default case past a transparent given whose summonInline is not reduced (#1038)",
