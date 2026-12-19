@@ -60,7 +60,6 @@ crates/lower/src/phases/from_product.rs	fn-lines	from_product
 crates/lower/src/phases/getters.rs	fn-lines	transform
 crates/lower/src/phases/hoist_super_args.rs	fn-lines	hoist
 crates/lower/src/phases/interpolators.rs	pub-tuple	interpolation
-crates/lower/src/phases/lambda_lift.rs	fn-lines	prepare
 crates/lower/src/phases/lambda_lift.rs	pub-tuple	lambda
 crates/lower/src/phases/lazy_vals/mod.rs	fn-lines	transform
 crates/lower/src/phases/lift_order.rs	pub-tuple	append_in_order

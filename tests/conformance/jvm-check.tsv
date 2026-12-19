@@ -319,6 +319,7 @@ jvm/tastywildcards	scalac failed		compiles against its lib
 jvm/thiscallsearch	same		
 jvm/thistrees	same		
 jvm/topunionpatterns	same		
+jvm/traitarglambdas	same		
 jvm/traitjavafields	same		
 jvm/traitparams	scalac failed		compiles against its lib
 jvm/traits	same		
