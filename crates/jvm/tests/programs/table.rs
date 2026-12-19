@@ -1040,12 +1040,12 @@ pub const PROGRAMS: &[Program] = &[
         "wildcardassigns",
         "assignments to variables typed by calls on a wildcard receiver",
     ),
-    program("placeholderdefaults", "placeholderdefaults", "default arguments `identity[Request[F]](_)`"),
     program(
         "traitarglambdas",
         "traitarglambdas",
         "lambdas, methods and lazy values in trait arguments of local and anonymous classes (#1124)",
     ),
+    program("placeholderdefaults", "placeholderdefaults", "default arguments `identity[Request[F]](_)`"),
     program(
         "matchavoid",
         "Test",
