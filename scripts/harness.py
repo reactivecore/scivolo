@@ -17,6 +17,8 @@ PROGRAMS = ROOT / "tests/programs"
 LIBS = Path(os.environ.get("SCIVOLO_LIBS", ROOT / "ref/libs"))
 # The compilers or programs run at once.
 JOBS = max(2, (os.cpu_count() or 4) // 2)
+# The threads each of `JOBS` compilers gets, so that together they use the cores once.
+THREADS = max(1, (os.cpu_count() or 4) // JOBS)
 # The characters kept of a detail in a result row.
 DETAIL = 160
 # The seconds the outputs of a command killed on timeout are read for: a process outside its group

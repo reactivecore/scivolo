@@ -252,7 +252,7 @@ aot-native-repeat name runs heap:
     echo "{{ name }} (Scala Native): $failed of {{ runs }} runs failed"
 
 # Build every test program from its `.scala` sources as a native executable in build mode `mode` and
-# compare each output with its `.check` file, compile and run stopped after 20 s each; rows go to
+# compare each output with its `.check` file, stopping what hangs; rows go to
 # tmp/aot/src/results.tsv, the failures grouped by reason to tmp/aot/src/refusals.txt, those of
 # another mode than debug to tmp/aot/src-<mode>.
 [group('aot'), doc("Every test program from source as a native executable, against its `.check`")]
