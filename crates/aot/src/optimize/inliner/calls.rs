@@ -99,20 +99,20 @@ impl Inliner<'_, '_> {
         let last = returns().next().map(|(n, _)| n).filter(|&n| n + 1 == body.insts.len());
         let ret = Return { to: self.fresh.local(), ty, fence: candidate.fence, last };
         let result = self.method(body, &mut inner, Some(&ret));
-        let returned = returns().next().is_some();
-        match result {
-            Some(v) => frame.bind(call.id, v),
-            None if returned => {
-                let id = self.fresh.local();
-                self.emit(Inst::Label(ret.to, vec![Param { id, ty }]), pos);
-                frame.rename(call.id, id);
-            }
+        let id = self.fresh.local();
+        let returned = match result {
+            Some(v) => Some(Some(v)),
+            None => self.start(ret.to, &[Param { id, ty }], pos).map(|passed| passed[0]),
+        };
+        match returned {
+            Some(Some(v)) => frame.bind(call.id, v),
+            Some(None) => frame.rename(call.id, id),
             None => {}
         }
 
         self.inlined.pop();
         self.pos = outer;
-        returned
+        returned.is_some()
     }
 
     /// Lets the parameters of `body` stand for `args`. Parameters whose argument needs a

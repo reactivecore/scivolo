@@ -1,9 +1,10 @@
 //! Loads of settled fields.
 
 use super::super::closed_world::ClosedWorld;
+use super::super::inliner::stands_for;
 use super::{SettledFields, object};
 use crate::codegen::Graph;
-use nir::{Body, GlobalId, Inst, Local, Op, Pool, Type, TypeId, Val, ValId};
+use nir::{Body, GlobalId, Inst, Local, Op, Pool, ValId};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 /// A store of a field of an object the body creates.
@@ -58,23 +59,5 @@ fn for_each_op(body: &Body, mut f: impl FnMut(usize, Local, &Op)) {
             Inst::Let { op, .. } => f(at, block, op),
             _ => {}
         }
-    }
-}
-
-/// Whether `v` may be read where a value of type `ty` was: a primitive of that type, or a local whose
-/// static type is `ty` or a class that extends it.
-fn stands_for(pool: &Pool, closed: &ClosedWorld, v: ValId, ty: TypeId) -> bool {
-    match pool.val(v) {
-        Val::Local(_, of) if *of == ty => !matches!(pool.ty(ty), Type::Unit),
-        Val::Local(..) => closed.upcast(pool, v, ty),
-        Val::True | Val::False => matches!(pool.ty(ty), Type::Bool),
-        Val::Char(_) => matches!(pool.ty(ty), Type::Char),
-        Val::Byte(_) => matches!(pool.ty(ty), Type::Byte),
-        Val::Short(_) => matches!(pool.ty(ty), Type::Short),
-        Val::Int(_) => matches!(pool.ty(ty), Type::Int),
-        Val::Long(_) => matches!(pool.ty(ty), Type::Long),
-        Val::Float(_) => matches!(pool.ty(ty), Type::Float),
-        Val::Double(_) => matches!(pool.ty(ty), Type::Double),
-        _ => false,
     }
 }

@@ -1,16 +1,19 @@
 //! Builds the optimized body of one method: its instructions in order, with those of the methods
 //! inlined in place of their calls.
 
+mod blocks;
 mod boxing;
 mod calls;
 mod frame;
 mod known;
 
 use super::{Optimizer, Services};
+use blocks::Ahead;
+pub use blocks::stands_for;
 use boxing::Boxed;
 use calls::{Call, Return};
 use frame::{Frame, Fresh, fits};
-use nir::{Body, GlobalId, Inst, Local, MemoryOrder, Next, Op, PosId, StrId, Val, ValId};
+use nir::{Body, GlobalId, Inst, Local, MemoryOrder, Next, Op, Param, Pool, PosId, StrId, Val, ValId};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 /// Optimizes `body`, whose link-time conditions are decided, `again` if it was before.
@@ -24,6 +27,7 @@ pub fn inline(optimizer: &mut Optimizer, services: &mut Services, body: Body, ag
         methods: FxHashMap::default(),
         allocated: FxHashSet::default(),
         boxes: FxHashMap::default(),
+        arrivals: FxHashMap::default(),
         inlined: Vec::new(),
         pos: None,
         again,
@@ -47,6 +51,8 @@ struct Inliner<'a, 's> {
     allocated: FxHashSet<u64>,
     /// The primitive in each local that holds a box made here.
     boxes: FxHashMap<u64, Boxed>,
+    /// The instructions that lead to each label not started yet.
+    arrivals: FxHashMap<u64, Vec<usize>>,
     /// The methods being inlined, each called by the one before.
     inlined: Vec<GlobalId>,
     /// The position of the outermost call being inlined, which its instructions get.
@@ -56,6 +62,8 @@ struct Inliner<'a, 's> {
 
 impl Inliner<'_, '_> {
     fn emit(&mut self, inst: Inst, pos: PosId) {
+        let at = self.insts.len();
+        inst.for_each_successor(&mut |l| self.arrivals.entry(l.0).or_default().push(at));
         self.insts.push(inst);
         self.positions.push(self.pos.unwrap_or(pos));
     }
@@ -76,14 +84,13 @@ impl Inliner<'_, '_> {
     /// without a block of their own.
     fn method(&mut self, body: &Body, frame: &mut Frame, ret: Option<&Return>) -> Option<ValId> {
         let mut open = true;
+        let mut ahead = Ahead::new(body);
         for (n, (inst, &pos)) in body.insts.iter().zip(&body.positions).enumerate() {
             match inst {
                 Inst::Label(..) if n == 0 && ret.is_some() => {}
                 Inst::Label(l, params) => {
-                    open = true;
-                    let label = frame.label(&mut self.fresh, *l);
-                    let params = frame.params(&mut self.fresh, params);
-                    self.emit(Inst::Label(label, params), pos);
+                    let again = n == 0 || ahead.leads_to(*l);
+                    open = self.label((*l, params), again, frame, pos);
                 }
                 _ if !open => {}
                 Inst::Let { id, op, unwind, .. } => open = self.op(*id, op, unwind, frame, pos),
@@ -95,17 +102,31 @@ impl Inliner<'_, '_> {
                     }
                 }
                 end => {
-                    let pool = &mut self.services.world.pool;
-                    let end = match frame.terminator(pool, &mut self.fresh, end) {
-                        Inst::If(c, then, _) if matches!(pool.val(c), Val::True) => Inst::Jump(then),
-                        Inst::If(c, _, els) if matches!(pool.val(c), Val::False) => Inst::Jump(els),
-                        end => end,
-                    };
-                    self.emit(end, pos);
+                    let end = frame.terminator(&mut self.services.world.pool, &mut self.fresh, end);
+                    self.emit(taken(&self.services.world.pool, end), pos);
                 }
             }
+            ahead.pass(inst);
         }
         None
+    }
+
+    /// Emits the label `l` of the method in `frame` with `params`, to which instructions lead that are
+    /// not emitted yet if `again`; returns whether anything leads there.
+    fn label(&mut self, (l, params): (Local, &[Param]), again: bool, frame: &mut Frame, pos: PosId) -> bool {
+        let label = frame.label(&mut self.fresh, l);
+        let new = frame.params(&mut self.fresh, params);
+        if again {
+            self.emit(Inst::Label(label, new), pos);
+            return true;
+        }
+        let Some(passed) = self.start(label, &new, pos) else { return false };
+        for (p, v) in params.iter().zip(passed) {
+            if let Some(v) = v {
+                frame.bind(p.id, v);
+            }
+        }
+        true
     }
 
     /// Emits the return at index `n` of an inlined method with result `v`; gives `v` if the
@@ -158,5 +179,21 @@ impl Inliner<'_, '_> {
         }
         frame.rename(id, new);
         true
+    }
+}
+
+/// The end of a block, `end`, as a jump if it branches on a constant.
+fn taken(pool: &Pool, end: Inst) -> Inst {
+    match end {
+        Inst::If(c, then, _) if matches!(pool.val(c), Val::True) => Inst::Jump(then),
+        Inst::If(c, _, els) if matches!(pool.val(c), Val::False) => Inst::Jump(els),
+        Inst::Switch(v, default, cases) if matches!(pool.val(v), Val::Int(_)) => {
+            let case = cases.into_iter().find_map(|case| match case {
+                Next::Case(of, to) if of == v => Some(*to),
+                _ => None,
+            });
+            Inst::Jump(case.unwrap_or(default))
+        }
+        end => end,
     }
 }
