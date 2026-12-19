@@ -59,6 +59,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 88–91 | dotty | not reported | no |
 | 92 | dotty | not reported | yes (#1099) |
 | 93 | Scala Native | not reported | no |
+| 94 | Scala Native | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2770,3 +2771,124 @@ the release binaries, run from the repository root:
     - **Observed**: `caught by the caller`.
     - **Checked**: 2026-12-18, reproduces.
     - **scivolo**: no — the executable prints the expected lines.
+
+94. **A method that nothing overrides runs on a null receiver** (tools): `Lower.genMethodOp` takes
+    `genStaticMethod` for a method without a vtable slot before `genGuardNotNull`, so a method that
+    does not read its receiver returns a result instead of throwing a `NullPointerException`.
+    - **Reproduce**: `scala-cli --power package -S 3.9.0 --native --native-version 0.5.13 -o bug
+      bug.scala`, then `./bug`; also with `--native-mode release-full`.
+
+      ```scala
+      // bug.scala
+      class Box(val value: Int) { def constant: Int = 7 }
+
+      object bug {
+        def call(box: Box): Int = box.constant
+
+        def main(args: Array[String]): Unit = {
+          val none: Box = if (args.length > 5) new Box(1) else null
+          println(try call(none) catch { case _: NullPointerException => "NullPointerException" })
+        }
+      }
+      ```
+
+    - **Expected**: `NullPointerException`.
+    - **Observed**: `7`.
+    - **Checked**: 2026-12-18, reproduces.
+    - **scivolo**: no — the executable prints the expected line in every build mode.
+95. **`synchronized` on `null` crashes instead of throwing** (Scala Native 0.5.13, `runtime.enterMonitor`):
+    - `getMonitor` computes the address of the lock word of `null`, and `BasicMonitor.tryLock` reads it.
+    - **Reproduce**: `scala-cli --power package -S 3.9.0 --native --native-version 0.5.13 -o bug
+      bug.scala`, then `./bug`.
+
+      ```scala
+      // bug.scala
+      object bug {
+        def main(args: Array[String]): Unit = {
+          val t = new Thread(() => ())
+          t.start()
+          t.join()
+          try println((null: Object).synchronized(1))
+          catch { case e: NullPointerException => println("npe") }
+        }
+      }
+      ```
+
+    - **Expected**: `npe`, as on the JVM.
+    - **Observed**: `Unhandled signal 11` in `BasicMonitor.tryLock`; without the thread the program is built
+      without multithreading, ignores the null and prints `1`.
+    - **Checked**: 2026-12-19, reproduces.
+    - **scivolo**: no — the overlay's `enterMonitor` checks for null (case 3, #1111, `tests/aot/syncnull`).
+96. **`synchronized` evaluates its receiver three times** (Scala Native 0.5.13, `NirGenExpr.genSynchronized`):
+    - The tree of the receiver is generated before the body, for `enterMonitor` and for `exitMonitor`. A body
+      that assigns the variable holding the lock so releases another object, and the first stays locked.
+    - **Reproduce**: `scala-cli --power package -S 3.9.0 --native --native-version 0.5.13 -o bug
+      bug.scala`, then `./bug`.
+
+      ```scala
+      // bug.scala
+      object bug {
+        var lock: Object = new Object
+        var calls = 0
+        def next(): Object = { calls += 1; lock }
+
+        def main(args: Array[String]): Unit = {
+          val t = new Thread(() => ())
+          t.start()
+          t.join()
+          val first = lock
+          lock.synchronized { lock = new Object }
+          println(Thread.holdsLock(first))
+          next().synchronized(())
+          println(calls)
+        }
+      }
+      ```
+
+    - **Expected**: `false`, `1`, as on the JVM.
+    - **Observed**: `true`, `3`.
+    - **Checked**: 2026-12-19, reproduces.
+    - **scivolo**: no — the lowering evaluates it once (case 3, #1112, `tests/aot/synconce`).
+97. **A `lazy val` in a super constructor argument of a nested class makes a class the JVM refuses**
+    (`HoistSuperArgs`): `needsHoist` looks for methods and classes, not for lazy values, which
+    `LazyVals` turns into methods only later. `LambdaLift` then makes the `$lzyINIT` method an
+    instance method of the class, called on `this` before the super constructor. A top-level
+    class works; a top-level `object` is refused with "super constructor cannot be passed a self
+    reference".
+    - **Reproduce**: `scala-cli run -S 3.9.0 bug.scala`.
+
+      ```scala
+      // bug.scala
+      object bug {
+        class Base(val n: Int)
+        class C(a: Int) extends Base({ lazy val x = a + 1; x + x })
+        def main(args: Array[String]): Unit = println(new C(1).n)
+      }
+      ```
+
+    - **Expected**: `4`.
+    - **Observed**: `java.lang.VerifyError: Bad type on operand stack` in `bug$C.<init>`.
+    - **Checked**: 2026-12-19, reproduces.
+    - **scivolo**: no — prints `4` on the VM, as an executable and on the JVM.
+98. **A class in a secondary constructor that reads a trait parameter calls a getter that does not
+    exist**: the class in the constructor calls `t()` on its enclosing class's enclosing class
+    `Out` instead of on `In`.
+    - **Reproduce**: `scala-cli run -S 3.9.0 bug.scala`.
+
+      ```scala
+      // bug.scala
+      object bug {
+        trait T(val t: Int)
+        class Out {
+          class In(i: Int) extends T(i) {
+            def this(s: String) = { this(s.length); class K { def g = s.length + t }; println(new K().g) }
+          }
+        }
+        def main(args: Array[String]): Unit = { val x = new Out; new x.In("ab") }
+      }
+      ```
+
+    - **Expected**: `4`.
+    - **Observed**: `java.lang.NoSuchMethodError: 'int bug$Out.t()'`.
+    - **Checked**: 2026-12-19, reproduces.
+    - **scivolo**: no — prints `4` on the VM and as an executable.

@@ -6,7 +6,7 @@ mod tests;
 
 use super::body::FnBuilder;
 use crate::R;
-use cranelift_codegen::ir::{InstBuilder, StackSlotData, StackSlotKind, Value, types};
+use cranelift_codegen::ir::{InstBuilder, MemFlagsData, StackSlotData, StackSlotKind, Value, types};
 use cranelift_module::Module;
 use nir::{Body, Inst, Op, Pool, TypeId, Val, ValId};
 use std::collections::HashMap;
@@ -63,6 +63,14 @@ impl FnBuilder<'_, '_> {
     fn zeroed_slot(&mut self, bytes: u32, align: u32) -> R<Value> {
         let ptr = self.decls.ptr;
         let addr = self.stack_slot(bytes, align);
+        if bytes <= ptr.bytes() && bytes.is_power_of_two() {
+            let zero = self
+                .b
+                .ins()
+                .iconst(types::Type::int_with_byte_size(bytes as u16).expect("an integer type"), 0);
+            self.b.ins().store(MemFlagsData::new(), zero, addr, 0);
+            return Ok(addr);
+        }
         let memset = self.decls.import(self.module, "memset", &[ptr, types::I32, ptr], Some(ptr))?;
         let (zero, len) = (self.b.ins().iconst(types::I32, 0), self.b.ins().iconst(ptr, bytes as i64));
         let fref = self.module.declare_func_in_func(memset, self.b.func);

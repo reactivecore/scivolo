@@ -57,6 +57,11 @@ impl Dispatched {
         self.sigs.len()
     }
 
+    /// The positions in `Reach::allocated` of the paired classes that are or extend `cls`.
+    pub fn descendants(&self, cls: ClassId) -> &[u32] {
+        self.descendants.get(&cls).map_or(&[], Vec::as_slice)
+    }
+
     /// Records `target` as the target of a pair `pairs` found.
     pub fn record(&mut self, pair: &Pair, target: GlobalId) {
         self.targets.insert((pair.cls, pair.sig), target);

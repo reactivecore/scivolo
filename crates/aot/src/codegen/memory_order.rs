@@ -7,9 +7,10 @@
 
 use super::body::FnBuilder;
 use crate::R;
-use crate::reach::Reach;
+use crate::classes::Classes;
 use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};
 use nir::{Attr, GlobalId, MemoryOrder, TypeId, ValId};
+use vm::World;
 
 /// Whether an access with `order` is atomic: one with any order but `Unordered`.
 fn is_atomic(order: Option<MemoryOrder>) -> bool {
@@ -28,13 +29,13 @@ fn volatile(attrs: &[Attr]) -> bool {
 
 /// Whether function `g` is a constructor of a class with a final field published safely, after
 /// which Scala Native's `Lower` puts a release fence before each return.
-pub fn publishes(reach: &mut Reach, g: GlobalId) -> bool {
-    if !reach.world.pool.member_sig(g).is_some_and(|s| s.starts_with('R')) {
+pub fn publishes(world: &mut World, classes: &Classes, g: GlobalId) -> bool {
+    if !world.pool.member_sig(g).is_some_and(|s| s.starts_with('R')) {
         return false;
     }
-    let Some(cls) = reach.classes.find(reach.world.owner(g)) else { return false };
-    let fields: Vec<GlobalId> = reach.classes.get(cls).fields.keys().copied().collect();
-    fields.into_iter().any(|f| reach.world.defn(f).is_ok_and(|d| safely_published(&d.attrs)))
+    let Some(cls) = classes.find(world.owner(g)) else { return false };
+    let fields: Vec<GlobalId> = classes.get(cls).fields.keys().copied().collect();
+    fields.into_iter().any(|f| world.defn(f).is_ok_and(|d| safely_published(&d.attrs)))
 }
 
 impl FnBuilder<'_, '_> {

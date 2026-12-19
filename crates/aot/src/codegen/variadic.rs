@@ -30,7 +30,7 @@ impl FnBuilder<'_, '_> {
         let Type::Function(params, ret) = pool.ty(ty).clone() else {
             return Err("not a function type".into());
         };
-        let name = super::decls::extern_name(pool, g).ok_or("a variadic call of a non-extern")?;
+        let name = super::c_names::extern_name(pool, g).ok_or("a variadic call of a non-extern")?;
         let fixed = params.len() - 1;
         if fixed == 0 {
             return Err(format!("{name} has no fixed parameter"));

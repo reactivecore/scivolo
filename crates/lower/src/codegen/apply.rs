@@ -149,11 +149,16 @@ impl Gen<'_, '_> {
         args: &[TNodeId],
         span: Span,
     ) -> Result<ValId> {
-        let sig = self.method_sig(sym, true);
         let args = self.gen_args(sym, args, span)?;
+        Ok(self.call_static(sym, owner, args))
+    }
+
+    /// A call of static method `sym`, of `owner` if it is given, with the values `args`.
+    pub fn call_static(&mut self, sym: SymbolId, owner: Option<SymbolId>, args: Vec<ValId>) -> ValId {
+        let ty = self.method_sig(sym, true);
         let name = self.static_member_name(sym, owner);
         let ptr = self.ptr(name);
-        Ok(self.emit(Op::Call { ty: sig, ptr, args }))
+        self.emit(Op::Call { ty, ptr, args })
     }
 
     /// A call of instance method `sym` on `receiver`, dispatched unless `statically`.

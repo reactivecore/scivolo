@@ -3,9 +3,12 @@
 
 mod dispatch;
 mod rtti;
+mod trait_bits;
+
+pub use rtti::referent;
 
 use crate::R;
-use crate::classes::{ClassId, Classes, Kind};
+use crate::classes::{ClassId, Classes, Kind, OBJECT};
 use crate::codegen::{CLASS, Decls};
 use crate::reach::Reach;
 use cranelift_module::{DataDescription, Linkage, Module};
@@ -13,6 +16,15 @@ use cranelift_object::ObjectModule;
 use nir::Pool;
 
 const RUNTIME: &str = "scala.scalanative.runtime.";
+
+/// What the metadata of every class is made with.
+struct Program {
+    /// Each class's id and the last id of its subclasses.
+    ids: Vec<(i32, i32)>,
+    /// `java.lang.Class`.
+    meta: ClassId,
+    slot_methods: dispatch::SlotMethods,
+}
 
 // Temporary until #115 (library cache): the tables go into the program's object, not an object
 // of their own.
@@ -31,8 +43,10 @@ pub fn define(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls) -
             ));
         }
     }
+    trait_bits::define(module, reach, decls, &ids)?;
+    let program = Program { ids, meta, slot_methods: dispatch::slot_methods(reach, decls) };
     for cls in 0..reach.classes.all.len() as ClassId {
-        rtti::define(module, reach, decls, &ids, meta, cls)?;
+        rtti::define(module, reach, decls, &program, cls)?;
     }
     if !reach.queue.is_empty() {
         return Err("a function was reached after compilation".into());
@@ -92,7 +106,7 @@ pub fn link_runtime(reach: &mut Reach) -> R<Vec<(i32, ClassId)>> {
     for (i, (name, _)) in vm::PRIMITIVES.iter().enumerate() {
         fixed.push((i as i32, reach.link_top(&format!("{RUNTIME}{name}"))?));
     }
-    fixed.push((vm::FIRST_ARRAY - 2, reach.link_top("java.lang.Object")?));
+    fixed.push((vm::FIRST_ARRAY - 2, reach.link_top(OBJECT)?));
     fixed.push((vm::FIRST_ARRAY - 1, reach.link_top(&format!("{RUNTIME}Array"))?));
     for (i, name) in vm::array_names().enumerate() {
         fixed.push((vm::FIRST_ARRAY + i as i32, reach.link_top(&format!("{RUNTIME}{name}"))?));

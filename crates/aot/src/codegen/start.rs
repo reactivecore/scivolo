@@ -58,13 +58,14 @@ pub fn reach_main(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decl
     Ok(())
 }
 
-/// Defines `scivolo_aot_main` for main class `top` with its static initializers `clinits`.
+/// Defines `scivolo_aot_main` for main class `top`, which calls `first` before anything else: the
+/// loads of the early modules and the static initializers.
 pub fn define_main(
     module: &mut ObjectModule,
     reach: &mut Reach,
     decls: &mut Decls,
     top: GlobalId,
-    clinits: &[FuncId],
+    first: &[FuncId],
 ) -> R<()> {
     let ptr = decls.ptr;
     let runtime = reach.link_top(RUNTIME)?;
@@ -112,7 +113,7 @@ pub fn define_main(
         b.switch_to_block(cont);
         result
     };
-    for &f in clinits {
+    for &f in first {
         call(&mut b, f, &[]);
     }
     let rt = call(&mut b, load, &[]).ok_or("module load without result")?;

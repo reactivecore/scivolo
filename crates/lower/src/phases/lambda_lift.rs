@@ -135,15 +135,6 @@ fn prepare(
     lifted_before: &FxHashMap<SymbolId, Lifted>,
 ) -> Result<Option<Lifting>> {
     let class = l.tpd.sym(td).expect("a class definition's symbol");
-    let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
-    let Tree::Template { parents, .. } = *l.tpd.tree(template) else { return Ok(None) };
-    let mut in_args = Vec::new();
-    for a in super::trait_params::trait_args(l, parents) {
-        collect(l, a, None, &mut in_args);
-    }
-    if !in_args.is_empty() && l.lifted.local_classes.contains_key(&class) {
-        return unsupported(l.tpd.span(td), "lambdas in trait arguments of local classes");
-    }
     let stats = class_stats(l, td);
     let (mut functions, mut roots, mut in_static) = (Vec::new(), Vec::new(), Vec::new());
     let mut stat_of = Vec::new();

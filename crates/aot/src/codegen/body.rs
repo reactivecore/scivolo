@@ -1,14 +1,16 @@
 //! Blocks, values and control flow of one function body.
 
 use super::Decls;
+use super::flow::Flow;
 use super::stackalloc;
 use crate::R;
+use crate::optimize::for_each_local;
 use crate::reach::Reach;
-use cranelift_codegen::ir::{Block, InstBuilder, SourceLoc, TrapCode, Value, types};
-use cranelift_frontend::FunctionBuilder;
+use cranelift_codegen::ir::{Block, SourceLoc, Value, types};
+use cranelift_frontend::{FunctionBuilder, Variable};
 use cranelift_module::{FuncId, Module};
 use cranelift_object::ObjectModule;
-use nir::{Body, Inst, Next, TypeId};
+use nir::{Body, Inst, Local, Next, Param, TypeId};
 use std::collections::{HashMap, HashSet};
 
 pub struct FnBuilder<'a, 'w> {
@@ -25,6 +27,8 @@ pub struct FnBuilder<'a, 'w> {
     pub propagate: Option<Block>,
     /// The type of each `var`.
     pub var_types: HashMap<u64, nir::TypeId>,
+    /// The variable of each `var` kept in a register.
+    pub vars: HashMap<u64, Variable>,
     /// The unwind edge of the instruction being translated.
     pub unwind: Next,
     /// Locals holding a `@resolvedAtLinktime` method, whose calls are its value.
@@ -50,6 +54,12 @@ pub struct FnBuilder<'a, 'w> {
     pub release_fence: bool,
     /// The function being translated.
     pub func: Option<nir::GlobalId>,
+    /// How often instructions read each local.
+    pub reads: HashMap<u64, u32>,
+    /// The labels whose blocks were translated as one side of a choice.
+    pub chosen_arms: HashSet<u64>,
+    /// What earlier blocks have checked and loaded, in a release build.
+    pub flow: Option<Flow>,
 }
 
 impl<'a, 'w> FnBuilder<'a, 'w> {
@@ -69,6 +79,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
             methods: HashMap::new(),
             propagate: None,
             var_types: HashMap::new(),
+            vars: HashMap::new(),
             unwind: Next::None,
             linktime_methods: HashMap::new(),
             pairs: HashMap::new(),
@@ -78,9 +89,12 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
             ret_ty: None,
             has_this: false,
             stackalloc_slots: HashMap::new(),
+            chosen_arms: HashSet::new(),
             begun: HashSet::new(),
             release_fence: false,
             func: None,
+            reads: HashMap::new(),
+            flow: None,
         }
     }
 
@@ -103,23 +117,20 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
             self.blocks.insert(l.0, block);
             self.param_types.insert(l.0, params.iter().map(|p| p.ty).collect());
         }
+        self.record_reads(body);
         self.stackalloc_slots = stackalloc::slots(&self.reach.world.pool, body);
         let reachable = super::blocks::reachable(self.reach.world, &mut self.decls.linktime, body)?;
-        let calls = super::stack_check::calls(body);
+        let calls = super::stack_check::calls(&self.reach.world.pool, &self.decls.facts, body);
         let (mut open, mut check, mut entry) = (false, self.decls.stack_checks && calls, calls);
         for (n, inst) in body.insts.iter().enumerate() {
             let pos = body.positions.get(n).map_or(SourceLoc::default(), |p| SourceLoc::new(p.0));
             self.b.set_srcloc(pos);
             if let Inst::Label(l, params) = inst {
-                if !reachable.contains(&l.0) {
+                if !reachable.contains(&l.0) || self.chosen_arms.contains(&l.0) {
                     open = false;
                     continue;
                 }
-                let block = self.blocks[&l.0];
-                self.b.switch_to_block(block);
-                self.begun.insert(l.0);
-                let values = self.b.block_params(block).to_vec();
-                self.bind_params(params, &values);
+                self.begin(*l, params);
                 if std::mem::take(&mut check) {
                     let first =
                         body.positions.get(n + 1).map_or(SourceLoc::default(), |p| SourceLoc::new(p.0));
@@ -133,12 +144,33 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
                 continue;
             }
             if open {
-                open = !self.inst(inst)?;
+                open = !(self.test_and_branch(inst, body.insts.get(n + 1))? || self.inst(inst)?);
             }
         }
         match open {
             true => Err("a block without terminator".into()),
             false => Ok(()),
+        }
+    }
+
+    /// Goes on with the block of label `l`, whose parameters are `params`.
+    fn begin(&mut self, l: Local, params: &[Param]) {
+        let block = self.blocks[&l.0];
+        self.b.switch_to_block(block);
+        self.begun.insert(l.0);
+        if let Some(flow) = &mut self.flow {
+            flow.enter(l);
+        }
+        let values = self.b.block_params(block).to_vec();
+        self.bind_params(params, &values);
+    }
+
+    /// Records the locals the instructions of `body` read.
+    fn record_reads(&mut self, body: &Body) {
+        for inst in &body.insts {
+            inst.for_each_operand(&mut |v| {
+                for_each_local(&self.reach.world.pool, v, &mut |l| *self.reads.entry(l).or_default() += 1);
+            });
         }
     }
 
@@ -151,48 +183,5 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
     /// The Cranelift type of NIR type `t`.
     pub fn ty(&self, t: TypeId) -> R<types::Type> {
         self.decls.value_type(&self.reach.world.pool, t)
-    }
-
-    /// Translates one instruction; `true` when it ends the block.
-    fn inst(&mut self, inst: &Inst) -> R<bool> {
-        match inst {
-            Inst::Let { id, op, unwind, .. } => {
-                self.unwind = unwind.clone();
-                if let Some(v) = self.op(id.0, op)? {
-                    self.vals.insert(id.0, v);
-                }
-                if super::unwind::may_throw(op) {
-                    self.after_call(unwind)?;
-                }
-                return Ok(false);
-            }
-            Inst::Throw(v, unwind) => self.throw(*v, unwind)?,
-            Inst::Ret(v) => {
-                let ret = self.b.func.signature.returns.first().map(|r| r.value_type);
-                let args = match (ret, self.ret_ty) {
-                    (Some(_), Some(ty)) => self.flat_arg(*v, ty)?,
-                    (Some(t), None) => vec![self.arg(*v, t)?],
-                    (None, _) => vec![],
-                };
-                if self.release_fence {
-                    self.b.ins().fence();
-                }
-                self.b.ins().return_(&args);
-            }
-            Inst::Jump(next) => self.jump(next)?,
-            Inst::If(c, then, els) => self.branch(*c, then, els)?,
-            Inst::Switch(scrut, default, cases) => self.switch(*scrut, default, cases)?,
-            Inst::Unreachable(_) => {
-                self.b.ins().trap(TrapCode::unwrap_user(1));
-            }
-            Inst::LinktimeIf(cond, then, els) => {
-                let taken = self.decls.linktime.decide(self.reach.world, cond)?;
-                self.jump(if taken { then } else { els })?;
-            }
-            Inst::Label(..) => {
-                return Err(format!("instruction not supported yet: {inst:?}"));
-            }
-        }
-        Ok(true)
     }
 }

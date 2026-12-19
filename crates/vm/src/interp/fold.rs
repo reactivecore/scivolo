@@ -3,7 +3,6 @@
 use crate::Vm;
 use crate::linktime::simple_gap;
 use nir::{Body, Cond, Defn, DefnKind, Inst};
-use rustc_hash::{FxHashMap, FxHashSet};
 use std::rc::Rc;
 
 impl Vm {
@@ -27,7 +26,7 @@ impl Vm {
                 inst => inst.clone(),
             });
         }
-        let body = reachable(Body { insts, ..body.clone() });
+        let body = Body { insts, ..body.clone() }.reachable();
         Some(Rc::new(Defn { kind: DefnKind::Define { ty: *ty, body }, ..(*defn).clone() }))
     }
 
@@ -41,40 +40,4 @@ impl Vm {
             }
         }
     }
-}
-
-/// `body` without the blocks no branch, jump or handler reaches from the entry block.
-fn reachable(body: Body) -> Body {
-    let starts: Vec<usize> =
-        (0..body.insts.len()).filter(|&i| matches!(body.insts[i], Inst::Label(..))).collect();
-    let blocks: Vec<(usize, usize)> = starts
-        .iter()
-        .enumerate()
-        .map(|(b, &s)| (s, starts.get(b + 1).copied().unwrap_or(body.insts.len())))
-        .collect();
-    let index: FxHashMap<u64, usize> = starts
-        .iter()
-        .enumerate()
-        .filter_map(|(b, &s)| match &body.insts[s] {
-            Inst::Label(l, _) => Some((l.0, b)),
-            _ => None,
-        })
-        .collect();
-    let (mut seen, mut todo) = (FxHashSet::default(), vec![0]);
-    while let Some(b) = todo.pop() {
-        if seen.insert(b) {
-            let (start, end) = blocks[b];
-            for inst in &body.insts[start..end] {
-                inst.for_each_successor(&mut |l| todo.extend(index.get(&l.0)));
-            }
-        }
-    }
-    let (insts, positions) = blocks
-        .iter()
-        .enumerate()
-        .filter(|(b, _)| seen.contains(b))
-        .flat_map(|(_, &(start, end))| start..end)
-        .map(|at| (body.insts[at].clone(), body.positions[at]))
-        .unzip();
-    Body { insts, positions, ..body }
 }

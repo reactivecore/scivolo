@@ -1,4 +1,3 @@
-crates/aot/src/codegen/mod.rs	fn-lines	compile
 crates/aot/src/codegen/objects.rs	fn-lines	object_op
 crates/aot/src/codegen/start.rs	fn-lines	define_main
 crates/aot/src/codegen/values.rs	fn-lines	val
@@ -61,14 +60,12 @@ crates/lower/src/phases/from_product.rs	fn-lines	from_product
 crates/lower/src/phases/getters.rs	fn-lines	transform
 crates/lower/src/phases/hoist_super_args.rs	fn-lines	hoist
 crates/lower/src/phases/interpolators.rs	pub-tuple	interpolation
-crates/lower/src/phases/lambda_lift.rs	fn-lines	prepare
 crates/lower/src/phases/lambda_lift.rs	pub-tuple	lambda
 crates/lower/src/phases/lazy_vals/mod.rs	fn-lines	transform
 crates/lower/src/phases/lift_order.rs	pub-tuple	append_in_order
 crates/lower/src/phases/lifted_calls.rs	pub-tuple	call_of
 crates/lower/src/phases/lifted_calls.rs	pub-tuple	redirect
 crates/lower/src/phases/local_classes.rs	fn-lines	transform
-crates/lower/src/phases/local_free.rs	fn-lines	free_values
 crates/lower/src/phases/local_lazy.rs	fn-lines	expand
 crates/lower/src/phases/outer_fields.rs	fn-lines	rewrite
 crates/lower/src/phases/patmat/extractors.rs	fn-lines	unapply_plan

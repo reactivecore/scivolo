@@ -11,8 +11,13 @@ use syntax::ast::Span;
 use tasty::SymbolId;
 use typer::tpd::{List, TNodeId, Tree};
 
-/// A class's call of a trait's constructor: its span and arguments.
-pub type TraitCall = (Span, Vec<TNodeId>);
+/// A class's call of a trait's constructor.
+pub struct TraitCall {
+    pub span: Span,
+    /// The definitions of arguments evaluated in another order than the parameters'.
+    pub prefix: Vec<TNodeId>,
+    pub args: Vec<TNodeId>,
+}
 
 /// Makes trait constructor definition `constr` take no parameters but those standing for the
 /// local values it uses, if it takes others.
@@ -43,25 +48,27 @@ pub fn strip_params(l: &mut Lower, constr: TNodeId) {
     l.u.set_lowered_info(ctor, info);
 }
 
-/// Parents `parents` of a class with each call of a trait's constructor a type, and the span and
-/// arguments of those calls, their clauses joined, by trait.
-pub fn split_parents(l: &mut Lower, parents: List) -> Result<(List, FxHashMap<SymbolId, TraitCall>)> {
+/// Parents `parents` of a class with each call of a trait's constructor a type, and those calls
+/// by trait, the values of their prefixes owned by constructor `ctor` of the class (dotty's
+/// `transformConstructor`).
+pub fn split_parents(l: &mut Lower, parents: List, ctor: SymbolId) -> (List, FxHashMap<SymbolId, TraitCall>) {
     let mut args = FxHashMap::default();
     let mut out = Vec::new();
     for p in l.tpd.items(parents).to_vec() {
-        let span = l.tpd.span(p);
-        let Some((owner, call_args)) = trait_call(l, p) else {
+        let Some((owner, call)) = trait_call(l, p) else {
             out.push(p);
             continue;
         };
-        if matches!(l.tpd.tree(p), Tree::Block { .. }) {
-            return unsupported(span, "a trait parent call with reordered arguments");
+        for &stat in &call.prefix {
+            if let Some(value) = l.tpd.sym(stat) {
+                l.u.set_owner(value, ctor);
+            }
         }
         let tpe = l.tpd.tpe(p);
-        out.push(l.type_tree(tpe, span));
-        args.insert(owner, (span, call_args));
+        out.push(l.type_tree(tpe, call.span));
+        args.insert(owner, call);
     }
-    Ok((l.tpd.list(&out), args))
+    (l.tpd.list(&out), args)
 }
 
 /// What class `class` gets for parameter accessor `getter` of a trait it mixes in, given
@@ -84,18 +91,31 @@ pub fn param_init(
     Ok(def)
 }
 
-/// The arguments of the calls of traits' constructors among `parents`.
+/// The arguments of the calls of traits' constructors among `parents`, a call with a prefix as a
+/// whole.
 pub fn trait_args(l: &Lower, parents: List) -> Vec<TNodeId> {
-    l.tpd.items(parents).iter().filter_map(|&p| trait_call(l, p)).flat_map(|(_, args)| args).collect()
+    let args = |&p: &TNodeId| {
+        let (_, call) = trait_call(l, p)?;
+        Some(if call.prefix.is_empty() { call.args } else { vec![p] })
+    };
+    l.tpd.items(parents).iter().filter_map(args).flatten().collect()
 }
 
-/// The trait and the arguments of `parent` if it calls a trait's constructor.
-fn trait_call(l: &Lower, parent: TNodeId) -> Option<(SymbolId, Vec<TNodeId>)> {
+/// Whether `parent` calls a trait's constructor.
+pub fn calls_trait(l: &Lower, parent: TNodeId) -> bool {
+    trait_call(l, parent).is_some()
+}
+
+/// The trait whose constructor `parent` calls, if it does, and the call, its clauses joined.
+fn trait_call(l: &Lower, parent: TNodeId) -> Option<(SymbolId, TraitCall)> {
     let mut fun = parent;
-    let mut args = Vec::new();
+    let (mut prefix, mut args) = (Vec::new(), Vec::new());
     loop {
         match *l.tpd.tree(fun) {
-            Tree::Block { expr, .. } => fun = expr,
+            Tree::Block { stats, expr } => {
+                prefix.extend_from_slice(l.tpd.items(stats));
+                fun = expr;
+            }
             Tree::Apply { fun: inner, args: clause } => {
                 args.splice(0..0, l.tpd.items(clause).iter().copied());
                 fun = inner;
@@ -106,5 +126,5 @@ fn trait_call(l: &Lower, parent: TNodeId) -> Option<(SymbolId, Vec<TNodeId>)> {
     }
     let ctor = l.tpd.sym(fun).filter(|&s| l.u.is_constructor(s))?;
     let owner = l.u.symbol(ctor).owner.filter(|&o| l.u.is_trait(o))?;
-    Some((owner, args))
+    Some((owner, TraitCall { span: l.tpd.span(parent), prefix, args }))
 }

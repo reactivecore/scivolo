@@ -66,7 +66,7 @@ impl Build<'_> {
         if file.extension().is_some_and(|e| e == "c") {
             cmd.arg("-std=gnu11");
         }
-        cmd.args(["-O2", "-fPIC", "-w", "-c"])
+        cmd.args(["-O2", "-fPIC", "-w", "-c", "-DNDEBUG"])
             .args(["-DSCALANATIVE_COMPILE_ALWAYS", "-D__SCALANATIVE_JAVALIB_Z", "-DSCALANATIVE_GC_IMMIX"])
             .args(GC_CONFIG)
             .arg("-include")

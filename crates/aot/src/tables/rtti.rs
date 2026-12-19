@@ -4,7 +4,7 @@
 //! One class's metadata: a `java.lang.Class` instance laid out as Scala Native's runtime reads
 //! it, followed by its class id range and, for a class, the tables of its calls (`dispatch`).
 
-use super::dispatch;
+use super::{Program, dispatch};
 use crate::R;
 use crate::blob::Blob;
 use crate::classes::{ClassId, Kind};
@@ -12,9 +12,16 @@ use crate::codegen::Decls;
 use crate::reach::Reach;
 use cranelift_module::{DataId, Linkage, Module};
 use cranelift_object::ObjectModule;
-use nir::Type;
+use nir::{GlobalId, Type};
+use vm::World;
 
 const REFERENT: &str = "F21_gc_modified_referentO";
+
+/// Finds the field of `java.lang.ref.Reference` that the collector clears.
+pub fn referent(world: &mut World) -> GlobalId {
+    let reference = world.top("java.lang.ref.Reference");
+    world.member(reference, REFERENT)
+}
 
 /// A local data object named after `cls` and `suffix`, holding `blob`.
 pub fn side_table(
@@ -57,21 +64,22 @@ fn rtti_list(module: &mut ObjectModule, reach: &Reach, decls: &mut Decls, classe
     Ok(list)
 }
 
+/// Defines the metadata of class or trait `cls`.
 pub fn define(
     module: &mut ObjectModule,
     reach: &mut Reach,
     decls: &mut Decls,
-    ids: &[(i32, i32)],
-    meta: ClassId,
+    program: &Program,
     cls: ClassId,
 ) -> R<()> {
+    let Program { ids, meta, slot_methods } = program;
     let l = decls.rtti;
     let (interfaces, count, name_at) = (l.interfaces, l.interfaces_count, l.name as usize);
     let c = reach.classes.get(cls);
     let is_trait = c.kind == Kind::Trait;
     let size = if is_trait { l.vtable } else { l.vtable + 8 * c.slots.len() as i32 };
     let mut blob = Blob { bytes: vec![0; size as usize], ..Blob::default() };
-    blob.data.push((0, decls.rtti(module, reach, meta)?));
+    blob.data.push((0, decls.rtti(module, reach, *meta)?));
     let mangled = reach.world.pool.mangle(c.name);
     let flags = match is_trait {
         true => vm::trait_flags(&mangled),
@@ -94,7 +102,7 @@ pub fn define(
     blob.data.push((interfaces as usize, side_table(module, reach, cls, "interfaces", list)?));
     if !is_trait {
         class_part(module, reach, decls, cls, &traits, &mut blob)?;
-        dispatch::define(module, reach, decls, cls, &mut blob)?;
+        dispatch::define(module, reach, decls, cls, slot_methods, &mut blob)?;
     }
     let data = decls.rtti(module, reach, cls)?;
     blob.define(module, data)
@@ -169,8 +177,7 @@ fn reference_map_or_component(
         let elem = reach.classes.find(g).ok_or_else(|| format!("{elem} is not linked"))?;
         return decls.rtti(module, reach, elem).map(Some);
     }
-    let reference = reach.world.top("java.lang.ref.Reference");
-    let referent = reach.world.member(reference, REFERENT);
+    let referent = referent(reach.world);
     let pool = &reach.world.pool;
     let (mut strong, mut raw) = (Vec::new(), Vec::new());
     for (&f, field) in &reach.classes.get(cls).fields {

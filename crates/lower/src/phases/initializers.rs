@@ -15,10 +15,11 @@ use tasty::tags::{LAZY, LOCAL, MUTABLE, PRIVATE, STATIC};
 use tasty::{Kind, SymbolId};
 use typer::tpd::{Mark, TNodeId, Tree};
 
-/// Makes the references to the parameter fields of class definition `td` in its field
-/// initializers, statements and superclass call refer to the constructor's parameters of their
-/// names, and those to the private local values it does not retain plain references; the
-/// parameter fields and private local values `retained` or `foreign` keeps.
+/// Makes the references to the parameter fields of class definition `td` in its superclass call
+/// refer to the constructor's parameters of their names. In its field initializers, statements
+/// and trait arguments, but not in classes there, it does so for the fields that are not
+/// variables, and makes references to the private local values it does not retain plain ones.
+/// Returns the parameter fields and private local values `retained` or `foreign` keeps.
 pub fn transform(l: &mut Lower, td: TNodeId, foreign: &FxHashSet<SymbolId>) -> Result<FxHashSet<SymbolId>> {
     let class = l.tpd.sym(td).expect("a class definition's symbol");
     let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
@@ -31,18 +32,22 @@ pub fn transform(l: &mut Lower, td: TNodeId, foreign: &FxHashSet<SymbolId>) -> R
     let stats = l.tpd.items(body).to_vec();
     let values = droppable(l, &stats);
     let trait_args = super::trait_params::trait_args(l, parents);
+    let calls_trait = l.tpd.items(parents).first().is_some_and(|&p| super::trait_params::calls_trait(l, p));
     let mut retained = retained(l, class, &stats, &trait_args, &values);
     retained.extend(foreign.iter().filter(|&&s| l.u.symbol(s).owner == Some(class)));
     let dropped: Vec<SymbolId> = values.iter().map(|&(v, _)| v).filter(|v| !retained.contains(v)).collect();
     let params = constructor_params(l, constr);
+    let mut roots = trait_args.clone();
     for stat in stats {
         let lazy = l.tpd.sym(stat).is_some_and(|s| has(l.u, s, LAZY));
-        let root = match *l.tpd.tree(stat) {
-            Tree::DefDef { .. } | Tree::TypeDef { .. } | Tree::ValDef { rhs: None, .. } => continue,
-            Tree::ValDef { .. } if lazy => continue,
-            Tree::ValDef { rhs: Some(rhs), .. } => rhs,
-            _ => stat,
-        };
+        match *l.tpd.tree(stat) {
+            Tree::DefDef { .. } | Tree::TypeDef { .. } | Tree::ValDef { rhs: None, .. } => {}
+            Tree::ValDef { .. } if lazy => {}
+            Tree::ValDef { rhs: Some(rhs), .. } => roots.push(rhs),
+            _ => roots.push(stat),
+        }
+    }
+    for root in roots {
         for t in super::explicit_outer::terms(l, root, false) {
             if let Tree::Select { qualifier, .. } = *l.tpd.tree(t)
                 && matches!(l.tpd.tree(qualifier), Tree::This { .. })
@@ -57,9 +62,8 @@ pub fn transform(l: &mut Lower, td: TNodeId, foreign: &FxHashSet<SymbolId>) -> R
             to_param(l, &params, t, field);
         }
     }
-    let Tree::Template { parents, .. } = *l.tpd.tree(template) else { unreachable!("a template") };
-    for parent in l.tpd.items(parents).to_vec() {
-        for t in subtrees(l.tpd, parent) {
+    if let Some(&superclass) = l.tpd.items(parents).first().filter(|_| !calls_trait) {
+        for t in subtrees(l.tpd, superclass) {
             if let Some(field) = field_ref(l, class, t) {
                 to_param(l, &params, t, field);
             }

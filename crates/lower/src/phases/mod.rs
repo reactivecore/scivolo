@@ -44,6 +44,7 @@ mod drop_parent_refinements;
 pub(crate) mod elideable;
 mod elim_opaque;
 mod elim_static_this;
+mod enclosing_stats;
 mod enum_values;
 mod enumerations;
 mod envelope;

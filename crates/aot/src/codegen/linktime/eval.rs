@@ -17,7 +17,7 @@ const MULTITHREADING: &str = "scala.scalanative.meta.linktimeinfo.isMultithreadi
 /// is no evaluation, and the methods being evaluated.
 pub struct Linktime {
     /// The value of `isMultithreadingEnabled`.
-    multithreading: bool,
+    pub multithreading: bool,
     /// The build mode, which sets `debugMode` and `releaseMode`.
     mode: Mode,
     values: HashMap<GlobalId, Option<Val>>,

@@ -10,6 +10,7 @@ mod frontend;
 mod gc_config;
 mod link;
 mod mode;
+mod optimize;
 mod proxies;
 mod reach;
 mod resources;

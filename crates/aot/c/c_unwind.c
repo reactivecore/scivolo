@@ -57,8 +57,9 @@ void scalanative_throw(void *exc) {
 
 void *scalanative_GC_alloc(void *info, uint64_t size);
 void *scalanative_GC_alloc_array(void *info, uint64_t length, uint64_t stride);
-void *scivolo_gc_try_alloc(void *info, uint64_t size);
-void *scivolo_gc_try_alloc_array(void *info, uint64_t length, uint64_t stride);
+void *scivolo_gc_allocator(void);
+void *scivolo_gc_try_alloc(void *info, uint64_t size, void *allocator);
+void *scivolo_gc_try_alloc_array(void *info, uint64_t length, uint64_t stride, void *allocator);
 
 // Allocates through the collector's slow path, as a guarded call: an array of `n` elements of
 // `stride` bytes if `stride` is not 0, else an object of `n` bytes. NULL with the OutOfMemoryError
@@ -72,20 +73,17 @@ static void *alloc_slow(void *info, uint64_t n, uint64_t stride) {
         allocated = stride != 0 ? scalanative_GC_alloc_array(info, n, stride) : scalanative_GC_alloc(info, n);
     }
     scivolo_aot_state.guard = outer;
+    scivolo_aot_state.allocator = scivolo_gc_allocator();
     return allocated;
 }
 
-// A zeroed object of `size` bytes with metadata `info`, or NULL with an OutOfMemoryError pending.
-void *scivolo_aot_new(void *info, int64_t size) {
-    void *object = scivolo_gc_try_alloc(info, size);
-    return object != 0 ? object : alloc_slow(info, size, 0);
-}
+// What compiled code calls where `scivolo_gc_try_alloc` gave NULL: a zeroed object of `size` bytes
+// with metadata `info`, or NULL with an OutOfMemoryError pending.
+void *scivolo_aot_new_slow(void *info, int64_t size) { return alloc_slow(info, size, 0); }
 
-// A zeroed array of `length` elements of `stride` bytes with metadata `info`, or NULL with an
-// OutOfMemoryError pending.
-void *scivolo_aot_new_array(void *info, int64_t length, int64_t stride) {
-    void *array = scivolo_gc_try_alloc_array(info, length, stride);
-    return array != 0 ? array : alloc_slow(info, length, stride);
+// The same for `scivolo_gc_try_alloc_array`: a zeroed array of `length` elements of `stride` bytes.
+void *scivolo_aot_new_array_slow(void *info, int64_t length, int64_t stride) {
+    return alloc_slow(info, length, stride);
 }
 
 // Stops the program when the heap is exhausted for an allocation `allocated` the runtime makes.
@@ -96,10 +94,14 @@ static void *or_exit(void *allocated) {
 }
 
 // A zeroed object of `size` bytes with metadata `info`; stops the program when the heap is exhausted.
-void *scivolo_aot_alloc(void *info, int64_t size) { return or_exit(scivolo_aot_new(info, size)); }
+void *scivolo_aot_alloc(void *info, int64_t size) {
+    void *object = scivolo_gc_try_alloc(info, size, scivolo_aot_state.allocator);
+    return object != 0 ? object : or_exit(scivolo_aot_new_slow(info, size));
+}
 
 // A zeroed array of `length` elements of `stride` bytes with metadata `info`; stops the program
 // when the heap is exhausted.
 void *scivolo_aot_alloc_array(void *info, int64_t length, int64_t stride) {
-    return or_exit(scivolo_aot_new_array(info, length, stride));
+    void *array = scivolo_gc_try_alloc_array(info, length, stride, scivolo_aot_state.allocator);
+    return array != 0 ? array : or_exit(scivolo_aot_new_array_slow(info, length, stride));
 }

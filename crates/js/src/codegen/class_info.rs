@@ -95,14 +95,16 @@ impl Gen<'_, '_> {
     }
 
     /// Determines the erased type of value `s` as erasure declares it: `BoxedUnit` for a
-    /// value of type `Unit`.
+    /// value of type `Unit` or of a value class over it.
     pub fn symbol_erasure(&mut self, s: SymbolId) -> Erased {
         let info = self.l.u.info(s);
-        match self.l.u.erase_value(info) {
-            Erased::Unit if matches!(self.l.u.symbol(s).kind, Kind::Val | Kind::Param) => {
-                Erased::boxed_unit()
-            }
-            e => e,
+        let erased = self.l.u.erase_value(info);
+        if !matches!(self.l.u.symbol(s).kind, Kind::Val | Kind::Param) {
+            return erased;
+        }
+        match erased {
+            Erased::Value(class, underlying) => Erased::Value(class, Box::new(underlying.boxing_unit())),
+            e => e.boxing_unit(),
         }
     }
 }

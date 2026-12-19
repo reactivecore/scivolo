@@ -27,7 +27,7 @@ def sum(list: Node): Long =
   s
 
 val Threads = 64
-val Rounds = 450
+val Rounds = 650
 val Length = 500
 
 /** Builds lists across suspensions, keeping one across many; adds their sums to `total` except

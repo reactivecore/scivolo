@@ -1,11 +1,13 @@
 //! Executables with threads, and the single-threaded ones of `--no-multithreading`.
 
-use crate::{build_sources, build_sources_with, check, check_expanded_in, output, run_main, timeout};
+use crate::{build_sources_with, check, check_expanded_in, output, run_main, timeout};
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::{Command, Output};
 
 const SINGLE_THREADED: &str = "--no-multithreading";
+/// The options of a debug and a release build, which allocate in different ways.
+const DEBUG_AND_RELEASE: [&[&str]; 2] = [&[], &["--mode", "release-full"]];
 /// A heap of 2 MB, in which collections run while the threads of a program run.
 const SMALL_HEAP: &str = "2M";
 /// A heap of 4 MB for `gcthreads`, whose four threads keep up to 1.5 MB alive between them: each
@@ -36,7 +38,12 @@ const SIGBUS: i32 = 7;
 /// Builds `tests/aot/name` and runs it with `args` and a heap of `heap` bytes; returns its output
 /// and its `.check` file.
 fn run_with_heap(name: &str, args: &[&str], heap: &str) -> (Output, String) {
-    let (dir, bin) = build_sources(name);
+    run_built_with_heap((name, &[]), args, heap)
+}
+
+/// As `run_with_heap`, with `name` built with `options`.
+fn run_built_with_heap((name, options): (&str, &[&str]), args: &[&str], heap: &str) -> (Output, String) {
+    let (dir, bin) = build_sources_with(name, options);
     let expected = std::fs::read_to_string(dir.join(format!("{name}.check"))).unwrap_or_default();
     let mut run = Command::new(bin);
     run.args(args).env("GC_INITIAL_HEAP_SIZE", heap).env("GC_MAXIMUM_HEAP_SIZE", heap);
@@ -46,7 +53,12 @@ fn run_with_heap(name: &str, args: &[&str], heap: &str) -> (Output, String) {
 /// Checks the output of `tests/aot/name` with a heap of `heap` bytes against its `.check` file;
 /// returns its stderr.
 fn check_with_heap(name: &str, heap: &str) -> String {
-    let (out, expected) = run_with_heap(name, &[], heap);
+    check_built_with_heap(name, &[], heap)
+}
+
+/// As `check_with_heap`, with `name` built with `options`.
+fn check_built_with_heap(name: &str, options: &[&str], heap: &str) -> String {
+    let (out, expected) = run_built_with_heap((name, options), &[], heap);
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
     assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{stderr}");
     assert!(out.status.success(), "{}: {stderr}", out.status);
@@ -72,7 +84,9 @@ fn assert_collections(stderr: &str) {
 
 #[test]
 fn threads_allocate_and_lock_while_collections_run() {
-    assert_collections(&check_with_heap("gcthreads", GCTHREADS_HEAP));
+    for options in DEBUG_AND_RELEASE {
+        assert_collections(&check_built_with_heap("gcthreads", options, GCTHREADS_HEAP));
+    }
 }
 
 #[test]
@@ -117,6 +131,11 @@ fn threads_c_created_call_scala_while_collections_run() {
 #[test]
 fn a_thread_c_created_releases_its_thread_when_it_ends() {
     check_small_heap("foreignexit");
+}
+
+#[test]
+fn a_thread_c_created_calls_scala_again_from_a_destructor() {
+    check_small_heap("foreigndestructor");
 }
 
 #[test]
@@ -228,9 +247,11 @@ fn a_virtual_thread_takes_its_stack_trace() {
 
 #[test]
 fn virtual_threads_resume_on_other_carriers_through_a_thousand_collections() {
-    let stderr = check_with_heap("vstress", VIRTUAL_THREADS_HEAP);
-    let count = stderr.trim().strip_prefix("collections: ").and_then(|n| n.parse::<u64>().ok());
-    assert!(count.is_some_and(|n| n >= 1000), "{stderr}");
+    for options in DEBUG_AND_RELEASE {
+        let stderr = check_built_with_heap("vstress", options, VIRTUAL_THREADS_HEAP);
+        let count = stderr.trim().strip_prefix("collections: ").and_then(|n| n.parse::<u64>().ok());
+        assert!(count.is_some_and(|n| n >= 1000), "{options:?}: {stderr}");
+    }
 }
 
 /// Parks 10 000 virtual threads at once, whose stacks are 20 000 mappings on Linux.

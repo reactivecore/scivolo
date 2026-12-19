@@ -31,12 +31,15 @@ void *scivolo_aot_alloc_array(void *info, int64_t length, int64_t stride);
 
 THREAD_LOCAL scivolo_aot_state_t scivolo_aot_state;
 
+void *scivolo_gc_allocator(void);
+uintptr_t scivolo_gc_marks(void);
 void scivolo_aot_thread_enter(void);
 void scivolo_aot_stack_sync(void);
 
 // The calling thread's state, which compiled code entered from C or back from a continuation's
 // switch of stacks puts into the pinned register; set up at the thread's first entry, with the
-// bounds of the stack that runs.
+// bounds of the stack that runs. Takes the allocator anew: the collector's record of a thread C
+// created ends in a destructor, after which another may still call compiled code.
 scivolo_aot_state_t *scivolo_aot_current_state(void) {
 #ifdef SCALANATIVE_MULTITHREADING_ENABLED
     if (scivolo_aot_state.stack_high == 0)
@@ -44,6 +47,8 @@ scivolo_aot_state_t *scivolo_aot_current_state(void) {
     else
         scivolo_aot_stack_sync();
 #endif
+    scivolo_aot_state.allocator = scivolo_gc_allocator();
+    scivolo_aot_state.marks = scivolo_gc_marks();
     return &scivolo_aot_state;
 }
 
@@ -127,6 +132,13 @@ void *scivolo_aot_itable(const ItableEntry *table, int64_t len, uint64_t key) {
     scivolo_aot_stop();
 }
 
+// In the slot of an interface method the class lacks.
+// Temporary until #115 (AbstractMethodError): the program stops.
+void scivolo_aot_no_method(void) {
+    fprintf(stderr, "scivolo-aot: no method for interface call\n");
+    scivolo_aot_stop();
+}
+
 // Reports code that names a class the classpath lacks, reached at run time, and stops.
 void scivolo_aot_missing(const char *what) {
     fprintf(stderr, "scivolo-aot: reached code that needs %s\n", what);
@@ -145,10 +157,3 @@ void *scalanative_static_classlist_section(void) {
     return bounds;
 }
 
-// Whether `trait` is among the `count` traits at `interfaces`.
-int8_t scivolo_aot_has_trait(void *const *interfaces, int32_t count, const void *trait) {
-    for (int32_t i = 0; i < count; i++)
-        if (interfaces[i] == trait)
-            return 1;
-    return 0;
-}

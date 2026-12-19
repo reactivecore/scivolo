@@ -750,6 +750,18 @@ fn variables_with_target_names_are_assigned() {
     runs_on_the_jvm("targetnamevars", "Targetnamevars");
 }
 
+/// Value classes as results of `synchronized`, boxed as dotty leaves them (#1113).
+#[test]
+fn synchronized_returns_value_classes() {
+    runs_on_the_jvm("syncvalue", "syncvalue");
+}
+
+/// Boxed value classes under a `try`, at the end of a block or ascribed among them (#1114).
+#[test]
+fn boxed_value_classes_wait_under_a_try() {
+    runs_on_the_jvm("boxedoperands", "boxedoperands");
+}
+
 /// The values of a trait beside methods of their names, a handwritten `x_=` among them, and
 /// overridden by values of narrower types (#936).
 #[test]

@@ -54,6 +54,16 @@ fn libraries_are_found_through_the_option() {
     check_linked(&dir, &sources().join("linked.scala"), &["--native-linking", &option]);
 }
 
+/// The method with the `@link` of `scivolomethod` is inlined in release mode.
+#[test]
+fn libraries_of_inlined_methods_are_linked() {
+    let dir = empty_dir("release");
+    build_libraries(&dir);
+    let option = format!("-L{}", dir.display());
+    let args = ["--mode", "release-full", "--native-linking", &option];
+    check_linked(&dir, &sources().join("linked.scala"), &args);
+}
+
 #[test]
 fn libraries_are_found_through_the_directive() {
     let dir = empty_dir("directive");

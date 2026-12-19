@@ -53,6 +53,16 @@ pub const PROGRAMS: &[Program] = &[
     program("namedarrayspread", "Test", "array spreads of named arguments beside defaults stay arrays"),
     program("completingimport", "completingimport.Test", "wildcard imports being typed are skipped"),
     program("completingparent", "Test", "parents completed under an import being typed keep their types"),
+    program(
+        "lazysuperargclass",
+        "lazysuperargclass",
+        "lazy values in the superclass constructor arguments of a named class, which dotty miscompiles (#1121)",
+    ),
+    program(
+        "lazysuperargs",
+        "lazysuperargs",
+        "lazy values in the superclass constructor arguments of an anonymous class (#1121)",
+    ),
     program("legacymatchvars", "Test", "legacy match types keep the outer constraint frozen"),
     program(
         "abstractapplpatterns",
@@ -96,6 +106,11 @@ pub const PROGRAMS: &[Program] = &[
         "fieldoverload",
         "fieldoverload.fieldoverload",
         "methods beside function fields of their names resolve by size",
+    ),
+    program(
+        "capturedmatches",
+        "capturedmatches",
+        "a match with a captured variable as its only result has the variable's type (#1120)",
     ),
     program(
         "capturedpathresults",
@@ -262,6 +277,11 @@ pub const PROGRAMS: &[Program] = &[
     program("inlinevals", "Inlinevals", "inline vals run on the JVM"),
     program("parentrefinements", "ParentRefinements", "members of parent refinements are dropped on the JVM"),
     program("viewdivergence", "ViewDivergence", "conversions for members diverge by their prototypes"),
+    program(
+        "classbeforetrait",
+        "classbeforetrait",
+        "classes before the parameterized traits they extend (#1129)",
+    ),
     program("namedtupleinit", "NamedTupleInit", "inline arguments narrowed to constants keep their skolems"),
     program("closures", "Closures", "closures run on the JVM"),
     program("concat", "Concat", "concatenations run on the JVM"),
@@ -304,6 +324,11 @@ pub const PROGRAMS: &[Program] = &[
     program("namedvarargs", "Namedvarargs", "named arguments of repeated methods run on the JVM"),
     program("sigpoly", "Sigpoly", "signature polymorphic calls run on the JVM"),
     program("explicitnulls", "Explicitnulls", "jdk members under explicit nulls run on the JVM"),
+    program(
+        "reorderedtraitargs",
+        "reorderedtraitargs",
+        "arguments of trait parents in another order than the parameters (#1127)",
+    ),
     program("javaannotations", "Javaannotations", "java annotations run on the JVM"),
     program("widejumps", "Widejumps", "jumps over 32 kib run on the JVM"),
     program("memberarrays", "Memberarrays", "arrays of type members cast as dotty on the JVM"),
@@ -811,6 +836,11 @@ pub const PROGRAMS: &[Program] = &[
         "getClass of a call whose method result is a match type reduced only at the call",
     ),
     program(
+        "nestedsuperargs",
+        "nestedsuperargs",
+        "superclass arguments of classes in constructors of local classes calling local methods (#1128)",
+    ),
+    program(
         "lambdaclassnames",
         "lambdaclassnames",
         "the full names of enums local to closures in their lookup methods' messages",
@@ -1040,11 +1070,26 @@ pub const PROGRAMS: &[Program] = &[
         "wildcardassigns",
         "assignments to variables typed by calls on a wildcard receiver",
     ),
+    program(
+        "traitarglambdas",
+        "traitarglambdas",
+        "lambdas, methods and lazy values in trait arguments of local and anonymous classes (#1124)",
+    ),
     program("placeholderdefaults", "placeholderdefaults", "default arguments `identity[Request[F]](_)`"),
+    program(
+        "deadbranchclasses",
+        "deadbranchclasses",
+        "classes that use locals in code a constant condition never runs are dropped (#1119)",
+    ),
     program(
         "matchavoid",
         "Test",
         "a block whose function type takes a match type over a local value takes Nothing (#1039)",
+    ),
+    program(
+        "paramsintraitargs",
+        "paramsintraitargs",
+        "constructor parameters in trait arguments and in local classes of secondary constructors (#1125)",
     ),
     program(
         "summonfromfailing",

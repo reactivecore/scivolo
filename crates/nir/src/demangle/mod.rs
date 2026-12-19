@@ -14,6 +14,12 @@ pub fn sig(s: &str) -> String {
     }
 }
 
+/// Determines whether mangled member signature `s` is a static method's, which has no `this`.
+pub fn is_static(s: &str) -> bool {
+    let text = sig(s);
+    text.starts_with("static ") || text.starts_with("private static[")
+}
+
 struct Demangler {
     chars: Vec<char>,
     pos: usize,

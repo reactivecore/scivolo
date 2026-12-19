@@ -1,0 +1,19 @@
+1abc 1a 2ac 1ab
+2abc 1a 1ac 1ab
+2ab 1a 2ac 2ab
+2ab 1a 1ac 2ab
+2a 1ab 2abc 2ac
+2a 1ab 1abc 1ac
+2a 1abc 2ab 2ac
+2a 2abc 2ab 1ac
+yes true ab
+no false ab
+no false a
+no false a
+List(1005, 1005, 50001, 3003)
+Vector(large, small, small, small, small, large, small, large)
+List(2, 5, 0)
+List(603, 1, 605, 0)
+List(-1, -1, 0, 3)
+Vector(beyond, in, beyond, in, beyond, out, in, beyond, beyond)
+List(other, int 4, other, short a, short ab, other, none, none)

@@ -77,6 +77,8 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 | [0158](0158-file-groups-in-processes.md) | File groups in processes | Each process writes one group's output, the other files' bodies `???` | |
 | [0159](0159-stackalloc-memory-from-the-collector.md) | `stackalloc` memory of executables | Arrays from the collector, kept alive by a frame slot | |
 | [0160](0160-threads-in-executables.md) | Threads in executables | OS threads by default on Scala Native's multithreaded runtime | |
+| [0163](0163-nir-optimizer-of-release-builds.md) | NIR optimizer of release builds | A first translation finds the closed world, the second inlines with it | |
+| [0164](0164-exceptions-stay-flags-in-release-builds.md) | Exceptions stay flags in release builds | Measured: unwinding with tables would save 5 % at most | |
 
 ## Macros
 

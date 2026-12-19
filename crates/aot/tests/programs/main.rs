@@ -1,6 +1,7 @@
 mod exported;
 mod linked;
 mod multithreading;
+mod optional;
 mod together;
 
 use std::io::Read;
@@ -303,6 +304,60 @@ fn struct_values_are_built_passed_and_read() {
     assert_eq!(run_bin(&bin, &["other"]), "9\n10 20\n6 3\nfalse -7 -7.0 9.0\n");
 }
 
+/// Builds the program `name` of tests/aot in every mode and compares its output with its `.check`.
+fn check_in_every_mode(name: &str) {
+    for mode in ["debug", "release-size", "release-fast", "release-full"] {
+        let (dir, bin) = build_sources_with(name, &["--mode", mode]);
+        let check = dir.join(format!("{name}.check"));
+        let expected = std::fs::read_to_string(check).expect("the .check file");
+        assert_eq!(run_bin(&bin, &[]), expected, "{mode}");
+    }
+}
+
+#[test]
+fn optimized_programs_keep_their_meaning() {
+    check_in_every_mode("optimized");
+    check_in_every_mode("inlined");
+    check_in_every_mode("boxes");
+    check_in_every_mode("nulls");
+    check_in_every_mode("early");
+    check_in_every_mode("objects");
+    check_in_every_mode("known");
+    check_in_every_mode("addresses");
+}
+
+/// Conditionals that choose a value, which release builds compile without a jump (#1105).
+#[test]
+fn conditionals_choose_values_in_every_mode() {
+    check_in_every_mode("choices");
+}
+
+/// Conditions of several parts, which release builds branch on one by one (#1105).
+#[test]
+fn parts_of_conditions_run_in_order_and_decide() {
+    check_in_every_mode("conditions");
+}
+
+/// Type tests whose result release builds know, and negated conditions (#1105).
+#[test]
+fn type_tests_with_a_known_result() {
+    check_in_every_mode("typetests");
+}
+
+#[test]
+fn methods_of_a_null_object_throw() {
+    check_in_every_mode("nullobject");
+}
+
+#[test]
+fn interface_calls_and_modules_keep_their_meaning() {
+    check_in_every_mode("dispatch");
+    let options = ["--mode", "release-full", "--no-multithreading"];
+    let (dir, bin) = build_sources_with("dispatch", &options);
+    let expected = std::fs::read_to_string(dir.join("dispatch.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &["single"]), expected, "{options:?}");
+}
+
 #[test]
 fn c_string_literals_end_in_a_nul_byte() {
     let (dir, bin) = build_sources("cstrings");
@@ -317,6 +372,24 @@ fn stackalloc_memory_is_scanned_and_released() {
     let expected = std::fs::read_to_string(dir.join("stackallocs.check")).expect("the .check file");
     let out = output(Command::new(bin).env("GC_MAXIMUM_HEAP_SIZE", "209715200"), "run", timeout());
     assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{}", String::from_utf8_lossy(&out.stderr));
+}
+
+/// `synchronized` on `null` throws, with and without multithreading.
+#[test]
+fn synchronized_on_null_throws() {
+    let (dir, bin) = build_sources("syncnull");
+    let expected = std::fs::read_to_string(dir.join("syncnull.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &[]), expected);
+    assert_eq!(run_bin(&bin, &["threads"]), format!("npe\n{expected}10\n"));
+    let (_, bin) = build_sources_with("syncnull", &["--no-multithreading"]);
+    assert_eq!(run_bin(&bin, &[]), expected);
+}
+
+#[test]
+fn synchronized_evaluates_its_receiver_once() {
+    let (dir, bin) = build_sources("synconce");
+    let expected = std::fs::read_to_string(dir.join("synconce.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &[]), expected);
 }
 
 /// Runs the program with a heap of 8 MB, with and without multithreading.
