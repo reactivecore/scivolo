@@ -79,7 +79,8 @@ fn discovered_programs(dir: &Path) -> (Vec<String>, Vec<String>) {
     for line in lines.lines().filter(|l| !l.starts_with('#')) {
         let [check, program, _reason] =
             line.splitn(3, ' ').collect::<Vec<_>>().try_into().expect("a check, a program and a reason");
-        assert!(programs.iter().any(|p| p == program), "not-lowered.txt: no program {program}");
+        let name = program.split('/').next().unwrap_or_default();
+        assert!(programs.iter().any(|p| p == name), "not-lowered.txt: no program {name}");
         assert!(["run", "nir"].contains(&check), "not-lowered.txt: no check {check}");
         if check == "run" {
             programs.retain(|p| p != program);
