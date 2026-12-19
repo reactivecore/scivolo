@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """tests/programs from source through scivolo-aot as native executables, run and their stdout
-compared with the program's `.check`, compile and run stopped after 20 s each.
+compared with the program's `.check`, a compile stopped after `COMPILE_TIMEOUT` s, a run after
+`RUN_TIMEOUT` s.
 
 Writes results.tsv (program, outcome, detail) and refusals.txt (the failures' details without
 positions, counted) under tmp/aot/src, and there the stderr of each program.
@@ -8,11 +9,13 @@ positions, counted) under tmp/aot/src, and there the stderr of each program.
 import collections
 import re
 
-from harness import PROGRAMS, RELEASE, ROOT, each, first_line, program_names, run, save
+from harness import PROGRAMS, RELEASE, ROOT, THREADS, each, first_line, program_names, run, save
 
 WORK = ROOT / "tmp/aot/src"
 SCIVOLO_AOT = RELEASE / "scivolo-aot"
-TIMEOUT = 20
+# Against hangs: on a CI runner shared by the jobs of a pipeline a step takes several times as long.
+COMPILE_TIMEOUT = 120
+RUN_TIMEOUT = 60
 UNSUPPORTED = re.compile(r"^scivolo-aot: reached code that needs .*", re.M)
 POSITION = re.compile(r" at [^ ]+:\d+:\d+")
 
@@ -23,14 +26,15 @@ def one(name):
     if not check.exists():
         return "skipped", "no .check"
     exe.unlink(missing_ok=True)
-    code, _, err = run([SCIVOLO_AOT, "-o", exe, "--main", name, f"tests/programs/{name}"], TIMEOUT, cwd=ROOT)
+    compile_ = [SCIVOLO_AOT, "--threads", THREADS, "-o", exe, "--main", name, f"tests/programs/{name}"]
+    code, _, err = run(compile_, COMPILE_TIMEOUT, cwd=ROOT)
     (WORK / f"{name}.err").write_text(err)
     if code is None:
         return "timeout", "compile"
     if code != 0:
         line = next((l for l in err.splitlines() if l.startswith("scivolo-aot:")), first_line(err))
         return "not compiled", first_line(line)
-    code, out, err = run([exe], TIMEOUT, cwd=ROOT)
+    code, out, err = run([exe], RUN_TIMEOUT, cwd=ROOT)
     (WORK / f"{name}.err").write_text(err)
     (WORK / f"{name}.out").write_text(out)
     exe.unlink()
