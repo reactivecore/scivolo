@@ -13,7 +13,7 @@ use names::nme;
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
 use tasty::tags::{FIELDaccessor, LAZY, MUTABLE};
-use tasty::{Erased, Kind, SymbolId};
+use tasty::{Erased, Kind, SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree, Walk, traverse};
 
 /// Makes the variables in class definition `td` that closures capture shared references.
@@ -89,18 +89,27 @@ fn collect(l: &mut Lower, t: TNodeId, class: SymbolId, out: &mut FxHashSet<Symbo
     });
 }
 
-/// Replaces the singleton types of the variables of `refs` in the types of the trees under `td`
-/// by the variables' types, so that they erase as before the variables became references.
+/// Replaces the singleton types of the variables of `refs` by the variables' types, in the types of
+/// the trees under `td` and of the values and labels they define, as of a match with the result `x`,
+/// so that they erase as before the variables became references.
 fn widen_singletons(l: &mut Lower, td: TNodeId, refs: &FxHashMap<SymbolId, Ref>) {
     for t in subtrees(l.tpd, td) {
-        let Some(tpe) = l.tpd.get(t).tpe else { continue };
-        let widened = l
-            .u
-            .map_type(tpe, &mut |u, part| u.sym_of(part).filter(|s| refs.contains_key(s)).map(|s| u.info(s)));
-        if widened != tpe {
-            l.tpd.get_mut(t).tpe = Some(widened);
+        if let Some(tpe) = l.tpd.get(t).tpe {
+            l.tpd.get_mut(t).tpe = Some(widened(l, tpe, refs));
+        }
+        if let (Tree::ValDef { .. } | Tree::Labeled { .. }, Some(s)) = (l.tpd.tree(t), l.tpd.sym(t)) {
+            let info = l.u.info(s);
+            let widened = widened(l, info, refs);
+            if widened != info {
+                l.u.set_info(s, widened);
+            }
         }
     }
+}
+
+/// `tpe` with the types of the variables of `refs` for their singleton types.
+fn widened(l: &mut Lower, tpe: TypeId, refs: &FxHashMap<SymbolId, Ref>) -> TypeId {
+    l.u.map_type(tpe, &mut |u, part| u.sym_of(part).filter(|s| refs.contains_key(s)).map(|s| u.info(s)))
 }
 
 /// Rewrites the definitions, reads and writes of the variables of `refs` in class definition
