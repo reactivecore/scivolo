@@ -5,18 +5,18 @@
 //! the constructor's parameters and the values the call defines before it, called in its place:
 //! static in a top-level class, else after the class, local or of the enclosing class.
 
+use super::enclosing_stats::{Enclosing, stats_of};
 use super::lift_names::fresh;
 use super::local_free::is_term;
 use super::walk::subtrees;
 use crate::definitions::{symbol, type_ref};
-use crate::symbols::is_static;
+use crate::symbols::{has, is_static};
 use crate::{Lower, Result, unsupported};
 use names::{name_kinds, nme};
-use rustc_hash::FxHashMap;
 use syntax::ast::Span;
-use tasty::tags::{PRIVATE, STATIC, SYNTHETIC};
+use tasty::tags::{LAZY, PRIVATE, STATIC, SYNTHETIC};
 use tasty::{Flags, Kind, NameId, SymbolId, Type, TypeId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{List, TNodeId, Tree};
 
 /// The class whose superclass call is hoisted from, its constructor definition, whether it is
 /// local, whether it is not top-level, the methods hoisted so far, where a hoisting involves a
@@ -76,39 +76,6 @@ pub fn transform(l: &mut Lower, root: TNodeId, td: TNodeId, enclosing: &mut Encl
     Ok(())
 }
 
-/// The block or template each class definition of a unit is a statement of, the first in
-/// `subtrees` order, found at first use.
-#[derive(Default)]
-pub struct Enclosing(Option<FxHashMap<TNodeId, TNodeId>>);
-
-impl Enclosing {
-    /// Finds the block or template of unit `root` that class definition `td` is a statement of.
-    fn of(&mut self, l: &Lower, root: TNodeId, td: TNodeId) -> Option<TNodeId> {
-        let has = |t: TNodeId| stats_of(l, t).is_some_and(|s| l.tpd.items(s).contains(&td));
-        let found = self.0.get_or_insert_with(|| {
-            let mut found = FxHashMap::default();
-            for t in subtrees(l.tpd, root) {
-                for &s in stats_of(l, t).map_or(&[][..], |s| l.tpd.items(s)) {
-                    if matches!(l.tpd.tree(s), Tree::TypeDef { .. }) {
-                        found.entry(s).or_insert(t);
-                    }
-                }
-            }
-            found
-        });
-        let known = found.get(&td).copied().filter(|&t| has(t));
-        known.or_else(|| subtrees(l.tpd, root).into_iter().find(|&t| has(t)))
-    }
-}
-
-/// The statements of `t` if a block or template.
-fn stats_of(l: &Lower, t: TNodeId) -> Option<typer::tpd::List> {
-    match *l.tpd.tree(t) {
-        Tree::Block { stats, .. } | Tree::Template { body: stats, .. } => Some(stats),
-        _ => None,
-    }
-}
-
 /// Hoists the arguments of superclass call `call`, a block defining values `lifted` and those
 /// of its statements (dotty's `hoistSuperArgsFromCall`).
 fn from_call(l: &mut Lower, h: &mut Hoister, call: TNodeId, lifted: &mut Vec<SymbolId>) {
@@ -134,36 +101,45 @@ fn from_call(l: &mut Lower, h: &mut Hoister, call: TNodeId, lifted: &mut Vec<Sym
         }
         Tree::Apply { fun, args } => {
             from_call(l, h, fun, lifted);
-            let mut items = l.tpd.items(args).to_vec();
-            let (mut end, mut changed) = (l.tpd.span(fun).end(), false);
-            for arg in &mut items {
-                if let Tree::Typed { expr, tpt } = *l.tpd.tree(*arg)
-                    && l.u.is_class_named(l.tpd.tpe(tpt), tasty::defn::REPEATED)
-                    && needs_hoist(l, expr)
-                {
-                    let call = hoist(l, h, expr, lifted, Span::at(end));
-                    l.tpd.get_mut(*arg).tree = Tree::Typed { expr: call, tpt };
-                } else if needs_hoist(l, *arg) {
-                    *arg = hoist(l, h, *arg, lifted, Span::at(end));
-                    changed = true;
-                } else if l.tpd.span(*arg).exists() {
-                    end = end.max(l.tpd.span(*arg).end());
-                }
-            }
-            if changed {
-                let args = l.tpd.list(&items);
-                l.tpd.get_mut(call).tree = Tree::Apply { fun, args };
-            }
+            let mut end = l.tpd.span(fun).end();
+            let args = from_args(l, h, args, lifted, &mut end);
+            l.tpd.get_mut(call).tree = Tree::Apply { fun, args };
         }
         _ => {}
     }
 }
 
-/// Whether superclass constructor argument `arg` defines methods or classes or creates instances
-/// of classes that are not static (dotty's `needsHoist`).
+/// Hoists those of `args` that need it, of a sequence of varargs each element by itself; `end` is
+/// the end of the last argument left in place.
+fn from_args(l: &mut Lower, h: &mut Hoister, args: List, lifted: &[SymbolId], end: &mut u32) -> List {
+    let mut items = l.tpd.items(args).to_vec();
+    for arg in &mut items {
+        if let Tree::Typed { expr, tpt } = *l.tpd.tree(*arg)
+            && l.u.is_class_named(l.tpd.tpe(tpt), tasty::defn::REPEATED)
+            && needs_hoist(l, expr)
+        {
+            if let Tree::SeqLiteral { elems, elemtpt } = *l.tpd.tree(expr) {
+                let elems = from_args(l, h, elems, lifted, end);
+                l.tpd.get_mut(expr).tree = Tree::SeqLiteral { elems, elemtpt };
+            } else {
+                let call = hoist(l, h, expr, lifted, Span::at(*end));
+                l.tpd.get_mut(*arg).tree = Tree::Typed { expr: call, tpt };
+            }
+        } else if needs_hoist(l, *arg) {
+            *arg = hoist(l, h, *arg, lifted, Span::at(*end));
+        } else if l.tpd.span(*arg).exists() {
+            *end = l.tpd.span(*arg).end().max(*end);
+        }
+    }
+    l.tpd.list(&items)
+}
+
+/// Whether superclass constructor argument `arg` defines methods, lazy values or classes or creates
+/// instances of classes that are not static (dotty's `needsHoist`, which leaves lazy values).
 fn needs_hoist(l: &mut Lower, arg: TNodeId) -> bool {
     subtrees(l.tpd, arg).into_iter().any(|t| match *l.tpd.tree(t) {
         Tree::DefDef { .. } | Tree::Template { .. } => true,
+        Tree::ValDef { .. } => l.tpd.sym(t).is_some_and(|s| has(l.u, s, LAZY)),
         Tree::New { tpt } => {
             let tpe = l.tpd.tpe(tpt);
             l.u.class_symbol(tpe).is_some_and(|c| !is_static(l.u, c))
@@ -260,7 +236,11 @@ fn hoist(l: &mut Lower, h: &mut Hoister, arg: TNodeId, lifted: &[SymbolId], span
     let defined: Vec<SymbolId> = subtrees(l.tpd, arg)
         .into_iter()
         .filter(|&t| {
-            matches!(l.tpd.tree(t), Tree::ValDef { .. } | Tree::DefDef { .. } | Tree::TypeDef { .. })
+            let tree = l.tpd.tree(t);
+            matches!(
+                tree,
+                Tree::ValDef { .. } | Tree::DefDef { .. } | Tree::TypeDef { .. } | Tree::Bind { .. }
+            )
         })
         .filter_map(|t| l.tpd.sym(t))
         .collect();

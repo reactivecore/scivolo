@@ -53,6 +53,16 @@ pub const PROGRAMS: &[Program] = &[
     program("namedarrayspread", "Test", "array spreads of named arguments beside defaults stay arrays"),
     program("completingimport", "completingimport.Test", "wildcard imports being typed are skipped"),
     program("completingparent", "Test", "parents completed under an import being typed keep their types"),
+    program(
+        "lazysuperargclass",
+        "lazysuperargclass",
+        "lazy values in the superclass constructor arguments of a named class, which dotty miscompiles (#1121)",
+    ),
+    program(
+        "lazysuperargs",
+        "lazysuperargs",
+        "lazy values in the superclass constructor arguments of an anonymous class (#1121)",
+    ),
     program("legacymatchvars", "Test", "legacy match types keep the outer constraint frozen"),
     program(
         "abstractapplpatterns",

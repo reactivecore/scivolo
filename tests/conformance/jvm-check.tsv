@@ -168,6 +168,8 @@ jvm/latertypemembers	scalac failed		compiles against its lib
 jvm/lazyclassvalues	same		
 jvm/lazyhandles	same		
 jvm/lazyprefixes	same		
+jvm/lazysuperargclass	differ	lazysuperargclass$.class	upstream bug 97 (case 3)
+jvm/lazysuperargs	differ	lazysuperargs$.class	case 2: arguments with a lazy val are evaluated in a method of their own
 jvm/lazyvals	same		
 jvm/legacymatchvars	same		
 jvm/liftedanonouter	same		

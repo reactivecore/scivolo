@@ -2849,3 +2849,24 @@ the release binaries, run from the repository root:
     - **Observed**: `true`, `3`.
     - **Checked**: 2026-12-19, reproduces.
     - **scivolo**: no — the lowering evaluates it once (case 3, #1112, `tests/aot/synconce`).
+97. **A `lazy val` in a super constructor argument of a nested class makes a class the JVM refuses**
+    (`HoistSuperArgs`): `needsHoist` looks for methods and classes, not for lazy values, which
+    `LazyVals` turns into methods only later. `LambdaLift` then makes the `$lzyINIT` method an
+    instance method of the class, called on `this` before the super constructor. A top-level
+    class works; a top-level `object` is refused with "super constructor cannot be passed a self
+    reference".
+    - **Reproduce**: `scala-cli run -S 3.9.0 bug.scala`.
+
+      ```scala
+      // bug.scala
+      object bug {
+        class Base(val n: Int)
+        class C(a: Int) extends Base({ lazy val x = a + 1; x + x })
+        def main(args: Array[String]): Unit = println(new C(1).n)
+      }
+      ```
+
+    - **Expected**: `4`.
+    - **Observed**: `java.lang.VerifyError: Bad type on operand stack` in `bug$C.<init>`.
+    - **Checked**: 2026-12-19, reproduces.
+    - **scivolo**: no — prints `4` on the VM, as an executable and on the JVM.
