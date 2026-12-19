@@ -1,7 +1,7 @@
 // Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/NirGenExpr.scala
 //! `synchronized` (nscplugin's `genSynchronized`): the body between `enterMonitor` and
-//! `exitMonitor` of the receiver, the exit on every edge leaving the body.
+//! `exitMonitor` of the receiver, which is evaluated once, the exit on every edge leaving the body.
 
 use super::Gen;
 use crate::{Result, unsupported};
@@ -9,28 +9,24 @@ use nir::{Param, Type, Val, ValId};
 use typer::tpd::{TNodeId, Tree};
 
 impl Gen<'_, '_> {
-    /// A call of `synchronized` selected by `fun`, after evaluating the receiver if `fun` has a
-    /// type argument (nscplugin's `genApplyTypeApply`).
+    /// A call of `synchronized` selected by `fun`.
     pub fn gen_synchronized(&mut self, fun: TNodeId, args: &[TNodeId]) -> Result<ValId> {
-        let (sel, typed) = match *self.l.tpd.tree(fun) {
-            Tree::TypeApply { fun, .. } => (fun, true),
-            _ => (fun, false),
+        let sel = match *self.l.tpd.tree(fun) {
+            Tree::TypeApply { fun, .. } => fun,
+            _ => fun,
         };
         let (&Tree::Select { qualifier, .. }, &[body]) = (self.l.tpd.tree(sel), args) else {
             return unsupported(self.l.tpd.span(fun), "`synchronized` without a receiver or body");
         };
-        if typed {
-            self.gen_expr(qualifier)?;
-        }
-        self.gen_monitored(qualifier, body)
+        let receiver = self.gen_expr(qualifier)?;
+        self.gen_monitored(receiver, body)
     }
 
-    fn gen_monitored(&mut self, receiver: TNodeId, body: TNodeId) -> Result<ValId> {
+    fn gen_monitored(&mut self, receiver: ValId, body: TNodeId) -> Result<ValId> {
         let monitors = self.l.monitors()?;
-        let span = self.l.tpd.span(receiver);
         let at = self.m.pos;
         let (normal, handler, merge) = (self.fresh(), self.fresh(), self.fresh());
-        self.gen_apply_static(monitors.enter, None, &[receiver], span)?;
+        self.call_static(monitors.enter, None, vec![receiver]);
         let (result, insts) = self.nested(|g| -> Result<_> {
             let outer = g.m.unwind_handler.replace(handler);
             g.label(normal, Vec::new());
@@ -52,7 +48,7 @@ impl Gen<'_, '_> {
         let (retty, merge_v) = result?;
         let exit = |g: &mut Self| {
             let saved = g.at(at);
-            g.gen_apply_static(monitors.exit, None, &[receiver], span)?;
+            g.call_static(monitors.exit, None, vec![receiver]);
             g.m.pos = saved;
             Ok(())
         };

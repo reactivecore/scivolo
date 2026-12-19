@@ -330,6 +330,13 @@ fn synchronized_on_null_throws() {
     assert_eq!(run_bin(&bin, &[]), expected);
 }
 
+#[test]
+fn synchronized_evaluates_its_receiver_once() {
+    let (dir, bin) = build_sources("synconce");
+    let expected = std::fs::read_to_string(dir.join("synconce.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &[]), expected);
+}
+
 /// Runs the program with a heap of 8 MB, with and without multithreading.
 #[test]
 fn an_exhausted_heap_throws_out_of_memory_error() {

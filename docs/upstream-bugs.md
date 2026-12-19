@@ -2793,3 +2793,33 @@ the release binaries, run from the repository root:
       without multithreading, ignores the null and prints `1`.
     - **Checked**: 2026-12-19, reproduces.
     - **scivolo**: no — the overlay's `enterMonitor` checks for null (case 3, #1111, `tests/aot/syncnull`).
+96. **`synchronized` evaluates its receiver three times** (Scala Native 0.5.13, `NirGenExpr.genSynchronized`):
+    - The tree of the receiver is generated before the body, for `enterMonitor` and for `exitMonitor`. A body
+      that assigns the variable holding the lock so releases another object, and the first stays locked.
+    - **Reproduce**: `scala-cli --power package -S 3.9.0 --native --native-version 0.5.13 -o bug
+      bug.scala`, then `./bug`.
+
+      ```scala
+      // bug.scala
+      object bug {
+        var lock: Object = new Object
+        var calls = 0
+        def next(): Object = { calls += 1; lock }
+
+        def main(args: Array[String]): Unit = {
+          val t = new Thread(() => ())
+          t.start()
+          t.join()
+          val first = lock
+          lock.synchronized { lock = new Object }
+          println(Thread.holdsLock(first))
+          next().synchronized(())
+          println(calls)
+        }
+      }
+      ```
+
+    - **Expected**: `false`, `1`, as on the JVM.
+    - **Observed**: `true`, `3`.
+    - **Checked**: 2026-12-19, reproduces.
+    - **scivolo**: no — the lowering evaluates it once (case 3, #1112, `tests/aot/synconce`).

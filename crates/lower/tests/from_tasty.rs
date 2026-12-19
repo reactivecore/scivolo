@@ -40,7 +40,6 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.Extending", &[Mask::Columns]),
     ("macrolib.FieldCounter", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.ForwardEnums", &[Mask::Columns]),
-    ("macrolib.Held", &[Mask::Columns]),
     ("macrolib.Inherited", &[Mask::Columns]),
     ("macrolib.Initializing", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.IsUnion", &[Mask::Columns, Mask::QuoteEncoding]),
@@ -91,8 +90,10 @@ const NESTED: [&str; 2] = ["macrolib.Retained", "macrolib.Annotated"];
 
 /// The TASTy files lowered but not compared, as their quotes share a type where dotty's write it
 /// again, or the reverse, which `QuoteEncoding` does not mask (`SHARING`): a quote of a tuple
-/// above 22, a quote of a refinement by a type lambda, a quote with an annotated definition.
-const LOWERED_ONLY: [&str; 3] = ["macrolib.WideTuples", "macrolib.ReprQuotes", "macrolib.QuotedAnnotated"];
+/// above 22, a quote of a refinement by a type lambda, a quote with an annotated definition; and one
+/// with `synchronized`, whose receiver Scala Native evaluates three times (docs/upstream-bugs.md 96).
+const LOWERED_ONLY: [&str; 4] =
+    ["macrolib.WideTuples", "macrolib.ReprQuotes", "macrolib.QuotedAnnotated", "macrolib.Held"];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
