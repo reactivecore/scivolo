@@ -5,8 +5,8 @@ use crate::optimize::for_each_local;
 use nir::{Bin, Body, Inst, Local, Next, Op, Param, Pool, Type};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-/// Operations and inner choices a conditional may do on both of its sides at most to become a
-/// choice between values.
+/// Operations, inner conditionals and jumps between blocks with parameters both sides of a
+/// conditional may have at most for it to become a choice between values.
 const MAX_SPECULATED: usize = 4;
 
 /// The blocks of a body that only compute values, without an effect.
