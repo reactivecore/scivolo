@@ -25,6 +25,7 @@ impl FnBuilder<'_, '_> {
         match unwind {
             Next::Unwind(param, to) => {
                 let handler = self.b.create_block();
+                self.b.set_cold_block(handler);
                 self.b.ins().brif(exc, handler, &[], cont, &[]);
                 self.b.switch_to_block(handler);
                 let zero = self.b.ins().iconst(self.decls.ptr, 0);
@@ -68,6 +69,7 @@ impl FnBuilder<'_, '_> {
     /// The block returning zero values to a caller that finds the slot set.
     pub fn define_propagate(&mut self) {
         let Some(block) = self.propagate else { return };
+        self.b.set_cold_block(block);
         self.b.switch_to_block(block);
         let types: Vec<types::Type> = self.b.func.signature.returns.iter().map(|r| r.value_type).collect();
         let zeros: Vec<Value> = types

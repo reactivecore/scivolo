@@ -34,6 +34,7 @@ mod overflow;
 mod program;
 mod replaced;
 mod rtti_layout;
+mod selects;
 mod services;
 mod signatures;
 mod stack_check;

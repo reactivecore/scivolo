@@ -32,6 +32,7 @@ impl FnBuilder<'_, '_> {
         if shared {
             self.fail_blocks.insert(throw, fail);
         }
+        self.b.set_cold_block(fail);
         self.b.ins().brif(ok, cont, &[], fail, &[]);
         self.b.switch_to_block(fail);
         self.throw_runtime(throw, args)?;
@@ -53,6 +54,7 @@ impl FnBuilder<'_, '_> {
     pub fn check_call(&mut self, ok: Value, f: FuncId, args: &[Value]) -> R<()> {
         let (cont, fail) = (self.b.create_block(), self.b.create_block());
         self.b.ins().brif(ok, cont, &[], fail, &[]);
+        self.b.set_cold_block(fail);
         self.b.switch_to_block(fail);
         self.throwing_call(f, args)?;
         self.b.switch_to_block(cont);
@@ -65,6 +67,9 @@ impl FnBuilder<'_, '_> {
         self.b.ins().call(fref, args);
         let unwind = self.unwind.clone();
         self.after_call(&unwind)?;
+        if let Some(after) = self.b.current_block() {
+            self.b.set_cold_block(after);
+        }
         self.b.ins().trap(TrapCode::unwrap_user(2));
         Ok(())
     }

@@ -43,7 +43,9 @@ impl FnBuilder<'_, '_> {
                 if let (Some(flow), nir::Val::Local(c, _)) = (&mut self.flow, self.reach.world.pool.val(*c)) {
                     flow.branch(c.0, then, els);
                 }
-                self.branch(*c, then, els)?
+                if !self.select(*c, then, els)? {
+                    self.branch(*c, then, els)?
+                }
             }
             Inst::Switch(scrut, default, cases) => self.switch(*scrut, default, cases)?,
             Inst::Unreachable(_) => {

@@ -1,6 +1,7 @@
 //! What holds at a point of a function because control has passed another: checks made before are
 //! not made again, and modules loaded before are not loaded again.
 
+mod arms;
 mod dominators;
 mod graph;
 mod learn;
@@ -9,6 +10,7 @@ pub use dominators::Dominators;
 pub use graph::Graph;
 
 use crate::classes::ClassId;
+use arms::Arms;
 use cranelift_codegen::ir::Value;
 use graph::{end, start};
 use nir::{Body, Local, Next};
@@ -25,6 +27,8 @@ pub enum Fact {
 /// The facts of one function while its blocks are translated in order.
 pub struct Flow {
     graph: Graph,
+    /// The blocks that can become a choice between values.
+    pub arms: Arms,
     /// The block being translated.
     current: u32,
     /// The nodes after which each fact holds.
@@ -39,8 +43,10 @@ pub struct Flow {
 impl Flow {
     /// Starts at the entry of `body` with nothing known.
     pub fn new(body: &Body) -> Self {
+        let graph = Graph::new(body);
         Flow {
-            graph: Graph::new(body),
+            arms: Arms::new(body, &graph),
+            graph,
             current: 0,
             facts: FxHashMap::default(),
             modules: FxHashMap::default(),

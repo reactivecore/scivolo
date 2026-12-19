@@ -55,6 +55,8 @@ pub struct FnBuilder<'a, 'w> {
     pub func: Option<nir::GlobalId>,
     /// The locals instructions read.
     pub read: HashSet<u64>,
+    /// The labels whose blocks were translated as one side of a choice.
+    pub chosen_arms: HashSet<u64>,
     /// What earlier blocks have checked and loaded, in a release build.
     pub flow: Option<Flow>,
 }
@@ -86,6 +88,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
             ret_ty: None,
             has_this: false,
             stackalloc_slots: HashMap::new(),
+            chosen_arms: HashSet::new(),
             begun: HashSet::new(),
             release_fence: false,
             func: None,
@@ -122,7 +125,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
             let pos = body.positions.get(n).map_or(SourceLoc::default(), |p| SourceLoc::new(p.0));
             self.b.set_srcloc(pos);
             if let Inst::Label(l, params) = inst {
-                if !reachable.contains(&l.0) {
+                if !reachable.contains(&l.0) || self.chosen_arms.contains(&l.0) {
                     open = false;
                     continue;
                 }
