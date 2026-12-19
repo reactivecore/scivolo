@@ -79,6 +79,15 @@ object objects {
     Iterator(1, 2, 3).flatMap(i => Iterator.fill(i)(i)).mkString(","),
     List(3, 1, 2).view.map(_ + 1).filter(_ > 2).toList, Option(n).filter(_ > 3).map(_ + 1).getOrElse(-1))
 
+  @inline def twice(f: () => Unit): Unit = { f(); f() }
+  /** A captured variable read where a handler catches. */
+  def capturedInTry(z: Boolean, n: Int): Int = {
+    var u = n
+    twice(() => u += 1)
+    val r = try u catch { case _: ArithmeticException => if (z) n else 7 }
+    r + u
+  }
+
   def main(args: Array[String]): Unit = {
     println(counts(5))
     println(rounds(4))
@@ -96,5 +105,6 @@ object objects {
     val deeper = new Deeper(0)
     println((deeper.ap(6, deeper), Mutual.a(5)))
     println(try { val c: Counter = keep(null).asInstanceOf[Counter]; c.n } catch { case e: NullPointerException => "npe" })
+    println(capturedInTry(true, 1))
   }
 }
