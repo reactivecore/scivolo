@@ -107,6 +107,7 @@ impl Typer<'_> {
                 if self.u.symbol(param).flags.has(PRIVATE) {
                     continue;
                 }
+                self.complete(param);
                 let (Some(arg_tpe), param_tpe) = (self.tpd.get(arg).tpe, self.u.member_info(this, param))
                 else {
                     continue;

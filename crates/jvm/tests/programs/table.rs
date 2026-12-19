@@ -262,6 +262,11 @@ pub const PROGRAMS: &[Program] = &[
     program("inlinevals", "Inlinevals", "inline vals run on the JVM"),
     program("parentrefinements", "ParentRefinements", "members of parent refinements are dropped on the JVM"),
     program("viewdivergence", "ViewDivergence", "conversions for members diverge by their prototypes"),
+    program(
+        "classbeforetrait",
+        "classbeforetrait",
+        "classes before the parameterized traits they extend (#1129)",
+    ),
     program("namedtupleinit", "NamedTupleInit", "inline arguments narrowed to constants keep their skolems"),
     program("closures", "Closures", "closures run on the JVM"),
     program("concat", "Concat", "concatenations run on the JVM"),

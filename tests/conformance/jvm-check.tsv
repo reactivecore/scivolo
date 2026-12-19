@@ -48,6 +48,7 @@ jvm/caselambdashapes	same
 jvm/catchbinds	same		
 jvm/catchnestedbinds	scalac failed		upstream bug 59 (case 3)
 jvm/charalternatives	same		
+jvm/classbeforetrait	same		
 jvm/classbodylambdas	same		
 jvm/classbounds	same
 jvm/classes	same		
