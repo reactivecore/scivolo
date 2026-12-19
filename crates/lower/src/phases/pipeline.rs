@@ -1,6 +1,6 @@
 //! The order the phases run in over a unit.
 
-use super::walk::{class_defs, retain_outside};
+use super::walk::{class_defs, retain_in_tree, retain_outside};
 use super::*;
 use crate::{Lower, Result};
 use typer::tpd::TNodeId;
@@ -34,6 +34,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
         package_objects::transform(l, td);
         first_transform::transform(l, td, &inits);
     }
+    retain_in_tree(l.tpd, root, &mut classes);
     java_enums::transform(l, &classes)?;
     if expand_sams::transform(l, root)? {
         classes = class_defs(l.tpd, root);
@@ -63,6 +64,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
         super_self_refs::check(l, td)?;
     }
     let in_match_values = patmat::transform(l, root, unit_owner, &moved)?;
+    retain_in_tree(l.tpd, root, &mut classes);
     for &td in &classes {
         interpolators::transform(l, td)?;
     }

@@ -1042,6 +1042,11 @@ pub const PROGRAMS: &[Program] = &[
     ),
     program("placeholderdefaults", "placeholderdefaults", "default arguments `identity[Request[F]](_)`"),
     program(
+        "deadbranchclasses",
+        "deadbranchclasses",
+        "classes that use locals in code a constant condition never runs are dropped (#1119)",
+    ),
+    program(
         "matchavoid",
         "Test",
         "a block whose function type takes a match type over a local value takes Nothing (#1039)",

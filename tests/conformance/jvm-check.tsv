@@ -65,6 +65,7 @@ jvm/ctorlambdacaptures	same
 jvm/ctorlambdaclasses	same		
 jvm/ctorlocalclasses	same		
 jvm/cyclicbounds	same		
+jvm/deadbranchclasses	same		
 jvm/deadoperands	differ	deadoperands$.class	#1034
 jvm/dependentimplicitlambdas	same		
 jvm/enumcaseoverload	same		
