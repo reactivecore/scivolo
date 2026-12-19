@@ -2,7 +2,7 @@
 //! register (x21 on arm64, r15 on x86-64) holds in generated code, and the C entries that set it.
 
 use super::body::FnBuilder;
-use super::decls::extern_name;
+use super::c_names::extern_name;
 use super::{Decls, c_unwind, stubs};
 use crate::R;
 use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};
@@ -15,6 +15,10 @@ use nir::{DefnKind, GlobalId};
 pub const EXCEPTION: i32 = 0;
 /// The offset of the limit below which a function throws StackOverflowError.
 pub const STACK_LIMIT: i32 = 8;
+/// The offset of the collector's allocator of the thread.
+pub const ALLOCATOR: i32 = 16;
+/// The offset of the address of the mark byte of address 0.
+pub const MARKS: i32 = 24;
 
 /// Loads the word at `offset` of the state, of pointer type `ptr`.
 pub fn load(b: &mut FunctionBuilder, ptr: types::Type, offset: i32) -> Value {

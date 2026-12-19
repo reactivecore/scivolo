@@ -8,6 +8,9 @@ pub use header::ObjectHeader;
 use crate::R;
 use nir::{DefnKind, Global, GlobalId, StrId};
 use rustc_hash::{FxHashMap, FxHashSet};
+
+/// The class every other extends.
+pub const OBJECT: &str = "java.lang.Object";
 use vm::World;
 
 pub type ClassId = u32;

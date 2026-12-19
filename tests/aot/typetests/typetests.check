@@ -1,0 +1,7 @@
+List(number, long, double, float, number, comparable, comparable, object, comparable, null)
+List(7, 7, 7, 1089470464, 97, 3105, 1792)
+Vector(circle 1, square 2, null)
+Vector(List(true, true, true, false, false), List(true, false, false, true, false), List(true, false, false, false, false), List(false, false, false, false, false))
+Vector(List(true, true, false, false), List(false, false, false, true))
+List(List(true, false, true, true), List(false, true, true, true), List(false, false, false, true), List(false, false, false, false))
+List(string high false 0, other high true 3, other low true 0)

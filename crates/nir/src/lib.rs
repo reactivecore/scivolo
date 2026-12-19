@@ -1,5 +1,6 @@
 //! Reader and writer for Scala Native 0.5 NIR (compat 6, revision 11).
 
+mod blocks;
 pub mod cursor;
 pub mod decode;
 pub mod demangle;

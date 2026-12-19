@@ -4,6 +4,7 @@
 //! unboxed, a virtual call of the method, its result boxed.
 
 use crate::R;
+use crate::classes::OBJECT;
 use nir::{Body, Defn, DefnKind, GlobalId, Inst, Local, Next, Op, Param, StrId, Type, TypeId, Val, ValId};
 use vm::World;
 
@@ -93,7 +94,7 @@ impl Emit {
             false => self.assign(world, Op::Box { ty: boxed_ty, obj: result }, boxed_ty),
         };
         self.insts.push(Inst::Ret(out));
-        class_type(world, "java.lang.Object")
+        class_type(world, OBJECT)
     }
 }
 

@@ -1,8 +1,8 @@
-//! Raw memory: loads and stores through pointers, element addresses, stack slots and `var`s.
+//! Raw memory: loads and stores through pointers, element addresses and stack slots.
 
 use super::body::FnBuilder;
 use crate::R;
-use cranelift_codegen::ir::{InstBuilder, MemFlagsData, StackSlotData, StackSlotKind, Value};
+use cranelift_codegen::ir::{InstBuilder, StackSlotData, StackSlotKind, Value};
 use nir::{Op, Type, TypeId, Val};
 use vm::{align_of, size_of, struct_layout};
 
@@ -11,7 +11,6 @@ impl FnBuilder<'_, '_> {
         if self.aggregate_memory_op(id, op)? {
             return Ok(None);
         }
-        let flags = MemFlagsData::new();
         Ok(Some(match op {
             Op::Load { ty, ptr, order } => {
                 let (t, p) = (self.ty(*ty)?, self.val(*ptr)?);
@@ -25,30 +24,7 @@ impl FnBuilder<'_, '_> {
             }
             Op::Elem { ty, ptr, indexes } => self.elem(*ty, *ptr, indexes)?,
             Op::Stackalloc { ty, n } => self.stackalloc(id, *ty, *n)?,
-            Op::Var(ty) => {
-                let pool = &self.reach.world.pool;
-                let (size, align) = (size_of(pool, *ty), align_of(pool, *ty));
-                self.var_types.insert(id, *ty);
-                self.stack_slot(size, align)
-            }
-            Op::Varload(slot) => {
-                let Val::Local(l, _) = *self.reach.world.pool.val(*slot) else {
-                    return Err("varload".into());
-                };
-                let ty = *self.var_types.get(&l.0).ok_or("varload of an unknown var")?;
-                let (t, p) = (self.ty(ty)?, self.val(*slot)?);
-                self.b.ins().load(t, flags, p, 0)
-            }
-            Op::Varstore { slot, value } => {
-                let Val::Local(l, _) = *self.reach.world.pool.val(*slot) else {
-                    return Err("varstore".into());
-                };
-                let ty = *self.var_types.get(&l.0).ok_or("varstore of an unknown var")?;
-                let p = self.val(*slot)?;
-                let v = self.arg_of(*value, ty)?;
-                self.b.ins().store(flags, v, p, 0);
-                return Ok(None);
-            }
+            Op::Var(_) | Op::Varload(_) | Op::Varstore { .. } => return self.var_op(id, op),
             Op::SizeOf(ty) => {
                 self.b.ins().iconst(self.decls.ptr, size_of(&self.reach.world.pool, *ty) as i64)
             }

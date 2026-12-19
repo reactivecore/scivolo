@@ -1,0 +1,15 @@
+List(false, false, false, false, false, true, 0, 1, 0, false, b, 0, -Infinity, true, 0, 1, true, 0)
+List(false, false, false, false, false, true, 7, 8, 60129542144, true, i, 14, -Infinity, true, 7, 8, true, 7)
+List(false, false, false, false, false, true, 44, 301, 2576980377600, false, b, 600, -Infinity, true, 300, 301, true, 300)
+List(true, false, false, true, null, false)
+List(true, true, true, true, null, true)
+between
+between
+List(3, 15, 7, 7, NullPointerException)
+List(end, 2, NullPointerException, node 1)
+between
+List(NullPointerException, NullPointerException, NullPointerException, NullPointerException, NullPointerException)
+List(first null, NullPointerException, NullPointerException, none)
+second node
+List(0, 2, 2, 6, 6)
+7,4,1 false

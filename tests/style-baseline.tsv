@@ -1,4 +1,3 @@
-crates/aot/src/codegen/mod.rs	fn-lines	compile
 crates/aot/src/codegen/objects.rs	fn-lines	object_op
 crates/aot/src/codegen/start.rs	fn-lines	define_main
 crates/aot/src/codegen/values.rs	fn-lines	val

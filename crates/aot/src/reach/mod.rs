@@ -1,14 +1,15 @@
 //! What the program reaches: functions to compile, classes with instances, modules, and the
-//! methods called through vtables, itables and structural calls.
+//! methods called through vtables, itables, interface slots and structural calls.
 
 mod dispatch;
 mod libraries;
+mod targets;
 
 use crate::R;
 use crate::classes::{ClassId, Classes, ObjectHeader};
 use dispatch::Dispatched;
 use nir::{DefnKind, GlobalId, StrId, Type, TypeId};
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::collections::BTreeMap;
 use vm::World;
 
@@ -17,18 +18,24 @@ pub struct Reach<'w> {
     pub classes: Classes,
     /// Functions reached and not compiled yet.
     pub queue: Vec<GlobalId>,
-    funcs: FxHashSet<GlobalId>,
-    /// Classes with instances, whose vtables and itables must be filled.
+    /// Every function reached.
+    pub funcs: FxHashSet<GlobalId>,
+    /// Classes with instances, whose call tables must be filled.
     pub allocated: Vec<ClassId>,
     allocated_set: FxHashSet<ClassId>,
     /// Modules, in slot order.
     pub modules: Vec<ClassId>,
     pub vcalls: FxHashSet<StrId>,
-    pub icalls: FxHashSet<StrId>,
+    /// The methods called through itables, each with the types it is called on.
+    pub icalls: FxHashMap<StrId, FxHashSet<ClassId>>,
+    /// The methods called through interface slots, as `icalls`.
+    pub slot_calls: FxHashMap<StrId, FxHashSet<ClassId>>,
     /// The proxy signatures of structural calls (`dynmethod`), whose proxies the itables hold.
     pub dyncalls: FxHashSet<StrId>,
     /// The C libraries `@link`s of reached definitions name, each with the first class asking.
     pub libraries: BTreeMap<String, String>,
+    /// The functions that name a class the classpath lacks, translated to a stop of the program.
+    pub incomplete: FxHashSet<GlobalId>,
     /// The definitions whose `@link`s `libraries` has.
     attrs_read: FxHashSet<GlobalId>,
     /// The allocated classes and called methods `dispatch_targets` has paired.
@@ -49,9 +56,11 @@ impl<'w> Reach<'w> {
             allocated_set: FxHashSet::default(),
             modules: Vec::new(),
             vcalls: FxHashSet::default(),
-            icalls: FxHashSet::default(),
+            icalls: FxHashMap::default(),
+            slot_calls: FxHashMap::default(),
             dyncalls: FxHashSet::default(),
             libraries: BTreeMap::new(),
+            incomplete: FxHashSet::default(),
             attrs_read: FxHashSet::default(),
             dispatched: Dispatched::default(),
             resolved: 0,
@@ -145,44 +154,5 @@ impl<'w> Reach<'w> {
     pub fn constructor(&mut self, cls: ClassId) -> Option<GlobalId> {
         let ctor = self.world.member(self.classes.get(cls).name, "RE");
         self.world.defn(ctor).ok().filter(|d| matches!(d.kind, DefnKind::Define { .. })).map(|_| ctor)
-    }
-
-    /// Whether classes were allocated or methods called since the last `dispatch_targets`.
-    pub fn undispatched(&self) -> bool {
-        let called = self.vcalls.iter().chain(&self.icalls).chain(&self.dyncalls).copied();
-        self.dispatched.pending(self.allocated.len(), called)
-    }
-
-    /// Finds the method, or for a proxy signature the proxy, of `cls` a call of `sig` reaches.
-    pub fn target(&mut self, cls: ClassId, sig: StrId) -> R<Option<GlobalId>> {
-        match crate::proxies::is_proxy(self.world.pool.str(sig)) {
-            true => crate::proxies::proxy(self.world, &self.classes.lookup_order(cls), sig),
-            false => self.classes.resolve(self.world, cls, sig),
-        }
-    }
-
-    /// The implementations and proxies of called methods in allocated classes not reached
-    /// before (Scala Native's `Reach.reachDynamicMethodTargets` for proxies): of the methods
-    /// called since the last time in all classes, and of all in the classes allocated since then.
-    pub fn dispatch_targets(&mut self) -> R<Vec<GlobalId>> {
-        let called = self.vcalls.iter().chain(&self.icalls).chain(&self.dyncalls).copied();
-        let pairs = self.dispatched.pairs(self.world, &self.classes, &self.allocated, called)?;
-        self.resolved += pairs.len();
-        let mut out = Vec::new();
-        for pair in pairs {
-            let Some(target) = self.target(pair.cls, pair.sig)? else { continue };
-            self.dispatched.record(&pair, target);
-            out.push(target);
-        }
-        Ok(out)
-    }
-
-    /// Finds the target of a call of `sig` on allocated class `cls` as `target` does, by what
-    /// `dispatch_targets` found where it paired them.
-    pub fn dispatched_target(&mut self, cls: ClassId, sig: StrId) -> R<Option<GlobalId>> {
-        match self.dispatched.known(cls, sig) {
-            Some(target) => Ok(target),
-            None => self.target(cls, sig),
-        }
     }
 }

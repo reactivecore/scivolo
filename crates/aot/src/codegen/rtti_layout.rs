@@ -24,6 +24,8 @@ pub struct RttiLayout {
     /// The table of interface methods by key, and its length.
     pub itable: i32,
     pub itable_len: i32,
+    /// The table of interface methods by slot.
+    pub interface_slots: i32,
     pub vtable: i32,
 }
 
@@ -65,7 +67,8 @@ impl RttiLayout {
             range: header + 4,
             itable: header + 8,
             itable_len: header + 16,
-            vtable: header + 24,
+            interface_slots: header + 24,
+            vtable: header + 32,
         })
     }
 }

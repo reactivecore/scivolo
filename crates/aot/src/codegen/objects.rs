@@ -1,26 +1,23 @@
-//! Operations on objects: modules, allocation, fields, method lookup and type tests.
+//! Operations on objects: modules, allocation, fields and type tests.
 
 use super::body::FnBuilder;
 use crate::R;
-use crate::classes::{ClassId, Kind, is_virtual};
+use crate::classes::ClassId;
 use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};
 use cranelift_module::Module;
-use nir::{GlobalId, Op, StrId, ValId};
+use nir::{GlobalId, Op, ValId};
 
 const BOXED_UNIT: &str = "scala.scalanative.runtime.BoxedUnit$";
 
 impl FnBuilder<'_, '_> {
     pub fn object_op(&mut self, id: u64, op: &Op) -> R<Option<Value>> {
-        if matches!(op, Op::Classalloc { .. } | Op::Arrayalloc { .. } | Op::Box { .. }) {
+        if matches!(op, Op::Module(_) | Op::Classalloc { .. } | Op::Arrayalloc { .. }) {
             self.non_null.insert(id);
         }
         Ok(Some(match op {
             Op::Module(g) => {
                 let cls = self.reach.link(*g)?;
-                let load = self.decls.module_load(self.module, self.reach, cls)?;
-                let fref = self.module.declare_func_in_func(load, self.b.func);
-                let call = self.b.ins().call(fref, &[]);
-                self.b.inst_results(call)[0]
+                self.module_instance(cls)?
             }
             Op::Classalloc { name, zone } => {
                 if zone.is_some() {
@@ -47,11 +44,12 @@ impl FnBuilder<'_, '_> {
                 let (o, offset) = self.field(*obj, *name)?;
                 self.b.ins().iadd_imm_s(o, offset as i64)
             }
-            Op::Method { obj, sig } => self.method(id, *obj, *sig)?,
-            Op::Is { ty, obj } => {
-                let o = self.arg_of(*obj, *ty)?;
-                self.is_instance(o, *ty)?
+            Op::Method { obj, .. } if !self.reads.contains_key(&id) => {
+                self.receiver_check(*obj)?;
+                return Ok(None);
             }
+            Op::Method { obj, sig } => self.method(id, *obj, *sig)?,
+            Op::Is { ty, obj } => self.is_instance(*obj, *ty)?,
             Op::Arrayalloc { zone: Some(_), .. } => {
                 return Err("allocation in a zone is not supported yet".into());
             }
@@ -81,16 +79,9 @@ impl FnBuilder<'_, '_> {
     /// OutOfMemoryError to the instruction's handler.
     pub fn alloc(&mut self, cls: ClassId) -> R<Value> {
         self.reach.allocate(cls);
-        let ptr = self.decls.ptr;
-        let alloc = self.decls.import(self.module, "scivolo_aot_new", &[ptr, ptr], Some(ptr))?;
         let rtti = self.rtti_addr(cls)?;
-        let size = self.b.ins().iconst(ptr, self.reach.classes.get(cls).size as i64);
-        let fref = self.module.declare_func_in_func(alloc, self.b.func);
-        let call = self.b.ins().call(fref, &[rtti, size]);
-        let object = self.b.inst_results(call)[0];
-        let unwind = self.unwind.clone();
-        self.after_call(&unwind)?;
-        Ok(object)
+        let size = self.reach.classes.get(cls).size;
+        self.allocated_object(rtti, size)
     }
 
     pub fn rtti_addr(&mut self, cls: ClassId) -> R<Value> {
@@ -116,10 +107,7 @@ impl FnBuilder<'_, '_> {
     /// The `BoxedUnit` instance, the value of `unit` where an object is expected.
     pub fn boxed_unit(&mut self) -> R<Value> {
         let cls = self.reach.link_top(BOXED_UNIT)?;
-        let load = self.decls.module_load(self.module, self.reach, cls)?;
-        let fref = self.module.declare_func_in_func(load, self.b.func);
-        let call = self.b.ins().call(fref, &[]);
-        Ok(self.b.inst_results(call)[0])
+        self.module_instance(cls)
     }
 
     /// Object `obj`, checked not to be null, and the offset of its field `name`.
@@ -139,51 +127,5 @@ impl FnBuilder<'_, '_> {
 
     pub fn load(&mut self, t: types::Type, addr: Value, offset: i32) -> Value {
         self.b.ins().load(t, MemFlagsData::new(), addr, offset)
-    }
-
-    /// The address of method `sig` of `obj`: resolved here for modules and non-virtual methods,
-    /// else from the vtable of its class or, if its static class has no slot, from the itable; a
-    /// method of `null` throws NullPointerException.
-    fn method(&mut self, id: u64, obj: ValId, sig: StrId) -> R<Value> {
-        let ptr = self.decls.ptr;
-        let Some(cls) = self.class_of_val(obj)? else {
-            let ty = self.type_of(obj)?;
-            let pool = &self.reach.world.pool;
-            let null = matches!(pool.val(obj), nir::Val::Null)
-                || matches!(pool.ty(ty), nir::Type::Null | nir::Type::Nothing);
-            if !null {
-                return Err("a method of a value that is no object".into());
-            }
-            let null = self.b.ins().iconst(ptr, 0);
-            self.null_check(null)?;
-            return Ok(null);
-        };
-        let kind = self.reach.classes.get(cls).kind;
-        if kind == Kind::Module || !is_virtual(self.reach.world.pool.str(sig)) {
-            let target = self.reach.classes.resolve(self.reach.world, cls, sig);
-            let g = target?.ok_or_else(|| format!("no method {}", self.reach.world.pool.str(sig)))?;
-            if super::linktime::is_linktime(self.reach.world, g) {
-                self.linktime_methods.insert(id, g);
-            }
-            if kind != Kind::Module {
-                let o = self.val(obj)?;
-                self.null_check(o)?;
-            }
-            let f = self.decls.func(self.module, self.reach, g)?;
-            self.methods.insert(id, f);
-            let fref = self.module.declare_func_in_func(f, self.b.func);
-            return Ok(self.b.ins().func_addr(ptr, fref));
-        }
-        let o = self.val(obj)?;
-        self.null_check_of(obj, o)?;
-        let rtti = self.load(ptr, o, 0);
-        let slot = self.reach.classes.get(cls).slot_of.get(&sig).copied();
-        if let (Some(slot), false) = (slot, kind == Kind::Trait) {
-            self.reach.vcalls.insert(sig);
-            return Ok(self.load(ptr, rtti, self.decls.rtti.vtable + 8 * slot as i32));
-        }
-        self.reach.icalls.insert(sig);
-        // Temporary until #115 (AbstractMethodError): an itable miss stops the program.
-        self.itable_lookup("scivolo_aot_itable", rtti, sig)
     }
 }

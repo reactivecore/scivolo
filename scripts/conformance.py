@@ -46,6 +46,10 @@ ORACLES = {
     "programs-jvm": (report(["just", "programs-jvm"], "tmp/jvm/programs-results.tsv"), program_rows),
     "programs-js": (report(["just", "programs-js"], "tmp/js/programs-results.tsv"), program_rows),
     "aot-src-all": (report(["just", "aot-src-all"], "tmp/aot/src/results.tsv", timeout=AOT_LIMIT), program_rows),
+    "aot-src-release": (
+        report(["just", "aot-src-all", "release-full"], "tmp/aot/src-release-full/results.tsv", timeout=AOT_LIMIT),
+        program_rows,
+    ),
     "aot-sn-tests": (report(["just", "aot-sn-tests"], "tmp/aot/sn/results.tsv", timeout=AOT_LIMIT), program_rows),
     "jvm-check": (report(["just", "jvm-check-report"], "tmp/jvm-check/jvm-check-results.tsv"), class_rows),
 }

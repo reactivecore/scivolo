@@ -1,0 +1,15 @@
+OnlyA.a1,A.both AB.a1,AB.both AB.a1,AB.both StatelessA.a1,A.both
+OnlyB.b2,OnlyB.same AB.b2,AB.same AB.b2,ABCD.same
+xx,ABCD.same 2,D.same C.c AB.a3
+Text(ab) 2 true false
+true
+8 true Stateless$
+(true,true,Empty$)
+2 true
+4000
+before
+Loud constructed
+Greets constructed
+5 hello 5
+failed
+true

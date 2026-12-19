@@ -2,14 +2,20 @@
 //! the caller jumps to its handler or returns at once, leaving the slot set.
 
 use super::body::FnBuilder;
+use super::intrinsics;
 use super::thread_state::{self, EXCEPTION};
 use crate::R;
+use crate::optimize::Facts;
 use cranelift_codegen::ir::{Block, InstBuilder, Value, types};
-use nir::{Next, Op, Type, TypeId, ValId};
+use nir::{Next, Op, Pool, Type, TypeId, ValId};
 
 /// Whether `op` calls code that may throw.
-pub fn may_throw(op: &Op) -> bool {
-    matches!(op, Op::Call { .. } | Op::Module(_) | Op::Box { .. } | Op::Unbox { .. })
+pub fn may_throw(pool: &Pool, facts: &Facts, op: &Op) -> bool {
+    match op {
+        Op::Call { ptr, args, .. } if intrinsics::is_instruction(pool, *ptr, args.len()) => false,
+        Op::Module(g) => !facts.constant_modules.contains(g) && !facts.early_modules.contains(g),
+        op => matches!(op, Op::Call { .. } | Op::Box { .. } | Op::Unbox { .. }),
+    }
 }
 
 impl FnBuilder<'_, '_> {
@@ -21,6 +27,7 @@ impl FnBuilder<'_, '_> {
         match unwind {
             Next::Unwind(param, to) => {
                 let handler = self.b.create_block();
+                self.b.set_cold_block(handler);
                 self.b.ins().brif(exc, handler, &[], cont, &[]);
                 self.b.switch_to_block(handler);
                 let zero = self.b.ins().iconst(self.decls.ptr, 0);
@@ -64,6 +71,7 @@ impl FnBuilder<'_, '_> {
     /// The block returning zero values to a caller that finds the slot set.
     pub fn define_propagate(&mut self) {
         let Some(block) = self.propagate else { return };
+        self.b.set_cold_block(block);
         self.b.switch_to_block(block);
         let types: Vec<types::Type> = self.b.func.signature.returns.iter().map(|r| r.value_type).collect();
         let zeros: Vec<Value> = types

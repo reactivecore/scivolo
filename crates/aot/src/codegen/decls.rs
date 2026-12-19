@@ -7,25 +7,17 @@ use super::linktime::Linktime;
 use crate::R;
 use crate::classes::ClassId;
 use crate::exports;
+use crate::optimize::Facts;
 use crate::reach::Reach;
 use cranelift_codegen::ir::{AbiParam, Signature, types};
 use cranelift_codegen::isa::CallConv;
 use cranelift_module::{DataId, FuncId, Linkage, Module};
 use cranelift_object::ObjectModule;
-use nir::{Attr, DefnKind, GlobalId, Pool};
+use nir::{Attr, DefnKind, GlobalId};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 /// The C names of exported functions the C runtime defines itself; these keep their mangled names.
 const C_DEFINED: [&str; 1] = [super::modules::AWAIT];
-
-/// The C name of extern member `g`; an `llvm.` intrinsic's is its C implementation's.
-pub fn extern_name(pool: &Pool, g: GlobalId) -> Option<String> {
-    let name = nir::demangle::extern_name(pool.member_sig(g)?)?;
-    Some(match name.strip_prefix("llvm.") {
-        Some(intrinsic) => format!("scivolo_aot_llvm_{}", intrinsic.replace('.', "_")),
-        None => name,
-    })
-}
 
 pub struct Decls {
     pub call_conv: CallConv,
@@ -50,7 +42,8 @@ pub struct Decls {
     pub all_classes: DataId,
     funcs: FxHashMap<GlobalId, FuncId>,
     rttis: FxHashMap<ClassId, DataId>,
-    loads: FxHashMap<ClassId, FuncId>,
+    /// The load function of each module used.
+    pub loads: FxHashMap<ClassId, FuncId>,
     imports: FxHashMap<&'static str, FuncId>,
     pub strings: FxHashMap<Vec<u16>, DataId>,
     /// Constants defined so far, which number their names.
@@ -61,6 +54,11 @@ pub struct Decls {
     /// Global variables and their sizes, which the collector scans.
     pub roots: Vec<(DataId, usize)>,
     pub linktime: Linktime,
+    pub facts: Facts,
+    /// The instances of the constant modules used.
+    pub constant_modules: FxHashMap<ClassId, DataId>,
+    /// The bit table of each trait tested for, defined with the tables (`tables::trait_bits`).
+    pub trait_bits: FxHashMap<ClassId, DataId>,
     /// The thunk of each C function called through a guarded call (`c_unwind`).
     pub thunks: FxHashMap<FuncId, FuncId>,
 }
@@ -96,6 +94,9 @@ impl Decls {
             globals: FxHashMap::default(),
             roots: Vec::new(),
             linktime,
+            facts: Facts::default(),
+            constant_modules: FxHashMap::default(),
+            trait_bits: FxHashMap::default(),
             thunks: FxHashMap::default(),
         })
     }
@@ -110,7 +111,7 @@ impl Decls {
         reach.record_libraries(g);
         let defn = reach.world.defn(g).map_err(|e| e.to_string())?;
         let c_name = match &defn.kind {
-            DefnKind::Declare { .. } => extern_name(&reach.world.pool, g),
+            DefnKind::Declare { .. } => c_names::extern_name(&reach.world.pool, g),
             _ => None,
         };
         if let (DefnKind::Declare { ty } | DefnKind::Define { ty, .. }, Some(name)) = (&defn.kind, c_name) {

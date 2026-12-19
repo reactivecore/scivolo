@@ -1,5 +1,6 @@
-//! Refusals of C names that clash: an exported function's with another export's, with an
-//! `@extern` binding's of another signature, or with the prefix of the runtime's names.
+//! C names: an extern member's, and refusals of names that clash: an exported function's with
+//! another export's, with an `@extern` binding's of another signature, or with the prefix of the
+//! runtime's names.
 
 use crate::R;
 use crate::exports;
@@ -7,11 +8,20 @@ use crate::reach::Reach;
 use cranelift_codegen::ir::Signature;
 use cranelift_module::{FuncId, FuncOrDataId, Linkage, Module};
 use cranelift_object::ObjectModule;
-use nir::{DefnKind, GlobalId};
+use nir::{DefnKind, GlobalId, Pool};
 use rustc_hash::FxHashMap;
 
 /// The prefix of the C names of the runtime of `scivolo-aot`, which no export may have.
 const RUNTIME_PREFIX: &str = "scivolo_aot_";
+
+/// The C name of extern member `g`; an `llvm.` intrinsic's is its C implementation's.
+pub fn extern_name(pool: &Pool, g: GlobalId) -> Option<String> {
+    let name = nir::demangle::extern_name(pool.member_sig(g)?)?;
+    Some(match name.strip_prefix("llvm.") {
+        Some(intrinsic) => format!("{RUNTIME_PREFIX}llvm_{}", intrinsic.replace('.', "_")),
+        None => name,
+    })
+}
 
 /// The function of C name `name` declared so far, if any.
 fn declared(module: &ObjectModule, name: &str) -> Option<FuncId> {

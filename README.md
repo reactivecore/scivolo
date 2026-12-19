@@ -118,8 +118,9 @@ scivolo-aot -o hello hello.scala
 - `--mode debug|release-fast|release-size|release-full` (`release` is `release-full`) and
   `//> using nativeMode MODE` set the build mode as Scala Native's `nativeConfig.mode` does for
   `LinktimeInfo.debugMode` and `releaseMode`; the option overrides the directive, the default is
-  the environment variable `SCALANATIVE_MODE`, else `debug`. The machine code is the same in every
-  mode.
+  the environment variable `SCALANATIVE_MODE`, else `debug`. The release modes inline small methods
+  and call directly what has one target, `release-full` also inlines methods that take closures; stack
+  traces then lack the inlined frames.
 - A `Thread` is an OS thread, so threads run in parallel. `--no-multithreading` builds a
   single-threaded executable, in which `Thread.start` ends the program; it goes after the next
   release.
@@ -182,7 +183,7 @@ Scala Native projects (sbt-scala-native 0.5.13, Scala 3.9) compile with `scivolo
 files, without Scala Native's compiler plugin, whose options `forceStrictFinalFields` and
 `genStaticForwardersForNonTopLevelObjects` fail the compile, and `scivolo-aot` links the executables of
 `run`, `test`, `nativeLinkReleaseFast` and `nativeLinkReleaseFull`; an unchanged link is skipped.
-The `mode` becomes scivolo-aot's `--mode` (one optimisation level for all), the heap sizes and ratios of
+The `mode` becomes scivolo-aot's `--mode`, the heap sizes and ratios of
 `garbageCollectorConfig` are built in, and a `nativeConfig` setting it does not support (GC, LTO, the
 collector's log level, …) fails the link. Java sources of a Scala Native project are refused.
 Zinc compiles incrementally. With

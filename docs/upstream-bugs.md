@@ -59,6 +59,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 88–91 | dotty | not reported | no |
 | 92 | dotty | not reported | yes (#1099) |
 | 93 | Scala Native | not reported | no |
+| 94 | Scala Native | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2770,3 +2771,28 @@ the release binaries, run from the repository root:
     - **Observed**: `caught by the caller`.
     - **Checked**: 2026-12-18, reproduces.
     - **scivolo**: no — the executable prints the expected lines.
+
+94. **A method that nothing overrides runs on a null receiver** (tools): `Lower.genMethodOp` takes
+    `genStaticMethod` for a method without a vtable slot before `genGuardNotNull`, so a method that
+    does not read its receiver returns a result instead of throwing a `NullPointerException`.
+    - **Reproduce**: `scala-cli --power package -S 3.9.0 --native --native-version 0.5.13 -o bug
+      bug.scala`, then `./bug`; also with `--native-mode release-full`.
+
+      ```scala
+      // bug.scala
+      class Box(val value: Int) { def constant: Int = 7 }
+
+      object bug {
+        def call(box: Box): Int = box.constant
+
+        def main(args: Array[String]): Unit = {
+          val none: Box = if (args.length > 5) new Box(1) else null
+          println(try call(none) catch { case _: NullPointerException => "NullPointerException" })
+        }
+      }
+      ```
+
+    - **Expected**: `NullPointerException`.
+    - **Observed**: `7`.
+    - **Checked**: 2026-12-18, reproduces.
+    - **scivolo**: no — the executable prints the expected line in every build mode.
