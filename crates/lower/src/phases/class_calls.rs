@@ -95,14 +95,23 @@ fn defines_method(l: &Lower, t: TNodeId) -> bool {
     matches!(l.tpd.tree(t), Tree::DefDef { .. }) && is_method(l, l.tpd.sym(t))
 }
 
-/// Determines the value that `v` stands for: `v` itself, unless it is the constructor parameter by
-/// which a lifted local class takes a value it captures.
+/// Determines the value that `v` stands for: `v` itself, unless it is the parameter by which the
+/// constructor of a lifted local class or a method of a local trait takes a value it captures.
 fn captured_value(l: &Lower, mut v: SymbolId) -> SymbolId {
-    let tables = [&l.lifted.captured_params, &l.lifted.secondary_params];
-    while let Some((c, _)) = tables.iter().flat_map(|t| t.iter()).find(|&(_, &param)| param == v) {
-        v = c.value;
+    while let Some(value) = passed_value(l, v) {
+        v = value;
     }
     v
+}
+
+/// The captured value that parameter `param` directly stands for, if any.
+fn passed_value(l: &Lower, param: SymbolId) -> Option<SymbolId> {
+    let tables = [&l.lifted.captured_params, &l.lifted.secondary_params];
+    let in_class = tables.into_iter().flatten().find(|&(_, &p)| p == param).map(|(c, _)| c.value);
+    in_class.or_else(|| {
+        let params = l.lifted.trait_methods.values().flat_map(|m| &m.params);
+        params.into_iter().find(|p| p.param == param).map(|p| p.value)
+    })
 }
 
 /// The field of local class `caller` for value `v` read in a method, else its constructor's

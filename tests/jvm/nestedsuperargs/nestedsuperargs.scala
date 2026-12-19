@@ -12,10 +12,13 @@ object nestedsuperargs {
   def inLambda(a: Int) = { class L { val t = List(1, 2).map { i => class X extends B({ def x(y: Int): Int = y + a + i; x(1) }); new X().get }.sum }; new L().t }
   def anonymous(a: Int) = { class L { val t = new B({ def x(y: Int): Int = y + a; x(1) }) { override def get = super.get * a }.get }; new L().t }
   def lambda(a: Int) = { class L { val t = { class X extends B(List(1).map(_ + a).head); new X().get } }; new L().t }
+  def inTrait(a: Int) = { trait L { val t = { class X extends B({ def x(y: Int): Int = y + a; x(1) }); new X().get } }; class K extends L; new K().t }
+  def traitMethod(a: Int) = { trait L { def t = { def x(y: Int): Int = y + a; class X { def h = x(1) }; new X().h } }; class K extends L; new K().t }
   def secondary(a: Int) = { class L(b: String) { def this(n: Int) = { this("s"); class X extends B({ def x(y: Int): Int = y + a + n; x(1) }); println(new X().get) } }; new L(3) }
 
   def main(args: Array[String]): Unit = {
     println(field(4)); statement(4); println(obj(4)); println(deeper(4)); println(besides(4)); println(several(4))
     println(variable(4)); println(inLambda(4)); println(anonymous(4)); println(lambda(4)); secondary(4)
+    println(inTrait(4)); println(traitMethod(5))
   }
 }
