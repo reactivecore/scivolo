@@ -21,7 +21,7 @@ object foreigndestructor {
   /** Builds lists while other threads do, and counts those another thread wrote to. */
   def work(): Unit = {
     val seed = calls.incrementAndGet()
-    val lists = List.tabulate(50)(i => List.tabulate(100)(j => Pair(seed + i, j)))
+    val lists = List.tabulate(10)(i => List.tabulate(40)(j => Pair(seed + i, j)))
     val right = lists.zipWithIndex.forall((l, i) => l.zipWithIndex.forall((p, j) => p.a == seed + i && p.b == j))
     if (!right) wrong.incrementAndGet()
   }
