@@ -7,7 +7,7 @@ use crate::classes::{ClassId, Kind};
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{InstBuilder, Value, types};
 use cranelift_module::Module;
-use nir::{TypeId, Val, ValId};
+use nir::{Inst, Op, TypeId, Val, ValId};
 
 impl FnBuilder<'_, '_> {
     /// `obj as ty`: `obj` if it is null or an instance of `ty`, else a thrown ClassCastException;
@@ -47,8 +47,14 @@ impl FnBuilder<'_, '_> {
     }
 
     /// Whether `obj` is not null and an instance of type `ty`.
-    pub fn is_instance(&mut self, obj: Value, ty: TypeId) -> R<Value> {
-        let cls = self.reach.class_of_type(ty)?.ok_or("a type test against a non-class type")?;
+    pub fn is_instance(&mut self, obj: ValId, ty: TypeId) -> R<Value> {
+        let cls = self.tested_class(ty)?;
+        let nullable = self.may_be_null(obj);
+        let obj = self.arg_of(obj, ty)?;
+        if !nullable {
+            let rtti = self.load(self.decls.ptr, obj, 0);
+            return self.has_class(rtti, cls);
+        }
         let test = self.b.create_block();
         let done = self.b.create_block();
         self.b.append_block_param(done, types::I8);
@@ -60,6 +66,44 @@ impl FnBuilder<'_, '_> {
         self.b.ins().jump(done, &[result.into()]);
         self.b.switch_to_block(done);
         Ok(self.b.block_params(done)[0])
+    }
+
+    fn tested_class(&mut self, ty: TypeId) -> R<ClassId> {
+        Ok(self.reach.class_of_type(ty)?.ok_or("a type test against a non-class type")?)
+    }
+
+    /// Translates a type test and the conditional after it, `if (x.isInstanceOf[T]) … else …` or a
+    /// typed pattern, in a release build as jumps alone if nothing else reads the test's result;
+    /// returns whether it did.
+    pub fn test_and_branch(&mut self, test: &Inst, next: Option<&Inst>) -> R<bool> {
+        let (Inst::Let { id, op: op @ Op::Is { ty, obj }, .. }, Some(Inst::If(c, then, els))) = (test, next)
+        else {
+            return Ok(false);
+        };
+        let Some(flow) = &self.flow else { return Ok(false) };
+        let own = matches!(self.reach.world.pool.val(*c), Val::Local(l, _) if l == id);
+        let once = self.reads.get(&id.0) == Some(&1);
+        if !own || !once || then.label() == els.label() || flow.arms.meeting(then, els).is_some() {
+            return Ok(false);
+        }
+
+        let cls = self.tested_class(*ty)?;
+        let nullable = self.may_be_null(*obj);
+        let object = self.arg_of(*obj, *ty)?;
+        self.learn(id.0, op)?;
+        self.flow.iter_mut().for_each(|flow| flow.branch(id.0, then, els));
+        let (then, then_args) = self.target(then)?;
+        let (els, els_args) = self.target(els)?;
+
+        if nullable {
+            let present = self.b.create_block();
+            self.b.ins().brif(object, present, &[], els, &els_args);
+            self.b.switch_to_block(present);
+        }
+        let rtti = self.load(self.decls.ptr, object, 0);
+        let ok = self.has_class(rtti, cls)?;
+        self.b.ins().brif(ok, then, &then_args, els, &els_args);
+        Ok(true)
     }
 
     /// Whether the class with metadata `rtti` is or extends `cls`: a comparison with the only class

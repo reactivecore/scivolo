@@ -53,8 +53,8 @@ pub struct FnBuilder<'a, 'w> {
     pub release_fence: bool,
     /// The function being translated.
     pub func: Option<nir::GlobalId>,
-    /// The locals instructions read.
-    pub read: HashSet<u64>,
+    /// How often instructions read each local.
+    pub reads: HashMap<u64, u32>,
     /// The labels whose blocks were translated as one side of a choice.
     pub chosen_arms: HashSet<u64>,
     /// What earlier blocks have checked and loaded, in a release build.
@@ -92,7 +92,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
             begun: HashSet::new(),
             release_fence: false,
             func: None,
-            read: HashSet::new(),
+            reads: HashMap::new(),
             flow: None,
         }
     }
@@ -143,7 +143,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
                 continue;
             }
             if open {
-                open = !self.inst(inst)?;
+                open = !(self.test_and_branch(inst, body.insts.get(n + 1))? || self.inst(inst)?);
             }
         }
         match open {
@@ -169,7 +169,7 @@ impl<'a, 'w> FnBuilder<'a, 'w> {
         for inst in &body.insts {
             inst.for_each_operand(&mut |v| {
                 if let nir::Val::Local(l, _) = self.reach.world.pool.val(v) {
-                    self.read.insert(l.0);
+                    *self.reads.entry(l.0).or_default() += 1;
                 }
             });
         }

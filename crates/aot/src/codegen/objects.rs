@@ -45,14 +45,13 @@ impl FnBuilder<'_, '_> {
                 let (o, offset) = self.field(*obj, *name)?;
                 self.b.ins().iadd_imm_s(o, offset as i64)
             }
-            Op::Method { obj, .. } if !self.read.contains(&id) => {
+            Op::Method { obj, .. } if !self.reads.contains_key(&id) => {
                 self.receiver_check(*obj)?;
                 return Ok(None);
             }
             Op::Method { obj, sig } => self.method(id, *obj, *sig)?,
             Op::Is { ty, obj } => {
-                let o = self.arg_of(*obj, *ty)?;
-                self.is_instance(o, *ty)?
+                self.is_instance(*obj, *ty)?
             }
             Op::Arrayalloc { zone: Some(_), .. } => {
                 return Err("allocation in a zone is not supported yet".into());
