@@ -14,7 +14,8 @@ use rustc_hash::FxHashSet;
 use vm::World;
 
 /// Simplifies what `body` does with the objects it creates; returns whether it changed, so that
-/// calls on what was loaded can be looked at again.
+/// calls on what was loaded can be looked at again. Drops the handlers of loads that cannot throw as
+/// the object stays in the method.
 pub fn simplify(world: &mut World, closed: &ClosedWorld, settled: &SettledFields, body: &mut Body) -> bool {
     let created = created(body);
     if created.is_empty() {
@@ -23,6 +24,9 @@ pub fn simplify(world: &mut World, closed: &ClosedWorld, settled: &SettledFields
     let graph = Graph::new(body);
     let loaded = fields::forward(&world.pool, closed, (settled, &created), &graph, body);
     let moved = variables::replace(&mut world.pool, &created, body);
+    if moved {
+        *body = body.clone().reachable();
+    }
     loaded || moved
 }
 
