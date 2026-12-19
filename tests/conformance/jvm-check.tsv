@@ -36,6 +36,7 @@ jvm/boundedoverrides	same
 jvm/boundnarrowing	same		
 jvm/boundvalueclasses	same		
 jvm/boxedcasts	same		
+jvm/boxedoperands	same		
 jvm/boxedunitlubs	same		
 jvm/bynameaccessors	same		
 jvm/calledtypecheckerrors	same		
@@ -169,8 +170,8 @@ jvm/latertypemembers	scalac failed		compiles against its lib
 jvm/lazyclassvalues	same		
 jvm/lazyhandles	same		
 jvm/lazyprefixes	same		
-jvm/lazysuperargclass	differ	lazysuperargclass$.class	upstream bug 97 (case 3)
-jvm/lazysuperargs	differ	lazysuperargs$.class	case 2: arguments with a lazy val are evaluated in a method of their own
+jvm/lazysuperargclass	differ	lazysuperargclass$.class lazysuperargclass$C.class lazysuperargclass$D.class lazysuperargclass$L$1.class	upstream bug 97 (case 3)
+jvm/lazysuperargs	differ	SuperVarargs.class ThisMatch.class ThisVarargs.class lazysuperargs$$anon$1.class lazysuperargs$$anon$2.class lazysuperargs$$anon$3.class lazysuperargs$$anon$4.class lazysuperargs$$anon$5.class lazysuperargs$$anon$6.class lazysuperargs$$anon$7.class lazysuperargs$$anon$8.class lazysuperargs$.class	case 2: arguments with a lazy val are evaluated in a method of their own
 jvm/lazyvals	same		
 jvm/legacymatchvars	same		
 jvm/liftedanonouter	same		
@@ -212,7 +213,7 @@ jvm/nestedobjlocals	same
 jvm/nestedopaques	scalac failed		compiles against its lib
 jvm/nestedpartialfunctions	same		
 jvm/nestedscopes	scalac failed		compiles against its lib
-jvm/nestedsuperargs	differ	nestedsuperargs$.class	#1131
+jvm/nestedsuperargs	differ	nestedsuperargs$.class nestedsuperargs$L$12$X$10.class nestedsuperargs$L$12.class nestedsuperargs$X$10.class	#1131
 jvm/nestedvalueclasses	same		
 jvm/nextclauseoverloads	same		
 jvm/notgivenfunctions	same		
@@ -313,6 +314,7 @@ jvm/summonfromfailing	same
 jvm/superaccessors	same
 jvm/superargclasses	same		
 jvm/superarglocaldefs	same		
+jvm/syncvalue	same		
 jvm/synthintersections	differ	synthintersections$.class	#1060
 jvm/systemstreams	same		
 jvm/taggedlambdas	same		
