@@ -9,12 +9,12 @@ use super::lift_names::fresh;
 use super::local_free::is_term;
 use super::walk::subtrees;
 use crate::definitions::{symbol, type_ref};
-use crate::symbols::is_static;
+use crate::symbols::{has, is_static};
 use crate::{Lower, Result, unsupported};
 use names::{name_kinds, nme};
 use rustc_hash::FxHashMap;
 use syntax::ast::Span;
-use tasty::tags::{PRIVATE, STATIC, SYNTHETIC};
+use tasty::tags::{LAZY, PRIVATE, STATIC, SYNTHETIC};
 use tasty::{Flags, Kind, NameId, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -159,11 +159,12 @@ fn from_call(l: &mut Lower, h: &mut Hoister, call: TNodeId, lifted: &mut Vec<Sym
     }
 }
 
-/// Whether superclass constructor argument `arg` defines methods or classes or creates instances
-/// of classes that are not static (dotty's `needsHoist`).
+/// Whether superclass constructor argument `arg` defines methods, lazy values or classes or creates
+/// instances of classes that are not static (dotty's `needsHoist`, which leaves lazy values).
 fn needs_hoist(l: &mut Lower, arg: TNodeId) -> bool {
     subtrees(l.tpd, arg).into_iter().any(|t| match *l.tpd.tree(t) {
         Tree::DefDef { .. } | Tree::Template { .. } => true,
+        Tree::ValDef { .. } => l.tpd.sym(t).is_some_and(|s| has(l.u, s, LAZY)),
         Tree::New { tpt } => {
             let tpe = l.tpd.tpe(tpt);
             l.u.class_symbol(tpe).is_some_and(|c| !is_static(l.u, c))
