@@ -304,6 +304,11 @@ pub const PROGRAMS: &[Program] = &[
     program("namedvarargs", "Namedvarargs", "named arguments of repeated methods run on the JVM"),
     program("sigpoly", "Sigpoly", "signature polymorphic calls run on the JVM"),
     program("explicitnulls", "Explicitnulls", "jdk members under explicit nulls run on the JVM"),
+    program(
+        "reorderedtraitargs",
+        "reorderedtraitargs",
+        "arguments of trait parents in another order than the parameters (#1127)",
+    ),
     program("javaannotations", "Javaannotations", "java annotations run on the JVM"),
     program("widejumps", "Widejumps", "jumps over 32 kib run on the JVM"),
     program("memberarrays", "Memberarrays", "arrays of type members cast as dotty on the JVM"),
