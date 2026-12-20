@@ -21,6 +21,12 @@ const CALLING: &str = "import scala.quoted.*\nclass D extends M.Base\n\
                        object H { inline def v: Int = ${ impl }; \
                        def impl(using Quotes): Expr[Int] = Expr(M.helper * 10 + D().base) }\n";
 
+/// Defines a macro whose module keeps values of the old `M`: a number, a function and an object.
+const KEEPING: &str = "import scala.quoted.*\nclass D extends M.Base\n\
+                       object H { val kept = M.helper; val f = () => M.helper; val d = D(); \
+                       inline def v: Int = ${ impl }; def impl(using Quotes): Expr[Int] = \
+                       Expr(kept * 1000 + f() * 100 + d.base * 10 + M.helper) }\n";
+
 /// Compiles `files` of `dir` into its directory out, which is on the class path.
 fn compile(dir: &Path, files: &[&str]) {
     let mut run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
@@ -66,4 +72,11 @@ fn a_recompiled_macro_expands_in_its_new_version() {
 #[test]
 fn a_recompiled_macro_replaces_the_version_a_macro_has_run() {
     assert_eq!(recompiled("calling", CALLING, "(H.v, M.v)"), "(33,3)\n");
+}
+
+/// The modules of the class path start again with the new `M`, so that no expansion mixes values of
+/// both versions (#1151).
+#[test]
+fn modules_keep_no_value_of_a_replaced_version() {
+    assert_eq!(recompiled("keeping", KEEPING, "(H.v, M.v)"), "(3333,3)\n");
 }

@@ -8,9 +8,9 @@ use nir::GlobalId;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 /// The instance of a module and its name.
-pub struct Instance {
-    pub module: GlobalId,
-    pub addr: usize,
+struct Instance {
+    module: GlobalId,
+    addr: usize,
 }
 
 impl Vm {
@@ -35,7 +35,7 @@ impl Vm {
 
     /// Refuses linked `classes` that cannot start again: one with a static initializer, or from a
     /// snapshot.
-    pub fn check_restartable(&mut self, classes: &[GlobalId]) -> Result<(), String> {
+    fn check_restartable(&mut self, classes: &[GlobalId]) -> Result<(), String> {
         for &class in classes {
             let name = self.world.pool.top_name(class).to_owned();
             let clinit = self.world.member(class, CLINIT);
@@ -77,7 +77,7 @@ impl Vm {
     /// Checks by a collection that no object of `classes`, of which the forgotten `modules` are
     /// left out, is reachable. If one is, the objects only `modules` reach are freed by clearing
     /// these; refused then if a thread or a live object may still use a cleared module.
-    pub fn check_no_objects(&mut self, classes: &[GlobalId], modules: &[Instance]) -> Result<(), String> {
+    fn check_no_objects(&mut self, classes: &[GlobalId], modules: &[Instance]) -> Result<(), String> {
         let ids: Vec<_> = classes.iter().map(|c| self.classes.by_name[c] as usize).collect();
         if !ids.iter().any(|&id| self.classes.all[id].instantiated) {
             return Ok(());
