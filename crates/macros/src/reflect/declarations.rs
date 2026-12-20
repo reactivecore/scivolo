@@ -113,6 +113,16 @@ impl Host {
         })
     }
 
+    /// Determines whether `s` is a constructor proxy object, its class or an `apply` of it.
+    pub fn is_constructor_proxy(&mut self, s: SymbolId) -> bool {
+        let class = match self.u.symbol(s).kind {
+            Kind::Class => Some(s),
+            Kind::Val => self.u.module_class(s),
+            _ => self.u.symbol(s).owner,
+        };
+        class.is_some_and(|c| self.proxied_class(c).is_some())
+    }
+
     /// Finds the class whose constructor proxy object has class `c`.
     fn proxied_class(&mut self, c: SymbolId) -> Option<SymbolId> {
         let sym = self.u.symbol(c);
