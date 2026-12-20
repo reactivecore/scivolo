@@ -9,7 +9,7 @@ use super::poly_instances::mapped_info;
 use super::{Resolution, Unchosen};
 use crate::typer::Typer;
 use names::nme;
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{Binder, Kind, SymbolId, Type, TypeId, Universe};
 
 /// Finds the `apply` members of the result of parameterless method type `info` whose first
 /// clause may take `n` arguments.
@@ -99,14 +99,31 @@ impl Resolution {
 /// `wildApprox` of the result in `applyMembers`).
 pub fn params_approximated(t: &mut Typer, member: ApplyMember) -> TypeId {
     let Some(poly) = t.u.poly(member.info) else { return member.value };
-    let (binder, bounds): (_, Vec<TypeId>) = (poly.binder, poly.params.iter().map(|&(_, b)| b).collect());
+    let binder = poly.binder;
+    let bounds: Vec<TypeId> = poly.params.iter().map(|&(_, b)| b).collect();
     t.u.map_type(member.value, &mut |u, part| {
-        let (b, i) = u.param_ref(part).filter(|&(b, _)| b == binder)?;
-        let bound = bounds.get(i as usize).copied();
-        let dependent = bound.is_some_and(|bound| {
-            u.any_part(bound, &mut |u, p| u.param_ref(p).is_some_and(|(pb, _)| pb == b))
-        });
-        let bound = bound.filter(|_| !dependent).filter(|&x| matches!(u.ty(x), Type::Bounds(..)));
+        let bound = param_bound(u, part, member.info, binder, &bounds)?;
+        let dependent =
+            u.any_part_mut(bound, &mut |u, p| param_bound(u, p, member.info, binder, &bounds).is_some());
+        let bound = Some(bound).filter(|&x| !dependent && matches!(u.ty(x), Type::Bounds(..)));
         Some(u.intern_type(Type::Wildcard(bound)))
     })
+}
+
+/// Finds the bounds of `part` if it is a type parameter of the alternative of polymorphic type
+/// `info`: a reference to `binder`, whose parameters have `bounds`, or the parameter's symbol, as
+/// in the result type of a method read from TASTy.
+fn param_bound(
+    u: &mut Universe,
+    part: TypeId,
+    info: TypeId,
+    binder: Binder,
+    bounds: &[TypeId],
+) -> Option<TypeId> {
+    if let Some((b, i)) = u.param_ref(part) {
+        return bounds.get(i as usize).copied().filter(|_| b == binder);
+    }
+    let Type::Sym(None, s) = *u.ty(part) else { return None };
+    let owner = u.symbol(s).owner.filter(|_| u.symbol(s).kind == Kind::TypeParam)?;
+    (u.info(owner) == info).then(|| u.info(s))
 }
