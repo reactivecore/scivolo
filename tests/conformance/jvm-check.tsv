@@ -282,6 +282,7 @@ jvm/samerunmacro	skipped		not only Scala sources of one run (its own Java, class
 jvm/scala2	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/selectableblock	same		
 jvm/selfaliaspatterns	differ	Box.class	upstream bug 73 (case 3)
+jvm/selfoverrides	same		
 jvm/selfstructuralsetters	same		
 jvm/selftypeinline	same		
 jvm/selftypemembers	same		

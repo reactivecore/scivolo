@@ -1131,4 +1131,5 @@ pub const PROGRAMS: &[Program] = &[
     program("selftypeparams", "Test", "a type parameter named as a private member of the self type"),
     program("staticfileorder", "Test", "`@static` fields used in a file before theirs"),
     program("anykindaliases", "Test", "an any-kinded argument of an alias with an any-kinded parameter"),
+    program("selfoverrides", "Test", "a call on `self` whose type overrides a library method"),
 ];
