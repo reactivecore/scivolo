@@ -128,7 +128,8 @@ class Project:
         sections = dict(re.findall(re.escape(NOTE) + r"start (.+)\n((?s:.*?))(?=" + re.escape(NOTE) + r"start |\Z)", text))
         if unknown := [m for m in steps if m in self.config["modules"] and m not in targets]:
             raise ProjectError(f"no sbt projects: {', '.join(unknown)}")
-        return {name: self.result(cmds, sections.get(name, ""), targets.get(name)) for name, cmds in steps.items()}
+        return {name: self.result(cmds, sections[name], targets.get(name)) if name in sections else Result()
+                for name, cmds in steps.items()}
 
     def result(self, cmds, section, target):
         done = section.count(NOTE + "ok")
