@@ -138,6 +138,16 @@ impl Universe {
         self.decl(owner, name).unwrap_or_default()
     }
 
+    /// Determines whether package `pkg` has the class or object `name` entered from a Scala source
+    /// of the run or from TASTy, loading nothing.
+    pub fn has_scala_class(&mut self, pkg: SymbolId, name: &str) -> bool {
+        [name.to_owned(), super::module_class_name(name)].into_iter().any(|n| {
+            let name = self.types.intern_name(&n);
+            let entered = self.named(pkg, name).to_vec();
+            entered.into_iter().any(|d| self.symbol(d).kind == Kind::Class && !self.is_from_classfile(d))
+        })
+    }
+
     /// The declarations of `owner` named `name`, through its name index, built on first use.
     fn named(&mut self, owner: SymbolId, name: NameId) -> &[SymbolId] {
         let Universe { by_name, symbols, types, .. } = self;

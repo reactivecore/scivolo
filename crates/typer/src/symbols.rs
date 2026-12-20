@@ -81,6 +81,9 @@ pub struct Syms {
     /// The export forwarders of Java members with their targets, which take the annotations of a
     /// Java source's member once they are typed.
     pub java_forwarders: Vec<(SymbolId, SymbolId)>,
+    /// The classes read from class files or Java sources whose signatures select from no class of
+    /// the run that is not completed (`complete_java_signature_prefixes`).
+    pub java_signatures_completed: rustc_hash::FxHashSet<SymbolId>,
     /// The symbol each definition tree defines.
     pub by_tree: FxHashMap<NodeId, SymbolId>,
     /// The definition tree of each method parameter of the unit.

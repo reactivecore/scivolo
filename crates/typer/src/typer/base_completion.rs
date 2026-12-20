@@ -169,10 +169,12 @@ impl Typer<'_> {
 
     /// Completes class `c` and the unit's classes among its base classes, and the unit's objects
     /// whose members the parents of classpath classes select, as `Fac.Delegate` in `object Obj
-    /// extends Fac.Delegate` read from the classpath while the unit defines `object Fac`.
+    /// extends Fac.Delegate` read from the classpath while the unit defines `object Fac`, or the
+    /// signatures of its classes from Java sources.
     pub fn complete_bases(&mut self, c: SymbolId) {
         loop {
             let classes: Vec<SymbolId> = std::iter::once(c).chain(self.u.linearization(c)).collect();
+            classes.iter().for_each(|&s| self.complete_java_signature_prefixes(s));
             let mut pending: Vec<SymbolId> = classes
                 .iter()
                 .flat_map(|&s| super::parent_prefixes::parent_prefix_classes(self.u, s))
