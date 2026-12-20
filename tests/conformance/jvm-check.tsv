@@ -213,7 +213,7 @@ jvm/nestedobjlocals	same
 jvm/nestedopaques	scalac failed		compiles against its lib
 jvm/nestedpartialfunctions	same		
 jvm/nestedscopes	scalac failed		compiles against its lib
-jvm/nestedsuperargs	differ	nestedsuperargs$.class nestedsuperargs$L$12.class nestedsuperargs$X$10.class	#1131
+jvm/nestedsuperargs	same		
 jvm/nestedvalueclasses	same		
 jvm/nextclauseoverloads	same		
 jvm/notgivenfunctions	same		
