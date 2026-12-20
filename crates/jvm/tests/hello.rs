@@ -2471,6 +2471,8 @@ fn a_javalib_member_the_jdk_lacks_is_not_found() {
         code,
         "value usingEntry is not a member of java.util.HashMap[String, String]",
     );
+    let code = "class R extends java.lang.management.ThreadInfo";
+    refuses("refusedthreadinfo", code, "the typer does not support member not found");
 }
 
 /// Package-private JDK classes, whose members their public subclasses inherit, are inaccessible

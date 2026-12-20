@@ -33,7 +33,8 @@ impl Universe {
     /// if the base classes of the two differ, as for `AccessControlException`, a
     /// `SecurityException` in the JDK and an `Exception` in javalib, or `Deflater`, an
     /// `AutoCloseable` in javalib only: dotty reads the class file. Without a JDK, by JDK 21's
-    /// parents where `JDK_21_PARENTS` lists `c`. Unchanged for an object's class, and if the
+    /// parents where `JDK_21_PARENTS` lists `c`. A trait the JDK has as a class becomes one
+    /// (`take_jdk_kind`). Unchanged for an object's class, and if the
     /// class file's signature is refused or its type parameters are not the library class's.
     pub fn adjust_for_jdk(&mut self, c: SymbolId, parents: &mut Vec<TypeId>) {
         if self.is_module_class(c) {
@@ -43,6 +44,7 @@ impl Universe {
             self.adjust_for_jdk_21(c, parents);
             return;
         };
+        self.take_jdk_kind(c, &info);
         if self.jdk_bases(&info) == self.library_bases(parents) {
             for p in parents.iter_mut() {
                 *p = self.map_type(*p, &mut nested_jdk_class_ref);
