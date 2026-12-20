@@ -20,10 +20,11 @@ class Log:
 
     def __init__(self, text):
         note = re.escape(NOTE)
-        parts = re.findall(rf"{note}(about|start) (.+)\n((?s:.*?))(?={note}(?:about |start |end))", text)
+        parts = re.findall(rf"{note}(about|start) (.+)\n((?s:.*?))(?={note}(?:about |start |end)|\Z)", text)
         self.about = {name: body for kind, name, body in parts if kind == "about"}
-        # A step sbt did not get to, or ended in, is missing.
         self.steps = {name: body for kind, name, body in parts if kind == "start"}
+        # The step sbt ended in before its last command.
+        self.unfinished = None if NOTE + "end" in text else next(reversed(self.steps), None)
 
     def target(self, module):
         """The target directory of `module`; None if sbt knows no such project."""
