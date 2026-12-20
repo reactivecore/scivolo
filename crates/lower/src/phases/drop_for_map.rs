@@ -193,7 +193,7 @@ fn converted(l: &mut Lower, t: TNodeId) -> Option<TNodeId> {
 }
 
 /// Whether `call`, past its applications, is a trailing `map` of a `for`.
-fn marked_call(l: &Lower, call: TNodeId) -> bool {
+pub fn marked_call(l: &Lower, call: TNodeId) -> bool {
     l.tpd.has_mark(call, Mark::TrailingMap)
         || match *l.tpd.tree(call) {
             Tree::Apply { fun, .. } | Tree::TypeApply { fun, .. } => marked_call(l, fun),

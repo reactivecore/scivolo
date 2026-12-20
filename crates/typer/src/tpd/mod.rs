@@ -23,7 +23,9 @@ mod type_trees;
 mod walk;
 
 pub use build::{Build, constant_of, constant_type_of};
-pub use children::{Children, MapChild, TryMapChild, map_children, try_map_children};
+pub use children::{
+    Children, MapChild, TryMapChild, map_children, map_traversed, try_map_children, try_map_traversed,
+};
 pub use format_views::{FormatView, Target};
 pub use held_annotations::HeldTree;
 pub use info::{Template, context_result_count, lub_of};
