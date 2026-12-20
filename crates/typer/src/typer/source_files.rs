@@ -29,4 +29,23 @@ impl SourceFiles {
     pub fn start(&self, file: usize) -> Offset {
         file.checked_sub(1).map_or(0, |f| self.starts[f])
     }
+
+    /// Determines the offset in file `to` with as many UTF-16 units before it as `at` has in file
+    /// `from`, the end of `to` if it is shorter.
+    pub fn same_position(&self, at: Offset, from: usize, to: usize) -> Offset {
+        let (at, start) = (at - self.start(from), self.start(to));
+        let (Some((source, _)), Some((target, _))) = (self.sources.get(from), self.sources.get(to)) else {
+            return self.starts.get(to).map_or(start + at, |&next| (start + at).min(next - 1));
+        };
+        let units = source.text.get(..at as usize).map_or(at as usize, |t| t.encode_utf16().count());
+
+        let mut before = 0;
+        let mut ends = target.text.char_indices().map(|(i, c)| {
+            let reached = before >= units;
+            before += c.len_utf16();
+            (i, reached)
+        });
+        let offset = ends.find(|&(_, reached)| reached).map_or(target.text.len(), |(i, _)| i);
+        start + offset as Offset
+    }
 }
