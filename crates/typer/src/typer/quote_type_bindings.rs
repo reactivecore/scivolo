@@ -142,7 +142,7 @@ impl Typer<'_> {
 
 /// Determines the variances of the positions of `args` in the applied type tree `tpt[args]` of a
 /// quote pattern at variance `variance` (dotty's `TreeMapWithVariance`): that of `tpt`'s parameter
-/// times `variance`, `variance` for a wildcard.
+/// times `variance`, `variance` for a wildcard; of an alias, its own parameters' variances.
 pub fn arg_variances(
     u: &mut Universe,
     tpd: &Tpd,
@@ -150,16 +150,15 @@ pub fn arg_variances(
     variance: i8,
 ) -> Vec<i8> {
     let tycon = tpd.tpe(tpt);
-    let declared = match (is_and_type(u, tycon), u.class_symbol(tycon)) {
-        (true, _) => vec![1; args.len()],
-        (false, Some(c)) => Some(u.variances(c)).filter(|v| v.len() == args.len()).unwrap_or_default(),
-        (false, None) => Vec::new(),
+    let declared = match is_and_type(u, tycon) {
+        true => vec![1; args.len()],
+        false => u.tycon_variances(tycon, args.len()),
     };
-    let at = |(i, &a): (usize, &TNodeId)| match u.bounds(tpd.tpe(a)).is_some() {
+    let at = |(&a, v): (&TNodeId, i8)| match u.bounds(tpd.tpe(a)).is_some() {
         true => variance,
-        false => declared.get(i).copied().unwrap_or(0) * variance,
+        false => v * variance,
     };
-    args.iter().enumerate().map(at).collect()
+    args.iter().zip(declared).map(at).collect()
 }
 
 /// Checks whether `tycon` is `&`, whose parameters are covariant.

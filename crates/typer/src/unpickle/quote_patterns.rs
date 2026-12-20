@@ -123,7 +123,8 @@ impl Unpickler<'_> {
             return self.mark_from_above(tpt, variance, bindings);
         }
         let binding = bindings.iter().find(|&&b| {
-            self.u.sym_of(self.tpd.tpe(t)) == self.tpd.sym(b) && self.tpd.span(t) == self.tpd.span(b)
+            self.tpd.get(t).tpe.and_then(|tpe| self.u.sym_of(tpe)) == self.tpd.sym(b)
+                && self.tpd.span(t) == self.tpd.span(b)
         });
         if let Some(sym) = binding.filter(|_| variance == -1).and_then(|&b| self.tpd.sym(b)) {
             self.annotate_from_above(sym)?;

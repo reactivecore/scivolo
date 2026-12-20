@@ -5,7 +5,6 @@
 
 use super::{Answer, Fallible, unsupported};
 use crate::host::Host;
-use tasty::FileId;
 use typer::Refusal;
 use typer::tpd::TNodeId;
 
@@ -43,10 +42,12 @@ impl Host {
         Ok(([at(start), at(end)].concat(), code))
     }
 
-    /// The path and the sizes of the lines of the library source with number `file`.
+    /// The path and the sizes of the lines of the library source with number `file`, refused for a
+    /// number `quote_pos` gave no quote.
     fn library_source(&self, file: i32) -> Fallible<(String, Vec<u32>)> {
-        let number = (file as usize).checked_sub(self.sources.len());
-        match number.and_then(|n| self.u.only_source(FileId(n as u32))) {
+        let number = usize::try_from(file).ok().and_then(|f| f.checked_sub(self.sources.len()));
+        let quoted = self.made.quote_files.values().find(|f| number == Some(f.0 as usize));
+        match quoted.and_then(|&f| self.u.only_source(f)) {
             Some(source) => Ok(source),
             None => unsupported("a position in no source file"),
         }

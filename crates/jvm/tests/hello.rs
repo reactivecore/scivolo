@@ -1470,6 +1470,40 @@ fn contravariant_type_variables_of_patterns_are_bound_from_above() {
     }
 }
 
+/// Type variables of quote patterns are approximated by the variances of the type constructor as
+/// written: of an alias, its own, not those of the class it stands for (#1103).
+#[test]
+fn type_variables_of_patterns_take_the_variance_of_an_alias() {
+    let lib =
+        std::fs::read_to_string(root().join("tests/macros/PatternVariances.scala")).expect("the macros");
+    let calls = [
+        (
+            "types(new X)",
+            "flip scala.Int java.lang.String\nsame java.lang.String scala.Int\none java.lang.String\ndeclared scala.Int java.lang.String\ntwice java.lang.String scala.Int\nagain scala.Int java.lang.String",
+        ),
+        ("of[Layer[String, Int]]", "flip scala.Int java.lang.String"),
+        ("of[Con[Layer[String, Int]]]", "nested one java.lang.String"),
+        ("of[Con[Layer[String, Long]]]", "nested flip scala.Long java.lang.String"),
+        ("of[Con[Con[String]]]", "matched java.lang.String"),
+        ("of[Opaques.Sink[String]]", "none"),
+        ("of[Opaques.Plain[String]]", "none"),
+        ("of[abs.F[String]]", "none"),
+        ("of[abs.G[String]]", "none"),
+        ("in[Con, Con[String]]", "in java.lang.String"),
+        ("invariant[Con, Con[String]]", "invariant scala.Nothing"),
+    ];
+    let printed: String = calls.iter().map(|(call, _)| format!("    println(M.{call})\n")).collect();
+    let use_ = format!(
+        "object U:\n  class X extends Layer[String, Int]\n  def main(args: Array[String]): Unit =\n{printed}"
+    );
+    if let Some(out) = macro_output("patternvariances", &lib, &use_) {
+        assert_eq!(
+            out.lines().collect::<Vec<_>>(),
+            calls.iter().flat_map(|(_, e)| e.lines()).collect::<Vec<_>>()
+        );
+    }
+}
+
 /// A macro body calls the overload without `@targetName` where another of the same erased
 /// signature has one, as izumi-reflect's `extractVariance` (#1103).
 #[test]
