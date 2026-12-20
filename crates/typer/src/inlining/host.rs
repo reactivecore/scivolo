@@ -292,7 +292,7 @@ impl Inlining<'_> {
                 );
             }
         }
-        let mut ctx = Ctx { after_typer: self.after_typer, ..ctx };
+        let mut ctx = self.phase_ctx(ctx);
         let owner = defined.iter().flatten().next_back().and_then(|&d| self.u.symbol(d).owner);
         let defined = defined.iter().filter(|d| !d.is_empty()).map(|d| Scope::Implicits(d.clone()));
         let scopes = self.outer_scopes.iter().chain(&self.scopes).cloned().collect::<Vec<_>>();
@@ -303,6 +303,12 @@ impl Inlining<'_> {
             ctx = ctx.with_owner(owner);
         }
         Ok(ctx)
+    }
+
+    /// Gives `ctx` the phase of the code being expanded: a transparent call in an implicit argument
+    /// found after the typer expands after it too.
+    pub fn phase_ctx(&self, ctx: Ctx) -> Ctx {
+        Ctx { after_typer: ctx.after_typer || self.after_typer, ..ctx }
     }
 
     /// Whether `t` is a reference whose name none of `locals` has, applied to such references

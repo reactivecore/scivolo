@@ -73,6 +73,7 @@ impl Inlining<'_> {
         };
         let code = String::from_utf16_lossy(&code);
         let ctx = self.ctx.ok_or((span, "typeChecks without the call's context"))?;
+        let ctx = self.phase_ctx(ctx);
         let ctx = self.within_imports(ctx);
         let mark = self.host.error_count();
         let at = if span.is_in_other_source() { self.outermost_span } else { span };
