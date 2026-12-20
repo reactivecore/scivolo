@@ -1128,4 +1128,9 @@ pub const PROGRAMS: &[Program] = &[
         "Test",
         "summonFrom takes its default case past a transparent given whose summonInline is not reduced (#1038)",
     ),
+    program(
+        "localdefaults",
+        "localdefaults",
+        "default arguments of local methods of one name in sibling and nested blocks (#1180)",
+    ),
 ];
