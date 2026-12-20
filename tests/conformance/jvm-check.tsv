@@ -62,6 +62,7 @@ jvm/completingimport	same
 jvm/completingparent	same		
 jvm/concat	same		
 jvm/constructortries	same		
+jvm/contravariantparams	same		
 jvm/contextfunctiontags	same		
 jvm/contextnamedargs	same		
 jvm/contextxxl	differ	B.class	upstream bug 18 (case 3)

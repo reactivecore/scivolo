@@ -2987,8 +2987,24 @@ the release binaries, run from the repository root:
 
      - **Expected**: `y other`; a back-quoted identifier is a stable identifier pattern (the
        language specification, 8.1.5).
-     - **Observed**: `y y`. An inline method `x match { case `own` => "own"; case _ => "other" }`
-       compiled to a jar before its caller also takes the first case for every value; compiled
-       together with it, it does not.
-     - **Checked**: 2026-12-20, reproduces.
-     - **scivolo**: no — prints `y other` (case 3, `tests/jvm/inlinedidentifiers`).
+     - **Observed**: `y y`.
+     - **Reproduce**, inline method of a library: `scala-cli --power package --library -S 3.9.0
+       Lib.scala -o lib.jar`, then `scala-cli run -S 3.9.0 --jar lib.jar Use.scala`.
+
+       ```scala
+       // Lib.scala
+       object Lib {
+         val own = 7
+         inline def m(x: Int): String = x match { case `own` => "own"; case _ => "other" }
+       }
+       ```
+
+       ```scala
+       // Use.scala
+       @main def use(): Unit = println(Lib.m(7) + " " + Lib.m(4))
+       ```
+
+     - **Expected**: `own other`, as `scala-cli run -S 3.9.0 Lib.scala Use.scala` prints.
+     - **Observed**: `own own`.
+     - **Checked**: 2026-12-20, both reproduce.
+     - **scivolo**: no — prints `y other` and `own other` (case 3, `tests/jvm/inlinedidentifiers`).

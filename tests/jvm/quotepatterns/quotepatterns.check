@@ -95,3 +95,11 @@ builder
 -; -; -; -; 5 scala.Int; -
 1 scala.Int scala.Int | java.lang.String; 2 scala.Int scala.Int | java.lang.String; -; -; -; 6 scala.Int java.lang.String
 scala.Int java.lang.String
+reversed java.lang.String scala.Int
+sink scala.Any
+no
+least
+no
+least sink
+least both
+no

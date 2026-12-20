@@ -10,6 +10,9 @@ use syntax::ast::flags::{CASE, SYNTHETIC};
 use syntax::ast::{NodeId, Span, TName, Tree};
 use tasty::{ANY, Kind, NOTHING, SymbolId, Type, TypeId, Universe};
 
+/// The type constructor of unions.
+const OR: &str = "scala.|";
+
 impl Typer<'_> {
     /// The name of `id` if it is a type variable of the quote pattern being typed in `ctx`: a
     /// lower-case type name outside the pattern's splices.
@@ -116,7 +119,7 @@ impl Typer<'_> {
             T::SplicePattern { .. } => false,
             T::AppliedTypeTree { tpt, args } => {
                 let args = self.tpd.items(args).to_vec();
-                let and = is_and_type(self.u, self.tpd.tpe(tpt));
+                let and = is_named(self.u, self.tpd.tpe(tpt), &[crate::defn::AND]);
                 let variances = arg_variances(self.u, &self.tpd, (tpt, &args), variance);
                 let mut changed = false;
                 for (&a, &v) in args.iter().zip(&variances) {
@@ -153,7 +156,8 @@ impl Typer<'_> {
 
 /// Determines the variances of the positions of `args` in the applied type tree `tpt[args]` of a
 /// quote pattern at variance `variance` (dotty's `TreeMapWithVariance`): that of `tpt`'s parameter
-/// times `variance`, `variance` for a wildcard; of an alias, its own parameters' variances.
+/// times `variance`, `variance` for a wildcard and in `&` and `|`; of an alias, its own parameters'
+/// variances.
 pub fn arg_variances(
     u: &mut Universe,
     tpd: &Tpd,
@@ -161,7 +165,7 @@ pub fn arg_variances(
     variance: i8,
 ) -> Vec<i8> {
     let tycon = tpd.tpe(tpt);
-    let declared = match is_and_type(u, tycon) {
+    let declared = match is_named(u, tycon, &[crate::defn::AND, OR]) {
         true => vec![1; args.len()],
         false => u.tycon_variances(tycon, args.len()),
     };
@@ -172,7 +176,7 @@ pub fn arg_variances(
     args.iter().zip(declared).map(at).collect()
 }
 
-/// Checks whether `tycon` is `&`, whose parameters are covariant.
-fn is_and_type(u: &mut Universe, tycon: TypeId) -> bool {
-    u.referenced(tycon).is_some_and(|s| u.full_name(s) == crate::defn::AND)
+/// Determines whether type constructor `tycon` is one of the types of full names `names`.
+fn is_named(u: &mut Universe, tycon: TypeId, names: &[&str]) -> bool {
+    u.referenced(tycon).is_some_and(|s| names.contains(&u.full_name(s).as_str()))
 }
