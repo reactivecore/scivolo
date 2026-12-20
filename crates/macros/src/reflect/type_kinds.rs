@@ -19,7 +19,9 @@ impl Host {
             Type::Annotated(inner, _) | Type::This(inner) | Type::ByName(inner) | Type::Rec(_, inner) => {
                 vec![inner]
             }
-            Type::Sym(Some(prefix), _) | Type::TypeRef(prefix, _) | Type::TermRef(prefix, _) => vec![prefix],
+            Type::Sym(Some(prefix), _) | Type::TypeRef(prefix, _) | Type::TermRef(prefix, _) => {
+                vec![self.member_prefix(prefix)]
+            }
             Type::Sym(None, s) => vec![self.qualifier(s)?],
             Type::Package(p) => match self.u.symbol(p).owner.filter(|_| p != self.u.root()) {
                 Some(o) => vec![self.package_this_of(o)],
@@ -34,6 +36,16 @@ impl Host {
             }
             _ => return unsupported("the parts of a type of another kind"),
         })
+    }
+
+    /// The prefix `prefix` of a class or term, the `this` of the empty package for the root, which
+    /// the frontend has for both.
+    fn member_prefix(&mut self, prefix: TypeId) -> TypeId {
+        if self.package_of_type(prefix) != Some(self.u.root()) {
+            return prefix;
+        }
+        let empty = self.empty_package();
+        self.package_this_of(empty)
     }
 
     /// The type of kind `kind` (as `type_kind` numbers them) and parts `parts`, a refinement's
@@ -92,7 +104,9 @@ impl Host {
     pub fn package_this_of(&mut self, p: SymbolId) -> TypeId {
         let class = self.u.intern_type(Type::Sym(None, p));
         let this = self.u.intern_type(Type::This(class));
-        let path = self.u.intern_type(Type::Package(p));
+        let root = self.u.root();
+        let path = if self.made.empty_package == Some(p) { root } else { p };
+        let path = self.u.intern_type(Type::Package(path));
         self.package_paths.insert(this, path);
         this
     }

@@ -177,13 +177,16 @@ impl Host {
     }
 
     /// The qualifier of a reference to `s` without a prefix (dotty's `owner.thisType`): the `this`
-    /// of its package or static owner, no prefix for a package's own type or a local; `Err` for a
+    /// of its package, the empty one for a definition at the root, or static owner, no prefix for a package's own type or a local; `Err` for a
     /// member of another class.
     pub fn qualifier(&mut self, s: SymbolId) -> Fallible<TypeId> {
         let package = |h: &Host, s| h.u.symbol(s).kind == Kind::Package;
         let t = match self.u.symbol(s).owner {
             _ if package(self, s) => Type::NoPrefix,
-            Some(o) if package(self, o) => return Ok(self.package_this_of(o)),
+            Some(o) if package(self, o) => {
+                let owner = if o == self.u.root() { self.empty_package() } else { o };
+                return Ok(self.package_this_of(owner));
+            }
             Some(o) if self.u.is_class(o) && self.u.is_static_symbol(s) => {
                 Type::This(self.u.intern_type(Type::Sym(None, o)))
             }

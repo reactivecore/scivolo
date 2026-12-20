@@ -1,0 +1,7 @@
+this module class <empty>, owner module class <empty>, object <empty>: true true
+this module class Objects$, owner module class Objects$, object Objects: true true
+term object Objects, owner module class Objects$, object Objects: false true
+term object Values, owner class Enumeration, object Values: false false
+term object lang, owner module class lang, object lang: false true
+term object util, owner module class util, object util: false true
+Top(1)

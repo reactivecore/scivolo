@@ -98,12 +98,13 @@ impl Reflect<'_> {
     }
 
     /// `Symbol.companionModule`: the object of class `s`, its constructor proxy object if it has
-    /// none, or `s`'s own if it is a module class.
+    /// none, or `s`'s own if it is a module class, `s` if it is an object (dotty's
+    /// `SymDenotation.companionModule`).
     pub fn companion_module(&mut self, s: SymbolId) -> Option<SymbolId> {
         match self.u.is_module_class(s) {
             true => self.u.source_module(s),
             false if self.u.is_class(s) => self.u.companion_module(s).or_else(|| self.constructor_proxy(s)),
-            false => None,
+            false => self.u.is_module(s).then_some(s),
         }
     }
 
