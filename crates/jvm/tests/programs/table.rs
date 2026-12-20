@@ -54,6 +54,11 @@ pub const PROGRAMS: &[Program] = &[
         "enumsinclassbodies",
         "enums defined in arguments and blocks of class bodies",
     ),
+    program(
+        "nestedmacrocalls",
+        "nestedmacrocalls",
+        "calls of inline macros 32 deep in each other compile in time linear in the depth",
+    ),
     program("deadoperands", "deadoperands", "operands ascribed to nothing throw on the JVM"),
     program("thiscallsearch", "Test", "searches in this calls of local classes skip their members"),
     program(

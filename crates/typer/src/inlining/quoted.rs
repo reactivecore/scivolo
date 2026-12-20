@@ -161,7 +161,7 @@ impl Inlining<'_> {
 
     /// Gives the trees in `t` without a span `span`: the type trees of `TypeTree.of`.
     fn position_unpositioned(&mut self, t: TNodeId, span: Span) {
-        for c in self.tpd.children(t) {
+        for c in self.tpd.traversed(t) {
             if !self.tpd.span(c).exists() {
                 self.tpd.get_mut(c).span = span;
             }

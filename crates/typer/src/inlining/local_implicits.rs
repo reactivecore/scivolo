@@ -106,7 +106,7 @@ impl Inlining<'_> {
                 };
                 self.tpd.items(stats).iter().any(stat) || has(Some(expr))
             }
-            _ => self.tpd.children(t).into_iter().any(|c| self.has_implicit_def(c)),
+            _ => self.tpd.traversed(t).into_iter().any(|c| self.has_implicit_def(c)),
         }
     }
 
