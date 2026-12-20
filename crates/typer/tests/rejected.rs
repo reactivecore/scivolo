@@ -6653,3 +6653,44 @@ fn a_mismatch_of_an_inline_value() {
         &[],
     );
 }
+
+/// A `@static` field after another field is refused also when a use of the object comes first.
+#[test]
+fn static_fields_after_others_used_before_their_object() {
+    let (user, owner) = (
+        "class User { def n = T.x }\n",
+        "class T\nobject T {\n  val y = 1\n  @annotation.static val x = 10\n}\n",
+    );
+    let refusal = "unsupported @static member CheckStatic rejects";
+    check(&[(&format!("{user}{owner}"), refusal), (&format!("{owner}{user}"), refusal)], &[]);
+}
+
+/// Applications of type members to a lambda's parameter, avoided for the variable the lambda's
+/// result bounds, do not become applications to its type where that is unsound.
+#[test]
+fn avoided_applications_keep_their_approximations() {
+    check(
+        &[
+            (
+                "class Inv[A](var a: A)\ntype InvOf[X] = Inv[X]\n\
+                 def inv(xs: List[String]) = xs.map(x => new Inv[x.type](x): InvOf[x.type])\n\
+                 def use = { val i: Inv[String] = inv(List(\"q\")).head; i.a = \"z\" }\n",
+                PLAIN_MISMATCH,
+            ),
+            (
+                "trait Ops[F[_]]:\n  def lift[A](a: A): F[A]\n  \
+                 def m(xs: List[String]): List[F[String]] = xs.map(x => lift[x.type](x))\n",
+                PLAIN_MISMATCH,
+            ),
+            (
+                "type M[X] = X match\n  case Int => String\n  case _ => Boolean\ndef f[X](x: X): M[X] = ???\n\
+                 def g[T](xs: List[T]) = xs.map(x => f[x.type](x))\ndef h[T](xs: List[T]): List[M[T]] = g(xs)\n",
+                "Required: List[M[T]]",
+            ),
+        ],
+        &[
+            "trait Ops[F[+_]]:\n  def lift[A](a: A): F[A]\n  def m(xs: List[String]) = xs.map(x => lift[x.type](x))\n  \
+           def n(xs: List[String]): List[F[String]] = m(xs)\n",
+        ],
+    );
+}

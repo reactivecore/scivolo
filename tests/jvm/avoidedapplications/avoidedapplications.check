@@ -1,0 +1,7 @@
+Ok(Res((1,2,x),2))
+Some(Node(1))
+List(Some(3))
+List((a,List(a)))
+9
+List(1, 1)
+q
