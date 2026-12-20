@@ -44,6 +44,8 @@ pub struct Accessors {
     made: FxHashMap<(SymbolId, Access), SymbolId>,
     /// The definitions of the accessors still to type, by class, with the context to type them in.
     pending: FxHashMap<SymbolId, Vec<(NodeId, Ctx)>>,
+    /// The type trees of accessors that refer to parameters of the accessed methods, with these.
+    param_types: FxHashMap<NodeId, Vec<accessor_types::ParamName>>,
     /// The classes whose bodies are typed.
     closed: FxHashSet<SymbolId>,
 }

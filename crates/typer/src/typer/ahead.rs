@@ -41,6 +41,7 @@ impl Typer<'_> {
         {
             self.change_owners(t, owner, ctx.owner);
         }
+        self.accessor_tpt_typed(id, t, ctx);
         Some(t)
     }
 
