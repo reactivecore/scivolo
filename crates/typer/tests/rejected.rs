@@ -2882,6 +2882,25 @@ def test[T](p: P[T], t: T): Unit = p match
     );
 }
 
+/// An extractor whose inferred type argument is outside its bounds is E057, also in a pattern of a
+/// value definition or a generator.
+#[test]
+fn extractors_with_inferred_type_arguments_outside_their_bounds() {
+    let x = "trait T[L, U] {\n  object X { def unapply[A >: L <: U](a: A): Some[U] = Some(a) }\n";
+    let codes = |body: &str, at: &str| check_codes(&[(&format!("{x}{body}\n}}\n"), &[(57, at)])]);
+
+    codes("  def f(l: L): U = l match { case X(u) => u }", "X(u)");
+    codes("  def f(l: L): Option[U] = (l, 1) match { case (X(u), _) => Some(u) }", "X(u)");
+    codes("  val f: PartialFunction[L, U] = { case X(u) => u }", "X(u)");
+    codes("  def f(l: L): U = { val X(u) = l: @unchecked; u }", "X(u)");
+    codes("  def f(l: L): List[U] = for X(u) <- List(l) yield u", "X(u)");
+    check(
+        &[],
+        &["object X { def unapply[A >: Int <: AnyVal](a: A): Option[A] = Some(a) }
+def f(i: Int): AnyVal = i match { case X(a) => a }\n"],
+    );
+}
+
 #[test]
 fn inferred_types_with_arguments_outside_their_bounds() {
     let contra = "class Contra[-T >: Null]\n";
