@@ -177,8 +177,13 @@ fn underlying_class_ref(t: &mut Typer<'_>, tpe: TypeId, depth: u32) -> Option<Ty
                 _ => None,
             }
         }
-        Type::Lambda { result, .. } => underlying_class_ref(t, result, depth),
+        Type::Alias(x) | Type::Lambda { result: x, .. } => underlying_class_ref(t, x, depth),
         Type::Applied(tycon, _) => underlying_class_ref(t, tycon, depth),
+        Type::TypeRef(prefix, _) => {
+            let s = t.u.resolve_ref(tpe)?;
+            let resolved = t.u.intern_type(Type::Sym(Some(prefix), s));
+            underlying_class_ref(t, resolved, depth)
+        }
         _ => None,
     }
 }

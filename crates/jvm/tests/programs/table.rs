@@ -27,6 +27,7 @@ pub const ALONE: &[&str] = &[
     "reflectivemacro",
     "repeatedtrees",
     "singletonbounds",
+    "staticclasses",
     "superaccessors",
     "superargclasses",
     // #331: `typeCheckErrors` of an unresolved name inside a package is refused.
@@ -1188,4 +1189,14 @@ pub const PROGRAMS: &[Program] = &[
         "divergentviews",
         "a conversion searched in its own implicit argument diverges though its type grows (#1196)",
     ),
+    program("selftypeparams", "Test", "a type parameter named as a private member of the self type"),
+    program("staticfileorder", "Test", "`@static` fields used in a file before theirs"),
+    program("anykindaliases", "Test", "an any-kinded argument of an alias with an any-kinded parameter"),
+    program("selfoverrides", "Test", "a call on `self` whose type overrides a library method"),
+    program("staticclasses", "Test", "classes and closures in `@static` fields and methods"),
+    program("staticdeflocals", "Test", "local methods in `@static` methods"),
+    program("packageimports", "zz.Test", "an imported class of the enclosing package"),
+    program("localaliasblocks", "Test", "blocks whose type applies a local type alias"),
+    program("avoidedapplications", "Test", "applied match aliases and abstract types with local arguments"),
+    program("tailrecviews", "Test", "tail calls of value class methods on another value"),
 ];

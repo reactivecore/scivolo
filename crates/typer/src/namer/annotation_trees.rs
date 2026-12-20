@@ -73,7 +73,7 @@ impl Typer<'_> {
             }
             let tpe = self.tpd.tpe(typed);
             if self.u.is_class_named(tpe, STATIC_ANNOT) {
-                self.check_static(sym, annot);
+                self.syms.static_members.push((sym, annot));
             }
             self.syms.annotations.entry(sym).or_default().push(typed);
             self.tpd.annotate(sym, typed);

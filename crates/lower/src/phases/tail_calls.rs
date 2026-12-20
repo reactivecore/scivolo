@@ -63,6 +63,9 @@ impl TailCalls {
                 }
             }
             Tree::Apply { .. } => self.apply(l, t, tail),
+            Tree::TypeApply { fun, .. } if matches!(l.tpd.tree(fun), Tree::Apply { .. }) => {
+                self.apply(l, t, tail)
+            }
             Tree::Select { .. } if tail && l.tpd.sym(t) == Some(self.method) => self.apply(l, t, tail),
             Tree::Select { qualifier, .. } => self.walk(l, qualifier, false),
             Tree::Block { stats, expr } => {
@@ -129,12 +132,15 @@ impl TailCalls {
     /// Rewrites call `t` if it calls the method in tail position (dotty's `rewriteApply`).
     fn apply(&mut self, l: &mut Lower, t: TNodeId, tail: bool) {
         let (mut fun, mut argss) = (t, Vec::new());
-        while let Tree::Apply { fun: f, args } = *l.tpd.tree(fun) {
-            argss.push(l.tpd.items(args).to_vec());
-            fun = f;
-        }
-        while let Tree::TypeApply { fun: f, .. } = *l.tpd.tree(fun) {
-            fun = f;
+        loop {
+            fun = match *l.tpd.tree(fun) {
+                Tree::Apply { fun: f, args } => {
+                    argss.push(l.tpd.items(args).to_vec());
+                    f
+                }
+                Tree::TypeApply { fun: f, .. } => f,
+                _ => break,
+            };
         }
         let args: Vec<TNodeId> = argss.into_iter().rev().flatten().collect();
         for &a in &args {

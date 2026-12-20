@@ -1,0 +1,71 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/core/Types.scala
+//! Avoidance in applications of aliases, match aliases, abstract types and type parameters
+//! (dotty's `derivedAppliedType` of an `ApproximatingTypeMap`).
+
+use super::super::{At, Constraint};
+use tasty::approx::{self, Approx};
+use tasty::{Kind, Type, TypeId, TypeVars, Universe};
+
+impl Constraint {
+    /// Tells whether `tycon` names an alias, a match alias, an abstract type or a type parameter.
+    pub fn is_type_member_or_param(&self, u: &Universe, tycon: TypeId) -> bool {
+        matches!(*u.ty(tycon), Type::Sym(_, s) if matches!(u.symbol(s).kind, Kind::Type | Kind::TypeParam))
+    }
+
+    /// Approximates `t`, the application `tycon[args]` of an alias, match alias, abstract type or
+    /// type parameter that is not local, at variance `v`, its arguments avoided at their
+    /// parameters' variances:
+    /// - a match type that reduces by what it reduces to, as `Selector[x.type]` by `Node`;
+    /// - covariant arguments of a match alias by their own approximations, as
+    ///   `Tuple.Concat[A, b.type]` by `Tuple.Concat[A, B]`, invariant ones by wildcards;
+    /// - an alias that cannot keep an argument by its right-hand side;
+    /// - an abstract `F[x.type]` by `Any`, or `Nothing` where contravariant.
+    ///
+    /// `None` where the approximation is a range and `v` is 0.
+    pub fn avoided_applied(&mut self, u: &mut Universe, t: TypeId, at: At, v: i32) -> Option<TypeId> {
+        if let Some(reduced) = u.try_normalize(t).filter(|&r| r != t) {
+            return self.avoided(u, reduced, at, v);
+        }
+        let (tycon, args) = u.applied(t).map(|(tycon, args)| (tycon, args.to_vec()))?;
+        let variances = u.tycon_variances(tycon, args.len());
+        let v = v as i8;
+        let mark = self.mark();
+        let mut mapped = Vec::with_capacity(args.len());
+        for (a, &pv) in args.into_iter().zip(&variances) {
+            let av = u.arg_variance(a, pv, v);
+            mapped.push(self.avoided_arg(u, a, at, av)?);
+        }
+
+        let dealiased = u.dealias(t);
+        let alias = dealiased != t && !matches!(u.ty(dealiased), Type::Match { .. });
+        if alias && mapped.iter().any(|a| a.is_range()) {
+            self.rollback(mark);
+            return self.avoided(u, dealiased, at, i32::from(v));
+        }
+        match approx::applied(u, Approx::Exact(tycon), &mapped, &variances, v) {
+            Approx::Exact(applied) => Some(applied),
+            Approx::Range(..) => None,
+        }
+    }
+
+    /// Argument `a` avoided at variance `v`; at 0 the range of its approximations unless one type
+    /// stands for it.
+    fn avoided_arg(&mut self, u: &mut Universe, a: TypeId, at: At, v: i8) -> Option<Approx> {
+        if let Some((lo, hi)) = u.bounds(a) {
+            let lo = self.avoided(u, lo, at, -i32::from(v))?;
+            let hi = self.avoided(u, hi, at, i32::from(v))?;
+            return Some(Approx::Exact(u.intern_type(Type::Bounds(lo, hi))));
+        }
+        let mark = self.mark();
+        if let Some(exact) = self.avoided(u, a, at, i32::from(v)) {
+            return Some(Approx::Exact(exact));
+        }
+        if v != 0 {
+            return None;
+        }
+        self.rollback(mark);
+        let (lo, hi) = (self.avoided(u, a, at, -1)?, self.avoided(u, a, at, 1)?);
+        Some(if lo == hi { Approx::Exact(lo) } else { Approx::Range(lo, hi) })
+    }
+}

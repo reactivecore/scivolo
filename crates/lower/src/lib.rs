@@ -477,6 +477,16 @@ impl<'a> Lower<'a> {
         self.outers.accessors.values().any(|&a| a == m)
     }
 
+    /// Gives the extension method the body of value class method `m` was moved to, if it was.
+    pub fn extension_of(&self, m: SymbolId) -> Option<SymbolId> {
+        self.extensions.get(&m).copied()
+    }
+
+    /// Gives the value class method whose body extension method `m` holds, if it is one.
+    pub fn extended_method(&self, m: SymbolId) -> Option<SymbolId> {
+        self.extensions.iter().find(|&(_, &e)| e == m).map(|(&from, _)| from)
+    }
+
     /// Whether `m` is a value class's extension method `ExtensionMethods` made.
     pub fn is_extension_method(&self, m: SymbolId) -> bool {
         self.extensions.values().any(|&e| e == m)
@@ -522,6 +532,12 @@ impl<'a> Lower<'a> {
     /// moved, else its owner (dotty's `initial.owner`).
     pub fn initial_owner(&self, s: SymbolId) -> Option<SymbolId> {
         self.moved_from.get(&s).copied().or(self.u.symbol(s).owner)
+    }
+
+    /// Determines the owner `s` has in the source: the object class of a static member `MoveStatics`
+    /// moved, else its `original_owner`.
+    pub fn written_owner(&self, s: SymbolId) -> Option<SymbolId> {
+        self.moved_from.get(&s).copied().or_else(|| self.original_owner(s))
     }
 
     /// The member super accessor `acc` accesses.
@@ -594,7 +610,7 @@ impl<'a> Lower<'a> {
     /// or forwarder (dotty's `mkForwarderSym`), the method of an extension method
     /// (`ExtensionMethods`), else `m`.
     pub fn annotations_holder(&self, m: SymbolId) -> SymbolId {
-        let extended = || self.extensions.iter().find(|&(_, &e)| e == m).map(|(&from, _)| from);
+        let extended = || self.extended_method(m);
         self.mixed_in_from(m).or_else(extended).unwrap_or(m)
     }
 

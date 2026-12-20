@@ -80,7 +80,7 @@ anonymous-instance-cannot-be-empty.scala	passed
 anykind.scala	refused	the typer does not support AnyKind argument of a type alias or abstract type	typer	gap
 anykind1.scala	passed			
 anykind2.scala	passed			
-anykind3.scala	refused	the typer does not support AnyKind argument of a type alias or abstract type	typer	gap
+anykind3.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 anykind4.scala	passed			
 applied_constructor_types.scala	passed			
 applydynamic_sip.scala	refused	the typer does not support applyDynamicNamed with a vararg argument	typer	gap
@@ -1291,7 +1291,7 @@ i8150.scala	passed
 i8175.scala	passed			
 i8186.scala	passed			
 i8194.scala	passed			
-i8219.scala	refused	the typer does not support AnyKind argument of a type alias or abstract type	typer	gap
+i8219.scala	passed			
 i827.scala	passed			
 i8299.scala	passed			
 i8333.scala	passed			
@@ -1740,7 +1740,7 @@ t6355b.scala	passed
 t6455.scala	passed			
 t6476.scala	passed			
 t6476b.scala	refused	the lowering does not support interpolations with invalid escapes	lowering	
-t6574.scala	errors elsewhere	t6574.scala:4 TailRec optimisation not applicable, method notTailPos contains no recursive calls		
+t6574.scala	passed			
 t6663.scala	passed			
 t6810.scala	passed			
 t6920.scala	passed			

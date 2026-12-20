@@ -1,6 +1,7 @@
 jvm/abstractapplpatterns	same		
 jvm/aftertypergivens	differ	aftertypergivens$.class	line numbers of lazy givens with an inline call (cosmetic, #1145)
 jvm/aliasavoid	same		
+jvm/aliasedrefinements	scalac failed		compiles against its lib
 jvm/aliasedtypequotes	same		
 jvm/aliasextractorobjects	same		
 jvm/aliasextractors	same		
@@ -21,11 +22,13 @@ jvm/annotationimpls	same
 jvm/annotationtrees	differ	Inlined$.class	#954
 jvm/anonlocalobj	same		
 jvm/anonparentargs	differ	Named.class	#1030
+jvm/anykindaliases	same		
 jvm/anykindclassargs	same		
 jvm/anyops	differ	Kind$const.class Show$one.class anyops$package$.class	#954
 jvm/arith	same		
 jvm/arityviews	same		
 jvm/attributes	differ	IntOrd$.class	#1030
+jvm/avoidedapplications	same		
 jvm/backquotedbinds	same		
 jvm/bareuniversals	same		
 jvm/basetypes	scalac failed		several programs
@@ -72,6 +75,7 @@ jvm/cyclicbounds	same
 jvm/deadbranchclasses	same		
 jvm/deadoperands	differ	deadoperands$.class	#1034
 jvm/dependentimplicitlambdas	same		
+jvm/derivesalias	scalac failed		compiles against its lib
 jvm/divergentlambdas	scalac failed		compiles against its lib
 jvm/divergentviews	same		
 jvm/enumcaseoverload	same		
@@ -187,6 +191,7 @@ jvm/liftedanonouter	same
 jvm/liftedcaptures	same		
 jvm/liftedeta	same		
 jvm/linkage	scalac failed		several programs
+jvm/localaliasblocks	same		
 jvm/localclassbounds	same		
 jvm/localclassnames	same		
 jvm/localctors	same		
@@ -245,6 +250,7 @@ jvm/overriddenbounds	scalac failed		compiles against its lib
 jvm/ownerprojections	same		
 jvm/packagedefaults	same		
 jvm/packagedtypecheckerrors	same		
+jvm/packageimports	same		
 jvm/packageobjecttypes	scalac failed		compiles against its lib
 jvm/packageobjectviews	same		
 jvm/paramforwarders	same		
@@ -293,10 +299,12 @@ jvm/samerunmacro	skipped		not only Scala sources of one run (its own Java, class
 jvm/scala2	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/selectableblock	same		
 jvm/selfaliaspatterns	differ	Box.class	upstream bug 73 (case 3)
+jvm/selfoverrides	same		
 jvm/selfstructuralsetters	same		
 jvm/selftypeinline	same		
 jvm/selftypemembers	same		
 jvm/selftypeoverrides	scalac failed		compiles against its lib
+jvm/selftypeparams	same		
 jvm/selftypeproxies	same		
 jvm/selftypeviews	same		
 jvm/sequenceargviews	same		
@@ -312,6 +320,9 @@ jvm/singletonbounds	same
 jvm/singletongivens	same		
 jvm/singletonunionimplicit	same		
 jvm/staticassign	scalac failed		dotty crashes, upstream bug (case 3)
+jvm/staticclasses	same		
+jvm/staticdeflocals	same		
+jvm/staticfileorder	same		
 jvm/staticforwarders	same		
 jvm/staticlocals	differ	Staticval.class	#1032
 jvm/staticqualifiers	same		
@@ -337,6 +348,7 @@ jvm/syncvalue	same
 jvm/synthintersections	differ	synthintersections$.class	#1060
 jvm/systemstreams	same		
 jvm/taggedlambdas	same		
+jvm/tailrecviews	same		
 jvm/targetnamevars	scalac failed		upstream bug 70 (case 3)
 jvm/tastylib	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/tastysuper	scalac failed		compiles against its lib

@@ -33,11 +33,13 @@ impl Cmp<'_> {
     /// intersection.
     fn has_matching_member_in(&mut self, a: TypeId, mut t: TypeId, refined: TypeId) -> bool {
         let Type::Refined(_, name, info) = *self.u.ty(refined) else { return false };
+        let info = self.u.lambda_bounds(info);
         let (mut recs, mut seen) = (Vec::new(), None);
         loop {
             match *self.u.ty(t) {
                 Type::Refined(parent, n, have) if n == name => {
                     let have = self.u.rec_this_replaced(have, &recs, a);
+                    let have = self.u.lambda_bounds(have);
                     let have = match seen {
                         Some(outer) => match self.bounds_and(outer, have) {
                             Some(both) => both,
@@ -86,6 +88,7 @@ impl Cmp<'_> {
                 return false;
             }
             let have = self.u.member_info(site, m);
+            let have = self.u.lambda_bounds(have);
             let expr = self.member_as_expr(m, have, info);
             self.sub_info(a, expr, info) && self.signatures_ok(Some(m), have, refined)
                 || self.abstract_member_matches(a, m, have, info)
