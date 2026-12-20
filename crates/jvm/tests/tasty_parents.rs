@@ -150,6 +150,11 @@ fn inline_methods_of_an_object_inside_one_with_opaque_types_see_the_types_they_s
 }
 
 #[test]
+fn inline_methods_of_the_companion_of_a_top_level_opaque_type_see_the_type_it_stands_for() {
+    runs_against_tasty("companionthisproxies", "companionthisproxies");
+}
+
+#[test]
 fn givens_of_opaque_types_are_no_import_suggestions_for_a_mismatch() {
     runs_against_tasty("opaquegivens", "opaquegivens");
 }
