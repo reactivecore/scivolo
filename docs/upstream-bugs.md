@@ -64,6 +64,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 100 | dotty | not reported | yes |
 | 101 | dotty | not reported | no |
 | 103 | dotty | not reported | no |
+| 107 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2986,3 +2987,27 @@ the release binaries, run from the repository root:
      - **Observed**: `(202,2)`.
      - **Checked**: 2026-12-20, reproduces.
      - **scivolo**: no — the new classes take the place of the old ones in the second run (case 3, #1151).
+107. **An argument for an inline parameter of an opaque type is refused**: the inlined body sees the argument as
+     `Board` where the parameter was the `Long` of the opaque type's scope.
+     - **Reproduce**: `scala-cli run -S 3.9.0 bug.scala`.
+
+       ```scala
+       // bug.scala
+       object O {
+         opaque type Board = Long
+         object Board {
+           val light: Board = 3L
+           def make(n: Long): Board = n
+           extension (a: Board) inline def &(inline o: Board): Board = a & o
+         }
+       }
+       object Test {
+         import O.*
+         def main(args: Array[String]): Unit = println(Board.make(1L) & Board.light)
+       }
+       ```
+
+     - **Expected**: `1`, as with `o: Board` without `inline`.
+     - **Observed**: `[E007] Found: (O.Board.light : O.Board) Required: Long`.
+     - **Checked**: 2026-12-20, reproduces.
+     - **scivolo**: no — prints `1` (case 3).
