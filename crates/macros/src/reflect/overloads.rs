@@ -6,11 +6,11 @@
 //! alternative applicable to the arguments and more specific than the other applicable ones,
 //! without implicit conversions.
 
-use super::{Fallible, unsupported};
+use super::Fallible;
 use crate::host::Host;
 use syntax::ast::Span;
-use tasty::{SymbolId, Type, TypeId};
-use typer::tpd::{TNodeId, Tree as T};
+use tasty::{SymbolId, TypeId};
+use typer::tpd::TNodeId;
 
 impl Host {
     /// `Select.overloaded(qual, name, targs, args)`, `rest` the `n` type arguments and the
@@ -70,64 +70,6 @@ impl Host {
         Ok(members)
     }
 
-    /// The alternative of `members` with as many type parameters as `targs`, applicable to
-    /// `terms`, its result conforming to `to`, and more specific than the others.
-    fn most_specific(
-        &mut self,
-        qual: TNodeId,
-        members: &[SymbolId],
-        (targs, terms): (&[TypeId], &[TNodeId]),
-        to: Option<TypeId>,
-    ) -> Fallible<SymbolId> {
-        if terms.iter().any(|&t| matches!(self.tpd.tree(t), T::NamedArg { .. })) {
-            return unsupported("Select.overloaded of overloaded alternatives with named arguments");
-        }
-        let arg_types: Vec<TypeId> = terms.iter().map(|&t| self.tpd.tpe(t)).collect();
-        let mut applicable = Vec::new();
-        for &m in members {
-            let info = self.u.info(m);
-            if self.u.poly(info).map_or(0, |p| p.params.len()) != targs.len() {
-                continue;
-            }
-            let Ok(fun) = self.selected(qual, m, targs) else { continue };
-            if let Some(params) = self.params(fun)
-                && params.len() == arg_types.len()
-                && arg_types.iter().zip(&params).all(|(&a, &p)| self.u.is_subtype(a, p))
-            {
-                let fits = match to {
-                    Some(to) => self.result_conforms(fun, to)?,
-                    None => true,
-                };
-                if fits {
-                    applicable.push((m, params));
-                }
-            }
-        }
-        let best = (0..applicable.len()).find(|&i| {
-            (0..applicable.len()).all(|j| i == j || self.is_better(&applicable[i], &applicable[j]))
-        });
-        match best {
-            Some(i) => Ok(applicable[i].0),
-            None => unsupported("Select.overloaded without one most specific applicable alternative"),
-        }
-    }
-
-    /// Determines whether alternative `a` of its parameter types is better than `b`: by a point
-    /// for more specific parameter types and one for a class that derives from the other's (dotty's
-    /// `compareWithTypes`).
-    fn is_better(&mut self, a: &(SymbolId, Vec<TypeId>), b: &(SymbolId, Vec<TypeId>)) -> bool {
-        let mut as_good =
-            |x: &[TypeId], y: &[TypeId]| x.iter().zip(y).all(|(&p, &q)| self.u.is_subtype(p, q));
-        let (wins, loses) = (as_good(&a.1, &b.1), as_good(&b.1, &a.1));
-
-        let owners = (self.u.symbol(a.0).owner, self.u.symbol(b.0).owner);
-        let (Some(x), Some(y)) = owners else { return wins && !loses };
-        if x != y && self.u.derives_from(x, y) {
-            return wins || !loses;
-        }
-        wins && !loses
-    }
-
     /// `qual.m[targs]`, at the start of the expansion.
     pub fn selected(&mut self, qual: TNodeId, m: SymbolId, targs: &[TypeId]) -> Fallible<TNodeId> {
         let sel = self.reflect().select(qual, m)?;
@@ -140,32 +82,5 @@ impl Host {
             self.tpd.get_mut(t).span = at;
         }
         Ok(fun)
-    }
-
-    /// The parameter types of the method type of `fun`, by-name ones as their results, if it has
-    /// an explicit clause and no implicit one after it.
-    fn params(&mut self, fun: TNodeId) -> Option<Vec<TypeId>> {
-        let tpe = self.tpd.tpe(fun);
-        let info = self.u.widen(tpe);
-        let types = self.u.types();
-        let Type::Method { params, result, implicit: false, .. } = *types.get(info) else { return None };
-        if matches!(types.get(result), Type::Method { implicit: true, .. }) {
-            return None;
-        }
-        let by_value = |p: TypeId| match *types.get(p) {
-            Type::ByName(r) => r,
-            _ => p,
-        };
-        Some(types.params_of(params).iter().map(|&(_, p)| by_value(p)).collect())
-    }
-
-    /// Whether the result of the first clause of the method type of `fun`, a method as its
-    /// function type, conforms to `to` (dotty's `resultConforms` with `normalize`).
-    fn result_conforms(&mut self, fun: TNodeId, to: TypeId) -> Fallible<bool> {
-        let tpe = self.tpd.tpe(fun);
-        let info = self.u.widen(tpe);
-        let Some(result) = self.u.method(info).map(|m| m.result) else { return Ok(false) };
-        let normalized = self.function_type(result)?;
-        Ok(self.u.is_subtype(normalized, to))
     }
 }

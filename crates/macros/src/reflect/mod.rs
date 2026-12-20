@@ -27,6 +27,7 @@ mod member_denots;
 mod members;
 mod method_infos;
 mod ops;
+mod overload_ranking;
 mod overloads;
 mod package_listing;
 mod package_loader;

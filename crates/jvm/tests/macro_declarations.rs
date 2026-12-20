@@ -182,3 +182,41 @@ fn a_quote_of_a_library_without_its_source_has_a_position() {
     let _ = std::fs::remove_dir_all(&lib_dir);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Checks that `Select.overloaded(new B, "`method`", Nil, List(`arg`))` is refused as `refusal`.
+fn refuses_overloaded(name: &str, method: &str, arg: &str, refusal: &str) {
+    let classes = "package p\nimport scala.quoted.*\nclass A:\n  def f(x: Any): String = \"A.Any\"\n  \
+         def f(x: String): String = \"A.String\"\n\
+         class B extends A:\n  override def f(x: Any): String = \"B.Any\"\n  \
+         def wide(x: Any): String = \"Any\"\n  def wide(x: Long): String = \"Long\"\n  \
+         def many(x: Any): String = \"Any\"\n  def many(x: Int*): String = \"Int*\"\n";
+    let macros = format!(
+        "object M:\n  inline def call: String = ${{ impl }}\n  def impl(using Quotes): Expr[String] =\n    \
+         import quotes.reflect.*\n    \
+         Select.overloaded('{{ new B }}.asTerm, \"{method}\", Nil, List('{{ {arg} }}.asTerm)).asExprOf[String]\n"
+    );
+    let user = "package p\nobject U:\n  def main(args: Array[String]): Unit = println(M.call)\n";
+    let (dir, compiled) =
+        compile(name, &[("M.scala", &format!("{classes}{macros}")), ("U.scala", user)], &[]);
+    let stderr = String::from_utf8_lossy(&compiled.stderr);
+    assert!(!compiled.status.success() && stderr.contains(refusal), "{stderr}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `B.f(Any)` is in the derived class, `A.f(String)` is as specific: dotty reports an ambiguity.
+#[test]
+fn overloaded_alternatives_that_draw_are_refused() {
+    refuses_overloaded("overload-draw", "f", "\"s\"", "without one most specific applicable alternative");
+}
+
+/// Dotty takes `wide(Long)` for `1`, not `wide(Any)`.
+#[test]
+fn an_overloaded_alternative_of_a_wider_number_is_refused() {
+    refuses_overloaded("overload-wide", "wide", "1", "that takes a wider number");
+}
+
+/// `many(Any)` and `many(Int*)` are not comparable: dotty reports an ambiguity.
+#[test]
+fn overloaded_alternatives_with_repeated_parameters_that_draw_are_refused() {
+    refuses_overloaded("overload-many", "many", "1", "without one most specific applicable alternative");
+}
