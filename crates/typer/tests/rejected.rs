@@ -6719,3 +6719,23 @@ fn any_kinded_arguments_of_aliases() {
         ],
     );
 }
+
+/// A type member bounded by `AnyKind` is the type of a value where its prefix narrows it.
+#[test]
+fn any_kinded_members_narrowed_by_their_prefix() {
+    let defs = "trait T { type X <: AnyKind; type Y = X }\ntrait Up[A <: AnyKind] { type X <: A }\n";
+    let accepted = [
+        "def f(t: T { type X <: Int }, x: t.X): Int = x\n",
+        "def f(t: T { type X <: Int }, x: t.Y): Int = x\n",
+        "def f(t: Up[Int], x: t.X): Int = x\n",
+        "trait U { type X }\ndef f(t: T & U, x: t.X): Int = 1\n",
+        "trait D { this: T { type X <: String } => def h(x: X): Int = x.length }\n",
+    ];
+    let rejected = ["def f(t: T, x: t.X) = 1\n", "def f(t: T { type X <: AnyKind }, x: t.X) = 1\n"];
+    for code in accepted {
+        check(&[], &[&format!("{defs}{code}")]);
+    }
+    for code in rejected {
+        check(&[(&format!("{defs}{code}"), "Missing type parameter for t.X")], &[]);
+    }
+}

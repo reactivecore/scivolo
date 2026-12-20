@@ -4,7 +4,7 @@
 
 use super::Typer;
 use super::implicits::translucent;
-use tasty::{Type, TypeId};
+use tasty::{Kind, Type, TypeId};
 
 /// How many upper bounds `has_any_kind` follows.
 const ANY_KIND_DEPTH: u32 = 16;
@@ -31,17 +31,44 @@ impl Typer<'_> {
         let mut t = t;
         for _ in 0..ANY_KIND_DEPTH {
             t = translucent(self, t);
-            if let Some(c) = self.u.class_symbol(t) {
+            if let Some(c) = self.u.referenced(t).filter(|&s| self.u.symbol(s).kind == Kind::Class) {
                 return c == self.u.defn().any_kind;
             }
             t = match *self.u.ty(t) {
                 Type::Refined(parent, ..) => parent,
-                _ => match self.u.upper_step(t).filter(|&hi| hi != t) {
+                _ => match self.member_upper(t).filter(|&hi| hi != t) {
                     Some(hi) => hi,
                     None => return false,
                 },
             };
         }
         false
+    }
+
+    /// Finds what `t` stands for or is bounded by, a type member as its prefix refines or binds it:
+    /// `Int` for `t.X` of `t: T { type X <: Int }` with `type X <: AnyKind` in `T`; `Any` for a
+    /// member another part of the prefix declares too.
+    fn member_upper(&mut self, t: TypeId) -> Option<TypeId> {
+        if let Type::Sym(Some(prefix), s) = *self.u.ty(t) {
+            let prefix = match *self.u.ty(prefix) {
+                Type::This(c) => self
+                    .u
+                    .class_symbol(c)
+                    .filter(|&k| self.u.given_self_type(k).is_some())
+                    .map_or(prefix, |k| self.u.self_type(k)),
+                _ => prefix,
+            };
+            let info = self.u.refinement_info(prefix, s);
+            let info = info.or_else(|| self.u.class_param_info(prefix, s));
+            if info.is_none() && !self.u.overriders(prefix, s).is_empty() {
+                return Some(tasty::ANY);
+            }
+            let upper =
+                info.and_then(|i| self.u.bounds(i).map(|(_, hi)| hi).or_else(|| self.u.type_alias(i)));
+            if upper.is_some() {
+                return upper;
+            }
+        }
+        self.u.upper_step(t)
     }
 }
