@@ -1,10 +1,10 @@
 module	state	passed	failed	ignored	failing tests
 actor	ok	0	0	0	
-testkit	ok	79	1	0	org.apache.pekko.testkit.CoronerSpec: (It is not a test it is a sbt.testing.SuiteSelector)
+testkit	ok	83	0	0	
 slf4j	ok	18	0	0	
 actor-typed	ok	0	0	0	
 actor-testkit-typed	ok	175	0	1	
 stream	ok	0	0	0	
-remote	refused	0	0	0	
+remote	ok	768	1	11	org.apache.pekko.remote.transport.NettyTransportSpec: NettyTransport should bind to specified tcp address
 actor-tests	ok	602	0	0	
 actor-typed-tests	ok	149	0	0	
