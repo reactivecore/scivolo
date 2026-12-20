@@ -3,6 +3,7 @@
 //! Type tests of singletons of local values, as `x.isInstanceOf[C.R.type]` of an enum `C` of the
 //! enclosing method, made comparisons before the captured values are collected.
 
+use super::eval_once::eval_once;
 use super::first_transform::is_pure;
 use super::local_free::is_term;
 use super::type_tests::combined::both;
@@ -10,33 +11,45 @@ use super::type_tests::singletons::is_instance;
 use super::walk::try_walk_class_up;
 use crate::{Lower, Result};
 use syntax::ast::Span;
-use tasty::{Type, TypeId};
+use tasty::{SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
 /// Rewrites the type tests in class definition `td` of singletons whose path starts at a local
 /// value or object, alone or in an intersection or union, so that nested functions and classes
 /// capture that value.
 pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
-    try_walk_class_up(l, td, &mut |l, t, _| rewrite(l, t))
+    try_walk_class_up(l, td, &mut |l, t, owner| rewrite(l, t, owner))
 }
 
-/// Rewrites `t` if it tests any value for such a singleton or a name for such a combined type.
-fn rewrite(l: &mut Lower, t: TNodeId) -> Result<()> {
+/// Rewrites `t`, owned by `owner`, if it is a type test, of the program or of a pattern, for such
+/// a singleton or combined type; a combined type tests a value other than a name evaluated once,
+/// but not a constant, which is left as it is.
+fn rewrite(l: &mut Lower, t: TNodeId, owner: SymbolId) -> Result<()> {
     let Tree::TypeApply { fun, args } = *l.tpd.tree(t) else { return Ok(()) };
-    if l.tpd.sym(fun) != Some(l.defs.is_instance_of) {
+    let Some(method) = l.tpd.sym(fun).filter(|&m| m == l.defs.is_instance_of || m == l.defs.type_test) else {
         return Ok(());
-    }
+    };
     let Tree::Select { qualifier, .. } = *l.tpd.tree(fun) else { return Ok(()) };
     let target = l.tpd.tpe(l.tpd.items(args)[0]);
     let target = l.u.dealias(target);
     let name = matches!(l.tpd.tree(qualifier), Tree::Ident { .. }) && is_pure(l, qualifier);
     let combined = matches!(l.u.ty(target), Type::Or(..) | Type::And(..));
-    if !tests_local_singleton(l, target) || combined && !name {
+    let once = combined && !name;
+    if !tests_local_singleton(l, target) || once && is_pure(l, qualifier) {
         return Ok(());
     }
 
     let span = l.tpd.span(t);
-    let new = test(l, qualifier, target)?;
+    let new = if once {
+        let (ev, def) = eval_once(l, qualifier, owner);
+        let def = l.positioned(def);
+        let value = l.ident(ev, Span::NONE);
+        let test = test(l, value, target, method)?;
+        let block = l.block(&[def], test, Span::NONE);
+        l.positioned(block)
+    } else {
+        test(l, qualifier, target, method)?
+    };
     let new = l.with_span(new, span);
     l.copy_node(t, new);
     l.tpd.get_mut(t).span = span;
@@ -62,22 +75,22 @@ fn starts_local(l: &Lower, tp: TypeId) -> bool {
     }
 }
 
-/// Tests `expr` for `target`: a comparison for a singleton of a local value, `isInstanceOf`
+/// Tests `expr` for `target`: a comparison for a singleton of a local value, type test `method`
 /// for any other part of a combined type.
-fn test(l: &mut Lower, expr: TNodeId, target: TypeId) -> Result<TNodeId> {
+fn test(l: &mut Lower, expr: TNodeId, target: TypeId, method: SymbolId) -> Result<TNodeId> {
     let target = l.u.dealias(target);
     if let Type::Or(a, b, _) | Type::And(a, b) = *l.u.ty(target) {
         let or = matches!(l.u.ty(target), Type::Or(..));
-        return both(l, expr, (a, b), or, &mut test);
+        return both(l, expr, (a, b), or, &mut |l, e, t| test(l, e, t, method));
     }
     if starts_local(l, target)
         && let Some(test) = is_instance(l, expr, target, None)
     {
         return Ok(test);
     }
-    let fun = l.select(expr, l.defs.is_instance_of, l.tpd.span(expr));
+    let fun = l.select(expr, method, l.tpd.span(expr));
     let tpt = l.type_tree(target, Span::NONE);
     let args = l.tpd.list(&[tpt]);
     let boolean = l.u.class_ref(tasty::defn::BOOLEAN);
-    Ok(l.tpd.node(Tree::TypeApply { fun, args }, Span::NONE, Some(boolean), Some(l.defs.is_instance_of)))
+    Ok(l.tpd.node(Tree::TypeApply { fun, args }, Span::NONE, Some(boolean), Some(method)))
 }

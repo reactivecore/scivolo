@@ -37,5 +37,21 @@ object localsingletontests {
     def next(): Any = { count += 1; Color.Red }
     val once = () => next().isInstanceOf[Color.Red.type]
     println(s"${once()} $count")
+
+    val union = () => next().isInstanceOf[Color.Green.type | Color.Red.type]
+    println(s"${union()} $count")
+    var changed: Any = Color.Green
+    val ofVar = () => changed.isInstanceOf[Color.Red.type | Int]
+    print(ofVar())
+    changed = 1
+    println(s" ${ofVar()}")
+
+    val number = 1000
+    val pattern = (a: Any) => a match {
+      case _: (Color.Red.type | number.type) => "red or 1000"
+      case _: (Color.Green.type | String) => "green or text"
+      case _ => "other"
+    }
+    println(List[Any](Color.Red, 1000, Color.Green, "a", 1).map(pattern).mkString(", "))
   }
 }
