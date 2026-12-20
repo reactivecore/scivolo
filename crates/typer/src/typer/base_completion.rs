@@ -23,17 +23,16 @@ impl Typer<'_> {
 
     /// Completes the unit's classes and type members not yet completed, members of packages and
     /// classes, that `a` or `b` reach through the classes, types and values they refer to, those
-    /// classes' parents and the others' infos, as a library type may reach them, unless a
-    /// definition is being completed; whether there were any.
+    /// classes' parents and the others' infos, as a library type may reach them; only the classes
+    /// while a definition is being completed, as `val x = f(Obj)` before `object Obj`. Returns
+    /// whether there were any.
     pub fn complete_reached_unit_classes(&mut self, a: TypeId, b: TypeId) -> bool {
-        if self.syms.completions.values().any(|c| matches!(c, Completion::Completing(_))) {
-            return false;
-        }
+        let completing = self.syms.completions.values().any(|c| matches!(c, Completion::Completing(_)));
         let mut any = false;
         let mut attempted = FxHashSet::default();
         loop {
             let mut pending = self.reached_pending_unit_classes(a, b);
-            pending.retain(|&s| attempted.insert(s));
+            pending.retain(|&s| (!completing || self.u.symbol(s).kind == Kind::Class) && attempted.insert(s));
             if pending.is_empty() {
                 return any;
             }
