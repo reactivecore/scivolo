@@ -54,7 +54,8 @@ impl TreePickler<'_> {
             },
             Type::Super(this, sup) => self.with_length(SUPERtype, &mut |p| p.types(&[this, sup], false)),
             Type::RecThis(binder) => {
-                let at = self.binder_addr(binder).ok_or("a recursive type's this outside it")?;
+                self.note_binder(binder);
+                let at = *self.binders.get(&binder).ok_or("a recursive type's this outside it")?;
                 self.byte(RECthis);
                 self.buf.write_ref(at);
                 Ok(())
@@ -67,11 +68,10 @@ impl TreePickler<'_> {
                 let info = p.u.bounds_from_params(info);
                 p.ty(info, true)
             }),
-            Type::Rec(binder, parent) => {
-                self.register_binder(binder, at);
-                self.byte(RECtype);
-                self.ty(parent, false)
-            }
+            Type::Rec(binder, parent) => self.within_binder(binder, at, &mut |p| {
+                p.byte(RECtype);
+                p.ty(parent, false)
+            }),
             Type::Alias(alias) => {
                 let variances = self.variances(alias, false)?;
                 self.with_length(TYPEBOUNDS, &mut |p| {
@@ -141,18 +141,19 @@ impl TreePickler<'_> {
         modifier: Option<u8>,
     ) -> Result<(), Refusal> {
         let params = self.u.params_of(params).to_vec();
-        self.register_binder(binder, at);
         self.params.insert(binder, params.iter().map(|&(n, _)| n).collect());
         self.open.push(binder);
-        let pickled = self.with_length(tag, &mut |p| {
-            p.ty(result, true)?;
-            for &(name, t) in &params {
-                p.ty(t, false)?;
-                let name = param_name(p.names, p.u.name(name));
-                p.name(&name);
-            }
-            modifier.into_iter().for_each(|m| p.byte(m));
-            Ok(())
+        let pickled = self.within_binder(binder, at, &mut |p| {
+            p.with_length(tag, &mut |p| {
+                p.ty(result, true)?;
+                for &(name, t) in &params {
+                    p.ty(t, false)?;
+                    let name = param_name(p.names, p.u.name(name));
+                    p.name(&name);
+                }
+                modifier.into_iter().for_each(|m| p.byte(m));
+                Ok(())
+            })
         });
         self.open.pop();
         pickled
@@ -161,10 +162,11 @@ impl TreePickler<'_> {
     /// A reference to parameter `i` of the method or type lambda `binder`, outside the type of
     /// a method of a file the parameter's definition.
     fn param(&mut self, binder: Binder, i: u32) -> Result<(), Refusal> {
+        self.note_binder(binder);
         if let Some(s) = self.defined_param(binder, i) {
             return self.direct_ref(s);
         }
-        let at = self.binder_addr(binder).ok_or("a parameter reference outside its binder")?;
+        let at = *self.binders.get(&binder).ok_or("a parameter reference outside its binder")?;
         self.with_length(PARAMtype, &mut |p| {
             p.buf.write_ref(at);
             p.nat(i as u64);

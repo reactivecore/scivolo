@@ -6,7 +6,7 @@ use super::{Refusal, TreePickler};
 use crate::tpd::TNodeId;
 use tasty::tags::*;
 use tasty::write::Addr;
-use tasty::{Binder, Kind, NameId, SymbolId, Type, TypeId};
+use tasty::{Kind, NameId, SymbolId, Type, TypeId};
 
 /// The key byte of a reference by name, told from a reference to a symbol (dotty's designators).
 pub const BY_NAME: u8 = 0;
@@ -49,7 +49,9 @@ impl TreePickler<'_> {
         let (buf, binders) = (std::mem::take(&mut self.buf), self.binders.clone());
         (self.keying, self.keyed_by_place, self.keyed_by_tpt) = (true, false, false);
         self.key_binders.clear();
+        let inside = std::mem::take(&mut self.inside);
         let pickled = self.new_type(t, rich, Addr(0));
+        self.inside = inside;
         self.keying = false;
         let scratch = std::mem::replace(&mut self.buf, buf);
         self.binders = binders;
@@ -64,25 +66,6 @@ impl TreePickler<'_> {
             }
         }
         Ok(scratch.buf.bytes)
-    }
-
-    /// Registers `at` as the address of type `binder`. A type lambda with other types substituted
-    /// keeps its binder, so the keys of types that hold another address of it are dropped.
-    pub fn register_binder(&mut self, binder: Binder, at: Addr) {
-        let moved = self.binders.insert(binder, at).is_some_and(|old| old != at);
-        if moved && !self.keying {
-            for t in self.binder_keyed.remove(&binder).unwrap_or_default() {
-                self.keys.remove(&t);
-            }
-        }
-    }
-
-    /// The address of the type `binder` a reference to it names.
-    pub fn binder_addr(&mut self, binder: Binder) -> Option<Addr> {
-        if self.keying && !self.key_binders.contains(&binder) {
-            self.key_binders.push(binder);
-        }
-        self.binders.get(&binder).copied()
     }
 
     /// Tells the type keyed by the type tree pickled: a type dotty builds anew for each tree.

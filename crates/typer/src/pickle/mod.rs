@@ -5,6 +5,7 @@
 
 mod annotated;
 mod applies;
+mod binders;
 mod capture_refs;
 mod cases;
 mod closure_formals;
@@ -168,7 +169,10 @@ pub struct TreePickler<'a> {
     tpt_keyed: Vec<TypeId>,
     /// The binders the type keyed refers to, outside their own type.
     key_binders: Vec<Binder>,
-    /// The types of `keys` that refer to a binder outside their own type: their keys hold its address.
+    /// The binders whose types are being pickled, inside the type keyed if one is.
+    inside: Vec<Binder>,
+    /// The types of `keys` that refer to a binder outside their own type: their keys hold its address
+    /// or its parameters' definitions.
     binder_keyed: FxHashMap<Binder, Vec<TypeId>>,
     /// Whether the type pickled is a path read from TASTy (`sharing::tasty_package_this`).
     tasty_this: bool,
@@ -294,6 +298,7 @@ fn pickle_trees<'a>(
         keyed_by_tpt: false,
         tpt_keyed: Vec::new(),
         key_binders: Vec::new(),
+        inside: Vec::new(),
         binder_keyed: FxHashMap::default(),
         tasty_this: false,
         refused_at: None,
