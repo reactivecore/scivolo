@@ -78,8 +78,7 @@ impl Typer<'_> {
         let info = self.zonk(info);
         let info = super::overloads::method_text(self, info)?;
         let located = self.shown_located(meth);
-        (!param.contains('$'))
-            .then(|| format!("missing argument for parameter {param} of {located}: {info}"))
+        (!param.contains('$')).then(|| format!("missing argument for parameter {param} of {located}: {info}"))
     }
 
     /// Reports statement `tree`, a method eta-expanded to a closure, as `MissingArgumentList`, as

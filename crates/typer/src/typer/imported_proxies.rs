@@ -44,8 +44,8 @@ impl Typer<'_> {
         let named = outer.filter(|_| prec == Prec::WildImport);
         let named = named.and_then(|o| self.named_import_level(o, name));
         let defined = self.defined_outward(outer, name, ctx);
-        let beaten = defined.is_some() && defined == scope
-            || named.is_some_and(|i| self.levels.def_scope(i) == scope);
+        let beaten =
+            defined.is_some() && defined == scope || named.is_some_and(|i| self.levels.def_scope(i) == scope);
         if beaten {
             return Ok(None);
         }

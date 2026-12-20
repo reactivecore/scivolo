@@ -1,0 +1,15 @@
+0
+No given instance of type wrapped.kernel.Semigroup[wrapped.kernel.Table[Int, Char]] was found for parameter ev of method apply in object Semigroup.
+I found:
+
+    wrapped.kernel.Table.semigroupForTablesOfAnyKey[Int, Char](
+      /* missing */summon[wrapped.kernel.Semigroup[Char]])
+
+But no implicit values were found that match type wrapped.kernel.Semigroup[Char].
+No given instance of type wrapped.kernel.Semigroup[wrapped.kernel.Impl.Type[Int, Char]] was found for parameter ev of method apply in object Semigroup.
+I found:
+
+    wrapped.kernel.Impl.forType[Int, Char](
+      /* missing */summon[wrapped.kernel.Semigroup[Char]])
+
+But no implicit values were found that match type wrapped.kernel.Semigroup[Char].
