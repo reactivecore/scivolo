@@ -120,7 +120,7 @@ scivolo-aot -o hello hello.scala
   `LinktimeInfo.debugMode` and `releaseMode`; the option overrides the directive, the default is
   the environment variable `SCALANATIVE_MODE`, else `debug`. The release modes inline small methods
   and call directly what has one target, `release-full` also inlines methods that take closures; stack
-  traces then lack the inlined frames.
+  traces then lack the inlined frames. [How the optimizer works](docs/aot/optimizer.md).
 - A `Thread` is an OS thread, so threads run in parallel. `--no-multithreading` builds a
   single-threaded executable, in which `Thread.start` ends the program; it goes after the next
   release.
