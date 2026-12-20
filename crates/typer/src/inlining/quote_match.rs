@@ -137,7 +137,7 @@ impl Bindings {
     /// symbols.
     pub fn conforms(&mut self, u: &mut Universe, scrutinee: TypeId, pattern: TypeId) -> bool {
         let pattern = self.bound(u, pattern);
-        u.is_subtype_in(scrutinee, pattern, &mut GadtSymbols(&mut self.c))
+        u.is_necessary_subtype_in(scrutinee, pattern, &mut GadtSymbols(&mut self.c))
     }
 
     /// The type of each binding: its lower bound, its upper one if approximated from above,

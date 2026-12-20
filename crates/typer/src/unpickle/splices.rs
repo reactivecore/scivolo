@@ -57,6 +57,7 @@ impl Unpickler<'_> {
         };
         self.level -= 1;
         let body = body?;
+        self.annotate_from_above(body, &bindings)?;
         let (tpe, bindings) = (self.ty(*tpe), self.tpd.list(&bindings));
         Ok(self.bare(T::QuotePattern { bindings, body, quotes }, Some(tpe), None))
     }

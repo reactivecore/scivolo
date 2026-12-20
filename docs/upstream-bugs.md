@@ -60,6 +60,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 92 | dotty | not reported | yes (#1099) |
 | 93 | Scala Native | not reported | no |
 | 94 | Scala Native | not reported | no |
+| 99 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2892,3 +2893,31 @@ the release binaries, run from the repository root:
     - **Observed**: `java.lang.NoSuchMethodError: 'int bug$Out.t()'`.
     - **Checked**: 2026-12-19, reproduces.
     - **scivolo**: no — prints `4` on the VM and as an executable.
+
+99. **A back-quoted pattern in a quote, or in an inline method of a library, matches every value**:
+    TASTy does not hold the `Backquoted` attachment, so `PatternMatcher` takes the identifier read
+    from TASTy for a variable pattern (`WildcardPattern`).
+    - **Reproduce**: `scala-cli run -S 3.9.0 Mac.scala Main.scala`.
+
+      ```scala
+      // Mac.scala
+      import scala.quoted.*
+      object Mac {
+        inline def m(x: Int): String = ${ mImpl('x) }
+        def mImpl(x: Expr[Int])(using Quotes): Expr[String] =
+          '{ val y = 3; $x match { case `y` => "y"; case _ => "other" } }
+      }
+      ```
+
+      ```scala
+      // Main.scala
+      @main def run(): Unit = println(Mac.m(3) + " " + Mac.m(4))
+      ```
+
+    - **Expected**: `y other`; a back-quoted identifier is a stable identifier pattern (the
+      language specification, 8.1.5).
+    - **Observed**: `y y`. An inline method `x match { case `own` => "own"; case _ => "other" }`
+      compiled to a jar before its caller also takes the first case for every value; compiled
+      together with it, it does not.
+    - **Checked**: 2026-12-20, reproduces.
+    - **scivolo**: no — prints `y other` (case 3, `tests/jvm/inlinedidentifiers`).

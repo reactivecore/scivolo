@@ -239,7 +239,7 @@ mod quote_inferred;
 mod quote_pattern_checks;
 mod quote_patterns;
 mod quote_tags;
-mod quote_type_bindings;
+pub mod quote_type_bindings;
 mod reachability;
 mod realizable_members;
 mod reassignment;

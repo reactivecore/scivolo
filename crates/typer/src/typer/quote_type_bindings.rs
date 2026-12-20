@@ -5,10 +5,10 @@
 
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
-use crate::tpd::{TNodeId, Tree as T};
+use crate::tpd::{TNodeId, Tpd, Tree as T};
 use syntax::ast::flags::{CASE, SYNTHETIC};
 use syntax::ast::{NodeId, Span, TName, Tree};
-use tasty::{ANY, Kind, NOTHING, Type, TypeId};
+use tasty::{ANY, Kind, NOTHING, Type, TypeId, Universe};
 
 impl Typer<'_> {
     /// The name of `id` if it is a type variable of the quote pattern being typed in `ctx`: a
@@ -104,25 +104,15 @@ impl Typer<'_> {
             }
             T::SplicePattern { .. } => false,
             T::AppliedTypeTree { tpt, args } => {
-                let tycon = self.tpd.tpe(tpt);
                 let args = self.tpd.items(args).to_vec();
-                let and = self.u.sym_of(tycon).is_some_and(|s| self.u.full_name(s) == crate::defn::AND);
-                let variances = match (and, self.u.class_symbol(tycon)) {
-                    (true, _) => vec![1; args.len()],
-                    (false, Some(c)) => {
-                        Some(self.u.variances(c)).filter(|v| v.len() == args.len()).unwrap_or_default()
-                    }
-                    (false, None) => Vec::new(),
-                };
+                let variances = type_arg_variances(self.u, &self.tpd, tpt, &args);
                 let mut changed = false;
                 for (i, &a) in args.iter().enumerate() {
-                    let bounds = self.u.bounds(self.tpd.tpe(a)).is_some();
-                    let v = if bounds { variance } else { variances.get(i).copied().unwrap_or(0) * variance };
-                    changed |= self.extract_type_bindings(a, v, out);
+                    changed |= self.extract_type_bindings(a, variances[i] * variance, out);
                 }
                 changed |= self.extract_type_bindings(tpt, variance, out);
                 if changed
-                    && and
+                    && is_intersection(self.u, &self.tpd, tpt)
                     && let &[a, b] = &args[..]
                 {
                     let tpe = Type::And(self.tpd.tpe(a), self.tpd.tpe(b));
@@ -147,4 +137,28 @@ impl Typer<'_> {
             }
         }
     }
+}
+
+/// Determines whether type constructor tree `tpt` is the `&` of intersections.
+fn is_intersection(u: &mut Universe, tpd: &Tpd, tpt: TNodeId) -> bool {
+    let tpe = tpd.tpe(tpt);
+    let sym = match u.type_ref(tpe) {
+        Some((prefix, name)) => u.resolve(prefix, name, true),
+        None => u.sym_of(tpe),
+    };
+    sym.is_some_and(|s| u.full_name(s) == crate::defn::AND)
+}
+
+/// Determines the variances of type arguments `args` of `tpt` in a quote pattern, as `-1` and `1`
+/// of `a => b`: those of its type parameters, `1` for wildcards (dotty's `TreeMapWithVariance`).
+pub fn type_arg_variances(u: &mut Universe, tpd: &Tpd, tpt: TNodeId, args: &[TNodeId]) -> Vec<i8> {
+    let declared = match u.class_symbol(tpd.tpe(tpt)) {
+        _ if is_intersection(u, tpd, tpt) => vec![1; args.len()],
+        Some(c) => u.variances(c),
+        None => Vec::new(),
+    };
+    let declared = if declared.len() == args.len() { declared } else { vec![0; args.len()] };
+
+    let of_arg = |(&a, v)| if u.bounds(tpd.tpe(a)).is_some() { 1 } else { v };
+    args.iter().zip(declared).map(of_arg).collect()
 }

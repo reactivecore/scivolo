@@ -27,7 +27,9 @@ impl Typer<'_> {
             Tree::Apply { fun, args } if ctx.mode.is(Mode::PATTERN) => {
                 self.typed_unapply(id, fun, args, pt, ctx)
             }
-            Tree::Apply { fun, args } if self.is_right_assoc_call(id) => {
+            Tree::Apply { fun, args }
+                if !ctx.mode.is(Mode::QUOTED_EXPR_PATTERN) && self.is_right_assoc_call(id) =>
+            {
                 let call = self.typed_apply(id, fun, args, pt, ctx);
                 self.lifted_right_assoc(call, ctx)
             }

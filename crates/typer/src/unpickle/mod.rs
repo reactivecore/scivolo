@@ -18,6 +18,7 @@ mod imports;
 mod legacy_patterns;
 mod locals;
 mod paths;
+mod quote_pattern_bounds;
 mod quote_patterns;
 mod quote_signatures;
 mod quotes;

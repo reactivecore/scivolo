@@ -115,6 +115,7 @@ jvm/importedproxyterms	same
 jvm/importpaths	same		
 jvm/inheritedreturns	same		
 jvm/inlinearggivens	scalac failed		dotty refuses, suspected dotty bug, upstream bug 66 (case 3), #862
+jvm/inlinedidentifiers	differ	inlinedidentifiers$package$.class	upstream bug 99 (case 3), #913
 jvm/inlinedlocaltags	same		
 jvm/inlinedsingletons	same		
 jvm/inlinegivens	same		
@@ -251,6 +252,7 @@ jvm/privateobjects	same
 jvm/privateopaques	same		
 jvm/privatestatics	same		
 jvm/quotepathtags	same
+jvm/quotepatterns	differ	Calls$.class Selections$.class Variances$.class	sharing of types in the pickled quote patterns, a line number (cosmetic)
 jvm/quotesbound	same
 jvm/recompiledprefix	scalac failed		compiles against its lib
 jvm/recompiledselfprefix	scalac failed		compiles against its lib
@@ -269,7 +271,7 @@ jvm/relaxedselectables	same
 jvm/reorderedcases	differ	reorderedcases$.class	the inlined locals `tail` and `Tuple_this` are typed `Product`, in dotty `EmptyTuple$`
 jvm/reorderedtraitargs	same		
 jvm/repeatedfunctions	same
-jvm/repeatedtreesdiffer	Main$.class Main$Inner$1.class Main$Inner$2.class Steps.class	names of closure methods, outer accessors and parameters
+jvm/repeatedtrees	differ	Main$.class Main$Inner$1.class Main$Inner$2.class Steps.class	names of closure methods, outer accessors and parameters
 jvm/requireconsterrors	same		
 jvm/resultapplies	same		
 jvm/sambridgesgeneric	same		
@@ -294,6 +296,7 @@ jvm/singletonarrays	same
 jvm/singletonbounds	same		
 jvm/singletongivens	same		
 jvm/singletonunionimplicit	same		
+jvm/stablepatterns	differ	stablepatterns$package$.class	line numbers of an inline parameter as a stable identifier pattern (cosmetic, #911)
 jvm/staticassign	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/staticforwarders	same		
 jvm/staticlocals	differ	Staticval.class	#1032

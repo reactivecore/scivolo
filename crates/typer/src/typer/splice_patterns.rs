@@ -25,7 +25,7 @@ impl Typer<'_> {
         };
         let pt = match pt {
             Pt::Type(p) if self.is_fully_defined(p) => p,
-            Pt::Type(p) => match self.fully_defined_as(p, true) {
+            Pt::Type(p) => match self.fully_defined(p) {
                 Ok(p) => p,
                 Err(what) => return self.unsupported(id, what),
             },
