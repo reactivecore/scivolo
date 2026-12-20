@@ -425,14 +425,12 @@ conformance-classes:linux:
     - java -version && scala-cli version --cli-version && nproc
     - just conformance jvm-check
 
-# The speed of executables against Scala Native's on x86-64 (`just ci-aot-bench`): on demand, always
-# on the same runner.
+# The speed of executables against Scala Native's on x86-64 (`just ci-aot-bench`): on demand.
 aot-bench:linux:
   stage: test
   interruptible: true
   timeout: 1h
   image: ${SUITE_IMAGE}
-  tags: [ "lab1" ]
   needs:
     - job: build-image
       artifacts: true
