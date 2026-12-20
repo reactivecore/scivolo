@@ -1,6 +1,7 @@
 jvm/abstractapplpatterns	same		
 jvm/aftertypergivens	differ	aftertypergivens$.class	line numbers of lazy givens with an inline call (cosmetic, #1145)
 jvm/aliasavoid	same		
+jvm/aliasedrefinements	same		
 jvm/aliasedtypequotes	same		
 jvm/aliasextractorobjects	same		
 jvm/aliasextractors	same		

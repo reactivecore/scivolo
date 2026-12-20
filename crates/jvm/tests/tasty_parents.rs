@@ -186,3 +186,8 @@ fn types_of_package_objects_beside_objects_of_their_name_resolve_in_tasty() {
 fn type_lambdas_with_other_types_substituted_keep_their_parameters() {
     runs_against_tasty("substitutedlambdas", "Substitutedlambdas");
 }
+
+#[test]
+fn values_have_their_refined_types_of_aliases_read_from_tasty() {
+    runs_against_tasty("aliasedrefinements", "Test");
+}
