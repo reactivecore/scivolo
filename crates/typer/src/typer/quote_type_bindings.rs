@@ -5,10 +5,10 @@
 
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
-use crate::tpd::{TNodeId, Tree as T};
+use crate::tpd::{TNodeId, Tpd, Tree as T};
 use syntax::ast::flags::{CASE, SYNTHETIC};
 use syntax::ast::{NodeId, Span, TName, Tree};
-use tasty::{ANY, Kind, NOTHING, Type, TypeId};
+use tasty::{ANY, Kind, NOTHING, Type, TypeId, Universe};
 
 impl Typer<'_> {
     /// The name of `id` if it is a type variable of the quote pattern being typed in `ctx`: a
@@ -104,20 +104,11 @@ impl Typer<'_> {
             }
             T::SplicePattern { .. } => false,
             T::AppliedTypeTree { tpt, args } => {
-                let tycon = self.tpd.tpe(tpt);
                 let args = self.tpd.items(args).to_vec();
-                let and = self.u.sym_of(tycon).is_some_and(|s| self.u.full_name(s) == crate::defn::AND);
-                let variances = match (and, self.u.class_symbol(tycon)) {
-                    (true, _) => vec![1; args.len()],
-                    (false, Some(c)) => {
-                        Some(self.u.variances(c)).filter(|v| v.len() == args.len()).unwrap_or_default()
-                    }
-                    (false, None) => Vec::new(),
-                };
+                let and = is_and_type(self.u, self.tpd.tpe(tpt));
+                let variances = arg_variances(self.u, &self.tpd, (tpt, &args), variance);
                 let mut changed = false;
-                for (i, &a) in args.iter().enumerate() {
-                    let bounds = self.u.bounds(self.tpd.tpe(a)).is_some();
-                    let v = if bounds { variance } else { variances.get(i).copied().unwrap_or(0) * variance };
+                for (&a, &v) in args.iter().zip(&variances) {
                     changed |= self.extract_type_bindings(a, v, out);
                 }
                 changed |= self.extract_type_bindings(tpt, variance, out);
@@ -147,4 +138,31 @@ impl Typer<'_> {
             }
         }
     }
+}
+
+/// Determines the variances of the positions of `args` in the applied type tree `tpt[args]` of a
+/// quote pattern at variance `variance` (dotty's `TreeMapWithVariance`): that of `tpt`'s parameter
+/// times `variance`, `variance` for a wildcard.
+pub fn arg_variances(
+    u: &mut Universe,
+    tpd: &Tpd,
+    (tpt, args): (TNodeId, &[TNodeId]),
+    variance: i8,
+) -> Vec<i8> {
+    let tycon = tpd.tpe(tpt);
+    let declared = match (is_and_type(u, tycon), u.class_symbol(tycon)) {
+        (true, _) => vec![1; args.len()],
+        (false, Some(c)) => Some(u.variances(c)).filter(|v| v.len() == args.len()).unwrap_or_default(),
+        (false, None) => Vec::new(),
+    };
+    let at = |(i, &a): (usize, &TNodeId)| match u.bounds(tpd.tpe(a)).is_some() {
+        true => variance,
+        false => declared.get(i).copied().unwrap_or(0) * variance,
+    };
+    args.iter().enumerate().map(at).collect()
+}
+
+/// Checks whether `tycon` is `&`, whose parameters are covariant.
+fn is_and_type(u: &mut Universe, tycon: TypeId) -> bool {
+    u.referenced(tycon).is_some_and(|s| u.full_name(s) == crate::defn::AND)
 }

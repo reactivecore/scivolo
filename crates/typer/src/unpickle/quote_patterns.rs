@@ -5,7 +5,8 @@
 //! `QuotePatterns`): a quote whose body follows the type definitions of its bindings.
 
 use super::{Refusal, Unpickler};
-use crate::tpd::TNodeId;
+use crate::tpd::{TNodeId, Tree as T};
+use crate::typer::quote_type_bindings::arg_variances;
 use tasty::defn::PATTERNS;
 use tasty::tags::{ANNOTATION, BLOCK, SYNTHETIC, TYPEAPPLY, TYPED, TYPEDEF};
 use tasty::{Flags, Kind, NodeId, Symbol, SymbolId, TypeId, View, view};
@@ -103,6 +104,39 @@ impl Unpickler<'_> {
             bindings.push((sym, self.annotation(def, "fromAbove")));
         }
         Ok((k[0], bindings))
+    }
+
+    /// Marks those of `bindings` `@fromAbove` that pattern body `t`, at variance `variance`, binds
+    /// in a contravariant position, as `in` of `'{ $l: ZLayer[in, e, out] }`, as dotty's typer
+    /// does, whose annotation is not pickled: a type tree with the span of its binding; not the
+    /// uses of a `type t` the pattern starts with.
+    pub fn mark_from_above(&mut self, t: TNodeId, variance: i8, bindings: &[TNodeId]) -> Result<(), Refusal> {
+        if let T::SplicePattern { .. } = self.tpd.tree(t) {
+            return Ok(());
+        }
+        if let &T::AppliedTypeTree { tpt, args } = self.tpd.tree(t) {
+            let args = self.tpd.items(args).to_vec();
+            let variances = arg_variances(self.u, self.tpd, (tpt, &args), variance);
+            for (a, v) in args.into_iter().zip(variances) {
+                self.mark_from_above(a, v, bindings)?;
+            }
+            return self.mark_from_above(tpt, variance, bindings);
+        }
+        let binding = bindings.iter().find(|&&b| {
+            self.u.sym_of(self.tpd.tpe(t)) == self.tpd.sym(b) && self.tpd.span(t) == self.tpd.span(b)
+        });
+        if let Some(sym) = binding.filter(|_| variance == -1).and_then(|&b| self.tpd.sym(b)) {
+            self.annotate_from_above(sym)?;
+        }
+        self.tpd.children(t).into_iter().try_for_each(|c| self.mark_from_above(c, variance, bindings))
+    }
+
+    /// Annotates type variable `sym` of a quote pattern `@fromAbove`.
+    pub fn annotate_from_above(&mut self, sym: SymbolId) -> Result<(), Refusal> {
+        let patterns = self.class_symbol(PATTERNS)?;
+        let from_above = self.u.decls_named(patterns, "fromAbove").first().copied();
+        self.u.annotate(sym, from_above.ok_or("a library without Patterns.fromAbove")?);
+        Ok(())
     }
 
     /// Whether definition `def` has an annotation of class `Patterns.<name>`.

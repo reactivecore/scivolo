@@ -24,7 +24,8 @@ nor Java reflection, so the macro was refused (#500).
   overlay's `IzumiReflectQuirk.applyDynamic`, which answers exactly those members from the quotes
   implementation; any other member is refused, and `typeParams` of a type other than a type
   lambda or polymorphic type throws `NoSuchMethodException`, as dotty's has no such method
-  without parameters. Off, the macro is refused as before.
+  without parameters. `scivolo-jvm`, which reads izumi's macro from TASTy, takes the same native.
+  Off, the macro is refused as before.
 - Quirk `enumeratum` (#992), on by default: enumeratum 1.9.8's macro for value enums, linked
   against dotty's compiler, runs `quotesImpl.ctx.settings.YretainTrees.valueIn(
   quotesImpl.ctx.settingsState)` and gives up unless it is true. The VM's native of

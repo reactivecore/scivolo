@@ -1445,6 +1445,31 @@ fn macro_output(name: &str, lib: &str, use_: &str) -> Option<String> {
     Some(String::from_utf8_lossy(&run.expect("running java").stdout).into_owned())
 }
 
+/// Type variables in contravariant positions of a quote pattern read from TASTy are approximated
+/// from above, as `in` of zio's `'{ $layer: ZLayer[in, e, out] }` (#1103).
+#[test]
+fn contravariant_type_variables_of_patterns_are_bound_from_above() {
+    let lib = "import scala.quoted.*\ntrait Layer[-In, +E, +Out]\ntrait Con[-A]\ntrait Ctx\n\
+               trait Trc\nobject M:\n  inline def types(inline l: Any): String = ${ impl('l) }\n  \
+               def impl(l: Expr[Any])(using Quotes): Expr[String] =\n    \
+               def show[T: Type]: String = Type.show[T]\n    Expr(l match\n      \
+               case '{ $l: Layer[in, e, out] } => List(show[in], show[e], show[out]).mkString(\" \")\n      \
+               case '{ $c: Con[Con[List[a]]] } => \"nested \" + show[a]\n      \
+               case '{ $f: Function1[a, Con[b]] } => s\"function ${show[a]} ${show[b]}\")\n  \
+               inline def of[T]: String = ${ ofImpl[T] }\n  \
+               def ofImpl[T: Type](using Quotes): Expr[String] = Expr(Type.of[T] match\n      \
+               case '[Con[a]] => Type.show[a])\n";
+    let use_ = "object U:\n  val nested: Con[Con[List[Ctx]]] = new Con[Con[List[Ctx]]] {}\n  \
+                val f: String => Con[Ctx] = _ => new Con[Ctx] {}\n  \
+                def layer(b: Boolean = false): Layer[Ctx, Nothing, Trc & Ctx] = null\n  \
+                def main(args: Array[String]): Unit =\n    println(M.types(layer()))\n    \
+                println(M.types(nested))\n    println(M.types(f))\n    println(M.of[Con[Ctx]])\n";
+    if let Some(out) = macro_output("contravariantvars", lib, use_) {
+        let expected = "Ctx scala.Nothing Trc & Ctx\nnested Ctx\nfunction java.lang.String Ctx\nCtx\n";
+        assert_eq!(out, expected);
+    }
+}
+
 /// A macro body calls the overload without `@targetName` where another of the same erased
 /// signature has one, as izumi-reflect's `extractVariance` (#1103).
 #[test]
@@ -1629,6 +1654,15 @@ fn a_scala_3_3_1_infix_quote_pattern_matches() {
     let expected = "infix java.lang.String / scala.*:[scala.Double, scala.Tuple$package.EmptyTuple]; \
                     list scala.Tuple2[scala.Predef.String, scala.Double]; either scala.Int\n";
     assert!(out.as_deref().is_none_or(|o| o == expected), "{out:?}");
+}
+
+/// A type variable in a contravariant position of a quote pattern read from the TASTy of Scala
+/// 3.3.1 is approximated from above (#1103).
+#[test]
+fn a_scala_3_3_1_contravariant_type_variable_is_bound_from_above() {
+    let expr = "legacy331.Variances.types(new legacy331.Layer[String, Nothing, Int] {})";
+    let out = run_inlined("legacy331.jar", "legacy331-variances", expr);
+    assert!(out.as_deref().is_none_or(|o| o == "java.lang.String scala.Nothing scala.Int\n"), "{out:?}");
 }
 
 #[test]

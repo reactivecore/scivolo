@@ -17,3 +17,12 @@ object Patterns:
       case '[t Either u] => "either " + Type.show[u]
       case _ => "either no"
     Expr(infix + "; " + list + "; " + either)
+
+trait Layer[-In, +E, +Out]
+
+/** A type variable in a contravariant position, approximated from above. */
+object Variances:
+  inline def types(inline l: Layer[?, ?, ?]): String = ${ impl('l) }
+
+  def impl(l: Expr[Layer[?, ?, ?]])(using Quotes): Expr[String] = l match
+    case '{ $l: Layer[in, e, out] } => Expr(s"${Type.show[in]} ${Type.show[e]} ${Type.show[out]}")
