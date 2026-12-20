@@ -5,17 +5,30 @@
 //! variables, refinements, lambdas, unions, method types, bounds.
 
 use super::Cmp;
+use super::refs::{Meaning, Named};
 use crate::types::{Binder, Type, TypeId, VarId};
 use crate::{ANY, NOTHING};
 
 impl Cmp<'_> {
+    /// Determines what `t` names, as `named`, but a match alias, as `Tuple.Concat`, as an abstract
+    /// type bounded by its right-hand side on both sides (dotty's `MatchAlias`, no `TypeAlias`).
+    pub fn compared(&mut self, t: TypeId) -> Option<Named> {
+        let mut named = self.named(t)?;
+        if let Meaning::Alias(alias) = named.meaning
+            && self.u.is_match(alias)
+        {
+            named.meaning = Meaning::Abstract(alias, alias);
+        }
+        Some(named)
+    }
+
     pub fn third_try(&mut self, a: TypeId, b: TypeId) -> bool {
         match *self.u.ty(b) {
             Type::Applied(tycon, args) => {
                 let args = self.u.types_of(args).to_vec();
                 self.compare_applied2(a, b, tycon, &args)
             }
-            Type::TypeRef(..) | Type::TermRef(..) | Type::Sym(..) => match self.named(b) {
+            Type::TypeRef(..) | Type::TermRef(..) | Type::Sym(..) => match self.compared(b) {
                 Some(n2) => self.third_try_named(a, b, n2),
                 None => self.fourth_try(a, b),
             },
@@ -132,7 +145,7 @@ impl Cmp<'_> {
     /// `tycon[args]` expanded if `tycon` is a type alias (dotty's `superType` of an applied alias).
     fn applied_alias_expansion(&mut self, tycon: TypeId, args: &[TypeId]) -> Option<TypeId> {
         match self.named(tycon)?.meaning {
-            super::refs::Meaning::Alias(_) => self.u.expand(tycon, args),
+            Meaning::Alias(_) => self.u.expand(tycon, args),
             _ => None,
         }
     }

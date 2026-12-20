@@ -137,6 +137,7 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("fieldcaptures", &["C", "D", "E", "F", "H"]),
     ("casecaptures", &["C", "G", "H", "W", "O"]),
     ("dependentcases", &["S", "O"]),
+    ("quotedmatchaliases", &["QuotedMatchAliases"]),
     ("wildcardmembers", &["WildcardMembers"]),
     ("newarrays", &["NewArrays"]),
     ("anymembers", &["AnyMembers"]),
