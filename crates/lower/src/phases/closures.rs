@@ -96,7 +96,8 @@ pub fn rewrite(
     let local = |c: SymbolId| in_class && c != class && !l.u.is_static_module(c);
     let meth = match f.into.filter(|&c| enclosing_instance(l, class, c) || local(c)) {
         Some(c) => {
-            let receiver = super::outer_fields::outer_path(l, (td, class), c, !f.ctor, from_start(span))?;
+            let in_method = !f.ctor || f.parent.is_some();
+            let receiver = super::outer_fields::outer_path(l, (td, class), c, in_method, from_start(span))?;
             l.select(receiver, target, span)
         }
         None => super::static_lifts::reference(l, target, span),

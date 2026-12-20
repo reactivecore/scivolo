@@ -148,7 +148,8 @@ implicitviews	passed
 impurescrutinee	passed		
 inheritedinline	passed		
 inheritedresult	passed		
-inlinebynames	passed		
+initializerfunctions	passed
+inlinebynamespassed		
 inlinedformaps	passed		
 inlinedobjectthis	passed		
 inlineextractors	passed		
