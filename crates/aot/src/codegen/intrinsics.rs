@@ -3,20 +3,28 @@
 
 use super::body::FnBuilder;
 use crate::R;
-use cranelift_codegen::ir::{InstBuilder, Value, types};
+use cranelift_codegen::ir::{InstBuilder, InstructionData, Opcode, Value, types};
 use cranelift_module::Module;
-use nir::{Pool, Val, ValId};
+use nir::{MemoryOrder, Pool, Val, ValId};
 
 /// The extern that returns the address of the exported method `THREAD_ENTRY` of
 /// `THREAD_ENTRY_OWNER` (`nativeThreadStart.c` of Scala Native).
 const THREAD_ENTRY_GETTER: &str = "scalanative_NativeThread_start_fn";
 pub const THREAD_ENTRY: &str = "scalanative_NativeThread_start";
 const THREAD_ENTRY_OWNER: &str = "scala.scalanative.runtime.NativeThread$";
-/// `atomic_thread_fence`; the fence for it is sequentially consistent, whatever its order.
+/// `atomic_thread_fence`.
 const THREAD_FENCE: &str = "scalanative_atomic_thread_fence";
-/// The extern that returns `memory_order_release`, the order `Statics.releaseFence` fences with.
-const RELEASE_ORDER: &str = "scalanative_atomic_memory_order_release";
-const MEMORY_ORDER_RELEASE: i64 = 3;
+/// The start of the names of the externs that return a C `memory_order`.
+const ORDER_PREFIX: &str = "scalanative_atomic_memory_order_";
+/// The C `memory_order`s by number, the ends of their externs' names and the orders of their fences.
+const C_ORDERS: [(&str, MemoryOrder); 6] = [
+    ("relaxed", MemoryOrder::Monotonic),
+    ("consume", MemoryOrder::Acquire),
+    ("acquire", MemoryOrder::Acquire),
+    ("release", MemoryOrder::Release),
+    ("acq_rel", MemoryOrder::AcqRel),
+    ("seq_cst", MemoryOrder::SeqCst),
+];
 
 /// The `llvm.*` intrinsics with an instruction, and their numbers of arguments or more.
 const INSTRUCTIONS: [(&str, usize); 12] = [
@@ -45,11 +53,17 @@ fn llvm_name(name: &str) -> Option<&str> {
     name.strip_prefix("llvm.").and_then(|n| n.split('.').next())
 }
 
+/// The number of the C `memory_order` that extern `name` returns.
+fn c_order(name: &str) -> Option<usize> {
+    let order = name.strip_prefix(ORDER_PREFIX)?;
+    C_ORDERS.iter().position(|&(n, _)| n == order)
+}
+
 /// Whether a call of `ptr` with `args` arguments is translated to instructions that cannot throw.
 pub fn is_instruction(pool: &Pool, ptr: ValId, args: usize) -> bool {
     let Some(name) = c_name(pool, ptr) else { return false };
     name == THREAD_FENCE
-        || name == RELEASE_ORDER
+        || c_order(&name).is_some()
         || llvm_name(&name).is_some_and(|n| INSTRUCTIONS.iter().any(|&(i, least)| i == n && args >= least))
 }
 
@@ -62,11 +76,12 @@ impl FnBuilder<'_, '_> {
             return self.thread_entry().map(Some);
         }
         if name == THREAD_FENCE {
-            self.b.ins().fence();
+            let order = self.fence_order(args)?;
+            self.fence(order);
             return Ok(Some(self.b.ins().iconst(types::I8, 0)));
         }
-        if name == RELEASE_ORDER {
-            return Ok(Some(self.b.ins().iconst(types::I32, MEMORY_ORDER_RELEASE)));
+        if let Some(order) = c_order(&name) {
+            return Ok(Some(self.b.ins().iconst(types::I32, order as i64)));
         }
         let Some(op) = llvm_name(&name) else { return Ok(None) };
         let op = op.to_owned();
@@ -90,6 +105,18 @@ impl FnBuilder<'_, '_> {
             }
             _ => return Ok(None),
         }))
+    }
+
+    /// The order of an `atomic_thread_fence` with `args`: sequentially consistent if it is no constant.
+    fn fence_order(&mut self, args: &[ValId]) -> R<MemoryOrder> {
+        let Some(&order) = args.first() else { return Ok(MemoryOrder::SeqCst) };
+        let order = self.val(order)?;
+        let dfg = &self.b.func.dfg;
+        let number = dfg.value_def(order).inst().and_then(|i| match dfg.insts[i] {
+            InstructionData::UnaryImm { opcode: Opcode::Iconst, imm } => usize::try_from(imm.bits()).ok(),
+            _ => None,
+        });
+        Ok(number.and_then(|n| C_ORDERS.get(n)).map_or(MemoryOrder::SeqCst, |&(_, order)| order))
     }
 
     /// The address of `NativeThread.threadEntryPoint`, which a new thread starts with.
