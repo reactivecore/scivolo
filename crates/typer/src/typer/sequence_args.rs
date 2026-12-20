@@ -34,6 +34,14 @@ impl Typer<'_> {
         self.error_tree(self.ast.span(id))
     }
 
+    /// Types argument `a` without an expected type, a sequence argument `xs*` by `sequence_arg`.
+    pub fn unexpected_arg(&mut self, a: NodeId, ctx: Ctx) -> TNodeId {
+        match self.is_sequence_arg(a) {
+            true => self.sequence_arg(a, None, ctx),
+            false => self.typed(a, Pt::Any, ctx),
+        }
+    }
+
     /// `sequence_arg` of `a`, or `pre` if overload resolution typed it with elements of `elem`.
     pub fn pretyped_sequence_arg(
         &mut self,
@@ -74,6 +82,9 @@ impl Typer<'_> {
             Pt::Type(self.u.union(seq, array, false))
         });
         let expr = self.typed(expr, pt, ctx);
+        if self.is_error(expr) {
+            return expr;
+        }
         let expr_tpe = self.tpd.tpe(expr);
         let b = self.u.defn();
         let widened = self.u.widen(expr_tpe);

@@ -7,6 +7,7 @@
 
 use super::{Refusal, Typer};
 use crate::ctx::Ctx;
+use crate::tpd::TNodeId;
 use syntax::ast::{Attrs, NodeId, Span, TName, Tree};
 use syntax::config::Features;
 use tasty::{NameId, SymbolId, TypeId};
@@ -86,7 +87,34 @@ impl Typer<'_> {
 
     /// Replaces the arguments of `proto` by its tupled dual when not every one of `alts` is unary.
     pub fn untuple_unless_unary(&mut self, proto: usize, alts: &[SymbolId]) -> Result<(), Refusal> {
-        let Some(elems) = self.untupled_args(proto, alts) else { return Ok(()) };
+        match self.untupled_args(proto, alts) {
+            Some(elems) => self.untuple(proto, elems),
+            None => Ok(()),
+        }
+    }
+
+    /// Replaces the arguments of `proto` by its tupled dual when the clause of function `fun` they
+    /// are applied to is not unary, as `(": ", "b")` in ``"a" `prefix` (": ", "b")`` of
+    /// `extension (s: String) def prefix(sep: String, other: String)`.
+    pub fn untuple_unless_unary_clause(&mut self, proto: usize, fun: TNodeId) -> Result<(), Refusal> {
+        let Some(elems) = self.protos[proto].dual.clone() else { return Ok(()) };
+        let tpe = self.tpd.tpe(fun);
+        let mut info = self.method_info(tpe).unwrap_or(tpe);
+        while let Some(m) = self.u.method(self.u.strip_poly(info))
+            && m.contextual
+            && !self.protos[proto].using
+        {
+            info = m.result;
+        }
+        let clause = self.u.param_clauses(info).into_iter().next();
+        if matches!(clause, Some((_, ps)) if self.is_unary_clause(&ps)) {
+            return Ok(());
+        }
+        self.untuple(proto, elems)
+    }
+
+    /// Replaces the arguments of `proto` by `elems`, the elements of its tuple.
+    fn untuple(&mut self, proto: usize, elems: Vec<NodeId>) -> Result<(), Refusal> {
         if self.protos[proto].typed.is_some() {
             return Err(Refusal::gap("infix tuple argument typed before untupling"));
         }
@@ -107,9 +135,12 @@ impl Typer<'_> {
     pub fn is_unary(&mut self, s: SymbolId) -> bool {
         self.complete(s);
         let info = self.u.info(s);
-        match self.u.param_clauses(info).first().map(|(_, ps)| ps.clone()).as_deref() {
-            Some(&[p]) => self.repeated_param_elem(p).is_none(),
-            _ => false,
-        }
+        let clause = self.u.param_clauses(info).into_iter().next();
+        clause.is_some_and(|(_, ps)| self.is_unary_clause(&ps))
+    }
+
+    /// Whether a clause of parameter types `ps` has exactly one parameter, not repeated.
+    fn is_unary_clause(&mut self, ps: &[TypeId]) -> bool {
+        matches!(*ps, [p] if self.repeated_param_elem(p).is_none())
     }
 }

@@ -42,6 +42,10 @@ impl Parts {
             Type::Sym(p, _) => p,
             Type::TypeRef(p, _) | Type::TermRef(p, _) => Some(p),
             Type::This(c) => return self.collect(ty, c),
+            Type::Constant(..) | Type::Str(_) => {
+                let widened = ty.u.widen(tpe);
+                return self.collect(ty, widened);
+            }
             Type::Var(v) => {
                 let (lo, hi) = ty.constraint.bounds(v);
                 self.collect(ty, lo);

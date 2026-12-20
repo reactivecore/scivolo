@@ -17,6 +17,15 @@ impl Constraint {
         }
     }
 
+    /// Adds `lo` as the declared lower bound of `v`, whose declared upper bound is set, both without
+    /// variables: unchecked against it, as `A >: L <: U` for parameters `L` and `U` of a trait,
+    /// where `L <: U` holds for no reason in scope, and kept where it is below `Nothing`, as
+    /// `A >: P` for `type P <: Nothing` (dotty's `addToConstraint`).
+    pub fn add_declared_lower(&mut self, v: VarId, lo: TypeId) {
+        let (_, hi) = self.bounds(v);
+        self.set(v, lo, hi);
+    }
+
     /// Adds variable `w`, made before the type parameters `v` belongs to, as the lower bound of `v`
     /// that is a type, not an ordering between the two: `w` keeps its upper bound, and a bound
     /// `w` gets later is not propagated to `v` (dotty's `stripParams`, which keeps a `TypeVar` in

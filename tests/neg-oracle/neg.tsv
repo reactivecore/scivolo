@@ -941,7 +941,7 @@ i24825c.scala	passed
 i24871.scala	passed			
 i24879.scala	refused	the typer does not support new with an unstable prefix	typer	gap
 i24891.scala	passed			
-i24914.scala	refused	the typer does not support implicit search too deep	typer	gap
+i24914.scala	passed			
 i24917.scala	passed			
 i2492.scala	refused	the typer does not support refinement of a type constructor	typer	gap
 i2492b.scala	refused	the typer does not support refinement of a type constructor	typer	gap
@@ -1368,7 +1368,7 @@ i9437.scala	passed
 i9460.scala	passed			
 i9472a	passed			
 i9472b	passed			
-i9504.scala	refused	the typer does not support implicit search too deep	typer	gap
+i9504.scala	passed			
 i9517.scala	passed			
 i9529.scala	refused	the typer does not support ExtMethods	typer	gap
 i9529b.scala	missing errors	i9529b.scala:2		
@@ -1610,7 +1610,7 @@ patmat2.scala	passed
 patternUnsoundness.scala	passed			
 patvars.scala	refused	the typer does not support variable in an alternative	typer	gap
 points.scala	passed			
-poly-overloads.scala	refused	the typer does not support overloaded method whose result has an apply method	typer	gap
+poly-overloads.scala	passed			
 poly-override.scala	passed			
 polymorphic-erased-functions-types.scala	refused	the typer does not support polymorphic function type of another form	typer	gap
 polymorphic-erased-functions-used.scala	refused	the typer does not support erased parameter of a closure of a single abstract method type	typer	gap
@@ -1652,7 +1652,7 @@ runtimeChecked.scala	skipped	warnings as errors
 safe-setting.scala	skipped	option `-language:experimental.safe`		
 safeThrowsStrawman.scala	passed			
 saferExceptions.scala	refused	the typer does not support throw without a CanThrow capability	typer	gap
-scala-uri.scala	refused	the typer does not support implicit search too deep	typer	gap
+scala-uri.scala	passed			
 scala2-macro-compat-no-scala3-implementation.scala	refused	the typer does not support Scala 2 macro implementation	typer	gap
 scalaStandardRedefinition.scala	passed			
 scala_enum_testing.scala	passed			

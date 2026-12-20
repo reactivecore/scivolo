@@ -141,11 +141,24 @@ fn flipped(t: &mut Typer<'_>, tpe: TypeId, v: i8) -> Option<TypeId> {
             let (lo, hi) = (flipped(t, lo, -v)?, flipped(t, hi, v)?);
             Some(t.u.intern_type(Type::Bounds(lo, hi)))
         }
+        Type::Lambda { .. } => flipped_lambda(t, tpe, v),
         _ => {
             let applied = t.u.any_part(tpe, &mut |u, part| matches!(u.ty(part), Type::Applied(..)));
             (!applied).then_some(tpe)
         }
     }
+}
+
+/// Flips the result of type lambda `tpe` at variance `v` and the bounds of its parameters at the
+/// opposite one (`flipped`).
+fn flipped_lambda(t: &mut Typer<'_>, tpe: TypeId, v: i8) -> Option<TypeId> {
+    let Type::Lambda { binder, params, result } = *t.u.ty(tpe) else { return Some(tpe) };
+    let mut mapped = t.u.params_of(params).to_vec();
+    for (_, bounds) in &mut mapped {
+        *bounds = flipped(t, *bounds, -v)?;
+    }
+    let result = flipped(t, result, v)?;
+    Some(t.u.intern_lambda(binder, &mapped, result))
 }
 
 /// Flips argument `arg` of a parameter of variance `pv` in an application at variance `v`

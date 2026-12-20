@@ -186,3 +186,10 @@ fn types_of_package_objects_beside_objects_of_their_name_resolve_in_tasty() {
 fn type_lambdas_with_other_types_substituted_keep_their_parameters() {
     runs_against_tasty("substitutedlambdas", "Substitutedlambdas");
 }
+
+/// The divergence check measures a type lambda read from TASTy whose parameters take parameters
+/// (#1174).
+#[test]
+fn searches_through_higher_kinded_lambdas_read_from_tasty_end() {
+    runs_against_tasty("divergentlambdas", "divergentlambdas");
+}
