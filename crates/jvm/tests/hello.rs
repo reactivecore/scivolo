@@ -48,6 +48,26 @@ fn type_check_errors_give_macros_dotty_s_list_tree() {
     runs_on_the_jvm("typecheckerrorslist", "typecheckerrorslist");
 }
 
+/// `typeCheckErrors` shows types of packages in `scala` and `java.lang` by their full names (#1205).
+#[test]
+fn type_check_errors_name_nested_packages_in_full() {
+    runs_on_the_jvm("listednames", "test");
+}
+
+/// `typeCheckErrors` lists a given missing for an argument of a given (#1203); dotty also shows the
+/// search after the first sentence.
+#[test]
+fn type_check_errors_list_givens_missing_in_nested_searches() {
+    runs_on_the_jvm("listednested", "test");
+}
+
+/// `typeCheckErrors` lists the mismatch of functions whose parameter type has open type variables
+/// (#1173).
+#[test]
+fn type_check_errors_list_mismatched_functions_of_open_types() {
+    runs_on_the_jvm("listedpipes", "test");
+}
+
 /// `typeChecks` is false where the one given of a type needs a `NotGiven` of an implicit in
 /// scope; `typeCheckErrors`, whose message dotty words otherwise, is refused.
 #[test]
