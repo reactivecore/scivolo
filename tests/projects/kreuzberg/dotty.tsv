@@ -1,0 +1,21 @@
+module	state	passed	failed	ignored	failing tests
+testCoreJVM	ok	0	0	0	
+jsDomMockJVM	ok	0	0	0	
+libJVM	ok	47	0	0	
+xmlJVM	ok	6	0	0	
+scalatagsJVM	ok	12	0	0	
+rpcJVM	ok	8	0	0	
+extrasJVM	ok	19	0	0	
+miniserver	ok	41	0	0	
+engineServer	ok	60	0	0	
+markdown	ok	8	0	0	
+examplesJVM	ok	0	0	0	
+testCoreJS	ok	0	0	0	
+libJS	ok	15	0	0	
+xmlJS	ok	4	0	0	
+scalatagsJS	ok	9	0	0	
+rpcJS	ok	0	0	0	
+extrasJS	ok	19	0	0	
+engineNaive	ok	1	0	0	
+examplesJS	ok	0	0	0	
+examplesJS/fastLinkJS	ok	0	0	0	

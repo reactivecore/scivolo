@@ -1,0 +1,16 @@
+Compiles with Scala 3.9.0, the version our compiler has, which the project knows as `scala3NextVersion`
+but does not publish for; its default is 2.13.
+
+diff --git a/project/Dependencies.scala b/project/Dependencies.scala
+index d384bca..ef68ece 100644
+--- a/project/Dependencies.scala
++++ b/project/Dependencies.scala
+@@ -55,7 +55,7 @@ object Dependencies {
+   val scalaTestScalaCheckVersion = "1-19"
+   val scalaCheckVersion = "1.19.0"
+ 
+-  val Versions = Seq(crossScalaVersions := publishedScalaVersions, scalaVersion := publishedScalaVersions.head)
++  val Versions = Seq(crossScalaVersions := Seq(scala3NextVersion), scalaVersion := scala3NextVersion)
+ 
+   object Compile {
+     // Compile

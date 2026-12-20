@@ -43,11 +43,11 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
 
 # The builder plus what compiles Scala Native's unit tests (`just ci-suite`), and the `ping`
 # and `en_US.UTF-8` locale the tests use; rsync, zip and sbt build the library oracle
-# (`just ci-lib`).
+# (`just ci-lib`); libidn2, libssl and openssl link and test native-io (`just projects`).
 FROM builder AS suite
 
 RUN apt-get update -yqq && apt-get install -yqq --no-install-recommends \
-        cpio iputils-ping locales rsync zip unzip \
+        cpio iputils-ping libidn2-dev libssl-dev locales openssl rsync zip unzip \
     && localedef -i en_US -f UTF-8 en_US.UTF-8 \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 

@@ -1,0 +1,5 @@
+title = "sttp client4"
+repository = "https://github.com/softwaremill/sttp"
+tag = "v4.1.4"
+commit = "373374393cd8b56cd7b84df3cbe02056e6b81f17"
+modules = ["core"]

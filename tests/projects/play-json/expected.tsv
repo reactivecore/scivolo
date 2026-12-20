@@ -1,0 +1,3 @@
+module	state	passed	failed	ignored	failing tests
+play-functionalJVM	ok	0	0	0	
+play-jsonJVM	ok	593	3	0	play.api.libs.json.QuotesSpec: Product should be inspected for elements when generic Bar; play.api.libs.json.QuotesSpec: Product should be inspected for elements when of non-case class when it's defined a well-typed ProductOf when by import; play.api.libs.json.QuotesSpec: Product should be inspected for elements when of non-case class when it's defined a well-typed ProductOf when by local val

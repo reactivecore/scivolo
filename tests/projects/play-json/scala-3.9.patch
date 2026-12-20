@@ -1,0 +1,27 @@
+Compiles with Scala 3.9.0, the version our compiler has; the project builds with 2.13 by default and
+with 3.3.3 for Scala 3.
+
+diff --git a/build.sbt b/build.sbt
+index e6713cf..99b92d2 100644
+--- a/build.sbt
++++ b/build.sbt
+@@ -92,7 +92,7 @@ lazy val commonSettings = Def.settings(
+       s"Copyright (C) from 2022 The Play Framework Contributors <https://github.com/playframework>, 2011-2021 Lightbend Inc. <https://www.lightbend.com>"
+     )
+   ),
+-  scalaVersion       := Dependencies.Scala213,
++  scalaVersion       := Dependencies.Scala3,
+   crossScalaVersions := Seq(Dependencies.Scala212, Dependencies.Scala213, Dependencies.Scala3),
+   Compile / javacOptions ++= javacSettings,
+   Test / javacOptions ++= javacSettings,
+diff --git a/project/Dependencies.scala b/project/Dependencies.scala
+index 0fdaad5..68b76ec 100644
+--- a/project/Dependencies.scala
++++ b/project/Dependencies.scala
+@@ -1,5 +1,5 @@
+ object Dependencies {
+   val Scala212 = "2.12.20"
+   val Scala213 = "2.13.16"
+-  val Scala3   = "3.3.3"
++  val Scala3   = "3.9.0"
+ }

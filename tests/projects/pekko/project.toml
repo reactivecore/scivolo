@@ -1,0 +1,12 @@
+title = "Pekko"
+repository = "https://github.com/apache/pekko"
+tag = "v2.0.0-RC1"
+commit = "9fbd2283b1cf701c90a1223bf621942c191db61f"
+# With the sources sorted by path dotty compiles all modules, ours refuses `actor` (#1143); the results
+# recorded for ours are those of unsorted sources, where `remote` is refused, as by dotty (#224).
+# The failing `CoronerSpec` of `testkit` is a bug of ours (#1136).
+modules = ["actor", "testkit", "slf4j", "actor-typed", "actor-testkit-typed", "stream", "remote", "actor-tests", "actor-typed-tests"]
+
+[tests]
+actor-tests = "testOnly org.apache.pekko.actor.*"
+actor-typed-tests = "testOnly org.apache.pekko.actor.typed.scaladsl.*"
