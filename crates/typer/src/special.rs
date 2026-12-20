@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/core/Definitions.scala
 //! Symbols the typer enters itself where the library has none.
 
-use crate::defn::type_ref;
+use crate::defn::{IMMUTABLE_SEQ, type_ref};
 use names::{name_kinds, nme};
 use tasty::{Flags, Kind, Symbol, SymbolId, Type, Universe};
 
@@ -27,6 +27,34 @@ pub fn special(u: &mut Universe, owner: SymbolId, name: &str, kind: Kind, flags:
         decls: Vec::new(),
         tree: None,
     })
+}
+
+/// Determines dotty's `RepeatedParamClass`, defined if no one has: `class <repeated>[+T0] extends
+/// Object, Seq[T0]`, the class of `T*`, so that a repeated argument conforms to `Seq[T]` and has
+/// its members.
+pub fn repeated_param_class(u: &mut Universe) -> SymbolId {
+    let scala = u.enter_package("scala");
+    if let Some(c) = entered(u, scala, nme::REPEATED_PARAM_CLASS, Kind::Class) {
+        return c;
+    }
+    let synthetic = Flags::default().with(tasty::tags::SYNTHETIC);
+    let class = special(u, scala, nme::REPEATED_PARAM_CLASS, Kind::Class, synthetic);
+    let covariant = Flags::default().with(tasty::tags::COVARIANT);
+    let param = special(u, class, "T0", Kind::TypeParam, covariant);
+    let bounds = u.intern_type(Type::Bounds(tasty::NOTHING, tasty::ANY));
+    u.set_info(param, bounds);
+
+    let param = u.intern_type(Type::Sym(None, param));
+    let (package, name) = IMMUTABLE_SEQ.rsplit_once('.').expect("a full name");
+    let package = u.enter_package(package);
+    let package = u.intern_type(Type::Package(package));
+    let prefix = u.intern_type(Type::This(package));
+    let name = u.intern_name(name);
+    let seq = u.intern_type(Type::TypeRef(prefix, name));
+    let seq = u.intern_applied(seq, &[param]);
+    let object = type_ref(u, u.defn().object);
+    u.set_parents(class, vec![object, seq]);
+    class
 }
 
 /// The info of `scala.&` if `and`, else of `scala.|`: `[X0, X1] =>> X0 & X1` or `X0 | X1`
