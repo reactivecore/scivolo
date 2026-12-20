@@ -1445,6 +1445,57 @@ fn macro_output(name: &str, lib: &str, use_: &str) -> Option<String> {
     Some(String::from_utf8_lossy(&run.expect("running java").stdout).into_owned())
 }
 
+/// A macro body calls the overload without `@targetName` where another of the same erased
+/// signature has one, as izumi-reflect's `extractVariance` (#1103).
+#[test]
+fn macro_bodies_tell_overloads_apart_by_their_target_names() {
+    let lib = "import scala.annotation.targetName\nimport scala.quoted.*\ntrait Api:\n  type Sym\n  \
+               type Flag\n  def sym: Sym\n  def flag: Flag\nabstract class Picker(val api: Api):\n  \
+               import api.*\n  private def pick(s: Sym): String = \"symbol, \" + pick(flag)\n  \
+               @targetName(\"pickFlag\")\n  private def pick(f: Flag): String = s\"flag $f\"\n  \
+               def both: String = pick(sym)\nobject Strings extends Api:\n  type Sym = String\n  \
+               type Flag = Int\n  def sym: Sym = \"s\"\n  def flag: Flag = 3\nobject M:\n  \
+               inline def picked: String = ${ impl }\n  \
+               def impl(using Quotes): Expr[String] = Expr(new Picker(Strings) {}.both)\n";
+    let use_ = "object U:\n  def main(args: Array[String]): Unit = println(M.picked)\n";
+    if let Some(out) = macro_output("targetnames", lib, use_) {
+        assert_eq!(out, "symbol, flag 3\n");
+    }
+}
+
+/// A macro body refers to a method through a path that gives its parameters other types than it
+/// declares, as izumi-reflect's picklers to `ArraySeq.evidenceIterableFactory` (#1103).
+#[test]
+fn macro_bodies_refer_to_methods_signed_as_seen_from_their_prefix() {
+    let lib = "import scala.quoted.*\ntrait Show[A]:\n  def show(a: A): String\nobject Show:\n  \
+               given Show[Int] = a => s\"int $a\"\ntrait Makers[Ev[_]]:\n  \
+               implicit def make[A: Ev]: Maker[A, Ev] = new Maker(implicitly[Ev[A]])\n\
+               final class Maker[A, Ev[_]](val evidence: Ev[A])\nobject Maker extends Makers[Show]\n\
+               object M:\n  inline def shown: String = ${ impl }\n  \
+               def made(using m: Maker[Int, Show]): String = m.evidence.show(1)\n  \
+               def impl(using Quotes): Expr[String] = Expr(made)\n";
+    let use_ = "object U:\n  def main(args: Array[String]): Unit = println(M.shown)\n";
+    if let Some(out) = macro_output("seensignatures", lib, use_) {
+        assert_eq!(out, "int 1\n");
+    }
+}
+
+/// A macro body runs that selects a member only a refinement declares, cast to the member's
+/// singleton type on the refined type, as izumi-reflect's `ReflectionUtil._ctx` (#1103).
+#[test]
+fn members_only_a_refinement_declares_are_read_in_macro_bodies() {
+    let lib = "import scala.quoted.*\nobject Hidden:\n  opaque type Context = Any\n\
+               final class Fields(value: Any) extends Selectable:\n  \
+               def selectDynamic(name: String): Any = s\"$name of $value\"\nobject M:\n  \
+               inline def context: String = ${ impl }\n  def context(of: Any): Hidden.Context =\n    \
+               new Fields(of).asInstanceOf[Fields { def ctx: Hidden.Context }].ctx\n  \
+               def impl(using Quotes): Expr[String] = Expr(context(\"quotes\").toString)\n";
+    let use_ = "object U:\n  def main(args: Array[String]): Unit = println(M.context)\n";
+    if let Some(out) = macro_output("refinedmember", lib, use_) {
+        assert_eq!(out, "ctx of quotes\n");
+    }
+}
+
 /// Compiles `object Main` printing `expr` against library `jar` of tests/macros/lib, whose inline
 /// bodies are read from TASTy, and runs it on the JVM; its output, or `None` without java.
 fn run_inlined(jar: &str, name: &str, expr: &str) -> Option<String> {

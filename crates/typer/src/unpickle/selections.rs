@@ -117,46 +117,6 @@ impl Unpickler<'_> {
         self.bare(T::Select { qualifier, name }, Some(tpe), Some(sym))
     }
 
-    /// The one symbol among `found`, members of `prefix`, of the kind, signature and target name
-    /// of the name at `id`, several merged as dotty merges the members of an intersection's
-    /// sides (dotty's `atSignature`).
-    pub fn at_signature(
-        &mut self,
-        (prefix, found): (TypeId, Vec<SymbolId>),
-        id: NodeId,
-        is_type: bool,
-    ) -> Result<SymbolId, Refusal> {
-        let sig = self.signature(id);
-        let target = self.target_name(id);
-        let found: Vec<SymbolId> = found
-            .into_iter()
-            .filter(|&s| self.u.is_type_symbol(s) == is_type)
-            .filter(|&s| target.is_none() || self.u.symbol(s).target == target)
-            .collect();
-        let matching: Vec<SymbolId> = match sig {
-            Some(sig) => found
-                .into_iter()
-                .filter(|&s| self.u.symbol(s).kind == Kind::Def && self.pickled_params_sig(s) == sig)
-                .collect(),
-            None if found.len() == 1 => found,
-            None => found.into_iter().filter(|&s| !self.is_method_with_params(s)).collect(),
-        };
-        match matching[..] {
-            [s] => Ok(s),
-            [] => Err("selection of an unknown member read from TASTy"),
-            _ => super::concrete::merged(self.u, prefix, &matching)
-                .ok_or("selection of an overloaded member read from TASTy"),
-        }
-    }
-
-    /// Whether `s` is a method with parameter lists, whose selections are signed (unlike dotty's
-    /// `Signature.NotAMethod`).
-    fn is_method_with_params(&mut self, s: SymbolId) -> bool {
-        let info = self.u.info(s);
-        self.u.symbol(s).kind == Kind::Def
-            && matches!(self.u.ty(info), Type::Method { .. } | Type::Poly { .. })
-    }
-
     /// `C.this`, its qualifier the untyped name of the class.
     pub fn qual_this(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         let qual_id = self.kids(id)[0];

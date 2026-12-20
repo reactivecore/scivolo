@@ -5,10 +5,11 @@
 
 use super::Resolution;
 use super::alternatives::size_fits;
-use super::applicability::{ArgMatch, rigid_param_types};
+use super::applicability::{ArgMatch, applicable, rigid_param_types};
 use super::named::applicable_to_proto;
+use super::result_applies::params_approximated;
 use crate::typer::Typer;
-use tasty::{Kind, SymbolId, Type, TypeId, Universe};
+use tasty::{SymbolId, TypeId};
 
 /// An `apply` member of the result of a parameterless alternative, as `apply` of `f` in
 /// `def f: Int => Int`.
@@ -47,7 +48,7 @@ impl Resolution {
             if t.u.derives_from(a_owner, owner)
                 || t.u.is_module_class(a_owner)
                 || !self.apply_takes_params_of(t, m, member)
-                || !better && takes_params_of_apply(t, m, member)
+                || !better && self.takes_params_of_apply(t, m, member)
             {
                 return false;
             }
@@ -105,61 +106,30 @@ impl Resolution {
             })
     }
 
-    /// Checks whether the `apply` of `member` takes the parameter types of method `m`, its further
-    /// parameters by default (dotty's `isAsSpecific(m, apply)`); a type parameter of the
-    /// alternative bounded by `Any` takes any type, any other part of its parameters none.
+    /// Checks whether the `apply` of `member` takes the parameter types of method `m`, its own
+    /// type parameters inferred and those of the alternative wildcards (dotty's `isAsGood(m,
+    /// apply)`); false if `m` has a repeated parameter.
     fn apply_takes_params_of(self, t: &mut Typer, m: SymbolId, member: ApplyMember) -> bool {
-        let ApplyMember { apply, value, info } = member;
-        let Some((pm, false)) = rigid_param_types(t, m, self.prefix) else { return false };
-        let seen = t.u.member_info(value, apply);
-        let seen = t.resolve_class_params(seen);
-        let Some((_, pa)) = t.u.param_clauses(seen).into_iter().next() else { return false };
-        let defaults = t.default_params(apply);
-        if pa.len() < pm.len() || (pm.len()..pa.len()).any(|i| !defaults.get(i).copied().unwrap_or(false)) {
-            return false;
-        }
-
-        let poly = t.u.poly(info).map(|p| (p.binder, p.params.to_vec()));
-        let alt_param = |u: &mut Universe, x: TypeId| match *u.ty(x) {
-            Type::Sym(None, s) if u.symbol(s).kind == Kind::TypeParam => {
-                u.symbol(s).owner.is_some_and(|o| u.info(o) == info).then(|| u.info(s))
-            }
-            _ => None,
-        };
-        for (&p, &a) in pm.iter().zip(&pa) {
-            let bounds = match t.u.param_ref(a) {
-                Some((b, i)) => poly.as_ref().filter(|(pb, _)| *pb == b).map(|(_, ps)| ps[i as usize].1),
-                None => alt_param(t.u, a),
-            };
-            if let Some(bounds) = bounds {
-                let Some((_, hi)) = t.u.bounds(bounds) else { return false };
-                if !t.is_exactly_any(hi) {
-                    return false;
-                }
-                continue;
-            }
-            let mut mentions = false;
-            t.u.map_type(a, &mut |u, part| {
-                mentions |=
-                    u.param_ref(part).is_some_and(|(b, _)| poly.as_ref().is_some_and(|(pb, _)| *pb == b))
-                        || alt_param(u, part).is_some();
-                None
-            });
-            if mentions || !t.types().conforms_unlifted(p, a) {
-                return false;
-            }
-        }
-        true
+        let Some((params, false)) = rigid_param_types(t, m, self.prefix) else { return false };
+        let value = params_approximated(t, member);
+        let compatible = ArgMatch::Compatible;
+        applicable(t, member.apply, Some(value), &params, false, compatible, self.ctx) == Some(true)
     }
-}
 
-/// Checks whether method `m` may be as specific as the `apply` of `member` (dotty's
-/// `isAsSpecific(apply, m)`): false only if `m` cannot take as many arguments as the first
-/// clause of the `apply`.
-fn takes_params_of_apply(t: &mut Typer, m: SymbolId, member: ApplyMember) -> bool {
-    let seen = t.u.member_info(member.value, member.apply);
-    let Some((_, pa)) = t.u.param_clauses(seen).into_iter().next() else { return true };
-    let info = t.u.info(m);
-    let Some((_, pm)) = t.u.param_clauses(info).into_iter().next() else { return true };
-    size_fits(t, m, &pm, pa.len())
+    /// Checks whether method `m` takes the parameter types of the `apply` of `member` (dotty's
+    /// `isAsGood(apply, m)`); of an `apply` with a repeated parameter, or where undecided, as many
+    /// arguments as it.
+    fn takes_params_of_apply(self, t: &mut Typer, m: SymbolId, member: ApplyMember) -> bool {
+        let value = params_approximated(t, member);
+        let Some((params, repeated)) = rigid_param_types(t, member.apply, Some(value)) else { return true };
+        let decided = match repeated {
+            true => None,
+            false => applicable(t, m, self.prefix, &params, false, ArgMatch::Compatible, self.ctx),
+        };
+        decided.unwrap_or_else(|| {
+            let info = t.u.info(m);
+            let clause = t.u.param_clauses(info).into_iter().next();
+            clause.is_none_or(|(_, own)| size_fits(t, m, &own, params.len()))
+        })
+    }
 }

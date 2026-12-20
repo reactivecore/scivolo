@@ -749,3 +749,24 @@ object R:
         }
     }
 }
+
+/// `declaredTypes` of an opaque type are those of its right-hand side's class, as its `typeRef`
+/// goes through the `this` of its owner; `termRef` refers to any type (#1103).
+#[test]
+fn opaque_types_and_aliases_answer_as_dotty() {
+    let lib = "package op\nimport scala.quoted.*\nobject Ids:\n  opaque type Pair[A] = (A, A)\n  \
+               type Plain[A] = Map[A, Int]\n  type Abs[A] <: Set[A]\nobject M:\n  \
+               inline def info: String = ${ impl }\n  def impl(using Quotes): Expr[String] =\n    \
+               import quotes.reflect.*\n    \
+               val ids = Symbol.requiredModule(\"op.Ids\").moduleClass\n    \
+               val types = List(\"Pair\", \"Plain\", \"Abs\").map(ids.typeMember)\n    \
+               val declared = types.map(t => (t :: t.declaredTypes).map(_.name).mkString(\" \"))\n    \
+               val opaques = types.map(_.typeRef).collect { case t: TypeRef => t.isOpaqueAlias }\n    \
+               val refs = types.map(_.termRef).map(t => s\"${t.termSymbol.name} ${t.name} ${t.show}\")\n    \
+               Expr((declared ++ opaques ++ refs).mkString(\",\"))\n";
+    let expected = "Pair T1 T2,Plain K V,Abs A,true,false,false,\
+                    Pair Pair op.Ids.Pair,Plain Plain op.Ids.Plain,Abs Abs op.Ids.Abs\n";
+    if let Some(out) = printed("opaquemembers", &[("M.scala", lib)], "op.M.info") {
+        assert_eq!(out, expected);
+    }
+}

@@ -25,9 +25,14 @@ fn compile(name: &str, sources: &[(&str, &str)], options: &[&str]) -> (PathBuf, 
 /// Runs object `main` of the classes in `dir`/out on the JVM and gives what it prints, if there
 /// is a java.
 fn printed(dir: &Path, main: &str) -> Option<String> {
+    printed_with(dir, "", main)
+}
+
+/// `printed` with `lib` on the class path.
+fn printed_with(dir: &Path, lib: &str, main: &str) -> Option<String> {
     Command::new("java").arg("-version").output().ok()?;
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
-    let classpath = format!("{}:{}", dir.join("out").display(), library.display());
+    let classpath = format!("{}:{}:{lib}", dir.join("out").display(), library.display());
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, main]).output();
     Some(String::from_utf8_lossy(&run.expect("running java").stdout).into_owned())
 }
@@ -113,5 +118,40 @@ fn other_members_of_dotty_s_compiler_are_refused() {
         let stderr = String::from_utf8_lossy(&compiled.stderr);
         assert!(!compiled.status.success() && stderr.contains(refusal), "{stderr}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// The macros of tests/macros/IzumiReflect.scala call members of dotty's compiler by Java
+/// reflection as izumi-reflect 3.0.11 does (#1103): answered as dotty's with the quirk, refused
+/// without.
+#[test]
+fn izumi_reflect_is_answered_by_its_quirk() {
+    let lib = std::fs::read_to_string(root().join("tests/macros/IzumiReflect.scala")).expect("the macros");
+    let (lib_dir, compiled) = compile("izumi-lib", &[("M.scala", &lib)], &[]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let code = "import izumi.reflect.dottyreflection.Probe.describe\nobject Ids:\n  \
+                opaque type Pair[+A] = (A, A)\n  opaque type Id = Int\n  class Svc\n  \
+                val svc: Svc = new Svc\n  val same: svc.type = svc\n  final val Five = 5\n\
+                object U:\n  def main(args: Array[String]): Unit =\n    val local = new Ids.Svc\n    \
+                println(describe[Ids.svc.type])\n    println(describe[Ids.same.type])\n    \
+                println(describe[Ids.Five.type])\n    println(describe[Ids.type])\n    \
+                println(describe[local.type])\n    println(describe[Ids.Id])\n    \
+                println(describe[Ids.Pair])\n    println(describe[Ids.Pair[Int]])\n";
+    let out = lib_dir.join("out").to_string_lossy().into_owned();
+
+    let (dir, compiled) = compile("izumi", &[("U.scala", code)], &["--cp", &out]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let options = ["--no-quirk", "izumi-reflect", "--cp", &out];
+    let (off_dir, off) = compile("izumi-off", &[("U.scala", code)], &options);
+    let stderr = String::from_utf8_lossy(&off.stderr);
+    assert!(!off.status.success() && stderr.contains("applyDynamic"), "{stderr}");
+    let expected = "term Ids.Svc; svc\nterm Ids.svc; same\nterm 5; Five\nterm Ids; Ids\n\
+                    term Ids.Svc; local\ntype true Id \ntype true Pair +T1 +T2\n\
+                    applied true _ >: scala.Nothing <: [A >: scala.Nothing <: scala.Any] =>> scala.Any\n";
+    if let Some(out) = printed_with(&dir, &out, "U") {
+        assert_eq!(out, expected);
+    }
+    for dir in [lib_dir, dir, off_dir] {
+        let _ = std::fs::remove_dir_all(dir);
     }
 }
