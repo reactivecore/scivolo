@@ -71,3 +71,28 @@ fn back_quoted_names_in_patterns_of_macros_are_stable_identifiers() {
 fn back_quoted_names_in_patterns_of_quotes_and_inline_methods_are_stable_identifiers() {
     prints_the_check("inlinedidentifiers");
 }
+
+#[test]
+fn quote_patterns_define_their_type_variables() {
+    prints_the_check("quotetypevariables");
+}
+
+#[test]
+fn wildcard_patterns_are_trees_for_macros() {
+    prints_the_check("wildcardtrees");
+}
+
+#[test]
+fn conditionals_of_spliced_branches_have_the_type_of_the_branches() {
+    prints_the_check("filledholetypes");
+}
+
+#[test]
+fn macros_select_members_hidden_by_private_parameters() {
+    prints_the_check("inheritedparameters");
+}
+
+#[test]
+fn classes_of_the_empty_package_have_it_as_prefix_and_owner() {
+    prints_the_check("ownerprefixes");
+}

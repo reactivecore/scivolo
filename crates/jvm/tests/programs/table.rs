@@ -1007,6 +1007,47 @@ pub const PROGRAMS: &[Program] = &[
         "macrobasetypesMain",
         "macros that ask for the base type of a class the type does not derive from",
     ),
+    program(
+        "quotetypevariables",
+        "quotetypevariables",
+        "quote patterns that define their type variables, also higher-kinded ones",
+    ),
+    program(
+        "wildcardtrees",
+        "wildcardtrees",
+        "macros that copy and traverse matches with wildcard patterns and wildcard types",
+    ),
+    program(
+        "inlineaccessortypes",
+        "inlineaccessortypes",
+        "inline accessors of methods whose types refine or select from their parameters",
+    ),
+    program(
+        "filledholetypes",
+        "filledholetypes",
+        "types of `if`, `match` and `try` in quotes whose branches are spliced",
+    ),
+    program("taggedunderlying", "taggedunderlying", "quotes with `t.Underlying` as a type argument"),
+    program(
+        "summonedallinlines",
+        "summonedallinlines",
+        "inline givens among the implicits `summonAll` finds",
+    ),
+    program(
+        "quotegivenbounds",
+        "quotegivenbounds",
+        "type givens for the bounds of a type argument of a macro helper",
+    ),
+    program(
+        "inheritedparameters",
+        "inheritedparameters",
+        "macros that select a member a class parameter of the same name hides",
+    ),
+    program(
+        "ownerprefixes",
+        "ownerprefixes",
+        "prefixes of types and the owners of their classes in macros, also in the empty package",
+    ),
     program("stablepatterns", "stablepatterns", "macros that match stable identifiers named as variables"),
     program(
         "inlinedidentifiers",
