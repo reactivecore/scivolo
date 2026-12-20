@@ -997,6 +997,16 @@ pub const PROGRAMS: &[Program] = &[
         "quotepatterns",
         "macros that match quote patterns with inferred type arguments and bound type variables",
     ),
+    program(
+        "macrooverloads",
+        "macrooverloadsMain",
+        "macros that call `Select.overloaded` with overloads of a class and its base classes",
+    ),
+    program(
+        "macrobasetypes",
+        "macrobasetypesMain",
+        "macros that ask for the base type of a class the type does not derive from",
+    ),
     program("stablepatterns", "stablepatterns", "macros that match stable identifiers named as variables"),
     program(
         "inlinedidentifiers",
