@@ -1133,4 +1133,9 @@ pub const PROGRAMS: &[Program] = &[
         "localdefaults",
         "default arguments of local methods of one name in sibling and nested blocks (#1180)",
     ),
+    program(
+        "unionargs",
+        "unionargs",
+        "a union of literals converts to the parameter type of an overload (#1206)",
+    ),
 ];
