@@ -309,6 +309,7 @@ jvm/structuralrecbound	same
 jvm/structuralvalueclass	same		
 jvm/structuralvarargs	same		
 jvm/subset	skipped		not only Scala sources of one run (its own Java, class or resource files)
+jvm/substitutedlambdas	scalac failed		compiles against its lib
 jvm/summonallmap	same		
 jvm/summonedinlines	scalac failed		compiles against its lib
 jvm/summonfromfailing	same

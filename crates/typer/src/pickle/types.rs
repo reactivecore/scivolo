@@ -54,7 +54,7 @@ impl TreePickler<'_> {
             },
             Type::Super(this, sup) => self.with_length(SUPERtype, &mut |p| p.types(&[this, sup], false)),
             Type::RecThis(binder) => {
-                let at = *self.binders.get(&binder).ok_or("a recursive type's this outside it")?;
+                let at = self.binder_addr(binder).ok_or("a recursive type's this outside it")?;
                 self.byte(RECthis);
                 self.buf.write_ref(at);
                 Ok(())
@@ -68,7 +68,7 @@ impl TreePickler<'_> {
                 p.ty(info, true)
             }),
             Type::Rec(binder, parent) => {
-                self.binders.insert(binder, at);
+                self.register_binder(binder, at);
                 self.byte(RECtype);
                 self.ty(parent, false)
             }
@@ -141,7 +141,7 @@ impl TreePickler<'_> {
         modifier: Option<u8>,
     ) -> Result<(), Refusal> {
         let params = self.u.params_of(params).to_vec();
-        self.binders.insert(binder, at);
+        self.register_binder(binder, at);
         self.params.insert(binder, params.iter().map(|&(n, _)| n).collect());
         self.open.push(binder);
         let pickled = self.with_length(tag, &mut |p| {
@@ -164,7 +164,7 @@ impl TreePickler<'_> {
         if let Some(s) = self.defined_param(binder, i) {
             return self.direct_ref(s);
         }
-        let at = *self.binders.get(&binder).ok_or("a parameter reference outside its binder")?;
+        let at = self.binder_addr(binder).ok_or("a parameter reference outside its binder")?;
         self.with_length(PARAMtype, &mut |p| {
             p.buf.write_ref(at);
             p.nat(i as u64);
