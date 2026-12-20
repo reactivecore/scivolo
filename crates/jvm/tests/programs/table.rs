@@ -1138,4 +1138,9 @@ pub const PROGRAMS: &[Program] = &[
         "unionargs",
         "a union of literals converts to the parameter type of an overload (#1206)",
     ),
+    program(
+        "inapplicableextensions",
+        "inapplicableextensions",
+        "overloaded extensions that do not apply leave the call to a conversion (#1210)",
+    ),
 ];

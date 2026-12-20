@@ -115,7 +115,7 @@ impl Typer<'_> {
                         return self.implicit_extension_select(id, qual, c, name, pt, ctx);
                     }
                     QualifierView::Extension => {
-                        let call = self.extension_select(id, qual, name, pt, ctx);
+                        let call = self.extension_or_view_select(id, qual, name, pt, ctx);
                         let span = self.ast.span(id);
                         self.tpd.get_mut(call).span = span.to_synthetic();
                         return call;
