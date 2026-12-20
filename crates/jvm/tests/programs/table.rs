@@ -271,6 +271,11 @@ pub const PROGRAMS: &[Program] = &[
     program("objects", "Objects", "objects run on the JVM"),
     program("arith", "Arith", "arith runs on the JVM"),
     program("loops", "Loops", "loops run on the JVM"),
+    program(
+        "threadinfos",
+        "threadinfos",
+        "a class of the JDK that is a trait in javalib is called as a class",
+    ),
     program("frames", "Frames", "frames run on the JVM"),
     program("classes", "Classes", "classes run on the JVM"),
     program("traits", "Traits", "traits run on the JVM"),

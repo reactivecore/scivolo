@@ -95,10 +95,11 @@ impl Universe {
     /// Whether `m` is a method, a value or a class parameter (`Date.milliseconds`) of a class's
     /// TASTy, neither an object, a trait's constructor nor `String.+`, which dotty adds to the
     /// JDK's `String`.
-    fn is_api_term(&self, m: SymbolId) -> bool {
+    fn is_api_term(&mut self, m: SymbolId) -> bool {
+        let owner = self.symbol(m).owner.filter(|_| self.is_constructor(m));
+        let trait_init = owner.is_some_and(|o| self.is_trait_as_in_jdk(o));
         let s = self.symbol(m);
         let term = s.kind == Kind::Def || matches!(s.kind, Kind::Val | Kind::Param) && !s.flags.has(OBJECT);
-        let trait_init = s.name == nme::CONSTRUCTOR && s.owner.is_some_and(|o| self.is_trait(o));
         let string_add = s.name == nme::ADD && s.owner == Some(self.defn().string);
         term && !trait_init && !string_add && !self.loaders.classfile_descriptors.contains_key(&m)
     }

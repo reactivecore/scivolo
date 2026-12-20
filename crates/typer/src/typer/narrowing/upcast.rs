@@ -56,13 +56,14 @@ impl TypeOps<'_> {
     /// other, two classes one from the other; a trait always may (dotty's
     /// `classesMayBeCompatible`).
     pub fn classes_may_be_compatible(&mut self, p: SymbolId, s: SymbolId) -> bool {
+        let (below, above) = (self.u.derives_from(p, s), self.u.derives_from(s, p));
         let (pf, sf) = (self.u.symbol(p).flags, self.u.symbol(s).flags);
         if pf.has(tasty::tags::FINAL) {
-            self.u.derives_from(p, s)
+            below
         } else if sf.has(tasty::tags::FINAL) {
-            self.u.derives_from(s, p)
+            above
         } else if !pf.has(tasty::tags::TRAIT) && !sf.has(tasty::tags::TRAIT) {
-            self.u.derives_from(p, s) || self.u.derives_from(s, p)
+            below || above
         } else {
             true
         }

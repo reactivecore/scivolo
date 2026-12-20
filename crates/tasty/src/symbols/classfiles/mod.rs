@@ -12,6 +12,7 @@ mod java_sources;
 mod javalib;
 mod jdk_api;
 mod jdk_finality;
+mod jdk_kind;
 mod jdk_parents;
 mod loaders;
 mod method_type;
