@@ -63,6 +63,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 99 | Scala Native | not reported | no |
 | 100 | dotty | not reported | yes |
 | 101 | dotty | not reported | no |
+| 103 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2964,7 +2965,7 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-20, reproduces.
      - **scivolo**: no — the trait keeps `u()` as a deferred accessor and computes the value in a method of its own
        (case 3, #1137).
-102. **A recompiled macro expands in its old version where a macro of the class path has run it**: the class
+103. **A recompiled macro expands in its old version where a macro of the class path has run it**: the class
      loader of the macros, with the old class, stays for the run of the suspended files
      (`Driver.finish` makes a new one from the second such run on).
      - **Reproduce**: `mkdir out`, then with `dotty.tools.dotc.Main -classpath out:LIBRARY -d out`: compile the three
