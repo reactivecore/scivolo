@@ -17,7 +17,7 @@ one that got worse blocks the release.
 | [Pekko](https://github.com/apache/pekko) | [v2.0.0-RC1](../tests/projects/pekko) | 8 of 9 | 1023 of 1024 |  |  |
 | [Play JSON](https://github.com/playframework/play-json) | [3.0.6](../tests/projects/play-json) | 2 of 2 | 593 of 596 | 2 of 2 | 593 of 596 |
 | [sttp client4](https://github.com/softwaremill/sttp) | [v4.1.4](../tests/projects/sttp) | 1 of 1 | 706 of 706 |  |  |
-| [Tapir](https://github.com/softwaremill/tapir) | [v1.14.2](../tests/projects/tapir) |  |  |  |  |
+| [Tapir](https://github.com/softwaremill/tapir) | [v1.14.2](../tests/projects/tapir) | 80 of 85 | 6829 of 6830 |  |  |
 | [usql](https://github.com/reactivecore/usql) | [v0.6.0](../tests/projects/usql) | 1 of 1 | 149 of 149 |  |  |
 <!-- /projects -->
 
@@ -27,4 +27,5 @@ The versions link to a directory with the project's data:
 - `*.patch`: changes to the project, each with its reason.
 - `expected.tsv` and `dotty.tsv`: the results with our compilers and with dotty. State `refused` is a
   module whose main sources do not compile or that depends on one, `tests refused` one whose tests do not,
+  `tests aborted` one whose tests did not end, also not when run again,
   `other compiler` one of which the plugin left a part to dotty.
