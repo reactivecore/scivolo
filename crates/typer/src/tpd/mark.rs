@@ -50,6 +50,8 @@ pub enum Mark {
     DroppedOperand,
     /// A closure `ElimByName` made of a by-name argument, typed `() ?=> T` in dotty.
     ByNameClosure,
+    /// A definition `Symbol.tree` made of a symbol without a tree, not the one that defines it.
+    MadeFromSymbol,
 }
 
 impl Mark {

@@ -11,7 +11,7 @@ use std::collections::HashSet;
 use syntax::ast::TName;
 use tasty::tags::{CASE, ENUM, MACRO, OBJECT, SYNTHETIC};
 use tasty::{Flags, Kind, SymbolId, Type};
-use typer::tpd::{TNodeId, Tree as T};
+use typer::tpd::{Mark, TNodeId, Tree as T};
 
 /// The expressions passed to the macro and the symbols defined in them, collected on first use.
 #[derive(Default)]
@@ -67,8 +67,24 @@ impl Host {
     }
 
     /// The definition of `s` made from its symbol, without right-hand sides (dotty's
-    /// `definitionFromSym` of a symbol without a tree); none for a package.
+    /// `definitionFromSym` of a symbol without a tree); none for a package. It and those in it are
+    /// marked `MadeFromSymbol`, but those of symbols made with them, which have no other.
     pub fn definition_from_symbol(&mut self, s: SymbolId) -> Fallible<Option<TNodeId>> {
+        let (first_tree, first_symbol) = (self.tpd.len(), self.u.next_symbol());
+        let made = self.unmarked_from_symbol(s);
+        for t in (first_tree..self.tpd.len()).map(TNodeId::new) {
+            let definition = matches!(
+                self.tpd.tree(t),
+                T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } | T::Bind { .. }
+            );
+            if definition && self.tpd.sym(t).is_some_and(|s| s.0 < first_symbol.0) {
+                self.tpd.mark(t, Mark::MadeFromSymbol);
+            }
+        }
+        made
+    }
+
+    fn unmarked_from_symbol(&mut self, s: SymbolId) -> Fallible<Option<TNodeId>> {
         let sym = self.u.symbol(s);
         let (kind, flags) = (sym.kind, sym.flags);
         Ok(Some(match kind {
