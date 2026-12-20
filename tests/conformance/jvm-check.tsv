@@ -313,6 +313,7 @@ jvm/staticclasses	same
 jvm/staticdeflocals	same		
 jvm/staticfileorder	same		
 jvm/staticforwarders	same		
+jvm/staticlocalclasses	same		
 jvm/staticlocals	differ	Staticval.class	#1032
 jvm/staticqualifiers	same		
 jvm/statics	same		
