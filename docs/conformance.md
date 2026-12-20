@@ -350,14 +350,10 @@ the `.check` file. Rows: [aot-src-all.tsv](../tests/conformance/aot-src-all.tsv)
 
 | Outcome | Programs |
 |---|---:|
-| passed | 399 |
-| **total** | **402** |
+| passed | 402 |
+| **total** | **403** |
 
-The other 3 have an issue or a reason in the baseline:
-
-- `structural` and `structuralopaques` stop when they call a method of a structural type
-  (`dynmethod`, #175): the program stops when it reaches such a call;
-- `resources`: resource files are not on the classpath of a source build.
+The other one is `resources`: resource files are not on the classpath of a source build.
 
 `just aot-src-all release-full` does so with the optimizer of release builds (`aot-src-release`,
 rows: [aot-src-release.tsv](../tests/conformance/aot-src-release.tsv)): 401 programs pass, `resources`
