@@ -1129,4 +1129,5 @@ pub const PROGRAMS: &[Program] = &[
         "summonFrom takes its default case past a transparent given whose summonInline is not reduced (#1038)",
     ),
     program("selftypeparams", "Test", "a type parameter named as a private member of the self type"),
+    program("staticfileorder", "Test", "`@static` fields used in a file before theirs"),
 ];
