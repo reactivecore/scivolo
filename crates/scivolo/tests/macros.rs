@@ -282,7 +282,28 @@ fn required_module_finds_an_object_in_an_object() {
     );
 }
 
-const SUB_ANNOTATIONS: &str = "import macrolib.{SubAnnotations, baseMark, subMark}
+const REPEATED_ARGUMENTS: &str = "import macrolib.Macros.*
+import scala.collection.immutable
+def size(xs: Seq[Int]): Int = xs.size
+def sum(xs: immutable.Iterable[Int]): Int = xs.sum
+inline def sizes(inline xs: Int*): Int = ${ twiceImpl('{ size(xs) }) }
+inline def sums(xs: Int*): Int = ${ twiceImpl('{ sum(xs) }) }
+def passedOn(xs: Int*): Int = sizes(xs*)
+@main def run(): Unit =
+  println((sizes(1, 2), sizes(), sizes(1), sizes(List(1, 2)*), passedOn(1, 2, 3)))
+  println((sums(1, 2), sums(), sums(List(1, 2)*)))
+";
+
+#[test]
+fn a_repeated_argument_of_a_macro_is_a_seq() {
+    if libs_missing() {
+        return;
+    }
+    let (stdout, stderr) = run_script("repeated_arguments", REPEATED_ARGUMENTS);
+    assert_eq!(stdout, "(4,0,2,4,6)\n(6,0,6)\n", "{stderr}");
+}
+
+const SUB_ANNOTATIONS: &str ="import macrolib.{SubAnnotations, baseMark, subMark}
 case class C(@subMark(\"s\") @baseMark(\"b\") a: Int, @baseMark(\"b2\") @subMark(\"s2\") b: Int, @subMark c: Int, d: Int)
 @main def run(): Unit =
   println(SubAnnotations.marked[C])
