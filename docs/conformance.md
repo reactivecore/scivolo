@@ -457,7 +457,7 @@ with the differing class files: [jvm-check.tsv](../tests/conformance/jvm-check.t
 
 | Outcome | Programs |
 |---|---:|
-| same | 679 |
+| same | 680 |
 | differ | 51 |
 | scalac failed | 56 |
 | ours failed | 1 |
