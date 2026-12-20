@@ -43,3 +43,7 @@ none
 none
 scoped Abstracts.this.A
 none
+scoped A
+scoped scala.collection.immutable.List[X]
+scoped scala.Int
+none

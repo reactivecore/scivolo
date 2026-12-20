@@ -16,6 +16,15 @@ object Macros {
     }
   }
 
+  inline def scopedLambda[F[_]]: String = ${ scopedLambdaImpl[F] }
+  def scopedLambdaImpl[F[_]: Type](using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    TypeRepr.of[F].baseType(TypeRepr.of[Scoped].typeSymbol) match {
+      case AppliedType(_, List(a)) => Expr("scoped " + a.show)
+      case other                   => Expr("none")
+    }
+  }
+
   inline def ask[T]: String = ${ impl[T] }
   def impl[T: Type](using Quotes): Expr[String] = {
     import quotes.reflect.*

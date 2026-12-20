@@ -29,4 +29,8 @@ class Abstracts[A, S <: Scoped[A], F[_], G[X] <: Scoped[X]] {
   val abstracts = new Abstracts[Int, Yes, List, Scoped] { type M = Int; type N = Int; type P = Yes }
   abstracts.own.foreach(println)
   abstracts.more.foreach(println)
+  println(Macros.scopedLambda[Scoped])
+  println(Macros.scopedLambda[[X] =>> Scoped[List[X]]])
+  println(Macros.scopedLambda[[X] =>> Yes])
+  println(Macros.scopedLambda[List])
 }
