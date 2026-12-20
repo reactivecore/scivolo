@@ -129,10 +129,7 @@ pub fn lift(
     super::lifted_calls::calls(l, (td, class), functions, methods)?;
     for ((f, method), plan) in functions.iter().zip(methods).zip(&plans) {
         match plan {
-            Some(plan) => {
-                let in_class = super::narrowed::created_in_class(class, functions, f);
-                rewrite(l, (td, class), f, in_class, method, plan)?
-            }
+            Some(plan) => rewrite(l, (td, class), (f, functions), method, plan)?,
             None => leave_block(l, f),
         }
     }

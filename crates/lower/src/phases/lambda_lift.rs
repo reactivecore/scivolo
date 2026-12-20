@@ -96,7 +96,7 @@ pub fn transform(
     let lifted: Vec<_> = liftings.iter().map(|c| (c.class, &c.functions[..], &c.methods[..])).collect();
     let callers: Vec<SymbolId> = pending.callers.iter().map(|c| c.class).collect();
     for caller in &pending.callers {
-        super::class_calls::calls_from_class(l, caller, &callers, &lifted)?;
+        super::class_calls::calls_from_class(l, classes, caller, &callers, &lifted)?;
     }
     let spans = liftings
         .iter()

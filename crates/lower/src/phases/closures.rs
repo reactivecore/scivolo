@@ -11,7 +11,7 @@ use super::function_classes::{erased_function_class, function_class_arity};
 use super::lambda_lift::Function;
 use super::lift_names::fresh;
 use super::lifted::{Method, define};
-use super::narrowed::{enclosing_instance, home};
+use super::narrowed::{created_in_class, enclosing_instance, home};
 use super::poly_functions::poly_function_class;
 use super::sam::{abstract_methods, adaptation_needed};
 use crate::definitions::type_ref;
@@ -79,13 +79,13 @@ pub fn plan(
 }
 
 /// Makes the block of lambda `f` of definition `td` of `class` the closure of `method`, or of its
-/// `$adapted` method, selected on the enclosing instance it is narrowed into; `in_class` tells
-/// whether the closure is created in a method of `class` (`narrowed::created_in_class`).
+/// `$adapted` method, selected on the enclosing instance it is narrowed into: `this` in one of
+/// `functions` lifted there too, else read from its field in a method or function, from the
+/// constructor's parameter elsewhere.
 pub fn rewrite(
     l: &mut Lower,
     (td, class): (TNodeId, SymbolId),
-    f: &Function,
-    in_class: bool,
+    (f, functions): (&Function, &[Function]),
     method: &Method,
     plan: &Plan,
 ) -> Result<()> {
@@ -93,10 +93,20 @@ pub fn rewrite(
     let span = l.tpd.span(closure);
     let env: Vec<TNodeId> = f.captured.iter().map(|&s| l.ident(s, from_start(span))).collect();
     let target = plan.adapted.as_ref().unwrap_or(method).sym;
+    let in_class = created_in_class(class, functions, f);
+    let around = f.parent.and_then(|p| functions[p].into).filter(|&c| c != class);
     let local = |c: SymbolId| in_class && c != class && !l.u.is_static_module(c);
     let meth = match f.into.filter(|&c| enclosing_instance(l, class, c) || local(c)) {
+        Some(c) if around == Some(c) => {
+            let this = l.this(c, from_start(span));
+            l.select(this, target, span)
+        }
+        Some(_) if around.is_some() => {
+            return unsupported(span, "lambdas narrowed into another class than the function around them");
+        }
         Some(c) => {
-            let receiver = super::outer_fields::outer_path(l, (td, class), c, !f.ctor, from_start(span))?;
+            let in_method = !f.ctor || f.parent.is_some();
+            let receiver = super::outer_fields::outer_path(l, (td, class), c, in_method, from_start(span))?;
             l.select(receiver, target, span)
         }
         None => super::static_lifts::reference(l, target, span),

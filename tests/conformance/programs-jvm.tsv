@@ -148,6 +148,7 @@ implicitviews	passed
 impurescrutinee	passed		
 inheritedinline	passed
 inheritedresult	passed
+initializerfunctions	passed
 inlinebynames	type errors		imports scala.scalanative; dotty rejects it (E008)
 inlinedformaps	passed		
 inlinedobjectthis	passed		

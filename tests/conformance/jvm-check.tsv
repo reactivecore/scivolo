@@ -528,6 +528,7 @@ programs/implicitviews	same
 programs/impurescrutinee	same		
 programs/inheritedinline	same		
 programs/inheritedresult	same		
+programs/initializerfunctions	same
 programs/inlinebynames	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/inlinedformaps	same		
 programs/inlinedobjectthis	same		

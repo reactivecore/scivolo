@@ -17,24 +17,26 @@ use typer::tpd::{TNodeId, Tree};
 /// classes nested in it but `callers` call their lifted methods, each of `lifted`'s class with its
 /// functions and methods, passing a local trait method's parameters standing for the values, else
 /// the class's fields in its methods and its constructor's parameters elsewhere, else the fields
-/// of an enclosing local class (dotty's `proxyRef`).
+/// of an enclosing local class (dotty's `proxyRef`). A function lifted into another of the unit's
+/// classes `all` reaches the lifted method from there.
 pub fn calls_from_class(
     l: &mut Lower,
+    all: &[TNodeId],
     caller: &Caller,
     callers: &[SymbolId],
     lifted: &[(SymbolId, &[Function], &[Method])],
 ) -> Result<()> {
-    let in_ctor = lifted.iter().find(|e| e.0 == caller.class).map_or(&[][..], |e| e.1);
     let mut classes = vec![(caller.td, caller.class)];
     while let Some((td, class)) = classes.pop() {
         let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
+        let functions = lifted.iter().find(|e| e.0 == class).map_or(&[][..], |e| e.1);
         for stat in children(l.tpd, template) {
             let own = l.tpd.sym(stat).and_then(|m| l.lifted.trait_methods.get(&m)).map(|m| m.params.clone());
             let ctor = l.tpd.sym(stat).filter(|&s| l.u.is_constructor(s) && class == caller.class);
             let mut todo = vec![(stat, false, false, None)];
             while let Some((t, in_method, in_function, into)) = todo.pop() {
                 let in_method = in_method || defines_method(l, t);
-                let own_function = in_ctor.iter().find(|f| class == caller.class && f.def == t);
+                let own_function = functions.iter().find(|f| f.def == t);
                 let in_function = in_function || own_function.is_some_and(|f| f.ctor);
                 let into = own_function.map_or(into, |f| f.into);
                 if matches!(l.tpd.tree(t), Tree::TypeDef { .. }) {
@@ -54,8 +56,11 @@ pub fn calls_from_class(
                 };
                 let span = l.tpd.span(reference);
                 let home = l.u.symbol(method.sym).owner.unwrap_or(home);
+                let around = into.filter(|&c| c != class);
+                let around = around.and_then(|c| Some((*all.iter().find(|&&t| l.tpd.sym(t) == Some(c))?, c)));
+                let (from, in_from) = around.map_or(((td, class), in_method), |a| (a, true));
                 let receiver = match f.instance(l) && !l.u.is_static_module(home) && into != Some(home) {
-                    true => super::outer_fields::outer_path(l, (td, class), home, in_method, span)?,
+                    true => super::outer_fields::outer_path(l, from, home, in_from, span)?,
                     false => l.this(home, span),
                 };
                 let values: Vec<SymbolId> = f.captured.iter().map(|&v| captured_value(l, v)).collect();

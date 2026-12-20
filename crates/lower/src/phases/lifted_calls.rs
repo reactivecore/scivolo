@@ -16,7 +16,7 @@ use typer::tpd::{List, TNodeId, Tree};
 /// Makes the calls of the local methods among `functions` in definition `td` of `class`, and the
 /// references to those without parameter lists, call their `methods` with the captured values
 /// first, those narrowed into an enclosing class from outside them through the enclosing
-/// instance.
+/// instance, read from its field in a method or function, else from the constructor's parameter.
 pub fn calls(
     l: &mut Lower,
     (td, class): (TNodeId, SymbolId),
@@ -26,8 +26,8 @@ pub fn calls(
     let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
     for stat in children(l.tpd, template) {
         let in_method = matches!(l.tpd.tree(stat), Tree::DefDef { .. }) && is_method(l, l.tpd.sym(stat));
-        let mut todo = vec![(stat, None)];
-        while let Some((t, around)) = todo.pop() {
+        let mut todo = vec![(stat, None, in_method)];
+        while let Some((t, around, in_method)) = todo.pop() {
             if let Some((i, reference, args)) = call_of(l, t, functions) {
                 let span = l.tpd.span(reference);
                 let captured: Vec<TNodeId> =
@@ -46,10 +46,12 @@ pub fn calls(
             if matches!(l.tpd.tree(t), Tree::TypeDef { .. }) {
                 continue;
             }
-            let around = functions.iter().find(|f| f.def == t).map_or(around, |f| f.into);
+            let function = functions.iter().find(|f| f.def == t);
+            let in_method = in_method || function.is_some();
+            let around = function.map_or(around, |f| f.into);
             let mut next = Vec::new();
             push_terms_in(l, t, &mut next);
-            todo.extend(next.into_iter().map(|c| (c, around)));
+            todo.extend(next.into_iter().map(|c| (c, around, in_method)));
         }
     }
     Ok(())
