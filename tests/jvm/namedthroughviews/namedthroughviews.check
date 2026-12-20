@@ -1,0 +1,5 @@
+Spec(f,Arguments(a))
+Fragment(own)
+Spec(x,Arguments(b))
+own 1
+only 3

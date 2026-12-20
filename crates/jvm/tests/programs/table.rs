@@ -1128,4 +1128,14 @@ pub const PROGRAMS: &[Program] = &[
         "Test",
         "summonFrom takes its default case past a transparent given whose summonInline is not reduced (#1038)",
     ),
+    program(
+        "specializedlambdas",
+        "specializedlambdas",
+        "lambdas and local definitions in the specialized apply of a class extending a function (#1242)",
+    ),
+    program(
+        "namedthroughviews",
+        "namedthroughviews",
+        "calls with named arguments only the method of a view on the qualifier has (#1243)",
+    ),
 ];
