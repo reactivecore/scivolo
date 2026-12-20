@@ -55,9 +55,8 @@ pub fn define(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls) -
     layout(module, reach, decls)
 }
 
-/// `scivolo_aot_classes`: an `Array[Class]` of every class, which `Class.forName` searches.
-// Temporary until #115 (closed world): only classes the program reaches are found, unlike in the
-// VM, which links any class of the classpath.
+/// `scivolo_aot_classes`: an `Array[Class]` of every class the program reaches, which
+/// `Class.forName` searches.
 fn all_classes(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls) -> R<()> {
     let n = reach.classes.all.len();
     let array = reach.link_top(&format!("{RUNTIME}ObjectArray"))?;
