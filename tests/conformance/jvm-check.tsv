@@ -75,6 +75,7 @@ jvm/dependentimplicitlambdas	same
 jvm/enumcaseoverload	same		
 jvm/enumcaseproxies	same		
 jvm/enumcompanionanon	same		
+jvm/enumsinclassbodies	differ	Suite$Opt$3$Full.class	name of an outer accessor (case 1)
 jvm/erasedconstantscrutinees	differ	Erasedconstantscrutinees$.class	case 2: dotty keeps an unused val of a scrutinee folded to a constant
 jvm/erasedcontexts	same		
 jvm/etaqualifiers	same		
@@ -198,6 +199,7 @@ jvm/matchresults	same
 jvm/maxinlines	same		
 jvm/memberarrays	same		
 jvm/memberscope	same		
+jvm/mirrormisfits	same		
 jvm/namedarrayspread	differ	Test$.class	upstream bug 25 (case 3)
 jvm/namedshapes	same		
 jvm/namedsplices	scalac failed		compiles against its lib

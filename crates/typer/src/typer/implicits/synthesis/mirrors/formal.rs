@@ -5,6 +5,7 @@
 
 use super::{MISSING, MirrorSynthesis};
 use crate::defn::{MIRROR, MIRROR_PRODUCT, MIRROR_SUM};
+use crate::typer::implicits::misfits::OTHER_ELEMENTS;
 use crate::typer::type_ops::TypeOps;
 use crate::typer::{Refusal, Typer};
 use tasty::{NameId, Type, TypeId, Universe};
@@ -117,8 +118,8 @@ impl MirrorSynthesis {
     }
 }
 
-/// Refuses a mirror whose expected type `pt` asks for a type member `name` that `expected` does
-/// not fit (dotty reports it).
+/// Fails the search for a mirror whose expected type `pt` asks for a type member `name` that
+/// `expected` does not fit (dotty's `checkRefinement`).
 fn check_refinement(ops: &mut TypeOps<'_>, pt: TypeId, name: &str, expected: TypeId) -> Result<(), Refusal> {
     let name = ops.u.intern_name(name);
     let Some(info) = ops.u.refinement_named(pt, name) else { return Ok(()) };
@@ -129,6 +130,6 @@ fn check_refinement(ops: &mut TypeOps<'_>, pt: TypeId, name: &str, expected: Typ
     };
     match ops.conforms(lo, expected) && ops.conforms(expected, hi) {
         true => Ok(()),
-        false => Err(Refusal::gap("Mirror whose element types or labels mismatch the expected ones")),
+        false => Err(OTHER_ELEMENTS),
     }
 }

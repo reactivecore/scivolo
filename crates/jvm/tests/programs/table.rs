@@ -16,6 +16,7 @@ pub const ALONE: &[&str] = &[
     "attributes",
     "boundvalueclasses",
     "enumcompanionanon",
+    "enumsinclassbodies",
     "erasedcontexts",
     "inlinedlocaltags",
     "javaannotations",
@@ -43,6 +44,16 @@ pub const ALONE: &[&str] = &[
 /// The programs compiled as units and run from one JVM; each prints its `dir`/`dir`.check.
 pub const PROGRAMS: &[Program] = &[
     program("hello", "Hello", "hello runs on the JVM"),
+    program(
+        "mirrormisfits",
+        "mirrormisfits",
+        "a given whose mirror has other elements gives way to the next",
+    ),
+    program(
+        "enumsinclassbodies",
+        "enumsinclassbodies",
+        "enums defined in arguments and blocks of class bodies",
+    ),
     program("deadoperands", "deadoperands", "operands ascribed to nothing throw on the JVM"),
     program("thiscallsearch", "Test", "searches in this calls of local classes skip their members"),
     program(
