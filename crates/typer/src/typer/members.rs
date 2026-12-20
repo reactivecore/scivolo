@@ -61,9 +61,9 @@ impl Typer<'_> {
                 match class.filter(|&k| self.u.given_self_type(k).is_some()) {
                     Some(k) => {
                         let self_type = self.u.self_type(k);
-                        let found = self.members_within(self_type, name, within);
-                        if found.is_empty() {
-                            return self.own_type_param_over_self(k, name);
+                        let mut found = self.members_within(self_type, name, within);
+                        if !found.iter().any(|&s| self.u.is_type_symbol(s)) {
+                            found.extend(self.own_type_param_over_self(k, name));
                         }
                         self.self_type_members(k, found, name)
                     }
@@ -134,13 +134,20 @@ impl Typer<'_> {
             Type::And(a, b) => {
                 let site = site.unwrap_or(t);
                 let within = Within { site: Some(site), ..within };
-                let (ma, mb) = (self.members_within(a, name, within), self.members_within(b, name, within));
-                if ma.is_empty() && self.needs_joint_member(a, name)
-                    || mb.is_empty() && self.needs_joint_member(b, name)
-                {
-                    return Vec::new();
+                let sides = (self.members_within(a, name, within), self.members_within(b, name, within));
+                let mut out = Vec::new();
+                for is_type in [false, true] {
+                    let of_kind = |u: &tasty::Universe, side: &[SymbolId]| -> Vec<SymbolId> {
+                        side.iter().copied().filter(|&s| u.is_type_symbol(s) == is_type).collect()
+                    };
+                    let (ma, mb) = (of_kind(self.u, &sides.0), of_kind(self.u, &sides.1));
+                    let refused = ma.is_empty() != mb.is_empty()
+                        && self.needs_joint_member(if ma.is_empty() { a } else { b }, name, is_type);
+                    if !refused {
+                        out.extend(self.and_members(site, (ma, mb), ctx));
+                    }
                 }
-                self.and_members(site, (ma, mb), ctx)
+                out
             }
             Type::Or(a, b, _) => match self.u.join(t) {
                 Some(j) if !matches!(self.u.ty(j), Type::Or(..)) => self.members_within(j, name, within),
@@ -162,16 +169,22 @@ impl Typer<'_> {
     }
 
     /// Of members `found` of the self type of class `k`, those not private to another class; if
-    /// none, the non-private members of the self type (dotty's `goThis`).
-    fn self_type_members(&mut self, k: SymbolId, mut found: Vec<SymbolId>, name: &str) -> Vec<SymbolId> {
-        found.retain(|&s| {
+    /// all its terms or all its types are, the non-private ones of the self type in their place
+    /// (dotty's `goThis`).
+    fn self_type_members(&mut self, k: SymbolId, found: Vec<SymbolId>, name: &str) -> Vec<SymbolId> {
+        let mut out = found.clone();
+        out.retain(|&s| {
             !self.u.symbol(s).flags.has(tasty::tags::PRIVATE) || self.u.symbol(s).owner == Some(k)
         });
-        if !found.is_empty() {
-            return found;
+        for is_type in [false, true] {
+            let of_kind = |u: &tasty::Universe, s: &SymbolId| u.is_type_symbol(*s) == is_type;
+            if found.iter().any(|s| of_kind(self.u, s)) && !out.iter().any(|s| of_kind(self.u, s)) {
+                let self_type = self.u.self_type(k);
+                let visible = self.non_private_members(self_type, name);
+                out.extend(visible.into_iter().filter(|s| of_kind(self.u, s)));
+            }
         }
-        let self_type = self.u.self_type(k);
-        self.non_private_members(self_type, name)
+        out
     }
 
     /// The upper bound of `t`, `F[args]` for an abstract type `F` bounded by a type lambda, applied

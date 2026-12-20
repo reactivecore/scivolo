@@ -285,6 +285,7 @@ jvm/selfstructuralsetters	same
 jvm/selftypeinline	same		
 jvm/selftypemembers	same		
 jvm/selftypeoverrides	scalac failed		compiles against its lib
+jvm/selftypeparams	same		
 jvm/selftypeproxies	same		
 jvm/selftypeviews	same		
 jvm/shadowedcaseclass	same		
