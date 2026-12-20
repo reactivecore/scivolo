@@ -7,6 +7,7 @@ pub mod javac;
 pub mod macro_vm;
 pub mod processes;
 pub mod report;
+pub mod suspended;
 
 pub use codegen::{
     ApiKind, ClassApi, ClassBytes, DefApi, MAIN_DESCRIPTOR, NonLocal, forwarded_methods, non_local,

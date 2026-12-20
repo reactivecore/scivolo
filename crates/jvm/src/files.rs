@@ -1,7 +1,17 @@
 //! The output files of a run, written into a directory on worker threads.
 
+use crate::ClassBytes;
 use std::collections::HashMap;
 use std::path::Path;
+
+/// Lists the class and TASTy files of `classes`, each its path from the output root and its
+/// bytes.
+pub fn class_files(classes: &[ClassBytes]) -> Vec<(String, &[u8])> {
+    let class_files = classes.iter().filter(|c| !c.bytes.is_empty());
+    let class_files = class_files.map(|c| (format!("{}.class", c.name), &c.bytes[..]));
+    let tasty = classes.iter().filter_map(|c| Some((format!("{}.tasty", c.name), &c.tasty.as_ref()?[..])));
+    class_files.chain(tasty).collect()
+}
 
 /// Writes `entries`, each a path from `out` and its bytes, into directory `out` on `threads`
 /// threads. Those whose paths differ only in case are written by one task in entry order, so that

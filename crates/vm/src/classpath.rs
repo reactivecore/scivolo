@@ -64,6 +64,14 @@ impl Classpath {
         Ok(())
     }
 
+    /// Adds directory or jar `path` before everything on the classpath.
+    pub fn add_first(&mut self, path: &Path) -> io::Result<()> {
+        let added = Self::open(&[path.to_owned()])?;
+        self.own += added.own;
+        self.roots.splice(0..0, added.roots);
+        Ok(())
+    }
+
     /// The distinct top-level names defined on the classpath that end in `suffix`, sorted.
     pub fn tops_ending(&mut self, suffix: &str) -> Vec<String> {
         let file_suffix = format!("{suffix}.nir");

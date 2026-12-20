@@ -96,6 +96,13 @@ fn macro_calls_of_a_library_jar_expand() {
     check_expanded("macros", &["--cp", &jar.to_string_lossy()]);
 }
 
+/// Three files, each calling macros of the one before, one of them in a macro implementation,
+/// print what Scala Native's executable of dotty's three runs prints (#1138).
+#[test]
+fn macros_called_in_their_run_expand_in_later_runs() {
+    check_expanded("samerunmacro", &[]);
+}
+
 #[test]
 fn circe_codec_derives_through_its_macros() {
     let deps = ["io.circe:circe-parser_native0.5_3:0.14.10", "io.circe:circe-generic_native0.5_3:0.14.10"];

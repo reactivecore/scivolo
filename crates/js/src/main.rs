@@ -7,17 +7,17 @@ use jsgen::link;
 use jsgen::settings::Settings;
 use jvmgen::macro_vm::LazyVm;
 use jvmgen::processes::{self, Group};
+use jvmgen::suspended::{self, Output};
 use jvmgen::{javac, report};
+use library::ClassPath;
 use lower::Isolated;
 use lower::driver;
-use macros::Macros;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use syntax::ast::Span;
 use syntax::diag::Level;
 use syntax::source::SourceFile;
 use tasty::Universe;
-use typer::sbt::Dependencies;
 
 fn main() {
     let Cli {
@@ -49,13 +49,19 @@ fn main() {
     let jars = &class_path.jars;
     let (java, files): (Vec<&String>, Vec<&String>) = files.iter().partition(|f| javac::is_java(f));
     let java_sources = javac::parse(&java).unwrap_or_else(|e| fail(&e));
-    let mut open = || {
-        let mut u = Universe::open(jars).unwrap_or_else(|e| fail(&format!("opening the library: {e:?}")));
+    let library_len = jars.len() - cp.len();
+    let mut open = |earlier: &[PathBuf]| {
+        let with_earlier = library::class_path(&[earlier, &cp].concat(), dependency_classpath);
+        let ClassPath { jars, on_the_jvm } = with_earlier.unwrap_or_else(|e| fail(&e));
+        let mut u = Universe::open(&jars).unwrap_or_else(|e| fail(&format!("opening the library: {e:?}")));
         u.set_jdk(classfile::Jdk::default());
         u.modes.scala_js = true;
-        u.use_java_classfiles(&class_path.on_the_jvm)
+        u.use_java_classfiles(&on_the_jvm)
             .unwrap_or_else(|e| fail(&format!("reading the class files of {jars:?}: {e}")));
         u.use_java_sources(java_sources.clone()).unwrap_or_else(|e| fail(&e));
+        if !earlier.is_empty() {
+            u.set_earlier_run_entry(library_len);
+        }
         u
     };
     let sources = driver::read_sources(&files, &mut options).unwrap_or_else(|e| fail(&e));
@@ -75,19 +81,17 @@ fn main() {
     config.file_group = file_group;
     let group = file_group.map(|g| Group::new(g, &sources));
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
-    let library = jars[..jars.len() - cp.len()].to_vec();
-    let mut runner = LazyVm::new((Vec::new(), library, cp.clone()), copies, settings);
-    let (mut dependencies, mut semanticdb) = (Dependencies::default(), Vec::new());
-    let generate = |l: &mut lower::Lower, root, mut pickles: lower::output::Pickles| {
-        dependencies = std::mem::take(&mut pickles.dependencies);
-        semanticdb = std::mem::take(&mut pickles.semanticdb);
+    let mut runner = LazyVm::new((Vec::new(), jars[..library_len].to_vec(), cp.clone()), copies, settings);
+    runner.refuses_replaced = true;
+    let mut generate = |l: &mut lower::Lower, root, pickles| {
         lower::refusing_panics(Span::NONE, "this unit", || jsgen::unit(l, root, pickles, zinc_api, &js))
     };
-    let macros = Some(&mut runner as &mut dyn Macros);
-    let compiled =
-        lower::compile_isolated(&mut open, &sources, config, macros, (lower::Backend::Js, generate));
+    let backend = (lower::Backend::Js, &mut generate as &mut suspended::Generate<'_, jsgen::Unit>);
+    let compiled = suspended::compile(&mut open, &sources, (config, backend), &mut runner, (&out, threads));
     let whole = compiled.is_err();
-    let Isolated { out: mut unit, refused, diags, .. } = compiled.unwrap_or_else(driver::refused_whole);
+    let (Isolated { out: mut unit, refused, diags, .. }, learned) =
+        compiled.unwrap_or_else(|r| (driver::refused_whole(r), Default::default()));
+    let suspended::Learned { mut dependencies, semanticdb } = learned;
     let mut warnings = checked.shown_warnings(diags);
     if let Some(group) = &group {
         let sources_of: HashMap<&str, usize> =

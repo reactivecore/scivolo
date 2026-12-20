@@ -24,10 +24,19 @@ pub struct Unit {
     pub classes: Vec<ClassBytes>,
 }
 
-impl Unit {
+impl jvmgen::suspended::Output for Unit {
+    fn is_empty(&self) -> bool {
+        self.classes.is_empty()
+    }
+
+    fn include(&mut self, later: Self) {
+        self.ir.extend(later.ir);
+        self.classes.extend(later.classes);
+    }
+
     /// Lists the files to write, each by its path from the output directory: the Scala.js IR,
     /// then each class's TASTy and class file.
-    pub fn files(&self) -> Vec<(String, &[u8])> {
+    fn files(&self) -> Vec<(String, &[u8])> {
         let ir = self.ir.iter().map(|f| (f.path.clone(), &f.bytes[..]));
         let classes = self.classes.iter().flat_map(|c| {
             let tasty = c.tasty.as_ref().map(|t| (format!("{}.tasty", c.name), &t[..]));

@@ -7,11 +7,12 @@ use libimage::{Image, cache};
 use libs::deps::Libraries;
 use libs::{BUILD, NATIVE, SCALA, cache_dir};
 use lower::directives::without_header;
-use lower::driver;
+use lower::{Options, driver};
 use macros::{Settings, VmMacros};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
+use syntax::diag::Diagnostics;
 use syntax::source::{SourceFile, Sources};
 
 /// Source files read, each also by its path as given, with the compiler options (those given,
@@ -108,7 +109,7 @@ pub fn compile(unit: &Unit, jars: &[PathBuf], image: &'static Image) -> R<(PathB
         cache::prune(&units, cache::ABANDONED, |n| cache::is_staging(n, "", "."));
     }
     let staging = dir.with_extension(std::process::id().to_string());
-    let built = build(unit, image, &staging.join("classes")).and_then(|mains| {
+    let built = build(unit, (image, jars), &staging.join("classes")).and_then(|mains| {
         std::fs::write(staging.join("main"), mains.join("\n"))
             .map_err(|e| format!("{}: {e}", staging.display()))
     });
@@ -143,12 +144,14 @@ fn cached(dir: &Path) -> Option<(PathBuf, Vec<String>)> {
     Some((dir.join("classes"), mains.lines().map(str::to_owned).collect()))
 }
 
-/// Writes the NIR files of `unit` under `classes` and returns their main classes, sorted; its
+/// Compiles `unit` of one file with `options`, without its TASTy, which no other file needs; its
 /// macro calls run in a VM over `image`.
-fn build(unit: &Unit, image: &'static Image, classes: &Path) -> R<Vec<String>> {
-    let options: Vec<&str> = unit.options.iter().map(String::as_str).collect();
-    let checked = driver::checked_options_to_run(&options)?;
-    let (cfg, settings) = (checked.config, Settings { quirks: unit.quirks, ..checked.macros.clone() });
+fn compile_alone(
+    unit: &Unit,
+    image: &'static Image,
+    options: &Options,
+) -> R<(Vec<lower::NirFile>, Diagnostics)> {
+    let (cfg, settings) = (options.config, Settings { quirks: unit.quirks, ..options.macros.clone() });
     let classpath = vm::Classpath::with_image(&[], image).map_err(|e| e.to_string())?;
     let mut vm = vm::Vm::new(classpath).map_err(|e| format!("the macro VM: {e}"))?;
     let compiled = catch_unwind(AssertUnwindSafe(|| {
@@ -157,9 +160,23 @@ fn build(unit: &Unit, image: &'static Image, classes: &Path) -> R<Vec<String>> {
         let mut u = tasty::Universe::open_image(image);
         lower::compile_sources(&mut u, &unit.files, cfg, Some(&mut macros))
     }));
-    let (files, warnings) = compiled
+    compiled
         .map_err(|p| lower::output::panicked(p.as_ref()))?
-        .map_err(|r| format!("the own frontend refuses the sources: {}", r.what))?;
+        .map_err(|r| format!("the own frontend refuses the sources: {}", r.what))
+}
+
+/// Writes the NIR files of `unit` under `classes` and returns their main classes, sorted; its
+/// macro calls run in a VM over `image` of `jars`, those of macros the unit defines in another
+/// file in a later run (`compile::for_executable`).
+fn build(unit: &Unit, (image, jars): (&'static Image, &[PathBuf]), classes: &Path) -> R<Vec<String>> {
+    let options: Vec<&str> = unit.options.iter().map(String::as_str).collect();
+    let mut checked = driver::checked_options_to_run(&options)?;
+    checked.config.needs_every_file = true;
+    let (files, warnings) = match unit.files.len() {
+        1 => compile_alone(unit, image, &checked)?,
+        _ => crate::compile::for_executable(unit, image, (&checked, jars), classes)
+            .map_err(|what| format!("the own frontend refuses the sources: {what}"))?,
+    };
     let warnings = checked.shown_warnings(warnings);
     let located = Sources::new(&unit.files)?;
     for w in &warnings.items {
