@@ -69,7 +69,7 @@ going over the program twice.
 1. **First pass:** starts at `main`, follows every call and notes which methods, classes and
    modules (`object`s) can be reached, and which classes ever get an instance. It generates nothing.
 2. **Second pass:** optimizes and compiles, relying on these facts. As optimized code needs less, it
-   reaches fewer methods: in the example about 3,000 functions are compiled instead of 7,700.
+   reaches fewer methods: in the example about 2,900 functions are compiled instead of 7,400.
 
 If the second pass found a class with instances the first did not see, the facts would be wrong; the
 build then stops with an error rather than making a wrong program.
@@ -105,7 +105,7 @@ from Scala Native:
 
 Except for `@alwaysinline`, a method of more than 256 instructions is not inlined, nor is anything into
 one that has grown beyond 2,048. `@noinline` is respected. Constructors of exceptions are not inlined
-either, as a stack trace starts behind them.
+either, as a stack trace leaves out their frames and starts at their caller.
 
 ### Objects that need not exist (escape analysis)
 
@@ -130,8 +130,8 @@ replaced by the original value, and a box nobody reads is not made.
 
 - A type test (`case s: Square`) that every possible object passes, or none, is decided at build time, and
   the code for the other answer disappears.
-- The same holds for conditions on constants. Values that are the same on all ways to a
-  place are known after it.
+- The same holds for conditions on constants. Where several branches meet again and all of them give a
+  variable the same value, that value is known from there on.
 - In `if (a && b)`, each part jumps straight to its target instead of computing a `Boolean` that is
   tested again.
 - A null check is left out where the object was created here, is `this`, or has been checked before. All
@@ -149,8 +149,8 @@ A Scala `object` is created at its first use, so each use has to ask whether tha
 
 These steps are made in the translation to Cranelift:
 
-- **Choices without a jump:** `if (a < b) a else b` becomes a conditional move, so the processor
-  cannot guess wrong.
+- **Choices without a jump:** `if (a < b) a else b` computes both sides and picks one, so there is
+  no jump whose direction the processor could predict wrongly.
 - **Allocation without a call:** an object of up to 64 bytes is cut from the memory block the thread
   already owns; the collector is called only when the block is full.
 - **Checks made once:** null checks and module uses that all ways to a place have passed are not
@@ -161,10 +161,10 @@ These steps are made in the translation to Cranelift:
 ## What stays the same
 
 - **The meaning of the program.** An optimization that could change a result, an exception or the order
-  of effects is not made. The exceptions are casts that are undefined in Scala Native too, e.g. an array
+  of effects is not made. This does not cover casts that are undefined in Scala Native too, e.g. an array
   cast to another element type and then used as such.
-- **Exceptions** are a flag that is checked after each call. Doing without the checks would gain 5 %
-  at most (ADR 0164); inlining removes most of them along with the calls.
+- **Exceptions** are a flag that is checked after each call. Doing without the checks gained 5 %
+  at most in the benchmarks (ADR 0164); inlining removes most of them along with the calls.
 - **Stack traces lack inlined methods**, as with Scala Native: their frames do not exist. The lines
   shown are those of the call.
 
@@ -176,23 +176,24 @@ These steps are made in the translation to Cranelift:
 
 ## How we know that it is right
 
-- A debug build of the compiler checks the NIR of each method after every step: each value is
-  defined before it is used, each jump leads to a block that exists and expects these values.
-- The test programs have to print the same in the release modes as in a debug build, but for the
+- When `scivolo-aot` itself is a debug build, it checks the NIR of each method after every step: each
+  value is defined before it is used, each jump leads to a block that exists and takes as many values.
+- The test programs have to print the expected output with `release-full` too, but for the
   stack traces: `just aot-src-all release-full`.
 - Random programs were compared in all modes, a part of them with the JVM too.
-- `just aot-bench` and the CI job `aot-bench:linux` compare the speed with Scala Native's `release-full`.
+- `just ci-aot-bench` (CI job `aot-bench:linux`) compares the speed with Scala Native's `release-full`.
 
 ## Looking at the result
 
-Save the example as `tmp/offsets/offsets.scala`, then:
+Save the example as `tmp/offsets/offsets.scala`, then (`aot-disasm` needs macOS):
 
 ```sh
 scivolo-aot --mode release-full -o tmp/offsets/offsets tmp/offsets/offsets.scala
 just aot-disasm tmp/offsets/offsets 'offsets.*shifted'      # prints the name of the file it writes
 ```
 
-`twice` no longer exists in this executable. With `--mode debug` it does, with both calls.
+`twice` no longer exists in this executable. With `--mode debug` it does, with both calls
+(`'offsets.*twice'`).
 
 ## Where to read on in the code
 
