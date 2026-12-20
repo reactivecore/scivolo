@@ -1,0 +1,14 @@
+title = "usql"
+repository = "https://github.com/reactivecore/usql"
+tag = "v0.6.0"
+commit = "3f6868a3f881d1302f2985d5a983e347b06e5a3b"
+modules = ["root"]
+# scalafmt, and scalafix with SemanticDB
+commands = ["lintCheck"]
+
+[service]
+image = "postgres:15"
+port = 5432
+host = "POSTGRES_HOST"
+ready = "pg_isready -h localhost"
+env = { POSTGRES_PASSWORD = "postgres" }

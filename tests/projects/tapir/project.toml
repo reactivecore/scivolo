@@ -1,0 +1,21 @@
+title = "Tapir"
+repository = "https://github.com/softwaremill/tapir"
+tag = "v1.14.2"
+commit = "6eea7461a06a810ab6d333de243bff19e5069d06"
+# The sbt projects on Scala 3 and the JVM.
+modules = [
+    "clientTestServer", "core", "files", "testing", "tests", "perfTestsMicro", "cats", "catsEffect",
+    "enumeratum", "refined", "iron", "zio", "monixNewtype", "zioPrelude", "circeJson", "json4s", "playJson",
+    "play29Json", "sprayJson", "uPickleJson", "picklerJson", "tethysJson", "jsoniterScala", "zioJson",
+    "prometheusMetrics", "prometheusSimpleclientMetrics", "opentelemetryMetrics", "datadogMetrics",
+    "zioMetrics", "opentelemetryTracing", "otel4sTracing", "otel4sMetrics", "zioOpenTelemetry", "apispecDocs",
+    "openapiDocs", "openapiVerifier", "asyncapiDocs", "swaggerUi", "swaggerUiBundle", "redoc", "redocBundle",
+    "scalar", "scalarBundle", "serverCore", "serverTests", "pekkoHttpServer", "pekkoGrpcServer",
+    "armeriaServer", "armeriaServerCats", "armeriaServerZio", "http4sServer", "http4sServerZio",
+    "sttpStubServer", "sttpStub4Server", "sttpMockServer", "playServer", "play29Server", "jdkhttpServer",
+    "nettyServer", "nettyServerSync", "nettyServerZio", "nimaServer", "vertxServer", "vertxServerCats",
+    "vertxServerZio", "zioHttpServer", "awsLambdaCore", "awsLambdaZio", "awsLambdaCatsEffect", "awsSam",
+    "awsCdk", "awsTerraform", "clientTests", "clientCore", "http4sClient", "sttpClient", "sttpClient4",
+    "playClient", "play29Client", "openapiCodegenCore", "openapiCodegenSbt", "openapiCodegenCli", "examples",
+    "documentation", "nettyServerCats",
+]

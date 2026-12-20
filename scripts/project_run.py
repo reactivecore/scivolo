@@ -125,6 +125,9 @@ class Project:
         """Reads the results of `steps` from sbt's output `text` and the JUnit XML files."""
         targets = dict(re.findall(re.escape(NOTE) + r"target (\S+)\n(?:(?!\[info\] /).*\n)*?\[info\] (/.*)\n", text))
         sections = dict(re.findall(re.escape(NOTE) + r"start (.+)\n((?s:.*?))(?=" + re.escape(NOTE) + r"start |\Z)", text))
+        if unknown := [name for name in steps if "/" not in name and f"{NOTE}target {name}\n" in text and name not in targets
+                       and name not in self.config.get("commands", [])]:
+            raise ProjectError(f"no sbt projects: {', '.join(unknown)}")
         return {name: self.result(cmds, sections.get(name, ""), targets.get(name)) for name, cmds in steps.items()}
 
     def result(self, cmds, section, target):

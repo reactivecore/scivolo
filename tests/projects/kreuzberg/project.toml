@@ -1,0 +1,10 @@
+title = "Kreuzberg"
+repository = "https://github.com/reactivecore/kreuzberg"
+tag = "v0.15.1"
+commit = "dc966e7203fa704f76ddab68469aeee9f311da82"
+modules = [
+    "testCoreJVM", "jsDomMockJVM", "libJVM", "xmlJVM", "scalatagsJVM", "rpcJVM", "extrasJVM", "miniserver",
+    "engineServer", "markdown", "examplesJVM",
+    "testCoreJS", "libJS", "xmlJS", "scalatagsJS", "rpcJS", "extrasJS", "engineNaive", "examplesJS",
+]
+commands = ["examplesJS/fastLinkJS"]
