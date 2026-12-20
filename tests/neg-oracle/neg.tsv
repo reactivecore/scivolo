@@ -766,7 +766,7 @@ i1907.scala	passed
 i19077.scala	refused	the typer does not support parameter name equal to a deprecated name	typer	gap
 i19100.scala	passed			
 i19198.scala	missing errors	i19198.scala:13		
-i19248	refused	the typer does not support a class and its companion object in different source files	typer	gap
+i19248	passed			
 i19320.scala	passed			
 i19328.scala	passed			
 i19328conversion.scala	passed			
@@ -1366,8 +1366,8 @@ i9434.scala	missing errors	i9434.scala:26 i9434.scala:30 i9434.scala:35 i9434.sc
 i9436.scala	refused	the typer does not support default argument	typer	gap
 i9437.scala	passed			
 i9460.scala	passed			
-i9472a	refused	the typer does not support a class and its companion object in different source files	typer	gap
-i9472b	refused	the typer does not support a class and its companion object in different source files	typer	gap
+i9472a	passed			
+i9472b	passed			
 i9504.scala	refused	the typer does not support implicit search too deep	typer	gap
 i9517.scala	passed			
 i9529.scala	refused	the typer does not support ExtMethods	typer	gap

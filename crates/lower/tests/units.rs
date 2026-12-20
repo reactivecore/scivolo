@@ -29,8 +29,6 @@ fn sources_refer_to_each_other_and_errors_name_their_file() {
         error.contains("b.scala:1:6: Cannot extend sealed trait S in a different source file"),
         "{error}"
     );
-    let error = compile("class C", "object C").expect_err("split companions");
-    assert!(error.contains("companion object in different source files"), "{error}");
     let error = compile("import scala.language.`3.0-migration`\nobject A", "object B");
     assert!(error.expect_err("source version 3.0-migration").contains("source version 3.0-migration"));
     let a = "import scala.language.`3.7`\nobject A { def f = B.g }";
@@ -64,6 +62,18 @@ fn top_level_definitions_of_a_package_in_two_files_conflict() {
             "def C = 3",
             "b.scala:2:4: C clashes with class C in a.scala; the two must be defined together",
         ),
+        (
+            "class C",
+            "object C",
+            "b.scala:2:0: C clashes with class C in a.scala; the two must be defined together",
+        ),
+        (
+            "object C",
+            "trait C",
+            "a.scala:2:0: C clashes with trait C in b.scala; the two must be defined together",
+        ),
+        ("trait C", "object C", "a.scala:2:6: p.C and p.C produce classes that overwrite one another"),
+        ("case class C()", "object C", "b.scala:2:0: C is already defined as object C in a.scala"),
         ("class C", "type C", "b.scala:2:5: C is already defined as class C in a.scala"),
         (
             "given Int = 1",

@@ -128,7 +128,7 @@ impl Typer<'_> {
     /// Determines whether `class` gets dotty's constructor companion when it has no companion:
     /// a concrete class that is neither a trait, a case class nor synthetic
     /// (dotty's `needsConstructorProxies`).
-    fn has_constructor_companion(&self, class: SymbolId) -> bool {
+    pub fn has_constructor_companion(&self, class: SymbolId) -> bool {
         let flags = self.syms.flags_of(class);
         self.u.is_class(class) && !self.u.is_module_class(class) && !flags.is_one_of(NO_CONSTRUCTOR_PROXY)
     }
