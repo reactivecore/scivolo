@@ -69,11 +69,6 @@ impl JavaClasses {
     pub fn in_sources(&self, internal: &str) -> bool {
         self.sources.declares(internal)
     }
-
-    /// Determines whether a jar's class file or a Java source declares class `internal`.
-    pub fn declares(&self, internal: &str) -> bool {
-        self.in_jars(internal) || self.sources.declares(internal)
-    }
 }
 
 impl Universe {

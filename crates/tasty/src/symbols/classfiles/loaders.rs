@@ -26,6 +26,9 @@ pub struct Loaders {
     /// The classes and objects the run's Scala sources write in each top-level class, recorded
     /// for the names in Java sources.
     pub nested_classes: SharedMap<SymbolId, Arc<[NestedClass]>>,
+    /// The classes the run's Scala sources write as the parents of each class being completed,
+    /// recorded for the names in Java sources.
+    pub written_parents: SharedMap<SymbolId, Vec<SymbolId>>,
     /// The classes, objects and objects' classes entered from class files.
     pub classfile_classes: SharedSet<SymbolId>,
     /// The descriptor of each member entered from them.

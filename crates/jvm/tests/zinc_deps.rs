@@ -137,6 +137,11 @@ fn reports_java_sources_and_jdk_classes() {
 }
 
 #[test]
+fn reports_nested_and_inherited_scala_classes_that_java_sources_name() {
+    check("javanested");
+}
+
+#[test]
 fn reports_the_classes_of_synthesized_mirrors_and_their_constructors_and_children() {
     check("mirrors");
 }

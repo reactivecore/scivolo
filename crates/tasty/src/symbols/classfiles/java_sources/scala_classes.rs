@@ -2,9 +2,11 @@
 //! class or object, and an object's class `p/O$` (dotty's `typedIdent` and `typedSelect` in Java
 //! units), a qualifier tried as a class, then as an object.
 
+use super::super::classpath::java_class;
 use super::resolve::supertypes;
 use crate::symbols::{Kind, SymbolId, Universe};
 use crate::types::{Type, TypeId};
+use classfile::ClassInfo;
 use std::sync::Arc;
 
 /// A class or object a Scala source of the run writes in another one: its name, an object's
@@ -38,6 +40,14 @@ impl Universe {
         self.loaders.nested_classes.insert(class, nested);
     }
 
+    /// Records `parent` as a parent written of class `class`, whose parents are not entered yet,
+    /// but whose inherited member classes a Java source may name.
+    pub fn record_written_parent(&mut self, class: SymbolId, parent: SymbolId) {
+        let mut parents = self.loaders.written_parents.get(&class).cloned().unwrap_or_default();
+        parents.push(parent);
+        self.loaders.written_parents.insert(class, parents);
+    }
+
     /// Determines the Scala classes the classes of the run's Java sources extend or implement,
     /// whose own parents the names in those sources may need: `In` in `class J extends Mid` for
     /// `class Mid extends Base` and `class Base { class In }`. A class in an object whose members
@@ -54,12 +64,34 @@ impl Universe {
     }
 }
 
-/// The internal names of the parents of Scala class `internal`; none if the universe lacks it or
-/// its members or parents are not entered yet.
+/// Determines whether a jar holds Java class `internal` and no Scala class hides it: a class or
+/// object `O` of the run hides the jars' class `O` and its member classes, as dotty enters an absent
+/// companion beside it (`Namer.addAbsentCompanions`).
+pub fn in_jars(u: &mut Universe, internal: &str) -> bool {
+    if !u.loaders.java_classes.as_ref().is_some_and(|c| c.in_jars(internal)) {
+        return false;
+    }
+    let (package, simple) = internal.rsplit_once('/').unwrap_or(("", internal));
+    let top = simple.split('$').next().unwrap_or(simple);
+    u.package(&package.replace('/', ".")).is_none_or(|p| !u.has_scala_class(p, top))
+}
+
+/// Reads Java class `internal` of a Java source, the jars unless hidden (`in_jars`), or the JDK.
+pub fn java_class_named(u: &mut Universe, internal: &str) -> Option<Arc<ClassInfo>> {
+    let in_sources = u.loaders.java_classes.as_ref().is_some_and(|c| c.in_sources(internal));
+    let class = if in_sources || in_jars(u, internal) { java_class(u, internal) } else { None };
+    class.or_else(|| u.jdk_class(internal))
+}
+
+/// The internal names of the parents of Scala class `internal`, those written while they are not
+/// entered yet; none if the universe lacks it or its members or parents are not known yet.
 pub fn scala_supertypes(u: &mut Universe, internal: &str) -> Vec<String> {
     let Some(class) = scala_class(u, internal).and_then(|c| c.symbol()) else { return Vec::new() };
     let parents = u.parents(class);
-    let classes: Vec<SymbolId> = parents.into_iter().filter_map(|p| u.class_symbol(p)).collect();
+    let classes: Vec<SymbolId> = match parents.is_empty() {
+        true => u.loaders.written_parents.get(&class).cloned().unwrap_or_default(),
+        false => parents.into_iter().filter_map(|p| u.class_symbol(p)).collect(),
+    };
     classes.into_iter().map(|c| u.binary_name(c).replace('.', "/")).collect()
 }
 
@@ -71,8 +103,8 @@ pub fn scala_class(u: &mut Universe, internal: &str) -> Option<ScalaClass> {
     let (package, simple) = internal.rsplit_once('/').unwrap_or(("", internal));
     let parts: Vec<&str> = simple.split('$').collect();
     let top = internal.split('$').next().unwrap_or(internal);
-    let jars_or_sources = u.loaders.java_classes.as_ref().is_some_and(|c| c.declares(top));
-    if jars_or_sources || u.jdk_class(top).is_some() {
+    let in_sources = u.loaders.java_classes.as_ref().is_some_and(|c| c.in_sources(top));
+    if in_sources || in_jars(u, top) || u.jdk_class(top).is_some() {
         return None;
     }
     let package = u.package(&package.replace('/', "."))?;

@@ -5,7 +5,7 @@ use crate::typer::Typer;
 use std::sync::Arc;
 use syntax::ast::flags::MODULE;
 use syntax::ast::{NodeId, Tree};
-use tasty::{NestedClass, SymbolId};
+use tasty::{NestedClass, SymbolId, Type};
 
 impl Typer<'_> {
     /// Records the classes and objects written in the indexed top-level classes `roots` define, if
@@ -34,6 +34,54 @@ impl Typer<'_> {
             }
             pending.into_iter().for_each(|s| self.complete_bases(s));
         }
+    }
+
+    /// Completes the run's classes and objects that the signatures of class `c`'s members and type
+    /// parameters select classes from, if a Java source defines `c`, whose object's class `c` may
+    /// be: `O` and `O.A` for a result type `O.A.B` (dotty completes them with the member).
+    pub fn complete_java_signature_prefixes(&mut self, c: SymbolId) {
+        if !self.u.is_from_classfile(c) || self.syms.java_signatures_completed.contains(&c) {
+            return;
+        }
+        let class = if self.u.is_module_class(c) { self.u.companion_class(c).unwrap_or(c) } else { c };
+        while self.is_java_source(class) {
+            let prefixes = self.signature_prefixes(c);
+            let completions = &self.syms.completions;
+            if prefixes.iter().any(|s| matches!(completions.get(s), Some(Completion::Completing(_)))) {
+                return;
+            }
+            let mut pending = prefixes;
+            pending.retain(|s| matches!(completions.get(s), Some(Completion::Pending { .. })));
+            if pending.is_empty() {
+                break;
+            }
+            pending.into_iter().for_each(|s| self.complete(s));
+        }
+        self.syms.java_signatures_completed.insert(c);
+    }
+
+    /// The classes, objects' classes among them, that types in the infos of the members and type
+    /// parameters of class `c` select from.
+    fn signature_prefixes(&mut self, c: SymbolId) -> Vec<SymbolId> {
+        let mut prefixes = Vec::new();
+        for d in self.u.decls(c).unwrap_or_default() {
+            if self.u.is_class(d) {
+                continue;
+            }
+            let info = self.u.info(d);
+            self.u.for_each_part(info, &mut |u, mut part| {
+                while let Type::TypeRef(p, _) | Type::TermRef(p, _) | Type::Sym(Some(p), _) = *u.ty(part) {
+                    prefixes.push(p);
+                    part = p;
+                }
+            });
+        }
+        let symbols: Vec<SymbolId> = prefixes.into_iter().filter_map(|p| self.u.resolve_ref(p)).collect();
+        let classes = symbols.into_iter().filter_map(|s| match self.u.is_class(s) {
+            true => Some(s),
+            false => self.u.module_class(s),
+        });
+        classes.collect()
     }
 
     /// The symbols of the classes `stats` and the packages among them define, with their bodies.

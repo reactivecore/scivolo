@@ -51,6 +51,7 @@ impl Typer<'_> {
         let super_ctx = self.super_call_ctx(t.constr, ctx);
         self.u.type_params(cls).into_iter().for_each(|p| self.complete(p));
         self.u.completing_parents.push(cls);
+        self.record_written_parents(cls, &t.parents, super_ctx);
         let parents = self.parent_types(cls, tree, &t.parents, super_ctx);
         let parents = self.adjust_synthetic_parents(cls, tree, parents);
         self.check_dynamics_enabled(rhs, &parents, ctx);

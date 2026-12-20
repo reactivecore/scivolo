@@ -4,8 +4,7 @@
 //! `typedSelect` do it in Java units): type variables, member classes of the enclosing classes and
 //! their supertypes, single-type imports, the package, on-demand imports and `java.lang`.
 
-use super::super::classpath::java_class;
-use super::scala_classes::{scala_class, scala_supertypes};
+use super::scala_classes::{in_jars, java_class_named, scala_class, scala_supertypes};
 use super::syntax::{Class, Type};
 use super::{JavaSources, Located};
 use crate::symbols::Universe;
@@ -144,7 +143,7 @@ pub fn supertypes(u: &mut Universe, sources: &JavaSources, internal: &str) -> Ve
             })
             .collect();
     }
-    match java_class(u, internal).or_else(|| u.jdk_class(internal)) {
+    match java_class_named(u, internal) {
         Some(info) => info.superclass.iter().chain(&info.interfaces).cloned().collect(),
         None => scala_supertypes(u, internal),
     }
@@ -156,7 +155,7 @@ pub fn exists(u: &mut Universe, sources: &JavaSources, internal: &str) -> bool {
     if sources.located(internal).is_some() {
         return true;
     }
-    if u.loaders.java_classes.as_ref().is_some_and(|c| c.in_jars(internal)) {
+    if in_jars(u, internal) {
         return true;
     }
     if u.jdk_class(internal).is_some() {

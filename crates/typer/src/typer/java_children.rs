@@ -80,8 +80,8 @@ impl Typer<'_> {
         self.late.erasure.error_at(at.start(), at.end(), at.point(), msg);
     }
 
-    /// Whether class `s` is declared in a Java source of the run.
-    fn is_java_source(&mut self, s: SymbolId) -> bool {
+    /// Determines whether class `s` is declared in a Java source of the run.
+    pub fn is_java_source(&mut self, s: SymbolId) -> bool {
         let internal = self.u.binary_name(s).replace('.', "/");
         self.u.java_sources().is_some_and(|sources| sources.declares(&internal))
     }

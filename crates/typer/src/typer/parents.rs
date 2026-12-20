@@ -13,7 +13,7 @@ use tasty::{SymbolId, Type, TypeId};
 impl Typer<'_> {
     /// The type tree of a parent: the class of a constructor call, whose `new` it records as a
     /// parent's, or the parent itself.
-    fn parent_tpt(&mut self, parent: NodeId) -> NodeId {
+    pub fn parent_tpt(&mut self, parent: NodeId) -> NodeId {
         match *self.ast.tree(parent) {
             Tree::Apply { fun, .. } | Tree::TypeApply { fun, .. } => self.parent_tpt(fun),
             Tree::Select { qualifier, name } if self.text(name.name) == nme::CONSTRUCTOR => {
