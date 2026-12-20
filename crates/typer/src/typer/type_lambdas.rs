@@ -90,7 +90,7 @@ impl Typer<'_> {
         }
         let tpe = match self.u.bounds(body_tpe) {
             Some((lo, hi)) => {
-                let nothing = self.is_nothing_arg(lo);
+                let nothing = self.u.is_nothing_bound(lo);
                 let lo = if nothing { lo } else { lambda(self.u, lo) };
                 let hi = lambda(self.u, hi);
                 self.u.intern_type(Type::Bounds(lo, hi))

@@ -130,7 +130,7 @@ impl Typer<'_> {
             return false;
         }
         let body = self.u.lambda(lo).map_or(lo, |l| l.result);
-        let below_nothing = !self.is_nothing_arg(body) && self.conforms(body, NOTHING);
+        let below_nothing = !self.u.is_nothing_bound(body) && self.conforms(body, NOTHING);
         below_nothing || !self.conforms(lo, hi)
     }
 }

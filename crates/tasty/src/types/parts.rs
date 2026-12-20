@@ -103,7 +103,7 @@ impl Universe {
         let Type::Lambda { binder, params, result } = *self.ty(t) else { return t };
         let Type::Bounds(lo, hi) = *self.ty(result) else { return t };
         let hi = self.intern_type(Type::Lambda { binder, params, result: hi });
-        let lo = match lo == crate::NOTHING {
+        let lo = match self.is_nothing(lo) {
             true => lo,
             false => self.intern_type(Type::Lambda { binder, params, result: lo }),
         };
