@@ -78,6 +78,25 @@ pub fn value_core(t: &mut Typer<'_>, v: TypeId) -> TypeId {
     v
 }
 
+/// Tells whether a value of type `value` may convert class `q` to fit `goal` or offers an extension
+/// method of its name; one of an intersection, as `Order[Int] & Hash[Int]`, if one of a side may.
+pub fn value_may_view(t: &mut Typer<'_>, value: TypeId, q: SymbolId, goal: Goal) -> bool {
+    let value = value_core(t, value);
+    if let Type::And(a, b) = *t.u.ty(value) {
+        return value_may_view(t, a, q, goal) || value_may_view(t, b, q, goal);
+    }
+    let Some(c) = t.u.class_symbol(value) else { return !opaque_no_view(t, value) };
+    if let Some(name) = goal.member()
+        && t.class_members(c, name).iter().any(|&e| t.u.symbol(e).is_extension())
+    {
+        return true;
+    }
+    let identity = t.u.applied(value).is_some_and(|(_, args)| args.len() == 2 && args[0] == args[1]);
+    is_view_type(t, value)
+        && !(identity && ["scala.<:<", "scala.=:="].contains(&&*t.u.full_name(c)))
+        && apply_may_view(t, value, q, goal)
+}
+
 impl TypeOps<'_> {
     /// Tells whether method type `info`, its type parameters stripped, may convert class `q` to fit
     /// `goal` by its one explicit parameter; `None` if `info` has no explicit parameter clause.
@@ -97,7 +116,7 @@ impl TypeOps<'_> {
 
 /// Tells whether a value of type `value`, as `value_core` gives it, has an `apply` member that may
 /// convert class `q` to fit `goal`, as `Conversion[String, B]` does not for an `Int`.
-pub fn apply_may_view(t: &mut Typer<'_>, value: TypeId, q: SymbolId, goal: Goal) -> bool {
+fn apply_may_view(t: &mut Typer<'_>, value: TypeId, q: SymbolId, goal: Goal) -> bool {
     let Some(c) = t.u.class_symbol(value) else { return true };
     t.class_members(c, nme::APPLY).into_iter().any(|a| {
         let info = t.u.member_info(value, a);
@@ -109,7 +128,7 @@ pub fn apply_may_view(t: &mut Typer<'_>, value: TypeId, q: SymbolId, goal: Goal)
 /// Tells whether `v` is an opaque type from TASTy whose upper bound and right-hand side are both
 /// class types deriving from neither `Conversion` nor `<:<`, so that a value of type `v` converts
 /// nothing inside or outside the opaque's scope.
-pub fn opaque_no_view(t: &mut Typer<'_>, v: TypeId) -> bool {
+fn opaque_no_view(t: &mut Typer<'_>, v: TypeId) -> bool {
     let s = match *t.u.ty(v) {
         Type::Sym(_, s) => Some(s),
         Type::TypeRef(..) => t.u.referenced(v),
