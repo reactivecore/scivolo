@@ -1,3 +1,4 @@
 List(null, null, null)
 List(4, null, ClassCastException)
 List(2, NullPointerException, NullPointerException)
+List(NullPointerException, NullPointerException, NullPointerException, NullPointerException)

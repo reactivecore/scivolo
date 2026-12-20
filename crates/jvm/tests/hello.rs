@@ -1182,6 +1182,25 @@ fn unboxed_values_over_unit_stay_boxed_units_as_dotty() {
     assert!(!equals.contains("BoxedUnit.UNIT"), "{equals}");
 }
 
+/// The binder of a `BoxedUnit` pattern reads the `Unit` scrutinee, not the constant (#866).
+#[test]
+fn a_boxed_unit_binder_reads_the_scrutinee() {
+    let source = root().join("tmp/jvm-test/UnitBinder.scala");
+    std::fs::create_dir_all(source.parent().expect("a directory")).expect("tmp/jvm-test");
+    let code = "object UnitBinder:\n  def boxed(x: Unit): Any = x match\n    \
+                case v: scala.runtime.BoxedUnit => v\n    case _ => 1\n";
+    std::fs::write(&source, code).expect("writing");
+    let (out, compiled) = compile("unitbinder", &source);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let Ok(javap) = Command::new("javap").arg("-c").arg(out.join("UnitBinder$.class")).output() else {
+        eprintln!("no javap on the PATH: boxed not checked");
+        return;
+    };
+    let code = String::from_utf8_lossy(&javap.stdout);
+    let boxed = code.split("\n\n").find(|m| m.contains(" boxed(")).expect("boxed");
+    assert!(!boxed.contains("BoxedUnit.UNIT"), "{boxed}");
+}
+
 #[test]
 fn a_macro_call_runs_over_the_macro_classpath() {
     if Command::new("java").arg("-version").output().is_err() {
