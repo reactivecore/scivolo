@@ -8,7 +8,7 @@ use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use syntax::ast::flags::{CASE, SYNTHETIC};
 use syntax::ast::{NodeId, Span, TName, Tree};
-use tasty::{ANY, Kind, NOTHING, Type, TypeId, Universe};
+use tasty::{ANY, Kind, NOTHING, SymbolId, Type, TypeId, Universe};
 
 impl Typer<'_> {
     /// The name of `id` if it is a type variable of the quote pattern being typed in `ctx`: a
@@ -27,7 +27,7 @@ impl Typer<'_> {
         let Some(scope) = self.quote_pattern.as_ref() else {
             return self.unsupported(id, "quoted type variable");
         };
-        let (outer, before) = (scope.outer, scope.before);
+        let owner = scope.outer.owner;
         if let Some(&(_, sym)) = scope.type_vars.iter().find(|(n, _)| *n == text) {
             let tpe = self.u.intern_type(Type::Sym(None, sym));
             return self.tpd.node(T::Ident { name }, span, Some(tpe), Some(sym));
@@ -36,14 +36,25 @@ impl Typer<'_> {
             Pt::Type(p) if self.u.bounds(p).is_some() => p,
             _ => self.u.intern_type(Type::Bounds(NOTHING, ANY)),
         };
-        let sym = self.syms.define(self.u, self.names, &text, Kind::Type, outer.owner, SYNTHETIC.or(CASE));
+        let sym = self.syms.define(self.u, self.names, &text, Kind::Type, owner, SYNTHETIC.or(CASE));
         self.u.set_info(sym, info);
+        self.enter_quoted_type_var(sym);
+        self.type_var_bind(name, sym, info, span)
+    }
+
+    /// Enters `sym` as a type variable of the quote pattern being typed and of its case.
+    pub fn enter_quoted_type_var(&mut self, sym: SymbolId) {
+        let text = self.u.symbol(sym).name.clone();
         self.pattern.known_types.insert(sym);
-        self.constraint.define_at(sym, before);
-        self.levels.enter(outer.level, &text, sym);
         if let Some(scope) = self.quote_pattern.as_mut() {
+            self.constraint.define_at(sym, scope.before);
+            self.levels.enter(scope.outer.level, &text, sym);
             scope.type_vars.push((text, sym));
         }
+    }
+
+    /// The bind `name @ _` at `span` of type variable `sym` of bounds `info`.
+    pub fn type_var_bind(&mut self, name: TName, sym: SymbolId, info: TypeId, span: Span) -> TNodeId {
         let wild = TName { name: self.name(names::nme::WILDCARD), is_type: false };
         let wild = self.tpd.node(T::Ident { name: wild }, Span::at(span.start()), Some(info), None);
         let tpe = self.u.intern_type(Type::Sym(None, sym));
