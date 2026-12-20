@@ -2793,7 +2793,7 @@ fn values_are_not_discarded_for_an_abstract_type_bounded_by_unit() {
 }
 
 #[test]
-fn diverging_implicits_the_divergence_check_misses_stop_at_a_depth() {
+fn implicits_whose_open_type_grows_with_the_search_diverge() {
     check(
         &[(
             "trait Monad[F[_]] { def foo[A](fa: F[A]): Unit = {} }
@@ -2804,7 +2804,7 @@ object Test {
   implicit def blaMonad[F[_]: Monad, S]: Monad[({type L[X] = Bla[F, X]})#L] = ???
   blaMonad.foo(bla)
 }\n",
-            "unsupported implicit search too deep",
+            "No given instance of type Monad[",
         )],
         &[],
     );

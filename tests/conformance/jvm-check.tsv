@@ -72,6 +72,8 @@ jvm/cyclicbounds	same
 jvm/deadbranchclasses	same		
 jvm/deadoperands	differ	deadoperands$.class	#1034
 jvm/dependentimplicitlambdas	same		
+jvm/divergentlambdas	scalac failed		compiles against its lib
+jvm/divergentviews	same		
 jvm/enumcaseoverload	same		
 jvm/enumcaseproxies	same		
 jvm/enumcompanionanon	same		
@@ -79,6 +81,7 @@ jvm/erasedconstantscrutinees	differ	Erasedconstantscrutinees$.class	case 2: dott
 jvm/erasedcontexts	same		
 jvm/etaqualifiers	same		
 jvm/explicitnulls	same		
+jvm/exportedopaqueextensions	same		
 jvm/extbesidenullary	same		
 jvm/extensionalternatives	same		
 jvm/extensiontupling	differ	extensiontupling$package$.class	upstream bug 36 (case 3)
@@ -88,6 +91,7 @@ jvm/flexibleavoid	same
 jvm/flexibleescapes	same		
 jvm/flexiblemembers	same		
 jvm/flexiblesignatures	same		
+jvm/flippedlambdas	same		
 jvm/foldedinlinevals	same		
 jvm/forwardcompare	same		
 jvm/frames	same		
@@ -114,6 +118,8 @@ jvm/importedaliases	same
 jvm/importedimplicits	same		
 jvm/importedproxyterms	same		
 jvm/importpaths	same		
+jvm/inapplicableextensions	same		
+jvm/infixuntupling	same		
 jvm/inheritedreturns	same		
 jvm/inlinearggivens	scalac failed		dotty refuses, suspected dotty bug, upstream bug 66 (case 3), #862
 jvm/inlinedlocaltags	same		
@@ -166,6 +172,8 @@ jvm/lambdaenclosingmethods	same
 jvm/lambdaresultoverrides	same		
 jvm/latecompanionimplicits	same		
 jvm/latequalifierviews	same		
+jvm/laterclauseapply	same		
+jvm/latergivens	same		
 jvm/laterselfaliases	same		
 jvm/latertypemembers	scalac failed		compiles against its lib
 jvm/lazyclassvalues	same		
@@ -182,6 +190,7 @@ jvm/linkage	scalac failed		several programs
 jvm/localclassbounds	same
 jvm/localclassnames	same
 jvm/localctors	same		
+jvm/localdefaults	same		
 jvm/localmatchtypes	differ	Test$.class	#1032
 jvm/localobjectlambda	same		
 jvm/localobjectlambdas	same		
@@ -222,12 +231,15 @@ jvm/notgivenfunctions	same
 jvm/notgivenmirrors	same		
 jvm/notgivensingletons	same		
 jvm/nothingcaptures	same		
+jvm/nothingconstructors	same		
 jvm/nullsingletoncasts	same		
 jvm/objects	same		
 jvm/opaquegivens	same		
 jvm/opaqueinlinematch	same		
 jvm/opaqueunions	same		
 jvm/outertypetests	same		
+jvm/overloadedapplies	same		
+jvm/overloadedpolyvalue	same		
 jvm/overloadvalueapplies	same		
 jvm/overriddenbounds	scalac failed		compiles against its lib
 jvm/ownerprojections	same		
@@ -286,6 +298,7 @@ jvm/selftypemembers	same
 jvm/selftypeoverrides	scalac failed		compiles against its lib
 jvm/selftypeproxies	same		
 jvm/selftypeviews	same		
+jvm/sequenceargviews	same		
 jvm/shadowedcaseclass	same		
 jvm/shapelessgeneric	same		
 jvm/showingdefaults	same		
@@ -350,6 +363,7 @@ jvm/typechecksboundedparams	same
 jvm/typechecksnotgiven	differ	opaques$NoScope$.class	upstream bug 21 (case 3)
 jvm/undeterminedqualifiers	same		
 jvm/unionargresults	scalac failed		dotty crashes, upstream bug (case 3)
+jvm/unionargs	same		
 jvm/unionclauses	same		
 jvm/unionjoins	differ	unionjoins$.class	#954
 jvm/unionprefixes	scalac failed		compiles against its lib
@@ -357,6 +371,7 @@ jvm/unitaliases	scalac failed		compiles against its lib
 jvm/units	differ	units/Words$.class	#1032
 jvm/unitvalueclassfields	same		
 jvm/universalcycleparents	same		
+jvm/unrelatedbounds	same		
 jvm/unstableinlineprefix	same		
 jvm/usingsetters	same		
 jvm/valextractor	same		

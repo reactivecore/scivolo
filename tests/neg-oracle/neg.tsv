@@ -1368,7 +1368,7 @@ i9437.scala	passed
 i9460.scala	passed			
 i9472a	passed			
 i9472b	passed			
-i9504.scala	refused	the typer does not support implicit search too deep	typer	gap
+i9504.scala	passed			
 i9517.scala	passed			
 i9529.scala	refused	the typer does not support ExtMethods	typer	gap
 i9529b.scala	missing errors	i9529b.scala:2		
@@ -1610,7 +1610,7 @@ patmat2.scala	passed
 patternUnsoundness.scala	passed			
 patvars.scala	refused	the typer does not support variable in an alternative	typer	gap
 points.scala	passed			
-poly-overloads.scala	refused	the typer does not support overloaded method whose result has an apply method	typer	gap
+poly-overloads.scala	passed			
 poly-override.scala	passed			
 polymorphic-erased-functions-types.scala	refused	the typer does not support polymorphic function type of another form	typer	gap
 polymorphic-erased-functions-used.scala	refused	the typer does not support erased parameter of a closure of a single abstract method type	typer	gap
