@@ -40,20 +40,24 @@ pub fn narrow(l: &Lower, class: SymbolId, functions: &mut [Function]) {
     for f in functions {
         let values =
             subtrees(l.tpd, f.def).into_iter().filter_map(|t| l.tpd.sym(t).and_then(|s| proxies.get(&s)));
-        let into = values.map(|&v| outermost(l, &traits, v)).min().map(|i| traits[i]);
+        let into = values.filter_map(|&v| outermost(l, &traits, f.ctor, v)).min().map(|i| traits[i]);
         f.into = l.lifted.narrowed.get(&f.sym).copied().or(into);
     }
 }
 
-/// The index of the outermost of `traits`, innermost first, that value `v` is defined outside of.
-fn outermost(l: &Lower, traits: &[SymbolId], v: SymbolId) -> usize {
-    traits.iter().rposition(|&t| !within(l, v, t)).unwrap_or(0)
+/// Determines the index of the outermost of `traits`, innermost first, that value `v` is defined
+/// outside of; not the innermost for a function in its constructor, if `ctor`, which dotty's
+/// `markFree` leaves past the trait.
+fn outermost(l: &Lower, traits: &[SymbolId], ctor: bool, v: SymbolId) -> Option<usize> {
+    let i = traits.iter().rposition(|&t| !within(l, v, t)).unwrap_or(0);
+    (i > 0 || !ctor).then_some(i)
 }
 
 /// Finds the parameter standing for local value `v` of the method of local trait `class` that
-/// function `i` of `functions` is in, and narrows that function and those around it into the
-/// outermost local trait between `v` and `class` (dotty's `markFree` of a value with a trait as
-/// the intermediate class); none outside such a method.
+/// function `i` of `functions` is in, of its constructor if in a field initializer or statement,
+/// and narrows that function and those around it into the outermost local trait between `v` and
+/// the method (dotty's `markFree` of a value with a trait as the intermediate class); none
+/// outside such a method.
 pub fn trait_param(
     l: &Lower,
     functions: &mut [Function],
@@ -63,15 +67,20 @@ pub fn trait_param(
 ) -> Option<SymbolId> {
     let owners = std::iter::successors(Some(functions[i].sym), |&s| l.u.symbol(s).owner);
     let member = owners.take_while(|&s| s != class).last()?;
+    let method = if functions[i].ctor {
+        l.u.symbol(class).decls.iter().copied().find(|&d| l.u.is_constructor(d))?
+    } else {
+        member
+    };
     let value = captured_value(l, v);
-    let param = l.lifted.trait_methods.get(&member)?.params.iter().find(|p| p.value == value)?.param;
+    let param = l.lifted.trait_methods.get(&method)?.params.iter().find(|p| p.value == value)?.param;
 
     let traits = enclosing_traits(l, class);
-    let into = traits[outermost(l, &traits, value)];
-    let mut around = Some(i);
-    while let Some(j) = around {
+    let into = outermost(l, &traits, functions[i].ctor, value).map(|i| traits[i]);
+    let mut around = Some(i).zip(into);
+    while let Some((j, into)) = around {
         _ = narrow_logic_owner(l, &mut functions[j], into);
-        around = functions[j].parent;
+        around = functions[j].parent.zip(Some(into));
     }
     Some(param)
 }

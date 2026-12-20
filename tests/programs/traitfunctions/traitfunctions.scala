@@ -103,6 +103,20 @@ object traitfunctions {
     new r.T().n(5) + new c.V().n(6)
   }
 
+  def initializers(a: Int, z: Int): String = {
+    def f(i: Int): String = s"f$z-$a-$i"
+    trait Q {
+      val x: String = { def g(i: Int): String = { def h(j: Int): String = s"h$j-${f(j)}-$z"; h(i) + a }; g(1) }
+      var y: String = ""
+      y = List(1, 2).map(i => s"$i-$z-$x-${f(i)}").mkString(";")
+      def m(b: Int): String = List(1).map(i => s"${f(i)}-$b-$x").mkString
+      val w: String = List(3).map(i => m(i) + f(i)).mkString
+    }
+    class K extends Q
+    val k = new K()
+    s"${k.x}|${k.y}|${k.w}"
+  }
+
   def main(args: Array[String]): Unit = {
     println(lambda(4))
     println(localMethod(4))
@@ -112,5 +126,6 @@ object traitfunctions {
     println(lazyValue(4))
     println(traitInMethod(1, 2))
     println(memberTraits(1, 2))
+    println(initializers(1, 2))
   }
 }
