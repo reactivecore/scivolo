@@ -56,7 +56,7 @@ impl Typer<'_> {
         let shown = shown.unwrap_or_else(|| {
             let widened = self.u.widen(tpe);
             let result = self.u.by_name(widened).unwrap_or(widened);
-            self.u.show_message(result)
+            self.u.show_user(result)
         });
         let text = format!("unused value of type {shown}");
         let id =
@@ -84,7 +84,7 @@ impl Typer<'_> {
             Type::ByName(r) => r,
             _ => widened,
         };
-        let shown = self.u.show_message(t);
+        let shown = self.u.show_user(t);
         let path = shown.strip_suffix(".type")?;
         let text = format!("({path} : => {})", self.message_text(result)?);
         (text.len() <= MAX_ONE_LINE).then_some(text)

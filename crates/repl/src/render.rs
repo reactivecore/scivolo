@@ -107,21 +107,23 @@ fn definition(u: &mut Universe, d: SymbolId) -> Option<Definition> {
     }
     let text = |text: String| Some(Definition { text, show: None, point: None, lazy: false, printed: true });
     match kind {
-        Kind::Class => text(format!("// defined {}", u.show_def(d))),
-        Kind::Type if u.alias_of(d).is_some() => text(format!("// defined alias {}", u.show_def(d))),
-        Kind::Type => text(format!("// defined {}", u.show_def(d))),
+        Kind::Class => text(format!("// defined {}", u.show_repl_def(d))),
+        Kind::Type if u.alias_of(d).is_some() => text(format!("// defined alias {}", u.show_repl_def(d))),
+        Kind::Type => text(format!("// defined {}", u.show_repl_def(d))),
         Kind::Val if flags.has(OBJECT) => None,
-        Kind::Val | Kind::Param if flags.has(LAZY) => Some(Definition { lazy: true, ..text(u.show_def(d))? }),
+        Kind::Val | Kind::Param if flags.has(LAZY) => {
+            Some(Definition { lazy: true, ..text(u.show_repl_def(d))? })
+        }
         Kind::Val | Kind::Param => {
             let info = u.info(d);
             let show = Some(tasty::encode(&format!("{name}{SUFFIX}")));
             let text = match name.strip_suffix(nme::REPL_ASSIGN_SUFFIX) {
-                Some(var) => format!("{var}: {}", u.show_user(info)),
-                None => u.show_def(d),
+                Some(var) => format!("{var}: {}", u.show_repl(info)),
+                None => u.show_repl_def(d),
             };
             Some(Definition { text, show, point: None, lazy: false, printed: true })
         }
-        Kind::Def => text(u.show_def(d)),
+        Kind::Def => text(u.show_repl_def(d)),
         Kind::Package | Kind::TypeParam => None,
     }
 }

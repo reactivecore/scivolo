@@ -1,0 +1,19 @@
+Type argument NotEnum does not conform to upper bound scala.reflect.Enum
+Found:    (1 : Int)|Required: scala.collection.mutable.ListBuffer[Int]
+Found:    scala.util.Try[Int]|Required: Int
+Found:    scala.util.Success[Int]|Required: Int
+value foo is not a member of scala.util.Try[Int]
+object creation impossible, since def m: scala.collection.mutable.Buffer[java.util.List[java.lang.reflect.Method]] in trait HasM is not defined
+Found:    scala.collection.immutable.ListMap.type|Required: Int
+Found:    Int|Required: Iterator[Int]
+Found:    Int|Required: java.lang.reflect.Method
+Found:    Int|Required: Seq[Int]
+Found:    Int|Required: scala.collection.Seq[Int]
+Found:    Int|Required: Either[Int, Int]
+Found:    Int|Required: Either[Int, Int]
+Found:    String|Required: BigDecimal
+Found:    String|Required: Ordering[Int]
+Found:    (1 : Int)|Required: scala.util.Try[Int]
+No given instance of type scala.util.Try[Int] was found for parameter x of method summon in object Predef
+Found:    Int => Int|Required: scala.util.Try[Int] => Int
+Found:    (1 : Int)|Required: scala.util.Try[Int]

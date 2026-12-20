@@ -11,6 +11,7 @@ use super::macro_definitions::is_definition;
 use super::macros::{AnnotationCall, Expanded, MacroError};
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
+use crate::typer::RefusalKind;
 use names::nme;
 use rustc_hash::FxHashMap;
 use syntax::ast::Span;
@@ -121,6 +122,9 @@ impl Inlining<'_> {
             Ok(mut expanded) => {
                 self.report(std::mem::take(&mut expanded.warnings));
                 return Ok(Some(expanded));
+            }
+            Err(MacroError::Unsupported(r)) if r.kind == RefusalKind::Suspended => {
+                return Err((span, super::SUSPENDED).into());
             }
             Err(MacroError::Unsupported(_) | MacroError::Search(..)) => {
                 return Err((span, "a macro annotation the frontend refuses").into());

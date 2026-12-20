@@ -8,9 +8,9 @@ use nir::GlobalId;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 /// The instance of a module and its name.
-struct Instance {
-    module: GlobalId,
-    addr: usize,
+pub struct Instance {
+    pub module: GlobalId,
+    pub addr: usize,
 }
 
 impl Vm {
@@ -28,7 +28,15 @@ impl Vm {
     ///   system properties, which would keep its class. The classes have started again then.
     pub fn reload_class_path(&mut self) -> Result<(), String> {
         let classes = self.class_path_classes();
-        for &class in &classes {
+        self.check_restartable(&classes)?;
+        let modules = self.forget_class_path();
+        self.check_no_objects(&classes, &modules)
+    }
+
+    /// Refuses linked `classes` that cannot start again: one with a static initializer, or from a
+    /// snapshot.
+    pub fn check_restartable(&mut self, classes: &[GlobalId]) -> Result<(), String> {
+        for &class in classes {
             let name = self.world.pool.top_name(class).to_owned();
             let clinit = self.world.member(class, CLINIT);
             if self.world.defn(clinit).is_ok() {
@@ -38,13 +46,11 @@ impl Vm {
                 return Err(format!("{name} was read from a snapshot"));
             }
         }
-
-        let modules = self.forget_class_path();
-        self.check_no_objects(&classes, &modules)
+        Ok(())
     }
 
     /// Lists the linked classes neither of the library nor of the VM, sorted by name.
-    fn class_path_classes(&self) -> Vec<GlobalId> {
+    pub fn class_path_classes(&self) -> Vec<GlobalId> {
         let world = &self.world;
         let mut linked: Vec<_> =
             self.classes.by_name.keys().copied().filter(|&c| !world.of_library(c)).collect();
@@ -71,7 +77,7 @@ impl Vm {
     /// Checks by a collection that no object of `classes`, of which the forgotten `modules` are
     /// left out, is reachable. If one is, the objects only `modules` reach are freed by clearing
     /// these; refused then if a thread or a live object may still use a cleared module.
-    fn check_no_objects(&mut self, classes: &[GlobalId], modules: &[Instance]) -> Result<(), String> {
+    pub fn check_no_objects(&mut self, classes: &[GlobalId], modules: &[Instance]) -> Result<(), String> {
         let ids: Vec<_> = classes.iter().map(|c| self.classes.by_name[c] as usize).collect();
         if !ids.iter().any(|&id| self.classes.all[id].instantiated) {
             return Ok(());

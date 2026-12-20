@@ -191,6 +191,9 @@ jvm/liftedanonouter	same
 jvm/liftedcaptures	same		
 jvm/liftedeta	same		
 jvm/linkage	scalac failed		several programs
+jvm/listednames	same		
+jvm/listednested	differ	listednested$package$.class	dotty's message also shows the search that failed (#1203)
+jvm/listedpipes	same		
 jvm/localaliasblocks	same		
 jvm/localclassbounds	same		
 jvm/localclassnames	same		

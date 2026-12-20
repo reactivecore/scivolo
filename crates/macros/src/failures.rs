@@ -2,6 +2,7 @@
 
 use super::VmMacros;
 use crate::reflect::COMPLETING;
+use tasty::Universe;
 use typer::inlining::{MacroError, MacroRefusal, Reports};
 use vm::{Thrown, VmError};
 
@@ -27,6 +28,17 @@ impl VmMacros<'_> {
         };
         recorded.or(missing)
     }
+}
+
+/// Determines whether `thrown` is the error for a missing class that the sources of the run define,
+/// which suspends the calling file (dotty's `Interpreter.MissingClassValidInCurrentRun`).
+pub fn misses_class_of_run(thrown: &Thrown, u: &mut Universe) -> bool {
+    if thrown.classes.first().is_none_or(|c| c != NO_CLASS) || u.compiles_scala_library() {
+        return false;
+    }
+    let Some((_, name)) = thrown.header.split_once(": ") else { return false };
+    u.class_of_binary_name(name)
+        .is_some_and(|c| u.symbol(c).tree.is_none() && !u.is_java_defined(c) && !u.is_pickled(c))
 }
 
 /// Builds the error dotty reports for exception `thrown`, after the macro's `warnings`; a refusal

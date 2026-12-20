@@ -1147,39 +1147,23 @@ fn type_checks_with_a_suggested_import() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// Objects with an implicit beside a mismatch `f(1)(w)` of `W[Int]` for `OW[Int]`, and whether
-/// dotty's message suggests importing it, so that ours is not listed: an alias of a refined type
-/// (Play JSON's `JsonConfiguration.Aux`), a function type, an alias of a `Conversion` type, a
-/// class whose `apply` takes a `W[Int]` (also with a default parameter after it or repeated), a
-/// refinement of `apply`, a method with a default parameter or a repeated one, a method without
-/// parameters giving a class with such an `apply`, an opaque type (#963), also bounded by a
-/// function type, a `Conversion` from `String` and one to an opaque type of `Any` (dotty's
-/// `given_Conversion_String_SettingAlias` and `Formatting.ShownDef.Shown`, on Play JSON's test
-/// class path).
-const VIEW_ALIASES: &[(&str, bool)] = &[
-    (
-        "class Dp { def apply(w: W[Int], n: Int = 0): OW[Int] = null }\nobject Dv { implicit val dp: Dp = null }",
-        true,
-    ),
-    ("class Vr { def apply(ws: W[Int]*): OW[Int] = null }\nobject Rv { implicit val vr: Vr = null }", true),
-    ("object Rs { implicit val st: AnyRef { def apply(w: W[Int]): OW[Int] } = null }", true),
-    ("object Mv { implicit def c(w: W[Int], n: Int = 0): OW[Int] = null }", true),
-    ("object Mr { implicit def c(ws: W[Int]*): OW[Int] = null }", true),
-    ("class Ap { def apply(w: W[Int]): OW[Int] = null }\nobject Pv { implicit def ds: Ap = null }", false),
-    ("object Sv { given Conversion[String, OW[Int]] = null }", false),
-    (
-        "object ShownDef { opaque type Shown = Any; object Shown { given [A]: Conversion[A, Shown] = null } }",
-        false,
-    ),
-    (
-        "trait Cfg { type Opts }\nobject Cfg { type Aux[O] = Cfg { type Opts = O }; implicit def default[O]: Cfg.Aux[O] = null }",
-        false,
-    ),
-    ("opaque type Cap = Int\nobject Cap { given default: Cap = 16 }", false),
-    ("opaque type Fun <: W[Int] => OW[Int] = W[Int] => OW[Int]\nobject Fun { given fun: Fun = null }", true),
-    ("object Fv { implicit val fa: W[Int] => OW[Int] = null }", true),
-    ("object Cv { type C = Conversion[W[Int], OW[Int]]; implicit val c: C = null }", true),
-    ("class Ap { def apply(w: W[Int]): OW[Int] = null }\nobject Av { implicit val ap: Ap = new Ap }", true),
+/// Objects with an implicit beside a mismatch `f(1)(w)` of `W[Int]` for `OW[Int]`, whose message is
+/// listed without the import that dotty adds for some of them (#963, #1173).
+const VIEW_ALIASES: &[&str] = &[
+    "class Dp { def apply(w: W[Int], n: Int = 0): OW[Int] = null }\nobject Dv { implicit val dp: Dp = null }",
+    "class Vr { def apply(ws: W[Int]*): OW[Int] = null }\nobject Rv { implicit val vr: Vr = null }",
+    "object Rs { implicit val st: AnyRef { def apply(w: W[Int]): OW[Int] } = null }",
+    "object Mv { implicit def c(w: W[Int], n: Int = 0): OW[Int] = null }",
+    "object Mr { implicit def c(ws: W[Int]*): OW[Int] = null }",
+    "class Ap { def apply(w: W[Int]): OW[Int] = null }\nobject Pv { implicit def ds: Ap = null }",
+    "object Sv { given Conversion[String, OW[Int]] = null }",
+    "object ShownDef { opaque type Shown = Any; object Shown { given [A]: Conversion[A, Shown] = null } }",
+    "trait Cfg { type Opts }\nobject Cfg { type Aux[O] = Cfg { type Opts = O }; implicit def default[O]: Cfg.Aux[O] = null }",
+    "opaque type Cap = Int\nobject Cap { given default: Cap = 16 }",
+    "opaque type Fun <: W[Int] => OW[Int] = W[Int] => OW[Int]\nobject Fun { given fun: Fun = null }",
+    "object Fv { implicit val fa: W[Int] => OW[Int] = null }",
+    "object Cv { type C = Conversion[W[Int], OW[Int]]; implicit val c: C = null }",
+    "class Ap { def apply(w: W[Int]): OW[Int] = null }\nobject Av { implicit val ap: Ap = new Ap }",
 ];
 
 #[test]
@@ -1191,7 +1175,7 @@ fn type_check_errors_beside_implicits_of_alias_types() {
         return;
     }
     let mut failures = Vec::new();
-    for &(objects, suggested) in VIEW_ALIASES {
+    for &objects in VIEW_ALIASES {
         let mut u = Universe::open(&jars).expect("the library");
         let text = format!(
             "package va\ntrait W[A]; trait OW[A] extends W[A]\n{objects}\n\
@@ -1199,8 +1183,7 @@ fn type_check_errors_beside_implicits_of_alias_types() {
              def g(w: W[Int]) = scala.compiletime.testing.typeCheckErrors(\"f(1)(w)\").map(_.message) }}\n"
         );
         let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
-        let listed = actual.contains("Found:    (w : va.W[Int])\\nRequired: va.OW[Int]\"");
-        if actual.contains(UNLISTED) != suggested || listed == suggested {
+        if !actual.contains("Found:    (w : va.W[Int])\\nRequired: va.OW[Int]\"") {
             failures.push(format!("{objects}: {actual}"));
         }
     }
@@ -1258,7 +1241,7 @@ fn type_check_errors_of_arguments_dotty_types_twice() {
 /// Units typed before the one of `typeCheckErrors`: a given, a conversion and an extension method
 /// in package `fo`, which dotty's suggestions search once anything completed `fo`, as a reference
 /// to `fo.Thing` does: it then suggests `import fo.FarI.given_Far_Int`, `import fo.FarC.c` and
-/// `import fo.FarX.twice`, else nothing.
+/// `import fo.FarX.twice`, else nothing. The message of the conversion is listed without it.
 const FAR: &[(&str, &str)] = &[
     ("fa.scala", "package fa\ntrait Far[A]\n"),
     (
@@ -1277,7 +1260,12 @@ fn type_check_errors_with_a_suggestion_in_another_package() {
         return;
     }
     let mut failures = Vec::new();
-    for code in ["p", "val b: Far[String] = \\\"s\\\"", "1.twice"] {
+    let cases = [
+        ("p", UNLISTED),
+        ("val b: Far[String] = \\\"s\\\"", "Required: fa.Far[String]"),
+        ("1.twice", UNLISTED),
+    ];
+    for (code, expected) in cases {
         let mut u = Universe::open(&jars).expect("the library");
         for &(name, unit) in FAR {
             dump(&mut u, &SourceFile::new(name, unit), &[], false, false);
@@ -1287,7 +1275,7 @@ fn type_check_errors_with_a_suggestion_in_another_package() {
              def b = scala.compiletime.testing.typeCheckErrors(\"{code}\").map(_.message) }}\n"
         );
         let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
-        if !actual.contains(UNLISTED) {
+        if !actual.contains(expected) {
             failures.push(format!("{code}: {actual}"));
         }
     }

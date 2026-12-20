@@ -1,6 +1,7 @@
 //! The macro VM of a compile whose later runs call macros an earlier run compiled.
 
 use crate::R;
+use jvmgen::macro_vm::EarlierTasty;
 use jvmgen::suspended::{LaterMacros, THIRD_RUN};
 use macros::{Macros, VmMacros};
 use std::path::{Path, PathBuf};
@@ -17,9 +18,13 @@ pub struct MacroVm<'a> {
 }
 
 impl LaterMacros for MacroVm<'_> {
+    /// Puts directory `dir` of an earlier run's classes first on the VM's class path: on the second
+    /// run in place of the older versions of them the VM has loaded from the class path, on a later
+    /// one with the classes of the class path started again. Refuses where the VM does.
     fn add_earlier(&mut self, dir: &Path) -> Result<(), String> {
         let vm = &mut *self.macros.vm;
         if !std::mem::replace(&mut self.later, true) {
+            EarlierTasty::default().add(dir, Some(&mut *vm))?;
             return vm.add_classpath_first(dir).map_err(|e| format!("{}: {e}", dir.display()));
         }
         vm.world.leave_library(&class_path_tops(self.jars)?);

@@ -206,6 +206,61 @@ fn executables_hold_files_that_need_suspended_ones() {
     assert_eq!(String::from_utf8_lossy(&run.stdout), "5\n");
 }
 
+/// A macro whose implementation makes an object of a class that the run compiles later suspends the
+/// file that calls it until then, as with dotty (#1140).
+#[test]
+fn macros_that_need_a_class_of_the_run_suspend_their_callers() {
+    let big = "import scala.util.FromDigits
+import scala.quoted.*
+case class Big(s: String)
+object Big:
+  given FromDigits[Big]:
+    override inline def fromDigits(digits: String): Big = ${ BigImpl('digits) }
+";
+    let implementation = "import scala.quoted.*
+object BigImpl:
+  def apply(digits: Expr[String])(using Quotes): Expr[Big] =
+    digits.value match
+      case Some(s) =>
+        val Big(t) = Big(s + \"!\")
+        '{ Big(${ Expr(t) }) }
+      case None => '{ Big($digits) }
+";
+    let code = "import scala.language.experimental.genericNumberLiterals
+object Use:
+  def main(args: Array[String]): Unit =
+    val x: Big = 1234
+    println(x)
+";
+    let files = [("Big.scala", big), ("BigImpl.scala", implementation), ("Use.scala", code)];
+    let dir = sources("missing-class", &files);
+    assert_success(&aot(&dir, &["-d", "out", "Big.scala", "BigImpl.scala", "Use.scala"]));
+    assert_eq!(output_of(&dir, &["out"], "Use"), "Big(1234!)\n");
+}
+
+/// The new version of a macro expands although a macro of the class path has run the old one, and
+/// that macro runs the new one too (#1151).
+#[test]
+fn a_recompiled_macro_replaces_the_version_a_macro_has_run() {
+    let mac = |n: i32| {
+        format!(
+            "import scala.quoted.*\nobject M {{ inline def v: Int = ${{ impl }}; \
+             def impl(using Quotes): Expr[Int] = Expr({n}); def helper: Int = {n} }}\n"
+        )
+    };
+    let calling = "import scala.quoted.*\nobject H { inline def v: Int = ${ impl }; \
+                   def impl(using Quotes): Expr[Int] = Expr(M.helper + 200) }\n";
+    let code = "object U { def main(args: Array[String]): Unit = println((H.v, M.v)) }\n";
+    let dir = sources("recompiled", &[("M.scala", &mac(2)), ("H.scala", calling), ("U.scala", code)]);
+    std::fs::create_dir_all(dir.join("out")).expect("an output directory");
+    let compile =
+        |files: &[&str]| assert_success(&aot(&dir, &[&["--cp", "out", "-d", "out"], files].concat()));
+    compile(&["M.scala", "H.scala", "U.scala"]);
+    std::fs::write(dir.join("M.scala"), mac(3)).expect("a source file");
+    compile(&["M.scala", "U.scala"]);
+    assert_eq!(output_of(&dir, &["out"], "U"), "(203,3)\n");
+}
+
 /// A macro called in the file that defines it is refused beside other files and alone, with `-d`
 /// and `-o`, as dotty rejects it ("Cannot call macro method impl defined in the same source
 /// file").

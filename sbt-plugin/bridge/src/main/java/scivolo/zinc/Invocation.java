@@ -19,8 +19,9 @@ import xsbti.VirtualFile;
  * `--scivolo-native`, which drops the options of Scala Native's compiler plugin that change only
  * source positions and refuses its others: Zinc's options, of which the plugin's own name the
  * distribution, and the class path (with the output directory, whose classes the sources not
- * recompiled left; without the entries the plugin names as the distribution's own) and source
- * root become arguments, the
+ * recompiled left; after the boot class path sbt before 1.10 passes the Scala library in, whose
+ * entries of the JVM's own are dropped; without the entries the plugin names as the distribution's
+ * own) and source root become arguments, the
  * SemanticDB ones are passed on with the source root, the rest compiler options; Java sources are
  * parsed for their declarations and left to Zinc's javac (the plugin refuses them in a Scala
  * Native project).
@@ -60,6 +61,9 @@ final class Invocation {
   /** The option naming a class path entry the distribution brings itself, set by the plugin. */
   static final String PROVIDED = "--scivolo-provided=";
 
+  /** dotty's names of the option giving the class path searched first. */
+  private static final List<String> BOOT_CLASSPATH = Arrays.asList("-bootclasspath", "--boot-class-path");
+
   /** The names of the encoding Scivolo reads sources in. */
   private static final List<String> UTF_8 = Arrays.asList("utf-8", "utf8");
 
@@ -90,6 +94,7 @@ final class Invocation {
     String threads = null;
     String processes = null;
     Path sourceRoot = Paths.get("").toAbsolutePath();
+    List<String> bootClasspath = new ArrayList<>();
     List<String> classpath = new ArrayList<>();
     List<String> compilerOptions = new ArrayList<>();
     List<String> quirks = new ArrayList<>();
@@ -116,6 +121,8 @@ final class Invocation {
         provided.add(absolute(o.substring(PROVIDED.length())));
       } else if ((o.equals("-classpath") || o.equals("-cp")) && i + 1 < options.length) {
         classpath.add(options[++i]);
+      } else if (BOOT_CLASSPATH.contains(o) && i + 1 < options.length) {
+        bootClasspath.add(options[++i]);
       } else if (o.equals("-sourceroot") && i + 1 < options.length) {
         sourceRoot = Paths.get(options[++i]).toAbsolutePath();
       } else if (o.equals("-d") && i + 1 < options.length) {
@@ -174,14 +181,14 @@ final class Invocation {
     command.add(report.toString());
     command.add("-d");
     command.add(out.toString());
-    for (String entries : classpath) {
-      for (String entry : entries.split(File.pathSeparator)) {
-        Path p = absolute(entry);
-        if (!entry.isEmpty() && Files.exists(p) && !provided.contains(p)) {
-          command.add("--cp");
-          command.add(p.toString());
-        }
-      }
+    List<Path> ofTheJvm = entries(System.getProperty("sun.boot.class.path", ""));
+    for (String path : bootClasspath) {
+      List<Path> boot = entries(path);
+      boot.removeAll(ofTheJvm);
+      addClasspath(command, boot, provided);
+    }
+    for (String path : classpath) {
+      addClasspath(command, entries(path), provided);
     }
     if (semanticdb) {
       compilerOptions.addAll(semanticdbOptions);
@@ -201,6 +208,27 @@ final class Invocation {
       command.add(path);
     }
     return new Invocation(command, sourceRoot, byPath);
+  }
+
+  /** Adds the `entries` that exist and are not `provided` to the class path of `command`. */
+  private static void addClasspath(List<String> command, List<Path> entries, List<Path> provided) {
+    for (Path p : entries) {
+      if (Files.exists(p) && !provided.contains(p)) {
+        command.add("--cp");
+        command.add(p.toString());
+      }
+    }
+  }
+
+  /** The entries of class path `path`. */
+  private static List<Path> entries(String path) {
+    List<Path> entries = new ArrayList<>();
+    for (String entry : path.split(File.pathSeparator)) {
+      if (!entry.isEmpty()) {
+        entries.add(absolute(entry));
+      }
+    }
+    return entries;
   }
 
   /** The normalized absolute path of `path`, relative to sbt's working directory. */
