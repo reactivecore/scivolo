@@ -49,7 +49,6 @@ pub enum TreePrinter {
 impl Host {
     /// Shows tree `t` as `printer` does.
     pub fn show_code(&mut self, t: TNodeId, printer: TreePrinter) -> Fallible<Printed> {
-        let spliced = self.spliced_types();
         let mut p = Code {
             h: self,
             out: Printed::default(),
@@ -58,7 +57,6 @@ impl Host {
             indent: 0,
             names: HashMap::new(),
             index: HashMap::new(),
-            spliced,
         };
         match printer {
             TreePrinter::Structure => p.structure(t)?,
@@ -78,8 +76,6 @@ struct Code<'h> {
     /// The names local symbols print as, unique within the tree.
     names: HashMap<SymbolId, String>,
     index: HashMap<String, u32>,
-    /// The spliced type symbols of the quotes with the types they stand for.
-    spliced: Vec<(SymbolId, TypeId)>,
 }
 
 impl Code<'_> {
@@ -188,14 +184,8 @@ impl Code<'_> {
         Ok(())
     }
 
-    /// Type `t` as `printType` shows it, the spliced types substituted.
+    /// Type `t` as `printType` shows it.
     fn ty(&mut self, t: TypeId) -> Shown {
-        let spliced = std::mem::take(&mut self.spliced);
-        let t = self.h.u.map_type(t, &mut |u, part| match u.sym_ref(part) {
-            Some((None, s)) => spliced.iter().find(|&&(x, _)| x == s).map(|&(_, t)| t),
-            _ => None,
-        });
-        self.spliced = spliced;
         let shown = self.h.u.show_source(t, self.full, self.ansi)?;
         self.push(&shown);
         Ok(())

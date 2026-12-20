@@ -1,30 +1,58 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/quoted/PickledQuotes.scala
-//! The types the spliced type symbols of a macro's quotes stand for (dotty's `spliceTypes`).
+//! The types spliced into a quote (dotty's `PickledQuotes.spliceTypes`).
 
-use super::macros::{Expanded, Quoted};
+use super::{Copies, Reflect};
+use crate::tpd::TreeTypeMap;
+use crate::typer::Refusal;
+use crate::unpickle::{Quote, QuoteHole};
 use rustc_hash::FxHashMap;
-use tasty::{SymbolId, TypeId, Universe};
+use tasty::TypeId;
 
-/// The type of each spliced type symbol of the quotes of `expanded`, the spliced type symbols
-/// in it replaced by theirs.
-pub fn spliced_types(u: &mut Universe, expanded: &Expanded) -> FxHashMap<SymbolId, TypeId> {
-    let all: FxHashMap<SymbolId, TypeId> = (expanded.exprs.iter())
-        .flat_map(|q| match q {
-            Quoted::Quote { spliced, .. } => spliced.as_slice(),
-            Quoted::Tree(_) => &[],
-        })
-        .copied()
-        .collect();
-    all.iter().map(|(&s, &t)| (s, spliced_type(u, &all, t, 0))).collect()
+/// The tree of a quote with its types spliced, its term holes, and what was copied for it.
+pub struct SplicedQuote {
+    pub root: crate::tpd::TNodeId,
+    pub holes: Vec<QuoteHole>,
+    pub copies: Copies,
 }
 
-fn spliced_type(u: &mut Universe, spliced: &FxHashMap<SymbolId, TypeId>, t: TypeId, depth: usize) -> TypeId {
-    if depth > spliced.len() {
-        return t;
+impl Reflect<'_> {
+    /// Replaces the spliced type definitions of `quote`, as `T` in `'{ id[T]($x) }`, by the types
+    /// they stand for, in its trees, the arguments of its holes and the types of the symbols it
+    /// defines (dotty's `PickledQuotes.spliceTypes`): the quote is copied with fresh symbols.
+    pub fn splice_types(&mut self, quote: Quote) -> Result<SplicedQuote, Refusal> {
+        let Quote { root, spliced, holes, .. } = quote;
+        if spliced.is_empty() {
+            return Ok(SplicedQuote { root, holes, copies: Copies::default() });
+        }
+        let by_node: FxHashMap<_, _> = holes.iter().enumerate().map(|(i, h)| (h.node, i)).collect();
+        let refs: FxHashMap<_, TypeId> = spliced.into_iter().collect();
+        let mut copied: Vec<Option<QuoteHole>> = holes.iter().map(|_| None).collect();
+
+        let (root, copies) = self.copying(|i| {
+            let mut failed = None;
+            let mut m = TreeTypeMap { refs, ..TreeTypeMap::default() };
+            let root = i.copy(&mut m, root, &mut |i, m, t| {
+                let &n = by_node.get(&t)?;
+                let mut inner = m.clone();
+                let mut copy = |t| i.copy(&mut inner, t, &mut |_, _, _| None);
+                let hole = copy(t).and_then(|node| {
+                    let args = holes[n].args.iter().map(|&a| copy(a)).collect::<Result<_, _>>()?;
+                    Ok(QuoteHole { node, index: holes[n].index, args })
+                });
+                match hole {
+                    Ok(hole) => Some(copied[n].insert(hole).node),
+                    Err(e) => {
+                        failed.get_or_insert(e);
+                        Some(t)
+                    }
+                }
+            })?;
+            failed.map_or(Ok(root), Err)
+        })?;
+
+        let holes = copied.into_iter().collect::<Option<_>>();
+        let holes = holes.ok_or(Refusal::internal("a quote hole outside the quote's tree"))?;
+        Ok(SplicedQuote { root, holes, copies })
     }
-    u.map_type(t, &mut |u, part| match u.sym_ref(part) {
-        Some((None, s)) => spliced.get(&s).map(|&r| spliced_type(u, spliced, r, depth + 1)),
-        _ => None,
-    })
 }

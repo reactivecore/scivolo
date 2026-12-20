@@ -27,10 +27,9 @@ struct Hole {
     filled: Option<u32>,
 }
 
-/// A quote unpickled for the macro: its tree, spliced types and term holes.
+/// A quote unpickled for the macro: its tree and term holes.
 struct Unpickled {
     root: TNodeId,
-    spliced: Vec<(SymbolId, TypeId)>,
     holes: Vec<Hole>,
     /// Whether the macro looked at it: `root` has no holes then (`Host::seen_tree`), but the
     /// annotations of its definitions may.
@@ -174,19 +173,10 @@ impl Host {
     pub fn pattern(&self, n: u32) -> Option<QuotePattern> {
         match self.exprs.get(n as usize) {
             _ if n & PATTERN != 0 => self.patterns.get((n & !PATTERN) as usize).cloned(),
-            Some(Expr::Tree(t)) => Some(QuotePattern::of(*t, &[])),
-            Some(Expr::Quote(q)) if q.holes.is_empty() => Some(QuotePattern::of(q.root, &q.spliced)),
+            Some(Expr::Tree(t)) => Some(QuotePattern::of(*t)),
+            Some(Expr::Quote(q)) if q.holes.is_empty() => Some(QuotePattern::of(q.root)),
             _ => None,
         }
-    }
-
-    /// The spliced type symbols of the quotes with the types they stand for.
-    pub fn spliced_types(&self) -> Vec<(SymbolId, TypeId)> {
-        let quotes = self.exprs.iter().filter_map(|e| match e {
-            Expr::Quote(q) => Some(&q.spliced),
-            Expr::Tree(_) => None,
-        });
-        quotes.flatten().copied().collect()
     }
 
     /// The expressions the macro made or was given, each quote's holes filled; a refusal if
@@ -198,7 +188,7 @@ impl Host {
                 let holes: Option<Vec<_>> =
                     q.holes.iter().map(|h| Some((h.placeholder, h.filled?))).collect();
                 let holes = holes.ok_or(Refusal::gap("a quote whose hole the macro left open"))?;
-                Ok(Quoted::Quote { root: q.root, spliced: q.spliced.clone(), holes })
+                Ok(Quoted::Quote { root: q.root, holes })
             }
         };
         self.exprs.iter().map(quoted).collect()

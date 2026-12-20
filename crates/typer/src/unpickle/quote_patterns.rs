@@ -21,9 +21,9 @@ pub struct QuotePattern {
 }
 
 impl QuotePattern {
-    /// The pattern of quote `root` without type bindings, of spliced types `spliced`.
-    pub fn of(root: TNodeId, spliced: &[(SymbolId, TypeId)]) -> QuotePattern {
-        QuotePattern { body: PatternBody::Term(root), bindings: Vec::new(), spliced: spliced.to_vec() }
+    /// The pattern of quote `root` without type bindings.
+    pub fn of(root: TNodeId) -> QuotePattern {
+        QuotePattern { body: PatternBody::Term(root), bindings: Vec::new(), spliced: Vec::new() }
     }
 }
 

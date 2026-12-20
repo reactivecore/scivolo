@@ -96,3 +96,8 @@ fn macros_select_members_hidden_by_private_parameters() {
 fn classes_of_the_empty_package_have_it_as_prefix_and_owner() {
     prints_the_check("ownerprefixes");
 }
+
+#[test]
+fn macros_see_the_types_spliced_into_quotes() {
+    prints_the_check("splicedquotetypes");
+}

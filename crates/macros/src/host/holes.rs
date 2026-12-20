@@ -57,7 +57,7 @@ impl Host {
     pub fn add_copy(&mut self, original: u32, tree: TNodeId) -> u32 {
         match self.exprs.get(original as usize) {
             Some(Expr::Quote(_)) => {
-                let quote = Unpickled { root: tree, spliced: Vec::new(), holes: Vec::new(), seen: true };
+                let quote = Unpickled { root: tree, holes: Vec::new(), seen: true };
                 self.exprs.push(Expr::Quote(quote));
                 self.exprs.len() as u32 - 1
             }

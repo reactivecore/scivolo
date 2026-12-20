@@ -1013,6 +1013,11 @@ pub const PROGRAMS: &[Program] = &[
         "quote patterns that define their type variables, also higher-kinded ones",
     ),
     program(
+        "splicedquotetypes",
+        "splicedquotetypes",
+        "macros see the types spliced into a quote, not their definitions (#1233)",
+    ),
+    program(
         "wildcardtrees",
         "wildcardtrees",
         "macros that copy and traverse matches with wildcard patterns and wildcard types",

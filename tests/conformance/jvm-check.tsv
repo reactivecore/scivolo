@@ -310,6 +310,7 @@ jvm/singletonarrays	same
 jvm/singletonbounds	same		
 jvm/singletongivens	same		
 jvm/singletonunionimplicit	same		
+jvm/splicedquotetypes	differ	Macros$.class	sharing of types in the pickled quotes of a bound type (cosmetic)
 jvm/stablepatterns	differ	stablepatterns$package$.class	line numbers of an inline parameter as a stable identifier pattern (cosmetic, #911)
 jvm/staticassign	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/staticforwarders	same		
