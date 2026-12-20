@@ -9,15 +9,24 @@ use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::flags::CASE;
 use syntax::ast::{NodeId, TName, Tree};
 
+/// A quote pattern's body after the type variables it starts with.
+pub struct AfterTypeVariables {
+    /// A bind of each type variable.
+    pub binds: Vec<TNodeId>,
+    /// The body after their definitions.
+    pub body: NodeId,
+    /// The context of `body`, which sees them.
+    pub ctx: Ctx,
+}
+
 impl Typer<'_> {
     /// Types the type variables that quote pattern body `body` defines at its start, in context
     /// `ctx` of the quote, and enters them in the pattern's scope (dotty's
-    /// `desugar.quotedPatternTypeVariables` and `typedQuotePattern`): a bind of each, the body
-    /// after them and its context. Reports aliases, as `type t = Int`, and context bounds.
-    pub fn typed_quote_type_definitions(&mut self, body: NodeId, ctx: Ctx) -> (Vec<TNodeId>, NodeId, Ctx) {
+    /// `desugar.quotedPatternTypeVariables` and `typedQuotePattern`). Reports aliases, as `type t = Int`, and context bounds.
+    pub fn typed_quote_type_definitions(&mut self, body: NodeId, ctx: Ctx) -> AfterTypeVariables {
         let (defs, body) = self.split_type_definitions(body);
         if defs.is_empty() {
-            return (Vec::new(), body, ctx);
+            return AfterTypeVariables { binds: Vec::new(), body, ctx };
         }
 
         let level = self.levels.push(Some(ctx.level), Level::Scope(Vec::new()));
@@ -25,7 +34,7 @@ impl Typer<'_> {
         self.index(&defs, ctx);
         let typed = self.typed_stats(&defs, ctx);
         let binds = typed.into_iter().filter_map(|def| self.defined_type_bind(def)).collect();
-        (binds, body, ctx)
+        AfterTypeVariables { binds, body, ctx }
     }
 
     /// Splits quote pattern body `body` into the type variable definitions it starts with, marked

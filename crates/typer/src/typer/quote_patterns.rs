@@ -4,6 +4,7 @@
 //! Quote patterns `case '{ ... }` and `case '[ ... ]` (dotty's `typedQuotePattern` and
 //! `desugar.quotedPattern`).
 
+use super::quote_type_definitions::AfterTypeVariables;
 use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
@@ -52,7 +53,8 @@ impl Typer<'_> {
         });
         let quoted = if is_type { Mode::QUOTED_TYPE_PATTERN } else { Mode::QUOTED_EXPR_PATTERN };
         let qctx = Ctx { mode: ctx.mode.without(Mode::PATTERN), staging: ctx.staging + 1, ..ctx };
-        let (mut bindings, body, qctx) = self.typed_quote_type_definitions(body, qctx);
+        let AfterTypeVariables { binds: mut bindings, body, ctx: qctx } =
+            self.typed_quote_type_definitions(body, qctx);
         let qctx = qctx.with_mode(qctx.mode.with(quoted));
         let body = if is_type { self.typed_type(body, qctx) } else { self.typed(body, Pt::Any, qctx) };
         self.quote_pattern = saved;

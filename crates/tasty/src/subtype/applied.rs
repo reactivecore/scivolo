@@ -20,6 +20,7 @@ impl Cmp<'_> {
                     let applied = self.u.intern_applied(t, args);
                     self.recur(a, applied)
                 }
+                None if self.vars.gadt_symbols() => self.below_gadt_constructor((a, b), v, args),
                 None => {
                     if self.var_constructor_above(a, tycon, args) {
                         return true;
@@ -75,9 +76,8 @@ impl Cmp<'_> {
                 Type::Var(v) => match self.vars.instance(v) {
                     Some(t) => tycon1 = t,
                     None => {
-                        let same = |s: &mut Self| s.can_constrain(v) && s.recur_fresh(tycon1, tycon2);
                         return args1.len() == args2.len()
-                            && (tycon1 == tycon2 || same(self))
+                            && (tycon1 == tycon2 || self.made_same_constructor(v, tycon1, tycon2))
                             && self.sub_args(&args1, args2, variances, &[]);
                     }
                 },
@@ -135,6 +135,7 @@ impl Cmp<'_> {
             Type::Var(v) => {
                 let upper = match self.vars.instance(v) {
                     Some(t) => self.u.intern_applied(t, args),
+                    None if self.vars.gadt_symbols() => return self.above_gadt_constructor(v, args, b),
                     None if self.var_constructor_below(tycon, args, b) => return true,
                     None => {
                         let (_, hi) = self.vars.bounds(v);
@@ -179,12 +180,6 @@ impl Cmp<'_> {
         let own = sym.map(|s| self.u.variances(s)).unwrap_or_default();
         let variances = self.u.with_refined_variances(tycon, own);
         if variances.len() == n { variances } else { vec![0; n] }
-    }
-
-    /// `tycon[args]` for alias `tycon` of `alias`: a type lambda's body, `alias[args]` for an
-    /// alias of a type constructor (dotty's `superTypeNormalized`, `applyIfParameterized`).
-    fn expanded(&mut self, tycon: TypeId, alias: TypeId, args: &[TypeId]) -> Option<TypeId> {
-        self.u.expand(tycon, args).or_else(|| (!args.is_empty()).then(|| self.apply(alias, args)))
     }
 
     /// `t` applied to `args`: a type lambda's body, `t` itself if it takes no arguments.
