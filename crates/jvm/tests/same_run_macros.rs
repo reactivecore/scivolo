@@ -190,6 +190,39 @@ fn macros_called_in_their_own_file_are_refused() {
     assert!(stderr.contains("a macro implementation defined in the same run"), "{stderr}");
 }
 
+/// A macro annotation of the run on a definition suspends its file, as with dotty (#1140).
+#[test]
+fn macro_annotations_of_the_run_suspend_the_files_that_have_them() {
+    let dir = root().join("tmp/jvm-test/samerunmacro-annotation");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a test directory");
+    let mac = "import scala.annotation.{experimental, MacroAnnotation}
+import scala.quoted.*
+@experimental class twice extends MacroAnnotation:
+  def transform(using Quotes)(d: quotes.reflect.Definition, c: Option[quotes.reflect.Definition]) =
+    import quotes.reflect.*
+    d match
+      case DefDef(name, params, tpt, Some(rhs)) =>
+        given Quotes = d.symbol.asQuotes
+        List(DefDef.copy(d)(name, params, tpt, Some('{ ${ rhs.asExprOf[Int] } * 2 }.asTerm)))
+      case _ => List(d)
+";
+    let code = "import scala.annotation.experimental
+@experimental object Use:
+  @twice def f: Int = 21
+  def main(args: Array[String]): Unit = println(f)
+";
+    let (mac_file, use_file) = (dir.join("Mac.scala"), dir.join("Use.scala"));
+    std::fs::write(&mac_file, mac).expect("Mac.scala");
+    std::fs::write(&use_file, code).expect("Use.scala");
+    let files = [use_file.to_str().expect("a path"), mac_file.to_str().expect("a path")];
+    let run = compile(&dir.join("out"), &files);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "42\n");
+    }
+}
+
 /// A macro applying `def foo(x: Int)` to a `String` through `quotes.reflect` is an E007 at its
 /// call, as dotty's retyping of the expansion reports it (`tests/neg/hidden-type-errors`).
 #[test]

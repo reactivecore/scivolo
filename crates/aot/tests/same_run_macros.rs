@@ -206,6 +206,38 @@ fn executables_hold_files_that_need_suspended_ones() {
     assert_eq!(String::from_utf8_lossy(&run.stdout), "5\n");
 }
 
+/// A macro whose implementation makes an object of a class that the run compiles later suspends the
+/// file that calls it until then, as with dotty (#1140).
+#[test]
+fn macros_that_need_a_class_of_the_run_suspend_their_callers() {
+    let big = "import scala.util.FromDigits
+import scala.quoted.*
+case class Big(s: String)
+object Big:
+  given FromDigits[Big]:
+    override inline def fromDigits(digits: String): Big = ${ BigImpl('digits) }
+";
+    let implementation = "import scala.quoted.*
+object BigImpl:
+  def apply(digits: Expr[String])(using Quotes): Expr[Big] =
+    digits.value match
+      case Some(s) =>
+        val Big(t) = Big(s + \"!\")
+        '{ Big(${ Expr(t) }) }
+      case None => '{ Big($digits) }
+";
+    let code = "import scala.language.experimental.genericNumberLiterals
+object Use:
+  def main(args: Array[String]): Unit =
+    val x: Big = 1234
+    println(x)
+";
+    let files = [("Big.scala", big), ("BigImpl.scala", implementation), ("Use.scala", code)];
+    let dir = sources("missing-class", &files);
+    assert_success(&aot(&dir, &["-d", "out", "Big.scala", "BigImpl.scala", "Use.scala"]));
+    assert_eq!(output_of(&dir, &["out"], "Use"), "Big(1234!)\n");
+}
+
 /// A macro called in the file that defines it is refused beside other files and alone, with `-d`
 /// and `-o`, as dotty rejects it ("Cannot call macro method impl defined in the same source
 /// file").
