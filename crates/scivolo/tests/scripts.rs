@@ -174,7 +174,16 @@ fn scripts_run_or_fail_with_their_errors() {
     let r = scivolo_with(&dir, &["-nowarn"], "warn.scala", &[]);
     assert_eq!((r.stdout.as_str(), r.stderr.as_str()), ("1\n", ""));
 
-    for option in ["-deprecation", "-feature", "-Werror", "-Xfatal-warnings"] {
+    let silent = [
+        "-deprecation",
+        "-feature",
+        "-Werror",
+        "-Xfatal-warnings",
+        "-Ydebug",
+        "-Xignore-scala2-macros",
+        "-language:adhocExtensions",
+    ];
+    for option in silent {
         let r = scivolo_with(&dir, &[option], "good.scala", &[]);
         assert_eq!((r.stdout.as_str(), r.stderr.as_str()), ("hi\n", ""), "{option}");
     }
@@ -190,8 +199,12 @@ fn scripts_run_or_fail_with_their_errors() {
     fails(&[], "fatal.scala", werror);
     fails(&["-Wconf:any:e"], "warn.scala", lower::UNSUPPORTED_FATAL_WARNINGS);
 
-    let r = scivolo_with(&dir, &["-Wfoo"], "good.scala", &[]);
-    assert_eq!(r.stdout, "hi\n", "{}", r.stderr);
+    for option in ["-Wfoo", "-Yfuture-lazy-vals"] {
+        let r = scivolo_with(&dir, &[option], "good.scala", &[]);
+        assert!(r.stderr.contains(&format!("bad option '{option}' was ignored")), "{}", r.stderr);
+        assert_eq!(r.stdout, "hi\n");
+        fails(&["-Werror", option], "good.scala", werror);
+    }
     fails(&["-Xprint:typer"], "good.scala", "the typer does not support option `-Xprint:typer`\n");
     std::fs::remove_dir_all(&dir).unwrap();
 }
