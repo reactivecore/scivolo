@@ -1178,4 +1178,14 @@ pub const PROGRAMS: &[Program] = &[
         "nothingconstructors",
         "a type constructor bounded by Nothing is inferred as itself (#1172)",
     ),
+    program(
+        "flippedlambdas",
+        "flippedlambdas",
+        "implicits ranked by types with type lambda arguments (#1197)",
+    ),
+    program(
+        "divergentviews",
+        "divergentviews",
+        "a conversion searched in its own implicit argument diverges though its type grows (#1196)",
+    ),
 ];
