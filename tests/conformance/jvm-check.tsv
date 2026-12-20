@@ -236,6 +236,7 @@ jvm/overriddenbounds	scalac failed		compiles against its lib
 jvm/ownerprojections	same		
 jvm/packagedefaults	same		
 jvm/packagedtypecheckerrors	same		
+jvm/packageimports	same		
 jvm/packageobjecttypes	scalac failed		compiles against its lib
 jvm/packageobjectviews	same		
 jvm/paramforwarders	same		

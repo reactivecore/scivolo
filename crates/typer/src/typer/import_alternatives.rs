@@ -8,8 +8,8 @@ use super::find_ref::{Hit, Name, Prec};
 use super::idents::Found;
 use crate::ctx::{Ctx, Level, LevelId, Mode};
 use crate::defn::ref_type;
-use tasty::SymbolId;
 use tasty::tags::PRIVATEqualified;
+use tasty::{SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// What import `i` supplies as `name` with its precedence: a named import if `allowed.0`,
@@ -129,27 +129,37 @@ impl Typer<'_> {
     }
 
     /// Whether `a` and `b` refer to the same symbols from equivalent prefixes (dotty's
-    /// `TypeComparer.isSameRef`).
+    /// `TypeComparer.isSameRef`); `this` of a package is the package.
     pub fn same_ref(&mut self, a: &Found, b: &Found) -> bool {
+        let prefix = |p: Option<TypeId>| p.map(|p| self.package_of_this(p));
+        let (a_prefix, b_prefix) = (prefix(a.prefix), prefix(b.prefix));
         if let ([s], [t]) = (&a.syms[..], &b.syms[..])
-            && (s != t || a.prefix != b.prefix && self.u.symbol(*s).kind == tasty::Kind::Type)
+            && (s != t || a_prefix != b_prefix && self.u.symbol(*s).kind == tasty::Kind::Type)
         {
             self.complete(*s);
             self.complete(*t);
-            let (p, q) = (ref_type(self.u, a.prefix, *s), ref_type(self.u, b.prefix, *t));
+            let (p, q) = (ref_type(self.u, a_prefix, *s), ref_type(self.u, b_prefix, *t));
             return self.u.is_subtype(p, q) && self.u.is_subtype(q, p);
         }
         if a.syms != b.syms {
             return false;
         }
         let methods = a.syms.iter().all(|&s| self.u.symbol(s).kind == tasty::Kind::Def);
-        match (a.prefix, b.prefix) {
+        match (a_prefix, b_prefix) {
             (Some(p), Some(q)) if methods && p != q => {
                 a.syms.iter().all(|&s| self.u.member_info(p, s) == self.u.member_info(q, s))
                     || self.u.is_subtype(p, q) && self.u.is_subtype(q, p)
             }
             (Some(p), Some(q)) => p == q || self.u.is_subtype(p, q) && self.u.is_subtype(q, p),
             (p, q) => p == q,
+        }
+    }
+
+    /// Gives package `p` for its `this`, any other prefix unchanged.
+    fn package_of_this(&self, t: TypeId) -> TypeId {
+        match *self.u.ty(t) {
+            Type::This(p) if matches!(self.u.ty(p), Type::Package(_)) => p,
+            _ => t,
         }
     }
 }

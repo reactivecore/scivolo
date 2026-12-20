@@ -1135,4 +1135,5 @@ pub const PROGRAMS: &[Program] = &[
     program("selfoverrides", "Test", "a call on `self` whose type overrides a library method"),
     program("staticclasses", "Test", "classes and closures in `@static` fields and methods"),
     program("staticdeflocals", "Test", "local methods in `@static` methods"),
+    program("packageimports", "zz.Test", "an imported class of the enclosing package"),
 ];
