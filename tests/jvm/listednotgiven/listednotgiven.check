@@ -1,0 +1,6 @@
+No given instance of type Scope was found for parameter x$2 of method scoped.
+I found:
+
+    Scope.s(/* missing */summon[scala.util.NotGiven[U]])
+
+But no implicit values were found that match type scala.util.NotGiven[U].

@@ -19,33 +19,15 @@ impl ImplicitClause {
     /// `parameter ord of method max in trait IterableOnceOps`, `a context parameter of method
     /// sorted` for a context bound, `parameter of (Int) ?=> Int` for a context function.
     pub fn place(&self, t: &mut Typer<'_>, param: &str) -> Option<String> {
-        self.place_of(t, Some(param))
-    }
-
-    /// `not_found_text` placed as `place` gives, which only the default text needs: an
-    /// `implicitNotFound` message is reported also for a parameter of a synthetic name, `x$1`.
-    pub fn missing_text(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<String> {
-        if let Some(place) = self.place(t, param) {
-            return self.not_found_text(t, param, formal, &place);
-        }
-        self.place_of(t, None)?;
-        self.not_found_text_shown(t, (param, ""), formal, |_| None)
-    }
-
-    fn place_of(&self, t: &mut Typer<'_>, param: Option<&str>) -> Option<String> {
         if !t.history.open.is_empty() {
             return None;
         }
         if self.is_function_apply(t) {
             return self.function_place(t);
         }
-        let shown_param = match param {
-            None => String::new(),
-            Some(p) if p.strip_prefix(EVIDENCE).is_some_and(|n| n.parse::<u32>().is_ok()) => {
-                "a context parameter".to_owned()
-            }
-            Some(p) if p.contains('$') => return None,
-            Some(p) => format!("parameter {p}"),
+        let shown_param = match param.strip_prefix(EVIDENCE).is_some_and(|n| n.parse::<u32>().is_ok()) {
+            true => "a context parameter".to_owned(),
+            false => format!("parameter {param}"),
         };
         let m = t.tpd.sym(t.tpd.meth_part(self.tree))?;
         let sym = t.u.symbol(m);
@@ -59,6 +41,12 @@ impl ImplicitClause {
         }
         let location = t.location(owner)?;
         Some(format!("{shown_param} of method {name}{location}"))
+    }
+
+    /// Determines `not_found_text` placed as `place` gives.
+    pub fn missing_text(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<String> {
+        let place = self.place(t, param)?;
+        self.not_found_text(t, param, formal, &place)
     }
 
     /// Whether the method is the `apply` of a function or context function class.

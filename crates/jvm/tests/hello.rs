@@ -61,6 +61,13 @@ fn type_check_errors_list_givens_missing_in_nested_searches() {
     runs_on_the_jvm("listednested", "test");
 }
 
+/// `typeCheckErrors` lists a given missing or ambiguous for an anonymous `using` parameter, which
+/// dotty names `x$2` (#1203).
+#[test]
+fn type_check_errors_list_givens_missing_for_anonymous_parameters() {
+    runs_on_the_jvm("listedanonymous", "test");
+}
+
 /// `typeCheckErrors` lists the mismatch of functions whose parameter type has open type variables
 /// (#1173).
 #[test]
@@ -69,15 +76,11 @@ fn type_check_errors_list_mismatched_functions_of_open_types() {
 }
 
 /// `typeChecks` is false where the one given of a type needs a `NotGiven` of an implicit in
-/// scope; `typeCheckErrors`, whose message dotty words otherwise, is refused.
+/// scope; `typeCheckErrors` lists the search that failed, as dotty words it.
 #[test]
 fn type_checks_fail_on_a_given_whose_not_given_argument_is_given() {
     runs_on_the_jvm("typechecksnotgiven", "typechecksnotgiven");
-    let code = "import scala.compiletime.testing.typeCheckErrors\nimport scala.util.NotGiven\n\
-                trait U\ntrait Scope\nobject Scope:\n  given s(using NotGiven[U]): Scope = new Scope {}\n\
-                def scoped(f: => Unit)(using Scope): Unit = f\ndef sup(f: U ?=> Unit): Unit = f(using new U {})\n\
-                object Errs:\n  def e = typeCheckErrors(\"sup { scoped { } }\")\n";
-    refuses("typecheckerrorsnotgiven", code, "typeCheckErrors of code with errors it cannot list");
+    runs_on_the_jvm("listednotgiven", "test");
 }
 
 /// `typeChecks` is false where the givens of the implicit scope have type arguments of bounded
