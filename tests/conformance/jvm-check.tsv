@@ -17,6 +17,7 @@ jvm/annotatedequality	same
 jvm/annotatedextractorargs	same		
 jvm/annotatedmemberargs	same		
 jvm/annotatedsams	same		
+jvm/annotatedselectors	same		
 jvm/annotationconstants	same		
 jvm/annotationimpls	same		
 jvm/annotationtrees	differ	Inlined$.class	#954
@@ -102,6 +103,7 @@ jvm/forwardcompare	same
 jvm/frames	same		
 jvm/gadtalternatives	same		
 jvm/gadtmatchtypes	same		
+jvm/generatorfilters	same		
 jvm/genericlazies	differ	Genericlazies$.class	#954
 jvm/givenclassmembers	same		
 jvm/handlershapes	same		
@@ -139,6 +141,7 @@ jvm/inlinevarargaccessors	same
 jvm/innerdependentresults	differ	Test$.class	#1032
 jvm/innerextensions	same		
 jvm/inscopeextensionfallback	same		
+jvm/intersectiongivens	same		
 jvm/invariantintersection	same		
 jvm/javaannotations	same		
 jvm/javaenummirrors	same		
@@ -173,6 +176,7 @@ jvm/jdkroots	same
 jvm/jdkstatics	same		
 jvm/keptliteralviews	same		
 jvm/lambdaargviews	same		
+jvm/lambdaavoidance	same		
 jvm/lambdaclassnames	same		
 jvm/lambdaenclosingmethods	same		
 jvm/lambdaresultoverrides	same		
@@ -217,7 +221,9 @@ jvm/matchresults	same
 jvm/maxinlines	same		
 jvm/memberarrays	same		
 jvm/memberscope	same		
+jvm/missingargumenterrors	same		
 jvm/namedarrayspread	differ	Test$.class	upstream bug 25 (case 3)
+jvm/namedimportproxies	same		
 jvm/namedshapes	same		
 jvm/namedsplices	scalac failed		compiles against its lib
 jvm/namedthendefault	same		
@@ -287,6 +293,7 @@ jvm/refinedprimitives	differ	Test$.class	#954
 jvm/refinedselfbounds	same		
 jvm/refinedselves	same		
 jvm/refinedunrelated	differ	Test$.class	#954
+jvm/refinedviews	same		
 jvm/refinementprojections	same		
 jvm/refinementvariances	same		
 jvm/reflectivemacro	same		
@@ -420,6 +427,7 @@ jvm/wildcardmembers	same
 jvm/wildcardoverloads	same		
 jvm/wildcardvariances	same		
 jvm/withoutnativelib	same		
+jvm/wrappedcandidates	same		
 programs/Er26erased	same		
 programs/Jl30calls	same		
 programs/Lh24givens	same		
