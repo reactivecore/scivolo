@@ -3,8 +3,8 @@
 //! The member a signed name selects (dotty's `atSignature`).
 
 use super::{Refusal, Unpickler};
-use crate::signatures::info_params_sig;
-use tasty::tags::TERMREF;
+use crate::signatures::seen_params_sig;
+use tasty::tags::{PRIVATE, TERMREF};
 use tasty::{Kind, NodeId, SymbolId, Type, TypeId};
 
 impl Unpickler<'_> {
@@ -25,7 +25,7 @@ impl Unpickler<'_> {
             .filter(|&s| target.as_ref().is_none_or(|t| self.u.symbol(s).run_name() == t))
             .collect();
         let matching: Vec<SymbolId> = match sig {
-            Some(sig) => found.into_iter().filter(|&s| self.is_signed((prefix, s), id, &sig)).collect(),
+            Some(sig) => self.signed((prefix, found), (id, target.as_deref()), &sig),
             None if found.len() == 1 => found,
             None => found.into_iter().filter(|&s| !self.is_method_with_params(s)).collect(),
         };
@@ -37,22 +37,54 @@ impl Unpickler<'_> {
         }
     }
 
-    /// Checks whether method `s` of `prefix` has the parameter signature `sig` of the name at `id`.
-    fn is_signed(&mut self, (prefix, s): (TypeId, SymbolId), id: NodeId, sig: &[String]) -> bool {
-        self.u.symbol(s).kind == Kind::Def
-            && (self.pickled_params_sig(s) == sig
-                || self.tag(id) == TERMREF && self.seen_params_sig(prefix, s) == sig)
+    /// Finds the methods among `found`, members of `prefix` of target name `target`, with the
+    /// parameter signature `sig` of the name at `id`: of a `TERMREF`, which dotty signs as seen from
+    /// its prefix, one so seen, if none is, so inherited, as `f(o: Object)` beside an `f(x: A)` of a
+    /// subclass where `A` is `String`; else those so declared.
+    fn signed(
+        &mut self,
+        (prefix, found): (TypeId, Vec<SymbolId>),
+        (id, target): (NodeId, Option<&str>),
+        sig: &[String],
+    ) -> Vec<SymbolId> {
+        if self.tag(id) == TERMREF {
+            let seen = self.seen_signed(prefix, found.clone(), sig);
+            if !seen.is_empty() {
+                return seen;
+            }
+            let name = self.name(id);
+            for class in self.u.base_classes(prefix) {
+                let declared = self.u.decls_named(class, &name).into_iter().filter(|&s| {
+                    let s = self.u.symbol(s);
+                    !s.flags.has(PRIVATE) && target.is_none_or(|t| s.run_name() == t)
+                });
+                let declared = declared.collect();
+                let inherited = self.seen_signed(prefix, declared, sig);
+                if !inherited.is_empty() {
+                    return inherited;
+                }
+            }
+        }
+        let declared =
+            |&s: &SymbolId| self.u.symbol(s).kind == Kind::Def && self.pickled_params_sig(s) == sig;
+        found.into_iter().filter(declared).collect()
     }
 
-    /// Determines the parameter part of the signature of method `s` as a member of `prefix`, as
-    /// dotty signs the reference `prefix.s`: `ClassTag` for the `Ev[A]` of a factory's method
+    /// Retains the methods of `methods` whose parameters as members of `prefix` have signature `sig`,
+    /// as dotty signs the reference `prefix.s`: `ClassTag` for the `Ev[A]` of a factory's method
     /// where `Ev` is `ClassTag`.
-    fn seen_params_sig(&mut self, prefix: TypeId, s: SymbolId) -> Vec<String> {
-        let info = match self.u.package_of(prefix) {
-            Some(_) => self.u.info(s),
-            None => self.u.member_info(prefix, s),
-        };
-        info_params_sig(self.u, info)
+    fn seen_signed(&mut self, prefix: TypeId, mut methods: Vec<SymbolId>, sig: &[String]) -> Vec<SymbolId> {
+        methods.retain(|&s| {
+            if self.u.symbol(s).kind != Kind::Def {
+                return false;
+            }
+            let info = match self.u.package_of(prefix) {
+                Some(_) => self.u.info(s),
+                None => self.u.member_info(prefix, s),
+            };
+            seen_params_sig(self.u, s, info) == sig
+        });
+        methods
     }
 
     /// Whether `s` is a method with parameter lists, whose selections are signed (unlike dotty's

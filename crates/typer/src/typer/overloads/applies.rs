@@ -9,6 +9,7 @@ use super::applicability::{ArgMatch, applicable, rigid_param_types};
 use super::named::applicable_to_proto;
 use super::result_applies::params_approximated;
 use crate::typer::Typer;
+use tasty::tags::EXTENSION;
 use tasty::{SymbolId, TypeId};
 
 /// An `apply` member of the result of a parameterless alternative, as `apply` of `f` in
@@ -28,7 +29,8 @@ impl Resolution {
     /// `apply` members `applies`, as `def f(x: Int)` against `def f: Int => Int`: as specific as
     /// each of them, and by its owner, a module whose companion class derives from theirs, or
     /// with owners unrelated, as `info(name: String)` of a class beside an inherited
-    /// `info: Informer` whose `apply` takes more arguments (dotty's `compareOwner`, `compare`).
+    /// `info: Informer` whose `apply` takes more arguments (dotty's `compareOwner`, `compare`);
+    /// false for an extension method, which is never as good as a method that is none.
     pub fn wins_over_applies(
         self,
         t: &mut Typer,
@@ -37,6 +39,9 @@ impl Resolution {
         proto: usize,
     ) -> bool {
         let Some(owner) = t.u.symbol(m).owner else { return false };
+        if t.u.symbol(m).flags.has(EXTENSION) {
+            return false;
+        }
         let class = match t.u.is_module_class(owner) {
             true => t.u.companion_class(owner),
             false => None,

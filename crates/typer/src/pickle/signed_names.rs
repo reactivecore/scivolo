@@ -6,7 +6,7 @@
 use super::names::{local_name, package_name};
 use super::{Refusal, TreePickler};
 use crate::signatures::{
-    constructor_results_in_class, info_params_sig, info_result_sig, params_sig, result_sig,
+    constructor_results_in_class, info_params_sig, info_result_sig, params_sig, result_sig, seen_params_sig,
 };
 use crate::tpd::print::symbols::full_name;
 use syntax::names::Names;
@@ -153,6 +153,19 @@ impl TreePickler<'_> {
             return Ok(());
         };
         let params = params_sig(self.u, s);
+        self.name_with_sig(s, &params, &result)
+    }
+
+    /// The name of `s` signed as dotty signs the reference `prefix.s`, its parameters and result as
+    /// seen from `prefix`: `String` for the `A` of `trait G[A] { def f(x: A): A }` where `prefix`
+    /// is a `G[String]`.
+    pub fn name_signed_from(&mut self, prefix: TypeId, s: SymbolId) -> Result<(), Refusal> {
+        if result_sig(self.u, s).is_none() || self.u.package_of(prefix).is_some() {
+            return self.signed_name(s, true);
+        }
+        let info = self.u.member_info(prefix, s);
+        let Some(result) = info_result_sig(self.u, info, Some(s)) else { return self.signed_name(s, true) };
+        let params = seen_params_sig(self.u, s, info);
         self.name_with_sig(s, &params, &result)
     }
 

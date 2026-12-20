@@ -1522,6 +1522,21 @@ fn macro_bodies_tell_overloads_apart_by_their_target_names() {
     }
 }
 
+/// A macro body calls the inherited overload where one of a subclass has the same erased
+/// parameters as declared, but others as seen from the object (#1103).
+#[test]
+fn macro_bodies_tell_inherited_overloads_apart_as_seen_from_their_prefix() {
+    let lib = "import scala.quoted.*\ntrait Base { def f(o: Object): Int = 7 }\n\
+               trait Generic[A] extends Base { def f(x: A): String = s\"generic $x\" }\n\
+               object Strings extends Generic[String]\nobject M:\n  \
+               inline def called: String = ${ impl }\n  def impl(using Quotes): Expr[String] =\n    \
+               import Strings.f\n    Expr(s\"${f(List(1))} ${f(x = \"a\")}\")\n";
+    let use_ = "object U:\n  def main(args: Array[String]): Unit = println(M.called)\n";
+    if let Some(out) = macro_output("inheritedoverloads", lib, use_) {
+        assert_eq!(out, "7 generic a\n");
+    }
+}
+
 /// A macro body runs that selects a member only a refinement declares, cast to the member's
 /// singleton type on the refined type, as izumi-reflect's `ReflectionUtil._ctx` (#1103).
 #[test]
@@ -2869,4 +2884,14 @@ fn java_output_version_sets_the_release_of_javac() {
 #[test]
 fn using_arguments_reach_an_implicit_constructor_clause() {
     runs_on_the_jvm("implicitctorusing", "implicitctorusing");
+}
+
+/// An extension method is never as good as the `apply` of another alternative's result, so dotty
+/// reports this call as ambiguous (#1103).
+#[test]
+fn an_extension_method_does_not_win_over_the_apply_of_a_result() {
+    let code = "object O:\n  extension (x: String) def f: String = \"extension\"\n  \
+                def f: Any => String = _ => \"function\"\n\
+                object X:\n  def main(args: Array[String]): Unit = println(O.f(\"a\"))\n";
+    refuses("extensionapply", code, "overloaded method whose result has an apply method");
 }

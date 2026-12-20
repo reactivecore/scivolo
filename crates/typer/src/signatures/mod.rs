@@ -16,13 +16,19 @@ use tasty::{Binder, Erased, SourceLanguage, SymbolId, Type, TypeId, Universe};
 /// removes them.
 pub fn params_sig(u: &mut Universe, s: SymbolId) -> Vec<String> {
     let info = u.info(s);
-    let previous = java_erasure(u, s);
-    let mut parts = info_params_sig(u, info);
-    u.set_erasure_language(previous);
+    let mut parts = seen_params_sig(u, s, info);
     let owner = u.symbol(s).owner;
     if u.is_constructor(s) && owner.is_some_and(|c| full_name(u, c) == crate::defn::JAVA_ENUM) {
         parts.truncate(u.poly(info).map_or(0, |_| 1));
     }
+    parts
+}
+
+/// The parameter part of the signature of method `s` where its type is `info`, as seen from a prefix.
+pub fn seen_params_sig(u: &mut Universe, s: SymbolId, info: TypeId) -> Vec<String> {
+    let previous = java_erasure(u, s);
+    let parts = info_params_sig(u, info);
+    u.set_erasure_language(previous);
     parts
 }
 
