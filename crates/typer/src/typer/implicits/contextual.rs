@@ -41,9 +41,9 @@ type Eligible<'e, 'a> = dyn FnMut(&mut Typer<'a>, Candidate) -> bool + 'e;
 
 impl<'a> Typer<'a> {
     /// The implicits visible in `ctx` that do not come too late (below Scala 3.4 those too),
-    /// grouped by nesting level, innermost first; an inner one hides outer ones of its name if `eligible` accepts it, at
-    /// the same level only if it binds as strongly. `Err` if seeing them needs a symbol whose
-    /// completion is in progress (dotty's cyclic reference).
+    /// grouped by nesting level, innermost first; an inner one hides outer ones of its name if
+    /// `eligible` accepts it, at the same level only if it binds as strongly. `Err` if seeing them
+    /// needs a symbol whose completion is in progress (dotty's cyclic reference).
     pub fn contextual_implicits(
         &mut self,
         ctx: Ctx,
