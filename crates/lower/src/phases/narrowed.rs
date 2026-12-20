@@ -7,13 +7,12 @@
 use super::class_calls::captured_value;
 use super::dependencies::is_local;
 use super::lambda_lift::Function;
-use super::local_free::{enclosing_class, is_method, original_owner, top_level, within};
-use super::local_lift::TraitMethod;
+use super::local_free::{enclosing_class, original_owner, top_level, within};
 use super::nested_reads::through_outer;
 use super::walk::subtrees;
 use crate::{Lower, Result, unsupported};
 use rustc_hash::FxHashMap;
-use tasty::{Kind, SymbolId};
+use tasty::SymbolId;
 
 /// The class function `f` of `class` becomes a method of: the class it is narrowed into, `class`
 /// if it needs `this` or on Scala.js, else its top-level class, of the object a function of an
@@ -41,20 +40,24 @@ pub fn narrow(l: &Lower, class: SymbolId, functions: &mut [Function]) {
     for f in functions {
         let values =
             subtrees(l.tpd, f.def).into_iter().filter_map(|t| l.tpd.sym(t).and_then(|s| proxies.get(&s)));
-        let into = values.map(|&v| outermost(l, &traits, v)).min().map(|i| traits[i]);
+        let into = values.filter_map(|&v| outermost(l, &traits, f.ctor, v)).min().map(|i| traits[i]);
         f.into = l.lifted.narrowed.get(&f.sym).copied().or(into);
     }
 }
 
-/// The index of the outermost of `traits`, innermost first, that value `v` is defined outside of.
-fn outermost(l: &Lower, traits: &[SymbolId], v: SymbolId) -> usize {
-    traits.iter().rposition(|&t| !within(l, v, t)).unwrap_or(0)
+/// Determines the index of the outermost of `traits`, innermost first, that value `v` is defined
+/// outside of; not the innermost for a function in its constructor, if `ctor`, which dotty's
+/// `markFree` leaves past the trait.
+fn outermost(l: &Lower, traits: &[SymbolId], ctor: bool, v: SymbolId) -> Option<usize> {
+    let i = traits.iter().rposition(|&t| !within(l, v, t)).unwrap_or(0);
+    (i > 0 || !ctor).then_some(i)
 }
 
-/// Finds the parameter standing for local value `v` of the method of local trait `class`, or its
-/// constructor for an initializer, that function `i` of `functions` is in, and narrows that
-/// function and those around it into the outermost local trait between `v` and `class` (dotty's
-/// `markFree` of a value with a trait as the intermediate class); none outside such a method.
+/// Finds the parameter standing for local value `v` of the method of local trait `class` that
+/// function `i` of `functions` is in, of its constructor if in a field initializer or statement,
+/// and narrows that function and those around it into the outermost local trait between `v` and
+/// the method (dotty's `markFree` of a value with a trait as the intermediate class); none
+/// outside such a method.
 pub fn trait_param(
     l: &Lower,
     functions: &mut [Function],
@@ -64,28 +67,22 @@ pub fn trait_param(
 ) -> Option<SymbolId> {
     let owners = std::iter::successors(Some(functions[i].sym), |&s| l.u.symbol(s).owner);
     let member = owners.take_while(|&s| s != class).last()?;
-    let value = captured_value(l, v);
-    let in_method = l.u.symbol(member).kind == Kind::Def && is_method(l, Some(member));
-    let method = match in_method {
-        true => l.lifted.trait_methods.get(&member),
-        false => constructor_params(l, class),
+    let method = if functions[i].ctor {
+        l.u.symbol(class).decls.iter().copied().find(|&d| l.u.is_constructor(d))?
+    } else {
+        member
     };
-    let param = method?.params.iter().find(|p| p.value == value)?.param;
+    let value = captured_value(l, v);
+    let param = l.lifted.trait_methods.get(&method)?.params.iter().find(|p| p.value == value)?.param;
 
     let traits = enclosing_traits(l, class);
-    let into = traits[outermost(l, &traits, value)];
-    let mut around = Some(i);
-    while let Some(j) = around {
+    let into = outermost(l, &traits, functions[i].ctor, value).map(|i| traits[i]);
+    let mut around = Some(i).zip(into);
+    while let Some((j, into)) = around {
         _ = narrow_logic_owner(l, &mut functions[j], into);
-        around = functions[j].parent;
+        around = functions[j].parent.zip(Some(into));
     }
     Some(param)
-}
-
-/// The parameters standing for local values of the constructor of local trait `class`, if any.
-fn constructor_params<'a>(l: &'a Lower, class: SymbolId) -> Option<&'a TraitMethod> {
-    let constructor = |m: SymbolId| l.u.is_constructor(m) && l.u.symbol(m).owner == Some(class);
-    l.lifted.trait_methods.iter().find(|&(&m, _)| constructor(m)).map(|(_, params)| params)
 }
 
 /// Narrows function `f` of `class` reading `C.this` of class `c`: into `c` if a static object
@@ -128,7 +125,7 @@ pub fn enclosing_instance(l: &Lower, class: SymbolId, o: SymbolId) -> bool {
 /// class (dotty's `isStatic` of a class).
 pub fn statically_nested(l: &Lower, class: SymbolId) -> bool {
     let owners = std::iter::successors(original_owner(l, class), |&o| original_owner(l, o));
-    owners.take_while(|&o| l.u.symbol(o).kind != Kind::Package).all(|o| l.u.is_module_class(o))
+    owners.take_while(|&o| l.u.symbol(o).kind != tasty::Kind::Package).all(|o| l.u.is_module_class(o))
 }
 
 /// Whether class `o` is `class` or encloses it before lifting.
