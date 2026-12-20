@@ -6,14 +6,15 @@
 //! on `super`.
 
 use super::function_classes::erased_linearization;
-use super::local_lift::{Captured, ValueParam};
 use super::mixin_forwarders::forwarded;
 use super::trait_fields::{mixed_in, trait_defs};
 use crate::definitions::specialized_applies;
+use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
 use names::name_kinds;
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
+use tasty::tags::LAZY;
 use tasty::{SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Template, Tree};
 
@@ -28,11 +29,12 @@ pub struct MixinTables {
     pub jdk_forwarders: FxHashMap<SymbolId, SymbolId>,
 }
 
-/// Whether member `s` has a body: in its TASTy for the library's, else unless deferred.
+/// Whether member `s` has a body: in its TASTy for the library's, else unless deferred, the
+/// accessor of a local trait's lazy value also where another method computes it.
 pub fn has_body(l: &mut Lower, s: SymbolId) -> bool {
     match l.u.symbol(s).tree.is_some() {
         true => l.u.body(s).is_some(),
-        false => !l.u.is_deferred(s),
+        false => !l.u.is_deferred(s) || l.lifted.trait_lazies.contains_key(&s),
     }
 }
 
@@ -87,10 +89,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
             forwarders.extend(mixed_in(l, class, mixin, args.remove(&mixin), span)?);
         }
         let methods = match super::dependencies::is_local(l, mixin) {
-            true => {
-                let decided = l.lifted.trait_forwards.get(&class).cloned().unwrap_or_default();
-                decided.into_iter().filter(|&m| l.u.symbol(m).owner == Some(mixin)).collect()
-            }
+            true => local_forwarded(l, class, mixin),
             false => forwarded(l, class, mixin),
         };
         for meth in methods {
@@ -111,6 +110,12 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
     l.tpd.get_mut(template).tree = Tree::Template { constr, parents, self_, body };
     l.recopy(template);
     Ok(())
+}
+
+/// The methods of local trait `mixin` that `class` gets forwarders to, decided before `LambdaLift`.
+fn local_forwarded(l: &Lower, class: SymbolId, mixin: SymbolId) -> Vec<SymbolId> {
+    let own = |&m: &SymbolId| l.u.symbol(m).owner == Some(mixin) && !has(l.u, m, LAZY);
+    l.lifted.trait_forwards.get(&class).into_iter().flatten().copied().filter(own).collect()
 }
 
 /// The traits `class` mixes in but JS traits, from the last one linearized to the first.
@@ -156,15 +161,9 @@ fn forwarder(
     meth: SymbolId,
     span: syntax::ast::Span,
 ) -> Result<TNodeId> {
-    let local = l.lifted.trait_methods.get(&meth).cloned();
-    let (info, values) = local.map_or_else(|| (l.u.info(meth), Vec::new()), |m| (m.info_before, m.params));
-    let mut fields = Vec::new();
-    for ValueParam { value, .. } in values {
-        let Some(&field) = l.lifted.captured_fields.get(&Captured { holder: class, value }) else {
-            return unsupported(span, "classes mixing in local traits other than local classes");
-        };
-        fields.push(field);
-    }
+    let info = l.lifted.trait_methods.get(&meth).map(|m| m.info_before);
+    let info = info.unwrap_or_else(|| l.u.info(meth));
+    let mut all = super::local_traits::field_args(l, class, meth, span)?;
     let jdk = is_jdk(l, mixin);
     let flags = l.u.symbol(meth).flags;
     let info = if jdk { l.u.jdk_info(meth).unwrap_or(info) } else { info };
@@ -172,13 +171,6 @@ fn forwarder(
     let (sym, def) = l.method_like(class, meth, flags, info, span, |l, args, result| {
         let sup = l.super_mix(class, mixin, span);
         let fun = l.select(sup, meth, span);
-        let mut all: Vec<TNodeId> = fields
-            .iter()
-            .map(|&f| {
-                let this = l.this(class, span);
-                l.select(this, f, span)
-            })
-            .collect();
         all.extend_from_slice(args);
         l.apply(fun, &all, result, span)
     })?;

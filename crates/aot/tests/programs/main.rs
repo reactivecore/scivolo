@@ -338,6 +338,12 @@ fn parts_of_conditions_run_in_order_and_decide() {
     check_in_every_mode("conditions");
 }
 
+/// Lazy values of local traits that use values of the enclosing method are computed once (#1137).
+#[test]
+fn lazy_values_of_local_traits_are_computed_once() {
+    check_in_every_mode("traitlazies");
+}
+
 /// Type tests whose result release builds know, and negated conditions (#1105).
 #[test]
 fn type_tests_with_a_known_result() {

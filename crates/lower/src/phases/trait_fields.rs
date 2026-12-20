@@ -140,14 +140,16 @@ pub fn mixed_in(
     for &getter in &decls {
         if is_param_accessor(l, getter) && !is_setter(l, getter) {
             out.push(super::trait_params::param_init(l, class, getter, args.next(), span)?);
-        } else if l.u.is_module(getter) && is_js_object(l, getter) {
+        } else if l.u.is_module(getter)
+            && (l.lifted.trait_lazies.contains_key(&getter) || is_js_object(l, getter))
+        {
             let at = if span.exists() { Span::at(span.point()) } else { span };
-            out.push(lazy_forwarder(l, class, mixin, getter, at));
+            out.push(lazy_forwarder(l, class, mixin, getter, at)?);
         } else if l.u.is_module(getter) {
             out.push(module_forwarder(l, class, getter, span)?);
         } else if has(l.u, getter, LAZY) && has_body(l, getter) && implemented_by(l, class, getter) {
             let at = if span.exists() { Span::at(span.point()) } else { span };
-            out.push(lazy_forwarder(l, class, mixin, getter, at));
+            out.push(lazy_forwarder(l, class, mixin, getter, at)?);
         } else if is_trait_getter(l, getter) && !is_const_final(l, getter) && implemented_by(l, class, getter)
         {
             out.push(forwarder(l, class, getter, None));

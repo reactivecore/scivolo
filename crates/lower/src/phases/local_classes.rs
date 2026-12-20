@@ -7,10 +7,10 @@
 use super::class_moves::{Placement, lift};
 use super::class_proxies::add_proxies;
 use super::companion_order::definition_order;
-use super::dependencies::{Dependencies, dependencies};
+use super::dependencies::dependencies;
 use super::lift_names::{Caller, LocalClass, Pending, merged};
 use super::local_ctors::{make_params, secondaries};
-use super::local_free::{Local, enclosing_class, free_values, is_local, is_term, lifted_into, within};
+use super::local_free::{Local, enclosing_class, free_values, is_term, lifted_into, within};
 use super::local_lift::{constructor_calls, pass_values};
 use super::local_proxies::{constructor, definition_span, make_proxies, naming_key, val_def_spans};
 use super::nested_reads::Nested;
@@ -55,9 +55,8 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
         if !is_term(l, owner) && l.u.is_trait(class) && !member {
             continue;
         }
-        let in_trait = l.u.is_trait(outer) && is_local(l, outer) && uses_outside(l, &deps, class, outer);
         let js = l.backend == crate::Backend::Js;
-        let named_in = if in_trait || js { outer } else { lifted_into(l, outer) };
+        let named_in = if js { outer } else { lifted_into(l, outer) };
         locals.push(Local { td, class, named_in, free, secondaries });
     }
     let order = definition_order(l, root, &locals);
@@ -141,11 +140,4 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
         pending.classes.push(LocalClass { at, own, class: c.class, outer: c.outer });
     }
     Ok(pending)
-}
-
-/// Whether `class` or what is defined in it uses a local value from outside `outer` (dotty's
-/// `narrowLogicOwner` to an intermediate local trait).
-fn uses_outside(l: &Lower, deps: &Dependencies, class: SymbolId, outer: SymbolId) -> bool {
-    let inside = deps.free.iter().filter(|(o, _)| within(l, *o, class));
-    inside.flat_map(|(_, vs)| vs).any(|&v| !within(l, v, outer))
 }

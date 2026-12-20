@@ -1085,6 +1085,11 @@ pub const PROGRAMS: &[Program] = &[
         "traitsupercaptures",
         "super calls in local methods of local traits that capture values (#1133)",
     ),
+    program(
+        "traitlazycaptures",
+        "traitlazycaptures",
+        "lazy values and objects of local traits that capture values, each computed once (#1137)",
+    ),
     program("placeholderdefaults", "placeholderdefaults", "default arguments `identity[Request[F]](_)`"),
     program(
         "deadbranchclasses",

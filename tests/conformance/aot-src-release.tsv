@@ -359,6 +359,7 @@ traces	wrong output		stack traces lack the frames of inlined methods, as in Scal
 trackedparams	passed		
 traitbridges	passed		
 traitfunctions	passed
+traitinitializers	passed
 traitorder	passed		
 traitparams	passed		
 traitpatterns	passed		
