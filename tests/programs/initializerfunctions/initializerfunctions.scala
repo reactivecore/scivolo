@@ -52,10 +52,55 @@ object initializerfunctions {
     }
   }
 
+  trait R { def r(n: Int): Int }
+
+  class Top(a: Int) {
+    // The lambda and the method around it go where `f` goes.
+    def lambdaInMethod(b: Int): String = {
+      def f(i: Int): Int = i * 10 + a
+      val m = new R {
+        val x = { def g(p: Int) = List(p).map(i => f(i) + b).sum; g(1) }
+        def r(n: Int) = { def g(p: Int) = List(p).map(i => f(i)).sum; g(n) + x }
+      }
+      m.r(2).toString
+    }
+
+    def secondary(b: Int): Int = {
+      class C(p: Int) {
+        def this(s: String) = this({
+          def f(i: Int): Int = i + s.length
+          val m = new R { val x = { def g(p: Int) = List(p).map(i => f(i) + a).sum; g(b) }; def r(n: Int) = x + n }
+          m.r(1)
+        })
+        def q = p
+      }
+      new C("ab").q
+    }
+
+    // `E` calls `f` from functions lifted into `Top`.
+    def memberClass(b: Int): String = {
+      def f(i: Int): Int = i * 10 + a
+      class D(q: Int) {
+        val k = 7
+        class E(z: Int) {
+          val x = { def g(p: Int) = List(p).map(i => f(i)).sum; g(1) }
+          val y = { def g(p: Int) = { def h(o: Int) = f(o) + k; List(p).map(i => f(i) + h(i)).sum }; g(z) }
+          def n = { def g(p: Int) = f(p); g(z) }
+        }
+      }
+      val d = new D(10)
+      val e = new d.E(20)
+      s"${e.x} ${e.y} ${e.n}"
+    }
+  }
+
   def main(args: Array[String]): Unit = {
     println(methods(10).m)
     println(lambdas(10).m)
     println(nested(1, 2).m)
     println(inConstructorToo(3).m)
+    println(new Top(3).lambdaInMethod(5))
+    println(new Top(3).secondary(5))
+    println(new Top(3).memberClass(5))
   }
 }
