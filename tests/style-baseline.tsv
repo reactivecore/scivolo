@@ -249,7 +249,6 @@ crates/typer/src/typer/parents.rs	fn-lines	parent_types
 crates/typer/src/typer/poly_context_bounds.rs	pub-tuple	poly_value_without_context_bounds
 crates/typer/src/typer/poly_function_values.rs	fn-lines	typed_poly_function
 crates/typer/src/typer/poly_functions.rs	fn-lines	typed_poly_function_type
-crates/typer/src/typer/quote_type_bindings.rs	fn-lines	extract_type_bindings
 crates/typer/src/typer/refined_types.rs	fn-lines	typed_refined_type
 crates/typer/src/typer/refinement_members.rs	fn-lines	term_refinement
 crates/typer/src/typer/seen_from.rs	fn-lines	normalized_as

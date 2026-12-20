@@ -98,10 +98,11 @@ impl Host {
     fn unpickled_expr(&mut self, pickled: &str, types: &[u32]) -> Fallible<u32> {
         let (bytes, types) = self.decoded(pickled, types)?;
         let lent = (&mut self.u, &mut self.tpd, &mut self.names);
-        let Quote { root, spliced, holes } = match quote(lent, bytes, self.owner, &types)? {
+        let Quote { file, root, spliced, holes } = match quote(lent, bytes, self.owner, &types)? {
             typer::unpickle::Unpickled::Quote(q) => q,
             typer::unpickle::Unpickled::Pattern(p) => return Ok(self.add_pattern(p)),
         };
+        self.made.quote_files.insert(root, file);
         let holes = holes
             .into_iter()
             .map(|h| {

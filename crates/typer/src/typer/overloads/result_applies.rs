@@ -97,7 +97,7 @@ impl Resolution {
 /// The result type `member` is a member of, the type parameters of its polymorphic alternative
 /// made wildcards of their bounds, unbounded where the bounds refer to those parameters (dotty's
 /// `wildApprox` of the result in `applyMembers`).
-fn params_approximated(t: &mut Typer, member: ApplyMember) -> TypeId {
+pub fn params_approximated(t: &mut Typer, member: ApplyMember) -> TypeId {
     let Some(poly) = t.u.poly(member.info) else { return member.value };
     let (binder, bounds): (_, Vec<TypeId>) = (poly.binder, poly.params.iter().map(|&(_, b)| b).collect());
     t.u.map_type(member.value, &mut |u, part| {

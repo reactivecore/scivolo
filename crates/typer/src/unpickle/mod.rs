@@ -22,6 +22,7 @@ mod quote_patterns;
 mod quote_signatures;
 mod quotes;
 mod selections;
+mod signed_members;
 mod spans;
 mod splices;
 mod stubs;

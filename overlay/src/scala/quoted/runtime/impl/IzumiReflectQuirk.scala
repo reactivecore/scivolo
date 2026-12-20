@@ -37,7 +37,8 @@ object IzumiReflectQuirk {
     }
   }
 
-  /** `TypeRef.underlying`: the info of its symbol as seen from its prefix; `ParamRef.underlying`:
+  /** `TypeRef.underlying`: the info of its symbol as seen from its prefix, which for a term
+   *  (`Symbol.typeRef` of it) is its owner's `this`; `ParamRef.underlying`:
    *  the bounds or type of its parameter.
    */
   private def underlying(q: QuotesImpl)(t: Any): Any = {
@@ -45,9 +46,11 @@ object IzumiReflectQuirk {
     TypeShapes.kind(t) match {
       case TypeRefKind =>
         val ref = t.asInstanceOf[TypeRef]
-        ref.qualifier match {
-          case NoPrefix() => ref.typeSymbol.info
-          case prefix     => prefix.memberType(ref.typeSymbol)
+        val symbol = ref.typeSymbol
+        if (symbol.isTerm) symbol.info
+        else ref.qualifier match {
+          case NoPrefix() => symbol.info
+          case prefix     => prefix.memberType(symbol)
         }
       case ParamRefKind =>
         val ref = t.asInstanceOf[ParamRef]

@@ -1464,6 +1464,99 @@ fn macro_output(name: &str, lib: &str, use_: &str) -> Option<String> {
     Some(String::from_utf8_lossy(&run.expect("running java").stdout).into_owned())
 }
 
+/// Type variables in contravariant positions of a quote pattern read from TASTy are approximated
+/// from above, as `in` of zio's `'{ $layer: ZLayer[in, e, out] }` (#1103).
+#[test]
+fn contravariant_type_variables_of_patterns_are_bound_from_above() {
+    let lib = "import scala.quoted.*\ntrait Layer[-In, +E, +Out]\ntrait Con[-A]\ntrait Ctx\n\
+               trait Trc\nobject M:\n  inline def types(inline l: Any): String = ${ impl('l) }\n  \
+               def impl(l: Expr[Any])(using Quotes): Expr[String] =\n    \
+               def show[T: Type]: String = Type.show[T]\n    Expr(l match\n      \
+               case '{ $l: Layer[in, e, out] } => List(show[in], show[e], show[out]).mkString(\" \")\n      \
+               case '{ $c: Con[Con[List[a]]] } => \"nested \" + show[a]\n      \
+               case '{ $f: Function1[a, Con[b]] } => s\"function ${show[a]} ${show[b]}\")\n  \
+               inline def of[T]: String = ${ ofImpl[T] }\n  \
+               def ofImpl[T: Type](using Quotes): Expr[String] = Expr(Type.of[T] match\n      \
+               case '[Con[a]] => Type.show[a])\n";
+    let use_ = "object U:\n  val nested: Con[Con[List[Ctx]]] = new Con[Con[List[Ctx]]] {}\n  \
+                val f: String => Con[Ctx] = _ => new Con[Ctx] {}\n  \
+                def layer(b: Boolean = false): Layer[Ctx, Nothing, Trc & Ctx] = null\n  \
+                def main(args: Array[String]): Unit =\n    println(M.types(layer()))\n    \
+                println(M.types(nested))\n    println(M.types(f))\n    println(M.of[Con[Ctx]])\n";
+    if let Some(out) = macro_output("contravariantvars", lib, use_) {
+        let expected = "Ctx scala.Nothing Trc & Ctx\nnested Ctx\nfunction java.lang.String Ctx\nCtx\n";
+        assert_eq!(out, expected);
+    }
+}
+
+/// Type variables of quote patterns are approximated by the variances of the type constructor as
+/// written: of an alias, its own, not those of the class it stands for (#1103).
+#[test]
+fn type_variables_of_patterns_take_the_variance_of_an_alias() {
+    let lib =
+        std::fs::read_to_string(root().join("tests/macros/PatternVariances.scala")).expect("the macros");
+    let calls = [
+        (
+            "types(new X)",
+            "flip scala.Int java.lang.String\nsame java.lang.String scala.Int\none java.lang.String\ndeclared scala.Int java.lang.String\ntwice java.lang.String scala.Int\nagain scala.Int java.lang.String",
+        ),
+        ("of[Layer[String, Int]]", "flip scala.Int java.lang.String"),
+        ("of[Con[Layer[String, Int]]]", "nested one java.lang.String"),
+        ("of[Con[Layer[String, Long]]]", "nested flip scala.Long java.lang.String"),
+        ("of[Con[Con[String]]]", "matched java.lang.String"),
+        ("of[Opaques.Sink[String]]", "none"),
+        ("of[Opaques.Plain[String]]", "none"),
+        ("of[abs.F[String]]", "none"),
+        ("of[abs.G[String]]", "none"),
+        ("in[Con, Con[String]]", "in java.lang.String"),
+        ("invariant[Con, Con[String]]", "invariant scala.Nothing"),
+    ];
+    let printed: String = calls.iter().map(|(call, _)| format!("    println(M.{call})\n")).collect();
+    let use_ = format!(
+        "object U:\n  class X extends Layer[String, Int]\n  def main(args: Array[String]): Unit =\n{printed}"
+    );
+    if let Some(out) = macro_output("patternvariances", &lib, &use_) {
+        assert_eq!(
+            out.lines().collect::<Vec<_>>(),
+            calls.iter().flat_map(|(_, e)| e.lines()).collect::<Vec<_>>()
+        );
+    }
+}
+
+/// A macro body calls the overload without `@targetName` where another of the same erased
+/// signature has one, as izumi-reflect's `extractVariance` (#1103).
+#[test]
+fn macro_bodies_tell_overloads_apart_by_their_target_names() {
+    let lib = "import scala.annotation.targetName\nimport scala.quoted.*\ntrait Api:\n  type Sym\n  \
+               type Flag\n  def sym: Sym\n  def flag: Flag\nabstract class Picker(val api: Api):\n  \
+               import api.*\n  private def pick(s: Sym): String = \"symbol, \" + pick(flag)\n  \
+               @targetName(\"pickFlag\")\n  private def pick(f: Flag): String = s\"flag $f\"\n  \
+               def both: String = pick(sym)\nobject Strings extends Api:\n  type Sym = String\n  \
+               type Flag = Int\n  def sym: Sym = \"s\"\n  def flag: Flag = 3\nobject M:\n  \
+               inline def picked: String = ${ impl }\n  \
+               def impl(using Quotes): Expr[String] = Expr(new Picker(Strings) {}.both)\n";
+    let use_ = "object U:\n  def main(args: Array[String]): Unit = println(M.picked)\n";
+    if let Some(out) = macro_output("targetnames", lib, use_) {
+        assert_eq!(out, "symbol, flag 3\n");
+    }
+}
+
+/// A macro body runs that selects a member only a refinement declares, cast to the member's
+/// singleton type on the refined type, as izumi-reflect's `ReflectionUtil._ctx` (#1103).
+#[test]
+fn members_only_a_refinement_declares_are_read_in_macro_bodies() {
+    let lib = "import scala.quoted.*\nobject Hidden:\n  opaque type Context = Any\n\
+               final class Fields(value: Any) extends Selectable:\n  \
+               def selectDynamic(name: String): Any = s\"$name of $value\"\nobject M:\n  \
+               inline def context: String = ${ impl }\n  def context(of: Any): Hidden.Context =\n    \
+               new Fields(of).asInstanceOf[Fields { def ctx: Hidden.Context }].ctx\n  \
+               def impl(using Quotes): Expr[String] = Expr(context(\"quotes\").toString)\n";
+    let use_ = "object U:\n  def main(args: Array[String]): Unit = println(M.context)\n";
+    if let Some(out) = macro_output("refinedmember", lib, use_) {
+        assert_eq!(out, "ctx of quotes\n");
+    }
+}
+
 /// Compiles `object Main` printing `expr` against library `jar` of tests/macros/lib, whose inline
 /// bodies are read from TASTy, and runs it on the JVM; its output, or `None` without java.
 fn run_inlined(jar: &str, name: &str, expr: &str) -> Option<String> {
@@ -1597,6 +1690,23 @@ fn a_scala_3_3_1_infix_quote_pattern_matches() {
     let expected = "infix java.lang.String / scala.*:[scala.Double, scala.Tuple$package.EmptyTuple]; \
                     list scala.Tuple2[scala.Predef.String, scala.Double]; either scala.Int\n";
     assert!(out.as_deref().is_none_or(|o| o == expected), "{out:?}");
+}
+
+/// A type variable in a contravariant position of a quote pattern read from the TASTy of Scala
+/// 3.3.1 is approximated from above (#1103).
+#[test]
+fn a_scala_3_3_1_contravariant_type_variable_is_bound_from_above() {
+    let expr = "legacy331.Variances.types(new legacy331.Layer[String, Nothing, Int] {})";
+    let out = run_inlined("legacy331.jar", "legacy331-variances", expr);
+    assert!(out.as_deref().is_none_or(|o| o == "java.lang.String scala.Nothing scala.Int\n"), "{out:?}");
+}
+
+/// A macro body dotty compiled refers to a method through a path that gives its parameters other
+/// types than it declares, as izumi-reflect's to `ArraySeq.evidenceIterableFactory` (#1103).
+#[test]
+fn macro_bodies_refer_to_methods_signed_as_seen_from_their_prefix() {
+    let out = run_inlined("legacy331.jar", "legacy331-signatures", "legacy331.Signatures.shown");
+    assert!(out.as_deref().is_none_or(|o| o == "int 1\n"), "{out:?}");
 }
 
 #[test]

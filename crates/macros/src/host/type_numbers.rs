@@ -47,11 +47,14 @@ impl Host {
         }
     }
 
-    /// Type `id` as the type tests and extractors see it; refuses a term reference to a class and
-    /// a type reference to a package.
+    /// Type `id` as the type tests and extractors see it; refuses a term reference to a type and
+    /// a type reference to a term or package.
     pub fn type_shape_of(&self, id: u32) -> Fallible<TypeId> {
-        if self.class_term_refs.contains_key(&id) {
-            return Err(crate::reflect::CLASS_TERM_REF);
+        if self.type_term_refs.contains_key(&id) {
+            return Err(crate::reflect::TYPE_TERM_REF);
+        }
+        if self.term_type_refs.contains_key(&id) {
+            return Err(crate::reflect::TERM_TYPE_REF);
         }
         if self.package_types.get(&id).is_some_and(|t| !t.is_path()) {
             return Err(crate::reflect::PACKAGE_TYPE_REF);

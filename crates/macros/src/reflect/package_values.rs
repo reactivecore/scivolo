@@ -9,7 +9,7 @@ use super::decode::{Args, Decode, Num, symbol};
 use super::encode::Encode;
 use super::package_types::Form;
 use super::static_ref::Required;
-use super::{Fallible, Refusal, unsupported};
+use super::{Fallible, Refusal};
 use crate::host::Host;
 use syntax::ast::TName;
 use tasty::tags::{LAZY, STABLE};
@@ -126,12 +126,12 @@ impl Host {
         }
     }
 
-    /// Numbers `Symbol.typeRef` of `s`, refused for a term but a package value.
+    /// Numbers `Symbol.typeRef` of `s`.
     pub fn symbol_type_ref(&mut self, s: Seen) -> Fallible<i32> {
         match self.u.symbol(s.sym).kind {
             Kind::Package if s.package_value => Ok(self.package_type_number(s.sym, Form::ValueTypeRef)),
             Kind::Package => Ok(self.package_type_number(s.sym, Form::ClassRef)),
-            kind if kind.is_term() => unsupported("Symbol.typeRef of a term"),
+            kind if kind.is_term() => self.term_type_ref(s.sym),
             _ => {
                 let t = self.symbol_ref(s.sym);
                 Ok(self.add_type(t) as i32)

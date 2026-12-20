@@ -10,7 +10,7 @@ use super::package_values::Seen;
 use super::static_ref::Required;
 use crate::host::Host;
 use names::{name_kinds, nme};
-use tasty::tags::{ARTIFACT, INLINE, LOCAL, PRIVATE, PROTECTED, SYNTHETIC};
+use tasty::tags::{ARTIFACT, INLINE, LOCAL, OPAQUE, PRIVATE, PROTECTED, SYNTHETIC};
 use tasty::{ClassOrigin, Flags, Kind, NameKind, Symbol, SymbolId, Universe};
 
 impl Host {
@@ -29,7 +29,9 @@ impl Host {
         let class = match self.u.is_class(s) {
             true => Some(s),
             false => {
-                let info = self.u.info(s);
+                let opaque = self.u.symbol(s).flags.has(OPAQUE).then(|| self.u.opaque_rhs(s)).flatten();
+                let info = opaque.unwrap_or_else(|| self.u.info(s));
+                let info = self.u.lambda(info).map_or(info, |l| l.result);
                 self.u.class_symbol(info)
             }
         };

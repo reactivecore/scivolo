@@ -927,6 +927,7 @@ pub const PROGRAMS: &[Program] = &[
     ),
     program("valuevars", "valuevars.Main", "setters of value class variables store the underlying value"),
     program("resultapplies", "resultapplies", "overloads whose results have an `apply`"),
+    program("resultapplyoverloads", "Aspects", "a method wins over a polymorphic `apply` of a result"),
     program("capturedbinds", "capturedbinds", "pattern variables of types captured from wildcards"),
     program("wildcardcopies", "wildcardcopies", "copies of a `Schema[?]` with default arguments"),
     program("backquotedbinds", "backquotedbinds", "capitalized and backquoted names bind in typed patterns"),
