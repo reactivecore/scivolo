@@ -213,7 +213,7 @@ jvm/nestedobjlocals	same
 jvm/nestedopaques	scalac failed		compiles against its lib
 jvm/nestedpartialfunctions	same		
 jvm/nestedscopes	scalac failed		compiles against its lib
-jvm/nestedsuperargs	differ	nestedsuperargs$.class nestedsuperargs$L$12$X$10.class nestedsuperargs$L$12.class nestedsuperargs$X$10.class	#1131
+jvm/nestedsuperargs	differ	nestedsuperargs$.class nestedsuperargs$L$12.class nestedsuperargs$X$10.class	#1131
 jvm/nestedvalueclasses	same		
 jvm/nextclauseoverloads	same		
 jvm/notgivenfunctions	same		
@@ -327,6 +327,7 @@ jvm/thistrees	same
 jvm/topunionpatterns	same		
 jvm/traitarglambdas	same		
 jvm/traitjavafields	same		
+jvm/traitlazycaptures	differ	66 class files differ	upstream bug 101 (case 3)
 jvm/traitparams	scalac failed		compiles against its lib
 jvm/traits	same		
 jvm/traitsupercaptures	same
@@ -737,6 +738,7 @@ programs/traces	same
 programs/trackedparams	same		
 programs/traitbridges	same		
 programs/traitfunctions	same
+programs/traitinitializers	same
 programs/traitorder	same		
 programs/traitparams	same		
 programs/traitpatterns	same		

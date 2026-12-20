@@ -9,15 +9,21 @@ use super::accessor_names::accessor_name;
 use super::explicit_outer::enclosing_instance;
 use super::lazy_vals::{define_members, name_members};
 use super::mixin::{has_body, mixins};
+use super::mixin_forwarders::forwarded;
 use super::outer_args::declare_library;
 use super::trait_fields::{forwarder, implemented_by};
+use super::walk::subtrees;
+use crate::definitions::symbol;
 use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
 use names::{name_kinds, nme};
 use syntax::ast::Span;
-use tasty::SymbolId;
-use tasty::tags::{FIELDaccessor, LAZY};
+use tasty::tags::{FIELDaccessor, LAZY, SYNTHETIC};
+use tasty::{Flags, Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
+
+/// The suffix of the method computing a lazy value of a local trait that uses local values.
+const CAPTURING: &str = "$capturing";
 
 /// Whether class `class` gets a lazy value for member `getter` of a trait of the unit.
 pub fn is_mixed_in_lazy(l: &mut Lower, class: SymbolId, getter: SymbolId) -> bool {
@@ -27,16 +33,28 @@ pub fn is_mixed_in_lazy(l: &mut Lower, class: SymbolId, getter: SymbolId) -> boo
     l.u.is_module(getter) || has(l.u, getter, LAZY) && has_body(l, getter) && implemented_by(l, class, getter)
 }
 
+/// Finds the lazy values and objects of trait `mixin` that `class` gets a lazy value for.
+fn mixed_in_lazies(l: &mut Lower, class: SymbolId, mixin: SymbolId) -> Vec<SymbolId> {
+    let decls = l.u.decls(mixin).unwrap_or_default();
+    decls.into_iter().filter(|&getter| is_mixed_in_lazy(l, class, getter)).collect()
+}
+
+/// Finds the members of trait `mixin` that `class` gets members calling: lazy values, objects, then
+/// methods.
+pub fn needed_members(l: &mut Lower, class: SymbolId, mixin: SymbolId) -> Vec<SymbolId> {
+    let mut members = mixed_in_lazies(l, class, mixin);
+    members.extend(forwarded(l, class, mixin));
+    members
+}
+
 /// Names the fields and `$lzyINIT` methods of the lazy values class `class` gets from its traits.
 pub fn name_mixed_in(l: &mut Lower, class: SymbolId) {
     for mixin in mixins(l, class) {
-        for getter in l.u.decls(mixin).unwrap_or_default() {
-            if is_mixed_in_lazy(l, class, getter) {
-                let name = accessor_name(l, getter);
-                let field = l.fresh_name(class, &name_kinds::lazy_local(&name));
-                let init = l.fresh_name(class, &name_kinds::lazy_local_init(&name));
-                l.lazies.mixed_in_names.insert((class, getter), (field, init));
-            }
+        for getter in mixed_in_lazies(l, class, mixin) {
+            let name = accessor_name(l, getter);
+            let field = l.fresh_name(class, &name_kinds::lazy_local(&name));
+            let init = l.fresh_name(class, &name_kinds::lazy_local_init(&name));
+            l.lazies.mixed_in_names.insert((class, getter), (field, init));
         }
     }
 }
@@ -83,12 +101,14 @@ pub fn lazy_forwarder(
     mixin: SymbolId,
     getter: SymbolId,
     at: Span,
-) -> TNodeId {
+) -> Result<TNodeId> {
+    let body = l.lifted.trait_lazies.get(&getter).copied().unwrap_or(getter);
+    let args = super::local_traits::field_args(l, class, body, at)?;
     let sup = l.super_mix(class, mixin, at);
-    let fun = l.select(sup, getter, at);
+    let fun = l.select(sup, body, at);
     let info = l.u.info(getter);
     let result = l.u.result_type(info);
-    let rhs = l.apply(fun, &[], result, at);
+    let rhs = l.apply(fun, &args, result, at);
     let def = forwarder(l, class, getter, Some(rhs));
     if let Tree::DefDef { tpt, .. } = *l.tpd.tree(def) {
         l.tpd.get_mut(tpt).span = at;
@@ -97,7 +117,42 @@ pub fn lazy_forwarder(
     let flags = l.u.symbol(sym).flags.with(LAZY);
     l.u.set_flags(sym, flags);
     define(l, class, getter, sym, rhs);
-    def
+    Ok(def)
+}
+
+/// Moves the right-hand side of lazy value or object `getter`, defined by `stat` in local trait
+/// definition `td`, into a method of the trait after it, leaving the accessor deferred; the
+/// method's definition and symbol.
+pub fn split(l: &mut Lower, td: TNodeId, stat: TNodeId, getter: SymbolId) -> (TNodeId, SymbolId) {
+    let trait_ = l.tpd.sym(td).expect("a trait's symbol");
+    let Tree::DefDef { name, paramss, tpt, rhs } = *l.tpd.tree(stat) else { unreachable!("an accessor") };
+    let body_name = format!("{}{CAPTURING}", l.u.symbol(getter).name);
+    let body = l.u.define(symbol(&body_name, Kind::Def, trait_, Flags::default().with(SYNTHETIC)));
+    let info = l.u.info(getter);
+    l.u.set_info(body, info);
+    for s in subtrees(l.tpd, stat) {
+        if let Some(sym) = l.tpd.sym(s).filter(|&sym| l.u.symbol(sym).owner == Some(getter)) {
+            l.u.set_owner(sym, body);
+        }
+    }
+
+    let (span, tpe) = (l.tpd.span(stat), l.tpd.tpe(tpt));
+    let body_tpt = l.type_tree(tpe, l.tpd.span(tpt));
+    let def = l.build().def_def(body, &[], body_tpt, rhs, span);
+    l.tpd.get_mut(stat).tree = Tree::DefDef { name, paramss, tpt, rhs: None };
+    l.u.set_deferred(getter, true);
+    l.lifted.trait_lazies.insert(getter, body);
+
+    let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
+    let Tree::Template { constr, parents, self_, body: stats } = *l.tpd.tree(template) else {
+        unreachable!("a trait's template")
+    };
+    let mut stats = l.tpd.items(stats).to_vec();
+    let at = stats.iter().position(|&s| s == stat).expect("a member of the trait");
+    stats.insert(at + 1, def);
+    let stats = l.tpd.list(&stats);
+    l.tpd.get_mut(template).tree = Tree::Template { constr, parents, self_, body: stats };
+    (def, body)
 }
 
 /// Defines the members of lazy value `sym` of `class` for `getter`, with the names reserved

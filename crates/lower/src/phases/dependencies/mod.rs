@@ -13,7 +13,7 @@ use super::class_calls::captured_value;
 use super::explicit_outer::in_term;
 use super::local_free::{is_term, original_owner};
 use super::mixin::mixins;
-use super::mixin_forwarders::forwarded;
+use super::trait_lazies::needed_members;
 use super::type_tests::primitive_conversion::drops_operand;
 use super::walk::subtrees;
 use crate::Lower;
@@ -110,7 +110,7 @@ pub fn dependencies(l: &mut Lower, root: TNodeId) -> Dependencies {
     for class in classes {
         let traits: Vec<SymbolId> = mixins(l, class).into_iter().filter(|&m| local_trait(l, m)).collect();
         inits.insert(class, traits.iter().filter_map(|m| ctors.get(m).copied()).collect());
-        let methods: Vec<SymbolId> = traits.into_iter().flat_map(|m| forwarded(l, class, m)).collect();
+        let methods: Vec<SymbolId> = traits.into_iter().flat_map(|m| needed_members(l, class, m)).collect();
         if !methods.is_empty() {
             l.lifted.trait_forwards.insert(class, methods);
         }

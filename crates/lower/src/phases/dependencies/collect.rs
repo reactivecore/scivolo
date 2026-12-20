@@ -5,7 +5,7 @@
 use super::Collect;
 use crate::phases::local_free::is_method;
 use crate::phases::walk::{children, is_type_tree};
-use crate::symbols::has;
+use crate::{Lower, symbols::has};
 use tasty::tags::LAZY;
 use tasty::{Kind, SymbolId};
 use typer::tpd::{Mark, TNodeId, Tree};
@@ -45,6 +45,7 @@ impl Collect<'_, '_> {
             Tree::Ident { .. } | Tree::Select { .. } if sym.is_some_and(|s| self.is_local(s)) => {
                 let s = sym.expect("a symbol");
                 match l.u.symbol(s).kind {
+                    Kind::Def if is_trait_lazy(l, s) => {}
                     Kind::Def => self.add_called(encl, s),
                     Kind::Val | Kind::Param if matches!(l.tpd.tree(t), Tree::Ident { .. }) => {
                         self.mark_free(s, encl);
@@ -119,4 +120,9 @@ impl Collect<'_, '_> {
             }
         }
     }
+}
+
+/// Whether `s` is the accessor of a lazy value or object of a trait, whose calls pass no values.
+fn is_trait_lazy(l: &Lower, s: SymbolId) -> bool {
+    has(l.u, s, LAZY) && l.u.symbol(s).owner.is_some_and(|o| l.u.is_trait(o))
 }

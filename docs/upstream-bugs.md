@@ -62,6 +62,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 94 | Scala Native | not reported | no |
 | 99 | Scala Native | not reported | no |
 | 100 | dotty | not reported | yes |
+| 101 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2938,3 +2939,27 @@ the release binaries, run from the repository root:
      - **Observed**: `java.lang.StackOverflowError`.
      - **Checked**: 2026-12-20, reproduces.
      - **scivolo**: yes — the VM throws the same error.
+101. **A lazy value or object of a local trait that uses a value of the enclosing method is computed at each use**:
+     `LambdaLift` gives `Q.u` the parameter `a`, not the class's accessor `K.u()`, which caches; `k.u` becomes
+     `k.u(a)`, which calls the trait's method. Threads each compute it too.
+     - **Reproduce**: `scala-cli run -S 3.9.0 bug.scala`, also with `--native`.
+
+       ```scala
+       // bug.scala
+       object bug {
+         def mk(a: Int): Int = {
+           trait Q { lazy val u: Int = { println("computed"); a }; object O { def f = a } }
+           class K extends Q
+           val k = new K()
+           println(k.O eq k.O)
+           k.u + k.u
+         }
+         def main(args: Array[String]): Unit = println(mk(1))
+       }
+       ```
+
+     - **Expected**: `true`, `computed` once, `2`, as with `abstract class Q`.
+     - **Observed**: `false`, `computed` twice, `2`.
+     - **Checked**: 2026-12-20, reproduces.
+     - **scivolo**: no — the trait keeps `u()` as a deferred accessor and computes the value in a method of its own
+       (case 3, #1137).

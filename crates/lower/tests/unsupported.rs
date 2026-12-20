@@ -98,10 +98,6 @@ const CASES: &[(&str, &str)] = &[
         "type tests of paths through an enclosing instance",
     ),
     (
-        "object O { def f(k: Int) = { trait T { lazy val v = k }; new T {}.v } }",
-        "lazy values of local traits capturing values",
-    ),
-    (
         "object O { def f(k: Int) = { trait T { def g[A]: Int = k }; new T {}.g[String] } }",
         "references to generic methods of local traits",
     ),

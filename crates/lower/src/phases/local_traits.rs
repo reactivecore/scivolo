@@ -4,12 +4,11 @@
 //! local values of the enclosing methods takes them first, as parameters; its calls pass them.
 
 use super::dependencies::Dependencies;
-use super::explicit_outer::terms;
 use super::leading_params::add_params;
 use super::lift_names::{Pending, Proxy};
 use super::lifted::substitute;
 use super::lifted_calls::make_call;
-use super::local_free::{is_method, is_term, within};
+use super::local_free::is_method;
 use super::local_lift::{Captured, TraitMethod, ValueParam};
 use super::local_proxies::proxy;
 use super::walk::subtrees;
@@ -23,7 +22,8 @@ use typer::tpd::{TNodeId, Template, Tree};
 
 /// Gives each method of local trait definitions `traits` that uses local values by `deps`
 /// leading parameters standing for them, put in `pending` to name, and makes its calls in unit
-/// `root` pass the values.
+/// `root` pass the values. A lazy value or object using some keeps its accessor, its right-hand
+/// side moved into a method taking them (`trait_lazies::split`).
 pub fn transform(
     l: &mut Lower,
     root: TNodeId,
@@ -34,28 +34,29 @@ pub fn transform(
     let mut defs = Vec::new();
     for &td in traits {
         let Template { body, .. } = l.tpd.class_template(td).expect("a trait definition");
-        let trait_ = l.tpd.sym(td).expect("a trait's symbol");
         for stat in l.tpd.items(body).to_vec() {
             let sym = l.tpd.sym(stat);
-            let plain = matches!(l.tpd.tree(stat), Tree::DefDef { .. })
-                && is_method(l, sym)
-                && sym.is_some_and(|s| !has(l.u, s, LAZY));
-            let lazy = sym.is_some_and(|s| has(l.u, s, LAZY));
-            if lazy && let Some(t) = captured_ref(l, stat, trait_) {
-                return unsupported(l.tpd.span(t), "lazy values of local traits capturing values");
-            }
-            let method = sym.filter(|_| plain);
-            defs.extend(method.filter(|&m| !deps.of(m).is_empty()).map(|m| (stat, m)));
+            let method = sym
+                .filter(|&s| matches!(l.tpd.tree(stat), Tree::DefDef { .. }) && is_method(l, Some(s)))
+                .filter(|&m| !deps.of(m).is_empty());
+            defs.extend(method.map(|m| (td, stat, m)));
         }
     }
-    let methods: FxHashMap<SymbolId, &[SymbolId]> = defs.iter().map(|&(_, m)| (m, deps.of(m))).collect();
+    let (lazies, plain): (Vec<_>, Vec<_>) = defs.iter().copied().partition(|&(.., m)| has(l.u, m, LAZY));
+    let methods: FxHashMap<SymbolId, &[SymbolId]> = plain.iter().map(|&(.., m)| (m, deps.of(m))).collect();
     pass_values(l, root, &methods)?;
-    for (def, m) in defs {
-        let values = deps.of(m);
+
+    let mut bodies: FxHashMap<SymbolId, (TNodeId, SymbolId)> = FxHashMap::default();
+    for (td, stat, getter) in lazies {
+        bodies.insert(getter, super::trait_lazies::split(l, td, stat, getter));
+    }
+    for (_, def, member) in defs {
+        let values = deps.of(member);
+        let (def, m) = bodies.get(&member).copied().unwrap_or((def, member));
         let params: Vec<SymbolId> =
             values.iter().map(|&v| proxy(l, v, m, Kind::Param, Flags::default())).collect();
         let pairs = values.iter().zip(&params);
-        pending.proxies.extend(pairs.map(|(&value, &sym)| Proxy { owner: m, value, sym }));
+        pending.proxies.extend(pairs.map(|(&value, &sym)| Proxy { owner: member, value, sym }));
         let info = l.u.info(m);
         add_params(l, def, m, &params);
         if let Tree::DefDef { rhs: Some(rhs), .. } = *l.tpd.tree(def) {
@@ -87,6 +88,21 @@ pub fn init_params(l: &mut Lower, td: TNodeId, values: &[SymbolId], params: &[Sy
     l.lifted.trait_methods.insert(ctor, TraitMethod::new(info, values, params));
 }
 
+/// Makes the arguments at `at` by which a method of `class` passes trait method `meth` the local
+/// values it takes: the fields of `class` holding them.
+pub fn field_args(l: &mut Lower, class: SymbolId, meth: SymbolId, at: Span) -> Result<Vec<TNodeId>> {
+    let values = l.lifted.trait_methods.get(&meth).map(|m| m.params.clone()).unwrap_or_default();
+    let mut args = Vec::new();
+    for ValueParam { value, .. } in values {
+        let Some(&field) = l.lifted.captured_fields.get(&Captured { holder: class, value }) else {
+            return unsupported(at, "classes mixing in local traits other than local classes");
+        };
+        let this = l.this(class, at);
+        args.push(l.select(this, field, at));
+    }
+    Ok(args)
+}
+
 /// The arguments of the call in `class` of trait constructor `init` at `at`: the constructor
 /// parameters of `class` standing for the local values `init` takes.
 pub fn init_args(l: &mut Lower, class: SymbolId, init: SymbolId, at: Span) -> Result<Vec<TNodeId>> {
@@ -99,18 +115,6 @@ pub fn init_args(l: &mut Lower, class: SymbolId, init: SymbolId, at: Span) -> Re
         args.push(l.ident(p, at));
     }
     Ok(args)
-}
-
-/// A reference in `stat` to a local value defined outside trait `trait_`.
-fn captured_ref(l: &Lower, stat: TNodeId, trait_: SymbolId) -> Option<TNodeId> {
-    terms(l, stat, true).into_iter().find(|&t| {
-        let used = l.tpd.sym(t).filter(|_| matches!(l.tpd.tree(t), Tree::Ident { .. }));
-        used.is_some_and(|v| {
-            let owner = l.u.symbol(v).owner;
-            matches!(l.u.symbol(v).kind, Kind::Val | Kind::Param)
-                && owner.is_some_and(|o| is_term(l, o) && !within(l, o, trait_))
-        })
-    })
 }
 
 /// Makes the calls in `root` of the keys of `methods`, and the references to them outside

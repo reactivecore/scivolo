@@ -358,6 +358,7 @@ traces	passed
 trackedparams	passed		
 traitbridges	passed		
 traitfunctions	passed
+traitinitializers	passed
 traitorder	passed		
 traitparams	passed		
 traitpatterns	passed		
