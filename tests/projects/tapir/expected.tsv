@@ -9,7 +9,7 @@ cats	ok	0	0	0
 catsEffect	ok	0	0	0	
 enumeratum	ok	5	0	0	
 refined	ok	26	0	0	
-iron	tests refused	0	0	0	
+iron	ok	32	0	0	
 zio	ok	6	0	0	
 monixNewtype	ok	6	0	0	
 zioPrelude	ok	24	0	0	
@@ -19,7 +19,7 @@ playJson	ok	12	0	0
 play29Json	ok	12	0	0	
 sprayJson	ok	8	0	0	
 uPickleJson	ok	7	0	0	
-picklerJson	ok	65	1	0	sttp.tapir.json.pickler.SchemaDerivationTest: Schema auto derivation should Not propagate type encodedName to subtypes of a sealed trait, but keep inheritance for fields
+picklerJson	ok	66	0	0	
 tethysJson	ok	1	0	0	
 jsoniterScala	ok	1	0	0	
 zioJson	ok	8	0	0	
@@ -31,7 +31,7 @@ zioMetrics	ok	3	0	0
 opentelemetryTracing	ok	4	0	0	
 otel4sTracing	ok	4	0	0	
 otel4sMetrics	ok	7	0	0	
-zioOpenTelemetry	tests refused	0	0	0	
+zioOpenTelemetry	ok	30	0	0	
 apispecDocs	ok	17	0	0	
 openapiDocs	ok	262	0	0	
 openapiVerifier	ok	8	0	0	
@@ -63,8 +63,8 @@ nettyServerZio	ok	262	0	0
 nimaServer	ok	213	0	0	
 vertxServer	ok	578	0	0	
 vertxServerCats	ok	310	0	0	
-vertxServerZio	tests refused	0	0	0	
-zioHttpServer	tests refused	0	0	0	
+vertxServerZio	ok	307	0	0	
+zioHttpServer	ok	314	0	0	
 awsLambdaCore	ok	2	0	0	
 awsLambdaZio	ok	0	0	0	
 awsLambdaCatsEffect	ok	6	0	0	
@@ -81,6 +81,6 @@ play29Client	ok	69	0	0
 openapiCodegenCore	ok	139	0	0	
 openapiCodegenSbt	ok	0	0	0	
 openapiCodegenCli	ok	0	0	0	
-examples	refused	0	0	0	
+examples	ok	0	0	0	
 documentation	ok	0	0	0	
 nettyServerCats	ok	333	0	0	

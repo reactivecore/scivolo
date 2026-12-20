@@ -14,10 +14,10 @@ one that got worse blocks the release.
 | [Kreuzberg](https://github.com/reactivecore/kreuzberg) | [v0.15.1](../tests/projects/kreuzberg) | 19 of 19 | 249 of 249 | 19 of 19 | 249 of 249 |
 | [native-io](https://github.com/reactivecore/native-io) | [v0.1.0](../tests/projects/native-io) | 14 of 14 | 1016 of 1016 | 14 of 14 | 1016 of 1016 |
 | [Ox](https://github.com/softwaremill/ox) | [v1.1.1](../tests/projects/ox) | 8 of 8 | 1029 of 1029 | 8 of 8 | 1029 of 1029 |
-| [Pekko](https://github.com/apache/pekko) | [v2.0.0-RC1](../tests/projects/pekko) | 9 of 9 | 1795 of 1796 | 9 of 9 | 1795 of 1796 |
+| [Pekko](https://github.com/apache/pekko) | [v2.0.0-RC1](../tests/projects/pekko) | 9 of 9 | 1794 of 1795 | 9 of 9 | 1794 of 1795 |
 | [Play JSON](https://github.com/playframework/play-json) | [3.0.6](../tests/projects/play-json) | 2 of 2 | 593 of 596 | 2 of 2 | 593 of 596 |
 | [sttp client4](https://github.com/softwaremill/sttp) | [v4.1.4](../tests/projects/sttp) | 1 of 1 | 706 of 706 | 1 of 1 | 706 of 706 |
-| [Tapir](https://github.com/softwaremill/tapir) | [v1.14.2](../tests/projects/tapir) | 80 of 85 | 6829 of 6830 | 85 of 85 | 7513 of 7513 |
+| [Tapir](https://github.com/softwaremill/tapir) | [v1.14.2](../tests/projects/tapir) | 85 of 85 | 7513 of 7513 | 85 of 85 | 7513 of 7513 |
 | [usql](https://github.com/reactivecore/usql) | [v0.6.0](../tests/projects/usql) | 1 of 1 | 149 of 149 | 1 of 1 | 149 of 149 |
 <!-- /projects -->
 

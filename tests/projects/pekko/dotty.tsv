@@ -5,6 +5,6 @@ slf4j	ok	18	0	0
 actor-typed	ok	0	0	0	
 actor-testkit-typed	ok	175	0	1	
 stream	ok	0	0	0	
-remote	ok	768	1	11	org.apache.pekko.remote.transport.NettyTransportSpec: NettyTransport should bind to specified tcp address
+remote	ok	767	1	11	org.apache.pekko.remote.transport.NettyTransportSpec: NettyTransport should bind to specified tcp address
 actor-tests	ok	602	0	0	
 actor-typed-tests	ok	149	0	0	
