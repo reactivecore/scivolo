@@ -978,6 +978,11 @@ pub const PROGRAMS: &[Program] = &[
     program("annotatedsams", "Main", "closures of functional interfaces with annotated members are lambdas"),
     program("repeatedtrees", "Main", "macros that use a tree with definitions twice, or in a quote's splice"),
     program(
+        "repeatedfunctions",
+        "repeatedfunctions",
+        "methods with repeated parameters as functions of sequences, overloads with by-name ones",
+    ),
+    program(
         "constructortries",
         "Main",
         "`try` statements in the bodies of local classes in by-name arguments bind their variables",

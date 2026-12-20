@@ -96,7 +96,10 @@ impl Matcher<'_> {
             });
         }
         if let Some(hole) = self.hole(p) {
-            return Ok(self.conforms(s, hole) && self.closed(s));
+            if self.conforms(s, hole) {
+                return Ok(self.closed(s));
+            }
+            return if let T::Typed { expr, .. } = st { self.matches(expr, p) } else { Ok(false) };
         }
         if let T::Apply { fun, args } = pt
             && let T::TypeApply { fun, args: targs } = *self.tpd.tree(fun)

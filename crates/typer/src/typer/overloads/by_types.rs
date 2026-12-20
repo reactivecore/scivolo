@@ -72,7 +72,7 @@ impl Resolution {
             let approx = t.result_type_approx(rest, (binder, &params), Some(s), Pt::Type(result));
             rest = approx.ok_or(DEPENDENT)?.0;
         }
-        let elem = formals.last().and_then(|&p| t.repeated_elem(p));
+        let elem = formals.last().and_then(|&p| t.repeated_param_elem(p));
         if elem.is_some() {
             formals.pop();
         }

@@ -132,8 +132,7 @@ pub fn annotations(
 /// class `<repeated>` of repeated parameter types and `summonFrom`'s scrutinee type `implicit`.
 pub fn define_specials(u: &mut Universe) -> Result<(), Refusal> {
     let scala = u.package("scala").ok_or("a library without package scala")?;
-    let synthetic = tasty::Flags::default().with(tasty::tags::SYNTHETIC);
-    crate::special::special(u, scala, names::nme::REPEATED_PARAM_CLASS, tasty::Kind::Class, synthetic);
+    crate::special::repeated_param_class(u);
     crate::special::implicit_scrutinee(u, scala);
     Ok(())
 }

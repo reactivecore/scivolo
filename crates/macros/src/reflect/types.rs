@@ -61,15 +61,12 @@ impl Host {
         self.dealias_keeping(t, true)
     }
 
-    /// Determines whether `a <:< b`, a repeated argument type `<repeated>[T]` below `Seq[T]` (the
-    /// parent dotty's `RepeatedParamClass` has); refused where `decided` refuses a `false` and as
+    /// Determines whether `a <:< b`; refused where `decided` refuses a `false` and as
     /// `completed_parts` refuses.
     pub fn is_subtype(&mut self, a: TypeId, b: TypeId) -> Fallible<bool> {
         self.completed_parts(a)?;
         self.completed_parts(b)?;
-        let seq = self.u.from_repeated(a);
-        let holds =
-            self.u.is_subtype_in(a, b, &mut NoVars) || seq != a && self.u.is_subtype_in(seq, b, &mut NoVars);
+        let holds = self.u.is_subtype_in(a, b, &mut NoVars);
         self.decided(holds, [a, b])
     }
 

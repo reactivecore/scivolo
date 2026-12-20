@@ -189,7 +189,7 @@ impl Typer<'_> {
             Ok(sam) => sam.flatten(),
             Err(what) => return self.unsupported(id, what),
         };
-        let mut fun_args = param_types;
+        let mut fun_args: Vec<TypeId> = param_types.into_iter().map(|p| self.seq_of_repeated(p)).collect();
         fun_args.push(result);
         let erased_tpe =
             any_erased.then(|| self.erased_function_of(&params_syms, result, contextual)).flatten();
