@@ -6694,3 +6694,28 @@ fn avoided_applications_keep_their_approximations() {
         ],
     );
 }
+
+/// An any-kinded argument is accepted where the alias takes one, and the type that results is
+/// refused for a value if it is any-kinded too.
+#[test]
+fn any_kinded_arguments_of_aliases() {
+    let defs = "object O {\n  type A[X <: AnyKind] = X\n  type C[M, X <: AnyKind] = M\n  \
+                opaque type D[X <: AnyKind] = Int\n  opaque type E[X <: AnyKind] = X\n  type F[M, X] = M\n}\n";
+    let rejected = [
+        ("def f(x: O.A[AnyKind]) = 1\n", "Missing type parameter for O.A[AnyKind]"),
+        ("def f(x: O.E[AnyKind]) = 1\n", "Missing type parameter for O.E[AnyKind]"),
+        ("def f[X <: AnyKind](x: O.A[X]) = 1\n", "Missing type parameter for"),
+        ("def f[X <: AnyKind](x: O.E[X]) = 1\n", "Missing type parameter for"),
+        ("def f(x: O.F[Int, AnyKind]) = 1\n", "unsupported AnyKind argument"),
+    ];
+    for (code, error) in rejected {
+        check(&[(&format!("{defs}{code}"), error)], &[]);
+    }
+    check(
+        &[],
+        &[
+            &format!("{defs}def f(x: O.C[Int, AnyKind]): Int = x\n"),
+            &format!("{defs}def f[X <: AnyKind](x: O.D[AnyKind], y: O.D[X], z: O.C[Int, List]) = 1\n"),
+        ],
+    );
+}

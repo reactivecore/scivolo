@@ -2134,6 +2134,14 @@ fn refuses(name: &str, code: &str, message: &str) {
     assert!(stderr.contains(message), "{stderr}");
 }
 
+/// A `@tailrec` method of a value class calling itself on another value but not last is refused.
+#[test]
+fn calls_through_a_value_class_outside_tail_position_are_errors() {
+    let code = "class Cell(val tail: Cell)\nimplicit class Cells(val self: Cell) extends AnyVal {\n  \
+                @annotation.tailrec\n  def count: Int = if self == null then 0 else 1 + self.tail.count\n}\n";
+    refuses("valuetailrec", code, "Cannot rewrite recursive call: it is not in tail position");
+}
+
 /// A method's generic signature mentions a recursive match alias whose expansions grow.
 #[test]
 fn signatures_expand_a_recursive_match_alias_once() {
