@@ -61,6 +61,30 @@ fn inferred_types_of_static_nested_java_classes_conform_to_java_s() {
     runs_as_checked("staticnested", "Main", "staticnested.check");
 }
 
+/// Java classes whose signatures, bounds and parents name classes nested in a Scala object of the
+/// run, or inherited from a Scala class's parents, imported by the Scala files that define and use
+/// them, compile in each rotation of the files, sorted and reversed, and print dotty's output.
+#[test]
+fn java_classes_naming_nested_scala_classes_compile_in_any_file_order() {
+    let Some((_, out)) = scivolo("cyclic") else { return };
+    let sources = root().join("tests/jvm/javasources/cyclic");
+    let names = ["A.scala", "Builder.java", "In.java", "Inherits.java", "Sub.java", "Z.scala"];
+    let mut files = names.map(|f| sources.join(f));
+    let check = std::fs::read_to_string(sources.with_extension("check")).expect("the check");
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    for _ in 0..2 {
+        for _ in 0..files.len() {
+            files.rotate_left(1);
+            let _ = std::fs::remove_dir_all(&out);
+            run(Command::new(env!("CARGO_BIN_EXE_scivolo-jvm")).arg("-d").arg(&out).args(&files));
+            let classpath = format!("{}:{}", out.display(), library.display());
+            let stdout = run(Command::new("java").args(["-Xverify:all", "-cp", &classpath, "cyclic.Cyclic"]));
+            assert_eq!(stdout, check, "{files:?}");
+        }
+        files.reverse();
+    }
+}
+
 /// Compiles tests/jvm/javasources/`dir`, runs `main` on `java -Xverify:all` and compares its
 /// output with tests/jvm/javasources/`check`.
 fn runs_as_checked(dir: &str, main: &str, check: &str) {

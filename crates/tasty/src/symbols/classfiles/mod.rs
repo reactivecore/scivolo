@@ -25,7 +25,9 @@ mod visibility;
 
 pub use annotation::Retention;
 pub use classpath::JavaClasses;
-pub use java_sources::{JavaSources, SourceAnnotation, SourceArg, WrittenSignatures, WrittenType};
+pub use java_sources::{
+    JavaSources, NestedClass, SourceAnnotation, SourceArg, WrittenSignatures, WrittenType,
+};
 pub use loaders::Loaders;
 pub use nullness::Nullness;
 pub use package_files::PackageFiles;

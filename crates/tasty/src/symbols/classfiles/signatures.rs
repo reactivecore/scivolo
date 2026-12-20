@@ -258,7 +258,7 @@ fn class_ref(u: &mut Universe, internal: &str) -> TypeId {
         && u.java_class_info(internal).is_none()
         && let Some(class) = scala_class(u, internal)
     {
-        return scala_class_ref(u, class);
+        return scala_class_ref(u, &class);
     }
     let pkg = u.enter_package(&pkg.replace('/', "."));
     let pkg = u.types.intern(Type::Package(pkg));

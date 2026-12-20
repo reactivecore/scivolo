@@ -39,6 +39,7 @@ mod java_annotation_args;
 mod java_source_annotations;
 mod modifier_errors;
 mod module_vals;
+mod nested_classes;
 mod non_cyclic;
 mod opaque_cycles;
 mod package_private;

@@ -26,6 +26,10 @@ enters Java classes of jars from their class files on lookup.
   unit. Names are resolved as in a Java unit: type variables, member classes of the
   enclosing classes and their supertypes, single-type imports, the package (Scala classes of the
   run included), on-demand imports, `java.lang`.
+- dotty completes a Scala object when a Java name selects from it. A universe cannot call the
+  typer, so the typer records the classes written in each top-level class before it types
+  anything, and completes the Scala classes that Java sources extend; a name of a class not
+  entered yet resolves by that record.
 - After the Scala classes are written, javac compiles the Java files into the same directory, with
   that directory and the classpath on its classpath.
 

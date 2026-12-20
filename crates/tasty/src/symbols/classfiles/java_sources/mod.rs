@@ -23,6 +23,7 @@ mod written_positions;
 mod written_types;
 
 pub use member_annotations::{SourceAnnotation, SourceArg};
+pub use scala_classes::NestedClass;
 pub use written_positions::{WrittenSignatures, WrittenType};
 
 use super::super::Universe;
