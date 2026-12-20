@@ -281,3 +281,10 @@ object Owners:
       val a = rs.map { r => r match { case '[t] => Escaped(0, "", Option.empty[Expr[t]]) } }
       a.size
     go()
+
+object Functions:
+  inline def parameter(inline f: Any): String = ${ parameterImpl('f) }
+
+  def parameterImpl(f: Expr[Any])(using Quotes): Expr[String] = f match
+    case '{ $g: (a => b) } => Expr(Type.show[a])
+    case _                 => Expr("no function")

@@ -63,6 +63,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 99 | Scala Native | not reported | no |
 | 100 | dotty | not reported | yes |
 | 101 | dotty | not reported | no |
+| 102 | dotty | not reported | no |
 | 103 | dotty | not reported | no |
 | 107 | dotty | not reported | no |
 
@@ -2966,6 +2967,50 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-20, reproduces.
      - **scivolo**: no — the trait keeps `u()` as a deferred accessor and computes the value in a method of its own
        (case 3, #1137).
+102. **A back-quoted pattern in a quote, or in an inline method of a library, matches every value**:
+     TASTy does not hold the `Backquoted` attachment, so `PatternMatcher` takes the identifier read
+     from TASTy for a variable pattern (`WildcardPattern`).
+     - **Reproduce**: `scala-cli run -S 3.9.0 Mac.scala Main.scala`.
+
+       ```scala
+       // Mac.scala
+       import scala.quoted.*
+       object Mac {
+         inline def m(x: Int): String = ${ mImpl('x) }
+         def mImpl(x: Expr[Int])(using Quotes): Expr[String] =
+           '{ val y = 3; $x match { case `y` => "y"; case _ => "other" } }
+       }
+       ```
+
+       ```scala
+       // Main.scala
+       @main def run(): Unit = println(Mac.m(3) + " " + Mac.m(4))
+       ```
+
+     - **Expected**: `y other`; a back-quoted identifier is a stable identifier pattern (the
+       language specification, 8.1.5).
+     - **Observed**: `y y`.
+     - **Reproduce**, inline method of a library: `scala-cli --power package --library -S 3.9.0
+       Lib.scala -o lib.jar`, then `scala-cli run -S 3.9.0 --jar lib.jar Use.scala`.
+
+       ```scala
+       // Lib.scala
+       object Lib {
+         val own = 7
+         inline def m(x: Int): String = x match { case `own` => "own"; case _ => "other" }
+       }
+       ```
+
+       ```scala
+       // Use.scala
+       @main def use(): Unit = println(Lib.m(7) + " " + Lib.m(4))
+       ```
+
+     - **Expected**: `own other`, as `scala-cli run -S 3.9.0 Lib.scala Use.scala` prints.
+     - **Observed**: `own own`.
+     - **Checked**: 2026-12-20, both reproduce.
+     - **scivolo**: no — prints `y other` and `own other` (case 3, `tests/jvm/inlinedidentifiers`).
+
 103. **A recompiled macro expands in its old version where a macro of the class path has run it**: the class
      loader of the macros, with the old class, stays for the run of the suspended files
      (`Driver.finish` makes a new one from the second such run on).

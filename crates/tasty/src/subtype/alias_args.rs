@@ -6,6 +6,12 @@ use super::Cmp;
 use crate::types::TypeId;
 
 impl Cmp<'_> {
+    /// Expands `tycon[args]` for alias `tycon` of `alias`: a type lambda's body, `alias[args]` for an
+    /// alias of a type constructor (dotty's `superTypeNormalized`, `applyIfParameterized`).
+    pub fn expanded(&mut self, tycon: TypeId, alias: TypeId, args: &[TypeId]) -> Option<TypeId> {
+        self.u.expand(tycon, args).or_else(|| (!args.is_empty()).then(|| self.apply(alias, args)))
+    }
+
     /// `a <: tycon2[args2]` for `a` an application of the same alias as `tycon2` to `args1`: by
     /// the arguments, then also by both expansions, keeping the weaker constraint, GADT
     /// constraints frozen (dotty's `isMatchingApply` with `tryAlso`).

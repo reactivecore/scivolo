@@ -3,6 +3,7 @@
 //! The kinds of trees the type tests of `quotes.reflect` tell apart.
 
 use crate::host::Host;
+use names::nme;
 use tasty::Type;
 use typer::tpd::{TNodeId, Tree as T};
 
@@ -128,9 +129,10 @@ impl Host {
             name.is_type || self.tpd.sym(t).is_some_and(|s| self.u.symbol(s).kind.is_type())
         };
         match *self.tpd.tree(t) {
-            T::Ident { ref name } if is_type(name) && self.names.text(name.name) == "_" => {
-                Kind::WildcardTypeTree
-            }
+            T::Ident { ref name } if self.names.text(name.name) == nme::WILDCARD => match name.is_type {
+                true => Kind::WildcardTypeTree,
+                false => Kind::Ident,
+            },
             T::Ident { ref name } if is_type(name) => Kind::TypeIdent,
             T::Select { qualifier, ref name } if is_type(name) => match self.kind(qualifier).is_type() {
                 true => Kind::TypeProjection,

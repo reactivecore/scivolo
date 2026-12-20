@@ -74,7 +74,8 @@ impl Typer<'_> {
 
     /// `t` with every type variable in it instantiated (dotty's `isFullyDefined` with
     /// `ForceDegree.flipBottom`): in the direction its declared bounds give (`instDecision`), else
-    /// from below unless its lower bound is `Nothing`.
+    /// from below unless its lower bound is `Nothing` or it occurs only contravariantly, as `T` of
+    /// `T => Int`.
     pub fn fully_defined(&mut self, t: TypeId) -> Result<TypeId, Refusal> {
         self.fully_defined_as(t, false)
     }
@@ -117,7 +118,7 @@ impl Typer<'_> {
             if open.is_empty() {
                 return Ok(t);
             }
-            let variances = if bottom_ok { self.types().occurrence_variances(t) } else { Default::default() };
+            let variances = self.types().occurrence_variances(t);
             for v in open {
                 if self.constraint.instance(v).is_some() {
                     continue;

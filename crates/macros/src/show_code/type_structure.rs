@@ -9,7 +9,7 @@ use crate::reflect::Fallible;
 use names::nme;
 use std::ops::{Deref, DerefMut};
 use syntax::ast::constant::Constant as C;
-use tasty::{Binder, Const, Kind, NameId, SymbolId, Type, TypeId, constant};
+use tasty::{Binder, Const, Kind, NO_TYPE, NO_TYPE_STRUCTURE, NameId, SymbolId, Type, TypeId, constant};
 
 const STRUCTURE: typer::Refusal =
     typer::Refusal::gap("Printer.TypeReprStructure of a type the frontend does not print");
@@ -103,6 +103,7 @@ impl Host {
                 None => self.node(out, "ThisType", &[inner], None)?,
             },
             Type::NoPrefix => out.push_str("NoPrefix()"),
+            NO_TYPE => out.push_str(NO_TYPE_STRUCTURE),
             Type::Applied(tycon, args) => {
                 let args = self.u.types_of(args).to_vec();
                 self.node(out, "AppliedType", &[tycon], Some(&args))?

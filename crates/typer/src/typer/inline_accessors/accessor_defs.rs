@@ -8,7 +8,7 @@
 use super::super::Typer;
 use super::Access;
 use super::accessor_spans::accessor_span;
-use super::accessor_types::{Clause, accessor_tpt};
+use super::accessor_types::Clause;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::{name_kinds, nme};
@@ -19,7 +19,7 @@ use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 /// Makes `def inline$m(ps): T = C.this.m(ps)` in class `host` for `access`, or
 /// `def inline$m_=(x$0: T): Unit = C.this.m = x$0` for a setter; `None`, reported at `span`, if
-/// a type cannot be rebuilt around its parameters or a setter, a method with parameters or a
+/// a setter, a method with parameters or a
 /// nested or dependent context function type has a context function result. A parameterless
 /// member of a context function type is forwarded in a closure, `(x$0: A) ?=> C.this.m.apply(x$0)`
 /// (dotty's `etaExpandCFT`), typed in `ctx`.
@@ -39,7 +39,8 @@ pub fn accessor_def(
     {
         info = t.u.intern_type(Type::Sym(prefix, accessed));
     }
-    let mut clauses = if access.setter { Vec::new() } else { method_clauses(t.u, &mut info) };
+    let symbols = t.syms.param_clauses.get(&accessed).cloned().unwrap_or_default();
+    let mut clauses = if access.setter { Vec::new() } else { method_clauses(t.u, &mut info, symbols) };
     let context_result = t.is_context_function_type(info);
     let value = t.u.by_name(info).unwrap_or(info);
     let plain = t.context_function_parts(value).is_some_and(|(_, r)| !t.is_context_function_type(r));
@@ -49,7 +50,7 @@ pub fn accessor_def(
     }
     let result = if access.setter {
         let params = vec![(t.u.intern_name(&name_kinds::synthetic_param(0)), info)];
-        clauses.push(Clause { binder: None, params, flags: f::TERM_PARAM });
+        clauses.push(Clause { binder: None, params, syms: Vec::new(), flags: f::TERM_PARAM });
         crate::defn::type_ref(t.u, t.defn.unit)
     } else {
         t.u.by_name(info).unwrap_or(info)
@@ -73,7 +74,7 @@ pub fn accessor_def(
             let name = TName { name: t.name(&pname), is_type };
             let elem = if is_type { None } else { t.repeated_elem(ptype) };
             let written = elem.and_then(|e| t.repeated_written(e)).unwrap_or(ptype);
-            let tpt = accessor_tpt(t, written, &clauses[..=i], span)?;
+            let tpt = t.accessor_tpt(written, &clauses[..=i]);
             let mods = t.ast.mods(Modifiers::with_flags(clause.flags));
             params.push(match is_type {
                 true => t.ast.node(Tree::TypeDef { name, rhs: tpt, mods }),
@@ -98,7 +99,7 @@ pub fn accessor_def(
         defs.push(t.ast.list(&params));
     }
 
-    let tpt = accessor_tpt(t, result, &clauses, span)?;
+    let tpt = t.accessor_tpt(result, &clauses);
     let paramss = t.ast.clauses(&defs);
     let private = t.u.symbol(accessed).flags.has(tasty::tags::PRIVATE);
     let flags = f::SYNTHETIC.or(if private { f::FINAL } else { f::EMPTY });
@@ -109,9 +110,11 @@ pub fn accessor_def(
     Some(def)
 }
 
-/// The parameter clauses of method type `info`, which is left at the method's result.
-fn method_clauses(u: &Universe, info: &mut TypeId) -> Vec<Clause> {
+/// The parameter clauses of method type `info`, which is left at the method's result, with the
+/// parameters `symbols` of its value clauses, none of a method read from TASTy.
+fn method_clauses(u: &Universe, info: &mut TypeId, symbols: Vec<Vec<SymbolId>>) -> Vec<Clause> {
     let mut clauses = Vec::new();
+    let mut symbols = symbols.into_iter();
     while let Type::Poly { binder, params, result: r } | Type::Method { binder, params, result: r, .. } =
         *u.ty(*info)
     {
@@ -121,7 +124,9 @@ fn method_clauses(u: &Universe, info: &mut TypeId) -> Vec<Clause> {
             Type::Method { implicit: true, .. } => f::TERM_PARAM.or(f::IMPLICIT),
             _ => f::TERM_PARAM,
         };
-        clauses.push(Clause { binder: Some(binder), params: u.params_of(params).to_vec(), flags });
+        let syms = if flags.is(f::TYPE_PARAM) { None } else { symbols.next() };
+        let params = u.params_of(params).to_vec();
+        clauses.push(Clause { binder: Some(binder), params, syms: syms.unwrap_or_default(), flags });
         *info = r;
     }
     clauses

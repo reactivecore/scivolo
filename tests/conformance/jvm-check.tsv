@@ -68,6 +68,7 @@ jvm/constructortries	same
 jvm/contextfunctiontags	same		
 jvm/contextnamedargs	same		
 jvm/contextxxl	differ	B.class	upstream bug 18 (case 3)
+jvm/contravariantparams	same		
 jvm/ctorlambdacaptures	same		
 jvm/ctorlambdaclasses	same		
 jvm/ctorlocalclasses	same		
@@ -126,6 +127,7 @@ jvm/inapplicableextensions	same
 jvm/infixuntupling	same		
 jvm/inheritedreturns	same		
 jvm/inlinearggivens	scalac failed		dotty refuses, suspected dotty bug, upstream bug 66 (case 3), #862
+jvm/inlinedidentifiers	differ	inlinedidentifiers$package$.class	upstream bug 102 (case 3), #913
 jvm/inlinedlocaltags	same		
 jvm/inlinedsingletons	same		
 jvm/inlinegivens	same		
@@ -274,6 +276,7 @@ jvm/privateobjects	same
 jvm/privateopaques	same		
 jvm/privatestatics	same		
 jvm/quotepathtags	same		
+jvm/quotepatterns	differ	Calls$.class Selections$.class Variances$.class	sharing of types in the pickled quote patterns, a line number (cosmetic)
 jvm/quotesbound	same		
 jvm/recompiledprefix	scalac failed		compiles against its lib
 jvm/recompiledselfprefix	scalac failed		compiles against its lib
@@ -322,6 +325,7 @@ jvm/singletonarrays	same
 jvm/singletonbounds	same		
 jvm/singletongivens	same		
 jvm/singletonunionimplicit	same		
+jvm/stablepatterns	differ	stablepatterns$package$.class	line numbers of an inline parameter as a stable identifier pattern (cosmetic, #911)
 jvm/staticassign	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/staticclasses	same		
 jvm/staticdeflocals	same		

@@ -10,18 +10,19 @@ use crate::typer::NOT_FOUND;
 use names::nme;
 use syntax::ast::Span;
 use tasty::defn::MAX_TUPLE_ARITY;
-use tasty::{Binding, Kind, NameId, Type, TypeId};
+use tasty::{Binding, Kind, NameId, SymbolId, Type, TypeId};
 
 /// The largest number of tuple elements unrolled.
 const MAX_UNROLLED: usize = 1024;
 
 impl Inlining<'_> {
-    /// `constValueTuple[t]` or `summonAll[t]` (`summon`) as a tuple of the constants or
-    /// implicits of `t`'s element types, typed as `t`.
+    /// `constValueTuple[t]` or `summonAll[t]` as a tuple of the constants or, with owner
+    /// `summoned_for`, the implicits of `t`'s element types, the inline calls in them expanded,
+    /// typed as `t`.
     pub fn tuple_intrinsic(
         &mut self,
         targ: TNodeId,
-        summon: bool,
+        summoned_for: Option<SymbolId>,
         span: Span,
     ) -> Result<TNodeId, Unsupported> {
         let tpe = self.tpd.tpe(targ);
@@ -29,12 +30,13 @@ impl Inlining<'_> {
         let types = self.unrolled_tuple(tpe, MAX_UNROLLED).ok_or(unknown)?;
         let mut elems = Vec::new();
         for t in types {
-            elems.push(match summon {
-                true => {
+            elems.push(match summoned_for {
+                Some(owner) => {
                     let at = self.tpd.span(targ).start_pos();
-                    self.summon(t, at)?.ok_or((span.focus(), NOT_FOUND))?
+                    let found = self.summon_open(t, at)?.ok_or((span.focus(), NOT_FOUND))?;
+                    self.transform(found, owner)?
                 }
-                false => {
+                None => {
                     let value =
                         self.const_value(t).ok_or((span, "constValue of a type that is not constant"))?;
                     self.literal(value, span)

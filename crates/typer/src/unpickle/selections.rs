@@ -5,6 +5,8 @@
 
 use super::{Refusal, Unpickler};
 use crate::defn::{ref_type, type_ref};
+use crate::pickle::linked_class;
+use crate::sealed::is_contained_in;
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::stability::is_stable_member;
 use names::nme;
@@ -66,7 +68,7 @@ impl Unpickler<'_> {
             return Ok(self.bare(T::Select { qualifier: qual, name }, Some(tpe), None));
         }
         let (sym, prefix) = match self.at_signature((prefix, found), id, is_type) {
-            Ok(sym) => (sym, prefix),
+            Ok(sym) => (self.accessible(sym, (prefix, &name), (id, is_type))?, prefix),
             Err(refusal) => {
                 let revealed = self.u.revealed_opaque(prefix).ok_or(refusal)?;
                 let found = self.u.member_of_type(revealed, &name);
@@ -76,6 +78,32 @@ impl Unpickler<'_> {
         let sym = super::concrete::preferred(self.u, prefix, sym);
         self.check_selected(sym)?;
         Ok(self.selection(id, qual, prefix, sym, is_type))
+    }
+
+    /// Finds the member that selection `id` of `sym`, found first in `prefix` under `name`, refers
+    /// to: the inherited one if `sym` is private in a class that does not contain the code read, as
+    /// `step` of `class Base(val step: Int)` for a `Sub` of `class Sub(step: Int) extends Base(step)`
+    /// (dotty's `accessibleDenot`).
+    fn accessible(
+        &mut self,
+        sym: SymbolId,
+        (prefix, name): (TypeId, &str),
+        (id, is_type): (NodeId, bool),
+    ) -> Result<SymbolId, Refusal> {
+        let Some(owner) = self.u.symbol(sym).owner.filter(|_| self.u.symbol(sym).flags.has(PRIVATE)) else {
+            return Ok(sym);
+        };
+        let linked = [Some(owner), linked_class(self.u, owner)];
+        if linked.into_iter().flatten().any(|c| is_contained_in(self.u, self.owner, c)) {
+            return Ok(sym);
+        }
+        let widened = self.u.widen(prefix);
+        let Some(class) = self.u.class_symbol(widened) else { return Ok(sym) };
+        let inherited = self.u.member_where(class, name, |u, m| !u.symbol(m).flags.has(PRIVATE));
+        if inherited.is_empty() {
+            return Ok(sym);
+        }
+        self.at_signature((prefix, inherited), id, is_type)
     }
 
     /// `SELECTin`: the member of the class the tree states, else of its base classes.

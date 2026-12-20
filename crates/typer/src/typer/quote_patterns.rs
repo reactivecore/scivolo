@@ -4,6 +4,7 @@
 //! Quote patterns `case '{ ... }` and `case '[ ... ]` (dotty's `typedQuotePattern` and
 //! `desugar.quotedPattern`).
 
+use super::quote_type_definitions::AfterTypeVariables;
 use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
@@ -45,20 +46,18 @@ impl Typer<'_> {
             _ => ANY,
         };
         let body = self.adapted_to_expected(body, quoted_pt);
-        if self.defines_type_variables(body) {
-            return self.unsupported(id, "type variable definitions in a quote pattern");
-        }
         let saved = self.quote_pattern.replace(QuotePatternScope {
             outer: ctx,
             type_vars: Vec::new(),
             before: SymbolId(self.u.next_symbol().0 - 1),
         });
         let quoted = if is_type { Mode::QUOTED_TYPE_PATTERN } else { Mode::QUOTED_EXPR_PATTERN };
-        let qctx =
-            Ctx { mode: ctx.mode.without(Mode::PATTERN).with(quoted), staging: ctx.staging + 1, ..ctx };
+        let qctx = Ctx { mode: ctx.mode.without(Mode::PATTERN), staging: ctx.staging + 1, ..ctx };
+        let AfterTypeVariables { binds: mut bindings, body, ctx: qctx } =
+            self.typed_quote_type_definitions(body, qctx);
+        let qctx = qctx.with_mode(qctx.mode.with(quoted));
         let body = if is_type { self.typed_type(body, qctx) } else { self.typed(body, Pt::Any, qctx) };
         self.quote_pattern = saved;
-        let mut bindings = Vec::new();
         self.extract_type_bindings(body, 1, &mut bindings);
         self.check_quote_pattern(body);
         let tpe = self.tpd.tpe(body);
@@ -151,14 +150,5 @@ impl Typer<'_> {
         self.ast.with_span(tpt, at);
         self.splices.insert(tpt, typed);
         tpt
-    }
-
-    /// Whether quote pattern body `t` starts with type variable definitions `type t`.
-    fn defines_type_variables(&self, t: NodeId) -> bool {
-        let Tree::Block { stats, .. } = *self.ast.tree(t) else { return false };
-        self.ast.items(stats).first().is_some_and(|&s| match *self.ast.tree(s) {
-            Tree::TypeDef { name, .. } => self.is_var_pattern(s, self.text(name.name)),
-            _ => false,
-        })
     }
 }

@@ -994,6 +994,32 @@ pub const PROGRAMS: &[Program] = &[
         "methods with repeated parameters as functions of sequences, overloads with by-name ones",
     ),
     program(
+        "quotepatterns",
+        "quotepatterns",
+        "macros that match quote patterns with inferred type arguments and bound type variables",
+    ),
+    program(
+        "macrooverloads",
+        "macrooverloadsMain",
+        "macros that call `Select.overloaded` with overloads of a class and its base classes",
+    ),
+    program(
+        "macrobasetypes",
+        "macrobasetypesMain",
+        "macros that ask for the base type of a class the type does not derive from",
+    ),
+    program("stablepatterns", "stablepatterns", "macros that match stable identifiers named as variables"),
+    program(
+        "inlinedidentifiers",
+        "inlinedidentifiers",
+        "back-quoted patterns in quotes and inline methods, where dotty matches every value",
+    ),
+    program(
+        "contravariantparams",
+        "contravariantparams",
+        "parameter types of functions inferred from a type parameter with a lower bound",
+    ),
+    program(
         "constructortries",
         "Main",
         "`try` statements in the bodies of local classes in by-name arguments bind their variables",

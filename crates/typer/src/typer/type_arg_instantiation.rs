@@ -60,8 +60,10 @@ impl Typer<'_> {
             }
             let any_kind = self.u.class_symbol(hi) == Some(self.u.defn().any_kind);
             if var.is_none() && !any_kind && !self.is_nothing_arg(arg) {
-                let of_any_kind = self.u.class_symbol(arg) == Some(self.u.defn().any_kind);
-                let wrong = self.type_arity(arg) != arity;
+                let found = self.type_arity(arg);
+                let seen = self.u.dealias(arg);
+                let of_any_kind = self.u.class_symbol(seen) == Some(self.u.defn().any_kind);
+                let wrong = if seen == arg { found } else { self.type_arity(seen) } != arity;
                 match outside.as_deref_mut() {
                     Some(outside) if wrong || of_any_kind => {
                         let upper = (arity > 0).then_some(hi);

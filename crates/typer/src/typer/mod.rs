@@ -240,6 +240,7 @@ mod quote_pattern_checks;
 mod quote_patterns;
 mod quote_tags;
 pub mod quote_type_bindings;
+mod quote_type_definitions;
 mod reachability;
 mod realizable_members;
 mod reassignment;

@@ -38,6 +38,7 @@ impl Ast {
                 self.is_type(*op)
             }
             Tree::Parens { t } => self.is_type(*t),
+            Tree::Block { expr: Some(e), .. } => self.is_type(*e),
             Tree::Annotated { arg, .. } => self.is_type(*arg),
             Tree::Tuple { trees } => self.items(*trees).first().is_some_and(|&t| {
                 let t = match self.tree(t) {

@@ -50,8 +50,7 @@ impl Host {
         let targs = targs.iter().map(|&t| self.type_of(t as u32)).collect::<Result<Vec<_>, _>>()?;
         let terms = terms.iter().map(|&t| self.seen_tree(t as u32)).collect::<Result<Vec<_>, _>>()?;
         let tpe = self.tpd.tpe(qual);
-        let mut members = self.u.member_of_type(tpe, &name);
-        members.retain(|&m| self.u.symbol(m).kind.is_term());
+        let members = self.denoted_terms(tpe, &name)?;
         let chosen = match members[..] {
             [m] => m,
             _ => self.most_specific(qual, &members, (&targs, &terms), to)?,
@@ -59,8 +58,20 @@ impl Host {
         self.applied_with_defaults(qual, chosen, &targs, &terms)
     }
 
-    /// The alternative of `members` applicable to `terms`, its result conforming to `to`, and
-    /// more specific than the others.
+    /// The term members named `name` of `tpe`, inherited overloads included, as `andThen(Lens)`
+    /// beside `andThen(Iso)` of a subclass (dotty's `Type.member`).
+    fn denoted_terms(&mut self, tpe: TypeId, name: &str) -> Fallible<Vec<SymbolId>> {
+        let widened = self.u.widen(tpe);
+        if let Some(c) = self.u.class_symbol(widened).filter(|&c| self.u.is_class(c)) {
+            return self.members_by_name(c, name, false);
+        }
+        let mut members = self.u.member_of_type(tpe, name);
+        members.retain(|&m| self.u.symbol(m).kind.is_term());
+        Ok(members)
+    }
+
+    /// The alternative of `members` with as many type parameters as `targs`, applicable to
+    /// `terms`, its result conforming to `to`, and more specific than the others.
     fn most_specific(
         &mut self,
         qual: TNodeId,
@@ -74,6 +85,10 @@ impl Host {
         let arg_types: Vec<TypeId> = terms.iter().map(|&t| self.tpd.tpe(t)).collect();
         let mut applicable = Vec::new();
         for &m in members {
+            let info = self.u.info(m);
+            if self.u.poly(info).map_or(0, |p| p.params.len()) != targs.len() {
+                continue;
+            }
             let Ok(fun) = self.selected(qual, m, targs) else { continue };
             if let Some(params) = self.params(fun)
                 && params.len() == arg_types.len()
@@ -88,19 +103,29 @@ impl Host {
                 }
             }
         }
-        let specific: Vec<SymbolId> = (0..applicable.len())
-            .filter(|&i| {
-                let mine = applicable[i].1.clone();
-                (0..applicable.len()).all(|j| {
-                    i == j || mine.iter().zip(&applicable[j].1).all(|(&a, &b)| self.u.is_subtype(a, b))
-                })
-            })
-            .map(|i| applicable[i].0)
-            .collect();
-        let [m] = specific[..] else {
-            return unsupported("Select.overloaded without one most specific applicable alternative");
-        };
-        Ok(m)
+        let best = (0..applicable.len()).find(|&i| {
+            (0..applicable.len()).all(|j| i == j || self.is_better(&applicable[i], &applicable[j]))
+        });
+        match best {
+            Some(i) => Ok(applicable[i].0),
+            None => unsupported("Select.overloaded without one most specific applicable alternative"),
+        }
+    }
+
+    /// Determines whether alternative `a` of its parameter types is better than `b`: by a point
+    /// for more specific parameter types and one for a class that derives from the other's (dotty's
+    /// `compareWithTypes`).
+    fn is_better(&mut self, a: &(SymbolId, Vec<TypeId>), b: &(SymbolId, Vec<TypeId>)) -> bool {
+        let mut as_good =
+            |x: &[TypeId], y: &[TypeId]| x.iter().zip(y).all(|(&p, &q)| self.u.is_subtype(p, q));
+        let (wins, loses) = (as_good(&a.1, &b.1), as_good(&b.1, &a.1));
+
+        let owners = (self.u.symbol(a.0).owner, self.u.symbol(b.0).owner);
+        let (Some(x), Some(y)) = owners else { return wins && !loses };
+        if x != y && self.u.derives_from(x, y) {
+            return wins || !loses;
+        }
+        wins && !loses
     }
 
     /// `qual.m[targs]`, at the start of the expansion.
