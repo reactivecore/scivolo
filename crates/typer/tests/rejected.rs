@@ -6608,3 +6608,48 @@ fn f_bounded_pattern_variables_bound_by_themselves() {
         ],
     );
 }
+
+/// A `summonInline` that fails inside an inline implicit an implicit search expanded is E172 at the
+/// end of the call the search is for, not under all of it (#694).
+#[test]
+fn a_failing_summon_inline_in_an_expanded_implicit() {
+    check_codes(&[(
+        "import scala.annotation.implicitNotFound\nimport scala.compiletime.summonInline\n\
+         @implicitNotFound(\"Could not find Sc for type ${T}\")\ntrait Sc[T]\n\
+         object Sc { inline def derived[T]: Sc[T] = summonInline[Sc[T]] }\n\
+         case class Unknown(s: String)\ntrait Foo[T]\nobject Foo {\n\
+         implicit inline def viaSc[T]: Foo[T] = { Sc.derived[T]; new Foo[T] {} }\n\
+         implicit def fb[T](implicit d: DummyImplicit): Foo[T] = new Foo[T] {}\n}\n\
+         def run = println(summon[Foo[Unknown]] != null)\n",
+        &[(172, " != null")],
+    )]);
+}
+
+/// A value of a wrong type assigned to a `var` whose type was inferred is E007 (#703).
+#[test]
+fn assignments_to_a_var_of_an_inferred_type() {
+    check_codes(&[
+        (
+            "//> using options -Yexplicit-nulls\n\
+             object P { var s = \"a\" * 2; def f(): Unit = s = null }\n",
+            &[(7, "null }")],
+        ),
+        (
+            "//> using options -Yexplicit-nulls\n\
+             object P { def f(a: String, b: String): Unit = { var s = a + b; s = null } }\n",
+            &[(7, "null }")],
+        ),
+    ]);
+}
+
+/// A mismatch shows an inline value with its constant type, as `(D.k : (1 : Int))` (#826).
+#[test]
+fn a_mismatch_of_an_inline_value() {
+    check(
+        &[(
+            "object D { inline val k = 1 }\nimport D.k\nobject O { val x: String = k }\n",
+            "Found:    (D.k : (1 : Int))",
+        )],
+        &[],
+    );
+}
