@@ -34,8 +34,9 @@ impl Typer<'_> {
     ) -> bool {
         let Some(c) = self.u.class_symbol(parent) else { return true };
         let at = self.ast.span(p);
+        let cyclic = c == cls || self.u.derives_from(c, cls);
         let (shown_cls, shown) = (self.syms.described(self.u, cls), self.syms.described(self.u, c));
-        if c == cls || self.u.derives_from(c, cls) {
+        if cyclic {
             let text = format!("Cyclic inheritance: {shown_cls} extends itself");
             self.error_at(at, message(CyclicInheritance, "Syntax", true, text));
             return false;

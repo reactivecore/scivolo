@@ -112,6 +112,26 @@ fn renamed_classes_are_referenced_in_their_jdk_package() {
     assert_eq!(u.show(info), "(): Class[>: scala.Nothing <: <FromJavaObject>]");
 }
 
+/// `ThreadInfo`, a trait in javalib, is a class without an accessible constructor, whichever of its
+/// constructor and its parents is asked for first; the only class whose kind differs.
+#[test]
+fn library_classes_have_the_kind_of_their_jdk_class_files() {
+    for constructor_first in [true, false] {
+        let Some(mut u) = with_jdk_21() else { return };
+        let info = class(&mut u, "java.lang.management", "ThreadInfo");
+        if !constructor_first {
+            u.parents(info);
+        }
+        assert_eq!(u.decls_named(info, "<init>"), [], "constructor first: {constructor_first}");
+        assert!(!u.is_trait(info), "constructor first: {constructor_first}");
+    }
+    let Some(mut u) = with_jdk_21() else { return };
+    for (pkg, name, c) in public_jdk_21_classes(&mut u) {
+        let interface = u.jdk_class_of(c).unwrap().access & classfile::ACC_INTERFACE != 0;
+        assert_eq!(u.is_trait(c), interface, "{pkg}.{name}");
+    }
+}
+
 #[test]
 fn nested_javalib_classes_get_the_jdk_object_of_their_static_nested_classes() {
     let Some(mut plain) = with_javalib() else { return };
