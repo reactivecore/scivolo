@@ -3025,8 +3025,11 @@ the release binaries, run from the repository root:
        @main def run(): Unit = println(p.Cell.to(new p.Cell("c"), "d"))
        ```
 
-     - **Expected**: `List(c, d)`, as without `inline`.
+     - **Expected**: `List(c, d)`, as without `inline`, and as with the same inline method inside
+       `Cell` (`inline def to2(a: A): List[Any] = to[Any](a)`), whose accessor takes no receiver.
      - **Observed**: "Type argument B does not conform to lower bound A" at `to`, for code the
        compiler made.
-     - **Checked**: 2026-12-20, reproduces.
+     - **Evidence**: the inline method's body is well typed and the error is in the accessor,
+       which dotty makes; no upstream report found (2026-12-20).
+     - **Checked**: 2026-12-20, reproduces; both variants print `List(c, d)`.
      - **scivolo**: no — prints `List(c, d)` (case 3, `tests/jvm/boundedinlineaccessors`).
