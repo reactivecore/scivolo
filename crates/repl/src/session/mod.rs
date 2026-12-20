@@ -56,20 +56,13 @@ pub struct Session {
     loading: u32,
 }
 
-/// Opens the universe of a session over the TASTy of `image`.
-fn universe(image: &'static Image) -> Universe {
-    let mut u = Universe::open_image(image);
-    u.shows_repl_names = true;
-    u
-}
-
 impl Session {
     /// A session running in `vm`, whose runtime is started here, over the TASTy of `image`,
     /// printing values in `width` columns.
     pub fn new(mut vm: Vm, image: &'static Image, width: i32) -> Result<Session, VmError> {
         vm.start_runtime("repl", &[])?;
         let (names, fresh) = (Names::default(), FreshNames::default());
-        let (u, units) = (universe(image), TyperUnits::default());
+        let (u, units) = (Universe::open_image(image), TyperUnits::default());
         let (earlier, exit) = (Vec::new(), None);
         let (line, base, res, quiet, loading) = (0, 0, 0, false, 0);
         Ok(Session {
@@ -92,7 +85,7 @@ impl Session {
 
     /// Forgets the definitions of all inputs; the VM keeps their code under names not reused.
     pub fn reset(&mut self) {
-        self.u = universe(self.image);
+        self.u = Universe::open_image(self.image);
         self.units = TyperUnits::default();
         self.names = Names::default();
         self.fresh = FreshNames::default();

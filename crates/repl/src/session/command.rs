@@ -96,7 +96,7 @@ impl Session {
         };
         Some(match class {
             Some(c) if self.u.is_static_module(c) => self.u.show_module_class(c),
-            _ => self.u.show_user(t),
+            _ => self.u.show_repl(t),
         })
     }
 

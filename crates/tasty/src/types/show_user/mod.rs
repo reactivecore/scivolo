@@ -22,9 +22,15 @@ const INFIX: u8 = 1;
 const DOT: u8 = 11;
 
 impl Universe {
-    /// Shows type `t` as dotty's error messages do, or as the REPL does under `shows_repl_names`.
+    /// Shows type `t` as dotty's error messages do, also in the REPL: `scala.util.Try[Int]`.
     pub fn show_user(&mut self, t: TypeId) -> String {
         Printer::new(self).text(t, GLOBAL)
+    }
+
+    /// Shows type `t` as the REPL shows the type of a definition (dotty's `ReplPrinter`): as
+    /// `show_user`, the packages in `scala` and `java.lang` without that prefix (`util.Try[Int]`).
+    pub fn show_repl(&mut self, t: TypeId) -> String {
+        Printer::repl(self).text(t, GLOBAL)
     }
 
     /// Shows type `t` as dotty's Scala.js and bound (E057) messages do: as `show_user`, the
@@ -36,10 +42,15 @@ impl Universe {
         printer.text(t, GLOBAL)
     }
 
-    /// The definition of `s` as the REPL shows it: `def f(x: Int): Int`, `val x: Int`,
+    /// Shows the definition of `s` as dotty's error messages do: `def f(x: Int): Int`, `val x: Int`,
     /// `type T = Int`, `class C`.
     pub fn show_def(&mut self, s: SymbolId) -> String {
         Printer::new(self).def(s)
+    }
+
+    /// Shows the definition of `s` as `show_def` does, its types as `show_repl` does.
+    pub fn show_repl_def(&mut self, s: SymbolId) -> String {
+        Printer::repl(self).def(s)
     }
 
     /// Static module class `s` as the REPL shows a reference to it through its owner's `this`, with the
@@ -95,8 +106,11 @@ pub fn simple(name: &str) -> &str {
 impl<'u> Printer<'u> {
     fn new(u: &'u mut Universe) -> Self {
         let bare = prefix::bare_classes(u);
-        let full_packages = !u.shows_repl_names;
-        Printer { u, bare, binders: Vec::new(), scala2_full: false, full_packages }
+        Printer { u, bare, binders: Vec::new(), scala2_full: false, full_packages: true }
+    }
+
+    fn repl(u: &'u mut Universe) -> Self {
+        Printer { full_packages: false, ..Printer::new(u) }
     }
 
     /// The path of package `full`: through its owners, by its full name under `full_packages`.
