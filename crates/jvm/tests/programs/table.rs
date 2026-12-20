@@ -1129,21 +1129,6 @@ pub const PROGRAMS: &[Program] = &[
         "summonFrom takes its default case past a transparent given whose summonInline is not reduced (#1038)",
     ),
     program(
-        "localdefaults",
-        "localdefaults",
-        "default arguments of local methods of one name in sibling and nested blocks (#1180)",
-    ),
-    program(
-        "unionargs",
-        "unionargs",
-        "a union of literals converts to the parameter type of an overload (#1206)",
-    ),
-    program(
-        "inapplicableextensions",
-        "inapplicableextensions",
-        "overloaded extensions that do not apply leave the call to a conversion (#1210)",
-    ),
-    program(
         "infixuntupling",
         "infixuntupling",
         "an infix call passes a tuple as the arguments of an extension method (#1198)",
@@ -1164,8 +1149,33 @@ pub const PROGRAMS: &[Program] = &[
         "overloads told apart by the apply of the value the first clause gives (#1185)",
     ),
     program(
+        "localdefaults",
+        "localdefaults",
+        "default arguments of local methods of one name in sibling and nested blocks (#1180)",
+    ),
+    program(
         "overloadedapplies",
         "overloadedapplies",
         "methods against the apply members of the values of parameterless overloads (#1156)",
+    ),
+    program(
+        "inapplicableextensions",
+        "inapplicableextensions",
+        "overloaded extensions that do not apply leave the call to a conversion (#1210)",
+    ),
+    program(
+        "unionargs",
+        "unionargs",
+        "a union of literals converts to the parameter type of an overload (#1206)",
+    ),
+    program(
+        "unrelatedbounds",
+        "unrelatedbounds",
+        "type parameters inferred between bounds not known to conform (#1204)",
+    ),
+    program(
+        "nothingconstructors",
+        "nothingconstructors",
+        "a type constructor bounded by Nothing is inferred as itself (#1172)",
     ),
 ];
