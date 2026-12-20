@@ -302,6 +302,8 @@ jvm/singletonbounds	same
 jvm/singletongivens	same		
 jvm/singletonunionimplicit	same		
 jvm/staticassign	scalac failed		dotty crashes, upstream bug (case 3)
+jvm/staticclasses	same		
+jvm/staticdeflocals	same		
 jvm/staticfileorder	same		
 jvm/staticforwarders	same		
 jvm/staticlocals	differ	Staticval.class	#1032

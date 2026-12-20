@@ -27,6 +27,7 @@ pub const ALONE: &[&str] = &[
     "reflectivemacro",
     "repeatedtrees",
     "singletonbounds",
+    "staticclasses",
     "superaccessors",
     "superargclasses",
     // #331: `typeCheckErrors` of an unresolved name inside a package is refused.
@@ -1132,4 +1133,6 @@ pub const PROGRAMS: &[Program] = &[
     program("staticfileorder", "Test", "`@static` fields used in a file before theirs"),
     program("anykindaliases", "Test", "an any-kinded argument of an alias with an any-kinded parameter"),
     program("selfoverrides", "Test", "a call on `self` whose type overrides a library method"),
+    program("staticclasses", "Test", "classes and closures in `@static` fields and methods"),
+    program("staticdeflocals", "Test", "local methods in `@static` methods"),
 ];
