@@ -198,8 +198,8 @@ impl Constraint {
     }
 
     /// Value reference `t` widened and dealiased, a match type reduced or kept as the application
-    /// of its alias, then `avoided`; a class type parameter selected
-    /// on a path (`x.B`) is kept for `avoided` to bound (dotty's `tryWiden` with the member's info).
+    /// of its alias, then `avoided`; a class type parameter selected on a path (`x.B`) is kept for
+    /// `avoided` to bound (dotty's `tryWiden` with the member's info).
     fn widened(&mut self, u: &mut Universe, t: TypeId, at: At, v: i32) -> Option<TypeId> {
         let widened = u.widen(t);
         let widened = u.by_name(widened).unwrap_or(widened);

@@ -1740,7 +1740,7 @@ t6355b.scala	passed
 t6455.scala	passed			
 t6476.scala	passed			
 t6476b.scala	refused	the lowering does not support interpolations with invalid escapes	lowering	
-t6574.scala	errors elsewhere	t6574.scala:4 TailRec optimisation not applicable, method notTailPos contains no recursive calls		
+t6574.scala	passed			
 t6663.scala	passed			
 t6810.scala	passed			
 t6920.scala	passed			

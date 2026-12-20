@@ -12,8 +12,8 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 impl Typer<'_> {
     /// The members of `site`, an intersection, from those of its sides `ma` and `mb` as selected
     /// in `ctx`, all terms or all types: of each pair of matching term members the one dotty
-    /// keeps, the others overloaded; none for two different type members or a matching pair dotty overloads
-    /// (`needs_joint_member`).
+    /// keeps, the others overloaded; none for two different type members or a matching pair
+    /// dotty overloads (`needs_joint_member`).
     pub fn and_members(
         &mut self,
         site: TypeId,
@@ -107,8 +107,8 @@ impl Typer<'_> {
     }
 
     /// Whether both sides of intersection `t`, or of one nested in it, have members `name`, types
-    /// if `is_type`, else terms, that differ, which `and_members` cannot merge into one; `t` a `this` stands for its given self
-    /// type.
+    /// if `is_type`, else terms, that differ, which `and_members` cannot merge into one; `t` a
+    /// `this` stands for its given self type.
     pub fn needs_joint_member(&mut self, t: TypeId, name: &str, is_type: bool) -> bool {
         let t = match *self.u.ty(t) {
             Type::This(c) => {
