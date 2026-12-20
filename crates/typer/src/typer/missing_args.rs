@@ -1,10 +1,16 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/typer/Applications.scala
 //   compiler/src/dotty/tools/dotc/typer/ErrorReporting.scala
-//! Method references without their arguments (dotty's `missingArgs`).
+//! Method references without their arguments (dotty's `missingArgs`), and calls that lack one
+//! (its `missingArg`).
 
+use super::errors::message;
+use super::report::MISSING_ARGUMENT;
 use super::{Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
-use tasty::{Type, TypeId};
+use syntax::ast::{NodeId, Tree};
+use syntax::diag::ErrorMessageId::MissingArgument;
+use tasty::{NameId, Type, TypeId};
 
 impl Typer<'_> {
     /// Reports method reference `tree`, no function value, as `MissingEmptyArgumentList`, as `f`
@@ -38,6 +44,42 @@ impl Typer<'_> {
         };
         self.error_at(span, msg);
         self.error_tree(span)
+    }
+
+    /// Reports that call `id` of method `f` lacks an argument for one of `params`: in the code of
+    /// `typeChecks` as `MissingArgument` with dotty's text, as `f(1)` of `def f(a: Int, b: Int)`;
+    /// elsewhere, or where dotty may show the method otherwise, as the refusal `MISSING_ARGUMENT`.
+    pub fn missing_argument(&mut self, id: NodeId, f: TNodeId, params: &[(NameId, TypeId)]) -> TNodeId {
+        match self.missing_argument_text(id, f, params) {
+            Some(text) => self.error(id, message(MissingArgument, "Type", false, text)),
+            None => self.unsupported(id, MISSING_ARGUMENT),
+        }
+    }
+
+    /// Words `missing_argument` for the first parameter of `params` that positional arguments of
+    /// call `id` do not reach; `None` outside the code of `typeChecks`, for named arguments, and
+    /// where dotty may word it otherwise.
+    fn missing_argument_text(
+        &mut self,
+        id: NodeId,
+        f: TNodeId,
+        params: &[(NameId, TypeId)],
+    ) -> Option<String> {
+        let Tree::Apply { args, .. } = *self.ast.tree(id) else { return None };
+        let args = self.ast.items(args).to_vec();
+        if !self.in_checked_code(id) || args.iter().any(|&a| self.arg_name(a).is_some()) {
+            return None;
+        }
+        let meth = self.tpd.sym(self.tpd.meth_part(f))?;
+        let missing = (args.len()..params.len()).find(|&i| !self.may_default(f, meth, i))?;
+        let param = self.u.name(params[missing].0).to_owned();
+        let tpe = self.tpd.tpe(f);
+        let info = self.method_info(tpe).unwrap_or(tpe);
+        let info = self.zonk(info);
+        let info = super::overloads::method_text(self, info)?;
+        let located = self.shown_located(meth);
+        (!param.contains('$'))
+            .then(|| format!("missing argument for parameter {param} of {located}: {info}"))
     }
 
     /// Reports statement `tree`, a method eta-expanded to a closure, as `MissingArgumentList`, as

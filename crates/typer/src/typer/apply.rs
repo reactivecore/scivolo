@@ -167,6 +167,7 @@ impl Typer<'_> {
             self.typed_aligned_args(call, args, (&all_params, &formals), (dependent_clause, using), ctx)
         });
         let (f, mut typed_args, lifted) = match aligned_args {
+            Some(Err(super::report::MISSING_ARGUMENT)) => return self.missing_argument(id, f, &all_params),
             Some(Err(what)) => return self.unsupported(id, what),
             Some(Ok(parts)) => parts,
             None => (f, Vec::new(), Vec::new()),
