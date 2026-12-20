@@ -2941,7 +2941,8 @@ the release binaries, run from the repository root:
      - **scivolo**: yes — the VM throws the same error.
 101. **A lazy value or object of a local trait that uses a value of the enclosing method is computed at each use**:
      `LambdaLift` gives `Q.u` the parameter `a`, not the class's accessor `K.u()`, which caches; `k.u` becomes
-     `k.u(a)`, which calls the trait's method. Threads each compute it too.
+     `k.u(a)`, which calls the trait's method. Threads each compute it too. `override lazy val u` in
+     a class does not override `Q.u` either.
      - **Reproduce**: `scala-cli run -S 3.9.0 bug.scala`, also with `--native`.
 
        ```scala

@@ -327,7 +327,7 @@ jvm/thistrees	same
 jvm/topunionpatterns	same		
 jvm/traitarglambdas	same		
 jvm/traitjavafields	same		
-jvm/traitlazycaptures	differ	66 class files differ	upstream bug 101 (case 3)
+jvm/traitlazycaptures	differ	76 class files differ	upstream bug 101 (case 3)
 jvm/traitparams	scalac failed		compiles against its lib
 jvm/traits	same		
 jvm/traitsupercaptures	same

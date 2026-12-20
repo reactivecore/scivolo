@@ -6,6 +6,7 @@
 //! leaving the class.
 
 use super::accessor_names::accessor_name;
+use super::adapt::boxed_unit;
 use super::explicit_outer::enclosing_instance;
 use super::lazy_vals::{define_members, name_members};
 use super::mixin::{has_body, mixins};
@@ -19,7 +20,7 @@ use crate::{Lower, Result, unsupported};
 use names::{name_kinds, nme};
 use syntax::ast::Span;
 use tasty::tags::{FIELDaccessor, LAZY, SYNTHETIC};
-use tasty::{Flags, Kind, SymbolId};
+use tasty::{Erased, Flags, Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
 /// The suffix of the method computing a lazy value of a local trait that uses local values.
@@ -94,7 +95,7 @@ pub fn module_forwarder(l: &mut Lower, class: SymbolId, getter: SymbolId, span: 
 }
 
 /// The lazy value `lazy val x = super[M].x` of class `class` for lazy value `getter` of trait
-/// `mixin`, the call at `at`.
+/// `mixin`, the call at `at`; `BoxedUnit.UNIT` after the call of a `Unit` method `split` made.
 pub fn lazy_forwarder(
     l: &mut Lower,
     class: SymbolId,
@@ -108,7 +109,12 @@ pub fn lazy_forwarder(
     let fun = l.select(sup, body, at);
     let info = l.u.info(getter);
     let result = l.u.result_type(info);
-    let rhs = l.apply(fun, &args, result, at);
+    let call = l.apply(fun, &args, result, at);
+    let rhs = match body != getter && l.u.erase(result) == Erased::Unit {
+        true => boxed_unit(l, call),
+        false => call,
+    };
+
     let def = forwarder(l, class, getter, Some(rhs));
     if let Tree::DefDef { tpt, .. } = *l.tpd.tree(def) {
         l.tpd.get_mut(tpt).span = at;

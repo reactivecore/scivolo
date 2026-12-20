@@ -176,6 +176,37 @@ object twice {
   def main(args: Array[String]): Unit = { println(captured(1)); println(plain()); println(same(1)) }
 }
 
+object bridged {
+  trait G[T] { def g: T }
+  def one(a: Int, s: String): String = {
+    trait Q extends G[Int] { lazy val g: Int = a }
+    trait R extends G[String] { lazy val g: String = s + a }
+    class K extends Q
+    val gs = List[G[?]](new K(), new R {})
+    s"${(new K(): G[Int]).g} ${gs.map(_.g)}"
+  }
+  def main(args: Array[String]): Unit = println(one(1, "s"))
+}
+
+object units {
+  def one(a: Int): String = {
+    trait Q { lazy val g: Unit = { println("g" + a); () } }
+    class K extends Q
+    val k = new K()
+    s"${k.g} ${k.g}"
+  }
+  def main(args: Array[String]): Unit = println(one(1))
+}
+
+object overridden {
+  def one(a: Int): Int = {
+    trait Q { lazy val z: Int = a; def s: Int = z }
+    class K extends Q { override lazy val z: Int = 100 }
+    new K().s + (new Q {}).s
+  }
+  def main(args: Array[String]): Unit = println(one(1))
+}
+
 object traitlazycaptures {
   def main(args: Array[String]): Unit = {
     traitLazy.main(args)
@@ -189,5 +220,8 @@ object traitlazycaptures {
     threads.main(args)
     more.main(args)
     twice.main(args)
+    bridged.main(args)
+    units.main(args)
+    overridden.main(args)
   }
 }

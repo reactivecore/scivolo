@@ -11,6 +11,7 @@ use super::lifted_calls::make_call;
 use super::local_free::is_method;
 use super::local_lift::{Captured, TraitMethod, ValueParam};
 use super::local_proxies::proxy;
+use super::overriding_pairs::matching;
 use super::walk::subtrees;
 use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
@@ -20,10 +21,14 @@ use tasty::tags::LAZY;
 use tasty::{Flags, Kind, SymbolId};
 use typer::tpd::{TNodeId, Template, Tree};
 
+/// Names the refusal of a lazy value whose accessor cannot override a method with more parameters.
+const LAZY_OVERRIDE: &str = "lazy values of local traits overriding methods that use captured values";
+
 /// Gives each method of local trait definitions `traits` that uses local values by `deps`
 /// leading parameters standing for them, put in `pending` to name, and makes its calls in unit
 /// `root` pass the values. A lazy value or object using some keeps its accessor, its right-hand
-/// side moved into a method taking them (`trait_lazies::split`).
+/// side moved into a method taking them (`trait_lazies::split`); refused where it overrides a method
+/// taking some.
 pub fn transform(
     l: &mut Lower,
     root: TNodeId,
@@ -44,6 +49,11 @@ pub fn transform(
     }
     let (lazies, plain): (Vec<_>, Vec<_>) = defs.iter().copied().partition(|&(.., m)| has(l.u, m, LAZY));
     let methods: FxHashMap<SymbolId, &[SymbolId]> = plain.iter().map(|&(.., m)| (m, deps.of(m))).collect();
+    for &(_, stat, getter) in &lazies {
+        if overrides_any(l, root, getter, &methods) {
+            return unsupported(l.tpd.span(stat), LAZY_OVERRIDE);
+        }
+    }
     pass_values(l, root, &methods)?;
 
     let mut bodies: FxHashMap<SymbolId, (TNodeId, SymbolId)> = FxHashMap::default();
@@ -65,6 +75,36 @@ pub fn transform(
         l.lifted.trait_methods.insert(m, TraitMethod::new(info, values, &params));
     }
     Ok(())
+}
+
+/// Tells whether lazy value or object `getter` of a trait overrides one of `methods` in a class or
+/// trait defined in `root`.
+fn overrides_any(
+    l: &mut Lower,
+    root: TNodeId,
+    getter: SymbolId,
+    methods: &FxHashMap<SymbolId, &[SymbolId]>,
+) -> bool {
+    let (name, owner) = (l.u.symbol(getter).name.clone(), l.u.symbol(getter).owner);
+    let same_name: Vec<SymbolId> = methods
+        .keys()
+        .copied()
+        .filter(|&m| l.u.symbol(m).name == name && l.u.symbol(m).owner != owner)
+        .collect();
+    if same_name.is_empty() {
+        return false;
+    }
+
+    let classes: Vec<SymbolId> = subtrees(l.tpd, root)
+        .into_iter()
+        .filter(|&t| matches!(l.tpd.tree(t), Tree::TypeDef { .. }))
+        .filter_map(|t| l.tpd.sym(t).filter(|&c| l.u.is_class(c)))
+        .collect();
+    classes.into_iter().any(|class| {
+        let (site, bases) = (l.u.this_type(class), l.u.linearization(class));
+        let overridden = |o| bases.iter().skip_while(|&&b| Some(b) != owner).any(|&b| Some(b) == o);
+        same_name.iter().any(|&m| overridden(l.u.symbol(m).owner) && matching(l, site, getter, m))
+    })
 }
 
 /// Gives the constructor of local trait definition `td` leading parameters `params` standing
