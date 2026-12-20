@@ -58,7 +58,7 @@ pub fn name_vars(l: &mut Lower, root: TNodeId, owner: SymbolId) {
         let Some(o) = l.u.symbol(m).owner else { continue };
         let local = is_term(l, o);
         let class = enclosing_class(l, o);
-        let mandatory = l.u.has_recorded_annotation(m, TAILREC);
+        let mandatory = is_mandatory(l, m);
         let abstract_ = matches!(l.tpd.tree(t), Tree::DefDef { rhs: None, .. });
         if mandatory && abstract_ {
             not_applicable(l, t, m, "is abstract");
@@ -71,6 +71,12 @@ pub fn name_vars(l: &mut Lower, root: TNodeId, owner: SymbolId) {
             not_applicable(l, t, m, "is neither private nor final so can be overridden");
         }
     }
+}
+
+/// Checks whether `m` is `@tailrec`: of a value class's method, its extension method is (dotty's
+/// `ExtensionMethods` moves the annotation).
+fn is_mandatory(l: &Lower, m: SymbolId) -> bool {
+    l.extension_of(m).is_none() && l.u.has_recorded_annotation(l.extended_method(m).unwrap_or(m), TAILREC)
 }
 
 /// How `rewrite` walks a method.

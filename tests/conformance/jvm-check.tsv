@@ -334,6 +334,7 @@ jvm/syncvalue	same
 jvm/synthintersections	differ	synthintersections$.class	#1060
 jvm/systemstreams	same		
 jvm/taggedlambdas	same		
+jvm/tailrecviews	same		
 jvm/targetnamevars	scalac failed		upstream bug 70 (case 3)
 jvm/tastylib	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/tastysuper	scalac failed		compiles against its lib

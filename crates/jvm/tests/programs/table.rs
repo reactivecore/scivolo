@@ -1138,4 +1138,5 @@ pub const PROGRAMS: &[Program] = &[
     program("packageimports", "zz.Test", "an imported class of the enclosing package"),
     program("localaliasblocks", "Test", "blocks whose type applies a local type alias"),
     program("avoidedapplications", "Test", "applied match aliases and abstract types with local arguments"),
+    program("tailrecviews", "Test", "tail calls of value class methods on another value"),
 ];
