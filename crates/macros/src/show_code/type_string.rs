@@ -7,7 +7,7 @@ use super::printed::Printed;
 use super::type_string_refs::package_named;
 use crate::host::Host;
 use crate::reflect::Fallible;
-use tasty::{Binder, Kind, NameId, Type, TypeId};
+use tasty::{Binder, Kind, NO_TYPE, NameId, Type, TypeId};
 use typer::Refusal;
 
 pub type Shown = Fallible<()>;
@@ -35,6 +35,7 @@ impl Text<'_> {
     fn tpe(&mut self, t: TypeId) -> Shown {
         match *self.h.u.ty(t) {
             Type::NoPrefix => self.out.push_str("NoPrefix"),
+            NO_TYPE => self.out.push_str("NoType"),
             Type::Package(p) => self.package(p, false)?,
             Type::PackageName(n) => self.out.push_str(&package_named(self.h.u.name(n), false)),
             Type::Sym(prefix, s) => self.sym_ref(prefix, s)?,

@@ -5,7 +5,7 @@
 use super::Reflect;
 use crate::typer::Refusal;
 use tasty::tags::OPAQUE;
-use tasty::{Binder, Kind, ParamList, SymbolId, Type, TypeId};
+use tasty::{Binder, Kind, NO_TYPE, ParamList, SymbolId, Type, TypeId};
 
 /// One step of `termSymbol` through a type.
 enum Step {
@@ -95,6 +95,7 @@ impl Reflect<'_> {
             | Type::Poly { .. }
             | Type::MatchCase(..)
             | Type::NoPrefix
+            | NO_TYPE
             | Type::Wildcard(None) => Step::Found(None),
             _ => {
                 return Err(Refusal::gap(
