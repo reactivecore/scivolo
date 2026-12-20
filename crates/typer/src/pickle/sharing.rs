@@ -49,7 +49,9 @@ impl TreePickler<'_> {
         let (buf, binders) = (std::mem::take(&mut self.buf), self.binders.clone());
         (self.keying, self.keyed_by_place, self.keyed_by_tpt) = (true, false, false);
         self.key_binders.clear();
+        let inside = std::mem::take(&mut self.inside);
         let pickled = self.new_type(t, rich, Addr(0));
+        self.inside = inside;
         self.keying = false;
         let scratch = std::mem::replace(&mut self.buf, buf);
         self.binders = binders;
@@ -66,23 +68,42 @@ impl TreePickler<'_> {
         Ok(scratch.buf.bytes)
     }
 
-    /// Registers `at` as the address of type `binder`. A type lambda with other types substituted
-    /// keeps its binder, so the keys of types that hold another address of it are dropped.
-    pub fn register_binder(&mut self, binder: Binder, at: Addr) {
-        let moved = self.binders.insert(binder, at).is_some_and(|old| old != at);
-        if moved && !self.keying {
+    /// Pickles `pickle`, the type `binder` at `at`, whose references to the binder name `at`; those
+    /// after it in an enclosing type of the same binder, as a type lambda with one of itself
+    /// substituted, name the enclosing type's address again.
+    pub fn within_binder(
+        &mut self,
+        binder: Binder,
+        at: Addr,
+        pickle: &mut dyn FnMut(&mut Self) -> Result<(), Refusal>,
+    ) -> Result<(), Refusal> {
+        self.drop_keys_of(binder);
+        let outer = self.binders.insert(binder, at);
+        self.inside.push(binder);
+        let pickled = pickle(self);
+        self.inside.pop();
+        if let Some(outer) = outer {
+            self.binders.insert(binder, outer);
+        }
+        self.drop_keys_of(binder);
+        pickled
+    }
+
+    /// Drops the keys of the types that refer to `binder` outside their own type: they hold its
+    /// address, or its parameters' definitions.
+    fn drop_keys_of(&mut self, binder: Binder) {
+        if !self.keying {
             for t in self.binder_keyed.remove(&binder).unwrap_or_default() {
                 self.keys.remove(&t);
             }
         }
     }
 
-    /// The address of the type `binder` a reference to it names.
-    pub fn binder_addr(&mut self, binder: Binder) -> Option<Addr> {
-        if self.keying && !self.key_binders.contains(&binder) {
+    /// Notes that the type keyed, if any, refers to `binder`.
+    pub fn note_binder(&mut self, binder: Binder) {
+        if self.keying && !self.inside.contains(&binder) && !self.key_binders.contains(&binder) {
             self.key_binders.push(binder);
         }
-        self.binders.get(&binder).copied()
     }
 
     /// Tells the type keyed by the type tree pickled: a type dotty builds anew for each tree.
