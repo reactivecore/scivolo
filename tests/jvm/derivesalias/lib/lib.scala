@@ -6,5 +6,8 @@ package lib {
 package object api {
   type Eq[A] = lib.Eq[A]
   type Same[A] = Eq[A]
+  type Chain = Same
+  type Plain = lib.Eq
+  type PlainChain = Plain
   val Eq = lib.Eq
 }
