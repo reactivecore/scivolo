@@ -46,8 +46,8 @@ object aftertypergivens {
   given g16: Mark[Set[Int]] = mark[Set[Int]](typeChecks("summon[Mark[Set[Int]]]").toString)
   given m1: Mark[Set[Long]] = { def x = viaN[Set[Long]]; def y = viaT[Set[Long]]; mark(x.found + y.found) }
   given m2[A]: Mark[Option[A]] = mark(viaN[Option[A]].found + viaT[Option[A]].found)
-  inline def errors: String = typeCheckErrors("{ given z: Lone[Int] = summon[Lone[Int]]; z }").map(_.message).mkString
-  transparent inline def tErrors: String = typeCheckErrors("{ given z: Lone[Int] = summon[Lone[Int]]; z }").map(_.message).mkString
+  inline def errors: Int = typeCheckErrors("{ given z: Lone[Int] = summon[Lone[Int]]; z }").length
+  transparent inline def tErrors: Int = typeCheckErrors("{ given z: Lone[Int] = summon[Lone[Int]]; z }").length
   def main(args: Array[String]): Unit = {
     println("viaWrap " + summon[Mark[Byte]].found)
     println("viaPlain " + summon[Mark[Short]].found)

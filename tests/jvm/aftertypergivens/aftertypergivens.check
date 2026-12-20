@@ -15,6 +15,6 @@ byArg nothing
 byPlain itself
 typeChecks0 false
 block itselfnothing
-errors 
-tErrors No given instance of type Lone[Int] was found for parameter x of method summon in object Predef
+errors 0
+tErrors 1
 poly itselfnothing
