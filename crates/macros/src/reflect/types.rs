@@ -54,7 +54,8 @@ impl Host {
     }
 
     /// Determines whether `t` derives from class `base` or may: a class type if its class does, an
-    /// intersection if a part may, a union if both may; yes for a type that stands for no class.
+    /// intersection if a part may, a union if both may, an abstract type if its upper bound may, a
+    /// type lambda if its result may; yes for another type that stands for no class.
     fn may_derive(&mut self, t: TypeId, base: SymbolId) -> bool {
         let widened = self.u.widen(t);
         let dealiased = self.u.dealias(widened);
@@ -63,9 +64,13 @@ impl Host {
             Type::And(a, b) => self.may_derive(a, base) || self.may_derive(b, base),
             Type::Or(a, b, _) => self.may_derive(a, base) && self.may_derive(b, base),
             Type::Refined(p, ..) | Type::Annotated(p, _) | Type::Rec(_, p) => self.may_derive(p, base),
+            Type::Lambda { result, .. } => self.may_derive(result, base),
             _ => match self.u.class_symbol(widened).filter(|&c| self.u.is_class(c)) {
                 Some(c) => self.u.derives_from(c, base),
-                None => true,
+                None => match self.u.upper_step(dealiased).filter(|&upper| upper != dealiased) {
+                    Some(upper) => self.may_derive(upper, base),
+                    None => true,
+                },
             },
         }
     }
