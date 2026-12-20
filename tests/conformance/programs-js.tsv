@@ -149,7 +149,7 @@ impurescrutinee	passed
 inheritedinline	passed
 inheritedresult	passed
 initializerfunctions	passed
-inlinebynamestype errors		imports scala.scalanative; dotty rejects it (E008)
+inlinebynames	type errors		imports scala.scalanative; dotty rejects it (E008)
 inlinedformaps	passed		
 inlinedobjectthis	passed		
 inlineextractors	passed		
