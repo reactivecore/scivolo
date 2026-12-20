@@ -182,6 +182,7 @@ jvm/liftedanonouter	same
 jvm/liftedcaptures	same		
 jvm/liftedeta	same		
 jvm/linkage	scalac failed		several programs
+jvm/localaliasblocks	same		
 jvm/localclassbounds	same
 jvm/localclassnames	same
 jvm/localctors	same		

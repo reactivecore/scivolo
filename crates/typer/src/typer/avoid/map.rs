@@ -124,11 +124,13 @@ impl Avoid<'_> {
         }
     }
 
-    /// Approximates a type member by what it stands for: the right-hand side of `type T = R`,
-    /// or the bounds of `type T >: L <: H`; gives up on anything else.
+    /// Approximates a type member by what it stands for: the right-hand side of `type T = R` or
+    /// `type T[X] = R`, or the bounds of `type T >: L <: H`; gives up on anything else.
     pub fn info(self, t: &mut Typer, info: TypeId, v: i8) -> Option<Approx> {
+        let info = t.u.lambda_bounds(info);
         match *t.u.ty(info) {
             Type::Alias(x) => self.at(t, x, v),
+            Type::Lambda { .. } => self.at(t, info, v),
             Type::Bounds(lo, hi) => {
                 let lo = self.at(t, lo, -v)?;
                 let hi = self.at(t, hi, v)?;

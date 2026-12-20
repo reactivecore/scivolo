@@ -1136,4 +1136,5 @@ pub const PROGRAMS: &[Program] = &[
     program("staticclasses", "Test", "classes and closures in `@static` fields and methods"),
     program("staticdeflocals", "Test", "local methods in `@static` methods"),
     program("packageimports", "zz.Test", "an imported class of the enclosing package"),
+    program("localaliasblocks", "Test", "blocks whose type applies a local type alias"),
 ];
