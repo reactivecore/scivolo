@@ -86,7 +86,10 @@ impl TreePickler<'_> {
             });
         }
         self.byte(if is_type { TYPEREF } else { TERMREF });
-        self.signed_name(s, !is_type)?;
+        match prefix {
+            Prefix::Type(p) if !is_type => self.name_signed_from(p, s)?,
+            _ => self.signed_name(s, !is_type)?,
+        }
         self.prefix(prefix)
     }
 
