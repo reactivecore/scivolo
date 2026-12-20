@@ -186,6 +186,7 @@ jvm/localmatchtypes	differ	Test$.class	#1032
 jvm/localobjectlambda	same		
 jvm/localobjectlambdas	same		
 jvm/localobjectmethods	same		
+jvm/localsingletontests	same		
 jvm/longforcomprehensions	same		
 jvm/loops	same		
 jvm/manylambdas	differ	Manylambdas$.class	#1032

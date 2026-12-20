@@ -565,6 +565,11 @@ pub const PROGRAMS: &[Program] = &[
         "partial functions in partial functions expand innermost first",
     ),
     program("localobjectmethods", "Test", "local methods lifted into their local object are called on this"),
+    program(
+        "localsingletontests",
+        "localsingletontests",
+        "type tests of singletons of local values capture those values",
+    ),
     program("valueclasstry", "Test", "trys of this and a value class value stay unboxed"),
     program("unstableinlineprefix", "Test", "inline call prefixes through an inline call bind their value"),
     program(
