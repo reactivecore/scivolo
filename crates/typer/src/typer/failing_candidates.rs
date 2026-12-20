@@ -14,15 +14,11 @@ pub struct SearchSite {
     pub ctx: Ctx,
     /// Whether the search is in the code of `typeChecks`.
     pub checked: bool,
-    /// Whether the search runs after dotty's typer (`ctx.isAfterTyper`), as in the expansion of a
-    /// call of a non-transparent inline method in its inlining phase, where dotty's message notes
-    /// no implicit that may be converted to the searched type.
-    pub after_typer: bool,
 }
 
 impl From<Ctx> for SearchSite {
     fn from(ctx: Ctx) -> Self {
-        SearchSite { ctx, checked: false, after_typer: false }
+        SearchSite { ctx, checked: false }
     }
 }
 

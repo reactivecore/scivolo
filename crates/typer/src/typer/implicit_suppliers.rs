@@ -70,7 +70,7 @@ impl Typer<'_> {
                 bounded.push(s);
             }
         }
-        let convertible = !site.after_typer && visible.into_iter().any(|s| self.convertible(s, formal, ctx));
+        let convertible = !ctx.after_typer && visible.into_iter().any(|s| self.convertible(s, formal, ctx));
         Some(Suppliers { found, bounded, convertible, suggested, seen })
     }
 

@@ -685,6 +685,7 @@ programs/quotemembers	same
 programs/quoteshapes	same		
 programs/quotetrees	same		
 programs/realpaths	same		
+programs/recursivegivens	differ	recursivegivens$.class	line numbers of lazy givens with an inline call (cosmetic, #1145)
 programs/refinedendpoints	same		
 programs/refinedjoin	same		
 programs/refinedmembers	same		

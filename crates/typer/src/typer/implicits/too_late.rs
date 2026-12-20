@@ -8,10 +8,11 @@ use crate::ctx::Ctx;
 use tasty::tags::{PARAMsetter, SYNTHETIC};
 use tasty::{Kind, SymbolId};
 
-/// Whether contextual implicit `cand` comes too late for a search in `ctx`.
+/// Whether contextual implicit `cand` comes too late for a search in `ctx`; none does after the
+/// typer, where the given of a recursive type finds itself.
 pub fn comes_too_late(t: &Typer<'_>, cand: SymbolId, ctx: Ctx) -> bool {
     let c = t.u.symbol(cand);
-    if c.kind == Kind::Param || c.flags.has(SYNTHETIC) || c.flags.has(PARAMsetter) {
+    if ctx.after_typer || c.kind == Kind::Param || c.flags.has(SYNTHETIC) || c.flags.has(PARAMsetter) {
         return false;
     }
     let Some(cand_start) = def_start(t, cand) else { return false };

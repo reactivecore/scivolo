@@ -114,6 +114,7 @@ quoteholes #670
 quotelambdas #670
 quotemembers #670
 quoteshapes #670
+recursivegivens #669
 reflectiveinstantiation #669
 sambridges #670
 samclasses #669

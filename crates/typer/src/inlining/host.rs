@@ -259,7 +259,7 @@ impl Inlining<'_> {
         }
         let reported_at = if self.depth == 0 { span } else { self.outermost_span };
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-        let site = SearchSite { ctx, checked: self.checked, after_typer: self.after_typer };
+        let site = SearchSite { ctx, checked: self.checked };
         if !self.host.missing_summoned(lent, pt, (reported_at, span), site) {
             return Err((span.focus(), NOT_FOUND).into());
         }
@@ -292,7 +292,7 @@ impl Inlining<'_> {
                 );
             }
         }
-        let mut ctx = ctx;
+        let mut ctx = Ctx { after_typer: self.after_typer, ..ctx };
         let owner = defined.iter().flatten().next_back().and_then(|&d| self.u.symbol(d).owner);
         let defined = defined.iter().filter(|d| !d.is_empty()).map(|d| Scope::Implicits(d.clone()));
         let scopes = self.outer_scopes.iter().chain(&self.scopes).cloned().collect::<Vec<_>>();
