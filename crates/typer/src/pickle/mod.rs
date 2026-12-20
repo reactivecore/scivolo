@@ -5,6 +5,7 @@
 
 mod annotated;
 mod applies;
+mod binders;
 mod capture_refs;
 mod cases;
 mod closure_formals;
