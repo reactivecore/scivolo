@@ -201,3 +201,8 @@ fn classes_derive_type_classes_through_aliases_read_from_tasty() {
 fn static_members_of_a_library_are_members_of_the_companion_class() {
     runs_against_tasty("librarystatics", "Test");
 }
+
+#[test]
+fn results_on_refined_members_of_library_parameters_are_dealiased() {
+    runs_against_tasty("libraryrefinements", "Test");
+}
