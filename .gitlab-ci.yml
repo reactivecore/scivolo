@@ -436,6 +436,10 @@ aot-bench:linux:
       artifacts: true
   variables:
     XDG_CACHE_HOME: ${CI_PROJECT_DIR}/.cache
+    # `vspawn` needs JDK 21.
+    JAVA_HOME: /usr/lib/jvm/java-25-openjdk-amd64
+  before_script:
+    - export PATH="$JAVA_HOME/bin:$PATH"
   rules:
     - if: $CI_PIPELINE_SOURCE =~ /^(merge_request_event|web|api)$/
       when: manual
