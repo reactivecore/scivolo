@@ -570,6 +570,11 @@ pub const PROGRAMS: &[Program] = &[
         "localsingletontests",
         "type tests of singletons of local values capture those values",
     ),
+    program(
+        "thissingletontests",
+        "thissingletontests",
+        "type tests of this and its members keep the instance, its parameters and private values",
+    ),
     program("valueclasstry", "Test", "trys of this and a value class value stay unboxed"),
     program("unstableinlineprefix", "Test", "inline call prefixes through an inline call bind their value"),
     program(

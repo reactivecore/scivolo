@@ -52,7 +52,7 @@ const CASES: &[(&str, &str)] = &[
         "type tests of an inner class through this prefix",
     ),
     (
-        "class V(val n: Int) extends AnyVal { def f(x: Any) = x.isInstanceOf[this.type] }",
+        "class V(val n: Int) extends AnyVal { def f(x: Any) = x match { case _: (n.type | String) => 1; case _ => 0 } }",
         "type tests of this.type of value classes",
     ),
     (
@@ -92,10 +92,6 @@ const CASES: &[(&str, &str)] = &[
         "class M(val x: Int) extends AnyVal\nclass N(val x: Int) extends AnyVal\n\
          object O { def f(m: M) = m.asInstanceOf[N] }",
         "casts between value classes",
-    ),
-    (
-        "class A { object B; val v: AnyRef = \"\"; class C { def f(x: Any) = x.isInstanceOf[B.type | v.type] } }",
-        "type tests of paths through an enclosing instance",
     ),
     (
         "object O { def f(k: Int) = { trait T { def g[A]: Int = k }; new T {}.g[String] } }",

@@ -28,13 +28,15 @@ pub fn is_instance(l: &mut Lower, expr: TNodeId, tp: TypeId, value: Option<TNode
 }
 
 /// Whether dealiased type `tp` is or has as a part of its union or intersection `this.type` of a
-/// value class, whose value its extension methods take as a parameter.
+/// value class or a path that starts there, whose value its extension methods take as a parameter.
 pub fn has_value_class_this(l: &mut Lower, tp: TypeId) -> bool {
     match *l.u.ty(tp) {
         Type::Or(a, b, _) | Type::And(a, b) => {
             let (a, b) = (l.u.dealias(a), l.u.dealias(b));
             has_value_class_this(l, a) || has_value_class_this(l, b)
         }
+        Type::Sym(Some(p), s) if l.u.symbol(s).kind.is_term() => has_value_class_this(l, p),
+        Type::TermRef(p, _) => has_value_class_this(l, p),
         Type::This(c) => l.u.value_class(c).is_some(),
         _ => false,
     }
