@@ -40,8 +40,8 @@ type Leveled = (Candidate, String, u32);
 type Eligible<'e, 'a> = dyn FnMut(&mut Typer<'a>, Candidate) -> bool + 'e;
 
 impl<'a> Typer<'a> {
-    /// The implicits visible in `ctx` that do not come too late, grouped by nesting level,
-    /// innermost first; an inner one hides outer ones of its name if `eligible` accepts it, at
+    /// The implicits visible in `ctx` that do not come too late (below Scala 3.4 those too),
+    /// grouped by nesting level, innermost first; an inner one hides outer ones of its name if `eligible` accepts it, at
     /// the same level only if it binds as strongly. `Err` if seeing them needs a symbol whose
     /// completion is in progress (dotty's cyclic reference).
     pub fn contextual_implicits(
@@ -68,9 +68,11 @@ impl<'a> Typer<'a> {
             outer = Some((level, refs.prec, refs.owner));
         }
         let before = seen.len();
-        seen.retain(|(c, ..)| !comes_too_late(self, c.sym, ctx));
+        if self.source_version.is_at_least(SourceVersion::V3_4) {
+            seen.retain(|(c, ..)| !comes_too_late(self, c.sym, ctx));
+        }
         if seen.len() < before && !self.source_version.is_at_least(SourceVersion::V3_6) {
-            return Err(Refusal::gap("an implicit defined after the search below Scala 3.6"));
+            return Err(Refusal::gap("an implicit defined after the search in Scala 3.4 or 3.5"));
         }
         let mut groups: Vec<(u32, Vec<Candidate>)> = Vec::new();
         for (c, _, level) in seen {
