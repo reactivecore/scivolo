@@ -13,6 +13,7 @@ tmp/projects/.
 import argparse
 import re
 import sys
+import time
 
 from harness import ROOT, table
 from project_results import STATES, Result, load_results, save_results
@@ -76,6 +77,7 @@ def write_docs():
 def check(project, args):
     """Runs `project`; returns whether it is as good as recorded, and its section of the report."""
     print(f"{project.name} ...", flush=True)
+    start = time.monotonic()
     try:
         results = project.check(args.dotty)
     except ProjectError as e:
@@ -84,6 +86,8 @@ def check(project, args):
     worse, changed = compare(load_results(path), results) if path.exists() else (["no recorded result"], [])
     save_results(path if args.record else CLONES / f"{project.name}.{path.name}", results)
     lines = [f"worse: {w}" for w in worse] + [f"changed: {c}" for c in changed] or ["as recorded"]
+    lines += [f"passed only when run again: {name}: {test}" for name, r in results.items() for test in r.again]
+    lines.append(f"took {(time.monotonic() - start) / 60:.0f} min")
     rows = [(name, *r.row()[:4]) for name, r in results.items()]
     header = ["Module", "State", "Passed", "Failed", "Ignored"]
     return args.record or not worse, "".join(f"- {l}\n" for l in lines) + "\n" + table(header, "llrrr", rows)

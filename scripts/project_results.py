@@ -5,18 +5,21 @@ from dataclasses import dataclass, field
 
 from harness import read_tsv, write_tsv
 
-# The states of a module, the worst first; a command of `commands` is `refused` or `ok`.
-STATES = ["missing", "refused", "tests refused", "tests aborted", "ok"]
+# The states of a module, the worst first; a command of `commands` is `missing`, `refused` or `ok`.
+# `other compiler`: dotty compiled a part of it in our run, or ours in dotty's.
+STATES = ["missing", "refused", "tests refused", "tests aborted", "other compiler", "ok"]
 HEADER = ["module", "state", "passed", "failed", "ignored", "failing tests"]
 
 
 @dataclass
 class Result:
-    """What became of a module: its state, the counts of its tests and the names of the failing ones."""
+    """What became of a module: its state, the counts of its tests, the names of the failing
+    ones and, for the report only, those that passed when run again and the reason of the state."""
     state: str = "missing"
     passed: int = 0
     ignored: int = 0
     failing: list[str] = field(default_factory=list)
+    again: list[str] = field(default_factory=list)
     reason: str = ""
 
     def row(self):

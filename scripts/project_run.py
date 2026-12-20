@@ -9,13 +9,13 @@ from dataclasses import replace
 
 import dist
 from harness import ROOT, kill_group, output, run, time_limit
+from project_log import NOTE, Log, describe
 from project_results import Result, junit
 
 PROJECTS = ROOT / "tests/projects"
 CLONES = ROOT / "tmp/projects"
 TIMEOUT = 3 * 3600  # seconds per sbt run
 SERVICE_WAIT = 60  # seconds until a service must be ready
-NOTE = "@@projects "
 # sbt's command after which a failed command list goes on.
 RESUME = "resumeFromFailure"
 NOTE_COMMAND = f"""Global / commands += Command.single("note") {{ (state, text) => println("{NOTE}" + text); state }}\n"""
@@ -80,9 +80,9 @@ class Project:
             env |= self.config.get("env", {})
             steps = {m: [f"{m}/compile", f"{m}/Test/compile", f"{m}/{self.test_task(m)}"] for m in self.config["modules"]}
             steps |= {c: [c] for c in self.config.get("commands", [])}
-            first = self.sbt(steps, env, "")
+            first = self.sbt(steps, env, dotty, "")
             again = {m: self.retry(m, r) for m, r in first.items() if r.failing or r.state == "tests aborted"}
-            return first | (self.merged(first, self.sbt(again, env, "-retry")) if again else {})
+            return first | (self.merged(first, self.sbt(again, env, dotty, "-retry")) if again else {})
 
     def retry(self, module, result):
         """The commands that run the failed suites of `module` again, all where none is known."""
@@ -90,20 +90,25 @@ class Project:
         return [f"{module}/testOnly {' '.join(suites)}" if suites else f"{module}/{self.test_task(module)}"]
 
     def merged(self, first, second):
-        """The results of the retried modules: a test fails if it failed in both runs."""
+        """The results of the retried modules: a test fails if it failed in both runs, and is listed
+        in `again` if it passed in the second."""
         def one(a, b):
+            if b.state == "missing":
+                return a
             if a.state == "tests aborted":
-                return b
+                return replace(b, again=[] if b.state == "tests aborted" else ["all tests, the first run was aborted"])
             failing = [t for t in a.failing if t in b.failing or b.state != "ok"]
-            return replace(a, failing=failing, passed=a.passed + len(a.failing) - len(failing))
+            return replace(a, failing=failing, passed=a.passed + len(a.failing) - len(failing),
+                           again=[t for t in a.failing if t not in failing])
         return {m: one(first[m], r) for m, r in second.items()}
 
-    def sbt(self, steps, env, suffix):
+    def sbt(self, steps, env, dotty, suffix):
         """Runs the commands of each of `steps` in one sbt, those of a module until one fails."""
         modules = [name for name in steps if name in self.config["modules"]]
-        commands = [c for m in modules for c in (f"note target {m}", f"show {m}/target", RESUME)]
+        commands = [c for m in modules for c in (*describe(m), RESUME)]
         for name, cmds in steps.items():
             commands += [f"note start {name}", *(c for cmd in cmds for c in (cmd, "note ok")), RESUME]
+        commands.append("note end")
         for old in self.clone.rglob("test-reports/TEST-*.xml"):
             old.unlink()
         log = CLONES / f"{self.name}{suffix}.log"
@@ -111,31 +116,36 @@ class Project:
         with log.open("w") as out:
             p = subprocess.Popen(["sbt", *options, *commands], cwd=self.clone, env=os.environ | sbt_env() | env,
                                  stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+            ended = "sbt ended early"
             try:
                 p.wait(time_limit(TIMEOUT))
             except subprocess.TimeoutExpired:
-                pass
+                ended = "timed out"
             finally:
                 kill_group(p)
         text = log.read_text(errors="replace")
         if NOTE not in text:
             raise ProjectError(f"sbt did not load the build, see {log.relative_to(ROOT)}")
-        return self.results(steps, text)
+        return self.results(steps, Log(text), dotty, ended)
 
-    def results(self, steps, text):
-        """Reads the results of `steps` from sbt's output `text` and the JUnit XML files."""
-        targets = dict(re.findall(re.escape(NOTE) + r"target (\S+)\n(?:(?!\[info\] /|" + NOTE + r").*\n)*\[info\] (/.*)\n", text))
-        sections = dict(re.findall(re.escape(NOTE) + r"start (.+)\n((?s:.*?))(?=" + re.escape(NOTE) + r"start |\Z)", text))
-        if unknown := [m for m in steps if m in self.config["modules"] and m not in targets]:
+    def results(self, steps, log, dotty, ended):
+        """Reads the results of `steps` from sbt's output and the JUnit XML files; those sbt did not
+        get to the end of are missing for the reason `ended`."""
+        modules = [m for m in steps if m in self.config["modules"]]
+        if unknown := [m for m in modules if m in log.about and not log.target(m)]:
             raise ProjectError(f"no sbt projects: {', '.join(unknown)}")
-        return {name: self.result(cmds, sections[name], targets.get(name)) if name in sections else Result()
-                for name, cmds in steps.items()}
+        results = {name: self.result(name, cmds, log) if name in log.steps else Result(reason=ended)
+                   for name, cmds in steps.items()}
+        for m in modules:
+            if results[m].state != "missing" and log.other_compiler(m, dotty):
+                results[m].state = "other compiler"
+        return results
 
-    def result(self, cmds, section, target):
-        done = section.count(NOTE + "ok")
-        reason = "; ".join(re.findall(r"^\[error\] (\(.* / .*\) .*)", section, re.M)[-3:])
+    def result(self, name, cmds, log):
+        done, target = log.succeeded(name), log.target(name)
         tests = [junit(f) for f in sorted((self.clone / target / "test-reports").glob("TEST-*.xml"))] if target else []
-        result = Result("ok", sum(t.passed for t in tests), sum(t.ignored for t in tests), [n for t in tests for n in t.failing], reason)
+        result = Result("ok", sum(t.passed for t in tests), sum(t.ignored for t in tests),
+                        [n for t in tests for n in t.failing], reason=log.reason(name))
         if done < len(cmds) and not result.failing:
             result.state = "tests aborted" if done == len(cmds) - 1 and "/test" in cmds[-1] else ["refused", "tests refused"][done]
         return result

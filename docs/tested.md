@@ -26,4 +26,5 @@ The versions link to a directory with the project's data:
 - `project.toml`: repository, tag and commit, the sbt projects tested, the JDK and services needed.
 - `*.patch`: changes to the project, each with its reason.
 - `expected.tsv` and `dotty.tsv`: the results with our compilers and with dotty. State `refused` is a
-  module whose main sources do not compile or that depends on one, `tests refused` one whose tests do not.
+  module whose main sources do not compile or that depends on one, `tests refused` one whose tests do not,
+  `other compiler` one of which the plugin left a part to dotty.
