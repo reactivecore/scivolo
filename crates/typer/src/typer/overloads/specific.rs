@@ -147,7 +147,7 @@ impl Resolution {
     /// too (dotty's `isApplicableMethodRef` in `isAsGood`).
     fn applies_to_params(self, t: &mut Typer, ta: TypeId, b: SymbolId, views: bool) -> Result<bool, Refusal> {
         let Some(mut args) = t.u.method(ta).map(|m| m.param_types()) else { return Ok(false) };
-        let elem = args.last().and_then(|&p| t.repeated_elem(p));
+        let elem = args.last().and_then(|&p| t.repeated_param_elem(p));
         if let Some(e) = elem {
             let b_repeated = applicability::param_types(t, b, self.prefix, true).is_some_and(|(_, r)| r);
             if !b_repeated {

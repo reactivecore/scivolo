@@ -5,3 +5,5 @@
 (List(1, 2),List(),List(a),List(1, 2))
 (seqArraySeq(2, 3)Some(1)2,seqArraySeq()None0,seqArraySeq(2)Some(1)1,seqList(2, 3)Some(1)2)
 (2,0,2)
+(List of 2,List,Seq,Seq,Seq)
+(Int 1,Any a,Int 2)

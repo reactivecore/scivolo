@@ -303,7 +303,7 @@ fn a_repeated_argument_of_a_macro_is_a_seq() {
     assert_eq!(stdout, "(4,0,2,4,6)\n(6,0,6)\n", "{stderr}");
 }
 
-const SUB_ANNOTATIONS: &str ="import macrolib.{SubAnnotations, baseMark, subMark}
+const SUB_ANNOTATIONS: &str = "import macrolib.{SubAnnotations, baseMark, subMark}
 case class C(@subMark(\"s\") @baseMark(\"b\") a: Int, @baseMark(\"b2\") @subMark(\"s2\") b: Int, @subMark c: Int, d: Int)
 @main def run(): Unit =
   println(SubAnnotations.marked[C])

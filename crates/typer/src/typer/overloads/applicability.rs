@@ -141,7 +141,7 @@ pub fn param_types(
 /// and whether it is repeated.
 fn first_clause(t: &mut Typer, info: TypeId) -> Option<(Vec<TypeId>, bool)> {
     let mut types = t.u.method(info)?.param_types();
-    let elem = types.last().and_then(|&p| t.repeated_elem(p));
+    let elem = types.last().and_then(|&p| t.repeated_param_elem(p));
     if let Some(e) = elem {
         *types.last_mut().expect("a parameter") = e;
     }

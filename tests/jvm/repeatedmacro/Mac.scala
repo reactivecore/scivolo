@@ -35,3 +35,14 @@ object Mac:
   }
 
   inline def nested(inline xs: U*): Int = asSeq(xs*)
+
+  inline def kind(inline xs: U*): String = ${ kindImpl('xs) }
+  def kindImpl(xs: Expr[Seq[U]])(using Quotes): Expr[String] = xs match
+    case '{ List[Int](${ Varargs(ys) }*) } => Expr("List of " + ys.size)
+    case '{ $l: List[Int] } => Expr("List")
+    case '{ $s: Seq[Int] } => Expr("Seq")
+
+  inline def ascribed(inline x: Any): String = ${ ascribedImpl('x) }
+  def ascribedImpl(x: Expr[Any])(using Quotes): Expr[String] = x match
+    case '{ $i: Int } => '{ "Int " + $i }
+    case '{ $a: Any } => '{ "Any " + $a }

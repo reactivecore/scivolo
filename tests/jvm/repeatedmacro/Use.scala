@@ -10,3 +10,5 @@ object Use:
     println((Mac.generic(1, 2), Mac.generic[String](), Mac.generic("a"), Mac.generic(l*)))
     println((Mac.members(1, 2), Mac.members(), Mac.members(1), Mac.members(l*)))
     println((Mac.nested(1, 2), Mac.nested(), Mac.nested(l*)))
+    println((Mac.kind(List(1, 2)*), Mac.kind(l*), Mac.kind(Vector(1)*), Mac.kind(1, 2), Mac.kind()))
+    println((Mac.ascribed(1: Any), Mac.ascribed("a"), Mac.ascribed((2: Int): Any)))
