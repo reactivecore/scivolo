@@ -61,7 +61,7 @@ pub trait Host {
     /// For `search` `(pt, ignored)` and `in_ctx` `(ctx, force)`, an implicit argument of type `pt`
     /// at `at` in `ctx`, its type variables instantiated if `force`, else only those the search
     /// made, candidates `ignored` left out (dotty's `inferImplicitArg`); `Ok(None)` if no candidate
-    /// fits.
+    /// fits. Fails for a product mirror of other elements, an error with dotty.
     fn summon(
         &mut self,
         lent: Lent<'_>,

@@ -88,7 +88,8 @@ impl MirrorFormal {
 impl MirrorSynthesis {
     /// Builds the type the synthesized mirror is cast to: the mirror class of `core` with its
     /// mirrored type, mono type, label and, for a product or sum, its element types and labels,
-    /// combined with the expected type. Refuses an expected type that asks for other elements.
+    /// combined with the expected type. Fails for a product whose expected type asks for other
+    /// elements; a sum's gets both types, as with dotty.
     pub fn mirror_type(self, t: &mut Typer<'_>, core: MirrorCore) -> Result<TypeId, Refusal> {
         let formal = self.formal;
         let parent = t.resolve_full_name(core.parent, true).ok_or(MISSING)?;
@@ -99,7 +100,10 @@ impl MirrorSynthesis {
             ("MirroredLabel", label),
         ];
         if let Some((types, labels)) = core.elems {
-            formal.check_elems(&mut t.types(), types, labels)?;
+            let fits = t.constraining(|t| formal.check_elems(&mut t.types(), types, labels).ok());
+            if fits.is_none() && core.parent != MIRROR_SUM {
+                return Err(OTHER_ELEMENTS);
+            }
             members.extend([("MirroredElemTypes", types), ("MirroredElemLabels", labels)]);
         }
         let mut tpe = crate::defn::type_ref(t.u, parent);

@@ -147,8 +147,28 @@ object huge {{
 }}
 "
     );
+    expands_in_time(&text);
+}
+
+/// Types `text` with its inline calls expanded, within ten seconds.
+fn expands_in_time(text: &str) {
     let start = std::time::Instant::now();
-    let Some(typed) = typed_unit("huge.scala", &text) else { return };
+    let Some(typed) = typed_unit("huge.scala", text) else { return };
     assert!(typed.is_ok(), "refused");
     assert!(start.elapsed().as_secs() < 10, "took {:?}", start.elapsed());
+}
+
+/// dotty reports an error for the mirror, it does not go on with the next case.
+#[test]
+fn a_summon_from_case_of_a_product_mirror_of_other_elements_is_refused() {
+    let text = "import scala.deriving.Mirror
+case class Foo(x: Int, s: String)
+object misfit {
+  inline def found[T]: Boolean = scala.compiletime.summonFrom { case _: T => true; case _ => false }
+  def run: Boolean = found[Mirror.ProductOf[Foo] { type MirroredElemTypes = (Int, Int) }]
+}
+";
+    let Some(typed) = typed_unit("misfit.scala", text) else { return };
+    let Err(typer::Fallback::Unsupported { what, .. }) = typed else { panic!("not refused") };
+    assert!(what.contains("mismatch"), "{what}");
 }
