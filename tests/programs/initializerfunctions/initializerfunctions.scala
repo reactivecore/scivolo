@@ -92,6 +92,24 @@ object initializerfunctions {
       val e = new d.E(20)
       s"${e.x} ${e.y} ${e.n}"
     }
+
+    // `h` and the lambda calling it are in a field initializer of a trait in a local class.
+    def memberTrait: Int = {
+      def one(p: Int): Int = p + 1
+      val l = (i: Int) => {
+        def f: Int = {
+          val g = (j: Int) => a
+          class C {
+            trait Q { val v = { def h(k: Int): Int = one(i) + k; List(1).map(x => h(x)).sum } }
+            class K extends Q
+            def m: Int = new K().v
+          }
+          new C().m + g(1)
+        }
+        f
+      }
+      l(2)
+    }
   }
 
   def main(args: Array[String]): Unit = {
@@ -102,5 +120,6 @@ object initializerfunctions {
     println(new Top(3).lambdaInMethod(5))
     println(new Top(3).secondary(5))
     println(new Top(3).memberClass(5))
+    println(new Top(3).memberTrait)
   }
 }
