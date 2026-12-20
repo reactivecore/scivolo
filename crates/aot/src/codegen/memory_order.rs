@@ -41,8 +41,8 @@ pub fn publishes(world: &mut World, classes: &Classes, g: GlobalId) -> bool {
     fields.into_iter().any(|f| world.defn(f).is_ok_and(|d| safely_published(&d.attrs)))
 }
 
-/// Emits a fence of `order` for `arch`: on x86-64, which only lets a load pass an earlier store, an
-/// instruction if it is sequentially consistent, else a barrier for the compiler alone.
+/// Emits a fence of `order` for `arch`: on x86-64 a barrier for the compiler alone unless it is
+/// sequentially consistent.
 fn emit_fence(b: &mut FunctionBuilder, arch: Architecture, order: MemoryOrder) {
     match arch == Architecture::X86_64 && order != MemoryOrder::SeqCst {
         true => b.ins().sequence_point(),
@@ -127,7 +127,7 @@ impl FnBuilder<'_, '_> {
     }
 
     /// A sequentially consistent store of `v` at `addr`; a float through the integer of its width.
-    /// On x86-64 an exchange, there one instruction instead of a store and a fence.
+    /// On x86-64 an atomic exchange.
     fn atomic_store(&mut self, v: Value, addr: Value) {
         let flags = MemFlagsData::new();
         let t = self.b.func.dfg.value_type(v);
@@ -166,7 +166,8 @@ mod tests {
     #[test]
     fn only_sequentially_consistent_fences_are_instructions_on_x86_64() {
         let arm = Architecture::Aarch64(target_lexicon::Aarch64Architecture::Aarch64);
-        for order in [MemoryOrder::Acquire, MemoryOrder::Release, MemoryOrder::AcqRel] {
+        for order in [MemoryOrder::Monotonic, MemoryOrder::Acquire, MemoryOrder::Release, MemoryOrder::AcqRel]
+        {
             let x86 = fenced(Architecture::X86_64, order);
             assert!(x86.contains("sequence_point") && !x86.contains("fence"), "{x86}");
             assert!(fenced(arm, order).contains("fence"));

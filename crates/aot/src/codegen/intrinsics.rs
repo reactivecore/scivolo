@@ -3,7 +3,7 @@
 
 use super::body::FnBuilder;
 use crate::R;
-use cranelift_codegen::ir::{InstBuilder, InstructionData, Opcode, Value, types};
+use cranelift_codegen::ir::{DataFlowGraph, InstBuilder, InstructionData, Opcode, Value, types};
 use cranelift_module::Module;
 use nir::{MemoryOrder, Pool, Val, ValId};
 
@@ -59,6 +59,15 @@ fn c_order(name: &str) -> Option<usize> {
     C_ORDERS.iter().position(|&(n, _)| n == order)
 }
 
+/// The order `number` stands for: sequentially consistent unless it is a constant C `memory_order`.
+fn order_of(dfg: &DataFlowGraph, number: Value) -> MemoryOrder {
+    let constant = dfg.value_def(number).inst().and_then(|i| match dfg.insts[i] {
+        InstructionData::UnaryImm { opcode: Opcode::Iconst, imm } => usize::try_from(imm.bits()).ok(),
+        _ => None,
+    });
+    constant.and_then(|n| C_ORDERS.get(n)).map_or(MemoryOrder::SeqCst, |&(_, order)| order)
+}
+
 /// Whether a call of `ptr` with `args` arguments is translated to instructions that cannot throw.
 pub fn is_instruction(pool: &Pool, ptr: ValId, args: usize) -> bool {
     let Some(name) = c_name(pool, ptr) else { return false };
@@ -107,16 +116,11 @@ impl FnBuilder<'_, '_> {
         }))
     }
 
-    /// The order of an `atomic_thread_fence` with `args`: sequentially consistent if it is no constant.
+    /// The order of an `atomic_thread_fence` with `args`.
     fn fence_order(&mut self, args: &[ValId]) -> R<MemoryOrder> {
         let Some(&order) = args.first() else { return Ok(MemoryOrder::SeqCst) };
         let order = self.val(order)?;
-        let dfg = &self.b.func.dfg;
-        let number = dfg.value_def(order).inst().and_then(|i| match dfg.insts[i] {
-            InstructionData::UnaryImm { opcode: Opcode::Iconst, imm } => usize::try_from(imm.bits()).ok(),
-            _ => None,
-        });
-        Ok(number.and_then(|n| C_ORDERS.get(n)).map_or(MemoryOrder::SeqCst, |&(_, order)| order))
+        Ok(order_of(&self.b.func.dfg, order))
     }
 
     /// The address of `NativeThread.threadEntryPoint`, which a new thread starts with.
@@ -127,5 +131,36 @@ impl FnBuilder<'_, '_> {
         let entry = self.decls.func(self.module, self.reach, entry)?;
         let entry = self.module.declare_func_in_func(entry, self.b.func);
         Ok(self.b.ins().func_addr(self.decls.ptr, entry))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cranelift_codegen::ir::Function;
+    use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
+
+    #[test]
+    fn fences_have_the_order_of_their_c_constant_or_the_strongest() {
+        let (mut func, mut ctx) = (Function::new(), FunctionBuilderContext::new());
+        let mut b = FunctionBuilder::new(&mut func, &mut ctx);
+        let block = b.create_block();
+        let parameter = b.append_block_param(block, types::I32);
+        b.switch_to_block(block);
+
+        let mut order = |n: i64| {
+            let number = b.ins().iconst(types::I32, n);
+            order_of(&b.func.dfg, number)
+        };
+        let named = |name: &str| c_order(&format!("{ORDER_PREFIX}{name}")).unwrap() as i64;
+        assert_eq!((named("relaxed"), named("consume"), named("acquire")), (0, 1, 2));
+        assert_eq!((named("release"), named("acq_rel"), named("seq_cst")), (3, 4, 5));
+        assert!(order(named("acquire")) == MemoryOrder::Acquire);
+        assert!(order(named("release")) == MemoryOrder::Release);
+        assert!(order(named("acq_rel")) == MemoryOrder::AcqRel);
+        for strongest in [named("seq_cst"), 6, -1] {
+            assert!(order(strongest) == MemoryOrder::SeqCst);
+        }
+        assert!(order_of(&b.func.dfg, parameter) == MemoryOrder::SeqCst);
     }
 }
