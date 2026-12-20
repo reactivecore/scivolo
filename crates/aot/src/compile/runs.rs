@@ -15,10 +15,12 @@ use syntax::source::SourceFile;
 use tasty::Universe;
 
 /// What a compile of a unit makes: its files, warnings and refusals, whether the unit is refused
-/// as a whole, and what the typer found for Zinc and SemanticDB.
+/// as a whole, whether a later run read the files of an earlier one, and what the typer found for
+/// Zinc and SemanticDB.
 pub struct Compiled {
     pub isolated: Isolated<Outputs>,
     pub whole: bool,
+    pub later_runs: bool,
     pub learned: Learned,
 }
 
@@ -90,5 +92,5 @@ pub fn compile(
     let compiled = compiled.map_err(|p| lower::output::panicked(p.as_ref()))?;
     let whole = compiled.is_err();
     let (isolated, learned) = compiled.unwrap_or_else(|r| (driver::refused_whole(r), Default::default()));
-    Ok(Compiled { isolated, whole, learned })
+    Ok(Compiled { isolated, whole, later_runs: runner.later, learned })
 }

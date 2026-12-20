@@ -179,6 +179,33 @@ object M:
     assert_eq!(output_of(&dir, &["out", "lib"], "U"), "first second\n");
 }
 
+/// An executable of several files reports the type error of one of them, not that the other needs
+/// the file refused.
+#[test]
+fn executables_report_the_refused_file_only() {
+    let code = "object User { def main(args: Array[String]): Unit = println(Wrong.n) }\n";
+    let wrong = "object Wrong { val n = 1; val s: String = 2 }\n";
+    let dir = sources("wrong", &[("Wrong.scala", wrong), ("User.scala", code)]);
+    let run = aot(&dir, &["-o", "main.bin", "Wrong.scala", "User.scala"]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success(), "{stderr}");
+    assert!(stderr.contains("Wrong.scala:1:") && !stderr.contains("User.scala"), "{stderr}");
+}
+
+/// A file that needs a class of a file calling a macro of the run compiles with it into an
+/// executable.
+#[test]
+fn executables_hold_files_that_need_suspended_ones() {
+    let mac = "import scala.quoted.*\nobject M { inline def n: Int = ${ impl }; \
+               def impl(using Quotes): Expr[Int] = Expr(5) }\n";
+    let middle = "object Middle { val n = M.n; class Box(val m: Int) }\n";
+    let code = "object U { def main(args: Array[String]): Unit = println(Middle.Box(Middle.n).m) }\n";
+    let dir = sources("needing", &[("M.scala", mac), ("Middle.scala", middle), ("U.scala", code)]);
+    assert_success(&aot(&dir, &["-o", "main.bin", "M.scala", "Middle.scala", "U.scala"]));
+    let run = Command::new(dir.join("main.bin")).output().expect("running the executable");
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "5\n");
+}
+
 /// A macro called in the file that defines it is refused beside other files and alone, with `-d`
 /// and `-o`, as dotty rejects it ("Cannot call macro method impl defined in the same source
 /// file").

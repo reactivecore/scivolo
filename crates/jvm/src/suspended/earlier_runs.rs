@@ -22,9 +22,14 @@ pub struct EarlierRuns {
 }
 
 impl EarlierRuns {
-    /// Names the directory beside output `out`, without making it.
+    /// Names the directory beside output `out`, inside it if its path ends in no name (`.`, `..`,
+    /// `/`), without making it.
     pub fn beside(out: &Path) -> EarlierRuns {
-        let dir = out.with_extension(format!("{EARLIER_DIR}-{}", std::process::id()));
+        let name = format!("{EARLIER_DIR}-{}", std::process::id());
+        let dir = match out.file_name() {
+            Some(_) => out.with_extension(name),
+            None => out.join(format!(".{name}")),
+        };
         let mut lock_path = dir.clone().into_os_string();
         lock_path.push(LOCK);
         EarlierRuns { dir, lock_path: lock_path.into(), written: false, lock: None }

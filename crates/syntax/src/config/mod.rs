@@ -134,6 +134,9 @@ pub struct Config {
     /// The group of the unit's files this process compiles; the bodies of the other files'
     /// members are left out where they cannot change this group's output (ADR 0158).
     pub file_group: Option<FileGroup>,
+    /// A refused file refuses the whole unit at once, unless a file waits for a macro of the run:
+    /// the output is an executable, which needs every file.
+    pub needs_every_file: bool,
     /// How many inline calls may expand one inside another (`-Xmax-inlines`).
     pub max_inlines: u32,
     /// `-Xcheck-macros`: the trees macros build are checked as dotty's `QuotesImpl` checks them.
@@ -166,6 +169,7 @@ impl Default for Config {
             zinc: false,
             semanticdb: false,
             file_group: None,
+            needs_every_file: false,
             max_inlines: MAX_INLINES,
             check_macros: false,
             check_trees: false,

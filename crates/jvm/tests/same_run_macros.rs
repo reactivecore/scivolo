@@ -148,6 +148,31 @@ fn macros_called_in_their_run_expand_after_their_file_compiles() {
     assert_eq!(String::from_utf8_lossy(&run.stdout), "HI\nAA\n");
 }
 
+/// A compile of several runs into the working directory (`-d .`) keeps the files in it and leaves
+/// no directory of earlier runs.
+#[test]
+fn several_runs_into_the_working_directory_keep_its_files() {
+    let dir = root().join("tmp/jvm-test/samerunmacro-dot");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a test directory");
+    let mac = "import scala.quoted.*\nobject M { inline def two: Int = ${ impl }; \
+               def impl(using Quotes): Expr[Int] = Expr(2) }\n";
+    std::fs::write(dir.join("M.scala"), mac).expect("M.scala");
+    std::fs::write(dir.join("U.scala"), "object U { val two = M.two }\n").expect("U.scala");
+
+    let mut run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    let run = run.current_dir(&dir).args(["-d", ".", "M.scala", "U.scala"]).output();
+    let run = run.expect("running scivolo-jvm");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+
+    let entries = std::fs::read_dir(&dir).expect("the test directory").map(|e| e.expect("an entry"));
+    let mut names: Vec<String> =
+        entries.map(|e| e.file_name().into_string().expect("a UTF-8 name")).collect();
+    names.sort();
+    let classes = ["M$.class", "M.class", "M.scala", "M.tasty", "U$.class", "U.class", "U.scala", "U.tasty"];
+    assert_eq!(names, classes);
+}
+
 /// A macro called in the file that defines it is refused, as dotty rejects it ("Cannot call macro
 /// method shoutImpl defined in the same source file").
 #[test]

@@ -170,7 +170,8 @@ fn compile_alone(
 /// file in a later run (`compile::for_executable`).
 fn build(unit: &Unit, (image, jars): (&'static Image, &[PathBuf]), classes: &Path) -> R<Vec<String>> {
     let options: Vec<&str> = unit.options.iter().map(String::as_str).collect();
-    let checked = driver::checked_options_to_run(&options)?;
+    let mut checked = driver::checked_options_to_run(&options)?;
+    checked.config.needs_every_file = true;
     let (files, warnings) = match unit.files.len() {
         1 => compile_alone(unit, image, &checked)?,
         _ => crate::compile::for_executable(unit, image, (&checked, jars), classes)

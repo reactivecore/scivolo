@@ -8,6 +8,7 @@ use syntax::config::Config;
 use syntax::diag::{Diagnostic, Diagnostics};
 use syntax::source::{SourceFile, Sources};
 use tasty::Universe;
+use typer::RefusalKind;
 use typer::inlining::Macros;
 use typer::timings::{Stage, Started, Timings};
 use typer::tpd::TNodeId;
@@ -47,7 +48,8 @@ pub fn compile_sources_isolated(
 /// refused in turn. An attempt whose only refusals suspend some files for macros of the run they
 /// call compiles the others without them, not typed again, as dotty's run goes on without its
 /// suspended units. Refuses the whole unit where it has one file, or no refusal of an attempt
-/// lies in a file not left out already, naming the first file refused before, if any. The warnings
+/// lies in a file not left out already, naming the first file refused before, if any; with
+/// `cfg.needs_every_file` also at the first refusal if no file is suspended. The warnings
 /// of the files left out come before those of the outcome, in the unit's warnings or the whole
 /// unit's refusal.
 pub fn compile_isolated<R>(
@@ -90,7 +92,8 @@ pub fn compile_isolated<R>(
             Err(refusals) => refusals,
         };
         let before = left.refused.len();
-        let mut refusals = left.leave_out(refusals, typings);
+        let whole = cfg.needs_every_file && !left.suspends(&refusals);
+        let mut refusals = if whole { refusals } else { left.leave_out(refusals, typings) };
         if left.refused.len() == before {
             let mut refusal = refusals.swap_remove(0).refusal;
             if let Some(first) = left.refused.first() {
@@ -118,6 +121,14 @@ impl LeftOut<'_> {
     /// Determines whether `files` are some files of several, all left out.
     fn covers(&self, files: &[usize]) -> bool {
         self.files.len() > 1 && !files.is_empty() && files.iter().all(|&i| self.left_out[i])
+    }
+
+    /// Determines whether one of `refusals` or of those before suspends a file for a macro of the
+    /// run.
+    fn suspends(&self, refusals: &[Attributed]) -> bool {
+        let before = self.refused.iter().map(|r| &r.refusal);
+        let mut all = before.chain(refusals.iter().map(|a| &a.refusal));
+        all.any(|r| r.kind == Some(RefusalKind::Suspended))
     }
 
     /// Leaves out the files `refusals` of typing `typing` lie in, with their warnings; the

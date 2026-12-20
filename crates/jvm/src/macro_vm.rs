@@ -1,9 +1,12 @@
 //! The macro VM, started on the first macro call.
 
+mod replaced;
+
 use crate::suspended::THIRD_RUN;
 use classfile::SharedJdk;
 use lower::{Compiled, Declared, MacroCalls, SourcedMacros, TastyFiles, TastyNir};
 use macros::{Macros, Settings, VmMacros};
+use replaced::refuse_replaced;
 use std::path::{Path, PathBuf};
 use syntax::source::SourceFile;
 use tasty::Universe;
@@ -26,6 +29,9 @@ pub struct LazyVm {
     pub cp: Vec<PathBuf>,
     pub sources: Vec<SourceFile>,
     pub settings: Settings,
+    /// Whether a second run is refused if the VM has loaded an older version of a class the first
+    /// run compiled; the older version runs otherwise.
+    pub refuses_replaced: bool,
     /// The JDK of the first universe whose call expands, taken with the VM's start: it declares
     /// the JDK classes javalib lacks to the lowering.
     jdk: Option<SharedJdk>,
@@ -42,8 +48,8 @@ impl LazyVm {
         sources: Vec<SourceFile>,
         settings: Settings,
     ) -> LazyVm {
-        let (files, lowering) = (None, Vec::new());
-        LazyVm { vm: None, macro_cp, library, cp, sources, settings, jdk: None, files, lowering }
+        let (vm, jdk, files, lowering, refuses_replaced) = (None, None, None, Vec::new(), false);
+        LazyVm { vm, macro_cp, library, cp, sources, settings, refuses_replaced, jdk, files, lowering }
     }
 
     /// Runs `expand` with the macro runner, starting the VM first if needed, the lowering reading
@@ -109,13 +115,17 @@ impl LazyVm {
     /// modules it has loaded, as dotty's first suspended run keeps the macro class loader; on a
     /// later one, whose `dir` holds the classes of all runs before, it starts the classes of the
     /// class path again, as dotty runs it with a new macro class loader (`Driver.finish`); refused
-    /// where `Vm::reload_class_path` refuses.
+    /// where `Vm::reload_class_path` refuses. With `refuses_replaced`, also refused if the VM
+    /// has loaded an older version of a class of `dir` from the class path.
     pub fn add_earlier(&mut self, dir: &Path) -> Result<(), String> {
         let later = self.cp.iter().any(|p| p == dir);
         if !later {
             self.cp.insert(0, dir.to_owned());
         }
         let Some(vm) = self.vm.as_mut() else { return Ok(()) };
+        if self.refuses_replaced && !later {
+            refuse_replaced(vm, dir)?;
+        }
         match later {
             true => vm.reload_class_path().map_err(|why| format!("{THIRD_RUN} {why}"))?,
             false => vm.world.add_classpath(dir).map_err(|e| format!("{}: {e}", dir.display()))?,

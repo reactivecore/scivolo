@@ -84,7 +84,8 @@ pub fn run(unit: &Unit, image: &'static libimage::Image, request: &Request) -> R
 /// Compiles `unit` of several files with `options` against the library jars `jars` for an
 /// executable, whose NIR goes to directory `classes`: the files that call macros the unit defines
 /// in a later run than the others, whose TASTy they are typed against. Determines the NIR files
-/// and warnings; fails with the refusals of all files refused, one per line.
+/// and warnings; fails with the refusals of all files refused, one per line. A class without TASTy
+/// is refused only beside another refusal or if there was a later run, which may read it.
 pub fn for_executable(
     unit: &Unit,
     image: &'static libimage::Image,
@@ -95,8 +96,10 @@ pub fn for_executable(
         Request { out: classes, jars, dirs: &[], given: &[], report: None, zinc_api: false, timings: false };
     let opened = Universe::open_image(image);
     let mut compiled = compile(unit, (image, opened), (options, &request), &typing_classpath(&request))?;
-    if !compiled.isolated.refused.is_empty() {
+    if compiled.later_runs || !compiled.isolated.refused.is_empty() {
         compiled.refuse_unpickled();
+    }
+    if !compiled.isolated.refused.is_empty() {
         let refused = compiled.isolated.refused.into_iter().map(|r| r.refusal.what);
         return Err(refused.collect::<Vec<_>>().join("\n"));
     }

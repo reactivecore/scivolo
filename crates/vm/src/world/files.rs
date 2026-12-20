@@ -137,8 +137,7 @@ impl World {
         self.loaded.retain(|_, f| f.is_some());
     }
 
-    /// Makes the loaded files of the top-level names `tops` the class path's, no longer the
-    /// library's: those of dependencies the library image holds.
+    /// Makes the loaded files of `tops`, dependencies the library image holds, the class path's.
     pub fn leave_library(&mut self, tops: &[String]) {
         for top in tops {
             let name = StrId(self.pool.strings.intern_str(top));
@@ -146,6 +145,12 @@ impl World {
                 self.files[file as usize].library = false;
             }
         }
+    }
+
+    /// Lists the top-level names loaded from the class path, not the library's or the VM's own.
+    pub fn loaded_class_path_tops(&self) -> impl Iterator<Item = &str> {
+        let own = |file: Option<u32>| file.is_some_and(|f| !self.files[f as usize].library);
+        self.loaded.iter().filter(move |&(_, &f)| own(f)).map(|(&name, _)| self.pool.str(name))
     }
 
     /// Determines whether top-level `top`'s file is the library's, or the VM's own; true for a
