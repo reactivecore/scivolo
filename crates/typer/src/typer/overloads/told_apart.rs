@@ -122,8 +122,6 @@ fn marked_text(
     marks: &[Vec<usize>],
     plain: &str,
 ) -> Option<String> {
-    let full = plain != t.u.show_user(info);
-    let show = |t: &mut Typer, tpe| if full { t.u.show_message(tpe) } else { t.u.show_user(tpe) };
     let (mut text, mut unmarked) = (String::new(), String::new());
     let mut result = info;
     for (c, marks) in clauses.iter().zip(marks) {
@@ -131,7 +129,7 @@ fn marked_text(
             return None;
         }
         let params: Vec<(String, String)> =
-            c.params.iter().map(|&(n, tpe)| (t.u.name(n).to_owned(), show(t, tpe))).collect();
+            c.params.iter().map(|&(n, tpe)| (t.u.name(n).to_owned(), t.u.show_user(tpe))).collect();
         let shown = |sup: &dyn Fn(usize) -> String| {
             let ps: Vec<String> =
                 params.iter().zip(marks).map(|((n, p), &m)| format!("{n}{}: {p}", sup(m))).collect();
@@ -141,7 +139,7 @@ fn marked_text(
         unmarked.push_str(&shown(&|_| String::new()));
         result = t.u.method(result)?.result;
     }
-    let result = show(t, result);
+    let result = t.u.show_user(result);
     (format!("{unmarked}: {result}") == plain).then(|| format!("{text}: {result}"))
 }
 

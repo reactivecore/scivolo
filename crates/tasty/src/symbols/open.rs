@@ -56,6 +56,7 @@ impl Universe {
             meanings: Default::default(),
             outside: Default::default(),
             modes: Default::default(),
+            shows_repl_names: false,
             loaders: Default::default(),
             self_types: Default::default(),
             annotations: Default::default(),

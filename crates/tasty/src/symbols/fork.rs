@@ -37,6 +37,7 @@ impl Universe {
             declared_type_params: self.declared_type_params.clone(),
             outside: self.outside.clone(),
             modes: self.modes,
+            shows_repl_names: self.shows_repl_names,
             loaders: self.loaders.clone(),
             self_types: self.self_types.clone(),
             annotations: self.annotations.clone(),

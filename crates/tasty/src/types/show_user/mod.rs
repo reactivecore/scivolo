@@ -22,7 +22,7 @@ const INFIX: u8 = 1;
 const DOT: u8 = 11;
 
 impl Universe {
-    /// Type `t` as the REPL shows it.
+    /// Shows type `t` as dotty's error messages do, or as the REPL does under `shows_repl_names`.
     pub fn show_user(&mut self, t: TypeId) -> String {
         Printer::new(self).text(t, GLOBAL)
     }
@@ -33,14 +33,6 @@ impl Universe {
     pub fn show_scala2_full(&mut self, t: TypeId) -> String {
         let mut printer = Printer::new(self);
         printer.scala2_full = true;
-        printer.text(t, GLOBAL)
-    }
-
-    /// Shows type `t` as dotty's error messages do: as `show_user`, packages by their full names
-    /// (`scala.util.boundary.Label[Int]`).
-    pub fn show_message(&mut self, t: TypeId) -> String {
-        let mut printer = Printer::new(self);
-        printer.full_packages = true;
         printer.text(t, GLOBAL)
     }
 
@@ -103,7 +95,8 @@ pub fn simple(name: &str) -> &str {
 impl<'u> Printer<'u> {
     fn new(u: &'u mut Universe) -> Self {
         let bare = prefix::bare_classes(u);
-        Printer { u, bare, binders: Vec::new(), scala2_full: false, full_packages: false }
+        let full_packages = !u.shows_repl_names;
+        Printer { u, bare, binders: Vec::new(), scala2_full: false, full_packages }
     }
 
     /// The path of package `full`: through its owners, by its full name under `full_packages`.

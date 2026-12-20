@@ -160,6 +160,9 @@ pub struct Universe {
     outside: outside::OutsideFacts,
     /// The settings the computations run under.
     pub modes: Modes,
+    /// Whether types show as the REPL shows them: the packages in `scala` and `java.lang` without
+    /// that prefix (`util.Try[Int]`, dotty's `ReplPrinter`).
+    pub shows_repl_names: bool,
     /// The state of the loaders of class files and the Java stubs.
     loaders: classfiles::Loaders,
     /// The given self type of each class whose self type was asked for or set.

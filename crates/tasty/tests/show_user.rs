@@ -7,7 +7,9 @@ use tasty::{ANY, Flags, Kind, NOTHING, Symbol, SymbolId, Type, TypeId, Universe}
 use testprograms::{JAVALIB_TASTY, SCALA_LIBRARY, library};
 
 fn universe() -> Option<Universe> {
-    Some(Universe::open(&library(&[SCALA_LIBRARY, JAVALIB_TASTY])?).unwrap())
+    let mut u = Universe::open(&library(&[SCALA_LIBRARY, JAVALIB_TASTY])?).unwrap();
+    u.shows_repl_names = true;
+    Some(u)
 }
 
 fn class(u: &mut Universe, owner: &str, name: &str) -> SymbolId {
@@ -128,6 +130,24 @@ fn classes_print_without_their_standard_prefixes() {
     let map = predef_alias(u, "Map");
     let map = u.intern_applied(map, &[string, int]);
     assert_eq!(u.show_user(map), "Map[String, Int]");
+}
+
+#[test]
+fn messages_show_packages_by_their_full_names() {
+    let Some(mut u) = universe() else { return };
+    let u = &mut u;
+    u.shows_repl_names = false;
+    let int = t(u, "scala.Int");
+    let cases = [
+        (app(u, "scala.collection.Seq", &[int]), "scala.collection.Seq[Int]"),
+        (t(u, "java.lang.reflect.Method"), "java.lang.reflect.Method"),
+        (app(u, "scala.util.Try", &[int]), "scala.util.Try[Int]"),
+        (app(u, "scala.collection.immutable.List", &[int]), "List[Int]"),
+        (t(u, "java.lang.Integer"), "Integer"),
+    ];
+    for (ty, shown) in cases {
+        assert_eq!(u.show_user(ty), shown);
+    }
 }
 
 #[test]

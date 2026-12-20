@@ -40,7 +40,7 @@ impl ImplicitClause {
     fn open_formal_text(&self, t: &mut Typer<'_>, formal: TypeId) -> Option<String> {
         let named = self.named_vars(t, formal)?;
         t.message_text(named.checked)?;
-        Some(t.u.show_message(named.shown)).filter(|text| !text.contains(['<', '?']))
+        Some(t.u.show_user(named.shown)).filter(|text| !text.contains(['<', '?']))
     }
 
     /// Replaces the open type variables of the method's type parameters in `formal`, zonked;

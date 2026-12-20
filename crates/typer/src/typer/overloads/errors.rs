@@ -156,6 +156,6 @@ pub fn method_text(t: &mut Typer, info: TypeId) -> Option<String> {
     if !(plain || full) || !t.distinct_names(&[info]) {
         return None;
     }
-    let text = if plain { t.u.show_user(info) } else { t.u.show_message(info) };
+    let text = t.u.show_user(info);
     Some(text).filter(|text| !text.contains(['<', '?']))
 }
