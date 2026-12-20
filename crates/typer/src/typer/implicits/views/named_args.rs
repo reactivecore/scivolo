@@ -41,12 +41,14 @@ impl Typer<'_> {
     }
 
     /// Tells whether the first clause of method `s` of `prefix` has a parameter for each of
-    /// `names`; `None` if `s` is no method, whose result may take them.
+    /// `names`; `None` if `s` is no method, whose result may take them, or its first clause is a
+    /// `using` or `implicit` one.
     fn has_params_named(&mut self, prefix: TypeId, s: SymbolId, names: &[String]) -> Option<bool> {
         let tpe = self.u.intern_type(Type::Sym(Some(prefix), s));
         let info = self.method_info(tpe)?;
         let info = self.u.poly(info).map_or(info, |p| p.result);
-        let params = self.u.method(info)?.names();
+        let method = self.u.method(info).filter(|m| !m.implicit && !m.contextual)?;
+        let params = method.names();
         let params: Vec<&str> = params.into_iter().map(|n| self.u.name(n)).collect();
         Some(names.iter().all(|n| params.contains(&n.as_str())))
     }
