@@ -46,7 +46,6 @@ pub struct AccessorlessOuter {
 pub fn transform(l: &mut Lower, classes: &[TNodeId]) -> Result<()> {
     let mut mixes_inner = Vec::new();
     for &td in classes {
-        super::outer_tests::lower_paths(l, td);
         super::parent_calls::transform(l, td)?;
         let class = l.tpd.sym(td).expect("a class definition's symbol");
         mixes_inner.push(super::outer_traits::implement(l, td, class, classes)?);

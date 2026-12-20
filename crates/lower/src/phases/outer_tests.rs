@@ -5,17 +5,17 @@
 //! The tests of enclosing instances in type patterns (dotty's `PatternMatcher.addOuterTest`), and
 //! the type tests of paths through enclosing instances.
 
-use super::explicit_outer::{enclosing_instance, terms};
+use super::explicit_outer::enclosing_instance;
 use super::local_free::{enclosing_class, is_local};
 use super::outer_traits::outer_class;
-use super::type_tests::singletons::{is_instance, singleton, singleton_in};
+use super::type_tests::singletons::singleton;
 use crate::Lower;
 use tasty::{SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
 /// Why a type test against `target` in the method `Erasure` types cannot be lowered: a path
-/// through an enclosing instance `lower_paths` left, or in a match a class that may test its
-/// enclosing instance.
+/// through an enclosing instance `local_singleton_tests` left, or in a match a class that may
+/// test its enclosing instance.
 pub fn unsupported_test(l: &mut Lower, target: TypeId, in_match: bool) -> Option<&'static str> {
     let dealiased = l.u.dealias(target);
     if let Some(value) = singleton(l, dealiased) {
@@ -29,31 +29,6 @@ pub fn unsupported_test(l: &mut Lower, target: TypeId, in_match: bool) -> Option
     let inner = l.u.class_symbol(dealiased).is_some_and(|c| outer_class(l, c).is_some() && !is_local(l, c));
     let tested = outer_test(l, target).is_some();
     (in_match && inner && !tested).then_some("patterns of classes in classes")
-}
-
-/// Makes each type test `x.isInstanceOf[p.type]` in class definition `td` of a path `p` through
-/// an enclosing instance `x eq p` (`p == x` for a value not of a class), for `ExplicitOuter` to
-/// read `p` through the enclosing instances (dotty's `TypeTestsCasts.transformTypeTest` of a
-/// singleton with `tpd.ref`'s `followOuterLinks`).
-pub fn lower_paths(l: &mut Lower, td: TNodeId) {
-    let class = l.tpd.sym(td).expect("a class definition's symbol");
-    for t in terms(l, td, false) {
-        let Tree::TypeApply { fun, args } = *l.tpd.tree(t) else { continue };
-        let Tree::Select { qualifier: expr, .. } = *l.tpd.tree(fun) else { continue };
-        if l.tpd.sym(fun) != Some(l.defs.is_instance_of) {
-            continue;
-        }
-        let target = l.tpd.tpe(l.tpd.items(args)[0]);
-        let target = l.u.dealias(target);
-        let Some(value) = singleton_in(l, target, Some(class)) else { continue };
-        if outer_root(l, value, Some(class)).is_none() {
-            continue;
-        }
-        let span = l.tpd.span(t);
-        let test = is_instance(l, expr, target, Some(value)).expect("a singleton's test");
-        l.copy_node(t, test);
-        l.tpd.get_mut(t).span = span;
-    }
 }
 
 /// The `this` that path `value` in class `class` starts with, if of a class reached through

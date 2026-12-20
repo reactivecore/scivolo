@@ -324,6 +324,7 @@ jvm/tastylib	skipped		not only Scala sources of one run (its own Java, class or 
 jvm/tastysuper	scalac failed		compiles against its lib
 jvm/tastywildcards	scalac failed		compiles against its lib
 jvm/thiscallsearch	same		
+jvm/thissingletontests	same		
 jvm/thistrees	same		
 jvm/topunionpatterns	same		
 jvm/traitarglambdas	same		
