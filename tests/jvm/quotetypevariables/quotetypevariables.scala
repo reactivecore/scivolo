@@ -1,5 +1,4 @@
 class Show[A] extends Consumer[A]
-class Invariant[A]
 case class Person(name: String, age: Int)
 
 @main def quotetypevariables(): Unit = {
@@ -12,9 +11,9 @@ case class Person(name: String, age: Int)
   println(Macros.element[List[Int]])
   println(Macros.element[List[String]])
   println(Macros.applied[Option[Int]])
-  println(Macros.applied[Invariant[Int]])
+  println(Macros.applied[Array[Int]])
   println(Macros.wrapped[(Wrap[Option], Option[Int])])
-  println(Macros.wrapped[Wrap[Invariant]])
+  println(Macros.wrapped[Wrap[Array]])
   println(Macros.wrapped[Some[Int]])
   println(Macros.wrapped[Option[Int]])
   println(Macros.fields[Person])

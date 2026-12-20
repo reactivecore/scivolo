@@ -19,8 +19,8 @@ use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 /// Makes `def inline$m(ps): T = C.this.m(ps)` in class `host` for `access`, or
 /// `def inline$m_=(x$0: T): Unit = C.this.m = x$0` for a setter; `None`, reported at `span`, if
-/// a setter, a method with parameters or a
-/// nested or dependent context function type has a context function result. A parameterless
+/// a setter, a method with parameters or a nested or dependent context function type has a
+/// context function result. A parameterless
 /// member of a context function type is forwarded in a closure, `(x$0: A) ?=> C.this.m.apply(x$0)`
 /// (dotty's `etaExpandCFT`), typed in `ctx`.
 pub fn accessor_def(

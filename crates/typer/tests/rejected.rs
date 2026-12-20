@@ -5613,10 +5613,10 @@ val l: List[String] = w\n";
     check(&rejected, &[reduced, dependent]);
 }
 
-/// A mismatch of two types that show the same, with no two type symbols of one name, is refused
+/// Inline givens among the implicits `summonInline` and `summonAll` find are typed
 /// (`i23774typeclass.scala` of dotty's `tests/pos`).
 #[test]
-fn mismatches_of_types_that_show_the_same_are_refused() {
+fn derived_folds_of_a_covariant_enum_are_typed() {
     let program = r#"import scala.compiletime.{erasedValue, summonInline}
 import scala.deriving.Mirror
 
@@ -5676,7 +5676,7 @@ object Fold:
     def apply[Acc](acc: Acc, expr: Expr[T], f: [t] => (Acc, Expr[t]) => Acc): Acc =
       default(f(acc, expr), expr, f)
 "#;
-    check(&[(program, DOUBTFUL_MISMATCH)], &[]);
+    check(&[], &[program]);
 }
 
 #[test]

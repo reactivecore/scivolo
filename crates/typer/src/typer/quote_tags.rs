@@ -24,10 +24,13 @@ impl Typer<'_> {
                 defined.extend(node.sym);
             }
             let mut types: Vec<_> = node.tpe.into_iter().map(|t| self.zonk(t)).collect();
+            let mut open = FxHashSet::default();
             while let Some(tpe) = types.pop() {
                 if let Some(v) = self.u.var(tpe) {
-                    let (lo, hi) = self.constraint.bounds(v);
-                    types.extend([lo, hi].map(|t| self.zonk(t)).into_iter().filter(|&t| t != tpe));
+                    if open.insert(v) {
+                        let (lo, hi) = self.constraint.bounds(v);
+                        types.extend([lo, hi].map(|t| self.zonk(t)));
+                    }
                     continue;
                 }
                 self.u.map_type(tpe, &mut |u, x| {

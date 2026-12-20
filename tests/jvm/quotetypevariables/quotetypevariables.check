@@ -9,7 +9,7 @@ other
 other
 other
 both [A >: scala.Nothing <: scala.Any] =>> scala.Option[A]
-wrapped [A >: scala.Nothing <: scala.Any] =>> Invariant[A]
+wrapped [T >: scala.Nothing <: scala.Any] =>> scala.Array[T]
 lower [x >: scala.Nothing <: scala.Any] =>> scala.Some[x]
 other
 fields scala.*:[scala.Predef.String, scala.*:[scala.Int, scala.Tuple$package.EmptyTuple]]

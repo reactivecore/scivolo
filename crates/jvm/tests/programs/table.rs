@@ -1043,11 +1043,6 @@ pub const PROGRAMS: &[Program] = &[
         "inheritedparameters",
         "macros that select a member a class parameter of the same name hides",
     ),
-    program(
-        "ownerprefixes",
-        "ownerprefixes",
-        "prefixes of types and the owners of their classes in macros, also in the empty package",
-    ),
     program("stablepatterns", "stablepatterns", "macros that match stable identifiers named as variables"),
     program(
         "inlinedidentifiers",

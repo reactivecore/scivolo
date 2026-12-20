@@ -10,7 +10,8 @@ impl Host {
     /// Gives `placeholder` in the quote tree `t` the type `tpe` of the tree filling it, and
     /// retypes the selections, applications but of constructors, blocks, `if`, `match` and `try`
     /// expressions and inlined trees around it from their children (dotty's `spliceTerms`, whose
-    /// `cpy` retypes the trees around a hole), a block's without its definitions; whether `t` holds the placeholder.
+    /// `cpy` retypes the trees around a hole), a block's without its definitions; whether `t` holds
+    /// the placeholder.
     pub fn retype_around(&mut self, t: TNodeId, placeholder: TNodeId, tpe: TypeId) -> bool {
         if t == placeholder {
             self.tpd.get_mut(t).tpe = Some(tpe);
