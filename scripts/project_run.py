@@ -100,7 +100,8 @@ class Project:
 
     def sbt(self, steps, env, suffix):
         """Runs the commands of each of `steps` in one sbt, those of a module until one fails."""
-        commands = [c for name, cmds in steps.items() if "/" not in name for c in (f"note target {name}", f"show {name}/target")]
+        modules = [name for name in steps if name in self.config["modules"]]
+        commands = [c for m in modules for c in (f"note target {m}", f"show {m}/target", RESUME)]
         for name, cmds in steps.items():
             commands += [f"note start {name}", *(c for cmd in cmds for c in (cmd, "note ok")), RESUME]
         for old in self.clone.rglob("test-reports/TEST-*.xml"):
@@ -123,10 +124,9 @@ class Project:
 
     def results(self, steps, text):
         """Reads the results of `steps` from sbt's output `text` and the JUnit XML files."""
-        targets = dict(re.findall(re.escape(NOTE) + r"target (\S+)\n(?:(?!\[info\] /).*\n)*?\[info\] (/.*)\n", text))
+        targets = dict(re.findall(re.escape(NOTE) + r"target (\S+)\n(?:(?!\[info\] /|" + NOTE + r").*\n)*\[info\] (/.*)\n", text))
         sections = dict(re.findall(re.escape(NOTE) + r"start (.+)\n((?s:.*?))(?=" + re.escape(NOTE) + r"start |\Z)", text))
-        if unknown := [name for name in steps if "/" not in name and f"{NOTE}target {name}\n" in text and name not in targets
-                       and name not in self.config.get("commands", [])]:
+        if unknown := [m for m in steps if m in self.config["modules"] and m not in targets]:
             raise ProjectError(f"no sbt projects: {', '.join(unknown)}")
         return {name: self.result(cmds, sections.get(name, ""), targets.get(name)) for name, cmds in steps.items()}
 
