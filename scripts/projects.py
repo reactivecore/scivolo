@@ -48,7 +48,7 @@ def compare(expected, results):
 
 def summary(project, dotty):
     """The compiled modules and the passing tests recorded for `project`."""
-    results = load_results(project.expected(dotty)).values()
+    results = [r for name, r in load_results(project.expected(dotty)).items() if name in project.config["modules"]]
     if not results:
         return "", ""
     compiled = sum(r.state in ("ok", "tests aborted") for r in results)
@@ -63,7 +63,7 @@ def docs_table():
         p = Project(d.name)
         links = [f"[{p.config['title']}]({p.config['repository']})", f"[{p.config['tag']}](../tests/projects/{d.name})"]
         rows.append([*links, *summary(p, False), *summary(p, True)])
-    header = ["Project", "Version", "Compiled", "Tests passing", "Compiled, dotty", "Tests passing, dotty"]
+    header = ["Project", "Version", "Modules compiled", "Tests passing", "Modules compiled, dotty", "Tests passing, dotty"]
     return table(header, "llrrrr", rows)
 
 
