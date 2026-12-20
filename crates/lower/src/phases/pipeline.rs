@@ -72,6 +72,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     classes.retain(|td| !placeholders.contains(td));
     extension_methods::forwarder_spans(l, &moved);
     for &td in &classes {
+        local_singleton_tests::transform(l, td)?;
         captured_vars::transform(l, td)?;
         getters::record_rhs(l, td);
     }

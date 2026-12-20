@@ -99,6 +99,7 @@ mod local_lazy;
 pub(crate) mod local_lift;
 mod local_outer;
 mod local_proxies;
+mod local_singleton_tests;
 mod local_traits;
 mod memoize;
 mod methods;
