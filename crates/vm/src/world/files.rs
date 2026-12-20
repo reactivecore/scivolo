@@ -133,6 +133,12 @@ impl World {
         Ok(())
     }
 
+    /// Leaves the definition of the top-level classes `names` to the provider of missing names
+    /// (`Classpath::supersede`).
+    pub fn supersede(&mut self, names: &std::collections::HashSet<String>) {
+        self.classpath.supersede(names);
+    }
+
     /// Forgets the names looked up and not found, which the classpath may define by now.
     pub fn forget_missed(&mut self) {
         self.loaded.retain(|_, f| f.is_some());

@@ -115,7 +115,8 @@ impl LazyVm {
     /// later one, whose `dir` holds the classes of all runs before, it starts the classes of the
     /// class path again, as dotty runs it with a new macro class loader (`Driver.finish`); refused
     /// where `Vm::reload_class_path` refuses. Of a class of `dir` that the VM has loaded from the
-    /// class path in an older version, the one of `dir` takes its place (`EarlierTasty`), while
+    /// class path in an older version, the one of `dir` takes its place (`EarlierTasty`), also
+    /// where a `--macro-cp` or `--cp` entry has NIR of the older one, while
     /// dotty's kept class loader runs the older one on.
     pub fn add_earlier(&mut self, dir: &Path) -> Result<(), String> {
         let later = self.cp.iter().any(|p| p == dir);
@@ -124,6 +125,7 @@ impl LazyVm {
         }
         self.earlier.add(dir, self.vm.as_mut())?;
         let Some(vm) = self.vm.as_mut() else { return Ok(()) };
+        vm.world.supersede(&self.earlier.0);
         match later {
             true => vm.reload_class_path().map_err(|why| format!("{THIRD_RUN} {why}"))?,
             false => vm.world.add_classpath(dir).map_err(|e| format!("{}: {e}", dir.display()))?,
@@ -136,13 +138,14 @@ impl LazyVm {
     }
 
     /// The VM over the `--macro-cp` entries, then the `--cp` entries for their resources, its
-    /// missing classes lowered from the TASTy of the `--cp` entries against `tasty_library`; and
-    /// that lowering.
+    /// missing classes, and those the earlier runs compiled, lowered from the TASTy of the `--cp`
+    /// entries against `tasty_library`; and that lowering.
     fn start(&self) -> Result<(Vm, TastyFiles), String> {
         let nir = libs::jars()?;
         let own = [&self.macro_cp[..], &self.cp[..]].concat();
         let classpath = Classpath::with_jars(&own, &nir).map_err(|e| format!("{own:?}: {e}"))?;
         let mut vm = Vm::new(classpath).map_err(|e| format!("the macro VM: {e}"))?;
+        vm.world.supersede(&self.earlier.0);
         let library = tasty_library(&self.library)?;
         let declared = Declared { jdk: self.jdk.clone(), quirks: self.settings.quirks };
         vm.world.set_missing(Box::new(TastyNir::new(&library, &self.cp, declared.clone())));

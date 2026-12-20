@@ -80,3 +80,37 @@ fn a_recompiled_macro_replaces_the_version_a_macro_has_run() {
 fn modules_keep_no_value_of_a_replaced_version() {
     assert_eq!(recompiled("keeping", KEEPING, "(H.v, M.v)"), "(3333,3)\n");
 }
+
+/// The new versions of `macrolib.Macros` and `macrolib.Inherited` run although macros.jar on the
+/// `--macro-cp` has NIR of the old ones, one of which `H.impl` calls (#1151).
+#[test]
+fn recompiled_macros_replace_those_of_the_macro_classpath() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let jar = root.join("tests/macros/lib/macros.jar");
+    let dir = root.join("tmp/jvm-test/stale-macros/macro-cp");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("out")).expect("a test directory");
+    let sources = [
+        (
+            "H.scala",
+            "import scala.quoted.*\nobject H { inline def v: Int = ${ impl }; \
+             def impl(using Quotes): Expr[Int] = Expr(macrolib.Inherited.firstPlusOne) }\n",
+        ),
+        (
+            "New.scala",
+            "package macrolib\nimport scala.quoted.*\nobject Inherited { def firstPlusOne: Int = 12 }\n\
+             object Macros { inline def twice(inline x: Int): Int = ${ twiceImpl('x) }; \
+             def twiceImpl(x: Expr[Int])(using Quotes): Expr[Int] = '{ $x * 3 } }\n",
+        ),
+        (
+            "U.scala",
+            "object U { def main(args: Array[String]): Unit = println((H.v, macrolib.Macros.twice(3))) }\n",
+        ),
+    ];
+    sources.iter().for_each(|(file, text)| std::fs::write(dir.join(file), text).expect("a source"));
+    let jar = jar.to_str().expect("a path");
+    let macro_cp = ["--macro-cp", jar, "--cp", jar];
+    compile(&dir, &[&macro_cp[..], &["H.scala"]].concat());
+    compile(&dir, &[&macro_cp[..], &["New.scala", "U.scala"]].concat());
+    assert_eq!(printed(&dir), "(12,9)\n");
+}
