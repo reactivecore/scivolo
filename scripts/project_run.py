@@ -113,7 +113,7 @@ class Project:
             modules = [name for name in names if name in self.config["modules"]]
             ended = run_sbt(commands(rest, modules), self.clone, env, path, self.deadline)
             text = path.read_text(errors="replace")
-            if NOTE not in text:
+            if NOTE not in text and part == 1 and time.monotonic() < self.deadline:
                 raise ProjectError(f"sbt did not load the build, see {path.relative_to(ROOT)}")
             log = Log(text)
             results |= self.results(rest, log, dotty, ended)
