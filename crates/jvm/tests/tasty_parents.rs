@@ -155,6 +155,11 @@ fn inline_methods_of_the_companion_of_a_top_level_opaque_type_see_the_type_it_st
 }
 
 #[test]
+fn transparent_macros_expand_inside_transparent_expansions_of_a_library() {
+    runs_against_tasty("transparentmacros", "transparentmacrosMain");
+}
+
+#[test]
 fn givens_of_opaque_types_are_no_import_suggestions_for_a_mismatch() {
     runs_against_tasty("opaquegivens", "opaquegivens");
 }

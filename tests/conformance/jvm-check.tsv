@@ -356,6 +356,7 @@ jvm/traits	same
 jvm/traitsupercaptures	same		
 jvm/traitvalues	same		
 jvm/transparentfunctions	differ	TransparentFunctions$.class	#1015
+jvm/transparentmacros	scalac failed		compiles against its lib
 jvm/treeshortcode	same		
 jvm/trycatch	same		
 jvm/twoouters	same		

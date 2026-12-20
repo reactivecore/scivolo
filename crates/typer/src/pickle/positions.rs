@@ -96,7 +96,7 @@ impl TreePickler<'_> {
                 out.span(Addr(addr.0 + 1), source.tasty_span(span.start_pos().to_synthetic(), in_library)?);
             }
             for &(addr, span) in after.get(&t).into_iter().flatten() {
-                out.span(addr, source.tasty_span(span, false)?);
+                out.span(addr, source.tasty_span(span, in_library)?);
             }
             let current = if span.exists() { own } else { current };
             let library = match self.inline_source(t, &source.path).filter(|_| t != root) {
