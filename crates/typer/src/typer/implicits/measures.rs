@@ -116,8 +116,12 @@ fn type_size(ty: &mut TypeOps<'_>, n: u32, tpe: TypeId, walk: &mut Walk) -> Resu
                 && let Some(bounds) = walk.param_bounds(ty.u, b, i) =>
         {
             walk.params.push((b, i));
-            let (lo, hi) = ty.u.bounds(bounds).ok_or(OUTSIDE)?;
-            Ok(type_size(ty, n, lo, walk)?.max(type_size(ty, n, hi, walk)?))
+            let body = ty.u.lambda(bounds).map_or(bounds, |l| l.result);
+            let (lo, hi) = ty.u.bounds(body).ok_or(OUTSIDE)?;
+            let entered = walk.enter(ty.u, bounds);
+            let size = type_size(ty, n, lo, walk)?.max(type_size(ty, n, hi, walk)?);
+            walk.leave(entered);
+            Ok(size)
         }
         Type::Applied(..) if let Some(reduced) = ty.u.try_normalize(tpe).filter(|&r| r != tpe) => {
             type_size(ty, n, reduced, walk)
