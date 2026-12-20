@@ -1,3 +1,5 @@
+import scala.collection.immutable.TreeSeqMap
+
 trait Middleware[-R]:
   def name: String
 class HandlerAspect[-R, +Ctx](val name: String) extends Middleware[R]
@@ -22,3 +24,4 @@ object Aspects:
     val aspect = new HandlerAspect[Any, Unit]("allow")
     val applied = routes @@ aspect
     println(applied.by)
+    println(TreeSeqMap.empty(TreeSeqMap.OrderBy.Modification).orderedBy)
