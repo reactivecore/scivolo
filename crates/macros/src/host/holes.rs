@@ -22,6 +22,9 @@ impl Host {
             let fillings = self.fillings(expr);
             let (filled, copies) = self.reflect().fill_holes(root, &fillings)?;
             self.note_copies(copies);
+            if let Some(&file) = self.made.quote_files.get(&root) {
+                self.made.quote_files.insert(filled, file);
+            }
             if let Some(Expr::Quote(q)) = self.exprs.get_mut(expr as usize) {
                 (q.root, q.seen) = (filled, true);
             }

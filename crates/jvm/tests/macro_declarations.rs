@@ -155,3 +155,30 @@ fn izumi_reflect_is_answered_by_its_quirk() {
         let _ = std::fs::remove_dir_all(dir);
     }
 }
+
+/// Reads the position of a quote of a library from a call without that library's source: its
+/// offsets, line and column are those of the quote, its code is missing.
+#[test]
+fn a_quote_of_a_library_without_its_source_has_a_position() {
+    let lib = "import scala.quoted.*\n\nobject Lib { def env[T]: String = \"env\" }\nobject M:\n  \
+         inline def info(inline x: String): String = ${ impl('x) }\n  \
+         def impl(x: Expr[String])(using Quotes): Expr[String] =\n    \
+         import quotes.reflect.*\n    \
+         def made[T: Type](e: Expr[Any]): Expr[String] = '{ Lib.env[T] + $e }\n    \
+         def show(e: Expr[Any]): String =\n      val p = e.asTerm.pos\n      \
+         List(p.start, p.end, p.startLine, p.startColumn, p.endColumn, p.sourceCode).mkString(\" \")\n    \
+         Expr(s\"${show(x)} / ${show(made[Int](x))}\")\n";
+    let (lib_dir, compiled) = compile("quote-pos-lib", &[("M.scala", lib)], &[]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    std::fs::remove_file(lib_dir.join("M.scala")).expect("the library's source");
+
+    let out = lib_dir.join("out").to_string_lossy().into_owned();
+    let code = "object U:\n  def main(args: Array[String]): Unit = println(M.info(\"a\" + 1))\n";
+    let (dir, compiled) = compile("quote-pos", &[("U.scala", code)], &["--cp", &out]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    if let Some(printed) = printed_with(&dir, &out, "U") {
+        assert_eq!(printed, "65 72 1 55 62 Some(\"a\" + 1) / 276 291 7 55 70 None\n");
+    }
+    let _ = std::fs::remove_dir_all(&lib_dir);
+    let _ = std::fs::remove_dir_all(&dir);
+}

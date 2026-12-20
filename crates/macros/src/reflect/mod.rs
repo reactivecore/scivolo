@@ -36,6 +36,7 @@ mod package_types;
 mod package_values;
 mod param_refs;
 mod positions;
+mod quote_positions;
 mod reports;
 mod signatures;
 mod static_ref;

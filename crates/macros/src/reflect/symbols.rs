@@ -29,6 +29,9 @@ pub struct Made {
     /// The stubs of the package loader's symbols without a definition, by package, name and
     /// whether a term.
     pub loader_stubs: std::collections::HashMap<(SymbolId, String, bool), SymbolId>,
+    /// The TASTy file of each quote unpickled, by the quote's root and the root of its copy with
+    /// its holes filled.
+    pub quote_files: std::collections::HashMap<typer::tpd::TNodeId, tasty::FileId>,
     /// The trees and symbols `Tree.changeOwner` copied.
     pub copied: typer::inlining::Copies,
     pub args: super::from_symbol::Args,

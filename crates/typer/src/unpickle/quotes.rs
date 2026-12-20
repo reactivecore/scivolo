@@ -11,7 +11,7 @@ use syntax::ast::{Span, TName};
 use syntax::names::Names;
 use tasty::defn::MACRO_ANNOTATION;
 use tasty::tags::{ANNOTATION, BLOCK, HOLE, TYPEDEF};
-use tasty::{Flags, Kind, NodeId, Symbol, SymbolId, Type, TypeId, Universe, View, view};
+use tasty::{FileId, Flags, Kind, NodeId, Symbol, SymbolId, Type, TypeId, Universe, View, view};
 
 /// A term hole of a quote: its placeholder tree, the index its pickle gives it and its arguments.
 pub struct QuoteHole {
@@ -20,9 +20,10 @@ pub struct QuoteHole {
     pub args: Vec<TNodeId>,
 }
 
-/// An unpickled quote: its tree, the spliced type definitions with the types they stand for,
+/// An unpickled quote: its TASTy file, its tree, the spliced type definitions with the types they stand for,
 /// and its term holes.
 pub struct Quote {
+    pub file: FileId,
     pub root: TNodeId,
     pub spliced: Vec<(SymbolId, TypeId)>,
     pub holes: Vec<QuoteHole>,
@@ -57,7 +58,8 @@ pub fn quote(
     let bindings = p.tpd.list(&[]);
     let root_tree = p.bare(T::Inlined { call, bindings, expansion }, Some(tpe), None);
     let root = p.positioned(root, root_tree);
-    Ok(Unpickled::Quote(Quote { root, spliced, holes: p.holes.take().unwrap_or_default() }))
+    let holes = p.holes.take().unwrap_or_default();
+    Ok(Unpickled::Quote(Quote { file: p.file, root, spliced, holes }))
 }
 
 /// The type whose TASTy is `bytes`, its type holes filled with `types`; `Err` for a type pattern.
