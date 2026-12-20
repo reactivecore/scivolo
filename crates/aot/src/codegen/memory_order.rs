@@ -8,8 +8,11 @@
 use super::body::FnBuilder;
 use crate::R;
 use crate::classes::Classes;
-use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};
+use cranelift_codegen::ir::{AtomicRmwOp, InstBuilder, MemFlagsData, Value, types};
+use cranelift_frontend::FunctionBuilder;
+use cranelift_module::Module;
 use nir::{Attr, GlobalId, MemoryOrder, TypeId, ValId};
+use target_lexicon::Architecture;
 use vm::World;
 
 /// Whether an access with `order` is atomic: one with any order but `Unordered`.
@@ -38,7 +41,22 @@ pub fn publishes(world: &mut World, classes: &Classes, g: GlobalId) -> bool {
     fields.into_iter().any(|f| world.defn(f).is_ok_and(|d| safely_published(&d.attrs)))
 }
 
+/// Emits a fence of `order` for `arch`: on x86-64 a barrier for the compiler alone unless it is
+/// sequentially consistent.
+fn emit_fence(b: &mut FunctionBuilder, arch: Architecture, order: MemoryOrder) {
+    match arch == Architecture::X86_64 && order != MemoryOrder::SeqCst {
+        true => b.ins().sequence_point(),
+        false => b.ins().fence(),
+    };
+}
+
 impl FnBuilder<'_, '_> {
+    /// Emits a fence of `order`.
+    pub fn fence(&mut self, order: MemoryOrder) {
+        let arch = self.module.isa().triple().architecture;
+        emit_fence(&mut self.b, arch, order);
+    }
+
     /// Loads field `name` of type `ty` from `obj`, which is checked not to be null: after a
     /// fence if it is final and published safely, atomic if it is `@volatile`; both only with
     /// multithreading.
@@ -48,7 +66,7 @@ impl FnBuilder<'_, '_> {
         let defn = self.reach.world.defn(name).ok();
         let attrs = defn.as_ref().map_or(&[][..], |d| &d.attrs[..]);
         if self.decls.concurrent && safely_published(attrs) {
-            self.b.ins().fence();
+            self.fence(MemoryOrder::Acquire);
         }
         Ok(match self.decls.concurrent && volatile(attrs) {
             true => {
@@ -109,6 +127,7 @@ impl FnBuilder<'_, '_> {
     }
 
     /// A sequentially consistent store of `v` at `addr`; a float through the integer of its width.
+    /// On x86-64 an atomic exchange.
     fn atomic_store(&mut self, v: Value, addr: Value) {
         let flags = MemFlagsData::new();
         let t = self.b.func.dfg.value_type(v);
@@ -116,6 +135,43 @@ impl FnBuilder<'_, '_> {
             true => self.b.ins().bitcast(t.as_int(), flags, v),
             false => v,
         };
-        self.b.ins().atomic_store(flags, v, addr);
+        match self.module.isa().triple().architecture {
+            Architecture::X86_64 => {
+                let t = self.b.func.dfg.value_type(v);
+                self.b.ins().atomic_rmw(t, flags, AtomicRmwOp::Xchg, addr, v);
+            }
+            _ => {
+                self.b.ins().atomic_store(flags, v, addr);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cranelift_codegen::ir::Function;
+    use cranelift_frontend::FunctionBuilderContext;
+
+    /// The instructions of a function with a fence of `order` for `arch`.
+    fn fenced(arch: Architecture, order: MemoryOrder) -> String {
+        let (mut func, mut ctx) = (Function::new(), FunctionBuilderContext::new());
+        let mut b = FunctionBuilder::new(&mut func, &mut ctx);
+        let block = b.create_block();
+        b.switch_to_block(block);
+        emit_fence(&mut b, arch, order);
+        func.display().to_string()
+    }
+
+    #[test]
+    fn only_sequentially_consistent_fences_are_instructions_on_x86_64() {
+        let arm = Architecture::Aarch64(target_lexicon::Aarch64Architecture::Aarch64);
+        for order in [MemoryOrder::Monotonic, MemoryOrder::Acquire, MemoryOrder::Release, MemoryOrder::AcqRel]
+        {
+            let x86 = fenced(Architecture::X86_64, order);
+            assert!(x86.contains("sequence_point") && !x86.contains("fence"), "{x86}");
+            assert!(fenced(arm, order).contains("fence"));
+        }
+        assert!(fenced(Architecture::X86_64, MemoryOrder::SeqCst).contains("fence"));
     }
 }

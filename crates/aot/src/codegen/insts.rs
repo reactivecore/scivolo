@@ -35,7 +35,7 @@ impl FnBuilder<'_, '_> {
                     (None, _) => vec![],
                 };
                 if self.release_fence {
-                    self.b.ins().fence();
+                    self.fence(nir::MemoryOrder::Release);
                 }
                 self.b.ins().return_(&args);
             }

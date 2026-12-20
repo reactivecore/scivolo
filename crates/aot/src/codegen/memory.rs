@@ -31,8 +31,8 @@ impl FnBuilder<'_, '_> {
             Op::AlignmentOf(ty) => {
                 self.b.ins().iconst(self.decls.ptr, align_of(&self.reach.world.pool, *ty) as i64)
             }
-            Op::Fence(_) => {
-                self.b.ins().fence();
+            Op::Fence(order) => {
+                self.fence(*order);
                 return Ok(None);
             }
             op => return self.object_op(id, op),

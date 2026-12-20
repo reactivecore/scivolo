@@ -41,6 +41,27 @@ Generic `==` (`BoxesRunTime.equals`) is never inlined; its call compares two ref
 or two `java.lang` boxes of one class directly (`Instr::BoxedEquals`), which made building a
 `ListSet` of boxed `Int`s 3× faster.
 
+## Native executables against Scala Native
+
+`just ci-aot-bench` (CI: `aot-bench:linux`) builds `tests/aot-bench` with `scivolo-aot` and with Scala
+Native 0.5.13 `release-full` and runs them in turn. Least CPU time of `--mode release-full` relative to
+Scala Native's, below 1 is faster:
+
+| Program | Linux x86-64 (Ryzen 9 5950X) | macOS arm64 (M4) |
+|---|---:|---:|
+| alloc | 0.85 | 0.63 |
+| calls | 0.98 | 1.01 |
+| loops | 1.28 | 1.08 |
+| collections | 0.98 | 0.96 |
+| – pipeline | 1.02 | 0.95 |
+| – groups (`HashMap`) | 0.98 | 1.29 |
+| – lists | 1.02 | 0.90 |
+| – ranges | 0.77 | 0.85 |
+| – sorting | 1.05 | 1.05 |
+| vspawn (virtual threads) | 1.17 | 1.08 |
+
+Scala Native leaves out thread support in programs that start no system threads, `scivolo-aot` keeps it.
+
 ## Compile speed against scalac
 
 `just bench-compile [CODEBASE] [RUNS]` compiles each codebase as one unit, with the same sources
