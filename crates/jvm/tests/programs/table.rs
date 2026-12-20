@@ -1023,6 +1023,11 @@ pub const PROGRAMS: &[Program] = &[
         "inline accessors of hidden methods with type parameters and using clauses (#1234)",
     ),
     program(
+        "quotelocalclasses",
+        "quotelocalclasses",
+        "a class defined in a quote with a member of a spliced type, which dotty refuses",
+    ),
+    program(
         "boundedinlineaccessors",
         "boundedinlineaccessors",
         "an inline accessor of a method bounded by its class's type parameter, which dotty refuses",

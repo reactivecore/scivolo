@@ -3033,3 +3033,34 @@ the release binaries, run from the repository root:
        which dotty makes; no upstream report found (2026-12-20).
      - **Checked**: 2026-12-20, reproduces; both variants print `List(c, d)`.
      - **scivolo**: no — prints `List(c, d)` (case 3, `tests/jvm/boundedinlineaccessors`).
+120. **A class defined in a quote keeps the spliced type's alias in its members**: the expansion
+     of a macro whose quote defines a class with a member of a spliced type `T` is refused.
+     `PickledQuotes.spliceTypes` maps the types of the quote's trees and symbols, but the member
+     of the local class keeps the alias `evidence$1$1`.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Macros.scala Main.scala`.
+
+       ```scala
+       // Macros.scala
+       import scala.quoted.*
+
+       object M:
+         inline def twice[T](inline x: T): List[T] = ${ twiceImpl[T]('x) }
+
+         def twiceImpl[T: Type](x: Expr[T])(using Quotes): Expr[List[T]] =
+           '{
+             class Holder(val v: T) { def twice: List[T] = List(v, v) }
+             new Holder($x).twice
+           }
+       ```
+
+       ```scala
+       // Main.scala
+       @main def Main(): Unit = println(M.twice(5))
+       ```
+
+     - **Expected**: `List(5, 5)`.
+     - **Observed**: "Found: (Holder.this.v : evidence$1$1) Required: Int" at `M.twice(5)`,
+       for code the macro's quote made from a well-typed body.
+     - **Evidence**: the quote is well typed for each `T`; no upstream report found (2026-12-20).
+     - **Checked**: 2026-12-20, reproduces.
+     - **scivolo**: no — prints `List(5, 5)` (case 3), as 0.3.3 does.
