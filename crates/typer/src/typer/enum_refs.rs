@@ -64,6 +64,7 @@ impl Typer<'_> {
                     break (!matches!(package.as_str(), "" | nme::EMPTY_PACKAGE)).then_some(package);
                 }
                 _ if self.u.symbol(o).name == nme::ANON_FUN => {}
+                _ if self.u.symbol(o).name.starts_with(nme::LOCAL_DUMMY_PREFIX) => {}
                 _ if self.u.symbol(o).name == "$typingDummy" => break None,
                 _ => terms += 1,
             }
