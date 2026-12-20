@@ -1,0 +1,5 @@
+title = "Play JSON"
+repository = "https://github.com/playframework/play-json"
+tag = "3.0.6"
+commit = "82e58940d3f8ca1ff98b4ebc499e7fb6c0b5c950"
+modules = ["play-functionalJVM", "play-jsonJVM"]

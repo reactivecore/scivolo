@@ -1417,6 +1417,13 @@ sbt-plugin-publish-local:
 sbt-try dir *args:
     home="$(python3 scripts/dist.py path)" && cd "$1" && shift && MOZ_HEADLESS=true SCIVOLO_HOME="$home" sbt -batch --server "$@"
 
+# Build and test the open-source projects of tests/projects, all or those of `args`, with the sbt
+# plugin and the distribution, compared with their recorded results; `--dotty` compiles with dotty,
+# `--record` records. The report is tmp/projects/report.md.
+[group('distribution'), doc("Build and test the open-source projects of tests/projects")]
+projects *args: dist sbt-plugin-publish-local
+    python3 scripts/projects.py {{ args }}
+
 # Whether `ci` runs the release `check`: SCIVOLO_RELEASE_CHECK, `true` when unset.
 release_check := env_var_or_default("SCIVOLO_RELEASE_CHECK", "true")
 
