@@ -141,6 +141,14 @@ fn flipped(t: &mut Typer<'_>, tpe: TypeId, v: i8) -> Option<TypeId> {
             let (lo, hi) = (flipped(t, lo, -v)?, flipped(t, hi, v)?);
             Some(t.u.intern_type(Type::Bounds(lo, hi)))
         }
+        Type::Lambda { binder, params, result } => {
+            let mut mapped = t.u.params_of(params).to_vec();
+            for (_, bounds) in &mut mapped {
+                *bounds = flipped(t, *bounds, -v)?;
+            }
+            let result = flipped(t, result, v)?;
+            Some(t.u.intern_lambda(binder, &mapped, result))
+        }
         _ => {
             let applied = t.u.any_part(tpe, &mut |u, part| matches!(u.ty(part), Type::Applied(..)));
             (!applied).then_some(tpe)
