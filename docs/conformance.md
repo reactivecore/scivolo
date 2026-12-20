@@ -350,13 +350,13 @@ the `.check` file. Rows: [aot-src-all.tsv](../tests/conformance/aot-src-all.tsv)
 
 | Outcome | Programs |
 |---|---:|
-| passed | 402 |
-| **total** | **403** |
+| passed | 406 |
+| **total** | **407** |
 
 The other one is `resources`: resource files are not on the classpath of a source build.
 
 `just aot-src-all release-full` does so with the optimizer of release builds (`aot-src-release`,
-rows: [aot-src-release.tsv](../tests/conformance/aot-src-release.tsv)): 401 programs pass, `resources`
+rows: [aot-src-release.tsv](../tests/conformance/aot-src-release.tsv)): 405 programs pass, `resources`
 fails as above, and `traces` prints stack traces without the frames of inlined methods, as Scala
 Native's release builds do.
 
@@ -424,12 +424,12 @@ differs (`just programs-jvm-record NAME`), else with its `.check`. Rows:
 
 | Outcome | Programs |
 |---|---:|
-| passed | 355 |
-| type errors (Scala Native APIs) | 19 |
+| passed | 386 |
+| type errors (Scala Native APIs) | 20 |
 | typer refused | 1 |
-| **total** | **375** |
+| **total** | **407** |
 
-The 20 that do not pass import `scala.scalanative`, which dotty rejects on the JVM too (E008). The
+The 21 that do not pass import `scala.scalanative`, which dotty rejects on the JVM too (E008). The
 typer refuses one of them for another reason (`ambiguous implicit conversions`).
 
 Programs with a `.jvm.check`:
@@ -457,9 +457,9 @@ with the differing class files: [jvm-check.tsv](../tests/conformance/jvm-check.t
 
 | Outcome | Programs |
 |---|---:|
-| same | 562 |
-| differ | 9 |
-| scalac failed | 37 |
+| same | 679 |
+| differ | 51 |
+| scalac failed | 56 |
 | ours failed | 1 |
 | skipped | 6 |
 
@@ -606,7 +606,7 @@ Rows of `programs-js` (fast mode): [programs-js.tsv](../tests/conformance/progra
 
 | Suite | Passed | Wrong output | Crashed | Not linked | Refused | Of |
 |---|---:|---:|---:|---:|---:|---:|
-| `programs-js` (without `scala.scalanative`) | 293 | 37 | 6 | 15 | 4 | 355 |
+| `programs-js` (without `scala.scalanative`) | 317 | 40 | 9 | 16 | 4 | 386 |
 | `dotty-js-report`, fast (249 skipped) | 1452 | 2 | 4 | | 3 | 1462 |
 | `dotty-js-report`, full | 1437 | 12 | 2 | | | |
 
