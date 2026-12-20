@@ -9,13 +9,14 @@ use super::super::Typer;
 use super::Access;
 use super::accessor_spans::accessor_span;
 use super::accessor_types::Clause;
+use super::forwarding::{accessor_params, applied_to_params, assigned_param, method_clauses};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::{name_kinds, nme};
 use syntax::ast::flags as f;
 use syntax::ast::modifiers::Modifiers;
 use syntax::ast::{NodeId, Span, TName, Tree};
-use tasty::{Kind, SymbolId, Type, TypeId, Universe};
+use tasty::{Kind, SymbolId, Type, Universe};
 
 /// Makes `def inline$m(ps): T = C.this.m(ps)` in class `host` for `access`, or
 /// `def inline$m_=(x$0: T): Unit = C.this.m = x$0` for a setter; `None`, reported at `span`, if
@@ -66,37 +67,12 @@ pub fn accessor_def(
     t.splices.insert(rhs, target);
     let mut defs = Vec::new();
     for (i, clause) in clauses.iter().enumerate() {
-        let is_type = clause.flags.is(f::TYPE_PARAM);
-        let mut params = Vec::new();
-        let mut args = Vec::new();
-        for &(pname, ptype) in &clause.params {
-            let pname = t.u.name(pname).to_owned();
-            let name = TName { name: t.name(&pname), is_type };
-            let elem = if is_type { None } else { t.repeated_elem(ptype) };
-            let written = elem.and_then(|e| t.repeated_written(e)).unwrap_or(ptype);
-            let tpt = t.accessor_tpt(written, &clauses[..=i]);
-            let mods = t.ast.mods(Modifiers::with_flags(clause.flags));
-            params.push(match is_type {
-                true => t.ast.node(Tree::TypeDef { name, rhs: tpt, mods }),
-                false => t.ast.node(Tree::ValDef { name, tpt, rhs: None, mods }),
-            });
-            let arg = t.ast.node(Tree::Ident { name });
-            args.push(match elem {
-                Some(_) => t.spread(arg, at),
-                None => arg,
-            });
-        }
-        let fun = rhs;
-        let list = t.ast.list(&args);
-        rhs = match (is_type, access.setter) {
-            (true, _) => t.ast.node(Tree::TypeApply { fun, args: list }),
-            (false, true) => t.ast.node(Tree::Assign { lhs: fun, rhs: args[0] }),
-            (false, false) => t.ast.node(Tree::Apply { fun, args: list }),
-        };
-        if clause.flags.is(f::GIVEN) || clause.flags.is(f::IMPLICIT) {
-            t.ast.add_attrs(rhs, syntax::ast::Attrs::USING_APPLY);
-        }
+        let params = accessor_params(t, &clauses[..=i]);
         defs.push(t.ast.list(&params));
+        rhs = match access.setter {
+            true => assigned_param(t, rhs, clause),
+            false => applied_to_params(t, rhs, clause, at),
+        };
     }
 
     let tpt = t.accessor_tpt(result, &clauses);
@@ -108,28 +84,6 @@ pub fn accessor_def(
     let def = t.ast.node(Tree::DefDef { name, paramss, tpt, rhs: Some(rhs), mods });
     t.ast.with_span(def, at);
     Some(def)
-}
-
-/// The parameter clauses of method type `info`, which is left at the method's result, with the
-/// parameters `symbols` of its value clauses, none of a method read from TASTy.
-fn method_clauses(u: &Universe, info: &mut TypeId, symbols: Vec<Vec<SymbolId>>) -> Vec<Clause> {
-    let mut clauses = Vec::new();
-    let mut symbols = symbols.into_iter();
-    while let Type::Poly { binder, params, result: r } | Type::Method { binder, params, result: r, .. } =
-        *u.ty(*info)
-    {
-        let flags = match *u.ty(*info) {
-            Type::Poly { .. } => f::TYPE_PARAM,
-            Type::Method { contextual: true, .. } => f::TERM_PARAM.or(f::GIVEN),
-            Type::Method { implicit: true, .. } => f::TERM_PARAM.or(f::IMPLICIT),
-            _ => f::TERM_PARAM,
-        };
-        let syms = if flags.is(f::TYPE_PARAM) { None } else { symbols.next() };
-        let params = u.params_of(params).to_vec();
-        clauses.push(Clause { binder: Some(binder), params, syms: syms.unwrap_or_default(), flags });
-        *info = r;
-    }
-    clauses
 }
 
 /// A reference to `accessed` from the `this` of `host`: an identifier for a member of a

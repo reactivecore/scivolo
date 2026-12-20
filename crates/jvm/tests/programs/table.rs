@@ -1018,6 +1018,16 @@ pub const PROGRAMS: &[Program] = &[
         "macros see the types spliced into a quote, not their definitions (#1233)",
     ),
     program(
+        "polyinlineaccessors",
+        "polyinlineaccessors",
+        "inline accessors of hidden methods with type parameters and using clauses (#1234)",
+    ),
+    program(
+        "boundedinlineaccessors",
+        "boundedinlineaccessors",
+        "an inline accessor of a method bounded by its class's type parameter, which dotty refuses",
+    ),
+    program(
         "wildcardtrees",
         "wildcardtrees",
         "macros that copy and traverse matches with wildcard patterns and wildcard types",

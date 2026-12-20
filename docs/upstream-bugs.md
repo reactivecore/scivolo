@@ -3008,3 +3008,25 @@ the release binaries, run from the repository root:
      - **Observed**: `own own`.
      - **Checked**: 2026-12-20, both reproduce.
      - **scivolo**: no — prints `y other` and `own other` (case 3, `tests/jvm/inlinedidentifiers`).
+119. **An inline accessor of a method whose type parameter is bounded by a type parameter of the
+     receiver's class is refused**: `MakeInlineablePassing.abstractQualType` makes one `PolyType`
+     of the inline method's types and the method's type parameters, and the typed forwarding call
+     does not conform to its own bounds.
+     - **Reproduce**: `scala-cli run -S 3.9.0 To.scala`.
+
+       ```scala
+       // To.scala
+       package p:
+         class Cell[A](val value: A):
+           private[p] def to[B >: A](b: B): List[B] = List(value, b)
+         object Cell:
+           inline def to[A](c: Cell[A], a: A): List[Any] = c.to[Any](a)
+
+       @main def run(): Unit = println(p.Cell.to(new p.Cell("c"), "d"))
+       ```
+
+     - **Expected**: `List(c, d)`, as without `inline`.
+     - **Observed**: "Type argument B does not conform to lower bound A" at `to`, for code the
+       compiler made.
+     - **Checked**: 2026-12-20, reproduces.
+     - **scivolo**: no — prints `List(c, d)` (case 3, `tests/jvm/boundedinlineaccessors`).

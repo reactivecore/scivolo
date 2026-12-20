@@ -32,6 +32,7 @@ jvm/basetypes	scalac failed		several programs
 jvm/blockargviews	same		
 jvm/blockcaseclasses	same		
 jvm/boundbounds	same		
+jvm/boundedinlineaccessors	scalac failed		upstream bug 119 (case 3)
 jvm/boundedoverloads	same		
 jvm/boundedoverrides	same		
 jvm/boundnarrowing	same		
@@ -255,6 +256,7 @@ jvm/patterntraits	scalac failed		compiles against its lib
 jvm/patterntypecases	same		
 jvm/pkginit	same		
 jvm/placeholderdefaults	same		
+jvm/polyinlineaccessors	same		
 jvm/polyusingoverloads	same		
 jvm/prefixaliases	same		
 jvm/privatecaseapply	same		

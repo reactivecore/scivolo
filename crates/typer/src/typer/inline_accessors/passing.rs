@@ -6,8 +6,8 @@
 
 use super::super::Typer;
 use super::accessor_defs::accessor_host;
-use super::passing_defs::{dealiased, passing_def};
-use super::{Access, MakeInlineable};
+use super::passing_defs::{Passing, dealiased, passing_def};
+use super::{Access, MakeInlineable, Pending};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::name_kinds;
@@ -24,16 +24,21 @@ pub struct Receiver {
 }
 
 impl MakeInlineable {
-    /// Replaces selection `s` of `sym`, which no class around the method can host an accessor
-    /// of, by a call of an accessor in the method's class that takes the selection's qualifier:
-    /// `c.x` becomes `inline$x$i1(c)`; whether it did (dotty's `MakeInlineablePassing`).
+    /// Replaces selection `s` of `sym`, applied to its type arguments if it has type parameters,
+    /// by a call of an accessor in the method's class that takes the selection's qualifier, if no
+    /// class around the method can host an accessor of `sym`: `c.x` becomes `inline$x$i1(c)`,
+    /// `c.m[Int]` becomes `inline$m$i1[Int](c)`; whether it did (dotty's `MakeInlineablePassing`).
     pub fn pass_receiver(&self, t: &mut Typer<'_>, s: TNodeId, sym: SymbolId) -> bool {
-        let T::Select { qualifier, .. } = *t.tpd.tree(s) else { return false };
+        let (select, targs) = match *t.tpd.tree(s) {
+            T::TypeApply { fun, args } => (fun, t.tpd.items(args).to_vec()),
+            _ => (s, Vec::new()),
+        };
+        let T::Select { qualifier, .. } = *t.tpd.tree(select) else { return false };
         if t.u.is_constructor(sym) || accessor_host(t.u, sym, self.ctx.owner).is_some() {
             return false;
         }
         let Some(host) = passing_host(t.u, self.meth) else { return false };
-        let span = t.tpd.span(s);
+        let span = t.tpd.span(select);
         let receiver = self.receiver(t, qualifier);
         let name = t.u.symbol(sym).name.clone();
         let unique = t.fresh_name(span, &name, name_kinds::UNIQUE_INLINE);
@@ -43,13 +48,15 @@ impl MakeInlineable {
         let Some(getter) = self.passing_accessor(t, host, &getter, access, &receiver, span) else {
             return false;
         };
-        let Some((fun, info)) = passing_fun(t, getter, &receiver.locals, Span::at(span.start())) else {
+        let at = Span::at(span.start());
+        let Some((fun, info)) = passing_fun(t, getter, &receiver.locals, &targs, at) else {
+            t.unsupported_at(span, "inline accessor outside the bounds of its type parameters");
             return false;
         };
 
         let Some(result) = t.u.method(info).map(|m| m.result) else { return false };
         let method = t.u.method(result).is_some();
-        let end = t.tpd.span(qualifier).end();
+        let end = targs.iter().fold(t.tpd.span(qualifier).end(), |end, &a| end.max(t.tpd.span(a).end()));
         let args = t.tpd.list(&[qualifier]);
         let node = t.tpd.get_mut(s);
         (node.tree, node.tpe, node.sym) = (T::Apply { fun, args }, Some(result), None);
@@ -76,7 +83,7 @@ impl MakeInlineable {
         let span = t.tpd.span(lhs);
         let access = Access { member: var, setter: true };
         let Some(setter) = self.passing_accessor(t, host, &setter, access, &receiver, span) else { return };
-        let Some((fun, info)) = passing_fun(t, setter, &receiver.locals, Span::at(span.start())) else {
+        let Some((fun, info)) = passing_fun(t, setter, &receiver.locals, &[], Span::at(span.start())) else {
             return;
         };
 
@@ -109,17 +116,15 @@ impl MakeInlineable {
             t.unsupported_at(span, "inline accessor in a class whose body is typed already");
             return None;
         }
-        let def = passing_def(t, host, name, access, receiver, span)?;
+        let (def, passing) = passing_def(t, host, name, access, receiver, span)?;
         let actx = Ctx { owner: host, ..self.ctx };
         t.index(&[def], actx);
         let sym = t.syms.by_tree[&def];
-        t.accessors.pending.entry(host).or_default().push((def, actx));
-        if access.setter {
-            t.complete(sym);
-            let info = t.u.info(sym);
-            let info = with_receiver_named(t.u, info);
-            t.u.set_info(sym, info);
-        }
+        t.complete(sym);
+        let info = t.u.info(sym);
+        let info = with_names(t.u, info, &passing);
+        t.u.set_info(sym, info);
+        t.accessors.pending.entry(host).or_default().push(Pending { def, ctx: actx, passing: Some(passing) });
         Some(sym)
     }
 }
@@ -129,30 +134,39 @@ fn passing_host(u: &Universe, meth: SymbolId) -> Option<SymbolId> {
     u.symbol(meth).owner.filter(|&c| u.symbol(c).kind == Kind::Class)
 }
 
-/// A reference to accessor `target` at `at`, applied to the types `locals` if any, and its
-/// method type.
+/// A reference to accessor `target` at `at`, applied to the types `locals` and the type arguments
+/// `targs` if any, and its method type.
 fn passing_fun(
     t: &mut Typer<'_>,
     target: SymbolId,
     locals: &[SymbolId],
+    targs: &[TNodeId],
     at: Span,
 ) -> Option<(TNodeId, TypeId)> {
     t.complete(target);
     let fun = t.member_ref(target, at);
-    if locals.is_empty() {
+    if locals.is_empty() && targs.is_empty() {
         return Some((fun, t.u.info(target)));
     }
-    let targs: Vec<TypeId> = locals.iter().map(|&l| crate::defn::type_ref(t.u, l)).collect();
-    let tpe = t.instantiated(fun, &targs).ok()?;
-    let trees: Vec<TNodeId> = targs.iter().map(|&a| t.type_tree(a, at, false)).collect();
+    let mut types: Vec<TypeId> = locals.iter().map(|&l| crate::defn::type_ref(t.u, l)).collect();
+    let mut trees: Vec<TNodeId> = types.iter().map(|&a| t.type_tree(a, at, false)).collect();
+    types.extend(targs.iter().map(|&a| t.tpd.tpe(a)));
+    trees.extend_from_slice(targs);
+    let tpe = t.instantiated(fun, &types).ok()?;
     Some((t.build().type_apply(fun, &trees, tpe, at), tpe))
 }
 
-/// Accessor type `info` with its receiver parameter named `x$0`.
-fn with_receiver_named(u: &mut Universe, info: TypeId) -> TypeId {
+/// Accessor type `info` with its type parameters named as `passing` gives and its receiver
+/// parameter named `x$0`.
+fn with_names(u: &mut Universe, info: TypeId, passing: &Passing) -> TypeId {
     match *u.ty(info) {
         Type::Poly { binder, params, result } => {
-            let result = with_receiver_named(u, result);
+            let mut params = u.params_of(params).to_vec();
+            for (p, name) in params.iter_mut().zip(&passing.type_params) {
+                p.0 = *name;
+            }
+            let params = u.intern_params(&params);
+            let result = with_names(u, result, passing);
             u.intern_type(Type::Poly { binder, params, result })
         }
         Type::Method { binder, params, result, implicit, contextual } => {
