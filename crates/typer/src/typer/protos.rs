@@ -32,8 +32,8 @@ pub struct FunProto {
     pub pt: Pt,
     /// The member selected of the application's result, as `by` of `f(1).by`.
     pub member: Option<syntax::names::Name>,
-    /// Whether an expected result type or selected member takes part in the applicability of alternatives, not
-    /// only ignored (dotty's `deepenProto` of an `IgnoredProto`).
+    /// Whether an expected result type or selected member takes part in the applicability of
+    /// alternatives, not only ignored (dotty's `deepenProto` of an `IgnoredProto`).
     pub deep: bool,
     /// The elements of an infix operation's tuple argument, until it is untupled.
     pub dual: Option<Vec<NodeId>>,

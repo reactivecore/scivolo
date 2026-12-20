@@ -21,9 +21,9 @@ impl Typer<'_> {
         let (method, index) = name.rsplit_once(name_kinds::DEFAULT_GETTER)?;
         let index: usize = index.parse().ok()?;
         let owner = self.u.symbol(getter).owner?;
-        let mut candidates: Vec<SymbolId> = match self.levels.scope_of(getter) {
-            [] => self.u.symbol(owner).decls.clone(),
-            local => local.iter().map(|&(_, s)| s).collect(),
+        let mut candidates: Vec<SymbolId> = match self.u.symbol(owner).is_class() {
+            true => self.u.symbol(owner).decls.clone(),
+            false => self.levels.scope_of(getter).iter().map(|&(_, s)| s).collect(),
         };
         if !self.syms.flags.get(&getter).is_some_and(|fl| fl.is(f::SYNTHETIC)) {
             candidates.extend(self.syms.retracted.iter().filter(|&&d| self.u.symbol(d).owner == Some(owner)));

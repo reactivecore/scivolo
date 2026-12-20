@@ -126,7 +126,7 @@ impl Typer<'_> {
     /// comparing `lo` with a variable would lose it: it is not known to conform to `hi`, or it is
     /// another type below `Nothing`.
     fn is_unchecked_lower(&mut self, lo: TypeId, hi: TypeId) -> bool {
-        if !self.open_vars(lo).is_empty() || !self.open_vars(hi).is_empty() {
+        if self.u.is_nothing(lo) || !self.open_vars(lo).is_empty() || !self.open_vars(hi).is_empty() {
             return false;
         }
         let body = self.u.lambda(lo).map_or(lo, |l| l.result);
