@@ -33,7 +33,7 @@ impl Typer<'_> {
         let owner = scope.outer.owner;
         if let Some(&(_, sym)) = scope.type_vars.iter().find(|(n, _)| *n == text) {
             let tpe = self.u.intern_type(Type::Sym(None, sym));
-            return self.tpd.node(T::Ident { name }, span, Some(tpe), Some(sym));
+            return self.tpd.node(T::TypeTree { inferred: false }, Span::NONE, Some(tpe), None);
         }
         let info = match pt {
             Pt::Type(p) if self.u.bounds(p).is_some() => p,

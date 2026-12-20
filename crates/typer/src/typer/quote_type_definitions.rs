@@ -22,7 +22,8 @@ pub struct AfterTypeVariables {
 impl Typer<'_> {
     /// Types the type variables that quote pattern body `body` defines at its start, in context
     /// `ctx` of the quote, and enters them in the pattern's scope (dotty's
-    /// `desugar.quotedPatternTypeVariables` and `typedQuotePattern`). Reports aliases, as `type t = Int`, and context bounds.
+    /// `desugar.quotedPatternTypeVariables` and `typedQuotePattern`). Reports aliases, as
+    /// `type t = Int`.
     pub fn typed_quote_type_definitions(&mut self, body: NodeId, ctx: Ctx) -> AfterTypeVariables {
         let (defs, body) = self.split_type_definitions(body);
         if defs.is_empty() {
@@ -38,7 +39,7 @@ impl Typer<'_> {
     }
 
     /// Splits quote pattern body `body` into the type variable definitions it starts with, marked
-    /// `Case`, without those with context bounds, and the rest.
+    /// `Case`, and the rest.
     fn split_type_definitions(&mut self, body: NodeId) -> (Vec<NodeId>, NodeId) {
         let Tree::Block { stats, expr: Some(expr) } = *self.ast.tree(body) else {
             return (Vec::new(), body);
@@ -63,8 +64,7 @@ impl Typer<'_> {
         matches!(*self.ast.tree(s), Tree::TypeDef { name, .. } if self.is_var_pattern(s, self.text(name.name)))
     }
 
-    /// Type variable definition `def` marked `Case`, reported if it is an alias; `None`, reported,
-    /// if it has context bounds.
+    /// Type variable definition `def` marked `Case`, reported if it is an alias.
     fn checked_type_definition(&mut self, def: NodeId) -> Option<NodeId> {
         let Tree::TypeDef { name, rhs, mods } = *self.ast.tree(def) else { return None };
         let bounds = match *self.ast.tree(rhs) {
@@ -72,13 +72,8 @@ impl Typer<'_> {
             _ => rhs,
         };
         let span = self.ast.span(def);
-        match self.ast.tree(bounds) {
-            Tree::TypeBoundsTree { .. } => {}
-            Tree::ContextBounds { .. } => {
-                self.error_at(span, "Quote type variable definition cannot have context bounds");
-                return None;
-            }
-            _ => self.error_at(span, "Quote type variable definition cannot be an alias"),
+        if !matches!(self.ast.tree(bounds), Tree::TypeBoundsTree { .. }) {
+            self.error_at(span, "Quote type variable definition cannot be an alias");
         }
         let mut mods = self.ast.modifiers(mods).clone();
         mods.flags = mods.flags.or(CASE);

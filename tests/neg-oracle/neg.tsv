@@ -954,7 +954,7 @@ i2512.scala	passed
 i2514.scala	missing errors	i2514.scala:10 i2514.scala:18		
 i2514a.scala	passed			
 i25248.scala	missing errors	i25248.scala:1		
-i25260.scala	refused	the typer does not support type variable definitions in a quote pattern	typer	gap
+i25260.scala	passed			
 i2533.scala	refused	the typer does not support refinement alias referring to itself	typer	gap
 i2539.scala	passed			
 i25442	missing errors	protected-constructors.scala:10 protected-constructors.scala:18 protected-constructors.scala:7		

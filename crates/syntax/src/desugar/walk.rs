@@ -129,6 +129,10 @@ impl Desugar<'_> {
             Tree::Template { .. } => self.transform_template(id),
             Tree::Quote { body } => {
                 let mode = if self.ast.is_type(body) { Mode::Type } else { Mode::Expr };
+                let body = match self.mode {
+                    Mode::Pattern => self.without_bounded_type_variables(body),
+                    _ => body,
+                };
                 let body = self.in_mode(mode, |d| d.transform(body));
                 self.ast.derived(id, Tree::Quote { body })
             }
