@@ -1,5 +1,5 @@
 // Back-quoted patterns in quotes and in inline methods, which dotty 3.9.0 reads from TASTy as
-// variable patterns (docs/upstream-bugs.md, 99).
+// variable patterns (docs/upstream-bugs.md, 102).
 import scala.quoted.*
 
 object Quoted:

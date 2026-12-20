@@ -61,6 +61,7 @@ jvm/completingimport	same
 jvm/completingparent	same		
 jvm/concat	same		
 jvm/constructortries	same		
+jvm/contravariantparams	same		
 jvm/contextfunctiontags	same		
 jvm/contextnamedargs	same		
 jvm/contextxxl	differ	B.class	upstream bug 18 (case 3)
@@ -115,7 +116,7 @@ jvm/importedproxyterms	same
 jvm/importpaths	same		
 jvm/inheritedreturns	same		
 jvm/inlinearggivens	scalac failed		dotty refuses, suspected dotty bug, upstream bug 66 (case 3), #862
-jvm/inlinedidentifiers	differ	inlinedidentifiers$package$.class	upstream bug 99 (case 3), #913
+jvm/inlinedidentifiers	differ	inlinedidentifiers$package$.class	upstream bug 102 (case 3), #913
 jvm/inlinedlocaltags	same		
 jvm/inlinedsingletons	same		
 jvm/inlinegivens	same		

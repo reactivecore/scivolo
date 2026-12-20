@@ -10,6 +10,9 @@ use syntax::ast::flags::{CASE, SYNTHETIC};
 use syntax::ast::{NodeId, Span, TName, Tree};
 use tasty::{ANY, Kind, NOTHING, Type, TypeId, Universe};
 
+/// The type constructor of unions.
+const OR: &str = "scala.|";
+
 impl Typer<'_> {
     /// The name of `id` if it is a type variable of the quote pattern being typed in `ctx`: a
     /// lower-case type name outside the pattern's splices.
@@ -141,21 +144,26 @@ impl Typer<'_> {
 
 /// Determines whether type constructor tree `tpt` is the `&` of intersections.
 fn is_intersection(u: &mut Universe, tpd: &Tpd, tpt: TNodeId) -> bool {
+    constructor_name(u, tpd, tpt).is_some_and(|n| n == crate::defn::AND)
+}
+
+/// Determines the full name of the type that type constructor tree `tpt` refers to.
+fn constructor_name(u: &mut Universe, tpd: &Tpd, tpt: TNodeId) -> Option<String> {
     let tpe = tpd.tpe(tpt);
     let sym = match u.type_ref(tpe) {
         Some((prefix, name)) => u.resolve(prefix, name, true),
         None => u.sym_of(tpe),
     };
-    sym.is_some_and(|s| u.full_name(s) == crate::defn::AND)
+    sym.map(|s| u.full_name(s))
 }
 
 /// Determines the variances of type arguments `args` of `tpt` in a quote pattern, as `-1` and `1`
-/// of `a => b`: those of its type parameters, `1` for wildcards (dotty's `TreeMapWithVariance`).
+/// of `a => b`: those of its type parameters, an alias's own ones, `1` for wildcards (dotty's
+/// `TreeMapWithVariance`).
 pub fn type_arg_variances(u: &mut Universe, tpd: &Tpd, tpt: TNodeId, args: &[TNodeId]) -> Vec<i8> {
-    let declared = match u.class_symbol(tpd.tpe(tpt)) {
-        _ if is_intersection(u, tpd, tpt) => vec![1; args.len()],
-        Some(c) => u.variances(c),
-        None => Vec::new(),
+    let declared = match constructor_name(u, tpd, tpt).as_deref() {
+        Some(crate::defn::AND | OR) => vec![1; args.len()],
+        _ => u.constructor_variances(tpd.tpe(tpt)),
     };
     let declared = if declared.len() == args.len() { declared } else { vec![0; args.len()] };
 

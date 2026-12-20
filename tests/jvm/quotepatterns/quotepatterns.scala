@@ -106,6 +106,14 @@ def variances(): Unit =
   println(Variances.m(Ordering[Int]))
   println(Variances.m(xs ++ List("a")))
   println(Variances.ty[Int => String])
+  println(Variances.alias[Int => String])
+  println(Variances.alias[Sink[Any]])
+  println(Variances.open(least[String]((x: String) => 1)))
+  println(Variances.open(least[Any]((x: Any) => 1)))
+  println(Variances.open(leastSink[String](new Sink[String] {})))
+  println(Variances.open(leastSink[Any](new Sink[Any] {})))
+  println(Variances.open(leastBoth[String]((x: String) => x)))
+  println(Variances.open(leastBoth[Any]((x: Any) => x)))
 
 @main def quotepatterns(): Unit =
   calls()

@@ -987,6 +987,11 @@ pub const PROGRAMS: &[Program] = &[
         "back-quoted patterns in quotes and inline methods, where dotty matches every value",
     ),
     program(
+        "contravariantparams",
+        "contravariantparams",
+        "parameter types of functions inferred from a type parameter with a lower bound",
+    ),
+    program(
         "constructortries",
         "Main",
         "`try` statements in the bodies of local classes in by-name arguments bind their variables",

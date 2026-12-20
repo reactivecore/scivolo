@@ -120,6 +120,13 @@ object Selections:
       case '{ $f: (a => b) } => "fun " + Type.show[a] + " " + Type.show[b]
       case _ => "other"
     Expr(r)
+
+trait Sink[-A]
+type Reversed[A, B] = B => A
+def least[A >: String](f: A => Int): Int = 0
+def leastSink[A >: String](s: Sink[A]): Int = 0
+def leastBoth[A >: String](f: A => A): Int = 0
+
 object Variances:
   inline def m(inline x: Any): String = ${ impl('x) }
   def impl(x: Expr[Any])(using Quotes): Expr[String] =
@@ -135,3 +142,16 @@ object Variances:
     case '[a => b] => Expr(Type.show[a] + " " + Type.show[b])
     case _ => Expr("no")
   inline def ty[T]: String = ${ tyImpl[T] }
+
+  inline def alias[T]: String = ${ aliasImpl[T] }
+  def aliasImpl[T: Type](using Quotes): Expr[String] = Type.of[T] match
+    case '[Reversed[a, b]] => Expr("reversed " + Type.show[a] + " " + Type.show[b])
+    case '[Sink[a | String]] => Expr("sink " + Type.show[a])
+    case _ => Expr("no")
+
+  inline def open(inline x: Any): String = ${ openImpl('x) }
+  def openImpl(x: Expr[Any])(using Quotes): Expr[String] = x match
+    case '{ least($f) } => Expr("least")
+    case '{ leastSink($s) } => Expr("least sink")
+    case '{ leastBoth($f) } => Expr("least both")
+    case _ => Expr("no")
