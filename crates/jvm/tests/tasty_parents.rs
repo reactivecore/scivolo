@@ -191,3 +191,8 @@ fn type_lambdas_with_other_types_substituted_keep_their_parameters() {
 fn values_have_their_refined_types_of_aliases_read_from_tasty() {
     runs_against_tasty("aliasedrefinements", "Test");
 }
+
+#[test]
+fn classes_derive_type_classes_through_aliases_read_from_tasty() {
+    runs_against_tasty("derivesalias", "Test");
+}

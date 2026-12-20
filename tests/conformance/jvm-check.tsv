@@ -74,6 +74,7 @@ jvm/cyclicbounds	same
 jvm/deadbranchclasses	same		
 jvm/deadoperands	differ	deadoperands$.class	#1034
 jvm/dependentimplicitlambdas	same		
+jvm/derivesalias	same		
 jvm/enumcaseoverload	same		
 jvm/enumcaseproxies	same		
 jvm/enumcompanionanon	same		
