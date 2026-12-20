@@ -3,6 +3,7 @@ repository = "https://github.com/apache/pekko"
 tag = "v2.0.0-RC1"
 commit = "9fbd2283b1cf701c90a1223bf621942c191db61f"
 # dotty refuses `remote` too: its result depends on the order of the source files (#224).
+# The failing `CoronerSpec` of `testkit` is a bug of ours (#1136).
 modules = ["actor", "testkit", "slf4j", "actor-typed", "actor-testkit-typed", "stream", "remote", "actor-tests", "actor-typed-tests"]
 
 [tests]
