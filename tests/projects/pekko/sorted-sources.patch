@@ -1,0 +1,14 @@
+Sorts the source files, which sbt otherwise takes in the order of the file system: whether dotty
+compiles `stream` depends on their order (E046 in `JavaFlowAndRsConverters.scala`, #224).
+
+--- a/project/PekkoBuild.scala
++++ b/project/PekkoBuild.scala
+@@ -133,6 +133,8 @@
+     Dependencies.Versions,
+     resolverSettings,
+     TestExtras.Filter.settings,
++    Compile / sources ~= (_.sortBy(_.getPath)),
++    Test / sources ~= (_.sortBy(_.getPath)),
+     // compile options
+     Compile / scalacOptions ++= DefaultScalacOptions.value,
+     Compile / scalacOptions ++= JdkOptions.targetJdkScalacOptions(scalaVersion.value),
