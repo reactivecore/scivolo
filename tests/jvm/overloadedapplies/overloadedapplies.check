@@ -19,3 +19,6 @@ method a
 method
 method
 List(1)
+method a
+method 1
+apply a

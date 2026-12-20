@@ -124,9 +124,9 @@ impl Resolution {
 
     /// Chooses among the equally specific alternatives `applicable` of `alts`: by the arguments
     /// of the next clause, also after type arguments as `ff(c)[Int]()` (refused for alternatives
-    /// with type parameters before that clause), then among `alts` by the only one whose result is no method or the
-    /// only one without default arguments, then with the expected result type taken into
-    /// account (dotty's `deepenProto`).
+    /// with type parameters before that clause), then among `alts` by the only one whose result is
+    /// no method or the only one without default arguments, then with the expected result type or
+    /// the member selected of the result taken into account (dotty's `deepenProto`).
     fn break_tie(
         self,
         t: &mut Typer,

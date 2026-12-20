@@ -61,20 +61,21 @@ impl Resolution {
         Ok(chosen)
     }
 
-    /// Chooses the alternative of `methods` that the arguments of `proto` select: those that take
-    /// none themselves stand for the `apply` members of their values
-    /// (`resolve_by_apply_members`); then those with or without leading implicit clauses as the
-    /// arguments are a `using` clause or not, then those that may take as many arguments, resolved
-    /// by their types, or another one whose result fits the expected type.
-    pub fn choose_method(
-        self,
-        t: &mut Typer,
-        methods: Vec<SymbolId>,
-        proto: usize,
-    ) -> Result<SymbolId, Unchosen> {
-        if methods.iter().any(|&s| self.applies_by_member(t, s)) {
-            return self.resolve_by_apply_members(t, &methods, proto);
+    /// Chooses the alternative of `alts` that the arguments of `proto` select, those that take
+    /// none themselves by the `apply` members of their values (`resolve_by_apply_members`).
+    fn choose_method(self, t: &mut Typer, alts: Vec<SymbolId>, proto: usize) -> Result<SymbolId, Unchosen> {
+        match alts.iter().any(|&s| self.applies_by_member(t, s)) {
+            true => self.resolve_by_apply_members(t, &alts, proto),
+            false => self.resolve(t, alts, proto),
         }
+    }
+
+    /// Chooses the alternative of `methods` that the arguments of `proto` select: those with or
+    /// without leading implicit clauses as the arguments are a `using` clause or not, then those
+    /// that may take as many arguments, resolved by their types, or another one whose result fits
+    /// the expected type; never one without parameters, as `apply` of
+    /// `class R { def apply: Int => Int }` (dotty's `resolve` in `resolveOverloaded`).
+    pub fn resolve(self, t: &mut Typer, methods: Vec<SymbolId>, proto: usize) -> Result<SymbolId, Unchosen> {
         if t.protos[proto].using {
             let implicit: Vec<SymbolId> =
                 methods.iter().copied().filter(|&s| leading_implicit(t.u, s).is_some()).collect();

@@ -47,7 +47,7 @@ impl Resolution {
         let copies: Vec<SymbolId> = expanded.iter().map(|&(c, _)| c).collect();
         let retract = |s: SymbolId| expanded.iter().find(|&&(c, _)| c == s).map_or(s, |&(_, a)| a);
         let nested = Resolution { prefix: None, pt: Pt::Fun(proto), ..self };
-        nested.choose_method(t, copies, proto).map(retract).map_err(|e| Unchosen {
+        nested.resolve(t, copies, proto).map(retract).map_err(|e| Unchosen {
             ambiguous: e.ambiguous.map(|tied| {
                 let mut tied: Vec<SymbolId> = tied.into_iter().map(retract).collect();
                 tied.dedup();
