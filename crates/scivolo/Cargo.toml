@@ -23,6 +23,7 @@ vm.workspace = true
 [dev-dependencies]
 libc = "0.2"
 typer.workspace = true
+zip.workspace = true
 
 [lints]
 workspace = true

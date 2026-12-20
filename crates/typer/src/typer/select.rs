@@ -21,7 +21,8 @@ impl Typer<'_> {
         }
         let path = matches!(self.ast.tree(qualifier), S::Ident { .. } | S::Select { .. });
         let text = self.text(name.name).to_owned();
-        let mode = if path { Mode::QUALIFIER } else { Mode::NONE };
+        let mode = ctx.mode.within(Mode::QUOTED_PATTERN);
+        let mode = if path { mode.with(Mode::QUALIFIER) } else { mode };
         let apply = text == nme::APPLY && !name.is_type;
         let mode = if apply { mode.with(Mode::APPLY_QUALIFIER) } else { mode };
         let redundant = apply && matches!(pt, Pt::Fun(_));

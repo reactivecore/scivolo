@@ -1,0 +1,97 @@
+id 1
+id 1
+id i
+two 1 "b"
+sized "a"
+lower "a"
+other
+other
+poly List(1, 2)
+poly List()
+other
+list1 1
+list2 1 2
+list 3
+list2 1 "a"
+list 0
+some 1
+option 1
+pair 1 "a"
+triple 2
+arrow 1 2
+map scala.Predef.ArrowAssoc[scala.Int](1).->[scala.Int](2)
+P 1 "a"
+box 1
+newP2 1
+other
+other
+set 2
+other
+other
+fill 3 "a"
+nil
+none
+k
+plus i 2
+if 2
+string
+--
+list some 1
+list id 1 2
+some list 2
+some wanted
+some four
+other
+option const 5
+id t java.lang.String
+list t scala.Int
+list t scala.Int3
+map scala.Int scala.Int
+map scala.Int java.lang.String
+boxmap scala.Int
+other
+val
+other
+seqmap
+cons 1 xs
+cons any "a" xs
+cons i scala.Nil
+size scala.Int
+map scala.Int java.lang.String
+map scala.Int scala.Int
+orElse scala.Int | java.lang.String "a"
+other
+other
+nested java.lang.String
+new box java.lang.String
+lambda scala.Function1[scala.Tuple2[scala.Int, scala.Function1[scala.Int, java.lang.String]], scala.Any] scala.Any
+twice 1 "a"
+twice 1 2
+other
+con
+over int
+over string
+gen 2
+name
+lambda int
+lambda java.lang.String scala.Int
+val scala.Int scala.Nothing
+++ scala.Int java.lang.String
+str+ i
+== int
+other
+lits
+lit2.0 1.0
+expr3 4
+list name
+empty scala.Int java.lang.String
+right 1
+fun scala.Int java.lang.String
+builder
+1 scala.Int java.lang.String; 2 scala.Int java.lang.String; -; -; -; -
+1 scala.Int java.lang.String; 2 scala.Int java.lang.String; -; -; -; -
+1 scala.Int java.lang.String; 2 scala.Int java.lang.String; 3 scala.Int java.lang.String; -; -; -
+-; -; -; 4 scala.Int java.lang.String; -; -
+-; -; -; -; 5 scala.Int; -
+1 scala.Int scala.Int | java.lang.String; 2 scala.Int scala.Int | java.lang.String; -; -; -; 6 scala.Int java.lang.String
+scala.Int java.lang.String

@@ -993,6 +993,17 @@ pub const PROGRAMS: &[Program] = &[
         "methods with repeated parameters as functions of sequences, overloads with by-name ones",
     ),
     program(
+        "quotepatterns",
+        "quotepatterns",
+        "macros that match quote patterns with inferred type arguments and bound type variables",
+    ),
+    program("stablepatterns", "stablepatterns", "macros that match stable identifiers named as variables"),
+    program(
+        "inlinedidentifiers",
+        "inlinedidentifiers",
+        "back-quoted patterns in quotes and inline methods, where dotty matches every value",
+    ),
+    program(
         "constructortries",
         "Main",
         "`try` statements in the bodies of local classes in by-name arguments bind their variables",
