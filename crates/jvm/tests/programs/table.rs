@@ -1143,4 +1143,29 @@ pub const PROGRAMS: &[Program] = &[
         "inapplicableextensions",
         "overloaded extensions that do not apply leave the call to a conversion (#1210)",
     ),
+    program(
+        "infixuntupling",
+        "infixuntupling",
+        "an infix call passes a tuple as the arguments of an extension method (#1198)",
+    ),
+    program(
+        "sequenceargviews",
+        "sequenceargviews",
+        "a sequence argument a member does not take selects an extension or a conversion (#1187)",
+    ),
+    program(
+        "overloadedpolyvalue",
+        "overloadedpolyvalue",
+        "a value of polymorphic function type beside methods of its name (#1160)",
+    ),
+    program(
+        "laterclauseapply",
+        "laterclauseapply",
+        "overloads told apart by the apply of the value the first clause gives (#1185)",
+    ),
+    program(
+        "overloadedapplies",
+        "overloadedapplies",
+        "methods against the apply members of the values of parameterless overloads (#1156)",
+    ),
 ];

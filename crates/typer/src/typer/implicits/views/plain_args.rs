@@ -11,9 +11,9 @@ use tasty::{SymbolId, TypeId};
 impl Typer<'_> {
     /// Finds the arguments of `proto` that `qualifier_view` checks `syms`, members `name` of
     /// `prefix`, against: `None` if it tries no view for them, as for a constructor, arguments
-    /// typed before but not kept by a failed call to them, sequence arguments, arguments
-    /// auto-tupled, or arguments not all literals or paths unless a failed call to `syms` may
-    /// keep them typed, as the block in `1 + { val x = 5; x * big }`.
+    /// typed before but not kept by a failed call to them, arguments auto-tupled, or arguments
+    /// not all literals or paths unless a failed call to `syms` may keep them typed, as the block
+    /// in `1 + { val x = 5; x * big }`.
     pub fn viewed_args(
         &mut self,
         (prefix, syms): (TypeId, &[SymbolId]),
@@ -27,7 +27,6 @@ impl Typer<'_> {
         let keepable = args == p.args && (kept || p.typed.is_none() && self.args_keepable(proto));
         if name == nme::CONSTRUCTOR
             || (p.typed.is_some() && !kept)
-            || args.iter().any(|&a| self.is_sequence_arg(a))
             || !(keepable || args.iter().all(|&a| is_plain_arg(self.ast, a)))
             || auto_tupled(self, (prefix, syms), args.len(), ctx)
         {

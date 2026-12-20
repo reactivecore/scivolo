@@ -1,7 +1,7 @@
 //! A view on the qualifier of a failed call found for its arguments typed again, where those the
 //! failed member kept typed find none.
 
-use super::super::super::{Pt, Typer};
+use super::super::super::Typer;
 use super::plain_args::is_retypable_arg;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
@@ -26,7 +26,7 @@ impl Typer<'_> {
         let arg_ctx = self.protos[proto].ctx;
         let (types, _, _) = self.forgetting_definitions(args, |t| {
             t.speculatively(|t| {
-                let typed: Vec<TNodeId> = args.iter().map(|&a| t.typed(a, Pt::Any, arg_ctx)).collect();
+                let typed: Vec<TNodeId> = args.iter().map(|&a| t.unexpected_arg(a, arg_ctx)).collect();
                 typed.into_iter().map(|a| t.zonk(t.tpd.tpe(a))).collect::<Vec<_>>()
             })
         });

@@ -7,6 +7,7 @@ use super::Resolution;
 use super::applicability::ArgMatch;
 use super::named::applicable_to_proto;
 use super::normalized::normalized;
+use super::poly_instances::poly_instance;
 use crate::ctx::Ctx;
 use crate::typer::{Pt, Refusal, Typer};
 use syntax::names::Name;
@@ -61,6 +62,20 @@ impl Resolution {
             found = applying;
         }
         Ok(found.into_iter().map(|(s, _)| s).collect())
+    }
+}
+
+impl Resolution {
+    /// Checks whether the result of method `alt` after its first clause has a term member `name`,
+    /// its type parameters made type variables; the constraint unchanged.
+    pub fn result_has_member(self, t: &mut Typer, alt: SymbolId, name: Name) -> Result<bool, Refusal> {
+        let text = t.text(name).to_owned();
+        t.unconstrained(|t| {
+            let info = self.alt_type(t, alt);
+            let info = poly_instance(t, info, alt, false);
+            let Some(result) = t.u.method(info).map(|m| m.result) else { return Ok(true) };
+            has_term_member(t, (alt, result), &text, None, self.ctx)
+        })
     }
 }
 

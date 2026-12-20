@@ -23,8 +23,9 @@ impl Typer<'_> {
         let proto = self.protos.len();
         let dual = self.infix_tuple_elems(id, &arg_ids);
         let using = self.ast.attrs(id).contains(Attrs::USING_APPLY);
+        let member = self.selected_members.get(&id).map(|&(name, _)| name);
         let fun_proto =
-            super::protos::FunProto { args: arg_ids, ctx, typed: None, pt, deep: false, dual, using };
+            super::protos::FunProto { args: arg_ids, ctx, typed: None, pt, member, deep: false, dual, using };
         self.protos.push(fun_proto);
         self.typed_application(Call { id, fun, proto, pt, fun_ctx, plain_ctx, ctx })
     }
@@ -49,9 +50,7 @@ impl Typer<'_> {
             }
             Err(what) => return self.unapplied((id, fun), f, what, Pt::Fun(proto), fun_ctx),
         };
-        if let Some(m) = self.tpd.sym(self.tpd.meth_part(f))
-            && let Err(what) = self.untuple_unless_unary(proto, &[m])
-        {
+        if let Err(what) = self.untuple_unless_unary_clause(proto, f) {
             return self.unsupported(id, what);
         }
         let arg_ids = self.protos[proto].args.clone();
@@ -145,7 +144,13 @@ impl Typer<'_> {
         let misplaced = (arg_ids.iter().enumerate())
             .position(|(i, &a)| self.is_sequence_arg(a) && Some(a) != seq_arg && !spread_at(self, i, a));
         if let Some(i) = misplaced {
-            let formal = all_params.get(i).or(all_params.last()).filter(|_| aligned.is_none());
+            let formal = match &aligned {
+                None => all_params.get(i).or(all_params.last()),
+                Some(slots) => {
+                    let slot = slots.iter().position(|&a| a == Some(arg_ids[i]));
+                    slot.and_then(|slot| all_params.get(slot))
+                }
+            };
             return self.misplaced_sequence_arg((id, arg_ids[i]), formal.map(|&(_, p)| p));
         }
         if super::wildcard_members::is_bounds_like(self.u, result) {

@@ -44,6 +44,7 @@ impl Resolution {
             return Some(true);
         }
         let follow = !t.is_context_function_type(pt);
+        let original = t.mapped_alts.get(&alt).map_or(alt, |&(o, _)| o);
         t.unconstrained(|t| {
             let tpe = t.u.intern_type(Type::Sym(self.prefix, alt));
             let mut info = t.method_info(tpe).unwrap_or(tpe);
@@ -60,14 +61,15 @@ impl Resolution {
             let result = match refs {
                 ParamRefs::Skolems => {
                     let (names, formals): (Vec<NameId>, Vec<TypeId>) = params.into_iter().unzip();
-                    applied_result(t.u, result, (binder, &names), Some(alt), &formals)
+                    applied_result(t.u, result, (binder, &names), Some(original), &formals)
                 }
                 ParamRefs::TypeVars => {
-                    let approx = t.result_type_approx(result, (binder, &params), Some(alt), Pt::Type(pt));
+                    let approx =
+                        t.result_type_approx(result, (binder, &params), Some(original), Pt::Type(pt));
                     approx.map_or(result, |(r, _)| r)
                 }
             };
-            let value = t.proto_normalized((result, Some(alt)), pt, follow, 8)?;
+            let value = t.proto_normalized((result, Some(original)), pt, follow, 8)?;
             match t.u.is_necessary_subtype_in(value, pt, &mut t.constraint) {
                 true => Some(true),
                 false => t.compatible(value, pt, views, ctx),
