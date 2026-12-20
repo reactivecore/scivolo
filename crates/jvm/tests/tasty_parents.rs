@@ -196,3 +196,8 @@ fn values_have_their_refined_types_of_aliases_read_from_tasty() {
 fn classes_derive_type_classes_through_aliases_read_from_tasty() {
     runs_against_tasty("derivesalias", "Test");
 }
+
+#[test]
+fn static_members_of_a_library_are_members_of_the_companion_class() {
+    runs_against_tasty("librarystatics", "Test");
+}

@@ -8,9 +8,9 @@ use super::walk::{class_defs, subtrees};
 use crate::{Lower, Result, unsupported};
 use names::nme;
 use rustc_hash::{FxHashMap, FxHashSet};
-use tasty::SymbolId;
 use tasty::defn::STATIC_ANNOT;
 use tasty::tags::STATIC;
+use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
 pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
@@ -75,6 +75,9 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
     let mut blocks = FxHashSet::default();
     for t in trees {
         let Some(s) = l.tpd.sym(t) else { continue };
+        if matches!(l.tpd.tree(t), Tree::Select { .. }) {
+            move_from_library(l, s);
+        }
         let static_value = is_static(l, s) && l.u.symbol(s).flags.has(STATIC);
         if (moved.contains(&s) || static_value) && matches!(l.tpd.tree(t), Tree::Select { .. }) {
             let span = l.tpd.span(t);
@@ -111,6 +114,26 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
         super::select_static::normalize(l, t, &mut blocks);
     }
     Ok(())
+}
+
+/// Moves `@static` member `s` of an object of a library to the companion class, where the library's
+/// compilation put it (dotty's `MoveStatics.transformSym`); but on the JVM only methods.
+fn move_from_library(l: &mut Lower, s: SymbolId) {
+    let sym = l.u.symbol(s);
+    let (library, method, owner) = (sym.tree.is_some(), sym.kind == Kind::Def, sym.owner);
+    if !library || sym.flags.has(STATIC) || !(method || l.backend.as_jvm()) || !is_static(l, s) {
+        return;
+    }
+    let Some(object) = owner.filter(|&o| l.u.is_module_class(o)) else { return };
+    let Some(class) = l.u.companion_class(object) else { return };
+    if !method {
+        l.fields.insert(s, s);
+    }
+    l.moved_from.insert(s, object);
+    l.u.set_owner(s, class);
+    l.u.enter(s);
+    let flags = l.u.symbol(s).flags.with(STATIC);
+    l.u.set_flags(s, flags);
 }
 
 fn is_static(l: &mut Lower, s: SymbolId) -> bool {

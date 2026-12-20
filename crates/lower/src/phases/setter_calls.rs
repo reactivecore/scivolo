@@ -24,7 +24,8 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
             super::library_traits::prepare(l, trait_);
         }
         let var = l.tpd.sym(lhs).filter(|&s| {
-            has(l.u, s, FIELDaccessor) || is_library_var_param(l, s) && !is_private_local_field(l, s)
+            has(l.u, s, FIELDaccessor)
+                || is_library_var_param(l, s) && !is_private_local_field(l, s) && !l.is_moved_static(s)
         });
         let Some(var) = var.filter(|&s| !is_extern(l.u, s) && !is_java_field(l.u, s)) else {
             continue;

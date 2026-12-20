@@ -179,6 +179,7 @@ jvm/lazysuperargclass	differ	lazysuperargclass$.class lazysuperargclass$C.class 
 jvm/lazysuperargs	differ	SuperVarargs.class ThisMatch.class ThisVarargs.class lazysuperargs$$anon$1.class lazysuperargs$$anon$2.class lazysuperargs$$anon$3.class lazysuperargs$$anon$4.class lazysuperargs$$anon$5.class lazysuperargs$$anon$6.class lazysuperargs$$anon$7.class lazysuperargs$$anon$8.class lazysuperargs$.class	case 2: arguments with a lazy val are evaluated in a method of their own
 jvm/lazyvals	same		
 jvm/legacymatchvars	same		
+jvm/librarystatics	scalac failed		compiles against its lib
 jvm/liftedanonouter	same		
 jvm/liftedcaptures	same		
 jvm/liftedeta	same		
@@ -314,6 +315,7 @@ jvm/staticforwarders	same
 jvm/staticlocals	differ	Staticval.class	#1032
 jvm/staticqualifiers	same		
 jvm/statics	same		
+jvm/statictailcalls	same		
 jvm/streams	same		
 jvm/structuralbounds	same		
 jvm/structuralclassmember	same		

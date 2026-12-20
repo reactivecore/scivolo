@@ -534,6 +534,11 @@ impl<'a> Lower<'a> {
         self.moved_from.get(&s).copied().or(self.u.symbol(s).owner)
     }
 
+    /// Checks whether `MoveStatics` moved `s` from its object to the companion class.
+    pub fn is_moved_static(&self, s: SymbolId) -> bool {
+        self.moved_from.contains_key(&s)
+    }
+
     /// Determines the owner `s` has in the source: the object class of a static member `MoveStatics`
     /// moved, else its `original_owner`.
     pub fn written_owner(&self, s: SymbolId) -> Option<SymbolId> {
