@@ -97,7 +97,7 @@ fn defines_method(l: &Lower, t: TNodeId) -> bool {
 
 /// Determines the value that `v` stands for: `v` itself, unless it is the parameter by which the
 /// constructor of a lifted local class or a method of a local trait takes a value it captures.
-fn captured_value(l: &Lower, mut v: SymbolId) -> SymbolId {
+pub fn captured_value(l: &Lower, mut v: SymbolId) -> SymbolId {
     while let Some(value) = passed_value(l, v) {
         v = value;
     }

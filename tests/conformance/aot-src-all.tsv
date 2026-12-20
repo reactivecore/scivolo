@@ -357,6 +357,7 @@ topexports	passed
 traces	passed		
 trackedparams	passed		
 traitbridges	passed		
+traitfunctions	passed
 traitorder	passed		
 traitparams	passed		
 traitpatterns	passed		

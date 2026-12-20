@@ -357,6 +357,7 @@ topexports	passed
 traces	wrong output		stack traces lack the frames of inlined methods, as in Scala Native's release builds
 trackedparams	passed		
 traitbridges	passed		
+traitfunctions	passed
 traitorder	passed		
 traitparams	passed		
 traitpatterns	passed		

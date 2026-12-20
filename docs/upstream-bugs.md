@@ -60,6 +60,8 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 92 | dotty | not reported | yes (#1099) |
 | 93 | Scala Native | not reported | no |
 | 94 | Scala Native | not reported | no |
+| 99 | Scala Native | not reported | no |
+| 100 | dotty | not reported | yes |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2892,3 +2894,47 @@ the release binaries, run from the repository root:
     - **Observed**: `java.lang.NoSuchMethodError: 'int bug$Out.t()'`.
     - **Checked**: 2026-12-19, reproduces.
     - **scivolo**: no — prints `4` on the VM and as an executable.
+99. **A class runs the overridden method of a local trait** (Scala Native 0.5.13, tools): `K.m` is
+    compiled to a call of `Q.m`, and the executable runs `P.m`.
+    - **Reproduce**: `scala-cli --power package -S 3.9.0 --native --native-version 0.5.13 -o bug
+      bug.scala`, then `./bug`.
+
+      ```scala
+      // bug.scala
+      object bug {
+        def superCall(a: Int): Int = {
+          def f(i: Int): Int = i * 10 + a
+          trait P { def m(b: Int): Int = { def g(y: Int): Int = f(y) + b; g(1) } }
+          trait Q extends P { override def m(b: Int): Int = { def g(y: Int): Int = super.m(y) + a; g(b) } }
+          class K extends Q
+          new K().m(1)
+        }
+
+        def main(args: Array[String]): Unit = println(superCall(4))
+      }
+      ```
+
+    - **Expected**: `19`, as on the JVM.
+    - **Observed**: `15`.
+    - **Checked**: 2026-12-20, reproduces.
+    - **scivolo**: no — prints `19` on the VM, as an executable and on the JVM.
+100. **An override of a local trait's method in a class in that trait does not override it**:
+     `LambdaLift` gives `Q.m` the parameter `a` but not the override, so `r.m(2)` calls `Q.m` again.
+     - **Reproduce**: `scala-cli run -S 3.9.0 bug.scala`.
+
+       ```scala
+       // bug.scala
+       object bug {
+         def mk(a: Int): Int = {
+           trait Q { def m(b: Int): Int = { val r = new Q { override def m(c: Int) = c + a + b }; r.m(2) } }
+           class K extends Q
+           new K().m(1)
+         }
+         def main(args: Array[String]): Unit = println(mk(4))
+       }
+       ```
+
+     - **Expected**: `7`.
+     - **Observed**: `java.lang.StackOverflowError`.
+     - **Checked**: 2026-12-20, reproduces.
+     - **scivolo**: yes — the VM throws the same error.

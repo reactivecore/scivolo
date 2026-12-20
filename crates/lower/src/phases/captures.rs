@@ -7,7 +7,7 @@ use super::capture_calls::{Callee, Calls, add_call, close_over_calls, ctor_param
 use super::lambda_lift::Function;
 use super::lift_names::Pending;
 use super::local_lift::Captured;
-use super::narrowed::{encloses, enclosing_instance, narrow_logic_owner, narrow_to};
+use super::narrowed::{encloses, enclosing_instance, narrow_logic_owner, narrow_to, trait_param};
 use super::walk::{children, is_type_tree};
 use crate::symbols::{has, is_static};
 use crate::{Lower, Result, unsupported};
@@ -35,8 +35,9 @@ pub struct Lifted {
 /// standing for them if it has those. A function calling one of `lifted_before`,
 /// the local functions of enclosing classes, goes where that one goes if deeper (dotty's
 /// `computeLogicOwners`); it takes the constructor parameters standing for the values that one
-/// captures if it is in the constructor, else reads them from fields of `class` and needs `this`
-/// (dotty's `narrowLogicOwner` of `markFree`).
+/// captures if it is in the constructor, the method's parameters standing for them if in a method
+/// of a local trait, else reads them from fields of `class` and needs `this` (dotty's
+/// `narrowLogicOwner` of `markFree`).
 pub fn dependencies(
     l: &mut Lower,
     functions: &mut [Function],
@@ -59,8 +60,9 @@ pub fn dependencies(
                         if in_ctor.is_none() && l.lifted.captured_fields.contains_key(&field) {
                             continue;
                         }
-                        let s = in_ctor.and_then(|p| p.first().copied()).unwrap_or(s);
-                        mark_free(l, functions, s, i);
+                        let param = in_ctor.and_then(|p| p.first().copied());
+                        let param = param.or_else(|| trait_param(l, functions, i, class, s));
+                        mark_free(l, functions, param.unwrap_or(s), i);
                     }
                 }
                 continue;
@@ -108,7 +110,14 @@ pub fn dependencies(
                         Some(params) => {
                             params.into_iter().for_each(|p| add_call(&mut called, i, Callee::Value(p)))
                         }
-                        None => functions[i].this |= !callee.captured.is_empty(),
+                        None => {
+                            for &v in &callee.captured {
+                                match trait_param(l, functions, i, class, v) {
+                                    Some(p) => add_call(&mut called, i, Callee::Value(p)),
+                                    None => functions[i].this = true,
+                                }
+                            }
+                        }
                     }
                     if let Some(home) = callee.home {
                         _ = narrow_logic_owner(l, &mut functions[i], home);
@@ -136,7 +145,7 @@ pub fn dependencies(
     }
     close_over_calls(l, functions, &called);
     if let Some(d) = &pending.deps {
-        functions.iter_mut().for_each(|f| d.sort(f.sym, &mut f.captured));
+        functions.iter_mut().for_each(|f| d.sort(l, f.sym, &mut f.captured));
     }
     Ok(())
 }

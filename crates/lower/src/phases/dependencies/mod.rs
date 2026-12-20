@@ -9,6 +9,7 @@
 mod collect;
 mod mark_free;
 
+use super::class_calls::captured_value;
 use super::explicit_outer::in_term;
 use super::local_free::{is_term, original_owner};
 use super::mixin::mixins;
@@ -40,11 +41,13 @@ impl Dependencies {
         self.free_at.get(&owner).map_or(&[], |&i| &self.free[i].1)
     }
 
-    /// Sorts `values` in the order of the values free in `owner`, if all are.
-    pub fn sort(&self, owner: SymbolId, values: &mut [SymbolId]) {
+    /// Sorts `values` in the order of the values free in `owner` they are or stand for as the
+    /// parameters of a constructor or a local trait's method, if all do.
+    pub fn sort(&self, l: &Lower, owner: SymbolId, values: &mut [SymbolId]) {
         let order = self.of(owner);
-        if values.iter().all(|v| order.contains(v)) {
-            values.sort_by_key(|v| order.iter().position(|o| o == v));
+        let at = |v: &SymbolId| order.iter().position(|&o| o == captured_value(l, *v));
+        if values.iter().all(|v| at(v).is_some()) {
+            values.sort_by_key(at);
         }
     }
 

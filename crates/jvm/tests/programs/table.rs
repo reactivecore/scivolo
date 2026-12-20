@@ -1075,6 +1075,11 @@ pub const PROGRAMS: &[Program] = &[
         "traitarglambdas",
         "lambdas, methods and lazy values in trait arguments of local and anonymous classes (#1124)",
     ),
+    program(
+        "traitsupercaptures",
+        "traitsupercaptures",
+        "super calls in local methods of local traits that capture values (#1133)",
+    ),
     program("placeholderdefaults", "placeholderdefaults", "default arguments `identity[Request[F]](_)`"),
     program(
         "deadbranchclasses",
