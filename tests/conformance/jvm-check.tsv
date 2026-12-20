@@ -58,14 +58,15 @@ jvm/classes	same
 jvm/classtagaliases	same		
 jvm/closurehkvars	same		
 jvm/closures	same		
+jvm/companionthisproxies	scalac failed		compiles against its lib
 jvm/completingimport	same		
 jvm/completingparent	same		
 jvm/concat	same		
 jvm/constructortries	same		
-jvm/contravariantparams	same		
 jvm/contextfunctiontags	same		
 jvm/contextnamedargs	same		
 jvm/contextxxl	differ	B.class	upstream bug 18 (case 3)
+jvm/contravariantparams	same		
 jvm/ctorlambdacaptures	same		
 jvm/ctorlambdaclasses	same		
 jvm/ctorlocalclasses	same		
@@ -85,6 +86,7 @@ jvm/extensionalternatives	same
 jvm/extensiontupling	differ	extensiontupling$package$.class	upstream bug 36 (case 3)
 jvm/extensionusingfallback	same		
 jvm/fieldoverload	same		
+jvm/filledholetypes	same		
 jvm/flexibleavoid	same		
 jvm/flexibleescapes	same		
 jvm/flexiblemembers	same		
@@ -115,7 +117,9 @@ jvm/importedaliases	same
 jvm/importedimplicits	same		
 jvm/importedproxyterms	same		
 jvm/importpaths	same		
+jvm/inheritedparameters	same		
 jvm/inheritedreturns	same		
+jvm/inlineaccessortypes	same		
 jvm/inlinearggivens	scalac failed		dotty refuses, suspected dotty bug, upstream bug 66 (case 3), #862
 jvm/inlinedidentifiers	differ	inlinedidentifiers$package$.class	upstream bug 102 (case 3), #913
 jvm/inlinedlocaltags	same		
@@ -191,6 +195,8 @@ jvm/localobjectmethods	same
 jvm/localsingletontests	same		
 jvm/longforcomprehensions	same		
 jvm/loops	same		
+jvm/macrobasetypes	same		
+jvm/macrooverloads	same		
 jvm/manylambdas	differ	Manylambdas$.class	#1032
 jvm/mappedviews	same
 jvm/matchavoid	same
@@ -232,6 +238,7 @@ jvm/opaqueunions	same
 jvm/outertypetests	same		
 jvm/overloadvalueapplies	same		
 jvm/overriddenbounds	scalac failed		compiles against its lib
+jvm/ownerprefixes	same		
 jvm/ownerprojections	same		
 jvm/packagedefaults	same		
 jvm/packagedtypecheckerrors	same		
@@ -254,9 +261,11 @@ jvm/privatecaseapply	same
 jvm/privateobjects	same		
 jvm/privateopaques	same		
 jvm/privatestatics	same		
+jvm/quotegivenbounds	differ	quotegivenbounds$package$.class	numbers of inline proxies in debug names (cosmetic)
 jvm/quotepathtags	same
 jvm/quotepatterns	differ	Calls$.class Selections$.class Variances$.class	sharing of types in the pickled quote patterns, a line number (cosmetic)
 jvm/quotesbound	same
+jvm/quotetypevariables	differ	Macros$.class	type variables in a pickled quote pattern as identifiers (cosmetic)
 jvm/recompiledprefix	scalac failed		compiles against its lib
 jvm/recompiledselfprefix	scalac failed		compiles against its lib
 jvm/refinedargs	same		
@@ -318,6 +327,7 @@ jvm/structuralvarargs	same
 jvm/subset	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/substitutedlambdas	scalac failed		compiles against its lib
 jvm/summonallmap	same		
+jvm/summonedallinlines	differ	summonedallinlines$package$.class	numbers of inline proxies in debug names (cosmetic)
 jvm/summonedinlines	scalac failed		compiles against its lib
 jvm/summonfromfailing	same
 jvm/superaccessors	same
@@ -327,6 +337,7 @@ jvm/syncvalue	same
 jvm/synthintersections	differ	synthintersections$.class	#1060
 jvm/systemstreams	same		
 jvm/taggedlambdas	same		
+jvm/taggedunderlying	same		
 jvm/targetnamevars	scalac failed		upstream bug 70 (case 3)
 jvm/tastylib	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/tastysuper	scalac failed		compiles against its lib
@@ -387,6 +398,7 @@ jvm/wildcardcopies	same
 jvm/wildcardextensions	same		
 jvm/wildcardmembers	same		
 jvm/wildcardoverloads	same		
+jvm/wildcardtrees	same		
 jvm/wildcardvariances	same		
 jvm/withoutnativelib	same		
 programs/Er26erased	same		
