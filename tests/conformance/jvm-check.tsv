@@ -75,7 +75,7 @@ jvm/dependentimplicitlambdas	same
 jvm/enumcaseoverload	same		
 jvm/enumcaseproxies	same		
 jvm/enumcompanionanon	same		
-jvm/enumsinclassbodies	differ	Suite$Opt$3$Full.class	name of an outer accessor (case 1)
+jvm/enumsinclassbodies	differ	Members$Same$3$Both.class Sub$InSuper$1.class Sub$InSuper$2.class Sub$InSuper$3$$anon$9.class Sub$InSuper$3$.class Sub.class Suite$Opt$3$Full.class	names of outer accessors and numbers of local classes (case 1)
 jvm/erasedconstantscrutinees	differ	Erasedconstantscrutinees$.class	case 2: dotty keeps an unused val of a scrutinee folded to a constant
 jvm/erasedcontexts	same		
 jvm/etaqualifiers	same		
@@ -210,6 +210,7 @@ jvm/nestedanonouter	same
 jvm/nestedextractors	same		
 jvm/nestedgadtbinds	same		
 jvm/nestedintersections	same		
+jvm/nestedmacrocalls	same		
 jvm/nestedmismatchviews	scalac failed		dotty rejects it, upstream bug (case 3)
 jvm/nestednumbereq	same		
 jvm/nestedobjecttests	same		

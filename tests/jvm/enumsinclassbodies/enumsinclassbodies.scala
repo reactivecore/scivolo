@@ -22,4 +22,18 @@ class Suite {
   println(inMethod)
 }
 object Obj { List(1).foreach { i => enum InLambda { case D }; println(InLambda.D.toString + i) } }
-object enumsinclassbodies { def main(args: Array[String]): Unit = { new Suite; Obj; () } }
+class Base(val x: Any)
+class Sub extends Base({ enum InSuper { case P, Q }; InSuper.Q })
+class Members {
+  def run(body: => Any): Any = body
+  enum Same { case Loc; case Both(i: Int) }
+  run {
+    enum Same { case Loc; case Both(i: Int) }
+    for (x <- List[Any](Same.Loc, Same.Both(1))) println(x.isInstanceOf[Members.this.Same])
+    println((Same.Loc: Any).getClass.getSuperclass.getName)
+  }
+  println((Same.Loc: Any).getClass.getSuperclass.getName)
+}
+object enumsinclassbodies {
+  def main(args: Array[String]): Unit = { new Suite; Obj; println((new Sub).x); new Members; () }
+}
