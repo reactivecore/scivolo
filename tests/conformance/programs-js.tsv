@@ -357,6 +357,7 @@ topexports	passed
 traces	wrong output as dotty		
 trackedparams	passed		
 traitbridges	passed		
+traitfunctions	passed
 traitorder	passed		
 traitparams	passed		
 traitpatterns	passed		

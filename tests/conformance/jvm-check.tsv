@@ -330,6 +330,7 @@ jvm/traitarglambdas	same
 jvm/traitjavafields	same		
 jvm/traitparams	scalac failed		compiles against its lib
 jvm/traits	same		
+jvm/traitsupercaptures	same
 jvm/traitvalues	same		
 jvm/transparentfunctions	differ	TransparentFunctions$.class	#1015
 jvm/treeshortcode	same		
@@ -736,6 +737,7 @@ programs/topexports	same
 programs/traces	same		
 programs/trackedparams	same		
 programs/traitbridges	same		
+programs/traitfunctions	same
 programs/traitorder	same		
 programs/traitparams	same		
 programs/traitpatterns	same		

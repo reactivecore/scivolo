@@ -129,6 +129,7 @@ superargs2 #671
 supercalls #671
 threads #670
 topexports #669
+traitfunctions #670
 traitparams #671
 traitpatterns #669
 tuplespec #669 #671
