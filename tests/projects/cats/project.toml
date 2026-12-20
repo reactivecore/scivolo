@@ -1,0 +1,5 @@
+title = "Cats"
+repository = "https://github.com/typelevel/cats"
+tag = "v2.13.0"
+commit = "32a50dcfad9d897459bb755c4b5a22b4c7bc745c"
+modules = ["kernelJVM", "kernelLawsJVM", "algebraJVM", "algebraLawsJVM", "coreJVM", "lawsJVM", "freeJVM", "testkitJVM", "alleycatsCoreJVM", "alleycatsLawsJVM", "testsJVM"]

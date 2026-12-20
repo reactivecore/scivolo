@@ -11,6 +11,7 @@ one that got worse blocks the release.
 <!-- projects -->
 | Project | Version | Modules compiled | Tests passing | Modules compiled, dotty | Tests passing, dotty |
 |---|---|---:|---:|---:|---:|
+| [Cats](https://github.com/typelevel/cats) | [v2.13.0](../tests/projects/cats) | 6 of 11 | 3049 of 3049 | 11 of 11 | 17989 of 17989 |
 | [Kreuzberg](https://github.com/reactivecore/kreuzberg) | [v0.15.1](../tests/projects/kreuzberg) | 19 of 19 | 249 of 249 | 19 of 19 | 249 of 249 |
 | [native-io](https://github.com/reactivecore/native-io) | [v0.1.0](../tests/projects/native-io) | 14 of 14 | 1016 of 1016 | 14 of 14 | 1016 of 1016 |
 | [Ox](https://github.com/softwaremill/ox) | [v1.1.1](../tests/projects/ox) | 8 of 8 | 1029 of 1029 | 8 of 8 | 1029 of 1029 |
