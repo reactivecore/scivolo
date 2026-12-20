@@ -2,11 +2,12 @@
 
 mod replaced;
 
+pub use replaced::EarlierTasty;
+
 use crate::suspended::THIRD_RUN;
 use classfile::SharedJdk;
 use lower::{Compiled, Declared, MacroCalls, SourcedMacros, TastyFiles, TastyNir};
 use macros::{Macros, Settings, VmMacros};
-use replaced::EarlierTasty;
 use std::path::{Path, PathBuf};
 use syntax::source::SourceFile;
 use tasty::Universe;

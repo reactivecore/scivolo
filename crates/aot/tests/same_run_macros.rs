@@ -238,6 +238,29 @@ object Use:
     assert_eq!(output_of(&dir, &["out"], "Use"), "Big(1234!)\n");
 }
 
+/// The new version of a macro expands although a macro of the class path has run the old one, and
+/// that macro runs the new one too (#1151).
+#[test]
+fn a_recompiled_macro_replaces_the_version_a_macro_has_run() {
+    let mac = |n: i32| {
+        format!(
+            "import scala.quoted.*\nobject M {{ inline def v: Int = ${{ impl }}; \
+             def impl(using Quotes): Expr[Int] = Expr({n}); def helper: Int = {n} }}\n"
+        )
+    };
+    let calling = "import scala.quoted.*\nobject H { inline def v: Int = ${ impl }; \
+                   def impl(using Quotes): Expr[Int] = Expr(M.helper + 200) }\n";
+    let code = "object U { def main(args: Array[String]): Unit = println((H.v, M.v)) }\n";
+    let dir = sources("recompiled", &[("M.scala", &mac(2)), ("H.scala", calling), ("U.scala", code)]);
+    std::fs::create_dir_all(dir.join("out")).expect("an output directory");
+    let compile =
+        |files: &[&str]| assert_success(&aot(&dir, &[&["--cp", "out", "-d", "out"], files].concat()));
+    compile(&["M.scala", "H.scala", "U.scala"]);
+    std::fs::write(dir.join("M.scala"), mac(3)).expect("a source file");
+    compile(&["M.scala", "U.scala"]);
+    assert_eq!(output_of(&dir, &["out"], "U"), "(203,3)\n");
+}
+
 /// A macro called in the file that defines it is refused beside other files and alone, with `-d`
 /// and `-o`, as dotty rejects it ("Cannot call macro method impl defined in the same source
 /// file").
