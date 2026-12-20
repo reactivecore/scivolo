@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Typing untyped trees into `tpd` trees (dotty's `Typer`): the dispatch over tree classes.
 
-mod access;
+pub(crate) mod access;
 mod accessible;
 mod adapt;
 mod adapt_by_result;
@@ -355,7 +355,7 @@ mod variances;
 mod variant_pattern_args;
 mod widen_inferred;
 mod widen_union;
-mod widening;
+pub(crate) mod widening;
 mod wild_approx;
 mod wildcard_aliases;
 mod wildcard_members;

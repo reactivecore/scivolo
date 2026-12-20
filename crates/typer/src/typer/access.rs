@@ -10,7 +10,7 @@ use crate::ctx::Ctx;
 use names::nme;
 use syntax::ast::flags as f;
 use syntax::config::Features;
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{SymbolId, Type, TypeId, Universe};
 
 /// The refusal of a reference to a member inaccessible where it is made.
 pub const INACCESSIBLE_MEMBER: Refusal = Refusal::gap("inaccessible member");
@@ -170,13 +170,18 @@ impl Typer<'_> {
             || self.syms.flags.get(&sym).is_none_or(|fl| fl.is(f::PARAM) || fl.is(f::PARAM_ACCESSOR))
     }
 
-    /// Whether `prefix` is the `this` of class `owner` or the object whose class it is (dotty's
-    /// `isAccessPrivilegedThisType`).
+    /// Whether `prefix` is privileged for private members of class `owner` (`is_privileged_this`).
     pub fn is_privileged_prefix(&mut self, prefix: TypeId, owner: SymbolId) -> bool {
-        match *self.u.ty(prefix) {
-            Type::This(c) => self.u.class_symbol(c) == Some(owner),
-            Type::Sym(_, s) => self.u.is_module(s) && self.u.module_class(s) == Some(owner),
-            _ => false,
-        }
+        is_privileged_this(self.u, prefix, owner)
+    }
+}
+
+/// Determines whether `prefix` is the `this` of class `owner` or the object whose class it is
+/// (dotty's `isAccessPrivilegedThisType`).
+pub fn is_privileged_this(u: &mut Universe, prefix: TypeId, owner: SymbolId) -> bool {
+    match *u.ty(prefix) {
+        Type::This(c) => u.class_symbol(c) == Some(owner),
+        Type::Sym(_, s) => u.is_module(s) && u.module_class(s) == Some(owner),
+        _ => false,
     }
 }

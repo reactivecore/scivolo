@@ -8,6 +8,7 @@ use crate::defn::{ref_type, type_ref};
 use crate::pickle::linked_class;
 use crate::sealed::is_contained_in;
 use crate::tpd::{TNodeId, Tree as T};
+use crate::typer::access::is_privileged_this;
 use crate::typer::stability::is_stable_member;
 use names::nme;
 use tasty::tags::*;
@@ -81,8 +82,9 @@ impl Unpickler<'_> {
     }
 
     /// Finds the member that selection `id` of `sym`, found first in `prefix` under `name`, refers
-    /// to: the inherited one if `sym` is private in a class that does not contain the code read, as
-    /// `step` of `class Base(val step: Int)` for a `Sub` of `class Sub(step: Int) extends Base(step)`
+    /// to: the inherited one if `sym` is private in a class that does not contain the code read, or a
+    /// parameter of the class selected from another instance, as `step` of `class Base(val step: Int)`
+    /// for a `Sub` of `class Sub(step: Int) extends Base(step)`, in `Sub` only for `that.step`
     /// (dotty's `accessibleDenot`).
     fn accessible(
         &mut self,
@@ -94,7 +96,10 @@ impl Unpickler<'_> {
             return Ok(sym);
         };
         let linked = [Some(owner), linked_class(self.u, owner)];
-        if linked.into_iter().flatten().any(|c| is_contained_in(self.u, self.owner, c)) {
+        let within = linked.into_iter().flatten().any(|c| is_contained_in(self.u, self.owner, c));
+        let flags = &self.u.symbol(sym).flags;
+        let own_param = flags.has(LOCAL) && flags.has(PARAMsetter);
+        if within && (!own_param || is_privileged_this(self.u, prefix, owner)) {
             return Ok(sym);
         }
         let widened = self.u.widen(prefix);
