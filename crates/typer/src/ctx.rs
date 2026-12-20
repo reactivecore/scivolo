@@ -177,6 +177,9 @@ pub struct Ctx {
     pub staging: i32,
     /// The most recent not-null info (`Nullables::with_not_null`).
     pub nulls: Option<u32>,
+    /// Whether the context is one of dotty's inlining phase (`ctx.isAfterTyper`), as in the
+    /// expansion of a call of a non-transparent inline method.
+    pub after_typer: bool,
 }
 
 impl Ctx {
@@ -192,7 +195,7 @@ impl Ctx {
         let level = t.root_import(Some(level), java_lang);
         let level = t.root_import(Some(level), scala);
         let level = t.root_import(Some(level), predef);
-        Ctx { owner: root, level, mode: Mode::NONE, staging: 0, nulls: None }
+        Ctx { owner: root, level, mode: Mode::NONE, staging: 0, nulls: None, after_typer: false }
     }
 
     pub fn with_owner(self, owner: SymbolId) -> Ctx {

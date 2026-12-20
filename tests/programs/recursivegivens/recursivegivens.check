@@ -1,0 +1,5 @@
+derived(derived(string()) derived(string() seq))
+itself
+itself
+derived(derived(string()) derived(seq))
+summoned(seq)
