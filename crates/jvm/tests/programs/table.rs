@@ -921,6 +921,7 @@ pub const PROGRAMS: &[Program] = &[
         "parents with a refined self type, its members by simple name, members of a structural path",
     ),
     program("valuevars", "valuevars.Main", "setters of value class variables store the underlying value"),
+    program("aftertypergivens", "aftertypergivens", "givens find themselves in searches after the typer"),
     program("resultapplies", "resultapplies", "overloads whose results have an `apply`"),
     program("capturedbinds", "capturedbinds", "pattern variables of types captured from wildcards"),
     program("wildcardcopies", "wildcardcopies", "copies of a `Schema[?]` with default arguments"),
