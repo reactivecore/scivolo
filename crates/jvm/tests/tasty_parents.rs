@@ -180,3 +180,9 @@ fn overrides_writing_a_type_member_as_its_package_object_alias_beside_an_object_
 fn types_of_package_objects_beside_objects_of_their_name_resolve_in_tasty() {
     runs_against_tasty("packageobjecttypes", "Main");
 }
+
+/// Copies of a case class's type lambda over its type parameter refer to their own parameter.
+#[test]
+fn type_lambdas_with_other_types_substituted_keep_their_parameters() {
+    runs_against_tasty("substitutedlambdas", "Substitutedlambdas");
+}
