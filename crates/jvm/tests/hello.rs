@@ -1488,23 +1488,6 @@ fn macro_bodies_tell_overloads_apart_by_their_target_names() {
     }
 }
 
-/// A macro body refers to a method through a path that gives its parameters other types than it
-/// declares, as izumi-reflect's picklers to `ArraySeq.evidenceIterableFactory` (#1103).
-#[test]
-fn macro_bodies_refer_to_methods_signed_as_seen_from_their_prefix() {
-    let lib = "import scala.quoted.*\ntrait Show[A]:\n  def show(a: A): String\nobject Show:\n  \
-               given Show[Int] = a => s\"int $a\"\ntrait Makers[Ev[_]]:\n  \
-               implicit def make[A: Ev]: Maker[A, Ev] = new Maker(implicitly[Ev[A]])\n\
-               final class Maker[A, Ev[_]](val evidence: Ev[A])\nobject Maker extends Makers[Show]\n\
-               object M:\n  inline def shown: String = ${ impl }\n  \
-               def made(using m: Maker[Int, Show]): String = m.evidence.show(1)\n  \
-               def impl(using Quotes): Expr[String] = Expr(made)\n";
-    let use_ = "object U:\n  def main(args: Array[String]): Unit = println(M.shown)\n";
-    if let Some(out) = macro_output("seensignatures", lib, use_) {
-        assert_eq!(out, "int 1\n");
-    }
-}
-
 /// A macro body runs that selects a member only a refinement declares, cast to the member's
 /// singleton type on the refined type, as izumi-reflect's `ReflectionUtil._ctx` (#1103).
 #[test]
@@ -1663,6 +1646,14 @@ fn a_scala_3_3_1_contravariant_type_variable_is_bound_from_above() {
     let expr = "legacy331.Variances.types(new legacy331.Layer[String, Nothing, Int] {})";
     let out = run_inlined("legacy331.jar", "legacy331-variances", expr);
     assert!(out.as_deref().is_none_or(|o| o == "java.lang.String scala.Nothing scala.Int\n"), "{out:?}");
+}
+
+/// A macro body dotty compiled refers to a method through a path that gives its parameters other
+/// types than it declares, as izumi-reflect's to `ArraySeq.evidenceIterableFactory` (#1103).
+#[test]
+fn macro_bodies_refer_to_methods_signed_as_seen_from_their_prefix() {
+    let out = run_inlined("legacy331.jar", "legacy331-signatures", "legacy331.Signatures.shown");
+    assert!(out.as_deref().is_none_or(|o| o == "int 1\n"), "{out:?}");
 }
 
 #[test]
