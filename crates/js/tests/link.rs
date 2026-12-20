@@ -110,6 +110,28 @@ fn linked_programs_run_in_fast_and_full_mode() {
     }
 }
 
+/// Three files, each calling macros of the one before, one of them in a macro implementation.
+const SAME_RUN_MACROS: [&str; 3] = [
+    "tests/aot/samerunmacro/Base.scala",
+    "tests/aot/samerunmacro/Chained.scala",
+    "tests/aot/samerunmacro/Main.scala",
+];
+
+/// Files calling macros of their run compile after the files that define them, as dotty suspends
+/// them, with the Scala.js IR of all runs (#1138).
+#[test]
+fn macros_called_in_their_run_expand_in_later_runs() {
+    let out = compile(&[], &SAME_RUN_MACROS, "same-run-macros");
+    for file in ["Base$.sjsir", "Chained$.sjsir", "Main$.sjsir", "Main.tasty"] {
+        assert!(out.join("samerun").join(file).exists(), "{file} missing");
+    }
+    if !can_link(&[]) {
+        return;
+    }
+    let out = compile(&["--link", "fast"], &SAME_RUN_MACROS, "link-same-run-macros");
+    assert_prints(&out, "main.js", "tests/aot/samerunmacro/samerunmacro.check");
+}
+
 /// `scivolo-js --link fast --module-kind` links tests/js/jsmodule, a program without `main` that
 /// exports to the top level and imports a JavaScript file beside it, into a module that node
 /// `require`s (CommonJS) and `import`s (ES module) from the program's JavaScript files.

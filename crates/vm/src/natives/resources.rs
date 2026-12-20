@@ -50,6 +50,17 @@ pub fn embedded_content(world: &mut World, root: usize, path: &str) -> Vec<u8> {
     world.resource(root, rel).filter(|d| d.len() <= i32::MAX as usize).unwrap_or_default()
 }
 
+impl Vm {
+    /// Adds directory `dir` of NIR files to the classpath, before everything on it
+    /// (`World::add_classpath_first`); the resources listed before stay those of their
+    /// directories and jars.
+    pub fn add_classpath_first(&mut self, dir: &std::path::Path) -> std::io::Result<()> {
+        self.world.add_classpath_first(dir)?;
+        self.resources.all.iter_mut().flatten().for_each(|r| r.root += 1);
+        Ok(())
+    }
+}
+
 fn list(vm: &mut Vm) -> &mut Vec<Resource> {
     if vm.resources.all.is_none() {
         let found = embedded_resources(&mut vm.world);

@@ -1,5 +1,6 @@
 //! The macro VM, started on the first macro call.
 
+use crate::suspended::THIRD_RUN;
 use classfile::SharedJdk;
 use lower::{Compiled, Declared, MacroCalls, SourcedMacros, TastyFiles, TastyNir};
 use macros::{Macros, Settings, VmMacros};
@@ -12,11 +13,6 @@ use vm::{Classpath, Vm};
 /// The most files lowered at once that run macros, each inside the lowering of the one before:
 /// the depth of nested macro runs, as dotty's `-Xmax-inlines` bounds nested inline calls.
 const MAX_NESTED_MACRO_FILES: usize = 32;
-
-/// Says why a third run of suspended files is refused once the macro VM cannot start the class
-/// path's classes again (`Vm::reload_class_path`), as dotty's new macro class loader does.
-const THIRD_RUN: &str = "unsupported: a third run of suspended files, which dotty runs with a new macro class \
-                         loader, after";
 
 /// Runs macro calls in a VM over the library's NIR, the `--macro-cp` entries' and the NIR
 /// lowered from the TASTy of the `--cp` entries, started when the first call expands.
