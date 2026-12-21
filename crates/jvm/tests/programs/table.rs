@@ -1227,6 +1227,11 @@ pub const PROGRAMS: &[Program] = &[
         "localoverridesunforced",
         "overriding methods of local traits without captured values get no forced forwarders (#1144)",
     ),
+    program(
+        "liftedoverloads",
+        "liftedoverloads",
+        "methods of local traits that capture values keep their signature beside overloads (#1273)",
+    ),
     program("placeholderdefaults", "placeholderdefaults", "default arguments `identity[Request[F]](_)`"),
     program(
         "deadbranchclasses",

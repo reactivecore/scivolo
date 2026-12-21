@@ -3161,9 +3161,27 @@ the release binaries, run from the repository root:
      - **Expected**: `4 8 s!`, as with `abstract class B`.
      - **Observed**: `java.lang.ClassFormatError: Duplicate method name "z$" with signature
        "(Lbug$B$1;I)I" in class file bug$B$1`.
-     - **Evidence**: dotty accepts the program and writes a class file the JVM rejects; no upstream
-       report found (2026-12-21).
-     - **Checked**: 2026-12-21, reproduces.
-     - **scivolo**: no — prints `4 8 s!` on the VM, as an executable and on the JVM: the trait keeps
-       `z()`, deferred, and computes it in `z$capturing(int)` (case 3, #1144). Before, the VM printed
-       `8 8 s!`.
+     - **Also**: an overload outside the trait, in a class, superclass, subtrait or other trait
+       mixed in, overrides the lifted method without an error; `@targetName("zz") def z` beside
+       `def zz(x: Int)` clashes as above.
+
+       ```scala
+       // bug2.scala
+       object bug2 {
+         def mk(a: Int): String = {
+           trait B { def m: Int = a; def call: Int = m }
+           class K extends B { def m(x: Int): Int = 1000 + x }
+           val k = new K
+           s"${k.m} ${k.call} ${k.m(1)}"
+         }
+         def main(args: Array[String]): Unit = println(mk(4))
+       }
+       ```
+
+       Expected `4 4 1001`; dotty prints `1004 1004 1001`.
+     - **Evidence**: dotty accepts the programs and writes a class file the JVM rejects or that
+       prints wrong values; no upstream report found (2026-12-21).
+     - **Checked**: 2026-12-21, both reproduce.
+     - **scivolo**: no — prints `4 8 s!` and `4 4 1001` on the VM, as an executable and on the JVM:
+       a local trait keeps each non-private method that uses local values, deferred, with its
+       signature, and computes it in `z$capturing(int)` (case 3, #1144, #1273).

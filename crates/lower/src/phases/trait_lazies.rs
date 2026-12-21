@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/transform/Mixin.scala
 //! The lazy values and objects a class gets from its traits (dotty's `traitInits`, 4.2.1 and
 //! 4.2.2), each made a lazy value of the class, its members named as `LazyVals` names them on
-//! leaving the class; and the split of a lazy value, object or overridden method of a local trait
+//! leaving the class; and the split of a lazy value, object or non-private method of a local trait
 //! that uses local values into a deferred member and a method computing it.
 
 use super::accessor_names::accessor_name;
@@ -20,11 +20,11 @@ use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
 use names::{name_kinds, nme};
 use syntax::ast::Span;
-use tasty::tags::{FIELDaccessor, LAZY, SYNTHETIC};
+use tasty::tags::{FIELDaccessor, FINAL, LAZY, SYNTHETIC};
 use tasty::{Erased, Flags, Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
-/// The suffix of the method computing a lazy value, object or overridden method of a local trait
+/// The suffix of the method computing a lazy value, object or non-private method of a local trait
 /// that uses local values.
 const CAPTURING: &str = "$capturing";
 
@@ -135,7 +135,9 @@ pub fn split(l: &mut Lower, td: TNodeId, stat: TNodeId, member: SymbolId) -> (TN
     let trait_ = l.tpd.sym(td).expect("a trait's symbol");
     let Tree::DefDef { paramss, tpt, rhs, .. } = *l.tpd.tree(stat) else { unreachable!("a method") };
     let body_name = format!("{}{CAPTURING}", l.u.symbol(member).name);
-    let body = l.u.define(symbol(&body_name, Kind::Def, trait_, Flags::default().with(SYNTHETIC)));
+    let flags = Flags::default().with(SYNTHETIC);
+    let flags = if has(l.u, member, FINAL) { flags.with(FINAL) } else { flags };
+    let body = l.u.define(symbol(&body_name, Kind::Def, trait_, flags));
     let info = l.u.info(member);
     l.u.set_info(body, info);
     for s in subtrees(l.tpd, stat) {

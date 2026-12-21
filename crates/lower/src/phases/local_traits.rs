@@ -17,13 +17,13 @@ use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
-use tasty::tags::LAZY;
+use tasty::tags::{FINAL, LAZY};
 use tasty::{Flags, Kind, SymbolId};
 use typer::tpd::{TNodeId, Template, Tree};
 
 /// Gives each method of local trait definitions `traits` that uses local values by `deps`
 /// leading parameters standing for them, put in `pending` to name, and makes its calls in unit
-/// `root` pass the values. A lazy value, object or overridden method using some keeps its
+/// `root` pass the values. A lazy value, object or non-private method using some keeps its
 /// accessor or method, deferred, its parameters and right-hand side moved into a method taking
 /// them (`trait_lazies::split`), which only `super` calls call directly.
 pub fn transform(
@@ -44,17 +44,16 @@ pub fn transform(
             defs.extend(method.map(|m| (td, stat, m)));
         }
     }
-    let (split, plain): (Vec<_>, Vec<_>) = defs
-        .iter()
-        .copied()
-        .partition(|&(.., m)| has(l.u, m, LAZY) || l.lifted.trait_overridden.contains(&m));
+    let (split, plain): (Vec<_>, Vec<_>) =
+        defs.iter().copied().partition(|&(.., m)| has(l.u, m, LAZY) || l.lifted.trait_split.contains(&m));
     let mut methods: FxHashMap<SymbolId, Callee> =
         plain.iter().map(|&(.., m)| (m, Callee { sym: m, values: deps.of(m), super_only: false })).collect();
     let mut bodies: FxHashMap<SymbolId, (TNodeId, SymbolId)> = FxHashMap::default();
     for (td, stat, member) in split {
         let (def, body) = super::trait_lazies::split(l, td, stat, member);
         bodies.insert(member, (def, body));
-        methods.insert(member, Callee { sym: body, values: deps.of(member), super_only: true });
+        let super_only = !has(l.u, member, FINAL);
+        methods.insert(member, Callee { sym: body, values: deps.of(member), super_only });
     }
     pass_values(l, root, &methods)?;
 
@@ -161,13 +160,13 @@ fn pass_values(l: &mut Lower, root: TNodeId, methods: &FxHashMap<SymbolId, Calle
             .tpd
             .sym(target)
             .filter(|_| matches!(l.tpd.tree(target), Tree::Select { .. } | Tree::Ident { .. }));
-        let Some(callee) = called.and_then(|m| methods.get(&m)) else { continue };
+        let Some((member, callee)) = called.and_then(|m| methods.get(&m).map(|c| (m, c))) else { continue };
         if callee.super_only && !on_super(l, target) {
             continue;
         }
         let (m, values) = (callee.sym, callee.values);
         if let Tree::Select { qualifier: qual, .. } = *l.tpd.tree(target)
-            && callee.super_only
+            && m != member
         {
             let select = l.select(qual, m, l.tpd.span(target));
             let tree = l.tpd.tree(select).clone();

@@ -107,7 +107,7 @@ pub fn dependencies(l: &mut Lower, root: TNodeId) -> Dependencies {
     let classes: Vec<SymbolId> =
         ctors.keys().copied().filter(|&c| !l.u.is_trait(c) && in_term(l, c)).collect();
     let traits: Vec<SymbolId> = ctors.keys().copied().filter(|&t| local_trait(l, t)).collect();
-    super::trait_overrides::mark_overridden(l, &traits, &classes);
+    super::trait_overrides::mark_split(l, &traits);
     let mut inits = FxHashMap::default();
     for class in classes {
         let traits: Vec<SymbolId> = mixins(l, class).into_iter().filter(|&m| local_trait(l, m)).collect();
