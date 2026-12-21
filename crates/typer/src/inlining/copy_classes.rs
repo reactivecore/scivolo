@@ -70,7 +70,7 @@ impl<'a> Inlining<'a> {
     }
 
     /// Gives each fresh symbol of `made` the annotations of its original copied through `m` and
-    /// `hook`.
+    /// `hook`, those of an original read from TASTy (last first) in source order.
     pub fn copy_annotations(
         &mut self,
         m: &mut TreeTypeMap,
@@ -78,7 +78,11 @@ impl<'a> Inlining<'a> {
         hook: &mut Hook<'_, 'a>,
     ) -> Result<(), Unsupported> {
         for &(s, n) in made {
-            for annot in self.tpd.annotations(s).to_vec() {
+            let mut annots = self.tpd.annotations(s).to_vec();
+            if self.u.symbol(s).tree.is_some() && self.u.symbol(n).tree.is_none() {
+                annots.reverse();
+            }
+            for annot in annots {
                 let copy = self.copy(m, annot, hook)?;
                 self.tpd.annotate(n, copy);
             }
