@@ -11,7 +11,7 @@ use tasty::SymbolId;
 /// (ADR 0151).
 pub fn in_member_name_order(t: &mut Typer<'_>, c: SymbolId, members: &mut [SymbolId]) {
     let names = implicit_names(t, c);
-    members.sort_by_key(|&m| {
+    members.sort_by_cached_key(|&m| {
         let name = &t.u.symbol(m).name;
         names.iter().position(|n| n == name).unwrap_or(names.len())
     });

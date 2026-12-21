@@ -28,6 +28,7 @@ mod tupled_args;
 mod unmatched_select;
 
 pub use applicability::ArgMatch;
+pub use errors::method_text;
 pub use shapes::{formal_at, unblocked_all, unknown_param_function};
 
 use crate::ctx::Ctx;

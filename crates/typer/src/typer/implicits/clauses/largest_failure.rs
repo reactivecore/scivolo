@@ -11,9 +11,9 @@ use super::super::member_names::{ORDERED_NAMES, implicit_names};
 use super::super::rank::in_eligible_order;
 use super::ImplicitClause;
 use super::found_candidate::{applied_text, out_of_bounds, static_path};
+use super::found_tree::laid_out;
 use super::missing_given::candidate_shown;
 use crate::ctx::Ctx;
-use crate::typer::shown_types::MAX_ONE_LINE;
 use tasty::{SymbolId, TypeId, TypeVars};
 
 /// How a candidate fails, as dotty's `I found:` shows it.
@@ -98,7 +98,7 @@ fn in_declaration_order(t: &mut Typer<'_>, first: SymbolId, failures: &[(SymbolI
 
 /// The failure of candidate `s` for `formal` searched in `ctx`: its implicit clause applied
 /// with a first argument no implicit supplies, or its type parameters outside their bounds;
-/// `None` for another failure or a tree dotty shows on several lines.
+/// `None` for another failure or a tree dotty may lay out otherwise.
 fn failure(t: &mut Typer<'_>, s: SymbolId, formal: TypeId, ctx: Ctx) -> Option<Failure> {
     let path = static_path(t, s)?;
     let mark = t.constraint.mark();
@@ -109,11 +109,11 @@ fn failure(t: &mut Typer<'_>, s: SymbolId, formal: TypeId, ctx: Ctx) -> Option<F
         let found = applied_text(t, s, formal, ctx, None);
         t.constraint.rollback(mark);
         let (args, missing) = found?;
-        let tree = format!("{path}{args}");
+        let tree = laid_out(&path, &args)?;
         let type_apply = if targs == 0 { 0 } else { 1 + targs };
         let size = 1 + type_apply + 1 + params;
         let reason = format!("no implicit values were found that match type {missing}");
-        return (tree.len() <= MAX_ONE_LINE).then_some(Failure { tree, reason, size });
+        return Some(Failure { tree, reason, size });
     }
 
     let mark = t.constraint.mark();

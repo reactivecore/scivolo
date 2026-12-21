@@ -11,7 +11,7 @@ use super::Typer;
 use super::refusal::Refusal;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
-use syntax::config::{Migration, Severity, SourceVersion};
+use syntax::config::SourceVersion;
 use tasty::{Type, TypeId, Universe};
 
 pub use crate::defn::UNCHECKED;
@@ -31,10 +31,8 @@ pub enum Refutable {
 impl Typer<'_> {
     /// Ascribes `@RuntimeChecked`, over the selector as written at `written`, to selector `sel` of
     /// a pattern definition (`pat_def`), as `val Some(x) = opt`, or of a generator whose pattern
-    /// is `pat`, unless annotated so or `@unchecked`; warns about a refutable `pat` in a
-    /// definition from Scala 3.2, reports one in a generator as an error from Scala 3.4. Refuses a
-    /// refutable pattern in a generator before 3.4, which filters, and an otherwise annotated
-    /// selector.
+    /// is `pat`, unless annotated so or `@unchecked`; warns about a refutable `pat` from Scala
+    /// 3.2, reports one in a generator as an error from Scala 3.4; before, the generator filters.
     pub fn runtime_checked(
         &mut self,
         (sel, written): (TNodeId, Span),
@@ -46,14 +44,9 @@ impl Typer<'_> {
         if has_annotation(self.u, sel_tpe, UNCHECKED) || has_annotation(self.u, sel_tpe, RUNTIME_CHECKED) {
             return Ok(sel);
         }
-        if self.u.annotated(sel_tpe).is_some() {
-            return Err(Refusal::gap("annotated selector of a pattern definition"));
-        }
         let checked = self.source_version.is_at_least(SourceVersion::V3_2);
         if checked && let Err(reason) = check::check_irrefutable(self, pat, sel_tpe) {
-            let severity = Migration::ForComprehensionPatternWithoutCase.severity(self.source_version);
-            let filtered = !pat_def && severity != Some(Severity::Error);
-            if filtered || matches!(reason, Refutable::Unknown) {
+            if matches!(reason, Refutable::Unknown) {
                 return Err(Refusal::gap(if pat_def {
                     "refutable pattern definition"
                 } else {

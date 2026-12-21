@@ -10,7 +10,7 @@ use super::super::super::java_members::java_members;
 use super::super::super::type_ops::TypeOps;
 use super::super::super::widening::{is_numeric, widens};
 use super::super::scope::ImplicitScope;
-use super::view_kinds::{apply_may_view, is_view_type, opaque_no_view, value_core};
+use super::view_kinds::value_may_view;
 use super::{CallArg, Goal};
 use crate::ctx::Ctx;
 use crate::protected_access::in_jdk_package;
@@ -86,18 +86,7 @@ impl Typer<'_> {
             return fits;
         }
         let value = self.strip_implicit(info);
-        let value = value_core(self, value);
-        let Some(c) = self.u.class_symbol(value) else { return !opaque_no_view(self, value) };
-        if let Some(name) = goal.member()
-            && self.class_members(c, name).iter().any(|&e| self.u.symbol(e).is_extension())
-        {
-            return true;
-        }
-        let is_view = is_view_type(self, value);
-        let identity = self.u.applied(value).is_some_and(|(_, args)| args.len() == 2 && args[0] == args[1]);
-        is_view
-            && !(identity && ["scala.<:<", "scala.=:="].contains(&&*self.u.full_name(c)))
-            && apply_may_view(self, value, q, goal)
+        value_may_view(self, value, q, goal)
     }
 }
 

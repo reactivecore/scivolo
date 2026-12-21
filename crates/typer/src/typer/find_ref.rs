@@ -242,17 +242,22 @@ impl Typer<'_> {
     }
 
     /// Whether an import at `l` or outward imports `name` by name.
-    pub fn outer_named_import(&mut self, l: LevelId, name: Name) -> bool {
+    fn outer_named_import(&mut self, l: LevelId, name: Name) -> bool {
+        self.named_import_level(l, name).is_some()
+    }
+
+    /// Finds the innermost import level at `l` or outward that imports `name` by name.
+    pub fn named_import_level(&mut self, l: LevelId, name: Name) -> Option<LevelId> {
         let mut level = Some(l);
         while let Some(i) = level {
             if let Level::Import(imp) = *self.levels.get(i)
                 && self.named_import_ref(imp, name.text, name.is_type).is_some()
             {
-                return true;
+                return Some(i);
             }
             level = self.levels.outer(i);
         }
-        false
+        None
     }
 
     /// Whether scope or class members level `s` defines `name`; its definitions are seen before

@@ -32,6 +32,9 @@ pub const ALONE: &[&str] = &[
     "staticlocalclasses",
     "superaccessors",
     "superargclasses",
+    // Their output names their packages.
+    "missingargumenterrors",
+    "wrappedcandidates",
     // #331: `typeCheckErrors` of an unresolved name inside a package is refused.
     "typecheckerrors",
     // #332: refused in a unit with other files, `jdkonlymembers` beside `hkarraynew` (its
@@ -1240,6 +1243,26 @@ pub const PROGRAMS: &[Program] = &[
     program("localaliasblocks", "Test", "blocks whose type applies a local type alias"),
     program("avoidedapplications", "Test", "applied match aliases and abstract types with local arguments"),
     program("tailrecviews", "Test", "tail calls of value class methods on another value"),
+    program("refinedviews", "Refinedviews", "members of the refined results of views (#1221)"),
+    program(
+        "namedimportproxies",
+        "Namedimportproxies",
+        "an object imported by name beside a class of a wildcard import (#1224)",
+    ),
+    program("generatorfilters", "Generatorfilters", "generators that filter before Scala 3.4 (#1225)"),
+    program("annotatedselectors", "Annotatedselectors", "annotated selectors of patterns (#1226)"),
+    program("lambdaavoidance", "Lambdaavoidance", "local types avoided in inferred type lambdas (#1238)"),
+    program(
+        "missingargumenterrors",
+        "Missingargumenterrors",
+        "missing arguments listed by `typeCheckErrors` (#1239)",
+    ),
+    program(
+        "wrappedcandidates",
+        "wrapped.kernel.Wrappedcandidates",
+        "candidates for abstract types in `typeCheckErrors` (#1240)",
+    ),
+    program("intersectiongivens", "Intersectiongivens", "implicits of intersection types as views (#1241)"),
     program(
         "infixuntupling",
         "infixuntupling",

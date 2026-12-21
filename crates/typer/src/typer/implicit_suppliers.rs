@@ -140,9 +140,24 @@ impl Typer<'_> {
         if conversion {
             return true;
         }
-        let mut parent = t;
+        self.value_cannot_supply(t, (c, s), formal, (poly, bounds))
+    }
+
+    /// `cannot_supply` for a value of type `t` of implicit `s`, polymorphic if `poly`; one of an
+    /// intersection, as `Order[Int] & Hash[Int]`, if neither side can supply.
+    fn value_cannot_supply(
+        &mut self,
+        t: TypeId,
+        (c, s): (SymbolId, SymbolId),
+        formal: TypeId,
+        (poly, bounds): (bool, bool),
+    ) -> bool {
+        let mut parent = self.u.dealias(t);
         while let Type::Refined(p, ..) | Type::Rec(_, p) = *self.u.ty(parent) {
             parent = self.u.dealias(p);
+        }
+        if let Type::And(a, b) = *self.u.ty(parent) {
+            return [a, b].into_iter().all(|t| self.value_cannot_supply(t, (c, s), formal, (poly, bounds)));
         }
         let Some(class) = class_through_opaque(self, parent) else { return false };
         if !self.u.derives_from(class, c) {

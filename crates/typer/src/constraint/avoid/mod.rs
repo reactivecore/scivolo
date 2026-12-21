@@ -28,7 +28,7 @@ impl Constraint {
     /// invariant, an application of one by its alias, or by its upper bound applied where
     /// covariant; an invariant argument by the wildcard of its avoided bounds where covariant; a
     /// flexible type `T?` by `T` avoided, flexible; where covariant, the type of a value refinement
-    /// (`{ def b: B }`) avoided; a type member of a variable, also applied, by the
+    /// (`{ def b: B }`) avoided; the body of a type lambda avoided; a type member of a variable, also applied, by the
     /// member of the variable avoided at a nonnegative variance (dotty's prefix of `mapOver`).
     /// An application of an alias, match alias, abstract type or type parameter as
     /// `avoided_applied` gives it, an applied variable with its variable arguments (`?CC[?A]`) at
@@ -185,6 +185,7 @@ impl Constraint {
                 let (a, b) = (self.avoided(u, a, at, v)?, self.avoided(u, b, at, v)?);
                 Some(meet(u, a, b))
             }
+            Type::Lambda { .. } => self.avoided_lambda(u, t, at, v),
             Type::Flexible(a) => {
                 let a = self.avoided(u, a, at, v)?;
                 Some(u.flexible(a))

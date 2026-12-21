@@ -1,13 +1,27 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/Types.scala
-//! Avoidance in applications of aliases, match aliases, abstract types and type parameters
-//! (dotty's `derivedAppliedType` of an `ApproximatingTypeMap`).
+//! Avoidance in type lambdas and in applications of aliases, match aliases, abstract types and
+//! type parameters (dotty's `derivedAppliedType` of an `ApproximatingTypeMap`).
 
+use super::super::levels::LOCAL_REF_DEPTH;
 use super::super::{At, Constraint};
 use tasty::approx::{self, Approx};
 use tasty::{Kind, Type, TypeId, TypeVars, Universe};
 
 impl Constraint {
+    /// Approximates type lambda `t` at variance `v` by its body avoided, as `[X] =>> Either[i.type, X]`
+    /// by `[X] =>> Either[Int, X]` (dotty's `mapOverLambda`); `None` if a bound of its parameters
+    /// refers to a local symbol.
+    pub fn avoided_lambda(&mut self, u: &mut Universe, t: TypeId, at: At, v: i32) -> Option<TypeId> {
+        let Type::Lambda { binder, params, result } = *u.ty(t) else { return None };
+        let bounds = u.params_of(params).to_vec();
+        if bounds.iter().any(|&(_, b)| self.refers_to_local(u, b, at, LOCAL_REF_DEPTH)) {
+            return None;
+        }
+        let result = self.avoided(u, result, at, v)?;
+        Some(u.intern_type(Type::Lambda { binder, params, result }))
+    }
+
     /// Tells whether `tycon` names an alias, a match alias, an abstract type or a type parameter.
     pub fn is_type_member_or_param(&self, u: &Universe, tycon: TypeId) -> bool {
         matches!(*u.ty(tycon), Type::Sym(_, s) if matches!(u.symbol(s).kind, Kind::Type | Kind::TypeParam))

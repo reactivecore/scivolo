@@ -224,7 +224,8 @@ impl Typer<'_> {
             return self.member_not_found(id, qual, name, ctx);
         }
         if syms.is_empty() {
-            return self.unsupported(id, MEMBER_NOT_FOUND);
+            let structural = self.structural_select(id, (qual, qual_tpe), (name, pt), ctx);
+            return structural.unwrap_or_else(|| self.unsupported(id, MEMBER_NOT_FOUND));
         }
         let syms = self.accessible_or_inherited(syms, qual_tpe, &text, ctx);
         let sym = match self.chosen_or_viewed(id, (&syms, qual_tpe), pt, ctx) {
