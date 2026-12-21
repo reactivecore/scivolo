@@ -38,6 +38,8 @@ pub struct LazyVm {
     /// The deferred files being lowered, outermost first.
     lowering: Vec<String>,
     earlier: EarlierTasty,
+    /// The directory of the outlines of the run's suspended files, if they have any.
+    outlines: Option<PathBuf>,
 }
 
 impl LazyVm {
@@ -48,7 +50,7 @@ impl LazyVm {
         settings: Settings,
     ) -> LazyVm {
         let (vm, jdk, files, lowering, earlier) = (None, None, None, Vec::new(), EarlierTasty::default());
-        LazyVm { vm, macro_cp, library, cp, sources, settings, jdk, files, lowering, earlier }
+        LazyVm { vm, macro_cp, library, cp, sources, settings, jdk, files, lowering, earlier, outlines: None }
     }
 
     /// Runs `expand` with the macro runner, starting the VM first if needed, the lowering reading
@@ -124,6 +126,7 @@ impl LazyVm {
             self.cp.insert(0, dir.to_owned());
         }
         self.earlier.add(dir, self.vm.as_mut())?;
+        let declared = self.declared();
         let Some(vm) = self.vm.as_mut() else { return Ok(()) };
         vm.world.supersede(&self.earlier.0);
         match later {
@@ -131,10 +134,23 @@ impl LazyVm {
             false => vm.world.add_classpath(dir).map_err(|e| format!("{}: {e}", dir.display()))?,
         }
         let library = tasty_library(&self.library)?;
-        let declared = Declared { jdk: self.jdk.clone(), quirks: self.settings.quirks };
         vm.world.set_missing(Box::new(TastyNir::new(&library, &self.cp, declared.clone())));
         self.files = Some(TastyFiles::new(&library, &self.cp, declared));
         Ok(())
+    }
+
+    /// Makes the TASTy files of directory `dir`, the outlines of the files the last run suspended,
+    /// declare their classes to the lowering, which supplies no NIR of them, so that a macro
+    /// running code of those classes fails as on dotty's JVM with a `NoClassDefFoundError`; none
+    /// for no directory. Takes effect with the next `add_earlier`.
+    pub fn set_outlines(&mut self, dir: Option<&Path>) {
+        self.outlines = dir.map(Path::to_owned);
+    }
+
+    /// What declares the classes macro bodies may name that the library lacks.
+    fn declared(&self) -> Declared {
+        let outlines = self.outlines.iter().cloned().collect();
+        Declared { jdk: self.jdk.clone(), quirks: self.settings.quirks, outlines }
     }
 
     /// The VM over the `--macro-cp` entries, then the `--cp` entries for their resources, its
@@ -147,7 +163,7 @@ impl LazyVm {
         let mut vm = Vm::new(classpath).map_err(|e| format!("the macro VM: {e}"))?;
         vm.world.supersede(&self.earlier.0);
         let library = tasty_library(&self.library)?;
-        let declared = Declared { jdk: self.jdk.clone(), quirks: self.settings.quirks };
+        let declared = self.declared();
         vm.world.set_missing(Box::new(TastyNir::new(&library, &self.cp, declared.clone())));
         Ok((vm, TastyFiles::new(&library, &self.cp, declared)))
     }

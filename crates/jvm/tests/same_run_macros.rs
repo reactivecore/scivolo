@@ -223,6 +223,86 @@ import scala.quoted.*
     }
 }
 
+/// A macro whose implementation makes an object of a class that the run compiles later: the
+/// lowering of the implementation reads the classes of the suspended files from their outlines,
+/// the macro VM misses their code, and the calling files suspend until it is compiled, as with
+/// dotty (#1140).
+#[test]
+fn macros_that_need_a_class_of_the_run_suspend_their_callers() {
+    let dir = root().join("tmp/jvm-test/samerunmacro-missing-class");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a test directory");
+    let big = "import scala.util.FromDigits
+import scala.quoted.*
+case class Big(s: String)
+object Big:
+  given FromDigits[Big]:
+    override inline def fromDigits(digits: String): Big = ${ BigImpl('digits) }
+";
+    let implementation = "import scala.quoted.*
+object BigImpl:
+  def apply(digits: Expr[String])(using Quotes): Expr[Big] =
+    digits.value match
+      case Some(s) =>
+        val Big(t) = Big(s + \"!\")
+        '{ Big(${ Expr(t) }) }
+      case None => '{ Big($digits) }
+";
+    let code = "import scala.language.experimental.genericNumberLiterals
+object Use:
+  def main(args: Array[String]): Unit =
+    val x: Big = 1234
+    println(x)
+";
+    let mut files = Vec::new();
+    for (name, text) in [("Big.scala", big), ("BigImpl.scala", implementation), ("Use.scala", code)] {
+        std::fs::write(dir.join(name), text).expect("a source");
+        files.push(dir.join(name).to_str().expect("a path").to_owned());
+    }
+    let files: Vec<&str> = files.iter().map(String::as_str).collect();
+    let run = compile(&dir.join("out"), &files);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let left = earlier_dirs(&dir.join("out"));
+    assert!(left.is_empty(), "the earlier runs' files left behind: {left:?}");
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "Big(1234!)\n");
+    }
+}
+
+/// A macro of the run called in the code of `typeCheckErrors`, directly and through an inline
+/// method, suspends the calling file, which lists the macro's error as dotty does (#1253).
+#[test]
+fn macros_of_the_run_in_type_check_errors_suspend_their_files() {
+    let dir = root().join("tmp/jvm-test/samerunmacro-typecheckerrors");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a test directory");
+    let mac = "import scala.quoted.*
+object M {
+  inline def fail(inline x: Any): Int = ${ failImpl('x) }
+  def failImpl(x: Expr[Any])(using Quotes): Expr[Int] = quotes.reflect.report.errorAndAbort(\"no such thing\")
+}
+";
+    let code = "import scala.compiletime.testing.typeCheckErrors
+object Use {
+  inline def errs(inline s: String) = typeCheckErrors(s).map(e => (e.message, e.lineContent, e.column))
+  def main(args: Array[String]): Unit = {
+    println(typeCheckErrors(\"M.fail(1)\").map(e => (e.message, e.lineContent, e.column)))
+    println(errs(\"M.fail(1)\"))
+  }
+}
+";
+    let (mac_file, use_file) = (dir.join("M.scala"), dir.join("Use.scala"));
+    std::fs::write(&mac_file, mac).expect("M.scala");
+    std::fs::write(&use_file, code).expect("Use.scala");
+    let files = [mac_file.to_str().expect("a path"), use_file.to_str().expect("a path")];
+    let run = compile(&dir.join("out"), &files);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if let Some(out) = run_use(&dir) {
+        let direct = "List((no such thing,M.fail(1),6))\n";
+        assert_eq!(out, format!("{direct}List((no such thing,    println(errs(\"M.fail(1)\")),16))\n"));
+    }
+}
+
 /// A macro applying `def foo(x: Int)` to a `String` through `quotes.reflect` is an E007 at its
 /// call, as dotty's retyping of the expansion reports it (`tests/neg/hidden-type-errors`).
 #[test]

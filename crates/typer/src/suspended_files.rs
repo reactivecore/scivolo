@@ -30,7 +30,8 @@ impl<S> Units<S> {
 
     /// Takes the refusals out of `refused` if `keeps_suspended` is set and each of them suspends
     /// a file, there are no type errors and some file of `files` is left; with the package clause
-    /// of the files left of unit `typed`. Else `typed` and none.
+    /// of the files left of unit `typed`. Else `typed` and none. The files left out while they
+    /// were typed are pickled into the outlines.
     pub fn without_suspended(
         &mut self,
         typer: &mut Typer,
@@ -42,12 +43,16 @@ impl<S> Units<S> {
             return (typed, Vec::new());
         }
         let Some(kept) = self.kept_files(typer, files) else { return (typed, Vec::new()) };
+        let outlined: FxHashSet<SymbolId> = self.outlines.iter().map(|p| p.class).collect();
+        let unpickled = |&f: &TNodeId| !kept.contains(&f) && classes_in(typer, &[f]).is_disjoint(&outlined);
+        let typed_out: Vec<TNodeId> = files.iter().copied().filter(unpickled).collect();
+        self.pickle_outlines(typer, &typed_out);
         (root_package(typer, &kept), std::mem::take(&mut self.refused))
     }
 
     /// Forgets what pickling and the extraction of the dependencies and SemanticDB occurrences
-    /// learnt of files `left_out`, suspended after it: their classes' TASTy in `out.0`, their API
-    /// hashes in `out.1`, what they depend on and their occurrences.
+    /// learnt of files `left_out`, suspended after it: their classes' TASTy in `out.0`, kept as
+    /// outlines, their API hashes in `out.1`, what they depend on and their occurrences.
     pub fn forget_left_out(
         &mut self,
         typer: &Typer,
@@ -59,7 +64,9 @@ impl<S> Units<S> {
             return;
         }
         let classes = classes_in(typer, left_out);
-        pickles.retain(|p| !classes.contains(&p.class));
+        let (left, kept) = std::mem::take(pickles).into_iter().partition(|p| classes.contains(&p.class));
+        *pickles = kept;
+        self.outlines.extend::<Vec<Pickled>>(left);
         crate::sbt::forget_apis(typer.u, apis, &classes);
         if let Some(deps) = deps {
             deps.forget(&classes);

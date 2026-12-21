@@ -11,6 +11,10 @@ const EARLIER_DIR: &str = "earlier";
 /// Ends the name of the file beside a directory of earlier runs that its compile locks.
 const LOCK: &str = ".lock";
 
+/// Ends the name of the directory beside a directory of earlier runs that holds the outlines of
+/// the files the last run suspended.
+const OUTLINES: &str = "-outlines";
+
 /// The directory beside an output that holds the files of this process's earlier runs, apart
 /// from those of other compiles into the output, and the lock file this process holds while the
 /// directory exists; both are removed when dropped.
@@ -51,12 +55,38 @@ impl EarlierRuns {
         let _ = std::fs::remove_dir_all(&self.dir);
         files::write(&self.dir, entries, threads)
     }
+
+    /// Replaces the files of the directory of outlines beside the directory by TASTy files
+    /// `outlines`, each its path and bytes, written on `threads` threads, after `write`; that
+    /// directory, none for no outlines.
+    pub fn write_outlines(
+        &self,
+        outlines: &[(String, Vec<u8>)],
+        threads: usize,
+    ) -> Result<Option<PathBuf>, String> {
+        let dir = outlines_of(&self.dir);
+        let _ = std::fs::remove_dir_all(&dir);
+        if outlines.is_empty() {
+            return Ok(None);
+        }
+        let entries: Vec<(String, &[u8])> = outlines.iter().map(|(p, b)| (p.clone(), &b[..])).collect();
+        files::write(&dir, &entries, threads)?;
+        Ok(Some(dir))
+    }
+}
+
+/// The directory of outlines beside directory of earlier runs `dir`.
+fn outlines_of(dir: &Path) -> PathBuf {
+    let mut name = dir.as_os_str().to_owned();
+    name.push(OUTLINES);
+    name.into()
 }
 
 impl Drop for EarlierRuns {
     fn drop(&mut self) {
         if self.written {
             let _ = std::fs::remove_dir_all(&self.dir);
+            let _ = std::fs::remove_dir_all(outlines_of(&self.dir));
         }
         if let Some(_held) = self.lock.take() {
             let _ = std::fs::remove_file(&self.lock_path);
@@ -79,6 +109,7 @@ fn remove_abandoned(dir: &Path) {
         let Ok(file) = File::open(&path) else { continue };
         if file.try_lock().is_ok() {
             let _ = std::fs::remove_dir_all(path.with_extension(""));
+            let _ = std::fs::remove_dir_all(outlines_of(&path.with_extension("")));
             let _ = std::fs::remove_file(&path);
         }
     }

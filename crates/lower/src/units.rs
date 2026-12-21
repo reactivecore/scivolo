@@ -161,7 +161,8 @@ pub fn compile_attributed<R>(
     let unpickled = unpickled.map(|(at, what)| format!("{what}{}", at_point(&located, at))).collect();
     let dependencies = std::mem::take(&mut typed.dependencies);
     let (classes, semanticdb) = (std::mem::take(&mut typed.pickles), std::mem::take(&mut typed.semanticdb));
-    let pickles = Pickles { classes, refused: unpickled, dependencies, semanticdb };
+    let outlines = std::mem::take(&mut typed.outlines);
+    let pickles = Pickles { classes, refused: unpickled, dependencies, semanticdb, outlines };
     let unit = (typed.root, crate::Waiting::of(&mut typed, &mut typer));
     drop(typer);
     typed.tpd.shrink();

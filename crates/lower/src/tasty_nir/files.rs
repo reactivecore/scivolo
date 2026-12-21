@@ -30,14 +30,17 @@ pub struct Declared {
     pub jdk: Option<SharedJdk>,
     /// The quirks switched on: `enumeratum` declares the members of dotty's compiler it answers.
     pub quirks: vm::Quirks,
+    /// The directories of TASTy files that declare the classes of the run's suspended files,
+    /// which have no NIR yet.
+    pub outlines: Vec<PathBuf>,
 }
 
 impl TastyFiles {
     /// Creates the lowering of the files of `sources`, read in universes over `library` (Scala
-    /// Native's view of the libraries) and `sources`, with what `declared` declares; a JDK that
-    /// is not readable declares nothing.
+    /// Native's view of the libraries), `sources` and the outlines of `declared`, with what
+    /// `declared` declares; a JDK that is not readable declares nothing.
     pub fn new(library: &[PathBuf], sources: &[PathBuf], mut declared: Declared) -> TastyFiles {
-        let jars = [library, sources].concat();
+        let jars = [library, sources, &declared.outlines].concat();
         declared.jdk = declared.jdk.filter(|jdk| locked(jdk).is_readable());
         TastyFiles { jars, library_jars: library.len(), java_jars: None, declared }
     }

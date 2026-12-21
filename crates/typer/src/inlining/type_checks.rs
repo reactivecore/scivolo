@@ -4,7 +4,7 @@
 
 use super::{CheckedErrors, Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
-use crate::typer::Refusal;
+use crate::typer::{Refusal, RefusalKind};
 use syntax::ast::Span;
 use syntax::ast::constant::Constant as C;
 use syntax::diag::{Diagnostic, Level};
@@ -87,8 +87,10 @@ impl Inlining<'_> {
                 inlining.checked = true;
                 let in_expansion = self.depth > 0 || !self.typer_calls.is_empty();
                 inlining.enclosing_call = self.enclosing_call.or(in_expansion.then_some(self.outermost_span));
-                let unreported =
-                    |u: Unsupported| Unsupported { refusal: Refusal { error: None, ..u.refusal }, ..u };
+                let unreported = |u: Unsupported| match u.refusal.kind {
+                    RefusalKind::Suspended if u.at.is_in_other_source() => Unsupported { at, ..u },
+                    _ => Unsupported { refusal: Refusal { error: None, ..u.refusal }, ..u },
+                };
                 inlining.transform(typed, owner).map_err(unreported)?;
                 self.error_sources = std::mem::take(&mut inlining.error_sources);
                 self.host.errors_since(mark)

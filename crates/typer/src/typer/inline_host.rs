@@ -374,9 +374,12 @@ impl Typer<'_> {
         self.syms.def_trees.contains_key(&s)
     }
 
-    /// Records that the macro call at `at` suspends its file, and returns that refusal.
+    /// Records that the macro call at `at` suspends its file, and returns that refusal; one in
+    /// the code of `typeChecks` is recorded where the inlining places it, at the call in the file.
     fn suspended_at(&mut self, at: Span) -> MacroError {
-        self.unsupported_at(at, crate::inlining::SUSPENDED);
+        if !at.is_in_other_source() {
+            self.unsupported_at(at, crate::inlining::SUSPENDED);
+        }
         MacroError::Unsupported(crate::inlining::SUSPENDED.into())
     }
 
