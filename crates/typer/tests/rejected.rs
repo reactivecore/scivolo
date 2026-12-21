@@ -6656,3 +6656,89 @@ fn a_mismatch_of_an_inline_value() {
         &[],
     );
 }
+
+/// A `@static` field after another field is refused also when a use of the object comes first.
+#[test]
+fn static_fields_after_others_used_before_their_object() {
+    let (user, owner) = (
+        "class User { def n = T.x }\n",
+        "class T\nobject T {\n  val y = 1\n  @annotation.static val x = 10\n}\n",
+    );
+    let refusal = "unsupported @static member CheckStatic rejects";
+    check(&[(&format!("{user}{owner}"), refusal), (&format!("{owner}{user}"), refusal)], &[]);
+}
+
+/// Applications of type members to a lambda's parameter, avoided for the variable the lambda's
+/// result bounds, do not become applications to its type where that is unsound.
+#[test]
+fn avoided_applications_keep_their_approximations() {
+    check(
+        &[
+            (
+                "class Inv[A](var a: A)\ntype InvOf[X] = Inv[X]\n\
+                 def inv(xs: List[String]) = xs.map(x => new Inv[x.type](x): InvOf[x.type])\n\
+                 def use = { val i: Inv[String] = inv(List(\"q\")).head; i.a = \"z\" }\n",
+                PLAIN_MISMATCH,
+            ),
+            (
+                "trait Ops[F[_]]:\n  def lift[A](a: A): F[A]\n  \
+                 def m(xs: List[String]): List[F[String]] = xs.map(x => lift[x.type](x))\n",
+                PLAIN_MISMATCH,
+            ),
+            (
+                "type M[X] = X match\n  case Int => String\n  case _ => Boolean\ndef f[X](x: X): M[X] = ???\n\
+                 def g[T](xs: List[T]) = xs.map(x => f[x.type](x))\ndef h[T](xs: List[T]): List[M[T]] = g(xs)\n",
+                "Required: List[M[T]]",
+            ),
+        ],
+        &[
+            "trait Ops[F[+_]]:\n  def lift[A](a: A): F[A]\n  def m(xs: List[String]) = xs.map(x => lift[x.type](x))\n  \
+           def n(xs: List[String]): List[F[String]] = m(xs)\n",
+        ],
+    );
+}
+
+/// An any-kinded argument is accepted where the alias takes one, and the type that results is
+/// refused for a value if it is any-kinded too.
+#[test]
+fn any_kinded_arguments_of_aliases() {
+    let defs = "object O {\n  type A[X <: AnyKind] = X\n  type C[M, X <: AnyKind] = M\n  \
+                opaque type D[X <: AnyKind] = Int\n  opaque type E[X <: AnyKind] = X\n  type F[M, X] = M\n}\n";
+    let rejected = [
+        ("def f(x: O.A[AnyKind]) = 1\n", "Missing type parameter for O.A[AnyKind]"),
+        ("def f(x: O.E[AnyKind]) = 1\n", "Missing type parameter for O.E[AnyKind]"),
+        ("def f[X <: AnyKind](x: O.A[X]) = 1\n", "Missing type parameter for"),
+        ("def f[X <: AnyKind](x: O.E[X]) = 1\n", "Missing type parameter for"),
+        ("def f(x: O.F[Int, AnyKind]) = 1\n", "unsupported AnyKind argument"),
+    ];
+    for (code, error) in rejected {
+        check(&[(&format!("{defs}{code}"), error)], &[]);
+    }
+    check(
+        &[],
+        &[
+            &format!("{defs}def f(x: O.C[Int, AnyKind]): Int = x\n"),
+            &format!("{defs}def f[X <: AnyKind](x: O.D[AnyKind], y: O.D[X], z: O.C[Int, List]) = 1\n"),
+        ],
+    );
+}
+
+/// A type member bounded by `AnyKind` is the type of a value where its prefix narrows it.
+#[test]
+fn any_kinded_members_narrowed_by_their_prefix() {
+    let defs = "trait T { type X <: AnyKind; type Y = X }\ntrait Up[A <: AnyKind] { type X <: A }\n";
+    let accepted = [
+        "def f(t: T { type X <: Int }, x: t.X): Int = x\n",
+        "def f(t: T { type X <: Int }, x: t.Y): Int = x\n",
+        "def f(t: Up[Int], x: t.X): Int = x\n",
+        "trait U { type X }\ndef f(t: T & U, x: t.X): Int = 1\n",
+        "trait D { this: T { type X <: String } => def h(x: X): Int = x.length }\n",
+    ];
+    let rejected = ["def f(t: T, x: t.X) = 1\n", "def f(t: T { type X <: AnyKind }, x: t.X) = 1\n"];
+    for code in accepted {
+        check(&[], &[&format!("{defs}{code}")]);
+    }
+    for code in rejected {
+        check(&[(&format!("{defs}{code}"), "Missing type parameter for t.X")], &[]);
+    }
+}

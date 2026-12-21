@@ -170,15 +170,16 @@ fn underlying_class_ref(t: &mut Typer<'_>, tpe: TypeId, depth: u32) -> Option<Ty
         Type::Sym(_, s) if t.u.symbol(s).kind == Kind::Class => Some(tpe),
         Type::Sym(_, s) if t.u.symbol(s).kind == Kind::Type => {
             t.complete(s);
-            let info = t.u.info(s);
-            match *t.u.ty(info) {
-                Type::Alias(a) => underlying_class_ref(t, a, depth),
-                Type::Lambda { .. } => underlying_class_ref(t, info, depth),
-                _ => None,
-            }
+            let alias = t.u.alias_of(s)?;
+            underlying_class_ref(t, alias, depth)
         }
         Type::Lambda { result, .. } => underlying_class_ref(t, result, depth),
         Type::Applied(tycon, _) => underlying_class_ref(t, tycon, depth),
+        Type::TypeRef(prefix, _) => {
+            let s = t.u.resolve_ref(tpe)?;
+            let resolved = t.u.intern_type(Type::Sym(Some(prefix), s));
+            underlying_class_ref(t, resolved, depth)
+        }
         _ => None,
     }
 }

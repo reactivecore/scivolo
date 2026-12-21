@@ -6,7 +6,7 @@
 use super::walk::children;
 use crate::symbols::{has, is_static};
 use crate::{Lower, Result, unsupported};
-use tasty::tags::{FIELDaccessor, LAZY, MUTABLE};
+use tasty::tags::{FIELDaccessor, LAZY, MUTABLE, STATIC};
 use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -103,7 +103,7 @@ pub fn within(l: &Lower, s: SymbolId, c: SymbolId) -> bool {
 }
 
 /// The local values of the enclosing methods class definition `td` of `class` refers to; fails
-/// where it needs an instance of the enclosing class `outer`.
+/// where it needs an instance of the enclosing class `outer`, which its static members do not.
 pub fn free_values(l: &mut Lower, td: TNodeId, class: SymbolId, outer: SymbolId) -> Result<Free> {
     let mut created = Vec::new();
     for t in super::walk::subtrees(l.tpd, td) {
@@ -136,7 +136,8 @@ pub fn free_values(l: &mut Lower, td: TNodeId, class: SymbolId, outer: SymbolId)
             }
             Tree::Ident { .. } => {
                 let owner = l.u.symbol(s).owner;
-                if owner == Some(outer) && !static_outer && !l.u.symbol(s).kind.is_type() {
+                let instance = !l.u.symbol(s).kind.is_type() && !has(l.u, s, STATIC);
+                if owner == Some(outer) && !static_outer && instance {
                     return unsupported(span, "local classes using the enclosing instance");
                 }
                 let local = owner.is_some_and(|o| is_term(l, o) && !within(l, o, class));

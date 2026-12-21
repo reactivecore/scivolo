@@ -66,6 +66,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 102 | dotty | not reported | no |
 | 103 | dotty | not reported | no |
 | 107 | dotty | not reported | no |
+| 113 | Scala Native | not reported | yes (#1217) |
 | 119, 120 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
@@ -3056,6 +3057,30 @@ the release binaries, run from the repository root:
      - **Observed**: `[E007] Found: (O.Board.light : O.Board) Required: Long`.
      - **Checked**: 2026-12-20, reproduces.
      - **scivolo**: no — prints `1` (case 3).
+113. **A `@static` field read before its object is initialized is 0** (Scala Native 0.5.13): all static
+     initializers run before `main`, one after the other, not at the first use; one that throws
+     ends a program that does not use its object.
+     - **Reproduce**: `scala-cli run --native --native-version 0.5.13 -S 3.9.0 --server=false bug.scala`.
+
+       ```scala
+       // bug.scala
+       import scala.annotation.static
+
+       class A
+       object A:
+         @static val x: Int = Z.y + 1
+
+       class Z
+       object Z:
+         @static val y: Int = 41
+
+       @main def test(): Unit = println(A.x)
+       ```
+
+     - **Expected**: `42`, as without `--native`.
+     - **Observed**: `1`.
+     - **Checked**: 2026-12-20, reproduces.
+     - **scivolo**: yes — the VM and executables print `1` (#1217), `scivolo-jvm` prints `42`.
 119. **An inline accessor of a method whose type parameter is bounded by a type parameter of the
      receiver's class is refused**: `MakeInlineablePassing.abstractQualType` makes one `PolyType`
      of the inline method's types and the method's type parameters, and the typed forwarding call

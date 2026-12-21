@@ -91,7 +91,7 @@ impl Typer<'_> {
                     continue;
                 }
             }
-            if syms.is_empty() && self.needs_joint_member(qual_tpe, &text) {
+            if syms.is_empty() && self.needs_joint_member(qual_tpe, &text, name.is_type) {
                 return self.unsupported(id, "intersection member of an intersected type");
             }
             let late = forced.is_none() && !converted && !name.is_type && self.late_views.is_call(id);

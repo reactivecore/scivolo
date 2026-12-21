@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The programs of `tests/jvm` that also run through the VM, those Scala Native fails to compile,
 /// link or run as we do among them, each its name and main class.
-const JVM_PROGRAMS: [(&str, &str); 36] = [
+const JVM_PROGRAMS: [(&str, &str); 37] = [
     ("traitlazycaptures", "traitlazycaptures"),
     ("traitsupercaptures", "traitsupercaptures"),
     ("boxedoperands", "boxedoperands"),
@@ -19,6 +19,7 @@ const JVM_PROGRAMS: [(&str, &str); 36] = [
     ("inlinearggivens", "Inlinearggivens"),
     ("staticassign", "Staticassign"),
     ("staticforwarders", "Staticforwarders"),
+    ("staticlocalclasses", "Test"),
     ("inlinemirrors", "Inlinemirrors"),
     ("contextxxl", "Contextxxl"),
     ("boxedcasts", "Boxedcasts"),

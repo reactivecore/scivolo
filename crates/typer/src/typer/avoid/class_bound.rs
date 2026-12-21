@@ -30,8 +30,8 @@ impl Avoid<'_> {
         for d in refinable {
             let name = t.u.symbol(d).name.clone();
             if t.u.is_type_symbol(d)
-                && t.type_members(parent, &name).is_empty()
-                && t.needs_joint_member(parent, &name)
+                && !t.type_members(parent, &name).into_iter().any(|m| t.u.is_type_symbol(m))
+                && t.needs_joint_member(parent, &name, true)
             {
                 return None;
             }

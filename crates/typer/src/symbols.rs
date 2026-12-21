@@ -76,6 +76,8 @@ pub struct Syms {
     pub main_annotations: FxHashMap<SymbolId, Span>,
     /// The annotations of the unit's symbols still to be typed, each with its context.
     pub annotation_trees: Vec<(SymbolId, NodeId, Ctx)>,
+    /// The unit's `@static` members to check, each with its annotation.
+    pub static_members: Vec<(SymbolId, NodeId)>,
     /// The typed annotations of the unit's symbols, in order (dotty's `Symbol.annotations`).
     pub annotations: FxHashMap<SymbolId, Vec<TNodeId>>,
     /// The export forwarders of Java members with their targets, which take the annotations of a
@@ -204,6 +206,7 @@ impl Syms {
         self.def_trees.clear();
         self.closure_syms.clear();
         self.annotation_trees.clear();
+        self.static_members.clear();
         self.annotations.clear();
     }
 

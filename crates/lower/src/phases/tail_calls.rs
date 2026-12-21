@@ -4,6 +4,7 @@
 //! assignment of its arguments to variables for the receiver and the parameters, and a jump.
 
 use super::lazy_trees::{assign, local, return_, val_def};
+use super::select_static::is_static_owner_ref;
 use super::walk::children;
 use crate::Lower;
 use crate::symbols::has;
@@ -63,6 +64,9 @@ impl TailCalls {
                 }
             }
             Tree::Apply { .. } => self.apply(l, t, tail),
+            Tree::TypeApply { fun, .. } if matches!(l.tpd.tree(fun), Tree::Apply { .. }) => {
+                self.apply(l, t, tail)
+            }
             Tree::Select { .. } if tail && l.tpd.sym(t) == Some(self.method) => self.apply(l, t, tail),
             Tree::Select { qualifier, .. } => self.walk(l, qualifier, false),
             Tree::Block { stats, expr } => {
@@ -126,15 +130,19 @@ impl TailCalls {
         }
     }
 
-    /// Rewrites call `t` if it calls the method in tail position (dotty's `rewriteApply`).
+    /// Rewrites call `t` if it calls the method in tail position (dotty's `rewriteApply`); a call
+    /// of a `@static` method on its object has no receiver, one on another expression stays.
     fn apply(&mut self, l: &mut Lower, t: TNodeId, tail: bool) {
         let (mut fun, mut argss) = (t, Vec::new());
-        while let Tree::Apply { fun: f, args } = *l.tpd.tree(fun) {
-            argss.push(l.tpd.items(args).to_vec());
-            fun = f;
-        }
-        while let Tree::TypeApply { fun: f, .. } = *l.tpd.tree(fun) {
-            fun = f;
+        loop {
+            fun = match *l.tpd.tree(fun) {
+                Tree::Apply { fun: f, args } => {
+                    argss.push(l.tpd.items(args).to_vec());
+                    f
+                }
+                Tree::TypeApply { fun: f, .. } => f,
+                _ => break,
+            };
         }
         let args: Vec<TNodeId> = argss.into_iter().rev().flatten().collect();
         for &a in &args {
@@ -146,6 +154,9 @@ impl TailCalls {
         };
         let recursive = l.tpd.sym(fun) == Some(self.method)
             && (prefix.is_some() || matches!(l.tpd.tree(fun), Tree::Ident { .. }));
+        let moved = l.is_moved_static(self.method);
+        let prefix = prefix.filter(|&q| !(recursive && moved && is_static_owner_ref(l, q)));
+        let recursive = recursive && !(moved && prefix.is_some());
         if self.mandatory && (recursive && !tail || !recursive && targets_supertype(l, self, fun, prefix)) {
             self.found = true;
             let reason = if recursive { NOT_IN_TAIL_POSITION } else { TARGETS_SUPERTYPE };

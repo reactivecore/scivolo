@@ -7,7 +7,7 @@ use crate::types::{Type, TypeId};
 
 impl Universe {
     /// The result types `a` and `b` of members `sa` and `sb`, `sb`'s type parameters, symbols or
-    /// those of its leading polymorphic clause, replaced by `sa`'s.
+    /// those of its leading polymorphic clause, replaced by `sa`'s in the form `a` refers to them.
     pub fn aligned_results(
         &mut self,
         (sa, a): (SymbolId, TypeId),
@@ -26,14 +26,17 @@ impl Universe {
         let (ta, tb) = (self.type_params(sa), self.type_params(sb));
         if ta.len() == tb.len() && ta != tb {
             let by_sym = |u: &Self, t| matches!(*u.ty(t), Type::Sym(None, s) if ta.contains(&s));
-            let own = own.filter(|_| self.any_part(ra, &mut |u, t| by_sym(u, t)));
+            let in_symbols = own.is_none() || self.any_part(ra, &mut |u, t| by_sym(u, t));
             rb = self.map_type(rb, &mut |u, t| {
                 let i = match *u.ty(t) {
                     Type::Sym(None, s) => tb.iter().position(|&p| p == s)?,
-                    Type::Param(b, i) if Some(b) == own => i as usize,
+                    Type::Param(b, i) if in_symbols && Some(b) == own => i as usize,
                     _ => return None,
                 };
-                ta.get(i).map(|&p| u.intern_type(Type::Sym(None, p)))
+                match own.filter(|_| !in_symbols) {
+                    Some(binder) => Some(u.intern_type(Type::Param(binder, i as u32))),
+                    None => ta.get(i).map(|&p| u.intern_type(Type::Sym(None, p))),
+                }
             });
         }
         (ra, rb)

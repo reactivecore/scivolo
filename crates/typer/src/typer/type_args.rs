@@ -39,9 +39,9 @@ impl Typer<'_> {
     }
 
     /// What about type arguments `args` of type constructor `tycon` taking `arity` is outside
-    /// the subset: their number, an annotated `tycon`, `AnyKind` for a type other than a class, a
-    /// constructor where a parameter of another kind is, or a class constructor where the
-    /// parameter's kind is unknown.
+    /// the subset: their number, an annotated `tycon`, an any-kinded type where a parameter of a
+    /// type other than a class is not bounded by `AnyKind`, a constructor where a parameter of
+    /// another kind is, or a class constructor where the parameter's kind is unknown.
     pub fn type_args_problem(&mut self, tycon: TypeId, arity: usize, args: &[TypeId]) -> Option<Refusal> {
         if arity != args.len() {
             return Some("wrong number of type arguments".into());
@@ -51,14 +51,17 @@ impl Typer<'_> {
         }
         let class_tycon = self.u.sym_of(tycon).is_some_and(|s| self.u.symbol(s).kind == Kind::Class);
         for (i, &a) in args.iter().enumerate() {
+            let param = self.param_kind(tycon, i);
             if !class_tycon && self.u.class_symbol(a) == Some(self.u.defn().any_kind) {
-                return Some("AnyKind argument of a type alias or abstract type".into());
+                match param {
+                    ParamKind::AnyKind => continue,
+                    _ => return Some("AnyKind argument of a type alias or abstract type".into()),
+                }
             }
             let hi = self.u.bounds(a).map(|(_, hi)| hi);
             let n = self.type_arity(hi.unwrap_or(a));
             let wildcard = hi.is_some() && n == 0;
             let class = self.u.sym_of(a).is_some_and(|s| self.u.symbol(s).kind == Kind::Class);
-            let param = self.param_kind(tycon, i);
             let arity_known = matches!(param, ParamKind::Arity(_));
             match param {
                 _ if self.is_nothing_arg(a) => {}

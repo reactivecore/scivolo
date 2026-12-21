@@ -11,14 +11,14 @@ use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
 use names::{name_kinds, nme};
 use syntax::ast::Span;
-use tasty::tags::{LAZY, MUTABLE, PRIVATE, STATIC, SYNTHETIC};
+use tasty::tags::{LAZY, LOCAL, MUTABLE, PRIVATE, STATIC, SYNTHETIC};
 use tasty::{Flags, Kind, SymbolId};
 use typer::tpd::{TNodeId, Template, Tree};
 
 /// Makes the `@static` values among `stats` of object class `module` with template body `body`
-/// fields without initializers; the setters of the variables among them, with their bodies, and
-/// a `<clinit>` of companion class `class`, defined by `target`, storing their initial values, to
-/// move there.
+/// fields without initializers; the setters of the variables but `private[this]` ones, with their
+/// bodies, and a `<clinit>` of companion class `class`, defined by `target`, storing their initial
+/// values, to move there.
 pub fn transform(
     l: &mut Lower,
     (module, class, target): (SymbolId, SymbolId, TNodeId),
@@ -44,7 +44,8 @@ pub fn transform(
     }
     let source = l.u.source_module(module).expect("an object's value");
     let mut moved = Vec::new();
-    let vars: Vec<SymbolId> = inits.iter().map(|&(s, _)| s).filter(|&s| has(l.u, s, MUTABLE)).collect();
+    let with_setter = |&s: &SymbolId| has(l.u, s, MUTABLE) && !(has(l.u, s, PRIVATE) && has(l.u, s, LOCAL));
+    let vars: Vec<SymbolId> = inits.iter().map(|&(s, _)| s).filter(with_setter).collect();
     for var in vars {
         let name = name_kinds::setter(&l.u.symbol(var).name);
         let setter = l.u.decls_named(module, &name).into_iter().next();

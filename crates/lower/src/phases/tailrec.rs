@@ -36,7 +36,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) {
     let class = l.tpd.sym(td).expect("a class definition's symbol");
     let Some(Template { body, .. }) = l.tpd.class_template(td) else { return };
     for stat in l.tpd.items(body).to_vec() {
-        if let Some(m) = l.tpd.sym(stat).filter(|&m| is_effectively_final(l.u, class, m)) {
+        if let Some(m) = l.tpd.sym(stat).filter(|&m| is_final(l, class, m)) {
             rewrite(l, stat, class, m, Mode { dry: false, mandatory: false });
         }
     }
@@ -58,11 +58,11 @@ pub fn name_vars(l: &mut Lower, root: TNodeId, owner: SymbolId) {
         let Some(o) = l.u.symbol(m).owner else { continue };
         let local = is_term(l, o);
         let class = enclosing_class(l, o);
-        let mandatory = l.u.has_recorded_annotation(m, TAILREC);
+        let mandatory = is_mandatory(l, m);
         let abstract_ = matches!(l.tpd.tree(t), Tree::DefDef { rhs: None, .. });
         if mandatory && abstract_ {
             not_applicable(l, t, m, "is abstract");
-        } else if local || is_effectively_final(l.u, class, m) {
+        } else if local || is_final(l, class, m) {
             let vars = rewrite(l, t, class, m, Mode { dry: !local, mandatory });
             if local {
                 l.tail_vars.by_value.extend(vars);
@@ -71,6 +71,18 @@ pub fn name_vars(l: &mut Lower, root: TNodeId, owner: SymbolId) {
             not_applicable(l, t, m, "is neither private nor final so can be overridden");
         }
     }
+}
+
+/// Checks whether method `m` of `class` cannot be overridden, as one `MoveStatics` moved from its
+/// object, which `TailRec` sees first in dotty.
+fn is_final(l: &Lower, class: SymbolId, m: SymbolId) -> bool {
+    is_effectively_final(l.u, class, m) || l.is_moved_static(m)
+}
+
+/// Checks whether `m` is `@tailrec`: of a value class's method, its extension method is (dotty's
+/// `ExtensionMethods` moves the annotation).
+fn is_mandatory(l: &Lower, m: SymbolId) -> bool {
+    l.extension_of(m).is_none() && l.u.has_recorded_annotation(l.extended_method(m).unwrap_or(m), TAILREC)
 }
 
 /// How `rewrite` walks a method.

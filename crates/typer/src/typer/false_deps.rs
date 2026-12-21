@@ -34,6 +34,11 @@ impl Typer<'_> {
         for _ in 0..MAX_DEALIAS_ROUNDS {
             self.complete_type_members(current);
             let next = self.u.map_type(current, &mut |u, part| {
+                if let Type::TypeRef(pre, _) = *u.ty(part) {
+                    let i = clause_param(u, pre, (binder, &names), method)?;
+                    let seen = alias_seen_from_param(u, (pre, part), params[i].1)?;
+                    return (!has_wildcard(u, seen)).then_some(seen);
+                }
                 let Some((Some(pre), s)) = u.sym_ref(part) else { return None };
                 let member = matches!(u.symbol(s).kind, Kind::Type | Kind::TypeParam);
                 if !member || !mentions_clause_params(u, pre, clause, method) {

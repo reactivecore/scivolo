@@ -11,9 +11,9 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// The members of `site`, an intersection, from those of its sides `ma` and `mb` as selected
-    /// in `ctx`: of each pair of matching term members the one dotty keeps, the others
-    /// overloaded; none for two different type members or a matching pair dotty overloads
-    /// (`needs_joint_member`).
+    /// in `ctx`, all terms or all types: of each pair of matching term members the one dotty
+    /// keeps, the others overloaded; none for two different type members or a matching pair
+    /// dotty overloads (`needs_joint_member`).
     pub fn and_members(
         &mut self,
         site: TypeId,
@@ -28,7 +28,7 @@ impl Typer<'_> {
             if out.contains(&m) {
                 continue;
             }
-            if self.u.is_type_symbol(m) || out.iter().any(|&o| self.u.is_type_symbol(o)) {
+            if self.u.is_type_symbol(m) {
                 return match out[..] {
                     [o] => self.merged_type_member(site, (o, m), ctx).map_or_else(Vec::new, |s| vec![s]),
                     _ => Vec::new(),
@@ -88,11 +88,11 @@ impl Typer<'_> {
         self.u.erased_method_type(ia).0 == self.u.erased_method_type(ib).0
     }
 
-    /// Whether a reference to member `name` of `prefix` in `ctx` needs a joint member
+    /// Whether a reference to term member `name` of `prefix` in `ctx` needs a joint member
     /// (`needs_joint_member`), unless `ctx` looks up extension methods and none of the members of
     /// `prefix`, the self type for a class's `this`, is one.
     pub fn needs_joint_ref(&mut self, prefix: TypeId, name: &str, ctx: Ctx) -> bool {
-        if !self.needs_joint_member(prefix, name) {
+        if !self.needs_joint_member(prefix, name, false) {
             return false;
         }
         if !ctx.mode.is(Mode::EXTENSION_METHOD) {
@@ -106,10 +106,10 @@ impl Typer<'_> {
         members.into_iter().any(|s| self.u.symbol(s).is_extension())
     }
 
-    /// Whether both sides of intersection `t`, or of one nested in it, have members `name` that
-    /// differ, which `and_members` cannot merge into one; `t` a `this` stands for its given self
-    /// type.
-    pub fn needs_joint_member(&mut self, t: TypeId, name: &str) -> bool {
+    /// Whether both sides of intersection `t`, or of one nested in it, have members `name`, types
+    /// if `is_type`, else terms, that differ, which `and_members` cannot merge into one; `t` a
+    /// `this` stands for its given self type.
+    pub fn needs_joint_member(&mut self, t: TypeId, name: &str, is_type: bool) -> bool {
         let t = match *self.u.ty(t) {
             Type::This(c) => {
                 let Some(k) = self.u.class_symbol(c) else { return false };
@@ -125,13 +125,16 @@ impl Typer<'_> {
             }
         };
         let Type::And(a, b) = *self.u.ty(t) else { return false };
-        let (ma, mb) = (self.type_members(a, name), self.type_members(b, name));
+        let (mut ma, mut mb) = (self.type_members(a, name), self.type_members(b, name));
+        for side in [&mut ma, &mut mb] {
+            side.retain(|&s| self.u.is_type_symbol(s) == is_type);
+        }
         let same = ma == mb && ma.iter().all(|&s| self.u.member_info(a, s) == self.u.member_info(b, s));
         let one_type = |t: &Self, ms: &[SymbolId]| matches!(ms, [m] if t.u.symbol(*m).kind == Kind::Type);
         let merged = one_type(self, &ma) && one_type(self, &mb);
         !ma.is_empty() && !mb.is_empty() && !same && !merged
-            || ma.is_empty() && self.needs_joint_member(a, name)
-            || mb.is_empty() && self.needs_joint_member(b, name)
+            || ma.is_empty() && self.needs_joint_member(a, name, is_type)
+            || mb.is_empty() && self.needs_joint_member(b, name, is_type)
     }
 
     /// Positive to pick `a`, negative to pick `b` (dotty's `symScore`): the concrete one, the one
