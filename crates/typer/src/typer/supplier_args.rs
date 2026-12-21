@@ -78,16 +78,24 @@ impl Typer<'_> {
     }
 
     /// The abstract type of an object, not opaque and without a lower bound, that `t` refers to or
-    /// applies.
+    /// applies; also one the object inherits, as `O.Type` of `object O extends Newtype`.
     fn object_abstract_type(&mut self, t: TypeId) -> Option<SymbolId> {
         let tycon = self.u.applied(t).map_or(t, |(tycon, _)| tycon);
-        let s = match *self.u.ty(tycon) {
-            Type::Sym(_, s) => s,
-            Type::TypeRef(..) => self.u.resolve_ref(tycon)?,
+        let (prefix, s) = match *self.u.ty(tycon) {
+            Type::Sym(p, s) => (p, s),
+            Type::TypeRef(p, _) => (Some(p), self.u.resolve_ref(tycon)?),
             _ => return None,
         };
         let sym = self.u.symbol(s);
-        if sym.kind != Kind::Type || sym.is_opaque() || !sym.owner.is_some_and(|o| self.u.is_module_class(o))
+        if sym.kind != Kind::Type || sym.is_opaque() {
+            return None;
+        }
+        let of_object = |t: &mut Self, o: SymbolId| t.u.is_module_class(o) || t.u.is_module(o);
+        let owner = sym.owner;
+        if !owner.is_some_and(|o| of_object(self, o))
+            && !prefix
+                .and_then(|p| self.u.sym_of(p).or_else(|| self.u.resolve_ref(p)))
+                .is_some_and(|o| of_object(self, o))
         {
             return None;
         }

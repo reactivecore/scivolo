@@ -65,7 +65,8 @@ impl Typer<'_> {
     }
 
     /// Whether type reference `part` is to a class or type owned by a package or through objects
-    /// by one, or to another symbol.
+    /// by one, also as a member of such an object it inherits (`O.T` of `object O extends N`), or
+    /// to another symbol.
     pub fn statically_named(&mut self, part: TypeId) -> bool {
         self.named_in_message(part, false)
     }
@@ -91,7 +92,12 @@ impl Typer<'_> {
         };
         let projected = prefix.is_some_and(|p| !matches!(self.u.ty(p), Type::This(_) | Type::NoPrefix));
         let mut through_class = false;
-        let mut owner = self.u.symbol(sym).owner;
+        let object = prefix
+            .filter(|&p| !matches!(self.u.ty(p), Type::This(_) | Type::NoPrefix))
+            .and_then(|p| self.u.sym_of(p).or_else(|| self.u.resolve_ref(p)))
+            .filter(|&m| self.u.is_module(m))
+            .and_then(|m| self.u.module_class(m));
+        let mut owner = object.or(self.u.symbol(sym).owner);
         while let Some(o) = owner {
             let s = self.u.symbol(o);
             match s.kind {
