@@ -1,0 +1,29 @@
+Compiles with Scala 3.9.0, the version our compiler has; the project builds with 2.13 by default and
+with 3.3.9 for Scala 3. Without `-source:future`, which forbids `implicit` parameters in 3.9, and without
+`-language:adhocExtensions`, which ours refuses.
+
+diff --git a/build.sbt b/build.sbt
+index a404796..e2b8a46 100644
+--- a/build.sbt
++++ b/build.sbt
+@@ -29,5 +29,5 @@ lazy val specs2Version = "4.23.0"
+ lazy val scala212Version = "2.12.21"
+ lazy val scala213Version = "2.13.18"
+-lazy val scala3Version = "3.3.9"
++lazy val scala3Version = "3.9.0"
+ lazy val allScalaVersions = List(scala212Version, scala213Version, scala3Version)
+ lazy val doobieGitRemote =
+@@ -53,5 +53,5 @@ ThisBuild / tlCiReleaseBranches := Seq("main") // publish snapshots on `main`
+ ThisBuild / tlCiScalafmtCheck := true
+ //ThisBuild / scalaVersion := scala212Version
+-ThisBuild / scalaVersion := scala213Version
++ThisBuild / scalaVersion := scala3Version
+ // ThisBuild / scalaVersion := scala3Version
+ ThisBuild / developers += tlGitHubDev("tpolecat", "Rob Norris")
+@@ -161,5 +161,5 @@ lazy val compilerFlags = Seq(
+       case "3" =>
+         // Handle irrefutable patterns in for comprehensions
+-        Seq("-source:future", "-language:adhocExtensions", "-Xmax-inlines", "64")
++        Seq("-Xmax-inlines", "64")
+       case "2.13" =>
+         Seq(

@@ -1,0 +1,6 @@
+title = "doobie"
+repository = "https://github.com/typelevel/doobie"
+tag = "v1.0.0-RC14"
+commit = "aef2e98ed64fa88d12aed83572545488eab34373"
+# Refused: the tests of `core3` (#1202, #1203).
+modules = ["free3", "core3"]

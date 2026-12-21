@@ -1,0 +1,18 @@
+Compiles with Scala 3.9.0, the version our compiler has, whose oldest Java release is 17; the project
+builds with 2.13 by default and with 3.3.4 for Scala 3. `-source:3.3` accepts arguments of context
+bounds without `using`.
+
+diff --git a/build.sbt b/build.sbt
+--- a/build.sbt
++++ b/build.sbt
+@@ -18,6 +18,8 @@
+ val Scala213 = "2.13.16"
+-val Scala3 = "3.3.4"
++val Scala3 = "3.9.0"
+
+ ThisBuild / crossScalaVersions := Seq(Scala212, Scala213, Scala3)
+-ThisBuild / scalaVersion := Scala213
++ThisBuild / scalaVersion := Scala3
++ThisBuild / tlJdkRelease := Some(17)
++ThisBuild / scalacOptions += "-source:3.3"
+
