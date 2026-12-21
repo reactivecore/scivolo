@@ -31,6 +31,8 @@ abstract class ReflectImpl
   /** Whether these `Quotes` may fill holes not in `searchHoles`. */
   var searchHolesUnknown: Boolean = false
 
+  def ownerScope: Seq[Int] = (searchOwner - 1) +: (if (searchHoles == null) Seq.empty[Int] else searchHoles.toSeq)
+
   extension (expr: Expr[Any]) def asTerm: Term = ReflectOps.term(QuoteHost.exprId(expr)).asInstanceOf[Term]
 
   /** `TreeCode`, `TreeShortCode`, `TreeAnsiCode`, `TreeStructure`, `TypeReprCode`, `TypeReprShortCode`, `TypeReprAnsiCode`,

@@ -20,6 +20,7 @@ mod locals;
 mod paths;
 mod quote_patterns;
 mod quote_signatures;
+mod quoted_annotations;
 mod quotes;
 mod selections;
 mod signed_members;

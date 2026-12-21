@@ -85,11 +85,6 @@ impl Host {
         Ok(self.reflect().declared_methods(s, &name))
     }
 
-    /// The owner of the splice: the annotated definition's while annotating.
-    pub fn splice_owner(&mut self) -> SymbolId {
-        if self.annotating { self.owner } else { self.macro_owner() }
-    }
-
     pub fn root(&self) -> SymbolId {
         self.u.root()
     }

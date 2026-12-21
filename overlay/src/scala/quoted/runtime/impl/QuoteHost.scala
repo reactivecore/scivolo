@@ -185,6 +185,13 @@ final class Unsupported(what: String) extends RuntimeException(what) {
 /** An `Expr`, or a `Tree` if `tree`. */
 final class ExprImpl(val id: Int, val expansion: Int, val tree: Boolean) extends Expr[Any] {
   override def toString: String = if (tree) throw new Unsupported("Tree.toString") else super.toString
+  override def equals(that: Any): Boolean = that match {
+    case e: ExprImpl => (this eq e) || tree == e.tree && running && e.running && (id == e.id || identity == e.identity)
+    case _           => false
+  }
+  override def hashCode: Int = if (running) identity else System.identityHashCode(this)
+  private def running: Boolean = expansion == QuoteHost.expansion()
+  private def identity: Int = ReflectOps.one("treeIdentity", id)
 }
 
 /** A `Type`, or a `TypeRepr` if `repr`. */

@@ -18,6 +18,12 @@ impl Host {
         self.kind(t) as i32
     }
 
+    /// Gives the number of tree `t`, the same for each expression of the same tree (dotty's
+    /// trees, equal when they are the same object).
+    pub fn tree_identity(&self, t: TNodeId) -> i32 {
+        t.index() as i32
+    }
+
     pub fn show_tree(&mut self, t: TNodeId) -> Fallible<Printed> {
         self.show_code(t, TreePrinter::Code)
     }

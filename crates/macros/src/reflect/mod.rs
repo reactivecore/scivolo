@@ -40,6 +40,7 @@ mod positions;
 mod quote_positions;
 mod reports;
 mod signatures;
+mod splice_owners;
 mod static_ref;
 mod stubs;
 mod symbol_flags;

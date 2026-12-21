@@ -817,3 +817,55 @@ fn opaque_types_and_aliases_answer_as_dotty() {
         assert_eq!(out, expected);
     }
 }
+
+/// Macro reflection on a quote answers as dotty: `show` and `Symbol.annotations` of its
+/// definitions keep their annotations, `Symbol.spliceOwner` in a nested splice is the definition
+/// of the quote around it (else the outer `Quotes`' owner, or the symbol of `asQuotes`), and
+/// `asTerm` of the same `Expr` and the parts of the same tree are equal (#926).
+#[test]
+fn quotes_keep_annotations_owners_and_tree_identity() {
+    let lib = "package pt
+import scala.quoted.*
+class note(val s: String) extends scala.annotation.StaticAnnotation
+object M:
+  inline def shown: String = ${ shownImpl }
+  def shownImpl(using Quotes): Expr[String] = Expr('{ @note(\"a\") def f(n: Int): Int = n + 1; f(2) }.show)
+  inline def owner: String = ${ ownerImpl }
+  def ownerImpl(using Quotes): Expr[String] =
+    '{ val f = (n: Int) => ${ inner('n) }; val g = ${ named }; ${ named } + f(1) + g }
+  def inner(n: Expr[Int])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    '{ ${ Expr(Symbol.spliceOwner.name) } + $n }
+  def named(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val w = Symbol.newVal(Symbol.spliceOwner, \"w\", TypeRepr.of[Int], Flags.EmptyFlags, Symbol.noSymbol)
+    val q2 = w.asQuotes
+    Expr(Symbol.spliceOwner.name + \" \" + (q2.reflect.Symbol.spliceOwner == w) + \" \")
+  inline def same: String = ${ sameImpl }
+  def sameImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val q = '{ def f(n: Int): Int = n + 1; f(2) }
+    def body(t: Term) = t match
+      case Inlined(_, _, b) => b
+      case b => b
+    val parts = List(q.asTerm == q.asTerm, body(q.asTerm) == body(q.asTerm), q.asTerm.asExpr == q, q == q.asTerm)
+    Expr(parts.mkString(\" \"))
+  inline def anns: String = ${ annsImpl }
+  def annsImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    '{ @deprecated(\"d\", \"1\") val z = 3; z }.asTerm match
+      case Inlined(_, _, Block(List(d: ValDef), _)) => Expr(d.symbol.annotations.map(_.tpe.show).toString)
+      case Block(List(d: ValDef), _) => Expr(d.symbol.annotations.map(_.tpe.show).toString)
+      case t => Expr(\"?\")
+";
+    let call = "List(pt.M.shown, pt.M.owner, pt.M.same, pt.M.anns).mkString(\"\\n\")";
+    let dotty = "{\n  @pt.note(\"a\") def f(n: scala.Int): scala.Int = n.+(1)\n  f(2)\n}\n\
+                 macro true $anonfun1g true \ntrue true true false\nList(scala.deprecated)\n";
+    let files = [("M.scala", lib)];
+    if let Some(out) = printed("quote-reflection-tasty", &files, call) {
+        assert_eq!(out, dotty);
+    }
+    if let Some(out) = printed_in_one_run("quote-reflection-run", &files, call) {
+        assert_eq!(out, Ok(dotty.to_owned()));
+    }
+}

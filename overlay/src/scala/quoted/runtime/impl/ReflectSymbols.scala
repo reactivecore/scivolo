@@ -8,7 +8,7 @@ trait ReflectSymbolSupport { this: QuotesImpl =>
 trait ReflectSymbols extends reflectModule, ReflectDeclarations { self: reflect.type =>
 
   object Symbol extends SymbolModule {
-    def spliceOwner: Symbol = symbol(ReflectOps.one("spliceOwner"))
+    def spliceOwner: Symbol = symbol(ReflectOps.one("spliceOwner", ownerScope*))
     def noSymbol: Symbol = symbol(-1)
     def requiredPackage(path: String): Symbol = {
       ReflectOps.run("requiredPackage", new Array[Int](0), path)
@@ -188,6 +188,11 @@ trait ReflectSymbols extends reflectModule, ReflectDeclarations { self: reflect.
   }
 
   private def symbol(id: Int): Symbol = new SymbolImpl(id).asInstanceOf[Symbol]
+
+  /** The symbol whose `asQuotes` these `Quotes` are, `-1` for none, then the pairs of a quote and
+   *  its hole they fill, outermost first.
+   */
+  def ownerScope: Seq[Int]
 
   private def refused(what: String): Nothing = throw new Unsupported(what)
 
