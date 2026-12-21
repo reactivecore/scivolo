@@ -11,7 +11,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use tasty::defn::STATIC_ANNOT;
 use tasty::tags::STATIC;
 use tasty::{Kind, SymbolId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{Mark, TNodeId, Tree};
 
 pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
     let classes = class_defs(l.tpd, root);
@@ -98,6 +98,9 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
                     blocks.insert(t);
                 }
                 l.copy_node(t, r);
+                if path {
+                    l.tpd.mark(t, Mark::Backquoted);
+                }
             }
         } else if !moved.contains(&s)
             && l.u.symbol(s).tree.is_none()
