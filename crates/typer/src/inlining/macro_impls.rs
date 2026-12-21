@@ -83,7 +83,7 @@ impl Inlining<'_> {
             args.push(self.prepared_arg(arg)?);
         }
         args.extend((0..context).map(|_| MacroArg::Quotes));
-        let expansion = self.outermost_span;
+        let expansion = self.enclosing_call.unwrap_or(self.outermost_span);
         let while_typing = self.transparent_only;
         Ok(MacroCall {
             method,

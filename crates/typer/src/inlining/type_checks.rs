@@ -85,6 +85,8 @@ impl Inlining<'_> {
                 let mut inlining = Inlining::new(parts.0, parts.1, &mut *self.host, false);
                 (inlining.bodies, inlining.with_inits) = (bodies, with_inits);
                 inlining.checked = true;
+                let in_expansion = self.depth > 0 || !self.typer_calls.is_empty();
+                inlining.enclosing_call = self.enclosing_call.or(in_expansion.then_some(self.outermost_span));
                 let unreported =
                     |u: Unsupported| Unsupported { refusal: Refusal { error: None, ..u.refusal }, ..u };
                 inlining.transform(typed, owner).map_err(unreported)?;
