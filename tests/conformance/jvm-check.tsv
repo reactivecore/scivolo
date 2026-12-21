@@ -210,6 +210,7 @@ jvm/librarytopoverride	scalac failed		compiles against its lib
 jvm/liftedanonouter	same		
 jvm/liftedcaptures	same		
 jvm/liftedeta	same		
+jvm/liftedoverloads	differ	liftedoverloads$$anon$1.class liftedoverloads$.class liftedoverloads$B$1.class liftedoverloads$B$10.class liftedoverloads$B$11.class liftedoverloads$B$2.class liftedoverloads$B$3.class liftedoverloads$B$4.class liftedoverloads$B$5.class liftedoverloads$B$6.class liftedoverloads$B$7.class liftedoverloads$B$8.class liftedoverloads$B$9.class liftedoverloads$C$3.class liftedoverloads$K$1.class liftedoverloads$K$10.class liftedoverloads$K$2.class liftedoverloads$K$3.class liftedoverloads$K$4.class liftedoverloads$K$5.class liftedoverloads$K$6.class liftedoverloads$K$7.class liftedoverloads$K$8.class liftedoverloads$K$9.class liftedoverloads$L$1.class liftedoverloads$L$2.class	class files of local traits keep each non-private method using local values, deferred, with a body taking them (case 3, upstream bug 121)
 jvm/linkage	scalac failed		several programs
 jvm/listedanonymous	differ	listedanonymous$package$.class	dotty's message also shows the search that failed (#1203)
 jvm/listednames	same		
@@ -225,7 +226,7 @@ jvm/localmatchtypes	differ	Test$.class	#1032
 jvm/localobjectlambda	same		
 jvm/localobjectlambdas	same		
 jvm/localobjectmethods	same		
-jvm/localoverridesunforced	same		
+jvm/localoverridesunforced	differ	localoverridesunforced$.class localoverridesunforced$A$4.class localoverridesunforced$K$4.class	a forwarder for the capturing method (case 3, upstream bug 121)
 jvm/localsingletontests	same		
 jvm/longforcomprehensions	same		
 jvm/loops	same		
@@ -412,11 +413,11 @@ jvm/topunionpatterns	same
 jvm/traitarglambdas	same		
 jvm/traitjavafields	same		
 jvm/traitlazycaptures	differ	basic$$anon$1.class basic$.class basic$K$2.class basic$Q$2.class bridged$$anon$4.class bridged$K$20.class bridged$Q$20.class bridged$R$2.class byName$.class byName$K$7.class byName$Q$7.class more$.class more$K$10.class more$K$11.class more$K$12.class more$K$14$.class more$K$15.class more$K$16.class more$L$2.class more$L$3.class more$Out$$anon$3.class more$Out$Q$16.class more$Out.class more$Q$10.class more$Q$11.class more$Q$12.class more$Q$13.class more$Q$14.class more$Q$15.class more$R$1.class nested$.class nested$K$3.class nested$Q$3$$anon$2.class nested$Q$3$C.class nested$Q$3$R.class nested$Q$3.class objects$.class objects$K$5.class objects$Q$5$D$.class objects$Q$5$D.class objects$Q$5$E$.class objects$Q$5.class overridden$$anon$5.class overridden$.class overridden$K$22.class overridden$Q$22.class threads$.class threads$K$9.class threads$Q$9.class traitLazy$.class traitLazy$K$1.class traitLazy$Q$1.class traitLazy$X$1.class twice$.class twice$K$17.class twice$K$18.class twice$K$19.class twice$Q$17.class twice$Q$19$O$.class twice$Q$19.class two$.class two$K$4.class two$L$1.class two$M$1.class two$P$1.class two$Q$4.class two$S$1.class units$.class units$K$21.class units$Q$21.class unsafe$.class unsafe$K$6.class unsafe$Q$6.class vars$.class vars$K$8.class vars$Q$8.class	upstream bug 101 (case 3)
-jvm/traitoverridecaptures	differ	traitoverridecaptures$$anon$1.class traitoverridecaptures$$anon$2.class traitoverridecaptures$$anon$3.class traitoverridecaptures$.class traitoverridecaptures$A$1.class traitoverridecaptures$A$10.class traitoverridecaptures$A$11.class traitoverridecaptures$A$12.class traitoverridecaptures$A$13.class traitoverridecaptures$A$14.class traitoverridecaptures$A$15.class traitoverridecaptures$A$2.class traitoverridecaptures$A$3.class traitoverridecaptures$A$5.class traitoverridecaptures$A$6.class traitoverridecaptures$A$7.class traitoverridecaptures$A$8.class traitoverridecaptures$A$9.class traitoverridecaptures$B$1.class traitoverridecaptures$B$4.class traitoverridecaptures$B$7.class traitoverridecaptures$B$8.class traitoverridecaptures$B$9.class traitoverridecaptures$K$1.class traitoverridecaptures$K$10.class traitoverridecaptures$K$11.class traitoverridecaptures$K$12.class traitoverridecaptures$K$13.class traitoverridecaptures$K$14.class traitoverridecaptures$K$16.class traitoverridecaptures$K$17.class traitoverridecaptures$K$2.class traitoverridecaptures$K$3.class traitoverridecaptures$K$4.class traitoverridecaptures$K$5.class traitoverridecaptures$K$6.class traitoverridecaptures$K$8.class traitoverridecaptures$K$9.class traitoverridecaptures$L$1.class traitoverridecaptures$L$2.class traitoverridecaptures$L$3.class traitoverridecaptures$Q$1$$anon$4.class traitoverridecaptures$Q$1.class	upstream bugs 100, 121 (case 3)
-jvm/traitoverridesunforced	differ	traitoverridesunforced$.class traitoverridesunforced$A$1.class traitoverridesunforced$B$1.class traitoverridesunforced$B$2.class traitoverridesunforced$K$1.class traitoverridesunforced$K$3.class traitoverridesunforced$L$1.class traitoverridesunforced$L$2.class	upstream bug 100 (case 3)
+jvm/traitoverridecaptures	differ	traitoverridecaptures$$anon$1.class traitoverridecaptures$$anon$2.class traitoverridecaptures$$anon$3.class traitoverridecaptures$.class traitoverridecaptures$A$1.class traitoverridecaptures$A$10.class traitoverridecaptures$A$11.class traitoverridecaptures$A$12.class traitoverridecaptures$A$13.class traitoverridecaptures$A$14.class traitoverridecaptures$A$15.class traitoverridecaptures$A$2.class traitoverridecaptures$A$3.class traitoverridecaptures$A$4.class traitoverridecaptures$A$5.class traitoverridecaptures$A$6.class traitoverridecaptures$A$7.class traitoverridecaptures$A$8.class traitoverridecaptures$A$9.class traitoverridecaptures$B$1.class traitoverridecaptures$B$3.class traitoverridecaptures$B$4.class traitoverridecaptures$B$5.class traitoverridecaptures$B$7.class traitoverridecaptures$B$8.class traitoverridecaptures$B$9.class traitoverridecaptures$C$1.class traitoverridecaptures$K$1.class traitoverridecaptures$K$10.class traitoverridecaptures$K$11.class traitoverridecaptures$K$12.class traitoverridecaptures$K$13.class traitoverridecaptures$K$14.class traitoverridecaptures$K$16.class traitoverridecaptures$K$17.class traitoverridecaptures$K$2.class traitoverridecaptures$K$3.class traitoverridecaptures$K$4.class traitoverridecaptures$K$5.class traitoverridecaptures$K$6.class traitoverridecaptures$K$7.class traitoverridecaptures$K$8.class traitoverridecaptures$K$9.class traitoverridecaptures$L$1.class traitoverridecaptures$L$2.class traitoverridecaptures$L$3.class traitoverridecaptures$Q$1$$anon$4.class traitoverridecaptures$Q$1.class	upstream bugs 100, 121 (case 3)
+jvm/traitoverridesunforced	differ	traitoverridesunforced$.class traitoverridesunforced$A$1.class traitoverridesunforced$A$2.class traitoverridesunforced$B$1.class traitoverridesunforced$B$2.class traitoverridesunforced$C$1.class traitoverridesunforced$K$1.class traitoverridesunforced$K$3.class traitoverridesunforced$L$1.class traitoverridesunforced$L$2.class	upstream bugs 100, 121 (case 3)
 jvm/traitparams	scalac failed		compiles against its lib
 jvm/traits	same		
-jvm/traitsupercaptures	differ	traitsupercaptures$K$1.class traitsupercaptures$P$1.class	upstream bug 100 (case 3)
+jvm/traitsupercaptures	differ	traitsupercaptures$.class traitsupercaptures$K$1.class traitsupercaptures$P$1.class traitsupercaptures$Q$1.class	upstream bugs 100, 121 (case 3)
 jvm/traitvalues	same		
 jvm/transparentfunctions	differ	TransparentFunctions$.class	#1015
 jvm/transparentmacros	scalac failed		compiles against its lib
@@ -520,7 +521,7 @@ programs/TDanonnested	same
 programs/TDcontextbridge	same		
 programs/TDextshared	same		
 programs/TDsupercapture	same		
-programs/TDtraitlocals	differ	TDtraitlocals$T1$1$C2.class TDtraitlocals$T1$1$T2.class	upstream bug 100 (case 3)
+programs/TDtraitlocals	differ	TDtraitlocals$.class TDtraitlocals$C1$1.class TDtraitlocals$T1$1$C2.class TDtraitlocals$T1$1$T2.class TDtraitlocals$T1$1.class	upstream bugs 100, 121 (case 3)
 programs/Tc26matches	same		
 programs/Ti26implicits	same		
 programs/abstractpatterns	same		
@@ -677,11 +678,11 @@ programs/localgenerics	same
 programs/localinline	same		
 programs/locallazy	same		
 programs/locallazyobjects	same		
-programs/locallifts	same		
+programs/locallifts	differ	locallifts$.class locallifts$C1$3.class locallifts$C2$2.class locallifts$T1$2$C2$4.class locallifts$T1$2$C3$1.class locallifts$T1$2$T2$3.class locallifts$T1$2.class locallifts$T2$1.class	local traits keep capturing methods deferred with a body taking the values (case 3, upstream bug 121)
 programs/localobjectlazy	same		
 programs/localobjects	same		
 programs/localsuperclasses	same		
-programs/localtraits	differ	Shapes$Base$2.class Shapes$Plus$1.class	upstream bug 100 (case 3)
+programs/localtraits	differ	Board$Named$1.class Board$Square$1.class Board.class Shapes$$anon$1.class Shapes$$anon$2.class Shapes$$anon$3.class Shapes$$anon$4.class Shapes$$anon$5.class Shapes$.class Shapes$Base$2.class Shapes$Both$1.class Shapes$Box$1.class Shapes$Countdown$1.class Shapes$Counter$1.class Shapes$Crate$1.class Shapes$Down$1.class Shapes$Fact$1.class Shapes$Holder$1.class Shapes$Outer$1.class Shapes$Over$1.class Shapes$Picker$1.class Shapes$Plus$1.class Shapes$Reader$1.class Shapes$Source$1.class Shapes$Ticks$1.class Shapes$User$1.class Shapes$Value$1.class	upstream bugs 100, 121 (case 3)
 programs/loops	same		
 programs/lowerfixes	differ	Maker$.class	#1032
 programs/lowerfixes2	differ	M$.class	#1032
@@ -831,10 +832,10 @@ programs/topexports	same
 programs/traces	same		
 programs/trackedparams	same		
 programs/traitbridges	same		
-programs/traitfunctions	same		
-programs/traitinitializers	same		
+programs/traitfunctions	differ	traitfunctions$.class traitfunctions$K$1.class traitfunctions$K$2.class traitfunctions$K$3.class traitfunctions$K$4.class traitfunctions$K$5.class traitfunctions$K$6.class traitfunctions$K$7.class traitfunctions$K$9.class traitfunctions$Q$1$X$1.class traitfunctions$Q$1.class traitfunctions$Q$2.class traitfunctions$Q$3$X$2.class traitfunctions$Q$3.class traitfunctions$Q$4$X$3.class traitfunctions$Q$4.class traitfunctions$Q$5.class traitfunctions$Q$6$X$4.class traitfunctions$Q$6.class traitfunctions$Q$7$L$1.class traitfunctions$Q$7$R$1$X$5.class traitfunctions$Q$7$R$1.class traitfunctions$Q$7.class traitfunctions$Q$8$C$U.class traitfunctions$Q$8$C.class traitfunctions$Q$8$R$S.class traitfunctions$Q$8$R$T.class traitfunctions$Q$9.class	local traits keep capturing methods deferred with a body taking the values (case 3, upstream bug 121)
+programs/traitinitializers	differ	traitinitializers$$anon$1.class traitinitializers$.class traitinitializers$K$1.class traitinitializers$Q$1.class	local traits keep capturing methods deferred with a body taking the values (case 3, upstream bug 121)
 programs/traitorder	same		
-programs/traitparams	same		
+programs/traitparams	differ	traitparams$package$.class traitparams$package$LC$1.class traitparams$package$LT$1.class	local traits keep capturing methods deferred with a body taking the values (case 3, upstream bug 121)
 programs/traitpatterns	same		
 programs/traitvals	same		
 programs/tryfinally	same		
