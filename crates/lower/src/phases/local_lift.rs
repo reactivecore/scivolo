@@ -30,8 +30,8 @@ pub struct LiftedTables {
     /// The method of each lazy value, object or overridden method of a local trait that uses
     /// local values computing it, taking them first.
     pub trait_bodies: FxHashMap<SymbolId, SymbolId>,
-    /// The methods of local traits a member of a class of the unit overrides, decided before
-    /// `LambdaLift`.
+    /// The methods of local traits a member of a class of the unit overrides or that have a longer
+    /// overload (`trait_overrides`), decided before `LambdaLift`.
     pub trait_overridden: FxHashSet<SymbolId>,
     /// The lazy values, objects and methods of local traits each class gets members for, decided
     /// before `LambdaLift`.

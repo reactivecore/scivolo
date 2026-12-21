@@ -223,3 +223,10 @@ fn results_on_refined_members_of_library_parameters_are_dealiased() {
 fn searches_through_higher_kinded_lambdas_read_from_tasty_end() {
     runs_against_tasty("divergentlambdas", "divergentlambdas");
 }
+
+/// A local trait method that uses a captured value and overrides a concrete method of a library
+/// trait gets one forwarder in the class, also inlined from the library (#1144).
+#[test]
+fn local_overrides_of_library_trait_methods_get_one_forwarder() {
+    runs_against_tasty("librarytopoverride", "librarytopoverride");
+}

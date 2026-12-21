@@ -35,6 +35,21 @@ object traitoverridecaptures {
     (new K(): Outer).s
   }
 
+  trait Concrete { def z: Int = 100 }
+
+  def overloads(a: Int, s: String): String = {
+    trait B { def z: Int = a; def z(x: Int): Int = x * 2; def t: String = s + "!" }
+    class K extends B
+    val k = new K()
+    s"${k.z} ${k.z(4)} ${k.t}"
+  }
+
+  def outerConcrete(b: Int): Int = {
+    trait B extends Concrete { override def z: Int = b + 1 }
+    class K extends B
+    new K().z + (new K(): Concrete).z
+  }
+
   def params(a: Int): String = {
     trait A { def z(x: Int, y: String): String = s"A$a$x$y"; def s: String = z(1, "p") }
     class K extends A { override def z(x: Int, y: String): String = s"K$x$y" }
@@ -124,6 +139,8 @@ object traitoverridecaptures {
 
   def main(args: Array[String]): Unit = {
     println((ticket(1), stacked(1), bothCapture(1, 2), traitOverride(1, 2), outer(1), inner(4)))
+    println(outerConcrete(3))
+    println(overloads(4, "s"))
     println(params(1))
     println(generic(1))
     println(chain(1, 2, 3))

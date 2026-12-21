@@ -35,6 +35,21 @@ object traitoverrides {
     (new K(): Outer).s
   }
 
+  trait Concrete { def z: Int = 100 }
+
+  def outerConcrete(b: Int): Int = {
+    trait B extends Concrete { override def z: Int = b + 1 }
+    class K extends B
+    new K().z + (new K(): Concrete).z
+  }
+
+  def overloads(a: Int, s: String): String = {
+    trait B { def z: Int = a; def z(x: Int): Int = x * 2; def t: String = s + "!" }
+    class K extends B
+    val k = new K()
+    s"${k.z} ${k.z(4)} ${k.t}"
+  }
+
   def generic(a: Int): String = {
     trait A { def z[T](x: T, i: Int): String = s"A$a$x$i"; def s: String = z("g", 2) }
     class K extends A { override def z[T](x: T, i: Int): String = "K" + super.z(x, i + 1) }
@@ -48,5 +63,7 @@ object traitoverrides {
     println(traitOverride(1, 2))
     println(outer(1))
     println(generic(1))
+    println(outerConcrete(3))
+    println(overloads(4, "s"))
   }
 }

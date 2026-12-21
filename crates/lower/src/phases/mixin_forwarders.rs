@@ -162,17 +162,35 @@ impl Wanted {
 }
 
 /// The non-private methods and values of `base`, bridges aside, with the name and erased
-/// signature of `w.meth`, or matching it as members of `w.site`.
+/// signature of `w.meth`, or matching it as members of `w.site`; a method of a local trait
+/// `LambdaLift` gave captured values as parameters by its type before.
 fn matching_decls(l: &mut Lower, base: SymbolId, w: &Wanted) -> Vec<SymbolId> {
-    let Lower { u, bridges, .. } = l;
+    let Lower { u, bridges, lifted, .. } = l;
     let mut decls = u.decls_named(base, &w.name);
     decls.retain(|&other| {
+        let before = lifted.trait_methods.get(&other).map(|m| m.info_before);
         matches!(u.symbol(other).kind, Kind::Def | Kind::Val)
             && !has(u, other, PRIVATE)
             && !bridges.contains(&other)
-            && (same_signature(u, other, &w.signature) || u.info_matches(w.site, other, w.meth))
+            && match before {
+                Some(info) => matches_before_lifting(u, w, other, info),
+                None => same_signature(u, other, &w.signature) || u.info_matches(w.site, other, w.meth),
+            }
     });
     decls
+}
+
+/// Whether method `other`, of type `before` before `LambdaLift`, matches `w.meth` as a member of
+/// `w.site` by that type.
+fn matches_before_lifting(u: &mut Universe, w: &Wanted, other: SymbolId, before: TypeId) -> bool {
+    if other == w.meth {
+        return true;
+    }
+    let now = u.info(other);
+    u.set_info(other, before);
+    let matched = u.info_matches(w.site, other, w.meth);
+    u.set_info(other, now);
+    matched
 }
 
 /// Whether method `s` erases to `signature`, compared in the memo of erasures where it is there.
