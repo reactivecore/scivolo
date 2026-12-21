@@ -4,7 +4,7 @@
 use super::local_free::is_method;
 use crate::Lower;
 use crate::symbols::has;
-use tasty::tags::{LAZY, PRIVATE};
+use tasty::tags::{FINAL, LAZY, PRIVATE};
 use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -23,6 +23,12 @@ pub fn mark_split(l: &mut Lower, traits: &[SymbolId]) {
             }
         }
     }
+}
+
+/// Whether reference `t` to method `m` calls a method of `trait_split` through its member, not
+/// its body: `m` is not final and `t` does not select it on `super`.
+pub fn through_member(l: &Lower, m: SymbolId, t: TNodeId) -> bool {
+    l.lifted.trait_split.contains(&m) && !has(l.u, m, FINAL) && !on_super(l, t)
 }
 
 /// Whether `t` selects a member of `super`.

@@ -1,6 +1,6 @@
 // Methods of local traits that capture values beside overloads with as many parameters as they
 // take values, in the class, a superclass, another trait, a subclass or a subtrait, beside a
-// `@targetName`, and overriding a generic method (#1273).
+// `@targetName`, overriding a generic method, and final ones calling themselves (#1273).
 import scala.annotation.targetName
 
 trait TopI { def z(x: Int): Int = 100 }
@@ -77,6 +77,14 @@ object liftedoverloads {
     s"${k.g("y")} ${(k: G[String]).g("z")}"
   }
 
+  def tailCalls(a: Int): String = {
+    trait B { @annotation.tailrec final def loop(n: Int, acc: Int): Int = if (n == 0) acc else loop(n - 1, acc + a) }
+    trait C { final def loop(n: Int): Int = if (n == 0) a else loop(n - 1); def call = loop(1000000) }
+    class K extends B
+    class L extends C { def loop(n: Int, m: Int): Int = 7 }
+    s"${new K().loop(1000000, 0)} ${new L().call} ${new L().loop(1, 2)}"
+  }
+
   def main(args: Array[String]): Unit = {
     println(inClass(4))
     println(twoValues(4, 5))
@@ -88,5 +96,6 @@ object liftedoverloads {
     println(subTrait(4))
     println(target(4))
     println(generic(4))
+    println(tailCalls(1))
   }
 }
