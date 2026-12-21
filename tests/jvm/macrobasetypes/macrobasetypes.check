@@ -32,3 +32,18 @@ toString: NoType
 match: other
 show: <<Internal compiler type NoType does not have a corresponding reflect extractor> does not have a source representation>
 structure: <Internal compiler type NoType does not have a corresponding reflect extractor>
+none
+scoped Abstracts.this.A
+none
+scoped Abstracts.this.A
+none
+none
+none
+none
+none
+scoped Abstracts.this.A
+none
+scoped A
+scoped scala.collection.immutable.List[X]
+scoped scala.Int
+none

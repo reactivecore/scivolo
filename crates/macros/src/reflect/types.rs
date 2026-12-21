@@ -39,12 +39,16 @@ impl Host {
     }
 
     /// `TypeRepr.baseType`, `NO_TYPE` for a symbol that is no class or a class `t` does not derive
-    /// from; refused as `completed_in` refuses and where `may_derive` does not decide it.
+    /// from, that of the result for a type lambda; refused as `completed_in` refuses and where
+    /// `may_derive` does not decide it.
     pub fn base_type(&mut self, t: TypeId, base: SymbolId) -> Fallible<TypeId> {
         self.completed_in(t)?;
         if self.u.is_class(base) {
             if let Some(found) = self.u.base_type(t, base) {
                 return Ok(found);
+            }
+            if let Some(upper) = self.lambda_or_upper(t) {
+                return self.base_type(upper, base);
             }
             if self.may_derive(t, base) {
                 return unsupported("TypeRepr.baseType of a type that may derive from the class");
@@ -53,8 +57,26 @@ impl Host {
         Ok(self.u.intern_type(NO_TYPE))
     }
 
+    /// Finds the result of type lambda `t` or the upper bound of abstract type `t`, `None` for
+    /// another type.
+    fn lambda_or_upper(&mut self, t: TypeId) -> Option<TypeId> {
+        let dealiased = self.u.dealias(t);
+        match *self.u.ty(dealiased) {
+            Type::Lambda { result, .. } => Some(result),
+            Type::Sym(..) | Type::TypeRef(..) | Type::Applied(..) => {
+                let class = self.u.class_symbol(dealiased).filter(|&c| self.u.is_class(c));
+                let abstract_type = class.is_none()
+                    && self.u.sym_ref(dealiased).is_none_or(|(_, s)| self.u.is_type_symbol(s));
+                let upper = abstract_type.then(|| self.u.upper_step(dealiased)).flatten();
+                upper.filter(|&u| u != dealiased)
+            }
+            _ => None,
+        }
+    }
+
     /// Determines whether `t` derives from class `base` or may: a class type if its class does, an
-    /// intersection if a part may, a union if both may; yes for a type that stands for no class.
+    /// intersection if a part may, a union if both may, an abstract type if its upper bound may, a
+    /// type lambda if its result may; yes for another type that stands for no class.
     fn may_derive(&mut self, t: TypeId, base: SymbolId) -> bool {
         let widened = self.u.widen(t);
         let dealiased = self.u.dealias(widened);
@@ -63,9 +85,12 @@ impl Host {
             Type::And(a, b) => self.may_derive(a, base) || self.may_derive(b, base),
             Type::Or(a, b, _) => self.may_derive(a, base) && self.may_derive(b, base),
             Type::Refined(p, ..) | Type::Annotated(p, _) | Type::Rec(_, p) => self.may_derive(p, base),
-            _ => match self.u.class_symbol(widened).filter(|&c| self.u.is_class(c)) {
-                Some(c) => self.u.derives_from(c, base),
-                None => true,
+            _ => match self.lambda_or_upper(dealiased) {
+                Some(upper) => self.may_derive(upper, base),
+                None => {
+                    let class = self.u.class_symbol(widened).filter(|&c| self.u.is_class(c));
+                    class.is_none_or(|c| self.u.derives_from(c, base))
+                }
             },
         }
     }
