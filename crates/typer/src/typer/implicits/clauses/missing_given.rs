@@ -83,7 +83,8 @@ impl ImplicitClause {
         if t.checked_code.is_none() {
             return Some(Words { text, exact: true });
         }
-        let listing = match suppliers.filter(|_| listable) {
+        let tried = suppliers.as_ref().is_some_and(|s| s.found.iter().any(|&(_, seen)| seen));
+        let listing = match suppliers.filter(|_| listable && !tried) {
             Some(s) => t.unsupplied_listing(formal, s, (self.tree, self.ctx)),
             None => Listing::Unlisted,
         };

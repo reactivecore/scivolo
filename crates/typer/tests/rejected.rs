@@ -888,10 +888,7 @@ trait W[V <: CharSequence] extends R[V]\n";
   case t: W[v] => summon[ClassTag[v]].toString
   case _ => \"\"\n"
     );
-    check(
-        &[(&declared, "No ClassTag available for v")],
-        &[&unbounded, &same],
-    );
+    check(&[(&declared, "No ClassTag available for v")], &[&unbounded, &same]);
 }
 
 #[test]

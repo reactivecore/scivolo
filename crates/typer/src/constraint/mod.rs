@@ -69,6 +69,12 @@ pub struct Constraint {
     /// The variables of type parameters of Java members bounded by `Object` only, whose declared
     /// upper bound `Any` stands for `FromJavaObject`.
     java_object_bounded: rustc_hash::FxHashSet<u32>,
+    /// The type parameter each variable of a method's type parameter stands for.
+    origins: rustc_hash::FxHashMap<u32, SymbolId>,
+    /// The variables whose bound changes `watched_changes` counts.
+    watched: rustc_hash::FxHashSet<u32>,
+    /// How many times the bounds of a watched variable changed.
+    watched_changes: u32,
     /// The tree being typed.
     site: levels::Site,
     /// The symbols that count as defined where another symbol was (dotty's `nestingLevel` of an
@@ -134,8 +140,21 @@ impl Constraint {
     fn set(&mut self, v: VarId, lo: TypeId, hi: TypeId) {
         let i = v.0 as usize;
         self.log.push((i, self.vars[i]));
+        if (self.vars[i].lo, self.vars[i].hi) != (lo, hi) && self.watched.contains(&v.0) {
+            self.watched_changes += 1;
+        }
         self.vars[i].lo = lo;
         self.vars[i].hi = hi;
+    }
+
+    /// Counts the changes of the bounds of `v` from now on in `watched_changes`.
+    pub fn watch(&mut self, v: VarId) {
+        self.watched.insert(v.0);
+    }
+
+    /// How many times the bounds of a watched variable changed, not undone by `rollback`.
+    pub fn watched_changes(&self) -> u32 {
+        self.watched_changes
     }
 
     /// Starts an implicit argument search, also one nested in another.

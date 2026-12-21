@@ -1,0 +1,19 @@
+(No given instance of type Semi[NemImpl.Type[Int, Char]] was found for parameter ev of method apply in object Semi.
+I found:
+
+    NemImpl.semiForNem[Int, Char](/* missing */summon[Semi[Char]])
+
+But no implicit values were found that match type Semi[Char].,20)
+(No given instance of type Ord[S.T] was found for parameter x of method summon in object Predef.
+I found:
+
+    Ord.ordList[Int](/* missing */summon[Show[Int]])
+
+But no implicit values were found that match type Show[Int].,16)
+(No given instance of type Ord[Q.T] was found for parameter x of method summon in object Predef.
+I found:
+
+    Ord.ordList[Int](/* missing */summon[Show[Int]])
+
+But no implicit values were found that match type Show[Int].,16)
+(No given instance of type Ord[P.T] was found for parameter x of method summon in object Predef,16)

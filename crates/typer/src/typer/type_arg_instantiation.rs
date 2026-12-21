@@ -43,6 +43,7 @@ impl Typer<'_> {
         let method = self.tpd.sym(self.tpd.meth_part(f));
         let of_java = method.is_some_and(|m| self.is_java_member(m));
         let class_params = self.java_class_params(method.filter(|_| of_java));
+        let tparams = method.map(|m| self.u.type_params(m)).filter(|p| fresh && p.len() == args.len());
         for (i, (&(_, bounds), &arg)) in params.iter().zip(args).enumerate() {
             let bounds = self.instantiate_poly(bounds, binder, &names, args, method);
             let (lo, hi, arity) = self.bounds_of(bounds);
@@ -54,6 +55,9 @@ impl Typer<'_> {
             let var = self.u.var(arg).filter(|_| fresh);
             if var.is_some() {
                 self.constraint.declare(self.u, arg, lo.unwrap_or(NOTHING), hi);
+                if let Some(tparams) = &tparams {
+                    self.constraint.set_origin(self.u, arg, tparams[i]);
+                }
                 if object_bounded {
                     self.constraint.declare_java_object_bounded(self.u, arg);
                 }

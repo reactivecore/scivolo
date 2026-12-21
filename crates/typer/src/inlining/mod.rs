@@ -144,6 +144,9 @@ pub struct Inlining<'a> {
     pub reported: bool,
     /// Whether the code being expanded is the code of `typeChecks`.
     pub checked: bool,
+    /// The span of the outermost inline call around the code of `typeChecks` being expanded, if
+    /// it is in an expansion (dotty's `enclosingInlineds.last`).
+    pub enclosing_call: Option<Span>,
     /// Whether the code being expanded expands after dotty's typer, in its inlining phase: in the
     /// expansion of a call of a non-transparent method, not while typing.
     after_typer: bool,
@@ -219,6 +222,7 @@ impl<'a> Inlining<'a> {
             outermost_span: Span::NONE,
             reported: false,
             checked: false,
+            enclosing_call: None,
             after_typer: false,
             speculative_errors: None,
             typer_calls: Vec::new(),

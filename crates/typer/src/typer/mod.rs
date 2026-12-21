@@ -348,6 +348,7 @@ mod unsafe_nulls;
 mod untold_results;
 mod untupled;
 mod valid_infix;
+mod var_explanations;
 mod varargs;
 mod variance_check;
 pub(crate) mod variance_ops;

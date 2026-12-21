@@ -34,6 +34,8 @@ pub const ALONE: &[&str] = &[
     "superargclasses",
     // Their output names their packages.
     "missingargumenterrors",
+    "typevarmismatches",
+    "newtypegivens",
     "wrappedcandidates",
     // #331: `typeCheckErrors` of an unresolved name inside a package is refused.
     "typecheckerrors",
@@ -1332,5 +1334,15 @@ pub const PROGRAMS: &[Program] = &[
         "namedthroughviews",
         "namedthroughviews",
         "calls with named arguments only the method of a view on the qualifier has (#1243)",
+    ),
+    program(
+        "typevarmismatches",
+        "typevarmismatches",
+        "arguments of generic methods that do not conform, listed by `typeCheckErrors` (#1247)",
+    ),
+    program(
+        "newtypegivens",
+        "newtypegivens",
+        "a missing given of an abstract type an object inherits, listed by `typeCheckErrors` (#1255)",
     ),
 ];

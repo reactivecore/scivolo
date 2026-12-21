@@ -206,7 +206,7 @@ impl Host for Typer<'_> {
             }
             let found = self.tpd.tpe(arg);
             let widened = self.u.widen(found);
-            let text = self.mismatch_text(found, widened, required, false);
+            let text = self.mismatch_text(found, widened, required, false, &[]);
             let (found, required) =
                 text.unwrap_or_else(|| (self.u.show_user(found), self.u.show_user(required)));
             Err(errors::type_mismatch(&found, &required))

@@ -49,11 +49,25 @@ const CASES: &[(&str, &str)] = &[
         "typeCheckErrors of code with errors it cannot list",
     ),
     (
+        "class Setter[A, B]; class Getter[A, B]; \
+         object O { def later[C](o: Setter[Int, C], c: C): Int = 1; val getter = new Getter[Int, Int]; \
+         def g = testing.typeCheckErrors(\"later(getter, 1)\") }",
+        "typeCheckErrors of code with errors it cannot list",
+    ),
+    (
         "trait D[T]; @annotation.implicitNotFound(\"No Sc for ${T}\") trait Sc[T]; \
          object Sc { implicit inline def va[T](implicit d: D[Sc[T]]): Sc[T] = null; \
          implicit def un[T](implicit d: D[Sc[T]]): Sc[T] = null; \
          inline def derived[T]: Sc[T] = summonInline[Sc[T]] }; \
          object O { def g = testing.typeCheckErrors(\"Sc.derived[Int]\") }",
+        "typeCheckErrors of code with errors it cannot list",
+    ),
+    (
+        "trait Semi[A]; object Semi { def apply[A](implicit ev: Semi[A]): Semi[A] = ev }; \
+         trait Newtype2 { type Base; trait Tag extends Any; type Type[A] <: Base & Tag }; \
+         sealed abstract class NemInstances { implicit def semiForNem[A: Semi]: Semi[NemImpl.Type[A]] = null }; \
+         object NemImpl extends NemInstances with Newtype2; object Other extends NemInstances; \
+         object O { import Other._; def g = testing.typeCheckErrors(\"Semi[NemImpl.Type[Char]]\") }",
         "typeCheckErrors of code with errors it cannot list",
     ),
     (
@@ -79,16 +93,6 @@ const CASES: &[(&str, &str)] = &[
          object O { val fail1: Either[Int, String] = Left(1); \
          def g = testing.typeCheckErrors(\"val r: Either[Int, Int] = either(fail1 match { case Ok(s) => s })\") }",
         "typeCheckErrors of code with errors it cannot list",
-    ),
-    (
-        "class Foo[T](var elem: T); object O { def s[T](list: List[Foo[T]]) = (); \
-         val list: List[Foo[?]] = Nil; def g = testing.typeCheckErrors(\"s(list)\") }",
-        "adaptation",
-    ),
-    (
-        "object O { def f[T <: AnyVal](x: Array[T]): Int = 0; \
-         def g = testing.typeCheckErrors(\"val a: Array[String] = Array(\\\"a\\\"); f(a)\") }",
-        "adaptation",
     ),
     (
         "object O { def g = testing.typeCheckErrors(\"val s: org.w3c.dom.Node = null; s.getNodeNam\") }",
