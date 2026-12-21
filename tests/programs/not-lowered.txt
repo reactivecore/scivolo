@@ -8,3 +8,7 @@ nir lastrefusals/Locked evaluates the receivers of synchronized once, Scala Nati
 nir locallazy/Locks$ evaluates the receivers of synchronized once, Scala Native three times (#1112)
 nir stopped/Locked$ evaluates the receivers of synchronized once, Scala Native three times (#1112)
 nir recursivegivens/recursivegivens$ the position of a lazy given with an inline call (#1145)
+nir localtraits/Shapes$Base$2 keeps the signature of an overridden trait method that uses captured values (#1144)
+nir localtraits/Shapes$Plus$1 calls the body of an overridden trait method that uses captured values by super (#1144)
+nir TDtraitlocals/TDtraitlocals$T1$1$C2 calls the body of an overridden trait method that uses captured values by super (#1144)
+nir TDtraitlocals/TDtraitlocals$T1$1$T2 keeps the signature of an overridden trait method that uses captured values (#1144)

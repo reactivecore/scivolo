@@ -61,13 +61,14 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 93 | Scala Native | not reported | no |
 | 94 | Scala Native | not reported | no |
 | 99 | Scala Native | not reported | no |
-| 100 | dotty | not reported | yes |
+| 100 | dotty | not reported | no |
 | 101 | dotty | not reported | no |
 | 102 | dotty | not reported | no |
 | 103 | dotty | not reported | no |
 | 107 | dotty | not reported | no |
 | 113 | Scala Native | not reported | yes (#1217) |
 | 119, 120 | dotty | not reported | no |
+| 121 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2942,8 +2943,10 @@ the release binaries, run from the repository root:
 
      - **Expected**: `7`.
      - **Observed**: `java.lang.StackOverflowError`.
-     - **Checked**: 2026-12-20, reproduces.
-     - **scivolo**: yes — the VM throws the same error.
+     - **Checked**: 2026-12-21, reproduces.
+     - **scivolo**: no — prints `7` on the VM, as an executable and on the JVM: a method of a local trait that uses
+       values and that a member of the unit overrides stays deferred, its body moved to a method taking them, which
+       only `super` calls and the classes' forwarders call (case 3, #1144).
 101. **A lazy value or object of a local trait that uses a value of the enclosing method is computed at each use**:
      `LambdaLift` gives `Q.u` the parameter `a`, not the class's accessor `K.u()`, which caches; `k.u` becomes
      `k.u(a)`, which calls the trait's method. Threads each compute it too. `override lazy val u` in
@@ -3137,3 +3140,30 @@ the release binaries, run from the repository root:
      - **Evidence**: the quote is well typed for each `T`; no upstream report found (2026-12-20).
      - **Checked**: 2026-12-20, reproduces.
      - **scivolo**: no — prints `List(5, 5)` (case 3), as 0.3.3 does.
+121. **A local trait method that uses a captured value clashes with its overload**: `LambdaLift` gives
+     `B.z` the parameter `a`, so `z(a: Int)` and the overload `z(x: Int)` get one erased signature,
+     and the trait's class file defines `z$(B, int)` twice.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 bug.scala`.
+
+       ```scala
+       // bug.scala
+       object bug {
+         def mk(a: Int, s: String): String = {
+           trait B { def z: Int = a; def z(x: Int): Int = x * 2; def t: String = s + "!" }
+           class K extends B
+           val k = new K()
+           s"${k.z} ${k.z(4)} ${k.t}"
+         }
+         def main(args: Array[String]): Unit = println(mk(4, "s"))
+       }
+       ```
+
+     - **Expected**: `4 8 s!`, as with `abstract class B`.
+     - **Observed**: `java.lang.ClassFormatError: Duplicate method name "z$" with signature
+       "(Lbug$B$1;I)I" in class file bug$B$1`.
+     - **Evidence**: dotty accepts the program and writes a class file the JVM rejects; no upstream
+       report found (2026-12-21).
+     - **Checked**: 2026-12-21, reproduces.
+     - **scivolo**: no — prints `4 8 s!` on the VM, as an executable and on the JVM: the trait keeps
+       `z()`, deferred, and computes it in `z$capturing(int)` (case 3, #1144). Before, the VM printed
+       `8 8 s!`.

@@ -36,6 +36,22 @@ impl Lower<'_> {
         span: Span,
         call: impl FnOnce(&mut Self, &[TNodeId], tasty::TypeId) -> TNodeId,
     ) -> TNodeId {
+        self.def_from_info(sym, span, |l, args, result| Some(call(l, args, result)))
+    }
+
+    /// The definition of method `sym` without a body, its parameters made from its type.
+    pub fn deferred_def(&mut self, sym: SymbolId, span: Span) -> TNodeId {
+        self.def_from_info(sym, span, |_, _, _| None)
+    }
+
+    /// The definition of method `sym`, its parameters made from its type, whose body `call` makes
+    /// from references to them, with the result type of its type.
+    fn def_from_info(
+        &mut self,
+        sym: SymbolId,
+        span: Span,
+        call: impl FnOnce(&mut Self, &[TNodeId], tasty::TypeId) -> Option<TNodeId>,
+    ) -> TNodeId {
         let info = self.u.info(sym);
         let mut params = Vec::new();
         let mut t = info;
@@ -73,7 +89,7 @@ impl Lower<'_> {
         let rhs = call(self, &args, result);
         let paramss: &[&[TNodeId]] = if has_clause { &[&param_defs] } else { &[] };
         let tpt = self.type_tree(result, span);
-        self.build().def_def(sym, paramss, tpt, Some(rhs), span)
+        self.build().def_def(sym, paramss, tpt, rhs, span)
     }
 
     /// The definition of type parameter `t`, at `at`.

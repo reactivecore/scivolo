@@ -22,9 +22,34 @@ pub fn forwarded(l: &mut Lower, class: SymbolId, mixin: SymbolId) -> Vec<SymbolI
                 && !beyond_jdk_view(l.u, meth)
                 && permits(l, class, meth)
                 && needs_forwarder(l, class, meth)
-                && (l.options.force_forwarders || needed_unforced(l, class, mixin, meth))
+                && (l.options.force_forwarders
+                    || local_override(l, class, mixin, meth)
+                    || needed_unforced(l, class, mixin, meth))
         })
         .collect()
+}
+
+/// Whether `meth` is a method of local trait `mixin` that is overridden, or overrides a member of
+/// another base class of `class`, whose captured values `LambdaLift` may give it as parameters.
+fn local_override(l: &mut Lower, class: SymbolId, mixin: SymbolId, meth: SymbolId) -> bool {
+    if l.lifted.trait_overridden.contains(&meth) {
+        return true;
+    }
+    if !super::dependencies::is_local(l, mixin) {
+        return false;
+    }
+    let wanted = Wanted::new(l, meth, class);
+    let bases = erased_linearization(l, class);
+    bases.into_iter().any(|base| base != mixin && !matching_decls(l, base, &wanted).is_empty())
+}
+
+/// Whether the forwarder of `class` to method `meth` of local trait `mixin` that `forwarded`
+/// decided before `LambdaLift` is not needed: forwarders are not forced, `meth` takes no captured
+/// values, and `needed_unforced` does not ask for it.
+pub fn unneeded_local(l: &mut Lower, class: SymbolId, mixin: SymbolId, meth: SymbolId) -> bool {
+    let takes_values =
+        l.lifted.trait_methods.contains_key(&meth) || l.lifted.trait_bodies.contains_key(&meth);
+    !l.options.force_forwarders && !takes_values && !needed_unforced(l, class, mixin, meth)
 }
 
 /// Whether `meth` is a method `class` inherits as it is: the first non-private concrete method
@@ -137,17 +162,35 @@ impl Wanted {
 }
 
 /// The non-private methods and values of `base`, bridges aside, with the name and erased
-/// signature of `w.meth`, or matching it as members of `w.site`.
+/// signature of `w.meth`, or matching it as members of `w.site`; a method of a local trait
+/// `LambdaLift` gave captured values as parameters by its type before.
 fn matching_decls(l: &mut Lower, base: SymbolId, w: &Wanted) -> Vec<SymbolId> {
-    let Lower { u, bridges, .. } = l;
+    let Lower { u, bridges, lifted, .. } = l;
     let mut decls = u.decls_named(base, &w.name);
     decls.retain(|&other| {
+        let before = lifted.trait_methods.get(&other).map(|m| m.info_before);
         matches!(u.symbol(other).kind, Kind::Def | Kind::Val)
             && !has(u, other, PRIVATE)
             && !bridges.contains(&other)
-            && (same_signature(u, other, &w.signature) || u.info_matches(w.site, other, w.meth))
+            && match before {
+                Some(info) => matches_before_lifting(u, w, other, info),
+                None => same_signature(u, other, &w.signature) || u.info_matches(w.site, other, w.meth),
+            }
     });
     decls
+}
+
+/// Whether method `other`, of type `before` before `LambdaLift`, matches `w.meth` as a member of
+/// `w.site` by that type.
+fn matches_before_lifting(u: &mut Universe, w: &Wanted, other: SymbolId, before: TypeId) -> bool {
+    if other == w.meth {
+        return true;
+    }
+    let now = u.info(other);
+    u.set_info(other, before);
+    let matched = u.info_matches(w.site, other, w.meth);
+    u.set_info(other, now);
+    matched
 }
 
 /// Whether method `s` erases to `signature`, compared in the memo of erasures where it is there.
