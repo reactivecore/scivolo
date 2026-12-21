@@ -26,9 +26,10 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
     for mixin in mixins(l, class) {
         let library = l.u.symbol(mixin).tree.is_some() || l.u.is_scala2(mixin);
         for acc in l.u.decls(mixin).unwrap_or_default() {
+            let pickled = library || l.u.is_deferred(acc);
             if l.super_accessors.contains_key(&acc) {
                 defs.push(implementation(l, class, acc, at)?);
-            } else if library && has(l.u, acc, ARTIFACT) && decompose(l, acc, &l.u.symbol(acc).name).is_some()
+            } else if pickled && has(l.u, acc, ARTIFACT) && decompose(l, acc, &l.u.symbol(acc).name).is_some()
             {
                 defs.push(library_implementation(l, class, acc, at)?);
             }
@@ -88,11 +89,19 @@ fn own_type_params(l: &mut Lower, sym: SymbolId, acc: SymbolId) {
 
 /// The member name and mix of super accessor name `name` of `acc`: `m` and an empty mix for
 /// `super$m`, `m` and `Q` for `m$super$Q`, each also with the prefix `T$$` of the accessor's
-/// trait `T` (dotty's `decomposeSuperName`).
+/// trait `T`, or of the trait an inline method's copy of it was made from (dotty's
+/// `decomposeSuperName`).
 pub fn decompose<'a>(l: &Lower, acc: SymbolId, name: &'a str) -> Option<(&'a str, &'a str)> {
     let owner = l.u.symbol(acc).owner?;
     let prefix = name_kinds::expanded(&l.u.expanded_prefix(owner), "");
-    name_kinds::decompose_super(name.strip_prefix(prefix.as_str()).unwrap_or(name))
+    let unexpanded = match name.strip_prefix(prefix.as_str()) {
+        Some(rest) => rest,
+        None if l.u.symbol(owner).tree.is_none() => {
+            name.rsplit_once(name_kinds::EXPAND_SEPARATOR).map_or(name, |(_, rest)| rest)
+        }
+        None => name,
+    };
+    name_kinds::decompose_super(unexpanded)
 }
 
 /// The implementation in `class` of super accessor `acc` of a library trait, at `span`; an

@@ -223,3 +223,10 @@ fn results_on_refined_members_of_library_parameters_are_dealiased() {
 fn searches_through_higher_kinded_lambdas_read_from_tasty_end() {
     runs_against_tasty("divergentlambdas", "divergentlambdas");
 }
+
+/// A class mixing in a local trait of an inline method of a library implements the super accessor
+/// the trait's TASTy declares (#1264).
+#[test]
+fn inlined_local_traits_get_their_super_accessors_implemented() {
+    runs_against_tasty("inlinedtraitsuper", "inlinedtraitsuper");
+}

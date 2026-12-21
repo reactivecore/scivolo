@@ -9,7 +9,7 @@ use super::{Inlining, Unsupported};
 use crate::tpd::TreeTypeMap;
 use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::FxHashMap;
-use tasty::tags::OBJECT;
+use tasty::tags::{OBJECT, PARAMsetter};
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl<'a> Inlining<'a> {
@@ -58,7 +58,7 @@ impl<'a> Inlining<'a> {
             let info = self.map_type(m, info);
             self.u.set_info(n, info);
         }
-        if self.u.is_deferred(s) {
+        if self.u.is_deferred(s) || is_library_deferred(self.u, s) {
             self.u.set_deferred(n, true);
         }
         for c in self.u.annotations(s).to_vec() {
@@ -153,4 +153,15 @@ pub fn rename_members(u: &mut Universe, syms: &FxHashMap<SymbolId, SymbolId>, t:
         }
         _ => None,
     })
+}
+
+/// Whether `s`, a member of a class of the library, has no body: a method or value without a
+/// right-hand side in its TASTy but a class parameter's accessor (dotty's `Deferred` on unpickling).
+fn is_library_deferred(u: &Universe, s: SymbolId) -> bool {
+    let sym = u.symbol(s);
+    sym.tree.is_some()
+        && matches!(sym.kind, Kind::Def | Kind::Val)
+        && sym.owner.is_some_and(|o| u.symbol(o).kind == Kind::Class)
+        && !sym.flags.has(PARAMsetter)
+        && u.body(s).is_none()
 }
