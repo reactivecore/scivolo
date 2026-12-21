@@ -325,6 +325,59 @@ object Impl:
     assert!(stderr.contains("Use.scala"), "{stderr}");
 }
 
+/// The files that read a member whose inferred type a suspended transparent macro call gives,
+/// directly or through a member of such a file, suspend too and are typed against its final type,
+/// as dotty suspends the unit that completes the member (#1268).
+#[test]
+fn files_reading_members_typed_by_suspended_macros_suspend() {
+    let dir = root().join("tmp/jvm-test/samerunmacro-halftyped");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a test directory");
+    let sources = [
+        (
+            "Mac.scala",
+            "import scala.quoted.*
+object Mac:
+  transparent inline def name: Any = ${ nameImpl }
+  def nameImpl(using Quotes): Expr[Any] = Expr(\"big\")
+",
+        ),
+        ("Big.scala", "object Big:\n  def tag = Mac.name\n  val tagv = Mac.name\n"),
+        (
+            "K.scala",
+            "object K:
+  def f(x: Any): String = \"any\"
+  def f(x: String): String = \"string\"
+  def get = f(Big.tag)
+  def pass = Big.tag
+",
+        ),
+        (
+            "Use.scala",
+            "object Use:
+  def g(x: Any): String = \"g-any\"
+  def g(x: String): String = \"g-string\"
+  val v = Big.tagv
+  def main(args: Array[String]): Unit =
+    println(K.get)
+    println(g(K.pass))
+    println(g(v))
+",
+        ),
+    ];
+    let mut files = Vec::new();
+    for (name, text) in sources {
+        std::fs::write(dir.join(name), text).expect("a source");
+        files.push(dir.join(name).to_str().expect("a path").to_owned());
+    }
+    let files: Vec<&str> = files.iter().map(String::as_str).collect();
+    let run = compile(&dir.join("out"), &files);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "string\ng-string\ng-string\n");
+    }
+}
+
 /// A macro of the run called in the code of `typeCheckErrors`, directly and through an inline
 /// method, suspends the calling file, which lists the macro's error as dotty does (#1253).
 #[test]

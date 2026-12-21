@@ -1,14 +1,15 @@
 //! Files of a unit suspended for the macros of the run they call, left out while the others
 //! compile, as dotty's run goes on without its suspended units.
 
-use crate::finish::root_package;
 use crate::inlining::SUSPENDED;
+use crate::kept_files::root_package;
 use crate::pickle::Pickled;
 use crate::sbt::{ClassHashes, ExtractDependencies};
 use crate::tpd::{TNodeId, Tree};
 use crate::typer::RefusalKind;
 use crate::{Recorded, Typer, Units};
 use rustc_hash::FxHashSet;
+use syntax::ast::Span;
 use tasty::SymbolId;
 
 /// Determines whether `r`, recorded while file `file` was typed, suspends that file.
@@ -51,6 +52,30 @@ impl<S> Units<S> {
         (root_package(typer, &kept), std::mem::take(&mut self.refused))
     }
 
+    /// Suspends each file of `files` that refers to a member of `Typer::half_typed`, as dotty
+    /// suspends the unit that forces the member's completion, if the files are typed and each
+    /// refusal so far suspends its own file; the values and methods of a file suspended so are
+    /// half-typed too.
+    pub fn suspend_readers(&mut self, typer: &Typer, files: &[TNodeId]) {
+        if !self.keeps_suspended || typer.half_typed.is_empty() || !self.suspend_own_files(self.refused.len())
+        {
+            return;
+        }
+        let mut half_typed: FxHashSet<SymbolId> = typer.half_typed.iter().copied().collect();
+        let mut suspended: FxHashSet<usize> = self.refused.iter().map(|r| typer.file_of(r.at)).collect();
+        let file_of = |f: TNodeId| typer.file_of(typer.tpd.span(f));
+        while let Some((f, at)) = files
+            .iter()
+            .filter(|&&f| !suspended.contains(&file_of(f)))
+            .find_map(|&f| reference_in(typer, f, &half_typed).map(|at| (f, at)))
+        {
+            self.refused.push(SUSPENDED.at(at));
+            self.own_file_suspensions += 1;
+            suspended.insert(file_of(f));
+            half_typed.extend(terms_in(typer, f));
+        }
+    }
+
     /// Determines whether file `f`, left out of `kept` while it was typed, gets an outline: it has
     /// none yet, each refusal in it is the plain suspension of a macro call, and none of its
     /// suspended calls is in `Typer::retyping_suspensions`.
@@ -90,6 +115,35 @@ impl<S> Units<S> {
         let names: Vec<&String> = left_out.iter().filter_map(file_name).collect();
         self.occurrences.retain(|o| !names.contains(&&o.file));
     }
+}
+
+/// Finds the span of a reference to one of `symbols` in tree `t`.
+fn reference_in(typer: &Typer, t: TNodeId, symbols: &FxHashSet<SymbolId>) -> Option<Span> {
+    let tpd = &typer.tpd;
+    let mut todo = vec![t];
+    while let Some(t) = todo.pop() {
+        if matches!(tpd.tree(t), Tree::Ident { .. } | Tree::Select { .. })
+            && tpd.sym(t).is_some_and(|s| symbols.contains(&s))
+        {
+            return Some(tpd.span(t));
+        }
+        todo.extend(tpd.children(t).iter());
+    }
+    None
+}
+
+/// Collects the values and methods defined in tree `t`.
+fn terms_in(typer: &Typer, t: TNodeId) -> Vec<SymbolId> {
+    let tpd = &typer.tpd;
+    let mut terms = Vec::new();
+    let mut todo = vec![t];
+    while let Some(t) = todo.pop() {
+        if matches!(tpd.tree(t), Tree::ValDef { .. } | Tree::DefDef { .. }) {
+            terms.extend(tpd.sym(t));
+        }
+        todo.extend(tpd.children(t).iter());
+    }
+    terms
 }
 
 /// Collects the classes, traits and objects defined in trees `trees`.

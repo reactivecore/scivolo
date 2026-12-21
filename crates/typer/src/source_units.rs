@@ -4,7 +4,7 @@ use crate::ctx::Ctx;
 use crate::inlining::Macros;
 use crate::suspended_files::suspends;
 use crate::timings::{Stage, Started};
-use crate::{Fallback, Recorded, SyntheticMembers, Typed, Typer, Units, finish, typer};
+use crate::{Fallback, Recorded, SyntheticMembers, Typed, Typer, Units, kept_files, typer};
 use syntax::ast::{Ast, NodeId, Span, Tree};
 use syntax::config::FileGroup;
 use syntax::diag::{Diagnostics, Pass, ReportedAt};
@@ -130,7 +130,7 @@ impl<S: SyntheticMembers> Units<S> {
 
         let start = Started::now();
         let pickling = self.timings.get(Stage::Pickling);
-        let unit = finish::root_package(&mut typer, &typed);
+        let unit = kept_files::root_package(&mut typer, &typed);
         let finished = self.finish(typer, unit, &typed);
         self.timings.add_outer(Stage::Finish, start, (Stage::Pickling, pickling));
         finished

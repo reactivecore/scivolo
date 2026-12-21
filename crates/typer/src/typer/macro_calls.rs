@@ -17,12 +17,14 @@ impl Typer<'_> {
 
     /// Records that the macro call at `at` suspends its file, and returns that refusal; one in
     /// the code of `typeChecks` is recorded where the inlining places it, at the call in the file.
-    /// Unless the expansion has a `fixed_type`, the file is one of `retyping_suspensions`.
-    pub fn suspended_at(&mut self, at: Span, fixed_type: bool) -> MacroError {
+    /// An expansion whose type is not fixed comes with the members being `completing`: the file
+    /// is one of `retyping_suspensions`, and they are `half_typed`.
+    pub fn suspended_at(&mut self, at: Span, completing: Option<&[SymbolId]>) -> MacroError {
         if !at.is_in_other_source() {
             self.unsupported_at(at, SUSPENDED);
-            if !fixed_type {
+            if let Some(completing) = completing {
                 self.retyping_suspensions.push(self.file_of(at));
+                self.half_typed.extend(completing);
             }
         }
         MacroError::Unsupported(SUSPENDED.into())
@@ -34,11 +36,11 @@ impl Typer<'_> {
         &mut self,
         expanded: Result<Expanded, MacroError>,
         at: Span,
-        fixed_type: bool,
+        completing: Option<&[SymbolId]>,
     ) -> Result<Expanded, MacroError> {
         match expanded {
             Err(MacroError::Unsupported(r)) if r.kind == RefusalKind::Suspended => {
-                Err(self.suspended_at(at, fixed_type))
+                Err(self.suspended_at(at, completing))
             }
             expanded => expanded,
         }

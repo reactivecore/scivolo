@@ -25,16 +25,6 @@ impl SyntheticMembers for () {
     }
 }
 
-/// Wraps typed source files `files` in a package clause of the root package.
-pub fn root_package(typer: &mut Typer, files: &[TNodeId]) -> TNodeId {
-    let root = typer.u.root();
-    let tpe = typer.u.intern_type(tasty::Type::Package(root));
-    let name = syntax::ast::TName { name: typer.names.intern(names::nme::ROOT_PKG), is_type: false };
-    let pid = typer.tpd.node(crate::tpd::Tree::Ident { name }, Span::NONE, Some(tpe), Some(root));
-    let stats = typer.tpd.list(files);
-    typer.tpd.node(crate::tpd::Tree::PackageDef { pid, stats }, Span::NONE, Some(tpe), None)
-}
-
 impl<S: SyntheticMembers> Units<S> {
     /// Completes typed unit `typed` of source files `files`: its annotations, type variables,
     /// synthetic members and inline calls. Each stage runs on the files no refusal lies in so far,
@@ -61,6 +51,7 @@ impl<S: SyntheticMembers> Units<S> {
         typer.warn_matches_no_case(files);
         typer.renumber_uniques();
         self.note(&mut typer);
+        self.suspend_readers(&typer, files);
         let typed_diags = typer.diags.items.len();
         if !typer.diags.has_errors()
             && let Some(root) = self.kept_root(&mut typer, typed, files)
