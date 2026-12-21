@@ -190,9 +190,10 @@ Zinc compiles incrementally. With
 `semanticdbEnabled := true` it writes dotty's SemanticDB files for scalafix and Metals
 ([differences](docs/conformance.md#semanticdb)).
 
-The plugin is not on Maven Central: in a checkout of the release's tag, `just
-sbt-plugin-publish-local` publishes it to the local Ivy repository (in another checkout as
-`<version>-SNAPSHOT`).
+The plugin is on Maven Central from the release after 0.3.3 on; `just sbt-plugin-publish-local`
+publishes it to the local Ivy repository (outside a release tag as `<version>-SNAPSHOT`). Without
+`scivoloHome` and `SCIVOLO_HOME`, the plugin downloads the release `scivoloVersion` from GitHub
+into Scivolo's cache, once.
 
 ```scala
 // project/plugins.sbt
@@ -203,6 +204,7 @@ addSbtPlugin("net.reactivecore" % "sbt-scivolo" % "0.3.3")
 // build.sbt
 scalaVersion := "3.9.0"
 scivoloHome := Some(file("/opt/scivolo-0.3.3-macos-arm64"))   // default: the environment's SCIVOLO_HOME
+ThisBuild / scivoloVersion := "0.3.3"                          // release downloaded without a home; default: the plugin's
 ThisBuild / scivoloThreads := 8                                // threads of a compile; default: 4
 ThisBuild / scivoloProcesses := 4                              // experimental: processes of a compile; default: 1
 ```

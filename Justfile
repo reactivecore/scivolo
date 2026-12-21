@@ -1410,6 +1410,13 @@ sbt-plugin-test test="*": dist
 sbt-plugin-publish-local:
     cd sbt-plugin && sbt -batch -Dsbt.global.base={{ sbt_plugin_global }} +publishLocal
 
+# Sign the sbt 1 and sbt 2 plugins and their compiler bridge with gpg's default key into the bundle
+# sbt-plugin/target/sonatype-staging/<version>; with `release=true`, also upload the bundle to Maven
+# Central and release it (credentials: SONATYPE_USERNAME, SONATYPE_PASSWORD).
+[group('distribution'), doc("Sign the sbt plugins for Maven Central; release=true publishes them")]
+sbt-plugin-publish release="false":
+    cd sbt-plugin && sbt -batch -Dsbt.global.base={{ sbt_plugin_global }} +publishSigned {{ if release == "true" { "sonatypeBundleRelease" } else { "" } }}
+
 # Run sbt with the commands `args` in the sbt project `dir`, the distribution as SCIVOLO_HOME;
 # Firefox, which browser tests start, runs headless; sbt 2 runs in the foreground, without its client.
 [group('distribution'), doc("Run sbt in project `dir` with the distribution")]

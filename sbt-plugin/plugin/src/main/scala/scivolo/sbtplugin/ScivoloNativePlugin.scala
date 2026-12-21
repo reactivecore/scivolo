@@ -99,7 +99,7 @@ object ScivoloNativePlugin extends AutoPlugin {
       )
     }
 
-  private val aot = Def.task(ScivoloPlugin.scivoloProgram(scivoloHome.value, "scivolo-aot"))
+  private val aot = Def.task(ScivoloPlugin.scivoloProgram(scivoloDistribution.value, "scivolo-aot"))
 
   /** Determines a hash of the distribution, which changes with its scivolo-aot. */
   private[sbtplugin] val distribution: Def.Initialize[Task[String]] =

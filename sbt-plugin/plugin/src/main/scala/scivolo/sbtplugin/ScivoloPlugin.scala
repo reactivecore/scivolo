@@ -20,7 +20,14 @@ object ScivoloPlugin extends AutoPlugin {
 
   object autoImport {
     val scivoloHome = settingKey[Option[File]](
-      "The Scivolo distribution that compiles the main and test sources (default: the environment's SCIVOLO_HOME)"
+      "The Scivolo distribution that compiles the main and test sources (default: the environment's SCIVOLO_HOME; without one, the release scivoloVersion)"
+    )
+    val scivoloVersion = settingKey[String](
+      "The Scivolo release downloaded from GitHub where scivoloHome is not set (default: the plugin's version)"
+    )
+    @transient
+    val scivoloDistribution = taskKey[File](
+      "The Scivolo distribution in use: scivoloHome, else the release scivoloVersion, downloaded once into Scivolo's cache"
     )
     val scivoloThreads = settingKey[Int](
       "The number of threads of a Scivolo compile, at least 1; its output is the same for any number (default: 4)"
@@ -41,13 +48,20 @@ object ScivoloPlugin extends AutoPlugin {
 
   override def buildSettings: Seq[Setting[?]] = Seq(
     scivoloHome := sys.env.get("SCIVOLO_HOME").map(file),
+    scivoloVersion := Version.value,
     scivoloThreads := DefaultThreads,
     scivoloProcesses := 1
   )
 
   override def projectSettings: Seq[Setting[?]] =
-    (scivoloBridge := Bridge.retrieve(dependencyResolution.value, target.value, streams.value.log)) +:
-      (compiledByScivolo(Compile) ++ compiledByScivolo(Test))
+    Seq(
+      scivoloBridge := Bridge.retrieve(dependencyResolution.value, target.value, streams.value.log),
+      scivoloDistribution := {
+        val home = scivoloHome.value
+        val version = scivoloVersion.value
+        home.getOrElse(Distribution.retrieve(version, streams.value.log)).getAbsoluteFile
+      }
+    ) ++ compiledByScivolo(Compile) ++ compiledByScivolo(Test)
 
   /**
    * Makes Scivolo compile the Scala sources of `config` where `isCompiledByScivolo` holds, its classes
@@ -57,15 +71,15 @@ object ScivoloPlugin extends AutoPlugin {
     val bridge = Def.taskIf {
       if (isCompiledByScivolo.value) Some(scivoloBridge.value) else None
     }
-    val options = Def.task {
-      val scalaJs = (config / scalacOptions).value.contains(ScalaJsOption)
-      val home = scivoloHome.value
-      val threads = scivoloThreads.value
-      val processes = scivoloProcesses.value
-      if (!isCompiledByScivolo.value) Nil
+    val options = Def.taskIf {
+      if (!isCompiledByScivolo.value) Seq.empty[String]
       else {
+        val scalaJs = (config / scalacOptions).value.contains(ScalaJsOption)
+        val threads = scivoloThreads.value
+        val processes = scivoloProcesses.value
         val program = if (scalaJs) "scivolo-js" else "scivolo-jvm"
-        val dist = scivoloProgram(home, program).getParentFile.getParentFile
+        val dist = scivoloDistribution.value
+        scivoloProgram(dist, program)
         if (threads < 1) throw new MessageOnlyException(s"scivoloThreads is $threads, not at least 1")
         if (processes < 1) throw new MessageOnlyException(s"scivoloProcesses is $processes, not at least 1")
         Seq(
@@ -107,12 +121,9 @@ object ScivoloPlugin extends AutoPlugin {
   /** dotty's option compiling for Scala.js, which sbt-scalajs sets. */
   private val ScalaJsOption = "-scalajs"
 
-  /** Determines `program` of distribution `home`, refusing a missing distribution. */
-  private[sbtplugin] def scivoloProgram(home: Option[File], program: String): File = {
-    val dir = home.getOrElse(
-      throw new MessageOnlyException("No Scivolo distribution: set scivoloHome or SCIVOLO_HOME")
-    )
-    val file = dir.getAbsoluteFile / "bin" / program
+  /** Determines `program` of distribution `dir`, refusing a missing program. */
+  private[sbtplugin] def scivoloProgram(dir: File, program: String): File = {
+    val file = dir / "bin" / program
     if (!file.isFile) {
       throw new MessageOnlyException(s"No Scivolo distribution at $dir: $file is missing")
     }
