@@ -63,6 +63,14 @@ const CASES: &[(&str, &str)] = &[
         "typeCheckErrors of code with errors it cannot list",
     ),
     (
+        "trait Semi[A]; object Semi { def apply[A](implicit ev: Semi[A]): Semi[A] = ev }; \
+         trait Newtype2 { type Base; trait Tag extends Any; type Type[A] <: Base & Tag }; \
+         sealed abstract class NemInstances { implicit def semiForNem[A: Semi]: Semi[NemImpl.Type[A]] = null }; \
+         object NemImpl extends NemInstances with Newtype2; object Other extends NemInstances; \
+         object O { import Other._; def g = testing.typeCheckErrors(\"Semi[NemImpl.Type[Char]]\") }",
+        "typeCheckErrors of code with errors it cannot list",
+    ),
+    (
         "object a { class Box }; object b { class Box }; \
          @annotation.implicitNotFound(\"Sh of ${A} and ${B}\") trait Sh[A, B]; \
          object O { def g = testing.typeCheckErrors(\"summon[Sh[a.Box, b.Box]]\") }",

@@ -24,7 +24,7 @@ impl ImplicitClause {
         formal: TypeId,
         s: SymbolId,
     ) -> Option<String> {
-        let path = candidate_path(t, s, formal)?;
+        let path = candidate_path(t, s, formal, self.ctx)?;
         let mark = t.constraint.mark();
         let found = applied_text(t, s, formal, self.ctx, Some(self.at));
         t.constraint.rollback(mark);
@@ -50,7 +50,7 @@ impl ImplicitClause {
         formal: TypeId,
         s: SymbolId,
     ) -> Option<String> {
-        let path = candidate_path(t, s, formal)?;
+        let path = candidate_path(t, s, formal, self.ctx)?;
         let mark = t.constraint.mark();
         let tparams = out_of_bounds(t, s, formal);
         t.constraint.rollback(mark);
@@ -181,12 +181,17 @@ pub fn static_path(t: &mut Typer<'_>, s: SymbolId) -> Option<String> {
     path_in(t, t.u.symbol(s).name.clone(), owner)
 }
 
-/// The path dotty prints for candidate `s` of the search for `formal`: its `static_path`, or, for
-/// an implicit a class defines and an object of the implicit scope of `formal` inherits, the path
-/// of the object with its name, as `pkg.Impl.semiFor` for `object Impl extends Instances`.
-pub fn candidate_path(t: &mut Typer<'_>, s: SymbolId, formal: TypeId) -> Option<String> {
+/// The path dotty prints for candidate `s` of the search for `formal` in `ctx`: its `static_path`,
+/// or, for an implicit a class defines and an object of the implicit scope of `formal` inherits,
+/// the path of the object with its name, as `pkg.Impl.semiFor` for `object Impl extends
+/// Instances`; `None` for such an implicit also visible in `ctx`, as through an import.
+fn candidate_path(t: &mut Typer<'_>, s: SymbolId, formal: TypeId, ctx: Ctx) -> Option<String> {
     if let Some(path) = static_path(t, s) {
         return Some(path);
+    }
+    let visible = t.contextual_implicits(ctx, &mut |_, _| true).ok()?;
+    if visible.iter().flatten().any(|c| c.sym == s) {
+        return None;
     }
     let scope = t.implicit_scope(formal).ok()?;
     let prefix = scope.into_iter().find(|c| c.sym == s)?.prefix?;

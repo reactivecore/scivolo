@@ -94,9 +94,7 @@ impl Typer<'_> {
         let mut through_class = false;
         let object = prefix
             .filter(|&p| !matches!(self.u.ty(p), Type::This(_) | Type::NoPrefix))
-            .and_then(|p| self.u.sym_of(p).or_else(|| self.u.resolve_ref(p)))
-            .filter(|&m| self.u.is_module(m))
-            .and_then(|m| self.u.module_class(m));
+            .and_then(|p| self.prefix_object_class(p));
         let mut owner = object.or(self.u.symbol(sym).owner);
         while let Some(o) = owner {
             let s = self.u.symbol(o);

@@ -78,7 +78,8 @@ impl Typer<'_> {
     }
 
     /// The abstract type of an object, not opaque and without a lower bound, that `t` refers to or
-    /// applies; also one the object inherits, as `O.Type` of `object O extends Newtype`.
+    /// applies; also one the object inherits, as `O.Type` of `object O extends Newtype`. `None` for
+    /// a type that more than one class of the object declares, whose bounds dotty intersects.
     fn object_abstract_type(&mut self, t: TypeId) -> Option<SymbolId> {
         let tycon = self.u.applied(t).map_or(t, |(tycon, _)| tycon);
         let (prefix, s) = match *self.u.ty(tycon) {
@@ -90,19 +91,31 @@ impl Typer<'_> {
         if sym.kind != Kind::Type || sym.is_opaque() {
             return None;
         }
-        let of_object = |t: &mut Self, o: SymbolId| t.u.is_module_class(o) || t.u.is_module(o);
-        let owner = sym.owner;
-        if !owner.is_some_and(|o| of_object(self, o))
-            && !prefix
-                .and_then(|p| self.u.sym_of(p).or_else(|| self.u.resolve_ref(p)))
-                .is_some_and(|o| of_object(self, o))
-        {
+        let (name, owner) = (sym.name.clone(), sym.owner);
+        let class = match owner.filter(|&o| self.u.is_module_class(o)) {
+            Some(o) => o,
+            None => self.prefix_object_class(prefix?)?,
+        };
+        let declaring = self.u.linearization(class).into_iter().filter(|&c| {
+            let decls = self.u.symbol(c).decls.clone();
+            decls.iter().any(|&d| self.u.symbol(d).kind == Kind::Type && self.u.symbol(d).name == name)
+        });
+        if declaring.count() != 1 {
             return None;
         }
         let info = self.u.info(s);
         let info = self.u.lambda_bounds(info);
         let (lo, _) = self.u.bounds(info)?;
         self.u.is_nothing_bound(lo).then_some(s)
+    }
+
+    /// Determines the class of the object prefix `p` refers to, as that of `O` for `O.T`.
+    pub fn prefix_object_class(&mut self, p: TypeId) -> Option<SymbolId> {
+        let o = self.u.sym_of(p).or_else(|| self.u.resolve_ref(p))?;
+        match self.u.is_module_class(o) {
+            true => Some(o),
+            false => self.u.is_module(o).then(|| self.u.module_class(o)).flatten(),
+        }
     }
 
     /// Whether `x`, a type argument of implicit `s` without type parameters or variables, lies
