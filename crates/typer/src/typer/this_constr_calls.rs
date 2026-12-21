@@ -98,7 +98,8 @@ impl Typer<'_> {
         self.tpd.sym(callee).filter(|&s| self_call && self.u.symbol(s).name == nme::CONSTRUCTOR)
     }
 
-    fn is_primary_constructor(&self, ctor: SymbolId) -> bool {
+    /// Whether `ctor` is the primary constructor of its class.
+    pub fn is_primary_constructor(&self, ctor: SymbolId) -> bool {
         let class = self.u.symbol(ctor).owner;
         class.and_then(|c| self.syms.primary_ctors.get(&c)) == Some(&ctor)
     }

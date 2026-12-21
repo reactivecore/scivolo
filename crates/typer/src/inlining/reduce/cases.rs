@@ -145,7 +145,7 @@ impl Reducer<'_, '_> {
                 }
             }
         }
-        for c in self.i.tpd.children(t) {
+        for c in self.i.tpd.traversed(t) {
             self.subst(m, c);
         }
         self.i.fold_constants(t);

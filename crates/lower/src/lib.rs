@@ -308,6 +308,7 @@ fn lower_with_rules<R>(
     };
     let late =
         late.map_or(Ok(()), |(at, what)| Err(Unsupported { by_typer: true, ..Unsupported::new(at, what) }));
+    phases::inline_traces::transform(&mut l, root);
     let out = prep
         .and(late)
         .and_then(|()| codegen::annotations::check_annotations(&mut l, root))

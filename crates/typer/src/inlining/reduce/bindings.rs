@@ -61,7 +61,7 @@ impl Reducer<'_, '_> {
         {
             return Some(t);
         }
-        self.i.tpd.children(t).into_iter().find_map(|c| self.unusable_ref_in(c))
+        self.i.tpd.traversed(t).into_iter().find_map(|c| self.unusable_ref_in(c))
     }
 
     /// Flags `s` erased.
@@ -82,7 +82,7 @@ impl Reducer<'_, '_> {
                 self.unusable.insert(s);
             }
         }
-        for c in self.i.tpd.children(rhs) {
+        for c in self.i.tpd.traversed(rhs) {
             self.adjust_erased(s, c);
         }
     }
@@ -90,6 +90,6 @@ impl Reducer<'_, '_> {
     /// Whether `t` refers to an erased definition.
     pub fn refers_to_erased(&self, t: TNodeId) -> bool {
         self.i.tpd.sym(t).is_some_and(|s| self.i.is_erased(s))
-            || self.i.tpd.children(t).into_iter().any(|c| self.refers_to_erased(c))
+            || self.i.tpd.traversed(t).into_iter().any(|c| self.refers_to_erased(c))
     }
 }

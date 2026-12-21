@@ -40,17 +40,33 @@ impl Typer<'_> {
 
     /// The class of full name `full`; for an enum class the desugaring named with its local owners
     /// (`Outer._$E`), the class of its simple name visible in `ctx` if the desugaring gives it
-    /// that name.
+    /// that name. In a local class the visible one comes first: an enum in a block of a class body
+    /// shares its full name with a member enum of the class.
     fn full_class(&mut self, full: &str, ctx: Ctx) -> Option<SymbolId> {
-        if let Some(s) = self.resolve_full_name(full, true) {
-            return Some(s);
+        if self.in_local_class(ctx.owner)
+            && let Some(c) = self.visible_class(full, ctx)
+        {
+            return Some(c);
         }
+        self.resolve_full_name(full, true).or_else(|| self.visible_class(full, ctx))
+    }
+
+    /// Whether `owner` is or lies in a class defined in a block.
+    fn in_local_class(&self, owner: SymbolId) -> bool {
+        let owners = std::iter::successors(Some(owner), |&o| self.u.symbol(o).owner);
+        let mut classes = owners.filter(|&o| self.u.symbol(o).kind == Kind::Class);
+        classes.any(|c| self.u.symbol(c).owner.is_some_and(|o| self.u.symbol(o).kind.is_term()))
+    }
+
+    /// The class visible in `ctx` by the simple name of `full`, if the desugaring names it `full`.
+    fn visible_class(&mut self, full: &str, ctx: Ctx) -> Option<SymbolId> {
         let simple = full.rsplit_once('.').map_or(full, |(_, s)| s).trim_start_matches("_$");
         self.class_named(simple, ctx).filter(|&c| self.desugared_name(c) == full)
     }
 
     /// The full name the desugaring gives class `c`: its owners' names, a `_$` per method or
-    /// value owner, `<empty>` for a local class outside classes; the code of `typeChecks` a unit.
+    /// value owner, none for the primary constructor, which owns the parent calls' arguments,
+    /// `<empty>` for a local class outside classes; the code of `typeChecks` a unit.
     fn desugared_name(&self, c: SymbolId) -> String {
         let name = &self.u.symbol(c).name;
         let mut terms = 0;
@@ -64,6 +80,8 @@ impl Typer<'_> {
                     break (!matches!(package.as_str(), "" | nme::EMPTY_PACKAGE)).then_some(package);
                 }
                 _ if self.u.symbol(o).name == nme::ANON_FUN => {}
+                _ if self.u.symbol(o).name.starts_with(nme::LOCAL_DUMMY_PREFIX) => {}
+                _ if self.is_primary_constructor(o) => {}
                 _ if self.u.symbol(o).name == "$typingDummy" => break None,
                 _ => terms += 1,
             }

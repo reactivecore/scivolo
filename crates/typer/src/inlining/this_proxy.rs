@@ -167,7 +167,7 @@ impl Inlining<'_> {
                 }
             }
         }
-        for c in self.tpd.children(t) {
+        for c in self.tpd.traversed(t) {
             self.this_refs(c, cls, uses, outer);
         }
     }

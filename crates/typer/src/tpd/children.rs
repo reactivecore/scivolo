@@ -187,6 +187,25 @@ pub fn try_map_children<C: AsMut<Tpd> + ?Sized, E>(
     Ok(changed)
 }
 
+/// `map_children` without the call of an `Inlined` tree, which stays as it is (dotty's `TreeMap`).
+pub fn map_traversed<C: AsMut<Tpd> + ?Sized>(cx: &mut C, t: TNodeId, f: &mut MapChild<C>) -> bool {
+    let Ok(changed) = try_map_traversed(cx, t, &mut |cx, c| Ok::<_, Infallible>(f(cx, c)));
+    changed
+}
+
+/// `map_traversed` with a mapping that can fail, as `try_map_children`.
+pub fn try_map_traversed<C: AsMut<Tpd> + ?Sized, E>(
+    cx: &mut C,
+    t: TNodeId,
+    f: &mut TryMapChild<C, E>,
+) -> Result<bool, E> {
+    let call = match *cx.as_mut().tree(t) {
+        super::Tree::Inlined { call, .. } => call,
+        _ => None,
+    };
+    try_map_children(cx, t, &mut |cx, c| if Some(c) == call { Ok(c) } else { f(cx, c) })
+}
+
 fn map_one<C: AsMut<Tpd> + ?Sized, E>(
     cx: &mut C,
     c: &mut TNodeId,

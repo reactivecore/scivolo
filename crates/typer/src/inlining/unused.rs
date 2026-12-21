@@ -7,7 +7,7 @@
 use super::purity::PURE_PATH;
 use super::{Inlining, Unsupported};
 use crate::tpd::TreeTypeMap;
-use crate::tpd::{TNodeId, Tree as T, try_map_children};
+use crate::tpd::{TNodeId, Tree as T, try_map_traversed};
 use names::nme;
 use rustc_hash::FxHashMap;
 use tasty::tags::{CASE, INLINE, MUTABLE, SYNTHETIC, TRAIT};
@@ -108,7 +108,7 @@ impl Inlining<'_> {
             T::Block { stats, expr } if stats.is_empty() => expr,
             _ => t,
         };
-        let changed = try_map_children(self, t, &mut |i, c| i.inline_once(c, once, owner))?;
+        let changed = try_map_traversed(self, t, &mut |i, c| i.inline_once(c, once, owner))?;
         if changed && matches!(self.tpd.tree(t), T::Apply { .. }) {
             self.beta_reduce(t, owner)
         } else {

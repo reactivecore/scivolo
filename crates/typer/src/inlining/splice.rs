@@ -6,7 +6,7 @@
 
 use super::macros::{MacroArg, MacroError};
 use super::{Inlining, Unsupported};
-use crate::tpd::{Mark, TNodeId, Tree as T, map_children};
+use crate::tpd::{Mark, TNodeId, Tree as T, map_traversed};
 use crate::typer::RefusalKind;
 use rustc_hash::FxHashMap;
 use tasty::defn::{RUNTIME_EXPR, TYPE_OF};
@@ -132,7 +132,7 @@ impl Inlining<'_> {
         {
             return self.without_outer_inlined(expansion);
         }
-        map_children(self, t, &mut |i, c| i.without_outer_inlined(c));
+        map_traversed(self, t, &mut |i, c| i.without_outer_inlined(c));
         t
     }
 

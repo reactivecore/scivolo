@@ -279,7 +279,7 @@ impl Inlining<'_> {
             }
         }
         let expr = self.result_expr(t);
-        crate::tpd::map_children(self, t, &mut |i, c| i.literals_for_pure_constants(c));
+        crate::tpd::map_traversed(self, t, &mut |i, c| i.literals_for_pure_constants(c));
         if let Some(e) = self.result_expr(t).filter(|&e| Some(e) != expr) {
             self.tpd.get_mut(t).tpe = self.tpd.get(e).tpe;
         }

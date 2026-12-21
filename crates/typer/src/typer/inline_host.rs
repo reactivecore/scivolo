@@ -2,7 +2,7 @@
 //! context of each inline call and searches implicit arguments for them.
 
 use super::deferred_errors::NotedText;
-use super::implicits::{UNLISTED, summoned_expansion_failure_text, summoned_not_found_text};
+use super::implicits::{OTHER_ELEMENTS, UNLISTED, summoned_expansion_failure_text, summoned_not_found_text};
 use super::{Refusal, RefusalKind, SearchSite, Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
@@ -139,7 +139,7 @@ impl Host for Typer<'_> {
             catch_unwind(AssertUnwindSafe(|| match self.implicit_arg_ignoring((pt, ignored), at, ctx) {
                 Ok(t) if !force => self.define_tree_since(t, first_var).map(|()| Some(t)),
                 Ok(t) => self.define_tree(t, true).map(|()| Some(t)),
-                Err(r) if r.is_misfit() => Ok(None),
+                Err(r) if r.is_misfit() && r != OTHER_ELEMENTS => Ok(None),
                 Err(r) => Err(r),
             }));
         self.swap_lent((u, tpd, names, fresh));

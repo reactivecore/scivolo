@@ -73,6 +73,7 @@ mod hoist_super_args;
 mod ident_prefix;
 mod initializers;
 mod inline_patterns;
+pub mod inline_traces;
 mod interpolators;
 mod java_enum_forwarders;
 pub(crate) mod java_enums;
