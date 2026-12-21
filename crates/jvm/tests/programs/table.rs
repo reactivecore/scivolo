@@ -1333,4 +1333,9 @@ pub const PROGRAMS: &[Program] = &[
         "namedthroughviews",
         "calls with named arguments only the method of a view on the qualifier has (#1243)",
     ),
+    program(
+        "overloadcycle",
+        "overloadcycle",
+        "overloads without result types calling overloads that create anonymous classes (#1248)",
+    ),
 ];
