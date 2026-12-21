@@ -1009,3 +1009,48 @@ object M:
         assert_eq!(out, Ok(dotty));
     }
 }
+
+/// Classes and members defined in a quote or an inline method of a library keep their
+/// annotations in the class file, also the members of a class local to an inline method, Java
+/// annotations in dotty's order: `@SerialVersionUID`, Java annotations, `@throws` and
+/// `@volatile`, as in dotty (#1265).
+#[test]
+fn classes_in_quotes_and_inline_methods_keep_their_annotations() {
+    let lib = r#"package qa
+import scala.quoted.*
+object M:
+  inline def uid: Long = ${ uidImpl }
+  def uidImpl(using Quotes): Expr[Long] =
+    '{ @SerialVersionUID(7L) class S extends Serializable; java.io.ObjectStreamClass.lookup(classOf[S]).getSerialVersionUID }
+  inline def made: AnyRef = ${ madeImpl }
+  def madeImpl(using Quotes): Expr[AnyRef] = '{
+    @java.lang.FunctionalInterface @java.lang.Deprecated @deprecated("c", "1") class S:
+      @throws[java.io.IOException] def t(): Int = 1
+      @java.lang.Deprecated val f: Int = 2
+    new S
+  }
+  inline def inlined: AnyRef =
+    @SerialVersionUID(8L) @java.lang.FunctionalInterface @java.lang.Deprecated class I extends Serializable
+    new I
+  inline def members: AnyRef =
+    class K:
+      @throws[java.io.IOException] def t(): Int = 1
+      @java.lang.Deprecated val f: Int = 2
+      @volatile var v: Int = 3
+    new K
+"#;
+    let defs = r#"def anns(a: Array[java.lang.annotation.Annotation]) = a.map(_.annotationType.getName).mkString(",")
+def shown(c: Class[?]): String =
+  val t = c.getDeclaredMethod("t").getExceptionTypes.map(_.getName).mkString(",")
+  List(anns(c.getAnnotations), t, anns(c.getDeclaredField("f").getAnnotations)).mkString(" ")
+def uid(c: Class[?]): String = java.io.ObjectStreamClass.lookup(c).getSerialVersionUID.toString
+def volatile(c: Class[?]): Boolean = java.lang.reflect.Modifier.isVolatile(c.getDeclaredField("v").getModifiers)
+"#;
+    let call = r#"s"${qa.M.uid} ${shown(qa.M.made.getClass)} ${uid(qa.M.inlined.getClass)} ${anns(qa.M.inlined.getClass.getAnnotations)} ${shown(qa.M.members.getClass)} ${volatile(qa.M.members.getClass)}""#;
+    if let Some(out) = printed_beside("quoted-class-annotations", &[("M.scala", lib)], defs, call) {
+        let dotty = "7 java.lang.Deprecated,java.lang.FunctionalInterface java.io.IOException \
+                     java.lang.Deprecated 8 java.lang.Deprecated,java.lang.FunctionalInterface  \
+                     java.io.IOException java.lang.Deprecated true\n";
+        assert_eq!(out, dotty);
+    }
+}
