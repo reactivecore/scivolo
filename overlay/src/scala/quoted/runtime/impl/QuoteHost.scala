@@ -162,6 +162,18 @@ object QuoteHost {
   private val reprs = scala.collection.mutable.HashMap.empty[Int, TypeImpl]
   private var reprsOf = -1
 
+  /** The splice scope of the `Expr`s made now: `0` for the macro's, one for each hole filled. */
+  var scope: Int = 0
+  private var scopes = 0
+
+  /** Runs `body` in a new splice scope (dotty's `SpliceScope.contextWithNewSpliceScope`). */
+  def inNewScope[T](body: => T): T = {
+    val outer = scope
+    scopes += 1
+    scope = scopes
+    try body finally scope = outer
+  }
+
   def exprId(e: Expr[?]): Int = e match {
     case e: ExprImpl if e.expansion == expansion() => e.id
     case _: ExprImpl                               => throw new Unsupported("an Expr of another macro expansion")
@@ -173,35 +185,4 @@ object QuoteHost {
     case _: TypeImpl                               => throw new Unsupported("a Type of another macro expansion")
     case _                                         => throw new Unsupported("a Type made outside the frontend")
   }
-}
-
-/** An operation of `Quotes` the frontend does not implement; it refuses the expansion running
- *  also when the macro catches it.
- */
-final class Unsupported(what: String) extends RuntimeException(what) {
-  QuoteHost.refuse(what)
-}
-
-/** An `Expr`, or a `Tree` if `tree`. */
-final class ExprImpl(val id: Int, val expansion: Int, val tree: Boolean) extends Expr[Any] {
-  override def toString: String = if (tree) throw new Unsupported("Tree.toString") else super.toString
-  override def equals(that: Any): Boolean = that match {
-    case e: ExprImpl => (this eq e) || tree == e.tree && running && e.running && (id == e.id || identity == e.identity)
-    case _           => false
-  }
-  override def hashCode: Int = if (running) identity else System.identityHashCode(this)
-  private def running: Boolean = expansion == QuoteHost.expansion()
-  private def identity: Int = ReflectOps.one("treeIdentity", id)
-}
-
-/** A `Type`, or a `TypeRepr` if `repr`. */
-final class TypeImpl(val id: Int, val expansion: Int, val repr: Boolean) extends Type[Nothing] {
-  override def toString: String =
-    if (repr) ReflectOps.text("typeString", QuoteHost.typeId(this)) else super.toString
-  override def equals(that: Any): Boolean = that match {
-    case t: TypeImpl if repr && t.repr => (this eq t) || identity == t.identity
-    case _                             => this eq that.asInstanceOf[AnyRef]
-  }
-  override def hashCode: Int = if (repr) identity else System.identityHashCode(this)
-  private def identity: Int = ReflectOps.one("typeIdentity", QuoteHost.typeId(this))
 }

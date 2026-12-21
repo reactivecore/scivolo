@@ -56,14 +56,16 @@ final class QuotesImpl extends Quotes, QuoteUnpickler, QuoteMatching, ReflectSup
     var hole = 0
     while (hole < holes) {
       if (termHole == null) throw new Unsupported("a quote with holes but no hole function")
-      val args = (0 until QuoteHost.holeArgCount(quote, hole)).map { i =>
-        val arg = QuoteHost.holeArg(quote, hole, i)
-        if (arg >= 0) QuoteHost.expr(arg) else QuoteHost.quotedType(-1 - arg)
+      val filled = QuoteHost.inNewScope {
+        val args = (0 until QuoteHost.holeArgCount(quote, hole)).map { i =>
+          val arg = QuoteHost.holeArg(quote, hole, i)
+          if (arg >= 0) QuoteHost.expr(arg) else QuoteHost.quotedType(-1 - arg)
+        }
+        val outer = reflect.asInstanceOf[ReflectImpl]
+        val holes = (if (outer.searchHoles == null) Array.empty[Int] else outer.searchHoles) ++ Array(quote, hole)
+        val inner = new QuotesImpl().within(outer.searchOwner, holes, outer.searchHolesUnknown)
+        termHole.nn(QuoteHost.holeIndex(quote, hole), args, inner)
       }
-      val outer = reflect.asInstanceOf[ReflectImpl]
-      val holes = (if (outer.searchHoles == null) Array.empty[Int] else outer.searchHoles) ++ Array(quote, hole)
-      val inner = new QuotesImpl().within(outer.searchOwner, holes, outer.searchHolesUnknown)
-      val filled = termHole.nn(QuoteHost.holeIndex(quote, hole), args, inner)
       QuoteHost.fillHole(quote, hole, QuoteHost.exprId(filled))
       hole += 1
     }

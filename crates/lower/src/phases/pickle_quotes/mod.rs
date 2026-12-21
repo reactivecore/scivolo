@@ -12,6 +12,7 @@ mod captured_apps;
 mod captured_types;
 mod class_bound;
 mod heal;
+mod hole_lambda;
 mod holes;
 mod places;
 mod reflect;
@@ -132,7 +133,7 @@ fn pickle(l: &mut Lower, t: TNodeId, q: Quoted, owner: SymbolId, at: &Place) -> 
     );
     let pickled = pickled(l, root, &holes.holes, span, at)?;
     let types = types(l, &tag_refs);
-    let term_holes = holes::lambda(l, &holes.contents, owner);
+    let term_holes = hole_lambda::lambda(l, &holes.contents, owner);
     let call =
         unpickled(l, q.quotes, ("unpickleExprV2", "scala.quoted.Expr", q.tpe), &[pickled, types, term_holes]);
     let call = l.with_span(call, l.tpd.span(body));

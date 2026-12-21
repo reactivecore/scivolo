@@ -20,9 +20,16 @@ impl Host {
         {
             let root = q.root;
             let fillings = self.fillings(expr);
+            let annotated = q.annotated.clone();
             let (filled, mut copies) = self.reflect().fill_holes(root, &fillings)?;
             self.note_filled(root, filled, std::mem::take(&mut copies.fillings));
             self.note_copies(copies);
+            for s in annotated {
+                let trees = self.made.quote_annotations.get(&s).cloned().unwrap_or_default();
+                let filled = trees.into_iter().map(|t| Ok(self.reflect().fill_holes(t, &fillings)?.0));
+                let filled = filled.collect::<Fallible<Vec<_>>>()?;
+                self.made.quote_annotations.insert(s, filled);
+            }
             if let Some(Expr::Quote(q)) = self.exprs.get_mut(expr as usize) {
                 (q.root, q.seen) = (filled, true);
             }
@@ -55,7 +62,7 @@ impl Host {
     pub fn add_copy(&mut self, original: u32, tree: TNodeId) -> u32 {
         match self.exprs.get(original as usize) {
             Some(Expr::Quote(_)) => {
-                let quote = Unpickled { root: tree, holes: Vec::new(), seen: true };
+                let quote = Unpickled { root: tree, holes: Vec::new(), seen: true, annotated: Vec::new() };
                 self.exprs.push(Expr::Quote(quote));
                 self.exprs.len() as u32 - 1
             }

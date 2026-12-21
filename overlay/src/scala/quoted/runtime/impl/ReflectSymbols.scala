@@ -189,9 +189,7 @@ trait ReflectSymbols extends reflectModule, ReflectDeclarations { self: reflect.
 
   private def symbol(id: Int): Symbol = new SymbolImpl(id).asInstanceOf[Symbol]
 
-  /** The symbol whose `asQuotes` these `Quotes` are, `-1` for none, then the pairs of a quote and
-   *  its hole they fill, outermost first.
-   */
+  /** The `asQuotes` symbol (`-1` for none), then the quotes and holes filled, outermost first. */
   def ownerScope: Seq[Int]
 
   private def refused(what: String): Nothing = throw new Unsupported(what)

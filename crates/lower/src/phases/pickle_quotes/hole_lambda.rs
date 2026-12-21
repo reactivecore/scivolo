@@ -1,0 +1,121 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/transform/PickleQuotes.scala
+//! The `termHoles` lambda of a quote.
+
+use super::bound;
+use crate::Lower;
+use crate::definitions::symbol;
+use crate::phases::{lift_names::fresh, walk::subtrees};
+use names::nme;
+use syntax::ast::Span;
+use tasty::tags::SYNTHETIC;
+use tasty::{Flags, Kind, SymbolId, Type, TypeId};
+use typer::tpd::{MatchKind, TNodeId, Tree};
+
+/// `null` without holes, else `(idx, contents, quotes) => idx match { case i => content_i(quotes) }`
+/// in `owner`, `content_i` its parameters bound to `contents`, the only case's body without a
+/// match; each tree spanned as dotty's constructors span it, from its children.
+pub fn lambda(l: &mut Lower, contents: &[(TNodeId, Vec<SymbolId>)], owner: SymbolId) -> TNodeId {
+    if contents.is_empty() {
+        return l.null_literal(Span::NONE);
+    }
+    let [int, any, quotes, seq, expr, function] =
+        ["Int", "Any", "quoted.Quotes", "collection.immutable.Seq", "quoted.Expr", "Function3"]
+            .map(|c| l.u.class_ref(&format!("scala.{c}")));
+    let seq = l.u.intern_applied(seq, &[any]);
+    let result = l.u.intern_applied(expr, &[any]);
+    let params = [(nme::IDX, int), (nme::CONTENTS, seq), (nme::QUOTES, quotes)].map(|(n, t)| {
+        let n = fresh(l, owner, n);
+        (l.u.intern_name(&n), t)
+    });
+    let anon = l.u.define(symbol(nme::ANON_FUN, Kind::Def, owner, Flags::default().with(SYNTHETIC)));
+    let binder = l.u.fresh_binder();
+    let info = l.u.intern_method(binder, &params, result, false, false);
+    l.u.set_info(anon, info);
+    for (c, _) in contents {
+        reown(l, *c, anon);
+    }
+    let def = l.forwarding_def(anon, Span::NONE, |l, args, _| {
+        let [idx, seq_param, quotes_param] = [0, 1, 2].map(|i| l.tpd.sym(args[i]).expect("a parameter"));
+        let (mut at, mut bound_at) = (Span::NONE, Span::NONE);
+        let rhss: Vec<TNodeId> = contents
+            .iter()
+            .map(|(c, params)| {
+                let c = bound::bound(l, (*c, params), (seq_param, anon), &mut bound_at);
+                applied(l, c, quotes_param, quotes, &mut at)
+            })
+            .collect();
+        if let &[rhs] = &rhss[..] {
+            return rhs;
+        }
+        let tpe = rhss.iter().map(|&r| l.tpd.tpe(r)).reduce(|a, b| l.u.lub(a, b)).expect("a case");
+        let cases: Vec<TNodeId> = rhss
+            .into_iter()
+            .enumerate()
+            .map(|(i, body)| {
+                let pat = l.int_literal(i as i32);
+                let case = l.tpd.node(Tree::CaseDef { pat, guard: None, body }, Span::NONE, Some(tpe), None);
+                l.positioned(case)
+            })
+            .collect();
+        let cases = l.tpd.list(&cases);
+        let unchecked = l.u.class_ref(tasty::defn::UNCHECKED);
+        let annotated = l.u.intern_type(Type::Annotated(int, unchecked));
+        let expr = l.ident(idx, Span::NONE);
+        let tpt = l.type_tree(annotated, Span::NONE);
+        let selector = l.tpd.node(Tree::Typed { expr, tpt }, Span::NONE, Some(annotated), None);
+        let selector = Some(l.positioned(selector));
+        let m =
+            l.tpd.node(Tree::Match { selector, cases, kind: MatchKind::Plain }, Span::NONE, Some(tpe), None);
+        l.positioned(m)
+    });
+    let def = l.positioned(def);
+    let function = l.u.intern_applied(function, &[int, seq, quotes, result]);
+    let meth = l.ident(anon, Span::NONE);
+    let env = l.tpd.list(&[]);
+    let closure = l.tpd.node(Tree::Closure { env, meth, tpt: None }, Span::NONE, Some(function), None);
+    let block = l.block(&[def], closure, Span::NONE);
+    l.positioned(block)
+}
+
+/// `content.apply(quotes.asInstanceOf[Quotes])`, `content` a context function of `Quotes`; the
+/// reference to `quotes` at `at`, the span the first reference got, as dotty shares one.
+fn applied(l: &mut Lower, content: TNodeId, quotes: SymbolId, quotes_type: TypeId, at: &mut Span) -> TNodeId {
+    let tpe = l.u.widen(l.tpd.tpe(content));
+    let class = l.u.class_symbol(tpe).expect("a context function");
+    let apply = l.u.member(class, nme::APPLY)[0];
+    let result = l.u.applied(tpe).and_then(|(_, args)| args.last().copied()).expect("a function's result");
+    let fun = l.select(content, apply, Span::NONE);
+    let fun = l.positioned(fun);
+    let quotes = l.ident(quotes, *at);
+    let cast_fun = l.select(quotes, l.defs.as_instance_of, Span::NONE);
+    let cast_fun = l.positioned(cast_fun);
+    let tpt = l.type_tree(quotes_type, Span::NONE);
+    let targs = l.tpd.list(&[tpt]);
+    let cast = Tree::TypeApply { fun: cast_fun, args: targs };
+    let cast = l.tpd.node(cast, Span::NONE, Some(quotes_type), Some(l.defs.as_instance_of));
+    let cast = l.positioned(cast);
+    let call = l.apply(fun, &[cast], result, Span::NONE);
+    let call = l.positioned(call);
+    *at = l.tpd.span(quotes);
+    call
+}
+
+/// Makes `anon` the owner of the definitions under `t` that no other one of them owns.
+fn reown(l: &mut Lower, t: TNodeId, anon: SymbolId) {
+    let defined: Vec<SymbolId> = subtrees(l.tpd, t)
+        .into_iter()
+        .filter(|&s| {
+            matches!(
+                l.tpd.tree(s),
+                Tree::ValDef { .. } | Tree::DefDef { .. } | Tree::TypeDef { .. } | Tree::Bind { .. }
+            )
+        })
+        .filter_map(|s| l.tpd.sym(s))
+        .collect();
+    for &sym in &defined {
+        if l.u.owner_past_dummy(sym).is_none_or(|o| !defined.contains(&o)) {
+            l.u.set_owner(sym, anon);
+        }
+    }
+}

@@ -41,6 +41,9 @@ pub struct Made {
     pub copied: typer::inlining::Copies,
     pub args: super::from_symbol::Args,
     pub annotations: typer::inlining::Annotations,
+    /// The annotation trees of the definitions in the quotes unpickled, their holes filled once
+    /// the macro looked at their quote.
+    pub quote_annotations: typer::inlining::Annotations,
 }
 
 impl Host {

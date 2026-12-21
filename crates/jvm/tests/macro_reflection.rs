@@ -869,3 +869,76 @@ object M:
         assert_eq!(out, Ok(dotty.to_owned()));
     }
 }
+
+/// Annotations of a quote's definitions that name a later definition (also a sealed trait's
+/// `@Child`s) or hold a splice are read as dotty reads them; `Symbol.spliceOwner` in a class's
+/// parents is its constructor, in its body's statements its local dummy; an `Expr` of an outer
+/// splice scope differs from the same tree's `asExpr` in a nested splice (#926).
+#[test]
+fn quotes_read_annotations_lazily_and_answer_class_owners_and_scopes() {
+    let lib = r#"package pq
+import scala.quoted.*
+class note(val s: String) extends scala.annotation.StaticAnnotation
+class Base(val s: String):
+  def get: String = s
+object M:
+  def anns(using Quotes)(t: quotes.reflect.Tree): String =
+    import quotes.reflect.*
+    val acc = new TreeAccumulator[List[String]]:
+      def foldTree(xs: List[String], tree: Tree)(owner: Symbol): List[String] = tree match
+        case d: Definition if d.symbol.annotations.nonEmpty =>
+          foldOverTree(xs :+ (d.symbol.name + ":" + d.symbol.annotations.map(_.show).mkString(",")), tree)(owner)
+        case _ => foldOverTree(xs, tree)(owner)
+    acc.foldTree(Nil, t)(Symbol.spliceOwner).mkString(";")
+  inline def later: String = ${ laterImpl }
+  def laterImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    Expr(anns('{ @note(l) def f(n: Int): Int = n + 1; def l: String = "x"; f(2) }.asTerm))
+  inline def kids: String = ${ kidsImpl }
+  def kidsImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val q = '{ sealed trait T; class A(val i: Int) extends T; object B extends T; (new A(1): T) match { case a: A => a.i; case B => 0 } }
+    Expr(anns(q.asTerm))
+  inline def kidsRun: Int = ${ '{ sealed trait T; class A(val i: Int) extends T; object B extends T; (new A(1): T) match { case a: A => a.i; case B => 0 } } }
+  inline def hole(inline s: String): String = ${ holeImpl('s) }
+  def holeImpl(s: Expr[String])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val q = '{ @note(${ Expr("h") }) def f(n: Int): Int = n + 1; @note($s) def g(n: Int): Int = n; f(g(2)) }
+    Expr(q.show + " | " + anns(q.asTerm))
+  def own(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    Expr(Symbol.spliceOwner.name + "/" + Symbol.spliceOwner.owner.name)
+  inline def owners: String = ${ ownersImpl }
+  def ownersImpl(using Quotes): Expr[String] =
+    '{ class C { var r = ""; r = ${ own } }; new Base(${ own }) {}.get + " " + new C().r }
+  inline def scope(inline x: Int): String = ${ scopeImpl('x) }
+  def cmp(x: Expr[Int], q: Expr[Int])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    Expr(List(x.asTerm.asExpr == x, q.asTerm.asExpr == q, x.asTerm == x.asTerm).mkString(","))
+  def scopeImpl(x: Expr[Int])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val q = '{ 1 + 2 }
+    val outer = List(x.asTerm.asExpr == x, q.asTerm.asExpr == q).mkString(",")
+    '{ ${ Expr(outer) } + " / " + ${ cmp(x, q) } }
+"#;
+    let defs = "object K { val k = 4 }\n";
+    let call = r#"List(pq.M.later, pq.M.kids, pq.M.kidsRun, pq.M.hole("o" + K.k), pq.M.owners, pq.M.scope(K.k + 1)).mkString("\n")"#;
+    let dotty = r#"f:new pq.note(l)
+T:new scala.annotation.internal.Child[B.type](),new scala.annotation.internal.Child[A]()
+1
+{
+  @pq.note("h") def f(n: scala.Int): scala.Int = n.+(1)
+  @pq.note("o".+(K.k)) def g(`n₂`: scala.Int): scala.Int = `n₂`
+  f(g(2))
+} | f:new pq.note("h");g:new pq.note("o".+(K.k))
+<init>/$anon <local C>/C
+true,true / false,false,true
+"#;
+    if let Some(out) = printed_beside("quote-lazy-annotations-tasty", &[("M.scala", lib)], defs, call) {
+        assert_eq!(out, dotty);
+    }
+    let files = [("M.scala", lib), ("K.scala", defs)];
+    if let Some(out) = printed_in_one_run("quote-lazy-annotations-run", &files, call) {
+        assert_eq!(out, Ok(dotty.to_owned()));
+    }
+}

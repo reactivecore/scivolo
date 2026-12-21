@@ -9,11 +9,13 @@ use crate::unpickle::{Quote, QuoteHole};
 use rustc_hash::FxHashMap;
 use tasty::TypeId;
 
-/// The tree of a quote with its types spliced, its term holes, and what was copied for it.
+/// The tree of a quote with its types spliced, its term holes, what was copied for it, and the
+/// annotation trees of its definitions if it has no spliced types.
 pub struct SplicedQuote {
     pub root: crate::tpd::TNodeId,
     pub holes: Vec<QuoteHole>,
     pub copies: Copies,
+    pub annotations: Vec<(tasty::SymbolId, Vec<crate::tpd::TNodeId>)>,
 }
 
 impl Reflect<'_> {
@@ -21,9 +23,9 @@ impl Reflect<'_> {
     /// they stand for, in its trees, the arguments of its holes and the types of the symbols it
     /// defines (dotty's `PickledQuotes.spliceTypes`): the quote is copied with fresh symbols.
     pub fn splice_types(&mut self, quote: Quote) -> Result<SplicedQuote, Refusal> {
-        let Quote { root, spliced, holes, .. } = quote;
+        let Quote { root, spliced, holes, annotations, .. } = quote;
         if spliced.is_empty() {
-            return Ok(SplicedQuote { root, holes, copies: Copies::default() });
+            return Ok(SplicedQuote { root, holes, copies: Copies::default(), annotations });
         }
         let by_node: FxHashMap<_, _> = holes.iter().enumerate().map(|(i, h)| (h.node, i)).collect();
         let refs: FxHashMap<_, TypeId> = spliced.into_iter().collect();
@@ -53,6 +55,6 @@ impl Reflect<'_> {
 
         let holes = copied.into_iter().collect::<Option<_>>();
         let holes = holes.ok_or(Refusal::internal("a quote hole outside the quote's tree"))?;
-        Ok(SplicedQuote { root, holes, copies })
+        Ok(SplicedQuote { root, holes, copies, annotations: Vec::new() })
     }
 }

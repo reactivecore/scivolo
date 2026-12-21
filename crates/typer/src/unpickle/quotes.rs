@@ -20,12 +20,13 @@ pub struct QuoteHole {
 }
 
 /// An unpickled quote: its TASTy file, its tree, the spliced type definitions with the types they stand for,
-/// and its term holes.
+/// its term holes and the annotation trees of its definitions, whose holes are among its own.
 pub struct Quote {
     pub file: FileId,
     pub root: TNodeId,
     pub spliced: Vec<(SymbolId, TypeId)>,
     pub holes: Vec<QuoteHole>,
+    pub annotations: Vec<(SymbolId, Vec<TNodeId>)>,
 }
 
 /// An unpickled quote or quote pattern.
@@ -53,12 +54,14 @@ pub fn quote(
     }
     let call = call.map(|c| p.tpt(c)).transpose()?;
     let expansion = p.term(body)?;
+    p.read_quote_annotations();
     let tpe = p.tpd.tpe(expansion);
     let bindings = p.tpd.list(&[]);
     let root_tree = p.bare(T::Inlined { call, bindings, expansion }, Some(tpe), None);
     let root = p.positioned(root, root_tree);
     let holes = p.holes.take().unwrap_or_default();
-    Ok(Unpickled::Quote(Quote { file: p.file, root, spliced, holes }))
+    let annotations = std::mem::take(&mut p.quoted.read);
+    Ok(Unpickled::Quote(Quote { file: p.file, root, spliced, holes, annotations }))
 }
 
 /// The type whose TASTy is `bytes`, its type holes filled with `types`; `Err` for a type pattern.

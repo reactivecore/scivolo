@@ -67,6 +67,8 @@ pub struct Unpickler<'a> {
     /// The spliced type symbols of the quote read with abstract types bounded by the types of their
     /// pickled holes.
     pickled_holes: Vec<(SymbolId, TypeId)>,
+    /// The annotations of the definitions in quotes.
+    quoted: quoted_annotations::QuotedAnnotations,
 }
 
 impl<'a> Unpickler<'a> {
@@ -76,8 +78,8 @@ impl<'a> Unpickler<'a> {
         file: FileId,
         owner: SymbolId,
     ) -> Self {
-        let (holes, stubs, pickled_holes) = (None, None, Vec::new());
-        Unpickler { u, tpd, names, file, meth: owner, owner, holes, stubs, level: 0, pickled_holes }
+        let (holes, stubs, pickled_holes, quoted) = (None, None, Vec::new(), Default::default());
+        Unpickler { u, tpd, names, file, meth: owner, owner, holes, stubs, level: 0, pickled_holes, quoted }
     }
 }
 
