@@ -2,46 +2,17 @@
 //   compiler/src/dotty/tools/dotc/inlines/Inlines.scala
 //! `scala.compiletime.testing.typeChecks` and `typeCheckErrors` (dotty's `Inlines.Intrinsics`).
 
-use super::{CheckedErrors, Inlining, Unsupported};
+use super::{CheckedErrors, ErrorKind, Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
-use crate::typer::Refusal;
+use crate::typer::{Refusal, RefusalKind};
 use syntax::ast::Span;
 use syntax::ast::constant::Constant as C;
-use syntax::diag::{Diagnostic, Level};
 use syntax::source::SourceFile;
 use tasty::tags::INLINE;
 use tasty::{Kind, SymbolId};
 
 /// The error for code of `typeChecks` that is not a constant string, before the argument shown.
 const NOT_CONSTANT: &str = "argument to compileError must be a statically known String";
-
-/// What reported an error of the code of `typeChecks` (`scala.compiletime.testing.ErrorKind`).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum ErrorKind {
-    Parser,
-    Typer,
-}
-
-/// An error of the code of `typeChecks`: its span in the code, message and kind.
-#[derive(Clone, Debug)]
-pub struct CodeError {
-    pub at: Span,
-    pub message: String,
-    pub kind: ErrorKind,
-}
-
-/// Converts the errors among `diags` to errors of kind `kind` of the code of `typeChecks`, a
-/// parser's at offsets of the code, the typer's in another source; `None` if one is elsewhere.
-pub fn code_errors(diags: &[Diagnostic], kind: ErrorKind) -> CheckedErrors {
-    let errors = diags.iter().filter(|d| d.level == Level::Error);
-    errors
-        .map(|d| {
-            let at = Span::new(d.start, d.end, d.offset?);
-            let at = if kind == ErrorKind::Parser { at.in_other_source() } else { at };
-            at.is_in_other_source().then(|| CodeError { at, message: d.message.clone(), kind })
-        })
-        .collect()
-}
 
 impl Inlining<'_> {
     /// The constant string `code` of `typeChecks(code)` and the errors of parsing, typing it in
@@ -76,19 +47,25 @@ impl Inlining<'_> {
         let ctx = self.phase_ctx(ctx);
         let ctx = self.within_imports(ctx);
         let mark = self.host.error_count();
+        let in_expansion = self.depth > 0 || !self.typer_calls.is_empty();
+        let enclosing_call = self.enclosing_call.or(in_expansion.then_some(self.outermost_span));
         let at = if span.is_in_other_source() { self.outermost_span } else { span };
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-        let errors = match self.host.typed_code(lent, &code, (ctx, at)) {
+        let outer_call = self.host.set_checked_call(enclosing_call.filter(|&c| c != span));
+        let typed = self.host.typed_code(lent, &code, (ctx, at));
+        self.host.set_checked_call(outer_call);
+        let errors = match typed {
             Ok(typed) => {
                 let (bodies, with_inits) = (self.bodies.clone(), self.with_inits.clone());
                 let parts = ((&mut *self.u, &mut *self.tpd), (&mut *self.names, &mut *self.fresh));
                 let mut inlining = Inlining::new(parts.0, parts.1, &mut *self.host, false);
                 (inlining.bodies, inlining.with_inits) = (bodies, with_inits);
                 inlining.checked = true;
-                let in_expansion = self.depth > 0 || !self.typer_calls.is_empty();
-                inlining.enclosing_call = self.enclosing_call.or(in_expansion.then_some(self.outermost_span));
-                let unreported =
-                    |u: Unsupported| Unsupported { refusal: Refusal { error: None, ..u.refusal }, ..u };
+                inlining.enclosing_call = enclosing_call;
+                let unreported = |u: Unsupported| match u.refusal.kind {
+                    RefusalKind::Suspended if u.at.is_in_other_source() => Unsupported { at, ..u },
+                    _ => Unsupported { refusal: Refusal { error: None, ..u.refusal }, ..u },
+                };
                 inlining.transform(typed, owner).map_err(unreported)?;
                 self.error_sources = std::mem::take(&mut inlining.error_sources);
                 self.host.errors_since(mark)

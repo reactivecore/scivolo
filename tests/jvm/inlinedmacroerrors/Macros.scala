@@ -2,6 +2,7 @@ import scala.quoted.*
 
 object Macros {
   inline def fail(inline x: Any): Int = ${ failImpl('x) }
+  transparent inline def tfail(inline x: Any): Int = ${ failImpl('x) }
   def failImpl(x: Expr[Any])(using Quotes): Expr[Int] =
     quotes.reflect.report.errorAndAbort("no such thing")
 

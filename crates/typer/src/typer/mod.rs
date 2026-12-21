@@ -164,6 +164,7 @@ mod lift;
 mod linter;
 mod literals;
 mod macro_args;
+mod macro_calls;
 mod match_trace;
 mod match_type_captures;
 mod match_type_members;
@@ -487,6 +488,12 @@ pub struct Typer<'a> {
     /// Whether a transparent inline expansion in the code of `typeChecks` has a `summonFrom`
     /// without a `case _`.
     pub checked_summons: bool,
+    /// The outermost inline call around the `typeChecks` code being typed, if it is in an
+    /// expansion.
+    pub checked_call: Option<Span>,
+    /// The files with a suspended macro call whose expansion could change a type the file
+    /// declares: in a transparent call or a macro annotation.
+    pub retyping_suspensions: Vec<usize>,
     /// How many constructs outside the subset were reported.
     reports: u32,
     /// `method_info`'s results in universe generation `.0`.
@@ -629,6 +636,8 @@ impl<'a> Typer<'a> {
             undone_unsupported: None,
             checked_code: None,
             checked_summons: false,
+            checked_call: None,
+            retyping_suspensions: Vec::new(),
             reports: 0,
             method_infos: Default::default(),
             probe: None,

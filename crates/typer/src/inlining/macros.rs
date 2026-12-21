@@ -51,6 +51,9 @@ pub struct MacroCall {
     pub searched: Vec<(Question, Answer)>,
     /// Whether it expands while the typer runs (dotty's `CompilationInfo.isWhileTyping`).
     pub while_typing: bool,
+    /// Whether the expansion has the declared type of each inline call around it: no transparent
+    /// call, no code of `typeChecks` and no inline call the typer expanded holds it.
+    pub fixed_type: bool,
     /// The run parked in the last question, which `searched` answers.
     pub parked: Option<ParkedRun>,
     /// Whether the parked run is given up rather than resumed.

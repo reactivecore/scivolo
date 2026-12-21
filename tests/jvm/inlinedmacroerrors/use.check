@@ -7,3 +7,5 @@ error: Invalid literal
                          ^
 List((Found:    ("s" : String)
 Required: Int,val x: Int = "s",13))
+List((no such thing,    println(terrs("Macros.tfail(3)")),17))
+List((no such thing,Macros.tfail(3),12))

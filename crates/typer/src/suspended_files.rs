@@ -2,6 +2,7 @@
 //! compile, as dotty's run goes on without its suspended units.
 
 use crate::finish::root_package;
+use crate::inlining::SUSPENDED;
 use crate::pickle::Pickled;
 use crate::sbt::{ClassHashes, ExtractDependencies};
 use crate::tpd::{TNodeId, Tree};
@@ -30,7 +31,9 @@ impl<S> Units<S> {
 
     /// Takes the refusals out of `refused` if `keeps_suspended` is set and each of them suspends
     /// a file, there are no type errors and some file of `files` is left; with the package clause
-    /// of the files left of unit `typed`. Else `typed` and none.
+    /// of the files left of unit `typed`. Else `typed` and none. A file left out while it was
+    /// typed is pickled into the outlines if each of its suspended calls expands to the declared
+    /// type of the inline calls around it, so that its declarations are those of its later run.
     pub fn without_suspended(
         &mut self,
         typer: &mut Typer,
@@ -42,12 +45,28 @@ impl<S> Units<S> {
             return (typed, Vec::new());
         }
         let Some(kept) = self.kept_files(typer, files) else { return (typed, Vec::new()) };
+        let outlined: Vec<TNodeId> =
+            files.iter().copied().filter(|f| self.outlines_typed(typer, f, &kept)).collect();
+        self.pickle_outlines(typer, &outlined);
         (root_package(typer, &kept), std::mem::take(&mut self.refused))
     }
 
+    /// Determines whether file `f`, left out of `kept` while it was typed, gets an outline: it has
+    /// none yet, each refusal in it is the plain suspension of a macro call, and none of its
+    /// suspended calls is in `Typer::retyping_suspensions`.
+    fn outlines_typed(&self, typer: &Typer, f: &TNodeId, kept: &[TNodeId]) -> bool {
+        let file = typer.file_of(typer.tpd.span(*f));
+        let outlined: FxHashSet<SymbolId> = self.outlines.iter().map(|p| p.class).collect();
+        let mut refusals = self.refused.iter().filter(|r| typer.file_of(r.at) == file);
+        !kept.contains(f)
+            && !typer.retyping_suspensions.contains(&file)
+            && refusals.all(|r| r.text == SUSPENDED.text)
+            && classes_in(typer, &[*f]).is_disjoint(&outlined)
+    }
+
     /// Forgets what pickling and the extraction of the dependencies and SemanticDB occurrences
-    /// learnt of files `left_out`, suspended after it: their classes' TASTy in `out.0`, their API
-    /// hashes in `out.1`, what they depend on and their occurrences.
+    /// learnt of files `left_out`, suspended after it: their classes' TASTy in `out.0`, kept as
+    /// outlines, their API hashes in `out.1`, what they depend on and their occurrences.
     pub fn forget_left_out(
         &mut self,
         typer: &Typer,
@@ -59,7 +78,9 @@ impl<S> Units<S> {
             return;
         }
         let classes = classes_in(typer, left_out);
-        pickles.retain(|p| !classes.contains(&p.class));
+        let (left, kept) = std::mem::take(pickles).into_iter().partition(|p| classes.contains(&p.class));
+        *pickles = kept;
+        self.outlines.extend::<Vec<Pickled>>(left);
         crate::sbt::forget_apis(typer.u, apis, &classes);
         if let Some(deps) = deps {
             deps.forget(&classes);

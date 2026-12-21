@@ -86,6 +86,9 @@ pub struct Typed {
     /// Where and why the files left out of the unit were suspended, if `Units::keeps_suspended`
     /// let the others compile without them.
     pub suspended: Vec<Recorded>,
+    /// The TASTy of the top-level classes of the suspended files that could be pickled, which
+    /// declares them to a macro runner that lowers TASTy before they compile.
+    pub outlines: Vec<pickle::Pickled>,
 }
 
 /// Types the desugared unit `root` of `ast`, parsed with options `cfg`, defining its symbols in
@@ -139,6 +142,8 @@ pub struct Units<S = ()> {
     pub keeps_suspended: bool,
     /// How many files the unit being typed suspended while typing their own trees.
     own_file_suspensions: usize,
+    /// The outlines of the unit being finished, `Typed::outlines`.
+    outlines: Vec<pickle::Pickled>,
     /// The type errors of the last unit if it was refused for a construct it does not support.
     pub errors: Diagnostics,
     /// The time spent indexing, typing bodies, pickling and finishing the units so far.

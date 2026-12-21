@@ -42,6 +42,7 @@ impl<S: SyntheticMembers> Units<S> {
     /// refusal in no file.
     pub fn finish(&mut self, mut typer: Typer, typed: TNodeId, files: &[TNodeId]) -> Result<Typed, Fallback> {
         let mut pickles = Vec::new();
+        self.outlines.clear();
         typer.report_cyclic_base_type(Span::NONE);
         typer.refuse_untyped_cycle();
         typer.check_val_parameter_overrides(0);
@@ -76,8 +77,7 @@ impl<S: SyntheticMembers> Units<S> {
             self.note(&mut typer);
         }
         typer.report_post_typer_errors(typed_diags);
-        let expanding = self.refused.len();
-        let own_suspensions = self.suspend_own_files(expanding);
+        let (expanding, own_suspensions) = (self.refused.len(), self.suspend_own_files(self.refused.len()));
         let expanded = (!self.typer_only).then(|| self.expand(&mut typer, (typed, files), &mut pickles));
         typer.report_post_typer_errors(typed_diags);
         typer.report_refchecks_errors(!self.refused.is_empty());
@@ -118,8 +118,8 @@ impl<S: SyntheticMembers> Units<S> {
         let late_refusal = late.map(|r| (r.at, r.text));
         let dependencies = expanded.unwrap_or_default();
         let semanticdb = std::mem::take(&mut self.occurrences);
-        let tpd = typer.tpd;
-        Ok(Typed { tpd, root, diags, pickles, dependencies, semanticdb, late_refusal, suspended })
+        let (tpd, outlines) = (typer.tpd, std::mem::take(&mut self.outlines));
+        Ok(Typed { tpd, root, diags, pickles, dependencies, semanticdb, late_refusal, suspended, outlines })
     }
 
     /// Flattens the spreads of the files `at.1` of unit `at.0` not refused, adds their synthetic
