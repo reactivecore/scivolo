@@ -2,7 +2,7 @@
 //! right-hand sides.
 
 use super::{ANY, FileId, Kind, SymbolId, Universe};
-use crate::tags::{OPAQUE, PRIVATEqualified, PROTECTEDqualified, TEMPLATE};
+use crate::tags::{OPAQUE, PARAMsetter, PRIVATEqualified, PROTECTEDqualified, TEMPLATE};
 use crate::types::{Decoder, Type, TypeId};
 use crate::{NodeId, View, view};
 
@@ -100,6 +100,19 @@ impl Universe {
             _ => None,
         };
         rhs.map(|r| (file, r))
+    }
+
+    /// Determines whether `s` is a method or value member of a class read from TASTy without a
+    /// right-hand side, but a constructor or the accessor of a class parameter (the `Deferred` of
+    /// dotty's `normalizeFlags`).
+    pub fn is_tasty_deferred(&self, s: SymbolId) -> bool {
+        let sym = self.symbol(s);
+        sym.tree.is_some()
+            && matches!(sym.kind, Kind::Def | Kind::Val)
+            && sym.owner.is_some_and(|o| self.is_class(o))
+            && !self.is_constructor(s)
+            && !sym.flags.has(PARAMsetter)
+            && self.body(s).is_none()
     }
 
     /// The lower and upper bound of opaque type `sym`, when its definition states them; type

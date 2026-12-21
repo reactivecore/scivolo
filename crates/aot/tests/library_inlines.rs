@@ -18,10 +18,22 @@ fn assert_success(run: &Output) {
 }
 
 /// A class mixing in a local trait of an inline method of a library implements the super accessor
-/// the trait's TASTy declares (#1264): tests/jvm/inlinedtraitsuper, its lib compiled first.
+/// the trait's TASTy declares (#1264).
 #[test]
 fn inlined_local_traits_get_their_super_accessors_implemented() {
-    let name = "inlinedtraitsuper";
+    prints_its_check("inlinedtraitsuper");
+}
+
+/// Copies of local traits and abstract classes of an inline method of a library keep their
+/// abstract methods, which lambdas implement (#1264).
+#[test]
+fn lambdas_implement_inlined_local_traits() {
+    prints_its_check("inlinedlambdas");
+}
+
+/// Compiles tests/jvm/`name`/lib/lib.scala, then tests/jvm/`name`/`name`.scala against it, links
+/// main class `name` and compares the executable's output with `name`.check.
+fn prints_its_check(name: &str) {
     let src = root().join("tests/jvm").join(name);
     let dir = root().join("tmp/aot-test/library-inlines").join(name);
     let _ = std::fs::remove_dir_all(&dir);
