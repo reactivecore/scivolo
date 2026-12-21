@@ -13,14 +13,18 @@ impl Typer<'_> {
     /// The type of the parameter default getter `getter` supplies, if it is one, and that type
     /// with references to the method's value parameters approximated (dotty's
     /// `expectedDefaultArgType`); references to the method's type parameters become references
-    /// to the getter's same-named ones, those without one approximated too; none unless one method of the name has defaults, a
-    /// retracted synthetic one counted for a getter of the user, which dotty completes first.
+    /// to the getter's same-named ones, those without one approximated too; none unless one
+    /// method of the name in the class or block of the getter has defaults, a retracted synthetic
+    /// one counted for a getter of the user, which dotty completes first.
     pub fn default_param_type(&mut self, getter: SymbolId) -> Option<(TypeId, TypeId)> {
         let name = self.u.symbol(getter).name.clone();
         let (method, index) = name.rsplit_once(name_kinds::DEFAULT_GETTER)?;
         let index: usize = index.parse().ok()?;
         let owner = self.u.symbol(getter).owner?;
-        let mut candidates: Vec<SymbolId> = self.u.symbol(owner).decls.clone();
+        let mut candidates: Vec<SymbolId> = match self.u.symbol(owner).is_class() {
+            true => self.u.symbol(owner).decls.clone(),
+            false => self.levels.scope_of(getter).iter().map(|&(_, s)| s).collect(),
+        };
         if !self.syms.flags.get(&getter).is_some_and(|fl| fl.is(f::SYNTHETIC)) {
             candidates.extend(self.syms.retracted.iter().filter(|&&d| self.u.symbol(d).owner == Some(owner)));
         }

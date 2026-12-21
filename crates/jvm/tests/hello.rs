@@ -2947,5 +2947,27 @@ fn an_extension_method_does_not_win_over_the_apply_of_a_result() {
     let code = "object O:\n  extension (x: String) def f: String = \"extension\"\n  \
                 def f: Any => String = _ => \"function\"\n\
                 object X:\n  def main(args: Array[String]): Unit = println(O.f(\"a\"))\n";
-    refuses("extensionapply", code, "overloaded method whose result has an apply method");
+    refuses("extensionapply", code, "Ambiguous overload");
+}
+
+/// Extension methods of an opaque type of a package are found through its exported alias (#1211).
+#[test]
+fn extensions_of_an_exported_opaque_type_are_found() {
+    runs_on_the_jvm("exportedopaqueextensions", "chess.exportedopaqueextensions");
+}
+
+/// Below Scala 3.4 an implicit search sees the givens defined after it (#1195).
+#[test]
+fn later_givens_are_found_by_old_searches() {
+    runs_on_the_jvm("latergivens", "latergivens");
+}
+
+/// The tuple of an infix call stays one argument where overloaded extension methods are told
+/// apart by it, as dotty resolves them by their second clause (#1198).
+#[test]
+fn an_infix_tuple_is_one_argument_of_overloaded_extensions() {
+    let code = "class Box\nextension (b: Box)\n  def over(x: Int, y: Int): Int = x\n  \
+                def over(x: String): Int = 0\n\
+                object X:\n  def main(args: Array[String]): Unit = println(Box() `over` (1, 2))\n";
+    refuses("infixoverloads", code, "Required: String");
 }

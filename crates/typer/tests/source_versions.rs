@@ -25,8 +25,11 @@ fn implicit_priority_changes_are_refused_in_3_6_and_3_7_migration() {
 }
 
 #[test]
-fn implicits_defined_after_the_search_are_refused_below_3_6() {
-    let refused = Err("an implicit defined after the search below Scala 3.6".to_owned());
+fn implicits_defined_after_the_search_are_found_below_3_4_and_refused_below_3_6() {
+    let refused = Err("an implicit defined after the search in Scala 3.4 or 3.5".to_owned());
+    let found = typed(DEFINED_AFTER, "3.3");
+    assert!(found.as_ref().is_err_and(|e| e.contains("the candidates are ambiguous")), "{found:?}");
+    assert_eq!(typed(DEFINED_AFTER, "3.4"), refused);
     assert_eq!(typed(DEFINED_AFTER, "3.5"), refused);
     assert_eq!(typed(DEFINED_AFTER, "3.6"), Ok(()));
 }

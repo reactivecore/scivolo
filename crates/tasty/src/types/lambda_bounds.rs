@@ -13,9 +13,24 @@ impl Universe {
         let Type::Lambda { binder, params, result } = *self.ty(info) else { return info };
         let Type::Bounds(lo, hi) = *self.ty(result) else { return info };
         let params = self.params_of(params).to_vec();
-        let nothing = self.referenced(lo) == Some(self.defn().nothing) || self.is_nothing_ref(lo);
+        let nothing = self.is_nothing(lo);
         let lo = if nothing { lo } else { self.intern_lambda(binder, &params, lo) };
         let hi = self.intern_lambda(binder, &params, hi);
         self.intern_type(Type::Bounds(lo, hi))
+    }
+
+    /// Determines whether lower bound `lo` is `Nothing`, an alias of it or a type lambda to it, as
+    /// `[X] =>> Nothing`; not a type bounded by it, as `P[X]` for `type P[X] <: Nothing`.
+    pub fn is_nothing_bound(&mut self, lo: TypeId) -> bool {
+        let mut body = lo;
+        while let Type::Lambda { result, .. } = *self.ty(body) {
+            body = result;
+        }
+        self.is_nothing(body)
+    }
+
+    /// Determines whether `t` refers to `Nothing` or an alias of it, also as TASTy names it.
+    pub fn is_nothing(&mut self, t: TypeId) -> bool {
+        self.referenced(t) == Some(self.defn().nothing) || self.is_nothing_ref(t)
     }
 }

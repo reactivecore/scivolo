@@ -6,7 +6,6 @@
 //! the type after their first clause (`skipParamClause`) or without their leading implicit
 //! clauses (`stripImplicit`).
 
-use super::result_applies::without_apply_member;
 use super::{Resolution, Unchosen};
 use crate::typer::{Pt, Refusal, Typer};
 use names::nme;
@@ -27,7 +26,7 @@ impl Resolution {
     ) -> Result<SymbolId, Unchosen> {
         let arg_types = self.proto_arg_types(t, proto, &self.members(alts))?;
         let mut mapped = Vec::new();
-        for &alt in alts {
+        for &alt in alts.iter().filter(|&&alt| t.u.symbol(alt).owner.is_some()).collect::<Vec<_>>() {
             let tpe = t.u.intern_type(Type::Sym(self.prefix, alt));
             let Some(info) = t.method_info(tpe) else { continue };
             if let Some(info) = skip_param_clause(t, info, &arg_types, &[])? {
@@ -39,15 +38,15 @@ impl Resolution {
 
     /// Chooses the alternative of methods `alts` that the expected type selects with their
     /// leading implicit clauses stripped, as `f(1)` among `def f(x: Int)(using Ord[Int])` and
-    /// `def f(x: String)`; parameterless ones without an `apply` member a class declares left out.
+    /// `def f(x: String)`; an `apply` without a symbol, of a polymorphic function, left out.
     pub fn resolve_without_implicits(self, t: &mut Typer, alts: &[SymbolId]) -> Result<SymbolId, Unchosen> {
         let mut mapped = Vec::new();
         for &alt in alts {
-            let tpe = t.u.intern_type(Type::Sym(self.prefix, alt));
-            let info = t.method_info(tpe).unwrap_or(tpe);
-            if without_apply_member(t, alt, info) {
+            if t.u.symbol(alt).owner.is_none() {
                 continue;
             }
+            let tpe = t.u.intern_type(Type::Sym(self.prefix, alt));
+            let info = t.method_info(tpe).unwrap_or(tpe);
             let original = t.mapped_alts.get(&alt).map_or(alt, |&(o, _)| o);
             let (info, clauses) = strip_implicit_clauses(t.u, info, original);
             mapped.push((mapped_alternative(t, alt, info, clauses), alt));
@@ -68,7 +67,7 @@ pub fn leading_implicit(u: &mut Universe, s: SymbolId) -> Option<bool> {
 fn choose_mapped(t: &mut Typer, mapped: &[Mapped], nested: Resolution) -> Result<SymbolId, Unchosen> {
     let copies: Vec<SymbolId> = mapped.iter().map(|&(c, _)| c).collect();
     let back = |s: SymbolId| mapped.iter().find(|&&(c, _)| c == s).map_or(s, |&(_, a)| a);
-    let chosen = nested.choose(t, &copies);
+    let chosen = Resolution { tupling: false, ..nested }.choose(t, &copies);
     chosen
         .map(back)
         .map_err(|e| Unchosen { ambiguous: e.ambiguous.map(|a| a.into_iter().map(back).collect()), ..e })
@@ -113,8 +112,10 @@ pub fn strip_implicit_clauses(u: &mut Universe, info: TypeId, meth: SymbolId) ->
 type TypeParams = [(Binder, Vec<(NameId, TypeId)>)];
 
 /// Gives method type `info` after its first parameter clause applied to arguments of types
-/// `arg_types`, under its type parameters and those of `outer`; none if `info` is no method or
-/// that type is a value of a class without `apply` members, or of a type parameter bounded by one.
+/// `arg_types`, under its type parameters and those of `outer`: a method, or a value with `apply`
+/// members, as `ByRole[A]` for `def apply(c: Color): ByRole[A]`, the upper bound of one whose type
+/// is a type parameter; none if `info` is no method or that type is a value of a class without
+/// `apply` members.
 fn skip_param_clause(
     t: &mut Typer,
     info: TypeId,
@@ -136,8 +137,9 @@ fn skip_param_clause(
             }
             let result = upper_bound(t.u, result, outer);
             match t.u.class_symbol(result) {
-                Some(_) if t.type_members(result, nme::APPLY).is_empty() => Ok(None),
-                _ => Err(Refusal::gap("ambiguous overload resolved by an apply method of a later clause")),
+                _ if !t.type_members(result, nme::APPLY).is_empty() => Ok(Some(result)),
+                Some(_) => Ok(None),
+                None => Err(Refusal::gap("ambiguous overload resolved by an apply method of a later clause")),
             }
         }
         _ => Ok(None),
@@ -179,7 +181,7 @@ fn flattened_poly(u: &mut Universe, binder: Binder, params: Vec<(NameId, TypeId)
 
 /// Makes a copy of alternative `alt` of type `info`, entered nowhere, its default arguments
 /// those of the clause of `alt`'s original after the skipped ones and `skipped` more.
-fn mapped_alternative(t: &mut Typer, alt: SymbolId, info: TypeId, skipped: usize) -> SymbolId {
+pub fn mapped_alternative(t: &mut Typer, alt: SymbolId, info: TypeId, skipped: usize) -> SymbolId {
     let s = t.u.symbol(alt);
     let copy = t.u.define(Symbol {
         name: s.name.clone(),

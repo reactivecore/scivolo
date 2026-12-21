@@ -101,7 +101,7 @@ impl Typer<'_> {
             let result = over_params(u, &syms, binder, t);
             u.intern_lambda(binder, &params, result)
         };
-        let nothing = self.u.class_symbol(lo) == Some(self.u.defn().nothing);
+        let nothing = self.u.is_nothing_bound(lo);
         let lo = if nothing { lo } else { lambda(self.u, lo) };
         (lo, lambda(self.u, hi))
     }

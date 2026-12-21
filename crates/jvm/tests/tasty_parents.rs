@@ -216,3 +216,10 @@ fn static_members_of_a_library_are_members_of_the_companion_class() {
 fn results_on_refined_members_of_library_parameters_are_dealiased() {
     runs_against_tasty("libraryrefinements", "Test");
 }
+
+/// The divergence check measures a type lambda read from TASTy whose parameters take parameters
+/// (#1174).
+#[test]
+fn searches_through_higher_kinded_lambdas_read_from_tasty_end() {
+    runs_against_tasty("divergentlambdas", "divergentlambdas");
+}

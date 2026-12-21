@@ -6,7 +6,7 @@
 use super::type_arg_bounds::Violation;
 use super::{Refusal, Typer};
 use crate::tpd::TNodeId;
-use tasty::{ANY, NameId, TypeId, TypeVars};
+use tasty::{ANY, NOTHING, NameId, TypeId, TypeVars};
 
 impl Typer<'_> {
     /// The type of polymorphic `f` applied to `args`, which must be within the bounds of its
@@ -53,7 +53,7 @@ impl Typer<'_> {
             let hi = if java_object { ANY } else { hi };
             let var = self.u.var(arg).filter(|_| fresh);
             if var.is_some() {
-                self.constraint.declare(self.u, arg, lo.unwrap_or(tasty::NOTHING), hi);
+                self.constraint.declare(self.u, arg, lo.unwrap_or(NOTHING), hi);
                 if object_bounded {
                     self.constraint.declare_java_object_bounded(self.u, arg);
                 }
@@ -100,6 +100,10 @@ impl Typer<'_> {
                 (Some(v), _) if t.u.dealias(lo) != lo && t.open_vars(lo).is_empty() => {
                     t.constraint.add_lower(t.u, v, lo)
                 }
+                (Some(v), _) if t.is_unchecked_lower(lo, hi) => {
+                    t.constraint.add_declared_lower(v, lo);
+                    true
+                }
                 _ => within(t, lo, arg),
             };
             let below = (upper || outside.is_some()) && lo.is_some_and(|lo| !lower(self, lo));
@@ -118,5 +122,17 @@ impl Typer<'_> {
         let instantiated = self.instantiate_poly(result, binder, &names, args, method);
         let instantiated = self.with_false_deps_dealiased(instantiated, method);
         Ok(if fresh { instantiated } else { self.with_case_fields(instantiated) })
+    }
+
+    /// Checks whether declared bounds `lo` and `hi` of a type parameter have no type variables and
+    /// comparing `lo` with a variable would lose it: it is not known to conform to `hi`, or it is
+    /// another type below `Nothing`.
+    fn is_unchecked_lower(&mut self, lo: TypeId, hi: TypeId) -> bool {
+        if self.u.is_nothing(lo) || !self.open_vars(lo).is_empty() || !self.open_vars(hi).is_empty() {
+            return false;
+        }
+        let body = self.u.lambda(lo).map_or(lo, |l| l.result);
+        let below_nothing = !self.u.is_nothing_bound(body) && self.conforms(body, NOTHING);
+        below_nothing || !self.conforms(lo, hi)
     }
 }

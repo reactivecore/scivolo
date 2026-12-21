@@ -126,6 +126,7 @@ impl ImplicitScope {
         }
         if let Some(m) = anchor_companion(t.u, s).filter(|&m| holds_implicits(t, m)) {
             let path = prefix.and_then(|p| match *t.u.ty(p) {
+                Type::This(_) => Some(p),
                 Type::Sym(_, x) => t.u.symbol(x).is_term().then_some(p),
                 Type::TermRef(pp, _) => {
                     let x = t.types().referenced(p).filter(|&x| t.u.symbol(x).is_term())?;
@@ -133,10 +134,13 @@ impl ImplicitScope {
                 }
                 _ => None,
             });
-            let (Some(p), Some(class)) = (path, t.u.module_class(m)) else {
+            let module_ref = match path {
+                Some(p) => Some(t.u.intern_type(Type::Sym(Some(p), m))),
+                None => t.u.is_static_symbol(m).then(|| crate::defn::type_ref(t.u, m)),
+            };
+            let (Some(module_ref), Some(class)) = (module_ref, t.u.module_class(m)) else {
                 return Err(Refusal::gap("implicit scope of an abstract or opaque type with a companion"));
             };
-            let module_ref = t.u.intern_type(Type::Sym(Some(p), m));
             self.add_members(t, class, module_ref);
         }
         Ok(())

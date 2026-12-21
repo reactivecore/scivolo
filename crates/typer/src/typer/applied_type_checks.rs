@@ -25,6 +25,8 @@ enum Step {
     Applied(TNodeId),
     /// A type application and its owner.
     TypeApply(TNodeId, SymbolId),
+    /// A type application of an extractor, as `X.unapply[A]` in `case X(u)`.
+    Extractor(TNodeId),
     /// An inferred type tree of a definition or a type argument.
     Inferred(TNodeId),
 }
@@ -40,7 +42,8 @@ impl Typer<'_> {
     /// types of definitions and type arguments as well, as `Contra[Nothing]` of `def foo` in
     /// `def foo = { class A; new Contra[A] }` for `class Contra[-T >: Null]`, until an error was
     /// reported (dotty's `checkInferredWellFormed`). Reports the type applications recorded
-    /// with arguments outside their bounds in tree order, refusing those not reached.
+    /// with arguments outside their bounds in tree order, those of extractors in patterns too,
+    /// refusing those not reached.
     pub fn check_applied_types(&mut self, root: TNodeId) {
         let steps = RefCell::new(Vec::new());
         let mut patterns = FxHashSet::default();
@@ -53,6 +56,9 @@ impl Typer<'_> {
                 T::CaseDef { pat, .. } => {
                     patterns.insert(pat);
                     steps.borrow_mut().push(Step::Case(pat));
+                    let applied = |&p: &TNodeId| matches!(tpd.tree(p), T::TypeApply { .. });
+                    let extractors = tpd.subtrees(pat).into_iter().filter(applied).map(Step::Extractor);
+                    steps.borrow_mut().extend(extractors);
                 }
                 T::AppliedTypeTree { .. } => steps.borrow_mut().push(Step::Applied(t)),
                 T::TypeApply { args, .. } => {
@@ -106,6 +112,7 @@ impl Typer<'_> {
                 }
                 Step::Applied(t) => self.check_applied_type(t, untyped > 0),
                 Step::Inferred(tpt) => self.check_inferred_type(tpt, untyped > 0),
+                Step::Extractor(t) => self.report_out_of_bounds(t),
                 Step::TypeApply(t, owner) => {
                     self.report_out_of_bounds(t);
                     self.check_type_test_call(t, owner);
