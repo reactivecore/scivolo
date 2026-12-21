@@ -441,6 +441,9 @@ pub struct Typer<'a> {
     /// The term member each qualifier being typed is selected for, and what is expected of the
     /// member (dotty's `SelectionProto`).
     pub selected_members: FxHashMap<NodeId, (syntax::names::Name, Pt)>,
+    /// Whether a lookup only asks if an extension method of a name is visible, and so completes
+    /// no member to compare it with another.
+    pub probing_extensions: bool,
     /// The selections whose qualifier view is tried after their call fails.
     pub late_views: late_views::LateViews,
     /// The qualifiers being typed for a call of their member, innermost last.
@@ -606,6 +609,7 @@ impl<'a> Typer<'a> {
             extension_receivers: Default::default(),
             preset_refs: FxHashMap::default(),
             selected_members: FxHashMap::default(),
+            probing_extensions: false,
             late_views: Default::default(),
             selection_protos: Vec::new(),
             news: Default::default(),
