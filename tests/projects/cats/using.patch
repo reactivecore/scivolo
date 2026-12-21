@@ -1,4 +1,5 @@
-Passes orderings to the library's collections with `using`, as the library of 3.9.0 demands.
+Passes orderings with `using`: to the context bounds of the sorted collections, which 3.9.0 demands, and,
+alike, to `sorted` and `sortBy`, also in two test files.
 
 diff --git a/algebra-laws/shared/src/test/scala/algebra/laws/LawTests.scala b/algebra-laws/shared/src/test/scala/algebra/laws/LawTests.scala
 index 54bab52..c98dccc 100644
