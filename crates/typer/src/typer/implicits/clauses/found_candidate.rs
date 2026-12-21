@@ -189,8 +189,7 @@ fn candidate_path(t: &mut Typer<'_>, s: SymbolId, formal: TypeId, ctx: Ctx) -> O
     if let Some(path) = static_path(t, s) {
         return Some(path);
     }
-    let visible = t.contextual_implicits(ctx, &mut |_, _| true).ok()?;
-    if visible.iter().flatten().any(|c| c.sym == s) {
+    if inherited_and_visible(t, s, ctx) {
         return None;
     }
     let scope = t.implicit_scope(formal).ok()?;
@@ -201,6 +200,13 @@ fn candidate_path(t: &mut Typer<'_>, s: SymbolId, formal: TypeId, ctx: Ctx) -> O
         false => t.u.module_class(object)?,
     };
     path_in(t, t.u.symbol(s).name.clone(), class)
+}
+
+/// Whether candidate `s` has no `static_path` and is visible in `ctx`, as an implicit of a class
+/// imported from an object that inherits it, whose path dotty prints by that object.
+pub fn inherited_and_visible(t: &mut Typer<'_>, s: SymbolId, ctx: Ctx) -> bool {
+    static_path(t, s).is_none()
+        && t.contextual_implicits(ctx, &mut |_, _| true).is_ok_and(|v| v.iter().flatten().any(|c| c.sym == s))
 }
 
 /// The path dotty prints for a member `name` of `owner`, an object nested only in objects of a
