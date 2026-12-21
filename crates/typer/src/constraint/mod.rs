@@ -69,6 +69,8 @@ pub struct Constraint {
     /// The variables of type parameters of Java members bounded by `Object` only, whose declared
     /// upper bound `Any` stands for `FromJavaObject`.
     java_object_bounded: rustc_hash::FxHashSet<u32>,
+    /// The type parameter each variable of a method's type parameter stands for.
+    origins: rustc_hash::FxHashMap<u32, SymbolId>,
     /// The tree being typed.
     site: levels::Site,
     /// The symbols that count as defined where another symbol was (dotty's `nestingLevel` of an

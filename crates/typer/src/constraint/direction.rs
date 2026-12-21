@@ -1,11 +1,11 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Inferencing.scala
 //   compiler/src/dotty/tools/dotc/core/ConstraintHandling.scala
-//! The declared bounds of variables, the direction they are instantiated in by them (dotty's
+//! The declared bounds of variables, the type parameters they stand for, the direction they are instantiated in by them (dotty's
 //! `instDirection`) and the kinds they admit.
 
 use super::Constraint;
-use tasty::{ANY, Kind, NOTHING, Type, TypeId, TypeVars, Universe, VarId};
+use tasty::{ANY, Kind, NOTHING, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 
 impl Constraint {
     /// Records `lo` and `hi` as the declared bounds of `t` if it is a variable.
@@ -79,6 +79,18 @@ impl Constraint {
         if let Some(v) = u.var(t) {
             self.java_object_bounded.insert(v.0);
         }
+    }
+
+    /// Records that variable `t` stands for type parameter `param` (dotty's `TypeVar.origin`).
+    pub fn set_origin(&mut self, u: &Universe, t: TypeId, param: SymbolId) {
+        if let Some(v) = u.var(t) {
+            self.origins.insert(v.0, param);
+        }
+    }
+
+    /// The type parameter `v` stands for, if `set_origin` recorded one.
+    pub fn origin(&self, v: VarId) -> Option<SymbolId> {
+        self.origins.get(&v.0).copied()
     }
 
     /// Tells whether `v`'s upper bound `Any` stands for `FromJavaObject`, which counts as an upper

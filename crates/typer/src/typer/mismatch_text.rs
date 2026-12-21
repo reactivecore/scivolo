@@ -33,11 +33,16 @@ impl Typer<'_> {
     /// dotty's message explains in a `where` clause in the body of a method, as `U` in
     /// `def k[U <: Int](u: U): String = u`.
     pub fn mentions_bounded_param(&mut self, types: &[TypeId]) -> bool {
+        self.mentions_bounded_param_but(types, &[])
+    }
+
+    /// `mentions_bounded_param`, not counting the type parameters `explained`.
+    pub fn mentions_bounded_param_but(&mut self, types: &[TypeId], explained: &[SymbolId]) -> bool {
         let b = self.u.defn();
         for &t in types {
             for part in self.type_parts(t) {
                 let Type::Sym(_, s) = *self.u.ty(part) else { continue };
-                if self.u.symbol(s).kind != Kind::TypeParam {
+                if self.u.symbol(s).kind != Kind::TypeParam || explained.contains(&s) {
                     continue;
                 }
                 let info = self.u.info(s);
