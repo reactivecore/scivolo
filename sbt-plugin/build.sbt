@@ -1,6 +1,28 @@
 ThisBuild / version      := ScivoloVersion((ThisBuild / baseDirectory).value / ".." / "Cargo.toml")
 ThisBuild / organization := "net.reactivecore"
 
+ThisBuild / sonatypeCredentialHost := xerial.sbt.Sonatype.sonatypeCentralHost
+ThisBuild / licenses               := Seq("Apache-2.0" -> url("https://www.apache.org/licenses/LICENSE-2.0.txt"))
+ThisBuild / homepage               := Some(url("https://github.com/reactivecore/scivolo"))
+ThisBuild / sonatypeProjectHosting :=
+  Some(xerial.sbt.Sonatype.GitHubHosting("reactivecore", "scivolo", "contact@reactivecore.de"))
+ThisBuild / credentials ++= (for {
+  user     <- sys.env.get("SONATYPE_USERNAME")
+  password <- sys.env.get("SONATYPE_PASSWORD")
+} yield Credentials("Sonatype Nexus Repository Manager", "central.sonatype.com", user, password)).toSeq
+ThisBuild / developers := List(
+  Developer("nob13", "Norbert Schultz", "norbert.schultz@reactivecore.de", url("https://www.reactivecore.de"))
+)
+
+/**
+ * Publishes into the local bundle that `sonatypeBundleRelease` uploads, also a snapshot, which
+ * thus never reaches a remote repository.
+ */
+val bundleSettings = Seq(
+  sonatypeBundleDirectory := (ThisBuild / baseDirectory).value / "target" / "sonatype-staging" / version.value,
+  publishTo               := Some(Resolver.file("sonatype-local-bundle", sonatypeBundleDirectory.value))
+)
+
 val compilerInterfaceVersion = "1.10.1"
 
 /** The Scala versions of sbt 1 and sbt 2 plugins, and the sbt 2 version the plugin is built against. */
@@ -13,9 +35,11 @@ val scalaNativeVersion = "0.5.13"
 
 lazy val root = (project in file("."))
   .aggregate(bridge, plugin)
+  .settings(bundleSettings)
   .settings(publish / skip := true)
 
 lazy val bridge = project
+  .settings(bundleSettings)
   .settings(
     name             := "scivolo-sbt-bridge",
     description      := "The compiler bridge through which sbt's Zinc runs Scivolo",
@@ -28,6 +52,7 @@ lazy val bridge = project
 
 lazy val plugin = project
   .enablePlugins(SbtPlugin)
+  .settings(bundleSettings)
   .settings(
     name        := "sbt-scivolo",
     description := "Compiles the main Scala sources of an sbt project with Scivolo",

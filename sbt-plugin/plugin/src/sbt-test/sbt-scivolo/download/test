@@ -1,0 +1,10 @@
+# scivoloVersion is the plugin's version where it is not set.
+> checkVersion
+
+# Without scivoloHome, the release scivoloVersion is downloaded from GitHub.
+> set ThisBuild / scivoloVersion := "0.3.3"
+> checkDownloaded 0.3.3
+
+# A version without a release is refused.
+> set ThisBuild / scivoloVersion := "0.0.0-none"
+-> show scivoloDistribution
