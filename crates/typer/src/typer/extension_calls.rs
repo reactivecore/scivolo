@@ -21,7 +21,9 @@ pub fn extension_ctx(ctx: Ctx) -> Ctx {
 impl Typer<'_> {
     /// Whether an extension method named `name` is visible in `ctx`.
     pub fn extension_visible(&mut self, name: &str, ctx: Ctx) -> bool {
+        let outer = std::mem::replace(&mut self.probing_extensions, true);
         let found = self.find_ref(name, false, extension_ctx(ctx));
+        self.probing_extensions = outer;
         let Ok(Some(found)) = found else { return found.is_err() };
         !found.syms.is_empty() || self.is_error_found(&found)
     }

@@ -1357,4 +1357,9 @@ pub const PROGRAMS: &[Program] = &[
         "selfprotectedinline",
         "a protected member of the self type read in inline methods (#1249)",
     ),
+    program(
+        "laterextractoroverloads",
+        "laterextractoroverloads",
+        "an extractor named as overloads of an object defined after the pattern (#1248)",
+    ),
 ];
