@@ -1345,4 +1345,14 @@ pub const PROGRAMS: &[Program] = &[
         "newtypegivens",
         "a missing given of an abstract type an object inherits, listed by `typeCheckErrors` (#1255)",
     ),
+    program(
+        "overloadcycle",
+        "overloadcycle",
+        "overloads without result types calling overloads that create anonymous classes (#1248)",
+    ),
+    program(
+        "selfprotectedinline",
+        "selfprotectedinline",
+        "a protected member of the self type read in inline methods (#1249)",
+    ),
 ];

@@ -6758,3 +6758,16 @@ fn any_kinded_members_narrowed_by_their_prefix() {
         check(&[(&format!("{defs}{code}"), "Missing type parameter for t.X")], &[]);
     }
 }
+
+/// Duplicate members of one class that are no methods with parameters are reported as conflicting:
+/// a parameter accessor beside a method, a value beside an object of its name.
+#[test]
+fn duplicate_members_without_parameters_conflict() {
+    check(
+        &[
+            ("case class Foo(foo: Int) {\n  inline def foo = (foo)\n}\n", "Conflicting definitions:"),
+            ("object Foo {\n  val foo = Nil\n  object foo\n  foo.size\n}\n", "Conflicting definitions:"),
+        ],
+        &[],
+    );
+}

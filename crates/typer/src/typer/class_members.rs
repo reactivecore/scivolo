@@ -5,6 +5,7 @@
 use super::Typer;
 use crate::symbols::Completion;
 use names::nme;
+use syntax::ast::Tree;
 use tasty::{SymbolId, Type, TypeId};
 
 impl Typer<'_> {
@@ -71,7 +72,9 @@ impl Typer<'_> {
     }
 
     /// The visible members named `name` of `classes`, base classes of `c` in linearization order,
-    /// `c`'s private ones if `own_private`, those compared completed unless being completed.
+    /// `c`'s private ones if `own_private`, those compared completed unless being completed; the
+    /// methods with parameter clauses one class of the sources declares are not compared with
+    /// each other (dotty's `ownDenots`).
     fn members_of_bases(
         &mut self,
         c: SymbolId,
@@ -99,7 +102,8 @@ impl Typer<'_> {
                 let mut overridden = None;
                 for (k, o) in out.clone().into_iter().enumerate() {
                     let overload = self.u.symbol(o).owner == Some(base)
-                        && self.u.erased_method(o).0 != self.u.erased_method(m).0;
+                        && (self.has_param_clauses(o) && self.has_param_clauses(m)
+                            || self.u.erased_method(o).0 != self.u.erased_method(m).0);
                     if self.u.is_type_symbol(o) || overload {
                         continue;
                     }
@@ -146,6 +150,12 @@ impl Typer<'_> {
                 self.complete(d);
             }
         }
+    }
+
+    /// Whether `s` is a method of the unit with type or term parameter clauses.
+    fn has_param_clauses(&self, s: SymbolId) -> bool {
+        let Some(&def) = self.syms.def_trees.get(&s) else { return false };
+        matches!(*self.ast.tree(def), Tree::DefDef { paramss, .. } if !self.ast.clause_items(paramss).is_empty())
     }
 
     /// Whether `s` is a definition of the unit not completed yet.

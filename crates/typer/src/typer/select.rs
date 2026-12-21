@@ -243,7 +243,8 @@ impl Typer<'_> {
         if let Some(error) = self.inaccessible_constructor(id, sym, qual_tpe, ctx) {
             return error;
         }
-        if !converted && !self.is_accessible_from(sym, Some(qual_tpe), ctx) {
+        let typed = self.accessors.is_receiver_select(id);
+        if !converted && !typed && !self.is_accessible_from(sym, Some(qual_tpe), ctx) {
             if let Some(structural) = self.structural_select(id, (qual, qual_tpe), (name, pt), ctx) {
                 return structural;
             }
@@ -259,10 +260,11 @@ impl Typer<'_> {
                 Err(what) => return self.unsupported(id, what),
             }
         }
-        if let Err(what) = self
-            .check_reference(sym, Some(qual_tpe), ctx)
-            .and_then(|()| self.check_erased_reference(sym, pt, ctx))
-        {
+        let checked = match typed {
+            true => self.check_synthetic_reference(sym, Some(qual_tpe), ctx),
+            false => self.check_reference(sym, Some(qual_tpe), ctx),
+        };
+        if let Err(what) = checked.and_then(|()| self.check_erased_reference(sym, pt, ctx)) {
             return self.unsupported(id, what);
         }
         if let Err(what) = self.check_value(sym, name, pt, ctx) {

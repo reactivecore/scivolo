@@ -62,6 +62,7 @@ pub fn passing_def(
     let qualifier = t.ast.node(Tree::Ident { name: own_name });
     let member = TName { name: t.name(&t.u.symbol(accessed).name.clone()), is_type: false };
     let mut rhs = t.ast.node(Tree::Select { qualifier, name: member });
+    t.accessors.receiver_selects.insert(rhs);
     let result = if access.setter {
         let params = vec![(t.u.intern_name(&name_kinds::synthetic_param(0)), info)];
         clauses.push(Clause { binder: None, params, syms: Vec::new(), flags: f::TERM_PARAM });
