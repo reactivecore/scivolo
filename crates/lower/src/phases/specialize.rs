@@ -7,7 +7,7 @@
 use super::adapt::from_start;
 use super::adapted::{behaves_as_scala2, specializable};
 use super::mixin::function_arity;
-use super::walk::{subtrees, walk_class_up};
+use super::walk::walk_class_up;
 use crate::definitions::{specialized_apply, symbol};
 use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
@@ -166,9 +166,6 @@ fn specialized_for(l: &mut Lower, class: SymbolId, sym: SymbolId) -> Option<Symb
 fn specialize_def(l: &mut Lower, class: SymbolId, dd: TNodeId) -> Result<Option<TNodeId>> {
     let Some(like) = specialized_of(l, class, dd) else { return Ok(None) };
     let Tree::DefDef { name, paramss, tpt, rhs: Some(rhs) } = *l.tpd.tree(dd) else { return Ok(None) };
-    if subtrees(l.tpd, rhs).into_iter().any(|t| matches!(l.tpd.tree(t), Tree::Closure { .. })) {
-        return unsupported(l.tpd.span(dd), "lambdas in specialized apply methods");
-    }
     let sym = l.tpd.sym(dd).expect("a method's symbol");
     let info = l.u.info(sym);
     let result_type = l.u.result_type(info);

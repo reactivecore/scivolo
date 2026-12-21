@@ -103,7 +103,9 @@ impl Typer<'_> {
                 && !name.is_type
                 && let Some(view) = match forced.take() {
                     Some(view) => Some(view),
-                    None => match self.shaped_args_view(qual, (qual_tpe, &syms), &text, pt, ctx) {
+                    None => match (self.shaped_args_view(qual, (qual_tpe, &syms), &text, pt, ctx))
+                        .or_else(|| self.named_args_view(qual, (qual_tpe, &syms), &text, pt, ctx))
+                    {
                         Some(view) => Some(view),
                         None if late => None,
                         None => self.qualifier_view(qual, (qual_tpe, &syms), &text, pt, ctx),

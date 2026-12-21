@@ -300,7 +300,6 @@ jvm/privatestatics	same
 jvm/quotegivenbounds	differ	quotegivenbounds$package$.class	numbers of inline proxies in debug names (cosmetic)
 jvm/quotelocalclasses	scalac failed		upstream bug 120 (case 3)
 jvm/quotepathtags	same		
-jvm/quotepathtags	same
 jvm/quotepatterns	differ	Calls$.class Selections$.class Variances$.class	sharing of types in the pickled quote patterns, a line number (cosmetic)
 jvm/quotesbound	same		
 jvm/quotetypevariables	differ	Macros$.class	no position of a type variable used again in a pickled quote pattern (cosmetic)

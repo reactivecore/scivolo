@@ -1322,5 +1322,14 @@ pub const PROGRAMS: &[Program] = &[
         "divergentviews",
         "divergentviews",
         "a conversion searched in its own implicit argument diverges though its type grows (#1196)",
+    program(
+        "specializedlambdas",
+        "specializedlambdas",
+        "lambdas and local definitions in the specialized apply of a class extending a function (#1242)",
+    ),
+    program(
+        "namedthroughviews",
+        "namedthroughviews",
+        "calls with named arguments only the method of a view on the qualifier has (#1243)",
     ),
 ];
