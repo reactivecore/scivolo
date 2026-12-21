@@ -20,11 +20,9 @@ impl Host {
         {
             let root = q.root;
             let fillings = self.fillings(expr);
-            let (filled, copies) = self.reflect().fill_holes(root, &fillings)?;
+            let (filled, mut copies) = self.reflect().fill_holes(root, &fillings)?;
+            self.note_filled(root, filled, std::mem::take(&mut copies.fillings));
             self.note_copies(copies);
-            if let Some(&file) = self.made.quote_files.get(&root) {
-                self.made.quote_files.insert(filled, file);
-            }
             if let Some(Expr::Quote(q)) = self.exprs.get_mut(expr as usize) {
                 (q.root, q.seen) = (filled, true);
             }

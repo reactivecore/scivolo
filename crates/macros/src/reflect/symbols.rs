@@ -30,8 +30,13 @@ pub struct Made {
     /// whether a term.
     pub loader_stubs: std::collections::HashMap<(SymbolId, String, bool), SymbolId>,
     /// The TASTy file of each quote unpickled, by the quote's root and the root of its copy with
-    /// its holes filled.
+    /// its holes filled, and by the copy of a quote filling a hole.
     pub quote_files: std::collections::HashMap<typer::tpd::TNodeId, tasty::FileId>,
+    /// The copies of the trees filling quotes' holes.
+    pub fillings: std::collections::HashSet<typer::tpd::TNodeId>,
+    /// The file and span of the hole each copy of a filling placed at its hole has, none if its
+    /// position is refused.
+    pub at_holes: std::collections::HashMap<typer::tpd::TNodeId, Option<(tasty::FileId, syntax::ast::Span)>>,
     /// The trees and symbols `Tree.changeOwner` copied.
     pub copied: typer::inlining::Copies,
     pub args: super::from_symbol::Args,

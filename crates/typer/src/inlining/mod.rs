@@ -86,7 +86,7 @@ mod unapply_fun;
 mod unsupported;
 mod unused;
 
-pub use changed_owners::{Copies, Filling, Fillings};
+pub use changed_owners::{Copies, FilledHole, Filling, Fillings};
 pub use erased::is_erased_value;
 pub use host::{CheckedErrors, Host, ImportSelector, Lent};
 pub use implicit_scopes::implicit_scopes_at;
