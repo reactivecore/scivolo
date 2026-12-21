@@ -1362,4 +1362,9 @@ pub const PROGRAMS: &[Program] = &[
         "laterextractoroverloads",
         "an extractor named as overloads of an object defined after the pattern (#1248)",
     ),
+    program(
+        "aliaslambdanesting",
+        "Test",
+        "a dependent result applies an alias's type lambda to a refinement of that alias (#1262)",
+    ),
 ];

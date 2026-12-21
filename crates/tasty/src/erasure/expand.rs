@@ -124,14 +124,22 @@ impl Universe {
         Some(self.subst(result, binder, &names, args))
     }
 
-    /// `t` with the parameters of lambda `binder`, named `names`, replaced by `args`; a union
-    /// whose parts become the same type becomes that type (dotty's `OrType.make`).
+    /// `t` with the parameters of lambda `binder`, named `names`, replaced by `args`, but not
+    /// inside a binding type of `binder` nested in `t`, whose parameters they are; a union whose
+    /// parts become the same type becomes that type (dotty's `OrType.make`).
     pub fn subst(&mut self, t: TypeId, binder: crate::Binder, names: &[NameId], args: &[TypeId]) -> TypeId {
         self.map_type_and_kept_sets(t, &mut |u, x| match *u.ty(x) {
             Type::Local(b, n) if b.0 == binder.0 => {
                 names.iter().position(|&m| m == n).and_then(|i| args.get(i).copied())
             }
             Type::Param(b, i) if b == binder => args.get(i as usize).copied(),
+            Type::Lambda { binder: b, .. }
+            | Type::Poly { binder: b, .. }
+            | Type::Method { binder: b, .. }
+                if b == binder =>
+            {
+                Some(x)
+            }
             Type::Or(a, b, soft) => {
                 let (x, y) = (u.subst(a, binder, names, args), u.subst(b, binder, names, args));
                 Some(if (x, y) != (a, b) && x == y { x } else { u.intern_type(Type::Or(x, y, soft)) })
