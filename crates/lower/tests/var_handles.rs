@@ -162,6 +162,19 @@ fn programs_call_the_typed_accesses_of_field_handles() {
     assert!(nir.contains("@scala.runtime.BoxesRunTime::static boxToLong(long)"), "{nir}");
 }
 
+/// A Java static of the JDK stubs, `@static` there, stays where it is after a call in the source
+/// selects it: an access of a `Long` handle whose result is boxed still finds
+/// `BoxesRunTime.boxToLong`, as in javalib's VarHandle.scala:417.
+#[test]
+fn selected_jdk_statics_stay_members_of_their_object() {
+    let uses = "object Uses {\n  def box(x: scala.Long): AnyRef = scala.runtime.BoxesRunTime.boxToLong(x)\n  \
+                def add(c: Cell): AnyRef = Cell.N.getAndAdd(c, 1L)\n}\n";
+    let Some(nir) = lowered(uses, "java.lang.Uses$") else { return };
+    let nir = nir.unwrap_or_else(|e| panic!("{e}"));
+    assert!(nir.contains("@scala.runtime.BoxesRunTime::static boxToLong(long)"), "{nir}");
+    assert!(nir.contains("@scala.scalanative.runtime.NativeVarHandle, addLong("), "{nir}");
+}
+
 /// In javalib's build, `VarHandle$AccessMode` is javalib's `_VarHandle.AccessMode`, an `Enum`, not
 /// the JDK stub's: its `name()` is called without a cast, as Scala Native's VarHandle.scala:109.
 #[test]

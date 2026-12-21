@@ -117,14 +117,16 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
 }
 
 /// Moves `@static` member `s` of an object of a library to the companion class, where the library's
-/// compilation put it (dotty's `MoveStatics.transformSym`); but on the JVM only methods.
+/// compilation put it (dotty's `MoveStatics.transformSym`); but on the JVM only methods. A Java
+/// static of the JDK's TASTy, `@static` there, stays.
 fn move_from_library(l: &mut Lower, s: SymbolId) {
     let sym = l.u.symbol(s);
     let (library, method, owner) = (sym.tree.is_some(), sym.kind == Kind::Def, sym.owner);
     if !library || sym.flags.has(STATIC) || !(method || l.backend.as_jvm()) || !is_static(l, s) {
         return;
     }
-    let Some(object) = owner.filter(|&o| l.u.is_module_class(o)) else { return };
+    let object = owner.filter(|&o| l.u.is_module_class(o) && !l.u.is_from_jdk_jars(o));
+    let Some(object) = object else { return };
     let Some(class) = l.u.companion_class(object) else { return };
     if !method {
         l.fields.insert(s, s);
