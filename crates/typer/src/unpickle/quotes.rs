@@ -59,8 +59,9 @@ pub fn quote(
     let bindings = p.tpd.list(&[]);
     let root_tree = p.bare(T::Inlined { call, bindings, expansion }, Some(tpe), None);
     let root = p.positioned(root, root_tree);
-    let holes = p.holes.take().unwrap_or_default();
     let annotations = std::mem::take(&mut p.quoted.read);
+    let holes = p.holes.take().unwrap_or_default();
+    let holes = super::quoted_annotations::holes_in_order(p.tpd, root, &annotations, holes);
     Ok(Unpickled::Quote(Quote { file: p.file, root, spliced, holes, annotations }))
 }
 

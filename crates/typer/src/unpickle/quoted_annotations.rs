@@ -3,7 +3,8 @@
 //! The annotations of the definitions in quotes read from TASTy.
 
 use super::Unpickler;
-use crate::tpd::TNodeId;
+use super::quotes::QuoteHole;
+use crate::tpd::{TNodeId, Tpd, Tree as T};
 use tasty::defn::MACRO_ANNOTATION;
 use tasty::tags::ANNOTATION;
 use tasty::{NodeId, SymbolId};
@@ -70,5 +71,41 @@ impl Unpickler<'_> {
                 self.tpd.set_quote_annotations(s, trees);
             }
         }
+    }
+}
+
+/// Orders the holes of quote `root` as dotty fills them (`PickledQuotes.spliceTerms`): by a
+/// pre-order walk of its tree that takes a definition's annotations in `annotations` before its
+/// children.
+pub fn holes_in_order(
+    tpd: &Tpd,
+    root: TNodeId,
+    annotations: &[(SymbolId, Vec<TNodeId>)],
+    holes: Vec<QuoteHole>,
+) -> Vec<QuoteHole> {
+    let mut walked = Vec::new();
+    walk(tpd, root, annotations, &mut walked);
+    let mut holes: Vec<Option<QuoteHole>> = holes.into_iter().map(Some).collect();
+    let mut ordered = Vec::with_capacity(holes.len());
+    for t in walked {
+        if let Some(h) = holes.iter_mut().find(|h| h.as_ref().is_some_and(|h| h.node == t)) {
+            ordered.extend(h.take());
+        }
+    }
+    ordered.extend(holes.into_iter().flatten());
+    ordered
+}
+
+/// Lists the trees under `t` in the order of `holes_in_order`.
+fn walk(tpd: &Tpd, t: TNodeId, annotations: &[(SymbolId, Vec<TNodeId>)], out: &mut Vec<TNodeId>) {
+    out.push(t);
+    let defines = matches!(tpd.tree(t), T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. });
+    if let Some(s) = tpd.sym(t).filter(|_| defines)
+        && let Some((_, trees)) = annotations.iter().find(|(a, _)| *a == s)
+    {
+        trees.iter().for_each(|&a| walk(tpd, a, annotations, out));
+    }
+    for c in tpd.children(t).to_vec() {
+        walk(tpd, c, annotations, out);
     }
 }

@@ -31,6 +31,11 @@ abstract class ReflectImpl
   /** Whether these `Quotes` may fill holes not in `searchHoles`. */
   var searchHolesUnknown: Boolean = false
 
+  /** The splice scope of these `Quotes` (`QuoteHost.scope` when they were made). */
+  var scope: Int = 0
+
+  def reflectScope: Int = scope
+
   def ownerScope: Seq[Int] = (searchOwner - 1) +: (if (searchHoles == null) Seq.empty[Int] else searchHoles.toSeq)
 
   extension (expr: Expr[Any]) def asTerm: Term = ReflectOps.term(QuoteHost.exprId(expr)).asInstanceOf[Term]

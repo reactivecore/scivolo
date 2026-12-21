@@ -903,7 +903,7 @@ object M:
   inline def hole(inline s: String): String = ${ holeImpl('s) }
   def holeImpl(s: Expr[String])(using Quotes): Expr[String] =
     import quotes.reflect.*
-    val q = '{ @note(${ Expr("h") }) def f(n: Int): Int = n + 1; @note($s) def g(n: Int): Int = n; f(g(2)) }
+    val q = '{ @note(${ Expr("h") }) def f(n: Int): Int = n + 1; @note($s) def g(m: Int): Int = m; f(g(2)) }
     Expr(q.show + " | " + anns(q.asTerm))
   def own(using Quotes): Expr[String] =
     import quotes.reflect.*
@@ -928,7 +928,7 @@ T:new scala.annotation.internal.Child[B.type](),new scala.annotation.internal.Ch
 1
 {
   @pq.note("h") def f(n: scala.Int): scala.Int = n.+(1)
-  @pq.note("o".+(K.k)) def g(`n₂`: scala.Int): scala.Int = `n₂`
+  @pq.note("o".+(K.k)) def g(m: scala.Int): scala.Int = m
   f(g(2))
 } | f:new pq.note("h");g:new pq.note("o".+(K.k))
 <init>/$anon <local C>/C
@@ -939,6 +939,65 @@ true,true / false,false,true
     }
     let files = [("M.scala", lib), ("K.scala", defs)];
     if let Some(out) = printed_in_one_run("quote-lazy-annotations-run", &files, call) {
+        assert_eq!(out, Ok(dotty.to_owned()));
+    }
+}
+
+/// Splices in the annotations of a quote's definitions run in dotty's order (a definition's
+/// annotations before its children), also in a quote with a spliced type; `asExpr` makes an
+/// `Expr` of the splice scope of the `Quotes` whose `reflect` it uses (#926).
+#[test]
+fn quote_annotation_splices_run_in_order_and_exprs_keep_their_scope() {
+    let lib = r#"package po
+import scala.quoted.*
+class note(val i: String) extends scala.annotation.StaticAnnotation
+object M:
+  inline def order: String = ${ orderImpl }
+  def orderImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    var n = 0
+    def next(): Expr[String] = { n += 1; Expr(n.toString) }
+    val q = '{
+      val a = ${ next() }
+      @note(${ next() }) def f(@note(${ next() }) p: String): String = p + ${ next() }
+      val b = ${ next() }
+      s"a=$a f=${f("")} b=$b"
+    }
+    val anns = q.asTerm match
+      case Inlined(_, _, Block(stats, _)) =>
+        stats.collect { case d: DefDef => d.symbol.annotations.map(_.show).mkString(",") + " param " + d.termParamss.head.params.head.symbol.annotations.map(_.show).mkString(",") }.mkString
+      case t => "shape"
+    '{ $q + " | " + ${ Expr(anns) } }
+  inline def styp[T](x: T): String = ${ stypImpl[T]('x) }
+  def stypImpl[T: Type](x: Expr[T])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    var n = 0
+    def next(): Expr[String] = { n += 1; Expr("s" + n) }
+    val q = '{
+      @note(${ next() }) def f(p: T): T = p
+      val b = ${ next() }
+      f($x).toString + b
+    }
+    val anns = q.asTerm match
+      case Inlined(_, _, Block(stats, _)) => stats.collect { case d: DefDef => d.symbol.annotations.map(_.show).mkString(",") }.mkString
+      case t => "shape"
+    '{ $q + " | " + ${ Expr(anns) } }
+  inline def sc(inline x: Int): String = ${ scImpl('x) }
+  def scImpl(x: Expr[Int])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val seen = scala.collection.mutable.Set[Expr[Any]](x)
+    val t = x.asTerm
+    val top = (t.asExpr == x).toString
+    '{ ${ Expr(top) } + " / " + ${ val a = t.asExpr; Expr(List(a == x, seen.contains(a), x.asTerm.asExpr == x).mkString(",")) } }
+"#;
+    let defs = "object K { val k = 4 }\n";
+    let call = r#"List(po.M.order, po.M.styp(42), po.M.sc(K.k + 1)).mkString("\n")"#;
+    let dotty = "a=1 f=4 b=5 | new po.note(\"2\") param new po.note(\"3\")\n42s2 | new po.note(\"s1\")\ntrue / true,true,true\n";
+    if let Some(out) = printed_beside("quote-annotation-order-tasty", &[("M.scala", lib)], defs, call) {
+        assert_eq!(out, dotty);
+    }
+    let files = [("M.scala", lib), ("K.scala", defs)];
+    if let Some(out) = printed_in_one_run("quote-annotation-order-run", &files, call) {
         assert_eq!(out, Ok(dotty.to_owned()));
     }
 }

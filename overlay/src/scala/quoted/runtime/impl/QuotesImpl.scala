@@ -69,7 +69,7 @@ final class QuotesImpl extends Quotes, QuoteUnpickler, QuoteMatching, ReflectSup
       QuoteHost.fillHole(quote, hole, QuoteHost.exprId(filled))
       hole += 1
     }
-    QuoteHost.expr(quote).asInstanceOf[Expr[T]]
+    QuoteHost.expr(quote, reflect.asInstanceOf[ReflectImpl].scope).asInstanceOf[Expr[T]]
   }
 
   def unpickleType[T <: AnyKind](
@@ -90,7 +90,7 @@ final class QuotesImpl extends Quotes, QuoteUnpickler, QuoteMatching, ReflectSup
         var i = 0
         while (i < n) {
           val m = QuoteHost.matched(i)
-          things(i) = if (m >= 0) QuoteHost.expr(m) else QuoteHost.quotedType(-1 - m)
+          things(i) = if (m >= 0) QuoteHost.expr(m, reflect.asInstanceOf[ReflectImpl].scope) else QuoteHost.quotedType(-1 - m)
           i += 1
         }
         Some(Tuple.fromArray(things).asInstanceOf[Tup])
@@ -114,6 +114,7 @@ final class QuotesImpl extends Quotes, QuoteUnpickler, QuoteMatching, ReflectSup
     r.searchOwner = owner
     r.searchHoles = holes
     r.searchHolesUnknown = unknown
+    r.scope = QuoteHost.scope
     this
   }
 

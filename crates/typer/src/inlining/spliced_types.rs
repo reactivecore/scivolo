@@ -10,7 +10,7 @@ use rustc_hash::FxHashMap;
 use tasty::TypeId;
 
 /// The tree of a quote with its types spliced, its term holes, what was copied for it, and the
-/// annotation trees of its definitions if it has no spliced types.
+/// annotation trees of its definitions.
 pub struct SplicedQuote {
     pub root: crate::tpd::TNodeId,
     pub holes: Vec<QuoteHole>,
@@ -21,7 +21,8 @@ pub struct SplicedQuote {
 impl Reflect<'_> {
     /// Replaces the spliced type definitions of `quote`, as `T` in `'{ id[T]($x) }`, by the types
     /// they stand for, in its trees, the arguments of its holes and the types of the symbols it
-    /// defines (dotty's `PickledQuotes.spliceTypes`): the quote is copied with fresh symbols.
+    /// defines, and the annotations of those (dotty's `PickledQuotes.spliceTypes`): the quote is
+    /// copied with fresh symbols.
     pub fn splice_types(&mut self, quote: Quote) -> Result<SplicedQuote, Refusal> {
         let Quote { root, spliced, holes, annotations, .. } = quote;
         if spliced.is_empty() {
@@ -31,10 +32,11 @@ impl Reflect<'_> {
         let refs: FxHashMap<_, TypeId> = spliced.into_iter().collect();
         let mut copied: Vec<Option<QuoteHole>> = holes.iter().map(|_| None).collect();
 
+        let mut copied_annotations = Vec::new();
         let (root, copies) = self.copying(|i| {
             let mut failed = None;
             let mut m = TreeTypeMap { refs, ..TreeTypeMap::default() };
-            let root = i.copy(&mut m, root, &mut |i, m, t| {
+            let mut on_hole = |i: &mut super::Inlining<'_>, m: &TreeTypeMap, t| {
                 let &n = by_node.get(&t)?;
                 let mut inner = m.clone();
                 let mut copy = |t| i.copy(&mut inner, t, &mut |_, _, _| None);
@@ -49,12 +51,18 @@ impl Reflect<'_> {
                         Some(t)
                     }
                 }
-            })?;
+            };
+            let root = i.copy(&mut m, root, &mut on_hole)?;
+            for (s, trees) in &annotations {
+                let trees =
+                    trees.iter().map(|&t| i.copy(&mut m, t, &mut on_hole)).collect::<Result<_, _>>()?;
+                copied_annotations.push((m.syms.get(s).copied().unwrap_or(*s), trees));
+            }
             failed.map_or(Ok(root), Err)
         })?;
 
         let holes = copied.into_iter().collect::<Option<_>>();
         let holes = holes.ok_or(Refusal::internal("a quote hole outside the quote's tree"))?;
-        Ok(SplicedQuote { root, holes, copies, annotations: Vec::new() })
+        Ok(SplicedQuote { root, holes, copies, annotations: copied_annotations })
     }
 }

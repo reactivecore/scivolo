@@ -147,6 +147,9 @@ object QuoteHost {
 
   def expr(id: Int): Expr[Any] = new ExprImpl(id, expansion(), false)
 
+  /** Expression `id` in splice scope `scope`. */
+  def expr(id: Int, scope: Int): Expr[Any] = new ExprImpl(id, expansion(), false, scope)
+
   /** Expression `id` as a `quotes.reflect` tree. */
   def tree(id: Int): Expr[Any] = new ExprImpl(id, expansion(), true)
 

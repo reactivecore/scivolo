@@ -14,8 +14,8 @@ final class Unsupported(what: String) extends RuntimeException(what) {
 /** An `Expr` of splice scope `scope`, or a `Tree` if `tree`; equal to another of the same
  *  expansion, kind and tree, an `Expr` also of the same scope.
  */
-final class ExprImpl(val id: Int, val expansion: Int, val tree: Boolean) extends Expr[Any] {
-  val scope: Int = QuoteHost.scope
+final class ExprImpl(val id: Int, val expansion: Int, val tree: Boolean, val scope: Int = QuoteHost.scope)
+    extends Expr[Any] {
   private var hash = 0
   private var hashed = false
   override def toString: String = if (tree) throw new Unsupported("Tree.toString") else super.toString

@@ -12,9 +12,10 @@ use tasty::tags::SYNTHETIC;
 use tasty::{Flags, Kind, SymbolId, Type, TypeId};
 use typer::tpd::{MatchKind, TNodeId, Tree};
 
-/// `null` without holes, else `(idx, contents, quotes) => idx match { case i => content_i(quotes) }`
-/// in `owner`, `content_i` its parameters bound to `contents`, the only case's body without a
-/// match; each tree spanned as dotty's constructors span it, from its children.
+/// Builds the `termHoles` lambda of a quote in `owner`: `null` without holes, else
+/// `(idx, contents, quotes) => idx match { case i => content_i(quotes) }`, `content_i` its
+/// parameters bound to `contents`, the only case's body without a match; each tree spanned as
+/// dotty's constructors span it, from its children.
 pub fn lambda(l: &mut Lower, contents: &[(TNodeId, Vec<SymbolId>)], owner: SymbolId) -> TNodeId {
     if contents.is_empty() {
         return l.null_literal(Span::NONE);
