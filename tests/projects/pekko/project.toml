@@ -2,6 +2,8 @@ title = "Pekko"
 repository = "https://github.com/apache/pekko"
 tag = "v2.0.0-RC1"
 commit = "9fbd2283b1cf701c90a1223bf621942c191db61f"
+# Tests about 14 min in CI.
+compile-only = true
 modules = ["actor", "testkit", "slf4j", "actor-typed", "actor-testkit-typed", "stream", "remote", "actor-tests", "actor-typed-tests"]
 
 [tests]

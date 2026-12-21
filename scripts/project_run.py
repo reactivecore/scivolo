@@ -71,17 +71,27 @@ class Project:
         version = re.search(r"sbt\.version\s*=\s*(\S+)", (self.clone / "project/build.properties").read_text())
         return self.config.get("tests", {}).get(module, "test" if version[1].startswith("1.") else "testFull")
 
-    def check(self, dotty):
-        """The results by module of compiling and testing the project; failed tests ran twice."""
+    def compile_only(self):
+        """Whether CI only compiles the project (key `compile-only`)."""
+        return self.config.get("compile-only", False)
+
+    def check(self, dotty, tests):
+        """The results by module of compiling the project and, with `tests`, testing it; failed tests
+        ran twice."""
         self.prepare(dotty)
         self.deadline = time.monotonic() + TIMEOUT
         with service(self.config.get("service")) as env:
             env |= self.config.get("env", {})
-            steps = {m: [f"{m}/compile", f"{m}/Test/compile", f"{m}/{self.test_task(m)}"] for m in self.config["modules"]}
+            steps = {m: self.module_steps(m, tests) for m in self.config["modules"]}
             steps |= {c: [c] for c in self.config.get("commands", [])}
             first = self.sbt(steps, env, dotty, "")
             again = {m: self.retry(m, r) for m, r in first.items() if r.failing or r.state == "tests aborted"}
             return first | (self.merged(first, self.sbt(again, env, dotty, "-retry")) if again else {})
+
+    def module_steps(self, module, tests):
+        """The commands that compile `module`'s main and test sources and, with `tests`, run its tests."""
+        sources = [f"{module}/compile", f"{module}/Test/compile"]
+        return [*sources, f"{module}/{self.test_task(module)}"] if tests else sources
 
     def retry(self, module, result):
         """The commands that run the failed suites of `module` again, all where none is known."""
