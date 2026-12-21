@@ -1222,6 +1222,11 @@ pub const PROGRAMS: &[Program] = &[
         "traitoverridesunforced",
         "overridden methods of local traits that capture values, mixin forwarders not forced (#1144)",
     ),
+    program(
+        "localoverridesunforced",
+        "localoverridesunforced",
+        "overriding methods of local traits without captured values get no forced forwarders (#1144)",
+    ),
     program("placeholderdefaults", "placeholderdefaults", "default arguments `identity[Request[F]](_)`"),
     program(
         "deadbranchclasses",

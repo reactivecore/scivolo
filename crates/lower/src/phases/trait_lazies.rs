@@ -3,7 +3,8 @@
 //   compiler/src/dotty/tools/dotc/transform/Mixin.scala
 //! The lazy values and objects a class gets from its traits (dotty's `traitInits`, 4.2.1 and
 //! 4.2.2), each made a lazy value of the class, its members named as `LazyVals` names them on
-//! leaving the class.
+//! leaving the class; and the split of a lazy value, object or overridden method of a local trait
+//! that uses local values into a deferred member and a method computing it.
 
 use super::accessor_names::accessor_name;
 use super::adapt::boxed_unit;
@@ -23,7 +24,8 @@ use tasty::tags::{FIELDaccessor, LAZY, SYNTHETIC};
 use tasty::{Erased, Flags, Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
-/// The suffix of the method computing a lazy value of a local trait that uses local values.
+/// The suffix of the method computing a lazy value, object or overridden method of a local trait
+/// that uses local values.
 const CAPTURING: &str = "$capturing";
 
 /// Whether class `class` gets a lazy value for member `getter` of a trait of the unit.
@@ -126,18 +128,18 @@ pub fn lazy_forwarder(
     Ok(def)
 }
 
-/// Moves the parameters and right-hand side of lazy value, object or method `getter`, defined by
-/// `stat` in local trait definition `td`, into a method of the trait after it, leaving `getter`
+/// Moves the parameters and right-hand side of lazy value, object or method `member`, defined by
+/// `stat` in local trait definition `td`, into a method of the trait after it, leaving `member`
 /// deferred with parameters of its own; the method's definition and symbol.
-pub fn split(l: &mut Lower, td: TNodeId, stat: TNodeId, getter: SymbolId) -> (TNodeId, SymbolId) {
+pub fn split(l: &mut Lower, td: TNodeId, stat: TNodeId, member: SymbolId) -> (TNodeId, SymbolId) {
     let trait_ = l.tpd.sym(td).expect("a trait's symbol");
     let Tree::DefDef { paramss, tpt, rhs, .. } = *l.tpd.tree(stat) else { unreachable!("a method") };
-    let body_name = format!("{}{CAPTURING}", l.u.symbol(getter).name);
+    let body_name = format!("{}{CAPTURING}", l.u.symbol(member).name);
     let body = l.u.define(symbol(&body_name, Kind::Def, trait_, Flags::default().with(SYNTHETIC)));
-    let info = l.u.info(getter);
+    let info = l.u.info(member);
     l.u.set_info(body, info);
     for s in subtrees(l.tpd, stat) {
-        if let Some(sym) = l.tpd.sym(s).filter(|&sym| l.u.symbol(sym).owner == Some(getter)) {
+        if let Some(sym) = l.tpd.sym(s).filter(|&sym| l.u.symbol(sym).owner == Some(member)) {
             l.u.set_owner(sym, body);
         }
     }
@@ -148,12 +150,12 @@ pub fn split(l: &mut Lower, td: TNodeId, stat: TNodeId, getter: SymbolId) -> (TN
         l.tpd.clause_items(paramss).iter().map(|&c| l.tpd.items(c).to_vec()).collect();
     let clauses: Vec<&[TNodeId]> = clauses.iter().map(Vec::as_slice).collect();
     let def = l.build().def_def(body, &clauses, body_tpt, rhs, span);
-    let deferred = l.deferred_def(getter, span);
+    let deferred = l.deferred_def(member, span);
     let Tree::DefDef { paramss, .. } = *l.tpd.tree(deferred) else { unreachable!("a method") };
     let Tree::DefDef { name, .. } = *l.tpd.tree(stat) else { unreachable!("a method") };
     l.tpd.get_mut(stat).tree = Tree::DefDef { name, paramss, tpt, rhs: None };
-    l.u.set_deferred(getter, true);
-    l.lifted.trait_bodies.insert(getter, body);
+    l.u.set_deferred(member, true);
+    l.lifted.trait_bodies.insert(member, body);
 
     let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
     let Tree::Template { constr, parents, self_, body: stats } = *l.tpd.tree(template) else {

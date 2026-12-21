@@ -6,7 +6,7 @@
 //! on `super`.
 
 use super::function_classes::erased_linearization;
-use super::mixin_forwarders::forwarded;
+use super::mixin_forwarders::{forwarded, unneeded_local};
 use super::trait_fields::{mixed_in, trait_defs};
 use crate::definitions::specialized_applies;
 use crate::symbols::has;
@@ -112,10 +112,13 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
     Ok(())
 }
 
-/// The methods of local trait `mixin` that `class` gets forwarders to, decided before `LambdaLift`.
-fn local_forwarded(l: &Lower, class: SymbolId, mixin: SymbolId) -> Vec<SymbolId> {
+/// The methods of local trait `mixin` that `class` gets forwarders to, decided before `LambdaLift`,
+/// but those `unneeded_local` drops.
+fn local_forwarded(l: &mut Lower, class: SymbolId, mixin: SymbolId) -> Vec<SymbolId> {
     let own = |&m: &SymbolId| l.u.symbol(m).owner == Some(mixin) && !has(l.u, m, LAZY);
-    l.lifted.trait_forwards.get(&class).into_iter().flatten().copied().filter(own).collect()
+    let decided: Vec<SymbolId> =
+        l.lifted.trait_forwards.get(&class).into_iter().flatten().copied().filter(own).collect();
+    decided.into_iter().filter(|&m| !unneeded_local(l, class, mixin, m)).collect()
 }
 
 /// The traits `class` mixes in but JS traits, from the last one linearized to the first.

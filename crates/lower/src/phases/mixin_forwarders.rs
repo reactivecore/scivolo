@@ -43,6 +43,15 @@ fn local_override(l: &mut Lower, class: SymbolId, mixin: SymbolId, meth: SymbolI
     bases.into_iter().any(|base| base != mixin && !matching_decls(l, base, &wanted).is_empty())
 }
 
+/// Whether the forwarder of `class` to method `meth` of local trait `mixin` that `forwarded`
+/// decided before `LambdaLift` is not needed: forwarders are not forced, `meth` takes no captured
+/// values, and `needed_unforced` does not ask for it.
+pub fn unneeded_local(l: &mut Lower, class: SymbolId, mixin: SymbolId, meth: SymbolId) -> bool {
+    let takes_values =
+        l.lifted.trait_methods.contains_key(&meth) || l.lifted.trait_bodies.contains_key(&meth);
+    !l.options.force_forwarders && !takes_values && !needed_unforced(l, class, mixin, meth)
+}
+
 /// Whether `meth` is a method `class` inherits as it is: the first non-private concrete method
 /// or value of its name and erased signature, or matching it, in the linearization of `class`,
 /// bridges and inline accessors aside, if `class` inherits it.
