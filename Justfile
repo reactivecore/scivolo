@@ -1435,7 +1435,7 @@ projects *args: dist sbt-plugin-publish-local
 # and the local Ivy repository.
 [group('ci'), doc("Test the open-source projects with a distribution built before")]
 ci-projects *args:
-    tar -xzf tmp/dist/scivolo-*.tar.gz -C tmp/dist
+    tar -xzf "$(python3 scripts/dist.py path).tar.gz" -C tmp/dist
     python3 scripts/projects.py {{ args }}
 
 # Whether `ci` runs the release `check`: SCIVOLO_RELEASE_CHECK, `true` when unset.

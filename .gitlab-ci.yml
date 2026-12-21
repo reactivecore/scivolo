@@ -608,11 +608,12 @@ projects-dist:linux:
     - just dist sbt-plugin-publish-local
   artifacts:
     paths: [tmp/dist/*.tar.gz, .cache/ivy2/local/net.reactivecore/]
-    expire_in: 1 day
+    expire_in: 1 week
 
 # The open-source projects of tests/projects built and tested with the sbt plugin (docs/tested.md), one
 # job each, against their recorded results: on release tags, in a merge request with the label
-# `release-check`, and on demand in pipelines run by hand.
+# `release-check`, and on demand in one that touches the projects or their scripts and in pipelines
+# run by hand.
 projects:linux:
   stage: test
   interruptible: true
