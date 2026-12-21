@@ -1322,6 +1322,7 @@ pub const PROGRAMS: &[Program] = &[
         "divergentviews",
         "divergentviews",
         "a conversion searched in its own implicit argument diverges though its type grows (#1196)",
+    ),
     program(
         "specializedlambdas",
         "specializedlambdas",
