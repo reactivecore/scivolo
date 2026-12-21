@@ -8,7 +8,7 @@
 use super::Unsupported;
 use super::expand::Expansion;
 use crate::tpd::{TNodeId, Tree as T};
-use syntax::ast::{Span, TName};
+use syntax::ast::Span;
 use tasty::tags::{OPAQUE, SYNTHETIC};
 use tasty::{Flags, Kind, SymbolId, Type, TypeId};
 
@@ -85,26 +85,6 @@ impl Expansion<'_, '_> {
             outer = self.i.u.symbol(c).owner;
         }
         Ok(proxies)
-    }
-
-    /// Binds the proxy of the `this` of static object class `cls` with opaque types, reached through
-    /// path `qt` if given.
-    fn static_opaque_this(&mut self, cls: SymbolId, qt: Option<TypeId>) -> Result<SymbolId, Unsupported> {
-        let refused = self.err("inline call of an object with opaque types through a prefix that is no path");
-        let source = self.i.u.source_module(cls).ok_or(refused)?;
-        let qt = qt.unwrap_or_else(|| crate::defn::type_ref(self.i.u, source));
-        if !self.i.is_singleton_path(qt) {
-            return Err(refused);
-        }
-        let point = Span::at(self.i.tpd.span(self.call).point());
-        let opaque = self.opaque_proxy(qt, None, point).ok_or(refused)?;
-        let opaque_ref = self.i.u.intern_type(Type::Sym(None, opaque));
-        let proxy = self.this_proxy_symbol(cls, opaque_ref);
-        let name = self.i.u.symbol(source).name.clone();
-        let ident = TName { name: self.i.names.intern(&name), is_type: false };
-        let rhs = self.i.tpd.node(T::Ident { name: ident }, point, Some(opaque_ref), Some(opaque));
-        self.bind_proxy(proxy, rhs, point, self.opaque_refs.len());
-        Ok(proxy)
     }
 
     /// The `$proxyN` of path `r` if it refers to an object with opaque types, one enclosing

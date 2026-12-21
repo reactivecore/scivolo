@@ -98,7 +98,11 @@ trait ReflectTypeShapes extends reflectModule { self: reflect.type =>
 
   abstract class TypeRefMethodsImpl extends TypeRefMethods {
     extension (self: TypeRef) {
-      def isOpaqueAlias: Boolean = throw new Unsupported("TypeRef.isOpaqueAlias")
+      def isOpaqueAlias: Boolean = {
+        val symbol = ReflectOps.one("typeSymbol", ReflectOps.id(self))
+        symbol >= 0 && ReflectOps.one("kind", symbol) == TypeShapes.TypeMemberKind &&
+          (ReflectOps.flags(symbol).bits & TypeShapes.OpaqueFlag) != 0
+      }
       def translucentSuperType: TypeRepr = throw new Unsupported("TypeRef.translucentSuperType")
     }
   }
@@ -130,6 +134,12 @@ trait ReflectTypeShapes extends reflectModule { self: reflect.type =>
  *  18 `RecursiveType`, 19 `RecursiveThis`, 20 `MatchCase`, 0 another type.
  */
 object TypeShapes {
+  /** The `kind` of a type member's symbol. */
+  final val TypeMemberKind = 2
+
+  /** The bit of `Flags.Opaque`. */
+  final val OpaqueFlag = 1L << 35
+
   def kind(t: Any): Int = ReflectOps.one("typeKind", ReflectOps.id(t))
 
   def parts(t: Any): List[Any] = ReflectOps.results("typeParts", ReflectOps.id(t)).map(QuoteHost.tpe)

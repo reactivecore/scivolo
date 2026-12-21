@@ -48,16 +48,39 @@ fn type_check_errors_give_macros_dotty_s_list_tree() {
     runs_on_the_jvm("typecheckerrorslist", "typecheckerrorslist");
 }
 
+/// `typeCheckErrors` shows types of packages in `scala` and `java.lang` by their full names (#1205).
+#[test]
+fn type_check_errors_name_nested_packages_in_full() {
+    runs_on_the_jvm("listednames", "test");
+}
+
+/// `typeCheckErrors` lists a given missing for an argument of a given (#1203); dotty also shows the
+/// search after the first sentence.
+#[test]
+fn type_check_errors_list_givens_missing_in_nested_searches() {
+    runs_on_the_jvm("listednested", "test");
+}
+
+/// `typeCheckErrors` lists a given missing or ambiguous for an anonymous `using` parameter, which
+/// dotty names `x$2` (#1203).
+#[test]
+fn type_check_errors_list_givens_missing_for_anonymous_parameters() {
+    runs_on_the_jvm("listedanonymous", "test");
+}
+
+/// `typeCheckErrors` lists the mismatch of functions whose parameter type has open type variables
+/// (#1173).
+#[test]
+fn type_check_errors_list_mismatched_functions_of_open_types() {
+    runs_on_the_jvm("listedpipes", "test");
+}
+
 /// `typeChecks` is false where the one given of a type needs a `NotGiven` of an implicit in
-/// scope; `typeCheckErrors`, whose message dotty words otherwise, is refused.
+/// scope; `typeCheckErrors` lists the search that failed, as dotty words it.
 #[test]
 fn type_checks_fail_on_a_given_whose_not_given_argument_is_given() {
     runs_on_the_jvm("typechecksnotgiven", "typechecksnotgiven");
-    let code = "import scala.compiletime.testing.typeCheckErrors\nimport scala.util.NotGiven\n\
-                trait U\ntrait Scope\nobject Scope:\n  given s(using NotGiven[U]): Scope = new Scope {}\n\
-                def scoped(f: => Unit)(using Scope): Unit = f\ndef sup(f: U ?=> Unit): Unit = f(using new U {})\n\
-                object Errs:\n  def e = typeCheckErrors(\"sup { scoped { } }\")\n";
-    refuses("typecheckerrorsnotgiven", code, "typeCheckErrors of code with errors it cannot list");
+    runs_on_the_jvm("listednotgiven", "test");
 }
 
 /// `typeChecks` is false where the givens of the implicit scope have type arguments of bounded
@@ -1182,6 +1205,25 @@ fn unboxed_values_over_unit_stay_boxed_units_as_dotty() {
     assert!(!equals.contains("BoxedUnit.UNIT"), "{equals}");
 }
 
+/// The binder of a `BoxedUnit` pattern reads the `Unit` scrutinee, not the constant (#866).
+#[test]
+fn a_boxed_unit_binder_reads_the_scrutinee() {
+    let source = root().join("tmp/jvm-test/UnitBinder.scala");
+    std::fs::create_dir_all(source.parent().expect("a directory")).expect("tmp/jvm-test");
+    let code = "object UnitBinder:\n  def boxed(x: Unit): Any = x match\n    \
+                case v: scala.runtime.BoxedUnit => v\n    case _ => 1\n";
+    std::fs::write(&source, code).expect("writing");
+    let (out, compiled) = compile("unitbinder", &source);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let Ok(javap) = Command::new("javap").arg("-c").arg(out.join("UnitBinder$.class")).output() else {
+        eprintln!("no javap on the PATH: boxed not checked");
+        return;
+    };
+    let code = String::from_utf8_lossy(&javap.stdout);
+    let boxed = code.split("\n\n").find(|m| m.contains(" boxed(")).expect("boxed");
+    assert!(!boxed.contains("BoxedUnit.UNIT"), "{boxed}");
+}
+
 #[test]
 fn a_macro_call_runs_over_the_macro_classpath() {
     if Command::new("java").arg("-version").output().is_err() {
@@ -1445,6 +1487,114 @@ fn macro_output(name: &str, lib: &str, use_: &str) -> Option<String> {
     Some(String::from_utf8_lossy(&run.expect("running java").stdout).into_owned())
 }
 
+/// Type variables in contravariant positions of a quote pattern read from TASTy are approximated
+/// from above, as `in` of zio's `'{ $layer: ZLayer[in, e, out] }` (#1103).
+#[test]
+fn contravariant_type_variables_of_patterns_are_bound_from_above() {
+    let lib = "import scala.quoted.*\ntrait Layer[-In, +E, +Out]\ntrait Con[-A]\ntrait Ctx\n\
+               trait Trc\nobject M:\n  inline def types(inline l: Any): String = ${ impl('l) }\n  \
+               def impl(l: Expr[Any])(using Quotes): Expr[String] =\n    \
+               def show[T: Type]: String = Type.show[T]\n    Expr(l match\n      \
+               case '{ $l: Layer[in, e, out] } => List(show[in], show[e], show[out]).mkString(\" \")\n      \
+               case '{ $c: Con[Con[List[a]]] } => \"nested \" + show[a]\n      \
+               case '{ $f: Function1[a, Con[b]] } => s\"function ${show[a]} ${show[b]}\")\n  \
+               inline def of[T]: String = ${ ofImpl[T] }\n  \
+               def ofImpl[T: Type](using Quotes): Expr[String] = Expr(Type.of[T] match\n      \
+               case '[Con[a]] => Type.show[a])\n";
+    let use_ = "object U:\n  val nested: Con[Con[List[Ctx]]] = new Con[Con[List[Ctx]]] {}\n  \
+                val f: String => Con[Ctx] = _ => new Con[Ctx] {}\n  \
+                def layer(b: Boolean = false): Layer[Ctx, Nothing, Trc & Ctx] = null\n  \
+                def main(args: Array[String]): Unit =\n    println(M.types(layer()))\n    \
+                println(M.types(nested))\n    println(M.types(f))\n    println(M.of[Con[Ctx]])\n";
+    if let Some(out) = macro_output("contravariantvars", lib, use_) {
+        let expected = "Ctx scala.Nothing Trc & Ctx\nnested Ctx\nfunction java.lang.String Ctx\nCtx\n";
+        assert_eq!(out, expected);
+    }
+}
+
+/// Type variables of quote patterns are approximated by the variances of the type constructor as
+/// written: of an alias, its own, not those of the class it stands for (#1103).
+#[test]
+fn type_variables_of_patterns_take_the_variance_of_an_alias() {
+    let lib =
+        std::fs::read_to_string(root().join("tests/macros/PatternVariances.scala")).expect("the macros");
+    let calls = [
+        (
+            "types(new X)",
+            "flip scala.Int java.lang.String\nsame java.lang.String scala.Int\none java.lang.String\ndeclared scala.Int java.lang.String\ntwice java.lang.String scala.Int\nagain scala.Int java.lang.String",
+        ),
+        ("of[Layer[String, Int]]", "flip scala.Int java.lang.String"),
+        ("of[Con[Layer[String, Int]]]", "nested one java.lang.String"),
+        ("of[Con[Layer[String, Long]]]", "nested flip scala.Long java.lang.String"),
+        ("of[Con[Con[String]]]", "matched java.lang.String"),
+        ("of[Opaques.Sink[String]]", "none"),
+        ("of[Opaques.Plain[String]]", "none"),
+        ("of[abs.F[String]]", "none"),
+        ("of[abs.G[String]]", "none"),
+        ("in[Con, Con[String]]", "in java.lang.String"),
+        ("invariant[Con, Con[String]]", "invariant scala.Nothing"),
+    ];
+    let printed: String = calls.iter().map(|(call, _)| format!("    println(M.{call})\n")).collect();
+    let use_ = format!(
+        "object U:\n  class X extends Layer[String, Int]\n  def main(args: Array[String]): Unit =\n{printed}"
+    );
+    if let Some(out) = macro_output("patternvariances", &lib, &use_) {
+        assert_eq!(
+            out.lines().collect::<Vec<_>>(),
+            calls.iter().flat_map(|(_, e)| e.lines()).collect::<Vec<_>>()
+        );
+    }
+}
+
+/// A macro body calls the overload without `@targetName` where another of the same erased
+/// signature has one, as izumi-reflect's `extractVariance` (#1103).
+#[test]
+fn macro_bodies_tell_overloads_apart_by_their_target_names() {
+    let lib = "import scala.annotation.targetName\nimport scala.quoted.*\ntrait Api:\n  type Sym\n  \
+               type Flag\n  def sym: Sym\n  def flag: Flag\nabstract class Picker(val api: Api):\n  \
+               import api.*\n  private def pick(s: Sym): String = \"symbol, \" + pick(flag)\n  \
+               @targetName(\"pickFlag\")\n  private def pick(f: Flag): String = s\"flag $f\"\n  \
+               def both: String = pick(sym)\nobject Strings extends Api:\n  type Sym = String\n  \
+               type Flag = Int\n  def sym: Sym = \"s\"\n  def flag: Flag = 3\nobject M:\n  \
+               inline def picked: String = ${ impl }\n  \
+               def impl(using Quotes): Expr[String] = Expr(new Picker(Strings) {}.both)\n";
+    let use_ = "object U:\n  def main(args: Array[String]): Unit = println(M.picked)\n";
+    if let Some(out) = macro_output("targetnames", lib, use_) {
+        assert_eq!(out, "symbol, flag 3\n");
+    }
+}
+
+/// A macro body calls the inherited overload where one of a subclass has the same erased
+/// parameters as declared, but others as seen from the object (#1103).
+#[test]
+fn macro_bodies_tell_inherited_overloads_apart_as_seen_from_their_prefix() {
+    let lib = "import scala.quoted.*\ntrait Base { def f(o: Object): Int = 7 }\n\
+               trait Generic[A] extends Base { def f(x: A): String = s\"generic $x\" }\n\
+               object Strings extends Generic[String]\nobject M:\n  \
+               inline def called: String = ${ impl }\n  def impl(using Quotes): Expr[String] =\n    \
+               import Strings.f\n    Expr(s\"${f(List(1))} ${f(x = \"a\")}\")\n";
+    let use_ = "object U:\n  def main(args: Array[String]): Unit = println(M.called)\n";
+    if let Some(out) = macro_output("inheritedoverloads", lib, use_) {
+        assert_eq!(out, "7 generic a\n");
+    }
+}
+
+/// A macro body runs that selects a member only a refinement declares, cast to the member's
+/// singleton type on the refined type, as izumi-reflect's `ReflectionUtil._ctx` (#1103).
+#[test]
+fn members_only_a_refinement_declares_are_read_in_macro_bodies() {
+    let lib = "import scala.quoted.*\nobject Hidden:\n  opaque type Context = Any\n\
+               final class Fields(value: Any) extends Selectable:\n  \
+               def selectDynamic(name: String): Any = s\"$name of $value\"\nobject M:\n  \
+               inline def context: String = ${ impl }\n  def context(of: Any): Hidden.Context =\n    \
+               new Fields(of).asInstanceOf[Fields { def ctx: Hidden.Context }].ctx\n  \
+               def impl(using Quotes): Expr[String] = Expr(context(\"quotes\").toString)\n";
+    let use_ = "object U:\n  def main(args: Array[String]): Unit = println(M.context)\n";
+    if let Some(out) = macro_output("refinedmember", lib, use_) {
+        assert_eq!(out, "ctx of quotes\n");
+    }
+}
+
 /// Compiles `object Main` printing `expr` against library `jar` of tests/macros/lib, whose inline
 /// bodies are read from TASTy, and runs it on the JVM; its output, or `None` without java.
 fn run_inlined(jar: &str, name: &str, expr: &str) -> Option<String> {
@@ -1578,6 +1728,23 @@ fn a_scala_3_3_1_infix_quote_pattern_matches() {
     let expected = "infix java.lang.String / scala.*:[scala.Double, scala.Tuple$package.EmptyTuple]; \
                     list scala.Tuple2[scala.Predef.String, scala.Double]; either scala.Int\n";
     assert!(out.as_deref().is_none_or(|o| o == expected), "{out:?}");
+}
+
+/// A type variable in a contravariant position of a quote pattern read from the TASTy of Scala
+/// 3.3.1 is approximated from above (#1103).
+#[test]
+fn a_scala_3_3_1_contravariant_type_variable_is_bound_from_above() {
+    let expr = "legacy331.Variances.types(new legacy331.Layer[String, Nothing, Int] {})";
+    let out = run_inlined("legacy331.jar", "legacy331-variances", expr);
+    assert!(out.as_deref().is_none_or(|o| o == "java.lang.String scala.Nothing scala.Int\n"), "{out:?}");
+}
+
+/// A macro body dotty compiled refers to a method through a path that gives its parameters other
+/// types than it declares, as izumi-reflect's to `ArraySeq.evidenceIterableFactory` (#1103).
+#[test]
+fn macro_bodies_refer_to_methods_signed_as_seen_from_their_prefix() {
+    let out = run_inlined("legacy331.jar", "legacy331-signatures", "legacy331.Signatures.shown");
+    assert!(out.as_deref().is_none_or(|o| o == "int 1\n"), "{out:?}");
 }
 
 #[test]
@@ -1717,6 +1884,7 @@ fn macros_built_by_scala_3_3_run_from_tasty() {
                 \x20   println(legacy.Legacy.members[P])\n\
                 \x20   println(legacy.Legacy.converted[Q])\n\
                 \x20   println(legacy.Legacy.preferred[String])\n\
+                \x20   println(legacy.Functions.parameter((x: Int) => x))\n\
                 \x20   println(legacy.Legacy.escaping[String])\n\
                 \x20   println(legacy.Legacy.optional[Option[Int]])\n\
                 \x20   println(legacy.Legacy.optional[String])\n\
@@ -1739,6 +1907,7 @@ fn macros_built_by_scala_3_3_run_from_tasty() {
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Legacy33"]).output();
     let expected = "list of scala.Int\nother java.lang.String\n2\nP P 1\nto Q\n\
                     scala.collection.immutable.List[scala.Predef.String]\n\
+                    scala.Int\n\
                     0:scala.Predef.String,1:scala.Int\noption of scala.Int\nplain\n3\n42\n\
                     spliced!\ntrue\nhello from a bundle\ntrue\n7\nhi java\n5 ms\nscala.Some scala.None$\n19\n";
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
@@ -1988,6 +2157,14 @@ fn refuses(name: &str, code: &str, message: &str) {
     assert!(!compiled.status.success());
     let stderr = String::from_utf8_lossy(&compiled.stderr);
     assert!(stderr.contains(message), "{stderr}");
+}
+
+/// A `@tailrec` method of a value class calling itself on another value but not last is refused.
+#[test]
+fn calls_through_a_value_class_outside_tail_position_are_errors() {
+    let code = "class Cell(val tail: Cell)\nimplicit class Cells(val self: Cell) extends AnyVal {\n  \
+                @annotation.tailrec\n  def count: Int = if self == null then 0 else 1 + self.tail.count\n}\n";
+    refuses("valuetailrec", code, "Cannot rewrite recursive call: it is not in tail position");
 }
 
 /// A method's generic signature mentions a recursive match alias whose expansions grow.
@@ -2471,6 +2648,8 @@ fn a_javalib_member_the_jdk_lacks_is_not_found() {
         code,
         "value usingEntry is not a member of java.util.HashMap[String, String]",
     );
+    let code = "class R extends java.lang.management.ThreadInfo";
+    refuses("refusedthreadinfo", code, "the typer does not support member not found");
 }
 
 /// Package-private JDK classes, whose members their public subclasses inherit, are inaccessible
@@ -2759,4 +2938,36 @@ fn java_output_version_sets_the_release_of_javac() {
 #[test]
 fn using_arguments_reach_an_implicit_constructor_clause() {
     runs_on_the_jvm("implicitctorusing", "implicitctorusing");
+}
+
+/// An extension method is never as good as the `apply` of another alternative's result, so dotty
+/// reports this call as ambiguous (#1103).
+#[test]
+fn an_extension_method_does_not_win_over_the_apply_of_a_result() {
+    let code = "object O:\n  extension (x: String) def f: String = \"extension\"\n  \
+                def f: Any => String = _ => \"function\"\n\
+                object X:\n  def main(args: Array[String]): Unit = println(O.f(\"a\"))\n";
+    refuses("extensionapply", code, "Ambiguous overload");
+}
+
+/// Extension methods of an opaque type of a package are found through its exported alias (#1211).
+#[test]
+fn extensions_of_an_exported_opaque_type_are_found() {
+    runs_on_the_jvm("exportedopaqueextensions", "chess.exportedopaqueextensions");
+}
+
+/// Below Scala 3.4 an implicit search sees the givens defined after it (#1195).
+#[test]
+fn later_givens_are_found_by_old_searches() {
+    runs_on_the_jvm("latergivens", "latergivens");
+}
+
+/// The tuple of an infix call stays one argument where overloaded extension methods are told
+/// apart by it, as dotty resolves them by their second clause (#1198).
+#[test]
+fn an_infix_tuple_is_one_argument_of_overloaded_extensions() {
+    let code = "class Box\nextension (b: Box)\n  def over(x: Int, y: Int): Int = x\n  \
+                def over(x: String): Int = 0\n\
+                object X:\n  def main(args: Array[String]): Unit = println(Box() `over` (1, 2))\n";
+    refuses("infixoverloads", code, "Required: String");
 }

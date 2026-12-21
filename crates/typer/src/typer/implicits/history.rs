@@ -27,7 +27,8 @@ pub struct Open {
     pub by_name: bool,
     pub view: bool,
     pub proto: Option<ViewProto>,
-    /// `typeSize` and `coveringSet` of `pt`, once asked for.
+    /// `typeSize` and `coveringSet` of `pt`: as it was when opened if it has type variables, which
+    /// the nested searches of a candidate with parameters bound further, else once asked for.
     pub measure: Option<Measure>,
 }
 
@@ -124,7 +125,10 @@ impl ImplicitSearch {
         if !shallow {
             t.history.count_try()?;
         }
-        t.history.open.push(Open { cand: c, pt, by_name, view: false, proto: None, measure: None });
+        let nests = !t.u.param_clauses(info).is_empty();
+        let open_pt = nests && !t.types().is_fully_defined(pt);
+        let measure = if open_pt { Measure::of(&mut t.types(), pt).ok() } else { None };
+        t.history.open.push(Open { cand: c, pt, by_name, view: false, proto: None, measure });
         let tried = self.try_implicit(t, c, shallow);
         t.history.open.pop();
         let tree = tried.and_then(|tree| unless_failed(t, tree))?;

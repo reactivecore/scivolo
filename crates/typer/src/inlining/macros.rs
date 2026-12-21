@@ -103,9 +103,8 @@ pub struct AnnotationCall {
 pub enum Quoted {
     /// A tree of the splice's arguments or of a hole's.
     Tree(TNodeId),
-    /// An unpickled quote: its tree, the types its spliced type definitions stand for, and the
-    /// expression filling each of its term holes.
-    Quote { root: TNodeId, spliced: Vec<(SymbolId, TypeId)>, holes: Vec<(TNodeId, u32)> },
+    /// An unpickled quote: its tree and the expression filling each of its term holes.
+    Quote { root: TNodeId, holes: Vec<(TNodeId, u32)> },
 }
 
 /// What a macro expansion made: its expressions and the numbers of those returned, one for a

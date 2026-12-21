@@ -28,7 +28,15 @@ impl Vm {
     ///   system properties, which would keep its class. The classes have started again then.
     pub fn reload_class_path(&mut self) -> Result<(), String> {
         let classes = self.class_path_classes();
-        for &class in &classes {
+        self.check_restartable(&classes)?;
+        let modules = self.forget_class_path();
+        self.check_no_objects(&classes, &modules)
+    }
+
+    /// Refuses linked `classes` that cannot start again: one with a static initializer, or from a
+    /// snapshot.
+    fn check_restartable(&mut self, classes: &[GlobalId]) -> Result<(), String> {
+        for &class in classes {
             let name = self.world.pool.top_name(class).to_owned();
             let clinit = self.world.member(class, CLINIT);
             if self.world.defn(clinit).is_ok() {
@@ -38,13 +46,11 @@ impl Vm {
                 return Err(format!("{name} was read from a snapshot"));
             }
         }
-
-        let modules = self.forget_class_path();
-        self.check_no_objects(&classes, &modules)
+        Ok(())
     }
 
     /// Lists the linked classes neither of the library nor of the VM, sorted by name.
-    fn class_path_classes(&self) -> Vec<GlobalId> {
+    pub fn class_path_classes(&self) -> Vec<GlobalId> {
         let world = &self.world;
         let mut linked: Vec<_> =
             self.classes.by_name.keys().copied().filter(|&c| !world.of_library(c)).collect();

@@ -75,7 +75,7 @@ impl Typer<'_> {
 
     /// Translates repeated parameter type `T*` to `Seq[T]`, other types unchanged (dotty's
     /// `translateFromRepeated` to a `Seq`).
-    fn seq_of_repeated(&mut self, t: TypeId) -> TypeId {
+    pub fn seq_of_repeated(&mut self, t: TypeId) -> TypeId {
         self.repeated_elem(t).and_then(|e| self.seq_of(e)).unwrap_or(t)
     }
 

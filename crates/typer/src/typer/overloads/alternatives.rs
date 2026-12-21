@@ -4,17 +4,12 @@
 //! without `apply` dropped, methods by the number of arguments they take (dotty's
 //! `narrowBySize` with `sizeFits`), before overload resolution.
 
-use super::applies::ApplyMember;
 use super::mapped::leading_implicit;
-use super::{NO_SIZE, Resolution, Unchosen, VALUE_APPLY};
+use super::{NO_SIZE, Resolution, Unchosen};
 use crate::typer::{Pt, Refusal, Typer};
-use names::nme;
 use tasty::tags::EXTENSION;
-use tasty::{Kind, SymbolId, TypeId};
+use tasty::{SymbolId, TypeId};
 
-/// Why a method among parameterless alternatives whose results have `apply` methods, as
-/// `def f(x: Int)` beside `def f: Int => Int`, is not resolved.
-pub const RESULT_APPLY: Refusal = Refusal::gap("overloaded method whose result has an apply method");
 /// Why alternatives whose parameter types depend on their parameters are not resolved.
 pub const DEPENDENT: Refusal = Refusal::gap("overloads with dependent parameters");
 
@@ -40,62 +35,47 @@ impl Resolution {
         }
     }
 
-    /// Chooses the alternative of `syms` that the arguments of `proto` select: a value whose
-    /// `apply` methods take them, the only method, else one of the methods (`choose_method`), the
-    /// arguments tupled if every method is unary and `tupling` allows it, in a copy of `proto`
-    /// kept only if that chooses one (dotty's `tupledDual`).
+    /// Chooses the alternative of `syms` that the arguments of `proto` select (`choose_method`),
+    /// one that takes none itself by the `apply` members of its value, the arguments tupled if
+    /// every alternative is a unary method and `tupling` allows it, in a copy of `proto` kept only
+    /// if that chooses one, or the tuple of an infix call untupled if one is not unary (dotty's
+    /// `tupledDual` of an overloaded reference, never in the nested `resolveMapped`).
     fn choose_applied(self, t: &mut Typer, syms: &[SymbolId], proto: usize) -> Result<SymbolId, Unchosen> {
-        let (mut methods, mut values) = (Vec::new(), Vec::new());
-        for &s in syms {
-            t.complete(s);
-            if t.u.symbol(s).kind == Kind::Def {
-                methods.push(s);
-                continue;
-            }
-            let value = t.ref_type(self.prefix, s);
-            if !t.type_members(value, nme::APPLY).is_empty() {
-                values.push(s);
-            }
+        if self.tupling {
+            t.untuple_unless_unary(proto, syms)?;
         }
-        match values[..] {
-            [] => {}
-            [v] => {
-                if let Some(v) = self.applied_value(t, v, &methods, proto)? {
-                    return Ok(v);
-                }
-            }
-            _ => return Err(VALUE_APPLY.into()),
-        }
-        if let [s] = methods[..] {
-            return Ok(s);
-        }
-        if !self.tupling || !values.is_empty() || methods.iter().any(|&s| t.u.symbol(s).flags.has(EXTENSION))
-        {
-            return self.choose_method(t, methods, &values, proto);
+        let by_member = syms.iter().any(|&s| self.applies_by_member(t, s));
+        let extension = syms.iter().any(|&s| t.u.symbol(s).flags.has(EXTENSION));
+        if !self.tupling || by_member || extension {
+            return self.choose_method(t, syms.to_vec(), proto);
         }
 
         let dual = t.protos.len();
         t.protos.push(t.protos[proto].clone());
-        t.tuple_args_of_unary_alternatives(dual, &methods, self.ctx)?;
+        t.tuple_args_of_unary_alternatives(dual, syms, self.ctx)?;
         if t.protos[dual].args.len() == t.protos[proto].args.len() {
-            return self.choose_method(t, methods, &values, proto);
+            return self.choose_method(t, syms.to_vec(), proto);
         }
-        let chosen = Resolution { pt: Pt::Fun(dual), ..self }.choose_method(t, methods, &values, dual)?;
+        let chosen = Resolution { pt: Pt::Fun(dual), ..self }.choose_method(t, syms.to_vec(), dual)?;
         t.protos[proto] = t.protos[dual].clone();
         Ok(chosen)
     }
 
-    /// Chooses the method of `methods`, more than one, that the arguments of `proto` select,
-    /// `values` the values with `apply` methods beside them: those with or without leading
-    /// implicit clauses as the arguments are a `using` clause or not, then those that may take
-    /// as many arguments, resolved by their types.
-    fn choose_method(
-        self,
-        t: &mut Typer,
-        mut methods: Vec<SymbolId>,
-        values: &[SymbolId],
-        proto: usize,
-    ) -> Result<SymbolId, Unchosen> {
+    /// Chooses the alternative of `alts` that the arguments of `proto` select, those that take
+    /// none themselves by the `apply` members of their values (`resolve_by_apply_members`).
+    fn choose_method(self, t: &mut Typer, alts: Vec<SymbolId>, proto: usize) -> Result<SymbolId, Unchosen> {
+        match alts.iter().any(|&s| self.applies_by_member(t, s)) {
+            true => self.resolve_by_apply_members(t, &alts, proto),
+            false => self.resolve(t, alts, proto),
+        }
+    }
+
+    /// Chooses the alternative of `methods` that the arguments of `proto` select: those with or
+    /// without leading implicit clauses as the arguments are a `using` clause or not, then those
+    /// that may take as many arguments, resolved by their types, or another one whose result fits
+    /// the expected type; never one without parameters, as `apply` of
+    /// `class R { def apply: Int => Int }` (dotty's `resolve` in `resolveOverloaded`).
+    pub fn resolve(self, t: &mut Typer, methods: Vec<SymbolId>, proto: usize) -> Result<SymbolId, Unchosen> {
         if t.protos[proto].using {
             let implicit: Vec<SymbolId> =
                 methods.iter().copied().filter(|&s| leading_implicit(t.u, s).is_some()).collect();
@@ -111,69 +91,34 @@ impl Resolution {
             return self.resolve_without_implicits(t, &methods);
         }
 
-        t.untuple_unless_unary(proto, &methods)?;
         let n = t.protos[proto].args.len();
-        let (fitting, mut applies) = self.by_size(t, &methods, n)?;
-        if !applies.is_empty()
-            && values.is_empty()
-            && (self.shapes_exclude(t, &fitting, proto)? || self.applies_alone(t, &fitting, &applies, proto))
-        {
-            return self.result_apply_alternative(t, &methods, proto);
-        }
-        if !fitting.is_empty() {
-            self.retain_by_shapes(t, &mut applies, proto);
-        }
-        let chosen = match fitting.as_slice() {
-            [s] => *s,
-            [] if applies.is_empty() => return Err(NO_SIZE.into()),
-            [] if values.is_empty() => return self.result_apply_alternative(t, &methods, proto),
-            [] => return Err(RESULT_APPLY.into()),
-            _ => self.resolve_overloaded(t, &fitting, proto)?,
+        let chosen = match self.by_size(t, &methods, n)?[..] {
+            [] => return Err(NO_SIZE.into()),
+            [s] => s,
+            ref fitting => self.resolve_overloaded(t, fitting, proto)?,
         };
-        if !applies.is_empty()
-            && !self.alone_applicable(t, chosen, &applies, proto)
-            && (!self.wins_over_applies(t, chosen, &applies, proto)
-                || self.result_fits(t, chosen, proto) == Some(false))
-        {
-            return Err(RESULT_APPLY.into());
-        }
-        methods.retain(|&s| {
-            let info = t.u.info(s);
-            !t.u.param_clauses(info).is_empty()
-        });
         self.adapted_by_result(t, chosen, &methods, proto)
     }
 
-    /// Finds the methods of `methods` whose first clause may take `n` arguments, and the `apply`
-    /// members that may of the results of parameterless ones, as `def f: Int => Int` (dotty's
-    /// `narrowBySize`); refuses methods whose parameter types depend on each other.
-    fn by_size(
-        self,
-        t: &mut Typer,
-        methods: &[SymbolId],
-        n: usize,
-    ) -> Result<(Vec<SymbolId>, Vec<ApplyMember>), Refusal> {
+    /// Finds the methods of `methods` whose first clause may take `n` arguments (dotty's
+    /// `narrowBySize`); refuses several where the parameter types of one depend on each other.
+    fn by_size(self, t: &mut Typer, methods: &[SymbolId], n: usize) -> Result<Vec<SymbolId>, Refusal> {
         let mut fitting = Vec::new();
-        let mut applies = Vec::new();
+        let mut dependent = false;
         for &s in methods {
             let info = t.u.info(s);
-            let Some((_, ps)) = t.u.param_clauses(info).into_iter().next() else {
-                applies.extend(self.alternative_applies(t, s, n));
+            let Some((_, ps)) = t.u.param_clauses(info).into_iter().next() else { continue };
+            if !size_fits(t, s, &ps, n) {
                 continue;
-            };
+            }
+            fitting.push(s);
             let method = t.u.strip_poly(info);
             let Some(binder) = t.u.method(method).map(|m| m.binder) else { continue };
-            let dependent = ps.iter().any(|&p| {
+            dependent |= ps.iter().any(|&p| {
                 t.u.any_part(p, &mut |u, part| u.param_ref(part).is_some_and(|(b, _)| b == binder))
             });
-            if dependent {
-                return Err(DEPENDENT);
-            }
-            if size_fits(t, s, &ps, n) {
-                fitting.push(s);
-            }
         }
-        Ok((fitting, applies))
+        if dependent && fitting.len() > 1 { Err(DEPENDENT) } else { Ok(fitting) }
     }
 }
 
@@ -187,7 +132,7 @@ fn takes_count(t: &mut Typer, s: SymbolId, n: usize) -> bool {
 /// Checks whether method `s` of first-clause parameter types `ps` may take `n` arguments,
 /// missing ones by default or as an empty vararg (dotty's `sizeFits`).
 pub fn size_fits(t: &mut Typer, s: SymbolId, ps: &[TypeId], n: usize) -> bool {
-    let varargs = ps.last().is_some_and(|&p| t.repeated_elem(p).is_some());
+    let varargs = ps.last().is_some_and(|&p| t.repeated_param_elem(p).is_some());
     if ps.len() <= n {
         return ps.len() == n || varargs;
     }

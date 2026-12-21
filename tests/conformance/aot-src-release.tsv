@@ -148,6 +148,7 @@ implicitviews	passed
 impurescrutinee	passed		
 inheritedinline	passed		
 inheritedresult	passed		
+initializerfunctions	passed
 inlinebynames	passed		
 inlinedformaps	passed		
 inlinedobjectthis	passed		
@@ -303,6 +304,7 @@ quotemembers	passed
 quoteshapes	passed		
 quotetrees	passed		
 realpaths	passed		
+recursivegivens	passed		
 refinedendpoints	passed		
 refinedjoin	passed		
 refinedmembers	passed		
@@ -357,6 +359,8 @@ topexports	passed
 traces	wrong output		stack traces lack the frames of inlined methods, as in Scala Native's release builds
 trackedparams	passed		
 traitbridges	passed		
+traitfunctions	passed
+traitinitializers	passed
 traitorder	passed		
 traitparams	passed		
 traitpatterns	passed		

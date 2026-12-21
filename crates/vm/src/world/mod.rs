@@ -78,7 +78,7 @@ impl World {
     /// those looked up before and not found.
     pub fn set_missing(&mut self, missing: Box<dyn crate::MissingClasses>) {
         self.classpath.set_missing(missing);
-        self.loaded.retain(|_, f| f.is_some());
+        self.forget_missed();
     }
 
     /// Takes the refusals the provider of missing names recorded since the last call.
@@ -100,7 +100,7 @@ impl World {
     /// why it has none, and forgets the names looked up and not found, which it may now define.
     pub fn supply_missing(&mut self, file: &str, lowered: Result<Vec<(String, Vec<u8>)>, String>) {
         self.classpath.supply_missing(file, lowered);
-        self.loaded.retain(|_, f| f.is_some());
+        self.forget_missed();
     }
 
     /// Whether a directory or jar before the library has a NIR file in one of `packages`.

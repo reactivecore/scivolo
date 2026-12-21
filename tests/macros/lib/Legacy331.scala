@@ -17,3 +17,33 @@ object Patterns:
       case '[t Either u] => "either " + Type.show[u]
       case _ => "either no"
     Expr(infix + "; " + list + "; " + either)
+
+trait Layer[-In, +E, +Out]
+
+/** A type variable in a contravariant position, approximated from above. */
+object Variances:
+  inline def types(inline l: Layer[?, ?, ?]): String = ${ impl('l) }
+
+  def impl(l: Expr[Layer[?, ?, ?]])(using Quotes): Expr[String] = l match
+    case '{ $l: Layer[in, e, out] } => Expr(s"${Type.show[in]} ${Type.show[e]} ${Type.show[out]}")
+
+trait Show[A]:
+  def show(a: A): String
+
+object Show:
+  given Show[Int] = a => s"int $a"
+
+final class Maker[A, Ev[_]](val evidence: Ev[A])
+
+trait Makers[Ev[_]]:
+  implicit def make[A: Ev]: Maker[A, Ev] = new Maker(implicitly[Ev[A]])
+
+object Maker extends Makers[Show]
+
+/** A reference to `Maker.make`, signed with `Show` where the trait declares `Ev`. */
+object Signatures:
+  inline def shown: String = ${ impl }
+
+  def made(using m: Maker[Int, Show]): String = m.evidence.show(1)
+
+  def impl(using Quotes): Expr[String] = Expr(made)

@@ -7,7 +7,7 @@ use crate::host::Host;
 use crate::show_code::printed::Printed;
 use names::nme;
 use tasty::tags::OPAQUE;
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{Kind, NO_TYPE, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree as T};
 
 /// How many aliases `dealias_keeping` follows at most.
@@ -106,6 +106,9 @@ impl Host {
 
     pub fn base_classes(&mut self, t: TypeId) -> Fallible<Vec<SymbolId>> {
         self.completed_in(t)?;
+        if *self.u.ty(t) == NO_TYPE {
+            return Ok(Vec::new());
+        }
         let d = self.u.dealias(t);
         let w = self.u.widen(d);
         let c = self.u.class_symbol(w).ok_or("baseClasses of a type without a class")?;
@@ -174,13 +177,16 @@ impl Host {
     }
 
     /// The qualifier of a reference to `s` without a prefix (dotty's `owner.thisType`): the `this`
-    /// of its package or static owner, no prefix for a package's own type or a local; `Err` for a
-    /// member of another class.
+    /// of its package, the empty one for a definition at the root, or static owner, no prefix for
+    /// a package's own type or a local; `Err` for a member of another class.
     pub fn qualifier(&mut self, s: SymbolId) -> Fallible<TypeId> {
         let package = |h: &Host, s| h.u.symbol(s).kind == Kind::Package;
         let t = match self.u.symbol(s).owner {
             _ if package(self, s) => Type::NoPrefix,
-            Some(o) if package(self, o) => return Ok(self.package_this_of(o)),
+            Some(o) if package(self, o) => {
+                let owner = if o == self.u.root() { self.empty_package() } else { o };
+                return Ok(self.package_this_of(owner));
+            }
             Some(o) if self.u.is_class(o) && self.u.is_static_symbol(s) => {
                 Type::This(self.u.intern_type(Type::Sym(None, o)))
             }

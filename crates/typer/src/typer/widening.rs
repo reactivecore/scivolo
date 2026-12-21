@@ -5,7 +5,7 @@ use super::Typer;
 use super::type_ops::TypeOps;
 use crate::tpd::TNodeId;
 use syntax::ast::flags as f;
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 /// The value classes, and which of them each converts to by numeric widening.
 const WIDENINGS: [(&str, &[&str]); 7] = [
@@ -29,19 +29,30 @@ pub fn widens(from: &str, to: &str) -> bool {
     WIDENINGS.iter().any(|(n, targets)| *n == from && targets.contains(&to))
 }
 
+/// Determines whether the value class of `from` widens numerically to that of `to`, as `Int` to
+/// `Long` (dotty's `isValueSubType` of two other classes).
+pub fn widens_to(u: &mut Universe, from: TypeId, to: TypeId) -> bool {
+    let (Some(from), Some(to)) = (value_class(u, from), value_class(u, to)) else { return false };
+    widens(&from, &to)
+}
+
+/// The full name of the value class `t` widens to, if it is one.
+fn value_class(u: &mut Universe, t: TypeId) -> Option<String> {
+    let widened = u.widen(t);
+    let c = u.class_symbol(widened)?;
+    let mut names = WIDENINGS.iter().map(|&(n, _)| n).chain(OTHER_VALUE_CLASSES);
+    names.find(|n| u.has_full_name(c, n)).map(str::to_owned)
+}
+
 impl TypeOps<'_> {
     /// The full name of the value class `t` widens to, if it is one.
     pub fn value_class(&mut self, t: TypeId) -> Option<String> {
-        let widened = self.u.widen(t);
-        let c = self.u.class_symbol(widened)?;
-        let mut names = WIDENINGS.iter().map(|&(n, _)| n).chain(OTHER_VALUE_CLASSES);
-        names.find(|n| self.u.has_full_name(c, n)).map(str::to_owned)
+        value_class(self.u, t)
     }
 
     /// Whether the value class of `from` widens numerically to that of `to`.
     pub fn widens_to(&mut self, from: TypeId, to: TypeId) -> bool {
-        let (Some(from), Some(to)) = (self.value_class(from), self.value_class(to)) else { return false };
-        widens(&from, &to)
+        widens_to(self.u, from, to)
     }
 }
 

@@ -150,6 +150,16 @@ fn inline_methods_of_an_object_inside_one_with_opaque_types_see_the_types_they_s
 }
 
 #[test]
+fn inline_methods_of_the_companion_of_a_top_level_opaque_type_see_the_type_it_stands_for() {
+    runs_against_tasty("companionthisproxies", "companionthisproxies");
+}
+
+#[test]
+fn transparent_macros_expand_inside_transparent_expansions_of_a_library() {
+    runs_against_tasty("transparentmacros", "transparentmacrosMain");
+}
+
+#[test]
 fn givens_of_opaque_types_are_no_import_suggestions_for_a_mismatch() {
     runs_against_tasty("opaquegivens", "opaquegivens");
 }
@@ -179,4 +189,37 @@ fn overrides_writing_a_type_member_as_its_package_object_alias_beside_an_object_
 #[test]
 fn types_of_package_objects_beside_objects_of_their_name_resolve_in_tasty() {
     runs_against_tasty("packageobjecttypes", "Main");
+}
+
+/// Copies of a case class's type lambda over its type parameter refer to their own parameter.
+#[test]
+fn type_lambdas_with_other_types_substituted_keep_their_parameters() {
+    runs_against_tasty("substitutedlambdas", "Substitutedlambdas");
+}
+
+#[test]
+fn values_have_their_refined_types_of_aliases_read_from_tasty() {
+    runs_against_tasty("aliasedrefinements", "Test");
+}
+
+#[test]
+fn classes_derive_type_classes_through_aliases_read_from_tasty() {
+    runs_against_tasty("derivesalias", "Test");
+}
+
+#[test]
+fn static_members_of_a_library_are_members_of_the_companion_class() {
+    runs_against_tasty("librarystatics", "Test");
+}
+
+#[test]
+fn results_on_refined_members_of_library_parameters_are_dealiased() {
+    runs_against_tasty("libraryrefinements", "Test");
+}
+
+/// The divergence check measures a type lambda read from TASTy whose parameters take parameters
+/// (#1174).
+#[test]
+fn searches_through_higher_kinded_lambdas_read_from_tasty_end() {
+    runs_against_tasty("divergentlambdas", "divergentlambdas");
 }

@@ -42,7 +42,7 @@ pub use failed_inlines::{ExpansionFailure, FailedInlines, candidate_method};
 pub use false_deps::method_without_false_deps;
 pub use history::{History, Snapshot};
 pub use memos::ImplicitMemos;
-pub use misfits::{MISFITS, NOT_FOUND, OUTSIDE_BOUNDS};
+pub use misfits::{MISFITS, NOT_FOUND, OTHER_ELEMENTS, OUTSIDE_BOUNDS};
 pub use search::AMBIGUOUS;
 pub use synthesis::{
     CLASS_TAG_GAPS, CompanionMirror, SYNTHESIZED, class_through_opaque, has_stable_erasure, translucent,

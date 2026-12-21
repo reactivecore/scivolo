@@ -156,7 +156,7 @@ impl Typer<'_> {
         members.iter().any(|&m| self.u.symbol(m).owner.is_some_and(|o| self.u.derives_from(o, owner)))
     }
 
-    /// The type parameter `name` of class `cls` with a given self type whose members named `name`
+    /// The type parameter `name` of class `cls` with a given self type whose types named `name`
     /// are type parameters of other classes, which `cls.this` cannot access (dotty's `isHidden`
     /// in `Denotation.meet`).
     pub fn own_type_param_over_self(&mut self, cls: SymbolId, name: &str) -> Vec<SymbolId> {
@@ -167,7 +167,8 @@ impl Typer<'_> {
         if own.is_empty() {
             return own;
         }
-        let others = self.type_members(given, name);
+        let mut others = self.type_members(given, name);
+        others.retain(|&s| self.u.is_type_symbol(s));
         let hidden = |u: &tasty::Universe, s: SymbolId| {
             let o = u.symbol(s).owner;
             u.symbol(s).kind == Kind::TypeParam

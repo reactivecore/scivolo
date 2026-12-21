@@ -4,8 +4,10 @@ use super::{LoadError, World};
 use crate::classpath::Found;
 use crate::member_table::Table;
 use nir::{Caches, Global, GlobalId, Reader, StrId};
+use rustc_hash::FxHashSet;
 use std::borrow::Cow;
 use std::collections::hash_map::Entry;
+use std::path::Path;
 
 /// A loaded NIR file, whose definitions decode on first use; with a member table, its index
 /// is not decoded. `library` if the library or the VM has it.
@@ -121,6 +123,62 @@ impl World {
         }
         let found = Found { data: Cow::Owned(data), table: None, library: false };
         self.index(name, top.to_owned(), found).map(drop)
+    }
+
+    /// Adds directory `dir` to the classpath, before everything on it, and forgets the names
+    /// looked up and not found, which it may define.
+    pub fn add_classpath_first(&mut self, dir: &Path) -> std::io::Result<()> {
+        self.classpath.add_first(dir)?;
+        self.forget_missed();
+        Ok(())
+    }
+
+    /// Leaves the definition of the top-level classes `names` to the provider of missing names
+    /// (`Classpath::supersede`).
+    pub fn supersede(&mut self, names: &std::collections::HashSet<String>) {
+        self.classpath.supersede(names);
+    }
+
+    /// Forgets the names looked up and not found, which the classpath may define by now.
+    pub fn forget_missed(&mut self) {
+        self.loaded.retain(|_, f| f.is_some());
+    }
+
+    /// Forgets the top-level names `tops` and their members, whose files the classpath has new
+    /// versions of by now; their next use loads those.
+    pub fn forget_tops(&mut self, tops: &FxHashSet<GlobalId>) {
+        let pool = &self.pool;
+        let forgotten = |g: GlobalId| {
+            let owner = match *pool.global(g) {
+                Global::Member(owner, _) => owner,
+                _ => g,
+            };
+            tops.contains(&owner)
+        };
+        self.places.retain(|&g, _| !forgotten(g));
+        self.defns.retain(|&g, _| !forgotten(g));
+        self.members.retain(|g, _| !tops.contains(g));
+        for &top in tops {
+            if let Global::Top(name) = *pool.global(top) {
+                self.loaded.remove(&name);
+            }
+        }
+    }
+
+    /// Makes the loaded files of `tops`, dependencies the library image holds, the class path's.
+    pub fn leave_library(&mut self, tops: &[String]) {
+        for top in tops {
+            let name = StrId(self.pool.strings.intern_str(top));
+            if let Some(&Some(file)) = self.loaded.get(&name) {
+                self.files[file as usize].library = false;
+            }
+        }
+    }
+
+    /// Lists the top-level names loaded from the class path, not the library's or the VM's own.
+    pub fn loaded_class_path_tops(&self) -> impl Iterator<Item = &str> {
+        let own = |file: Option<u32>| file.is_some_and(|f| !self.files[f as usize].library);
+        self.loaded.iter().filter(move |&(_, &f)| own(f)).map(|(&name, _)| self.pool.str(name))
     }
 
     /// Determines whether top-level `top`'s file is the library's, or the VM's own; true for a

@@ -1,0 +1,55 @@
+//! Views on the qualifier of a call with a named argument its members have no parameter for.
+
+use super::super::super::{Pt, Typer};
+use super::qualifier::QualifierView;
+use super::{Goal, Viewed};
+use crate::ctx::Ctx;
+use crate::tpd::TNodeId;
+use syntax::ast::NodeId;
+use tasty::{SymbolId, Type, TypeId};
+
+impl Typer<'_> {
+    /// Finds `qual` converted to have a member `name` with parameters for the named arguments of
+    /// call `pt`, as `f.copy(arguments = a)` where `copy` of `f` has no parameter `arguments`:
+    /// `None` if one of `syms`, the members of `prefix`, has parameters for them, if an extension
+    /// `name` is visible, or if no view leads to such a member.
+    pub fn named_args_view(
+        &mut self,
+        qual: TNodeId,
+        (prefix, syms): (TypeId, &[SymbolId]),
+        name: &str,
+        pt: Pt,
+        ctx: Ctx,
+    ) -> Option<QualifierView> {
+        let Pt::Fun(proto) = pt else { return None };
+        let args: Vec<NodeId> = self.protos[proto].args.clone();
+        let named: Vec<String> = args.iter().filter_map(|&a| self.arg_name(a)).collect();
+        if named.is_empty() || name == names::nme::CONSTRUCTOR {
+            return None;
+        }
+        if syms.iter().any(|&s| self.has_params_named(prefix, s, &named) != Some(false))
+            || self.extension_visible(name, ctx)
+        {
+            return None;
+        }
+        let Ok(Some(Viewed::Converted(q))) = self.viewed(qual, Goal::Member(name), ctx) else { return None };
+
+        let tpe = self.tpd.tpe(q);
+        let members = self.type_members(tpe, name);
+        let fits = members.iter().any(|&s| self.has_params_named(tpe, s, &named) == Some(true));
+        fits.then_some(QualifierView::Converted(q))
+    }
+
+    /// Tells whether the first clause of method `s` of `prefix` has a parameter for each of
+    /// `names`; `None` if `s` is no method, whose result may take them, or its first clause is a
+    /// `using` or `implicit` one.
+    fn has_params_named(&mut self, prefix: TypeId, s: SymbolId, names: &[String]) -> Option<bool> {
+        let tpe = self.u.intern_type(Type::Sym(Some(prefix), s));
+        let info = self.method_info(tpe)?;
+        let info = self.u.poly(info).map_or(info, |p| p.result);
+        let method = self.u.method(info).filter(|m| !m.implicit && !m.contextual)?;
+        let params = method.names();
+        let params: Vec<&str> = params.into_iter().map(|n| self.u.name(n)).collect();
+        Some(names.iter().all(|n| params.contains(&n.as_str())))
+    }
+}

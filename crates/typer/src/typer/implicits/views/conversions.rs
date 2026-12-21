@@ -8,7 +8,7 @@ use super::super::candidates::{Candidate, candidate_ref};
 use super::super::misfits::{
     CONVERSION_OF_OTHER_TYPE as OF_OTHER, CONVERSION_TO_OTHER_TYPE as TO_OTHER, NOT_CONVERSION,
 };
-use super::member_fits::lacks_member;
+use super::member_fits::{lacks_member, refines_member};
 use super::param_classes::takes_other_class;
 use super::view_kinds::{ViewKind, view_kind};
 use super::{Goal, ViewSearch};
@@ -123,6 +123,7 @@ impl ViewSearch<'_> {
         if let Some(name) = goal.member()
             && !t.u.is_nothing_ref(result)
             && !t.type_members(result, name).into_iter().any(|m| selectable_after_view(t, m, result, ctx))
+            && !refines_member(t, result, name)
         {
             return Err(TO_OTHER);
         }

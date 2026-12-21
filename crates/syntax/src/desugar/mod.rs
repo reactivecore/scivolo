@@ -32,6 +32,7 @@ mod module_def;
 pub mod package_def;
 mod pat_def;
 mod pat_split;
+mod quote_patterns;
 mod stats;
 pub mod uniques;
 mod uses;

@@ -21,7 +21,8 @@ impl Typer<'_> {
         }
         let path = matches!(self.ast.tree(qualifier), S::Ident { .. } | S::Select { .. });
         let text = self.text(name.name).to_owned();
-        let mode = if path { Mode::QUALIFIER } else { Mode::NONE };
+        let mode = ctx.mode.within(Mode::QUOTED_PATTERN);
+        let mode = if path { mode.with(Mode::QUALIFIER) } else { mode };
         let apply = text == nme::APPLY && !name.is_type;
         let mode = if apply { mode.with(Mode::APPLY_QUALIFIER) } else { mode };
         let redundant = apply && matches!(pt, Pt::Fun(_));
@@ -90,7 +91,7 @@ impl Typer<'_> {
                     continue;
                 }
             }
-            if syms.is_empty() && self.needs_joint_member(qual_tpe, &text) {
+            if syms.is_empty() && self.needs_joint_member(qual_tpe, &text, name.is_type) {
                 return self.unsupported(id, "intersection member of an intersected type");
             }
             let late = forced.is_none() && !converted && !name.is_type && self.late_views.is_call(id);
@@ -102,7 +103,9 @@ impl Typer<'_> {
                 && !name.is_type
                 && let Some(view) = match forced.take() {
                     Some(view) => Some(view),
-                    None => match self.shaped_args_view(qual, (qual_tpe, &syms), &text, pt, ctx) {
+                    None => match (self.shaped_args_view(qual, (qual_tpe, &syms), &text, pt, ctx))
+                        .or_else(|| self.named_args_view(qual, (qual_tpe, &syms), &text, pt, ctx))
+                    {
                         Some(view) => Some(view),
                         None if late => None,
                         None => self.qualifier_view(qual, (qual_tpe, &syms), &text, pt, ctx),
@@ -115,7 +118,7 @@ impl Typer<'_> {
                         return self.implicit_extension_select(id, qual, c, name, pt, ctx);
                     }
                     QualifierView::Extension => {
-                        let call = self.extension_select(id, qual, name, pt, ctx);
+                        let call = self.extension_or_view_select(id, qual, name, pt, ctx);
                         let span = self.ast.span(id);
                         self.tpd.get_mut(call).span = span.to_synthetic();
                         return call;
@@ -223,7 +226,8 @@ impl Typer<'_> {
             return self.member_not_found(id, qual, name, ctx);
         }
         if syms.is_empty() {
-            return self.unsupported(id, MEMBER_NOT_FOUND);
+            let structural = self.structural_select(id, (qual, qual_tpe), (name, pt), ctx);
+            return structural.unwrap_or_else(|| self.unsupported(id, MEMBER_NOT_FOUND));
         }
         let syms = self.accessible_or_inherited(syms, qual_tpe, &text, ctx);
         let sym = match self.chosen_or_viewed(id, (&syms, qual_tpe), pt, ctx) {
@@ -239,7 +243,8 @@ impl Typer<'_> {
         if let Some(error) = self.inaccessible_constructor(id, sym, qual_tpe, ctx) {
             return error;
         }
-        if !converted && !self.is_accessible_from(sym, Some(qual_tpe), ctx) {
+        let typed = self.accessors.is_receiver_select(id);
+        if !converted && !typed && !self.is_accessible_from(sym, Some(qual_tpe), ctx) {
             if let Some(structural) = self.structural_select(id, (qual, qual_tpe), (name, pt), ctx) {
                 return structural;
             }
@@ -255,10 +260,11 @@ impl Typer<'_> {
                 Err(what) => return self.unsupported(id, what),
             }
         }
-        if let Err(what) = self
-            .check_reference(sym, Some(qual_tpe), ctx)
-            .and_then(|()| self.check_erased_reference(sym, pt, ctx))
-        {
+        let checked = match typed {
+            true => self.check_synthetic_reference(sym, Some(qual_tpe), ctx),
+            false => self.check_reference(sym, Some(qual_tpe), ctx),
+        };
+        if let Err(what) = checked.and_then(|()| self.check_erased_reference(sym, pt, ctx)) {
             return self.unsupported(id, what);
         }
         if let Err(what) = self.check_value(sym, name, pt, ctx) {

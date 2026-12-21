@@ -5,6 +5,7 @@
 mod accessor_defs;
 mod accessor_spans;
 mod accessor_types;
+mod forwarding;
 mod passing;
 mod passing_defs;
 mod retained;
@@ -42,10 +43,22 @@ pub struct MakeInlineable {
 pub struct Accessors {
     /// Each accessor made, by its class and what it accesses.
     made: FxHashMap<(SymbolId, Access), SymbolId>,
-    /// The definitions of the accessors still to type, by class, with the context to type them in.
-    pending: FxHashMap<SymbolId, Vec<(NodeId, Ctx)>>,
+    /// The definitions of the accessors still to type, by class.
+    pending: FxHashMap<SymbolId, Vec<Pending>>,
+    /// The type trees of accessors that refer to parameters of the accessed methods, with these.
+    param_types: FxHashMap<NodeId, Vec<accessor_types::ParamName>>,
     /// The classes whose bodies are typed.
     closed: FxHashSet<SymbolId>,
+    /// The selections of the accessed members from the receivers of passing accessors.
+    receiver_selects: FxHashSet<NodeId>,
+}
+
+/// The definition of an accessor still to type, the context to type it in, and what is passed if it
+/// takes its member's receiver.
+struct Pending {
+    def: NodeId,
+    ctx: Ctx,
+    passing: Option<passing_defs::Passing>,
 }
 
 /// The member an accessor reaches, and whether it assigns it.
@@ -60,6 +73,12 @@ impl Accessors {
     fn is_accessor(&self, s: SymbolId) -> bool {
         self.made.values().any(|&a| a == s)
     }
+
+    /// Whether selection `id` is that of the accessed member from the receiver of a passing
+    /// accessor (dotty's `AccessProxies.accessorDef`).
+    pub fn is_receiver_select(&self, id: NodeId) -> bool {
+        self.receiver_selects.contains(&id)
+    }
 }
 
 impl Typer<'_> {
@@ -67,10 +86,12 @@ impl Typer<'_> {
     /// methods and its inline accessors (dotty's `inlineExpansion`, `addAccessorDefs`).
     pub fn with_inline_members(&mut self, cls: SymbolId, body: Vec<TNodeId>, ctx: Ctx) -> Vec<TNodeId> {
         let mut body = retained::with_retainers(self, body, ctx);
-        for (def, def_ctx) in self.accessors.pending.remove(&cls).unwrap_or_default() {
-            let def = self.typed_stat(def, def_ctx);
+        for Pending { def, ctx, passing } in self.accessors.pending.remove(&cls).unwrap_or_default() {
+            let def = self.typed_stat(def, ctx);
             accessor_types::with_type_trees(&mut self.tpd, def);
-            passing_defs::with_setter_receiver(self, def);
+            if let Some(passing) = passing {
+                passing.finish(self, def);
+            }
             body.push(def);
         }
         self.accessors.closed.insert(cls);
@@ -110,7 +131,11 @@ impl MakeInlineable {
         {
             return self.assignment(t, tree, var);
         }
-        if let Some(sym) = t.tpd.sym(tree)
+        let member = match *t.tpd.tree(tree) {
+            T::TypeApply { fun, .. } => fun,
+            _ => tree,
+        };
+        if let Some(sym) = t.tpd.sym(member)
             && t.needs_accessor_within(sym, self.meth)
             && self.pass_receiver(t, tree, sym)
         {

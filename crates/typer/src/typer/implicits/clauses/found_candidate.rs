@@ -24,7 +24,7 @@ impl ImplicitClause {
         formal: TypeId,
         s: SymbolId,
     ) -> Option<String> {
-        let path = static_path(t, s)?;
+        let path = candidate_path(t, s, formal, self.ctx)?;
         let mark = t.constraint.mark();
         let found = applied_text(t, s, formal, self.ctx, Some(self.at));
         t.constraint.rollback(mark);
@@ -50,7 +50,7 @@ impl ImplicitClause {
         formal: TypeId,
         s: SymbolId,
     ) -> Option<String> {
-        let path = static_path(t, s)?;
+        let path = candidate_path(t, s, formal, self.ctx)?;
         let mark = t.constraint.mark();
         let tparams = out_of_bounds(t, s, formal);
         t.constraint.rollback(mark);
@@ -177,8 +177,42 @@ impl Typer<'_> {
 /// The path dotty prints for a reference to `s`, a member of an object nested only in objects
 /// of a package: `pkg.Order.orderList`; `None` for another owner or the `scala` package.
 pub fn static_path(t: &mut Typer<'_>, s: SymbolId) -> Option<String> {
-    let mut names = vec![t.u.symbol(s).name.clone()];
-    let mut owner = t.u.symbol(s).owner?;
+    let owner = t.u.symbol(s).owner?;
+    path_in(t, t.u.symbol(s).name.clone(), owner)
+}
+
+/// The path dotty prints for candidate `s` of the search for `formal` in `ctx`: its `static_path`,
+/// or, for an implicit a class defines and an object of the implicit scope of `formal` inherits,
+/// the path of the object with its name, as `pkg.Impl.semiFor` for `object Impl extends
+/// Instances`; `None` for such an implicit also visible in `ctx`, as through an import.
+fn candidate_path(t: &mut Typer<'_>, s: SymbolId, formal: TypeId, ctx: Ctx) -> Option<String> {
+    if let Some(path) = static_path(t, s) {
+        return Some(path);
+    }
+    if inherited_and_visible(t, s, ctx) {
+        return None;
+    }
+    let scope = t.implicit_scope(formal).ok()?;
+    let prefix = scope.into_iter().find(|c| c.sym == s)?.prefix?;
+    let object = t.u.sym_of(prefix)?;
+    let class = match t.u.is_module_class(object) {
+        true => object,
+        false => t.u.module_class(object)?,
+    };
+    path_in(t, t.u.symbol(s).name.clone(), class)
+}
+
+/// Whether candidate `s` has no `static_path` and is visible in `ctx`, as an implicit of a class
+/// imported from an object that inherits it, whose path dotty prints by that object.
+pub fn inherited_and_visible(t: &mut Typer<'_>, s: SymbolId, ctx: Ctx) -> bool {
+    static_path(t, s).is_none()
+        && t.contextual_implicits(ctx, &mut |_, _| true).is_ok_and(|v| v.iter().flatten().any(|c| c.sym == s))
+}
+
+/// The path dotty prints for a member `name` of `owner`, an object nested only in objects of a
+/// package; `None` for another owner or the `scala` package.
+fn path_in(t: &mut Typer<'_>, name: String, mut owner: SymbolId) -> Option<String> {
+    let mut names = vec![name];
     while t.u.is_module_class(owner) {
         let name = t.u.symbol(owner).name.clone();
         if !tasty::is_package_object_name(&name) {

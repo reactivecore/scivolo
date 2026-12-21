@@ -1,0 +1,9 @@
+List((no such thing,Macros.fail(1),11))
+List((no such thing,    println(errs("Macros.fail(1)")),16))
+List((Invalid literal,    println(errs("""checked"x/y"""")),16))
+
+error: Invalid literal
+    println(compileErrors("""checked"x/y""""))
+                         ^
+List((Found:    ("s" : String)
+Required: Int,val x: Int = "s",13))

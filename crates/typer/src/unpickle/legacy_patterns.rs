@@ -41,6 +41,9 @@ impl Unpickler<'_> {
             let name = self.name(def);
             let &s = bound.iter().find(|&&s| self.u.symbol(s).name == name).ok_or(SHAPE)?;
             self.u.enter_tree_alias((self.file, def), s);
+            if self.annotation(def, "fromAbove") {
+                self.annotate_from_above(s)?;
+            }
         }
         Ok(true)
     }

@@ -39,6 +39,7 @@ mod java_annotation_args;
 mod java_source_annotations;
 mod modifier_errors;
 mod module_vals;
+mod nested_classes;
 mod non_cyclic;
 mod opaque_cycles;
 mod package_private;
@@ -53,6 +54,7 @@ mod target_names;
 mod toplevel_conflicts;
 mod tracked_members;
 mod value_classes;
+mod written_parents;
 
 use crate::ctx::{Ctx, Level};
 use crate::symbols::Completion;

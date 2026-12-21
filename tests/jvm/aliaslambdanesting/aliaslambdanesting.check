@@ -1,0 +1,5 @@
+Wrap(Valid(Some(1)))
+Wrap(Valid(Some(42)))
+an option: Some(42)
+Wrap(Wrap(Valid(Some(Some(42)))))
+43

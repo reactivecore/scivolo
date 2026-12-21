@@ -1,0 +1,26 @@
+(Found:    (typevarmismatches.getter : typevarmismatches.Getter[Int, Int])
+Required: typevarmismatches.Setter[Int, C]
+
+where:    C is a type variable
+,15)
+(Found:    (typevarmismatches.getter : typevarmismatches.Getter[Int, Int])
+Required: typevarmismatches.Setter[Int, C]
+
+where:    C is a type variable with constraint <: AnyVal
+,15)
+(Found:    (typevarmismatches.getter : typevarmismatches.Getter[Int, Int])
+Required: typevarmismatches.Setter[C, D]
+
+where:    C is a type variable
+          D is a type variable
+,12)
+(Found:    (typevarmismatches.list : List[Foo[?]])
+Required: List[Foo[T]]
+
+where:    T is a type variable
+,2)
+(Found:    (a : Array[String])
+Required: Array[T]
+
+where:    T is a type variable with constraint <: AnyVal
+,37)

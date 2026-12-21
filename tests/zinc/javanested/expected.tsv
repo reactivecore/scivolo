@@ -1,0 +1,78 @@
+binary	tests/zinc/javanested/Outer.scala	jn.Base	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/javanested/Outer.scala	jn.Base	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/javanested/Outer.scala	jn.Base	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/javanested/Outer.scala	jn.Base.In	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/javanested/Outer.scala	jn.Base.In	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/javanested/Outer.scala	jn.Base.In	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/javanested/Outer.scala	jn.Base.In	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/javanested/Outer.scala	jn.Mid	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/javanested/Outer.scala	jn.Outer	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/javanested/Outer.scala	jn.Outer	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/javanested/Outer.scala	jn.Outer	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/javanested/Outer.scala	jn.Outer$.Item	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/javanested/Outer.scala	jn.Outer$.Item	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/javanested/Outer.scala	jn.Outer$.Item	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/javanested/Outer.scala	jn.Outer$.Item	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/javanested/Outer.scala	jn.Outer$.Named	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/javanested/Outer.scala	jn.Outer$.Named	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/javanested/Outer.scala	jn.Outer$.Named	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/javanested/UsesMaker.scala	jn.Extends	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/javanested/UsesMaker.scala	jn.UsesMaker	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/javanested/UsesMaker.scala	jn.UsesMaker	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/javanested/UsesMaker.scala	jn.UsesMaker	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/javanested/UsesMaker.scala	jn.UsesMaker	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+dep	jn.Extends	DependencyByInheritance	jn.Maker
+dep	jn.Extends	DependencyByMemberRef	jn.Maker
+dep	jn.Mid	DependencyByInheritance	jn.Base
+dep	jn.UsesMaker	DependencyByMemberRef	jn.Base
+dep	jn.UsesMaker	DependencyByMemberRef	jn.Base.In
+dep	jn.UsesMaker	DependencyByMemberRef	jn.Maker
+dep	jn.UsesMaker	DependencyByMemberRef	jn.Outer
+dep	jn.UsesMaker	DependencyByMemberRef	jn.Outer$.Item
+dep	jn.UsesMaker	DependencyByMemberRef	jn.Outer$.Named
+use	jn.Base	Object	Default
+use	jn.Base	Unit	Default
+use	jn.Base	java;lang;Object;init;	Default
+use	jn.Base.In	Int	Default
+use	jn.Base.In	Object	Default
+use	jn.Base.In	Unit	Default
+use	jn.Base.In	java;lang;Object;init;	Default
+use	jn.Extends	Maker	Default
+use	jn.Extends	Unit	Default
+use	jn.Extends	jn	Default
+use	jn.Extends	jn;Maker;init;	Default
+use	jn.Mid	Base	Default
+use	jn.Mid	Unit	Default
+use	jn.Mid	jn	Default
+use	jn.Mid	jn;Base;init;	Default
+use	jn.Outer	Object	Default
+use	jn.Outer	Unit	Default
+use	jn.Outer	java;lang;Object;init;	Default
+use	jn.Outer$.Item	Int	Default
+use	jn.Outer$.Item	Object	Default
+use	jn.Outer$.Item	Unit	Default
+use	jn.Outer$.Item	java;lang;Object;init;	Default
+use	jn.Outer$.Named	Any	Default
+use	jn.Outer$.Named	Named	Default
+use	jn.Outer$.Named	Nothing	Default
+use	jn.Outer$.Named	Object	Default
+use	jn.Outer$.Named	Outer	Default
+use	jn.Outer$.Named	T	Default
+use	jn.Outer$.Named	Unit	Default
+use	jn.Outer$.Named	t	Default
+use	jn.UsesMaker	Base	Default
+use	jn.UsesMaker	In	Default
+use	jn.UsesMaker	Int	Default
+use	jn.UsesMaker	Item	Default
+use	jn.UsesMaker	Maker	Default
+use	jn.UsesMaker	Object	Default
+use	jn.UsesMaker	Outer	Default
+use	jn.UsesMaker	Unit	Default
+use	jn.UsesMaker	depth	Default
+use	jn.UsesMaker	in	Default
+use	jn.UsesMaker	item	Default
+use	jn.UsesMaker	java;lang;Object;init;	Default
+use	jn.UsesMaker	jn;Maker;init;	Default
+use	jn.UsesMaker	m	Default
+use	jn.UsesMaker	named	Default
+use	jn.UsesMaker	size	Default

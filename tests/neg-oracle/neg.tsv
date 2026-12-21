@@ -80,7 +80,7 @@ anonymous-instance-cannot-be-empty.scala	passed
 anykind.scala	refused	the typer does not support AnyKind argument of a type alias or abstract type	typer	gap
 anykind1.scala	passed			
 anykind2.scala	passed			
-anykind3.scala	refused	the typer does not support AnyKind argument of a type alias or abstract type	typer	gap
+anykind3.scala	refused	the typer does not support adaptation dotty may make	typer	gap
 anykind4.scala	passed			
 applied_constructor_types.scala	passed			
 applydynamic_sip.scala	refused	the typer does not support applyDynamicNamed with a vararg argument	typer	gap
@@ -766,7 +766,7 @@ i1907.scala	passed
 i19077.scala	refused	the typer does not support parameter name equal to a deprecated name	typer	gap
 i19100.scala	passed			
 i19198.scala	missing errors	i19198.scala:13		
-i19248	refused	the typer does not support a class and its companion object in different source files	typer	gap
+i19248	passed			
 i19320.scala	passed			
 i19328.scala	passed			
 i19328conversion.scala	passed			
@@ -941,7 +941,7 @@ i24825c.scala	passed
 i24871.scala	passed			
 i24879.scala	refused	the typer does not support new with an unstable prefix	typer	gap
 i24891.scala	passed			
-i24914.scala	refused	the typer does not support implicit search too deep	typer	gap
+i24914.scala	passed			
 i24917.scala	passed			
 i2492.scala	refused	the typer does not support refinement of a type constructor	typer	gap
 i2492b.scala	refused	the typer does not support refinement of a type constructor	typer	gap
@@ -954,7 +954,7 @@ i2512.scala	passed
 i2514.scala	missing errors	i2514.scala:10 i2514.scala:18		
 i2514a.scala	passed			
 i25248.scala	missing errors	i25248.scala:1		
-i25260.scala	refused	the typer does not support type variable definitions in a quote pattern	typer	gap
+i25260.scala	passed			
 i2533.scala	refused	the typer does not support refinement alias referring to itself	typer	gap
 i2539.scala	passed			
 i25442	missing errors	protected-constructors.scala:10 protected-constructors.scala:18 protected-constructors.scala:7		
@@ -1291,7 +1291,7 @@ i8150.scala	passed
 i8175.scala	passed			
 i8186.scala	passed			
 i8194.scala	passed			
-i8219.scala	refused	the typer does not support AnyKind argument of a type alias or abstract type	typer	gap
+i8219.scala	passed			
 i827.scala	passed			
 i8299.scala	passed			
 i8333.scala	passed			
@@ -1366,9 +1366,9 @@ i9434.scala	missing errors	i9434.scala:26 i9434.scala:30 i9434.scala:35 i9434.sc
 i9436.scala	refused	the typer does not support default argument	typer	gap
 i9437.scala	passed			
 i9460.scala	passed			
-i9472a	refused	the typer does not support a class and its companion object in different source files	typer	gap
-i9472b	refused	the typer does not support a class and its companion object in different source files	typer	gap
-i9504.scala	refused	the typer does not support implicit search too deep	typer	gap
+i9472a	passed			
+i9472b	passed			
+i9504.scala	passed			
 i9517.scala	passed			
 i9529.scala	refused	the typer does not support ExtMethods	typer	gap
 i9529b.scala	missing errors	i9529b.scala:2		
@@ -1610,7 +1610,7 @@ patmat2.scala	passed
 patternUnsoundness.scala	passed			
 patvars.scala	refused	the typer does not support variable in an alternative	typer	gap
 points.scala	passed			
-poly-overloads.scala	refused	the typer does not support overloaded method whose result has an apply method	typer	gap
+poly-overloads.scala	passed			
 poly-override.scala	passed			
 polymorphic-erased-functions-types.scala	refused	the typer does not support polymorphic function type of another form	typer	gap
 polymorphic-erased-functions-used.scala	refused	the typer does not support erased parameter of a closure of a single abstract method type	typer	gap
@@ -1652,7 +1652,7 @@ runtimeChecked.scala	skipped	warnings as errors
 safe-setting.scala	skipped	option `-language:experimental.safe`		
 safeThrowsStrawman.scala	passed			
 saferExceptions.scala	refused	the typer does not support throw without a CanThrow capability	typer	gap
-scala-uri.scala	refused	the typer does not support implicit search too deep	typer	gap
+scala-uri.scala	passed			
 scala2-macro-compat-no-scala3-implementation.scala	refused	the typer does not support Scala 2 macro implementation	typer	gap
 scalaStandardRedefinition.scala	passed			
 scala_enum_testing.scala	passed			
@@ -1740,7 +1740,7 @@ t6355b.scala	passed
 t6455.scala	passed			
 t6476.scala	passed			
 t6476b.scala	refused	the lowering does not support interpolations with invalid escapes	lowering	
-t6574.scala	errors elsewhere	t6574.scala:4 TailRec optimisation not applicable, method notTailPos contains no recursive calls		
+t6574.scala	passed			
 t6663.scala	passed			
 t6810.scala	passed			
 t6920.scala	passed			

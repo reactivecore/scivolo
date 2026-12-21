@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Implicits.scala
 //! The implicits remembered per run: which cannot fit an expected type, by what `cannot_fit`
 //! reads of it (dotty's `eligibleCache` of `ContextualImplicits` and `eligible` of
-//! `OfTypeImplicits`), and those of packages, imports and views.
+//! `OfTypeImplicits`), and those of packages, classes, imports and views.
 
 use super::super::Typer;
 use super::candidates::Candidate;
@@ -10,11 +10,14 @@ use super::prefilter::cannot_fit;
 use rustc_hash::FxHashMap;
 use tasty::{SymbolId, TypeId, TypeVars};
 
-/// The implicits found per package, import and view, and which cannot fit expected types.
+/// The implicits found per package, class, import and view, and which cannot fit expected types.
 #[derive(Default)]
 pub struct ImplicitMemos {
     /// The implicit members of the unit's package objects in each package, once asked for.
     pub packages: FxHashMap<SymbolId, Vec<(SymbolId, SymbolId)>>,
+    /// The implicit members of each class, the private ones it declares too if `.1`, once seen
+    /// from classes whose completion has ended.
+    pub members: FxHashMap<(SymbolId, bool), Vec<SymbolId>>,
     /// The implicits each import makes visible, by import index, once seen from classes whose
     /// completion has ended (dotty's `ImportInfo.importedImplicits`).
     pub imported: FxHashMap<usize, Vec<(Candidate, String)>>,

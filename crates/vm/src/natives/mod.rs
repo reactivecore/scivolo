@@ -15,6 +15,7 @@ mod quotes;
 mod reflect;
 mod reload;
 mod repl;
+mod replace;
 mod resources;
 mod runtime;
 mod services;

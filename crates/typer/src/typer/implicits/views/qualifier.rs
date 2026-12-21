@@ -56,7 +56,7 @@ impl Typer<'_> {
             t.explored(|t| {
                 let (mut types, mut typed_args) = (Vec::new(), Vec::new());
                 for (i, &a) in args.iter().enumerate() {
-                    let typed = kept_at(i).unwrap_or_else(|| t.typed(a, Pt::Any, arg_ctx));
+                    let typed = kept_at(i).unwrap_or_else(|| t.unexpected_arg(a, arg_ctx));
                     let tpe = t.zonk(t.tpd.tpe(typed));
                     let tpe = kept_at(i).and_then(|_| t.empty_method_result(tpe)).unwrap_or(tpe);
                     let info = t.method_info(tpe).unwrap_or(tpe);

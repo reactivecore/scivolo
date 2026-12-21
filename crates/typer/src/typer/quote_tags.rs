@@ -9,13 +9,13 @@ use crate::defn::type_ref;
 use crate::tpd::{TNodeId, TaggedType, Tree as T, tagged_type};
 use rustc_hash::FxHashSet;
 use syntax::ast::flags::{CASE, GIVEN};
-use tasty::{Kind, SymbolId, Type};
+use tasty::{Kind, SymbolId, Type, TypeVars};
 
 impl Typer<'_> {
     /// Records the tags of quote `quote` of body `body`, typed at level 0 in `ctx`: for each abstract
     /// type `T` or `p.T` (`tagged_type`) not static and defined outside the quote that a type in
-    /// the body outside its splices refers to, also through aliases, the stable path a search for
-    /// its `Type[T]` finds.
+    /// the body outside its splices refers to, also through aliases and in the bounds of a type
+    /// variable still open, the stable path a search for its `Type[T]` finds.
     pub fn record_quote_tags(&mut self, quote: TNodeId, body: TNodeId, ctx: Ctx) {
         let (mut todo, mut defined, mut used) = (vec![body], FxHashSet::default(), Vec::new());
         while let Some(t) = todo.pop() {
@@ -24,7 +24,15 @@ impl Typer<'_> {
                 defined.extend(node.sym);
             }
             let mut types: Vec<_> = node.tpe.into_iter().map(|t| self.zonk(t)).collect();
+            let mut open = FxHashSet::default();
             while let Some(tpe) = types.pop() {
+                if let Some(v) = self.u.var(tpe) {
+                    if open.insert(v) {
+                        let (lo, hi) = self.constraint.bounds(v);
+                        types.extend([lo, hi].map(|t| self.zonk(t)));
+                    }
+                    continue;
+                }
                 self.u.map_type(tpe, &mut |u, x| {
                     if let Some(tagged) = tagged_type(u, x)
                         && !used.iter().any(|(t, _): &(TaggedType, _)| t.tpe == tagged.tpe)

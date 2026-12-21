@@ -1,0 +1,35 @@
+(1,x)
+List()
+string s1
+int 21
+0
+ArraySeq(1, 2, 3)
+List(4)
+evaluated
+later
+9
+int 1
+int 2
+listany
+(2,1)
+(1,7)
+(n,1)
+(c,2)
+int 3
+public <A extends java.lang.Comparable<A>,B> int p.Box$.inline$bounded$i1(p.Box,A,B,scala.Function2<A, B, java.lang.Object>)
+public <A,A> scala.Tuple2<A, A> p.Cell$.inline$same$i1(p.Cell<A>,A)
+public <A,U> scala.Tuple2<A, U> p.Cell$.inline$next$i1(p.Cell<A>,U)
+public <A> java.lang.String p.Box$.inline$both$i1(p.Box,scala.collection.immutable.List<A>)
+public <A> java.lang.String p.Box$.inline$shown$i1(p.Box,A,p.Show<A>)
+public <A> java.lang.String p.Cell$.inline$shown$i2(p.Cell<A>,p.Show<A>)
+public <A> scala.Function0<A> p.Box$.inline$later$i1(p.Box,scala.Function0<A>)
+public <A> scala.Tuple2<A, A> p.Box$.inline$named$i1(p.Box,A,A)
+public <A> scala.Tuple2<java.lang.Object, A> p.Box$.inline$pair$i1(p.Box,A)
+public <A> scala.Tuple2<java.lang.Object, A> p.Box$.inline$pair$i2(p.Box,A)
+public <A> scala.collection.immutable.List<A> p.Box$.inline$empty$i1(p.Box)
+public <A> scala.collection.immutable.Seq<A> p.Box$.inline$many$i1(p.Box,scala.collection.immutable.Seq<A>)
+public <A> scala.collection.immutable.Seq<A> p.Box$.inline$many$i2(p.Box,scala.collection.immutable.Seq<A>)
+public <F,A> A p.Box$.inline$wrap$i1(p.Box,java.lang.Object,scala.Function1<java.lang.Object, A>)
+public java.lang.String p.Box$.inline$both$i2(p.Box,java.lang.Object)
+public java.lang.String p.Box$.inline$old$i1(p.Box,int,p.Show<java.lang.Object>)
+public java.lang.String p.Box$.inline$plain$i1(p.Box,p.Show<java.lang.Object>)

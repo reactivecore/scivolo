@@ -5,7 +5,7 @@
 
 use super::super::defn::{PrimitiveClass, UNIT_NAME};
 use super::super::{Universe, module_class_name};
-use super::java_sources::scala_classes::{scala_class, scala_class_ref};
+use super::java_sources::scala_classes::{java_class_named, scala_class, scala_class_ref};
 use crate::types::{Type, TypeId};
 use crate::{ANY, NOTHING};
 use classfile::ACC_STATIC;
@@ -243,7 +243,7 @@ pub fn cooked(u: &mut Universe, internal: &str) -> TypeId {
 /// class `A$B` as a member `B` of `A`'s module class, an inner one of a class file as `A#B`
 /// (dotty's `innerType`).
 fn class_ref(u: &mut Universe, internal: &str) -> TypeId {
-    let info = if internal.contains('$') { u.java_class_info(internal) } else { None };
+    let info = if internal.contains('$') { java_class_named(u, internal) } else { None };
     let nesting = info.and_then(|info| {
         let entry = info.inner_classes.iter().find(|e| e.inner == internal && e.flags & ACC_STATIC == 0)?;
         Some((entry.outer.clone()?, entry.name.clone()?))
@@ -255,10 +255,10 @@ fn class_ref(u: &mut Universe, internal: &str) -> TypeId {
     }
     let (pkg, name) = internal.rsplit_once('/').unwrap_or(("", internal));
     if name.contains('$')
-        && u.java_class_info(internal).is_none()
+        && java_class_named(u, internal).is_none()
         && let Some(class) = scala_class(u, internal)
     {
-        return scala_class_ref(u, class);
+        return scala_class_ref(u, &class);
     }
     let pkg = u.enter_package(&pkg.replace('/', "."));
     let pkg = u.types.intern(Type::Package(pkg));

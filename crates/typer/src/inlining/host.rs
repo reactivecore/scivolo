@@ -61,7 +61,7 @@ pub trait Host {
     /// For `search` `(pt, ignored)` and `in_ctx` `(ctx, force)`, an implicit argument of type `pt`
     /// at `at` in `ctx`, its type variables instantiated if `force`, else only those the search
     /// made, candidates `ignored` left out (dotty's `inferImplicitArg`); `Ok(None)` if no candidate
-    /// fits.
+    /// fits. Fails for a product mirror of other elements, an error with dotty.
     fn summon(
         &mut self,
         lent: Lent<'_>,
@@ -259,7 +259,7 @@ impl Inlining<'_> {
         }
         let reported_at = if self.depth == 0 { span } else { self.outermost_span };
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-        let site = SearchSite { ctx, checked: self.checked, after_typer: self.after_typer };
+        let site = SearchSite { ctx, checked: self.checked };
         if !self.host.missing_summoned(lent, pt, (reported_at, span), site) {
             return Err((span.focus(), NOT_FOUND).into());
         }
@@ -292,7 +292,7 @@ impl Inlining<'_> {
                 );
             }
         }
-        let mut ctx = ctx;
+        let mut ctx = self.phase_ctx(ctx);
         let owner = defined.iter().flatten().next_back().and_then(|&d| self.u.symbol(d).owner);
         let defined = defined.iter().filter(|d| !d.is_empty()).map(|d| Scope::Implicits(d.clone()));
         let scopes = self.outer_scopes.iter().chain(&self.scopes).cloned().collect::<Vec<_>>();
@@ -303,6 +303,12 @@ impl Inlining<'_> {
             ctx = ctx.with_owner(owner);
         }
         Ok(ctx)
+    }
+
+    /// Gives `ctx` the phase of the code being expanded: a transparent call in an implicit argument
+    /// found after the typer expands after it too.
+    pub fn phase_ctx(&self, ctx: Ctx) -> Ctx {
+        Ctx { after_typer: ctx.after_typer || self.after_typer, ..ctx }
     }
 
     /// Whether `t` is a reference whose name none of `locals` has, applied to such references

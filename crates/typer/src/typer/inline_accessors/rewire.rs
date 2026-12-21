@@ -6,7 +6,7 @@
 
 use super::super::Typer;
 use super::accessor_defs::{accessor_def, accessor_host};
-use super::{Access, MakeInlineable};
+use super::{Access, MakeInlineable, Pending};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
@@ -99,7 +99,7 @@ impl MakeInlineable {
         t.index(&[def], actx);
         let sym = t.syms.by_tree[&def];
         t.accessors.made.insert((host, access), sym);
-        t.accessors.pending.entry(host).or_default().push((def, actx));
+        t.accessors.pending.entry(host).or_default().push(Pending { def, ctx: actx, passing: None });
         Some(sym)
     }
 }

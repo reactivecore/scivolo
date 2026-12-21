@@ -6,10 +6,9 @@
 use super::Typer;
 use super::type_ops::TypeOps;
 use crate::defn::{IMMUTABLE_SEQ, INLINE_PARAM, REPEATED_ANNOT};
-use crate::special::entered;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Whether `annot`, an annotation's class type, marks a repeated parameter.
@@ -86,25 +85,7 @@ impl Typer<'_> {
 
     /// dotty's `scala.<repeated>`, defined on first use.
     fn repeated_class(&mut self) -> SymbolId {
-        let scala = self.defn.scala;
-        if let Some(c) = self
-            .syms
-            .repeated_class
-            .or_else(|| entered(self.u, scala, names::nme::REPEATED_PARAM_CLASS, Kind::Class))
-        {
-            self.syms.repeated_class = Some(c);
-            return c;
-        }
-        let c = self.syms.define(
-            self.u,
-            self.names,
-            names::nme::REPEATED_PARAM_CLASS,
-            Kind::Class,
-            self.defn.scala,
-            syntax::ast::flags::SYNTHETIC,
-        );
-        self.syms.repeated_class = Some(c);
-        c
+        *self.syms.repeated_class.get_or_insert_with(|| crate::special::repeated_param_class(self.u))
     }
 
     /// Arguments `elems` of element type `elem` passed to a repeated parameter, at `span` if

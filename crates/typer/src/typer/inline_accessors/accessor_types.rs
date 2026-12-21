@@ -4,16 +4,27 @@
 //! The parameter, result and type argument trees of inline accessors.
 
 use super::super::Typer;
+use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
+use syntax::ast::NodeId;
 use syntax::ast::flags::{self as f, FlagSet};
-use syntax::ast::{NodeId, Span, TName, Tree};
-use tasty::{Binder, NameId, SymbolId, Type, TypeId, Universe};
+use tasty::{Binder, NameId, SymbolId, Type, TypeId};
 
 /// A parameter clause of an accessed method: its binder, parameters and their flags.
 pub struct Clause {
     pub binder: Option<Binder>,
     pub params: Vec<(NameId, TypeId)>,
+    /// The symbols of the parameters of a source method's value clause, which later clauses and
+    /// the result refer to.
+    pub syms: Vec<SymbolId>,
     pub flags: FlagSet,
+}
+
+/// A parameter of an accessed method that a type of its accessor refers to.
+pub struct ParamName {
+    reference: TypeId,
+    name: String,
+    is_type: bool,
 }
 
 /// Makes the parameter and result type trees of typed accessor definition `def` and the type
@@ -61,128 +72,52 @@ pub fn with_type_trees(tpd: &mut Tpd, def: TNodeId) {
     }
 }
 
-/// Makes the type tree of `tpe` in an accessor whose parameter clauses so far are `clauses`:
-/// `tpe` spliced, with its references to their parameters by name; `None`, reported at `span`,
-/// for a type it cannot rebuild around them, as a refinement over a parameter.
-pub fn accessor_tpt(t: &mut Typer<'_>, tpe: TypeId, clauses: &[Clause], span: Span) -> Option<NodeId> {
-    if !refers_to_params(t.u, tpe, clauses) {
-        return Some(t.splice_type(tpe));
+impl Typer<'_> {
+    /// Makes the type tree of `tpe` in an accessor whose parameter clauses so far are `clauses`,
+    /// its references to their parameters replaced once the tree is typed (`accessor_tpt_typed`).
+    pub fn accessor_tpt(&mut self, tpe: TypeId, clauses: &[Clause]) -> NodeId {
+        let tpt = self.splice_type(tpe);
+        let mut params = Vec::new();
+        for clause in clauses {
+            let is_type = clause.flags.is(f::TYPE_PARAM);
+            for (i, &(name, _)) in clause.params.iter().enumerate() {
+                let by_symbol = clause.syms.get(i).map(|&s| Type::Sym(None, s));
+                let by_binder = clause.binder.map(|b| Type::Param(b, i as u32));
+                for reference in by_symbol.into_iter().chain(by_binder) {
+                    let reference = self.u.intern_type(reference);
+                    if self.u.any_part(tpe, &mut |_, part| part == reference) {
+                        let name = self.u.name(name).to_owned();
+                        params.push(ParamName { reference, name, is_type });
+                    }
+                }
+            }
+        }
+        if !params.is_empty() {
+            self.accessors.param_types.insert(tpt, params);
+        }
+        tpt
     }
-    let tree = match *t.u.ty(tpe) {
-        Type::Param(..) => {
-            let (name, reference) = param_ref(t, tpe, clauses)?;
-            return Some(match name.is_type {
-                true => reference,
-                false => t.ast.node(Tree::SingletonTypeTree { reference }),
-            });
-        }
-        Type::Applied(tycon, args) => {
-            let tpt = accessor_tpt(t, tycon, clauses, span)?;
-            let args = (0..t.u.types_of(args).len())
-                .map(|i| {
-                    let a = t.u.types_of(args)[i];
-                    accessor_tpt(t, a, clauses, span)
-                })
-                .collect::<Option<Vec<_>>>()?;
-            let args = t.ast.list(&args);
-            Tree::AppliedTypeTree { tpt, args }
-        }
-        Type::Sym(Some(p), s) if t.u.is_type_symbol(s) => {
-            let qualifier = path(t, p, clauses, span)?;
-            let name = TName { name: t.name(&t.u.symbol(s).name.clone()), is_type: true };
-            Tree::Select { qualifier, name }
-        }
-        Type::TypeRef(p, n) => {
-            let qualifier = path(t, p, clauses, span)?;
-            let n = t.u.name(n).to_owned();
-            Tree::Select { qualifier, name: TName { name: t.name(&n), is_type: true } }
-        }
-        Type::Sym(Some(_), _) | Type::TermRef(..) => {
-            let reference = path(t, tpe, clauses, span)?;
-            Tree::SingletonTypeTree { reference }
-        }
-        Type::Bounds(lo, hi) => {
-            let lo = Some(accessor_tpt(t, lo, clauses, span)?);
-            let hi = Some(accessor_tpt(t, hi, clauses, span)?);
-            Tree::TypeBoundsTree { lo, hi, alias: None }
-        }
-        Type::ByName(r) => Tree::ByNameTypeTree { result: accessor_tpt(t, r, clauses, span)? },
-        _ => return unsupported(t, span),
-    };
-    Some(t.ast.node(tree))
-}
 
-/// The path tree of term reference `p` in an accessor with parameter clauses `clauses`.
-fn path(t: &mut Typer<'_>, p: TypeId, clauses: &[Clause], span: Span) -> Option<NodeId> {
-    let (qualifier, name) = match *t.u.ty(p) {
-        Type::Param(..) => return param_ref(t, p, clauses).map(|(_, r)| r),
-        Type::Sym(Some(q), s) if !t.u.is_type_symbol(s) => (q, t.u.symbol(s).name.clone()),
-        Type::TermRef(q, n) => (q, t.u.name(n).to_owned()),
-        _ => return unsupported(t, span),
-    };
-    let qualifier = path(t, qualifier, clauses, span)?;
-    let name = TName { name: t.name(&name), is_type: false };
-    Some(t.ast.node(Tree::Select { qualifier, name }))
-}
+    /// Replaces in the type of `typed`, which `tpt` stands for, the parameters of the accessed
+    /// method by those of the accessor being typed in `ctx`, if `accessor_tpt` made `tpt`.
+    pub fn accessor_tpt_typed(&mut self, tpt: NodeId, typed: TNodeId, ctx: Ctx) {
+        let Some(params) = self.accessors.param_types.remove(&tpt) else { return };
+        let refs: Vec<_> = params
+            .iter()
+            .filter_map(|p| {
+                let found = self.find_ref(&p.name, p.is_type, ctx).ok().flatten()?;
+                Some(self.u.intern_type(Type::Sym(None, *found.syms.first()?)))
+            })
+            .collect();
+        if refs.len() != params.len() {
+            self.unsupported_at(self.ast.span(tpt), "inline accessor without its parameters in scope");
+            return;
+        }
 
-/// The name of parameter reference `p` to one of `clauses` and an identifier of it.
-fn param_ref(t: &mut Typer<'_>, p: TypeId, clauses: &[Clause]) -> Option<(TName, NodeId)> {
-    let (b, i) = t.u.param_ref(p)?;
-    let clause = clauses.iter().find(|c| c.binder == Some(b))?;
-    let is_type = clause.flags.is(f::TYPE_PARAM);
-    let name = t.u.name(clause.params[i as usize].0).to_owned();
-    let name = TName { name: t.name(&name), is_type };
-    Some((name, t.ast.node(Tree::Ident { name })))
-}
-
-fn unsupported(t: &mut Typer<'_>, span: Span) -> Option<NodeId> {
-    t.unsupported_at(span, "inline accessor of a method with a type built of its parameters");
-    None
-}
-
-/// Makes the type tree of `tpe` in an accessor with type parameters named as `locals`: each of
-/// them by name, applied types of them part by part, else `tpe` spliced; `None`, reported at
-/// `span`, for another type referring to them.
-pub fn passing_tpt(t: &mut Typer<'_>, tpe: TypeId, locals: &[SymbolId], span: Span) -> Option<NodeId> {
-    if !refers_to_locals(t.u, tpe, locals) {
-        return Some(t.splice_type(tpe));
+        let tpe = self.tpd.tpe(typed);
+        let tpe = self.u.map_type_and_kept_sets(tpe, &mut |_, x| {
+            params.iter().position(|p| p.reference == x).map(|i| refs[i])
+        });
+        self.tpd.get_mut(typed).tpe = Some(tpe);
     }
-    match *t.u.ty(tpe) {
-        Type::Sym(_, s) if locals.contains(&s) => {
-            let name = TName { name: t.name(&t.u.symbol(s).name.clone()), is_type: true };
-            Some(t.ast.node(Tree::Ident { name }))
-        }
-        Type::Applied(tycon, args) => {
-            let tpt = passing_tpt(t, tycon, locals, span)?;
-            let args = (0..t.u.types_of(args).len())
-                .map(|i| {
-                    let a = t.u.types_of(args)[i];
-                    passing_tpt(t, a, locals, span)
-                })
-                .collect::<Option<Vec<_>>>()?;
-            let args = t.ast.list(&args);
-            Some(t.ast.node(Tree::AppliedTypeTree { tpt, args }))
-        }
-        Type::Bounds(lo, hi) => {
-            let lo = Some(passing_tpt(t, lo, locals, span)?);
-            let hi = Some(passing_tpt(t, hi, locals, span)?);
-            Some(t.ast.node(Tree::TypeBoundsTree { lo, hi, alias: None }))
-        }
-        _ => {
-            t.unsupported_at(span, "inline accessor of a type built of the inline method's types");
-            None
-        }
-    }
-}
-
-/// Whether `tpe` refers to one of `locals`.
-fn refers_to_locals(u: &Universe, tpe: TypeId, locals: &[SymbolId]) -> bool {
-    u.any_part(tpe, &mut |u, p| u.sym_of(p).is_some_and(|s| locals.contains(&s)))
-}
-
-/// Whether `tpe` refers to a parameter of `clauses`.
-fn refers_to_params(u: &Universe, tpe: TypeId, clauses: &[Clause]) -> bool {
-    u.any_part(tpe, &mut |u, part| {
-        u.param_ref(part).is_some_and(|(b, _)| clauses.iter().any(|c| c.binder == Some(b)))
-    })
 }

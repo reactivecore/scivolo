@@ -1,23 +1,20 @@
-//! `scivolo-aot -d`: Scala sources to NIR and TASTy files in a directory, typed against the
-//! library and the TASTy and NIR of earlier compiles, with the report build tools read
-//! (`jvmgen::report`), as `scivolo-jvm` compiles for the JVM.
+//! Scala sources to NIR and TASTy files: `scivolo-aot -d` writes them into a directory, typed
+//! against the library and the TASTy and NIR of earlier compiles, with the report build tools read
+//! (`jvmgen::report`), as `scivolo-jvm` compiles for the JVM; an executable of several sources
+//! compiles them the same way.
 
+mod macro_vm;
 mod outputs;
+mod runs;
 
 use crate::R;
 use crate::frontend::{Unit, check_semanticdb_root};
 use jvmgen::report;
-use lower::{Backend, FileRefusal, Isolated, Options, Refusal, driver};
-use macros::{Settings, VmMacros};
-use outputs::Outputs;
-use std::panic::{AssertUnwindSafe, catch_unwind};
+use lower::{NirFile, Options, driver};
+use runs::{Compiled, compile, typing_classpath};
 use std::path::{Path, PathBuf};
-use syntax::ast::Span;
 use syntax::diag::{Diagnostics, Level};
-use syntax::source::SourceFile;
 use tasty::Universe;
-use typer::sbt::Dependencies;
-use typer::semanticdb::Occurrences;
 use typer::timings::{Stage, Started};
 
 /// A `-d` compile: the directory written, the library jars, the directories of TASTy and NIR
@@ -31,15 +28,6 @@ pub struct Request<'a> {
     pub report: Option<&'a Path>,
     pub zinc_api: bool,
     pub timings: bool,
-}
-
-/// What a compile of a unit makes: its files, warnings and refusals, and what the typer found
-/// for Zinc and SemanticDB.
-struct Compiled {
-    isolated: Isolated<Outputs>,
-    whole: bool,
-    dependencies: Dependencies,
-    semanticdb: Vec<Occurrences>,
 }
 
 /// Compiles `unit` as `request` asks, its macro calls run in a VM over `image` and the NIR of
@@ -56,7 +44,8 @@ pub fn run(unit: &Unit, image: &'static libimage::Image, request: &Request) -> R
         check_semanticdb_root(unit)?;
     }
     let jars = typing_classpath(request);
-    let mut compiled = compile(unit, image, (&checked, request), &jars)?;
+    let opened = Universe::open(&jars).map_err(|e| format!("opening the class path: {e:?}"))?;
+    let mut compiled = compile(unit, (image, opened), (&checked, request), &jars)?;
     compiled.refuse_unpickled();
     let warnings = checked.shown_warnings(std::mem::take(&mut compiled.isolated.diags));
     let warned = warnings.items.iter().any(|d| d.level == Level::Warning);
@@ -82,7 +71,7 @@ pub fn run(unit: &Unit, image: &'static libimage::Image, request: &Request) -> R
     let start = Started::now();
     compiled.isolated.out.lowered.write(request.out)?;
     if let Some(settings) = &checked.semanticdb {
-        let found = (std::mem::take(&mut compiled.semanticdb), &warnings);
+        let found = (std::mem::take(&mut compiled.learned.semanticdb), &warnings);
         typer::semanticdb::write(&unit.files, &[], found, settings, request.out)?;
     }
     compiled.isolated.timings.add(Stage::Writing, start);
@@ -92,14 +81,29 @@ pub fn run(unit: &Unit, image: &'static libimage::Image, request: &Request) -> R
     Ok(true)
 }
 
-impl Compiled {
-    /// Refuses the run for each class whose TASTy the frontend could not pickle.
-    fn refuse_unpickled(&mut self) {
-        let unpickled = self.isolated.out.lowered.unpickled.iter();
-        let refusals = unpickled.map(|why| Refusal::new(format!("no TASTy: {why}")));
-        let refused = refusals.map(|refusal| FileRefusal { file: String::new(), refusal, typing: 1 });
-        self.isolated.refused.extend(refused);
+/// Compiles `unit` of several files with `options` against the library jars `jars` for an
+/// executable, whose NIR goes to directory `classes`: the files that call macros the unit defines
+/// in a later run than the others, whose TASTy they are typed against. Determines the NIR files
+/// and warnings; fails with the refusals of all files refused, one per line. A class without TASTy
+/// is refused only beside another refusal or if there was a later run, which may read it.
+pub fn for_executable(
+    unit: &Unit,
+    image: &'static libimage::Image,
+    (options, jars): (&Options, &[PathBuf]),
+    classes: &Path,
+) -> R<(Vec<NirFile>, Diagnostics)> {
+    let request =
+        Request { out: classes, jars, dirs: &[], given: &[], report: None, zinc_api: false, timings: false };
+    let opened = Universe::open_image(image);
+    let mut compiled = compile(unit, (image, opened), (options, &request), &typing_classpath(&request))?;
+    if compiled.later_runs || !compiled.isolated.refused.is_empty() {
+        compiled.refuse_unpickled();
     }
+    if !compiled.isolated.refused.is_empty() {
+        let refused = compiled.isolated.refused.into_iter().map(|r| r.refusal.what);
+        return Err(refused.collect::<Vec<_>>().join("\n"));
+    }
+    Ok((compiled.isolated.out.lowered.nir, compiled.isolated.diags))
 }
 
 /// Writes the report of `compiled`, a compile of `unit` against class path `jars`, to `path`:
@@ -118,7 +122,7 @@ fn write_report(
         written: &products,
         refused: &compiled.isolated.refused,
         warnings: &warnings.items,
-        deps: (&compiled.dependencies, jars),
+        deps: (&compiled.learned.dependencies, jars),
         named_by_tasty: true,
     };
     report::write(path, &run, fatal)
@@ -129,53 +133,4 @@ fn write_report(
 /// the JDK's classes, which change only with the distribution.
 fn reported_entries(jars: &[PathBuf], given: &[PathBuf]) -> Vec<PathBuf> {
     jars.iter().map(|j| if given.contains(j) { j.clone() } else { PathBuf::new() }).collect()
-}
-
-/// Lists the class path the sources are typed against: the library as `libs::image` holds it,
-/// `request.jars`, Scala's library, javalib's TASTy and the JDK's declarations, then the
-/// directories of earlier compiles.
-fn typing_classpath(request: &Request) -> Vec<PathBuf> {
-    let mut jars = request.jars.to_vec();
-    jars.extend(libs::scala_library().ok());
-    jars.extend([libs::JAVALIB_TASTY_JAR, libs::JDK_DECLARATIONS_JAR].map(libs::checked_in));
-    jars.extend(request.dirs.iter().cloned());
-    jars
-}
-
-/// Compiles `unit` with `options` against class path `jars`, as `request` asks, leaving out the
-/// files the frontend refuses and those that need them; its macro calls run in a VM over `image`
-/// and the NIR of `request.dirs`.
-fn compile(
-    unit: &Unit,
-    image: &'static libimage::Image,
-    (options, request): (&Options, &Request),
-    jars: &[PathBuf],
-) -> R<Compiled> {
-    let mut cfg = options.config;
-    cfg.zinc = request.zinc_api;
-    cfg.semanticdb = options.semanticdb.is_some();
-    let opened = Universe::open(jars).map_err(|e| format!("opening the class path: {e:?}"))?;
-    let mut first = Some(opened);
-    let mut open =
-        || first.take().unwrap_or_else(|| Universe::open(jars).expect("a class path opened before"));
-    let classpath = vm::Classpath::with_image(request.dirs, image).map_err(|e| e.to_string())?;
-    let mut vm = vm::Vm::new(classpath).map_err(|e| format!("the macro VM: {e}"))?;
-    let sources = unit.files.iter().map(|f| SourceFile::new(f.name.clone(), f.text.clone())).collect();
-    let settings = Settings { quirks: unit.quirks, ..options.macros.clone() };
-    let mut macros = VmMacros { vm: &mut vm, sources, settings };
-    let (mut dependencies, mut semanticdb) = (Dependencies::default(), Vec::new());
-    let zinc = request.zinc_api;
-    let generate = |l: &mut lower::Lower, root, mut pickles: lower::output::Pickles| {
-        dependencies = std::mem::take(&mut pickles.dependencies);
-        semanticdb = std::mem::take(&mut pickles.semanticdb);
-        lower::refusing_panics(Span::NONE, "this unit", || outputs::generate(l, root, pickles, zinc))
-    };
-    let compiled = catch_unwind(AssertUnwindSafe(|| {
-        let macros = Some(&mut macros as &mut dyn typer::inlining::Macros);
-        lower::compile_isolated(&mut open, &unit.files, cfg, macros, (Backend::NativeWithTasty, generate))
-    }));
-    let compiled = compiled.map_err(|p| lower::output::panicked(p.as_ref()))?;
-    let whole = compiled.is_err();
-    let isolated = compiled.unwrap_or_else(driver::refused_whole);
-    Ok(Compiled { isolated, whole, dependencies, semanticdb })
 }

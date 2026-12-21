@@ -5,7 +5,10 @@
 
 use super::{Refusal, Unpickler};
 use crate::defn::{ref_type, type_ref};
+use crate::pickle::linked_class;
+use crate::sealed::is_contained_in;
 use crate::tpd::{TNodeId, Tree as T};
+use crate::typer::access::is_privileged_this;
 use crate::typer::stability::is_stable_member;
 use names::nme;
 use tasty::tags::*;
@@ -66,7 +69,7 @@ impl Unpickler<'_> {
             return Ok(self.bare(T::Select { qualifier: qual, name }, Some(tpe), None));
         }
         let (sym, prefix) = match self.at_signature((prefix, found), id, is_type) {
-            Ok(sym) => (sym, prefix),
+            Ok(sym) => (self.accessible(sym, (prefix, &name), (id, is_type))?, prefix),
             Err(refusal) => {
                 let revealed = self.u.revealed_opaque(prefix).ok_or(refusal)?;
                 let found = self.u.member_of_type(revealed, &name);
@@ -76,6 +79,36 @@ impl Unpickler<'_> {
         let sym = super::concrete::preferred(self.u, prefix, sym);
         self.check_selected(sym)?;
         Ok(self.selection(id, qual, prefix, sym, is_type))
+    }
+
+    /// Finds the member that selection `id` of `sym`, found first in `prefix` under `name`, refers
+    /// to: the inherited one if `sym` is private in a class that does not contain the code read, or a
+    /// parameter of the class selected from another instance, as `step` of `class Base(val step: Int)`
+    /// for a `Sub` of `class Sub(step: Int) extends Base(step)`, in `Sub` only for `that.step`
+    /// (dotty's `accessibleDenot`).
+    fn accessible(
+        &mut self,
+        sym: SymbolId,
+        (prefix, name): (TypeId, &str),
+        (id, is_type): (NodeId, bool),
+    ) -> Result<SymbolId, Refusal> {
+        let Some(owner) = self.u.symbol(sym).owner.filter(|_| self.u.symbol(sym).flags.has(PRIVATE)) else {
+            return Ok(sym);
+        };
+        let linked = [Some(owner), linked_class(self.u, owner)];
+        let within = linked.into_iter().flatten().any(|c| is_contained_in(self.u, self.owner, c));
+        let flags = &self.u.symbol(sym).flags;
+        let own_param = flags.has(LOCAL) && flags.has(PARAMsetter);
+        if within && (!own_param || is_privileged_this(self.u, prefix, owner)) {
+            return Ok(sym);
+        }
+        let widened = self.u.widen(prefix);
+        let Some(class) = self.u.class_symbol(widened) else { return Ok(sym) };
+        let inherited = self.u.member_where(class, name, |u, m| !u.symbol(m).flags.has(PRIVATE));
+        if inherited.is_empty() {
+            return Ok(sym);
+        }
+        self.at_signature((prefix, inherited), id, is_type)
     }
 
     /// `SELECTin`: the member of the class the tree states, else of its base classes.
@@ -115,46 +148,6 @@ impl Unpickler<'_> {
         let tpe = ref_type(self.u, Some(prefix), sym);
         let name = self.tname(id, is_type);
         self.bare(T::Select { qualifier, name }, Some(tpe), Some(sym))
-    }
-
-    /// The one symbol among `found`, members of `prefix`, of the kind, signature and target name
-    /// of the name at `id`, several merged as dotty merges the members of an intersection's
-    /// sides (dotty's `atSignature`).
-    pub fn at_signature(
-        &mut self,
-        (prefix, found): (TypeId, Vec<SymbolId>),
-        id: NodeId,
-        is_type: bool,
-    ) -> Result<SymbolId, Refusal> {
-        let sig = self.signature(id);
-        let target = self.target_name(id);
-        let found: Vec<SymbolId> = found
-            .into_iter()
-            .filter(|&s| self.u.is_type_symbol(s) == is_type)
-            .filter(|&s| target.is_none() || self.u.symbol(s).target == target)
-            .collect();
-        let matching: Vec<SymbolId> = match sig {
-            Some(sig) => found
-                .into_iter()
-                .filter(|&s| self.u.symbol(s).kind == Kind::Def && self.pickled_params_sig(s) == sig)
-                .collect(),
-            None if found.len() == 1 => found,
-            None => found.into_iter().filter(|&s| !self.is_method_with_params(s)).collect(),
-        };
-        match matching[..] {
-            [s] => Ok(s),
-            [] => Err("selection of an unknown member read from TASTy"),
-            _ => super::concrete::merged(self.u, prefix, &matching)
-                .ok_or("selection of an overloaded member read from TASTy"),
-        }
-    }
-
-    /// Whether `s` is a method with parameter lists, whose selections are signed (unlike dotty's
-    /// `Signature.NotAMethod`).
-    fn is_method_with_params(&mut self, s: SymbolId) -> bool {
-        let info = self.u.info(s);
-        self.u.symbol(s).kind == Kind::Def
-            && matches!(self.u.ty(info), Type::Method { .. } | Type::Poly { .. })
     }
 
     /// `C.this`, its qualifier the untyped name of the class.

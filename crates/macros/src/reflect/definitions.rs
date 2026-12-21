@@ -9,7 +9,7 @@ use super::{Answer, Fallible};
 use super::{Refusal, unsupported};
 use crate::host::Host;
 use tasty::SymbolId;
-use typer::tpd::{TNodeId, Tree as T};
+use typer::tpd::{Mark, TNodeId, Tree as T};
 
 impl Host {
     /// The annotations of `s`, those of a subclass of `cls` if given (dotty's `Annotation.matches`);
@@ -20,6 +20,9 @@ impl Host {
         let java = self.u.is_java_defined(s).then(|| self.typer.annotations.get(&s).cloned()).flatten();
         let mut trees = match (java, self.definition(s)) {
             (Some(trees), _) => trees,
+            (None, _) if self.u.symbol(s).tree.is_some() => {
+                typer::unpickle::annotations(&mut self.u, &mut self.tpd, &mut self.names, s)?
+            }
             (None, Some(_)) => {
                 let mut trees = self.typer.annotations.get(&s).cloned().unwrap_or_default();
                 let own = self.tpd.annotations(s).to_vec();
@@ -29,9 +32,7 @@ impl Host {
                 }
                 trees
             }
-            (None, None) if self.u.symbol(s).tree.is_some() => {
-                typer::unpickle::annotations(&mut self.u, &mut self.tpd, &mut self.names, s)?
-            }
+            (None, None) if self.is_constructor_proxy(s) => Vec::new(),
             (None, None) => {
                 let d = self.u.defn();
                 let universal = |c: Option<SymbolId>| c.is_some_and(|c| [d.any, d.object].contains(&c));
@@ -83,7 +84,7 @@ impl Host {
     /// without `-Xread-docs`. Refuses a symbol defined in the unit, whose comment the parser
     /// drops, and one of a TASTy file without comments, which the frontend may have written.
     pub fn docstring(&mut self, s: SymbolId) -> Fallible<Option<String>> {
-        if self.definition(s).is_some() || self.u.symbol(s).tree.is_none() {
+        if self.u.symbol(s).tree.is_none() {
             return unsupported("Symbol.docstring of a symbol not read from TASTy");
         }
         if !self.settings.read_docs {
@@ -148,7 +149,8 @@ impl Host {
         self.definitions = Some(defs.into_iter().map(|d| d.number as u32).collect());
     }
 
-    /// The definition of `s` among the typer's trees (dotty's `Symbol.tree`), if it has one.
+    /// Finds the definition of `s` among the typer's trees (dotty's `Symbol.tree`), if it has one;
+    /// one `definition_from_symbol` made is none.
     pub fn definition(&self, s: SymbolId) -> Option<TNodeId> {
         let defines = |d: TNodeId| {
             self.tpd.sym(d) == Some(s)
@@ -156,6 +158,7 @@ impl Host {
                     self.tpd.tree(d),
                     T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } | T::Bind { .. }
                 )
+                && !self.tpd.has_mark(d, Mark::MadeFromSymbol)
         };
         (0..self.tpd.len()).rev().map(TNodeId::new).find(|&d| defines(d))
     }

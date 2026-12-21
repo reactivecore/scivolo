@@ -15,6 +15,7 @@ mod goal;
 mod inner_errors;
 mod may_view;
 mod member_fits;
+mod named_args;
 mod open_views;
 mod param_classes;
 mod plain_args;

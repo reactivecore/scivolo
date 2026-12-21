@@ -1,5 +1,10 @@
 //! The macro VM, started on the first macro call.
 
+mod replaced;
+
+pub use replaced::EarlierTasty;
+
+use crate::suspended::THIRD_RUN;
 use classfile::SharedJdk;
 use lower::{Compiled, Declared, MacroCalls, SourcedMacros, TastyFiles, TastyNir};
 use macros::{Macros, Settings, VmMacros};
@@ -12,11 +17,6 @@ use vm::{Classpath, Vm};
 /// The most files lowered at once that run macros, each inside the lowering of the one before:
 /// the depth of nested macro runs, as dotty's `-Xmax-inlines` bounds nested inline calls.
 const MAX_NESTED_MACRO_FILES: usize = 32;
-
-/// Says why a third run of suspended files is refused once the macro VM cannot start the class
-/// path's classes again (`Vm::reload_class_path`), as dotty's new macro class loader does.
-const THIRD_RUN: &str = "unsupported: a third run of suspended files, which dotty runs with a new macro class \
-                         loader, after";
 
 /// Runs macro calls in a VM over the library's NIR, the `--macro-cp` entries' and the NIR
 /// lowered from the TASTy of the `--cp` entries, started when the first call expands.
@@ -37,6 +37,7 @@ pub struct LazyVm {
     files: Option<TastyFiles>,
     /// The deferred files being lowered, outermost first.
     lowering: Vec<String>,
+    earlier: EarlierTasty,
 }
 
 impl LazyVm {
@@ -46,8 +47,8 @@ impl LazyVm {
         sources: Vec<SourceFile>,
         settings: Settings,
     ) -> LazyVm {
-        let (files, lowering) = (None, Vec::new());
-        LazyVm { vm: None, macro_cp, library, cp, sources, settings, jdk: None, files, lowering }
+        let (vm, jdk, files, lowering, earlier) = (None, None, None, Vec::new(), EarlierTasty::default());
+        LazyVm { vm, macro_cp, library, cp, sources, settings, jdk, files, lowering, earlier }
     }
 
     /// Runs `expand` with the macro runner, starting the VM first if needed, the lowering reading
@@ -113,13 +114,18 @@ impl LazyVm {
     /// modules it has loaded, as dotty's first suspended run keeps the macro class loader; on a
     /// later one, whose `dir` holds the classes of all runs before, it starts the classes of the
     /// class path again, as dotty runs it with a new macro class loader (`Driver.finish`); refused
-    /// where `Vm::reload_class_path` refuses.
+    /// where `Vm::reload_class_path` refuses. Of a class of `dir` that the VM has loaded from the
+    /// class path in an older version, the one of `dir` takes its place (`EarlierTasty`), also
+    /// where a `--macro-cp` or `--cp` entry has NIR of the older one, while
+    /// dotty's kept class loader runs the older one on.
     pub fn add_earlier(&mut self, dir: &Path) -> Result<(), String> {
         let later = self.cp.iter().any(|p| p == dir);
         if !later {
             self.cp.insert(0, dir.to_owned());
         }
+        self.earlier.add(dir, self.vm.as_mut())?;
         let Some(vm) = self.vm.as_mut() else { return Ok(()) };
+        vm.world.supersede(&self.earlier.0);
         match later {
             true => vm.reload_class_path().map_err(|why| format!("{THIRD_RUN} {why}"))?,
             false => vm.world.add_classpath(dir).map_err(|e| format!("{}: {e}", dir.display()))?,
@@ -132,13 +138,14 @@ impl LazyVm {
     }
 
     /// The VM over the `--macro-cp` entries, then the `--cp` entries for their resources, its
-    /// missing classes lowered from the TASTy of the `--cp` entries against `tasty_library`; and
-    /// that lowering.
+    /// missing classes, and those the earlier runs compiled, lowered from the TASTy of the `--cp`
+    /// entries against `tasty_library`; and that lowering.
     fn start(&self) -> Result<(Vm, TastyFiles), String> {
         let nir = libs::jars()?;
         let own = [&self.macro_cp[..], &self.cp[..]].concat();
         let classpath = Classpath::with_jars(&own, &nir).map_err(|e| format!("{own:?}: {e}"))?;
         let mut vm = Vm::new(classpath).map_err(|e| format!("the macro VM: {e}"))?;
+        vm.world.supersede(&self.earlier.0);
         let library = tasty_library(&self.library)?;
         let declared = Declared { jdk: self.jdk.clone(), quirks: self.settings.quirks };
         vm.world.set_missing(Box::new(TastyNir::new(&library, &self.cp, declared.clone())));

@@ -1,0 +1,220 @@
+Passes orderings with `using`: to the context bounds of the sorted collections, which 3.9.0 demands, and,
+alike, to `sorted` and `sortBy`, also in two test files.
+
+diff --git a/algebra-laws/shared/src/test/scala/algebra/laws/LawTests.scala b/algebra-laws/shared/src/test/scala/algebra/laws/LawTests.scala
+index 54bab52..c98dccc 100644
+--- a/algebra-laws/shared/src/test/scala/algebra/laws/LawTests.scala
++++ b/algebra-laws/shared/src/test/scala/algebra/laws/LawTests.scala
+@@ -177,3 +177,3 @@ class LawTests extends munit.DisciplineSuite {
+     implicit val NOrderEq: Eq[Order[N]] = Eq.by { (order: Order[N]) =>
+-      Vector.tabulate(nMax)(N).sorted(order.toOrdering)
++      Vector.tabulate(nMax)(N).sorted(using order.toOrdering)
+     }
+diff --git a/core/src/main/scala-2.13+/cats/data/NonEmptyLazyList.scala b/core/src/main/scala-2.13+/cats/data/NonEmptyLazyList.scala
+index 9e0547e..6e18d26 100644
+--- a/core/src/main/scala-2.13+/cats/data/NonEmptyLazyList.scala
++++ b/core/src/main/scala-2.13+/cats/data/NonEmptyLazyList.scala
+@@ -377,3 +377,3 @@ class NonEmptyLazyListOps[A](private val value: NonEmptyLazyList[A])
+     // safe: sorting a NonEmptyList cannot produce an empty List
+-    create(toLazyList.sortBy(f)(B.toOrdering))
++    create(toLazyList.sortBy(f)(using B.toOrdering))
+ 
+@@ -391,3 +391,3 @@ class NonEmptyLazyListOps[A](private val value: NonEmptyLazyList[A])
+   final def sorted[AA >: A](implicit AA: Order[AA]): NonEmptyLazyList[AA] =
+-    create(toLazyList.sorted(AA.toOrdering))
++    create(toLazyList.sorted(using AA.toOrdering))
+ 
+@@ -477,3 +477,3 @@ class NonEmptyLazyListOps[A](private val value: NonEmptyLazyList[A])
+   final def toNem[T, U](implicit ev: A <:< (T, U), order: Order[T]): NonEmptyMap[T, U] =
+-    NonEmptyMap.fromMapUnsafe(SortedMap(toLazyList.map(ev): _*)(order.toOrdering))
++    NonEmptyMap.fromMapUnsafe(SortedMap(toLazyList.map(ev): _*)(using order.toOrdering))
+ 
+diff --git a/core/src/main/scala/cats/data/Chain.scala b/core/src/main/scala/cats/data/Chain.scala
+index 707ca8f..a5120b2 100644
+--- a/core/src/main/scala/cats/data/Chain.scala
++++ b/core/src/main/scala/cats/data/Chain.scala
+@@ -1083,4 +1083,4 @@ sealed abstract class Chain[+A] extends ChainCompat[A] {
+     this match {
+-      case Append(_, _) => Wrap(toVector.sortBy(f)(B.toOrdering))
+-      case Wrap(seq)    => Wrap(seq.sortBy(f)(B.toOrdering))
++      case Append(_, _) => Wrap(toVector.sortBy(f)(using B.toOrdering))
++      case Wrap(seq)    => Wrap(seq.sortBy(f)(using B.toOrdering))
+       case _            =>
+@@ -1092,4 +1092,4 @@ sealed abstract class Chain[+A] extends ChainCompat[A] {
+     this match {
+-      case Append(_, _) => Wrap(toVector.sorted(AA.toOrdering))
+-      case Wrap(seq)    => Wrap(seq.sorted(AA.toOrdering))
++      case Append(_, _) => Wrap(toVector.sorted(using AA.toOrdering))
++      case Wrap(seq)    => Wrap(seq.sorted(using AA.toOrdering))
+       case _            =>
+diff --git a/core/src/main/scala/cats/data/NonEmptyChain.scala b/core/src/main/scala/cats/data/NonEmptyChain.scala
+index 05abcb7..b33b85d 100644
+--- a/core/src/main/scala/cats/data/NonEmptyChain.scala
++++ b/core/src/main/scala/cats/data/NonEmptyChain.scala
+@@ -613,3 +613,3 @@ class NonEmptyChainOps[A](private val value: NonEmptyChain[A])
+   final def toNem[T, V](implicit ev: A <:< (T, V), order: Order[T]): NonEmptyMap[T, V] =
+-    NonEmptyMap.fromMapUnsafe(SortedMap(toChain.toVector.map(ev): _*)(order.toOrdering))
++    NonEmptyMap.fromMapUnsafe(SortedMap(toChain.toVector.map(ev): _*)(using order.toOrdering))
+   final def toNes[B >: A](implicit order: Order[B]): NonEmptySet[B] = NonEmptySet.of(head, tail.toVector: _*)
+diff --git a/core/src/main/scala/cats/data/NonEmptyList.scala b/core/src/main/scala/cats/data/NonEmptyList.scala
+index aae4265..53b2444 100644
+--- a/core/src/main/scala/cats/data/NonEmptyList.scala
++++ b/core/src/main/scala/cats/data/NonEmptyList.scala
+@@ -451,3 +451,3 @@ final case class NonEmptyList[+A](head: A, tail: List[A]) extends NonEmptyCollec
+     // safe: sorting a NonEmptyList cannot produce an empty List
+-    NonEmptyList.fromListUnsafe(toList.sortBy(f)(B.toOrdering))
++    NonEmptyList.fromListUnsafe(toList.sortBy(f)(using B.toOrdering))
+ 
+@@ -466,3 +466,3 @@ final case class NonEmptyList[+A](head: A, tail: List[A]) extends NonEmptyCollec
+     // safe: sorting a NonEmptyList cannot produce an empty List
+-    NonEmptyList.fromListUnsafe(toList.sorted(AA.toOrdering))
++    NonEmptyList.fromListUnsafe(toList.sorted(using AA.toOrdering))
+ 
+@@ -689,3 +689,3 @@ final case class NonEmptyList[+A](head: A, tail: List[A]) extends NonEmptyCollec
+   def toNem[T, U](implicit ev: A <:< (T, U), order: Order[T]): NonEmptyMap[T, U] =
+-    NonEmptyMap.fromMapUnsafe(SortedMap(toList.map(ev): _*)(order.toOrdering))
++    NonEmptyMap.fromMapUnsafe(SortedMap(toList.map(ev): _*)(using order.toOrdering))
+ 
+diff --git a/core/src/main/scala/cats/data/NonEmptyMapImpl.scala b/core/src/main/scala/cats/data/NonEmptyMapImpl.scala
+index 7b5bcb3..57cbc0f 100644
+--- a/core/src/main/scala/cats/data/NonEmptyMapImpl.scala
++++ b/core/src/main/scala/cats/data/NonEmptyMapImpl.scala
+@@ -59,9 +59,9 @@ object NonEmptyMapImpl extends NonEmptyMapInstances with Newtype2 {
+   def apply[K, A](head: (K, A), tail: SortedMap[K, A])(implicit K: Order[K]): NonEmptyMap[K, A] =
+-    create(SortedMap(head)(K.toOrdering) ++ tail)
++    create(SortedMap(head)(using K.toOrdering) ++ tail)
+ 
+   def of[K, A](a: (K, A), as: (K, A)*)(implicit K: Order[K]): NonEmptyMap[K, A] =
+-    create(SortedMap(as: _*)(K.toOrdering) + a)
++    create(SortedMap(as: _*)(using K.toOrdering) + a)
+ 
+   def one[K, A](k: K, a: A)(implicit K: Order[K]): NonEmptyMap[K, A] =
+-    create(SortedMap((k, a))(K.toOrdering))
++    create(SortedMap((k, a))(using K.toOrdering))
+ 
+diff --git a/core/src/main/scala/cats/data/NonEmptySeq.scala b/core/src/main/scala/cats/data/NonEmptySeq.scala
+index 457a14b..3064c70 100644
+--- a/core/src/main/scala/cats/data/NonEmptySeq.scala
++++ b/core/src/main/scala/cats/data/NonEmptySeq.scala
+@@ -293,6 +293,6 @@ final class NonEmptySeq[+A] private (val toSeq: Seq[A]) extends AnyVal with NonE
+   def sortBy[B](f: A => B)(implicit B: Order[B]): NonEmptySeq[A] =
+-    new NonEmptySeq(toSeq.sortBy(f)(B.toOrdering))
++    new NonEmptySeq(toSeq.sortBy(f)(using B.toOrdering))
+ 
+   def sorted[AA >: A](implicit AA: Order[AA]): NonEmptySeq[AA] =
+-    new NonEmptySeq(toSeq.sorted(AA.toOrdering))
++    new NonEmptySeq(toSeq.sorted(using AA.toOrdering))
+ 
+@@ -380,3 +380,3 @@ final class NonEmptySeq[+A] private (val toSeq: Seq[A]) extends AnyVal with NonE
+   final def toNem[T, U](implicit ev: A <:< (T, U), order: Order[T]): NonEmptyMap[T, U] =
+-    NonEmptyMap.fromMapUnsafe(SortedMap(toSeq.map(ev): _*)(order.toOrdering))
++    NonEmptyMap.fromMapUnsafe(SortedMap(toSeq.map(ev): _*)(using order.toOrdering))
+ 
+diff --git a/core/src/main/scala/cats/data/NonEmptySet.scala b/core/src/main/scala/cats/data/NonEmptySet.scala
+index b0c2279..4cb35e5 100644
+--- a/core/src/main/scala/cats/data/NonEmptySet.scala
++++ b/core/src/main/scala/cats/data/NonEmptySet.scala
+@@ -53,7 +53,7 @@ object NonEmptySetImpl extends NonEmptySetInstances with Newtype {
+   def of[A](a: A, as: A*)(implicit A: Order[A]): NonEmptySet[A] =
+-    create(SortedSet(a +: as: _*)(A.toOrdering))
++    create(SortedSet(a +: as: _*)(using A.toOrdering))
+ 
+   def apply[A](head: A, tail: SortedSet[A])(implicit A: Order[A]): NonEmptySet[A] =
+-    create(SortedSet(head)(A.toOrdering) ++ tail)
+-  def one[A](a: A)(implicit A: Order[A]): NonEmptySet[A] = create(SortedSet(a)(A.toOrdering))
++    create(SortedSet(head)(using A.toOrdering) ++ tail)
++  def one[A](a: A)(implicit A: Order[A]): NonEmptySet[A] = create(SortedSet(a)(using A.toOrdering))
+ 
+diff --git a/core/src/main/scala/cats/data/NonEmptyVector.scala b/core/src/main/scala/cats/data/NonEmptyVector.scala
+index 7dffe88..06cc9e7 100644
+--- a/core/src/main/scala/cats/data/NonEmptyVector.scala
++++ b/core/src/main/scala/cats/data/NonEmptyVector.scala
+@@ -286,6 +286,6 @@ final class NonEmptyVector[+A] private (val toVector: Vector[A])
+   def sortBy[B](f: A => B)(implicit B: Order[B]): NonEmptyVector[A] =
+-    new NonEmptyVector(toVector.sortBy(f)(B.toOrdering))
++    new NonEmptyVector(toVector.sortBy(f)(using B.toOrdering))
+ 
+   def sorted[AA >: A](implicit AA: Order[AA]): NonEmptyVector[AA] =
+-    new NonEmptyVector(toVector.sorted(AA.toOrdering))
++    new NonEmptyVector(toVector.sorted(using AA.toOrdering))
+ 
+@@ -372,3 +372,3 @@ final class NonEmptyVector[+A] private (val toVector: Vector[A])
+   final def toNem[T, U](implicit ev: A <:< (T, U), order: Order[T]): NonEmptyMap[T, U] =
+-    NonEmptyMap.fromMapUnsafe(SortedMap(toVector.map(ev): _*)(order.toOrdering))
++    NonEmptyMap.fromMapUnsafe(SortedMap(toVector.map(ev): _*)(using order.toOrdering))
+ 
+diff --git a/core/src/main/scala/cats/instances/sortedMap.scala b/core/src/main/scala/cats/instances/sortedMap.scala
+index e219b03..2167083 100644
+--- a/core/src/main/scala/cats/instances/sortedMap.scala
++++ b/core/src/main/scala/cats/instances/sortedMap.scala
+@@ -84,3 +84,3 @@ trait SortedMapInstances extends SortedMapInstances2 {
+       )(f: (A, B) => Z): Eval[SortedMap[K, Z]] =
+-        if (fa.isEmpty) Eval.now(SortedMap.empty(fa.ordering)) // no need to evaluate fb
++        if (fa.isEmpty) Eval.now(SortedMap.empty(using fa.ordering)) // no need to evaluate fb
+         else fb.map(fb => map2(fa, fb)(f))
+@@ -105,3 +105,3 @@ trait SortedMapInstances extends SortedMapInstances2 {
+         val fa = f(a)
+-        val bldr = SortedMap.newBuilder[K, B](fa.ordering)
++        val bldr = SortedMap.newBuilder[K, B](using fa.ordering)
+ 
+@@ -158,3 +158,3 @@ trait SortedMapInstances extends SortedMapInstances2 {
+         val keys = fa.keySet ++ fb.keySet
+-        val builder = SortedMap.newBuilder[K, C](fa.ordering)
++        val builder = SortedMap.newBuilder[K, C](using fa.ordering)
+         builder.sizeHint(keys.size)
+@@ -274,3 +274,3 @@ private[instances] trait SortedMapInstancesBinCompat1 {
+     new MonoidK[SortedMap[K, *]] {
+-      override def empty[A]: SortedMap[K, A] = SortedMap.empty[K, A](Order[K].toOrdering)
++      override def empty[A]: SortedMap[K, A] = SortedMap.empty[K, A](using Order[K].toOrdering)
+       override def combineK[A](x: SortedMap[K, A], y: SortedMap[K, A]): SortedMap[K, A] = x ++ y
+diff --git a/kernel-laws/shared/src/test/scala/cats/kernel/laws/LawTests.scala b/kernel-laws/shared/src/test/scala/cats/kernel/laws/LawTests.scala
+index b108d06..10d18cb 100644
+--- a/kernel-laws/shared/src/test/scala/cats/kernel/laws/LawTests.scala
++++ b/kernel-laws/shared/src/test/scala/cats/kernel/laws/LawTests.scala
+@@ -79,3 +79,3 @@ object KernelCheck {
+   implicit def arbitrarySortedMap[K: Arbitrary: Order, V: Arbitrary]: Arbitrary[SortedMap[K, V]] =
+-    Arbitrary(arbitrary[Map[K, V]].map(s => SortedMap.empty[K, V](implicitly[Order[K]].toOrdering) ++ s))
++    Arbitrary(arbitrary[Map[K, V]].map(s => SortedMap.empty[K, V](using implicitly[Order[K]].toOrdering) ++ s))
+ 
+@@ -90,3 +90,3 @@ object KernelCheck {
+   implicit def arbitrarySortedSet[A: Arbitrary: Order]: Arbitrary[SortedSet[A]] =
+-    Arbitrary(arbitrary[Set[A]].map(s => SortedSet.empty[A](implicitly[Order[A]].toOrdering) ++ s))
++    Arbitrary(arbitrary[Set[A]].map(s => SortedSet.empty[A](using implicitly[Order[A]].toOrdering) ++ s))
+ 
+@@ -458,3 +458,3 @@ class Tests extends TestsConfig with DisciplineSuite {
+     implicit val NOrderEq: Eq[Order[N]] = Eq.by { (order: Order[N]) =>
+-      Vector.tabulate(nMax)(N).sorted(order.toOrdering)
++      Vector.tabulate(nMax)(N).sorted(using order.toOrdering)
+     }
+diff --git a/kernel/src/main/scala/cats/kernel/instances/SortedMapInstances.scala b/kernel/src/main/scala/cats/kernel/instances/SortedMapInstances.scala
+index d0f851e..6ae9a0a 100644
+--- a/kernel/src/main/scala/cats/kernel/instances/SortedMapInstances.scala
++++ b/kernel/src/main/scala/cats/kernel/instances/SortedMapInstances.scala
+@@ -180,3 +180,3 @@ class SortedMapMonoid[K, V](implicit V: Semigroup[V], O: Order[K])
+ 
+-  def empty: SortedMap[K, V] = SortedMap.empty(O.toOrdering)
++  def empty: SortedMap[K, V] = SortedMap.empty(using O.toOrdering)
+ }
+diff --git a/kernel/src/main/scala/cats/kernel/instances/SortedSetInstances.scala b/kernel/src/main/scala/cats/kernel/instances/SortedSetInstances.scala
+index 553b2dd..da3d465 100644
+--- a/kernel/src/main/scala/cats/kernel/instances/SortedSetInstances.scala
++++ b/kernel/src/main/scala/cats/kernel/instances/SortedSetInstances.scala
+@@ -104,3 +104,3 @@ class SortedSetHash[A](implicit hashA: Hash[A]) extends Hash[SortedSet[A]] {
+ class SortedSetSemilattice[A: Order] extends BoundedSemilattice[SortedSet[A]] {
+-  def empty: SortedSet[A] = SortedSet.empty(implicitly[Order[A]].toOrdering)
++  def empty: SortedSet[A] = SortedSet.empty(using implicitly[Order[A]].toOrdering)
+   def combine(x: SortedSet[A], y: SortedSet[A]): SortedSet[A] = x | y
+diff --git a/laws/src/main/scala/cats/laws/discipline/arbitrary.scala b/laws/src/main/scala/cats/laws/discipline/arbitrary.scala
+index 4016d9a..f8580c5 100644
+--- a/laws/src/main/scala/cats/laws/discipline/arbitrary.scala
++++ b/laws/src/main/scala/cats/laws/discipline/arbitrary.scala
+@@ -299,3 +299,3 @@ object arbitrary extends ArbitraryInstances0 with ScalaVersionSpecific.Arbitrary
+   implicit def catsLawsArbitraryForSortedMap[K: Arbitrary: Order, V: Arbitrary]: Arbitrary[SortedMap[K, V]] =
+-    Arbitrary(getArbitrary[Map[K, V]].map(s => SortedMap.empty[K, V](implicitly[Order[K]].toOrdering) ++ s))
++    Arbitrary(getArbitrary[Map[K, V]].map(s => SortedMap.empty[K, V](using implicitly[Order[K]].toOrdering) ++ s))
+ 
+@@ -321,3 +321,3 @@ object arbitrary extends ArbitraryInstances0 with ScalaVersionSpecific.Arbitrary
+   implicit def catsLawsArbitraryForSortedSet[A: Arbitrary: Order]: Arbitrary[SortedSet[A]] =
+-    Arbitrary(getArbitrary[Set[A]].map(s => SortedSet.empty[A](implicitly[Order[A]].toOrdering) ++ s))
++    Arbitrary(getArbitrary[Set[A]].map(s => SortedSet.empty[A](using implicitly[Order[A]].toOrdering) ++ s))
+ 

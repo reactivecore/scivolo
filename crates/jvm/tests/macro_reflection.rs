@@ -714,6 +714,53 @@ n(c: C#In)scala.Unit
     }
 }
 
+/// `Symbol.annotations` of a class, its companion object, members and parameters is the same
+/// before and after a macro called `Symbol.tree` on them, from TASTy and of the run, and
+/// `Symbol.typeMember` of a package still finds an object's class or not, as in dotty (#1101).
+#[test]
+fn annotations_are_kept_after_symbol_tree() {
+    let lib = "package lib
+import scala.quoted.*
+class note(val name: String) extends scala.annotation.StaticAnnotation
+object N:
+  inline def touch[T]: String = ${ touchImpl[T] }
+  inline def notes[T]: String = ${ notesImpl[T] }
+  def all(using Quotes)(c: quotes.reflect.Symbol): List[quotes.reflect.Symbol] =
+    val members = c.declarations.filter(d => List(\"m\", \"v\", \"w\", \"T\", \"in\").contains(d.name)).sortBy(_.name)
+    val params = c.primaryConstructor.paramSymss.flatten ::: c.declaredMethod(\"m\").flatMap(_.paramSymss.flatten)
+    c :: c.companionModule :: c.companionModule.moduleClass :: members ::: params
+  def touchImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    all(TypeRepr.of[T].typeSymbol).foreach(_.tree)
+    Expr(\"\")
+  def notesImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    def show(s: Symbol) = s.name + s.annotations.filter(_.tpe <:< TypeRepr.of[note]).map(_.show).mkString(\"[\", \", \", \"]\")
+    Expr(all(TypeRepr.of[T].typeSymbol).map(show).mkString(\" \"))
+";
+    let data = "package lib
+@note(\"class\") class Data(@note(\"a\") a: Int):
+  @note(\"m\") def m(@note(\"x\") x: Int, y: Int): Int = x
+  @note(\"v\") val v: Int = 1
+  @note(\"w\") var w: Int = 1
+  @note(\"T\") type T = Int
+  @note(\"in\") inline def in(i: Int): Int = i
+@note(\"object\") object Data
+";
+    let call = "List(lib.N.notes[lib.Data], lib.N.touch[lib.Data], lib.N.notes[lib.Data]).mkString(\"\\n\")";
+    let notes = "Data[new lib.note(\"class\")] Data[new lib.note(\"object\")] Data$[new lib.note(\"object\")] \
+                 T[new lib.note(\"T\")] in[new lib.note(\"in\")] m[new lib.note(\"m\")] v[new lib.note(\"v\")] \
+                 w[new lib.note(\"w\")] a[new lib.note(\"a\")] x[new lib.note(\"x\")] y[]";
+    let dotty = format!("{notes}\n\n{notes}\n");
+    let files = [("N.scala", lib), ("Data.scala", data)];
+    if let Some(out) = printed("macro-notes-tasty", &files, call) {
+        assert_eq!(out, dotty);
+    }
+    if let Some(out) = printed_in_one_run("macro-notes-run", &files, call) {
+        assert_eq!(out, Ok(dotty));
+    }
+}
+
 /// `Symbol.declarations` of a trait an earlier run of the suspended files compiled lists its
 /// super accessor after its other members, as dotty's `PostTyper` enters it (#1059).
 #[test]
@@ -747,5 +794,26 @@ object R:
             let err = out.expect_err("a refused expansion");
             assert!(err.contains("the VM cannot run: Method.toString of java.lang.Object.hashCode"), "{err}");
         }
+    }
+}
+
+/// `declaredTypes` of an opaque type are those of its right-hand side's class, as its `typeRef`
+/// goes through the `this` of its owner; `termRef` refers to any type (#1103).
+#[test]
+fn opaque_types_and_aliases_answer_as_dotty() {
+    let lib = "package op\nimport scala.quoted.*\nobject Ids:\n  opaque type Pair[A] = (A, A)\n  \
+               type Plain[A] = Map[A, Int]\n  type Abs[A] <: Set[A]\nobject M:\n  \
+               inline def info: String = ${ impl }\n  def impl(using Quotes): Expr[String] =\n    \
+               import quotes.reflect.*\n    \
+               val ids = Symbol.requiredModule(\"op.Ids\").moduleClass\n    \
+               val types = List(\"Pair\", \"Plain\", \"Abs\").map(ids.typeMember)\n    \
+               val declared = types.map(t => (t :: t.declaredTypes).map(_.name).mkString(\" \"))\n    \
+               val opaques = types.map(_.typeRef).collect { case t: TypeRef => t.isOpaqueAlias }\n    \
+               val refs = types.map(_.termRef).map(t => s\"${t.termSymbol.name} ${t.name} ${t.show}\")\n    \
+               Expr((declared ++ opaques ++ refs).mkString(\",\"))\n";
+    let expected = "Pair T1 T2,Plain K V,Abs A,true,false,false,\
+                    Pair Pair op.Ids.Pair,Plain Plain op.Ids.Plain,Abs Abs op.Ids.Abs\n";
+    if let Some(out) = printed("opaquemembers", &[("M.scala", lib)], "op.M.info") {
+        assert_eq!(out, expected);
     }
 }

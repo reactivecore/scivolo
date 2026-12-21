@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/core/ConstraintHandling.scala
 //! Bounds without the local symbols defined after a variable (dotty's `LevelAvoidMap`).
 
+mod applied;
 mod classes;
 mod variables;
 
@@ -27,13 +28,11 @@ impl Constraint {
     /// invariant, an application of one by its alias, or by its upper bound applied where
     /// covariant; an invariant argument by the wildcard of its avoided bounds where covariant; a
     /// flexible type `T?` by `T` avoided, flexible; where covariant, the type of a value refinement
-    /// (`{ def b: B }`) avoided; a type member of a variable, also applied, by the
+    /// (`{ def b: B }`) avoided; the body of a type lambda avoided; a type member of a variable, also applied, by the
     /// member of the variable avoided at a nonnegative variance (dotty's prefix of `mapOver`).
-    /// The arguments of an applied abstract or match type member of a path (`p.M[?X]`), and an
-    /// applied variable with its variable arguments (`?CC[?A]`), at variance 0; those of an
-    /// applied alias of a path at their parameters' variances, as `x.type @@ Int` gives
-    /// `List[T] @@ Int` for `type @@[+T, +U]`. `None` if another such symbol remains, also in those
-    /// arguments (`p.M[x.type]`).
+    /// An application of an alias, match alias, abstract type or type parameter as
+    /// `avoided_applied` gives it, an applied variable with its variable arguments (`?CC[?A]`) at
+    /// variance 0. `None` if another such symbol remains.
     pub fn avoided(&mut self, u: &mut Universe, t: TypeId, at: At, v: i32) -> Option<TypeId> {
         if !self.refers_to_local(u, t, at, LOCAL_REF_DEPTH) {
             return Some(t);
@@ -71,20 +70,11 @@ impl Constraint {
                 let pre = self.avoided(u, pre, at, v.max(0))?;
                 Some(u.intern_type(Type::Sym(Some(pre), s)))
             }
-            Type::Applied(tycon, args)
-                if matches!(*u.ty(tycon), Type::Sym(Some(_), s) if u.symbol(s).kind == Kind::Type)
+            Type::Applied(tycon, _)
+                if self.is_type_member_or_param(u, tycon)
                     && !self.refers_to_local(u, tycon, at, LOCAL_REF_DEPTH) =>
             {
-                let dealiased = u.dealias(t);
-                let alias = dealiased != t && !matches!(u.ty(dealiased), Type::Match { .. });
-                let args = u.types_of(args).to_vec();
-                let variances =
-                    if alias { u.tycon_variances(tycon, args.len()) } else { vec![0; args.len()] };
-                let mut out = Vec::with_capacity(args.len());
-                for (a, pv) in args.into_iter().zip(variances) {
-                    out.push(self.avoided(u, a, at, v * i32::from(pv))?);
-                }
-                Some(u.intern_applied(tycon, &out))
+                self.avoided_applied(u, t, at, v)
             }
             Type::Applied(tycon, _) if u.class_symbol(tycon).is_none() || u.dealias(t) != t => {
                 let dealiased = u.dealias(t);
@@ -138,8 +128,10 @@ impl Constraint {
             },
             Type::Sym(None, s) if u.symbol(s).kind == Kind::Type => {
                 let info = u.info(s);
+                let info = u.lambda_bounds(info);
                 match *u.ty(info) {
                     Type::Alias(a) => self.avoided(u, a, at, v),
+                    Type::Lambda { .. } if !self.refers_to_local(u, info, at, LOCAL_REF_DEPTH) => Some(info),
                     Type::Bounds(_, hi) if v > 0 => self.avoided(u, hi, at, v),
                     Type::Bounds(lo, _) if v < 0 => self.avoided(u, lo, at, v),
                     _ => None,
@@ -193,6 +185,7 @@ impl Constraint {
                 let (a, b) = (self.avoided(u, a, at, v)?, self.avoided(u, b, at, v)?);
                 Some(meet(u, a, b))
             }
+            Type::Lambda { .. } => self.avoided_lambda(u, t, at, v),
             Type::Flexible(a) => {
                 let a = self.avoided(u, a, at, v)?;
                 Some(u.flexible(a))
@@ -205,14 +198,19 @@ impl Constraint {
         }
     }
 
-    /// Value reference `t` widened and dealiased, then `avoided`; a class type parameter selected
-    /// on a path (`x.B`) is kept for `avoided` to bound (dotty's `tryWiden` with the member's info).
+    /// Value reference `t` widened and dealiased, a match type reduced or kept as the application
+    /// of its alias, then `avoided`; a class type parameter selected on a path (`x.B`) is kept for
+    /// `avoided` to bound (dotty's `tryWiden` with the member's info).
     fn widened(&mut self, u: &mut Universe, t: TypeId, at: At, v: i32) -> Option<TypeId> {
         let widened = u.widen(t);
         let widened = u.by_name(widened).unwrap_or(widened);
         let class_param =
             matches!(*u.ty(widened), Type::Sym(Some(_), s) if u.symbol(s).kind == Kind::TypeParam);
-        let widened = if class_param { widened } else { u.dealias(widened) };
+        let dealiased = if class_param { widened } else { u.dealias(widened) };
+        let widened = match u.ty(dealiased) {
+            Type::Match { .. } => u.try_normalize(dealiased).unwrap_or(widened),
+            _ => dealiased,
+        };
         if widened == t { None } else { self.avoided(u, widened, at, v) }
     }
 }

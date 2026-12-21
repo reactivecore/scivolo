@@ -44,6 +44,7 @@ fn refusal(u: &mut Universe, t: TypeId, bound: &[(tasty::FileId, NameId)]) -> Op
                 match u.resolve(p, n, is_type) {
                     Some(_) => None,
                     None if is_type && u.refinement_named(p, n).is_some() => None,
+                    None if !is_type && u.term_refinement_named(p, n).is_some() => None,
                     None if u.param_ref(p).is_some() => None,
                     None if !is_type && u.name(n) == nme::APPLY && u.poly_function_apply_of(p).is_some() => {
                         None

@@ -10,8 +10,14 @@ const REWRITE: &str = "-rewrite";
 
 /// The `-language:` features that only silence feature warnings, or allow Scala 2 macro
 /// definitions with an implementation, which the typer refuses with and without them.
-const WARNING_ONLY_FEATURES: [&str; 5] =
-    [nme::IMPLICIT_CONVERSIONS, "reflectiveCalls", nme::HIGHER_KINDS, "existentials", "experimental.macros"];
+const WARNING_ONLY_FEATURES: [&str; 6] = [
+    nme::IMPLICIT_CONVERSIONS,
+    "reflectiveCalls",
+    nme::HIGHER_KINDS,
+    "existentials",
+    "experimental.macros",
+    "adhocExtensions",
+];
 
 /// The `-language:` features that make every top-level definition experimental, in the order
 /// of `scala.language.experimental` (dotty's `experimentalAutoEnableFeatures`), as dotty's

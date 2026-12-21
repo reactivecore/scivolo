@@ -18,7 +18,8 @@ macro_rules! ops {
         impl Host {
             /// Runs `quotes.reflect` operation `op` on `args` and `text`.
             pub fn run_reflect(&mut self, op: &str, args: &[i32], text: &[u16]) -> Answer {
-                let apart = self.on_class_term_ref(op, args);
+                let apart = self.on_type_term_ref(op, args);
+                let apart = apart.or_else(|| self.on_term_type_ref(op, args));
                 if let Some(answer) = apart.or_else(|| self.on_package_type(op, args)) {
                     return answer;
                 }

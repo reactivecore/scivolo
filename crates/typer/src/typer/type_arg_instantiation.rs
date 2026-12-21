@@ -6,7 +6,7 @@
 use super::type_arg_bounds::Violation;
 use super::{Refusal, Typer};
 use crate::tpd::TNodeId;
-use tasty::{ANY, NameId, TypeId, TypeVars};
+use tasty::{ANY, NOTHING, NameId, TypeId, TypeVars};
 
 impl Typer<'_> {
     /// The type of polymorphic `f` applied to `args`, which must be within the bounds of its
@@ -43,6 +43,7 @@ impl Typer<'_> {
         let method = self.tpd.sym(self.tpd.meth_part(f));
         let of_java = method.is_some_and(|m| self.is_java_member(m));
         let class_params = self.java_class_params(method.filter(|_| of_java));
+        let tparams = method.map(|m| self.u.type_params(m)).filter(|p| fresh && p.len() == args.len());
         for (i, (&(_, bounds), &arg)) in params.iter().zip(args).enumerate() {
             let bounds = self.instantiate_poly(bounds, binder, &names, args, method);
             let (lo, hi, arity) = self.bounds_of(bounds);
@@ -53,15 +54,20 @@ impl Typer<'_> {
             let hi = if java_object { ANY } else { hi };
             let var = self.u.var(arg).filter(|_| fresh);
             if var.is_some() {
-                self.constraint.declare(self.u, arg, lo.unwrap_or(tasty::NOTHING), hi);
+                self.constraint.declare(self.u, arg, lo.unwrap_or(NOTHING), hi);
+                if let Some(tparams) = &tparams {
+                    self.constraint.set_origin(self.u, arg, tparams[i]);
+                }
                 if object_bounded {
                     self.constraint.declare_java_object_bounded(self.u, arg);
                 }
             }
             let any_kind = self.u.class_symbol(hi) == Some(self.u.defn().any_kind);
             if var.is_none() && !any_kind && !self.is_nothing_arg(arg) {
-                let of_any_kind = self.u.class_symbol(arg) == Some(self.u.defn().any_kind);
-                let wrong = self.type_arity(arg) != arity;
+                let found = self.type_arity(arg);
+                let seen = self.u.dealias(arg);
+                let of_any_kind = self.u.class_symbol(seen) == Some(self.u.defn().any_kind);
+                let wrong = if seen == arg { found } else { self.type_arity(seen) } != arity;
                 match outside.as_deref_mut() {
                     Some(outside) if wrong || of_any_kind => {
                         let upper = (arity > 0).then_some(hi);
@@ -98,6 +104,10 @@ impl Typer<'_> {
                 (Some(v), _) if t.u.dealias(lo) != lo && t.open_vars(lo).is_empty() => {
                     t.constraint.add_lower(t.u, v, lo)
                 }
+                (Some(v), _) if t.is_unchecked_lower(lo, hi) => {
+                    t.constraint.add_declared_lower(v, lo);
+                    true
+                }
                 _ => within(t, lo, arg),
             };
             let below = (upper || outside.is_some()) && lo.is_some_and(|lo| !lower(self, lo));
@@ -116,5 +126,17 @@ impl Typer<'_> {
         let instantiated = self.instantiate_poly(result, binder, &names, args, method);
         let instantiated = self.with_false_deps_dealiased(instantiated, method);
         Ok(if fresh { instantiated } else { self.with_case_fields(instantiated) })
+    }
+
+    /// Checks whether declared bounds `lo` and `hi` of a type parameter have no type variables and
+    /// comparing `lo` with a variable would lose it: it is not known to conform to `hi`, or it is
+    /// another type below `Nothing`.
+    fn is_unchecked_lower(&mut self, lo: TypeId, hi: TypeId) -> bool {
+        if self.u.is_nothing(lo) || !self.open_vars(lo).is_empty() || !self.open_vars(hi).is_empty() {
+            return false;
+        }
+        let body = self.u.lambda(lo).map_or(lo, |l| l.result);
+        let below_nothing = !self.u.is_nothing_bound(body) && self.conforms(body, NOTHING);
+        below_nothing || !self.conforms(lo, hi)
     }
 }

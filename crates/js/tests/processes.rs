@@ -37,12 +37,43 @@ fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
     found
 }
 
+/// Files each calling macros of the one before, so that a run of one process compiles them in
+/// three runs.
+const MACROS: [(&str, &str); 3] = [
+    (
+        "A.scala",
+        "package q\nimport scala.quoted.*\nobject A:\n  inline def a: Int = ${ impl }\n  \
+         def impl(using Quotes): Expr[Int] = Expr(10)\n",
+    ),
+    (
+        "B.scala",
+        "package q\nimport scala.quoted.*\nobject B:\n  val x = A.a\n  inline def b: Int = ${ impl }\n  \
+         def impl(using Quotes): Expr[Int] = Expr(A.a * 2)\n",
+    ),
+    (
+        "Main.scala",
+        "package q\nobject Main:\n  def main(args: Array[String]): Unit = println((A.a, B.b, B.x))\n",
+    ),
+];
+
 #[test]
 fn writes_the_ir_and_classes_of_one_process() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/js-test/processes");
+    assert_same_output("processes", &PROGRAM, "p/Main$.sjsir");
+}
+
+/// A group that suspends files for macros of the run compiles again with all bodies (#1138).
+#[test]
+fn writes_the_ir_and_classes_of_macros_of_the_run() {
+    assert_same_output("processes-macros", &MACROS, "q/Main$.sjsir");
+}
+
+/// Compiles the files `program` in tmp/js-test/`name` in one process and in three and checks that
+/// both write the same files, `expected` among them, and nothing beside the outputs.
+fn assert_same_output(name: &str, program: &[(&str, &str)], expected: &str) {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/js-test").join(name);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("src")).expect("a source directory");
-    let paths: Vec<PathBuf> = PROGRAM
+    let paths: Vec<PathBuf> = program
         .iter()
         .map(|(file, text)| {
             std::fs::write(dir.join("src").join(file), text).expect("a source");
@@ -59,7 +90,9 @@ fn writes_the_ir_and_classes_of_one_process() {
         assert!(run.status.success(), "{processes}: {}", String::from_utf8_lossy(&run.stderr));
     }
     let (one, three) = (files(&dir.join("out-1")), files(&dir.join("out-3")));
-    assert!(one.contains_key("p/Main$.sjsir"), "{:?}", one.keys());
+    let left = std::fs::read_dir(&dir).expect("the test directory").count();
+    assert_eq!(left, ["src", "out-1", "out-3"].len(), "files beside the outputs");
+    assert!(one.contains_key(expected), "{:?}", one.keys());
     assert_eq!(one.keys().collect::<Vec<_>>(), three.keys().collect::<Vec<_>>());
     let differing: Vec<&String> = one.keys().filter(|f| one[*f] != three[*f]).collect();
     assert!(differing.is_empty(), "{differing:?}");

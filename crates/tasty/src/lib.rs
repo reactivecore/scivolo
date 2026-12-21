@@ -30,15 +30,16 @@ pub use subtype::{
 };
 pub use symbols::{
     ANY, BETAS_TOO_DEEP, BodyInfo, ClassOrigin, Defn, Error as LoadError, FileId, Flags, JavaSources, Kind,
-    MAX_IMPLEMENTED_ARITY, Modes, NOTHING, NameKind, PACKAGE_TABLE, PackageFiles, Retention,
+    MAX_IMPLEMENTED_ARITY, Modes, NOTHING, NameKind, NestedClass, PACKAGE_TABLE, PackageFiles, Retention,
     SYMBOL_TABLE_VERSION, SourceAnnotation, SourceArg, SourceLanguage, Symbol, SymbolId, SymbolView,
     Universe, WrittenSignatures, WrittenType, decode, defined_name, defined_nested_name, defn,
     descriptor_erasure, encode, is_package_object_name, jdk_type_param, module_class_name, module_name,
     package_table, package_table_version, symbol_table,
 };
 pub use types::{
-    ALIASES_TOO_DEEP, AnnotationTree, Binder, Binding, HeldAnnotation, Highlight, MAX_STEPS, NameId,
-    ParamList, Type, TypeId, TypeList, Types, VarId, escape, param_tree_clauses, reference_nodes,
+    ALIASES_TOO_DEEP, AnnotationTree, Binder, Binding, HeldAnnotation, Highlight, MAX_STEPS, NO_TYPE,
+    NO_TYPE_STRUCTURE, NameId, ParamList, Type, TypeId, TypeList, Types, VarId, escape, param_tree_clauses,
+    reference_nodes,
 };
 
 pub use cursor::{Cursor, Error, Result};

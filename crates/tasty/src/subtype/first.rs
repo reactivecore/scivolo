@@ -40,13 +40,13 @@ impl Cmp<'_> {
     }
 
     fn compare_named(&mut self, a: TypeId, b: TypeId) -> bool {
-        let Some(n2) = self.named(b) else { return self.second_try(a, b) };
+        let Some(n2) = self.compared(b) else { return self.second_try(a, b) };
         if let Meaning::Alias(alias) = n2.meaning
             && self.recur(a, alias)
         {
             return true;
         }
-        let Some(n1) = self.named(a) else { return self.second_try(a, b) };
+        let Some(n1) = self.compared(a) else { return self.second_try(a, b) };
         if let Meaning::Alias(alias) = n1.meaning
             && self.recur(alias, b)
         {
@@ -94,7 +94,7 @@ impl Cmp<'_> {
     pub fn second_try(&mut self, a: TypeId, b: TypeId) -> bool {
         match *self.u.ty(a) {
             Type::TypeRef(..) | Type::TermRef(..) | Type::Sym(..) => {
-                match self.named(a).map(|n| n.meaning) {
+                match self.compared(a).map(|n| n.meaning) {
                     Some(Meaning::Alias(alias)) if self.recur(alias, b) => return true,
                     Some(Meaning::Class(c)) if c == self.u.defn().nothing && self.is_value_type(b) => {
                         return true;

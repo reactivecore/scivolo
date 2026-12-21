@@ -5,7 +5,7 @@
 //! (`InlineReducer.reduceProjection` from `InlineTyper.typedSelect`).
 
 use super::{Inlining, Unsupported};
-use crate::tpd::{TNodeId, Tree as T, map_children};
+use crate::tpd::{TNodeId, Tree as T, map_traversed};
 use names::nme;
 use tasty::tags::{CASE, PARAMsetter, SYNTHETIC, TRAIT};
 use tasty::{Kind, SymbolId};
@@ -13,12 +13,13 @@ use tasty::{Kind, SymbolId};
 impl Inlining<'_> {
     /// `t` with each selection `new C(args).x` or `C(args).x` of parameter `x` of a class
     /// without initialization code replaced by its argument when all arguments are elideable;
-    /// other such selections refused. The trees on the paths are copied.
+    /// other such selections refused. The trees on the paths are copied; the calls of `Inlined`
+    /// trees stay as they are.
     pub fn reduced_projections(&mut self, t: TNodeId) -> Result<TNodeId, Unsupported> {
         if let Some(arg) = self.projected(t)? {
             return Ok(arg);
         }
-        let kids = self.tpd.children(t).to_vec();
+        let kids = self.tpd.traversed(t).to_vec();
         let mut new = Vec::with_capacity(kids.len());
         for &c in &kids {
             new.push(self.reduced_projections(c)?);
@@ -30,7 +31,7 @@ impl Inlining<'_> {
         let (tree, span, tpe, sym) = (self.tpd.tree(t).clone(), node.span, node.tpe, node.sym);
         let n = self.tpd.node(tree, span, tpe, sym);
         let mut new = new.into_iter();
-        map_children(self.tpd, n, &mut |_, c| new.next().unwrap_or(c));
+        map_traversed(self.tpd, n, &mut |_, c| new.next().unwrap_or(c));
         Ok(n)
     }
 

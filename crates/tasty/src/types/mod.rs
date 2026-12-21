@@ -34,7 +34,7 @@ pub use name_table::NameId;
 use name_table::NameTable;
 pub use parts::Binding;
 pub use referenced_aliases::ALIASES_TOO_DEEP;
-pub use show_source::{Highlight, escape};
+pub use show_source::{Highlight, NO_TYPE_STRUCTURE, escape};
 use type_lists::ListTable;
 pub use type_lists::{ParamList, TypeList};
 pub use widen::MAX_STEPS;
@@ -136,6 +136,9 @@ pub enum Type {
 }
 
 const _: () = assert!(size_of::<Type>() <= 24);
+
+/// The type that is none, as `baseType` of a class a type does not derive from (dotty's `NoType`).
+pub const NO_TYPE: Type = Type::Other(0);
 
 /// Holds the hash-consed types of a universe with their names and lists; an interned type
 /// never changes.

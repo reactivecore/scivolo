@@ -1,0 +1,12 @@
+module	state	passed	failed	ignored	failing tests
+kernelJVM	ok	0	0	0	
+kernelLawsJVM	ok	1701	0	0	
+algebraJVM	ok	1	0	0	
+algebraLawsJVM	ok	1347	0	0	
+coreJVM	ok	0	0	0	
+lawsJVM	ok	29	0	0	
+freeJVM	ok	522	0	0	
+testkitJVM	ok	0	0	0	
+alleycatsCoreJVM	ok	0	0	0	
+alleycatsLawsJVM	ok	147	0	0	
+testsJVM	ok	14242	0	0	

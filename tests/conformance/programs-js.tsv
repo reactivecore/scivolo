@@ -148,6 +148,7 @@ implicitviews	passed
 impurescrutinee	passed		
 inheritedinline	passed
 inheritedresult	passed
+initializerfunctions	passed
 inlinebynames	type errors		imports scala.scalanative; dotty rejects it (E008)
 inlinedformaps	passed		
 inlinedobjectthis	passed		
@@ -303,6 +304,7 @@ quotemembers	passed
 quoteshapes	passed		
 quotetrees	passed		
 realpaths	link failed as dotty		
+recursivegivens	passed		
 refinedendpoints	passed		
 refinedjoin	passed		
 refinedmembers	passed		
@@ -357,6 +359,8 @@ topexports	passed
 traces	wrong output as dotty		
 trackedparams	passed		
 traitbridges	passed		
+traitfunctions	passed
+traitinitializers	passed
 traitorder	passed		
 traitparams	passed		
 traitpatterns	passed		

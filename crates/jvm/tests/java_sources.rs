@@ -61,6 +61,51 @@ fn inferred_types_of_static_nested_java_classes_conform_to_java_s() {
     runs_as_checked("staticnested", "Main", "staticnested.check");
 }
 
+/// Java classes whose signatures, bounds and parents name classes nested in a Scala object of the
+/// run, or inherited from a Scala class's parents, imported by the Scala files that define and use
+/// them, compile in each rotation of the files, sorted and reversed, and print dotty's output.
+#[test]
+fn java_classes_naming_nested_scala_classes_compile_in_any_file_order() {
+    let names = ["A.scala", "Builder.java", "In.java", "Inherits.java", "Sub.java", "Z.scala"];
+    runs_in_each_rotation("cyclic", &names, "cyclic.Cyclic");
+}
+
+/// Members of nested Scala classes are selected from the results and fields of Java classes before
+/// the object or class they are nested in is typed.
+#[test]
+fn members_of_nested_scala_classes_are_selected_from_java_results_in_any_file_order() {
+    runs_in_each_rotation("selected", &["Maker.java", "Use.scala", "Z.scala"], "selected.Selected");
+}
+
+/// A Java class names classes it inherits from a Scala class whose parents are still being typed,
+/// rather than those of its package.
+#[test]
+fn java_classes_name_inherited_classes_of_scala_classes_being_completed() {
+    let names = ["A.scala", "J1.java", "J2.java", "J3.java", "Text.java", "Z.scala"];
+    runs_in_each_rotation("completing", &names, "completing.Completing");
+}
+
+/// Compiles the files `names` of tests/jvm/javasources/`dir` in each rotation, sorted and reversed,
+/// runs `main` on `java -Xverify:all` and compares its output with `dir`'s check.
+fn runs_in_each_rotation(dir: &str, names: &[&str], main: &str) {
+    let Some((_, out)) = scivolo(dir) else { return };
+    let sources = root().join("tests/jvm/javasources").join(dir);
+    let mut files: Vec<PathBuf> = names.iter().map(|f| sources.join(f)).collect();
+    let check = std::fs::read_to_string(sources.with_extension("check")).expect("the check");
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    for _ in 0..2 {
+        for _ in 0..files.len() {
+            files.rotate_left(1);
+            let _ = std::fs::remove_dir_all(&out);
+            run(Command::new(env!("CARGO_BIN_EXE_scivolo-jvm")).arg("-d").arg(&out).args(&files));
+            let classpath = format!("{}:{}", out.display(), library.display());
+            let stdout = run(Command::new("java").args(["-Xverify:all", "-cp", &classpath, main]));
+            assert_eq!(stdout, check, "{files:?}");
+        }
+        files.reverse();
+    }
+}
+
 /// Compiles tests/jvm/javasources/`dir`, runs `main` on `java -Xverify:all` and compares its
 /// output with tests/jvm/javasources/`check`.
 fn runs_as_checked(dir: &str, main: &str, check: &str) {

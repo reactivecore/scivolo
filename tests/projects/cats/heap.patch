@@ -1,0 +1,10 @@
+Gives sbt 4 GB of heap rather than 8 GB, for a machine with 16 GB.
+
+diff --git a/.jvmopts b/.jvmopts
+--- a/.jvmopts
++++ b/.jvmopts
+@@ -2,3 +2,3 @@
+ -Xms2G
+--Xmx8G
++-Xmx4G
+ -Xss4m

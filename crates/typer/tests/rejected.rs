@@ -888,7 +888,7 @@ trait W[V <: CharSequence] extends R[V]\n";
   case t: W[v] => summon[ClassTag[v]].toString
   case _ => \"\"\n"
     );
-    check(&[(&declared, "No given instance of type reflect.ClassTag[v] was found")], &[&unbounded, &same]);
+    check(&[(&declared, "No ClassTag available for v")], &[&unbounded, &same]);
 }
 
 #[test]
@@ -2793,7 +2793,7 @@ fn values_are_not_discarded_for_an_abstract_type_bounded_by_unit() {
 }
 
 #[test]
-fn diverging_implicits_the_divergence_check_misses_stop_at_a_depth() {
+fn implicits_whose_open_type_grows_with_the_search_diverge() {
     check(
         &[(
             "trait Monad[F[_]] { def foo[A](fa: F[A]): Unit = {} }
@@ -2804,7 +2804,7 @@ object Test {
   implicit def blaMonad[F[_]: Monad, S]: Monad[({type L[X] = Bla[F, X]})#L] = ???
   blaMonad.foo(bla)
 }\n",
-            "unsupported implicit search too deep",
+            "No given instance of type Monad[",
         )],
         &[],
     );
@@ -2879,6 +2879,25 @@ def test[T](p: P[T], t: T): Unit = p match
   case C1(_) => new C1[T](t)
   case _ => ()\n",
         ],
+    );
+}
+
+/// An extractor whose inferred type argument is outside its bounds is E057, also in a pattern of a
+/// value definition or a generator.
+#[test]
+fn extractors_with_inferred_type_arguments_outside_their_bounds() {
+    let x = "trait T[L, U] {\n  object X { def unapply[A >: L <: U](a: A): Some[U] = Some(a) }\n";
+    let codes = |body: &str, at: &str| check_codes(&[(&format!("{x}{body}\n}}\n"), &[(57, at)])]);
+
+    codes("  def f(l: L): U = l match { case X(u) => u }", "X(u)");
+    codes("  def f(l: L): Option[U] = (l, 1) match { case (X(u), _) => Some(u) }", "X(u)");
+    codes("  val f: PartialFunction[L, U] = { case X(u) => u }", "X(u)");
+    codes("  def f(l: L): U = { val X(u) = l: @unchecked; u }", "X(u)");
+    codes("  def f(l: L): List[U] = for X(u) <- List(l) yield u", "X(u)");
+    check(
+        &[],
+        &["object X { def unapply[A >: Int <: AnyVal](a: A): Option[A] = Some(a) }
+def f(i: Int): AnyVal = i match { case X(a) => a }\n"],
     );
 }
 
@@ -5613,10 +5632,10 @@ val l: List[String] = w\n";
     check(&rejected, &[reduced, dependent]);
 }
 
-/// A mismatch of two types that show the same, with no two type symbols of one name, is refused
+/// Inline givens among the implicits `summonInline` and `summonAll` find are typed
 /// (`i23774typeclass.scala` of dotty's `tests/pos`).
 #[test]
-fn mismatches_of_types_that_show_the_same_are_refused() {
+fn derived_folds_of_a_covariant_enum_are_typed() {
     let program = r#"import scala.compiletime.{erasedValue, summonInline}
 import scala.deriving.Mirror
 
@@ -5676,7 +5695,7 @@ object Fold:
     def apply[Acc](acc: Acc, expr: Expr[T], f: [t] => (Acc, Expr[t]) => Acc): Acc =
       default(f(acc, expr), expr, f)
 "#;
-    check(&[(program, DOUBTFUL_MISMATCH)], &[]);
+    check(&[], &[program]);
 }
 
 #[test]
@@ -6606,5 +6625,149 @@ fn f_bounded_pattern_variables_bound_by_themselves() {
             "trait F[A <: List[B], B] { def a: A; def b: B }\n\
              def k(f: Any) = f match { case f: F[a, b] => f.a.headOption.toList :+ f.b; case _ => Nil }\n",
         ],
+    );
+}
+
+/// A `summonInline` that fails inside an inline implicit an implicit search expanded is E172 at the
+/// end of the call the search is for, not under all of it (#694).
+#[test]
+fn a_failing_summon_inline_in_an_expanded_implicit() {
+    check_codes(&[(
+        "import scala.annotation.implicitNotFound\nimport scala.compiletime.summonInline\n\
+         @implicitNotFound(\"Could not find Sc for type ${T}\")\ntrait Sc[T]\n\
+         object Sc { inline def derived[T]: Sc[T] = summonInline[Sc[T]] }\n\
+         case class Unknown(s: String)\ntrait Foo[T]\nobject Foo {\n\
+         implicit inline def viaSc[T]: Foo[T] = { Sc.derived[T]; new Foo[T] {} }\n\
+         implicit def fb[T](implicit d: DummyImplicit): Foo[T] = new Foo[T] {}\n}\n\
+         def run = println(summon[Foo[Unknown]] != null)\n",
+        &[(172, " != null")],
+    )]);
+}
+
+/// A value of a wrong type assigned to a `var` whose type was inferred is E007 (#703).
+#[test]
+fn assignments_to_a_var_of_an_inferred_type() {
+    check_codes(&[
+        (
+            "//> using options -Yexplicit-nulls\n\
+             object P { var s = \"a\" * 2; def f(): Unit = s = null }\n",
+            &[(7, "null }")],
+        ),
+        (
+            "//> using options -Yexplicit-nulls\n\
+             object P { def f(a: String, b: String): Unit = { var s = a + b; s = null } }\n",
+            &[(7, "null }")],
+        ),
+    ]);
+}
+
+/// A mismatch shows an inline value with its constant type, as `(D.k : (1 : Int))` (#826).
+#[test]
+fn a_mismatch_of_an_inline_value() {
+    check(
+        &[(
+            "object D { inline val k = 1 }\nimport D.k\nobject O { val x: String = k }\n",
+            "Found:    (D.k : (1 : Int))",
+        )],
+        &[],
+    );
+}
+
+/// A `@static` field after another field is refused also when a use of the object comes first.
+#[test]
+fn static_fields_after_others_used_before_their_object() {
+    let (user, owner) = (
+        "class User { def n = T.x }\n",
+        "class T\nobject T {\n  val y = 1\n  @annotation.static val x = 10\n}\n",
+    );
+    let refusal = "unsupported @static member CheckStatic rejects";
+    check(&[(&format!("{user}{owner}"), refusal), (&format!("{owner}{user}"), refusal)], &[]);
+}
+
+/// Applications of type members to a lambda's parameter, avoided for the variable the lambda's
+/// result bounds, do not become applications to its type where that is unsound.
+#[test]
+fn avoided_applications_keep_their_approximations() {
+    check(
+        &[
+            (
+                "class Inv[A](var a: A)\ntype InvOf[X] = Inv[X]\n\
+                 def inv(xs: List[String]) = xs.map(x => new Inv[x.type](x): InvOf[x.type])\n\
+                 def use = { val i: Inv[String] = inv(List(\"q\")).head; i.a = \"z\" }\n",
+                PLAIN_MISMATCH,
+            ),
+            (
+                "trait Ops[F[_]]:\n  def lift[A](a: A): F[A]\n  \
+                 def m(xs: List[String]): List[F[String]] = xs.map(x => lift[x.type](x))\n",
+                PLAIN_MISMATCH,
+            ),
+            (
+                "type M[X] = X match\n  case Int => String\n  case _ => Boolean\ndef f[X](x: X): M[X] = ???\n\
+                 def g[T](xs: List[T]) = xs.map(x => f[x.type](x))\ndef h[T](xs: List[T]): List[M[T]] = g(xs)\n",
+                "Required: List[M[T]]",
+            ),
+        ],
+        &[
+            "trait Ops[F[+_]]:\n  def lift[A](a: A): F[A]\n  def m(xs: List[String]) = xs.map(x => lift[x.type](x))\n  \
+           def n(xs: List[String]): List[F[String]] = m(xs)\n",
+        ],
+    );
+}
+
+/// An any-kinded argument is accepted where the alias takes one, and the type that results is
+/// refused for a value if it is any-kinded too.
+#[test]
+fn any_kinded_arguments_of_aliases() {
+    let defs = "object O {\n  type A[X <: AnyKind] = X\n  type C[M, X <: AnyKind] = M\n  \
+                opaque type D[X <: AnyKind] = Int\n  opaque type E[X <: AnyKind] = X\n  type F[M, X] = M\n}\n";
+    let rejected = [
+        ("def f(x: O.A[AnyKind]) = 1\n", "Missing type parameter for O.A[AnyKind]"),
+        ("def f(x: O.E[AnyKind]) = 1\n", "Missing type parameter for O.E[AnyKind]"),
+        ("def f[X <: AnyKind](x: O.A[X]) = 1\n", "Missing type parameter for"),
+        ("def f[X <: AnyKind](x: O.E[X]) = 1\n", "Missing type parameter for"),
+        ("def f(x: O.F[Int, AnyKind]) = 1\n", "unsupported AnyKind argument"),
+    ];
+    for (code, error) in rejected {
+        check(&[(&format!("{defs}{code}"), error)], &[]);
+    }
+    check(
+        &[],
+        &[
+            &format!("{defs}def f(x: O.C[Int, AnyKind]): Int = x\n"),
+            &format!("{defs}def f[X <: AnyKind](x: O.D[AnyKind], y: O.D[X], z: O.C[Int, List]) = 1\n"),
+        ],
+    );
+}
+
+/// A type member bounded by `AnyKind` is the type of a value where its prefix narrows it.
+#[test]
+fn any_kinded_members_narrowed_by_their_prefix() {
+    let defs = "trait T { type X <: AnyKind; type Y = X }\ntrait Up[A <: AnyKind] { type X <: A }\n";
+    let accepted = [
+        "def f(t: T { type X <: Int }, x: t.X): Int = x\n",
+        "def f(t: T { type X <: Int }, x: t.Y): Int = x\n",
+        "def f(t: Up[Int], x: t.X): Int = x\n",
+        "trait U { type X }\ndef f(t: T & U, x: t.X): Int = 1\n",
+        "trait D { this: T { type X <: String } => def h(x: X): Int = x.length }\n",
+    ];
+    let rejected = ["def f(t: T, x: t.X) = 1\n", "def f(t: T { type X <: AnyKind }, x: t.X) = 1\n"];
+    for code in accepted {
+        check(&[], &[&format!("{defs}{code}")]);
+    }
+    for code in rejected {
+        check(&[(&format!("{defs}{code}"), "Missing type parameter for t.X")], &[]);
+    }
+}
+
+/// Duplicate members of one class that are no methods with parameters are reported as conflicting:
+/// a parameter accessor beside a method, a value beside an object of its name.
+#[test]
+fn duplicate_members_without_parameters_conflict() {
+    check(
+        &[
+            ("case class Foo(foo: Int) {\n  inline def foo = (foo)\n}\n", "Conflicting definitions:"),
+            ("object Foo {\n  val foo = Nil\n  object foo\n  foo.size\n}\n", "Conflicting definitions:"),
+        ],
+        &[],
     );
 }

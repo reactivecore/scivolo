@@ -5,10 +5,13 @@
 
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
-use crate::tpd::{TNodeId, Tree as T};
+use crate::tpd::{TNodeId, Tpd, Tree as T};
 use syntax::ast::flags::{CASE, SYNTHETIC};
 use syntax::ast::{NodeId, Span, TName, Tree};
-use tasty::{ANY, Kind, NOTHING, Type, TypeId};
+use tasty::{ANY, Kind, NOTHING, SymbolId, Type, TypeId, Universe};
+
+/// The type constructor of unions.
+const OR: &str = "scala.|";
 
 impl Typer<'_> {
     /// The name of `id` if it is a type variable of the quote pattern being typed in `ctx`: a
@@ -27,23 +30,34 @@ impl Typer<'_> {
         let Some(scope) = self.quote_pattern.as_ref() else {
             return self.unsupported(id, "quoted type variable");
         };
-        let (outer, before) = (scope.outer, scope.before);
+        let owner = scope.outer.owner;
         if let Some(&(_, sym)) = scope.type_vars.iter().find(|(n, _)| *n == text) {
             let tpe = self.u.intern_type(Type::Sym(None, sym));
-            return self.tpd.node(T::Ident { name }, span, Some(tpe), Some(sym));
+            return self.tpd.node(T::TypeTree { inferred: false }, Span::NONE, Some(tpe), None);
         }
         let info = match pt {
             Pt::Type(p) if self.u.bounds(p).is_some() => p,
             _ => self.u.intern_type(Type::Bounds(NOTHING, ANY)),
         };
-        let sym = self.syms.define(self.u, self.names, &text, Kind::Type, outer.owner, SYNTHETIC.or(CASE));
+        let sym = self.syms.define(self.u, self.names, &text, Kind::Type, owner, SYNTHETIC.or(CASE));
         self.u.set_info(sym, info);
+        self.enter_quoted_type_var(sym);
+        self.type_var_bind(name, sym, info, span)
+    }
+
+    /// Enters `sym` as a type variable of the quote pattern being typed and of its case.
+    pub fn enter_quoted_type_var(&mut self, sym: SymbolId) {
+        let text = self.u.symbol(sym).name.clone();
         self.pattern.known_types.insert(sym);
-        self.constraint.define_at(sym, before);
-        self.levels.enter(outer.level, &text, sym);
         if let Some(scope) = self.quote_pattern.as_mut() {
+            self.constraint.define_at(sym, scope.before);
+            self.levels.enter(scope.outer.level, &text, sym);
             scope.type_vars.push((text, sym));
         }
+    }
+
+    /// The bind `name @ _` at `span` of type variable `sym` of bounds `info`.
+    pub fn type_var_bind(&mut self, name: TName, sym: SymbolId, info: TypeId, span: Span) -> TNodeId {
         let wild = TName { name: self.name(names::nme::WILDCARD), is_type: false };
         let wild = self.tpd.node(T::Ident { name: wild }, Span::at(span.start()), Some(info), None);
         let tpe = self.u.intern_type(Type::Sym(None, sym));
@@ -104,20 +118,11 @@ impl Typer<'_> {
             }
             T::SplicePattern { .. } => false,
             T::AppliedTypeTree { tpt, args } => {
-                let tycon = self.tpd.tpe(tpt);
                 let args = self.tpd.items(args).to_vec();
-                let and = self.u.sym_of(tycon).is_some_and(|s| self.u.full_name(s) == crate::defn::AND);
-                let variances = match (and, self.u.class_symbol(tycon)) {
-                    (true, _) => vec![1; args.len()],
-                    (false, Some(c)) => {
-                        Some(self.u.variances(c)).filter(|v| v.len() == args.len()).unwrap_or_default()
-                    }
-                    (false, None) => Vec::new(),
-                };
+                let and = is_named(self.u, self.tpd.tpe(tpt), &[crate::defn::AND]);
+                let variances = arg_variances(self.u, &self.tpd, (tpt, &args), variance);
                 let mut changed = false;
-                for (i, &a) in args.iter().enumerate() {
-                    let bounds = self.u.bounds(self.tpd.tpe(a)).is_some();
-                    let v = if bounds { variance } else { variances.get(i).copied().unwrap_or(0) * variance };
+                for (&a, &v) in args.iter().zip(&variances) {
                     changed |= self.extract_type_bindings(a, v, out);
                 }
                 changed |= self.extract_type_bindings(tpt, variance, out);
@@ -147,4 +152,31 @@ impl Typer<'_> {
             }
         }
     }
+}
+
+/// Determines the variances of the positions of `args` in the applied type tree `tpt[args]` of a
+/// quote pattern at variance `variance` (dotty's `TreeMapWithVariance`): that of `tpt`'s parameter
+/// times `variance`, `variance` for a wildcard and in `&` and `|`; of an alias, its own parameters'
+/// variances.
+pub fn arg_variances(
+    u: &mut Universe,
+    tpd: &Tpd,
+    (tpt, args): (TNodeId, &[TNodeId]),
+    variance: i8,
+) -> Vec<i8> {
+    let tycon = tpd.tpe(tpt);
+    let declared = match is_named(u, tycon, &[crate::defn::AND, OR]) {
+        true => vec![1; args.len()],
+        false => u.tycon_variances(tycon, args.len()),
+    };
+    let at = |(&a, v): (&TNodeId, i8)| match u.bounds(tpd.tpe(a)).is_some() {
+        true => variance,
+        false => v * variance,
+    };
+    args.iter().zip(declared).map(at).collect()
+}
+
+/// Determines whether type constructor `tycon` is one of the types of full names `names`.
+fn is_named(u: &mut Universe, tycon: TypeId, names: &[&str]) -> bool {
+    u.referenced(tycon).is_some_and(|s| names.contains(&u.full_name(s).as_str()))
 }

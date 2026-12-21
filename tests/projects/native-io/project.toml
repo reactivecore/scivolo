@@ -1,0 +1,12 @@
+title = "native-io"
+repository = "https://github.com/reactivecore/native-io"
+tag = "v0.1.0"
+commit = "ebbf5b7013239f14ef80d20ab39a07c649ff4290"
+jdk = 25
+# The Native modules link with libidn2 and OpenSSL 3, whose `openssl` also is the tests' TLS server.
+modules = [
+    "coreJVM", "httpJVM", "httpServerJVM", "httpWsJVM", "tapirJVM", "loadtestJVM", "autobahnJVM",
+    "coreNative", "httpNative", "httpServerNative", "httpWsNative", "tapirNative", "loadtestNative", "autobahnNative",
+]
+# Programs without tests: their executables are linked.
+commands = ["loadtestNative/nativeLink", "autobahnNative/nativeLink"]

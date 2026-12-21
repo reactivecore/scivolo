@@ -107,9 +107,9 @@ fn top_level_classes(u: &Universe, tpd: &Tpd, t: TNodeId, out: &mut Vec<SymbolId
     }
 }
 
-/// The module class of class `c`'s companion, the companion class of module class `c`
+/// Determines the module class of class `c`'s companion, the companion class of module class `c`
 /// (dotty's `linkedClass`).
-fn linked_class(u: &mut Universe, c: SymbolId) -> Option<SymbolId> {
+pub fn linked_class(u: &mut Universe, c: SymbolId) -> Option<SymbolId> {
     match u.is_module_class(c) {
         true => u.companion_class(c),
         false => u.companion_module(c).and_then(|m| u.module_class(m)),

@@ -845,6 +845,7 @@ dependencies = [
  "scivolo-typer",
  "scivolo-version",
  "scivolo-vm",
+ "zip",
 ]
 
 [[package]]

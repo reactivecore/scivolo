@@ -243,7 +243,9 @@ fn parent_self_type_errors_in_type_checked_code_stay_in_it() {
 fn overloads_ambiguous_with_an_apply_of_a_result() {
     let Some(mut u) = universe() else { return };
     let mut units = Units::default();
-    let refused = Err("unsupported overloaded method whose result has an apply method".to_owned());
+    let refused =
+        Err("type errors [\"Ambiguous overload: more than one alternative matches the arguments\"]"
+            .to_owned());
     let unit = |i: usize, apply: &str, empty: &str, arg: &str| {
         format!(
             "object A{i} {{ trait T[K] {{ {apply} }}; class M[K] extends T[K]; object M {{ {empty}; def empty(o: Any): String = \"\" }}; val v = M.empty({arg}) }}"

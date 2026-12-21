@@ -6,8 +6,8 @@ use tasty::tags::OBJECT;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// `t` as dotty's messages show it with `show_message`, if each part of it is concrete or a
-    /// wildcard (`?`, `? <: Hi`) and a class or type in a package or through objects from one, and
+    /// `t` as dotty's messages show it with `show_user`, if each part of it is concrete, an abstract
+    /// type (`p.O.T` of `type T[X]`) or a wildcard (`?`, `? <: Hi`) and a class or type in a package or through objects from one, and
     /// it is not a singleton.
     pub fn message_text(&mut self, t: TypeId) -> Option<String> {
         self.message_text_named(t, false)
@@ -43,18 +43,30 @@ impl Typer<'_> {
             let combined = matches!(self.u.ty(part), Type::And(..) | Type::Or(..));
             let bounds = matches!(self.u.ty(part), Type::Bounds(..));
             wildcard |= bounds;
-            let concrete = combined || bounds || is_concrete_part(self.u, part);
+            let concrete =
+                combined || bounds || is_concrete_part(self.u, part) || self.is_abstract_member(part);
             if singleton || !concrete || !self.named_in_message(part, local) {
                 return None;
             }
         }
-        let text = self.u.show_message(t);
+        let text = self.u.show_user(t);
         let plain = wildcard || !text.replace("?=>", "").contains(['<', '?']);
         (plain && text.len() <= MAX_ONE_LINE).then_some(text)
     }
 
+    /// Whether `part` refers to an abstract type member, not opaque.
+    fn is_abstract_member(&mut self, part: TypeId) -> bool {
+        let sym = match *self.u.ty(part) {
+            Type::Sym(_, s) => Some(s),
+            Type::TypeRef(p, n) => self.u.resolve(p, n, true),
+            _ => None,
+        };
+        sym.is_some_and(|s| self.u.symbol(s).kind == Kind::Type && !self.u.symbol(s).is_opaque())
+    }
+
     /// Whether type reference `part` is to a class or type owned by a package or through objects
-    /// by one, or to another symbol.
+    /// by one, also as a member of such an object it inherits (`O.T` of `object O extends N`), or
+    /// to another symbol.
     pub fn statically_named(&mut self, part: TypeId) -> bool {
         self.named_in_message(part, false)
     }
@@ -80,7 +92,10 @@ impl Typer<'_> {
         };
         let projected = prefix.is_some_and(|p| !matches!(self.u.ty(p), Type::This(_) | Type::NoPrefix));
         let mut through_class = false;
-        let mut owner = self.u.symbol(sym).owner;
+        let object = prefix
+            .filter(|&p| !matches!(self.u.ty(p), Type::This(_) | Type::NoPrefix))
+            .and_then(|p| self.prefix_object_class(p));
+        let mut owner = object.or(self.u.symbol(sym).owner);
         while let Some(o) = owner {
             let s = self.u.symbol(o);
             match s.kind {

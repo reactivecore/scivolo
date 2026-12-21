@@ -47,12 +47,16 @@ pub struct Lowered {
 }
 
 impl Lowered {
+    /// Lists the NIR and TASTy files, each its path from the output directory and its bytes.
+    pub fn files(&self) -> Vec<(String, &[u8])> {
+        let nir = self.nir.iter().map(|f| (format!("{}.nir", f.name.replace('.', "/")), &f.bytes[..]));
+        nir.chain(self.tasty.iter().map(|f| (f.path.clone(), &f.bytes[..]))).collect()
+    }
+
     /// Writes the NIR and TASTy files under `out`, created if missing.
     pub fn write(&self, out: &Path) -> std::result::Result<(), String> {
-        let nir = self.nir.iter().map(|f| (format!("{}.nir", f.name.replace('.', "/")), &f.bytes));
-        let tasty = self.tasty.iter().map(|f| (f.path.clone(), &f.bytes));
         std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
-        for (path, bytes) in nir.chain(tasty) {
+        for (path, bytes) in self.files() {
             let path = out.join(path);
             let dir = path.parent().unwrap_or(out);
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;

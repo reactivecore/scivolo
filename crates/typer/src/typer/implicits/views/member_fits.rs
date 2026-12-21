@@ -11,14 +11,36 @@ use crate::tpd::TNodeId;
 use tasty::{SymbolId, Type, TypeId};
 
 /// Tells whether `result`, a conversion's result before its implicit arguments, is a class type
-/// other than `Nothing` without the member `goal` selects, so that the conversion is no candidate
-/// and its implicit arguments are not searched (dotty's `SelectionProto.isMatchedBy` in
-/// `candidateKind`).
+/// other than `Nothing`, refined or not, without the member `goal` selects, so that the conversion
+/// is no candidate and its implicit arguments are not searched (dotty's
+/// `SelectionProto.isMatchedBy` in `candidateKind`).
 pub fn lacks_member(t: &mut Typer<'_>, result: TypeId, goal: Goal) -> bool {
     let Some(name) = goal.member() else { return false };
     let value = t.strip_implicit(result);
     let value = t.zonk(value);
-    t.u.class_symbol(value).is_some() && !t.u.is_nothing_ref(value) && t.type_members(value, name).is_empty()
+    let class_type = without_refinements(t, value);
+    t.u.class_symbol(class_type).is_some()
+        && !t.u.is_nothing_ref(class_type)
+        && t.type_members(class_type, name).is_empty()
+        && !refines_member(t, value, name)
+}
+
+/// Strips the refinements off `tpe`, as `Ops[F] { type T = F }` to `Ops[F]`.
+fn without_refinements(t: &mut Typer<'_>, mut tpe: TypeId) -> TypeId {
+    loop {
+        tpe = t.u.dealias(tpe);
+        match *t.u.ty(tpe) {
+            Type::Refined(parent, ..) | Type::Rec(_, parent) => tpe = parent,
+            _ => return tpe,
+        }
+    }
+}
+
+/// Tells whether a refinement of `tpe` gives a term member `name`, as `name` of
+/// `AnyRef { def name: String }`.
+pub fn refines_member(t: &mut Typer<'_>, tpe: TypeId, name: &str) -> bool {
+    let name = t.u.intern_name(name);
+    t.u.refinement_or_bound_named(tpe, name).is_some()
 }
 
 /// Tells whether a member `name` of `q` applies to arguments of types `args` without converting

@@ -43,5 +43,3 @@ a whole at its first refusal. dotty keeps the source version and the unit-wide f
   with it.
 - The checks after typing run, unlike dotty's, beside type errors and may report errors dotty does
   not; a unit with type errors is refused either way, so only the messages differ.
-- Until fresh names are counted per file (#115), the anonymous class and function names of an
-  accepted file change when a file before it is left out.

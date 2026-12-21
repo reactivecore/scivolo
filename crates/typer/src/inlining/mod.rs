@@ -74,6 +74,7 @@ mod retyped;
 mod skolems;
 mod splice;
 mod spliced_types;
+mod static_opaque_this;
 mod static_opaques;
 mod this_proxy;
 mod transparent;
@@ -85,7 +86,7 @@ mod unapply_fun;
 mod unsupported;
 mod unused;
 
-pub use changed_owners::{Copies, Filling, Fillings};
+pub use changed_owners::{Copies, FilledHole, Filling, Fillings};
 pub use erased::is_erased_value;
 pub use host::{CheckedErrors, Host, ImportSelector, Lent};
 pub use implicit_scopes::implicit_scopes_at;
@@ -98,6 +99,7 @@ pub use purity::Purity;
 pub use quote_match::bound_types;
 pub use quote_matcher::quote_match;
 pub use reflect::Reflect;
+pub use spliced_types::SplicedQuote;
 pub use type_checks::{CodeError, ErrorKind, code_errors};
 pub use unsupported::Unsupported;
 
@@ -142,6 +144,9 @@ pub struct Inlining<'a> {
     pub reported: bool,
     /// Whether the code being expanded is the code of `typeChecks`.
     pub checked: bool,
+    /// The span of the outermost inline call around the code of `typeChecks` being expanded, if
+    /// it is in an expansion (dotty's `enclosingInlineds.last`).
+    pub enclosing_call: Option<Span>,
     /// Whether the code being expanded expands after dotty's typer, in its inlining phase: in the
     /// expansion of a call of a non-transparent method, not while typing.
     after_typer: bool,
@@ -217,6 +222,7 @@ impl<'a> Inlining<'a> {
             outermost_span: Span::NONE,
             reported: false,
             checked: false,
+            enclosing_call: None,
             after_typer: false,
             speculative_errors: None,
             typer_calls: Vec::new(),

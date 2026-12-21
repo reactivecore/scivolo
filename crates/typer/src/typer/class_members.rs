@@ -71,7 +71,8 @@ impl Typer<'_> {
     }
 
     /// The visible members named `name` of `classes`, base classes of `c` in linearization order,
-    /// `c`'s private ones if `own_private`, those compared completed unless being completed.
+    /// `c`'s private ones if `own_private`, those compared completed unless being completed; while
+    /// probing for extension methods, pending members are not compared.
     fn members_of_bases(
         &mut self,
         c: SymbolId,
@@ -100,7 +101,8 @@ impl Typer<'_> {
                 for (k, o) in out.clone().into_iter().enumerate() {
                     let overload = self.u.symbol(o).owner == Some(base)
                         && self.u.erased_method(o).0 != self.u.erased_method(m).0;
-                    if self.u.is_type_symbol(o) || overload {
+                    let probed = self.probing_extensions && (self.is_pending(o) || self.is_pending(m));
+                    if self.u.is_type_symbol(o) || overload || probed {
                         continue;
                     }
                     for s in [o, m] {

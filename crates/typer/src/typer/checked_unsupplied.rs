@@ -31,20 +31,19 @@ impl Typer<'_> {
     }
 
     /// Determines whether `typeCheckErrors` may list dotty's message for the search of `formal`,
-    /// fully defined, which `suppliers` do not supply, for `tree` in `ctx`: listed where none may
-    /// but an implicit of an object dotty's message suggests to import, with the addendum
-    /// `import_suggestion_addendum` determines; unlisted where that refuses, where an implicit of
-    /// `ctx` may be converted to `formal` while one is suggested, or an implicit may fit, but for
-    /// the bounds of its type parameters while one is suggested only unless `none_fits`.
+    /// fully defined, which `suppliers` do not supply, for `tree` in `ctx`: listed with the
+    /// addendum `import_suggestion_addendum` determines, also where a candidate fails on an implicit
+    /// of its own, whose failure the message then does not name; unlisted where that refuses, where
+    /// an implicit of `ctx` may be converted to `formal` while one is suggested, or an implicit may
+    /// fit but for the bounds of its type parameters, while one is suggested only unless
+    /// `none_fits`.
     pub fn unsupplied_listing(
         &mut self,
         formal: TypeId,
         suppliers: Suppliers,
         (tree, ctx): (TNodeId, Ctx),
     ) -> Listing {
-        let Some(c) = self.searched_class(formal).filter(|_| suppliers.found.is_empty()) else {
-            return Listing::Unlisted;
-        };
+        let Some(c) = self.searched_class(formal) else { return Listing::Unlisted };
         let at = self.tpd.span(tree);
         let unfit = match suppliers.suggested {
             true => !suppliers.convertible && self.none_fits(&suppliers.bounded, formal, (at, ctx)),

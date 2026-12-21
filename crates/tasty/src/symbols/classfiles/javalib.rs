@@ -114,7 +114,8 @@ impl Universe {
     }
 
     /// The JDK class file of class `c` if the universe has a JDK and `c` is a `java.*` or
-    /// `javax.*` class (or object's class) of the library other than `Object`.
+    /// `javax.*` class (or object's class) of the library other than `Object`. Reading it first makes
+    /// a trait the JDK has as a class one (`take_jdk_kind`).
     pub fn jdk_class_of(&mut self, c: SymbolId) -> Option<Arc<ClassInfo>> {
         if !self.has_jdk() || self.modes.javalib_sources {
             return None;
@@ -124,6 +125,9 @@ impl Universe {
         }
         let found = self.jdk_internal_name(c).and_then(|name| self.jdk_class(&name));
         self.loaders.jdk_classes.insert(c, found.clone());
+        if let Some(info) = &found {
+            self.take_jdk_kind(c, info);
+        }
         found
     }
 

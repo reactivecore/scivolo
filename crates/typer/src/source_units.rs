@@ -100,8 +100,10 @@ impl<S: SyntheticMembers> Units<S> {
         if let Some(name) = typer.u.stand_in_left() {
             return Err(unsupported(format!("{name} missing from the library")));
         }
+        typer.record_nested_classes(&file_roots.concat());
         typer.check_split_companions();
         typer.complete_library_aliases();
+        typer.complete_scala_parents_of_java_sources();
         self.refused.extend(typer.take_refusals());
         self.timings.add(Stage::Index, start);
 

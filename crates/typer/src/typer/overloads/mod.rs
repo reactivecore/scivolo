@@ -5,7 +5,7 @@
 
 mod alternatives;
 mod applicability;
-mod applies;
+mod apply_members;
 mod by_result;
 mod by_types;
 mod compatible;
@@ -20,17 +20,15 @@ mod pretyped;
 mod reference_args;
 mod refinements;
 mod resolve;
-mod result_applies;
 mod selection;
 mod shapes;
 mod specific;
 mod told_apart;
 mod tupled_args;
 mod unmatched_select;
-mod value_specific;
-mod values;
 
 pub use applicability::ArgMatch;
+pub use errors::method_text;
 pub use shapes::{formal_at, unblocked_all, unknown_param_function};
 
 use crate::ctx::Ctx;
@@ -45,8 +43,6 @@ use tasty::{SymbolId, Type, TypeId};
 const UNDECIDED: Refusal = Refusal::gap("overload resolution with implicit conversions");
 /// Why an alternative's result is not compared with the expected type: outside the subset.
 const UNDECIDED_RESULT: Refusal = Refusal::gap("overload resolution by an undecided result type");
-/// Why a value with `apply` methods among the alternatives is not resolved.
-const VALUE_APPLY: Refusal = Refusal::gap("overloaded value with an apply method");
 /// Why a function argument with modifiers is not resolved against the alternatives.
 const MODIFIED_FUNCTION: Refusal = Refusal::gap("function argument with modifiers of an overload");
 /// The error of arguments no alternative applies to, as `f(true)` among `def f(x: Int)` and
@@ -77,8 +73,9 @@ pub struct Resolution {
     /// The term member selected of the reference, if it is a qualifier, and what is expected of
     /// the member.
     member: Option<(Name, Pt)>,
-    /// Whether more than one argument is tupled when every alternative takes one; not for the
-    /// alternatives type arguments are applied to, as `f[T](a, b)`.
+    /// Whether more than one argument is tupled when every alternative takes one, and the tuple of
+    /// an infix call untupled otherwise; not for the alternatives type arguments are applied to,
+    /// as `f[T](a, b)`, nor for copies.
     tupling: bool,
 }
 

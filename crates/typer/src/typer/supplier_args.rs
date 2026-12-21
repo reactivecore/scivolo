@@ -1,7 +1,7 @@
 //! The type arguments of an implicit's type that no instantiation fits to those of a searched type.
 
 use super::Typer;
-use tasty::{SymbolId, Type, TypeId, TypeVars, Universe};
+use tasty::{Kind, SymbolId, Type, TypeId, TypeVars, Universe};
 
 /// The classes a type argument may conform to or from without deriving: the top and bottom
 /// classes, and the universal traits of value classes.
@@ -18,7 +18,8 @@ const UNRELATABLE: &[&str] = &[
 impl Typer<'_> {
     /// Whether `t`, the result of implicit `s`, and `formal`, both seen as class `c`, have type
     /// arguments at one position that no instantiation of `t` relates: classes neither of which
-    /// derives from the other, as `Ord[List[T]]` and `Ord[Foo]`; a type without type parameters
+    /// derives from the other, as `Ord[List[T]]` and `Ord[Foo]`; an abstract type of an object and
+    /// another type (`abstract_type_differs`); a type without type parameters
     /// of `s` outside the bounds of an open type variable (`outside_var_bounds`); or, if `bounds`,
     /// at a position not covariant, a type parameter of `s` (or one applied) whose upper bound is
     /// of a class that the class of `formal`'s argument does not derive from, as `W[M[K, V]]` with
@@ -46,6 +47,9 @@ impl Typer<'_> {
             if self.outside_var_bounds((x, y), variance, s) {
                 return true;
             }
+            if variance == Some(0) && self.abstract_type_differs(x, y) {
+                return true;
+            }
             let Some(cy) = self.types().direct_class(y).filter(|&k| ordinary(self.u, k)) else {
                 return false;
             };
@@ -55,6 +59,63 @@ impl Typer<'_> {
             let bound = self.bound_class(x, s).filter(|&k| bounds && ordinary(self.u, k));
             matches!(variance, Some(0 | -1)) && bound.is_some_and(|k| !self.u.derives_from(cy, k))
         })
+    }
+
+    /// Whether one of `x` and `y` is an abstract type of an object without a lower bound, applied
+    /// or not, and the other a class type or another such type: never equal, as `O.T[K]` of
+    /// `object O { type T[K] }` and `Int`.
+    fn abstract_type_differs(&mut self, x: TypeId, y: TypeId) -> bool {
+        let is_class = |t: &mut Self, k: TypeId| {
+            let c = t.types().direct_class(k);
+            c.is_some_and(|c| !UNRELATABLE.contains(&t.u.full_name(c).as_str()))
+        };
+        match (self.object_abstract_type(x), self.object_abstract_type(y)) {
+            (Some(a), Some(b)) => a != b,
+            (Some(_), None) => is_class(self, y),
+            (None, Some(_)) => is_class(self, x),
+            (None, None) => false,
+        }
+    }
+
+    /// The abstract type of an object, not opaque and without a lower bound, that `t` refers to or
+    /// applies; also one the object inherits, as `O.Type` of `object O extends Newtype`. `None` for
+    /// a type that more than one class of the object declares, whose bounds dotty intersects.
+    fn object_abstract_type(&mut self, t: TypeId) -> Option<SymbolId> {
+        let tycon = self.u.applied(t).map_or(t, |(tycon, _)| tycon);
+        let (prefix, s) = match *self.u.ty(tycon) {
+            Type::Sym(p, s) => (p, s),
+            Type::TypeRef(p, _) => (Some(p), self.u.resolve_ref(tycon)?),
+            _ => return None,
+        };
+        let sym = self.u.symbol(s);
+        if sym.kind != Kind::Type || sym.is_opaque() {
+            return None;
+        }
+        let (name, owner) = (sym.name.clone(), sym.owner);
+        let class = match owner.filter(|&o| self.u.is_module_class(o)) {
+            Some(o) => o,
+            None => self.prefix_object_class(prefix?)?,
+        };
+        let declaring = self.u.linearization(class).into_iter().filter(|&c| {
+            let decls = self.u.symbol(c).decls.clone();
+            decls.iter().any(|&d| self.u.symbol(d).kind == Kind::Type && self.u.symbol(d).name == name)
+        });
+        if declaring.count() != 1 {
+            return None;
+        }
+        let info = self.u.info(s);
+        let info = self.u.lambda_bounds(info);
+        let (lo, _) = self.u.bounds(info)?;
+        self.u.is_nothing_bound(lo).then_some(s)
+    }
+
+    /// Determines the class of the object prefix `p` refers to, as that of `O` for `O.T`.
+    pub fn prefix_object_class(&mut self, p: TypeId) -> Option<SymbolId> {
+        let o = self.u.sym_of(p).or_else(|| self.u.resolve_ref(p))?;
+        match self.u.is_module_class(o) {
+            true => Some(o),
+            false => self.u.is_module(o).then(|| self.u.module_class(o)).flatten(),
+        }
     }
 
     /// Whether `x`, a type argument of implicit `s` without type parameters or variables, lies

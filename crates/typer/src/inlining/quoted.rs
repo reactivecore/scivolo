@@ -1,8 +1,7 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/quoted/PickledQuotes.scala
-//! The expression a macro returned, built from its quotes (dotty's `PickledQuotes.spliceTerms`
-//! and `spliceTypes` after unpickling): each quote copied with its holes filled and its spliced
-//! types replaced, also where a tree the macro built holds it.
+//! The expression a macro returned, built from its quotes (dotty's `PickledQuotes.spliceTerms`):
+//! each quote copied with its holes filled, also where a tree the macro built holds it.
 
 use super::macros::{Expanded, Quoted};
 use super::{Inlining, Unsupported};
@@ -10,17 +9,11 @@ use crate::tpd::TNodeId;
 use crate::tpd::TreeTypeMap;
 use rustc_hash::FxHashMap;
 use syntax::ast::Span;
-use tasty::{SymbolId, TypeId};
+use tasty::SymbolId;
 
-/// The expansion, the trees of the macro's arguments, the quotes by their roots, the filling
-/// expressions by their hole placeholders and the types of all quotes' spliced type symbols.
-type Context<'c> = (
-    &'c Expanded,
-    &'c [TNodeId],
-    &'c FxHashMap<TNodeId, u32>,
-    &'c FxHashMap<TNodeId, u32>,
-    &'c FxHashMap<SymbolId, TypeId>,
-);
+/// The expansion, the trees of the macro's arguments, the quotes by their roots and the filling
+/// expressions by their hole placeholders.
+type Context<'c> = (&'c Expanded, &'c [TNodeId], &'c FxHashMap<TNodeId, u32>, &'c FxHashMap<TNodeId, u32>);
 
 impl Inlining<'_> {
     /// The trees of the expressions the macro returned; `args` are the trees of its `Expr`
@@ -51,8 +44,7 @@ impl Inlining<'_> {
             })
             .copied()
             .collect();
-        let spliced = super::spliced_types::spliced_types(self.u, expanded);
-        let cx = (expanded, args, &roots, &fills, &spliced);
+        let cx = (expanded, args, &roots, &fills);
         let mut trees = Vec::new();
         for &e in &expanded.results {
             let tree = self.quoted_tree(cx, &mut built, e, 0)?;
@@ -79,10 +71,12 @@ impl Inlining<'_> {
         t: TNodeId,
         own: Option<u32>,
     ) -> Result<TNodeId, Unsupported> {
-        let mut refs = cx.4.clone();
-        refs.extend(m.refs.clone());
-        let mut inner =
-            TreeTypeMap { refs, syms: m.syms.clone(), classes: m.classes, ..TreeTypeMap::default() };
+        let mut inner = TreeTypeMap {
+            refs: m.refs.clone(),
+            syms: m.syms.clone(),
+            classes: m.classes,
+            ..TreeTypeMap::default()
+        };
         let mut failed = None;
         let copy = self.copy(&mut inner, t, &mut |i, m, node| {
             let (e, own) = match cx.2.get(&node).copied().filter(|&e| Some(e) != own) {
@@ -112,7 +106,7 @@ impl Inlining<'_> {
         id: u32,
         depth: usize,
     ) -> Result<TNodeId, Unsupported> {
-        let (expanded, args, _, _, all_spliced) = cx;
+        let (expanded, args, _, _) = cx;
         let unknown: Unsupported = (self.call_span, "a macro expression the frontend did not give it").into();
         match expanded.exprs.get(id as usize).ok_or(unknown)? {
             _ if depth > expanded.exprs.len() => Err(unknown),
@@ -130,7 +124,7 @@ impl Inlining<'_> {
                 }
                 let mut owners = FxHashMap::default();
                 self.hole_owners(*root, None, &fills, &mut owners);
-                let mut m = TreeTypeMap { refs: all_spliced.clone(), ..TreeTypeMap::default() };
+                let mut m = TreeTypeMap::default();
                 let mut failed = None;
                 let tree = self.copy(&mut m, *root, &mut |i, m, hole| {
                     let filled = *fills.get(&hole)?;
@@ -161,7 +155,7 @@ impl Inlining<'_> {
 
     /// Gives the trees in `t` without a span `span`: the type trees of `TypeTree.of`.
     fn position_unpositioned(&mut self, t: TNodeId, span: Span) {
-        for c in self.tpd.children(t) {
+        for c in self.tpd.traversed(t) {
             if !self.tpd.span(c).exists() {
                 self.tpd.get_mut(c).span = span;
             }

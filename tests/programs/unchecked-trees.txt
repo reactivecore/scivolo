@@ -114,6 +114,7 @@ quoteholes #670
 quotelambdas #670
 quotemembers #670
 quoteshapes #670
+recursivegivens #669
 reflectiveinstantiation #669
 sambridges #670
 samclasses #669
@@ -129,6 +130,7 @@ superargs2 #671
 supercalls #671
 threads #670
 topexports #669
+traitfunctions #670
 traitparams #671
 traitpatterns #669
 tuplespec #669 #671

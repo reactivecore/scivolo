@@ -21,21 +21,23 @@ impl Cmp<'_> {
     ///   by their parts.
     pub fn fourth_try(&mut self, a: TypeId, b: TypeId) -> bool {
         match *self.u.ty(a) {
-            Type::TypeRef(..) | Type::TermRef(..) | Type::Sym(..) => match self.named(a).map(|n| n.meaning) {
-                Some(Meaning::Abstract(lo, hi)) => {
-                    self.widen_abstract_ok(b)
-                        && self.recur_approx(hi, b, true)
-                        && (!self.untrusted || self.recur_approx(lo, b, true))
-                        || self.gadt_below(a, b)
-                        || self.lifted_left(a, b)
+            Type::TypeRef(..) | Type::TermRef(..) | Type::Sym(..) => {
+                match self.compared(a).map(|n| n.meaning) {
+                    Some(Meaning::Abstract(lo, hi)) => {
+                        self.widen_abstract_ok(b)
+                            && self.recur_approx(hi, b, true)
+                            && (!self.untrusted || self.recur_approx(lo, b, true))
+                            || self.gadt_below(a, b)
+                            || self.lifted_left(a, b)
+                    }
+                    Some(Meaning::Class(c)) if c == self.u.defn().nothing => self.is_value_type(b),
+                    Some(Meaning::Class(c)) if c == self.u.defn().null => self.nullable(b),
+                    Some(Meaning::Term(_)) => self.below_singleton(a, b),
+                    Some(Meaning::Unknown) if self.is_refined_term(a) => self.below_singleton(a, b),
+                    Some(Meaning::Class(c)) if self.u.is_module_class(c) => self.module_class_below(a, b, c),
+                    _ => false,
                 }
-                Some(Meaning::Class(c)) if c == self.u.defn().nothing => self.is_value_type(b),
-                Some(Meaning::Class(c)) if c == self.u.defn().null => self.nullable(b),
-                Some(Meaning::Term(_)) => self.below_singleton(a, b),
-                Some(Meaning::Unknown) if self.is_refined_term(a) => self.below_singleton(a, b),
-                Some(Meaning::Class(c)) if self.u.is_module_class(c) => self.module_class_below(a, b, c),
-                _ => false,
-            },
+            }
             Type::Applied(tycon, args) => {
                 let args = self.u.types_of(args).to_vec();
                 self.compare_applied1(a, b, tycon, &args)

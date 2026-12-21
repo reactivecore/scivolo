@@ -47,6 +47,7 @@ impl<S: SyntheticMembers> Units<S> {
         typer.check_val_parameter_overrides(0);
         self.note(&mut typer);
         typer.typed_annotations();
+        typer.check_static_members();
         if !self.typer_only {
             typer.top_level_annotations(files, &self.source_names);
             typer.js_internal_annotations(files);

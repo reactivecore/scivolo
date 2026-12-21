@@ -60,6 +60,14 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 92 | dotty | not reported | yes (#1099) |
 | 93 | Scala Native | not reported | no |
 | 94 | Scala Native | not reported | no |
+| 99 | Scala Native | not reported | no |
+| 100 | dotty | not reported | yes |
+| 101 | dotty | not reported | no |
+| 102 | dotty | not reported | no |
+| 103 | dotty | not reported | no |
+| 107 | dotty | not reported | no |
+| 113 | Scala Native | not reported | yes (#1217) |
+| 119, 120 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2892,3 +2900,240 @@ the release binaries, run from the repository root:
     - **Observed**: `java.lang.NoSuchMethodError: 'int bug$Out.t()'`.
     - **Checked**: 2026-12-19, reproduces.
     - **scivolo**: no — prints `4` on the VM and as an executable.
+99. **A class runs the overridden method of a local trait** (Scala Native 0.5.13, tools): `K.m` is
+    compiled to a call of `Q.m`, and the executable runs `P.m`.
+    - **Reproduce**: `scala-cli --power package -S 3.9.0 --native --native-version 0.5.13 -o bug
+      bug.scala`, then `./bug`.
+
+      ```scala
+      // bug.scala
+      object bug {
+        def superCall(a: Int): Int = {
+          def f(i: Int): Int = i * 10 + a
+          trait P { def m(b: Int): Int = { def g(y: Int): Int = f(y) + b; g(1) } }
+          trait Q extends P { override def m(b: Int): Int = { def g(y: Int): Int = super.m(y) + a; g(b) } }
+          class K extends Q
+          new K().m(1)
+        }
+
+        def main(args: Array[String]): Unit = println(superCall(4))
+      }
+      ```
+
+    - **Expected**: `19`, as on the JVM.
+    - **Observed**: `15`.
+    - **Checked**: 2026-12-20, reproduces.
+    - **scivolo**: no — prints `19` on the VM, as an executable and on the JVM.
+100. **An override of a local trait's method in a class in that trait does not override it**:
+     `LambdaLift` gives `Q.m` the parameter `a` but not the override, so `r.m(2)` calls `Q.m` again.
+     - **Reproduce**: `scala-cli run -S 3.9.0 bug.scala`.
+
+       ```scala
+       // bug.scala
+       object bug {
+         def mk(a: Int): Int = {
+           trait Q { def m(b: Int): Int = { val r = new Q { override def m(c: Int) = c + a + b }; r.m(2) } }
+           class K extends Q
+           new K().m(1)
+         }
+         def main(args: Array[String]): Unit = println(mk(4))
+       }
+       ```
+
+     - **Expected**: `7`.
+     - **Observed**: `java.lang.StackOverflowError`.
+     - **Checked**: 2026-12-20, reproduces.
+     - **scivolo**: yes — the VM throws the same error.
+101. **A lazy value or object of a local trait that uses a value of the enclosing method is computed at each use**:
+     `LambdaLift` gives `Q.u` the parameter `a`, not the class's accessor `K.u()`, which caches; `k.u` becomes
+     `k.u(a)`, which calls the trait's method. Threads each compute it too. `override lazy val u` in
+     a class does not override `Q.u` either.
+     - **Reproduce**: `scala-cli run -S 3.9.0 bug.scala`, also with `--native`.
+
+       ```scala
+       // bug.scala
+       object bug {
+         def mk(a: Int): Int = {
+           trait Q { lazy val u: Int = { println("computed"); a }; object O { def f = a } }
+           class K extends Q
+           val k = new K()
+           println(k.O eq k.O)
+           k.u + k.u
+         }
+         def main(args: Array[String]): Unit = println(mk(1))
+       }
+       ```
+
+     - **Expected**: `true`, `computed` once, `2`, as with `abstract class Q`.
+     - **Observed**: `false`, `computed` twice, `2`.
+     - **Checked**: 2026-12-20, reproduces.
+     - **scivolo**: no — the trait keeps `u()` as a deferred accessor and computes the value in a method of its own
+       (case 3, #1137).
+102. **A back-quoted pattern in a quote, or in an inline method of a library, matches every value**:
+     TASTy does not hold the `Backquoted` attachment, so `PatternMatcher` takes the identifier read
+     from TASTy for a variable pattern (`WildcardPattern`).
+     - **Reproduce**: `scala-cli run -S 3.9.0 Mac.scala Main.scala`.
+
+       ```scala
+       // Mac.scala
+       import scala.quoted.*
+       object Mac {
+         inline def m(x: Int): String = ${ mImpl('x) }
+         def mImpl(x: Expr[Int])(using Quotes): Expr[String] =
+           '{ val y = 3; $x match { case `y` => "y"; case _ => "other" } }
+       }
+       ```
+
+       ```scala
+       // Main.scala
+       @main def run(): Unit = println(Mac.m(3) + " " + Mac.m(4))
+       ```
+
+     - **Expected**: `y other`; a back-quoted identifier is a stable identifier pattern (the
+       language specification, 8.1.5).
+     - **Observed**: `y y`.
+     - **Reproduce**, inline method of a library: `scala-cli --power package --library -S 3.9.0
+       Lib.scala -o lib.jar`, then `scala-cli run -S 3.9.0 --jar lib.jar Use.scala`.
+
+       ```scala
+       // Lib.scala
+       object Lib {
+         val own = 7
+         inline def m(x: Int): String = x match { case `own` => "own"; case _ => "other" }
+       }
+       ```
+
+       ```scala
+       // Use.scala
+       @main def use(): Unit = println(Lib.m(7) + " " + Lib.m(4))
+       ```
+
+     - **Expected**: `own other`, as `scala-cli run -S 3.9.0 Lib.scala Use.scala` prints.
+     - **Observed**: `own own`.
+     - **Checked**: 2026-12-20, both reproduce.
+     - **scivolo**: no — prints `y other` and `own other` (case 3, `tests/jvm/inlinedidentifiers`).
+103. **A recompiled macro expands in its old version where a macro of the class path has run it**: the class
+     loader of the macros, with the old class, stays for the run of the suspended files
+     (`Driver.finish` makes a new one from the second such run on).
+     - **Reproduce**: `mkdir out`, then with `dotty.tools.dotc.Main -classpath out:LIBRARY -d out`: compile the three
+       files, change both `2` in `M.scala` to `3`, compile `M.scala U.scala`, run `U`.
+
+       ```scala
+       // M.scala
+       import scala.quoted.*
+       object M { inline def v: Int = ${ impl }; def impl(using Quotes): Expr[Int] = Expr(2); def helper: Int = 2 }
+       // H.scala
+       import scala.quoted.*
+       object H { inline def v: Int = ${ impl }; def impl(using Quotes): Expr[Int] = Expr(M.helper + 200) }
+       // U.scala
+       object U { def main(args: Array[String]): Unit = println((H.v, M.v)) }
+       ```
+
+     - **Expected**: `(203,3)`, as when `M.scala` is compiled before `U.scala`.
+     - **Observed**: `(202,2)`.
+     - **Checked**: 2026-12-20, reproduces.
+     - **scivolo**: no — the new classes take the place of the old ones in the second run (case 3, #1151).
+107. **An argument for an inline parameter of an opaque type is refused**: the inlined body sees the argument as
+     `Board` where the parameter was the `Long` of the opaque type's scope.
+     - **Reproduce**: `scala-cli run -S 3.9.0 bug.scala`.
+
+       ```scala
+       // bug.scala
+       object O {
+         opaque type Board = Long
+         object Board {
+           val light: Board = 3L
+           def make(n: Long): Board = n
+           extension (a: Board) inline def &(inline o: Board): Board = a & o
+         }
+       }
+       object Test {
+         import O.*
+         def main(args: Array[String]): Unit = println(Board.make(1L) & Board.light)
+       }
+       ```
+
+     - **Expected**: `1`, as with `o: Board` without `inline`.
+     - **Observed**: `[E007] Found: (O.Board.light : O.Board) Required: Long`.
+     - **Checked**: 2026-12-20, reproduces.
+     - **scivolo**: no — prints `1` (case 3).
+113. **A `@static` field read before its object is initialized is 0** (Scala Native 0.5.13): all static
+     initializers run before `main`, one after the other, not at the first use; one that throws
+     ends a program that does not use its object.
+     - **Reproduce**: `scala-cli run --native --native-version 0.5.13 -S 3.9.0 --server=false bug.scala`.
+
+       ```scala
+       // bug.scala
+       import scala.annotation.static
+
+       class A
+       object A:
+         @static val x: Int = Z.y + 1
+
+       class Z
+       object Z:
+         @static val y: Int = 41
+
+       @main def test(): Unit = println(A.x)
+       ```
+
+     - **Expected**: `42`, as without `--native`.
+     - **Observed**: `1`.
+     - **Checked**: 2026-12-20, reproduces.
+     - **scivolo**: yes — the VM and executables print `1` (#1217), `scivolo-jvm` prints `42`.
+119. **An inline accessor of a method whose type parameter is bounded by a type parameter of the
+     receiver's class is refused**: `MakeInlineablePassing.abstractQualType` makes one `PolyType`
+     of the inline method's types and the method's type parameters, and the typed forwarding call
+     does not conform to its own bounds.
+     - **Reproduce**: `scala-cli run -S 3.9.0 To.scala`.
+
+       ```scala
+       // To.scala
+       package p:
+         class Cell[A](val value: A):
+           private[p] def to[B >: A](b: B): List[B] = List(value, b)
+         object Cell:
+           inline def to[A](c: Cell[A], a: A): List[Any] = c.to[Any](a)
+
+       @main def run(): Unit = println(p.Cell.to(new p.Cell("c"), "d"))
+       ```
+
+     - **Expected**: `List(c, d)`, as without `inline`, and as with the same inline method inside
+       `Cell` (`inline def to2(a: A): List[Any] = to[Any](a)`), whose accessor takes no receiver.
+     - **Observed**: "Type argument B does not conform to lower bound A" at `to`, for code the
+       compiler made.
+     - **Evidence**: the inline method's body is well typed and the error is in the accessor,
+       which dotty makes; no upstream report found (2026-12-20).
+     - **Checked**: 2026-12-20, reproduces; both variants print `List(c, d)`.
+     - **scivolo**: no — prints `List(c, d)` (case 3, `tests/jvm/boundedinlineaccessors`).
+120. **A class defined in a quote keeps the spliced type's alias in its members**: the expansion
+     of a macro whose quote defines a class with a member of a spliced type `T` is refused.
+     `PickledQuotes.spliceTypes` maps the types of the quote's trees and symbols, but the member
+     of the local class keeps the alias `evidence$1$1`.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Macros.scala Main.scala`.
+
+       ```scala
+       // Macros.scala
+       import scala.quoted.*
+
+       object M:
+         inline def twice[T](inline x: T): List[T] = ${ twiceImpl[T]('x) }
+
+         def twiceImpl[T: Type](x: Expr[T])(using Quotes): Expr[List[T]] =
+           '{
+             class Holder(val v: T) { def twice: List[T] = List(v, v) }
+             new Holder($x).twice
+           }
+       ```
+
+       ```scala
+       // Main.scala
+       @main def Main(): Unit = println(M.twice(5))
+       ```
+
+     - **Expected**: `List(5, 5)`.
+     - **Observed**: "Found: (Holder.this.v : evidence$1$1) Required: Int" at `M.twice(5)`,
+       for code the macro's quote made from a well-typed body.
+     - **Evidence**: the quote is well typed for each `T`; no upstream report found (2026-12-20).
+     - **Checked**: 2026-12-20, reproduces.
+     - **scivolo**: no — prints `List(5, 5)` (case 3), as 0.3.3 does.

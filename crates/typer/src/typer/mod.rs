@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Typing untyped trees into `tpd` trees (dotty's `Typer`): the dispatch over tree classes.
 
-mod access;
+pub(crate) mod access;
 mod accessible;
 mod adapt;
 mod adapt_by_result;
@@ -239,7 +239,8 @@ mod quote_inferred;
 mod quote_pattern_checks;
 mod quote_patterns;
 mod quote_tags;
-mod quote_type_bindings;
+pub mod quote_type_bindings;
+mod quote_type_definitions;
 mod reachability;
 mod realizable_members;
 mod reassignment;
@@ -310,7 +311,7 @@ mod tracked_params;
 mod trait_params;
 mod transparent;
 mod transparent_traits;
-mod trial;
+pub mod trial;
 mod tries;
 mod try_capabilities;
 mod try_handlers;
@@ -347,6 +348,7 @@ mod unsafe_nulls;
 mod untold_results;
 mod untupled;
 mod valid_infix;
+mod var_explanations;
 mod varargs;
 mod variance_check;
 pub(crate) mod variance_ops;
@@ -354,7 +356,7 @@ mod variances;
 mod variant_pattern_args;
 mod widen_inferred;
 mod widen_union;
-mod widening;
+pub(crate) mod widening;
 mod wild_approx;
 mod wildcard_aliases;
 mod wildcard_members;
@@ -440,6 +442,9 @@ pub struct Typer<'a> {
     /// The term member each qualifier being typed is selected for, and what is expected of the
     /// member (dotty's `SelectionProto`).
     pub selected_members: FxHashMap<NodeId, (syntax::names::Name, Pt)>,
+    /// Whether a lookup only asks if an extension method of a name is visible, and so completes
+    /// no member to compare it with another.
+    pub probing_extensions: bool,
     /// The selections whose qualifier view is tried after their call fails.
     pub late_views: late_views::LateViews,
     /// The qualifiers being typed for a call of their member, innermost last.
@@ -605,6 +610,7 @@ impl<'a> Typer<'a> {
             extension_receivers: Default::default(),
             preset_refs: FxHashMap::default(),
             selected_members: FxHashMap::default(),
+            probing_extensions: false,
             late_views: Default::default(),
             selection_protos: Vec::new(),
             news: Default::default(),

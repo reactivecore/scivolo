@@ -13,7 +13,7 @@ mod tasty_string;
 pub use host::Settings;
 pub use typer::inlining::Macros;
 
-use failures::{STOP, failure};
+use failures::{STOP, failure, misses_class_of_run};
 use host::Host;
 use syntax::ast::Span;
 use syntax::diag::Level;
@@ -22,7 +22,7 @@ use tasty::defn::CONTEXT_RESULT_COUNT;
 use tasty::{Erased, SymbolId};
 use typer::RefusalKind;
 use typer::inlining::{
-    AnnotationCall, Annotations, Expanded, Lent, MacroCall, MacroError, MacroRefusal, ParkedRun,
+    AnnotationCall, Annotations, Expanded, Lent, MacroCall, MacroError, MacroRefusal, ParkedRun, SUSPENDED,
 };
 use vm::{Vm, VmError};
 
@@ -119,12 +119,12 @@ impl VmMacros<'_> {
     /// or none for the definitions the macro handed over; the tables handed back to `lent`.
     fn finish(
         &mut self,
-        lent: Lent<'_>,
+        (u, tpd, names, fresh): Lent<'_>,
         host: Box<dyn vm::QuoteHost>,
         result: Result<Vec<u32>, VmError>,
     ) -> Result<Expanded, MacroError> {
         let refused = |what: &str| MacroError::Unsupported(MacroRefusal::gap(what));
-        let mut host = self.hand_back(lent, host);
+        let mut host = self.hand_back((&mut *u, tpd, names, fresh), host);
         if let Some(parked) = self.vm.take_parked() {
             let wanted = host.typer.wanted.take().expect("the search the expansion parked in");
             let run = ParkedRun(parked.number());
@@ -162,6 +162,9 @@ impl VmMacros<'_> {
             }
             (Err(VmError::Uncaught(thrown)), None) if thrown.classes.iter().any(|c| c == STOP) => {
                 Err(MacroError::Aborted(std::mem::take(&mut host.reported)))
+            }
+            (Err(VmError::Uncaught(thrown)), None) if misses_class_of_run(&thrown, u) => {
+                Err(MacroError::Unsupported(SUSPENDED.into()))
             }
             (Err(VmError::Uncaught(thrown)), None) => {
                 Err(failure(&thrown, std::mem::take(&mut host.reported)))

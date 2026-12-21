@@ -31,7 +31,9 @@ impl Typer<'_> {
         };
         self.syms.completing.push(self.needed(sym));
         let naming = self.syms.naming.take();
+        let probing = std::mem::take(&mut self.probing_extensions);
         self.outside_gadt_cases(ctx.level, |t| t.complete_pending(sym, tree, ctx));
+        self.probing_extensions = probing;
         self.syms.naming = naming;
         self.syms.completing.pop();
     }

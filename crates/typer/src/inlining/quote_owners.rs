@@ -22,7 +22,7 @@ impl Inlining<'_> {
             T::DefDef { .. } | T::ValDef { .. } => self.tpd.sym(t).or(owner),
             _ => owner,
         };
-        for c in self.tpd.children(t) {
+        for c in self.tpd.traversed(t) {
             self.hole_owners(c, inner, holes, out);
         }
     }

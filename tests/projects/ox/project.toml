@@ -1,0 +1,5 @@
+title = "Ox"
+repository = "https://github.com/softwaremill/ox"
+tag = "v1.1.1"
+commit = "b4208e8d7f39714d0373b30f75b826d7e55aadea"
+modules = ["core", "cron", "otelContext", "otelTracing", "flowReactiveStreams", "mdcLogback", "flowJson", "kafka"]

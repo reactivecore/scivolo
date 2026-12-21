@@ -78,39 +78,23 @@ pub fn value_core(t: &mut Typer<'_>, v: TypeId) -> TypeId {
     v
 }
 
-impl Typer<'_> {
-    /// Tells whether dotty's import suggestions may take implicit `m` for a view of class `q` to
-    /// `to` (`ViewProto.isMatchedBy`, by `isApplicableType` to one argument): a method whose first
-    /// explicit parameter may take a `q`, as `implicit def c(w: W[Int], n: Int = 0): OW[Int]` or
-    /// `implicit def c(ws: W[Int]*): OW[Int]`; or a value with such an `apply` member or a
-    /// refinement of `apply`, as `implicit val f: W[Int] => OW[Int]`, an opaque type's value by the
-    /// members of its upper bound. A method without parameters is not applicable.
-    pub fn applies_as_view(&mut self, m: SymbolId, q: SymbolId, to: TypeId) -> bool {
-        let sym = self.u.symbol(m);
-        if !sym.is_implicit() || !matches!(sym.kind, Kind::Val | Kind::Def) {
-            return false;
-        }
-        self.complete(m);
-        let info = self.u.info(m);
-        if self.u.symbol(m).kind == Kind::Def {
-            let info = self.u.strip_poly(info);
-            return self.types().method_may_apply(info, q, to);
-        }
-        let mut value = value_core(self, info);
-        let upper = self.u.opaque_upper(value);
-        if refines_apply(self, upper.unwrap_or(info)) {
-            return true;
-        }
-        if let Some(upper) = upper {
-            value = value_core(self, upper);
-        }
-        let Some(c) = self.u.class_symbol(value) else { return true };
-        self.class_members(c, nme::APPLY).into_iter().any(|a| {
-            let info = self.u.member_info(value, a);
-            let info = self.u.strip_poly(info);
-            self.types().method_may_apply(info, q, to)
-        })
+/// Tells whether a value of type `value` may convert class `q` to fit `goal` or offers an extension
+/// method of its name; one of an intersection, as `Order[Int] & Hash[Int]`, if one of a side may.
+pub fn value_may_view(t: &mut Typer<'_>, value: TypeId, q: SymbolId, goal: Goal) -> bool {
+    let value = value_core(t, value);
+    if let Type::And(a, b) = *t.u.ty(value) {
+        return value_may_view(t, a, q, goal) || value_may_view(t, b, q, goal);
     }
+    let Some(c) = t.u.class_symbol(value) else { return !opaque_no_view(t, value) };
+    if let Some(name) = goal.member()
+        && t.class_members(c, name).iter().any(|&e| t.u.symbol(e).is_extension())
+    {
+        return true;
+    }
+    let identity = t.u.applied(value).is_some_and(|(_, args)| args.len() == 2 && args[0] == args[1]);
+    is_view_type(t, value)
+        && !(identity && ["scala.<:<", "scala.=:="].contains(&&*t.u.full_name(c)))
+        && apply_may_view(t, value, q, goal)
 }
 
 impl TypeOps<'_> {
@@ -128,37 +112,11 @@ impl TypeOps<'_> {
                 },
         )
     }
-
-    /// Tells whether method type `info` may be applied to one argument of class `q` with a result
-    /// conforming to `to`: its first explicit parameter, or that parameter's element type if it is
-    /// repeated, may take a `q`; further parameters are taken to have defaults.
-    pub fn method_may_apply(&mut self, info: TypeId, q: SymbolId, to: TypeId) -> bool {
-        let Some(Binding { params, result, implicit: false, .. }) = self.u.method(info) else { return false };
-        let Some(&(_, first)) = params.first() else { return false };
-        let first = self.u.by_name(first).unwrap_or(first);
-        let param = self.u.repeated_elem(first).unwrap_or(first);
-        let result = self.strip_implicit(result);
-        self.may_accept(param, q, true) && self.may_conform(result, param, to)
-    }
-}
-
-/// Tells whether the widened type `v` of a value, through its aliases, refinements and
-/// annotations, refines a member `apply`, as `AnyRef { def apply(w: W[Int]): OW[Int] }`.
-fn refines_apply(t: &mut Typer<'_>, v: TypeId) -> bool {
-    let mut v = t.u.widen(v);
-    loop {
-        v = t.u.dealias(v);
-        match *t.u.ty(v) {
-            Type::Refined(_, n, _) if t.u.name(n) == nme::APPLY => return true,
-            Type::Refined(r, ..) | Type::Rec(_, r) | Type::Annotated(r, _) => v = r,
-            _ => return false,
-        }
-    }
 }
 
 /// Tells whether a value of type `value`, as `value_core` gives it, has an `apply` member that may
 /// convert class `q` to fit `goal`, as `Conversion[String, B]` does not for an `Int`.
-pub fn apply_may_view(t: &mut Typer<'_>, value: TypeId, q: SymbolId, goal: Goal) -> bool {
+fn apply_may_view(t: &mut Typer<'_>, value: TypeId, q: SymbolId, goal: Goal) -> bool {
     let Some(c) = t.u.class_symbol(value) else { return true };
     t.class_members(c, nme::APPLY).into_iter().any(|a| {
         let info = t.u.member_info(value, a);
@@ -170,7 +128,7 @@ pub fn apply_may_view(t: &mut Typer<'_>, value: TypeId, q: SymbolId, goal: Goal)
 /// Tells whether `v` is an opaque type from TASTy whose upper bound and right-hand side are both
 /// class types deriving from neither `Conversion` nor `<:<`, so that a value of type `v` converts
 /// nothing inside or outside the opaque's scope.
-pub fn opaque_no_view(t: &mut Typer<'_>, v: TypeId) -> bool {
+fn opaque_no_view(t: &mut Typer<'_>, v: TypeId) -> bool {
     let s = match *t.u.ty(v) {
         Type::Sym(_, s) => Some(s),
         Type::TypeRef(..) => t.u.referenced(v),

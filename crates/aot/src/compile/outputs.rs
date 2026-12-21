@@ -3,6 +3,7 @@
 
 use jvmgen::NonLocal;
 use jvmgen::report::Product;
+use jvmgen::suspended::Output;
 use lower::output::{Lowered, NirFile, Pickles, nir_with_tasty};
 use lower::{Lower, Unsupported};
 use syntax::ast::Span;
@@ -10,7 +11,7 @@ use tasty::SymbolId;
 use typer::tpd::TNodeId;
 
 /// The NIR and TASTy files of a unit, and each one's entry in the report, in the same order: the
-/// NIR files, then the TASTy files.
+/// NIR files, then the TASTy files; of several runs, each run's after those of the run before.
 #[derive(Default)]
 pub struct Outputs {
     pub lowered: Lowered,
@@ -24,6 +25,23 @@ pub struct Written {
     source: usize,
     non_local: Option<NonLocal>,
     main: bool,
+}
+
+impl Output for Outputs {
+    fn is_empty(&self) -> bool {
+        self.lowered.nir.is_empty()
+    }
+
+    fn include(&mut self, later: Self) {
+        self.lowered.nir.extend(later.lowered.nir);
+        self.lowered.tasty.extend(later.lowered.tasty);
+        self.lowered.unpickled.extend(later.lowered.unpickled);
+        self.written.extend(later.written);
+    }
+
+    fn files(&self) -> Vec<(String, &[u8])> {
+        self.lowered.files()
+    }
 }
 
 impl Outputs {

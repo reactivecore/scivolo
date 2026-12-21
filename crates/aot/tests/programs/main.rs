@@ -96,6 +96,13 @@ fn macro_calls_of_a_library_jar_expand() {
     check_expanded("macros", &["--cp", &jar.to_string_lossy()]);
 }
 
+/// Three files, each calling macros of the one before, one of them in a macro implementation,
+/// print what Scala Native's executable of dotty's three runs prints (#1138).
+#[test]
+fn macros_called_in_their_run_expand_in_later_runs() {
+    check_expanded("samerunmacro", &[]);
+}
+
 #[test]
 fn circe_codec_derives_through_its_macros() {
     let deps = ["io.circe:circe-parser_native0.5_3:0.14.10", "io.circe:circe-generic_native0.5_3:0.14.10"];
@@ -336,6 +343,12 @@ fn conditionals_choose_values_in_every_mode() {
 #[test]
 fn parts_of_conditions_run_in_order_and_decide() {
     check_in_every_mode("conditions");
+}
+
+/// Lazy values of local traits that use values of the enclosing method are computed once (#1137).
+#[test]
+fn lazy_values_of_local_traits_are_computed_once() {
+    check_in_every_mode("traitlazies");
 }
 
 /// Type tests whose result release builds know, and negated conditions (#1105).

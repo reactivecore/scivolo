@@ -4,8 +4,7 @@
 //! `typedSelect` do it in Java units): type variables, member classes of the enclosing classes and
 //! their supertypes, single-type imports, the package, on-demand imports and `java.lang`.
 
-use super::super::classpath::java_class;
-use super::scala_classes::scala_class;
+use super::scala_classes::{in_jars, java_class_named, scala_class, scala_supertypes};
 use super::syntax::{Class, Type};
 use super::{JavaSources, Located};
 use crate::symbols::Universe;
@@ -42,7 +41,7 @@ pub fn resolve(
     }
     let class = match simple(u, sources, scope, parts[0], parts.len() > 1) {
         Some(class) => nested_path(u, sources, class, &parts[1..]),
-        None => package_path(u, sources, parts),
+        None => package_path(u, sources, parts, false),
     };
     class.map(Resolved::Class).ok_or_else(|| format!("Java type `{}` not found", parts.join(".")))
 }
@@ -75,7 +74,7 @@ fn simple(
     }
     for i in unit.imports.iter().filter(|i| !i.on_demand && i.path.last().is_some_and(|l| l == name)) {
         let parts: Vec<&str> = i.path.iter().map(String::as_str).collect();
-        if let Some(c) = package_path(u, sources, &parts) {
+        if let Some(c) = package_path(u, sources, &parts, qualifier) {
             return Some(c);
         }
     }
@@ -91,11 +90,11 @@ fn simple(
 }
 
 /// The class name `parts` stands for as a package's class then its member classes, the shortest
-/// package first.
-fn package_path(u: &mut Universe, sources: &JavaSources, parts: &[&str]) -> Option<String> {
+/// package first; with `qualifier` also a Scala object of a package, as `import a.O` before `O.C`.
+fn package_path(u: &mut Universe, sources: &JavaSources, parts: &[&str], qualifier: bool) -> Option<String> {
     (1..parts.len()).find_map(|i| {
         let internal = format!("{}/{}", parts[..i].join("/"), parts[i]);
-        let qualifier = i + 1 < parts.len();
+        let qualifier = qualifier || i + 1 < parts.len();
         found(u, sources, &internal, qualifier).then(|| nested_path(u, sources, internal, &parts[i + 1..]))?
     })
 }
@@ -126,8 +125,9 @@ fn member_class(
 }
 
 /// The internal names of the direct supertypes of class `internal`; those of a source class
-/// resolved in its own scope, those it cannot resolve left out.
-fn supertypes(u: &mut Universe, sources: &JavaSources, internal: &str) -> Vec<String> {
+/// resolved in its own scope, those it cannot resolve left out; none yet for a class of the run's
+/// Scala sources that is not completed (`Universe::scala_parents_of_java_sources`).
+pub fn supertypes(u: &mut Universe, sources: &JavaSources, internal: &str) -> Vec<String> {
     if let Some(at) = sources.located(internal) {
         let class: &Class = at.class();
         let scope = Scope { at: &at, vars: Vec::new(), in_header: true };
@@ -143,8 +143,10 @@ fn supertypes(u: &mut Universe, sources: &JavaSources, internal: &str) -> Vec<St
             })
             .collect();
     }
-    let info = java_class(u, internal).or_else(|| u.jdk_class(internal));
-    info.map(|i| i.superclass.iter().chain(&i.interfaces).cloned().collect()).unwrap_or_default()
+    match java_class_named(u, internal) {
+        Some(info) => info.superclass.iter().chain(&info.interfaces).cloned().collect(),
+        None => scala_supertypes(u, internal),
+    }
 }
 
 /// Determines whether class `internal` exists: a Java source's, a jar's, the JDK's, or a
@@ -153,7 +155,7 @@ pub fn exists(u: &mut Universe, sources: &JavaSources, internal: &str) -> bool {
     if sources.located(internal).is_some() {
         return true;
     }
-    if u.loaders.java_classes.as_ref().is_some_and(|c| c.in_jars(internal)) {
+    if in_jars(u, internal) {
         return true;
     }
     if u.jdk_class(internal).is_some() {

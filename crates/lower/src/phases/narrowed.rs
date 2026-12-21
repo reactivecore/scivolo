@@ -4,8 +4,10 @@
 //! `narrowLogicOwner`): those reading a value captured by an enclosing local class, and those of a
 //! local trait using a value from outside it, lifted into the outermost local trait between.
 
+use super::class_calls::captured_value;
+use super::dependencies::is_local;
 use super::lambda_lift::Function;
-use super::local_free::{enclosing_class, is_term, original_owner, top_level, within};
+use super::local_free::{enclosing_class, original_owner, top_level, within};
 use super::nested_reads::through_outer;
 use super::walk::subtrees;
 use crate::{Lower, Result, unsupported};
@@ -38,10 +40,49 @@ pub fn narrow(l: &Lower, class: SymbolId, functions: &mut [Function]) {
     for f in functions {
         let values =
             subtrees(l.tpd, f.def).into_iter().filter_map(|t| l.tpd.sym(t).and_then(|s| proxies.get(&s)));
-        let outermost = |&v: &SymbolId| traits.iter().rposition(|&t| !within(l, v, t)).unwrap_or(0);
-        let into = values.map(outermost).min().map(|i| traits[i]);
+        let into = values.filter_map(|&v| outermost(l, &traits, f.ctor, v)).min().map(|i| traits[i]);
         f.into = l.lifted.narrowed.get(&f.sym).copied().or(into);
     }
+}
+
+/// Determines the index of the outermost of `traits`, innermost first, that value `v` is defined
+/// outside of; not the innermost for a function in its constructor, if `ctor`, which dotty's
+/// `markFree` leaves past the trait.
+fn outermost(l: &Lower, traits: &[SymbolId], ctor: bool, v: SymbolId) -> Option<usize> {
+    let i = traits.iter().rposition(|&t| !within(l, v, t)).unwrap_or(0);
+    (i > 0 || !ctor).then_some(i)
+}
+
+/// Finds the parameter standing for local value `v` of the method of local trait `class` that
+/// function `i` of `functions` is in, of its constructor if in a field initializer or statement,
+/// and narrows that function and those around it into the outermost local trait between `v` and
+/// the method (dotty's `markFree` of a value with a trait as the intermediate class); none
+/// outside such a method.
+pub fn trait_param(
+    l: &Lower,
+    functions: &mut [Function],
+    i: usize,
+    class: SymbolId,
+    v: SymbolId,
+) -> Option<SymbolId> {
+    let owners = std::iter::successors(Some(functions[i].sym), |&s| l.u.symbol(s).owner);
+    let member = owners.take_while(|&s| s != class).last()?;
+    let method = if functions[i].ctor {
+        l.u.symbol(class).decls.iter().copied().find(|&d| l.u.is_constructor(d))?
+    } else {
+        member
+    };
+    let value = captured_value(l, v);
+    let param = l.lifted.trait_methods.get(&method)?.params.iter().find(|p| p.value == value)?.param;
+
+    let traits = enclosing_traits(l, class);
+    let into = outermost(l, &traits, functions[i].ctor, value).map(|i| traits[i]);
+    let mut around = Some(i).zip(into);
+    while let Some((j, into)) = around {
+        _ = narrow_logic_owner(l, &mut functions[j], into);
+        around = functions[j].parent.zip(Some(into));
+    }
+    Some(param)
 }
 
 /// Narrows function `f` of `class` reading `C.this` of class `c`: into `c` if a static object
@@ -92,12 +133,13 @@ pub fn encloses(l: &Lower, o: SymbolId, class: SymbolId) -> bool {
     std::iter::successors(Some(class), |&s| original_owner(l, s)).any(|s| s == o)
 }
 
-/// `class` and the local traits it is in before lifting, innermost first.
+/// `class` and the local traits it is in before lifting, with the traits that are members of
+/// those, innermost first.
 fn enclosing_traits(l: &Lower, class: SymbolId) -> Vec<SymbolId> {
     let mut out = vec![class];
-    while let Some(owner) = original_owner(l, out[out.len() - 1]).filter(|&o| is_term(l, o)) {
+    while let Some(owner) = original_owner(l, out[out.len() - 1]) {
         let enclosing = enclosing_class(l, owner);
-        if !l.u.is_trait(enclosing) || !l.lifted.local_classes.contains_key(&enclosing) {
+        if !l.u.is_trait(enclosing) || !is_local(l, enclosing) {
             break;
         }
         out.push(enclosing);

@@ -114,8 +114,10 @@ impl Loaded {
             crate::Attribute::SourceFile(n) => Some(n),
             crate::Attribute::Flag(_) => None,
         });
-        let positions =
-            || crate::positions::first_source(tasty.section("Positions")?.bytes).ok()?.map(crate::NameRef);
+        let positions = || {
+            let sources = crate::positions::sources(tasty.section("Positions")?.bytes).ok()?;
+            sources.first().copied().map(crate::NameRef)
+        };
         match tasty.names.get(attribute.or_else(positions)?)? {
             crate::Name::Utf8(path) => Some((*path).to_owned()),
             _ => None,
@@ -174,5 +176,13 @@ impl super::Universe {
         let tasty = Tasty::parse(&loaded.bytes).ok()?;
         let lines = crate::line_sizes(tasty.section("Positions")?.bytes).ok()?;
         Some((loaded.source_path()?, lines))
+    }
+
+    /// Determines what `file_source` does for a file whose positions all lie in one source.
+    pub fn only_source(&self, file: crate::FileId) -> Option<(String, Vec<u32>)> {
+        let tasty = Tasty::parse(&self.loaded(file).bytes).ok()?;
+        let sources = crate::positions::sources(tasty.section("Positions")?.bytes).ok()?;
+        let one = sources.iter().all(|s| *s == sources[0]);
+        one.then(|| self.file_source(file)).flatten()
     }
 }

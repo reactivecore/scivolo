@@ -1,0 +1,16 @@
+consumes scala.Nothing
+other
+option of scala.collection.immutable.List[scala.Int]
+any option of java.lang.String
+scala.Int to java.lang.String
+other
+values scala.Int
+other
+other
+other
+both [A >: scala.Nothing <: scala.Any] =>> scala.Option[A]
+wrapped [T >: scala.Nothing <: scala.Any] =>> scala.Array[T]
+lower [x >: scala.Nothing <: scala.Any] =>> scala.Some[x]
+other
+fields scala.*:[scala.Predef.String, scala.*:[scala.Int, scala.Tuple$package.EmptyTuple]]
+no product

@@ -6,8 +6,7 @@
 use super::super::super::Typer;
 use super::ImplicitClause;
 use crate::tpd::Tree as T;
-use crate::typer::errors::WHERE;
-use tasty::{ANY, NOTHING, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
+use tasty::{ANY, SymbolId, Type, TypeId, Universe, VarId};
 
 /// A type with open type variables of a method's type parameters replaced.
 pub struct NamedVars {
@@ -40,7 +39,7 @@ impl ImplicitClause {
     fn open_formal_text(&self, t: &mut Typer<'_>, formal: TypeId) -> Option<String> {
         let named = self.named_vars(t, formal)?;
         t.message_text(named.checked)?;
-        Some(t.u.show_message(named.shown)).filter(|text| !text.contains(['<', '?']))
+        Some(t.u.show_user(named.shown)).filter(|text| !text.contains(['<', '?']))
     }
 
     /// Replaces the open type variables of the method's type parameters in `formal`, zonked;
@@ -69,44 +68,15 @@ impl ImplicitClause {
         (targs.len() == tparams.len()).then(|| targs.into_iter().zip(tparams).collect())
     }
 
-    /// dotty's `where:` clause on the open variables `vars`, each named by the type parameter it
-    /// instantiates and explained by its constraint, as `P is a type variable with constraint <:
-    /// Product` (dotty's `Seen.explanations`); `None` for a variable of no type parameter, two of
-    /// one name, equal bounds or bounds not shown as dotty shows them.
+    /// dotty's `where:` clause on the open variables `vars` (`Typer::where_clause`), each named by
+    /// the type parameter of the call it instantiates; `None` for a variable of no type parameter.
     fn where_clause(&self, t: &mut Typer<'_>, vars: &[VarId]) -> Option<String> {
         let targs = self.type_args(t)?;
-        let mut parts: Vec<(String, String)> = Vec::new();
+        let mut named = Vec::new();
         for &v in vars {
             let &(_, p) = targs.iter().find(|&&(a, _)| t.u.var(a) == Some(v))?;
-            let name = t.u.symbol(p).name.clone();
-            if parts.iter().any(|(n, _)| *n == name) {
-                return None;
-            }
-            let (lo, hi) = t.constraint.bounds(v);
-            let constraint = match (bound_text(t, lo, NOTHING, ">:")?, bound_text(t, hi, ANY, "<:")?) {
-                _ if lo == hi => return None,
-                (lo, hi) if lo.is_empty() && hi.is_empty() => String::new(),
-                (lo, hi) if lo.is_empty() || hi.is_empty() => format!(" with constraint {lo}{hi}"),
-                (lo, hi) => format!(" with constraint {lo} and {hi}"),
-            };
-            parts.push((name, format!("is a type variable{constraint}")));
+            named.push((v, p));
         }
-        parts.sort();
-        let width = parts.iter().map(|(n, _)| n.chars().count()).max()?;
-        let lines: Vec<String> = parts.iter().map(|(n, e)| format!("{n:<width$} {e}")).collect();
-        let indent = " ".repeat(WHERE.len());
-        Some(format!("{WHERE}{}\n", lines.join(&format!("\n{indent}"))))
+        t.where_clause(&named)
     }
-}
-
-/// Bound `bound` of a type variable as dotty's `boundStr` shows it after `cmp`, empty for
-/// `default`; `None` for a bound with open variables or not shown as dotty shows it.
-fn bound_text(t: &mut Typer<'_>, bound: TypeId, default: TypeId, cmp: &str) -> Option<String> {
-    if bound == default {
-        return Some(String::new());
-    }
-    if !t.open_vars(bound).is_empty() {
-        return None;
-    }
-    Some(format!("{cmp} {}", t.message_text(bound)?))
 }

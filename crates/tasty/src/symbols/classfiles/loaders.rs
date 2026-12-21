@@ -1,4 +1,4 @@
-use super::{JavaClasses, Nullness, Retention, SignaturePolymorphic};
+use super::{JavaClasses, NestedClass, Nullness, Retention, SignaturePolymorphic};
 use crate::NameId;
 use crate::shared_map::{SharedMap, SharedSet};
 use crate::symbols::{SymbolId, Universe};
@@ -23,6 +23,12 @@ pub struct Loaders {
     pub class_file_misses: SharedSet<(SymbolId, NameId)>,
     /// The Java classes of the jars' class files, by internal name, if they are used.
     pub java_classes: Option<JavaClasses>,
+    /// The classes and objects the run's Scala sources write in each top-level class, recorded
+    /// for the names in Java sources.
+    pub nested_classes: SharedMap<SymbolId, Arc<[NestedClass]>>,
+    /// The classes the run's Scala sources write as the parents of each class being completed,
+    /// recorded for the names in Java sources.
+    pub written_parents: SharedMap<SymbolId, Vec<SymbolId>>,
     /// The classes, objects and objects' classes entered from class files.
     pub classfile_classes: SharedSet<SymbolId>,
     /// The descriptor of each member entered from them.

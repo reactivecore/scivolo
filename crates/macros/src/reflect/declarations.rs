@@ -10,7 +10,7 @@ use super::package_values::Seen;
 use super::static_ref::Required;
 use crate::host::Host;
 use names::{name_kinds, nme};
-use tasty::tags::{ARTIFACT, INLINE, LOCAL, PRIVATE, PROTECTED, SYNTHETIC};
+use tasty::tags::{ARTIFACT, INLINE, LOCAL, OPAQUE, PRIVATE, PROTECTED, SYNTHETIC};
 use tasty::{ClassOrigin, Flags, Kind, NameKind, Symbol, SymbolId, Universe};
 
 impl Host {
@@ -29,7 +29,9 @@ impl Host {
         let class = match self.u.is_class(s) {
             true => Some(s),
             false => {
-                let info = self.u.info(s);
+                let opaque = self.u.symbol(s).flags.has(OPAQUE).then(|| self.u.opaque_rhs(s)).flatten();
+                let info = opaque.unwrap_or_else(|| self.u.info(s));
+                let info = self.u.lambda(info).map_or(info, |l| l.result);
                 self.u.class_symbol(info)
             }
         };
@@ -111,6 +113,16 @@ impl Host {
             };
             constructors.into_iter().map(|k| apply(u, k)).collect()
         })
+    }
+
+    /// Determines whether `s` is a constructor proxy object, its class or an `apply` of it.
+    pub fn is_constructor_proxy(&mut self, s: SymbolId) -> bool {
+        let class = match self.u.symbol(s).kind {
+            Kind::Class => Some(s),
+            Kind::Val => self.u.module_class(s),
+            _ => self.u.symbol(s).owner,
+        };
+        class.is_some_and(|c| self.proxied_class(c).is_some())
     }
 
     /// Finds the class whose constructor proxy object has class `c`.

@@ -1,0 +1,7 @@
+value row 2
+value row string k
+function 2
+function value 3
+clause 1 a
+q
+g clause q s

@@ -21,11 +21,12 @@ impl Typer<'_> {
     /// supplies for it with precedence `prec` before any other binding (dotty's `findRef` and
     /// `checkNotShadowed`): without a class taking proxies, or where a definition in the package
     /// that `l` imports into beats the import, as `object K` beside `import p.*` at the top level,
-    /// `Ok(None)`; `Ok(Some)` is the term outside `l` the unapplied name refers to; else `Err`
-    /// names what the name refers to:
+    /// or an import by name in its scope does, as `import q.K` beside `import p.*`, `Ok(None)`;
+    /// `Ok(Some)` is the term outside `l` the unapplied name refers to; else `Err` names what the
+    /// name refers to:
     /// - a definition of `name` outside `l` in this unit makes it ambiguous (E049), as
     ///   `object K` in `object Outer` beside `import p.K` in `object Outer.Inner`; so does an
-    ///   outer import of `name` by name beside a wildcard `import p.*`;
+    ///   import of `name` by name in an outer scope beside a wildcard `import p.*`;
     /// - see `proxy_or_shadowed` for the others.
     pub fn imported_proxy(
         &mut self,
@@ -39,13 +40,16 @@ impl Typer<'_> {
             return Ok(None);
         }
         let outer = self.levels.outer(l);
-        let named_outside =
-            prec == Prec::WildImport && outer.is_some_and(|o| self.outer_named_import(o, name));
+        let scope = self.levels.def_scope(l);
+        let named = outer.filter(|_| prec == Prec::WildImport);
+        let named = named.and_then(|o| self.named_import_level(o, name));
         let defined = self.defined_outward(outer, name, ctx);
-        if defined.is_some() && defined == self.levels.def_scope(l) {
+        let beaten =
+            defined.is_some() && defined == scope || named.is_some_and(|i| self.levels.def_scope(i) == scope);
+        if beaten {
             return Ok(None);
         }
-        if named_outside || defined.is_some() {
+        if named.is_some() || defined.is_some() {
             return Err(AMBIGUOUS_REFERENCE);
         }
         let found = outer.map(|o| self.find_ref(name.text, false, Ctx { level: o, ..ctx }));

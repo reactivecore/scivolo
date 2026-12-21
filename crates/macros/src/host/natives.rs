@@ -3,8 +3,8 @@
 use super::{Expr, Host, Unpickled};
 use crate::reflect::{COMPLETING, Fallible};
 use typer::Refusal;
-use typer::inlining::MacroRefusal;
-use typer::unpickle::{Quote, QuotedType, quote, quoted_type};
+use typer::inlining::{MacroRefusal, SplicedQuote};
+use typer::unpickle::{QuotedType, quote, quoted_type};
 
 /// The refusals of the natives become `Unsupported` exceptions with their text, which hand them
 /// to `refuse`.
@@ -98,10 +98,14 @@ impl Host {
     fn unpickled_expr(&mut self, pickled: &str, types: &[u32]) -> Fallible<u32> {
         let (bytes, types) = self.decoded(pickled, types)?;
         let lent = (&mut self.u, &mut self.tpd, &mut self.names);
-        let Quote { root, spliced, holes } = match quote(lent, bytes, self.owner, &types)? {
+        let unpickled = match quote(lent, bytes, self.owner, &types)? {
             typer::unpickle::Unpickled::Quote(q) => q,
             typer::unpickle::Unpickled::Pattern(p) => return Ok(self.add_pattern(p)),
         };
+        let file = unpickled.file;
+        let SplicedQuote { root, holes, copies } = self.reflect().splice_types(unpickled)?;
+        self.note_copies(copies);
+        self.made.quote_files.insert(root, file);
         let holes = holes
             .into_iter()
             .map(|h| {
@@ -109,7 +113,7 @@ impl Host {
                 super::Hole { placeholder: h.node, index: h.index, args, filled: None }
             })
             .collect();
-        self.exprs.push(Expr::Quote(Unpickled { root, spliced, holes, seen: false }));
+        self.exprs.push(Expr::Quote(Unpickled { root, holes, seen: false }));
         Ok(self.exprs.len() as u32 - 1)
     }
 }

@@ -4,7 +4,6 @@
 
 mod answers;
 mod changed_owners;
-mod class_term_refs;
 mod classes;
 mod completing;
 mod compound_members;
@@ -28,6 +27,7 @@ mod member_denots;
 mod members;
 mod method_infos;
 mod ops;
+mod overload_ranking;
 mod overloads;
 mod package_listing;
 mod package_loader;
@@ -37,12 +37,14 @@ mod package_types;
 mod package_values;
 mod param_refs;
 mod positions;
+mod quote_positions;
 mod reports;
 mod signatures;
 mod static_ref;
 mod stubs;
 mod symbol_flags;
 mod symbols;
+mod term_type_refs;
 mod terms;
 mod tree_kinds;
 mod tree_parts;
@@ -51,13 +53,15 @@ mod type_kinds;
 mod type_match;
 mod type_members;
 mod type_reprs;
+mod type_term_refs;
 mod types;
 
-pub use class_term_refs::CLASS_TERM_REF;
 pub use completing::COMPLETING;
 pub use implicits::FromTyper;
 pub use package_types::{PACKAGE_TYPE_REF, PackageType};
 pub use symbols::Made;
+pub use term_type_refs::TERM_TYPE_REF;
+pub use type_term_refs::TYPE_TERM_REF;
 
 use crate::host::Host;
 use typer::Refusal;

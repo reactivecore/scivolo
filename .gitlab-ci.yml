@@ -574,6 +574,58 @@ sbt-plugin:linux:
     - java -version && sbt --script-version
     - just sbt-plugin-test
 
+# The open-source projects of tests/projects built and tested with the sbt plugin (docs/tested.md), one
+# job each, against their recorded results: on release tags, in a merge request with the label
+# `release-check`, and on demand in pipelines run by hand.
+projects:linux:
+  stage: test
+  interruptible: true
+  timeout: 4h
+  image: ${SUITE_IMAGE}
+  needs:
+    - job: build-image
+      artifacts: true
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $SCIVOLO_RELEASE_CHECK != "false"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [tests/projects/**/*, scripts/project*.py]
+      when: manual
+      allow_failure: true
+    - if: $CI_PIPELINE_SOURCE =~ /^(web|api)$/
+      when: manual
+      allow_failure: true
+  parallel:
+    matrix:
+      - PROJECT: [cats, doobie, kreuzberg, native-io, ox, pekko, play-json, sttp, tapir, usql]
+  services:
+    - name: postgres:15
+      alias: postgres
+  variables:
+    POSTGRES_PASSWORD: postgres
+    POSTGRES_HOST: postgres
+    XDG_CACHE_HOME: ${CI_PROJECT_DIR}/.cache
+    JAVA_HOME: /usr/lib/jvm/java-25-openjdk-amd64
+    SBT_OPTS: -Dsbt.boot.directory=${CI_PROJECT_DIR}/.cache/sbt-boot -Dsbt.ivy.home=${CI_PROJECT_DIR}/.cache/ivy2
+  cache:
+    - key: scivolo-cargo-linux
+      paths: *cargo_cache_paths
+      policy: pull
+    - key: *libs_key_linux
+      paths: *libs_cache_paths
+      policy: pull
+    - key: scivolo-projects-$PROJECT
+      paths: [.cache/coursier, .cache/sbt-boot, .cache/ivy2/cache]
+  before_script:
+    - export PATH="$JAVA_HOME/bin:$PATH"
+  script:
+    - java -version && sbt --script-version && node --version
+    - just projects "$PROJECT"
+  artifacts:
+    when: always
+    paths: [tmp/projects/report.md, tmp/projects/*.log]
+    expire_in: 4 weeks
+
 # Native shell runner: `image:` is ignored, the runner provides rustup and `just`. scala-cli and
 # cargo-nextest come from scripts/fetch-scala-cli.sh and scripts/fetch-nextest.sh.
 test:macos:

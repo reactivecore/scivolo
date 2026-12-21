@@ -34,6 +34,9 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
         package_objects::transform(l, td);
         first_transform::transform(l, td, &inits);
     }
+    for &td in &classes {
+        local_singleton_tests::transform(l, td)?;
+    }
     retain_in_tree(l.tpd, root, &mut classes);
     java_enums::transform(l, &classes)?;
     if expand_sams::transform(l, root)? {
@@ -72,6 +75,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     classes.retain(|td| !placeholders.contains(td));
     extension_methods::forwarder_spans(l, &moved);
     for &td in &classes {
+        local_singleton_tests::transform(l, td)?;
         captured_vars::transform(l, td)?;
         getters::record_rhs(l, td);
     }

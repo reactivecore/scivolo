@@ -13,7 +13,10 @@ impl Host {
     }
 
     pub fn pos(&self, t: TNodeId) -> Answer {
-        self.located(self.tpd.span(t))
+        match self.tpd.span(t) {
+            span if span.without_inlined_call().is_in_other_source() => self.quote_pos(t),
+            span => self.located(span),
+        }
     }
 
     /// `TypeTree.of[T]` of `Type` number `n`: a type tree of its type, at the span of its type
@@ -40,10 +43,13 @@ impl Host {
     /// The lines and columns of offsets `start` and `end` of source file `file`, and the code
     /// between them.
     pub fn position(&self, file: i32, start: i32, end: i32) -> Answer {
-        let f = self.source(file)?;
         if start < 0 || end < start {
             return unsupported("a position with offsets out of order");
         }
+        if file as usize >= self.sources.len() {
+            return self.quote_position(file, start as u32, end as u32);
+        }
+        let f = self.source(file)?;
         let byte = |units: i32| f.advance_utf16(0, units as usize);
         let at = |units: i32| {
             let line = f.offset_to_line(byte(units));

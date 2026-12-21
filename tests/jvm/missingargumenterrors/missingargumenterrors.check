@@ -1,0 +1,6 @@
+missing argument for parameter tail of method apply in object Vec: (head: Int, tail: Vector[Int]): Vec[Int]
+Found:    Vector[Int]
+Required: Int
+missing argument for parameter b of method plain in object Missingargumenterrors: (a: Int, b: String, c: Boolean): Int
+missing argument for parameter c of method curried in object Missingargumenterrors: (b: String, c: Int): Int
+0

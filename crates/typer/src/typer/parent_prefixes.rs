@@ -1,11 +1,12 @@
-//! The objects whose members the parents of classpath classes select.
+//! The objects whose members the parents of classpath and Java classes select.
 
 use tasty::{SymbolId, Type, Universe};
 
-/// Determines the classes of the objects that the parents of class `c`, read from TASTy, select
-/// from: `Fac`'s module class for a parent `Fac.Delegate`; none for a class of the unit.
+/// Determines the classes of the objects that the parents of class `c`, read from TASTy or a Java
+/// source, select from: `Fac`'s module class for a parent `Fac.Delegate`; none for a class of the
+/// unit's Scala sources.
 pub fn parent_prefix_classes(u: &mut Universe, c: SymbolId) -> Vec<SymbolId> {
-    if u.symbol(c).tree.is_none() {
+    if u.symbol(c).tree.is_none() && !u.is_from_classfile(c) {
         return Vec::new();
     }
     let mut paths = Vec::new();

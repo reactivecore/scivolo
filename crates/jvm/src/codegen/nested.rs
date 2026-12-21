@@ -102,19 +102,19 @@ impl Gen<'_, '_> {
     /// The class or package lexically enclosing class `c` before local classes were lifted; for a
     /// class in a super call argument, the class of that constructor.
     fn enclosing_class_of(&self, c: SymbolId) -> SymbolId {
-        let mut s = self.l.original_owner(c).expect("a class's owner");
+        let mut s = self.l.written_owner(c).expect("a class's owner");
         while !matches!(self.l.u.symbol(s).kind, Kind::Class | Kind::Package) {
             if let Some(ctor) = self.l.super_arg_constructor(s) {
                 return self.l.u.symbol(ctor).owner.expect("a constructor's class");
             }
-            s = self.l.original_owner(s).expect("a term's owner");
+            s = self.l.written_owner(s).expect("a term's owner");
         }
         s
     }
 
     /// Whether class `c` is anonymous or defined in a term (dotty's `isAnonymousOrLocalClass`).
     fn is_local_class(&self, c: SymbolId) -> bool {
-        let owner = self.l.original_owner(c);
+        let owner = self.l.written_owner(c);
         self.l.u.symbol(c).name.contains(nme::ANON_CLASS)
             || owner.is_some_and(|o| self.l.u.symbol(o).kind.is_term())
     }
@@ -124,7 +124,7 @@ impl Gen<'_, '_> {
     /// it, if any; none for an `apply` whose body moved to a specialized one or a field made a
     /// local of the constructor, seen at its owner before.
     fn enclosing_method(&self, c: SymbolId) -> Option<SymbolId> {
-        let initial_owner = |s| self.l.owner_before_constructors(s).or_else(|| self.l.original_owner(s));
+        let initial_owner = |s| self.l.owner_before_constructors(s).or_else(|| self.l.written_owner(s));
         let mut s = initial_owner(c)?;
         loop {
             if let Some(accessor) = self.l.local_lazy_accessor(s) {

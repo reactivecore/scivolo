@@ -10,9 +10,17 @@ use syntax::ast::flags as f;
 use tasty::{Kind, SymbolId};
 
 impl Typer<'_> {
+    /// Checks the unit's `@static` members once the annotations of all its files are typed, as the
+    /// fields before one may be in a file after the first that uses it.
+    pub fn check_static_members(&mut self) {
+        for (sym, annot) in std::mem::take(&mut self.syms.static_members) {
+            self.check_static(sym, annot);
+        }
+    }
+
     /// Refuses `@static` member `sym`, annotated by `annot`, where `CheckStatic` rejects it; E132
     /// where it overrides or implements a member of a base class.
-    pub fn check_static(&mut self, sym: SymbolId, annot: NodeId) {
+    fn check_static(&mut self, sym: SymbolId, annot: NodeId) {
         let span = self.ast.span(annot);
         let owner = self.u.symbol(sym).owner.expect("a member");
         let companion = if self.u.is_module_class(owner) { self.u.companion_class(owner) } else { None };

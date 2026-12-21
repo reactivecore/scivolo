@@ -78,8 +78,8 @@ impl Inlining<'_> {
                     None => self.missing_summoned(tpe, at, span)?,
                 }
             }
-            ("constValueTuple", _, Some(t)) => self.tuple_intrinsic(t, false, span)?,
-            ("summonAll", _, Some(t)) => self.tuple_intrinsic(t, true, span)?,
+            ("constValueTuple", _, Some(t)) => self.tuple_intrinsic(t, None, span)?,
+            ("summonAll", _, Some(t)) => self.tuple_intrinsic(t, Some(owner), span)?,
             _ => return Ok(None),
         }))
     }

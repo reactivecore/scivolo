@@ -21,14 +21,26 @@ pub struct Candidate {
 }
 
 /// The implicit members of class `c` and its base classes, the private ones of `c` if
-/// `own_private`, those `c` has another member in place of left out.
+/// `own_private`, those `c` has another member in place of left out. Recorded in
+/// `ImplicitMemos::members` once none of these classes is completing.
 pub fn implicit_members(t: &mut Typer<'_>, c: SymbolId, own_private: bool) -> Vec<SymbolId> {
+    if let Some(members) = t.implicit_memos.members.get(&(c, own_private)) {
+        return members.clone();
+    }
     t.complete(c);
     let lin = t.u.linearization(c);
     let mut members = implicit_decls(t, c, &lin, own_private);
     members.retain(|&d| !t.is_hidden_member(c, &lin, d));
     in_member_name_order(t, c, &mut members);
+    if !lin.iter().any(|&b| is_completing(t, b)) {
+        t.implicit_memos.members.insert((c, own_private), members.clone());
+    }
     members
+}
+
+/// Whether the completion of `s` has begun and not ended.
+fn is_completing(t: &Typer<'_>, s: SymbolId) -> bool {
+    matches!(t.syms.completions.get(&s), Some(Completion::Completing(_)))
 }
 
 /// The implicit members of `this` in class `c`: `implicit_members` with the private ones of
@@ -102,7 +114,7 @@ pub fn imported_implicits(t: &mut Typer<'_>, i: usize) -> Result<Vec<(Candidate,
     for &class in &classes {
         for (name, _) in names.iter().filter(|(n, _)| !n.is_empty() && n != nme::WILDCARD) {
             for m in t.class_members(class, name) {
-                if matches!(t.syms.completions.get(&m), Some(Completion::Completing(_))) {
+                if is_completing(t, m) {
                     return Err(Refusal::gap("implicit search through a definition being completed"));
                 }
             }
@@ -110,8 +122,7 @@ pub fn imported_implicits(t: &mut Typer<'_>, i: usize) -> Result<Vec<(Candidate,
     }
     let wildcard = names.iter().any(|(n, _)| n == nme::WILDCARD);
     let givens = names.iter().any(|(n, _)| n.is_empty());
-    let completing = |t: &Typer<'_>, c| matches!(t.syms.completions.get(c), Some(Completion::Completing(_)));
-    let settled = !classes.iter().any(|c| completing(t, c));
+    let settled = !classes.iter().any(|&c| is_completing(t, c));
     let mut out = Vec::new();
     let members: Vec<_> = classes.into_iter().flat_map(|c| implicit_members(t, c, true)).collect();
     for sym in members {

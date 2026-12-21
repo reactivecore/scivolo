@@ -174,7 +174,7 @@ impl Inlining<'_> {
             {
                 self.u.set_owner(s, new);
             }
-            stack.extend(self.tpd.children(n));
+            stack.extend(self.tpd.traversed(n));
         }
         t
     }

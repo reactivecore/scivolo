@@ -1,0 +1,9 @@
+module	state	passed	failed	ignored	failing tests
+core	ok	960	0	7	
+cron	ok	3	0	0	
+otelContext	ok	0	0	0	
+otelTracing	ok	30	0	0	
+flowReactiveStreams	ok	0	0	0	
+mdcLogback	ok	1	0	0	
+flowJson	ok	27	0	0	
+kafka	ok	8	0	0	

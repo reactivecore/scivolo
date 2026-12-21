@@ -2,8 +2,8 @@
 //! context of each inline call and searches implicit arguments for them.
 
 use super::deferred_errors::NotedText;
-use super::implicits::{UNLISTED, summoned_expansion_failure_text, summoned_not_found_text};
-use super::{Refusal, SearchSite, Typer, errors};
+use super::implicits::{OTHER_ELEMENTS, UNLISTED, summoned_expansion_failure_text, summoned_not_found_text};
+use super::{Refusal, RefusalKind, SearchSite, Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
     AnnotationCall, Annotations, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector,
@@ -139,7 +139,7 @@ impl Host for Typer<'_> {
             catch_unwind(AssertUnwindSafe(|| match self.implicit_arg_ignoring((pt, ignored), at, ctx) {
                 Ok(t) if !force => self.define_tree_since(t, first_var).map(|()| Some(t)),
                 Ok(t) => self.define_tree(t, true).map(|()| Some(t)),
-                Err(r) if r.is_misfit() => Ok(None),
+                Err(r) if r.is_misfit() && r != OTHER_ELEMENTS => Ok(None),
                 Err(r) => Err(r),
             }));
         self.swap_lent((u, tpd, names, fresh));
@@ -206,7 +206,7 @@ impl Host for Typer<'_> {
             }
             let found = self.tpd.tpe(arg);
             let widened = self.u.widen(found);
-            let text = self.mismatch_text(found, widened, required, false);
+            let text = self.mismatch_text(found, widened, required, false, &[]);
             let (found, required) =
                 text.unwrap_or_else(|| (self.u.show_user(found), self.u.show_user(required)));
             Err(errors::type_mismatch(&found, &required))
@@ -318,19 +318,19 @@ impl Host for Typer<'_> {
 
     fn expand_macro(&mut self, lent: Lent<'_>, call: &MacroCall) -> Result<Expanded, MacroError> {
         let module = lent.0.module_class(call.receiver);
-        let defined_here =
-            [Some(call.receiver), module].into_iter().flatten().any(|s| self.syms.def_trees.contains_key(&s));
+        let defined_here = [Some(call.receiver), module].into_iter().flatten().any(|s| self.is_of_run(s));
+        let calling = if call.expansion.exists() { call.expansion } else { call.span };
         if defined_here && !lent.0.compiles_scala_library() {
-            let at = if call.expansion.exists() { call.expansion } else { call.span };
-            self.unsupported_at(at, crate::inlining::SUSPENDED);
-            return Err(MacroError::Unsupported(crate::inlining::SUSPENDED.into()));
+            return Err(self.suspended_at(calling));
         }
         let at = match call.span.is_in_other_source() && call.expansion.exists() {
             true => call.expansion,
             false => call.span,
         };
         let after_typer = !call.while_typing;
-        self.with_macros(lent, (at, after_typer), |m, lent, annotations| m.expand(lent, call, annotations))
+        let expanded = self
+            .with_macros(lent, (at, after_typer), |m, lent, annotations| m.expand(lent, call, annotations));
+        self.suspending(expanded, calling)
     }
 
     fn annotations(&self, s: SymbolId) -> Vec<TNodeId> {
@@ -345,9 +345,14 @@ impl Host for Typer<'_> {
     }
 
     fn expand_annotation(&mut self, lent: Lent<'_>, call: &AnnotationCall) -> Result<Expanded, MacroError> {
-        self.with_macros(lent, (call.span, false), |m, lent, annotations| {
+        let class = lent.0.class_symbol(lent.1.tpe(call.annotation));
+        if class.is_some_and(|c| self.is_of_run(c)) {
+            return Err(self.suspended_at(call.span));
+        }
+        let expanded = self.with_macros(lent, (call.span, false), |m, lent, annotations| {
             m.expand_annotation(lent, call, annotations)
-        })
+        });
+        self.suspending(expanded, call.span)
     }
 
     fn failed_inlines(&mut self) -> Option<&mut crate::typer::FailedInlines> {
@@ -364,8 +369,31 @@ impl Host for Typer<'_> {
 }
 
 impl Typer<'_> {
+    /// Determines whether the run's sources define `s`.
+    fn is_of_run(&self, s: SymbolId) -> bool {
+        self.syms.def_trees.contains_key(&s)
+    }
+
+    /// Records that the macro call at `at` suspends its file, and returns that refusal.
+    fn suspended_at(&mut self, at: Span) -> MacroError {
+        self.unsupported_at(at, crate::inlining::SUSPENDED);
+        MacroError::Unsupported(crate::inlining::SUSPENDED.into())
+    }
+
+    /// Records that the macro call at `at` suspends its file if `expanded` is that refusal.
+    fn suspending(
+        &mut self,
+        expanded: Result<Expanded, MacroError>,
+        at: Span,
+    ) -> Result<Expanded, MacroError> {
+        match expanded {
+            Err(MacroError::Unsupported(r)) if r.kind == RefusalKind::Suspended => Err(self.suspended_at(at)),
+            expanded => expanded,
+        }
+    }
+
     /// What `run` answers with the unit's annotations typed, as `PostTyper` keeps them if
-    /// `after_typer`; a refusal at `span` recorded.
+    /// `after_typer`; a refusal at `span` recorded, but one that suspends the file.
     fn with_macros(
         &mut self,
         (u, tpd, names, fresh): Lent<'_>,
@@ -392,7 +420,9 @@ impl Typer<'_> {
                 self.syms.annotations.entry(cls).or_default().extend(annots);
             }
         }
-        if let Err(MacroError::Unsupported(refusal)) = &expanded {
+        if let Err(MacroError::Unsupported(refusal)) = &expanded
+            && refusal.kind != RefusalKind::Suspended
+        {
             self.record_refusal(span, |_| refusal.at(span));
         }
         expanded

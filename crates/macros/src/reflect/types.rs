@@ -6,7 +6,7 @@ use super::constants::encoded;
 use super::{Fallible, Refusal, unsupported};
 use crate::host::Host;
 use tasty::tags::{CLASSconst, GIVEN, IMPLICIT, MUTABLE};
-use tasty::{Kind, NoVars, SymbolId, Type, TypeId};
+use tasty::{Kind, NO_TYPE, NoVars, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree as T, constant_of};
 use vm::Reflected;
 
@@ -38,12 +38,61 @@ impl Host {
         Ok(self.u.class_symbol(t).filter(|&c| self.u.is_class(c)))
     }
 
-    /// `TypeRepr.baseType`, refused as `completed_in` refuses.
+    /// `TypeRepr.baseType`, `NO_TYPE` for a symbol that is no class or a class `t` does not derive
+    /// from, that of the result for a type lambda; refused as `completed_in` refuses and where
+    /// `may_derive` does not decide it.
     pub fn base_type(&mut self, t: TypeId, base: SymbolId) -> Fallible<TypeId> {
         self.completed_in(t)?;
-        self.u
-            .base_type(t, base)
-            .ok_or(Refusal::gap("TypeRepr.baseType of a class the type does not derive from"))
+        if self.u.is_class(base) {
+            if let Some(found) = self.u.base_type(t, base) {
+                return Ok(found);
+            }
+            if let Some(upper) = self.lambda_or_upper(t) {
+                return self.base_type(upper, base);
+            }
+            if self.may_derive(t, base) {
+                return unsupported("TypeRepr.baseType of a type that may derive from the class");
+            }
+        }
+        Ok(self.u.intern_type(NO_TYPE))
+    }
+
+    /// Finds the result of type lambda `t` or the upper bound of abstract type `t`, `None` for
+    /// another type.
+    fn lambda_or_upper(&mut self, t: TypeId) -> Option<TypeId> {
+        let dealiased = self.u.dealias(t);
+        match *self.u.ty(dealiased) {
+            Type::Lambda { result, .. } => Some(result),
+            Type::Sym(..) | Type::TypeRef(..) | Type::Applied(..) => {
+                let class = self.u.class_symbol(dealiased).filter(|&c| self.u.is_class(c));
+                let abstract_type = class.is_none()
+                    && self.u.sym_ref(dealiased).is_none_or(|(_, s)| self.u.is_type_symbol(s));
+                let upper = abstract_type.then(|| self.u.upper_step(dealiased)).flatten();
+                upper.filter(|&u| u != dealiased)
+            }
+            _ => None,
+        }
+    }
+
+    /// Determines whether `t` derives from class `base` or may: a class type if its class does, an
+    /// intersection if a part may, a union if both may, an abstract type if its upper bound may, a
+    /// type lambda if its result may; yes for another type that stands for no class.
+    fn may_derive(&mut self, t: TypeId, base: SymbolId) -> bool {
+        let widened = self.u.widen(t);
+        let dealiased = self.u.dealias(widened);
+        match *self.u.ty(dealiased) {
+            NO_TYPE => false,
+            Type::And(a, b) => self.may_derive(a, base) || self.may_derive(b, base),
+            Type::Or(a, b, _) => self.may_derive(a, base) && self.may_derive(b, base),
+            Type::Refined(p, ..) | Type::Annotated(p, _) | Type::Rec(_, p) => self.may_derive(p, base),
+            _ => match self.lambda_or_upper(dealiased) {
+                Some(upper) => self.may_derive(upper, base),
+                None => {
+                    let class = self.u.class_symbol(widened).filter(|&c| self.u.is_class(c));
+                    class.is_none_or(|c| self.u.derives_from(c, base))
+                }
+            },
+        }
     }
 
     pub fn select_type(&mut self, t: TypeId, s: SymbolId) -> TypeId {
@@ -61,15 +110,15 @@ impl Host {
         self.dealias_keeping(t, true)
     }
 
-    /// Determines whether `a <:< b`, a repeated argument type `<repeated>[T]` below `Seq[T]` (the
-    /// parent dotty's `RepeatedParamClass` has); refused where `decided` refuses a `false` and as
+    /// Determines whether `a <:< b`; refused where `decided` refuses a `false` and as
     /// `completed_parts` refuses.
     pub fn is_subtype(&mut self, a: TypeId, b: TypeId) -> Fallible<bool> {
         self.completed_parts(a)?;
         self.completed_parts(b)?;
-        let seq = self.u.from_repeated(a);
-        let holds =
-            self.u.is_subtype_in(a, b, &mut NoVars) || seq != a && self.u.is_subtype_in(seq, b, &mut NoVars);
+        if let Some(holds) = self.is_subtype_of_none(a, b) {
+            return holds;
+        }
+        let holds = self.u.is_subtype_in(a, b, &mut NoVars);
         self.decided(holds, [a, b])
     }
 
@@ -77,8 +126,30 @@ impl Host {
     pub fn is_same_type(&mut self, a: TypeId, b: TypeId) -> Fallible<bool> {
         self.completed_parts(a)?;
         self.completed_parts(b)?;
+        if [a, b].iter().any(|&t| *self.u.ty(t) == NO_TYPE) {
+            return Ok(false);
+        }
         let holds = self.u.is_same_type_in(a, b, &mut NoVars);
         self.decided(holds, [a, b])
+    }
+
+    /// Determines whether `a <:< b` if one of them is `NO_TYPE`: no type is a subtype of it, it is
+    /// one of `Any` and of no other class but maybe `Object`, where it is refused as for other types.
+    fn is_subtype_of_none(&mut self, a: TypeId, b: TypeId) -> Option<Fallible<bool>> {
+        if *self.u.ty(b) == NO_TYPE {
+            return Some(Ok(false));
+        }
+        if *self.u.ty(a) != NO_TYPE {
+            return None;
+        }
+        let dealiased = self.u.dealias(b);
+        let class = self.u.referenced(dealiased).filter(|&c| self.u.is_class(c));
+        let (any, object) = (self.u.defn().any, self.u.defn().object);
+        Some(match class {
+            Some(c) if c == any => Ok(true),
+            Some(c) if c != object => Ok(false),
+            _ => unsupported("a type check of a missing type"),
+        })
     }
 
     /// The interned identity of `t`, equal for equal types (dotty's `Type.equals`).

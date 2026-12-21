@@ -5,9 +5,10 @@
 //! `CASEDEF`, `BIND`, `ALTERNATIVE`, `UNAPPLY`), typed as `TypeAssigner` types them.
 
 use super::{Refusal, Unpickler};
-use crate::tpd::{MatchKind, TNodeId, Tree as T};
+use crate::tpd::{Mark, MatchKind, TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::TName;
+use syntax::names::is_var_pattern_name;
 use tasty::tags::*;
 use tasty::{Flags, Kind, NodeId, Symbol, SymbolId, Type, TypeId, View, view};
 
@@ -74,10 +75,26 @@ impl Unpickler<'_> {
         };
         self.define_type_binds(pat);
         let pat = self.term(pat)?;
+        self.mark_stable_identifiers(pat);
         let guard = guard.map(|g| self.term(g)).transpose()?;
         let body = self.term(rhs)?;
         let t = self.bare(T::CaseDef { pat, guard, body }, None, None);
         Ok(self.positioned(id, t))
+    }
+
+    /// Marks the references in pattern `pat` with a variable's name, as in `` case Some(`x`) ``, as
+    /// back-quoted: TASTy holds a pattern's variables as `BIND`s.
+    fn mark_stable_identifiers(&mut self, pat: TNodeId) {
+        for t in self.tpd.subtrees(pat) {
+            if let T::Ident { name } = *self.tpd.tree(t)
+                && !name.is_type
+                && let text = self.names.text(name.name)
+                && ![nme::WILDCARD, nme::WILDCARD_STAR].contains(&text)
+                && is_var_pattern_name(text)
+            {
+                self.tpd.mark(t, Mark::Backquoted);
+            }
+        }
     }
 
     /// `BIND` of a term: its symbol defined with the type the tree states.

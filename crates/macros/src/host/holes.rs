@@ -20,7 +20,8 @@ impl Host {
         {
             let root = q.root;
             let fillings = self.fillings(expr);
-            let (filled, copies) = self.reflect().fill_holes(root, &fillings)?;
+            let (filled, mut copies) = self.reflect().fill_holes(root, &fillings)?;
+            self.note_filled(root, filled, std::mem::take(&mut copies.fillings));
             self.note_copies(copies);
             if let Some(Expr::Quote(q)) = self.exprs.get_mut(expr as usize) {
                 (q.root, q.seen) = (filled, true);
@@ -54,7 +55,7 @@ impl Host {
     pub fn add_copy(&mut self, original: u32, tree: TNodeId) -> u32 {
         match self.exprs.get(original as usize) {
             Some(Expr::Quote(_)) => {
-                let quote = Unpickled { root: tree, spliced: Vec::new(), holes: Vec::new(), seen: true };
+                let quote = Unpickled { root: tree, holes: Vec::new(), seen: true };
                 self.exprs.push(Expr::Quote(quote));
                 self.exprs.len() as u32 - 1
             }

@@ -12,6 +12,7 @@ mod java_sources;
 mod javalib;
 mod jdk_api;
 mod jdk_finality;
+mod jdk_kind;
 mod jdk_parents;
 mod loaders;
 mod method_type;
@@ -25,7 +26,9 @@ mod visibility;
 
 pub use annotation::Retention;
 pub use classpath::JavaClasses;
-pub use java_sources::{JavaSources, SourceAnnotation, SourceArg, WrittenSignatures, WrittenType};
+pub use java_sources::{
+    JavaSources, NestedClass, SourceAnnotation, SourceArg, WrittenSignatures, WrittenType,
+};
 pub use loaders::Loaders;
 pub use nullness::Nullness;
 pub use package_files::PackageFiles;

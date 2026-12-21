@@ -7,6 +7,7 @@ mod codegen;
 mod compile;
 mod definitions;
 pub mod directives;
+mod dotty_options;
 pub mod driver;
 mod from_tasty;
 mod isolated;
@@ -32,7 +33,7 @@ use definitions::Definitions;
 pub use definitions::Known;
 pub use from_tasty::{Compiled, FromTasty, MacroCalls, SourcedMacros};
 pub use isolated::{FileRefusal, Isolated, compile_isolated, compile_sources_isolated, copied};
-pub use options::{Options, UNSUPPORTED_FATAL_WARNINGS, UNSUPPORTED_JAVA_OUTPUT_VERSION, with_deprecations};
+pub use options::{Options, UNSUPPORTED_FATAL_WARNINGS, UNSUPPORTED_JAVA_OUTPUT_VERSION};
 pub use output::NirFile;
 pub use panics::refusing_panics;
 pub use phases::accessor_names::derivable_name;
@@ -307,6 +308,7 @@ fn lower_with_rules<R>(
     };
     let late =
         late.map_or(Ok(()), |(at, what)| Err(Unsupported { by_typer: true, ..Unsupported::new(at, what) }));
+    phases::inline_traces::transform(&mut l, root);
     let out = prep
         .and(late)
         .and_then(|()| codegen::annotations::check_annotations(&mut l, root))
@@ -477,6 +479,16 @@ impl<'a> Lower<'a> {
         self.outers.accessors.values().any(|&a| a == m)
     }
 
+    /// Gives the extension method the body of value class method `m` was moved to, if it was.
+    pub fn extension_of(&self, m: SymbolId) -> Option<SymbolId> {
+        self.extensions.get(&m).copied()
+    }
+
+    /// Gives the value class method whose body extension method `m` holds, if it is one.
+    pub fn extended_method(&self, m: SymbolId) -> Option<SymbolId> {
+        self.extensions.iter().find(|&(_, &e)| e == m).map(|(&from, _)| from)
+    }
+
     /// Whether `m` is a value class's extension method `ExtensionMethods` made.
     pub fn is_extension_method(&self, m: SymbolId) -> bool {
         self.extensions.values().any(|&e| e == m)
@@ -522,6 +534,17 @@ impl<'a> Lower<'a> {
     /// moved, else its owner (dotty's `initial.owner`).
     pub fn initial_owner(&self, s: SymbolId) -> Option<SymbolId> {
         self.moved_from.get(&s).copied().or(self.u.symbol(s).owner)
+    }
+
+    /// Checks whether `MoveStatics` moved `s` from its object to the companion class.
+    pub fn is_moved_static(&self, s: SymbolId) -> bool {
+        self.moved_from.contains_key(&s)
+    }
+
+    /// Determines the owner `s` has in the source: the object class of a static member `MoveStatics`
+    /// moved, else its `original_owner`.
+    pub fn written_owner(&self, s: SymbolId) -> Option<SymbolId> {
+        self.moved_from.get(&s).copied().or_else(|| self.original_owner(s))
     }
 
     /// The member super accessor `acc` accesses.
@@ -594,7 +617,7 @@ impl<'a> Lower<'a> {
     /// or forwarder (dotty's `mkForwarderSym`), the method of an extension method
     /// (`ExtensionMethods`), else `m`.
     pub fn annotations_holder(&self, m: SymbolId) -> SymbolId {
-        let extended = || self.extensions.iter().find(|&(_, &e)| e == m).map(|(&from, _)| from);
+        let extended = || self.extended_method(m);
         self.mixed_in_from(m).or_else(extended).unwrap_or(m)
     }
 

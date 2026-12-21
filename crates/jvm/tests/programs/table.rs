@@ -16,6 +16,7 @@ pub const ALONE: &[&str] = &[
     "attributes",
     "boundvalueclasses",
     "enumcompanionanon",
+    "enumsinclassbodies",
     "erasedcontexts",
     "inlinedlocaltags",
     "javaannotations",
@@ -27,8 +28,15 @@ pub const ALONE: &[&str] = &[
     "reflectivemacro",
     "repeatedtrees",
     "singletonbounds",
+    "staticclasses",
+    "staticlocalclasses",
     "superaccessors",
     "superargclasses",
+    // Their output names their packages.
+    "missingargumenterrors",
+    "typevarmismatches",
+    "newtypegivens",
+    "wrappedcandidates",
     // #331: `typeCheckErrors` of an unresolved name inside a package is refused.
     "typecheckerrors",
     // #332: refused in a unit with other files, `jdkonlymembers` beside `hkarraynew` (its
@@ -43,6 +51,21 @@ pub const ALONE: &[&str] = &[
 /// The programs compiled as units and run from one JVM; each prints its `dir`/`dir`.check.
 pub const PROGRAMS: &[Program] = &[
     program("hello", "Hello", "hello runs on the JVM"),
+    program(
+        "mirrormisfits",
+        "mirrormisfits",
+        "a given whose mirror has other elements gives way to the next",
+    ),
+    program(
+        "enumsinclassbodies",
+        "enumsinclassbodies",
+        "enums defined in arguments and blocks of class bodies",
+    ),
+    program(
+        "nestedmacrocalls",
+        "nestedmacrocalls",
+        "calls of inline macros 32 deep in each other compile in time linear in the depth",
+    ),
     program("deadoperands", "deadoperands", "operands ascribed to nothing throw on the JVM"),
     program("thiscallsearch", "Test", "searches in this calls of local classes skip their members"),
     program(
@@ -271,6 +294,11 @@ pub const PROGRAMS: &[Program] = &[
     program("objects", "Objects", "objects run on the JVM"),
     program("arith", "Arith", "arith runs on the JVM"),
     program("loops", "Loops", "loops run on the JVM"),
+    program(
+        "threadinfos",
+        "threadinfos",
+        "a class of the JDK that is a trait in javalib is called as a class",
+    ),
     program("frames", "Frames", "frames run on the JVM"),
     program("classes", "Classes", "classes run on the JVM"),
     program("traits", "Traits", "traits run on the JVM"),
@@ -560,6 +588,16 @@ pub const PROGRAMS: &[Program] = &[
         "partial functions in partial functions expand innermost first",
     ),
     program("localobjectmethods", "Test", "local methods lifted into their local object are called on this"),
+    program(
+        "localsingletontests",
+        "localsingletontests",
+        "type tests of singletons of local values capture those values",
+    ),
+    program(
+        "thissingletontests",
+        "thissingletontests",
+        "type tests of this and its members keep the instance, its parameters and private values",
+    ),
     program("valueclasstry", "Test", "trys of this and a value class value stay unboxed"),
     program("unstableinlineprefix", "Test", "inline call prefixes through an inline call bind their value"),
     program(
@@ -921,7 +959,9 @@ pub const PROGRAMS: &[Program] = &[
         "parents with a refined self type, its members by simple name, members of a structural path",
     ),
     program("valuevars", "valuevars.Main", "setters of value class variables store the underlying value"),
+    program("aftertypergivens", "aftertypergivens", "givens find themselves in searches after the typer"),
     program("resultapplies", "resultapplies", "overloads whose results have an `apply`"),
+    program("resultapplyoverloads", "Aspects", "a method wins over a polymorphic `apply` of a result"),
     program("capturedbinds", "capturedbinds", "pattern variables of types captured from wildcards"),
     program("wildcardcopies", "wildcardcopies", "copies of a `Schema[?]` with default arguments"),
     program("backquotedbinds", "backquotedbinds", "capitalized and backquoted names bind in typed patterns"),
@@ -970,6 +1010,93 @@ pub const PROGRAMS: &[Program] = &[
     ),
     program("annotatedsams", "Main", "closures of functional interfaces with annotated members are lambdas"),
     program("repeatedtrees", "Main", "macros that use a tree with definitions twice, or in a quote's splice"),
+    program(
+        "repeatedfunctions",
+        "repeatedfunctions",
+        "methods with repeated parameters as functions of sequences, overloads with by-name ones",
+    ),
+    program(
+        "quotepatterns",
+        "quotepatterns",
+        "macros that match quote patterns with inferred type arguments and bound type variables",
+    ),
+    program(
+        "macrooverloads",
+        "macrooverloadsMain",
+        "macros that call `Select.overloaded` with overloads of a class and its base classes",
+    ),
+    program(
+        "macrobasetypes",
+        "macrobasetypesMain",
+        "macros that ask for the base type of a class the type does not derive from",
+    ),
+    program(
+        "quotetypevariables",
+        "quotetypevariables",
+        "quote patterns that define their type variables, also higher-kinded ones",
+    ),
+    program(
+        "splicedquotetypes",
+        "splicedquotetypes",
+        "macros see the types spliced into a quote, not their definitions (#1233)",
+    ),
+    program(
+        "polyinlineaccessors",
+        "polyinlineaccessors",
+        "inline accessors of hidden methods with type parameters and using clauses (#1234)",
+    ),
+    program(
+        "quotelocalclasses",
+        "quotelocalclasses",
+        "a class defined in a quote with a member of a spliced type, which dotty refuses",
+    ),
+    program(
+        "boundedinlineaccessors",
+        "boundedinlineaccessors",
+        "an inline accessor of a method bounded by its class's type parameter, which dotty refuses",
+    ),
+    program(
+        "wildcardtrees",
+        "wildcardtrees",
+        "macros that copy and traverse matches with wildcard patterns and wildcard types",
+    ),
+    program(
+        "inlineaccessortypes",
+        "inlineaccessortypes",
+        "inline accessors of methods whose types refine or select from their parameters",
+    ),
+    program(
+        "filledholetypes",
+        "filledholetypes",
+        "types of `if`, `match` and `try` in quotes whose branches are spliced",
+    ),
+    program("taggedunderlying", "taggedunderlying", "quotes with `t.Underlying` as a type argument"),
+    program(
+        "summonedallinlines",
+        "summonedallinlines",
+        "inline givens among the implicits `summonAll` finds",
+    ),
+    program(
+        "quotegivenbounds",
+        "quotegivenbounds",
+        "type givens for the bounds of a type argument of a macro helper",
+    ),
+    program(
+        "inheritedparameters",
+        "inheritedparameters",
+        "macros that select a member a class parameter of the same name hides",
+    ),
+    program("stablepatterns", "stablepatterns", "macros that match stable identifiers named as variables"),
+    program(
+        "inlinedidentifiers",
+        "inlinedidentifiers",
+        "back-quoted patterns in quotes and inline methods, where dotty matches every value",
+    ),
+    program(
+        "contravariantparams",
+        "contravariantparams",
+        "parameter types of functions inferred from a type parameter with a lower bound",
+    ),
     program(
         "constructortries",
         "Main",
@@ -1075,6 +1202,16 @@ pub const PROGRAMS: &[Program] = &[
         "traitarglambdas",
         "lambdas, methods and lazy values in trait arguments of local and anonymous classes (#1124)",
     ),
+    program(
+        "traitsupercaptures",
+        "traitsupercaptures",
+        "super calls in local methods of local traits that capture values (#1133)",
+    ),
+    program(
+        "traitlazycaptures",
+        "traitlazycaptures",
+        "lazy values and objects of local traits that capture values, each computed once (#1137)",
+    ),
     program("placeholderdefaults", "placeholderdefaults", "default arguments `identity[Request[F]](_)`"),
     program(
         "deadbranchclasses",
@@ -1095,5 +1232,139 @@ pub const PROGRAMS: &[Program] = &[
         "summonfromfailing",
         "Test",
         "summonFrom takes its default case past a transparent given whose summonInline is not reduced (#1038)",
+    ),
+    program("selftypeparams", "Test", "a type parameter named as a private member of the self type"),
+    program("staticfileorder", "Test", "`@static` fields used in a file before theirs"),
+    program("anykindaliases", "Test", "an any-kinded argument of an alias with an any-kinded parameter"),
+    program("selfoverrides", "Test", "a call on `self` whose type overrides a library method"),
+    program("staticclasses", "Test", "classes and closures in `@static` fields and methods"),
+    program("staticlocalclasses", "Test", "local classes and partial functions using `@static` members"),
+    program("staticdeflocals", "Test", "local methods in `@static` methods"),
+    program("statictailcalls", "Test", "tail calls of `@static` methods"),
+    program("staticpatterns", "Test", "stable identifier patterns of `@static` and Java static fields"),
+    program("systemstreams", "systemstreams", "`System.out`, `err` and `in` read, imported and replaced"),
+    program("packageimports", "zz.Test", "an imported class of the enclosing package"),
+    program("localaliasblocks", "Test", "blocks whose type applies a local type alias"),
+    program("avoidedapplications", "Test", "applied match aliases and abstract types with local arguments"),
+    program("tailrecviews", "Test", "tail calls of value class methods on another value"),
+    program("refinedviews", "Refinedviews", "members of the refined results of views (#1221)"),
+    program(
+        "namedimportproxies",
+        "Namedimportproxies",
+        "an object imported by name beside a class of a wildcard import (#1224)",
+    ),
+    program("generatorfilters", "Generatorfilters", "generators that filter before Scala 3.4 (#1225)"),
+    program("annotatedselectors", "Annotatedselectors", "annotated selectors of patterns (#1226)"),
+    program("lambdaavoidance", "Lambdaavoidance", "local types avoided in inferred type lambdas (#1238)"),
+    program(
+        "missingargumenterrors",
+        "Missingargumenterrors",
+        "missing arguments listed by `typeCheckErrors` (#1239)",
+    ),
+    program(
+        "wrappedcandidates",
+        "wrapped.kernel.Wrappedcandidates",
+        "candidates for abstract types in `typeCheckErrors` (#1240)",
+    ),
+    program("intersectiongivens", "Intersectiongivens", "implicits of intersection types as views (#1241)"),
+    program(
+        "infixuntupling",
+        "infixuntupling",
+        "an infix call passes a tuple as the arguments of an extension method (#1198)",
+    ),
+    program(
+        "sequenceargviews",
+        "sequenceargviews",
+        "a sequence argument a member does not take selects an extension or a conversion (#1187)",
+    ),
+    program(
+        "overloadedpolyvalue",
+        "overloadedpolyvalue",
+        "a value of polymorphic function type beside methods of its name (#1160)",
+    ),
+    program(
+        "laterclauseapply",
+        "laterclauseapply",
+        "overloads told apart by the apply of the value the first clause gives (#1185)",
+    ),
+    program(
+        "localdefaults",
+        "localdefaults",
+        "default arguments of local methods of one name in sibling and nested blocks (#1180)",
+    ),
+    program(
+        "overloadedapplies",
+        "overloadedapplies",
+        "methods against the apply members of the values of parameterless overloads (#1156)",
+    ),
+    program(
+        "inapplicableextensions",
+        "inapplicableextensions",
+        "overloaded extensions that do not apply leave the call to a conversion (#1210)",
+    ),
+    program(
+        "unionargs",
+        "unionargs",
+        "a union of literals converts to the parameter type of an overload (#1206)",
+    ),
+    program(
+        "unrelatedbounds",
+        "unrelatedbounds",
+        "type parameters inferred between bounds not known to conform (#1204)",
+    ),
+    program(
+        "nothingconstructors",
+        "nothingconstructors",
+        "a type constructor bounded by Nothing is inferred as itself (#1172)",
+    ),
+    program(
+        "flippedlambdas",
+        "flippedlambdas",
+        "implicits ranked by types with type lambda arguments (#1197)",
+    ),
+    program(
+        "divergentviews",
+        "divergentviews",
+        "a conversion searched in its own implicit argument diverges though its type grows (#1196)",
+    ),
+    program(
+        "specializedlambdas",
+        "specializedlambdas",
+        "lambdas and local definitions in the specialized apply of a class extending a function (#1242)",
+    ),
+    program(
+        "namedthroughviews",
+        "namedthroughviews",
+        "calls with named arguments only the method of a view on the qualifier has (#1243)",
+    ),
+    program(
+        "typevarmismatches",
+        "typevarmismatches",
+        "arguments of generic methods that do not conform, listed by `typeCheckErrors` (#1247)",
+    ),
+    program(
+        "newtypegivens",
+        "newtypegivens",
+        "a missing given of an abstract type an object inherits, listed by `typeCheckErrors` (#1255)",
+    ),
+    program(
+        "overloadcycle",
+        "overloadcycle",
+        "overloads without result types calling overloads that create anonymous classes (#1248)",
+    ),
+    program(
+        "selfprotectedinline",
+        "selfprotectedinline",
+        "a protected member of the self type read in inline methods (#1249)",
+    ),
+    program(
+        "laterextractoroverloads",
+        "laterextractoroverloads",
+        "an extractor named as overloads of an object defined after the pattern (#1248)",
+    ),
+    program(
+        "aliaslambdanesting",
+        "Test",
+        "a dependent result applies an alias's type lambda to a refinement of that alias (#1262)",
     ),
 ];

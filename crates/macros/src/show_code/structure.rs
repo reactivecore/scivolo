@@ -122,6 +122,12 @@ impl Code<'_> {
                 self.structure(body)?;
                 self.push(")");
             }
+            T::Bind { name, body } if name.is_type => {
+                let name = self.h.names.text(name.name).to_owned();
+                self.push(&format!("TypeBind({name}, "));
+                self.structure(body)?;
+                self.push(")");
+            }
             T::Bind { name, body } => {
                 self.push(&format!("{}, ", named(self, "Bind", name)));
                 self.structure(body)?;

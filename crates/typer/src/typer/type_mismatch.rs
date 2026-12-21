@@ -7,26 +7,38 @@
 use super::Typer;
 use super::constants::{is_numeric, of_type};
 use super::patterns::MAX_ALIAS_STEPS;
-use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
-use tasty::{Kind, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId, VarId};
 
 /// Parts of a type's text that dotty's message shows otherwise: no Scala type, an anonymous
 /// class (`Object with B {...}`), a wildcard's Java `Object` bound (`? >: B`).
 pub const UNSHOWN: [&str; 6] = ["<notype", "<error", "<none", "<TEMPLATE", "$anon", "<: Object"];
 
+/// The expected type as dotty's `TypeMismatch` shows it, with its `where:` clause.
+struct ReportedPt {
+    pt: TypeId,
+    /// The `where:` clause on the open variables `pt` names by their type parameters, empty
+    /// without them.
+    clause: String,
+    /// The type parameters that name those variables.
+    explained: Vec<SymbolId>,
+    /// Those variables.
+    vars: Vec<VarId>,
+}
+
 impl Typer<'_> {
-    /// Reports dotty's `TypeMismatch` for `tree` in `ctx`, whose type neither conforms to `pt`
+    /// Reports dotty's `TypeMismatch` for `tree`, whose type neither conforms to `pt`
     /// nor converts to it, with the note of a conversion not searched (`TooUnspecific`) and of a
-    /// match type that does not reduce; an error tree, also, without a report, where an error
+    /// match type that does not reduce, and the `where:` clause on the open type variables of a
+    /// call's type parameters `pt` names, as `C` of `Setter[Int, C]` for the argument of
+    /// `def andThen[C](o: Setter[B, C])`; an error tree, also, without a report, where an error
     /// reported before is part of one of the types. `None`, a refusal, after a refusal that is
     /// no error's or bounds propagated too deeply, where the tree is synthetic, dotty may still
     /// conform or convert it (`mismatch_uncertain`), `pt` is a context function type, the found
     /// type holds open type variables, or, outside the code of `typeChecks`, dotty's message
-    /// shows the types otherwise (`mismatch_text`). In the code of `typeCheckErrors`, its
-    /// messages are unknown where dotty's may suggest an import.
-    pub fn type_mismatch(&mut self, tree: TNodeId, pt: TypeId, ctx: Ctx) -> Option<TNodeId> {
+    /// shows the types otherwise (`mismatch_text`).
+    pub fn type_mismatch(&mut self, tree: TNodeId, pt: TypeId) -> Option<TNodeId> {
         let span = self.written_span(tree);
         let found = self.tpd.tpe(tree);
         let parts = [self.type_parts(found), self.type_parts(pt)].concat();
@@ -38,14 +50,18 @@ impl Typer<'_> {
         if refused || span.is_synthetic() || !span.exists() || self.mismatch_uncertain(tree, pt) {
             return None;
         }
-        let pt = self.reported_pt(found, pt).filter(|&p| !self.is_context_function_type(p))?;
+        let reported = self.reported_pt(found, pt).filter(|r| !self.is_context_function_type(r.pt))?;
+        let (pt, clause) = (reported.pt, reported.clause);
 
         let widened = self.u.widen(found);
         let note = self.match_reduction_note(found, pt)?;
         let stuck_pt = self.u.stuck_case(pt).is_some();
         let unspecific = self.too_unspecific(widened, pt);
-        let text = match self.mismatch_text(found, widened, pt, stuck_pt) {
+        let named = !reported.explained.is_empty();
+        let text = match self.mismatch_text(found, widened, pt, stuck_pt || named, &reported.explained) {
             _ if unspecific && !note.is_empty() => return None,
+            _ if named && (unspecific || !note.is_empty()) => return None,
+            None if named => return None,
             None if self.checked_code.is_none() => return None,
             text => text,
         };
@@ -55,10 +71,11 @@ impl Typer<'_> {
             msg.text += &super::errors::too_unspecific_note(&required);
         }
         msg.text += &note;
-        self.diags.error_at(span.start(), span.end(), span.point(), msg);
-        if self.checked_code.is_some() && !unspecific && self.view_suggested(widened, pt, ctx) {
-            self.unlisted_messages();
+        if named {
+            msg.text += &format!("\n\n{clause}");
+            self.note_explained_bounds(&reported.vars);
         }
+        self.diags.error_at(span.start(), span.end(), span.point(), msg);
         Some(self.error_tree(span))
     }
 
@@ -87,17 +104,18 @@ impl Typer<'_> {
     /// Determines the found and required types as dotty's message shows them, or as `show_user`
     /// shows them where dotty's printer may show them otherwise; a type parameter of a method in
     /// `pt` by its name if `method_params`. `None` where dotty's message would tell two types of
-    /// one name apart or explain a bounded type parameter in a `where` clause, shows a singleton
-    /// otherwise, or a type shows as no Scala type.
+    /// one name apart or explain a bounded type parameter other than those of `explained` in a
+    /// `where` clause, shows a singleton otherwise, or a type shows as no Scala type.
     pub fn mismatch_text(
         &mut self,
         found: TypeId,
         widened: TypeId,
         pt: TypeId,
         method_params: bool,
+        explained: &[SymbolId],
     ) -> Option<(String, String)> {
         if !self.distinct_names(&[found, widened, pt])
-            || self.mentions_bounded_param(&[found, widened, pt])
+            || self.mentions_bounded_param_but(&[found, widened, pt], explained)
             || !self.singletons_shown_as_dotty(&[found, widened, pt])
             || widened != found && !self.singleton_shown_as_dotty(widened)
         {
@@ -138,13 +156,24 @@ impl Typer<'_> {
         }
     }
 
-    /// `pt` as dotty's `TypeMismatch.reported` shows it for `found`; `None` where that is not certain.
-    fn reported_pt(&mut self, found: TypeId, pt: TypeId) -> Option<TypeId> {
+    /// `pt` as dotty's `TypeMismatch.reported` shows it for `found`, its open variables named by
+    /// the type parameters they stand for and explained in its `where:` clause, empty without
+    /// them; `None` where that is not certain.
+    fn reported_pt(&mut self, found: TypeId, pt: TypeId) -> Option<ReportedPt> {
         let upper = self.vars_by_reported_bounds(pt);
+        let plain =
+            |pt| Some(ReportedPt { pt, clause: String::new(), explained: Vec::new(), vars: Vec::new() });
         match (self.has_vars(found), self.has_vars(pt)) {
             (true, _) => None,
-            (false, false) => Some(pt),
-            _ => (!self.has_vars(upper) && !self.types().frozen_conforms(found, upper)).then_some(upper),
+            (false, false) => plain(pt),
+            _ if self.types().frozen_conforms(found, upper) => None,
+            _ if !self.has_vars(upper) => plain(upper),
+            _ => {
+                let (shown, named) = self.vars_by_origins(upper)?;
+                let clause = self.where_clause(&named).filter(|_| !self.has_vars(shown))?;
+                let (vars, explained) = named.into_iter().unzip();
+                Some(ReportedPt { pt: shown, clause, explained, vars })
+            }
         }
     }
 

@@ -1,14 +1,13 @@
 mod cli;
 mod inputs;
 mod output;
-mod suspended;
 
 use clap::Parser;
 use cli::Cli;
 use inputs::library_jars;
 use jvmgen::macro_vm::LazyVm;
 use jvmgen::processes::{self, Group};
-use jvmgen::{ClassBytes, javac, report};
+use jvmgen::{ClassBytes, files, javac, report, suspended};
 use lower::Isolated;
 use lower::driver::{self, Refused};
 use std::path::PathBuf;
@@ -111,7 +110,7 @@ fn main() {
     config.semanticdb = checked.semanticdb.is_some();
     config.file_group = file_group;
     let group = file_group.map(|g| Group::new(g, &sources));
-    let backend = (lower::Backend::Jvm, &mut generate as &mut suspended::Backend<'_>);
+    let backend = (lower::Backend::Jvm, &mut generate as &mut suspended::Generate<'_, Vec<ClassBytes>>);
     let compiled = suspended::compile(&mut open, &sources, (config, backend), &mut runner, (&out, threads));
     let jars = [&library[..], &cp].concat();
     let whole = compiled.is_err();
@@ -156,7 +155,7 @@ fn main() {
         fail(&refused[0].refusal.one_line());
     }
     clash.unwrap_or_else(|e| fail(&e));
-    let mut entries = output::entries(written);
+    let mut entries = files::class_files(written);
     let start = Started::now();
     if accepted || leave_out_refused {
         output::write(&out, &entries, (main_class.as_deref(), threads)).unwrap_or_else(|e| fail(&e));

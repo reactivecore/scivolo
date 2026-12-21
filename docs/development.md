@@ -15,7 +15,7 @@ The package in `crates/<dir>` is `scivolo-<dir>` (`crates/scivolo` is `scivolo`)
 | Dir | Purpose |
 |---|---|
 | `scivolo` | The CLI: runs scripts, starts the REPL. |
-| `aot` | `scivolo-aot`: builds native executables. |
+| `aot` | `scivolo-aot`: builds native executables ([release optimizer](aot/optimizer.md)). |
 | `syntax` | Parser. |
 | `typer` | Typer. |
 | `tasty` | Reads the libraries' TASTy. |

@@ -25,15 +25,19 @@ impl ImplicitClause {
 }
 
 /// Lays out candidate `path` applied to `args` as dotty's printer does (`Text.layout`): on one
-/// line where it surely fits; where it surely does not and `args` is one missing argument, the
-/// argument on the next line, as `p.Scope.given(` and `/* missing */summon[X])`; `None` otherwise.
+/// line where it surely fits; where it surely does not and `args` is one missing argument, after
+/// type arguments if any, the argument on the next line, as `p.Scope.given[A](` and
+/// `/* missing */summon[X])`; `None` otherwise.
 pub fn laid_out(path: &str, args: &str) -> Option<String> {
     let line = format!("{path}{args}");
     if line.len() <= MAX_ONE_LINE {
         return Some(line);
     }
-    let arg = args.strip_prefix('(').filter(|a| a.starts_with("/* missing */") && !a.contains(", "))?;
-    let head = format!("{path}(");
+    let (targs, arg) = args.split_at(args.find("(/* missing */")? + 1);
+    if arg.contains(", ") {
+        return None;
+    }
+    let head = format!("{path}{targs}");
     let wrapped = line.len() > PAGE_WIDTH && head.len() <= MAX_ONE_LINE && arg.len() + 2 <= MAX_ONE_LINE;
     wrapped.then(|| format!("{head}\n{WRAPPED_INDENT}{arg}"))
 }

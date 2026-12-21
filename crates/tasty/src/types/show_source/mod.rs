@@ -13,11 +13,15 @@ mod refinements;
 pub use annotated::escape;
 pub use highlight::Highlight;
 
-use super::{Binder, NameId, Type, TypeId};
+use super::{Binder, NO_TYPE, NameId, Type, TypeId};
 use crate::Universe;
 use crate::tags::INFIX;
 use crate::view::{Const, constant};
 use names::nme;
+
+/// `NoType` as `Printer.TypeReprStructure` shows it.
+pub const NO_TYPE_STRUCTURE: &str =
+    "<Internal compiler type NoType does not have a corresponding reflect extractor>";
 
 type Shown = Result<(), &'static str>;
 
@@ -76,6 +80,9 @@ impl SourcePrinter<'_> {
             }
             Type::Annotated(inner, annot) => self.annotated(inner, annot)?,
             Type::NoPrefix => self.out.push_str("<NoPrefix() does not have a source representation>"),
+            NO_TYPE => {
+                self.out.push_str(&format!("<{NO_TYPE_STRUCTURE} does not have a source representation>"))
+            }
             Type::TypeRef(p, n) => {
                 self.type_prefix(p)?;
                 let n = self.u.name(n).to_owned();

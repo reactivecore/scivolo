@@ -129,3 +129,46 @@ fn copies_of_a_sealed_class_pickle_the_copies_of_its_children() {
 fn classpath<'a>(options: &'a [&'a str]) -> impl Iterator<Item = &'a str> + 'a {
     options.windows(2).filter(|w| w[0] == "-classpath").flat_map(|w| w[1].split(':'))
 }
+
+/// An inline method folding a step over 22 elements, each call the argument of the next.
+#[test]
+fn nested_inline_calls_expand_within_a_time_budget() {
+    let (open, close) = ("f[Int](".repeat(22), ")".repeat(22));
+    let text = format!(
+        "import scala.compiletime.erasedValue
+trait Step {{ inline def apply[E](acc: List[String]): List[String] }}
+class Names extends Step {{
+  inline def apply[E](acc: List[String]): List[String] = name[E] :: acc
+  inline def name[E]: String = inline erasedValue[E] match {{ case _: Int => \"Int\"; case _ => \"other\" }}
+}}
+object huge {{
+  inline def fold(inline f: Step): List[String] = {open}Nil{close}
+  def names: List[String] = fold(new Names)
+}}
+"
+    );
+    expands_in_time(&text);
+}
+
+/// Types `text` with its inline calls expanded, within ten seconds.
+fn expands_in_time(text: &str) {
+    let start = std::time::Instant::now();
+    let Some(typed) = typed_unit("huge.scala", text) else { return };
+    assert!(typed.is_ok(), "refused");
+    assert!(start.elapsed().as_secs() < 10, "took {:?}", start.elapsed());
+}
+
+/// dotty reports an error for the mirror, it does not go on with the next case.
+#[test]
+fn a_summon_from_case_of_a_product_mirror_of_other_elements_is_refused() {
+    let text = "import scala.deriving.Mirror
+case class Foo(x: Int, s: String)
+object misfit {
+  inline def found[T]: Boolean = scala.compiletime.summonFrom { case _: T => true; case _ => false }
+  def run: Boolean = found[Mirror.ProductOf[Foo] { type MirroredElemTypes = (Int, Int) }]
+}
+";
+    let Some(typed) = typed_unit("misfit.scala", text) else { return };
+    let Err(typer::Fallback::Unsupported { what, .. }) = typed else { panic!("not refused") };
+    assert!(what.contains("mismatch"), "{what}");
+}

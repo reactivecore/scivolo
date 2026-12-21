@@ -183,7 +183,7 @@ impl Typer<'_> {
             Type::Bounds(lo, hi) => (Some(lo), hi, self.type_arity(hi)),
             Type::Lambda { binder, params, result } => {
                 let (lo, hi) = self.u.bounds(result).unwrap_or((result, result));
-                let bottom = self.u.class_symbol(lo) == Some(self.u.defn().nothing);
+                let bottom = self.u.is_nothing_bound(lo);
                 let arity = self.u.params_of(params).len();
                 let mut lambda = |result| self.u.intern_type(Type::Lambda { binder, params, result });
                 let lo = lambda(lo);

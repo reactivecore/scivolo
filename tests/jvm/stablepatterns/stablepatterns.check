@@ -1,0 +1,13 @@
+A: wanted top bind A nbind A alt balt A typed typedU case class seq seqs cons unapplySeq ArraySeq(z) nested try pf for guard
+B: param typed typedU seqs swap
+L: lower Names.lower alt balt L typed typedU seqs
+U: Upper typed typedU seqs
+D: deep typed typedU seqs
+O: own this.own typed typedU seqs
+r
+g
+g
+is A is B none
+own lower is B
+p no
+no!
