@@ -75,7 +75,7 @@ impl Accessors {
     }
 
     /// Whether selection `id` is that of the accessed member from the receiver of a passing
-    /// accessor, which dotty builds typed, without an access check (`AccessProxies.accessorDef`).
+    /// accessor (dotty's `AccessProxies.accessorDef`).
     pub fn is_receiver_select(&self, id: NodeId) -> bool {
         self.receiver_selects.contains(&id)
     }
