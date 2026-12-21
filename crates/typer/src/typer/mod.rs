@@ -494,9 +494,6 @@ pub struct Typer<'a> {
     /// The files with a suspended macro call whose expansion could change a type the file
     /// declares: in a transparent call or a macro annotation.
     pub retyping_suspensions: Vec<usize>,
-    /// The values and methods whose inferred type was being typed when such a call suspended
-    /// their file.
-    pub half_typed: Vec<SymbolId>,
     /// How many constructs outside the subset were reported.
     reports: u32,
     /// `method_info`'s results in universe generation `.0`.
@@ -641,7 +638,6 @@ impl<'a> Typer<'a> {
             checked_summons: false,
             checked_call: None,
             retyping_suspensions: Vec::new(),
-            half_typed: Vec::new(),
             reports: 0,
             method_infos: Default::default(),
             probe: None,

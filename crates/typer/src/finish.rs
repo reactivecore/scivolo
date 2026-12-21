@@ -51,7 +51,7 @@ impl<S: SyntheticMembers> Units<S> {
         typer.warn_matches_no_case(files);
         typer.renumber_uniques();
         self.note(&mut typer);
-        self.suspend_readers(&typer, files);
+        self.suspend_readers(&mut typer, files);
         let typed_diags = typer.diags.items.len();
         if !typer.diags.has_errors()
             && let Some(root) = self.kept_root(&mut typer, typed, files)

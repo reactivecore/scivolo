@@ -269,15 +269,28 @@ object Use:
     }
 }
 
-/// A file suspended while typed for a transparent macro of the run, whose result type decides
-/// the overload an inline method of the file selects, gets no outline: a macro implementation
-/// of an earlier run calling that inline method is refused rather than run against declarations
-/// typed before the expansion. dotty reports cyclic macro dependencies.
-#[test]
-fn files_suspended_in_transparent_calls_declare_no_classes_to_macros() {
-    let dir = root().join("tmp/jvm-test/samerunmacro-retyped");
+/// Writes `sources` into tmp/jvm-test/`name` and compiles them into its `out`; the directory and
+/// the compile's output.
+fn compile_sources(name: &str, sources: &[(&str, &str)]) -> (PathBuf, Output) {
+    let dir = root().join("tmp/jvm-test").join(name);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("a test directory");
+    let mut files = Vec::new();
+    for (file, text) in sources {
+        std::fs::write(dir.join(file), text).expect("a source");
+        files.push(dir.join(file).to_str().expect("a path").to_owned());
+    }
+    let files: Vec<&str> = files.iter().map(String::as_str).collect();
+    let run = compile(&dir.join("out"), &files);
+    (dir, run)
+}
+
+/// A file suspended while typed for a transparent macro of the run, whose result type decides
+/// the overload an inline method of the file selects, gets no outline, and the file of a macro
+/// implementation that calls that inline method waits for it (#1268): the macro runs against the
+/// final declarations. dotty stops with cyclic macro dependencies in Use.scala.
+#[test]
+fn files_suspended_in_transparent_calls_declare_no_classes_to_macros() {
     let sources = [
         (
             "Mac.scala",
@@ -313,26 +326,18 @@ object Impl:
             "object Use:\n  def main(args: Array[String]): Unit =\n    println(Impl.make)\n    println(Big.which)\n",
         ),
     ];
-    let mut files = Vec::new();
-    for (name, text) in sources {
-        std::fs::write(dir.join(name), text).expect("a source");
-        files.push(dir.join(name).to_str().expect("a path").to_owned());
+    let (dir, run) = compile_sources("samerunmacro-retyped", &sources);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "string\nstring\n");
     }
-    let files: Vec<&str> = files.iter().map(String::as_str).collect();
-    let run = compile(&dir.join("out"), &files);
-    let stderr = String::from_utf8_lossy(&run.stderr);
-    assert!(!run.status.success(), "{stderr}");
-    assert!(stderr.contains("Use.scala"), "{stderr}");
 }
 
-/// The files that read a member whose inferred type a suspended transparent macro call gives,
-/// directly or through a member of such a file, suspend too and are typed against its final type,
-/// as dotty suspends the unit that completes the member (#1268).
+/// The files that read a member whose inferred type a suspended transparent macro call gives, in a
+/// term or only in a type, directly or through a member of such a file, suspend too and are typed
+/// against its final type, as dotty suspends the unit that completes the member (#1268).
 #[test]
 fn files_reading_members_typed_by_suspended_macros_suspend() {
-    let dir = root().join("tmp/jvm-test/samerunmacro-halftyped");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("a test directory");
     let sources = [
         (
             "Mac.scala",
@@ -342,7 +347,7 @@ object Mac:
   def nameImpl(using Quotes): Expr[Any] = Expr(\"big\")
 ",
         ),
-        ("Big.scala", "object Big:\n  def tag = Mac.name\n  val tagv = Mac.name\n"),
+        ("Big.scala", "object Big:\n  def tag = Mac.name\n  val tagv = Mac.name\n  type T = tagv.type\n"),
         (
             "K.scala",
             "object K:
@@ -350,6 +355,14 @@ object Mac:
   def f(x: String): String = \"string\"
   def get = f(Big.tag)
   def pass = Big.tag
+",
+        ),
+        (
+            "T.scala",
+            "object T:
+  def f(x: Any): String = \"t-any\"
+  def f(x: String): String = \"t-string\"
+  def get = f(null.asInstanceOf[Big.T])
 ",
         ),
         (
@@ -362,19 +375,14 @@ object Mac:
     println(K.get)
     println(g(K.pass))
     println(g(v))
+    println(T.get)
 ",
         ),
     ];
-    let mut files = Vec::new();
-    for (name, text) in sources {
-        std::fs::write(dir.join(name), text).expect("a source");
-        files.push(dir.join(name).to_str().expect("a path").to_owned());
-    }
-    let files: Vec<&str> = files.iter().map(String::as_str).collect();
-    let run = compile(&dir.join("out"), &files);
+    let (dir, run) = compile_sources("samerunmacro-halftyped", &sources);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     if let Some(out) = run_use(&dir) {
-        assert_eq!(out, "string\ng-string\ng-string\n");
+        assert_eq!(out, "string\ng-string\ng-string\nt-string\n");
     }
 }
 

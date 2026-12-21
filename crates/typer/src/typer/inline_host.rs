@@ -329,9 +329,8 @@ impl Host for Typer<'_> {
         let module = lent.0.module_class(call.receiver);
         let defined_here = [Some(call.receiver), module].into_iter().flatten().any(|s| self.is_of_run(s));
         let calling = if call.expansion.exists() { call.expansion } else { call.span };
-        let completing = (!call.fixed_type).then_some(call.completing.as_slice());
         if defined_here && !lent.0.compiles_scala_library() {
-            return Err(self.suspended_at(calling, completing));
+            return Err(self.suspended_at(calling, call.fixed_type));
         }
         let at = match call.span.is_in_other_source() && call.expansion.exists() {
             true => call.expansion,
@@ -340,7 +339,7 @@ impl Host for Typer<'_> {
         let after_typer = !call.while_typing;
         let expanded = self
             .with_macros(lent, (at, after_typer), |m, lent, annotations| m.expand(lent, call, annotations));
-        self.suspending(expanded, calling, completing)
+        self.suspending(expanded, calling, call.fixed_type)
     }
 
     fn annotations(&self, s: SymbolId) -> Vec<TNodeId> {
@@ -357,12 +356,12 @@ impl Host for Typer<'_> {
     fn expand_annotation(&mut self, lent: Lent<'_>, call: &AnnotationCall) -> Result<Expanded, MacroError> {
         let class = lent.0.class_symbol(lent.1.tpe(call.annotation));
         if class.is_some_and(|c| self.is_of_run(c)) {
-            return Err(self.suspended_at(call.span, Some(&[])));
+            return Err(self.suspended_at(call.span, false));
         }
         let expanded = self.with_macros(lent, (call.span, false), |m, lent, annotations| {
             m.expand_annotation(lent, call, annotations)
         });
-        self.suspending(expanded, call.span, Some(&[]))
+        self.suspending(expanded, call.span, false)
     }
 
     fn failed_inlines(&mut self) -> Option<&mut crate::typer::FailedInlines> {

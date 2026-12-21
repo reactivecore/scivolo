@@ -27,6 +27,7 @@ mod source_units;
 mod special;
 pub mod stubbed_bodies;
 mod suspended_files;
+mod suspended_readers;
 mod symbols;
 pub mod timings;
 pub mod tpd;
