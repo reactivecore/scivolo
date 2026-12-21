@@ -1,7 +1,7 @@
 //! tests/jvm/inlinedmacroerrors: the errors macros report in the code of `typeCheckErrors`, called
 //! directly and through inline methods, as MUnit's `compileErrors`, are at the outermost inline
-//! call (#1222), also compiled with the macros in one run (#1253). The check is dotty 3.9.0's
-//! output.
+//! call (#1222), also of transparent macros and inline methods (#1269), and compiled with the
+//! macros in one run (#1253). The check is dotty 3.9.0's output.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

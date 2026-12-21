@@ -91,6 +91,14 @@ impl Host for Typer<'_> {
         self.files.cfgs.get(Typer::file_of(self, at)).is_some_and(|c| c.check_macros)
     }
 
+    fn checked_call(&self) -> Option<Span> {
+        self.checked_call
+    }
+
+    fn set_checked_call(&mut self, call: Option<Span>) -> Option<Span> {
+        std::mem::replace(&mut self.checked_call, call)
+    }
+
     fn completing(&self) -> Vec<SymbolId> {
         let term = |t| {
             matches!(self.ast.tree(t), syntax::ast::Tree::ValDef { .. } | syntax::ast::Tree::DefDef { .. })

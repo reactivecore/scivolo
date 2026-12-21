@@ -43,6 +43,16 @@ pub trait Host {
     fn completing(&self) -> Vec<SymbolId> {
         Vec::new()
     }
+    /// The outermost inline call around the `typeChecks` code the typer is typing, if it is
+    /// typing such code in an expansion.
+    fn checked_call(&self) -> Option<Span> {
+        None
+    }
+    /// Sets `checked_call` to `call` for the `typeChecks` code typed next, and returns the one
+    /// before.
+    fn set_checked_call(&mut self, _call: Option<Span>) -> Option<Span> {
+        None
+    }
     /// The context of inline call `call`, outside an inline method, as the typer recorded it.
     fn call_ctx(&self, call: TNodeId) -> Option<Ctx>;
     /// `ctx` inside `level`: a scope of locals by name, or the members of a class.
