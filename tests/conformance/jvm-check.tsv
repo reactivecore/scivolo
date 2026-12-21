@@ -190,6 +190,7 @@ jvm/lambdaresultoverrides	same
 jvm/latecompanionimplicits	same		
 jvm/latequalifierviews	same		
 jvm/laterclauseapply	same		
+jvm/laterextractoroverloads	same		
 jvm/latergivens	same		
 jvm/laterselfaliases	same		
 jvm/latertypemembers	scalac failed		compiles against its lib
@@ -241,6 +242,7 @@ jvm/namedimportproxies	same
 jvm/namedshapes	same		
 jvm/namedsplices	scalac failed		compiles against its lib
 jvm/namedthendefault	same		
+jvm/namedthroughviews	same		
 jvm/namedtupleinit	same		
 jvm/namedvarargs	same		
 jvm/nestedanonouter	same		
@@ -257,6 +259,7 @@ jvm/nestedpartialfunctions	same
 jvm/nestedscopes	scalac failed		compiles against its lib
 jvm/nestedsuperargs	same		
 jvm/nestedvalueclasses	same		
+jvm/newtypegivens	same		
 jvm/nextclauseoverloads	same		
 jvm/notgivenfunctions	same		
 jvm/notgivenmirrors	same		
@@ -269,6 +272,7 @@ jvm/opaquegivens	same
 jvm/opaqueinlinematch	same		
 jvm/opaqueunions	same		
 jvm/outertypetests	same		
+jvm/overloadcycle	same		
 jvm/overloadedapplies	same		
 jvm/overloadedpolyvalue	same		
 jvm/overloadvalueapplies	same		
@@ -333,6 +337,7 @@ jvm/scala2	skipped		not only Scala sources of one run (its own Java, class or re
 jvm/selectableblock	same		
 jvm/selfaliaspatterns	differ	Box.class	upstream bug 73 (case 3)
 jvm/selfoverrides	same		
+jvm/selfprotectedinline	same		
 jvm/selfstructuralsetters	same		
 jvm/selftypeinline	same		
 jvm/selftypemembers	same		
@@ -352,6 +357,7 @@ jvm/singletonarrays	same
 jvm/singletonbounds	same		
 jvm/singletongivens	same		
 jvm/singletonunionimplicit	same		
+jvm/specializedlambdas	same		
 jvm/splicedquotetypes	differ	Macros$.class	sharing of types in the pickled quotes of a bound type (cosmetic)
 jvm/stablepatterns	differ	stablepatterns$package$.class	line numbers of an inline parameter as a stable identifier pattern (cosmetic, #911)
 jvm/staticassign	scalac failed		dotty crashes, upstream bug (case 3)
@@ -361,6 +367,7 @@ jvm/staticfileorder	same
 jvm/staticforwarders	same		
 jvm/staticlocalclasses	same		
 jvm/staticlocals	differ	Staticval.class	#1032
+jvm/staticpatterns	same		
 jvm/staticqualifiers	same		
 jvm/statics	same		
 jvm/statictailcalls	same		
@@ -414,6 +421,7 @@ jvm/typecheckerrors	same
 jvm/typecheckerrorslist	same		
 jvm/typechecksboundedparams	same		
 jvm/typechecksnotgiven	differ	opaques$NoScope$.class	upstream bug 21 (case 3)
+jvm/typevarmismatches	same		
 jvm/undeterminedqualifiers	same		
 jvm/unionargresults	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/unionargs	same		
