@@ -30,11 +30,11 @@ pub struct MixinTables {
 }
 
 /// Whether member `s` has a body: in its TASTy for the library's, else unless deferred, the
-/// accessor of a local trait's lazy value also where another method computes it.
+/// accessor or method of a local trait also where another method computes it (`trait_bodies`).
 pub fn has_body(l: &mut Lower, s: SymbolId) -> bool {
     match l.u.symbol(s).tree.is_some() {
         true => l.u.body(s).is_some(),
-        false => !l.u.is_deferred(s) || l.lifted.trait_lazies.contains_key(&s),
+        false => !l.u.is_deferred(s) || l.lifted.trait_bodies.contains_key(&s),
     }
 }
 
@@ -152,8 +152,8 @@ pub fn function_arity(l: &Lower, class: SymbolId) -> Option<usize> {
 }
 
 /// `def m(params) = C.super[T].m(params)` in class `class` for method `meth` of trait `mixin`,
-/// for a local trait's `meth` of its type before `LambdaLift`, passing first the fields of
-/// `class` holding the local values it takes.
+/// for a local trait's `meth` of its type before `LambdaLift`, calling the method that computes it
+/// if `split` made one, passing first the fields of `class` holding the local values it takes.
 fn forwarder(
     l: &mut Lower,
     class: SymbolId,
@@ -163,14 +163,15 @@ fn forwarder(
 ) -> Result<TNodeId> {
     let info = l.lifted.trait_methods.get(&meth).map(|m| m.info_before);
     let info = info.unwrap_or_else(|| l.u.info(meth));
-    let mut all = super::local_traits::field_args(l, class, meth, span)?;
+    let target = l.lifted.trait_bodies.get(&meth).copied().unwrap_or(meth);
+    let mut all = super::local_traits::field_args(l, class, target, span)?;
     let jdk = is_jdk(l, mixin);
     let flags = l.u.symbol(meth).flags;
     let info = if jdk { l.u.jdk_info(meth).unwrap_or(info) } else { info };
     let info = if jdk { with_java_param_names(l, info) } else { info };
     let (sym, def) = l.method_like(class, meth, flags, info, span, |l, args, result| {
         let sup = l.super_mix(class, mixin, span);
-        let fun = l.select(sup, meth, span);
+        let fun = l.select(sup, target, span);
         all.extend_from_slice(args);
         l.apply(fun, &all, result, span)
     })?;

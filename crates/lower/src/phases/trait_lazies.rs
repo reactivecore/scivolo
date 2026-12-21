@@ -103,7 +103,7 @@ pub fn lazy_forwarder(
     getter: SymbolId,
     at: Span,
 ) -> Result<TNodeId> {
-    let body = l.lifted.trait_lazies.get(&getter).copied().unwrap_or(getter);
+    let body = l.lifted.trait_bodies.get(&getter).copied().unwrap_or(getter);
     let args = super::local_traits::field_args(l, class, body, at)?;
     let sup = l.super_mix(class, mixin, at);
     let fun = l.select(sup, body, at);
@@ -126,12 +126,12 @@ pub fn lazy_forwarder(
     Ok(def)
 }
 
-/// Moves the right-hand side of lazy value or object `getter`, defined by `stat` in local trait
-/// definition `td`, into a method of the trait after it, leaving the accessor deferred; the
-/// method's definition and symbol.
+/// Moves the parameters and right-hand side of lazy value, object or method `getter`, defined by
+/// `stat` in local trait definition `td`, into a method of the trait after it, leaving `getter`
+/// deferred with parameters of its own; the method's definition and symbol.
 pub fn split(l: &mut Lower, td: TNodeId, stat: TNodeId, getter: SymbolId) -> (TNodeId, SymbolId) {
     let trait_ = l.tpd.sym(td).expect("a trait's symbol");
-    let Tree::DefDef { name, paramss, tpt, rhs } = *l.tpd.tree(stat) else { unreachable!("an accessor") };
+    let Tree::DefDef { paramss, tpt, rhs, .. } = *l.tpd.tree(stat) else { unreachable!("a method") };
     let body_name = format!("{}{CAPTURING}", l.u.symbol(getter).name);
     let body = l.u.define(symbol(&body_name, Kind::Def, trait_, Flags::default().with(SYNTHETIC)));
     let info = l.u.info(getter);
@@ -144,10 +144,16 @@ pub fn split(l: &mut Lower, td: TNodeId, stat: TNodeId, getter: SymbolId) -> (TN
 
     let (span, tpe) = (l.tpd.span(stat), l.tpd.tpe(tpt));
     let body_tpt = l.type_tree(tpe, l.tpd.span(tpt));
-    let def = l.build().def_def(body, &[], body_tpt, rhs, span);
+    let clauses: Vec<Vec<TNodeId>> =
+        l.tpd.clause_items(paramss).iter().map(|&c| l.tpd.items(c).to_vec()).collect();
+    let clauses: Vec<&[TNodeId]> = clauses.iter().map(Vec::as_slice).collect();
+    let def = l.build().def_def(body, &clauses, body_tpt, rhs, span);
+    let deferred = l.deferred_def(getter, span);
+    let Tree::DefDef { paramss, .. } = *l.tpd.tree(deferred) else { unreachable!("a method") };
+    let Tree::DefDef { name, .. } = *l.tpd.tree(stat) else { unreachable!("a method") };
     l.tpd.get_mut(stat).tree = Tree::DefDef { name, paramss, tpt, rhs: None };
     l.u.set_deferred(getter, true);
-    l.lifted.trait_lazies.insert(getter, body);
+    l.lifted.trait_bodies.insert(getter, body);
 
     let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
     let Tree::Template { constr, parents, self_, body: stats } = *l.tpd.tree(template) else {

@@ -11,7 +11,7 @@ use super::lifted_calls::make_call;
 use super::local_free::is_method;
 use super::local_lift::{Captured, TraitMethod, ValueParam};
 use super::local_proxies::proxy;
-use super::overriding_pairs::matching;
+use super::trait_overrides::on_super;
 use super::walk::subtrees;
 use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
@@ -21,14 +21,11 @@ use tasty::tags::LAZY;
 use tasty::{Flags, Kind, SymbolId};
 use typer::tpd::{TNodeId, Template, Tree};
 
-/// Names the refusal of a lazy value whose accessor cannot override a method with more parameters.
-const LAZY_OVERRIDE: &str = "lazy values of local traits overriding methods that use captured values";
-
 /// Gives each method of local trait definitions `traits` that uses local values by `deps`
 /// leading parameters standing for them, put in `pending` to name, and makes its calls in unit
-/// `root` pass the values. A lazy value or object using some keeps its accessor, its right-hand
-/// side moved into a method taking them (`trait_lazies::split`); refused where it overrides a method
-/// taking some.
+/// `root` pass the values. A lazy value, object or overridden method using some keeps its
+/// accessor or method, deferred, its parameters and right-hand side moved into a method taking
+/// them (`trait_lazies::split`), which only `super` calls call directly.
 pub fn transform(
     l: &mut Lower,
     root: TNodeId,
@@ -47,19 +44,20 @@ pub fn transform(
             defs.extend(method.map(|m| (td, stat, m)));
         }
     }
-    let (lazies, plain): (Vec<_>, Vec<_>) = defs.iter().copied().partition(|&(.., m)| has(l.u, m, LAZY));
-    let methods: FxHashMap<SymbolId, &[SymbolId]> = plain.iter().map(|&(.., m)| (m, deps.of(m))).collect();
-    for &(_, stat, getter) in &lazies {
-        if overrides_any(l, root, getter, &methods) {
-            return unsupported(l.tpd.span(stat), LAZY_OVERRIDE);
-        }
+    let (split, plain): (Vec<_>, Vec<_>) = defs
+        .iter()
+        .copied()
+        .partition(|&(.., m)| has(l.u, m, LAZY) || l.lifted.trait_overridden.contains(&m));
+    let mut methods: FxHashMap<SymbolId, Callee> =
+        plain.iter().map(|&(.., m)| (m, Callee { sym: m, values: deps.of(m), super_only: false })).collect();
+    let mut bodies: FxHashMap<SymbolId, (TNodeId, SymbolId)> = FxHashMap::default();
+    for (td, stat, member) in split {
+        let (def, body) = super::trait_lazies::split(l, td, stat, member);
+        bodies.insert(member, (def, body));
+        methods.insert(member, Callee { sym: body, values: deps.of(member), super_only: true });
     }
     pass_values(l, root, &methods)?;
 
-    let mut bodies: FxHashMap<SymbolId, (TNodeId, SymbolId)> = FxHashMap::default();
-    for (td, stat, getter) in lazies {
-        bodies.insert(getter, super::trait_lazies::split(l, td, stat, getter));
-    }
     for (_, def, member) in defs {
         let values = deps.of(member);
         let (def, m) = bodies.get(&member).copied().unwrap_or((def, member));
@@ -77,34 +75,12 @@ pub fn transform(
     Ok(())
 }
 
-/// Tells whether lazy value or object `getter` of a trait overrides one of `methods` in a class or
-/// trait defined in `root`.
-fn overrides_any(
-    l: &mut Lower,
-    root: TNodeId,
-    getter: SymbolId,
-    methods: &FxHashMap<SymbolId, &[SymbolId]>,
-) -> bool {
-    let (name, owner) = (l.u.symbol(getter).name.clone(), l.u.symbol(getter).owner);
-    let same_name: Vec<SymbolId> = methods
-        .keys()
-        .copied()
-        .filter(|&m| l.u.symbol(m).name == name && l.u.symbol(m).owner != owner)
-        .collect();
-    if same_name.is_empty() {
-        return false;
-    }
-
-    let classes: Vec<SymbolId> = subtrees(l.tpd, root)
-        .into_iter()
-        .filter(|&t| matches!(l.tpd.tree(t), Tree::TypeDef { .. }))
-        .filter_map(|t| l.tpd.sym(t).filter(|&c| l.u.is_class(c)))
-        .collect();
-    classes.into_iter().any(|class| {
-        let (site, bases) = (l.u.this_type(class), l.u.linearization(class));
-        let overridden = |o| bases.iter().skip_while(|&&b| Some(b) != owner).any(|&b| Some(b) == o);
-        same_name.iter().any(|&m| overridden(l.u.symbol(m).owner) && matching(l, site, getter, m))
-    })
+/// A method of a local trait that calls pass values to: the method they call instead, the values,
+/// and whether only `super` calls call it.
+struct Callee<'a> {
+    sym: SymbolId,
+    values: &'a [SymbolId],
+    super_only: bool,
 }
 
 /// Gives the constructor of local trait definition `td` leading parameters `params` standing
@@ -158,8 +134,9 @@ pub fn init_args(l: &mut Lower, class: SymbolId, init: SymbolId, at: Span) -> Re
 }
 
 /// Makes the calls in `root` of the keys of `methods`, and the references to them outside
-/// calls, pass their values first.
-fn pass_values(l: &mut Lower, root: TNodeId, methods: &FxHashMap<SymbolId, &[SymbolId]>) -> Result<()> {
+/// calls, call the method of their callee and pass its values first; of a callee called only by
+/// `super` calls, those calls.
+fn pass_values(l: &mut Lower, root: TNodeId, methods: &FxHashMap<SymbolId, Callee>) -> Result<()> {
     let trees = subtrees(l.tpd, root);
     let funs: FxHashSet<TNodeId> = trees
         .iter()
@@ -184,7 +161,18 @@ fn pass_values(l: &mut Lower, root: TNodeId, methods: &FxHashMap<SymbolId, &[Sym
             .tpd
             .sym(target)
             .filter(|_| matches!(l.tpd.tree(target), Tree::Select { .. } | Tree::Ident { .. }));
-        let Some((m, &values)) = called.and_then(|m| methods.get(&m).map(|vs| (m, vs))) else { continue };
+        let Some(callee) = called.and_then(|m| methods.get(&m)) else { continue };
+        if callee.super_only && !on_super(l, target) {
+            continue;
+        }
+        let (m, values) = (callee.sym, callee.values);
+        if let Tree::Select { qualifier: qual, .. } = *l.tpd.tree(target)
+            && callee.super_only
+        {
+            let select = l.select(qual, m, l.tpd.span(target));
+            let tree = l.tpd.tree(select).clone();
+            (l.tpd.get_mut(target).tree, l.tpd.get_mut(target).sym) = (tree, Some(m));
+        }
         let span = l.tpd.span(reference);
         let fun = match reference == t {
             true => {

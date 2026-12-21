@@ -99,10 +99,10 @@ fn is_member(l: &Lower, s: SymbolId) -> bool {
 }
 
 /// Whether method `m` has no body, one of the unit's in `deferred` or the library's, and is neither
-/// the setter of a class parameter, as `x_=` of `class C(var x: Int)`, nor the accessor of a local
-/// trait's lazy value another method computes.
+/// the setter of a class parameter, as `x_=` of `class C(var x: Int)`, nor an accessor or method of
+/// a local trait another method computes.
 pub fn is_deferred(l: &Lower, deferred: &FxHashSet<SymbolId>, m: SymbolId) -> bool {
     let bodyless =
         deferred.contains(&m) || l.u.is_deferred(m) || l.u.symbol(m).tree.is_some() && l.u.body(m).is_none();
-    bodyless && !is_param_accessor(l, m) && !l.lifted.trait_lazies.contains_key(&m)
+    bodyless && !is_param_accessor(l, m) && !l.lifted.trait_bodies.contains_key(&m)
 }

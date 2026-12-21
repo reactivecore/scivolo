@@ -167,6 +167,7 @@ pub(crate) mod tailrec;
 mod trait_fields;
 mod trait_init;
 mod trait_lazies;
+mod trait_overrides;
 mod trait_params;
 mod tree_copy;
 mod tree_order;

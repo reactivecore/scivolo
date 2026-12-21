@@ -61,7 +61,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 93 | Scala Native | not reported | no |
 | 94 | Scala Native | not reported | no |
 | 99 | Scala Native | not reported | no |
-| 100 | dotty | not reported | yes |
+| 100 | dotty | not reported | no |
 | 101 | dotty | not reported | no |
 | 102 | dotty | not reported | no |
 | 103 | dotty | not reported | no |
@@ -2942,8 +2942,10 @@ the release binaries, run from the repository root:
 
      - **Expected**: `7`.
      - **Observed**: `java.lang.StackOverflowError`.
-     - **Checked**: 2026-12-20, reproduces.
-     - **scivolo**: yes — the VM throws the same error.
+     - **Checked**: 2026-12-21, reproduces.
+     - **scivolo**: no — prints `7` on the VM, as an executable and on the JVM: a method of a local trait that uses
+       values and that a member of the unit overrides stays deferred, its body moved to a method taking them, which
+       only `super` calls and the classes' forwarders call (case 3, #1144).
 101. **A lazy value or object of a local trait that uses a value of the enclosing method is computed at each use**:
      `LambdaLift` gives `Q.u` the parameter `a`, not the class's accessor `K.u()`, which caches; `k.u` becomes
      `k.u(a)`, which calls the trait's method. Threads each compute it too. `override lazy val u` in

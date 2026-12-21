@@ -22,9 +22,25 @@ pub fn forwarded(l: &mut Lower, class: SymbolId, mixin: SymbolId) -> Vec<SymbolI
                 && !beyond_jdk_view(l.u, meth)
                 && permits(l, class, meth)
                 && needs_forwarder(l, class, meth)
-                && (l.options.force_forwarders || needed_unforced(l, class, mixin, meth))
+                && (l.options.force_forwarders
+                    || local_override(l, class, mixin, meth)
+                    || needed_unforced(l, class, mixin, meth))
         })
         .collect()
+}
+
+/// Whether `meth` is a method of local trait `mixin` that is overridden, or overrides a member of
+/// another base class of `class`, whose captured values `LambdaLift` may give it as parameters.
+fn local_override(l: &mut Lower, class: SymbolId, mixin: SymbolId, meth: SymbolId) -> bool {
+    if l.lifted.trait_overridden.contains(&meth) {
+        return true;
+    }
+    if !super::dependencies::is_local(l, mixin) {
+        return false;
+    }
+    let wanted = Wanted::new(l, meth, class);
+    let bases = erased_linearization(l, class);
+    bases.into_iter().any(|base| base != mixin && !matching_decls(l, base, &wanted).is_empty())
 }
 
 /// Whether `meth` is a method `class` inherits as it is: the first non-private concrete method

@@ -408,9 +408,11 @@ jvm/topunionpatterns	same
 jvm/traitarglambdas	same		
 jvm/traitjavafields	same		
 jvm/traitlazycaptures	differ	basic$$anon$1.class basic$.class basic$K$2.class basic$Q$2.class bridged$$anon$4.class bridged$K$20.class bridged$Q$20.class bridged$R$2.class byName$.class byName$K$7.class byName$Q$7.class more$.class more$K$10.class more$K$11.class more$K$12.class more$K$14$.class more$K$15.class more$K$16.class more$L$2.class more$L$3.class more$Out$$anon$3.class more$Out$Q$16.class more$Out.class more$Q$10.class more$Q$11.class more$Q$12.class more$Q$13.class more$Q$14.class more$Q$15.class more$R$1.class nested$.class nested$K$3.class nested$Q$3$$anon$2.class nested$Q$3$C.class nested$Q$3$R.class nested$Q$3.class objects$.class objects$K$5.class objects$Q$5$D$.class objects$Q$5$D.class objects$Q$5$E$.class objects$Q$5.class overridden$$anon$5.class overridden$.class overridden$K$22.class overridden$Q$22.class threads$.class threads$K$9.class threads$Q$9.class traitLazy$.class traitLazy$K$1.class traitLazy$Q$1.class traitLazy$X$1.class twice$.class twice$K$17.class twice$K$18.class twice$K$19.class twice$Q$17.class twice$Q$19$O$.class twice$Q$19.class two$.class two$K$4.class two$L$1.class two$M$1.class two$P$1.class two$Q$4.class two$S$1.class units$.class units$K$21.class units$Q$21.class unsafe$.class unsafe$K$6.class unsafe$Q$6.class vars$.class vars$K$8.class vars$Q$8.class	upstream bug 101 (case 3)
+jvm/traitoverridecaptures	differ	traitoverridecaptures$$anon$1.class traitoverridecaptures$$anon$2.class traitoverridecaptures$$anon$3.class traitoverridecaptures$.class traitoverridecaptures$A$1.class traitoverridecaptures$A$10.class traitoverridecaptures$A$11.class traitoverridecaptures$A$12.class traitoverridecaptures$A$13.class traitoverridecaptures$A$14.class traitoverridecaptures$A$15.class traitoverridecaptures$A$2.class traitoverridecaptures$A$3.class traitoverridecaptures$A$5.class traitoverridecaptures$A$6.class traitoverridecaptures$A$7.class traitoverridecaptures$A$8.class traitoverridecaptures$A$9.class traitoverridecaptures$B$1.class traitoverridecaptures$B$5.class traitoverridecaptures$B$6.class traitoverridecaptures$B$7.class traitoverridecaptures$K$1.class traitoverridecaptures$K$10.class traitoverridecaptures$K$11.class traitoverridecaptures$K$12.class traitoverridecaptures$K$14.class traitoverridecaptures$K$15.class traitoverridecaptures$K$2.class traitoverridecaptures$K$3.class traitoverridecaptures$K$4.class traitoverridecaptures$K$5.class traitoverridecaptures$K$6.class traitoverridecaptures$K$7.class traitoverridecaptures$K$8.class traitoverridecaptures$K$9.class traitoverridecaptures$L$1.class traitoverridecaptures$L$2.class traitoverridecaptures$L$3.class traitoverridecaptures$Q$1$$anon$4.class traitoverridecaptures$Q$1.class	upstream bug 100 (case 3)
+jvm/traitoverridesunforced	differ	traitoverridesunforced$.class traitoverridesunforced$A$1.class traitoverridesunforced$B$1.class traitoverridesunforced$B$2.class traitoverridesunforced$K$1.class traitoverridesunforced$K$3.class traitoverridesunforced$L$1.class traitoverridesunforced$L$2.class	upstream bug 100 (case 3)
 jvm/traitparams	scalac failed		compiles against its lib
 jvm/traits	same		
-jvm/traitsupercaptures	same		
+jvm/traitsupercaptures	differ	traitsupercaptures$K$1.class traitsupercaptures$P$1.class	upstream bug 100 (case 3)
 jvm/traitvalues	same		
 jvm/transparentfunctions	differ	TransparentFunctions$.class	#1015
 jvm/transparentmacros	scalac failed		compiles against its lib
@@ -514,7 +516,7 @@ programs/TDanonnested	same
 programs/TDcontextbridge	same		
 programs/TDextshared	same		
 programs/TDsupercapture	same		
-programs/TDtraitlocals	same		
+programs/TDtraitlocals	differ	TDtraitlocals$T1$1$C2.class TDtraitlocals$T1$1$T2.class	upstream bug 100 (case 3)
 programs/Tc26matches	same		
 programs/Ti26implicits	same		
 programs/abstractpatterns	same		
@@ -675,7 +677,7 @@ programs/locallifts	same
 programs/localobjectlazy	same		
 programs/localobjects	same		
 programs/localsuperclasses	same		
-programs/localtraits	same		
+programs/localtraits	differ	Shapes$Base$2.class Shapes$Plus$1.class	upstream bug 100 (case 3)
 programs/loops	same		
 programs/lowerfixes	differ	Maker$.class	#1032
 programs/lowerfixes2	differ	M$.class	#1032
