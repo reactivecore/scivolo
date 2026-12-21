@@ -7,6 +7,7 @@ use super::{Answer, Fallible, unsupported};
 use crate::host::Host;
 use tasty::FileId;
 use typer::Refusal;
+use typer::inlining::FilledHole;
 use typer::tpd::TNodeId;
 
 /// The refusal of a position in no source of the run and no quote of one source.
@@ -17,23 +18,53 @@ impl Host {
     /// there or a tree inside it: a number past those of the run's sources, and the offsets the
     /// quote records. Refuses a tree no quote holds and a quote with trees of several sources.
     pub fn quote_pos(&self, t: TNodeId) -> Answer {
-        let span = self.tpd.span(t);
-        let file = self.quote_file(t).filter(|_| span.exists()).ok_or(OUTSIDE)?;
+        let (file, span) = match self.made.at_holes.get(&t) {
+            Some(&at_hole) => at_hole.ok_or(OUTSIDE)?,
+            None => (self.quote_file(t).ok_or(OUTSIDE)?, self.tpd.span(t)),
+        };
+        if !span.exists() {
+            return Err(OUTSIDE);
+        }
         self.u.only_source(file).ok_or(OUTSIDE)?;
         let span = span.without_inlined_call().in_own_source();
         let number = self.sources.len() as u32 + file.0;
         Ok((vec![number as i32, span.start() as i32, span.end() as i32], None))
     }
 
-    /// Notes quote `root`'s file for `filled`, its copy with its holes filled, and for the copies
-    /// of the quotes in `fillings`, the trees filling its holes with their copies.
-    pub fn note_filled(&mut self, root: TNodeId, filled: TNodeId, fillings: Vec<(TNodeId, TNodeId)>) {
-        for (tree, copy) in [(root, filled)].into_iter().chain(fillings.iter().copied()) {
-            if let Some(&file) = self.made.quote_files.get(&tree) {
-                self.made.quote_files.insert(copy, file);
-            }
+    /// Notes quote `root`'s file for `filled`, its copy with its holes filled, and for the
+    /// copies of the quotes in `fillings`, its filled holes; places the copy of a filling at its
+    /// hole as `hole_position` does.
+    pub fn note_filled(&mut self, root: TNodeId, filled: TNodeId, fillings: Vec<FilledHole>) {
+        if let Some(&file) = self.made.quote_files.get(&root) {
+            self.made.quote_files.insert(filled, file);
         }
-        self.made.fillings.extend(fillings.into_iter().map(|(_, copy)| copy));
+
+        for f in fillings {
+            let own = self.made.quote_files.get(&f.filling).copied();
+            if let Some(file) = own {
+                self.made.quote_files.insert(f.copy, file);
+            }
+            if let Some(&outer) = self.made.quote_files.get(&f.quote)
+                && let Some(at_hole) = self.hole_position(outer, own)
+            {
+                self.made.at_holes.insert(f.copy, at_hole.then_some((outer, f.hole)));
+            }
+            self.made.fillings.insert(f.copy);
+        }
+    }
+
+    /// Whether the copy of a tree filling a hole of a quote of file `outer` is placed at the hole,
+    /// in `outer`'s source, as dotty's `spliceTerms` places a filling of another source; none for
+    /// a quote of `own` file with `outer`'s source, which keeps its own position; `Some(false)`
+    /// refuses a filling of an unknown source.
+    fn hole_position(&self, outer: FileId, own: Option<FileId>) -> Option<bool> {
+        let Some(own) = own else { return Some(true) };
+        let path = |f: FileId| self.u.only_source(f).map(|(path, _)| path);
+        match (path(outer), path(own)) {
+            (Some(o), Some(p)) if o == p => None,
+            (Some(_), Some(_)) => Some(true),
+            _ => Some(false),
+        }
     }
 
     /// The TASTy file of the quote whose tree holds `t` outside the fillings of its holes, none if

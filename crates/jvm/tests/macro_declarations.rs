@@ -184,7 +184,8 @@ fn a_quote_of_a_library_without_its_source_has_a_position() {
 }
 
 /// Reads the positions of definitions inside a library's quote and inside the quote of another
-/// file filling its hole (#1251): those of their sources, as dotty gives them.
+/// file filling its hole (#1251): those of their sources, as dotty gives them; the filling itself
+/// is at its hole.
 #[test]
 fn definitions_inside_a_quote_of_a_library_have_positions() {
     let helper = "package pq\nimport scala.quoted.*\nobject H:\n  def mk(using Quotes): Expr[Int] =\n    \
@@ -199,6 +200,7 @@ fn definitions_inside_a_quote_of_a_library_have_positions() {
                val found = collection.mutable.ListBuffer.empty[String]\n    new TreeTraverser:\n      \
                override def traverseTree(t: Tree)(owner: Symbol): Unit =\n        t match\n          \
                case d: ValDef => found += s\"${d.name} ${d.pos.startLine} ${d.pos.startColumn} ${d.pos.endColumn}\"\n          \
+               case i: Inlined => found += s\"${i.pos.startLine} ${i.pos.startColumn} ${i.pos.endColumn}\"\n          \
                case _ =>\n        super.traverseTree(t)(owner)\n    \
                .traverseTree(e.asTerm)(Symbol.spliceOwner)\n    Expr(found.mkString(\", \"))\n";
     let (lib_dir, compiled) = compile("quote-defs-lib", &[("H.scala", helper), ("M.scala", lib)], &[]);
@@ -210,7 +212,7 @@ fn definitions_inside_a_quote_of_a_library_have_positions() {
     let (dir, compiled) = compile("quote-defs", &[("U.scala", code)], &["--cp", &out]);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     if let Some(printed) = printed_with(&dir, &out, "U") {
-        assert_eq!(printed, "6\nz 14 6 15, y 4 7 16\n");
+        assert_eq!(printed, "6\n14 6 19, z 14 6 15, 15 9 13, 15 9 13, y 4 7 16\n");
     }
     let _ = std::fs::remove_dir_all(&lib_dir);
     let _ = std::fs::remove_dir_all(&dir);

@@ -8,6 +8,7 @@ use super::{Inlining, Reflect, Unsupported};
 use crate::tpd::{TNodeId, Tree as T, TreeTypeMap};
 use crate::typer::Refusal;
 use rustc_hash::FxHashMap;
+use syntax::ast::Span;
 use syntax::names::FreshNames;
 use tasty::SymbolId;
 
@@ -27,8 +28,17 @@ pub type Fillings = FxHashMap<TNodeId, Option<Filling>>;
 pub struct Copies {
     pub trees: Vec<(TNodeId, TNodeId)>,
     pub symbols: Vec<(SymbolId, SymbolId)>,
-    /// The trees filling quotes' holes, each with its copy in the filled quote.
-    pub fillings: Vec<(TNodeId, TNodeId)>,
+    /// The holes filled, each with its filling's copy.
+    pub fillings: Vec<FilledHole>,
+}
+
+/// A quote's hole filled: the quote, the hole's span, the tree filling it and its copy.
+#[derive(Clone, Copy)]
+pub struct FilledHole {
+    pub quote: TNodeId,
+    pub hole: Span,
+    pub filling: TNodeId,
+    pub copy: TNodeId,
 }
 
 impl Reflect<'_> {
@@ -82,7 +92,7 @@ impl Inlining<'_> {
         fillings: &Fillings,
         outer: &TreeTypeMap,
         t: TNodeId,
-        filled: &mut Vec<(TNodeId, TNodeId)>,
+        filled: &mut Vec<FilledHole>,
     ) -> Result<TNodeId, Unsupported> {
         let mut owners = FxHashMap::default();
         self.hole_owners(t, None, fillings, &mut owners);
@@ -104,7 +114,7 @@ impl Inlining<'_> {
                     return Some(hole);
                 }
             };
-            filled.push((tree, copy));
+            filled.push(FilledHole { quote: t, hole: i.tpd.span(hole), filling: tree, copy });
             if let Some(&owner) = owners.get(&hole) {
                 i.reown(copy, m.syms.get(&owner).copied().unwrap_or(owner));
             }
