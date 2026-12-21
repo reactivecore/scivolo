@@ -26,8 +26,13 @@ impl Host {
             self.note_copies(copies);
             for s in annotated {
                 let trees = self.made.quote_annotations.get(&s).cloned().unwrap_or_default();
-                let filled = trees.into_iter().map(|t| Ok(self.reflect().fill_holes(t, &fillings)?.0));
-                let filled = filled.collect::<Fallible<Vec<_>>>()?;
+                let mut filled = Vec::with_capacity(trees.len());
+                for t in trees {
+                    let (f, mut copies) = self.reflect().fill_holes(t, &fillings)?;
+                    self.note_filled(t, f, std::mem::take(&mut copies.fillings));
+                    self.note_copies(copies);
+                    filled.push(f);
+                }
                 self.made.quote_annotations.insert(s, filled);
             }
             if let Some(Expr::Quote(q)) = self.exprs.get_mut(expr as usize) {

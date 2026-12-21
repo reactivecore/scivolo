@@ -989,15 +989,23 @@ object M:
     val t = x.asTerm
     val top = (t.asExpr == x).toString
     '{ ${ Expr(top) } + " / " + ${ val a = t.asExpr; Expr(List(a == x, seen.contains(a), x.asTerm.asExpr == x).mkString(",")) } }
+  def inner(using Quotes): Expr[String] = '{ @note("i") def k: String = "v"; k }
+  inline def nest: String = ${ nestImpl }
+  def nestImpl(using Quotes): Expr[String] =
+    val q = '{ @note(${ inner }) def f: String = "f"; f }
+    Expr(q.show)
 "#;
     let defs = "object K { val k = 4 }\n";
-    let call = r#"List(po.M.order, po.M.styp(42), po.M.sc(K.k + 1)).mkString("\n")"#;
-    let dotty = "a=1 f=4 b=5 | new po.note(\"2\") param new po.note(\"3\")\n42s2 | new po.note(\"s1\")\ntrue / true,true,true\n";
+    let call = r#"List(po.M.order, po.M.styp(42), po.M.sc(K.k + 1), po.M.nest).mkString("\n")"#;
+    let nest = "{\n  @po.note({\n    @po.note(\"i\") def k: java.lang.String = \"v\"\n\n    (k: java.lang.String)\n  }) def f: java.lang.String = \"f\"\n\n  (f: java.lang.String)\n}\n";
+    let dotty = format!(
+        "a=1 f=4 b=5 | new po.note(\"2\") param new po.note(\"3\")\n42s2 | new po.note(\"s1\")\ntrue / true,true,true\n{nest}"
+    );
     if let Some(out) = printed_beside("quote-annotation-order-tasty", &[("M.scala", lib)], defs, call) {
         assert_eq!(out, dotty);
     }
     let files = [("M.scala", lib), ("K.scala", defs)];
     if let Some(out) = printed_in_one_run("quote-annotation-order-run", &files, call) {
-        assert_eq!(out, Ok(dotty.to_owned()));
+        assert_eq!(out, Ok(dotty));
     }
 }
