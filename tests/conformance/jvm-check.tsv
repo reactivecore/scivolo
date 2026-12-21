@@ -137,9 +137,11 @@ jvm/inheritedreturns	same
 jvm/inlineaccessortypes	same		
 jvm/inlinearggivens	scalac failed		dotty refuses, suspected dotty bug, upstream bug 66 (case 3), #862
 jvm/inlinedidentifiers	differ	inlinedidentifiers$package$.class	upstream bug 102 (case 3), #913
+jvm/inlinedlambdas	scalac failed		compiles against its lib
 jvm/inlinedlocaltags	same		
 jvm/inlinedmacroerrors	same
 jvm/inlinedsingletons	same		
+jvm/inlinedtraitsuper	scalac failed		compiles against its lib
 jvm/inlinegivens	same		
 jvm/inlinematchalias	same		
 jvm/inlinemirrors	differ	Inlinemirrors$$anon$1.class Inlinemirrors$$anon$2.class Inlinemirrors$$anon$3.class Inlinemirrors$$anon$4.class	upstream bug 9 (case 3)

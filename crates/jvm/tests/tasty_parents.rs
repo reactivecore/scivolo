@@ -230,3 +230,17 @@ fn searches_through_higher_kinded_lambdas_read_from_tasty_end() {
 fn local_overrides_of_library_trait_methods_get_one_forwarder() {
     runs_against_tasty("librarytopoverride", "librarytopoverride");
 }
+
+/// A class mixing in a local trait of an inline method of a library implements the super accessor
+/// the trait's TASTy declares (#1264).
+#[test]
+fn inlined_local_traits_get_their_super_accessors_implemented() {
+    runs_against_tasty("inlinedtraitsuper", "inlinedtraitsuper");
+}
+
+/// Copies of local traits and abstract classes of an inline method of a library keep their
+/// abstract methods, which lambdas implement (#1264).
+#[test]
+fn lambdas_implement_inlined_local_traits() {
+    runs_against_tasty("inlinedlambdas", "inlinedlambdas");
+}

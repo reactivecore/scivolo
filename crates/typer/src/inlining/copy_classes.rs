@@ -58,7 +58,7 @@ impl<'a> Inlining<'a> {
             let info = self.map_type(m, info);
             self.u.set_info(n, info);
         }
-        if self.u.is_deferred(s) {
+        if self.u.is_deferred(s) || self.u.is_tasty_deferred(s) {
             self.u.set_deferred(n, true);
         }
         for c in self.u.annotations(s).to_vec() {

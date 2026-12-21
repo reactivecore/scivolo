@@ -162,12 +162,11 @@ impl Host {
         }
         let sym = self.u.symbol(s);
         let (kind, tasty, opaque) = (sym.kind, sym.tree.is_some(), sym.flags.has(OPAQUE));
-        let param_setter = sym.flags.has(PARAMsetter);
         if !sym.owner.is_some_and(|o| self.u.is_class(o)) || self.u.is_constructor(s) {
             return false;
         }
         match kind {
-            Kind::Val | Kind::Def if tasty => !param_setter && self.u.body(s).is_none(),
+            Kind::Val | Kind::Def if tasty => self.u.is_tasty_deferred(s),
             Kind::Val | Kind::Def => self.u.is_deferred(s),
             Kind::Type => {
                 let info = self.u.info(s);
