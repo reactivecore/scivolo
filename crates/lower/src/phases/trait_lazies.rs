@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/transform/Mixin.scala
 //! The lazy values and objects a class gets from its traits (dotty's `traitInits`, 4.2.1 and
 //! 4.2.2), each made a lazy value of the class, its members named as `LazyVals` names them on
-//! leaving the class; and the split of a lazy value, object or overridden method of a local trait
+//! leaving the class; and the split of a lazy value, object or non-private method of a local trait
 //! that uses local values into a deferred member and a method computing it.
 
 use super::accessor_names::accessor_name;
@@ -24,7 +24,7 @@ use tasty::tags::{FIELDaccessor, LAZY, SYNTHETIC};
 use tasty::{Erased, Flags, Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
-/// The suffix of the method computing a lazy value, object or overridden method of a local trait
+/// The suffix of the method computing a lazy value, object or non-private method of a local trait
 /// that uses local values.
 const CAPTURING: &str = "$capturing";
 

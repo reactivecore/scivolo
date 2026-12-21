@@ -1,0 +1,92 @@
+// Methods of local traits that capture values beside overloads with as many parameters as they
+// take values, in the class, a superclass, another trait, a subclass or a subtrait, beside a
+// `@targetName`, and overriding a generic method (#1273).
+import scala.annotation.targetName
+
+trait TopI { def z(x: Int): Int = 100 }
+abstract class AC { def m(x: Int): Int = 50 }
+trait G[T] { def g(t: T): Int = 1 }
+
+object liftedoverloads {
+  def inClass(a: Int): String = {
+    trait B { def m: Int = a; def call: Int = m }
+    class K extends B { def m(x: Int): Int = 1000 + x }
+    val k = new K
+    s"${k.m} ${k.call} ${k.m(1)} ${(k: B).m}"
+  }
+
+  def twoValues(a: Int, b: Int): String = {
+    trait B { def m: Int = a + b; def call: Int = m }
+    class K extends B { def m(x: Int, y: Int): Int = 1000 }
+    val k = new K
+    s"${k.m} ${k.call} ${k.m(1, 2)}"
+  }
+
+  def mixedOuter(a: Int): String = {
+    trait B { def z: Int = a; def call: Int = z }
+    class K extends B with TopI
+    val k = new K
+    s"${k.z} ${k.call} ${k.z(1)} ${(k: TopI).z(2)}"
+  }
+
+  def baseOuter(a: Int): String = {
+    trait B extends TopI { def z: Int = a; def call: Int = z }
+    class K extends B
+    val k = new K
+    s"${k.z} ${k.call} ${k.z(1)}"
+  }
+
+  def superClass(a: Int): String = {
+    trait B { def m: Int = a; def call: Int = m }
+    class K extends AC with B
+    val k = new K
+    s"${k.m} ${k.call} ${k.m(1)} ${(k: AC).m(2)}"
+  }
+
+  def localMixed(a: Int): String = {
+    trait B { def m: Int = a; def call: Int = m }
+    trait C { def m(x: Int): Int = 60 + x }
+    class K extends B with C
+    class L extends C with B
+    s"${new K().m} ${new K().call} ${new K().m(1)} ${new L().call} ${(new L(): C).m(2)}"
+  }
+
+  def anonymous(a: Int): String = {
+    trait B { def m: Int = a; def call: Int = m }
+    s"${new B { def m(x: Int): Int = 90 + x }.call}"
+  }
+
+  def subTrait(a: Int): String = {
+    trait B { def m: Int = a; def call: Int = m }
+    trait C extends B { def m(x: Int): Int = 80 + x }
+    class K extends C
+    s"${new K().m} ${new K().call} ${new K().m(1)}"
+  }
+
+  def target(a: Int): String = {
+    trait B { @targetName("zz") def z: Int = a; def zz(x: Int): Int = x + 7; def call = z }
+    class K extends B
+    val k = new K
+    s"${k.z} ${k.zz(1)} ${k.call}"
+  }
+
+  def generic(a: Int): String = {
+    trait B extends G[String] { override def g(t: String): Int = a + 10 }
+    class K extends B
+    val k = new K
+    s"${k.g("y")} ${(k: G[String]).g("z")}"
+  }
+
+  def main(args: Array[String]): Unit = {
+    println(inClass(4))
+    println(twoValues(4, 5))
+    println(mixedOuter(4))
+    println(baseOuter(4))
+    println(superClass(4))
+    println(localMixed(4))
+    println(anonymous(4))
+    println(subTrait(4))
+    println(target(4))
+    println(generic(4))
+  }
+}

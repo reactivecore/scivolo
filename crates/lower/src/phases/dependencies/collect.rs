@@ -47,7 +47,7 @@ impl Collect<'_, '_> {
                 let s = sym.expect("a symbol");
                 match l.u.symbol(s).kind {
                     Kind::Def if is_trait_lazy(l, s) => {}
-                    Kind::Def if l.lifted.trait_overridden.contains(&s) && !on_super(l, t) => {}
+                    Kind::Def if l.lifted.trait_split.contains(&s) && !on_super(l, t) => {}
                     Kind::Def => self.add_called(encl, s),
                     Kind::Val | Kind::Param if matches!(l.tpd.tree(t), Tree::Ident { .. }) => {
                         self.mark_free(s, encl);

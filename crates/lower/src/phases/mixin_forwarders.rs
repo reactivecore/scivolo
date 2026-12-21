@@ -32,7 +32,7 @@ pub fn forwarded(l: &mut Lower, class: SymbolId, mixin: SymbolId) -> Vec<SymbolI
 /// Whether `meth` is a method of local trait `mixin` that is overridden, or overrides a member of
 /// another base class of `class`, whose captured values `LambdaLift` may give it as parameters.
 fn local_override(l: &mut Lower, class: SymbolId, mixin: SymbolId, meth: SymbolId) -> bool {
-    if l.lifted.trait_overridden.contains(&meth) {
+    if l.lifted.trait_split.contains(&meth) {
         return true;
     }
     if !super::dependencies::is_local(l, mixin) {

@@ -1,6 +1,7 @@
 //> using options -Xmixin-force-forwarders:false
 // Methods of local traits that override others without using values of the enclosing method, without forced mixin
-// forwarders (#1144): the classes get no forwarders to them, as with dotty.
+// forwarders (#1144): the classes get no forwarders to them, as with dotty; a method that captures values gets
+// one (#1273).
 object declared { def apply(o: Any): String = o.getClass.getDeclaredMethods.map(_.getName).filterNot(_.contains("outer")).sorted.mkString("[", ",", "]") }
 
 trait Abs { def z: Int; def s: Int = z }
