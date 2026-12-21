@@ -72,7 +72,7 @@ class Project:
         return self.config.get("tests", {}).get(module, "test" if version[1].startswith("1.") else "testFull")
 
     def compile_only(self):
-        """Whether CI only compiles the project, its tests taking too long (key `compile-only`)."""
+        """Whether CI only compiles the project (key `compile-only`)."""
         return self.config.get("compile-only", False)
 
     def check(self, dotty, tests):
