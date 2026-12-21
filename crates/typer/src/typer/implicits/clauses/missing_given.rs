@@ -84,10 +84,11 @@ impl ImplicitClause {
         if t.checked_code.is_none() {
             return Some(Words { text, exact: true });
         }
-        let pathless = match suppliers.as_ref().map(|s| &s.found[..]) {
-            Some(&[(s, true)]) => inherited_and_visible(t, s, self.ctx),
-            _ => false,
-        };
+        let tried = suppliers.as_ref().map_or(Vec::new(), |s| {
+            let seen = s.found.iter().filter(|&&(_, seen)| seen).map(|&(c, _)| c);
+            seen.chain(s.bounded.iter().copied()).collect()
+        });
+        let pathless = tried.into_iter().any(|c| inherited_and_visible(t, c, self.ctx));
         let listing = match suppliers.filter(|_| listable && !pathless) {
             Some(s) => t.unsupplied_listing(formal, s, (self.tree, self.ctx)),
             None => Listing::Unlisted,

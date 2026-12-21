@@ -136,7 +136,7 @@ jvm/inheritedreturns	same
 jvm/inlineaccessortypes	same		
 jvm/inlinearggivens	scalac failed		dotty refuses, suspected dotty bug, upstream bug 66 (case 3), #862
 jvm/inlinedidentifiers	differ	inlinedidentifiers$package$.class	upstream bug 102 (case 3), #913
-jvm/inlinedlocaltags	same
+jvm/inlinedlocaltags	same		
 jvm/inlinedmacroerrors	ours failed		same-run macro in typeCheckErrors code refused, #1253; inlined_macro_errors compiles the macros first
 jvm/inlinedsingletons	same		
 jvm/inlinegivens	same		
