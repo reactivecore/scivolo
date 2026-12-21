@@ -92,7 +92,7 @@ Without a file, `scivolo` starts the REPL, with completion, highlighting and his
 `scivolo --dep COORDINATE` adds a library to it.
 
 ```
-Welcome to Scivolo 0.3.3 (target Scala 3.9.0). Type in expressions for evaluation. Or try :help.
+Welcome to Scivolo 0.3.4 (target Scala 3.9.0). Type in expressions for evaluation. Or try :help.
 > case class P(x: Int)
 // defined case class P
 > P(1)
@@ -197,13 +197,13 @@ into Scivolo's cache, once.
 
 ```scala
 // project/plugins.sbt
-addSbtPlugin("net.reactivecore" % "sbt-scivolo" % "0.3.3")
+addSbtPlugin("net.reactivecore" % "sbt-scivolo" % "0.3.4")
 ```
 
 ```scala
 // build.sbt
 scalaVersion := "3.9.0"
-scivoloHome := Some(file("/opt/scivolo-0.3.3-macos-arm64"))   // default: the environment's SCIVOLO_HOME
+scivoloHome := Some(file("/opt/scivolo-0.3.4-macos-arm64"))   // default: the environment's SCIVOLO_HOME
 ThisBuild / scivoloVersion := "0.3.3"                          // release downloaded without a home; default: the plugin's
 ThisBuild / scivoloThreads := 8                                // threads of a compile; default: 4
 ThisBuild / scivoloProcesses := 4                              // experimental: processes of a compile; default: 1
