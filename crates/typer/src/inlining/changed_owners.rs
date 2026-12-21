@@ -27,6 +27,8 @@ pub type Fillings = FxHashMap<TNodeId, Option<Filling>>;
 pub struct Copies {
     pub trees: Vec<(TNodeId, TNodeId)>,
     pub symbols: Vec<(SymbolId, SymbolId)>,
+    /// The trees filling quotes' holes, each with its copy in the filled quote.
+    pub fillings: Vec<(TNodeId, TNodeId)>,
 }
 
 impl Reflect<'_> {
@@ -48,10 +50,13 @@ impl Reflect<'_> {
     /// of their `fillings` with fresh symbols (dotty's `PickledQuotes.spliceTerms`). Refuses an
     /// open hole. Gives the copy and what was copied for it.
     pub fn fill_holes(&mut self, t: TNodeId, fillings: &Fillings) -> Result<(TNodeId, Copies), Refusal> {
-        self.copying(|i| {
+        let mut filled = Vec::new();
+        let (copy, mut copies) = self.copying(|i| {
             let kept = i.symbols_defined_in(t).into_iter().map(|s| (s, s)).collect();
-            i.copy_filled(fillings, &TreeTypeMap { syms: kept, ..TreeTypeMap::default() }, t)
-        })
+            i.copy_filled(fillings, &TreeTypeMap { syms: kept, ..TreeTypeMap::default() }, t, &mut filled)
+        })?;
+        copies.fillings = filled;
+        Ok((copy, copies))
     }
 
     /// Runs `copy`; gives the tree it makes and what it copied.
@@ -70,12 +75,14 @@ impl Reflect<'_> {
 
 impl Inlining<'_> {
     /// Copies `t`, inside a copy through `outer`, with its holes replaced by copies of their
-    /// fillings, whose outermost definitions the definition enclosing the hole in `t` owns.
+    /// fillings, whose outermost definitions the definition enclosing the hole in `t` owns. Lists
+    /// each filling with its copy in `filled`.
     fn copy_filled(
         &mut self,
         fillings: &Fillings,
         outer: &TreeTypeMap,
         t: TNodeId,
+        filled: &mut Vec<(TNodeId, TNodeId)>,
     ) -> Result<TNodeId, Unsupported> {
         let mut owners = FxHashMap::default();
         self.hole_owners(t, None, fillings, &mut owners);
@@ -90,10 +97,14 @@ impl Inlining<'_> {
                 failed.get_or_insert(open.into());
                 return Some(hole);
             };
-            let copy = i.copy_filled(fillings, m, tree).unwrap_or_else(|e| {
-                failed.get_or_insert(e);
-                hole
-            });
+            let copy = match i.copy_filled(fillings, m, tree, filled) {
+                Ok(copy) => copy,
+                Err(e) => {
+                    failed.get_or_insert(e);
+                    return Some(hole);
+                }
+            };
+            filled.push((tree, copy));
             if let Some(&owner) = owners.get(&hole) {
                 i.reown(copy, m.syms.get(&owner).copied().unwrap_or(owner));
             }

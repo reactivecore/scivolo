@@ -183,6 +183,39 @@ fn a_quote_of_a_library_without_its_source_has_a_position() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Reads the positions of definitions inside a library's quote and inside the quote of another
+/// file filling its hole (#1251): those of their sources, as dotty gives them.
+#[test]
+fn definitions_inside_a_quote_of_a_library_have_positions() {
+    let helper = "package pq\nimport scala.quoted.*\nobject H:\n  def mk(using Quotes): Expr[Int] =\n    \
+                  '{ val y = 1; y + 1 }\n";
+    let lib = "package pq\nimport scala.quoted.*\nobject M:\n  \
+               inline def line: Int = ${ lineImpl }\n  def lineImpl(using Quotes): Expr[Int] =\n    \
+               import quotes.reflect.*\n    '{ val z = 3; z }.asTerm match\n      \
+               case Inlined(_, _, Block(List(d: ValDef), _)) => Expr(d.pos.startLine)\n      \
+               case Block(List(d: ValDef), _) => Expr(d.pos.startLine)\n      case t => Expr(-1)\n  \
+               inline def lines: String = ${ linesImpl }\n  def linesImpl(using Quotes): Expr[String] =\n    \
+               import quotes.reflect.*\n    val e = '{\n      val z = 3\n      ${ H.mk } + z\n    }\n    \
+               val found = collection.mutable.ListBuffer.empty[String]\n    new TreeTraverser:\n      \
+               override def traverseTree(t: Tree)(owner: Symbol): Unit =\n        t match\n          \
+               case d: ValDef => found += s\"${d.name} ${d.pos.startLine} ${d.pos.startColumn} ${d.pos.endColumn}\"\n          \
+               case _ =>\n        super.traverseTree(t)(owner)\n    \
+               .traverseTree(e.asTerm)(Symbol.spliceOwner)\n    Expr(found.mkString(\", \"))\n";
+    let (lib_dir, compiled) = compile("quote-defs-lib", &[("H.scala", helper), ("M.scala", lib)], &[]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+
+    let out = lib_dir.join("out").to_string_lossy().into_owned();
+    let code = "object U:\n  def main(args: Array[String]): Unit =\n    println(pq.M.line)\n    \
+                println(pq.M.lines)\n";
+    let (dir, compiled) = compile("quote-defs", &[("U.scala", code)], &["--cp", &out]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    if let Some(printed) = printed_with(&dir, &out, "U") {
+        assert_eq!(printed, "6\nz 14 6 15, y 4 7 16\n");
+    }
+    let _ = std::fs::remove_dir_all(&lib_dir);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Checks that `Select.overloaded(new B, "`method`", Nil, List(`arg`))` is refused as `refusal`.
 fn refuses_overloaded(name: &str, method: &str, arg: &str, refusal: &str) {
     let classes = "package p\nimport scala.quoted.*\nclass A:\n  def f(x: Any): String = \"A.Any\"\n  \
