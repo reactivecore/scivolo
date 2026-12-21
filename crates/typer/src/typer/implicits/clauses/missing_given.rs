@@ -9,6 +9,7 @@ use super::super::super::implicit_suppliers::Suppliers;
 use super::super::super::{Typer, errors};
 use super::super::unsettled::is_underspecified;
 use super::ImplicitClause;
+use super::found_candidate::inherited_and_visible;
 use crate::tpd::TNodeId;
 use crate::typer::refusal_errors::{AMBIGUOUS_GIVEN, MISSING_GIVEN};
 use crate::typer::type_mismatch::UNSHOWN;
@@ -83,8 +84,12 @@ impl ImplicitClause {
         if t.checked_code.is_none() {
             return Some(Words { text, exact: true });
         }
-        let tried = suppliers.as_ref().is_some_and(|s| s.found.iter().any(|&(_, seen)| seen));
-        let listing = match suppliers.filter(|_| listable && !tried) {
+        let tried = suppliers.as_ref().map_or(Vec::new(), |s| {
+            let seen = s.found.iter().filter(|&&(_, seen)| seen).map(|&(c, _)| c);
+            seen.chain(s.bounded.iter().copied()).collect()
+        });
+        let pathless = tried.into_iter().any(|c| inherited_and_visible(t, c, self.ctx));
+        let listing = match suppliers.filter(|_| listable && !pathless) {
             Some(s) => t.unsupplied_listing(formal, s, (self.tree, self.ctx)),
             None => Listing::Unlisted,
         };
