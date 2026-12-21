@@ -17,7 +17,7 @@ fn class(u: &mut Universe, owner: &str, name: &str) -> SymbolId {
 
 fn defs(u: &mut Universe, pkg: &str, owner: &str, name: &str) -> Vec<String> {
     let c = class(u, pkg, owner);
-    u.decl(c, name).unwrap().into_iter().map(|m| u.show_def(m)).collect()
+    u.decl(c, name).unwrap().into_iter().map(|m| u.show_repl_def(m)).collect()
 }
 
 fn t(u: &mut Universe, full: &str) -> TypeId {
@@ -123,11 +123,28 @@ fn classes_print_without_their_standard_prefixes() {
         (app(u, "scala.Option", &[int]), "Option[Int]"),
     ];
     for (ty, shown) in cases {
-        assert_eq!(u.show_user(ty), shown);
+        assert_eq!(u.show_repl(ty), shown);
     }
     let map = predef_alias(u, "Map");
     let map = u.intern_applied(map, &[string, int]);
-    assert_eq!(u.show_user(map), "Map[String, Int]");
+    assert_eq!(u.show_repl(map), "Map[String, Int]");
+}
+
+#[test]
+fn messages_show_packages_by_their_full_names() {
+    let Some(mut u) = universe() else { return };
+    let u = &mut u;
+    let int = t(u, "scala.Int");
+    let cases = [
+        (app(u, "scala.collection.Seq", &[int]), "scala.collection.Seq[Int]"),
+        (t(u, "java.lang.reflect.Method"), "java.lang.reflect.Method"),
+        (app(u, "scala.util.Try", &[int]), "scala.util.Try[Int]"),
+        (app(u, "scala.collection.immutable.List", &[int]), "List[Int]"),
+        (t(u, "java.lang.Integer"), "Integer"),
+    ];
+    for (ty, shown) in cases {
+        assert_eq!(u.show_user(ty), shown);
+    }
 }
 
 #[test]
@@ -163,7 +180,7 @@ fn functions_tuples_and_infix_types() {
         (app(u, "scala.Option", &[or]), "Option[Int | String]"),
     ];
     for (ty, shown) in cases {
-        assert_eq!(u.show_user(ty), shown);
+        assert_eq!(u.show_repl(ty), shown);
     }
 }
 
@@ -204,7 +221,7 @@ fn wildcards_constants_singletons_and_lambdas() {
         (list_class, "List"),
     ];
     for (ty, shown) in cases {
-        assert_eq!(u.show_user(ty), shown);
+        assert_eq!(u.show_repl(ty), shown);
     }
 }
 
@@ -233,7 +250,7 @@ fn definitions_of_a_repl_line() {
         u.set_info(s, info);
     }
     let shown: Vec<String> =
-        [lazy_val, var, case_class, alias, object, trait_, def].map(|s| u.show_def(s)).into();
+        [lazy_val, var, case_class, alias, object, trait_, def].map(|s| u.show_repl_def(s)).into();
     let expected = [
         "lazy val x: Int",
         "var y: Point",
@@ -245,5 +262,5 @@ fn definitions_of_a_repl_line() {
     ];
     assert_eq!(shown, expected);
     let x = u.intern_type(Type::Sym(None, lazy_val));
-    assert_eq!(u.show_user(x), "x.type");
+    assert_eq!(u.show_repl(x), "x.type");
 }

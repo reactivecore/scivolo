@@ -206,6 +206,111 @@ fn executables_hold_files_that_need_suspended_ones() {
     assert_eq!(String::from_utf8_lossy(&run.stdout), "5\n");
 }
 
+/// A macro whose implementation makes an object of a class that the run compiles later suspends the
+/// file that calls it until then, as with dotty (#1140).
+#[test]
+fn macros_that_need_a_class_of_the_run_suspend_their_callers() {
+    let big = "import scala.util.FromDigits
+import scala.quoted.*
+case class Big(s: String)
+object Big:
+  given FromDigits[Big]:
+    override inline def fromDigits(digits: String): Big = ${ BigImpl('digits) }
+";
+    let implementation = "import scala.quoted.*
+object BigImpl:
+  def apply(digits: Expr[String])(using Quotes): Expr[Big] =
+    digits.value match
+      case Some(s) =>
+        val Big(t) = Big(s + \"!\")
+        '{ Big(${ Expr(t) }) }
+      case None => '{ Big($digits) }
+";
+    let code = "import scala.language.experimental.genericNumberLiterals
+object Use:
+  def main(args: Array[String]): Unit =
+    val x: Big = 1234
+    println(x)
+";
+    let files = [("Big.scala", big), ("BigImpl.scala", implementation), ("Use.scala", code)];
+    let dir = sources("missing-class", &files);
+    assert_success(&aot(&dir, &["-d", "out", "Big.scala", "BigImpl.scala", "Use.scala"]));
+    assert_eq!(output_of(&dir, &["out"], "Use"), "Big(1234!)\n");
+}
+
+/// The new version of a macro expands although a macro of the class path has run the old one, and
+/// that macro runs the new one too (#1151).
+#[test]
+fn a_recompiled_macro_replaces_the_version_a_macro_has_run() {
+    let mac = |n: i32| {
+        format!(
+            "import scala.quoted.*\nobject M {{ inline def v: Int = ${{ impl }}; \
+             def impl(using Quotes): Expr[Int] = Expr({n}); def helper: Int = {n} }}\n"
+        )
+    };
+    let calling = "import scala.quoted.*\nobject H { inline def v: Int = ${ impl }; \
+                   def impl(using Quotes): Expr[Int] = Expr(M.helper + 200) }\n";
+    let code = "object U { def main(args: Array[String]): Unit = println((H.v, M.v)) }\n";
+    let dir = sources("recompiled", &[("M.scala", &mac(2)), ("H.scala", calling), ("U.scala", code)]);
+    std::fs::create_dir_all(dir.join("out")).expect("an output directory");
+    let compile =
+        |files: &[&str]| assert_success(&aot(&dir, &[&["--cp", "out", "-d", "out"], files].concat()));
+    compile(&["M.scala", "H.scala", "U.scala"]);
+    std::fs::write(dir.join("M.scala"), mac(3)).expect("a source file");
+    compile(&["M.scala", "U.scala"]);
+    assert_eq!(output_of(&dir, &["out"], "U"), "(203,3)\n");
+}
+
+/// Defines macro `Lib.v`, which gives `n`, and method `Lib.helper`, also `n`; `first` comes before.
+fn recompiled_lib(n: i32, first: &str) -> String {
+    format!(
+        "import scala.quoted.*\nobject Lib {{ {first} inline def v: Int = ${{ impl }}; \
+         def impl(using Quotes): Expr[Int] = Expr({n}); def helper: Int = {n} }}\n"
+    )
+}
+
+/// Defines a macro whose implementation runs `Lib.helper`.
+const CALLS_LIB: &str = "import scala.quoted.*\nobject H { inline def v: Int = ${ impl }; \
+                         def impl(using Quotes): Expr[Int] = Expr(Lib.helper + 200) }\n";
+
+/// Calls the macros of `CALLS_LIB` and `recompiled_lib`.
+const CALLS_BOTH: &str = "object U { def main(args: Array[String]): Unit = println((H.v, Lib.v)) }\n";
+
+/// The new version of a macro that only the second run compiles expands in the third, although the
+/// VM has loaded the old one in the first (#1151).
+#[test]
+fn a_macro_recompiled_in_the_second_run_replaces_its_old_version() {
+    let first = "import scala.quoted.*\nobject First { inline def v: Int = ${ impl }; \
+                 def impl(using Quotes): Expr[Int] = Expr(1) }\n";
+    let lib = |n| recompiled_lib(n, "val w = First.v;");
+    let files =
+        [("First.scala", first), ("Lib.scala", &lib(2)), ("H.scala", CALLS_LIB), ("U.scala", CALLS_BOTH)];
+    let dir = sources("recompiled-second", &files);
+    std::fs::create_dir_all(dir.join("out")).expect("an output directory");
+    let compile =
+        |files: &[&str]| assert_success(&aot(&dir, &[&["--cp", "out", "-d", "out"], files].concat()));
+    compile(&["First.scala", "Lib.scala"]);
+    compile(&["H.scala"]);
+    std::fs::write(dir.join("Lib.scala"), lib(3)).expect("a source file");
+    compile(&["First.scala", "Lib.scala", "U.scala"]);
+    assert_eq!(output_of(&dir, &["out"], "U"), "(203,3)\n");
+}
+
+/// The new version of a macro expands although the VM has loaded the old one from a jar (#1151).
+#[test]
+fn a_recompiled_macro_replaces_the_version_of_a_jar() {
+    let lib = |n| format!("package lib\n{}", recompiled_lib(n, ""));
+    let [calls_lib, calls_both] = [CALLS_LIB, CALLS_BOTH].map(|text| format!("import lib.Lib\n{text}"));
+    let files = [("Lib.scala", &*lib(2)), ("H.scala", &calls_lib), ("U.scala", &calls_both)];
+    let dir = sources("recompiled-jar", &files);
+    assert_success(&aot(&dir, &["-d", "lib", "Lib.scala"]));
+    pack_lib(&dir);
+    assert_success(&aot(&dir, &["--cp", "lib.jar", "-d", "h", "H.scala"]));
+    std::fs::write(dir.join("Lib.scala"), lib(3)).expect("a source file");
+    assert_success(&aot(&dir, &["--cp", "lib.jar", "--cp", "h", "-d", "out", "Lib.scala", "U.scala"]));
+    assert_eq!(output_of(&dir, &["out", "h"], "U"), "(203,3)\n");
+}
+
 /// A macro called in the file that defines it is refused beside other files and alone, with `-d`
 /// and `-o`, as dotty rejects it ("Cannot call macro method impl defined in the same source
 /// file").

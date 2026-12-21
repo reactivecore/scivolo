@@ -1,0 +1,3 @@
+true
+List(Found:    (p : Stream[Pure, Int] => Stream[Pure, List[Int]])
+Required: Stream[IO, Int] => Stream[[x] =>> Any, Any])

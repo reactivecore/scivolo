@@ -69,7 +69,7 @@ impl Typer<'_> {
             _ if top && o.flags.has(OBJECT) => format!("{}.{name}", tasty::module_name(&o.name)?),
             _ if full && o.flags.has(OBJECT) => {
                 let path = format!("{}.{name}", self.object_path(owner)?);
-                return (self.u.show_message(t) == format!("{path}.type")).then_some(path);
+                return (self.u.show_user(t) == format!("{path}.type")).then_some(path);
             }
             _ => return None,
         };

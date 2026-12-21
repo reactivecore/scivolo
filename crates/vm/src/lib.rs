@@ -25,7 +25,7 @@ mod world;
 pub const PORTABLE: bool = cfg!(portable);
 
 pub use class::{CLINIT, FieldSlot, array_names, instance_fields};
-pub use classpath::{Classpath, MissingClasses};
+pub use classpath::{Classpath, MissingClasses, is_defined_in};
 pub use error::{Gap, Internal, Link, VmError};
 pub use gcinfo::FIRST_ARRAY;
 pub use interp::{

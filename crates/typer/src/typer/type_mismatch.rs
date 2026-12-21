@@ -7,7 +7,6 @@
 use super::Typer;
 use super::constants::{is_numeric, of_type};
 use super::patterns::MAX_ALIAS_STEPS;
-use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
 use tasty::{Kind, Type, TypeId};
@@ -17,16 +16,15 @@ use tasty::{Kind, Type, TypeId};
 pub const UNSHOWN: [&str; 6] = ["<notype", "<error", "<none", "<TEMPLATE", "$anon", "<: Object"];
 
 impl Typer<'_> {
-    /// Reports dotty's `TypeMismatch` for `tree` in `ctx`, whose type neither conforms to `pt`
+    /// Reports dotty's `TypeMismatch` for `tree`, whose type neither conforms to `pt`
     /// nor converts to it, with the note of a conversion not searched (`TooUnspecific`) and of a
     /// match type that does not reduce; an error tree, also, without a report, where an error
     /// reported before is part of one of the types. `None`, a refusal, after a refusal that is
     /// no error's or bounds propagated too deeply, where the tree is synthetic, dotty may still
     /// conform or convert it (`mismatch_uncertain`), `pt` is a context function type, the found
     /// type holds open type variables, or, outside the code of `typeChecks`, dotty's message
-    /// shows the types otherwise (`mismatch_text`). In the code of `typeCheckErrors`, its
-    /// messages are unknown where dotty's may suggest an import.
-    pub fn type_mismatch(&mut self, tree: TNodeId, pt: TypeId, ctx: Ctx) -> Option<TNodeId> {
+    /// shows the types otherwise (`mismatch_text`).
+    pub fn type_mismatch(&mut self, tree: TNodeId, pt: TypeId) -> Option<TNodeId> {
         let span = self.written_span(tree);
         let found = self.tpd.tpe(tree);
         let parts = [self.type_parts(found), self.type_parts(pt)].concat();
@@ -56,9 +54,6 @@ impl Typer<'_> {
         }
         msg.text += &note;
         self.diags.error_at(span.start(), span.end(), span.point(), msg);
-        if self.checked_code.is_some() && !unspecific && self.view_suggested(widened, pt, ctx) {
-            self.unlisted_messages();
-        }
         Some(self.error_tree(span))
     }
 

@@ -160,7 +160,7 @@ impl Typer<'_> {
             Ok(None) if let Some(defined) = self.defined_fail_bottom(pt) => {
                 self.adapt(tree, Pt::Type(defined), ctx)
             }
-            Ok(None) => self.type_mismatch(tree, pt, ctx).unwrap_or_else(|| {
+            Ok(None) => self.type_mismatch(tree, pt).unwrap_or_else(|| {
                 let what = match self.mismatch_uncertain(tree, pt) {
                     true => super::report::UNCERTAIN_MISMATCH,
                     false => super::report::MISMATCH,

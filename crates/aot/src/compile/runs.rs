@@ -5,6 +5,7 @@ use super::macro_vm::MacroVm;
 use super::outputs::{self, Outputs};
 use crate::R;
 use crate::frontend::Unit;
+use jvmgen::macro_vm::EarlierTasty;
 use jvmgen::suspended::{self, Learned};
 use lower::{Backend, FileRefusal, Isolated, Options, Refusal, driver};
 use macros::{Settings, VmMacros};
@@ -77,7 +78,7 @@ pub fn compile(
     let sources = unit.files.iter().map(|f| SourceFile::new(f.name.clone(), f.text.clone())).collect();
     let settings = Settings { quirks: unit.quirks, ..options.macros.clone() };
     let macros = VmMacros { vm: &mut vm, sources, settings };
-    let mut runner = MacroVm { macros, jars: request.jars, later: false };
+    let mut runner = MacroVm { macros, jars: request.jars, later: false, earlier: EarlierTasty::default() };
 
     let zinc = request.zinc_api;
     let mut generate = |l: &mut lower::Lower, root, pickles| {

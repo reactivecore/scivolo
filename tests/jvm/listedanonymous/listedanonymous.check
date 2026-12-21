@@ -1,0 +1,11 @@
+1: No given instance of type Show[Plain] was found for parameter x$2 of method sh
+1: No given instance of type Show[List[Plain]] was found for parameter x$2 of method sh
+1: No given instance of type Show[List[List[Plain]]] was found for parameter x$2 of method sh
+1: No given instance of type Show[(Int, Plain)] was found for parameter x$2 of method sh
+1: No given instance of type Show[(Plain, Plain)] was found for parameter x$2 of method sh
+1: No given instance of type Show[Plain] was found for parameter x$3 of method two
+1: No given instance of type Show[List[Plain]] was found for parameter x$3 of method two
+2: No given instance of type Show[List[String]] was found for parameter x$2 of method sh ## No given instance of type Show[List[Plain]] was found for parameter x$2 of method sh
+2: Found:    (x : Int)|Required: String ## No given instance of type Show[List[Plain]] was found for parameter x$2 of method sh
+1: Ambiguous given instances: both given instance a in object Amb and given instance b in object Amb match type Amb[Int] of parameter x$2 of method amb
+1: No given instance of type Show[List[Plain]] was found for parameter x of method summon in object Predef

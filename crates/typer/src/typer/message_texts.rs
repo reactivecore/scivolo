@@ -6,7 +6,7 @@ use tasty::tags::OBJECT;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// `t` as dotty's messages show it with `show_message`, if each part of it is concrete or a
+    /// `t` as dotty's messages show it with `show_user`, if each part of it is concrete or a
     /// wildcard (`?`, `? <: Hi`) and a class or type in a package or through objects from one, and
     /// it is not a singleton.
     pub fn message_text(&mut self, t: TypeId) -> Option<String> {
@@ -48,7 +48,7 @@ impl Typer<'_> {
                 return None;
             }
         }
-        let text = self.u.show_message(t);
+        let text = self.u.show_user(t);
         let plain = wildcard || !text.replace("?=>", "").contains(['<', '?']);
         (plain && text.len() <= MAX_ONE_LINE).then_some(text)
     }

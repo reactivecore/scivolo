@@ -1,3 +1,4 @@
+use crate::dotty_options::is_unknown;
 use crate::wconf::{WCONF, with_wconf_warning};
 use syntax::config::Config;
 use syntax::diag::Diagnostics;
@@ -29,9 +30,9 @@ pub struct Options {
     /// The Java release of `-java-output-version N`, if given: the class files' version and the
     /// JDK API the sources see.
     pub java_output_version: Option<u16>,
-    /// The warnings dotty reports on the deprecated options given, as `Option -Ykind-projector
-    /// is deprecated: Use -Xkind-projector instead.`
-    pub deprecations: Vec<String>,
+    /// The warnings dotty reports on the options given, in their order: `Option -Ykind-projector
+    /// is deprecated: Use -Xkind-projector instead.`, `bad option '-Yfoo' was ignored`.
+    pub option_warnings: Vec<String>,
     /// The SemanticDB files asked for, if any.
     pub semanticdb: Option<typer::semanticdb::Settings>,
 }
@@ -70,11 +71,13 @@ fn is_unchecked_feature(o: &str) -> bool {
 
 impl Options {
     /// The settings given by `options`, which ignore options without effect on the code
-    /// dotty generates that the frontend does not implement; else the first option the
-    /// frontend does not implement.
+    /// dotty generates that the frontend does not implement, and with a warning those dotty does
+    /// not know; else the first option the frontend does not implement.
     pub fn checked(options: &[&str]) -> Result<Options, String> {
+        let option_warnings = option_warnings(options);
+        let options: Vec<&str> = options.iter().copied().filter(|o| !is_unknown(o)).collect();
         let threads = |n: &usize| (1..=MAX_BACKEND_PARALLELISM).contains(n);
-        let (backend_parallelism, options) = last_valued(options, BACKEND_PARALLELISM, threads)?;
+        let (backend_parallelism, options) = last_valued(&options, BACKEND_PARALLELISM, threads)?;
         let release = |n: &u16| JAVA_OUTPUT_VERSIONS.contains(n);
         let (java_output_version, options) = last_valued(&options, JAVA_OUTPUT_VERSION, release)?;
         let (semanticdb, options) = typer::semanticdb::Settings::extract(&options)?;
@@ -94,7 +97,6 @@ impl Options {
             .filter(|o| !macros::Settings::reads(o) && (!no_code_effect(o) || Config::checked(&[o]).is_ok()))
             .collect();
         let config = Config::checked(&rest)?;
-        let deprecations = deprecations(options);
         Ok(Options {
             config,
             fatal,
@@ -103,7 +105,7 @@ impl Options {
             macros,
             backend_parallelism,
             java_output_version,
-            deprecations,
+            option_warnings,
             semanticdb,
         })
     }
@@ -130,7 +132,7 @@ impl Options {
             false => {
                 let diags = Diagnostics { items: diags.unique().into_iter().cloned().collect() };
                 let diags = with_wconf_warning(diags, self.wconf_warning.clone());
-                with_deprecations(diags, self.deprecations.clone())
+                with_option_warnings(diags, self.option_warnings.clone())
             }
         }
     }
@@ -142,25 +144,28 @@ impl Options {
     }
 }
 
-/// The warnings dotty reports on the deprecated options among `options`, in their order (dotty's
-/// `Setting.deprecated`, reported by `CliCommand.checkUsage`).
-fn deprecations(options: &[&str]) -> Vec<String> {
-    let renamed = |o: &&str| {
+/// The warnings dotty reports on the options `options`, in their order: on the deprecated ones
+/// (dotty's `Setting.deprecated`) and those it does not know (`SettingGroup.processArguments`).
+fn option_warnings(options: &[&str]) -> Vec<String> {
+    let warning = |o: &&str| {
+        if is_unknown(o) {
+            return Some(format!("bad option '{o}' was ignored"));
+        }
         let name = o.split_once(':').map_or(*o, |(n, _)| n);
         let &(old, new) = RENAMED.iter().find(|(old, _)| *old == name)?;
         Some(format!("Option {old} is deprecated: Use {new} instead."))
     };
-    options.iter().filter_map(renamed).collect()
+    options.iter().filter_map(warning).collect()
 }
 
-/// Determines the warnings of a run, `warnings`, after the warnings dotty reports first on the
-/// deprecated options given, `deprecations`.
-pub fn with_deprecations(warnings: Diagnostics, deprecations: Vec<String>) -> Diagnostics {
-    if deprecations.is_empty() {
+/// Determines the warnings of a run, `warnings`, after those dotty reports first on the options
+/// given, `option_warnings`.
+fn with_option_warnings(warnings: Diagnostics, option_warnings: Vec<String>) -> Diagnostics {
+    if option_warnings.is_empty() {
         return warnings;
     }
     let mut out = Diagnostics::default();
-    deprecations.into_iter().for_each(|d| out.warning_unpositioned(d));
+    option_warnings.into_iter().for_each(|d| out.warning_unpositioned(d));
     out.items.extend(warnings.items);
     out
 }
@@ -191,7 +196,8 @@ fn last_valued<'a, T: std::str::FromStr>(
     Ok((last, rest))
 }
 
-/// Whether option `o` cannot change the code of a program dotty compiles.
+/// Whether option `o` cannot change the code of a program dotty compiles. `-Xignore-scala2-macros`
+/// changes a call of a Scala 2 macro from an error to one that throws; the typer refuses the call.
 fn no_code_effect(o: &str) -> bool {
     matches!(
         o,
@@ -203,6 +209,8 @@ fn no_code_effect(o: &str) -> bool {
             | "-Yretain-trees"
             | "-Xcheck-macros"
             | "-explain"
+            | "-Ydebug"
+            | "-Xignore-scala2-macros"
     ) || ["-W", "-opt", "-Ycheck", "-J"].iter().any(|p| o.starts_with(p))
 }
 
@@ -242,6 +250,9 @@ mod tests {
             "-rewrite",
             "-J-Xss8m",
             "-explain",
+            "-Ydebug",
+            "-Xignore-scala2-macros",
+            "-language:adhocExtensions,implicitConversions",
         ];
         assert!(!Options::checked(&options).unwrap().config.check_trees);
         let lints = Options::checked(&["-Wunused:all", "-Wnonunit-statement"]).unwrap().config.warnings.lints;
@@ -262,9 +273,23 @@ mod tests {
     fn warns_on_deprecated_options_as_dotty() {
         let options = Options::checked(&["-Ykind-projector:underscores", "-Xkind-projector"]).unwrap();
         assert_eq!(
-            options.deprecations,
+            options.option_warnings,
             ["Option -Ykind-projector is deprecated: Use -Xkind-projector instead."]
         );
+    }
+
+    #[test]
+    fn warns_on_options_dotty_does_not_know() {
+        let options = Options::checked(&["-Yfuture-lazy-vals", "-Ykind-projector", "-Wfoo:x"]).unwrap();
+        assert_eq!(
+            options.option_warnings,
+            [
+                "bad option '-Yfuture-lazy-vals' was ignored",
+                "Option -Ykind-projector is deprecated: Use -Xkind-projector instead.",
+                "bad option '-Wfoo:x' was ignored"
+            ]
+        );
+        assert_eq!(Options::checked(&["-Yfoo", "bar"]).err().as_deref(), Some("bar"));
     }
 
     #[test]

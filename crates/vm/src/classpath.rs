@@ -3,8 +3,10 @@
 mod entries;
 mod missing;
 mod shadow;
+mod superseded;
 
 pub use missing::MissingClasses;
+pub use superseded::is_defined_in;
 
 use crate::member_table::Table;
 use libimage::Image;
@@ -29,6 +31,8 @@ pub struct Classpath {
     read_ahead: rustc_hash::FxHashMap<String, Vec<u8>>,
     /// Asked for the top-level names no root defines.
     missing: Option<Box<dyn MissingClasses>>,
+    /// The top-level classes whose files in the roots before the library's are older versions.
+    superseded: std::collections::HashSet<String>,
 }
 
 impl Classpath {
@@ -40,7 +44,8 @@ impl Classpath {
                 false => ZipArchive::new(File::open(p)?).map(Root::Jar).map_err(io::Error::other),
             })
             .collect::<io::Result<_>>()?;
-        Ok(Self { own: roots.len(), roots, read_ahead: Default::default(), missing: None })
+        let (own, read_ahead, superseded) = (roots.len(), Default::default(), Default::default());
+        Ok(Self { own, roots, read_ahead, missing: None, superseded })
     }
 
     /// `paths`, then the library files of `image`.
@@ -159,15 +164,18 @@ impl Classpath {
         })
     }
 
-    /// Finds the file defining `top` in the roots.
+    /// Finds the file defining `top` in the roots, those before the library left out if it is
+    /// superseded.
     pub fn find_in_roots(&mut self, top: &str) -> Option<Found> {
         let rel = format!("{}.nir", top.replace('.', "/"));
-        if let Some(data) = self.read_ahead.remove(&rel) {
+        let superseded = is_defined_in(top, &self.superseded);
+        if let Some(data) = self.read_ahead.remove(&rel).filter(|_| !superseded) {
             return Some(Found { data: Cow::Owned(data), table: None, library: false });
         }
         let own = self.own;
+        let first = if superseded { own } else { 0 };
         keep_errno(|| {
-            self.roots.iter_mut().enumerate().find_map(|(i, root)| {
+            self.roots.iter_mut().enumerate().skip(first).find_map(|(i, root)| {
                 let (data, table) = match root {
                     Root::Image(image) => {
                         image.find(&rel).map(|(data, table)| (Cow::Borrowed(data), table.map(Table)))?

@@ -82,7 +82,6 @@ fn main() {
     let group = file_group.map(|g| Group::new(g, &sources));
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
     let mut runner = LazyVm::new((Vec::new(), jars[..library_len].to_vec(), cp.clone()), copies, settings);
-    runner.refuses_replaced = true;
     let mut generate = |l: &mut lower::Lower, root, pickles| {
         lower::refusing_panics(Span::NONE, "this unit", || jsgen::unit(l, root, pickles, zinc_api, &js))
     };
