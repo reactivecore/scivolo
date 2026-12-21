@@ -36,7 +36,7 @@ impl Typer<'_> {
         self.mentions_bounded_param_but(types, &[])
     }
 
-    /// `mentions_bounded_param`, not counting the type parameters `explained`.
+    /// Tells what `mentions_bounded_param` tells, not counting the type parameters `explained`.
     pub fn mentions_bounded_param_but(&mut self, types: &[TypeId], explained: &[SymbolId]) -> bool {
         let b = self.u.defn();
         for &t in types {

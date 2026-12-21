@@ -9,7 +9,7 @@ use super::constants::{is_numeric, of_type};
 use super::patterns::MAX_ALIAS_STEPS;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId, VarId};
 
 /// Parts of a type's text that dotty's message shows otherwise: no Scala type, an anonymous
 /// class (`Object with B {...}`), a wildcard's Java `Object` bound (`? >: B`).
@@ -23,6 +23,8 @@ struct ReportedPt {
     clause: String,
     /// The type parameters that name those variables.
     explained: Vec<SymbolId>,
+    /// Those variables.
+    vars: Vec<VarId>,
 }
 
 impl Typer<'_> {
@@ -71,6 +73,7 @@ impl Typer<'_> {
         msg.text += &note;
         if named {
             msg.text += &format!("\n\n{clause}");
+            self.note_explained_bounds(&reported.vars);
         }
         self.diags.error_at(span.start(), span.end(), span.point(), msg);
         Some(self.error_tree(span))
@@ -158,7 +161,8 @@ impl Typer<'_> {
     /// them; `None` where that is not certain.
     fn reported_pt(&mut self, found: TypeId, pt: TypeId) -> Option<ReportedPt> {
         let upper = self.vars_by_reported_bounds(pt);
-        let plain = |pt| Some(ReportedPt { pt, clause: String::new(), explained: Vec::new() });
+        let plain =
+            |pt| Some(ReportedPt { pt, clause: String::new(), explained: Vec::new(), vars: Vec::new() });
         match (self.has_vars(found), self.has_vars(pt)) {
             (true, _) => None,
             (false, false) => plain(pt),
@@ -167,8 +171,8 @@ impl Typer<'_> {
             _ => {
                 let (shown, named) = self.vars_by_origins(upper)?;
                 let clause = self.where_clause(&named).filter(|_| !self.has_vars(shown))?;
-                let explained = named.into_iter().map(|(_, p)| p).collect();
-                Some(ReportedPt { pt: shown, clause, explained })
+                let (vars, explained) = named.into_iter().unzip();
+                Some(ReportedPt { pt: shown, clause, explained, vars })
             }
         }
     }

@@ -18,7 +18,7 @@ use syntax::names::Names;
 use syntax::parse::Parser;
 use syntax::source::SourceFile;
 use tasty::tags::SYNTHETIC;
-use tasty::{Flags, Kind, Symbol, SymbolId};
+use tasty::{Flags, Kind, Symbol, SymbolId, VarId};
 
 /// The refusal of code of `typeChecks` with errors after a refusal an attempt in it undid.
 const UNDONE_REFUSAL: &str = "errors of typeChecks code after an undone refusal";
@@ -69,10 +69,14 @@ impl Typer<'_> {
         let (mark, erasure_mark) = (self.diags.items.len(), self.late.erasure.items.len());
         let (expansion_mark, deferred_mark) = (self.late.expansions.len(), self.deferred_marks());
         let completion_mark = self.late.completion_refusals.len();
+        let watched = self.constraint.watched_changes();
         let outer = (self.unsupported.take(), self.checked_code.replace((block, None)));
         let outer_summons = std::mem::take(&mut self.checked_summons);
         let typed = self.typed(block, Pt::Any, ctx.with_owner(dummy));
         self.report_deferred_errors_since(typed, deferred_mark, mark);
+        if self.constraint.watched_changes() != watched {
+            self.unlisted_messages();
+        }
         let first_refusal = std::mem::replace(&mut self.checked_code, outer.1).and_then(|(_, n)| n);
         let refused = std::mem::replace(&mut self.unsupported, outer.0);
         let completed = self.checked_completion_refusal(completion_mark);
@@ -157,6 +161,14 @@ impl Typer<'_> {
             _ => false,
         };
         self.checked_summons = bodies.values().any(|&b| tpd.exists(b, without_fallback));
+    }
+
+    /// Watches the bounds of type variables `vars` a `where:` clause of the code of `typeChecks`
+    /// explains, which dotty's message shows as they are after typing.
+    pub fn note_explained_bounds(&mut self, vars: &[VarId]) {
+        if self.checked_code.is_some() {
+            vars.iter().for_each(|&v| self.constraint.watch(v));
+        }
     }
 
     /// Marks the messages of the code of `typeChecks` reported so far as not certain, as a
