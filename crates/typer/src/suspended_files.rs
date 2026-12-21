@@ -2,6 +2,7 @@
 //! compile, as dotty's run goes on without its suspended units.
 
 use crate::finish::root_package;
+use crate::inlining::SUSPENDED;
 use crate::pickle::Pickled;
 use crate::sbt::{ClassHashes, ExtractDependencies};
 use crate::tpd::{TNodeId, Tree};
@@ -30,8 +31,9 @@ impl<S> Units<S> {
 
     /// Takes the refusals out of `refused` if `keeps_suspended` is set and each of them suspends
     /// a file, there are no type errors and some file of `files` is left; with the package clause
-    /// of the files left of unit `typed`. Else `typed` and none. The files left out while they
-    /// were typed are pickled into the outlines.
+    /// of the files left of unit `typed`. Else `typed` and none. A file left out while it was
+    /// typed is pickled into the outlines if each of its suspended calls expands to the declared
+    /// type of the inline calls around it, so that its declarations are those of its later run.
     pub fn without_suspended(
         &mut self,
         typer: &mut Typer,
@@ -43,11 +45,23 @@ impl<S> Units<S> {
             return (typed, Vec::new());
         }
         let Some(kept) = self.kept_files(typer, files) else { return (typed, Vec::new()) };
-        let outlined: FxHashSet<SymbolId> = self.outlines.iter().map(|p| p.class).collect();
-        let unpickled = |&f: &TNodeId| !kept.contains(&f) && classes_in(typer, &[f]).is_disjoint(&outlined);
-        let typed_out: Vec<TNodeId> = files.iter().copied().filter(unpickled).collect();
-        self.pickle_outlines(typer, &typed_out);
+        let outlined: Vec<TNodeId> =
+            files.iter().copied().filter(|f| self.outlines_typed(typer, f, &kept)).collect();
+        self.pickle_outlines(typer, &outlined);
         (root_package(typer, &kept), std::mem::take(&mut self.refused))
+    }
+
+    /// Determines whether file `f`, left out of `kept` while it was typed, gets an outline: it has
+    /// none yet, each refusal in it is the plain suspension of a macro call, and none of its
+    /// suspended calls is in `Typer::retyping_suspensions`.
+    fn outlines_typed(&self, typer: &Typer, f: &TNodeId, kept: &[TNodeId]) -> bool {
+        let file = typer.file_of(typer.tpd.span(*f));
+        let outlined: FxHashSet<SymbolId> = self.outlines.iter().map(|p| p.class).collect();
+        let mut refusals = self.refused.iter().filter(|r| typer.file_of(r.at) == file);
+        !kept.contains(f)
+            && !typer.retyping_suspensions.contains(&file)
+            && refusals.all(|r| r.text == SUSPENDED.text)
+            && classes_in(typer, &[*f]).is_disjoint(&outlined)
     }
 
     /// Forgets what pickling and the extraction of the dependencies and SemanticDB occurrences

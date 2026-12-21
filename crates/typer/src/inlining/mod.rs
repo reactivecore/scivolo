@@ -150,6 +150,8 @@ pub struct Inlining<'a> {
     /// Whether the code being expanded expands after dotty's typer, in its inlining phase: in the
     /// expansion of a call of a non-transparent method, not while typing.
     after_typer: bool,
+    /// Whether the code being expanded is in the expansion of a transparent call.
+    in_transparent: bool,
     /// The errors reported while an implicit argument found after the typer is expanded to
     /// check it, `None` outside such an expansion.
     speculative_errors: Option<usize>,
@@ -224,6 +226,7 @@ impl<'a> Inlining<'a> {
             checked: false,
             enclosing_call: None,
             after_typer: false,
+            in_transparent: false,
             speculative_errors: None,
             typer_calls: Vec::new(),
             outer_implicits: Vec::new(),

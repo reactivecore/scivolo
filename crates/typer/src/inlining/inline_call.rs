@@ -109,14 +109,11 @@ impl Inlining<'_> {
             return Ok(reduced);
         }
         let transparent = self.tpd.sym(def).is_some_and(|m| self.u.symbol(m).flags.has(TRANSPARENT));
-        let outer_after_typer = self.after_typer;
+        let (outer_after_typer, outer_transparent) = (self.after_typer, self.in_transparent);
         self.after_typer |= !self.transparent_only && !transparent;
+        self.in_transparent |= transparent;
         self.depth += 1;
-        let mut o = Some(owner);
-        while let Some(x) = o.filter(|&x| self.u.symbol(x).kind != Kind::Class) {
-            o = self.u.symbol(x).owner;
-        }
-        self.enclosing_class = o;
+        self.enclosing_class = self.class_of(owner);
         if !self.transparent_only {
             self.type_this_qualifiers(call);
         }
@@ -129,6 +126,7 @@ impl Inlining<'_> {
         self.expanding.truncate(expanding);
         (self.call_span, self.local_implicits, self.in_macro_result, self.after_typer) =
             (outer_call, outer_implicits, outer_macro, outer_after_typer);
+        self.in_transparent = outer_transparent;
         self.depth -= 1;
         let expand::Expanded { bindings, expansion, this_proxied } = expanded?;
         if op.as_deref() == Some(names::nme::ERROR_METHOD) {
@@ -152,6 +150,15 @@ impl Inlining<'_> {
         let inlined =
             self.tpd.node(T::Inlined { call: Some(call), bindings, expansion }, span, Some(tpe), None);
         self.sealed_opaques(inlined, call, &locals, expanded)
+    }
+
+    /// Finds the class that is `owner` or owns it.
+    fn class_of(&self, owner: SymbolId) -> Option<SymbolId> {
+        let mut o = Some(owner);
+        while let Some(x) = o.filter(|&x| self.u.symbol(x).kind != Kind::Class) {
+            o = self.u.symbol(x).owner;
+        }
+        o
     }
 
     /// A reference to an inline method in `t` at staging level `level` of the expansion, outside

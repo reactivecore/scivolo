@@ -159,9 +159,8 @@ pub fn compile_attributed<R>(
     let sources = (sources, cfgs.as_slice());
     let unpickled = typer.unpickled.take().unwrap_or_default().into_iter();
     let unpickled = unpickled.map(|(at, what)| format!("{what}{}", at_point(&located, at))).collect();
-    let dependencies = std::mem::take(&mut typed.dependencies);
+    let (dependencies, outlines) = (std::mem::take(&mut typed.dependencies), typed.outlines.split_off(0));
     let (classes, semanticdb) = (std::mem::take(&mut typed.pickles), std::mem::take(&mut typed.semanticdb));
-    let outlines = std::mem::take(&mut typed.outlines);
     let pickles = Pickles { classes, refused: unpickled, dependencies, semanticdb, outlines };
     let unit = (typed.root, crate::Waiting::of(&mut typed, &mut typer));
     drop(typer);

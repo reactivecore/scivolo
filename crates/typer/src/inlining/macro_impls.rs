@@ -85,6 +85,7 @@ impl Inlining<'_> {
         args.extend((0..context).map(|_| MacroArg::Quotes));
         let expansion = self.enclosing_call.unwrap_or(self.outermost_span);
         let while_typing = self.transparent_only;
+        let fixed_type = !self.in_transparent && !self.checked && self.typer_calls.is_empty();
         Ok(MacroCall {
             method,
             receiver,
@@ -95,6 +96,7 @@ impl Inlining<'_> {
             expansion,
             searched: Vec::new(),
             while_typing,
+            fixed_type,
             parked: None,
             abandon: false,
             completing: self.host.completing(),

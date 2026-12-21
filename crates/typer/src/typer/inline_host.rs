@@ -3,13 +3,12 @@
 
 use super::deferred_errors::NotedText;
 use super::implicits::{OTHER_ELEMENTS, UNLISTED, summoned_expansion_failure_text, summoned_not_found_text};
-use super::{Refusal, RefusalKind, SearchSite, Typer, errors};
+use super::{Refusal, SearchSite, Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
-    AnnotationCall, Annotations, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector,
-    Inlining, Lent, MacroCall, MacroError, MacroRefusal, Macros,
+    AnnotationCall, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector, Inlining, Lent,
+    MacroCall, MacroError,
 };
-use crate::pickle::post_typer_annotations;
 use crate::tpd::{TNodeId, Tree as T};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use syntax::ast::Span;
@@ -65,7 +64,9 @@ impl Typer<'_> {
         }
     }
 
-    fn swap_lent(&mut self, (u, tpd, names, fresh): Lent<'_>) {
+    /// Swaps the typer's universe, trees, names and fresh names with the lent ones.
+    pub fn swap_lent(&mut self, lent: Lent<'_>) {
+        let (u, tpd, names, fresh) = lent;
         std::mem::swap(&mut *self.u, u);
         std::mem::swap(&mut self.tpd, tpd);
         std::mem::swap(&mut *self.names, names);
@@ -321,7 +322,7 @@ impl Host for Typer<'_> {
         let defined_here = [Some(call.receiver), module].into_iter().flatten().any(|s| self.is_of_run(s));
         let calling = if call.expansion.exists() { call.expansion } else { call.span };
         if defined_here && !lent.0.compiles_scala_library() {
-            return Err(self.suspended_at(calling));
+            return Err(self.suspended_at(calling, call.fixed_type));
         }
         let at = match call.span.is_in_other_source() && call.expansion.exists() {
             true => call.expansion,
@@ -330,7 +331,7 @@ impl Host for Typer<'_> {
         let after_typer = !call.while_typing;
         let expanded = self
             .with_macros(lent, (at, after_typer), |m, lent, annotations| m.expand(lent, call, annotations));
-        self.suspending(expanded, calling)
+        self.suspending(expanded, calling, call.fixed_type)
     }
 
     fn annotations(&self, s: SymbolId) -> Vec<TNodeId> {
@@ -347,12 +348,12 @@ impl Host for Typer<'_> {
     fn expand_annotation(&mut self, lent: Lent<'_>, call: &AnnotationCall) -> Result<Expanded, MacroError> {
         let class = lent.0.class_symbol(lent.1.tpe(call.annotation));
         if class.is_some_and(|c| self.is_of_run(c)) {
-            return Err(self.suspended_at(call.span));
+            return Err(self.suspended_at(call.span, false));
         }
         let expanded = self.with_macros(lent, (call.span, false), |m, lent, annotations| {
             m.expand_annotation(lent, call, annotations)
         });
-        self.suspending(expanded, call.span)
+        self.suspending(expanded, call.span, false)
     }
 
     fn failed_inlines(&mut self) -> Option<&mut crate::typer::FailedInlines> {
@@ -365,69 +366,5 @@ impl Host for Typer<'_> {
 
     fn restore_refusals(&mut self, mark: crate::typer::RefusalMark) {
         Typer::restore_refusals(self, mark);
-    }
-}
-
-impl Typer<'_> {
-    /// Determines whether the run's sources define `s`.
-    fn is_of_run(&self, s: SymbolId) -> bool {
-        self.syms.def_trees.contains_key(&s)
-    }
-
-    /// Records that the macro call at `at` suspends its file, and returns that refusal; one in
-    /// the code of `typeChecks` is recorded where the inlining places it, at the call in the file.
-    fn suspended_at(&mut self, at: Span) -> MacroError {
-        if !at.is_in_other_source() {
-            self.unsupported_at(at, crate::inlining::SUSPENDED);
-        }
-        MacroError::Unsupported(crate::inlining::SUSPENDED.into())
-    }
-
-    /// Records that the macro call at `at` suspends its file if `expanded` is that refusal.
-    fn suspending(
-        &mut self,
-        expanded: Result<Expanded, MacroError>,
-        at: Span,
-    ) -> Result<Expanded, MacroError> {
-        match expanded {
-            Err(MacroError::Unsupported(r)) if r.kind == RefusalKind::Suspended => Err(self.suspended_at(at)),
-            expanded => expanded,
-        }
-    }
-
-    /// What `run` answers with the unit's annotations typed, as `PostTyper` keeps them if
-    /// `after_typer`; a refusal at `span` recorded, but one that suspends the file.
-    fn with_macros(
-        &mut self,
-        (u, tpd, names, fresh): Lent<'_>,
-        (span, after_typer): (Span, bool),
-        run: impl FnOnce(&mut dyn Macros, Lent<'_>, &Annotations) -> Result<Expanded, MacroError>,
-    ) -> Result<Expanded, MacroError> {
-        if self.macros.is_some() {
-            self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
-            let typed = catch_unwind(AssertUnwindSafe(|| self.typed_annotations()));
-            self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
-            typed.unwrap_or_else(|panic| resume_unwind(panic));
-        }
-        let kept: Option<Annotations> = after_typer.then(|| {
-            let all = self.syms.annotations.iter();
-            all.map(|(&s, trees)| (s, post_typer_annotations(u, tpd, s, trees.clone()))).collect()
-        });
-        let annotations = kept.as_ref().unwrap_or(&self.syms.annotations);
-        let mut expanded = match self.macros.as_deref_mut() {
-            Some(macros) => run(macros, (u, tpd, names, fresh), annotations),
-            None => Err(MacroError::Unsupported(MacroRefusal::gap("macro call"))),
-        };
-        if let Ok(e) = &mut expanded {
-            for (cls, annots) in std::mem::take(&mut e.annotations) {
-                self.syms.annotations.entry(cls).or_default().extend(annots);
-            }
-        }
-        if let Err(MacroError::Unsupported(refusal)) = &expanded
-            && refusal.kind != RefusalKind::Suspended
-        {
-            self.record_refusal(span, |_| refusal.at(span));
-        }
-        expanded
     }
 }

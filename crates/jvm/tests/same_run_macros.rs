@@ -269,6 +269,62 @@ object Use:
     }
 }
 
+/// A file suspended while typed for a transparent macro of the run, whose result type decides
+/// the overload an inline method of the file selects, gets no outline: a macro implementation
+/// of an earlier run calling that inline method is refused rather than run against declarations
+/// typed before the expansion. dotty reports cyclic macro dependencies.
+#[test]
+fn files_suspended_in_transparent_calls_declare_no_classes_to_macros() {
+    let dir = root().join("tmp/jvm-test/samerunmacro-retyped");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a test directory");
+    let sources = [
+        (
+            "Mac.scala",
+            "import scala.quoted.*
+object Mac:
+  transparent inline def name: Any = ${ nameImpl }
+  def nameImpl(using Quotes): Expr[Any] = Expr(\"big\")
+",
+        ),
+        (
+            "Big.scala",
+            "object Util:
+  def f(x: Any): String = \"any\"
+  def f(x: String): String = \"string\"
+  def args: List[String] = Nil
+object Big:
+  def tag = Mac.name
+  inline def which: String =
+    val x = if Util.args.isEmpty then null else tag
+    Util.f(x)
+",
+        ),
+        (
+            "Impl.scala",
+            "import scala.quoted.*
+object Impl:
+  inline def make: String = ${ apply }
+  def apply(using Quotes): Expr[String] = Expr(Big.which)
+",
+        ),
+        (
+            "Use.scala",
+            "object Use:\n  def main(args: Array[String]): Unit =\n    println(Impl.make)\n    println(Big.which)\n",
+        ),
+    ];
+    let mut files = Vec::new();
+    for (name, text) in sources {
+        std::fs::write(dir.join(name), text).expect("a source");
+        files.push(dir.join(name).to_str().expect("a path").to_owned());
+    }
+    let files: Vec<&str> = files.iter().map(String::as_str).collect();
+    let run = compile(&dir.join("out"), &files);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success(), "{stderr}");
+    assert!(stderr.contains("Use.scala"), "{stderr}");
+}
+
 /// A macro of the run called in the code of `typeCheckErrors`, directly and through an inline
 /// method, suspends the calling file, which lists the macro's error as dotty does (#1253).
 #[test]

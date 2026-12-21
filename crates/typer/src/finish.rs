@@ -77,8 +77,7 @@ impl<S: SyntheticMembers> Units<S> {
             self.note(&mut typer);
         }
         typer.report_post_typer_errors(typed_diags);
-        let expanding = self.refused.len();
-        let own_suspensions = self.suspend_own_files(expanding);
+        let (expanding, own_suspensions) = (self.refused.len(), self.suspend_own_files(self.refused.len()));
         let expanded = (!self.typer_only).then(|| self.expand(&mut typer, (typed, files), &mut pickles));
         typer.report_post_typer_errors(typed_diags);
         typer.report_refchecks_errors(!self.refused.is_empty());

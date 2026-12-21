@@ -45,13 +45,16 @@ compiled before (ADR 0112). TASTy holds the bodies after `PostTyper`, before `In
   Scala Native versions; files are written to a staging name and renamed; entries unused for 30
   days are pruned as compiled scripts are. A class directory has no entry: its files are lowered
   once per process.
-- **Classes of suspended files**: a run that suspends files for macros of the run pickles their
-  classes as they are typed, before inlining, into outlines beside the earlier runs' classes
-  (#1140). The later runs' lowering universes read them, so an implementation compiled earlier
-  that names such a class (`Expr[Big]`, `'{ Big($s) }`) is read; they have no NIR, so an
-  expansion that runs the class's code misses it, a `NoClassDefFoundError` that suspends the
-  calling file as dotty's `Interpreter.suspendOnMissing` does. A file that cannot be pickled
-  has no outline, and its classes stay missing.
+- **Classes of suspended files**: a run that suspends files for macros of the run pickles the
+  classes of some of them into outlines beside the earlier runs' classes (#1140): a file
+  suspended while inlining, with the TASTy pickled before, and a file suspended while typed
+  whose suspended calls all expand to the declared type of the inline calls around them (no
+  transparent call, no `typeChecks` code, no macro annotation), so that its declarations are
+  those of its later run. The later runs' lowering universes read them, so an implementation
+  compiled earlier that names such a class (`Expr[Big]`, `'{ Big($s) }`) is read; they have no
+  NIR, so an expansion that runs the class's code misses it, a `NoClassDefFoundError` that
+  suspends the calling file as dotty's `Interpreter.suspendOnMissing` does. Any other file has
+  no outline, and its classes stay missing.
 - **Lazy VM**: `scivolo-jvm` starts the macro VM on the first macro call, with or without
   `--macro-cp`, whose NIR comes first and is preferred; a compile without macro calls starts none.
 - Scripts, the REPL and AOT type against the library image only: no JVM-only jar reaches their
