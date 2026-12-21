@@ -7,9 +7,9 @@ the recorded results; `--dotty` does the same with dotty.
 
 Before each release every project is tested again with the release's compiler (CI job `projects:linux`,
 one job per project, with the distribution and the plugin of job `projects-dist:linux`); one that got
-worse blocks the release. A project job may take 15 minutes; a project that takes longer is
-compile-only: CI compiles its main and test sources and compares the states of its modules, and its tests
-("not in CI" below) run by hand before a release, `just projects --tests NAME`.
+worse blocks the release. The tests of a project may take 10 minutes in its job; a project whose tests
+take longer is compile-only: CI compiles its main and test sources and compares the states of its
+modules, and its tests ("not in CI" below) run by hand before a release, `just projects --tests NAME`.
 
 <!-- projects -->
 | Project | Version | Modules compiled | Tests passing | Modules compiled, dotty | Tests passing, dotty |

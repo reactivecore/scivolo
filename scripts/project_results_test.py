@@ -1,7 +1,6 @@
 import unittest
 
-from project_results import Result
-from projects import compare
+from project_results import Result, compare
 
 EXPECTED = {
     "core": Result("ok", 10, 0, ["S: a"]),

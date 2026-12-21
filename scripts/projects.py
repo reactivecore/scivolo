@@ -18,37 +18,10 @@ import sys
 import time
 
 from harness import ROOT, table
-from project_results import STATES, Result, load_results, save_results
+from project_results import compare, load_results, save_results
 from project_run import CLONES, PROJECTS, Project, ProjectError
 
 DOCS = ROOT / "docs/tested.md"
-
-
-def differences(name, old, new):
-    """What got worse and what else changed from `old` to `new` for module `name`."""
-    worse, changed = [], []
-    if old.state != new.state:
-        (worse if STATES.index(new.state) < STATES.index(old.state) else changed).append(
-            f"{name}: {new.state}, was {old.state}" + (f" ({new.reason})" if new.state != "ok" else ""))
-    if old.passed != new.passed:
-        (worse if new.passed < old.passed else changed).append(f"{name}: {new.passed} tests pass, were {old.passed}")
-    worse += [f"{name}: fails: {test}" for test in new.failing if test not in old.failing]
-    changed += [f"{name}: fails no more: {test}" for test in old.failing if test not in new.failing]
-    if old.ignored != new.ignored:
-        changed.append(f"{name}: {new.ignored} tests ignored, were {old.ignored}")
-    return worse, changed
-
-
-def compare(expected, results, tests):
-    """What got worse and what else changed in `results` against `expected`; without `tests`, in the
-    states of the modules only."""
-    worse, changed = [], []
-    for name in expected | results:
-        old = expected.get(name, Result())
-        w, c = differences(name, old if tests else old.compiled(), results.get(name, Result()))
-        worse += w
-        changed += c
-    return worse, changed
 
 
 def summary(project, dotty):

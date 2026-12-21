@@ -2,7 +2,7 @@ title = "Tapir"
 repository = "https://github.com/softwaremill/tapir"
 tag = "v1.14.2"
 commit = "6eea7461a06a810ab6d333de243bff19e5069d06"
-# Tests 49 min in CI.
+# Tests about 30 min in CI.
 compile-only = true
 # The sbt projects on Scala 3 and the JVM.
 modules = [
