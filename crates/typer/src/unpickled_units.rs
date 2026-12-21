@@ -58,6 +58,7 @@ impl Units {
             semanticdb: Vec::new(),
             late_refusal: None,
             suspended: Vec::new(),
+            outlines: Vec::new(),
         })
     }
 }

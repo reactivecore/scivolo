@@ -154,6 +154,7 @@ ops! {
     "symbolPos" => symbol_pos(s: Sym) -> Answer;
     // trees
     "treeKind" => tree_kind(t: Tree) -> i32;
+    "treeIdentity" => tree_identity(t: Tree) -> i32;
     "tree" => shape(t: Tree) -> Answer;
     "showTree" => show_tree(t: Tree) -> Fallible<Printed>;
     "showTreeShort" => show_tree_short(t: Tree) -> Fallible<Printed>;
@@ -217,7 +218,7 @@ ops! {
     // symbols
     "companionModule" => companion_module_seen(s: OptSym) -> Option<Seen>;
     "declaredMethod" => declared_method(s: OptSym, name: Name) -> Fallible<Vec<SymbolId>>;
-    "spliceOwner" => splice_owner() -> SymbolId;
+    "spliceOwner" => splice_owner(owner: Num, holes: Rest<Num>) -> Fallible<SymbolId>;
     "root" => root() -> SymbolId;
     "rootPackage" => root_package_value() -> Seen;
     "emptyPackage" => empty_package() -> SymbolId;

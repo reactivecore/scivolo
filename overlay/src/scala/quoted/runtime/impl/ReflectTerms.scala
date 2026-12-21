@@ -9,7 +9,14 @@ trait ReflectTermSupport { this: QuotesImpl =>
 
 trait ReflectTerms extends reflectModule { self: reflect.type =>
 
-  given TreeMethods: TreeMethods = methods("TreeMethodsImpl")
+  given TreeMethods: TreeMethods = {
+    val m = methods[TreeMethodsImpl]("TreeMethodsImpl")
+    m.scope = reflectScope
+    m
+  }
+
+  /** The splice scope of these `Quotes`, of the `Expr`s `asExpr` makes. */
+  def reflectScope: Int
   given TermMethods: TermMethods = methods("TermMethodsImpl")
   given LiteralMethods: LiteralMethods = methods("LiteralMethodsImpl")
 
@@ -47,8 +54,9 @@ trait ReflectTerms extends reflectModule { self: reflect.type =>
   given DefinitionMethods: DefinitionMethods = methods("DefinitionMethodsImpl")
 
   abstract class TreeMethodsImpl extends TreeMethods {
+    var scope: Int = 0
     extension (self: Tree) {
-      def asExpr: Expr[Any] = QuoteHost.expr(ReflectOps.id(self))
+      def asExpr: Expr[Any] = QuoteHost.expr(ReflectOps.id(self), scope)
       def asExprOf[T](using t: Type[T]): Expr[T] = {
         if (ReflectOps.one("isExprOf", ReflectOps.id(self), QuoteHost.typeId(t)) == 0)
           throw new Unsupported("Tree.asExprOf of a term of another type")

@@ -56,11 +56,20 @@ pub trait LaterMacros: Macros {
     /// macro class loader; a later one starts those of the class path again, as dotty runs it with
     /// a new macro class loader (`Driver.finish`), or refuses.
     fn add_earlier(&mut self, dir: &Path) -> Result<(), String>;
+
+    /// Makes the TASTy files of directory `dir`, the outlines of the files the last run suspended,
+    /// declare their classes to the runner from the next `add_earlier` on, if it reads TASTy;
+    /// none for no directory.
+    fn set_outlines(&mut self, _dir: Option<&Path>) {}
 }
 
 impl LaterMacros for LazyVm {
     fn add_earlier(&mut self, dir: &Path) -> Result<(), String> {
         LazyVm::add_earlier(self, dir)
+    }
+
+    fn set_outlines(&mut self, dir: Option<&Path>) {
+        LazyVm::set_outlines(self, dir);
     }
 }
 
@@ -101,10 +110,11 @@ pub fn compile<R: Output>(
     let outcome = loop {
         let mut open_run = || open(&extra);
         let macros = Some(&mut *runner as &mut dyn Macros);
-        let mut found = Learned::default();
+        let (mut found, mut outlines) = (Learned::default(), Vec::new());
         let mut generate_run = |l: &mut lower::Lower, root, mut pickles: lower::output::Pickles| {
             found.dependencies = std::mem::take(&mut pickles.dependencies);
             found.semanticdb = std::mem::take(&mut pickles.semanticdb);
+            outlines = outline_files(l, &mut pickles);
             generate(l, root, pickles)
         };
         let run = lower::compile_isolated(&mut open_run, &kept, config, macros, (backend, &mut generate_run));
@@ -138,10 +148,30 @@ pub fn compile<R: Output>(
             }
         }
         extra = vec![earlier.dir.clone()];
-        let written = earlier.write(&done.out.files(), threads);
-        if let Err(e) = written.and_then(|()| runner.add_earlier(&earlier.dir)) {
+        if let Err(e) = hand_over(&mut earlier, &done.out.files(), &outlines, runner, threads) {
             break Err(Refusal::new(e));
         }
     };
     outcome.map(|()| (done, learned))
+}
+
+/// Takes the outlines out of `pickles`, each its path from a class directory and its bytes.
+fn outline_files(l: &lower::Lower, pickles: &mut lower::output::Pickles) -> Vec<(String, Vec<u8>)> {
+    let outlines = std::mem::take(&mut pickles.outlines).into_iter();
+    outlines.map(|p| (format!("{}.tasty", lower::output::tasty_name(l, &p)), p.tasty)).collect()
+}
+
+/// Writes the files of the runs so far, `classes`, into `earlier` and the outlines of the last
+/// run's suspended files beside it, on `threads` threads, and makes both the runner's.
+fn hand_over(
+    earlier: &mut EarlierRuns,
+    classes: &[(String, &[u8])],
+    outlines: &[(String, Vec<u8>)],
+    runner: &mut dyn LaterMacros,
+    threads: usize,
+) -> Result<(), String> {
+    earlier.write(classes, threads)?;
+    let dir = earlier.write_outlines(outlines, threads)?;
+    runner.set_outlines(dir.as_deref());
+    runner.add_earlier(&earlier.dir)
 }

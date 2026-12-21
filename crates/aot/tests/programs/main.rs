@@ -351,6 +351,19 @@ fn lazy_values_of_local_traits_are_computed_once() {
     check_in_every_mode("traitlazies");
 }
 
+/// Overrides of methods of local traits that use values of the enclosing method are called (#1144).
+#[test]
+fn overridden_methods_of_local_traits_are_overridden() {
+    check_in_every_mode("traitoverrides");
+}
+
+/// Methods of local traits that capture values beside overloads, a `@targetName` and a generic
+/// method they override (#1273).
+#[test]
+fn methods_of_local_traits_keep_their_signature_beside_overloads() {
+    check_in_every_mode("liftedoverloads");
+}
+
 /// Type tests whose result release builds know, and negated conditions (#1105).
 #[test]
 fn type_tests_with_a_known_result() {

@@ -55,6 +55,7 @@ impl Unpickler<'_> {
             EXPLICITtpt => self.tpt(*body),
             _ => self.term(*body),
         };
+        self.read_quote_annotations();
         self.level -= 1;
         let body = body?;
         self.mark_from_above(body, 1, &bindings)?;
@@ -138,6 +139,9 @@ impl Unpickler<'_> {
         let k = self.kids(id);
         self.level += step;
         let arg = self.term(k[0]);
+        if step > 0 {
+            self.read_quote_annotations();
+        }
         self.level -= step;
         let (arg, tpt) = (arg?, self.tpt(k[1])?);
         self.runtime_applied(name, arg, tpt)

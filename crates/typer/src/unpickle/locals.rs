@@ -24,6 +24,7 @@ impl Unpickler<'_> {
             });
         }
         let expr = self.term(k[0])?;
+        self.read_local_annotations();
         let tpe = self.avoiding(self.tpd.tpe(expr), &locals)?;
         let stats = self.tpd.list(&stats);
         Ok(self.bare(T::Block { stats, expr }, Some(tpe), None))

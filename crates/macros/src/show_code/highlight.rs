@@ -34,7 +34,8 @@ impl Code<'_> {
     /// The annotations of definition `s` but `@forceInline`, each followed by a space (dotty's
     /// `printDefAnnotations`).
     pub fn def_annotations(&mut self, s: SymbolId) -> Shown {
-        let mut annots = self.h.typer.annotations.get(&s).cloned().unwrap_or_default();
+        let quoted = self.h.made.quote_annotations.get(&s).cloned();
+        let mut annots = quoted.or_else(|| self.h.typer.annotations.get(&s).cloned()).unwrap_or_default();
         if annots.is_empty() && !self.h.u.tasty_annotations(s).is_empty() {
             let h = &mut *self.h;
             annots =

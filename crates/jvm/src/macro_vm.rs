@@ -1,14 +1,14 @@
 //! The macro VM, started on the first macro call.
 
+mod later_runs;
 mod replaced;
 
 pub use replaced::EarlierTasty;
 
-use crate::suspended::THIRD_RUN;
 use classfile::SharedJdk;
-use lower::{Compiled, Declared, MacroCalls, SourcedMacros, TastyFiles, TastyNir};
+use lower::{Compiled, MacroCalls, SourcedMacros, TastyFiles, TastyNir};
 use macros::{Macros, Settings, VmMacros};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use syntax::source::SourceFile;
 use tasty::Universe;
 use typer::inlining::{AnnotationCall, Annotations, Expanded, Lent, MacroCall, MacroError, MacroRefusal};
@@ -38,6 +38,8 @@ pub struct LazyVm {
     /// The deferred files being lowered, outermost first.
     lowering: Vec<String>,
     earlier: EarlierTasty,
+    /// The directory of the outlines of the run's suspended files, if they have any.
+    outlines: Option<PathBuf>,
 }
 
 impl LazyVm {
@@ -48,7 +50,7 @@ impl LazyVm {
         settings: Settings,
     ) -> LazyVm {
         let (vm, jdk, files, lowering, earlier) = (None, None, None, Vec::new(), EarlierTasty::default());
-        LazyVm { vm, macro_cp, library, cp, sources, settings, jdk, files, lowering, earlier }
+        LazyVm { vm, macro_cp, library, cp, sources, settings, jdk, files, lowering, earlier, outlines: None }
     }
 
     /// Runs `expand` with the macro runner, starting the VM first if needed, the lowering reading
@@ -108,35 +110,6 @@ impl LazyVm {
         supplied
     }
 
-    /// Puts directory `dir` of an earlier run's classes before the `--cp` entries, also on the
-    /// class path of the VM if it has started, which loads the earlier runs' classes from their
-    /// TASTy as those of the `--cp` entries. On the second run the VM keeps the classes and
-    /// modules it has loaded, as dotty's first suspended run keeps the macro class loader; on a
-    /// later one, whose `dir` holds the classes of all runs before, it starts the classes of the
-    /// class path again, as dotty runs it with a new macro class loader (`Driver.finish`); refused
-    /// where `Vm::reload_class_path` refuses. Of a class of `dir` that the VM has loaded from the
-    /// class path in an older version, the one of `dir` takes its place (`EarlierTasty`), also
-    /// where a `--macro-cp` or `--cp` entry has NIR of the older one, while
-    /// dotty's kept class loader runs the older one on.
-    pub fn add_earlier(&mut self, dir: &Path) -> Result<(), String> {
-        let later = self.cp.iter().any(|p| p == dir);
-        if !later {
-            self.cp.insert(0, dir.to_owned());
-        }
-        self.earlier.add(dir, self.vm.as_mut())?;
-        let Some(vm) = self.vm.as_mut() else { return Ok(()) };
-        vm.world.supersede(&self.earlier.0);
-        match later {
-            true => vm.reload_class_path().map_err(|why| format!("{THIRD_RUN} {why}"))?,
-            false => vm.world.add_classpath(dir).map_err(|e| format!("{}: {e}", dir.display()))?,
-        }
-        let library = tasty_library(&self.library)?;
-        let declared = Declared { jdk: self.jdk.clone(), quirks: self.settings.quirks };
-        vm.world.set_missing(Box::new(TastyNir::new(&library, &self.cp, declared.clone())));
-        self.files = Some(TastyFiles::new(&library, &self.cp, declared));
-        Ok(())
-    }
-
     /// The VM over the `--macro-cp` entries, then the `--cp` entries for their resources, its
     /// missing classes, and those the earlier runs compiled, lowered from the TASTy of the `--cp`
     /// entries against `tasty_library`; and that lowering.
@@ -147,7 +120,7 @@ impl LazyVm {
         let mut vm = Vm::new(classpath).map_err(|e| format!("the macro VM: {e}"))?;
         vm.world.supersede(&self.earlier.0);
         let library = tasty_library(&self.library)?;
-        let declared = Declared { jdk: self.jdk.clone(), quirks: self.settings.quirks };
+        let declared = self.declared();
         vm.world.set_missing(Box::new(TastyNir::new(&library, &self.cp, declared.clone())));
         Ok((vm, TastyFiles::new(&library, &self.cp, declared)))
     }

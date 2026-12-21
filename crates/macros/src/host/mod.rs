@@ -34,6 +34,8 @@ struct Unpickled {
     /// Whether the macro looked at it: `root` has no holes then (`Host::seen_tree`), but the
     /// annotations of its definitions may.
     seen: bool,
+    /// The definitions whose annotation trees `Made::quote_annotations` holds for it.
+    annotated: Vec<SymbolId>,
 }
 
 enum Expr {

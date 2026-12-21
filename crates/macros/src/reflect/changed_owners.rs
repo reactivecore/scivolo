@@ -21,7 +21,9 @@ impl Host {
     /// Gives the symbols of `copies` the annotations of their originals, and keeps `copies` for
     /// the typer.
     pub fn note_copies(&mut self, copies: Copies) {
-        for annotations in [&mut self.typer.annotations, &mut self.made.annotations] {
+        for annotations in
+            [&mut self.typer.annotations, &mut self.made.annotations, &mut self.made.quote_annotations]
+        {
             for (s, copy) in &copies.symbols {
                 if let Some(annots) = annotations.get(s).cloned() {
                     annotations.insert(*copy, annots);

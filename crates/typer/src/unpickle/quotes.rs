@@ -9,8 +9,7 @@ use super::{Refusal, Unpickler};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use syntax::ast::{Span, TName};
 use syntax::names::Names;
-use tasty::defn::MACRO_ANNOTATION;
-use tasty::tags::{ANNOTATION, BLOCK, HOLE, TYPEDEF};
+use tasty::tags::{BLOCK, HOLE, TYPEDEF};
 use tasty::{FileId, Flags, Kind, NodeId, Symbol, SymbolId, Type, TypeId, Universe, View, view};
 
 /// A term hole of a quote: its placeholder tree, the index its pickle gives it and its arguments.
@@ -21,12 +20,13 @@ pub struct QuoteHole {
 }
 
 /// An unpickled quote: its TASTy file, its tree, the spliced type definitions with the types they stand for,
-/// and its term holes.
+/// its term holes and the annotation trees of its definitions, whose holes are among its own.
 pub struct Quote {
     pub file: FileId,
     pub root: TNodeId,
     pub spliced: Vec<(SymbolId, TypeId)>,
     pub holes: Vec<QuoteHole>,
+    pub annotations: Vec<(SymbolId, Vec<TNodeId>)>,
 }
 
 /// An unpickled quote or quote pattern.
@@ -54,12 +54,15 @@ pub fn quote(
     }
     let call = call.map(|c| p.tpt(c)).transpose()?;
     let expansion = p.term(body)?;
+    p.read_quote_annotations();
     let tpe = p.tpd.tpe(expansion);
     let bindings = p.tpd.list(&[]);
     let root_tree = p.bare(T::Inlined { call, bindings, expansion }, Some(tpe), None);
     let root = p.positioned(root, root_tree);
+    let annotations = std::mem::take(&mut p.quoted.read);
     let holes = p.holes.take().unwrap_or_default();
-    Ok(Unpickled::Quote(Quote { file: p.file, root, spliced, holes }))
+    let holes = super::quoted_annotations::holes_in_order(p.tpd, root, &annotations, holes);
+    Ok(Unpickled::Quote(Quote { file: p.file, root, spliced, holes, annotations }))
 }
 
 /// The type whose TASTy is `bytes`, its type holes filled with `types`; `Err` for a type pattern.
@@ -149,33 +152,6 @@ impl Unpickler<'_> {
         self.u.unenter(sym);
         self.u.set_info(sym, info);
         sym
-    }
-
-    /// Records the annotation classes of modifiers `mods` on `s`: all on a definition in a pickled
-    /// quote; the macro annotations on a local definition and on one in a quote of a file, which
-    /// the inlining expands, the latter with its tree, which the quote's pickle holds.
-    pub fn annotate_quoted(&mut self, s: SymbolId, mods: &[NodeId]) {
-        let local = self.u.symbol(s).owner.is_some_and(|o| !self.u.is_class(o));
-        let in_quote = self.holes.is_none() && self.level > 0;
-        if self.holes.is_none() && !local && !in_quote {
-            return;
-        }
-        let base = self.u.class_ref(MACRO_ANNOTATION);
-        let base = self.u.class_symbol(base);
-        let annotations: Vec<NodeId> = mods.iter().copied().filter(|&m| self.tag(m) == ANNOTATION).collect();
-        for m in annotations {
-            let tpe = self.ty(self.kids(m)[0]);
-            let Some(c) = self.u.class_symbol(tpe) else { continue };
-            if self.holes.is_some() || base.is_some_and(|b| self.u.derives_from(c, b)) {
-                self.u.annotate(s, c);
-            }
-            if in_quote
-                && base.is_some_and(|b| self.u.derives_from(c, b))
-                && let Ok(tree) = self.term(self.kids(m)[1])
-            {
-                self.tpd.annotate(s, tree);
-            }
-        }
     }
 
     /// `HOLE`: a placeholder of the hole's type, recorded with its index and arguments.

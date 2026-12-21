@@ -1212,6 +1212,26 @@ pub const PROGRAMS: &[Program] = &[
         "traitlazycaptures",
         "lazy values and objects of local traits that capture values, each computed once (#1137)",
     ),
+    program(
+        "traitoverridecaptures",
+        "traitoverridecaptures",
+        "overridden methods of local traits that capture values keep their overrides (#1144)",
+    ),
+    program(
+        "traitoverridesunforced",
+        "traitoverridesunforced",
+        "overridden methods of local traits that capture values, mixin forwarders not forced (#1144)",
+    ),
+    program(
+        "localoverridesunforced",
+        "localoverridesunforced",
+        "overriding methods of local traits without captured values get no forced forwarders (#1144)",
+    ),
+    program(
+        "liftedoverloads",
+        "liftedoverloads",
+        "methods of local traits that capture values keep their signature beside overloads (#1273)",
+    ),
     program("placeholderdefaults", "placeholderdefaults", "default arguments `identity[Request[F]](_)`"),
     program(
         "deadbranchclasses",

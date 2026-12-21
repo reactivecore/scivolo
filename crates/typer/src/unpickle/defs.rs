@@ -16,6 +16,7 @@ impl Unpickler<'_> {
             return Err("inline method of another kind");
         }
         let def = self.def_def(id, self.meth)?;
+        self.read_local_annotations();
         match self.tpd.tree(def) {
             T::DefDef { rhs: Some(_), .. } => Ok(def),
             _ => Err("inline method without a body"),

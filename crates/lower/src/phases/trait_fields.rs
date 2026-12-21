@@ -141,7 +141,7 @@ pub fn mixed_in(
         if is_param_accessor(l, getter) && !is_setter(l, getter) {
             out.push(super::trait_params::param_init(l, class, getter, args.next(), span)?);
         } else if l.u.is_module(getter)
-            && (l.lifted.trait_lazies.contains_key(&getter) || is_js_object(l, getter))
+            && (l.lifted.trait_bodies.contains_key(&getter) || is_js_object(l, getter))
         {
             let at = if span.exists() { Span::at(span.point()) } else { span };
             out.push(lazy_forwarder(l, class, mixin, getter, at)?);

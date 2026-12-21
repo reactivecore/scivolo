@@ -20,6 +20,24 @@ impl<S> Units<S> {
         typer.files.sources = sources;
     }
 
+    /// Pickles the top-level classes of typed source files `files`, left out for the macros of the
+    /// run they call, into `outlines` if `pickles_tasty`: their TASTy declares their classes to a
+    /// macro runner that lowers TASTy. A file that cannot be pickled has none.
+    pub fn pickle_outlines(&mut self, typer: &mut Typer, files: &[TNodeId]) {
+        if !self.pickles_tasty || files.is_empty() {
+            return;
+        }
+        let sources = std::mem::take(&mut typer.files.sources);
+        let doc_comments = doc_comments(typer);
+        for &f in files {
+            let mut pickled = Vec::new();
+            if pickle_one(typer, &sources, f, (&doc_comments, &mut pickled)).is_ok() {
+                self.outlines.extend(pickled);
+            }
+        }
+        typer.files.sources = sources;
+    }
+
     fn pickle_sources(
         &mut self,
         typer: &mut Typer,
@@ -28,9 +46,7 @@ impl<S> Units<S> {
         out: &mut Vec<Pickled>,
     ) {
         let others_fail = typer.diags.has_errors() || !self.refused.is_empty();
-        let documented =
-            typer.ast.doc_comments().filter_map(|(md, c)| Some((*typer.syms.by_tree.get(&md)?, c)));
-        let doc_comments: FxHashMap<SymbolId, Span> = documented.collect();
+        let doc_comments = doc_comments(typer);
         for &f in files {
             let Err((at, what)) = pickle_one(typer, sources, f, (&doc_comments, out)) else { continue };
             if what.kind == RefusalKind::Internal && others_fail {
@@ -43,6 +59,12 @@ impl<S> Units<S> {
             }
         }
     }
+}
+
+/// Collects the span of the doc comment of each definition that has one.
+fn doc_comments(typer: &Typer) -> FxHashMap<SymbolId, Span> {
+    let documented = typer.ast.doc_comments().filter_map(|(md, c)| Some((*typer.syms.by_tree.get(&md)?, c)));
+    documented.collect()
 }
 
 /// Pickles the top-level classes of typed source file `f` of `sources` into `out`, with the doc

@@ -1,9 +1,19 @@
 //! The files of a unit that no refusal or type error lies in.
 
-use crate::finish::root_package;
-use crate::tpd::TNodeId;
+use crate::tpd::{TNodeId, Tree};
 use crate::{Recorded, Typer, Units};
+use syntax::ast::Span;
 use syntax::diag::{Diagnostic, Level};
+
+/// Wraps typed source files `files` in a package clause of the root package.
+pub fn root_package(typer: &mut Typer, files: &[TNodeId]) -> TNodeId {
+    let root = typer.u.root();
+    let tpe = typer.u.intern_type(tasty::Type::Package(root));
+    let name = syntax::ast::TName { name: typer.names.intern(names::nme::ROOT_PKG), is_type: false };
+    let pid = typer.tpd.node(Tree::Ident { name }, Span::NONE, Some(tpe), Some(root));
+    let stats = typer.tpd.list(files);
+    typer.tpd.node(Tree::PackageDef { pid, stats }, Span::NONE, Some(tpe), None)
+}
 
 impl<S> Units<S> {
     /// The top-level trees among `files` of the files no refusal or type error lies in, none if a

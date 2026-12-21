@@ -817,3 +817,240 @@ fn opaque_types_and_aliases_answer_as_dotty() {
         assert_eq!(out, expected);
     }
 }
+
+/// Macro reflection on a quote answers as dotty: `show` and `Symbol.annotations` of its
+/// definitions keep their annotations, `Symbol.spliceOwner` in a nested splice is the definition
+/// of the quote around it (else the outer `Quotes`' owner, or the symbol of `asQuotes`), and
+/// `asTerm` of the same `Expr` and the parts of the same tree are equal (#926).
+#[test]
+fn quotes_keep_annotations_owners_and_tree_identity() {
+    let lib = "package pt
+import scala.quoted.*
+class note(val s: String) extends scala.annotation.StaticAnnotation
+object M:
+  inline def shown: String = ${ shownImpl }
+  def shownImpl(using Quotes): Expr[String] = Expr('{ @note(\"a\") def f(n: Int): Int = n + 1; f(2) }.show)
+  inline def owner: String = ${ ownerImpl }
+  def ownerImpl(using Quotes): Expr[String] =
+    '{ val f = (n: Int) => ${ inner('n) }; val g = ${ named }; ${ named } + f(1) + g }
+  def inner(n: Expr[Int])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    '{ ${ Expr(Symbol.spliceOwner.name) } + $n }
+  def named(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val w = Symbol.newVal(Symbol.spliceOwner, \"w\", TypeRepr.of[Int], Flags.EmptyFlags, Symbol.noSymbol)
+    val q2 = w.asQuotes
+    Expr(Symbol.spliceOwner.name + \" \" + (q2.reflect.Symbol.spliceOwner == w) + \" \")
+  inline def same: String = ${ sameImpl }
+  def sameImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val q = '{ def f(n: Int): Int = n + 1; f(2) }
+    def body(t: Term) = t match
+      case Inlined(_, _, b) => b
+      case b => b
+    val parts = List(q.asTerm == q.asTerm, body(q.asTerm) == body(q.asTerm), q.asTerm.asExpr == q, q == q.asTerm)
+    Expr(parts.mkString(\" \"))
+  inline def anns: String = ${ annsImpl }
+  def annsImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    '{ @deprecated(\"d\", \"1\") val z = 3; z }.asTerm match
+      case Inlined(_, _, Block(List(d: ValDef), _)) => Expr(d.symbol.annotations.map(_.tpe.show).toString)
+      case Block(List(d: ValDef), _) => Expr(d.symbol.annotations.map(_.tpe.show).toString)
+      case t => Expr(\"?\")
+";
+    let call = "List(pt.M.shown, pt.M.owner, pt.M.same, pt.M.anns).mkString(\"\\n\")";
+    let dotty = "{\n  @pt.note(\"a\") def f(n: scala.Int): scala.Int = n.+(1)\n  f(2)\n}\n\
+                 macro true $anonfun1g true \ntrue true true false\nList(scala.deprecated)\n";
+    let files = [("M.scala", lib)];
+    if let Some(out) = printed("quote-reflection-tasty", &files, call) {
+        assert_eq!(out, dotty);
+    }
+    if let Some(out) = printed_in_one_run("quote-reflection-run", &files, call) {
+        assert_eq!(out, Ok(dotty.to_owned()));
+    }
+}
+
+/// Annotations of a quote's definitions that name a later definition (also a sealed trait's
+/// `@Child`s) or hold a splice are read as dotty reads them; `Symbol.spliceOwner` in a class's
+/// parents is its constructor, in its body's statements its local dummy; an `Expr` of an outer
+/// splice scope differs from the same tree's `asExpr` in a nested splice (#926).
+#[test]
+fn quotes_read_annotations_lazily_and_answer_class_owners_and_scopes() {
+    let lib = r#"package pq
+import scala.quoted.*
+class note(val s: String) extends scala.annotation.StaticAnnotation
+class Base(val s: String):
+  def get: String = s
+object M:
+  def anns(using Quotes)(t: quotes.reflect.Tree): String =
+    import quotes.reflect.*
+    val acc = new TreeAccumulator[List[String]]:
+      def foldTree(xs: List[String], tree: Tree)(owner: Symbol): List[String] = tree match
+        case d: Definition if d.symbol.annotations.nonEmpty =>
+          foldOverTree(xs :+ (d.symbol.name + ":" + d.symbol.annotations.map(_.show).mkString(",")), tree)(owner)
+        case _ => foldOverTree(xs, tree)(owner)
+    acc.foldTree(Nil, t)(Symbol.spliceOwner).mkString(";")
+  inline def later: String = ${ laterImpl }
+  def laterImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    Expr(anns('{ @note(l) def f(n: Int): Int = n + 1; def l: String = "x"; f(2) }.asTerm))
+  inline def kids: String = ${ kidsImpl }
+  def kidsImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val q = '{ sealed trait T; class A(val i: Int) extends T; object B extends T; (new A(1): T) match { case a: A => a.i; case B => 0 } }
+    Expr(anns(q.asTerm))
+  inline def kidsRun: Int = ${ '{ sealed trait T; class A(val i: Int) extends T; object B extends T; (new A(1): T) match { case a: A => a.i; case B => 0 } } }
+  inline def hole(inline s: String): String = ${ holeImpl('s) }
+  def holeImpl(s: Expr[String])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val q = '{ @note(${ Expr("h") }) def f(n: Int): Int = n + 1; @note($s) def g(m: Int): Int = m; f(g(2)) }
+    Expr(q.show + " | " + anns(q.asTerm))
+  def own(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    Expr(Symbol.spliceOwner.name + "/" + Symbol.spliceOwner.owner.name)
+  inline def owners: String = ${ ownersImpl }
+  def ownersImpl(using Quotes): Expr[String] =
+    '{ class C { var r = ""; r = ${ own } }; new Base(${ own }) {}.get + " " + new C().r }
+  inline def scope(inline x: Int): String = ${ scopeImpl('x) }
+  def cmp(x: Expr[Int], q: Expr[Int])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    Expr(List(x.asTerm.asExpr == x, q.asTerm.asExpr == q, x.asTerm == x.asTerm).mkString(","))
+  def scopeImpl(x: Expr[Int])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val q = '{ 1 + 2 }
+    val outer = List(x.asTerm.asExpr == x, q.asTerm.asExpr == q).mkString(",")
+    '{ ${ Expr(outer) } + " / " + ${ cmp(x, q) } }
+"#;
+    let defs = "object K { val k = 4 }\n";
+    let call = r#"List(pq.M.later, pq.M.kids, pq.M.kidsRun, pq.M.hole("o" + K.k), pq.M.owners, pq.M.scope(K.k + 1)).mkString("\n")"#;
+    let dotty = r#"f:new pq.note(l)
+T:new scala.annotation.internal.Child[B.type](),new scala.annotation.internal.Child[A]()
+1
+{
+  @pq.note("h") def f(n: scala.Int): scala.Int = n.+(1)
+  @pq.note("o".+(K.k)) def g(m: scala.Int): scala.Int = m
+  f(g(2))
+} | f:new pq.note("h");g:new pq.note("o".+(K.k))
+<init>/$anon <local C>/C
+true,true / false,false,true
+"#;
+    if let Some(out) = printed_beside("quote-lazy-annotations-tasty", &[("M.scala", lib)], defs, call) {
+        assert_eq!(out, dotty);
+    }
+    let files = [("M.scala", lib), ("K.scala", defs)];
+    if let Some(out) = printed_in_one_run("quote-lazy-annotations-run", &files, call) {
+        assert_eq!(out, Ok(dotty.to_owned()));
+    }
+}
+
+/// Splices in the annotations of a quote's definitions run in dotty's order (a definition's
+/// annotations before its children), also in a quote with a spliced type; `asExpr` makes an
+/// `Expr` of the splice scope of the `Quotes` whose `reflect` it uses (#926).
+#[test]
+fn quote_annotation_splices_run_in_order_and_exprs_keep_their_scope() {
+    let lib = r#"package po
+import scala.quoted.*
+class note(val i: String) extends scala.annotation.StaticAnnotation
+object M:
+  inline def order: String = ${ orderImpl }
+  def orderImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    var n = 0
+    def next(): Expr[String] = { n += 1; Expr(n.toString) }
+    val q = '{
+      val a = ${ next() }
+      @note(${ next() }) def f(@note(${ next() }) p: String): String = p + ${ next() }
+      val b = ${ next() }
+      s"a=$a f=${f("")} b=$b"
+    }
+    val anns = q.asTerm match
+      case Inlined(_, _, Block(stats, _)) =>
+        stats.collect { case d: DefDef => d.symbol.annotations.map(_.show).mkString(",") + " param " + d.termParamss.head.params.head.symbol.annotations.map(_.show).mkString(",") }.mkString
+      case t => "shape"
+    '{ $q + " | " + ${ Expr(anns) } }
+  inline def styp[T](x: T): String = ${ stypImpl[T]('x) }
+  def stypImpl[T: Type](x: Expr[T])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    var n = 0
+    def next(): Expr[String] = { n += 1; Expr("s" + n) }
+    val q = '{
+      @note(${ next() }) def f(p: T): T = p
+      val b = ${ next() }
+      f($x).toString + b
+    }
+    val anns = q.asTerm match
+      case Inlined(_, _, Block(stats, _)) => stats.collect { case d: DefDef => d.symbol.annotations.map(_.show).mkString(",") }.mkString
+      case t => "shape"
+    '{ $q + " | " + ${ Expr(anns) } }
+  inline def sc(inline x: Int): String = ${ scImpl('x) }
+  def scImpl(x: Expr[Int])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val seen = scala.collection.mutable.Set[Expr[Any]](x)
+    val t = x.asTerm
+    val top = (t.asExpr == x).toString
+    '{ ${ Expr(top) } + " / " + ${ val a = t.asExpr; Expr(List(a == x, seen.contains(a), x.asTerm.asExpr == x).mkString(",")) } }
+  def inner(using Quotes): Expr[String] = '{ @note("i") def k: String = "v"; k }
+  inline def nest: String = ${ nestImpl }
+  def nestImpl(using Quotes): Expr[String] =
+    val q = '{ @note(${ inner }) def f: String = "f"; f }
+    Expr(q.show)
+"#;
+    let defs = "object K { val k = 4 }\n";
+    let call = r#"List(po.M.order, po.M.styp(42), po.M.sc(K.k + 1), po.M.nest).mkString("\n")"#;
+    let nest = "{\n  @po.note({\n    @po.note(\"i\") def k: java.lang.String = \"v\"\n\n    (k: java.lang.String)\n  }) def f: java.lang.String = \"f\"\n\n  (f: java.lang.String)\n}\n";
+    let dotty = format!(
+        "a=1 f=4 b=5 | new po.note(\"2\") param new po.note(\"3\")\n42s2 | new po.note(\"s1\")\ntrue / true,true,true\n{nest}"
+    );
+    if let Some(out) = printed_beside("quote-annotation-order-tasty", &[("M.scala", lib)], defs, call) {
+        assert_eq!(out, dotty);
+    }
+    let files = [("M.scala", lib), ("K.scala", defs)];
+    if let Some(out) = printed_in_one_run("quote-annotation-order-run", &files, call) {
+        assert_eq!(out, Ok(dotty));
+    }
+}
+
+/// Classes and members defined in a quote or an inline method of a library keep their
+/// annotations in the class file, also the members of a class local to an inline method, Java
+/// annotations in dotty's order: `@SerialVersionUID`, Java annotations, `@throws` and
+/// `@volatile`, as in dotty (#1265).
+#[test]
+fn classes_in_quotes_and_inline_methods_keep_their_annotations() {
+    let lib = r#"package qa
+import scala.quoted.*
+object M:
+  inline def uid: Long = ${ uidImpl }
+  def uidImpl(using Quotes): Expr[Long] =
+    '{ @SerialVersionUID(7L) class S extends Serializable; java.io.ObjectStreamClass.lookup(classOf[S]).getSerialVersionUID }
+  inline def made: AnyRef = ${ madeImpl }
+  def madeImpl(using Quotes): Expr[AnyRef] = '{
+    @java.lang.FunctionalInterface @java.lang.Deprecated @deprecated("c", "1") class S:
+      @throws[java.io.IOException] def t(): Int = 1
+      @java.lang.Deprecated val f: Int = 2
+    new S
+  }
+  inline def inlined: AnyRef =
+    @SerialVersionUID(8L) @java.lang.FunctionalInterface @java.lang.Deprecated class I extends Serializable
+    new I
+  inline def members: AnyRef =
+    class K:
+      @throws[java.io.IOException] def t(): Int = 1
+      @java.lang.Deprecated val f: Int = 2
+      @volatile var v: Int = 3
+    new K
+"#;
+    let defs = r#"def anns(a: Array[java.lang.annotation.Annotation]) = a.map(_.annotationType.getName).mkString(",")
+def shown(c: Class[?]): String =
+  val t = c.getDeclaredMethod("t").getExceptionTypes.map(_.getName).mkString(",")
+  List(anns(c.getAnnotations), t, anns(c.getDeclaredField("f").getAnnotations)).mkString(" ")
+def uid(c: Class[?]): String = java.io.ObjectStreamClass.lookup(c).getSerialVersionUID.toString
+def volatile(c: Class[?]): Boolean = java.lang.reflect.Modifier.isVolatile(c.getDeclaredField("v").getModifiers)
+"#;
+    let call = r#"s"${qa.M.uid} ${shown(qa.M.made.getClass)} ${uid(qa.M.inlined.getClass)} ${anns(qa.M.inlined.getClass.getAnnotations)} ${shown(qa.M.members.getClass)} ${volatile(qa.M.members.getClass)}""#;
+    if let Some(out) = printed_beside("quoted-class-annotations", &[("M.scala", lib)], defs, call) {
+        let dotty = "7 java.lang.Deprecated,java.lang.FunctionalInterface java.io.IOException \
+                     java.lang.Deprecated 8 java.lang.Deprecated,java.lang.FunctionalInterface  \
+                     java.io.IOException java.lang.Deprecated true\n";
+        assert_eq!(out, dotty);
+    }
+}

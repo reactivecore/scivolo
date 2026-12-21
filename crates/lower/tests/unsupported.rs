@@ -98,15 +98,6 @@ const CASES: &[(&str, &str)] = &[
         "references to generic methods of local traits",
     ),
     (
-        "object O { def f(a: Int) = { trait A { def z: Int = a }; trait B extends A { override lazy val z: Int = a + 1 }; (new B {}: A).z } }",
-        "lazy values of local traits overriding methods that use captured values",
-    ),
-    (
-        "object O { def f(a: Int) = { trait Z { def z: Int }; trait A extends Z { def z: Int = a }\n\
-         trait B extends Z { override lazy val z: Int = a + 1 }; class K extends A with B; (new K: A).z } }",
-        "lazy values of local traits overriding methods that use captured values",
-    ),
-    (
         "trait U { def f: Int ?=> Int }; trait T { def f: Int ?=> Int = 1 }; class X extends U with T",
         "overriding methods with context function results flattened otherwise",
     ),

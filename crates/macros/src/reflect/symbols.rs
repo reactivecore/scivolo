@@ -41,6 +41,9 @@ pub struct Made {
     pub copied: typer::inlining::Copies,
     pub args: super::from_symbol::Args,
     pub annotations: typer::inlining::Annotations,
+    /// The annotation trees of the definitions in the quotes unpickled, their holes filled once
+    /// the macro looked at their quote.
+    pub quote_annotations: typer::inlining::Annotations,
 }
 
 impl Host {
@@ -83,11 +86,6 @@ impl Host {
             return Ok(Vec::new());
         }
         Ok(self.reflect().declared_methods(s, &name))
-    }
-
-    /// The owner of the splice: the annotated definition's while annotating.
-    pub fn splice_owner(&mut self) -> SymbolId {
-        if self.annotating { self.owner } else { self.macro_owner() }
     }
 
     pub fn root(&self) -> SymbolId {

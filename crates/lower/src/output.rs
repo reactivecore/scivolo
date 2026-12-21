@@ -30,6 +30,8 @@ pub struct Pickles {
     pub refused: Vec<String>,
     pub dependencies: typer::sbt::Dependencies,
     pub semanticdb: Vec<typer::semanticdb::Occurrences>,
+    /// The TASTy of the classes of the files suspended for macros of the run, `Typed::outlines`.
+    pub outlines: Vec<Pickled>,
 }
 
 /// A `.tasty` file: its path under the output directory, `pkg/Class.tasty`, and its bytes.

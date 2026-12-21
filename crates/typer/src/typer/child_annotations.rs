@@ -31,12 +31,20 @@ impl Typer<'_> {
         Ok(out)
     }
 
-    /// Records the annotation trees of the sealed classes defined in quotes, as
-    /// `with_child_annotations` gives them, for the quotes' TASTy, once for a quote within a
-    /// quote; `Err` with the span of the quote whose sealed classes are not supported.
+    /// Records the annotation trees of the annotated definitions and sealed classes defined in
+    /// quotes, as `with_child_annotations` gives them, for the quotes' TASTy, once for a quote
+    /// within a quote; `Err` with the span of the quote whose sealed classes are not supported.
     pub fn record_quote_child_annotations(&mut self) -> Result<(), (Span, Refusal)> {
         for body in std::mem::take(&mut self.quote_bodies) {
-            let mut out = FxHashMap::default();
+            let mut out = self.tpd.fold(FxHashMap::default(), body, &mut |mut out, d| {
+                let def = matches!(self.tpd.tree(d), T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. });
+                if let Some(s) = self.tpd.sym(d).filter(|_| def)
+                    && let Some(annots) = self.syms.annotations.get(&s)
+                {
+                    out.insert(s, annots.clone());
+                }
+                out
+            });
             self.add_child_annotations(body, &mut out).map_err(|what| (self.tpd.span(body), what))?;
             for (s, annots) in out {
                 if self.tpd.quote_annotations(s).is_none() {

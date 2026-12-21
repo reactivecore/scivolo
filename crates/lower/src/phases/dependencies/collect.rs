@@ -4,6 +4,7 @@
 
 use super::Collect;
 use crate::phases::local_free::is_method;
+use crate::phases::trait_overrides::through_member;
 use crate::phases::walk::{children, is_type_tree};
 use crate::{Lower, symbols::has};
 use tasty::tags::LAZY;
@@ -46,6 +47,7 @@ impl Collect<'_, '_> {
                 let s = sym.expect("a symbol");
                 match l.u.symbol(s).kind {
                     Kind::Def if is_trait_lazy(l, s) => {}
+                    Kind::Def if through_member(l, s, t) => {}
                     Kind::Def => self.add_called(encl, s),
                     Kind::Val | Kind::Param if matches!(l.tpd.tree(t), Tree::Ident { .. }) => {
                         self.mark_free(s, encl);

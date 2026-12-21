@@ -14,6 +14,7 @@ mod call_skolems;
 mod changed_owners;
 mod class_parts;
 mod class_tparams;
+mod code_errors;
 mod code_of;
 mod code_of_refs;
 mod compiletime;
@@ -87,6 +88,7 @@ mod unsupported;
 mod unused;
 
 pub use changed_owners::{Copies, FilledHole, Filling, Fillings};
+pub use code_errors::{CodeError, ErrorKind, code_errors};
 pub use erased::is_erased_value;
 pub use host::{CheckedErrors, Host, ImportSelector, Lent};
 pub use implicit_scopes::implicit_scopes_at;
@@ -100,7 +102,6 @@ pub use quote_match::bound_types;
 pub use quote_matcher::quote_match;
 pub use reflect::Reflect;
 pub use spliced_types::SplicedQuote;
-pub use type_checks::{CodeError, ErrorKind, code_errors};
 pub use unsupported::Unsupported;
 
 use crate::ctx::Ctx;
@@ -150,6 +151,8 @@ pub struct Inlining<'a> {
     /// Whether the code being expanded expands after dotty's typer, in its inlining phase: in the
     /// expansion of a call of a non-transparent method, not while typing.
     after_typer: bool,
+    /// Whether the code being expanded is in the expansion of a transparent call.
+    in_transparent: bool,
     /// The errors reported while an implicit argument found after the typer is expanded to
     /// check it, `None` outside such an expansion.
     speculative_errors: Option<usize>,
@@ -224,6 +227,7 @@ impl<'a> Inlining<'a> {
             checked: false,
             enclosing_call: None,
             after_typer: false,
+            in_transparent: false,
             speculative_errors: None,
             typer_calls: Vec::new(),
             outer_implicits: Vec::new(),

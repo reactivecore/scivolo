@@ -35,7 +35,7 @@ impl Typer<'_> {
         p.fresh = std::mem::take(&mut *self.fresh);
         let first = p.ast.node(Tree::Empty).index();
         let block = p.parse_block();
-        let syntax_errors = code_errors(&p.s.diags.items, ErrorKind::Parser);
+        let syntax_errors = code_errors(&p.s.diags.items, ErrorKind::Parser, None);
         let parsed = !p.s.diags.has_errors();
         let cfg = p.s.cfg;
         let block = parsed.then(|| {
@@ -85,7 +85,7 @@ impl Typer<'_> {
         let end = first_refusal.unwrap_or(self.diags.items.len()).max(mark);
         let errors = self.diags.items[mark..end].iter().filter(|d| d.level == Level::Error).count();
         let listed = match first_refusal {
-            None if !summons => code_errors(&self.diags.items[mark..], ErrorKind::Typer),
+            None if !summons => code_errors(&self.diags.items[mark..], ErrorKind::Typer, self.checked_call),
             _ => None,
         };
         self.late.expansions.truncate(expansion_mark);

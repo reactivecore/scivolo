@@ -45,6 +45,16 @@ compiled before (ADR 0112). TASTy holds the bodies after `PostTyper`, before `In
   Scala Native versions; files are written to a staging name and renamed; entries unused for 30
   days are pruned as compiled scripts are. A class directory has no entry: its files are lowered
   once per process.
+- **Classes of suspended files**: a run that suspends files for macros of the run pickles the
+  classes of some of them into outlines beside the earlier runs' classes (#1140): a file
+  suspended while inlining, with the TASTy pickled before, and a file suspended while typed
+  whose suspended calls all expand to the declared type of the inline calls around them (no
+  transparent call, no `typeChecks` code, no macro annotation), so that its declarations are
+  those of its later run. The later runs' lowering universes read them, so an implementation
+  compiled earlier that names such a class (`Expr[Big]`, `'{ Big($s) }`) is read; they have no
+  NIR, so an expansion that runs the class's code misses it, a `NoClassDefFoundError` that
+  suspends the calling file as dotty's `Interpreter.suspendOnMissing` does. Any other file has
+  no outline, and its classes stay missing.
 - **Lazy VM**: `scivolo-jvm` starts the macro VM on the first macro call, with or without
   `--macro-cp`, whose NIR comes first and is preferred; a compile without macro calls starts none.
 - Scripts, the REPL and AOT type against the library image only: no JVM-only jar reaches their
@@ -66,6 +76,11 @@ compiled before (ADR 0112). TASTy holds the bodies after `PostTyper`, before `In
   port or a second VM, for macros that mostly only name the classes.
 - Java interfaces as overlay traits of the libraries that need them: rejected, a patch per
   library; Java code (class bodies, default methods) stays out of reach either way.
+- Classes of suspended files as placeholders the unpickler makes from the signatures it reads:
+  rejected, member types beyond the erased signature, extractors and quotes need the real
+  declarations.
+- NIR of the run's classes lowered in the run that typed them, as `scivolo-aot` has it: rejected,
+  that universe has the JVM's view of the library, not Scala Native's (ADR 0112).
 
 ## Consequences
 - A macro sees Scala Native's library, as with `--macro-cp` (ADR 0112); a macro reaching a Java
