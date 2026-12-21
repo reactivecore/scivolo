@@ -49,6 +49,8 @@ pub struct Accessors {
     param_types: FxHashMap<NodeId, Vec<accessor_types::ParamName>>,
     /// The classes whose bodies are typed.
     closed: FxHashSet<SymbolId>,
+    /// The selections of the accessed members from the receivers of passing accessors.
+    receiver_selects: FxHashSet<NodeId>,
 }
 
 /// The definition of an accessor still to type, the context to type it in, and what is passed if it
@@ -70,6 +72,12 @@ impl Accessors {
     /// Whether `s` is one of the inline accessors made.
     fn is_accessor(&self, s: SymbolId) -> bool {
         self.made.values().any(|&a| a == s)
+    }
+
+    /// Whether selection `id` is that of the accessed member from the receiver of a passing
+    /// accessor, which dotty builds typed, without an access check (`AccessProxies.accessorDef`).
+    pub fn is_receiver_select(&self, id: NodeId) -> bool {
+        self.receiver_selects.contains(&id)
     }
 }
 

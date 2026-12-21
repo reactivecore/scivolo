@@ -1338,4 +1338,9 @@ pub const PROGRAMS: &[Program] = &[
         "overloadcycle",
         "overloads without result types calling overloads that create anonymous classes (#1248)",
     ),
+    program(
+        "selfprotectedinline",
+        "selfprotectedinline",
+        "a protected member of the self type read in inline methods (#1249)",
+    ),
 ];
