@@ -1,6 +1,21 @@
 ThisBuild / version      := ScivoloVersion((ThisBuild / baseDirectory).value / ".." / "Cargo.toml")
 ThisBuild / organization := "net.reactivecore"
 
+ThisBuild / sonatypeCredentialHost := xerial.sbt.Sonatype.sonatypeCentralHost
+ThisBuild / publishTo              := sonatypePublishToBundle.value
+ThisBuild / sonatypeBundleDirectory := (ThisBuild / baseDirectory).value / "target" / "sonatype-staging" / version.value
+ThisBuild / licenses               := Seq("Apache-2.0" -> url("https://www.apache.org/licenses/LICENSE-2.0.txt"))
+ThisBuild / homepage               := Some(url("https://github.com/reactivecore/scivolo"))
+ThisBuild / sonatypeProjectHosting :=
+  Some(xerial.sbt.Sonatype.GitHubHosting("reactivecore", "scivolo", "contact@reactivecore.de"))
+ThisBuild / credentials ++= (for {
+  user     <- sys.env.get("SONATYPE_USERNAME")
+  password <- sys.env.get("SONATYPE_PASSWORD")
+} yield Credentials("Sonatype Nexus Repository Manager", "central.sonatype.com", user, password)).toSeq
+ThisBuild / developers := List(
+  Developer("nob13", "Norbert Schultz", "norbert.schultz@reactivecore.de", url("https://www.reactivecore.de"))
+)
+
 val compilerInterfaceVersion = "1.10.1"
 
 /** The Scala versions of sbt 1 and sbt 2 plugins, and the sbt 2 version the plugin is built against. */
