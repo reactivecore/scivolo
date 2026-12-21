@@ -113,7 +113,8 @@ impl Inlining<'_> {
         self.after_typer |= !self.transparent_only && !transparent;
         self.in_transparent |= transparent;
         self.depth += 1;
-        self.enclosing_class = self.class_of(owner);
+        let mut owners = std::iter::successors(Some(owner), |&x| self.u.symbol(x).owner);
+        self.enclosing_class = owners.find(|&x| self.u.symbol(x).kind == Kind::Class);
         if !self.transparent_only {
             self.type_this_qualifiers(call);
         }
@@ -150,15 +151,6 @@ impl Inlining<'_> {
         let inlined =
             self.tpd.node(T::Inlined { call: Some(call), bindings, expansion }, span, Some(tpe), None);
         self.sealed_opaques(inlined, call, &locals, expanded)
-    }
-
-    /// Finds the class that is `owner` or owns it.
-    fn class_of(&self, owner: SymbolId) -> Option<SymbolId> {
-        let mut o = Some(owner);
-        while let Some(x) = o.filter(|&x| self.u.symbol(x).kind != Kind::Class) {
-            o = self.u.symbol(x).owner;
-        }
-        o
     }
 
     /// A reference to an inline method in `t` at staging level `level` of the expansion, outside

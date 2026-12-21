@@ -14,6 +14,7 @@ mod call_skolems;
 mod changed_owners;
 mod class_parts;
 mod class_tparams;
+mod code_errors;
 mod code_of;
 mod code_of_refs;
 mod compiletime;
@@ -87,6 +88,7 @@ mod unsupported;
 mod unused;
 
 pub use changed_owners::{Copies, FilledHole, Filling, Fillings};
+pub use code_errors::{CodeError, ErrorKind, code_errors};
 pub use erased::is_erased_value;
 pub use host::{CheckedErrors, Host, ImportSelector, Lent};
 pub use implicit_scopes::implicit_scopes_at;
@@ -100,7 +102,6 @@ pub use quote_match::bound_types;
 pub use quote_matcher::quote_match;
 pub use reflect::Reflect;
 pub use spliced_types::SplicedQuote;
-pub use type_checks::{CodeError, ErrorKind, code_errors};
 pub use unsupported::Unsupported;
 
 use crate::ctx::Ctx;

@@ -2,48 +2,17 @@
 //   compiler/src/dotty/tools/dotc/inlines/Inlines.scala
 //! `scala.compiletime.testing.typeChecks` and `typeCheckErrors` (dotty's `Inlines.Intrinsics`).
 
-use super::{CheckedErrors, Inlining, Unsupported};
+use super::{CheckedErrors, ErrorKind, Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::{Refusal, RefusalKind};
 use syntax::ast::Span;
 use syntax::ast::constant::Constant as C;
-use syntax::diag::{Diagnostic, Level};
 use syntax::source::SourceFile;
 use tasty::tags::INLINE;
 use tasty::{Kind, SymbolId};
 
 /// The error for code of `typeChecks` that is not a constant string, before the argument shown.
 const NOT_CONSTANT: &str = "argument to compileError must be a statically known String";
-
-/// What reported an error of the code of `typeChecks` (`scala.compiletime.testing.ErrorKind`).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum ErrorKind {
-    Parser,
-    Typer,
-}
-
-/// An error of the code of `typeChecks`: its span in the code, message and kind.
-#[derive(Clone, Debug)]
-pub struct CodeError {
-    pub at: Span,
-    pub message: String,
-    pub kind: ErrorKind,
-}
-
-/// Converts the errors among `diags` to errors of kind `kind` of the code of `typeChecks`, a
-/// parser's at offsets of the code, the typer's in another source or, of a macro, at `call`, the
-/// call of `typeChecks` in the file; `None` if one is elsewhere.
-pub fn code_errors(diags: &[Diagnostic], kind: ErrorKind, call: Option<Span>) -> CheckedErrors {
-    let errors = diags.iter().filter(|d| d.level == Level::Error);
-    errors
-        .map(|d| {
-            let at = Span::new(d.start, d.end, d.offset?);
-            let at = if kind == ErrorKind::Parser { at.in_other_source() } else { at };
-            let listed = at.is_in_other_source() || call == Some(at);
-            listed.then(|| CodeError { at, message: d.message.clone(), kind })
-        })
-        .collect()
-}
 
 impl Inlining<'_> {
     /// The constant string `code` of `typeChecks(code)` and the errors of parsing, typing it in
