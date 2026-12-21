@@ -889,7 +889,7 @@ trait W[V <: CharSequence] extends R[V]\n";
   case _ => \"\"\n"
     );
     check(
-        &[(&declared, "No given instance of type scala.reflect.ClassTag[v] was found")],
+        &[(&declared, "No ClassTag available for v")],
         &[&unbounded, &same],
     );
 }
