@@ -22,6 +22,10 @@ class Result:
     again: list[str] = field(default_factory=list)
     reason: str = ""
 
+    def compiled(self):
+        """The result a run that only compiles gives for this module: its state without tests."""
+        return Result("ok" if self.state == "tests aborted" else self.state)
+
     def row(self):
         return [self.state, self.passed, len(self.failing), self.ignored, "; ".join(sorted(self.failing))]
 

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Builds and tests the open-source projects of tests/projects with our sbt plugin.
 
-Usage: scripts/projects.py [--dotty] [--record] [NAME...]   (all projects without a NAME)
+Usage: scripts/projects.py [--dotty] [--record] [--tests] [NAME...]   (all projects without a NAME)
 
 Each result is compared with the project's expected.tsv; a module that got worse makes the run fail.
+A project with `compile-only = true` is only compiled and compared by the states of its modules.
 --dotty     compile with dotty instead of our compilers, compared with dotty.tsv
---record    write the results to expected.tsv (dotty.tsv) and the table of docs/tested.md
+--record    write the results to expected.tsv (dotty.tsv) and the table of docs/tested.md; implies --tests
+--tests     also run the tests of compile-only projects
 
 The clones, sbt's output NAME.log, the results NAME.expected.tsv and the report report.md go to
 tmp/projects/.
@@ -37,11 +39,13 @@ def differences(name, old, new):
     return worse, changed
 
 
-def compare(expected, results):
-    """What got worse and what else changed in `results` against `expected`."""
+def compare(expected, results, tests):
+    """What got worse and what else changed in `results` against `expected`; without `tests`, in the
+    states of the modules only."""
     worse, changed = [], []
     for name in expected | results:
-        w, c = differences(name, expected.get(name, Result()), results.get(name, Result()))
+        old = expected.get(name, Result())
+        w, c = differences(name, old if tests else old.compiled(), results.get(name, Result()))
         worse += w
         changed += c
     return worse, changed
@@ -54,7 +58,8 @@ def summary(project, dotty):
         return "", ""
     compiled = sum(r.state in ("ok", "tests aborted") for r in results)
     passed = sum(r.passed for r in results)
-    return f"{compiled} of {len(results)}", f"{passed} of {passed + sum(len(r.failing) for r in results)}"
+    tests = f"{passed} of {passed + sum(len(r.failing) for r in results)}"
+    return f"{compiled} of {len(results)}", tests + (", not in CI" if project.compile_only() and not dotty else "")
 
 
 def docs_table():
@@ -78,14 +83,16 @@ def check(project, args):
     """Runs `project`; returns whether it is as good as recorded, and its section of the report."""
     print(f"{project.name} ...", flush=True)
     start = time.monotonic()
+    tests = args.tests or args.record or not project.compile_only()
     try:
-        results = project.check(args.dotty)
+        results = project.check(args.dotty, tests)
     except ProjectError as e:
         return False, f"error: {e}\n"
     path = project.expected(args.dotty)
-    worse, changed = compare(load_results(path), results) if path.exists() else (["no recorded result"], [])
+    worse, changed = compare(load_results(path), results, tests) if path.exists() else (["no recorded result"], [])
     save_results(path if args.record else CLONES / f"{project.name}.{path.name}", results)
     lines = [f"worse: {w}" for w in worse] + [f"changed: {c}" for c in changed] or ["as recorded"]
+    lines += [] if tests else ["compiled only, tests not run (compile-only)"]
     lines += [f"passed only when run again: {name}: {test}" for name, r in results.items() for test in r.again]
     lines.append(f"took {(time.monotonic() - start) / 60:.0f} min")
     rows = [(name, *r.row()[:4]) for name, r in results.items()]
@@ -97,6 +104,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dotty", action="store_true")
     parser.add_argument("--record", action="store_true")
+    parser.add_argument("--tests", action="store_true")
     parser.add_argument("names", nargs="*")
     args = parser.parse_args()
 

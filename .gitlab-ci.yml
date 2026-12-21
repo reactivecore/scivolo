@@ -574,6 +574,42 @@ sbt-plugin:linux:
     - java -version && sbt --script-version
     - just sbt-plugin-test
 
+# The distribution and the sbt plugin in the local Ivy repository for projects:linux, built once: where
+# projects:linux runs, also where its jobs are manual.
+projects-dist:linux:
+  stage: test
+  interruptible: true
+  timeout: 1h
+  image: ${SUITE_IMAGE}
+  needs:
+    - job: build-image
+      artifacts: true
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $SCIVOLO_RELEASE_CHECK != "false"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: &projects_changes [tests/projects/**/*, scripts/project*.py]
+    - if: $CI_PIPELINE_SOURCE =~ /^(web|api)$/
+  variables:
+    XDG_CACHE_HOME: ${CI_PROJECT_DIR}/.cache
+    SBT_OPTS: -Dsbt.boot.directory=${CI_PROJECT_DIR}/.cache/sbt-boot -Dsbt.ivy.home=${CI_PROJECT_DIR}/.cache/ivy2
+  cache:
+    - key: scivolo-cargo-linux
+      paths: *cargo_cache_paths
+      policy: pull
+    - key: *libs_key_linux
+      paths: *libs_cache_paths
+      policy: pull
+    - key: scivolo-sbt-linux
+      paths: [.cache/coursier, .cache/sbt-boot, .cache/ivy2/cache]
+      policy: pull
+  script:
+    - java -version && sbt --script-version
+    - just dist sbt-plugin-publish-local
+  artifacts:
+    paths: [tmp/dist/*.tar.gz, .cache/ivy2/local/net.reactivecore/]
+    expire_in: 1 day
+
 # The open-source projects of tests/projects built and tested with the sbt plugin (docs/tested.md), one
 # job each, against their recorded results: on release tags, in a merge request with the label
 # `release-check`, and on demand in pipelines run by hand.
@@ -585,11 +621,13 @@ projects:linux:
   needs:
     - job: build-image
       artifacts: true
+    - job: projects-dist:linux
+      artifacts: true
   rules:
     - if: $CI_COMMIT_TAG
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $SCIVOLO_RELEASE_CHECK != "false"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes: [tests/projects/**/*, scripts/project*.py]
+      changes: *projects_changes
       when: manual
       allow_failure: true
     - if: $CI_PIPELINE_SOURCE =~ /^(web|api)$/
@@ -608,19 +646,13 @@ projects:linux:
     JAVA_HOME: /usr/lib/jvm/java-25-openjdk-amd64
     SBT_OPTS: -Dsbt.boot.directory=${CI_PROJECT_DIR}/.cache/sbt-boot -Dsbt.ivy.home=${CI_PROJECT_DIR}/.cache/ivy2
   cache:
-    - key: scivolo-cargo-linux
-      paths: *cargo_cache_paths
-      policy: pull
-    - key: *libs_key_linux
-      paths: *libs_cache_paths
-      policy: pull
     - key: scivolo-projects-$PROJECT
       paths: [.cache/coursier, .cache/sbt-boot, .cache/ivy2/cache]
   before_script:
     - export PATH="$JAVA_HOME/bin:$PATH"
   script:
     - java -version && sbt --script-version && node --version
-    - just projects "$PROJECT"
+    - just ci-projects "$PROJECT"
   artifacts:
     when: always
     paths: [tmp/projects/report.md, tmp/projects/*.log]

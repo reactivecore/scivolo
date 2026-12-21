@@ -1426,9 +1426,16 @@ sbt-try dir *args:
 
 # Build and test the open-source projects of tests/projects, all or those of `args`, with the sbt
 # plugin and the distribution, compared with their recorded results; `--dotty` compiles with dotty,
-# `--record` records. The report is tmp/projects/report.md.
+# `--record` records, `--tests` also tests the compile-only ones. The report is tmp/projects/report.md.
 [group('distribution'), doc("Build and test the open-source projects of tests/projects")]
 projects *args: dist sbt-plugin-publish-local
+    python3 scripts/projects.py {{ args }}
+
+# `projects` with the distribution tarball and the published plugin an earlier job left in tmp/dist
+# and the local Ivy repository.
+[group('ci'), doc("Test the open-source projects with a distribution built before")]
+ci-projects *args:
+    tar -xzf tmp/dist/scivolo-*.tar.gz -C tmp/dist
     python3 scripts/projects.py {{ args }}
 
 # Whether `ci` runs the release `check`: SCIVOLO_RELEASE_CHECK, `true` when unset.
