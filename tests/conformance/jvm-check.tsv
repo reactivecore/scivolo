@@ -263,7 +263,7 @@ jvm/nestedobjlocals	same
 jvm/nestedopaques	scalac failed		compiles against its lib
 jvm/nestedpartialfunctions	same		
 jvm/nestedscopes	scalac failed		compiles against its lib
-jvm/nestedsuperargs	same		
+jvm/nestedsuperargs	differ	nestedsuperargs$.class nestedsuperargs$K$2.class nestedsuperargs$L$13$X$11.class nestedsuperargs$L$13.class	class files of local traits keep each non-private method using local values, deferred, with a body taking them (case 3, upstream bug 121)
 jvm/nestedvalueclasses	same		
 jvm/newtypegivens	same		
 jvm/nextclauseoverloads	same		
