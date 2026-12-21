@@ -9,4 +9,4 @@ freeJVM	ok	522	0	0
 testkitJVM	ok	0	0	0	
 alleycatsCoreJVM	ok	0	0	0	
 alleycatsLawsJVM	ok	147	0	0	
-testsJVM	ok	14233	9	0	cats.tests.ParallelSuite: Parallel[EitherT[M, String, *]]: parallel.isomorphic functor; cats.tests.ParallelSuite: Parallel[EitherT[M, String, *]]: parallel.isomorphic pure; cats.tests.ParallelSuite: Parallel[EitherT[M, String, *]]: parallel.sequential round trip; cats.tests.ParallelSuite: Parallel[IorT[F, String, *]] with parallel effect: parallel.isomorphic functor; cats.tests.ParallelSuite: Parallel[IorT[F, String, *]] with parallel effect: parallel.isomorphic pure; cats.tests.ParallelSuite: Parallel[OptionT[M, *]]: parallel.isomorphic functor; cats.tests.ParallelSuite: Parallel[OptionT[M, *]]: parallel.isomorphic pure; cats.tests.ParallelSuite: Parallel[WriterT[M, Int, *]]: parallel.isomorphic functor; cats.tests.ParallelSuite: Parallel[WriterT[M, Int, *]]: parallel.isomorphic pure
+testsJVM	ok	14242	0	0	

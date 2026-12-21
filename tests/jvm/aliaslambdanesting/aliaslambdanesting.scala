@@ -32,5 +32,11 @@ object Test {
     generated.value match {
       case Valid(o: Option[?]) => println(s"an option: $o")
     }
+
+    val twice = gen[[x] =>> Wrap[[z] =>> Wrap[[y] =>> Either[String, y], z], x]]
+    println(twice)
+    twice.value.value match {
+      case Valid(Some(Some(i: Int))) => println(i + 1)
+    }
   }
 }
