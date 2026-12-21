@@ -13,11 +13,13 @@ use typer::tpd::{Mark, TNodeId, Tree as T};
 
 impl Host {
     /// The annotations of `s`, those of a subclass of `cls` if given (dotty's `Annotation.matches`);
-    /// a member of a Java source has those the typer kept; `Any` and `Object` have none. Refused
+    /// a member of a Java source has those the typer kept, a definition of a quote those read
+    /// with it; `Any` and `Object` have none. Refused
     /// as `completed` refuses.
     pub fn annotations(&mut self, s: SymbolId, cls: Option<SymbolId>) -> Fallible<Vec<TNodeId>> {
         self.completed(s)?;
         let java = self.u.is_java_defined(s).then(|| self.typer.annotations.get(&s).cloned()).flatten();
+        let java = java.or_else(|| self.made.quote_annotations.get(&s).cloned());
         let mut trees = match (java, self.definition(s)) {
             (Some(trees), _) => trees,
             (None, _) if self.u.symbol(s).tree.is_some() => {

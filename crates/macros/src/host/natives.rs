@@ -103,7 +103,9 @@ impl Host {
             typer::unpickle::Unpickled::Pattern(p) => return Ok(self.add_pattern(p)),
         };
         let file = unpickled.file;
-        let SplicedQuote { root, holes, copies } = self.reflect().splice_types(unpickled)?;
+        let SplicedQuote { root, holes, copies, annotations } = self.reflect().splice_types(unpickled)?;
+        let annotated = annotations.iter().map(|&(s, _)| s).collect();
+        self.made.quote_annotations.extend(annotations);
         self.note_copies(copies);
         self.made.quote_files.insert(root, file);
         let holes = holes
@@ -113,7 +115,7 @@ impl Host {
                 super::Hole { placeholder: h.node, index: h.index, args, filled: None }
             })
             .collect();
-        self.exprs.push(Expr::Quote(Unpickled { root, holes, seen: false }));
+        self.exprs.push(Expr::Quote(Unpickled { root, holes, seen: false, annotated }));
         Ok(self.exprs.len() as u32 - 1)
     }
 }

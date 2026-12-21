@@ -56,18 +56,20 @@ final class QuotesImpl extends Quotes, QuoteUnpickler, QuoteMatching, ReflectSup
     var hole = 0
     while (hole < holes) {
       if (termHole == null) throw new Unsupported("a quote with holes but no hole function")
-      val args = (0 until QuoteHost.holeArgCount(quote, hole)).map { i =>
-        val arg = QuoteHost.holeArg(quote, hole, i)
-        if (arg >= 0) QuoteHost.expr(arg) else QuoteHost.quotedType(-1 - arg)
+      val filled = QuoteHost.inNewScope {
+        val args = (0 until QuoteHost.holeArgCount(quote, hole)).map { i =>
+          val arg = QuoteHost.holeArg(quote, hole, i)
+          if (arg >= 0) QuoteHost.expr(arg) else QuoteHost.quotedType(-1 - arg)
+        }
+        val outer = reflect.asInstanceOf[ReflectImpl]
+        val holes = (if (outer.searchHoles == null) Array.empty[Int] else outer.searchHoles) ++ Array(quote, hole)
+        val inner = new QuotesImpl().within(outer.searchOwner, holes, outer.searchHolesUnknown)
+        termHole.nn(QuoteHost.holeIndex(quote, hole), args, inner)
       }
-      val outer = reflect.asInstanceOf[ReflectImpl]
-      val holes = (if (outer.searchHoles == null) Array.empty[Int] else outer.searchHoles) ++ Array(quote, hole)
-      val inner = new QuotesImpl().within(outer.searchOwner, holes, outer.searchHolesUnknown)
-      val filled = termHole.nn(QuoteHost.holeIndex(quote, hole), args, inner)
       QuoteHost.fillHole(quote, hole, QuoteHost.exprId(filled))
       hole += 1
     }
-    QuoteHost.expr(quote).asInstanceOf[Expr[T]]
+    QuoteHost.expr(quote, reflect.asInstanceOf[ReflectImpl].scope).asInstanceOf[Expr[T]]
   }
 
   def unpickleType[T <: AnyKind](
@@ -88,7 +90,7 @@ final class QuotesImpl extends Quotes, QuoteUnpickler, QuoteMatching, ReflectSup
         var i = 0
         while (i < n) {
           val m = QuoteHost.matched(i)
-          things(i) = if (m >= 0) QuoteHost.expr(m) else QuoteHost.quotedType(-1 - m)
+          things(i) = if (m >= 0) QuoteHost.expr(m, reflect.asInstanceOf[ReflectImpl].scope) else QuoteHost.quotedType(-1 - m)
           i += 1
         }
         Some(Tuple.fromArray(things).asInstanceOf[Tup])
@@ -112,6 +114,7 @@ final class QuotesImpl extends Quotes, QuoteUnpickler, QuoteMatching, ReflectSup
     r.searchOwner = owner
     r.searchHoles = holes
     r.searchHolesUnknown = unknown
+    r.scope = QuoteHost.scope
     this
   }
 
