@@ -597,7 +597,7 @@ projects:linux:
       allow_failure: true
   parallel:
     matrix:
-      - PROJECT: [kreuzberg, native-io, ox, pekko, play-json, sttp, tapir, usql]
+      - PROJECT: [cats, doobie, kreuzberg, native-io, ox, pekko, play-json, sttp, tapir, usql]
   services:
     - name: postgres:15
       alias: postgres

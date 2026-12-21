@@ -3,5 +3,5 @@ repository = "https://github.com/typelevel/cats"
 tag = "v2.13.0"
 commit = "32a50dcfad9d897459bb755c4b5a22b4c7bc745c"
 jdk = 17
-# Refused: the tests of `tests` (#1255); `free` and `alleycatsLaws` test with it.
+# Failing: nine laws of `ParallelSuite` in `tests` (#1262).
 modules = ["kernelJVM", "kernelLawsJVM", "algebraJVM", "algebraLawsJVM", "coreJVM", "lawsJVM", "freeJVM", "testkitJVM", "alleycatsCoreJVM", "alleycatsLawsJVM", "testsJVM"]
