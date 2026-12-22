@@ -46,6 +46,15 @@ fn an_unused_import_warns() {
 }
 
 #[test]
+fn an_import_named_by_the_type_of_a_selectable_field_is_used() {
+    if universe().is_none() {
+        return;
+    }
+    let text = include_str!("unused/selectable_field.scala");
+    assert_eq!(unused(&["-Wunused:imports"], text), []);
+}
+
+#[test]
 fn an_extension_import_whose_name_a_member_wins_stays_unused() {
     if universe().is_none() {
         return;
