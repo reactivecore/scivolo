@@ -1,7 +1,7 @@
 name: Distribution
 
 # The relocatable distribution (`just dist`), checked from a copy: on main, on release tags (then
-# attached to a GitHub release) and when run by hand.
+# attached to a GitHub release, after which the sbt plugin is published) and when run by hand.
 on:
   push:
     branches: [main]
@@ -66,6 +66,26 @@ jobs:
           path: tmp/dist/*.tar.gz
           if-no-files-found: error
 
+  # On a release tag: restarts the run, up to 5 times, if the only builds that failed
+  # are those GitHub had no runner for.
+  retry:
+    if: startsWith(github.ref, 'refs/tags/v') && always() && needs.dist.result != 'success' && github.run_attempt <= 5
+    needs: dist
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Restart if no failed build had a runner
+        run: |
+          restart=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs" --jq '[.jobs[]
+            | select((.name | startswith("dist ")) and .conclusion != "success")
+            | .runner_name // ""] | length > 0 and all(. == "")')
+          echo "restart: $restart"
+          if [ "$restart" = true ]; then gh workflow run retry.yml -f run="$GITHUB_RUN_ID"; fi
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: dist
@@ -82,3 +102,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Scivolo $GITHUB_REF_NAME" --generate-notes *.tar.gz
+
+  # Publishes the sbt plugin after the release.
+  sbt-plugin:
+    needs: release
+    uses: ./.github/workflows/sbt-plugin.yml
+    secrets: inherit

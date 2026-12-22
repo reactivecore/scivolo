@@ -1,13 +1,13 @@
 name: sbt plugin
 
 # The scripted tests of the sbt plugin (sbt-plugin/) against the distribution, then the plugin
-# signed for Maven Central: on main, pull requests and when run by hand; on release tags, also
-# published to Maven Central.
+# signed for Maven Central: on main, pull requests and when run by hand; on release tags, where
+# Distribution calls it after the release, also published to Maven Central.
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
+  workflow_call:
   workflow_dispatch:
 
 concurrency:
