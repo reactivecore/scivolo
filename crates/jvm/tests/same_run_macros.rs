@@ -223,23 +223,22 @@ import scala.quoted.*
     }
 }
 
-/// A macro whose implementation makes an object of a class that the run compiles later: the
-/// lowering of the implementation reads the classes of the suspended files from their outlines,
-/// the macro VM misses their code, and the calling files suspend until it is compiled, as with
-/// dotty (#1140).
-#[test]
-fn macros_that_need_a_class_of_the_run_suspend_their_callers() {
-    let dir = root().join("tmp/jvm-test/samerunmacro-missing-class");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("a test directory");
-    let big = "import scala.util.FromDigits
+/// Big.scala of the `Big` literals with member `member` in object `Big`.
+fn big(member: &str) -> String {
+    format!(
+        "import scala.util.FromDigits
 import scala.quoted.*
 case class Big(s: String)
 object Big:
+  {member}
   given FromDigits[Big]:
-    override inline def fromDigits(digits: String): Big = ${ BigImpl('digits) }
-";
-    let implementation = "import scala.quoted.*
+    override inline def fromDigits(digits: String): Big = ${{ BigImpl('digits) }}
+"
+    )
+}
+
+/// The macro implementation of the `Big` literals, which makes a `Big` while it runs.
+const BIG_IMPL: &str = "import scala.quoted.*
 object BigImpl:
   def apply(digits: Expr[String])(using Quotes): Expr[Big] =
     digits.value match
@@ -248,25 +247,105 @@ object BigImpl:
         '{ Big(${ Expr(t) }) }
       case None => '{ Big($digits) }
 ";
-    let code = "import scala.language.experimental.genericNumberLiterals
+
+/// A `Big` literal, printed.
+const BIG_USE: &str = "import scala.language.experimental.genericNumberLiterals
 object Use:
   def main(args: Array[String]): Unit =
     val x: Big = 1234
     println(x)
 ";
-    let mut files = Vec::new();
-    for (name, text) in [("Big.scala", big), ("BigImpl.scala", implementation), ("Use.scala", code)] {
-        std::fs::write(dir.join(name), text).expect("a source");
-        files.push(dir.join(name).to_str().expect("a path").to_owned());
-    }
-    let files: Vec<&str> = files.iter().map(String::as_str).collect();
-    let run = compile(&dir.join("out"), &files);
-    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+
+/// A transparent macro of the run.
+const TRANSPARENT_MAC: &str = "import scala.quoted.*
+object Mac:
+  transparent inline def name: Any = ${ nameImpl }
+  def nameImpl(using Quotes): Expr[Any] = Expr(\"big\")
+";
+
+/// Compiles `sources` into tmp/jvm-test/`name`, without directories of earlier runs left, and
+/// runs `Use`, which prints `expected`.
+fn compiles_and_prints(name: &str, sources: &[(&str, &str)], expected: &str) {
+    let (dir, run) = compile_sources(name, sources);
+    assert!(run.status.success(), "{name}: {}", String::from_utf8_lossy(&run.stderr));
     let left = earlier_dirs(&dir.join("out"));
-    assert!(left.is_empty(), "the earlier runs' files left behind: {left:?}");
+    assert!(left.is_empty(), "{name}: the earlier runs' files left behind: {left:?}");
     if let Some(out) = run_use(&dir) {
-        assert_eq!(out, "Big(1234!)\n");
+        assert_eq!(out, expected, "{name}");
     }
+}
+
+/// A macro whose implementation makes an object of a class that the run compiles later: the
+/// lowering of the implementation reads the classes of the suspended files from their outlines,
+/// the macro VM misses their code, and the calling files suspend until it is compiled, as with
+/// dotty (#1140).
+#[test]
+fn macros_that_need_a_class_of_the_run_suspend_their_callers() {
+    let sources = [("Big.scala", big("")), ("BigImpl.scala", BIG_IMPL.into()), ("Use.scala", BIG_USE.into())];
+    let sources: Vec<(&str, &str)> = sources.iter().map(|(f, t)| (*f, t.as_str())).collect();
+    compiles_and_prints("samerunmacro-missing-class", &sources, "Big(1234!)\n");
+}
+
+/// The class `Big` that a macro implementation makes is in a file suspended for a transparent
+/// macro of the run, directly or as it reads a member that macro types: the callers wait for it,
+/// the macro VM reads the expansion's call trace in its TASTy, and the program prints dotty's
+/// output (#1140).
+#[test]
+fn classes_of_files_suspended_in_transparent_calls_suspend_their_callers() {
+    let tag = ("Tag.scala", "object Tag:\n  val tag = Mac.name\n");
+    let variants = [
+        ("samerunmacro-transparent", big("val tag = Mac.name"), None),
+        ("samerunmacro-reader", big("def label = Tag.tag"), Some(tag)),
+    ];
+    for (name, big, more) in &variants {
+        let mut sources =
+            vec![("Mac.scala", TRANSPARENT_MAC), ("Big.scala", big), ("BigImpl.scala", BIG_IMPL)];
+        sources.extend(more.iter().copied().chain([("Use.scala", BIG_USE)]));
+        compiles_and_prints(name, &sources, "Big(1234!)\n");
+    }
+}
+
+/// A macro implementation that only quotes a class of a file suspended for a transparent macro
+/// compiles, and a macro annotation that makes an object of such a class expands once it is
+/// compiled, as with dotty (#1140).
+#[test]
+fn classes_of_files_suspended_in_transparent_calls_serve_quotes_and_annotations() {
+    let quoting = "import scala.quoted.*
+object BigImpl:
+  def apply(digits: Expr[String])(using Quotes): Expr[Big] = '{ Big($digits + \"?\") }
+";
+    let big = big("val tag = Mac.name");
+    let sources = [
+        ("Mac.scala", TRANSPARENT_MAC),
+        ("Big.scala", &big),
+        ("BigImpl.scala", quoting),
+        ("Use.scala", BIG_USE),
+    ];
+    compiles_and_prints("samerunmacro-quoting", &sources, "Big(1234?)\n");
+
+    let annotation = "import scala.annotation.{experimental, MacroAnnotation}
+import scala.quoted.*
+@experimental class bump extends MacroAnnotation:
+  def transform(using Quotes)(d: quotes.reflect.Definition, c: Option[quotes.reflect.Definition]) =
+    import quotes.reflect.*
+    val n = Box(41).n + 1
+    d match
+      case DefDef(name, params, tpt, Some(_)) => List(DefDef.copy(d)(name, params, tpt, Some(Literal(IntConstant(n)))))
+      case _ => List(d)
+";
+    let boxed = "case class Box(n: Int)\nobject Box:\n  val tag = Mac.name\n";
+    let code = "import scala.annotation.experimental
+@experimental object Use:
+  @bump def f: Int = 0
+  def main(args: Array[String]): Unit = println(f)
+";
+    let sources = [
+        ("Mac.scala", TRANSPARENT_MAC),
+        ("Ann.scala", annotation),
+        ("Box.scala", boxed),
+        ("Use.scala", code),
+    ];
+    compiles_and_prints("samerunmacro-annotation-class", &sources, "42\n");
 }
 
 /// Writes `sources` into tmp/jvm-test/`name` and compiles them into its `out`; the directory and
@@ -754,6 +833,74 @@ object M:
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     if let Some(out) = run_use(&dir) {
         assert_eq!(out, "a1\n");
+    }
+}
+
+/// A class path macro's quote tree has its source file, also copied by `changeOwner` or by a hole
+/// filling holding it, and a block built around it is at the expansion, as with dotty (#1257,
+/// #1258).
+#[test]
+fn positions_of_library_quotes_keep_their_source() {
+    let mac = "package pq
+import scala.quoted.*
+object M:
+  inline def lines: String = ${ linesImpl }
+  def linesImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val q = '{ val z = 3; z }.asTerm
+    val owned = q.changeOwner(Symbol.spliceOwner).pos.startLine
+    val wrapped = Block(Nil, q).pos.startLine
+    Expr(s\"$owned $wrapped ${q.pos.sourceFile.name} ${q.changeOwner(Symbol.spliceOwner).pos.sourceFile.name}\")
+  def mk(using Quotes): Expr[Int] = '{ 1 + 2 }
+  inline def inner: Int = ${ innerImpl }
+  def innerImpl(using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    val e = '{ 10 * ${ Block(Nil, mk.asTerm).asExprOf[Int] } }
+    val acc = new TreeAccumulator[List[Int]]:
+      def foldTree(found: List[Int], t: Tree)(owner: Symbol): List[Int] = t match
+        case Apply(Select(_, \"+\"), _) => t.pos.startLine :: found
+        case _ => foldOverTree(found, t)(owner)
+    Expr(acc.foldTree(Nil, e.asTerm)(Symbol.spliceOwner).head)
+";
+    let code = "object Use:\n  def main(args: Array[String]): Unit = println((pq.M.lines, pq.M.inner))\n";
+    let (dir, run) = compile_against("macro-library-quote-positions", mac, code);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "(6 1 Mac.scala Mac.scala,10)\n");
+    }
+}
+
+/// A quote without holes and definitions unpickled twice, and a tree `changeOwner` leaves as it
+/// is, are the same tree, as dotty's `QuotesCache` and `changeNonLocalOwners` give it; such a tree
+/// placed twice in an expansion runs twice (#1267).
+#[test]
+fn quotes_without_holes_are_unpickled_once() {
+    let mac = "package pe
+import scala.quoted.*
+object M:
+  inline def eqs: String = ${ eqsImpl }
+  def mk(using Quotes): Expr[Int] = '{ println(\"x\"); 1 + 2 }
+  def eqsImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val (m1, m2) = (mk, mk)
+    val t = '{ 1 + 2 }.asTerm
+    Expr(List(m1 == m2, m1.asTerm == m2.asTerm, t.changeOwner(Symbol.spliceOwner) == t).mkString(\" \"))
+  inline def twice: Int = ${ twiceImpl }
+  def twiceImpl(using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    val (a, b) = (mk, mk)
+    val t = '{ println(\"t\"); 4 }.asTerm
+    Block(List(a.asTerm, b.asTerm, t, t.changeOwner(Symbol.spliceOwner)), '{ $a + $b }.asTerm).asExprOf[Int]
+";
+    let code = "object Use:
+  def main(args: Array[String]): Unit =
+    println(pe.M.eqs)
+    println(pe.M.twice)
+";
+    let (dir, run) = compile_against("macro-quote-cache", mac, code);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "true true true\nx\nx\nt\nt\nx\nx\n6\n");
     }
 }
 

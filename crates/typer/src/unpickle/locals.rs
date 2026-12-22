@@ -82,7 +82,7 @@ impl Unpickler<'_> {
             Some(c)
                 if matches!(
                     self.tag(self.ast().deref(c)),
-                    TYPEREFdirect | TYPEREFsymbol | TYPEREF | IDENTtpt
+                    TYPEREFdirect | TYPEREFsymbol | TYPEREF | IDENTtpt | SELECTtpt
                 ) =>
             {
                 Some(self.tpt(c)?)

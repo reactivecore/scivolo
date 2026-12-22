@@ -1,8 +1,8 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/transform/Dependencies.scala
 //   compiler/src/dotty/tools/dotc/transform/LambdaLift.scala
-//! The methods lifted from local functions of `@static` methods: on Scala.js, and on the JVM
-//! those loading the object, `@static` members of the object, referred to through its `this`,
+//! The methods lifted from local functions of `@static` methods: on Scala.js all, else those
+//! loading the object, `@static` members of the object, referred to through its `this`,
 //! which `SelectStatic` keeps as a statement; off Scala.js, the others not local to the method by
 //! methods only stay in the object.
 
@@ -25,7 +25,7 @@ fn enclosing_static(l: &Lower, local: SymbolId) -> Option<(SymbolId, bool)> {
 }
 
 /// Makes method `m` lifted from local function `f` of an `@static` method an `@static` member
-/// moved from that method's object: on Scala.js, and on the JVM if `f` loads the object's module
+/// moved from that method's object: on Scala.js, and elsewhere if `f` loads the object's module
 /// and is in the method by methods only.
 pub fn mark(l: &mut Lower, m: SymbolId, f: &Function) {
     let Some((object, by_methods)) = enclosing_static(l, f.sym) else { return };
@@ -48,12 +48,12 @@ pub fn object_home(l: &Lower, local: SymbolId) -> Option<SymbolId> {
     enclosing_static(l, local).filter(|&(_, by_methods)| !by_methods).map(|(object, _)| object)
 }
 
-/// On the JVM, marks the `functions` of `@static` methods that load their object's module, as
+/// Off Scala.js, marks the `functions` of `@static` methods that load their object's module, as
 /// dotty's lifted functions using the object's `this` do: the local methods and the lambdas
 /// referring to one. Those not in their method by methods only, as a local method
 /// in a local `val`, become instance methods of the object.
 pub fn module_loads(l: &Lower, functions: &mut [Function]) {
-    if l.backend != Backend::Jvm {
+    if l.backend == Backend::Js {
         return;
     }
     let statics: Vec<usize> =

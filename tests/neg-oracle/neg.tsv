@@ -454,7 +454,7 @@ i1255.scala	passed
 i12554a.scala	passed			
 i12554b.scala	refused	the typer does not support source version 3.0-migration	typer	gap
 i12555.scala	refused	the typer does not support call of a deferred inline method	typer	gap
-i12555b.scala	refused	the typer does not support single abstract method type of an inline method	typer	gap
+i12555b.scala	passed			
 i12555c.scala	refused	the typer does not support call of a deferred inline method	typer	gap
 i12557.scala	refused	the lowering does not support a self reference in a super constructor argument not declared by-name	lowering	
 i12573.scala	refused	the typer does not support nesting too deep	typer	gap
@@ -1404,7 +1404,7 @@ indent-colons.scala	missing errors	indent-colons.scala:11 indent-colons.scala:18
 indent-experimental.scala	passed			
 indent.scala	missing errors	indent.scala:5 indent.scala:5		
 indentLeft.scala	passed			
-indentRight.scala	passed			
+indentRight.scala	missing errors	indentRight.scala:27 warning indentRight.scala:28 warning
 infer-tracked-explicit-witness.scala	passed			
 infer-union-warning-id.scala	missing warning error	#110 warnings as errors		
 infix-named-args.scala	passed			
@@ -1417,7 +1417,7 @@ inline-overload.scala	passed
 inline-override.scala	passed			
 inline-param-unstable-path.scala	refused	the typer does not support singleton type of an unstable reference	typer	gap
 inline-parameter-override.scala	passed			
-inline-unstable-accessors.scala	passed			
+inline-unstable-accessors.scala	missing errors	inline-unstable-accessors.scala:10 warning inline-unstable-accessors.scala:11 warning inline-unstable-accessors.scala:15 warning inline-unstable-accessors.scala
 inline-val-in-inline-method.scala	refused	the typer does not support inline value of a type that is not constant or impure	typer	gap
 inline-val.scala	refused	the typer does not support inline value of a type that is not constant or impure	typer	gap
 inlineAccess	passed			

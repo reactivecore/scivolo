@@ -158,6 +158,15 @@ impl Gen<'_, '_> {
             Some(rhs) => self.gen_expr(rhs)?,
             None => self.val(Val::Unit),
         };
+        if rhs.is_some() && !self.m.buf.labeled() {
+            let nothing = self.ty(Type::Nothing);
+            let value = self.val(Val::Zero(nothing));
+            if !mutable {
+                self.m.env.insert(sym, value);
+            }
+            self.m.pos = saved;
+            return Ok(self.val(Val::Unit));
+        }
         let value = match *self.pool.val(value) {
             Val::Local(id, _) => {
                 if !mutable && !self.m.local_names.iter().any(|(l, _)| *l == id) {

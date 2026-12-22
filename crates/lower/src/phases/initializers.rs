@@ -12,7 +12,7 @@ use crate::{Lower, Result};
 use names::nme;
 use rustc_hash::FxHashSet;
 use tasty::tags::{LAZY, LOCAL, MUTABLE, PRIVATE, STATIC};
-use tasty::{Kind, SymbolId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 use typer::tpd::{Mark, TNodeId, Tree};
 
 /// Makes the references to the parameter fields of class definition `td` in its superclass call
@@ -134,10 +134,10 @@ fn droppable(l: &Lower, stats: &[TNodeId]) -> Vec<(SymbolId, usize)> {
 
 /// The private parameter fields and local values of class `class` that `stats` refer to outside
 /// the constructor, on another object, from a function the constructor cannot pass its
-/// parameters, or, for a value, not after its definition (dotty's `markUsedPrivateSymbols`);
-/// `trait_args` count as statements.
+/// parameters, or, for a value, not after its definition (dotty's `markUsedPrivateSymbols`), and
+/// the parameter fields `pattern_singletons` finds; `trait_args` count as statements.
 fn retained(
-    l: &Lower,
+    l: &mut Lower,
     class: SymbolId,
     stats: &[TNodeId],
     trait_args: &[TNodeId],
@@ -150,6 +150,9 @@ fn retained(
     while let Some((t, method, at)) = todo.pop() {
         if l.tpd.is_type_tree(t) {
             continue;
+        }
+        if let Tree::CaseDef { pat, .. } = *l.tpd.tree(t) {
+            out.extend(pattern_singletons(l, class, pat));
         }
         let inner = match l.tpd.tree(t) {
             Tree::DefDef { .. } | Tree::TypeDef { .. } => l.tpd.sym(t),
@@ -176,6 +179,33 @@ fn retained(
         if !in_constructor || !seen || has(l.u, sym, MUTABLE) && value.is_none() {
             out.insert(sym);
         }
+    }
+    out
+}
+
+/// The parameter fields of class `class` that the singleton types of the type tests in pattern
+/// `pat` name on `this`, alone or in a union or intersection, as `p` in `case _: (p.type | String)`;
+/// their type tests compare with the fields (dotty's `TypeTestsCasts` before `Constructors`).
+fn pattern_singletons(l: &mut Lower, class: SymbolId, pat: TNodeId) -> Vec<SymbolId> {
+    let mut out = Vec::new();
+    let mut types: Vec<TypeId> = subtrees(l.tpd, pat)
+        .into_iter()
+        .filter(|&t| l.tpd.is_type_tree(t))
+        .filter_map(|t| l.tpd.get(t).tpe)
+        .collect();
+    while let Some(tp) = types.pop() {
+        let tp = l.u.dealias(tp);
+        let field = match *l.u.ty(tp) {
+            Type::Or(a, b, _) | Type::And(a, b) => {
+                types.extend([a, b]);
+                continue;
+            }
+            Type::Sym(Some(p), s) if matches!(l.u.ty(p), Type::This(_)) => Some(s),
+            Type::TermRef(p, name) if matches!(l.u.ty(p), Type::This(_)) => l.u.resolve(p, name, false),
+            _ => None,
+        };
+        let on_class = |s: &SymbolId| l.u.symbol(*s).owner == Some(class) && is_param_accessor(l, *s);
+        out.extend(field.filter(on_class));
     }
     out
 }

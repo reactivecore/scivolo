@@ -49,6 +49,10 @@ object Annotated { def h(x: Any) = (x match { case l: List[Int] => 1; case _ => 
     let in_type = "import scala.annotation.nowarn\nobject Warned { def f: Unit = { 1: Int @nowarn; () } }\n";
     let warning = "E129 A pure expression does nothing in statement position";
     assert_eq!(shown(&[], in_type).0, [warning]);
+    let constant = "import scala.annotation.nowarn
+object Warned { final val F = \"id=E129\"; @nowarn(F) def f = 1; @nowarn(\"msg=\\\\Qa.b\\\\E\") def g = 2 }
+";
+    assert_eq!(shown(&["-Werror"], constant), (Vec::new(), None));
 }
 
 #[test]
