@@ -15,13 +15,11 @@ pub const WCONF_ERROR: &str = "a warning is an error under -Wconf";
 pub const UNSUPPORTED_JAVA_OUTPUT_VERSION: &str =
     "the typer does not support -java-output-version but on the JVM";
 
-/// The settings that compiler options give the lowering: the frontend's, whether warnings are
-/// fatal, and the macros'.
+/// The settings that compiler options give the lowering: the frontend's, those of the reporting
+/// of warnings, and the macros'.
 #[derive(Debug)]
 pub struct Options {
     pub config: Config,
-    /// `-Werror` or `-Xfatal-warnings` is given, or a `-Wconf` rule turning warnings into errors.
-    pub fatal: bool,
     /// `-Werror` or `-Xfatal-warnings` is given.
     pub werror: bool,
     /// The `-Wconf` rules, none where they do not parse.
@@ -94,7 +92,6 @@ impl Options {
             Err(warning) => (WConf::default(), Some(warning)),
         };
         let werror = options.iter().any(|o| FATAL_WARNINGS.contains(o));
-        let fatal = werror || wconf.has_errors();
         let macros = macros::Settings::from_options(options);
         let rest: Vec<&str> = options
             .iter()
@@ -104,7 +101,6 @@ impl Options {
         let config = Config::checked(&rest)?;
         Ok(Options {
             config,
-            fatal,
             werror,
             wconf,
             wconf_warning,
@@ -228,21 +224,19 @@ mod tests {
 
     #[test]
     fn fatal_warnings() {
-        for o in ["-Werror", "-Xfatal-warnings", "-Wconf:any:e", "-Wconf:msg=a:s,cat=deprecation:error"] {
-            let options = Options::checked(&[o]).unwrap();
-            assert!(options.fatal, "{o}");
+        for o in ["-Werror", "-Xfatal-warnings"] {
+            assert!(Options::checked(&[o]).unwrap().werror, "{o}");
         }
-        for o in ["-deprecation", "-Wconf:any:silent", "-Wconf:msg=a:s,any:w"] {
-            assert!(!Options::checked(&[o]).unwrap().fatal, "{o}");
-        }
+        assert!(!Options::checked(&["-deprecation", "-Wconf:any:e"]).unwrap().werror);
     }
 
     #[test]
     fn ignores_wconf_rules_dotty_does_not_parse() {
+        let mut warnings = Diagnostics::default();
+        warnings.warning_unpositioned("w");
         let options = Options::checked(&["-Wconf:cat=deprecation:w,cat=scaladoc:ws,any:e"]).unwrap();
-        assert!(!options.fatal);
-        assert!(options.wconf_warning.is_some_and(|w| w.contains("unknown category: scaladoc")));
-        assert!(Options::checked(&["-Werror", "-Wconf:any:x"]).unwrap().fatal);
+        assert!(options.wconf_warning.as_ref().is_some_and(|w| w.contains("unknown category: scaladoc")));
+        assert_eq!(options.fatal_refusal(&options.shown_warnings(warnings, &[])), None);
     }
 
     #[test]
@@ -417,14 +411,6 @@ mod tests {
         let options = Options::checked(&["-Wunused:nowarn"]).unwrap();
         let shown = options.shown_warnings(warnings, &[]);
         let messages: Vec<&str> = shown.items.iter().map(|d| d.message.as_str()).collect();
-        assert_eq!(
-            messages,
-            [
-                "outside",
-                "Invalid message filter\nunknown category: nonsense",
-                "@nowarn annotation does not suppress any warnings",
-            ]
-        );
-        assert_eq!(shown.items[2].offset, Some(3));
+        assert_eq!(messages, ["outside", "Invalid message filter\nunknown category: nonsense"]);
     }
 }

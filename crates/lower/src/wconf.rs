@@ -92,11 +92,6 @@ impl WConf {
         let matching = self.rules.iter().find(|(filters, _)| filters.iter().all(|f| f.matches(d, path)));
         matching.map(|&(_, action)| action)
     }
-
-    /// Whether a rule turns warnings into errors.
-    pub fn has_errors(&self) -> bool {
-        self.rules.iter().any(|&(_, a)| a == Action::Error)
-    }
 }
 
 /// The rule `rule`, or why it does not parse.

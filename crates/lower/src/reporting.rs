@@ -13,6 +13,10 @@ use syntax::source::{Offset, SourceFile, Sources};
 /// Dotty's warning on a `@nowarn` that silences no warning, under `-Wunused:nowarn`.
 const UNUSED_NOWARN: &str = "@nowarn annotation does not suppress any warnings";
 
+/// Whether `-Wunused:nowarn` reports the `@nowarn` annotations that silence no warning: not while
+/// the frontend lacks warnings dotty reports, which such an annotation may be for (#110).
+const UNUSED_NOWARN_REPORTED: bool = false;
+
 /// How a suppression was used (dotty's `Suppression` states).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Use {
@@ -68,7 +72,7 @@ impl<'a> Reporting<'a> {
             }
             self.issue(d, &mut out, &mut counted);
         }
-        if !out.has_errors() && self.warnings.lints.has(Lint::UnusedNowarn) {
+        if UNUSED_NOWARN_REPORTED && !out.has_errors() && self.warnings.lints.has(Lint::UnusedNowarn) {
             for d in unused_nowarns(&suppressions).items {
                 self.issue(d, &mut out, &mut Vec::new());
             }
@@ -183,9 +187,43 @@ fn unused_nowarns(suppressions: &[Suppression]) -> Diagnostics {
 /// Dotty's summary of `n` warnings of `category` counted.
 fn summary_text(category: Category, n: usize) -> String {
     let option = category.option().unwrap_or_default();
-    let name = &option[1..];
+    let name = option.trim_start_matches('-');
     match n {
         1 => format!("there was 1 {name} warning; re-run with {option} for details"),
         _ => format!("there were {n} {name} warnings; re-run with {option} for details"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Reporting, suppression, unused_nowarns};
+    use crate::wconf::WConf;
+    use syntax::diag::{Diagnostics, Nowarn};
+
+    #[test]
+    fn reports_unused_nowarns_as_dotty() {
+        let nowarn = |filter: &str, at| Nowarn {
+            annotation: (at, at + 7),
+            range: (at, 20),
+            filter: Some(filter.into()),
+            filter_at: at + 8,
+        };
+        let nowarns = [nowarn("", 2), nowarn("msg=inside", 3), nowarn("msg=nothing", 4), nowarn("none", 5)];
+        let mut invalid = Diagnostics::default();
+        let mut suppressions: Vec<_> = nowarns.iter().rev().map(|n| suppression(n, &mut invalid)).collect();
+        let mut warned = Diagnostics::default();
+        warned.warning_at(10, 12, 10, "inside");
+        let wconf = WConf::default();
+        let reporting = Reporting::new(&wconf, Default::default(), &[]);
+        assert!(!reporting.nowarn_shows(&warned.items[0], &mut suppressions));
+        let unused = unused_nowarns(&suppressions);
+        let shown: Vec<_> = unused.items.iter().map(|d| (d.offset, d.message.as_str())).collect();
+        assert_eq!(
+            shown,
+            [
+                (Some(2), "@nowarn annotation does not suppress any warnings but matches a diagnostic"),
+                (Some(4), "@nowarn annotation does not suppress any warnings")
+            ]
+        );
     }
 }

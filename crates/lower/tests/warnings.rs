@@ -45,9 +45,10 @@ object Annotated { def h(x: Any) = (x match { case l: List[Int] => 1; case _ => 
 ";
     assert_eq!(shown(&["-Werror"], unchecked), (Vec::new(), None));
     let unused = "import scala.annotation.nowarn\nobject Warned { @nowarn(\"cat=deprecation\") def f = 1 }\n";
-    let (messages, refusal) = shown(&["-Werror", "-Wunused:nowarn"], unused);
-    assert_eq!(messages, ["- @nowarn annotation does not suppress any warnings"]);
-    assert_eq!(refusal, Some(lower::WERROR));
+    assert_eq!(shown(&["-Werror", "-Wunused:nowarn"], unused), (Vec::new(), None));
+    let in_type = "import scala.annotation.nowarn\nobject Warned { def f: Unit = { 1: Int @nowarn; () } }\n";
+    let warning = "E129 A pure expression does nothing in statement position";
+    assert_eq!(shown(&[], in_type).0, [warning]);
 }
 
 #[test]
