@@ -99,7 +99,7 @@ impl Typer<'_> {
     }
 
     /// Whether `t` is the singleton type of a stable identifier pattern, as `K.x` or `E.A`.
-    fn is_term_ref(&mut self, t: TypeId) -> bool {
+    pub fn is_term_ref(&mut self, t: TypeId) -> bool {
         match *self.u.ty(t) {
             Type::TermRef(..) => true,
             Type::Sym(_, s) => self.u.symbol(s).kind.is_term(),
@@ -124,7 +124,7 @@ impl Typer<'_> {
     /// Pattern type `t` with the type arguments of classes but arrays and `IArray` as wildcards,
     /// refinements as their parents and pattern-bound types as their upper bounds (dotty's `erase`
     /// of a typed pattern).
-    fn erased_pattern_type(&mut self, t: TypeId) -> TypeId {
+    pub fn erased_pattern_type(&mut self, t: TypeId) -> TypeId {
         let ty = *self.u.ty(t);
         match ty {
             Type::Applied(tycon, _) if self.is_pattern_bound_ref(tycon) => ANY,

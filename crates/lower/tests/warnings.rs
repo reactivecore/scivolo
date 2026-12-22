@@ -86,6 +86,73 @@ val last = for (k, v) <- Map(1 -> 1); x = k; y = v yield (x, y)
 }
 
 #[test]
+fn matches_that_may_not_be_exhaustive_warn_with_their_counterexamples() {
+    let sealed = "sealed trait T
+case class A() extends T
+case class B() extends T
+object M { def f(t: T): Int = t match { case A() => 1 } }
+";
+    let warning = "E029 match may not be exhaustive.\n\nIt would fail on pattern case: B()";
+    assert_eq!(shown(&["-Werror"], sealed), (vec![warning.into()], Some(lower::WERROR)));
+    let Some(mut u) = universe() else { return };
+    let text = "sealed trait S
+case class A(x: Int) extends S
+case object B extends S
+final case class C(s: S, o: Option[Int]) extends S
+enum Color { case Red, Green; case Rgb(r: Int) }
+object M {
+  def p1(s: S) = s match { case A(_) => 1; case C(A(_), _) => 3 }
+  def p2(o: Option[S]) = o match { case Some(B) => 1; case None => 2 }
+  def p3(t: (Boolean, Boolean)) = t match { case (true, _) => 1; case (_, false) => 2 }
+  def p4(c: Color) = c match { case Color.Red => 1; case Color.Rgb(_) => 2 }
+  def p5(l: List[Int]) = l match { case h :: t => 1 }
+  def p6(o: Option[Option[Int]]) = o match { case Some(None) => 1; case None => 2 }
+  val f: S => Int = { case A(_) => 1 }
+}
+";
+    let fails =
+        |cases: &str| format!("match may not be exhaustive.\n\nIt would fail on pattern case: {cases}");
+    let expected = [
+        (7, fails("B, C(B, _), C(C(_, _), _)")),
+        (8, fails("Some(A(_)), Some(C(_, _))")),
+        (9, fails("(false, true)")),
+        (10, fails("Green")),
+        (11, fails("Nil")),
+        (12, fails("Some(Some(_))")),
+        (13, fails("B, C(_, _)")),
+    ];
+    assert_eq!(warnings(&mut u, text), expected);
+}
+
+#[test]
+fn exhaustive_partial_and_gadt_matches_do_not_warn() {
+    let Some(mut u) = universe() else { return };
+    let text = "import scala.util.{Try, Success, Failure}
+sealed trait S
+case class A(x: Int) extends S
+case object B extends S
+sealed trait Expr[T]
+case class IntE(i: Int) extends Expr[Int]
+case class BoolE(b: Boolean) extends Expr[Boolean]
+enum Adt { case Inhabited; case Uninhabited(no: Nothing) }
+object M {
+  def a1(xs: List[S]) = xs.collect { case A(x) => x }
+  def a2(xs: List[S]) = xs.collect(x => x match { case B => 1 })
+  def a3[T](o: Option[T]) = o match { case Some(x) => 1; case None => 2 }
+  def a4(e: Either[Int, String]) = e match { case Left(a) => 1; case Right(b) => 2 }
+  def a5(t: Try[Int]) = t match { case Success(v) => v; case Failure(e) => 0 }
+  def a6(x: Int | String) = x match { case _: Int => 1; case _: String => 2 }
+  def a7(e: Expr[Int]) = e match { case IntE(_) => 1 }
+  def a9(a: Adt) = a match { case Adt.Inhabited => 1 }
+  def a10(o: Option[Option[Nothing]]) = o match { case Some(None) => 1; case None => 2 }
+  def a11(s: S) = (s: @unchecked) match { case A(_) => 1 }
+  def a12(s: Seq[Int]) = s match { case Seq(a) => 1 }
+}
+";
+    assert_eq!(warnings(&mut u, text), []);
+}
+
+#[test]
 fn failed_primitive_conversions_warn_with_the_source_type() {
     let Some(mut u) = universe() else { return };
     let source = "type B = Boolean\nobject O { def f(b: B): Int = b.asInstanceOf[Int]; def g = ().asInstanceOf[Char] }";

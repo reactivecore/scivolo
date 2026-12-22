@@ -30,7 +30,7 @@ mod scope;
 mod scope_paths;
 mod search;
 mod search_limit;
-mod synthesis;
+pub(crate) mod synthesis;
 mod too_late;
 mod unsettled;
 mod using_args;

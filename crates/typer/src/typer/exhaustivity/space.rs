@@ -1,0 +1,186 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/transform/patmat/Space.scala
+//! Spaces of values and their difference (dotty's `Space`, `simplify`, `isSubspace`, `minus`).
+
+use super::{Exhaustivity, Res};
+use crate::typer::Typer;
+use tasty::{SymbolId, TypeId};
+
+/// A set of values (dotty's `Space`).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Space {
+    Empty,
+    /// The values of a type; `true` if a decomposition made it, which counterexamples show.
+    Typ(TypeId, bool),
+    /// The values an extractor pattern matches.
+    Prod(Prod),
+    Or(Vec<Space>),
+}
+
+/// The values extractor pattern `fun(args)` matches (dotty's `Prod`).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Prod {
+    /// The type of the values the pattern matches.
+    pub tpe: TypeId,
+    pub fun: Extractor,
+    pub args: Vec<Space>,
+}
+
+/// The `unapply` method of an extractor pattern.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Extractor {
+    pub sym: SymbolId,
+    /// The synthetic `unapply` of a case class, which matches every value of its class.
+    pub irrefutable: bool,
+}
+
+impl Exhaustivity {
+    /// Simplifies `s` so that a space without values becomes `Empty` (dotty's `simplify`).
+    pub fn simplify(&mut self, t: &mut Typer<'_>, s: &Space) -> Res<Space> {
+        self.step()?;
+        Ok(match s {
+            Space::Prod(p) => {
+                let args = p.args.iter().map(|a| self.simplify(t, a)).collect::<Res<Vec<_>>>()?;
+                if args.contains(&Space::Empty) || self.is_uninhabited(t, p.tpe)? {
+                    Space::Empty
+                } else {
+                    Space::Prod(Prod { tpe: p.tpe, fun: p.fun, args })
+                }
+            }
+            Space::Or(ss) => {
+                let mut out = Vec::new();
+                for s in ss {
+                    let s = self.simplify(t, s)?;
+                    if s != Space::Empty {
+                        out.push(s);
+                    }
+                }
+                match out.len() {
+                    0 => Space::Empty,
+                    1 => out.pop().expect("one space"),
+                    _ => Space::Or(out),
+                }
+            }
+            Space::Typ(tp, _) if self.is_uninhabited(t, *tp)? => Space::Empty,
+            s => s.clone(),
+        })
+    }
+
+    /// Whether every value of `a` is in `b` (dotty's `isSubspace`).
+    pub fn is_subspace(&mut self, t: &mut Typer<'_>, a: &Space, b: &Space) -> Res<bool> {
+        let (a, b) = (self.simplify(t, a)?, self.simplify(t, b)?);
+        Ok(match (&a, &b) {
+            (Space::Empty, _) => true,
+            (_, Space::Empty) => false,
+            (Space::Or(ss), _) => self.all(ss, |e, s| e.is_subspace(t, s, &b))?,
+            (Space::Typ(..), Space::Or(ss)) => {
+                self.any(ss, |e, s| e.is_subspace(t, &a, s))? || self.decomposed_subspace(t, &a, &b)?
+            }
+            (_, Space::Or(_)) => {
+                let rest = self.minus(t, &a, &b)?;
+                self.simplify(t, &rest)? == Space::Empty
+            }
+            (&Space::Typ(tp1, _), &Space::Typ(tp2, _)) => {
+                if is_sub(t, tp1, tp2) || self.decomposed_subspace(t, &a, &b)? {
+                    return Ok(true);
+                }
+                match self.decompose(t, tp2)? {
+                    Some(parts) if !is_abstract_ref(t, tp2) => self.is_subspace(t, &a, &Space::Or(parts))?,
+                    _ => false,
+                }
+            }
+            (Space::Prod(p), &Space::Typ(tp2, _)) => is_sub(t, p.tpe, tp2),
+            (&Space::Typ(tp1, _), Space::Prod(p)) => {
+                if is_sub(t, tp1, p.tpe) && p.fun.irrefutable {
+                    let expanded = Space::Prod(self.expand(t, p.tpe, tp1, p)?);
+                    if self.is_subspace(t, &expanded, &b)? {
+                        return Ok(true);
+                    }
+                }
+                self.decomposed_subspace(t, &a, &b)?
+            }
+            (Space::Prod(p1), Space::Prod(p2)) => {
+                p1.fun == p2.fun
+                    && p1.args.len() == p2.args.len()
+                    && (0..p1.args.len())
+                        .try_fold(true, |ok, i| Ok(ok && self.is_subspace(t, &p1.args[i], &p2.args[i])?))?
+            }
+        })
+    }
+
+    /// Splits `s` into spaces without unions, for counterexamples (dotty's `flatten`).
+    pub fn flatten(&mut self, s: &Space) -> Res<Vec<Space>> {
+        self.step()?;
+        Ok(match s {
+            Space::Or(ss) => {
+                let mut out = Vec::new();
+                for s in ss {
+                    out.extend(self.flatten(s)?);
+                }
+                out
+            }
+            Space::Prod(p) => {
+                let mut combos: Vec<Vec<Space>> = vec![Vec::new()];
+                for a in &p.args {
+                    let flat = self.flatten(a)?;
+                    let mut next = Vec::new();
+                    for c in &combos {
+                        for f in &flat {
+                            self.step()?;
+                            let mut c = c.clone();
+                            c.push(f.clone());
+                            next.push(c);
+                        }
+                    }
+                    combos = next;
+                }
+                combos.into_iter().map(|args| Space::Prod(Prod { tpe: p.tpe, fun: p.fun, args })).collect()
+            }
+            s => vec![s.clone()],
+        })
+    }
+
+    /// Whether type space `a` decomposes into parts that are a subspace of `b`.
+    fn decomposed_subspace(&mut self, t: &mut Typer<'_>, a: &Space, b: &Space) -> Res<bool> {
+        let &Space::Typ(tp, _) = a else { return Ok(false) };
+        match self.decompose(t, tp)? {
+            Some(parts) => self.is_subspace(t, &Space::Or(parts), b),
+            None => Ok(false),
+        }
+    }
+
+    /// Whether `f` holds for each of `ss`.
+    pub fn all(&mut self, ss: &[Space], mut f: impl FnMut(&mut Self, &Space) -> Res<bool>) -> Res<bool> {
+        for s in ss {
+            if !f(self, s)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// Whether `f` holds for one of `ss`.
+    fn any(&mut self, ss: &[Space], mut f: impl FnMut(&mut Self, &Space) -> Res<bool>) -> Res<bool> {
+        for s in ss {
+            if f(self, s)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+}
+
+/// Whether `a <: b`, `null` only below itself (dotty's `isSubType`).
+pub fn is_sub(t: &mut Typer<'_>, a: TypeId, b: TypeId) -> bool {
+    t.u.is_subtype(a, b)
+}
+
+/// Whether `tp` is a type parameter or an abstract type member, which a pattern's type does
+/// not decompose (dotty's `rhsDecompositionAllowed`).
+fn is_abstract_ref(t: &mut Typer<'_>, tp: TypeId) -> bool {
+    let tp = t.u.dealias(tp);
+    match t.u.sym_ref(tp) {
+        Some((_, s)) => matches!(t.u.symbol(s).kind, tasty::Kind::TypeParam | tasty::Kind::Type),
+        None => matches!(t.u.ty(tp), tasty::Type::Param(..)),
+    }
+}

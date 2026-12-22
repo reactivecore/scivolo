@@ -62,7 +62,7 @@ fn check_conforms(t: &mut Typer<'_>, pat: TNodeId, pt: TypeId) -> Result<(), Ref
 
 /// Whether extractor `fun` with `n` patterns matches every value its parameter accepts
 /// (dotty's `Space.isIrrefutable`).
-fn is_irrefutable_extractor(t: &mut Typer<'_>, fun: TNodeId, n: usize) -> bool {
+pub fn is_irrefutable_extractor(t: &mut Typer<'_>, fun: TNodeId, n: usize) -> bool {
     let result = extractor_result(t, fun);
     let sym = t.tpd.sym(t.tpd.meth_part(fun));
     let case_companion = sym.is_some_and(|s| {
