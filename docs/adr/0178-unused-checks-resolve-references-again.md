@@ -19,15 +19,22 @@ overload), and misses code the typer leaves out or expands later.
 - Trees the typer drops but dotty's walk sees are kept as attachments: the tree a constant was
   folded from (`AdaptedTree`), the type class of a `derives` clause (`OriginalTypeClass`), the
   `CanEqual` instance found for a pattern or a comparison.
+- The other `-Wunused` kinds (privates, locals, parameters, pattern variables, unset variables)
+  use the same walk: the first walk registers the definitions and pattern variables, both walks
+  record the symbols referenced (`refUsage`) and the variables assigned, as dotty's `RefInfos`.
+- Where the typed trees differ from dotty's (desugared setters, refinement members without
+  bodies, inline proxies, type variables of patterns), the check reports less, never more: a
+  false warning fails a `-Werror` build dotty passes, a missing one is a `severity::low` bug.
 
 ## Alternatives
 - Marking selectors when the typer finds a name through an import: simpler, but trial typings
   mark imports dotty reports, and it differs from dotty in each typing that is retried.
 - Walking only once after inlining: imports inside inline methods would no longer be told apart
   from those of their expansions.
+- Counting references while typing for the other kinds: same objection as for imports; the walk
+  is there already.
 
 ## Consequences
 - The `CanEqual` of a pattern is the instance the typer found, where dotty searches the scopes
   after the pattern matcher; both are the same where the instance is imported.
-- The other `-Wunused` kinds (privates, locals, parameters, pattern variables) extend the same
-  walk.
+- A definition whose type is a `CanEqual` is never reported: `==` uses it without a tree.

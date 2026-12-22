@@ -33,9 +33,9 @@ pub struct Reference<'n> {
 
 impl CheckUnused {
     /// Records a reference to `sym`, written `name` if given and selected from `prefix`, as a use of
-    /// the import selector the scopes around it bind it by, the innermost of the highest precedence,
-    /// if `imports`: none for code of an inline expansion (dotty's `resolveUsage`). Not resolved:
-    /// constructors, the root packages and the members of `Any`, `AnyRef`, `Matchable`, `AnyVal`.
+    /// `sym` unless a definition around it is `sym`, and as a use of the import selector the scopes
+    /// around it bind it by, the innermost of the highest precedence, if `imports`: none for code
+    /// of an inline expansion (dotty's `resolveUsage`).
     pub fn resolve_usage(
         &mut self,
         typer: &mut Typer,
@@ -44,8 +44,26 @@ impl CheckUnused {
         prefix: Option<TypeId>,
         imports: bool,
     ) {
+        let user = user_symbol(typer, sym);
+        if !is_unresolved(typer, user) && !self.is_enclosing(typer, user) {
+            self.ref_usage(typer, user);
+        }
+        self.resolve_import(typer, sym, name, prefix, imports);
+    }
+
+    /// Records a reference to `sym` as `resolve_usage` does, but only as a use of an import
+    /// selector. Not resolved: constructors, the root packages and the members of `Any`, `AnyRef`,
+    /// `Matchable`, `AnyVal`.
+    pub fn resolve_import(
+        &mut self,
+        typer: &mut Typer,
+        sym: SymbolId,
+        name: Option<&str>,
+        prefix: Option<TypeId>,
+        imports: bool,
+    ) {
         let sym = user_symbol(typer, sym);
-        if !imports || typer.u.is_constructor(sym) || is_root(typer, sym) || is_top_member(typer, sym) {
+        if !imports || is_unresolved(typer, sym) {
             return;
         }
         let r = Reference { sym, name, prefix };
@@ -159,6 +177,12 @@ impl CheckUnused {
         typer.u.base_classes(this).contains(&sym_owner)
             && typer.type_members(this, &sym_name).contains(&r.sym)
     }
+}
+
+/// Whether a reference to `s` is not resolved: a constructor, a root package or a member of a top
+/// class.
+fn is_unresolved(typer: &Typer, s: SymbolId) -> bool {
+    typer.u.is_constructor(s) || is_root(typer, s) || is_top_member(typer, s)
 }
 
 /// Whether `s` is the root or the empty package.

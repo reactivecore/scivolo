@@ -68,6 +68,7 @@ impl CheckUnused {
         let mut inliner = false;
         let mut children = typer.tpd.children(t).to_vec();
         children.extend(typer.tpd.evidence(t));
+        self.record(typer, t);
         match typer.tpd.tree(t).clone() {
             T::Ident { name } => {
                 let name = typer.text(name.name).to_owned();
@@ -78,7 +79,6 @@ impl CheckUnused {
                 self.select(typer, t, qualifier, &name);
             }
             T::TypeTree { inferred } => self.type_tree(typer, t, inferred),
-            T::Apply { fun, args } => self.comparison(typer, fun, args),
             T::Match { selector: None, .. } => self.resolve_compiletime(typer, SUMMON_FROM),
             T::Literal { .. } => children.extend(typer.tpd.adapted(t)),
             T::This { .. } | T::Super { .. } | T::ImportSelector { .. } => return,
@@ -94,6 +94,7 @@ impl CheckUnused {
                     self.inlineds.push(typer.tpd.span(t));
                 }
                 children = typer.tpd.items(bindings).to_vec();
+                self.quiet.extend(children.iter().copied());
                 children.push(expansion);
             }
             T::SingletonTypeTree { reference } if self.is_module_self(typer, reference) => return,
@@ -136,6 +137,7 @@ impl CheckUnused {
         if typer.is_deferred_given(s) {
             self.resolve_compiletime(typer, nme::DEFERRED);
         }
+        self.register_definition(typer, t, s);
         self.scopes.push(Scope::Owner(s));
         let annots = typer.tpd.annotations(s).iter().copied();
         children.extend(annots.filter(|&a| !typer.tpd.has_mark(a, Mark::InternalAnnotation)));
@@ -168,13 +170,21 @@ impl CheckUnused {
             }
         }
         let prefix = self.import_prefix(typer, tpe);
-        self.resolve_usage(typer, sym, Some(name), prefix, imports);
+        match self.targets.contains(&t) {
+            true => self.resolve_import(typer, sym, Some(name), prefix, imports),
+            false => self.resolve_usage(typer, sym, Some(name), prefix, imports),
+        }
     }
 
     /// Resolves selection `t` of `name` from `qualifier` if the typer made it of an identifier,
     /// the qualifier synthetic and a stable path (dotty's `transformSelect`).
     fn select(&mut self, typer: &mut Typer, t: TNodeId, qualifier: TNodeId, name: &str) {
-        let Some(sym) = typer.tpd.sym(t) else { return };
+        let tpe = typer.tpd.get(t).tpe;
+        let result = tpe.map(|tpe| typer.final_result(tpe));
+        let Some(sym) = typer.tpd.sym(t).or_else(|| result.and_then(|r| type_symbol(typer, r))) else {
+            return;
+        };
+        let target = self.targets.contains(&t);
         let q = typer.tpd.get(qualifier);
         let (q_span, q_tpe) = (q.span, q.tpe);
         let Some(q_tpe) = q_tpe else { return };
@@ -185,21 +195,13 @@ impl CheckUnused {
         let renamed = typer.u.symbol(sym).name != name;
         if importable || renamed {
             let name = renamed.then_some(name);
-            self.resolve_usage(typer, sym, name, Some(q_tpe), true);
+            match target {
+                true => self.resolve_import(typer, sym, name, Some(q_tpe), true),
+                false => self.resolve_usage(typer, sym, name, Some(q_tpe), true),
+            }
+        } else if !target {
+            self.ref_usage(typer, sym);
         }
-    }
-
-    /// Resolves the `CanEqual` of comparison `fun(args)`, `left == right` or `left != right`.
-    fn comparison(&mut self, typer: &mut Typer, fun: TNodeId, args: List) {
-        let T::Select { qualifier, name } = *typer.tpd.tree(fun) else { return };
-        let [right] = *typer.tpd.items(args) else { return };
-        if !matches!(typer.text(name.name), nme::EQ | nme::NE) {
-            return;
-        }
-        let (Some(left), Some(right)) = (typer.tpd.get(qualifier).tpe, typer.tpd.get(right).tpe) else {
-            return;
-        };
-        self.resolve_can_equal(typer, left, right);
     }
 
     /// Resolves a use of `scala.compiletime.name`, which the typed trees of `summonFrom` and of
