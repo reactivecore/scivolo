@@ -7,6 +7,7 @@
 mod imports;
 mod members;
 mod prefixes;
+mod references;
 mod resolve;
 mod scoped;
 mod walk;

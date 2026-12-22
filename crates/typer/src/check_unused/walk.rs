@@ -1,20 +1,16 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/transform/CheckUnused.scala
 //! The walk over a typed source file: the scopes around each tree, and the references it resolves
-//! (dotty's `CheckUnused.transformIdent`, `transformSelect`, `transformTypeTree`, `transformInlined`).
+//! (dotty's `CheckUnused` traversal: `transformInlined`, `transformMatch`, `transformOther`).
 
-use super::prefixes::{class_of, is_effective_root, prefix_of, type_symbol};
 use super::{CheckUnused, Scope};
 use crate::Typer;
 use crate::tpd::{List, Mark, TNodeId, Tree as T};
 use names::nme;
 use rustc_hash::FxHashSet;
 use syntax::ast::Span;
+use tasty::SymbolId;
 use tasty::tags::INLINE;
-use tasty::{SymbolId, Type, TypeId};
-
-/// How many prefixes of a synthetic reference are resolved (dotty's `loopOverPrefixes`).
-const MAX_PREFIXES: usize = 10;
 
 /// The package of `summonFrom` and `deferred`.
 const COMPILETIME: &str = "scala.compiletime";
@@ -143,54 +139,6 @@ impl CheckUnused {
         matches!(typer.tpd.tree(t), T::DefDef { .. }) && typer.u.symbol(s).flags.has(INLINE)
     }
 
-    /// Resolves identifier `t` written `name` (dotty's `transformIdent`); a synthetic one without
-    /// extent, an implicit argument or conversion, also through its prefixes.
-    fn ident(&mut self, typer: &mut Typer, t: TNodeId, name: &str) {
-        let node = typer.tpd.get(t);
-        let (span, sym) = (node.span, node.sym);
-        let Some(tpe) = node.tpe else { return };
-        let synthetic_point = span.exists() && span.is_synthetic() && span.start() == span.end();
-        let Some(sym) = sym else {
-            if let Some(class) = typer.u.class_symbol(tpe) {
-                let prefix = self.import_prefix(typer, tpe);
-                self.resolve_usage(typer, class, Some(name), prefix, true);
-            }
-            return;
-        };
-        let imports = self.is_user_code(span) || synthetic_point;
-        if synthetic_point {
-            let mut prefix = prefix_of(typer, tpe);
-            for _ in 0..MAX_PREFIXES {
-                let Some(p) = prefix else { break };
-                let Some(class) = class_of(typer, p).filter(|&c| !is_effective_root(typer, c)) else { break };
-                self.resolve_usage(typer, class, None, None, imports);
-                prefix = prefix_of(typer, p);
-            }
-        }
-        let prefix = self.import_prefix(typer, tpe);
-        self.resolve_usage(typer, sym, Some(name), prefix, imports);
-    }
-
-    /// Resolves selection `t` of `name` from `qualifier` if the typer made it of an identifier,
-    /// the qualifier synthetic and a stable path (dotty's `transformSelect`).
-    fn select(&mut self, typer: &mut Typer, t: TNodeId, qualifier: TNodeId, name: &str) {
-        let Some(sym) = typer.tpd.sym(t) else { return };
-        let q = typer.tpd.get(qualifier);
-        let (q_span, q_tpe) = (q.span, q.tpe);
-        let Some(q_tpe) = q_tpe else { return };
-        let importable = q_span.exists()
-            && q_span.is_synthetic()
-            && !matches!(typer.u.ty(q_tpe), Type::This(_) | Type::Super(..))
-            && typer.is_stable_path(qualifier);
-        let written = typer.tpd.original_name(t).map(|n| typer.text(n.name).to_owned());
-        let name = written.as_deref().unwrap_or(name);
-        let renamed = typer.u.symbol(sym).name != name;
-        if importable || renamed {
-            let name = renamed.then_some(name);
-            self.resolve_usage(typer, sym, name, Some(q_tpe), true);
-        }
-    }
-
     /// Resolves the `CanEqual` of comparison `fun(args)`, `left == right` or `left != right`.
     fn comparison(&mut self, typer: &mut Typer, fun: TNodeId, args: List) {
         let T::Select { qualifier, name } = *typer.tpd.tree(fun) else { return };
@@ -213,31 +161,6 @@ impl CheckUnused {
         }
     }
 
-    /// Resolves the annotation of type tree `t`, the type of a written one otherwise (dotty's
-    /// `transformTypeTree`).
-    fn type_tree(&mut self, typer: &mut Typer, t: TNodeId, inferred: bool) {
-        let Some(tpe) = typer.tpd.get(t).tpe else { return };
-        if let Some(annot) = typer.tpd.tpt_annotation(t) {
-            self.walk(typer, annot);
-            return;
-        }
-        if let Type::Annotated(_, annot) = *typer.u.ty(tpe) {
-            if let Some(s) = typer.u.class_symbol(annot) {
-                let name = typer.u.symbol(s).name.clone();
-                self.resolve_usage(typer, s, Some(&name), None, true);
-            }
-            return;
-        }
-        if inferred {
-            return;
-        }
-        if let Some(s) = type_symbol(typer, tpe) {
-            let written = typer.tpd.original_name(t).map(|n| typer.text(n.name).to_owned());
-            let name = written.unwrap_or_else(|| typer.u.symbol(s).name.clone());
-            self.resolve_usage(typer, s, Some(&name), None, true);
-        }
-    }
-
     /// Whether `reference`, of a singleton type tree, is the object whose class is the innermost
     /// definition: the self type of an object.
     fn is_module_self(&mut self, typer: &mut Typer, reference: TNodeId) -> bool {
@@ -253,15 +176,5 @@ impl CheckUnused {
     /// call of one (an argument).
     pub fn is_user_code(&self, span: Span) -> bool {
         self.inlineds.is_empty() || self.inlineds.iter().any(|&call| call.contains(span))
-    }
-
-    /// The prefix a reference of type `tpe` is imported from, a package object's package
-    /// (dotty's `importPrefix.skipPackageObject`).
-    fn import_prefix(&self, typer: &mut Typer, tpe: TypeId) -> Option<TypeId> {
-        let prefix = prefix_of(typer, tpe)?;
-        match class_of(typer, prefix) {
-            Some(c) if typer.u.is_package_object(c) => prefix_of(typer, prefix),
-            _ => Some(prefix),
-        }
     }
 }
