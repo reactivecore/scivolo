@@ -66,7 +66,11 @@ impl Exhaustivity {
         })
     }
 
-    /// Whether every value of `a` is in `b` (dotty's `isSubspace`).
+    /// Whether every value of space `a` is in space `b` (dotty's `isSubspace`): a type by
+    /// subtyping or by its parts (`Option[Int]` by `Some[Int]` and `None`), the parts of `b` unless
+    /// it is a type parameter or an abstract type; the values of a case class in its extractor
+    /// pattern by its fields (`Some[S]` in `Some(_)`); an extractor pattern in another of the same
+    /// `unapply` by its arguments. Refuses what `decompose` refuses.
     pub fn is_subspace(&mut self, t: &mut Typer<'_>, a: &Space, b: &Space) -> Res<bool> {
         let (a, b) = (self.simplify(t, a)?, self.simplify(t, b)?);
         Ok(match (&a, &b) {
@@ -108,7 +112,9 @@ impl Exhaustivity {
         })
     }
 
-    /// Splits `s` into spaces without unions, for counterexamples (dotty's `flatten`).
+    /// Splits space `s` into spaces without unions, for counterexamples (dotty's `flatten`): a
+    /// union into its operands, an extractor pattern into one per combination of its arguments'
+    /// parts, as `Some(A | B)` into `Some(A)` and `Some(B)`. Refuses past the step budget.
     pub fn flatten(&mut self, s: &Space) -> Res<Vec<Space>> {
         self.step()?;
         Ok(match s {

@@ -14,6 +14,7 @@ use super::Typer;
 use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::FxHashMap;
 use space::Space;
+use syntax::ast::Attrs;
 use syntax::ast::tree::MatchKind;
 use syntax::diag::{Diagnostics, ErrorMessageId, Message, MessageId, Phase};
 use tasty::{Type, TypeId};
@@ -44,12 +45,16 @@ impl Exhaustivity {
     /// as `It would fail on pattern case: B, C(_)` for a sealed trait with children `A`, `B` and
     /// `C` and only `case A() =>`. Checks matches on sealed types, enums, unions, `Boolean` and
     /// case classes and tuples of them (dotty's `exhaustivityCheckable`). Leaves unchecked
-    /// inline and sub-matches, `@unchecked` and `runtimeChecked` selectors, selectors whose type
-    /// arguments are type parameters of a non-covariant parameter (GADTs), and matches with a
-    /// pattern or a type the check does not support (`unapplySeq`, Java enums, intersections,
-    /// sealed classes nested in classes), so that it never warns where dotty does not.
-    pub fn check(t: &mut Typer<'_>, sel: TNodeId, cases: &[TNodeId], kind: MatchKind) {
-        if kind != MatchKind::Plain || !checkable::is_checked_selector(t, sel) {
+    /// inline and sub-matches, the matches of pattern definitions, generators and partial
+    /// functions (by the `attrs` of the selector), `@unchecked` and `runtimeChecked` selectors,
+    /// selectors whose type arguments are type parameters of a non-covariant parameter (GADTs),
+    /// and matches with a pattern or a type the check does not model (ADR 0181).
+    pub fn check(t: &mut Typer<'_>, (sel, attrs): (TNodeId, Attrs), cases: &[TNodeId], kind: MatchKind) {
+        let unchecked = [Attrs::CHECK_PAT_DEF, Attrs::CHECK_GEN_FROM, Attrs::PARTIAL_CASES];
+        if kind != MatchKind::Plain || unchecked.into_iter().any(|a| attrs.contains(a)) {
+            return;
+        }
+        if !checkable::is_checked_selector(t, sel) {
             return;
         }
         let mut check = Exhaustivity { steps: 0, decomposed: FxHashMap::default() };

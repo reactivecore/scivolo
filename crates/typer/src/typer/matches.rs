@@ -67,10 +67,7 @@ impl Typer<'_> {
             }
         };
         let attrs = self.ast.attrs(selector);
-        let unchecked = [Attrs::CHECK_PAT_DEF, Attrs::CHECK_GEN_FROM, Attrs::PARTIAL_CASES];
-        if !unchecked.into_iter().any(|a| attrs.contains(a)) {
-            super::exhaustivity::Exhaustivity::check(self, sel, &typed_cases, kind);
-        }
+        super::exhaustivity::Exhaustivity::check(self, (sel, attrs), &typed_cases, kind);
         self.check_reachability(sel, sel_tpe, &typed_cases, kind);
         let mut bodies: Vec<TypeId> = Vec::new();
         for &c in &typed_cases {

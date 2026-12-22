@@ -45,25 +45,25 @@ i12253.scala	some	2	1	0		31	E092:1
 i12460.scala	refused	2	2	0	-explain -Ystop-after:refchecks	3,5		the typer does not support option `-Ystop-after:refchecks`
 i12597.scala	none	1	1	0	-deprecation	6		
 i13011.scala	none	5	5	0		4,6,9,15,17		
-i13440.scala	refused	3	0	0			-:3	the typer does not support source version 3.0-migration at /Users/nos/working/rc/scala-interpreter/tmp/w110/tests/warn/i13440.scala:3:0
+i13440.scala	refused	3	0	0			-:3	the typer does not support source version 3.0-migration at ref/dotty/tests/warn/i13440.scala:3:0
 i13542.scala	none	4	4	0		19,24,34,39		
 i14579.scala	none	1	1	0		7		
-i14705.scala	refused	1	1	0		4		the lowering does not support type tests of primitive values or of null at /Users/nos/working/rc/scala-interpreter/tmp/w110/tests/warn/i14705.scala:4:
+i14705.scala	refused	1	1	0		4		the lowering does not support type tests of primitive values or of null at ref/dotty/tests/warn/i14705.scala:4:27
 i14721.scala	all	1	0	0			-:1	
 i15226.scala	no-markers	0	0	0	-Werror			
 i15264.scala	refused	2	2	0		49,56		the typer does not support implicit priority change between Scala 3.6 and 3.7
-i15474.scala	refused	2	2	0	-source 3.4	6,12		the typer does not support an implicit defined after the search in Scala 3.4 or 3.5 at /Users/nos/working/rc/scala-interpreter/tmp/w110/tests/warn/i15
+i15474.scala	refused	2	2	0	-source 3.4	6,12		the typer does not support an implicit defined after the search in Scala 3.4 or 3.5 at ref/dotty/tests/warn/i15474.scala:6:41
 i15479.scala	none	1	1	0	-source future -deprecation	11		
 i15503a.scala	none	37	37	0	-Wunused:imports -Wconf:origin=Suppressed.*:s	4,5,6,9,24,34,38,58,70,74,75,86,93,105,119,128,157,169,182,188,194,235,251,257,286,302,305,311,391,396,401,407,412,419,425,432,452		
 i15503b.scala	none	23	23	0	-Wunused:locals	8,9,10,14,29,30,31,36,53,54,55,59,74,75,76,81,102,109,113,120,121,125,128		
 i15503c.scala	none	10	10	0	-Wunused:privates -source:3.3	9,10,17,18,22,27,39,44,76,78		
-i15503d.scala	refused	18	13	0	-Wunused:patvars	10,18,24,27,29,32,36,57,69,99,105,112,123	E030:5	the lowering does not support type tests of primitive values or of null at /Users/nos/working/rc/scala-interpreter/tmp/w110/tests/warn/i15503d.scala:1
+i15503d.scala	refused	18	13	0	-Wunused:patvars	10,18,24,27,29,32,36,57,69,99,105,112,123	E030:5	the lowering does not support type tests of primitive values or of null at ref/dotty/tests/warn/i15503d.scala:126:19
 i15503e.scala	none	7	7	0	-Wunused:explicits	10,12,13,36,55,57,65		
 i15503f.scala	none	9	9	0	-Wunused:implicits	9,10,13,15,60,75,87,90,106		
 i15503g.scala	none	6	6	0	-Wunused:params	8,9,10,11,23,29		
 i15503h.scala	none	6	6	0	-Wunused:linted	3,6,9,10,13,14		
 i15503i.scala	none	37	37	0	-Wunused:all -Wconf:name=InlinedAnonClassWarning:s	3,4,8,16,20,23,25,28,29,40,53,58,70,90,92,100,102,117,118,120,122,139,141,143,148,152,158,159,161,163,168,172,208,279,349,351,353		
-i15503j.scala	refused	10	10	0	-Wunused:imports	10,11,12,13,14,15,16,18,31,47		the typer does not support implicit candidate outside the subset: ambiguous implicit arguments at /Users/nos/working/rc/scala-interpreter/tmp/w110/tes
+i15503j.scala	refused	10	10	0	-Wunused:imports	10,11,12,13,14,15,16,18,31,47		the typer does not support implicit candidate outside the subset: ambiguous implicit arguments at ref/dotty/tests/warn/i15503j.scala:59:21
 i15503k.scala	no-markers	0	0	0	-Wunused:imports			
 i15661.scala	all	1	0	0			E092:1	
 i15662.scala	none	1	1	0		7		
@@ -79,7 +79,7 @@ i16649-refutable.scala	none	1	1	0		6
 i16723.scala	none	1	1	0		3		
 i16723a.scala	none	1	1	0		5		
 i16728.scala	none	1	1	0		18		
-i16743.scala	refused	13	13	0		31,33,34,36,37,39,40,41,42,45,47,48,92		the typer does not support arguments not matching the clause's using at /Users/nos/working/rc/scala-interpreter/tmp/w110/tests/warn/i16743.scala:112:1
+i16743.scala	refused	13	13	0		31,33,34,36,37,39,40,41,42,45,47,48,92		the typer does not support arguments not matching the clause's using at ref/dotty/tests/warn/i16743.scala:112:13
 i16930.scala	none	2	2	0	-Wunused:imports	9,20		
 i17230.min1.scala	no-markers	0	0	0	-Werror			
 i17230.orig.scala	no-markers	0	0	0	-Werror			
@@ -118,7 +118,7 @@ i19031.ci-reg1.scala	no-markers	0	0	0
 i19031.ci-reg2.scala	no-markers	0	0	0				
 i19031.scala	no-markers	0	0	0				
 i19031b.scala	no-markers	0	0	0				
-i19077.scala	refused	7	7	0	-deprecation	12,13,14,15,16,20,26		the typer does not support named argument without a parameter at /Users/nos/working/rc/scala-interpreter/tmp/w110/tests/warn/i19077.scala:26:11
+i19077.scala	refused	7	7	0	-deprecation	12,13,14,15,16,20,26		the typer does not support named argument without a parameter at ref/dotty/tests/warn/i19077.scala:26:11
 i19252.scala	no-markers	0	0	0	-Werror -Wunused:all			
 i19275.scala	no-markers	0	0	0				
 i19302.scala	none	5	5	0	-deprecation	8,9,10,13,18		
@@ -128,10 +128,10 @@ i19505.scala	none	1	1	0		5
 i19506.scala	no-markers	0	0	0	-source 3.4			
 i19657-mega.scala	none	2	2	0	-Wshadow:type-parameter-shadow -Wunused:all	3,4		
 i19657.scala	refused	1	1	0	-Wunused:imports -Ystop-after:checkUnusedPostInlining	26		the typer does not support option `-Ystop-after:checkUnusedPostInlining`
-i19687.scala	none	1	1	0		10		
-i19687a.scala	none	1	1	0		11		
-i19687b.scala	none	1	1	0		12		
-i19687c.scala	none	1	1	0		9		
+i19687.scala	all	1	0	0			E029:1	
+i19687a.scala	all	1	0	0			E029:1	
+i19687b.scala	all	1	0	0			E029:1	
+i19687c.scala	all	1	0	0			E029:1	
 i19913.scala	none	2	2	0	-deprecation	12,13		
 i20105.scala	none	1	1	0		6		
 i20121.scala	none	1	1	0		8		
@@ -150,7 +150,7 @@ i20132.stream-Tuple2.safeNulls.scala	refused	1	1	0	-Yexplicit-nulls -Yno-flexibl
 i20132.stream-Tuple2.scala	refused	0	0	0	-Yexplicit-nulls -Yno-flexible-types			the typer does not support option `-Yno-flexible-types`
 i20132.wo.scala	no-markers	0	0	0				
 i20146.scala	none	2	2	0	-Wunused:imports	5,6		
-i20372.scala	none	1	1	0		8		
+i20372.scala	all	1	0	0			E029:1	
 i20420.scala	refused	1	1	0	-source 3.6-migration	26		the typer does not support implicit priority change between Scala 3.6 and 3.7
 i20520.scala	none	2	2	0	-Wunused:all	5,8		
 i20536.scala	none	1	1	0	-Wunused:all	23		
@@ -164,7 +164,7 @@ i21187.scala	some	4	2	0	-Wall	9,11	E176:2
 i21190.scala	no-markers	0	0	0	-Werror			
 i21218.scala	no-markers	0	0	0				
 i21239.Frac.scala	none	1	1	1		14	E222:1	
-i21258.scala	refused	1	1	0		4		the typer does not support inferred match type bound under 3.6-migration at /Users/nos/working/rc/scala-interpreter/tmp/w110/tests/warn/i21258.scala:4
+i21258.scala	refused	1	1	0		4		the typer does not support inferred match type bound under 3.6-migration at ref/dotty/tests/warn/i21258.scala:4:17
 i21420.scala	no-markers	0	0	0	-Werror -Wunused:imports			
 i21525.scala	no-markers	0	0	0	-Werror -Wunused:imports			
 i21649.scala	none	1	1	0	-explain	11		
@@ -181,14 +181,14 @@ i22232.scala	none	4	4	0		3,9,13,17
 i22233.scala	none	1	1	0		1		
 i22267.scala	refused	1	1	0	-explain	13		Found:    ("hello, world" : String)\nRequired: Double
 i22279.scala	none	1	1	0		18		
-i22371.scala	refused	0	0	0	-Werror -Wunused:all			the typer does not support deferred given at /Users/nos/working/rc/scala-interpreter/tmp/w110/tests/warn/i22371.scala:8:24
+i22371.scala	refused	0	0	0	-Werror -Wunused:all			the typer does not support deferred given at ref/dotty/tests/warn/i22371.scala:8:24
 i22412.scala	all	1	0	0			E002:1	
 i22439.scala	some	3	2	0		8,9	-:1	
 i22440.scala	all	1	0	0	-source 3.7		-:1	
 i22507.scala	no-markers	0	0	0	-Werror -Wunused:privates			
 i22527.scala	all	1	0	0			E190:1	
-i22590.arity2.scala	none	1	1	0		11		
-i22590.scala	none	1	1	0		6		
+i22590.arity2.scala	all	1	0	0			E029:1	
+i22590.scala	all	1	0	0			E029:1	
 i22629.scala	refused	0	0	0	-Wunused:all -Yno-deep-subtypes "-Wconf:msg=set repeatedly:s"			the typer does not support option `-Yno-deep-subtypes`
 i22670-test.scala	no-markers	0	0	0	-Werror -Wconf:id=E222:e			
 i22681.scala	none	1	1	0	-Wunused:all	10		
@@ -200,7 +200,7 @@ i22742.scala	no-markers	0	0	0	-Wunused:all -Werror
 i22744.scala	no-markers	0	0	0	-Wunused:privates -Werror			
 i22746.scala	no-markers	0	0	0	-Wunused:all -Werror			
 i22787.scala	no-markers	0	0	0	-Wunused:imports -Werror			
-i22899.scala	refused	0	0	0				the typer does not support named pattern of a `get` with one selector at /Users/nos/working/rc/scala-interpreter/tmp/w110/tests/warn/i22899.scala:22:3
+i22899.scala	refused	0	0	0				the typer does not support named pattern of a `get` with one selector at ref/dotty/tests/warn/i22899.scala:22:30
 i22969.scala	no-markers	0	0	0	-Werror -Wunused:all			
 i22971.scala	no-markers	0	0	0	-Wunused:imports			
 i22981.scala	no-markers	0	0	0	-Werror -Wunused:all			
@@ -221,7 +221,7 @@ i23349.scala	none	2	2	0	-Wunused:explicits,implicits	18,19
 i23369.scala	none	1	1	0		13		
 i23494.scala	no-markers	0	0	0	-Wunused:implicits			
 i23541.scala	none	3	3	0	-Wrecurse-with-default	5,9,29		
-i23620b.scala	none	3	3	0		20,23,37		
+i23620b.scala	some	3	1	0		37	E029:2	
 i23651.scala	none	3	3	0	-deprecation -Wunused:nowarn	11,14,22		
 i23693.scala	none	5	5	0	-Wtostring-interpolated	11,13,15,17,19		
 i23694.scala	none	1	1	0	-Wunused:privates	21		
@@ -237,9 +237,9 @@ i24322.scala	all	1	0	0			E092:1
 i24457.scala	no-markers	0	0	0	-Werror -Wunused:all			
 i24459.scala	no-markers	0	0	0	-Werror -Wunused:all			
 i24466.scala	none	1	1	0	-Wall	7		
-i24562.scala	refused	1	1	0	-Wunused:imports	28		the typer does not support constructor proxy of an exported class at /Users/nos/working/rc/scala-interpreter/tmp/w110/tests/warn/i24562.scala:12:13
+i24562.scala	refused	1	1	0	-Wunused:imports	28		the typer does not support constructor proxy of an exported class at ref/dotty/tests/warn/i24562.scala:12:13
 i24633.scala	no-markers	0	0	0	-Werror -Wunused:imports			
-i24646.scala	refused	0	0	0	-Wunused:all			the typer does not support reference to a companion member from an enum case at /Users/nos/working/rc/scala-interpreter/tmp/w110/tests/warn/i24646.sca
+i24646.scala	refused	0	0	0	-Wunused:all			the typer does not support reference to a companion member from an enum case at ref/dotty/tests/warn/i24646.scala:7:7
 i24665.scala	no-markers	0	0	0	-Werror -Wunused:all			
 i24698.scala	none	4	4	0	-Wunused:all	7,14,17,20		
 i24750.scala	none	1	1	0		6		
@@ -260,7 +260,7 @@ i25929c.scala	none	1	1	0		11
 i25929d.scala	no-markers	0	0	0				
 i25929e.scala	none	1	1	0		12		
 i25929f.scala	none	1	1	0		11		
-i25977.scala	none	1	1	0		4		
+i25977.scala	all	1	0	0			E029:1	
 i26620-1.scala	no-markers	0	0	0	-Wunused:all			
 i26620-2.scala	none	1	1	0	-Wunused:all	8		
 i26620.scala	none	4	4	0	-Wunused:all	21,25,32,52		
@@ -272,7 +272,7 @@ i3324.scala	none	1	1	0		5
 i3561.scala	none	2	2	0		5,12		
 i4008.scala	none	7	7	0		7,11,15,19,23,46,48		
 i4297.scala	none	5	5	0		7,8,9,10,11		
-i4364.scala	refused	1	1	0		9		the typer does not support method value of a single abstract method type at /Users/nos/working/rc/scala-interpreter/tmp/w110/tests/warn/i4364.scala:9:
+i4364.scala	refused	1	1	0		9		the typer does not support method value of a single abstract method type at ref/dotty/tests/warn/i4364.scala:9:35
 i4812.scala	none	7	7	0		8,18,28,38,50,60,96		
 i4936b.scala	all	1	0	0			-:1	
 i4986b.scala	none	5	5	0		5,8,11,14,20		
@@ -292,7 +292,7 @@ i8932.scala	all	2	0	0			E030:1 E092:1
 i9166.scala	none	1	1	0	-Wimplausible-patterns	4		
 i9241.scala	none	8	8	0		4,5,6,7,20,29,39,49		
 i9266.scala	all	2	0	0			-:3	
-i9408a.scala	refused	6	6	0		18,23,28,33,37,61		the typer does not support source version 3.0-migration at /Users/nos/working/rc/scala-interpreter/tmp/w110/tests/warn/i9408a.scala:3:0
+i9408a.scala	refused	6	6	0		18,23,28,33,37,61		the typer does not support source version 3.0-migration at ref/dotty/tests/warn/i9408a.scala:3:0
 i9740.scala	all	2	0	0	-Wimplausible-patterns		E030:2	
 i9740b.scala	all	2	0	0	-Wimplausible-patterns		E030:2	
 i9740c.scala	all	1	0	0	-Wimplausible-patterns		E030:1	
@@ -306,7 +306,7 @@ infer-or-type.scala	none	2	2	0	-Winfer-union	6,7
 infix-named-args-migration.scala	refused	4	0	0	-source:3.7-migration		E204:4	None of the overloaded alternatives match the arguments
 inline-givens.scala	all	3	0	0			E174:3	
 into-as-mod.scala	none	1	1	0	-feature	18		
-looping-givens.scala	refused	3	3	0	-source 3.4	9,10,11		the typer does not support an implicit defined after the search in Scala 3.4 or 3.5 at /Users/nos/working/rc/scala-interpreter/tmp/w110/tests/warn/loo
+looping-givens.scala	refused	3	3	0	-source 3.4	9,10,11		the typer does not support an implicit defined after the search in Scala 3.4 or 3.5 at ref/dotty/tests/warn/looping-givens.scala:9:16
 manifest-summoning-b.scala	none	2	2	0	-deprecation	3,4		
 matchable.scala	none	6	6	0	-source future	7,10,14,17,20,23		
 newline-braces.scala	refused	1	1	0	-source 3.0-migration	5		the typer does not support option `-source`
@@ -327,12 +327,12 @@ refined-types.scala	none	4	4	0		21,22,23,24
 refinements-this.scala	all	1	0	0			-:1	
 rewrite-messages.scala	all	2	0	0	-source:future-migration -deprecation		-:2	
 strict-pattern-bindings-3.2.scala	all	16	0	0			-:17	
-sub-cases-exhaustivity.scala	some	3	2	0		15,24	E030:1	
+sub-cases-exhaustivity.scala	all	3	0	0			E029:2 E030:1	
 supertraits-b.scala	some	5	1	0		19	E030:4	
 suppressed-type-test-warnings.scala	none	3	3	0		14,19,24		
 switches.scala	none	6	6	0		41,49,72,77,85,95		
 symbolic-packages.scala	all	3	0	0	-Wconf:id=E222:w		E222:4	
-t10373.scala	none	1	1	0	-deprecation -feature	10		
+t10373.scala	all	1	0	0	-deprecation -feature		E029:1	
 t11620.scala	no-markers	0	0	0				
 t11681.scala	none	9	9	0	-Wunused:params	13,36,52,62,65,81,86,87,91		
 t13095.scala	no-markers	0	0	0	-Wunused:patvars -Werror			
@@ -354,4 +354,4 @@ unused-params.scala	none	16	16	0	-Wunused:params	13,36,53,63,66,81,86,87,91,101,
 unused-privates.scala	none	42	42	2	-deprecation -Wunused:privates,locals	5,6,7,8,9,16,17,26,27,28,31,32,45,46,47,50,51,65,81,88,92,98,99,101,108,109,113,116,131,132,133,190,212,228,238,253,256,278,280,283,285,287	E222:2	
 warn-value-discard.scala	none	5	5	0	-Wvalue-discard	15,18,27,37,57		
 with-type-operator-future-migration.scala	all	1	0	0			E003:1	
-xfatalWarnings.scala	none	1	1	0		6		
+xfatalWarnings.scala	all	1	0	0			E029:1	

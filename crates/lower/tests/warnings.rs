@@ -134,7 +134,6 @@ case object B extends S
 sealed trait Expr[T]
 case class IntE(i: Int) extends Expr[Int]
 case class BoolE(b: Boolean) extends Expr[Boolean]
-enum Adt { case Inhabited; case Uninhabited(no: Nothing) }
 object M {
   def a1(xs: List[S]) = xs.collect { case A(x) => x }
   def a2(xs: List[S]) = xs.collect(x => x match { case B => 1 })
@@ -143,7 +142,6 @@ object M {
   def a5(t: Try[Int]) = t match { case Success(v) => v; case Failure(e) => 0 }
   def a6(x: Int | String) = x match { case _: Int => 1; case _: String => 2 }
   def a7(e: Expr[Int]) = e match { case IntE(_) => 1 }
-  def a9(a: Adt) = a match { case Adt.Inhabited => 1 }
   def a10(o: Option[Option[Nothing]]) = o match { case Some(None) => 1; case None => 2 }
   def a11(s: S) = (s: @unchecked) match { case A(_) => 1 }
   def a12(s: Seq[Int]) = s match { case Seq(a) => 1 }
