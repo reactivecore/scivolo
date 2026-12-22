@@ -87,7 +87,7 @@ impl MirrorSynthesis {
             false => "scala.deriving.Mirror$.Singleton",
         };
         let label = t.u.symbol(s).name.clone();
-        self.formal.check_elems(&mut t.types(), empty, empty)?;
+        self.formal.check_elems(t, empty, empty)?;
         let core = MirrorCore { parent, mono: self.formal.mirrored, label: &label, elems: None };
         let cast = self.mirror_type(t, core)?;
         let value = t.path_tree(path, self.at, MAX_PATH_DEPTH);

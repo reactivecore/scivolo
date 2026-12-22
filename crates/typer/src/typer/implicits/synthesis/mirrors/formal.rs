@@ -6,6 +6,7 @@
 use super::{MISSING, MirrorSynthesis};
 use crate::defn::{MIRROR, MIRROR_PRODUCT, MIRROR_SUM};
 use crate::typer::implicits::misfits::OTHER_ELEMENTS;
+use crate::typer::small_tuples::tuple_class_args;
 use crate::typer::type_ops::TypeOps;
 use crate::typer::{Refusal, Typer};
 use tasty::{NameId, Type, TypeId, Universe};
@@ -76,12 +77,19 @@ impl MirrorFormal {
         (mono, u.intern_type(Type::Lambda { binder, params, result: elems }))
     }
 
-    /// Refuses a mirror whose expected type asks for other element types or labels than `types`
+    /// Fails a mirror whose expected type asks for other element types or labels than `types`
     /// and `labels`, e.g. `Mirror.ProductOf[P] { type MirroredElemTypes = (Int, Int) }` for a
-    /// `case class P(s: String)`.
-    pub fn check_elems(&self, ops: &mut TypeOps<'_>, types: TypeId, labels: TypeId) -> Result<(), Refusal> {
-        check_refinement(ops, self.pt, "MirroredElemTypes", types)?;
-        check_refinement(ops, self.pt, "MirroredElemLabels", labels)
+    /// `case class P(s: String)`, and keeps dotty's error for it in `History::mirror_mismatch`.
+    pub fn check_elems(&self, t: &mut Typer<'_>, types: TypeId, labels: TypeId) -> Result<(), Refusal> {
+        for (name, expected) in [("MirroredElemTypes", types), ("MirroredElemLabels", labels)] {
+            if let Some(actual) = mismatched_refinement(&mut t.types(), self.pt, name, expected) {
+                let expected = shown_type(t, expected);
+                t.history.mirror_mismatch =
+                    Some(format!("{name} mismatch, expected: {expected}, found: {}.", shown_info(t, actual)));
+                return Err(OTHER_ELEMENTS);
+            }
+        }
+        Ok(())
     }
 }
 
@@ -100,7 +108,7 @@ impl MirrorSynthesis {
             ("MirroredLabel", label),
         ];
         if let Some((types, labels)) = core.elems {
-            let fits = t.constraining(|t| formal.check_elems(&mut t.types(), types, labels).ok());
+            let fits = t.constraining(|t| formal.check_elems(t, types, labels).ok());
             if fits.is_none() && core.parent != MIRROR_SUM {
                 return Err(OTHER_ELEMENTS);
             }
@@ -122,18 +130,42 @@ impl MirrorSynthesis {
     }
 }
 
-/// Fails the search for a mirror whose expected type `pt` asks for a type member `name` that
-/// `expected` does not fit (dotty's `checkRefinement`).
-fn check_refinement(ops: &mut TypeOps<'_>, pt: TypeId, name: &str, expected: TypeId) -> Result<(), Refusal> {
+/// Determines the info of type member `name` that expected type `pt` asks for if `expected` does
+/// not fit it (dotty's `checkRefinement`).
+fn mismatched_refinement(ops: &mut TypeOps<'_>, pt: TypeId, name: &str, expected: TypeId) -> Option<TypeId> {
     let name = ops.u.intern_name(name);
-    let Some(info) = ops.u.refinement_named(pt, name) else { return Ok(()) };
+    let info = ops.u.refinement_named(pt, name)?;
     let (lo, hi) = match *ops.u.ty(info) {
         Type::Alias(a) => (a, a),
         Type::Bounds(lo, hi) => (lo, hi),
         _ => (info, info),
     };
-    match ops.conforms(lo, expected) && ops.conforms(expected, hi) {
-        true => Ok(()),
-        false => Err(OTHER_ELEMENTS),
+    (!(ops.conforms(lo, expected) && ops.conforms(expected, hi))).then_some(info)
+}
+
+/// Shows type member info `info` as dotty does after the member's name: ` = (Int, Int)`,
+/// ` <: Tuple`.
+fn shown_info(t: &mut Typer<'_>, info: TypeId) -> String {
+    match *t.u.ty(info) {
+        Type::Alias(a) => format!(" = {}", shown_type(t, a)),
+        Type::Bounds(lo, hi) => {
+            let lo = (!t.u.is_nothing_ref(lo)).then(|| format!(" >: {}", shown_type(t, lo)));
+            let hi = (!t.u.is_any(hi)).then(|| format!(" <: {}", shown_type(t, hi)));
+            lo.unwrap_or_default() + &hi.unwrap_or_default()
+        }
+        _ => shown_type(t, info),
+    }
+}
+
+/// Shows type `x` as dotty's message does, a tuple of labels by its constant types:
+/// `(("x" : String), ("s" : String))`.
+fn shown_type(t: &mut Typer<'_>, x: TypeId) -> String {
+    let constant = |t: &Typer<'_>, e: TypeId| matches!(t.u.ty(e), Type::Str(_) | Type::Constant(..));
+    let elems = tuple_class_args(t.u, x).or_else(|| t.tuple_elements(x));
+    match elems.filter(|e| e.len() > 1 && e.iter().any(|&e| constant(t, e))) {
+        Some(elems) => {
+            format!("({})", elems.into_iter().map(|e| shown_type(t, e)).collect::<Vec<_>>().join(", "))
+        }
+        None => t.found_message_text(x).unwrap_or_else(|| t.u.show_user(x)),
     }
 }

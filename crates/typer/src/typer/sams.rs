@@ -3,8 +3,8 @@
 //! Single abstract method types that function values also implement (dotty's `SAMType`).
 
 use super::{Refusal, Typer};
-use names::nme;
-use tasty::tags::{FINAL, PRIVATE, SEALED, TRAIT};
+use names::{name_kinds, nme};
+use tasty::tags::{FINAL, INLINE, PRIVATE, SEALED, TRAIT};
 use tasty::{Binding, Kind, SymbolId, Type, TypeId};
 
 /// The refusal of a single abstract method type outside the subset.
@@ -157,8 +157,8 @@ impl Typer<'_> {
         ctors.is_empty() || applicable == 1
     }
 
-    /// The abstract term members of class `c` that do not match members of `Object` (dotty's
-    /// `possibleSamMethods`).
+    /// The abstract term members of class `c` that do not match members of `Object`, but super
+    /// accessors and inline methods (dotty's `possibleSamMethods`).
     fn abstract_methods(&mut self, c: SymbolId) -> Vec<SymbolId> {
         let mut names: Vec<String> = Vec::new();
         for base in self.u.linearization(c) {
@@ -167,6 +167,7 @@ impl Typer<'_> {
                 let s = self.u.symbol(d);
                 if matches!(s.kind, Kind::Def | Kind::Val)
                     && s.name != nme::CONSTRUCTOR
+                    && !name_kinds::is_super_accessor(&s.name)
                     && !names.contains(&s.name)
                 {
                     names.push(s.name.clone());
@@ -179,7 +180,8 @@ impl Typer<'_> {
         let mut out = Vec::new();
         for name in names {
             for m in self.class_members(c, &name) {
-                if self.is_concrete(m) || self.u.is_type_symbol(m) {
+                let inline = self.u.symbol(m).kind == Kind::Def && self.u.symbol(m).flags.has(INLINE);
+                if self.is_concrete(m) || self.u.is_type_symbol(m) || inline {
                     continue;
                 }
                 let mut in_object = self.class_members(object, &name);

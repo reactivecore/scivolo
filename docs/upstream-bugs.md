@@ -68,7 +68,9 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 107 | dotty | not reported | no |
 | 113 | Scala Native | not reported | yes (#1217) |
 | 119, 120 | dotty | not reported | no |
-| 121 | dotty | not reported | no |
+| 121, 122 | dotty | not reported | no |
+| 135 | dotty | not reported | no |
+| 137 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3182,6 +3184,108 @@ the release binaries, run from the repository root:
      - **Evidence**: dotty accepts the programs and writes a class file the JVM rejects or that
        prints wrong values; no upstream report found (2026-12-21).
      - **Checked**: 2026-12-21, both reproduce.
+     - **Also**: a private method clashes the same way: with `private def z: Int = a` in `bug.scala`,
+       dotty writes `z(int)` twice (`Duplicate method name "z" with signature "(I)I"`).
      - **scivolo**: no — prints `4 8 s!` and `4 4 1001` on the VM, as an executable and on the JVM:
        a local trait keeps each non-private method that uses local values, deferred, with its
-       signature, and computes it in `z$capturing(int)` (case 3, #1144, #1273).
+       signature, and computes it in a method of fresh name `z$capturing$1(int)`; a private one
+       taking local values gets a fresh name, `z$1(int)`, as `LambdaLift` names lifted local methods
+       (case 3, #1144, #1273, #1276).
+
+122. **A lambda for a trait whose super call needs a super accessor fails with
+     `AbstractMethodError`**: `possibleSamMethods` leaves out super accessors, so
+     `JavaPlatform.isSam`, whose comment says they "already show up as abstract methods", takes the
+     trait for a functional interface; the `LambdaMetaFactory` class does not implement
+     `F$$super$apply`, which only `ResolveSuper` adds to classes.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 bug.scala`.
+
+       ```scala
+       // bug.scala
+       trait G { def apply(x: Int): Int = x }
+       trait F extends G { override def apply(x: Int): Int = super.apply(x) + 1; def h(x: Int): Int }
+       object bug {
+         def main(args: Array[String]): Unit = {
+           val f: F = x => x * 3
+           println(f(1) + f.h(2))
+         }
+       }
+       ```
+
+     - **Expected**: `8`.
+     - **Observed**: `java.lang.AbstractMethodError: Receiver class bug$$$Lambda/… does not define
+       or inherit an implementation of the resolved method 'abstract int F$$super$apply(int)' of
+       interface F.`
+     - **Evidence**: dotty accepts the program and it fails at run time; the comment in
+       `JavaPlatform.isSam` contradicts `possibleSamMethods`; no upstream report found (2026-12-22).
+     - **Checked**: 2026-12-22, reproduces.
+     - **Also**: Scala Native 0.5.13 (`scala-cli --power run --server=false --native
+       --native-version 0.5.13 -S 3.9.0 bug.scala`) prints `7`, a wrong value without error. The
+       same on both with `trait H extends F` declaring `h` instead of `F`, and on the JVM with `F`
+       read from a library's TASTy.
+     - **scivolo**: no — prints `8` on the VM, on the JVM and as an executable: a trait with a
+       super accessor among its bases is no functional interface, its lambdas become anonymous
+       classes (case 3, #1271).
+
+135. **A lambda for a local trait whose local parent has a super call crashes dotty in
+     erasure**: `Erasure.adaptClosure` expects one method in `possibleSamMethods` of the lambda's
+     type and finds two, the parent's outer accessor and the trait's abstract method.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 sublocal.scala`.
+
+       ```scala
+       // sublocal.scala
+       object sublocal {
+         def local(b: Int): Int = {
+           trait LG { def apply(x: Int): Int = x }
+           trait LF extends LG { override def apply(x: Int): Int = super.apply(x) + 1 }
+           trait LH extends LF { def h(x: Int): Int }
+           val f: LH = x => x * b
+           f(1) + f.h(2)
+         }
+         def main(args: Array[String]): Unit = println(local(3))
+       }
+       ```
+
+     - **Expected**: `8`.
+     - **Observed**: `unhandled exception while running erasure`, `scala.MatchError:
+       List(MethodType(List(), List(), …module class sublocal$)), MethodType(List(x), …))` at
+       `Erasure$Boxing$.adaptClosure(Erasure.scala:456)`.
+     - **Evidence**: a compiler crash on a program dotty's typer accepts; no upstream report found
+       (2026-12-22).
+     - **Checked**: 2026-12-22, reproduces on the JVM and with `--native --native-version 0.5.13`.
+     - **scivolo**: no — prints `8` on the VM, on the JVM and as an executable (case 3, #1271).
+
+137. **A private member accessible at a selection from an intersection is joined with the other
+     side's public member of another type**: inside `A`, `ab.m` of `ab: B & A` with
+     `private def m: String` in `A` and `def m: Int` in `B` gets the joint member `m: String & Int`
+     (`Denotation.meet`, `mergeSingleDenot` does not hide the accessible private member), which
+     calls `A.m` and gives a `String` as an `Int`.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 privjoint.scala`.
+
+       ```scala
+       // privjoint.scala
+       class A {
+         private def m: String = "A.m"
+         def test2(ab: B & A): Int = ab.m
+       }
+       trait B {
+         def m: Int = 7
+       }
+       class C extends A with B
+
+       object Test {
+         def main(args: Array[String]): Unit = {
+           val c = new C
+           println(c.test2(c) + 1)
+         }
+       }
+       ```
+
+     - **Expected**: a type error, or `8` (the public member `B.m`, the only `m` of `C`).
+     - **Observed**: `java.lang.ClassCastException: class java.lang.String cannot be cast to class
+       java.lang.Integer` at `BoxesRunTime.unboxToInt`, from `A.test2`.
+     - **Evidence**: an unsound program dotty accepts (a `String` typed `Int`); no upstream report
+       found (2026-12-22).
+     - **Checked**: 2026-12-22, reproduces on the JVM and with `--native --native-version 0.5.13`
+       (`ClassCastException` from `A.test2`).
+     - **scivolo**: no — refused on the VM and the JVM (`intersection member of an intersected
+       type`), !1983.

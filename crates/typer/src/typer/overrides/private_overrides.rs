@@ -1,26 +1,28 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/RefChecks.scala
-//! dotty's `checkNoPrivateOverrides`: a private method, lazy value or variable may not match a
-//! member of a base class, which the JVM would let it override.
+//! dotty's `checkNoPrivateOverrides`: a private method, lazy value, variable or value not local to
+//! `this` may not match a member of a base class, which the JVM would let it override.
 
 use super::super::Typer;
 use super::OverrideChecks;
 use names::nme;
 use syntax::ast::Span;
 use syntax::diag::Message;
-use tasty::tags::{LAZY, MUTABLE};
+use tasty::tags::{LAZY, LOCAL, MUTABLE};
 use tasty::{Kind, SymbolId};
 
 impl OverrideChecks {
-    /// Notes an error for each private method, lazy value or variable of `own`, the class's
+    /// Notes an error for each private method, lazy value, variable or value of `own`, the class's
     /// declarations, that matches a non-private member of a base class under its name or target
     /// name, as `private def p: Int` in `class C extends B` with `def p: Int` in `B`; at the
-    /// name of its definition, for `report_refchecks_errors`. A private strict value is left
-    /// out, as dotty makes one only read through `this` local.
+    /// name of its definition, for `report_refchecks_errors`. A private strict value is checked
+    /// only if it is not local, as a `private val` parameter or a value read through another
+    /// instance in the class's body.
     pub fn private_overrides(&self, t: &mut Typer<'_>, own: &[SymbolId]) {
         for &d in own {
             let s = t.u.symbol(d);
-            let checked = s.kind == Kind::Def || s.flags.has(LAZY) || s.flags.has(MUTABLE);
+            let checked =
+                s.kind == Kind::Def || [LAZY, MUTABLE].iter().any(|&f| s.flags.has(f)) || !s.flags.has(LOCAL);
             if !s.is_private() || !checked || s.name == nme::CONSTRUCTOR {
                 continue;
             }
