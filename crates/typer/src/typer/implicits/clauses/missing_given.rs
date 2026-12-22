@@ -90,11 +90,16 @@ impl ImplicitClause {
 
     /// Words that no best given of type `formal` was found for parameter `param`, where a search
     /// nested in it found two (dotty's `missingArgMsg` of an `AmbiguousImplicits` below the
-    /// outermost search), without the `I found:` note; `None` where the parameter's place may show
-    /// otherwise.
+    /// outermost search), with the `I found:` note of its one candidate where it is known; `None`
+    /// where the parameter's place may show otherwise.
     fn no_best_words(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<String> {
         let plain = self.plain_words(t, param, formal)?;
-        Some(plain.replacen("No given instance", "No best given instance", 1))
+        let headline = plain.replacen("No given instance", "No best given instance", 1);
+        let failed = self.one_candidate(t, formal).and_then(|s| self.failed_tree(t, s, formal));
+        Some(match failed {
+            Some(f) => format!("{headline}.\nI found:\n\n    {}\n\nBut {}.", f.shown(), f.reason),
+            None => headline,
+        })
     }
 
     /// Determines how the candidates of `suppliers` failed for `formal`, as dotty shows it after

@@ -20,7 +20,7 @@ def amb[A](a: A)(using Amb[A]): Int = 1
 @main def test(): Unit = {
   inline def show(inline code: String): Unit = {
     val errors = typeCheckErrors(code).map(_.message)
-    println(errors.map(_.replace("\n", "|").split("[.]\\|").head).mkString(s"${errors.size}: ", " ## ", ""))
+    println(errors.map(_.replace("\n", "|")).mkString(s"${errors.size}: ", " ## ", ""))
   }
   show("sh(new Plain)")
   show("sh(List(new Plain))")
