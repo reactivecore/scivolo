@@ -14,7 +14,8 @@ both rare.
   `decompose`, `minus`, `isSubspace` and `display`.
 - A match with a part the engine does not model is not checked: `unapplySeq` and irrefutable
   custom extractors, intersections, Java enums, sealed classes nested in classes, children whose
-  type arguments do not follow from the selector's, selectors whose type parameters stand where
+  type arguments do not follow from the selector's, types of a pattern's class not found below the
+  pattern's type, selectors whose type parameters stand where
   they are not covariant (dotty's `shouldCheckExamples`), and matches past a step budget.
 
 ## Alternatives
