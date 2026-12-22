@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/ast/TreeTypeMap.scala
 
 use rustc_hash::FxHashMap;
-use tasty::{Symbol, SymbolId, Type, TypeId, Universe};
+use tasty::{Kind, Symbol, SymbolId, Type, TypeId, Universe};
 
 /// The substitutions of a tree copy: symbols, references, owners (dotty's `TreeTypeMap`).
 #[derive(Clone, Default)]
@@ -54,6 +54,46 @@ impl TreeTypeMap {
         let within = u.access_qualifier(s).map(|q| self.syms.get(&q).copied().unwrap_or(q));
         u.set_access_qualifier(n, within);
         n
+    }
+
+    /// Renames the members of copied classes selected through a prefix in `t` to their copies.
+    pub fn renamed_members(&self, u: &mut Universe, t: TypeId) -> TypeId {
+        u.map_type(t, &mut |u, part| match u.sym_ref(part) {
+            Some((Some(p), s)) if self.syms.contains_key(&s) => {
+                let p = self.renamed_members(u, p);
+                Some(u.intern_type(Type::Sym(Some(p), self.syms[&s])))
+            }
+            _ => None,
+        })
+    }
+
+    /// Defines fresh symbols as `declared_fresh` does of `s` and, for a method, of its type
+    /// parameters, for a class, of its members, recursively, each added to `made` with its
+    /// original (dotty's `mapSymbols` of a class); their types are not yet set.
+    pub fn declared_fresh_with_members(
+        &mut self,
+        u: &mut Universe,
+        s: SymbolId,
+        made: &mut Vec<(SymbolId, SymbolId)>,
+    ) {
+        made.push((s, self.declared_fresh(u, s)));
+        let kind = u.symbol(s).kind;
+        if kind == Kind::Def {
+            for p in u.type_params(s) {
+                if !self.syms.contains_key(&p) {
+                    made.push((p, self.declared_fresh(u, p)));
+                }
+            }
+        }
+        if kind != Kind::Class {
+            return;
+        }
+        self.classes = true;
+        for d in u.symbol(s).decls.clone() {
+            if !self.syms.contains_key(&d) {
+                self.declared_fresh_with_members(u, d, made);
+            }
+        }
     }
 
     /// Gives the reference to the fresh symbol that replaces type part `part`, if it refers

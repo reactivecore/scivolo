@@ -295,6 +295,7 @@ pub(crate) mod state;
 mod stats;
 mod structural;
 mod structural_args;
+mod structural_boxes;
 mod structural_calls;
 mod structural_class_ofs;
 mod summon_from;

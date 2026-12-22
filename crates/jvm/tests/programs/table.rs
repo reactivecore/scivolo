@@ -322,7 +322,17 @@ pub const PROGRAMS: &[Program] = &[
     program(
         "structuralvalueclass",
         "structuralvalueclass",
-        "value class results of structural members through `reflectiveSelectable` are cast, not unboxed",
+        "value class results of structural members through `reflectiveSelectable` are boxed unless they are (upstream bug 61)",
+    ),
+    program(
+        "guardclasses",
+        "guardclasses",
+        "partial functions whose guards define classes run on the JVM (#1122)",
+    ),
+    program(
+        "fboundedfromproduct",
+        "fboundedfromproduct",
+        "fromProduct of F-bounded case classes casts to the bound (upstream bug 16)",
     ),
     program(
         "boundnarrowing",

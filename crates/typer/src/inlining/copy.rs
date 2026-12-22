@@ -37,7 +37,7 @@ impl<'a> Inlining<'a> {
         });
         let mapped = if mapped == t { t } else { super::prefix_seen::reselected_members(self.u, mapped) };
         match m.classes {
-            true => super::copy_classes::rename_members(self.u, &m.syms, mapped),
+            true => m.renamed_members(self.u, mapped),
             false => mapped,
         }
     }

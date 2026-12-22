@@ -8,8 +8,9 @@ use tasty::{SymbolId, Type, TypeId};
 
 /// The type `new C[Ts]` creates and the types of the parameters of constructor `ctor` of case
 /// class `c`, `Ts` the constructor's type parameters instantiated from above (dotty's
-/// `instantiate(fromBelow = false)`): each its upper bound, its lower bound if the upper one
-/// mentions it, the parameters before it instantiated.
+/// `instantiate(fromBelow = false)`): each its upper bound, with a wildcard for itself where the
+/// upper bound mentions it (`Ordered[?]` of `T <: Ordered[T]`), the parameters before it
+/// instantiated.
 pub fn instantiated_constructor(l: &mut Lower, c: SymbolId, ctor: SymbolId) -> (TypeId, Vec<TypeId>) {
     let accessors = case_accessors(l, c);
     let info = l.u.info(ctor);
@@ -21,10 +22,13 @@ pub fn instantiated_constructor(l: &mut Lower, c: SymbolId, ctor: SymbolId) -> (
     };
     let mut his: Vec<TypeId> = Vec::new();
     for (i, &bounds) in bounds.iter().enumerate() {
-        let (lo, hi) = l.u.bounds(bounds).unwrap_or((tasty::NOTHING, bounds));
+        let hi = l.u.bounds(bounds).map_or(bounds, |(_, hi)| hi);
         let hi = l.u.subst(hi, binder, &names[..i], &his);
         let inst = match mentions_param(l, hi, binder, (names[i], i)) {
-            true => l.u.subst(lo, binder, &names[..i], &his),
+            true => l.u.map_type(hi, &mut |u, x| {
+                let wildcard = u.intern_type(Type::Bounds(tasty::NOTHING, tasty::ANY));
+                is_param(u, x, binder, (names[i], i)).then_some(wildcard)
+            }),
             false => hi,
         };
         his.push(inst);
@@ -55,11 +59,21 @@ fn mentions_param(
     binder: tasty::Binder,
     (name, index): (tasty::NameId, usize),
 ) -> bool {
-    l.u.any_part(t, &mut |u, x| match *u.ty(x) {
+    l.u.any_part(t, &mut |u, x| is_param(u, x, binder, (name, index)))
+}
+
+/// Whether `t` is parameter `name`, the `index`th, of type lambda `binder`.
+fn is_param(
+    u: &tasty::Universe,
+    t: TypeId,
+    binder: tasty::Binder,
+    (name, index): (tasty::NameId, usize),
+) -> bool {
+    match *u.ty(t) {
         Type::Local(b, n) => b.0 == binder.0 && n == name,
         Type::Param(b, i) => b == binder && i as usize == index,
         _ => false,
-    })
+    }
 }
 
 /// The element type `T` of repeated parameter type `<repeated>[T]`.

@@ -8,9 +8,9 @@ use super::copy::Hook;
 use super::{Inlining, Unsupported};
 use crate::tpd::TreeTypeMap;
 use crate::tpd::{TNodeId, Tree as T};
-use rustc_hash::FxHashMap;
+use tasty::Kind;
+use tasty::SymbolId;
 use tasty::tags::OBJECT;
-use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl<'a> Inlining<'a> {
     /// The fresh symbol of `s` and, for a method, those of its type parameters, for a class,
@@ -21,22 +21,10 @@ impl<'a> Inlining<'a> {
         s: SymbolId,
         made: &mut Vec<(SymbolId, SymbolId)>,
     ) {
-        made.push((s, self.declared_fresh(m, s)));
-        if self.u.symbol(s).kind == Kind::Def {
-            for p in self.u.type_params(s) {
-                if !m.syms.contains_key(&p) {
-                    made.push((p, self.declared_fresh(m, p)));
-                }
-            }
-        }
-        if self.u.symbol(s).kind != Kind::Class {
-            return;
-        }
-        m.classes = true;
-        for d in self.u.symbol(s).decls.clone() {
-            if !m.syms.contains_key(&d) {
-                self.declared_fresh_with_members(m, d, made);
-            }
+        let from = made.len();
+        m.declared_fresh_with_members(self.u, s, made);
+        for &(s, n) in &made[from..] {
+            self.host.copied_symbol(s, n);
         }
     }
 
@@ -146,15 +134,4 @@ impl<'a> Inlining<'a> {
             false => (inner, self.enclosing_class),
         }
     }
-}
-
-/// `t` with the members of copied classes selected through a prefix renamed to their copies.
-pub fn rename_members(u: &mut Universe, syms: &FxHashMap<SymbolId, SymbolId>, t: TypeId) -> TypeId {
-    u.map_type(t, &mut |u, part| match u.sym_ref(part) {
-        Some((Some(p), s)) if syms.contains_key(&s) => {
-            let p = rename_members(u, syms, p);
-            Some(u.intern_type(Type::Sym(Some(p), syms[&s])))
-        }
-        _ => None,
-    })
 }
