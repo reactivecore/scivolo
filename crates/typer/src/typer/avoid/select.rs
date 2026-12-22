@@ -148,8 +148,9 @@ impl Avoid<'_> {
     }
 
     /// `tpe`, `pre.s`, replaced by what it is equal to or bounded by, a class type parameter by its
-    /// `class_param_bounds` (dotty's `tryWiden` and `expandParam`); `None` if it has no such type, `Some(None)` if avoiding that fails, also
-    /// when the bounds of `s` are reached again while expanding them.
+    /// `class_param_bounds` (dotty's `tryWiden` and `expandParam`); `None` if it has no such type,
+    /// `Some(None)` if avoiding that fails, also when the bounds of `s` are reached again while
+    /// expanding them.
     fn try_widen(
         self,
         t: &mut Typer,
