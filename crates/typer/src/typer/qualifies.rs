@@ -47,9 +47,10 @@ impl Typer<'_> {
         package && !self.in_unit(classes)
     }
 
-    /// Finds the class named `text` past the type aliases of that name that shadow it, as
-    /// `Trees.InferredTypeTree` of `import Trees.*` under `import tpd.*`, whose alias of that name
-    /// gets no constructor proxy.
+    /// Finds the class named `text` that gets a constructor proxy past the type aliases and other
+    /// types of that name that shadow it, as `Trees.InferredTypeTree` of `import Trees.*` under
+    /// `import tpd.*`, whose alias of that name gets no constructor proxy, or `class Text` of
+    /// `import p.*` beside `import q.Text` of a trait.
     pub fn proxy_class(&mut self, text: &str, ctx: Ctx) -> Option<(Option<tasty::TypeId>, SymbolId)> {
         let ctx = ctx.with_mode(ctx.mode.with(Mode::PROXY_CLASS));
         let found = self.find_ref(text, true, ctx).ok().flatten()?;
@@ -63,7 +64,7 @@ impl Typer<'_> {
     }
 
     /// `found` without its symbols other than extension methods if `ctx` looks for those, other
-    /// than classes if it looks for the class of a constructor proxy.
+    /// than classes with constructor proxies if it looks for the class of one.
     pub fn extensions_only(&self, mut found: Found, ctx: Ctx) -> Option<Found> {
         if self.is_error_found(&found) {
             return Some(found);
@@ -72,7 +73,7 @@ impl Typer<'_> {
             found.syms.retain(|&s| self.u.symbol(s).flags.has(tasty::tags::EXTENSION));
         }
         if ctx.mode.is(Mode::PROXY_CLASS) {
-            found.syms.retain(|&s| self.u.symbol(s).kind == Kind::Class);
+            found.syms.retain(|&s| self.needs_constructor_proxies(s));
         }
         (!found.syms.is_empty()).then_some(found)
     }
