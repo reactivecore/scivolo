@@ -55,8 +55,9 @@ pub fn transform(l: &mut Lower, classes: &[TNodeId]) -> Result<()> {
         let class = l.tpd.sym(td).expect("a class definition's symbol");
         if is_local(l, class) {
             if let Some(outer) = super::local_outer::local_outer(l, td, class) {
-                if !l.u.is_trait(class) {
-                    super::outer_fields::declare(l, td, class, outer);
+                match l.u.is_trait(class) {
+                    true => _ = outer_accessor(l, class),
+                    false => super::outer_fields::declare(l, td, class, outer),
                 }
                 with_outer.push((td, class));
             }
@@ -72,8 +73,9 @@ pub fn transform(l: &mut Lower, classes: &[TNodeId]) -> Result<()> {
                 false => !is_local_to_unit(l, class),
             };
         if always || uses || l.outers.accessors.contains_key(&class) {
-            if !l.u.is_trait(class) {
-                super::outer_fields::declare(l, td, class, outer);
+            match l.u.is_trait(class) {
+                true => _ = outer_accessor(l, class),
+                false => super::outer_fields::declare(l, td, class, outer),
             }
             with_outer.push((td, class));
         }
@@ -208,15 +210,18 @@ pub fn outer_chain(l: &mut Lower, class: SymbolId, target: SymbolId) -> Option<V
     None
 }
 
-/// The class whose instance class `c` holds or, if not yet decided, may hold.
+/// The class whose instance class or trait `c` holds or returns from its outer accessor, or, if
+/// not yet decided, may hold.
 fn instance_class(l: &mut Lower, c: SymbolId) -> Option<SymbolId> {
-    if let Some(i) = l.outers.instances.get(&c) {
-        let info = l.u.info(i.param);
-        let Some(outer) = l.u.sym_of(info) else { unreachable!("a class type") };
+    let held = l.outers.instances.get(&c).map(|i| i.param);
+    if let Some(typed) = held.or_else(|| l.outers.accessors.get(&c).copied()) {
+        let info = l.u.info(typed);
+        let tpe = l.u.result_type(info);
+        let Some(outer) = l.u.class_symbol(tpe) else { unreachable!("a class type") };
         return Some(outer);
     }
     let local = l.u.symbol(c).owner.is_some_and(|o| is_term(l, o));
-    if local && !l.outers.accessors.contains_key(&c) { None } else { outer_class(l, c) }
+    if local { None } else { outer_class(l, c) }
 }
 
 /// The accessor `C$$$outer()` of the enclosing instance of class `class`, defined once, of the

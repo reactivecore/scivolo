@@ -1232,6 +1232,11 @@ pub const PROGRAMS: &[Program] = &[
         "liftedoverloads",
         "methods of local traits that capture values keep their signature beside overloads (#1273)",
     ),
+    program(
+        "nestedlocaltraits",
+        "nestedlocaltraits",
+        "classes in methods of local traits reach the enclosing instances (#1139)",
+    ),
     program("placeholderdefaults", "placeholderdefaults", "default arguments `identity[Request[F]](_)`"),
     program(
         "deadbranchclasses",

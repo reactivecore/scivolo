@@ -138,16 +138,7 @@ pub fn outer_path(
 ) -> Result<TNodeId> {
     let refused = "local classes calling local methods that use the enclosing instance";
     let accessor = l.outers.accessors.get(&class).copied().filter(|_| l.u.is_trait(class));
-    let chain = match accessor {
-        Some(a) => {
-            let info = l.u.info(a);
-            let first = l.u.class_symbol(l.u.result_type(info)).expect("an outer class");
-            let rest = super::explicit_outer::outer_chain(l, first, target);
-            if first == target { Some(vec![first]) } else { rest.map(|r| [vec![first], r].concat()) }
-        }
-        None => super::explicit_outer::outer_chain(l, class, target),
-    };
-    let Some(chain) = chain else {
+    let Some(chain) = super::explicit_outer::outer_chain(l, class, target) else {
         return unsupported(span, refused);
     };
     let start = match l.outers.instances.get(&class).copied() {
