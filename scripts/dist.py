@@ -3,6 +3,7 @@
 
 Usage: scripts/dist.py build   build tmp/dist/scivolo-<version>-<target>/ and its .tar.gz
        scripts/dist.py check   run hello.scala through each program of a copy of it
+       scripts/dist.py glibc   check the glibc version its Linux programs and libraries need
        scripts/dist.py licences   check the licences of the Rust crates in the programs
        scripts/dist.py path    print the directory `build` writes
 
@@ -20,6 +21,7 @@ import tarfile
 from pathlib import Path
 
 import crate_licences
+import glibc
 from harness import RELEASE, ROOT, output
 from versions import NATIVE, SCALA, SCALAJS
 
@@ -180,5 +182,11 @@ def check():
         print("dist-check: scivolo-js: linked; no node to run it")
 
 
+def check_glibc():
+    dist = DIST / name()
+    linker = [dist / "lib" / LINKER] if target() in LINKER_TARGETS else []
+    glibc.check([*sorted((dist / "bin").iterdir()), dist / "lib/libsnrt.so", *linker])
+
+
 if __name__ == "__main__":
-    {"build": build, "check": check, "licences": licences, "path": lambda: print(DIST / name())}[sys.argv[1]]()
+    {"build": build, "check": check, "glibc": check_glibc, "licences": licences, "path": lambda: print(DIST / name())}[sys.argv[1]]()
