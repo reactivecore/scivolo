@@ -10,9 +10,11 @@ How `scivolo FILE` compiles and caches a script; the short form is in the README
 - `--dep COORDINATE` adds a library and its transitive dependencies, fetched by `scivolo-fetch`
   (`SCIVOLO_FETCH`, else beside `scivolo`, else on PATH):
   - `group::artifact::version` and `group::artifact:version` select the Scala Native 0.5 /
-    Scala 3 artifact;
+    Scala 3 artifact (`_native0.5_3`); in `scivolo-jvm` the JVM one (`_3`), in `scivolo-js` the
+    Scala.js 1 one (`_sjs1_3`);
   - Maven coordinates such as `io.circe:circe-parser_native0.5_3:0.14.10` are taken as named;
-  - the interpreter's Scala standard library and Scala Native runtime versions stay;
+  - the interpreter's Scala standard library and Scala Native runtime versions stay, in
+    `scivolo-js` its Scala.js libraries;
   - in the REPL, dependencies remain after `:reset`.
 - `--repository URL` adds a Maven repository, as `//> using repository` does.
 
