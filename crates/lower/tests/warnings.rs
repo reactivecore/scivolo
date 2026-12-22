@@ -113,10 +113,13 @@ package pk {
   @annotation.nowarn(\"\"\"cat=deprecation&origin=pk\\.CM\"\"\")
   class V { def f(c: CM[Int]): Int = 1 }
   object W { @(deprecated @annotation.meta.companionMethod)(\"no\", \"1\") implicit class Plus(x: Int) { def plus = x } }
+  object X { def m = new scala.collection.mutable.AnyRefMap[String, Int]() }
 }
 ";
     let warning = "- type CM in package pk is deprecated since 1: use T";
-    assert_eq!(shown(&["-deprecation"], text).0, [warning]);
+    let named = "- class AnyRefMap in package scala.collection.mutable is deprecated since 2.13.16: \
+                 Use `scala.collection.mutable.HashMap` instead for better performance.";
+    assert_eq!(shown(&["-deprecation"], text).0, [warning, named]);
 }
 
 #[test]
