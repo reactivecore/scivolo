@@ -84,9 +84,12 @@ impl Typer<'_> {
 }
 
 /// Whether diagnostic `d` is an error other than a mismatch at `span` with the parameter's type
-/// (`formal`).
+/// (`formal`) and a missing implicit argument, which dotty's tree has in an argument of its own.
 fn counts(d: &Diagnostic, span: Span, formal: bool) -> bool {
-    let mismatch = d.id.as_ref().is_some_and(|id| id.code == ErrorMessageId::TypeMismatch);
+    let code = d.id.as_ref().map(|id| id.code);
+    let mismatch = code == Some(ErrorMessageId::TypeMismatch);
     let at = d.start == span.start() && d.end == span.end();
-    d.level == Level::Error && !(formal && mismatch && at)
+    d.level == Level::Error
+        && code != Some(ErrorMessageId::MissingImplicitArgument)
+        && !(formal && mismatch && at)
 }

@@ -1,0 +1,4 @@
+No best given instance of type Amb[List[Int]] was found for parameter s of method amb
+No given instance of type T was found for parameter x of method summon in object Predef
+No given instance of type Show[List[Plain]] was found for parameter s of method sh
+No given instance of type Show[Plain] was found for parameter s of method sh

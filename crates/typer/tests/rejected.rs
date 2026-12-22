@@ -334,6 +334,25 @@ fn applications_of_values() {
     );
 }
 
+/// A named argument no parameter left takes is an error without a code at the argument (#1252),
+/// as is a summoned mirror whose expected type asks for other element types (#1246).
+#[test]
+fn named_arguments_without_a_parameter_and_mirrors_of_other_elements() {
+    let lone = "class Lone { def m(x: Int): String = \"m\" }\nval a = new Lone().m(q = 3)\n";
+    let twice = "def n(x: Int, y: Int): Int = x + y\nval a = n(1, x = 2)\n";
+    check_codes(&[(lone, &[(0, "= 3")]), (twice, &[(0, "= 2")])]);
+    let mirror = "import scala.deriving.Mirror\ncase class Foo(x: Int, s: String)\n\
+                  val m = summon[Mirror.ProductOf[Foo] { type MirroredElemTypes = (Int, Int) }]\n";
+    check(
+        &[
+            (lone, "method m in class Lone: (x: Int): String does not have a parameter q"),
+            (twice, "parameter x of method n: (x: Int, y: Int): Int is already instantiated"),
+            (mirror, "MirroredElemTypes mismatch, expected: (Int, String), found:  = (Int, Int)."),
+        ],
+        &[],
+    );
+}
+
 /// An extension method `apply` in scope that does not take the applied value leaves it to a view,
 /// an extension method in its implicit scope or `applyDynamic`.
 #[test]

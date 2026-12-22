@@ -41,7 +41,6 @@ mod captured_paths;
 mod case_companion;
 mod case_lambdas;
 mod cb_companions;
-mod checked_unsupplied;
 mod child_annotations;
 mod clashing_synthetics;
 mod class_members;

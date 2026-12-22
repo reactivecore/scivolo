@@ -216,7 +216,8 @@ jvm/listedanonymous	differ	listedanonymous$package$.class	dotty's message also s
 jvm/listednames	same		
 jvm/listednested	differ	listednested$package$.class	dotty's message also shows the search that failed (#1203)
 jvm/listednotgiven	same		
-jvm/listedpipes	same		
+jvm/listedpipes	same
+jvm/listedsearches	differ	listedsearches$package$.class	dotty's message also shows the search that failed (#1214)
 jvm/localaliasblocks	same		
 jvm/localclassbounds	same		
 jvm/localclassnames	same		
@@ -428,6 +429,8 @@ jvm/typeboundstrees	same
 jvm/typecheckerrors	same		
 jvm/typecheckerrorslist	same		
 jvm/typechecksboundedparams	same		
+jvm/typechecksmirrorelems	same
+jvm/typechecksnamedargs	same
 jvm/typechecksnotgiven	differ	opaques$NoScope$.class	upstream bug 21 (case 3)
 jvm/typevarmismatches	same		
 jvm/undeterminedqualifiers	same		

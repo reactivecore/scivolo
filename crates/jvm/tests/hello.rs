@@ -83,6 +83,21 @@ fn type_checks_fail_on_a_given_whose_not_given_argument_is_given() {
     runs_on_the_jvm("listednotgiven", "test");
 }
 
+/// `typeCheckErrors` lists a search that fails inside a lambda, a `summon` of an open type and a
+/// search whose nested search is ambiguous (#1214); a message may word the search otherwise.
+#[test]
+fn type_check_errors_list_searches_in_lambdas_summons_and_nested_ambiguities() {
+    runs_on_the_jvm("listedsearches", "test");
+}
+
+/// `typeChecks` is false for a summoned mirror whose expected type asks for other element types
+/// (#1246) and for a named argument no parameter takes (#1252).
+#[test]
+fn type_checks_fail_on_mirrors_of_other_elements_and_unmatched_named_arguments() {
+    runs_on_the_jvm("typechecksmirrorelems", "typechecksmirrorelems");
+    runs_on_the_jvm("typechecksnamedargs", "typechecksnamedargs");
+}
+
 /// `typeChecks` is false where the givens of the implicit scope have type arguments of bounded
 /// type parameters whose bounds the searched type argument does not conform to.
 #[test]

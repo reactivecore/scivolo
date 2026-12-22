@@ -3,6 +3,7 @@
 //! Applications `f(args)` (dotty's `typedApply`).
 
 use super::late_views::Call;
+use super::reordered_args::Misaligned;
 use super::varargs::Varargs;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
@@ -126,7 +127,8 @@ impl Typer<'_> {
         let unnamed = &arg_ids[..arg_ids.len() - usize::from(named_seq)];
         let aligned = match self.aligned_args(unnamed, &params, repeated.and(names.last().copied())) {
             Ok(aligned) => aligned,
-            Err(what) => return self.unsupported(id, what),
+            Err(Misaligned::Unmatched(arg)) => return self.unmatched_named_arg(arg, f, &names),
+            Err(Misaligned::Refused(what)) => return self.unsupported(id, what),
         };
         let formals: Vec<TypeId> =
             params.iter().map(|&(_, p)| p).chain(repeated).map(|p| self.u.by_name(p).unwrap_or(p)).collect();

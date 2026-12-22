@@ -20,7 +20,7 @@ pub use not_found::{UNLISTED, summoned_not_found_text};
 
 use super::super::dependent_params::{applied_result, mentions_clause_params};
 use super::super::{Pt, Refusal, Typer};
-use super::misfits::NOT_FOUND;
+use super::misfits::{NOT_FOUND, OTHER_ELEMENTS};
 use super::search::AMBIGUOUS;
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
@@ -151,10 +151,13 @@ impl ImplicitClause {
                     return Err(Refusal::gap("nested implicit argument left to its default"));
                 }
                 Err(AMBIGUOUS) if self.depth > 0 => ambiguous = true,
-                Err(what @ (NOT_FOUND | AMBIGUOUS)) if self.depth == 0 && t.history.open.is_empty() => {
+                Err(what @ (NOT_FOUND | AMBIGUOUS | OTHER_ELEMENTS))
+                    if self.depth == 0 && t.history.open.is_empty() =>
+                {
                     let name = t.u.name(name).to_owned();
                     return match what {
                         AMBIGUOUS => Ok(self.ambiguous(t, &name, formal)),
+                        OTHER_ELEMENTS => self.mismatched_mirror(t),
                         _ if t.has_unevaluated_op(formal) => Err(UNEVALUATED),
                         _ => Ok(self.unsupplied(t, &name, formal)),
                     };
