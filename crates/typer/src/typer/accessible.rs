@@ -55,6 +55,12 @@ impl Typer<'_> {
     /// a class file's package boundary not including its subpackages.
     pub fn is_within_boundary(&mut self, sym: SymbolId, ctx: Ctx) -> bool {
         let Some(boundary) = self.access_boundary(sym) else { return true };
+        self.is_within(boundary, sym, ctx)
+    }
+
+    /// Whether `ctx` is inside `boundary`, the access boundary of `sym`, or its companion; for a
+    /// Java member with a package boundary, inside that package only.
+    fn is_within(&mut self, boundary: SymbolId, sym: SymbolId, ctx: Ctx) -> bool {
         let kind = self.u.symbol(boundary).kind;
         if kind == tasty::Kind::Package && self.u.is_java_defined(sym) {
             return self.enclosing_package(ctx.owner) == boundary;
@@ -159,6 +165,17 @@ impl Typer<'_> {
         constructor_in_super_call || pre.is_some_and(|p| self.u.derives_from(p, cls))
     }
 
+    /// Whether `ctx` is inside the access boundary of protected `sym` seen from its package, which
+    /// a plain `protected` widens to that package (dotty's `ProtectedAccessors.insideBoundaryOf`).
+    fn inside_boundary_of(&mut self, sym: SymbolId, ctx: Ctx) -> bool {
+        let Some(mut boundary) = self.access_boundary(sym) else { return true };
+        let owner = self.u.symbol(sym).owner;
+        if self.u.symbol(sym).flags.has(PROTECTED) && Some(boundary) == owner {
+            boundary = self.enclosing_package(boundary);
+        }
+        self.is_within(boundary, sym, ctx)
+    }
+
     /// The class whose primary constructor owns `ctx`, the context of its parent calls (dotty's
     /// `isSuperCallContext`).
     fn super_call_class(&self, ctx: Ctx) -> Option<SymbolId> {
@@ -181,7 +198,7 @@ impl Typer<'_> {
         let flags = self.u.symbol(sym).flags;
         if !(flags.has(PROTECTED) || flags.has(PROTECTEDqualified))
             || matches!(self.u.ty(qual_tpe), Type::This(_) | Type::Super(..))
-            || self.is_within_boundary(sym, ctx)
+            || self.inside_boundary_of(sym, ctx)
         {
             return Ok(());
         }
