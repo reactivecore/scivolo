@@ -86,8 +86,8 @@ pub fn is_irrefutable_extractor(t: &mut Typer<'_>, fun: TNodeId, n: usize) -> bo
         || t.derives_from_named(result, NON_EMPTY_TUPLE)
 }
 
-/// The result type of extractor `fun`.
-fn extractor_result(t: &mut Typer<'_>, fun: TNodeId) -> TypeId {
+/// Finds the result type of extractor `fun`.
+pub fn extractor_result(t: &mut Typer<'_>, fun: TNodeId) -> TypeId {
     let fun_tpe = t.tpd.tpe(fun);
     let info = t.method_info(fun_tpe).unwrap_or(fun_tpe);
     let result = t.final_result(info);

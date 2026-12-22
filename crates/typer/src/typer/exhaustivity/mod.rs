@@ -6,6 +6,7 @@
 mod checkable;
 mod decompose;
 mod display;
+mod fields;
 mod minus;
 mod project;
 mod space;
@@ -17,7 +18,7 @@ use space::Space;
 use syntax::ast::Attrs;
 use syntax::ast::tree::MatchKind;
 use syntax::diag::{Diagnostics, ErrorMessageId, Message, MessageId, Phase};
-use tasty::{Type, TypeId};
+use tasty::{SymbolId, Type, TypeId};
 
 /// The most steps of space arithmetic one match gets; a match that needs more is not checked.
 const MAX_SPACE_STEPS: usize = 20_000;
@@ -32,11 +33,16 @@ pub struct Unsupported;
 /// The result of a step of the check.
 pub type Res<T> = Result<T, Unsupported>;
 
-/// The exhaustivity check of one match, with its budget of steps and the parts of the types it
-/// decomposed.
+/// The exhaustivity check of one match, with its budget of steps, the parts of the types it
+/// decomposed and the case classes it expanded.
+#[derive(Default)]
 pub struct Exhaustivity {
     steps: usize,
     decomposed: FxHashMap<TypeId, Option<Vec<TypeId>>>,
+    /// Whether a case class type has a field without values.
+    empty_fields: FxHashMap<TypeId, bool>,
+    /// The case classes whose fields are being simplified.
+    expanding: Vec<SymbolId>,
 }
 
 impl Exhaustivity {
@@ -57,7 +63,7 @@ impl Exhaustivity {
         if !checkable::is_checked_selector(t, sel) {
             return;
         }
-        let mut check = Exhaustivity { steps: 0, decomposed: FxHashMap::default() };
+        let mut check = Exhaustivity::default();
         let Ok(uncovered) = check.uncovered(t, sel, cases) else { return };
         if uncovered.is_empty() {
             return;

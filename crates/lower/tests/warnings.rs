@@ -151,6 +151,36 @@ object M {
 }
 
 #[test]
+fn matches_with_uninhabited_fields_and_product_extractors_warn_as_dotty() {
+    let Some(mut u) = universe() else { return };
+    let text = "sealed trait Coverage
+sealed abstract case class Range(min: Double, max: Double) extends Coverage
+case object Empty extends Coverage
+enum Eq[A, B] { case Refl[A]() extends Eq[A, A] }
+enum T[A] { case S(witness: Eq[A, String]); case I(witness: Eq[A, Int]) }
+final case class Pair(a: Int, b: Int)
+object Unpack { def unapply(e: Pair): (a: Int, b: Int) = (e.a, e.b) }
+object M {
+  def mk(min: Double, max: Double): Coverage = if min < max then new Range(min, max) {} else Empty
+  def meth(c1: Coverage, c2: Coverage): Coverage = (c1, c2) match {
+    case (Empty, _) => Empty
+    case (_, Empty) => Empty
+    case (Range(a1, b1), Range(a2, b2)) => mk(a1 max a2, b1 min b2)
+  }
+  def test(tagged: T[Int]): Int = tagged match { case T.I(Eq.Refl()) => 0 }
+  def unpack(p: Pair) = p match { case Unpack(_, _) => 1 }
+  def w(x: W[Int]): Int = x match { case B1(Eq.Refl()) => 0 }
+}
+sealed trait W[A]
+case class A1[A](w: Eq[A, String]) extends W[A]
+case class B1[A](w: Eq[A, Int]) extends W[A]
+case class C1[A](w: Eq[A, Int]) extends W[A]
+";
+    let warning = "match may not be exhaustive.\n\nIt would fail on pattern case: C1(_)";
+    assert_eq!(warnings(&mut u, text), [(17, warning.to_owned())]);
+}
+
+#[test]
 fn failed_primitive_conversions_warn_with_the_source_type() {
     let Some(mut u) = universe() else { return };
     let source = "type B = Boolean\nobject O { def f(b: B): Int = b.asInstanceOf[Int]; def g = ().asInstanceOf[Char] }";

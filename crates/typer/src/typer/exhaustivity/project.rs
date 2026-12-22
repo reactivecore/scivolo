@@ -6,7 +6,7 @@ use super::space::{Extractor, Prod, Space};
 use super::{Exhaustivity, Res, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::Typer;
-use crate::typer::irrefutable::check::is_irrefutable_extractor;
+use crate::typer::irrefutable::check::{extractor_result, is_irrefutable_extractor};
 use names::nme;
 use syntax::ast::constant::Constant;
 use tasty::ANY;
@@ -14,6 +14,8 @@ use tasty::ANY;
 /// The classes whose `unapply` tests a value's type, which dotty's `covers` counts as matching
 /// every value of that type.
 const TYPE_TESTS: [&str; 2] = ["scala.reflect.TypeTest", "scala.reflect.ClassTag"];
+/// The result classes of the custom extractors the check models, which may match no value.
+const REFUTABLE_RESULTS: [&str; 2] = ["scala.Option", "scala.Boolean"];
 
 impl Exhaustivity {
     /// Projects pattern `pat` to the values it matches (dotty's `project`): a wildcard or variable
@@ -62,8 +64,8 @@ impl Exhaustivity {
             return Err(Unsupported);
         }
         let pats = t.tpd.items(patterns).to_vec();
-        let irrefutable = is_irrefutable_extractor(t, fun, pats.len());
-        if irrefutable && !is_case_class_unapply(t, sym) {
+        let irrefutable = is_case_class_unapply(t, sym);
+        if !irrefutable && (is_irrefutable_extractor(t, fun, pats.len()) || !is_refutable_result(t, fun)) {
             return Err(Unsupported);
         }
         let stripped = t.stripped(t.tpd.tpe(pat));
@@ -71,6 +73,16 @@ impl Exhaustivity {
         let args = pats.into_iter().map(|a| self.project(t, a)).collect::<Res<_>>()?;
         Ok(Space::Prod(Prod { tpe, fun: Extractor { sym, irrefutable }, args }))
     }
+}
+
+/// Whether extractor `fun` returns an `Option` or a `Boolean`, which match no value for sure.
+fn is_refutable_result(t: &mut Typer<'_>, fun: TNodeId) -> bool {
+    let result = extractor_result(t, fun);
+    let result = t.u.dealias(result);
+    if matches!(t.u.ty(result), tasty::Type::Constant(..)) {
+        return false;
+    }
+    t.u.class_symbol(result).is_some_and(|c| REFUTABLE_RESULTS.iter().any(|n| t.u.has_full_name(c, n)))
 }
 
 /// Whether `unapply` is the synthetic one of a case class's companion.
