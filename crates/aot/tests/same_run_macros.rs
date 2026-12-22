@@ -207,16 +207,27 @@ fn executables_hold_files_that_need_suspended_ones() {
 }
 
 /// A macro whose implementation makes an object of a class that the run compiles later suspends the
-/// file that calls it until then, as with dotty (#1140).
+/// file that calls it until then, also where that class is in a file suspended for a transparent
+/// macro of the run, as with dotty (#1140).
 #[test]
 fn macros_that_need_a_class_of_the_run_suspend_their_callers() {
-    let big = "import scala.util.FromDigits
+    let mac = "import scala.quoted.*
+object Mac:
+  transparent inline def name: Any = ${ nameImpl }
+  def nameImpl(using Quotes): Expr[Any] = Expr(\"big\")
+";
+    let big = |member: &str| {
+        format!(
+            "import scala.util.FromDigits
 import scala.quoted.*
 case class Big(s: String)
 object Big:
+  {member}
   given FromDigits[Big]:
-    override inline def fromDigits(digits: String): Big = ${ BigImpl('digits) }
-";
+    override inline def fromDigits(digits: String): Big = ${{ BigImpl('digits) }}
+"
+        )
+    };
     let implementation = "import scala.quoted.*
 object BigImpl:
   def apply(digits: Expr[String])(using Quotes): Expr[Big] =
@@ -232,10 +243,15 @@ object Use:
     val x: Big = 1234
     println(x)
 ";
-    let files = [("Big.scala", big), ("BigImpl.scala", implementation), ("Use.scala", code)];
-    let dir = sources("missing-class", &files);
-    assert_success(&aot(&dir, &["-d", "out", "Big.scala", "BigImpl.scala", "Use.scala"]));
-    assert_eq!(output_of(&dir, &["out"], "Use"), "Big(1234!)\n");
+    for (name, member) in [("missing-class", ""), ("missing-class-transparent", "val tag = Mac.name")] {
+        let big = big(member);
+        let files =
+            [("Mac.scala", mac), ("Big.scala", &big), ("BigImpl.scala", implementation), ("Use.scala", code)];
+        let dir = sources(name, &files);
+        let args = ["-d", "out", "Mac.scala", "Big.scala", "BigImpl.scala", "Use.scala"];
+        assert_success(&aot(&dir, &args));
+        assert_eq!(output_of(&dir, &["out"], "Use"), "Big(1234!)\n", "{name}");
+    }
 }
 
 /// The new version of a macro expands although a macro of the class path has run the old one, and

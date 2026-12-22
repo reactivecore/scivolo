@@ -22,6 +22,8 @@ pub struct Cli {
     /// path entry.
     #[arg(long)]
     pub cp: Vec<PathBuf>,
+    #[command(flatten)]
+    pub libraries: libs::deps::DepOptions,
     /// Types the sources against the `--cp` entries and the JDK's API only: the `--cp` entries
     /// are a build tool's dependency class path, which holds Scala's and Scala.js's libraries.
     #[arg(long)]
