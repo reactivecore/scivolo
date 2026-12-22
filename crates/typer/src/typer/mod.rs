@@ -230,6 +230,7 @@ mod poly_context_bounds;
 mod poly_function_checks;
 mod poly_function_values;
 mod poly_functions;
+mod protected_paths;
 mod protos;
 mod proxy_access;
 mod pure_applies;

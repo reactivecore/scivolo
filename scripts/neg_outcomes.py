@@ -1,8 +1,9 @@
 """The outcome of a dotty tests/neg test from scivolo-jvm's errors, and its comparison with a baseline.
 
 An outcome: `passed` with as many errors on each line as `// error` markers (`// nopos-error`:
-without a position; `// anypos-error`: anywhere), as dotty's test runner requires; `missing errors`
-with errors only at markers, but fewer; `errors elsewhere`; `refused` for a construct scivolo-jvm
+without a position; `// anypos-error`: anywhere), as dotty's test runner requires, and under
+`-Werror` a warning on each line with a `// warn` marker; `missing errors` with errors only at
+markers, but fewer; `errors elsewhere`; `refused` for a construct scivolo-jvm
 does not support; `accepted`; `skipped` for an option or a `//> using` directive scivolo-jvm does
 not take or another compiler's source; `crashed`; `timeout` (over the time
 limit, or out of memory). An accepted test listed in tests/neg-oracle/accepted.tsv gets the outcome
@@ -16,6 +17,8 @@ from typing import NamedTuple, Optional
 
 DETAIL = 160
 MARKER = re.compile(r"// +(nopos-|anypos-)?error")
+WARN_MARKER = re.compile(r"// +warn\b")
+WARNED = "warned"
 NOPOS, ANYPOS = "no position", "any position"
 WERROR = "No warnings can be incurred under -Werror"
 WCONF_ERROR = "a warning is an error under -Wconf"
@@ -27,7 +30,8 @@ LISTED = ("missing warning error", "deferred", "dotty limit")
 
 class Compiled(NamedTuple):
     """One run of scivolo-jvm: its exit code (None on timeout), its error output, and its errors as
-    the key of their marker, (file name, line) or NOPOS, with their message, and its refusals as
+    the key of their marker, (file name, line), (file name, line, WARNED) for a warning under
+    -Werror, or NOPOS, with their message, and its refusals as
     (message, kind)."""
     code: Optional[int]
     stderr: str
@@ -36,37 +40,53 @@ class Compiled(NamedTuple):
 
 
 def markers(text, name):
-    """Counts the markers of source `name` by the key of their errors."""
+    """Counts the markers of source `name` by the key of their errors; a line with `// warn` markers
+    counts once, keyed (name, line, WARNED)."""
     found = collections.Counter()
     for i, line in enumerate(text.split("\n"), 1):
         for m in MARKER.finditer(line):
             found[{"nopos-": NOPOS, "anypos-": ANYPOS}.get(m[1], (name, i))] += 1
+        if WARN_MARKER.search(line):
+            found[(name, i, WARNED)] = 1
     return found
 
 
 def problems(report, texts):
     """The errors and refusals of a `scivolo-jvm --report` file, `texts` the sources by file name; an
     error after the last line feed counts for the line before it. The refusal under -Werror is dotty's
-    error without a position; the one under a `-Wconf` error rule adds nothing to its errors."""
-    errors, refusals = [], []
+    error without a position, and then each line warned on counts once, keyed (name, line, WARNED); the
+    refusal under a `-Wconf` error rule adds nothing to its errors."""
+    errors, refusals, warning_lines = [], [], {}
     for row in report.split("\n"):
-        if not row.startswith("problem\terror\t"):
+        if not row.startswith(("problem\terror\t", "problem\twarning\t")):
             continue
-        _, _, source, line, _, offset, _, code, message, *kind = row.split("\t")
+        _, level, source, line, _, offset, _, code, message, *kind = row.split("\t")
         name = Path(source).name
         if line:
             text = texts.get(name, "")
             at_end = text.endswith("\n") and int(offset) >= len(text.encode("utf-16-le")) // 2
-            errors.append(((name, int(line) - at_end), message))
+            if level == "warning":
+                warning_lines.setdefault((name, int(line) - at_end, WARNED), message)
+            else:
+                errors.append(((name, int(line) - at_end), message))
+        elif level == "warning":
+            continue
         elif code or message == WERROR:
             errors.append((NOPOS, message))
         elif message != WCONF_ERROR:
             refusals.append((message, "".join(kind)))
+    if (NOPOS, WERROR) in errors:
+        errors.extend(warning_lines.items())
     return errors, refusals
 
 
+def warned(key):
+    """Whether `key` is that of a line warned on."""
+    return isinstance(key, tuple) and key[-1] == WARNED
+
+
 def shown(key):
-    return key if isinstance(key, str) else f"{key[0]}:{key[1]}"
+    return key if isinstance(key, str) else f"{key[0]}:{key[1]}" + (" warning" if warned(key) else "")
 
 
 def plain(message):
@@ -104,7 +124,11 @@ def classify(expected, runs):
         return "accepted", "", ""
 
     messages = dict(reversed(errors))
-    missing, extra = unmatched(expected, collections.Counter(key for key, _ in errors))
+    found = collections.Counter(key for key, _ in errors)
+    werror = (NOPOS, WERROR) in errors
+    expected = collections.Counter({k: n for k, n in expected.items() if werror or not warned(k)})
+    found = collections.Counter({k: n for k, n in found.items() if not warned(k) or k in expected})
+    missing, extra = unmatched(expected, found)
     if extra:
         key = min(extra, key=shown)
         return "errors elsewhere", f"{shown(key)} {plain(messages[key])}", ""

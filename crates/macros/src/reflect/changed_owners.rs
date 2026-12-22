@@ -15,6 +15,7 @@ impl Host {
     pub fn change_owner(&mut self, e: Expr, owner: SymbolId) -> Fallible<i32> {
         let (copy, copies) = self.reflect().change_owner(e.tree, owner)?;
         self.note_copies(copies);
+        self.note_copied(e.tree, copy);
         Ok(self.add_copy(e.number as u32, copy) as i32)
     }
 

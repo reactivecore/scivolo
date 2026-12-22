@@ -32,6 +32,8 @@ pub struct Made {
     /// The TASTy file of each quote unpickled, by the quote's root and the root of its copy with
     /// its holes filled, and by the copy of a quote filling a hole.
     pub quote_files: std::collections::HashMap<typer::tpd::TNodeId, tasty::FileId>,
+    /// The expressions of the quotes unpickled without holes and definitions, by their pickle.
+    pub quote_cache: std::collections::HashMap<String, u32>,
     /// The copies of the trees filling quotes' holes.
     pub fillings: std::collections::HashSet<typer::tpd::TNodeId>,
     /// The file and span of the hole each copy of a filling placed at its hole has, none if its

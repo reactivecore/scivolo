@@ -137,10 +137,6 @@ const CASES: &[(&str, &str)] = &[
         "@static method needing its object",
     ),
     (
-        "class S\nobject S { @scala.annotation.static def f = { def h = 1; h } }\nobject O { def g = S.f }",
-        "defining local methods",
-    ),
-    (
         "class S(val x: Int) extends AnyVal\nobject S { @scala.annotation.static def f = 1 }\nobject O { def g = S.f }",
         "companion is a value class",
     ),

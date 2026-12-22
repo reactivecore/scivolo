@@ -176,7 +176,8 @@ fn izumi_reflect_tag_expands_with_its_quirk() {
 /// because scivolo-fetch does not run.
 fn in_cache(coordinates: &[&str]) -> bool {
     let deps = coordinates.iter().map(|&c| c.to_owned()).collect();
-    libs::deps::in_cache(&libs::deps::Libraries { deps, repositories: Vec::new() })
+    let wanted = libs::deps::Libraries { deps, repositories: Vec::new() };
+    libs::deps::in_cache(&wanted, libs::deps::Platform::Native)
         .inspect_err(|e| eprintln!("{e}"))
         .unwrap_or(false)
 }

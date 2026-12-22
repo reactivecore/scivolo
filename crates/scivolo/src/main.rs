@@ -6,8 +6,8 @@ mod snapshot;
 mod tab;
 
 use clap::{CommandFactory, Parser, error::ErrorKind};
-use libs::deps::Libraries;
-use std::path::{Path, PathBuf};
+use libs::deps::{DepOptions, Platform};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use vm::{Classpath, Vm, VmError};
@@ -28,15 +28,8 @@ struct Cli {
     /// A directory or jar of NIR files and resources.
     #[arg(long, value_name = "DIR_OR_JAR")]
     cp: Vec<PathBuf>,
-    /// A Scala Native library from Maven, with what it depends on, fetched by scivolo-fetch onto
-    /// the classpath: `group::artifact::version`, `group::artifact:version` or
-    /// `group:artifact:version`; repeatable.
-    #[arg(long = "dep", value_name = "COORDINATE")]
-    deps: Vec<String>,
-    /// A Maven repository libraries come from, after Maven Central, as scivolo-fetch's
-    /// `--repository` takes it; repeatable.
-    #[arg(long = "repository", value_name = "URL")]
-    repositories: Vec<String>,
+    #[command(flatten)]
+    libraries: DepOptions,
     /// The main class of FILE.scala, when it has several.
     #[arg(long, value_name = "CLASS")]
     main: Option<String>,
@@ -58,8 +51,7 @@ const STACK: usize = 1 << 30;
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    let mut libraries = Libraries::default();
-    libraries.add(&cli.deps, &cli.repositories, Path::new(""));
+    let mut libraries = cli.libraries.libraries();
     let Cli { mut cp, main: chosen, scala_opt, quirks: switches, command: mut rest, rerun_of, .. } = cli;
     let quirks =
         switches.quirks().unwrap_or_else(|e| Cli::command().error(ErrorKind::InvalidValue, e).exit());
@@ -79,7 +71,7 @@ fn main() -> ExitCode {
         Cli::command().error(ErrorKind::ArgumentConflict, "--quirk and --no-quirk need FILE.scala").exit()
     }
     libraries.extend(target.as_deref().map(script::using_libraries).unwrap_or_default());
-    match libs::deps::fetch(&libraries) {
+    match libs::deps::fetch(&libraries, Platform::Native) {
         Ok(jars) => cp.extend(jars),
         Err(e) => {
             eprintln!("scivolo: {e}");

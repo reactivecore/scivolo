@@ -96,6 +96,9 @@ impl Host {
 
     /// The expression pickled as `pickled`, its type holes filled with types `types`.
     fn unpickled_expr(&mut self, pickled: &str, types: &[u32]) -> Fallible<u32> {
+        if let Some(&cached) = self.made.quote_cache.get(pickled).filter(|_| types.is_empty()) {
+            return Ok(cached);
+        }
         let (bytes, types) = self.decoded(pickled, types)?;
         let lent = (&mut self.u, &mut self.tpd, &mut self.names);
         let unpickled = match quote(lent, bytes, self.owner, &types)? {
@@ -108,15 +111,20 @@ impl Host {
         self.made.quote_annotations.extend(annotations);
         self.note_copies(copies);
         self.made.quote_files.insert(root, file);
-        let holes = holes
+        let holes: Vec<_> = holes
             .into_iter()
             .map(|h| {
                 let args = h.args.into_iter().map(|a| self.add_hole_arg(a)).collect();
                 super::Hole { placeholder: h.node, index: h.index, args, filled: None }
             })
             .collect();
+        let shared = types.is_empty() && holes.is_empty() && !self.reflect().defines(root);
         self.exprs.push(Expr::Quote(Unpickled { root, holes, seen: false, annotated }));
-        Ok(self.exprs.len() as u32 - 1)
+        let number = self.exprs.len() as u32 - 1;
+        if shared {
+            self.made.quote_cache.insert(pickled.to_owned(), number);
+        }
+        Ok(number)
     }
 }
 
