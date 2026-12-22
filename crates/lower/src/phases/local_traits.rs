@@ -5,7 +5,7 @@
 
 use super::dependencies::Dependencies;
 use super::leading_params::add_params;
-use super::lift_names::{Pending, Proxy};
+use super::lift_names::{Pending, Proxy, fresh};
 use super::lifted::substitute;
 use super::lifted_calls::make_call;
 use super::local_free::is_method;
@@ -57,9 +57,14 @@ pub fn transform(
     }
     pass_values(l, root, &methods)?;
 
-    for (_, def, member) in defs {
+    for (td, def, member) in defs {
         let values = deps.of(member);
         let (def, m) = bodies.get(&member).copied().unwrap_or((def, member));
+        if m == member {
+            let trait_ = l.tpd.sym(td).expect("a trait's symbol");
+            let name = fresh(l, trait_, &l.u.symbol(m).name.clone());
+            l.u.rename(m, &name);
+        }
         let params: Vec<SymbolId> =
             values.iter().map(|&v| proxy(l, v, m, Kind::Param, Flags::default())).collect();
         let pairs = values.iter().zip(&params);
