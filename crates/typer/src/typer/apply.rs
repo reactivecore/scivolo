@@ -127,7 +127,7 @@ impl Typer<'_> {
         let unnamed = &arg_ids[..arg_ids.len() - usize::from(named_seq)];
         let aligned = match self.aligned_args(unnamed, &params, repeated.and(names.last().copied())) {
             Ok(aligned) => aligned,
-            Err(Misaligned::Unmatched(arg)) => return self.unmatched_named_arg(arg, f, &names),
+            Err(Misaligned::Unmatched(arg)) => return self.unmatched_named_arg((id, arg), f, &names),
             Err(Misaligned::Refused(what)) => return self.unsupported(id, what),
         };
         let formals: Vec<TypeId> =

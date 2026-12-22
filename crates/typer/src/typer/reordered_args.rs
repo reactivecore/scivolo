@@ -148,11 +148,16 @@ impl Typer<'_> {
         }
     }
 
-    /// Reports named argument `arg` of a call of `f`, whose parameters are `params`, that no
+    /// Reports named argument `arg` of call `call` of `f`, whose parameters are `params`, that no
     /// parameter left takes (dotty's `handleNamed`): `method m in class Lone: (x: Int): String does
     /// not have a parameter q`, or `parameter x of ... is already instantiated` where a parameter
-    /// has its name, as `m(1, x = 2)`; its error tree.
-    pub fn unmatched_named_arg(&mut self, arg: NodeId, f: TNodeId, params: &[NameId]) -> TNodeId {
+    /// has its name, as `m(1, x = 2)`; the call's error tree.
+    pub fn unmatched_named_arg(
+        &mut self,
+        (call, arg): (NodeId, NodeId),
+        f: TNodeId,
+        params: &[NameId],
+    ) -> TNodeId {
         let name = self.arg_name(arg).unwrap_or_default();
         let meth = self.tpd.sym(self.tpd.meth_part(f));
         let located = meth.map_or_else(|| "method".to_owned(), |m| self.shown_located(m));
@@ -167,6 +172,7 @@ impl Typer<'_> {
             true => format!("parameter {name} of {shown} is already instantiated"),
             false => format!("{shown} does not have a parameter {name}"),
         };
-        self.error(arg, text)
+        self.error(arg, text);
+        self.error_tree(self.ast.span(call))
     }
 }
