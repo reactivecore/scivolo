@@ -171,13 +171,12 @@ fn quote_pattern_givens_are_numbered_per_file() {
 }
 
 #[test]
-fn a_retained_macro_method_throws_why_its_body_is_not_read() {
+fn a_retained_macro_method_runs_its_expansion() {
     let jar = "tests/macros/lib/macros.jar";
     let Some(defns) = lowered(jar, "macrolib.Retained", "macrolib.Retained") else { return };
     let signature = "def @macrolib.Retained::greet(java.lang.String): java.lang.String ";
     let greet = defns.iter().find(|d| d.starts_with(signature)).expect("greet");
-    let why = "an inlined call of another kind than a call trace (macrolib.Retained.greet$retainedBody)";
-    assert!(greet.contains("classalloc @java.lang.InternalError") && greet.contains(why), "{greet}");
+    assert!(greet.contains("\"Hello, \"") && !greet.contains("InternalError"), "{greet}");
 }
 
 #[test]
