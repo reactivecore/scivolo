@@ -10,6 +10,7 @@ publish = false
 name = "libs"
 
 [dependencies]
+clap.workspace = true
 dist.workspace = true
 libimage.workspace = true
 tasty.workspace = true

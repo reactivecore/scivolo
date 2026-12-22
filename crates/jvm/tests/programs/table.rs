@@ -1265,6 +1265,11 @@ pub const PROGRAMS: &[Program] = &[
     program("systemstreams", "systemstreams", "`System.out`, `err` and `in` read, imported and replaced"),
     program("packageimports", "zz.Test", "an imported class of the enclosing package"),
     program("localaliasblocks", "Test", "blocks whose type applies a local type alias"),
+    program(
+        "avoidparambound",
+        "Test",
+        "a local value's class type parameter avoided by its declared bound (#1282)",
+    ),
     program("avoidedapplications", "Test", "applied match aliases and abstract types with local arguments"),
     program("tailrecviews", "Test", "tail calls of value class methods on another value"),
     program("refinedviews", "Refinedviews", "members of the refined results of views (#1221)"),
