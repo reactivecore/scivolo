@@ -55,6 +55,7 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 | [0153](0153-tasty-files-equal-by-meaning.md) | TASTy equal by meaning | Files compared by meaning, quotes byte for byte | |
 | [0177](0177-warnings-configured-at-the-end-of-a-run.md) | Warnings configured at the end | `@nowarn`, `-Wconf` and summaries applied once by the driver | |
 | [0178](0178-unused-checks-resolve-references-again.md) | Unused checks resolve references again | `-Wunused` walks the typed trees before and after inlining, as dotty's `CheckUnused` | |
+| [0181](0181-exhaustivity-checks-only-what-it-models.md) | Exhaustivity checks what it models | A match with a part the space engine lacks is not checked | |
 
 ## Lowering and Scala Native
 

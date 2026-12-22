@@ -1,6 +1,7 @@
 //! Function and partial function types built from their parts, and their parameter types.
 
-use super::{Refusal, Typer};
+use super::{Pt, Refusal, Typer};
+use syntax::ast::{Attrs, NodeId, Tree};
 use tasty::defn::PARTIAL_FUNCTION;
 use tasty::{MAX_IMPLEMENTED_ARITY, SymbolId, TypeId};
 
@@ -49,6 +50,23 @@ impl Typer<'_> {
         let t = self.zonk(t);
         let t = self.u.dealias(t);
         self.u.class_symbol(t).is_some_and(|c| self.is_partial_function_class(c))
+    }
+
+    /// Marks the selector of `body` if it is a match, alone in a block or not, and `pt` is a
+    /// `PartialFunction`, whose cases dotty's `ExpandSAMs` completes with a default case.
+    pub fn mark_partial_cases(&mut self, body: NodeId, pt: Pt) {
+        let Pt::Type(p) = pt else { return };
+        let mut m = body;
+        while let Tree::Block { stats, expr: Some(e) } = *self.ast.tree(m)
+            && self.ast.items(stats).is_empty()
+        {
+            m = e;
+        }
+        if let Tree::Match { selector: Some(sel), .. } = *self.ast.tree(m)
+            && self.is_partial_function(p)
+        {
+            self.ast.add_attrs(sel, Attrs::PARTIAL_CASES);
+        }
     }
 
     /// Checks whether class `c` is `PartialFunction`.

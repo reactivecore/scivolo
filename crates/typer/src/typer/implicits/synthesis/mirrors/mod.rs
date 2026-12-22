@@ -7,7 +7,7 @@
 
 mod anonymous;
 mod child_prefixes;
-mod children;
+pub(crate) mod children;
 mod companion;
 mod failure;
 mod formal;

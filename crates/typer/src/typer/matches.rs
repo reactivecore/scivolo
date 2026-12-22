@@ -66,6 +66,8 @@ impl Typer<'_> {
                 }
             }
         };
+        let attrs = self.ast.attrs(selector);
+        super::exhaustivity::Exhaustivity::check(self, (sel, attrs), &typed_cases, kind);
         self.check_reachability(sel, sel_tpe, &typed_cases, kind);
         let mut bodies: Vec<TypeId> = Vec::new();
         for &c in &typed_cases {
@@ -73,7 +75,6 @@ impl Typer<'_> {
             bodies.push(self.tpd.tpe(body));
         }
         let tpe = bodies.iter().fold(NOTHING, |acc, &b| self.branch_lub(acc, b));
-        let attrs = self.ast.attrs(selector);
         let pat_def = attrs.contains(Attrs::CHECK_PAT_DEF);
         let sel = if pat_def || attrs.contains(Attrs::CHECK_GEN_FROM) {
             let T::CaseDef { pat, .. } = *self.tpd.tree(typed_cases[0]) else { unreachable!("a case") };

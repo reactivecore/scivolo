@@ -19,6 +19,7 @@ impl Typer<'_> {
     pub fn typed_function(&mut self, id: NodeId, args: List, body: NodeId, pt: Pt, ctx: Ctx) -> TNodeId {
         let params = self.ast.items(args).to_vec();
         let pt = self.instantiated_pt(id, (&params, body), pt);
+        self.mark_partial_cases(body, pt);
         if let Some((args, body)) = self.untupled_case(&params, body, pt) {
             return self.typed_function(id, args, body, pt, ctx);
         }

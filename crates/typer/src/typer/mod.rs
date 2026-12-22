@@ -103,6 +103,7 @@ mod eta;
 mod eta_qualifier;
 mod eta_refusals;
 mod exhausted_budgets;
+mod exhaustivity;
 mod experimental;
 mod export_closures;
 mod export_trees;

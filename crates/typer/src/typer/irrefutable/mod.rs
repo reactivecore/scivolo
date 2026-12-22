@@ -4,7 +4,7 @@
 //! Selectors of pattern definitions and generators, ascribed `@RuntimeChecked`, and their
 //! refutable patterns (dotty's `typedMatch` rewrite, `Checking.checkIrrefutable`).
 
-mod check;
+pub(crate) mod check;
 mod warnings;
 
 use super::Typer;

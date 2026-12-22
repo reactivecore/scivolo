@@ -426,7 +426,7 @@ i12116a.scala	refused	the typer does not support maximal number of successive in
 i12150.scala	passed			
 i12169.scala	passed			
 i12177.scala	refused	the typer does not support inline value of a type that is not constant or impure	typer	gap
-i12188	missing warning error	#110 warnings as errors		
+i12188	passed			
 i12207.scala	passed			
 i12208.scala	passed			
 i12211.scala	passed			
