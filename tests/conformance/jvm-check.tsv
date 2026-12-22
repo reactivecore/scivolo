@@ -28,6 +28,7 @@ jvm/anykindalias	same
 jvm/anykindaliases	same
 jvm/anykindbound	same
 jvm/anykindprefix	same
+jvm/prefixvalueclass	same
 jvm/anykindclassargs	same		
 jvm/anyops	differ	Kind$const.class Show$one.class anyops$package$.class	#954
 jvm/arith	same		

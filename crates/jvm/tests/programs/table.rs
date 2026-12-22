@@ -1263,6 +1263,7 @@ pub const PROGRAMS: &[Program] = &[
         "anykindprefix",
         "a pattern and a cast on a type bounded as its prefix gives (#1293, #1294)",
     ),
+    program("prefixvalueclass", "prefixvalueclass", "a type member bounded by a value class in a refinement"),
     program("selfoverrides", "Test", "a call on `self` whose type overrides a library method"),
     program("staticclasses", "Test", "classes and closures in `@static` fields and methods"),
     program("staticlocalclasses", "Test", "local classes and partial functions using `@static` members"),
