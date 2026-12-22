@@ -2680,10 +2680,36 @@ fn private_members_matching_inherited_ones_are_errors() {
                 "cannot override method p in class B",
             ),
             (named, "private method bla cannot override method foo in class A"),
+            (
+                "class B(val c: Int)\nclass P(private val c: Int) extends B(1):\n  def m = c\n",
+                "private value c cannot override value c in class B",
+            ),
+            (
+                "class B:\n  val e = 1\nclass P extends B:\n  private val e = 2\n  def m(o: P) = o.e\n",
+                "private value e cannot override value e in class B",
+            ),
         ],
         &[
             &format!("{base}class D extends B:\n  private val p: Int = super.p\n"),
             &format!("{base}class D extends B:\n  private def p(x: Int): Int = x\n"),
+            "class B(val c: Int)\nclass P(c: Int) extends B(1):\n  def m = c\n",
+        ],
+    );
+}
+
+#[test]
+fn private_term_of_an_intersection_side_accessible_where_selected_is_not_dropped() {
+    let b = "trait B:\n  def m: Int = 7\n  type W = Boolean\n";
+    check(
+        &[(
+            &format!("class A:\n  private def m: String = \"A\"\n  def t(ab: B & A): Any = ab.m\n{b}"),
+            "unsupported intersection member of an intersected type",
+        )],
+        &[
+            &format!(
+                "class A:\n  private def m: String = \"A\"\n{b}object O:\n  def t(ab: B & A): Int = ab.m\n"
+            ),
+            &format!("class A:\n  private type W = String\n  def t(ab: A & B): ab.W = true\n{b}"),
         ],
     );
 }

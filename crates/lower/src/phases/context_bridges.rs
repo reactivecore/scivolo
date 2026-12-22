@@ -7,6 +7,7 @@ use super::adapt::adapt;
 use super::adapted::erased_adapted_def;
 use super::context_closures::{closure, function_type, plan, unbunched};
 use super::lift_names::fresh_name;
+use super::overriding_pairs::matching;
 use crate::{Lower, Result, unsupported};
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
@@ -97,8 +98,8 @@ pub fn bridge(
     Ok((def, defs))
 }
 
-/// Whether every member of the name of method `m` that `m` may override, or that may override
-/// `m`, is a method of the unit flattened by as many closures, one of the unit flattened by fewer
+/// Whether every member of another class with the name and signature of method `m` that `m` may
+/// override, or that may override `m`, is a method of the unit flattened by as many closures, one of the unit flattened by fewer
 /// that the more flattened one overrides, or an abstract one a base class declares, bridged:
 /// those of the base classes of its class and of the unit's classes deriving from it, and of
 /// `Object` and `Any`; `counts` holds the flattened methods of the unit, `defs` all.
@@ -122,8 +123,13 @@ pub fn overrides_alike(
     }
     let mut related: Vec<SymbolId> = Vec::new();
     for class in classes {
+        let site = l.u.this_type(class);
         for base in l.u.linearization(class) {
-            related.extend(l.u.decls_named(base, &name));
+            for d in l.u.decls_named(base, &name) {
+                if base != owner && !related.contains(&d) && matching(l, site, m, d) {
+                    related.push(d);
+                }
+            }
         }
     }
     let roots = [("java.lang", "Object"), ("scala", "Any")];

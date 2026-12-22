@@ -10,7 +10,7 @@ use std::path::Path;
 pub fn check_with_deps(deps: &[&str], check: &str) -> Result<(), String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let wanted = Libraries { deps: deps.iter().map(|&d| d.to_owned()).collect(), repositories: Vec::new() };
-    let cp = libs::deps::fetch(&wanted).map_err(|e| format!("{MISSING}{e}"))?;
+    let cp = libs::deps::fetch(&wanted, libs::deps::Platform::Native).map_err(|e| format!("{MISSING}{e}"))?;
     let mut session = session(&cp)?;
     let text = std::fs::read_to_string(root.join(check)).map_err(|e| e.to_string())?;
     let expected = non_blank(text.lines().map(str::to_owned));

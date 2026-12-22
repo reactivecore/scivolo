@@ -1392,4 +1392,19 @@ pub const PROGRAMS: &[Program] = &[
         "Test",
         "a dependent result applies an alias's type lambda to a refinement of that alias (#1262)",
     ),
+    program(
+        "privateselfnames",
+        "Test",
+        "names private in parts of an intersection self type yield to public and outer ones (#1218)",
+    ),
+    program(
+        "wildcardproxies",
+        "Test",
+        "a wildcard's or outer class's constructor proxy past a type without one of that name (#1250)",
+    ),
+    program(
+        "protectedselfinline",
+        "Test",
+        "an inline method reads a protected member of its self type's class in its package (#1254)",
+    ),
 ];
