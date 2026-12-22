@@ -175,41 +175,24 @@ python3 -m http.server -d tmp/web-dist 8000  # then open http://localhost:8000
 
 ## sbt
 
-The sbt plugin (sbt 1.x and 2.x) compiles the main and test sources of every Scala 3.9 project of a build with
-`scivolo-jvm`, or with `scivolo-js` where sbt-scalajs (1.22 or later) is enabled. Projects on other Scala
-versions, those with a compiler plugin (other than Scala Native's own) and those with
-`disablePlugins(ScivoloPlugin)` keep their own compiler.
-Scala Native projects (sbt-scala-native 0.5.13, Scala 3.9) compile with `scivolo-aot` into NIR and TASTy
-files, without Scala Native's compiler plugin, whose options `forceStrictFinalFields` and
-`genStaticForwardersForNonTopLevelObjects` fail the compile, and `scivolo-aot` links the executables of
-`run`, `test`, `nativeLinkReleaseFast` and `nativeLinkReleaseFull`; an unchanged link is skipped.
-The `mode` becomes scivolo-aot's `--mode`, the heap sizes and ratios of
-`garbageCollectorConfig` are built in, and a `nativeConfig` setting it does not support (GC, LTO, the
-collector's log level, …) fails the link. Java sources of a Scala Native project are refused.
-Zinc compiles incrementally. With
-`semanticdbEnabled := true` it writes dotty's SemanticDB files for scalafix and Metals
-([differences](docs/conformance.md#semanticdb)).
-
-The plugin is on Maven Central from the release after 0.3.3 on; `just sbt-plugin-publish-local`
-publishes it to the local Ivy repository (outside a release tag as `<version>-SNAPSHOT`). Without
-`scivoloHome` and `SCIVOLO_HOME`, the plugin downloads the release `scivoloVersion` from GitHub
-into Scivolo's cache, once.
+The sbt plugin replaces the Scala compiler of a build with Scivolo:
 
 ```scala
 // project/plugins.sbt
 addSbtPlugin("net.reactivecore" % "sbt-scivolo" % "0.3.4")
 ```
 
-```scala
-// build.sbt
-scalaVersion := "3.9.0"
-scivoloHome := Some(file("/opt/scivolo-0.3.4-macos-arm64"))   // default: the environment's SCIVOLO_HOME
-ThisBuild / scivoloVersion := "0.3.3"                          // release downloaded without a home; default: the plugin's
-ThisBuild / scivoloThreads := 8                                // threads of a compile; default: 4
-ThisBuild / scivoloProcesses := 4                              // experimental: processes of a compile; default: 1
-```
+- Compiles the Scala 3.9.x projects of the build: Scala (JVM), Scala.js and Scala Native.
+- Works with sbt 1 and sbt 2.
+- Downloads Scivolo automatically if it is not present.
+- Needs no further configuration. These settings in `build.sbt` override the defaults, e.g.
+  `ThisBuild / scivoloThreads := 8`:
+  - `scivoloVersion`: the Scivolo release to download (default: the plugin's version)
+  - `scivoloHome`: a local installation to use instead (default: the environment's `SCIVOLO_HOME`)
+  - `scivoloThreads`: threads per compile (default: 4)
+  - `scivoloProcesses`: processes per compile, experimental (default: 1)
 
-`sbt run` then prints `Hello, world!` with `hello.scala` in `src/main/scala`.
+Details, such as the supported Scala.js and Scala Native versions: [docs/sbt-plugin.md](docs/sbt-plugin.md).
 
 ## Limits
 

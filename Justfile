@@ -814,8 +814,8 @@ new-release version:
         s/^version = "[^"]*"/version = "'"$v"'"/ if $s' Cargo.toml
     grep -q "^version = \"$v\"$" Cargo.toml || { echo "no workspace version in Cargo.toml"; false; }
     perl -pi -e 's/^Welcome to Scivolo \S+/Welcome to Scivolo '"$v"'/;
-        s/"sbt-scivolo" % "[^"]*"/"sbt-scivolo" % "'"$v"'"/; s/scivolo-[0-9]\S*?-(macos|linux)/scivolo-'"$v"'-$1/' README.md
-    for s in "Welcome to Scivolo $v " "\"sbt-scivolo\" % \"$v\"" "scivolo-$v-macos"; do
+        s/"sbt-scivolo" % "[^"]*"/"sbt-scivolo" % "'"$v"'"/' README.md
+    for s in "Welcome to Scivolo $v " "\"sbt-scivolo\" % \"$v\""; do
         grep -qF "$s" README.md || { echo "README.md lacks: $s"; false; }
     done
     cargo update -q --workspace
@@ -1411,11 +1411,15 @@ sbt-plugin-publish-local:
     cd sbt-plugin && sbt -batch -Dsbt.global.base={{ sbt_plugin_global }} +publishLocal
 
 # Sign the sbt 1 and sbt 2 plugins and their compiler bridge with gpg's default key into the bundle
-# sbt-plugin/target/sonatype-staging/<version>; with `release=true`, also upload the bundle to Maven
-# Central and release it (credentials: SONATYPE_USERNAME, SONATYPE_PASSWORD).
+# sbt-plugin/target/sonatype-staging/<version>, made anew, failing on a POM without `<scm>`; with
+# `release=true`, also upload the bundle to Maven Central and release it (credentials:
+# SONATYPE_USERNAME, SONATYPE_PASSWORD).
 [group('distribution'), doc("Sign the sbt plugins for Maven Central; release=true publishes them")]
 sbt-plugin-publish release="false":
-    cd sbt-plugin && sbt -batch -Dsbt.global.base={{ sbt_plugin_global }} +publishSigned {{ if release == "true" { "sonatypeBundleRelease" } else { "" } }}
+    rm -rf sbt-plugin/target/sonatype-staging
+    cd sbt-plugin && sbt -batch -Dsbt.global.base={{ sbt_plugin_global }} +publishSigned
+    ! find sbt-plugin/target/sonatype-staging -name '*.pom' -exec grep -L '<scm>' {} + | grep .
+    {{ if release == "true" { "cd sbt-plugin && sbt -batch -Dsbt.global.base=" + sbt_plugin_global + " sonatypeBundleRelease" } else { "" } }}
 
 # Run sbt with the commands `args` in the sbt project `dir`, the distribution as SCIVOLO_HOME;
 # Firefox, which browser tests start, runs headless; sbt 2 runs in the foreground, without its client.
