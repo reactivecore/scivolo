@@ -66,6 +66,7 @@ impl CheckUnused {
         children.extend(typer.tpd.evidence(t));
         children.extend(typer.tpd.adapted(t));
         self.record(typer, t);
+        self.quote_tags(typer, t);
         match typer.tpd.tree(t).clone() {
             T::Ident { name } => {
                 let name = typer.text(name.name).to_owned();
@@ -93,7 +94,12 @@ impl CheckUnused {
                 self.quiet.extend(children.iter().copied());
                 children.push(expansion);
             }
-            T::SingletonTypeTree { reference } if self.is_module_self(typer, reference) => return,
+            T::SingletonTypeTree { reference } if self.is_module_self(typer, reference) => {
+                if let Some(tpe) = typer.tpd.get(reference).tpe {
+                    self.prefixes(typer, tpe, true);
+                }
+                return;
+            }
             T::PackageDef { pid, .. } => self.scopes.extend(typer.tpd.sym(pid).map(Scope::Owner)),
             T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } => {
                 inliner = self.definition(typer, t, &mut children)
@@ -134,6 +140,7 @@ impl CheckUnused {
             self.resolve_compiletime(typer, nme::DEFERRED);
         }
         self.register_definition(typer, t, s);
+        self.sealed_children(typer, s);
         self.scopes.push(Scope::Owner(s));
         let annots = typer.tpd.annotations(s).iter().copied();
         children.extend(annots.filter(|&a| !typer.tpd.has_mark(a, Mark::InternalAnnotation)));

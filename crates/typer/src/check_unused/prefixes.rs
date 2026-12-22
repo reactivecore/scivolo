@@ -16,6 +16,7 @@ pub fn prefix_of(typer: &mut Typer, tpe: TypeId) -> Option<TypeId> {
             Some(typer.u.intern_type(Type::Package(owner)))
         }
         Type::Applied(tycon, _) => prefix_of(typer, tycon),
+        Type::This(inner) => prefix_of(typer, inner),
         _ => None,
     }
 }
@@ -24,6 +25,7 @@ pub fn prefix_of(typer: &mut Typer, tpe: TypeId) -> Option<TypeId> {
 pub fn class_of(typer: &mut Typer, t: TypeId) -> Option<SymbolId> {
     match *typer.u.ty(t) {
         Type::Package(p) => Some(p),
+        Type::This(inner) => class_of(typer, inner),
         Type::Sym(_, s) if typer.u.is_module(s) => typer.u.module_class(s),
         Type::Sym(_, s) if typer.u.symbol(s).is_term() => {
             let info = typer.u.info(s);
