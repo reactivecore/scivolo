@@ -102,6 +102,24 @@ class G extends F { @deprecated override def g = 2 }
 }
 
 #[test]
+fn deprecations_of_package_object_members_match_origins_without_the_object() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "package object pk { @deprecated(\"use T\", \"1\") type CM[X] = pk.T[X] }
+package pk {
+  trait T[X]
+  class U { def f(c: CM[Int]): Int = 1 }
+  @annotation.nowarn(\"\"\"cat=deprecation&origin=pk\\.CM\"\"\")
+  class V { def f(c: CM[Int]): Int = 1 }
+  object W { @(deprecated @annotation.meta.companionMethod)(\"no\", \"1\") implicit class Plus(x: Int) { def plus = x } }
+}
+";
+    let warning = "- type CM in package pk is deprecated since 1: use T";
+    assert_eq!(shown(&["-deprecation"], text).0, [warning]);
+}
+
+#[test]
 fn implicit_conversion_definitions_warn_unless_enabled() {
     if universe().is_none() {
         return;

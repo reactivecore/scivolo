@@ -10,7 +10,7 @@ use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::Span;
 use syntax::diag::Category;
-use tasty::tags::{CASE, ENUM, SYNTHETIC};
+use tasty::tags::{CASE, ENUM, IMPLICIT, SYNTHETIC};
 use tasty::{Kind, SymbolId, Universe};
 
 const DEPRECATED: &str = "scala.deprecated";
@@ -89,7 +89,7 @@ pub fn check_deprecated_ref(t: &mut Typer, s: SymbolId, at: &Checked) {
     let since = if d.since.is_empty() { String::new() } else { format!(" since {}", d.since) };
     let message = if d.message.is_empty() { String::new() } else { format!(": {}", d.message) };
     let text = format!("{} is deprecated{since}{message}", located(t, annotee));
-    let origin = t.u.full_name(annotee);
+    let origin = origin(t.u, annotee);
     warn(t, at.span, text, origin);
 }
 
@@ -107,7 +107,23 @@ pub fn skip(u: &mut Universe, s: SymbolId, owner: SymbolId) -> bool {
         }
         at = u.symbol(o).owner;
     }
-    u.symbol(owner).flags.has(SYNTHETIC) && is_case_class_or_member(u, s, owner)
+    let (site, class) = (u.symbol(owner), u.symbol(s));
+    let implicit_class_conversion = site.flags.has(IMPLICIT)
+        && site.kind == Kind::Def
+        && class.kind == Kind::Class
+        && site.name == class.name;
+    implicit_class_conversion || site.flags.has(SYNTHETIC) && is_case_class_or_member(u, s, owner)
+}
+
+/// Determines the origin dotty's `-Wconf` and `@nowarn` filters match for a deprecation of `s`:
+/// its full name, without the package object of a member of one (dotty's `fullName`).
+fn origin(u: &mut Universe, s: SymbolId) -> String {
+    let Some(object) = u.symbol(s).owner.filter(|&o| u.is_package_object(o)) else { return u.full_name(s) };
+    let name = u.symbol(s).name.to_string();
+    match u.symbol(object).owner.filter(|&p| p != u.root()) {
+        Some(p) => format!("{}.{name}", u.full_name(p)),
+        None => name,
+    }
 }
 
 /// Whether `o` is the enum that declares enum case `s` in its companion, or that companion.
@@ -176,7 +192,7 @@ fn check_deprecated_inheritance(t: &mut Typer, parent: SymbolId, at: &Checked) {
     let since = if d.since.is_empty() { String::new() } else { format!(" (since: {})", d.since) };
     let message = if d.message.is_empty() { String::new() } else { format!(": {}", d.message) };
     let text = format!("inheritance from {} is deprecated{since}{message}", t.syms.described(t.u, parent));
-    let origin = t.u.full_name(parent);
+    let origin = origin(t.u, parent);
     warn(t, at.span, text, origin);
 }
 
