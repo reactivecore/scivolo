@@ -3,6 +3,7 @@
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 //! Selections on an approximated prefix (dotty's `AvoidMap.derivedSelect` and `tryWiden`).
 
+use super::class_param::class_param_bounds;
 use super::{Avoid, is_path};
 use crate::typer::Typer;
 use crate::typer::approx::{self, Approx};
@@ -146,8 +147,8 @@ impl Avoid<'_> {
         a.at(t, info, v)
     }
 
-    /// `tpe`, `pre.s`, replaced by what it is equal to or bounded by (dotty's `tryWiden` and
-    /// `expandParam`); `None` if it has no such type, `Some(None)` if avoiding that fails, also
+    /// `tpe`, `pre.s`, replaced by what it is equal to or bounded by, a class type parameter by its
+    /// `class_param_bounds` (dotty's `tryWiden` and `expandParam`); `None` if it has no such type, `Some(None)` if avoiding that fails, also
     /// when the bounds of `s` are reached again while expanding them.
     fn try_widen(
         self,
@@ -163,9 +164,10 @@ impl Avoid<'_> {
         let a = self.elsewhere();
         match t.u.symbol(s).kind {
             Kind::TypeParam => {
-                let arg =
-                    crate::typer::seen_from::class_param_arg(t.u, tpe).map(|x| t.resolve_class_params(x));
-                arg.map(|arg| match *t.u.ty(arg) {
+                let (lo, hi) = class_param_bounds(t.u, pre, s)?;
+                let arg = if lo == hi { lo } else { t.u.intern_type(Type::Bounds(lo, hi)) };
+                let arg = t.resolve_class_params(arg);
+                Some(match *t.u.ty(arg) {
                     Type::Bounds(..) if cyclic => None,
                     Type::Bounds(..) => inner.elsewhere().info(t, arg, v),
                     _ => a.at(t, arg, v),
