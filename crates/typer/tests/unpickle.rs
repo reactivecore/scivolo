@@ -87,10 +87,6 @@ fn read_file(u: &mut Universe, path: &str) -> Result<(String, Vec<String>), &'st
     Ok((p.out, stubbed))
 }
 
-/// The members of the fixture whose bodies are not read, with the reason.
-const STUBBED: &[&str] =
-    &["macrolib.Retained.greet$retainedBody: an inlined call of another kind than a call trace"];
-
 #[test]
 fn every_tasty_file_of_the_macro_fixture_is_read() {
     let Some((mut u, index)) = with_macros() else { return };
@@ -101,7 +97,7 @@ fn every_tasty_file_of_the_macro_fixture_is_read() {
         let (_, stubs) = read_file(&mut u, &path).unwrap_or_else(|r| panic!("{path}: {r}"));
         stubbed.extend(stubs);
     }
-    assert_eq!(stubbed, STUBBED);
+    assert!(stubbed.is_empty(), "{stubbed:?}");
 }
 
 #[test]
