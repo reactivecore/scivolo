@@ -1256,6 +1256,8 @@ pub const PROGRAMS: &[Program] = &[
     program("selftypeparams", "Test", "a type parameter named as a private member of the self type"),
     program("staticfileorder", "Test", "`@static` fields used in a file before theirs"),
     program("anykindaliases", "Test", "an any-kinded argument of an alias with an any-kinded parameter"),
+    program("anykindalias", "anykindalias", "an alias of a type constructor seen from a prefix (#1235)"),
+    program("anykindbound", "anykindbound", "a type bounded by a type constructor of its prefix (#1286)"),
     program("selfoverrides", "Test", "a call on `self` whose type overrides a library method"),
     program("staticclasses", "Test", "classes and closures in `@static` fields and methods"),
     program("staticlocalclasses", "Test", "local classes and partial functions using `@static` members"),

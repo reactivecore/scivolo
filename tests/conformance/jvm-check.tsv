@@ -24,7 +24,9 @@ jvm/annotationimpls	same
 jvm/annotationtrees	differ	Inlined$.class	#954
 jvm/anonlocalobj	same		
 jvm/anonparentargs	differ	Named.class	#1030
-jvm/anykindaliases	same		
+jvm/anykindalias	same
+jvm/anykindaliases	same
+jvm/anykindbound	same
 jvm/anykindclassargs	same		
 jvm/anyops	differ	Kind$const.class Show$one.class anyops$package$.class	#954
 jvm/arith	same		

@@ -116,11 +116,22 @@ impl Universe {
     }
 
     /// The body of type lambda `info`, an alias of one (an export forwarder read from TASTy), or
-    /// with `upper` of its upper bound, arguments `args` substituted.
+    /// with `upper` of its upper bound, arguments `args` substituted; with `upper`, a bound that
+    /// is an alias of a type lambda or of a class constructor taking `args`, or such a class,
+    /// applied to them, as `List[Int]`
+    /// of `u.Y[Int]` for `u: U[List]` and `trait U[X <: AnyKind] { type Y <: X }`.
     fn lambda_applied(&mut self, info: TypeId, args: &[TypeId], upper: bool) -> Option<TypeId> {
         let info = self.type_alias(info).unwrap_or(info);
         let info = self.bounds(info).filter(|_| upper).map_or(info, |(_, hi)| hi);
-        let (binder, names, result) = self.lambda(info).map(|l| (l.binder, l.names(), l.result))?;
+        let Some((binder, names, result)) = self.lambda(info).map(|l| (l.binder, l.names(), l.result)) else {
+            let dealiased = self.dealias(info);
+            if upper && dealiased != info {
+                return self.lambda_applied(dealiased, args, upper);
+            }
+            let class = self.sym_of(info).filter(|&c| upper && self.is_class(c))?;
+            let arity = self.type_params(class).len();
+            return (arity > 0 && arity == args.len()).then(|| self.intern_applied(info, args));
+        };
         Some(self.subst(result, binder, &names, args))
     }
 

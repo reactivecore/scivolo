@@ -1,11 +1,10 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/TypeApplications.scala
 //   compiler/src/dotty/tools/dotc/typer/Checking.scala
-//! The arities of type constructors (dotty's `typeParams`, `hkTypeParams`), the bounds of type
-//! parameters of any kind, and the checks of type arguments against them.
+//! The arities of type constructors (dotty's `typeParams`, `hkTypeParams`) and the bounds of type
+//! parameters of any kind.
 
 use super::Typer;
-use crate::tpd::TNodeId;
 use syntax::ast::{NodeId, Tree};
 use tasty::{Kind, SymbolId, Type, TypeId, TypeVars};
 
@@ -39,7 +38,10 @@ impl Typer<'_> {
                         return n;
                     }
                     let info = self.types().refined_info(pre, s);
-                    self.info_arity(info, depth)
+                    match self.info_arity(info, depth) {
+                        0 => self.seen_info_arity(pre, s, depth),
+                        n => n,
+                    }
                 }
                 _ => 0,
             },
@@ -86,40 +88,6 @@ impl Typer<'_> {
         })
     }
 
-    /// Reports the arguments `args` of types `types` of type application `id` of `tycon` that
-    /// `check_args_not_cyclic` reports, or else each wildcard if `tycon` is a type definition
-    /// other than a class or opaque type that `id` is in: `S[?]` in `type S[X] = Set[S[?]]` (dotty's
-    /// `checkNoWildcard` of a `Provisional` type constructor). Returns whether there is one.
-    pub fn check_type_args(
-        &mut self,
-        id: NodeId,
-        tycon: TypeId,
-        (args, types): (&[TNodeId], &[TypeId]),
-    ) -> bool {
-        if self.check_args_not_cyclic(id, types) {
-            return true;
-        }
-        let completing = self.u.sym_of(tycon).and_then(|s| match self.syms.completions.get(&s) {
-            Some(&crate::symbols::Completion::Completing(tree))
-                if !self.u.is_class(s) && !self.u.symbol(s).is_opaque() =>
-            {
-                Some(tree)
-            }
-            _ => None,
-        });
-        if !completing.is_some_and(|tree| self.ast.span(tree).contains(self.ast.span(id))) {
-            return false;
-        }
-        let mut found = false;
-        for (&a, &t) in args.iter().zip(types) {
-            if self.u.bounds(t).is_some() {
-                self.error_at(self.tpd.span(a), "no wildcard type allowed here");
-                found = true;
-            }
-        }
-        found
-    }
-
     /// Whether `s` is a class without type parameters not completed yet.
     pub fn is_pending_plain_class(&self, s: SymbolId) -> bool {
         match self.syms.completions.get(&s) {
@@ -164,6 +132,23 @@ impl Typer<'_> {
         let Tree::TypeDef { rhs, .. } = *self.ast.tree(tree) else { return None };
         let Tree::LambdaTypeTree { tparams, .. } = *self.ast.tree(rhs) else { return None };
         Some(self.ast.items(tparams).len())
+    }
+
+    /// How many type parameters type member `s` of a class takes as seen from prefix `pre` other
+    /// than the class's `this`, as `List`'s one of `t.Y` for `t: T[List]`, or of `Y` in a subclass
+    /// of `T[List]`, with `trait T[X <: AnyKind] { type Y = X }`.
+    fn seen_info_arity(&mut self, pre: Option<TypeId>, s: SymbolId, depth: u32) -> usize {
+        let (Some(pre), Some(owner)) = (pre, self.u.symbol(s).owner) else { return 0 };
+        let this_class = match *self.u.ty(pre) {
+            Type::This(c) => self.u.class_symbol(c),
+            _ => None,
+        };
+        let own_this = this_class == Some(owner);
+        if self.u.symbol(s).kind != Kind::Type || !self.u.is_class(owner) || own_this {
+            return 0;
+        }
+        let info = self.u.member_info(pre, s);
+        self.info_arity(info, depth)
     }
 
     /// How many type parameters a type member of info `info` takes.
