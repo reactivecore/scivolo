@@ -176,8 +176,8 @@ impl Typer<'_> {
             true => format!("parameter {name} of {shown} is already instantiated"),
             false => format!("{shown} does not have a parameter {name}"),
         };
-        self.unlisted_messages();
         self.error(arg, text);
+        self.unlisted_messages();
         self.error_tree(self.ast.span(call))
     }
 }

@@ -11,8 +11,13 @@ const PRELUDE: &str = "import scala.compiletime.*\ntrait Show[T] { def show(t: T
 
 const CASES: &[(&str, &str)] = &[
     (
+        "trait Sh[A]; class Plain; def sh[A](a: A)(using Sh[A]): Int = 1; \
+         object O { def g = testing.typeCheckErrors(\"List(1).map((x: Int) => sh(new Plain))\") }",
+        "typeCheckErrors of code with errors it cannot list",
+    ),
+    (
         "object O { def n(x: Int, y: Int) = x; def g = testing.typeCheckErrors(\"n(1, x = 2)\") }",
-        "errors of typeChecks code",
+        "typeCheckErrors of code with errors it cannot list",
     ),
     (
         "trait Sh[A]; class Plain; def sh[A](a: A)(using Sh[A]): Int = 1; \

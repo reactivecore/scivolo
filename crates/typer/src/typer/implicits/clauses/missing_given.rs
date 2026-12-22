@@ -26,11 +26,13 @@ impl ImplicitClause {
     pub fn unsupplied(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> TNodeId {
         let formal = t.zonk(formal);
         let known = self.known_words(t, param, formal);
-        if known.is_none() && self.has_unshown_message(t, param, formal) {
+        let unshown = known.is_none() && self.has_unshown_message(t, param, formal);
+        let text = known.or_else(|| self.plain_words(t, param, formal));
+        let tree = self.report(t, text.unwrap_or_else(|| MISSING_GIVEN.text.to_owned()));
+        if unshown {
             t.unlisted_messages();
         }
-        let text = known.or_else(|| self.plain_words(t, param, formal));
-        self.report(t, text.unwrap_or_else(|| MISSING_GIVEN.text.to_owned()))
+        tree
     }
 
     /// Reports that the outermost search for parameter `param` of type `formal` found two
