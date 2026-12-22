@@ -32,8 +32,8 @@ impl Host {
     }
 
     /// Notes quote `root`'s file for `filled`, its copy with its holes filled, and for the
-    /// copies of the quotes in `fillings`, its filled holes; places the copy of a filling at its
-    /// hole as `hole_position` does.
+    /// copies of the quotes in `fillings`, its filled holes, also inside a filling; places the
+    /// copy of a filling at its hole as `hole_position` does.
     pub fn note_filled(&mut self, root: TNodeId, filled: TNodeId, fillings: Vec<FilledHole>) {
         if let Some(&file) = self.made.quote_files.get(&root) {
             self.made.quote_files.insert(filled, file);
@@ -50,6 +50,7 @@ impl Host {
                 self.made.at_holes.insert(f.copy, at_hole.then_some((outer, f.hole)));
             }
             self.made.fillings.insert(f.copy);
+            self.note_copied(f.filling, f.copy);
         }
     }
 

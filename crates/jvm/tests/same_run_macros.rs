@@ -757,8 +757,9 @@ object M:
     }
 }
 
-/// A class path macro's quote tree has its source file, also copied by `changeOwner`, and a block
-/// built around it is at the expansion, as with dotty (#1257, #1258).
+/// A class path macro's quote tree has its source file, also copied by `changeOwner` or by a hole
+/// filling holding it, and a block built around it is at the expansion, as with dotty (#1257,
+/// #1258).
 #[test]
 fn positions_of_library_quotes_keep_their_source() {
     let mac = "package pq
@@ -771,12 +772,22 @@ object M:
     val owned = q.changeOwner(Symbol.spliceOwner).pos.startLine
     val wrapped = Block(Nil, q).pos.startLine
     Expr(s\"$owned $wrapped ${q.pos.sourceFile.name} ${q.changeOwner(Symbol.spliceOwner).pos.sourceFile.name}\")
+  def mk(using Quotes): Expr[Int] = '{ 1 + 2 }
+  inline def inner: Int = ${ innerImpl }
+  def innerImpl(using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    val e = '{ 10 * ${ Block(Nil, mk.asTerm).asExprOf[Int] } }
+    val acc = new TreeAccumulator[List[Int]]:
+      def foldTree(found: List[Int], t: Tree)(owner: Symbol): List[Int] = t match
+        case Apply(Select(_, \"+\"), _) => t.pos.startLine :: found
+        case _ => foldOverTree(found, t)(owner)
+    Expr(acc.foldTree(Nil, e.asTerm)(Symbol.spliceOwner).head)
 ";
-    let code = "object Use:\n  def main(args: Array[String]): Unit = println(pq.M.lines)\n";
+    let code = "object Use:\n  def main(args: Array[String]): Unit = println((pq.M.lines, pq.M.inner))\n";
     let (dir, run) = compile_against("macro-library-quote-positions", mac, code);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     if let Some(out) = run_use(&dir) {
-        assert_eq!(out, "6 1 Mac.scala Mac.scala\n");
+        assert_eq!(out, "(6 1 Mac.scala Mac.scala,10)\n");
     }
 }
 
