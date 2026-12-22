@@ -460,7 +460,7 @@ jvm/vcuniontags	same
 jvm/viewargconstraints	same		
 jvm/viewargretyped	scalac failed		dotty rejects it, upstream bug (case 3)
 jvm/viewdivergence	same
-jvm/viewmemberargs	differ	viewmemberargs$package$.class	line numbers of a by-name argument an ambiguous view search typed before (cosmetic)
+jvm/viewmemberargs	differ	viewmemberargs$package$.class	line numbers of a by-name argument an ambiguous view search typed before (cosmetic, #1285)
 jvm/viewoverloadaccess	same		
 jvm/viewparamclasses	same		
 jvm/viewscopeonce	scalac failed		compiles against its lib
