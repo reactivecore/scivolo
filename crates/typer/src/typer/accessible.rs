@@ -2,9 +2,8 @@
 //   compiler/src/dotty/tools/dotc/core/SymDenotations.scala
 //! Whether a member is accessible (dotty's `isAccessibleFrom`, `accessBoundary`).
 
-use super::{Refusal, Typer};
+use super::Typer;
 use crate::ctx::Ctx;
-use crate::protected_access::host_for_accessor_of;
 use names::nme;
 use tasty::tags::{PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified};
 use tasty::{SymbolId, Type, TypeId};
@@ -60,7 +59,7 @@ impl Typer<'_> {
 
     /// Whether `ctx` is inside `boundary`, the access boundary of `sym`, or its companion; for a
     /// Java member with a package boundary, inside that package only.
-    fn is_within(&mut self, boundary: SymbolId, sym: SymbolId, ctx: Ctx) -> bool {
+    pub fn is_within(&mut self, boundary: SymbolId, sym: SymbolId, ctx: Ctx) -> bool {
         let kind = self.u.symbol(boundary).kind;
         if kind == tasty::Kind::Package && self.u.is_java_defined(sym) {
             return self.enclosing_package(ctx.owner) == boundary;
@@ -165,59 +164,10 @@ impl Typer<'_> {
         constructor_in_super_call || pre.is_some_and(|p| self.u.derives_from(p, cls))
     }
 
-    /// Whether `ctx` is inside the access boundary of protected `sym` seen from its package, which
-    /// a plain `protected` widens to that package (dotty's `ProtectedAccessors.insideBoundaryOf`).
-    fn inside_boundary_of(&mut self, sym: SymbolId, ctx: Ctx) -> bool {
-        let Some(mut boundary) = self.access_boundary(sym) else { return true };
-        let owner = self.u.symbol(sym).owner;
-        if self.u.symbol(sym).flags.has(PROTECTED) && Some(boundary) == owner {
-            boundary = self.enclosing_package(boundary);
-        }
-        self.is_within(boundary, sym, ctx)
-    }
-
     /// The class whose primary constructor owns `ctx`, the context of its parent calls (dotty's
     /// `isSuperCallContext`).
-    fn super_call_class(&self, ctx: Ctx) -> Option<SymbolId> {
+    pub fn super_call_class(&self, ctx: Ctx) -> Option<SymbolId> {
         let c = self.u.symbol(ctx.owner).owner?;
         (self.syms.primary_ctors.get(&c) == Some(&ctx.owner)).then_some(c)
-    }
-
-    /// Refuses protected `sym` selected from a path of type `qual_tpe` other than `this` or
-    /// `super`, outside its access boundary, from a class not deriving from its owner, a class,
-    /// unless the path derives from the class hosting its accessor, or it is a constructor of a
-    /// parent of the class whose parent calls `ctx` is in and `new` the qualifier (dotty's
-    /// `ProtectedAccessors.needsAccessor`).
-    pub fn check_protected_path(
-        &mut self,
-        sym: SymbolId,
-        qual_tpe: TypeId,
-        new: bool,
-        ctx: Ctx,
-    ) -> Result<(), Refusal> {
-        let flags = self.u.symbol(sym).flags;
-        if !(flags.has(PROTECTED) || flags.has(PROTECTEDqualified))
-            || matches!(self.u.ty(qual_tpe), Type::This(_) | Type::Super(..))
-            || self.inside_boundary_of(sym, ctx)
-        {
-            return Ok(());
-        }
-        let parent = self.u.symbol(sym).owner;
-        let enclosing = self.enclosing_class(ctx.owner);
-        if parent.is_some_and(|p| self.u.is_trait(p) || enclosing.is_some_and(|c| self.u.derives_from(c, p)))
-        {
-            return Ok(());
-        }
-
-        let host = enclosing.and_then(|c| host_for_accessor_of(self.u, sym, c));
-        let qual_class = self.u.widen(qual_tpe);
-        let qual_class = self.u.class_symbol(qual_class);
-        if host.zip(qual_class).is_some_and(|(h, q)| self.u.derives_from(q, h)) {
-            return Ok(());
-        }
-        let super_call = new
-            && self.u.symbol(sym).name == nme::CONSTRUCTOR
-            && self.super_call_class(ctx).zip(parent).is_some_and(|(c, p)| self.u.derives_from(c, p));
-        if super_call { Ok(()) } else { Err(Refusal::gap("protected member through a path")) }
     }
 }
