@@ -209,6 +209,8 @@ fn no_code_effect(o: &str) -> bool {
             | "-Yretain-trees"
             | "-Xcheck-macros"
             | "-explain"
+            | "-explain-cyclic"
+            | "--explain-cyclic"
             | "-Ydebug"
             | "-Xignore-scala2-macros"
     ) || ["-W", "-opt", "-Ycheck", "-J"].iter().any(|p| o.starts_with(p))
@@ -250,6 +252,8 @@ mod tests {
             "-rewrite",
             "-J-Xss8m",
             "-explain",
+            "-explain-cyclic",
+            "--explain-cyclic",
             "-Ydebug",
             "-Xignore-scala2-macros",
             "-language:adhocExtensions,implicitConversions",
