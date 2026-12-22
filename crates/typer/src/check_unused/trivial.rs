@@ -91,7 +91,20 @@ fn is_nothing_or_constant(typer: &mut Typer, t: TypeId) -> bool {
     }
     match *typer.u.ty(t) {
         Type::Constant(..) | Type::Str(_) => true,
-        Type::Sym(_, s) => is_object_reference(typer, s),
+        Type::Sym(_, s) => is_object_reference(typer, s) || is_nothing_reference(typer, s),
         _ => false,
     }
+}
+
+/// Whether `s` is a value or a method without parameters of type `Nothing`, as `def extern: Nothing`.
+fn is_nothing_reference(typer: &mut Typer, s: SymbolId) -> bool {
+    if !typer.u.symbol(s).is_term() {
+        return false;
+    }
+    let info = typer.u.info(s);
+    if typer.u.method(info).is_some_and(|m| !m.params.is_empty()) {
+        return false;
+    }
+    let result = typer.final_result(info);
+    typer.u.class_symbol(result) == Some(typer.u.defn().nothing)
 }

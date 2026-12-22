@@ -66,6 +66,7 @@ impl CheckUnused {
         children.extend(typer.tpd.evidence(t));
         children.extend(typer.tpd.adapted(t));
         self.record(typer, t);
+        self.quote_tags(typer, t);
         match typer.tpd.tree(t).clone() {
             T::Ident { name } => {
                 let name = typer.text(name.name).to_owned();

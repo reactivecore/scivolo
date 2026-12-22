@@ -429,3 +429,60 @@ object test {
 ";
     assert_eq!(unused(&["-Wunused:imports"], text), [at(8, 12)]);
 }
+
+#[test]
+fn a_given_type_a_quote_heals_its_type_with_is_used() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "import scala.quoted.*
+
+object M:
+  def quoted[R](t: Type[?])(using Quotes): Expr[String] =
+    given Type[R] = t.asInstanceOf[Type[R]]
+    '{ List.empty[R].toString }
+  def typeOf[R](t: Type[?])(using Quotes): Type[R] =
+    given Type[R] = t.asInstanceOf[Type[R]]
+    Type.of[R]
+  def summoned[R](t: Type[?])(using Quotes): Expr[Ordering[R]] =
+    given Type[R] = t.asInstanceOf[Type[R]]
+    '{ scala.compiletime.summonInline[Ordering[R]] }
+  def nested[R](t: Type[?])(using Quotes): Expr[Int] =
+    given Type[R] = t.asInstanceOf[Type[R]]
+    val e = '{ List.empty[R] }
+    '{ $e.size }
+  def spliced(x: Expr[Int])(using Quotes): Expr[Int] =
+    val y = x
+    '{ $y + 1 }
+  def unusedGiven[R](t: Type[?])(using Quotes): Expr[Int] =
+    given Type[R] = t.asInstanceOf[Type[R]]
+    '{ 1 }
+  def unusedVal(x: Expr[Int])(using Quotes): Expr[Int] =
+    val y = x
+    '{ 2 }
+  def pattern(x: Expr[Any])(using Quotes): Expr[Int] =
+    x match
+      case '{ $a: Int } => a
+      case _ => '{ 0 }
+  inline def show[T](inline x: T): String = ${ showImpl('x) }
+  def showImpl[T: Type](x: Expr[T])(using Quotes): Expr[String] =
+    val s = Type.show[T]
+    '{ ${ Expr(s) } + $x.toString }
+";
+    let expected = [w(21, 10, "unused local definition"), w(24, 8, "unused local definition")];
+    assert_eq!(unused(&["-Wunused:all"], text), expected);
+}
+
+#[test]
+fn parameters_of_a_method_whose_body_is_of_type_nothing_are_not_reported() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "object M:
+  def extern: Nothing = throw new Error(\"stub\")
+  def f(x: Int): Int = extern
+  def g(x: Int): String = extern
+  def h(x: Int): Nothing = throw new Error(\"stub\")
+";
+    assert_eq!(unused(&["-Wunused:all"], text), []);
+}

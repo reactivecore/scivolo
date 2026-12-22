@@ -103,6 +103,24 @@ impl CheckUnused {
         }
     }
 
+    /// Resolves the path of the given `Type[T]` of each type of an outer level quote `t` refers
+    /// to, and the stable prefixes of that path (the references dotty's `HealType` leaves).
+    pub fn quote_tags(&mut self, typer: &mut Typer, t: TNodeId) {
+        let paths: Vec<TypeId> = typer.tpd.quote_tags(t).iter().map(|&(_, path)| path).collect();
+        let imports = self.is_user_code(typer.tpd.span(t));
+        for path in paths {
+            let mut next = Some(path);
+            for _ in 0..MAX_PREFIXES {
+                let Some(p) = next else { break };
+                let Some(sym) = typer.u.sym_of(p).filter(|&s| typer.u.symbol(s).is_term()) else { break };
+                let name = typer.u.symbol(sym).name.clone();
+                let prefix = self.import_prefix(typer, p);
+                self.resolve_usage(typer, sym, Some(&name), prefix, imports);
+                next = prefix_of(typer, p);
+            }
+        }
+    }
+
     /// The prefix a reference of type `tpe` is imported from, a package object's package
     /// (dotty's `importPrefix.skipPackageObject`).
     pub fn import_prefix(&self, typer: &mut Typer, tpe: TypeId) -> Option<TypeId> {
