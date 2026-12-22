@@ -70,6 +70,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 119, 120 | dotty | not reported | no |
 | 121, 122 | dotty | not reported | no |
 | 135 | dotty | not reported | no |
+| 137 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3252,3 +3253,39 @@ the release binaries, run from the repository root:
        (2026-12-22).
      - **Checked**: 2026-12-22, reproduces on the JVM and with `--native --native-version 0.5.13`.
      - **scivolo**: no — prints `8` on the VM, on the JVM and as an executable (case 3, #1271).
+
+137. **A private member accessible at a selection from an intersection is joined with the other
+     side's public member of another type**: inside `A`, `ab.m` of `ab: B & A` with
+     `private def m: String` in `A` and `def m: Int` in `B` gets the joint member `m: String & Int`
+     (`Denotation.meet`, `mergeSingleDenot` does not hide the accessible private member), which
+     calls `A.m` and gives a `String` as an `Int`.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 privjoint.scala`.
+
+       ```scala
+       // privjoint.scala
+       class A {
+         private def m: String = "A.m"
+         def test2(ab: B & A): Int = ab.m
+       }
+       trait B {
+         def m: Int = 7
+       }
+       class C extends A with B
+
+       object Test {
+         def main(args: Array[String]): Unit = {
+           val c = new C
+           println(c.test2(c) + 1)
+         }
+       }
+       ```
+
+     - **Expected**: a type error, or `8` (the public member `B.m`, the only `m` of `C`).
+     - **Observed**: `java.lang.ClassCastException: class java.lang.String cannot be cast to class
+       java.lang.Integer` at `BoxesRunTime.unboxToInt`, from `A.test2`.
+     - **Evidence**: an unsound program dotty accepts (a `String` typed `Int`); no upstream report
+       found (2026-12-22).
+     - **Checked**: 2026-12-22, reproduces on the JVM and with `--native --native-version 0.5.13`
+       (`ClassCastException` from `A.test2`).
+     - **scivolo**: no — refused on the VM and the JVM (`intersection member of an intersected
+       type`), !1983.
