@@ -311,7 +311,7 @@ manifest-summoning-b.scala	none	2	2	0	-deprecation	3,4
 matchable.scala	none	6	6	0	-source future	7,10,14,17,20,23		
 newline-braces.scala	refused	1	1	0	-source 3.0-migration	5		the typer does not support option `-source`
 nonunit-statement.scala	some	20	10	1	-Wnonunit-statement -Wvalue-discard -source:3.3	58,62,73,81,86,126,132,135,141,146	E129:1 E176:10	
-nowarn.scala	some	19	10	1	-deprecation -Wunused:nowarn	33,36,43,44,56,57,62,63,66,71	-:4 E002:5 E092:1 E129:2	
+nowarn.scala	some	19	11	1	-deprecation -Wunused:nowarn	11,33,36,43,44,56,57,62,63,66,71	-:1 E002:5 E092:1 E129:2	
 old-syntax.scala	all	2	0	0	-deprecation		-:2	
 opaque-match.scala	all	4	0	0			E092:4	
 or-type-trees.scala	some	3	1	0		28	E092:2	
