@@ -96,6 +96,7 @@ cpu	passed
 ctorlambdas	passed		
 ctorlocalproxy	passed		
 ctornames	passed		
+ctxresultoverloads	passed		
 curried	passed		
 defshapes	passed		
 dependentconversion	passed		
@@ -337,6 +338,7 @@ specialized	passed
 staleslots	link failed as dotty		
 staticinit	js refused	a @static field on Scala.js	dotty crashes on it too (AssertionError)
 staticlocal	passed		
+staticlocaldefs	js refused	a @static field on Scala.js	dotty crashes on it too (delambdafy target of a lambda in a @static method)
 statics	passed		
 staticvallambdas	passed		
 stopped	link failed as dotty		
@@ -355,6 +357,7 @@ tailcaptures	passed
 tailrec	passed		
 threads	link failed as dotty		
 throws	passed		
+throwtraitargs	passed		
 topexports	passed		
 traces	wrong output as dotty		
 trackedparams	passed		
@@ -379,6 +382,7 @@ typetests	passed
 typetests3	wrong output as dotty		
 typetests4	passed		
 uninitfields	wrong output as dotty		
+unionparamtests	passed		
 unions	wrong output as dotty		
 uniquenames	passed		
 unitarrays	wrong output as dotty		
