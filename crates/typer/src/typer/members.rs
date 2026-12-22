@@ -200,29 +200,6 @@ impl Typer<'_> {
         out
     }
 
-    /// `and_members` of `ma` and `mb`; where they give none, those of their non-private members,
-    /// as of `A & B` with `private type W = String` in `A` and `type W = Boolean` in `B`, whose
-    /// private member dotty's `mergeSingleDenot` hides outside `A` (`isHidden`).
-    fn met_members(
-        &mut self,
-        site: TypeId,
-        (ma, mb): (Vec<SymbolId>, Vec<SymbolId>),
-        ctx: Option<Ctx>,
-    ) -> Vec<SymbolId> {
-        let met = self.and_members(site, (ma.clone(), mb.clone()), ctx);
-        if !met.is_empty() || ma.is_empty() || mb.is_empty() {
-            return met;
-        }
-        let public = |u: &tasty::Universe, side: &[SymbolId]| -> Vec<SymbolId> {
-            side.iter().copied().filter(|&s| !u.symbol(s).flags.has(tasty::tags::PRIVATE)).collect()
-        };
-        let (pa, pb) = (public(self.u, &ma), public(self.u, &mb));
-        if pa.len() == ma.len() && pb.len() == mb.len() {
-            return met;
-        }
-        self.and_members(site, (pa, pb), ctx)
-    }
-
     /// Of members `found` of `part`, the self type of class `k` or a part of it, those not private
     /// to another class; if all its terms or all its types are, the non-private ones of `part` in
     /// their place (dotty's `goThis`).

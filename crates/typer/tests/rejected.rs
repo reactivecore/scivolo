@@ -2675,6 +2675,23 @@ fn private_members_matching_inherited_ones_are_errors() {
 }
 
 #[test]
+fn private_term_of_an_intersection_side_accessible_where_selected_is_not_dropped() {
+    let b = "trait B:\n  def m: Int = 7\n  type W = Boolean\n";
+    check(
+        &[(
+            &format!("class A:\n  private def m: String = \"A\"\n  def t(ab: B & A): Any = ab.m\n{b}"),
+            "unsupported intersection member of an intersected type",
+        )],
+        &[
+            &format!(
+                "class A:\n  private def m: String = \"A\"\n{b}object O:\n  def t(ab: B & A): Int = ab.m\n"
+            ),
+            &format!("class A:\n  private type W = String\n  def t(ab: A & B): ab.W = true\n{b}"),
+        ],
+    );
+}
+
+#[test]
 fn overrides_differing_in_extension_or_marks_are_e164_errors() {
     let ext = "class A:\n  def f(x: Int)(y: Int): Int = 0\n  extension (x: Int) def g(y: Int): Int = 1\n";
     check(

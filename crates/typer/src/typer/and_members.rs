@@ -52,6 +52,32 @@ impl Typer<'_> {
         out
     }
 
+    /// `and_members` of `ma` and `mb`; where they give none, those of their non-private members,
+    /// as of `A & B` with `private type W = String` in `A` and `type W = Boolean` in `B`, whose
+    /// private member dotty's `mergeSingleDenot` hides outside `A` (`isHidden`); a private term
+    /// accessible in `ctx` is kept, as dotty joins it with the other side's.
+    pub fn met_members(
+        &mut self,
+        site: TypeId,
+        (ma, mb): (Vec<SymbolId>, Vec<SymbolId>),
+        ctx: Option<Ctx>,
+    ) -> Vec<SymbolId> {
+        let met = self.and_members(site, (ma.clone(), mb.clone()), ctx);
+        if !met.is_empty() || ma.is_empty() || mb.is_empty() {
+            return met;
+        }
+        let public = |t: &mut Self, side: &[SymbolId]| -> Vec<SymbolId> {
+            let shown =
+                |t: &mut Self, s| !t.u.is_type_symbol(s) && ctx.is_some_and(|ctx| t.is_accessible(s, ctx));
+            side.iter().copied().filter(|&s| !t.u.symbol(s).flags.has(PRIVATE) || shown(t, s)).collect()
+        };
+        let (pa, pb) = (public(self, &ma), public(self, &mb));
+        if pa.len() == ma.len() && pb.len() == mb.len() {
+            return met;
+        }
+        self.and_members(site, (pa, pb), ctx)
+    }
+
     /// Of matching members `a` and `b` of `site`, the one whose denotation dotty keeps: the one
     /// accessible in `ctx` if the other is not, else by `symScore` the one whose type conforms to
     /// the other's, else the one recorded as the joint member of both; `None` where dotty
