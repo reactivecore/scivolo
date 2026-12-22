@@ -11,7 +11,7 @@ use super::shown_types::MAX_ONE_LINE;
 use super::stability::is_stable_path;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use names::nme;
-use syntax::config::Lints;
+use syntax::config::Lint;
 use syntax::diag::{ErrorMessageId, Message, MessageId};
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
@@ -29,7 +29,7 @@ impl Typer<'_> {
     /// whether it did. A type whose text dotty's message would wrap or show otherwise is shown
     /// widened on one line.
     pub fn warn_on_interesting_result(&mut self, t: TNodeId) -> bool {
-        if !self.lints.contains(Lints::NONUNIT_STATEMENT) {
+        if !self.lints.has(Lint::NonunitStatement) {
             return false;
         }
         let linter = Linter { tpd: &self.tpd, unit: self.defn.unit };
