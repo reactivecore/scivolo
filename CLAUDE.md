@@ -25,7 +25,7 @@ also where a program sees it (`typeCheckErrors`); we use dotty's text where we c
 It should have dotty's error code (`E008` …); another code that makes sense is a `severity::low`
 bug. User code that breaks on such a message or code gets its own ticket, with the severity of
 the breakage. A warning follows the same rule, and a build with fatal warnings that passes with us
-and fails with dotty, or the reverse, is a `severity::high` bug.
+and fails with dotty, or the reverse, is a `severity::medium` bug.
 
 An example in an issue, MR, comment or doc is self-complete: pasted unchanged into a file, it
 shows the claim, so it has every definition, import and compiler flag it needs. It states what
@@ -199,8 +199,8 @@ Issues and comments:
      refused or fails.
   3. `severity::medium`: could break user code, but the case is unlikely in practice.
   4. `severity::low`: unlikely in practice, e.g. a difference seen only in reflection, a
-     missing warning, a latent tree invariant, a CI-only problem, another error code than
-     dotty's that makes sense and breaks no user code.
+     missing warning without fatal warnings, a latent tree invariant, a CI-only problem, another
+     error code than dotty's that makes sense and breaks no user code.
   5. `severity::cosmetic`: same behaviour as dotty, other bytes, tree sharing or message text.
 - A release needs no open bug of severity high or higher, and no open bug of severity medium
   that affects a library or application in `docs/tested.md`.
