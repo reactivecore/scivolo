@@ -41,12 +41,12 @@ impl Typer<'_> {
     }
 
     /// The members named `name` of `t`, a part of the self type of class `self_of` if given, then
-    /// without the members private to other classes.
+    /// as `self_type_members` sees them.
     pub fn side_members(&mut self, t: TypeId, name: &str, self_of: Option<SymbolId>) -> Vec<SymbolId> {
         let Some(k) = self_of else { return self.type_members(t, name) };
         let within = Within { depth: MAX_MEMBER_DEPTH, ctx: None, site: None, self_of };
-        let mut found = self.members_within(t, name, within);
-        found.retain(|&s| !self.private_to_other(s, k));
+        let found = self.members_within(t, name, within);
+        let found = self.self_type_members(k, (found, t), name);
         self.without_clashing(found)
     }
 
@@ -80,7 +80,7 @@ impl Typer<'_> {
                         if !found.iter().any(|&s| self.u.is_type_symbol(s)) {
                             found.extend(self.own_type_param_over_self(k, name));
                         }
-                        self.self_type_members(k, found, name)
+                        self.self_type_members(k, (found, self_type), name)
                     }
                     None => self.members_within(c, name, within),
                 }
@@ -169,7 +169,7 @@ impl Typer<'_> {
     }
 
     /// The members named `name` of intersection `a & b`, seen from `within.site` (dotty's `goAnd`),
-    /// in the self type of a class without those private to other classes; the terms and the
+    /// in the self type of a class each side's as `self_type_members` sees them; the terms and the
     /// types each from `met_members`, none of a kind a side lacks where the other side needs a
     /// joint member.
     fn intersection_members(
@@ -181,9 +181,8 @@ impl Typer<'_> {
         let Some(site) = within.site else { return Vec::new() };
         let mut sides = (self.members_within(a, name, within), self.members_within(b, name, within));
         if let Some(k) = within.self_of {
-            for side in [&mut sides.0, &mut sides.1] {
-                side.retain(|&s| !self.private_to_other(s, k));
-            }
+            sides.0 = self.self_type_members(k, (std::mem::take(&mut sides.0), a), name);
+            sides.1 = self.self_type_members(k, (std::mem::take(&mut sides.1), b), name);
         }
 
         let mut out = Vec::new();
@@ -224,17 +223,21 @@ impl Typer<'_> {
         self.and_members(site, (pa, pb), ctx)
     }
 
-    /// Of members `found` of the self type of class `k`, those not private to another class; if
-    /// all its terms or all its types are, the non-private ones of the self type in their place
-    /// (dotty's `goThis`).
-    fn self_type_members(&mut self, k: SymbolId, found: Vec<SymbolId>, name: &str) -> Vec<SymbolId> {
+    /// Of members `found` of `part`, the self type of class `k` or a part of it, those not private
+    /// to another class; if all its terms or all its types are, the non-private ones of `part` in
+    /// their place (dotty's `goThis`).
+    fn self_type_members(
+        &mut self,
+        k: SymbolId,
+        (found, part): (Vec<SymbolId>, TypeId),
+        name: &str,
+    ) -> Vec<SymbolId> {
         let mut out = found.clone();
         out.retain(|&s| !self.private_to_other(s, k));
         for is_type in [false, true] {
             let of_kind = |u: &tasty::Universe, s: &SymbolId| u.is_type_symbol(*s) == is_type;
             if found.iter().any(|s| of_kind(self.u, s)) && !out.iter().any(|s| of_kind(self.u, s)) {
-                let self_type = self.u.self_type(k);
-                let visible = self.non_private_members(self_type, name);
+                let visible = self.non_private_members(part, name);
                 out.extend(visible.into_iter().filter(|s| of_kind(self.u, s)));
             }
         }
