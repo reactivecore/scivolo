@@ -61,7 +61,7 @@ impl<S: SyntheticMembers> Units<S> {
             typer.check_poly_function_types(root);
             typer.check_legal_paths(root);
             typer.check_missing_types(root);
-            if !self.typer_only {
+            if !self.typer_only && !typer.diags.has_errors() && typer.late.post_typer.is_empty() {
                 typer.check_cross_versions(root);
                 typer.check_looping_implicits(root);
             }

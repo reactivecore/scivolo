@@ -169,6 +169,23 @@ fn reports_uses_of_deprecated_jdk_members() {
 }
 
 #[test]
+fn reports_no_looping_or_deprecation_warnings_beside_errors_of_illegal_paths() {
+    let source = "//> using options -source future -deprecation\nobject N:\n  \
+                  trait Sub { type M; type L <: M; type U >: M; type M2 >: L <: U }\n  class Box[V](val v: V)\n  \
+                  class Caster[LL, UU]:\n    trait S2 { type L = LL; type U = UU }\n    \
+                  final lazy val nothing: Nothing = nothing\n    final lazy val sub: S2 & Sub = nothing\n    \
+                  final lazy val box: Box[S2 & Sub] = new Box(nothing)\n    def upcast(t: box.v.M2): box.v.M2 = t\n    \
+                  @deprecated(\"d\", \"1\") def d = 1\n    def e = d\n";
+    let (run, records, _, _) = report("legal-paths", &[], &[("N.scala", source)]);
+    assert!(!run.status.success());
+    let warnings = records.iter().filter(|r| r[0] == "problem" && r[1] == "warning").count();
+    let errors = (records.iter().filter(|r| r[0] == "problem" && r[1] == "error"))
+        .filter(|r| r[8].contains("is not a legal path"))
+        .count();
+    assert_eq!((warnings, errors > 0), (0, true), "{records:?}");
+}
+
+#[test]
 fn reports_unchecked_type_tests_unless_unchecked() {
     let tests = "object W:\n  def quiet[T](x: Any): Option[T] = x match\n    case v: T @unchecked => Some(v)\n    \
                  case _ => None\n  def warned[T](x: Any): Option[T] = x match\n    case v: T => Some(v)\n    \
