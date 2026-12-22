@@ -141,6 +141,9 @@ java -cp "out:$SCIVOLO_HOME/lib/scala/scala-library-3.9.0.jar" hello   # Hello, 
 ```
 
 - `--cp` names jars and directories to compile against.
+- `--dep` works as in `scivolo` and takes the JVM library (`_3`); for `java -cp`,
+  `scivolo-fetch --classpath --exclude 'org.scala-lang:*' com.lihaoyi:upickle_3:4.4.3` lists its
+  jars.
 - `.java` files among the inputs are compiled by `javac`.
 - `--threads` compiles on several threads.
 - `--processes 4` (experimental) compiles in four processes, each writing the classes of a
@@ -159,6 +162,7 @@ scivolo-js --link fast -d out hello.scala
 node out/main.js                # Hello, world!
 ```
 
+- `--dep` works as in `scivolo` and takes the Scala.js library (`_sjs1_3`), which `--link` links.
 - `--module-kind CommonJSModule` or `ESModule` writes a module.
 - JavaScript interop (`scala.scalajs.js`): JS types and classes, `@JSImport`, exports and
   `js.dynamicImport`.

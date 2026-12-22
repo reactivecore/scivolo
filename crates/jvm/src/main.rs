@@ -4,7 +4,7 @@ mod output;
 
 use clap::Parser;
 use cli::Cli;
-use inputs::library_jars;
+use inputs::{class_path, library_jars};
 use jvmgen::macro_vm::LazyVm;
 use jvmgen::processes::{self, Group};
 use jvmgen::{ClassBytes, files, javac, report, suspended};
@@ -23,6 +23,7 @@ type Generate =
 fn main() {
     let Cli {
         cp,
+        libraries,
         macro_cp,
         d: out,
         main_class,
@@ -41,6 +42,7 @@ fn main() {
         files,
         quirks,
     } = Cli::parse();
+    let cp = class_path(cp, &libraries).unwrap_or_else(|e| fail(&e));
     let to_jar = out.extension().is_some_and(|e| e == "jar");
     let javac_runs = !no_javac && !tasty_only && files.iter().any(|f| javac::is_java(f));
     let single = file_group.is_some() || to_jar || javac_runs || scala2_report || leave_out_refused;
@@ -51,7 +53,6 @@ fn main() {
     }
     let quirks = quirks.quirks().unwrap_or_else(|e| fail(&e));
     let begun = Started::now();
-    let cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).collect();
     let library = library_jars(scalalib).unwrap_or_else(|e| fail(&e));
     let scala_library = usize::from(!scalalib);
     let (java, files): (Vec<&String>, Vec<&String>) = files.iter().partition(|f| javac::is_java(f));
