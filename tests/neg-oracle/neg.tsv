@@ -703,7 +703,7 @@ i17981.scala	passed
 i1802.scala	missing errors	i1802.scala:20		
 i18020.scala	missing errors	i18020.scala:10 i18020.scala:16 i18020.scala:28 i18020.scala:32 i18020.scala:33 i18020.scala:34 i18020.scala:37 i18020.scala:38 i18020.scala:39 i18020.scala:40 		
 i18020b.scala	missing errors	i18020b.scala:8		
-i18035.scala	refused	the typer does not support application of a non-method	typer	error
+i18035.scala	passed			
 i18047.scala	passed			
 i18058.scala	refused	the typer does not support function type parameter of a wildcard type	typer	gap
 i1806.scala	passed			
