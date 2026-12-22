@@ -63,16 +63,21 @@ impl Typer<'_> {
     }
 
     /// Reduces `field`, an applied alias whose right-hand side is a match type, to that match
-    /// type's reduction, as `Child[Int]` for `type Child[X] = T match { … }`; `field` otherwise
-    /// (dotty's `appliedTo` on an alias of a type lambda, then `normalized`).
+    /// type's reduction, as `Child[Int]` for `type Child[X] = T match { … }`; `field` otherwise,
+    /// also if the match type does not reduce (dotty's `appliedTo` on an alias of a type lambda,
+    /// then `normalized`).
     fn match_alias_reduced(&mut self, field: TypeId) -> TypeId {
         if !matches!(*self.u.ty(field), Type::Applied(..)) {
             return field;
         }
         let dealiased = self.u.dealias(field);
-        match *self.u.ty(dealiased) {
-            Type::Match { .. } => super::simplify::fully_simplified(self.u, dealiased),
-            _ => field,
+        if !matches!(*self.u.ty(dealiased), Type::Match { .. }) {
+            return field;
+        }
+        let reduced = super::simplify::fully_simplified(self.u, dealiased);
+        match *self.u.ty(reduced) {
+            Type::Match { .. } => field,
+            _ => reduced,
         }
     }
 }
