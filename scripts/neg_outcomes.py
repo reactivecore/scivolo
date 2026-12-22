@@ -4,7 +4,7 @@ An outcome: `passed` with as many errors on each line as `// error` markers (`//
 without a position; `// anypos-error`: anywhere), as dotty's test runner requires; `missing errors`
 with errors only at markers, but fewer; `errors elsewhere`; `refused` for a construct scivolo-jvm
 does not support; `accepted`; `skipped` for an option or a `//> using` directive scivolo-jvm does
-not take, warnings as errors or another compiler's source; `crashed`; `timeout` (over the time
+not take or another compiler's source; `crashed`; `timeout` (over the time
 limit, or out of memory). An accepted test listed in tests/neg-oracle/accepted.tsv gets the outcome
 of its row there (LISTED), its reason as detail. A row is (outcome, detail, kind), the kind that of
 a `refused` test's typer refusal (`typer::RefusalKind::name`), else empty.
@@ -17,7 +17,8 @@ from typing import NamedTuple, Optional
 DETAIL = 160
 MARKER = re.compile(r"// +(nopos-|anypos-)?error")
 NOPOS, ANYPOS = "no position", "any position"
-FATAL = "the typer does not support warnings under -Werror or -Wconf"
+WERROR = "No warnings can be incurred under -Werror"
+WCONF_ERROR = "a warning is an error under -Wconf"
 OUT_OF_MEMORY = "Out of heap space"
 NO_OPTION = re.compile(r"the typer does not support (option `.*`|`//> using .*`)")
 COMPARED_DETAILS = ("missing errors", "errors elsewhere")
@@ -45,7 +46,8 @@ def markers(text, name):
 
 def problems(report, texts):
     """The errors and refusals of a `scivolo-jvm --report` file, `texts` the sources by file name; an
-    error after the last line feed counts for the line before it."""
+    error after the last line feed counts for the line before it. The refusal under -Werror is dotty's
+    error without a position; the one under a `-Wconf` error rule adds nothing to its errors."""
     errors, refusals = [], []
     for row in report.split("\n"):
         if not row.startswith("problem\terror\t"):
@@ -56,9 +58,9 @@ def problems(report, texts):
             text = texts.get(name, "")
             at_end = text.endswith("\n") and int(offset) >= len(text.encode("utf-16-le")) // 2
             errors.append(((name, int(line) - at_end), message))
-        elif code:
+        elif code or message == WERROR:
             errors.append((NOPOS, message))
-        else:
+        elif message != WCONF_ERROR:
             refusals.append((message, "".join(kind)))
     return errors, refusals
 
@@ -95,8 +97,6 @@ def classify(expected, runs):
     texts = [text for text, _ in refusals]
     if skipped := next(filter(None, map(NO_OPTION.search, texts)), None):
         return "skipped", plain(skipped[1]), ""
-    if FATAL in texts:
-        return "skipped", "warnings as errors", ""
     if refusals:
         return "refused", plain(refusals[0][0]), refusals[0][1]
     errors = [e for r in runs for e in r.errors]

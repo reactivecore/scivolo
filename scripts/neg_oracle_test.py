@@ -1,7 +1,7 @@
 import unittest
 
 from neg_oracle import ACCEPTED, listed_outcomes, without_message_options
-from neg_outcomes import (FATAL, NOPOS, Compiled, baseline_rows, changed, classify, markers, problems,
+from neg_outcomes import (NOPOS, WCONF_ERROR, WERROR, Compiled, baseline_rows, changed, classify, markers, problems,
                           refusal_counts, relabel, results_tsv, timed_out)
 
 TEXT = "val a: Int = b // error // error\nval c = d // error: not found\n//error\n// nopos-error\n"
@@ -30,9 +30,11 @@ class ProblemsTest(unittest.TestCase):
                   "problem\terror\t\t\t\t\t\tE100\tno position\n"
                   "problem\terror\tx/a.scala\t\t\t\t\t\tthe typer does not support x\tdotty_error\n"
                   "problem\terror\tx/a.scala\t\t\t\t\t\tthe JVM backend does not support y\t\n"
-                  "problem\terror\t\t\t\t\t\t\twhole run\n")
+                  "problem\terror\t\t\t\t\t\t\twhole run\n"
+                  f"problem\terror\t\t\t\t\t\t\t{WERROR}\n"
+                  f"problem\terror\t\t\t\t\t\t\t{WCONF_ERROR}\n")
         errors, refusals = problems(report, {"a.scala": TEXT})
-        self.assertEqual([k for k, _ in errors], [("a.scala", 2), ("a.scala", 4), NOPOS])
+        self.assertEqual([k for k, _ in errors], [("a.scala", 2), ("a.scala", 4), NOPOS, NOPOS])
         self.assertEqual(refusals, [("the typer does not support x", "dotty_error"),
                                     ("the JVM backend does not support y", ""), ("whole run", "")])
 
@@ -58,7 +60,6 @@ class ClassifyTest(unittest.TestCase):
                          ("skipped", "option `-Yx`", ""))
         self.assertEqual(outcome(MARKERS, refusals=["the typer does not support `//> using resourceDir`"]),
                          ("skipped", "`//> using resourceDir`", ""))
-        self.assertEqual(outcome(MARKERS, refusals=[FATAL]), ("skipped", "warnings as errors", ""))
         self.assertEqual(outcome(MARKERS, code=None)[0], "timeout")
         self.assertEqual(outcome(MARKERS, code=-6)[0], "crashed")
         self.assertEqual(outcome(MARKERS, code=101, stderr="thread 'main' panicked at src/a.rs:1:2:\nboom\n"),
