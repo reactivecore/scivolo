@@ -2657,10 +2657,19 @@ fn private_members_matching_inherited_ones_are_errors() {
                 "cannot override method p in class B",
             ),
             (named, "private method bla cannot override method foo in class A"),
+            (
+                "class B(val c: Int)\nclass P(private val c: Int) extends B(1):\n  def m = c\n",
+                "private value c cannot override value c in class B",
+            ),
+            (
+                "class B:\n  val e = 1\nclass P extends B:\n  private val e = 2\n  def m(o: P) = o.e\n",
+                "private value e cannot override value e in class B",
+            ),
         ],
         &[
             &format!("{base}class D extends B:\n  private val p: Int = super.p\n"),
             &format!("{base}class D extends B:\n  private def p(x: Int): Int = x\n"),
+            "class B(val c: Int)\nclass P(c: Int) extends B(1):\n  def m = c\n",
         ],
     );
 }
