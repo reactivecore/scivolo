@@ -8,11 +8,13 @@ use crate::types::{MAX_STEPS, Type, TypeId};
 
 impl Universe {
     /// The given self type of class `c` (dotty's `givenSelfType`), if it declares one other than
-    /// its own type or its object's.
+    /// its own type or its object's; none while it is being decoded, as for `self: PR =>` of
+    /// `trait B[PR <: B[PR]]`, whose `PR` is seen from `B.this`.
     pub fn given_self_type(&mut self, c: SymbolId) -> Option<TypeId> {
         if let Some(&t) = self.self_types.get(&c) {
             return t;
         }
+        self.self_types.insert(c, None);
         let t = self.decode_self_type(c);
         self.self_types.insert(c, t);
         t
