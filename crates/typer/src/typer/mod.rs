@@ -201,6 +201,7 @@ pub(crate) mod non_dependent;
 mod non_method_apply;
 mod not_a_member;
 mod not_found;
+pub(crate) mod nowarn;
 mod nullable_selectors;
 pub(crate) mod nullables;
 mod op_assign;

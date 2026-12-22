@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Annotated expressions `e: @a`, as `e: T @a`, and annotated types (dotty's `typedAnnotated`).
 
+use super::nowarn::NOWARN_ANNOT;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
@@ -21,13 +22,16 @@ const MAX_DEALIAS_STEPS: usize = 64;
 
 impl Typer<'_> {
     pub fn typed_annotated(&mut self, id: NodeId, arg: NodeId, annot: NodeId, pt: Pt, ctx: Ctx) -> TNodeId {
+        let annot_tree = annot;
         let annot = self.typed_annotation(annot, ctx);
         let annot_tpe = self.tpd.tpe(annot);
         let Some(annot_class) = self.u.class_symbol(annot_tpe) else {
             return self.unsupported(id, "annotation of an unknown class");
         };
-        if self.u.full_name(annot_class) == UNROLL {
-            self.report_misplaced_unroll(self.ast.span(id).focus());
+        match self.u.full_name(annot_class).as_str() {
+            UNROLL => self.report_misplaced_unroll(self.ast.span(id).focus()),
+            NOWARN_ANNOT => self.register_nowarn(annot_tree, id),
+            _ => {}
         }
         let arg = self.typed(arg, pt, ctx);
         let tpe = self.tpd.tpe(arg);

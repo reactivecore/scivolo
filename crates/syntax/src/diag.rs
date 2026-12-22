@@ -4,9 +4,11 @@
 //   compiler/src/dotty/tools/dotc/reporting/UniqueMessagePositions.scala
 //! Errors and warnings, positioned at a point within a range of the source, or unpositioned.
 
+mod category;
 mod error_message_id;
 mod reported;
 
+pub use category::{Category, Nowarn};
 pub use error_message_id::ErrorMessageId;
 pub use reported::{Pass, ReportedAt};
 
@@ -25,6 +27,8 @@ pub fn rewrite_notice(what: &str, version: &str, options: &str) -> String {
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Level {
+    /// A warning `-Wconf` makes an info: shown, but not counted as a warning.
+    Info,
     Warning,
     Error,
 }
@@ -49,6 +53,11 @@ impl Message {
     /// A `SyntaxMsg` with error id `code` and an explanation.
     pub fn syntax(code: ErrorMessageId, text: impl Into<String>) -> Self {
         Message { text: text.into(), id: Some(MessageId { code, kind: "Syntax", explained: true }) }
+    }
+
+    /// A message of `kind`, dotty's `MessageKind.message`, with error id `code` and an explanation.
+    pub fn of_kind(code: ErrorMessageId, kind: &'static str, text: impl Into<String>) -> Self {
+        Message { text: text.into(), id: Some(MessageId { code, kind, explained: true }) }
     }
 
     pub fn without_explanation(mut self) -> Self {
@@ -92,6 +101,10 @@ pub struct Diagnostic {
     /// The pass over the unit's files and the file at which it was reported, if one of those
     /// passes reported it.
     pub reported: Option<ReportedAt>,
+    /// The category of a warning, if it has one.
+    pub category: Option<Category>,
+    /// The full name of the deprecated definition a deprecation warning is about.
+    pub origin: Option<String>,
 }
 
 /// The phases of dotty in which its reporter receives diagnostics, in their order.
@@ -122,6 +135,8 @@ impl Diagnostic {
 #[derive(Default)]
 pub struct Diagnostics {
     pub items: Vec<Diagnostic>,
+    /// The `@nowarn` annotations typed so far.
+    pub nowarns: Box<[Nowarn]>,
 }
 
 impl Diagnostics {
@@ -177,6 +192,8 @@ impl Diagnostics {
             phase,
             for_refusal,
             reported,
+            category: None,
+            origin: None,
         };
         self.items.push(d);
     }
@@ -189,6 +206,13 @@ impl Diagnostics {
     /// Puts copies of `earlier` before these diagnostics.
     pub fn preceded_by(&mut self, earlier: &Diagnostics) {
         self.items.splice(0..0, earlier.items.iter().cloned());
+        self.nowarns = earlier.nowarns.iter().chain(&self.nowarns).cloned().collect();
+    }
+
+    /// Moves the diagnostics and `@nowarn` annotations of `later` after these.
+    pub fn append(&mut self, mut later: Diagnostics) {
+        self.items.append(&mut later.items);
+        self.nowarns = self.nowarns.iter().chain(&later.nowarns).cloned().collect();
     }
 
     pub fn has_errors(&self) -> bool {

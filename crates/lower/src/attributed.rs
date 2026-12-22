@@ -56,13 +56,14 @@ pub fn refusal(what: &str, diags: &Diagnostics, sources: &Sources) -> Refusal {
         format!("\n  {at}{}", d.message)
     });
     let what = format!("{what}:{}", listed.collect::<String>());
-    Refusal { diags: Diagnostics { items }, warnings: warnings_of(diags), ..Refusal::new(what) }
+    let diags_shown = Diagnostics { items, ..Diagnostics::default() };
+    Refusal { diags: diags_shown, warnings: warnings_of(diags), ..Refusal::new(what) }
 }
 
-/// Collects the warnings among `diags` dotty's reporter shows.
+/// Collects the warnings among `diags` dotty's reporter shows, with the `@nowarn` annotations.
 pub fn warnings_of(diags: &Diagnostics) -> Diagnostics {
     let shown = diags.unique().into_iter().filter(|d| d.level == Level::Warning);
-    Diagnostics { items: shown.cloned().collect() }
+    Diagnostics { items: shown.cloned().collect(), nowarns: diags.nowarns.clone() }
 }
 
 /// ` at FILE:LINE:COLUMN` of the point of `at`, if it has one in `sources`.

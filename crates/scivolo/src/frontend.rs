@@ -71,7 +71,7 @@ pub fn compile(
         },
         why: r.what,
     })?;
-    let warnings = checked.shown_warnings(warnings);
+    let warnings = checked.shown_warnings(warnings, &macros.sources);
     let lines = repl::compile_errors(&shown, &warnings, WIDTH);
     if let Some(why) = checked.fatal_refusal(&warnings) {
         return Err(Refused { why: why.into(), errors: lines });

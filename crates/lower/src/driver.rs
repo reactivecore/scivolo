@@ -146,9 +146,10 @@ pub fn print_warnings(sources: &[SourceFile], diags: &Diagnostics) -> Result<boo
 }
 
 /// Determines the messages of the warnings of `diags` on `sources`, each `warning:
-/// FILE:LINE:COLUMN: message`. Refuses `sources` that do not fit in one run.
+/// FILE:LINE:COLUMN: message`, those `-Wconf` made errors or infos with `error:` or `info:`.
+/// Refuses `sources` that do not fit in one run.
 fn warnings_shown(sources: &[SourceFile], diags: &Diagnostics) -> Result<Vec<Shown>, String> {
-    let warnings: Vec<_> = diags.items.iter().filter(|d| d.level == Level::Warning).collect();
+    let warnings = &diags.items;
     if warnings.is_empty() {
         return Ok(Vec::new());
     }
@@ -161,7 +162,12 @@ fn warnings_shown(sources: &[SourceFile], diags: &Diagnostics) -> Result<Vec<Sho
             (None, None) => (0, 0),
         };
         let place = Place { section: 1, phase: w.phase as usize, pass, file };
-        Shown { place, text: format!("warning: {at}{}", w.message) }
+        let level = match w.level {
+            Level::Error => "error",
+            Level::Warning => "warning",
+            Level::Info => "info",
+        };
+        Shown { place, text: format!("{level}: {at}{}", w.message) }
     });
     Ok(shown.collect())
 }

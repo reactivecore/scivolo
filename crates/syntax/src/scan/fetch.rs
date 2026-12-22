@@ -8,6 +8,7 @@ use super::chars::{
 };
 use super::reader::{CR, FF, LF, SU};
 use super::region::RegionKind;
+use crate::diag::Category;
 use crate::token::Token;
 
 impl Scanner<'_> {
@@ -154,9 +155,14 @@ impl Scanner<'_> {
             self.reader.next_char();
             let (token, ascii) = if ch == '\u{21D2}' { (Token::Arrow, "=>") } else { (Token::LArrow, "<-") };
             self.cur.token = token;
-            self.diags.warning(
-                self.cur.offset,
+            let at = self.cur.offset;
+            self.diags.conditional_warning_at(
+                Category::Deprecation,
+                at,
+                at,
+                at,
                 format!("The unicode arrow `{ch}` is deprecated, use `{ascii}` instead. If you still wish to display it as one character, consider using a font with programming ligatures such as Fira Code."),
+                None,
             );
         } else if is_unicode_identifier_start(ch) {
             self.put_char(ch);

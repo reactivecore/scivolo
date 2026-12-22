@@ -177,7 +177,7 @@ fn build(unit: &Unit, (image, jars): (&'static Image, &[PathBuf]), classes: &Pat
         _ => crate::compile::for_executable(unit, image, (&checked, jars), classes)
             .map_err(|what| format!("the own frontend refuses the sources: {what}"))?,
     };
-    let warnings = checked.shown_warnings(warnings);
+    let warnings = checked.shown_warnings(warnings, &unit.files);
     let located = Sources::new(&unit.files)?;
     for w in &warnings.items {
         let at = w.offset.map_or_else(String::new, |o| format!("{}: ", lower::position(&located, o)));

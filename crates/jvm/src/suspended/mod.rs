@@ -121,7 +121,7 @@ pub fn compile<R: Output>(
         let run = match run {
             Ok(run) => run,
             Err(mut refusal) => {
-                refusal.warnings.items.splice(0..0, std::mem::take(&mut done.diags.items));
+                refusal.warnings.preceded_by(&std::mem::take(&mut done.diags));
                 break Err(refusal);
             }
         };
@@ -129,7 +129,7 @@ pub fn compile<R: Output>(
         learned.semanticdb.extend(found.semanticdb);
         done.typings += run.typings;
         done.timings.include(&run.timings);
-        done.diags.items.extend(run.diags.items);
+        done.diags.append(run.diags);
         let progress = !run.out.is_empty();
         done.out.include(run.out);
         done.refused = run.refused;
