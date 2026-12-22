@@ -157,6 +157,7 @@ impl Typer<'_> {
         match self.converted(tree, Goal::Conform(pt), ctx) {
             Ok(Some(converted)) => converted,
             Ok(None) if self.defined_further(tpe, pt) => self.gadt_adapted_in(tree, pt),
+            Ok(None) if self.defined_fail_bottom(tpe).is_some() => self.adapt(tree, Pt::Type(pt), ctx),
             Ok(None) if let Some(defined) = self.defined_fail_bottom(pt) => {
                 self.adapt(tree, Pt::Type(defined), ctx)
             }

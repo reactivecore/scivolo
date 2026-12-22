@@ -90,6 +90,14 @@ fn type_check_errors_list_searches_in_lambdas_summons_and_nested_ambiguities() {
     runs_on_the_jvm("listedsearches", "test");
 }
 
+/// `typeCheckErrors` lists a mismatch with the type variable of an expected type nested in an
+/// argument by name with a `where:` clause (#1259), and one with the type of a generic call in a
+/// `val` of another type (#1214).
+#[test]
+fn type_check_errors_list_mismatches_of_nested_type_variables() {
+    runs_on_the_jvm("listedmismatchvars", "listedmismatchvars");
+}
+
 /// `typeChecks` is false for a summoned mirror whose expected type asks for other element types
 /// (#1246) and for a named argument no parameter takes (#1252).
 #[test]

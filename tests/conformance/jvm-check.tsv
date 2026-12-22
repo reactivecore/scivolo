@@ -213,7 +213,8 @@ jvm/liftedeta	same
 jvm/liftedoverloads	differ	liftedoverloads$$anon$1.class liftedoverloads$.class liftedoverloads$B$1.class liftedoverloads$B$10.class liftedoverloads$B$11.class liftedoverloads$B$2.class liftedoverloads$B$3.class liftedoverloads$B$4.class liftedoverloads$B$5.class liftedoverloads$B$6.class liftedoverloads$B$7.class liftedoverloads$B$8.class liftedoverloads$B$9.class liftedoverloads$C$3.class liftedoverloads$K$1.class liftedoverloads$K$10.class liftedoverloads$K$2.class liftedoverloads$K$3.class liftedoverloads$K$4.class liftedoverloads$K$5.class liftedoverloads$K$6.class liftedoverloads$K$7.class liftedoverloads$K$8.class liftedoverloads$K$9.class liftedoverloads$L$1.class liftedoverloads$L$2.class	class files of local traits keep each non-private method using local values, deferred, with a body taking them (case 3, upstream bug 121)
 jvm/linkage	scalac failed		several programs
 jvm/listedanonymous	differ	listedanonymous$package$.class	dotty's message also shows the search that failed (#1203)
-jvm/listednames	same		
+jvm/listedmismatchvars	same
+jvm/listednames	same
 jvm/listednested	differ	listednested$package$.class	dotty's message also shows the search that failed (#1203)
 jvm/listednotgiven	same		
 jvm/listedpipes	same
