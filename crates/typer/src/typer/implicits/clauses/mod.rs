@@ -15,6 +15,7 @@ mod not_found;
 mod open_formal;
 mod places;
 mod unsynthesized;
+mod user_text;
 
 pub use deepen::SelectionProto;
 pub use failed_expansions::summoned_expansion_failure_text;

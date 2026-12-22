@@ -25,9 +25,58 @@ impl Typer<'_> {
             return;
         }
         let T::Select { name, .. } = *self.tpd.tree(self.tpd.meth_part(f)) else { return };
-        if self.names.text(name.name) != nme::CONSTRUCTOR && args.iter().any(|&a| self.outer_error(a, true)) {
+        if self.names.text(name.name) != nme::CONSTRUCTOR
+            && args.iter().any(|&a| self.arg_error(a, true, true))
+        {
             self.unlisted_messages();
         }
+    }
+
+    /// Marks the messages of the code of `typeChecks` as not listed where the arguments of `proto`
+    /// are left untyped after a missing implicit argument in `f`, the erroneous function of their
+    /// call, as `w.c(sh(new Plain))(sh(new Plain))`, which dotty's `typedApply` types.
+    pub fn note_untyped_args(&mut self, f: TNodeId, proto: usize) {
+        let span = self.tpd.span(f);
+        let missing = |d: &Diagnostic| {
+            d.id.as_ref().is_some_and(|id| id.code == ErrorMessageId::MissingImplicitArgument)
+                && d.start >= span.start()
+                && d.end <= span.end()
+        };
+        let args = self.protos[proto].args.clone();
+        let literal =
+            |t: &Self, a: NodeId| matches!(t.ast.tree(a), Tree::Literal { .. } | Tree::Number { .. });
+        if self.checked_code.is_some()
+            && !args.iter().all(|&a| literal(self, a))
+            && self.diags.items.iter().any(missing)
+        {
+            self.unlisted_messages();
+        }
+    }
+
+    /// Whether argument `a` of a call may have an error that dotty reports again, as
+    /// `outer_error`, but for a missing implicit argument of `a`'s own call, as `sh(new Plain)` in
+    /// `w.m(sh(new Plain))` or `w.m("s" + sh(new Plain))`, which is reported at `a`'s end and
+    /// leaves `a` an error tree.
+    fn arg_error(&mut self, a: TNodeId, formal: bool, searches: bool) -> bool {
+        let span = self.tpd.span(a);
+        if !matches!(self.tpd.tree(a), T::Ident { .. }) || !self.is_error(a) {
+            return self.outer_error(a, formal, searches);
+        }
+        let own = |d: &Diagnostic| is_search(d) && d.end == span.end();
+        let inside = |d: &Diagnostic| d.start >= span.start() && d.end <= span.end();
+        self.diags.items.iter().any(|d| inside(d) && !own(d) && counts(d, span, formal, searches))
+    }
+
+    /// Whether closure definition `def` has a parameter without a type, as `x => sh(x)`.
+    fn infers_params(&self, def: TNodeId) -> bool {
+        let T::DefDef { paramss, .. } = *self.tpd.tree(def) else { return false };
+        let clauses = self.tpd.clause_items(paramss).to_vec();
+        let params: Vec<TNodeId> = clauses.into_iter().flat_map(|c| self.tpd.items(c).to_vec()).collect();
+        params.into_iter().any(|p| {
+            let T::ValDef { tpt, .. } = *self.tpd.tree(p) else { return false };
+            let span = self.tpd.span(tpt);
+            span.start() == span.end()
+        })
     }
 
     /// Whether `t` may have an error that dotty reports again when it types `t` without an
@@ -37,59 +86,63 @@ impl Typer<'_> {
     /// ascription). An error in
     /// the qualifier of a selection, a condition, a statement or the arguments of an inner call is
     /// inside `t`; one in other trees, as a lifted named argument or an erroneous tree in place of
-    /// a call, counts.
-    fn outer_error(&mut self, t: TNodeId, formal: bool) -> bool {
+    /// a call, counts; a missing implicit argument counts only if `searches`, and not in the body
+    /// of a closure with a parameter without a type.
+    fn outer_error(&mut self, t: TNodeId, formal: bool, searches: bool) -> bool {
         let span = self.tpd.span(t);
-        if self
-            .diags
-            .items
-            .iter()
-            .any(|d| counts(d, span, formal) && d.start == span.start() && d.end == span.end())
-        {
+        let at = |d: &Diagnostic| d.start == span.start() && d.end == span.end();
+        if self.diags.items.iter().any(|d| counts(d, span, formal, searches) && at(d)) {
             return true;
         }
         let same_span =
             self.tpd.children(t).iter().copied().filter(|&c| self.tpd.span(c) == span).collect::<Vec<_>>();
-        if same_span.into_iter().any(|c| self.outer_error(c, formal)) {
+        if same_span.into_iter().any(|c| self.outer_error(c, formal, searches)) {
             return true;
         }
         match *self.tpd.tree(t) {
-            T::Typed { expr, .. } => self.outer_error(expr, false),
-            T::NamedArg { arg, .. } => self.outer_error(arg, formal),
+            T::Typed { expr, .. } => self.outer_error(expr, false, searches),
+            T::NamedArg { arg, .. } => self.outer_error(arg, formal, searches),
             T::Block { stats, expr } if matches!(self.tpd.tree(expr), T::Closure { .. }) => {
                 let stats = self.tpd.items(stats).to_vec();
-                stats.into_iter().any(|s| self.outer_error(s, formal))
+                stats.into_iter().any(|s| {
+                    let searches = searches && !self.infers_params(s);
+                    self.outer_error(s, formal, searches)
+                })
             }
-            T::Block { expr, .. } => self.outer_error(expr, formal),
-            T::DefDef { rhs: Some(rhs), .. } => self.outer_error(rhs, formal),
+            T::Block { expr, .. } => self.outer_error(expr, formal, searches),
+            T::DefDef { rhs: Some(rhs), .. } => self.outer_error(rhs, formal, searches),
             T::Closure { .. } => false,
-            T::If { thenp, elsep, .. } => self.outer_error(thenp, formal) || self.outer_error(elsep, formal),
+            T::If { thenp, elsep, .. } => {
+                self.outer_error(thenp, formal, searches) || self.outer_error(elsep, formal, searches)
+            }
             T::Apply { fun, args } => {
                 let ends = |a: &TNodeId| self.tpd.span(*a).end() == span.end();
                 let wrapped = self.tpd.items(args).iter().copied().filter(ends).collect::<Vec<_>>();
-                self.outer_error(fun, false) || wrapped.into_iter().any(|a| self.outer_error(a, false))
+                self.outer_error(fun, false, searches)
+                    || wrapped.into_iter().any(|a| self.arg_error(a, false, searches))
             }
-            T::TypeApply { fun, .. } => self.outer_error(fun, false),
+            T::TypeApply { fun, .. } => self.outer_error(fun, false, searches),
             T::Select { qualifier, .. } if self.tpd.span(qualifier).end() == span.end() => {
-                self.outer_error(qualifier, false)
+                self.outer_error(qualifier, false, searches)
             }
             T::Select { .. } | T::Literal { .. } | T::New { .. } | T::This { .. } => false,
-            _ => self
-                .diags
-                .items
-                .iter()
-                .any(|d| counts(d, span, formal) && d.start >= span.start() && d.end <= span.end()),
+            _ => {
+                let inside = |d: &Diagnostic| d.start >= span.start() && d.end <= span.end();
+                self.diags.items.iter().any(|d| counts(d, span, formal, searches) && inside(d))
+            }
         }
     }
 }
 
+/// Whether diagnostic `d` is a missing implicit argument.
+fn is_search(d: &Diagnostic) -> bool {
+    d.id.as_ref().is_some_and(|id| id.code == ErrorMessageId::MissingImplicitArgument)
+}
+
 /// Whether diagnostic `d` is an error other than a mismatch at `span` with the parameter's type
-/// (`formal`) and a missing implicit argument, which dotty's tree has in an argument of its own.
-fn counts(d: &Diagnostic, span: Span, formal: bool) -> bool {
-    let code = d.id.as_ref().map(|id| id.code);
-    let mismatch = code == Some(ErrorMessageId::TypeMismatch);
+/// (`formal`), and other than a missing implicit argument unless `searches`.
+fn counts(d: &Diagnostic, span: Span, formal: bool, searches: bool) -> bool {
+    let mismatch = d.id.as_ref().is_some_and(|id| id.code == ErrorMessageId::TypeMismatch);
     let at = d.start == span.start() && d.end == span.end();
-    d.level == Level::Error
-        && code != Some(ErrorMessageId::MissingImplicitArgument)
-        && !(formal && mismatch && at)
+    d.level == Level::Error && !(formal && mismatch && at) && (searches || !is_search(d))
 }

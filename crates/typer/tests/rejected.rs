@@ -335,7 +335,8 @@ fn applications_of_values() {
 }
 
 /// A named argument no parameter left takes is an error without a code at the argument (#1252),
-/// as is a summoned mirror whose expected type asks for other element types (#1246).
+/// as is a summoned mirror whose expected type asks for other element types (#1246); one an
+/// extension of the qualifier's companion may take, which dotty accepts, is refused.
 #[test]
 fn named_arguments_without_a_parameter_and_mirrors_of_other_elements() {
     let lone = "class Lone { def m(x: Int): String = \"m\" }\nval a = new Lone().m(q = 3)\n";
@@ -343,11 +344,14 @@ fn named_arguments_without_a_parameter_and_mirrors_of_other_elements() {
     check_codes(&[(lone, &[(0, "= 3")]), (twice, &[(0, "= 2")])]);
     let mirror = "import scala.deriving.Mirror\ncase class Foo(x: Int, s: String)\n\
                   val m = summon[Mirror.ProductOf[Foo] { type MirroredElemTypes = (Int, Int) }]\n";
+    let viewed = "class L { def m(x: Int): String = \"m\" }\nobject L { extension (l: L) def m(q: Int): String = \"e\" }\n\
+                  val a = new L().m(q = 3)\n";
     check(
         &[
             (lone, "method m in class Lone: (x: Int): String does not have a parameter q"),
             (twice, "parameter x of method n: (x: Int, y: Int): Int is already instantiated"),
             (mirror, "MirroredElemTypes mismatch, expected: (Int, String), found:  = (Int, Int)."),
+            (viewed, "named argument without a parameter, beside a view of the qualifier"),
         ],
         &[],
     );

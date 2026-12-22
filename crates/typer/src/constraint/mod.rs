@@ -17,6 +17,7 @@ use attempt::Fate;
 use levels::At;
 pub use levels::Site;
 use tasty::{ANY, Changes, Mark, NOTHING, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
+pub use unify::meet;
 
 #[derive(Clone, Copy, PartialEq)]
 struct Entry {
