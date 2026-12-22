@@ -152,16 +152,21 @@ impl CheckUnused {
             false => owner,
         };
         let Some(class) = class else { return false };
-        let (method, name) = (typer.u.symbol(m).name.clone(), typer.u.symbol(p).name.clone());
-        let getter_prefix =
-            format!("{}$default$", method.replace('<', "$lessinit$greater").trim_end_matches('>'));
+        let name = typer.u.symbol(p).name.clone();
+        let getter_prefix = format!("{}$default$", typer.u.symbol(m).name);
         let decls = typer.u.decls(class).unwrap_or_default();
         decls.into_iter().any(|d| {
-            let getter = matches!(typer.u.symbol(d).name_kind, NameKind::DefaultGetter(_))
-                && typer.u.symbol(d).name.starts_with(&getter_prefix);
-            let params = typer.syms.param_clauses.get(&d).cloned().unwrap_or_default();
-            getter
-                && params.iter().flatten().any(|&q| typer.u.symbol(q).name == name && self.refs.contains(&q))
+            let getter = typer.u.symbol(d);
+            let of_m = match typer.u.is_constructor(m) {
+                true => getter.name.contains(CONSTRUCTOR_GETTER),
+                false => getter.name.starts_with(&getter_prefix),
+            };
+            if !matches!(getter.name_kind, NameKind::DefaultGetter(_)) || !of_m {
+                return false;
+            }
+            let mut params = getter.decls.clone();
+            params.extend(typer.syms.param_clauses.get(&d).into_iter().flatten().flatten());
+            params.into_iter().any(|q| typer.u.symbol(q).name == name && self.refs.contains(&q))
         })
     }
 }
@@ -174,6 +179,10 @@ fn param_text(typer: &Typer, m: SymbolId, plain: &str) -> String {
         false => plain.to_owned(),
     }
 }
+
+/// The part of the names of a constructor's default getters, `$lessinit$greater$default$1` or
+/// `<init>$default$1`.
+const CONSTRUCTOR_GETTER: &str = "init";
 
 /// The warning on an unused explicit parameter.
 const EXPLICIT: &str = "unused explicit parameter";

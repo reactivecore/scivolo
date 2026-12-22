@@ -211,6 +211,31 @@ object test {
     assert_eq!(unused(&["-Wunused:imports"], quoted), []);
 }
 
+#[test]
+fn definitions_dotty_does_not_report_are_not_reported() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "final class Ops(e: Int) extends AnyVal:
+  def minus(other: Seq[Int]) = List(1)
+class K(k: Int)(s: String = \"*\" * k):
+  def use = s
+object N:
+  def f(x: Int): List[Int] = Nil
+  def g(x: Int): Option[Int] = None
+  val h = (x: Int, y: Int) ?=> 1
+class A(self1: Int):
+  def self1(x: Int) = x
+trait Tr:
+  @volatile private var state = 0
+  def bump(): Int = { state += 1; state }
+trait Task[V]
+trait Scheduled[V <: AnyRef] { self: Task[V] => }
+class Marker(s: String) extends scala.annotation.StaticAnnotation
+";
+    assert_eq!(unused(&["-Wunused:all"], text), []);
+}
+
 fn w(line: usize, column: usize, message: &str) -> (usize, usize, String) {
     (line, column, message.to_owned())
 }

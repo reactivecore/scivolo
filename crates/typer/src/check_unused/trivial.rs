@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/transform/CheckUnused.scala
 //! Method bodies too trivial to use the parameters (dotty's `isUnconsuming`).
 
+use super::prefixes::class_of;
 use crate::Typer;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::flags as f;
@@ -33,6 +34,9 @@ pub fn is_unconsuming(typer: &mut Typer, rhs: TNodeId) -> bool {
     if is_undefined(typer, rhs) || tpe.is_some_and(|t| is_nothing_or_constant(typer, t)) {
         return true;
     }
+    if sym.is_some_and(|s| is_object_reference(typer, s)) {
+        return true;
+    }
     match *typer.tpd.tree(rhs) {
         T::Literal { .. } | T::This { .. } => true,
         T::Ident { .. } => sym.is_some_and(|s| typer.syms.flags_of(s).is(f::PARAM_ACCESSOR)),
@@ -44,6 +48,28 @@ pub fn is_unconsuming(typer: &mut Typer, rhs: TNodeId) -> bool {
         },
         _ => false,
     }
+}
+
+/// Whether `s` is an object or a value of an object's singleton type, as `Nil`.
+fn is_object_reference(typer: &mut Typer, s: SymbolId) -> bool {
+    if typer.u.is_module(s) {
+        return true;
+    }
+    if !typer.u.symbol(s).is_term() {
+        return false;
+    }
+    let info = typer.u.info(s);
+    if typer.u.method(info).is_some_and(|m| !m.params.is_empty()) {
+        return false;
+    }
+    let result = typer.final_result(info);
+    if let Type::TermRef(..) = typer.u.ty(result)
+        && let Some(target) = typer.u.resolve_ref(result)
+    {
+        return typer.u.is_module(target);
+    }
+    let class = class_of(typer, result);
+    class.is_some_and(|c| typer.u.is_module_class(c))
 }
 
 /// Whether `dd` and `closure` are a context function of one parameter whose body is unconsuming.
@@ -61,12 +87,13 @@ fn is_context_closure(typer: &mut Typer, dd: TNodeId, closure: TNodeId) -> bool 
 
 /// Whether `t` is `Nothing`, a constant type or an object's singleton type.
 fn is_nothing_or_constant(typer: &mut Typer, t: TypeId) -> bool {
-    if typer.u.class_symbol(t) == Some(typer.u.defn().nothing) {
+    let class = typer.u.class_symbol(t);
+    if class == Some(typer.u.defn().nothing) || class.is_some_and(|c| typer.u.is_module_class(c)) {
         return true;
     }
     match *typer.u.ty(t) {
         Type::Constant(..) | Type::Str(_) => true,
-        Type::Sym(_, s) => typer.u.symbol(s).is_term() && typer.u.is_module(s),
+        Type::Sym(_, s) => is_object_reference(typer, s),
         _ => false,
     }
 }
